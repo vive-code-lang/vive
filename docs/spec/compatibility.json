@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.183",
+  "edition": "0.1-draft.184",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 194,
+  "contract_revision": 195,
   "core_reviewed_commit": "16c39a49def8fce1bc647b50ca520ad750fb9918",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -619,6 +619,11 @@
         "rule": "S-RECORD-014",
         "status": "finite-private-direct-return-qualified; broader-owning-results-pending",
         "cases": "surface/tests/records/owned-wrappers/returns/CASES.json"
+      },
+      "owned_product_factories": {
+        "rule": "S-RECORD-015",
+        "status": "Source-implemented; fixed-revision-native-qualification-pending",
+        "cases": "surface/tests/records/owned-wrappers/factories/CASES.json"
       }
     },
     {
@@ -6362,6 +6367,16 @@
       "companion_review": "Existing Core move and vacant owner-result formals; no Core code/ABI change, review16c39a49d still applies.",
       "limits": "No wrapper factory/different nominal/Result/sum/public result, implicit assignment moves, host/pending or native theorem.",
       "qualification": "surface/tests/records/owned-wrappers/returns/QUALIFIED.json"
+    },
+    "owned_product_factories": {
+      "rule": "S-RECORD-015",
+      "issue": 431,
+      "freeze": "ac366ac4f",
+      "cases": "surface/tests/records/owned-wrappers/factories/CASES.json",
+      "status": "Source-implemented; fixed-revision-native-qualification-pending",
+      "scope": "One explicit private raw-child take input; exact child nominal product result; named return/fresh binding; scalar extras may infer.",
+      "companion_review": "Existing raw take, typed product result and move/vacancy suffice; no Core code/ABI change, review16c39a49d remains applicable.",
+      "limits": "No pure-acquisition factory, rewrap, owning Result/sum/publicABI/edit/view/multipleowner/native theorem or measured token gain."
     }
   }
 }

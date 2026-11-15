@@ -246,8 +246,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.183",
-    "contract_revision": 194,
+    "edition": "0.1-draft.184",
+    "contract_revision": 195,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -697,8 +697,20 @@
       "returns_implementation": "a0d020eeb",
       "returns_qualification": "surface/tests/records/owned-wrappers/returns/QUALIFIED.json",
       "factories_freeze": "ac366ac4f",
-      "factories_status": "unimplemented",
+      "factories_status": "Source implemented; fixed normal-CLI/native gate pending",
       "returns_retention": "docs/research/results/owned-wrapper-returns-linux.json"
+    },
+    "owned_product_factories": {
+      "issue": 431,
+      "freeze": "ac366ac4f",
+      "status": "checker implemented; both development Core products and 12 Reference observations pass; fixed native gate next",
+      "Source_methods_per_mode": 109,
+      "Source_exits": [
+        0,
+        0
+      ],
+      "rule": "S-RECORD-015",
+      "next": "Commit receiver, run fixed revision through normal CLI/Core/Reference/native, retain evidence, publish."
     }
   },
   "history": {

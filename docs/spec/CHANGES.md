@@ -1,5 +1,17 @@
 # Specification changes
 
+## Draft184, contract195 — private raw-child factories
+
+S-RECORD-015 selects one explicitly typed private take raw-child input for an
+exact child-matching direct product result. Existing named returns and fresh
+caller bindings transfer custody; metadata guards retain the current raw or
+packed cleanup duty. Scalar-extra inference remains available. No pure
+acquisition factory, rewrap, owning outcome or public owner transport is selected.
+Both development Core products and twelve Reference observations pass; fixed
+normal-CLI/native qualification remains pending. Core move, typed vacancy and
+raw take transport already suffice: no Core source/ABI change or lock refresh.
+
+
 ## Draft183, contract194 — direct private product returns
 
 S-RECORD-014 admits a same-nominal direct wrapper result from one explicit private

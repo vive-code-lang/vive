@@ -9,14 +9,17 @@ def signatures(checked, schemas):
         return hasattr(kind, 'variants') and any(contains(k) for _, fields in kind.variants() for k in fields)
     scalar = lambda kind: isinstance(kind, str) and (kind == 'Bool' or kind in checked.domains)
     for fn in checked.functions.values():
+        direct = isinstance(fn.result, str) and fn.result in schemas
         inputs = [(token, fn.annotations.get(token.text)) for token, _ in fn.params
-                  if contains(fn.annotations.get(token.text))]
+                  if contains(fn.annotations.get(token.text)) or
+                  (direct and isinstance(fn.annotations.get(token.text), str) and
+                   fn.annotations[token.text] in checked.resources)]
         returning = contains(fn.result)
         if returning:
             if fn.public or fn.module_only:
                 fail('S_VISIBILITY', 'owned product results require private visibility', fn.token)
             if not isinstance(fn.result, str) or fn.result not in schemas or not inputs:
-                fail('S_UNSUPPORTED', 'owned results require a direct same-wrapper take helper', fn.token)
+                fail('S_UNSUPPORTED', 'owned results require a direct wrapper or child take helper', fn.token)
         if not inputs:
             continue
         if fn.public or fn.module_only:
@@ -24,9 +27,9 @@ def signatures(checked, schemas):
         if fn.body is None:
             fail('S_UNSUPPORTED', 'owned product inputs require a Source body', fn.token)
         if len(inputs) != 1:
-            fail('S_RESOURCE', 'a consuming helper admits exactly one wrapper input', fn.token)
+            fail('S_RESOURCE', 'a consuming product helper admits exactly one owner input', fn.token)
         token, kind = inputs[0]
-        if not isinstance(kind, str) or kind not in schemas:
+        if not isinstance(kind, str) or (kind not in schemas and not (direct and kind in checked.resources)):
             fail('S_UNSUPPORTED', 'wrapper-bearing input outcomes remain excluded', token)
         if fn.modes.get(token.text) != 'take':
             fail('S_RESOURCE', 'owned product input requires explicit take', token)
@@ -34,8 +37,10 @@ def signatures(checked, schemas):
             if (param.text != token.text and fn.annotations.get(param.text) is not None and
                     not scalar(fn.annotations[param.text])):
                 fail('S_UNSUPPORTED', 'wrapper take helpers require scalar extra inputs', param)
-        if returning and fn.result != kind:
-            fail('S_TYPE', 'owned helper must return its input wrapper nominal', fn.token)
+        if returning:
+            expected = fn.result if kind in schemas else schemas[fn.result][0][1]
+            if kind != expected:
+                fail('S_TYPE', 'owned result must match the exact wrapper or child nominal', fn.token)
         if not (returning or scalar(fn.result) or isinstance(fn.result, ResultType) and
                 scalar(fn.result.ok) and scalar(fn.result.err)):
             fail('S_UNSUPPORTED', 'wrapper take helpers require scalar or scalar Result output', fn.token)
@@ -47,12 +52,15 @@ def signatures(checked, schemas):
 def resolved_inputs(checked):
     """Inference may fill scalar inputs, but cannot extend a take helper's shape."""
     for fn in checked.functions.values():
-        if not any(isinstance(kind.root().name, str) and kind.root().name in checked.owned_records
-                   for kind in fn.parameter_types):
+        product = checked.owned_records.get(fn.result)
+        if product is None and not any(isinstance(kind.root().name, str) and kind.root().name in checked.owned_records
+                                       for kind in fn.parameter_types):
             continue
         for (token, _), kind in zip(fn.params, fn.parameter_types):
             name = kind.root().name
-            if fn.annotations.get(token.text) in checked.owned_records:
+            annotation = fn.annotations.get(token.text)
+            if annotation in checked.owned_records or (product is not None and
+                    annotation == product.owner_nominal and fn.modes.get(token.text) == 'take'):
                 continue
             if name is not None and name != 'Bool' and name not in checked.domains:
                 fail('S_UNSUPPORTED', 'wrapper take helpers require scalar extra inputs', token)

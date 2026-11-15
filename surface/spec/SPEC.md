@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.183 / contract 194.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.184 / contract 195.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -1735,8 +1735,8 @@ controls and limits are retained with that record; no native theorem follows.
 **S-RECORD-014 - Direct private product returns.** A private helper with one
 explicit `take bundle:Bundle` input MAY declare the same exact product as its
 direct result. Existing scalar-extra inference remains available. A wrapper
-factory without that input, a different return nominal, public result, or wrapper
-inside Result/sum remains excluded. Equal physical fields do not erase nominal
+factory without that input is selected separately by S-RECORD-015. A different
+wrapper return nominal, public result, or wrapper inside Result/sum remains excluded. Equal physical fields do not erase nominal
 identity.
 
 `return named;` MUST transfer the available innermost wrapper into the function's
@@ -1761,6 +1761,31 @@ static actors and two informed fault products remain separate; earlier take
 clients replay as compatibility evidence. Provider/numeric reasoning and the
 carried constructor guard are reused. No native theorem or production freeze
 follows from these finite results.
+
+<a id="s-record-015"></a>
+**S-RECORD-015 - Private child-owner factories.** A private helper MAY take one
+explicit ordinary raw resource and return a direct owned product whose first
+field has that exact resource nominal. For example,
+`wrap(take child:Numbers,stamp:Wide)->Bundle` may construct a fresh local product
+and explicitly return its name. The product descriptor MUST retain the child's
+declared terminal. Scalar/Bool extras retain monomorphic inference; the child
+nominal and `take` mode MUST be explicit.
+
+Argument evaluation precedes transfer into the factory. Inside it, the raw child
+remains the cleanup duty during metadata evaluation and guards. Successful
+construction replaces that duty with the product; named return then transfers
+the product through the existing typed, initially vacant result slot. A caller
+binds the returned product into a fresh local only on success. Failure before or
+after construction MUST settle the current child or product and leave the result
+vacant. A changed scalar input cannot alter a copied metadata snapshot.
+
+This selection excludes pure-acquisition factories, a different child nominal,
+wrapper-to-different-wrapper conversion, owning Result/sum results, public owner
+ABI, edit/view inputs and multiple owners. It adds no implicit copy or assignment
+move. The [six frozen factory contexts](../tests/records/owned-wrappers/factories/README.md)
+reuse earlier provider/numeric semantics. Both Core products and twelve
+working-tree Reference observations pass; fixed-revision native qualification
+remains pending. Reference heap observations are not native allocation/free counts.
 
 <a id="s-record-003"></a>
 **S-RECORD-003 - Irrefutable copyable record bindings.**
