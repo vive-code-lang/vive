@@ -1,0 +1,17 @@
+{
+  "schema": "buffered-writer-additive-wire-control-1",
+  "status": "four manually authored secondary transport oracles; unrun",
+  "original_wire_packet": "469980c2b",
+  "entry": "run",
+  "parameters": [["a","Byte"],["b","Byte"],["policy","Policy"],["guard","Guard"]],
+  "result_domain": [0,4194303],
+  "encoding": "tag*262144 + first_code*4096 + second_code*64 + third_code; absent codes zero",
+  "tags": {"Open":10,"Queue":11,"QueueClose":12},
+  "rows": [
+    {"id":"open-error-zero","inputs":[0,255,0,0],"ok":true,"words":[2621440]},
+    {"id":"open-error-upper-bound","inputs":[255,0,0,0],"ok":true,"words":[2879488]},
+    {"id":"queue-error-seven-close-success","inputs":[0,0,0,0],"ok":true,"words":[2912256]},
+    {"id":"queue-error-zero-close-error-seven","inputs":[255,255,0,0],"ok":true,"words":[3146176]}
+  ],
+  "limits": "All four are ordinary successful Source publications of application failure data, including Err0. Scores alone observe neither private Report layout nor native acquisition/custody/file/events. Raw pointer output equals the single published score; the trap sentinel is never the expected outcome. Original eight wire rows and tags0..9 are untouched."
+}
