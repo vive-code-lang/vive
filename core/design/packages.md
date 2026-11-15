@@ -48,7 +48,7 @@ A split-exit Surface body must prove it produces one of the declared constructor
 
 An authored Core value that promises a domain or Boolean must prove that range, for example by branching before committing the fresh result. Native host exports and `package run` check raw inputs against that same range before entering the procedure. An invalid input leaves output pointers and writable views untouched. A nominal type keeps its defining package and module when an importer gives it another name.
 
-Passing a borrowed descriptor preserves the backing storage. The ordinary Core frame tracks success and refusal occupancy, owner duties and returned-loan origins. Surface can use the types and operations its checker admits.
+Passing a borrowed descriptor preserves the backing storage. A Surface call can pass a checked `Words` subview to a shared parameter. An invalid window refuses before the call. A valid window stays borrowed across the call and is released on either exit. The ordinary Core frame tracks success and refusal occupancy, owner duties and returned-loan origins. Surface can use the types and operations its checker admits.
 
 Run the example from the repository root. The first command executes the package through Core Reference. Supplying an object-only dependency to Reference requires rebuilding or packing its checked bodies. Native clients can link the object directly.
 

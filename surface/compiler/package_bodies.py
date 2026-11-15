@@ -132,27 +132,23 @@ class PackageEmitter(ProcedureEmitter):
         taken = self.taken_owner(fn, arguments)
         failure = self.owner_traps[taken[0]][1] if taken else self.trap
         outputs = result if isinstance(result,tuple) else (result,)
-        ins, outs, edges = binding.layout
-        places = {s.name:self.output_word(node.token) if s.type == 'word' else self.slot(s.type) for s in outs}
+        _, outs, edges = binding.layout
         good, bad = self.label(), self.label()
         done = self.label() if labels is None else None
-        target = binding.symbol
-        windows = [a for a in actuals if isinstance(a,SpanWindow)]
-        if windows:
-            if binding.exits:
-                fail('S_VIEW','a split-exit call needs a whole word span',node.token)
-            kinds = tuple(s.type for s in ins)
-            target = self.byte_adapters.bind_frame(target,kinds,len(outs),node.token)
-            actuals = [a.parent if isinstance(a,SpanWindow) else a for a in actuals]
-            window, = windows
-            actuals.extend(places.values())
-            actuals.extend((window.first,window.count))
-        else:
-            actuals.extend(places.values())
-        self.emit(f'call {target} {" ".join(actuals)} -> {good} {bad}',node.token)
+        child_span = None
+        for i, arg in enumerate(actuals):
+            if isinstance(arg, SpanWindow):
+                child_span = self.slot('span')
+                self.emit(f'span.open {child_span} {arg.parent} {arg.first} {arg.count} else {self.trap}',node.token)
+                actuals[i] = child_span
+        places = {s.name:self.output_word(node.token) if s.type == 'word' else self.slot(s.type) for s in outs}
+        actuals.extend(places.values())
+        self.emit(f'call {binding.symbol} {" ".join(actuals)} -> {good} {bad}',node.token)
         payloads = {}
         for edge,label in (('ok',good),('err',bad)):
             self.mark(label)
+            if child_span is not None:
+                self.emit(f'drop {child_span}', node.token)
             live = edges[edge]
             destination = done if edge == 'ok' else failure
             if binding.exits:
