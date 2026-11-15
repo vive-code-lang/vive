@@ -41,8 +41,8 @@ rewrap or general resource grant. Source ownership/API compatibility remains #43
 Jeff docs throughfb8465422 were merged intact at `a8dbfc504`. Compiler/Core source
 is unchanged by the merge, so raw qualification keeps its original producing pin.
 Paired D183/C194 uses the same reviewed Core16c39a49d/814paths and ABI. Latest
-published Root checkpoint401e6b17d; return/code/docs commits await verified raw
-retention and publication. All native/build/HEAD guards are released.
+published Root checkpoint401e6b17d; return/code/docs commits await publication. Raw return retention is verified
+in docs/research/results/owned-wrapper-returns-linux.json. All native/build/HEAD guards are released.
 
 ## Delivered work: use the owning guides
 
@@ -77,8 +77,8 @@ application/deployment parity. Preserve SSH among all resource profiles.
   Lean4.35. Core is mainly Jeff's responsibility; small integration fixes are allowed.
 - Paired specs D182/C193 use reviewed Core16c39a49d/814 paths. Interface review
   and actual executable provenance remain distinct; regenerate both HTML editions.
-- Atlas8791 serves D182.16 Chromium reader combinations pass, actual0; tested
-  input hashes match committed files. Selected reader checks are not broadWCAG.
+- Atlas8791 serves D183 (HTTP200); static1,097pages/180,236links pass. PriorD182
+  reader16Chromium combinations passed; no freshD183browser/WCAGclaim.
   8787 belongs to another project; do not use it.
 - No owned Rust outputs. Shared active `core/.lake` was2.0GiB before the targeted
   dependency refresh; preserve it. Retire owned inactive native executables only

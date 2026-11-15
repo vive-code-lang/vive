@@ -107,7 +107,7 @@
     "owned_Rust_outputs": 0
   },
   "retention_summary": "docs/research/results/owned-wrapper-returns-linux.json",
-  "retention_status": "preparing verified private release",
+  "retention_status": "verified private release/download/isolated restore/optimized saved inspection exit0",
   "limits": [
     "Private same-nominal result from one explicit take wrapper input; exact named return and fresh result binding.",
     "No wrapper factory/different result nominal/Result/sum/public result, implicit assignment moves, host/pending/scopes or generic resource grant.",
