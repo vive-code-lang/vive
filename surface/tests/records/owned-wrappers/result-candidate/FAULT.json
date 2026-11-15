@@ -1,0 +1,75 @@
+{
+  "schema": "owned-result-wrong-source-branch-post-implementation-1",
+  "classification": "Informed control authored after Source implementation/development Core admission; not original7-case pre-implementation cohort; no execution of this mutation yet",
+  "old": "if policy == 1 { return Err(0); }",
+  "new": "if policy == 0 { return Err(0); }",
+  "reason": "The well-typed factory refuses the wrong Source policy; returning Source Err0 must remain distinguishable from Ok or Corefalse. No allocator failure is injected.",
+  "cases": [
+    {
+      "id": "factory-ok-transfers-metadata-and-child",
+      "ok": true,
+      "words": [
+        1,
+        0
+      ]
+    },
+    {
+      "id": "factory-ok-preserves-false-snapshot",
+      "ok": true,
+      "words": [
+        1,
+        0
+      ]
+    },
+    {
+      "id": "source-refusal-before-acquisition-error-zero",
+      "ok": false,
+      "words": []
+    },
+    {
+      "id": "empty-ok-wrapper-consumer-error-zero",
+      "ok": true,
+      "words": [
+        1,
+        0
+      ]
+    },
+    {
+      "id": "factory-prepack-metadata-trap-raw-cleanup",
+      "ok": true,
+      "words": [
+        1,
+        0
+      ]
+    },
+    {
+      "id": "factory-postpack-trap-wrapper-cleanup",
+      "ok": true,
+      "words": [
+        1,
+        0
+      ]
+    },
+    {
+      "id": "caller-ok-arm-trap-returned-wrapper-cleanup",
+      "ok": true,
+      "words": [
+        1,
+        0
+      ]
+    }
+  ],
+  "manual": "Policy0 now returns Err0 before all acquisition/metadata/caller-Ok work. Policy1 with n18 now acquires an empty child then fails Meta18; policy2 unchanged empty-Ok consumer Err0. All final Reference held0. These are independent arithmetic/control forecasts for an informed mutation, not generated expected values.",
+  "reference_fault": null,
+  "reference_elements_held": 0,
+  "failure_publication": {
+    "pointer_words": [
+      987654321,
+      987654322
+    ],
+    "value_root_words": [
+      0,
+      0
+    ]
+  }
+}
