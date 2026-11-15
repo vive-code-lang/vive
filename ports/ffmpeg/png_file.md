@@ -1,5 +1,7 @@
 # Static PNG decoding in the standalone Vive media CLI
 
+See [PNG encoding](png_encode.md) for the reverse command and [the upstream PNG integration](upstream/png.md) for the separate FFmpeg build.
+
 The standalone decoder accepts all 15 static PNG color type and bit depth
 combinations. It returns a dense, top-to-bottom RGBA8 frame from either
 ordinary scanlines or Adam7 passes.

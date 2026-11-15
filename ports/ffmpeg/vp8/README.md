@@ -22,3 +22,5 @@ python3 ports/ffmpeg/vp8/registered_check.py --stock "$WORK/video/stock" --check
   --native-c "$NATIVE" --runtime "$RUNTIME" --core-revision "$CORE" --encoder "$VPX_FFMPEG" \
   --work "$WORK/check" --results "$WORK/dsp.json"
 ```
+
+For a local standalone build using the current checkout, run `python3 ports/ffmpeg/vp8/build.py --out /tmp/vive-vp8`. The resulting executable is `/tmp/vive-vp8/vive-vp8`; `--native-c` and `--runtime` select a different compiler/runtime pair, and `--sanitize` instruments the build. This build alone does not replay the frozen comparisons above.

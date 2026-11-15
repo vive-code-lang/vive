@@ -2,7 +2,9 @@
 
 FFmpeg 8.1.1 registers two disc codecs, `pcm_dvd` and `pcm_bluray`. With
 `--enable-libvive-disc-pcm`, their four encoder/decoder callbacks use the
-checked byte transforms in [disc.vive](disc.vive). FFmpeg still parses or
+checked byte transforms in [disc.vive](disc.vive).
+
+FFmpeg still parses or
 constructs the packet header, admits formats, allocates AVFrames and AVPackets,
 calculates complete blocks, and retains partial DVD blocks between packets. The
 adapter checks each frame view against its owning AVBufferRef before passing it

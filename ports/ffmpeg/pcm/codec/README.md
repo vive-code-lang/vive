@@ -1,6 +1,8 @@
 # Linear PCM codecs
 
-FFmpeg 8.1.1 calls Vive to initialize, decode and encode 25 linear PCM formats. The set covers packed signed and unsigned 8-, 16-, 24- and 32-bit PCM, signed 64-bit PCM, 32- and 64-bit IEEE floating point, and five signed planar formats. The planar registrations are `pcm_s8_planar`, `pcm_s16le_planar`, `pcm_s16be_planar`, `pcm_s24le_planar` and `pcm_s32le_planar`.
+FFmpeg 8.1.1 calls Vive to initialize, decode and encode 25 linear PCM formats.
+
+The set covers packed signed and unsigned 8-, 16-, 24- and 32-bit PCM, signed 64-bit PCM, 32- and 64-bit IEEE floating point, and five signed planar formats. The planar registrations are `pcm_s8_planar`, `pcm_s16le_planar`, `pcm_s16be_planar`, `pcm_s24le_planar` and `pcm_s32le_planar`.
 
 Vive computes sample and plane sizes, moves samples, handles fragments and decides whether to publish or release each output. A checked `BuiltPcm` value holds an allocated packet or frame until that decision. FFmpeg supplies the codec descriptors, public send/receive API, native allocations, reference counting and plane views.
 

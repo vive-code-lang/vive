@@ -1,6 +1,8 @@
 # Netpbm image streams
 
-The standalone rawvideo command accepts concatenated P1–P6 images from an `image2pipe` input. The input may be stdin or a regular file. A named `image2` file supplies one image. Same-size plain and raw images can share a stream. The checked pixel converter can also send supported native layouts to RGBA. The original strict single-image ABI and encoder remain available. [Stream implementation](packet.vive) · [File and pipe adapter](stream.c) · [Strict single-image codecs](README.md)
+The standalone rawvideo command accepts concatenated P1–P6 images from an `image2pipe` input. The input may be stdin or a regular file. A named `image2` file supplies one image. Same-size plain and raw images can share a stream. The checked pixel converter can also send supported native layouts to RGBA.
+
+The original strict single-image ABI and encoder remain available. [Stream implementation](packet.vive) · [File and pipe adapter](stream.c) · [Strict single-image codecs](README.md)
 
 ```sh
 vive-ffmpeg -f image2pipe -c:v pgm -i images.pgm -pix_fmt gray -f rawvideo pixels.gray

@@ -1,6 +1,8 @@
 # Complete recode with the indexed Matroska writer
 
-On Linux, the complete Vive command took a median 0.767, 0.950 and 0.969 times stock FFmpeg's wall time on the short, medium and large inputs sent to stdout. On named files the paired ratios were 0.754, 0.944 and 1.002. The large-file result crosses parity. Switching only the writer within the Vive application produced much smaller differences. [All 450 process observations](results/rows.tsv) · [Paired summaries](results/summary.json)
+On Linux, the complete Vive command took a median 0.767, 0.950 and 0.969 times stock FFmpeg's wall time on the short, medium and large inputs sent to stdout. On named files the paired ratios were 0.754, 0.944 and 1.002.
+
+The large-file result crosses parity. Switching only the writer within the Vive application produced much smaller differences. [All 450 process observations](results/rows.tsv) · [Paired summaries](results/summary.json)
 
 | Input and sink | Stock FFmpeg, ms | Vive with C writer, ms | Vive with Vive writer, ms | Vive / stock, paired median [IQR] | Vive / C writer, paired median [IQR] |
 | --- | ---: | ---: | ---: | ---: | ---: |

@@ -1,6 +1,8 @@
 # Passing an owned video frame between workers
 
-This experiment transfers one checked `RecodePicture` at a time through a capacity-one queue. The native witness uses real FFmpeg `AVFrame` objects with three separately allocated Y, U and V planes. It checks the original frame address, plane pointers, underlying buffer identities, contents and exactly one release callback per plane.
+This experiment transfers one checked `RecodePicture` at a time through a capacity-one queue.
+
+The native witness uses real FFmpeg `AVFrame` objects with three separately allocated Y, U and V planes. It checks the original frame address, plane pointers, underlying buffer identities, contents and exactly one release callback per plane.
 
 ## Run it
 

@@ -1,4 +1,14 @@
-# Vive G.711 inside FFmpeg
+# Registered Vive integrations in FFmpeg
+
+## Integration guides
+
+Use the [combined media build](media.md) for the maintained multi-component executable. Individual guides describe the specific callbacks, supported profiles, fault controls and retained measurements:
+
+- Audio: [G.711](#g711), [PCM24](pcm24.md), [IMA ADPCM](ima.md), [FLAC decode](flac.md), and [FLAC encode](flac_encode.md).
+- Images and video: [QOI](QOI.md), [PNG](png.md), [QuickTime Animation decode](qtrle.md) and [encode](qtrle_encode.md), [H.264 transforms](h264_idct.md) and [prediction](h264_pred.md), and [YUV4MPEG2](y4m.md).
+- Earlier two-component build: [G.711 + QOI](COMBINED.md).
+
+## G.711
 
 The optional `--enable-libvive-g711` setting routes FFmpeg’s native `pcm_alaw` and `pcm_mulaw` encoders and decoders through the four checked Vive exports. FFmpeg still allocates the packet or frame, validates channel boundaries, and controls scheduling, timestamps, and I/O. The adapter passes exact logical byte lengths and returns an FFmpeg codec error if Vive refuses or reports an unexpected output length.
 

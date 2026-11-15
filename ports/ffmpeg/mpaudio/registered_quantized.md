@@ -1,6 +1,8 @@
 # Signed coefficients from the pinned Layer III decoder
 
-The stock FFmpeg 8.1.1 fixed decoder produced 3,682 granule records from the 15 FATE and LAME inputs. Each record contains the 576 signed integer coefficients before dequantization, the original packet’s physical byte position and size, the granule and channel indexes, its declared `part2_3_length` and its consumed scalefactor bits. The reader records stock’s actual zeros when missing reservoir data conceals a granule or when the count1 loop rewinds. [Receipt and three complete sample records](registered-quantized-results.json)
+The stock FFmpeg 8.1.1 fixed decoder produced 3,682 granule records from the 15 FATE and LAME inputs.
+
+Each record contains the 576 signed integer coefficients before dequantization, the original packet’s physical byte position and size, the granule and channel indexes, its declared `part2_3_length` and its consumed scalefactor bits. The reader records stock’s actual zeros when missing reservoir data conceals a granule or when the count1 loop rewinds. [Receipt and three complete sample records](registered-quantized-results.json)
 
 The observer clones the active FFmpeg bit reader before each pair or quad. It uses FFmpeg’s original VLC tables, reads linbits and signs, and checks its final bit cursor against the actual decoder’s cursor. The published coefficient array uses that stock result independently. The test builds one observer without any Vive code and two observers that separately compare the checked signed pair/quad results. One of these also instruments the fixed decoder, readers and public client with ASan and UBSan. All observers produced identical JSONL, public AVPacket/AVFrame traces and PCM. The unmodified release produced the same public traces and PCM.
 

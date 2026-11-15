@@ -1,6 +1,8 @@
 # Ogg FLAC and Opus
 
-This component reads, writes and multiplexes version-1 Ogg FLAC on files or pipes. It can return the native FLAC stream, decoded interleaved PCM, or individual encoded frames with their serial, sample timestamp, duration and page granule. A caller can select a FLAC stream even if an Opus stream occupies the first physical track. The checked FLAC decoder produces left-aligned S16LE up to 16 bits and left-aligned S32LE for wider samples. [Public FILE API](stream.h) · [Xiph Ogg FLAC mapping](https://xiph.org/flac/ogg_mapping.html) · [RFC 9639](https://www.rfc-editor.org/rfc/rfc9639.html)
+This component reads, writes and multiplexes version-1 Ogg FLAC on files or pipes. It can return the native FLAC stream, decoded interleaved PCM, or individual encoded frames with their serial, sample timestamp, duration and page granule.
+
+A caller can select a FLAC stream even if an Opus stream occupies the first physical track. The checked FLAC decoder produces left-aligned S16LE up to 16 bits and left-aligned S32LE for wider samples. [Public FILE API](stream.h) · [Xiph Ogg FLAC mapping](https://xiph.org/flac/ogg_mapping.html) · [RFC 9639](https://www.rfc-editor.org/rfc/rfc9639.html)
 
 ## Registered Ogg Opus demuxer
 

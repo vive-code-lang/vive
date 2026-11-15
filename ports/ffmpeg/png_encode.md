@@ -1,5 +1,7 @@
 # Streaming static PNG encoder
 
+See [static PNG decoding](png_file.md) for the reverse command, [APNG](apng/CLI.md) for animation, and [the upstream PNG integration](upstream/png.md) for the separate FFmpeg build.
+
 The encoder writes one static PNG from a caller-owned rawvideo frame. It
 accepts the ten input formats advertised by FFmpeg 8.1.1's PNG encoder.
 Samples have the byte order specified by their rawvideo format.
@@ -20,7 +22,8 @@ frame exactly.
 The standalone command can write an Adam7 PNG from raw RGBA input.
 
 ```sh
-vive-ffmpeg -f rawvideo -pixel_format rgba -video_size 257x91 -i frame.rgba \
+python3 ports/ffmpeg/build.py --out /tmp/vive-png
+/tmp/vive-png/vive-ffmpeg -f rawvideo -pixel_format rgba -video_size 257x91 -i frame.rgba \
   -c:v png -pred mixed -flags +ildct -f image2pipe frame.png
 ```
 

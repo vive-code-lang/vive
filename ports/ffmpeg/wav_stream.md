@@ -1,5 +1,7 @@
 # Streaming WAVE input
 
+The reverse FLAC-to-WAVE command and its output layout are documented under [FLAC decoding](flac_decode.md).
+
 The standalone command can read unsigned 8-bit or signed little-endian 16-, 24- and 32-bit PCM WAVE with one to eight channels. It can emit raw PCM while the producer is still running. The FLAC writer accepts integer PCM in the source widths and channel layouts described in its [output profile](flac_output.md).
 
 ```sh

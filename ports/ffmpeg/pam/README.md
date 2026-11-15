@@ -1,6 +1,8 @@
 # PAM (P7)
 
-The checked codec reads and writes one Netpbm PAM image. The caller supplies nonoverlapping input and output buffers. Header parsing, size checks, sample conversion, monochrome packing and header generation are in [pam.vive](pam.vive). The PNM family shares [token scanning and decimal I/O](../pnm/text.vive). The codec has no native callbacks. [Netpbm PAM specification](https://netpbm.sourceforge.net/doc/pam.html)
+The checked codec reads and writes one Netpbm PAM image.
+
+The caller supplies nonoverlapping input and output buffers. Header parsing, size checks, sample conversion, monochrome packing and header generation are in [pam.vive](pam.vive). The PNM family shares [token scanning and decimal I/O](../pnm/text.vive). The codec has no native callbacks. [Netpbm PAM specification](https://netpbm.sourceforge.net/doc/pam.html)
 
 | DEPTH | Tuple | MAXVAL up to 255 | MAXVAL 256–65535 |
 |---:|---|---|---|

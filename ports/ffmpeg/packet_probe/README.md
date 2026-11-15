@@ -14,6 +14,8 @@ cat input.flac | ports/ffmpeg/packet_probe/build/vive-ffprobe -show_packets -of 
 
 The default library directory is `.research-cache/ffmpeg/vive-media-builtin/vive`. Pass `--ffmpeg-build` to use another configured FFmpeg 8.1.1 build, including the stock control. Pass `--native-c` to choose a Core compiler. The build grants foreign authority only to [demux.vive](demux.vive).
 
+This is the libavformat-backed packet-listing executable. The separate [standalone probe](../probe/README.md) uses checked container readers and supports stream, chapter, format and packet sections within its documented profiles.
+
 ## Packet profile
 
 The CLI accepts `-show_packets -of json`, one input path (optionally after `-i`), `-v error`, `-select_streams N` for an absolute decimal stream index, and `-read_intervals '%+#N'` for the first N matching packets. A limit of zero opens and inspects the input but does not allocate or read a packet. `-` and `pipe:0` select stdin. File and pipe are the allowed protocols. Demuxer availability comes from the linked FFmpeg build.

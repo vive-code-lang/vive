@@ -1,6 +1,8 @@
 # Standalone MJPEG/JPEG decoder
 
-The checked decoder reads one Huffman JPEG image and returns native grayscale, YCbCr, planar RGB(A), or packed lossless RGB(A) pixels. It accepts eight-bit baseline (SOF0), eight- and twelve-bit extended sequential (SOF1) and progressive (SOF2), and two- through sixteen-bit predictive lossless (SOF3) frames. An eight-bit MJPEG stream may omit standard Huffman tables. Each explicit DHT replaces just its own table. DCT quantization tables come from the image. Lossless scans do not use quantization. [JPEG specification, annexes B, C, F, G and H](https://www.w3.org/Graphics/JPEG/itu-t81.pdf) · [JFIF specification](https://www.w3.org/Graphics/JPEG/jfif.pdf)
+The checked decoder reads one Huffman JPEG image and returns native grayscale, YCbCr, planar RGB(A), or packed lossless RGB(A) pixels. It accepts eight-bit baseline (SOF0), eight- and twelve-bit extended sequential (SOF1) and progressive (SOF2), and two- through sixteen-bit predictive lossless (SOF3) frames. An eight-bit MJPEG stream may omit standard Huffman tables.
+
+Each explicit DHT replaces just its own table. DCT quantization tables come from the image. Lossless scans do not use quantization. [JPEG specification, annexes B, C, F, G and H](https://www.w3.org/Graphics/JPEG/itu-t81.pdf) · [JFIF specification](https://www.w3.org/Graphics/JPEG/jfif.pdf)
 
 ```c
 bool vive_mjpeg_info(const uint8_t *src, size_t n, uint64_t *width, uint64_t *height,

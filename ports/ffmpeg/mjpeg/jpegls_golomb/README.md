@@ -1,6 +1,8 @@
 # JPEG-LS Golomb coding
 
-The original FFmpeg JPEG-LS decoder and encoder use the same checked Rice parameter in regular mode and after a run. The Vive procedure finds the first shift at which the scaled observation count reaches the target, using two leading-zero counts and a final comparison. Regular decoding reverses the lossless bias mapping before FFmpeg updates the context. Regular encoding normalizes the signed prediction error and emits the corresponding Golomb code. FFmpeg owns both bit cursors and the surrounding adaptive context.
+The original FFmpeg JPEG-LS decoder and encoder use the same checked Rice parameter in regular mode and after a run. The Vive procedure finds the first shift at which the scaled observation count reaches the target, using two leading-zero counts and a final comparison. Regular decoding reverses the lossless bias mapping before FFmpeg updates the context. Regular encoding normalizes the signed prediction error and emits the corresponding Golomb code.
+
+FFmpeg owns both bit cursors and the surrounding adaptive context.
 
 Use `build.py stock` and `build.py vive` with the same FFmpeg n8.1.1 archive and compiler. The selected original translation units import the two routines that they use. With `--local-exports`, the procedure bodies compile directly into both callers. `golomb_check.c` takes the generated archive or the three exported C files and checks both parameter selection and signed error round-trips. `controls.py` relinks the original codec after changing the order rounding or the lossless bias decision.
 

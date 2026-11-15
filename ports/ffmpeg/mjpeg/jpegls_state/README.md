@@ -1,6 +1,8 @@
 # JPEG-LS coding state
 
-`--enable-libvive-jpegls-state` replaces the two functions in FFmpeg 8.1.1's shared `libavcodec/jpegls.o`. The encoder uses them to select coding parameters and decide whether to emit the LSE segment. The decoder also calls them at scan and restart boundaries. Vive computes the range, parameter widths, Golomb limit and thresholds, then initializes each context array through its own bounded view. The original encoder and decoder retain the frame, bitstream and entropy coding contexts.
+`--enable-libvive-jpegls-state` replaces the two functions in FFmpeg 8.1.1's shared `libavcodec/jpegls.o`. The encoder uses them to select coding parameters and decide whether to emit the LSE segment. The decoder also calls them at scan and restart boundaries. Vive computes the range, parameter widths, Golomb limit and thresholds, then initializes each context array through its own bounded view.
+
+The original encoder and decoder retain the frame, bitstream and entropy coding contexts.
 
 At `8d48709e`, three registered builds matched the complete native state after reset and initialization in 86,400 cases per build. These cover depths 2–16, both threshold formulas, explicit and default fields, and lossless and near-lossless settings. The original object in each comparison came from the matching stock build. All five builds passed the six upstream JPEG-LS FATE cases.
 
