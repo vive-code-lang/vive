@@ -121,7 +121,7 @@ def construct(checked, node, scopes, depth):
     # No owner transfer here: the custody walk evaluates metadata effects first.
     for value, field in zip(metadata, product.metadata):
         checked.expression(value, scopes, depth + 1)
-        unify(value.type, Type(field.kind), value.token)
+        unify(value.type, checked.named_type(field.kind, value.token), value.token)
         checked.stored.append(value)
     node.kind = 'owned_construct'
     unify(node.type, Type(node.value), node.token)
@@ -149,7 +149,7 @@ def unpack(checked, node, scopes):
         if token.text in names or token.text in scopes[-1]:
             fail('S_DUPLICATE', 'duplicate local wrapper binding', token)
         names.add(token.text)
-        bindings.append(Binding(token.text, token, Type(kind)))
+        bindings.append(Binding(token.text, token, Type(kind) if index == 0 else checked.named_type(kind, token)))
     node.kind, node.binding = 'owned_unpack', bindings
     for binding in bindings:
         if binding is not None:

@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.191 / contract 202.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.192 / contract 203.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -1662,7 +1662,8 @@ duplicate-pop fault across both emitters;65expectedstatusesrunner/supervisor0.
 **S-RECORD-012 - Local private one-owner products.** A private monomorphic
 `record Bundle { data:Numbers; stamp:Meta; ready:Bool; }` MAY name one existing
 ordinary synchronous resource as its first field, followed by zero to four
-numeric-domain/Bool fields. It is a distinct owned product, not a copyable
+numeric-domain/Bool fields, or the bounded copyable-record metadata in S-RECORD-023.
+It is a distinct owned product, not a copyable
 `RecordType` or a word-leaf ABI. The child MUST have an admitted explicit checked
 word-buffer instance terminal consuming that owner on both exits. Preserve its
 Source nominal and terminal identity independently of physical Core storage.
@@ -2015,6 +2016,30 @@ Source methods pass normal/-O. The first three-method Source run preserves one
 forecast diagnostic mismatch; its informed adoption does not change original
 behavior expectations. A separate Source control rejects early Err with an
 unrelated taken duty. No admitted runtime-fault cohort is claimed for this packet.
+
+<a id="s-record-023"></a>
+**S-RECORD-023 - Copyable-record owner metadata.** A private one-owner product
+MAY use exact same-module copyable scalar-leaf records as metadata, including
+their already-admitted nested records. Exactly one ordinary resource remains
+first. All metadata together MUST contain at most four flattened word leaves;
+logical field count and storage width are distinct. Each leaf retains its exact
+numeric-domain or Bool contract. Outcomes, owners, views and host fields cannot
+be hidden inside metadata; owning nesting and public owning ABI remain excluded.
+
+Construction MUST evaluate metadata fields once, left-to-right, and snapshot
+and check every leaf before transferring the child. Later mutations of source
+records cannot alter the product snapshot. Destructive unpack MUST preserve each
+logical record's exact nominal type and flattened interval. Install the child
+cleanup before validating extracted leaves, including discarded metadata, then
+publish the copyable record bindings only after all checks succeed. Copyable
+records carry snapshots, not extra resource duties.
+
+The [eight frozen contexts](../tests/records/owned-wrappers/record-metadata/README.md)
+exercise nested three-word metadata plus a separate tail, post-pack source
+mutations, helper/return transfer and pre/post-transfer traps. Source admission
+and emission pass; fixed Core/Reference/native qualification remains pending.
+The existing generated four-word Core workers are reused; scalar-only product
+layouts and worker text remain unchanged.
 
 <a id="s-record-003"></a>
 **S-RECORD-003 - Irrefutable copyable record bindings.**

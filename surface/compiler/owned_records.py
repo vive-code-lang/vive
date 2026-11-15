@@ -10,7 +10,7 @@ def _local(checked, name):
 
 
 def separate(checked, records, tokens, fallback, public_names):
-    """Return scalar RecordTypes unchanged and ordered one-owner field schemas."""
+    """Separate copyable records from ordered one-owner field schemas."""
     owners = {name: [(i, kind) for i, (_, kind) in enumerate(record.fields)
                      if isinstance(kind, str) and kind in checked.resources]
               for name, record in records.items()}
@@ -28,15 +28,17 @@ def separate(checked, records, tokens, fallback, public_names):
         fields = tuple(record.fields)
         ordinary = (len(owners[name]) == 1 and owners[name][0][0] == 0 and 1 <= len(fields) <= 5)
         if not ordinary:
-            fail('S_UNSUPPORTED', 'owned products require one first owner and zero to four scalar fields', token)
+            fail('S_UNSUPPORTED', 'owned products require one first owner and bounded copyable metadata', token)
         owner = fields[0][1]
         if (_local(checked, name) is None or _local(checked, owner) is None or checked.resources[owner] is None or
                 owner in getattr(checked, 'pending_resources', set()) | getattr(checked, 'operation_roots', set()) or
                 getattr(checked, 'host_schemas', ())):
             fail('S_UNSUPPORTED', 'owned product requires a standalone ordinary private resource', token)
         for _, kind in fields[1:]:
-            if not isinstance(kind, str) or (kind != 'Bool' and kind not in checked.domains) or _local(checked, kind) is None:
-                fail('S_UNSUPPORTED', 'owned metadata requires local scalar domains or Bool', token)
+            if (not isinstance(kind, str) or
+                    (kind != 'Bool' and kind not in checked.domains and kind not in records) or
+                    kind in candidates or _local(checked, kind) is None):
+                fail('S_UNSUPPORTED', 'owned metadata requires local scalar domains, Bool or copyable records', token)
         schemas[name] = fields
     return scalar, schemas
 

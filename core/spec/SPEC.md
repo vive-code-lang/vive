@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.191 / contract 202.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.192 / contract 203.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -715,6 +715,13 @@ Factory failure stays the existing trap. Source must prove other duties settled
 on early error. The fixed Source gate atd5d0c0ba7 passes12Reference/24pointer/24value and six
 static actors through both CLI modes. No Core operation, public ABI, source-review
 or proof rule changes follow from these finite connector observations.
+
+Surface S-RECORD-023 flattens bounded copyable metadata records into the existing
+maximum four word fields beside one buffer child. Logical record identity and
+leaf guards remain Source responsibilities. Existing private product workers,
+call occupancy and terminal delegation are reused; scalar-only worker text is
+unchanged. Source admission/emission is implemented, with full-flow qualification
+pending. No Core representation, operation, public ABI or proof rule changes.
 
 A record or variant can declare `derive copy forget`, or either use separately. The checker derives the requested permission from its fields or all case payloads. A generic declaration inherits conditions only on the parameters its representation uses. `dup dest src` requires copying. If `dest:T` and `src:ref<T>`, it copies the referenced value. Dotted operands follow the same type and visibility rules. Overwriting an occupied place, `clear`, and leaving a local in scope on an ordinary exit require permission to forget its contents. Explicit disposal, mandatory settlement and permission to cross a worker boundary have their own rules. A nominal wrapper around a word can grant the same uses as a word. A resource with the same bits still requires settlement.
 

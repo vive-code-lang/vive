@@ -1,5 +1,16 @@
 # Specification changes
 
+## Draft192, contract203 — bounded copyable owner metadata
+
+S-RECORD-023 admits exact local scalar-leaf records within one-owner metadata,
+keeping at most four flattened words and one child duty. Construction snapshots
+all leaves before transfer; unpack installs child cleanup before checking all
+leaves and restoring logical records. Scalar-only worker text is unchanged.
+Source admission/emission passes; full-flow qualification pending. Both references
+reviewed; Core operations/ABI/source lock unchanged. Initial Source errors from
+copyable typing applied to the raw child were fixed; a separate unknown Bytes
+type priority adoption preserves the original frozen forecast and failed logs.
+
 ## Draft191, contract202 — fresh owning-result propagation
 
 S-RECORD-022 selects a private scalar-input factory Result into a fresh product

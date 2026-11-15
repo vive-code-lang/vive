@@ -83,11 +83,13 @@ def construct(emitter, statement, env):
     metadata = []
     # No transfer occurs until all left-to-right evaluation/guards succeed.
     for field, operand in zip(value.metadata, node.children[1:]):
-        result = emitter.expression(operand, env)
-        saved = emitter.slot()
-        emitter.emit(f'set {saved} {result}', operand.token)
-        emitter.guard(saved, field.kind, operand.token)
-        metadata.append(saved)
+        record = emitter.checked.records.get(field.kind)
+        values = emitter.record_value(operand, env) if record is not None else (emitter.expression(operand, env),)
+        for result, kind in zip(values, field.leaf_types):
+            saved = emitter.slot()
+            emitter.emit(f'set {saved} {result}', operand.token)
+            emitter.guard(saved, kind, operand.token)
+            metadata.append(saved)
     ready = emitter.label()
     wrapper = env[statement.binding]
     emitter.emit(f'call {plan.make_name} {" ".join([owner, *metadata, wrapper])} -> {ready} {old_cleanup}', node.token)
@@ -102,7 +104,7 @@ def unpack(emitter, node, env):
     plan = plan_for_product(value)
     wrapper, child = env[source.binding], env[node.binding[0]]
     old_cleanup, outer = emitter.owner_traps[wrapper]
-    metadata = [emitter.slot() for _ in value.metadata]
+    metadata = [emitter.slot() for _ in range(plan.metadata_words)]
     for temporary in metadata:
         if not emitter.lazy_locals:
             emitter.emit(f'drop {temporary}', node.token)
@@ -117,8 +119,17 @@ def unpack(emitter, node, env):
     emitter.mark(ready)
     install_cleanup(emitter, child, value.owner_nominal, outer, node.token)
     # A corrupt/invalid payload is now cleaned through its extracted child.
-    for index, (temporary, field) in enumerate(zip(metadata, value.metadata), 1):
-        emitter.guard(temporary, field.kind, node.value[index])
-    for binding, temporary in zip(node.binding[1:], metadata):
+    chunks, offset = [], 0
+    for index, field in enumerate(value.metadata, 1):
+        words = metadata[offset:offset + field.width]
+        offset += field.width
+        chunks.append(words)
+        for temporary, kind in zip(words, field.leaf_types):
+            emitter.guard(temporary, kind, node.value[index])
+    for binding, words in zip(node.binding[1:], chunks):
         if binding is not None:
-            emitter.emit(f'set {env[binding]} {temporary}', binding.token)
+            kind = binding.type.root().name
+            if getattr(kind, 'name', None) in emitter.checked.records:
+                emitter.copy_result(env[binding], words, binding.token)
+            else:
+                emitter.emit(f'set {env[binding]} {words[0]}', binding.token)

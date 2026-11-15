@@ -126,7 +126,7 @@ def plan_for_product(product):
     """
     from surface.compiler.owned_products import OwnedProduct
     _require(type(product) is OwnedProduct, 'require a checked private product descriptor')
-    plan = select_product(product.core_name, len(product.metadata),
+    plan = select_product(product.core_name, product.metadata_words,
                           terminal=product.terminal, instance=product.instance)
     _require(plan.field_schema == product.core_fields, 'semantic and physical field layouts differ')
     return plan
