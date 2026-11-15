@@ -1,33 +1,22 @@
 # Vive documentation
 
-Start with [Surface](../surface/README.md) to write a program. The Surface compiler checks the source and lowers it to Core. [Core](../core/README.md) checks the procedures, runs them in the reference interpreter and emits C for native execution. The root `./vive` command also exposes an independent numeric research frontend and the local documentation atlas.
+Start with the [Surface quick start](../surface/README.md) to check, run or build a program. Surface lowers its supported source profiles to [Core](../core/README.md). Core checks each procedure and can interpret it or compile it to native code. The root numeric frontend is a separate research control.
 
 ## Working with Vive
 
-| I want to… | Start here |
+| I want to… | Go to |
 | --- | --- |
-| Understand a language rule | The [Surface specification](../surface/spec/SPEC.md) describes the S0 candidate and identifies the implemented profiles. The [Core specification](../core/spec/SPEC.md) describes admission, ordinary outcomes, ownership and the limits of the formal model. Both have HTML editions beside the Markdown. |
-| Change Surface or resume a handoff | Read the [current checkpoint](../surface/STATE.md) and [development plan](../surface/PLAN.md). The [Core interface guide](../surface/CORE_INTERFACE.md) describes the checked boundary. The [editing guide](../surface/EDITING.md) covers source-aware tools. |
-| Work on the compiler | Use the [architecture and test map](repository-architecture.md) to locate the module. Follow a checked procedure through [Core design](../core/DESIGN.md), [optimizer inspection](../core/tools/optimizer.md) or [package builds](../core/design/packages.md). The [Core plan](../core/PLAN.md) tracks remaining work. |
-| Use a library or application port | Start with the [Surface library](../surface/std/README.md), [Core library and coverage](../core/std/README.md), [DefraDB integration](../ports/defradb/README.md) or [FFmpeg commands and codec scope](../ports/ffmpeg/README.md). Each guide names the supported boundary. |
-| Run a test or measure a change | Use [Surface testing](../surface/TESTING.md) for source and cross-layer checks. The [benchmark guide](../benchmarks/README.md) separates the quick suite from the full catalog and compiler studies. The [microbenchmark policy](../benchmarks/POLICY.md) explains how to select a workload. |
-| Set up the editor or documentation site | Install the [editor grammar](../editors/vive/README.md). From the repository root run `./vive docs --port 8787` to browse the research atlas and both spec readers. |
-| Contribute a change | Follow [contributor instructions](../AGENTS.md), the [issue workflow](issue-management.md) and [team coordination](agent-coordination.md). For a language change follow [spec maintenance](spec/README.md). For third-party code consult [licensing](licensing.md). |
-| Work on the project's visual identity | Use the [design system](design/DESIGN.md), [design context](design/CONTEXT.md) and [identity and asset guide](design-identity.md). |
+| Understand a language rule | [Surface specification](../surface/spec/SPEC.md) for source rules and implemented profiles; [Core specification](../core/spec/SPEC.md) for admission, execution and model boundaries. |
+| Build a program or call it from a host | [Surface executables and exports](../surface/BUILDING.md) for source programs; [Core native workers](../core/tools/native.md) for C and Rust consumers of Core. |
+| Find code or choose a test | [Repository architecture and test map](repository-architecture.md). |
+| Resume development | [Surface checkpoint](../surface/STATE.md) and [plan](../surface/PLAN.md), or [Core plan](../core/PLAN.md). |
+| Work across the compiler boundary | [Surface–Core interface](../surface/CORE_INTERFACE.md) and [Core design](../core/DESIGN.md). |
+| Use a library or port | [Surface library](../surface/std/README.md), [Core library](../core/std/README.md), [DefraDB](../ports/defradb/README.md), or [FFmpeg](../ports/ffmpeg/README.md). |
+| Measure performance | [Benchmark suite](../benchmarks/README.md). |
+| Investigate a proposal or past result | [Research index](research/README.md), [Surface research](../surface/RESEARCH.md), [benchmark history](../benchmarks/README.md#historical-performance-evidence), or the [original feasibility atlas](vive/index.md). |
+| Contribute or maintain documentation | [Contributor instructions](../AGENTS.md), [contributor workflow](agent-coordination.md), [spec maintenance](spec/README.md), and [artifact publishing and restoration](artifacts/README.md). |
+| Set up tools or artwork | [Editor grammar](../editors/vive/README.md) or [interface design and visual identity](design/DESIGN.md). Run `./vive docs` for the local atlas. |
 
 ## Which document to update
 
-| Material | Where it belongs and how to maintain it |
-| --- | --- |
-| Implemented behavior, commands and contributor policy | Edit the specification, module guide, runner instructions or workflow that readers use today. Update a generated edition through its source. In a guide that also contains a past run, edit the instructions and keep the results tied to their original revision. |
-| Current work and decisions | Keep active priorities in the layer plans, Surface recovery details in its checkpoint, and actionable outstanding work in GitHub Issues. Record a design choice and its scope in the [Surface decision ledger](../surface/DECISIONS.md) or the owning Core design guide. |
-| A proposed mechanism or deferred alternative | Keep the rationale, assumptions and unresolved questions in the [cross-layer research index](research/README.md), a module design note, or the [Surface research map](../surface/RESEARCH.md). When a proposal ships, link the maintained implementation guide and the qualifying study. |
-| A past experiment, qualification or handoff | Preserve its source revision, inputs, expected outcomes, actual results and limits. Dated benchmark reports, the [benchmark census](../benchmarks/HISTORY.md), [Surface checkpoint history](../surface/history/README.md), original [project brief](project-brief.txt) and [feasibility studies](vive/index.md) answer historical questions. The [artifact guide](artifacts/README.md) explains how to publish and restore their raw evidence. |
-
-### Module-specific exceptions
-
-- **Core.** The [loop optimizer](../core/design/loop-optimizer.md), [checked declarations](../core/design/checked-declarations.md) and package guide describe implemented interfaces inside `core/design/`. The [expressiveness examples](../core/design/expressiveness.md) are candidate APIs and the [value transport plan](../core/design/value-transport-plan.md) is a staged design. The [standard-library guide](../core/std/README.md) describes supported library code; the [typed-storage fixture](../core/spec/storage/README.md) records its separate model, reference and native controls. Fixture READMEs under `core/bench/` record individual controls. Start a new measurement from the benchmark suite.
-- **Surface.** The [feature ledger](../surface/FEATURES.md) and [resource profiles](../surface/RESOURCES.md) distinguish the design target from implementation. The [history index](../surface/history/README.md) points to earlier checkpoints. Under `surface/tests/` and `surface/authoring/`, a frozen prompt, contract or independently specified expected value is a test input, even when written in Markdown. Follow the suite guides for current runner instructions.
-- **Benchmarks and ports.** The case guides define the work that a measurement times. Port runbooks explain how to drive a supported application or codec. A dated result, upstream revision, test registration or failure transcript records what happened in that study. Use those records to reproduce a result and the maintained guides to run new work.
-- **Research atlas.** The numbered documents in `docs/vive/`, the language dossiers and the pros/cons catalogues preserve the original project investigation. The [numeric frontend milestone](vive/18-domain-frontend.md) documents the separate prototype. For current Core scaling, read the [measured implementation](../benchmarks/results/2026-11-14-linear-compiler/README.md) alongside the [algorithm design](research/compiler-scaling-design.md). The design includes worst-case memory bounds that the implementation has yet to establish.
-- **Generated and external material.** Edit the paired spec sources and regenerate their HTML together. Maintain approved artwork through the brand sources. Preserve license texts, third-party notices, upstream snapshots and qualification inputs at the paths their consumers read.
+Change the guide that owns the command or API. Put an unfinished design in its layer plan or the [research index](research/README.md). For dated measurements and frozen inputs, follow the [evidence storage guide](artifacts/README.md).

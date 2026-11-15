@@ -14,21 +14,9 @@ This note records the primary references used to design and maintain the paired 
 
 The maintained Rust Reference states its own limitations, including ongoing work on rule/test coverage and rule-ID organization. Vive adopts the useful idea of explicit rule/test traceability; it does not claim that an external reference supplies a finished normative standard for Vive. [Rust Reference](https://doc.rust-lang.org/reference/introduction.html).
 
-## What makes a rule useful
+## Applying these lessons
 
-A rule should answer what source is allowed, what information checking requires, what happens when it runs, which outcomes retain responsibility and which implementations actually support it. Grammar alone cannot define aliasing, overflow, cancellation or foreign behavior. Equally, a list of ambitions cannot replace a grammar that can be applied to complete examples.
-
-The Surface edition therefore selects a concrete **candidate** source form for review. It keeps the existing familiar/compact/structured authoring experiment open. Keyword-free declarations and `:=` bindings remove repeated introductory words and distinguish binding from update, but no token or agent-success win is claimed without the held-out study.
-
-Core's reference follows the source of the published implementation. Different rule tables and checkers are named as different profiles; model-only capabilities remain separate. Required Surface information is mapped to an actual admissible entry or recorded as a pending connector.
-
-## Maintenance decisions
-
-The two Markdown documents are authored references. A shared JSON manifest produces the same compatibility table in each; it also maps retained features and conformance cases. An interface hash lock catches unreviewed source drift. Both generated HTML editions are checked for reproducibility rather than edited separately.
-
-These are complementary controls. A current hash is not a proof; matching documents are not a translator; a passing fixture is not universal program correctness. The report keeps editorial parity, selected Core execution, pending Surface lowering and formal/native boundaries distinct.
-
-The preservation ledger and original research remain sources for rationale and acceptance. This spec project does not discard achieved Core models, the SSH example or broader resource families to make a smaller-looking document.
+The [maintenance guide](README.md#editorial-and-visual-rules) is the canonical procedure and editorial guidance for Vive. The preservation ledger and original research retain the rationale and acceptance evidence behind the language decisions.
 
 ## Visual decisions
 

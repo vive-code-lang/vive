@@ -1,6 +1,6 @@
 # Core runtime studies
 
-This guide includes retained study recipes. Run `./benchmarks/bench study` for the current maintained selectors. For an older selector, search `./benchmarks/bench coverage QUERY --details` and use the direct driver or the [frozen benchmark checkout](../../HISTORY.md). Historical commands and results below describe their original study boundaries.
+This guide includes retained study recipes. Run `./benchmarks/bench study` for the current maintained selectors. For an older selector, search `./benchmarks/bench coverage QUERY --details` and use the direct driver or the [frozen benchmark checkout](../../README.md#historical-performance-evidence). Historical commands and results below describe their original study boundaries.
 
 The native suite times an exported procedure through one ABI on all four implementations. These studies preserve the other boundaries in the development record. An ordinary executable reports its complete frame. A generated POSIX application performs actual file I/O and joins its workers. Allocation and instruction observers run separately from the clock.
 

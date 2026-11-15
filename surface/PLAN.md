@@ -2,7 +2,7 @@
 
 ## Current checkpoint and immediate priority
 
-Surface supports a local one-owner constructor and destructive unpack, with metadata checked before custody transfers. The [qualified source cases](tests/records/owned-wrappers/source-candidate/README.md) describe the supported boundary. Next, implement and qualify private consuming helper inputs against the [frozen cases](tests/records/owned-wrappers/take-helpers/README.md). Wrapper returns, nesting, public ABI transport and broader resource profiles remain open. See the [SF-007 design](design/owned-wrappers.md), [current checkpoint](STATE.md) and [machine-readable handoff](PROGRESS.json).
+Surface supports [local construction and destructive unpack](tests/records/owned-wrappers/source-candidate/README.md) and [private helpers that consume a wrapper](tests/records/owned-wrappers/take-helpers/STATUS.md). The next stage is [direct private wrapper returns](tests/records/owned-wrappers/returns/README.md). Nesting, public ABI transport and broader resource profiles remain open. Use the [current checkpoint](STATE.md) and [machine-readable handoff](PROGRESS.json) for work in progress, and the [SF-007 design](design/owned-wrappers.md) for its intended scope.
 
 ## Compiler scaling follow-ups
 

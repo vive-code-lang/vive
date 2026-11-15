@@ -2,39 +2,18 @@
 
 Run commands in this guide from `core/`. For maintained performance comparisons, use the [benchmark suite](../../../benchmarks/README.md) from the repository root. Fixture-specific guides below retain their own qualification boundaries.
 
-`nativeC` checks the same Core program as `vive check-exe` and emits C11 for Linux LP64 and Clang. Programs can use ordinary procedures, owned buffers, channels, publication and transaction settlement together. Run from `core/`.
+Reproduce the observed native fixture and compare it with the reference interpreter:
 
 ```sh
 lake build nativeC
-.lake/build/bin/nativeC examples/service.vive > /tmp/vive-service.c
-clang -std=c11 -O2 -pthread -DVIVE_OBSERVE=1 -Iruntime /tmp/vive-service.c runtime/runtime.c -o /tmp/vive-service
-/tmp/vive-service --lost-ack
-.lake/build/bin/nativeC reference examples/service.vive --lost-ack
 CC=clang python3 bench/native/check.py
 ```
 
-All linked procedures are checked. Only procedures reachable by calls, tails and forks from `main` are emitted, together with the native libraries required by those procedures and the host grants.
-
-Each procedure receives a slice of ownership rows and a separate array of machine words. A call passes a prefix and preserves the caller’s suffix. A fork splits both arrays at the same index and joins both children. Self tail calls use a jump, and mutually recursive tails use Clang’s `musttail`. Finite closure dispatch lowers to word comparisons and direct calls. The native program carries no runtime type tag for an owner or protocol state.
+For manual compilation and export commands, use the [native manual](../../tools/native.md).
 
 ## Calling a Core procedure from C or Rust
 
-`nativeC export` emits a function with a C calling convention. For the [DefraDB ordering procedure](../defradb-ordering/ordering.vive), run from `core/`:
-
-```sh
-lake exe nativeC export bench/defradb-ordering/ordering.vive can_be_ordered_by_index vive_ordering > /tmp/ordering.c
-clang -O2 -std=c11 -shared -fPIC -pthread -Iruntime /tmp/ordering.c runtime/runtime.c -o /tmp/ordering.so
-```
-
-```c
-bool vive_ordering(const uint64_t *words, size_t word_count, uint64_t *result);
-```
-
-The caller provides a readable slice for the duration of the call and writable result storage. A zero-length slice may have a null data pointer. The wrapper allocates a private copy, so checked code can mutate, grow, or replace its owner. A successful call writes one result word. An allocation refusal or checked error returns false and leaves the output untouched.
-
-This ABI admits procedures whose first slot is an owner and whose other input slots are vacant. Both exits return an owner in slot zero and a word in slot one. All other slots must be vacant. The wrapper releases the returned owner and clears saved scalars on either exit. Resource-library operations are available through the standalone host. The word-buffer export accepts reachable heap/word procedures with no external capabilities. As with standalone execution, a nonterminating client can run indefinitely, and failure to allocate host bookkeeping can end the process.
-
-The [entry theorem](../../Vive/BufferExport.lean) starts with a represented private copy and proves heap accounting through the modeled release of the returned owner on either exit. Native pointer validity and translation to C are host responsibilities. The initial copy is part of the cost of every call.
+See the [callable export example and caller contract](../../tools/native.md#calling-a-core-procedure-from-c-or-rust).
 
 ## Resource libraries
 

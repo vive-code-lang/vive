@@ -1,6 +1,6 @@
 # Standalone native FLAC decoding
 
-Related command profiles: [FLAC encoding](flac_output.md), [incremental FLAC input](flac_stream.md) and [WAVE input](wav_stream.md). The optional FFmpeg registration is a [separate integration](upstream/flac.md).
+Related command profiles: [FLAC encoding](flac_output.md), [incremental FLAC input](flac_stream.md) and [WAVE input](wave/README.md#streaming-input). The optional FFmpeg registration is a [separate integration](upstream/flac.md).
 
 The standalone audio command decodes native FLAC streams with 4–32 bits per sample and one through eight channels. It accepts the independent channel assignments and all three stereo decorrelations in RFC 9639. The side channel of a 32-bit stereo stream can occupy 33 bits, including in verbatim samples or LPC prediction. Samples leave the decoder in their original channel order. [FLAC frame and subframe specification](https://www.rfc-editor.org/rfc/rfc9639.html#section-9) · [Checked frame decoder](flac.vive) · [Subframe prediction and residuals](flac_subframe.vive)
 

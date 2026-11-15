@@ -1,20 +1,7 @@
-# Vive recovery checkpoint
+# Vive active handover
 
-Continue autonomously on main; no owner pause. Private consuming wrapper inputs
-are qualified at ea8771b75 (feature87c6d37f2): six client cases,12Reference/
-24pointer/24value, four static actors and two separate informed faults.95affected
-Source methods pass normal/-O; earlier local-wrapper runtime cases replay0 as
-reused compatibility. Allholds released. See surface/STATE.md and compactPROGRESS.
-The first shared b12-label failure is retained; the epilogue uses a saved root.
-Earlier full2082Source atf4d stays separate; no new full-suite claim for helpers.
+Continue on `main`. No owner pause or active native build hold applies. An owner-specific pause applies only to that owner’s agents; a shared revision guard applies to everyone using the guarded checkout.
 
-PairedD182/C193check0, unchanged Core review16c39a49d/814paths and ABI. Jeffdocs
-through50efd204e mergedintact684fea3c7; onlygeneratedHTMLconflicts regenerated.
-Raw helperretention verified d9ba97c2a, thenpublish. Rootlastpublished47b9afd04. Next direct
-privatewrapper-return packet d34f3157c is frozen/unimplemented; no owningResult,
-publicABI/nested/host/pending or genericresource/nativeproof/token-gain claim.
+For the current Surface task and its qualified evidence, next action and open scope, read [STATE](surface/STATE.md) and `active_work` in [PROGRESS.json](surface/PROGRESS.json). Use the owning module’s checkpoint for detailed progress; keep this file limited to current holds, entrypoints and recovery instructions.
 
-Atlas8791D182;16Chromiumreaderchecks0, inputhashes matchcommittedfiles.
-Core.lake2GiBactive retained; noownedRustoutputs.8787otherproject. Recovered exact
-Opuslog publishedfebd4b4f8; JeffDocs restored/wiredit. Everypushboardnotice/readback.
-Keep.local/credentials outofGit/releases; preservefailed/reused/rawevidence.
+Keep the active Core Lake cache. The owner’s atlas uses port 8791; port 8787 is occupied on that host. Follow the [coordination protocol](docs/agent-coordination.md#share-work-that-lands-or-needs-review) for published checkpoint notices; read back the notice. Keep credentials and `.local/` files outside Git and release assets.

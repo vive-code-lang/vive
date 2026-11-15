@@ -35,27 +35,14 @@ SITE = ROOT / 'site'
 RECOVERED_EVIDENCE = (ROOT / 'docs/research/results/object-model/opus/log-recovery.json',)
 GUIDES = [
     ('README', 'Documentation map'),
-    ('../surface/spec/SPEC', 'Surface language specification'),
-    ('../core/spec/SPEC', 'Core language specification'),
     ('surface/README', 'Write a Surface program'),
-    ('surface/CORE_INTERFACE', 'Surface to Core'),
-    ('core/DESIGN', 'Core design'),
-    ('repository-architecture', 'Repository architecture and tests'),
-    ('surface/TESTING', 'Test Surface and Core together'),
-    ('surface/STATE', 'Resume Surface development'),
-    ('surface/PLAN', 'Surface development plan'),
-    ('core/PLAN', 'Core development plan'),
-    ('surface/DECISIONS', 'Surface decisions'),
-    ('surface/FEATURES', 'Surface features and guarantees'),
-    ('surface/RESOURCES', 'Resource profiles'),
-    ('surface/SYNTAX', 'Surface syntax and candidate forms'),
-    ('surface/TOKENS', 'Surface authoring cost target'),
-    ('spec/README', 'Maintain the specifications'),
-    ('agent-coordination', 'Agent coordination'),
-    ('issue-management', 'GitHub issue workflow'),
-    ('artifacts/README', 'Publish and restore evidence'),
-    ('licensing', 'License and notices'),
-    ('design-identity', 'Design identity and assets'),
+    ('core/README', 'Work with Core'),
+    ('../surface/spec/SPEC', 'Surface specification'),
+    ('../core/spec/SPEC', 'Core specification'),
+    ('repository-architecture', 'Find code and tests'),
+    ('benchmarks/README', 'Run benchmarks'),
+    ('ports/README', 'Work on an application port'),
+    ('agent-coordination', 'Coordinate a contribution'),
 ]
 RESEARCH = [
     ('research/README', 'Cross-layer research index'),
@@ -232,6 +219,15 @@ def build():
                 ROOT / 'core/PLAN.md', ROOT / 'core/DESIGN.md',
                 ROOT / 'core/design/value-transport-plan.md',
                 ROOT / 'core/bench/scalar-inputs/host-reads/README.md']
+    # Module entry points and the manuals they own are available in the offline atlas.
+    sources += [ROOT / name for name in (
+        'core/README.md', 'core/tools/optimizer.md', 'core/tools/native.md',
+        'core/design/packages.md', 'core/design/checked-declarations.md',
+        'core/design/loop-optimizer.md', 'benchmarks/README.md', 'benchmarks/POLICY.md',
+        'ports/README.md', 'ports/defradb/README.md', 'ports/ffmpeg/README.md',
+        'ports/ffmpeg/PORTING.md', 'ports/ffmpeg/wave/README.md',
+    )]
+    sources += sorted((ROOT / 'core/std').glob('*.md'))
     # Restored evidence can contain frozen copies of Markdown inputs. They
     # remain available at their recorded paths, but are not active articles.
     ignored = subprocess.run(['git', 'check-ignore', '-z', '--stdin'], cwd=ROOT,
@@ -245,17 +241,11 @@ def build():
                if source.relative_to(ROOT).as_posix().encode() not in ignored_paths]
 
     def relative_document(source):
-        if source.is_relative_to(SURFACE):
-            return Path('surface') / source.relative_to(SURFACE)
-        if source.is_relative_to(ROOT / 'core'):
-            return Path('core') / source.relative_to(ROOT / 'core')
         if source.is_relative_to(DOCS):
             return source.relative_to(DOCS)
-        if source.is_relative_to(ROOT / 'tests'):
-            return Path('tests') / source.relative_to(ROOT / 'tests')
-        if source.is_relative_to(ROOT / 'experiments') or source.is_relative_to(ROOT / 'editors'):
-            return source.relative_to(ROOT)
-        return source.relative_to(ROOT / 'docs')
+        if source.is_relative_to(ROOT / 'docs'):
+            return source.relative_to(ROOT / 'docs')
+        return source.relative_to(ROOT)
 
     document_urls = {source.resolve(): Path('docs') / relative_document(source).with_suffix('.html')
                      for source in sources}
@@ -333,7 +323,7 @@ def build():
                         shutil.copy(target, SITE / destination)
                         web_path = posixpath.relpath(destination.as_posix(), (Path('docs') / relative.parent).as_posix())
                         link = urlunsplit(('', '', web_path, parsed.query, parsed.fragment))
-                    elif target.is_relative_to(ROOT) and (target.is_relative_to(ROOT / 'benchmarks') or target.is_relative_to(ROOT / 'core') or target.is_relative_to(ROOT / 'ports') or target.is_relative_to(ROOT / 'tests') or target.is_relative_to(ROOT / 'experiments') or target.is_relative_to(ROOT / 'proofs') or target == ROOT / 'AGENTS.md' or re.fullmatch(r'L\d+(?:-L\d+)?', parsed.fragment)):
+                    elif target.is_relative_to(ROOT) and (target.is_relative_to(ROOT / 'benchmarks') or target.is_relative_to(ROOT / 'core') or target.is_relative_to(ROOT / 'ports') or target.is_relative_to(ROOT / 'tests') or target.is_relative_to(ROOT / 'experiments') or target.is_relative_to(ROOT / 'proofs') or target.is_relative_to(ROOT / 'scripts') or target == ROOT / 'AGENTS.md' or re.fullmatch(r'L\d+(?:-L\d+)?', parsed.fragment)):
                         repository_path = target.relative_to(ROOT).as_posix()
                         kind = 'tree' if target.is_dir() else 'blob'
                         link = urlunsplit(('https', 'github.com', '/vive-code-lang/vive/'+kind+'/main/'+quote(repository_path, safe='/'), parsed.query, parsed.fragment))

@@ -1,8 +1,24 @@
 # Surface-to-Core interface
 
+## Boundary and entry paths
+
+Surface owns source-level syntax, name resolution, semantic domains, high-level visibility, inference, diagnostics and translation. Core owns the checked procedure/control-flow language, resource transitions, host admission, runtime and native lowering. Do not bypass Core checking by generating unchecked native code or constructing admission evidence outside its intended API.
+
+The initial connector emits Core `.vive` source and invokes its existing tools. Both layers use the project's extension; their parsers and current entrypoints are distinct. Do not route an existing Core program through root `./vive` or claim the root numeric frontend already understands Surface.
+
+Lean clients can pass parsed modules to `Vive.Compiler.check`, or a single source string to `Vive.Compiler.fromSource`. File clients use `Vive.Compiler.load`. Each entry resolves names and returns the same checked procedure graph. Surface retains responsibility for its own domain, visibility and source-location rules.
+
+`Vive.Compiler.checkExecutable` admits the selected `main` as a closed service or a scalar entry. A library export selects its root and checks the public argument and exit declarations. The selected root, its reachable helpers and their source locations remain in the checked graph.
+
+`lake exe nativeC bind-rust FILE OUT_DIR PROCEDURE SYMBOL` writes a checked C worker and its borrowing Rust interface. The same module may contain host projections, scalar helpers and storage procedures. Surface can use only capabilities it lowers and its host adapter can supply.
+
+For runnable Surface commands, use the [build and export guide](BUILDING.md). Core tool commands are documented separately in [Core native tools](../core/tools/native.md).
+
+## Profile reviews and historical qualifications
+
 For a new connector, start with the boundary and entry paths, then consult the relevant profile and its qualification. The sections below retain narrower historical reviews; their pins apply only to the stated cohorts.
 
-The [local one-owner wrapper](tests/records/owned-wrappers/source-candidate/README.md) lowers construction and destructive unpack to existing Core resource operations. This qualified private Source connector keeps the child's terminal obligation; public wrapper transport and private consuming helper parameters are separate work.
+The [local one-owner wrapper](tests/records/owned-wrappers/source-candidate/README.md) lowers construction and destructive unpack to existing Core resource operations. [Private consuming helpers](tests/records/owned-wrappers/take-helpers/STATUS.md) transfer the duty after argument evaluation. Traps before and after unpack settle the wrapper and the extracted child, respectively. Public wrapper transport remains open.
 
 Pure copyable native inputs now have a separate [qualified profile](tests/records/native-outcome-inputs/README.md). Checked cleanup scopes also admit [copied field results](tests/records/field-scopes/README.md) from a complete RHS outcome. Neither grants owning fields, loans or general host/view composition.
 
@@ -110,19 +126,9 @@ survive callee normal return; modeled traps settle callee then caller. The
 native capture behavior from accessor stable-value-only controls. Core/ABI/source
 lock remain unchanged; lexical/get/text capture expansion is not implied.
 
-## Boundary and entry paths
-
-Surface owns source-level syntax, name resolution, semantic domains, high-level visibility, inference, diagnostics and translation. Core owns the checked procedure/control-flow language, resource transitions, host admission, runtime and native lowering. Do not bypass Core checking by generating unchecked native code or constructing admission evidence outside its intended API.
-
-The initial connector emits Core `.vive` source and invokes its existing tools. Both layers use the project's extension; their parsers and current entrypoints are distinct. Do not route an existing Core program through root `./vive` or claim the root numeric frontend already understands Surface.
-
-Lean clients can pass parsed modules to `Vive.Compiler.check`, or a single source string to `Vive.Compiler.fromSource`. File clients use `Vive.Compiler.load`. Each entry resolves names and returns the same checked procedure graph. Surface retains responsibility for its own domain, visibility and source-location rules.
-
-`Vive.Compiler.checkExecutable` admits the selected `main` as a closed service or a scalar entry. A library export selects its root and checks the public argument and exit declarations. The selected root, its reachable helpers and their source locations remain in the checked graph.
-
-`lake exe nativeC bind-rust FILE OUT_DIR PROCEDURE SYMBOL` writes a checked C worker and its borrowing Rust interface. The same module may contain host projections, scalar helpers and storage procedures. Surface can use only capabilities it lowers and its host adapter can supply.
-
 ## Development connector
+
+See [Build and export Surface programs](BUILDING.md) for the runnable workflow. This section defines the checked interface.
 
 Surface emits ordinary Core procedures for standalone programs and callable exports. A standalone `main` binds its input during emission. A callable root receives word arguments at runtime and names its result slots. Both preserve explicit range guards and scalar traps and use the same Core admission, reference execution and native lowering. The [profile limits](spec/SPEC.md#implemented-scalar-development-profile) define the admitted Surface operations. The [integration report](../docs/spec/results/surface-scalar.json) records their independent outcomes.
 
@@ -178,7 +184,7 @@ clang -O3 -std=c11 -fPIC -shared -pthread -Iruntime /tmp/vive-ordering.c runtime
 
 This is the Linux C-emission path. Target availability and ABI details require their own checks. The native CLI loads the checked graph and selects the library root through `Vive.Compiler.exporter`. The exported signature defines its host arguments and outcomes. A closed `main` has its own executable-entry requirements.
 
-The implemented pilot accepts a host-owned word buffer, copies it into Core-owned storage, releases the copy and returns a status plus result. Its checked behavior does not imply zero-copy or zero-cost interoperability. Read the [callable ABI](../core/bench/native/README.md#calling-a-core-procedure-from-c-or-rust) and [pilot evidence](../core/bench/defradb-ordering/README.md).
+The implemented pilot accepts a host-owned word buffer, copies it into Core-owned storage, releases the copy and returns a status plus result. Its checked behavior does not imply zero-copy or zero-cost interoperability. Read the [callable ABI](../core/tools/native.md#calling-a-core-procedure-from-c-or-rust) and [pilot evidence](../core/bench/defradb-ordering/README.md).
 
 Jeff's interop work targets original Rust host data without caller-visible repacking/cache rewrites, with enforced borrow/lifetime/mutation contracts and first-call costs included. Borrowed views and structured Rust rendering are separate experiments. Their implementation and measurements must be checked at their exact revisions; prepared-input controls do not meet the complete target by themselves. Surface must coordinate before overlapping that work.
 

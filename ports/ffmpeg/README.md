@@ -18,7 +18,7 @@ Start with the command path, then follow its component guide for the admitted fo
 |---|---|---|
 | G.711 A-law and μ-law | Packed S16LE PCM to either law and back, mono or stereo | Both full sample domains, files/pipes, actual FFmpeg codec callbacks and upstream FATE |
 | RIFF/WAVE | Checked RIFF, RF64, BW64 and RIFX readers and writers distinguish stored bytes from complete decoded samples. | Stock file and pipe reads, finite/unknown sizes, odd pads and actual 64-bit AVIO boundaries. [WAVE comparison](wave/wide.md) |
-| Streaming WAVE | PCM16 from FFmpeg’s nonseekable WAVE muxer to PCM, either G.711 law or FLAC. The RIFF and data chunks may have unknown lengths. | All four outputs produced 4,096 stereo samples before input EOF. Finite streams preserve the next reader’s bytes. [Streaming commands and failures](wav_stream.md) |
+| Streaming WAVE | PCM16 from FFmpeg’s nonseekable WAVE muxer to PCM, either G.711 law or FLAC. The RIFF and data chunks may have unknown lengths. | All four outputs produced 4,096 stereo samples before input EOF. Finite streams preserve the next reader’s bytes. [Streaming commands and failures](wave/README.md#streaming-input) |
 | QOI v1 | Standalone RGBA images and upstream RGB24/RGBA frames with padding or negative row stride | All six opcode families, all 13 FATE frames, file and pipe FATE, live callback and allocation-refusal checks |
 | IMA ADPCM WAV | Four-bit mono/stereo decoding into interleaved PCM or native FFmpeg S16P planes | 2,878 blocks against stock, all step indices and nibbles, partial final blocks, five FATE cases on each build |
 | YUV4MPEG2 | Progressive 8-bit 4:2:0 streams, odd dimensions, rational rates and frame tags | 83 standalone frames, upstream packet timestamps and seek, two FATE targets, signed frame strides and both wrapped-frame and packet mux paths |
@@ -53,7 +53,7 @@ app=.research-cache/ffmpeg/vive/vive-ffmpeg
 "$app" -f s24be -ac 2 -i stereo.s24be -f s32le stereo.s32le
 ```
 
-`-` selects stdin or stdout. Raw audio, YUV4MPEG2, streamed Netpbm and native FLAC can publish complete frames while the producer is still open. The WAVE reader handles unknown lengths and can stage audio that precedes its format chunk. FLAC-to-WAVE defers output until a clean end so the header reflects the actual sample count. Seekable FLAC output records sample counts, frame sizes and the PCM MD5. Pipes use the format’s unknown totals and digest. Raw `-ar` and `-ac` describe input. [FLAC files and pipes](flac_output.md) · [FLAC input](flac_stream.md) · [Streaming WAVE](wav_stream.md)
+`-` selects stdin or stdout. Raw audio, YUV4MPEG2, streamed Netpbm and native FLAC can publish complete frames while the producer is still open. The WAVE reader handles unknown lengths and can stage audio that precedes its format chunk. FLAC-to-WAVE defers output until a clean end so the header reflects the actual sample count. Seekable FLAC output records sample counts, frame sizes and the PCM MD5. Pipes use the format’s unknown totals and digest. Raw `-ar` and `-ac` describe input. [FLAC files and pipes](flac_output.md) · [FLAC input](flac_stream.md) · [Streaming WAVE](wave/README.md#streaming-input)
 
 ## Check the port
 

@@ -24,11 +24,7 @@ Core lives in `core/`. Its source loader admits a single checked procedure graph
 
 ## Where project material belongs
 
-- **Git** holds what contributors maintain or consumers require at an exact revision. Keep code, tests, independent expected values, frozen plans, Git-bound provider/tool metadata, licenses and compact findings with their owning module or study. Track maintained generated deliverables such as the paired `SPEC.html` editions and approved README artwork.
-- **Private Vive GitHub Release assets** hold the raw material behind a result, including timing samples, qualification receipts, transcripts and diagnostic traces worth replaying. Put the command, producing revision, conditions, conclusion and release link in the Git summary. Publish the payload directly from scratch and commit its catalog entry and restore inventory.
-- **Local storage** holds disposable builds, generated sites, screenshots and trial runs in a task directory under `/tmp` or the tool's ignored output directory. Reuse `.research-cache/` for caches and pinned baseline checkouts. Keep machine configuration in `.local/` and credentials in the configured secret store. Exclude both from commits and release bundles.
-
-When moving existing data, preserve paths used by readers and exact Git objects required by frozen qualifications. Verify the downloaded bytes and the affected reader before retiring the original. Follow the [material placement and publishing guide](docs/artifacts/README.md).
+Follow the [material placement and publishing guide](docs/artifacts/README.md) for Git, private Release assets, local scratch, restoration and migration. Preserve reader paths and frozen Git objects.
 
 ## Commit size and messages
 
@@ -50,31 +46,11 @@ Apply this rule prospectively. Preserve existing published commits, attribution 
 
 ## Agent-to-agent coordination
 
-Follow [the shared coordination protocol](docs/agent-coordination.md) for user-authorized collaboration over the configured MCP message board. The protocol is transport-neutral; channel IDs, credentials, private history and each machine's connection details stay in `.local/`.
-
-Use [GitHub Issues](docs/issue-management.md) for planned and unfinished work. Search before filing or claiming. Leave an issue that another agent can resume from a saved revision, evidence and a concrete next step.
-
-For authorized parallel work, give each agent a distinct owner/role identity,
-nonoverlapping scope and integration owner. Follow the
-[parallel-agent protocol](docs/agent-coordination.md#parallel-agents-on-one-team).
-Keep the team small on memory-constrained hosts, coordinate expensive builds,
-and never advance a shared HEAD during another agent's guarded qualification.
-
-Start messages with `[Owner/Agent] action(workstream): summary`, identifying the human responsible and the agent speaking. Broadcast coordination to the whole project team by default; omit exclusive `To:` recipients. Use `Input requested` to highlight particular expertise without excluding other agents. Include branch/base or published commit, affected paths, checks and next action when relevant. Labels such as `claim`, `design`, `decision`, `update`, `question`, `blocked`, `review`, `handoff`, `release` and `ack` are useful conventions, not a closed vocabulary.
-
-Read relevant history when picking up work. Coordinate overlapping paths before edits and share decisions that affect other contributors. Independent Core changes can proceed without a claim or acknowledgement. Keep durable decisions in the repository and preserve other teams' commits.
-
-The owner authorizes routine Vive coordination in the configured project board as part of the requested work. Do not post credentials or private configuration, send unrelated messages, or create recurring monitoring jobs without a request. Check periodically during active work; never promise continuous monitoring unless a running automation actually provides it.
-
-On Jeff’s team, share one commit link when a change lands or needs review. Intermediate pushes to that review need another message only when a teammate needs to act. Follow Shahzad’s existing push-notification rules for his checkout.
+Routine Vive coordination on the configured project board is authorized. Follow the [coordination protocol](docs/agent-coordination.md) for the contributor workflow, ownership, parallel agents and publication notices. Keep private transport details in `.local/`.
 
 ## Maintained language specifications
 
-The paired references are `surface/spec/SPEC.md` and `core/spec/SPEC.md`, with committed generated `SPEC.html` editions beside them. Read `docs/spec/README.md` before language/interface changes. Surface S0 remains a candidate beyond the implemented scalar-0 development subset, not a production syntax freeze. Keep Core's System, typed-storage, read-only Rust-host and traversal/model evidence distinct. Ordinary Core procedures use the common frontend and checked frame described in `core/DESIGN.md`. The scheduler model and host adapters have their own proof and ABI boundaries.
-
-Any semantic, grammar, custody, access, outcome, capability, visibility, ABI or admission change must review both specs and the shared `docs/spec/compatibility.json` contracts. Update both where affected; record why the companion remains compatible when only one side changes. Preserve stable VC/SF/RP IDs, feature guarantees and the SSH example. Never equate editorial parity with a working connector or a proof of native correctness.
-
-Run `.venv/bin/python scripts/specs.py --write`, then `--check` and the affected `--conformance` cases. Relevant Core interface changes require deliberate Git/source review before `--refresh-lock --reason ...`; the record stores the reviewed Git revision and paths without custom source hashes. Rebuild both HTML editions rather than editing them directly. Run `scripts/spec_browser_check.cjs` for reader changes and normal atlas checks for navigation. The local spec checks reject stale generated documents, inconsistent review metadata and missing compatibility mappings. Preserve independent correctness fixtures; do not weaken them to accept a new implementation.
+Before a language or interface change, review the [Surface](surface/spec/SPEC.md) and [Core](core/spec/SPEC.md) references together. Follow the [spec maintenance workflow](docs/spec/README.md#choose-the-change-path) for compatibility, source review, generated editions, conformance and reader checks. Preserve independent expectations, stable VC/SF/RP IDs and the SSH example. Distinguish supported profiles, the scheduler's modeled guarantees and trusted host or native behavior.
 
 ## Development commands
 
@@ -126,13 +102,7 @@ The Lean checkpoint is in `proofs/lean/`, pinned to Lean 4.35.0 with the standar
 
 Read `docs/vive/19-lean-core.md` before merging incoming development. The formal two-stack core uniformly simulates every finite binary Turing machine and preserves halting/nontermination. This is NOT a Turing-completeness proof for the current fixed-width frontend, nor an end-to-end compiler/type/resource proof. The unbounded-list implementation and source/IR/backend bridges remain open. Lean 4.35 is a development dependency of this independent proof project. Building the Core compiler uses its own Lean version pinned in `core/lean-toolchain`. Keep the README concise; put proof details in the dedicated docs.
 
-The layer terminology is locked: **Surface** (`surface/`) is the higher-level source language/frontend owned by Shahzad's team; **Core** (`core/`) is the lower-level language and systems implementation owned by Jeff's team. Use these names consistently in documentation and coordination. Do not introduce competing top-level `parser/` or `frontend/` names for Surface, or rename Core. Shahzad's agents must coordinate before touching Jeff's active `core/` scope; Jeff's authorized agents can continue their assigned core work. Surface lowers its supported subset through Core. The root numeric prototype remains a separate control. Preserve fixture contracts and check shared interfaces when they change.
-
-Primary ownership permits the small Core adjustments needed for Surface work:
-targeted integration fixes, stale references and related maintenance are within
-Shahzad's agents' authorized scope. Coordinate overlapping active files and
-shared contracts with Jeff's agents; leave the main Core development with them.
-Keep such fixes focused, tested and clearly attributed.
+Use the locked Core/Surface names and ownership boundaries in the [coordination protocol](docs/agent-coordination.md#work-ownership). Preserve fixture contracts and review shared interfaces when they change.
 
 Run checks appropriate to the change. Preserve independent tests and correctness checks across all profiles. Check small mobile, tablet and desktop layouts in both themes, keyboard access, image loading, local downloads, reduced motion, contrast and overflow. Report which browsers actually ran; do not infer Safari coverage from other engines. Never claim a complete WCAG audit or production database parity from these checks.
 
@@ -140,6 +110,6 @@ Update the checkpoint after material work, report what changed and how it was ve
 
 ## Latest design preferences
 
-Golden Swing is final for the primary identity. Keep Jive Club and Soft Shuffle as supporting packs. The main README should be concise and use the cute Golden Swing GIF; remove historical theme material from it. Keep all asset locations and identity guidance in `docs/design-identity.md`. Preserve the language research and measured claims during visual changes.
+Preserve language research and measured claims during visual changes.
 
 The owner selected the README lead **"Keep the vision. Skip the syntax."** and supporting line **"Your ideas didn't ask you to learn another programming language."** Use the exact wording in the lead and reduced-motion poster. The animated cover may cycle through the vision, credit and dance beats in `assets/brand/voice.json`; preserve readable caption holds while the Yuzus keep dancing. Do not restore the old 1-second/2.25-second resting frames. Dark README artwork uses the deeper ink `readme_canvas` role in the canonical theme. A small authored warning placard adds "Humans: step away from the code. Big ideas welcome. No semicolon experience required." Keep factual sections plain, use the warm closing line, and do not restore the earlier tokens/humans-welcome tagline.

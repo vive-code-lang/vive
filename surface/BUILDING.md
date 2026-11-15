@@ -1,0 +1,45 @@
+# Build and export Surface programs
+
+Run these commands from the repository root. Surface checks Source and emits checked Core procedures; Core supplies admission, reference execution and native C lowering. Build Core's pinned tools first:
+
+```sh
+(cd core && lake build vive nativeC declarations)
+```
+
+Use the [Core toolchain setup](../core/README.md#try-it) for the pinned Lean version and macOS deployment target. Native builds also require a system C compiler. See [Core native tools](../core/tools/native.md) for Core's own CLI and [the interface](CORE_INTERFACE.md#boundary-and-entry-paths) for the layer boundary.
+
+## Choose the entry point
+
+Use the [quick start](README.md#start-here) to check and run a program with fixed inputs. `build` binds the selected inputs during emission. For inputs supplied on each call, export the procedure below or build a shared library. Use `./surface/vive api FILE --entry NAME` to inspect one entry's declared interface and the [editing guide](EDITING.md) to change a checked body.
+
+## Export runtime inputs
+
+```sh
+./surface/vive emit-core-export surface/spec/examples/sum.vive --entry sum_to --output /tmp/sum.vive
+core/.lake/build/bin/nativeC export /tmp/sum.vive surface_export vive_sum_to > /tmp/sum.c
+```
+
+The scalar pointer ABI takes one `uint64_t` per parameter and a writable result pointer. True publishes the result; false is a trap and leaves it untouched. A successful Bool false returns true with result zero. The [direct export interface](CORE_INTERFACE.md#direct-runtime-scalar-export) defines outcome transport and caller obligations. `--export-name` selects the Core procedure name; the C symbol is chosen separately.
+
+`--calls inline` is the default. `--calls shared` emits reachable helpers as checked Core calls; `--calls auto` chooses between supported lowering strategies for admitted pure graphs. See [call sharing](CALL_SHARING.md) for budgets, failure behavior and measured native results. Neither mode promises native body sharing.
+
+## Build a callable Linux library
+
+```sh
+./surface/vive build-lib surface/tests/build/library/words.vive --entry run --output /tmp/vive-word-library
+./surface/vive build-lib surface/tests/build/library-group/plain.vive --entries increase flip choose at --output /tmp/vive-group
+```
+
+Choose new output destinations with existing parents. The single-entry bundle includes `libvive.so`, `vive_entry.h`, `api.json`, license/notices and a manifest. Groups package one to eight public entries, with `vive.h`, per-entry headers/APIs and ordered manifest mappings. Compile against the generated headers: the value ABI returns a struct with `ok` and result words; read payloads only when `ok` is true. An ordinary Source error remains distinct from a trap.
+
+For a single entry, `--export-name` changes the C symbol/header. `--calls shared`, `--opt s` and optional `--link-layout compact` select supported lowering, optimization and ELF packaging choices. Consult the independent [library](tests/build/library/README.md), [group](tests/build/library-group/README.md), [compact layout](tests/build/compact-layout/README.md) and [provider](tests/build/library-provider/README.md) qualifications for exact admitted profiles and receipts.
+
+## Check a Core provider
+
+```sh
+./surface/vive check surface/tests/libraries/multi-output/program.vive \
+  --core-library surface/tests/libraries/multi-output/provider.vive \
+  --core-query compiled
+```
+
+This command needs the pinned Lake on `PATH`, in `LAKE`, or passed with `--lake`. It checks the Source declarations against the provider. Full Core admission is a separate step. See the [provider qualification](tests/libraries/multi-output/admission/CANDIDATE.md) and [independent test plan](TESTING.md) before extending a connector.

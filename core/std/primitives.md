@@ -1,0 +1,41 @@
+# Numeric, byte and text primitives
+
+[Byte I/O](byte_io.vive) reads and writes little-endian fields in borrowed buffers. The [bit reader](bit_reader.vive) reads unsigned and signed fields MSB first or counts a bounded unary prefix. Complete field and bounded unary reads advance the cursor only on success. For cumulative input, `bits_unary_continue` preserves progress across fragments and distinguishes an unterminated prefix from a violated bound. The unary scanner clips the search once by quota, cursor space and view length, then reads whole words between its partial head and tail. Typed words support `clz dst src` and `ctz dst src` to count zeros from either end. Both return 64 for zero. The FLAC decoder uses these ordinary library procedures for STREAMINFO, frame headers and Rice-coded residuals. [Fragment and bound checks](../bench/bit-reader/check.py) · [Executable cursor and framing cases](../../ports/ffmpeg/flac_framing_check.py)
+
+`bits_read_le` reads up to 64 bits least-significant-bit first. `bits_ones_le` counts a run of ones through its terminating zero. Both leave the cursor unchanged when the input or bound is insufficient. `crc32_ieee_update` accepts the preceding reflected CRC state, so callers can checksum a stream across multiple borrowed buffers. For callers that maintain their own scan loop, `crc32_ieee_step8` advances a word by eight reflected shifts with polynomial `0xedb88320`. This also defines its result for inputs greater than 255. [Bit reader](bit_reader_le.vive) · [CRC32](crc32.vive) · [Eight reflected shifts](crc32_step.vive) · [Guarded reads and split checksums](../bench/bit-reader/check_le.py)
+
+Packed byte-string keys store eight bytes per word. Their structural order matches lexicographic byte order, including proper prefixes with zero trailers. Construction accepts a borrowed byte subrange. Indexing and prefix checks can inspect a resident key through a scoped reference. [API and prefix scans](../bench/packed-bytes/README.md)
+
+`word_shift_left_exact(data, count, result)` returns the exact unsigned left shift
+or refuses without publishing a result. Counts of 64 or more refuse even for
+zero data. The caller can apply its own domain limits after success.
+[Core procedure](checked_word.vive)
+
+`word_round_mask` computes `(value + mask) & ~mask` for two unsigned words and refuses sums above `UINT64_MAX`. An alignment of 5 uses mask 4, so input 7 produces 11. Both FFmpeg’s sample and frame layouts use this mask rule. [Source](word_align.vive) · [128-bit reference](../bench/word-align/check.c)
+
+`i64_to_f64` interprets all 64 bits of a word as a two’s-complement integer and returns the nearest binary64 value, with ties going to the even significand. Integer zero produces +0. Modular subtraction gives the exact magnitude even for `INT64_MIN`. A caller with a narrower signed input first sign-extends it to 64 bits. Native calls use the existing IEEE export and floating-point environment requirements. [Source](int_float.vive) · [Bit-exact checks](../bench/ieee/signed64/check.py) · [IEEE execution profile](../design/ieee/README.md)
+
+`ambient_f32` provides typed binary32 arithmetic for programs that observe the calling thread’s rounding mode and exception flags. `ambient_f32_from_u32` converts a word in the unsigned 32-bit range. `ambient_f32_mul` multiplies two `f32` values. `ambient_f32_trunc_i32` truncates toward zero and returns a sign-extended word. It checks the range before conversion. None of these calls changes the rounding mode or clears existing flags. The host also controls the thread’s exception masks. Multiplying zero by infinity raises invalid. If the host unmasks invalid, that call can trap before it returns a Vive outcome.
+
+Use `ambient_f32_unit_scale` to multiply a factor up to 2,147,483,520 by a fraction from zero through one and truncate the result. The input bounds establish that the signed result fits. `ambient_f32_round_i32` rounds to an integer in the caller’s rounding mode. Grant `ambient_f32.vive` with `--trust-foreign-module` when exporting these instructions. The native compiler emits the operations inline under strict floating-point settings. Existing builds can remove `-include core/runtime/ambient_f32.h`.
+
+`byte_rows_within` tests whether every row lies in one allocation. It accepts an offset, capacity, row width, count and signed byte stride. Zero rows or zero width touch no bytes. For three five-byte rows beginning at byte 16 with stride −8, a 21-byte allocation suffices, and 20 bytes do not. [Source](strided_range.vive) · [Signed 128-bit reference](../bench/strided-range/check.c)
+
+`byte_rows_relation` classifies two increasing row grids as separate, interleaved without overlap, or overlapping. It refuses a nonempty grid whose pitch or last endpoint is invalid. [Source](strided_disjoint.vive) · [Independent row-grid comparison](../bench/strided-range/disjoint.c)
+
+`byte_rows_readable` checks signed-pitch rows in a prefix and an optional suffix separated by a gap. `byte_copy_rows` checks every source row and the destination capacity before copying into a contiguous output. It uses the `byte_copy_bulk` identity map for individual row fragments. An empty copy returns zero, and a refused copy leaves the destination bytes intact. [Row copy](strided_copy.vive) · [Identity map](byte_copy.vive) · [Independent row-layout comparison](../bench/strided-range/copy.c)
+
+`byte_find` returns the first matching byte at or after a start offset, or the input length when no match exists. `byte_trim_end` returns the prefix length after removing a suffix of equal bytes. It checks the final byte first and scans longer runs eight bytes at a time. Both operate on borrowed byte views. [Source](byte_search.vive) · [Reference cases](../bench/byte-search/Reference.lean) · [Guarded find comparison](../bench/byte-search/host.c)
+
+The word-level matching mask and first/last matching lane live in [word_byte_lanes.vive](word_byte_lanes.vive), shared by byte-view and typed word-window searches.
+
+[Borrowed byte comparison](byte_order.vive) returns 0, 1 or 2 for less, equal or greater in unsigned lexicographic order. It compares complete eight-byte groups as big-endian words, then reads the tail one byte at a time. A proper prefix sorts before the longer input. The procedure allocates no storage. [Proofs and executable checks](../bench/byte-order/README.md)
+
+`bits_reverse8` and `bits_reverse16` reverse the low octet or halfword of a word. The octet procedure has a checked 256-entry table for byte inputs. [Bit reversal](bit_reverse.vive)
+
+`bits_count_ones` returns the number of set bits in a 64-bit word. [Bit count](bit_count.vive)
+
+`ascii_uint` consumes a decimal field, clamps its value to the caller's limit and reports overflow. `ascii_uint_exact` refuses at the first overflowing digit. Both leave their outputs vacant if no digit was read. [ASCII scanners](ascii.vive)
+
+
+`ascii_decimal` reads one complete unsigned decimal field up to a caller-supplied limit. `hex_decode` accepts either letter case and reports how many bytes it wrote. `word_gcd` and `word_fraction` operate on unsigned 64-bit words. A zero denominator refuses the fraction. [ASCII](ascii.vive) · [Hex](hex.vive) · [Rational arithmetic](rational.vive)
