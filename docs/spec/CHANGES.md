@@ -1,5 +1,14 @@
 # Specification changes
 
+## Draft193, contract204 — bounded explicit spawn authority
+
+S-EFFECT-001 admits !{spawn}/!{} on ordinary Source bodies, propagates declared
+requirements across acyclic calls and fingerprints explicit public effects. Old
+omitted-effect APIs stay byte-identical. Module/editor tests preserve contracts
+and exact body selection. This does not implement spawn or grant Core authority;
+Core companion reviewed, operations/ABI/source lock unchanged. Initial new module
+test used unsupported quoted-import syntax; corrected to existing import lib.
+
 ## Draft192 editorial supplement — native worker placement
 
 Correct Core VC-008 to match Native/Instructions.lean: the right worker runs on

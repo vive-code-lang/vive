@@ -150,6 +150,27 @@ class Parser:
         self.take(']')
         return ResultType(ok, err)
 
+    def effect_annotation(self):
+        """An explicit signature declaration, without any execution authority."""
+        if not self.accept('!'):
+            return None
+        self.take('{')
+        effects = []
+        if not self.accept('}'):
+            while True:
+                effect = self.take()
+                if effect.text != 'spawn':
+                    fail('S_EFFECT', f'unknown effect {effect.text}', effect)
+                if effect.text in effects:
+                    fail('S_EFFECT', f'duplicate effect {effect.text}', effect)
+                effects.append(effect.text)
+                if self.accept('}'):
+                    break
+                self.take(',')
+        if self.token.text == '!':
+            fail('S_EFFECT', 'function signature has more than one effect annotation', self.token)
+        return tuple(effects)
+
     def parse(self):
         self.take('module')
         module = self.name().text
@@ -282,6 +303,10 @@ class Parser:
                     if self.token.text != '->':
                         fail('S_UNSUPPORTED', 'an explicit return contract is required', self.token)
                     self.take('->'); result = self.type_name()
+                    effect_token = self.token
+                    declared_effects = self.effect_annotation()
+                    if declared_effects is not None and self.token.text in ('=', ';'):
+                        fail('S_EFFECT', 'effect annotations require an ordinary function body', effect_token)
                     core_target = None
                     body_span = None
                     if self.accept('='):
@@ -306,6 +331,7 @@ class Parser:
                     obj.annotations = annotations
                     obj.core_target = core_target
                     obj.body_span = body_span
+                    obj.declared_effects = declared_effects
                 target = functions
             if name.text in declared:
                 fail('S_DUPLICATE', f'duplicate declaration {name.text}', name)

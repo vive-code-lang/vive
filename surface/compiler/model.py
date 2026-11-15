@@ -219,3 +219,4 @@ class Function:
     lexical: object | None = None
     body_span: tuple[Token, Token] | None = None
     projection_origin: dict | None = None
+    declared_effects: tuple[str, ...] | None = None

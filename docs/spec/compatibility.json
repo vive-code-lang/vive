@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.192",
+  "edition": "0.1-draft.193",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 203,
+  "contract_revision": 204,
   "core_reviewed_commit": "16c39a49def8fce1bc647b50ca520ad750fb9918",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -679,7 +679,12 @@
       ],
       "surface": "surface/spec/SPEC.md#vc-008",
       "core": "core/spec/SPEC.md#vc-008",
-      "core_joined_evidence": "docs/spec/results/core-joined-workers.json"
+      "core_joined_evidence": "docs/spec/results/core-joined-workers.json",
+      "spawn_authority": {
+        "rule": "S-EFFECT-001",
+        "status": "implemented-authority-only; task-execution-pending",
+        "tests": "surface/tests/component/test_spawn_authority.py"
+      }
     },
     {
       "id": "VC-009",
@@ -6496,6 +6501,13 @@
       "cases": "surface/tests/records/owned-wrappers/record-metadata/CASES.json",
       "implementation": "Exact local nested copyable scalar-leaf record metadata, maximum four flattened words and one ordinary resource child; old scalar workers unchanged.",
       "qualification": "surface/tests/records/owned-wrappers/record-metadata/QUALIFIED.json"
+    },
+    "spawn_authority": {
+      "rule": "S-EFFECT-001",
+      "status": "implemented-authority-only; task-execution-pending",
+      "tests": "surface/tests/component/test_spawn_authority.py",
+      "syntax_tests": "surface/tests/component/test_spawn_effect_syntax.py",
+      "compatibility": "Explicit effects affect public API fingerprints; omitted effects preserve existing APIs. Core ABI and host grants unchanged."
     }
   }
 }

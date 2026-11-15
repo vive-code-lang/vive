@@ -246,8 +246,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.192",
-    "contract_revision": 203,
+    "edition": "0.1-draft.193",
+    "contract_revision": 204,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -634,7 +634,7 @@
     "status": "Copyable-record owner metadata qualified; full Source2160 actualexit0; exact named carrier return/fresh propagation separately retained.",
     "published_checkpoint": "dfa295911",
     "next_design": "surface/PLAN.md",
-    "next": "Publish qualified metadata checkpoint, then freeze the bounded structured scalar concurrency contract under #432 before implementation.",
+    "next": "Publish authority checkpoint for independent API receiver; implement scoped-child syntax/checking/real parallel Core lowering next.",
     "scoped_field_candidate": {
       "freeze": "709c74258",
       "contract": "surface/tests/records/field-scopes/CONTRACT.md",
@@ -829,7 +829,8 @@
       "two_spawns": "Deferred: independent launch gates and refusal/child-failure settlement must be preserved",
       "ordered_holdout": "293e761b7: separate15-vs18 weighted post-join observation; original sum cannot establish result routing",
       "physical_captures": "Fresh distinct Core slots per scalar actual occurrence, including repeated names/literals within an arm; no readonly allDiff waiver",
-      "authority_receiver": "Jeff SurfaceShift has independent client-side API/effect receiver pending implementation"
+      "authority_receiver": "Jeff SurfaceShift has independent client-side API/effect receiver pending implementation",
+      "authority_status": "Explicit spawn/empty declarations, acyclic requirements, API fingerprints and module/editor preservation implemented; task bodies pending"
     }
   },
   "history": {

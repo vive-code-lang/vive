@@ -501,6 +501,8 @@ class Checked:
         self.call_heights = {}
         for name in self.functions:
             self.check_calls(name, [])
+        from .effects import validate as validate_effects
+        validate_effects(self)
 
     def prepare_records(self, tokens, fallback):
         # Named edges avoid recursive structural hashing. Resolve every record,
@@ -1220,6 +1222,9 @@ class Checked:
                                                       for (t, _), k in zip(f.params, f.parameter_types)],
                                       'result': f.result.api() if isinstance(f.result, (OutcomeType, RecordType)) else f.result}
                                   for n, f in sorted(functions.items())}}
+        for name, fn in functions.items():
+            if getattr(fn, 'declared_effects', None) is not None:
+                contract['functions'][name]['effects'] = list(fn.declared_effects)
         if public_records:
             contract['records'] = dict(sorted(public_records.items()))
         if resources:

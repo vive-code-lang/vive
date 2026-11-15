@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.192 / contract 203.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.193 / contract 204.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -1103,6 +1103,13 @@ The heap stores residents in a dense buffer and ends read loans before swaps or 
 
 <a id="vc-008"></a>
 ### VC-008 - Scopes own child work
+
+Surface S-EFFECT-001 adds explicit spawn authority to Source API metadata and
+acyclic call checking. This is not a Core concurrent-call certificate, host grant,
+physical ABI change or implemented Source spawn. Ordinary Core admission remains
+required before generated workers may dispatch. Core operations and native
+runtime are unchanged by the authority-only Source slice.
+
 
 A synchronous `noescape` foreign provider is local to its caller. A worker cannot call it, directly or through another procedure. Concurrent foreign calls use the `threadsafe` or `transfer` declarations described in VC-013.
 

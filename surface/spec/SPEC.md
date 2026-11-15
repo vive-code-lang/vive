@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.192 / contract 203.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.193 / contract 204.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -4279,6 +4279,30 @@ A direct trusted C leaf has the separate word-only retention admission in [Core 
 The query-only Surface tool `./surface/vive core-api FILE [--within] [--lake PATH]` now invokes this checked projection. It preserves Core's JSON fields, nested types and list order; the default is the public view. Tool failure, malformed output or an invalid linked program yields no usable summary. Query inspection may display types that Surface cannot yet lower. The [independent query replay](../../docs/spec/results/surface-query.json) covers visibility, both ordinary exits, loans and later record-wrapper/source-edit controls. It is separate from generated source/resource admission and grants no host execution authority.
 
 Dependency and mobility facts omitted from source must be derived into a finite, closed interface summary from the typed body and admitted library contracts before callers are checked separately. Underconstrained facts are rejected. A bodyless host/interface binding supplies them through its checked adapter contract. A scope-dependent observation can therefore retain its scope identity without pretending to borrow that scope's memory. Absence of a source annotation never grants unrestricted escape or sharing.
+
+<a id="s-effect-001"></a>
+**S-EFFECT-001 - Explicit bounded spawn authority.** An ordinary Source function
+MAY put `!{spawn}` or `!{}` between its result contract and body. Omission leaves
+existing pure API objects unchanged. An explicit annotation contributes an
+`effects` array to the public API and its canonical fingerprint, including an
+explicit empty array. Unknown/duplicate effects and annotated Core bindings or
+bodyless declarations reject `S_EFFECT`; malformed punctuation rejects syntax.
+
+A public function MUST declare the spawn authority required by any transitive
+call. Private functions without annotations infer these requirements over the
+checked acyclic call graph; an explicit private annotation is an upper bound.
+A declared callee requirement remains caller-visible even if its current body
+uses no spawn. Public omission and explicit `!{}` permit no spawn requirement.
+Module forwarding MUST preserve that contract; changing an unrelated private
+body cannot change the selected public API. Body edits use the actual parsed
+body span after the annotation, not its braces.
+
+This development slice admits authority declarations and propagation, not task
+execution or general effect inference. It grants no Core host operation or
+runtime capability. Existing experimental resource/library admission remains
+separate; alloc/io/net and the other general effects below remain candidates.
+The scoped scalar-child connector and native launch/refusal gate are still
+unimplemented at this authority checkpoint.
 
 Effects are finite nominal capabilities such as `alloc`, `io`, `net`, `clock`, `random`, `spawn` and `unsafe`. Public functions declare them; omission denotes pure. Private effects may be inferred within a bound. An implementation cannot add an effect behind a public interface. An effect reports interaction/authority; it does not prove an external response or liveness. There is no mandatory dynamic effect dispatcher.
 
