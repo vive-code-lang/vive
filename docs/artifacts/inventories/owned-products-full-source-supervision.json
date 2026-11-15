@@ -1,0 +1,12 @@
+{
+  "format": "vive-evidence-cache-inventory/1",
+  "files": [
+    {"path": "LICENSE", "bytes": 12433, "mode": "0644", "sha256": "646598d318eadfb0e876f84230d1a653dc4ca4a16ea9656980ac4e9ed87cc355"},
+    {"path": "NOTICE", "bytes": 859, "mode": "0644", "sha256": "843efcbeb2911b9b12bed8128f498160a6fcac7aaa9ca8020fc91634ace33bbb"},
+    {"path": "PROVENANCE.json", "bytes": 823, "mode": "0644", "sha256": "ffaf4825f323f2904d87cb22d2a509015a76f2a601046e0da524bffa87009b4f"},
+    {"path": "SUPERVISION.json", "bytes": 620, "mode": "0644", "sha256": "27606237f41dcb1810d678b12f2b86e818ba2ef936ea2a56326160c37f85dab1"},
+    {"path": "context.json", "bytes": 448, "mode": "0644", "sha256": "2189f401f28a2da5389a47a62353d0e1315c25ba1b23653b9e2bac0921ab7cf9"},
+    {"path": "full-source.exit", "bytes": 2, "mode": "0644", "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"},
+    {"path": "full-source.log", "bytes": 4200, "mode": "0644", "sha256": "6d16ec3e76199d6f86504ea755ddeeb94413f6f5e3c4d29cd0f0608067c6f232"}
+  ]
+}

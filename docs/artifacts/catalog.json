@@ -2551,5 +2551,15 @@
       "inventory": "docs/artifacts/inventories/owned-wrapper-call-returns-linux.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "owned-products-full-source-supervision": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "owned-products-full-source-supervision-20261115.tar.gz",
+      "bytes": 19385,
+      "directory": ".research-cache/evidence/pattern-in-scope/owned-products-full-source-supervision-20261115",
+      "inventory": "docs/artifacts/inventories/owned-products-full-source-supervision.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }

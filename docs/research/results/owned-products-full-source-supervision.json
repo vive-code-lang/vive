@@ -1,0 +1,63 @@
+{
+  "schema": "owned-products-full-source-supervision-retained/1",
+  "issue": 325,
+  "status": "test-subprocess-pass; outer-supervision-unresolved",
+  "scope": "Receipt-only Source component checkpoint; not a clean full-gate or supervisor pass.",
+  "producing_revision": "c137e97c15523d8db5bd7564ce7516d7d587d96d",
+  "test_subprocess": {
+    "exit": 0,
+    "methods": 2119,
+    "seconds": "303.708",
+    "saved_status": "OK",
+    "original_context_status": "passed",
+    "context_preserved_unchanged": true
+  },
+  "outer_supervision": {
+    "exec_tool_exit": 143,
+    "recorded_by": "SUPERVISION.json",
+    "observation": "Outer exec returned143 after printing completed context with actual_exit0.",
+    "causal_explanation": "unknown",
+    "clean_supervisor_pass": false
+  },
+  "printed_git_timeout": {
+    "seconds": 180,
+    "preserved": true,
+    "relationship_to_outer143": "unknown"
+  },
+  "payload": {
+    "files": 7,
+    "contents": "Only four supplied receipts, original LICENSE/NOTICE and small provenance.",
+    "source_archive": false,
+    "target_reruns": 0,
+    "builds": 0,
+    "owned_Rust_outputs": 0,
+    "shared_cache_untouched": true
+  },
+  "limits": [
+    "Saved receipts preserve contradictory statuses; inspection does not resolve or relabel them.",
+    "Outer143 is retained through supplied SUPERVISION.json; no independent raw outer-tool transcript was supplied.",
+    "No source/tool reconstruction or new native, whole-agent, performance or theorem claim."
+  ],
+  "retention": {
+    "group": "owned-products-full-source-supervision",
+    "tag": "evidence-2026-11-05",
+    "asset": "owned-products-full-source-supervision-20261115.tar.gz",
+    "release_url": "https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/owned-products-full-source-supervision-20261115.tar.gz",
+    "inventory": "docs/artifacts/inventories/owned-products-full-source-supervision.json",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/owned-products-full-source-supervision-20261115",
+    "files": 7,
+    "bytes": 19385,
+    "compressed_bytes": 6714,
+    "sha256": "38b21e68c56ae13769aa8cff30b32903e80f84e7497ce46c61b469889ebc37d1",
+    "restore_command": "python3 scripts/artifacts.py restore owned-products-full-source-supervision --from release",
+    "verification_exits": {
+      "upload": 0,
+      "fresh_download": 0,
+      "download_inventory": 0,
+      "standard_isolated_restore": 0,
+      "restored_inventory": 0,
+      "literal_saved_inspection": 0
+    },
+    "prior_catalog_groups_preserved": 214
+  }
+}
