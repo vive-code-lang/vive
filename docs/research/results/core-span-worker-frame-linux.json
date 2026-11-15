@@ -1,0 +1,59 @@
+{
+  "schema": "core-span-worker-frame-linux-retained/1",
+  "status": "passed-finite-Core-only-pointer-gate-original-receiver-failure-preserved",
+  "artifact_conventions": "docs/artifacts/README.md",
+  "qualification_snapshot": "4b70b94d3",
+  "qualification": "surface/tests/concurrency/word-frames/QUALIFIED.json",
+  "corrected_producer": "e84ff5d615aa64e801f241255f86a2245c2edb3d",
+  "first_producer": "f1cebe830e665794708e576c2880bed371384720",
+  "packet_freeze": "bb0961198b78b36ff85b3d2e716c62ed3484437e",
+  "producing_commands": "Exact first/fixed command.json and target argv/cwd/stdout/stderr/exit receipts retained.",
+  "receipts": {"original_manual_rows":7,"Reference":7,"pointer_native":8,"native_ordinary":7,"separate_native_EAGAIN":1,"static_refusals":3,"value_SDK":0,"commands":15,"command_exits":{"0":12,"1":3},"runner_exit":0,"supervisor_exit":0},
+  "cohort_classification": "Seven manual ordinary rows plus one separate actual native EAGAIN control. Three static refusals are admission controls, not runtime histories.",
+  "conditions": {"profile":"Core-only bridge","entry":"span_pair_frame","C_symbol":"vive_span_bridge","native":"Linux cc O2/pthreads existing pointer export","C_ABI":"const uint64_t*, size_t, two uint64_t scalar inputs, three uint64_t output pointers","prototype":"Independent authored CALLER.h force-included with -Werror=incompatible-pointer-types; actual compilation exit0.","value_SDK":false,"Source_Words_permission":false,"host_contract":"One incoming readonly span retained on both ordinary exits; host backing stays valid and unmodified until call/join completes."},
+  "observed_cases": [
+    {"id":"overlapping-whole-root-reads","root":[10,20],"indices":[1,0],"Core_ok":true,"words":[3,20,10]},
+    {"id":"equal-index-readonly-alias","root":[10,20],"indices":[1,1],"Core_ok":true,"words":[3,20,20]},
+    {"id":"ordinary-zero-word-values","root":[0],"indices":[0,0],"Core_ok":true,"words":[3,0,0]},
+    {"id":"empty-root-both-read-failures","root":[],"indices":[0,0],"Core_ok":true,"words":[0,0,0]},
+    {"id":"left-reader-out-of-bounds","root":[10,20],"indices":[2,0],"Core_ok":true,"words":[2,0,10]},
+    {"id":"right-reader-out-of-bounds","root":[10,20],"indices":[0,2],"Core_ok":true,"words":[1,10,0]},
+    {"id":"both-readers-out-of-bounds","root":[10,20],"indices":[2,3],"Core_ok":true,"words":[0,0,0]}
+  ],
+  "diagnostic_policy": {"both_reads":3,"left_only":1,"right_only":2,"neither":0,"unstarted":255,"ordinary_and_refusal_Core_success":true,"failed_read_words_normalized_zero":true,"scope":"Experiment policy, not selected Source application-error/trap mapping."},
+  "Core_bridge_scope": "Two overlapping readonly child spans are distinct ordinary dispatcher formals before parallel; existing local-span mobility and duplicate-actual restrictions remain. This is a finite Core composition, not general span duplication or a Source connector.",
+  "Reference_observations": {"public_status_and_words":true,"elements_held":0,"allocations":0,"owners_created":0,"owners_released":[],"byte_regions":[],"word_backing_poststate":"UNOBSERVED","limit":"No input-array echo is treated as a word-backing observation; no native refusal injection."},
+  "native_observations": {"whole_word_backing_unchanged":true,"prefix_canaries":[987654301,987654302],"suffix_canaries":[987654303,987654304],"all_ordinary_and_EAGAIN_rows":true},
+  "native_actor": {"fields":["attempts","starts","enters","returns","joins","create_status"],"ordinary":[1,1,1,1,1,0],"actual_EAGAIN":[1,0,0,0,0,11],"public_EAGAIN_words":[255,0,0],"boundary":"Actual Linux pthread boundary only, saved separately from public words/backing; no Source/helper/read/drop counts.","serial_fallback":false},
+  "static_controls": [
+    {"id":"direct-local-span-parallel","exit":1,"required_reason":"'span' is not mobile"},
+    {"id":"duplicate-bare-root","exit":1,"required_reason":"duplicate slot in call"},
+    {"id":"drop-parent-before-children","exit":1,"required_reason":"a borrowed parameter cannot be dropped"}
+  ],
+  "static_control_limits": {"parent_drop":"Actual borrowed-parameter retention rejects earlier; this row is NOT an independent held-child proof.","omitted_explicit_drop":"Not a mandatory negative: checked automatic last-use endLoans may apply; no omitted-drop runtime/control result is claimed here."},
+  "cleanup_runtime_scope": {"selected":"Selected diagnostic outcomes exercise selected cleanup continuation only; actual child-drop/free counts UNOBSERVED.","whole_root_open_failures":"UNACTIVATED","dispatcher_ordinary_error":"UNACTIVATED"},
+  "first_receiver_failure": {"status":"failed","runner_exit":1,"supervisor_exit":1,"commands":4,"command_exits":{"0":1,"1":3},"Core_admission_exit":0,"all_three_static_mutations_already_refused":true,"error":"ValueError('wrong negative reason drop-parent-before-children')","cause":"Expected held-parent wording but actual borrowed-parameter retention had diagnostic priority.","Reference":0,"native":0,"closing_guards":"absent","unchanged_manual_packet_and_bridge":true,"classification":"Original failed receiver receipt preserved; corrected reason assertion does not relabel first attempt or add an independent held-child test."},
+  "guards": {"fixed":{"source_inputs":188,"tools":6,"compiled_Lean_imports":162,"identities_unchanged":true},"first":{"source_inputs":188,"tools_before":6,"compiled_Lean_imports_before":162,"closing_guards":"not-captured"},"boundary":"Lean closure is actual source-declared project imports and existing artifact hashes, not proof of artifact/source consistency; SDK boundary remains separate."},
+  "build_provenance": "UNKNOWN prebuilt Core executable association; no receiver build/repair",
+  "source_packaging": {"archive":"source-snapshot.tar.gz","producing_Git_records":376,"pinned_Git_records":10,"classification":"Exact first/fixed producing/frozen/Q Git reconstruction matched saved guards; original receiver/host/bridge/packet bytes preserved, generated C and authored prototype separately retained. No binaries/cache/compiled imports bundled."},
+  "historical_full": {"group":"record-task-captures-linux","revision":"6c9b2681f2cacf91d256dea5cdf6a62c6e8f7965","methods":2837,"classification":"Separate earlier full, not duplicated or a fresh full claim for Core-only bridge."},
+  "historical_full_restore": "python3 scripts/artifacts.py restore record-task-captures-linux --from release",
+  "fresh_full_after_gate": false,
+  "retention_reader_correction": {"initial_exit":1,"cause":"Retention-only reader expected C parameter names; independent authored prototype correctly uses unnamed parameters.","correction":"Check the declared const word pointer/size/two scalar/three output pointer types; preserve original header and all target receipts unchanged.","target_reruns":0},
+  "raw_gaps": [
+    "Exact producing/frozen/Q Git reconstruction matched saved guards; not during-run source-copy directories.",
+    "Original failed receiver stopped before Reference/native and has no closing source/tool/import guards; do not invent them.",
+    "Reference word backing poststate UNOBSERVED; its public outputs/held counters are separate from actual native whole backing/canaries.",
+    "Whole-root open failures and dispatcher ordinary err continuations UNACTIVATED; no actual child-drop/free counts.",
+    "Frozen original manual/prospective labels retained unchanged; corrected observations recorded separately, no Source Words or SDK qualification."
+  ],
+  "cleanup": {"fixed_owned_ELF_retired":1,"logical_bytes":17208,"allocated_bytes":20480,"first_ELF_outputs":0,"retention_builds":0,"target_reruns":0,"owned_Rust_outputs":0,"original_raw_retained":true,"shared_Core_cache_untouched":true},
+  "limits": [
+    "Core-only pointer bridge; no Source Words task permission, generated value SDK, Core rule/ABI change, blanket span duplication or general task error mapping.",
+    "Host backing must stay valid/unmodified through call/join. Native backing/canaries and pthread observations are finite, not a native/alias/race theorem.",
+    "Reference word-backing poststate remains UNOBSERVED; selected cleanup does not establish drop/free counts, open-failure paths or dispatcher err behavior.",
+    "Parent-drop negative is a borrowed-parameter boundary, not independent held-child evidence. Omitted explicit drop is not a mandatory negative.",
+    "No fresh full-suite, performance/token, binary-size, whole-agent or deployment claim. Original receiver failure and initial retention-reader expectation failure are preserved separately from corrected passes."
+  ],
+  "retention": {"group":"core-span-worker-frame-linux","tag":"evidence-2026-11-05","asset":"core-span-worker-frame-linux-20261115.tar.gz","release_url":"https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/core-span-worker-frame-linux-20261115.tar.gz","inventory":"docs/artifacts/inventories/core-span-worker-frame-linux.json","restore_directory":".research-cache/evidence/pattern-in-scope/core-span-worker-frame-linux-20261115","files":32,"bytes":1421301,"compressed_bytes":839816,"sha256":"dd4e81f8da0ee7e6a60b3c7db201d1b367bd5f20044f26ad26e2519b1f7d059b","restore_command":"python3 scripts/artifacts.py restore core-span-worker-frame-linux --from release","saved_reader_command":"python3 -O RESTORED_ROOT/review_saved.py RESTORED_ROOT VIVE_GIT_ROOT","verification_exits":{"upload":0,"fresh_download":0,"download_inventory":0,"standard_isolated_restore":0,"restored_inventory":0,"final_original_optimized_saved_inspection":0,"restored_optimized_saved_inspection":0},"prior_catalog_groups_preserved":245}
+}

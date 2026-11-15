@@ -21,5 +21,7 @@ claim an independently tested held-child error. Original failed receipt retained
 Diagnostic codes 3/1/2/0/255 are this Core experiment's policy. No Source Words task
 permission or general task error mapping is added. No value SDK, Core rule/ABI
 change, native theorem or performance/token claim. One owned ELF retired after
-consumers; no Rust outputs. Raw retention next. Future Source lowering needs its
+consumers; no Rust outputs. [Verified raw evidence](../../../../docs/research/results/core-span-worker-frame-linux.json)
+retains both receiver attempts and the corrected offline inspection; restore with
+`python3 scripts/artifacts.py restore core-span-worker-frame-linux --from release`. Future Source lowering needs its
 own independent cases, all five joined outcomes and existing compiler budgets.

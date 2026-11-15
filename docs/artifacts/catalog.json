@@ -2873,5 +2873,15 @@
       "inventory": "docs/artifacts/inventories/outcome-task-captures-linux.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "core-span-worker-frame-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "core-span-worker-frame-linux-20261115.tar.gz",
+      "bytes": 1421301,
+      "directory": ".research-cache/evidence/pattern-in-scope/core-span-worker-frame-linux-20261115",
+      "inventory": "docs/artifacts/inventories/core-span-worker-frame-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }
