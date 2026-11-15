@@ -166,7 +166,11 @@ def main():
             structure, bad_text = cleanup_control(core.read_text())
             bad_core = directory / 'invalid-err-cleanup-core.vive'; bad_core.write_text(bad_text); inputs[str(bad_core)] = guarded(bad_core)
             bad_result = run(calls + '-invalid-err-cleanup', [tools['vive'], 'check', bad_core], core_contract['expected_Core_check_exit'])
-            require("'"+structure['product']+"' must be occupied" in bad_result.stderr, 'Core refusal must identify vacant selected Ok product')
+            product_name = "'" + structure['product'] + "'"
+            require((product_name + ' must be occupied' in bad_result.stderr or
+                     product_name + ' is not definitely live' in bad_result.stderr) and
+                    'call ' + structure['finish'] + ' ' + structure['product'] in bad_result.stderr,
+                    'Core refusal must identify the absent selected product at its exact finish call')
             report['core_controls'].append(dict(calls=calls, structure=structure, mutant=identity(bad_core), exit=bad_result.returncode, classification=core_contract['classification'])); save()
             observed = reference(calls + '-reference', core)
             wanted = [dict(inputs=c['inputs'], ok=c['expected']['native_ok'], words=c['expected']['words'], fault=None, reference_elements_held=c['expected']['reference_elements_held']) for c in cases]
