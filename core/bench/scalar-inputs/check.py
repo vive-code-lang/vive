@@ -59,7 +59,7 @@ for seed in (0, 1, 6, 7, 2**64 - 1):
         assert json.loads(result.stdout) == dict(status="ok", result=expected % 2**64), result.stderr
 
 with tempfile.TemporaryDirectory() as scratch:
-    temp = Path(scratch)
+    temp = Path(scratch).resolve()
     units = []
     for name in ("repeated", "mixed_divisor", "dynamic_state", "integer", "looped", "float_bits", "double_bits", "windowed", "byte_alias", "record_literal", "record_words", "weight_sum", "recover_state", "counted_prefix", "field_snapshot", "layout_and_local", "joined_literal"):
         unit = temp / f"{name}.c"
