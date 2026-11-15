@@ -1,0 +1,45 @@
+{
+  "schema": "surface-task-prelude-matching-qualified-1",
+  "status": "passed-finite-fixed-runtime",
+  "feature": "adbb24b32",
+  "producer": "c3a5692246a2e15c81b43c26fe10bf4db855acab",
+  "packet_freeze": "9a406686f31fd3a971ae1680d050c0d2d9f79658",
+  "packet_chronology": "Independently authored manual expectations frozen after implementation work; not preimplementation registration.",
+  "raw": "/tmp/vive-task-prelude-match-qualified-20261115",
+  "report_sha256": "2047f991e808bf165fb490b300651c0efbe7a39b62f5e6387d7b0cb1ad8de593",
+  "runner_exit": 0,
+  "supervisor_exit": 0,
+  "commands": {
+    "total": 48,
+    "statuses": {
+      "0": 48
+    }
+  },
+  "cohorts": {
+    "new_manual_setup_match_contexts": 6,
+    "reference": 12,
+    "native": 32,
+    "native_armed_refusal": 8,
+    "native_actual_EAGAIN": 4,
+    "native_prelaunch_no_attempt": 8
+  },
+  "source_methods_per_mode": 109,
+  "source_normal_exit": 0,
+  "source_optimized_exit": 0,
+  "classification": "Six manual histories plus two native-only launch controls, repeated across two call modes and two native ABIs.",
+  "observations": {
+    "success_words": [
+      12,
+      17,
+      15
+    ],
+    "phase_oracles": "Literal packet phase vectors; actual pthread events independently observed. Setup trap makes zero attempts, child/tail trap launches and joins, valid setup EAGAIN attempts only.",
+    "private_helper_and_match_counts": "UNOBSERVED"
+  },
+  "retired": {
+    "ELFs": 6,
+    "allocated_bytes": 114688
+  },
+  "limits": "Six manual setup-match contexts use ordinary Result/named-outcome/record snapshots before one terminal task scope. Literal packet phase vectors, independently from result words, distinguish setup traps with no launch, joined worker/tail traps, actual EAGAIN after valid setup and armed refusal never reached. No Reference refusal injection or private helper/match/foreground call counts. No prelude propagation/early return, wider authorities, general concurrency, ABI/performance or native theorem claim.",
+  "build_provenance": "UNKNOWN prebuilt Core executable association; no receiver rebuild/repair"
+}

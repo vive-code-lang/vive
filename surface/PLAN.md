@@ -54,7 +54,7 @@ Direct named known scalar-leaf record captures now qualify at e41088e75:
 mode. Outcome inputs qualify separately at 38cf3b4f1: 16 Reference / 36 native,
 all 52 commands exit 0 and 95 focused methods. Both preserve fresh complete
 snapshots; pure outcome construction/assignment precedes launch, while prelude
-matching/propagation stays excluded. Full 2,837 at 6c9 covers readonly bytes and
+matching/propagation was excluded in that original slice. Full 2,837 at 6c9 covers readonly bytes and
 record inputs, and precedes outcome inputs. Their exact raw groups are linked
 from STATE; no result is promoted into a native theorem or whole-agent cost gain.
 
@@ -64,8 +64,11 @@ mode, six admitted emission variants and 16 Reference / 40 native observations.
 Two frames preserve distinct incoming spans and all five dispatch outcomes.
 Native backing/canaries remain unchanged; Reference backing remains unobserved.
 No local-span mobility exception, wider capabilities or token/performance gain
-follows. Next compose pure exhaustive outcome matching in pre-scope setup,
-retaining the existing propagation, early-return and owner/provider exclusions.
+follows. Pure setup matching now qualifies at `c3a569224`: 109 focused methods
+per Python mode, 12 Reference / 32 native observations, all 48 commands exit 0.
+The six cases and two native controls preserve setup-trap precedence and ordinary
+Err0 data. Prelude propagation/early return and wider capabilities stay excluded.
+Next investigate ordinary pure setup completion policies with independent cases.
 Continue remaining S2/S5 work; bounded connectors are not full resource coverage.
 
 ## Mixed-language package integration

@@ -12,7 +12,10 @@ refusal is deliberately promoted with a separate positive regression.
 
 The Core companion records existing branch/word lowering. No Core source,
 operation, ABI or reviewed-source lock changes. Development checks pass 109
-methods per Python mode; the independent Reference/native gate is pending.
+methods per Python mode. Receiver `c3a569224` passes 12 Reference / 32 native
+observations and all 48 commands exit 0. The six manual histories and two native
+controls were frozen after implementation work, without compiler outputs; they
+are independent expectations, not preimplementation registration.
 
 ## Draft 208, contract 219 — scoped readonly Words workers
 

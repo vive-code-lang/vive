@@ -91,7 +91,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "87c38d5e3d260e647c776502ad434c116b2c1989",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Pure exhaustive matching in pre-scope setup, then remaining resource/task interfaces.",
+  "next_milestone": "Run stable full regression, then pure setup completion policies and remaining resource/task interfaces.",
   "milestones": [
     {
       "id": "S0",
@@ -593,8 +593,8 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "Scoped Words inputs qualify at027c0d8eb:102focused methods normal/-O,16Reference/40native,all56commands0. Continuing pre-scope pure match composition.",
-    "published_checkpoint": "d68f3f919",
+    "status": "Words and pure pre-scope matching qualify; latest match109Source methods per mode/12Reference32native/all48commands0. Stable full regression next.",
+    "published_checkpoint": "8ee5feda9",
     "current_Core": {
       "source_revision": "87c38d5e3",
       "build": "Incremental pinned Lake build packageCore/vive/nativeC/declarations actual0; /tmp/vive-final-package-pin-intake-20261115/build.log",
@@ -644,7 +644,8 @@
       "outcome_captures": "surface/tests/concurrency/outcome-captures/QUALIFIED.json",
       "package_task_projection": "surface/tests/package-interop/task-projection/QUALIFIED.json",
       "Core_word_frame": "surface/tests/concurrency/word-frames/QUALIFIED.json",
-      "word_captures": "surface/tests/concurrency/word-captures/QUALIFIED.json"
+      "word_captures": "surface/tests/concurrency/word-captures/QUALIFIED.json",
+      "prelude_matching": "surface/tests/concurrency/prelude-matching/QUALIFIED.json"
     },
     "imported_effect_correction": {
       "implementation": "34358e6d3",
@@ -658,9 +659,9 @@
       "full_run": "Latest full2820 at20998 includes correction; earlier2796 predates it."
     },
     "next": {
-      "task": "Pure exhaustive matching in pre-scope setup, then remaining resource/task interfaces.",
-      "status": "Pure setup match implementation passes109focused normal/-O methods; independent runtime gate pending.",
-      "constraints": "No blanket span duplication, local-span mobility waiver, prelude matching/propagation or wider owner/provider/host grant.",
+      "task": "Run stable full regression, then pure setup completion policies and remaining resource/task interfaces.",
+      "status": "Matching gate complete; propagation/early return remain excluded pending independent cases.",
+      "constraints": "No span duplication/local-mobility waiver, prelude propagation/early return or wider owner/provider/host grant.",
       "Linux_intake": "Final Core87c integratedef17,build0/46.379s,95Source normal/-O0,mixed-check0,mixed-oracle0,3-case normalpackage runner0."
     },
     "retention": {

@@ -741,7 +741,8 @@
         "word_capture_qualification": "surface/tests/concurrency/word-captures/QUALIFIED.json",
         "prelude_match_tests": "surface/tests/component/test_task_prelude_matching.py",
         "prelude_match_scope": "Pure exhaustive matching over known copyable Source outcomes before the terminal scope; arm-local payloads stay local, outer snapshots survive, propagation/early return/provider/owner rights remain excluded.",
-        "prelude_match_runtime": "109 focused methods in each Python mode pass; independent actual Reference/native gate pending."
+        "prelude_match_runtime": "Finitec3a569224:109focused normal/-O methods,12Reference/32native/all48commands0. Six manual histories plus two native-only controls, repeated across modes/ABIs; independent cases frozen after implementation work.",
+        "prelude_match_qualification": "surface/tests/concurrency/prelude-matching/QUALIFIED.json"
       }
     },
     {
@@ -6617,7 +6618,8 @@
       "word_capture_qualification": "surface/tests/concurrency/word-captures/QUALIFIED.json",
       "prelude_match_tests": "surface/tests/component/test_task_prelude_matching.py",
       "prelude_match_scope": "Pure exhaustive matching over known copyable Source outcomes before the terminal scope; arm-local payloads stay local, outer snapshots survive, propagation/early return/provider/owner rights remain excluded.",
-      "prelude_match_runtime": "109 focused methods in each Python mode pass; independent actual Reference/native gate pending."
+      "prelude_match_runtime": "Finitec3a569224:109focused normal/-O methods,12Reference/32native/all48commands0. Six manual histories plus two native-only controls, repeated across modes/ABIs; independent cases frozen after implementation work.",
+      "prelude_match_qualification": "surface/tests/concurrency/prelude-matching/QUALIFIED.json"
     }
   }
 }
