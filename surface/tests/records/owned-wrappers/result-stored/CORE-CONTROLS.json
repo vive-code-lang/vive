@@ -1,0 +1,10 @@
+{
+  "schema": "stored-result-conditional-cleanup-core-controls-1",
+  "classification": "Informed post-implementation structural/static controls; not original9 Source histories or admitted runtime faults",
+  "original_criterion": "For the conditional carrier cleanup, Ok selection calls exact product finish on its occupied product. Err selection only discards its scalar word and transfers to the saved outer trap; no terminal call is present. Preserve eager live-zero/lazy vacant error scratch shape. This is checked-Core structural evidence, not native terminal-call counting.",
+  "selector": "Locate one variant match whose selected Ok block directly invokes a generated product _finish with that exact selected product; identify its paired Err block and saved outer target through both terminal exits. Require a unique cleanup in this program.",
+  "mutation": "In that Err block, replace its final jump outer with call exact_product_finish selected_Ok_product -> outer outer. That product is vacant on Err.",
+  "expected_Core_check_exit": 1,
+  "expected_reason": "Selected Ok product must be occupied for finish; Core must reject this active-arm mistake rather than admit a behavior fault.",
+  "cohorts": "One independent criterion and one informed static mutation per emitted program, separate from originalSource5static recipes,9runtime contexts and reused Source routing fault."
+}
