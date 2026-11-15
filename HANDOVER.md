@@ -27,7 +27,7 @@ deferredbecauseCoreduplicatebytes mechanism doesnotapplyto span.
 Jeff owns mixed adapter/driver; e85proposal merged locally, independentcases preparing.
 
 D204/C215, reviewed Core16c39a49d/814paths; no Core ABI/source-lock change.
-Atlas8791 earlierD199 build/static0; no fresh browser.8787 another project.
+Atlas8791 D204,1154HTML/189462links build/static0; no fresh browser.8787 another project.
 No own Rust outputs; previous receiver ELF retired; shared active Corecache2GiB
 retained. Tool build association UNKNOWN. Keep .local/credentials private.
 No native theorem, performance/whole-agent2x or full-language completion claim.

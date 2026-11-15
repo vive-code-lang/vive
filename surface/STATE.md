@@ -81,7 +81,10 @@ actual runner/supervisor0. Full input/canaries and actual pthread phase vectors
 match; emitted Core actually forwards the shared immutable descriptor and distinct
 scalar captures.85focused methods pass normal/-O. The first644d16025receiver
 parser failure remains separate. [Qualification](tests/concurrency/readonly-byte-workers/QUALIFIED.json).
-Raw release retention is in progress. Next direct known copyable record captures
+Raw release retention is in progress. Independent mixed-package controls are
+frozen at7716052bf under [the interop packet](tests/package-interop/independent/CONTRACT.md):
+12 manual runtime rows,7 static obligations and5 reused effect cases, all unrun.
+Next direct known copyable record captures
 need per-occurrence flattened snapshots; an independent packet is preparing.
 Repeated Words/span captures remain deferred: Core's same-incoming Bytes
 manufacturing does not apply to span, whose actuals require distinct places. Owning/Core-backed types and compound
@@ -92,7 +95,7 @@ qualified at their saved pins. Use [the wrapper guide](tests/records/owned-wrapp
 [feature ledger](FEATURES.md) and [history](history/README.md); do not recreate them.
 
 Paired D204/C215; reviewed Core16c39a49d/814paths. Atlas [localhost8791](http://localhost:8791/)
-serves earlier D199:1142HTML/187490local links check0; no fresh browser check. Port8787 is
+serves D204:1154 HTML pages/189462 local links check0; no fresh browser check. Port8787 is
 another project. All owned native ELF outputs are retired; no Rust outputs. Shared
 active Core cache (~2GiB) is retained for imminent checks. Prebuilt tool association
 remains UNKNOWN in the receiver receipts. No native theorem, token/speedup gate,

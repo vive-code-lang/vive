@@ -592,7 +592,7 @@
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
     "status": "Copyable record/outcome workers and shared original readonly Bytes workers qualify through real Reference/native; richer direct record captures next.",
-    "published_checkpoint": "bcba380dd",
+    "published_checkpoint": "5dd9411ac",
     "current_Core": {
       "source_revision": "b0fd259bb",
       "build": "Incremental Lake -H build vive nativeC declarations, actual exit0; /tmp/vive-scope-core-build-20261115.log",
@@ -653,7 +653,8 @@
     "next": {
       "task": "Direct known scalar-leaf record task captures with flattened snapshots; independent mixed-package split-exit/effect cases.",
       "status": "Record capture packet preparing, unimplemented. Readonly-byte gatefbaa8e022 passes16Reference/36native/all52commands0,85Source methodsnormal/-O.",
-      "constraints": "No outcome/owning/host/view-field captures or prelude Result propagation. Words/span shared incoming actual remains deferred pending checked distinct-view transport."
+      "constraints": "No outcome/owning/host/view-field captures or prelude Result propagation. Words/span shared incoming actual remains deferred pending checked distinct-view transport.",
+      "independent_interop_packet": "7716052bf:surface/tests/package-interop/independent/"
     },
     "retention": {
       "verified": [
@@ -669,9 +670,9 @@
     },
     "atlas": {
       "port": 8791,
-      "paired_edition": "0.1-draft.199",
-      "HTML_pages": 1142,
-      "links_checked": 187490,
+      "paired_edition": "0.1-draft.204",
+      "HTML_pages": 1154,
+      "links_checked": 189462,
       "build_exit": 0,
       "static_check_exit": 0,
       "fresh_browser_check": false
