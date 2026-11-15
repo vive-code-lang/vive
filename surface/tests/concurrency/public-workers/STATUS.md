@@ -8,6 +8,6 @@ All 88 ordinary native repetitions observed pthread counters `[1,1,1,1,1,0]` (at
 
 HEAD, four frozen Source/data files, 315 inputs, seven tools and 162 compiled Lean imports remained stable. Prebuilt Core tool association is UNKNOWN; no automatic rebuild occurred. Twelve ELF outputs were retired and verified absent: 197,120 logical / 229,376 allocated bytes. No Rust outputs were created.
 
-The full Surface regression at this revision is **pending** (`/tmp/vive-public-workers-full-20261115/context.json`); no full-suite result is claimed. Combined public-worker raw retention is pending, with no release link assigned. [Qualification](QUALIFIED.json) records receipts, exact APIs and limits. No broader authority, general concurrency, native theorem or performance/token gain follows.
+Combined public-worker raw retention is pending, with no release link assigned. [Qualification](QUALIFIED.json) records receipts, exact APIs and limits. No broader authority, general concurrency, native theorem or performance/token gain follows.
 
 The stable full run at e240aa176 passes2796 tests/549.910s, actual test exit0 and detached completion record0, with unchanged HEAD. It precedes the separate imported-public-effect correction and joined-tail propagation.
