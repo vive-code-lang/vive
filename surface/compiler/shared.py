@@ -110,7 +110,10 @@ class ProcedureEmitter(Emitter):
             self.trap = cleanup
         if entry:
             self.guard_outcome_inputs(fn, arguments)
-        self.function(fn, arguments, outputs if isinstance(fn.result, (OutcomeType, RecordType)) and product_result is None else self.result)
+        working = tuple(self.slot() for _ in outputs) if stage_results else outputs
+        self.function(fn, arguments, working if isinstance(fn.result, (OutcomeType, RecordType)) and product_result is None else working[0])
+        if stage_results:
+            self.copy_result(outputs, working, fn.token)
         scratch = [slot for slot in self.slots if slot not in (*values, *outputs)]
         for slot in scratch:
             if not self.lazy_locals and self.persistent_word(slot):
@@ -119,7 +122,7 @@ class ProcedureEmitter(Emitter):
         for slot in scratch:
             if not self.lazy_locals and self.persistent_word(slot):
                 self.emit(f'drop {slot}')
-        if entry or vacant_result:
+        if (entry or vacant_result) and not stage_results:
             for slot in outputs:
                 self.emit(f'drop {slot}')
         self.emit('return err')
@@ -134,9 +137,8 @@ class ProcedureEmitter(Emitter):
         prefix = [f'{visibility}proc {self.names[fn.name]} in {" ".join(formal)} ok {success} err {failure}']
         if scratch:
             prefix.append('  locals ' + ' '.join(f'{slot}:{self.slot_types[slot]}' for slot in scratch))
-        if stage_results:
-            prefix.append('  stage results')
-        prefix += [f'  set {slot} 0' for slot in self.slots if slot not in values and self.persistent_word(slot)
+        prefix += [f'  set {slot} 0' for slot in self.slots if slot not in values and
+                   (not stage_results or slot not in outputs) and self.persistent_word(slot)
                    and (not self.lazy_locals or slot in outputs)]
         body = [line if line.endswith(':') else '  ' + line for line in self.lines]
         mapping = [{'core_line': len(prefix)+i+1, 'line': pos[0], 'column': pos[1],
