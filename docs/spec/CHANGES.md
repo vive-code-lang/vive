@@ -1,5 +1,15 @@
 # Specification changes
 
+## Draft199 correction — imported public effect bounds
+
+Preserve original Source export identity separately from root/native visibility.
+S-EFFECT-001 already bounds every public declaration; before correction, an invalid
+public relay refused alone but inferred authority when imported. The retained
+counterexample is lib2/S_EFFECT versus entry0. Imported public omission/explicit
+empty now retain their bounds, while genuinely private inference remains. No
+effect spelling, public API fingerprint, Core operation/ABI or source-lock change;
+both specs clarify the same existing rule.
+
 ## Draft199, contract210 — visibility-neutral closed workers
 
 S-TASK-001 applies its loaded-body/type/effect checks to public and private

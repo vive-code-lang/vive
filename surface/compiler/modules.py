@@ -539,6 +539,7 @@ class Graph:
                 fn.name = member(module, name, fn.token, 'function')
                 if fn.body is None:
                     bindings[fn.name] = name
+                fn.source_exported = public
                 local_export = public and module is entry
                 signature = (*annotations.values(), fn.result)
                 native_copyable = (local_export and fn.body is not None and

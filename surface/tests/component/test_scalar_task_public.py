@@ -38,12 +38,23 @@ class PublicWorkers(unittest.TestCase):
         with self.assertRaises(Diagnostic) as caught: Checked(source)
         self.assertEqual(caught.exception.code,'S_UNSUPPORTED')
 
-    def test_imported_effectful_worker_is_not_pure_because_it_was_relinked(self):
+    def test_imported_public_body_keeps_its_authority_bound(self):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d)
             for path in (PACKET/'modules').glob('*.vive'): shutil.copy(path,root/path.name)
             worker=root/'workers.vive'
             text=worker.read_text().replace('pub checked_operand(value:Work,mode:Mode)->Result[Work,AppError] {','pub checked_operand(value:Work,mode:Mode)->Result[Work,AppError] !{spawn} {')
+            worker.write_text(text)
+            with self.assertRaises(Diagnostic) as caught:load(root/'entry.vive')
+            self.assertEqual(caught.exception.code,'S_EFFECT')
+
+    def test_valid_imported_spawn_contract_still_cannot_be_a_pure_worker(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            for path in (PACKET/'modules').glob('*.vive'): shutil.copy(path,root/path.name)
+            worker=root/'workers.vive';text=worker.read_text()
+            for signature in ('pub checked_operand(value:Work,mode:Mode)->Result[Work,AppError]', 'pub left(n:Work,seed:Work,mode:Mode)->Result[Work,AppError]', 'pub right(m:Work,seed:Work,mode:Mode)->Result[Work,AppError]'):
+                text=text.replace(signature+' {',signature+' !{spawn} {')
             worker.write_text(text)
             with self.assertRaises(Diagnostic) as caught:load(root/'entry.vive')
             self.assertEqual(caught.exception.code,'S_UNSUPPORTED')

@@ -1105,7 +1105,10 @@ The heap stores residents in a dense buffer and ends read loans before swaps or 
 ### VC-008 - Scopes own child work
 
 Surface S-EFFECT-001 adds explicit spawn authority to Source API metadata and
-acyclic call checking. This is not a Core concurrent-call certificate, host grant,
+acyclic call checking. Source export bounds survive import/link visibility
+normalization; a generated private worker or helper does not erase its original
+public Source effect contract. This correction changes no Core certificate or
+physical ABI. This is not a Core concurrent-call certificate, host grant,
 physical ABI change. S-TASK-001 separately describes its bounded Source connector. Ordinary Core admission remains
 required before generated workers may dispatch. Core operations and native
 runtime are unchanged by the authority-only Source slice.

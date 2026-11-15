@@ -220,3 +220,4 @@ class Function:
     body_span: tuple[Token, Token] | None = None
     projection_origin: dict | None = None
     declared_effects: tuple[str, ...] | None = None
+    source_exported: bool = False

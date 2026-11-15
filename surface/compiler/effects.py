@@ -13,7 +13,7 @@ def validate(checked):
             own.update(required[callee])
         # Public declarations are upper bounds and caller-visible requirements.
         # An explicit private bound also constrains its implementation.
-        if fn.public or fn.module_only or declared is not None:
+        if fn.public or fn.module_only or getattr(fn, 'source_exported', False) or declared is not None:
             allowed = set(declared or ())
             if not own <= allowed:
                 fail('S_EFFECT', 'function requires explicit spawn authority', fn.token)

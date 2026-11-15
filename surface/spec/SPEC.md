@@ -4363,6 +4363,12 @@ existing pure API objects unchanged. An explicit annotation contributes an
 explicit empty array. Unknown/duplicate effects and annotated Core bindings or
 bodyless declarations reject `S_EFFECT`; malformed punctuation rejects syntax.
 
+Source export visibility is independent from native-root/link visibility. Every
+originally public declaration MUST retain its explicit or omitted effect bound
+when imported. Making its generated/link representation private MUST NOT enable
+private inference for that declaration. Genuinely private unannotated helpers
+still infer; omitted effects stay omitted in API syntax and fingerprints.
+
 A public function MUST declare the spawn authority required by any transitive
 call. Private functions without annotations infer these requirements over the
 checked acyclic call graph; an explicit private annotation is an upper bound.
