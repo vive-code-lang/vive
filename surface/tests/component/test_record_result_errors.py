@@ -95,7 +95,9 @@ class RecordResultErrors(unittest.TestCase):
             inspect = checked.api('inspect')
             self.assertEqual(inspect['functions']['inspect'], {
                 'parameters': [['value', {'Result': ['failures.Count', 'failures.Fault']}]],
-                'result': 'failures.Wide', 'surface_only': True})
+                'result': 'failures.Wide', 'native_words': {
+                    'carrier': 'word-leaves-v1', 'parameters': [['value', 0, 4]], 'result_words': 1,
+                    'input_formals': ['v1','v2','v3','v4'], 'output_formals': ['v0']}})
             self.assertEqual(inspect['records'], narrow['records'])
             self.assertEqual(inspect['domains'], domains)
             wide = checked.api('make_wide')
@@ -103,7 +105,7 @@ class RecordResultErrors(unittest.TestCase):
             self.assertNotIn('hidden', checked.api()['functions'])
             self.assertIsInstance(json.dumps(checked.api()), str)
 
-    def test_error_record_producers_admit_and_compound_input_stays_excluded(self):
+    def test_known_record_error_producers_and_input_emit_native_entries(self):
         files = fixture(self.cases['accepted'][0], self.cases)
         with self.checked(files, entry='failures.vive') as checked:
             for name in self.cases['native_entry_refusals']['functions']:
@@ -117,14 +119,14 @@ class RecordResultErrors(unittest.TestCase):
                         core, mapping = emit(); self.assertTrue(core); self.assertTrue(mapping)
                     continue
                 self.assertEqual(name, 'inspect')
-                self.assertTrue(checked.api(name)['functions'][name]['surface_only'])
+                function = checked.api(name)['functions'][name]
+                self.assertNotIn('surface_only', function)  # Explicit #426 input-only adoption.
+                self.assertEqual(function['native_words']['parameters'], [['value', 0, 4]])
+                self.assertEqual(function['native_words']['result_words'], 1)
                 for strategy in ('inline', 'shared'):
-                    with self.subTest(helper=name, strategy=strategy), self.assertRaises(Diagnostic) as caught:
-                        if strategy == 'inline':
-                            Emitter(checked).program_export(name)
-                        else:
-                            emit_shared(checked, name)
-                    self.assertEqual(caught.exception.code, 'S_ENTRY')
+                    core, mapping = (Emitter(checked).program_export(name) if strategy == 'inline'
+                                     else emit_shared(checked, name))
+                    self.assertTrue(core); self.assertTrue(mapping)
 
     def test_both_question_directions_preserve_scalar_entry_and_module_maps(self):
         for row in self.cases['accepted']:

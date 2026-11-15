@@ -488,6 +488,15 @@ class Graph:
                 isinstance(kind, OutcomeType) and any(
                     field in records for _, fields in kind.variants() for field in fields))
 
+        def copyable_boundary(kind):
+            kind = sums.get(kind, kind) if isinstance(kind, str) else kind
+            def leaf(field):
+                return isinstance(field, str) and (field == 'Bool' or
+                                                   field in domains or field in records)
+            if isinstance(kind, OutcomeType):
+                return all(leaf(field) for _, fields in kind.variants() for field in fields)
+            return leaf(kind)
+
         pending = {}
         for module in self.modules.values():
             for name, fn in module.functions.items():
@@ -532,15 +541,10 @@ class Graph:
                     bindings[fn.name] = name
                 local_export = public and module is entry
                 signature = (*annotations.values(), fn.result)
-                plain_records = (any(isinstance(ty, str) and ty in records for ty in signature)
-                                 and not any(isinstance(ty, OutcomeType) for ty in signature))
-                producer = (local_export and fn.body is not None and
-                            isinstance(outcome, OutcomeType) and contains_record(outcome) and
-                            all(isinstance(annotations.get(param.text), str) and
-                                (annotations[param.text] == 'Bool' or annotations[param.text] in domains)
-                                for param, _ in fn.params))
+                native_copyable = (local_export and fn.body is not None and
+                                   all(copyable_boundary(ty) for ty in signature))
                 source_only = bool(owners) or (any(contains_record(ty) for ty in signature) and
-                                               not (plain_records or producer))
+                                               not native_copyable)
                 fn.public = local_export and not source_only
                 fn.module_only = local_export and source_only
                 functions[fn.name] = fn

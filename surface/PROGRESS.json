@@ -2,7 +2,7 @@
   "schema_version": 2,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "s2-native-compound-outcome-producers",
+  "phase": "s2-native-compound-inputs",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -246,8 +246,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.175",
-    "contract_revision": 186,
+    "edition": "0.1-draft.176",
+    "contract_revision": 187,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -625,7 +625,7 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "status": "Compound producer qualification/evidence complete; independent #426 input packet next",
+    "status": "Native compound input implementation and independent component/native tests in progress",
     "published_checkpoint": "d0a140338",
     "summary": "Frozen provider builds: 13 consumers, 171 reused calls, 74 expected commands, actual child/supervisor0; separate original failure retained.",
     "next_design": "surface/PLAN.md",
@@ -3640,6 +3640,17 @@
         "retention": "docs/research/results/native-record-outcomes-linux.json:100members verified restore/inspection0",
         "limits": "Existing flattened uint64 word ABI and explicit public scalar-input record-outcome producers only. No compound-input/standalone JSON grant, application C record struct, new runtime, count/owner/provider/host/view authority, temporal order/call count, native theorem, timing/size or whole-agent claim. Source Err0 and inactive padding retain outer success distinction."
       }
+    },
+    "native_compound_inputs": {
+      "issue": 426,
+      "freeze": "84caea52e",
+      "contract": "surface/tests/records/native-outcome-inputs/CONTRACT.md",
+      "status": "Root2file implementation;20Source/Core admissions and86focusednormal/-O pass; native pending",
+      "baseline": "/tmp/vive-native-compound-input-dev-426/baseline-admission.json:check/api0,10exportsS_ENTRY2",
+      "old_controls": "/tmp/vive-native-compound-input-dev-426/before:7API14Core0",
+      "scope": "Purecopyablewordlayout/inputvalidation only; no lowering/shared/Corechanges",
+      "component_methods_per_mode": 86,
+      "first_component_attempt": "86permode exit1:5oldassertionfailures/5relatederrors; final86pass0, no production/oracle correction"
     }
   },
   "history": {

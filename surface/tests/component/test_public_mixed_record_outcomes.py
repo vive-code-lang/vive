@@ -93,14 +93,19 @@ class PublicMixedRecordOutcomes(unittest.TestCase):
             selected = checked.api('copy')
             self.assertEqual(selected['functions']['copy'], {
                 'parameters': [['value', 'mixed_packets.Reply']],
-                'result': 'mixed_packets.Reply', 'surface_only': True})
+                'result': 'mixed_packets.Reply', 'native_words': {
+                    'carrier': 'word-leaves-v1', 'parameters': [['value', 0, 6]], 'result_words': 6,
+                    'input_formals': ['v6','v7','v8','v9','v10','v11'],
+                    'output_formals': ['v0','v1','v2','v3','v4','v5']}})
             self.assertEqual(selected['sums'], self.cases['closed_sums'])
             self.assertEqual(selected['records'], self.cases['closed_records'])
             self.assertEqual(selected['domains'], self.cases['copy_domains'])
             inspect = checked.api('inspect')
             self.assertEqual(inspect['functions']['inspect'], {
                 'parameters': [['value', 'mixed_packets.Reply']],
-                'result': 'mixed_packets.Wide', 'surface_only': True})
+                'result': 'mixed_packets.Wide', 'native_words': {
+                    'carrier': 'word-leaves-v1', 'parameters': [['value', 0, 6]], 'result_words': 1,
+                    'input_formals': ['v1','v2','v3','v4','v5','v6'], 'output_formals': ['v0']}})
             self.assertEqual(inspect['domains'], {**self.cases['copy_domains'], 'mixed_packets.Wide': [0, 255]})
             default = checked.api()
             self.assertEqual(default['sums'], self.cases['closed_sums'])
@@ -109,28 +114,18 @@ class PublicMixedRecordOutcomes(unittest.TestCase):
             self.assertNotIn('hidden', default['functions'])
             self.assertIsInstance(json.dumps(default), str)
 
-    def test_producers_admit_while_compound_inputs_refuse_native_entry(self):
+    def test_known_producer_and_compound_inputs_emit_native_entries(self):
         files = fixture(self.cases['accepted'][0], self.cases)
         with self.checked(files, entry='mixed_packets.vive') as checked:
             for name in self.cases['native_entry_refusals']['functions']:
-                if name == 'make':
-                    # #425 promotes this scalar-input producer; copy/forward/inspect take outcomes.
-                    function = checked.api(name)['functions'][name]
-                    self.assertNotIn('surface_only', function)
-                    self.assertEqual(function['native_words']['result_words'], 6)
-                    for emit in (lambda: Emitter(checked).program_export(name),
-                                 lambda: emit_shared(checked, name)):
-                        core, mapping = emit(); self.assertTrue(core); self.assertTrue(mapping)
-                    continue
-                self.assertIn(name, {'copy', 'forward', 'inspect'})
-                self.assertTrue(checked.api(name)['functions'][name]['surface_only'])
+                self.assertIn(name, {'make', 'copy', 'forward', 'inspect'})
+                function = checked.api(name)['functions'][name]
+                self.assertNotIn('surface_only', function)  # #426 input adoption; old packet unchanged.
+                self.assertEqual(function['native_words']['result_words'], 1 if name == 'inspect' else 6)
                 for strategy in ('inline', 'shared'):
-                    with self.subTest(helper=name, strategy=strategy), self.assertRaises(Diagnostic) as caught:
-                        if strategy == 'inline':
-                            Emitter(checked).program_export(name)
-                        else:
-                            emit_shared(checked, name)
-                    self.assertEqual(caught.exception.code, 'S_ENTRY')
+                    core, mapping = (Emitter(checked).program_export(name) if strategy == 'inline'
+                                     else emit_shared(checked, name))
+                    self.assertTrue(core); self.assertTrue(mapping)
 
     def test_both_lowerers_preserve_scalar_wrapper_and_logical_module_maps(self):
         files = fixture(self.cases['accepted'][0], self.cases)

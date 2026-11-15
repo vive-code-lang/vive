@@ -8,9 +8,11 @@ Conventional Commits and independent full-flow checks. See
 
 ## Active work: pure native compound inputs (#426)
 
-This is the next candidate, not an implemented input grant. Independent cases
-are being authored under `/tmp/vive-native-compound-input-packet-next`; review
-and freeze them before production. Preserve valid/invalid tags, active leaves,
+Independent packet `84caea52e` precedes Root's two-file implementation.
+All ten Source exports/ten Core admissions and86 focused methods normal/-O pass.
+Initial five old assertion failures/five related errors retain their receipts;
+only known pure-input test expectations were adopted. Native qualification is
+next (24Reference/48pointer/48value); no active guard yet. Preserve valid/invalid tags, active leaves,
 inactive zero padding, ordinary Err0, snapshots and unequal-width parameter
 positions. Reuse existing Core word transport and input guards; maintain all
 provider/resource/host/view/private-operation and standalone JSON exclusions.
@@ -48,10 +50,10 @@ pass, all 190 commands and runner/supervisor exit 0. Complete delivered bundles
 save 8,709–8,789 bytes after metadata; allocated savings are 8,192 bytes each.
 First dpkg preflight failure is separate; this host's missing glibc license text
 remains an open platform/deployment item. Verified 289-member raw retention is committed. No active
-guard. D175/C186; Core source/ABI/lock and default recipe stay unchanged.
+guard. D176/C187; Core source/ABI/lock and default recipe stay unchanged.
 
-Next: freeze #426 raw input/composition oracles, then implement the reviewed
-pure copyable layout/admission extension. Preserve old scalar, plain-record and
+Next: commit #426 and compare old selected APIs/Core products, then qualify the
+pure copyable layout/admission extension through the frozen native packet. Preserve old scalar, plain-record and
 producer APIs/Core products. No production change is made by a prospective plan.
 
 #421 auto-copyable compact gate passes at `8f7cc2d0f`, with168-member verified
@@ -153,7 +155,7 @@ application/deployment parity. Preserve SSH among all resource profiles.
 - Core tools are `core/.lake/build/bin/{vive,nativeC,declarations}`; pinned Lake:
   `.local/spec-tools/lean-4.19.0-linux/bin/lake`. The independent proof project uses
   Lean4.35. Core is mainly Jeff's responsibility; small integration fixes are allowed.
-- D175/C186 paired specs reflect copyable signed count loops; inspect current check receipts. Historical interface review lock
+- D176/C187 paired specs reflect copyable signed count loops; inspect current check receipts. Historical interface review lock
   `48ee9ea17` /807 paths remains; tool receipts are separate. Generate both HTML
   editions through `scripts/specs.py`, never by editing generated HTML.
 - Atlas currently serves D175 at **http://localhost:8791**. Port8787 belongs to another project:

@@ -91,13 +91,17 @@ class PublicRecordOutcomes(unittest.TestCase):
             result = checked.api('copy_result')
             compound = {'Result': ['packets.Pair', 'packets.Code']}
             self.assertEqual(result['functions']['copy_result'], {
-                'parameters': [['value', compound]], 'result': compound, 'surface_only': True})
+                'parameters': [['value', compound]], 'result': compound,
+                'native_words': {'carrier': 'word-leaves-v1', 'parameters': [['value', 0, 3]],
+                    'result_words': 3, 'input_formals': ['v3','v4','v5'], 'output_formals': ['v0','v1','v2']}})
             self.assertEqual(result['records'], self.cases['closed_records'])
             self.assertEqual(result['domains'], {'packets.Count': [0, 17], 'packets.Code': [0, 0]})
             self.assertNotIn('packets.Reply', result.get('sums', {}))
             named = checked.api('copy_reply')
             self.assertEqual(named['functions']['copy_reply'], {
-                'parameters': [['value', 'packets.Reply']], 'result': 'packets.Reply', 'surface_only': True})
+                'parameters': [['value', 'packets.Reply']], 'result': 'packets.Reply',
+                'native_words': {'carrier': 'word-leaves-v1', 'parameters': [['value', 0, 4]],
+                    'result_words': 4, 'input_formals': ['v4','v5','v6','v7'], 'output_formals': ['v0','v1','v2','v3']}})
             self.assertEqual(named['records'], self.cases['closed_records'])
             self.assertEqual(named['sums'], self.cases['closed_sums'])
             self.assertEqual(named['domains'], {'packets.Count': [0, 17], 'packets.Code': [0, 0]})
@@ -105,35 +109,24 @@ class PublicRecordOutcomes(unittest.TestCase):
             self.assertIn('packets.Reply', default['sums'])
             self.assertNotIn('hidden_result', default['functions'])
             for name in self.cases['native_entry_refusals']['functions']:
-                # #425 promotes only scalar-input producers, not these compound inputs.
-                if name in {'copy_result', 'copy_reply'}:
-                    self.assertTrue(default['functions'][name]['surface_only'])
-                else:
-                    self.assertIn(name, {'make_result', 'forward_result', 'make_reply', 'forward_reply'})
-                    function = default['functions'][name]
-                    self.assertNotIn('surface_only', function)
-                    self.assertEqual(function['native_words']['result_words'],
-                                     3 if name.endswith('result') else 4)
+                # #426 adds these two inputs to the four #425 producers; old CASES stays frozen.
+                self.assertIn(name, {'make_result', 'forward_result', 'make_reply', 'forward_reply',
+                                     'copy_result', 'copy_reply'})
+                function = default['functions'][name]
+                self.assertNotIn('surface_only', function)
+                self.assertEqual(function['native_words']['result_words'], 3 if name.endswith('result') else 4)
             self.assertIsInstance(json.dumps(default), str)
 
-    def test_producers_admit_while_compound_inputs_refuse_native_entry(self):
+    def test_known_producers_and_compound_inputs_emit_both_strategies(self):
         files = fixture(self.cases['accepted'][0], self.cases)
         with self.checked(files, entry='packets.vive') as checked:
             for name in self.cases['native_entry_refusals']['functions']:
                 for strategy in ('inline', 'shared'):
-                    if name in {'make_result', 'forward_result', 'make_reply', 'forward_reply'}:
-                        # Original S_ENTRY receipt remains frozen; #425 adds this producer grant.
-                        core, mapping = (Emitter(checked).program_export(name) if strategy == 'inline'
-                                         else emit_shared(checked, name))
-                        self.assertTrue(core); self.assertTrue(mapping)
-                        continue
-                    self.assertIn(name, {'copy_result', 'copy_reply'})
-                    with self.subTest(helper=name, strategy=strategy), self.assertRaises(Diagnostic) as caught:
-                        if strategy == 'inline':
-                            Emitter(checked).program_export(name)
-                        else:
-                            emit_shared(checked, name)
-                    self.assertEqual(caught.exception.code, 'S_ENTRY')
+                    self.assertIn(name, {'make_result', 'forward_result', 'make_reply', 'forward_reply',
+                                         'copy_result', 'copy_reply'})
+                    core, mapping = (Emitter(checked).program_export(name) if strategy == 'inline'
+                                     else emit_shared(checked, name))
+                    self.assertTrue(core); self.assertTrue(mapping)
 
     def test_imported_construction_matching_question_and_context_remain_source_only(self):
         for row in self.cases['accepted']:

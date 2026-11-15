@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.175 / contract 186.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.176 / contract 187.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `48ee9ea173ce7321427f14081b182f074b37d02d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 The [captured-root ordering composition](../../surface/tests/host-ordering/captured/README.md) additionally replays those
@@ -749,12 +749,26 @@ carrier: declaration-ordered tag, active flattened leaves, then zero padding to
 the maximum arm width. Inactive words are not values of inactive nominal types.
 Ordinary Source Err0 and all-zero success remain distinct from Core false; pointer
 nonpublication/value-header zero-on-false rules are unchanged. The single Surface
-layout plan includes records in either result arm. Record-bearing inputs, mixed
-authority profiles and standalone compound JSON remain excluded. The
+layout plan includes records in either result arm. Pure copyable inputs/composition require S-RECORD-008; mixed-authority profiles
+and standalone compound JSON remain excluded. The
 [frozen producer packet](../../surface/tests/records/native-outcomes/CONTRACT.md)
 has a separate finite connector gate at `c471d2e11`:8 original histories,
 16Reference/32pointer/32value observations with refusal/fault actors separate.
 That is not a Core source/ABI/default change or native correctness theorem. The historical reviewed interface lock remains unchanged.
+
+Surface S-RECORD-008 composes pure copyable scalar/record/outcome parameters and
+results when a boundary contains a record. Its one normalized word plan includes
+full parameter widths and record closure from all incoming/outgoing alternatives.
+The existing exported-entry guard checks each tag, selected active leaf and zero
+padding before body work, even for unused parameters. Padding is not interpreted
+as an inactive nominal value. Ordinary Err0/all-zero Empty retain true status;
+invalid input takes the existing false/nonpublication path. Source visibility,
+nominality, snapshots, budgets and authority exclusions still apply. This is a
+frontend layout/admission extension over existing checked word procedures, not a
+Core object/calling-model change. The [frozen input packet](../../surface/tests/records/native-outcome-inputs/CONTRACT.md)
+has its own pending connector qualification; Source/interface review does not
+prove C/OS/native refinement. No Core operation, ABI/default or historical
+source-lock change follows.
 
 Irrefutable Surface record bindings evaluate their RHS once and copy the selected
 scalar/child snapshots through existing word operations, preserving ordinary

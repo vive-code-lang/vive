@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.175",
+  "edition": "0.1-draft.176",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 186,
+  "contract_revision": 187,
   "core_reviewed_commit": "48ee9ea173ce7321427f14081b182f074b37d02d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -6255,6 +6255,18 @@
       "runtime_revision": "c471d2e11",
       "evidence": "surface/tests/records/native-outcomes/QUALIFIED.json",
       "component_methods_per_mode": 75
+    },
+    "native_record_outcome_inputs": {
+      "rule": "S-RECORD-008 / S-RECORD-006 / S-RECORD-007",
+      "issue": 426,
+      "freeze": "84caea52e",
+      "contract": "surface/tests/records/native-outcome-inputs/CONTRACT.md",
+      "cases": "surface/tests/records/native-outcome-inputs/CASES.json",
+      "status": "Candidate implementation;20Source/Core admissions0; component/native qualification pending",
+      "scope": "Pure closed copyable scalar/record/outcome parameters/results with a record-bearing boundary; normalized word starts/widths and record closure; complete incoming tag/activeleaf/padding guards evenunused",
+      "companion_review": "Existing Core word/value-header ABI and export guards; no Core/shared/lowering/source-lock changes. Both references reviewed; no native theorem.",
+      "migration": "Only newly admitted input/composition APIs lose surface_only/gain native_words/record_words and refresh fingerprints. Existing selected scalar/plainrecord/producer API/Core controls retained separately.",
+      "limits": "No providers/resources/foreign/host/views/privateoperation, nestedOutcomeinRecord, standalonecompoundJSON or new object model/optimization guarantee."
     }
   }
 }

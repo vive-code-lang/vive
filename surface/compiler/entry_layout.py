@@ -22,10 +22,8 @@ def eligible(checked, fn):
     kinds = (fn.result, *(p.root().name for p in fn.parameter_types))
     def scalar(kind):
         return isinstance(kind, str) and (kind == 'Bool' or kind in checked.domains)
-    if isinstance(fn.result, OutcomeType) and fn.result.layouts:
-        if any(not scalar(kind) for kind in kinds[1:]):
-            return False  # Producer-only: compound inputs keep their old boundary.
-    elif any(not (isinstance(kind, RecordType) or scalar(kind)) for kind in kinds):
+    if any(not (isinstance(kind, (RecordType, OutcomeType)) or scalar(kind))
+           for kind in kinds):
         return False
     if (checked.library is not None or checked.externals or checked.resources or
             checked.host_schemas or hasattr(checked, 'operation_profile')):
@@ -64,18 +62,20 @@ def plan(checked, fn):
     if not eligible(checked, fn):
         return None
     parameters, pending, offset = [], [], 0
+    def record_roots(kind):
+        if isinstance(kind, RecordType):
+            return (kind.name,)
+        if isinstance(kind, OutcomeType):
+            return tuple(field for _, fields in kind.variants() for field in fields
+                         if field in checked.records)
+        return ()
     for (token, _), value in zip(fn.params, fn.parameter_types):
         kind = value.root().name
-        width = kind.width if isinstance(kind, RecordType) else 1
+        width = kind.width if isinstance(kind, (RecordType, OutcomeType)) else 1
         parameters.append((token.text, offset, width)); offset += width
-        if isinstance(kind, RecordType):
-            pending.append(kind.name)
+        pending.extend(record_roots(kind))
     result_words = fn.result.width if isinstance(fn.result, (RecordType, OutcomeType)) else 1
-    if isinstance(fn.result, RecordType):
-        pending.append(fn.result.name)
-    elif isinstance(fn.result, OutcomeType):
-        pending.extend(field for _, fields in fn.result.variants() for field in fields
-                       if field in checked.records)
+    pending.extend(record_roots(fn.result))
     records = {}
     while pending:
         name = pending.pop()

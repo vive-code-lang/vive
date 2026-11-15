@@ -29,3 +29,9 @@ Next #426: independent pure copyable input/composition packet is in scratch;
 freeze it before code. Seven old API/fourteen Core products captured in
 /tmp/vive-native-compound-input-dev-426/before all exit0. Input capability is
 not implemented yet. Context map/plan links identify current excluded profiles.
+
+#426 packet84caea52e is frozen; Root's entry_layout/modules implementation has
+20Source/Core admissions0 and86focusednormal/-O pass0. Knownoldinputexpectations
+adopted; originalfirst5fail/5errors receipts preserved. Nextcommitfeature+tests,
+captureafter7API14Coreatcommittedpin, then24Ref48ptr48value native gate. No
+shared/lowering/Core changes. PairedspecsD176/C187write/check0; atlasstillD175.

@@ -1,5 +1,18 @@
 # Specification changes
 
+## Draft176, contract187 — pure copyable native input composition
+
+S-RECORD-008 adds closed pure scalar/record/outcome input/result combinations
+over existing word transport, with a record-bearing boundary. Normalize every
+parameter width/start and include records from every input/output arm. Preserve
+unused-input tag/active-domain/Bool/padding guards, snapshots, nominal/public
+closure and all authority/standalone JSON exclusions. Scalar-only, plain-record
+and producer APIs/Core products stay exact where unchanged; refresh only newly
+admitted selected API fingerprints. Independent12-history packet84caea52e precedes
+production. Old10S_ENTRY controls and new20Source/Core admission commands retained;
+component/native qualification pending. Both specs review existing Core export
+guards/ABI; no Core/shared/lowering or historical lock change/native theorem.
+
 ## Draft175, contract186 — pure native compound producers
 
 S-RECORD-007 admits bounded pure scalar/Bool-input producers with record-bearing

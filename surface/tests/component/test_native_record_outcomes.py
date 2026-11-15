@@ -63,7 +63,7 @@ class NativeRecordOutcomes(unittest.TestCase):
                         self.assertIn('v'+str(i)+'?:word', core)
                     self.assertTrue(all(0 < row['core_line'] <= len(core.splitlines()) for row in mapping))
 
-    def test_three_frozen_static_actors_keep_their_exact_diagnoses(self):
+    def test_static_actors_and_explicit_compound_input_adoption(self):
         for row in self.packet['static_controls']:
             text = self.source
             for old, new in row.get('source_recipe', {}).get('replace_once', []):
@@ -75,19 +75,31 @@ class NativeRecordOutcomes(unittest.TestCase):
                     self.assertEqual(caught.exception.code, 'S_TYPE')
                 else:
                     checked = load(source)
+                    if row['id'] == 'record-bearing-input-not-promoted':
+                        self.assertEqual(row['expected_code_forecast'], 'S_ENTRY')  # Frozen #425 policy.
+                        function = checked.api('input_boundary')['functions']['input_boundary']
+                        self.assertNotIn('surface_only', function)
+                        self.assertEqual(function['native_words']['parameters'], [['value', 0, 4]])
+                        self.assertEqual(function['native_words']['result_words'], 1)
+                        Emitter(checked).program_export('input_boundary'); emit_shared(checked, 'input_boundary')
+                        continue
+                    self.assertEqual(row['id'], 'private-result-helper-not-exported')
                     for emit in (lambda: Emitter(checked).program_export(row['entry']),
                                  lambda: emit_shared(checked, row['entry'])):
                         with self.assertRaises(Diagnostic) as caught: emit()
                         self.assertEqual(caught.exception.code, row['expected_code_forecast'])
 
-    def test_compound_input_and_record_plus_outcome_input_remain_source_only(self):
-        for parameter in ('value:Result[Payload,Code]', 'value:Payload'):
+    def test_explicit_copyable_input_signatures_are_adopted(self):
+        for parameter, width in [('value:Result[Payload,Code]', 4), ('value:Payload', 3)]:
             text = self.source + '\npub mixed_input(' + parameter + ')->Result[Payload,Code]{return Err(0);}'
             with self.subTest(parameter=parameter), tempfile.TemporaryDirectory() as directory:
                 path = Path(directory) / 'source.vive'; path.write_text(text); checked = load(path)
-                self.assertTrue(checked.api('mixed_input')['functions']['mixed_input']['surface_only'])
-                with self.assertRaises(Diagnostic) as caught: checked.host_entry('mixed_input')
-                self.assertEqual(caught.exception.code, 'S_ENTRY')
+                function = checked.api('mixed_input')['functions']['mixed_input']
+                self.assertNotIn('surface_only', function)  # #426 leaves the old #425 receipt intact.
+                self.assertEqual(function['native_words'], dict(carrier='word-leaves-v1',
+                    parameters=[['value', 0, width]], result_words=4,
+                    input_formals=['v'+str(4+i) for i in range(width)], output_formals=['v0','v1','v2','v3']))
+                Emitter(checked).program_export('mixed_input'); emit_shared(checked, 'mixed_input')
 
     def test_standalone_compound_json_is_not_admitted(self):
         checked = load(HERE / 'source.vive')
