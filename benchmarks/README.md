@@ -48,4 +48,12 @@ Study preparation may build pinned SDKs, native libraries or complete servers. T
 
 Keep native inputs, workload code and independent controls under `cases/`. Put observers with a different process boundary under `studies/`. `catalog.py` reads case definitions, `suite.toml` selects workloads, `build.py` prepares products and `measure.py` pairs observations. A case's optional `[native]` table declares module substitutions, instruction grants and comparison sources; generated `-native` shapes retain the portable inputs, checks and units.
 
-Follow the [benchmark policy](POLICY.md). `make test-bench-unit PYTHON=python3` exercises selection, accounting and statistics; `make test-bench-integration` uses real compilers and processes. See [HISTORY.md](HISTORY.md) for frozen comparisons and `python3 scripts/artifacts.py restore benchmarks core studies` for archived raw evidence. The [artifact guide](../docs/artifacts/README.md) explains retention.
+Follow the [benchmark policy](POLICY.md). `make test-bench-unit PYTHON=python3` exercises selection, accounting and statistics; `make test-bench-integration` uses real compilers and processes. See [historical performance evidence](#historical-performance-evidence) for frozen comparisons and `python3 scripts/artifacts.py restore benchmarks core studies` for archived raw evidence. The [artifact guide](../docs/artifacts/README.md) explains retention.
+
+## Historical performance evidence
+
+The earlier research catalog recorded 1,269 study selectors and 2,113 native inputs. Its full source, original recipes and evidence remain available at revision `ffe98f2425b0adddb0297842b127ad5673c5f71c`.
+
+- Browse the original operation-by-operation [history](https://github.com/vive-code-lang/vive/blob/ffe98f2425b0adddb0297842b127ad5673c5f71c/benchmarks/HISTORY.md) and [source index](https://github.com/vive-code-lang/vive/tree/ffe98f2425b0adddb0297842b127ad5673c5f71c/benchmarks/coverage).
+- Read the earlier [pre- and post-unification comparisons](https://github.com/vive-code-lang/vive/blob/ffe98f2425b0adddb0297842b127ad5673c5f71c/benchmarks/results/2026-11-02-history/README.md) and [native measurement files](https://github.com/vive-code-lang/vive/tree/ffe98f2425b0adddb0297842b127ad5673c5f71c/benchmarks/results/2026-11-02-history/measurements).
+- Use `./benchmarks/bench coverage QUERY --details` to find a retained source record. Run retired commands from the [original benchmark checkout](https://github.com/vive-code-lang/vive/tree/ffe98f2425b0adddb0297842b127ad5673c5f71c/benchmarks).

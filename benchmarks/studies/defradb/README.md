@@ -1,6 +1,6 @@
 # DefraDB historical studies
 
-This guide includes retained study recipes. Run `./benchmarks/bench study` for the current maintained selectors. For an older selector, search `./benchmarks/bench coverage QUERY --details` and use the direct driver or the [frozen benchmark checkout](../../HISTORY.md). Historical commands and results below describe their original study boundaries.
+This guide includes retained study recipes. Run `./benchmarks/bench study` for the current maintained selectors. For an older selector, search `./benchmarks/bench coverage QUERY --details` and use the direct driver or the [frozen benchmark checkout](../../README.md#historical-performance-evidence). Historical commands and results below describe their original study boundaries.
 
 Run `python3 benchmarks/studies/defradb/run.py workspace-ordering --core core --samples 12 --calls 200000 --workspace-go` to compare fresh and reused private snapshots. C++, Rust and Vive use one native caller. The optional Go control uses its own native caller and checks the same four decisions.
 

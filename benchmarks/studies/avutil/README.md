@@ -1,6 +1,6 @@
 # FFmpeg AVUtil measurements
 
-This guide includes retained study recipes. Run `./benchmarks/bench study` for the current maintained selectors. For an older selector, search `./benchmarks/bench coverage QUERY --details` and use the direct driver or the [frozen benchmark checkout](../../HISTORY.md). Historical commands and results below describe their original study boundaries.
+This guide includes retained study recipes. Run `./benchmarks/bench study` for the current maintained selectors. For an older selector, search `./benchmarks/bench coverage QUERY --details` and use the direct driver or the [frozen benchmark checkout](../../README.md#historical-performance-evidence). Historical commands and results below describe their original study boundaries.
 
 Run `./benchmarks/bench coverage --area avutil --details` to find the original study and its native cases. The checked programs come from the Vive FFmpeg port. Clang++ and Rust controls use the same inputs, outputs, refusal observations and marked scope.
 

@@ -15,7 +15,7 @@ The ordinary benchmark runner ships the recorded input and expected bytes with e
 
 To reproduce the QOI, PNG, CYUV and residual selection, run the following command from the repository root. Use stock FFmpeg [n8.1.1](https://github.com/FFmpeg/FFmpeg/tree/239f2c733de417201d7ad3b3b8b0d9b63285b2b1) and its `tests/reference.pnm` image for the noisy generator. The selected noisy samples derive from that upstream test asset. [FFmpeg license notices](../../../../../../ports/ffmpeg/upstream/licenses)
 
-The following historical commands run from the [frozen benchmark checkout](../../../../../HISTORY.md), which retains those generators.
+The following historical commands run from the [frozen benchmark checkout](../../../../../README.md#historical-performance-evidence), which retains those generators.
 
 ```sh
 python3 benchmarks/cases/ports/ffmpeg/video/video_common/fixtures.py --ffmpeg "$STOCK/ffmpeg" \
