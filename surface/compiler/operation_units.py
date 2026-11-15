@@ -1,6 +1,5 @@
 """Private one-view/one-duty bring-up; no automatic pending finalization."""
 from .core_calls import CoreLibrary, OwnerCall
-from .operation_calls import Slot, project
 from .model import ResultType, fail
 
 
@@ -12,6 +11,7 @@ def prepare(checked, parser):
     pending = {name for name, terminal in checked.resources.items() if terminal is None}
     if not pending:
         return
+    from .operation_calls import project
     if pending & parser.public:
         fail('S_OPERATION', 'view and pending duty declarations are private to this source module', parser.token)
     if checked.library is None:
@@ -87,6 +87,7 @@ def signature(checked, fn, owners):
 def bind_parameters(checked, fn):
     if fn.name not in checked.operation_functions:
         return
+    from .operation_calls import Slot
     bindings = {b.name: b for b in fn.bindings[:2]}
     root, owner = (bindings[n] for n in checked.operation_parameters[fn.name])
     root_slot = Slot(root.name, checked.resource_core_names[root.type.root().name])
