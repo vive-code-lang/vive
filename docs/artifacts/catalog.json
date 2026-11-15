@@ -2909,5 +2909,15 @@
       "inventory": "docs/artifacts/inventories/mixed-package-task-projection-linux.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "word-task-captures-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "word-task-captures-linux-20261115.tar.gz",
+      "bytes": 1296375,
+      "directory": ".research-cache/evidence/pattern-in-scope/word-task-captures-linux-20261115",
+      "inventory": "docs/artifacts/inventories/word-task-captures-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }

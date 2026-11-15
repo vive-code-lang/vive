@@ -18,5 +18,7 @@ configurations pass Core admission; eight development Reference rows match.
 No task windows, stored views, edit/owner/provider captures, wider spawning or
 new Core mobility/ABI rule is granted. The older full 2,837 run predates this
 feature. Six receiver ELF products retired after use; no Rust outputs were
-created. Raw release retention is pending. No performance, whole-agent token or
+created. [Verified raw evidence](../../../../docs/research/results/word-task-captures-linux.json)
+retains the Words gate, development receipts and exact source snapshots; restore with
+`python3 scripts/artifacts.py restore word-task-captures-linux --from release`. No performance, whole-agent token or
 native theorem claim follows.
