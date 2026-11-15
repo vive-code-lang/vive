@@ -10,6 +10,16 @@ same single child duty. Eight frozen contexts and the independently specified sa
 now qualify through both CLI emitters, checked Core, Reference and native.
 Multiple owners and owning nesting still need explicit aggregate cleanup policy.
 
+## Next concurrency connector candidate
+
+After the metadata checkpoint, freeze a bounded structured scalar pair under
+existing VC-008. [The connector proposal](design/bounded-scoped-pair.md) records
+actual Core dispatch, scope-owned observations, explicit spawn refusal and native
+join limits. Source authority/effects, error transport and hybrid procedure
+emission must be selected before admission. General spawn has no silent serial
+fallback; traversal's fallback is a separate contract. No Surface concurrency
+implementation, speedup or token gain is claimed by this proposal.
+
 ## Compiler scaling follow-ups
 
 The compiler now schedules inference from changed dependencies, folds some single-use helpers and streams export publication. The [M5 qualification](../benchmarks/results/2026-11-14-linear-compiler/README.md) records faster large checks, nearly unchanged helper rebuilds and a 12.8% aggregate cold-export regression. Continue with wide joins, expanded generic instances, package images and per-call materialization. Preserve the incumbent planner's optimization coverage and the supported call semantics. Measure compile time, rebuild time, peak memory, expanded output, scratch I/O and native runtime separately. The [algorithm design](../docs/research/compiler-scaling-design.md) explains the outstanding source-linear memory bound.
