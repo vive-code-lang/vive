@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "743482d48e89e9d6266e8a37bcd01023fd46b928",
+  "reviewed_commit": "87c38d5e3d260e647c776502ad434c116b2c1989",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2455,5 +2455,5 @@
       "path": "core/Vive/Core/KeyLower/SourceGraph.lean"
     }
   ],
-  "review_reason": "Reviewed shared nominal resolution, direct call exits, result publication, and the admission proof that excludes unreachable explicit faults in split-exit Surface procedures. Worker restrictions still check other faulting operations and foreign calls. Concrete specialization retains the proved fact on the corresponding cloned body."
+  "review_reason": "Reviewed native width checks at a variable offset together with shared entry refinements, result publication, task specialization, and independent nominal imports. The remaining-byte test first proves the offset lies in the view, then compares the available extent with the requested width."
 }
