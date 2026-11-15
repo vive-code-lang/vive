@@ -726,8 +726,26 @@
       "freeze": "8d485e190",
       "status": "qualified4b6e8a81a:14Reference/28pointer/28value;124Source normal/-O0;55expectedstatuses runner/supervisor0",
       "rule": "S-RECORD-017",
-      "next": "Verify raw retention, publish; plan owning-result/refusal transport as a separate contract.",
+      "next": "Publish retained checkpoint; implement typed Core carrier witness for frozen owning-result factory candidate5cd0b0c6c.",
       "qualification": "surface/tests/records/owned-wrappers/call-returns/QUALIFIED.json"
+    },
+    "full_Source_checkpoint": {
+      "revision": "c137e97c1",
+      "methods": 2119,
+      "test_process_exit": 0,
+      "outer_exec_tool_exit": 143,
+      "status": "test-subprocess-pass; outer-supervision-unresolved",
+      "duration_seconds": 303.708,
+      "notes": "Original context statuspassed retained; full log contains Git TimeoutExpired180s. Cause/relationship to outer143 not established. No clean supervisor claim or full rerun.",
+      "retention_summary": "docs/research/results/owned-products-full-source-supervision.json"
+    },
+    "owned_result_factories": {
+      "issue": 431,
+      "freeze": "5cd0b0c6c",
+      "status": "unimplemented Source candidate; seven manual contexts/five static forecasts",
+      "plan": "surface/design/owned-result-factories.md",
+      "next": "Freeze and qualify typed private Core variant witness before Source admission; immediate match only.",
+      "limits": "PolicyErr0 is not injected allocation refusal; stored/propagated owning outcomes/public ABI/general sums remain excluded."
     }
   },
   "history": {

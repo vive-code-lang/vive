@@ -1,4 +1,30 @@
-# SF-007: first linear wrapper stage
+# SF-007: private one-owner products
+
+The bounded implementation admits one ordinary private child resource and zero
+to four scalar/Bool metadata fields. It preserves the child's declared terminal;
+copyable records keep their existing snapshot path. Public owner ABI, owning
+outcomes, nesting, loans and general resource adapters remain separate.
+
+| Delivered slice | Rule | Qualification |
+| --- | --- | --- |
+| Local construction and destructive unpack | S-RECORD-012 | [f4d13eec2](../tests/records/owned-wrappers/source-candidate/QUALIFIED.json) |
+| Private consuming inputs | S-RECORD-013 | [ea8771b75](../tests/records/owned-wrappers/take-helpers/QUALIFIED.json) |
+| Named private returns | S-RECORD-014 | [5617725a0](../tests/records/owned-wrappers/returns/QUALIFIED.json) |
+| Existing raw-child factories | S-RECORD-015 | [0aa1286f3](../tests/records/owned-wrappers/factories/QUALIFIED.json) |
+| Exact-child product conversion | S-RECORD-016 | [4da4a0ed0](../tests/records/owned-wrappers/rewrap/QUALIFIED.json) |
+| Direct private call returns | S-RECORD-017 | [4b6e8a81a](../tests/records/owned-wrappers/call-returns/QUALIFIED.json) |
+
+These are finite, separately pinned gates; reused provider/numeric cases and
+informed faults are not additive independent histories. No whole-agent token,
+native correctness or deployment-performance theorem follows. The next
+[owning-result factory stage](owned-result-factories.md) is unimplemented.
+
+## Original intake and implementation rationale
+
+The intake below is retained as design history. Its gap descriptions and broader
+metadata recommendation precede the narrower delivered profiles above; they are
+not the current admission rules. Use the paired spec and qualification records
+for current behavior.
 
 Source intake at `3f82b0fd60cc9ef90ee273f5e5442b988cbbc358`, reviewed against the current Core examples and checker/native implementation. This stages SF-007/S5 beyond the now-qualified local constructor/unpack slice; production grammar is not frozen. The preceding copied-field slices retain their own qualification records.
 

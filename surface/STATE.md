@@ -56,14 +56,22 @@ binding or public authored-facts grant is introduced.
 
 The exact child nominal and terminal survive explicit transfers. Pure acquisition
 needs a refusal channel; owning outcomes, public owner ABI and general resource
-profiles remain separate. Next: retain call-return evidence and publish, then
-plan owning-result/refusal transport under independent per-exit custody cases.
+profiles remain separate. Next: publish the retained call-return checkpoint, then qualify a typed Core
+carrier witness before implementing the [owning-result plan](design/owned-result-factories.md).
+The Source packet is frozen at `5cd0b0c6c` and remains unimplemented.
 
 Jeff's documentation through `fb8465422` is preserved. Latest published checkpoint
 is `a272a5687`; call-return and conversion-retention commits await publication.
 Paired D186/C197 uses Core review `16c39a49d` (814paths), unchanged operations/ABI.
-Both earlier factory and conversion retention are verified. No native theorem,
-fresh full-suite result or whole-agent token/performance win is claimed.
+Both earlier factory and conversion retention are verified. No native theorem, clean full-supervisor result or whole-agent token/performance
+win is claimed.
+
+The full Source checkpoint at `c137e97c1` reports 2,119 tests in 303.708s,
+`OK` and test-process exit0, with unchanged HEAD. Its enclosing execution tool
+separately returned143. Original context/logs and the Git TimeoutExpired180s
+message are preserved; cause and relationship are unresolved. This is not a clean
+supervisor pass. The focused124 and finite native gates have clean exits.
+[Supervision receipt](../docs/research/results/owned-products-full-source-supervision.json).
 
 ## Delivered work: use the owning guides
 
