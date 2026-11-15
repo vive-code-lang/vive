@@ -1,0 +1,233 @@
+{
+  "schema": "owned-product-descriptor-linux-retained/1",
+  "issue": 431,
+  "prerequisite_issue": 430,
+  "status": "passed-bounded-descriptor-projection-with-reused-controls",
+  "scope": "Checked private descriptor and internal descriptor-to-Core adapter; no Source owned-product constructors, custody lowering or runtime metadata guards.",
+  "artifact_conventions": "docs/artifacts/README.md",
+  "producing_revision": "dc2ca10235b55f3273787b760a780ee2056d435e",
+  "descriptor": "fe2934bc1",
+  "adapter": "920955d2d",
+  "test_guard_fix": "dc2ca1023",
+  "original_fixture_freeze": "1b3c7a9a0",
+  "unchanged_original_worker_prefix": "16c39a49d",
+  "original_qualification": {
+    "group": "owned-product-core-linux",
+    "summary": "docs/research/results/owned-product-core-linux.json",
+    "revision": "d57e5224c",
+    "producing_revision": "9427a93fd7c2d1fdef34867642aa1b3f46cdebdd",
+    "relationship": "Separate immutable qualification; this follow-up reuses its same two manual histories, not additive originals."
+  },
+  "chronology": {
+    "initial_attempt": {
+      "runner_exit": 1,
+      "target_commands": 0,
+      "recorded_failure": "prototype differs from reviewed control",
+      "limit": "Failure occurs before revision/source/tool identity capture; no missing provenance invented."
+    },
+    "correction": "Test-only guard preserves the exact original worker prefix and permits the reviewed appended descriptor adapter.",
+    "corrected_attempt": {
+      "runner_exit": 0,
+      "commands": 17,
+      "command_exits": {
+        "0": 15,
+        "1": 2
+      },
+      "new_original_histories": 0,
+      "reused_histories": 2,
+      "reused_Reference": 2,
+      "reused_native": 4,
+      "reused_inputs": [
+        0,
+        7
+      ],
+      "unchanged_expected_words": [
+        38,
+        108
+      ],
+      "native_optimizations": [
+        "O0",
+        "O2"
+      ],
+      "separate_fault": {
+        "actors": 1,
+        "products": 1,
+        "Reference": 2,
+        "native": 2,
+        "optimization": "O2",
+        "same_worker_API": true,
+        "actual_wrong_words": [
+          65,
+          72
+        ],
+        "unchanged_oracle": [
+          38,
+          108
+        ],
+        "expected_native_assertion_exit": 1
+      },
+      "static_wrapper_drop": {
+        "expected_exit": 1,
+        "diagnostic": "no implicit disposer"
+      }
+    }
+  },
+  "semantic_product": {
+    "module": "tick_actor",
+    "name": "Bundle",
+    "logical_fields": [
+      [
+        "data",
+        "Numbers"
+      ],
+      [
+        "first",
+        "Wide"
+      ],
+      [
+        "second",
+        "Wide"
+      ]
+    ],
+    "physical_fields": [
+      [
+        "child",
+        "buffer<word>"
+      ],
+      [
+        "m0",
+        "word"
+      ],
+      [
+        "m1",
+        "word"
+      ]
+    ],
+    "metadata": [
+      {
+        "name": "first",
+        "kind": "Wide",
+        "bounds": [
+          0,
+          63
+        ]
+      },
+      {
+        "name": "second",
+        "kind": "Wide",
+        "bounds": [
+          0,
+          63
+        ]
+      }
+    ],
+    "limits": "Descriptor-to-Core projection only; no Source constructor or runtime metadata guard grant"
+  },
+  "unit_receipts": {
+    "descriptor_methods_per_mode": 5,
+    "descriptor_normal_exit": 0,
+    "descriptor_optimized_exit": 0,
+    "combined_revision": "d57e5224c0a311af8b2918f6240558d8446d01ce",
+    "combined_methods_per_mode": 11,
+    "combined_normal_exit": 0,
+    "combined_optimized_exit": 0,
+    "combined_cohort": "Five descriptor plus six internal generator/adapter methods; no provider/native query in these unit receipts."
+  },
+  "build_association": {
+    "original_group": "owned-product-core-linux",
+    "original_receipt": "linked-original-build/context.json",
+    "original_incremental_revision": "181f3e9e3578aaaef94e637c5d774ed092155d60",
+    "new_Core_builds": 0,
+    "actual_worker_hash_matches": [
+      "vive",
+      "nativeC",
+      "declarations"
+    ],
+    "raw_replay_build_label": "UNKNOWN: prebuilt executable hashes; no automatic build",
+    "Core_changes_since_original_build": [
+      "core/spec/SPEC.html",
+      "core/spec/SPEC.md",
+      "core/tests/integration/private_resource_headers/ADOPTION.json",
+      "core/tests/integration/private_resource_headers/check.py",
+      "core/tests/integration/private_resource_headers/opaque-client.vive"
+    ],
+    "interpretation": "Worker hashes match the original group local incremental build; paired specs and informed integration test adoption are the only intervening Core changes. Original UNKNOWN label preserved."
+  },
+  "guards": {
+    "source_hashes_unchanged": 271,
+    "tool_hashes_unchanged": 7,
+    "compiled_project_Lean_import_hashes_unchanged": 162,
+    "SDK_boundaries": [
+      "Init.Data.Array.Lemmas",
+      "Lean",
+      "Std",
+      "Std.Data.HashSet",
+      "Std.Data.TreeMap.AdditionalOperations",
+      "Std.Data.TreeSet.Basic"
+    ],
+    "provider_sources": [
+      "core/std/owned_vector.vive",
+      "core/std/compaction.vive"
+    ],
+    "provider_snapshot_content_token": "41eaa69f70d4c8719a1fcb8a12a745e0555dd323",
+    "provider_token_limit": "Source-envelope content token, not repository revision; complete snapshot unchanged before/after."
+  },
+  "source_packaging": {
+    "archive": "source-snapshot.tar.gz",
+    "reconstructed_producing_Git_sources": 268,
+    "surviving_generated_guarded_inputs": 3,
+    "total_guarded_source_bytes": 2040445,
+    "pinned_supplemental_files": 10,
+    "classification": "Reconstructed during retention and compared with saved hashes, not original during-run source copies. No compiled imports/executables/cache included."
+  },
+  "raw_gaps": [
+    "No during-run source-copy directory:268 exact sources reconstructed from producing Git and checked against recorded hashes; three generated guarded inputs survive.",
+    "Initial pre-command failure records only report.json and actual.exit1, without revision/tool/source identity capture. Exact invocation and tool association for that failed attempt are not asserted.",
+    "No separate supervisor transcript/exit supplied for either maintained replay. Runner actual.exit files are retained."
+  ],
+  "cleanup": {
+    "retired_ELF": 3,
+    "retired_logical_bytes": 47480,
+    "retired_allocated_bytes": 49152,
+    "owned_Rust_outputs": 0,
+    "retention_builds": 0,
+    "target_reruns": 0,
+    "original_raw_retained": true,
+    "shared_Core_cache_untouched": true
+  },
+  "limits": [
+    "No Source owned-product grammar, constructor/admission or custody lowering grant.",
+    "Captured exact Source nominal/domain metadata is not a runtime metadata validation guarantee.",
+    "Descriptor retains a shared Instance projection: no deep immutability, freshness or provenance attestation.",
+    "Two reused manual histories; separate fault/static receipts are not new original histories.",
+    "No owner-ID, allocation/free-count, clean-room build, timing/performance or theorem claim.",
+    "Reference elementsHeld0 is observed on four returns: two reused originals and two fault results; not allocator/free events."
+  ],
+  "retention": {
+    "group": "owned-product-descriptor-linux",
+    "tag": "evidence-2026-11-05",
+    "asset": "owned-product-descriptor-linux-20261115.tar.gz",
+    "release_url": "https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/owned-product-descriptor-linux-20261115.tar.gz",
+    "inventory": "docs/artifacts/inventories/owned-product-descriptor-linux.json",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/owned-product-descriptor-linux-20261115",
+    "files": 42,
+    "bytes": 1119830,
+    "compressed_bytes": 661621,
+    "sha256": "b474a8f0fd407e425c89f046c7f8e98f9b261b89a985c1c317a8928e94e975ba",
+    "restore_command": "python3 scripts/artifacts.py restore owned-product-descriptor-linux --from release",
+    "saved_reader_command": "python3 -O RESTORED_ROOT/review_saved.py RESTORED_ROOT VIVE_GIT_ROOT",
+    "verification_exits": {
+      "private_repository_check": 0,
+      "unused_asset_check": 0,
+      "upload": 0,
+      "fresh_download": 0,
+      "download_inventory": 0,
+      "standard_isolated_restore": 0,
+      "restored_inventory": 0,
+      "original_saved_inspection": 0,
+      "restored_optimized_saved_inspection": 0
+    },
+    "prior_catalog_groups_preserved": 205,
+    "original_group_preserved": true
+  }
+}
