@@ -3,7 +3,8 @@
 Continue autonomously on `main`; no owner pause. Read root/Surface `AGENTS.md`,
 private `.local/LOCAL_AGENTS.md`, [PROGRESS](PROGRESS.json) and [PLAN](PLAN.md).
 Root integrates small Conventional commits. Preserve teammate history, frozen
-expectations and independently recorded failures. Latest publication: `57bc34d35`.
+expectations and independently recorded failures. Use checked-out `main`; tested
+source revisions below remain fixed when publication advances.
 
 ## Current implementation
 
@@ -45,15 +46,15 @@ receipts retain their own pins. No causal explanation for outer143 is establishe
 
 ## Next checkpoint
 
-Retain metadata/full-supervision raw evidence, publish the focused commits and
-verify the mandatory board notice. Then select bounded structured scalar
-concurrency under VC-008; Source admission is not implemented yet. Preserve the
+Metadata/full-supervision raw evidence is verified in the [retained archive](../docs/research/results/owned-record-metadata-source-linux.json).
+Publish the focused commits and verify the mandatory board notice. Next select
+bounded structured scalar concurrency under VC-008/[#432](https://github.com/vive-code-lang/vive/issues/432);
+[the proposal](design/bounded-scoped-pair.md) is not implemented Source admission. Preserve the
 candidate scope/spawn/await semantics and explicit spawn refusal. General spawn
 has no silent sequential fallback. Broader resources, owners/loans in concurrent
 captures, generic owning sums and public owning ABI remain open.
 
-Paired edition D192/C203; reviewed Core16c39a49d/814paths. Browser atlas8791 needs
-D192 refresh;8787 belongs to another project. Ten metadata-gate ELF files reclaimed
+Paired edition D192/C203; reviewed Core16c39a49d/814paths. Browser atlas8791 serves D192;8787 belongs to another project. Ten metadata-gate ELF files reclaimed
 192512allocatedbytes; other own native outputs are retired. No owned Rust outputs;
 active Core cache is retained for imminent work. No native theorem, terminal/free
 count, whole-agent token threshold, speedup or full-language completion claim.
