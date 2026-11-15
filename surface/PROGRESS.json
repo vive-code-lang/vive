@@ -246,8 +246,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.188",
-    "contract_revision": 199,
+    "edition": "0.1-draft.189",
+    "contract_revision": 200,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -757,6 +757,13 @@
       "next": "Retain raw evidence and publish; plan private consuming carrier helpers separately.",
       "limits": "No native terminal count from heap-empty, no allocation refusal injection, no copy/assignment/parameters/propagation/public ABI.",
       "qualification": "surface/tests/records/owned-wrappers/result-stored/QUALIFIED.json"
+    },
+    "owning_result_consumers": {
+      "issue": 431,
+      "freeze": "58a66dafc",
+      "informed_controls_freeze": "fda1cd44a",
+      "status": "Source implemented;150 affected methods normal/-O0 and four actual development Core products admit",
+      "next": "Commit paired semantics and fixed receiver, then qualify ten helper custody contexts with separate cleanup controls."
     }
   },
   "history": {

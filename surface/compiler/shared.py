@@ -81,7 +81,9 @@ class ProcedureEmitter(Emitter):
             self.slot_types[self.result] = product_result.core_name
         result_width = 1 if product_result is not None else layout.result_words if layout is not None else fn.result.width if isinstance(fn.result, (OutcomeType, RecordType)) else 1
         outputs = (self.result, *(self.slot() for _ in range(result_width - 1)))
-        arguments = [tuple(self.slot() for _ in range(layout.parameters[index][2] if layout is not None else kind.root().name.width))
+        arguments = [self.slot(owned_values.owner_kind(self.checked, kind.root().name))
+                     if owned_values.owner_kind(self.checked, kind.root().name) is not None else
+                     tuple(self.slot() for _ in range(layout.parameters[index][2] if layout is not None else kind.root().name.width))
                      if isinstance(kind.root().name, (OutcomeType, RecordType)) else
                      self.slot(readonly_core_kind(self.checked,kind.root().name) or
                                owned_values.owner_kind(self.checked, kind.root().name) or 'word')

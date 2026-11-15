@@ -25,6 +25,51 @@ def signatures(checked, schemas):
     return selected
 
 
+def consumer_signatures(checked, schemas):
+    kinds, consumers = set(), set()
+    scalar = lambda kind: isinstance(kind, str) and (kind == 'Bool' or kind in checked.domains)
+    for fn in checked.functions.values():
+        inputs = [(token, annotation) for token, _ in fn.params
+                  if isinstance(annotation := fn.annotations.get(token.text), ResultType)
+                  and isinstance(annotation.ok, str) and annotation.ok in schemas]
+        if not inputs:
+            continue
+        if fn.public or fn.module_only:
+            fail('S_VISIBILITY', 'owning Result consumers require private visibility', fn.token)
+        if fn.body is None:
+            fail('S_UNSUPPORTED', 'owning Result consumers require a Source body', fn.token)
+        if len(inputs) != 1:
+            fail('S_RESOURCE', 'an owning Result consumer admits exactly one carrier input', fn.token)
+        token, kind = inputs[0]
+        if fn.modes.get(token.text) != 'take':
+            fail('S_RESOURCE', 'owning Result input requires explicit take', token)
+        if not scalar(kind.err):
+            fail('S_TYPE', 'owning Result error requires a scalar contract', token)
+        for param, _ in fn.params:
+            if param.text == token.text:
+                continue
+            annotation = fn.annotations.get(param.text)
+            if fn.modes.get(param.text) or (annotation is not None and not scalar(annotation)):
+                fail('S_UNSUPPORTED', 'owning Result consumers require scalar extra inputs', param)
+        if not (scalar(fn.result) or isinstance(fn.result, ResultType) and
+                scalar(fn.result.ok) and scalar(fn.result.err)):
+            fail('S_UNSUPPORTED', 'owning Result consumers require scalar or scalar Result output', fn.token)
+        kinds.add(kind); consumers.add(fn.name)
+    return kinds, consumers
+
+
+def resolved_inputs(checked):
+    for name in getattr(checked, '_owned_result_consumers', ()):
+        fn = checked.functions[name]
+        for (token, _), inferred in zip(fn.params, fn.parameter_types):
+            annotation = fn.annotations.get(token.text)
+            if isinstance(annotation, ResultType) and annotation in checked._owned_result_kinds:
+                continue
+            kind = inferred.root().name
+            if not isinstance(kind, str) or kind != 'Bool' and kind not in checked.domains:
+                fail('S_UNSUPPORTED', 'owning Result consumer inference requires scalar extras', token)
+
+
 def return_value(checked, node, scopes):
     kind = checked.current.result
     if not isinstance(kind, ResultType) or kind not in getattr(checked, '_owned_result_kinds', ()):

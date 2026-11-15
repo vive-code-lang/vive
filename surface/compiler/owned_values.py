@@ -1,5 +1,6 @@
 """Typed local product transfers; copyable records keep their word-snapshot path."""
 from .owned_product_core import plan_for_product
+from .model import ResultType
 
 
 def product(checked, name):
@@ -7,6 +8,10 @@ def product(checked, name):
 
 
 def owner_kind(checked, name):
+    if isinstance(name, ResultType):
+        result = getattr(checked, 'owned_results', {}).get(name)
+        if result is not None:
+            return result.core_name
     value = product(checked, name)
     if value is not None:
         return value.core_name

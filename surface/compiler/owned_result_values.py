@@ -28,33 +28,32 @@ def bind_call(emitter, node, env):
     carrier = env[node.binding]
     plan = emitter.checked.owned_results[node.binding.type.root().name]
     emitter.call(node.children[0], env, carrier)
-    outer = emitter.trap
-    cleanup, ready = emitter.label(), emitter.label()
+    owned_values.install_cleanup(emitter, carrier, plan.kind, emitter.trap, node.token)
+
+
+def cleanup(emitter, carrier, plan, label, outer, token):
+    """Consume the active arm, preserving the common outer-trap word shape."""
     box, error = emitter.slot(plan.product.core_name), emitter.slot()
     ok, err, settled, refused = (emitter.label() for _ in range(4))
-    emitter.emit(f'jump {ready}', node.token)
-    emitter.mark(cleanup)
+    emitter.mark(label)
     emitter.trap = outer
     # The match consumes the carrier and populates exactly one vacant output.
     if not emitter.lazy_locals:
-        emitter.emit(f'drop {error}', node.token)
-    emitter.emit(f'match {carrier} Ok {box} -> {ok} | Err {error} -> {err}', node.token)
+        emitter.emit(f'drop {error}', token)
+    emitter.emit(f'match {carrier} Ok {box} -> {ok} | Err {error} -> {err}', token)
     emitter.mark(ok)
     if not emitter.lazy_locals:
-        emitter.emit(f'set {error} 0', node.token)
+        emitter.emit(f'set {error} 0', token)
     finish = plan_for_product(plan.product).finish_name
-    emitter.emit(f'call {finish} {box} -> {settled} {refused}', node.token)
-    for label in (settled, refused):
-        emitter.mark(label)
-        emitter.emit(f'jump {outer}', node.token)
+    emitter.emit(f'call {finish} {box} -> {settled} {refused}', token)
+    for selected in (settled, refused):
+        emitter.mark(selected)
+        emitter.emit(f'jump {outer}', token)
     emitter.mark(err)
-    emitter.emit(f'drop {error}', node.token)
+    emitter.emit(f'drop {error}', token)
     if not emitter.lazy_locals:
-        emitter.emit(f'set {error} 0', node.token)
-    emitter.emit(f'jump {outer}', node.token)
-    emitter.mark(ready)
-    emitter.owner_traps[carrier] = (cleanup, outer)
-    emitter.trap = cleanup
+        emitter.emit(f'set {error} 0', token)
+    emitter.emit(f'jump {outer}', token)
 
 
 def match(emitter, node, env, result, continuation, loop):

@@ -1,5 +1,16 @@
 # Specification changes
 
+## Draft189, contract200 — private consuming owning-result inputs
+
+S-RECORD-020 admits one explicit private take carrier parameter, scalar extras
+with existing inference, and scalar/ordinary scalar-Result output. Caller actuals
+and guards precede transfer; callee entry owns conditional cleanup and consumes
+the typed input on both exits. Both emitters allocate one typed place rather
+than copied outcome words. Source controls and four development eager/lazy Core
+products pass. Fixed runtime qualification pending; exact Core operations/ABI/
+source review unchanged. Whole-carrier returns and public transport stay closed.
+
+
 ## Draft188, contract199 — stored private owning results
 
 S-RECORD-019 admits one fresh typed factory-result local and destructive named

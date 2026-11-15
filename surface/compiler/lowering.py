@@ -374,13 +374,13 @@ class Emitter:
                 args.append(word_span_actual(self, child, env)); continue
             if isinstance(child.type.root().name, HostType):
                 args.append(env[child.binding]); continue
+            if owned_values.owner_kind(self.checked, child.type.root().name) is not None:
+                args.append(env[child.binding]); continue
             if isinstance(child.type.root().name, (OutcomeType, RecordType)):
                 values = self.result_value(child, env)
                 snapshots = tuple(self.slot() for _ in values)
                 self.copy_result(snapshots, values, child.token)
                 args.append(snapshots); continue
-            if owned_values.owner_kind(self.checked, child.type.root().name) is not None:
-                args.append(env[child.binding]); continue
             value = self.expression(child, env); snapshot = self.slot()
             self.emit(f'set {snapshot} {value}', child.token); args.append(snapshot)
         fn = self.checked.functions[node.value]
@@ -394,7 +394,8 @@ class Emitter:
                               reborrowed=reborrowed)
         else:
             taken = self.taken_owner(fn, args)
-            wrapper = taken is not None and owned_values.product(self.checked, taken[1]) is not None
+            wrapper = taken is not None and (owned_values.product(self.checked, taken[1]) is not None or
+                       isinstance(taken[1], ResultType) and taken[1] in getattr(self.checked, 'owned_results', {}))
             if wrapper:
                 # Argument guards precede the consuming entry. Once entered,
                 # traps settle this callee's wrapper and bypass its old cleanup.
@@ -571,6 +572,10 @@ class Emitter:
         product = owned_values.product(self.checked, nominal)
         if product is not None:
             owned_values.cleanup(self, owner, product, cleanup, outer, token)
+            return
+        if isinstance(nominal, ResultType) and nominal in getattr(self.checked, 'owned_results', {}):
+            from .owned_result_values import cleanup as cleanup_result
+            cleanup_result(self, owner, self.checked.owned_results[nominal], cleanup, outer, token)
             return
         # Modeled traps discard ordinary cleanup payloads without another guard.
         self.mark(cleanup); self.trap = outer
@@ -994,6 +999,8 @@ class Emitter:
         """Validate the complete canonical word contract at an exported boundary."""
         for (token, _), inferred, values in zip(fn.params, fn.parameter_types, arguments):
             kind = inferred.root().name
+            if isinstance(kind, ResultType) and kind in getattr(self.checked, 'owned_results', {}):
+                continue
             if not isinstance(kind, OutcomeType):
                 continue
             variants = kind.variants()

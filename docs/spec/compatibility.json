@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.188",
+  "edition": "0.1-draft.189",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 199,
+  "contract_revision": 200,
   "core_reviewed_commit": "16c39a49def8fce1bc647b50ca520ad750fb9918",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -644,6 +644,11 @@
         "rule": "S-RECORD-019",
         "status": "finite-private-stored-result-qualified",
         "cases": "surface/tests/records/owned-wrappers/result-stored/CASES.json"
+      },
+      "owning_result_consumers": {
+        "rule": "S-RECORD-020",
+        "status": "Source-implemented; fixed runtime pending",
+        "cases": "surface/tests/records/owned-wrappers/result-consumers/CASES.json"
       }
     },
     {
@@ -6443,6 +6448,17 @@
       "companion_review": "Existing typed Core variants/match/calls/frame occupancy; source review16c39a49d and ABI unchanged.",
       "limits": "No copy/assignment/owning-result parameters/propagation/public ABI/lexically loop-nested matches/native terminal counts or theorem. Seven reused backgrounds plus two additive contexts.",
       "qualification": "surface/tests/records/owned-wrappers/result-stored/QUALIFIED.json"
+    },
+    "owning_result_consumers": {
+      "rule": "S-RECORD-020",
+      "issue": 431,
+      "freeze": "58a66dafc",
+      "informed_controls_freeze": "fda1cd44a",
+      "cases": "surface/tests/records/owned-wrappers/result-consumers/CASES.json",
+      "status": "Source-implemented; fixed runtime pending",
+      "scope": "One private explicit take owning Result parameter, scalar extras with monomorphic inference, scalar/ordinary scalar-Result output; both-exit consumption.",
+      "companion_review": "Existing typed Core variant parameters/frame masks; no Core implementation/ABI/review16c39a49d change.",
+      "limits": "No carrier return/forwarding/propagation/public or host ABI/edit/view/multiple owners/native terminal counts or theorem. Ten helper custody contexts reuse prior numeric/provider reasoning."
     }
   }
 }

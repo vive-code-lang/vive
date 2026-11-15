@@ -59,6 +59,7 @@ class Checked:
         self.owned_records = {}
         self.owned_results = {}
         self._owned_result_kinds = set()
+        self._owned_result_consumers = set()
         self._owned_record_schemas = {}
         self.public_record_names = set()
         self.public_sum_names = set()
@@ -127,8 +128,10 @@ class Checked:
                            and tokens[index + 3].text == ':='), None)
             if marker is not None:
                 fail('S_SCOPE', 'owned products and failure scopes require a separate profile', marker)
-        from .owned_result_checking import signatures as result_signatures
+        from .owned_result_checking import signatures as result_signatures, consumer_signatures
         self._owned_result_kinds = result_signatures(self, owned_schemas)
+        consumer_kinds, self._owned_result_consumers = consumer_signatures(self, owned_schemas)
+        self._owned_result_kinds.update(consumer_kinds)
         from .owned_checking import signatures
         signatures(self, owned_schemas)
         self.prepare_records(getattr(parser, 'declaration_tokens', {}), record_token)
@@ -250,6 +253,9 @@ class Checked:
                     if fn.name in public_names and annotation not in self.public_record_names:
                         fail('S_VISIBILITY', 'public signatures cannot expose private records', param)
                     fn.parameter_types.append(Type(self.records[annotation]))
+                elif isinstance(annotation, ResultType) and annotation in self._owned_result_kinds:
+                    owners.append((param.text, annotation, mode))
+                    fn.parameter_types.append(Type(annotation))
                 elif isinstance(annotation, OutcomeType) or annotation in self.sums:
                     if fn.body is None or mode:
                         fail('S_UNSUPPORTED', 'copyable outcome inputs require a Surface body and value access', param)
@@ -435,6 +441,8 @@ class Checked:
             unify(operand, nodes[0].type, nodes[0].token)
         from .owned_checking import resolved_inputs
         resolved_inputs(self)
+        from .owned_result_checking import resolved_inputs as resolved_result_inputs
+        resolved_result_inputs(self)
         for fn in self.functions.values():
             for (token, _), kind in zip(fn.params, fn.parameter_types):
                 if kind.root().name is None:
@@ -781,6 +789,13 @@ class Checked:
             if isinstance(expected, HostType):
                 from .host_views import argument
                 argument(self, arg, expected, scopes)
+            elif isinstance(expected, ResultType) and expected in self._owned_result_kinds:
+                if arg.kind != 'name':
+                    fail('S_RESOURCE', 'carrier argument requires its available named local', arg.token)
+                arg.binding = self.lookup(scopes, arg)
+                arg.type = arg.binding.type
+                if arg.type.root().name != expected:
+                    fail('S_TYPE', 'carrier argument requires the exact owning Result contract', arg.token)
             elif isinstance(expected, OutcomeType):
                 self.result_value(arg, scopes, expected)
             elif is_mutable_byte_type(self, expected):
