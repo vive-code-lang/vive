@@ -2217,6 +2217,17 @@
       "restore_format": "evidence-cache-v1"
     }
   ],
+  "surface-provider-query-batch": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-provider-query-batch-20261115.tar.gz",
+      "bytes": 137166,
+      "directory": ".research-cache/evidence/pattern-in-scope/surface-provider-query-batch-20261115",
+      "inventory": "docs/artifacts/inventories/surface-provider-query-batch.json",
+      "restore_format": "evidence-cache-v1",
+      "source_revision": "a47c21ed731106377bf98a17fe179a65c52fca6e"
+    }
+  ],
   "surface-provider-export": [
     {
       "tag": "evidence-2026-11-05",

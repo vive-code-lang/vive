@@ -40,3 +40,42 @@ python3 benchmarks/results/2026-11-15-surface-provider-export/read.py .research-
 ```
 
 The release archive is 62,235 bytes. A fresh project restore verified all 67 members (745,756 uncompressed bytes), and the saved reader reproduced the original counts and paired clock report byte for byte.
+
+## Provider construction and package publication
+
+The preceding Core change measures `nativeC export-many`. A separate [Surface change](https://github.com/vive-code-lang/vive/commit/a47c21ed731106377bf98a17fe179a65c52fca6e) reduced the time to prepare and publish the checked provider. It refreshes the Lean declarations tool once for a group of original and staged queries under the existing dependency lock. Both paths still execute their own snapshot and source-membership queries.
+
+| Host and measured phase | Stock → candidate | Paired ratio [95%] |
+| --- | ---: | ---: |
+| M5 Max, compiled provider construction, wall | 859.9 → 555.6 ms | .647 [.613, .656] |
+| M5 Max, compiled freshness recheck, wall | 375.5 → 231.9 ms | .621 [.596, .627] |
+| M5 Max, interpreted provider construction, wall | 2,812.9 → 2,414.7 ms | .870 |
+| M5 Max, interpreted freshness recheck, wall | 891.4 → 772.6 ms | .874 |
+| Xeon 8573C, compiled provider construction, wall | 693.8 → 419.6 ms | .606 [.602, .616] |
+| Xeon 8573C, compiled provider construction, CPU | 424.4 → 285.0 ms | .665 [.653, .695] |
+| Xeon 8573C, complete public build and publish, wall | 1,742.3 → 1,195.3 ms | .686 [.683, .687] |
+| Xeon 8573C, complete public build and publish, CPU | 1,202.3 → 919.3 ms | .764 [.760, .770] |
+
+The parent was `5178822ac` and the candidate was `a47c21ed7`. Both hosts used the same tracked `validate`, `window`, `valid` Source client, `surface/std/utf8.vive` and checked `core/std/utf8.vive` provider. M5 used nine compiled and five interpreted pairs. All five interpreted pairs favored the change. Five pairs are insufficient for this distribution-free 95% median interval. Construction clocks surround the public provider preparation and end after it validates the original and staged paths. The next M5 clock covers one additional freshness check. Linux used 11 shuffled pairs per phase on a dedicated Ubuntu 24.04 Xeon with Clang 18.1.3, the pinned Lean 4.19 and CPU 16. Linux CPU includes work done by child processes. Full Linux publication includes native compilation, linking and writing the SDK.
+
+The M5 receiver compared the emitted Core and maps, APIs, revisions, manifest and provider provenance at the same original and staged paths. Both releases produced identical values. On Linux all five public SDKs matched byte for byte, including the ELF files, and their real C consumers passed. The cases cover default Source-only single/group, default interpreted-provider single/group and the compiled UTF-8 group. The last case invoked `lake build declarations` eight times in stock and four times in the candidate. Retargeting an initially regular provider file immediately after the real shared-library link produced `S_STALE` (exit 2) on both revisions. Neither created the destination directory.
+
+Restore the [private combined evidence](https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/surface-provider-query-batch-20261115.tar.gz) for the two host observations. An independent download matched the uploaded 27,613 bytes. A fresh project restore verified all 53 members (137,166 bytes), and the saved reader reproduced the observations. This comparison measures preparation and publication only.
+
+```sh
+python3 scripts/artifacts.py restore surface-provider-query-batch --from release
+data_dir=.research-cache/evidence/pattern-in-scope/surface-provider-query-batch-20261115
+python3 "$data_dir/read.py" "$data_dir"
+```
+
+To repeat the M5 compiled comparison with both commits available in the local Git object store, build Core’s `vive`, `nativeC` and `declarations` once and run the replay below. Pass `--engine interpreted --rounds 5` for the interpreted control.
+
+```sh
+python3 "$data_dir/m5/replay.py" "$PWD" /private/tmp/provider-compiled --engine compiled --rounds 9 --lake /absolute/path/to/pinned/bin/lake
+```
+
+For the Linux comparison, set `VIVE_QUALIFY_REPO` to a dedicated checkout containing both exact commits and the prepared Core binaries. The run checks those commits out in turn. Set `VIVE_QUALIFY_OUT` to a fresh existing directory, `VIVE_QUALIFY_CPU` to an available CPU and `LAKE` to the pinned Lake executable. It creates its Source project using `surface/tests/build/library-provider/utf8.vive` and the tracked standard library, exercises Clang 18 and runs the independent public callers and refusal.
+
+```sh
+python3 "$data_dir/linux/qualification/qualify.py"
+```
