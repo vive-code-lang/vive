@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.189 / contract 200<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/16c39a49def8fce1bc647b50ca520ad750fb9918">16c39a4</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.190 / contract 201<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/16c39a49def8fce1bc647b50ca520ad750fb9918">16c39a4</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
@@ -1728,10 +1728,10 @@ structure and wrong-active-arm refusal are separate controls.</p>
 <strong>S-RECORD-020 - Private consuming owning-result inputs.</strong> A private Source
 helper MAY declare exactly one explicit
 <code>take pending:Result[Product,E]</code> input, with scalar extras and scalar or ordinary
-scalar-Result output. The exact product and error contracts MUST match; equal
+scalar-Result output, or the exact named return selected by S-RECORD-021. The exact product and error contracts MUST match; equal
 physical layouts are insufficient. Scalar extras MAY use existing monomorphic
 private inference, but the carrier annotation and <code>take</code> mode MUST be explicit.
-Public helpers, carrier outputs, edit/view and multiple-owner inputs remain
+Public helpers, other carrier outputs, edit/view and multiple-owner inputs remain
 outside this slice.</p>
 <p>A call MUST supply an available named carrier and evaluate all scalar actuals
 and guards before transferring it. A pre-entry trap leaves its conditional
@@ -1743,8 +1743,8 @@ copy, word-tuple snapshot or retained input is permitted.</p>
 <p>Both emitters MUST pass one exact typed Core place and reuse it as the callee
 parameter, without generic outcome guards or word initialization. Entry cleanup
 uses the saved outer failure root. The existing whole-result storage, arm guards
-and terminal policies remain in force. Whole-carrier return/forwarding,
-propagation and host/public carrier ABI require separate profiles.</p>
+and terminal policies remain in force. S-RECORD-021 separately admits exact
+named carrier returns. Propagation and host/public carrier ABI remain excluded.</p>
 <p>The <a href="../tests/records/owned-wrappers/result-consumers/README.md">ten frozen contexts</a>
 reuse earlier arithmetic and publication expectations across new helper custody
 boundaries. The <a href="../tests/records/owned-wrappers/result-consumers/QUALIFIED.json">qualification</a>
@@ -1753,6 +1753,26 @@ observations per native carrier at O0/O2. All150 affected Source methods pass
 normal/-O. Four development eager/lazy Core products remain separate.
 Structural Err-no-terminal checks and wrong-active-arm Core refusals remain
 separate from admitted Source route faults and native terminal-count claims.</p>
+<p><a id="s-record-021"></a>
+<strong>S-RECORD-021 - Exact named private carrier returns.</strong> A private Source helper
+with one explicit taken <code>Result[Product,E]</code> MAY return that same exact complete
+contract. Other inputs MUST resolve to scalar domains or Bool; their existing
+private inference remains available. Product identity and error-domain identity
+MUST both agree, independently of physical layout.</p>
+<p><code>return pending;</code> MUST name an available innermost carrier and transfer its whole
+selected arm into a distinct, initially vacant result place. Every other duty
+MUST already be settled. The return removes the source cleanup; successful
+caller binding installs one fresh conditional duty. A trap before return settles
+the input's active arm and leaves the output vacant. A trap after successful
+caller binding settles the returned carrier. Neither match/reconstruction nor a
+copied tag/payload tuple is required for this transfer.</p>
+<p>Return calls/constructors in this helper profile, carrier assignment/copy,
+multiple taken owners, different result contracts, public/native carrier ABI,
+propagation, owning generic variants and new scope/loop grants remain excluded.
+The <a href="../tests/records/owned-wrappers/result-forwarders/README.md">six frozen contexts</a>
+reuse provider arithmetic while selecting new transfer and cleanup boundaries.
+Source-only admission/emission controls pass; full-flow qualification is pending.
+Core's existing typed move, call frame and variant rules remain unchanged.</p>
 <p><a id="s-record-003"></a>
 <strong>S-RECORD-003 - Irrefutable copyable record bindings.</strong>
 <code>(left,ready) := expression;</code> opens an exact closed copyable record in declaration

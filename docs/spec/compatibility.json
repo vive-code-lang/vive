@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.189",
+  "edition": "0.1-draft.190",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 200,
+  "contract_revision": 201,
   "core_reviewed_commit": "16c39a49def8fce1bc647b50ca520ad750fb9918",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -649,6 +649,11 @@
         "rule": "S-RECORD-020",
         "status": "finite-private-consuming-carrier-qualified",
         "cases": "surface/tests/records/owned-wrappers/result-consumers/CASES.json"
+      },
+      "owning_result_forwarders": {
+        "rule": "S-RECORD-021",
+        "status": "source-only-admission-emission; full-flow pending",
+        "cases": "surface/tests/records/owned-wrappers/result-forwarders/CASES.json"
       }
     },
     {
@@ -6460,6 +6465,12 @@
       "companion_review": "Existing typed Core variant parameters/frame masks; no Core implementation/ABI/review16c39a49d change.",
       "limits": "No carrier return/forwarding/propagation/public or host ABI/edit/view/multiple owners/native terminal counts or theorem. Ten helper custody contexts reuse prior numeric/provider reasoning.",
       "qualification": "surface/tests/records/owned-wrappers/result-consumers/QUALIFIED.json"
+    },
+    "owning_result_forwarders": {
+      "rule": "S-RECORD-021",
+      "status": "source-only-admission-emission; full-flow pending",
+      "cases": "surface/tests/records/owned-wrappers/result-forwarders/CASES.json",
+      "implementation": "Exact named same-contract private carrier return via existing typed move; scalar extras; no public ABI or implicit copy."
     }
   }
 }

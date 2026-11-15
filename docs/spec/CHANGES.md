@@ -1,5 +1,16 @@
 # Specification changes
 
+## Draft190, contract201 — exact named private carrier returns
+
+S-RECORD-021 admits a private taken carrier returned by its exact named binding.
+Scalar extra inference, whole selected-arm transfer, vacant result on failure
+and fresh caller duty reuse existing Core rules. Public ABI, direct return calls,
+constructors, different contracts and propagation remain excluded. Source-only
+admission/emission passes; full-flow qualification pending. Both specs reviewed;
+Core implementation/ABI/source lock16c39a49d/814paths are unchanged. One older
+synthetic malformed factory now refuses earlier as missing take S_RESOURCE,
+replacing its former S_UNSUPPORTED expectation; frozen receivers are untouched.
+
 ## Draft189 evidence supplement — consumed terminal errors
 
 The fixed Source gate at `79dbedc84` passes twelve Reference and twenty-four

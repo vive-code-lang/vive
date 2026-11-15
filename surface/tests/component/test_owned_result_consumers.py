@@ -101,7 +101,7 @@ class OwnedResultConsumers(unittest.TestCase):
         for directory in ('result-candidate', 'result-stored'):
             source = (PACKET.parent / directory / 'source.vive').read_text()
             self.assertTrue(self.checked(source)._ownership_validated)
-        self.refused(self.source.replace('make(n:Wide,', 'make(n:Result[Bundle,Code],'), 'S_UNSUPPORTED')
+        self.refused(self.source.replace('make(n:Wide,', 'make(n:Result[Bundle,Code],'), 'S_RESOURCE')
         self.refused(self.source.replace('make(n:Wide,', 'make(n,'), 'S_SIGNATURE')
 
     def test_both_emitters_use_one_typed_carrier_parameter(self):

@@ -15,6 +15,12 @@ def signatures(checked, schemas):
             fail('S_UNSUPPORTED', 'owning Result factories require a Source body', fn.token)
         if not scalar(kind.err):
             fail('S_TYPE', 'owning Result error requires a scalar contract', fn.token)
+        if any(isinstance(annotation := fn.annotations.get(token.text), ResultType)
+               and isinstance(annotation.ok, str) and annotation.ok in schemas
+               for token, _ in fn.params):
+            # Carrier inputs are validated by the consuming-signature pass.
+            selected.add(kind)
+            continue
         for token, _ in fn.params:
             annotation = fn.annotations.get(token.text)
             if annotation is None:
@@ -51,7 +57,11 @@ def consumer_signatures(checked, schemas):
             annotation = fn.annotations.get(param.text)
             if fn.modes.get(param.text) or (annotation is not None and not scalar(annotation)):
                 fail('S_UNSUPPORTED', 'owning Result consumers require scalar extra inputs', param)
-        if not (scalar(fn.result) or isinstance(fn.result, ResultType) and
+        owning_output = (isinstance(fn.result, ResultType) and
+                         isinstance(fn.result.ok, str) and fn.result.ok in schemas)
+        if owning_output and fn.result != kind:
+            fail('S_TYPE', 'carrier forwarder requires the exact input Result contract', fn.token)
+        if not (owning_output or scalar(fn.result) or isinstance(fn.result, ResultType) and
                 scalar(fn.result.ok) and scalar(fn.result.err)):
             fail('S_UNSUPPORTED', 'owning Result consumers require scalar or scalar Result output', fn.token)
         kinds.add(kind); consumers.add(fn.name)
@@ -75,6 +85,15 @@ def return_value(checked, node, scopes):
     if not isinstance(kind, ResultType) or kind not in getattr(checked, '_owned_result_kinds', ()):
         return False
     value = node.children[0]
+    if checked.current.name in getattr(checked, '_owned_result_consumers', ()):
+        if value.kind != 'name':
+            fail('S_RESOURCE', 'carrier forwarder requires an exact named return', value.token)
+        value.binding = checked.lookup(scopes, value)
+        unify(value.type, value.binding.type, value.token)
+        unify(value.type, Type(kind), value.token)
+        node.kind = 'owned_return'
+        checked.nodes.append(value)
+        return True
     if value.kind != 'call' or value.constructor_name not in ('Ok', 'Err'):
         fail('S_RESOURCE', 'owning Result return requires complete Ok(name) or Err(scalar)', value.token)
     tag = value.constructor_name

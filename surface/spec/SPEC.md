@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.189 / contract 200.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.190 / contract 201.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -1933,10 +1933,10 @@ structure and wrong-active-arm refusal are separate controls.
 **S-RECORD-020 - Private consuming owning-result inputs.** A private Source
 helper MAY declare exactly one explicit
 `take pending:Result[Product,E]` input, with scalar extras and scalar or ordinary
-scalar-Result output. The exact product and error contracts MUST match; equal
+scalar-Result output, or the exact named return selected by S-RECORD-021. The exact product and error contracts MUST match; equal
 physical layouts are insufficient. Scalar extras MAY use existing monomorphic
 private inference, but the carrier annotation and `take` mode MUST be explicit.
-Public helpers, carrier outputs, edit/view and multiple-owner inputs remain
+Public helpers, other carrier outputs, edit/view and multiple-owner inputs remain
 outside this slice.
 
 A call MUST supply an available named carrier and evaluate all scalar actuals
@@ -1950,8 +1950,8 @@ copy, word-tuple snapshot or retained input is permitted.
 Both emitters MUST pass one exact typed Core place and reuse it as the callee
 parameter, without generic outcome guards or word initialization. Entry cleanup
 uses the saved outer failure root. The existing whole-result storage, arm guards
-and terminal policies remain in force. Whole-carrier return/forwarding,
-propagation and host/public carrier ABI require separate profiles.
+and terminal policies remain in force. S-RECORD-021 separately admits exact
+named carrier returns. Propagation and host/public carrier ABI remain excluded.
 
 The [ten frozen contexts](../tests/records/owned-wrappers/result-consumers/README.md)
 reuse earlier arithmetic and publication expectations across new helper custody
@@ -1961,6 +1961,29 @@ observations per native carrier at O0/O2. All150 affected Source methods pass
 normal/-O. Four development eager/lazy Core products remain separate.
 Structural Err-no-terminal checks and wrong-active-arm Core refusals remain
 separate from admitted Source route faults and native terminal-count claims.
+
+<a id="s-record-021"></a>
+**S-RECORD-021 - Exact named private carrier returns.** A private Source helper
+with one explicit taken `Result[Product,E]` MAY return that same exact complete
+contract. Other inputs MUST resolve to scalar domains or Bool; their existing
+private inference remains available. Product identity and error-domain identity
+MUST both agree, independently of physical layout.
+
+`return pending;` MUST name an available innermost carrier and transfer its whole
+selected arm into a distinct, initially vacant result place. Every other duty
+MUST already be settled. The return removes the source cleanup; successful
+caller binding installs one fresh conditional duty. A trap before return settles
+the input's active arm and leaves the output vacant. A trap after successful
+caller binding settles the returned carrier. Neither match/reconstruction nor a
+copied tag/payload tuple is required for this transfer.
+
+Return calls/constructors in this helper profile, carrier assignment/copy,
+multiple taken owners, different result contracts, public/native carrier ABI,
+propagation, owning generic variants and new scope/loop grants remain excluded.
+The [six frozen contexts](../tests/records/owned-wrappers/result-forwarders/README.md)
+reuse provider arithmetic while selecting new transfer and cleanup boundaries.
+Source-only admission/emission controls pass; full-flow qualification is pending.
+Core's existing typed move, call frame and variant rules remain unchanged.
 
 <a id="s-record-003"></a>
 **S-RECORD-003 - Irrefutable copyable record bindings.**
