@@ -25,6 +25,15 @@ python3 bench/byte-windows/native.py --sanitize
 
 Pass the path to `ports/ffmpeg/png.vive` as a trailing argument to the Lean reference driver to check the five PNG filter modes on offset windows and truncation before output. The native driver exercises protected pages, transitive narrowing, sibling writes, zero and overflowing ranges, refusal and fault, and checked owner release. `Vive.Core.ByteWindows` proves containment, representable nonempty child addresses and compatibility of the admitted sibling loans. `supplied_guard` identifies a retained check on the same parent that implies each omitted prefix check. The C emitter and foreign memory remain trusted.
 
+The [one-byte visitor](visitor.vive) lends a bounded, mutable window of the
+caller's byte storage to a generic callback with its logical index. If the
+window is out of bounds, the callback never enters. If the callback writes
+then refuses, both its write and its returned error remain visible. The
+guard-page host reuses Surface's [F03 fill-prefix and M11 write-then-refuse
+histories](../../../surface/tests/libraries/mutable-bytes/CASES.json) and checks a
+nonzero start. The traversal is serial and each call receives an external
+byte view. [Native receiver](host.c)
+
 The Lean proof follows the interpreter's actual call step. Every live byte argument in the callee comes from the corresponding caller slot, keeps its region, and stays inside its parent’s byte interval. When the caller supplies disjoint parent views, no valid addresses in the two callee views can coincide. The result includes empty windows and repeated argument slots. [Interpreter and address proofs](../../Vive/Core/Reference/CallCustody.lean) · [Call argument preparation](../../Vive/Core/Reference/Operations.lean)
 
 The guard-page host ran on macOS arm64 and Linux x86-64 and i386. It tests word offsets above 32-bit `size_t` before host narrowing. The same fixture cross-linked for x86-64, ARM64 and i386 Windows with the Windows virtual-memory APIs. Execution on Windows remains unverified.

@@ -29,7 +29,7 @@ def main():
     with TemporaryDirectory() as name:
         tmp = Path(name); src = HERE/'native.vive'; generated = []
         roots = [(src, proc) for proc in ['projected','measure','shared','captured','custody','siblings','empty_siblings','empty_whole','nested_prefix']]
-        roots.append((HERE/'borrowed.vive', 'tagged_rows'))
+        roots.extend([(HERE/'borrowed.vive', 'tagged_rows'), (HERE/'visitor.vive', 'paint_range')])
         for module, proc in roots:
             unit = tmp/(proc+'.c')
             with unit.open('w') as output:

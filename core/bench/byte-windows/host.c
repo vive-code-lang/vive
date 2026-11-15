@@ -81,6 +81,26 @@ static size_t acquired, released;
 void *window_malloc(size_t bytes) { void *p = malloc(bytes); acquired += p != NULL; return p; }
 void window_free(void *p) { released += p != NULL; free(p); }
 
+bool vive_paint_range(uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t,
+                      uint64_t *, uint64_t *, uint64_t *, uint64_t *);
+
+static void check_byte_visitor(uint8_t *end) {
+    uint64_t tag, payload, visits, indices;
+    uint8_t *bytes = end - 2;
+    bytes[-1] = 0xce;
+    memcpy(bytes, (uint8_t[]){0x00, 0x11}, 2);
+    assert(vive_paint_range(bytes, 2, 0, 3, 9, 0, &tag, &payload, &visits, &indices));
+    assert(tag == 0 && payload == 7 && visits == 2 && indices == 0x12);
+    assert(bytes[0] == 9 && bytes[1] == 9);
+    memcpy(bytes, (uint8_t[]){0xaa, 0x10}, 2);
+    assert(vive_paint_range(bytes, 2, 0, 1, 9, 1, &tag, &payload, &visits, &indices));
+    assert(tag == 0 && payload == 19 && visits == 1 && indices == 0x1);
+    assert(bytes[0] == 9 && bytes[1] == 0x10);
+    assert(vive_paint_range(bytes, 2, 1, 1, 42, 0, &tag, &payload, &visits, &indices));
+    assert(tag == 1 && payload == 1 && visits == 1 && indices == 0x2);
+    assert(bytes[-1] == 0xce && bytes[0] == 9 && bytes[1] == 42);
+}
+
 int main(void) {
 #ifdef _WIN32
     SYSTEM_INFO info;
@@ -100,6 +120,7 @@ int main(void) {
 #endif
     uint8_t *src = mapping + page - 6, *dst = mapping + 3*page - 8;
     check_tagged_rows(mapping + page);
+    check_byte_visitor(mapping + page);
     check_nested_prefix(mapping + page, mapping + 3*page);
     memcpy(src, (uint8_t[]){11,22,33,44,55,66}, 6);
     const uint64_t sentinel = UINT64_C(0xdeadbeef);

@@ -51,6 +51,16 @@ def main (args : List String) : IO Unit := do
   expect split "swap_after" [data, .word 2, .word 3] (some 2) [[40,50,30,10,20]]
   expect split "swap_after" [data, .word 2, .word 1] none [[10,20,30,40,50]]
   expect split "swap_after" [data, .word 2, .word 0xffffffffffffffff] none [[10,20,30,40,50]]
+  let visitor ← Vive.Compiler.load "bench/byte-windows/visitor.vive"
+  let edits ← IO.ofExcept <| prepareHostEntry visitor "paint_range"
+  let cases : List (List UInt8 × Nat × Nat × Nat × List UInt64 × List UInt8) := [
+    ([0,17], 0, 3, 0, [0,7,2,18], [9,9]),
+    ([170,16], 0, 1, 1, [0,19,1,1], [9,16])]
+  for (before,first,count,stop,words,after) in cases do
+    let (r, mem) ← IO.ofExcept <| edits.runObserved
+      [.mutbytes (bytes before), .word first.toUInt64, .word count.toUInt64, .word 9, .word stop.toUInt64] 400
+    unless r.ok && r.fault.isNone && r.outputs.map (·.2) == words && mem.toList.map (fun b => b.data.toList) == [after] do
+      throw <| IO.userError s!"byte visitor did not preserve its outcome or caller storage: {repr r}"
   let p ← Vive.Compiler.load "bench/byte-windows/reference.vive"
   let original : List UInt8 := [10,20,30,40,50,60,70]
   let full := HostInput.mutbytes (bytes original)
