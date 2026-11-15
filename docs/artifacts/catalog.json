@@ -2781,5 +2781,16 @@
       "inventory": "docs/artifacts/inventories/scalar-task-control-linux.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "surface-byte-visitor-events": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-byte-visitor-events-20261115.tar.gz",
+      "bytes": 49870,
+      "directory": ".research-cache/evidence/pattern-in-scope/surface-byte-visitor-events-20261115",
+      "inventory": "docs/artifacts/inventories/surface-byte-visitor-events.json",
+      "restore_format": "evidence-cache-v1",
+      "source_revision": "c5db75ebd34c1c6eeb0d52df2c31f0562bb5e35f"
+    }
   ]
 }
