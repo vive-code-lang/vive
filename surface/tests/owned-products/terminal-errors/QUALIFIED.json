@@ -65,7 +65,7 @@
     "owned_Rust_outputs": 0
   },
   "retention_summary": "docs/research/results/owned-product-terminal-errors-linux.json",
-  "retention_status": "pending verified publication",
+  "retention_status": "verified private release, restore and optimized saved inspection exit0",
   "limits": [
     "Four new internal generated-Core histories, separate from the original two and their descriptor reuse.",
     "Conditional child terminal consumes the buffer on either exit; no retained-error guarantee.",
