@@ -9,30 +9,33 @@ def observe(parents, availability, root, depth, fuel):
     def visit(node):
         nonlocal fuel
         if fuel == 0:
-            return 5
+            return 5, node
         fuel -= 1
         if len(ancestors) == depth:
-            return 4
+            return 4, node
         if availability[node] != 1:
-            return 1 if availability[node] == 0 else 2
+            return (1 if availability[node] == 0 else 2), node
 
         ancestors.add(node)
         parent = parents[node]
         if parent != 3:
             if fuel == 0:
-                return 5
+                return 5, parent
             fuel -= 1
             if parent in ancestors:
-                return 3
+                return 3, parent
             fault = visit(parent)
-            if fault:
+            if fault is not None:
                 return fault
         ancestors.remove(node)
         order.append(node)
-        return 0
+        return None
 
-    fault = visit(root)
-    return fault, [] if fault else order
+    refused = visit(root)
+    if refused is not None:
+        reason, problem = refused
+        return reason, problem, []
+    return 0, root, order
 
 
 def encode(digits, base):

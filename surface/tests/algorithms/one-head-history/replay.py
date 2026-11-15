@@ -49,6 +49,18 @@ def reference(program, lake):
     return len(cases)
 
 
+ORDER_SENTINEL = 0xa5a5a5a5a5a5a5a5
+
+
+def check_port(arguments, returned, reason, count, problem, storage, expected):
+    fault, node, sequence = expected
+    if not returned or (reason, count, problem) != (fault, len(sequence), node):
+        raise ValueError(f'Core port {arguments}: {returned, reason, count, problem}, expected {expected}')
+    wanted = sequence + [ORDER_SENTINEL] * (len(storage) - len(sequence))
+    if list(storage) != wanted:
+        raise ValueError(f'Core port {arguments}: order storage {list(storage)}, expected {wanted}')
+
+
 def compare(stock, clients):
     stock.argtypes = View * 3 + [Word] * 3 + View * 3 + [OutWord] * 3
     stock.restype = c.c_bool
@@ -56,7 +68,8 @@ def compare(stock, clients):
         fn.argtypes = [Word] * 5 + [OutWord] * 2
         fn.restype = c.c_bool
     status, count, problem, tag, value = (Word() for _ in range(5))
-    marks, stack, order = (Byte * 3)(), (Byte * 48)(), (Byte * 24)()
+    marks, stack, order = (Byte * 3)(), (Byte * 48)(), (Word * 3)()
+    order_bytes = c.cast(order, c.POINTER(Byte))
     counts = Counter()
     for parents, availability in inputs():
         offsets, edges = [0], []
@@ -68,14 +81,14 @@ def compare(stock, clients):
         graph, states = encode(parents, 4), encode(availability, 3)
         for root, depth, fuel in product(range(3), range(4), range(7)):
             arguments = graph, states, root, depth, fuel
-            fault, sequence = observe(parents, availability, root, depth, fuel)
+            port_result = observe(parents, availability, root, depth, fuel)
+            fault, _, sequence = port_result
             expected = result_words(fault, sequence)
+            order[:] = [ORDER_SENTINEL] * len(order)
             ok = stock(av, len(av), offsets, len(offsets), edges, len(edges),
                        root, depth, fuel, marks, len(marks), stack, len(stack),
-                       order, len(order), c.byref(status), c.byref(count), c.byref(problem))
-            observed = list(c.cast(order, OutWord)[:count.value])
-            if not ok or (status.value, observed) != (fault, sequence):
-                raise ValueError(f'Core port {arguments}: {ok, status.value, observed}')
+                       order_bytes, c.sizeof(order), c.byref(status), c.byref(count), c.byref(problem))
+            check_port(arguments, ok, status.value, count.value, problem.value, order, port_result)
             for mode, fn in clients.items():
                 tag.value, value.value = 98, 97
                 ok = fn(*arguments, c.byref(tag), c.byref(value))
