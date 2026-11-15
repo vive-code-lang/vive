@@ -73,3 +73,11 @@ Its `HANDOVER.md` and `surface/STATE.md` retain the full #377–408 chronology,
 original failures and completed native-library/provider checkpoints replaced by
 the concise active context. No raw receipt, fixture, guarantee or producing
 revision is removed or relabeled by that editorial consolidation.
+
+The pre-field-scope checkpoint is retained at `298021fcdc76cabc25b93283b59524a3b14f4d86`. Its exact
+`surface/PROGRESS.json` retains the completed inference, numeric, byte, record,
+provider, context and native-run fields retired from active context. The new
+`history.additional_snapshots` entry names every retired key. Current active work
+keeps recent qualification links, Core/tool boundaries and the unimplemented
+scoped-field packet; fixtures, feature/resource ledgers and original receipts stay
+unchanged. This is context consolidation, not new qualification or a token gate.
