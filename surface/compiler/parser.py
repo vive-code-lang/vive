@@ -422,6 +422,9 @@ class Parser:
 
     def statement(self):
         token = self.token
+        if self.accept('scope'):
+            group = self.name()
+            return Node('task_scope', token, value=group, children=self.block())
         if self.accept('view'):
             name = self.name(); self.take(':=')
             value = self.expression(); self.take(';')
@@ -509,7 +512,12 @@ class Parser:
         if depth > 48:
             fail('S_LIMIT', 'expression nesting budget exceeded', self.token)
         token = self.token
-        if self.accept('!'):
+        if self.accept('spawn'):
+            group = self.name()
+            left = Node('task_spawn', token, value=group, children=self.block())
+        elif self.accept('await'):
+            left = Node('task_await', token, children=[self.expression(max(PRECEDENCE.values()) + 1, depth + 1)])
+        elif self.accept('!'):
             left = Node('not', token, children=[self.expression(max(PRECEDENCE.values()) + 1, depth + 1)])
         elif self.accept('-'):
             operand = self.expression(max(PRECEDENCE.values()) + 1, depth + 1)

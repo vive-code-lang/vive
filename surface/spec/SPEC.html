@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.193 / contract 204<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/16c39a49def8fce1bc647b50ca520ad750fb9918">16c39a4</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.194 / contract 205<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/16c39a49def8fce1bc647b50ca520ad750fb9918">16c39a4</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
@@ -3092,6 +3092,38 @@ and establishes neither termination nor native-fault cleanup.</p>
 </section><section class="chapter"><h2 id="tasks-observations-and-results">Tasks, observations and results</h2>
 <p><a id="vc-008"></a></p>
 <h3 id="vc-008-scopes-own-child-work"><a class="rule-id" href="#vc-008">VC-008</a>Scopes own child work</h3>
+<p><a id="s-task-001"></a>
+<strong>S-TASK-001 - One joined scalar child.</strong> The development connector admits one
+complete function-body <code>scope jobs</code> containing, in order: a fresh
+<code>child := (spawn jobs { return child_fn(args...); })?;</code>, a fresh foreground
+private-call binding, one fresh <code>background := await child;</code>, and scalar steps
+ending in an ordinary return. The enclosing result MUST have scalar success and
+an exact nominal error domain whose bounds are0..0. No error-type spelling is
+special. Spawn authority follows S-EFFECT-001, including inferred private calls.</p>
+<p>Both computations MUST call closed, effect-free private scalar Source helpers.
+Named scalar/literal actuals only are admitted. Purity is checked transitively;
+providers, owners, views, host values, effectful declarations, nested spawning,
+observation storage/escape/repeated await, loops around the scope and preceding
+parent work are excluded. The observation has no copied word representation.</p>
+<p>Source capture checking is child-first; each argument occurrence becomes a
+fresh physical Core slot, even for repeated names/literals. Both call modes emit
+real worker procedures with initially vacant scalar results. Core dispatch runs
+the right child on a pthread and foreground work in the caller. All ordinary
+worker outcomes join before selection. Both-success binds the exact foreground/
+background results; either guard refusal propagates the enclosing trap after
+restoring the common word frame. A prelaunch parent-input trap starts no worker.</p>
+<p>Launch refusal leaves captures intact and returns represented Err0 immediately,
+before foreground execution. It MUST NOT run the child serially or pretend a job
+started. The public native failure/pointer-sentinel/value-root rules remain
+unchanged. Native join/cancellation-disable failures remain fail-stop host
+boundaries, not modeled recoverable Source errors. Two independently fallible
+Source spawns need two launch gates and are not part of this slice.</p>
+<p>The unchanged <a href="../tests/concurrency/scalar-pair/README.md">eight-case packet</a> and
+separate <a href="../tests/concurrency/scalar-pair/ORDERED.md">ordered holdout</a> have passed
+working-tree Core/Reference/native execution, including real Linux EAGAIN and
+pthread boundary counters in both call modes. Fixed-commit qualification is
+pending. This is finite evidence, not general task handles, resource concurrency,
+a speedup/token gate or a native theorem.</p>
 <p><code>scope group { ... }</code> owns every child created by <code>spawn group { ... }</code>. The body determines capture requirements from known uses and callable contracts. Capture inference cannot invent shared mutation or transfer a non-mobile value. Spawn returns <code>Result[Observation[T], SpawnError]</code>: success registers the job with its scope and transfers the declared captures; refusal registers no job and retains the captures with the caller. A failed spawn cannot lose custody. A successful observation refers to the job; the scope retains responsibility for the actual work.</p>
 <p>Observations may be stored in ordinary collections whose dependencies keep their scope live. A helper's stack does not own the job merely because the helper created an observation. Dropping an observation does not cancel its scope's duty. <code>await observation</code> observes completion under the result policy.</p>
 <p>A linear result needs an explicit join/recovery or an admitted scope-owned terminal policy, including completed-but-unobserved results. Error, early return and cancellation cannot silently lose it. A discardable result has an explicit discard contract. Runtime task limits, spawn refusal and scheduling behavior are capabilities, not implied by lexical syntax.</p>
@@ -3685,8 +3717,7 @@ body span after the annotation, not its braces.</p>
 execution or general effect inference. It grants no Core host operation or
 runtime capability. Existing experimental resource/library admission remains
 separate; alloc/io/net and the other general effects below remain candidates.
-The scoped scalar-child connector and native launch/refusal gate are still
-unimplemented at this authority checkpoint.</p>
+S-TASK-001 separately admits the bounded scalar-child execution connector.</p>
 <p>Effects are finite nominal capabilities such as <code>alloc</code>, <code>io</code>, <code>net</code>, <code>clock</code>, <code>random</code>, <code>spawn</code> and <code>unsafe</code>. Public functions declare them; omission denotes pure. Private effects may be inferred within a bound. An implementation cannot add an effect behind a public interface. An effect reports interaction/authority; it does not prove an external response or liveness. There is no mandatory dynamic effect dispatcher.</p>
 </section><section class="chapter"><h2 id="host-data-and-foreign-calls">Host data and foreign calls</h2>
 <p><a id="s-library-001"></a>

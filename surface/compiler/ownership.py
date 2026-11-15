@@ -156,7 +156,11 @@ def check_ownership(checked, *, failure_site=None, entry_observer=None, single_o
         for node in nodes:
             if entry_observer is not None:
                 entry_observer(fn, node, live, expected_exit, loop_node, loop_entry)
-            if node.kind == 'owned_unpack':
+            if node.kind == 'scalar_task':
+                if live:
+                    error('scalar task scope cannot retain a live owner', node)
+                return statements(node.children[2], live, loop_entry, loop_node)
+            elif node.kind == 'owned_unpack':
                 if loop_entry is not None:
                     error('wrapper unpack inside loops requires a separate profile', node)
                 wrapper = node.children[0].binding

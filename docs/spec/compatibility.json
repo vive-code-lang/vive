@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.193",
+  "edition": "0.1-draft.194",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 204,
+  "contract_revision": 205,
   "core_reviewed_commit": "16c39a49def8fce1bc647b50ca520ad750fb9918",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -684,6 +684,12 @@
         "rule": "S-EFFECT-001",
         "status": "implemented-authority-only; task-execution-pending",
         "tests": "surface/tests/component/test_spawn_authority.py"
+      },
+      "scalar_child": {
+        "rule": "S-TASK-001",
+        "status": "implemented-working-tree-runtime; fixed-qualification-pending",
+        "cases": "surface/tests/concurrency/scalar-pair/CASES.json",
+        "ordered": "surface/tests/concurrency/scalar-pair/ORDERED.json"
       }
     },
     {
@@ -6508,6 +6514,14 @@
       "tests": "surface/tests/component/test_spawn_authority.py",
       "syntax_tests": "surface/tests/component/test_spawn_effect_syntax.py",
       "compatibility": "Explicit effects affect public API fingerprints; omitted effects preserve existing APIs. Core ABI and host grants unchanged."
+    },
+    "scalar_child": {
+      "rule": "S-TASK-001",
+      "status": "implemented-working-tree-runtime; fixed-qualification-pending",
+      "cases": "surface/tests/concurrency/scalar-pair/CASES.json",
+      "ordered": "surface/tests/concurrency/scalar-pair/ORDERED.json",
+      "replay": "surface/tests/concurrency/scalar-pair/replay/check.py",
+      "limits": "One child plus foreground scalar call, complete function scope, pure closed workers; no general observations, owner/view captures, nested spawning or serial refusal fallback."
     }
   }
 }

@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.193 / contract 204.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.194 / contract 205.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -3593,6 +3593,44 @@ Interface calls use a qualified interface member and infer the coherent implemen
 <a id="vc-008"></a>
 ### VC-008 - Scopes own child work
 
+<a id="s-task-001"></a>
+**S-TASK-001 - One joined scalar child.** The development connector admits one
+complete function-body `scope jobs` containing, in order: a fresh
+`child := (spawn jobs { return child_fn(args...); })?;`, a fresh foreground
+private-call binding, one fresh `background := await child;`, and scalar steps
+ending in an ordinary return. The enclosing result MUST have scalar success and
+an exact nominal error domain whose bounds are0..0. No error-type spelling is
+special. Spawn authority follows S-EFFECT-001, including inferred private calls.
+
+Both computations MUST call closed, effect-free private scalar Source helpers.
+Named scalar/literal actuals only are admitted. Purity is checked transitively;
+providers, owners, views, host values, effectful declarations, nested spawning,
+observation storage/escape/repeated await, loops around the scope and preceding
+parent work are excluded. The observation has no copied word representation.
+
+Source capture checking is child-first; each argument occurrence becomes a
+fresh physical Core slot, even for repeated names/literals. Both call modes emit
+real worker procedures with initially vacant scalar results. Core dispatch runs
+the right child on a pthread and foreground work in the caller. All ordinary
+worker outcomes join before selection. Both-success binds the exact foreground/
+background results; either guard refusal propagates the enclosing trap after
+restoring the common word frame. A prelaunch parent-input trap starts no worker.
+
+Launch refusal leaves captures intact and returns represented Err0 immediately,
+before foreground execution. It MUST NOT run the child serially or pretend a job
+started. The public native failure/pointer-sentinel/value-root rules remain
+unchanged. Native join/cancellation-disable failures remain fail-stop host
+boundaries, not modeled recoverable Source errors. Two independently fallible
+Source spawns need two launch gates and are not part of this slice.
+
+The unchanged [eight-case packet](../tests/concurrency/scalar-pair/README.md) and
+separate [ordered holdout](../tests/concurrency/scalar-pair/ORDERED.md) have passed
+working-tree Core/Reference/native execution, including real Linux EAGAIN and
+pthread boundary counters in both call modes. Fixed-commit qualification is
+pending. This is finite evidence, not general task handles, resource concurrency,
+a speedup/token gate or a native theorem.
+
+
 `scope group { ... }` owns every child created by `spawn group { ... }`. The body determines capture requirements from known uses and callable contracts. Capture inference cannot invent shared mutation or transfer a non-mobile value. Spawn returns `Result[Observation[T], SpawnError]`: success registers the job with its scope and transfers the declared captures; refusal registers no job and retains the captures with the caller. A failed spawn cannot lose custody. A successful observation refers to the job; the scope retains responsibility for the actual work.
 
 Observations may be stored in ordinary collections whose dependencies keep their scope live. A helper's stack does not own the job merely because the helper created an observation. Dropping an observation does not cancel its scope's duty. `await observation` observes completion under the result policy.
@@ -4301,8 +4339,7 @@ This development slice admits authority declarations and propagation, not task
 execution or general effect inference. It grants no Core host operation or
 runtime capability. Existing experimental resource/library admission remains
 separate; alloc/io/net and the other general effects below remain candidates.
-The scoped scalar-child connector and native launch/refusal gate are still
-unimplemented at this authority checkpoint.
+S-TASK-001 separately admits the bounded scalar-child execution connector.
 
 Effects are finite nominal capabilities such as `alloc`, `io`, `net`, `clock`, `random`, `spawn` and `unsafe`. Public functions declare them; omission denotes pure. Private effects may be inferred within a bound. An implementation cannot add an effect behind a public interface. An effect reports interaction/authority; it does not prove an external response or liveness. There is no mandatory dynamic effect dispatcher.
 

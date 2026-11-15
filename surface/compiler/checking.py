@@ -503,6 +503,8 @@ class Checked:
             self.check_calls(name, [])
         from .effects import validate as validate_effects
         validate_effects(self)
+        from .scalar_tasks import validate as validate_scalar_tasks
+        validate_scalar_tasks(self)
 
     def prepare_records(self, tokens, fallback):
         # Named edges avoid recursive structural hashing. Resolve every record,
@@ -630,6 +632,8 @@ class Checked:
         if depth > 64:
             fail('S_LIMIT', 'semantic expression depth exceeds 64', node.token)
         self.nodes.append(node)
+        if node.kind in ('task_spawn', 'task_await'):
+            fail('S_SCOPE', 'spawn/await require the selected complete task-scope shape', node.token)
         if node.kind == 'name':
             node.binding = self.lookup(scopes, node)
             if is_readonly_type(self,node.binding.type.root().name):
@@ -906,7 +910,10 @@ class Checked:
         for node in statements:
             if terminal:
                 fail('S_UNSUPPORTED', 'unreachable statements are outside scalar-0', node.token)
-            if node.kind == 'host_capture':
+            if node.kind == 'task_scope':
+                from .scalar_tasks import check
+                terminal = check(self, node, scopes, loop_depth)
+            elif node.kind == 'host_capture':
                 if node.token.text in scopes[-1]:
                     fail('S_DUPLICATE', 'duplicate host capture binding', node.token)
                 from .host_views import capture

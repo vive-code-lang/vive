@@ -765,6 +765,10 @@ class Emitter:
             if node.kind == 'byte_store':
                 from .view_values import emit_store
                 emit_store(self, node, env)
+            elif node.kind == 'scalar_task':
+                from .scalar_task_values import emit as emit_task
+                if not emit_task(self, node, env, result, returned, loop):
+                    return False
             elif node.kind == 'owned_unpack':
                 owned_values.unpack(self, node, env)
             elif node.kind == 'bind' and node.children[0].kind == 'owned_result_propagate':
@@ -1049,6 +1053,9 @@ class Emitter:
                 if type(arg) is not int or not low <= arg <= high:
                     fail('S_INPUT', 'input is outside its numeric word carrier', fn.token)
             values.append(str(int(arg) & MAX_WORD))
+        from .scalar_task_values import TaskWorkers
+        self.task_workers = TaskWorkers(self.checked, {'main'},
+            temporary_outputs=self.temporary_outputs, lazy_locals=self.lazy_locals)
         self.function(fn, values, self.result)
         for slot in self.slots:
             if slot != self.result:
@@ -1065,6 +1072,10 @@ class Emitter:
         mapping = [{'core_line': len(prefix)+i+1, 'line': pos[0], 'column': pos[1],
                     **({'source': pos[2]} if pos[2] is not None else {})}
                    for i, pos in enumerate(self.maps) if pos is not None]
+        if self.task_workers.parts:
+            lines = source.splitlines()
+            self.task_workers.append(lines, mapping)
+            source = '\n'.join(lines) + '\n'
         return source, mapping
 
     def program_export(self, entry, *, export_name=None):
@@ -1088,6 +1099,9 @@ class Emitter:
             pending.extend(self.checked.calls.get(name, ()))
         target = export_target(self.checked, export_name)
         self.byte_adapters.reserved.add(target)
+        from .scalar_task_values import TaskWorkers
+        self.task_workers = TaskWorkers(self.checked, self.byte_adapters.reserved,
+            temporary_outputs=self.temporary_outputs, lazy_locals=self.lazy_locals)
         result_width = layout.result_words if layout is not None else fn.result.width if isinstance(fn.result, OutcomeType) else 1
         outputs = (self.result, *(self.slot() for _ in range(result_width - 1)))
         arguments = [tuple(self.slot() for _ in range(layout.parameters[index][2] if layout is not None else kind.root().name.width))
@@ -1128,5 +1142,6 @@ class Emitter:
         mapping = [{'core_line': len(prefix)+i+1, 'line': pos[0], 'column': pos[1],
                     **({'source': pos[2]} if pos[2] is not None else {})}
                    for i, pos in enumerate(self.maps) if pos is not None]
+        self.task_workers.append(lines, mapping)
         self.byte_adapters.append(lines, mapping)
         return '\n'.join(lines), mapping

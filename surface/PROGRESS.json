@@ -246,8 +246,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.193",
-    "contract_revision": 204,
+    "edition": "0.1-draft.194",
+    "contract_revision": 205,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -634,7 +634,7 @@
     "status": "Copyable-record owner metadata qualified; full Source2160 actualexit0; exact named carrier return/fresh propagation separately retained.",
     "published_checkpoint": "dfa295911",
     "next_design": "surface/PLAN.md",
-    "next": "Publish authority checkpoint for independent API receiver; implement scoped-child syntax/checking/real parallel Core lowering next.",
+    "next": "Qualify/publish scalar child connector, continue remaining Surface milestones; do not stop at checkpoint.",
     "scoped_field_candidate": {
       "freeze": "709c74258",
       "contract": "surface/tests/records/field-scopes/CONTRACT.md",
@@ -822,7 +822,7 @@
     "scoped_scalar_pair": {
       "issue": 432,
       "plan": "surface/design/bounded-scoped-pair.md",
-      "status": "unimplemented one-child/foreground candidate, packet frozen; authority/API fingerprint support precedes scope lowering",
+      "status": "implemented one-child/foreground connector; working-tree18Reference/40native pass; fixed qualification next",
       "parallel_review": "Jeff team invited to review Core admission/native boundary; Root owns Source integration",
       "freeze": "224e2d59f",
       "cases": "surface/tests/concurrency/scalar-pair/CASES.json",
@@ -830,7 +830,8 @@
       "ordered_holdout": "293e761b7: separate15-vs18 weighted post-join observation; original sum cannot establish result routing",
       "physical_captures": "Fresh distinct Core slots per scalar actual occurrence, including repeated names/literals within an arm; no readonly allDiff waiver",
       "authority_receiver": "Jeff SurfaceShift has independent client-side API/effect receiver pending implementation",
-      "authority_status": "Explicit spawn/empty declarations, acyclic requirements, API fingerprints and module/editor preservation implemented; task bodies pending"
+      "authority_status": "Explicit spawn/empty declarations, acyclic requirements, API fingerprints and module/editor preservation implemented; task bodies pending",
+      "next": "Freeze implementation commit and replay existing independent receiver with native pthread counters/real launch refusal."
     }
   },
   "history": {

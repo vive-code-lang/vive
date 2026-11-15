@@ -1,0 +1,131 @@
+"""One scoped scalar child and foreground call; no general observation values."""
+from dataclasses import dataclass
+
+from .model import Binding, ResultType, Type, fail, unify
+from .pattern_bindings import nodes
+
+
+@dataclass(frozen=True)
+class ScalarTask:
+    """scalar_task.children = [foreground call, child call, checked tail list]."""
+    scope: object
+    observation: object
+    foreground: Binding
+    background: Binding
+    error_kind: str
+
+
+def _scalar(checked, kind):
+    return isinstance(kind, str) and (kind == 'Bool' or kind in checked.domains)
+
+
+def _call(checked, value, scopes, observation):
+    if value.kind != 'call' or value.value not in checked.functions:
+        fail('S_UNSUPPORTED', 'task computation requires one private Source call', value.token)
+    fn = checked.functions[value.value]
+    if fn.public or fn.module_only or fn.body is None or fn.modes:
+        fail('S_UNSUPPORTED', 'task computation requires a private scalar value helper', value.token)
+    for actual in value.children:
+        if actual.kind not in ('name', 'int', 'bool') or actual.value == observation:
+            fail('S_UNSUPPORTED', 'task actuals require scalar names or literals', actual.token)
+    checked.expression(value, scopes)
+    roots = getattr(checked, '_scalar_task_roots', set())
+    roots.add(fn.name); checked._scalar_task_roots = roots
+    return value
+
+
+def check(checked, node, scopes, loop_depth):
+    """Return None for another statement, otherwise the scope's terminal flag."""
+    if node.kind != 'task_scope':
+        return None
+    if loop_depth or len(scopes) != 1 or checked.current.name in getattr(checked, '_scalar_task_functions', ()):
+        fail('S_SCOPE', 'one top-level task scope outside loops is selected per function', node.token)
+    if len(checked.current.body) != 1 or checked.current.body[0] is not node:
+        fail('S_SCOPE', 'scalar task scope must be the complete function body', node.token)
+    result = checked.current.result
+    if (not isinstance(result, ResultType) or not _scalar(checked, result.ok) or
+            not isinstance(result.err, str) or checked.domains.get(result.err) != (0, 0)):
+        fail('S_TYPE', 'task scope requires scalar Result with a singleton-zero error domain', node.token)
+    body = node.children
+    if len(body) < 4 or any(n.kind != 'bind' for n in body[:3]):
+        fail('S_SCOPE', 'task scope requires spawn, foreground, await and terminal tail', node.token)
+    publication, foreground, background = body[:3]
+    wrapped, call, awaited = (n.children[0] for n in body[:3])
+    if (publication.value is not None or wrapped.kind != 'propagate' or
+            len(wrapped.children) != 1 or wrapped.children[0].kind != 'task_spawn'):
+        fail('S_SCOPE', 'task observation requires complete spawn-success binding', publication.token)
+    spawn = wrapped.children[0]
+    if (spawn.value.text != node.value.text or len(spawn.children) != 1 or
+            spawn.children[0].kind != 'return' or len(spawn.children[0].children) != 1):
+        fail('S_SCOPE', 'spawn must name this scope and return one private call', spawn.token)
+    if (awaited.kind != 'task_await' or len(awaited.children) != 1 or
+            awaited.children[0].kind != 'name' or awaited.children[0].value != publication.token.text):
+        fail('S_SCOPE', 'task scope requires one immediate await of its child observation', background.token)
+    names = [n.token.text for n in body[:3]]
+    if len(set(names)) != 3:
+        fail('S_DUPLICATE', 'task observation and scalar results require distinct fresh names', node.token)
+    tail = body[3:]
+    if tail[-1].kind != 'return' or any(n.kind not in ('bind', 'assign') for n in tail[:-1]):
+        fail('S_SCOPE', 'task tail requires scalar steps and one final ordinary return', node.token)
+    for item in nodes(tail):
+        if item.kind in ('task_scope', 'task_spawn', 'task_await', 'propagate') or (item.kind == 'name' and item.value == names[0]):
+            fail('S_SCOPE', 'task observation cannot escape or be awaited again', item.token)
+    # Source capture checking order is child first, foreground second. No body
+    # expression is evaluated here or hoisted out of either computation.
+    child = _call(checked, spawn.children[0].children[0], scopes, names[0])
+    call = _call(checked, call, scopes, names[0])
+    local, bindings = {}, []
+    for statement, computation in ((foreground, call), (background, child)):
+        kind = checked.named_type(statement.value, statement.token) if statement.value else Type()
+        binding = Binding(statement.token.text, statement.token, kind)
+        unify(binding.type, computation.type, statement.token)
+        local[binding.name] = binding; bindings.append(binding)
+        statement.binding = binding; checked.current.bindings.append(binding)
+    terminal = checked.statements(tail, scopes + [local], loop_depth, reuse_scope=True)
+    if not terminal:
+        fail('S_RETURN', 'task scope must return after awaiting its child', node.token)
+    checked.current.intrinsic_effects = set(getattr(checked.current, 'intrinsic_effects', ())) | {'spawn'}
+    selected = getattr(checked, '_scalar_task_functions', set())
+    selected.add(checked.current.name); checked._scalar_task_functions = selected
+    node.kind = 'scalar_task'
+    node.value = ScalarTask(node.value, publication.token, *bindings, result.err)
+    node.children = [call, child, tail]
+    return True
+
+
+def validate(checked):
+    """Run after body/inference/effect checking; purity is a closed graph fact."""
+    roots = set(getattr(checked, '_scalar_task_roots', ()))
+    for fn in checked.functions.values():
+        for scope in nodes(fn.body):
+            if scope.kind != 'scalar_task':
+                continue
+            for call in scope.children[:2]:
+                if not _scalar(checked, call.type.root().name) or any(not _scalar(checked, arg.type.root().name) for arg in call.children):
+                    fail('S_UNSUPPORTED', 'task calls require closed scalar argument and result contracts', call.token)
+            for item in nodes(scope.children[2]):
+                if item.kind in ('bind', 'assign') and not _scalar(checked, item.binding.type.root().name):
+                    fail('S_UNSUPPORTED', 'post-join bindings require scalar values', item.token)
+                if item.kind == 'call' and item.value in checked.functions:
+                    roots.add(item.value)
+    seen = set()
+    allowed = {'bind', 'assign', 'return', 'if', 'while', 'for', 'break', 'continue',
+               'call', 'convert', 'int', 'bool', 'name', 'binary', 'neg', 'not', 'shift_count'}
+    while roots:
+        name = roots.pop()
+        if name in seen:
+            continue
+        seen.add(name); fn = checked.functions[name]
+        if (fn.public or fn.module_only or fn.body is None or fn.modes or
+                getattr(fn, 'declared_effects', ()) or getattr(fn, 'intrinsic_effects', ()) or
+                getattr(checked, 'required_effects', {}).get(name) or
+                not _scalar(checked, fn.result) or
+                any(not _scalar(checked, value.type.root().name) for value in fn.bindings)):
+            fail('S_UNSUPPORTED', 'task worker closure requires effect-free private scalar Source helpers', fn.token)
+        for item in nodes(fn.body):
+            if item.kind not in allowed:
+                fail('S_UNSUPPORTED', 'task worker contains a non-scalar or effectful operation', item.token)
+            if item.kind == 'call':
+                if item.value not in checked.functions:
+                    fail('S_UNSUPPORTED', 'task worker cannot reach a provider or unknown callable', item.token)
+                roots.add(item.value)

@@ -1,5 +1,16 @@
 # Specification changes
 
+## Draft194, contract205 — joined scalar child execution
+
+S-TASK-001 admits one complete function scope with a child, foreground private
+scalar call and immediate await. Both modes generate real checked workers and
+distinct captures. Joined failures trap; unstarted returns represented Err0
+without serial fallback. Working-tree original8+ordered contexts pass18Reference
+and40native calls including Linux thread counters/real launch refusal. Initial
+unstarted-path missing word restoration caused Core liveness refusal; corrected
+without changing oracles. Fixed qualification pending. Core companion reviewed;
+operations/ABI/source-lock unchanged by this Source-only connector.
+
 ## Draft193, contract204 — bounded explicit spawn authority
 
 S-EFFECT-001 admits !{spawn}/!{} on ordinary Source bodies, propagates declared
