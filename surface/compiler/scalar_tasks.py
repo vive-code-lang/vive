@@ -40,12 +40,8 @@ def _task_value(checked, kind):
         all(_task_value(checked, field) for _, fields in kind.variants() for field in fields))
 
 
-def _control(checked, body, roots, *, results=False, matching=False, fn):
-    allowed = _SCALAR_NODES | _RECORD_NODES | {'result'}
-    if results or matching:
-        allowed |= {'match', 'arm'}
-    if results:
-        allowed |= {'propagate'}
+def _control(checked, body, roots, *, fn):
+    allowed = _SCALAR_NODES | _RECORD_NODES | {'result', 'match', 'arm', 'propagate'}
     hidden = set()
     for item in nodes(body):
         if id(item) in hidden:
@@ -168,11 +164,8 @@ def validate(checked):
             if any(spans) and (any(len(values) != 1 for values in spans) or spans[0][0] is not spans[1][0]):
                 fail('S_UNSUPPORTED', 'word task readers require the same incoming root in both computations', scope.token)
             prelude = fn.body[:fn.body.index(scope)]
-            for item in nodes(prelude):
-                if item.kind == 'return':
-                    fail('S_SCOPE', 'scalar task prelude cannot return before its terminal scope', item.token)
-            _control(checked, prelude, roots, matching=True, fn=fn)
-            _control(checked, scope.children[2], roots, results=True, fn=fn)
+            _control(checked, prelude, roots, fn=fn)
+            _control(checked, scope.children[2], roots, fn=fn)
     seen = set()
     while roots:
         name = roots.pop()
@@ -186,4 +179,4 @@ def validate(checked):
                 any(not _task_value(checked, value.type.root().name) and
                     not task_bytes.incoming(checked, fn, value) for value in fn.bindings)):
             fail('S_UNSUPPORTED', 'task worker closure requires effect-free scalar Source helpers', fn.token)
-        _control(checked, fn.body, roots, results=True, fn=fn)
+        _control(checked, fn.body, roots, fn=fn)

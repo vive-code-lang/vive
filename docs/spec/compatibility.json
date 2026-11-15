@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.209",
+  "edition": "0.1-draft.210",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 220,
+  "contract_revision": 221,
   "core_reviewed_commit": "87c38d5e3d260e647c776502ad434c116b2c1989",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -702,7 +702,7 @@
         "postjoin_tests": "surface/tests/component/test_scalar_task_control.py",
         "scalar_prelude_cases": "surface/tests/concurrency/scalar-prelude/CASES.json",
         "prelude_tests": "surface/tests/component/test_scalar_task_prelude.py",
-        "limits": "One child+foreground; copyable scalar/record/outcome values, optionally one exact incoming Bytes or Words root. Pure setup/workers, no owner/Core-variant/provider/edit/window/stored-view rights or wider spawning; prelude propagation/early return excluded; pure exhaustive copyable matching admitted.",
+        "limits": "One child+foreground; copyable scalar/record/outcome values, optionally one exact incoming Bytes or Words root. Pure setup/workers, no owner/Core-variant/provider/edit/window/stored-view rights or wider spawning; pure exhaustive matching and ordinary setup completion admitted; every launched path must settle.",
         "result_worker_cases": "surface/tests/concurrency/result-workers/CASES.json",
         "result_worker_tests": "surface/tests/component/test_scalar_task_results.py",
         "worker_propagation_cases": "surface/tests/concurrency/result-propagation/CASES.json",
@@ -742,7 +742,11 @@
         "prelude_match_tests": "surface/tests/component/test_task_prelude_matching.py",
         "prelude_match_scope": "Pure exhaustive matching over known copyable Source outcomes before the terminal scope; arm-local payloads stay local, outer snapshots survive, propagation/early return/provider/owner rights remain excluded.",
         "prelude_match_runtime": "Finitec3a569224:109focused normal/-O methods,12Reference/32native/all48commands0. Six manual histories plus two native-only controls, repeated across modes/ABIs; independent cases frozen after implementation work.",
-        "prelude_match_qualification": "surface/tests/concurrency/prelude-matching/QUALIFIED.json"
+        "prelude_match_qualification": "surface/tests/concurrency/prelude-matching/QUALIFIED.json",
+        "setup_completion_cases": "surface/tests/concurrency/setup-completion/CASES.json",
+        "setup_completion_tests": "surface/tests/component/test_task_setup_completion.py",
+        "setup_completion_scope": "Ordinary pure parent return and exact-error Result propagation before any launch; effects stay whole-function bounds. Continuing paths retain immediate await; no wider owner/provider/host rights.",
+        "setup_completion_runtime": "113 focused methods per Python mode pass; actual independent Reference/native gate pending."
       }
     },
     {
@@ -6574,7 +6578,7 @@
       "cases": "surface/tests/concurrency/scalar-pair/CASES.json",
       "ordered": "surface/tests/concurrency/scalar-pair/ORDERED.json",
       "replay": "surface/tests/concurrency/scalar-pair/replay/check.py",
-      "limits": "One child+foreground; copyable scalar/record/outcome values, optionally one exact incoming Bytes or Words root. Pure setup/workers, no owner/Core-variant/provider/edit/window/stored-view rights or wider spawning; prelude propagation/early return excluded; pure exhaustive copyable matching admitted.",
+      "limits": "One child+foreground; copyable scalar/record/outcome values, optionally one exact incoming Bytes or Words root. Pure setup/workers, no owner/Core-variant/provider/edit/window/stored-view rights or wider spawning; pure exhaustive matching and ordinary setup completion admitted; every launched path must settle.",
       "qualification": "surface/tests/concurrency/scalar-pair/QUALIFIED.json",
       "postjoin_cases": "surface/tests/concurrency/joined-control/CASES.json",
       "postjoin_tests": "surface/tests/component/test_scalar_task_control.py",
@@ -6619,7 +6623,11 @@
       "prelude_match_tests": "surface/tests/component/test_task_prelude_matching.py",
       "prelude_match_scope": "Pure exhaustive matching over known copyable Source outcomes before the terminal scope; arm-local payloads stay local, outer snapshots survive, propagation/early return/provider/owner rights remain excluded.",
       "prelude_match_runtime": "Finitec3a569224:109focused normal/-O methods,12Reference/32native/all48commands0. Six manual histories plus two native-only controls, repeated across modes/ABIs; independent cases frozen after implementation work.",
-      "prelude_match_qualification": "surface/tests/concurrency/prelude-matching/QUALIFIED.json"
+      "prelude_match_qualification": "surface/tests/concurrency/prelude-matching/QUALIFIED.json",
+      "setup_completion_cases": "surface/tests/concurrency/setup-completion/CASES.json",
+      "setup_completion_tests": "surface/tests/component/test_task_setup_completion.py",
+      "setup_completion_scope": "Ordinary pure parent return and exact-error Result propagation before any launch; effects stay whole-function bounds. Continuing paths retain immediate await; no wider owner/provider/host rights.",
+      "setup_completion_runtime": "113 focused methods per Python mode pass; actual independent Reference/native gate pending."
     }
   }
 }

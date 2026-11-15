@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.209 / contract 220.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `87c38d5e3d260e647c776502ad434c116b2c1989`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.210 / contract 221.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `87c38d5e3d260e647c776502ad434c116b2c1989`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -1204,6 +1204,11 @@ Pure Source pre-scope exhaustive matching uses existing checked branches and
 word assignments before dispatch. Arm-local payloads do not gain capture lifetime;
 only ordinary outer values survive the match. Setup traps precede launch. This
 adds no Core operation, ABI, source lock or effect/purity exception.
+Ordinary pure Source setup may also complete through a checked return or exact-
+error Result propagation before reaching parallel. Those paths create no child;
+continuing paths retain the normal joined graph. Public spawn authority remains
+a whole-function bound rather than a promise that every execution launches.
+Existing Core branches, calls, exit contexts and entry guards are unchanged.
 
 The Words extension instead opens two distinct readonly child spans in an outer
 frame and passes them by ordinary call into a separate parallel dispatcher.

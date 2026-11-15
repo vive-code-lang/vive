@@ -40,10 +40,9 @@ class ScalarPrelude(unittest.TestCase):
         with self.assertRaises(Diagnostic) as caught:self.checked(source)
         self.assertEqual(caught.exception.code,'S_UNSUPPORTED')
 
-    def test_prelude_early_return_is_outside_the_selected_profile(self):
+    def test_prelude_early_return_uses_ordinary_completion(self):
         source=self.source.replace('    scope jobs {','    if mode == 1 { return Ok(seed); }\n    scope jobs {')
-        with self.assertRaises(Diagnostic) as caught:self.checked(source)
-        self.assertEqual(caught.exception.code,'S_SCOPE')
+        self.assertIn('parallel ', emit_shared(self.checked(source), 'run')[0])
 
     def test_direct_task_use_in_prelude_is_not_a_scalar_setup_value(self):
         source=self.source.replace('captured:Wide := seed;','captured:Wide := await child;')

@@ -28,8 +28,9 @@ class OutcomeTaskCaptures(unittest.TestCase):
     def test_frozen_non_name_and_prelaunch_control_refusals(self):
         for case in json.loads((PACKET / 'CASES.json').read_text())['static_controls']:
             # Preserved historical packet; matching is deliberately promoted by
-            # test_task_prelude_matching, while all other selectors stay refused.
-            if case['id'] == 'prelude-matching-remains-excluded':
+            # test_task_prelude_matching and test_task_setup_completion; constructor
+            # actuals remain refused.
+            if case['id'] in ('prelude-matching-remains-excluded', 'prelude-propagation-remains-excluded'):
                 continue
             source = self.source.replace(case['old'], case['new']) + case.get('append', '')
             with self.subTest(case=case['id']), self.assertRaises(Diagnostic):

@@ -1,4 +1,4 @@
-"""Exact application-error forwarding stays inside the settled pure worker call."""
+"""Exact application-error forwarding retains nominal and authority contracts."""
 from pathlib import Path
 import unittest
 from surface.compiler.frontend import Checked, Diagnostic, Emitter
@@ -34,8 +34,7 @@ class WorkerPropagation(unittest.TestCase):
         with self.assertRaises(Diagnostic) as caught: Checked(source)
         self.assertEqual(caught.exception.code,'S_TYPE')
 
-    def test_scalar_setup_does_not_acquire_early_error_return(self):
+    def test_scalar_setup_may_propagate_its_exact_parent_error(self):
         source=self.source.replace('    scope jobs {','    ready := setup(n)?;\n    scope jobs {')
         source+='\nsetup(value:Work)->Result[Work,SpawnError] { return Ok(value); }\n'
-        with self.assertRaises(Diagnostic) as caught: Checked(source)
-        self.assertEqual(caught.exception.code,'S_UNSUPPORTED')
+        self.assertIn('parallel ', emit_shared(Checked(source),'run')[0])

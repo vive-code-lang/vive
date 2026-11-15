@@ -248,8 +248,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.209",
-    "contract_revision": 220,
+    "edition": "0.1-draft.210",
+    "contract_revision": 221,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -661,8 +661,8 @@
     },
     "next": {
       "task": "Implement ordinary pure setup completion policies, then remaining resource/task interfaces.",
-      "status": "Stable full2856 passes atf4bed83fe; independent setup-completion packet and receiver ready in scratch.",
-      "constraints": "No span duplication/local-mobility waiver, prelude propagation/early return or wider owner/provider/host grant.",
+      "status": "Pure setup completion locally implemented;113focused normal/-O methods pass, actual native gate pending.",
+      "constraints": "No span duplication/local-mobility waiver, abandonment after launch or wider owner/provider/host grant.",
       "Linux_intake": "Final Core87c integratedef17,build0/46.379s,95Source normal/-O0,mixed-check0,mixed-oracle0,3-case normalpackage runner0."
     },
     "retention": {

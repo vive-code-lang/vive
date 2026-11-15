@@ -1,5 +1,21 @@
 # Specification changes
 
+## Draft 210, contract 221 — ordinary pure setup completion
+
+S-TASK-001 permits ordinary early parent return and exact-error Result propagation
+before launch. These paths create no child or observation; public spawn authority
+remains a whole-function bound. Continuing paths still settle launched work with
+the selected immediate await. Setup checked failures remain traps rather than
+application or launch Err0. Helper purity, exact nominal errors, lexical bindings
+and all capability/capture budgets stay unchanged.
+
+The independent six-case packet and two native controls are frozen at `528f31ddc`
+after an isolated prototype, without receiving its outputs. Historical propagation
+and early-return selectors are explicitly promoted; their packet bytes remain
+unchanged. Development checks pass 113 methods per Python mode; the actual
+Reference/native gate is pending. Core uses existing branches/returns/calls and
+exit contexts; no operation, ABI or reviewed source-lock change.
+
 ## Draft 209, contract 220 — pure outcome matching before task launch
 
 S-TASK-001 admits exhaustive matching over known copyable Source outcomes in

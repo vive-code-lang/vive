@@ -45,18 +45,14 @@ class TaskPreludeMatching(unittest.TestCase):
             Checked(source)
         self.assertEqual(caught.exception.code,'S_MATCH')
 
-    def test_prelude_propagation_remains_rejected_inside_match(self):
+    def test_exact_error_propagation_composes_inside_setup_match(self):
         source = self.matched.replace('inspected = value;', 'ready := prepare(value)?; inspected = ready;')
         source += '\nprepare(x:Work)->Result[Work,Launch] { return Ok(x); }\n'
-        with self.assertRaises(Diagnostic) as caught:
-            Checked(source)
-        self.assertEqual(caught.exception.code,'S_UNSUPPORTED')
+        self.assertIn('parallel ', emit_shared(Checked(source), 'run')[0])
 
-    def test_match_arm_cannot_return_before_launch(self):
+    def test_match_arm_may_complete_before_launch(self):
         source = self.matched.replace('inspected = value;', 'return Ok(Value(value));')
-        with self.assertRaises(Diagnostic) as caught:
-            Checked(source)
-        self.assertEqual(caught.exception.code,'S_SCOPE')
+        self.assertIn('parallel ', emit_shared(Checked(source), 'run')[0])
 
     def test_prelude_match_helpers_remain_transitively_pure(self):
         source = self.matched.replace('match reply { Ok(value)', 'match probe(reply) { Ok(value)',1)

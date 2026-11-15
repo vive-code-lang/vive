@@ -28,8 +28,7 @@ class JoinedPropagation(unittest.TestCase):
         with self.assertRaises(Diagnostic) as caught:Checked(source)
         self.assertEqual(caught.exception.code,'S_SCOPE')
 
-    def test_matching_error_does_not_enable_prelude_propagation(self):
+    def test_exact_error_allows_prelude_propagation(self):
         source=self.source.replace('    scope jobs {','    prepared := setup(seed)?;\n    scope jobs {')
         source+='\nsetup(value:Work)->Result[Work,Fault] {return Ok(value);}\n'
-        with self.assertRaises(Diagnostic) as caught:Checked(source)
-        self.assertEqual(caught.exception.code,'S_UNSUPPORTED')
+        self.assertIn('parallel ', emit_shared(Checked(source), 'run')[0])

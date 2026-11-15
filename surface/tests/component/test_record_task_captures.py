@@ -39,13 +39,11 @@ class RecordTaskCaptures(unittest.TestCase):
             '    reply:Result[Work,Launch] := Ok(n);\n    shared :=', 1)
         self.assertIn('parallel ', emit_shared(Checked(source), 'same')[0])
 
-    def test_record_prelude_does_not_admit_result_propagation(self):
+    def test_record_prelude_composes_with_exact_error_propagation(self):
         source = self.source.replace('    shared :=',
             '    ready := prepare(n)?;\n    shared :=', 1)
         source += '\nprepare(x:Work)->Result[Work,Launch] { return Ok(x); }'
-        with self.assertRaises(Diagnostic) as caught:
-            Checked(source)
-        self.assertEqual(caught.exception.code, 'S_UNSUPPORTED')
+        self.assertIn('parallel ', emit_shared(Checked(source), 'same')[0])
 
     def test_record_copy_inside_transitive_source_call_uses_existing_rules(self):
         source = self.source.replace('    saved := row;', '    saved := copy(row);')
