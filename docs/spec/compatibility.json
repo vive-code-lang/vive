@@ -720,7 +720,8 @@
         "record_capture_cases": "surface/tests/concurrency/record-captures/CASES.json",
         "record_capture_tests": "surface/tests/component/test_record_task_captures.py",
         "record_capture_scope": "Bare named exact known copyable scalar-leaf records, fresh flattened snapshots per occurrence; record-only pure setup, no outcome locals/propagation. Existing Core word workers/ABI/source review unchanged.",
-        "record_capture_runtime": "Pending separate actual two-entry Reference/native gate; oracles8be1d2f85, syntax-only fixture adaptationd5da1f975."
+        "record_capture_runtime": "Finite e41088e75:16Reference/36native/all67commands0;8 manual contexts distributed2/6 over same/distinct,4 actual native EAGAIN,90Source methodsnormal/-O. Private words UNOBSERVED.",
+        "record_capture_qualification": "surface/tests/concurrency/record-captures/QUALIFIED.json"
       }
     },
     {
@@ -6582,7 +6583,8 @@
       "record_capture_cases": "surface/tests/concurrency/record-captures/CASES.json",
       "record_capture_tests": "surface/tests/component/test_record_task_captures.py",
       "record_capture_scope": "Bare named exact known copyable scalar-leaf records, fresh flattened snapshots per occurrence; record-only pure setup, no outcome locals/propagation. Existing Core word workers/ABI/source review unchanged.",
-      "record_capture_runtime": "Pending separate actual two-entry Reference/native gate; oracles8be1d2f85, syntax-only fixture adaptationd5da1f975."
+      "record_capture_runtime": "Finite e41088e75:16Reference/36native/all67commands0;8 manual contexts distributed2/6 over same/distinct,4 actual native EAGAIN,90Source methodsnormal/-O. Private words UNOBSERVED.",
+      "record_capture_qualification": "surface/tests/concurrency/record-captures/QUALIFIED.json"
     }
   }
 }

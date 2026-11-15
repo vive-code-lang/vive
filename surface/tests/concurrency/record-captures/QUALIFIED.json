@@ -1,0 +1,127 @@
+{
+  "schema": "surface-record-task-captures-qualified-1",
+  "status": "passed-finite-fixed-runtime",
+  "feature": "975dbdd92",
+  "producer": "e41088e75a00380c42d19b8d787439b5860ee0c8",
+  "packet_freeze": "d5da1f975d800df5baa75a3653ffb530c21a8cb6",
+  "original_oracles": "8be1d2f85",
+  "raw": "/tmp/vive-record-captures-qualified-20261115",
+  "report_sha256": "7fc28b51ea309ce50c21cae425079155ddc38509341750353b016bfc03c3ab6a",
+  "runner_exit": 0,
+  "supervisor_exit": 0,
+  "commands": {
+    "total": 67,
+    "statuses": {
+      "0": 67
+    }
+  },
+  "cohorts": {
+    "new_manual_record_capture_contexts": 8,
+    "entries": 2,
+    "reference": 16,
+    "native": 36,
+    "native_armed_refusal": 4,
+    "native_actual_EAGAIN": 4
+  },
+  "classification": "Eight manual contexts distributed same2/distinct6, repeated by call modes/ABIs; four EAGAIN observations native-only. No multiplication into independent histories.",
+  "conditions": {
+    "entries": [
+      "same",
+      "distinct"
+    ],
+    "call_modes": [
+      "inline",
+      "shared"
+    ],
+    "native_optimization": "O2",
+    "native_ABIs": [
+      "pointer",
+      "actual-generated-value-root-SDK"
+    ],
+    "public_input_words": 5,
+    "public_Result_words": 2
+  },
+  "observations": {
+    "success_scores": [
+      34,
+      33,
+      41,
+      38,
+      29
+    ],
+    "traps": [
+      "foreground field guard",
+      "child field guard",
+      "postjoin parent guard"
+    ],
+    "capture_structure": "Four emitted products each use distinct fresh local Frame3+literal1 word snapshots per arm; both arms have separate success-only vacant Frame3 outputs. Checked by actual emitted Core, separate from public scores.",
+    "Source_values": "Worker-local record changes, saved copies, Bool channels and parent original checks match frozen weighted policy.",
+    "phase_events": {
+      "order": [
+        "attempts",
+        "starts",
+        "enters",
+        "returns",
+        "joins",
+        "create_status"
+      ],
+      "ordinary": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        0
+      ],
+      "actual_EAGAIN": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        11
+      ]
+    },
+    "private_words": "UNOBSERVED; Source forecasts and public weighted scores do not expose every actual input/output word or establish a private/public task ABI."
+  },
+  "Source_checks": {
+    "methods_per_mode": 90,
+    "normal_exit": 0,
+    "optimized_exit": 0,
+    "overlap": "Includes earlier85 methods; not additive independent histories.",
+    "negative_controls": "Non-name constructor capture, nominal mismatch, view record mode, outcome prelude and prelude Result propagation refuse."
+  },
+  "preimplementation": {
+    "original_source": "8be1d2f85 dotted field replacement refuses S_UNSUPPORTED/exit2 before task validation.",
+    "syntax_only_adaptation": "d5da1f975 replaces whole Point fields preserving semantics and byte-exact CASES. Adapted source then refuses task record actuals S_UNSUPPORTED/exit2.",
+    "raw": "/tmp/vive-record-captures-development-20261115/{before,before-adapted}.{log,exit}"
+  },
+  "full_Source": {
+    "revision": "20998ceb0",
+    "methods": 2820,
+    "actual_test_exit": 0,
+    "scope": "Precedes readonly byte and direct record captures; fresh full planned at stable checkpoint."
+  },
+  "guards": {
+    "source_generated_inputs": 314,
+    "tools": 7,
+    "compiled_Lean_modules": 162,
+    "before_after": "Saved identities unchanged; retired SDK files retain captured identities."
+  },
+  "build_provenance": "UNKNOWN prebuilt Core executable association; no receiver rebuild/repair",
+  "cleanup": {
+    "ELF_retired": 12,
+    "logical_bytes": 197408,
+    "allocated_bytes": 229376,
+    "paths_absent": true,
+    "owned_Rust_outputs": 0,
+    "shared_Core_cache": "Active retained ~2GiB"
+  },
+  "retention": "Pending private release inventory/download/offline verification.",
+  "limits": [
+    "Known copyable scalar-leaf records only; no outcome/owner/loan/host/provider captures, prelude outcomes/propagation or wider task graph.",
+    "Public scores and Core structure do not expose every private task word or prove race freedom/native refinement.",
+    "Pthread phase observations do not count separate Source helper or allocator operations.",
+    "No token/performance/binary-size/whole-agent or complete language claim."
+  ]
+}
