@@ -38,10 +38,10 @@
   "Core_build_provenance": "UNKNOWN: exact prebuilt executable hashes; no matching/fresh Core build attestation or automatic build",
   "upstream_integration": {
     "incoming": "7a4d0e55c",
-    "status": "pending merge and fresh Core/tools/affected requalification",
+    "status": "Merged d0a868da9, Core build/audit0; native publication symlink fixfd390263c passes; fresh162-module rerun pending",
     "new_expected_project_closure": 162,
     "limit": "This original pass uses prior Core installation; it does not qualify the incoming compiler implementation. Preserve both histories separately."
   },
-  "retention": "pending",
+  "retention": "docs/research/results/native-record-outcome-inputs-linux.json:126members verified upload/download/inventory/restore/optimizedinspection0; pre-integration history only",
   "limits": "Existing flattened uint64 word ABI for pure public scalar/record/record-outcome entries. No standalone compound JSON grant, application C record struct, new runtime, count/owner/provider/host/view authority, temporal order/call count, native theorem, timing/size or whole-agent claim. Source Err0 and inactive padding retain outer success distinction."
 }

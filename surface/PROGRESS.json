@@ -3697,7 +3697,7 @@
           "new_expected_project_closure": 162,
           "limit": "This original pass uses prior Core installation; it does not qualify the incoming compiler implementation. Preserve both histories separately."
         },
-        "retention": "pending",
+        "retention": "docs/research/results/native-record-outcome-inputs-linux.json:126members verified restore/inspection0; preintegration only",
         "limits": "Existing flattened uint64 word ABI for pure public scalar/record/record-outcome entries. No standalone compound JSON grant, application C record struct, new runtime, count/owner/provider/host/view authority, temporal order/call count, native theorem, timing/size or whole-agent claim. Source Err0 and inactive padding retain outer success distinction."
       }
     }

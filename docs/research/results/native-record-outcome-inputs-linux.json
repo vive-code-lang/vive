@@ -1,0 +1,249 @@
+{
+  "schema": "native-record-outcome-inputs-linux-retained/1",
+  "issue": 426,
+  "status": "passed-pre-upstream-integration",
+  "scope": "Finite pure copyable native record-bearing Result/named-outcome inputs over the existing flattened uint64 word ABI; OLD pre-integration gate only.",
+  "artifact_conventions": "docs/artifacts/README.md",
+  "producing_revision": "528ba8c2d65ab36464e54fdd379e62bc3454726b",
+  "implementation": "b5fe98a3f",
+  "receiver": "528ba8c2d",
+  "original_freeze": "84caea52e",
+  "owner_snapshot_revision": "2adcdb247",
+  "integration_boundary": {
+    "original_gate": "Before incoming7a4d0e55c and merge d0a868da9; captured267Source/headerfiles and161project compiled-import metadata from prior installation.",
+    "Core_build_provenance": "UNKNOWN prior prebuilt Core source/build provenance; original tool hashes/stat records remain exact.",
+    "not_covered": "Fresh incoming compiler implementation, rebuilt Core/tools,162project-import closure or any later affected-runtime qualification. Those histories must stay separate; current source/cache bytes were not reread as old provenance."
+  },
+  "invocation_template": "python3 surface/tests/records/native-outcome-inputs/check.py OUTPUT --revision 528ba8c2d65ab36464e54fdd379e62bc3454726b --lake ABSOLUTE_PINNED_LAKE --compat-evidence /tmp/vive-native-compound-input-dev-426 --cc cc",
+  "conditions": "Actual per-command argv/cwd/exit/stdout/stderr and original source/tool/stat identities are in the report. Outer invocation above is a template, not an independently saved supervisor argv receipt.",
+  "runtime_receipts": {
+    "status": "passed-pre-upstream-integration",
+    "runner_exit": 0,
+    "supervisor_exit": 0,
+    "commands": 84,
+    "command_exits": {
+      "0": 79,
+      "2": 4,
+      "1": 1
+    },
+    "original_histories": 12,
+    "Reference": 24,
+    "pointer": 48,
+    "generated_value_native": 48,
+    "static_actors": 3,
+    "static_commands": 4,
+    "admitted_same_API_snapshot_fault": 1
+  },
+  "cohorts": {
+    "original_histories": 12,
+    "Reference": 24,
+    "pointer": 48,
+    "generated_value_native": 48,
+    "call_modes": [
+      "inline",
+      "shared"
+    ],
+    "C_optimizations": [
+      "0",
+      "2"
+    ],
+    "products": 4,
+    "consumer_binaries": 8,
+    "static_actors": 3,
+    "static_commands": 4,
+    "admitted_same_API_snapshot_fault": 1,
+    "meaning": "Twelve new independently frozen input transport histories repeat across modes/forms/optimizations. Historical compatibility rows and the mutation are separate; no additional original-history credit."
+  },
+  "public_boundary": {
+    "entries": {
+      "result_echo": {
+        "input_words": 4,
+        "result_words": 4
+      },
+      "unused_result": {
+        "input_words": 4,
+        "result_words": 1
+      },
+      "named_echo": {
+        "input_words": 6,
+        "result_words": 6
+      },
+      "unused_named": {
+        "input_words": 6,
+        "result_words": 1
+      },
+      "combine": {
+        "parameter_words": [
+          [
+            "reply",
+            0,
+            4
+          ],
+          [
+            "amount",
+            4,
+            1
+          ],
+          [
+            "extra",
+            5,
+            3
+          ]
+        ],
+        "input_words": 8,
+        "result_words": 6
+      }
+    },
+    "Payload": "Canonical Payload fields Negative[-9,-2], unsigned full-u64 U, Bool in declaration order; relative offsets0/1/2. Domain S appears in selected closure only for combine amount.",
+    "logical_types": "Result[Payload,Code] uses structured Result API descriptor with Ok0/Err1; canonical Report alternatives Empty0,Have1,Mixed2. Exact selected native_words parameter widths/offsets/root formals, record closure through all arms and generated headers are retained.",
+    "guards": "Invalid tag, active Negative(-1), Bool2 and nonzero inactive padding on unused input refuse before its Code0 body. Inactive zeros and ordinary Err0/Empty remain successful. Observed false cases return Code(width1), retaining its literal pointer sentinel/value zero; full declared width1/4/6 publication arrays remain frozen without claiming false observations at every width.",
+    "ABI_limit": "Actual generated Core value carriers and authored pointer test declarations use uint64 words. No application C record layout/padding, standalone compound JSON or universal arbitrary-width native proof."
+  },
+  "snapshot_fault": {
+    "classification": "One separate admitted same-API actor, not a thirteenth original history.",
+    "source": "Return the parameter replaced by valid Err0 instead of saved hold(value).",
+    "unchanged_case": "result-record-input-snapshot",
+    "unchanged_expected_words": [
+      0,
+      "18446744073709551609",
+      "18446744073709551615",
+      1
+    ],
+    "manual_wrong_words": [
+      1,
+      0,
+      0,
+      0
+    ],
+    "actual": "Reference and native return ordinary wrong Err0 words with outer true. The unchanged original pointer consumer exits1; admission/API/actual native execution are preserved, not a trap relabeled as detection."
+  },
+  "static_controls": {
+    "actors": 3,
+    "commands": 4,
+    "diagnostics": [
+      "S_TYPE",
+      "S_ENTRY",
+      "S_LIBRARY"
+    ],
+    "classification": "Equal-leaf distinct record nominal Source refusal; private hold selection refused in both call modes; unbound resource rejects at the earlier S_LIBRARY provider prerequisite, not independent exercise of a later native purity fence."
+  },
+  "compatibility": {
+    "selected_API_bytes_equal": 7,
+    "inline_shared_Core_texts_equal": 14,
+    "before_revision": "c2cd6579363c64a21a7cd8144cf2f307f18cae47",
+    "after_revision": "528ba8c2d65ab36464e54fdd379e62bc3454726b",
+    "owner_Source_Core_admission_commands": 20,
+    "owner_admission_exits": {
+      "0": 20
+    },
+    "original_baseline_commands": 12,
+    "original_baseline_exits": {
+      "0": 2,
+      "2": 10
+    },
+    "meaning": "Separate old scalar/plain-record/producer compatibility controls and saved admission receipts; no receiver rerun or fresh-runtime history."
+  },
+  "component_attempts": {
+    "methods_per_normal_optimized": 86,
+    "first_normal_exit": 1,
+    "first_optimized_exit": 1,
+    "first_failures_each": 5,
+    "first_errors_each": 5,
+    "final_normal_exit": 0,
+    "final_optimized_exit": 0,
+    "reason": "Old compound-input S_ENTRY assertions and related expectations were adopted with test-only changes after first failures. Preserve both attempts; no production/oracle correction or clean whole-suite claim."
+  },
+  "source_packaging": {
+    "archive": "raw-sources.tar.gz",
+    "original_captured_sources": 267,
+    "source_bytes": 2036608,
+    "nested_bytes": 550735,
+    "nested_sha256": "9ec81559d93fb06479f0a177baf5d0dbf3b31cc8968a4f41fd48e8562c158801",
+    "saved_source_Git_blob_comparisons": 267,
+    "frozen_comparisons": 6,
+    "supplemental_Git_pins": 6,
+    "owner_snapshot": "Exact2adcdb247 QUALIFIED/guide retains original retentionpending and upstreamintegrationpending state. This retained old receipt is not retrospectively rewritten after merge.",
+    "interpretation": "Original source, public API, generated Core/C/headers, authored consumers, compatibility attempts, raw outputs and stat identities retained. Nested raw directories/symlink metadata are never extracted/followed by the saved inspector. No ELF/compiled imports/cache/private configuration or credentials bundled; restore does not recreate original inode/device/time."
+  },
+  "Lean_import_guard": {
+    "project_modules": 161,
+    "before_after_hash_stat_equal": true,
+    "SDK_version": "Lean (version 4.19.0, x86_64-unknown-linux-gnu, commit 6caaee842e94, Release)",
+    "compiled_import_bytes_bundled": 0,
+    "limits": "Actual project source-header closure only; no source/artifact consistency attestation. SDK separate tool/version boundary; no compiled cache bundled."
+  },
+  "Core_executable_build_provenance": "UNKNOWN: exact prebuilt executable hashes; no matching/fresh Core build attestation or automatic build",
+  "cleanup": {
+    "retired_ELF": 9,
+    "retired_logical_bytes": 202416,
+    "retired_allocated_bytes": 208896,
+    "retention_recovered_bytes": 0,
+    "owned_Rust_outputs": 0,
+    "original_raw_outputs_retained": true,
+    "shared_Core_cache_untouched": true
+  },
+  "preparation": {
+    "first_saved_reader_exit": 1,
+    "reason": "Saved inspector initially normalized numbered result pointer names only; scalar outputs use unnumbered result. Corrected name-only normalization without changing ABI/type checks, original receipts, Source, or oracles.",
+    "corrected_saved_reader_exit": 0,
+    "failed_receipts": "checks/saved-reader-attempt1.log and .exit"
+  },
+  "limits": "Existing flattened uint64 word ABI for pure public scalar/record/record-outcome entries. No standalone compound JSON grant, application C record struct, new runtime, count/owner/provider/host/view authority, temporal order/call count, native theorem, timing/size or whole-agent claim. Source Err0 and inactive padding retain outer success distinction.",
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "files": 126,
+    "bytes": 1657827,
+    "compressed_bytes": 729808,
+    "sha256": "255ce2295b39bfe0ca468abf801d1fb82374be1a9acd8d9f8be6967f9a34bf31",
+    "asset": "native-record-outcome-inputs-linux-20261114.tar.gz",
+    "tag": "evidence-2026-11-05",
+    "group": "native-record-outcome-inputs-linux",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/native-record-outcome-inputs-linux-20261114",
+    "repository_private_verified": true,
+    "private_repository_check_exit": 0,
+    "immutable_asset_absence_check_exit": 0,
+    "upload_exit": 0,
+    "download_exit": 0,
+    "exact_download_inventory_verification_exit": 0,
+    "isolated_standard_restore_exit": 0,
+    "exact_restored_inventory_exit": 0,
+    "optimized_saved_reader_exit": 0,
+    "saved_inspection": {
+      "status": "passed-OLD-preintegration-saved-inspection",
+      "source_captures": 267,
+      "Git_blob_matches": 267,
+      "frozen_comparisons": 6,
+      "original_histories": 12,
+      "Reference": 24,
+      "pointer": 48,
+      "generated_value_native": 48,
+      "commands": 84,
+      "command_exits": {
+        "0": 79,
+        "2": 4,
+        "1": 1
+      },
+      "static_actors": 3,
+      "static_commands": 4,
+      "same_API_snapshot_fault_caught": 1,
+      "old_APIs_equal": 7,
+      "old_Core_products_equal": 14,
+      "separate_owner_admission_commands": 20,
+      "focused_methods_per_mode": 86,
+      "first_focused_failures": 5,
+      "first_focused_errors": 5,
+      "final_focused_exit": 0,
+      "compiled_import_metadata_before_after": 161,
+      "Core_build_provenance": "UNKNOWN-prior-prebuilt",
+      "retired_ELF": 9,
+      "retired_logical_bytes": 202416,
+      "retired_allocated_bytes": 208896,
+      "target_reruns": 0,
+      "limits": "OLD gate only; upcomingfresh162Coreclosure and new compiler source/tool qualification explicitly outside this history."
+    },
+    "target_runtime_reruns": 0,
+    "retention_builds": 0,
+    "original_raw_captures_retained": true,
+    "registration_after_merge": "d0a868da9"
+  }
+}

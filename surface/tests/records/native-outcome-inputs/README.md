@@ -37,5 +37,6 @@ remain exact before the incoming scaling changes.
 
 Upstream `7a4d0e55c` arrived during this run. Its merge, deliberate local Core
 build and affected requalification are pending; the old-tool pass does not qualify
-those new compiler sources. Raw retention is pending. No native theorem, timing,
+those new compiler sources. [Verified126-member old-tool retention](../../../../docs/research/results/native-record-outcome-inputs-linux.json)
+keeps that161-module history separate from the fresh integration gate. No native theorem, timing,
 size, whole-agent or complete deployment claim follows.
