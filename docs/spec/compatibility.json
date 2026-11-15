@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.185",
+  "edition": "0.1-draft.186",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 196,
+  "contract_revision": 197,
   "core_reviewed_commit": "16c39a49def8fce1bc647b50ca520ad750fb9918",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -629,6 +629,11 @@
         "rule": "S-RECORD-016",
         "status": "finite-private-exact-child-conversion-qualified",
         "cases": "surface/tests/records/owned-wrappers/rewrap/CASES.json"
+      },
+      "owned_product_call_returns": {
+        "rule": "S-RECORD-017",
+        "status": "development implementation; fixed runtime pending",
+        "cases": "surface/tests/records/owned-wrappers/call-returns/CASES.json"
       }
     },
     {
@@ -6394,6 +6399,16 @@
       "companion_review": "Existing typed Core products/calls/move/vacancy; no Core code/ABI change, review16c39a49d remains applicable.",
       "limits": "No physical-layout cast, pure acquisition, owning Result/sum/public owner ABI/multipleowner/edit/view/nested/host/pending or native/performance theorem.",
       "qualification": "surface/tests/records/owned-wrappers/rewrap/QUALIFIED.json"
+    },
+    "owned_product_call_returns": {
+      "rule": "S-RECORD-017",
+      "issue": 431,
+      "freeze": "8d485e190",
+      "cases": "surface/tests/records/owned-wrappers/call-returns/CASES.json",
+      "status": "development implementation; fixed runtime pending",
+      "scope": "Complete private Source-body call return with exact product result, ordered arguments, remaining duties settled and distinct typed output.",
+      "companion_review": "Existing Core call/output occupancy/exit masks suffice; no Core code/ABI/source-lock change.",
+      "limits": "No constructor return/general owned expression/implicit move/public owner ABI/owning outcomes/new origin facts/tail-call performance guarantee."
     }
   }
 }

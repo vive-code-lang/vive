@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.185 / contract 196.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.186 / contract 197.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -1741,8 +1741,8 @@ Result/sum remain excluded. Equal physical fields do not erase nominal
 identity.
 
 `return named;` MUST transfer the available innermost wrapper into the function's
-result and leave every other required duty settled. Only a named wrapper return
-is selected; direct constructor/call returns remain outside this slice. The
+result and leave every other required duty settled. Named wrapper return is selected here; direct private call returns are selected
+separately by S-RECORD-017. Direct constructor returns remain excluded. The
 returned binding becomes unavailable in the callee. A caller MUST bind a returned
 wrapper call into a fresh local; `next := forward(bundle,flow);` consumes the old
 input and installs exactly one duty for `next` after success. Ordinary name
@@ -1817,6 +1817,32 @@ per native carrier at O0/O2. All 116 affected Source methods pass normal/-O.
 The admitted routing fault preserves public Source/Core APIs and produces the
 frozen eleven instead of twelve, failing the unchanged independent oracle. Its reused provider/numeric semantics do not
 establish new resource families, performance gains or a native theorem.
+
+<a id="s-record-017"></a>
+**S-RECORD-017 - Direct private product call returns.** A helper with a direct
+private product result MAY return a complete checked private Source-body call
+whose declared result is that exact product nominal:
+`return convert_bundle(raw,tag,flow,gate);`. Shared child identity alone does not
+permit a different returned product nominal. Existing explicit take signatures,
+scalar-extra inference and ordinary call admission remain required. Constructor
+returns and owner-producing expressions nested in arguments remain excluded.
+
+Call arguments MUST evaluate once, in the existing left-to-right order, before
+transfer into the callee. An argument trap retains caller custody. After entry,
+callee failure MUST settle its current input/product duty and publish no result.
+On success, the callee writes directly into the returning helper's distinct,
+typed vacant output; no hidden Source binding or copy is introduced. Remaining
+local duties MUST match the ordinary exit contract. Only the complete return
+operand gains this form; ordinary assignment or general expressions gain no move.
+
+The caller continues to bind the result freshly. The function output cannot
+alias an authored input slot. Inline expansion and shared-procedure budgets
+remain unchanged. This construct grants no public authored-origin facts; context
+profiles which do not understand its checked statement MUST remain unavailable.
+The [frozen packet](../tests/records/owned-wrappers/call-returns/README.md) retains
+six reused composition backgrounds plus a seventh argument-timing context, five
+static forecasts and an inherited wrong-route fault. Runtime qualification remains
+pending; no performance gain or native theorem is established by the spelling.
 
 <a id="s-record-003"></a>
 **S-RECORD-003 - Irrefutable copyable record bindings.**

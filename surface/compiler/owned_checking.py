@@ -83,8 +83,19 @@ def return_named(checked, node, scopes):
     if checked.current.result not in checked.owned_records:
         return False
     value = node.children[0]
+    callee = checked.functions.get(value.value) if value.kind == 'call' else None
+    if callee is not None:
+        if callee.body is None or callee.public or callee.module_only:
+            fail('S_RESOURCE', 'wrapper call return requires a private Source helper', value.token)
+        if callee.result != checked.current.result:
+            fail('S_TYPE', 'returned call must have the exact product result nominal', value.token)
+        checked.call_arguments(value, callee, scopes, 1)
+        unify(value.type, Type(checked.current.result), value.token)
+        node.kind = 'owned_return_call'
+        checked.nodes.append(value)
+        return True
     if value.kind != 'name':
-        fail('S_RESOURCE', 'wrapper return requires its available named local', value.token)
+        fail('S_RESOURCE', 'wrapper return requires a named local or private helper call', value.token)
     value.binding = checked.lookup(scopes, value)
     unify(value.type, value.binding.type, value.token)
     unify(value.type, Type(checked.current.result), value.token)

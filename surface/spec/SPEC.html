@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.185 / contract 196<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/16c39a49def8fce1bc647b50ca520ad750fb9918">16c39a4</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.186 / contract 197<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/16c39a49def8fce1bc647b50ca520ad750fb9918">16c39a4</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
@@ -1558,8 +1558,8 @@ wrapper return nominal requires S-RECORD-016; public results and wrappers inside
 Result/sum remain excluded. Equal physical fields do not erase nominal
 identity.</p>
 <p><code>return named;</code> MUST transfer the available innermost wrapper into the function's
-result and leave every other required duty settled. Only a named wrapper return
-is selected; direct constructor/call returns remain outside this slice. The
+result and leave every other required duty settled. Named wrapper return is selected here; direct private call returns are selected
+separately by S-RECORD-017. Direct constructor returns remain excluded. The
 returned binding becomes unavailable in the callee. A caller MUST bind a returned
 wrapper call into a fresh local; <code>next := forward(bundle,flow);</code> consumes the old
 input and installs exactly one duty for <code>next</code> after success. Ordinary name
@@ -1626,6 +1626,29 @@ per native carrier at O0/O2. All 116 affected Source methods pass normal/-O.
 The admitted routing fault preserves public Source/Core APIs and produces the
 frozen eleven instead of twelve, failing the unchanged independent oracle. Its reused provider/numeric semantics do not
 establish new resource families, performance gains or a native theorem.</p>
+<p><a id="s-record-017"></a>
+<strong>S-RECORD-017 - Direct private product call returns.</strong> A helper with a direct
+private product result MAY return a complete checked private Source-body call
+whose declared result is that exact product nominal:
+<code>return convert_bundle(raw,tag,flow,gate);</code>. Shared child identity alone does not
+permit a different returned product nominal. Existing explicit take signatures,
+scalar-extra inference and ordinary call admission remain required. Constructor
+returns and owner-producing expressions nested in arguments remain excluded.</p>
+<p>Call arguments MUST evaluate once, in the existing left-to-right order, before
+transfer into the callee. An argument trap retains caller custody. After entry,
+callee failure MUST settle its current input/product duty and publish no result.
+On success, the callee writes directly into the returning helper's distinct,
+typed vacant output; no hidden Source binding or copy is introduced. Remaining
+local duties MUST match the ordinary exit contract. Only the complete return
+operand gains this form; ordinary assignment or general expressions gain no move.</p>
+<p>The caller continues to bind the result freshly. The function output cannot
+alias an authored input slot. Inline expansion and shared-procedure budgets
+remain unchanged. This construct grants no public authored-origin facts; context
+profiles which do not understand its checked statement MUST remain unavailable.
+The <a href="../tests/records/owned-wrappers/call-returns/README.md">frozen packet</a> retains
+six reused composition backgrounds plus a seventh argument-timing context, five
+static forecasts and an inherited wrong-route fault. Runtime qualification remains
+pending; no performance gain or native theorem is established by the spelling.</p>
 <p><a id="s-record-003"></a>
 <strong>S-RECORD-003 - Irrefutable copyable record bindings.</strong>
 <code>(left,ready) := expression;</code> opens an exact closed copyable record in declaration

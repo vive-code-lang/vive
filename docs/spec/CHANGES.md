@@ -1,5 +1,15 @@
 # Specification changes
 
+## Draft186, contract197 — direct private product call returns
+
+S-RECORD-017 admits a complete private Source-body call as an exact product
+return operand. Existing call typing/evaluation/consumption and distinct vacant
+outputs carry the duty directly; no synthetic Source local or general expression
+move is introduced. Constructor returns remain excluded. Six reused contexts
+and one additive argument-timing context are frozen at8d485e190 before code.
+No Core code/ABI/source-lock change; runtime qualification remains pending.
+
+
 ## Draft185, contract196 — exact-child private product conversion
 
 S-RECORD-016 admits a different private product result from one take product

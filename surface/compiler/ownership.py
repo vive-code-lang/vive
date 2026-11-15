@@ -161,6 +161,13 @@ def check_ownership(checked, *, failure_site=None, entry_observer=None, single_o
                 if not live or live[-1] != wrapper:
                     error('wrapper is unavailable or still has an inner duty', node)
                 live = live[:-1] + (node.binding[0],)
+            elif node.kind == 'owned_return_call':
+                # The callee publishes directly into this function's result;
+                # only its consumed inputs belong to the local duty ledger.
+                remaining = expression(node.children[0], live, loop_entry)
+                if remaining != expected_exit:
+                    error('returned call must settle every other live duty', node)
+                return None
             elif node.kind == 'owned_return':
                 value = node.children[0]
                 if not live or live[-1] != value.binding:

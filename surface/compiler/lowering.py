@@ -766,6 +766,11 @@ class Emitter:
                 owned_values.construct(self, node, env)
             elif node.kind == 'bind' and owned_values.product(self.checked, node.binding.type.root().name) is not None:
                 owned_values.bind_call(self, node, env)
+            elif node.kind == 'owned_return_call':
+                # Result is a distinct, typed vacant output, never a word temp.
+                self.call(node.children[0], env, result)
+                self.emit(f'jump {returned}', token)
+                return False
             elif node.kind == 'owned_return':
                 owned_values.returned(self, node, env, result, returned)
                 return False
