@@ -77,20 +77,16 @@ def body_span(source, entry, *, experimental_failure_scopes=False):
     parser = parser_type(source, allow_imports=True,
                          experimental_byte_views=DEFAULT_SOURCE_PROFILE is SourceProfile.READONLY_BYTES)
     _, _, functions = parser.parse()
+    return parsed_body_span(source, functions, entry)
+
+
+def parsed_body_span(source, functions, entry, *, selection_error=None):
     fn = functions.get(entry)
     if fn is None:
-        raise EditError('E_ENTRY', 'function does not exist')
-    if fn.body is None:
-        raise EditError('E_ENTRY', 'function is a binding declaration with no editable body')
-    start = next(i for i, token in enumerate(parser.tokens) if token is fn.token)
-    opening = next(i for i in range(start, len(parser.tokens)) if parser.tokens[i].text == '{')
-    depth = 0
-    for closing in range(opening, len(parser.tokens)):
-        text = parser.tokens[closing].text
-        depth += (text == '{') - (text == '}')
-        if depth == 0:
-            break
-    return span_offsets(source, (parser.tokens[opening], parser.tokens[closing]))
+        raise EditError('E_ENTRY', selection_error or 'function does not exist')
+    if fn.body_span is None:
+        raise EditError('E_ENTRY', selection_error or 'function is a binding declaration with no editable body')
+    return span_offsets(source, fn.body_span)
 
 
 def span_offsets(source, span):
@@ -169,7 +165,7 @@ def apply(path, entry, expected, body):
         if source_revision(graph, root) != expected:
             raise EditError('E_STALE', 'source changed; inspect it again before editing')
         source = data.decode('utf-8')
-        start, end = body_span(source, entry)
+        start, end = parsed_body_span(source, root.functions, entry)
         updated = (source[:start] + body + source[end:]).encode('utf-8')
         new_graph = Graph(path, source=updated.decode('utf-8'))
         new_root = new_graph.read(new_graph.entry, Token('', 1, 1, new_graph.entry.name))
