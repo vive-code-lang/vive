@@ -826,7 +826,10 @@
       "parallel_review": "Jeff team invited to review Core admission/native boundary; Root owns Source integration",
       "freeze": "224e2d59f",
       "cases": "surface/tests/concurrency/scalar-pair/CASES.json",
-      "two_spawns": "Deferred: independent launch gates and refusal/child-failure settlement must be preserved"
+      "two_spawns": "Deferred: independent launch gates and refusal/child-failure settlement must be preserved",
+      "ordered_holdout": "293e761b7: separate15-vs18 weighted post-join observation; original sum cannot establish result routing",
+      "physical_captures": "Fresh distinct Core slots per scalar actual occurrence, including repeated names/literals within an arm; no readonly allDiff waiver",
+      "authority_receiver": "Jeff SurfaceShift has independent client-side API/effect receiver pending implementation"
     }
   },
   "history": {

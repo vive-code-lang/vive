@@ -39,6 +39,14 @@ an early parent exit before the child is settled. Broader effects/captures need
 their own checked contracts. Worker calls must become real Core procedures in
 both requested call modes; ordinary source inlining is not a parallel dispatch.
 
+Every scalar actual occurrence needs a fresh physical capture slot, including
+repeated names within one worker and equal literals. Core's parallel allDiff
+check does not inherit ordinary read-only call repetition; the frontend currently
+auto-clones only incoming byte descriptors. Snapshot each scalar explicitly.
+The original sum-only packet cannot distinguish swapped results; the separate
+[ordered holdout](../tests/concurrency/scalar-pair/ORDERED.md), frozen293e761b7,
+checks15 against swapped18 without changing the original eight histories.
+
 Core dispatch has both-success, left-only, right-only, neither and unstarted
 continuations. Both workers must be joined before selecting ordinary outcomes.
 Do not reinterpret `unstarted` as a successful observation. General S0 spawn
