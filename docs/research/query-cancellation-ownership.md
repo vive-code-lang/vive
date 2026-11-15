@@ -1,8 +1,9 @@
 # Query cancellation and retained process ownership
 
-Research decision, 2026-11-08. This is a source/document review and a proposed
-finite test packet. No cancellation experiment, wrapper implementation or new
-runtime approval has run.
+The 2026-11-15 [Linux qualification](../../surface/tests/context/query-settlement/README.md)
+implemented and exercised the direct-leaf design below. It includes a real
+metadata query under ordinary and optimized Python. The original 2026-11-08
+review follows; its proposed bounds and alternative mechanisms remain useful.
 
 The [nested-request review](async-operation-contracts.md#nested-requests-parent-exit-does-not-settle-child-work)
 shows why a worker-group kill cannot settle a query in another session. Its
