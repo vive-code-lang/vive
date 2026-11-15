@@ -1,0 +1,50 @@
+# Core two-stage span prototype; initial admission is recorded separately, runtime unrun.
+private proc span_pair_read in view:span index:word value?:word ok = value err =
+  span.load value view index ?
+  return ok
+end
+
+private proc span_pair_dispatch in left:span right:span i:word j:word code?:word a?:word b?:word ok = code a b err =
+  parallel span_pair_read left i a | span_pair_read right j b -> both left_only right_only neither unstarted
+both:
+  set code 3
+  return ok
+left_only:
+  set b 0
+  set code 1
+  return ok
+right_only:
+  set a 0
+  set code 2
+  return ok
+neither:
+  set a 0
+  set b 0
+  set code 0
+  return ok
+unstarted:
+  set a 0
+  set b 0
+  set code 255
+  return ok
+end
+
+proc span_pair_frame in root:span i:word j:word code?:word a?:word b?:word ok = code a b err =
+  locals count?:word left_child?:span right_child?:span
+  span.len count root
+  span.open left_child root 0 count else unopened
+  span.open right_child root 0 count else only_left
+  call span_pair_dispatch left_child right_child i j code a b -> selected trapped
+selected:
+  drop right_child
+  drop left_child
+  return ok
+trapped:
+  drop right_child
+  drop left_child
+  return err
+only_left:
+  drop left_child
+unopened:
+  return err
+end

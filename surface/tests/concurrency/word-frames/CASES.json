@@ -1,0 +1,24 @@
+{
+  "schema": "two-stage-span-frame-static-prototype-1",
+  "status": "Manual pre-runtime expectations; initial three-procedure Core admission observed separately, no Reference/native run.",
+  "entry": "span_pair_frame",
+  "root_contract": "One incoming readonly span retained on both ordinary exits; host backing stays valid and unmodified until call/join completes.",
+  "ordinary_cases": [
+    {"id": "overlapping-whole-root-reads","root": [10,20],"indices": [1,0],"expected_Core_ok": true,"words": [3,20,10]},
+    {"id": "equal-index-readonly-alias","root": [10,20],"indices": [1,1],"expected_Core_ok": true,"words": [3,20,20]},
+    {"id": "ordinary-zero-word-values","root": [0],"indices": [0,0],"expected_Core_ok": true,"words": [3,0,0]},
+    {"id": "empty-root-both-read-failures","root": [],"indices": [0,0],"expected_Core_ok": true,"words": [0,0,0]},
+    {"id": "left-reader-out-of-bounds","root": [10,20],"indices": [2,0],"expected_Core_ok": true,"words": [2,0,10]},
+    {"id": "right-reader-out-of-bounds","root": [10,20],"indices": [0,2],"expected_Core_ok": true,"words": [1,10,0]},
+    {"id": "both-readers-out-of-bounds","root": [10,20],"indices": [2,3],"expected_Core_ok": true,"words": [0,0,0]}
+  ],
+  "native_only_EAGAIN": {"root": [10,20],"indices": [1,0],"expected_Core_ok": true,"words": [255,0,0],"phase_forecast": "attempt1/start0/entry0/return0/join0; both outer local children are still closed after dispatch returns","observation": "UNOBSERVED; requires actual native actor, no Reference injection claim"},
+  "cleanup_forecasts": {"selected": "drop right_child then left_child; root retained","dispatch_err": "same two drops, output formals vacant; requires separately admitted always-err stub to execute this path","second_open_err": "drop left_child only","first_open_err": "no local child to close"},
+  "negative_controls": [
+    {"id": "direct-local-span-parallel","change": "Move the parallel into the outer frame using left_child/right_child directly.","expected": "Refuse mobile(span); do not weaken it."},
+    {"id": "duplicate-bare-root","change": "Pass root as both distinct span formals in one ordinary call.","expected": "Refuse duplicate span actual slot."},
+    {"id": "drop-parent-before-children","change": "Drop root while either child remains live.","expected": "Refuse held parent/borrowed parameter occupancy, not run."}
+  ],
+  "limits": ["Diagnostic codes distinguish outcome combinations, not future Source application errors or trap publication.","All original backing contents expected unchanged; child closure/drop counts are not runtime observations.","No builds, target/compiler/Lean execution, tracked changes, Git/index operations or admission claims."],
+  "last_use_control": {"change": "Omit one explicit child drop after the dispatch call.","expected": "Not a guaranteed negative: LoanLiveness may insert a checked endLoans at last use; inspect actual elaborated graph. Do not claim this must refuse."}
+}
