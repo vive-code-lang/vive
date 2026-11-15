@@ -1,0 +1,40 @@
+module owned_source_terminal_errors;
+domain Wide = 0..63;
+domain Meta = 0..17;
+domain Small = 0..2;
+domain Item = 0..7;
+domain Flow = 0..2;
+domain Length = 0..17;
+domain Done = 0..0;
+domain Code = 0..0;
+resource Numbers using discard;
+acquire(cap:Length)->Result[Numbers,Code] = vector_init[word];
+push(edit owner:Numbers,item:Item)->Result[Done,Code] = vector_push[word];
+release(take owner:Numbers)->Result[Done,Code] = conditional_finish;
+discard(take owner:Numbers)->Result[Done,Code] = conditional_finish;
+record Bundle { data:Numbers; stamp:Meta; }
+
+finish(take box:Bundle,flow:Flow)->Result[Wide,Code] {
+    (child,stamp) := box;
+    if flow == 2 { checked := Small(stamp); }
+    match release(child) {
+        Err(code) => { return Err(code); }
+        Ok(_) => { return Ok(Wide(stamp)); }
+    }
+}
+
+pub run(item:Item,flow:Flow)->Result[Wide,Code] {
+    match acquire(0) {
+        Err(code) => { return Err(code); }
+        Ok(child) => {
+            match push(child,item) {
+                Err(code) => { closed := release(child); return Err(code); }
+                Ok(_) => {}
+            }
+            box := Bundle(child,3);
+            gate := Wide(item)+3;
+            if flow == 1 { checked := Small(gate); }
+            return finish(box,flow);
+        }
+    }
+}
