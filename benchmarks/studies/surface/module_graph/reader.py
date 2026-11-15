@@ -23,14 +23,17 @@ def require(condition, reason):
 
 
 def clock_summary(samples):
-    return {key: median(row[key] for row in samples) for key in
-            ['wall_ns', 'user_ns', 'system_ns', 'peak_rss_bytes']}
+    summary = {key: median(row[key] for row in samples) for key in
+               ['wall_ns', 'user_ns', 'system_ns', 'peak_rss_bytes']}
+    summary['process_cpu_ns'] = median(row['user_ns'] + row['system_ns'] for row in samples)
+    return summary
 
 
 def inspect(directory):
     meta = read(directory/'meta.json')
     require(set(meta['cases']) == set(CHANGED) and set(meta['roots']) == set(ROOTS), 'case population')
     original = {}
+    all_accepted = {name: [] for name in ('cold', 'warm', 'load', 'freshness')}
     by_case = {}
     totals = {'accepted': 0, 'rejected': 0, 'stale': 0, 'unavailable_revision': 0, 'worker_commands': 0}
     for case, changed in CHANGED.items():
@@ -54,6 +57,9 @@ def inspect(directory):
             totals['rejected' if fails else 'accepted'] += 1
             load.append(graph['load'])
             freshness.append(graph['freshness'])
+            if not fails:
+                for kind in ('load', 'freshness'):
+                    all_accepted[kind].append(graph[kind])
             outputs = []
             for sample in range(meta['rounds']):
                 for arm in arms:
@@ -62,6 +68,8 @@ def inspect(directory):
                     require(row['status'] == (2 if fails else 0), reason + ' process status')
                     require(row['wall_ns'] > 0 and row['peak_rss_bytes'] > 0, reason + ' absent OS metrics')
                     arms[arm].append(row)
+                    if not fails:
+                        all_accepted['warm' if arm == 'warm' else 'cold'].append(row)
                     outputs.append(tuple(prefix.with_suffix(ext).read_bytes() for ext in ['.stdout', '.stderr']))
                     totals['worker_commands'] += 1
             require(len(set(outputs)) == 1, reason + ' complete worker streams disagree')
@@ -93,7 +101,8 @@ def inspect(directory):
                 require(api['module'] == 'typo', reason + ' standalone module identity')
         by_case[case] = {arm: clock_summary(rows) for arm, rows in arms.items()}
         by_case[case].update(freshness=clock_summary(freshness), load=clock_summary(load))
-    return dict(meta=meta, counts=totals, median_per_root=by_case)
+    return dict(meta=meta, counts=totals, median_per_root=by_case,
+                accepted_medians={key: clock_summary(rows) for key, rows in all_accepted.items()})
 
 
 if __name__ == '__main__':

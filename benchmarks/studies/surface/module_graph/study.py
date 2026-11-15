@@ -41,7 +41,7 @@ def rss_bytes(usage):
 
 def metric(elapsed, user, system, rss):
     return dict(wall_ns=elapsed, user_ns=round(user * 1e9), system_ns=round(system * 1e9),
-                peak_rss_bytes=rss)
+                process_cpu_ns=round((user + system) * 1e9), peak_rss_bytes=rss)
 
 
 def measure(operation):
@@ -63,7 +63,6 @@ def cold(entry, prefix):
             child.returncode = os.waitstatus_to_exitcode(status)
         record = dict(status=child.returncode, **metric(elapsed, usage.ru_utime, usage.ru_stime, rss_bytes(usage)))
     save(prefix.with_suffix('.json'), record)
-    return record
 
 
 def warm(entry):
