@@ -1,7 +1,9 @@
 """Check saved compiler outputs and summarize measured per-process resource use."""
+import base64
 import json
 from pathlib import Path
 from statistics import median
+from tempfile import TemporaryDirectory
 import sys
 
 ROOTS = ('entry', 'left', 'right', 'units', 'other')
@@ -118,5 +120,22 @@ def inspect(directory):
     return result
 
 
+def inspect_path(path):
+    if path.is_dir():
+        return inspect(path)
+    with TemporaryDirectory(prefix='vive-module-receipts-') as scratch:
+        root = Path(scratch)
+        with path.open() as lines:
+            for line in lines:
+                name, encoded = json.loads(line)
+                target = root/name
+                if Path(name).is_absolute() or '..' in Path(name).parts:
+                    raise ValueError('invalid receipt path')
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with target.open('xb') as raw:
+                    raw.write(base64.b64decode(encoded, validate=True))
+        return inspect(root)
+
+
 if __name__ == '__main__':
-    print(json.dumps(inspect(Path(sys.argv[1])), indent=2))
+    print(json.dumps(inspect_path(Path(sys.argv[1])), indent=2))
