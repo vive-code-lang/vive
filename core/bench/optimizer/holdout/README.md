@@ -21,7 +21,7 @@ Each entry is the median of 24 paired full-call timings. Ratios below 1 favor Vi
 
 Compiler `6360df0` took 4–8% less time than `7eaff40` on this first draft. Rust led on all six inputs. Vive was faster than C++ on the 4,096-word mixed input. The Rust control puts the private header at the end during the copy so it can truncate padding and call `Vec::dedup` without shifting the payload. The C++ control calls `std::unique` on the active prefix after copying the whole buffer. [Toolchains, sizes and paired IQRs](compact-linux.json) · [576 raw timings](compact-linux.tsv)
 
-Run from `core/` using frozen compilers and their matching runtime directories.
+Run from `core/` on Linux. Set `BASE` and `CAND` to directories containing the two nativeC executables and their matching runtime directories, and `CPU` to an available logical CPU. Supply the actual revisions associated with those binaries; the values below identify the historical comparison. The runner builds baseline, candidate, Rust and C++ arms, checks their digests, pins itself to the selected CPU and writes results under `--out`. `--records` is optional; `--cycles` controls repetitions and defaults to six.
 
 ```sh
 python3 bench/optimizer/holdout/run.py \

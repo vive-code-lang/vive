@@ -8,7 +8,7 @@ The checker rejects a position used with the wrong slice, dropping a source whil
 
 The fixture builds its inputs before starting the clock. Each visited word or owning payload is compared with a borrowed resident at the middle of the input. The digest depends on that comparison. Workloads visit both ends, skip elements, or exercise the cloned position and unread suffix. The 768 untimed executions agreed with the independent integer model, 64 small cases also ran through Reference, and all 64 timed-shape allocation controls recorded zero allocation or release calls during traversal. [Vive workload](traversal/workload.vive) · [Rust workload](traversal/stock.rs) · [Measurement driver](traversal/measure.py)
 
-Run `python check.py --sanitize` for the custody checks and `python traversal/measure.py --out /tmp/vive-slice-iter` for the untimed benchmark controls.
+From `core/`, run `python3 bench/slice-iter/check.py --sanitize` for the custody checks and `python3 bench/slice-iter/traversal/measure.py --out /tmp/vive-slice-iter` for the untimed benchmark controls.
 
 
 ## Rust 1.88 timings

@@ -1,5 +1,7 @@
 # Standard library coverage
 
+This is the active coverage reference. The linked method tables and benchmark reports retain their own pinned revisions; they are not fresh runs of the current checkout.
+
 The collection target is the eight container families in the Rust 1.88 standard library. The algorithm target includes search, selection, sorting, sequence transforms, iteration and ordered range operations over the same owned data. Each row records the operations actually available to a Vive client. Reference/native agreement, ownership tests and matched release timings are separate gates. [Rust collections](https://doc.rust-lang.org/1.88.0/std/collections/index.html) · [Rust slices](https://doc.rust-lang.org/1.88.0/std/primitive.slice.html)
 
 The method inventory below maps each stable Rust inherent method to its public Vive procedures, including differences in ownership, return values and allocation behavior. [Five-family inventory](coverage/README.md)

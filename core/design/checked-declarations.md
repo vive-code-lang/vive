@@ -1,6 +1,10 @@
 # Checked library declarations
 
-A frontend can ask Core what a library procedure accepts and what it returns on either ordinary exit. The query runs the same source loader, checker and procedure-name resolver used by the compiler. A source error anywhere in the linked program prevents it from emitting an interface.
+Use declarations when a frontend needs admission facts without generating native code. Consume the checked reply rather than reconstructing occupancy or loan origins from source text. Package clients should use the published package interface described in [packages.md](packages.md).
+
+The query uses the compiler’s loader, checker and name resolver. Any source error in the linked program prevents interface emission.
+
+## Query a file
 
 From `core/`, use the named executable for repeated queries.
 
@@ -20,6 +24,8 @@ The command writes the library's public interface as one JSON object to stdout a
 
 Pass `--within FILE` to query the names that code inside that file can use, including its local private declarations. Lean callers can import `Vive.Core.Declarations` and use `fromFile path` or `withinFile path`. For loaded source text, `ofSource sources` returns the parser or checker result. For parsed sources, `ofProgram program` checks the external interface and `ofProgram program (some origin)` checks the view from that module.
 
+## Read the JSON interface
+
 A source containing named byte layouts also reports `byteLayouts` in declaration order. Each entry gives `name`, the declared `sizeBytes`, and its ordered `fields`. Each field gives its `name`, `offsetBytes`, `widthBytes`, canonical `layout` spelling and `byteOrder` (`big`, `little`, or JSON `null` for one byte). For example, `bytefields Form 12 id:u32be@0 size:u32be@4 kind:u32be@8` declares three four-byte big-endian fields. A procedure can read the last one using `bytes.read kind view Form.kind ?`. Both file-query modes include these imported layout declarations. Lean callers with original source texts can use `ofSource`; `ofProgram` examines an already expanded program. Layout declarations describe byte positions and grant no pointer, authority or whole-view length guarantee.
 
 
@@ -37,6 +43,8 @@ A nominal's optional `anchor` gives the referent type of the shared view it requ
 
 A private anchored record can wrap a position tied to a specific field of its shared view. For example, `private record LeftPosition anchored Boxes via left inner:Position` requires `inner` to be scoped to the type of `Boxes.left`. To pack or unpack it, the module must project that same field directly from the exact view. A different field of the same type cannot substitute. The external query exposes the outer anchor. A query from inside the declaring module also reports `anchorField` as `left`. [Two-field example](../bench/scoped-records/projected.vive)
 
+## Interpret exit occupancy
+
 For the imported cursor library the resulting cursor formal has these values.
 
 | Procedure | Entry | Ok | Err |
@@ -49,6 +57,8 @@ For the imported cursor library the resulting cursor formal has these values.
 A frontend that selects cleanup on refusal must keep the owner in the last row. Retrying the third row would reuse a consumed handle. An exit mask describes what the caller gets **if that exit is taken**. A separate trapping path has no ordinary-exit mask. Error pairing, early-return cleanup and the choice of a finalizer belong to the frontend and library. [Cursor library](../examples/resource/cursor.vive) · [Paired cleanup control](../../surface/tests/resources/cleanup-policy.vive)
 
 The importing client sees the nominal resource `Cursor` and cannot see or construct its stored handle. Private helpers stay in their defining module. A same-name local procedure takes precedence over an imported public one. Nominals expose their type parameters, resource/host-owned classification, whether the caller may pack or unpack them, and fields that the caller may read through a reference. A declared `read` field can be visible across a private representation.
+
+## Host and conditional duties
 
 An actual `host` declaration additionally reports `hostView: true`, including
 an unused or empty declaration. Ordinary records, resources and opaque
@@ -67,6 +77,8 @@ ordinary private/resource field visibility remains unchanged.
 A `dispose` duty with an `ifFault` application applies only when that callee can fault. A generic that holds `T` across `forwarded<P>` can therefore accept a mandatory ticket with a non-faulting policy. Selecting the faulting policy requires a disposer for that same ticket. Core substitutes the application and the held type together at each call. A hidden condition is reported as a public `selectedCall` so the client can submit the enclosing application for concrete admission. [Expected public declarations](../bench/static-methods/conditional-duties.json)
 
 Submit the complete lowered client to Core for admission. Executing a foreign leaf requires its declaring module’s host grant.
+
+## Verify the interface
 
 The Lean proof checks that the shared permissions preserve the checker's previous pack, unpack and field-read decisions for every module origin. The focused replay exercises the two cursor exits, combined-error payload occupancy, a generic returned loan, shadowed private procedures, readable fields and an invalid private body in an import.
 

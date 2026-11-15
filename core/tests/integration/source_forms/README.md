@@ -1,5 +1,10 @@
 # Core source forms
 
+Build the Core tools with `lake build` from `core/`. Run
+`python3 tests/integration/source_forms/check.py` there for the additive exit
+declaration checker/reference fixture. The focused runners below cover separate
+source forms and native routes.
+
 On a fallible Core instruction, a trailing standalone `?` continues on success and returns the procedure’s declared error state on refusal.
 
 ```vive

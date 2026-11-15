@@ -1,5 +1,7 @@
 # Default Core optimizations
 
+Run commands in this guide from `core/`. For maintained performance comparisons, use the [benchmark suite](../../../benchmarks/README.md) from the repository root. Fixture-specific guides below retain their own qualification boundaries.
+
 The Core optimizer runs on checked procedures at their original block positions. Services, callable C entries and read-only Rust exports consume its results. `nativeC reference` executes the original checked graph. [Pass pipeline](../../Vive/Core/Optimize/Pipeline.lean)
 
 Inspect loop selection from the `core/` directory with the same root and target as the export.

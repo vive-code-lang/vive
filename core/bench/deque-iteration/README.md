@@ -1,5 +1,7 @@
 # Consuming a deque from both ends
 
+Run `python3 bench/deque-iteration/check.py --sanitize` from `core/` to replay both resource and disposable ownership histories under the sanitizer. Omit the flag for the ordinary native build.
+
 `deque_into_iter<T>` transfers a deque to an iterator without moving its elements. The iterator owns the original ring descriptor. `deque_into_next<T>` and `deque_into_next_back<T>` move one whole element from the corresponding endpoint. Exhaustion leaves the iterator usable, and `deque_into_len<T>` reports the remaining count. `deque_into_remaining<T>` returns the remaining deque in constant time with its original storage and current head.
 
 `deque_into_release_empty<T>` frees empty storage or returns the nonempty iterator intact. A disposable iterator releases the unvisited residents. For an element that requires explicit settlement, the caller must consume or transfer each remaining owner. The borrowed `deque_capacity_ref<T>` reports the actual reserved slot count and allows the tests to check capacity after an early return.

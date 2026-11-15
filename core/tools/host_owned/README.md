@@ -1,5 +1,7 @@
 # Experimental owning Rust export
 
+This guide describes the active experimental exporter and renderer. Linked qualification reports record their own frozen cases and revisions.
+
 `nativeOwn` exports admitted native owners containing opaque Rust values. The
 ordinary Vive library still implements Queue, Pair, Vector or another checked
 algorithm. Rust retains each T directly in native storage and receives ownership

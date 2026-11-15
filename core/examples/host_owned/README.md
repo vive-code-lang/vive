@@ -1,6 +1,6 @@
 # Owning Rust values
 
-[owners.vive](owners.vive) and [owners.api](owners.api) select a Queue over the
+This example uses the experimental owning Rust export profile. [owners.vive](owners.vive) and [owners.api](owners.api) select a Queue over the
 ordinary Deque library and the independent [Pair](pair.vive). `opaque HostValue`
 is a nominal, movable host value; Vive cannot inspect its Rust fields.
 

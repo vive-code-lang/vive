@@ -1,6 +1,6 @@
 # Moving owned records through a vector
 
-Import [owned_vector.vive](owned_vector.vive), declare your record, and use the same vector procedures for each concrete element type. The [runnable example](../examples/owned-records.vive) stores a `Reading` with a sensor ID and an owned allocation of samples. It pushes the reading, pops it, and returns `42`. Run it with `lake exe vive run examples/owned-records.vive` from `core/`.
+A vector owns each initialized element until it transfers or disposes of that element. Import [owned_vector.vive](owned_vector.vive), declare your record, and use the same vector procedures for each concrete element type. The [runnable example](../examples/owned-records.vive) stores a `Reading` with a sensor ID and an owned allocation of samples. It pushes the reading, pops it, and returns `42`. Run it with `lake exe vive run examples/owned-records.vive` from `core/`.
 
 ```vive
 record Reading sensor:word samples:owner

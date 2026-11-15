@@ -1,10 +1,9 @@
 # Core libraries
 
-[Borrowed collection iterators, bounds and ranges](borrowed-iteration.md)
+Start with [collection and algorithm coverage](COVERAGE.md) for the implemented API and its gaps, or [borrowed collection iteration](borrowed-iteration.md) for iterator custody and range behavior.
 
 Resource libraries use named imports. `channel` supplies FIFO endpoints, `publication` supplies a writer/reader protocol, and `transaction` supplies settlement and reconciliation. Their operation types and implementations live in the linked library package. See the [source-level capabilities](../examples/README.md#resource-libraries), [operation resolvers](../Vive/Std/Primitives.lean), [native adapters](../Vive/Std/Native.lean) and [C runtime](../runtime/).
 
-[Collection and algorithm coverage](COVERAGE.md) tracks implemented operations, missing Rust capabilities and measurements.
 
 [Byte I/O](byte_io.vive) reads and writes little-endian fields in borrowed buffers. The [bit reader](bit_reader.vive) reads unsigned and signed fields MSB first or counts a bounded unary prefix. Complete field and bounded unary reads advance the cursor only on success. For cumulative input, `bits_unary_continue` preserves progress across fragments and distinguishes an unterminated prefix from a violated bound. The unary scanner clips the search once by quota, cursor space and view length, then reads whole words between its partial head and tail. Typed words support `clz dst src` and `ctz dst src` to count zeros from either end. Both return 64 for zero. The FLAC decoder uses these ordinary library procedures for STREAMINFO, frame headers and Rice-coded residuals. [Fragment and bound checks](../bench/bit-reader/check.py) · [Executable cursor and framing cases](../../ports/ffmpeg/flac_framing_check.py)
 

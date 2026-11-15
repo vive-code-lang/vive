@@ -1,6 +1,6 @@
 # Linked list
 
-Import `linked_list.vive` for a generic doubly linked `LinkedList<T>`. A live node contains one typed element and two word links. The root and every node handle are private. Freed slots can be reused by either end or by a cursor insertion. Growing storage can relocate the arena; it preserves the original owned payloads.
+Use `linked_list.vive` for a generic doubly linked `LinkedList<T>`. A live node contains one typed element and two word links. The root and every node handle are private. Freed slots can be reused by either end or by a cursor insertion. Growing storage can relocate the arena; it preserves the original owned payloads.
 
 | Operations | Behavior |
 |---|---|

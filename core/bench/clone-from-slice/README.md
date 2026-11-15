@@ -1,5 +1,7 @@
 # Clone into an existing vector interval
 
+From a built `core/` checkout, run `python3 bench/clone-from-slice/check.py "$PWD" /tmp/vive-clone-slice`; add `--borrowed` for the borrowed-input fixture. The output directory holds generated products.
+
 `slice_clone_from<T>` takes a borrowed source slice and an owned destination vector. It validates the destination interval and checks equal lengths before replacing an element. Each visit lends the source item and transfers the original destination item. A provider can update and return that item, including its existing allocation, or settle it and return a replacement. A completed step writes back to the same position. Finishing early leaves every unvisited destination unchanged. The source remains borrowed throughout.
 
 The checker ties each visit to the exact source descriptor, rejects writing through the vector while its own source view is live, and requires the client to settle a visit that holds a mandatory item. The library makes no allocation. A particular clone provider may allocate and fail. This covers a caller-supplied clone operation on a vector interval. Rust also accepts arbitrary mutable subslices and invokes its Clone trait directly. [Implementation](../../std/slice_clone.vive) · [Native ownership client](owners.vive)
