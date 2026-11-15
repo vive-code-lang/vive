@@ -69,7 +69,7 @@
     "owned_Rust_outputs": 0
   },
   "retention_summary": "docs/research/results/owned-wrapper-rewrap-linux.json",
-  "retention_status": "pending verified private release",
+  "retention_status": "verified private release/download/isolated restore/optimized saved inspection exit0",
   "chronology": {
     "before_implementation": "Synthetic Source admission at7dc46707c rejected S_TYPE as expected; saved separately from fixed runtime",
     "agent_methods_per_mode": 81,

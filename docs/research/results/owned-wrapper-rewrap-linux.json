@@ -1,0 +1,312 @@
+{
+  "schema": "owned-wrapper-rewrap-linux-retained/1",
+  "issue": 431,
+  "status": "passed-bounded-exact-child-private-conversion",
+  "scope": "Distinct private wrapper nominals may convert only through explicit destructure/reconstruct over the same exact ordinary Source child family; metadata widths2/3 do not imply layout compatibility.",
+  "artifact_conventions": "docs/artifacts/README.md",
+  "producing_revision": "4da4a0ed04c77951a5a25053eb05b703a652b2d7",
+  "Source_implementation": "657eac1c7",
+  "owner_snapshot_revision": "a272a5687",
+  "qualification": "surface/tests/records/owned-wrappers/rewrap/QUALIFIED.json",
+  "fixture_freeze": "7dc46707c",
+  "replay": "surface/tests/records/owned-wrappers/rewrap/check.py",
+  "fixtures": "surface/tests/records/owned-wrappers/rewrap/CASES.json",
+  "qualification_receipts": {
+    "classification": {
+      "new_composition_histories": 6,
+      "reused_background": "Existing vector child7/stamp3 arithmetic7+3=10, false7 and empty Err0 policies are reused; adding tag2 yields this packet's new12. Existing provider/constructor/take/return semantics are prerequisites, not new provider discoveries.",
+      "static_actors": 5,
+      "admitted_faults": 1
+    },
+    "runner_exit": 0,
+    "supervisor_exit": 0,
+    "commands": 55,
+    "command_exits": {
+      "0": 48,
+      "1": 2,
+      "2": 5
+    },
+    "Reference": 12,
+    "pointer_native": 24,
+    "generated_value_root_native": 24,
+    "call_modes": [
+      "inline",
+      "shared"
+    ],
+    "original_C_optimizations": [
+      "O0",
+      "O2"
+    ],
+    "cases": [
+      {
+        "id": "distinct-product-preserves-metadata-adds-tag",
+        "inputs": [
+          3,
+          1,
+          0,
+          0
+        ],
+        "native_ok": true,
+        "words": [
+          0,
+          12
+        ]
+      },
+      {
+        "id": "false-snapshot-ignores-both-metadata-values",
+        "inputs": [
+          3,
+          0,
+          0,
+          0
+        ],
+        "native_ok": true,
+        "words": [
+          0,
+          7
+        ]
+      },
+      {
+        "id": "empty-child-consumed-error-zero",
+        "inputs": [
+          3,
+          1,
+          1,
+          0
+        ],
+        "native_ok": true,
+        "words": [
+          1,
+          0
+        ]
+      },
+      {
+        "id": "pre-unpack-trap-cleans-input-wrapper",
+        "inputs": [
+          3,
+          1,
+          0,
+          1
+        ],
+        "native_ok": false,
+        "words": []
+      },
+      {
+        "id": "post-unpack-trap-cleans-extracted-child",
+        "inputs": [
+          3,
+          1,
+          0,
+          2
+        ],
+        "native_ok": false,
+        "words": []
+      },
+      {
+        "id": "post-pack-trap-cleans-output-local-wrapper",
+        "inputs": [
+          3,
+          1,
+          0,
+          3
+        ],
+        "native_ok": false,
+        "words": []
+      }
+    ],
+    "API_fingerprint": "038345f9255e900d97fdc29ca41fabf6638bd1b475790f2864208a2609c61705"
+  },
+  "conversion_semantics": {
+    "correct": "Push/pop7 plus preserved stamp3 plus new tag2 yields12. False metadata yields7 and empty pop remains outer true[1,0].",
+    "traps": "Before unpack with input wrapper live; after unpack with extracted child live; after pack with output-local wrapper live and caller result vacant.",
+    "failure_publication": {
+      "pointer_words": [
+        987654321,
+        987654322
+      ],
+      "value_root_words": [
+        0,
+        0
+      ]
+    },
+    "limit": "Reference held0 is distinct from status and not owner-ID/allocator/free instrumentation."
+  },
+  "static_controls": [
+    {
+      "id": "different-source-child-family",
+      "exit": 2,
+      "diagnostic": "S_TYPE"
+    },
+    {
+      "id": "direct-wrong-nominal-return",
+      "exit": 2,
+      "diagnostic": "S_TYPE"
+    },
+    {
+      "id": "missing-explicit-take",
+      "exit": 2,
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "old-input-used-after-conversion",
+      "exit": 2,
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "public-wrapper-conversion",
+      "exit": 2,
+      "diagnostic": "S_VISIBILITY"
+    }
+  ],
+  "typed_Source_wrong_route": {
+    "contract": {
+      "id": "route-tag-into-stamp",
+      "old": "Tagged(child,stamp,ready,tag)",
+      "new": "Tagged(child,tag,ready,tag)",
+      "case_id": "distinct-product-preserves-metadata-adds-tag",
+      "unchanged_expected_words": [
+        0,
+        12
+      ],
+      "manual_mutant_words": [
+        0,
+        11
+      ],
+      "reason": "Both stamp/tag use Meta, so this remains typed; 7+2+2=11 instead of7+3+2=12. Require actual admission and same public API before crediting unchanged-oracle rejection."
+    },
+    "classification": "Separately informed Source routing fault frozen before implementation, not a Core word mutation.",
+    "products": 2,
+    "Source_admission": true,
+    "Core_admission": true,
+    "same_Source_API": true,
+    "same_Core_API": true,
+    "Reference": 12,
+    "pointer_native": 12,
+    "optimization": "O2",
+    "actual_first_words": [
+      0,
+      11
+    ],
+    "unchanged_first_oracle": [
+      0,
+      12
+    ],
+    "other_rows": "False-metadata7, ordinary Err0 and all three traps unchanged; all Reference held0.",
+    "native_consumer_exits": [
+      1,
+      1
+    ],
+    "limit": "One actor/two call-mode products, not original histories or value-root fault observations."
+  },
+  "Source_receipts": {
+    "baseline": {
+      "revision": "7dc46707c",
+      "synthetic_diagnostic": "S_TYPE",
+      "process_exit": "not captured",
+      "scope": "Expected before-implementation synthetic-provider refusal, not Core/native qualification."
+    },
+    "stable": {
+      "revision": "4da4a0ed04c77951a5a25053eb05b703a652b2d7",
+      "methods_per_mode": 116,
+      "normal_exit": 0,
+      "optimized_exit": 0,
+      "scope": "Source-only synthetic-provider controls."
+    },
+    "earlier": {
+      "revision": "7dc46707c42391e30160d107380b9e228210138e",
+      "methods_per_mode": 116,
+      "normal_exit": 0,
+      "optimized_exit": 0,
+      "scope": "Working-tree Source receipts, not the producing qualification revision."
+    },
+    "agent": {
+      "methods_per_mode": 81,
+      "normal_exit": 0,
+      "optimized_exit": 0,
+      "scope": "Agent Source logs with no independent revision/source/tool guard."
+    },
+    "full_Source": "No new full-suite run; old2082-method f4d checkpoint remains separate in owned-wrapper-source-linux."
+  },
+  "guards": {
+    "source_hashes_unchanged": 303,
+    "tool_hashes_unchanged": 7,
+    "compiled_project_Lean_import_hashes_unchanged": 162,
+    "provider_full_snapshot_unchanged": true,
+    "provider_sources": [
+      "core/std/owned_vector.vive",
+      "core/std/compaction.vive"
+    ],
+    "Reference_elementsHeld_zero_observations": 24
+  },
+  "build_association": {
+    "original_group": "owned-product-core-linux",
+    "original_receipt": "linked-original-build/context.json",
+    "original_local_incremental_revision": "181f3e9e3578aaaef94e637c5d774ed092155d60",
+    "new_Core_builds": 0,
+    "worker_hash_matches": [
+      "vive",
+      "nativeC",
+      "declarations"
+    ],
+    "raw_receiver_build_label": "UNKNOWN prebuilt executable association; no receiver build/repair",
+    "exact_Core_changed_path_inventory": "PROVENANCE.json:build_association.Core_changes_since_build",
+    "changed_paths": 55,
+    "interpretation": "Exact worker hashes match external181 incremental receipt; enumerated intervening Core paths are Markdown/spec HTML and known integration-adoption files only. Other implementation/runtime delta rejected; original receiver UNKNOWN/noautobuild label remains distinct."
+  },
+  "source_packaging": {
+    "archive": "source-snapshot.tar.gz",
+    "compressed_producing_Git_sources": 273,
+    "compressed_pinned_source_files": 23,
+    "surviving_generated_guarded_inputs": 30,
+    "total_guarded_source_bytes": 2284693,
+    "classification": "Producing and pinned exact Git source compressed together, verified against saved hashes/Git; not during-run captures. No compiled imports/executables/cache."
+  },
+  "raw_gaps": [
+    "No during-run source-copy directory:273 exact Git inputs reconstructed and checked against saved hashes;30 generated guarded inputs survive.",
+    "Before-admission receipt records a synthetic Source diagnostic with no process exit/tool/source-identity envelope; it is not a Core/native qualification.",
+    "Development/agent logs lack independent source/tool guards. Earlier116 receipts explicitly describe a working tree at7dc; stable116 at4da is separate."
+  ],
+  "cleanup": {
+    "retired_ELF": 10,
+    "retired_logical_bytes": 180912,
+    "retired_allocated_bytes": 196608,
+    "owned_Rust_outputs": 0,
+    "retention_builds": 0,
+    "target_reruns": 0,
+    "original_raw_retained": true,
+    "shared_Core_cache_untouched": true
+  },
+  "limits": [
+    "One exact ordinary child family across distinct private product nominals; no layout reinterpretation or public wrapper ABI.",
+    "No pure acquisition, owning outcomes/sums, nested wrapper/loan, host/views/pending/operation or generic metadata grant.",
+    "No allocation/native-free/terminal counts, exact logical-owner ID, terminal-error precedence or native cleanup theorem.",
+    "No new full-suite, whole-agent cost, timing/performance, deployment or theorem claim."
+  ],
+  "retention": {
+    "group": "owned-wrapper-rewrap-linux",
+    "tag": "evidence-2026-11-05",
+    "asset": "owned-wrapper-rewrap-linux-20261115.tar.gz",
+    "release_url": "https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/owned-wrapper-rewrap-linux-20261115.tar.gz",
+    "inventory": "docs/artifacts/inventories/owned-wrapper-rewrap-linux.json",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/owned-wrapper-rewrap-linux-20261115",
+    "files": 59,
+    "bytes": 1487334,
+    "compressed_bytes": 741513,
+    "sha256": "4f82a3ba5d67b38fab4b9d1ed53e05d0547b7c97991569252d3346029cb19409",
+    "restore_command": "python3 scripts/artifacts.py restore owned-wrapper-rewrap-linux --from release",
+    "saved_reader_command": "python3 -O RESTORED_ROOT/review_saved.py RESTORED_ROOT VIVE_GIT_ROOT",
+    "verification_exits": {
+      "private_repository_check": 0,
+      "unused_asset_check": 0,
+      "upload": 0,
+      "fresh_download": 0,
+      "download_inventory": 0,
+      "standard_isolated_restore": 0,
+      "restored_inventory": 0,
+      "original_saved_inspection": 0,
+      "restored_optimized_saved_inspection": 0,
+      "standard_inventory": 0
+    },
+    "prior_catalog_groups_preserved": 212
+  }
+}
