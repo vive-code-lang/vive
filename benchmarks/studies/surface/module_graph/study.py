@@ -12,7 +12,7 @@ import sys
 from time import perf_counter_ns
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[3]
+ROOT = Path(os.environ.get('VIVE_BENCH_CHECKOUT', HERE.parents[3])).resolve()
 sys.path.insert(0, str(ROOT))
 from benchmarks.process_memory import RssLauncher, rss_bytes
 ROOTS = ('entry', 'left', 'right', 'units', 'other')
@@ -108,7 +108,7 @@ def mutate(source, case):
             path.write_text(original)
 
 
-def study(directory, rounds):
+def study(directory, rounds, compiler_revision):
     inputs = ROOT/'surface/tests/modules/fixtures'
     source = directory/'inputs'
     launcher = RssLauncher(directory)
@@ -154,19 +154,20 @@ def study(directory, rounds):
                         cold(entry, prefix, launcher if arm == 'rss' else None)
     save(directory/'meta.json', dict(platform=platform.platform(), python=sys.version, executable=sys.executable,
           filesystem_cache='uncontrolled', empty_command_peak_rss_bytes=empty_rss, rounds=rounds, cases=list(CASES), roots=list(ROOTS),
-          compiler_revision='84594fca53d42c9d7b5dc6c286650287cf6b4b16'))
+          compiler_revision=compiler_revision))
 
 
 def module_graph(root, directory, args):
     from .reader import inspect
-    study(directory, args.rounds)
+    revision = subprocess.check_output(['git', '-C', root, 'rev-parse', 'HEAD'], text=True).strip()
+    study(directory, args.rounds, revision)
     return inspect(directory)
 
 
 if __name__ == '__main__':
     directory = Path(sys.argv[1]).resolve()
     directory.mkdir()
-    study(directory, int(sys.argv[2]))
+    study(directory, int(sys.argv[2]), sys.argv[3])
     sys.path.insert(0, str(HERE))
     from reader import inspect
     print(json.dumps(inspect(directory), indent=2))
