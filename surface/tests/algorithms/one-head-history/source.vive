@@ -1,0 +1,97 @@
+module defra.one_head_history;
+domain ParentCode = 0..63;
+domain Availability = 0..26;
+domain Node = 0..2;
+domain Parent = 0..3;
+domain Depth = 0..3;
+domain Fuel = 0..6;
+domain Mask = 0..7;
+domain Order = 0..63;
+domain Problem = 0..5;
+domain Done = 0..0;
+
+resource Nodes using discard;
+acquire(cap:Depth)->Result[Nodes,Done] = vector_init[word];
+push(edit owner:Nodes,item:Node)->Result[Done,Done] = vector_push[word];
+pop(edit owner:Nodes)->Result[Node,Done] = vector_pop[word];
+release(take owner:Nodes)->Result[Done,Done] = vector_drop[word];
+discard(take owner:Nodes)->Result[Done,Done] = vector_drop[word];
+
+record Walk { frames:Nodes; root:Node; limit:Depth; }
+
+parent_at(parents:ParentCode,node:Node)->Parent {
+    if node == 0 { return Parent(parents % 4); }
+    if node == 1 { return Parent((parents / 4) % 4); }
+    return Parent(parents / 16);
+}
+
+state_at(available:Availability,node:Node)->Node {
+    if node == 0 { return Node(available % 3); }
+    if node == 1 { return Node((available / 3) % 3); }
+    return Node(available / 9);
+}
+
+bit(node:Node)->Mask {
+    if node == 0 { return 1; }
+    if node == 1 { return 2; }
+    return 4;
+}
+
+prepare(root:Node,depth:Depth)->Result[Walk,Problem] {
+    match acquire(depth) {
+        Err(code) => { return Err(Problem(code)); }
+        Ok(frames) => {
+            walk := Walk(frames,root,depth);
+            return Ok(walk);
+        }
+    }
+}
+
+refuse(take owner:Nodes,problem:Problem)->Result[Order,Problem] {
+    closed := release(owner);
+    return Err(problem);
+}
+
+walk(take work:Walk,parents:ParentCode,available:Availability,fuel:Fuel)->Result[Order,Problem] {
+    (frames,node,limit) := work;
+    visited:Mask := 0;
+    count:Depth := 0;
+    while true {
+        if fuel == 0 { return refuse(frames,5); }
+        fuel = fuel - 1;
+        if count == limit { return refuse(frames,4); }
+        state := state_at(available,node);
+        if state == 0 { return refuse(frames,1); }
+        if state == 2 { return refuse(frames,2); }
+        match push(frames,node) {
+            Err(code) => { return refuse(frames,Problem(code)); }
+            Ok(_) => {}
+        }
+        count = count + 1;
+        visited = visited | bit(node);
+        parent := parent_at(parents,node);
+        if parent == 3 { break; }
+        if fuel == 0 { return refuse(frames,5); }
+        fuel = fuel - 1;
+        node = Node(parent);
+        if (visited & bit(node)) != 0 { return refuse(frames,3); }
+    }
+    order:Order := 0;
+    while count > 0 {
+        match pop(frames) {
+            Err(code) => { return refuse(frames,Problem(code)); }
+            Ok(top) => { order = order * 4 + Order(top) + 1; }
+        }
+        count = count - 1;
+    }
+    settled := release(frames);
+    match settled {
+        Err(code) => { return Err(Problem(code)); }
+        Ok(_) => { return Ok(order); }
+    }
+}
+
+pub run(parents:ParentCode,available:Availability,root:Node,depth:Depth,fuel:Fuel)->Result[Order,Problem] {
+    work := prepare(root,depth)?;
+    return walk(work,parents,available,fuel);
+}

@@ -1,0 +1,57 @@
+private proc idle in - ok - err -
+  return ok
+end
+
+proc spawn_empty in out?:word ok out err -
+  parallel idle | idle -> joined failed failed failed unstarted
+joined:
+  set out 1
+  return ok
+failed:
+  set out 2
+  return ok
+unstarted:
+  set out 3
+  return ok
+end
+
+private proc child in x:word out?:word ok = out err =
+  eq x 0 -> declined work
+work:
+  add out x 1
+  return ok
+declined:
+  return err
+end
+
+private proc spawn_second in x:word out?:word ok = out err = out
+  locals value:word
+  parallel idle | child x value -> joined failed joined failed unstarted
+joined:
+  set out value
+  return ok
+failed:
+  set out 100
+  return err
+unstarted:
+  set out 200
+  return err
+end
+
+proc spawn_twice in a:word b:word out?:word ok = out err =
+  locals first:word second:word
+  parallel spawn_second b second | child a first -> both first_failed second_failed first_failed unstarted
+both:
+  add out first second
+  return ok
+first_failed:
+  add out 300 second
+  return ok
+second_failed:
+  add out second first
+  return ok
+unstarted:
+  add out a b
+  add out 1000 out
+  return ok
+end

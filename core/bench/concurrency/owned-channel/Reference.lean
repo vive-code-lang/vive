@@ -38,6 +38,30 @@ private def checkNested (file : String) : IO Nat := do
         seen := seen + 1
   return seen
 
+private def checkScalar (file : System.FilePath) : IO Nat := do
+  let compiled ← Vive.Compiler.load file.toString
+  let empty ← IO.ofExcept <| prepareHostEntry compiled "spawn_empty"
+  for (allow, expected) in [(false, 3), (true, 1)] do
+    let (report, _) ← IO.ofExcept <| empty.runObserved [] 40 {admitParallel := allow}
+    unless report.ok && report.word == some expected && report.fault.isNone do
+      throw <| IO.userError s!"empty group {allow}: {repr report}"
+  let p ← IO.ofExcept <| lowerKeys compiled "spawn_twice"
+  let root ← IO.ofExcept <| Reference.Machine.findProc p "spawn_twice"
+  let [pc] := Parallel.gates root | throw <| IO.userError "expected one foreground dispatch"
+  let gate ← IO.ofExcept <| Parallel.site root pc
+  let cases : List (UInt64 × UInt64 × Option String × UInt64) :=
+    [(7, 11, none, 20), (0, 11, none, 312), (7, 0, none, 108), (0, 0, none, 400),
+     (7, 11, some root.decl.name, 1018), (7, 11, some gate.left.name, 208),
+     (0, 11, some gate.left.name, 500)]
+  for (a, b, denied, expected) in cases do
+    let slots := #[some (.word a), some (.word b), none]
+    let (result, mem) ← IO.ofExcept <| scheduled p denied 120 (Reference.Machine.frame root slots) [] {}
+    let .returned true out := result | throw <| IO.userError "scalar group refused"
+    let actual ← IO.ofExcept <| Reference.readArg out (.reg 2)
+    unless actual == expected && mem.held == 0 do
+      throw <| IO.userError s!"scalar group {a} {b} {denied}: {actual}"
+  return cases.length + 2
+
 def main (args : List String) : IO Unit := do
   let [source, nested] := args | throw <| IO.userError "expected outcomes.vive and nested.vive"
   let p ← Vive.Compiler.load source
@@ -55,4 +79,5 @@ def main (args : List String) : IO Unit := do
             throw <| IO.userError s!"wrong outcome {launch} {l} {r} {denial}: {repr report}"
           seen := seen + 1
   let nestedCases ← checkNested nested
-  IO.println s!"{seen} reference outcomes and {nestedCases} independent nested dispatch schedules"
+  let scalar ← checkScalar <| (System.FilePath.mk nested).withFileName "scalar-spawn.vive"
+  IO.println s!"{seen} reference outcomes, {nestedCases} nested schedules, and {scalar} scalar groups"
