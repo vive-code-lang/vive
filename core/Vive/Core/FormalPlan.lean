@@ -64,15 +64,27 @@ private def supported (summaries : Summaries) : Plan := Id.run do
     result := result.push (name,slots.toList)
   return result.toList
 
-/-- Validate the fixed point at the proof boundary shared by scalar and byte inputs. -/
-def solve (s : Summaries) : Plan :=
-  let plan := supported s
+private def validated (s : Summaries) (plan : Plan) : Plan :=
   if prune s plan == plan then plan else []
 
+/-- A locally eligible graph already closed under forwarding keeps every
+    formal. Construct reverse incidence only when some premise is missing. -/
+def solve (s : Summaries) : Plan :=
+  let all := s.map fun (name,rules) => (name,rules.map Prod.fst)
+  if !all.any (fun row => !row.2.isEmpty) then [] else
+    if prune s all == all then all else validated s (supported s)
+
 theorem closed (s : Summaries) : solve s = [] ∨ prune s (solve s) = solve s := by
-  simp only [solve]
+  dsimp only [solve]
   split
-  next same => exact Or.inr (beq_iff_eq.mp same)
-  next => exact Or.inl rfl
+  · exact Or.inl rfl
+  · split
+    · rename_i hit
+      exact Or.inr (beq_iff_eq.mp hit)
+    · unfold validated
+      split
+      · rename_i hit
+        exact Or.inr (beq_iff_eq.mp hit)
+      · exact Or.inl rfl
 
 end Vive.Core.FormalPlan
