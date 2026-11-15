@@ -246,8 +246,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.187",
-    "contract_revision": 198,
+    "edition": "0.1-draft.188",
+    "contract_revision": 199,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -748,6 +748,14 @@
       "limits": "PolicyErr0 is not injected allocation refusal; stored/propagated owning outcomes/public ABI/general sums remain excluded.",
       "core_prerequisite": "surface/tests/records/owned-wrappers/result-candidate/core/QUALIFIED.json",
       "qualification": "surface/tests/records/owned-wrappers/result-candidate/QUALIFIED.json"
+    },
+    "stored_owning_results": {
+      "issue": 431,
+      "freeze": "fc0255571",
+      "informed_controls_freeze": "3b0ce3bc9",
+      "status": "Source implemented;143 affected methods normal/-O0 and four development Core products pass",
+      "next": "Commit paired semantics and fixed receiver; qualify9cases, separate route fault and wrong-arm Core refusal.",
+      "limits": "No native terminal count from heap-empty, no allocation refusal injection, no copy/assignment/parameters/propagation/public ABI."
     }
   },
   "history": {

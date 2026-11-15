@@ -60,8 +60,15 @@ class OwnedResultFactories(unittest.TestCase):
     def test_five_frozen_static_recipes(self):
         for actor in self.packet['static_controls']:
             self.assertEqual(self.source.count(actor['old']), 1)
+            source = self.source.replace(actor['old'], actor['new']) + actor.get('append', '')
             with self.subTest(actor=actor['id']):
-                self.refused(self.source.replace(actor['old'], actor['new']) + actor.get('append', ''), actor['expected_code_forecast'])
+                if actor['id'] == 'stored-owning-result-not-selected':
+                    # Historical S-RECORD-018 refused this at b826f28cc. The
+                    # separately frozen stored-result profile now selects it.
+                    for direct in (False, True):
+                        self.assertTrue(self.checked(source, direct)._ownership_validated)
+                else:
+                    self.refused(source, actor['expected_code_forecast'])
 
     def test_private_factory_cannot_be_selected_as_a_native_entry(self):
         for direct in (False, True):

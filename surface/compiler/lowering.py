@@ -6,7 +6,7 @@ from .readonly_views import is_readonly_type, is_word_span_type, readonly_core_k
 from .core_calls import OutcomeCall, OwnerCall, VariantCall
 from .byte_adapters import ByteAdapters
 from . import owned_values, variant_values
-from .model import HostCaptureType, HostType, OutcomeType, RecordType, PROFILE, Token, fail
+from .model import HostCaptureType, HostType, OutcomeType, RecordType, ResultType, PROFILE, Token, fail
 
 MAX_WORD = 2**64 - 1
 EXPORT_ENTRY = 'surface_export'
@@ -764,6 +764,10 @@ class Emitter:
                 owned_values.unpack(self, node, env)
             elif node.kind == 'bind' and node.children[0].kind == 'owned_construct':
                 owned_values.construct(self, node, env)
+            elif (node.kind == 'bind' and isinstance(node.binding.type.root().name, ResultType) and
+                  node.binding.type.root().name in getattr(self.checked, 'owned_results', {})):
+                from .owned_result_values import bind_call as bind_owned_result
+                bind_owned_result(self, node, env)
             elif node.kind == 'bind' and owned_values.product(self.checked, node.binding.type.root().name) is not None:
                 owned_values.bind_call(self, node, env)
             elif node.kind == 'owned_result_return':
@@ -939,6 +943,7 @@ class Emitter:
         env = {binding: variant_values.Stored(self.slot(plan.storage),plan) if (plan := self.checked.variant_bindings.get(binding))
                else parameters[binding] if binding in parameters and (owned_values.owner_kind(self.checked, binding.type.root().name) is not None or is_readonly_type(self.checked,binding.type.root().name))
                else self.slot(product.core_name) if (product := owned_values.product(self.checked, binding.type.root().name)) is not None
+               else self.slot(self.checked.owned_results[binding.type.root().name].core_name) if (isinstance(binding.type.root().name, ResultType) and binding.type.root().name in self.checked.owned_results)
                else tuple(self.slot() for _ in range(binding.type.root().name.width)) if isinstance(binding.type.root().name, (OutcomeType, RecordType))
                else self.slot(binding.type.root().name.core) if isinstance(binding.type.root().name, HostCaptureType)
                else self.slot(binding.type.root().name if binding.type.root().name in self.checked.resources else 'word') for binding in fn.bindings}

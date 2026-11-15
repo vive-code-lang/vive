@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.187 / contract 198.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.188 / contract 199.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -1865,8 +1865,8 @@ A caller MUST immediately match a direct factory call with exhaustive `Ok` and
 `Err` arms, each with one payload position. `Ok` requires a fresh named product
 binding and introduces its one duty; `Err` introduces no owner and MAY discard
 its scalar payload. Each arm MUST settle or transfer its introduced owner before
-continuing or returning. Stored owning results, postfix propagation and matches
-inside active loops are outside this first profile. No implicit copy or cleanup
+continuing or returning. Stored owning results are selected separately by S-RECORD-019. Postfix
+propagation and matches inside active loops remain outside this first profile. No implicit copy or cleanup
 on ordinary error is added.
 
 The internal result MUST be a private typed Core variant, with the exact product
@@ -1884,6 +1884,40 @@ observations per native carrier at O0/O2. All136 affected Source methods and a
 separate60-method existing outcome/inference cohort pass normal/-O. Five static
 actors and two informed post-implementation route faults remain separate. The [Core representation witness](../tests/records/owned-wrappers/result-candidate/core/QUALIFIED.json)
 is a separate prerequisite, not Source admission or a native theorem.
+
+<a id="s-record-019"></a>
+**S-RECORD-019 - Stored private owning results.** A direct factory call selected
+by S-RECORD-018 MAY bind its result into one fresh local:
+`pending := make(n,flag,policy,flow);`. This binding holds a typed, noncopyable
+carrier whose active Ok arm owns the product and whose Err arm owns no resource.
+The carrier itself MUST be consumed by an exhaustive destructive match before
+ordinary return or scope exit. No alias binding, whole assignment, owning-result
+parameter, postfix propagation or public owner ABI is selected.
+
+A trap before successful factory publication MUST NOT install carrier cleanup.
+After publication, a trap MUST consume the carrier exactly once. Selecting Ok
+for cleanup invokes the exact product terminal on either terminal outcome;
+selecting Err discards only its scalar word and invokes no resource terminal.
+Generic product/variant drop MUST NOT replace this declared settlement.
+
+`match pending` consumes its available innermost carrier before entering either
+arm. The old name becomes unavailable. Ok introduces one fresh product duty;
+Err introduces none. Arm guards and later traps MUST use the saved outer failure
+continuation, never the cleanup of the already-consumed carrier. The existing
+per-arm settlement/exhaustiveness and loop restrictions remain in force.
+
+Both emitters MUST allocate the carrier as its private Core variant before any
+copied-word OutcomeType path. Generated cleanup restores the common word-slot
+shape: eager error scratch is live-zero on both branches; lazy scratch ends
+vacant on both. The selected product scratch is vacant on Err and consumed on
+both terminal exits of Ok. These are compiler obligations, not new Core rules.
+
+The [frozen packet](../tests/records/owned-wrappers/result-stored/README.md)
+retains seven reused backgrounds and two additive pre-match trap contexts.
+Working-tree Source controls and all four eager/lazy inline/shared Core products
+pass. Fixed normal-CLI/Reference/native qualification remains pending. Heap-empty
+alone does not establish native terminal-call counts; checked-Core Err-branch
+structure and wrong-active-arm refusal are separate controls.
 
 <a id="s-record-003"></a>
 **S-RECORD-003 - Irrefutable copyable record bindings.**

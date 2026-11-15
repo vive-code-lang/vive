@@ -826,6 +826,8 @@ class Checked:
         if node.kind == 'name':
             node.binding = self.lookup(scopes, node)
             kind = node.binding.type.root().name
+            if isinstance(kind, ResultType) and kind in self._owned_result_kinds:
+                fail('S_RESOURCE', 'stored owning results require destructive matching, not copying', node.token)
             if isinstance(kind, HostCaptureType):
                 fail('S_VIEW', 'captured host views are not outcome values', node.token)
         elif node.kind == 'call' and expected is not None and expected.payloads(node.constructor_name) is not None:
@@ -953,7 +955,10 @@ class Checked:
                 if expected in self.resources or (node.kind == 'assign' and expected in self.owned_records):
                     fail('S_RESOURCE', 'owner custody cannot be replaced by assignment', node.token)
                 from .owned_checking import bind_call
-                if bind_call(self, node, scopes):
+                from .owned_result_checking import bind_call as bind_owned_result
+                if bind_owned_result(self, node, scopes):
+                    pass
+                elif bind_call(self, node, scopes):
                     pass
                 elif isinstance(expected, OutcomeType) or self.is_result_value(value, scopes):
                     if node.kind == 'assign' and not isinstance(expected, OutcomeType):

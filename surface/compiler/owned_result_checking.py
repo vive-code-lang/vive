@@ -1,4 +1,4 @@
-"""Immediate private owning Result factories; no copied-word outcome storage."""
+"""Private owning Results with fresh storage and destructive selection."""
 from .model import Binding, ResultType, Type, fail, unify
 
 
@@ -53,15 +53,41 @@ def return_value(checked, node, scopes):
     return True
 
 
-def match_value(checked, node, scopes, loop_depth):
+def bind_call(checked, node, scopes):
+    selected = getattr(checked, '_owned_result_kinds', ())
+    expected = node.binding.type.root().name
+    if node.kind == 'assign' and isinstance(expected, ResultType) and expected in selected:
+        fail('S_RESOURCE', 'an owning Result cannot be replaced by assignment', node.token)
     value = node.children[0]
     callee = checked.functions.get(value.value) if value.kind == 'call' else None
-    if callee is None or not isinstance(callee.result, ResultType) or callee.result not in getattr(checked, '_owned_result_kinds', ()):
+    if callee is None or not isinstance(callee.result, ResultType) or callee.result not in selected:
+        return False
+    if node.kind != 'bind':
+        fail('S_RESOURCE', 'owning Result requires a fresh local binding', node.token)
+    checked.call_arguments(value, callee, scopes, 1)
+    unify(value.type, Type(callee.result), value.token)
+    checked.nodes.append(value)
+    return True
+
+
+def match_value(checked, node, scopes, loop_depth):
+    value = node.children[0]
+    selected = getattr(checked, '_owned_result_kinds', ())
+    callee = checked.functions.get(value.value) if value.kind == 'call' else None
+    if value.kind == 'name':
+        binding = checked.lookup(scopes, value)
+        kind = binding.type.root().name
+        if not isinstance(kind, ResultType) or kind not in selected:
+            return None
+        value.binding = binding
+    elif callee is not None and isinstance(callee.result, ResultType) and callee.result in selected:
+        kind = callee.result
+    else:
         return None
     if loop_depth:
         fail('S_SCOPE', 'owning Result factory matching inside loops requires a separate profile', node.token)
-    kind = callee.result
-    checked.call_arguments(value, callee, scopes, 1)
+    if value.kind == 'call':
+        checked.call_arguments(value, callee, scopes, 1)
     unify(value.type, Type(kind), value.token)
     checked.nodes.append(value)
     tags = set()

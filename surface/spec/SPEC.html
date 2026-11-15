@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.187 / contract 198<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/16c39a49def8fce1bc647b50ca520ad750fb9918">16c39a4</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.188 / contract 199<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/16c39a49def8fce1bc647b50ca520ad750fb9918">16c39a4</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
@@ -1668,8 +1668,8 @@ through its declared terminal and publishes no outcome.</p>
 <code>Err</code> arms, each with one payload position. <code>Ok</code> requires a fresh named product
 binding and introduces its one duty; <code>Err</code> introduces no owner and MAY discard
 its scalar payload. Each arm MUST settle or transfer its introduced owner before
-continuing or returning. Stored owning results, postfix propagation and matches
-inside active loops are outside this first profile. No implicit copy or cleanup
+continuing or returning. Stored owning results are selected separately by S-RECORD-019. Postfix
+propagation and matches inside active loops remain outside this first profile. No implicit copy or cleanup
 on ordinary error is added.</p>
 <p>The internal result MUST be a private typed Core variant, with the exact product
 in <code>Ok</code> and a word in <code>Err</code>. Both Source outcomes return Core success; Core failure
@@ -1685,6 +1685,35 @@ observations per native carrier at O0/O2. All136 affected Source methods and a
 separate60-method existing outcome/inference cohort pass normal/-O. Five static
 actors and two informed post-implementation route faults remain separate. The <a href="../tests/records/owned-wrappers/result-candidate/core/QUALIFIED.json">Core representation witness</a>
 is a separate prerequisite, not Source admission or a native theorem.</p>
+<p><a id="s-record-019"></a>
+<strong>S-RECORD-019 - Stored private owning results.</strong> A direct factory call selected
+by S-RECORD-018 MAY bind its result into one fresh local:
+<code>pending := make(n,flag,policy,flow);</code>. This binding holds a typed, noncopyable
+carrier whose active Ok arm owns the product and whose Err arm owns no resource.
+The carrier itself MUST be consumed by an exhaustive destructive match before
+ordinary return or scope exit. No alias binding, whole assignment, owning-result
+parameter, postfix propagation or public owner ABI is selected.</p>
+<p>A trap before successful factory publication MUST NOT install carrier cleanup.
+After publication, a trap MUST consume the carrier exactly once. Selecting Ok
+for cleanup invokes the exact product terminal on either terminal outcome;
+selecting Err discards only its scalar word and invokes no resource terminal.
+Generic product/variant drop MUST NOT replace this declared settlement.</p>
+<p><code>match pending</code> consumes its available innermost carrier before entering either
+arm. The old name becomes unavailable. Ok introduces one fresh product duty;
+Err introduces none. Arm guards and later traps MUST use the saved outer failure
+continuation, never the cleanup of the already-consumed carrier. The existing
+per-arm settlement/exhaustiveness and loop restrictions remain in force.</p>
+<p>Both emitters MUST allocate the carrier as its private Core variant before any
+copied-word OutcomeType path. Generated cleanup restores the common word-slot
+shape: eager error scratch is live-zero on both branches; lazy scratch ends
+vacant on both. The selected product scratch is vacant on Err and consumed on
+both terminal exits of Ok. These are compiler obligations, not new Core rules.</p>
+<p>The <a href="../tests/records/owned-wrappers/result-stored/README.md">frozen packet</a>
+retains seven reused backgrounds and two additive pre-match trap contexts.
+Working-tree Source controls and all four eager/lazy inline/shared Core products
+pass. Fixed normal-CLI/Reference/native qualification remains pending. Heap-empty
+alone does not establish native terminal-call counts; checked-Core Err-branch
+structure and wrong-active-arm refusal are separate controls.</p>
 <p><a id="s-record-003"></a>
 <strong>S-RECORD-003 - Irrefutable copyable record bindings.</strong>
 <code>(left,ready) := expression;</code> opens an exact closed copyable record in declaration

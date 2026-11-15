@@ -1,5 +1,19 @@
 # Specification changes
 
+## Draft188, contract199 — stored private owning results
+
+S-RECORD-019 admits one fresh typed factory-result local and destructive named
+match. Conditional trap cleanup finishes an active Ok product, while Err drops
+only its word. Normal match restores the saved outer trap before arm guards.
+All143 affected Source controls pass normal/-O; four development Core products
+admit across inline/shared and eager/lazy modes. The first lazy attempt omitted
+its required temporary-output setting and refused before emission; its receipt
+is preserved separately. Original9contextsfc0255571 are7reused+2additive; informed
+route/structural controls3b0ce3bc9 remain separate. Fixed runtime gate pending;
+Core operations/ABI/source-lock unchanged. Original S018 stored-refusal receipt
+remains historical; its component actor is now an explicit S019 positive.
+
+
 ## Draft187, contract198 — immediately matched private owning results
 
 S-RECORD-018 admits explicit scalar-input private factories returning one product

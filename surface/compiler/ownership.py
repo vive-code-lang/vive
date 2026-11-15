@@ -194,7 +194,8 @@ def check_ownership(checked, *, failure_site=None, entry_observer=None, single_o
                     if not live or live[-1] != owner:
                         error('wrapper construction must transfer its available innermost owner', value)
                     live = live[:-1] + (node.binding,)
-                if (value.kind == 'call' and value.type.root().name in getattr(checked, 'owned_records', {})):
+                if (value.kind == 'call' and (value.type.root().name in getattr(checked, 'owned_records', {}) or
+                        isinstance(value.type.root().name, ResultType) and value.type.root().name in getattr(checked, 'owned_results', {}))):
                     if node.kind != 'bind' or loop_entry is not None:
                         error('wrapper result requires a fresh local outside loops', node)
                     live += (node.binding,)
@@ -223,6 +224,10 @@ def check_ownership(checked, *, failure_site=None, entry_observer=None, single_o
                 value = node.children[0]
                 live = expression(value, live, loop_entry)
                 kind = value.type.root().name
+                if owned_result and value.kind == 'name':
+                    if not live or live[-1] != value.binding:
+                        error('stored owning result is unavailable or still has an inner duty', value)
+                    live = live[:-1]
                 acquire = isinstance(kind, ResultType) and kind.ok in checked.resources
                 transition = isinstance(checked.externals.get(value.value), TransitionCall)
                 variant = (isinstance(checked.externals.get(value.value), VariantCall) if value.kind == 'call'

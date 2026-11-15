@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.187",
+  "edition": "0.1-draft.188",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 198,
+  "contract_revision": 199,
   "core_reviewed_commit": "16c39a49def8fce1bc647b50ca520ad750fb9918",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -639,6 +639,11 @@
         "rule": "S-RECORD-018",
         "status": "finite-private-immediate-owning-result-qualified",
         "cases": "surface/tests/records/owned-wrappers/result-candidate/CASES.json"
+      },
+      "stored_owning_results": {
+        "rule": "S-RECORD-019",
+        "status": "Source-implemented; fixed runtime pending",
+        "cases": "surface/tests/records/owned-wrappers/result-stored/CASES.json"
       }
     },
     {
@@ -6426,6 +6431,17 @@
       "companion_review": "Existing Core typed variants/inject/match/frame outputs suffice; Core source/ABI/review16c39a49d unchanged. Separate handwritten witnessfd3906f33.",
       "limits": "No stored/propagated owning outcomes, owner-input factories, public owner ABI, loops, generic sums, new origin-facts grants, injected allocation refusal or native/performance theorem.",
       "qualification": "surface/tests/records/owned-wrappers/result-candidate/QUALIFIED.json"
+    },
+    "stored_owning_results": {
+      "rule": "S-RECORD-019",
+      "issue": 431,
+      "freeze": "fc0255571",
+      "informed_controls_freeze": "3b0ce3bc9",
+      "cases": "surface/tests/records/owned-wrappers/result-stored/CASES.json",
+      "status": "Source-implemented; fixed runtime pending",
+      "scope": "Fresh direct factory-result binding, typed conditional carrier cleanup and exhaustive destructive named match.",
+      "companion_review": "Existing typed Core variants/match/calls/frame occupancy; source review16c39a49d and ABI unchanged.",
+      "limits": "No copy/assignment/owning-result parameters/propagation/public ABI/lexically loop-nested matches/native terminal counts or theorem. Seven reused backgrounds plus two additive contexts."
     }
   }
 }
