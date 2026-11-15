@@ -30,9 +30,11 @@ the generic Core traversal Plan binding under #75 remains separate.
 Post-join scalar control flow now qualifies at61a25ae6d, and pure scalar setup
 before the terminal scope atf6775c9fb. Both reuse ordinary branch/loop machinery.
 The full2773 run covers the former;26focused checks and native launch-precedence
-cases cover the latter. Next admit closed scalar-payload Result workers from
-the independent10679ebab packet. Keep application errors, worker traps and
-launch refusal separate, with complete vacant multiword output cleanup. Continue
+cases cover the latter. Closed scalar-payload Result workers now qualify at2cc34366f from the independent
+10679ebab packet:16Reference/36native and32focused checks per Python mode.
+Next compose pure Result helpers with existing exact-error propagation. Keep
+application errors, worker traps and launch refusal separate, with complete
+vacant multiword output cleanup. Continue
 remaining S2/S5 work; bounded connectors are not full resource coverage.
 
 ## Compiler scaling follow-ups

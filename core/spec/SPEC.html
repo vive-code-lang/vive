@@ -952,7 +952,9 @@ Application Err0 is a successful Core computation carrying a Source value,
 distinct from unstarted launch Err0. Joined trap cleanup covers all cells; mixed
 scalar/Result workers retain their individual widths. Core operations, native
 runtime and occupancy rules are unchanged.
-Fixed Source/Reference/native qualification at9467424a4 passes; see
+<a href="../../surface/tests/concurrency/result-workers/QUALIFIED.json">Finite Result-worker qualification</a>
+observes the Source tag/payload and actual launch/join boundaries separately.</p>
+<p>Fixed Source/Reference/native qualification at9467424a4 passes; see
 <a href="../../surface/tests/concurrency/scalar-pair/QUALIFIED.json">the finite Source replay</a>. This does not grant general observation handles or a native theorem.</p>
 <p>A synchronous <code>noescape</code> foreign provider is local to its caller. A worker cannot call it, directly or through another procedure. Concurrent foreign calls use the <code>threadsafe</code> or <code>transfer</code> declarations described in VC-013.</p>
 <p>The common graph language implements structured binary forks with checked partitions and join. It does not expose Surface's proposed general observation collections or capture inference. The task/callback models distinguish job custody, observation and terminal results; their named APIs and policies remain separate unless connected to the common machine.</p>

@@ -1128,6 +1128,9 @@ Application Err0 is a successful Core computation carrying a Source value,
 distinct from unstarted launch Err0. Joined trap cleanup covers all cells; mixed
 scalar/Result workers retain their individual widths. Core operations, native
 runtime and occupancy rules are unchanged.
+[Finite Result-worker qualification](../../surface/tests/concurrency/result-workers/QUALIFIED.json)
+observes the Source tag/payload and actual launch/join boundaries separately.
+
 Fixed Source/Reference/native qualification at9467424a4 passes; see
 [the finite Source replay](../../surface/tests/concurrency/scalar-pair/QUALIFIED.json). This does not grant general observation handles or a native theorem.
 

@@ -41,8 +41,11 @@ The native actor distinguishes actual launch refusal from a setup trap while
 refusal is armed: twelve observations make no launch attempt. Six manual
 histories remain distinct from repeated native routes.26 focused Source methods
 pass normal/-O. The full2773 run precedes this setup extension, not a fresh full
-qualification of it. Result-valued workers are independently frozen at10679ebab
-and remain unimplemented.
+qualification of it. Result-valued workers2cc34366f now qualify16Reference/36native observations,
+52command exits0 and32focused Source methods normal/-O. Application Err0/Err1
+remain values, distinct from launch Err0 and joined traps. Mixed-width workers
+have Source/unit/Core admission coverage, not a separate native cohort.
+[Result-worker qualification](tests/concurrency/result-workers/QUALIFIED.json).
 
 Earlier system-Python full2766 at a711 failed25missing-tiktoken errors; virtualenv
 full2766 atc7db failed one procfs ProcessLookupError. Both originals stay failed.
@@ -61,13 +64,13 @@ Test-only f8f7d9efb fixes the vanished-child observer without weakening assertio
 ## Next checkpoint
 
 Publish the cohesive task-control checkpoint and verify its board notice. Next
-admit closed pure scalar-payload Result workers, preserving application Err0 as
-an ordinary value distinct from launch Err0. Review all vacant multiword output
-cells and joined trap cleanup before native qualification. The independent
-[packet](tests/concurrency/result-workers/README.md) is frozen, not delivered.
+compose pure Result worker helpers with existing exact-error propagation.
+Preserve application values, all joined multiword cleanup paths and the distinct
+launch boundary. The next packet reuses the eight original Result-worker oracles
+and adds separately labeled post-model multiword-failure holdouts.
 Continue remaining S2/S5 features; no pause at this checkpoint.
 
-Paired D196/C207; reviewed Core16c39a49d/814paths. Core tools rebuilt incrementally
+Paired D197/C208; reviewed Core16c39a49d/814paths. Core tools rebuilt incrementally
 exit0 earlier this turn. Atlas8791 needs a stable rebuild;8787 is another project.
 Traversal and new task-control native ELF outputs are retired; no Rust outputs.
 Shared active Core cache remains needed for imminent integration checks.

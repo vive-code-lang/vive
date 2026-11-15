@@ -26,3 +26,5 @@ Only pure private scalar inputs and scalar-payload Results are proposed. No
 owners/providers/records/views/hosts, record-bearing outcomes, new spawn, nested
 scope, general task graph, native theorem, token savings or performance claim.
 Existing scalar-worker frozen packets remain unchanged and separately qualified.
+
+Implemented2cc34366f: fixed Source/Core/Reference/native qualification passes16Reference/36native observations and32focused checks per Python mode. See [qualification](QUALIFIED.json) and [status](STATUS.md). Original CASES.json remains the pre-implementation packet. Earlier full2773 precedes this extension.

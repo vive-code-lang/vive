@@ -91,7 +91,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "16c39a49def8fce1bc647b50ca520ad750fb9918",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Closed scalar-payload Result workers with complete checked multiword join cleanup, then remaining S2/S5 integrations.",
+  "next_milestone": "Exact-error propagation inside pure Result worker helpers and complete joined failure-path composition.",
   "milestones": [
     {
       "id": "S0",
@@ -632,10 +632,10 @@
       "core/spec/",
       "docs/spec/"
     ],
-    "status": "Joined scalar control fixed native and full2773 pass; scalar prelude fixed native and26focused checks pass; Result-worker packet frozen/unimplemented.",
+    "status": "Joined scalar control/full2773 pass; scalar setup and Result workers pass their separate fixed native/Source gates.",
     "published_checkpoint": "a711d22df",
     "next_design": "surface/PLAN.md",
-    "next": "Publish task-control checkpoint; implement scalar-payload Result workers with exact joined multiword cleanup, then continue remaining features.",
+    "next": "Compose pure Result helper propagation; keep original/reused/additive histories separate and continue remaining S2/S5 features.",
     "scoped_field_candidate": {
       "freeze": "709c74258",
       "contract": "surface/tests/records/field-scopes/CONTRACT.md",
@@ -906,8 +906,13 @@
     },
     "next_result_workers": {
       "freeze": "10679ebab",
-      "status": "unimplemented",
-      "cases": "surface/tests/concurrency/result-workers/CASES.json"
+      "status": "qualified-bounded-scalar-payload-workers",
+      "cases": "surface/tests/concurrency/result-workers/CASES.json",
+      "implementation": "2cc34366f",
+      "qualification": "surface/tests/concurrency/result-workers/QUALIFIED.json",
+      "Reference": 16,
+      "native": 36,
+      "Source_methods_per_mode": 32
     }
   },
   "history": {

@@ -3651,6 +3651,11 @@ EAGAIN and pthread boundary counters in both call modes. GCC and Clang each
 repeat18Reference/40native observations of the same corpus; see the
 [qualification](../tests/concurrency/scalar-pair/QUALIFIED.json). This is finite evidence, not general task handles, resource concurrency,
 a speedup/token gate or a native theorem.
+The separate [Result-worker qualification](../tests/concurrency/result-workers/QUALIFIED.json)
+passes its eight original application-error/trap histories through both call modes
+and native interfaces. Its native refusal remains separate from Reference; the
+prior full2773 regression predates this extension.
+
 
 
 `scope group { ... }` owns every child created by `spawn group { ... }`. The body determines capture requirements from known uses and callable contracts. Capture inference cannot invent shared mutation or transfer a non-mobile value. Spawn returns `Result[Observation[T], SpawnError]`: success registers the job with its scope and transfers the declared captures; refusal registers no job and retains the captures with the caller. A failed spawn cannot lose custody. A successful observation refers to the job; the scope retains responsibility for the actual work.

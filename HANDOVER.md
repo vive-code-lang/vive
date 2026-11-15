@@ -14,12 +14,14 @@ Scalar setup before terminalscope03111068c qualifiesf6775c9fb:
 for setup/raw-input traps, including armed-refusal precedence. Full2773 precedes
 this extension. Both task gates retired6ELF114688allocated each; no Rust outputs.
 
-Next pure scalar-payload Result workers packet10679ebab is frozen/unimplemented.
-Review vacant multiword results, cleanup on all joined paths and applicationErr0
-versus launchErr0 before admission. Source/parser/effect runtime bounds persist;
-no owners/providers/views/host/general tasks granted. Generic traversal Plan open.
+Scalar-payload Result workers2cc34366f now qualify16Ref36native52commands0,
+32normal-final/-O0. ApplicationErr0 distinct from launchErr0; mixedwidths have
+unit/Core coverage, no separate native cohort. Full2773 predates these extensions.
+Next pure Result helper propagation, retaining8original/reused histories and
+3separate post-model multiword-failure holdouts. No owners/providers/host/nested
+spawn grant; generic traversal Plan remains open.
 
-D196/C207; Core16c/814 reviewed, tools incrementalbuild0; active2GiBcache retained.
+D197/C208; Core16c/814 reviewed, tools incrementalbuild0; active2GiBcache retained.
 Raw scalar-child/traversal releases verified with explicit provenance limits.
 Combined task-control retention pending. Atlas8791 stale;8787 another project.
 Never publish.local/credentials or silently turn finite tests into native proof,

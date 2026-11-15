@@ -8,7 +8,8 @@ Err0 and joined Core traps. Existing procedure emission already provides vacant
 multiword outputs; parallel lowering now restores/drops every occupied cell on
 its five edges, including mixed scalar/Result widths. Independent eight-case
 packet10679ebab precedes admission. Both specs reviewed; Core operations/ABI/
-source lock remain unchanged. Native qualification pending.
+source lock remain unchanged. Fixed2cc34366f qualifies16Reference/36native
+observations;32Source checks pass normal/-O. Earlier full2773 predates this slice.
 
 ## Draft196, contract207 — pure scalar setup before a task scope
 

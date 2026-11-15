@@ -3145,7 +3145,11 @@ fixed-commit Core/Reference/native execution at9467424a4, including real Linux
 EAGAIN and pthread boundary counters in both call modes. GCC and Clang each
 repeat18Reference/40native observations of the same corpus; see the
 <a href="../tests/concurrency/scalar-pair/QUALIFIED.json">qualification</a>. This is finite evidence, not general task handles, resource concurrency,
-a speedup/token gate or a native theorem.</p>
+a speedup/token gate or a native theorem.
+The separate <a href="../tests/concurrency/result-workers/QUALIFIED.json">Result-worker qualification</a>
+passes its eight original application-error/trap histories through both call modes
+and native interfaces. Its native refusal remains separate from Reference; the
+prior full2773 regression predates this extension.</p>
 <p><code>scope group { ... }</code> owns every child created by <code>spawn group { ... }</code>. The body determines capture requirements from known uses and callable contracts. Capture inference cannot invent shared mutation or transfer a non-mobile value. Spawn returns <code>Result[Observation[T], SpawnError]</code>: success registers the job with its scope and transfers the declared captures; refusal registers no job and retains the captures with the caller. A failed spawn cannot lose custody. A successful observation refers to the job; the scope retains responsibility for the actual work.</p>
 <p>Observations may be stored in ordinary collections whose dependencies keep their scope live. A helper's stack does not own the job merely because the helper created an observation. Dropping an observation does not cancel its scope's duty. <code>await observation</code> observes completion under the result policy.</p>
 <p>A linear result needs an explicit join/recovery or an admitted scope-owned terminal policy, including completed-but-unobserved results. Error, early return and cancellation cannot silently lose it. A discardable result has an explicit discard contract. Runtime task limits, spawn refusal and scheduling behavior are capabilities, not implied by lexical syntax.</p>
