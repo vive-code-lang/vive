@@ -86,3 +86,18 @@ python3 scripts/artifacts.py restore mixed-packages --from release
 ```
 
 The [private evidence asset](https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/mixed-packages-20261115.tar.gz) contains raw samples for both hosts, semantic receipts, and the earlier trial that exposed a native frame allocation when scalars used general staged storage. Final lowering holds successful scalar results in word locals. The Xeon packet control also caught a four-byte difference in the bounds test. Expressing the check as `offset <= length && length - offset >= width` gave Clang the same instructions for either body.
+
+## Word subviews and final revision
+
+At `7fc64b0b3`, a Surface caller can lend a word-span slice directly to either implementation. Four cases distinguish a nonempty slice, a valid empty slice, reversed bounds and an end past the backing span. Both Reference and native execution preserved the ordinary constructor on the empty slice and left the output sentinel untouched on invalid bounds. This follow-up also passed 82 existing word-span tests. The preceding full Surface run completed 2,842 tests with 38 skips through `./dev check surface`. [Regression fixture](../../../core/tests/integration/packages/mixed_oracle.py)
+
+Both hosts repeated the nine-trial package and worker studies at this revision. All six packet comparisons and all twelve worker-placement configurations retained the same linked instructions as their respective all-Core controls. Moving the policy still compiled one native object and rechecked one procedure. Times below are medians, Surface / Core. The move column gives Surface → Core / Core → Surface.
+
+| Host | 16 B ns/call | 4,096 B ns/call | Cold check ms | Cold build ms | No-op ms | Body edit ms | Body move ms |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Apple M5 Max | 2.72 / 3.05 | 2.25 / 2.53 | 287 / 277 | 413 / 407 | 239 / 246 | 382 / 368 | 398 / 390 |
+| Xeon 8573C | 12.61 / 12.57 | 12.54 / 12.52 | 155 / 134 | 265 / 250 | 81 / 81 | 230 / 209 | 214 / 242 |
+
+Per-trial samples and the complete semantics transcripts for this revision are in the [follow-up evidence asset](https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/mixed-packages-word-subviews-20261115.tar.gz). The same restore command retrieves both runs.
+
+Shahzad’s separately authored task-worker client froze three expected results before implementation. His Linux run returned `Ok(8)`, `Ok(24)` and `Ok(24)` in both Reference and through the native pointer ABI. Both teams’ work was merged at `d68f3f919`. [Frozen client and independent qualification](../../../surface/tests/package-interop/task-projection/STATUS.md)

@@ -10,3 +10,11 @@
 /raw/xeon-semantics.log
 /raw/xeon-staged-control.json
 # end
+# evidence-2026-11-05/mixed-packages-word-subviews-20261115.tar.gz
+/raw/word-subviews/m5.json
+/raw/word-subviews/xeon.json
+/raw/word-subviews/m5-placement.json
+/raw/word-subviews/xeon-placement.json
+/raw/word-subviews/m5-semantics.log
+/raw/word-subviews/xeon-semantics.log
+# end
