@@ -1,0 +1,47 @@
+module record_field_replace;
+pub domain S = -9..9;
+pub domain Small = -3..3;
+pub domain U = 0..18446744073709551615;
+pub domain Code = 0..3;
+pub domain Count = 0..3;
+pub record Pair { left:S; right:S; }
+pub record State { pair:Pair; raw:U; ready:Bool; }
+pub record Tight { value:Small; ready:Bool; }
+
+pub scalar(value:Pair,amount:S) -> Pair {
+  value.left = value.left+amount;
+  return value;
+}
+pub boolean(value:State) -> State {
+  value.ready = !value.ready;
+  return value;
+}
+pub swap(value:State) -> State {
+  value.pair = Pair(value.pair.right,value.pair.left);
+  return value;
+}
+mutate(value:Pair,amount:S) -> Pair {
+  value.right = value.right+amount;
+  return value;
+}
+pub helper(value:State,amount:S) -> State {
+  saved := value;
+  changed := mutate(value.pair,amount);
+  value.pair = changed;
+  value.pair = Pair(value.pair.right,saved.pair.right);
+  return value;
+}
+pub matched(reply:Result[Pair,Code],amount:S) -> Result[Pair,Code] {
+  match reply {
+    Ok(item) => { item.right = item.right+amount; return Ok(item); }
+    Err(code) => { return Err(code); }
+  }
+}
+pub counted(value:Pair,n:Count) -> Pair {
+  for i in 0..n { value.left = value.left+1; }
+  return value;
+}
+pub intermediate(value:Tight) -> Tight {
+  value.value = (value.value+3)-3;
+  return value;
+}

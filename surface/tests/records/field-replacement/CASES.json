@@ -1,0 +1,30 @@
+{
+  "format":"copyable-record-field-replacement-manual-427-1",
+  "status":"independent-before-implementation-no-target-execution",
+  "source":"source.vive",
+  "domains":{"S":[-9,9],"Small":[-3,3],"U":[0,"18446744073709551615"],"Code":[0,3],"Count":[0,3]},
+  "records":{"Pair":[["left","S"],["right","S"]],"State":[["pair","Pair"],["raw","U"],["ready","Bool"]],"Tight":[["value","Small"],["ready","Bool"]]},
+  "entry_layouts":{
+    "scalar":{"input_words":3,"parameters":[["value",0,2],["amount",2,1]],"result_words":2},
+    "boolean":{"input_words":4,"parameters":[["value",0,4]],"result_words":4},
+    "swap":{"input_words":4,"parameters":[["value",0,4]],"result_words":4},
+    "helper":{"input_words":5,"parameters":[["value",0,4],["amount",4,1]],"result_words":4},
+    "matched":{"input_words":4,"parameters":[["reply",0,3],["amount",3,1]],"result_words":3},
+    "counted":{"input_words":3,"parameters":[["value",0,2],["n",2,1]],"result_words":2},
+    "intermediate":{"input_words":2,"parameters":[["value",0,2]],"result_words":2}
+  },
+  "failure_publication":{"pointer_words_by_width":{"2":[987654321,987654322],"3":[987654321,987654322,987654323],"4":[987654321,987654322,987654323,987654324]},"value_root_words_by_width":{"2":[0,0],"3":[0,0,0],"4":[0,0,0,0]}},
+  "cases":[
+    {"id":"scalar-field-preserves-sibling","entry":"scalar","physical_inputs":["18446744073709551611",4,2],"expected":{"status":"ok","logical":[-3,4],"physical_words":["18446744073709551613",4]},"reason":"Only left changes: -5+2=-3; right4 is untouched."},
+    {"id":"scalar-field-range-trap","entry":"scalar","physical_inputs":[9,4,1],"expected":{"status":"trap","logical":null,"physical_words":[]},"reason":"The checked RHS9+1 violates S before the destination slice is written or any result publishes."},
+    {"id":"bool-field-preserves-other-leaves","entry":"boolean","physical_inputs":["18446744073709551611",2,"18446744073709551615",0],"expected":{"status":"ok","logical":[-5,2,"18446744073709551615",true],"physical_words":["18446744073709551611",2,"18446744073709551615",1]},"reason":"Only ready toggles false to true; nested Pair and full unsigned raw remain unchanged."},
+    {"id":"subrecord-swap-stages-complete-rhs","entry":"swap","physical_inputs":["18446744073709551609",2,"18446744073709551615",1],"expected":{"status":"ok","logical":[2,-7,"18446744073709551615",true],"physical_words":[2,"18446744073709551609","18446744073709551615",1]},"reason":"Both old Pair fields must be read before either destination leaf changes. Writing left2 early must not make the later right read2 instead of old-7."},
+    {"id":"helper-parameter-and-parent-snapshots","entry":"helper","physical_inputs":["18446744073709551611",2,"18446744073709551615",1,3],"expected":{"status":"ok","logical":[5,2,"18446744073709551615",true],"physical_words":[5,2,"18446744073709551615",1]},"reason":"Private mutate changes its copied Pair.right2 to5. After installing that Pair, saved parent still has right2. Final Pair5/2 distinguishes changed data from the independent saved snapshot."},
+    {"id":"matched-record-payload-field-update","entry":"matched","physical_inputs":[0,"18446744073709551613",2,3],"expected":{"status":"ok","logical":{"tag":"Ok","payloads":[[-3,5]]},"physical_words":[0,"18446744073709551613",5]},"reason":"The matched Pair snapshot keeps left-3 and updates right2+3=5; existing Result tag0 precedes the two record leaves."},
+    {"id":"unselected-error-skips-field-update","entry":"matched","physical_inputs":[1,0,0,8],"expected":{"status":"ok","logical":{"tag":"Err","payloads":[0]},"physical_words":[1,0,0]},"reason":"Err0 remains ordinary; the Ok field-update arm is not run. Amount8 is a valid S input and the final Result padding word is0."},
+    {"id":"zero-trip-field-update-skipped","entry":"counted","physical_inputs":["18446744073709551609",2,0],"expected":{"status":"ok","logical":[-7,2],"physical_words":["18446744073709551609",2]},"reason":"No body executes; both record leaves retain their input values."},
+    {"id":"two-lap-field-update","entry":"counted","physical_inputs":["18446744073709551611",4,2],"expected":{"status":"ok","logical":[-3,4],"physical_words":["18446744073709551613",4]},"reason":"Two left-only increments give-5,-4,-3 while right4 is unchanged."},
+    {"id":"field-rhs-intermediate-before-cancellation","entry":"intermediate","physical_inputs":[1,1],"expected":{"status":"trap","logical":null,"physical_words":[]},"reason":"Small1+3 produces out-of-domain4 before subtraction could restore1. Ordinary intermediate failure must precede the field store."}
+  ],
+  "scope":"Ten new literal histories; no compiler/model numerical oracle, standalone compound JSON, heap reference or new resource authority. State flattening is pair.left,pair.right,raw,ready."
+}
