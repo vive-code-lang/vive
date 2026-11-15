@@ -1,3 +1,5 @@
 # Planar swscale bands
 
+From the repository root, run `./benchmarks/bench check swscale-planar-yuv420-rgb0` to check this workload or `./benchmarks/bench run swscale-planar-yuv420-rgb0` to time it. Maintained shapes: `swscale-planar-yuv420-rgb0`. Additional catalog shapes are selectable by explicit name; use `./benchmarks/bench list '*'` to find them.
+
 Each 16×12 frame uses portable Rec.601 limited-range arithmetic. The forward row converts YUV420P to RGB0 through the integer lookup path. The inverse row reads BGR24 and produces all three YUV420P planes through FFmpeg's unscaled two-by-two chroma average. The adapter borrows disjoint windows from one contiguous planar buffer. The four native arms receive the same bytes and write all active output directly into caller storage. The stock golden came from the original FFmpeg AVFrame caller. [Forward source](../../../../../../ports/ffmpeg/swscale/planar.vive) · [Inverse source](../../../../../../ports/ffmpeg/swscale/planar_inverse.vive) · [Full-frame study](../../../../../../ports/ffmpeg/swscale/planar.md) · [Oracle and replay](../video_swscale_common/README.md)

@@ -1,5 +1,7 @@
 # Registered Matroska packet costs
 
+From the repository root, run `./benchmarks/bench check mkv-packet-fifo` to check this workload or `./benchmarks/bench run mkv-packet-fifo` to time it. Maintained shapes: `mkv-packet-fifo`.
+
 These cases replay bounded operations from the FFmpeg 8.1.1 Matroska demuxer experiments. The archive sources and literal packet tapes travel with the benchmark. A fresh clone can run them without the historical review refs or an FFmpeg installation.
 
 | Cases | Operation and controls | Historical experiment |

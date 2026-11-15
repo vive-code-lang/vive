@@ -1,5 +1,7 @@
 # Wrapped word deque phases
 
+From the repository root, run `./benchmarks/bench check wrap-words-phase-fill` to check this workload or `./benchmarks/bench run wrap-words-phase-fill` to time it. Additional catalog shapes are selectable by explicit name; use `./benchmarks/bench list '*'` to find them.
+
 Use these four opt-in shapes to decide whether to work on insertion, steady-state rotation, full-ring growth or removal. Each call runs the same 256-word head-quarter history as [the complete lifecycle](../std_queue_wrap_words/case.toml). It checks the same final order digest. Only the selected interval contributes to the sample.
 
 | Shape | Timed work |

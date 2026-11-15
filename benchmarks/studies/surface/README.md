@@ -1,5 +1,7 @@
 # Surface performance studies
 
+This guide includes retained study recipes. Run `./benchmarks/bench study` for the current maintained selectors. For an older selector, search `./benchmarks/bench coverage QUERY --details` and use the direct driver or the [frozen benchmark checkout](../../HISTORY.md). Historical commands and results below describe their original study boundaries.
+
 Use `./benchmarks/bench run surface-av1-header` for a native comparison. The runner lowers the original Surface client once and passes the same Core to both compiler revisions. All four arms check all 4,381 historical AV1 headers before timing calls through the same pointer ABI. The C++ and Rust implementations also run the original host-alias controls in `surface-av1`.
 
 Use `./benchmarks/bench study ID` for compiler, artifact and authoring measurements. The [coverage registry](../../coverage/surface.json) links each ID to its original workload and evidence. The underlying receiver prints JSON and can retain its intermediate inputs and outputs.

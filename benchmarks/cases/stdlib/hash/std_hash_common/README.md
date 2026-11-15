@@ -1,5 +1,7 @@
 # Hash collection histories
 
+From the repository root, run `./benchmarks/bench check hash-set-owned-grow-4096` to check this workload or `./benchmarks/bench run hash-set-owned-grow-4096` to time it. Maintained shapes: `hash-set-owned-grow-4096`, `hash-set-owned-reserved-4096`, `hash-map-iter-owners-consume-sparse`, `hash-map-owned-grow`. Additional catalog shapes are selectable by explicit name; use `./benchmarks/bench list '*'` to find them.
+
 Each native case runs the same checked Core entry and a matched C++ and Rust control. A lifecycle includes construction, queries or edits, observations and destruction. Cases with `clear_interval` as their unit measure the interval between the original clear markers. Their empty-bracket cases measure the cost of reading the clock. [Original interval protocol](../../../../../core/bench/hash-storage/region/README.md)
 
 The scalar driver checks the status and digest of every input before timing the final input. A mismatch reports the argument tuple and both observations. Mutable map cases check every output word, visit count and buffer boundary, including a short-output refusal. Power-of-two permutation cases retain the original mask and odd multiplier. Most timed tables contain 128 or 256 entries. Selected cases retain 4,096 entries, 256 full collisions or 32,768 reserved empty slots.

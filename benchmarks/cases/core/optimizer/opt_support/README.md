@@ -1,5 +1,7 @@
 # Core optimizer microbenchmarks
 
+From the repository root, run `./benchmarks/bench check opt-checked-byte-add-full` to check this workload or `./benchmarks/bench run opt-checked-byte-add-full` to time it. Maintained shapes: `opt-checked-byte-add-full`, `opt-checked-byte-add-middle`, `opt-byte-range-sum`, `crc32-short`, `crc32-blockstore-frame`. Additional catalog shapes are selectable by explicit name; use `./benchmarks/bench list '*'` to find them.
+
 Run from the repository root. `./benchmarks/bench list` prints case names, units and the operation each case models. Check one case or run a group with a shell-quoted pattern.
 
 ```sh

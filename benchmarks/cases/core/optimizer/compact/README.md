@@ -1,5 +1,7 @@
 # Owned-buffer run compaction
 
+From the repository root, run `./benchmarks/bench check compact-mixed` to check this workload or `./benchmarks/bench run compact-mixed` to time it. Maintained shapes: `compact-mixed`. Additional catalog shapes are selectable by explicit name; use `./benchmarks/bench list '*'` to find them.
+
 These cases model a caller handing an immutable word buffer to a kernel that needs writable storage. Each call allocates a private buffer, copies the count header and all 4,096 payload words, collapses adjacent equal words, and folds the survivors backwards into a 64-bit digest before freeing the copy. Equal values separated by another value survive. The cases reuse the original Core program, the C++ `std::unique` control and the Rust `Vec::dedup` control. [Original holdout and controls](../../../../../core/bench/optimizer/holdout/README.md)
 
 `compact-mixed` draws run lengths from 1–7 and `compact-long` from 1–127, truncating the last run at 4,096 words. The paired runner supplies the seed for each block. Given the same seed, the original SplitMix64 generator and this workload produce identical input words. Input construction and an independent backwards scan of the input run outside the timer. Time per payload word includes allocation, copying, compaction, the reverse digest and release. [Original generator](../../../../../core/bench/optimizer/holdout/driver.c) · [Historical paired measurements](../../../../../core/bench/optimizer/holdout/compact-linux.tsv)
