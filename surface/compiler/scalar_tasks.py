@@ -151,7 +151,7 @@ def validate(checked):
                 any(not _task_value(checked, value.type.root().name) for value in fn.bindings)):
             fail('S_UNSUPPORTED', 'task worker closure requires effect-free private scalar Source helpers', fn.token)
         for item in nodes(fn.body):
-            if item.kind not in _SCALAR_NODES | {'result', 'match', 'arm'}:
+            if item.kind not in _SCALAR_NODES | {'result', 'match', 'arm', 'propagate'}:
                 fail('S_UNSUPPORTED', 'task worker contains a non-scalar or effectful operation', item.token)
             if item.kind == 'call':
                 if item.value not in checked.functions:

@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.197 / contract 208.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.198 / contract 209.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -3613,6 +3613,11 @@ owning alternatives remain excluded. Application Ok/Err is an ordinary worker
 value: even Err0 does not mean launch refusal or Core trap. After await, exact
 Result locals and exhaustive matching MAY select parent policy. Pure transitive
 helpers may carry these copyable scalar Results under their existing contracts.
+Inside these pure worker/helper bodies, existing postfix `?` MAY forward an
+application error only when its nominal error contract exactly matches the
+worker/helper return contract. It returns an ordinary initialized Result; it
+does not become a Core trap or cancel the other computation. This adds no
+propagation in the task-parent setup or post-await tail.
 Named scalar/literal actuals only are admitted. Purity is checked transitively;
 providers, owners, views, host values, effectful declarations, nested spawning,
 observation storage/escape/repeated await and loops around the scope are excluded.

@@ -1,5 +1,14 @@
 # Specification changes
 
+## Draft198, contract209 — exact-error propagation in pure workers
+
+S-TASK-001 admits existing postfix? inside closed pure Result worker/helper
+bodies. Exact nominal error matching remains required. Application forwarding
+is ordinary Result transport, independent from worker traps and launch refusal;
+parent setup/tail propagation stays excluded. Packet e723c9f1c reuses eight
+original histories and adds three labeled post-model join holdouts. No new Core
+operation/ABI/source-review change; native qualification pending.
+
 ## Draft197, contract208 — scalar-payload Result workers
 
 S-TASK-001 allows closed pure Result workers and ordinary post-join matching.
