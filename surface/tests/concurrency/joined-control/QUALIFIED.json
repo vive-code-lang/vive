@@ -1,0 +1,238 @@
+{
+  "schema": "surface-postjoin-scalar-control-qualified-1",
+  "status": "passed-finite-fixed-revision-qualification",
+  "producing_revision": "61a25ae6dfc8ebd1409a494bca1980ff239a84d2",
+  "implementation_revision": "46b1b55f7",
+  "fixture_freeze": "958ffc817e4152fe90c376483846c0137910cd47",
+  "Core_tree": "c5d2c5982e99b1dd3a62b74abb162ed0dd3d9c85",
+  "receiver": "surface/tests/concurrency/joined-control/check.py",
+  "receipts": {
+    "directory": "/tmp/vive-joined-control-qualified-20261115",
+    "report_sha256": "16e213bdaeb485028caa79375bcb671b52e245cee654e81a3e0e8e3beb5451e9",
+    "runner_exit": 0,
+    "supervisor_exit": 0,
+    "commands": 52,
+    "command_exits": {
+      "0": 52
+    }
+  },
+  "cohorts": {
+    "new_postjoin_contexts": 8,
+    "call_modes": [
+      "inline",
+      "shared"
+    ],
+    "Reference": 16,
+    "native": 36,
+    "native_ordinary": 32,
+    "separate_native_only_EAGAIN": 4,
+    "native_ABIs": [
+      "pointer",
+      "generated-value-root-SDK"
+    ],
+    "native_optimization": "O2",
+    "classification": "Same eight literal contexts repeated across modes/interfaces; arithmetic and one-child launch policy reused, not36 independent histories."
+  },
+  "ordinary_expected": [
+    {
+      "id": "asymmetric-less-branch",
+      "inputs": [
+        0,
+        2,
+        4,
+        0,
+        0
+      ],
+      "ok": true,
+      "words": [
+        0,
+        19
+      ]
+    },
+    {
+      "id": "asymmetric-other-branch",
+      "inputs": [
+        2,
+        0,
+        3,
+        0,
+        0
+      ],
+      "ok": true,
+      "words": [
+        0,
+        13
+      ]
+    },
+    {
+      "id": "count-zero-skips-body",
+      "inputs": [
+        1,
+        1,
+        1,
+        1,
+        0
+      ],
+      "ok": true,
+      "words": [
+        0,
+        5
+      ]
+    },
+    {
+      "id": "count-continue-and-early-break",
+      "inputs": [
+        1,
+        1,
+        5,
+        1,
+        7
+      ],
+      "ok": true,
+      "words": [
+        0,
+        26
+      ]
+    },
+    {
+      "id": "while-zero-skips-body",
+      "inputs": [
+        1,
+        1,
+        1,
+        2,
+        0
+      ],
+      "ok": true,
+      "words": [
+        0,
+        5
+      ]
+    },
+    {
+      "id": "while-continue-preserves-current-total",
+      "inputs": [
+        1,
+        1,
+        1,
+        2,
+        3
+      ],
+      "ok": true,
+      "words": [
+        0,
+        9
+      ]
+    },
+    {
+      "id": "postjoin-early-return-inside-while",
+      "inputs": [
+        1,
+        1,
+        5,
+        2,
+        7
+      ],
+      "ok": true,
+      "words": [
+        0,
+        22
+      ]
+    },
+    {
+      "id": "postjoin-guard-trap-no-publication",
+      "inputs": [
+        1,
+        1,
+        1,
+        3,
+        0
+      ],
+      "ok": false,
+      "words": []
+    }
+  ],
+  "native_actor": {
+    "fields": [
+      "attempts",
+      "starts",
+      "enters",
+      "returns",
+      "joins",
+      "create_status"
+    ],
+    "ordinary": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      0
+    ],
+    "EAGAIN": [
+      1,
+      0,
+      0,
+      0,
+      0,
+      11
+    ],
+    "boundary": "Actual Linux pthread boundary observations; independent foreground calls and Source tail execution counts not measured.",
+    "Reference_refusal_injection": false,
+    "serial_fallback": false
+  },
+  "failure_publication": {
+    "pointer_words": [
+      987654321,
+      987654322
+    ],
+    "value_root_words": [
+      0,
+      0
+    ]
+  },
+  "Source_checks": {
+    "methods_per_Python_mode": 20,
+    "normal_exit": 0,
+    "optimized_exit": 0,
+    "authority": "Root focused Source receipts; separate from runtime observation counts"
+  },
+  "optional_continue_selector_fault": {
+    "status": "UNRUN",
+    "claim": "No Source/Core admission or runtime fault discrimination claimed."
+  },
+  "full_Source": {
+    "status": "pending",
+    "revision": "61a25ae6dfc8ebd1409a494bca1980ff239a84d2",
+    "claim": "Stable full-suite run is separate; this summary does not claim its exit or pass."
+  },
+  "provenance": {
+    "build_association": "UNKNOWN prebuilt Core executable association; no receiver rebuild/repair",
+    "receiver_builds": 0,
+    "compiled_Lean_project_modules": 162,
+    "closing_source_tool_Lean_byte_guards": "passed by receiver",
+    "Core_tool_sha256": {
+      "vive": "b9ae0211b44b4a5d982e33420acc2d48bc9ddfba63a4ca7958334072b9b718c7",
+      "nativeC": "5bac6cbe41196b0fc08b9cf9977b0d652e4688182e5c62fa508e7b5e037c0c32",
+      "declarations": "14df5ba1829a412d48baf45bdef63bc9fbacb71a20a16004839ffe122ddc32a4"
+    }
+  },
+  "cleanup": {
+    "owned_ELF_retired": 6,
+    "logical_bytes": 98560,
+    "allocated_bytes": 114688,
+    "all_retired_paths_absent": true,
+    "owned_Rust_outputs": 0,
+    "inventory": "Exact retired paths/modes/bytes/allocated bytes/hashes preserved in raw report; headers/manifests/source receipts retained."
+  },
+  "retention": {
+    "status": "pending",
+    "claim": "Scratch receipts are local; no release asset/restore verification is claimed yet."
+  },
+  "limits": [
+    "Post-join scalar branches/count/while/break/continue/early returns only; original one-child/foreground/immediate-await prefix and spawn authority remain unchanged.",
+    "No observations after await, new spawning, owner/provider/view/host captures or general task-handle/resource concurrency grant.",
+    "Reference held0 and status words do not prove native thread events; Linux actor separately observes only its named pthread boundary.",
+    "Join/cancellation-disable abort paths remain outside ordinary modeled refusal; no progress/termination, speedup, token or native-refinement theorem claim."
+  ]
+}
