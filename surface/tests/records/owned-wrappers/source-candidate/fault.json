@@ -1,0 +1,7 @@
+{
+  "schema":"owned-source-informed-core-fault-1",
+  "chronology":"Postimplementation informed translator fault, specified before this receiver executes; not an original Source history",
+  "old":"pack box child s0 s1", "new":"pack box child s1 s0",
+  "oracle":"All four unchanged Source histories frozen41527984b; require actual Core admission and equal public Core declaration projection",
+  "forecast":"At least the first row must differ: swapped Meta3/Bool1 becomes Meta1/Bool3, so unpack Bool validation should fail with extracted-child cleanup. No target-derived replacement expectations."
+}
