@@ -6,7 +6,10 @@ Correct Core VC-008 to match Native/Instructions.lean: the right worker runs on
 the pthread and the left in the caller. Both finish before outcome selection.
 Source VC-008 already leaves placement to the target, so its semantics and all
 shared admission contracts remain unchanged. No compiler, ABI, source-lock or
-contract revision changes. Source two-spawn lowering must preserve two fallible
+contract revision changes. Correct both VC-008 target descriptions: repeated
+Source scalar names/literals need distinct physical snapshots; parallel allDiff
+also applies within an arm and readonly certification does not waive it. Source
+two-spawn lowering must preserve two fallible
 launch gates; one Core dispatch is only a one-child/foreground pair.
 
 ## Draft192, contract203 — bounded copyable owner metadata
