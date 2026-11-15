@@ -1,0 +1,361 @@
+{
+  "schema": "owned-wrapper-returns-linux-retained/1",
+  "issue": 431,
+  "status": "passed-bounded-direct-private-wrapper-returns",
+  "scope": "Same-module private helpers transfer one wrapper as a direct result into a fresh caller binding. Public root remains scalar Result; no owning outcome/public wrapper ABI.",
+  "artifact_conventions": "docs/artifacts/README.md",
+  "producing_revision": "5617725a083b7209e405ff4e7945fe152628cbb7",
+  "Source_implementation": "a0d020eeb",
+  "owner_snapshot_revision": "83436a950",
+  "qualification": "surface/tests/records/owned-wrappers/returns/QUALIFIED.json",
+  "fixture_freeze": "d34f3157c",
+  "replay": "surface/tests/records/owned-wrappers/returns/check.py",
+  "fixtures": "surface/tests/records/owned-wrappers/returns/CASES.json",
+  "return_contexts": {
+    "classification": "Six frozen return-composition contexts:five function-entry cases plus one carried constructor-before-entry discriminator. Prior client literal arithmetic/provider reasoning reused; not six new provider semantics or independent numeric histories.",
+    "runner_exit": 0,
+    "supervisor_exit": 0,
+    "commands": 48,
+    "command_exits": {
+      "0": 42,
+      "1": 2,
+      "2": 4
+    },
+    "Reference": 12,
+    "pointer_native": 24,
+    "generated_value_root_native": 24,
+    "static_actors": 4,
+    "informed_fault_Reference": 12,
+    "informed_fault_pointer": 12,
+    "call_modes": [
+      "inline",
+      "shared"
+    ],
+    "original_C_optimizations": [
+      "O0",
+      "O2"
+    ],
+    "fault_optimization": "O2",
+    "source_guards": 301,
+    "tool_guards": 7,
+    "compiled_project_Lean_import_guards": 162,
+    "retired_ELF": 10,
+    "retired_logical_bytes": 176432,
+    "retired_allocated_bytes": 184320
+  },
+  "cases": [
+    {
+      "id": "rebuilt-forward-chain-keeps-snapshots",
+      "inputs": [
+        3,
+        1,
+        0,
+        0
+      ],
+      "native_ok": true,
+      "words": [
+        0,
+        10
+      ]
+    },
+    {
+      "id": "returned-false-metadata",
+      "inputs": [
+        3,
+        0,
+        0,
+        0
+      ],
+      "native_ok": true,
+      "words": [
+        0,
+        7
+      ]
+    },
+    {
+      "id": "returned-empty-owner-ordinary-err0",
+      "inputs": [
+        3,
+        1,
+        1,
+        0
+      ],
+      "native_ok": true,
+      "words": [
+        1,
+        0
+      ]
+    },
+    {
+      "id": "trap-before-first-return",
+      "inputs": [
+        3,
+        1,
+        0,
+        1
+      ],
+      "native_ok": false,
+      "words": []
+    },
+    {
+      "id": "trap-after-unpack-before-repack",
+      "inputs": [
+        3,
+        1,
+        0,
+        2
+      ],
+      "native_ok": false,
+      "words": []
+    },
+    {
+      "id": "caller-constructor-trap-before-entry",
+      "inputs": [
+        18,
+        1,
+        0,
+        0
+      ],
+      "native_ok": false,
+      "words": []
+    }
+  ],
+  "return_semantics": {
+    "chain": "rebuild destructively unpacks/reconstructs; forward returns its owned call result; caller consumes a fresh binding. Old argument names remain consumed.",
+    "ordinary_Err0": "Empty owner survives direct returns; final consume publishes outer true[1,0] after explicit release.",
+    "traps": "Guard before first return, guard after unpack before repack, and caller constructor guard before entry remain distinct.",
+    "failure_publication": {
+      "pointer_words": [
+        987654321,
+        987654322
+      ],
+      "value_root_words": [
+        0,
+        0
+      ]
+    },
+    "public_API": {
+      "run": {
+        "parameters": [
+          [
+            "n",
+            "Wide"
+          ],
+          [
+            "flag",
+            "Bool"
+          ],
+          [
+            "empty",
+            "Bool"
+          ],
+          [
+            "flow",
+            "Flow"
+          ]
+        ],
+        "result": {
+          "Result": [
+            "Wide",
+            "Code"
+          ]
+        }
+      }
+    },
+    "API_fingerprint": "dd175ba8fd6f0b26c9713914b59df8b2f095c57c5a49953aa6840ab1ba16fab3"
+  },
+  "static_controls": [
+    {
+      "id": "use-original-after-returning-call",
+      "exit": 2,
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "ordinary-copy-remains-refused",
+      "exit": 2,
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "public-wrapper-result",
+      "exit": 2,
+      "diagnostic": "S_VISIBILITY"
+    },
+    {
+      "id": "wrong-return-nominal",
+      "exit": 2,
+      "diagnostic": "S_TYPE"
+    }
+  ],
+  "informed_fault": {
+    "recipe": "Inherited separately informed generated-Core metadata word swap frozenf4d13eec2",
+    "actors": 1,
+    "products": 2,
+    "same_Core_API": true,
+    "Reference": 12,
+    "pointer_native": 12,
+    "actual_Reference": "All six rows false[] in each call mode; all Reference held0.",
+    "native_false_words": [
+      987654321,
+      987654322
+    ],
+    "native_consumer_exits": [
+      1,
+      1
+    ],
+    "classification": "Unchanged six return-context oracles reject each fault product. No additional original histories or value-root fault product."
+  },
+  "reused_take_compatibility": {
+    "classification": "Prior six TAKE clients requalified at the same revision, including carried constructor discriminator. Explicitly reused, not new histories.",
+    "runner_exit": 0,
+    "supervisor_exit": 0,
+    "commands": 48,
+    "command_exits": {
+      "0": 42,
+      "1": 2,
+      "2": 4
+    },
+    "Reference": 12,
+    "pointer_native": 24,
+    "generated_value_root_native": 24,
+    "static_actors": 4,
+    "informed_fault_Reference": 12,
+    "informed_fault_pointer": 12,
+    "call_modes": [
+      "inline",
+      "shared"
+    ],
+    "original_C_optimizations": [
+      "O0",
+      "O2"
+    ],
+    "fault_optimization": "O2",
+    "source_guards": 301,
+    "tool_guards": 7,
+    "compiled_project_Lean_import_guards": 162,
+    "retired_ELF": 10,
+    "retired_logical_bytes": 176304,
+    "retired_allocated_bytes": 180224
+  },
+  "reused_take_API_fingerprint": "3039eec026cd96d5ace2fd39a7267a2b1f798897937264de12c8925d00fde729",
+  "Source_development_chronology": {
+    "development": {
+      "scope": "Working-tree using saved actual provider projection, not fresh Git/native qualification",
+      "Core_checks": 2,
+      "Reference": 12,
+      "command_exits": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "initial_affected": {
+      "methods_per_mode": 66,
+      "normal_exit": 1,
+      "optimized_exit": 1,
+      "actual": "S_RESOURCE",
+      "old_expected": "S_UNSUPPORTED",
+      "interpretation": "Direct private result admission makes an old blanket diagnostic expectation obsolete; the old malformed negative remains refused. Original/adopted test sources and failure logs retained."
+    },
+    "corrected_affected": {
+      "methods_per_mode": 67,
+      "normal_exit": 0,
+      "optimized_exit": 0
+    },
+    "final_early_checks": {
+      "methods_per_mode": 68,
+      "normal_exit": 0,
+      "optimized_exit": 0
+    },
+    "repeated_optimized77": "Retained repeat, not additional coverage.",
+    "stable_Source": {
+      "revision": "5617725a083b7209e405ff4e7945fe152628cbb7",
+      "methods_per_mode": 103,
+      "normal_exit": 0,
+      "optimized_exit": 0,
+      "scope": "Affected Source-only synthetic-provider controls; exact test modules pinned."
+    },
+    "full_Source": "No new full-suite run for this slice. Earlier2082-method f4d checkpoint remains separate in owned-wrapper-source-linux."
+  },
+  "build_association": {
+    "original_group": "owned-product-core-linux",
+    "original_receipt": "linked-original-build/context.json",
+    "original_local_incremental_revision": "181f3e9e3578aaaef94e637c5d774ed092155d60",
+    "new_Core_builds": 0,
+    "worker_hash_matches_per_cohort": [
+      "vive",
+      "nativeC",
+      "declarations"
+    ],
+    "raw_returns_build_label": "UNKNOWN prebuilt executable association; no receiver build/repair",
+    "raw_compatibility_build_label": "UNKNOWN prebuilt executable association; no receiver build/repair",
+    "exact_Core_changed_path_inventory": "PROVENANCE.json:build_association.Core_changes_since_build",
+    "changed_paths": 52,
+    "allowed_boundary": "Exact enumerated Markdown/spec HTML plus three informed integration-adoption files; other implementation/runtime changes rejected.",
+    "interpretation": "Actual three worker hashes match original incremental build. Exact intervening Core paths are Markdown/spec HTML plus the three informed integration-adoption files; no other implementation/runtime sources changed. Raw UNKNOWN labels preserved."
+  },
+  "retention_preflight": {
+    "initial_inspector_exit": 1,
+    "cause": "Old five-path build association expectation omitted newly merged Core Markdown documentation.",
+    "correction": "Retain actual exact path list; allow only Markdown, paired spec HTML, and three known informed integration-adoption files. Three actual worker hashes still match original build; no target rerun."
+  },
+  "source_packaging": {
+    "archive": "source-snapshot.tar.gz",
+    "unique_reconstructed_producing_Git_sources": 278,
+    "unique_Git_source_bytes": 2122455,
+    "returns_Git_sources": 274,
+    "returns_generated_guarded_inputs": 27,
+    "compatibility_Git_sources": 274,
+    "compatibility_generated_guarded_inputs": 27,
+    "pinned_supplemental_files": 24,
+    "classification": "Exact shared Git source stored once and checked against both reports, not during-run captures. Generated products retain separate cohort paths. No compiled imports/executables/cache."
+  },
+  "raw_gaps": [
+    "No during-run source-copy directories:278 exact Git sources reconstructed and compared with saved report hashes;54 generated guarded inputs survive in separate cohort directories.",
+    "Early development and source-checker logs lack independent revision/source/tool guards; preserve as working-tree/source receipts, not Git-attested native qualification."
+  ],
+  "cleanup": {
+    "retired_ELF": 20,
+    "retired_logical_bytes": 352736,
+    "retired_allocated_bytes": 364544,
+    "owned_Rust_outputs": 0,
+    "retention_builds": 0,
+    "target_reruns": 0,
+    "original_raw_retained": true,
+    "shared_Core_cache_untouched": true
+  },
+  "limits": [
+    "Six return contexts reuse arithmetic/provider reasoning; six take compatibility clients are explicitly reused.",
+    "Direct private results only; no Result[Wrapper,E], sums, public wrapper results, edit/view, implicit assignment moves or imported-wrapper grant.",
+    "Vector terminal success only; finalizer-error precedence remains a separate qualification.",
+    "Reference held0 is not exact logical-owner identity, terminal-event or allocation/native-free instrumentation.",
+    "No new full-suite, whole-agent cost, timing/performance, deployment or theorem claim."
+  ],
+  "retention": {
+    "group": "owned-wrapper-returns-linux",
+    "tag": "evidence-2026-11-05",
+    "asset": "owned-wrapper-returns-linux-20261115.tar.gz",
+    "release_url": "https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/owned-wrapper-returns-linux-20261115.tar.gz",
+    "inventory": "docs/artifacts/inventories/owned-wrapper-returns-linux.json",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/owned-wrapper-returns-linux-20261115",
+    "files": 124,
+    "bytes": 2190335,
+    "compressed_bytes": 850557,
+    "sha256": "e58e83efce92ea400fc8ea36c78e96e80ff78669b4fd86fec41bee878ed1fbc6",
+    "restore_command": "python3 scripts/artifacts.py restore owned-wrapper-returns-linux --from release",
+    "saved_reader_command": "python3 -O RESTORED_ROOT/review_saved.py RESTORED_ROOT VIVE_GIT_ROOT",
+    "verification_exits": {
+      "private_repository_check": 0,
+      "unused_asset_check": 0,
+      "upload": 0,
+      "fresh_download": 0,
+      "download_inventory": 0,
+      "standard_isolated_restore": 0,
+      "restored_inventory": 0,
+      "final_original_saved_inspection": 0,
+      "restored_optimized_saved_inspection": 0,
+      "standard_inventory": 0
+    },
+    "prior_catalog_groups_preserved": 210
+  }
+}
