@@ -1,0 +1,151 @@
+{
+  "schema": "owned-result-core-linux-retained/1",
+  "issue": 431,
+  "status": "passed-bounded-handwritten-Core-prerequisite",
+  "scope": "Core-only owning-variant representation witness. Not Source owning-Result admission or extra Source candidate histories.",
+  "artifact_conventions": "docs/artifacts/README.md",
+  "producing_revision": "fd3906f33bbabee5f7d2205b465e0ced09d78f71",
+  "fixture_freeze": "63000f137",
+  "owner_snapshot_revision": "b7413cff6",
+  "qualification": "surface/tests/records/owned-wrappers/result-candidate/core/QUALIFIED.json",
+  "fixture": "surface/tests/records/owned-wrappers/result-candidate/core/CASES.json",
+  "representation": {
+    "product": "private nonforgettable Bundle(child:buffer<word>,stamp:word,ready:word)",
+    "variant": "private FactoryReply = Ok(Bundle) | Err(word)",
+    "Source_outcome_model": "Both variants return Core ok; public scalar consumer publishes [0,10] or ordinary error[1,0].",
+    "trap_model": "Explicitly finished wrapper then Core err with variant result vacant; false has no Reference words, unchanged pointer sentinels and zero value-root payload. This is handwritten cleanup, not Source automatic cleanup or VM exception.",
+    "public_ABI": "One policy word input/two scalar tag-value outputs only; no public owning payload ABI."
+  },
+  "receipts": {
+    "handwritten_Core_contexts": 3,
+    "Reference": 3,
+    "pointer_native": 6,
+    "generated_value_root_native": 6,
+    "C_optimizations": [
+      "O0",
+      "O2"
+    ],
+    "cases": [
+      {
+        "id": "owned-ok-payload",
+        "inputs": [
+          0
+        ],
+        "ok": true,
+        "words": [
+          0,
+          10
+        ]
+      },
+      {
+        "id": "pre-acquisition-source-error-zero",
+        "inputs": [
+          1
+        ],
+        "ok": true,
+        "words": [
+          1,
+          0
+        ]
+      },
+      {
+        "id": "cleaned-core-failure-no-variant-output",
+        "inputs": [
+          2
+        ],
+        "ok": false,
+        "words": []
+      }
+    ],
+    "commands": 15,
+    "command_exits": {
+      "0": 14,
+      "1": 1
+    },
+    "runner_exit": 0,
+    "supervisor_exit": 0,
+    "admission": "checked25procedures",
+    "earlier_owner_check": "Earlier25-procedure check is context only, not additive.",
+    "static_refusal": {
+      "actors": 1,
+      "exit": 1,
+      "exact_reason": "'box' must be vacant",
+      "meaning": "Ok selection consumes variant but selected nonforgettable resource still owes its explicit terminal."
+    }
+  },
+  "guards": {
+    "source_hashes_unchanged": 280,
+    "tool_hashes_unchanged": 7,
+    "compiled_project_Lean_import_hashes_unchanged": 162,
+    "complete_witness_provider_snapshot_unchanged": true,
+    "witness_provider_sources": 3,
+    "Reference_elementsHeld_zero_observations": 3
+  },
+  "build_association": {
+    "raw_receiver_build_label": "UNKNOWN prebuilt executable association; no automatic build",
+    "external_receipt": "linked-original-build/context.json",
+    "external_original_group": "owned-product-core-linux",
+    "external_incremental_revision": "181f3e9e3578aaaef94e637c5d774ed092155d60",
+    "worker_hash_matches": [
+      "vive",
+      "nativeC",
+      "declarations"
+    ],
+    "new_Core_builds": 0,
+    "exact_Core_changed_path_inventory": "PROVENANCE.json:Core_changes_since_original_build",
+    "allowed_boundary": "Exact enumerated Core Markdown/spec HTML and known three integration-adoption files only; other implementation/runtime delta rejected.",
+    "interpretation": "Matching external incremental receipt is separate from unchanged receiver UNKNOWN/noautobuild provenance, not clean-room attestation."
+  },
+  "source_packaging": {
+    "archive": "source-snapshot.tar.gz",
+    "compressed_producing_Git_sources": 272,
+    "compressed_pinned_sources": 8,
+    "generated_guarded_inputs": 8,
+    "total_guarded_source_bytes": 2109279,
+    "classification": "Reconstructed exact Git source checked against saved hashes, not during-run captures. No compiled imports/executables/cache."
+  },
+  "raw_gaps": [
+    "No during-run source-copy directory:272 exact producing-Git files reconstructed and checked against saved hashes;8 generated guarded inputs survive."
+  ],
+  "cleanup": {
+    "retired_ELF": 4,
+    "retired_logical_bytes": 64080,
+    "retired_allocated_bytes": 65536,
+    "owned_Rust_outputs": 0,
+    "retention_builds": 0,
+    "target_reruns": 0,
+    "shared_Core_cache_untouched": true
+  },
+  "limits": [
+    "Core representation prerequisite only; no Source grammar/admission, stored Source outcome or extra Source contexts.",
+    "Err payload is a word; Ok payload is a typed resource, not copied owner-word packing.",
+    "Policy1 is pre-acquisition refusal, not injected allocator failure; default allocation success assumed for other rows.",
+    "No retained-error, exact logical-owner ID, allocation/native-free or terminal-event counts.",
+    "No public owner ABI, whole-agent/performance, deployment or theorem claim."
+  ],
+  "retention": {
+    "group": "owned-result-core-linux",
+    "tag": "evidence-2026-11-05",
+    "asset": "owned-result-core-linux-20261115.tar.gz",
+    "release_url": "https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/owned-result-core-linux-20261115.tar.gz",
+    "inventory": "docs/artifacts/inventories/owned-result-core-linux.json",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/owned-result-core-linux-20261115",
+    "files": 20,
+    "bytes": 1088045,
+    "compressed_bytes": 682913,
+    "sha256": "3c058f4fe422c8b878290cfa5610d87959f59e168a303fd7ce2de99b3c7a583c",
+    "restore_command": "python3 scripts/artifacts.py restore owned-result-core-linux --from release",
+    "saved_reader_command": "python3 -O RESTORED_ROOT/review_saved.py RESTORED_ROOT VIVE_GIT_ROOT",
+    "verification_exits": {
+      "upload": 0,
+      "fresh_download": 0,
+      "download_inventory": 0,
+      "standard_isolated_restore": 0,
+      "restored_inventory": 0,
+      "original_saved_inspection": 0,
+      "restored_saved_inspection": 0,
+      "standard_inventory": 0
+    },
+    "prior_catalog_groups_preserved": 215
+  }
+}

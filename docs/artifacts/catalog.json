@@ -2561,5 +2561,15 @@
       "inventory": "docs/artifacts/inventories/owned-products-full-source-supervision.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "owned-result-core-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "owned-result-core-linux-20261115.tar.gz",
+      "bytes": 1088045,
+      "directory": ".research-cache/evidence/pattern-in-scope/owned-result-core-linux-20261115",
+      "inventory": "docs/artifacts/inventories/owned-result-core-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }

@@ -1,0 +1,25 @@
+{
+  "format": "vive-evidence-cache-inventory/1",
+  "files": [
+    {"path": "LICENSE", "bytes": 12433, "mode": "0644", "sha256": "646598d318eadfb0e876f84230d1a653dc4ca4a16ea9656980ac4e9ed87cc355"},
+    {"path": "NOTICE", "bytes": 859, "mode": "0644", "sha256": "843efcbeb2911b9b12bed8128f498160a6fcac7aaa9ca8020fc91634ace33bbb"},
+    {"path": "PROVENANCE.json", "bytes": 8066, "mode": "0644", "sha256": "3315138a9a50edfad50de60d341c74bea124c789846e828c80438737a7832cc4"},
+    {"path": "README.md", "bytes": 1425, "mode": "0644", "sha256": "e30d6b59ea0481067ee779e5c65951bbaa30dc3540c3d16b381da5cc712ea609"},
+    {"path": "SOURCE-SNAPSHOT.json", "bytes": 88550, "mode": "0644", "sha256": "2c448ad888dff4ec7d90db0fbeedf65119ec73eb18aec39bf36f8753127922c3"},
+    {"path": "checks/supervisor.exit", "bytes": 2, "mode": "0644", "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"},
+    {"path": "checks/supervisor.log", "bytes": 44, "mode": "0644", "sha256": "9968f3d7e9a47401f491358502841085d4fe98fd47364d11c928efa3fb8222ee"},
+    {"path": "linked-original-build/context.json", "bytes": 1607, "mode": "0644", "sha256": "a85dcffd903a3b0ce72bf41052394ad1fc0dd5070bb5200351d3e522bd945e3e"},
+    {"path": "review_saved.py", "bytes": 8831, "mode": "0644", "sha256": "413b628837d48e56e1e5e8418dd158f465478576377e7df29cdc01c8facfc2fb"},
+    {"path": "runtime/Reference.lean", "bytes": 1018, "mode": "0644", "sha256": "7973fabd81a5c396609910af5dee5a51eb5be01b6fe1b1c39562bb2d7fc4d407"},
+    {"path": "runtime/actual.exit", "bytes": 2, "mode": "0644", "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"},
+    {"path": "runtime/leak.vive", "bytes": 2132, "mode": "0644", "sha256": "bddb84ac0cb9ce9ef1d79521713043f8ac0c8d5c5e1f4521cf48903b465d87dd"},
+    {"path": "runtime/pointer/consumer.c", "bytes": 1332, "mode": "0644", "sha256": "20bbd61f07f4d54e0deb92aee357d7b7f78c8bf26c53ef86011e1828331f3606"},
+    {"path": "runtime/pointer/pointer-contract.h", "bytes": 196, "mode": "0644", "sha256": "7d991ac5acf945eac7bb3c76b60570d176f05797575d51541093ec341e9249bb"},
+    {"path": "runtime/pointer/vive_orc_probe.c", "bytes": 5071, "mode": "0644", "sha256": "7fcc977524ef0820d718c21a348fe54f7cce0f233e137694e30a402927410c3c"},
+    {"path": "runtime/report.json", "bytes": 381372, "mode": "0644", "sha256": "762fd65e7b5759c08739f8f12a5fc23232f898570487c5d947dac784292209f3"},
+    {"path": "runtime/value/consumer.c", "bytes": 1359, "mode": "0644", "sha256": "923d4c970fac1f5539ac56d3e00f84f40e08d458a40cd53149708ad5e671e08a"},
+    {"path": "runtime/value/vive_orc_probe.c", "bytes": 5062, "mode": "0644", "sha256": "e77a86aa4ef2a5a63eb000fd14c9fca3f56aafb520b96bc4d11f7708d524f76b"},
+    {"path": "runtime/value/vive_orc_probe.h", "bytes": 289, "mode": "0644", "sha256": "b5d9862ba6c2d6a2071de2588c5f0b091dc765452537f5a7c0b7c87444405e66"},
+    {"path": "source-snapshot.tar.gz", "bytes": 568395, "mode": "0644", "sha256": "38c8d1898e6a874e77df65f57be7d611401e53f89f9a92242cbc42ddaa3cc7ce"}
+  ]
+}

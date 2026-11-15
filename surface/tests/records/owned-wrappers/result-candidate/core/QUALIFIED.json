@@ -34,5 +34,6 @@
     "Explicit Source policy refusal is not injected allocation failure.",
     "Corefalse models an explicitly cleaned trap path; no native free-count/event/instance or theorem claim."
   ],
-  "retention_status": "pending private release"
+  "retention_status": "verified private release/download/isolated restore/optimized saved inspection exit0",
+  "retention_summary": "docs/research/results/owned-result-core-linux.json"
 }
