@@ -1,0 +1,16 @@
+module scalar_pair_candidate;
+domain Wide = 0..63;
+domain Small = 0..2;
+domain SpawnError = 0..0;
+
+left(n:Wide,seed:Wide)->Wide { return Wide(Small(n))+seed; }
+right(m:Wide,seed:Wide)->Wide { return Wide(Small(m))+seed+1; }
+
+pub run(n:Wide,m:Wide,seed:Wide)->Result[Wide,SpawnError] !{spawn} {
+    scope jobs {
+        child := (spawn jobs { return right(m,seed); })?;
+        foreground := left(n,seed);
+        background := await child;
+        return Ok(foreground+background);
+    }
+}
