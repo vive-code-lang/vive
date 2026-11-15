@@ -1,0 +1,255 @@
+{
+  "schema": "ordinary-resource-field-replacement-manual-1",
+  "status": "six independent literal composition histories authored before proposed implementation; no compiler/parser/Core/native execution",
+  "existing_actor": {
+    "source": "surface/tests/records/bindings/actor/baseline.vive",
+    "cases": "surface/tests/records/bindings/actor/CASES.json",
+    "provider": "core/std/owned_vector.vive",
+    "pin": "43601f02fd00e44182ed5bf2b68dd5d4eb3d5f86",
+    "interpretation": "Existing effect actor qualification is reused background, not fresh qualification for this candidate."
+  },
+  "entry": "run",
+  "inputs": [
+    "n:Wide",
+    "flag:Bool",
+    "flow:Flow"
+  ],
+  "result": "Wide",
+  "histories": [
+    {
+      "id": "one-effect-retained-owner",
+      "inputs": [
+        7,
+        1,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          8
+        ],
+        "pointer_words": [
+          8
+        ],
+        "value_root_words": [
+          8
+        ],
+        "reference_elements_held": 0
+      },
+      "manual": "One tick pushes7 once; retained owner supports pop7 then empty; explicit release; updated7+length1+savedpair.left0+unchangedstamp2-2=8. Snapshot contamination would add7 and give15.",
+      "entry": "run",
+      "cohort": "new-field-replacement-composition"
+    },
+    {
+      "id": "false-field-keeps-push-effect",
+      "inputs": [
+        7,
+        0,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          7
+        ],
+        "pointer_words": [
+          7
+        ],
+        "value_root_words": [
+          7
+        ],
+        "reference_elements_held": 0
+      },
+      "manual": "Flagfalse suppresses length contribution, but RHS still pushes once and owner remains available for drain/release.",
+      "entry": "run",
+      "cohort": "new-field-replacement-composition"
+    },
+    {
+      "id": "snapshot-and-zero-value",
+      "inputs": [
+        0,
+        1,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          1
+        ],
+        "pointer_words": [
+          1
+        ],
+        "value_root_words": [
+          1
+        ],
+        "reference_elements_held": 0
+      },
+      "manual": "One pushed0 is an element, not empty; field0+length1+savedstamp2-2=1.",
+      "entry": "run",
+      "cohort": "new-field-replacement-composition"
+    },
+    {
+      "id": "rhs-argument-trap-cleans-owner",
+      "inputs": [
+        18,
+        1,
+        0
+      ],
+      "expected": {
+        "status": "trap",
+        "words": [],
+        "pointer_words": [
+          987654321
+        ],
+        "value_root_words": [
+          0
+        ],
+        "reference_elements_held": 0
+      },
+      "manual": "Item(18) fails0..17 after acquire but before tick/push; ordinary active owner cleanup must run.",
+      "entry": "run",
+      "cohort": "new-field-replacement-composition"
+    },
+    {
+      "id": "post-effect-trap-cleans-held-element",
+      "inputs": [
+        7,
+        1,
+        1
+      ],
+      "expected": {
+        "status": "trap",
+        "words": [],
+        "pointer_words": [
+          987654321
+        ],
+        "value_root_words": [
+          0
+        ],
+        "reference_elements_held": 0
+      },
+      "manual": "One push precedes Small(7) failure; ordinary trap cleanup drops the still-live vector including its element.",
+      "entry": "run",
+      "cohort": "new-field-replacement-composition"
+    },
+    {
+      "id": "take-helper-rhs-consumes-exact-owner",
+      "entry": "consumed",
+      "cohort": "new-field-replacement-composition",
+      "inputs": [
+        7,
+        1
+      ],
+      "expected": {
+        "status": "returned",
+        "words": [
+          7
+        ],
+        "pointer_words": [
+          7
+        ],
+        "value_root_words": [
+          7
+        ],
+        "reference_elements_held": 0
+      },
+      "manual": "Acquire empty vector, Item7 validates, take helper releases exact owner then returns Pair7,true; assignment stores snapshot; scalar7 returns without second release. RHS custody traversal must remove owner."
+    }
+  ],
+  "reference_heap_forecasts": {
+    "all_rows": {
+      "elements_held": 0
+    },
+    "allocation_attempts": "unclaimed; provider owned_vector.vive delegates buffer.init and buffer.reserve. Growth policy starts at4 (lines15..38) but this Source inspection does not independently establish all underlying allocation-attempt accounting.",
+    "limit": "Actual Reference must separately check returned/trap status and empty heap. Native scalar observer does not instrument frees."
+  },
+  "admitted_fault": {
+    "id": "repeat-effect-before-replacement",
+    "replace": "state.pair = tick(owner,Item(n),flag);",
+    "with": "ignored := tick(owner,Item(n),flag);\n            state.pair = tick(owner,Item(n),flag);",
+    "case": "one-effect-retained-owner",
+    "unchanged_expected_words": [
+      8
+    ],
+    "manual_fault_words": [
+      9
+    ],
+    "reason": "Two pushes drain length2; all domains/custody valid. Require actual admission and equal API before counting detection.",
+    "source": "source.vive",
+    "cohort": "separate same-API wrong-policy control, not seventh semantic history"
+  },
+  "static_experiments": [
+    {
+      "id": "consumed-owner-on-field-rhs",
+      "construction": "append-to-source",
+      "source": "pub reused(n:Wide,flag:Bool)->Wide {\n    match acquire(0) {\n        Err(_) => { return 0; }\n        Ok(owner) => {\n            state := State(Pair(0,false),2);\n            state.pair = finish_pair(owner,Item(n),flag);\n            popped := pop(owner);\n            closed := release(owner);\n            return Wide(state.pair.left);\n        }\n    }\n}\n",
+      "expected_code": "S_RESOURCE",
+      "reason": "finish_pair takes and closes exact owner; later pop edit cannot use consumed custody."
+    },
+    {
+      "id": "scope-sugar-stays-excluded",
+      "construction": "replace-exactly-once-in-source",
+      "old": "            state.pair = finish_pair(owner,Item(n),flag);",
+      "new": "            using keep second := acquire(0);\n            state.pair = finish_pair(owner,Item(n),flag);",
+      "expected_code": "S_SCOPE",
+      "reason": "Selected first-slice policy: field replacement plus scope sugar refuses S_SCOPE before expansion, without claiming cleanup rewriting support."
+    }
+  ],
+  "limits": [
+    "One ordinary owner; no owning fields, field loans, async, views, host, pending protocol or operation-profile admission",
+    "No finalizer-error or allocation-refusal proof from the vector success provider; use a separately frozen instrumented provider cohort if those are selected",
+    "Reference cleanup forecast is not native free instrumentation",
+    "Six new composition histories; prior binding8/duplicate9 meanings are explicitly reused reasoning, not fresh independent semantic discoveries"
+  ],
+  "source": "source.vive",
+  "entry_layouts": {
+    "run": {
+      "inputs": [
+        "n:Wide",
+        "flag:Bool",
+        "flow:Flow"
+      ],
+      "input_words": 3,
+      "result": "Wide",
+      "result_words": 1
+    },
+    "consumed": {
+      "inputs": [
+        "n:Wide",
+        "flag:Bool"
+      ],
+      "input_words": 2,
+      "result": "Wide",
+      "result_words": 1
+    }
+  },
+  "failure_publication": {
+    "pointer_words": [
+      987654321
+    ],
+    "value_root_words": [
+      0
+    ]
+  },
+  "classification": {
+    "new_histories": 6,
+    "reused_prerequisite": "Existing vector record-bindings actor and its8/9 effect reasoning, not rerun or added as new cases",
+    "fault_controls": 1,
+    "static_forecasts": 2,
+    "native_cleanup_limit": "No native free counters in scalar observer; only actual trap/output measured unless separately instrumented."
+  },
+  "qualification_forecast": {
+    "reference": 12,
+    "pointer_native": 24,
+    "value_native": 24,
+    "call_strategies": [
+      "inline",
+      "shared"
+    ],
+    "native_optimization": [
+      "O0",
+      "O2"
+    ],
+    "status": "unrun"
+  }
+}

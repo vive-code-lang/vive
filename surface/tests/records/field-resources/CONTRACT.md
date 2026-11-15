@@ -1,0 +1,7 @@
+# Copyable field replacement with ordinary checked resources
+
+Freeze the six literal histories before implementation. Existing vector record-binding actors are reused background, not new observations. A copied record field may receive one ordinary checked helper result while that helper retains or explicitly consumes its resource input. The field itself never owns or borrows that resource. Preserve exact snapshots, domain checks and ordinary custody; traverse the whole RHS once in the ownership checker.
+
+The run entry distinguishes one pushed element from a duplicate RHS effect, preserves saved.pair.left0 and stamp2, and traps before/after push. Reference elements-held0 is independently required after every observation. Allocation attempts and native free counts remain unclaimed. The consumed entry closes the owner inside its RHS helper and returns without a second close. The separate reuse actor must reject S_RESOURCE; a scope marker anywhere in this graph rejects S_SCOPE before expansion. Pending/operation/host/view profiles and field loans remain excluded.
+
+The unchanged8 oracle must reject the admitted duplicate-effect fault9 with equal API. Keep six composition histories, two static actors and that single fault separate. No Core operation, ABI, automatic resource field, async contract, universal resource/native theorem, token or performance result is implied. Actual Source/Core/Reference/native execution remains unrun at this freeze.
