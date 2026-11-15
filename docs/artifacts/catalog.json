@@ -2501,5 +2501,15 @@
       "inventory": "docs/artifacts/inventories/opus-r1-curated-log.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "owned-wrapper-take-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "owned-wrapper-take-linux-20261115.tar.gz",
+      "bytes": 2156040,
+      "directory": ".research-cache/evidence/pattern-in-scope/owned-wrapper-take-linux-20261115",
+      "inventory": "docs/artifacts/inventories/owned-wrapper-take-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }
