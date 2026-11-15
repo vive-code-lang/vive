@@ -8,7 +8,13 @@ From the repository root, run the full Python suite with the pinned tokenizer, r
 ./dev check surface
 ```
 
-For compiler iteration, start with the affected tests. `./dev check surface --match NAME` filters discovery in the same environment. The underlying Make targets run unit, component, and retained-evidence suites separately with your selected Python. Component and retained-evidence targets restore their inputs automatically. For direct Python discovery, run `python3 scripts/artifacts.py restore research` first. Shared provider data and source transformations live in `tests/fixtures/`. [Test map](../docs/repository-architecture.md#test-locations-and-entry-points) · [Evidence storage](../docs/artifacts/README.md)
+To run a known module, class, or method, use its dotted unittest name. This runs only that target in the current Python environment. If the target reads retained evidence, restore its documented group first.
+
+```sh
+./dev check surface --test component.test_module_edits.ModuleEdits.test_private_dependency_change_refuses_even_with_unchanged_api
+```
+
+To find tests by a name pattern, `./dev check surface --match NAME` filters discovery in the prepared environment. The underlying Make targets run unit, component, and retained-evidence suites separately with your selected Python. Component and retained-evidence targets restore their inputs automatically. For direct Python discovery, run `python3 scripts/artifacts.py restore research` first. Shared provider data and source transformations live in `tests/fixtures/`. [Test map](../docs/repository-architecture.md#test-locations-and-entry-points) · [Evidence storage](../docs/artifacts/README.md)
 
 Independent behavior and the complete Surface → Core → native-output path are release gates for every implemented subset. A parser pass, a checked handwritten Core program, or agreement between two backends is insufficient alone. See the [implementation plan](PLAN.md) and [durable checkpoint](PROGRESS.json) for what has actually run.
 
