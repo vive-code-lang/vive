@@ -24,7 +24,8 @@ old snapshots. Independent Source packet `41527984b` remains byte-exact.
 Next: private consuming wrapper inputs with scalar/Result outputs, with fresh
 independent pre-entry/post-unpack cleanup cases. Wrapper returns, scopes, loops,
 nesting, public ABI and host/view/pending profiles remain later work under #431.
-Raw retention is being finalized; publish its verified summary and checkpoint.
+Raw retention is verified in docs/research/results/owned-wrapper-source-linux.json;
+publish the clean checkpoint, then continue the private helper-input slice.
 
 Paired D181/C192 write/check exit 0; Core operations, ABI and source review
 `16c39a49d`/814 paths remain unchanged. The worker module was moved without source
@@ -41,7 +42,7 @@ all-resource opacity predates it. Preserve its first forecasts/failures.
 
 Latest published checkpoint is `55943b26e`; subsequent commits are local pending
 Source qualification. No active Core build; its 2.0 GiB cache is retained for
-imminent integration. No owned Rust outputs were created. Atlas8791 currently serves D180; rebuild for D181 at the next docs checkpoint;
+imminent integration. No owned Rust outputs were created. Atlas8791 now serves D181/S-RECORD-012 (HTTP200); static checks pass1,067pages/186,150links; no new browser/WCAG claim;
 8787 belongs to another project. Credentials/private coordination stay `.local/`.
 
 #425 producer-only entries are qualified at `c471d2e11`, implementation `7e48708dd`,

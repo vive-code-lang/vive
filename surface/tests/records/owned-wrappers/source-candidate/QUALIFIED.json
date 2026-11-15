@@ -120,7 +120,7 @@
     "shared_Core_cache": "retained for active integration"
   },
   "retention_summary": "docs/research/results/owned-wrapper-source-linux.json",
-  "retention_status": "preparing; original full failure and corrected followup remain separate",
+  "retention_status": "verified private release/download/isolated restore/optimized saved inspection exit0",
   "limits": [
     "Four finite Source histories, not a general ownership/native theorem.",
     "No wrapper parameters/results, public wrapper ABI, nested/resource metadata, using synthesis, loops, imported wrappers, host/view/pending operation profiles.",
