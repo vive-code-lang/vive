@@ -5,6 +5,12 @@
 #include <inttypes.h>
 #include <pthread.h>
 #include <stdio.h>
+#include <string.h>
+#ifdef __linux__
+#include <pwd.h>
+#include <sys/resource.h>
+#include <unistd.h>
+#endif
 
 bool vive_probe(uint64_t, uint64_t *, uint64_t *);
 bool vive_receiver_gone(uint64_t, uint64_t *);
@@ -14,12 +20,15 @@ bool vive_outcomes(uint64_t, uint64_t, uint64_t *);
 bool vive_burst(uint64_t, uint64_t, uint64_t *, uint64_t *);
 bool vive_nested(uint64_t, uint64_t, uint64_t, uint64_t *);
 bool vive_protocol(uint64_t, uint64_t, uint64_t *, uint64_t *);
+bool vive_spawn_empty(uint64_t *);
+bool vive_spawn_twice(uint64_t, uint64_t, uint64_t *);
 #endif
 
 static pthread_mutex_t audit_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t changed = PTHREAD_COND_INITIALIZER;
 static unsigned attempts, live, sends, accepted, reads, refusals, launches, starts, joins;
-static int deny_alloc, deny_launch, force_full;
+static int deny_alloc, deny_launch, force_full, last_create_status;
+static bool fail_join;
 static void *allocations[8];
 static uintptr_t attempted[8], sent[8], received[8], freed[8];
 static unsigned releases;
@@ -83,12 +92,17 @@ int __wrap_pthread_create(pthread_t *t, const pthread_attr_t *a, void *(*fn)(voi
     if (denied) return EAGAIN;
     int status = __real_pthread_create(t, a, fn, arg);
     pthread_mutex_lock(&audit_lock);
+    last_create_status = status;
     if (!status) ++starts;
     pthread_mutex_unlock(&audit_lock);
     return status;
 }
 int __real_pthread_join(pthread_t, void **);
 int __wrap_pthread_join(pthread_t t, void **out) {
+    if (fail_join) {
+        fputs("injected pthread_join EINVAL\n", stderr);
+        return EINVAL;
+    }
     int status = __real_pthread_join(t, out);
     pthread_mutex_lock(&audit_lock);
     if (!status) ++joins;
@@ -103,8 +117,67 @@ static void reset(int alloc, int launch, int full) {
     deny_alloc = alloc; deny_launch = launch; force_full = full;
 }
 
-int main(void) {
+#ifndef CHANNEL_STOCK
+static unsigned scalar_spawns(void) {
+    uint64_t value;
+    for (int deny = 0; deny <= 1; ++deny) {
+        reset(0, deny, 0);
+        assert(vive_spawn_empty(&value) && value == (deny ? 3u : 1u));
+        assert(launches == 1 && starts == (unsigned)!deny && joins == starts);
+    }
+    const struct { unsigned a, b, deny, result, workers; } cases[] = {
+        {7, 11, 0, 20, 2}, {0, 11, 0, 312, 2}, {7, 0, 0, 108, 2}, {0, 0, 0, 400, 2},
+        {7, 11, 1, 1018, 0}, {7, 11, 2, 208, 1}, {0, 11, 2, 500, 1},
+    };
+    for (unsigned i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        reset(0, cases[i].deny, 0);
+        assert(vive_spawn_twice(cases[i].a, cases[i].b, &value) && value == cases[i].result);
+        assert(launches == (cases[i].deny == 1 ? 1u : 2u));
+        assert(starts == cases[i].workers && joins == starts);
+    }
+    return 2 + sizeof(cases) / sizeof(cases[0]);
+}
+
+#ifdef __linux__
+static void kernel_refusal(void) {
+    // Only this probe changes its own credentials and soft thread limit.
+    if (getuid() == 0) {
+        struct passwd *user = getpwnam("nobody");
+        assert(user && setuid(user->pw_uid) == 0);
+    }
+    struct rlimit limit;
+    assert(getrlimit(RLIMIT_NPROC, &limit) == 0);
+    limit.rlim_cur = 1;
+    assert(setrlimit(RLIMIT_NPROC, &limit) == 0);
+    uint64_t value;
+    assert(vive_spawn_empty(&value) && value == 3);
+    assert(last_create_status == EAGAIN && launches == 1 && starts == 0 && joins == 0);
+    reset(0, 0, 0);
+    assert(vive_spawn_twice(7, 11, &value) && value == 1018);
+    assert(last_create_status == EAGAIN && launches == 1 && starts == 0 && joins == 0);
+    puts("pthread_create returned EAGAIN for both empty and scalar worker frames");
+}
+#endif
+#endif
+
+int main(int argc, char **argv) {
     unsigned cases = 0;
+#ifndef CHANNEL_STOCK
+    if (argc == 2 && strcmp(argv[1], "join-failure") == 0) {
+        uint64_t value;
+        fail_join = true;
+        vive_spawn_empty(&value);
+        return 1;
+    }
+#ifdef __linux__
+    if (argc == 2 && strcmp(argv[1], "kernel-refusal") == 0) {
+        kernel_refusal();
+        return 0;
+    }
+#endif
+    cases += scalar_spawns();
+#endif
+    if (argc != 1) return 2;
     const uint64_t seeds[] = {0, 713, UINT64_MAX};
     for (unsigned i = 0; i < 3; ++i) {
         uint64_t seed = seeds[i], x, y;
