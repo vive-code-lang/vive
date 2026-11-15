@@ -1,0 +1,4 @@
+module entry;
+import lib;
+
+pub run(x:lib.N)->lib.N !{spawn} { return lib.relay(x); }

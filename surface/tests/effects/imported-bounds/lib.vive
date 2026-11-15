@@ -1,0 +1,5 @@
+module lib;
+pub domain N = 0..7;
+
+pub leaf(x:N)->N !{spawn} { return x; }
+pub relay(x:N)->N { return leaf(x); }
