@@ -7,7 +7,8 @@ bodies. Exact nominal error matching remains required. Application forwarding
 is ordinary Result transport, independent from worker traps and launch refusal;
 parent setup/tail propagation stays excluded. Packet e723c9f1c reuses eight
 original histories and adds three labeled post-model join holdouts. No new Core
-operation/ABI/source-review change; native qualification pending.
+operation/ABI/source-review change. Fixed3d1f729a4 passes22Reference/48native
+observations and37Source normal/-O methods, with reused/additive histories separate.
 
 ## Draft197, contract208 — scalar-payload Result workers
 

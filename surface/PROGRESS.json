@@ -91,7 +91,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "16c39a49def8fce1bc647b50ca520ad750fb9918",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Exact-error propagation inside pure Result worker helpers and complete joined failure-path composition.",
+  "next_milestone": "Visibility-neutral closed workers and ordinary module composition with unchanged effect/type/capture checks.",
   "milestones": [
     {
       "id": "S0",
@@ -632,10 +632,10 @@
       "core/spec/",
       "docs/spec/"
     ],
-    "status": "Joined scalar control/full2773 pass; scalar setup and Result workers pass their separate fixed native/Source gates.",
+    "status": "Scalar/Result workers, pure setup, post-join control and exact helper error propagation qualified at their separate fixed gates; full2773 remains historical.",
     "published_checkpoint": "a711d22df",
     "next_design": "surface/PLAN.md",
-    "next": "Compose pure Result helper propagation; keep original/reused/additive histories separate and continue remaining S2/S5 features.",
+    "next": "Qualify visibility-neutral closed public workers and module reuse; continue remaining S2/S5 features.",
     "scoped_field_candidate": {
       "freeze": "709c74258",
       "contract": "surface/tests/records/field-scopes/CONTRACT.md",
@@ -913,6 +913,16 @@
       "Reference": 16,
       "native": 36,
       "Source_methods_per_mode": 32
+    },
+    "worker_propagation": {
+      "implementation": "29a98b7eb",
+      "qualification_revision": "3d1f729a4",
+      "qualification": "surface/tests/concurrency/result-propagation/QUALIFIED.json",
+      "reused_histories": 8,
+      "postmodel_holdouts": 3,
+      "Reference": 22,
+      "native": 48,
+      "Source_methods_per_mode": 37
     }
   },
   "history": {

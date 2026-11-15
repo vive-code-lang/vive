@@ -17,11 +17,12 @@ this extension. Both task gates retired6ELF114688allocated each; no Rust outputs
 Scalar-payload Result workers2cc34366f now qualify16Ref36native52commands0,
 32normal-final/-O0. ApplicationErr0 distinct from launchErr0; mixedwidths have
 unit/Core coverage, no separate native cohort. Full2773 predates these extensions.
-Next pure Result helper propagation, retaining8original/reused histories and
-3separate post-model multiword-failure holdouts. No owners/providers/host/nested
+Pure Result helper propagation29a98b7eb qualifies3d1f729a4:22Ref48native/64statuses0,
+37Source normal/-O,8reused+3postmodel holdouts. Next visibility-neutral pure
+public workers + module composition, preserving body/type/effect/capture checks. No owners/providers/host/nested
 spawn grant; generic traversal Plan remains open.
 
-D197/C208; Core16c/814 reviewed, tools incrementalbuild0; active2GiBcache retained.
+D198/C209; Core16c/814 reviewed, tools incrementalbuild0; active2GiBcache retained.
 Raw scalar-child/traversal releases verified with explicit provenance limits.
 Combined task-control retention pending. Atlas8791 stale;8787 another project.
 Never publish.local/credentials or silently turn finite tests into native proof,

@@ -32,7 +32,10 @@ before the terminal scope atf6775c9fb. Both reuse ordinary branch/loop machinery
 The full2773 run covers the former;26focused checks and native launch-precedence
 cases cover the latter. Closed scalar-payload Result workers now qualify at2cc34366f from the independent
 10679ebab packet:16Reference/36native and32focused checks per Python mode.
-Next compose pure Result helpers with existing exact-error propagation. Keep
+Pure helper propagation now qualifies3d1f729a4:22Reference/48native observations
+from eight reused plus three additive post-model histories,37focused methods per
+Python mode. Next qualify visibility-neutral closed workers and ordinary module
+reuse, retaining identical purity/type/capture rules across exported visibility. Keep
 application errors, worker traps and launch refusal separate, with complete
 vacant multiword output cleanup. Continue
 remaining S2/S5 work; bounded connectors are not full resource coverage.
