@@ -48,7 +48,7 @@ boundaries and standalone compound JSON remain outside this slice.
 in pure copyable graphs, reducing whole-record reconstruction at source level.
 The ten independent histories were frozen `37e3bfcfb`; later static/fault forecasts
 are separate. Complete RHS snapshots/guards precede selected-interval writes.
-Affected89methods pass normal/-O; real native gate remains pending. No heap/place,
+Affected89methods pass normal/-O; the separately retained native gate passes20 Reference/40 pointer/40 value observations. No heap/place,
 caller write-back, resource/provider/host/view or public custody-context authority
 is implied. Source compactness is not a measured token/performance gain.
 
@@ -56,7 +56,7 @@ is implied. Source compactness is not a measured token/performance gain.
 six-history packet `9a25be408` covers retained/taken owners, effects, snapshots and
 before/after-effect traps. Complete RHS custody traversal is mandatory; using
 scope expansion stays explicitly excluded. Source111normal/-O and four actual
-Core admissions pass; native qualification is pending. Fields never acquire
+Core admissions pass; the separately retained native gate passes12 Reference/24 pointer/24 value observations. Fields never acquire
 resource/loan authority and no Core operation or ABI changes.
 
 #429 now implements complete field-RHS propagation under existing normal using
@@ -73,8 +73,11 @@ are not established. The earlier2050Source diagnostic failures remain separate.
 After the copied-field connector checkpoint, develop [one-owner wrappers](design/owned-wrappers.md)
 with copyable metadata, explicit consuming transfer, destructive unpack and a
 required terminal. Core already supplies pack/unpack/typed occupancy; Surface
-ownership classification and typed lowering remain real work. No grammar/default
-is selected and no implementation is claimed. Preserve all copied record behavior,
+ownership classification and typed lowering remain real work. The internal
+Core generator at16c39a49d now has a maintained replay at9427a93fd: two original
+Reference/four native observations, a separate same-API metadata-order fault and
+a static implicit-drop refusal. This establishes a bounded representation path,
+not Source wrapper admission. No grammar/default is selected. Preserve all copied record behavior,
 public ABI and pending/host/view boundaries. Coordinate shared.py with Jeff before
 edits; expose any concrete Core host-layout blocker as a separate minimal issue.
 Freeze exact-instance/error/cleanup histories before production code, then qualify
