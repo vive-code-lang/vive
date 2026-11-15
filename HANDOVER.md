@@ -1,33 +1,34 @@
 # Vive recovery checkpoint
 
-Continue autonomously on main; no owner pause. Root integrates focused Conventional
-Commits and verifies push notices. Start with surface/STATE.md and PROGRESS.json.
-Publishedbcba380dd; local3f48f8ea9 plus pending current-state docs.
-No active HEAD/compiler hold; corrected readonly gate complete.
+Continue autonomously on main; no owner pause. Root owns shared index/HEAD
+integration. Agents request a staging window and never advance HEAD during an
+active guarded run. Start at surface/STATE.md and PROGRESS.json. Last published
+2e3ed9d14; later local record-input work continues in focused Conventional Commits.
 
-Latest full at20998ceb0 passes2820/478.065s, actualtest0/detachedcompletionrecord0
-and stableHEAD. Includes imported-public effect correction, joined-tail propagation,
-named outcomes, direct records and record-bearing outcomes. Earlier full receipts
-remain historical; latest full precedes readonly sharing. Record/outcome native
-gates each16Reference/36native, private words UNOBSERVED; verified raw group
-in docs/research/results/task-record-values-linux.json, committedf795bfc12.
+Record inputs975dbdd92 qualify at e41088e75:16 Reference /36 native,67 commands0,
+actual runner/supervisor0 and90 focused methods normal/-O. Two entries distribute
+eight manual histories; private task words remain UNOBSERVED. Source packet8be1
+needed syntax-only whole-Point replacementd5da; oracle bytes unchanged, both
+preimplementation refusals retained. Twelve ELF outputs retired229376allocated.
 
-Readonly Bytes connector2bd7b2e98 passes81focused Source methods normal/-O.
-Original explicit incoming view binding only; reject edit downgrades/windows/Words/
-stored views. Immutable descriptor forwarding is distinct from scalar snapshots.
-Packet5441b0e09 fixes8manual histories plus native-onlyEAGAIN. Receiver644d first
-attempt failed beforeCore: parser did not expand existing = frame shorthand.
-Preserve /tmp/vive-readonly-byte-workers-qualified-20261115 failed report;
-NativeReceiver fixing only checker parser, then rerun under new producing revision.
-Corrected receiverfbaa passes16Reference/36native,52commands0,actualrunner/supervisor0;
-full backing/canaries/phase and actualdescriptortransport checked.85Source methods
-normal/-O0; rawretention agentpreparing (DO NOT stage; rootowns index).
-Next directknownrecordcaptures independentpacket is scratch-only; Wordsrepeats
-deferredbecauseCoreduplicatebytes mechanism doesnotapplyto span.
-Jeff owns mixed adapter/driver; e85proposal merged locally, independentcases preparing.
+Readonly Bytes2bd7/fbaa qualifies16 Reference /36 native,52 commands0 and85methods.
+First receiver644d frame-shorthand parser failure remains separate. Both byte and
+record/output raw groups are fresh-download/offline verified; record-input group
+preparing in scratch. No Rust outputs or cache removal by retention.
 
-D204/C215, reviewed Core16c39a49d/814paths; no Core ABI/source-lock change.
-Atlas8791 D204,1154HTML/189462links build/static0; no fresh browser.8787 another project.
-No own Rust outputs; previous receiver ELF retired; shared active Corecache2GiB
-retained. Tool build association UNKNOWN. Keep .local/credentials private.
-No native theorem, performance/whole-agent2x or full-language completion claim.
+Latest full20998 passes2820/478.065, actualtest0/detachedcompletionrecord0/stableHEAD;
+it precedes readonly-byte and record-input features. Fresh accumulated full is next.
+Read .local/LOCAL_AGENTS.md and runtime context before mutating HEAD/compiler;
+do not treat a planned/running full as completed. Next outcome-input packet is
+scratch-only/unimplemented. Words repeated-span transport remains deferred.
+
+Jeff owns mixed-package adapter/driver. Independent semantic packet7716052bf is
+published under surface/tests/package-interop/independent/:12 runtime rows,
+7 static obligations and5 reused effect cases, all unrun pending actual wiring.
+No Source trap to application Err conversion; preserve narrowing/origins/snapshots.
+
+D205/C216; reviewed Core16c39a49d/814 paths, no ABI/source-lock change. Atlas8791
+serves D204:1154HTML/189462links, build/static0, no fresh browser.8787 other project.
+Shared Core cache~2GiB remains active; receiver tool build association UNKNOWN.
+Never publish .local/credentials. No native theorem, performance/whole-agent2x
+or full-language completion claim. Continue after checkpoints.
