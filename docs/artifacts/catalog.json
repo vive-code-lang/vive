@@ -2812,5 +2812,16 @@
       "inventory": "docs/artifacts/inventories/public-worker-visibility-linux.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "surface-imported-effects-full": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-imported-effects-full-20261115.tar.gz",
+      "bytes": 23804,
+      "directory": ".research-cache/evidence/pattern-in-scope/surface-imported-effects-full-20261115",
+      "inventory": "docs/artifacts/inventories/surface-imported-effects-full.json",
+      "restore_format": "evidence-cache-v1",
+      "source_revision": "df9c82e62646e32eb0c9d175fdb2e059da879b0b"
+    }
   ]
 }

@@ -1,0 +1,16 @@
+{
+  "format": "vive-evidence-cache-inventory/1",
+  "files": [
+    {"path": "LICENSE", "bytes": 12433, "mode": "0644", "sha256": "646598d318eadfb0e876f84230d1a653dc4ca4a16ea9656980ac4e9ed87cc355"},
+    {"path": "NOTICE", "bytes": 859, "mode": "0644", "sha256": "843efcbeb2911b9b12bed8128f498160a6fcac7aaa9ca8020fc91634ace33bbb"},
+    {"path": "README.md", "bytes": 814, "mode": "0644", "sha256": "4b79b4f3467e96f98800ca4e45f7413af0919efc32835b4aceb407aced1602eb"},
+    {"path": "linux/launcher.json", "bytes": 704, "mode": "0644", "sha256": "70c92c0398c8c8543b4d0feb461e15fc8375369ed3b772a9745d1e7d712fde21"},
+    {"path": "linux/supervisor.exit", "bytes": 2, "mode": "0644", "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"},
+    {"path": "linux/test.stderr", "bytes": 2968, "mode": "0644", "sha256": "9c77d5817a389a60196d36e551a6e93ae5be23d45d42fdd6399b4ac854f0d895"},
+    {"path": "linux/test.wait", "bytes": 70, "mode": "0644", "sha256": "54d51f9b3135e69b15ba2b13bc101d9e14c0644110979a07cb43aac2b051fe54"},
+    {"path": "macos/launcher.json", "bytes": 162, "mode": "0644", "sha256": "b67ed3c40e9fb608a80d3fb4e2ae305c288c43f9ab47c4d08a92360622f5df33"},
+    {"path": "macos/test.stderr", "bytes": 2981, "mode": "0644", "sha256": "fc436d7e58eff37deff6544caa9180cebe25bc659748710319516fd93aba2df8"},
+    {"path": "public-cli/after.json", "bytes": 1408, "mode": "0644", "sha256": "28525fffb994313b198cf917243306acb6cf5e57938127b1948e786d340715d5"},
+    {"path": "public-cli/before.json", "bytes": 1403, "mode": "0644", "sha256": "2fbf5f6f77ac08b1cb57ed2e8894b8c3dceca5c43c1d1e2c2792f1d99dbdbc39"}
+  ]
+}
