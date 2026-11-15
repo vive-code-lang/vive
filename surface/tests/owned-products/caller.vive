@@ -1,0 +1,61 @@
+import ../../../core/std/owned_vector.vive
+
+# OWNED_PRODUCT_DEFINITIONS
+
+proc probe in n:word result?:word ok n result err n
+  locals a:Vector<word> b:Vector<word> restored:Vector<word> boxA:OwnedTrial boxB:OwnedTrial cap:word item:word m0:word m1:word r0:word r1:word b0:word b1:word ten:word scaled:word
+  set cap 1
+  call vector_init<word> a cap -> init_b failed
+init_b:
+  call vector_init<word> b cap -> put_a drop_a
+put_a:
+  set item 35
+  call vector_push<word> a item -> put_b drop_b_a
+put_b:
+  set item 99
+  call vector_push<word> b item -> make_a drop_b_a
+make_a:
+  set m0 n
+  set m1 3
+  call OwnedTrial_make a m0 m1 boxA -> make_b drop_b_a
+make_b:
+  set b0 9
+  set b1 8
+  call OwnedTrial_make b b0 b1 boxB -> open_a drop_b_boxA
+open_a:
+  call OwnedTrial_unpack boxA restored r0 r1 -> read drop_boxes
+read:
+  call vector_pop<word> restored item -> calculate drop_restored_boxB
+calculate:
+  set ten 10
+  mul scaled r0 ten
+  add result item scaled
+  add result result r1
+  call vector_drop<word> restored -> finish_b drop_result_boxB
+finish_b:
+  call OwnedTrial_finish boxB -> done drop_result
+done:
+  return ok
+drop_result_boxB:
+  drop result
+  jump drop_boxB
+drop_result:
+  drop result
+  return err
+drop_restored_boxB:
+  call vector_drop<word> restored -> drop_boxB drop_boxB
+drop_boxes:
+  call OwnedTrial_finish boxA -> drop_boxB drop_boxB
+drop_boxB:
+  call OwnedTrial_finish boxB -> failed failed
+drop_b_boxA:
+  call vector_drop<word> b -> drop_boxA drop_boxA
+drop_boxA:
+  call OwnedTrial_finish boxA -> failed failed
+drop_b_a:
+  call vector_drop<word> b -> drop_a drop_a
+drop_a:
+  call vector_drop<word> a -> failed failed
+failed:
+  return err
+end

@@ -1,0 +1,33 @@
+{
+  "schema": "internal-owned-product-core-manual-1",
+  "status": "frozen before internal generator implementation; not Source grammar or frontend admission",
+  "product": "OwnedTrial",
+  "metadata_words": 2,
+  "terminal": "vector_drop<word>",
+  "source_terminal_singletons": [
+    0,
+    0
+  ],
+  "cases": [
+    {
+      "input": 0,
+      "expected_word": 38
+    },
+    {
+      "input": 7,
+      "expected_word": 108
+    }
+  ],
+  "manual_reason": "A contains35 and metadata[n,3], B contains99 and metadata[9,8]. UnpackA yields35+10*n+3. Explicitly finishB through delegated vector terminal. Metadata reversal gives65 or72, and swapped owner selection differs as well.",
+  "reference_elements_held": 0,
+  "fault": {
+    "selector": "GENERATED make pack field order",
+    "mutation": "exchange two same-type metadata fields",
+    "expected": "Core-admitted native/reference result differs from unchanged38/108 oracle; preserve same worker API"
+  },
+  "static": {
+    "source": "resource OwnedTrial child:buffer<word> m0:word m1:word\nproc bad in box:OwnedTrial ok - err -\n  drop box\n  return ok\nend\n",
+    "expected": "Core check refusal: no implicit wrapper disposer"
+  },
+  "limits": "Two independent literal Core-generation controls; no Source ownership/default, exact logical-owner ID, allocator/native-free counts, timing/size or theorem claim. Referenceheap-empty catches missedbuffer terminal only."
+}
