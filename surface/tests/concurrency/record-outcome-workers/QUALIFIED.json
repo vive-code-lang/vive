@@ -1,0 +1,171 @@
+{
+  "schema": "surface-record-outcome-workers-qualified-1",
+  "status": "passed-finite-fixed-runtime",
+  "feature": "a4ba0ffb5",
+  "producer": "e0f2387953bf756ab813ad8a5a3ea819f43cd03e",
+  "packet_freeze": "bcba380ddabd6643c7763da714010311fcf3a230",
+  "raw": "/tmp/vive-record-outcome-workers-qualified-20261115",
+  "report_sha256": "cd9ee0d2c535b6d17a1a08b975bb673f799d31074452169ec86526364e707054",
+  "runner_exit": 0,
+  "supervisor_exit": 0,
+  "commands": {
+    "total": 52,
+    "statuses": {
+      "0": 52
+    }
+  },
+  "cohorts": {
+    "new_manual_record_payload_outcome_worker_contexts": 8,
+    "reference": 16,
+    "native": 36,
+    "native_armed_refusal": 4,
+    "native_actual_EAGAIN": 4
+  },
+  "classification": "Eight manual record-payload outcome worker contexts. Repeated strategies/interfaces are not additional independent histories; four native-only EAGAIN observations are separate from Reference.",
+  "matrix": {
+    "calls": [
+      "inline",
+      "shared"
+    ],
+    "native_interfaces": [
+      "pointer",
+      "actual-generated-value-root-SDK"
+    ],
+    "native_optimization": "O2",
+    "reference": 16,
+    "native_ordinary": 32,
+    "native_actual_EAGAIN": 4
+  },
+  "public_api": {
+    "effects": [
+      "spawn"
+    ],
+    "parameters": [
+      [
+        "n",
+        "Work"
+      ],
+      [
+        "m",
+        "Work"
+      ],
+      [
+        "front",
+        "FrontMode"
+      ],
+      [
+        "back",
+        "BackMode"
+      ],
+      [
+        "flag",
+        "Bool"
+      ],
+      [
+        "guard",
+        "Work"
+      ]
+    ],
+    "result": {
+      "Result": [
+        "Total",
+        "Launch"
+      ]
+    }
+  },
+  "public_transport": {
+    "input_words": 6,
+    "result_words": 2,
+    "false_pointer_words": [
+      987654321,
+      987654322
+    ],
+    "false_value_root_words": [
+      0,
+      0
+    ]
+  },
+  "observed_behavior": "Frozen weighted public policy observes record payload snapshots, distinct Bool fields, ordinary application Err0/Err1, Empty/Rejected alternatives and joined traps.",
+  "worker_flat_words": {
+    "status": "UNOBSERVED",
+    "forecast_widths": {
+      "foreground": 4,
+      "background": 5
+    },
+    "reason": "Manual Result[Frame,Code]/Envelope flattening and padding forecasts only; public scores do not expose every internal task word or prove an ABI.",
+    "limits": "Foreground Result[Frame,Code] width4 and child Envelope width5 remain private manual layout/padding forecasts, not independently observed raw task storage or an ABI proof."
+  },
+  "native_actor": {
+    "counter_order": [
+      "attempts",
+      "starts",
+      "enters",
+      "returns",
+      "joins",
+      "create_status"
+    ],
+    "ordinary": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      0
+    ],
+    "actual_EAGAIN": [
+      1,
+      0,
+      0,
+      0,
+      0,
+      11
+    ],
+    "meaning": "Actual Linux pthread boundary only, recorded separately from public result words; no separate Source helper/foreground call counts inferred."
+  },
+  "Source": {
+    "methods_per_mode": 73,
+    "normal_exit": 0,
+    "optimized_exit": 0,
+    "receipts": "/tmp/vive-record-outcome-workers-development-20261115/{normal,optimized}.{log,exit}"
+  },
+  "before_implementation": {
+    "exit": 2,
+    "diagnostic": {
+      "code": "S_UNSUPPORTED",
+      "message": "task calls require scalar inputs and scalar-leaf outputs",
+      "line": 45,
+      "column": 23
+    },
+    "receipt": "/tmp/vive-record-outcome-workers-before-20261115.log"
+  },
+  "guards": {
+    "inputs": 295,
+    "tools": 7,
+    "Lean_imports": 162,
+    "identities_stable": true,
+    "frozen_files": [
+      "source.vive",
+      "CASES.json"
+    ],
+    "README_frozen": false,
+    "build_provenance": "UNKNOWN prebuilt Core executable association; no receiver rebuild/repair"
+  },
+  "cleanup": {
+    "ELF": 6,
+    "logical_bytes": 98560,
+    "allocated_bytes": 114688,
+    "all_retired_paths_absent": true,
+    "Rust_outputs_created": 0
+  },
+  "full_regression": "Historical peer2803 predates joined-tail, named-outcome, direct-record and record-payload outcome workers; no fresh full-suite claim.",
+  "retention": {
+    "status": "pending",
+    "release_link": null
+  },
+  "limits": [
+    "Normal Source/Core admission, Reference and pointer/generated-header SDK consumers establish finite public behavior, not private padding/transport correctness.",
+    "Scalar task actuals only; no compound captures, owning outcomes, Core-backed variants, outcome-containing records, arbitrary nested outcomes, providers, hosts or views qualified.",
+    "Public enclosing scalar Result ABI is unchanged; no public/internal compound task ABI guarantee.",
+    "No wider task graph, general concurrency, resource allocation/free count, native theorem, performance/token or deployment gain claim."
+  ]
+}
