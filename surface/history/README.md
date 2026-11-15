@@ -91,3 +91,5 @@ Retrieve `surface/STATE.md`, `surface/PROGRESS.json` and `HANDOVER.md` there for
 the complete earlier wrapper milestone narrative and then-current pointers.
 Current STATE replaces those superseded next steps; fixtures, qualifications,
 original failures and exact raw-evidence pins remain at their existing paths.
+
+The active-work archive at [`432bf8f4c`](https://github.com/vive-code-lang/vive/blob/432bf8f4c/surface/PROGRESS.json) retains the complete earlier owning-product/result and task checkpoint fields. Its nested next steps are historical. The maintained PROGRESS active_work now lists current gates and the next unimplemented packet.

@@ -34,8 +34,12 @@ cases cover the latter. Closed scalar-payload Result workers now qualify at2cc34
 10679ebab packet:16Reference/36native and32focused checks per Python mode.
 Pure helper propagation now qualifies3d1f729a4:22Reference/48native observations
 from eight reused plus three additive post-model histories,37focused methods per
-Python mode. Next qualify visibility-neutral closed workers and ordinary module
-reuse, retaining identical purity/type/capture rules across exported visibility. Keep
+Python mode. Visibility-neutral public/imported workers now qualify44Reference/96native on
+eleven reused histories; full2796 at e240aa176 covers the accumulated task work.
+The subsequent imported-effect correction preserves original public bounds, with
+23focused checks and unchanged valid APIs/Core output. Next allow existing
+exact-error propagation only after the child has joined, keeping prelude and
+observation exclusions. Keep
 application errors, worker traps and launch refusal separate, with complete
 vacant multiword output cleanup. Continue
 remaining S2/S5 work; bounded connectors are not full resource coverage.

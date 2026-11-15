@@ -2,7 +2,7 @@
   "schema_version": 2,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "s5-scoped-concurrency-and-traversal",
+  "phase": "s5-checked-task-composition",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -91,7 +91,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "16c39a49def8fce1bc647b50ca520ad750fb9918",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Visibility-neutral closed workers and ordinary module composition with unchanged effect/type/capture checks.",
+  "next_milestone": "Exact-error propagation after task join, then remaining resource/traversal/module milestones.",
   "milestones": [
     {
       "id": "S0",
@@ -591,6 +591,8 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
+    "status": "Task composition qualified through public/imported pure Result workers; imported public effect bound defect corrected separately.",
+    "published_checkpoint": "c5db75ebd",
     "current_Core": {
       "source_revision": "b0fd259bb",
       "build": "Incremental Lake -H build vive nativeC declarations, actual exit0; /tmp/vive-scope-core-build-20261115.log",
@@ -604,325 +606,73 @@
       "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
       "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
     ],
-    "record_field_replacement": {
-      "issue": 427,
-      "original_freeze": "37e3bfcfb",
-      "later_static_fault_plan": "fbfa208fa",
-      "source_commands": 15,
-      "component_methods_per_mode": 89,
-      "native": "passed62ba2527f:20Ref40pointer40value/97expectedstatuses/runner-supervisor0",
-      "spec": "S-RECORD-009; D177/C188",
-      "qualification": "surface/tests/records/field-replacement/QUALIFIED.json"
-    },
-    "resource_field_replacement": {
-      "issue": 428,
-      "freeze": "9a25be408",
-      "Source_real_provider_check_exit": 0,
-      "Core_admissions": 4,
-      "native": "passed e0890caff:12Ref24pointer24value64statusesrunner/supervisor0",
-      "qualification": "surface/tests/records/field-resources/QUALIFIED.json"
-    },
     "paths": [
-      "core/Vive/Frontend.lean",
-      "core/tests/integration/private_resource_headers/",
-      "surface/compiler/owned_product_core.py",
-      "surface/tests/component/test_owned_product_core.py",
-      "surface/tests/owned-products/",
+      "surface/compiler/",
+      "surface/tests/concurrency/",
+      "surface/tests/effects/imported-bounds/",
       "surface/spec/",
       "core/spec/",
       "docs/spec/"
     ],
-    "status": "Scalar/Result workers, pure setup, post-join control and exact helper error propagation qualified at their separate fixed gates; full2773 remains historical.",
-    "published_checkpoint": "a711d22df",
-    "next_design": "surface/PLAN.md",
-    "next": "Qualify visibility-neutral closed public workers and module reuse; continue remaining S2/S5 features.",
-    "scoped_field_candidate": {
-      "freeze": "709c74258",
-      "contract": "surface/tests/records/field-scopes/CONTRACT.md",
-      "cases": "surface/tests/records/field-scopes/CASES.json",
-      "status": "finite-native-qualified",
-      "methods_per_mode": 134,
-      "Core_admissions": 4,
-      "qualification": "surface/tests/records/field-scopes/QUALIFIED.json",
-      "revision": "3f82b0fd60cc9ef90ee273f5e5442b988cbbc358"
-    },
-    "completed_summaries": {
-      "integration": "docs/research/results/compiler-scaling-integration-linux.json",
-      "native_compound_inputs": "surface/tests/records/native-outcome-inputs/QUALIFIED.json",
-      "pure_field_replacement": "surface/tests/records/field-replacement/QUALIFIED.json",
-      "resource_field_replacement": "surface/tests/records/field-resources/QUALIFIED.json"
-    },
-    "recent_full_Source": {
-      "revision": "3f82b0fd6",
-      "methods": 2057,
-      "seconds": 336.849,
-      "exit": 0,
-      "prior_failure": "e0890caff2050exit1 remains separately retained; parserfixace789994 passes42affectednormal/-O"
-    },
-    "owned_wrapper_plan": "surface/design/owned-wrappers.md",
-    "owned_product_generator": {
-      "freeze": "1b3c7a9a0",
-      "source": "surface/compiler/owned_product_core.py",
-      "status": "reused representation replay0 after preserved initial guardfailure;11focusednormal/optimized0",
-      "Source_grammar": "bounded development S-RECORD-012 implemented; production freeze unselected",
-      "implementation": "16c39a49d",
-      "core_build": "181f3e9e3",
-      "privacy_adoption": "f09736669",
-      "qualification_revision": "dc2ca1023",
-      "source_units": "5 normal/5 optimized exit0",
-      "descriptor": "fe2934bc1",
-      "adapter": "920955d2d",
-      "retained_original": "docs/research/results/owned-product-core-linux.json",
-      "terminal_error_packet": "ef5a21d84",
-      "terminal_error_qualification": "surface/tests/owned-products/terminal-errors/QUALIFIED.json",
-      "descriptor_retention": "docs/research/results/owned-product-descriptor-linux.json",
-      "issue": 431,
-      "source_connector": "7b902c263",
-      "source_candidate_freeze": "41527984b",
-      "source_qualification": "surface/tests/records/owned-wrappers/source-candidate/QUALIFIED.json",
-      "source_full_checkpoint": {
-        "revision": "f4d13eec2",
-        "methods": 2082,
-        "seconds": 301.876,
-        "actual_exit": 0,
-        "prior_2081_exit1_preserved": true
-      },
-      "source_retention": "docs/research/results/owned-wrapper-source-linux.json",
-      "take_qualification": "surface/tests/records/owned-wrappers/take-helpers/QUALIFIED.json",
-      "take_implementation": "87c6d37f2",
-      "take_freeze": "78fa5c3b8",
-      "returns_freeze": "d34f3157c",
-      "returns_status": "qualified-bounded-direct-private-same-nominal",
-      "docs_merge": "a8dbfc504",
-      "take_retention": "docs/research/results/owned-wrapper-take-linux.json",
-      "returns_implementation": "a0d020eeb",
-      "returns_qualification": "surface/tests/records/owned-wrappers/returns/QUALIFIED.json",
-      "factories_freeze": "ac366ac4f",
-      "factories_status": "qualified at 0aa1286f3",
-      "returns_retention": "docs/research/results/owned-wrapper-returns-linux.json"
-    },
-    "owned_product_factories": {
-      "issue": 431,
-      "freeze": "ac366ac4f",
-      "status": "qualified at 0aa1286f3:12 Reference/24 pointer/24 value; four static actors/two informed faults; runner/supervisor0",
-      "Source_methods_per_mode": 109,
-      "Source_exits": [
-        0,
-        0
-      ],
-      "rule": "S-RECORD-015",
-      "next": "Verify raw retention and publish; assess pure acquisition factory or exact-child rewrap as next separate slice.",
-      "qualification": "surface/tests/records/owned-wrappers/factories/QUALIFIED.json"
-    },
-    "owned_product_conversion": {
-      "issue": 431,
-      "freeze": "7dc46707c",
-      "status": "qualified4da4a0ed0:12Reference/24pointer/24value; five static actors/two informed Source faults;116 Source normal/-O0;55expectedstatuses runner/supervisor0",
-      "rule": "S-RECORD-016",
-      "next": "Retain raw evidence and publish; assess explicit owner result-expression sugar separately.",
-      "qualification": "surface/tests/records/owned-wrappers/rewrap/QUALIFIED.json"
-    },
-    "owned_product_call_returns": {
-      "issue": 431,
-      "freeze": "8d485e190",
-      "status": "qualified4b6e8a81a:14Reference/28pointer/28value;124Source normal/-O0;55expectedstatuses runner/supervisor0",
-      "rule": "S-RECORD-017",
-      "next": "Publish retained checkpoint; implement typed Core carrier witness for frozen owning-result factory candidate5cd0b0c6c.",
-      "qualification": "surface/tests/records/owned-wrappers/call-returns/QUALIFIED.json"
-    },
-    "full_Source_checkpoint": {
-      "revision": "45fbe5010aa380b96b5f4ade3dc991b0713e7c80",
-      "methods": 2160,
-      "duration_seconds": 226.519,
-      "test_process_exit": 0,
-      "detached_supervisor_completion_record": 0,
-      "launcher_tool_exit": 0,
-      "status": "passed at exact recorded revision; detached supervisor owns actual test wait",
-      "prior_clean_revision": "08c23118b",
-      "same_revision_interrupted_run": {
-        "methods": 2160,
-        "duration_seconds": 285.669,
-        "unittest_text": "OK",
-        "actual_test_process_exit": null,
-        "outer_exec_tool_exit": 143,
-        "original_context": "running, preserved unchanged",
-        "causal_explanation": "Signal sender not established; printed Git timeout is synthetic mock output, not actual Git evidence"
-      },
-      "older_unresolved_retention": "docs/research/results/owned-products-full-source-supervision.json"
-    },
-    "owned_result_factories": {
-      "issue": 431,
-      "freeze": "5cd0b0c6c",
-      "status": "qualifiedb826f28cc:14Reference/28pointer/28value;136Source + separate60compatibility normal/-O0;55expectedstatuses runner/supervisor0",
-      "plan": "surface/design/owned-result-factories.md",
-      "next": "Retain raw evidence and publish; freeze stored owning-result conditional-cleanup histories before implementation.",
-      "limits": "PolicyErr0 is not injected allocation refusal; stored/propagated owning outcomes/public ABI/general sums remain excluded.",
-      "core_prerequisite": "surface/tests/records/owned-wrappers/result-candidate/core/QUALIFIED.json",
-      "qualification": "surface/tests/records/owned-wrappers/result-candidate/QUALIFIED.json"
-    },
-    "stored_owning_results": {
-      "issue": 431,
-      "freeze": "fc0255571",
-      "informed_controls_freeze": "3b0ce3bc9",
-      "status": "qualified883cf08c7:18Reference/36pointer/36value;143Source normal/-O0;57expectedstatuses runner/supervisor0",
-      "next": "Retain raw evidence and publish; plan private consuming carrier helpers separately.",
-      "limits": "No native terminal count from heap-empty, no allocation refusal injection, no copy/assignment/parameters/propagation/public ABI.",
-      "qualification": "surface/tests/records/owned-wrappers/result-stored/QUALIFIED.json"
-    },
-    "owning_result_consumers": {
-      "issue": 431,
-      "freeze": "58a66dafc",
-      "informed_controls_freeze": "fda1cd44a",
-      "status": "qualified3523a9d2c:20Reference/40pointer/40value;150Source normal/-O0;60expectedstatuses runner/supervisor0",
-      "next": "Raw retention verified; whole-carrier outputs remain a separate candidate.",
-      "qualification": "surface/tests/records/owned-wrappers/result-consumers/QUALIFIED.json"
-    },
-    "source_terminal_errors": {
-      "issue": 431,
-      "freeze": "08c23118b",
-      "producing_revision": "79dbedc84",
-      "status": "qualified12Reference/24pointer/24value;53expectedstatuses runner/supervisor0;no compiler change",
-      "qualification": "surface/tests/records/owned-wrappers/source-terminal-errors/QUALIFIED.json",
-      "retention": "verified private release with fresh download and isolated restore"
-    },
-    "owning_result_forwarders": {
-      "rule": "S-RECORD-021",
-      "freeze": "df0fa7696",
-      "status": "qualified9026e600a:12Reference/24pointer/24value;6static;38expectedstatuses runner/supervisor0",
-      "affected_methods_per_mode": 94,
-      "normal_exit": 0,
-      "optimized_exit": 0,
-      "qualification": "surface/tests/records/owned-wrappers/result-forwarders/QUALIFIED.json"
-    },
-    "owning_result_propagation": {
-      "rule": "S-RECORD-022",
-      "freeze": "a7535657f",
-      "diagnostic_adoption": "198baac43",
-      "status": "qualifiedd5d0c0ba7:12Reference/24pointer/24value;6static;38expectedstatuses runner/supervisor0",
-      "qualification": "surface/tests/records/owned-wrappers/result-propagation/QUALIFIED.json",
-      "affected_Source_methods_per_mode": 98,
-      "affected_Source_exits": [
-        0,
-        0
-      ]
-    },
-    "owned_record_metadata": {
-      "rule": "S-RECORD-023",
-      "freeze": "6cb71d320",
-      "diagnostic_adoption": "bf4f5acbd",
-      "status": "qualified45fbe5010:16Reference/32pointer/32value;6static;separate16Reference/16pointer admitted faults;56expectedstatuses runner/supervisor0",
-      "affected_Source_methods_per_mode": 105,
-      "affected_Source_exits": [
-        0,
-        0
-      ],
-      "qualification": "surface/tests/records/owned-wrappers/record-metadata/QUALIFIED.json",
-      "retention_summary": "docs/research/results/owned-record-metadata-source-linux.json",
-      "retention_status": "verified private release download and isolated restore"
-    },
-    "scoped_scalar_pair": {
-      "issue": 432,
-      "plan": "surface/design/bounded-scoped-pair.md",
-      "status": "implemented one-child/foreground connector; working-tree18Reference/40native pass; fixed qualification next",
-      "parallel_review": "Jeff team invited to review Core admission/native boundary; Root owns Source integration",
-      "freeze": "224e2d59f",
-      "cases": "surface/tests/concurrency/scalar-pair/CASES.json",
-      "two_spawns": "Deferred: independent launch gates and refusal/child-failure settlement must be preserved",
-      "ordered_holdout": "293e761b7: separate15-vs18 weighted post-join observation; original sum cannot establish result routing",
-      "physical_captures": "Fresh distinct Core slots per scalar actual occurrence, including repeated names/literals within an arm; no readonly allDiff waiver",
-      "authority_receiver": "Jeff SurfaceShift has independent client-side API/effect receiver pending implementation",
-      "authority_status": "Explicit spawn/empty declarations, acyclic requirements, API fingerprints and module/editor preservation implemented; task bodies pending",
-      "next": "Freeze implementation commit and replay existing independent receiver with native pthread counters/real launch refusal."
-    },
-    "scalar_child": {
-      "authority": "9ab86d868",
-      "implementation": "9467424a4",
-      "qualification": "surface/tests/concurrency/scalar-pair/QUALIFIED.json",
-      "per_compiler": {
-        "Reference": 18,
-        "native": 40
-      },
-      "compilers": [
-        "GCC",
-        "Clang18"
-      ],
-      "limits": "One child plus foreground; same corpus in both compiler runs; no general tasks or performance claim."
-    },
-    "serial_byte_traversal": {
-      "revision": "2c32ee788",
-      "qualification": "surface/tests/libraries/scoped-byte-traversal/QUALIFIED.json",
-      "Reference": 16,
-      "pointer": 32,
-      "value": 32,
-      "generic_Plan_binding": false
-    },
-    "latest_full_attempts": {
-      "system": {
-        "revision": "a711d22df",
-        "methods": 2766,
-        "exit": 1,
-        "errors": 25,
-        "cause": "Missing tiktoken in system Python"
-      },
-      "virtualenv": {
-        "revision": "c7dbb5c07",
-        "methods": 2766,
-        "exit": 1,
-        "errors": 1,
-        "cause": "ProcessLookupError in procfs test observer"
-      },
-      "focused_fix": {
-        "revision": "f8f7d9efb",
-        "methods": 12,
-        "exit": 0
-      },
-      "fresh_full": "pending; do not claim aggregate pass"
-    },
     "latest_full_pass": {
-      "revision": "61a25ae6dfc8ebd1409a494bca1980ff239a84d2",
-      "methods": 2773,
-      "seconds": 517.84,
+      "revision": "e240aa17605dd5235dca0b8c655fc36047bd14ea",
+      "methods": 2796,
+      "seconds": 549.91,
       "actual_test_exit": 0,
       "detached_completion_record": 0,
-      "scope": "Includes joined scalar control and procfs test fix, before scalar-prelude extension.",
-      "raw": "/tmp/vive-joined-control-full-20261115"
+      "HEAD_unchanged": true,
+      "scope": "Includes scalar setup, Result workers, pure helper propagation and public/module worker eligibility; precedes imported-effect correction.",
+      "raw": "/tmp/vive-public-workers-full-20261115"
     },
-    "scalar_prelude": {
-      "feature": "03111068c",
-      "qualification_revision": "f6775c9fb",
-      "cases": "67682b9e7",
-      "Reference": 12,
-      "native": 32,
-      "Source_methods_per_mode": 26,
-      "qualification": "surface/tests/concurrency/scalar-prelude/QUALIFIED.json",
-      "limits": "Full2773 precedes this extension; only scalar setup and native launch-precedence cases qualified."
+    "current_gates": {
+      "scalar_child": "surface/tests/concurrency/scalar-pair/QUALIFIED.json",
+      "postjoin_control": "surface/tests/concurrency/joined-control/QUALIFIED.json",
+      "scalar_setup": "surface/tests/concurrency/scalar-prelude/QUALIFIED.json",
+      "Result_workers": "surface/tests/concurrency/result-workers/QUALIFIED.json",
+      "worker_propagation": "surface/tests/concurrency/result-propagation/QUALIFIED.json",
+      "public_workers": "surface/tests/concurrency/public-workers/QUALIFIED.json",
+      "imported_effect_bounds": "surface/tests/effects/imported-bounds/QUALIFIED.json",
+      "serial_traversal": "surface/tests/libraries/scoped-byte-traversal/QUALIFIED.json"
     },
-    "joined_control": {
-      "feature": "46b1b55f7",
-      "qualification_revision": "61a25ae6d",
-      "Reference": 16,
-      "native": 36,
-      "qualification": "surface/tests/concurrency/joined-control/QUALIFIED.json"
+    "imported_effect_correction": {
+      "implementation": "34358e6d3",
+      "qualification": "432bf8f4c",
+      "methods_per_mode": 23,
+      "Source_accepts": 5,
+      "Source_refusals": 5,
+      "same_APIs": 2,
+      "byte_identical_Core_products": 4,
+      "native_reruns": 0,
+      "full_run": "Prior2796 precedes correction."
     },
-    "next_result_workers": {
-      "freeze": "10679ebab",
-      "status": "qualified-bounded-scalar-payload-workers",
-      "cases": "surface/tests/concurrency/result-workers/CASES.json",
-      "implementation": "2cc34366f",
-      "qualification": "surface/tests/concurrency/result-workers/QUALIFIED.json",
-      "Reference": 16,
-      "native": 36,
-      "Source_methods_per_mode": 32
+    "next": {
+      "task": "Admit exact-error propagation after the joined observation, retaining parent setup and task-observation exclusions.",
+      "packet_revision": "d4047dd15",
+      "cases": "surface/tests/concurrency/joined-propagation/CASES.json",
+      "status": "Frozen, unimplemented; same nominal Fault0 deliberately coalesces launch/application error words, not join phases."
     },
-    "worker_propagation": {
-      "implementation": "29a98b7eb",
-      "qualification_revision": "3d1f729a4",
-      "qualification": "surface/tests/concurrency/result-propagation/QUALIFIED.json",
-      "reused_histories": 8,
-      "postmodel_holdouts": 3,
-      "Reference": 22,
-      "native": 48,
-      "Source_methods_per_mode": 37
+    "retention": {
+      "verified": [
+        "surface-scalar-child-linux",
+        "scoped-byte-traversal-linux",
+        "scalar-task-control-linux",
+        "scalar-result-workers-linux"
+      ],
+      "pending": "public-worker-visibility-linux"
+    },
+    "atlas": {
+      "port": 8791,
+      "paired_edition": "0.1-draft.199",
+      "HTML_pages": 1142,
+      "links_checked": 187490,
+      "build_exit": 0,
+      "static_check_exit": 0,
+      "fresh_browser_check": false
+    },
+    "cleanup": {
+      "owned_Rust_outputs": 0,
+      "native_outputs": "All current receiver-owned ELF outputs retired after consumers.",
+      "retained_cache": "Shared active Core .lake/build, about2GiB, needed for imminent gates."
     }
   },
   "history": {
@@ -1328,7 +1078,51 @@
         ],
         "reason": "Retire superseded run narratives from active context; preserve original values in immutable Git and owning qualification guides."
       }
-    ]
+    ],
+    "active_work_archive": {
+      "revision": "432bf8f4c",
+      "path": "surface/PROGRESS.json",
+      "field": "active_work",
+      "retained_keys": [
+        "owner",
+        "continue_after_checkpoint",
+        "current_Core",
+        "constraints",
+        "record_field_replacement",
+        "resource_field_replacement",
+        "paths",
+        "status",
+        "published_checkpoint",
+        "next_design",
+        "next",
+        "scoped_field_candidate",
+        "completed_summaries",
+        "recent_full_Source",
+        "owned_wrapper_plan",
+        "owned_product_generator",
+        "owned_product_factories",
+        "owned_product_conversion",
+        "owned_product_call_returns",
+        "full_Source_checkpoint",
+        "owned_result_factories",
+        "stored_owning_results",
+        "owning_result_consumers",
+        "source_terminal_errors",
+        "owning_result_forwarders",
+        "owning_result_propagation",
+        "owned_record_metadata",
+        "scoped_scalar_pair",
+        "scalar_child",
+        "serial_byte_traversal",
+        "latest_full_attempts",
+        "latest_full_pass",
+        "scalar_prelude",
+        "joined_control",
+        "next_result_workers",
+        "worker_propagation"
+      ],
+      "note": "Earlier owning-value and task milestones, original evidence and historical next steps remain at this immutable revision."
+    }
   },
   "implemented_feature_catalogue": "surface/spec/SPEC.md"
 }
