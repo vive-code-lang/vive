@@ -130,6 +130,21 @@ The example returns 285. Do not rebuild expensive application baselines for a do
 - `surface/README.md`, `surface/PLAN.md`, `surface/DECISIONS.md`, `surface/CORE_INTERFACE.md`, `surface/RESEARCH.md`, `surface/PROGRESS.json`: consolidated active Surface plan, decision status, reviewed Core boundary, research trace and implementation checkpoint. Start here for Surface work; preserve the earlier research sources and their evidence limits.
 - `surface/tests/host-ordering/README.md`: bounded explicit host-input connector and its separate Source runtime, editor/provider freshness, product-preservation and ABI/behavior mutation receipts. The `algorithm/` client qualifies 36 Source-owned policy histories (both modes produce identical Rust), plus a separate six-wrapper cohort of 16 literals and one Count entry boundary. Controlled domain/error histories and separately scored asymmetric routing counterexamples also pass. Preserve failed attempts and actual source/tool pins. Four earlier cases remain admission-only; remaining binding/direct-Core misuse and broader wrong-policy controls, general projection/traversal, broader backend leads and complete costs remain open. These finite cohorts do not establish the minimum whole-agent token gate.
 - `surface/tests/host-fields/{README.md,paths/README.md,slices/README.md,text/README.md}`: delivered bounded S-LIBRARY-006 through009 host word/Bool, nested, slice-length/indexed scalar and direct text comparison connectors. Each uses fresh exact public schemas and existing Core operations/ABI. The latest text gate passes59 host methods per Python mode and70 Reference/140 static+20 dynamic each safe/raw native; do not add reused/route counts as independent histories. Unequal text is successful Bool0, distinct from trap; no getter purity/cache or full ordering parity follows. Release inventory guides retain exact raw evidence; latest pending retention is explicit in STATE. The separate `text/JSON-TRANSPORT.md` counterexample tracks pinned Lean JSON surrogate input corruption under #352; direct UTF-8 tapes preserve frozen bytes without a Core upgrade. The direct-field ordering composition under `surface/tests/host-ordering/fields/` now passes exactly36 reused stable cases and the old API; broader callback/Err0/fullword differences remain. Leading function-scoped field capture is a separately frozen candidate under #354, not an implemented alias/escape grant.
+- `surface/tests/records/native-outcomes/`: #425 pure scalar/Bool-input public
+  record-bearing Result/named producers use existing checked Core words, explicit
+  tag/active leaves/zero padding and actual generated value headers. Eight original
+  histories qualify16Reference/32pointer/32value at `c471d2e11`; static/fault actors
+  stay separate. Record-bearing inputs and mixed authority remain excluded; #426
+  is a prospective follow-up, not an implemented grant. Old scalar/plain-record
+  APIs/Core products remain exact. The2021-method broad Source attempt retains
+  exit1 from one old auto-producer refusal assertion; test-only adoption passes
+  affected80normal/-O, not a clean full rerun.
+- `surface/tests/build/compact-layout/`: explicit `build-lib --link-layout compact`
+  preserves omitted-option flags/manifest shape. Sixteen paired bundles/28 reused
+  calls qualify at `8a31168be`, with verified289-member retention. Complete bundles
+  save8709–8789bytes after metadata in these cases; platform license text and
+  load/runtime/RSS/full-deployment costs remain open. No universal size/whole-agent
+  claim or default switch follows.
 - `surface/TOKENS.md`, `surface/SYNTAX.md`, `surface/FEATURES.md`, `surface/features.json`, `surface/RESOURCES.md`: owner-directed minimum 2x token-efficiency gate against Core, with continued improvement beyond it, recovered design mechanisms/guarantees and general resource coverage. Preserve SSH alongside the other profiles; keep measured results separate from targets and distinguish typed concurrency from parallel compiler checking.
 - `docs/project-brief.txt`: project brief, with canonical naming.
 - `docs/vive/`: full proposed specification, 100 language dossiers, 47 consolidated advantages, 44 limitations, 24 requirements and 91 finding dispositions.

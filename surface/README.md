@@ -47,6 +47,11 @@ Core-generated C headers and selected API metadata. Inputs remain runtime values
 `build-lib --entries NAME...` additionally packages one to eight Source-only
 public exports in one library with per-entry generated headers/APIs; see
 [native export groups](tests/build/library-group/README.md).
+Optional [`--link-layout compact`](tests/build/compact-layout/README.md) selects
+measured ELF packaging with default flags unchanged. Pure scalar-input
+[record-bearing outcome producers](tests/records/native-outcomes/README.md)
+also use the existing checked word carrier and generated headers; record-bearing
+inputs remain outside that bounded profile.
 `build-lib` preserves the existing standalone `build` command. The [frozen-provider extension](tests/build/library-provider/README.md) separately
 admits explicit checked readonly Core providers. Provider-free plain records use
 the qualified word-leaf path above. Owning/host/mutable library interfaces and

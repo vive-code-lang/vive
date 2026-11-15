@@ -21,6 +21,11 @@ bundles save8709–8789bytes aftermetadata. Platform license text and complete
 runtime/deployment costs remainopen. #423 indicesqualified/42memberretained.
 
 Both specs D175/C186; historical Core interface lock unchanged. Atlas8791 serves
-D174; rebuild at next stable checkpoint. Port8787 belongs to another project.
+D175; static site checks pass1052pages/183566links. Port8787 belongs to another project.
 Jeff owns broader inference/shared/call-planning scaling; coordinate overlaps.
 No owned Rust outputs; preserve shared active Core.lake. Credentials remain.local.
+
+Next #426: independent pure copyable input/composition packet is in scratch;
+freeze it before code. Seven old API/fourteen Core products captured in
+/tmp/vive-native-compound-input-dev-426/before all exit0. Input capability is
+not implemented yet. Context map/plan links identify current excluded profiles.
