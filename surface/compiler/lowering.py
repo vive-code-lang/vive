@@ -348,7 +348,7 @@ class Emitter:
         if fn.body is None or fn.name in self.checked.operation_functions:
             return None
         for (parameter, _), kind, value in zip(fn.params, fn.parameter_types, arguments):
-            if kind.root().name in self.checked.resources and fn.modes.get(parameter.text) == 'take':
+            if owned_values.owner_kind(self.checked, kind.root().name) is not None and fn.modes.get(parameter.text) == 'take':
                 return value, kind.root().name
         return None
 
@@ -360,7 +360,7 @@ class Emitter:
             name = kind.root().name
             if isinstance(name, RecordType):
                 self.guard_record(value, name, token)
-            elif name not in self.checked.resources and not isinstance(name, OutcomeType):
+            elif owned_values.owner_kind(self.checked, name) is None and not isinstance(name, OutcomeType):
                 self.guard(value, name, token)
 
     def call(self, node, env, result):
@@ -379,7 +379,7 @@ class Emitter:
                 snapshots = tuple(self.slot() for _ in values)
                 self.copy_result(snapshots, values, child.token)
                 args.append(snapshots); continue
-            if child.type.root().name in self.checked.resources:
+            if owned_values.owner_kind(self.checked, child.type.root().name) is not None:
                 args.append(env[child.binding]); continue
             value = self.expression(child, env); snapshot = self.slot()
             self.emit(f'set {snapshot} {value}', child.token); args.append(snapshot)
@@ -393,7 +393,17 @@ class Emitter:
                               windowed=any(child.kind == 'byte_window' for child in node.children),
                               reborrowed=reborrowed)
         else:
+            taken = self.taken_owner(fn, args)
+            wrapper = taken is not None and owned_values.product(self.checked, taken[1]) is not None
+            if wrapper:
+                # Argument guards precede the consuming entry. Once entered,
+                # traps settle this callee's wrapper and bypass its old cleanup.
+                self.guard_call_inputs(fn, args)
+                outer = self.owner_traps[taken[0]][1]
+                owned_values.install_cleanup(self, *taken, outer, node.token)
             self.function(fn, args, result)
+            if wrapper:
+                self.trap = outer
 
     def call_outputs(self, plan, actuals, token, *, ignored=()):
         for name, occupancy in zip(plan.formals, plan.occupancy):
@@ -909,13 +919,13 @@ class Emitter:
             fail('S_LIMIT', 'call expansion budget exceeded', fn.token)
         parameters = dict(zip(fn.bindings, args))
         env = {binding: variant_values.Stored(self.slot(plan.storage),plan) if (plan := self.checked.variant_bindings.get(binding))
-               else parameters[binding] if binding in parameters and (binding.type.root().name in self.checked.resources or is_readonly_type(self.checked,binding.type.root().name))
+               else parameters[binding] if binding in parameters and (owned_values.owner_kind(self.checked, binding.type.root().name) is not None or is_readonly_type(self.checked,binding.type.root().name))
                else self.slot(product.core_name) if (product := owned_values.product(self.checked, binding.type.root().name)) is not None
                else tuple(self.slot() for _ in range(binding.type.root().name.width)) if isinstance(binding.type.root().name, (OutcomeType, RecordType))
                else self.slot(binding.type.root().name.core) if isinstance(binding.type.root().name, HostCaptureType)
                else self.slot(binding.type.root().name if binding.type.root().name in self.checked.resources else 'word') for binding in fn.bindings}
         for binding, value in zip(fn.bindings, args):
-            if binding.type.root().name in self.checked.resources or is_readonly_type(self.checked,binding.type.root().name):
+            if owned_values.owner_kind(self.checked, binding.type.root().name) is not None or is_readonly_type(self.checked,binding.type.root().name):
                 continue
             elif isinstance(binding.type.root().name, (OutcomeType, RecordType)):
                 self.copy_result(env[binding], value, binding.token)

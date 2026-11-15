@@ -1,0 +1,111 @@
+{
+  "schema": "surface-owned-wrapper-take-qualified-1",
+  "issue": 431,
+  "rule": "S-RECORD-013",
+  "freeze": "78fa5c3b8",
+  "implementation": "87c6d37f2",
+  "producing_revision": "ea8771b75bd5480a532f4920c4652e0f0a54f8e9",
+  "status": "passed-bounded-normal-CLI-runtime",
+  "runner": "surface/tests/records/owned-wrappers/take-helpers/check.py",
+  "runner_exit": 0,
+  "supervisor_exit": 0,
+  "commands": {
+    "total": 48,
+    "exit_0": 42,
+    "exit_1": 2,
+    "exit_2": 4
+  },
+  "cohorts": {
+    "frozen_client_cases": 6,
+    "helper_entry_cases": 5,
+    "reused_constructor_preentry_control": 1,
+    "Reference": 12,
+    "pointer_native": 24,
+    "value_native": 24,
+    "strategies": [
+      "inline",
+      "shared"
+    ],
+    "optimizations": [
+      "O0",
+      "O2"
+    ],
+    "Reference_elements_held": 0,
+    "ordinary_consumed_Err0": {
+      "native_ok": true,
+      "words": [
+        1,
+        0
+      ]
+    },
+    "modeled_trap": {
+      "native_ok": false,
+      "pointer_words": [
+        987654321,
+        987654322
+      ],
+      "value_words": [
+        0,
+        0
+      ]
+    }
+  },
+  "static_actors": 4,
+  "informed_fault": {
+    "Core_products": 2,
+    "public_Core_API_unchanged": true,
+    "Core_admitted": true,
+    "Reference": 12,
+    "pointer_native": 12,
+    "optimization": "O2",
+    "unchanged_oracle_consumer_exit": 1,
+    "chronology": "postimplementation translator fault reused from prior local-wrapper gate; not new client cases"
+  },
+  "Source_checks": {
+    "methods_per_mode": 95,
+    "normal_exit": 0,
+    "optimized_exit": 0,
+    "revision": "ea8771b75",
+    "scope": "Affected synthetic-provider wrapper and legacy Source controls; no new full-suite claim"
+  },
+  "compatibility": {
+    "classification": "reused earlier local-wrapper packet under new compiler, not additive original histories",
+    "original_freeze": "41527984b",
+    "Reference": 8,
+    "pointer_native": 16,
+    "value_native": 16,
+    "static_actors": 6,
+    "separate_fault_Reference": 8,
+    "separate_fault_pointer": 8,
+    "commands": 50,
+    "runner_exit": 0,
+    "supervisor_exit": 0,
+    "producing_revision": "ea8771b75"
+  },
+  "chronology": {
+    "first_shared_development_admission_exit": 1,
+    "cause": "Procedure epilogue reused active child cleanup label b12",
+    "correction": "Save initial procedure failure label; unique per-procedure label regression added",
+    "corrected_development": "Both Core products and12 Reference pass in a separate working-tree run",
+    "test_setup_failure": "Initial synthetic test expected S_RESOURCE for unannotated wrapper; actual S_INFERENCE retained, expectation corrected separately"
+  },
+  "guarded_inputs": 301,
+  "project_Lean_imports": 162,
+  "tools_and_inputs_stable": true,
+  "cleanup": {
+    "new_gate_ELF": 10,
+    "new_gate_retired_allocated_bytes": 180224,
+    "reused_compatibility_ELF": 10,
+    "reused_retired_allocated_bytes": 180224,
+    "owned_Rust_outputs": 0
+  },
+  "retention_summary": "docs/research/results/owned-wrapper-take-linux.json",
+  "retention_status": "verified private release/download/isolated restore/optimized saved inspection exit0",
+  "limits": [
+    "One private explicit take input; nonowner scalar inference preserved; no wrapper nominal/mode inference.",
+    "No wrapper results/edit/view/public/multiple-owner inputs, compound extras, scopes/host/views/pending profiles.",
+    "Five helper-entry cases and one carried constructor guard; provider semantics and earlier control arithmetic are reused.",
+    "Earlier full2082Source pass is atf4d13eec2, not a fresh full suite at this helper revision.",
+    "No allocation/free counts, exact logical owner IDs, native theorem, whole-agent gain or performance claim."
+  ]
+}

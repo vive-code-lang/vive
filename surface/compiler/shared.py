@@ -29,7 +29,7 @@ class ProcedureEmitter(Emitter):
                 actuals.append(value); arguments.append(value); continue
             if isinstance(child.type.root().name, HostType):
                 actuals.append(env[child.binding]); arguments.append(env[child.binding]); continue
-            if child.type.root().name in self.checked.resources:
+            if owned_values.owner_kind(self.checked, child.type.root().name) is not None:
                 actuals.append(env[child.binding]); arguments.append(env[child.binding]); continue
             if isinstance(child.type.root().name, (OutcomeType, RecordType)):
                 values = self.result_value(child, env)
@@ -69,13 +69,14 @@ class ProcedureEmitter(Emitter):
 
     def procedure(self, fn, entry, private=False):
         from .entry_layout import plan as entry_plan
+        procedure_failure = self.trap
         layout = entry_plan(self.checked, fn) if entry else None
         result_width = layout.result_words if layout is not None else fn.result.width if isinstance(fn.result, (OutcomeType, RecordType)) else 1
         outputs = (self.result, *(self.slot() for _ in range(result_width - 1)))
         arguments = [tuple(self.slot() for _ in range(layout.parameters[index][2] if layout is not None else kind.root().name.width))
                      if isinstance(kind.root().name, (OutcomeType, RecordType)) else
                      self.slot(readonly_core_kind(self.checked,kind.root().name) or
-                               (kind.root().name if kind.root().name in self.checked.resources else 'word'))
+                               owned_values.owner_kind(self.checked, kind.root().name) or 'word')
                      for index, kind in enumerate(fn.parameter_types)]
         values = [slot for arg in arguments for slot in (arg if isinstance(arg, tuple) else (arg,))]
         if entry:
@@ -97,7 +98,7 @@ class ProcedureEmitter(Emitter):
         for slot in scratch:
             if not self.lazy_locals and self.persistent_word(slot):
                 self.emit(f'drop {slot}')
-        self.emit('return ok'); self.mark(self.trap)
+        self.emit('return ok'); self.mark(procedure_failure)
         for slot in scratch:
             if not self.lazy_locals and self.persistent_word(slot):
                 self.emit(f'drop {slot}')

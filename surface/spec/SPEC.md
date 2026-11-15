@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.181 / contract 192.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.182 / contract 193.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -1681,8 +1681,8 @@ cleanup before checking extracted metadata. Traps while the wrapper is live MUST
 open it and delegate to the child's declared terminal; generic wrapper drop is
 not its lifecycle policy. Ordinary returns still require explicit settlement.
 
-Construction/unpack in loops, nested owned fields, wrapper parameters/results,
-public declarations/signatures, owning sums/generics, imported wrapper graphs,
+Construction/unpack in loops, nested owned fields, wrapper results and parameters
+beyond S-RECORD-013, public declarations/signatures, owning sums/generics, imported wrapper graphs,
 using-scope synthesis, stored loans, host-owned and pending/operation profiles
 remain excluded. Existing copyable record snapshots and scalar/outcome host ABI
 are unchanged. No implicit instance/request association follows from this type.
@@ -1700,6 +1700,36 @@ failure and optional-registry compatibility fix remain separately recorded.
 Internal representation/terminal cohorts keep their own histories. No native
 theorem, allocation/free count, minimum token gain or general resource support
 is implied.
+
+<a id="s-record-013"></a>
+**S-RECORD-013 - Private consuming product inputs.** A private Source body MAY
+accept exactly one S-RECORD-012 product through an explicitly typed `take` input,
+for example `consume(take bundle:Bundle,flow:Flow)->Result[Wide,Code]`. Remaining
+inputs MUST resolve to scalar domains or Bool; existing monomorphic inference
+MAY determine those scalar inputs. The wrapper nominal and access mode MUST NOT
+be inferred. Results MUST be scalar/Bool or a scalar-payload Result. Wrapper
+results, edit/view/public wrapper inputs, multiple owners and compound extra
+inputs remain excluded.
+
+An actual wrapper argument MUST name the exact available innermost binding.
+Evaluate and guard other arguments before transferring its duty. Pre-entry
+failure retains caller cleanup; once entered, the callee MUST settle the wrapper
+on every ordinary return. Before unpack, modeled traps delegate wrapper cleanup;
+after unpack, they settle the extracted child. A later call cannot reuse the
+consumed caller binding, including after ordinary Err0. Err0 MUST remain outer
+native success with Source words `[1,0]`, distinct from modeled trap failure.
+
+Both emitters MUST use typed owner slots and consuming Core formals, without
+word-copying the wrapper. A shared procedure's terminal failure label MUST remain
+separate from its current lexical cleanup label; destructive unpack can change
+that cleanup target. Existing copyable scalar/record calls and public host ABI
+retain their behavior. This adds no scope/host/pending or wrapper-result grant.
+
+The [qualification](../tests/records/owned-wrappers/take-helpers/QUALIFIED.json)
+at `ea8771b75` covers normal CLI admission, both emitters, twelve Reference and
+twenty-four observations for each native return carrier. Four static actors and
+two informed fault products remain separate. Frozen cases, first failures, reused
+controls and limits are retained with that record; no native theorem follows.
 
 <a id="s-record-003"></a>
 **S-RECORD-003 - Irrefutable copyable record bindings.**

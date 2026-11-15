@@ -126,7 +126,8 @@ def check_ownership(checked, *, failure_site=None, entry_observer=None, single_o
                 callee = checked.functions.get(node.value)
                 if callee is not None and callee.body is not None:
                     for arg, kind, (param, _) in zip(node.children, callee.parameter_types, callee.params):
-                        if kind.root().name not in checked.resources:
+                        if (kind.root().name not in checked.resources and
+                                kind.root().name not in getattr(checked, 'owned_records', {})):
                             continue
                         if arg.binding not in live:
                             error('helper owner is unavailable or already consumed', arg)
@@ -241,7 +242,8 @@ def check_ownership(checked, *, failure_site=None, entry_observer=None, single_o
     for fn in checked.functions.values():
         if fn.body is not None:
             entry = tuple(binding for binding in fn.bindings[:len(fn.params)]
-                          if binding.type.root().name in checked.resources)
+                          if binding.type.root().name in checked.resources or
+                          binding.type.root().name in getattr(checked, 'owned_records', {}))
             operation_body = fn.name in checked.operation_functions
             if operation_body:
                 bindings = {b.name: b for b in entry}

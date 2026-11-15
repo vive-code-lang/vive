@@ -12,9 +12,27 @@ The local constructor and destructive unpack are implemented. Four independent S
 
 The first full Source run reported three failures in 2,081 tests. After the compatibility fix at `2c761a039`, a fresh run passed 2,082 at `f4d13eec2`. Earlier representation checks have their own [controls and evidence](tests/records/owned-wrappers/README.md). The paired language edition is D181/C192. Its Core interface review stays at `16c39a49d` with 814 paths.
 
-Next, qualify a private helper that consumes a wrapper and returns a scalar or `Result`. The [frozen helper cases](tests/records/owned-wrappers/take-helpers/README.md) distinguish cleanup before and after unpack. Wrapper returns, public ABI transport, loops over wrappers and nested owners remain open. [SF-007 design](design/owned-wrappers.md) · [Issue 431](https://github.com/vive-code-lang/vive/issues/431)
+Private consuming wrapper inputs now qualify at `ea8771b75`: six client cases
+(five helper-entry and one carried constructor guard), twelve Reference/twenty-four
+pointer/twenty-four value observations; four static cases and two informed fault
+products remain separate. All48 statuses, runner/supervisor0.95affected Source
+methods pass normal/-O; earlier local-wrapper cases replay separately as reused
+compatibility evidence. [Helper qualification](tests/records/owned-wrappers/take-helpers/QUALIFIED.json).
+The initial shared duplicate-label failure is preserved; the procedure now keeps
+its terminal failure root separate from active child cleanup. No new full-suite
+claim follows beyond the earlier2082-method checkpoint atf4d.
 
-The [November 14 checkpoint](https://github.com/vive-code-lang/vive/blob/47b9afd04/surface/STATE.md) preserves the predecessors, first failures and original tool receipts. Use [PROGRESS.json](PROGRESS.json) for subsequent changes.
+Next direct private wrapper returns are frozen in
+[the return packet](tests/records/owned-wrappers/returns/README.md) at `d34f3157c`;
+that extension remains unimplemented. Wrapper-bearing Result/sums, nested owners,
+public ABI and broader resource support remain open under #431. Scalar extra
+parameters retain monomorphic inference; wrapper nominal and take stay explicit.
+
+Jeff's documentation history through50efd204e was merged intact at684fea3c7.
+Only generated HTML conflicted; Markdown merged and both editions regenerated.
+Paired D182/C193 checks pass, unchanged Core review16c39a49d/814paths and ABI.
+Latest published Root checkpoint47b9afd04; the helper/merge commits await publication. Raw helper retention is verified
+in docs/research/results/owned-wrapper-take-linux.json. All native/build/HEAD guards are released.
 
 ## Delivered work: use the owning guides
 
@@ -47,11 +65,11 @@ application/deployment parity. Preserve SSH among all resource profiles.
 - Core tools are `core/.lake/build/bin/{vive,nativeC,declarations}`; pinned Lake:
   `.local/spec-tools/lean-4.19.0-linux/bin/lake`. The independent proof project uses
   Lean4.35. Core is mainly Jeff's responsibility; small integration fixes are allowed.
-- D178/C189 paired specs include bounded field/resource composition; inspect current check receipts. Historical interface review lock
-  `1f4112d80` /808 paths supersedes the historical review; tool receipts are separate. Generate both HTML
-  editions through `scripts/specs.py`, never by editing generated HTML.
-- Atlas currently serves D175 at **http://localhost:8791**. Port8787 belongs to another project:
-  leave it alone. Reader/CSS/JS/artwork are unchanged; no new browser/full-WCAG claim.
+- Paired specs D182/C193 use reviewed Core16c39a49d/814 paths. Interface review
+  and actual executable provenance remain distinct; regenerate both HTML editions.
+- Atlas8791 serves D182.16 Chromium reader combinations pass, actual0; tested
+  input hashes match committed files. Selected reader checks are not broadWCAG.
+  8787 belongs to another project; do not use it.
 - No owned Rust outputs. Shared active `core/.lake` was2.0GiB before the targeted
   dependency refresh; preserve it. Retire owned inactive native executables only
   after consumers finish. Required raw evidence belongs in verified private releases.
