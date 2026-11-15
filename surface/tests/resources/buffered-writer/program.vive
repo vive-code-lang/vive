@@ -1,0 +1,98 @@
+module buffered_writer;
+domain Byte = 0..255;
+domain Code = 0..63;
+domain Policy = 0..3;
+domain Guard = 0..1;
+domain Tiny = 0..0;
+domain DoneValue = 0..0;
+domain Score = 0..4194303;
+resource Clean using close_clean;
+resource Dirty using discard_dirty;
+sum Queued { Ok(Dirty), Err(Clean,Code) }
+sum Flushed { Ok(Clean), Err(Dirty,Code) }
+open_writer() -> Result[Clean,Code];
+queue(take owner:Clean,a:Byte,b:Byte) -> Queued;
+flush(take owner:Dirty) -> Flushed;
+close_clean(take owner:Clean) -> Result[DoneValue,Code];
+discard_dirty(take owner:Dirty) -> Result[DoneValue,Code];
+sum Report {
+  Done, Retried(Code), Discarded, Flush(Code), FlushAbort(Code,Code),
+  Retries(Code,Code), RetriesAbort(Code,Code,Code), Close(Code),
+  RetryClose(Code,Code), DiscardFailure(Code), Open(Code), Queue(Code),
+  QueueClose(Code,Code)
+}
+
+program(a:Byte,b:Byte,policy:Policy,guard:Guard) -> Report {
+  match open_writer() {
+    Err(e) => { return Open(e); }
+    Ok(clean) => {
+      match queue(clean,a,b) {
+        Err(retained,e) => {
+          match close_clean(retained) {
+            Ok(_) => { return Queue(e); }
+            Err(c) => { return QueueClose(e,c); }
+          }
+        }
+        Ok(dirty) => {
+          checked := Tiny(guard);
+          if policy == 3 { impossible := Tiny(guard + 1); }
+          if policy == 2 {
+            match discard_dirty(dirty) {
+              Ok(_) => { return Discarded(); }
+              Err(c) => { return DiscardFailure(c); }
+            }
+          }
+          match flush(dirty) {
+            Ok(empty) => {
+              match close_clean(empty) {
+                Ok(_) => { return Done(); }
+                Err(c) => { return Close(c); }
+              }
+            }
+            Err(pending,first) => {
+              if policy == 1 {
+                match flush(pending) {
+                  Ok(empty) => {
+                    match close_clean(empty) {
+                      Ok(_) => { return Retried(first); }
+                      Err(c) => { return RetryClose(first,c); }
+                    }
+                  }
+                  Err(last,second) => {
+                    match discard_dirty(last) {
+                      Ok(_) => { return Retries(first,second); }
+                      Err(c) => { return RetriesAbort(first,second,c); }
+                    }
+                  }
+                }
+              }
+              match discard_dirty(pending) {
+                Ok(_) => { return Flush(first); }
+                Err(c) => { return FlushAbort(first,c); }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+pub run(a:Byte,b:Byte,policy:Policy,guard:Guard) -> Score {
+  report := program(a,b,policy,guard);
+  match report {
+    Done => { return 0; }
+    Retried(first) => { return 262144 + Score(first) * 4096; }
+    Discarded => { return 524288; }
+    Flush(first) => { return 786432 + Score(first) * 4096; }
+    FlushAbort(first,final) => { return 1048576 + Score(first) * 4096 + Score(final) * 64; }
+    Retries(first,second) => { return 1310720 + Score(first) * 4096 + Score(second) * 64; }
+    RetriesAbort(first,second,final) => { return 1572864 + Score(first) * 4096 + Score(second) * 64 + Score(final); }
+    Close(final) => { return 1835008 + Score(final) * 4096; }
+    RetryClose(first,final) => { return 2097152 + Score(first) * 4096 + Score(final) * 64; }
+    DiscardFailure(final) => { return 2359296 + Score(final) * 4096; }
+    Open(cause) => { return 2621440 + Score(cause) * 4096; }
+    Queue(cause) => { return 2883584 + Score(cause) * 4096; }
+    QueueClose(cause,final) => { return 3145728 + Score(cause) * 4096 + Score(final) * 64; }
+  }
+}

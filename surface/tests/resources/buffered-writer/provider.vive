@@ -1,0 +1,58 @@
+resource Clean handle:word
+resource Dirty handle:word
+private foreign trusted nounwind proc raw_open c bw_open in handle?:word data?:word ok handle data err data
+private foreign trusted nounwind proc raw_queue c bw_queue in handle:word a:word b:word data?:word ok handle a b data err handle a b data
+private foreign trusted nounwind proc raw_flush c bw_flush in handle:word data?:word ok handle data err handle data
+private foreign trusted nounwind proc raw_close c bw_close in handle:word data?:word ok data err data
+private foreign trusted nounwind proc raw_discard c bw_discard in handle:word data?:word ok data err data
+
+proc open_writer in owner?:Clean data?:word ok owner data err data
+  locals handle:word
+  call raw_open handle data else refused
+  pack owner handle
+  return ok
+refused:
+  return err
+end
+
+proc queue in owner:Clean a:word b:word next?:Dirty data?:word ok a b next err owner a b data
+  locals handle:word
+  unpack owner handle
+  call raw_queue handle a b data else refused
+  drop data
+  pack next handle
+  return ok
+refused:
+  pack owner handle
+  return err
+end
+
+proc flush in owner:Dirty next?:Clean data?:word ok next err owner data
+  locals handle:word
+  unpack owner handle
+  call raw_flush handle data else refused
+  drop data
+  pack next handle
+  return ok
+refused:
+  pack owner handle
+  return err
+end
+
+proc close_clean in owner:Clean data?:word ok data err data
+  locals handle:word
+  unpack owner handle
+  call raw_close handle data else refused
+  return ok
+refused:
+  return err
+end
+
+proc discard_dirty in owner:Dirty data?:word ok data err data
+  locals handle:word
+  unpack owner handle
+  call raw_discard handle data else refused
+  return ok
+refused:
+  return err
+end
