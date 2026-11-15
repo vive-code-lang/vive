@@ -116,3 +116,17 @@ def select_product(name, metadata_words, *, terminal, instance):
              'require reconstructed Source word singletons, not physical outputs')
     return OwnedProductPlan(name, metadata_words, instance.callee, terminal.constants,
                             str(instance.library.path))
+
+
+def plan_for_product(product):
+    """Project a checked semantic descriptor onto internal physical workers.
+
+    Metadata domain guards belong to future Source construction admission; this
+    projection does not check values or authorize a Source constructor/unpack.
+    """
+    from surface.compiler.owned_products import OwnedProduct
+    _require(type(product) is OwnedProduct, 'require a checked private product descriptor')
+    plan = select_product(product.core_name, len(product.metadata),
+                          terminal=product.terminal, instance=product.instance)
+    _require(plan.field_schema == product.core_fields, 'semantic and physical field layouts differ')
+    return plan

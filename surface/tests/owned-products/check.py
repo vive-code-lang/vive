@@ -14,7 +14,8 @@ CORE = ROOT / 'core'
 sys.path.insert(0, str(ROOT))
 from surface.compiler.core_calls import CoreLibrary
 from surface.compiler.frontend import Checked
-from surface.experiments.owned_product_core import select_product
+from surface.experiments.owned_product_core import plan_for_product
+from surface.compiler.owned_products import check_product
 from surface.tools.provider_snapshot import decode
 
 
@@ -89,7 +90,14 @@ def main():
         report['provider'] = dict(entry=snapshot.entry, revision=snapshot.revision, sources=snapshot.sources, interface=snapshot.interface)
         for name, _ in snapshot.sources: inputs[name] = guarded(Path(name))
         checked = Checked((ROOT / 'surface/tests/records/field-resources/source.vive').read_text(), CoreLibrary(provider, snapshot.interface))
-        plan = select_product(packet['product'], packet['metadata_words'], terminal=checked.externals['discard'], instance=checked.core_instances['discard'])
+        product = check_product(checked, 'Bundle', core_name=packet['product'],
+                                owner_field='data', owner_nominal='Numbers',
+                                metadata=[('first', 'Wide'), ('second', 'Wide')])
+        plan = plan_for_product(product)
+        report['semantic_product'] = dict(module=product.module, name=product.name,
+            logical_fields=product.logical_fields, physical_fields=product.core_fields,
+            metadata=[dict(name=f.name, kind=f.kind, bounds=f.bounds) for f in product.metadata],
+            limits='Descriptor-to-Core projection only; no Source constructor or runtime metadata guard grant')
         require(plan.terminal_procedure == packet['terminal'] and list(plan.source_singletons) == packet['source_terminal_singletons'], 'checked plan differs from frozen contract')
         caller = (HERE / 'caller.vive').read_text(); marker = '# OWNED_PRODUCT_DEFINITIONS'
         require(caller.count(marker) == 1, 'definition marker changed')

@@ -7,7 +7,7 @@ import unittest
 
 from surface.compiler.core_calls import CoreLibrary, OwnerCall, WordCall
 from surface.compiler.core_instances import select
-from surface.experiments.owned_product_core import select_product
+from surface.experiments.owned_product_core import plan_for_product, select_product
 
 PROVIDER = Path(__file__).resolve().parents[3] / 'core/std/owned_vector.vive'
 
@@ -44,6 +44,33 @@ class OwnedProductCore(unittest.TestCase):
         self.assertEqual(text.count('\nend\n'), 3)
         self.assertNotIn('drop box', text)
         self.assertNotIn('vector_drop<word> child 0', text)  # Singletons are not ports.
+
+    def test_semantic_descriptor_projects_without_granting_source_construction(self):
+        from surface.compiler.checking import Checked
+        from surface.compiler.owned_products import check_product
+        terminal, instance = selection()
+        # Normal checking with synthetic metadata; not provider provenance.
+        source = ("module product; domain Meta=0..17; domain Done=0..0; "
+                  "resource Numbers using discard; "
+                  "discard(take owner:Numbers)->Result[Done,Done]=vector_drop[word]; "
+                  "pub run(n:Meta)->Meta{return n;}")
+        library = CoreLibrary.for_source(PROVIDER, {
+            'nominals': [], 'procedures': [{**instance.procedure,
+                'params': [], 'name': 'vector_drop'}]})
+        # This explicit instance takes no generic arguments in its projection.
+        source = source.replace('vector_drop[word]', 'vector_drop')
+        model = Checked(source, library)
+        product = check_product(model, 'Bundle', core_name='OwnedTrial',
+                                owner_field='data', owner_nominal='Numbers',
+                                metadata=[('stamp', 'Meta'), ('ready', 'Bool')])
+        plan = plan_for_product(product)
+        self.assertEqual(plan.field_schema, product.core_fields)
+        self.assertEqual(plan.source_singletons, product.source_singletons)
+        self.assertEqual(plan.terminal_procedure, model.externals['discard'].procedure)
+        self.assertEqual(product.metadata[0].bounds, (0, 17))
+        self.assertNotIn('Bundle', model.resources)
+        self.assertNotIn('Bundle', model.records)
+        with self.assertRaises(ValueError): plan_for_product(object())
 
     def test_zero_and_four_metadata_words_have_no_phantom_slots(self):
         terminal, instance = selection()
