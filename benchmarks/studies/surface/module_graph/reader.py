@@ -33,6 +33,7 @@ def inspect(directory):
     meta = read(directory/'meta.json')
     require(set(meta['cases']) == set(CHANGED) and set(meta['roots']) == set(ROOTS), 'case population')
     original = {}
+    standalone_peaks = []
     all_accepted = {name: [] for name in ('cold', 'warm', 'load', 'freshness')}
     by_case = {}
     totals = {'accepted': 0, 'rejected': 0, 'stale': 0, 'unavailable_revision': 0, 'worker_commands': 0}
@@ -72,6 +73,14 @@ def inspect(directory):
                         all_accepted['warm' if arm == 'warm' else 'cold'].append(row)
                     outputs.append(tuple(prefix.with_suffix(ext).read_bytes() for ext in ['.stdout', '.stderr']))
                     totals['worker_commands'] += 1
+                rss = dest/f'rss-{sample}'
+                if 'empty_command_peak_rss_bytes' in meta:
+                    native = read(rss.with_suffix('.json'))
+                    require(native['status'] == (2 if fails else 0), reason + ' native-launched status')
+                    outputs.append(tuple(rss.with_suffix(ext).read_bytes() for ext in ['.stdout', '.stderr']))
+                    if not fails:
+                        standalone_peaks.append(native['peak_rss_bytes'])
+                    totals['worker_commands'] += 1
             require(len(set(outputs)) == 1, reason + ' complete worker streams disagree')
             stdout, stderr = outputs[0]
             if fails:
@@ -101,8 +110,12 @@ def inspect(directory):
                 require(api['module'] == 'typo', reason + ' standalone module identity')
         by_case[case] = {arm: clock_summary(rows) for arm, rows in arms.items()}
         by_case[case].update(freshness=clock_summary(freshness), load=clock_summary(load))
-    return dict(meta=meta, counts=totals, median_per_root=by_case,
-                accepted_medians={key: clock_summary(rows) for key, rows in all_accepted.items()})
+    result = dict(meta=meta, counts=totals, median_per_root=by_case,
+                  accepted_medians={key: clock_summary(rows) for key, rows in all_accepted.items()})
+    if standalone_peaks:
+        result['admitted_cold_peak_rss_bytes'] = dict(minimum=min(standalone_peaks), median=median(standalone_peaks),
+                                                       maximum=max(standalone_peaks))
+    return result
 
 
 if __name__ == '__main__':

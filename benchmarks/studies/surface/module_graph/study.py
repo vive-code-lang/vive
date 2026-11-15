@@ -14,6 +14,7 @@ from time import perf_counter_ns
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 sys.path.insert(0, str(ROOT))
+from benchmarks.process_memory import RssLauncher, rss_bytes
 ROOTS = ('entry', 'left', 'right', 'units', 'other')
 SHARED = ('entry', 'left', 'right', 'units')
 CASES = {
@@ -35,10 +36,6 @@ def require(condition, reason):
         raise ValueError(reason)
 
 
-def rss_bytes(usage):
-    return usage.ru_maxrss * (1 if sys.platform == 'darwin' else 1024)
-
-
 def metric(elapsed, user, system, rss):
     return dict(wall_ns=elapsed, user_ns=round(user * 1e9), system_ns=round(system * 1e9),
                 process_cpu_ns=round((user + system) * 1e9), peak_rss_bytes=rss)
@@ -50,18 +47,22 @@ def measure(operation):
     result = operation()
     elapsed = perf_counter_ns() - start
     after = resource.getrusage(resource.RUSAGE_SELF)
-    cost = metric(elapsed, after.ru_utime - before.ru_utime, after.ru_stime - before.ru_stime, rss_bytes(after))
+    cost = metric(elapsed, after.ru_utime - before.ru_utime, after.ru_stime - before.ru_stime, rss_bytes(after.ru_maxrss))
     return result, cost
 
 
-def cold(entry, prefix):
+def cold(entry, prefix, launcher=None):
+    args = [sys.executable, ROOT/'surface/vive', 'api', entry]
     with prefix.with_suffix('.stdout').open('xb') as out, prefix.with_suffix('.stderr').open('xb') as err:
         start = perf_counter_ns()
-        with subprocess.Popen([sys.executable, ROOT/'surface/vive', 'api', entry], stdout=out, stderr=err) as child:
+        with subprocess.Popen(launcher.command(args) if launcher else args, stdout=out, stderr=err) as child:
             _, status, usage = os.wait4(child.pid, 0)
             elapsed = perf_counter_ns() - start
             child.returncode = os.waitstatus_to_exitcode(status)
-        record = dict(status=child.returncode, **metric(elapsed, usage.ru_utime, usage.ru_stime, rss_bytes(usage)))
+        if launcher:
+            record = dict(status=child.returncode, peak_rss_bytes=launcher.peak_bytes())
+        else:
+            record = dict(status=child.returncode, **metric(elapsed, usage.ru_utime, usage.ru_stime, rss_bytes(usage.ru_maxrss)))
     save(prefix.with_suffix('.json'), record)
 
 
@@ -110,6 +111,9 @@ def mutate(source, case):
 def study(directory, rounds):
     inputs = ROOT/'surface/tests/modules/fixtures'
     source = directory/'inputs'
+    launcher = RssLauncher(directory)
+    subprocess.run(launcher.command(['true']), check=True)
+    empty_rss = launcher.peak_bytes()
     shutil.copytree(inputs, source)
     # Force lazy compiler imports outside all warm clocks. Cold interpreters start
     # from scratch and use their normal Python startup configuration.
@@ -135,7 +139,7 @@ def study(directory, rounds):
                            retained_graph_fresh=fresh, checked_diagnostic=error, load=load_cost, freshness=freshness_cost)
             save(dest/'graph.json', details)
             for index_round in range(rounds):
-                names = ['cold-a', 'warm', 'cold-b']
+                names = ['cold-a', 'warm', 'cold-b', 'rss']
                 if (index + index_round + case_index) % 2:
                     names.reverse()
                 for arm in names:
@@ -147,9 +151,9 @@ def study(directory, rounds):
                         record = dict(status=status, **cost)
                         save(prefix.with_suffix('.json'), record)
                     else:
-                        cold(entry, prefix)
+                        cold(entry, prefix, launcher if arm == 'rss' else None)
     save(directory/'meta.json', dict(platform=platform.platform(), python=sys.version, executable=sys.executable,
-          filesystem_cache='uncontrolled', rounds=rounds, cases=list(CASES), roots=list(ROOTS),
+          filesystem_cache='uncontrolled', empty_command_peak_rss_bytes=empty_rss, rounds=rounds, cases=list(CASES), roots=list(ROOTS),
           compiler_revision='84594fca53d42c9d7b5dc6c286650287cf6b4b16'))
 
 
