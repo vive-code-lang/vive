@@ -202,17 +202,57 @@ def shared_nominal(tmp):
     print('Aliased nominal types agree across a source and an object-only package.')
 
 
+def copy_core_sources(source, dest):
+    if dest.exists():
+        return
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy(source,dest)
+    for dep in re.findall(r'^import (\S+\.vive)$',dest.read_text(),re.M):
+        copy_core_sources(source.parent/dep,dest.parent/dep)
+
+
+def utf8(tmp):
+    pkg=tmp/'utf8'
+    copy_core_sources(ROOT/'core/std/utf8.vive',pkg/'std/utf8.vive')
+    (pkg/'api.vive').write_text('module text; domain Word=0..18446744073709551615; '
+        'sum Scan { Ok(Word), Err(Word,Word) } '
+        'scan(view src:Bytes)->Scan exits ok(valid)=Ok(valid),err(valid,error)=Err(valid,error); '
+        'pub valid(view input:Bytes)->Bool;')
+    (pkg/'scan.vive').write_text('implements scan in src valid? error?\n'
+        '  call utf8_validate src valid error -> yes no\nyes:\n  return ok\nno:\n  return err\nend')
+    (pkg/'policy.vive').write_text('module text; implements valid(input) { '
+        'match scan(input) { Ok(_) => { return true; } Err(_,_) => { return false; } } }')
+    (pkg/'policy-core.vive').write_text('implements valid in input answer?\n  locals size?:word error?:word\n'
+        '  call scan input size error -> yes no\nyes:\n  set answer 1\n  return ok\nno:\n  set answer 0\n  return ok\nend')
+    (pkg/'client.vive').write_text('proc accept in input:bytes answer?:word ok = answer err =\n'
+        '  call text.valid input answer ?\n  return ok\nend')
+    cases=[(b'',1),('Aé'.encode(),1),(b'\xc3(',0),(b'a'*31+b'\xf0\x9f\xa6\x86',1),
+           (b'a'*31+b'\xf0\x9f\xa6',0)]
+    cache=tmp/'utf8-cache'
+    for arm in ('surface','core'):
+        cores=['scan.vive','client.vive']
+        if arm=='core':
+            cores.append('policy-core.vive')
+        (pkg/'vive.toml').write_text('[package]\nname="utf8"\nversion="1"\nsources=["std/utf8.vive"]\n'
+            +module('text',interface='api.vive',core=cores,surface=['policy.vive'] if arm=='surface' else [])
+            +'[exports]\n"text.accept"="vive_accept_utf8"\n')
+        out=pkg/(arm+'.so')
+        command('build',pkg,cache,'-o',out)
+        accept=ctypes.CDLL(str(out)).vive_accept_utf8
+        accept.argtypes=[ctypes.c_void_p,ctypes.c_size_t,ctypes.POINTER(WORD)]
+        accept.restype=ctypes.c_bool
+        for data,expected in cases:
+            result=WORD(99)
+            assert accept(data,len(data),ctypes.byref(result)) and result.value==expected
+            obs=command('run',pkg,cache,'--entry','text.accept','--inputs','hex:'+data.hex())
+            assert obs==dict(status='ok',result=expected),obs
+    print('UTF-8 stdlib validator: both policy languages return the expected answer on five inputs.')
+
+
 def history(tmp):
     fixture=ROOT/'surface/tests/algorithms/one-head-history'
-    vector=tmp/'vector';vector.mkdir()
-    def copy(path):
-        dest=vector/path.name
-        if dest.exists():
-            return
-        shutil.copy(path,dest)
-        for dep in re.findall(r'^import (\S+\.vive)$',dest.read_text(),re.M):
-            copy(path.parent/dep)
-    copy(ROOT/'core/std/owned_vector.vive')
+    vector=tmp/'vector'
+    copy_core_sources(ROOT/'core/std/owned_vector.vive',vector/'owned_vector.vive')
     (vector/'vive.toml').write_text('[package]\nname="vector"\nversion="1"\nsources=["owned_vector.vive"]\n')
     p=tmp/'history';p.mkdir()
     shutil.copy(fixture/'source.vive',p/'source.vive')
@@ -232,5 +272,5 @@ def history(tmp):
 
 if __name__=='__main__':
     with tempfile.TemporaryDirectory(prefix='vive-mixed-oracle-') as directory:
-        for run in (independent,effects,places,shared_nominal,history):
+        for run in (independent,effects,places,shared_nominal,utf8,history):
             run(Path(directory))
