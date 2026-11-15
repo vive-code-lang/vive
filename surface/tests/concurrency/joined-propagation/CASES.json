@@ -1,0 +1,525 @@
+{
+  "schema": "joined-scalar-Result-propagation-candidate-1",
+  "status": "UNIMPLEMENTED independent packet; current task-parent tail forbids propagation nodes; no compiler/model/target execution",
+  "source": "source.vive",
+  "entry": "run",
+  "parameters": [
+    [
+      "n",
+      "Work"
+    ],
+    [
+      "m",
+      "Work"
+    ],
+    [
+      "seed",
+      "Work"
+    ],
+    [
+      "front",
+      "Bool"
+    ],
+    [
+      "back",
+      "Bool"
+    ],
+    [
+      "guard",
+      "Work"
+    ]
+  ],
+  "result": {
+    "Result": [
+      "Work",
+      "Fault"
+    ]
+  },
+  "effects": [
+    "spawn"
+  ],
+  "public_physical": {
+    "input_words": 6,
+    "result_words": 2,
+    "tags": {
+      "Ok": 0,
+      "Err": 1
+    },
+    "Bool_transport": "inputs holds raw0/1 words; semantic_inputs holds JSON false/true for the two Bool parameters."
+  },
+  "worker_contract": {
+    "result": {
+      "Result": [
+        "Work",
+        "Fault"
+      ]
+    },
+    "parent_error": "The exact SAME nominal Fault0..0, deliberately shared with launch refusal.",
+    "ordinary_application_error": "Err0 is a completed worker value; its propagation after await produces the same public words as an unstarted launch refusal."
+  },
+  "selection": {
+    "shape": "Existing one child spawn-success binding, pure foreground call and immediate await; only settled foreground/background scalar Results may be propagated in the tail.",
+    "tail_order": [
+      "Small(guard) check",
+      "foreground?",
+      "background?",
+      "checked scalar sum and Ok return"
+    ],
+    "excluded": "No child observation propagation, prelude propagation, extra task launch, owning/record payload, provider/host/view or nested scope grant."
+  },
+  "cases": [
+    {
+      "id": "both-ok-then-postjoin-propagation",
+      "inputs": [
+        0,
+        2,
+        4,
+        0,
+        0,
+        0
+      ],
+      "semantic_inputs": [
+        0,
+        2,
+        4,
+        false,
+        false,
+        0
+      ],
+      "expected": {
+        "native_ok": true,
+        "words": [
+          0,
+          11
+        ],
+        "pointer_words": [
+          0,
+          11
+        ],
+        "value_root_words": [
+          0,
+          11
+        ],
+        "reference_elements_held": 0
+      },
+      "worker_value_forecast": {
+        "foreground": {
+          "Ok": 4
+        },
+        "background": {
+          "Ok": 7
+        }
+      },
+      "manual": "Foreground Small0+4=4; child Small2+4+1=7. Immediate await settles the child. Tail Small0 gives checked0, then foreground? yields4 and background? yields7. Checked Work sum4+7+0=11 publishes Ok11.",
+      "native_phase_forecast": "One admitted launch and completed child join, including worker or tail trap; requires a reviewed actor, not inference from public words."
+    },
+    {
+      "id": "foreground-application-error-zero-after-join",
+      "inputs": [
+        3,
+        1,
+        3,
+        1,
+        0,
+        0
+      ],
+      "semantic_inputs": [
+        3,
+        1,
+        3,
+        true,
+        false,
+        0
+      ],
+      "expected": {
+        "native_ok": true,
+        "words": [
+          1,
+          0
+        ],
+        "pointer_words": [
+          1,
+          0
+        ],
+        "value_root_words": [
+          1,
+          0
+        ],
+        "reference_elements_held": 0
+      },
+      "worker_value_forecast": {
+        "foreground": {
+          "Err": 0
+        },
+        "background": {
+          "Ok": 5
+        }
+      },
+      "manual": "Foreground refusal returns ordinary Fault0 before Small3; child yields Ok5. After await and successful tail guard, foreground? returns parent Err0. Its words deliberately equal launch Err0, but the admitted child has already joined.",
+      "native_phase_forecast": "One admitted launch and completed child join, including worker or tail trap; requires a reviewed actor, not inference from public words."
+    },
+    {
+      "id": "child-application-error-zero-after-join",
+      "inputs": [
+        1,
+        3,
+        2,
+        0,
+        1,
+        0
+      ],
+      "semantic_inputs": [
+        1,
+        3,
+        2,
+        false,
+        true,
+        0
+      ],
+      "expected": {
+        "native_ok": true,
+        "words": [
+          1,
+          0
+        ],
+        "pointer_words": [
+          1,
+          0
+        ],
+        "value_root_words": [
+          1,
+          0
+        ],
+        "reference_elements_held": 0
+      },
+      "worker_value_forecast": {
+        "foreground": {
+          "Ok": 3
+        },
+        "background": {
+          "Err": 0
+        }
+      },
+      "manual": "Foreground yields Ok3; child refusal returns ordinary Fault0 before Small3. After join and guard, a=3 and background? returns parent Err0. Equal words do not establish a launch refusal.",
+      "native_phase_forecast": "One admitted launch and completed child join, including worker or tail trap; requires a reviewed actor, not inference from public words."
+    },
+    {
+      "id": "both-application-errors-zero-after-join",
+      "inputs": [
+        3,
+        3,
+        1,
+        1,
+        1,
+        0
+      ],
+      "semantic_inputs": [
+        3,
+        3,
+        1,
+        true,
+        true,
+        0
+      ],
+      "expected": {
+        "native_ok": true,
+        "words": [
+          1,
+          0
+        ],
+        "pointer_words": [
+          1,
+          0
+        ],
+        "value_root_words": [
+          1,
+          0
+        ],
+        "reference_elements_held": 0
+      },
+      "worker_value_forecast": {
+        "foreground": {
+          "Err": 0
+        },
+        "background": {
+          "Err": 0
+        }
+      },
+      "manual": "Both Bool refusal branches precede invalid Small3 guards and produce ordinary Err0 values. Await settles the child before foreground? returns Err0. The common code does not reveal which identical cause would otherwise be selected; no error-order observation is claimed.",
+      "native_phase_forecast": "One admitted launch and completed child join, including worker or tail trap; requires a reviewed actor, not inference from public words."
+    },
+    {
+      "id": "foreground-error-zero-does-not-mask-child-trap",
+      "inputs": [
+        3,
+        3,
+        1,
+        1,
+        0,
+        0
+      ],
+      "semantic_inputs": [
+        3,
+        3,
+        1,
+        true,
+        false,
+        0
+      ],
+      "expected": {
+        "native_ok": false,
+        "words": [],
+        "pointer_words": [
+          987654321,
+          987654322
+        ],
+        "value_root_words": [
+          0,
+          0
+        ],
+        "reference_elements_held": 0
+      },
+      "worker_value_forecast": {
+        "foreground": {
+          "Err": 0
+        },
+        "background": "Small3 modeled trap; no application Result"
+      },
+      "manual": "Foreground produces ordinary Err0; child reaches invalid Small3. Joined scope failure is outerfalse and bypasses tail propagation, rather than publishing ordinary Err0 or launch refusal.",
+      "native_phase_forecast": "One admitted launch and completed child join, including worker or tail trap; requires a reviewed actor, not inference from public words."
+    },
+    {
+      "id": "foreground-trap-does-not-become-child-error-zero",
+      "inputs": [
+        3,
+        3,
+        1,
+        0,
+        1,
+        0
+      ],
+      "semantic_inputs": [
+        3,
+        3,
+        1,
+        false,
+        true,
+        0
+      ],
+      "expected": {
+        "native_ok": false,
+        "words": [],
+        "pointer_words": [
+          987654321,
+          987654322
+        ],
+        "value_root_words": [
+          0,
+          0
+        ],
+        "reference_elements_held": 0
+      },
+      "worker_value_forecast": {
+        "foreground": "Small3 modeled trap; no application Result",
+        "background": {
+          "Err": 0
+        }
+      },
+      "manual": "Foreground reaches invalid Small3 while the child returns ordinary Err0 before its guard. The child must still settle/join; outerfalse overrides any attempted application-value propagation. No tail guard or parent Err0 publication is selected.",
+      "native_phase_forecast": "One admitted launch and completed child join, including worker or tail trap; requires a reviewed actor, not inference from public words."
+    },
+    {
+      "id": "postjoin-sum-overflow-after-successful-propagation",
+      "inputs": [
+        0,
+        0,
+        32,
+        0,
+        0,
+        0
+      ],
+      "semantic_inputs": [
+        0,
+        0,
+        32,
+        false,
+        false,
+        0
+      ],
+      "expected": {
+        "native_ok": false,
+        "words": [],
+        "pointer_words": [
+          987654321,
+          987654322
+        ],
+        "value_root_words": [
+          0,
+          0
+        ],
+        "reference_elements_held": 0
+      },
+      "worker_value_forecast": {
+        "foreground": {
+          "Ok": 32
+        },
+        "background": {
+          "Ok": 33
+        }
+      },
+      "manual": "Both workers stay within Work and complete. After join and successful Small0, a=32 and b=33 are selected by ?. Their sum65 exceeds Work0..63 before adding checked0. Parent traps with no result publication.",
+      "native_phase_forecast": "One admitted launch and completed child join, including worker or tail trap; requires a reviewed actor, not inference from public words."
+    },
+    {
+      "id": "tail-guard-trap-precedes-ordinary-error-propagation",
+      "inputs": [
+        3,
+        3,
+        0,
+        1,
+        1,
+        3
+      ],
+      "semantic_inputs": [
+        3,
+        3,
+        0,
+        true,
+        true,
+        3
+      ],
+      "expected": {
+        "native_ok": false,
+        "words": [],
+        "pointer_words": [
+          987654321,
+          987654322
+        ],
+        "value_root_words": [
+          0,
+          0
+        ],
+        "reference_elements_held": 0
+      },
+      "worker_value_forecast": {
+        "foreground": {
+          "Err": 0
+        },
+        "background": {
+          "Err": 0
+        }
+      },
+      "manual": "Both workers refuse ordinarily before Small3 and join. The first tail binding Small(guard3) then traps before either ?. Returning Err0 early would skip the required tail guard and violate this manual oracle.",
+      "native_phase_forecast": "One admitted launch and completed child join, including worker or tail trap; requires a reviewed actor, not inference from public words."
+    }
+  ],
+  "native_only_controls": [
+    {
+      "id": "actual-EAGAIN-same-Err0-without-child-join",
+      "inputs": [
+        0,
+        2,
+        4,
+        0,
+        0,
+        0
+      ],
+      "semantic_inputs": [
+        0,
+        2,
+        4,
+        false,
+        false,
+        0
+      ],
+      "injection": "Force EAGAIN at actual pthread_create; no replacement worker policy and no serial fallback.",
+      "expected": {
+        "native_ok": true,
+        "words": [
+          1,
+          0
+        ],
+        "pointer_words": [
+          1,
+          0
+        ],
+        "value_root_words": [
+          1,
+          0
+        ]
+      },
+      "manual": "Enclosing spawn? returns Fault0 before any successful child start or join. This intentionally matches application Err0 words while differing in the native phase.",
+      "native_actor_forecast": {
+        "attempts": 1,
+        "starts": 0,
+        "enters": 0,
+        "returns": 0,
+        "joins": 0,
+        "create_status": "EAGAIN"
+      },
+      "Reference_injection": false
+    }
+  ],
+  "static_controls": [
+    {
+      "id": "equal-bound-error-nominal-still-refuses",
+      "old": "right(m:Work,seed:Work,refuse:Bool)->Result[Work,Fault]",
+      "new": "right(m:Work,seed:Work,refuse:Bool)->Result[Work,OtherFault]",
+      "append": "\ndomain OtherFault = 0..0;\n",
+      "semantic_forecast": "Refuse propagation from settled background Result[Work,OtherFault] into parent Result[Work,Fault] despite equal0..0 bounds. The extension retains existing exact nominal error matching; no diagnostic code is guessed."
+    },
+    {
+      "id": "consumed-child-observation-is-never-a-propagatable-Result",
+      "old": "        a := foreground?;",
+      "new": "        a := child?;",
+      "semantic_forecast": "Refuse using the consumed child observation as a Result after await. Only the settled scalar Result foreground/background values are eligible; observation escape/reuse is not granted."
+    },
+    {
+      "id": "prelude-propagation-remains-outside-profile",
+      "old": "    scope jobs {",
+      "new": "    ready := setup(n)?;\n    scope jobs {",
+      "append": "\nsetup(value:Work)->Result[Work,Fault] { return Ok(value); }\n",
+      "semantic_forecast": "Refuse prelude postfix? even with the exact Fault contract and a pure helper. This packet selects task-parent propagation only after immediate await; it is not a wider prelaunch early-return profile."
+    }
+  ],
+  "failure_publication": {
+    "pointer_words": [
+      987654321,
+      987654322
+    ],
+    "value_root_words": [
+      0,
+      0
+    ]
+  },
+  "phase_observation": {
+    "status": "UNOBSERVED native forecasts; public words alone cannot distinguish the identical Err0 routes.",
+    "admitted_ordinary_rows": {
+      "attempts": 1,
+      "starts": 1,
+      "enters": 1,
+      "returns": 1,
+      "joins": 1,
+      "create_status": 0
+    },
+    "requirement": "Review actual Linux launch/trampoline/join actor before claiming these phases. Reference held0 is not thread-event evidence; no independent foreground/propagation call counts are inferred."
+  },
+  "review_required": [
+    "Keep task observation settlement and joined Corefalse handling before any application Result propagation.",
+    "Apply existing exact-error propagation only to settled ordinary scalar-payload Results; never reinterpret invalid/unpublished worker outputs after a Core trap.",
+    "Keep explicit tail guard and arithmetic order, including the guard before any early application-error return.",
+    "Retain existing one-child scope shape, effect-free worker closure and public Fault0 launch contract; no new task-internal ABI is proposed."
+  ],
+  "classification": {
+    "new_manual_joined_propagation_contexts": 8,
+    "separate_native_only_EAGAIN_control": 1,
+    "reused_scalar_Result_worker_reasoning": true,
+    "new_launch_semantics": 0
+  },
+  "limits": [
+    "Original mathematical/publication values and phase forecasts are authored before this variant executes; no Source/Core/native admission claim.",
+    "Deliberately equal app/launch Err0 words do not erase successful launch/join requirements, trap precedence or the first tail guard.",
+    "The both-Ok sum is commutative and both-error codes are identical; neither row independently proves ordered result routing or selection among equal application errors.",
+    "No owners/providers/records/views/hosts, prelude propagation, consumed observation propagation, extra launch, nested task scope, performance/token gain, general concurrency or native theorem."
+  ]
+}

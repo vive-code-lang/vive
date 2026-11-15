@@ -1,0 +1,25 @@
+module joined_propagation_candidate;
+domain Work = 0..63;
+domain Small = 0..2;
+domain Fault = 0..0;
+
+left(n:Work,seed:Work,refuse:Bool)->Result[Work,Fault] {
+    if refuse { return Err(0); }
+    return Ok(Work(Small(n))+seed);
+}
+right(m:Work,seed:Work,refuse:Bool)->Result[Work,Fault] {
+    if refuse { return Err(0); }
+    return Ok(Work(Small(m))+seed+1);
+}
+
+pub run(n:Work,m:Work,seed:Work,front:Bool,back:Bool,guard:Work)->Result[Work,Fault] !{spawn} {
+    scope jobs {
+        child := (spawn jobs { return right(m,seed,back); })?;
+        foreground := left(n,seed,front);
+        background := await child;
+        checked:Work := Work(Small(guard));
+        a := foreground?;
+        b := background?;
+        return Ok(a+b+checked);
+    }
+}
