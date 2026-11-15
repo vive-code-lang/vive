@@ -174,7 +174,7 @@ class SealedQueryControls(unittest.TestCase):
         child=int(Path(str(self.provider)+'.child').read_text())
         def running():
             try: return Path('/proc/'+str(child)+'/stat').read_text().rsplit(')',1)[1].split()[0]!='Z'
-            except FileNotFoundError: return False
+            except (FileNotFoundError, ProcessLookupError): return False
         try:
             until=time.monotonic()+1
             while running() and time.monotonic()<until: time.sleep(0.01)
