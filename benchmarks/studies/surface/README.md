@@ -24,7 +24,7 @@ On the Xeon, the prepared default took 4.756 s for three edit transactions and 1
 
 | Workload | Study IDs (each starts with `surface-`) | Measurement |
 | --- | --- | --- |
-| Frontend and imports | `frontend`, `module-edits`, `inference` | Parser, checker and lowering time, fresh graph loads, changed revisions and public interfaces |
+| Frontend and imports | `frontend`, `module-edits`, [`module-graph`](module_graph/README.md), `inference` | Parser, checker and lowering time, fresh graph loads, changed revisions and public interfaces |
 | Provider and public commands | `provider`, `provider-edits`, `exports`, `byte-batch` | Per-child wall time, CPU and Python-launched peak RSS, generated C and linked/object sizes |
 | Representation | `layouts`, `slot-pressure`, `terminal-sharing`, `av1` | Admission, generated locals, cleanup blocks, Core/C/object bytes and original header-call time |
 | Source and editing | `authoring`, `edits`, `byte-spelling`, `context-delivery` | Complete source, validated requests/replies, context selection and source reconstruction |

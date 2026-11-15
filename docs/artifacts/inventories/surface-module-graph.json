@@ -1,0 +1,143 @@
+{
+  "format": "vive-evidence-cache-inventory/1",
+  "files": [
+    {
+      "path": "LICENSE",
+      "bytes": 12433,
+      "mode": "0644",
+      "sha256": "646598d318eadfb0e876f84230d1a653dc4ca4a16ea9656980ac4e9ed87cc355"
+    },
+    {
+      "path": "NOTICE",
+      "bytes": 859,
+      "mode": "0644",
+      "sha256": "843efcbeb2911b9b12bed8128f498160a6fcac7aaa9ca8020fc91634ace33bbb"
+    },
+    {
+      "path": "m5/exit",
+      "bytes": 2,
+      "mode": "0644",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "m5/host.json",
+      "bytes": 559,
+      "mode": "0644",
+      "sha256": "8740e866b8eb6be745593074c657d507422cf5ab67c9f41dfe5a202eaa2a8a56"
+    },
+    {
+      "path": "m5/receipts.jsonl",
+      "bytes": 326388,
+      "mode": "0644",
+      "sha256": "2d002cb2c90771e374c4982aa99225b648d48f5c5b1120afcd43100c262ed41d"
+    },
+    {
+      "path": "m5/stderr",
+      "bytes": 0,
+      "mode": "0644",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "m5/stdout",
+      "bytes": 7251,
+      "mode": "0644",
+      "sha256": "48b1665e1403db60171539051d99306ab881df340f2ca83f2460cbba41bd623f"
+    },
+    {
+      "path": "producer/first-observer/reader.py",
+      "bytes": 5179,
+      "mode": "0644",
+      "sha256": "5ee759d1486503925eb3815a95df4be0acfd803afad40a7908af5da247391134"
+    },
+    {
+      "path": "producer/first-observer/study.py",
+      "bytes": 6482,
+      "mode": "0644",
+      "sha256": "06489dffda232b397a6b1859fed8339a1900cf44e2d5b19d7eea6a99fdbaf01e"
+    },
+    {
+      "path": "producer/rss-observer/reader.py",
+      "bytes": 6546,
+      "mode": "0644",
+      "sha256": "143653328fd745f0470e76e51b1389532dc302ebf389f7ed0ac8edb642a4513a"
+    },
+    {
+      "path": "producer/rss-observer/study.py",
+      "bytes": 6912,
+      "mode": "0644",
+      "sha256": "b3651daa0f323d6ec619774883bc9de88b20136deba5b0ae9a8fbccddedfb480"
+    },
+    {
+      "path": "public-command/public-smoke.json",
+      "bytes": 490,
+      "mode": "0644",
+      "sha256": "8aafa805eea8e3134e83a9387d52257db1a11a36ca295b4831fd9c29808530f9"
+    },
+    {
+      "path": "reading/CASES.md",
+      "bytes": 3829,
+      "mode": "0644",
+      "sha256": "797145a457bae26dddf1e1428b6d1dd4279407efaaec0678956e577066945d03"
+    },
+    {
+      "path": "xeon/exit",
+      "bytes": 2,
+      "mode": "0644",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "xeon/host.json",
+      "bytes": 393,
+      "mode": "0644",
+      "sha256": "3c5ddd05fc61f66612ec3c2f9e61fbdc2fa5590759faf62f80a4826f923f7a46"
+    },
+    {
+      "path": "xeon/receipts.jsonl",
+      "bytes": 325736,
+      "mode": "0644",
+      "sha256": "713c8760cc75f8bd655b320aab3214550757c5b7adfde578f47fa1224c2541e0"
+    },
+    {
+      "path": "xeon/stderr",
+      "bytes": 0,
+      "mode": "0644",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "xeon/stdout",
+      "bytes": 7149,
+      "mode": "0644",
+      "sha256": "2108583496f628a8571f5dfc8c605be6e98d4747268832f06eab3b6f450cf481"
+    },
+    {
+      "path": "xeon-first/exit",
+      "bytes": 2,
+      "mode": "0644",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "xeon-first/host.json",
+      "bytes": 393,
+      "mode": "0644",
+      "sha256": "3c5ddd05fc61f66612ec3c2f9e61fbdc2fa5590759faf62f80a4826f923f7a46"
+    },
+    {
+      "path": "xeon-first/receipts.jsonl",
+      "bytes": 247623,
+      "mode": "0644",
+      "sha256": "6d8ceea16d946db628b8896295143f7404a63d57995e513dbbc2e2bbb4ff69c3"
+    },
+    {
+      "path": "xeon-first/stderr",
+      "bytes": 0,
+      "mode": "0644",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "xeon-first/stdout",
+      "bytes": 5239,
+      "mode": "0644",
+      "sha256": "213cee546d5b3c63c24303f6763bab54cd6bb61a616b12aeefac444c73f15aff"
+    }
+  ]
+}

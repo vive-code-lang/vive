@@ -42,6 +42,12 @@ Submit original contributions under the project license unless a different arran
 
 When redistributing Vive source or asset bundles, include the project license, applicable attribution notices and the licenses of bundled third-party material. Follow the complete license terms for each distribution. The project license grants no general permission to use Vive trade names, trademarks or branding beyond Apache section 6.
 
+## Generated libraries and binary packages
+
+Surface’s `build-lib` ships the project license and notice as `VIVE-LICENSE.txt` and `VIVE-NOTICE.txt`. Its manifest lists the files included in that SDK. The [AV1 library](../benchmarks/results/2026-11-15-surface-native-groups-lto/README.md) was built from [Source marked LGPL-2.1-or-later](../surface/tests/algorithms/av1-sized-header/source.vive). The application supplied the [FFmpeg license text](../ports/ffmpeg/upstream/licenses/COPYING.LGPLv2.1) alongside the generated SDK.
+
+When assembling a distribution, collect applicable notices for the Source modules, Core providers, libraries and assets you ship. Include imported modules when a wrapper is the public entry point. Core’s `vive package pack` distributes interfaces, optional checked bodies and native objects in a `.vpkg`. A downstream consumer can use those binaries without access to the source comments. Carry the source package’s applicable license and attribution materials with the binary package when handing it to another team.
+
 ## Authoritative texts
 
 - [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0)

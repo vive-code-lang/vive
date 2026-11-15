@@ -19,11 +19,12 @@ sys.path[:0] = [str(HERE), str(ROOT)]
 from accounting import (PROTOCOLS, agent_receipts, authoring, byte_spelling, context_delivery,
                         edits, outcome_inference, protocol)
 from compiler import frontend, module_edits
+from module_graph.study import module_graph
 from native import av1, byte_batch, exports, layouts, provider, provider_edits, slot_pressure, terminal_sharing
 
 
 def main():
-    studies = {'frontend': frontend, 'module-edits': module_edits,
+    studies = {'frontend': frontend, 'module-edits': module_edits, 'module-graph': module_graph,
                'authoring': authoring, 'edits': edits, 'agent-receipts': agent_receipts,
                'provider': provider, 'exports': exports, 'av1': av1, 'layouts': layouts,
                'provider-edits': provider_edits, 'terminal-sharing': terminal_sharing, 'protocol': protocol,
