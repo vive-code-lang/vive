@@ -11,6 +11,8 @@ controls select no new language default or ABI.
 | [Opus controls](results/object-model/opus/README.md) | E1–E9 cross-unit, target, capture, sharing and construction probes; R1–R4 footprint, pinning, publication and callable-mode controls | Compile-only targets/Go cases and invalid lifetime examples remain explicitly separate from valid runtime evidence |
 | [Root qualification](results/object-model/root/README.md) | Fresh 67-command transport replay, three runner-failure controls and actual Core summary queries against an independent finite oracle | Finite functional/abstract checks; no new native theorem, complete inference proof or current-Core promotion win |
 
+The Opus R1 footprint log is available in a private release. Run `python3 scripts/artifacts.py restore opus-r1-curated-log --from release` for the original curated 5,922-byte log. Its [recovery record](results/object-model/opus/log-recovery.json) gives the restored path and distinguishes the curated file from the longer source capture.
+
 ## Findings that constrain the design
 
 Rust already optimizes across crates. In the retained rustc 1.87.0 / LLVM 20.1.1

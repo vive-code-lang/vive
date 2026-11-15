@@ -72,4 +72,3 @@ Layer-specific syntax, decisions and active progress belong in
 [`surface/`](../../surface/README.md) and [`core/`](../../core/README.md).
 Tests and raw measurements stay beside the code or in their established result
 bundles. Broad new research goes here and links to the relevant development phase.
-

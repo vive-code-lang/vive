@@ -30,6 +30,12 @@ DOCS = ROOT / 'docs/vive'
 SURFACE = ROOT / 'surface'
 SPEC_DOCS = ROOT / 'docs/spec'
 SITE = ROOT / 'site'
+# Some frozen articles cite a file whose original checkout path belongs to a release.
+# On a clean checkout the recovery record supplies the exact member and restore command.
+OPUS_PACKET = ROOT / 'docs/research/results/object-model/opus'
+ARCHIVED_LINKS = {
+    OPUS_PACKET / 'experiments/round2/r1_footprint/raw/run.log': OPUS_PACKET / 'log-recovery.json',
+}
 GUIDES = [
     ('README', 'Documentation map'),
     ('../surface/spec/SPEC', 'Surface language specification'),
@@ -262,6 +268,8 @@ def build():
                     link = urlunsplit(('https', 'github.com', '/vive-code-lang/vive/blob/main/'+quote(repository_path, safe='/'), parsed.query, parsed.fragment))
                 else:
                     target = (source.parent / source_path).resolve()
+                    if target in ARCHIVED_LINKS and not target.is_file():
+                        target = ARCHIVED_LINKS[target]
                     if target in document_urls and not re.fullmatch(r'L\d+(?:-L\d+)?', parsed.fragment):
                         web_path = posixpath.relpath(document_urls[target].as_posix(),
                                                     (Path('docs') / relative.parent).as_posix())
