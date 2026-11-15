@@ -136,11 +136,11 @@ def cancellation(selected, issuer, fifo, dest):
             worker_fd=os.pidfd_open(worker)
             stack.callback(os.close,worker_fd)
             leaf_fd=None
+            writer=None
             done=set()
             try:
                 dev,ino=json.loads(rx.recv(128))
                 writer=await_reader(fifo,absolute_deadline())
-                stack.callback(os.close,writer)
                 os.write(writer,(HERE/'provider.vive').read_bytes().splitlines(keepends=True)[0])
                 leaf,leaf_fd=leaf_identity(worker,dev,ino,fifo)
                 stack.callback(os.close,leaf_fd)
@@ -164,6 +164,28 @@ def cancellation(selected, issuer, fifo, dest):
                         except ProcessLookupError:pass
                         owned_status(fd)
                     except BaseException as exc:problems.append(exc)
+                if writer is not None:
+                    os.close(writer)
+                # On failure before read-open the only possible orphan is our selected leaf.
+                # Supply EOF if it is still opening this private FIFO, then wait/reap its
+                # kernel-adopted identity; never signal a numeric PID from procfs.
+                if first is not None:
+                    until=absolute_deadline()
+                    while time.monotonic()<until:
+                        try:
+                            adopted, _=os.waitpid(-1, os.WNOHANG)
+                        except ChildProcessError:
+                            break
+                        if adopted:continue
+                        try:
+                            gate=os.open(fifo,os.O_WRONLY|os.O_NONBLOCK|os.O_CLOEXEC)
+                        except OSError as error:
+                            if error.errno!=errno.ENXIO:raise
+                        else:
+                            os.close(gate)
+                        time.sleep(0.002)
+                    else:
+                        problems.append(RuntimeError('adopted query did not settle after FIFO EOF'))
                 if problems:
                     if first is None:raise BaseExceptionGroup('cleanup',problems)
                     first.add_note('cleanup: '+repr(problems))
@@ -188,10 +210,21 @@ def main():
     good=normal(control,selected,issuer,provider,out/'original')
     owned=normal(sealed_query,selected,issuer,provider,out/'owned')
     require(owned==good,'snapshot wire bytes changed')
+    # Give the kernel cancellation case an isolated process/session and independent deadline.
     provider.unlink()
-    cancellation(selected,issuer,provider,out/'cancel')
+    cancel = subprocess.run([sys.executable, '-I', '-S', '-B', __file__, 'cancel',
+                             issuer, sys.argv[2], provider, out/'cancel'],
+                            capture_output=True, timeout=30)
+    (out/'cancel/observer.stdout').write_bytes(cancel.stdout)
+    (out/'cancel/observer.stderr').write_bytes(cancel.stderr)
+    (out/'cancel/observer.status').write_text(str(cancel.returncode)+'\n')
+    require(cancel.returncode==0, f'cancellation observer failed: {cancel.stderr!r}')
     print('Known-provider complete snapshots and cancelled worker/query waits passed.')
 
 
 if __name__=='__main__':
-    main()
+    if len(sys.argv) == 6 and sys.argv[1] == 'cancel':
+        _, _, issuer, selected, provider, dest = sys.argv
+        cancellation(json.loads(Path(selected).read_text()), Path(issuer), Path(provider), Path(dest))
+    else:
+        main()
