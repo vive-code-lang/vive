@@ -241,6 +241,6 @@
   "retired_logical_bytes": 421968,
   "retired_allocated_bytes": 458752,
   "Core_build_provenance": "UNKNOWN: exact prebuilt bytes, no source/build attestation or automatic Core build",
-  "retention": "pending",
+  "retention": "docs/research/results/compact-layout-linux.json:289members verified upload/download/inventory/restore/optimizedinspection0",
   "limits": "Zero new numerical histories;24success+4separate Boolfalse calls across16O2bundles. File/bundle observations only; runtime/load-time/RSS/PSS/page-fault/application/deployment/default-optimality/whole-agent gates remain open. Read-only data may be executable in compact RX segments. Platform dependencies are inventoried separately, not delivered or relicensed; missing installed license text leaves platform license/deployment completeness OPEN, even if bounded native/layout checks pass."
 }

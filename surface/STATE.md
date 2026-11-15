@@ -32,7 +32,7 @@ bytes. D174/C185 and the historical Core interface lock remain unchanged.
 pass, all 190 commands and runner/supervisor exit 0. Complete delivered bundles
 save 8,709–8,789 bytes after metadata; allocated savings are 8,192 bytes each.
 First dpkg preflight failure is separate; this host's missing glibc license text
-remains an open platform/deployment item. Raw retention is underway. No active
+remains an open platform/deployment item. Verified 289-member raw retention is committed. No active
 guard. D174/C185; Core source/ABI/lock and default recipe stay unchanged.
 
 Next: freeze #425 independent raw compound-output oracles, then admit bounded

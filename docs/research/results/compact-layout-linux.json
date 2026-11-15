@@ -1,0 +1,248 @@
+{
+  "schema": "compact-layout-linux-retained/1",
+  "issue": 424,
+  "status": "passed-bounded-native-layout",
+  "scope": "Optional compact Linux ELF build-lib layout, default omitted and compact selected explicitly; exact paired generated products and reused numerical behavior.",
+  "artifact_conventions": "docs/artifacts/README.md",
+  "producing_revision": "8a31168be1a025abfc28e1c88f1e2d3a681a943a",
+  "owner_summary_revision": "5e569c67f",
+  "implementation": "e65dcf602",
+  "initial_receiver": "e7d1295d5",
+  "host_inventory_correction": "8a31168be",
+  "original_freeze": "82015fcd6",
+  "invocation_template": "python3 surface/tests/build/compact-layout/check.py OUTPUT --revision 8a31168be1a025abfc28e1c88f1e2d3a681a943a --lake ABSOLUTE_PINNED_LAKE --cc cc --component-evidence /tmp/vive-compact-layout-dev-424",
+  "conditions": "Original typed report retains actual per-command argv/cwd/exits/output, tool hashes and raw observed CC/ld commands. Outer invocation is a template, not a saved separate supervisor argv receipt.",
+  "cohorts": {
+    "bundles": 16,
+    "optimization": "2",
+    "groups": [
+      "records",
+      "result-output",
+      "outcome-input",
+      "counts"
+    ],
+    "call_modes": [
+      "auto",
+      "shared"
+    ],
+    "arms": [
+      "default",
+      "compact"
+    ],
+    "success_source_rows_reused": 6,
+    "separate_invalid_Bool_source_row_reused": 1,
+    "new_independent_numerical_histories": 0,
+    "success_observations": 24,
+    "separate_Bool_false_observations": 4,
+    "pointer_observations": 0,
+    "Reference_observations": 0,
+    "mutation_actors": 0
+  },
+  "runtime_receipts": {
+    "status": "passed-bounded-native-layout",
+    "commands": 190,
+    "command_exits": {
+      "0": 190
+    },
+    "bundles": 16,
+    "reused_success_calls": 24,
+    "separate_false_calls": 4,
+    "new_numerical_histories": 0,
+    "actual_CC_records": 16,
+    "actual_ld_records": 16,
+    "compiled_import_metadata": 161,
+    "runner_exit": 0,
+    "supervisor_exit": 0
+  },
+  "byte_results": {
+    "pairs": [
+      {
+        "group": "records",
+        "calls": "auto",
+        "library_byte_delta": -8976,
+        "bundle_byte_delta": -8781,
+        "bundle_allocated_delta": -8192
+      },
+      {
+        "group": "records",
+        "calls": "shared",
+        "library_byte_delta": -8976,
+        "bundle_byte_delta": -8781,
+        "bundle_allocated_delta": -8192
+      },
+      {
+        "group": "result-output",
+        "calls": "auto",
+        "library_byte_delta": -8904,
+        "bundle_byte_delta": -8709,
+        "bundle_allocated_delta": -8192
+      },
+      {
+        "group": "result-output",
+        "calls": "shared",
+        "library_byte_delta": -8904,
+        "bundle_byte_delta": -8709,
+        "bundle_allocated_delta": -8192
+      },
+      {
+        "group": "outcome-input",
+        "calls": "auto",
+        "library_byte_delta": -8904,
+        "bundle_byte_delta": -8709,
+        "bundle_allocated_delta": -8192
+      },
+      {
+        "group": "outcome-input",
+        "calls": "shared",
+        "library_byte_delta": -8904,
+        "bundle_byte_delta": -8709,
+        "bundle_allocated_delta": -8192
+      },
+      {
+        "group": "counts",
+        "calls": "auto",
+        "library_byte_delta": -8984,
+        "bundle_byte_delta": -8789,
+        "bundle_allocated_delta": -8192
+      },
+      {
+        "group": "counts",
+        "calls": "shared",
+        "library_byte_delta": -8984,
+        "bundle_byte_delta": -8789,
+        "bundle_allocated_delta": -8192
+      }
+    ],
+    "compact_metadata_extra_bytes": 195,
+    "complete_bundle_saving_range": [
+      8709,
+      8789
+    ],
+    "library_saving_range": [
+      8904,
+      8984
+    ],
+    "allocated_bundle_saving_each": 8192,
+    "all_compact_libraries_bytes": 5832,
+    "all_pairs_reported": true,
+    "interpretation": "Actual logical and allocated files/bundles on this host only, including manifest recipe metadata, headers, APIs and LICENSE/NOTICE; no load-time, useful-work or resident-memory inference."
+  },
+  "ELF_and_input_checks": {
+    "exact": "Matched actual emitted Core/C/header/map inputs, runtime-header guards, APIs/fingerprints, call_selection, ordinary compilation/link flags and delivered license/notice files.",
+    "dynamic": "Actual readelf headers/sections, exports with type/binding/visibility, undefined/versioned symbols, NEEDED, relocation/PLT/GOT and version requirements retained. Actual loaded-image paths/maps, function-identity equality partitions and GNU_STACK/GNU_RELRO/.dynamic/.got/.got.plt protection coverage remain unchanged per pair; no writable-executable LOAD/library mapping.",
+    "readonly_data": "All16libraries lack a .rodata section. The noseparate-code policy may place read-only data in RX mappings; these observations establish no actual .rodata permission change.",
+    "compiler_linker": "16actual CC and16actual ld records with argv/exits/raw outputs. Both arms use the same explicit owned -B recorder lookup; no reconstructed linker template is presented as execution."
+  },
+  "platform_dependencies": {
+    "package_backend": "pacman",
+    "classification": "platform-provided-not-delivered",
+    "owner_version_license_declarations_resolved": true,
+    "loaded_closure_bytes_and_package_inventory": true,
+    "platform_license_text_complete": false,
+    "platform_license_text": "open-missing-installed-text",
+    "condition": "Actual glibc package2.40+r16+gaa533d58ff-2 declares GPL-2.0-or-later and LGPL-2.1-or-later; no installed package license-text candidates and no /usr/share/licenses/glibc. No platform binaries or substituted license boilerplate are bundled.",
+    "limits": "Bounded native/layout pass is separate from OPEN installed-license-text/deployment completeness; package declarations are not complete deployment or licensing qualification."
+  },
+  "first_preflight": {
+    "status": "failed",
+    "runner_exit": 1,
+    "supervisor_exit": 1,
+    "report_present": false,
+    "target_commands": 0,
+    "reason": "dpkg-query requirement on Manjaro failed before report and target commands; subsequent pacman adaptation does not change oracles/ABI."
+  },
+  "source_packaging": {
+    "archive": "raw-sources.tar.gz",
+    "original_captured_sources": 280,
+    "source_bytes": 2110542,
+    "source_Git_comparisons": 280,
+    "nested_bytes": 566790,
+    "nested_sha256": "58045229fd467cc26217710e7baedfcb579c03e0bd6046caa2b23623c2018ec9",
+    "supplemental_Git_pins": 9,
+    "frozen_comparisons": 17,
+    "classification": "Lossless original regular captured Source/header bytes and modes nested; generated compilation inputs, full typed report, tool records, manifests and value callers retained as regular members. Exact final QUALIFIED/guide snapshots5e569c67f retain their original retentionpending state. Initial dpkg receiver e7d1295d5 and corrected pacman source8a31168be remain distinct.",
+    "excluded": "No ELF, .olean/.ilean, private settings/credentials, checkout or tool/cache payload. Original absolute paths/stat identities remain original evidence and are not recreated by restore."
+  },
+  "saved_checks": {
+    "component_methods_per_normal_optimized": 20,
+    "classification": "Original normal/optimized logs and JSON copied by the receiver; not rerun during retention.",
+    "paired_specs": "Owner final checkpoint records D174/C185 write/check exit0; retention performs no fresh spec check.",
+    "inspection": {
+      "status": "passed-bounded-saved-inspection",
+      "Git_source_comparisons": 280,
+      "frozen_comparisons": 17,
+      "bundles": 16,
+      "success": 24,
+      "separate_false": 4,
+      "actual_CC": 16,
+      "actual_ld": 16,
+      "commands": 190,
+      "command_exits": {
+        "0": 190
+      },
+      "compiled_import_metadata_unchanged": 161,
+      "first_preflight_exit": 1,
+      "first_preflight_report": false,
+      "first_preflight_target_commands": 0,
+      "platform_license_text": "open-missing-installed-text",
+      "retired_ELF": 32,
+      "retired_logical_bytes": 421968,
+      "retired_allocated_bytes": 458752,
+      "target_reruns": 0,
+      "builds": 0
+    }
+  },
+  "Lean_import_guard": {
+    "project_modules": 161,
+    "before_after_hash_stat_equal": true,
+    "SDK_version": "Lean (version 4.19.0, x86_64-unknown-linux-gnu, commit 6caaee842e94, Release)",
+    "compiled_import_bytes_bundled": 0,
+    "limits": "Actual project source-header closure only; no source/artifact freshness attestation. SDK separate pinned tool/version boundary."
+  },
+  "Core_executable_build_provenance": "UNKNOWN: exact prebuilt bytes, no source/build attestation or automatic Core build",
+  "cleanup": {
+    "retired_ELF": 32,
+    "retired_logical_bytes": 421968,
+    "retired_allocated_bytes": 458752,
+    "retention_recovered_bytes": 0,
+    "owned_Rust_outputs": 0,
+    "originals_retained": true
+  },
+  "preparation": {
+    "bare_gh_preflight_exits": [
+      4,
+      4
+    ],
+    "classification": "Unauthenticated bare gh only; no qualification target commands. Approved repository-local authenticated wrapper subsequently verified private repository and release with exits0; wrapper/config/credentials excluded.",
+    "saved_reader_first_attempt": {
+      "exit": 1,
+      "reason": "Retention inspection compared nested octal mode string with integer; corrected only the inspection comparator. Original bytes, native qualification and numerical expectations unchanged.",
+      "failed_receipts": "checks/saved-reader-attempt1.log and .exit",
+      "corrected_saved_reader_exit": 0
+    }
+  },
+  "limits": "Zero new numerical histories;24success+4separate Boolfalse calls across16O2bundles. File/bundle observations only; runtime/load-time/RSS/PSS/page-fault/application/deployment/default-optimality/whole-agent gates remain open. Read-only data may be executable in compact RX segments. Platform dependencies are inventoried separately, not delivered or relicensed; missing installed license text leaves platform license/deployment completeness OPEN, even if bounded native/layout checks pass.",
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "files": 289,
+    "bytes": 3071958,
+    "compressed_bytes": 930807,
+    "sha256": "c54c7529eb602f88d068dce010fc1059ecee050dbc31cd899cba7150e1bcae2d",
+    "asset": "compact-layout-linux-20261114.tar.gz",
+    "tag": "evidence-2026-11-05",
+    "group": "compact-layout-linux",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/compact-layout-linux-20261114",
+    "repository_private_verified": true,
+    "authenticated_repo_and_release_checks_exit": 0,
+    "immutable_asset_absence_check_exit": 0,
+    "upload_exit": 0,
+    "download_exit": 0,
+    "exact_download_inventory_verification_exit": 0,
+    "isolated_standard_restore_exit": 0,
+    "exact_restored_inventory_exit": 0,
+    "optimized_saved_reader_exit": 0,
+    "target_runtime_reruns": 0,
+    "retention_builds": 0,
+    "original_raw_captures_retained": true
+  }
+}
