@@ -30,11 +30,27 @@ def build(args, packages, store, work, compiler, compiler_id):
     stats["check_seconds"] = time.perf_counter() - args.started
     if args.action == "check":
         return stats, None
+    if args.action == "run":
+        if not args.entry:
+            raise ValueError("package run requires --entry MODULE.MEMBER")
+        from mixed import exported_member
+        name = exported_member(root, images.header(root), args.entry) if root.modules else args.entry
+        needed = images.call_index(packages).reachable([name])
+        query = dict(packages=images.link_inputs(packages, needed),root=name,inputs=args.inputs)
+        dest = work / "observation.json"
+        compiler("run", write(work / "reference-request", query), dest)
+        return json.loads(dest.read_bytes()), None
     if args.action == "interface":
+        header = images.header(root)
         return {"package": root.identity, "contracts": public_contracts(indices[root.key], indices.values()),
+                **({"modules":header["logical"]} if header.get("logical") else {}),
                 "optimization": {m["signature"]["name"]: m["effects"] for m in
                                  images.header(root)["members"] if not m["signature"]["isPrivate"]}}, None
     exports = [{"name": name, "symbol": symbol, "host": True} for name, symbol in sorted(root.exports.items())]
+    if root.modules:
+        from mixed import exported_member
+        for export in exports:
+            export["name"] = exported_member(root, images.header(root), export["name"])
     if args.action == "pack":
         exports = [{"name": m["signature"]["name"], "symbol": m["abi"]["symbol"], "host": False}
                    for m in images.header(root)["members"]
@@ -206,10 +222,12 @@ def build(args, packages, store, work, compiler, compiler_id):
 
 def main(args=None):
     p = argparse.ArgumentParser(prog="vive package")
-    p.add_argument("action", choices=("build", "check", "interface", "lock", "pack"))
+    p.add_argument("action", choices=("build", "check", "interface", "lock", "pack", "run"))
     p.add_argument("manifest", type=Path)
     p.add_argument("--cache", type=Path, default=Path(os.getenv("XDG_CACHE_HOME", Path.home()/".cache"))/"vive"/"packages")
     p.add_argument("--feature", action="append", default=[])
+    p.add_argument("--entry")
+    p.add_argument("--inputs", nargs="*", default=[])
     p.add_argument("--locked", action="store_true")
     p.add_argument("--profile", choices=("dev", "release"), default="release")
     p.add_argument("--target")
@@ -258,7 +276,7 @@ def main(args=None):
             out = ns.output or root.path.parent / ".vive-build" / (root.name + ".vpkg")
             publish(out, library)
             result.update(output=str(out), binary_bytes=len(library))
-        if ns.action != "interface":
+        if ns.action not in ("interface", "run"):
             result["seconds"] = time.perf_counter() - ns.started
         print(json.dumps(result, indent=2))
         return 0

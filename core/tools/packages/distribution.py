@@ -30,6 +30,9 @@ def assemble(pkg, images, objects, body_names, summaries, target, sources):
     for image in images:
         for field in unit:
             unit[field].extend(image[field])
+    logical = {n:api for image in images for n,api in image.get("logical",{}).items()}
+    if logical:
+        unit["logical"] = logical
     parts, effects, body_files = [], {}, {}
     for i, member in enumerate(unit["members"]):
         item = dict(member)

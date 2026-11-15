@@ -221,3 +221,4 @@ class Function:
     projection_origin: dict | None = None
     declared_effects: tuple[str, ...] | None = None
     source_exported: bool = False
+    exit_projection: dict | None = None

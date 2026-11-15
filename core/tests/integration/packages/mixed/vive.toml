@@ -1,0 +1,12 @@
+[package]
+name = "packets"
+version = "1"
+
+[[module]]
+name = "packet"
+interface = "interface.vive"
+core = ["reader.vive", "client.vive"]
+surface = ["policy.vive"]
+
+[exports]
+"packet.accept" = "vive_packet_accept"

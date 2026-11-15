@@ -37,6 +37,8 @@ def contracts(image):
                 vocabulary.append([module["file"], words, [line["words"] for line in d["body"]]])
     index["vocabulary"] = vocabulary + image["slices"]
     index["bindings"] = image["methods"]
+    for name, module in image.get("logical", {}).items():
+        index["module/" + module["package"] + "/" + name] = module
     return index
 
 
@@ -178,6 +180,9 @@ def admit(packages, compiler, compiler_id, store, work, stats):
             return checked, reused, admitted, refreshed
         old = store.json("admission", p.key, {})
         inputs = [compiler_id, index_stamp, p.sources, p.providers, [d.key for d in p.dependencies]]
+        if p.modules:
+            import mixed
+            inputs.extend([p.modules, mixed.frontend_stamps()])
         dependency_versions = [environment_versions[d.key] for d in p.dependencies]
         graph_changed = inputs != old.get("inputs") or dependency_versions != old.get("dependency_versions")
         try:
@@ -203,7 +208,7 @@ def admit(packages, compiler, compiler_id, store, work, stats):
                         raise ValueError(f"duplicate visible declaration {name} in dependencies of {p.identity}")
                     else:
                         available[name] = value
-        if visibility.needs_environment(p, old, used, observed, graph_changed):
+        if (p.modules and graph_changed) or visibility.needs_environment(p, old, used, observed, graph_changed):
             load_environment()
         env_same = not graph_changed or (all(available.get(k) == v for k, v in used.items()) and
             all(available.get(k) == used.get(k) for k in ("vocabulary", "bindings")))
@@ -216,7 +221,7 @@ def admit(packages, compiler, compiler_id, store, work, stats):
             structure_version = old["structure_version"]
             revision = old["revision"]
         else:
-            independent = not same_admission and deps is None and visibility.independent()
+            independent = not p.modules and not same_admission and deps is None and visibility.independent()
             if not independent:
                 load_environment()
             if same_admission:
@@ -224,6 +229,8 @@ def admit(packages, compiler, compiler_id, store, work, stats):
                 dest = work / f"{idx}.refreshed"
                 compiler("refresh", write(work / f"{idx}.refresh-request", paths), dest)
                 image = json.loads(dest.read_bytes())
+                if logical := images.header(p).get("logical"):
+                    image["logical"] = logical
                 files, uses = old["files"], old["uses"]
                 observed = {n: facts.get(n) for n in observed}
                 refreshed = [p.identity]
@@ -235,12 +242,23 @@ def admit(packages, compiler, compiler_id, store, work, stats):
                 if previous:
                     prev.write_text(previous)
                 req = dict(identity=p.identity, directory=str(p.path.parent), sources=p.sources,
+                           overlays=[], contracts=[],
                            providers=sorted(p.providers.items()), imports=[images.admission_path(d) for d in (deps or ())],
                            previous=str(prev) if previous else None)
                 dest = work / f"{idx}.admitted"
-                request = write(work / f"{idx}.request", req)
+                logical, logical_uses = {}, ()
                 while True:
                     start = time.time_ns()
+                    authored = []
+                    if p.modules:
+                        def provider():
+                            inputs = [images.admission_path(d) for d in deps]
+                            target = work / f"{idx}.provider"
+                            compiler("declarations", write(work / f"{idx}.declarations", inputs), target)
+                            return json.loads(target.read_bytes())
+                        overlays, authored, logical, logical_uses, calls = mixed.prepare(p, available, provider)
+                        req.update(overlays=overlays, contracts=calls, sources=[*p.sources, *(o["disk"] for o in overlays)])
+                    request = write(work / f"{idx}.request", req)
                     try:
                         if independent:
                             try:
@@ -265,12 +283,15 @@ def admit(packages, compiler, compiler_id, store, work, stats):
                         full = dict(req, imports=[images.admission_path(d, full=True) for d in deps])
                         compiler("admit", write(work / f"{idx}.full", full), dest)
                     result = json.loads(dest.read_bytes())
-                    files = file_stamps(result["files"])
+                    files = file_stamps([*result["files"], *authored])
                     if all(st[4] <= start for st in files.values()):
                         break
                 checked, reused, admitted = result["checked"], result["reused"], [p.identity]
                 image = result["image"]
+                if logical:
+                    image["logical"] = logical
                 uses = dependencies_of(result, available)
+                uses.update({key:available[key] for key in logical_uses})
                 observed = {c["name"]: facts[c["name"]] for _, row in result["cache"]
                             for c, _ in row["key"]["calls"] if c["name"] in facts}
                 store.save("memo", p.key, encode(result["cache"]))

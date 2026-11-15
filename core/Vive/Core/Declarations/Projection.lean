@@ -213,6 +213,14 @@ def ofProgram (p : Program) (callerOrigin : Option String := none) : Result Inte
     -- including forward references, from the now-checked program.
     ⟨procedures, p.records.map (nominal p.records callerOrigin), []⟩
 
+/-- Project the already admitted package vocabulary for Surface provider bindings. -/
+def ofChecked (p : Checked) (rows : Requirements.Table) : Interface := Id.run do
+  let procs := p.procs.map (·.decl)
+  let view : RequirementView := ⟨p.methods, rows, Std.HashMap.ofList (procs.map fun d => (d.name,d)),
+                                  p.records, none⟩
+  return ⟨(procs.filter (!·.isPrivate)).map (fun d => procedure d.name d view false),
+          p.records.map (nominal p.records none), []⟩
+
 /-- Project the host-visible declarations of the linked source. -/
 def ofFiles (input : Vive.Source.Files) (callerOrigin : Option String := none) : Result Interface := do
   let parsed ← Vive.Frontend.fromFiles input

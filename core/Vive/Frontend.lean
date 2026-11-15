@@ -290,7 +290,7 @@ private structure Source where
 
 private def parseModule (module : Vive.Source.Module) : Result Source := do
   let path := module.file.getD ""
-  let line := fun (ln : Vive.Source.Line) => { location := s!"{path}:{ln.number}", words := ln.words : Line }
+  let line := fun (ln : Vive.Source.Line) => { location := s!"{ln.file.getD path}:{ln.number}", words := ln.words : Line }
   let mut doc : Source := { path }
   let mut declarations := false
   for decl in module.declarations do

@@ -149,20 +149,27 @@ private def describeMember (p : Checked) (dependencies : List Unit) :
             retained,requirements,calls := calls q,mayFault := abi.mayFault,workerSafe := abi.workerSafe}
 
 def admit (identity : String) (modules : List Source.Module) (dependencies : List Unit)
-    (previous : List (String × Previous)) : Result Product := do
+    (previous : List (String × Previous)) (origins : Std.HashMap String String := {})
+    (hidden : Std.HashSet String := {}) : Result Product := do
   let dependencies := [← coalesce dependencies]
   let (source,headers) ← Frontend.packageDeclarations modules (dependencies.flatMap (·.headers))
+  let program := if origins.isEmpty then source.program else
+    {source.program with procs := source.program.procs.map fun p => {p with linkageOrigin := origins[p.name]?}}
   let deps ← imported dependencies
   let saved := Std.HashMap.ofList previous
   let memo : Admission.Memo := {package := identity, restore := fun key calls => do
     let old ← saved[key.decl.name]?
     guard (old.key == logical key)
     return {CheckedProc.ofCode key.decl key.code old.unwind old.occupied calls with implicitForgets := old.forgets}}
-  (← Core.checkPackage source.program deps memo fun p requirements rows slices => show Result Product from do
+  (← Core.checkPackage program deps memo fun p requirements rows slices => show Result Product from do
     let describe ← describeMember p dependencies
     let members := rows.map fun row =>
       let m := row.member
-      describe m.signature m.checked m.withoutRefusal (requirements.getD m.signature.name [])
+      let entry := describe m.signature m.checked m.withoutRefusal (requirements.getD m.signature.name [])
+      if hidden.contains m.signature.name then
+        {entry with signature := {entry.signature with isPrivate := true},
+                    body := entry.body.map fun b => {b with decl := {b.decl with isPrivate := true}}}
+      else entry
     let own := Std.HashSet.ofList (headers.filterMap (·.file))
     let methods := p.methods.filterMap fun (name, row) => Id.run do
       let old := deps.methods.lookup name

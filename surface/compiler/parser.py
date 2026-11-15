@@ -45,10 +45,13 @@ PRECEDENCE = {'||': 1, '&&': 2, '==': 3, '!=': 3, '<': 4, '<=': 4,
 
 class Parser:
     def __init__(self, source, *, allow_imports=False, source_name=None, experimental_nested=False,
-                 experimental_lexical=False, experimental_byte_views=False):
+                 experimental_lexical=False, experimental_byte_views=False, package_interface=False,
+                 implementations=None):
         self.tokens = lex(source, source_name)
         self.pos, self.depth = 0, 0
         self.allow_imports = allow_imports
+        self.package_interface = package_interface
+        self.implementations = implementations
         self.experimental_nested = experimental_nested
         self.experimental_lexical = experimental_lexical
         self.experimental_byte_views = experimental_byte_views
@@ -171,6 +174,35 @@ class Parser:
             fail('S_EFFECT', 'function signature has more than one effect annotation', self.token)
         return tuple(effects)
 
+    def exit_projection(self):
+        if not self.package_interface or not self.accept('exits'):
+            return None
+        def names():
+            if not self.accept('('):
+                return ()
+            values = []
+            if self.token.text != ')':
+                values.append(self.name().text)
+                while self.accept(','):
+                    values.append(self.name().text)
+            self.take(')')
+            return tuple(values)
+        result = {}
+        for i in range(2):
+            if i:
+                self.take(',')
+            edge = self.take()
+            if edge.text not in ('ok', 'err') or edge.text in result:
+                fail('S_SIGNATURE', 'expected one ok and one err exit', edge)
+            live = names()
+            self.take('=')
+            tag = self.name().text
+            payload = names()
+            if len(set(live)) != len(live) or set(live) != set(payload):
+                fail('S_SIGNATURE', 'constructor fields must come from the live outputs of this exit', edge)
+            result[edge.text] = (live, tag, payload)
+        return result
+
     def parse(self):
         self.take('module')
         module = self.name().text
@@ -208,7 +240,27 @@ class Parser:
                 self.core_projection_groups.append(dict(members=tuple(members), result=result,
                                                         start=marker, end=end))
                 continue
-            if self.accept('domain'):
+            if self.implementations is not None and self.accept('implements'):
+                name = self.name()
+                shared = self.implementations.get(name.text)
+                if shared is None:
+                    fail('S_SIGNATURE', f'no declaration for {name.text}', name)
+                self.take('(')
+                params = []
+                if self.token.text != ')':
+                    params.append(self.name())
+                    while self.accept(','):
+                        params.append(self.name())
+                self.take(')')
+                if len(params) != len(shared.params):
+                    fail('S_SIGNATURE', f'{name.text} expects {len(shared.params)} parameters', name)
+                opening = self.token
+                body = self.block()
+                obj = shared.function(name, params, body)
+                obj.body_span = (opening, self.tokens[self.pos-1])
+                public = shared.public
+                target = functions
+            elif self.accept('domain'):
                 name = self.name(); self.take('=')
                 low = (-1 if self.accept('-') else 1) * self.integer()
                 self.take('..')
@@ -305,7 +357,8 @@ class Parser:
                     self.take('->'); result = self.type_name()
                     effect_token = self.token
                     declared_effects = self.effect_annotation()
-                    if declared_effects is not None and self.token.text in ('=', ';'):
+                    projection = self.exit_projection()
+                    if declared_effects is not None and not self.package_interface and self.token.text in ('=', ';'):
                         fail('S_EFFECT', 'effect annotations require an ordinary function body', effect_token)
                     core_target = None
                     body_span = None
@@ -332,6 +385,7 @@ class Parser:
                     obj.core_target = core_target
                     obj.body_span = body_span
                     obj.declared_effects = declared_effects
+                    obj.exit_projection = projection
                 target = functions
             if name.text in declared:
                 fail('S_DUPLICATE', f'duplicate declaration {name.text}', name)

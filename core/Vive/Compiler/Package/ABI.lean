@@ -17,7 +17,7 @@ private partial def nominalIdentities (records : List Record) : Ty → List Stri
 
 def workerSymbol (records : List Record) (p : CheckedProc) (i : ProcInstance) (providers : List String := []) :=
   let types := i.types.flatMap fun t => t.spelling :: nominalIdentities records t
-  "vive_pkg_" ++ String.join ((p.decl.origin :: i.name :: (types ++ providers)).map Vive.Identifier.component)
+  "vive_pkg_" ++ String.join ((p.decl.linkageOrigin.getD p.decl.origin :: i.name :: (types ++ providers)).map Vive.Identifier.component)
 
 /-- Bindings selected by an instance participate in its linkage identity,
     including selections forwarded by another generic. The common case
