@@ -2521,5 +2521,15 @@
       "inventory": "docs/artifacts/inventories/owned-wrapper-returns-linux.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "owned-wrapper-factories-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "owned-wrapper-factories-linux-20261115.tar.gz",
+      "bytes": 1576914,
+      "directory": ".research-cache/evidence/pattern-in-scope/owned-wrapper-factories-linux-20261115",
+      "inventory": "docs/artifacts/inventories/owned-wrapper-factories-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }

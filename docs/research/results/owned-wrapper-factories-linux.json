@@ -1,0 +1,287 @@
+{
+  "schema": "owned-wrapper-factories-linux-retained/1",
+  "issue": 431,
+  "status": "passed-bounded-private-raw-owner-factories",
+  "scope": "One explicit ordinary raw-owner take input whose exact nominal/terminal matches the private returned wrapper child. Public root remains scalar Result; not pure-acquisition factories or public owner ABI.",
+  "artifact_conventions": "docs/artifacts/README.md",
+  "producing_revision": "0aa1286f3ccbab3ef17bb1fbc81a34d1afd64437",
+  "Source_implementation": "8e0773f40",
+  "owner_snapshot_revision": "d6fc9c44a",
+  "qualification": "surface/tests/records/owned-wrappers/factories/QUALIFIED.json",
+  "fixture_freeze": "ac366ac4f",
+  "replay": "surface/tests/records/owned-wrappers/factories/check.py",
+  "fixtures": "surface/tests/records/owned-wrappers/factories/CASES.json",
+  "qualification_receipts": {
+    "classification": "Six factory-composition contexts reuse prior literal arithmetic/provider reasoning; not six independent provider/numeric histories.",
+    "runner_exit": 0,
+    "supervisor_exit": 0,
+    "commands": 48,
+    "command_exits": {
+      "0": 42,
+      "1": 2,
+      "2": 4
+    },
+    "Reference": 12,
+    "pointer_native": 24,
+    "generated_value_root_native": 24,
+    "call_modes": [
+      "inline",
+      "shared"
+    ],
+    "original_C_optimizations": [
+      "O0",
+      "O2"
+    ],
+    "cases": [
+      {
+        "id": "factory-transfer-and-copied-metadata",
+        "inputs": [
+          3,
+          1,
+          0,
+          0
+        ],
+        "native_ok": true,
+        "words": [
+          0,
+          10
+        ]
+      },
+      {
+        "id": "factory-false-metadata",
+        "inputs": [
+          3,
+          0,
+          0,
+          0
+        ],
+        "native_ok": true,
+        "words": [
+          0,
+          7
+        ]
+      },
+      {
+        "id": "factory-empty-owner-ordinary-err0",
+        "inputs": [
+          3,
+          1,
+          1,
+          0
+        ],
+        "native_ok": true,
+        "words": [
+          1,
+          0
+        ]
+      },
+      {
+        "id": "factory-metadata-trap-before-pack",
+        "inputs": [
+          18,
+          1,
+          0,
+          0
+        ],
+        "native_ok": false,
+        "words": []
+      },
+      {
+        "id": "factory-trap-after-pack-before-return",
+        "inputs": [
+          3,
+          1,
+          0,
+          2
+        ],
+        "native_ok": false,
+        "words": []
+      },
+      {
+        "id": "caller-argument-trap-before-factory-entry",
+        "inputs": [
+          3,
+          1,
+          0,
+          1
+        ],
+        "native_ok": false,
+        "words": []
+      }
+    ],
+    "API_fingerprint": "656a670aef1241500144c9c1d50e3df8802cdb2a3d0cdbcbdaaae7b47e96a644"
+  },
+  "factory_semantics": {
+    "ordinary_Err0": "Empty child survives factory/forward; consume releases it and publishes outer true[1,0].",
+    "traps": "Caller argument guard before factory take entry; factory metadata guard while raw child live before pack; factory guard while wrapper live after pack before return.",
+    "failure_publication": {
+      "pointer_words": [
+        987654321,
+        987654322
+      ],
+      "value_root_words": [
+        0,
+        0
+      ]
+    },
+    "limit": "Reference held0 and copied metadata/content7 are bounded observations, not logical-owner identity or allocation/free counts."
+  },
+  "static_controls": [
+    {
+      "id": "wrong-child-nominal",
+      "exit": 2,
+      "diagnostic": "S_TYPE"
+    },
+    {
+      "id": "factory-missing-take",
+      "exit": 2,
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "reuse-original-raw-owner",
+      "exit": 2,
+      "diagnostic": "S_RESOURCE"
+    },
+    {
+      "id": "public-wrapper-result",
+      "exit": 2,
+      "diagnostic": "S_VISIBILITY"
+    }
+  ],
+  "informed_fault": {
+    "recipe": "Inherited separately informed generated-Core metadata word swap",
+    "products": 2,
+    "same_Core_API": true,
+    "Reference": 12,
+    "pointer_native": 12,
+    "optimization": "O2",
+    "actual_Reference": "All six rows false[] per call mode; all Reference held0.",
+    "native_false_words": [
+      987654321,
+      987654322
+    ],
+    "native_consumer_exits": [
+      1,
+      1
+    ],
+    "classification": "Unchanged six client oracles reject each fault product; not original contexts or value-root fault observations."
+  },
+  "Source_development_receipts": {
+    "stable_Source": {
+      "revision": "0aa1286f3ccbab3ef17bb1fbc81a34d1afd64437",
+      "methods_per_mode": 109,
+      "normal_exit": 0,
+      "optimized_exit": 0,
+      "scope": "Affected Source-only synthetic-provider controls; test modules pinned."
+    },
+    "earlier_Source": {
+      "revision": "8258ed5f6a5edcc9cf262fc284241655b75677e2",
+      "methods_per_mode": 109,
+      "normal_exit": 0,
+      "optimized_exit": 0,
+      "scope": "Explicit working-tree receipts, not the producing qualification revision."
+    },
+    "agent_Source": {
+      "first_methods": 6,
+      "first_exit": 0,
+      "methods_per_mode": 74,
+      "normal_exit": 0,
+      "optimized_exit": 0,
+      "scope": "Source-only agent logs; no independent source/tool guards."
+    },
+    "development": {
+      "Core_checks": 2,
+      "Reference": 12,
+      "command_exits": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "scope": "Working-tree development, not fresh Git/native qualification."
+    },
+    "full_Source": "No new full-suite run; old2082-method f4d checkpoint remains separate in owned-wrapper-source-linux."
+  },
+  "guards": {
+    "source_hashes_unchanged": 301,
+    "tool_hashes_unchanged": 7,
+    "compiled_project_Lean_import_hashes_unchanged": 162,
+    "provider_full_snapshot_unchanged": true,
+    "provider_entry": "core/std/owned_vector.vive",
+    "provider_sources": [
+      "core/std/owned_vector.vive",
+      "core/std/compaction.vive"
+    ],
+    "Reference_elementsHeld_zero_observations": 24
+  },
+  "build_association": {
+    "original_group": "owned-product-core-linux",
+    "original_receipt": "linked-original-build/context.json",
+    "original_local_incremental_revision": "181f3e9e3578aaaef94e637c5d774ed092155d60",
+    "new_Core_builds": 0,
+    "worker_hash_matches": [
+      "vive",
+      "nativeC",
+      "declarations"
+    ],
+    "raw_receiver_build_label": "UNKNOWN prebuilt executable association; no receiver build/repair",
+    "exact_Core_changed_path_inventory": "PROVENANCE.json:build_association.Core_changes_since_build",
+    "changed_paths": 55,
+    "interpretation": "Exact worker hashes match original incremental build; exact intervening Core paths are Markdown/spec HTML and three known informed integration-adoption files. Other implementation/runtime changes rejected; raw UNKNOWN preserved."
+  },
+  "source_packaging": {
+    "archive": "source-snapshot.tar.gz",
+    "reconstructed_producing_Git_sources": 274,
+    "surviving_generated_guarded_inputs": 27,
+    "total_guarded_source_bytes": 2245136,
+    "pinned_supplemental_files": 23,
+    "classification": "Exact Git reconstructions checked against saved hashes, not during-run source copies. Generated products and pinned owner snapshot preserved; no compiled imports/executables/cache."
+  },
+  "raw_gaps": [
+    "No during-run source-copy directory:274 exact Git sources reconstructed and checked against saved hashes;27 generated guarded inputs survive.",
+    "Development/agent logs have no independent source/tool guards. Earlier109 receipts explicitly describe a working tree at8258; stable109 at0aa is separate."
+  ],
+  "cleanup": {
+    "retired_ELF": 10,
+    "retired_logical_bytes": 176496,
+    "retired_allocated_bytes": 188416,
+    "owned_Rust_outputs": 0,
+    "retention_builds": 0,
+    "target_reruns": 0,
+    "original_raw_retained": true,
+    "shared_Core_cache_untouched": true
+  },
+  "limits": [
+    "One explicit raw-owner factory input matched to the private product child; no pure-acquisition factory, rewrap, Result[Wrapper,E], sums, generics or public result grant.",
+    "Vector terminal success only; no terminal-error precedence claim.",
+    "No logical owner-ID, terminal-event, allocator/native-free count or native cleanup theorem.",
+    "No new full-suite, whole-agent cost, timing/performance, deployment or theorem claim."
+  ],
+  "retention": {
+    "group": "owned-wrapper-factories-linux",
+    "tag": "evidence-2026-11-05",
+    "asset": "owned-wrapper-factories-linux-20261115.tar.gz",
+    "release_url": "https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/owned-wrapper-factories-linux-20261115.tar.gz",
+    "inventory": "docs/artifacts/inventories/owned-wrapper-factories-linux.json",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/owned-wrapper-factories-linux-20261115",
+    "files": 86,
+    "bytes": 1576914,
+    "compressed_bytes": 740848,
+    "sha256": "5b7eb332b6670a3b80c2b253c187d1293a21b39f77b14e4aa7d538701c7b1191",
+    "restore_command": "python3 scripts/artifacts.py restore owned-wrapper-factories-linux --from release",
+    "saved_reader_command": "python3 -O RESTORED_ROOT/review_saved.py RESTORED_ROOT VIVE_GIT_ROOT",
+    "verification_exits": {
+      "private_repository_check": 0,
+      "unused_asset_check": 0,
+      "upload": 0,
+      "fresh_download": 0,
+      "download_inventory": 0,
+      "standard_isolated_restore": 0,
+      "restored_inventory": 0,
+      "original_saved_inspection": 0,
+      "restored_optimized_saved_inspection": 0,
+      "standard_inventory": 0
+    },
+    "prior_catalog_groups_preserved": 211
+  }
+}
