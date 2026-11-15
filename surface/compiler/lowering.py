@@ -107,6 +107,9 @@ class Emitter:
             self.emit(f'le {low} {value} else {self.trap}', token)
         self.emit(f'le {value} {high} else {self.trap}', token)
 
+    def guard_return(self, expression, value, token):
+        self.guard(value, expression.type.root().name, token)
+
     def host_path_value(self, binding, steps, env, token, *, retained=(), final_destination=None):
         source, borrowed = env[binding], list(retained)
         for position, step in enumerate(steps):
@@ -853,7 +856,7 @@ class Emitter:
                     self.emit(f'jump {returned}', token)
                     return False
                 value = self.expression(node.children[0], env)
-                self.guard(value, node.children[0].type.root().name, token)
+                self.guard_return(node.children[0], value, token)
                 self.emit(f'set {result} {value}', token)
                 self.emit(f'jump {returned}', token)
                 return False
@@ -954,7 +957,7 @@ class Emitter:
                 return False
         return True
 
-    def function(self, fn, args, result):
+    def function(self, fn, args, result, *, checked_inputs=False):
         self.expansions += 1
         if self.expansions > 128:
             fail('S_LIMIT', 'call expansion budget exceeded', fn.token)
@@ -971,11 +974,12 @@ class Emitter:
                 continue
             elif isinstance(binding.type.root().name, (OutcomeType, RecordType)):
                 self.copy_result(env[binding], value, binding.token)
-                if isinstance(binding.type.root().name, RecordType):
+                if not checked_inputs and isinstance(binding.type.root().name, RecordType):
                     self.guard_record(env[binding], binding.type.root().name, binding.token)
             else:
                 self.emit(f'set {env[binding]} {value}', binding.token)
-                self.guard(env[binding], binding.type.root().name, binding.token)
+                if not checked_inputs:
+                    self.guard(env[binding], binding.type.root().name, binding.token)
         captures, outer = [], self.trap
         for node in fn.body:
             if node.kind != 'host_capture':

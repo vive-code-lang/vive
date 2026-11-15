@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "0f2b616e4ea09b4beb36c396339748c3de710151",
+  "reviewed_commit": "87c38d5e3d260e647c776502ad434c116b2c1989",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2455,5 +2455,5 @@
       "path": "core/Vive/Core/KeyLower/SourceGraph.lean"
     }
   ],
-  "review_reason": "Reviewed mixed package admission, logical and physical origins, word refinement checks, linked calls and native worker placement. The preceding value-input reuse in KeyLower retains checked input copies. The paired references preserve the existing task and host boundaries."
+  "review_reason": "Reviewed native width checks at a variable offset together with shared entry refinements, result publication, task specialization, and independent nominal imports. The remaining-byte test first proves the offset lies in the view, then compares the available extent with the requested width."
 }

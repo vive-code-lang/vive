@@ -34,6 +34,7 @@ def assemble(pkg, images, objects, body_names, summaries, target, sources):
     if logical:
         unit["logical"] = logical
         unit["clientSignatures"] = {n:s for image in images for n,s in image.get("clientSignatures",{}).items()}
+        unit["entryRanges"] = {n:r for image in images for n,r in image.get("entryRanges",{}).items()}
     parts, effects, body_files = [], {}, {}
     for i, member in enumerate(unit["members"]):
         item = dict(member)

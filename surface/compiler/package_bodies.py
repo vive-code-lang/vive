@@ -108,6 +108,11 @@ class Declarations:
 
 
 class PackageEmitter(ProcedureEmitter):
+    def guard_return(self, expression, value, token):
+        if expression.kind == 'call' and expression.value in self.checked.package_calls:
+            return
+        super().guard_return(expression, value, token)
+
     def match_edges(self, expression, env, token):
         binding = self.checked.package_calls.get(expression.value) if expression.kind == 'call' else None
         if binding is None or binding.exits is None:
@@ -122,12 +127,8 @@ class PackageEmitter(ProcedureEmitter):
         if binding is None:
             return super().invoke(node, result, actuals, arguments)
         fn = self.checked.functions[node.value]
-        for inferred, actual in zip(fn.parameter_types, arguments):
-            kind = inferred.root().name
-            if isinstance(kind, RecordType):
-                self.guard_record(actual,kind,node.token)
-            elif kind == 'Bool' or isinstance(kind,str) and kind in self.checked.domains:
-                self.guard(actual,kind,node.token)
+        # Actuals have been evaluated at their checked Surface type. A raw
+        # Core or host caller proves or checks its own inputs at its boundary.
         taken = self.taken_owner(fn, arguments)
         failure = self.owner_traps[taken[0]][1] if taken else self.trap
         outputs = result if isinstance(result,tuple) else (result,)
@@ -232,6 +233,34 @@ def project_returns(f, fn, part, mapped):
     return lines, [dict(core_line=i,line=n) for i,n in enumerate(positions,1)]
 
 
+def forwarding_body(declaration, fn, calls):
+    """Forward a typed tail call when its actuals are distinct incoming places."""
+    if declaration is None or declaration.exits or len(fn.body) != 1 or fn.body[0].kind != 'return':
+        return None
+    call = fn.body[0].children[0]
+    target = calls.get(call.value) if call.kind == 'call' else None
+    if target is None or target.exits or any(child.kind != 'name' for child in call.children):
+        return None
+    if any(p.mode == 'take' for p in (*declaration.params, *target.params)):
+        return None
+    names = [child.value for child in call.children]
+    if len(set(names)) != len(names):
+        return None
+    ins, outs, _ = declaration.layout
+    formals = [f'p{i}' for i in range(len(ins))]
+    result = [f'r{i}' for i in range(len(outs))]
+    inputs = {}
+    offset = 0
+    for (name, _), param in zip(fn.params, declaration.params):
+        width = len(declaration.module.carriers(param.type, param.mode))
+        inputs[name.text] = formals[offset:offset + width]
+        offset += width
+    args = [slot for name in names for slot in inputs[name]]
+    lines = [declaration.header([*formals, *result]), f'  call {target.symbol} {" ".join([*args, *result])} ?',
+             '  return ok', 'end', '']
+    return lines, [dict(core_line=2, line=call.token.line), dict(core_line=3, line=fn.body[0].token.line)]
+
+
 def lower(contract, files, imports, core_names, *, library=None, parsed=None):
     result = {}
     for path, source in files.items():
@@ -249,11 +278,16 @@ def lower(contract, files, imports, core_names, *, library=None, parsed=None):
             if n not in decls.defined:
                 continue
             f = decls.package_calls.get(n)
-            emitter = PackageEmitter(checked,names,byte_adapters=adapters)
-            emitter.task_workers = tasks
-            part, mapped = emitter.procedure(fn, entry=f is not None, private=f is None,
-                                              stage_results=f is not None and f.exits is None)
-            if f is not None:
+            direct = forwarding_body(f, fn, decls.package_calls)
+            if direct is not None:
+                part, mapped = direct
+            else:
+                emitter = PackageEmitter(checked,names,byte_adapters=adapters)
+                emitter.task_workers = tasks
+                part, mapped = emitter.procedure(fn, entry=f is not None, private=f is None,
+                                                 stage_results=f is not None and f.exits is None,
+                                                 checked_inputs=f is not None)
+            if f is not None and direct is None:
                 if f.exits:
                     part, mapped = project_returns(f, fn, part, mapped)
                 else:

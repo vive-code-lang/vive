@@ -42,7 +42,7 @@ private def short? (view : String) (layout : ByteLayout) (i : Index) : Option St
   | .reg _ =>
     if layout == .u8 then some ("offset >= " ++ view ++ ".len") else
     let width := toString layout.bytes
-    some (view ++ ".len < " ++ width ++ " || offset > " ++ view ++ ".len - " ++ width)
+    some ("offset > " ++ view ++ ".len || " ++ view ++ ".len - offset < " ++ width)
 
 private def completed (test : List String) (code : String) (yes no : Nat) : Statement :=
   let success := code ++ " " ++ go yes

@@ -75,7 +75,7 @@ class ProcedureEmitter(Emitter):
         if taken is not None:
             self.trap = failure
 
-    def procedure(self, fn, entry, private=False, vacant_result=False, stage_results=False):
+    def procedure(self, fn, entry, private=False, vacant_result=False, stage_results=False, checked_inputs=False):
         from .entry_layout import plan as entry_plan
         procedure_failure = self.trap
         layout = entry_plan(self.checked, fn) if entry else None
@@ -108,10 +108,11 @@ class ProcedureEmitter(Emitter):
             self.mark(ready)
             self.owner_traps[owner] = (cleanup, outer)
             self.trap = cleanup
-        if entry:
+        if entry and not checked_inputs:
             self.guard_outcome_inputs(fn, arguments)
         working = tuple(self.slot() for _ in outputs) if stage_results else outputs
-        self.function(fn, arguments, working if isinstance(fn.result, (OutcomeType, RecordType)) and product_result is None else working[0])
+        self.function(fn, arguments, working if isinstance(fn.result, (OutcomeType, RecordType)) and product_result is None else working[0],
+                      checked_inputs=checked_inputs)
         if stage_results:
             self.copy_result(outputs, working, fn.token)
         scratch = [slot for slot in self.slots if slot not in (*values, *outputs)]

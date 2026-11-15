@@ -2883,5 +2883,14 @@
       "inventory": "docs/artifacts/inventories/core-span-worker-frame-linux.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "mixed-packages": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "mixed-packages-20261115.tar.gz",
+      "directory": "benchmarks/results/2026-11-15-mixed-packages",
+      "bytes": 586754,
+      "source_revision": "87c38d5e3d260e647c776502ad434c116b2c1989"
+    }
   ]
 }

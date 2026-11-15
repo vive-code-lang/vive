@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Package.Admission
+import Vive.Compiler.Package.Refinements
 import Vive.Core.Native
 import Vive.Core.Optimize.ImportBody
 
@@ -10,6 +11,7 @@ structure Export where
   name : String
   symbol : String
   host : Bool := true
+  entryRanges : List WordContract := []
   deriving ToJson, FromJson
 
 /-- A native object owns its entry and local callees. Calls to other objects
@@ -25,6 +27,7 @@ structure Recipe where
   residents : List (String × ResidentCall)
   effects : List (String × CallSummary)
   imports : List String
+  entryRanges : List WordContract := []
   deriving ToJson, FromJson
 
 private def opaqueBody (q : CheckedProc) (w : LinkedWorker) : CheckedProc :=
@@ -175,7 +178,7 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
     let wrapper := opaqueBody q (abi root)
     let records ← recordsFor g (wrapper.decl.slots.map (·.ty))
     let host := {
-      symbol := entry.symbol, roots := [(root,entry.symbol)], host := true, optimize
+      symbol := entry.symbol, roots := [(root,entry.symbol)], host := true, optimize, entryRanges := entry.entryRanges
       runtime := (env.getD root 0) &&& 9 != 0 || q.decl.args.head?.any (·.ty == .owner)
       bodies := [Body.pack wrapper], records
       effects := [(root,effects.summary root)], residents := [], imports := [] : Recipe}
@@ -226,6 +229,7 @@ def render (recipe : Recipe) : Result (String × Array AccessRemark) := do
   let wrappers ← if recipe.host then do
     let q ← graph.procedure root
     let wrapper ← Native.HostABI.exportWrapper l.toModule q symbol concurrent false false
+      (invalidInputs := recipe.entryRanges.map WordContract.invalidInput)
     pure [wrapper.code]
   else recipe.roots.mapM fun (n,s) => publicWorker l n s
   let mut remarks := #[]
