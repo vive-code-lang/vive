@@ -737,7 +737,8 @@
         "word_capture_cases": "surface/tests/concurrency/word-captures/CASES.json",
         "word_capture_tests": "surface/tests/component/test_word_task_captures.py",
         "word_capture_scope": "One exact incoming Words root used by both computations, fresh scalar/value captures, two private checked frames with distinct incoming span views; five-way status preserves Source trap/launch policies. No local-span mobility or duplicate-slot waiver.",
-        "word_capture_runtime": "Pending actual normal Reference/native gate; frozenb9e98035d, development8Reference/6Coreemission variants/102Source methods pass."
+        "word_capture_runtime": "Finite027c0d8eb:16Reference/40native,all56commands0,102Source methods normal/-O; eight manual histories plus two native-only EAGAIN controls, repeated across modes/ABIs. Reference backing poststate unobserved.",
+        "word_capture_qualification": "surface/tests/concurrency/word-captures/QUALIFIED.json"
       }
     },
     {
@@ -6609,7 +6610,8 @@
       "word_capture_cases": "surface/tests/concurrency/word-captures/CASES.json",
       "word_capture_tests": "surface/tests/component/test_word_task_captures.py",
       "word_capture_scope": "One exact incoming Words root used by both computations, fresh scalar/value captures, two private checked frames with distinct incoming span views; five-way status preserves Source trap/launch policies. No local-span mobility or duplicate-slot waiver.",
-      "word_capture_runtime": "Pending actual normal Reference/native gate; frozenb9e98035d, development8Reference/6Coreemission variants/102Source methods pass."
+      "word_capture_runtime": "Finite027c0d8eb:16Reference/40native,all56commands0,102Source methods normal/-O; eight manual histories plus two native-only EAGAIN controls, repeated across modes/ABIs. Reference backing poststate unobserved.",
+      "word_capture_qualification": "surface/tests/concurrency/word-captures/QUALIFIED.json"
     }
   }
 }

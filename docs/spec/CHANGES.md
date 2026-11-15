@@ -10,7 +10,9 @@ other refusals trap. Full-word data narrows inside its reader, not before launch
 Both helper/slot/line budgets and child-loan settlement remain mandatory.
 The packet frozen at `b9e98035d` includes eight manual contexts and two native-only EAGAIN controls,
 including invalid-for-reader data. Development checks pass 102 methods in each Python mode,
-six Core variants and eight Reference rows; the normal native gate is pending.
+six Core variants and eight development Reference rows. Receiver `027c0d8eb`
+passes 16 Reference / 40 native observations, all 56 commands exit 0, including
+eight actual EAGAIN observations. Reference backing remains unobserved.
 The Core companion uses existing operations and retains the reviewed `87c38d5e3`
 pin; no new ABI or theorem is implied.
 

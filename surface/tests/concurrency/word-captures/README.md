@@ -1,10 +1,10 @@
-# Incoming readonly Words task captures candidate
+# Incoming readonly Words task captures
 
-This unimplemented packet selects one normal explicit incoming `view input:Words`
+This packet selects one normal explicit incoming `view input:Words`
 root, scalar indices and the existing one-child/foreground/immediate-await shape.
 The private reader returns `Value(input[index])`; parent policy is
 `2*foreground+background+Value(Small(guard))`. Domains are Index0..63,
-Value0..2047, Small0..2 and Launch0. No edition or admission is claimed.
+Value0..2047, Small0..2 and Launch0. The finite implementation and runtime gate are recorded in [STATUS](STATUS.md).
 
 Eight fresh whole-word contexts reuse the byte-worker policy reasoning, not its
 literal values: Ok1700, same-index Ok1800, empty/foreground/child bounds traps,
@@ -29,9 +29,8 @@ and a declared-effectful reader, without guessed diagnostic codes. Stored views,
 owners, host/provider calls and new typed-view rights stay excluded. Existing
 numeric-domain Words shadow controls must remain ordinary scalar programs.
 
-Proposed gate:16 Reference/40 total native observations, comprising32 ordinary
-and8 EAGAIN across two modes/two ABIs. These are UNRUN repeated observations, not
-new histories. Native full backing/canaries need actual host observation;
+The gate passed 16 Reference / 40 total native observations: 32 ordinary
+and eight EAGAIN across two modes and two ABIs. These are repeated observations,
+not new histories. Native full backing/canaries need actual host observation;
 existing SpanReference does not observe word backing after-state and must not
-fake it by echoing input. No compiler/target/tests/builds/commits ran to author
-this packet; no performance/token gain, general concurrency or theorem follows.
+fake it by echoing input. The original packet was authored without target execution; no performance/token gain, general concurrency or theorem follows.

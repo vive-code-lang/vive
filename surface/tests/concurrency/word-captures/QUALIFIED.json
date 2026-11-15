@@ -1,0 +1,58 @@
+{
+  "schema": "surface-word-task-captures-qualified-1",
+  "status": "passed-finite-fixed-runtime",
+  "feature": "c18b389bd",
+  "producer": "027c0d8eb7fe59004f9711277e5850ed738ee195",
+  "packet_freeze": "b9e98035d2b4367ca6a7631882734a3460b50a0a",
+  "raw": "/tmp/vive-word-captures-qualified-20261115",
+  "report_sha256": "5b356331dbe7cd8d6951b985854069cd16bc8fcc84e63d007352b08a9b5b0284",
+  "runner_exit": 0,
+  "supervisor_exit": 0,
+  "commands": {
+    "total": 56,
+    "statuses": {
+      "0": 56
+    }
+  },
+  "cohorts": {
+    "new_manual_Words_contexts": 8,
+    "reference": 16,
+    "native": 40,
+    "native_armed_refusal": 8,
+    "native_actual_EAGAIN": 8
+  },
+  "classification": "Eight manual histories; modes and ABIs repeat them. Two native-only refusal controls yield eight repeated EAGAIN observations.",
+  "conditions": {
+    "call_modes": [
+      "inline",
+      "shared"
+    ],
+    "native_optimization": "O2",
+    "native_ABIs": [
+      "pointer",
+      "actual-generated-value-root-SDK"
+    ],
+    "public_word_span_arguments": 2,
+    "public_scalar_inputs": 3,
+    "public_Result_words": 2
+  },
+  "observations": {
+    "native_backing": "Full exact uint64 backing and four canaries unchanged",
+    "reference_backing": "UNOBSERVED",
+    "completion": "Actual pthread events distinguish successful launch/join from EAGAIN; all five emitted Core status branches structurally checked. Private reads/drop counts unobserved.",
+    "narrowing": "Full-width data narrows only inside selected reader. Refused launch precedes invalid-for-reader element guard."
+  },
+  "source_regressions": {
+    "methods_per_mode": 102,
+    "normal_exit": 0,
+    "optimized_exit": 0,
+    "emission_variants": 6,
+    "development_reference": 8
+  },
+  "retired": {
+    "ELFs": 6,
+    "allocated_bytes": 114688
+  },
+  "limits": "Eight manual Words cases and two native-only EAGAIN controls use one immutable root through the two-stage span frame. Full uint64 canonical transport is exact; no prelaunch element narrowing. Core bridge/control structure and pthread phases are separate from public scores; no private word/drop/read count or general alias/race proof. Reference backing poststate remains UNOBSERVED. No wider views/owners/providers, general concurrency, ABI/performance or native theorem claim.",
+  "build_provenance": "UNKNOWN prebuilt Core executable association; no receiver rebuild/repair"
+}

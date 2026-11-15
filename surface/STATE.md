@@ -10,7 +10,8 @@ The bounded scope connector supports one child, foreground work and immediate
 await, with pure setup and ordinary post-join control. Source-known copyable
 records/outcomes compose as outputs; named copyable records now also compose as
 inputs. Each scalar/record occurrence receives separate snapshots. One original
-normal readonly Bytes input instead uses existing typed immutable sharing.
+normal readonly Bytes input uses existing typed immutable sharing; a Words root
+uses two checked nested child spans and a separate dispatcher.
 Original edit bindings, including call-local readonly downgrades, are rejected.
 Application errors, launch refusal and joined traps retain distinct policies.
 
@@ -28,6 +29,7 @@ Application errors, launch refusal and joined traps retain distinct policies.
 | Record-bearing outcome outputs | a4ba0ffb5 / e0f238795 | [16 Reference / 36 native](tests/concurrency/record-outcome-workers/QUALIFIED.json) |
 | Shared incoming readonly Bytes | 2bd7b2e98 / fbaa8e022 | [16 Reference / 36 native, full backing/canaries](tests/concurrency/readonly-byte-workers/QUALIFIED.json) |
 | Copied record inputs | 975dbdd92 / e41088e75 | [16 Reference / 36 native, two entries and eight total contexts](tests/concurrency/record-captures/QUALIFIED.json) |
+| Incoming readonly Words | c18b389bd / 027c0d8eb | [16 Reference / 40 native, exact backing and actual EAGAIN](tests/concurrency/word-captures/QUALIFIED.json) |
 | Copied Source outcome inputs | 95f3400d1 / 38cf3b4f1 | [16 Reference / 36 native, saved Packet/Result copies](tests/concurrency/outcome-captures/QUALIFIED.json) |
 | Serial byte traversal composition | 2c32ee788 | [16 Reference / 32 pointer / 32 value](tests/libraries/scoped-byte-traversal/QUALIFIED.json) |
 
@@ -71,14 +73,13 @@ copies without changing saved values, the opposite arm or parent originals.
 Prelude construction/assignment is admitted; matching/propagation and early return
 before launch, owning/Core-backed variants and wider task graphs stay excluded.
 
-Next implement the Source Words connector over the two-stage frame. The
-[Core-only frame qualification](tests/concurrency/word-frames/QUALIFIED.json) passes
-7 Reference / 8 pointer-native observations and 3 static refusals. Source Words
-task inputs remain excluded until their separate lowering gate. The outer frame opens two
-readonly child spans, ordinary-calls a helper with distinct incoming spans, then
-drops children after join. This preserves direct-local/duplicate-actual refusals;
-it does not apply Core's Bytes-only input duplication rule to spans. Source
-launch/trap policy and adapter overhead still need their separate review/gate.
+The [Words connector](tests/concurrency/word-captures/STATUS.md) now qualifies:
+102 focused methods per Python mode, six Core emission configurations and the
+separate 16 Reference / 40 native matrix. Both child loans settle before Source
+continues; unavailable outputs never become Source values. Native backing is
+observed unchanged; Reference backing remains unobserved. No wider task-view
+permission follows. Next compose pure exhaustive matching in pre-scope setup,
+while retaining propagation, early-return and capability exclusions.
 
 The [mixed-package driver](../core/design/packages.md#mix-surface-and-core-procedures)
 can move a procedure between Surface and Core behind the same callers. Both
@@ -100,11 +101,10 @@ owner, collection, host and tool milestones stay at their saved pins; use the
 [feature ledger](FEATURES.md), [wrapper guide](tests/records/owned-wrappers/README.md)
 and [history](history/README.md) instead of recreating delivered slices.
 
-Paired D207/C218; reviewed Core87c38d5e3/817 paths. Historical task receipts
-retain their earlier reviewed boundaries. Atlas [localhost:8791](http://localhost:8791/) serves earlier D204:
-1,154 HTML pages / 189,462 local links, build/static exits 0; no fresh browser.
+Paired D208/C219; reviewed Core87c38d5e3/817 paths. Historical task receipts
+retain their earlier reviewed boundaries. Atlas [localhost:8791](http://localhost:8791/) serves D207, build/static exits 0; no fresh browser.
 Port8787 belongs to another project. Six latest receiver ELF products retired,
-114,688 allocated bytes; no owned Rust outputs. Shared active Core cache (~2 GiB)
+114688 allocated bytes in the Words receiver; no owned Rust outputs. Shared active Core cache (~2 GiB)
 is retained for imminent gates. Historical receivers retain UNKNOWN prebuilt associations; current package
 builds record their actual commands and producing revision.
 No native theorem, speedup, minimum whole-agent token gate or full-language

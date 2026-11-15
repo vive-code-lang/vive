@@ -91,7 +91,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "87c38d5e3d260e647c776502ad434c116b2c1989",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Source Words scoped-task connector, followed by remaining resource/task interfaces.",
+  "next_milestone": "Pure exhaustive matching in pre-scope setup, then remaining resource/task interfaces.",
   "milestones": [
     {
       "id": "S0",
@@ -593,8 +593,8 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "Mixed Surface/Core packages integrated; Source95 and normal package scripts pass on Linux, including independent projected-task regression. Next Source Words task lowering.",
-    "published_checkpoint": "4074bb212",
+    "status": "Scoped Words inputs qualify at027c0d8eb:102focused methods normal/-O,16Reference/40native,all56commands0. Continuing pre-scope pure match composition.",
+    "published_checkpoint": "d68f3f919",
     "current_Core": {
       "source_revision": "87c38d5e3",
       "build": "Incremental pinned Lake build packageCore/vive/nativeC/declarations actual0; /tmp/vive-final-package-pin-intake-20261115/build.log",
@@ -643,7 +643,8 @@
       "record_captures": "surface/tests/concurrency/record-captures/QUALIFIED.json",
       "outcome_captures": "surface/tests/concurrency/outcome-captures/QUALIFIED.json",
       "package_task_projection": "surface/tests/package-interop/task-projection/QUALIFIED.json",
-      "Core_word_frame": "surface/tests/concurrency/word-frames/QUALIFIED.json"
+      "Core_word_frame": "surface/tests/concurrency/word-frames/QUALIFIED.json",
+      "word_captures": "surface/tests/concurrency/word-captures/QUALIFIED.json"
     },
     "imported_effect_correction": {
       "implementation": "34358e6d3",
@@ -657,8 +658,8 @@
       "full_run": "Latest full2820 at20998 includes correction; earlier2796 predates it."
     },
     "next": {
-      "task": "Implement Source Words task inputs through the qualified two-stage span frame; then remaining resource/task interfaces.",
-      "status": "Source Words local implementation passes102normal/-O methods, six valid Core emission variants and8manual Reference results; actual native gate pending.",
+      "task": "Pure exhaustive matching in pre-scope setup, then remaining resource/task interfaces.",
+      "status": "Words gate complete; next independent pre-scope match cases before implementation.",
       "constraints": "No blanket span duplication, local-span mobility waiver, prelude matching/propagation or wider owner/provider/host grant.",
       "Linux_intake": "Final Core87c integratedef17,build0/46.379s,95Source normal/-O0,mixed-check0,mixed-oracle0,3-case normalpackage runner0."
     },
@@ -676,7 +677,7 @@
         "outcome-task-captures-linux",
         "core-span-worker-frame-linux"
       ],
-      "pending": "package-task-projection-linux"
+      "pending": "mixed-package-task-projection-linux and word-task-captures-linux"
     },
     "atlas": {
       "port": 8791,

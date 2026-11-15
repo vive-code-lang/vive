@@ -58,15 +58,15 @@ matching/propagation stays excluded. Full 2,837 at 6c9 covers readonly bytes and
 record inputs, and precedes outcome inputs. Their exact raw groups are linked
 from STATE; no result is promoted into a native theorem or whole-agent cost gain.
 
-Next investigate the checked two-stage Words bridge: an outer frame opens two
-readonly children, calls a helper with two distinct incoming spans, then settles
-children after join. The three-procedure Core prototype admits unchanged; runtime
-and Source integration are unrun. Repeated bare Words/span actuals still cannot
-reuse one slot, and direct local span capture stays refused. No blanket exception,
-new Core rule, owner access or Source permission follows from this admission. Keep
-application errors, worker traps and launch refusal separate, with complete
-vacant multiword output cleanup. Continue
-remaining S2/S5 work; bounded connectors are not full resource coverage.
+The [Words task connector](tests/concurrency/word-captures/STATUS.md) now passes
+its separate Source-to-Core/Reference/native gate: 102 focused methods per Python
+mode, six admitted emission variants and 16 Reference / 40 native observations.
+Two frames preserve distinct incoming spans and all five dispatch outcomes.
+Native backing/canaries remain unchanged; Reference backing remains unobserved.
+No local-span mobility exception, wider capabilities or token/performance gain
+follows. Next compose pure exhaustive outcome matching in pre-scope setup,
+retaining the existing propagation, early-return and owner/provider exclusions.
+Continue remaining S2/S5 work; bounded connectors are not full resource coverage.
 
 ## Mixed-language package integration
 
