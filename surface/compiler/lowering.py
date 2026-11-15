@@ -742,6 +742,22 @@ class Emitter:
         for output, value in zip(outputs, values):
             self.emit(f'set {output} {value}', token)
 
+    def match_edges(self, expression, env, token):
+        """Branch to each constructor and describe its active payload words."""
+        values = self.result_value(expression, env)
+        variants = expression.type.root().name.variants()
+        labels = {name: self.label() for name, _ in variants}
+        done = self.label()
+        if len(variants) == 1:
+            self.emit(f'jump {labels[variants[0][0]]}', token)
+        for index, (name, _) in enumerate(variants[:-1]):
+            last = index == len(variants) - 2
+            following = labels[variants[-1][0]] if last else self.label()
+            self.emit(f'eq {values[0]} {index} -> {labels[name]} {following}', token)
+            if not last:
+                self.mark(following)
+        return labels, done, {name: values[1:] for name, _ in variants}
+
     def condition(self, node, env, yes, no):
         if node.kind == 'binary' and node.value in ('==', '!=', '<', '<=', '>', '>='):
             # Keep operand evaluation and every check on the ordinary value
@@ -867,23 +883,14 @@ class Emitter:
                     if not falls:
                         return False
                     continue
-                values = self.result_value(node.children[0], env)
-                variants = node.children[0].type.root().name.variants()
-                labels = {name: self.label() for name, _ in variants}
-                done = self.label(); falls_through = False
-                if len(variants) == 1:
-                    self.emit(f'jump {labels[variants[0][0]]}', token)
-                for index, (name, _) in enumerate(variants[:-1]):
-                    last_test = index == len(variants) - 2
-                    next_test = labels[variants[-1][0]] if last_test else self.label()
-                    self.emit(f'eq {values[0]} {index} -> {labels[name]} {next_test}', token)
-                    if not last_test:
-                        self.mark(next_test)
+                labels, done, payloads = self.match_edges(node.children[0], env, token)
+                falls_through = False
                 before, after = self.trap, self.trap
                 for arm in node.value:
                     self.trap = before
                     self.mark(labels[arm.token.text])
-                    offset = 1
+                    offset = 0
+                    values = payloads[arm.token.text]
                     for binding, field in zip(arm.binding, node.children[0].type.root().name.payloads(arm.token.text)):
                         record = self.checked.records.get(field)
                         width = record.width if record is not None else 1

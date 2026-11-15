@@ -82,7 +82,16 @@ class Declarations:
 
 
 class PackageEmitter(ProcedureEmitter):
-    def invoke(self, node, result, actuals, arguments):
+    def match_edges(self, expression, env, token):
+        binding = self.checked.package_calls.get(expression.value) if expression.kind == 'call' else None
+        if binding is None or binding.exits is None:
+            return super().match_edges(expression, env, token)
+        labels = {tag: self.label() for tag, _ in expression.type.root().name.variants()}
+        actuals, arguments = self.call_actuals(expression, env)
+        payloads = self.invoke(expression, (), actuals, arguments, labels)
+        return labels, self.label(), payloads
+
+    def invoke(self, node, result, actuals, arguments, labels=None):
         binding = self.checked.package_calls.get(node.value)
         if binding is None:
             return super().invoke(node, result, actuals, arguments)
@@ -98,7 +107,8 @@ class PackageEmitter(ProcedureEmitter):
         outputs = result if isinstance(result,tuple) else (result,)
         ins, outs, edges = binding.layout
         places = {s.name:self.output_word(node.token) if s.type == 'word' else self.slot(s.type) for s in outs}
-        good, bad, done = self.label(), self.label(), self.label()
+        good, bad = self.label(), self.label()
+        done = self.label() if labels is None else None
         target = binding.symbol
         windows = [a for a in actuals if isinstance(a,SpanWindow)]
         if windows:
@@ -113,19 +123,25 @@ class PackageEmitter(ProcedureEmitter):
         else:
             actuals.extend(places.values())
         self.emit(f'call {target} {" ".join(actuals)} -> {good} {bad}',node.token)
+        payloads = {}
         for edge,label in (('ok',good),('err',bad)):
             self.mark(label)
             live = edges[edge]
+            destination = done if edge == 'ok' else failure
             if binding.exits:
                 _, tag, order = binding.exits[edge]
-                names = [n for n,_ in fn.result.variants()]
-                self.emit(f'set {outputs[0]} {names.index(tag)}',node.token)
+                destination = labels[tag] if labels is not None else done
                 layout = dict(fn.result.variants())[tag]
                 fields = []
                 for name, kind in zip(order,layout):
                     width = self.checked.records[kind].width if kind in self.checked.records else 1
                     fields.extend(places[name if i==0 else f'{name}_{i}'] for i in range(width))
-                self.copy_result(outputs[1:],(*fields,*(['0']*(len(outputs)-1-len(fields)))),node.token)
+                if labels is not None:
+                    payloads[tag] = fields
+                else:
+                    names = [n for n,_ in fn.result.variants()]
+                    self.emit(f'set {outputs[0]} {names.index(tag)}',node.token)
+                    self.copy_result(outputs[1:],(*fields,*(['0']*(len(outputs)-1-len(fields)))),node.token)
             elif edge == 'ok':
                 for d,s in zip(outputs,outs):
                     self.emit(f'{"set" if s.type=="word" else "move"} {d} {places[s.name]}',node.token)
@@ -134,10 +150,12 @@ class PackageEmitter(ProcedureEmitter):
                     # Locals have one occupancy on the common continuation.
                     if s.name not in live:
                         self.emit(f'set {places[s.name]} 0',node.token)
-            self.emit(f'jump {done if binding.exits or edge=="ok" else failure}',node.token)
-        self.mark(done)
+            self.emit(f'jump {destination}',node.token)
+        if labels is None:
+            self.mark(done)
         if taken:
             self.trap = failure
+        return payloads
 
 
 def project_returns(f, fn, part, mapped):
