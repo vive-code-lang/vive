@@ -167,7 +167,7 @@ def word_span_argument(checked, node, fn, scopes):
         # Provider metadata and checked Source bodies have separate authority.
         from .core_calls import OutcomeCall
         plan = checked.externals.get(fn.name)
-        if fn.body is None:
+        if fn.body is None and fn.name not in checked.package_calls:
             if not isinstance(plan, OutcomeCall):
                 fail('S_VIEW', 'Words arguments must name their whole incoming root', node.token)
             if len(plan.readonly_inputs) != 1 or plan.readonly_types != ((plan.readonly_inputs[0], 'span'),):

@@ -241,6 +241,35 @@ left(n:Wide,seed:Wide)->Wide {
     print('A generated task worker takes both shared exits; a reachable third outcome is refused.')
 
 
+def word_window(tmp):
+    pkg=tmp/'window'
+    pkg.mkdir()
+    (pkg/'api.vive').write_text('module window; domain I=0..4294967295; sum Seen { Value(I), Empty } '
+        'inspect(view data:Words)->Seen exits ok(x)=Value(x),err()=Empty; '
+        'pub run(view data:Words,first:I,last:I)->Bool;')
+    (pkg/'core.vive').write_text('implements inspect in data x?\n  locals n:word\n  span.len n data\n'
+        '  eq n 0 -> empty ready\nready:\n  set x 1\n  return ok\nempty:\n  return err\nend')
+    (pkg/'source.vive').write_text('module window; implements run(data,first,last) { '
+        'match inspect(data[first..last]) { Value(x)=>{return true;} Empty=>{return false;} } }')
+    (pkg/'vive.toml').write_text('[package]\nname="windows"\nversion="1"\n'
+        +module('window',interface='api.vive',core=['core.vive'],surface=['source.vive'])
+        +'[exports]\n"window.run"="vive_window"\n')
+    cache=tmp/'window-cache'
+    out=pkg/'window.so'
+    command('build',pkg,cache,'-o',out)
+    run=ctypes.CDLL(str(out)).vive_window
+    run.argtypes=[ctypes.POINTER(WORD),ctypes.c_size_t,WORD,WORD,ctypes.POINTER(WORD)]
+    run.restype=ctypes.c_bool
+    data=(WORD*3)(10,20,30)
+    for first,last,expected in [(1,3,1),(2,2,0),(2,1,None),(0,4,None)]:
+        ref=command('run',pkg,cache,'--entry','window.run','--inputs','span:10,20,30',str(first),str(last))
+        assert ref==dict(status='err' if expected is None else 'ok',result=expected)
+        result=WORD(99)
+        assert run(data,len(data),first,last,ctypes.byref(result))==(expected is not None)
+        assert result.value==(99 if expected is None else expected)
+    print('Word subviews preserve both callee exits and the earlier window-bounds failure.')
+
+
 def copy_core_sources(source, dest):
     if dest.exists():
         return
@@ -311,5 +340,5 @@ def history(tmp):
 
 if __name__=='__main__':
     with tempfile.TemporaryDirectory(prefix='vive-mixed-oracle-') as directory:
-        for run in (independent,effects,places,shared_nominal,task_exits,utf8,history):
+        for run in (independent,effects,places,shared_nominal,task_exits,word_window,utf8,history):
             run(Path(directory))
