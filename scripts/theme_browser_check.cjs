@@ -2,16 +2,15 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
-const {launchBrowser, origin} = require('./browser.cjs');
+const {launchConfiguredBrowser, engine, origin} = require('./browser.cjs');
 const root = path.resolve(__dirname, '..');
-const engine = process.env.BROWSER_ENGINE || 'chromium';
 const palette = JSON.parse(fs.readFileSync(path.join(root, 'assets/brand/theme.json')));
 const rgb = hex => 'rgb(' + hex.slice(1).match(/../g).map(n => parseInt(n,16)).join(', ') + ')';
 const retired = ['#193733','#142b26','#1b3c34','#fff5dd','#b4cfbe','#47665b','#216452','#426054','#24483e','#18372f'].map(rgb);
 const routes = ['/', '/docs/12-results.html', '/surface/spec/SPEC.html', '/core/spec/SPEC.html', '/brand/', '/brand/mascots/yuzu.html', '/404.html'];
 
 (async () => {
-  const browser = await launchBrowser(engine, process.env.BROWSER_PATH);
+  const browser = await launchConfiguredBrowser();
   const errors = [], matrix = [], screenshots = path.join(root,'docs/vive/results/screenshots');
   fs.mkdirSync(screenshots,{recursive:true});
   try {
