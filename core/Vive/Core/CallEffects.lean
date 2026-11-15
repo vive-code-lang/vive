@@ -65,6 +65,7 @@ private def Checked.restrictionGraph (p : Checked) (workers : Bool) : Result Res
         edges := (d.name, target) :: edges
     let sites ← proc.filterMapReachable fun ins _ => match ins with
       | .step (.call name ..) .. => if workers then none else some (Site.call name)
+      | .fault => if proc.excludesExplicitFault then none else some .direct
       | _ => if (ins.faultArgs []).isSome then some .direct else none
     for site in sites do
       match site with

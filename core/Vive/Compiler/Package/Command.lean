@@ -96,17 +96,23 @@ private def run (mode input output : String) : IO PUnit := do
       let origins := Std.HashMap.ofList (overlays.flatMap fun input =>
         input.functions.map fun name => (name, r.identity ++ "/" ++ input.origin))
       let hidden := Std.HashSet.ofList (overlays.flatMap (·.privateMembers))
-      let result ← IO.ofExcept (admit r.identity modules deps old origins hidden)
+      let contracts := Std.HashMap.ofList (rules.map fun c => (c.name,c))
+      let surface := Std.HashSet.ofList (overlays.flatMap fun o => o.functions.filter (!o.definitions.contains ·))
+      let refine := fun (q : CheckedProc) (total : Std.HashSet String) => show Result CheckedProc from do
+        if surface.contains q.decl.name then
+          if let some c := contracts[q.decl.name]? then
+            if c.split then
+              checkSplit q c (SSA.WordFacts.contextOf q #[]) total contracts
+              return {q with excludesExplicitFault := true}
+        return q
+      let result ← IO.ofExcept (admit r.identity modules deps old origins hidden refine)
       unless rules.isEmpty do
-        let contracts := Std.HashMap.ofList (rules.map fun c => (c.name,c))
-        let surface := Std.HashSet.ofList (overlays.flatMap fun o => o.functions.filter (!o.definitions.contains ·))
         let members := result.image.members ++ deps.flatMap (·.members)
         let sigs := SSA.signatures (members.map (·.signature))
-        let total := Std.HashSet.ofList ((members.filter (·.withoutRefusal)).map (·.signature.name))
         for m in result.image.members do
           if let some body := m.body then
             let p := body.open sigs
-            IO.ofExcept (checkRefinements p contracts (!surface.contains p.decl.name) m.abi.parallel total)
+            IO.ofExcept (checkRefinements p contracts (!surface.contains p.decl.name) m.abi.parallel)
       let clients := result.image.members.filterMap fun m =>
         m.signature.linkageOrigin.map fun _ =>
           (m.signature.name,toJson (clientSignature m.signature))

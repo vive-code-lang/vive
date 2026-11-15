@@ -1,5 +1,6 @@
 """Type-check Surface package definitions and emit native Core calls at shared signatures."""
 from dataclasses import replace
+from functools import partial
 
 from . import owned_values
 from .byte_adapters import ByteAdapters
@@ -239,7 +240,9 @@ def lower(contract, files, imports, core_names, *, library=None, parsed=None):
         names = {n:f.symbol for n,f in decls.package_calls.items()}
         names.update({n:n for n in decls.defined if n not in names})
         adapters = ByteAdapters(set(names.values()) | core_names)
-        tasks = TaskWorkers(checked,set(names.values()) | core_names,shared_names=names)
+        task_emitter = partial(PackageEmitter, byte_adapters=adapters)
+        tasks = TaskWorkers(checked, set(names.values()) | core_names, shared_names=names,
+                            worker_emitter=task_emitter)
         lines = owned_values.definitions(checked)
         mapping = [1]*len(lines)
         for n,fn in checked.functions.items():

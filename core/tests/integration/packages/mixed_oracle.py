@@ -202,6 +202,32 @@ def shared_nominal(tmp):
     print('Aliased nominal types agree across a source and an object-only package.')
 
 
+def task_exits(tmp):
+    pkg=tmp/'tasks'
+    pkg.mkdir()
+    source=(ROOT/'surface/tests/concurrency/scalar-pair/source.vive').read_text()
+    source=source.replace('module scalar_pair_candidate;','module tasks;').replace(
+        'left(n:Wide,seed:Wide)->Wide { return Wide(Small(n))+seed; }',
+        '''implements classify(n) { if n == 0 { return Low(n); } return High(n); }
+left(n:Wide,seed:Wide)->Wide {
+    match classify(n) { Low(v)=>{return v+seed;} High(v)=>{return v+seed+1;} }
+}''')
+    (pkg/'tasks.vive').write_text(source)
+    (pkg/'api.vive').write_text('module tasks; sum Class { Low(Wide), High(Wide) } '
+        'classify(n:Wide)->Class exits ok(v)=Low(v),err(w)=High(w);')
+    (pkg/'vive.toml').write_text('[package]\nname="tasks"\nversion="1"\n'
+        +module('tasks',interface='api.vive',surface=['tasks.vive'])+'[exports]\n"tasks.run"="vive_tasks"\n')
+    cache=tmp/'task-cache'
+    out=pkg/'tasks.so'
+    command('build',pkg,cache,'-o',out)
+    run=ctypes.CDLL(str(out)).vive_tasks
+    for args,words in [([0,2,1],[0,5]),([2,0,1],[0,6])]:
+        observe(pkg,cache,run,'tasks.run',args,words,words)
+    (pkg/'tasks.vive').write_text(source.replace('return High(n);','return High(n+1);'))
+    command('check',pkg,cache,error='can trap')
+    print('A generated task worker takes both shared exits; a reachable third outcome is refused.')
+
+
 def copy_core_sources(source, dest):
     if dest.exists():
         return
@@ -272,5 +298,5 @@ def history(tmp):
 
 if __name__=='__main__':
     with tempfile.TemporaryDirectory(prefix='vive-mixed-oracle-') as directory:
-        for run in (independent,effects,places,shared_nominal,utf8,history):
+        for run in (independent,effects,places,shared_nominal,task_exits,utf8,history):
             run(Path(directory))

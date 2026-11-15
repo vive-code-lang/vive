@@ -42,7 +42,8 @@ structure Admission.Prepared where
   slices : List SliceInterface
 
 private def prepareBindings (p : Program) (rechecking : Bool)
-    (imports : Admission.Imports) (memo : Option Admission.Memo) : Result Admission.Prepared := do
+    (imports : Admission.Imports) (memo : Option Admission.Memo)
+    (excludedFaults : Std.HashSet String) : Result Admission.Prepared := do
   -- Child windows come only from checked split lowering, including for
   -- programmatic input. A map's definition is its canonical loop.
   let sources ← p.procs.mapM fun source => do
@@ -138,10 +139,12 @@ private def prepareBindings (p : Program) (rechecking : Bool)
     if let some cache := memo then
       let key := Admission.inputs p callees withoutErr decl body code
       let old := cache.restore key signatures
-      let proc ← old.elim (admit decl code body) pure
+      let proc ← cache.refine (← old.elim (admit decl code body) pure) withoutErr
       rows := rows.push ⟨⟨signature, proc, withoutErr.contains signature.name⟩, key, old.isSome⟩
       procs := procs.push proc
-    else procs := procs.push (← admit decl code body)
+    else
+      let q ← admit decl code body
+      procs := procs.push {q with excludesExplicitFault := excludedFaults.contains decl.name}
   let checked := ByteLiterals.intern {
     records, procs := procs.toList ++ imports.members.map (·.checked),
     methods, residentEdits := residentEdits ++ imports.residents}
@@ -156,8 +159,9 @@ def MethodTable.preparesInstances (methods : MethodTable) : Bool :=
 
 private def checkBindings (p : Program) (rechecking : Bool)
     (finish : ProcedureScope → MethodTable → Checked → (Unit → Requirements.Table) → List Admission.Row → List SliceInterface → α)
-    (imports : Admission.Imports := {}) (memo : Option Admission.Memo := none) : Result α := do
-  let unit ← prepareBindings p rechecking imports memo
+    (imports : Admission.Imports := {}) (memo : Option Admission.Memo := none)
+    (excludedFaults : Std.HashSet String := {}) : Result α := do
+  let unit ← prepareBindings p rechecking imports memo excludedFaults
   let checked := unit.checked
   let specialized := checked.methods.preparesInstances
   unless specialized do ScalarInputs.checkCalls checked unit.sources
@@ -191,7 +195,7 @@ def withRequirements (p : Program) (finish : ProcedureScope → MethodTable → 
 /-- Concrete instances retain the certified bounds of the checked bodies from
     which their instructions were rebuilt. User input cannot construct an image. -/
 def KeyLower.ConcreteImage.recheck (image : KeyLower.ConcreteImage) : Result Checked :=
-  checkBindings image.program true fun _ _ checked _ _ _ => checked
+  checkBindings image.program true (fun _ _ checked _ _ _ => checked) (excludedFaults := image.excludedFaults)
 
 /-- Use the source name bindings and checked program from the same check. -/
 def withChecked (p : Program) (finish : ProcedureScope → Checked → α) : Result α :=

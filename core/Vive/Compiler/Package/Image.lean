@@ -171,13 +171,15 @@ structure Body where
   unwind : Array (List Nat)
   occupied : Array Nat
   forgets : List (Nat × Ty)
+  excludesExplicitFault : Bool := false
   deriving ToJson, FromJson
 
 def Body.pack (p : CheckedProc) : Body :=
-  ⟨p.decl, p.code, p.unwind, p.occupied, p.implicitForgets⟩
+  ⟨p.decl, p.code, p.unwind, p.occupied, p.implicitForgets, p.excludesExplicitFault⟩
 
 def Body.open (b : Body) (signatures : SSA.Signatures) : CheckedProc :=
-  {CheckedProc.ofCode b.decl b.code b.unwind b.occupied signatures with implicitForgets := b.forgets}
+  {CheckedProc.ofCode b.decl b.code b.unwind b.occupied signatures with
+    implicitForgets := b.forgets, excludesExplicitFault := b.excludesExplicitFault}
 
 end Compiler.Package
 end Vive

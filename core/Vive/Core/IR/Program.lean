@@ -58,6 +58,8 @@ structure CheckedProc where
   occupancy : Array Occupancy := #[]
   /-- Instructions that implicitly discard a value whose permission depends on type arguments. -/
   implicitForgets : List (Nat × Ty) := []
+  /-- Package admission proved every explicit fault unreachable under the callable's input contract. -/
+  excludesExplicitFault : Bool := false
   deriving Repr, Inhabited
 @[inline] def CheckedProc.unwindAt? (p : CheckedProc) := p.cleanup.at?
 @[inline] def CheckedProc.unwindAt (p : CheckedProc) (pc : Nat) := (p.unwindAt? pc).getD []
@@ -74,7 +76,7 @@ def CheckedProc.occupied (p : CheckedProc) := p.occupancy.map Occupancy.mask
 
 def CheckedProc.ofFrame (decl : Proc) (code : Array Instr) (cleanup : Cleanup)
     (occupancy : Array Occupancy := #[]) (calls : SSA.Signatures := {}) : CheckedProc :=
-  ⟨decl, SSA.build decl code calls, cleanup, occupancy, []⟩
+  ⟨decl, SSA.build decl code calls, cleanup, occupancy, [], false⟩
 
 def CheckedProc.ofCode (decl : Proc) (code : Array Instr) (unwind : Array (List Nat) := #[])
     (occupied : Array Nat := #[]) (calls : SSA.Signatures := {}) : CheckedProc :=
@@ -84,7 +86,7 @@ def CheckedProc.ofCode (decl : Proc) (code : Array Instr) (unwind : Array (List 
     Certificates remain indexed by the exact checked procedure they describe. -/
 def CheckedProc.withCode (p : CheckedProc) (code : Array Instr)
     (retained : String → List Nat := fun _ => []) : CheckedProc :=
-  {p with graph := SSA.build p.decl code p.graph.calls retained}
+  {p with graph := SSA.build p.decl code p.graph.calls retained, excludesExplicitFault := false}
 
 structure Checked where
   records : List Record
