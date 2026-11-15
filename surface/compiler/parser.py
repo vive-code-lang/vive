@@ -455,6 +455,8 @@ class Parser:
             field = self.name()
             if self.token.text == '.':
                 fail('S_UNSUPPORTED', 'field replacement accepts one declared field', self.token)
+            if self.token.text != '=':
+                fail('S_UNSUPPORTED', 'dotted statement is outside field replacement', self.token)
             self.take('=')
             value = self.expression(); self.take(';')
             return Node('field_assign', name, value=field, children=[value])
