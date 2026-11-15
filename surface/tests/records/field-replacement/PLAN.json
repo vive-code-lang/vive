@@ -1,0 +1,85 @@
+{
+  "schema": "copyable-record-field-replacement-plan-427-1",
+  "chronology": {
+    "original_histories": "source.vive and CASES.json frozen preimplementation at 37e3bfcfb; ten independent literal histories",
+    "this_material": "PLAN.json and CONTRACT.md authored after Root announced implementation began, before their own static/fault target executions; positive Source admission/emission already ran; prospective forecasts, not preimplementation evidence"
+  },
+  "original_freeze": "37e3bfcfb",
+  "static_controls": [
+    {
+      "id": "unknown-field",
+      "construction": "append-to-frozen-source",
+      "source": "pub unknown(value:Pair)->Pair { value.missing = 0; return value; }\n",
+      "expected_code": "S_TYPE",
+      "reason": "Exact root RecordType has no field missing; no field-name inference."
+    },
+    {
+      "id": "nominal-subrecord-mismatch",
+      "construction": "append-to-frozen-source",
+      "source": "pub record Other { left:S; right:S; }\npub wrong(value:State,other:Other)->State { value.pair = other; return value; }\n",
+      "expected_code": "S_TYPE",
+      "reason": "Equal leaf shapes do not make Other and Pair nominally identical."
+    },
+    {
+      "id": "deeper-assignment-target",
+      "construction": "append-to-frozen-source",
+      "source": "pub deep(value:State)->State { value.pair.left = 0; return value; }\n",
+      "expected_code": "S_UNSUPPORTED",
+      "reason": "First slice admits exactly one target field; nested projection reads remain allowed."
+    },
+    {
+      "id": "readonly-view-graph",
+      "construction": "standalone-source",
+      "source": "module excluded_field_view;\npub domain N=0..9;\npub record Pair { left:N; right:N; }\npub run(view input:Bytes,value:Pair)->Pair { value.left = 0; return value; }\n",
+      "expected_code": "S_UNSUPPORTED",
+      "reason": "Field replacement is restricted to pure copyable graphs; unused readonly view does not expand authority."
+    }
+  ],
+  "fault_control": {
+    "id": "wrong-same-domain-field",
+    "construction": "replace-exactly-once-in-frozen-source",
+    "old": "value.left = value.left+amount;",
+    "new": "value.right = value.left+amount;",
+    "case_id": "scalar-field-preserves-sibling",
+    "expected_original_words": [
+      "18446744073709551613",
+      4
+    ],
+    "manual_mutant_words": [
+      "18446744073709551611",
+      "18446744073709551613"
+    ],
+    "requirements": [
+      "Source and emitted Core admit under both call strategies",
+      "public API is unchanged",
+      "unchanged original literal oracle rejects actual mutant output"
+    ],
+    "scope": "Checks destination routing only; does not establish automatic input-guard completeness or observe intermediate field writes."
+  },
+  "qualification_forecast": {
+    "original_histories": 10,
+    "reference": 20,
+    "pointer_native": 40,
+    "value_native": 40,
+    "calls": [
+      "inline",
+      "shared"
+    ],
+    "native_optimization": [
+      "O0",
+      "O2"
+    ],
+    "static_controls": 4,
+    "fault_control": 1,
+    "status": "unrun"
+  },
+  "adoption": {
+    "historical_case": "surface/tests/records/CASES.json#N05-field-assignment",
+    "policy": "Preserve original frozen refusal; any new admission is an explicit test-only adoption."
+  },
+  "limitations": [
+    "No compound standalone CLI JSON grant",
+    "No heap, reference, alias, owner, provider, host, view, operation or public authored-sites grant",
+    "No performance or token-efficiency measurement"
+  ]
+}
