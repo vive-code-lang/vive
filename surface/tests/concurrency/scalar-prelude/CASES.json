@@ -1,0 +1,311 @@
+{
+  "schema": "bounded-scoped-scalar-prelude-candidate-1",
+  "status": "UNEXECUTED independent packet; current compiler expected S_SCOPE at the complete-function-body restriction",
+  "source": "source.vive",
+  "entry": "run",
+  "parameters": [
+    [
+      "n",
+      "Wide"
+    ],
+    [
+      "m",
+      "Wide"
+    ],
+    [
+      "seed",
+      "Wide"
+    ],
+    [
+      "laps",
+      "Count"
+    ],
+    [
+      "mode",
+      "Mode"
+    ],
+    [
+      "gate",
+      "Wide"
+    ]
+  ],
+  "result": {
+    "Result": [
+      "Wide",
+      "SpawnError"
+    ]
+  },
+  "effects": [
+    "spawn"
+  ],
+  "physical": {
+    "input_words": 6,
+    "result_words": 2,
+    "tags": {
+      "Ok": 0,
+      "Err": 1
+    }
+  },
+  "selection": {
+    "prelude": "Closed pure scalar bindings, assignment, branch and ordinary count loop before exactly one top-level terminal scope.",
+    "scope": "Existing one spawn-success binding, direct private pure foreground call, immediate await and scalar terminal tail.",
+    "captures": "Final prelude scalar values only; repeated captured names are value snapshots, not shared writable storage.",
+    "boundary": "No prelude return/escape, owner/provider/view/host/effectful call, new spawn, nested scope or generic task graph is selected."
+  },
+  "cases": [
+    {
+      "id": "zero-count-prelude-asymmetric-result",
+      "inputs": [
+        0,
+        2,
+        4,
+        0,
+        0,
+        1
+      ],
+      "expected": {
+        "native_ok": true,
+        "words": [
+          0,
+          16
+        ],
+        "pointer_words": [
+          0,
+          16
+        ],
+        "value_root_words": [
+          0,
+          16
+        ],
+        "reference_elements_held": 0
+      },
+      "manual": "Small(gate1) gives prefix1. Zero laps retains captured4; mode0 selects n0. Foreground0+4=4, child2+4+1=7; checked tail2*4+7+1=16. Reversing foreground/background would give19.",
+      "phase_forecast": "Prelude completes before the single launch; immediate await precedes the scalar result tail."
+    },
+    {
+      "id": "nonzero-count-derived-repeated-capture",
+      "inputs": [
+        1,
+        0,
+        2,
+        3,
+        0,
+        2
+      ],
+      "expected": {
+        "native_ok": true,
+        "words": [
+          0,
+          20
+        ],
+        "pointer_words": [
+          0,
+          20
+        ],
+        "value_root_words": [
+          0,
+          20
+        ],
+        "reference_elements_held": 0
+      },
+      "manual": "Prefix2; three count iterations change captured2 to3,4,5. Foreground1+5=6 and child0+5+1=6 both receive the final captured5 snapshot. Tail12+6+2=20.",
+      "phase_forecast": "Count/assignments finish before either task actual is captured; repeated Source captured names still require disjoint physical capture cells."
+    },
+    {
+      "id": "branch-reassignment-changes-foreground",
+      "inputs": [
+        0,
+        2,
+        1,
+        1,
+        1,
+        0
+      ],
+      "expected": {
+        "native_ok": true,
+        "words": [
+          0,
+          13
+        ],
+        "pointer_words": [
+          0,
+          13
+        ],
+        "value_root_words": [
+          0,
+          13
+        ],
+        "reference_elements_held": 0
+      },
+      "manual": "Prefix0; one lap changes captured1 to2. mode1 assigns selected=m2 instead of n0. Foreground2+2=4; child2+2+1=5. Tail8+5=13. Ignoring branch reassignment would give9.",
+      "phase_forecast": "The branch and assignments are serial prelude work; final values feed the existing one-child scope."
+    },
+    {
+      "id": "prelude-conversion-trap-precedes-launch",
+      "inputs": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        3
+      ],
+      "expected": {
+        "native_ok": false,
+        "words": [],
+        "pointer_words": [
+          987654321,
+          987654322
+        ],
+        "value_root_words": [
+          0,
+          0
+        ],
+        "reference_elements_held": 0
+      },
+      "manual": "All public words satisfy their entry domains, but Small(gate3) fails0..2 in the first prelude binding. Neither count/branch nor the scope is reached. This is Corefalse, not represented SpawnError0.",
+      "phase_forecast": "Before the single launch; actual attempt/worker/join counts require a reviewed observer, not inference from false/status."
+    },
+    {
+      "id": "postjoin-checked-tail-overflow",
+      "inputs": [
+        0,
+        0,
+        21,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "native_ok": false,
+        "words": [],
+        "pointer_words": [
+          987654321,
+          987654322
+        ],
+        "value_root_words": [
+          0,
+          0
+        ],
+        "reference_elements_held": 0
+      },
+      "manual": "Prelude completes with prefix0,captured21,selected0. Foreground21 and child22 are each within Wide. After immediate await, foreground*2=42 fits; adding background22 gives64 and fails Wide before adding prefix0. Outerfalse publishes no words.",
+      "phase_forecast": "After child completion/join; the nominal intermediate guard must not be removed or checked only after later arithmetic."
+    },
+    {
+      "id": "raw-public-word-refusal-precedes-prelude",
+      "inputs": [
+        64,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "native_ok": false,
+        "words": [],
+        "pointer_words": [
+          987654321,
+          987654322
+        ],
+        "value_root_words": [
+          0,
+          0
+        ],
+        "reference_elements_held": 0
+      },
+      "manual": "Physical n64 violates public Wide0..63. Reject at public entry before prelude and launch. The literal64 is an authored physical input, not a Source expression or CLI specialization.",
+      "phase_forecast": "Before prelude and launch; status alone does not establish an event count."
+    }
+  ],
+  "native_only_controls": [
+    {
+      "id": "completed-prelude-then-actual-EAGAIN",
+      "inputs": [
+        0,
+        2,
+        4,
+        0,
+        0,
+        1
+      ],
+      "injection": "Force EAGAIN at the actual pthread_create boundary, after prelude completion; no serial fallback.",
+      "expected": {
+        "native_ok": true,
+        "words": [
+          1,
+          0
+        ],
+        "pointer_words": [
+          1,
+          0
+        ],
+        "value_root_words": [
+          1,
+          0
+        ]
+      },
+      "manual": "Valid prelude completes; refused spawn? returns represented SpawnError0 before foreground work/await. This differs from prelaunch Corefalse.",
+      "Reference_injection": false
+    },
+    {
+      "id": "prelude-trap-wins-over-requested-EAGAIN",
+      "inputs": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        3
+      ],
+      "injection": "Arm the same native EAGAIN adapter; Source must trap before reaching pthread_create.",
+      "expected": {
+        "native_ok": false,
+        "words": [],
+        "pointer_words": [
+          987654321,
+          987654322
+        ],
+        "value_root_words": [
+          0,
+          0
+        ]
+      },
+      "manual": "Small(gate3) fails before scope/launch, so the armed refusal is never converted into represented Err0.",
+      "Reference_injection": false
+    }
+  ],
+  "event_observation": {
+    "status": "UNOBSERVED; prospective semantic phase requirements only",
+    "requirement": "An explicit reviewed native actor must separately observe launch/refusal/entry/return/join; no worker/call counts are inferred from numeric results or status.",
+    "prelude_trap": "No launch attempt is the required future observation, not an observed result."
+  },
+  "current_admission": {
+    "expected_code": "S_SCOPE",
+    "expected_message": "scalar task scope must be the complete function body",
+    "classification": "Source-read forecast only; no parser/checker/Core/native run performed for this packet."
+  },
+  "failure_publication": {
+    "pointer_words": [
+      987654321,
+      987654322
+    ],
+    "value_root_words": [
+      0,
+      0
+    ]
+  },
+  "origins": {
+    "prior_scope": "surface/tests/concurrency/scalar-pair/source.vive",
+    "ordinary_count": "Existing for i in 0..laps with nonnegative Count0..3; no endpoint widening.",
+    "new_manual_contexts": 6,
+    "reused_scope_provider_reasoning": true,
+    "separate_native_only_controls": 2
+  },
+  "limits": [
+    "No execution/admission claim; original six mathematical/publication oracles are authored before implementation.",
+    "No owners/providers/views/hosts, nested scopes/spawns, generic observations or wider scalar-task shape.",
+    "No native worker counts, speedup, token savings, general concurrency, performance or theorem claim."
+  ]
+}
