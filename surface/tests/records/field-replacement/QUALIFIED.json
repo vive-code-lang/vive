@@ -31,6 +31,6 @@
   "retired_ELF": 10,
   "retired_logical_bytes": 219776,
   "retired_allocated_bytes": 233472,
-  "retention": "pending separate verified record-field-replacement-linux release",
+  "retention": "docs/research/results/record-field-replacement-linux.json:132members verified download/restore/optimized inspection0",
   "limits": "One-hop copied numeric/Bool or whole-subrecord replacement only in pure Source graphs. No nested target paths, owner/provider/host/view/operation graphs, caller write-back, public custody-context authority, standalone compound JSON, timing/size, native theorem or whole-agent token claim."
 }

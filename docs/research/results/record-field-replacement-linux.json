@@ -1,0 +1,355 @@
+{
+  "schema": "record-field-replacement-linux-retained/1",
+  "issue": 427,
+  "status": "passed-bounded-native",
+  "scope": "One-hop copied numeric/Bool field or whole-subrecord replacement in pure Source graphs, with staged RHS and preserved snapshot/caller-copy semantics; finite Reference/native evidence only.",
+  "artifact_conventions": "docs/artifacts/README.md",
+  "producing_revision": "62ba2527f4f2680a18bec883f32d5ad2d06125a3",
+  "implementation": "b7e629c68",
+  "owner_snapshot_revision": "43601f02f",
+  "original_freeze": "37e3bfcfb",
+  "later_static_fault_freeze": "fbfa208fa",
+  "chronology": {
+    "original_histories": "source.vive and CASES.json frozen preimplementation at 37e3bfcfb; ten independent literal histories",
+    "this_material": "PLAN.json and CONTRACT.md authored after Root announced implementation began, before their own static/fault target executions; positive Source admission/emission already ran; prospective forecasts, not preimplementation evidence"
+  },
+  "invocation_template": "python3 surface/tests/records/field-replacement/check.py OUTPUT --revision 62ba2527f4f2680a18bec883f32d5ad2d06125a3 --lake ABSOLUTE_PINNED_LAKE --cc cc --compat-evidence /tmp/vive-field-replacement-427 --tool-association /tmp/vive-scaling-integration-linux-20261115/integrated-tools.json",
+  "conditions": "Original actual argv/cwd/exit/stdout/stderr and source/tool/stat identities are retained in the report; this outer command is a template, not a separately saved supervisor argv receipt.",
+  "runtime_receipts": {
+    "status": "passed",
+    "original_histories": 10,
+    "Reference": 20,
+    "pointer": 40,
+    "generated_value_native": 40,
+    "commands": 97,
+    "command_exits": {
+      "0": 91,
+      "2": 4,
+      "1": 2
+    },
+    "runner_exit": 0,
+    "supervisor_exit": 0,
+    "static_actors": 4,
+    "static_commands": 4,
+    "fault_actors": 1,
+    "fault_products": 2,
+    "compiled_imports": 162
+  },
+  "cohorts": {
+    "original_histories": 10,
+    "Reference": 20,
+    "pointer": 40,
+    "generated_value_native": 40,
+    "entries": [
+      "scalar",
+      "boolean",
+      "swap",
+      "helper",
+      "matched",
+      "counted",
+      "intermediate"
+    ],
+    "call_modes": [
+      "inline",
+      "shared"
+    ],
+    "C_optimizations": [
+      "0",
+      "2"
+    ],
+    "products": 4,
+    "normal_consumer_binaries": 8,
+    "static_actors": 4,
+    "static_commands": 4,
+    "separate_fault_actor": 1,
+    "fault_products": 2,
+    "meaning": "Ten original raw histories repeat across call strategies/forms/optimizations. Four static forecasts and the fault plan were frozen after implementation and initial positive Source emission, before their own executions; they are not preimplementation histories."
+  },
+  "behavior": {
+    "scalar": "A left-only update preserves right; checked S9+1 traps before a result publishes.",
+    "boolean": "Changing ready preserves nested Pair and full unsigned raw.",
+    "subrecord": "Pair swap uses the complete old RHS; helper and parent snapshots retain independent values.",
+    "matched": "A copied Ok(Pair) payload accepts a field update; ordinary Err0 skips the unselected update and retains padding.",
+    "count": "Zero iterations preserve both leaves; two iterations update only left.",
+    "intermediate": "Small1+3 fails before subtraction can restore1; observed native false preserves literal pointer sentinels/value zeros.",
+    "limits": "Final-value and modeled-trap observations do not independently observe intermediate local stores, temporal side effects or arbitrary call counts. No nested assignment target or caller write-back grant."
+  },
+  "public_transport": {
+    "carrier": "Existing uint64 word-leaves-v1 entry mapping",
+    "record_schemas": "Pair=(left:S,right:S); State=(pair:Pair,raw:U,ready:Bool); Tight=(value:Small,ready:Bool), recursively flattened in declaration order.",
+    "entry_widths": {
+      "scalar": {
+        "inputs": 3,
+        "outputs": 2,
+        "parameters": [
+          [
+            "value",
+            0,
+            2
+          ],
+          [
+            "amount",
+            2,
+            1
+          ]
+        ]
+      },
+      "boolean": {
+        "inputs": 4,
+        "outputs": 4,
+        "parameters": [
+          [
+            "value",
+            0,
+            4
+          ]
+        ]
+      },
+      "swap": {
+        "inputs": 4,
+        "outputs": 4,
+        "parameters": [
+          [
+            "value",
+            0,
+            4
+          ]
+        ]
+      },
+      "helper": {
+        "inputs": 5,
+        "outputs": 4,
+        "parameters": [
+          [
+            "value",
+            0,
+            4
+          ],
+          [
+            "amount",
+            4,
+            1
+          ]
+        ]
+      },
+      "matched": {
+        "inputs": 4,
+        "outputs": 3,
+        "parameters": [
+          [
+            "reply",
+            0,
+            3
+          ],
+          [
+            "amount",
+            3,
+            1
+          ]
+        ]
+      },
+      "counted": {
+        "inputs": 3,
+        "outputs": 2,
+        "parameters": [
+          [
+            "value",
+            0,
+            2
+          ],
+          [
+            "n",
+            2,
+            1
+          ]
+        ]
+      },
+      "intermediate": {
+        "inputs": 2,
+        "outputs": 2,
+        "parameters": [
+          [
+            "value",
+            0,
+            2
+          ]
+        ]
+      }
+    },
+    "boundary": "Actual Core-generated value headers and generated pointer C signatures checked against literal schemas/word counts and authored pointer test contracts. No C application-record layout or standalone compound JSON."
+  },
+  "static_controls": {
+    "actors": 4,
+    "commands": 4,
+    "diagnostics": {
+      "unknown-field": "S_TYPE",
+      "nominal-subrecord-mismatch": "S_TYPE",
+      "deeper-assignment-target": "S_UNSUPPORTED",
+      "readonly-view-graph": "S_UNSUPPORTED"
+    },
+    "chronology": "Later informed static forecasts; preserve their exact fbfa208fa bytes and actual refusals."
+  },
+  "fault": {
+    "id": "wrong-same-domain-field",
+    "actors": 1,
+    "products": 2,
+    "call_modes": [
+      "inline",
+      "shared"
+    ],
+    "unchanged_case": "scalar-field-preserves-sibling",
+    "original_words": [
+      "18446744073709551613",
+      4
+    ],
+    "manual_wrong_words": [
+      "18446744073709551611",
+      "18446744073709551613"
+    ],
+    "actual": "Source/Core/API checks admit the same-signature wrong destination. Both Reference and pointer runs return the predicted ordinary wrong words; unchanged original consumers each exit1.",
+    "limits": "One actor with two products, not two new histories; destination routing only, not input-guard completeness or intermediate-write observation."
+  },
+  "saved_Source_receipts": {
+    "copied_once": 21,
+    "baseline": {
+      "exit": 2,
+      "code": "S_UNSUPPORTED",
+      "revision": "37e3bfcfb",
+      "meaning": "Actual old field-assignment refusal before production."
+    },
+    "initial_Source_commands": 15,
+    "initial_Source_exits": {
+      "0": 15
+    },
+    "initial_Core_admission_commands": 14,
+    "initial_Core_exits": {
+      "0": 14
+    },
+    "first_components": {
+      "methods_per_normal_optimized": 51,
+      "normal_exit": 1,
+      "optimized_exit": 1,
+      "failures_each": 1,
+      "reason": "Old N05-field-assignment refusal assertion expected a Diagnostic; new admission succeeded. Original packet bytes remain unchanged."
+    },
+    "final_components": {
+      "methods_per_normal_optimized": 89,
+      "normal_exit": 0,
+      "optimized_exit": 0,
+      "classification": "Focused checks after explicit test-only N05 adoption; no full Source-suite or compiler/oracle correction claim."
+    },
+    "first_spec_failure": "Supplied authored summary records initial specs --write exit1 from stale Surface PROGRESS edition176/contract187, then correction177/188. Original note retained; full raw stderr/exit-sidecar was not supplied."
+  },
+  "local_Core_build_association": {
+    "classification": "Captured local incremental-build association, not independent reconstruction/clean-build/native-correctness attestation",
+    "build_revision": "1f4112d80571ffc2254adce29d09cc8e42da234d",
+    "build_core_tree": "5eeb773ea83162356cdd64c33291fc1a2372e884",
+    "run_core_tree": "558fa6262abb7660b9425db3103d0fc17dd727c4",
+    "exact_reviewed_changes": [
+      "core/spec/SPEC.html",
+      "core/spec/SPEC.md"
+    ],
+    "tool_hashes_match": true,
+    "receipt_identity": {
+      "bytes": 1057,
+      "allocated_bytes": 4096,
+      "mode": 420,
+      "sha256": "c055baa238471a0f735d44b38177120aee726e7a6120cc32c564943f7492a2fc",
+      "stat": {
+        "bytes": 1057,
+        "mtime_ns": 1794705902666754868,
+        "inode": 5161195,
+        "device": 2096
+      }
+    },
+    "limits": "Only core/spec/SPEC.md and SPEC.html differ between recorded local build revision and qualification revision. Exact Git diff, both paired-spec snapshots and tool hashes retained; no live cache reread, independent reconstruction, clean-room build or native-correctness attestation."
+  },
+  "Lean_import_guard": {
+    "project_modules": 162,
+    "before_after_hash_stat_equal": true,
+    "SDK_version": "Lean (version 4.19.0, x86_64-unknown-linux-gnu, commit 6caaee842e94, Release)",
+    "compiled_import_bytes_bundled": 0,
+    "limits": "Actual project source-header closure only; no source/artifact consistency attestation. SDK separate tool/version boundary; no compiled cache bundled."
+  },
+  "source_packaging": {
+    "archive": "raw-sources.tar.gz",
+    "original_guarded_source_captures": 269,
+    "source_bytes": 2082529,
+    "source_Git_comparisons": 269,
+    "fixture_freezes": 6,
+    "supplemental_Git_comparisons": 20,
+    "nested_bytes": 562633,
+    "nested_sha256": "e94752b60c35fee6c51d456309fa13e5b5ff8a2c9775792b95ba8f2cd61aaef0",
+    "owner_snapshot": "Exact43601f02f QUALIFIED and README retain original retentionpending state.",
+    "contents": "Original source/header captures, generated Core/C/headers, authored callers, raw reports/outputs, local tool association, existing Source receipts copied once, first spec-failure note, original N05/test-adoption snapshots and paired Core-spec snapshots.",
+    "exclusions": "No ELF, compiled imports/build caches, private configuration/.local files or credentials. Original paths/stat identities remain original evidence and are not recreated by restore."
+  },
+  "raw_gaps": [
+    "Initial spec failure is preserved as the supplied authored spec-first-failure.txt summary (records actual exit1); no full raw spec stderr/exit-sidecar supplied. No transcript invented."
+  ],
+  "cleanup": {
+    "retired_ELF": 10,
+    "retired_logical_bytes": 219776,
+    "retired_allocated_bytes": 233472,
+    "retention_recovered_bytes": 0,
+    "owned_Rust_outputs": 0,
+    "original_raw_outputs_retained": true,
+    "shared_active_Core_cache_untouched": true
+  },
+  "limits": "Existing flattened uint64 word ABI for pure public scalar/record/record-outcome entries. No standalone compound JSON grant, application C record struct, heap reference, new runtime or owner/provider/host/view authority, temporal order/call count, native theorem, timing/size or whole-agent claim. Source Err0 and inactive padding retain outer success distinction.",
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "files": 132,
+    "bytes": 3393364,
+    "compressed_bytes": 1268090,
+    "sha256": "bd3cbdf8b63a3b2215a557b557633f964e8196387ca8f49219f2d141fcce59d7",
+    "asset": "record-field-replacement-linux-20261115.tar.gz",
+    "tag": "evidence-2026-11-05",
+    "group": "record-field-replacement-linux",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/record-field-replacement-linux-20261115",
+    "repository_private_verified": true,
+    "private_repository_check_exit": 0,
+    "immutable_asset_absence_check_exit": 0,
+    "upload_exit": 0,
+    "download_exit": 0,
+    "exact_download_inventory_verification_exit": 0,
+    "isolated_standard_restore_exit": 0,
+    "exact_restored_inventory_exit": 0,
+    "optimized_saved_reader_exit": 0,
+    "saved_inspection": {
+      "status": "passed-saved-inspection",
+      "source_captures": 269,
+      "Git_blob_matches": 269,
+      "frozen_comparisons": 6,
+      "original_histories": 10,
+      "Reference": 20,
+      "pointer": 40,
+      "generated_value_native": 40,
+      "commands": 97,
+      "command_exits": {
+        "0": 91,
+        "2": 4,
+        "1": 2
+      },
+      "static_actors": 4,
+      "static_commands": 4,
+      "fault_actor": 1,
+      "fault_products": 2,
+      "focused_methods_per_mode": 89,
+      "first_methods_per_mode": 51,
+      "first_focused_failures": 1,
+      "first_spec_summary_exit": 1,
+      "Core_admissions": 14,
+      "compiled_import_metadata_unchanged": 162,
+      "local_build_association": "incremental; only paired Core spec files differ; no independent attestation",
+      "retired_ELF": 10,
+      "retired_logical_bytes": 219776,
+      "retired_allocated_bytes": 233472,
+      "target_reruns": 0,
+      "retention_builds": 0
+    },
+    "target_runtime_reruns": 0,
+    "retention_builds": 0,
+    "original_raw_captures_retained": true
+  }
+}

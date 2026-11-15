@@ -24,5 +24,6 @@ Ten owned ELF files retired233,472 allocated bytes after all consumers finished.
 
 The local incremental build association allows only the paired spec text changes
 since the Core build. It is not a clean-room or native-correctness attestation.
-Raw retention is pending. Existing Core ABI, public schemas and standalone JSON
+[Raw132-member retention](../../../../docs/research/results/record-field-replacement-linux.json)
+is verified after download, isolated restore and optimized saved inspection. Existing Core ABI, public schemas and standalone JSON
 limits remain. No performance, token ratio or complete-deployment gain follows.
