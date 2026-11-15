@@ -26,6 +26,6 @@
   "specification": {"Surface": "D191", "Core": "C202", "Core_implementation_change": false},
   "cleanup": {"ELF": 8, "retired_logical_bytes": 144816, "retired_allocated_bytes": 151552, "owned_Rust_outputs": 0},
   "retention_summary": "docs/research/results/owning-result-propagation-linux.json",
-  "retention_status": "pending",
+  "retention_status": "verified private release with fresh download and isolated restore",
   "limits": ["Six new fresh-RHS owning propagation contexts reuse numerical/provider reasoning. Only a direct private scalar-input factory and enclosing scalar Result with exact error contract are selected. No stored/nested propagation, assignment, loops/scopes/multiple live owners, public carrier ABI/general variants, allocator-refusal injection, terminal/native-free counts, performance or theorem claim. One informed diagnostic adoption is separate from immutable forecasts; no admitted fault cohort is specified or invented.", "Six NEW propagation contexts reuse arithmetic/provider reasoning, not six new physical-resource semantics.", "No full-suite rerun, native terminal/free counts, public owning ABI, whole-agent performance or theorem claim."]
 }

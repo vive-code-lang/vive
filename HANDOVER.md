@@ -1,16 +1,16 @@
 # Vive recovery checkpoint
 
-Continue autonomously on main; no owner pause. Latest published187315932.
+Continue autonomously on main; no owner pause. Latest published57bc34d35.
 Root owns integration; no active HEAD/compiler guard. All compiler changes are
 committed. Current fresh owning factory propagation code4b4ccc1fe, fixed gated5d0c0ba7:
 12Reference/24pointer/24value,6static,38expectedstatuses runner/supervisor0.
 98affected Source normal/-O0. First3-method run storedpropforecastUNSUPPORTED
 hit earlierRESOURCE; savedfailure+ADOPTIONS198baac43 preserve originalfreezea753.
 Additive Source exact earlyErr/unrelatedtakenowner refusal is separate.
-8ELF151552allocatedbytes retired. Rawretention/Qdocs being finalized.
+8ELF151552allocatedbytes retired. Rawretention verified9ba9d0f55.
 
 Exact named private carrier return code44c4c372b qualifies9026:12Ref24ptr24value,
-6static/38statuses0;94affectednormal/-O0. Forwardrawretention agentongoing.
+6static/38statuses0;94affectednormal/-O0. Forwardrawretention verified2e6e65dfc.
 8ELF155648allocatedbytes retired. No admitted runtime-fault cohort for either
 new feature; reused numeric/provider expectations are not new arithmetic histories.
 
@@ -26,6 +26,6 @@ Stored/nested propagation, general resource families, public owning ABI, generic
 sums/scopes/loops remain excluded. No native counts/theorem/whole-agent gain.
 
 No owned Rust outputs; active Core cache retained. All own native ELFs retired.
-Atlas8791 (8787otherproject) needs D191 refresh at this checkpoint. Never publish
+Atlas8791 D191 HTTP200/static1116pages183314links0 (8787otherproject). Never publish
 .local/credentials; every push requires board notice/readback. STATE/PROGRESS hold
 current context, owning qualification guides retain exact receipts and limits.
