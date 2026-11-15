@@ -117,6 +117,35 @@ def return_value(checked, node, scopes):
     return True
 
 
+def bind_propagated(checked, node, scopes, loop_depth):
+    value = node.children[0]
+    if value.kind != 'propagate':
+        return False
+    source = value.children[0]
+    callee = checked.functions.get(source.value) if source.kind == 'call' else None
+    kind = callee.result if callee is not None else None
+    selected = getattr(checked, '_owned_result_kinds', ())
+    if kind not in selected:
+        return False
+    if node.kind != 'bind' or loop_depth:
+        fail('S_SCOPE', 'owning propagation requires a fresh binding outside loops', node.token)
+    if callee.name in checked._owned_result_consumers:
+        fail('S_UNSUPPORTED', 'owning propagation requires a scalar-input private factory', source.token)
+    enclosing = checked.current.result
+    if not isinstance(enclosing, ResultType):
+        fail('S_RESULT', 'propagation requires an enclosing Result return contract', value.token)
+    if enclosing.err != kind.err:
+        fail('S_TYPE', 'propagated error contracts must match exactly', value.token)
+    if (enclosing.ok != 'Bool' and enclosing.ok not in checked.domains):
+        fail('S_UNSUPPORTED', 'owning propagation requires a scalar enclosing Result', value.token)
+    checked.call_arguments(source, callee, scopes, 1)
+    unify(source.type, Type(kind), source.token)
+    unify(value.type, Type(kind.ok), value.token)
+    value.kind = 'owned_result_propagate'
+    checked.nodes.extend((source, value))
+    return True
+
+
 def bind_call(checked, node, scopes):
     selected = getattr(checked, '_owned_result_kinds', ())
     expected = node.binding.type.root().name

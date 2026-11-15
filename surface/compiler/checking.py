@@ -970,8 +970,10 @@ class Checked:
                 if expected in self.resources or (node.kind == 'assign' and expected in self.owned_records):
                     fail('S_RESOURCE', 'owner custody cannot be replaced by assignment', node.token)
                 from .owned_checking import bind_call
-                from .owned_result_checking import bind_call as bind_owned_result
-                if bind_owned_result(self, node, scopes):
+                from .owned_result_checking import bind_call as bind_owned_result, bind_propagated
+                if bind_propagated(self, node, scopes, loop_depth):
+                    pass
+                elif bind_owned_result(self, node, scopes):
                     pass
                 elif bind_call(self, node, scopes):
                     pass

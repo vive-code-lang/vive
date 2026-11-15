@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.190",
+  "edition": "0.1-draft.191",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 201,
+  "contract_revision": 202,
   "core_reviewed_commit": "16c39a49def8fce1bc647b50ca520ad750fb9918",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -654,6 +654,11 @@
         "rule": "S-RECORD-021",
         "status": "finite-exact-named-private-carrier-return-qualified",
         "cases": "surface/tests/records/owned-wrappers/result-forwarders/CASES.json"
+      },
+      "owning_result_propagation": {
+        "rule": "S-RECORD-022",
+        "status": "source-only-admission-emission; full-flow pending",
+        "cases": "surface/tests/records/owned-wrappers/result-propagation/CASES.json"
       }
     },
     {
@@ -6472,6 +6477,12 @@
       "cases": "surface/tests/records/owned-wrappers/result-forwarders/CASES.json",
       "implementation": "Exact named same-contract private carrier return via existing typed move; scalar extras; no public ABI or implicit copy.",
       "qualification": "surface/tests/records/owned-wrappers/result-forwarders/QUALIFIED.json"
+    },
+    "owning_result_propagation": {
+      "rule": "S-RECORD-022",
+      "status": "source-only-admission-emission; full-flow pending",
+      "cases": "surface/tests/records/owned-wrappers/result-propagation/CASES.json",
+      "implementation": "Complete fresh binding RHS, direct scalar-input private factory, exact scalar enclosing Result error; typed selection and early return."
     }
   }
 }

@@ -767,6 +767,9 @@ class Emitter:
                 emit_store(self, node, env)
             elif node.kind == 'owned_unpack':
                 owned_values.unpack(self, node, env)
+            elif node.kind == 'bind' and node.children[0].kind == 'owned_result_propagate':
+                from .owned_result_values import propagated_binding
+                propagated_binding(self, node, env)
             elif node.kind == 'bind' and node.children[0].kind == 'owned_construct':
                 owned_values.construct(self, node, env)
             elif (node.kind == 'bind' and isinstance(node.binding.type.root().name, ResultType) and

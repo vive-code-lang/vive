@@ -246,8 +246,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.190",
-    "contract_revision": 201,
+    "edition": "0.1-draft.191",
+    "contract_revision": 202,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -634,7 +634,7 @@
     "status": "Exact named private owning-Result return qualifies9026; Source terminal-error79db and consuming helpers3523 separately qualified.",
     "published_checkpoint": "187315932",
     "next_design": "surface/PLAN.md",
-    "next": "Retain current evidence and publish; select direct private returned-call/propagation follow-up without reopening public ABI.",
+    "next": "Qualify fresh owning-result propagation through checked Core/Reference/native; preserve Source first diagnostic mismatch and all frozen histories.",
     "scoped_field_candidate": {
       "freeze": "709c74258",
       "contract": "surface/tests/records/field-scopes/CONTRACT.md",
@@ -790,6 +790,12 @@
       "normal_exit": 0,
       "optimized_exit": 0,
       "qualification": "surface/tests/records/owned-wrappers/result-forwarders/QUALIFIED.json"
+    },
+    "owning_result_propagation": {
+      "rule": "S-RECORD-022",
+      "freeze": "a7535657f",
+      "diagnostic_adoption": "198baac43",
+      "status": "Source admission/emission implemented; fixed full-flow pending"
     }
   },
   "history": {

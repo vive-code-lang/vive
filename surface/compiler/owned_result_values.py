@@ -93,3 +93,28 @@ def match(emitter, node, env, result, continuation, loop):
     if falls:
         emitter.mark(done)
     return falls
+
+
+def propagated_binding(emitter, node, env):
+    """Select a fresh factory carrier; Err returns before publishing any owner."""
+    value = node.children[0]
+    source = value.children[0]
+    plan = emitter.checked.owned_results[source.type.root().name]
+    carrier, error = emitter.slot(plan.core_name), emitter.slot()
+    outer = emitter.trap
+    emitter.call(source, env, carrier)
+    ok, err = emitter.label(), emitter.label()
+    if not emitter.lazy_locals:
+        emitter.emit(f'drop {error}', node.token)
+    box = env[node.binding]
+    emitter.emit(f'match {carrier} Ok {box} -> {ok} | Err {error} -> {err}', node.token)
+    emitter.mark(err)
+    emitter.trap = outer
+    emitter.guard(error, plan.kind.err, node.token)
+    outputs, returned = emitter.returns[-1]
+    emitter.copy_result(outputs, ('1', error), node.token)
+    emitter.emit(f'jump {returned}', node.token)
+    emitter.mark(ok)
+    if not emitter.lazy_locals:
+        emitter.emit(f'set {error} 0', node.token)
+    owned_values.install_cleanup(emitter, box, plan.kind.ok, outer, node.token)

@@ -139,7 +139,7 @@ def check_ownership(checked, *, failure_site=None, entry_observer=None, single_o
                             if arg.binding != live[-1]:
                                 error('consume the innermost live owner first', arg)
                             live = live[:-1]
-        if node.kind == 'propagate' and live != expected_exit:
+        if node.kind in ('propagate', 'owned_result_propagate') and live != expected_exit:
             if failure_site is None or not failure_site(fn, node, live, expected_exit):
                 error('propagation can abandon a live owner; finalize explicitly first', node)
         return live
@@ -189,6 +189,11 @@ def check_ownership(checked, *, failure_site=None, entry_observer=None, single_o
             elif node.kind in ('bind', 'assign', 'return', 'record_bind', 'field_assign'):
                 value = node.children[0]
                 live = expression(value, live, loop_entry)
+                if value.kind == 'owned_result_propagate':
+                    if node.kind != 'bind' or loop_entry is not None:
+                        error('owning propagation requires a fresh binding outside loops', node)
+                    live += (node.binding,)
+                    profile(live, value)
                 if value.kind == 'owned_construct':
                     if node.kind != 'bind' or loop_entry is not None:
                         error('wrapper construction requires a fresh local outside loops', node)

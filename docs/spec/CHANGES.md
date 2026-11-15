@@ -1,5 +1,16 @@
 # Specification changes
 
+## Draft191, contract202 — fresh owning-result propagation
+
+S-RECORD-022 selects a private scalar-input factory Result into a fresh product
+binding, or returns the exact scalar error immediately. Source admission/emission
+passes; fixed full-flow qualification pending. Early Err requires other duties
+settled. Ok installs cleanup before subsequent operations. Stored/nested/loop/
+assignment propagation and public owner ABI remain excluded. Both specs reviewed;
+Core operations/ABI/source lock unchanged. The first Source3-method run rejected
+stored propagation earlier as S_RESOURCE rather than forecast S_UNSUPPORTED; its
+saved failure and separate informed adoption preserve the original frozen packet.
+
 ## Draft190, contract201 — exact named private carrier returns
 
 S-RECORD-021 admits a private taken carrier returned by its exact named binding.

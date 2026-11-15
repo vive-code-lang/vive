@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.190 / contract 201.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.191 / contract 202.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -1988,6 +1988,28 @@ refuse; all38 expected statuses and runner/supervisor0. The94 affected Source
 methods pass normal/-O; focused26-method checks overlap and are not additive.
 No admitted runtime-fault cohort or native terminal count is claimed here.
 Core's existing typed move, call frame and variant rules remain unchanged.
+
+<a id="s-record-022"></a>
+**S-RECORD-022 - Fresh owning-result propagation.** A complete fresh binding
+`bundle := make(args...)?;` MAY select a direct private scalar-input factory's
+`Result[Product,E]` into its owned product. The enclosing function MUST return
+an ordinary scalar-payload `Result[T,E]` with the exact same error contract.
+The factory call and argument evaluation occur once. The typed carrier MUST NOT
+be flattened into copied words.
+
+On Ok, destructive selection initializes the fresh product binding and installs
+its declared cleanup before any following operation. On Err, the scalar error
+is checked and returned immediately; following statements are skipped. Every
+other duty MUST match the enclosing error exit before propagation, so early Err
+cannot abandon a live owner. A factory trap publishes no binding. A later trap
+settles the successfully propagated product. Represented Err0 remains outer
+success, separate from trap failure.
+
+Stored-carrier, nested-expression, assignment, loop and failure-scope propagation,
+carrier-input factories, owning enclosing results and public owner ABI remain
+excluded. Existing scalar propagation is unchanged. The [six frozen cases](../tests/records/owned-wrappers/result-propagation/README.md)
+reuse provider arithmetic and select new early-exit/cleanup boundaries. Source
+admission/emission passes; fixed Core/Reference/native qualification is pending.
 
 <a id="s-record-003"></a>
 **S-RECORD-003 - Irrefutable copyable record bindings.**
