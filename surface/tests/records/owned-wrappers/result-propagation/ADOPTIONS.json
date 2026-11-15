@@ -1,0 +1,7 @@
+{
+  "schema":"owned-propagation-diagnostic-adoption-1",
+  "freeze":"a7535657f",
+  "classification":"Informed diagnostic priority correction; original six behavior oracles and static forecasts stay unchanged",
+  "initial_receipt":"First Source run:3 methods/1 failure/exit1; stored-carrier forecast S_UNSUPPORTED differed from earlier actual S_RESOURCE. Saved first-normal.log/exit retained separately.",
+  "controls":{"stored-carrier-propagation-not-selected":{"forecast":"S_UNSUPPORTED","actual":"S_RESOURCE","message":"stored owning results require destructive matching, not copying","reason":"The existing owning Result value judgment refuses stored carrier copying before the unselected propagation profile. The stored propagation case remains rejected."}}
+}
