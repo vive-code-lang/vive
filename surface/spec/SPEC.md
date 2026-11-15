@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.206 / contract 217.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.207 / contract 218.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `0f2b616e4ea09b4beb36c396339748c3de710151`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -114,6 +114,10 @@ The EBNF uses quoted terminals, comma for concatenation, `|` for alternatives, `
 ```ebnf
 (* Surface S0: a reviewable source candidate, not a frozen production grammar. *)
 program = "module", path, ";", { import-decl }, { declaration } ;
+(* Package interfaces and implementation files accept these additional declarations. *)
+package-definition = "implements", IDENT, "(", [ IDENT, { ",", IDENT } ], ")", block ;
+package-signature = [ "pub" ], IDENT, "(", [ arguments ], ")", "->", result-type, [ effects ], [ "exits", package-exit, ",", package-exit ], ";" ;
+package-exit = ( "ok" | "err" ), [ "(", [ IDENT, { ",", IDENT } ], ")" ], "=", IDENT, [ "(", [ IDENT, { ",", IDENT } ], ")" ] ;
 import-decl = "import", path, [ "as", IDENT ], ";" ;
 declaration = projection-group | [ "pub" ], ( domain-decl | alias-decl | record-decl | sum-decl | resource-decl | function | forwarding-decl | operation-body-decl | lexical-operation-decl | constant | interface-decl | implementation ) ;
 projection-group = "core", "{", IDENT, { ",", IDENT }, "}", "->", type, ";" ;
@@ -1322,6 +1326,8 @@ remains outside the count-iteration development subset.
 
 <a id="vc-003"></a>
 ### VC-003 - Every outcome has a contract
+
+A package module can declare a procedure once and define it with `implements` in either language. Surface calls keep their nominal parameter and result types, declared effects, evaluation order and value snapshots. By default a returned outcome, including `Err`, is a successful Core return. A shared declaration may instead map each of the two Core exits to a distinct constructor and its live payload slots. Such a Surface implementation must establish that no additional checked failure can escape. An ordinary Core fault retains its unwind behavior. [Mixed package guide](../../core/design/packages.md#mix-surface-and-core-procedures)
 
 A private Core prototype may return a named Surface sum by supplying one checked, success-only nominal variant. The connector checks every visible case and its payload types, including concrete type arguments and declared resources. The supported inputs for this binding are retained word formals. Source can match the call immediately or store the result across other operations. A stored owning result moves once. Each selected arm receives its resource bindings and must settle or transfer them. A modeled trap uses the active arm's declared finalizers. Copyable scalar results can still cross public word boundaries with the declared tag and payload domains. [Executable collection and resource examples](../tests/libraries/variant-results/)
 

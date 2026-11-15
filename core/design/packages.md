@@ -19,6 +19,44 @@ The Core executable also accepts `vive package`. A build reports which procedure
 
 ## Declare dependencies and exports
 
+### Mix Surface and Core procedures
+
+A named module can contain both languages. Put the shared declarations in one optional interface and list each implementation file under its language. The [packet reader](../tests/integration/packages/mixed/vive.toml) has an authored Core caller, a Surface policy, and a Core byte reader.
+
+```toml
+[[module]]
+name = "packet"
+interface = "interface.vive"
+surface = ["policy.vive"]
+core = ["reader.vive", "client.vive"]
+
+[exports]
+"packet.accept" = "vive_packet_accept"
+```
+
+An interface declares `pub valid(view input:Bytes, index:Word) -> Bool;`. Its Surface implementation starts with `implements valid(input, index) {`. Its [Core implementation](../tests/integration/packages/mixed/policy-core.vive) starts with `implements valid in input index answer?`. Select exactly one implementation. Both the Surface call `valid(input, index)` and the Core call `call packet.valid input index answer ?` keep their spelling. Without an interface file, an explicitly typed public Surface definition supplies its own signature. Ordinary Core procedures remain available through their qualified module names. An interface member without `pub` is callable inside its module. `[exports]` selects the C entry points separately.
+
+A returned `Result.Err` normally uses the success continuation and carries a tag and payload. For a Core procedure that already returns its constructor payloads on different exits, write their meaning in the interface.
+
+```text
+sum Read { Found(Word), Short }
+read(view input:Bytes, index:Word) -> Read
+    exits ok(value) = Found(value), err() = Short;
+```
+
+A split-exit Surface body must prove it produces one of the declared constructors. A checked failure that can reach a third outcome is diagnosed. An authored Core value that promises a domain or Boolean must prove that range, for example by branching before committing the fresh result. Passing a borrowed descriptor preserves the backing storage. The ordinary Core frame tracks success and refusal occupancy, owner duties and returned-loan origins. Surface can use the types and operations its checker admits.
+
+Run the example from the repository root. The first command executes the package through Core Reference. Supplying an object-only dependency to Reference requires rebuilding or packing its checked bodies. Native clients can link the object directly.
+
+```sh
+./vive package run core/tests/integration/packages/mixed --entry packet.accept --inputs hex:01000000 0
+./vive package inspect core/tests/integration/packages/mixed --entry packet.valid
+./vive package interface core/tests/integration/packages/mixed
+./vive package build core/tests/integration/packages/mixed
+```
+
+The [paired implementation test](../tests/integration/packages/mixed_check.py) swaps the policy’s language without editing either caller. The [independent semantics test](../tests/integration/packages/mixed_oracle.py) exercises returned outcomes, checked failure, record leaves, mutable views, nominal domains, effects, loans and the one-head history client.
+
 ```toml
 [package]
 name = "reader"

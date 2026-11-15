@@ -1,6 +1,6 @@
 # Mixing Surface and Core in one package
 
-**Design proposal.** Choose the language per procedure. A Surface function should be able to call a Core parser, take a view into the same bytes, and return to a Core caller. Moving the middle procedure to Core should change its body and source map. Its callers, public name, ownership rules and native calling convention should stay the same.
+**Implementation status.** The [package driver](../../core/design/packages.md#mix-surface-and-core-procedures) implements mixed source modules, shared declarations, split exits, native and Reference execution, and compiled dependencies. The design below records the original decisions. The [integration fixtures](../../core/tests/integration/packages/mixed_check.py) and [independent semantic cases](../../core/tests/integration/packages/mixed_oracle.py) identify the combinations exercised. Some Core types, including general returned loans, still require a Core body and caller or a Surface-expressible façade.
 
 Use the existing Vive package driver to resolve both languages. Check a module’s shared declarations before its bodies, lower both languages into ordinary Core procedures, then give the whole call graph to Core admission and optimization. The design adds a way to describe a shared call. It needs no language runtime, foreign-function interface or second optimizer.
 

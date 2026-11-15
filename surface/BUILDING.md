@@ -14,6 +14,8 @@ Use the [quick start](README.md#start-here) to check and run a program with fixe
 
 ## Export runtime inputs
 
+Use the [package driver](../core/design/packages.md#mix-surface-and-core-procedures) when your application mixes Surface and Core. It resolves the imports, admits the linked workers and builds one native library. You can also run the same package in Core Reference and inspect a procedure’s checked SSA by its logical name.
+
 ```sh
 ./surface/vive emit-core-export surface/spec/examples/sum.vive --entry sum_to --output /tmp/sum.vive
 core/.lake/build/bin/nativeC export /tmp/sum.vive surface_export vive_sum_to > /tmp/sum.c

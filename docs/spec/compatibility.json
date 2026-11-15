@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.206",
+  "edition": "0.1-draft.207",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 217,
-  "core_reviewed_commit": "16c39a49def8fce1bc647b50ca520ad750fb9918",
+  "contract_revision": 218,
+  "core_reviewed_commit": "0f2b616e4ea09b4beb36c396339748c3de710151",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -276,6 +276,13 @@
           "tools_evidence": "docs/research/results/surface-count-scopes/tools-summary.json",
           "validation": "Source b6e01: 322 admission actors; Source 43280 / Core b985: 1,358 actors, 39 histories, 156 Reference / 468 native observations, 144 exact grant denials and retirements. Source 8d9a: 90 tool actors; separate informed Source da740: 44 actors, two Reference / six native observations, six grant denials and retirements. Exact producing pins remain in compact summaries."
         }
+      },
+      "mixed_package_calls": {
+        "scope": "Stable shared declarations, default returned values and split application exits",
+        "guide": "core/design/packages.md",
+        "fixture": "core/tests/integration/packages/mixed/vive.toml",
+        "independent_cases": "surface/tests/package-interop/independent/CASES.json",
+        "receiver": "core/tests/integration/packages/mixed_oracle.py"
       }
     },
     {

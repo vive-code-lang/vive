@@ -14,7 +14,7 @@ Lean clients can pass parsed modules to `Vive.Compiler.check`, or a single sourc
 
 For runnable Surface commands, use the [build and export guide](BUILDING.md). Core tool commands are documented separately in [Core native tools](../core/tools/native.md).
 
-The [mixed-package design](../docs/research/surface-core-interop.md) proposes ordinary calls in both directions and shows how to exercise the existing route with the UTF-8 library.
+The [package driver](../core/design/packages.md#mix-surface-and-core-procedures) admits ordinary calls in both directions. A shared declaration keeps the same logical name and native worker identity when its implementation moves between Surface and Core. The [design and UTF-8 control](../docs/research/surface-core-interop.md) explain how this relates to named exports and provider bindings.
 
 ## Profile reviews and historical qualifications
 
