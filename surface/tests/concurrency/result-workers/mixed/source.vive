@@ -1,0 +1,40 @@
+module mixed_worker_widths;
+domain N = 0..63;
+domain Small = 0..2;
+domain Wide = 0..511;
+domain AppError = 0..1;
+domain Launch = 0..0;
+
+scalar(n:N)->N { return N(Small(n))+5; }
+
+fallible(n:N)->Result[N,AppError] {
+    if n==0 { return Err(0); }
+    if n==1 { return Err(1); }
+    return Ok(n+7);
+}
+
+pub scalar_foreground(front:N,child_arg:N,guard:N)->Result[Wide,Launch] !{spawn} {
+    scope jobs {
+        child := (spawn jobs {return fallible(child_arg);})?;
+        foreground := scalar(front);
+        background := await child;
+        checked := Wide(Small(guard));
+        match background {
+            Ok(value) => {return Ok(Wide(foreground)*10+Wide(value)+checked);}
+            Err(code) => {return Ok(100+Wide(foreground)*10+Wide(code)+checked);}
+        }
+    }
+}
+
+pub result_foreground(front:N,child_arg:N,guard:N)->Result[Wide,Launch] !{spawn} {
+    scope jobs {
+        child := (spawn jobs {return scalar(child_arg);})?;
+        foreground := fallible(front);
+        background := await child;
+        checked := Wide(Small(guard));
+        match foreground {
+            Ok(value) => {return Ok(Wide(value)*10+Wide(background)+checked);}
+            Err(code) => {return Ok(200+Wide(code)*10+Wide(background)+checked);}
+        }
+    }
+}

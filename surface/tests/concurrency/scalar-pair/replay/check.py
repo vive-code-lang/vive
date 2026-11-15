@@ -70,24 +70,44 @@ def check_native(cases, denied, candidate, work, cc):
     return count
 
 
+def mixed_cohorts():
+    packet = PACKET.parent / "result-workers/mixed"
+    for entry, examples in json.loads((packet / "cases.json").read_text()).items():
+        cases = []
+        for name, inputs, payload in examples:
+            ok = payload is not None
+            words = [0, payload] if ok else []
+            cases.append(dict(id=name, inputs=inputs, expected=dict(
+                native_ok=ok, words=words, reference_elements_held=0,
+                pointer_words=words if ok else [987654321, 987654322],
+                value_root_words=words if ok else [0, 0])))
+        refused = dict(cases[0], expected=dict(native_ok=True, words=[1, 0]))
+        yield entry, packet / "source.vive", entry, cases, [refused]
+
+
+def scalar_cohorts(candidate):
+    packet = json.loads((PACKET / "CASES.json").read_text())
+    ordered = json.loads((PACKET / "ORDERED.json").read_text())
+    for name, fixture, cases, denied in [
+        ("run", packet["source"], packet["cases"], packet["native_only_controls"]),
+        ("ordered", ordered["source"], [ordered["case"]], []),
+    ]:
+        path = PACKET / fixture if candidate else HERE / "synchronous.vive"
+        yield name, path, packet["entry"] if candidate else name, cases, denied
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("synchronous", "candidate"))
+    parser.add_argument("mode", choices=("synchronous", "candidate", "mixed"))
     parser.add_argument("--lake", default="lake")
     parser.add_argument("--cc", default=os.environ.get("CC", "cc"))
     args = parser.parse_args()
     if not sys.platform.startswith("linux"):
         parser.error("the ELF client and real pthread refusal require Linux")
-    candidate = args.mode == "candidate"
-    packet = json.loads((PACKET / "CASES.json").read_text())
-    ordered = json.loads((PACKET / "ORDERED.json").read_text())
+    candidate = args.mode != "synchronous"
+    cohorts = mixed_cohorts() if args.mode == "mixed" else scalar_cohorts(candidate)
     with tempfile.TemporaryDirectory(prefix="vive-scalar-pair-") as temp:
-        for name, source, cases, denied in [
-            ("run", packet["source"], packet["cases"], packet["native_only_controls"]),
-            ("ordered", ordered["source"], [ordered["case"]], []),
-        ]:
-            path = PACKET / source if candidate else HERE / "synchronous.vive"
-            entry = packet["entry"] if candidate else name
+        for name, path, entry, cases, denied in cohorts:
             for calls in ("inline", "shared"):
                 work = Path(temp) / name / calls
                 work.mkdir(parents=True)
