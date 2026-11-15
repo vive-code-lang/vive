@@ -52,6 +52,7 @@ class Parser:
         self.allow_imports = allow_imports
         self.package_interface = package_interface
         self.implementations = implementations
+        self.implemented = set()
         self.experimental_nested = experimental_nested
         self.experimental_lexical = experimental_lexical
         self.experimental_byte_views = experimental_byte_views
@@ -257,6 +258,7 @@ class Parser:
                 opening = self.token
                 body = self.block()
                 obj = shared.function(name, params, body)
+                self.implemented.add(name.text)
                 obj.body_span = (opening, self.tokens[self.pos-1])
                 public = shared.public
                 target = functions

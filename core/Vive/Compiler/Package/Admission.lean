@@ -111,6 +111,20 @@ structure Previous where
   forgets : List (Nat × Ty)
   deriving ToJson, FromJson
 
+/-- Callers depend on positional formals. Source origins and local binder spellings
+    still belong to the checked definition and its diagnostics. -/
+private def clientSignature (d : Proc) : Proc := Id.run do
+  let some origin := d.linkageOrigin | return d
+  if !d.childWindows.isEmpty || d.nativeLeaf.isSome then return d
+  let names := Std.HashMap.ofList (d.args.zipIdx.map fun (s,i) => (s.name,toString i))
+  let rename := fun n => names.getD n n
+  let args := d.args.map fun s => {s with
+    name := rename s.name, location := none, origins := s.origins.map (·.map rename)
+    binding := s.binding.map fun | .value n => .value (rename n) | .result n => .result (rename n)}
+  return {d with
+    origin, location := origin, args, yes := d.yes.map rename, no := d.no.map rename
+    valueInputs := d.valueInputs.map rename, stagedResults := d.stagedResults.map rename}
+
 private def logical (k : Admission.Inputs) : Json :=
   let fields := fun (ss : List Slot) => ss.map fun s => {s with location := none}
   let decl := fun (d : Proc) => {d with
@@ -119,7 +133,7 @@ private def logical (k : Admission.Inputs) : Json :=
     tabulate := d.tabulate.map fun (t : TableSpec) => {t with location := ""}}
   toJson {k with
     decl := decl k.decl, body := decl k.body
-    calls := k.calls.map fun (d,b) => (decl d,b)
+    calls := k.calls.map fun (d,b) => (decl (clientSignature d),b)
     records := k.records.map fun (r : Record) => {r with fields := r.fields.map fun (f : Field) => {f with location := none}}}
 
 structure Product where

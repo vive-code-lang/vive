@@ -38,7 +38,7 @@ def contracts(image):
     index["vocabulary"] = vocabulary + image["slices"]
     index["bindings"] = image["methods"]
     for name, module in image.get("logical", {}).items():
-        index["module/" + module["package"] + "/" + name] = module
+        index["module/" + name] = module
     return index
 
 

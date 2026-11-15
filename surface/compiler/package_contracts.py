@@ -181,10 +181,10 @@ class ModuleContract:
     imports: dict = field(default_factory=dict)
     scope: dict = field(default_factory=dict, repr=False)
     core_symbols: dict = field(default_factory=dict)
-    private_members: set = field(default_factory=set)
 
     def collect(self, source, filename, *, definitions=False):
-        parser = Parser(source, source_name=str(filename), allow_imports=True, package_interface=not definitions)
+        parser = Parser(source, source_name=str(filename), allow_imports=True, package_interface=not definitions,
+                        implementations=self.functions if definitions else None)
         name, domains, functions = parser.parse()
         if name != self.name:
             fail('S_MODULE', f'expected module {self.name}, found {name}', parser.tokens[1])
@@ -200,6 +200,8 @@ class ModuleContract:
         self.public_types.update(parser.public & types.keys())
         self.imports.update({alias.text: path.text for path, alias in parser.imports})
         for n, fn in functions.items():
+            if definitions and n in parser.implemented:
+                continue
             if definitions and not fn.public:
                 continue
             if not definitions and (fn.body is not None or fn.forwarding or fn.core_target or fn.lexical):

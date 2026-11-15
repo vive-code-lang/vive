@@ -22,7 +22,7 @@ def exported_member(pkg, image, name):
     if '.' not in name:
         return name
     module, local = name.rsplit('.', 1)
-    api = image.get('logical', {}).get(module, {})
+    api = image.get('logical', {}).get(pkg.identity+'/'+module, {})
     symbol = member_name(pkg.identity, module, local)
     if any(f['name'] == local for f in api.get('functions', ())):
         return symbol
@@ -70,7 +70,6 @@ class PackageSources:
         self.root = pkg.path.parent
         self.files = {}
         self.modules = {}
-        self.catalog = {}
         self.raw = {}
         self.used = set()
         self.claims = {}
@@ -105,15 +104,14 @@ class PackageSources:
                         raise ValueError(f'{self.pkg.path}: duplicate source {path}')
                     src = self.read(path)
                     self.raw[path] = (m, dialect, src)
-                    if dialect == 'surface' and not re.search(r'\bimplements\s+\w+\s*\(', src):
+                    if dialect == 'surface':
                         m.collect(src, path, definitions=True)
                     if dialect == 'core':
                         for line in src.splitlines():
                             words = line.split('#', 1)[0].split()
                             if words[:1] == ['proc'] and len(words) >= 2:
                                 local = words[1].partition('<')[0]
-                                self.catalog[(name,local)] = member_name(self.pkg.identity,name,local)
-                                m.core_symbols[local] = self.catalog[(name,local)]
+                                m.core_symbols[local] = member_name(self.pkg.identity,name,local)
         self.scope = dict(self.modules)
         for name, items in self.external.items():
             if len(items) == 1 and name not in self.scope:
@@ -152,7 +150,7 @@ class PackageSources:
             return f.symbol
         if (symbol := target.core_symbols.get(local)) is not None:
             return symbol
-        if target is not m:
+        if name.startswith('mixed_') or target is not m:
             raise ValueError(f'unknown or private member {target.name}.{local}')
         return name
 
@@ -189,7 +187,7 @@ class PackageSources:
                 if name in m.functions:
                     raise ValueError(f'{path}:{number}: use implements {name} for its declared shared signature')
                 self.claim(m,name,path,number)
-                symbol = self.catalog[(m.name,name)]
+                symbol = m.core_symbols[name]
                 line = line.replace(words[1], symbol+sep+ts, 1)
                 members.append(symbol)
             else:
@@ -235,7 +233,65 @@ class PackageSources:
             for f in m.functions.values():
                 if (m.name,f.name) not in self.claims:
                     f.problem('missing implementation')
+        self.check_cycles(overlays)
         return overlays
+
+    def check_cycles(self, overlays):
+        surface = {n for o in overlays if not o['definitions'] for n in o['functions']}
+        if not surface:
+            return
+        graph = {}
+        for o in overlays:
+            current = None
+            private_names = {m[1] for m in re.finditer(r'(?m)^private proc ([\w-]+)',o['text'])}
+            for line in o['text'].splitlines():
+                words = line.split()
+                header = words[1:] if words[:1] == ['private'] else words
+                if header[:1] == ['proc']:
+                    n = header[1].partition('<')[0]
+                    current = n if words[0] != 'private' else (o['disk'],n)
+                    if not o['definitions']:
+                        surface.add(current)
+                    graph.setdefault(current,set())
+                elif current is not None:
+                    if words == ['end']:
+                        current = None
+                    else:
+                        def target(n):
+                            graph[current].add((o['disk'],n) if n in private_names else n)
+                            return n
+                        call_names(line,target)
+        # Compute strong components once, without Python recursion on large packages.
+        reverse = {n:[] for n in graph}
+        order, visited = [], set()
+        for n,children in graph.items():
+            for child in children:
+                if child in reverse:
+                    reverse[child].append(n)
+            pending = [(n,False)]
+            while pending:
+                current,leaving = pending.pop()
+                if leaving:
+                    order.append(current)
+                elif current not in visited:
+                    visited.add(current)
+                    pending.append((current,True))
+                    pending.extend((c,False) for c in graph.get(current,()) if c in graph)
+        visited.clear()
+        readable = {f.symbol:f'{m.name}.{n}' for m in self.modules.values() for n,f in m.functions.items()}
+        for n in reversed(order):
+            if n in visited:
+                continue
+            component, pending = set(), [n]
+            while pending:
+                current = pending.pop()
+                if current not in visited:
+                    visited.add(current)
+                    component.add(current)
+                    pending.extend(reverse[current])
+            if component & surface and (len(component)>1 or n in graph[n]):
+                names = ', '.join(sorted(str(readable.get(k,k)) for k in component))
+                raise ValueError(f'{self.pkg.path}: recursive mixed call involving {names}')
 
 
 def prepare(pkg, available, provider):
@@ -245,6 +301,6 @@ def prepare(pkg, available, provider):
         contracts = [dict(name=f.symbol, site=f'{m.filename}:{f.line}: {m.name}.{f.name}',
                           ranges=f.obligations(), split=bool(f.exits), spawn='spawn' in f.effects)
                      for m in sources.scope.values() for f in m.functions.values()]
-        return (overlays, list(sources.files), {m.name:m.api() for m in sources.modules.values()}, sources.used, contracts)
+        return (overlays, list(sources.files), {m.package+'/'+m.name:m.api() for m in sources.modules.values()}, sources.used, contracts)
     except Diagnostic as e:
         raise ValueError(f'{e.token.source or pkg.path}:{e}') from e
