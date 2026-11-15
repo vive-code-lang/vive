@@ -194,7 +194,8 @@ def checkSymbol (symbol : String) (runtimeLinked : Bool) : Result Unit := do
 
 /-- Emit the host checks and publish result words after a successful call. -/
 def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
-    (protectCancellation embedded byValue : Bool) (workspace := false) : Result Wrapper := do
+    (protectCancellation embedded byValue : Bool) (workspace := false)
+    (invalidInputs : List String := []) : Result Wrapper := do
   let layout := module.layout
   let target := module.symbol proc.decl.name
   let mayFault := module.faulty.contains proc.decl.name
@@ -258,7 +259,8 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     else if banked then String.intercalate "\n" (["  bool ok = !(" ++ failed ++ ");"] ++ dispose ++
       ["  if (!ok) return " ++ failure ++ ";"] ++ stores ++ ["  return " ++ success ++ ";","}"])
     else "  if (" ++ failed ++ ") return " ++ failure ++ ";\n" ++ String.intercalate "\n" stores ++ "\n  return " ++ success ++ ";\n}"
-  let guards := (if module.fpEnvironment then ["  if (!vv_ieee_admitted()) return " ++ failure ++ ";"] else []) ++
+  let guards := (invalidInputs.map fun test => "  if (" ++ test ++ ") return " ++ failure ++ ";") ++
+    (if module.fpEnvironment then ["  if (!vv_ieee_admitted()) return " ++ failure ++ ";"] else []) ++
     guardHostRanges views pointers module.fixedReads (if module.fixedReads then LoadRuns.entryMinimum? proc else none) failure
   let binding := state.toList.map fun s => "  if (!vv_slot_state_bind(state, " ++ layout.dropName s.ty ++ ")) return false;"
   let code := typeDecl ++ (if embedded then "static inline " else "") ++ signature ++ " {\n" ++

@@ -232,6 +232,7 @@ def admit(packages, compiler, compiler_id, store, work, stats):
                 if logical := images.header(p).get("logical"):
                     image["logical"] = logical
                     image["clientSignatures"] = images.header(p).get("clientSignatures", {})
+                    image["entryRanges"] = images.header(p).get("entryRanges", {})
                 files, uses = old["files"], old["uses"]
                 observed = {n: facts.get(n) for n in observed}
                 refreshed = [p.identity]
@@ -292,6 +293,9 @@ def admit(packages, compiler, compiler_id, store, work, stats):
                 if logical:
                     image["logical"] = logical
                     image["clientSignatures"] = result["clientSignatures"]
+                    image["entryRanges"] = {c["name"]: entry for c in calls
+                        if c["name"] in image["clientSignatures"] and
+                        (entry := [r for r in c["ranges"] if r["when"]=="entry"])}
                 uses = dependencies_of(result, available)
                 uses.update({key:available[key] for key in logical_uses})
                 observed = {c["name"]: facts[c["name"]] for _, row in result["cache"]

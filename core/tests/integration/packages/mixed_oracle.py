@@ -199,6 +199,19 @@ def shared_nominal(tmp):
         use.argtypes=[WORD,ctypes.POINTER(WORD)]; use.restype=ctypes.c_bool
         answer=WORD(99)
         assert use(4,ctypes.byref(answer)) and answer.value==4
+        assert not use(6,ctypes.byref(answer)) and answer.value==4
+    # Host words have no static domain. The defining language must not change
+    # rejection or publish an output when a raw host input violates the API.
+    (library/'source.vive').write_text('module identity; implements identity(x) { return x; }')
+    base=(library/'vive.toml').read_text()
+    for dialect in ('core','surface'):
+        sources=base if dialect=='core' else base.replace('core=["body.vive"]\nsurface=[]',
+                                                          'core=[]\nsurface=["source.vive"]')
+        (library/'vive.toml').write_text(sources+'[exports]\n"identity.identity"="vive_checked_id"\n')
+        out=library/(dialect+'.so')
+        command('build',library,cache,'-o',out)
+        fn=ctypes.CDLL(str(out)).vive_checked_id
+        observe(library,cache,fn,'identity.identity',[6],None,[987654321])
     print('Aliased nominal types agree across a source and an object-only package.')
 
 

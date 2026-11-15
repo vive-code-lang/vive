@@ -42,6 +42,7 @@ structure RunRequest where
   packages : List String
   root : String
   inputs : List String
+  entryRanges : List WordContract := []
   deriving FromJson
 
 private def read [FromJson α] (file : String) : IO α := do
@@ -137,7 +138,10 @@ private def run (mode input output : String) : IO PUnit := do
         throw (IO.userError s!"Reference requires a checked body for {m.signature.name}")
       let checked ← IO.ofExcept (link units)
       let abi ← IO.ofExcept (Opt.ProbeABI.prepare checked {root := r.root, inputs := r.inputs})
-      IO.ofExcept (abi.reference checked r.root)
+      let words := abi.arguments.toArray.map fun a => match a.input with
+        | .word n => some n | _ => none
+      if r.entryRanges.any (!·.accepts words) then pure abi.refused
+      else IO.ofExcept (abi.reference checked r.root)
     | "inspect" => do
       let r : RunRequest ← read input
       let units ← r.packages.mapM (fun f => read (α := Unit) f)

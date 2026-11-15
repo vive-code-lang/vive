@@ -71,6 +71,11 @@ def ProbeABI.reference (abi : ProbeABI) (p : Checked) (root : String) : Result J
     fun (writable,data) => if writable then some (data.data.toList.map (·.toNat)) else none
   return observed report.ok (report.outputs.map (·.2.toNat)) mutableBytes
 
+def ProbeABI.refused (abi : ProbeABI) : Json :=
+  let bytes := abi.arguments.filterMap fun a => match a.input with
+    | .mutbytes data => some (data.data.toList.map (·.toNat)) | _ => none
+  observed false [] bytes
+
 def ProbeABI.caller (abi : ProbeABI) : String := Id.run do
   let indices := List.range abi.outputs
   let types := abi.arguments.flatMap (·.types) ++ indices.map fun _ => "uint64_t *"

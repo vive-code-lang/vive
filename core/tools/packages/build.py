@@ -37,6 +37,7 @@ def build(args, packages, store, work, compiler, compiler_id):
         name = exported_member(root, images.header(root), args.entry) if root.modules else args.entry
         needed = images.call_index(packages).reachable([name])
         query = dict(packages=images.link_inputs(packages, needed),root=name,inputs=args.inputs)
+        query["entryRanges"] = images.header(root).get("entryRanges",{}).get(name,[])
         dest = work / "observation.json"
         compiler(args.action, write(work / "inspection-request", query), dest)
         return json.loads(dest.read_bytes()), None
@@ -46,13 +47,15 @@ def build(args, packages, store, work, compiler, compiler_id):
                 **({"modules":header["logical"]} if header.get("logical") else {}),
                 "optimization": {m["signature"]["name"]: m["effects"] for m in
                                  images.header(root)["members"] if not m["signature"]["isPrivate"]}}, None
-    exports = [{"name": name, "symbol": symbol, "host": True} for name, symbol in sorted(root.exports.items())]
+    exports = [{"name": name, "symbol": symbol, "host": True, "entryRanges": []}
+               for name, symbol in sorted(root.exports.items())]
     if root.modules:
         from mixed import exported_member
         for export in exports:
             export["name"] = exported_member(root, images.header(root), export["name"])
+            export["entryRanges"] = images.header(root).get("entryRanges",{}).get(export["name"],[])
     if args.action == "pack":
-        exports = [{"name": m["signature"]["name"], "symbol": m["abi"]["symbol"], "host": False}
+        exports = [{"name": m["signature"]["name"], "symbol": m["abi"]["symbol"], "host": False, "entryRanges": []}
                    for m in images.header(root)["members"]
                    if not m["signature"]["isPrivate"] and not m["signature"]["params"] and not m["signature"]["isMethod"]]
     if not exports and args.action != "pack":
