@@ -1,0 +1,18 @@
+module readonly_byte_worker_candidate;
+pub domain Index = 0..63;
+pub domain Value = 0..511;
+domain Tiny = 0..2;
+pub domain Launch = 0..0;
+
+read(view input:Bytes,index:Index)->Value {
+    return Value(input[index]);
+}
+
+pub run(view input:Bytes,n:Index,m:Index,guard:Index)->Result[Value,Launch] !{spawn} {
+    scope jobs {
+        child := (spawn jobs { return read(input,m); })?;
+        foreground := read(input,n);
+        background := await child;
+        return Ok(foreground*2+background+Value(Tiny(guard)));
+    }
+}
