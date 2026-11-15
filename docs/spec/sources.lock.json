@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "0f2b616e4ea09b4beb36c396339748c3de710151",
+  "reviewed_commit": "743482d48e89e9d6266e8a37bcd01023fd46b928",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2455,5 +2455,5 @@
       "path": "core/Vive/Core/KeyLower/SourceGraph.lean"
     }
   ],
-  "review_reason": "Reviewed mixed package admission, logical and physical origins, word refinement checks, linked calls and native worker placement. The preceding value-input reuse in KeyLower retains checked input copies. The paired references preserve the existing task and host boundaries."
+  "review_reason": "Reviewed shared nominal resolution, direct call exits, result publication, and the admission proof that excludes unreachable explicit faults in split-exit Surface procedures. Worker restrictions still check other faulting operations and foreign calls. Concrete specialization retains the proved fact on the corresponding cloned body."
 }
