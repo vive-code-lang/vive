@@ -1,0 +1,3 @@
+proc main in - ok - err -
+  return ok
+end
