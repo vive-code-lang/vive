@@ -100,7 +100,7 @@
     "owned_Rust_outputs": 0
   },
   "retention_summary": "docs/research/results/owned-wrapper-take-linux.json",
-  "retention_status": "preparing verified private release",
+  "retention_status": "verified private release/download/isolated restore/optimized saved inspection exit0",
   "limits": [
     "One private explicit take input; nonowner scalar inference preserved; no wrapper nominal/mode inference.",
     "No wrapper results/edit/view/public/multiple-owner inputs, compound extras, scopes/host/views/pending profiles.",

@@ -31,8 +31,8 @@ parameters retain monomorphic inference; wrapper nominal and take stay explicit.
 Jeff's documentation history through50efd204e was merged intact at684fea3c7.
 Only generated HTML conflicted; Markdown merged and both editions regenerated.
 Paired D182/C193 checks pass, unchanged Core review16c39a49d/814paths and ABI.
-Latest published Root checkpoint47b9afd04; the helper/merge commits await verified
-retention and publication. All native/build/HEAD guards are released.
+Latest published Root checkpoint47b9afd04; the helper/merge commits await publication. Raw helper retention is verified
+in docs/research/results/owned-wrapper-take-linux.json. All native/build/HEAD guards are released.
 
 ## Delivered work: use the owning guides
 
@@ -67,8 +67,9 @@ application/deployment parity. Preserve SSH among all resource profiles.
   Lean4.35. Core is mainly Jeff's responsibility; small integration fixes are allowed.
 - Paired specs D182/C193 use reviewed Core16c39a49d/814 paths. Interface review
   and actual executable provenance remain distinct; regenerate both HTML editions.
-- Atlas8791 is being refreshed for D182;8787 belongs to another project. Reader
-  checks are a separate checkpoint and must finish before another site rebuild.
+- Atlas8791 serves D182.16 Chromium reader combinations pass, actual0; tested
+  input hashes match committed files. Selected reader checks are not broadWCAG.
+  8787 belongs to another project; do not use it.
 - No owned Rust outputs. Shared active `core/.lake` was2.0GiB before the targeted
   dependency refresh; preserve it. Retire owned inactive native executables only
   after consumers finish. Required raw evidence belongs in verified private releases.

@@ -631,10 +631,10 @@
       "core/spec/",
       "docs/spec/"
     ],
-    "status": "Private consuming wrapper inputs qualifiedea8771b75;95affectedSource normal/-O0; reused local-wrapper fullflow0; verified raw retention preparing",
+    "status": "Private consuming wrapper inputs qualifiedea8771b75;95Source normal/-O0; verified retained evidence and16D182Chromiumreaderchecks0",
     "published_checkpoint": "47b9afd04",
     "next_design": "surface/PLAN.md",
-    "next": "Publish helper qualification and merged docs, then implement direct private wrapper returns from frozend34f3157c",
+    "next": "Publish helper checkpoint with mergedJeffdocs, then implement direct private wrapper returns from frozend34f3157c",
     "scoped_field_candidate": {
       "freeze": "709c74258",
       "contract": "surface/tests/records/field-scopes/CONTRACT.md",
@@ -692,7 +692,8 @@
       "take_freeze": "78fa5c3b8",
       "returns_freeze": "d34f3157c",
       "returns_status": "unimplemented",
-      "docs_merge": "684fea3c7"
+      "docs_merge": "684fea3c7",
+      "take_retention": "docs/research/results/owned-wrapper-take-linux.json"
     }
   },
   "history": {

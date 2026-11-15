@@ -10,11 +10,11 @@ Earlier full2082Source atf4d stays separate; no new full-suite claim for helpers
 
 PairedD182/C193check0, unchanged Core review16c39a49d/814paths and ABI. Jeffdocs
 through50efd204e mergedintact684fea3c7; onlygeneratedHTMLconflicts regenerated.
-Raw helperretention pending, thenpublish. Rootlastpublished47b9afd04. Next direct
+Raw helperretention verified d9ba97c2a, thenpublish. Rootlastpublished47b9afd04. Next direct
 privatewrapper-return packet d34f3157c is frozen/unimplemented; no owningResult,
 publicABI/nested/host/pending or genericresource/nativeproof/token-gain claim.
 
-Atlas8791D182 build/readercheck underway; don'trebuild whilebrowsercheckruns.
+Atlas8791D182;16Chromiumreaderchecks0, inputhashes matchcommittedfiles.
 Core.lake2GiBactive retained; noownedRustoutputs.8787otherproject. Recovered exact
 Opuslog publishedfebd4b4f8; JeffDocs restored/wiredit. Everypushboardnotice/readback.
 Keep.local/credentials outofGit/releases; preservefailed/reused/rawevidence.
