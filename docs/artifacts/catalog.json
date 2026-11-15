@@ -2601,5 +2601,15 @@
       "inventory": "docs/artifacts/inventories/owning-result-consumer-source-linux.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "source-terminal-errors-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "source-terminal-errors-linux-20261115.tar.gz",
+      "bytes": 1332963,
+      "directory": ".research-cache/evidence/pattern-in-scope/source-terminal-errors-linux-20261115",
+      "inventory": "docs/artifacts/inventories/source-terminal-errors-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }

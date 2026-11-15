@@ -25,7 +25,7 @@
   "build_provenance": "UNKNOWN prebuilt executable association; no receiver build/repair",
   "cleanup": {"ELF":10,"retired_logical_bytes":176472,"retired_allocated_bytes":184320,"owned_Rust_outputs":0},
   "retention_summary": "docs/research/results/source-terminal-errors-linux.json",
-  "retention_status": "pending verified private release",
+  "retention_status": "verified private release with fresh download and isolated restore",
   "limits": [
     "Six new Source composition contexts reuse the Core terminal policy and ordinary vector behavior; no new compiler feature or physical resource family.",
     "Source terminal singleton success/error reconstruction is distinct from physical Core ports; consumed Err0 does not retain an owner.",
