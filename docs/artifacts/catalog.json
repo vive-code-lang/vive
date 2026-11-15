@@ -2891,6 +2891,13 @@
       "directory": "benchmarks/results/2026-11-15-mixed-packages",
       "bytes": 586754,
       "source_revision": "87c38d5e3d260e647c776502ad434c116b2c1989"
+    },
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "mixed-packages-word-subviews-20261115.tar.gz",
+      "directory": "benchmarks/results/2026-11-15-mixed-packages",
+      "bytes": 301913,
+      "source_revision": "7fc64b0b324016e5f79911a7379544aff832fa48"
     }
   ],
   "mixed-package-task-projection-linux": [
