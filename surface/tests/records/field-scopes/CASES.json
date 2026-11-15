@@ -1,0 +1,383 @@
+{
+  "schema": "field-scope-composition-manual-1",
+  "status": "independent prospective Source/literal expectations, authored before proposed implementation; no target/compiler/parser execution",
+  "source": "source.vive",
+  "provider": "core/std/owned_vector.vive",
+  "declaration_reason": "Code is the same exact singleton0 contract for acquisition, push/pop, enclosing Result and both terminal error arms; do not substitute distinct nominal Done as finalizer error.",
+  "entry_layouts": {
+    "keep": {
+      "parameters": [
+        [
+          "n",
+          0,
+          1
+        ],
+        [
+          "force",
+          1,
+          1
+        ],
+        [
+          "flow",
+          2,
+          1
+        ]
+      ],
+      "input_words": 3,
+      "result_words": 2,
+      "logical_parameters": [
+        [
+          "n",
+          "Wide"
+        ],
+        [
+          "force",
+          "Bool"
+        ],
+        [
+          "flow",
+          "Flow"
+        ]
+      ],
+      "logical_result": "Result[Wide,Code]",
+      "physical_result": [
+        "tag:0=Ok,1=Err",
+        "active scalar payload"
+      ]
+    },
+    "replace": {
+      "parameters": [
+        [
+          "n",
+          0,
+          1
+        ],
+        [
+          "force",
+          1,
+          1
+        ],
+        [
+          "flow",
+          2,
+          1
+        ]
+      ],
+      "input_words": 3,
+      "result_words": 2,
+      "logical_parameters": [
+        [
+          "n",
+          "Wide"
+        ],
+        [
+          "force",
+          "Bool"
+        ],
+        [
+          "flow",
+          "Flow"
+        ]
+      ],
+      "logical_result": "Result[Wide,Code]",
+      "physical_result": [
+        "tag:0=Ok,1=Err",
+        "active scalar payload"
+      ]
+    }
+  },
+  "domains": {
+    "Wide": [
+      0,
+      63
+    ],
+    "Item": [
+      0,
+      17
+    ],
+    "Length": [
+      0,
+      17
+    ],
+    "Small": [
+      0,
+      3
+    ],
+    "Flow": [
+      0,
+      1
+    ],
+    "Done": [
+      0,
+      0
+    ],
+    "Code": [
+      0,
+      0
+    ]
+  },
+  "records": {
+    "Pair": [
+      [
+        "left",
+        "Item"
+      ],
+      [
+        "ready",
+        "Bool"
+      ]
+    ],
+    "State": [
+      [
+        "pair",
+        "Pair"
+      ],
+      [
+        "stamp",
+        "Wide"
+      ]
+    ]
+  },
+  "cases": [
+    {
+      "id": "keep-pop-writes-only-on-success",
+      "entry": "keep",
+      "physical_inputs": [
+        7,
+        0,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "native_ok": true,
+        "physical_words": [
+          0,
+          7
+        ],
+        "pointer_words": [
+          0,
+          7
+        ],
+        "value_root_words": [
+          0,
+          7
+        ],
+        "reference_elements_held": 0
+      },
+      "manual": "push7 once; read pops7 once; state.left becomes7; saved.left remains0; explicit release; Ok7. Snapshot contamination would publish Ok14."
+    },
+    {
+      "id": "replace-record-pop-preserves-snapshot",
+      "entry": "replace",
+      "physical_inputs": [
+        7,
+        0,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "native_ok": true,
+        "physical_words": [
+          0,
+          7
+        ],
+        "pointer_words": [
+          0,
+          7
+        ],
+        "value_root_words": [
+          0,
+          7
+        ],
+        "reference_elements_held": 0
+      },
+      "manual": "push7 once; read_pair pops7 once and returns Pair7,true; stage/write entire pair; saved.pair.left remains0 and stamp2 untouched; 7+0+2-2=7; explicit release."
+    },
+    {
+      "id": "keep-err0-cleans-held-element",
+      "entry": "keep",
+      "physical_inputs": [
+        7,
+        1,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "native_ok": true,
+        "physical_words": [
+          1,
+          0
+        ],
+        "pointer_words": [
+          1,
+          0
+        ],
+        "value_root_words": [
+          1,
+          0
+        ],
+        "reference_elements_held": 0
+      },
+      "manual": "push7; force returns Err0 without popping; skip field write and success suffix; scope cleanup drops held7 and propagates Err0. Outer native success remains true."
+    },
+    {
+      "id": "replace-err0-cleans-held-element",
+      "entry": "replace",
+      "physical_inputs": [
+        7,
+        1,
+        0
+      ],
+      "expected": {
+        "status": "returned",
+        "native_ok": true,
+        "physical_words": [
+          1,
+          0
+        ],
+        "pointer_words": [
+          1,
+          0
+        ],
+        "value_root_words": [
+          1,
+          0
+        ],
+        "reference_elements_held": 0
+      },
+      "manual": "push7; read_pair propagates forced Err0 retaining owner and element; cleanup drop succeeds, so replace preserves primary Err0; outer native true."
+    },
+    {
+      "id": "before-push-domain-trap-cleans-empty-owner",
+      "entry": "keep",
+      "physical_inputs": [
+        18,
+        0,
+        0
+      ],
+      "expected": {
+        "status": "trap",
+        "native_ok": false,
+        "physical_words": [],
+        "pointer_words": [
+          987654321,
+          987654322
+        ],
+        "value_root_words": [
+          0,
+          0
+        ],
+        "reference_elements_held": 0
+      },
+      "manual": "Acquire empty vector; Item18 fails0..17 before push; ordinary trap cleanup drops exact owner; native false preserves both distinct sentinels / value payload zeros."
+    },
+    {
+      "id": "after-push-domain-trap-cleans-held-element",
+      "entry": "replace",
+      "physical_inputs": [
+        7,
+        0,
+        1
+      ],
+      "expected": {
+        "status": "trap",
+        "native_ok": false,
+        "physical_words": [],
+        "pointer_words": [
+          987654321,
+          987654322
+        ],
+        "value_root_words": [
+          0,
+          0
+        ],
+        "reference_elements_held": 0
+      },
+      "manual": "push7 succeeds; Small7 fails0..3 before read_pair; ordinary trap cleanup drops vector with held7, independently of keep/replace Result-error rules."
+    }
+  ],
+  "failure_publication": {
+    "pointer_words": [
+      987654321,
+      987654322
+    ],
+    "value_root_words": [
+      0,
+      0
+    ]
+  },
+  "static_controls": [
+    {
+      "id": "scalar-field-wrong-bool-type",
+      "construction": "replace-exactly-once",
+      "old": "state.left = read(owner,force)?;",
+      "new": "state.ready = read(owner,force)?;",
+      "expected_code": "S_TYPE",
+      "reason": "Result success Item is not Bool; propagation does not relax selected field type."
+    },
+    {
+      "id": "record-field-wrong-scalar-type",
+      "construction": "replace-exactly-once",
+      "old": "state.pair = read_pair(owner,force)?;",
+      "new": "state.pair = read(owner,force)?;",
+      "expected_code": "S_TYPE",
+      "reason": "Record Pair field requires exact record success payload, not same-width or scalar approximation."
+    },
+    {
+      "id": "nested-propagation-stays-excluded",
+      "construction": "replace-exactly-once",
+      "old": "state.left = read(owner,force)?;",
+      "new": "state.left = Item(read(owner,force)?);",
+      "expected_code": "S_SCOPE",
+      "reason": "Only complete statement RHS propagation is proposed; nested conversion does not qualify."
+    }
+  ],
+  "admitted_fault": {
+    "id": "duplicate-pop-before-field-rhs",
+    "old": "state.left = read(owner,force)?;",
+    "new": "ignored := read(owner,false)?;\n    state.left = read(owner,force)?;",
+    "case_id": "keep-pop-writes-only-on-success",
+    "unchanged_expected_words": [
+      0,
+      7
+    ],
+    "manual_mutant_words": [
+      1,
+      0
+    ],
+    "manual": "First read pops sole7; second read empty returns Err0; cleanup drops empty vector; same API, native outertrue; unchanged Ok7 oracle must reject Err0.",
+    "requirements": [
+      "Source and actual Core admission",
+      "equal public API",
+      "unchanged frozen oracle"
+    ]
+  },
+  "classification": {
+    "new_histories": 6,
+    "static_controls": 3,
+    "admitted_faults": 1,
+    "reused_background": "Existing vector resource/provider and #428 copied field machinery; these six scope composition histories are new, not six new provider semantics."
+  },
+  "limits": [
+    "Only complete postfix? scalar/record fields under normal using keep/replace; no owning fields/field loans/publicfacts/pending/views/host/operation grant",
+    "Vector finalizer success only: no claim to distinguish keep versus replace when finalizer itself errors",
+    "Allocation attempts unclaimed; expected Reference heap element count0 checked separately from status",
+    "Native scalar outcome observer has no allocator/free counters; no native cleanup-count proof",
+    "No edit to immutable #428 scope actor and no assumption it becomes admitted",
+    "No standalone compound JSON input/output grant"
+  ],
+  "qualification_forecast": {
+    "reference": 12,
+    "pointer_native": 24,
+    "value_native": 24,
+    "calls": [
+      "inline",
+      "shared"
+    ],
+    "native_optimization": [
+      "O0",
+      "O2"
+    ],
+    "status": "unrun"
+  }
+}

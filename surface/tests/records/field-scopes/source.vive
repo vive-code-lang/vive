@@ -1,0 +1,49 @@
+module scoped_field_replace;
+domain Wide = 0..63;
+domain Item = 0..17;
+domain Length = 0..17;
+domain Small = 0..3;
+domain Flow = 0..1;
+domain Done = 0..0;
+domain Code = 0..0;
+record Pair { left:Item; ready:Bool; }
+record State { pair:Pair; stamp:Wide; }
+resource Numbers using discard;
+acquire(cap:Length)->Result[Numbers,Code] = vector_init[word];
+push(edit owner:Numbers,item:Item)->Result[Done,Code] = vector_push[word];
+pop(edit owner:Numbers)->Result[Item,Code] = vector_pop[word];
+release(take owner:Numbers)->Result[Done,Code] = vector_drop[word];
+discard(take owner:Numbers)->Result[Done,Code] = vector_drop[word];
+
+read(edit owner:Numbers,force:Bool)->Result[Item,Code] {
+    if force { return Err(0); }
+    return pop(owner);
+}
+read_pair(edit owner:Numbers,force:Bool)->Result[Pair,Code] {
+    match read(owner,force) {
+        Ok(value) => { return Ok(Pair(value,true)); }
+        Err(code) => { return Err(code); }
+    }
+}
+
+pub keep(n:Wide,force:Bool,flow:Flow)->Result[Wide,Code] {
+    state := Pair(0,false);
+    saved := state;
+    using keep owner := acquire(0);
+    pushed := push(owner,Item(n))?;
+    if flow == 1 { checked := Small(Item(n)); }
+    state.left = read(owner,force)?;
+    closed := release(owner)?;
+    return Ok(Wide(state.left)+Wide(saved.left));
+}
+
+pub replace(n:Wide,force:Bool,flow:Flow)->Result[Wide,Code] {
+    state := State(Pair(0,false),2);
+    saved := state;
+    using replace owner := acquire(0);
+    pushed := push(owner,Item(n))?;
+    if flow == 1 { checked := Small(Item(n)); }
+    state.pair = read_pair(owner,force)?;
+    closed := release(owner)?;
+    return Ok(Wide(state.pair.left)+Wide(saved.pair.left)+state.stamp-2);
+}
