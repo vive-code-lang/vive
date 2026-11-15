@@ -1732,12 +1732,17 @@ are unchanged. No implicit instance/request association follows from this type.
 
 The [independent Source candidate](../tests/records/owned-wrappers/source-candidate/README.md)
 freezes four behavior and six misuse forecasts at `41527984b` before connector
-implementation. Initial working-tree checks admit both Core products and pass
-eight Reference/sixteen pointer-native observations; this is development evidence,
-not fixed-revision qualification. Value-root, fault and full-flow qualification
-remain separate gates. Internal two-case representation and four-case consumed
-terminal controls retain their own histories and provenance. No native theorem,
-allocation/free count, minimum token gain or general resource support is implied.
+implementation. Fixed-revision qualification at `f4d13eec2` passes eight Reference,
+sixteen pointer-native and sixteen value-native observations through both normal
+CLI emitters at O0/O2. Six static actors reject; two admitted same-API metadata
+fault products fail unchanged oracles while preserving the unaffected zero case.
+Reference heap-empty, pointer sentinels and value-root zeros remain distinct.
+The fresh full Source suite passes 2,082 methods, exit 0; the earlier 2,081-method
+failure and optional-registry compatibility fix remain separately recorded.
+[Qualification](../tests/records/owned-wrappers/source-candidate/QUALIFIED.json).
+Internal representation/terminal cohorts keep their own histories. No native
+theorem, allocation/free count, minimum token gain or general resource support
+is implied.
 
 <a id="s-record-003"></a>
 **S-RECORD-003 - Irrefutable copyable record bindings.**

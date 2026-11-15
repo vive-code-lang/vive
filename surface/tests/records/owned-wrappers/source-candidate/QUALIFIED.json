@@ -1,0 +1,130 @@
+{
+  "schema": "surface-local-owned-products-qualified-1",
+  "issue": 431,
+  "rule": "S-RECORD-012",
+  "source_freeze": "41527984b",
+  "implementation": "7b902c263",
+  "compatibility_fix": "2c761a039",
+  "producing_revision": "f4d13eec2ba58fd82f6026ed610927340b6cf839",
+  "runner": "surface/tests/records/owned-wrappers/source-candidate/check.py",
+  "status": "passed-bounded-runtime-and-fresh-full-Source",
+  "runner_exit": 0,
+  "supervisor_exit": 0,
+  "commands": {
+    "total": 50,
+    "exit_0": 42,
+    "exit_1": 2,
+    "exit_2": 6
+  },
+  "originals": {
+    "histories": 4,
+    "Reference": 8,
+    "pointer_native": 16,
+    "value_native": 16,
+    "call_strategies": [
+      "inline",
+      "shared"
+    ],
+    "optimizations": [
+      "O0",
+      "O2"
+    ],
+    "Reference_heap_empty": true,
+    "trap_pointer_words": [
+      987654321,
+      987654322
+    ],
+    "trap_value_words": [
+      0,
+      0
+    ]
+  },
+  "static_actors": {
+    "count": 6,
+    "Source_CLI_exit": 2,
+    "codes": [
+      "S_RESOURCE",
+      "S_RESOURCE",
+      "S_RESOURCE",
+      "S_RESOURCE",
+      "S_VISIBILITY",
+      "S_RESOURCE"
+    ]
+  },
+  "informed_fault": {
+    "products": 2,
+    "Core_admitted": true,
+    "public_Core_API_unchanged": true,
+    "Reference": 8,
+    "pointer_native": 8,
+    "optimization": "O2",
+    "consumer_exit": 1,
+    "per_strategy_reference": [
+      {
+        "ok": false,
+        "words": [],
+        "elements_held": 0
+      },
+      {
+        "ok": false,
+        "words": [],
+        "elements_held": 0
+      },
+      {
+        "ok": true,
+        "words": [
+          0,
+          7
+        ],
+        "elements_held": 0
+      },
+      {
+        "ok": false,
+        "words": [],
+        "elements_held": 0
+      }
+    ],
+    "chronology": "postimplementation informed field-order translator control; unchanged four original oracles; unaffected zero row retained"
+  },
+  "guarded_inputs": 303,
+  "project_Lean_imports": 162,
+  "tools_and_inputs_stable": true,
+  "focused_Source": {
+    "revision": "7b902c263",
+    "normal_methods": 48,
+    "optimized_methods": 48,
+    "actual_exits": [
+      0,
+      0
+    ]
+  },
+  "full_Source": {
+    "first_revision": "7b902c263",
+    "methods": 2081,
+    "seconds": 311.91,
+    "actual_exit": 1,
+    "cause": "Three historical synthetic graphs lacked optional owned_records; six nested test errors",
+    "fix": "2c761a039",
+    "affected_followup": "20 methods normal/-O exit0, tool-reported separately",
+    "fresh_revision": "f4d13eec2",
+    "fresh_status": "passed",
+    "fresh_methods": 2082,
+    "fresh_seconds": 301.876,
+    "fresh_actual_exit": 0,
+    "log_note": "Fresh log prints a Git TimeoutExpired180s traceback before final OK; original bytes retained, cause not inferred"
+  },
+  "cleanup": {
+    "retired_ELF": 10,
+    "retired_allocated_bytes": 180224,
+    "owned_Rust_outputs": 0,
+    "shared_Core_cache": "retained for active integration"
+  },
+  "retention_summary": "docs/research/results/owned-wrapper-source-linux.json",
+  "retention_status": "preparing; original full failure and corrected followup remain separate",
+  "limits": [
+    "Four finite Source histories, not a general ownership/native theorem.",
+    "No wrapper parameters/results, public wrapper ABI, nested/resource metadata, using synthesis, loops, imported wrappers, host/view/pending operation profiles.",
+    "No runtime allocation/free counts, injected allocator refusal, exact logical-owner/request association or finalizer-error precedence guarantee.",
+    "No minimum whole-agent token/performance/size or full-language completion claim."
+  ]
+}

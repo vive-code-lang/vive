@@ -1255,9 +1255,10 @@ Surface S-RECORD-012 now uses existing private resource declarations, typed slot
 pack/unpack and ordinary consuming calls for bounded local one-owner products.
 Its generated finish delegates to the child's checked terminal. This adds no
 Core instruction, checker rule, host ABI or proof claim; Source metadata guards
-and exact binding custody remain Surface obligations. Both emitters' initial
-working-tree Core admission/execution checks are development evidence, with
-fixed-revision Source qualification still pending.
+and exact binding custody remain Surface obligations. The bounded normal-CLI
+qualification at `f4d13eec2` passes both emitters through Reference and pointer/
+value native roots, including separate admitted faults and static actors.
+These finite observations do not prove general native refinement.
 
 A record or variant can declare `derive copy forget`, or either use separately. The checker derives the requested permission from its fields or all case payloads. A generic declaration inherits conditions only on the parameters its representation uses. `dup dest src` requires copying. If `dest:T` and `src:ref<T>`, it copies the referenced value. Dotted operands follow the same type and visibility rules. Overwriting an occupied place, `clear`, and leaving a local in scope on an ordinary exit require permission to forget its contents. Explicit disposal, mandatory settlement and permission to cross a worker boundary have their own rules. A nominal wrapper around a word can grant the same uses as a word. A resource with the same bits still requires settlement.
 

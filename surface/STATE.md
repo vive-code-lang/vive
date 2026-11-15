@@ -6,54 +6,43 @@ Continue autonomously on `main`; no owner pause. Read root/Surface `AGENTS.md`,
 Conventional Commits and independent full-flow checks. See
 [checkpoint history](history/README.md) for retired chronology and exact Git pins.
 
-## Active work: private one-owner wrapper integration
+## Active work: qualify local one-owner Source products (#431)
 
-The original maintained internal Core replay is `9427a93fd`; the descriptor
-`fe2934bc1` and projection adapter `920955d2d` now compose. Reused replay
-`dc2ca1023` passes after the separately preserved pre-execution guard failure.
-Eleven focused descriptor/generator tests pass normal and optimized Python.
-The generator at `16c39a49d` emits private resource/make/unpack/finish helpers,
-using the child's checked terminal; it never substitutes generic wrapper drop.
-Frozen two-case controls are `1b3c7a9a0`. The maintained replay exits 0:
-two Reference and four native observations return 38/108; separate same-API
-metadata-swap controls return 65/72 and fail the unchanged oracle. One static
-wrapper-drop refusal is separate. All 17 command statuses match (15 zero/two one).
-Three owned executables were retired, recovering 49,152 allocated bytes.
-This is internal Core generation, not Source owner-field syntax or admission.
+Local constructor/unpack is qualified at `f4d13eec2`: four Source histories,
+eight Reference/sixteen pointer/sixteen value-native observations, six static
+actors and two separate admitted metadata-fault products. All50 expected statuses,
+runner/supervisor 0;303 inputs/162 imports/tools stable. Ten owned executables
+retired180,224 allocated bytes. [Qualification](tests/records/owned-wrappers/source-candidate/QUALIFIED.json).
+The first full2081/311.910s exits1 from three synthetic graphs missing the new
+optional registry; fix `2c761a039` preserves their old shape. A fresh full2082/
+301.876s passes at `f4d13eec2`, actual0/stable revision. Its Git timeout text remains
+in the saved log without an inferred cause. All guards/build holds are released.
 
-Core parser fix `181f3e9e3` routes private resource headers through the existing
-parser. Fresh incremental build exits 0; no checker, ABI or proof rule changed.
-All resources were already opaque outside their defining module. Preserve the
-original incorrect public-resource forecast and first regression failure; informed
-adoption `f09736669` passes ten expected statuses, harness 0. Do not describe the
-private prefix as introducing opacity. Paired D180/C191 write/check exit 0;
-reviewed source `16c39a49d`, 814 paths. Exact executable identities remain separate
-from the editorial review lock.
+Implementation `7b902c263` keeps metadata guards before owner commit, typed
+child→wrapper→child custody and exact delegated cleanup. Copyable records keep
+old snapshots. Independent Source packet `41527984b` remains byte-exact.
+Next: private consuming wrapper inputs with scalar/Result outputs, with fresh
+independent pre-entry/post-unpack cleanup cases. Wrapper returns, scopes, loops,
+nesting, public ABI and host/view/pending profiles remain later work under #431.
+Raw retention is being finalized; publish its verified summary and checkpoint.
 
-The four new conditional-terminal histories frozen at `ef5a21d84` now pass at
-`e2fc44a77`: four Reference/eight native observations at O0/O2; three admitted
-same-API faults fail unchanged oracles. All 30 expected command statuses and
-runner/supervisor exit 0; five executables retired, 81,920 allocated bytes.
-[Qualification](tests/owned-products/terminal-errors/QUALIFIED.json).
-Next integrate constructor transfer/destructive unpack with ordinary Source
-custody and both emitters; #431 tracks this still-unimplemented connector. Descriptor replay retention is a separate reused group; original
-Core/prototype evidence is verified in
-[the retained summary](../docs/research/results/owned-product-core-linux.json). Read
-[the SF-007 plan](design/owned-wrappers.md). Root owns integration; coordinate
-shared.py edits with Jeff. Existing scalar/record snapshots, terminal policies,
-public ABI and host/view/pending exclusions remain intact.
+Paired D181/C192 write/check exit 0; Core operations, ABI and source review
+`16c39a49d`/814 paths remain unchanged. The worker module was moved without source
+changes to `surface/compiler/owned_product_core.py` at `b5a8eb33b`.
 
-#429 is published and closed: six original histories, 12 Reference/24 pointer/
-24 value observations; three static refusals and one duplicate-pop fault across
-both emitters. All 65 expected statuses and runner/supervisor exit 0. Its verified
-87-member retention stays separate from #428's failed full checkpoint. The later
-full Source suite passed 2,057 methods in 336.849 seconds at `3f82b0fd6`, exit 0.
-[Qualification](tests/records/field-scopes/QUALIFIED.json). No whole-agent token,
-allocation/native-free count or finalizer-error precedence claim follows.
+Earlier internal representation gates remain distinct: the original two cases
+at `9427a93fd`, descriptor reuse at `dc2ca1023` and four new consumed-terminal cases
+at `e2fc44a77` all have verified private-release retention. The latter passes
+four Reference/eight native observations plus three separate same-API faults;
+30 expected statuses, runner/supervisor 0. Five owned ELF files retired, 81,920
+allocated bytes. No Source-wide resource, native theorem, free-count, whole-agent
+token or performance claim follows. #430's private-header parser fix is closed;
+all-resource opacity predates it. Preserve its first forecasts/failures.
 
-No active build/native guard. Atlas is at http://localhost:8791; 8787 belongs to
-another project. Active Core build cache is retained for imminent integration;
-no owned Rust outputs were created. Private configuration stays in `.local/`.
+Latest published checkpoint is `55943b26e`; subsequent commits are local pending
+Source qualification. No active Core build; its 2.0 GiB cache is retained for
+imminent integration. No owned Rust outputs were created. Atlas8791 currently serves D180; rebuild for D181 at the next docs checkpoint;
+8787 belongs to another project. Credentials/private coordination stay `.local/`.
 
 #425 producer-only entries are qualified at `c471d2e11`, implementation `7e48708dd`,
 independent packet `3980264dd`: eight histories,16 Reference/32 pointer/32 value

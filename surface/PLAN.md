@@ -70,14 +70,19 @@ are not established. The earlier2050Source diagnostic failures remain separate.
 
 ### Next S5 stage: private owned wrappers (SF-007)
 
-After the copied-field connector checkpoint, develop [one-owner wrappers](design/owned-wrappers.md)
-with copyable metadata, explicit consuming transfer, destructive unpack and a
-required terminal. Core already supplies pack/unpack/typed occupancy; Surface
-ownership classification and typed lowering remain real work. The internal
-Core generator at16c39a49d now has a maintained replay at9427a93fd: two original
-Reference/four native observations, a separate same-API metadata-order fault and
-a static implicit-drop refusal. This establishes a bounded representation path,
-not Source wrapper admission. No grammar/default is selected. Preserve all copied record behavior,
+The first [one-owner wrapper](design/owned-wrappers.md) Source slice is qualified
+at `f4d13eec2`: local private owner-first products, guarded constructor transfer,
+destructive unpack and delegated trap cleanup. Four independent Source histories
+pass eight Reference/sixteen pointer/sixteen value-native observations; six static
+actors and two admitted metadata-order fault products remain separate. The fresh
+full Source suite passes 2,082 methods, preserving the first failed checkpoint.
+[Qualification](tests/records/owned-wrappers/source-candidate/QUALIFIED.json).
+
+Next admit private consuming wrapper inputs through existing Source helpers,
+then separately consider wrapper returns, nested metadata and selected outcomes.
+The original internal two-case and four conditional-terminal gates remain
+prerequisites with distinct evidence. This development notation is not a
+production syntax/default freeze. Preserve all copied record behavior,
 public ABI and pending/host/view boundaries. Coordinate shared.py with Jeff before
 edits; expose any concrete Core host-layout blocker as a separate minimal issue.
 Freeze exact-instance/error/cleanup histories before production code, then qualify

@@ -7,9 +7,11 @@ first position plus bounded scalar metadata admits fresh local construction and
 destructive tuple unpack. Metadata guards precede owner commitment; exact live
 custody moves child→wrapper→child, with delegated terminal cleanup on traps.
 Six frozen misuse forecasts and existing scalar/outcome ABI stay distinct.
-Source and both Core products pass initial development checks; eight Reference/
-sixteen pointer-native observations are working-tree evidence. Fixed-revision,
-value-root, fault and normal-tool qualifications remain pending.
+Fixed-revision normal-CLI qualification at f4d13eec2 passes eight Reference,
+sixteen pointer/sixteen value-native observations, six static refusals and two
+separate admitted metadata-fault products. The later full Source suite passes
+2,082 methods/301.876s, exit0. Preserve the earlier2,081/311.910s exit1 and its
+optional-registry compatibility fix; no failed receipt is relabeled.
 
 Core's existing private resources, pack/unpack and consuming calls suffice; no
 Core instruction/checker/ABI/source change is made. The companion reference and

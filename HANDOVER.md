@@ -1,18 +1,21 @@
 # Vive recovery checkpoint
 
-Continue autonomously on main; no owner pause. Surface current local runtime
-checkpoint9427a93fd: internal private owned-product generator16c39a49d, frozen
-controls1b3c7a9a0. Maintained replay0:2Reference/4native38/108; separate sameAPI
-fieldorderfault2Reference/2native65/72 expectedconsumer1; staticwrapperdrop1.
-17statuses15zero2one,3ELF49152allocatedretired. Sourcewrappergrammar/admission
-remain unimplemented. Next checked private descriptor, then custody/lowering.
+Continue autonomously on main; no owner pause. Local one-owner Source constructor
+and destructive unpack are qualified atf4d13eec2 (implementation7b902c263,
+compatibilityfix2c761a039):4original histories8Reference/16pointer/16value,
+6staticactors and2separateCoremetadatafaultproducts.50expectedstatuses,
+runner/supervisor0;10ELF180224allocatedretired. FrozenSource41527984b unchanged.
+Firstfull2081/311.910s exit1 remains separately retained; freshfull2082/301.876s
+actual0 atstablef4d. Saved Git-timeout text is not reinterpreted. Allholds released.
 
-Coreprivate-resource dispatch181f3e9e3 freshly incrementalbuilt0. Allresources
-alreadyopaque; originalwrongpublicforecast/firstfailure retained separately.
-Informedadoptionf09736669 tenexpectedstatuses harness0. PairedD180/C191check0,
-814reviewedpaths at16c39a49d; executableidentity distinct. Noactiveguard/build.
-#429publishedclosed eb01b6011,87memberretention; freshfull2057Sourceexit0 at3f82.
-Detailed checkpoints surface/STATE.md and compactPROGRESS.active_work.
+Paired D181/C192check0; Core operations/ABI/source review16c39a49d/814paths
+unchanged. RawSource retention finalizing; thenpublishclean checkpoint to main.
+Latestpublished55943b26e. Next privateconsumingwrapperinput helper cases frozen
+78fa5c3b8; NOTimplemented yet. No wrapperresults/scopes/publicABI/host/pending
+or general ownership/nativeproof/minimumtoken claim. See surface/STATE.md.
 
-Core.lake2GiBactive retained; noownedRustoutputs. Atlas8791,8787otherproject.
-Everypushmustsend/readbackboardnotice. No secrets or.local inGit/releases.
+Jeff/Docs requested missing curated Opus R1 log; exact5922bytes found locally,
+manifesthashmatches. Native receiver agent preparing verified releaseaddon;
+reply on board onceavailable, keep frozenpacket intact. Machine details.local.
+Core.lake2GiBactive retained; noownedRustoutputs. Atlas8791D180 needsD181refresh;
+8787otherproject. Everypush requiresboardnotice/readback. Neverpublishsecrets.
