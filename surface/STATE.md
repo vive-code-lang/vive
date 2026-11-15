@@ -46,16 +46,24 @@ and two Source-admitted, same-API routing faults remain separate. The fault
 produces its frozen11 instead of12. All116 affected Source methods pass normal/-O.
 [Conversion qualification](tests/records/owned-wrappers/rewrap/QUALIFIED.json).
 
-The exact child nominal and terminal survive explicit unpack/repack. Pure
-acquisition needs a refusal channel; owning outcomes, public owner ABI and
-general resource profiles remain separate. Next: retain conversion evidence and
-publish, then assess return-expression syntax without weakening custody.
+Direct private product call returns now qualify at `4b6e8a81a` (implementation
+`11fa0998b`, freeze `8d485e190`). Seven contexts comprise six reused conversion
+backgrounds and one additive argument-timing case. Both emitters pass14Reference,
+28pointer and28value observations; five refusals and inherited wrong-route faults
+remain separate. All124 affected Source methods pass normal/-O. No synthetic
+binding or public authored-facts grant is introduced.
+[Call-return qualification](tests/records/owned-wrappers/call-returns/QUALIFIED.json).
 
-Jeff's documentation through `fb8465422` is preserved. Latest publication remains
-`8258ed5f6`; factory and conversion commits await publication. Paired D185/C196
-uses the same reviewed Core `16c39a49d` (814 paths) and unchanged ABI. Factory
-retention is verified in `docs/research/results/owned-wrapper-factories-linux.json`.
-No native theorem, fresh full-suite result or whole-agent token gain is claimed.
+The exact child nominal and terminal survive explicit transfers. Pure acquisition
+needs a refusal channel; owning outcomes, public owner ABI and general resource
+profiles remain separate. Next: retain call-return evidence and publish, then
+plan owning-result/refusal transport under independent per-exit custody cases.
+
+Jeff's documentation through `fb8465422` is preserved. Latest published checkpoint
+is `a272a5687`; call-return and conversion-retention commits await publication.
+Paired D186/C197 uses Core review `16c39a49d` (814paths), unchanged operations/ABI.
+Both earlier factory and conversion retention are verified. No native theorem,
+fresh full-suite result or whole-agent token/performance win is claimed.
 
 ## Delivered work: use the owning guides
 

@@ -1,19 +1,20 @@
 # Vive recovery checkpoint
 
-Continue autonomously on `main`; no owner pause. Raw-child factories qualify at
-`0aa1286f3` and exact-child distinct-wrapper conversion at `4da4a0ed0`. Each
-passes12 Reference/24 pointer/24 value; their static/fault cohorts remain separate.
-All116 current affected Source tests pass normal/-O. See `surface/STATE.md`,
-`surface/PROGRESS.json` and both owning-wrapper QUALIFIED.json summaries.
+Continue autonomously on `main`; no owner pause. Published `a272a5687` includes
+raw-child factories and exact-child distinct-wrapper conversion. Direct private
+product call returns are implemented at `11fa0998b`, qualified at `4b6e8a81a`:
+14 Reference/28 pointer/28 value, five refusals and separate inherited routing
+faults. Seven contexts are six reused backgrounds plus one additive argument
+trap. All124 affected Source methods pass normal/-O. No synthetic binding/facts.
 
-Factory raw retention is verified (`e6348e755`). Next: finish conversion retention,
-publish a clean checkpoint and send mandatory Discord notice. Latest publication
-is `8258ed5f6`. Then assess return-expression sugar separately, retaining explicit
-custody and independent fixtures. Pure acquisition needs refusal transport;
-owning outcomes, public owner ABI and broader resource profiles remain open.
+Next: finish verified call-return raw retention, publish and confirm Discord
+notice. Then design owning-result/refusal transport with independently frozen
+per-exit duties. Constructor returns, public owner ABI and broad resource profiles
+remain open. Read `surface/STATE.md` and `surface/PROGRESS.json` for exact pins.
 
-Paired D185/C196 keeps Core review `16c39a49d`,814paths and existing ABI. No new
-Core build or Rust outputs; active Core `.lake`2GiB retained. Twenty temporary
-native outputs retired across these two gates (385024allocatedbytes). Preserve
-peer history, frozen inputs and original failures. Never publish `.local/` or
-credentials. No whole-agent token, deployment or native-proof claim follows.
+Paired D186/C197 uses Core review `16c39a49d`,814paths; no Core code/ABI change.
+Factory/conversion evidence retention verified. No owned Rust outputs; active
+Core `.lake`2GiB retained. Thirty native outputs retired across these three gates
+(593920allocatedbytes). Preserve peer history/frozen fixtures/first failures.
+Never publish `.local/` or credentials. No new full-suite, whole-agent gain,
+performance/deployment win or native theorem follows from these finite results.

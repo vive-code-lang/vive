@@ -1841,8 +1841,11 @@ remain unchanged. This construct grants no public authored-origin facts; context
 profiles which do not understand its checked statement MUST remain unavailable.
 The [frozen packet](../tests/records/owned-wrappers/call-returns/README.md) retains
 six reused composition backgrounds plus a seventh argument-timing context, five
-static forecasts and an inherited wrong-route fault. Runtime qualification remains
-pending; no performance gain or native theorem is established by the spelling.
+static forecasts and an inherited wrong-route fault. The
+[qualification](../tests/records/owned-wrappers/call-returns/QUALIFIED.json) at
+`4b6e8a81a` passes both CLI emitters, fourteen Reference and twenty-eight native
+observations per carrier at O0/O2. All124 affected Source methods pass normal/-O.
+No performance gain or native theorem is established by these finite results.
 
 <a id="s-record-003"></a>
 **S-RECORD-003 - Irrefutable copyable record bindings.**

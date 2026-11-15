@@ -1,0 +1,83 @@
+{
+  "schema": "surface-owned-wrapper-call-returns-qualified-1",
+  "issue": 431,
+  "rule": "S-RECORD-017",
+  "freeze": "8d485e190",
+  "implementation": "11fa0998b",
+  "producing_revision": "4b6e8a81aba9a602218ae85fc2932c8bf49fc0f3",
+  "status": "passed-bounded-normal-CLI-runtime",
+  "runner": "surface/tests/records/owned-wrappers/call-returns/check.py",
+  "runner_exit": 0,
+  "supervisor_exit": 0,
+  "commands": {
+    "total": 55,
+    "by_exit": {
+      "0": 48,
+      "2": 5,
+      "1": 2
+    }
+  },
+  "cohorts": {
+    "frozen_client_contexts": 7,
+    "reused_background_contexts": 6,
+    "additive_argument_timing_contexts": 1,
+    "reference": 14,
+    "pointer": 28,
+    "value_root": 28,
+    "static_actors": 5,
+    "informed_fault_reference": 14,
+    "informed_fault_pointer": 14,
+    "classification": "Seven direct-call-return contexts: six reused rewrap backgrounds plus one additive argument timing context; existing numeric/provider semantics reused",
+    "Reference_elements_held": 0
+  },
+  "Source_checks": {
+    "methods_per_mode": 124,
+    "normal_exit": 0,
+    "optimized_exit": 0,
+    "revision": "4b6e8a81aba9a602218ae85fc2932c8bf49fc0f3",
+    "agent_methods_per_mode": 89,
+    "agent_exits": [
+      0,
+      0
+    ],
+    "scope": "Affected synthetic-provider Source controls"
+  },
+  "informed_fault": {
+    "Source_and_Core_admitted": true,
+    "public_Source_and_Core_APIs_unchanged": true,
+    "unchanged_expected": [
+      0,
+      12
+    ],
+    "frozen_mutant_expected": [
+      0,
+      11
+    ],
+    "observed": [
+      0,
+      11
+    ],
+    "products": 2,
+    "Reference": 14,
+    "pointer_native": 14,
+    "consumer_exit": 1,
+    "classification": "Inherited routing fault under new call-return composition; not additional independent histories"
+  },
+  "origin_profile": "No synthetic local/binding; relay nodes remain unsupported-statement for authored sites, complete provider-backed authored index refuses profile. No facts/edit grant.",
+  "guarded_inputs": 303,
+  "project_Lean_imports": 162,
+  "tools_and_inputs_stable": true,
+  "cleanup": {
+    "ELF": 10,
+    "retired_allocated_bytes": 208896,
+    "owned_Rust_outputs": 0
+  },
+  "retention_summary": "docs/research/results/owned-wrapper-call-returns-linux.json",
+  "retention_status": "pending verified private release",
+  "limits": [
+    "Complete private Source-body call RHS with exact product nominal only; distinct typed output, ordered arguments, remaining duties settled.",
+    "Constructor return, nested owned arguments, implicit assignment moves, owning outcomes, public owner ABI and broad resource families remain excluded.",
+    "No native allocation/free count, exact instance-ID/event trace, tail-call optimization, whole-agent cost/size win or native theorem.",
+    "No fresh full-suite beyond earlier2082 atf4d; targeted124 and finite native cohorts are distinct."
+  ]
+}

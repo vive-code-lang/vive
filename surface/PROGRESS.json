@@ -724,9 +724,10 @@
     "owned_product_call_returns": {
       "issue": 431,
       "freeze": "8d485e190",
-      "status": "Source implementation passes124 affected methods normal/-O; fixed runtime gate next",
+      "status": "qualified4b6e8a81a:14Reference/28pointer/28value;124Source normal/-O0;55expectedstatuses runner/supervisor0",
       "rule": "S-RECORD-017",
-      "next": "Commit bounded checker/custody/lowering and tests, then fixed normal-CLI/Core/Reference/native gate."
+      "next": "Verify raw retention, publish; plan owning-result/refusal transport as a separate contract.",
+      "qualification": "surface/tests/records/owned-wrappers/call-returns/QUALIFIED.json"
     }
   },
   "history": {

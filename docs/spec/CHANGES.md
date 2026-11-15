@@ -7,7 +7,10 @@ return operand. Existing call typing/evaluation/consumption and distinct vacant
 outputs carry the duty directly; no synthetic Source local or general expression
 move is introduced. Constructor returns remain excluded. Six reused contexts
 and one additive argument-timing context are frozen at8d485e190 before code.
-No Core code/ABI/source-lock change; runtime qualification remains pending.
+Fixed qualification at `4b6e8a81a` passes14Reference/28pointer/28value, five
+static actors and two separately admitted Source routing faults (frozen11 vs12).
+All124 affected Source methods pass normal/-O;55expectedstatuses and
+runner/supervisor0. No Core code/ABI/source-lock or origin-facts grant.
 
 
 ## Draft185, contract196 — exact-child private product conversion
