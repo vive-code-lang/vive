@@ -64,7 +64,7 @@ def check_ownership(checked, *, failure_site=None, entry_observer=None, single_o
         fail('S_RESOURCE', message, node.token)
 
     def owner_duties(kind):
-        if kind in checked.resources or kind in checked.owned_records:
+        if kind in checked.resources or kind in getattr(checked, 'owned_records', {}):
             return 1
         if isinstance(kind, OutcomeType):
             # One alternative is selected, but it may carry several owners.

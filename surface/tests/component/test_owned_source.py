@@ -70,6 +70,13 @@ class OwnedSource(unittest.TestCase):
                 with self.assertRaises(Diagnostic):
                     self.checked(source, direct=True)
 
+    def test_metadata_helper_cannot_consume_constructor_owner(self):
+        source = self.source.replace('Bundle(owner,Meta(n),flag)', 'Bundle(owner,eat(owner),flag)')
+        source += '\neat(take child:Numbers)->Meta { closed := release(child); return 0; }\n'
+        with self.assertRaises(Diagnostic) as caught:
+            self.checked(source)
+        self.assertEqual(caught.exception.code, 'S_RESOURCE')
+
     def test_finalizer_named_keep_is_not_a_scope_marker(self):
         source = self.source.replace('using discard;', 'using keep;').replace('discard(take', 'keep(take')
         self.assertTrue(self.checked(source)._ownership_validated)
