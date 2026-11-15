@@ -174,17 +174,111 @@ end
     print('Record leaves, visible writes on refusal, and returned-loan origins passed.')
 
 
+def shared_nominal(tmp):
+    library, caller = tmp/'nominals', tmp/'nominal-client'
+    library.mkdir()
+    caller.mkdir()
+    (library/'types.vive').write_text('module ids; pub domain Id=0..5;')
+    (library/'api.vive').write_text(
+        'module identity; import ids as local; pub identity(x:local.Id)->local.Id;')
+    (library/'body.vive').write_text('implements identity in x out?\n  set out x\n  return ok\nend')
+    (library/'vive.toml').write_text('[package]\nname="identity"\nversion="1"\n'
+        +module('ids',interface='types.vive')+module('identity',interface='api.vive',core=['body.vive']))
+    (caller/'client.vive').write_text('module client; import ids as source; import identity as api; '
+        'pub use(x:source.Id)->source.Id { return api.identity(x); }')
+    base='[package]\nname="client"\nversion="1"\n'+module('client',surface=['client.vive'])
+    base+='[exports]\n"client.use"="vive_identity"\n[dependencies]\nidentity='
+    cache=tmp/'nominal-cache'
+    archive=tmp/'identity.vpkg'
+    command('pack',library,cache,'-o',archive)
+    for label,dep in [('source','{path="../nominals"}'),('object','{artifact="../identity.vpkg"}')]:
+        (caller/'vive.toml').write_text(base+dep+'\n')
+        out=caller/(label+'.so')
+        command('build',caller,cache,'-o',out)
+        use=ctypes.CDLL(str(out)).vive_identity
+        use.argtypes=[WORD,ctypes.POINTER(WORD)]; use.restype=ctypes.c_bool
+        answer=WORD(99)
+        assert use(4,ctypes.byref(answer)) and answer.value==4
+    print('Aliased nominal types agree across a source and an object-only package.')
+
+
+def task_exits(tmp):
+    pkg=tmp/'tasks'
+    pkg.mkdir()
+    source=(ROOT/'surface/tests/concurrency/scalar-pair/source.vive').read_text()
+    source=source.replace('module scalar_pair_candidate;','module tasks;').replace(
+        'left(n:Wide,seed:Wide)->Wide { return Wide(Small(n))+seed; }',
+        '''implements classify(n) { if n == 0 { return Low(n); } return High(n); }
+left(n:Wide,seed:Wide)->Wide {
+    match classify(n) { Low(v)=>{return v+seed;} High(v)=>{return v+seed+1;} }
+}''')
+    (pkg/'tasks.vive').write_text(source)
+    (pkg/'api.vive').write_text('module tasks; sum Class { Low(Wide), High(Wide) } '
+        'classify(n:Wide)->Class exits ok(v)=Low(v),err(w)=High(w);')
+    (pkg/'vive.toml').write_text('[package]\nname="tasks"\nversion="1"\n'
+        +module('tasks',interface='api.vive',surface=['tasks.vive'])+'[exports]\n"tasks.run"="vive_tasks"\n')
+    cache=tmp/'task-cache'
+    out=pkg/'tasks.so'
+    command('build',pkg,cache,'-o',out)
+    run=ctypes.CDLL(str(out)).vive_tasks
+    for args,words in [([0,2,1],[0,5]),([2,0,1],[0,6])]:
+        observe(pkg,cache,run,'tasks.run',args,words,words)
+    (pkg/'tasks.vive').write_text(source.replace('return High(n);','return High(n+1);'))
+    command('check',pkg,cache,error='can trap')
+    print('A generated task worker takes both shared exits; a reachable third outcome is refused.')
+
+
+def copy_core_sources(source, dest):
+    if dest.exists():
+        return
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy(source,dest)
+    for dep in re.findall(r'^import (\S+\.vive)$',dest.read_text(),re.M):
+        copy_core_sources(source.parent/dep,dest.parent/dep)
+
+
+def utf8(tmp):
+    pkg=tmp/'utf8'
+    copy_core_sources(ROOT/'core/std/utf8.vive',pkg/'std/utf8.vive')
+    (pkg/'api.vive').write_text('module text; domain Word=0..18446744073709551615; '
+        'sum Scan { Ok(Word), Err(Word,Word) } '
+        'scan(view src:Bytes)->Scan exits ok(valid)=Ok(valid),err(valid,error)=Err(valid,error); '
+        'pub valid(view input:Bytes)->Bool;')
+    (pkg/'scan.vive').write_text('implements scan in src valid? error?\n'
+        '  call utf8_validate src valid error -> yes no\nyes:\n  return ok\nno:\n  return err\nend')
+    (pkg/'policy.vive').write_text('module text; implements valid(input) { '
+        'match scan(input) { Ok(_) => { return true; } Err(_,_) => { return false; } } }')
+    (pkg/'policy-core.vive').write_text('implements valid in input answer?\n  locals size?:word error?:word\n'
+        '  call scan input size error -> yes no\nyes:\n  set answer 1\n  return ok\nno:\n  set answer 0\n  return ok\nend')
+    (pkg/'client.vive').write_text('proc accept in input:bytes answer?:word ok = answer err =\n'
+        '  call text.valid input answer ?\n  return ok\nend')
+    cases=[(b'',1),('Aé'.encode(),1),(b'\xc3(',0),(b'a'*31+b'\xf0\x9f\xa6\x86',1),
+           (b'a'*31+b'\xf0\x9f\xa6',0)]
+    cache=tmp/'utf8-cache'
+    for arm in ('surface','core'):
+        cores=['scan.vive','client.vive']
+        if arm=='core':
+            cores.append('policy-core.vive')
+        (pkg/'vive.toml').write_text('[package]\nname="utf8"\nversion="1"\nsources=["std/utf8.vive"]\n'
+            +module('text',interface='api.vive',core=cores,surface=['policy.vive'] if arm=='surface' else [])
+            +'[exports]\n"text.accept"="vive_accept_utf8"\n')
+        out=pkg/(arm+'.so')
+        command('build',pkg,cache,'-o',out)
+        accept=ctypes.CDLL(str(out)).vive_accept_utf8
+        accept.argtypes=[ctypes.c_void_p,ctypes.c_size_t,ctypes.POINTER(WORD)]
+        accept.restype=ctypes.c_bool
+        for data,expected in cases:
+            result=WORD(99)
+            assert accept(data,len(data),ctypes.byref(result)) and result.value==expected
+            obs=command('run',pkg,cache,'--entry','text.accept','--inputs','hex:'+data.hex())
+            assert obs==dict(status='ok',result=expected),obs
+    print('UTF-8 stdlib validator: both policy languages return the expected answer on five inputs.')
+
+
 def history(tmp):
     fixture=ROOT/'surface/tests/algorithms/one-head-history'
-    vector=tmp/'vector';vector.mkdir()
-    def copy(path):
-        dest=vector/path.name
-        if dest.exists():
-            return
-        shutil.copy(path,dest)
-        for dep in re.findall(r'^import (\S+\.vive)$',dest.read_text(),re.M):
-            copy(path.parent/dep)
-    copy(ROOT/'core/std/owned_vector.vive')
+    vector=tmp/'vector'
+    copy_core_sources(ROOT/'core/std/owned_vector.vive',vector/'owned_vector.vive')
     (vector/'vive.toml').write_text('[package]\nname="vector"\nversion="1"\nsources=["owned_vector.vive"]\n')
     p=tmp/'history';p.mkdir()
     shutil.copy(fixture/'source.vive',p/'source.vive')
@@ -204,5 +298,5 @@ def history(tmp):
 
 if __name__=='__main__':
     with tempfile.TemporaryDirectory(prefix='vive-mixed-oracle-') as directory:
-        for run in (independent,effects,places,history):
+        for run in (independent,effects,places,shared_nominal,task_exits,utf8,history):
             run(Path(directory))

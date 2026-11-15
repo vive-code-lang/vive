@@ -1,5 +1,6 @@
 """Type-check Surface package definitions and emit native Core calls at shared signatures."""
 from dataclasses import replace
+from functools import partial
 
 from . import owned_values
 from .byte_adapters import ByteAdapters
@@ -7,6 +8,7 @@ from .checking import Checked
 from .model import HostType, RecordType, ResultType, SumType, Token, fail
 from .package_contracts import type_from
 from .parser import Parser
+from .pattern_bindings import nodes
 from .profiles import DEFAULT_SOURCE_PROFILE
 from .readonly_views import SpanWindow
 from .scalar_task_values import TaskWorkers
@@ -34,30 +36,46 @@ class Declarations:
         self.imports = p.imports
         self.package_calls = {}
         tok = lambda text: Token(text, 1, 1, path)
-        for fn in self.functions.values():
-            fn.params = [(n, replace(t,text=str(fn.annotations[n.text])) if t is not None else None)
-                         for n,t in fn.params]
+        seen = set()
+
+        def identify(module, spelling):
+            if isinstance(spelling, ResultType):
+                return ResultType(identify(module, spelling.ok), identify(module, spelling.err))
+            if not isinstance(spelling, str) or spelling in ('Bool', 'Bytes', 'Words'):
+                return spelling
+            owner, name = module.resolve_type(spelling)
+            # An import alias belongs to its source file. The type belongs to
+            # its declaration even when it arrives through another signature.
+            key = name if owner is contract else f'{owner.package}/{owner.name}.{name}'
+            if key in seen:
+                return key
+            seen.add(key)
+            self.declaration_tokens.setdefault(key, tok(key))
+            if name in owner.public_types:
+                self.public.add(key)
+            kind, data = owner.types[name]
+            if kind == 'domain':
+                self.domains[key] = tuple(data)
+            elif kind == 'record':
+                self.records[key] = RecordType(key, tuple(
+                    (field, identify(owner, type_from(t))) for field, t in data))
+            elif kind == 'sum':
+                self.sums[key] = SumType(key, tuple(
+                    (tag, tuple(identify(owner, type_from(t)) for t in fields)) for tag, fields in data))
+                self.sum_tokens[key] = tok(key)
+            else:
+                self.resources[key] = tok(data) if data else None
+            return key
+
+        def signature(fn, owner):
+            fn.result = identify(owner, fn.result)
+            fn.annotations = {n: identify(owner, t) for n, t in fn.annotations.items()}
+            fn.params = [(n, replace(t, text=str(fn.annotations[n.text])) if t is not None else None)
+                         for n, t in fn.params]
 
         def include(m, prefix):
-            def local(t):
-                if isinstance(t, ResultType):
-                    return ResultType(local(t.ok),local(t.err))
-                return prefix+t if isinstance(t,str) and t in m.types else t
-            for n,(kind, data) in m.types.items():
-                key = prefix+n
-                self.declaration_tokens.setdefault(key,tok(key))
-                if n in m.public_types:
-                    self.public.add(key)
-                if kind == 'domain':
-                    self.domains[key] = tuple(data)
-                elif kind == 'sum':
-                    self.sums[key] = SumType(key,tuple((tag,tuple(local(type_from(t)) for t in fields))
-                                                       for tag,fields in data))
-                    self.sum_tokens[key] = tok(key)
-                elif kind == 'record':
-                    self.records[key] = RecordType(key,tuple((field,local(type_from(t))) for field,t in data))
-                else:
-                    self.resources[key] = tok(prefix+data) if data else None
+            for name in m.types if m is contract else m.public_types:
+                identify(m, name)
             for n, f in m.functions.items():
                 if prefix and not f.public:
                     continue
@@ -66,11 +84,19 @@ class Declarations:
                 if key in self.functions:
                     continue
                 fn = f.function(tok(key))
-                fn.result = local(fn.result)
-                fn.annotations = {n:local(t) for n,t in fn.annotations.items()}
-                fn.params = [(name,replace(t,text=str(fn.annotations[name.text]))) for name,t in fn.params]
+                signature(fn, m)
                 self.functions[key] = fn
                 self.declaration_tokens[key] = fn.token
+        for fn in self.functions.values():
+            signature(fn, contract)
+            for node in nodes(fn.body):
+                if node.kind == 'bind' and node.value is not None:
+                    node.value = identify(contract, node.value)
+                elif node.kind == 'call' and '.' in node.value:
+                    alias, name = node.value.rsplit('.', 1)
+                    owner = scope.get(contract.imports.get(alias))
+                    if owner is not None and name in owner.types:
+                        node.value = identify(contract, node.value)
         include(contract,'')
         for module,alias in p.imports:
             if module.text not in scope:
@@ -82,7 +108,16 @@ class Declarations:
 
 
 class PackageEmitter(ProcedureEmitter):
-    def invoke(self, node, result, actuals, arguments):
+    def match_edges(self, expression, env, token):
+        binding = self.checked.package_calls.get(expression.value) if expression.kind == 'call' else None
+        if binding is None or binding.exits is None:
+            return super().match_edges(expression, env, token)
+        labels = {tag: self.label() for tag, _ in expression.type.root().name.variants()}
+        actuals, arguments = self.call_actuals(expression, env)
+        payloads = self.invoke(expression, (), actuals, arguments, labels)
+        return labels, self.label(), payloads
+
+    def invoke(self, node, result, actuals, arguments, labels=None):
         binding = self.checked.package_calls.get(node.value)
         if binding is None:
             return super().invoke(node, result, actuals, arguments)
@@ -98,7 +133,8 @@ class PackageEmitter(ProcedureEmitter):
         outputs = result if isinstance(result,tuple) else (result,)
         ins, outs, edges = binding.layout
         places = {s.name:self.output_word(node.token) if s.type == 'word' else self.slot(s.type) for s in outs}
-        good, bad, done = self.label(), self.label(), self.label()
+        good, bad = self.label(), self.label()
+        done = self.label() if labels is None else None
         target = binding.symbol
         windows = [a for a in actuals if isinstance(a,SpanWindow)]
         if windows:
@@ -113,19 +149,25 @@ class PackageEmitter(ProcedureEmitter):
         else:
             actuals.extend(places.values())
         self.emit(f'call {target} {" ".join(actuals)} -> {good} {bad}',node.token)
+        payloads = {}
         for edge,label in (('ok',good),('err',bad)):
             self.mark(label)
             live = edges[edge]
+            destination = done if edge == 'ok' else failure
             if binding.exits:
                 _, tag, order = binding.exits[edge]
-                names = [n for n,_ in fn.result.variants()]
-                self.emit(f'set {outputs[0]} {names.index(tag)}',node.token)
+                destination = labels[tag] if labels is not None else done
                 layout = dict(fn.result.variants())[tag]
                 fields = []
                 for name, kind in zip(order,layout):
                     width = self.checked.records[kind].width if kind in self.checked.records else 1
                     fields.extend(places[name if i==0 else f'{name}_{i}'] for i in range(width))
-                self.copy_result(outputs[1:],(*fields,*(['0']*(len(outputs)-1-len(fields)))),node.token)
+                if labels is not None:
+                    payloads[tag] = fields
+                else:
+                    names = [n for n,_ in fn.result.variants()]
+                    self.emit(f'set {outputs[0]} {names.index(tag)}',node.token)
+                    self.copy_result(outputs[1:],(*fields,*(['0']*(len(outputs)-1-len(fields)))),node.token)
             elif edge == 'ok':
                 for d,s in zip(outputs,outs):
                     self.emit(f'{"set" if s.type=="word" else "move"} {d} {places[s.name]}',node.token)
@@ -134,10 +176,12 @@ class PackageEmitter(ProcedureEmitter):
                     # Locals have one occupancy on the common continuation.
                     if s.name not in live:
                         self.emit(f'set {places[s.name]} 0',node.token)
-            self.emit(f'jump {done if binding.exits or edge=="ok" else failure}',node.token)
-        self.mark(done)
+            self.emit(f'jump {destination}',node.token)
+        if labels is None:
+            self.mark(done)
         if taken:
             self.trap = failure
+        return payloads
 
 
 def project_returns(f, fn, part, mapped):
@@ -196,7 +240,9 @@ def lower(contract, files, imports, core_names, *, library=None, parsed=None):
         names = {n:f.symbol for n,f in decls.package_calls.items()}
         names.update({n:n for n in decls.defined if n not in names})
         adapters = ByteAdapters(set(names.values()) | core_names)
-        tasks = TaskWorkers(checked,set(names.values()) | core_names,shared_names=names)
+        task_emitter = partial(PackageEmitter, byte_adapters=adapters)
+        tasks = TaskWorkers(checked, set(names.values()) | core_names, shared_names=names,
+                            worker_emitter=task_emitter)
         lines = owned_values.definitions(checked)
         mapping = [1]*len(lines)
         for n,fn in checked.functions.items():
@@ -205,7 +251,8 @@ def lower(contract, files, imports, core_names, *, library=None, parsed=None):
             f = decls.package_calls.get(n)
             emitter = PackageEmitter(checked,names,byte_adapters=adapters)
             emitter.task_workers = tasks
-            part, mapped = emitter.procedure(fn, entry=f is not None, private=f is None)
+            part, mapped = emitter.procedure(fn, entry=f is not None, private=f is None,
+                                              stage_results=f is not None and f.exits is None)
             if f is not None:
                 if f.exits:
                     part, mapped = project_returns(f, fn, part, mapped)

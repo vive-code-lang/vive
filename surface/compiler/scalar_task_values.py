@@ -4,8 +4,11 @@ from .readonly_views import is_byte_type
 
 
 class TaskWorkers:
-    def __init__(self, checked, reserved, *, shared_names=None, temporary_outputs=False, lazy_locals=False):
+    def __init__(self, checked, reserved, *, shared_names=None, temporary_outputs=False, lazy_locals=False,
+                 worker_emitter=None):
+        from .shared import ProcedureEmitter
         self.checked, self.reserved = checked, set(reserved)
+        self.worker_emitter = worker_emitter or ProcedureEmitter
         self.shared_names = shared_names or {}
         self.temporary_outputs, self.lazy_locals = temporary_outputs, lazy_locals
         self.names, self.parts = {}, []
@@ -18,9 +21,8 @@ class TaskWorkers:
             serial += 1
         target = f'surface_task_{serial}'
         self.reserved.add(target); self.names[name] = target
-        from .shared import ProcedureEmitter
         names = dict(self.shared_names); names[name] = target
-        emitter = ProcedureEmitter(self.checked, names,
+        emitter = self.worker_emitter(self.checked, names,
             temporary_outputs=self.temporary_outputs, lazy_locals=self.lazy_locals)
         emitter.task_workers = self
         part, mapping = emitter.procedure(self.checked.functions[name], False,

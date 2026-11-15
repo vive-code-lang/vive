@@ -58,7 +58,7 @@ private def prove (p : CheckedProc) (ctx : SSA.WordFacts.Context) (caps : Thunk 
 
 /-- The Surface checked-failure continuation is distinct from either constructor.
     A split implementation must make that continuation unreachable. -/
-private def checkSplit (q : CheckedProc) (c : CallContract) (ctx : SSA.WordFacts.Context)
+def checkSplit (q : CheckedProc) (c : CallContract) (ctx : SSA.WordFacts.Context)
     (total : Std.HashSet String) (contracts : Std.HashMap String CallContract) : Result Unit := do
   let known : Std.HashMap Nat Bool := ((SSA.WordFacts.decisions ctx).run {}).1
   let caps := Thunk.mk fun _ => StoredWord.analyze q true
@@ -91,13 +91,12 @@ private def checkSplit (q : CheckedProc) (c : CallContract) (ctx : SSA.WordFacts
 /-- An unchecked Core producer or consumer must establish the declared domain.
     Optional cross-package optimization summaries supply no admission authority. -/
 def checkRefinements (q : CheckedProc) (contracts : Std.HashMap String CallContract)
-    (authoredCore : Bool) (parallel : Bool) (total : Std.HashSet String) : Result Unit := do
+    (authoredCore : Bool) (parallel : Bool) : Result Unit := do
   let own := contracts[q.decl.name]?
-  let ctx := SSA.WordFacts.contextOf q #[]
   if let some c := own then
     if parallel && !c.spawn then throw s!"{q.decl.location}: {c.site} requires a spawn effect"
-    if c.split && !authoredCore then checkSplit q c ctx total contracts
   unless authoredCore do return
+  let ctx := SSA.WordFacts.contextOf q #[]
   let caps := Thunk.mk fun _ => StoredWord.analyze q true
   let mut cache : SSA.WordFacts.Cache := {}
   for pc in [:q.code.size] do

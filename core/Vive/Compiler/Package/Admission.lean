@@ -164,14 +164,15 @@ private def describeMember (p : Checked) (dependencies : List Unit) :
 
 def admit (identity : String) (modules : List Source.Module) (dependencies : List Unit)
     (previous : List (String × Previous)) (origins : Std.HashMap String String := {})
-    (hidden : Std.HashSet String := {}) : Result Product := do
+    (hidden : Std.HashSet String := {})
+    (refine : CheckedProc → Std.HashSet String → Result CheckedProc := fun p _ => pure p) : Result Product := do
   let dependencies := [← coalesce dependencies]
   let (source,headers) ← Frontend.packageDeclarations modules (dependencies.flatMap (·.headers))
   let program := if origins.isEmpty then source.program else
     {source.program with procs := source.program.procs.map fun p => {p with linkageOrigin := origins[p.name]?}}
   let deps ← imported dependencies
   let saved := Std.HashMap.ofList previous
-  let memo : Admission.Memo := {package := identity, restore := fun key calls => do
+  let memo : Admission.Memo := {package := identity, refine, restore := fun key calls => do
     let old ← saved[key.decl.name]?
     guard (old.key == logical key)
     return {CheckedProc.ofCode key.decl key.code old.unwind old.occupied calls with implicitForgets := old.forgets}}

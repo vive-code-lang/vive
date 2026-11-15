@@ -11,6 +11,7 @@ structure ConcreteImage where
   program : Program
   named : List (ProcInstance × String)
   privateNames : _root_.Std.HashSet String
+  excludedFaults : _root_.Std.HashSet String
   keyName : Keys.Kind → Ty → String
 
 private def freshPrefix (entry : String) : String := Id.run do
@@ -37,6 +38,9 @@ def ConcreteImage.build (p : Checked) (entry : String) (all : List ProcInstance)
       names.insert d.name else names) {}
   let linked := procs.map fun d =>
     if privateNames.contains d.name then {d with isPrivate := false} else d
-  return ⟨{records := p.records, procs := linked ++ derived}, named, privateNames, keyName⟩
+  let excluded := Std.HashSet.ofList ((p.procs.filter (·.excludesExplicitFault)).map (·.decl.name))
+  let renamed := Std.HashSet.ofList (named.filterMap fun (inst, symbol) =>
+    if excluded.contains inst.name then some symbol else none)
+  return ⟨{records := p.records, procs := linked ++ derived}, named, privateNames, renamed, keyName⟩
 
 end Vive.Core.KeyLower

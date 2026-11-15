@@ -60,6 +60,7 @@ def inputs (p : Program) (callees : Std.HashMap String Proc) (without : Std.Hash
 structure Memo where
   package : String := ""
   restore : Inputs → SSA.Signatures → Option CheckedProc := fun _ _ => none
+  refine : CheckedProc → Std.HashSet String → Result CheckedProc := fun body _ => pure body
 
 structure Row where
   member : Member
