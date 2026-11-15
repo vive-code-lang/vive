@@ -2833,5 +2833,15 @@
       "inventory": "docs/artifacts/inventories/joined-outcome-workers-linux.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "task-record-values-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "task-record-values-linux-20261115.tar.gz",
+      "bytes": 2553359,
+      "directory": ".research-cache/evidence/pattern-in-scope/task-record-values-linux-20261115",
+      "inventory": "docs/artifacts/inventories/task-record-values-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }
