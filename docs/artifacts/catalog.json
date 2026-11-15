@@ -2823,5 +2823,15 @@
       "restore_format": "evidence-cache-v1",
       "source_revision": "df9c82e62646e32eb0c9d175fdb2e059da879b0b"
     }
+  ],
+  "joined-outcome-workers-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "joined-outcome-workers-linux-20261115.tar.gz",
+      "bytes": 2390026,
+      "directory": ".research-cache/evidence/pattern-in-scope/joined-outcome-workers-linux-20261115",
+      "inventory": "docs/artifacts/inventories/joined-outcome-workers-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }
