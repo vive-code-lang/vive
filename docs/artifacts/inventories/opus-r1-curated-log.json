@@ -1,0 +1,23 @@
+{
+  "format": "vive-evidence-cache-inventory/1",
+  "files": [
+    {
+      "path": "LICENSE",
+      "bytes": 12433,
+      "mode": "0644",
+      "sha256": "646598d318eadfb0e876f84230d1a653dc4ca4a16ea9656980ac4e9ed87cc355"
+    },
+    {
+      "path": "NOTICE",
+      "bytes": 586,
+      "mode": "0644",
+      "sha256": "95ca8bc2691f2f10bc2e57e104fc106cd0d272eb481d5037bc80de1882bd5fcc"
+    },
+    {
+      "path": "experiments/round2/r1_footprint/raw/run.log",
+      "bytes": 5922,
+      "mode": "0644",
+      "sha256": "b2333961ba0797f1d43f3b9b51f79346c879714f6237692fdd3ab7a09bbb5edf"
+    }
+  ]
+}

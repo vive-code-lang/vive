@@ -1,0 +1,51 @@
+{
+  "schema": "opus-r1-curated-log-recovery-1",
+  "status": "exact existing curated bytes uploaded, downloaded and restored; no experiment rerun or reconstruction",
+  "historical_context": "Opus R1 curated November4 evidence; no producing compiler/source revision attestation is added",
+  "publication_checkout_revision": "8e9dfa1d05fb761961c7317d8638c0eb057922ff",
+  "curated_log": {
+    "original_path": "experiments/round2/r1_footprint/raw/run.log",
+    "bytes": 5922,
+    "sha256": "b2333961ba0797f1d43f3b9b51f79346c879714f6237692fdd3ab7a09bbb5edf",
+    "frozen_authority": [
+      "MANIFEST.json",
+      "CURATION.json"
+    ],
+    "original_preserved": true,
+    "git_absence_reason": "Existing root .gitignore *.log rule; frozen packet metadata unchanged"
+  },
+  "uncurated_source_distinction": {
+    "bytes": 6342,
+    "sha256": "f69469eb29305267e27fa5f5aab1b4530c6084469f71d55b24f061bd2178bbc6",
+    "authority": "CURATION.json source_record; not the5922-byte curated member and not uploaded"
+  },
+  "release": {
+    "repository": "vive-code-lang/vive",
+    "repository_private_verified": true,
+    "tag": "evidence-2026-11-05",
+    "asset": "opus-r1-curated-log-20261115.tar.gz",
+    "url": "https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/opus-r1-curated-log-20261115.tar.gz",
+    "archive_bytes": 5895,
+    "archive_sha256": "4cb12053c7d5c337de51340972b9cd8fd41dea9d175d1b4fb9e94f3509ddfe97",
+    "github_digest_matches": true,
+    "member_count": 3,
+    "member_bytes": 18941,
+    "notices": "Exact LICENSE and NOTICE copies from this curated packet"
+  },
+  "restore": {
+    "group": "opus-r1-curated-log",
+    "command": "python3 scripts/artifacts.py restore opus-r1-curated-log --from release",
+    "directory": ".research-cache/evidence/pattern-in-scope/opus-r1-curated-log-20261115",
+    "inventory": "docs/artifacts/inventories/opus-r1-curated-log.json",
+    "verified_helper": "scripts/artifacts.py:restore_cache(entry, release)",
+    "download_exit": 0,
+    "restore_exit": 0,
+    "verified_files": 3,
+    "all_member_bytes_modes_hashes_match": true,
+    "curated_member_equals_preserved_original": true,
+    "registered_cli_exit": 0,
+    "registered_cli_state": "Revalidated matching existing cache; earlier helper cold restore downloaded and published all3files.",
+    "frozen_manifest_member_check_exit": 0
+  },
+  "limits": "Availability recovery only; no new semantic, toolchain, performance or execution evidence. Additive group; old research archive/frozen packets unchanged."
+}

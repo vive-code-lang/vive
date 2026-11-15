@@ -2491,5 +2491,15 @@
       "inventory": "docs/artifacts/inventories/owned-wrapper-source-linux.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "opus-r1-curated-log": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "opus-r1-curated-log-20261115.tar.gz",
+      "directory": ".research-cache/evidence/pattern-in-scope/opus-r1-curated-log-20261115",
+      "bytes": 18941,
+      "inventory": "docs/artifacts/inventories/opus-r1-curated-log.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }
