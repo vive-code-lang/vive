@@ -1,0 +1,126 @@
+{
+  "schema": "package-task-projection-qualified-1",
+  "status": "passed-finite-normal-package-flow",
+  "producer": "77fa72c81ffd20781a6032f3c0178e4bd3e9144e",
+  "peer_implementation": "743482d48e89e9d6266e8a37bcd01023fd46b928",
+  "fixture_freeze": "4c586d830",
+  "raw": "/tmp/vive-package-task-projection-qualified-20261115",
+  "report_sha256": "4648865123954525d5c3e10992467565cef296162459fd0d2146dbfd2047743b",
+  "runner_exit": 0,
+  "supervisor_exit": 0,
+  "counts": {
+    "manual": 3,
+    "Reference": 3,
+    "pointer_native": 3
+  },
+  "command_exits": {
+    "0": 5
+  },
+  "observed": [
+    {
+      "id": "First-in-both-workers",
+      "reference": {
+        "status": "ok",
+        "result": [
+          0,
+          8
+        ]
+      },
+      "native": {
+        "ok": true,
+        "words": [
+          0,
+          8
+        ]
+      }
+    },
+    {
+      "id": "Other0-is-ordinary-foreground-value",
+      "reference": {
+        "status": "ok",
+        "result": [
+          0,
+          24
+        ]
+      },
+      "native": {
+        "ok": true,
+        "words": [
+          0,
+          24
+        ]
+      }
+    },
+    {
+      "id": "Other0-is-ordinary-child-value",
+      "reference": {
+        "status": "ok",
+        "result": [
+          0,
+          24
+        ]
+      },
+      "native": {
+        "ok": true,
+        "words": [
+          0,
+          24
+        ]
+      }
+    }
+  ],
+  "baseline": {
+    "raw": "/tmp/vive-package-task-projection-baseline-20261115",
+    "normal_package_check_exit": 1,
+    "diagnostic": "v5 must be vacant",
+    "scope": "Original split-call worker lowering; frozen expectations unchanged."
+  },
+  "unpublished_trials": {
+    "factory_only": "/tmp/vive-package-task-projection-fixed-20261115: normal check1, worker can fault; uncommitted patch retained.",
+    "full_source_inlining": "/tmp/vive-package-task-projection-inline-20261115:3Reference/3pointer outcomes pass, but alternative dropped without publication; saved patch only.",
+    "adopted": "Peer factored PackageEmitter and checked unreachable-fault implementation; no competing Source fix."
+  },
+  "linux_intake": {
+    "raw": "/tmp/vive-package-worker-fix-intake-20261115",
+    "packageCore_build_exit": 0,
+    "packageCore_build_seconds": 230.513,
+    "Source_methods_per_mode": 95,
+    "Source_normal_exit": 0,
+    "Source_optimized_exit": 0,
+    "general_package_exit": 0,
+    "mixed_check_exit": 0,
+    "mixed_oracle_exit": 0,
+    "cohorts": "Existing12Reference/42native body-language cohort, independent12Reference/12native+7static/5effect cases, new task/trap/UTF8 and14history controls remain separate. Aggregate legacy scripts delete temporary per-case products; no new raw trace/count claim."
+  },
+  "tools_before": [
+    {
+      "path": "/home/shahzad/~~/vive/core/.lake/build/bin/packageCore",
+      "bytes": 179935216,
+      "allocated_bytes": 179941376,
+      "sha256": "67c8bdfe29c69c0e15bff01213850899fb28b7a293951b427ee6419d86d6847a"
+    }
+  ],
+  "tools_after": [
+    {
+      "path": "/home/shahzad/~~/vive/core/.lake/build/bin/packageCore",
+      "bytes": 179935216,
+      "allocated_bytes": 179941376,
+      "sha256": "67c8bdfe29c69c0e15bff01213850899fb28b7a293951b427ee6419d86d6847a"
+    }
+  ],
+  "cleanup": {
+    "owned_ELF_retired": 1,
+    "allocated_bytes": 16384,
+    "paths_absent": true,
+    "owned_Rust_outputs": 0,
+    "shared_Core_cache": "Active ~2GiB retained"
+  },
+  "retention": "Pending private raw artifact catalog/upload/offline verification.",
+  "limits": [
+    "Three manual cases repeated in Reference/pointer-native, not six independent histories.",
+    "No SDK, thread event/EAGAIN or actual internal-word observation.",
+    "No optional-Core-summary worker purity grant; actual trapping split source is refused by peer regression.",
+    "Latest full2837 precedes package intake; current95focused and normal package scripts are separate evidence.",
+    "No performance/token/whole-agent gain or native theorem claim."
+  ]
+}
