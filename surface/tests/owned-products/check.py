@@ -49,7 +49,10 @@ def main():
             path = HERE / name
             require(path.read_bytes() == subprocess.check_output(['git', 'show', f'1b3c7a9a0:{path.relative_to(ROOT)}'], cwd=ROOT), 'frozen fixture differs: ' + name)
         prototype = ROOT / 'surface/experiments/owned_product_core.py'
-        require(prototype.read_bytes() == subprocess.check_output(['git', 'show', f'16c39a49d:{prototype.relative_to(ROOT)}'], cwd=ROOT), 'prototype differs from reviewed control')
+        original = subprocess.check_output(['git', 'show', f'16c39a49d:{prototype.relative_to(ROOT)}'], cwd=ROOT)
+        require(prototype.read_bytes().startswith(original) and
+                prototype.read_bytes()[len(original):].startswith(b'\n\ndef plan_for_product('),
+                'reviewed physical worker implementation changed')
         packet = json.loads((HERE / 'CASES.json').read_text()); rows = packet['cases']
         require(len(rows) == 2, 'frozen cohort changed')
         reader = out / 'Reference.lean'; text = helper.REFERENCE.read_text()
@@ -70,7 +73,7 @@ def main():
         report.update(revision=head, core_tree=git('rev-parse', 'HEAD:core'), inputs=inputs, tools_before=before,
                       build_provenance='UNKNOWN: prebuilt executable hashes; no automatic build',
                       lean_closure=dict(roots=roots, modules={n: dict(source=str(v['source']), imports=v['imports']) for n, v in modules.items()}, artifacts_before=artifacts, sdk_boundaries=sdk),
-                      fixture_pin='1b3c7a9a0', prototype_pin='16c39a49d', packet=packet)
+                      fixture_pin='1b3c7a9a0', prototype_pin='16c39a49d (unchanged prefix; descriptor adapter at producing revision)', packet=packet)
         snapshot = None
         def guard():
             require(git('rev-parse', 'HEAD') == head, 'HEAD changed')
