@@ -65,7 +65,7 @@ def cSource (p : Checked) (r : Request) : Result String := do
   return (← emit r.root "vive_probe" .external).code
 
 private def facts (p : CheckedProc) (g : GapPlan.Plan p) (q : GapPlan.Demand) :=
-  g.allCertificates.flatMap fun c =>
+  (g.certificatesFor q.high q.low).flatMap fun c =>
     (c.states.atPC q.pc).toList.flatMap fun f =>
       let name := GapPlan.atNames (c.basis.atPC q.pc)
       let toHigh := f.gaps.filter (·.high == name q.high)
@@ -151,7 +151,7 @@ def report (source : Checked) (r : Request) : Result Json := do
     let some w := plan.procedures.find? (·.proc.decl.name == resolved) | throw s!"unknown reachable worker '{resolved}'"
     let some t := w.inspection | throw "missing optimizer inspection"
     if stage == "guards" then pure (w.proc,[],wordGuards w r) else
-      pure (w.proc,decisions w r.site,Json.mkObj [("certificates",toJson t.differences.certificates.length),
+      pure (w.proc,decisions w r.site,Json.mkObj [("certificates",toJson (t.differences.certificates.length + t.differences.replayCount)),
       ("projectedEdges",toJson t.differences.projectedEdges),("visits",toJson t.differences.visits)])
   let selected := (List.range p.code.size).filter fun pc => selectedSite p pc r.site
   if r.site.isSome && selected.isEmpty then throw s!"no instruction matches {r.site.get!} in {resolved}"

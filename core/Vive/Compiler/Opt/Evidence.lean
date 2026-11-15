@@ -20,7 +20,7 @@ private def relation (p : CheckedProc) (e : Gap) :=
 def evidence (p : CheckedProc) (plan : GapPlan.Plan p) (q : GapPlan.Demand) : List Json × List Json := Id.run do
   let mut result := #[]
   let mut groups := #[]
-  for cert in plan.allCertificates do
+  for cert in plan.certificatesFor q.high q.low do
     unless cert.basis.tracks q.high && cert.basis.tracks q.low do continue
     let graph := cert.basis.project p
     let mut incoming := Array.replicate graph.size []

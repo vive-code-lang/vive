@@ -141,17 +141,27 @@ structure Certificate (p : CheckedProc) where
   states : States
   closed : Analysis.closedBy Facts.coveredBy {} (propagate (basis.project p)) states.expand = true
 
+structure Answers (p : CheckedProc) where
+  facts : Std.HashMap (Nat × Value × Value) Nat := {}
+  certified : ∀ pc hi lo k, facts[(pc,hi,lo)]? = some k →
+    ∃ c : Certificate p, c.basis.tracks lo = true ∧ c.basis.tracks hi = true ∧
+      ∃ f, c.states.atPC pc = some f ∧
+        f.bound (atNames (c.basis.atPC pc) lo) (atNames (c.basis.atPC pc) hi) = some k := by simp
+
 structure Plan (p : CheckedProc) where
   certificates : List (Certificate p) := []
   projectedEdges : Nat := 0
   visits : Nat := 0
-  /-- Only a later client asking for an additional fact needs the residual
-      fixed point. Each procedure shares that solve across all such queries. -/
-  additional : Option (Thunk (List (Certificate p))) := none
+  /-- A further client can replay the original slices that track its endpoints. -/
+  additional : Option (Value → Value → List (Certificate p)) := none
+  /-- A successful answer remembered at a demanded site. Its dense proof is
+      erased after certification and can be replayed for inspection. -/
+  answers : Answers p := {}
+  replayCount : Nat := 0
   unobserved : Std.HashSet Nat := {}
 
-def Plan.allCertificates (plan : Plan p) :=
-  plan.certificates ++ (plan.additional.map (·.get)).getD []
+def Plan.certificatesFor (plan : Plan p) (hi lo : Value) :=
+  plan.certificates ++ (plan.additional.map (· hi lo)).getD []
 
 private def established (c : Certificate p) (pc : Nat) (high low : Value) (width : Nat) :=
   c.basis.tracks low && c.basis.tracks high &&
@@ -164,19 +174,25 @@ private def lacksExtent (plan : Plan p) (high : Value) (width : Nat) := match hi
   | _ => false
 
 def Plan.proveGap (plan : Plan p) (pc : Nat) (high low : Value) (width : Nat) : Bool :=
-  plan.certificates.any (established · pc high low width) ||
-    (!lacksExtent plan high width && plan.additional.any (fun extra => extra.get.any (established · pc high low width)))
+  (plan.answers.facts[(pc,high,low)]?).any (width ≤ ·) || plan.certificates.any (established · pc high low width) ||
+    (!lacksExtent plan high width && plan.additional.any (fun extra => (extra high low).any (established · pc high low width)))
 
 theorem Plan.witness (plan : Plan p) (hit : plan.proveGap pc high low width = true) :
     ∃ c : Certificate p, established c pc high low width = true := by
   rcases Bool.or_eq_true_iff.mp hit with first | other
-  · obtain ⟨c,_,h⟩ := List.any_eq_true.mp first
-    exact ⟨c,h⟩
+  · rcases Bool.or_eq_true_iff.mp first with saved | direct
+    · cases h : plan.answers.facts[(pc,high,low)]? with
+      | none => simp [h] at saved
+      | some k =>
+        obtain ⟨c,lo,hi,f,atPC,bound⟩ := plan.answers.certified _ _ _ _ h
+        exact ⟨c, by simpa [established,lo,hi,atPC,bound,h] using saved⟩
+    · obtain ⟨c,_,h⟩ := List.any_eq_true.mp direct
+      exact ⟨c,h⟩
   · have other := (Bool.and_eq_true_iff.mp other).2
     cases h : plan.additional with
     | none => simp [h] at other
     | some extra =>
-      obtain ⟨c,_,proof⟩ := List.any_eq_true.mp (show extra.get.any _ = true by simpa [h] using other)
+      obtain ⟨c,_,proof⟩ := List.any_eq_true.mp (show (extra high low).any _ = true by simpa [h] using other)
       exact ⟨c,proof⟩
 
 def Plan.proves (plan : Plan p) (q : Demand) := plan.proveGap q.pc q.high q.low q.width
@@ -207,14 +223,38 @@ private def splitDemands (uses : Array Demand) : Option (Array Demand × Array D
   let left := (keys.extract 0 (keys.size / 2)).foldl (·.insert ·) ({} : Std.HashSet (Value × Value))
   return some (uses.partition (fun u => left.contains (key u)))
 
-/-- Share the solve across a procedure. Split demands only when their joint
-    SSA projection is too wide. Each resulting table certifies its own facts. -/
-private def relational (p : CheckedProc) (uses : Array Demand) : Plan p := Id.run do
-  if uses.isEmpty then return {}
+private def Answers.remember (s : Answers p) (c : Certificate p) (u : Demand) : Answers p :=
+  if lo : c.basis.tracks u.low then if hi : c.basis.tracks u.high then
+    match atPC : c.states.atPC u.pc with
+    | none => s
+    | some f => match bound : f.bound (atNames (c.basis.atPC u.pc) u.low) (atNames (c.basis.atPC u.pc) u.high) with
+      | none => s
+      | some k =>
+        if (s.facts[(u.pc,u.high,u.low)]?).any (k ≤ ·) then s else
+        ⟨s.facts.insert (u.pc,u.high,u.low) k,by
+          intro pc high low width found
+          rw [Std.HashMap.getElem?_insert] at found
+          split at found
+          · rename_i same
+            have eq := beq_iff_eq.mp same
+            simp only [Prod.mk.injEq] at eq
+            obtain ⟨rfl,rfl,rfl⟩ := eq
+            cases found
+            exact ⟨c,lo,hi,f,atPC,bound⟩
+          · exact s.certified _ _ _ _ found
+        ⟩
+  else s else s
+
+private structure DemandSlice where
+  uses : Array Demand
+  basis : Slice
+
+private def demandSlices (p : CheckedProc) (uses : Array Demand) : Array DemandSlice := Id.run do
+  if uses.isEmpty then return #[]
   let dependencies := SSA.Dependencies.build p.graph
   let mut pending := [uses]
-  let mut result : Plan p := {}
-  while !pending.isEmpty do
+  let mut slices := #[]
+  while true do
     let batch :: rest := pending | break
     pending := rest
     let some basis := slice p dependencies batch | continue
@@ -222,12 +262,32 @@ private def relational (p : CheckedProc) (uses : Array Demand) : Plan p := Id.ru
       if let some (a,b) := splitDemands batch then
         pending := a :: b :: pending
         continue
-    let part := solve p batch basis.toSlice
-    result := {
-      certificates := part.certificates ++ result.certificates
-      projectedEdges := result.projectedEdges + part.projectedEdges
-      visits := result.visits + part.visits}
-  return result
+    slices := slices.push (⟨batch,basis.toSlice⟩ : DemandSlice)
+  return slices
+
+private def replaySlices (p : CheckedProc) (slices : Array DemandSlice) (hi lo : Value) :=
+  slices.toList.reverse.flatMap fun batch =>
+    if batch.basis.tracks hi && batch.basis.tracks lo then (solve p batch.uses batch.basis).certificates else []
+
+private def relational (p : CheckedProc) (uses : Array Demand) : Plan p := Id.run do
+  let slices := demandSlices p uses
+  if slices.isEmpty then return {}
+  if let [single] := slices.toList then return solve p single.uses single.basis
+  let mut answers : Answers p := {}
+  let mut edges := 0
+  let mut visits := 0
+  for batch in slices do
+    let part := solve p batch.uses batch.basis
+    edges := edges+part.projectedEdges
+    visits := visits+part.visits
+    for c in part.certificates do
+      answers := batch.uses.foldl (fun a u => a.remember c u) answers
+  return {
+    answers
+    replayCount := slices.size
+    projectedEdges := edges
+    visits := visits
+    additional := some (replaySlices p slices)}
 
 /-- Propagate on the single forward incoming edge of a block, retaining facts
     about values its consumer needs. Joins start from the empty conjunction.
@@ -287,12 +347,15 @@ def analyze (p : CheckedProc) (uses : Array Demand) : Plan p := Id.run do
     | _ => set) {}
   let rest := relational p (missing.filter fun u => match u.high with
     | .extent i => !unobserved.contains i | _ => true)
+  let original := Thunk.mk fun _ => demandSlices p uses
   return {
     unobserved
     certificates := direct.certificates ++ rest.certificates
     projectedEdges := direct.projectedEdges + rest.projectedEdges
     visits := direct.visits + rest.visits
-    additional := some (Thunk.mk fun _ => (relational p uses).certificates)}
+    additional := some (fun hi lo => replaySlices p original.get hi lo)
+    answers := rest.answers
+    replayCount := rest.replayCount}
 
 def planAccesses (p : CheckedProc) (resolved : Nat → Bool := fun _ => false) : Plan p := Id.run do
   let mut uses := #[]
