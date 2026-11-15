@@ -1,6 +1,6 @@
 # AAC ADTS to AudioSpecificConfig
 
-FFmpeg’s registered `aac_adtstoasc` callback now uses Vive to read each packet header, strip the seven- or nine-byte transport prefix, and build the first packet’s AudioSpecificConfig. A channel configuration of zero moves the first program configuration element into the side data. The reader and writer align independently before copying its comment. Subsequent packets borrow the original payload buffer and strip only their transport headers. [Checked header and PCE code](adts.vive)
+Use `aac_adtstoasc` to remove the ADTS transport header and construct AudioSpecificConfig from the first AAC packet. A channel configuration of zero moves the first program configuration element into the side data. The reader and writer align independently before copying its comment. Subsequent packets borrow the original payload buffer and strip only their transport headers. [Checked header and PCE code](adts.vive)
 
 The checked in-place packet operation releases the input when parsing or side-data allocation fails. The native adapter sets the first-frame flag only after the side data is attached. FFmpeg still supplies its AVPacket allocation and its shared MPEG-4 configuration validator for streams that arrive with extradata. The bounded reader rejects a truncated PCE before it publishes any packet. This case has a checked-only assertion. [Packet operation](custody.vive) · [Native AVPacket adapter](adts_io.h)
 

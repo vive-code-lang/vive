@@ -1,6 +1,6 @@
 # Creative YUV and Auravision v1
 
-The optional FFmpeg 8.1.1 provider decodes Creative YUV (`cyuv`) and Auravision v1 (`aura`). It reads the prediction tables, reconstructs planar YUV 4:1:1 rows and copies bottom-up UYVY rows. FFmpeg owns the registered codecs, AVPacket references and frame allocation. The provider checks active plane spans before writing, including signed strides, shared backing buffers and packet padding. Auravision v2 uses a separate decoder.
+Enable the CYUV provider to decode Creative YUV (`cyuv`) and Auravision v1 (`aura`) through FFmpeg's registered decoder. It reads the prediction tables, reconstructs planar YUV 4:1:1 rows and copies bottom-up UYVY rows. FFmpeg owns the registered codecs, AVPacket references and frame allocation. The provider checks active plane spans before writing, including signed strides, shared backing buffers and packet padding. Auravision v2 uses a separate decoder.
 
 Build stock and checked FFmpeg and FFprobe from the same n8.1.1 source. Set `ARCHIVE` to the FFmpeg source archive and `SAMPLES` to the FATE sample directory that contains `cyuv/cyuv.avi` and `auravision/SOUVIDEO.AVI`.
 

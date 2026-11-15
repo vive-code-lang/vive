@@ -1,6 +1,6 @@
 # Raw aptX and aptX HD
 
-FFmpeg registers the elementary inputs `aptx` and `aptx_hd` in `libavformat/aptxdec.c`. Their checked callbacks create a two-channel stream using the `sample_rate` option (48,000 Hz by default). Each full packet contains 256 compressed blocks, or 1,024 bytes for aptX and 1,536 bytes for aptX HD. A short final packet stays valid when its size is a multiple of the codec’s four- or six-byte block. An incomplete block keeps FFmpeg’s corrupt flag.
+Use FFmpeg's registered `aptx` or `aptx_hd` input format to read raw elementary streams through the checked demux callbacks. Their checked callbacks create a two-channel stream using the `sample_rate` option (48,000 Hz by default). Each full packet contains 256 compressed blocks, or 1,024 bytes for aptX and 1,536 bytes for aptX HD. A short final packet stays valid when its size is a multiple of the codec’s four- or six-byte block. An incomplete block keeps FFmpeg’s corrupt flag.
 
 The shared `PacketRead` value owns the original read result until the format consumes it, including on errors. FFmpeg still allocates the AVStream and AVPacket, performs AVIO reads, indexes regular inputs and owns packet buffers. Its encoders, decoders and raw output formats are independent. The ordinary package loader installs the two callbacks with `--enable-libvive-aptx-demux`.
 

@@ -1,6 +1,6 @@
 # Integer timestamp arithmetic
 
-`time.vive` implements five functions from FFmpeg 8.1.1 using checked word operations. A caller can import the module into a checked program or link the generated C symbols declared in `time_api.h`. The routines allocate no memory and call no foreign functions. The differential test alone links libavutil.
+Import `time.vive` or link its generated C interface to use five checked FFmpeg timestamp operations. A caller can import the module into a checked program or link the generated C symbols declared in `time_api.h`. The routines allocate no memory and call no foreign functions. The differential test alone links libavutil.
 
 | Checked function | Result |
 | --- | --- |

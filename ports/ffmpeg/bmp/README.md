@@ -1,6 +1,6 @@
 # BMP parser, decoder and encoder
 
-Vive recognizes BMP frame boundaries, reads Windows and OS/2 headers, expands palettes and RLE runs, and writes the bitmap header, palette and rows. FFmpeg supplies the public parser and codec contexts and owns the packet and frame buffers.
+The BMP provider parses frame boundaries, reads Windows and OS/2 headers, decodes palettes and RLE, and encodes BMP output. FFmpeg supplies the public parser and codec contexts and owns the packet and frame buffers.
 
 Build the FFmpeg and FFprobe programs from the pinned FFmpeg codeload archive. Run from the Vive repository root and use absolute paths for the compiler, archive and output directory.
 

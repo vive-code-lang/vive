@@ -1,6 +1,6 @@
 # QuickTime 8BPS decoder
 
-The optional `--enable-libvive-eightbps` package registers the original FFmpeg decoder. Vive selects the indexed, RGB or RGBA layout, reads the compressed plane lengths and expands PackBits rows. FFmpeg supplies reference-counted packets, frames, palettes and writable storage. When the packet and destination share an allocation, the decoder reads the live bytes, so earlier output can affect subsequent input exactly as in the original.
+Enable `--enable-libvive-eightbps` to select Vive through FFmpeg's existing QuickTime 8BPS decoder registration. Vive selects the indexed, RGB or RGBA layout, reads the compressed plane lengths and expands PackBits rows. FFmpeg supplies reference-counted packets, frames, palettes and writable storage. When the packet and destination share an allocation, the decoder reads the live bytes, so earlier output can affect subsequent input exactly as in the original.
 
 To compare two FFmpeg 8.1.1 builds, use the upstream `8bps/full9iron-partial.mov` sample.
 

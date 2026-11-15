@@ -1,6 +1,6 @@
 # Standalone APNG
 
-The production image command supports APNG files, pipes, frame timing, repeat control and compressed packet copy. [CLI examples and checks](CLI.md)
+Use the standalone image command for APNG file or pipe input, frame timing, repeat control and compressed packet copy. [CLI examples and checks](CLI.md)
 
 `apng_decode` publishes one play as contiguous full-canvas RGBA8 frames, with optional frame rectangles, encoded delays, disposal and blend operations, and presentation times. It verifies the complete datastream before publishing pixels, timing entries or the byte count. `vive_apng_info` checks container structure and returns canvas size, frame count and the stored `acTL.num_plays`. Zero means repeat indefinitely. A caller can replay the completed frames according to that count. [Public C API](apng.h) · [PNG animation structure](https://www.w3.org/TR/png-3/#apng-frame-based-animation)
 

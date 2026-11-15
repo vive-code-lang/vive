@@ -1,6 +1,6 @@
 # FFmpeg time-base filters
 
-The optional `--enable-libvive-settb` provider implements the two callbacks shared by FFmpeg's `settb` and `asettb` filters. The original filter names, option parser and dispatcher remain in `libavfilter/settb.c`. Vive sets the expression inputs, checks the resulting rational, rescales frame PTS, duration and EOF timestamps, and forwards frames or propagates graph status. FFmpeg evaluates the expression, converts the result to a rational, and supplies the AVFrame, queues and logging.
+Enable `--enable-libvive-settb` to run the checked callbacks for both `settb` and `asettb`. The original filter names, option parser and dispatcher remain in `libavfilter/settb.c`. Vive sets the expression inputs, checks the resulting rational, rescales frame PTS, duration and EOF timestamps, and forwards frames or propagates graph status. FFmpeg evaluates the expression, converts the result to a rational, and supplies the AVFrame, queues and logging.
 
 The provider preserves FFmpeg 8.1.1 behavior. Rescaling `AV_NOPTS_VALUE` may produce a finite negative timestamp. A returned frame retains its incoming `AVFrame.time_base` when the output link changes.
 

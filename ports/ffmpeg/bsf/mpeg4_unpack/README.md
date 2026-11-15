@@ -1,6 +1,6 @@
 # Packed MPEG-4 B-frames
 
-FFmpeg 8.1.1 registers `mpeg4_unpack_bframes` by its original name. Vive reads the start codes, removes the DivX packed marker, and decides when to split, replace, exchange, retain or drop a saved B-frame. An owned `SavedVop` holds the retained FFmpeg buffer reference. FFmpeg supplies the public packet API, allocation, writable-buffer conversion, logging and reference counters. The MPEG-4 decoder and AVI muxer are the original native implementations.
+Select `mpeg4_unpack_bframes` to unpack DivX-style packed MPEG-4 B-frames. Vive reads the start codes, removes the DivX packed marker, and decides when to split, replace, exchange, retain or drop a saved B-frame. An owned `SavedVop` holds the retained FFmpeg buffer reference. FFmpeg supplies the public packet API, allocation, writable-buffer conversion, logging and reference counters. The MPEG-4 decoder and AVI muxer are the original native implementations.
 
 The initial implementation is `b7a0d5cd`. Source `8ff4a43a` uses the standard-library `byte_find` from `74f14266` to find the next possible start code. The Vive scanner checks both zero prefix bytes and the following code. The byte search handles eight bytes at a time in a borrowed view and reads the final partial word byte by byte. The compiler used for both revisions is `7337ecfd`. Its status-only ABI lets the checked marker edit return success without an artificial output word.
 

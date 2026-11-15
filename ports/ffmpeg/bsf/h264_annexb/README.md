@@ -1,6 +1,6 @@
 # H.264 MP4 to Annex B
 
-FFmpeg 8.1.1 registers this implementation as `h264_mp4toannexb`. Vive reads all four NAL length widths, caches SPS and PPS groups, inserts them before the appropriate IDR or buffering-period SEI, and chooses three- or four-byte start codes. Already start-coded packets retain their original buffer reference. FFmpeg supplies native allocations, packet properties and reference counts. [Packet conversion](wire.vive) [Ownership and replacement](filter.vive)
+Select `h264_mp4toannexb` to convert length-prefixed H.264 packets to Annex B. Vive reads all four NAL length widths, caches SPS and PPS groups, inserts them before the appropriate IDR or buffering-period SEI, and chooses three- or four-byte start codes. Already start-coded packets retain their original buffer reference. FFmpeg supplies native allocations, packet properties and reference counts. [Packet conversion](wire.vive) [Ownership and replacement](filter.vive)
 
 A new codec header and both parameter-set caches are installed together. When an allocation fails, the old configuration remains usable. In upstream 8.1.1, a forced failure while replacing the cache can leave its old allocation paired with a new length or free the cached SPS. The public client records the stock process separately when a subsequent IDR reads the damaged cache. [Public grader](check.py)
 

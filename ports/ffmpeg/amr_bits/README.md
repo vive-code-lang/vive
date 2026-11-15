@@ -1,6 +1,6 @@
 # AMR decoder field and pitch reconstruction
 
-Both FFmpeg AMR decoders use the same table-driven operation to unpack a speech frame. `reorder.vive` clears the frame and gathers the bits for each field. The narrowband tables hold bytes and the wideband tables hold native-endian 16-bit words. FFmpeg supplies the selected table, its size and the destination frame through its existing decoder callback. The speech synthesis and decoder state remain in FFmpeg.
+The AMR decoder provider replaces speech-frame bit unpacking in both registered FFmpeg AMR decoders. `reorder.vive` clears the frame and gathers the bits for each field. The narrowband tables hold bytes and the wideband tables hold native-endian 16-bit words. FFmpeg supplies the selected table, its size and the destination frame through its existing decoder callback. The speech synthesis and decoder state remain in FFmpeg.
 
 The wideband decoder also uses `pitch.vive` to turn each adaptive codebook index into an integer and fractional pitch delay. It carries the base for relative indices across subframes. All nine modes share one quarter-sample calculation, with separate rounding for half- and quarter-sample resolution. FFmpeg uses the result to interpolate its excitation buffer.
 

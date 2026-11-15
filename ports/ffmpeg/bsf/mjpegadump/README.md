@@ -1,6 +1,6 @@
 # QuickTime Motion JPEG-A
 
-FFmpeg registers this bitstream filter as `mjpegadump`. Vive scans each packet for its quantization, Huffman, baseline-frame and scan markers. It writes the 46-byte QuickTime APP1 directory and moves a packet that already has one. The checked filter owns both the input and its speculative output. FFmpeg supplies allocation, reference transfer, property copying and logging. A failed allocation or property copy returns the original filter's invalid-data status.
+Use `mjpegadump` to add the QuickTime Motion JPEG-A APP1 record to JPEG packets. Vive scans each packet for its quantization, Huffman, baseline-frame and scan markers. It writes the 46-byte QuickTime APP1 directory and moves a packet that already has one. The checked filter owns both the input and its speculative output. FFmpeg supplies allocation, reference transfer, property copying and logging. A failed allocation or property copy returns the original filter's invalid-data status.
 
 The original FFmpeg 8.1.1 source is `libavcodec/bsf/mjpega_dump_header.c`. Its configure component is `mjpega_dump_header`. An initial build passed the public name and omitted the registered filter. The five corrected stock/external profiles use the actual component name. At `ea9a18ff`, builds that requested local exports generated the header but still called the archive. At `6ef41fbc`, Clang 18 and GCC 13 ASan/UBSan build the three checked roots into the registered object. The separately built external object imports all three. [Profiles and source counts](linux.json)
 
