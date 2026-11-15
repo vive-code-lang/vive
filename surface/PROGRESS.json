@@ -631,10 +631,10 @@
       "core/spec/",
       "docs/spec/"
     ],
-    "status": "Internal generator and maintained Core/Reference/native replay9427a93fd pass; Source wrapper admission remains unimplemented",
-    "published_checkpoint": "eb01b6011",
+    "status": "Checked private descriptorfe2934bc1 and descriptor-to-Core adapter920955d2d implemented; maintained reused replaydc2ca1023 passes. Source wrapper admission remains unimplemented.",
+    "published_checkpoint": "bd4bd83a6",
     "next_design": "surface/PLAN.md",
-    "next": "Retain receipts and publish focused commits, then integrate the separate checked one-owner descriptor before Source syntax",
+    "next": "Qualify four newly frozen conditional-terminal historiesef5a21d84, then integrate private wrapper constructor transfer/destructive unpack with Source custody and both emitters.",
     "scoped_field_candidate": {
       "freeze": "709c74258",
       "contract": "surface/tests/records/field-scopes/CONTRACT.md",
@@ -662,13 +662,17 @@
     "owned_product_generator": {
       "freeze": "1b3c7a9a0",
       "source": "surface/experiments/owned_product_core.py",
-      "status": "maintained replay exit0:2Reference/4native; separate2Reference/2native fault and one static refusal",
+      "status": "reused representation replay0 after preserved initial guardfailure;11focusednormal/optimized0",
       "Source_grammar": "unselected/unimplemented",
       "implementation": "16c39a49d",
       "core_build": "181f3e9e3",
       "privacy_adoption": "f09736669",
-      "qualification_revision": "9427a93fd",
-      "source_units": "5 normal/5 optimized exit0"
+      "qualification_revision": "dc2ca1023",
+      "source_units": "5 normal/5 optimized exit0",
+      "descriptor": "fe2934bc1",
+      "adapter": "920955d2d",
+      "retained_original": "docs/research/results/owned-product-core-linux.json",
+      "terminal_error_packet": "ef5a21d84"
     }
   },
   "history": {

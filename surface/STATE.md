@@ -8,7 +8,10 @@ Conventional Commits and independent full-flow checks. See
 
 ## Active work: private one-owner wrapper integration
 
-Current local checkpoint `9427a93fd` adds the maintained internal Core replay.
+The original maintained internal Core replay is `9427a93fd`; the descriptor
+`fe2934bc1` and projection adapter `920955d2d` now compose. Reused replay
+`dc2ca1023` passes after the separately preserved pre-execution guard failure.
+Eleven focused descriptor/generator tests pass normal and optimized Python.
 The generator at `16c39a49d` emits private resource/make/unpack/finish helpers,
 using the child's checked terminal; it never substitutes generic wrapper drop.
 Frozen two-case controls are `1b3c7a9a0`. The maintained replay exits 0:
@@ -27,8 +30,11 @@ private prefix as introducing opacity. Paired D180/C191 write/check exit 0;
 reviewed source `16c39a49d`, 814 paths. Exact executable identities remain separate
 from the editorial review lock.
 
-Next: retain these receipts, publish focused commits, then integrate a separate
-checked one-owner descriptor before selecting constructor/unpack syntax. Read
+Next: qualify the four conditional-terminal histories frozen at `ef5a21d84`,
+then integrate constructor transfer/destructive unpack with ordinary Source custody
+and both emitters. Descriptor replay retention is a separate reused group; original
+Core/prototype evidence is verified in
+[the retained summary](../docs/research/results/owned-product-core-linux.json). Read
 [the SF-007 plan](design/owned-wrappers.md). Root owns integration; coordinate
 shared.py edits with Jeff. Existing scalar/record snapshots, terminal policies,
 public ABI and host/view/pending exclusions remain intact.
