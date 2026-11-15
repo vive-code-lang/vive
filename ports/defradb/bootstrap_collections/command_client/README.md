@@ -1,5 +1,7 @@
 # Run a checked Vive registry from the terminal
 
+This terminal program exposes the bounded collection registry through a command protocol. Build it first, then use the examples below to send commands and inspect replies.
+
 `defradb-words` keeps one in-memory registry alive while reading commands from standard input. The native emitter compiles the session, registry and document table from Vive. The C adapter reads a command and prints a response. Its two foreign functions receive only scalar words. The build grants those two functions to the local `stdio.vive` module. The database operations receive no foreign resources.
 
 Build from the Vive repository root, with its `nativeC` executable already built.

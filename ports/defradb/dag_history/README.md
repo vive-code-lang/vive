@@ -1,6 +1,6 @@
 # Read an unsigned document history
 
-`history.py` prints the binary CIDs of a root and its reachable document blocks in the order in which their dependencies are ready. It follows the previous heads first, then the named field links in wire order. Shared ancestors are emitted once.
+Use this reader to traverse the supported unsigned document history. Its example exercises the checked reader directly. `history.py` prints the binary CIDs of a root and its reachable document blocks in the order in which their dependencies are ready. It follows the previous heads first, then the named field links in wire order. Shared ancestors are emitted once.
 
 ```sh
 src=ports/defradb/dag_history

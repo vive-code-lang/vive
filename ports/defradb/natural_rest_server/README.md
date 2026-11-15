@@ -1,5 +1,9 @@
 # Run the local DefraDB document service
 
+This is a bounded local document service, not the full DefraDB server. Build it, start it with a fresh directory, then use the Go client or the Python examples below to exercise the supported routes.
+
+## Build and start
+
 On Linux, build from the repository root with Lake and a C compiler. The service listens on IPv4 loopback. A new data directory starts with no collections.
 
 ```sh
@@ -9,6 +13,8 @@ ports/defradb/natural_rest_server/build.sh "$PWD/core" "$work/build"
 mkdir "$work/database"
 "$work/build/natural-rest-server" --directory "$work/database" 0
 ```
+
+## Create a collection and document
 
 The service prints its loopback address. In a second shell, replace `PORT` below with the printed port and use the stock Go `defradb` client to register one collection and write a document. John’s returned DocID is stable for this schema and these values.
 

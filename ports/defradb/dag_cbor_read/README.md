@@ -1,6 +1,6 @@
 # Inspect a stored Defra block
 
-`defra-inspect` reads a binary block file and selects an item by map key or array index. It checks the entire outer item, including every tagged CID, before returning a result. An invalid later link therefore invalidates a lookup of an earlier field.
+Use this bounded reader to inspect stored block bytes. Start with the native example below; it does not replace a complete DAG-CBOR implementation. `defra-inspect` reads a binary block file and selects an item by map key or array index. It checks the entire outer item, including every tagged CID, before returning a result. An invalid later link therefore invalidates a lookup of an earlier field.
 
 ```sh
 defra-inspect parent.cbor .heads '[0]' @42

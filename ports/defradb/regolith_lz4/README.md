@@ -1,6 +1,6 @@
 # Expand an overlapping LZ4 match
 
-Rust DefraDB at `76e33a06` uses Regolith 0.2.1 at `3c360708` for storage.
+Use this checked routine for overlapping LZ4 match expansion. It is one decoding operation, not a complete Regolith storage engine. Rust DefraDB at `76e33a06` uses Regolith 0.2.1 at `3c360708` for storage.
 Regolith decodes LZ4 SSTable blocks with `lz4_flex` 0.11.6. Its safe decoder
 checks the offset and available output before extending a borrowed byte slice.
 

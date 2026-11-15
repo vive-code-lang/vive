@@ -1,6 +1,6 @@
 # Streaming SHA-256 for DefraDB block CIDs
 
-Give each stream a 104-byte writable context. Call `sha256_start(context)`, feed any sequence of byte chunks with `sha256_update(context, input)`, and finish with `sha256_final(context, digest)`. Finalization consumes the context and writes a 32-byte big-endian digest. Start again to reuse it. The input, context and output spans must be disjoint. The implementation supports messages up to 2^61 − 1 bytes. The pending 64-byte block also holds the sixteen-word schedule.
+Use this streaming digest for block hashing. The [block verification adapter](../block_verify/README.md) combines it with a claimed CID digest. Give each stream a 104-byte writable context. Call `sha256_start(context)`, feed any sequence of byte chunks with `sha256_update(context, input)`, and finish with `sha256_final(context, digest)`. Finalization consumes the context and writes a 32-byte big-endian digest. Start again to reuse it. The input, context and output spans must be disjoint. The implementation supports messages up to 2^61 − 1 bytes. The pending 64-byte block also holds the sixteen-word schedule.
 
 DefraDB’s `generate_cid_from_bytes` hashes the original DAG-CBOR bytes. The caller wraps the digest in a SHA2-256 multihash and a CIDv1 with the DAG-CBOR codec. The same three procedures can hash any sequence of application bytes. [C signatures](sha256.h)
 

@@ -1,6 +1,6 @@
 # Bounded typed field input
 
-`decode_field` reads one borrowed frame and returns an owned Field or a numeric refusal reason. The input view supplies its boundary. One frame contains one kind byte followed by zero to 64 payload bytes. Integer bits, boolean values and UTF-8 validation are decoded in checked Vive. On success the Field owns its text independently of the caller.
+This component decodes bounded typed input before it can enter a collection. Run the witness below to exercise admission and ownership; the [typed client](../bootstrap_typed_client/README.md) composes it into a request protocol. `decode_field` reads one borrowed frame and returns an owned Field or a numeric refusal reason. The input view supplies its boundary. One frame contains one kind byte followed by zero to 64 payload bytes. Integer bits, boolean values and UTF-8 validation are decoded in checked Vive. On success the Field owns its text independently of the caller.
 
 | Kind byte | Value | Payload |
 | --- | --- | --- |

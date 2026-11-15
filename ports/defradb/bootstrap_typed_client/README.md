@@ -1,5 +1,7 @@
 # Live typed collection client
 
+Use this guide to build and operate the bounded binary collection client. Start with the native build command, choose the protocol version your caller uses, and enable the journal when writes must survive restart. For HTTP, use the separate [REST server](../natural_rest_server/README.md).
+
 The natural-ID example declares a mapped schema, creates a document, patches it by its creation ID and reopens the journal after deletion. It supports two retained documents and up to two integer or string fields. [Run the example and replay the original histories](natural-documents.md)
 
 This native program owns two collection slots with room for two rows each. Vive parses each complete request, publishes a new document only after all fields have decoded and copied, and flushes one binary reply before reading the next request. The C adapter supplies fixed buffers and transports records. EOF releases the registry.
@@ -7,6 +9,18 @@ This native program owns two collection slots with room for two rows each. Vive 
 Use `--journal PATH --group-commit` when the client pipelines requests. The server writes each accepted mutation in order and data-syncs the group before releasing its replies. It flushes before waiting for more input, even if the next request is incomplete. A client sending one request at a time still receives a durable reply for each write. Each journal record replays independently. A crash can retain a prefix whose replies had not reached the caller.
 
 On Linux, run the [group commit integration check](../tests/integration/journal_group.py) with the built `typed-client`. It pauses and fails the sync, then checks response ordering and recovery.
+
+## Run
+
+Use a built private Core `829cadc5` checkout on x86-64 Linux. The ordinary native C exporter checks the complete session. Only `stdio.vive` receives its foreign-call trust flag.
+
+```sh
+sh ports/defradb/bootstrap_typed_client/build.sh /path/to/core /tmp/typed-client-build
+python3 -c 'import sys; sys.stdout.buffer.write(bytes.fromhex("08010100020303c3a9 0401020002"))' |
+  /tmp/typed-client-build/typed-client | od -An -tx1
+```
+
+The two replies are `02 00 00` and `05 00 00 03 c3 a9`. The first inserts “é” at slot 2 on row 0. The second retrieves its UTF-8 bytes. Local row handles, this protocol version, and in-process lifetime belong to this small program.
 
 ## Version 1
 
@@ -94,18 +108,6 @@ Run the [batch example](batch-example.py) with the executable built below. It se
 Opcode 12 starts with `01 0c COUNT`. Each of its members consists of a one-byte length, a scope byte, and a complete v1 insert, replace, delete or patch body. The length counts the scope and the entire body. Use at least one member. Every addressed collection must already exist. Reads, schema changes, collection lifecycle commands and nested batches cannot occur inside this request.
 
 Members execute in order on independent copies of the collections. A later member can update a row inserted earlier in the same batch. When any member fails, the reply gives its ordinary reason and all collections keep their prior values. A successful durable batch appends the original request as one record before replying. The [two-collection transaction example](transaction-example.py) transfers values, refuses a partial update and reads both results after reopening.
-
-## Run
-
-Use a built private Core `829cadc5` checkout on x86-64 Linux. The ordinary native C exporter checks the complete session. Only `stdio.vive` receives its foreign-call trust flag.
-
-```sh
-sh ports/defradb/bootstrap_typed_client/build.sh /path/to/core /tmp/typed-client-build
-python3 -c 'import sys; sys.stdout.buffer.write(bytes.fromhex("08010100020303c3a9 0401020002"))' |
-  /tmp/typed-client-build/typed-client | od -An -tx1
-```
-
-The two replies are `02 00 00` and `05 00 00 03 c3 a9`. The first inserts “é” at slot 2 on row 0. The second retrieves its UTF-8 bytes. Local row handles, this protocol version, and in-process lifetime belong to this small program.
 
 ## Reopen the collection
 

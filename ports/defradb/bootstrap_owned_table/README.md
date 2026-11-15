@@ -1,6 +1,6 @@
 # A two-document table in checked Core
 
-The table owns two document slots addressed by local handles 0 and 1. Each document owns a sequence of unsigned word fields. `table_insert` copies all fields from its caller's input. `table_get` borrows the selected record and returns a single field by position. An occupied slot, an unavailable handle, an absent field or allocation refusal takes the ordinary error exit.
+Start here for the smallest owned document-table example. It demonstrates local ownership and persistence operations without a DefraDB query server. The table owns two document slots addressed by local handles 0 and 1. Each document owns a sequence of unsigned word fields. `table_insert` copies all fields from its caller's input. `table_get` borrows the selected record and returns a single field by position. An occupied slot, an unavailable handle, an absent field or allocation refusal takes the ordinary error exit.
 
 The witness uses one mutable input for both inserts. It overwrites the input to prepare the second document, overwrites it again after both inserts, then drops it. Four reads on the same live table recover the two distinct field pairs. The result is a four-bit mask in handle and field order. All four comparisons set the mask to 15.
 

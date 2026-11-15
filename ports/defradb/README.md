@@ -1,6 +1,10 @@
-# DefraDB functional port
+# DefraDB port
 
-Build a Rust DefraDB checkout with query, merge and storage-key operations supplied by checked Vive procedures. The reference is `sourcenetwork/defradb.rs` at `76e33a06a85d4e5108a59f2aac92070df70e51de`.
+This directory contains two kinds of executable work: a patched Rust DefraDB checkout that calls checked Vive procedures, and a separate bounded native document service assembled from Vive and C. Neither is a complete DefraDB rewrite or evidence of whole-database parity.
+
+For the standalone service, start with the [build and client guide](natural_rest_server/README.md). For the bounded collection protocol, see the [typed client](bootstrap_typed_client/README.md) and [natural-document example](bootstrap_typed_client/natural-documents.md). The [query-policy protocol](bench/query_policy/README.md) and its linked result directories retain separate benchmark conditions and measurements; they are not current performance claims.
+
+The integration below builds a Rust DefraDB checkout with query, merge and storage-key operations supplied by checked Vive procedures. Its materializer is [port.py](port.py), and its public probes are in [tests/upstream](tests/upstream/). The reference is `sourcenetwork/defradb.rs` at `76e33a06a85d4e5108a59f2aac92070df70e51de`.
 
 | Path | Implemented in Vive | Handled by DefraDB |
 | --- | --- | --- |
