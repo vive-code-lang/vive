@@ -1,6 +1,8 @@
 # Portable bitmap, graymap and pixmap
 
-The standalone image command decodes plain P1, P2 and P3 and raw P4, P5 and P6. It encodes the three raw formats. The Vive module parses dimensions and samples, packs bits per row and performs the sample normalization used in FFmpeg 8.1.1. The standalone reader uses FFmpeg-compatible packet boundaries for concatenated images and can publish a frame before pipe EOF. P7 PAM has a separate checked implementation and shares the text scanner. [Packet streams and replay](packets.md) · [Strict single-image source](pnm.vive) · [Shared scanner](text.vive) · [PAM formats](../pam/README.md)
+The standalone image command decodes plain P1, P2 and P3 and raw P4, P5 and P6. It encodes the three raw formats.
+
+The Vive module parses dimensions and samples, packs bits per row and performs the sample normalization used in FFmpeg 8.1.1. The standalone reader uses FFmpeg-compatible packet boundaries for concatenated images and can publish a frame before pipe EOF. P7 PAM has a separate checked implementation and shares the text scanner. [Packet streams and replay](packets.md) · [Strict single-image source](pnm.vive) · [Shared scanner](text.vive) · [PAM formats](../pam/README.md)
 
 | Codec | Raw pixel layouts |
 |---|---|

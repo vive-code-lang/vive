@@ -42,3 +42,5 @@ The all-depth suite ran 1,355 checked calls against authored pixel values, inclu
 The original RGB24 suite separately checks 123 direct cases, 4,096 sanitizer packets, two stock-encoded MOVs, the 50-frame generated FATE case and the 34-frame official 24-bit movie. The earlier RGB24 timing and optimization results retain their original source and compiler revisions. [RGB24 functional results](../results/qtrle/functional.json) · [RGB24 optimization results](../results/qtrle/README.md)
 
 The patch includes LGPL-licensed FFmpeg context. The optional build selects FFmpeg’s version 3 license mode. [Upstream license texts](licenses)
+
+The depth checker supplements the ordinary decoder comparison with additional pixel depths and external samples. Preserve its separate report rather than treating the ordinary comparison as coverage of every depth.

@@ -45,7 +45,7 @@ main{min-width:0;max-width:920px;padding:3.8rem 0 5rem}
 .spec-hero .edition{color:var(--muted);font-size:.93rem;margin:1.4rem 0 0}
 .spec-hero .edition a{color:inherit}
 .hero-fruit{position:absolute;right:1rem;top:1rem;width:112px;height:112px;object-fit:contain}
-.spec-body{max-width:100%}
+.spec-body{max-width:100%;overflow-wrap:anywhere}
 .spec-body p,.spec-body>section>ul,.spec-body>section>ol{max-width:72ch}
 .spec-body>p:first-child{font-size:1.06rem}
 h2{font:620 clamp(1.8rem,3vw,2.5rem)/1.17 SpecDisplay,sans-serif;letter-spacing:-.035em;margin:4.5rem 0 1.25rem;max-width:25ch;text-wrap:balance}

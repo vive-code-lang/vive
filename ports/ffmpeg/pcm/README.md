@@ -1,6 +1,8 @@
 # Registered linear PCM
 
-This port runs checked Vive sample conversion inside FFmpeg 8.1.1's registered PCM encoders and decoders. FFmpeg still owns packet and frame allocation, channel layout, timestamps, and handling of incomplete packets. The checked procedures read and write bounded byte views once per interleaved buffer or once per planar channel. Neither direction allocates a temporary sample buffer.
+This port runs checked Vive sample conversion inside FFmpeg 8.1.1's registered PCM encoders and decoders.
+
+FFmpeg still owns packet and frame allocation, channel layout, timestamps, and handling of incomplete packets. The checked procedures read and write bounded byte views once per interleaved buffer or once per planar channel. Neither direction allocates a temporary sample buffer.
 
 | Wire layout | FFmpeg registrations, both encode and decode |
 | --- | --- |

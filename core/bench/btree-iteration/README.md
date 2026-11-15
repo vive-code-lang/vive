@@ -1,5 +1,7 @@
 # Shared ordered iterator histories
 
+From `core/`, run `python3 bench/btree-iteration/check.py "$PWD" /tmp/vive-btree-iteration` for map traversal. Add `--projections` to exercise keys and values separately; the matching `profile.py` command measures whole lifecycles.
+
 `map.vive` and `set.vive` insert the supplied keys, open an iterator, read a prefix, and try to clone its current position. Each later command selects an iterator and a direction. The caller records the key and value, presence and exact remaining length after each command. A refused clone continues from the original position. The Rust 1.88 control uses `BTreeMap<u64, u64>` and `BTreeSet<u64>` and their stock double-ended iterators.
 
 On source `7dc2c9fd` and the normal `4cbcf61b` compiler, 5,466 ordinary histories and 645 forced allocation histories passed. The 132 clone refusals split evenly between map and set. The source iterator completed its suffix after each refusal. There were 513 setup refusals, 989 mixed suffixes after cloning, and 165 complete Reference frames. Release and fatal ASan/UBSan native builds agreed. The checker, Reference and native export all refused a set iterator with the wrong tree.

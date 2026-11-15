@@ -1,9 +1,8 @@
 # Working on the Core optimizer
 
-From the repository root, use `./dev` to build the pinned Core tool and run a
-focused check. The same commands work in a linked worktree. Use `./dev --lake
-/path/to/lake` to select an installed toolchain. Build messages go to stderr so
-the optimizer's JSON and generated C can be piped to other tools.
+Use this workflow to identify the checked operation, isolate the pass that changes it, replay a saved plan, and compare behavior before timing native code. An inspection can request more projections than a normal export and can therefore use substantially more memory; see the [scaling limits](../../benchmarks/results/2026-11-14-linear-compiler/README.md#evidence-limits).
+
+Run `./dev` from the repository root, including in a linked worktree. Select another toolchain with `./dev --lake /path/to/lake`. Build messages go to stderr, leaving JSON and C on stdout.
 
 ```sh
 ./dev build

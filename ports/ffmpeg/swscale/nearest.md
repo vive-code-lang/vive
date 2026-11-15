@@ -41,3 +41,5 @@ python3 ports/ffmpeg/swscale/geometry_native.py --report /tmp/nearest-native.jso
 python3 ports/ffmpeg/swscale/geometry_bench.py --compare 3bf5b82988fe535e2b82e7c0fe15fe324634d862 \
   --report /tmp/nearest-timing.json --tsv /tmp/nearest-timing.tsv
 ```
+
+The nearest-pixel checker requires `--report` and accepts `--stock` as a path to the reference FFmpeg executable. Use `--native-c` when testing a compiler other than the checkout’s default.

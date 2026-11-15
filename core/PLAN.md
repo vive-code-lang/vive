@@ -1,5 +1,7 @@
 # Core execution plan
 
+Use this document for proposed Core work and acceptance evidence, not as a list of missing compiler features. The [compiler-scaling qualification](../benchmarks/results/2026-11-14-linear-compiler/README.md) already records delivered indexing, graph traversal, frame and package changes. Remaining scaling work concerns expanded generic instances, wide joins, package images and root-specific specialization; the original [scaling design](../docs/research/compiler-scaling-design.md) remains a dated proposal.
+
 This is the Core team's execution plan after the owner-approved [Bend 2 study](../docs/research/bend-2-source-study.md). Jeff's team owns Core implementation and its validation. [DESIGN.md](DESIGN.md) defines the existing design and trust boundary; [the Core spec](spec/SPEC.md) and the paired compatibility contracts remain authoritative. This plan does not adopt Bend's type theory, tagged-word ABI or runtime.
 
 Evidence grades stay explicit: existing Core mechanisms have the scopes recorded
@@ -14,23 +16,14 @@ checker, native/runtime work and joint interface review.
 | Work | Build on current Core | Acceptance evidence |
 | --- | --- | --- |
 | Reviewed obligation coverage | Existing VC/SF/RP contracts, source checker and finite library/model proofs | Track the statement, specification dependencies, assumptions and exact model/native scope. Missing, weakened or unsupported obligations remain visible. Do not replace independent behavioral expectations with generated answers. |
-| End-to-end compiler phase costs | Shared source-graph/export-batch analysis and recent import separation | Pin workload/target/flags; separate cold/warm checking, specialization, C generation, native compilation and linking; report CPU/RSS and full edit-to-result latency. Preserve diagnostics and unchanged application products where expected. |
+| Remaining compiler scaling | Delivered compiler-scaling qualification and shared source-graph/export-batch analysis | Pin workload/target/flags; separate cold/warm checking, specialization, C generation, native compilation and linking; report CPU/RSS and full edit-to-result latency. Preserve diagnostics and unchanged application products where expected. |
 | Retained-code attribution | Start from the checked export graph and retain the reason for each edge | Trace procedures, instances, callbacks, descriptors, disposers, foreign adapters and runtime roots into objects/linker maps. Record symbols/sections and dependencies; DT_NEEDED or ELF size alone cannot identify scheduler retention. |
 | Refusal-preserving optimization | Existing checked bounds, original-path fallback and independent native/reference suites | Preserve branch/status, owner identity on each exit, caller bytes and output sentinels, allocation/cleanup traces and partial writes. Budget exhaustion may keep the original checked path; required safety evidence never falls back to unchecked execution. |
-| Bounded native disposal | Core-owned recursive-owner disposal fix identified in review | Iteratively construct a deep owner tree, dispose its original residents and check cleanup order/counts, allocation refusal and bounded native stack use. A modeled release or a successful shallow test does not establish safe native destruction at depth. |
+| Native disposal beyond the qualified fixtures | Implemented allocation-free recursive drop traversal and maintained bounded-stack fixture | Extend independent native coverage where new owning layouts or host boundaries require it; preserve cleanup order, refusal and original-address observations. |
 
 Core already implements the relevant source graph, custody checks and selected optimization/model proofs. Extend and profile them rather than introducing a duplicate graph or parsing emitted C to infer semantic roots. Existing performance handoffs retain their original source/tool/hardware scope; this plan is not a fresh measurement.
 
-Core found a native-stack overflow in the private recursive-record candidate
-(`9da3b951`, integrated as `61fe950a` on public `6afb6345`) after iterative
-construction. The correction uses live storage descriptors for a walk that
-allocates no traversal memory and whose native stack is independent of descendant
-depth. The maintained [iterative construction and disposal fixture](bench/owned-vector/recursive.vive)
-checks automatic and explicit disposal on a 128 KiB stack. Independent fixed-issuer
-checks covered cleanup order, refused allocations and original opaque-host
-addresses. These are finite native observations; [DESIGN.md](DESIGN.md) retains
-the renderer, compiler and host trust boundaries. Surface's failure-scope work
-proceeds independently.
+The allocation-free recursive-drop traversal is implemented and has a maintained [bounded-stack fixture](bench/owned-vector/recursive.vive). Its finite native checks do not prove arbitrary generated C correct.
 
 ## Value use and call transport
 
@@ -58,12 +51,7 @@ gain is established by the research-plan update.
 
 ## Retained failure-scope coordination
 
-The following retains the original bounded handoff. Current implemented Surface
-status and later qualification are recorded in the [Surface plan](../surface/PLAN.md).
-
-Surface first implements a bounded failure-scope experiment using the present ABI, explicit keep/replace error policy and explicit success consumption. Support the reviewed declaration query and both call exits; do not conflate a call consuming on both exits with one returning an owner on refusal. Core's independent review identified malformed finalizer Err(5) and explicit return Err while two owners are live as necessary named cases. [Surface plan](../surface/PLAN.md) · [frozen proposal](../surface/tests/resources/failure-scope/PROPOSAL.md).
-
-Before public Surface admission, review the affected paired specs/VC mappings. The isolated experiment does not widen Core grammar or host authority. General stored owning sums, asynchronous settlement and progress still need their own contracts.
+Surface owns the failure-scope qualification and its retained evidence. Consult the [Surface plan](../surface/PLAN.md) before proposing a Core interface change.
 
 ## Transformation obligations before representation wins
 

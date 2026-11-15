@@ -19,7 +19,7 @@ Jive Club and Soft Shuffle are approved supporting styles. Use Golden Swing for 
 | Source illustration | [Golden Swing PNG](../assets/brand/mascot/golden-swing.png) |
 | Supporting packs | [Jive Club cover](../assets/brand/supporting/jive-club/repository-preview-dark.png) / [Soft Shuffle cover](../assets/brand/supporting/soft-shuffle/repository-preview-dark.png) |
 
-The repository preview and avatars are ready to upload to GitHub. Committing these files does not change the organization's avatar or repository social-preview setting.
+Upload the preview or avatar through GitHub settings when requested; committing an asset does not change those settings.
 
 ## Logo use
 
@@ -54,7 +54,7 @@ The supporting-style SVG/GIF/WebM exports use a whole-composition sway. They are
 
 ## Regenerate
 
-Run `make brand` with a local Playwright Chromium installation and FFmpeg. Set `PLAYWRIGHT_MODULE` and `CHROMIUM_PATH` when needed. `./vive docs` builds the local asset gallery and ZIP downloads. Generated ZIPs and optional supporting motion exports stay out of Git; the essential README GIFs, production images, source masters and identity lock are committed.
+Run `make brand` to rebuild the committed production exports. The target installs `requirements/brand.txt`, checks the generated theme, prepares the approved art, renders the exports and refreshes the manifest. It also rewrites `assets/brand/README.md` from `scripts/finalize_brand_assets.py`. Install Playwright Chromium and FFmpeg locally. Set `PLAYWRIGHT_MODULE` and `CHROMIUM_PATH` when needed. `./vive docs` builds the local asset gallery and ZIP downloads. Generated ZIPs and optional supporting motion exports stay out of Git; the essential README GIFs, production images, source masters and identity lock are committed.
 
 [identity-lock.json](../assets/brand/identity-lock.json) records the approved primary/supporting roles and source hashes. The [brand manifest](../assets/brand/brand-manifest.json) records the current production exports. Earlier mascot/palette experiments and superseded README/GitHub SVG covers have been removed from the active asset tree; their history remains in Git. Browser-composed PNG/GIF/WebM files are the authoritative covers. The unused compiler-path illustration and old source-weave pattern are retired; jive-trail.svg supplies the current subtle background.
 
@@ -64,7 +64,7 @@ The owner selected **"Keep the vision. Skip the syntax."** with **"Your ideas di
 
 [voice.json](../assets/brand/voice.json) defines the lead, three-beat cover sequence and warning copy. The credit and dance jokes support the lead; they are not additional slogans repeated through the body. The cover moves from vision to credit to a tiny dance party; the README closes with "Made for agents. Rooting for you." Instructions, capability bullets and experimental status stay plain. Marketing must not turn token or deployment goals into measured wins. Internal database benchmarks stay out of promotional art and the README.
 
-The owner requested white mobility canes for the linked, dark-glasses-wearing Yuzus on 2026-10-26. Both partners hold a cane in their outer hand; their inner hands stay linked. Golden Swing remains primary, with Jive Club and Soft Shuffle as supporting styles. Humor comes from code and choreography, not blindness.
+Keep the approved white mobility canes and opaque dark glasses. Both partners hold a cane in their outer hand; their inner hands stay linked. Golden Swing remains primary, with Jive Club and Soft Shuffle as supporting styles. Humor comes from code and choreography, not blindness.
 
 Production assets live only under `assets/brand/`. Unused root-level image aliases and the retired blue/red geometric animation have been removed. Current assets replace their previous versions in place; Git retains history. Fonts and licenses remain intact.
 

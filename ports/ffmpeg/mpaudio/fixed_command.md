@@ -1,6 +1,8 @@
 # Standalone fixed MP3 command
 
-The standalone command handles an explicitly selected `mp3` fixed decoder with `s16le` output. For example, `vive-ffmpeg -c:a mp3 -f mp3 -i input.mp3 -f s16le output.pcm` uses the checked Layer III reader, gapless presentation and fixed synthesis. It requires no FFmpeg library. At info level it identifies itself as `standalone-checked` on stderr. [Command source](fixed_command.c)
+The standalone command handles an explicitly selected `mp3` fixed decoder with `s16le` output. For example, `vive-ffmpeg -c:a mp3 -f mp3 -i input.mp3 -f s16le output.pcm` uses the checked Layer III reader, gapless presentation and fixed synthesis.
+
+It requires no FFmpeg library. At info level it identifies itself as `standalone-checked` on stderr. [Command source](fixed_command.c)
 
 The fixed and registered commands use one parser. Input decoder options apply before `-i`. The last one wins, and the output PCM encoder, if specified, must agree with `-f`. The command admits its first presented frame before it opens the destination. Invalid input or a retained alias cannot truncate an existing file. PCM already published remains available after a later refusal. [Shared parser](command_args.c)
 

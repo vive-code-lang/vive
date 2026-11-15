@@ -5,7 +5,9 @@ requantization, antialiasing and the 32-sample synthesis window. The profile use
 the pinned GCC x86-64 build. Each antialias butterfly rounds its two products
 before adding or subtracting. The SSE window accumulates four partial sums,
 whereas the scalar window accumulates samples in the order of the upstream C
-routine. The decoder's selected DCT32 supplies a new block. Checked code reads
+routine.
+
+The decoder's selected DCT32 supplies a new block. Checked code reads
 that block and the previous ring history without modifying either. The adapter
 commits both copies of the block, the next ring offset and the strided PCM
 only after the whole slot succeeds. FFmpeg retains its original callbacks for

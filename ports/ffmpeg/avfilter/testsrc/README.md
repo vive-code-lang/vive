@@ -1,6 +1,6 @@
 # FFmpeg allrgb and allyuv
 
-`allrgb` generates all 16,777,216 RGB colors in a fixed 4096×4096 RGB24 frame. The checked source sets its format and time base, draws one cached image, clones it for each request, stops at the configured duration, and releases the image on graph teardown. The `allyuv` source uses the checked pixel row and its original FFmpeg scheduler. Its original native row handles overlapping planes.
+Use the registered `allrgb` source to generate every RGB color in one fixed 4096×4096 RGB24 frame. The checked source sets its format and time base, draws one cached image, clones it for each request, stops at the configured duration, and releases the image on graph teardown. The `allyuv` source uses the checked pixel row and its original FFmpeg scheduler. Its original native row handles overlapping planes.
 
 The upstream media builder enrolls both registered sources in `--profile checked`. The builtin profile also includes them. From this repository, a configured run can compare stock and checked programs with the genuine upstream FATE target.
 

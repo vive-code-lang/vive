@@ -1,6 +1,6 @@
 # Project material and evidence storage
 
-A fixture that defines correct behavior belongs with the test in Git. A transcript showing how one revision behaved belongs with that run in a private Vive release if the team needs to replay it.
+Keep maintained inputs and independent expectations in Git beside their owner. Preserve raw observations in a private Vive release when they are needed to inspect or replay a result; keep disposable output local.
 
 | Material | Where it belongs |
 | --- | --- |

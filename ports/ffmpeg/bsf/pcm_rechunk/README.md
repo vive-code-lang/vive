@@ -1,6 +1,6 @@
 # PCM packet rechunking
 
-FFmpeg 8.1.1 registers `pcm_rechunk` as a bitstream filter. D-Cinema, MXF and GXF muxers can invoke it automatically. The Vive code selects whether to move, split or append a packet, advances known timestamps and chooses the silence byte for padding. FFmpeg supplies `AVPacket` storage, reference counts, property copying, byte transfers and timestamp rescaling. [Packet flow](filter.vive) · [Sizing and timing policy](policy.vive) · [FFmpeg adapter](pcm_rechunk_vive_adapter.h)
+Use `pcm_rechunk` to regroup PCM packet samples for the destination format. D-Cinema, MXF and GXF muxers can invoke it automatically. The Vive code selects whether to move, split or append a packet, advances known timestamps and chooses the silence byte for padding. FFmpeg supplies `AVPacket` storage, reference counts, property copying, byte transfers and timestamp rescaling. [Packet flow](filter.vive) · [Sizing and timing policy](policy.vive) · [FFmpeg adapter](pcm_rechunk_vive_adapter.h)
 
 A newly allocated chunk stays live until its properties have been copied or its reference has been released. Allocation, property copy, fetch and reference operations take the checked failure edge on an FFmpeg error. A partial packet survives `EAGAIN`. The direct Surface caller exposes sizing as `Result[Width,Invalid]`, with error code 22. [Surface caller](surface/width_direct.vive)
 

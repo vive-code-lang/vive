@@ -1,6 +1,6 @@
 # Deques, maps and sets of owned values
 
-Import a collection relative to your source file. Its representation is private, and its operations are ordinary generic Vive procedures:
+These collections store and transfer owned values through checked procedures. Import a collection relative to your source file. Its representation is private, and its operations are ordinary generic Vive procedures:
 
 | Library | Public operations | Ownership on success |
 | --- | --- | --- |

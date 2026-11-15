@@ -1,6 +1,8 @@
 # Layer III presentation client
 
-The raw PCM client opens `-f mp3` through pinned libavformat and passes its original packets and skip/discard metadata to the registered `mp3` fixed-point or `mp3float` decoder. FFmpeg owns demuxing, packet timestamps, gapless presentation and the remaining decoder stages. Libswresample packs the decoder planes to interleaved little-endian S16 or F32 at the decoded rate and channel count. The default decoder in both tested builds is `mp3float`, including for S16 output. Explicit fixed-point decoding produces its own PCM. [Public API](client.h) · [Registered stages](registered.md)
+The raw PCM client opens `-f mp3` through pinned libavformat and passes its original packets and skip/discard metadata to the registered `mp3` fixed-point or `mp3float` decoder.
+
+FFmpeg owns demuxing, packet timestamps, gapless presentation and the remaining decoder stages. Libswresample packs the decoder planes to interleaved little-endian S16 or F32 at the decoded rate and channel count. The default decoder in both tested builds is `mp3float`, including for S16 output. Explicit fixed-point decoding produces its own PCM. [Public API](client.h) · [Registered stages](registered.md)
 
 `mpa_client_open` borrows a fresh `FILE *`. Seekable regular files expose their size. Standard input and other nonseekable descriptors remain streams. `mpa_client_next` returns one reference-counted PCM frame with its PTS, DTS, duration, rate and sample count. The caller releases each successful frame and may retain it past the next pull or client teardown. EOF and errors leave the destination frame untouched. `mpa_client_observe` exposes each incoming packet’s position, size, timestamps, duration and trim counts. `mpa_client_write` drains to an already-open stream and reports write failures. The calling command owns both files and its existing alias and overwrite policy. [Implementation](client.c)
 

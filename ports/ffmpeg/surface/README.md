@@ -13,3 +13,5 @@ python3 ports/ffmpeg/surface/check.py --ffmpeg "$STOCK_FFMPEG" \
 ```
 
 Use a stock FFmpeg 8.1.1 build with its PNG decoder, image2pipe demuxer and rawvideo encoder. The committed scalar receipt uses the Vive sources and test driver at `14940d7`.
+
+The source check requires `--ffmpeg` pointing to the pinned stock executable and `--source-revision` identifying the checked-out Vive source. Save a new report under `/tmp` rather than replacing the retained scalar-0 receipt.

@@ -1,5 +1,7 @@
 # Surface standard modules
 
+Import these modules through ordinary Surface source. Check an application with `./surface/vive check PATH` from the repository root; inspect its public contracts with `./surface/vive api PATH`. Consult each module’s source for its exact signature and supported profile.
+
 These are maintained ordinary Surface programs. They use the same checking,
 module visibility, capabilities and Core lowering as application code.
 

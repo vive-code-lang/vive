@@ -1,5 +1,7 @@
 # Registered Matroska packet costs
 
+From the repository root, run `./benchmarks/bench check mkv-packet-fifo` to check this workload or `./benchmarks/bench run mkv-packet-fifo` to time it. Maintained shapes: `mkv-packet-fifo`.
+
 These cases replay bounded operations from the FFmpeg 8.1.1 Matroska demuxer experiments. The archive sources and literal packet tapes travel with the benchmark. A fresh clone can run them without the historical review refs or an FFmpeg installation.
 
 | Cases | Operation and controls | Historical experiment |
@@ -12,7 +14,7 @@ The archived checked procedures are LGPL-2.1-or-later. The lacing case retains t
 
 The capture uses the original two-track, four-second, 8 kHz bitexact PCM16/FLAC mux at FFmpeg revision `239f2c733de417201d7ad3b3b8b0d9b63285b2b1`. Its 63 PCM and 56 FLAC packets contain 82,918 payload bytes. `packets.bin` retains the first four PCM packets and three four-packet FLAC groups, starting at FLAC packets 0, 24 and 52. `laces.bin` contains the original Matroska test generator's complete wire blocks for these packets. The 256-frame block divides the first 1,024-byte PCM packet into 256 original four-byte spans.
 
-To regenerate the two tapes, supply the directory containing the pinned stock FFmpeg and ffprobe executables.
+To regenerate both original tapes, run the [historical capture script](https://github.com/vive-code-lang/vive/blob/ffe98f2/benchmarks/cases/ports/ffmpeg/formats/mkv_shared/capture.py) from the root of that revision. Supply the directory containing the pinned stock FFmpeg and ffprobe executables.
 
 ```sh
 python3 benchmarks/cases/ports/ffmpeg/formats/mkv_shared/capture.py --ffmpeg-dir /path/to/ffmpeg-8.1.1/bin

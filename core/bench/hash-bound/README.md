@@ -30,7 +30,7 @@ On the library source `e2d4c4c9`, the same Rust and Vive clients exercised each 
 
 ## Clang++ flat and node tables
 
-`profile.py --clang CORE OUT` compares the same whole map/set history against GNU standard unordered collections and Boost flat collections. The shared C driver brackets the call, including construction, growth, lookup, removal and destruction. Both C++ containers own the same hash salt and map payloads. C++ reserve receives the total required capacity. Vive reserve receives the additional capacity.
+From `core/`, run `CC=clang-18 python3 bench/hash-bound/profile.py --clang . /tmp/vive-hash-policy`. The first positional argument is the Core checkout containing `.lake/build/bin/nativeC` and `runtime/`; the second is the output directory. Choose a new output directory; the runner creates it. The run requires Valgrind/Callgrind, the compiler named by `CC`, Clang++ (or `CXX`) and Boost headers. Omit `--clang` and set `RUSTC` for the Rust comparison. The Clang mode compares the same whole map/set history against GNU standard unordered collections and Boost flat collections. The shared C driver brackets the call, including construction, growth, lookup, removal and destruction. Both C++ containers own the same hash salt and map payloads. C++ reserve receives the total required capacity. Vive reserve receives the additional capacity.
 
 Clang 18.1.3 compiled all three arms at `-O3 -march=x86-64-v3`, using Boost 1.83 and libstdc++ on x86-64 Linux. All 672 ordinary histories and all eight profiled outputs agreed on source `5f1f3995`. Counts are Callgrind guest instructions.
 

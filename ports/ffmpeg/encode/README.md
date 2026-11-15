@@ -1,7 +1,5 @@
 # Buffered MPEG-4 encoding
 
-Implementation correction: historical `map` results here used a compiler-generated C loop that bypassed the checked map body. Core `fc13a806` removes that path and compiles the ordinary checked source. The recorded measurements and source-token counts retain their named revisions; they do not establish current-source performance or completion of the native-Vive migration. [Current native boundary](../../../core/runtime/README.md)
-
 The FFmpeg-linked `vive-ffmpeg` reads one progressive 8-bit YUV420P YUV4MPEG2 stream, encodes MPEG-4 Part 2 with up to two B pictures between reference pictures, and muxes the result into Matroska. The frame rate comes from the Y4M header. This profile fixes the GOP size at 12 and the quantizer at 3.
 
 ```sh
@@ -14,7 +12,7 @@ Vive schedules input reads, encoder submission, packet writes, flush and trailer
 
 The linked library supplies the Y4M demuxer, MPEG-4 compression and Matroska writer. The hybrid Y4M registration calls existing Vive routines for the formats it supports. Files and pipes use FFmpeg I/O; a limit counts input frames and the encoder can emit several buffered packets during flush. MPEG-4 is lossy, and Matroska may infer or omit an initial DTS. The independent checker compares packet payloads, pre-mux timestamps, stored and inferred packet times, and decoded frames in presentation order. [Command oracle](check.py) · [Build the paired libraries](../upstream/media.md)
 
-MPEG-4 emits limited-range YUV. For explicitly full-range Y4M input, two checked byte maps convert luma and chroma in the writable packet. Untagged and limited-range samples pass directly to the encoder. The retained libswscale implementation supplies the independent control. [Checked maps](range.vive) · [Range oracle](range_check.py)
+MPEG-4 emits limited-range YUV. For explicitly full-range Y4M input, two checked byte maps convert luma and chroma in the writable packet. Untagged and limited-range samples pass directly to the encoder. The retained libswscale implementation supplies the independent control. [Checked maps](range.vive) · [Range oracle](range_check.py) Historical map timings used a compiler-generated C loop that bypassed the checked body; Core `fc13a806` retired that path. Those timings do not measure the current checked implementation. [Native boundary](../../../core/runtime/README.md)
 
 A bad next frame marker ends input with a diagnostic. Passing `-xerror` makes that demux error fail the command. In either case, the scheduler first flushes frames the encoder already accepted. A short final plane is an ordinary demux EOF in FFmpeg 8.1.1. The input must be progressive native 4:2:0. [Host operations](host.c) · [Accepted flags](command.c)
 

@@ -1,5 +1,7 @@
 # Native Core programs
 
+Run commands in this guide from `core/`. For maintained performance comparisons, use the [benchmark suite](../../../benchmarks/README.md) from the repository root. Fixture-specific guides below retain their own qualification boundaries.
+
 `nativeC` checks the same Core program as `vive check-exe` and emits C11 for Linux LP64 and Clang. Programs can use ordinary procedures, owned buffers, channels, publication and transaction settlement together. Run from `core/`.
 
 ```sh

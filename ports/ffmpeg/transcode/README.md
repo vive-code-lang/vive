@@ -1,5 +1,7 @@
 # Video decoding and QOI encoding with `vive-ffmpeg`
 
+For the tested codec boundaries, see [QOI registration](../upstream/QOI.md), [QuickTime Animation decoder](../upstream/qtrle.md), and [PNG input](../png_file.md). The FFmpeg-linked command still relies on the configured upstream decoder for each selected input.
+
 The optional FFmpeg-linked build accepts an automatically detected local input, chooses its first video stream, and writes frames in display order. It can emit raw RGB24 or YUV420P, or encode native RGB24 as a sequence of QOI images. The checked Vive program drives demux, decoder submission, retry, receive and flush. FFmpeg supplies demuxers and native decoders. The plain standalone build keeps its format-specific commands and requires no FFmpeg libraries.
 
 ```sh

@@ -1,5 +1,7 @@
 # Checked media playback with SDL2
 
+The audio codec profiles are documented under [WAVE](../wave/README.md) and [FLAC decode](../flac_decode.md); video input uses [YUV4MPEG2](../upstream/y4m.md). Playback qualification covers the selected SDL backend, not physical devices.
+
 `vive-ffplay` plays integer PCM WAVE and native FLAC on an SDL2 audio device. On Apple arm64 it presents progressive eight-bit YUV4MPEG2 frames on an SDL window using checked planar conversion. It reads regular files or standard input and produces no encoded output. Use `-autoexit` to return after playback. Without it the event loop waits at EOF until quit.
 
 ```sh

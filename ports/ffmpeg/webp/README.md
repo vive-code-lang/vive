@@ -63,3 +63,5 @@ python3 ports/ffmpeg/webp/cli_check.py --app "$case_dir/application/vive-ffmpeg"
 ```
 
 The producer uses Pillow with WebP support for an independent libwebp decoder. Repeat with `--sanitize` and a separate output directory to instrument the standalone command and ABI tests. It checks exact pixel values from named files and pipes, every packing threshold, transparent RGB, maximum dimensions on a single axis, FATE source re-encoding, malformed RIFF topology, invalid index/table/raw lengths, preserved output sentinels and source/output aliases. [Producer](check.py) · [Retained result](results-macos.json)
+
+The baseline checker takes `--reference` and `--out` as required paths; `--results` selects the receipt location. Keep its generated fixtures and build outputs in scratch, and use the separate decode and CLI checks for those public paths.

@@ -1,6 +1,8 @@
 # Registered Motion JPEG tables
 
-FFmpeg 8.1.1 calls these procedures from its original `libavcodec/mjpegdec.o`. Vive reads quantization selectors and 8/16-bit coefficients, checks Huffman class and code lengths, and copies the defined symbols after FFmpeg constructs the VLC tables. FFmpeg retains the VLC allocator, decoder context, error logger and other frame decoding stages.
+FFmpeg 8.1.1 calls these procedures from its original `libavcodec/mjpegdec.o`. Vive reads quantization selectors and 8/16-bit coefficients, checks Huffman class and code lengths, and copies the defined symbols after FFmpeg constructs the VLC tables.
+
+FFmpeg retains the VLC allocator, decoder context, error logger and other frame decoding stages.
 
 The timings below were measured on private FFmpeg builds at the source revisions named in each table. The public-source replay at `affd618f` separately built three registered products with public Core `3d9a3b73`. Each matched stock on 69 invocations and 91,127,258 decoded bytes. Repeating the six bit-copy builds and nine registered exports with Core `c1da8796` and source composition `f4c1bd49` produced identical generated C and identical machine text in the three original MJPEG callers. The separately repaired native DHT reader appears only in its named comparison. [Public functional results](public-source-linux.json)
 

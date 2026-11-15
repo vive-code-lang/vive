@@ -1,5 +1,7 @@
 # FFmpeg command-line option groups
 
+For operations after option parsing, start with the [command guide](../README.md#find-a-command-or-component). These registered parser callbacks classify and apply options; they do not implement the codec or container selected by an option.
+
 The actual FFmpeg executable calls checked Vive to classify each argument and decide whether to open an input group, close an output group, consume a value, set a flag or reject the command. Vive implements the single-argument lifetime of `--`, optional exit arguments, negated boolean options, file-backed keys and stream specifiers. FFmpeg supplies its configured option tables and AVOption dictionaries and owns the allocated groups. Windows argument conversion and the execution of an option's native callback remain upstream.
 
 `parse_optgroup` also calls Vive. It walks the recorded options in order, checks the input or output group against each option's flags, and stops at the first rejected write. The adapter reads flags from FFmpeg's configured option table, emits its diagnostics and calls its typed setter. A misplaced input-only option on an output is rejected before the next setter runs. A missing file-backed value leaves the existing output untouched, even with `-y`.

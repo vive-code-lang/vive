@@ -1,6 +1,8 @@
 # JPEG-LS sample-interleaved RGB
 
-The upstream FFmpeg 8.1.1 decoder reports sample interleave (ILV2) as unimplemented. Its CLI still returns success and a black frame on four valid CharLS inputs. With `--enable-libvive-jpegls-sample`, the original registered `jpegls` decoder calls Vive for RGB regular prediction, run decoding, interruption and reconstruction. The row procedure borrows the previous row and writes the current one. The original C reader owns the entropy cursor, Golomb contexts, frame, restart handling and pixel-format conversion. The checked implementation handles three channels with 2–8 bits per sample.
+The upstream FFmpeg 8.1.1 decoder reports sample interleave (ILV2) as unimplemented. Its CLI still returns success and a black frame on four valid CharLS inputs. With `--enable-libvive-jpegls-sample`, the original registered `jpegls` decoder calls Vive for RGB regular prediction, run decoding, interruption and reconstruction. The row procedure borrows the previous row and writes the current one.
+
+The original C reader owns the entropy cursor, Golomb contexts, frame, restart handling and pixel-format conversion. The checked implementation handles three channels with 2–8 bits per sample.
 
 Three registered FFmpeg products matched CharLS on all four original images, 786,432 RGB bytes per product. The cases cover lossless and near-lossless images, including restart intervals of 7 and 300. The other 27 decoder inputs retained the stock results. Each program also matched 32 independent CharLS encodes, including single-pixel rows, long runs, sub-byte precision and full-color photographs. A gradient mutation changed 189,971 bytes of the standard lossless image, beginning at byte 768. Changing the interruption sign changed 124,001 bytes, beginning at byte 1,533. Both mutations preserved the line-interleaved control. [Results](linux.json)
 

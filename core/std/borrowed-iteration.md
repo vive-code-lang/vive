@@ -1,6 +1,6 @@
 # Borrowed collection iteration
 
-Call the constructor with a shared view and keep that view until you drop the iterator and its returned items. A scoped record such as `VectorIter<T>@vec` belongs to that exact `vec`, including on an error return. Another view with the same type cannot advance it. The iterator carries its position and the generated code takes the view as an argument. There is no stored runtime anchor pointer. [Checker](../Vive/Core/Check.lean) · [Scope regression cases](../bench/scoped-records/check.py)
+A borrowed iterator is tied to the exact view used to construct it. Call the constructor with a shared view and keep that view until you drop the iterator and its returned items. A scoped record such as `VectorIter<T>@vec` belongs to that exact `vec`, including on an error return. Another view with the same type cannot advance it. The iterator carries its position and the generated code takes the view as an argument. There is no stored runtime anchor pointer. [Checker](../Vive/Core/Check.lean) · [Scope regression cases](../bench/scoped-records/check.py)
 
 | Collection | Constructors | Traversal |
 | --- | --- | --- |

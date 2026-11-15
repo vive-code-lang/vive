@@ -1,5 +1,7 @@
 # Surface token-efficiency target
 
+Read the two required metrics first. The later sections retain individual studies and their limits; none substitutes for the whole-task acceptance gate.
+
 Owner requirement: Surface must target **at least 2x token efficiency versus equivalent direct Core authoring**, while preserving guarantees and useful execution performance. This is the minimum acceptance gate, not a stopping point: continue reducing total agent work beyond it. The first [six-task source probe](authoring/README.md) records a median Surface/Core ratio of 0.670, below the required efficiency floor. Its controls are historical. The later [model-driven development pilot](authoring/agent-pilot/README.md), with stronger Core teaching, records median source/model ratios of 0.754/0.517 and a model ratio of totals of 0.584. All twelve first submissions pass, so repair cost is not exercised. Neither public development sample passes the minimum gates; the broader held-out whole-task gate remains unrun.
 
 ## Two measurements, both required

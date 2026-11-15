@@ -112,3 +112,5 @@ On an Intel Xeon Platinum 8573C, the ordinary 16×16 source made little differen
 | Intra 16×16, 10-bit | 1.069 | 1.060–1.079 |
 
 The primary corpus comes from the checked residual-reconstruction fixture, including High 4:2:2, High 4:4:4 Predictive, lossless and three SPS depth probes with shared CAVLC slices. The predictor-specific fixtures add independent all-intra x264 streams with horizontal, vertical, uniform and sloped regions. Core commit `9791ff06a823d48a2da45a1c500b3bc279f325f6` exported the ordinary source as C. Both timed FFmpeg 8.1.1 binaries used Clang 18 and NASM on the same Linux CPU. The guard instruments the checked C and test code; complete decoder binaries run in the normal release configuration.
+
+The prediction builder accepts `--out`, `--archive` and `--native-c`. Keep prediction measurements separate from the inverse-transform registration, even when both providers share an FFmpeg build.

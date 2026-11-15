@@ -22,6 +22,8 @@ Timing fields can be absent. For example, unseekable WAVE with no declared sampl
 
 AIFF uses its checked FORM, chunk, COMM, SSND, layout and PCM packet readers. It reports the COMM frame count as the stream duration and exposes the physical PCM independently. That matters for zero-count headers, open-ended FORM or SSND sizes, and a final fractional sample. Files can seek back to sound that precedes COMM and can read text or channel layouts after sound. A pipe requires COMM first and finishes header discovery at SSND. The regular stock AIFF mux writes a zero FORM length on nonseekable output, which neither probe admits as a valid AIFF file. Vive’s explicit finite-pipe writer emits the same usable bytes as seekable stock output. The supported AIFF encodings are signed 8/16/24/32-bit big-endian PCM, signed 16-bit little-endian, unsigned 8-bit, and big-endian float32/float64. [Checked AIFF reader](../aiff/README.md)
 
+For container admission and packet behavior, see the [Matroska reader](../matroska/README.md), [WAVE reader](../wave/README.md), and [AIFF reader](../aiff/README.md). This executable is separate from the [libavformat-backed packet probe](../packet_probe/README.md), which has a different command profile and dependency boundary.
+
 ## Independent checks
 
 ```sh

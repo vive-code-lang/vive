@@ -1,5 +1,7 @@
 # Writing a .vive program
 
+Run Core examples from the `core/` directory. The examples cover different compiler and adapter boundaries; their linked qualification reports retain their original revisions.
+
 [host_owned/](host_owned/README.md) demonstrates the experimental owning-Rust
 entry with an ordinary Deque and independent Pair. Its guide uses the opt-in
 `nativeOwn` build target and maintained renderer/provider contract.

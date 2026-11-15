@@ -1,6 +1,8 @@
 # MOV and MP4 packet reader
 
-The standalone reader demuxes AVC and AAC-LC tracks from classic and fragmented MOV/MP4. Its FFmpeg-style command copies a mapped track to raw packet data or puts AAC packets in ADTS frames. It uses checked Vive for box extents, sample descriptions, sizes, chunk mapping, composition offsets, edit fields, fragment defaults, packet progression and ADTS headers. C owns the packet index, seekable input, forward pipe reads and output files. The linked executable uses libc and the shared file opener.
+The standalone reader demuxes AVC and AAC-LC tracks from classic and fragmented MOV/MP4. Its FFmpeg-style command copies a mapped track to raw packet data or puts AAC packets in ADTS frames.
+
+It uses checked Vive for box extents, sample descriptions, sizes, chunk mapping, composition offsets, edit fields, fragment defaults, packet progression and ADTS headers. C owns the packet index, seekable input, forward pipe reads and output files. The linked executable uses libc and the shared file opener.
 
 ```sh
 vive-mov -f mov -i input.mp4 -map 0:v:0 -c copy -f data video.packets

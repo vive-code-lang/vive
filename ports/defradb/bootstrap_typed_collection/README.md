@@ -1,6 +1,6 @@
 # A two-row typed collection
 
-`TypedCollection` owns two optional `TypedDocument` rows. Insert accepts a vacant handle. Update and delete require an occupied one. A row lookup borrows the selected document so callers can use the existing field projections. The handles 0 and 1 belong to this collection.
+This example combines the owned table with typed fields. Run its native witness before moving to the [scan interface](../bootstrap_typed_scan/README.md) or [live client](../bootstrap_typed_client/README.md). `TypedCollection` owns two optional `TypedDocument` rows. Insert accepts a vacant handle. Update and delete require an occupied one. A row lookup borrows the selected document so callers can use the existing field projections. The handles 0 and 1 belong to this collection.
 
 `document_copy` retains the field capacity and visits occupied slots. It copies each `Field` into a fresh document, preserving absent fields, explicit null, signed integer bits, booleans and UTF-8 text. The caller supplies mutable scratch large enough for the longest text field. One buffer serves all fields. A refusal may change the scratch contents. Insert and update publish a document only after every field has been copied. [Document copy](../bootstrap_typed_fields/document.vive) · [Collection](collection.vive)
 

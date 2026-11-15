@@ -67,3 +67,5 @@ These commands default to the compiler archive
 `fc5d5d5307b5efda65744ae73528238c06740a34` and the repository's pinned
 FFmpeg build. Supply `--native-c` and either `--stock` or
 `--stock-build` to select the same tools at another location.
+
+Use `--stock /path/to/ffmpeg` to override the geometry checker’s cached reference executable and `--native-c` to select the compiler. The exhaustive point option expands the comparison across the full 24-bit RGB space, so leave it off for ordinary geometry iteration.

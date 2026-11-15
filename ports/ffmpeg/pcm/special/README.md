@@ -1,6 +1,8 @@
 # D-Cinema, SGA, VIDC, LXF and scaled PCM
 
-The optional FFmpeg patch replaces the sample conversions of six registered decoders and the two encoders supplied for these formats by FFmpeg 8.1.1. FFmpeg retains codec descriptors, allocation, timestamps, framing and incomplete-packet policy. Each checked call reads one packet span and writes one frame plane, or does the reverse. [Vive sample code](samples.vive) · [Adapter](special_pcm.h) · [Pinned FFmpeg codec](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavcodec/pcm.c)
+The optional FFmpeg patch replaces the sample conversions of six registered decoders and the two encoders supplied for these formats by FFmpeg 8.1.1.
+
+FFmpeg retains codec descriptors, allocation, timestamps, framing and incomplete-packet policy. Each checked call reads one packet span and writes one frame plane, or does the reverse. [Vive sample code](samples.vive) · [Adapter](special_pcm.h) · [Pinned FFmpeg codec](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavcodec/pcm.c)
 
 | Registry name | Direction | Checked conversion |
 | --- | --- | --- |

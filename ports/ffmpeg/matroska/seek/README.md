@@ -1,6 +1,8 @@
 # Matroska cue seeking
 
-FFmpeg 8.1.1 built with `--enable-libvive-mkvseek` uses Vive to find the preceding or following entry in the selected stream's Matroska index. The checked binary search orders signed timestamps and borrows native entries one at a time. FFmpeg still owns cue parsing, index growth, AVIO positioning, decoder queues and packet references. A search that encounters a discarded entry or needs to walk past a non-key entry uses FFmpeg's general index routine. FFprobe's existing `-read_intervals` and FFmpeg's input `-ss` reach the registered callback. [Index search](index.vive) · [Native boundary](mkv_seek_adapter.h) · [FFmpeg patch](registered.patch)
+FFmpeg 8.1.1 built with `--enable-libvive-mkvseek` uses Vive to find the preceding or following entry in the selected stream's Matroska index. The checked binary search orders signed timestamps and borrows native entries one at a time.
+
+FFmpeg still owns cue parsing, index growth, AVIO positioning, decoder queues and packet references. A search that encounters a discarded entry or needs to walk past a non-key entry uses FFmpeg's general index routine. FFprobe's existing `-read_intervals` and FFmpeg's input `-ss` reach the registered callback. [Index search](index.vive) · [Native boundary](mkv_seek_adapter.h) · [FFmpeg patch](registered.patch)
 
 The standalone `vive_mkv_seek_packet` takes borrowed file bytes, a physical Matroska track number and a decimal timestamp in seconds. It uses the recovered EBML reader to resolve the track's CueClusterPosition, then uses the packet reader to return a file position, payload window and PTS. Its supported profile is a complete, unlaced packet on an indexed PCM16 track with zero CodecDelay. It admits an interior cue and an exact final positive cue. Queries that need to grow an index use the registered libavformat path. [Recovered cue and decimal-time parser](../seek.vive) · [Borrowed packet seek](mapped.vive) · [C ABI](mkv_seek.h)
 

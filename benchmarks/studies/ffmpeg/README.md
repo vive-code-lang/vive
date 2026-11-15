@@ -1,5 +1,7 @@
 # FFmpeg product measurements
 
+This guide includes retained study recipes. Run `./benchmarks/bench study` for the current maintained selectors. For an older selector, search `./benchmarks/bench coverage QUERY --details` and use the direct driver or the [frozen benchmark checkout](../../HISTORY.md). Historical commands and results below describe their original study boundaries.
+
 These studies use the actual FFmpeg 8.1.1 command, public AVCodec/AVFormat client, or Vive application. The original port experiments pinned FFmpeg to `239f2c733de417201d7ad3b3b8b0d9b63285b2b1`. The registry links each replay to its source and evidence. Historical products can use different Core compiler revisions. The native suite builds the matched pre-unification, post-unification, Clang C++ and Rust comparisons.
 
 Run one prepared profile from the repository root. The command first compares outputs, then takes two samples per product in alternating order.
@@ -13,16 +15,16 @@ python3 benchmarks/studies/ffmpeg/run.py mpeg4-encode --rounds 6 \
 
 The JSON records each invocation, work units, binary paths and sizes, host, Python-launched child peak RSS, wall time, user and system CPU time, and output size. Each job also reports median time per work unit and the median paired wall-time ratio to its named reference. Registered build receipts contribute their source revision and profile when available. `--artifacts` retains the input, outputs and report in a new directory. Use `--cpu N` on Linux for a fixed CPU. The resident QOI, VP8, Ogg and CAF clients also report time inside the codec or format API. Their process clocks include startup. The playback clock includes SDL’s real wait for presentation.
 
-Use `--rss-control` to measure resident memory from a small native launcher after the paired clocks. It checks the complete qualification output again and records `jobs[].native_peak_rss_bytes` by product. When qualification and timing use different commands or output destinations, it measures both. The existing `max_rss_bytes` field retains the original Python `wait4` observation. On Linux the launcher can set the apparent peak of a small process. On the same 20,113-sample PCM input, holding 0, 32 or 64 MiB in Python moved the apparent stock and checked FFmpeg peaks from 16.50 to 48.75 and 80.83 MiB. Native observations were 9.75–10.50 MiB with all 40,226 output bytes equal. On M5 Max, both launchers stayed within 10.84–11.06 MiB across the three held-memory sizes. [Two-host process-memory control](diagnostics/process-rss.json.gz)
+Use `--rss-control` to measure resident memory from a small native launcher after the paired clocks. It checks the complete qualification output again and records `jobs[].native_peak_rss_bytes` by product. When qualification and timing use different commands or output destinations, it measures both. The existing `max_rss_bytes` field retains the original Python `wait4` observation. On Linux the launcher can set the apparent peak of a small process. On the same 20,113-sample PCM input, holding 0, 32 or 64 MiB in Python moved the apparent stock and checked FFmpeg peaks from 16.50 to 48.75 and 80.83 MiB. Native observations were 9.75–10.50 MiB with all 40,226 output bytes equal. On M5 Max, both launchers stayed within 10.84–11.06 MiB across the three held-memory sizes. [Two-host process-memory control](../../HISTORY.md)
 
 
 The MP3 synthesis studies run the original fixed DCT through standalone and registered decoders, and compare the original and grouped x86 float windows over eight complete stream traversals. [MP3 synthesis commands](mp3_synthesis/README.md)
 
 The registered PCM studies cover all five original packed/planar codecs, the compiler-only lowering, and all 25 signed/unsigned, integer and IEEE codec paths. Select a short startup job or the original 16 MiB stream for any codec. [Registered PCM commands](pcm_codecs/README.md)
 
-The AMR speech studies expose a warmed public AVCodec clock and a separate full FFmpeg process clock. The default uses 72 independently encoded NB and WB frames. Individual modes and the seven historical decoder cohorts can be replayed explicitly. [AMR speech decoding](amr_decode/README.md)
+The AMR speech studies expose a warmed public AVCodec clock and a separate full FFmpeg process clock. The default uses 72 independently encoded NB and WB frames. Individual modes and the seven historical decoder cohorts can be replayed explicitly. [AMR speech decoding](../../../ports/ffmpeg/amr/README.md)
 
-The registered PCM rechunk study measures aligned DAUD, split, append and fractional raw-PCM delivery. Its 80-process default and 1,600-process full profile can also compare before/after Core providers linked into the same FFmpeg objects. [PCM rechunk setup and replay](pcm_rechunk/README.md)
+The registered PCM rechunk study measures aligned DAUD, split, append and fractional raw-PCM delivery. Its 80-process default and 1,600-process full profile can also compare before/after Core providers linked into the same FFmpeg objects. [PCM rechunk setup and replay](../../../ports/ffmpeg/bsf/pcm_rechunk/README.md)
 
 ## Product preparation
 
@@ -75,4 +77,6 @@ The coverage registry records bounded replays under `replay` and original full e
 
 The 39 process and resident studies in `ffmpeg-products.json` passed 76 workloads in 358 timed child processes. The seven AVBSF and indexed Matroska studies in `ffmpeg-packet-products.json` passed 23 workloads in 108 timed child processes. The macOS runs used Apple M5 Max and the Linux runs used Intel Xeon Platinum 8573C. Each record identifies the actual product, job, measured units, argument vector and CPU affinity.
 
-[Qualification and product provenance](results/qualification.json) · [All 466 raw samples](results/samples.tsv) · [AVBSF and indexed Matroska builds](packet_products/README.md)
+[Qualification and product provenance](../../HISTORY.md) · [All 466 raw samples](../../HISTORY.md) · [AVBSF and indexed Matroska builds](packet_products/README.md)
+
+The process-memory diagnostic and 466-sample qualification payload are archived evidence. Restore the `studies` artifact group with `python3 scripts/artifacts.py restore studies`; consult the [artifact catalog](../../../docs/artifacts/README.md) for release inventories.

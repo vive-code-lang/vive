@@ -1,7 +1,6 @@
 # GIF input format
 
-The GIF demuxer scans the GIF87a or GIF89a header and exposes the original
-compressed byte stream to FFmpeg's GIF parser. Seekable inputs also publish the
+Use FFmpeg's registered GIF input format to scan GIF87a or GIF89a headers and hand compressed bytes to the GIF parser. Seekable inputs also publish the
 image count, accumulated graphics-control delay, comments and frame rate.
 Pipes preserve the header for the first packet and do not scan the rest of the
 input. The scanner holds at most one fixed-size field at a time. AVIO owns the

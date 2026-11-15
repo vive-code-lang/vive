@@ -1,5 +1,11 @@
 # Surface-to-Core interface
 
+For a new connector, start with the boundary and entry paths, then consult the relevant profile and its qualification. The sections below retain narrower historical reviews; their pins apply only to the stated cohorts.
+
+The [local one-owner wrapper](tests/records/owned-wrappers/source-candidate/README.md) lowers construction and destructive unpack to existing Core resource operations. This qualified private Source connector keeps the child's terminal obligation; public wrapper transport and private consuming helper parameters are separate work.
+
+Pure copyable native inputs now have a separate [qualified profile](tests/records/native-outcome-inputs/README.md). Checked cleanup scopes also admit [copied field results](tests/records/field-scopes/README.md) from a complete RHS outcome. Neither grants owning fields, loans or general host/view composition.
+
 Surface emits Core procedures with named slots, explicit call outcomes and the grants required by each operation. Core checks the linked module once. Its reference executor, optimizer and native lowering consume the same procedure graph. The [paired specifications](../docs/spec/README.md) and [reviewed sources](../docs/spec/sources.lock.json) identify the supported language and host boundaries.
 
 The [paired reference and source review](../docs/spec/README.md) record the current
@@ -288,6 +294,16 @@ retains complete behavior/refusal receipts at their actual pins. Core source,
 ABI and theorems are unchanged. Standalone entries, richer host transport,
 borrowed bytes and general resource/concurrency remain outside this word-only bridge.
 
+Declaration queries refresh Core dependencies under an OS lock before reading
+metadata. A failed refresh publishes no facts. Direct Lake builds still need
+checkout coordination; rebuild Reference and native tools separately after IR
+changes. `--core-query compiled` selects the optional declaration executable;
+interpreted queries remain the default. Neither mode freezes provider source or
+replaces final linked admission. See the [query comparison](authoring/declaration-query/README.md)
+and [refresh replay](../docs/spec/results/surface-query-refresh.json) for original
+conditions, holdouts and mutations. Anchor metadata describes the exact slot that
+must remain live; reporting it does not admit anchored Surface operations.
+
 ## Bounded read-only byte connector
 
 [S-LIBRARY-003](spec/SPEC.md#s-library-003) separately admits one explicit
@@ -447,35 +463,6 @@ up to four distinct result slots (tag plus payloads), with inactive words zero a
 all outputs untouched on a trap. The [three-cause corpus](tests/structured/three-causes/README.md)
 keeps its actual tool provenance. No borrowed/resource interface or Core-library
 multi-payload output is added; owned outcomes retain one owner plus one scalar.
-
-Cooperating Surface queries hold an OS file lock across dependency refresh and
-declaration reading, so simultaneous clients cannot write the same compiled
-artifacts or read between those two stages. Failures release the lock. Direct
-Lake builds still require checkout coordination. After Core IR changes, prepare
-the execution tools and Reference dependencies together before a native replay;
-a declaration-only rebuild does not make an older Reference executable current.
-This operational serialization changes no Core declaration or language contract.
-
-The declaration query first runs Lake's incremental `Vive.Core.Declarations`
-build. `lake env lean --run` alone does not refresh imported compiled modules;
-after a Core structure-layout change, a stale projection can report incorrect
-occupancy facts. A failed dependency build publishes no interface. This refresh
-adds development-tool work; it does not freeze the selected library source or
-replace final linked Core admission. Native tools remain separately built.
-
-`--core-query compiled` explicitly selects Core's optional `declarations`
-executable for `core-api` and `--core-library` commands. Its incremental build
-still runs under the same refresh/read lock on every query; failures publish no
-facts. The default remains interpreted. The [workflow comparison](authoring/declaration-query/README.md)
-finds faster repeated queries but a much larger first build and executable.
-This transport option changes no projection, source admission, language rule,
-native output or paired D37/C36 contract. It adds no persistent metadata cache.
-
-The [separate query refresh replay](../docs/spec/results/surface-query-refresh.json)
-retains four declaration views, two later holdouts, four refusals and four
-mutation controls after the dependency refresh. The source facts stay unchanged;
-current unanchored nominal fixtures additionally require explicit `anchor: null`
-metadata. A single-anchor declaration also reports `anchorView`, the type of the slot that must stay live. For a direct `slice<T>` root this is `slice<T>` itself. Two slots covering the same storage remain distinct. The ordinary Surface call, owner and transition profiles do not admit these positions. The query reports Core declaration facts.
 
 ### Two nested owner obligations
 

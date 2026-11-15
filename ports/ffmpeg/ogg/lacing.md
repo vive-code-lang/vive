@@ -1,6 +1,8 @@
 # Shared Ogg lacing
 
-An Ogg page describes its payload with up to 255 one-byte lengths. A length of 255 continues the packet. A shorter length ends it, including a zero after a payload whose size is a multiple of 255. The page granule belongs to the last packet that ends on the page, even when a later packet starts there and finishes on another page.
+An Ogg page describes its payload with up to 255 one-byte lengths. A length of 255 continues the packet.
+
+A shorter length ends it, including a zero after a payload whose size is a multiple of 255. The page granule belongs to the last packet that ends on the page, even when a later packet starts there and finishes on another page.
 
 The checked scanner measures the page body, records the index after its final packet terminator and returns one packet piece at a time. The standalone FLAC reader and FFmpeg's registered Ogg demuxer borrow the same representation. The registered demuxer uses the piece result when joining a continued packet or dropping a continuation whose prefix is unavailable. It remembers the final terminator after CRC acceptance so it can assign the page granule without rescanning the remaining laces after every packet. FFmpeg still handles AVIO buffering, CRCs, resynchronization, stream replacement and packet allocation. [Checked scanner](lacing.vive) · [Standalone physical page](page.vive) · [Registered Ogg reader](lacing.patch)
 

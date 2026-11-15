@@ -1,5 +1,7 @@
 # Re-encode delayed MPEG-4 video in one process
 
+The command uses the configured upstream MPEG-4 decoder and encoder around the checked scheduler; it does not establish a Vive MPEG-4 codec implementation. The checked output-container profile is documented under [Matroska muxing](../mkv_mux/README.md).
+
 The linked Vive command takes a Matroska file containing MPEG-4 Part 2 video and writes a new MPEG-4 stream to Matroska. Vive controls packet selection, both codecs’ send/receive loops, ownership on refusal, frame limits and when to finish the writer. FFmpeg supplies the demuxer, decoder, encoder and muxer.
 
 ```sh

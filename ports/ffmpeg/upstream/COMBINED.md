@@ -22,3 +22,5 @@ The runner reads all eight FATE result files from each build. It also records th
 [macOS arm64 receipt](../results/combined/macos-arm64.json) · [Linux x86-64 receipt](../results/combined/linux-x86_64.json)
 
 All eight targets passed on the stock and combined binaries on both hosts, for 32 FATE results. Each link and callback reported the same archive names, eight Vive exports, and four compiler-generated G.711 lookup tables. macOS used Apple Clang 21 and an exact-source Core compiler relinked with the system linker. Linux used Ubuntu Clang 18.1.3 and NASM 2.16.01 unpacked in a private build directory.
+
+Use `combined.py --check-only` with `--stock-build` and `--vive-build` to inspect an existing pair without rebuilding it; `--report` chooses the new receipt.

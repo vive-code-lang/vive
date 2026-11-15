@@ -1,6 +1,6 @@
 # VVC MP4 to Annex B
 
-FFmpeg 8.1.1 registers the checked implementation as `vvc_mp4toannexb`. Vive reads the VVC configuration record, including its optional profile-tier-level section, subprofiles, implicit OPI/DCI array counts and explicit parameter-set and SEI counts. Short configurations and Annex B inputs follow the native pass-through path. AVC, HEVC and VVC share the checked start-code, bounded MP4 length and copy operations. [VVC parser and writer](wire.vive) [Shared operations](../nal_framing.vive)
+Select `vvc_mp4toannexb` to convert VVC configuration and length-prefixed packets to Annex B. Vive reads the VVC configuration record, including its optional profile-tier-level section, subprofiles, implicit OPI/DCI array counts and explicit parameter-set and SEI counts. Short configurations and Annex B inputs follow the native pass-through path. AVC, HEVC and VVC share the checked start-code, bounded MP4 length and copy operations. [VVC parser and writer](wire.vive) [Shared operations](../nal_framing.vive)
 
 The VVC scan ends at the first IRAP picture. When it finds one, it inserts the cached configuration before the packet’s first non-AUD unit. That unit can be a picture header. The checked callback owns the staged configuration, detached input and growing output. FFmpeg owns native allocation, packet metadata, padding and reference counting. Partial rewrites and failed property copies release the output before the input. [Ownership](filter.vive) [FFmpeg boundary](vvc_annexb_adapter.h)
 

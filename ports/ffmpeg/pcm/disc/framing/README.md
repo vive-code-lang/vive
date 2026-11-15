@@ -4,7 +4,9 @@ This increment applies [disc-framing.patch](disc-framing.patch) after the
 [frozen disc-payload patch](../disc-pcm.patch) to FFmpeg 8.1.1. With
 `--enable-libvive-disc-pcm --enable-libvive-disc-framing`, the registered DVD
 and Blu-ray encoders and decoders use [framing.vive](framing.vive) for header
-interpretation, packet sizing and the DVD pending-block plan. The payload
+interpretation, packet sizing and the DVD pending-block plan.
+
+The payload
 conversion still comes from the frozen implementation.
 
 | Callback | Checked framing behavior |

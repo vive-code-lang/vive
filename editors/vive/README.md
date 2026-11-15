@@ -4,7 +4,7 @@ The standalone grammar in `syntaxes/vive.tmLanguage.json` highlights `.vive`
 files in TextMate-compatible editors and renderers. Its scope is `source.vive`.
 It recognizes Core procedure signatures, instructions, labels, capabilities
 and byte literals, Surface modules and expressions, and the numeric
-prototype's `fn` declarations. Your theme supplies the colors.
+prototype's `fn` declarations. The grammar supplies token scopes; the editor theme supplies colors. Highlighting does not check or compile Vive source.
 
 ## VS Code
 

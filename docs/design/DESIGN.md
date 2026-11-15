@@ -4,7 +4,7 @@ DESIGN_VARIANCE: 7 / MOTION_INTENSITY: 4 / VISUAL_DENSITY: 4
 
 ## 1. Purpose and direction
 
-Design Read: Vive is a language research atlas and compiler workbench for people directing coding agents and engineers inspecting semantics, evidence, and deployment. The owner selected Butter light with Citrus Ink dark and linked dancing Yuzus as the mascot family. The owner finalized Golden Swing as the primary illustration and approved Jive Club and Soft Shuffle as supporting art. The language specification remains provisional.
+Vive is a language research atlas and compiler workbench for people directing coding agents and engineers inspecting semantics, evidence, and deployment. Use Butter & Ink for the interface, Golden Swing for primary artwork, and Jive Club or Soft Shuffle for supporting artwork. The language specification remains provisional.
 
 ## 2. Voice and brand
 
@@ -45,7 +45,7 @@ Bricolage Grotesque display, Source Sans 3 body, Source Code Pro code. Self-host
 
 Asymmetric hero, clean reading column, fixed-width navigation rail, optional article contents. Generous 64-120px section rhythm with tighter 16-24px content groups. Flat rules and type establish hierarchy. At 900px the nav becomes an accessible disclosure; long data remains available. At 600px reduce display scale and stack the workbench. No nested card systems. Minimum interactive target 44px.
 
-The overview is an evidence-led research journal. Lead with an actual artifact comparison, followed by a flat experiment ledger, an interactive code-growth figure, the searchable 100-dossier collection, design decisions, the Defra acceptance path and the live kernel. Put the evidence before the executable demo so a reader can understand what was achieved before trying it. The hero summary fits a small laptop; deeper content stays accessible below. Charts use recorded file bytes, visible controls, text values, raw-data links and an expandable table. Keep approximate visual readings separate from exact byte labels. The Defra section uses the current theme's raised neutral surface; its future gates never appear as completed progress.
+The overview is an evidence-led research journal. Present artifact comparisons, the experiment ledger, the code-growth figure, the dossier collection, design decisions, the Defra acceptance path and the live kernel as research evidence. Put the evidence before the executable demo so a reader can understand what was achieved before trying it. The hero summary fits a small laptop; deeper content stays accessible below. Charts use recorded file bytes, visible controls, text values, raw-data links and an expandable table. Keep approximate visual readings separate from exact byte labels. The Defra section uses the current theme's raised neutral surface; its future gates never appear as completed progress.
 
 ## 6. Motion
 
@@ -61,7 +61,7 @@ Search searches full local article text and returns navigable results with clear
 
 Approved art, prompts and the dance sheet live in assets/brand/mascot/. The identity lock records the primary/supporting roles and source hashes. Production logos, icons, GitHub/social assets, animated README covers and posters live under assets/brand/. `make brand` regenerates production exports; `make mascot-motion` generates optional supporting loops. Earlier studies have been removed from the active tree. docs/design-identity.md is the public asset/usage guide.
 
-The README is intentionally concise: a Golden Swing dance GIF, quick start, current capabilities and essential links. Keep identity detail, design-history prose, syntax comparisons, benchmark narratives and database acceptance discussion in their dedicated documents. Audit the rendered README through Chrome DevTools Protocol, with a clear distinction between local GitHub-style preview and GitHub's actual live renderer. Browser automation covers both themes and responsive layouts. Safari remains unverified on this host.
+The README is intentionally concise: a Golden Swing dance GIF, quick start, current capabilities and essential links. Keep identity detail, design-history prose, syntax comparisons, benchmark narratives and database acceptance discussion in their dedicated documents. Inspect the rendered README in a real browser. Distinguish a local GitHub-style preview from GitHub's live renderer. Browser automation covers both themes and responsive layouts. Report which browsers were actually checked.
 
 ## 9. NEVER DO
 

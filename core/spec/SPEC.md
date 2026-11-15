@@ -6,644 +6,9 @@ The checked foundation for values, control flow and resource responsibility.
 > **Paired edition 0.1-draft.182 / contract 193.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
-The [captured-root ordering composition](../../surface/tests/host-ordering/captured/README.md) additionally replays those
-same36 stable histories using explicit leading captures:180 Reference/360 safe
-native observations. Public API is unchanged; eager root selection differs from
-uncaptured callbacks, and the Source adds nine tokens. This adds no rule, Core/ABI
-change, whole-agent efficiency result or edition increment.
-
-The additive [direct-field ordering composition](../../surface/tests/host-ordering/fields/README.md) replays all36
-original stable histories with the existing public Reply API. It changes no
-language rule or contract revision. Repeated callbacks, trap/ordinary-error and
-full-word limits remain distinct; this is not full ordering/native parity or a
-minimum whole-agent cost result.
-
-
-This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
-
-The scalar-0 connector uses existing public `check-exe`, reference execution and `nativeC` entrypoints without changing Core implementation or semantics. It binds inputs in a generated standalone entry, emits checked domain guards and transports a Surface scalar trap through a private terminal failure path. Its native correctness tests use Core observation JSON; they do not establish a dynamic library ABI, resource admission, an end-to-end proof or compact production deployment. Read the [implemented profile](../../surface/spec/SPEC.md#implemented-scalar-development-profile) and [independent integration evidence](../../docs/spec/results/surface-scalar.json).
-
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
 
-Surface's bounded [serial count statement](../../surface/spec/SPEC.md#vc-002)
-uses ordinary Core slots, comparisons, checked domain guards, branches and word
-addition. Its fresh endpoint snapshot and separate continue latch require no
-new Core instruction, calling convention or ABI. A nominal zero-based count
-does not authorize a host-storage access: the called accessor retains its own
-checked bounds and ordinary refusal. Surface's original scalar profile excludes
-failure scopes and builtin byte/word mixtures; S-ITER-002 separately adds bounded
-synchronous owner composition. Existing Core resource,
-storage and theorem boundaries remain unchanged; the source-level increment
-argument does not establish native refinement. A separate
-[finite Source-to-Core replay](../../surface/tests/count-iteration/README.md)
-passes 60 histories, 240 Reference / 480 native observations and 37 refusals at
-Source `9c49a7393` / actual Core build `0e10d74fa`, with an explicit 16 MiB Rust
-compiler-thread stack setting. Default-stack compilation remains open. These
-recorded pins do not qualify the later owner/count extension or Core changes
-automatically or expand any theorem's scope.
-
-Surface's unit-latch optimization removes only its own redundant post-increment
-domain check after a strict header with an isolated immutable index and captured
-guarded bound. Core still performs ordinary wrapping word addition; its checker
-does not certify the Surface range argument. Entry, endpoint, expression and
-selected provider/finalizer guards remain Surface obligations. The two
-[arithmetic lemmas](../../surface/tests/count-iteration/latch/Bounds.lean) do not
-prove those frontend premises or native correspondence. This changes no Core
-instruction, callable signature, resource rule or host authority. The instruction
-budget remains unchanged; fewer generated lines may avoid that implementation
-limit, and fixed Reference-fuel outcomes need not be identical. The independent
-guarded baseline and changed-output qualification remain separate evidence.
-
-Surface [S-ITER-002](../../surface/spec/SPEC.md#s-iter-002) composes its existing
-count AST with ordinary synchronous Source owners and selected consuming
-terminals. Its standalone implicit one-family extension admits up to four;
-explicit-instance and imported opaque count graphs retain one. The new
-[counted packet](../../surface/tests/resources/count-four/CONTRACT.md) has frozen independent histories and passes 24 Reference/48 native observations
-at `330b8ab8a`,159 expected statuses and runner/supervisor exit0. A separately
-admitted route mutation keeps values/custody but fails exact events. Exact continuing custody, terminal function exits, zero-trip cleanup
-and inherited acquisition context lower through existing Core calls, slots,
-branches and finalizers. Core admission and both ordinary exit masks remain
-required. Source-visible acquisition analysis grants no provider purity or
-general native lifecycle proof. No Core instruction, ABI or implementation
-changes; the existing source review remains applicable to this boundary.
-The [preimplementation controls](../../surface/tests/resources/count-iteration/README.md)
-pass their Source/provider/API prerequisites. The subsequent
-[finite committed replay](../../docs/research/results/surface-count-resource/runtime-summary.json)
-passes at Source `df1622d50` / actual Core `a60355743`: 75 histories, 300 client
-Reference observations plus three adapter controls, 900 native observations,
-108 retired builds and 45 Source refusals. Scripted Reference words and native
-FILE/token observations remain separate. The separately informed alias/product,
-wrong-program and normal-tool checks retain their own pins and do not enlarge
-that frozen corpus. These results change no Core theorem or native trust boundary;
-complete source/agent costs, broader resources and performance remain open.
-
-Surface's R3 [counted-instance extension](../../surface/tests/collections/counted/CONTRACT.md)
-combines its serial loop with the existing closed word-instance binding. Checked
-Core calls still require the exact selected owner type, public target, argument
-occupancy and terminal consumption on both ordinary exits. Buffer growth may
-allocate inside a provider; Source-visible acquisition inside an active loop
-remains excluded. This requires no Core instruction, ABI, implementation or
-source-review change. The separate [finite qualification](../../docs/research/results/surface-count-instances/summary.json)
-passes 142 Reference / 426 native observations per Python mode with both emitters,
-plus admitted wrong-Core controls and a separately classified exact edited
-client. The while control, original 32 histories, seven additions and edited
-reuse remain distinct.
-No new theorem, performance, size or token claim follows.
-
-Surface's private scalar and exact copyable-outcome input inference resolve nominal source contracts before emission. Selective Surface API retrieval changes only the returned source-contract summary. Neither feature changes Core source types, admission, range-guard obligations, callable word ABI or theorem boundaries; no Core implementation change is required.
-
-Surface also offers explicit shared scalar-procedure emission for callable entries. It uses existing typed Core calls, distinct copied argument slots and checked success/failure continuations. The public word ABI and Core admission are unchanged. Sharing source bodies does not guarantee native sharing; [measurements](../../surface/CALL_SHARING.md) retain both improvements and regressions. No Core implementation or theorem changes are implied.
-
-Surface's local S-LIBRARY-004 connector selects existing read-only Core spans
-through explicit `Words` parameters. The carrier's full unsigned-64 contents do
-not widen Surface scalar domains or certify narrower element validity. Existing
-span calls, `HostInput.span`, pointer/element-count C transport and publication
-rules remain unchanged. In particular, direct host refusal hides internal error
-fields; a checked caller must capture them before publishing a Source outcome.
-Its [bounded full-flow qualification](../../surface/tests/libraries/word-spans/README.md)
-now records Source/Core/Reference/native, host, editor and counterexample gates
-separately from the earlier Core-only controls. The existing Core operation/ABI
-and proof boundaries remain unchanged; finite integration is not a new native
-refinement theorem or production syntax freeze.
-
-Surface S-LIBRARY-015 projects readonly Words provider windows through existing
-local span.open/call/drop operations; Core bracket actuals remain byte-only.
-Surface checks ordered geometry before later arguments and creates the child
-only after they finish. Its retained outcome adapter drops the child on both
-ordinary provider exits before payload guards/parent reuse, and leaves no child
-on open failure. Span origins, host ABI and readonly duties remain unchanged;
-no Core source/instruction/ABI/review-lock change is selected. The
-[window study](../../surface/tests/libraries/word-spans/windows/README.md) separates
-Core-only open refusal, reused controls and Source/native observations. Fault
-unwinding and general native refinement remain outside these finite gates.
-
-Surface S-LIBRARY-016 applies the same existing span operations to ordinary
-Source helpers. Its private checked frame retains flattened copyable inputs and
-live output carriers on both helper exits, releases the child, and propagates
-the selected edge without outcome decoding. Nested windows use immediate-parent
-coordinates. A helper's encoded Result.Err is ordinary success; a domain trap
-is the helper error edge. Affected inline requests use actual shared procedures.
-The [helper gate](../../surface/tests/libraries/word-spans/helpers/README.md)
-separates historical adoption and provider-free/reused controls. Core source,
-grammar, ABI and reviewed lock remain unchanged; ordinary cleanup supplies no
-new Fault-finalization or native-refinement theorem.
-
-Surface S-LIBRARY-017 composes those Words windows through two explicit-wrapper
-Source modules. Complete original/current Linked authority and canonical public
-types are Surface admission obligations. Core still receives the same existing
-span operations and checked helper/provider frames, with no source/instruction,
-grammar, ABI or reviewed-lock change. The [module study](../../surface/tests/libraries/word-spans/modules/README.md)
-reuses the earlier numerical histories and Core baseline explicitly; new module
-integration observations establish no new native-refinement or Fault theorem.
-
-Surface S-MODULE-008 derives whole-root readonly Words aliases from exact public
-defined Source targets. It keeps the root unbound, inherits target order/access
-and checks literal scalar contracts and current original/Linked authority. Its
-generated calls use existing typed span/word transport, including scalar inputs
-before the span; no Core source, operation, ABI or reviewed-lock changes. The
-[alias gate](../../surface/tests/libraries/word-spans/forwarding/README.md) separates
-reused alias/explicit tapes from new holdouts and retains its interrupted first
-qualification. Surface S-MODULE-009 separately admits aliases for the bounded
-window libraries after actual-target validation, including before generated
-signatures. The [window alias gate](../../surface/tests/libraries/word-spans/window-forwarding/README.md)
-retains exact earlier refusal Sources as separately adopted positives. Existing
-provider/helper frames and span operations remain unchanged, including shared
-frames for affected inline requests, relative coordinates and ordinary cleanup.
-No Core source, grammar, operation, ABI or reviewed-lock change is needed; reused
-numerical histories add no Core baseline or native/Fault theorem.
-
-Surface S-LIBRARY-018 maps explicit
-numeric-domain projections of incoming Words to existing `span.load`/`span.len`
-and scalar guards. The element count remains in words; loading does not promise
-that unselected elements fit the selected Source domain. Bounds/domain failures
-take the ordinary Source trap edge without publication. Existing helper frames
-retain child cleanup and parent restoration; no Core source, operation, grammar,
-ABI or reviewed-lock change or new native theorem follows.
-
-Surface S-LIBRARY-019 uses existing `bytes.load`/`bytes.len` on exact incoming
-bytes/mutbytes carriers for explicit-domain scalar reads/counts. Source checks
-normal-profile identity, independent index contracts and selected-result guards.
-Edit-root reads are snapshots; existing readonly reborrow/window frames and
-parent restoration remain unchanged. Provider ordinary errors, including zero,
-keep preceding writes; later Source traps do not imply rollback. Named outcome
-and builtin Result tag encodings retain their separate existing contracts. The
-[byte projection gate](../../surface/tests/libraries/byte-values/CONTRACT.md)
-adds no Core source/operation, grammar, host ABI, allocator or reviewed-lock
-change. Its old Words emission/API comparison is compatibility evidence, not a
-new Core numerical baseline or native/Fault theorem.
-
-Surface S-LIBRARY-020 lowers direct normal edit-Bytes indexed assignment to
-existing `bytes.store`. Source snapshots and guards the index before evaluating
-the RHS, then directs the store failure edge to its modeled trap. This preserves
-Core's bounds/byte-width refusal and prior-write visibility; no Core operation,
-source, grammar, ABI, reviewed-lock or native theorem change is introduced.
-
-Surface S-ITER-001 also permits zero-based count domains through the existing
-unsigned-word maximum. Its immutable index, captured bound and strict header
-justify the existing unit latch without wrapping; body/endpoint guards remain.
-This changes Surface admission only. Core word arithmetic, source/ABI and
-reviewed lock are unchanged. High-bound early exits and separate Core last-word
-probes do not establish a full Source/native loop theorem or termination.
-
-Surface S-MODULE-010 composes provider-free Source byte/value modules in an
-entry-rooted acyclic graph. Source verifies complete original/Linked partitions,
-visibility and exact single-root modes before using the existing Core procedures,
-frames and readonly adapters. Shared diamonds and domain-only dependencies add
-no Core operation, source grammar, word/view ABI or native theorem. Bound-Core,
-resource/host and forwarding graphs retain their separately admitted profiles.
-
-Surface S-MODULE-011 extends Source-only readonly Words helper-window composition
-to complete rooted module graphs. Source revalidates original/Linked inventory,
-visibility, exact view modes and graph budgets. Existing span frames preserve
-relative windows, parent restoration and trap cleanup; Core source, operations,
-ABI and reviewed lock are unchanged. Bound-provider/forwarding profiles retain
-their separate restrictions. Surface S-ITER-003 composes ordinary count loops with
-readonly Words only in complete owner-free all-Source graphs or standalone
-modules. The same span loads, exact conversions, guarded branches and child-frame
-restoration apply; counts do not imply a span-length bound. No Core source,
-operation, ABI or review-lock change and no native correspondence proof follow.
-
-Surface S-RECORD-004 composes standalone scalar/Bool-leaf record snapshots with
-explicit byte roots and existing Source-only record outcomes. Record words remain
-ordinary private value slots; byte roots/reborrow frames keep their existing
-capabilities and trap cleanup. Header values retain no descriptor or parent loan.
-Scalar wrappers and native Source-only record refusal are unchanged. This adds
-no Core grammar, operation, physical ABI, record host transport or reviewed-lock
-change, and no native correspondence theorem.
-
-Surface S-RECORD-005 carries those same copyable record words through complete
-all-Source byte module DAGs. Record/domain public closure and canonical nominal
-identity are Source obligations; private record/value helpers reuse existing Core
-word slots and checked byte frames. This adds no Core source/operation/ABI, native
-record host layout, cross-module nested record layout or reviewed-lock change.
-Provider/forwarding/resource/host profiles and native proof boundaries remain.
-
-The separate [word-search comparison](../../surface/tests/algorithms/word-search/README.md)
-uses the existing Core stdlib lower/upper-bound routines as its control. The
-Source-owned policy adds no Core behavior; sortedness remains a workload premise.
-
-Surface S-LIBRARY-006 additionally translates one-hop checked word/Bool fields
-from explicit incoming roots into existing `field`, domain guards and typed Bool
-conversion/clearing operations. Source requires an immediate numeric domain
-conversion for raw words. Actual Rust Host callbacks retain their observable
-read order; read-only types grant no purity or stable-value assumption. The
-public host entry keeps its by-value status/result carrier, including inactive
-zero on failure rather than a caller-output sentinel. The
-[finite host-field gate](../../surface/tests/host-fields/README.md) separates
-Reference values from safe/raw native and dynamic callback observations. No Core
-source, ABI, admission or theorem changes; no native correctness or physical-load
-claim follows.
-
-Surface S-LIBRARY-007 composes those reads through exact typed host-record
-locals, clearing intermediate handles in reverse order before domain guards.
-Each Source occurrence retains its full root-to-leaf callback sequence; no child
-cache or getter purity is implied. Existing host operations, reference inputs
-and Rust call-scoped child borrows provide the boundary. The
-[finite nested-path gate](../../surface/tests/host-fields/paths/README.md) is
-separate from Source-only recursive-schema/depth admission. No Core source,
-visibility, ABI, lifetime theorem or native refinement changes.
-
-Surface S-LIBRARY-008 uses existing typed host-slice `len` and checked `get`
-with at most one indexed host-record element per Source path. Receiver callbacks
-precede index evaluation; index traps/get refusal clear the live prefix, and
-successful handles reverse-clear before terminal guards. Get refusal becomes a
-modeled Source trap, not a successful fallback. Contextual u64 literal positions
-add no Source numeric default. The [finite slice gate](../../surface/tests/host-fields/slices/README.md)
-separates actual original-object Reference/native evidence from Source-only
-literal/loop controls. Core source, ABI, visibility, source-review lock and
-proofs are unchanged; backing validity and native correspondence retain their
-existing trusted boundaries.
-
-Surface S-LIBRARY-009 compares two checked host text paths through existing
-`str-eq`. Each operand retains bounded record/text gets; left evaluation completes
-before right. Right failure clears the combined live prefix, and both comparison
-edges reverse-clear handles before Source Bool publication. Unequal is ordinary
-false, distinct from a failed entry. Valid UTF-8 compares exactly, without
-normalization. The [finite text gate](../../surface/tests/host-fields/text/README.md)
-adds no Core/parser/ABI/source-lock or theorem change. Its retained JSON surrogate
-input counterexample is a pinned-tool interoperability issue, not native text
-semantics or an upstream fix. Host backing and native correspondence retain
-their existing trust boundaries.
-
-Surface S-LIBRARY-010 captures exact host-record/slice field descriptors in a
-leading function prefix. Existing typed fields/clear/local frames suffice; Source
-uses a distinct internal capture kind and no public/escaping host value. Its
-persistent roots survive expression and loop cleanup. Normal callee return clears
-only its own captures; traps settle LIFO before the caller continuation. The
-[finite capture gate](../../surface/tests/host-fields/captures/README.md) separates
-Core-manual dynamic traces from accessor stable-value controls. No Core source,
-ABI, source-review lock or theorem changes; backing validity/native rendering
-retain their existing trusted boundaries.
-
-Surface S-LIBRARY-011 extends leading capture initialization with one checked
-host-record selection. Each successful initializer installs its own failure
-settlement, so later index/get failure clears current temporary receivers before
-earlier captures LIFO, without clearing the vacant destination. Existing typed
-get/field/clear/frame admission suffices. The [indexed gate](../../surface/tests/host-fields/captures/indexed/README.md)
-keeps exact Core-manual traces separate from accessor stable values; Source-only
-trailing-slice/scalar-index controls add no native claim. No Core source, ABI,
-review lock or theorem changes; native rendering/backing retain their trust boundary.
-
-Surface S-NUMERIC-001 now checks ordinary named nonnegative domains through the
-existing full unsigned word transport. Carry and high-product guards precede
-publication/domain checks; existing mul/mulhi/unsigned comparisons suffice and
-proven narrow lowering stays unchanged. The [finite numeric gate](../../surface/tests/numeric/full-word/README.md)
-separates pure public C result-pointer observations from captured Rust by-value
-carriers and confirms both integer-product runtime paths. S-TOOL-001 encodes large
-Surface tool values as decimal strings before API hashing; raw Core observation
-JSON, C/Rust ABI, source and review lock remain unchanged. No new Core/native theorem
-or wider count/capacity/resource permission follows.
-
-Surface S-NUMERIC-005 uses the same word carrier for a bounded pure-scalar signed
-slice. Existing xor/and/add/sub/unsigned comparisons suffice for sign-biased
-ordering, checked overflow and cross-sign conversion guards; negative values
-travel modulo2^64. No Core instruction, C signed ABI, source lock or trust grant
-changes. Surface CLI decoding is separate from raw Core observation JSON. S-NUMERIC-006/007 separately add multiplication and division/remainder; signed
-S-NUMERIC-010/011 separately admit copyable records and outcomes; other compound
-profiles remain excluded. S-NUMERIC-008/009 add signed bitwise and shifts. The
-[twenty-case packet](../../surface/tests/numeric/signed/CONTRACT.md) precedes
-implementation; separate refusal forecasts and legacy diagnostic adoption stay
-explicit. The fixed `fdb4f5184` qualification passes20 CLI/40 Reference/80 pointer
-/80 value-root observations, with refusal/reuse controls separate. Both runner
-and supervisor exit0;161 compiled imports remain unchanged. Prebuilt Core build
-provenance stays unknown and no native theorem is asserted.
-
-Surface S-NUMERIC-006 combines existing mul/mulhi with sar-derived sign masks,
-and/sub correction and an equality check of the signed high product against the
-low word's sign extension. Only after that check may Source apply its nominal
-result guard. All correction arithmetic is internal wrapping word work, with no
-C signed-overflow computation or ABI change. The
-[eleven-case packet](../../surface/tests/numeric/signed/product/CONTRACT.md)
-precedes implementation; original/informed/reused evidence stays separate. Source,
-Core and CLI checks pass. Fixed `22abcb041` qualification passes11 CLI/22 Reference
-/44 pointer/44 value-root observations, with22 forced portable-product pointer
-repeats and refusal/mutation controls separate. Runner/supervisor0,161 imports
-unchanged. Prebuilt Core provenance remains unknown; Core source, review lock
-and trust remain unchanged.
-
-Surface S-BUILD-006 optionally selects existing inline/shared lowering for closed
-pure scalar call graphs. Saturating call-occurrence counts avoid expanding a DAG
-past the existing128-call budget; a narrow inline-emission budget fallback may
-retry existing shared emission. Type/admission failures and runtime traps are
-never retry triggers. No Core operation, calling convention, source lock or trust
-changes. Public Source APIs and native headers remain unchanged; only opt-in tool
-metadata records selection. The [six-case packet](../../surface/tests/build/call-planning/CONTRACT.md)
-precedes production. Source/Core and one generated-header development consumer
-pass. Fixed `3255c1246` qualification passes12 Reference/24 grouped native
-observations plus reused single/refusal/mutation controls; runner/supervisor0 and
-six actual internal CC commands0. Libraries match strong shared controls; auto
-recorded bundles add789 metadata bytes. First harness path-collision failure stays
-separate. No default, optimality, performance or whole-agent claim follows.
-
-Surface S-NUMERIC-007 uses unsigned magnitudes, existing divmod and explicit
-sign encoding to implement truncation toward zero and dividend-signed remainder.
-Both internal outputs remain vacant on refusal; after success Surface copies the
-selected value and clears both outputs before Source overflow/domain guards.
-Minimum/-1 traps only for selected quotient; minimum%-1=0 does not inherit that
-unused-quotient failure. Core std's signed_divmod wrapped quotient remains its own
-library contract. No Core operation, source lock, C signed ABI or trust change.
-The [fifteen-case packet](../../surface/tests/numeric/signed/divmod/CONTRACT.md)
-precedes production; fixed `7c13df9ed` qualification passes15 CLI/30 Reference
-/60 pointer/60 value observations with refusal/signfault controls separate. Both
-runner/supervisor exit0,161 imports unchanged; prebuilt Core provenance unknown.
-No native theorem or general resource/compound grant follows.
-
-Surface S-NUMERIC-008 uses the existing and/or/xor word operations with signed
-interpretation and nominal guards for the pure signed graph. No Core source,
-ABI, review lock or trust changes. Operand work/refusals remain observable even
-when the final bit mask is an identity. The
-[ten-case packet](../../surface/tests/numeric/signed/bits/CONTRACT.md) precedes
-admission; fixed `5c16646d0` gate passes10 CLI/20 Reference/40 pointer/40 value
-observations with carrier/fault controls separate. Both runner/supervisor exit0;
-161 imports unchanged,prebuilt Core provenance unknown. No wider operand, unary
-complement, shift or compound-profile grant.
-
-Surface S-NUMERIC-009 uses existing sar64 for arithmetic right shift and shl plus
-sar-recovery equality for checked signed left shift. Source admits count0..63
-BEFORE Core's modulo-count operations; negative signed counts and count64 still
-fail for zero data. Existing unsigned data paths remain logical and byte-identical
-on retained emitter controls. No Core operation/source/ABI/lock/trust change.
-The [fourteen-case packet](../../surface/tests/numeric/signed/shifts/CONTRACT.md)
-precedes production; fixed `540de79c5` passes 14 CLI/28 Reference/56 pointer/56
-value observations, with refusal/rounding-fault controls separate. Runner/supervisor
-exit 0 and 161 compiled imports unchanged; prebuilt provenance remains unknown.
-Arithmetic-right floor differs from the selected signed division truncation.
-
-Surface S-NUMERIC-010 composes signed numeric leaves with existing copyable
-records. Existing per-leaf guards, recursive snapshots and declaration-order
-word-leaf formals suffice; neither Core source nor its ABI changes. Signed and
-unsigned siblings retain distinct Source contracts over the same uint64 carrier.
-The [twelve-case packet](../../surface/tests/numeric/signed/records/CONTRACT.md)
-precedes admission; four independent boundary forecasts were authored during
-implementation before target refusal execution. Source and 16 Core admissions
-pass; fixed `f8602f72f` passes 24 Reference/48 pointer/48 value observations, with
-refusal/routing-fault controls separate. Runner/supervisor exit 0, 165 compiled
-imports unchanged after declaration pre-refresh. Existing generated value-root failure
-zeroing and pointer publication remain separate. No application C struct layout,
-source-lock refresh, new trust grant or signed resource/outcome profile follows.
-
-Surface S-NUMERIC-011 uses existing tag/payload words, active-payload guards and
-inactive zero-padding checks for copyable signed outcomes. Ordinary Source Err0
-remains distinct from native false. Source-only record-bearing outcomes keep their
-existing native export refusal; scalar wrappers may project them. No Core source,
-ABI, reviewed lock or trust grant changes. The [ten output/wrapper histories](../../surface/tests/numeric/signed/outcomes/CONTRACT.md)
-and separately frozen four input histories precede production; 58 Source methods
-normal/-O and 12 Core admissions pass. Fixed `815b66bf4` passes original20Ref/40
-pointer/40value and separate inputs8/16/16;132expected statuses,runner/supervisor0
-and161 compiled imports unchanged. Refusal/payload-fault controls remain separate.
-Other signed resource/host/provider/view and outcome/count profiles remain excluded; no native
-theorem or cost result follows from this composition.
-
-Surface S-NUMERIC-012 permits signed scalar data in existing ordinary count
-loops. Source retains captured zero-based nonnegative endpoints through the full
-word ceiling, immutable nominal indices, continue latches and every signed
-intermediate guard. It adds no Core loop operation, source/ABI/source-lock or
-trust change. S-NUMERIC-013 separately admits existing copyable record/outcome graphs;
-unsigned count profiles retain their existing admission. The [eight-case packet](../../surface/tests/numeric/signed/counts/CONTRACT.md)
-precedes production;35focusednormal/-O and12 Core admissions pass. Fixed
-`8c8fa6fc1` passes8CLI/16Reference/32pointer/32value, with refusal/accumulatorfault
-controls separate;96expected statuses,runner/supervisor0,161imports unchanged. Historical full-word count evidence is not rerun
-or counted as new; no huge iteration, termination, native theorem or cost follows.
-
-Surface S-BUILD-007 extends opt-in planning eligibility to existing pure copyable
-record/outcome/count graphs. It reuses the same selected Core emitter, maps,
-unsigned-word ABI and generated native headers. Normal Source/profile/native
-entry gates retain their authority; providers/resources/host/views/private
-operations remain excluded. Static occurrence counts do not multiply loop trips
-or count constructors as procedure calls. The [six-control packet](../../surface/tests/build/auto-copyable/CONTRACT.md)
-precedes production, with all numerical answers explicitly reused.24 Source
-methods normal/-O and12 actual Core admissions pass; runtime qualification
-passes at `8f7cc2d0f`:12Reference/12nativevalue across8O2bundles,106expected
-statusesrunner/supervisor0,8actualCC0,161imports unchanged. No Core source/lock/
-trust change or size/performance claim follows;
-prior414's auto manifest-size loss remains a separate measured control.
-
-Surface S-NUMERIC-013 composes existing copyable record/outcome storage with
-ordinary signed count loops. Existing word slots, per-leaf/tag/padding guards,
-snapshots and checked control flow suffice. Source Err0 stays distinct from native
-false. Record-bearing outcomes keep native S_ENTRY; scalar wrappers and existing
-plain-record/scalar-outcome boundaries retain their layouts. No Core source,
-ABI, review lock or trust change. The [eight-case packet](../../surface/tests/numeric/signed/copyable-counts/CONTRACT.md)
-precedes production;28 focused methods normal/-O and8Core admissions pass. Native
-qualification remains pending; no resource/custody/host grant or cost claim follows.
-
-Surface S-NUMERIC-004 uses existing shl/shr after checking count<64, with
-independently typed count operands. Left shifts additionally check actual data
-against U>>count before emitting shl; selected Source result guards remain.
-These explicit guards prevent Core's modulo64 count policy and wrapping loss
-from becoming Source semantics. Internal threshold scratch is not a nominal
-Source value. Core source, operations, ABI and reviewed lock are unchanged;
-[finite shift evidence](../../surface/tests/numeric/shifts/README.md) retains
-its compiler/native trust boundary.
-
-Surface S-BUILD-001 selects an opt-in C/link profile for standalone scalar
-observation executables. Existing Core observation JSON, staged outcomes and
-ABI remain unchanged. Core's C size/speed selection and constant-data budget are
-separate compiler concerns; finite scalar artifact measurements do not qualify
-CRC table selection or full deployment. See the [size study](../../surface/tests/build/size/README.md).
-
-Surface S-LIBRARY-012 separately admits one explicit whole mutable byte root.
-Its distinct capability binds only an exact retained mutbytes formal and emits
-existing checked procedures/adapters. Mutable descriptors, scalar outcome guards,
-ordered effects and result staging use Core's existing semantics and host range
-checks. A write followed by refusal or a later Source trap is not rolled back.
-Builtin Result retains Ok0/Err1; Source syntax/profile admission and provider
-binding are separate obligations. This Source connector changes no Core source,
-ABI, reviewed lock or native theorem. Its [finite study](../../surface/tests/libraries/mutable-bytes/README.md)
-separates byte effects from native-only interval cases and normal tools.
-
-Surface S-LIBRARY-013 composes ephemeral mutable byte windows through existing
-checked call frames. Each child is relative to its immediate parent; either
-ordinary exit restores that parent descriptor without rolling back byte writes.
-Source endpoint ordering/guards and exact error propagation remain frontend
-obligations. Helper window callers use the existing shared frame path. Core
-already handles zero-length pointer construction without null arithmetic; no
-Core source, ABI, reviewed lock or native theorem changes. See the separate
-[window evidence](../../surface/tests/libraries/mutable-bytes/windows/README.md).
-
-Surface S-LIBRARY-014 projects readonly byte arguments from mutable roots through
-existing checked call preparation. Source must emit a real bytes-typed adapter
-for every provider downgrade, even whole-root/nullary-Err calls, and readonly
-helper frames for Source downgrades. The parent mutbytes descriptor is restored
-on either ordinary exit; byte writes already completed remain visible. Actual
-Core admission refuses a bytes adapter calling a mutbytes provider, irrespective
-of stale frontend metadata. This uses existing Core type/frame/host rules and
-changes no Core source, ABI or reviewed lock. The [separate study](../../surface/tests/libraries/byte-reborrows/README.md)
-qualifies finite behavior and provider-refusal controls, not general native
-refinement, async or lifetimes.
-
-Surface S-MODULE-004 can derive mutable byte wrapper contracts within the exact
-S-MODULE-007 graph. Target-derived access, canonical types, unbound roots and
-original/Linked module admission remain frontend obligations. Elaboration emits
-ordinary checked calls with the existing bytes/mutbytes carriers and physical
-readonly frames. No Core source, ABI, grammar or reviewed-lock change follows.
-The [separate forwarding study](../../surface/tests/libraries/mutable-byte-forwarding/README.md)
-distinguishes static execution from explicit scalar-bound controls and prior
-manual/Core reuse. It establishes no whole-agent or native-refinement theorem.
-
-Surface S-MODULE-007 extends the bounded Source byte-library graph to explicit
-mutable roots and readonly loans. Canonical Source identity/visibility and full
-original/Linked partitions, including graphs without count loops, are frontend
-admission obligations. The private canonical provider map delegates to existing
-exact bytes/mutbytes binding and ordinary checked frames. Core receives the same
-carrier/frame/outcome contracts; no Core source, ABI, grammar or reviewed-lock
-change is needed. The [module study](../../surface/tests/libraries/mutable-byte-modules/README.md)
-keeps newly executed clients separate from explicitly reused Core/behavior
-controls and Source-only variants. It establishes no general native theorem.
-
-Surface S-MODULE-006 reuses existing checked byte helpers across a bounded
-Source client/library graph. Canonical domains/outcomes, private provider
-binding and complete parsed/Linked authority remain Surface obligations. Core
-receives the ordinary admitted procedure/frame graph and retains its byte-window,
-refusal and staged-result semantics. No Core source, ABI, review-lock or native
-proof change follows. The [module study](../../surface/tests/libraries/borrowed-bytes/modules/README.md)
-separates reused runtime histories from Source and tool authority checks.
-
-The [Surface CRC-32 composition](../../surface/tests/algorithms/crc32/README.md)
-uses existing read-only byte procedures and the optimized Core CRC stdlib as a
-lawful control. Separate scripted provider refusals are not stdlib CRC parity.
-Actual typed C pointer/length inputs and two staged result pointers are checked
-in its finite native cohort. Core source, ABI, review lock and language semantics
-are unchanged by this example; provider/C/compiler trust boundaries remain.
-Its separate [provider-free client](../../surface/tests/algorithms/crc32/direct/README.md)
-uses existing direct byte operations while preserving the public result contract.
-Reused functional answers do not establish new Core baseline or performance evidence.
-
-
-Surface S-NUMERIC-003 lowers eager numeric &, | and ^ to the existing and/or/xor
-operations, preserving left-to-right operand work and checking the selected
-nominal result. Absorbing masks do not authorize removal of earlier Source
-failures. Core source, word semantics, ABI and review lock remain unchanged;
-Core's modulo64 shift policy does not select a Surface shift policy. The
-[bounded bitwise gate](../../surface/tests/numeric/bitwise/README.md) provides
-finite translation evidence, not a native refinement theorem.
-
-Surface S-NUMERIC-002 uses existing divmod with fresh distinct vacant words and
-routes zero refusal through the current trap. Only the selected quotient or
-remainder receives the Source domain check; unused scratch is settled without a
-Source-value guard. The [finite division gate](../../surface/tests/numeric/division/README.md)
-separates original28/six host histories from informed loop composition and public
-C pointer from Rust by-value observations. Core semantics, source, ABI and review
-lock are unchanged; model/C/native trust boundaries and other resource permissions
-retain their existing limits.
-
-The [contextual operation-constant correction](../../surface/tests/numeric/contextual-literals/README.md)
-fixes Source overflow-check selection: bounds must cover actual literals, not only
-their contextual nominal type. Core's wrapping arithmetic and both executors
-faithfully reproduced the pre-fix erroneous graph. Core source/ABI/review lock and
-existing arithmetic semantics are unchanged; independent Source expectations are
-required. This is a correction within S-NUMERIC-001, not a new Core guarantee.
-
-Surface S-LIBRARY-005 selects one or two explicit synchronous host-record
-inputs from the checked public `hostView` schema catalogue. It emits existing
-Core host-record types and retained `val` inputs, including in shared helpers;
-no Core operation, visibility rule, target grant, ABI or theorem changes.
-Source's bounded exclusions and public schema/fingerprint rules belong to its
-[host-input rule](../../surface/spec/SPEC.md#host-data-and-foreign-calls).
-Source checking and emission are implemented, and its bounded
-[Source runtime replay](../../surface/tests/host-ordering/README.md#first-source-runtime-replay)
-passes separately, as do bounded provider/editor freshness, target product
-preservation and ABI/behavior mutation controls. Its
-[Source-owned ordering policy](../../surface/tests/host-ordering/algorithm/CONTRACT.md)
-passes 36 histories in two requested modes with identical generated Rust:
-72 Reference and 144 native observations over six transparent projection
-accessors. Six indexed Source wrappers also pass 16 literals and one Count
-entry boundary through 34 Reference/68 native observations. Fourteen diagnostic
-provider histories also pass domain/error/short-circuit outcomes. Six asymmetric
-scalar-role cases and ten ABI-preserving, Core-admitted routing mutants are
-separately qualified. Three binding variants now yield 24 exact Source refusals
-with preserved products, eight Core admissions/eight snapshots and one separate
-direct-Core full-word Reference ordinary error. This gate adds no Source runtime
-or native observation. Broader wrong-policy controls, backend-extension leads
-and complete costs remain open; four earlier admitted cases
-have admission-only evidence. Earlier Core-only host receipts retain their
-actual pins. None of these finite controls establishes a native theorem or
-changes Core semantics, ABI, grants or the reviewed source boundary.
-
-Surface [S-CATALOG-001](../../surface/spec/SPEC.md#s-catalog-001) adds a bounded
-private declaration group over selected checked public host procedures. Each
-selection requires exactly one retained `val` host-record input and one fresh
-success-only word output, with no error payload, scalar input, generic parameter
-or origin-dependent formal. Source keeps its explicit result domain/Bool and
-ordinary-error contract, payload guards and private module visibility. Fresh
-checked schemas and ordered source snapshots supply declaration identity, not
-getter meaning, purity, snapshot stability or new host authority. The expansion
-uses existing host calls, word results, guards and outcome tags. It changes no
-Core instruction, checking rule, ABI, implementation or reviewed source pin;
-ordinary Core/backend admission remains required. The [frozen Source packet](../../surface/tests/projection-catalog/CONTRACT.md)
-at `9bdabd7ed6c9713dd8d4bb913df891afc35eacac` now has its own
-[finite replay](../../surface/tests/projection-catalog/README.md): matching
-source/Core tools `7856338a35da40cf8fd55fe1b848b29c2759f520` pass 52 Reference
-and 104 native observations over group and explicit-prototype controls. All
-56 Rust outputs were retired. The two frozen public-tool histories separately
-pass 21 actors/125 guards at Source `a329020d1` and actual Core build `e69828444`.
-The separate [fresh compact-control trial](../../surface/tests/projection-catalog/accounting/README.md)
-passes 115 Reference/230 native observations at Source `eff5a75c2` / actual Core
-`22e66a487`, with qualified complete-file counts below 2×. Broader editor/context
-and whole-agent gates stay open. No Core semantic, ABI, proof or source-review
-change follows from these results.
-
-Surface S-LIBRARY-003 admits exact normal-Source literals at byte-window
-endpoints without inventing an application numeric domain. It evaluates both
-endpoints and validates their ordered extent before later argument effects,
-then emits Core’s existing offset/count window. Source helpers may receive
-those call-local views through existing checked Core procedure frames; nested
-windows are relative to their immediate parent, whose descriptor is restored
-after the call. This is a Surface admission extension and changes no Core
-instruction, window or host rule. Its
-[finite qualification](../../surface/tests/libraries/borrowed-bytes/helpers/README.md)
-uses the existing Core interfaces and keeps native Fault diagnostics outside the
-Boolean ABI. Core’s unsigned word limit,
-VC-005 admission, preflight refusal, host ABI and theorem boundaries are
-unchanged. Nonliteral Source arithmetic retains its domain guards; raw/internal
-Source controls keep their earlier rules. [Surface endpoint contract](../../surface/spec/SPEC.md#s-library-003)
-
-![Surface and Core share contracts, with admission before modeled execution](../../assets/spec/layers.svg)
-
-Fresh matching `d5955dc88` tools/source repeat the unchanged 36 Source histories
-through 72 Reference/144 native observations and qualify the independently
-authored Core accessor policy on 36 original and 14 controlled histories through
-50 Reference/100 native observations. [Core receipt](../../docs/research/results/host-core-comparison/summary.json) ·
-[Source receipt](../../docs/research/results/host-post-scalar-source/summary.json)
-Private getter tuples/callers omit scalar copy-back values; public ABI and
-emitted Source Core remain unchanged. This repeats earlier Source cases rather
-than adds new distinct histories. Fresh Source-controlled replay at `80275e67a` also passes its fourteen
-histories through 28 Reference/56 native observations; exact source-file
-accounting reports a negative Surface component diagnosis. Complete agent and
-performance costs and the independent typed-host baseline remain open.
-The integrated compound-input replay at `1f4112d80` uses a recorded local
-incremental Core build and the reviewed 162-module import closure. Its twelve
-reused histories pass 24 Reference, 48 pointer and 48 generated-value observations;
-all 84 expected statuses and runner/supervisor exits match. The earlier
-161-module, unknown-build-provenance pass remains a separate history. This
-extends no grammar, ABI or authority beyond the already stated pure copyable
-boundary. [Qualification](../../surface/tests/records/native-outcome-inputs/QUALIFIED.json).
-A dangling-symlink export publication regression was separately retained and
-fixed; no native-refinement or general performance claim follows.
-
-
-Surface S-RECORD-009 adds one-hop replacement of a copied record field in a
-pure Source graph. It lowers complete RHS snapshots and leaf guards to existing
-Core word sets; it does not create a Core place/loan or update a caller through
-a parameter. This changes no Core operation, admission, public ABI or proof
-premise. Resource/provider/host/view/operation graphs remain outside the connector.
-[Surface rule](../../surface/spec/SPEC.md#s-record-009).
-
-Surface S-RECORD-010 composes copied field results with ordinary checked
-resource/provider helpers. It preserves explicit retain/take custody and ordinary
-trap cleanup through existing Core calls; fields do not become owners or loans.
-S-RECORD-011 separately admits existing scope cleanup for complete field RHS
-propagation. Pending/operation/host/view protocols remain excluded.
-No Core operation, ABI, source review or theorem premise changes. The six-history
-connector gate remains separate from Core's model and provider obligations.
-[Surface rule](../../surface/spec/SPEC.md#s-record-010).
-
-Surface S-RECORD-011 places copied field publication in the successful Result
-continuation under existing normal cleanup scopes. Ordinary Err0 and native trap
-remain distinct. The final Surface check reconstructs record/field contracts and
-custody; existing Core calls, guards, cleanup and word ABI are unchanged. No new
-Core theorem or provider/native-refinement claim follows.
-[Surface rule](../../surface/spec/SPEC.md#s-record-011).
+Start with [scope, status and notation](#scope-status-and-notation) to identify the profile a rule applies to, then read the [ordinary program](#a-complete-ordinary-program) and [source grammar](#ordinary-source-and-grammar). Shared `VC-` rules connect this reference to Surface; `C-` rules describe Core details. The [qualification notes](#qualification-notes) record bounded studies and do not extend those rules.
 
 ## Scope, status and notation
 
@@ -3374,3 +2739,642 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/tests/integration/private_resource_headers/ADOPTION.json](../tests/integration/private_resource_headers/ADOPTION.json) |
 | [core/tests/integration/private_resource_headers/check.py](../tests/integration/private_resource_headers/check.py) |
 <!-- sources:end -->
+
+## Qualification notes
+
+The [captured-root ordering composition](../../surface/tests/host-ordering/captured/README.md) additionally replays those
+same36 stable histories using explicit leading captures:180 Reference/360 safe
+native observations. Public API is unchanged; eager root selection differs from
+uncaptured callbacks, and the Source adds nine tokens. This adds no rule, Core/ABI
+change, whole-agent efficiency result or edition increment.
+
+The additive [direct-field ordering composition](../../surface/tests/host-ordering/fields/README.md) replays all36
+original stable histories with the existing public Reply API. It changes no
+language rule or contract revision. Repeated callbacks, trap/ordinary-error and
+full-word limits remain distinct; this is not full ordering/native parity or a
+minimum whole-agent cost result.
+
+
+This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
+
+The scalar-0 connector uses existing public `check-exe`, reference execution and `nativeC` entrypoints without changing Core implementation or semantics. It binds inputs in a generated standalone entry, emits checked domain guards and transports a Surface scalar trap through a private terminal failure path. Its native correctness tests use Core observation JSON; they do not establish a dynamic library ABI, resource admission, an end-to-end proof or compact production deployment. Read the [implemented profile](../../surface/spec/SPEC.md#implemented-scalar-development-profile) and [independent integration evidence](../../docs/spec/results/surface-scalar.json).
+
+Surface's bounded [serial count statement](../../surface/spec/SPEC.md#vc-002)
+uses ordinary Core slots, comparisons, checked domain guards, branches and word
+addition. Its fresh endpoint snapshot and separate continue latch require no
+new Core instruction, calling convention or ABI. A nominal zero-based count
+does not authorize a host-storage access: the called accessor retains its own
+checked bounds and ordinary refusal. Surface's original scalar profile excludes
+failure scopes and builtin byte/word mixtures; S-ITER-002 separately adds bounded
+synchronous owner composition. Existing Core resource,
+storage and theorem boundaries remain unchanged; the source-level increment
+argument does not establish native refinement. A separate
+[finite Source-to-Core replay](../../surface/tests/count-iteration/README.md)
+passes 60 histories, 240 Reference / 480 native observations and 37 refusals at
+Source `9c49a7393` / actual Core build `0e10d74fa`, with an explicit 16 MiB Rust
+compiler-thread stack setting. Default-stack compilation remains open. These
+recorded pins do not qualify the later owner/count extension or Core changes
+automatically or expand any theorem's scope.
+
+Surface's unit-latch optimization removes only its own redundant post-increment
+domain check after a strict header with an isolated immutable index and captured
+guarded bound. Core still performs ordinary wrapping word addition; its checker
+does not certify the Surface range argument. Entry, endpoint, expression and
+selected provider/finalizer guards remain Surface obligations. The two
+[arithmetic lemmas](../../surface/tests/count-iteration/latch/Bounds.lean) do not
+prove those frontend premises or native correspondence. This changes no Core
+instruction, callable signature, resource rule or host authority. The instruction
+budget remains unchanged; fewer generated lines may avoid that implementation
+limit, and fixed Reference-fuel outcomes need not be identical. The independent
+guarded baseline and changed-output qualification remain separate evidence.
+
+Surface [S-ITER-002](../../surface/spec/SPEC.md#s-iter-002) composes its existing
+count AST with ordinary synchronous Source owners and selected consuming
+terminals. Its standalone implicit one-family extension admits up to four;
+explicit-instance and imported opaque count graphs retain one. The new
+[counted packet](../../surface/tests/resources/count-four/CONTRACT.md) has frozen independent histories and passes 24 Reference/48 native observations
+at `330b8ab8a`,159 expected statuses and runner/supervisor exit0. A separately
+admitted route mutation keeps values/custody but fails exact events. Exact continuing custody, terminal function exits, zero-trip cleanup
+and inherited acquisition context lower through existing Core calls, slots,
+branches and finalizers. Core admission and both ordinary exit masks remain
+required. Source-visible acquisition analysis grants no provider purity or
+general native lifecycle proof. No Core instruction, ABI or implementation
+changes; the existing source review remains applicable to this boundary.
+The [preimplementation controls](../../surface/tests/resources/count-iteration/README.md)
+pass their Source/provider/API prerequisites. The subsequent
+[finite committed replay](../../docs/research/results/surface-count-resource/runtime-summary.json)
+passes at Source `df1622d50` / actual Core `a60355743`: 75 histories, 300 client
+Reference observations plus three adapter controls, 900 native observations,
+108 retired builds and 45 Source refusals. Scripted Reference words and native
+FILE/token observations remain separate. The separately informed alias/product,
+wrong-program and normal-tool checks retain their own pins and do not enlarge
+that frozen corpus. These results change no Core theorem or native trust boundary;
+complete source/agent costs, broader resources and performance remain open.
+
+Surface's R3 [counted-instance extension](../../surface/tests/collections/counted/CONTRACT.md)
+combines its serial loop with the existing closed word-instance binding. Checked
+Core calls still require the exact selected owner type, public target, argument
+occupancy and terminal consumption on both ordinary exits. Buffer growth may
+allocate inside a provider; Source-visible acquisition inside an active loop
+remains excluded. This requires no Core instruction, ABI, implementation or
+source-review change. The separate [finite qualification](../../docs/research/results/surface-count-instances/summary.json)
+passes 142 Reference / 426 native observations per Python mode with both emitters,
+plus admitted wrong-Core controls and a separately classified exact edited
+client. The while control, original 32 histories, seven additions and edited
+reuse remain distinct.
+No new theorem, performance, size or token claim follows.
+
+Surface's private scalar and exact copyable-outcome input inference resolve nominal source contracts before emission. Selective Surface API retrieval changes only the returned source-contract summary. Neither feature changes Core source types, admission, range-guard obligations, callable word ABI or theorem boundaries; no Core implementation change is required.
+
+Surface also offers explicit shared scalar-procedure emission for callable entries. It uses existing typed Core calls, distinct copied argument slots and checked success/failure continuations. The public word ABI and Core admission are unchanged. Sharing source bodies does not guarantee native sharing; [measurements](../../surface/CALL_SHARING.md) retain both improvements and regressions. No Core implementation or theorem changes are implied.
+
+Surface's local S-LIBRARY-004 connector selects existing read-only Core spans
+through explicit `Words` parameters. The carrier's full unsigned-64 contents do
+not widen Surface scalar domains or certify narrower element validity. Existing
+span calls, `HostInput.span`, pointer/element-count C transport and publication
+rules remain unchanged. In particular, direct host refusal hides internal error
+fields; a checked caller must capture them before publishing a Source outcome.
+Its [bounded full-flow qualification](../../surface/tests/libraries/word-spans/README.md)
+now records Source/Core/Reference/native, host, editor and counterexample gates
+separately from the earlier Core-only controls. The existing Core operation/ABI
+and proof boundaries remain unchanged; finite integration is not a new native
+refinement theorem or production syntax freeze.
+
+Surface S-LIBRARY-015 projects readonly Words provider windows through existing
+local span.open/call/drop operations; Core bracket actuals remain byte-only.
+Surface checks ordered geometry before later arguments and creates the child
+only after they finish. Its retained outcome adapter drops the child on both
+ordinary provider exits before payload guards/parent reuse, and leaves no child
+on open failure. Span origins, host ABI and readonly duties remain unchanged;
+no Core source/instruction/ABI/review-lock change is selected. The
+[window study](../../surface/tests/libraries/word-spans/windows/README.md) separates
+Core-only open refusal, reused controls and Source/native observations. Fault
+unwinding and general native refinement remain outside these finite gates.
+
+Surface S-LIBRARY-016 applies the same existing span operations to ordinary
+Source helpers. Its private checked frame retains flattened copyable inputs and
+live output carriers on both helper exits, releases the child, and propagates
+the selected edge without outcome decoding. Nested windows use immediate-parent
+coordinates. A helper's encoded Result.Err is ordinary success; a domain trap
+is the helper error edge. Affected inline requests use actual shared procedures.
+The [helper gate](../../surface/tests/libraries/word-spans/helpers/README.md)
+separates historical adoption and provider-free/reused controls. Core source,
+grammar, ABI and reviewed lock remain unchanged; ordinary cleanup supplies no
+new Fault-finalization or native-refinement theorem.
+
+Surface S-LIBRARY-017 composes those Words windows through two explicit-wrapper
+Source modules. Complete original/current Linked authority and canonical public
+types are Surface admission obligations. Core still receives the same existing
+span operations and checked helper/provider frames, with no source/instruction,
+grammar, ABI or reviewed-lock change. The [module study](../../surface/tests/libraries/word-spans/modules/README.md)
+reuses the earlier numerical histories and Core baseline explicitly; new module
+integration observations establish no new native-refinement or Fault theorem.
+
+Surface S-MODULE-008 derives whole-root readonly Words aliases from exact public
+defined Source targets. It keeps the root unbound, inherits target order/access
+and checks literal scalar contracts and current original/Linked authority. Its
+generated calls use existing typed span/word transport, including scalar inputs
+before the span; no Core source, operation, ABI or reviewed-lock changes. The
+[alias gate](../../surface/tests/libraries/word-spans/forwarding/README.md) separates
+reused alias/explicit tapes from new holdouts and retains its interrupted first
+qualification. Surface S-MODULE-009 separately admits aliases for the bounded
+window libraries after actual-target validation, including before generated
+signatures. The [window alias gate](../../surface/tests/libraries/word-spans/window-forwarding/README.md)
+retains exact earlier refusal Sources as separately adopted positives. Existing
+provider/helper frames and span operations remain unchanged, including shared
+frames for affected inline requests, relative coordinates and ordinary cleanup.
+No Core source, grammar, operation, ABI or reviewed-lock change is needed; reused
+numerical histories add no Core baseline or native/Fault theorem.
+
+Surface S-LIBRARY-018 maps explicit
+numeric-domain projections of incoming Words to existing `span.load`/`span.len`
+and scalar guards. The element count remains in words; loading does not promise
+that unselected elements fit the selected Source domain. Bounds/domain failures
+take the ordinary Source trap edge without publication. Existing helper frames
+retain child cleanup and parent restoration; no Core source, operation, grammar,
+ABI or reviewed-lock change or new native theorem follows.
+
+Surface S-LIBRARY-019 uses existing `bytes.load`/`bytes.len` on exact incoming
+bytes/mutbytes carriers for explicit-domain scalar reads/counts. Source checks
+normal-profile identity, independent index contracts and selected-result guards.
+Edit-root reads are snapshots; existing readonly reborrow/window frames and
+parent restoration remain unchanged. Provider ordinary errors, including zero,
+keep preceding writes; later Source traps do not imply rollback. Named outcome
+and builtin Result tag encodings retain their separate existing contracts. The
+[byte projection gate](../../surface/tests/libraries/byte-values/CONTRACT.md)
+adds no Core source/operation, grammar, host ABI, allocator or reviewed-lock
+change. Its old Words emission/API comparison is compatibility evidence, not a
+new Core numerical baseline or native/Fault theorem.
+
+Surface S-LIBRARY-020 lowers direct normal edit-Bytes indexed assignment to
+existing `bytes.store`. Source snapshots and guards the index before evaluating
+the RHS, then directs the store failure edge to its modeled trap. This preserves
+Core's bounds/byte-width refusal and prior-write visibility; no Core operation,
+source, grammar, ABI, reviewed-lock or native theorem change is introduced.
+
+Surface S-ITER-001 also permits zero-based count domains through the existing
+unsigned-word maximum. Its immutable index, captured bound and strict header
+justify the existing unit latch without wrapping; body/endpoint guards remain.
+This changes Surface admission only. Core word arithmetic, source/ABI and
+reviewed lock are unchanged. High-bound early exits and separate Core last-word
+probes do not establish a full Source/native loop theorem or termination.
+
+Surface S-MODULE-010 composes provider-free Source byte/value modules in an
+entry-rooted acyclic graph. Source verifies complete original/Linked partitions,
+visibility and exact single-root modes before using the existing Core procedures,
+frames and readonly adapters. Shared diamonds and domain-only dependencies add
+no Core operation, source grammar, word/view ABI or native theorem. Bound-Core,
+resource/host and forwarding graphs retain their separately admitted profiles.
+
+Surface S-MODULE-011 extends Source-only readonly Words helper-window composition
+to complete rooted module graphs. Source revalidates original/Linked inventory,
+visibility, exact view modes and graph budgets. Existing span frames preserve
+relative windows, parent restoration and trap cleanup; Core source, operations,
+ABI and reviewed lock are unchanged. Bound-provider/forwarding profiles retain
+their separate restrictions. Surface S-ITER-003 composes ordinary count loops with
+readonly Words only in complete owner-free all-Source graphs or standalone
+modules. The same span loads, exact conversions, guarded branches and child-frame
+restoration apply; counts do not imply a span-length bound. No Core source,
+operation, ABI or review-lock change and no native correspondence proof follow.
+
+Surface S-RECORD-004 composes standalone scalar/Bool-leaf record snapshots with
+explicit byte roots and existing Source-only record outcomes. Record words remain
+ordinary private value slots; byte roots/reborrow frames keep their existing
+capabilities and trap cleanup. Header values retain no descriptor or parent loan.
+Scalar wrappers and native Source-only record refusal are unchanged. This adds
+no Core grammar, operation, physical ABI, record host transport or reviewed-lock
+change, and no native correspondence theorem.
+
+Surface S-RECORD-005 carries those same copyable record words through complete
+all-Source byte module DAGs. Record/domain public closure and canonical nominal
+identity are Source obligations; private record/value helpers reuse existing Core
+word slots and checked byte frames. This adds no Core source/operation/ABI, native
+record host layout, cross-module nested record layout or reviewed-lock change.
+Provider/forwarding/resource/host profiles and native proof boundaries remain.
+
+The separate [word-search comparison](../../surface/tests/algorithms/word-search/README.md)
+uses the existing Core stdlib lower/upper-bound routines as its control. The
+Source-owned policy adds no Core behavior; sortedness remains a workload premise.
+
+Surface S-LIBRARY-006 additionally translates one-hop checked word/Bool fields
+from explicit incoming roots into existing `field`, domain guards and typed Bool
+conversion/clearing operations. Source requires an immediate numeric domain
+conversion for raw words. Actual Rust Host callbacks retain their observable
+read order; read-only types grant no purity or stable-value assumption. The
+public host entry keeps its by-value status/result carrier, including inactive
+zero on failure rather than a caller-output sentinel. The
+[finite host-field gate](../../surface/tests/host-fields/README.md) separates
+Reference values from safe/raw native and dynamic callback observations. No Core
+source, ABI, admission or theorem changes; no native correctness or physical-load
+claim follows.
+
+Surface S-LIBRARY-007 composes those reads through exact typed host-record
+locals, clearing intermediate handles in reverse order before domain guards.
+Each Source occurrence retains its full root-to-leaf callback sequence; no child
+cache or getter purity is implied. Existing host operations, reference inputs
+and Rust call-scoped child borrows provide the boundary. The
+[finite nested-path gate](../../surface/tests/host-fields/paths/README.md) is
+separate from Source-only recursive-schema/depth admission. No Core source,
+visibility, ABI, lifetime theorem or native refinement changes.
+
+Surface S-LIBRARY-008 uses existing typed host-slice `len` and checked `get`
+with at most one indexed host-record element per Source path. Receiver callbacks
+precede index evaluation; index traps/get refusal clear the live prefix, and
+successful handles reverse-clear before terminal guards. Get refusal becomes a
+modeled Source trap, not a successful fallback. Contextual u64 literal positions
+add no Source numeric default. The [finite slice gate](../../surface/tests/host-fields/slices/README.md)
+separates actual original-object Reference/native evidence from Source-only
+literal/loop controls. Core source, ABI, visibility, source-review lock and
+proofs are unchanged; backing validity and native correspondence retain their
+existing trusted boundaries.
+
+Surface S-LIBRARY-009 compares two checked host text paths through existing
+`str-eq`. Each operand retains bounded record/text gets; left evaluation completes
+before right. Right failure clears the combined live prefix, and both comparison
+edges reverse-clear handles before Source Bool publication. Unequal is ordinary
+false, distinct from a failed entry. Valid UTF-8 compares exactly, without
+normalization. The [finite text gate](../../surface/tests/host-fields/text/README.md)
+adds no Core/parser/ABI/source-lock or theorem change. Its retained JSON surrogate
+input counterexample is a pinned-tool interoperability issue, not native text
+semantics or an upstream fix. Host backing and native correspondence retain
+their existing trust boundaries.
+
+Surface S-LIBRARY-010 captures exact host-record/slice field descriptors in a
+leading function prefix. Existing typed fields/clear/local frames suffice; Source
+uses a distinct internal capture kind and no public/escaping host value. Its
+persistent roots survive expression and loop cleanup. Normal callee return clears
+only its own captures; traps settle LIFO before the caller continuation. The
+[finite capture gate](../../surface/tests/host-fields/captures/README.md) separates
+Core-manual dynamic traces from accessor stable-value controls. No Core source,
+ABI, source-review lock or theorem changes; backing validity/native rendering
+retain their existing trusted boundaries.
+
+Surface S-LIBRARY-011 extends leading capture initialization with one checked
+host-record selection. Each successful initializer installs its own failure
+settlement, so later index/get failure clears current temporary receivers before
+earlier captures LIFO, without clearing the vacant destination. Existing typed
+get/field/clear/frame admission suffices. The [indexed gate](../../surface/tests/host-fields/captures/indexed/README.md)
+keeps exact Core-manual traces separate from accessor stable values; Source-only
+trailing-slice/scalar-index controls add no native claim. No Core source, ABI,
+review lock or theorem changes; native rendering/backing retain their trust boundary.
+
+Surface S-NUMERIC-001 now checks ordinary named nonnegative domains through the
+existing full unsigned word transport. Carry and high-product guards precede
+publication/domain checks; existing mul/mulhi/unsigned comparisons suffice and
+proven narrow lowering stays unchanged. The [finite numeric gate](../../surface/tests/numeric/full-word/README.md)
+separates pure public C result-pointer observations from captured Rust by-value
+carriers and confirms both integer-product runtime paths. S-TOOL-001 encodes large
+Surface tool values as decimal strings before API hashing; raw Core observation
+JSON, C/Rust ABI, source and review lock remain unchanged. No new Core/native theorem
+or wider count/capacity/resource permission follows.
+
+Surface S-NUMERIC-005 uses the same word carrier for a bounded pure-scalar signed
+slice. Existing xor/and/add/sub/unsigned comparisons suffice for sign-biased
+ordering, checked overflow and cross-sign conversion guards; negative values
+travel modulo2^64. No Core instruction, C signed ABI, source lock or trust grant
+changes. Surface CLI decoding is separate from raw Core observation JSON. S-NUMERIC-006/007 separately add multiplication and division/remainder; signed
+S-NUMERIC-010/011 separately admit copyable records and outcomes; other compound
+profiles remain excluded. S-NUMERIC-008/009 add signed bitwise and shifts. The
+[twenty-case packet](../../surface/tests/numeric/signed/CONTRACT.md) precedes
+implementation; separate refusal forecasts and legacy diagnostic adoption stay
+explicit. The fixed `fdb4f5184` qualification passes20 CLI/40 Reference/80 pointer
+/80 value-root observations, with refusal/reuse controls separate. Both runner
+and supervisor exit0;161 compiled imports remain unchanged. Prebuilt Core build
+provenance stays unknown and no native theorem is asserted.
+
+Surface S-NUMERIC-006 combines existing mul/mulhi with sar-derived sign masks,
+and/sub correction and an equality check of the signed high product against the
+low word's sign extension. Only after that check may Source apply its nominal
+result guard. All correction arithmetic is internal wrapping word work, with no
+C signed-overflow computation or ABI change. The
+[eleven-case packet](../../surface/tests/numeric/signed/product/CONTRACT.md)
+precedes implementation; original/informed/reused evidence stays separate. Source,
+Core and CLI checks pass. Fixed `22abcb041` qualification passes11 CLI/22 Reference
+/44 pointer/44 value-root observations, with22 forced portable-product pointer
+repeats and refusal/mutation controls separate. Runner/supervisor0,161 imports
+unchanged. Prebuilt Core provenance remains unknown; Core source, review lock
+and trust remain unchanged.
+
+Surface S-BUILD-006 optionally selects existing inline/shared lowering for closed
+pure scalar call graphs. Saturating call-occurrence counts avoid expanding a DAG
+past the existing128-call budget; a narrow inline-emission budget fallback may
+retry existing shared emission. Type/admission failures and runtime traps are
+never retry triggers. No Core operation, calling convention, source lock or trust
+changes. Public Source APIs and native headers remain unchanged; only opt-in tool
+metadata records selection. The [six-case packet](../../surface/tests/build/call-planning/CONTRACT.md)
+precedes production. Source/Core and one generated-header development consumer
+pass. Fixed `3255c1246` qualification passes12 Reference/24 grouped native
+observations plus reused single/refusal/mutation controls; runner/supervisor0 and
+six actual internal CC commands0. Libraries match strong shared controls; auto
+recorded bundles add789 metadata bytes. First harness path-collision failure stays
+separate. No default, optimality, performance or whole-agent claim follows.
+
+Surface S-NUMERIC-007 uses unsigned magnitudes, existing divmod and explicit
+sign encoding to implement truncation toward zero and dividend-signed remainder.
+Both internal outputs remain vacant on refusal; after success Surface copies the
+selected value and clears both outputs before Source overflow/domain guards.
+Minimum/-1 traps only for selected quotient; minimum%-1=0 does not inherit that
+unused-quotient failure. Core std's signed_divmod wrapped quotient remains its own
+library contract. No Core operation, source lock, C signed ABI or trust change.
+The [fifteen-case packet](../../surface/tests/numeric/signed/divmod/CONTRACT.md)
+precedes production; fixed `7c13df9ed` qualification passes15 CLI/30 Reference
+/60 pointer/60 value observations with refusal/signfault controls separate. Both
+runner/supervisor exit0,161 imports unchanged; prebuilt Core provenance unknown.
+No native theorem or general resource/compound grant follows.
+
+Surface S-NUMERIC-008 uses the existing and/or/xor word operations with signed
+interpretation and nominal guards for the pure signed graph. No Core source,
+ABI, review lock or trust changes. Operand work/refusals remain observable even
+when the final bit mask is an identity. The
+[ten-case packet](../../surface/tests/numeric/signed/bits/CONTRACT.md) precedes
+admission; fixed `5c16646d0` gate passes10 CLI/20 Reference/40 pointer/40 value
+observations with carrier/fault controls separate. Both runner/supervisor exit0;
+161 imports unchanged,prebuilt Core provenance unknown. No wider operand, unary
+complement, shift or compound-profile grant.
+
+Surface S-NUMERIC-009 uses existing sar64 for arithmetic right shift and shl plus
+sar-recovery equality for checked signed left shift. Source admits count0..63
+BEFORE Core's modulo-count operations; negative signed counts and count64 still
+fail for zero data. Existing unsigned data paths remain logical and byte-identical
+on retained emitter controls. No Core operation/source/ABI/lock/trust change.
+The [fourteen-case packet](../../surface/tests/numeric/signed/shifts/CONTRACT.md)
+precedes production; fixed `540de79c5` passes 14 CLI/28 Reference/56 pointer/56
+value observations, with refusal/rounding-fault controls separate. Runner/supervisor
+exit 0 and 161 compiled imports unchanged; prebuilt provenance remains unknown.
+Arithmetic-right floor differs from the selected signed division truncation.
+
+Surface S-NUMERIC-010 composes signed numeric leaves with existing copyable
+records. Existing per-leaf guards, recursive snapshots and declaration-order
+word-leaf formals suffice; neither Core source nor its ABI changes. Signed and
+unsigned siblings retain distinct Source contracts over the same uint64 carrier.
+The [twelve-case packet](../../surface/tests/numeric/signed/records/CONTRACT.md)
+precedes admission; four independent boundary forecasts were authored during
+implementation before target refusal execution. Source and 16 Core admissions
+pass; fixed `f8602f72f` passes 24 Reference/48 pointer/48 value observations, with
+refusal/routing-fault controls separate. Runner/supervisor exit 0, 165 compiled
+imports unchanged after declaration pre-refresh. Existing generated value-root failure
+zeroing and pointer publication remain separate. No application C struct layout,
+source-lock refresh, new trust grant or signed resource/outcome profile follows.
+
+Surface S-NUMERIC-011 uses existing tag/payload words, active-payload guards and
+inactive zero-padding checks for copyable signed outcomes. Ordinary Source Err0
+remains distinct from native false. Source-only record-bearing outcomes keep their
+existing native export refusal; scalar wrappers may project them. No Core source,
+ABI, reviewed lock or trust grant changes. The [ten output/wrapper histories](../../surface/tests/numeric/signed/outcomes/CONTRACT.md)
+and separately frozen four input histories precede production; 58 Source methods
+normal/-O and 12 Core admissions pass. Fixed `815b66bf4` passes original20Ref/40
+pointer/40value and separate inputs8/16/16;132expected statuses,runner/supervisor0
+and161 compiled imports unchanged. Refusal/payload-fault controls remain separate.
+Other signed resource/host/provider/view and outcome/count profiles remain excluded; no native
+theorem or cost result follows from this composition.
+
+Surface S-NUMERIC-012 permits signed scalar data in existing ordinary count
+loops. Source retains captured zero-based nonnegative endpoints through the full
+word ceiling, immutable nominal indices, continue latches and every signed
+intermediate guard. It adds no Core loop operation, source/ABI/source-lock or
+trust change. S-NUMERIC-013 separately admits existing copyable record/outcome graphs;
+unsigned count profiles retain their existing admission. The [eight-case packet](../../surface/tests/numeric/signed/counts/CONTRACT.md)
+precedes production;35focusednormal/-O and12 Core admissions pass. Fixed
+`8c8fa6fc1` passes8CLI/16Reference/32pointer/32value, with refusal/accumulatorfault
+controls separate;96expected statuses,runner/supervisor0,161imports unchanged. Historical full-word count evidence is not rerun
+or counted as new; no huge iteration, termination, native theorem or cost follows.
+
+Surface S-BUILD-007 extends opt-in planning eligibility to existing pure copyable
+record/outcome/count graphs. It reuses the same selected Core emitter, maps,
+unsigned-word ABI and generated native headers. Normal Source/profile/native
+entry gates retain their authority; providers/resources/host/views/private
+operations remain excluded. Static occurrence counts do not multiply loop trips
+or count constructors as procedure calls. The [six-control packet](../../surface/tests/build/auto-copyable/CONTRACT.md)
+precedes production, with all numerical answers explicitly reused.24 Source
+methods normal/-O and12 actual Core admissions pass; runtime qualification
+passes at `8f7cc2d0f`:12Reference/12nativevalue across8O2bundles,106expected
+statusesrunner/supervisor0,8actualCC0,161imports unchanged. No Core source/lock/
+trust change or size/performance claim follows;
+prior414's auto manifest-size loss remains a separate measured control.
+
+Surface S-NUMERIC-013 composes existing copyable record/outcome storage with
+ordinary signed count loops. Existing word slots, per-leaf/tag/padding guards,
+snapshots and checked control flow suffice. Source Err0 stays distinct from native
+false. Record-bearing outcomes keep native S_ENTRY; scalar wrappers and existing
+plain-record/scalar-outcome boundaries retain their layouts. No Core source,
+ABI, review lock or trust change. The [eight-case packet](../../surface/tests/numeric/signed/copyable-counts/CONTRACT.md)
+precedes production;28 focused methods normal/-O and8Core admissions pass. Native
+qualification remains pending; no resource/custody/host grant or cost claim follows.
+
+Surface S-NUMERIC-004 uses existing shl/shr after checking count<64, with
+independently typed count operands. Left shifts additionally check actual data
+against U>>count before emitting shl; selected Source result guards remain.
+These explicit guards prevent Core's modulo64 count policy and wrapping loss
+from becoming Source semantics. Internal threshold scratch is not a nominal
+Source value. Core source, operations, ABI and reviewed lock are unchanged;
+[finite shift evidence](../../surface/tests/numeric/shifts/README.md) retains
+its compiler/native trust boundary.
+
+Surface S-BUILD-001 selects an opt-in C/link profile for standalone scalar
+observation executables. Existing Core observation JSON, staged outcomes and
+ABI remain unchanged. Core's C size/speed selection and constant-data budget are
+separate compiler concerns; finite scalar artifact measurements do not qualify
+CRC table selection or full deployment. See the [size study](../../surface/tests/build/size/README.md).
+
+Surface S-LIBRARY-012 separately admits one explicit whole mutable byte root.
+Its distinct capability binds only an exact retained mutbytes formal and emits
+existing checked procedures/adapters. Mutable descriptors, scalar outcome guards,
+ordered effects and result staging use Core's existing semantics and host range
+checks. A write followed by refusal or a later Source trap is not rolled back.
+Builtin Result retains Ok0/Err1; Source syntax/profile admission and provider
+binding are separate obligations. This Source connector changes no Core source,
+ABI, reviewed lock or native theorem. Its [finite study](../../surface/tests/libraries/mutable-bytes/README.md)
+separates byte effects from native-only interval cases and normal tools.
+
+Surface S-LIBRARY-013 composes ephemeral mutable byte windows through existing
+checked call frames. Each child is relative to its immediate parent; either
+ordinary exit restores that parent descriptor without rolling back byte writes.
+Source endpoint ordering/guards and exact error propagation remain frontend
+obligations. Helper window callers use the existing shared frame path. Core
+already handles zero-length pointer construction without null arithmetic; no
+Core source, ABI, reviewed lock or native theorem changes. See the separate
+[window evidence](../../surface/tests/libraries/mutable-bytes/windows/README.md).
+
+Surface S-LIBRARY-014 projects readonly byte arguments from mutable roots through
+existing checked call preparation. Source must emit a real bytes-typed adapter
+for every provider downgrade, even whole-root/nullary-Err calls, and readonly
+helper frames for Source downgrades. The parent mutbytes descriptor is restored
+on either ordinary exit; byte writes already completed remain visible. Actual
+Core admission refuses a bytes adapter calling a mutbytes provider, irrespective
+of stale frontend metadata. This uses existing Core type/frame/host rules and
+changes no Core source, ABI or reviewed lock. The [separate study](../../surface/tests/libraries/byte-reborrows/README.md)
+qualifies finite behavior and provider-refusal controls, not general native
+refinement, async or lifetimes.
+
+Surface S-MODULE-004 can derive mutable byte wrapper contracts within the exact
+S-MODULE-007 graph. Target-derived access, canonical types, unbound roots and
+original/Linked module admission remain frontend obligations. Elaboration emits
+ordinary checked calls with the existing bytes/mutbytes carriers and physical
+readonly frames. No Core source, ABI, grammar or reviewed-lock change follows.
+The [separate forwarding study](../../surface/tests/libraries/mutable-byte-forwarding/README.md)
+distinguishes static execution from explicit scalar-bound controls and prior
+manual/Core reuse. It establishes no whole-agent or native-refinement theorem.
+
+Surface S-MODULE-007 extends the bounded Source byte-library graph to explicit
+mutable roots and readonly loans. Canonical Source identity/visibility and full
+original/Linked partitions, including graphs without count loops, are frontend
+admission obligations. The private canonical provider map delegates to existing
+exact bytes/mutbytes binding and ordinary checked frames. Core receives the same
+carrier/frame/outcome contracts; no Core source, ABI, grammar or reviewed-lock
+change is needed. The [module study](../../surface/tests/libraries/mutable-byte-modules/README.md)
+keeps newly executed clients separate from explicitly reused Core/behavior
+controls and Source-only variants. It establishes no general native theorem.
+
+Surface S-MODULE-006 reuses existing checked byte helpers across a bounded
+Source client/library graph. Canonical domains/outcomes, private provider
+binding and complete parsed/Linked authority remain Surface obligations. Core
+receives the ordinary admitted procedure/frame graph and retains its byte-window,
+refusal and staged-result semantics. No Core source, ABI, review-lock or native
+proof change follows. The [module study](../../surface/tests/libraries/borrowed-bytes/modules/README.md)
+separates reused runtime histories from Source and tool authority checks.
+
+The [Surface CRC-32 composition](../../surface/tests/algorithms/crc32/README.md)
+uses existing read-only byte procedures and the optimized Core CRC stdlib as a
+lawful control. Separate scripted provider refusals are not stdlib CRC parity.
+Actual typed C pointer/length inputs and two staged result pointers are checked
+in its finite native cohort. Core source, ABI, review lock and language semantics
+are unchanged by this example; provider/C/compiler trust boundaries remain.
+Its separate [provider-free client](../../surface/tests/algorithms/crc32/direct/README.md)
+uses existing direct byte operations while preserving the public result contract.
+Reused functional answers do not establish new Core baseline or performance evidence.
+
+
+Surface S-NUMERIC-003 lowers eager numeric &, | and ^ to the existing and/or/xor
+operations, preserving left-to-right operand work and checking the selected
+nominal result. Absorbing masks do not authorize removal of earlier Source
+failures. Core source, word semantics, ABI and review lock remain unchanged;
+Core's modulo64 shift policy does not select a Surface shift policy. The
+[bounded bitwise gate](../../surface/tests/numeric/bitwise/README.md) provides
+finite translation evidence, not a native refinement theorem.
+
+Surface S-NUMERIC-002 uses existing divmod with fresh distinct vacant words and
+routes zero refusal through the current trap. Only the selected quotient or
+remainder receives the Source domain check; unused scratch is settled without a
+Source-value guard. The [finite division gate](../../surface/tests/numeric/division/README.md)
+separates original28/six host histories from informed loop composition and public
+C pointer from Rust by-value observations. Core semantics, source, ABI and review
+lock are unchanged; model/C/native trust boundaries and other resource permissions
+retain their existing limits.
+
+The [contextual operation-constant correction](../../surface/tests/numeric/contextual-literals/README.md)
+fixes Source overflow-check selection: bounds must cover actual literals, not only
+their contextual nominal type. Core's wrapping arithmetic and both executors
+faithfully reproduced the pre-fix erroneous graph. Core source/ABI/review lock and
+existing arithmetic semantics are unchanged; independent Source expectations are
+required. This is a correction within S-NUMERIC-001, not a new Core guarantee.
+
+Surface S-LIBRARY-005 selects one or two explicit synchronous host-record
+inputs from the checked public `hostView` schema catalogue. It emits existing
+Core host-record types and retained `val` inputs, including in shared helpers;
+no Core operation, visibility rule, target grant, ABI or theorem changes.
+Source's bounded exclusions and public schema/fingerprint rules belong to its
+[host-input rule](../../surface/spec/SPEC.md#host-data-and-foreign-calls).
+Source checking and emission are implemented, and its bounded
+[Source runtime replay](../../surface/tests/host-ordering/README.md#first-source-runtime-replay)
+passes separately, as do bounded provider/editor freshness, target product
+preservation and ABI/behavior mutation controls. Its
+[Source-owned ordering policy](../../surface/tests/host-ordering/algorithm/CONTRACT.md)
+passes 36 histories in two requested modes with identical generated Rust:
+72 Reference and 144 native observations over six transparent projection
+accessors. Six indexed Source wrappers also pass 16 literals and one Count
+entry boundary through 34 Reference/68 native observations. Fourteen diagnostic
+provider histories also pass domain/error/short-circuit outcomes. Six asymmetric
+scalar-role cases and ten ABI-preserving, Core-admitted routing mutants are
+separately qualified. Three binding variants now yield 24 exact Source refusals
+with preserved products, eight Core admissions/eight snapshots and one separate
+direct-Core full-word Reference ordinary error. This gate adds no Source runtime
+or native observation. Broader wrong-policy controls, backend-extension leads
+and complete costs remain open; four earlier admitted cases
+have admission-only evidence. Earlier Core-only host receipts retain their
+actual pins. None of these finite controls establishes a native theorem or
+changes Core semantics, ABI, grants or the reviewed source boundary.
+
+Surface [S-CATALOG-001](../../surface/spec/SPEC.md#s-catalog-001) adds a bounded
+private declaration group over selected checked public host procedures. Each
+selection requires exactly one retained `val` host-record input and one fresh
+success-only word output, with no error payload, scalar input, generic parameter
+or origin-dependent formal. Source keeps its explicit result domain/Bool and
+ordinary-error contract, payload guards and private module visibility. Fresh
+checked schemas and ordered source snapshots supply declaration identity, not
+getter meaning, purity, snapshot stability or new host authority. The expansion
+uses existing host calls, word results, guards and outcome tags. It changes no
+Core instruction, checking rule, ABI, implementation or reviewed source pin;
+ordinary Core/backend admission remains required. The [frozen Source packet](../../surface/tests/projection-catalog/CONTRACT.md)
+at `9bdabd7ed6c9713dd8d4bb913df891afc35eacac` now has its own
+[finite replay](../../surface/tests/projection-catalog/README.md): matching
+source/Core tools `7856338a35da40cf8fd55fe1b848b29c2759f520` pass 52 Reference
+and 104 native observations over group and explicit-prototype controls. All
+56 Rust outputs were retired. The two frozen public-tool histories separately
+pass 21 actors/125 guards at Source `a329020d1` and actual Core build `e69828444`.
+The separate [fresh compact-control trial](../../surface/tests/projection-catalog/accounting/README.md)
+passes 115 Reference/230 native observations at Source `eff5a75c2` / actual Core
+`22e66a487`, with qualified complete-file counts below 2×. Broader editor/context
+and whole-agent gates stay open. No Core semantic, ABI, proof or source-review
+change follows from these results.
+
+Surface S-LIBRARY-003 admits exact normal-Source literals at byte-window
+endpoints without inventing an application numeric domain. It evaluates both
+endpoints and validates their ordered extent before later argument effects,
+then emits Core’s existing offset/count window. Source helpers may receive
+those call-local views through existing checked Core procedure frames; nested
+windows are relative to their immediate parent, whose descriptor is restored
+after the call. This is a Surface admission extension and changes no Core
+instruction, window or host rule. Its
+[finite qualification](../../surface/tests/libraries/borrowed-bytes/helpers/README.md)
+uses the existing Core interfaces and keeps native Fault diagnostics outside the
+Boolean ABI. Core’s unsigned word limit,
+VC-005 admission, preflight refusal, host ABI and theorem boundaries are
+unchanged. Nonliteral Source arithmetic retains its domain guards; raw/internal
+Source controls keep their earlier rules. [Surface endpoint contract](../../surface/spec/SPEC.md#s-library-003)
+
+![Surface and Core share contracts, with admission before modeled execution](../../assets/spec/layers.svg)
+
+Fresh matching `d5955dc88` tools/source repeat the unchanged 36 Source histories
+through 72 Reference/144 native observations and qualify the independently
+authored Core accessor policy on 36 original and 14 controlled histories through
+50 Reference/100 native observations. [Core receipt](../../docs/research/results/host-core-comparison/summary.json) ·
+[Source receipt](../../docs/research/results/host-post-scalar-source/summary.json)
+Private getter tuples/callers omit scalar copy-back values; public ABI and
+emitted Source Core remain unchanged. This repeats earlier Source cases rather
+than adds new distinct histories. Fresh Source-controlled replay at `80275e67a` also passes its fourteen
+histories through 28 Reference/56 native observations; exact source-file
+accounting reports a negative Surface component diagnosis. Complete agent and
+performance costs and the independent typed-host baseline remain open.
+The integrated compound-input replay at `1f4112d80` uses a recorded local
+incremental Core build and the reviewed 162-module import closure. Its twelve
+reused histories pass 24 Reference, 48 pointer and 48 generated-value observations;
+all 84 expected statuses and runner/supervisor exits match. The earlier
+161-module, unknown-build-provenance pass remains a separate history. This
+extends no grammar, ABI or authority beyond the already stated pure copyable
+boundary. [Qualification](../../surface/tests/records/native-outcome-inputs/QUALIFIED.json).
+A dangling-symlink export publication regression was separately retained and
+fixed; no native-refinement or general performance claim follows.
+
+
+Surface S-RECORD-009 adds one-hop replacement of a copied record field in a
+pure Source graph. It lowers complete RHS snapshots and leaf guards to existing
+Core word sets; it does not create a Core place/loan or update a caller through
+a parameter. This changes no Core operation, admission, public ABI or proof
+premise. Resource/provider/host/view/operation graphs remain outside the connector.
+[Surface rule](../../surface/spec/SPEC.md#s-record-009).
+
+Surface S-RECORD-010 composes copied field results with ordinary checked
+resource/provider helpers. It preserves explicit retain/take custody and ordinary
+trap cleanup through existing Core calls; fields do not become owners or loans.
+S-RECORD-011 separately admits existing scope cleanup for complete field RHS
+propagation. Pending/operation/host/view protocols remain excluded.
+No Core operation, ABI, source review or theorem premise changes. The six-history
+connector gate remains separate from Core's model and provider obligations.
+[Surface rule](../../surface/spec/SPEC.md#s-record-010).
+
+Surface S-RECORD-011 places copied field publication in the successful Result
+continuation under existing normal cleanup scopes. Ordinary Err0 and native trap
+remain distinct. The final Surface check reconstructs record/field contracts and
+custody; existing Core calls, guards, cleanup and word ABI are unchanged. No new
+Core theorem or provider/native-refinement claim follows.
+[Surface rule](../../surface/spec/SPEC.md#s-record-011).

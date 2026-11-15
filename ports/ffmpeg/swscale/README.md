@@ -125,3 +125,11 @@ python3 ports/ffmpeg/swscale/bench.py --rgb-blocks --report rgb.json --tsv rgb.t
 python3 ports/ffmpeg/swscale/bench.py --with-control --report maps.json --tsv maps.tsv
 python3 ports/ffmpeg/swscale/bench.py --initial-only --report initial.json --tsv initial.tsv
 ```
+
+For a quick functional comparison of packed conversions, run:
+
+```sh
+python3 ports/ffmpeg/swscale/check.py --stock "$STOCK_FFMPEG" --report /tmp/swscale-packed.json
+```
+
+Here `$STOCK_FFMPEG` is the reference executable, not its build directory. The geometry and planar guides have separate checks because resizing and color-space conversion exercise different entry points.

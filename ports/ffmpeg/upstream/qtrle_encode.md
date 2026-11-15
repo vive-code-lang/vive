@@ -39,3 +39,5 @@ python3 ports/ffmpeg/upstream/qtrle_encode_history_check.py --stock .research-ca
 ```
 
 The patch includes LGPL-licensed FFmpeg context. The optional build uses FFmpeg’s version 3 license mode. [Upstream license texts](licenses)
+
+The history checker exercises frame-to-frame encoder state. Run it against the matched stock and Vive builds in addition to the ordinary packet comparison when changing previous-frame ownership.

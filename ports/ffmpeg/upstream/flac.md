@@ -67,3 +67,5 @@ The benchmark kept a decoder open across eight stock-encoded packets and used FF
 ## Notices
 
 `flac.patch` retains context from FFmpeg's `libavcodec/flacdec.c`, copyright 2003 Alex Beregszaszi, and the configure script, copyright 2000–2002 Fabrice Bellard, 2005–2008 Diego Biurrun and 2005–2008 Mans Rullgard. The decoder is LGPL 2.1 or later. The configure script retains its upstream terms. The opt-in build enables FFmpeg's version 3 licensing option. The Vive code and its adapter use the [Vive license](../../../LICENSE). The original FFmpeg terms are retained in [licenses](licenses). [Pinned FFmpeg licensing](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/LICENSE.md)
+
+For current-source builds, `flac_build.py --vive-root` selects the Vive checkout and `--native-c` selects its compiler. Keep the historical replay checkout and its evidence separate from current-source output.

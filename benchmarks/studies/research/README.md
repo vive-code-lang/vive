@@ -1,5 +1,7 @@
 # Prototype and reference performance studies
 
+This guide includes retained study recipes. Run `./benchmarks/bench study` for the current maintained selectors. For an older selector, search `./benchmarks/bench coverage QUERY --details` and use the direct driver or the [frozen benchmark checkout](../../HISTORY.md). Historical commands and results below describe their original study boundaries.
+
 Run a study from the repository root with `./benchmarks/bench study ID`. Each produces JSON with the measured units and the host. Pass options directly to `python3 benchmarks/studies/research/run.py STUDY` to change the input size, number of samples, or toolchain.
 
 | Study | Direct command name | Default work |

@@ -1,6 +1,6 @@
 # Executive recommendation
 
-Current design direction: [first-principles agent-first review](17-first-principles.md). Numeric defaults, syntax and architecture are reopened; the existing arithmetic subset remains a control.
+This page preserves the October 2026 feasibility recommendation and its original results. For the language and compiler as implemented, start at the [documentation map](../README.md). The [first-principles review](17-first-principles.md) records why the team reopened numeric defaults, syntax and architecture and kept the arithmetic subset as a control.
 
 Pursue a small, statically checked systems core as a research candidate, and keep restricted Rust with equivalent agent tooling as its required competitor. The central question is whether the complete cost of producing correct software improves enough to justify a new language and ecosystem.
 

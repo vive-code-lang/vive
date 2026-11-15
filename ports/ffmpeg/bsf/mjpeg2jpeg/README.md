@@ -1,6 +1,6 @@
 # AVI1 Motion JPEG to JFIF
 
-The registered `mjpeg2jpeg` filter validates the SOI and optional APP0 length, replaces the old prefix with a JFIF header and four baseline Huffman tables, and retains the original compressed tail. Vive borrows the tables from FFmpeg's JPEG codec, checks the views and writes the marker bytes. The filter owns the input packet and the allocated output. FFmpeg supplies the packet API, properties and logs. The original allocation error survives through the checked filter.
+Use `mjpeg2jpeg` to convert AVI1 Motion JPEG packets into JFIF JPEG packets. Vive borrows the tables from FFmpeg's JPEG codec, checks the views and writes the marker bytes. The filter owns the input packet and the allocated output. FFmpeg supplies the packet API, properties and logs. The original allocation error survives through the checked filter.
 
 Original FFmpeg 8.1.1, the external checked archive, and the two caller-local builds matched on 43 public contexts, 87 inputs, 19 invalid packets and four forced allocation or property failures. The clients read all 64 published packets after closing the filter, including properties and 1,131,937 payload bytes. Two builds requested local exports at `b27f42ba` but still called the external archive. At `6ef41fbc`, Clang 18 and GCC 13 ASan/UBSan both have zero unresolved Vive functions in the registered object. The separate archive configuration imports all three.
 

@@ -1,5 +1,7 @@
 # Standalone FLAC output
 
+For the reverse command, see [FLAC decoding](flac_decode.md). [WAVE input](wav_stream.md) describes streaming PCM input; the [upstream encoder registration](upstream/flac_encode.md) has a separate build and test scope.
+
 `vive-ffmpeg` encodes integer PCM with one through eight channels at 8, 16, 24 or 32 bits per sample. It accepts raw `u8`, `s16le`, `s24le`, `s24be` and `s32le`, and integer PCM WAVE. The checked frame encoder, metadata writer and incremental MD5 implementation work on the same signed little-endian samples. An in-place block conversion removes the unsigned bias from U8 or reverses the bytes of S24BE before encoding. The C adapter reads input, writes packets and seeks back to finalize regular files. [Frame encoder](flac_encode.vive) · [PCM conversion and metadata](flac_output.vive) · [Incremental MD5](../../core/std/md5.vive)
 
 ```sh

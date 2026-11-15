@@ -1,5 +1,7 @@
 # PNG scanline reconstruction
 
+From the repository root, run `./benchmarks/bench check png-paeth` to check this workload or `./benchmarks/bench run png-paeth` to time it. Maintained shapes: `png-paeth`. Additional catalog shapes are selectable by explicit name; use `./benchmarks/bench list '*'` to find them.
+
 Each call to `png_unfilter` reconstructs one 512-pixel RGBA8 scanline into caller-owned storage. The input is the repeating-color 512 × 384 image from the packed PNG profile. Its four-color palette changes every 48 columns and nine rows. The filter rotates with `y % 5`, giving 77 Up rows and 76 Paeth rows. Each trial cycles through its filter's complete set from a seed-selected starting row. [Pixel generator](../../../../../../ports/ffmpeg/upstream/qoi_timing.py) · [Frame and filter generator](../../../../../../ports/ffmpeg/upstream/png_timing.py) · [Historical row harness](../../../../../../ports/ffmpeg/upstream/png_profile.c).
 
 Before timing, each arm reconstructs all 384 rows in order and checks every output byte against the unfiltered palette image. Additional cases exercise first rows, partial pixels, all five filters, the six supported pixel widths, Paeth ties, read-only aliases, and refusal without changing output storage. C++ and Rust use the public pointer, length and count ABI. Both fuse Up into one byte-add loop and process the independent Paeth channels together for four- and eight-byte pixels. [Vive procedure](../../../../../../ports/ffmpeg/png.vive) · [Historical direct checks](../../../../../../ports/ffmpeg/png_check.py).

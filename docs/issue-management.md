@@ -1,8 +1,8 @@
 # GitHub issue workflow
 
-[Vive Issues](https://github.com/vive-code-lang/vive/issues) is the shared backlog for Core, Surface and the application ports. Chat is for coordination. Record decisions about the language in the repository and link the relevant change from the issue.
+[Vive Issues](https://github.com/vive-code-lang/vive/issues) is the shared backlog for Core, Surface and the application ports. Use chat to coordinate, Git to record durable language decisions, and issues to preserve ownership, evidence and the next action.
 
-The [November 6 issue triage](issue-triage-2026-11-06.md) links the live GitHub queues and explains the next action for each workstream. The `triage:` labels group work by priority and next action. The `status:` labels record claims, dependencies and review state.
+Use the open issues and their current labels for the next action. The [November 6 triage](issue-triage-2026-11-06.md) preserves the decisions and counts from that review. The `triage:` labels group work by priority and next action. The `status:` labels record claims, dependencies and review state.
 
 ## File an outcome
 

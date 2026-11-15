@@ -1,6 +1,6 @@
 # AIFF and AIFF-C PCM stream copy
 
-The standalone command reads, writes and remuxes a single uncompressed PCM stream. It supports signed big-endian 8-, 16-, 24- and 32-bit PCM, little-endian 16-bit PCM, unsigned 8-bit PCM, and big-endian IEEE float32 and float64. The covered layouts have one to eight channels and an integer sample rate. FFmpeg 8.1.1’s original registered AIFF demuxer, muxer, codecs and FFprobe are the comparison programs. [Upstream reader](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavformat/aiffdec.c) · [Upstream writer](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavformat/aiffenc.c)
+Use `vive-aiff` to copy or remux one uncompressed PCM stream between raw audio and AIFF/AIFF-C. It supports signed big-endian 8-, 16-, 24- and 32-bit PCM, little-endian 16-bit PCM, unsigned 8-bit PCM, and big-endian IEEE float32 and float64. The covered layouts have one to eight channels and an integer sample rate. FFmpeg 8.1.1’s original registered AIFF demuxer, muxer, codecs and FFprobe are the comparison programs. [Upstream reader](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavformat/aiffdec.c) · [Upstream writer](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavformat/aiffenc.c)
 
 ```sh
 vive-aiff -f s24be -ar 48000 -ac 3 -i audio.pcm -c:a copy -f aiff audio.aiff

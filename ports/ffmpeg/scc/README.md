@@ -14,3 +14,5 @@ python3 ports/ffmpeg/scc/check.py \
 The comparison runs the upstream `fate-sub-scc` and `fate-sub-scc-remux` targets. It checks file and stdin transport, retained packets and decoded subtitles after close, stream and packet allocation failures, and muxer state from AVIO callbacks.
 
 An empty caption stream also exercises the FFmpeg frontend. Its decoder thread may close the codec before the encoder opens. The frontend owns a copy of the decoded header through that transition. The same 94-byte SCC input over a file and stdin must produce the complete 576-byte ASS header saved in the tests.
+
+Set `$SAMPLES` to the FATE sample root containing `sub/witch.scc`. Both build directories must expose the FFmpeg libraries used by the public API clients; a standalone executable alone is insufficient.

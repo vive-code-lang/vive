@@ -35,15 +35,15 @@ To run or build it, follow the [Surface quick start](surface/README.md) for Core
 
 ## Built so far
 
-- **Surface:** numeric domains, local inference, structured control flow and scalar `Result` returns.
-- **Core:** Lean-checked ownership and concurrency, with native C emission.
-- **Full-flow tests:** Surface source through Core admission to reference and native execution.
+- **Surface** checks numeric domains, local inference, structured control flow and copyable records and outcomes within its supported profiles.
+- **Core** checks procedures and ownership, runs a reference interpreter and compiles checked SSA to native C. Rust callers can use generated bindings.
+- **Cross-layer tests** take Surface source through Core admission and compare reference and native behavior.
 
 Vive is experimental. The full language and production compiler are still in development.
 
 ## For the curious
 
-Read the [research](surface/RESEARCH.md), explore the [specifications](surface/spec/SPEC.md), or start contributing with [AGENTS.md](AGENTS.md).
+Use the [documentation map](docs/README.md) to find library guides, compiler internals and the research archive. Contributors can start with [AGENTS.md](AGENTS.md).
 
 <details>
 <summary>Open the local atlas</summary>

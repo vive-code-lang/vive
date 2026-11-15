@@ -1,5 +1,7 @@
 # Streaming native FLAC input
 
+For executable decoding commands and the tested precision matrix, see [FLAC decoding](flac_decode.md). For encoding, see [FLAC output](flac_output.md).
+
 The standalone command reads native FLAC one packet at a time from files or pipes. It can publish the first decoded PCM frame while a writer still holds stdin open. Its checked reader walks the actual subframe fields to find the end of the packet, so a sync word inside PCM or Rice data does not split the frame. The optional upstream libavcodec callback still accepts packets from its caller. [Checked packet reader](flac_stream.vive) · [Standalone I/O adapter](flac_stream.c) · [Registered decoder](upstream/flac.md)
 
 STREAMINFO supplies the block bound, channels, rate, depth and declared sample count. Each following metadata block carries its own 24-bit byte length. The adapter discards unused payloads in chunks and retains a Vorbis comment only while the checked layout reader examines it. Zero declared samples means the count is unknown. The standalone command reads to physical EOF and rejects a nonzero declared count that disagrees with the decoded sample count. [Metadata and frame-header checks](flac_framing.vive) · [Speaker layouts](flac_layout.vive)

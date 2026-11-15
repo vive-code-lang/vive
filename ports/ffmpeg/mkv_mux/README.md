@@ -33,6 +33,9 @@ python3 ports/ffmpeg/mkv_mux/check_scope.py --ffmpeg-build "$FFMPEG_BUILD" \
   --app-build "$WORK/app" --out "$WORK/writer-test"
 python3 ports/ffmpeg/matroska/build.py --native-c "$CORE/.lake/build/bin/nativeC" \
   --runtime "$CORE/runtime" --out "$WORK/demux"
+"$WORK/app/vive-ffmpeg" -v error -y -threads:v 1 -f matroska -i input.mkv \
+  -map 0:v:0 -map 0:a:0 -c:v mpeg4 -bf 2 -g 12 -q:v 3 -threads:v 1 \
+  -c:a copy -f matroska pipe:1 > stdout-capture.mkv
 python3 ports/ffmpeg/mkv_mux/check_readers.py --probe "$WORK/demux/mkv-probe" \
   --stock "$STOCK/ffmpeg" --file output.mkv --pipe stdout-capture.mkv --report "$WORK/readers.json"
 python3 ports/ffmpeg/mkv_mux/check_index.py --ffprobe "$STOCK/ffprobe" \

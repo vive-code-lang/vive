@@ -2,7 +2,7 @@
 
 Original Vive work is licensed under **Apache License 2.0 with the LLVM exception**. The SPDX identifier is `Apache-2.0 WITH LLVM-exception`.
 
-Read the complete [license](../LICENSE) and [attribution notice](../NOTICE). This is the default for original Vive compiler, Core, Surface, runtime, standard-library, example, proof, documentation and artwork contributions, except where separate notices apply. Contributors retain copyright in their respective contributions.
+The authoritative texts are the complete [license](../LICENSE) and [attribution notice](../NOTICE). This is the default for original Vive compiler, Core, Surface, runtime, standard-library, example, proof, documentation and artwork contributions, except where separate notices apply. Contributors retain copyright in their respective contributions.
 
 ## Programs built with Vive
 

@@ -1,6 +1,6 @@
 # Public rational arithmetic
 
-FFmpeg 8.1.1 can use Vive for the ten out-of-line functions in `libavutil/rational.c`. The public C signatures and `AVRational` layout are unchanged. Enable the provider with `--enable-libvive-rational`. [FFmpeg source](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavutil/rational.c) · [License](../../upstream/licenses/COPYING.LGPLv2.1)
+Enable `--enable-libvive-rational` to replace the ten out-of-line FFmpeg 8.1.1 rational functions with Vive implementations. The public C signatures and `AVRational` layout are unchanged. Enable the provider with `--enable-libvive-rational`. [FFmpeg source](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavutil/rational.c) · [License](../../upstream/licenses/COPYING.LGPLv2.1)
 
 | Functions | Work in Vive |
 | --- | --- |

@@ -1,5 +1,7 @@
 # General type-checked resource protocols
 
+For runnable resource examples, start with the bounded profiles linked from [Surface README](README.md) and [STATE.md](STATE.md). The catalogue below defines the broader design target.
+
 The resource system must serve **many resource families through shared mechanisms**. SSH remains an important worked example, alongside files, sockets, transactions, tasks, devices and application-defined protocols. This is the Surface design/acceptance contract, not a claim that all these drivers or a Surface checker exist.
 
 The goal is to catch forgotten obligations, invalid state transitions, lost custody, unsafe access and incorrect shutdown before execution where the declared model permits it. Dynamic conditions still need checked outcomes. Model proofs, native driver behavior and remote completion have separate evidence boundaries.

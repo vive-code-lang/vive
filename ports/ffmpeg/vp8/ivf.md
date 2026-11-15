@@ -26,3 +26,5 @@ python3 ports/ffmpeg/vp8/ivf_tool_check.py --candidate "$VIVE_VP8" --stock "$BUI
   --libwebp-oracle "$WEBP_ORACLE" --encoder "$VPX_AOM_FFMPEG" \
   --work "$WORK/standalone" --results "$WORK/ivf-standalone.json"
 ```
+
+The IVF checker requires the selected `--native-c` and an explicit `--results` destination. If the runtime is outside `core/runtime`, pass `--runtime` from the same compiler installation.

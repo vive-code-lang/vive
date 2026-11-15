@@ -1,6 +1,6 @@
 # GIF output format
 
-The registered FFmpeg GIF muxer uses Vive to plan packet writes, locate graphics-control delays, choose the frame interval and construct the animation loop extension. FFmpeg retains the previous AVPacket until the next timestamp is available and owns AVIO writes and packet references. The output path reads the shared GIF wire layouts and advances past complete sub-block chains without copying packet data.
+Use FFmpeg's registered GIF muxer to plan packet writes, frame delays and animation-loop extensions in Vive. FFmpeg retains the previous AVPacket until the next timestamp is available and owns AVIO writes and packet references. The output path reads the shared GIF wire layouts and advances past complete sub-block chains without copying packet data.
 
 A leading NETSCAPE2.0 or ANIMEXTS1.0 loop block is replaced according to the muxer’s loop option. Other application extensions remain in the output. Presentation times are compared as signed 64-bit values before saturation to the 16-bit GIF delay field. A malformed first packet is refused before the screen is written, including when the trailer flushes the only held packet. The independent C changes in `native-fixes.patch` reproduce these results on pristine FFmpeg.
 

@@ -42,3 +42,5 @@ python3 ports/ffmpeg/swresample/fate.py --build "$WORK" -j 4 --results "$WORK/fa
 ## Provenance
 
 The integer accumulators, point selection and phase semantics are ported from FFmpeg’s `resample_template.c` and `resample.c`, copyright © 2004–2012 Michael Niedermayer. The Vive port and FFmpeg patch context retain LGPL-2.1-or-later. The configure integration requires `--enable-version3` when linking the checked runtime. [Upstream fixed-point kernel](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libswresample/resample_template.c) · [LGPL 2.1](../upstream/licenses/COPYING.LGPLv2.1) · [LGPL 3](../upstream/licenses/COPYING.LGPLv3) · [Vive licensing](../../../docs/licensing.md)
+
+The build and check commands share `$WORK`: keep the stock and Vive configurations together there so the API comparison links against the intended pair. The FATE runner is separate from the direct API and kernel checks.

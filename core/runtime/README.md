@@ -1,8 +1,6 @@
 # Native support boundary
 
-Library algorithms belong in ordinary checked Vive. The native backend lowers
-those instructions to C, derives concrete layouts and calls the remaining host
-support. The C compiler, allocator and OS adapters remain trusted.
+Use this directory for the trusted native support called by generated workers. Put an algorithm in checked Core when Core can express it; add host support here only for the actual allocation, platform or host boundary. See [Core design](../DESIGN.md#implementation-boundary) for the broader trust boundary.
 
 The experimental owning-Rust path uses [host_owned_storage.h](host_owned_storage.h)
 for target-aligned backing allocation and the host's monomorphized drop shims.
@@ -35,10 +33,7 @@ field by field for records and descriptors; the source loop remains intact.
 Optimizations must not bypass the source with a separately
 maintained implementation of a library algorithm.
 
-The earlier vector-loop and sparse-gap recognizers and packed-map C emitter
-did bypass those bodies. Removing a named C helper while emitting the same
-algorithm from the compiler was relocation, not a native-Vive migration. Their
-historical measurements do not describe the corrected compiler.
+Earlier algorithm-specific replacements bypassed checked bodies. Their timings are historical and do not describe the corrected compiler.
 
 The checked [compaction procedure](../std/compaction.vive) takes and keeps
 unread elements until the gap is empty or the unread suffix is exhausted.

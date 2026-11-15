@@ -1,5 +1,7 @@
 # Ordered-collection benchmarks
 
+From the repository root, run `./benchmarks/bench check btree-split-midpoint` to check this workload or `./benchmarks/bench run btree-split-midpoint` to time it. Maintained shapes: `btree-split-midpoint`. Additional catalog shapes are selectable by explicit name; use `./benchmarks/bench list '*'` to find them.
+
 The B-tree lifecycle cases use 128 as their timed input size. Their setup, allocation, operations and destruction are inside the timer. Each workload first checks the complete exported digest at sizes 0, 16 and 128 against values from an independent sorted-key model. Permuted insertion histories also check that a repeated key refuses without publishing an output. The separate priority comparator varies its arguments with the sample seed. [Lifecycle harness](lifecycle.hpp) · [Ordered evidence registry](../../../../coverage/ordered.json)
 
 The map/set, borrowed-lookup, entry, range, relation and consuming-iterator cases use the historical Vive clients and their Rust and C++ controls. The borrowed endpoint case adapts controls retained in Git to the smaller workload. The split and append cases observe both resulting word maps. The historical region clocks exclude construction and readback, so their ratios answer a different question. [Historical endpoint controls](https://github.com/vive-code-lang/vive/tree/f850b4edc/core/bench/btree-bounds) · [Partition and append measurements](../../../../../core/bench/btree-order/README.md)

@@ -1,6 +1,6 @@
 # Read a binary CID prefix
 
-`decode` follows the pinned Rust `Cid<64>::try_from(&[u8])` reader. On status 0 it returns the CID version, codec, multihash code, borrowed digest offset and length, and the length of the first complete CID. The caller can take the digest from its original input. Extra bytes remain available beyond `consumed`. For example, given `01 71 12 04 00 2f 80 ff a5`, the digest starts at 4, its length is 4, and the first CID consumes 8 bytes.
+Use this component to read the first CID from a binary byte sequence. The caller retains responsibility for the surrounding storage-key format. `decode` follows the pinned Rust `Cid<64>::try_from(&[u8])` reader. On status 0 it returns the CID version, codec, multihash code, borrowed digest offset and length, and the length of the first complete CID. The caller can take the digest from its original input. Extra bytes remain available beyond `consumed`. For example, given `01 71 12 04 00 2f 80 ff a5`, the digest starts at 4, its length is 4, and the first CID consumes 8 bytes.
 
 | Status | Pinned Rust outcome |
 | --- | --- |

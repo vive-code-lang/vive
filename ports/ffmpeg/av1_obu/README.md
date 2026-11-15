@@ -1,6 +1,6 @@
 # AV1 packet readers and filtering
 
-Vive reads OBU headers and payload bit lengths and selects the units retained in MOV, Matroska and AVIF packets. FFmpeg owns packet storage and I/O.
+The AV1 provider parses OBU headers and payload lengths, then selects which units belong in MOV, Matroska and AVIF packets. FFmpeg owns packet storage and I/O.
 
 The second procedure counts payload bits. Tile groups, frames and tile lists use every bit. Other units remove trailing zero bytes with the standard library’s `byte_trim_end`, then discard the stop bit and its padding. A bit count that exceeds FFmpeg’s signed result returns a range error. FFmpeg owns the packet throughout.
 

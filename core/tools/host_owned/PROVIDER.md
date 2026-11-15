@@ -1,6 +1,6 @@
 # Owning-host provider contract
 
-The host grant binds one canonical declaring-module/type pair to one Rust type,
+This contract describes the trusted metadata and Rust obligations required by the owning exporter. The host grant binds one canonical declaring-module/type pair to one Rust type,
 target size/alignment and monomorphized drop symbol. The Rust type path may name
 an external crate or `crate::...`. Build the final wrapper and linked provider
 against that exact nominal type on the same target. Equal geometry does not

@@ -1,5 +1,7 @@
 # Contiguous deque storage
 
+To replay wrapped-ring movement and custody, run `python3 bench/deque-contiguous/check.py "$PWD" /tmp/vive-deque-contiguous` from `core/`. Use `check_ranges.py` for the separate range receiver.
+
 `deque_make_contiguous` rearranges a deque in place. It keeps the capacity, logical order and every resident, including elements with a settlement duty. Afterwards the first run returned by `deque_runs` contains every element and the second is empty. Rust returns a mutable slice directly. Vive callers borrow the deque again to inspect its new run. [Deque implementation](../../std/owned_deque.vive) · [Rust parity row](../deque-transfer/results/rust-vecdeque-1.88.tsv)
 
 The library leaves an already contiguous ring where it is. If the gap fits one wrapped run, it moves the runs directly into their final positions. For denser rings it closes the gap, then rotates two occupied runs within the same backing. `slots.rotate` checks the ordered bounds, capacity and full occupancy before it writes. Its Reference rule preserves the allocator and every slot on refusal. A second Lean theorem proves that successful rotation permutes the complete table. Native code exchanges byte blocks and never asks the allocator for scratch storage. [Reference proof](Rotate.lean) · [Native implementation](../../runtime/vive_core.h)

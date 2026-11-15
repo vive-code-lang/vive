@@ -1,6 +1,6 @@
 # Compiling Core packages
 
-A package can be checked and published independently. Its clients can call an installed native worker, instantiate an exported generic, or import a checked body when the caller can prove a useful fact.
+Use packages to separate checked library interfaces from native build products. Start with the example below, then inspect the published contract and cache behavior before diagnosing a rebuild. Package timing and memory have a separate finite [qualification](../../benchmarks/results/2026-11-14-linear-compiler/README.md#packages-and-rebuilds).
 
 ## Build two clients of one library
 
@@ -15,7 +15,7 @@ From the repository root, run the following commands. The example has a byte rea
 ./vive package pack core/tests/integration/packages/wire -o /tmp/wire.vpkg
 ```
 
-The Core executable also accepts `vive package`. A build reports which procedures it checked, which frame proofs it reused, which native units it optimized and compiled, and which bodies it imported. `--emit-dir` writes generated C, a symbol index and byte-access remarks in `bounds.json`. Each remark identifies the original source location and whether the ordinary worker proved the access. `--profile dev` skips body imports and the more expensive Core passes and uses Clang at `-O0`. The release profile uses `-O3`. `--thinlto` lets Clang optimize across object boundaries. Build products default to `.vive-build/` beside the manifest. Shared libraries export the requested C entries. `--kind static` produces a native archive. A build reuses its Core compiler processes for admission, planning and C emission. Independent operations can run concurrently. A cache hit starts no Core process.
+The Core executable also accepts `vive package`. A build reports which procedures it checked, which frame proofs it reused, which native units it optimized and compiled, and which bodies it imported. `--emit-dir` writes generated C, a symbol index and byte-access remarks in `bounds.json`. Each remark identifies the original source location and whether the ordinary worker proved the access. `--profile dev` skips body imports and the more expensive Core passes and uses Clang at `-O0`. The release profile uses `-O3`. `--thinlto` lets Clang optimize across object boundaries. Build products default to `.vive-build/` beside the manifest. Shared libraries export the requested C entries. `--kind static` produces a native archive. Admission, planning and emission reuse compiler processes; independent operations may run concurrently. Cache hits start no Core process.
 
 ## Declare dependencies and exports
 

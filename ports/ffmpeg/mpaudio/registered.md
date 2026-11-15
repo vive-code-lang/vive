@@ -7,7 +7,9 @@ It has separate stock CPU-dispatch, decoded PCM and packet-custody comparisons.
 
 ## Fixed-point decoding through PCM publication
 
-For admitted standard Layer III packets, the registered fixed decoder also calls checked source for whole-granule requantization, joint stereo, IMDCT and final synthesis. FFmpeg supplies its exact small-magnitude, escape and IMDCT tables, the overlap and synthesis histories, and its allocated AVFrame planes. The checked requantizer consumes the signed spectrum after stock’s count1 recovery and fills all 576 spectral words. The IMDCT runs for decoded and reservoir-concealed granules. The checked synthesis writes its 32 signed samples directly into the caller’s packed or planar buffer and returns the channel’s next history offset and the shared dither residual.
+For admitted standard Layer III packets, the registered fixed decoder also calls checked source for whole-granule requantization, joint stereo, IMDCT and final synthesis.
+
+FFmpeg supplies its exact small-magnitude, escape and IMDCT tables, the overlap and synthesis histories, and its allocated AVFrame planes. The checked requantizer consumes the signed spectrum after stock’s count1 recovery and fills all 576 spectral words. The IMDCT runs for decoded and reservoir-concealed granules. The checked synthesis writes its 32 signed samples directly into the caller’s packed or planar buffer and returns the channel’s next history offset and the shared dither residual.
 
 For the original 15 samples, each fixed layout reached 3,681 requantizations, 143 joint-stereo calls, 3,682 IMDCTs and 66,276 synthesis slots, including one concealed granule in `extra_overread.mp3`. The three external intensity vectors reached 2,600 requantizations and IMDCTs, 1,232 stereo calls, 339,458 intensity-derived lines and 46,800 synthesis slots. The authored 8 kHz stream added 18 full granules, nine stereo calls and 324 slots. Full PCM, original packets, frame shape and timing matched pinned stock on all 76 packed/planar fixed and float comparisons. Both release builds passed the eight official FATE references. [Fixed registered receipt](registered-full-fixed-results.json)
 

@@ -1,6 +1,6 @@
 # Transaction and cursor library
 
-`Vive/TxnCursor.lean` implements a transaction-scoped cursor using the existing
+This is a controlled transaction/cursor fixture, not a feature-equivalent DefraDB implementation. `Vive/TxnCursor.lean` implements a transaction-scoped cursor using the existing
 generic `Language.Rules`, `Language.Runtime`, and preservation theorem. No
 transaction or cursor case was added to the compiler. `check.lean` contains
 clients in the source IR accepted by `Elaborate.infer`.

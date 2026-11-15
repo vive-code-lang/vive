@@ -37,3 +37,5 @@ python3 ports/ffmpeg/swscale/planar_check.py --sanitize \
   --player-fixtures .research-cache/ffmpeg/ffplay-workload/final-tests --report /tmp/planar-qualification.json
 python3 ports/ffmpeg/swscale/planar_bench.py --report /tmp/planar-timing.json --tsv /tmp/planar-timing.tsv
 ```
+
+The planar checker requires an explicit report path. Its `--stock-build` option names an FFmpeg build directory, unlike the packed and geometry checkers’ `--stock` executable option. Supply `--player-fixtures` when replaying the player input set.

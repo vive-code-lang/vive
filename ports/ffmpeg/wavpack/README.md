@@ -9,3 +9,5 @@ python3 ports/ffmpeg/upstream/media_build.py --mode vive --cc clang --archive /p
 ```
 
 The individual decoder, encoder, format and mux directories also have build commands. Their checked exports use the same compiler and runtime as the rest of the media build.
+
+For an isolated decoder comparison, `decoder/build.py` takes a positional `stock` or `vive` mode; see `--help` for its required `--core`, `--archive` and `--out` paths. Use the media build when checking interactions among the decoder, encoder and WV container providers rather than treating an isolated decoder build as coverage of all four.

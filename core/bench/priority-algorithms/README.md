@@ -10,4 +10,4 @@ python3 core/bench/priority-algorithms/check.py --sanitize
 
 The 6,812 histories and 52 selected Reference outcomes passed separately with Clang and GCC under ASan/UBSan. The existing order-statistics suite also passed 19,734 ordering and 5,480 heap histories with its original-pointer checks. The existing vector-search suite passed 5,986 histories and 28 Reference cases. These tests exercise specific library algorithms and native translations. The checker independently requires explicit settlement of every live resource on both exits.
 
-[Matched search timings and custody receipts](results/RESULTS.md)
+[Matched search timings and custody receipts](https://github.com/vive-code-lang/vive/blob/9fce11ce46/core/bench/priority-algorithms/results/RESULTS.md)

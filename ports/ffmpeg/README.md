@@ -1,8 +1,18 @@
 # FFmpeg in Vive
 
-Implementation correction: historical `map` results here used a compiler-generated C loop that bypassed the checked map body. Core `fc13a806` removes that path and compiles the ordinary checked source. The recorded measurements and source-token counts retain their named revisions; they do not establish current-source performance or completion of the native-Vive migration. [Current native boundary](../../core/runtime/README.md)
-
 This port uses FFmpeg 8.1.1 as an executable compatibility target for Vive. Checked `.vive` procedures implement the codec and container profiles below. The standalone command uses C for options, file and pipe I/O, and the native buffer boundary. Optional upstream builds run checked code in registered FFmpeg callbacks, with the original FFmpeg build as the control. The stock source revision is `239f2c733de417201d7ad3b3b8b0d9b63285b2b1`. [Upstream source](https://github.com/FFmpeg/FFmpeg/tree/239f2c733de417201d7ad3b3b8b0d9b63285b2b1) · [Component inventory](results/inventory.json)
+
+
+## Find a command or component
+
+Start with the command path, then follow its component guide for the admitted formats and tested cases:
+
+- `vive-ffmpeg`: [standalone audio and image commands](#build-and-run), [remux](remux/README.md), [video transcode](transcode/README.md), and [APNG commands](apng/CLI.md).
+- `vive-ffprobe`: [stream, packet and format probing](probe/README.md).
+- `vive-ffplay`: [audio and video playback](play/README.md).
+- Patched upstream `ffmpeg`, `ffprobe` and `ffplay`: [option processing](fftools/README.md), [combined release build](upstream/media.md), and [individual registered integrations](upstream/README.md#integration-guides).
+- Overall coverage and unfinished work: [porting status](PORTING.md) and the dated [registration inventory](results/inventory.md).
+
 
 | Implemented path | Supported inputs and outputs | Compatibility checks |
 |---|---|---|
@@ -99,6 +109,6 @@ See the [language and measurement notes](language.md) for the source, performanc
 
 ## Remaining coverage
 
-The source registry contains 607 decoders, 275 encoders, 366 demuxers, 184 muxers and 593 filters. Each checked profile above covers specific formats and execution paths. Full H.264 video, multiplexed containers, the general CLI, network protocols, devices and hardware acceleration still require independent porting and validation. [Porting sequence and acceptance workloads](PORTING.md)
+The dated source inventory contains 607 decoders, 275 encoders, 366 demuxers, 184 muxers and 593 filters. Each checked profile above covers specific formats and execution paths. Full H.264 video, multiplexed containers, the general CLI, network protocols, devices and hardware acceleration still require independent porting and validation. [Porting sequence and acceptance workloads](PORTING.md)
 
 The optional `--native-providers` build flag selects the standard library’s IEEE CRC32 provider for PNG and APNG chunk encoding and validation. The default build uses the checked implementation.

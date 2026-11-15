@@ -1,5 +1,7 @@
 # Mutable deque visits
 
+From `core/`, run `python3 bench/deque-mut/check.py "$PWD" /tmp/vive-deque-mut` for mutable traversal. The separate `check_runs.py` runner covers the paired physical-run receiver described below.
+
 `deque_iter_mut` visits the whole ring. `deque_range_mut` accepts a half-open range in logical deque order. The cursor owns the deque until it closes. Either end can return the next resident together with a visit. Returning that resident or its replacement through `deque_iter_mut_put` restores the cursor. A caller can stop early and recover the deque. Rust 1.88 permits several disjoint mutable references to remain live at once. Vive requires one outstanding visit to finish before the next begins. [Checked implementation](../../std/deque_iter_mut.vive) · [Rust comparison](stock.rs)
 
 The public compiler at `a2a2968b` checked source `6b51f0f7`. Optimized and fatal-sanitizer programs matched Rust across 2,370 histories with 24,930 original resident allocations. These included 960 invalid ranges, 1,197 replacements and 2,565 in-place edits. There were 75 physically refused setup allocations and 96 refused replacements. A refused replacement restored its original slot and retained earlier edits. Reference matched 71 ordinary and 30 denied cases. The checker and native exporter rejected discarding an open visit, using the moved cursor for a second visit and opening a cursor while the deque had a shared loan. [Ownership receiver](check.py) · [Malformed clients](rejected)

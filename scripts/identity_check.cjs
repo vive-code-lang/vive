@@ -2,15 +2,14 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
-const {launchBrowser, origin} = require('./browser.cjs');
+const {launchConfiguredBrowser, engine, origin} = require('./browser.cjs');
 const root = path.resolve(__dirname, '..');
-const engine = process.env.BROWSER_ENGINE || 'chromium';
 
 const dest = path.join(root, 'docs/vive/results/screenshots');
 fs.mkdirSync(dest, {recursive: true});
 
 async function main() {
-  const browser = await launchBrowser(engine, process.env.BROWSER_PATH);
+  const browser = await launchConfiguredBrowser();
   const errors = [], matrix = [], origins = new Set();
   try {
     const page = await browser.newPage({viewport: {width: 1440, height: 960}, reducedMotion: 'reduce'});

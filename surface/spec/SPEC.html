@@ -9,53 +9,16 @@
 <a class="skip" href="#content">Skip to specification</a>
 <header class="masthead"><div class="masthead-inner"><a class="brand" href="../../surface/spec/SPEC.html" aria-label="Vive language reference"><img src="../../assets/brand/logo/mark-light@2x.png" width="40" height="40" alt="">vive</a>
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
-<div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li></ol>
+<div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
 <main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.182 / contract 193<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/16c39a49def8fce1bc647b50ca520ad750fb9918">16c39a4</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
-<article class="spec-body"><p>The <a href="../tests/host-ordering/captured/README.md">captured-root ordering composition</a> additionally replays those
-same36 stable histories using explicit leading captures:180 Reference/360 safe
-native observations. Public API is unchanged; eager root selection differs from
-uncaptured callbacks, and the Source adds nine tokens. This adds no rule, Core/ABI
-change, whole-agent efficiency result or edition increment.</p>
-<p>The additive <a href="../tests/host-ordering/fields/README.md">direct-field ordering composition</a> replays all36
-original stable histories with the existing public Reply API. It changes no
-language rule or contract revision. Repeated callbacks, trap/ordinary-error and
-full-word limits remain distinct; this is not full ordering/native parity or a
-minimum whole-agent cost result.</p>
-<p>This document defines <strong>Surface S0</strong>, a complete candidate for discussion and conformance work. The <strong>scalar-0</strong> development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the <a href="../../core/spec/SPEC.html">companion Core specification</a>.</p>
-<p>Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.</p>
+<article class="spec-body"><p>Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
 <style>text{font-family:sans-serif}.canvas{fill:#FFFCED}.panel{fill:#F3EDD3;stroke:#CFCAB3}.ink{fill:#27231F}.muted{fill:#6D695D}.accent{fill:#F6C84A}.edge{stroke:#6D695D;fill:none;stroke-width:2}</style>
 <rect class="canvas" width="1000" height="338" rx="12"/><text class="muted" x="32" y="34" font-size="14">ONE LANGUAGE CONTRACT / DISTINCT IMPLEMENTATION OBLIGATIONS</text><rect class="panel" x="32" y="98" width="220" height="82" rx="6"/><text class="ink" x="50" y="132" font-size="23" font-weight="600">Surface</text><text class="muted" x="50" y="158" font-size="14">syntax and meaning</text><rect class="panel" x="282" y="98" width="220" height="82" rx="6"/><text class="ink" x="300" y="132" font-size="23" font-weight="600">Core admission</text><text class="muted" x="300" y="158" font-size="14">profiles and library laws</text><path class="edge" d="M252 139 L282 139"/><path class="edge" d="M275 134 L282 139 L275 144"/><path class="edge" d="M502 139 H550 V81 H592 M550 139 V199 H592"/><rect class="panel" x="592" y="40" width="365" height="82" rx="6"/><text class="ink" x="610" y="74" font-size="23" font-weight="600">Modeled execution</text><text class="muted" x="610" y="100" font-size="14">safety under stated library laws</text><rect class="panel" x="592" y="158" width="365" height="82" rx="6"/><text class="ink" x="610" y="192" font-size="23" font-weight="600">Native / host</text><text class="muted" x="610" y="218" font-size="14">rendering and adapter evidence</text><text class="muted" x="32" y="281" font-size="17">Source meaning must survive elaboration. Admission applies to the selected Core profile.</text><text class="muted" x="32" y="310" font-size="17">Native rendering and external completion keep their separate evidence boundaries.</text></svg>
 </span>
-<p>Fresh matching <code>d5955dc88</code> tools/source repeat the unchanged 36 Source histories
-through 72 Reference/144 native observations and qualify the independently
-authored Core accessor policy on 36 original and 14 controlled histories through
-50 Reference/100 native observations. <a href="../../docs/research/results/host-core-comparison/summary.json">Core receipt</a> ·
-<a href="../../docs/research/results/host-post-scalar-source/summary.json">Source receipt</a>
-Private getter tuples/callers omit scalar copy-back values; public ABI and
-emitted Source Core remain unchanged. This repeats earlier Source cases rather
-than adds new distinct histories. Fresh Source-controlled replay at <code>80275e67a</code> also passes its fourteen
-histories through 28 Reference/56 native observations; exact source-file
-accounting reports a negative Surface component diagnosis. Complete agent and
-performance costs and the independent typed-host baseline remain open.</p>
-<p>The integrated compound-input replay at <code>1f4112d80</code> uses a recorded local
-incremental Core build and the reviewed 162-module import closure. Its twelve
-reused histories pass 24 Reference, 48 pointer and 48 generated-value observations;
-all 84 expected statuses and runner/supervisor exits match. The earlier
-161-module, unknown-build-provenance pass remains a separate history. This
-extends no grammar, ABI or authority beyond the already stated pure copyable
-boundary. <a href="../tests/records/native-outcome-inputs/QUALIFIED.json">Qualification</a>.
-A dangling-symlink export publication regression was separately retained and
-fixed; no native-refinement or general performance claim follows.</p>
-<p>Core now routes private resource headers through its existing declaration parser.
-Its defining module may construct/open the type; importers retain opaque transfer
-without private field access. Public resource behavior and word ABI remain.
-This is a Core target correction, not Source owner-field syntax or a working
-owned-wrapper connector. The internal product generator remains experimental;
-<a href="../design/owned-wrappers.md">the SF-007 plan</a> separates representation, custody
-and the child's declared terminal policy.</p>
+<p>Start with <a href="#reading-this-specification">reading this specification</a>, the <a href="#implemented-scalar-development-profile">implemented scalar profile</a> and the <a href="#a-complete-source-example">complete source example</a>. The remaining sections define the broader S0 candidate. Shared <code>VC-</code> rules connect it to Core; <code>S-</code> rules describe Surface details. The <a href="#qualification-notes">qualification notes</a> record bounded studies and do not expand the implemented profile.</p>
 <section class="chapter"><h2 id="reading-this-specification">Reading this specification</h2>
 <p><strong>MUST</strong>, <strong>MUST NOT</strong>, <strong>SHOULD</strong> and <strong>MAY</strong> describe requirements for an implementation claiming this edition. A rule marked <strong>candidate</strong> has no implemented Surface conformance claim. An <strong>implemented Core target</strong> supplies part of a future lowering; it is not an implemented connector. Examples explain rules unless the conformance manifest separately identifies an executable test.</p>
 <p>Stable <code>VC-</code> identifiers are shared with Core. Layer-specific <code>S-</code> identifiers name source rules. A reference links to the rule, rather than relying on its section number. Grammar defines well-formed source; typing and admission impose additional conditions. A syntactically valid program can therefore be rejected.</p>
@@ -5062,7 +5025,46 @@ pub zero(edit values: slices.Span[Value]) -&gt; Unit !{spawn, alloc} {
 </section><section class="chapter"><h2 id="conformance-and-open-boundaries">Conformance and open boundaries</h2>
 <p>S0 source examples have grammar and document checks. The scalar-0 compiler has independent source/rejection tests and full-flow reference/native tests; broader S0 lowering, resource adapters and the held-out agent study remain open. Hand-authored Core fixtures still establish only their separate declared profile evidence. The contract manifest records these boundaries rather than treating paired documentation as general parity evidence.</p>
 <p>Open experiments include alternative spellings/structured authoring, numeric extensions and representation, the implementation language, inference/generalization budgets, specialization/sharing and wider host/target support. They may evolve this draft. Any change must retain recovered guarantees or record an explicit, reviewed disposition.</p>
-<p>For the existing executable control, read <a href="../../docs/vive/18-domain-frontend.md">numeric-domain frontend 0.2</a>. For current fundamental operations and their actual admission paths, read the <a href="../../core/spec/SPEC.html">Core specification</a>. The <a href="../../docs/spec/RESEARCH.md">research and editorial notes</a> explain the reference-manual practices used here.</p></section></article><footer class="endnote"><span>One language. Shared contracts.</span><a href="../../core/spec/SPEC.html">Read the Core specification</a></footer></main></div>
+<p>For the existing executable control, read <a href="../../docs/vive/18-domain-frontend.md">numeric-domain frontend 0.2</a>. For current fundamental operations and their actual admission paths, read the <a href="../../core/spec/SPEC.html">Core specification</a>. The <a href="../../docs/spec/RESEARCH.md">research and editorial notes</a> explain the reference-manual practices used here.</p>
+</section><section class="chapter"><h2 id="qualification-notes">Qualification notes</h2>
+<p>The <a href="../tests/host-ordering/captured/README.md">captured-root ordering composition</a> additionally replays those
+same36 stable histories using explicit leading captures:180 Reference/360 safe
+native observations. Public API is unchanged; eager root selection differs from
+uncaptured callbacks, and the Source adds nine tokens. This adds no rule, Core/ABI
+change, whole-agent efficiency result or edition increment.</p>
+<p>The additive <a href="../tests/host-ordering/fields/README.md">direct-field ordering composition</a> replays all36
+original stable histories with the existing public Reply API. It changes no
+language rule or contract revision. Repeated callbacks, trap/ordinary-error and
+full-word limits remain distinct; this is not full ordering/native parity or a
+minimum whole-agent cost result.</p>
+<p>This document defines <strong>Surface S0</strong>, a complete candidate for discussion and conformance work. The <strong>scalar-0</strong> development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the <a href="../../core/spec/SPEC.html">companion Core specification</a>.</p>
+<p>Fresh matching <code>d5955dc88</code> tools/source repeat the unchanged 36 Source histories
+through 72 Reference/144 native observations and qualify the independently
+authored Core accessor policy on 36 original and 14 controlled histories through
+50 Reference/100 native observations. <a href="../../docs/research/results/host-core-comparison/summary.json">Core receipt</a> ·
+<a href="../../docs/research/results/host-post-scalar-source/summary.json">Source receipt</a>
+Private getter tuples/callers omit scalar copy-back values; public ABI and
+emitted Source Core remain unchanged. This repeats earlier Source cases rather
+than adds new distinct histories. Fresh Source-controlled replay at <code>80275e67a</code> also passes its fourteen
+histories through 28 Reference/56 native observations; exact source-file
+accounting reports a negative Surface component diagnosis. Complete agent and
+performance costs and the independent typed-host baseline remain open.</p>
+<p>The integrated compound-input replay at <code>1f4112d80</code> uses a recorded local
+incremental Core build and the reviewed 162-module import closure. Its twelve
+reused histories pass 24 Reference, 48 pointer and 48 generated-value observations;
+all 84 expected statuses and runner/supervisor exits match. The earlier
+161-module, unknown-build-provenance pass remains a separate history. This
+extends no grammar, ABI or authority beyond the already stated pure copyable
+boundary. <a href="../tests/records/native-outcome-inputs/QUALIFIED.json">Qualification</a>.
+A dangling-symlink export publication regression was separately retained and
+fixed; no native-refinement or general performance claim follows.</p>
+<p>Core now routes private resource headers through its existing declaration parser.
+Its defining module may construct/open the type; importers retain opaque transfer
+without private field access. Public resource behavior and word ABI remain.
+This is a Core target correction, not Source owner-field syntax or a working
+owned-wrapper connector. The internal product generator remains experimental;
+<a href="../design/owned-wrappers.md">the SF-007 plan</a> separates representation, custody
+and the child's declared terminal policy.</p></section></article><footer class="endnote"><span>One language. Shared contracts.</span><a href="../../core/spec/SPEC.html">Read the Core specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
 <!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 16c39a49def8fce1bc647b50ca520ad750fb9918 -->
 </body></html>

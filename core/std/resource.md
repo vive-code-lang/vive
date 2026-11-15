@@ -1,6 +1,6 @@
 # Library-defined resources
 
-Declare an unsettled value as `resource Pending backing:owner instance:word request:word`. Only the defining module can pack or unpack it. Its public procedures can create it, move it, or return it on either ordinary outcome. An opaque resource has no implicit disposer, even when all its fields are words. An ordinary record containing a resource carries the same obligation.
+Use a resource for a value that must be settled or transferred explicitly. Declare an unsettled value as `resource Pending backing:owner instance:word request:word`. Only the defining module can pack or unpack it. Its public procedures can create it, move it, or return it on either ordinary outcome. An opaque resource has no implicit disposer, even when all its fields are words. An ordinary record containing a resource carries the same obligation.
 
 The transaction library defines `Open`, `Pending` and a discardable `Receipt`. Submission transfers the backing allocation and both tags into `Pending`. A definitive applied reply carrying the original instance and request yields a receipt for that pair. An unknown reply or a mismatched tag returns `Pending`. `Receipt` is a private ordinary record. Clients can discard it. Only the library can pack or unpack it. [Transaction library](../examples/resource/transaction.vive)
 

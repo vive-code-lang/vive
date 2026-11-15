@@ -1,5 +1,7 @@
 # Copying selected streams into Matroska
 
+For the corresponding container boundaries, see [MOV input](../mov/README.md) and [Matroska output](../mkv_mux/README.md). Stream copy does not exercise a codec decoder or encoder.
+
 The FFmpeg-linked `vive-ffmpeg` copies the first video stream and, when requested, the first audio stream. The checked driver owns stream selection, header/trailer order, packet selection and cleanup. FFmpeg supplies demux, codec parameters, rational timestamp rescaling and the Matroska writer. Encoded packets pass through without decoding or encoding.
 
 ```sh

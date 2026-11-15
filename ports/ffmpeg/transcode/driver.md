@@ -27,3 +27,14 @@ The driver submits consecutive packets until the decoder reports `EAGAIN`. It re
 At clean demux EOF, Vive writes all currently available frames, sends the decoder a null packet, and receives delayed frames through decoder EOF. If the flush itself reports `EAGAIN`, Vive must receive a frame before retrying it. A hard read or send failure emits only frames the decoder can already return and still reports failure. A write failure may leave a visible byte prefix. The driver releases frame and packet shells, closes the output, closes the decoder, and closes the input. A destructor consumes its owner even when it reports failure.
 
 The checked source uses the existing `foreign trusted nounwind` scalar ABI and adds no compiler operations. Raw media parsing, codec internals, pixel-plane serialization and file I/O stay in the linked FFmpeg libraries and host adapter.
+
+## Checking the driver
+
+Run the compiler custody check independently of FFmpeg, then exercise the linked command against matched stock and checked FFmpeg builds:
+
+```sh
+python3 ports/ffmpeg/transcode/custody_check.py --report /tmp/transcode-custody.json
+python3 ports/ffmpeg/transcode/check.py --stock-build "$STOCK" --ffmpeg-build "$VIVE" --report /tmp/transcode.json
+```
+
+The first command checks the source ownership rules; the second builds or accepts the public and diagnostic clients and tests actual decoder behavior. Use `--public` and `--diagnostic` to test binaries already built from the intended revision.

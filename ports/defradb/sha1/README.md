@@ -1,6 +1,6 @@
 # Streaming SHA-1 for historical UUIDv5 names
 
-The checked Vive procedures are `sha1_start(context)`, `sha1_update(context, input)`, and `sha1_final(context, digest)`. Give each live stream its own 92-byte writable context. Updates accept arbitrary byte chunks, including empty input. Finalization writes the 20-byte digest in big-endian order and consumes the context. Call start again to reuse it. Input, context and output regions must be disjoint. All state and scratch fit in the context. The maximum message length is `2^61 - 1` bytes.
+Use this streaming digest for the historical UUIDv5 naming path. It is a component primitive, not a general document-ID API. The checked Vive procedures are `sha1_start(context)`, `sha1_update(context, input)`, and `sha1_final(context, digest)`. Give each live stream its own 92-byte writable context. Updates accept arbitrary byte chunks, including empty input. Finalization writes the 20-byte digest in big-endian order and consumes the context. Call start again to reuse it. Input, context and output regions must be disjoint. All state and scratch fit in the context. The maximum message length is `2^61 - 1` bytes.
 
 DefraDB derives its historical UUIDv5 from the 16 namespace bytes followed by the bytes of the canonical CID text. A caller can pass those two pieces in separate updates. The caller takes the first 16 digest bytes and sets the UUID version and variant. SHA-1 here serves that existing identifier scheme.
 

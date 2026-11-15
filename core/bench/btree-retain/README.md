@@ -1,5 +1,7 @@
 # Ordered retain
 
+Run `python3 bench/btree-retain/check.py "$PWD" /tmp/vive-btree-retain` from `core/` to compare retained map and set contents with the ownership oracle. Supply a new output directory; the runner creates it.
+
 A map visit borrows the resident key and gives the caller custody of the value. Keeping the visit restores the caller's value at the original arena slot. Removing it transfers the original key to the caller, who already holds the value. A set visit exposes just its key. Closing a walk commits earlier removals and preserves the current entry and unvisited suffix. A caller that stops during a predicate first keeps its pending visit. Opening the walk can refuse its path allocation and return the original collection.
 
 The library walks the original node index in ascending order. It threads surviving handles through the map's existing link array. After a removal it packs those handles into the existing node array in one pass. Keys and values remain in their arena slots throughout the repack. No key comparison, payload copy or allocation occurs during the rebuild. Five Lean lemmas cover child sizes, fanout and available node storage. [Map and index](../../std/btree.vive) · [Set wrapper](../../std/btree_set.vive) · [Packing proofs](Shape.lean)

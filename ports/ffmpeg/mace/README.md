@@ -1,6 +1,8 @@
 # MACE3 and MACE6
 
-FFmpeg’s registered QuickTime MACE decoders use Vive for channel admission, packet grouping, sample reconstruction and predictor state across packets. The adapter retains FFmpeg’s public codec registration, AVFrame allocation and planar sample buffers. Stock FFmpeg remains the comparison for both names.
+FFmpeg’s registered QuickTime MACE decoders use Vive for channel admission, packet grouping, sample reconstruction and predictor state across packets.
+
+The adapter retains FFmpeg’s public codec registration, AVFrame allocation and planar sample buffers. Stock FFmpeg remains the comparison for both names.
 
 The Vive source and adapter come from the signed-halfword implementation at `93d69e40714117c46c67b37aca35c0bb95f8856a`. The two C programs exercise FFmpeg’s public API. One replays packet-size errors, allocation refusal and recovery. The other retains a decoded frame across decoder teardown.
 

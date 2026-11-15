@@ -1,6 +1,6 @@
 # Build an unsigned document genesis
 
-`document_genesis` takes an existing collection version and one or two named fields. String and Int produce priority-1 LWW field blocks. An integer counter produces a priority-1 Counter block with nonce zero. Each field carries its own canonical CBOR scalar. It orders the field links by CID text, builds the active composite, and derives the DocID from that composite's CID. All serialization, hashing, link ordering and ID generation run in checked Vive. The command-line caller parses arguments and prints the returned blocks. [Checked document entry](create.vive) · [C interface](genesis_block.h)
+Use this builder to construct the supported unsigned document genesis. Run the examples below for the individual block forms and identity path. `document_genesis` takes an existing collection version and one or two named fields. String and Int produce priority-1 LWW field blocks. An integer counter produces a priority-1 Counter block with nonce zero. Each field carries its own canonical CBOR scalar. It orders the field links by CID text, builds the active composite, and derives the DocID from that composite's CID. All serialization, hashing, link ordering and ID generation run in checked Vive. The command-line caller parses arguments and prints the returned blocks. [Checked document entry](create.vive) · [C interface](genesis_block.h)
 
 From the repository root, use the Core compiler and a C11 compiler.
 

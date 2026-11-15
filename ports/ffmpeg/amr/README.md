@@ -1,6 +1,6 @@
 # AMR formats
 
-`format.vive` owns AMR magic detection, narrowband and wideband raw frame scoring, stream header interpretation, rewind distance and mux headers. The adapter applies these results to FFmpeg streams and uses FFmpeg’s existing AVIO, packet reader and packet writer. The three demuxers (`amr`, `amrnb`, `amrwb`) and the `amr` muxer keep their upstream registrations.
+Enable the AMR format provider to route raw AMR detection and stream-header handling through `format.vive`. The adapter applies these results to FFmpeg streams and uses FFmpeg’s existing AVIO, packet reader and packet writer. The three demuxers (`amr`, `amrnb`, `amrwb`) and the `amr` muxer keep their upstream registrations.
 
 Build the stock and Vive FFmpeg programs from the same upstream source archive. The package enables `--enable-libvive-amr` only in the Vive build. The Clang compiler and the built Vive `nativeC` must be available.
 
