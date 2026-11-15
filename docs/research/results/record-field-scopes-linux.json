@@ -1,0 +1,276 @@
+{
+  "schema": "record-field-scopes-linux-retained/1",
+  "issue": 429,
+  "status": "passed-bounded-native-and-fresh-full-Source",
+  "scope": "Normal using keep/replace composition with copied scalar/record field assignment and complete RHS propagation; finite real-provider Source/Core/Reference/native observations.",
+  "artifact_conventions": "docs/artifacts/README.md",
+  "producing_revision": "3f82b0fd60cc9ef90ee273f5e5442b988cbbc358",
+  "implementation": "22a36fc99",
+  "original_freeze": "709c74258",
+  "owner_snapshot_revision": "37d1cacf4",
+  "qualification": "surface/tests/records/field-scopes/QUALIFIED.json",
+  "fixture": "surface/tests/records/field-scopes/CASES.json",
+  "chronology": "First real Source exit2 S_INFERENCE; second real Source0. First broader134normal exit1 from S_NAME versus expected S_SCOPE; final134normal/O0 after compiler raw-syntax restoration and early Result admission. Source/literal fixtures unchanged. Fresh full Source2057actual0 follows; old428failed2050 is separate and not relabeled.",
+  "runtime_receipts": {
+    "status": "passed-bounded-native",
+    "original_histories": 6,
+    "Reference": 12,
+    "pointer": 24,
+    "generated_value_native": 24,
+    "commands": 65,
+    "command_exits": {
+      "0": 60,
+      "2": 3,
+      "1": 2
+    },
+    "runner_exit": 0,
+    "supervisor_exit": 0,
+    "static_actors": 3,
+    "static_commands": 3,
+    "fault_actors": 1,
+    "fault_products": 2,
+    "compiled_imports": 162
+  },
+  "native_cohort": {
+    "original_histories": 6,
+    "Reference": 12,
+    "pointer": 24,
+    "generated_value_native": 24,
+    "entries": [
+      "keep",
+      "replace"
+    ],
+    "call_modes": [
+      "inline",
+      "shared"
+    ],
+    "C_optimizations": [
+      "0",
+      "2"
+    ],
+    "static_actors": 3,
+    "static_commands": 3,
+    "fault_actors": 1,
+    "fault_products": 2,
+    "classification": "Six new scope-composition histories; existing vector provider/#428 field machinery remain prerequisites, not new provider semantics.",
+    "public_boundary": "Both entries take n:Wide,force:Bool,flow:Flow and return Result[Wide,Code]. Existing scalar-payload Result word ABI only; private Pair/State do not become public native records.",
+    "Err0_and_trap": "Forced Source Err0 publishes [1,0] with outer native true; domain traps publish no Reference words, preserve two distinct pointer sentinels and return generated-value false payload[0,0].",
+    "unclaimed": [
+      "finalizer-error precedence (vector finalizer succeeds)",
+      "allocation attempts",
+      "native free counts",
+      "arbitrary cleanup/native theorem"
+    ]
+  },
+  "provider": {
+    "entry": "core/std/owned_vector.vive",
+    "sources": [
+      "core/std/owned_vector.vive",
+      "core/std/compaction.vive"
+    ],
+    "compiled_snapshot_exit": 0,
+    "source_ids": {
+      "core/std/owned_vector.vive": {
+        "bytes": 6068,
+        "sha256": "3c01de310e8c1a21b09aef4f045d386da2450a20763b9da30785f397f965f30c"
+      },
+      "core/std/compaction.vive": {
+        "bytes": 445,
+        "sha256": "32ca0ad764f567738c1d88e5f9a418a5a06c86e2684005b5fcb725d5d8e7239d"
+      }
+    },
+    "source_envelope_content_token": "41eaa69f70d4c8719a1fcb8a12a745e0555dd323",
+    "token_boundary": "Source-envelope Git-blob content token, not a repository commit; actual snapshot texts/interface match guarded committed source.",
+    "Reference_metric": "Exactly twelve normal result.elementsHeld=0 observations from saved minimally extended reader; not allocator/free event counts."
+  },
+  "fault": {
+    "id": "duplicate-pop-before-field-rhs",
+    "unchanged_case": "keep-pop-writes-only-on-success",
+    "unchanged_expected_words": [
+      0,
+      7
+    ],
+    "manual_wrong_words": [
+      1,
+      0
+    ],
+    "actual": "Extra read consumes the sole element; second read returns ordinary Err0. Same API and actual Core/native admission across both modes; unchanged pointer consumers each exit1 while outer native status remains true.",
+    "classification": "One actor/two products; not a seventh original history or a trap mislabeled as detection."
+  },
+  "static_controls": {
+    "scalar-field-wrong-bool-type": "S_TYPE",
+    "record-field-wrong-scalar-type": "S_TYPE",
+    "nested-propagation-stays-excluded": "S_SCOPE"
+  },
+  "Source_attempts": {
+    "copied_receipts_once": 13,
+    "baseline": "Original scoped-field refusal retained.",
+    "first_real_Source": {
+      "exit": 2,
+      "diagnostic": "S_INFERENCE",
+      "reason": "Checked record constructors were not restored to raw syntax before scoped recheck."
+    },
+    "second_real_Source": {
+      "exit": 0
+    },
+    "initial_new_synthetic_controls": {
+      "methods_per_mode": 7,
+      "normal_exit": 0,
+      "optimized_exit": 0
+    },
+    "first_broader": {
+      "methods": 134,
+      "normal_exit": 1,
+      "failures": 1,
+      "diagnostics": "Historical non-Result scope actor expected S_SCOPE but got S_NAME."
+    },
+    "final_broader": {
+      "methods_per_mode": 134,
+      "normal_exit": 0,
+      "optimized_exit": 0
+    },
+    "correction": "Raw syntax restoration and early Result-signature admission fix the two compiler error paths. Frozen Source/literal arrays remain unchanged; this is not a retrospective oracle repair.",
+    "real_provider_boundary": "Synthetic provider component checks are separate from actual compiled declaration snapshot/native execution.",
+    "owner_emissions": 4,
+    "owner_Core_admissions": 4,
+    "owner_admission_command_exits": {
+      "0": 8
+    }
+  },
+  "fresh_full_Source": {
+    "revision": "3f82b0fd6",
+    "methods": 2057,
+    "seconds": 336.849,
+    "actual_exit": 0,
+    "final_status": "OK",
+    "duration_report": "Original top-ten --durations10 output retained.",
+    "slowest_test": {
+      "name": "test_ablation_main_runner.AblationMainRunner.test_complete_synthetic_driver_seals_only_after_last_consumer",
+      "seconds": 139.575
+    },
+    "printed_git_TimeoutExpired_preserved": true,
+    "timeout_cause": "Not inferred",
+    "original_context_status": "running",
+    "context_limit": "Original stale context retained beside final actual exit/log. Component durations are not a compiler/native performance benchmark."
+  },
+  "prior_failed_full_checkpoint": {
+    "summary": "docs/research/results/record-field-resources-linux.json",
+    "group": "record-field-resources-linux",
+    "revision": "e0890caff",
+    "methods": 2050,
+    "seconds": 344.844,
+    "actual_exit": 1,
+    "policy": "Remains in its original separate #428 archive; this fresh pass does not merge, replace or relabel that failed history."
+  },
+  "local_Core_build_association": {
+    "classification": "Captured local incremental-build association, not independent reconstruction/clean-build/native-correctness attestation",
+    "build_revision": "1f4112d80571ffc2254adce29d09cc8e42da234d",
+    "build_core_tree": "5eeb773ea83162356cdd64c33291fc1a2372e884",
+    "run_core_tree": "ad6bdbcd52ffd0136b1ec5d0471ea087b4338353",
+    "exact_reviewed_changes": [
+      "core/spec/SPEC.html",
+      "core/spec/SPEC.md"
+    ],
+    "matched_tools": [
+      "vive",
+      "nativeC",
+      "declarations"
+    ],
+    "limits": "Captured local incremental association with paired-spec-only Core delta; no live cache reread, independent reconstruction, clean-room build or native-refinement attestation."
+  },
+  "Lean_import_guard": {
+    "project_modules": 162,
+    "before_after_hash_stat_equal": true,
+    "SDK_version": "Lean (version 4.19.0, x86_64-unknown-linux-gnu, commit 6caaee842e94, Release)",
+    "compiled_import_bytes_bundled": 0
+  },
+  "source_packaging": {
+    "archive": "raw-sources.tar.gz",
+    "guarded_source_captures": 862,
+    "source_bytes": 6157660,
+    "Git_blob_comparisons": 862,
+    "frozen_comparisons": 5,
+    "supplemental_Git_comparisons": 21,
+    "nested_bytes": 1661987,
+    "nested_sha256": "dd0b8f47ff71fa1973528b1b14c87f9f13e90496d76227452d5d838e2f126ff4",
+    "owner_snapshot": "Exact37d1cacf4 QUALIFIED/README retains original pending-retention state.",
+    "contents": "Original source/provider/header captures nested once; generated Core/C/headers/callers, raw reports, local tool receipt, original13Source receipts and fresh full log/exit/context with durations.",
+    "exclusions": "No ELF, compiled imports/build caches, .local configuration/credentials or unrelated owned-wrapper feasibility scratch. Original provenance paths/stat identities are not recreated by restore."
+  },
+  "raw_gaps": [
+    "Full Source context retains original running status; final log/exit0 and actual top-ten durations are retained separately.",
+    "Full log prints a git TimeoutExpired line before final2057tests/336.849s/OK; cause is not inferred."
+  ],
+  "cleanup": {
+    "retired_ELF": 10,
+    "retired_logical_bytes": 194328,
+    "retired_allocated_bytes": 212992,
+    "retention_recovered_bytes": 0,
+    "owned_Rust_outputs": 0,
+    "original_raw_outputs_retained": true,
+    "shared_active_Core_cache_untouched": true
+  },
+  "limits": "Complete field-RHS propagation under existing normal keep/replace scopes with an ordinary checked vector provider; scalar-input/scalar-outcome public ABI only. Err0 is outer native success, distinct from trap. Reference elements-held0 checked independently; allocation attempts/native free counts and finalizer-error precedence are unclaimed (vector finalizer success only). No owning fields, field loans, pending/operation/host/view or standalone compound JSON grant, native theorem, performance/cost or whole-agent claim.",
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "files": 87,
+    "bytes": 3156037,
+    "compressed_bytes": 1956959,
+    "sha256": "b50e899372069b00efd6463eecab6dc8956cf480c78b5eca83dd67539e905d33",
+    "asset": "record-field-scopes-linux-20261115.tar.gz",
+    "tag": "evidence-2026-11-05",
+    "group": "record-field-scopes-linux",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/record-field-scopes-linux-20261115",
+    "repository_private_verified": true,
+    "private_repository_check_exit": 0,
+    "immutable_asset_absence_check_exit": 0,
+    "upload_exit": 0,
+    "download_exit": 0,
+    "exact_download_inventory_verification_exit": 0,
+    "isolated_standard_restore_exit": 0,
+    "exact_restored_inventory_exit": 0,
+    "optimized_saved_reader_exit": 0,
+    "saved_inspection": {
+      "status": "passed-saved-inspection",
+      "source_captures": 862,
+      "Git_blob_matches": 862,
+      "frozen_comparisons": 5,
+      "original_histories": 6,
+      "Reference": 12,
+      "pointer": 24,
+      "generated_value_native": 24,
+      "commands": 65,
+      "command_exits": {
+        "0": 60,
+        "2": 3,
+        "1": 2
+      },
+      "static_actors": 3,
+      "fault_actor": 1,
+      "fault_products": 2,
+      "actual_provider_sources": 2,
+      "reference_elementsHeld_zero_observations": 12,
+      "finalizer_error_precedence": "unclaimed",
+      "allocation_attempts": "unclaimed",
+      "native_free_counts": "unclaimed",
+      "focused_methods_per_mode": 134,
+      "first_Source_exit": 2,
+      "first_Source_code": "S_INFERENCE",
+      "first_broader134exit": 1,
+      "full_Source_methods": 2057,
+      "full_Source_seconds": 336.849,
+      "full_Source_exit": 0,
+      "slowest_test_seconds": 139.575,
+      "prior_failed428_checkpoint": "separate unchanged history",
+      "compiled_import_metadata_unchanged": 162,
+      "retired_ELF": 10,
+      "retired_logical_bytes": 194328,
+      "retired_allocated_bytes": 212992,
+      "target_reruns": 0,
+      "retention_builds": 0
+    },
+    "target_runtime_reruns": 0,
+    "retention_builds": 0,
+    "original_raw_captures_retained": true
+  }
+}

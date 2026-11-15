@@ -23,6 +23,6 @@ Ten owned ELF outputs retired212,992 allocated bytes after all consumers finishe
 Affected134Source methods pass normal/-O, including seven new synthetic-provider
 controls. First Source record-recheck and broader scope-diagnostic failures remain
 recorded without changing the original packet. The fresh full Source checkpoint passes2,057 methods in336.849seconds, exit0,
-preserving the prior2050-method failure separately. Raw retention is
-pending. The local incremental build association is not clean-room/native proof;
+preserving the prior2050-method failure separately. [Raw87-member retention](../../../../docs/research/results/record-field-scopes-linux.json)
+is verified after download, isolated restore and optimized saved inspection. The local incremental build association is not clean-room/native proof;
 existing Core calls, cleanup and word ABI remain.

@@ -48,6 +48,6 @@
     },
     "limits": "Source component checkpoint only, not compiler/native timing benchmark"
   },
-  "retention": "pending separate verified record-field-scopes-linux release",
+  "retention": "docs/research/results/record-field-scopes-linux.json:87members verified download/isolated restore/optimized saved inspection0; prior428failedfull remains separate",
   "limits": "Normal bounded cleanup scopes, copied scalar/record fields and complete RHS? only. No owning fields/loans, nested-expression propagation, pending/operation/host/view/publicfacts, finalizer-error precedence, allocation/native-free, performance, whole-agent or universal cleanup theorem claim."
 }

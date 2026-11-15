@@ -19,7 +19,7 @@ parserfixace789994/42normal-and-optimized followups remain distinct.
 
 First Source record-recheck and broader134 scope-diagnostic failures were fixed
 without changing frozen709c74258 oracles. Final134normal/-O and4Coreadmissions0.
-PairedD179/C190 generated/check0. Native429 rawretentionnext. #428 retains its
+PairedD179/C190 generated/check0. Native429 rawretention is verified (87 members). #428 retains its
 86-member originalnative/fullfailure checkpoint separately; #426/#427 closed.
 Allguards/holdsreleased. Atlas8791nowD179;8787otherproject. No new browser claim.
 
