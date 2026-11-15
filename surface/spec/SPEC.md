@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.198 / contract 209.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.199 / contract 210.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -3597,7 +3597,7 @@ Interface calls use a qualified interface member and infer the coherent implemen
 **S-TASK-001 - One joined scalar child.** The development connector admits one
 terminal top-level `scope jobs` containing, in order: a fresh
 `child := (spawn jobs { return child_fn(args...); })?;`, a fresh foreground
-private-call binding, one fresh `background := await child;`, and ordinary scalar
+closed Source-call binding, one fresh `background := await child;`, and ordinary scalar
 control flow. After await, scalar bindings/assignment, if, while, count loops,
 break/continue and early returns use the ordinary lexical and loop rules. Every
 function path MUST return; no synthetic final return is required when both arms
@@ -3606,7 +3606,7 @@ scalar-payload Results described below. The enclosing result MUST have scalar su
 an exact nominal error domain whose bounds are0..0. No error-type spelling is
 special. Spawn authority follows S-EFFECT-001, including inferred private calls.
 
-Both computations MUST call closed, effect-free private Source helpers with
+Both computations MUST call closed, effect-free Source helpers with
 scalar inputs and scalar or scalar-payload Result outputs. A Result success and
 error payload MUST each be a numeric domain or Bool; records, named sums and
 owning alternatives remain excluded. Application Ok/Err is an ordinary worker
@@ -3618,6 +3618,11 @@ application error only when its nominal error contract exactly matches the
 worker/helper return contract. It returns an ordinary initialized Result; it
 does not become a Core trap or cancel the other computation. This adds no
 propagation in the task-parent setup or post-await tail.
+Root public/private functions and imported functions have identical worker
+eligibility. Visibility MAY expose an ordinary Source API but MUST NOT replace
+loaded-body purity checking or grant effects/provider access. Every reachable
+body and declared/required effect remains checked; an API signature alone is
+insufficient. Existing module freshness and canonical nominal identities apply.
 Named scalar/literal actuals only are admitted. Purity is checked transitively;
 providers, owners, views, host values, effectful declarations, nested spawning,
 observation storage/escape/repeated await and loops around the scope are excluded.

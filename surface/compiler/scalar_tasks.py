@@ -47,10 +47,10 @@ def _control(checked, body, roots, *, results=False):
 
 def _call(checked, value, scopes, observation):
     if value.kind != 'call' or value.value not in checked.functions:
-        fail('S_UNSUPPORTED', 'task computation requires one private Source call', value.token)
+        fail('S_UNSUPPORTED', 'task computation requires one closed Source call', value.token)
     fn = checked.functions[value.value]
-    if fn.public or fn.module_only or fn.body is None or fn.modes:
-        fail('S_UNSUPPORTED', 'task computation requires a private scalar value helper', value.token)
+    if fn.module_only or fn.body is None or fn.modes:
+        fail('S_UNSUPPORTED', 'task computation requires a closed Source value helper', value.token)
     for actual in value.children:
         if actual.kind not in ('name', 'int', 'bool') or actual.value == observation:
             fail('S_UNSUPPORTED', 'task actuals require scalar names or literals', actual.token)
@@ -86,7 +86,7 @@ def check(checked, node, scopes, loop_depth):
     spawn = wrapped.children[0]
     if (spawn.value.text != node.value.text or len(spawn.children) != 1 or
             spawn.children[0].kind != 'return' or len(spawn.children[0].children) != 1):
-        fail('S_SCOPE', 'spawn must name this scope and return one private call', spawn.token)
+        fail('S_SCOPE', 'spawn must name this scope and return one Source call', spawn.token)
     if (awaited.kind != 'task_await' or len(awaited.children) != 1 or
             awaited.children[0].kind != 'name' or awaited.children[0].value != publication.token.text):
         fail('S_SCOPE', 'task scope requires one immediate await of its child observation', background.token)
@@ -144,12 +144,12 @@ def validate(checked):
         if name in seen:
             continue
         seen.add(name); fn = checked.functions[name]
-        if (fn.public or fn.module_only or fn.body is None or fn.modes or
+        if (fn.module_only or fn.body is None or fn.modes or
                 getattr(fn, 'declared_effects', ()) or getattr(fn, 'intrinsic_effects', ()) or
                 getattr(checked, 'required_effects', {}).get(name) or
                 not _task_value(checked, fn.result) or
                 any(not _task_value(checked, value.type.root().name) for value in fn.bindings)):
-            fail('S_UNSUPPORTED', 'task worker closure requires effect-free private scalar Source helpers', fn.token)
+            fail('S_UNSUPPORTED', 'task worker closure requires effect-free scalar Source helpers', fn.token)
         for item in nodes(fn.body):
             if item.kind not in _SCALAR_NODES | {'result', 'match', 'arm', 'propagate'}:
                 fail('S_UNSUPPORTED', 'task worker contains a non-scalar or effectful operation', item.token)

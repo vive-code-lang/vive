@@ -1,5 +1,16 @@
 # Specification changes
 
+## Draft199, contract210 — visibility-neutral closed workers
+
+S-TASK-001 applies its loaded-body/type/effect checks to public and private
+Source helpers alike. Before implementation, root-public packet7d44e9f45
+refuses S_UNSUPPORTED while its imported control already Source-admits; this
+normalization difference does not justify different worker eligibility. The
+eleven numerical histories are reused, not new values. Public declared/transitive
+spawn still refuses, and dependency body edits invalidate stale editor revisions
+without requiring API changes. Generated Core workers stay private; Core rules,
+ABI and reviewed source lock are unchanged. Native qualification pending.
+
 ## Draft198, contract209 — exact-error propagation in pure workers
 
 S-TASK-001 admits existing postfix? inside closed pure Result worker/helper

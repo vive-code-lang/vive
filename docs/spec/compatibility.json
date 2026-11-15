@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.198",
+  "edition": "0.1-draft.199",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 209,
+  "contract_revision": 210,
   "core_reviewed_commit": "16c39a49def8fce1bc647b50ca520ad750fb9918",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -699,7 +699,10 @@
         "result_worker_cases": "surface/tests/concurrency/result-workers/CASES.json",
         "result_worker_tests": "surface/tests/component/test_scalar_task_results.py",
         "worker_propagation_cases": "surface/tests/concurrency/result-propagation/CASES.json",
-        "worker_propagation_tests": "surface/tests/component/test_scalar_task_propagation.py"
+        "worker_propagation_tests": "surface/tests/component/test_scalar_task_propagation.py",
+        "public_worker_cases": "surface/tests/concurrency/public-workers/CASES.json",
+        "public_worker_tests": "surface/tests/component/test_scalar_task_public.py",
+        "worker_visibility": "Root public/private Source functions and linked imported functions use the same loaded-body/type/effect closure checks; Source visibility never grants thread/provider authority."
       }
     },
     {
@@ -6540,7 +6543,10 @@
       "result_worker_cases": "surface/tests/concurrency/result-workers/CASES.json",
       "result_worker_tests": "surface/tests/component/test_scalar_task_results.py",
       "worker_propagation_cases": "surface/tests/concurrency/result-propagation/CASES.json",
-      "worker_propagation_tests": "surface/tests/component/test_scalar_task_propagation.py"
+      "worker_propagation_tests": "surface/tests/component/test_scalar_task_propagation.py",
+      "public_worker_cases": "surface/tests/concurrency/public-workers/CASES.json",
+      "public_worker_tests": "surface/tests/component/test_scalar_task_public.py",
+      "worker_visibility": "Root public/private Source functions and linked imported functions use the same loaded-body/type/effect closure checks; Source visibility never grants thread/provider authority."
     }
   }
 }
