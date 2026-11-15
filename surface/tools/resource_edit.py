@@ -13,10 +13,8 @@ from surface.tools import edit, provider_snapshot
 
 
 def selected_span(root, entry):
-    fn = root.functions.get(entry)
-    if fn is None or fn.body is None or fn.body_span is None:
-        raise edit.EditError('E_ENTRY', 'select a root Surface function with a brace-delimited body')
-    return edit.span_offsets(root.text, fn.body_span)
+    return edit.parsed_body_span(root.text, root.functions, entry,
+                                 selection_error='select a root Surface function with a brace-delimited body')
 
 
 def bound_revision(graph, root, provider):

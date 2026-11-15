@@ -2206,6 +2206,17 @@
       "restore_format": "evidence-cache-v1"
     }
   ],
+  "surface-provider-export": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-provider-export-20261115.tar.gz",
+      "bytes": 745756,
+      "directory": ".research-cache/evidence/pattern-in-scope/surface-provider-export-20261115",
+      "inventory": "docs/artifacts/inventories/surface-provider-export.json",
+      "restore_format": "evidence-cache-v1",
+      "source_revision": "a4e150c4aac1e22965d0d4addcfb1a921fea344e"
+    }
+  ],
   "surface-native-groups-lto-linux": [
     {
       "restore_format": "evidence-cache-v1",
