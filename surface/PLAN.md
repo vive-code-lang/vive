@@ -2,7 +2,7 @@
 
 ## Current checkpoint and immediate priority
 
-Surface supports [local construction and destructive unpack](tests/records/owned-wrappers/source-candidate/README.md) and [private helpers that consume a wrapper](tests/records/owned-wrappers/take-helpers/STATUS.md). The next stage is [direct private wrapper returns](tests/records/owned-wrappers/returns/README.md). Nesting, public ABI transport and broader resource profiles remain open. Use the [current checkpoint](STATE.md) and [machine-readable handoff](PROGRESS.json) for work in progress, and the [SF-007 design](design/owned-wrappers.md) for its intended scope.
+Surface supports [local construction and destructive unpack](tests/records/owned-wrappers/source-candidate/STATUS.md), [private consuming inputs](tests/records/owned-wrappers/take-helpers/STATUS.md), [direct private returns](tests/records/owned-wrappers/returns/QUALIFIED.json) and [raw-child factories](tests/records/owned-wrappers/factories/STATUS.md). Next is a bounded conversion between distinct private wrappers sharing the exact child nominal, using explicit unpack/repack and separately frozen failure histories. Pure acquisition needs a refusal channel; owning outcomes, nesting, public owner ABI and broader resource profiles remain open. Use the [current checkpoint](STATE.md) and [machine-readable handoff](PROGRESS.json) for work in progress, and the [SF-007 design](design/owned-wrappers.md) for its intended scope.
 
 ## Compiler scaling follow-ups
 
