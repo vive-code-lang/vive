@@ -1,0 +1,18 @@
+{
+  "scalar_foreground": [
+    ["asymmetric-ok", [2, 5, 0], 82],
+    ["application-err0", [2, 0, 0], 170],
+    ["application-err1", [2, 1, 0], 171],
+    ["scalar-worker-trap", [3, 0, 0], null],
+    ["result-worker-trap", [2, 63, 0], null],
+    ["postjoin-trap", [2, 5, 3], null]
+  ],
+  "result_foreground": [
+    ["asymmetric-ok", [5, 2, 0], 127],
+    ["application-err0", [0, 2, 0], 207],
+    ["application-err1", [1, 2, 0], 217],
+    ["scalar-worker-trap", [0, 3, 0], null],
+    ["result-worker-trap", [63, 2, 0], null],
+    ["postjoin-trap", [5, 2, 3], null]
+  ]
+}
