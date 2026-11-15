@@ -6,6 +6,10 @@ DESIGN_VARIANCE: 7 / MOTION_INTENSITY: 4 / VISUAL_DENSITY: 4
 
 Vive is a language research atlas and compiler workbench for people directing coding agents and engineers inspecting semantics, evidence, and deployment. Use Butter & Ink for the interface, Golden Swing for primary artwork, and Jive Club or Soft Shuffle for supporting artwork. The language specification remains provisional.
 
+Readers need to distinguish implemented behavior from proposals and recorded experiments, then find the source or command behind each claim. Reading and finding a section are the primary interactions. Keep content available locally without a hosted service, use motion to explain actions or compiler phases, and respect reduced motion. Design polish does not establish compiler or database readiness.
+
+This guide defines interface direction. The [identity and asset guide](../design-identity.md) explains which approved exports to use and how to regenerate them.
+
 ## 2. Voice and brand
 
 Agent-first, precise, warm and playfully irreverent. Lead with "Keep the vision. Skip the syntax." and "Your ideas didn't ask you to learn another programming language." Keep compiler and choreography jokes concise; blindness is part of the mascot identity, not the punchline. Evidence before performance claims. Vive comes from jive: two linked citrus partners, opposite kicks, opaque dark glasses, white mobility canes and a jade leaf. Golden Swing is the primary identity; Jive Club and Soft Shuffle are supporting art. Use `Vive` in prose, the lowercase `vive` wordmark, `./vive` for the CLI and `.vive` for source. The logo/export matrix is generated from the approved source art. The mascot is raster; portable SVG lockups embed it alongside outlined lettering. The small linked-fruit favicon is authored vector.
@@ -59,7 +63,7 @@ Search searches full local article text and returns navigable results with clear
 
 ## 8. Assets and verification
 
-Approved art, prompts and the dance sheet live in assets/brand/mascot/. The identity lock records the primary/supporting roles and source hashes. Production logos, icons, GitHub/social assets, animated README covers and posters live under assets/brand/. `make brand` regenerates production exports; `make mascot-motion` generates optional supporting loops. Earlier studies have been removed from the active tree. docs/design-identity.md is the public asset/usage guide.
+Approved art, prompts and the dance sheet live in assets/brand/mascot/. The identity lock records the primary/supporting roles and source hashes. Production logos, icons, GitHub/social assets, animated README covers and posters live under assets/brand/. `make brand` regenerates production exports; `make mascot-motion` generates optional supporting loops. Earlier studies have been removed from the active tree. The [identity and asset guide](../design-identity.md) is the public export and regeneration reference.
 
 The README is intentionally concise: a Golden Swing dance GIF, quick start, current capabilities and essential links. Keep identity detail, design-history prose, syntax comparisons, benchmark narratives and database acceptance discussion in their dedicated documents. Inspect the rendered README in a real browser. Distinguish a local GitHub-style preview from GitHub's live renderer. Browser automation covers both themes and responsive layouts. Report which browsers were actually checked.
 

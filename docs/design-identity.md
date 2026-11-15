@@ -4,6 +4,8 @@
 
 Jive Club and Soft Shuffle are approved supporting styles. Use Golden Swing for the project logo, default avatar, README and official social previews. Use the others for community artwork, stickers and alternate covers. All three share the Yuzu palette.
 
+For interface composition, typography, interaction and the complete semantic color roles, see the [design direction](design/DESIGN.md). This guide covers approved source art, exports and their generation.
+
 ## GitHub files
 
 | Purpose | File |
@@ -31,14 +33,7 @@ The mascot is generated raster illustration. Portable SVG lockups embed a compac
 
 The owner selected **Butter & Carbon light** and **Citrus Ink dark**, together called Butter & Ink. Golden Swing, Jive Club and Soft Shuffle all use these presentation surfaces.
 
-| Role | Light | Dark |
-|---|---|---|
-| Canvas | Butter `#FFF9DD` | Ink `#171719` |
-| Surface | `#FFFCED` | `#232222` |
-| Text | `#27231F` | `#F9F4EA` |
-| Secondary text | `#6D695D` | `#ACA9A3` |
-| Links | Ochre `#806000` | Gold `#F8CE46` |
-| Actions | Gold `#F6C84A` | Gold `#F8CE46` |
+The light canvas is Butter `#FFF9DD`; the dark canvas is Ink `#171719`. Actions use Yuzu gold `#F6C84A` in light mode and citrus gold `#F8CE46` in dark mode. The [design direction](design/DESIGN.md#3-color) lists the complete role table.
 
 [theme.json](../assets/brand/theme.json) supplies every UI and export color; `scripts/build_theme.py` generates the shared CSS. Natural leaves remain green in the approved mascot illustrations. Forest-colored UI panels and old cream backgrounds are retired. The README uses deeper ink `#101114` in dark mode, recorded as `readme_canvas`; the selected page background remains `#171719`. Gold decorates butter surfaces; ochre carries readable light-mode links. Self-hosted Bricolage Grotesque, Source Sans 3 and Source Code Pro retain their OFL licenses.
 
