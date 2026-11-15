@@ -79,6 +79,7 @@ class Checked:
             experimental_byte_views=source_profile is SourceProfile.READONLY_BYTES or
                                     (library is not None and library.experimental_byte_views))
         module, domains, functions = parser.parse()
+        self.package_calls = getattr(parser, 'package_calls', {})
         from .count_iteration import groups_for_parser, preflight as preflight_counts
         # A new consuming body needs original source visibility even after the
         # linker has hidden module-only/public owner signatures from host APIs.
@@ -144,7 +145,7 @@ class Checked:
                     fail('S_VISIBILITY', 'public record fields must expose public type contracts', token)
         # Public Source contracts do not authorize legacy Core/native transport.
         for fn in self.functions.values():
-            if fn.body is None and any(
+            if fn.body is None and fn.name not in self.package_calls and any(
                     self.record_outcome(kind) for kind in (*fn.annotations.values(), fn.result)):
                 fail('S_UNSUPPORTED', 'record-bearing outcomes require Source helper bodies', fn.token)
         self.sums = {name: self.normalize_outcome(kind, parser.sum_tokens[name])
@@ -211,7 +212,7 @@ class Checked:
                         self.scalar_type(payload, parser.sum_tokens[kind.name])
         for fn in self.functions.values():
             if isinstance(fn.result, str) and fn.result in self.records:
-                if fn.body is None:
+                if fn.body is None and fn.name not in self.package_calls:
                     fail('S_UNSUPPORTED', 'record results require a Surface helper', fn.token)
                 if fn.name in public_names and fn.result not in self.public_record_names:
                     fail('S_VISIBILITY', 'public signatures cannot expose private records', fn.token)
@@ -248,7 +249,7 @@ class Checked:
                     owners.append((param.text, annotation, mode))
                     fn.parameter_types.append(Type(annotation))
                 elif isinstance(annotation, str) and annotation in self.records:
-                    if fn.body is None or mode:
+                    if (fn.body is None and fn.name not in self.package_calls) or mode:
                         fail('S_UNSUPPORTED', 'record inputs require explicit Source value helpers', param)
                     if fn.name in public_names and annotation not in self.public_record_names:
                         fail('S_VISIBILITY', 'public signatures cannot expose private records', param)
@@ -257,7 +258,7 @@ class Checked:
                     owners.append((param.text, annotation, mode))
                     fn.parameter_types.append(Type(annotation))
                 elif isinstance(annotation, OutcomeType) or annotation in self.sums:
-                    if fn.body is None or mode:
+                    if (fn.body is None and fn.name not in self.package_calls) or mode:
                         fail('S_UNSUPPORTED', 'copyable outcome inputs require a Surface body and value access', param)
                     value_type = self.named_type(annotation, kind)
                     if self.owns(value_type.root().name):
@@ -293,6 +294,8 @@ class Checked:
                             is_readonly_type(self, kind.root().name) for kind in fn.parameter_types):
                         fail('S_RESOURCE', 'ordinary consuming helpers require copyable nonowner inputs', fn.token)
             if fn.body is None:
+                if fn.name in self.package_calls:
+                    continue
                 if fn.name in self.operation_sinks:
                     self.externals[fn.name] = self.operation_sinks[fn.name]
                     continue

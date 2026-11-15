@@ -1,0 +1,7 @@
+module packet;
+implements valid(input, index) {
+    match read(input, index) {
+        Found(value) => { return value != 0; }
+        Short => { return false; }
+    }
+}

@@ -1,5 +1,9 @@
 (* Surface S0: a reviewable source candidate, not a frozen production grammar. *)
 program = "module", path, ";", { import-decl }, { declaration } ;
+(* Package interfaces and implementation files accept these additional declarations. *)
+package-definition = "implements", IDENT, "(", [ IDENT, { ",", IDENT } ], ")", block ;
+package-signature = [ "pub" ], IDENT, "(", [ arguments ], ")", "->", result-type, [ effects ], [ "exits", package-exit, ",", package-exit ], ";" ;
+package-exit = ( "ok" | "err" ), [ "(", [ IDENT, { ",", IDENT } ], ")" ], "=", IDENT, [ "(", [ IDENT, { ",", IDENT } ], ")" ] ;
 import-decl = "import", path, [ "as", IDENT ], ";" ;
 declaration = projection-group | [ "pub" ], ( domain-decl | alias-decl | record-decl | sum-decl | resource-decl | function | forwarding-decl | operation-body-decl | lexical-operation-decl | constant | interface-decl | implementation ) ;
 projection-group = "core", "{", IDENT, { ",", IDENT }, "}", "->", type, ";" ;

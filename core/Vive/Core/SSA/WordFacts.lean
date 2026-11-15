@@ -131,6 +131,11 @@ def comparisonAt (c : Context) (pc : Nat) (cmp : Cmp) (a b : SSA.Word) : StateM 
     return match w with | .use v => atSite c pc v bounds | _ => bounds
   return compare? cmp (← read a) (← read b)
 
+/-- Facts for the value in a physical formal at this checked program point. -/
+def slotAt (c : Context) (pc slot : Nat) : StateM Cache Known := do
+  let some v := c.p.graph.valueAt? pc slot | return {}
+  return atSite c pc v (← wordFacts c (.use v))
+
 private def incomingGuards (p : CheckedProc) : Array (Option Edge) := Id.run do
   let mut seen := Array.replicate p.code.size false
   let mut edges := Array.replicate p.code.size none

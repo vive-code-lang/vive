@@ -1,5 +1,9 @@
 # Specification changes
 
+## Draft 207, contract 218 — mixed Surface and Core packages
+
+VC-001, VC-002, VC-003 and VC-005 apply to a named procedure independently of its body language. A mixed interface can project a split Core exit into a Surface constructor. Core checks value refinements, ownership, scope and effects on the linked call graph. The package interface, source maps and compiled dependencies carry those declarations through separate compilation. The [independent cases](../../surface/tests/package-interop/independent/CASES.json) and [package replay](../../core/tests/integration/packages/mixed_oracle.py) cover the observed outcomes and negative cases.
+
 ## Draft 206, contract 217 — copied Source outcome task inputs
 
 S-TASK-001 admits bare named Source-known copyable Result/named outcome inputs
@@ -3966,3 +3970,5 @@ review or count/capacity change is introduced; the paired edition is retained.
 Interface review at `1f4112d80571ffc2254adce29d09cc8e42da234d`: Reviewed merged Core IR occupancy/cleanup projections, sparse SSA/window checks, loader/native publication and unchanged word/value-header ABI at 1f4112d80; local Core build/audit and bounded Source/native/publication checks pass. Historical old-tool receipts remain separate; this review is not native refinement.
 
 Interface review at `16c39a49def8fce1bc647b50ca520ad750fb9918`: Reviewed private-resource module dispatch at181f3e9e3 and informed privacy-control adoption f09736669; fresh incremental Core build0, regression0 with ten expected statuses. Existing defining-module resource opacity, checker, ABI and proof rules unchanged. Source owned-product generator remains internal/unadmitted.
+
+Interface review at `0f2b616e4ea09b4beb36c396339748c3de710151`: Reviewed mixed package admission, logical and physical origins, word refinement checks, linked calls and native worker placement. The preceding value-input reuse in KeyLower retains checked input copies. The paired references preserve the existing task and host boundaries.

@@ -1,5 +1,5 @@
 """Resolve local packages, explicit feature choices and provider bindings."""
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import cached_property
 import json
 import os
@@ -7,7 +7,10 @@ import os
 import distribution
 from pathlib import Path
 import subprocess
+import sys
 import tomllib
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 
 def encode(value):
@@ -30,6 +33,7 @@ class Package:
     exports: dict
     trusted: list
     binary: bool = False
+    modules: list = field(default_factory=list)
 
     @property
     def identity(self):
@@ -65,7 +69,8 @@ def resolve(root, requested):
         if not binary:
             data = tomllib.loads(path.read_text())
         decl = data["package"]
-        sources = list(decl.get("sources", ["lib.vive"]))
+        modules = data.get("module", [])
+        sources = list(decl.get("sources", [] if modules else ["lib.vive"]))
         providers = dict(data.get("providers", {}))
         for feature in (() if binary else choices):
             if feature not in data.get("features", {}):
@@ -74,7 +79,7 @@ def resolve(root, requested):
             sources.extend(configuration.get("sources", []))
             providers.update(configuration.get("providers", {}))
         pkg = Package(path, decl["name"], decl["version"], choices, sources, providers, [],
-                      data.get("exports", {}), data.get("native", {}).get("trust", []), binary)
+                      data.get("exports", {}), data.get("native", {}).get("trust", []), binary, modules)
         active.add(path)
         return pkg, iter(sorted(data.get("dependencies", {}).items()))
 

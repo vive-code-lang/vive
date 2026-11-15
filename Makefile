@@ -137,6 +137,8 @@ test-core-build-inputs:
 test-core-packages:
 	cd core && lake build packageCore
 	$(PYTHON) core/tests/integration/packages/check.py
+	$(PYTHON) core/tests/integration/packages/mixed_check.py
+	$(PYTHON) core/tests/integration/packages/mixed_oracle.py
 	cd core && lake env lean --run tests/integration/packages/Effects.lean
 
 .PHONY: test-core-linked-calls

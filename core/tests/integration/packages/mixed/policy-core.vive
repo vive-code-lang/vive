@@ -1,0 +1,15 @@
+implements valid in input index answer?
+  locals value?:word
+  call read input index value -> found short
+found:
+  eq value 0 -> no yes
+yes:
+  set answer 1
+  return ok
+no:
+  set answer 0
+  return ok
+short:
+  set answer 0
+  return ok
+end

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "16c39a49def8fce1bc647b50ca520ad750fb9918",
+  "reviewed_commit": "0f2b616e4ea09b4beb36c396339748c3de710151",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2444,7 +2444,16 @@
     },
     {
       "path": "core/tests/integration/private_resource_headers/check.py"
+    },
+    {
+      "path": "core/Vive/Compiler/Package/Refinements.lean"
+    },
+    {
+      "path": "core/Vive/Core/SSA/WordFacts.lean"
+    },
+    {
+      "path": "core/Vive/Core/KeyLower/SourceGraph.lean"
     }
   ],
-  "review_reason": "Reviewed private-resource module dispatch at181f3e9e3 and informed privacy-control adoption f09736669; fresh incremental Core build0, regression0 with ten expected statuses. Existing defining-module resource opacity, checker, ABI and proof rules unchanged. Source owned-product generator remains internal/unadmitted."
+  "review_reason": "Reviewed mixed package admission, logical and physical origins, word refinement checks, linked calls and native worker placement. The preceding value-input reuse in KeyLower retains checked input copies. The paired references preserve the existing task and host boundaries."
 }

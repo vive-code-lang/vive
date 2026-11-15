@@ -475,6 +475,8 @@ structure Proc where
   body : Array Line
   location : String
   origin : String := ""
+  /-- Public package identity when the implementation can move between source files. -/
+  linkageOrigin : Option String := none
   isPrivate : Bool := false
   keyParams : List String := []
   orderParams : List String := []

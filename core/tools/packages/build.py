@@ -30,11 +30,27 @@ def build(args, packages, store, work, compiler, compiler_id):
     stats["check_seconds"] = time.perf_counter() - args.started
     if args.action == "check":
         return stats, None
+    if args.action in ("run","inspect"):
+        if not args.entry:
+            raise ValueError(f"package {args.action} requires --entry MODULE.MEMBER")
+        from mixed import exported_member
+        name = exported_member(root, images.header(root), args.entry) if root.modules else args.entry
+        needed = images.call_index(packages).reachable([name])
+        query = dict(packages=images.link_inputs(packages, needed),root=name,inputs=args.inputs)
+        dest = work / "observation.json"
+        compiler(args.action, write(work / "inspection-request", query), dest)
+        return json.loads(dest.read_bytes()), None
     if args.action == "interface":
+        header = images.header(root)
         return {"package": root.identity, "contracts": public_contracts(indices[root.key], indices.values()),
+                **({"modules":header["logical"]} if header.get("logical") else {}),
                 "optimization": {m["signature"]["name"]: m["effects"] for m in
                                  images.header(root)["members"] if not m["signature"]["isPrivate"]}}, None
     exports = [{"name": name, "symbol": symbol, "host": True} for name, symbol in sorted(root.exports.items())]
+    if root.modules:
+        from mixed import exported_member
+        for export in exports:
+            export["name"] = exported_member(root, images.header(root), export["name"])
     if args.action == "pack":
         exports = [{"name": m["signature"]["name"], "symbol": m["abi"]["symbol"], "host": False}
                    for m in images.header(root)["members"]
@@ -101,25 +117,34 @@ def build(args, packages, store, work, compiler, compiler_id):
             generation = previous["generation"]
         else:
             generation = (previous or {}).get("generation", 0) + 1
-            tasks.append((i, name, key, recipe, obj, generation))
+            tasks.append((i, name, key, recipe, obj, generation, previous is not None))
         object_keys.append([key, generation])
 
     def compile_unit(task):
-        i, name, key, recipe, obj, generation = task
+        i, name, key, recipe, obj, generation, had_object = task
         c = work / f"unit{i}.c"
         compiler("emit", write(work / f"unit{i}.input", recipe), c)
-        execute([cc, *flags, "-c", c, "-o", obj])
-        return task, c.read_text(), Path(str(c) + ".remarks").read_text()
+        code = c.read_text()
+        changed = not had_object or code != store.get("c", key)
+        if changed:
+            execute([cc, *flags, "-c", c, "-o", obj])
+        else:
+            obj.write_bytes(store.get("object", key))
+        return task, code, Path(str(c) + ".remarks").read_text(), changed
 
     with ThreadPoolExecutor() as pool:
-        for task, code, remarks in pool.map(compile_unit, tasks):
-            i, name, key, recipe, obj, gen = task
+        for task, code, remarks, changed in pool.map(compile_unit, tasks):
+            i, name, key, recipe, obj, gen, _ = task
+            if not changed:
+                gen -= 1
+                object_keys[i][1] = gen
             store.save("recipe", key, encode(dict(input=recipe, compiler=compiler_id, generation=gen)))
             store.save("c", key, code)
             store.save("remarks", key, remarks)
-            store.save("object", key, obj.read_bytes())
             stats["optimized"].append(name)
-            stats["objects"].append(name)
+            if changed:
+                store.save("object", key, obj.read_bytes())
+                stats["objects"].append(name)
     if args.emit_dir:
         args.emit_dir.mkdir(parents=True, exist_ok=True)
         for i, ((key, _), recipe) in enumerate(zip(object_keys, plan)):
@@ -206,10 +231,12 @@ def build(args, packages, store, work, compiler, compiler_id):
 
 def main(args=None):
     p = argparse.ArgumentParser(prog="vive package")
-    p.add_argument("action", choices=("build", "check", "interface", "lock", "pack"))
+    p.add_argument("action", choices=("build", "check", "interface", "lock", "pack", "run", "inspect"))
     p.add_argument("manifest", type=Path)
     p.add_argument("--cache", type=Path, default=Path(os.getenv("XDG_CACHE_HOME", Path.home()/".cache"))/"vive"/"packages")
     p.add_argument("--feature", action="append", default=[])
+    p.add_argument("--entry")
+    p.add_argument("--inputs", nargs="*", default=[])
     p.add_argument("--locked", action="store_true")
     p.add_argument("--profile", choices=("dev", "release"), default="release")
     p.add_argument("--target")
@@ -258,7 +285,7 @@ def main(args=None):
             out = ns.output or root.path.parent / ".vive-build" / (root.name + ".vpkg")
             publish(out, library)
             result.update(output=str(out), binary_bytes=len(library))
-        if ns.action != "interface":
+        if ns.action not in ("interface", "run", "inspect"):
             result["seconds"] = time.perf_counter() - ns.started
         print(json.dumps(result, indent=2))
         return 0

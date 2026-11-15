@@ -120,7 +120,9 @@ private def prepareBindings (p : Program) (rechecking : Bool)
   let mut withoutErr := Std.HashSet.ofList ((imports.members.filter (·.withoutRefusal)).map (·.signature.name))
   for result in resolved do
     if let .ok (decl, code, _) := result then
-      if decl.withoutRefusal code then
+      -- Shared package declarations promise both continuations; callers can
+      -- retain their checked frame when another implementation takes either.
+      if decl.linkageOrigin.isNone && decl.withoutRefusal code then
         withoutErr := withoutErr.insert decl.name
   let signatures := SSA.signatures p.procs
   let admit := fun (decl : Proc) (code : Array Instr) (body : Proc) => do

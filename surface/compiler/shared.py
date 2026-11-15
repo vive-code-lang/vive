@@ -17,6 +17,10 @@ class ProcedureEmitter(Emitter):
     def call(self, node, env, result):
         if node.value not in self.names:
             return super().call(node, env, result)
+        actuals, arguments = self.call_actuals(node, env)
+        self.invoke(node, result, actuals, arguments)
+
+    def call_actuals(self, node, env):
         actuals, arguments = [], []
         # Distinct snapshots preserve left-to-right order and Core's alias rules.
         for child in node.children:
@@ -40,6 +44,9 @@ class ProcedureEmitter(Emitter):
             snapshot = self.slot()
             self.emit(f'set {snapshot} {value}', child.token)
             actuals.append(snapshot); arguments.append(snapshot)
+        return actuals, arguments
+
+    def invoke(self, node, result, actuals, arguments):
         fn = self.checked.functions[node.value]
         taken = self.taken_owner(fn, arguments)
         failure = self.trap

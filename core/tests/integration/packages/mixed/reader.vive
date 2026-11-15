@@ -1,0 +1,4 @@
+implements read in input index value?
+  bytes.read value input index u32le ?
+  return ok
+end
