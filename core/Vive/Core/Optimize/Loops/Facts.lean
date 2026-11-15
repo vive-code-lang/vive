@@ -244,7 +244,7 @@ private def exactLaps (p : CheckedProc) (r : Region) (test : Nat) : Bool := Id.r
       let n := degrees.getD dst 0 - 1
       degrees := degrees.insert dst n
       if n == 0 then todo := dst :: todo
-  return visited == r.members.size
+  return visited == r.size
 
 private def Projection.tripAt? (q : Projection p) (recurs : Array Recurrence) (pc : Nat)
     (post : Bool) : StateM Cache (Option Trip) := do

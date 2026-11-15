@@ -206,7 +206,7 @@ def text (p : CheckedProc) {stored : StoredWord.Plan p} (info : Info p) (facts :
     let f := facts r.header
     let chosen := coverage r s
     let schedule := if chosen.isEmpty then "original header" else "covered by " ++ pcList chosen
-    lines := lines.push s!"  loop ^{r.header} ({location p r.header}), {r.members.size} sites, latches {pcList r.latches}, {schedule}"
+    lines := lines.push s!"  loop ^{r.header} ({location p r.header}), {r.size} sites, latches {pcList r.latches}, {schedule}"
     if let some t := f.trip then
       lines := lines.push s!"    {name t.kind} trip at ^{t.test}, %{slot t.counter} {relationName t.relation} {argName slot t.limit}, step {t.step}"
     else lines := lines.push "    trip count unknown"

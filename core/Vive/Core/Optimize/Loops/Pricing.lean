@@ -124,10 +124,24 @@ def Work.operation (op : Op) (fallible : Bool) : Work :=
   | .scalar .. => {arithmetic := 1, branches := branch}
   | _ => {arithmetic := 1, branches := branch}
 
+private def Work.atPC (p : CheckedProc) (pc : Nat) : Work := match p.code[pc]! with
+  | .step op yes no => operation op (yes != no && op.canTakeFailure)
+  | _ => {}
+
 def Work.region (p : CheckedProc) (sites : Array Nat) : Work :=
-  sites.foldl (fun total pc => match p.code[pc]! with
-    | .step op yes no => total + operation op (yes != no && op.canTakeFailure)
-    | _ => total) {}
+  sites.foldl (fun total pc => total + atPC p pc) {}
+
+/-- A site contributes once to the directly owning region. Its accumulated
+    work then contributes once to the enclosing region. -/
+def Work.regions (p : CheckedProc) (owners : Array Nat) (headers : Array (Nat × Option Nat)) : Array Work := Id.run do
+  let ids := Std.HashMap.ofList (headers.toList.zipIdx.map fun ((header,_),i) => (header,i))
+  let mut work := Array.replicate headers.size {}
+  for (i,pc) in owners.toList.zipIdx do work := work.modify i (· + atPC p pc)
+  for (row,i) in headers.toList.zipIdx do
+    if let some parent := row.2.bind (ids[·]?) then
+      let inside := work[i]!
+      work := work.modify parent (· + inside)
+  return work
 
 /-- Baseline issued operations of the complete scalar procedure. A checked
     load includes its refusal branch and a call includes the return transfer.

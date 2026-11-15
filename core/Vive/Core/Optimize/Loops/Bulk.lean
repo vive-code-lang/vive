@@ -85,7 +85,7 @@ def bulk? (p : CheckedProc) (r : Region) (f : Facts p) (trip : Trip) (spans : Ar
   let mut lap : Lap := {values := (Array.range slots.size).map fun i => .entry (.reg i)}
   lap := lap.uses [.reg trip.counter,trip.limit]
   let mut pc := trip.body
-  for _ in [:r.members.size] do
+  for _ in [:r.size] do
     if pc == r.header then break
     guard (r.contains pc)
     match p.code[pc]! with

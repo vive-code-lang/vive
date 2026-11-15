@@ -34,7 +34,7 @@ private def preflightWork (c : Ordered.Counted) : Work :=
   {arithmetic := c.fit.size * 2 + c.motion.items.size, branches := c.fit.size + c.guards.length + 1}
 
 private def orderedOffer {stored : StoredWord.Plan p} (plan : Ordered.Plan p) (index : Nat) (trips : Option Nat)
-    (proved : Nat → Bool) : Offer p stored := Id.run do
+    (proved : Nat → Bool) (regionWork : Thunk Work) : Offer p stored := Id.run do
   let r := plan.region
   let cost : Cost := match plan with
     | .shared _ span =>
@@ -44,10 +44,10 @@ private def orderedOffer {stored : StoredWord.Plan p} (plan : Ordered.Plan p) (i
     | .elements _ m =>
       let direct := m.identity || m.zeroIdentity
       let group := if direct then max 1 (16 / m.input.bytes) else 1
-      {scalar := Work.region p r.members
+      {scalar := regionWork.get
        grouped := {loads := 1, stores := 1, calls := if direct then 0 else 1}
        entry := {branches := 4, arithmetic := 2}, lanes := group, trips
-       addedInstructions := r.members.size}
+       addedInstructions := r.size}
     | .counted _ variants => Id.run do
       let mut best : Cost := {scalar := {}, trips}
       let mut setup : Work := {}
@@ -56,22 +56,22 @@ private def orderedOffer {stored : StoredWord.Plan p} (plan : Ordered.Plan p) (i
         let bulk := v.bulk.isSome
         let scalar : Work := {branches := elided, arithmetic := v.motion.items.size +
           (if v.trip.step.natAbs == 1 then 0 else 1)}
-        let c : Cost := {scalar := if bulk then Work.region p r.members else scalar
+        let c : Cost := {scalar := if bulk then regionWork.get else scalar
                          grouped := if bulk then {loads := 1, stores := 1} else {}
                          lanes := if bulk then 8 else 1, trips}
         if c.quote.score > best.quote.score then best := c
         setup := setup + {arithmetic := v.fit.size * 2, branches := v.fit.size}
-      return {best with entry := setup, dispatch := {branches := variants.size}, addedInstructions := r.members.size * variants.size}
+      return {best with entry := setup, dispatch := {branches := variants.size}, addedInstructions := r.size * variants.size}
     | .motion _ m =>
       let work : Work := {arithmetic := m.items.size}
       {scalar := work, entry := work, trips, addedInstructions := m.items.size}
   return ⟨r.header,.ordered plan,r.members,cost,index⟩
 
-private def lanesOffer {stored : StoredWord.Plan p} (plan : Lanes.Plan p) (members : Array Nat) (index : Nat) (trips : Option Nat) : Offer p stored := Id.run do
+private def lanesOffer {stored : StoredWord.Plan p} (plan : Lanes.Plan p) (members : Array Nat) (index : Nat) (trips : Option Nat) (regionWork : Thunk Work) : Offer p stored := Id.run do
   if plan.transfer.isSome then
     let spanCount := plan.spans.length
     let cost : Cost := {
-      scalar := Work.region p members, grouped := {loads := 1, stores := 1}
+      scalar := regionWork.get, grouped := {loads := 1, stores := 1}
       lanes := plan.naturalBatch, trips, expandedInstructions := plan.expandedInstructions
       entry := {branches := spanCount + 1, arithmetic := spanCount * 2}
       addedInstructions := spanCount * 2 + plan.cursors.size }
@@ -84,7 +84,7 @@ private def lanesOffer {stored : StoredWord.Plan p} (plan : Lanes.Plan p) (membe
       | .extent _ => {}
       | .scalar (.ofWord ..) | .scalar (.convert ..) => {conversions := 1}
       | _ => {arithmetic := 1}
-  let source := Work.region p members
+  let source := regionWork.get
   -- Charge the scalar helper arithmetic once. Loads and stores already occur
   -- in the source row. A scalar call boundary is included in source.calls.
   let scalar := source + {arithmetic := if source.calls == 0 then 0 else group.arithmetic - source.arithmetic,
@@ -156,6 +156,8 @@ def analyze (p : CheckedProc) (info : Info p) (effects : EffectPlan) (gaps : Gap
     (inputWords : Region → List (Nat × UInt64)) (proved : Nat → Bool)
     (decisions : Std.HashMap Nat Bool := {}) : Analysis p := Id.run do
   if info.regions.isEmpty then return ⟨info,{},#[],#[],{},{}⟩
+
+
   let defs := Definitions.build p decisions (some info.ranks)
   let context := Thunk.mk fun _ => EntrySpan.prepare p effects gaps
   let mut facts := #[]
@@ -179,6 +181,8 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
     (effects : EffectPlan) (storage : Thunk Storage.Prepared)
     (proved : Nat → Bool) : Plans p stored := Id.run do
   let ⟨info,defs,facts,ordinary,entryBounds,words⟩ := analysis
+  let work := Thunk.mk fun _ => Work.regions p info.directOwners (info.regions.map fun r => (r.header,r.parent))
+  let regionWork := fun (r : Region) => Thunk.mk fun _ => work.get[info.directOwners[r.header]!]!
   let inputWords := fun (r : Region) => words.getD r.header []
   let mut orderedCount := 0
   let mut spanCount := 0
@@ -189,14 +193,14 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
     for r in info.regions, f in facts, source in ordinary do
       let known := knownLaps f
       if let some candidate := Ordered.select graph effects p r f defs source then
-        offers := offers.push (orderedOffer candidate orderedCount known proved)
+        offers := offers.push (orderedOffer candidate orderedCount known proved (regionWork r))
         if let some span := candidate.sharedSpan? proved then
-          offers := offers.push (orderedOffer span spanCount known proved)
+          offers := offers.push (orderedOffer span spanCount known proved (regionWork r))
           spanCount := spanCount + 1
         orderedCount := orderedCount + 1
         views := candidate.appendViews views
       if let some candidate := Lanes.plan? effects p r f (inputWords r) then
-        offers := offers.push (lanesOffer candidate r.members laneCount known)
+        offers := offers.push (lanesOffer candidate r.members laneCount known (regionWork r))
         laneCount := laneCount + 1
         views := candidate.backingViews views
   unless views.isEmpty do
@@ -238,7 +242,7 @@ def Plans.candidates (plans : Plans p stored) : Array (Offer p stored) := Id.run
       (a.naturalBatch :: plans.policy.laneWidths.map (fun n => (a.withBatch n).groupWidth)).eraseDups
     for width in widths do
       let batch := a.withBatch width
-      out := out.push (lanesOffer batch o.members o.profileIndex o.cost.trips)
+      out := out.push (lanesOffer batch o.members o.profileIndex o.cost.trips (Thunk.mk fun _ => Work.region p o.members))
   return out
 
 end Vive.Core.Loops

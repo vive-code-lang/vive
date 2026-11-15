@@ -546,7 +546,7 @@ def assess (p : CheckedProc) (info : Info p) (facts : Array (Facts p))
     if let some t := counterTrip r f then loops := loops.insert r.header ⟨r,t⟩
   for r in info.regions do
     let mut assessment : Assessment := {header := r.header}
-    if let .error why := bodyBudget r.members.size then
+    if let .error why := bodyBudget r.size then
       out := out.push {assessment with reason := why.message ""}
       continue
     if let #[child] := r.children then
@@ -568,7 +568,7 @@ def assess (p : CheckedProc) (info : Info p) (facts : Array (Facts p))
       else assessment := {assessment with reason := "outer trip is unknown"}
     if let some a := loops[r.header]? then
       if let some (b,bridge) := nextSibling? p effects loops a then
-        if let .error why := bodyBudget (r.members.size + bridge.size + b.region.members.size) then
+        if let .error why := bodyBudget (r.size + bridge.size + b.region.size) then
           assessment := {assessment with reason := why.message ""}
         else if let some (fusion,_) := sibling? p effects loops a b bridge (constantsAt r) then
           assessment := {assessment with fusion := some fusion}
@@ -583,7 +583,7 @@ def select (_graph : Checked) (p : CheckedProc) (info : Info p) (facts : Array (
     if let some trip := counterTrip r f then loops := loops.insert r.header ⟨r,trip⟩
   let mut result := #[]
   for region in info.regions do
-    if !(bodyBudget region.members.size).isOk then continue
+    if !(bodyBudget region.size).isOk then continue
     let some l := loops[region.header]? | continue
     if let #[child] := region.children then
       if let some inner := loops[child]? then
