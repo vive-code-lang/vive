@@ -2718,5 +2718,16 @@
       "restore_format": "evidence-cache-v1",
       "source_revision": "96dee5b8fab0796d108acee0ecc484b879260aec"
     }
+  ],
+  "scalar-pair-runtime": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "scalar-pair-runtime-20261115.tar.gz",
+      "bytes": 446135,
+      "directory": ".research-cache/evidence/pattern-in-scope/scalar-pair-runtime-20261115",
+      "inventory": "docs/artifacts/inventories/scalar-pair-runtime.json",
+      "restore_format": "evidence-cache-v1",
+      "source_revision": "10695db637958eaa0206ca57562bcb9eafee6087"
+    }
   ]
 }

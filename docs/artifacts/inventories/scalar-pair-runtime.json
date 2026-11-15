@@ -1,0 +1,12 @@
+{
+  "format": "vive-evidence-cache-inventory/1",
+  "files": [
+    {"path": "LICENSE", "bytes": 12433, "mode": "0644", "sha256": "646598d318eadfb0e876f84230d1a653dc4ca4a16ea9656980ac4e9ed87cc355"},
+    {"path": "NOTICE", "bytes": 859, "mode": "0644", "sha256": "843efcbeb2911b9b12bed8128f498160a6fcac7aaa9ca8020fc91634ace33bbb"},
+    {"path": "conditions.json", "bytes": 1420, "mode": "0644", "sha256": "84174ad569e05f9eb2850c0c6268ae09b7ec5b7486b615aea1706ab174a50d65"},
+    {"path": "m5-15062026.json", "bytes": 107922, "mode": "0644", "sha256": "a4d5b83012b3ab38d0f92e22dcfb5d7e25e4726b07919dbf499204007329e9b8"},
+    {"path": "m5-20261115.json", "bytes": 107809, "mode": "0644", "sha256": "f9ca37af822ba80fff37e2b6b1ae129e40783827a9670d4fbc30346dc63f0ae6"},
+    {"path": "xeon-15062026.json", "bytes": 107845, "mode": "0644", "sha256": "b139565b384752bfc3bd8e581d0b3941d49324588b33ed18e7f18655619b28e8"},
+    {"path": "xeon-20261115.json", "bytes": 107847, "mode": "0644", "sha256": "bd9f905ce3713ce6edf170553c9f4b69f1fe9eb2c5ee7a5ed57725370858292f"}
+  ]
+}
