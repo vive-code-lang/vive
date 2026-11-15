@@ -7,9 +7,7 @@
 #include <stdio.h>
 #include <string.h>
 #ifdef __linux__
-#include <pwd.h>
-#include <sys/resource.h>
-#include <unistd.h>
+#include "../linux_thread_refusal.h"
 #endif
 
 bool vive_probe(uint64_t, uint64_t *, uint64_t *);
@@ -140,15 +138,7 @@ static unsigned scalar_spawns(void) {
 
 #ifdef __linux__
 static void kernel_refusal(void) {
-    // Only this probe changes its own credentials and soft thread limit.
-    if (getuid() == 0) {
-        struct passwd *user = getpwnam("nobody");
-        assert(user && setuid(user->pw_uid) == 0);
-    }
-    struct rlimit limit;
-    assert(getrlimit(RLIMIT_NPROC, &limit) == 0);
-    limit.rlim_cur = 1;
-    assert(setrlimit(RLIMIT_NPROC, &limit) == 0);
+    refuse_new_linux_threads();
     uint64_t value;
     assert(vive_spawn_empty(&value) && value == 3);
     assert(last_create_status == EAGAIN && launches == 1 && starts == 0 && joins == 0);
