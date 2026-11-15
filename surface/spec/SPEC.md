@@ -1982,7 +1982,11 @@ multiple taken owners, different result contracts, public/native carrier ABI,
 propagation, owning generic variants and new scope/loop grants remain excluded.
 The [six frozen contexts](../tests/records/owned-wrappers/result-forwarders/README.md)
 reuse provider arithmetic while selecting new transfer and cleanup boundaries.
-Source-only admission/emission controls pass; full-flow qualification is pending.
+Fixed qualification at `9026e600a` passes12Reference/24pointer/24value observations
+through both normal CLI call modes and O0/O2 native forms. Six static actors
+refuse; all38 expected statuses and runner/supervisor0. The94 affected Source
+methods pass normal/-O; focused26-method checks overlap and are not additive.
+No admitted runtime-fault cohort or native terminal count is claimed here.
 Core's existing typed move, call frame and variant rules remain unchanged.
 
 <a id="s-record-003"></a>

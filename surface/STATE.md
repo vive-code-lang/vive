@@ -8,6 +8,15 @@ Conventional Commits and independent full-flow checks. See
 
 ## Current checkpoint
 
+Exact named private carrier returns qualify at `9026e600a` (code44c4c372b,
+frozendf0fa7696):12Reference/24pointer/24value, six static refusals and all38
+expected statuses, runner/supervisor0.94affected Source controls pass normal/-O;
+focused26 overlap. Both emitters transfer the typed selected arm and preserve
+vacant failure output and conditional caller/callee cleanup. No admitted runtime
+fault cohort is claimed for this packet. Eight ownELF/155648allocatedbytes retired.
+PairedD190/C201; Core review and implementation unchanged. Retain raw evidence,
+publish, then select the next private outcome composition feature.
+
 Source consumed-terminal-error coverage now passes at `79dbedc84`, without a
 compiler or Core change: six contexts,12Reference/24pointer/24value, three static
 refusals and two separately admitted route faults; all53 expected statuses and

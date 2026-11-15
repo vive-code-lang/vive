@@ -631,10 +631,10 @@
       "core/spec/",
       "docs/spec/"
     ],
-    "status": "Private owning products, factories, stored results and consuming carrier helpers qualified; Source consumed-terminal-Err0 gate passed79dbedc84.",
-    "published_checkpoint": "08c23118b",
+    "status": "Exact named private owning-Result return qualifies9026; Source terminal-error79db and consuming helpers3523 separately qualified.",
+    "published_checkpoint": "187315932",
     "next_design": "surface/PLAN.md",
-    "next": "Qualify frozen exact named private carrier return historiesdf0fa7696 through Core/Reference/native; retain terminal gate separately.",
+    "next": "Retain current evidence and publish; select direct private returned-call/propagation follow-up without reopening public ABI.",
     "scoped_field_candidate": {
       "freeze": "709c74258",
       "contract": "surface/tests/records/field-scopes/CONTRACT.md",
@@ -785,10 +785,11 @@
     "owning_result_forwarders": {
       "rule": "S-RECORD-021",
       "freeze": "df0fa7696",
-      "status": "implemented Source-only controls; fixed full-flow gate pending",
+      "status": "qualified9026e600a:12Reference/24pointer/24value;6static;38expectedstatuses runner/supervisor0",
       "affected_methods_per_mode": 94,
       "normal_exit": 0,
-      "optimized_exit": 0
+      "optimized_exit": 0,
+      "qualification": "surface/tests/records/owned-wrappers/result-forwarders/QUALIFIED.json"
     }
   },
   "history": {

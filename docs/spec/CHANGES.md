@@ -5,8 +5,9 @@
 S-RECORD-021 admits a private taken carrier returned by its exact named binding.
 Scalar extra inference, whole selected-arm transfer, vacant result on failure
 and fresh caller duty reuse existing Core rules. Public ABI, direct return calls,
-constructors, different contracts and propagation remain excluded. Source-only
-admission/emission passes; full-flow qualification pending. Both specs reviewed;
+constructors, different contracts and propagation remain excluded. Fixed gate9026e600a passes12Reference/24pointer/24value and six static actors;
+all38 expected statuses and runner/supervisor0.94affected Source methods pass
+normal/-O. No admitted runtime-fault cohort is claimed here. Both specs reviewed;
 Core implementation/ABI/source lock16c39a49d/814paths are unchanged. One older
 synthetic malformed factory now refuses earlier as missing take S_RESOURCE,
 replacing its former S_UNSUPPORTED expectation; frozen receivers are untouched.

@@ -704,9 +704,9 @@ wrong-arm refusal controls. Carrier returns and public transport are not implied
 Surface S-RECORD-021 additionally moves a same-contract named private carrier
 into the vacant typed result place. Existing move/occupancy checks enforce source
 consumption and destination initialization; failure leaves the result vacant.
-Conditional caller cleanup is installed only after success. This is Source
-admission/emission support with full-flow qualification pending, not a new Core
-operation, ABI, source-review or native-proof rule.
+Conditional caller cleanup is installed only after success. The fixed Source gate at9026e600a passes12Reference/24pointer/24value observations
+and six static actors through existing Core. This is finite connector evidence,
+not a new Core operation, ABI, source-review or native-proof rule.
 
 A record or variant can declare `derive copy forget`, or either use separately. The checker derives the requested permission from its fields or all case payloads. A generic declaration inherits conditions only on the parameters its representation uses. `dup dest src` requires copying. If `dest:T` and `src:ref<T>`, it copies the referenced value. Dotted operands follow the same type and visibility rules. Overwriting an occupied place, `clear`, and leaving a local in scope on an ordinary exit require permission to forget its contents. Explicit disposal, mandatory settlement and permission to cross a worker boundary have their own rules. A nominal wrapper around a word can grant the same uses as a word. A resource with the same bits still requires settlement.
 

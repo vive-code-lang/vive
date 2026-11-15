@@ -652,7 +652,7 @@
       },
       "owning_result_forwarders": {
         "rule": "S-RECORD-021",
-        "status": "source-only-admission-emission; full-flow pending",
+        "status": "finite-exact-named-private-carrier-return-qualified",
         "cases": "surface/tests/records/owned-wrappers/result-forwarders/CASES.json"
       }
     },
@@ -6468,9 +6468,10 @@
     },
     "owning_result_forwarders": {
       "rule": "S-RECORD-021",
-      "status": "source-only-admission-emission; full-flow pending",
+      "status": "finite-exact-named-private-carrier-return-qualified",
       "cases": "surface/tests/records/owned-wrappers/result-forwarders/CASES.json",
-      "implementation": "Exact named same-contract private carrier return via existing typed move; scalar extras; no public ABI or implicit copy."
+      "implementation": "Exact named same-contract private carrier return via existing typed move; scalar extras; no public ABI or implicit copy.",
+      "qualification": "surface/tests/records/owned-wrappers/result-forwarders/QUALIFIED.json"
     }
   }
 }
