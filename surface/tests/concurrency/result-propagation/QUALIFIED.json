@@ -1,0 +1,62 @@
+{
+  "schema": "surface-result-worker-propagation-qualified-1",
+  "status": "passed-finite-fixed-runtime",
+  "implementation": "29a98b7eb",
+  "producer": "3d1f729a4736727030eb4716b757cbe5a9f2361d",
+  "packet_freeze": "e723c9f1c07f6f66b8f02d9f2d92f17652da9bb0",
+  "report_sha256": "6b5659c4f7145e4fc2f7ebccea14282c28e085dad45e5b5063ff77b1861c15e8",
+  "raw": "/tmp/vive-result-propagation-qualified-20261115",
+  "runner_exit": 0,
+  "supervisor_exit": 0,
+  "commands": {
+    "total": 64,
+    "statuses": {
+      "0": 64
+    }
+  },
+  "cohorts": {
+    "ordinary_rows": 11,
+    "reused_original_histories": 8,
+    "additive_postmodel_histories": 3,
+    "reference": 22,
+    "native": 48,
+    "native_armed_refusal": 4,
+    "native_actual_EAGAIN": 4
+  },
+  "classification": "Eight reused original histories plus three additive post-model holdouts, not eleven new independent histories. Native totals include repeated routes/interfaces and four actual EAGAIN observations.",
+  "Source": {
+    "methods_per_mode": 37,
+    "normal_exit": 0,
+    "optimized_exit": 0
+  },
+  "before_implementation": {
+    "exit": 2,
+    "diagnostic": "S_UNSUPPORTED",
+    "reason": "Worker closure excluded propagation nodes",
+    "receipt": "/tmp/vive-result-propagation-before-20261115.log"
+  },
+  "semantics": "Exact nominal application-error forwarding in pure worker helpers; application Err0 remains a normal value, unlike launch Err0 and joined traps. Parent setup/tail propagation remains excluded.",
+  "guards": {
+    "inputs": 295,
+    "tools": 7,
+    "Lean_imports": 162,
+    "identities_stable": true,
+    "build_provenance": "UNKNOWN prebuilt Core executable association; no receiver rebuild/repair"
+  },
+  "cleanup": {
+    "ELF": 6,
+    "allocated_bytes": 114688,
+    "all_retired_paths_absent": true,
+    "Rust_outputs": 0
+  },
+  "full_regression": "Historical2773 at61a25ae6d precedes this extension, no fresh full claim.",
+  "retention": {
+    "status": "pending",
+    "group": "scalar-result-workers-linux"
+  },
+  "limits": [
+    "No parent propagation, owning/record/named-sum workers, provider/host/view effects, nested spawn or general task handles.",
+    "Linux actor counts pthread boundary only, not independent Source helper/foreground calls.",
+    "No native theorem, performance/token/whole-agent/deployment claim."
+  ]
+}
