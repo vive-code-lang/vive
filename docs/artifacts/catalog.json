@@ -2663,5 +2663,16 @@
       "inventory": "docs/artifacts/inventories/owned-record-metadata-source-linux.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "scoped-scalar-elf-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "scoped-scalar-elf-linux-20261115.tar.gz",
+      "bytes": 75334,
+      "directory": ".research-cache/evidence/pattern-in-scope/scoped-scalar-elf-linux-20261115",
+      "inventory": "docs/artifacts/inventories/scoped-scalar-elf-linux.json",
+      "restore_format": "evidence-cache-v1",
+      "source_revision": "96dee5b8fab0796d108acee0ecc484b879260aec"
+    }
   ]
 }
