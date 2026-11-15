@@ -1,0 +1,128 @@
+"""Exercise the one-head subset of the DefraDB walker and its Surface client."""
+import argparse
+import csv
+import ctypes as c
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from collections import Counter
+from itertools import product
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[3]
+CORE = ROOT / 'core'
+sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(ROOT / 'ports/defradb/dag_history'))
+from history import Byte, Word, View, OutWord, buffer, words
+from oracle import encode, inputs, observe, result_words
+
+
+def run(command, cwd=ROOT):
+    return subprocess.run(command, cwd=cwd, text=True, stdout=subprocess.PIPE,
+                          check=True).stdout
+
+
+def build(program, entry, symbol, directory, cc):
+    source = directory / 'worker.c'
+    library = directory / 'worker.so'
+    source.write_text(run([CORE / '.lake/build/bin/nativeC', 'export', program, entry, symbol]))
+    run([cc, '-O2', '-shared', '-fPIC', '-I', CORE / 'runtime', source, '-o', library])
+    return getattr(c.CDLL(str(library)), symbol)
+
+
+def reference(program, lake):
+    with (HERE / 'histories.tsv').open() as stream:
+        cases = list(csv.DictReader(stream, delimiter='\t'))
+    tape = [','.join(row[key] for key in ('parents','availability','root','depth','fuel'))
+            + '/-1' for row in cases]
+    reader = ROOT / 'surface/tests/collections/vector/Reference.lean'
+    lines = run([lake, 'env', 'lean', '--run', reader, program, *tape], CORE).splitlines()
+    for row, line in zip(cases, lines, strict=True):
+        actual = json.loads(line)
+        expected = [int(row['tag']), int(row['value'])]
+        if (actual['status'], actual['words'], actual['elements_held'], actual['fault']) != (
+                'returned', expected, 0, None):
+            raise ValueError(f'{row["history"]}: {actual}, expected {expected}, zero held')
+    return len(cases)
+
+
+def compare(stock, clients):
+    stock.argtypes = View * 3 + [Word] * 3 + View * 3 + [OutWord] * 3
+    stock.restype = c.c_bool
+    for fn in clients.values():
+        fn.argtypes = [Word] * 5 + [OutWord] * 2
+        fn.restype = c.c_bool
+    status, count, problem, tag, value = (Word() for _ in range(5))
+    marks, stack, order = (Byte * 3)(), (Byte * 48)(), (Byte * 24)()
+    counts = Counter()
+    for parents, availability in inputs():
+        offsets, edges = [0], []
+        for parent in parents:
+            if parent != 3:
+                edges.append(parent)
+            offsets.append(len(edges))
+        av, offsets, edges = buffer(bytes(availability)), words(offsets), words(edges)
+        graph, states = encode(parents, 4), encode(availability, 3)
+        for root, depth, fuel in product(range(3), range(4), range(7)):
+            arguments = graph, states, root, depth, fuel
+            fault, sequence = observe(parents, availability, root, depth, fuel)
+            expected = result_words(fault, sequence)
+            ok = stock(av, len(av), offsets, len(offsets), edges, len(edges),
+                       root, depth, fuel, marks, len(marks), stack, len(stack),
+                       order, len(order), c.byref(status), c.byref(count), c.byref(problem))
+            observed = list(c.cast(order, OutWord)[:count.value])
+            if not ok or (status.value, observed) != (fault, sequence):
+                raise ValueError(f'Core port {arguments}: {ok, status.value, observed}')
+            for mode, fn in clients.items():
+                tag.value, value.value = 98, 97
+                ok = fn(*arguments, c.byref(tag), c.byref(value))
+                if not ok or (tag.value, value.value) != expected:
+                    raise ValueError(f'{mode} {arguments}: {ok, tag.value, value.value}, expected {expected}')
+            counts[fault] += 1
+    return dict(sorted(counts.items()))
+
+
+def replay(out, lake, cc):
+    port = out / 'port'
+    port.mkdir()
+    stock = build(ROOT / 'ports/defradb/dag_history/order.vive', 'causal_order',
+                  'vive_causal_order', port, cc)
+    clients, selected = {}, {}
+    for mode in ('inline', 'shared'):
+        directory = out / mode
+        directory.mkdir()
+        program = directory / 'source.vive'
+        run([ROOT / 'surface/vive', 'emit-core-export', HERE / 'source.vive', '--entry', 'run',
+             '--core-library', CORE / 'std/owned_vector.vive', '--core-query', 'compiled',
+             '--lake', lake, '--calls', mode, '--output', program])
+        run([CORE / '.lake/build/bin/vive', 'check', program])
+        selected[mode] = reference(program, lake)
+        clients[mode] = build(program, 'surface_export', 'vive_causal_client', directory, cc)
+    counts = compare(stock, clients)
+    report = dict(source_revision=run(['git', 'rev-parse', 'HEAD']).strip(),
+                  reference_per_mode=selected, native_inputs_per_worker=sum(counts.values()),
+                  native_workers=['original Core port', *clients], outcomes=counts)
+    (out / 'summary.json').write_text(json.dumps(report, indent=2) + '\n')
+    print(json.dumps(report))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--lake', default=os.environ.get('LAKE', 'lake'))
+    parser.add_argument('--cc', default=os.environ.get('CC', 'cc'))
+    parser.add_argument('--out', type=Path)
+    args = parser.parse_args()
+    if args.out:
+        out = args.out.resolve()
+        out.mkdir()
+        replay(out, args.lake, args.cc)
+    else:
+        with tempfile.TemporaryDirectory() as directory:
+            replay(Path(directory), args.lake, args.cc)
+
+
+if __name__ == '__main__':
+    main()
