@@ -33,14 +33,16 @@ def replace_dirty_body(source,body):
 
 
 def expected_native(case,wire):
+    if 'actor' in case['expected']:
+        return dict(ok=wire['ok'],words=wire['words'],raw_words=wire['words'] if wire['ok'] else [987654321],actor=case['expected']['actor'])
     expected=case['expected'];states=expected['states']
     writes=sum(event.startswith('write:') for event in expected['events'])
     flushes=len(case['flush_results'])
     return dict(ok=wire['ok'],words=wire['words'],raw_words=wire['words'] if wire['ok'] else [987654321],actor=dict(
         writer_identity='W17',handle=17,fd=-1,final_live=False,phase='Dead',queue=[],
-        sink=expected['sink'],discarded=expected['discarded'],events=expected['events'],states=states,
+        sink=expected['sink'],discarded=expected['discarded'],events=expected['events'],states=states,file_observed=True,
         state_identities=[17]*len(states),state_liveness=[True]*(len(states)-1)+[False],terminal_count=1,
-        counts=dict(writer_opens=1,write_attempts=writes,writes=writes,close_attempts=1,closes=1,
+        counts=dict(open_attempts=1,writer_opens=1,write_attempts=writes,writes=writes,close_attempts=1,closes=1,
                     queue_calls=1,flush_calls=flushes,observer_opens=1,observer_closes=1)))
 
 
@@ -49,7 +51,7 @@ def main():
     parser.add_argument('--output',required=True,type=Path)
     parser.add_argument('--revision',required=True)
     parser.add_argument('--lake',required=True,type=Path)
-    parser.add_argument('--cc',default='cc');args=parser.parse_args()
+    parser.add_argument('--cc',default='cc');parser.add_argument('--acquisition',action='store_true',help='Include four separately frozen acquisition/queue-refusal histories');args=parser.parse_args()
     out=args.output.resolve();out.mkdir(parents=True,exist_ok=False)
     report=dict(status='running',commands=[],reference=[],native=[],refusals=[],mutants=[],retired=[],
         limits='Eight logical writer histories, repeated across inline/shared and pointer-native O0/O2. Scripted Reference observes public score/custody only, not file data/events. Native separately observes actual files, queue, identity, events and close counts. Refusal is injected before write; terminal errors after actual close. Real short/zero/error write and actual close failure are unsupported fatal adapter outcomes. Open/queue refusal and additive Report arms are unrun. No SDK, general writer/partial-progress/durability/async/native theorem or performance/token claim.')
@@ -70,9 +72,20 @@ def main():
         require(packet['common']==dict(writer_identity='W17',initial_sink=[],open_result='Ok',queue_result='Ok',clean_pending=[],final_live=False,terminal_count=1),'common history changed')
         for name,revision in (('CASES.json','e35357b31'),('CONTRACT.md','e35357b31'),('interface.vive','e35357b31'),('WIRE.json','469980c2b'),('program.vive','b8d0febd3'),('provider.vive','b8d0febd3'),('model.py','b8d0febd3')):
             require((HERE/name).read_bytes()==subprocess.check_output(['git','show',revision+':'+str((HERE/name).relative_to(ROOT))],cwd=ROOT),'frozen input changed: '+name)
+        if args.acquisition:
+            added=HERE/'acquisition'
+            for name in ('CASES.json','WIRE.json','CONTRACT.md'):
+                require((added/name).read_bytes()==subprocess.check_output(['git','show','1816b106b:'+str((added/name).relative_to(ROOT))],cwd=ROOT),'additive packet changed: '+name)
+            more=json.loads((added/'CASES.json').read_text())['rows'];more_wire=json.loads((added/'WIRE.json').read_text())['rows']
+            require(len(more)==len(more_wire)==4 and [x['id'] for x in more]==[x['id'] for x in more_wire],'additive cohorts differ')
+            require([x['scenario'] for x in more]==list(range(8,12)),'additive actor stimulus indices differ')
+            cases=cases+more;wires=wires+more_wire
+            report['limits']=report['limits'].replace('Open/queue refusal and additive Report arms are unrun.','Four post-model independent acquisition/queue refusal histories are separate from the eight originals. No acquired identity/file is inferred when open refuses.')
+        report['cohort_scope']=dict(original_histories=8,additive_post_model_histories=4 if args.acquisition else 0)
         _,modules,sdk=h.lean_project_closure(reader=REFERENCE,core=CORE)
         paths=[ROOT/p for p in git('ls-files','surface/compiler','surface/tools').splitlines() if p.endswith('.py')]
         paths += list(HERE.glob('*.py'))+list(HERE.glob('*.vive'))+list(HERE.glob('*.json'))+[HERE/n for n in ('host.c','writer_actor.c','writer_actor.h')]
+        if args.acquisition:paths += list((HERE/'acquisition').glob('*'))
         paths += [REFERENCE,ROOT/'surface/vive',CORE/'lean-toolchain',ROOT/'surface/tests/resources/stack-four/check.py']
         paths += [v['source'] for v in modules.values()]+list((CORE/'runtime').glob('*.h'))
         require(not git('status','--porcelain','--untracked-files=no','--','core',*paths),'guarded sources must be clean')
@@ -110,7 +123,7 @@ def main():
             run(mode+'-missing-grant',[tools['nativeC'],'export',program,'surface_export','vive_writer_run'],reject=True)
             for i,(case,row) in enumerate(zip(cases,wires)):
                 study=work/case['id'];study.mkdir();scripted=study/'provider.vive'
-                controls=model.provider_inputs(case);scripted.write_text(model.source(controls));inputs[str(scripted)]=h.guarded_identity(scripted)
+                controls=case['provider'] if 'provider' in case else model.provider_inputs(case);scripted.write_text(model.source(controls));inputs[str(scripted)]=h.guarded_identity(scripted)
                 report.setdefault('scripted_inputs',[]).append(dict(mode=mode,id=case['id'],controls=controls))
                 checked=study/'program.vive';emit(mode+'-'+case['id']+'-scripted-source',source,scripted,checked,mode)
                 run(mode+'-'+case['id']+'-scripted-Core',[tools['vive'],'check',checked])
@@ -145,10 +158,10 @@ def main():
         observed=json.loads(run('mutant-data-native',[binary,1,*wires[1]['inputs']]))
         require(observed['words']==wires[1]['words'] and observed!=expected_native(cases[1],wires[1]),'same-score foreign queue fault escaped observer')
         report['mutants'].append(dict(id='corrupt-retained-queue',trusted_foreign_fault=True,same_public_words=True,observed=observed))
-        require((len(report['reference']),len(report['native']),len(report['refusals']),len(report['mutants']))==(16,32,5,2),'incomplete writer matrix')
+        require((len(report['reference']),len(report['native']),len(report['refusals']),len(report['mutants']))==(2*len(cases),4*len(cases),5,2),'incomplete writer matrix')
         guard();report.update(inputs_after={p:h.identity(Path(p)) for p in inputs},tools_after={n:h.identity(p) for n,p in tools.items()},lean_artifacts_after={n:h.identity(v['artifact']) for n,v in modules.items()})
         require(all(report['inputs_after'][p]['sha256']==v['sha256'] for p,v in inputs.items()),'input bytes changed')
-        report.update(status='passed',counts=dict(manual_histories=8,reference=len(report['reference']),native=len(report['native']),Source_refusals=len(report['refusals']),same_score_semantic_faults=len(report['mutants'])),command_exits={str(code):sum(c['exit']==code for c in report['commands']) for code in {c['exit'] for c in report['commands']}});exit_code=0
+        report.update(status='passed',counts=dict(manual_histories=len(cases),reference=len(report['reference']),native=len(report['native']),Source_refusals=len(report['refusals']),same_score_semantic_faults=len(report['mutants'])),command_exits={str(code):sum(c['exit']==code for c in report['commands']) for code in {c['exit'] for c in report['commands']}});exit_code=0
     except Exception as error:report.update(status='failed',failure=str(error))
     finally:
         for path in owned:
