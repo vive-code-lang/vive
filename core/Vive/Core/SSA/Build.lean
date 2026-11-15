@@ -118,12 +118,29 @@ private partial def Renaming.read (r : Renaming s) (pc slot : Nat) : ST s Value 
   if r.cfg.fixedInputs[slot]! then return .input slot
   if let some v := (← r.values.get)[pc]![slot]? then return v
   let head := r.cfg.heads[pc]!
-  let fromEdge : Edge → ST s Value
-    | .entry => pure (if r.cfg.entry[slot]! then .input slot else .vacant)
-    | .from prev exit => match r.cfg.effects[prev]!.definition exit slot with
-      | some (.value v) => pure v
-      | some (.copy src) => Renaming.read r prev src
-      | none => Renaming.read r prev slot
+  let fromEdge : Edge → ST s Value := fun first => do
+    let mut edge := first
+    repeat
+      match edge with
+      | .entry => return if r.cfg.entry[slot]! then .input slot else .vacant
+      | .from prev exit =>
+        match r.cfg.effects[prev]!.definition exit slot with
+        | some (.value v) => return v
+        | some (.copy src) => return ← Renaming.read r prev src
+        | none =>
+          -- An incoming operand can cross many unchanged edges. Only joins
+          -- and actual IR uses need a binding in the persistent SSA table.
+          let head := r.cfg.heads[prev]!
+          if let some v := (← r.values.get)[prev]![slot]? then return v
+          if head != prev then
+            match r.cfg.localWrite? head prev slot with
+            | some (_, .value v) => return v
+            | some (atPC, .copy src) => return ← Renaming.read r atPC src
+            | none => pure ()
+          match r.cfg.predecessors[head]! with
+          | [next] => edge := next
+          | _ => return ← Renaming.read r head slot
+    return .vacant
   let v ← if head != pc then
     match r.cfg.localWrite? head pc slot with
     | some (_, .value v) => pure v
