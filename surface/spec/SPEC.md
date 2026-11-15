@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.202 / contract 213.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.203 / contract 214.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -3608,10 +3608,13 @@ special. Spawn authority follows S-EFFECT-001, including inferred private calls.
 
 Both computations MUST call closed, effect-free Source helpers with
 scalar inputs and scalar, direct scalar-leaf record or Source-defined copyable outcome outputs. Every
-payload field MUST be a numeric domain or Bool. This includes Result and closed
-named sums under their existing arity/width budgets. Record fields inside
-outcomes, owning alternatives and types mapped to Core-backed variant storage
-remain excluded. A direct record result MUST be the known Source record schema
+payload field MUST be a numeric domain, Bool or known Source copyable record
+whose flattened leaves are scalar. This includes Result success/error payloads
+and mixed named alternatives under existing logical-arity/leaf-width budgets.
+Records retain exact nominal identity, recursive snapshots and declaration-order
+leaves inside their active alternative. Replacing the original record or local
+outcome after a saved copy MUST NOT alter the saved payload. Owning alternatives
+and Core-backed variant mappings remain excluded. A direct record result MUST be the known Source record schema
 with a nonempty flattened scalar-leaf layout. Nested records retain exact nominal
 identity and independent snapshots under the existing record budgets. Ordinary
 copyable construction, field projection/replacement and destructuring MAY compose

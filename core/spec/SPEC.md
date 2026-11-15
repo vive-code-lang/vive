@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.202 / contract 213.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.203 / contract 214.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `16c39a49def8fce1bc647b50ca520ad750fb9918`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -1125,7 +1125,14 @@ with early returns. This emits existing Core control flow without another launch
 gate; no observation, owner or provider authority is added. Optional pure scalar
 setup before that terminal scope emits ordinary instructions before dispatch.
 A setup trap cannot reach pthread_create or be converted into represented launch
-Err0. Direct known scalar-leaf Source records also use ordinary vacant word outputs,
+Err0. Known Source record payloads may also occupy ordinary outcome result words,
+with flattened active leaves and existing inactive padding. Logical alternative
+arity remains distinct from word width; Result record payloads and named sums
+may require different complete output lists at one dispatch. Existing Source
+snapshots, guards and exhaustive matches determine the values; Core occupancy
+still covers every word on all joined exits. No owning/Core-backed representation
+or compound task input is admitted by this extension.
+Direct known scalar-leaf Source records also use ordinary vacant word outputs,
 flattened in declaration order without a tag. Existing Source snapshots and field
 updates emit ordinary word copies; all result cells retain the same joined
 occupancy and cleanup obligations. This does not admit owning records, borrowed

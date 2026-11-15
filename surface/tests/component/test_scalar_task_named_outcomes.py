@@ -34,11 +34,11 @@ class NamedOutcomeWorkers(unittest.TestCase):
         with self.assertRaises(Diagnostic) as caught:Checked(source)
         self.assertEqual(caught.exception.code,'S_TYPE')
 
-    def test_record_payload_does_not_become_a_scalar_worker_leaf(self):
+    def test_record_payload_uses_its_known_copyable_schema(self):
         source=self.source.replace('sum Packet {','record Box { value:Work; }\nsum Packet {').replace('Pair(Work,Bool)','Pair(Box,Bool)').replace('Pair(Work(Small(value)),flag)','Pair(Box(Work(Small(value))),flag)')
         source=source.replace('front_score = value*2;','front_score = value.value*2;').replace('back_score = value;','back_score = value.value;')
-        with self.assertRaises(Diagnostic) as caught:Checked(source)
-        self.assertEqual(caught.exception.code,'S_UNSUPPORTED')
+        model=Checked(source)
+        self.assertEqual(model.records['Box'].leaf_types,('Work',))
 
     def test_worker_actuals_still_require_scalar_capture_contracts(self):
         source=self.source.replace('left(value:Work,mode:Mode,flag:Bool)','left(value:Work,mode:Mode,flag:Bool,packet:Packet)').replace('    scope jobs {','    packet:Packet := Empty();\n    scope jobs {').replace('foreground := left(n,front,flag);','foreground := left(n,front,flag,packet);')

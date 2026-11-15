@@ -1,5 +1,14 @@
 # Specification changes
 
+## Draft203, contract214 — copyable record payloads in worker outcomes
+
+S-TASK-001 composes known scalar-leaf record fields inside pure Source Result and
+named outcome outputs. Logical fields retain existing flattened widths, snapshots,
+nominal identity and tag-directed guards. Scalar task actuals, ownership and
+Core-variant exclusions stay unchanged. Packetbcba380dd freezes unequal4/5word
+workers and eight manual histories. No Core instruction/ABI/source-lock change;
+native gate pending and private task words/padding remain unobserved forecasts.
+
 ## Draft202, contract213 — direct scalar-leaf record workers
 
 S-TASK-001 allows direct known copyable record outputs with nonempty scalar leaf

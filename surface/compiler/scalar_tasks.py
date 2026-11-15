@@ -28,12 +28,14 @@ _RECORD_NODES = frozenset({'record', 'field', 'field_assign', 'record_bind'})
 
 
 def _task_value(checked, kind):
+    if isinstance(kind, str) and kind in checked.records:
+        kind = checked.records[kind]
     if isinstance(kind, RecordType):
         return (checked.records.get(kind.name) == kind and bool(kind.leaf_types) and
                 all(_scalar(checked, leaf) for leaf in kind.leaf_types))
     return _scalar(checked, kind) or (isinstance(kind, OutcomeType) and
         kind not in getattr(checked, 'variant_types', {}) and
-        all(_scalar(checked, field) for _, fields in kind.variants() for field in fields))
+        all(_task_value(checked, field) for _, fields in kind.variants() for field in fields))
 
 
 def _control(checked, body, roots, *, results=False):
