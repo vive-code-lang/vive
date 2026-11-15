@@ -1,0 +1,45 @@
+module named_outcome_worker_candidate;
+domain Work = 0..63;
+domain Small = 0..2;
+domain Mode = 0..2;
+domain Launch = 0..0;
+sum Packet { Empty, Pair(Work,Bool), Triple(Work,Work,Work) }
+
+left(value:Work,mode:Mode,flag:Bool)->Packet {
+    if mode == 0 { return Empty(); }
+    if mode == 1 { return Pair(Work(Small(value)),flag); }
+    return Triple(Work(Small(value)),1,2);
+}
+right(value:Work,mode:Mode,flag:Bool)->Packet {
+    if mode == 0 { return Empty(); }
+    if mode == 1 { return Pair(Work(Small(value)),flag); }
+    return Triple(Work(Small(value)),3,4);
+}
+
+pub run(n:Work,m:Work,front:Mode,back:Mode,flag:Bool,guard:Work)->Result[Work,Launch] !{spawn} {
+    scope jobs {
+        child := (spawn jobs { return right(m,back,flag); })?;
+        foreground := left(n,front,flag);
+        background := await child;
+        checked:Work := Work(Small(guard));
+        front_score:Work := 0;
+        match foreground {
+            Empty => { front_score = 0; }
+            Pair(value,ready) => {
+                front_score = value*2;
+                if ready { front_score = front_score+1; }
+            }
+            Triple(a,b,c) => { front_score = a*4+b*2+c; }
+        }
+        back_score:Work := 0;
+        match background {
+            Empty => { back_score = 0; }
+            Pair(value,ready) => {
+                back_score = value;
+                if ready { back_score = back_score+1; }
+            }
+            Triple(a,b,c) => { back_score = a+b+c; }
+        }
+        return Ok(front_score+back_score+checked);
+    }
+}
