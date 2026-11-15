@@ -1,0 +1,61 @@
+module owned_record_metadata;
+domain Wide = 0..127;
+domain Meta = 0..17;
+domain Small = 0..2;
+domain Flow = 0..2;
+domain Length = 0..17;
+domain Item = 0..17;
+domain Done = 0..0;
+domain Code = 0..0;
+resource Numbers using discard;
+acquire(cap:Length)->Result[Numbers,Code] = vector_init[word];
+push(edit owner:Numbers,item:Item)->Result[Done,Code] = vector_push[word];
+pop(edit owner:Numbers)->Result[Item,Code] = vector_pop[word];
+release(take owner:Numbers)->Result[Done,Code] = vector_drop[word];
+discard(take owner:Numbers)->Result[Done,Code] = vector_drop[word];
+record Info { stamp:Meta; ready:Bool; }
+record Extra { info:Info; mark:Meta; }
+record Bundle { data:Numbers; extra:Extra; tail:Meta; }
+
+relay(take box:Bundle)->Bundle { return box; }
+
+finish(take box:Bundle,flow:Flow,gate:Wide)->Result[Wide,Code] {
+    (child,extra,tail) := box;
+    if flow == 2 { checked := Small(gate); }
+    match pop(child) {
+        Err(code) => { closed := release(child); return Err(code); }
+        Ok(value) => {
+            closed := release(child);
+            match closed {
+                Err(code) => { return Err(code); }
+                Ok(_) => {
+                    score := Wide(value)+Wide(extra.info.stamp)+3*Wide(extra.mark)+Wide(tail);
+                    if extra.info.ready { return Ok(score+1); }
+                    return Ok(score);
+                }
+            }
+        }
+    }
+}
+
+pub run(n:Wide,flag:Bool,flow:Flow)->Result[Wide,Code] {
+    match acquire(0) {
+        Err(code) => { return Err(code); }
+        Ok(child) => {
+            match push(child,7) {
+                Err(code) => { closed := release(child); return Err(code); }
+                Ok(_) => {}
+            }
+            info := Info(Meta(n),flag);
+            extra := Extra(info,5);
+            box := Bundle(child,extra,11);
+            info.stamp = 0;
+            info.ready = !flag;
+            extra.info = info;
+            extra.mark = 1;
+            if flow == 1 { checked := Small(n); }
+            returned := relay(box);
+            return finish(returned,flow,n);
+        }
+    }
+}
