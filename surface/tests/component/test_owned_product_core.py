@@ -7,7 +7,7 @@ import unittest
 
 from surface.compiler.core_calls import CoreLibrary, OwnerCall, WordCall
 from surface.compiler.core_instances import select
-from surface.experiments.owned_product_core import plan_for_product, select_product
+from surface.compiler.owned_product_core import plan_for_product, select_product
 
 PROVIDER = Path(__file__).resolve().parents[3] / 'core/std/owned_vector.vive'
 

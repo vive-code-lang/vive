@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT))
 from surface.compiler.core_calls import CoreLibrary
 from surface.compiler.frontend import Checked
 from surface.compiler.owned_products import check_product
-from surface.experiments.owned_product_core import plan_for_product
+from surface.compiler.owned_product_core import plan_for_product
 from surface.tools.provider_snapshot import decode
 
 

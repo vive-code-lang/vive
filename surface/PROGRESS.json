@@ -624,7 +624,7 @@
     "paths": [
       "core/Vive/Frontend.lean",
       "core/tests/integration/private_resource_headers/",
-      "surface/experiments/owned_product_core.py",
+      "surface/compiler/owned_product_core.py",
       "surface/tests/component/test_owned_product_core.py",
       "surface/tests/owned-products/",
       "surface/spec/",
@@ -661,7 +661,7 @@
     "owned_wrapper_plan": "surface/design/owned-wrappers.md",
     "owned_product_generator": {
       "freeze": "1b3c7a9a0",
-      "source": "surface/experiments/owned_product_core.py",
+      "source": "surface/compiler/owned_product_core.py",
       "status": "reused representation replay0 after preserved initial guardfailure;11focusednormal/optimized0",
       "Source_grammar": "unselected/unimplemented",
       "implementation": "16c39a49d",
