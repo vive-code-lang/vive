@@ -61,12 +61,12 @@ private def Plan.add (plan : Plan) (item : Item) : Plan :=
 private structure Context (p : CheckedProc) where
   region : Region
   facts : Facts p
-  occupied : Nat
+  occupied : Nat → Bool
 
 private def Context.entry? (c : Context p) (v : SSA.Value) : Option Arg := do
   let arg ← headerArg? p c.region v
   if let .reg i := arg then
-    guard (c.occupied.testBit i)
+    guard (c.occupied i)
   return arg
 
 private def Context.invariant? (c : Context p) (v : SSA.Value) : Option Operand := do
@@ -127,7 +127,7 @@ private def result? (site : SSA.Site) : Option SSA.Value := do
 /-- Hoist pure invariant word DAGs and replace scaled induction expressions
     by one initialization and a modular addition per completed lap. -/
 def select (defs : Definitions p) (r : Region) (facts : Facts p) : Plan := Id.run do
-  let c : Context p := ⟨r,facts,p.occupied[r.header]?.getD 0⟩
+  let c : Context p := ⟨r,facts,p.occupiedAt r.header⟩
   let run : StateM Builder (Array SSA.Value) := do
     let mut scaled := #[]
     for pc in r.members do

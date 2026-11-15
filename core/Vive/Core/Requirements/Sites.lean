@@ -33,7 +33,7 @@ def select (procs : Std.HashMap String CheckedProc) (faults : CallRestrictions) 
       if relevant || transferred.isSome then some ⟨pc, ins, transferred, none, none⟩ else none
 
 def Site.held (q : CheckedProc) (s : Site) (passed : List Nat) : List Ty :=
-  ((q.unwind[s.pc]!).filter (!passed.contains ·)).map (fun i => q.decl.slots[i]!.ty)
+  (((q.unwindAt (s.pc))).filter (!passed.contains ·)).map (fun i => q.decl.slots[i]!.ty)
 
 def Site.disposals (q : CheckedProc) (s : Site) : List Ty :=
   let ty := fun i => q.decl.slots[i]!.ty

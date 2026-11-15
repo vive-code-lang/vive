@@ -13,7 +13,7 @@ theorem Check.held_view_excludes_transfer (p : Program) (d : Proc) (s : Array Sl
   have retained := ScopedRecords.live_protects held
   cases hr : requireState d s root true <;> cases ho : requireState d s other true <;>
     cases lo : SlotState.hasLoan s other <;>
-    simp [effect, hr, ho, retained, lo, bind, Except.bind, pure, Except.pure, throw]
+    simp [effect,transfer, hr, ho, retained, lo, bind, Except.bind, pure, Except.pure, throw]
 
 /--Any nested path of live word views keeps its owner unavailable for a
     write, transfer or drop. The guard is the ordinary machine admission
@@ -26,7 +26,7 @@ theorem Check.borrowed_word_backing (p : Program) (d : Proc) (s : Check.Live)
     Check.effect p d s (.drop root) ≠ .ok edges := by
   have held := path.protects_root
   cases read : requireState d s root true <;>
-    simp [Check.effect, read, held, bind, Except.bind, pure, Except.pure, throw]
+    simp [Check.effect,Check.transfer, read, held, bind, Except.bind, pure, Except.pure, throw]
 
 /-- A retained buffer cannot be reserved, have an element replaced, or receive a
     copy from a read-only slice. The retaining slot can have several possible origins. -/
@@ -39,6 +39,6 @@ theorem Check.retained_buffer_excludes_writes (p : Program) (d : Proc) (s : Live
   have held : SlotState.hasLoan s root = true :=
     Array.any_eq_true'.mpr ⟨state, Array.mem_of_getElem? found, ownsLoan⟩
   cases ready : requireState d s root true <;>
-    simp [effect, ready, held, bind, Except.bind, pure, Except.pure, throw]
+    simp [effect,transfer, ready, held, bind, Except.bind, pure, Except.pure, throw]
 
 end Vive.Core

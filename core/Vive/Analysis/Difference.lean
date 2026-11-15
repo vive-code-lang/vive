@@ -72,6 +72,12 @@ def Facts.bound (f : Facts) (a b : Value) : Option Nat :=
   | some n => some n
   | none => if a == b || a == .zero || (f.explicit a .zero).isSome then some 0 else none
 
+/-- A projection may forget arbitrary relations. Every relation it retains
+    must follow from the predecessor, including unsigned zero bounds. -/
+def Facts.coveredBy (stored incoming : Facts) : Bool :=
+  stored.gaps.all (fun g => (incoming.bound g.low g.high).any (g.width ≤ ·)) &&
+    stored.definitions.all incoming.definitions.contains
+
 private def common (other : Facts) (e : Gap) : Option Gap :=
   (other.bound e.low e.high).map fun n => {e with width := min e.width n}
 

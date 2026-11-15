@@ -73,7 +73,7 @@ private def solve (c : Context) (inputs : Inputs) (exits : Exits) : StateM Cache
     match v with
     | .param .. =>
       if let some p := c.params[v]? then
-        for (_,src) in p.incoming do d := d.add src need
+        for src in p.inputs do d := d.add src need
     | .result pc _ true =>
       let .step op .. := c.p.graph.sites[pc]!.instruction | continue
       match op with

@@ -67,7 +67,7 @@ def Admitted (p : Checked) (instances : List ProcInstance) : Prop :=
   ∃ rows, Requirements.infer p instances = .ok rows
 
 private def Kept (proc : CheckedProc) (site : Analysis.Site) (t : Ty) : Prop :=
-  ∃ passed i, Analysis.transferred site = some passed ∧ i ∈ proc.unwind[Analysis.pc site]! ∧ i ∉ passed ∧
+  ∃ passed i, Analysis.transferred site = some passed ∧ i ∈ (proc.unwindAt (Analysis.pc site)) ∧ i ∉ passed ∧
     proc.decl.slots[i]!.ty = t
 
 private def Dropped (proc : CheckedProc) (site : Analysis.Site) (t : Ty) : Prop :=
@@ -83,7 +83,7 @@ private theorem dropped_member {proc : CheckedProc} {site : Analysis.Site} (h : 
 
 private theorem kept_member {proc : CheckedProc} {site : Analysis.Site} {passed : List Nat}
     (transfer : Analysis.transferred site = some passed) (h : Kept proc site t) :
-    t ∈ ((proc.unwind[Analysis.pc site]!).filter (fun i => !passed.contains i)).map (fun i => proc.decl.slots[i]!.ty) := by
+    t ∈ (((proc.unwindAt (Analysis.pc site))).filter (fun i => !passed.contains i)).map (fun i => proc.decl.slots[i]!.ty) := by
   obtain ⟨other,i,same,live,retained,ty⟩ := h
   have equal : other = passed := Option.some.inj (same.symm.trans transfer)
   subst other
@@ -141,7 +141,7 @@ theorem drop_in_local_types {proc : CheckedProc} {chosen : Analysis.Site} {slot 
 /-- An unwind row includes precisely this retained caller obligation. -/
 theorem retained_in_local_types {proc : CheckedProc} {chosen : Analysis.Site} {slot : Nat}
     (transfer : Analysis.transferred chosen = some passed)
-    (unwind : slot ∈ proc.unwind[Analysis.pc chosen]!) (retained : slot ∉ passed) :
+    (unwind : slot ∈ (proc.unwindAt (Analysis.pc chosen))) (retained : slot ∉ passed) :
     proc.decl.slots[slot]!.ty ∈ Analysis.localTypes proc chosen :=
   local_types (.inr ⟨passed,slot,transfer,unwind,retained,rfl⟩)
 
@@ -150,7 +150,7 @@ theorem retained_in_local_types {proc : CheckedProc} {chosen : Analysis.Site} {s
 theorem checked_closed_conditional_slot {p : Checked} {proc : CheckedProc} {s : Analysis.Site}
     (inferred : Analysis.Solution p faulty known) (declared : proc ∈ p.procs)
     (body : proc.filterMapReachable (Analysis.select p faulty) = .ok sites) (selected : s ∈ sites)
-    (guarded : s.conditional = some (app, passed)) (onUnwind : i ∈ proc.unwind[s.pc]!)
+    (guarded : s.conditional = some (app, passed)) (onUnwind : i ∈ (proc.unwindAt (s.pc)))
     (kept : i ∉ passed) (pending : faulty.callEffect app.name app.types = .conditional)
     (concrete : (Analysis.context p faulty).isConcrete proc.decl.name = true) :
     ∃ deps, proc.decl.slots[i]!.ty.dropParams p.records = some deps := by
@@ -208,7 +208,7 @@ theorem checked_unwind_slot {p : Checked} {instances : List ProcInstance} {proc 
     (restrictions : p.callRestrictions instances false = .ok faulty) (declared : proc ∈ p.procs)
     (body : proc.filterMapReachable (Analysis.select p faulty) = .ok sites) (selected : chosen ∈ sites)
     (transferred : Analysis.transferred chosen = some passed)
-    (onUnwind : slot ∈ proc.unwind[Analysis.pc chosen]!) (retained : slot ∉ passed) :
+    (onUnwind : slot ∈ (proc.unwindAt (Analysis.pc chosen))) (retained : slot ∉ passed) :
     ∃ deps, proc.decl.slots[slot]!.ty.dropParams p.records = some deps :=
   checked_obligation enabled accepted restrictions declared body selected
     (.inr ⟨passed,slot,transferred,onUnwind,retained,rfl⟩)

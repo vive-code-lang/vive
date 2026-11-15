@@ -2244,6 +2244,15 @@
       "restore_format": "evidence-cache-v1"
     }
   ],
+  "compiler-linear-20261114": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "compiler-linear-20261114.tar.gz",
+      "bytes": 96436,
+      "directory": "benchmarks/results/2026-11-14-linear-compiler",
+      "source_revision": "17be3f8f9e04a64f514f49e05b6975eb8f68b08e"
+    }
+  ],
   "compiler-scaling-20261114": [
     {
       "tag": "evidence-2026-11-05",

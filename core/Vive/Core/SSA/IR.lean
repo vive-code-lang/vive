@@ -14,7 +14,7 @@ inductive Value where
   | literal (n : UInt64)
   | boolean (b : Bool)
   | vacant
-  deriving BEq, DecidableEq, Hashable, Inhabited, Repr
+  deriving BEq, DecidableEq, Hashable, Ord, Inhabited, Repr
 
 instance : LawfulBEq Value where
   eq_of_beq := by intro a b h; cases a <;> cases b <;> simp_all! [BEq.beq, instBEqValue]
@@ -26,12 +26,12 @@ def Value.home? : Value → Option Nat
 
 inductive Exit where
   | success | refusal | preflight
-  deriving BEq, Hashable, Repr, Inhabited
+  deriving BEq, Hashable, Ord, Repr, Inhabited
 
 inductive Edge where
   | entry
   | from (pc : Nat) (exit : Exit)
-  deriving BEq, Hashable, Repr, Inhabited
+  deriving BEq, Hashable, Ord, Repr, Inhabited
 
 /-- A failed window preflight and a refused callee carry different SSA values,
     even when their continuations share a block. -/
@@ -41,10 +41,49 @@ inductive Edge where
   | .step (.call _ _ _ (_ :: _)) _ no => ordinary ++ [(no, .preflight)]
   | _ => ordinary
 
+/-- Every parameter of a join shares the ordered predecessor list. Store
+    one common value and only the edges that carry a different definition. -/
 structure Parameter where
   value : Value
-  incoming : List (Edge × Value)
-  deriving Repr, Inhabited
+  edges : List Edge
+  arity : Nat
+  common : Value
+  overrides : Std.HashMap Edge Value
+  /-- First incoming occurrence of each distinct value, in edge order. -/
+  inputs : List Value
+  deriving Inhabited
+
+def Parameter.pack (value : Value) (edges : List Edge) (arity : Nat) (incoming : List (Edge × Value)) : Parameter := Id.run do
+  -- Two-way joins carry their two words directly. They need no dictionary
+  -- or incidence index, including when both edges carry the same definition.
+  if arity ≤ 2 then return ⟨value,edges,arity,.vacant,{},incoming.map Prod.snd⟩
+  let mut common := Value.vacant
+  let mut votes := 0
+  for (_,v) in incoming do
+    if votes == 0 then common := v
+    votes := if v == common then votes+1 else votes-1
+  let mut overrides := {}
+  let mut seen : Std.HashSet Value := {}
+  let mut inputs := []
+  for (edge,v) in incoming do
+    if v != common then overrides := overrides.insert edge v
+    unless seen.contains v do
+      seen := seen.insert v
+      inputs := v :: inputs
+  return ⟨value,edges,arity,common,overrides,inputs.reverse⟩
+
+def Parameter.onEdge (p : Parameter) (edge : Edge) :=
+  if p.arity ≤ 2 then (p.inputs[p.edges.idxOf edge]?).getD .vacant else p.overrides.getD edge p.common
+
+def Parameter.incoming (p : Parameter) :=
+  if p.arity ≤ 2 then p.edges.zip p.inputs else p.edges.map fun e => (e,p.onEdge e)
+
+def Parameter.rename (p : Parameter) (norm : Value → Value) : Parameter :=
+  let common := norm p.common
+  {p with common, inputs := p.inputs.map norm
+          overrides := (p.overrides.map fun _ v => norm v).filter (fun _ v => v != common)}
+
+instance : Repr Parameter where reprPrec p n := reprPrec (p.value,p.incoming) n
 
 /-- A place has stable identity under borrowing, moves and fault cleanup. -/
 structure Place where
@@ -141,7 +180,7 @@ structure Body where
   heads : Array Nat
   parameters : Array Parameter
   values : Values
-  arguments : Std.HashMap Edge (List (Value × Value))
+  parametersAt : Array (List Parameter)
   calls : Signatures
   fixedInputs : Array Bool
 
@@ -157,12 +196,23 @@ structure Graph extends Body where
 
 def Graph.ofSites (sites : Array Site) (heads : Array Nat) (params : Array Parameter)
     (values : Values) (calls : Signatures) (fixedInputs : Array Bool := #[]) : Graph := Id.run do
-  let mut args := {}
+  let mut atBlock := Array.replicate sites.size []
   for p in params do
-    for (edge,value) in p.incoming do
-      args := args.alter edge fun prev => some ((p.value,value) :: prev.getD [])
+    if let .param pc _ := p.value then atBlock := atBlock.modify pc (p :: ·)
   let frame := sites.map Site.lower
-  return ⟨⟨sites,heads,params,values,args,calls,fixedInputs⟩,frame,rfl,Thunk.mk fun _ => ProcFlow.ofCode frame,rfl⟩
+  return ⟨⟨sites,heads,params,values,atBlock,calls,fixedInputs⟩,frame,rfl,Thunk.mk fun _ => ProcFlow.ofCode frame,rfl⟩
+
+def Graph.edgeArguments (g : Graph) (edge : Edge) : List (Value × Value) := Id.run do
+  let dst ← match edge with
+    | .entry => pure 0
+    | .from pc exit =>
+      let some ins := g.frame[pc]? | return []
+      let some target := (successors ins).find? (·.2 == exit) | return []
+      pure target.1
+  let params := g.parametersAt[dst]?.getD []
+  if let first :: _ := params then
+    if !first.edges.contains edge then return []
+  return params.map fun p => (p.value,p.onEdge edge)
 
 instance : Inhabited Graph := ⟨Graph.ofSites #[] #[] #[] #[] {}⟩
 instance : Repr Graph where

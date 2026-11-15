@@ -85,7 +85,7 @@ def bulk? (p : CheckedProc) (r : Region) (f : Facts p) (trip : Trip) (spans : Ar
   let mut lap : Lap := {values := (Array.range slots.size).map fun i => .entry (.reg i)}
   lap := lap.uses [.reg trip.counter,trip.limit]
   let mut pc := trip.body
-  for _ in [:r.members.size] do
+  for _ in [:r.size] do
     if pc == r.header then break
     guard (r.contains pc)
     match p.code[pc]! with
@@ -93,15 +93,15 @@ def bulk? (p : CheckedProc) (r : Region) (f : Facts p) (trip : Trip) (spans : Ar
     | .step op yes _ => lap ← lap.step slots pc op; pc := yes
     | _ => none
   guard (pc == r.header)
-  let occupied := p.occupied[r.header]?.getD 0
-  guard (lap.live.toList.all occupied.testBit)
+  let occupied := p.occupiedAt r.header
+  guard (lap.live.toList.all occupied)
   let (destination,layout,step,value) ← match ← lap.store with
     | .view store layout value => do
       let span ← spans.find? (·.pc == store)
       guard (span.step.natAbs == layout.bytes)
       pure (Destination.view span,layout,span.step,value)
     | .append buf value => do
-      guard (occupied.testBit buf)
+      guard (occupied buf)
       pure (Destination.append buf,ByteLayout.u8,(1 : Int),value)
   let transfer : Transfer ← match lap.read,value with
     | some (read,input),.loaded use => do
@@ -111,7 +111,7 @@ def bulk? (p : CheckedProc) (r : Region) (f : Facts p) (trip : Trip) (spans : Ar
     | none,.entry a => do
       guard (layout == .u8 && lap.value a == .entry a)
       if let .reg home := a then
-        guard (occupied.testBit home && (p.graph.valueAt? r.header home).isSome)
+        guard (occupied home && (p.graph.valueAt? r.header home).isSome)
       pure (.fill a)
     | _,_ => none
   let mut advances := []

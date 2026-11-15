@@ -32,7 +32,7 @@ def valueOf : SSA.Word → Option SSA.Value
 
 def incomingValue (p : CheckedProc) (pc : Nat) (edge : Incoming) (v : SSA.Value) : SSA.Value :=
   if (match v with | .param h _ => h == pc | _ => false) then
-    (p.graph.arguments[SSA.Edge.from edge.1 edge.2]?.bind (fun values => values.lookup v)).getD v
+    ((p.graph.edgeArguments (.from edge.1 edge.2)).lookup v).getD v
   else v
 
 inductive Evidence (α : Type) where

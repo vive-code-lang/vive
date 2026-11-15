@@ -19,12 +19,12 @@ def Check.requireState (d : Proc) (s : Live) (i : Nat) (want : Bool) : Result Un
     let reason := if want then "is not definitely live (possibly moved, dropped, or uninitialized)" else "must be vacant"
     throw s!"'{(slotAt d i).name}' {reason}"
 
-private def newValue (d : Proc) (s : Live) (i : Nat) : Result Unit := do
-  unless (slotAt d i).canForget do requireState d s i false
+private def newValue (d : Proc) (slot : Nat → Slot) (s : Live) (i : Nat) : Result Unit := do
+  unless (slot i).canForget do requireState d s i false
 
-private def readWord (d : Proc) (s : Live) : Arg → Result Unit
+private def readWord (d : Proc) (slot : Nat → Slot) (s : Live) : Arg → Result Unit
   | .lit _ => pure ()
-  | .reg i => do expectTy (slotAt d i) .word; requireState d s i true
+  | .reg i => do expectTy (slot i) .word; requireState d s i true
 
 private def mark (s : Live) (i : Nat) (live : Bool) : Live := s.set! i (if live then .live else .vacant)
 
@@ -89,19 +89,19 @@ private def pairedMembers (p : Program) (d : Proc) (wrapper left right : Nat)
     unless (← slotIndex d view) == root do throw "paired field belongs to a different view"
     return (member,root)
 
-def Check.effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live × Live) := do
+def Check.transfer (p : Program) (d : Proc) (slot : Nat → Slot) (held : Nat → Bool) (s : Live) (op : Op) : Result (Live × Live) := do
   let read := fun i => requireState d s i true
   let available := fun i => do
-    if SlotState.hasLoan s i then throw s!"'{(slotAt d i).name}' has a live read span or reference"
+    if held i then throw s!"'{(slot i).name}' has a live read span or reference"
   let availableIn := fun (i : Nat) (windows : Option (List Nat)) => do
     match windows with
     | none => available i
     | some bounds =>
       unless ChildLoans.allows s i bounds do
-        throw s!"'{(slotAt d i).name}' has a live read span or reference"
+        throw s!"'{(slot i).name}' has a live read span or reference"
   let need := fun i => do read i; available i
-  let word := readWord d s
-  let fresh := fun i => do available i; newValue d s i
+  let word := readWord d slot s
+  let fresh := fun i => do available i; newValue d slot s i
   -- A failed primitive leaves every slot untouched; calls use the declared error exit.
   let unchanged := fun (success : Result Live) => do return (← success, s)
   match op with
@@ -115,24 +115,24 @@ def Check.effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live ×
   | .endLoans loans => unchanged do
     let rest := loans.foldl (fun live i => mark live i false) s
     for i in loans do
-      unless i ≥ d.args.length && (slotAt d i).ty.isLoan do
+      unless i ≥ d.args.length && (slot i).ty.isLoan do
         throw "only a local loan may end at its last use"
-      if SlotState.hasLoan rest i then throw s!"'{(slotAt d i).name}' still has a live loan"
+      if SlotState.hasLoan rest i then throw s!"'{(slot i).name}' still has a live loan"
     pure rest
   | .clear src => unchanged do
-    unless (slotAt d src).canForget do throw "clear requires a type that permits forgetting"
+    unless (slot src).canForget do throw "clear requires a type that permits forgetting"
     available src
     pure (mark s src false)
   | .bank op =>
     match op with
     | .save _ value => unchanged do word value; pure s
     | .restore dst _ => unchanged do
-      expectTy (slotAt d dst) .word; fresh dst; pure (mark s dst true)
+      expectTy (slot dst) .word; fresh dst; pure (mark s dst true)
     | .copy dst offset src start count => unchanged do
-      expectTy (slotAt d dst) .owner; expectTy (slotAt d src) .owner
+      expectTy (slot dst) .owner; expectTy (slot src) .owner
       need dst; read src; [offset,start,count].forM word; pure s
     | .views src body => unchanged do
-      expectTy (slotAt d src) .owner; need src
+      expectTy (slot src) .owner; need src
       unless System.viewStructuralOK body do throw "overlapping or invalid child views"
       pure s
     | .cleanup => unchanged do
@@ -142,9 +142,9 @@ def Check.effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live ×
           available i
           cleared := mark cleared i false
       pure cleared
-  | .protocol (.sendWord _ i) => unchanged do expectTy (slotAt d i) .word; word (.reg i); pure s
+  | .protocol (.sendWord _ i) => unchanged do expectTy (slot i) .word; word (.reg i); pure s
   | .protocol (.recvWord _ i) => unchanged do
-    unless (slotAt d i).ty == .word do throw "channel receive requires a word destination"
+    unless (slot i).ty == .word do throw "channel receive requires a word destination"
     fresh i; pure (mark s i true)
   | .protocol _ | .choice | .joinStart => pure (s, s)
   | .scalar dst op => unchanged do fresh dst; op.inputs.forM read; pure (mark s dst true)
@@ -159,7 +159,7 @@ def Check.effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live ×
   | .move src dst => unchanged do
     need src; fresh dst
     let moved := mark s src false
-    if let some named := (slotAt d dst).origins then
+    if let some named := (slot dst).origins then
       let origins ← declaredLoan d named
       match origins with
       | .product a b => ScopedRecords.checkPair s[src]! a b
@@ -173,12 +173,12 @@ def Check.effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live ×
   | .inject dst _ fields => unchanged do
     fresh dst; fields.forM need
     let moved := fields.foldl (fun live i => mark live i false) s
-    let target := slotAt d dst
+    let target := slot dst
     let some root := target.exactRoot? | return mark moved dst true
     let parent ← slotIndex d root
     read parent
     for i in fields do
-      let ty := (slotAt d i).ty
+      let ty := (slot i).ty
       if (ty.scopeRoot? p.records).isSome then
         ScopedRecords.checkSource s[i]! parent
       else if ty.isLoan then
@@ -191,9 +191,9 @@ def Check.effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live ×
     need src; fields.forM fresh
     let mut opened := mark s src false
     for i in fields do
-      let f := slotAt d i
+      let f := slot i
       if f.ty.isLoan || (f.ty.scopeRoot? p.records).isSome then
-        let some root := (slotAt d src).exactRoot? | throw "a borrowed case needs an anchored variant"
+        let some root := (slot src).exactRoot? | throw "a borrowed case needs an anchored variant"
         let parent ← slotIndex d root
         ScopedRecords.checkSource s[src]! parent
         if (f.ty.scopeRoot? p.records).isSome then
@@ -203,22 +203,22 @@ def Check.effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live ×
     return opened
   | .openWindow dst src first size => unchanged do
     fresh dst; read src; word first; word size
-    if (slotAt d dst).ty == .mutbytes then available src
+    if (slot dst).ty == .mutbytes then available src
     pure (s.set! dst (← borrowState d s dst src))
   | .pack dst fields => unchanged do
-    let inplace := partition (slotAt d) dst fields
+    let inplace := partition (slot) dst fields
     if inplace then
-      unless s[dst]! matches .partitioned .. do newValue d s dst
+      unless s[dst]! matches .partitioned .. do newValue d slot s dst
       fields.forM read
     else
       fresh dst; fields.forM need
     let moved := fields.foldl (fun a i => mark a i false) (mark s dst false)
-    if let some named := (slotAt d dst).origins then
+    if let some named := (slot dst).origins then
       let origins ← declaredLoan d named
       let parent := origins.first
       read parent
       let restored := inplace && (s[dst]! matches .partitioned ..)
-      if !restored && (slotAt d dst).ty.scopeRoot? p.records == some .mutbytes && SlotState.hasLoan moved parent then
+      if !restored && (slot dst).ty.scopeRoot? p.records == some .mutbytes && SlotState.hasLoan moved parent then
         throw "mutable record position requires sole access to its descriptor"
       if let .product _ second := origins then
         read second
@@ -230,19 +230,19 @@ def Check.effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live ×
       pure (moved.set! dst (.borrowed parent))
     else pure (mark moved dst true)
   | .unpack src fields => unchanged do
-    let inplace := partition (slotAt d) src fields
+    let inplace := partition (slot) src fields
     if inplace then
-      read src; fields.forM (newValue d s)
+      read src; fields.forM (newValue d slot s)
     else
       need src; fields.forM fresh
     let mut state := mark s src false
     if inplace then
-      if let .named n _ := (slotAt d src).ty then
+      if let .named n _ := (slot src).ty then
         let r ← findRecord p n
         if r.isResource || r.isScoped then
           state := state.set! src (.partitioned ((List.range s.size).filter (s[src]!.retains ·)) r.isResource)
     let opened := fields.foldl (fun a i => mark a i true) state
-    if let some named := (slotAt d src).origins then
+    if let some named := (slot src).origins then
       let origins ← declaredLoan d named
       let parent := origins.first
       if let .product _ second := origins then
@@ -264,7 +264,7 @@ def Check.effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live ×
     pure (s.set! dst (.borrowed src))
   | .openSlice dst src start count => unchanged do
     fresh dst; read src; word start; word count
-    if (slotAt d dst).origins.isNone then
+    if (slot dst).origins.isNone then
       if let some first := ChildLoans.window? d src start count then
         return s.set! dst (.child src first)
     pure (s.set! dst (← borrowState d s dst src))
@@ -327,7 +327,7 @@ def Check.effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live ×
         let mut held := SlotState.loan origins
         let isPosition := (formal.ty.scopedRoots? p.records).isSome
         if isPosition then
-          let some actualRoots := (slotAt d actual).origins | throw "scoped actual must name its view"
+          let some actualRoots := (slot actual).origins | throw "scoped actual must name its view"
           let actualOrigins ← declaredLoan d actualRoots
           if actualOrigins != origins then
             throw (if origins matches .product .. then "paired position belongs to a different ordered pair of views"
@@ -348,6 +348,9 @@ def Check.effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live ×
         yes := mark yes actual (callee.liveOnExit true formal)
         no := mark no actual (callee.liveOnExit false formal)
     return (yes, no)
+
+def Check.effect (p : Program) (d : Proc) (s : Live) (op : Op) :=
+  transfer p d (slotAt d) (SlotState.hasLoan s) s op
 
 def Check.checkReturn (d : Proc) (s : Live) (ok : Bool) : Result Unit := do
   let mut i := 0

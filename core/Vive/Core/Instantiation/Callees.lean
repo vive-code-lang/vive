@@ -46,7 +46,7 @@ instance : LawfulBEq ProcInstance where
     have both : name = other ∧ types = args := by simpa using equal
     simp [both.1,both.2]
 
-instance : Hashable ProcInstance := ⟨fun inst => hash inst.name⟩
+instance : Hashable ProcInstance := ⟨fun inst => hash (inst.name,inst.types)⟩
 
 /-- For a plain procedure the existing instance is already the concrete target. -/
 def MethodTable.select (methods : MethodTable) (inst : ProcInstance) : Result ProcInstance := do

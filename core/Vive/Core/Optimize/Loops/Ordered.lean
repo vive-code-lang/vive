@@ -113,17 +113,17 @@ private def counted? (p : CheckedProc) (effects : EffectPlan) (r : Region) (f : 
   -- must execute that prologue once more before leaving the loop.
   guard (trip.postTest || trip.test == r.header)
   let slots := p.decl.slots.toArray
-  let occupied := p.occupied[r.header]?.getD 0
+  let occupied := p.occupiedAt r.header
   let available := fun (a : Arg) => match a with
     | .lit _ => true
-    | .reg i => occupied.testBit i
-  guard (occupied.testBit trip.counter && available trip.limit && f.guards.all fun g => occupied.testBit g.1)
+    | .reg i => occupied i
+  guard (occupied trip.counter && available trip.limit && f.guards.all fun g => occupied g.1)
   let observed := effects.region p r.members
   let views := (f.accesses.toList.map (·.view)).eraseDups.filter fun home =>
     let view := (slots[home]?).map (·.ty)
     (view == some .owner || view == some .span || view == some .bytes ||
       view == some .mutbytes || view == some (.slice .octet)) &&
-      occupied.testBit home && observed.stableExtent home
+      occupied home && observed.stableExtent home
   let spans := f.accesses.filter fun s => views.contains s.view && available s.base &&
     (p.code[s.pc]! matches .step (.load ..) .. | .step (.store ..) .. |
       .step (.byteLoad ..) .. | .step (.octetLoad ..) .. | .step (.byteStore ..) ..) &&

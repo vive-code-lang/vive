@@ -1,5 +1,9 @@
 # Compiler algorithms with linear working memory
 
+## Implementation on main
+
+The implementation and paired M5 measurements are recorded in the [compiler scaling study](../../benchmarks/results/2026-11-14-linear-compiler/README.md). The sections below retain the original mathematical design and its worst-case obligations.
+
 ## Mathematical model
 
 Let $n$ be the size of the authored input to one build. Count source bytes, explicit type and operand occurrences, control-flow and call edges, manifest entries, direct imports, and the public inputs of binary packages. A declaration with 200 fields counts 200 fields. A diamond counts its four direct edges. Let $o$ be the bytes of requested products, $s$ the number of distinct concrete instances actually used, and $x$ the number of entries in a *fully expanded* analysis or interface. These quantities are separate. For an edit, let $\Delta$ count changed inputs and affected consumers, including edges that must be revisited. Reading file metadata to discover edits is a separate cost.

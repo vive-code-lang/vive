@@ -3,6 +3,7 @@ import Vive.Source.Call
 import Vive.Core.ValueInputs
 import Vive.Core.Aliases
 import Vive.Core.Check.Operands
+import Vive.Core.Check.WindowSeparation
 import Vive.Core.SourceScope
 
 /-! Check call arguments and projected byte windows, then resolve the target procedure. -/
@@ -14,17 +15,35 @@ open Check
 def callArguments (indices : List Nat) (formals : List Slot) (bindings : List (String × Ty)) :=
   List.zipWith (fun i (formal : Slot) => (i, formal.ty.subst bindings)) indices formals
 
+private def multiplicities (indices : List Nat) : Std.HashMap Nat Nat :=
+  indices.foldr (fun i table => table.insert i (table.getD i 0 + 1)) {}
+
+private theorem multiplicities_count (indices : List Nat) (i : Nat) :
+    (multiplicities indices).getD i 0 = indices.count i := by
+  induction indices with
+  | nil => simp [multiplicities]
+  | cons a rest ih =>
+    change ((multiplicities rest).insert a ((multiplicities rest).getD a 0 + 1)).getD i 0 = _
+    by_cases same : a = i
+    · subst a; simp [Std.HashMap.getD_insert, ih]
+    · simp [Std.HashMap.getD_insert, same, ih]
+
 def checkCallArgs (d : Proc) (indices : List Nat) (args : List (Nat × Ty)) : Result Unit :=
-  args.forM fun (i, formal) => checkCallArg d indices i formal
+  let counts := multiplicities indices
+  args.forM fun (i,formal) =>
+    if formal.requiresUniqueActual && counts.getD i 0 > 1 then .error "duplicate slot in call"
+    else checkCallType d i formal
 
 /-- Every argument in a checked call satisfied the actual slot check. -/
 theorem checkCallArgs_member {d : Proc} {indices : List Nat} {args : List (Nat × Ty)}
     (ok : checkCallArgs d indices args = .ok ()) :
     ∀ a ∈ args, checkCallArg d indices a.1 a.2 = .ok () := by
+  simp only [checkCallArgs,multiplicities_count] at ok
+  change (args.forM fun (i,t) => checkCallArg d indices i t) = .ok () at ok
   induction args with
   | nil => simp
   | cons a rest ih =>
-    change (checkCallArg d indices a.1 a.2 >>= fun _ => checkCallArgs d indices rest) = .ok () at ok
+    change (checkCallArg d indices a.1 a.2 >>= fun _ => rest.forM fun (i,t) => checkCallArg d indices i t) = .ok () at ok
     cases h : checkCallArg d indices a.1 a.2 with
     | error e => rw [h] at ok; cases ok
     | ok u =>
@@ -50,16 +69,16 @@ private def WindowActual.spelling (d : Proc) (a : WindowActual) : String :=
   | none => name
   | some w => s!"{name}[{word w.start},{word w.count}]"
 
-private def duplicateMessage (d : Proc) : List WindowActual → String
-  | [] => "duplicate slot in call"
-  | a :: rest => match rest.find? (fun b => !a.compatible b) with
-    | some b => if a.formal.isByteView && b.formal.isByteView then
-        s!"duplicate slot in call: cannot prove {a.spelling d} and {b.spelling d} disjoint"
-      else "duplicate slot in call"
-    | none => duplicateMessage d rest
+private def duplicateMessage (d : Proc) (args : List WindowActual) : String :=
+  match WindowSeparation.firstConflict args with
+  | some (earlier,later) =>
+    if earlier.formal.isByteView && later.formal.isByteView then
+      s!"duplicate slot in call: cannot prove {earlier.spelling d} and {later.spelling d} disjoint"
+    else "duplicate slot in call"
+  | none => "duplicate slot in call"
 
 def checkWindowArgs (d : Proc) (args : List WindowActual) : Result Unit := do
-  unless args.Pairwise (fun a b => a.compatible b = true) do throw (duplicateMessage d args)
+  if (WindowSeparation.conflict args).isSome then throw (duplicateMessage d args)
   args.forM fun a => checkCallType d a.slot a.formal
 
 /-- A position that enters or leaves the call belongs to this exact descriptor. -/
@@ -83,9 +102,9 @@ theorem checked_position_unprojected {d : Proc} {ws : List CallWindow} {j : Nat}
 
 theorem checkWindowArgs_pairs {d : Proc} {args : List WindowActual}
     (ok : checkWindowArgs d args = .ok ()) : args.Pairwise (fun a b => a.compatible b = true) := by
-  by_cases h : args.Pairwise (fun a b => a.compatible b = true)
-  · exact h
-  · simp [checkWindowArgs, h, bind, Except.bind] at ok
+  cases h : WindowSeparation.conflict args with
+  | none => exact WindowSeparation.separated h
+  | some clash => simp [checkWindowArgs,h,bind,Except.bind] at ok
 
 /-- An owning or reference actual stays unique even in a windowed call. -/
 theorem checkWindowArgs_distinct {d : Proc} {args : List WindowActual} {a b : WindowActual}

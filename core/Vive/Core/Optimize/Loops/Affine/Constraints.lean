@@ -8,7 +8,7 @@ namespace Vive.Core.Loops.Affine
 structure Inequality where
   constant : Int
   coefficients : List Int
-  deriving BEq, Repr, Inhabited
+  deriving BEq, Hashable, Repr, Inhabited
 
 namespace Inequality
 
@@ -159,24 +159,52 @@ private def contradiction (rows : List (Derived s)) : Option (PLift (Empty s)) :
         return ⟨⟨fun x h => r.row.impossible zeros negative x (r.valid x h)⟩⟩
   none
 
-/-- Eliminate only the projected variables. Every generated inequality carries
-    its derivation from the input. Exceeding the pair budget yields unknown. -/
-def proveEmpty (s : System) (variables : Nat) (budget := 160) : Except Refusal (PLift (Empty s)) := do
-  let mut rows := s.attach.map fun ⟨r,h⟩ => (⟨r,fun _ feasible => feasible r h⟩ : Derived s).tighten
+/-- Equal left-hand sides constrain the same integer. Retain the strongest
+    row and its original derivation. -/
+private def strongest (rows : List (Derived s)) : List (Derived s) := Id.run do
+  let mut kept : Std.HashMap (List Int) (Derived s) := {}
+  for r in rows do
+    if (kept[r.row.coefficients]?).all (r.row.constant < ·.row.constant) then
+      kept := kept.insert r.row.coefficients r
+  return kept.toList.map Prod.snd
+
+private def search (s : System) (variables budget : Nat) (sparse : Bool) : Except Refusal (PLift (Empty s)) := do
+  let seed := s.attach.map fun ⟨r,h⟩ => (⟨r,fun _ feasible => feasible r h⟩ : Derived s).tighten
+  let mut rows := if sparse then strongest seed else seed
+  let mut order := List.range variables
   let mut remaining := budget
-  for v in [:variables] do
+  for _ in [:variables] do
     if let some proof := contradiction rows then return proof
+    let cost := fun v =>
+      let counts := rows.foldl (fun (ns : Nat × Nat) r =>
+        let a := r.row.coefficient v
+        (ns.1 + (if a > 0 then 1 else 0), ns.2 + (if a < 0 then 1 else 0))) (0,0)
+      counts.1 * counts.2
+    let v := if sparse then order.tail.foldl (fun best v => if cost v < cost best then v else best) order.head! else order.head!
+    order := order.erase v
     let positive := rows.filter fun r => 0 < r.row.coefficient v
     let negative := rows.filter fun r => r.row.coefficient v < 0
     let pairs := positive.length * negative.length
     if remaining < pairs then throw (.budget "elimination" (budget-remaining+pairs) budget)
     remaining := remaining-pairs
     let mut next := rows.filter fun r => r.row.coefficient v == 0
+    let mut present := Std.HashSet.ofList (next.map (·.row))
     for p in positive do
       for n in negative do
         let r := (eliminate s v p n).tighten
-        unless next.any (·.row == r.row) do next := r :: next
-    rows := next
+        unless present.contains r.row do
+          present := present.insert r.row
+          next := r :: next
+    rows := if sparse then strongest next else next
   (contradiction rows).elim (throw .dependence) pure
+
+/-- Integer tightening participates in both searches. The source-order proof
+    has its own allowance and supplies the diagnostic for unresolved pairs. -/
+def proveEmpty (s : System) (variables : Nat) (budget := 160) : Except Refusal (PLift (Empty s)) :=
+  match search s variables budget false with
+  | .ok proof => .ok proof
+  | .error reason => match search s variables budget true with
+    | .ok proof => .ok proof
+    | .error _ => .error reason
 
 end Vive.Core.Loops.Affine

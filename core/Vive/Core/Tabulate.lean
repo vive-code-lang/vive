@@ -11,7 +11,7 @@ open Reference Reference.Machine
 
 /-- Materialize a checked unary initializer by executing its ordinary body for
     each index. Private initializers use their in-place word, not the host ABI. -/
-def tabulateWords (p : Checked) (name : String) (count bits : Nat) : Result (Array UInt64) := do
+def tabulateRow (p : Checked) (name : String) (count bits : Nat) : Result (Nat → Result UInt64) := do
   let root ← findProc p name
   let spec := root.decl.tabulate
   let source := ((spec.map (·.sourceName)).filter (!·.isEmpty)).getD name
@@ -23,8 +23,7 @@ def tabulateWords (p : Checked) (name : String) (count bits : Nat) : Result (Arr
   let proc ← findProc p name
   let start := frame proc #[none]
   let limit := 2 ^ min bits 64
-  let mut values := Array.emptyWithCapacity count
-  for i in [:count] do
+  return fun i => do
     let result : Result UInt64 := do
       let f := { start with slots := start.slots.set! 0 (some (.word i.toUInt64)) }
       let (stop, _) ← exec p {} 100000 f [] {}
@@ -35,7 +34,12 @@ def tabulateWords (p : Checked) (name : String) (count bits : Nat) : Result (Arr
     let value ← result.mapError fun message => s!"{context}[{i}]: {message}"
     if value.toNat ≥ limit then
       throw s!"{context}[{i}]: value {value} does not fit in u{bits}"
-    values := values.push value
+    return value
+
+def tabulateWords (p : Checked) (name : String) (count bits : Nat) : Result (Array UInt64) := do
+  let row ← tabulateRow p name count bits
+  let mut values := Array.emptyWithCapacity count
+  for i in [:count] do values := values.push (← row i)
   return values
 
 /-- One source batch retains these lazy values across its independently specialized roots. -/

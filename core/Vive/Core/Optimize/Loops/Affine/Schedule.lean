@@ -161,16 +161,45 @@ theorem Region.problem_for (r : Region) (kind : Kind) (changed : (kind == .strip
   simp only [pairs,List.mem_flatMap,List.mem_filterMap]
   exact ⟨a,left,b,right,by simp [same,write]⟩
 
-private def certifyProblems : (qs : List System) → Except Refusal (PLift (∀ q ∈ qs, Empty q))
-  | [] => pure ⟨by simp⟩
-  | q :: qs => do
-    let proof ← proveEmpty q 10
-    let tail ← certifyProblems qs
+/-- Discharge one system at a time. The conjunction is proof-erased, so
+    constructing a schedule never retains all pairwise conflict systems. -/
+private def certifyEach {P : α → Prop} (xs : List α)
+    (check : (x : α) → Except Refusal (PLift (P x))) : Except Refusal (PLift (∀ x ∈ xs, P x)) := do
+  match xs with
+  | [] => return ⟨by simp⟩
+  | x :: rest =>
+    let first ← check x
+    let tail ← certifyEach rest check
     return ⟨by
-      intro x member
-      cases List.mem_cons.mp member with
-      | inl h => subst x; exact proof.down
-      | inr h => exact tail.down x h⟩
+      intro y mem
+      rcases List.mem_cons.mp mem with same | later
+      · exact same ▸ first.down
+      · exact tail.down y later⟩
+
+private def certifyProblems (r : Region) (kind : Kind) :
+    Except Refusal (PLift (∀ q ∈ r.problems kind, Empty q)) := do
+  if strip : kind == .strip then return ⟨by simp [Region.problems,strip]⟩
+  else
+    let left := r.stages[0]!.accesses
+    let right := if kind == .fusion then r.stages[1]!.accesses else left
+    let proofs ← certifyEach left.toList (P := fun a => ∀ b ∈ right.toList,
+      (a.view == b.view && (a.write || b.write)) = true → Empty (conflictSystem kind r.caps a b)) fun a =>
+      certifyEach right.toList fun b => do
+        if h : a.view == b.view && (a.write || b.write) then
+          let proof ← proveEmpty (conflictSystem kind r.caps a b) 10
+          return ⟨fun _ => proof.down⟩
+        else return ⟨fun hit => False.elim (h hit)⟩
+    return ⟨by
+      intro q member
+      rw [Region.problems,if_neg strip] at member
+      obtain ⟨pair,inPairs,rfl⟩ := List.mem_map.mp member
+      obtain ⟨x,l,sub⟩ := List.mem_flatMap.mp inPairs
+      obtain ⟨y,rr,valid⟩ := List.mem_filterMap.mp sub
+      split at valid
+      · rename_i yes
+        cases valid
+        exact proofs.down x l y rr yes
+      · cases valid⟩
 
 structure Plan (p : CheckedProc) extends Region where
   private mk ::
@@ -226,7 +255,7 @@ def Plan.certify (p : CheckedProc) (r : Region) (kind : Kind) (blockSize : Nat) 
     a.address.row < UInt64.size && a.address.column < UInt64.size &&
     a.address.offset + a.width < UInt64.size) do throw .geometry
   if h : 0 < blockSize then
-    let proof ← certifyProblems (r.problems kind)
+    let proof ← certifyProblems r kind
     return ⟨r,kind,blockSize,h,proof.down⟩
   throw .geometry
 

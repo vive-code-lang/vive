@@ -1,0 +1,33 @@
+# evidence-2026-11-05/compiler-linear-20261114.tar.gz
+/LICENSE
+/NOTICE
+/batch-export-samples.json
+/borrow-index.lean
+/cold-export-samples.json
+/conditions.json
+/coverage.py
+/dense-clock.py
+/dense-join-samples.json
+/domtest.lean
+/helper-edits.json
+/loan-oracle.lean
+/measure.py
+/native-packages.py
+/native-samples.json
+/native-suite.py
+/optimization-coverage.json
+/overlap-source.py
+/package-native-samples.json
+/package-samples.json
+/pairs.py
+/product-identity.json
+/relational-join.py
+/repeat-samples.json
+/reproduce.md
+/roots-memory.py
+/source-root-samples.json
+/stage-samples.json
+/tables.py
+/verify-final.py
+/windows.lean
+# end

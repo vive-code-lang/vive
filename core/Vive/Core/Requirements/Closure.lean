@@ -44,12 +44,12 @@ theorem solve_exact {g : Graph} (ok : g.solve p = .ok table) :
     ∃ facts, table = Table.ofFacts facts ∧
       ∀ f, f ∈ facts ↔ Analysis.Reachable.Reach g.roots (g.consequences p) f := by
   obtain ⟨facts,walk,returned⟩ := Result.bind_ok ok
-  exact ⟨facts,(Except.ok.inj returned).symm,(Analysis.Reachable.reachableFromRoots_exact walk).2.1⟩
+  exact ⟨facts,(Except.ok.inj returned).symm,(Analysis.Reachable.reachableFromRoots_exact (Analysis.Reachable.result_of_scan (g.facts_scan p walk))).2.1⟩
 
 theorem solved (ok : (Graph.ofBodies bodies).solve p = .ok table) :
     ∃ facts, Closed p bodies facts := by
   obtain ⟨facts,walk,_⟩ := Result.bind_ok ok
-  have complete := Analysis.Reachable.reachableFromRoots_exact walk
+  have complete := Analysis.Reachable.reachableFromRoots_exact (Analysis.Reachable.result_of_scan ((Graph.ofBodies bodies).facts_scan p walk))
   refine ⟨facts,⟨?_,?_⟩⟩
   · intro b member f seed
     exact (complete.2.1 f).2 (.root (List.mem_flatMap.mpr ⟨b,member,seed⟩))

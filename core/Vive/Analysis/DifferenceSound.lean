@@ -38,6 +38,22 @@ theorem bound_sound (zero : v .zero = 0) (valid : Valid v f)
       have := explicit_sound valid hk
       omega
 
+theorem covered_valid (zero : v .zero = 0) (valid : Valid v incoming)
+    (covered : stored.coveredBy incoming = true) : Valid v stored := by
+  obtain ⟨gaps,defs⟩ := Bool.and_eq_true_iff.mp covered
+  constructor
+  · intro g mem
+    have bound := List.all_eq_true.mp gaps g mem
+    cases h : incoming.bound g.low g.high with
+    | none => simp [h] at bound
+    | some n =>
+      have fit : g.width ≤ n := by simpa [h] using bound
+      have higher := bound_sound zero valid h
+      dsimp [Gap.Holds]
+      omega
+  · intro d member
+    exact valid.definitions _ (List.contains_iff_mem.mp (List.all_eq_true.mp defs d member))
+
 theorem meet_right (zero : v .zero = 0) (valid : Valid v b) : Valid v (meet a b) := by
   constructor
   · intro g hg

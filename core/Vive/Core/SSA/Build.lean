@@ -71,6 +71,7 @@ private structure CFG where
   fixedInputs : Array Bool
   effects : Array SiteEffects
   predecessors : Array (List Edge)
+  sharedIncoming : Array Edge
   heads : Array Nat
   writes : Array (Array (Nat × Definition))
 
@@ -92,7 +93,18 @@ private def CFG.index (entry : Array Bool) (code : Array Core.Instr) (effects : 
   for e in effects do
     for (i,_) in e.success do fixed := fixed.set! i false
     for (i,_) in e.refusal do fixed := fixed.set! i false
-  return ⟨entry,fixed,effects,preds,heads,writes⟩
+  -- Collapse maximal single-predecessor paths that contain no write on
+  -- either edge. A writable site stops the shortcut for every home.
+  let mut incoming := Array.replicate code.size Edge.entry
+  for h : pc in [:code.size] do
+    let [edge] := preds[pc]! | continue
+    let earlier := match edge with
+      | .from prev _ =>
+        if prev < pc && effects[prev]!.success.isEmpty && effects[prev]!.refusal.isEmpty &&
+            (preds[prev]! matches [_]) then incoming[prev]! else edge
+      | .entry => edge
+    incoming := incoming.set! pc earlier
+  return ⟨entry,fixed,effects,preds,incoming,heads,writes⟩
 
 /-- Find the last write before a use, within its own basic block. -/
 private def CFG.localWrite? (cfg : CFG) (head pc slot : Nat) : Option (Nat × Definition) := Id.run do
@@ -110,6 +122,7 @@ private structure Renaming (s : Type) where
   cfg : CFG
   values : ST.Ref s Values
   parameters : ST.Ref s (Array Parameter)
+  edges : Array (List Edge × Nat)
 
 /-- Memoize demanded bindings in place. Install a join's provisional name
     before following its backedges. Single predecessors forward directly. -/
@@ -117,12 +130,29 @@ private partial def Renaming.read (r : Renaming s) (pc slot : Nat) : ST s Value 
   if r.cfg.fixedInputs[slot]! then return .input slot
   if let some v := (← r.values.get)[pc]![slot]? then return v
   let head := r.cfg.heads[pc]!
-  let fromEdge : Edge → ST s Value
-    | .entry => pure (if r.cfg.entry[slot]! then .input slot else .vacant)
-    | .from prev exit => match r.cfg.effects[prev]!.definition exit slot with
-      | some (.value v) => pure v
-      | some (.copy src) => Renaming.read r prev src
-      | none => Renaming.read r prev slot
+  let fromEdge : Edge → ST s Value := fun first => do
+    let mut edge := first
+    repeat
+      match edge with
+      | .entry => return if r.cfg.entry[slot]! then .input slot else .vacant
+      | .from prev exit =>
+        match r.cfg.effects[prev]!.definition exit slot with
+        | some (.value v) => return v
+        | some (.copy src) => return ← Renaming.read r prev src
+        | none =>
+          -- An incoming operand can cross many unchanged edges. Only joins
+          -- and actual IR uses need a binding in the persistent SSA table.
+          let head := r.cfg.heads[prev]!
+          if let some v := (← r.values.get)[prev]![slot]? then return v
+          if head != prev then
+            match r.cfg.localWrite? head prev slot with
+            | some (_, .value v) => return v
+            | some (atPC, .copy src) => return ← Renaming.read r atPC src
+            | none => pure ()
+          match r.cfg.predecessors[head]! with
+          | [_] => edge := r.cfg.sharedIncoming[head]!
+          | _ => return ← Renaming.read r head slot
+    return .vacant
   let v ← if head != pc then
     match r.cfg.localWrite? head pc slot with
     | some (_, .value v) => pure v
@@ -136,7 +166,8 @@ private partial def Renaming.read (r : Renaming s) (pc slot : Nat) : ST s Value 
       r.values.modify (·.record pc slot key)
       let incoming ← edges.foldlM (init := []) fun rows edge => do
         return (edge, ← fromEdge edge) :: rows
-      r.parameters.modify (·.push ⟨key,incoming⟩)
+      let (ordered,arity) := r.edges[pc]!
+      r.parameters.modify (·.push (Parameter.pack key ordered arity incoming))
       pure ((key.commonIncoming? (incoming.map Prod.snd)).getD key)
   r.values.modify (·.record pc slot v)
   return v
@@ -170,7 +201,7 @@ def build (d : Proc) (code : Array Core.Instr) (calls : Signatures := {})
     for (dst,exit) in successors ins do preds := preds.modify dst (.from pc exit :: ·)
   preds := preds.modify 0 (.entry :: ·)
   let cfg := CFG.index (slots.map (·.live)) code effects preds
-  let names : Renaming s := ⟨cfg, ← ST.mkRef (Array.replicate code.size {}), ← ST.mkRef #[]⟩
+  let names : Renaming s := ⟨cfg, ← ST.mkRef (Array.replicate code.size {}), ← ST.mkRef #[],preds.map (fun es => (es.reverse, es.length))⟩
   -- Only copies and block parameters can acquire a different storage home.
   -- Remember those uses in source order while their definitions are in hand.
   let mut homeUses := #[]
@@ -192,7 +223,7 @@ def build (d : Proc) (code : Array Core.Instr) (calls : Signatures := {})
   let values := if aliases.isEmpty then raw else raw.map fun row => row.map fun _ v => norm v
   let params := if aliases.isEmpty then allParams else allParams.filterMap fun p =>
     if aliases.contains p.value then none
-    else some {p with incoming := p.incoming.map fun (e,v) => (e,norm v)}
+    else some (p.rename norm)
   let sites := code.mapIdx fun pc ins => Id.run do
     let row := values[pc]!
     let lookup := valueIn cfg.fixedInputs row

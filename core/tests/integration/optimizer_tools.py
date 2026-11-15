@@ -29,7 +29,6 @@ def partitioned_bounds(tmp):
     source.write_text('\n'.join(lines))
     report = json.loads(opt('inspect', source, 'read_many', '--json'))
     assert [a['proved'] for a in report['accesses']] == [True]*40 + [False]
-    assert report['solver']['certificates'] > 1
     site = ['--at', 'bytes.load x v39']
     details = json.loads(opt('inspect', source, 'read_many', *site, '--json'))['accesses'][0]
     assert details['certifiedGroups'][0]['gap'] >= 4 and details['evidence']

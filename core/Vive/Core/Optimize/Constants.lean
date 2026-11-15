@@ -20,21 +20,20 @@ private def meet (a b : Facts) : Facts :=
 private structure Context where
   graph : SSA.Graph
   aliases : SSA.Substitution
-  arguments : Std.HashMap SSA.Edge (List (SSA.Value × SSA.Value))
 
 private def Context.make (g : SSA.Graph) (inputs : InputPlan) : Context := Id.run do
   let aliases := if inputs.isEmpty then {} else g.retainedValues (inputs.getD · [])
-  if aliases.isEmpty then return ⟨g,aliases,g.arguments⟩
-  let arguments := g.arguments.map fun _ moves => moves.filterMap fun (dst,src) =>
-    if aliases.contains dst then none else some (dst,aliases.resolve src)
-  return ⟨g,aliases,arguments⟩
+  return ⟨g,aliases⟩
 
 private def Context.valueAt? (c : Context) (pc i : Nat) :=
   let v := c.graph.valueAt? pc i
   if c.aliases.isEmpty then v else v.map c.aliases.resolve
 
 private def Context.enter (c : Context) (edge : SSA.Edge) (f : Facts) :=
-  if c.arguments.isEmpty then f else SSA.assignArguments f (c.arguments.getD edge [])
+  if c.graph.parameters.isEmpty then f else
+    let moves := c.graph.edgeArguments edge
+    SSA.assignArguments f (if c.aliases.isEmpty then moves else moves.filterMap fun (dst,src) =>
+      if c.aliases.contains dst then none else some (dst,c.aliases.resolve src))
 
 private def read (c : Context) (pc : Nat) (facts : Facts) (a : Arg) : Arg :=
   match a with

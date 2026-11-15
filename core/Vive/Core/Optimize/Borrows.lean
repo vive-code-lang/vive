@@ -106,7 +106,7 @@ private def liveAddresses (p : CheckedProc) (body : Array Instr) (refs : Array B
   let mut parents : Std.HashMap SSA.Value (List SSA.Value) := {}
   for param in p.graph.parameters do
     if param.value.home?.any (fun i => refs[i]!) then
-      parents := parents.insert param.value (param.incoming.map Prod.snd)
+      parents := parents.insert param.value param.inputs
   for h : pc in [:body.size] do
     match body[pc] with
     | .step (.borrow dst src _) .. =>

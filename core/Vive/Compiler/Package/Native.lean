@@ -88,6 +88,12 @@ private def objectRoots (byName : Std.HashMap String CheckedProc) (workers : Lis
   return workers.filter fun n =>
     !byName[n]!.decl.isPrivate || required.contains n || callers[n]?.join.isNone
 
+private def recordsFor (program : Checked) (roots : List Ty) : Result (List Record) := do
+  let types ← Native.reachableTypes program roots
+  let required := Std.HashSet.ofList ((types.filterMap fun | .named n _ => some n | _ => none) ++
+    (HostView.schema program.records types).map (·.name))
+  return program.records.filter (required.contains ·.name)
+
 def plan (program : Checked) (exports : List Export) (trusted : List String)
     (summaries : Std.HashMap String CallSummary := {}) (optimize := true)
     (objects : Std.HashMap String (List String) := {}) (archiveWorkers : Std.HashSet String := {}) :
@@ -97,13 +103,14 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
   checkNativeOrigins g trusted
   let links := Std.HashMap.ofList (named.map fun (i,n) => (n,i))
   let providers ← selectedProviders program named
+  let originalBodies := program.proceduresByName
   let mut names := {}
   let mut workers := []
   let mut published := []
   for q in g.procs do
     if !named.isEmpty && !links.contains q.decl.name then continue
     let inst := links[q.decl.name]?.getD ⟨q.decl.name,[]⟩
-    if let some original := program.findProc? inst.name then
+    if let some original := originalBodies[inst.name]? then
       let n := workerSymbol program.records original inst (if inst.types.isEmpty then [] else (providers.getD q.decl.name []).mergeSort)
       names := names.insert q.decl.name n
       if q.decl.nativeLeaf.isNone then
@@ -152,26 +159,28 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
         if let some (.linked w) := localBody.decl.nativeLeaf then
           facts := (n,(summaries[w.symbol]?).getD (CallSummary.unknown q.decl.args.length)) :: facts
         pending := dependencies localBody ++ pending
-    let records := ← Native.reachableTypes g (body.toList.flatMap fun q => q.decl.slots.map (·.ty))
-    let recordNames := records.filterMap fun | .named n _ => some n | _ => none
-    let hosts := HostView.schema g.records records
+    let records ← recordsFor g (body.toList.flatMap fun q => q.decl.slots.map (·.ty))
     let locals := g.residentEdits.filter (seen.contains ·.1)
     recipes := {
       symbol := member, roots := [(member,member)], host := false, optimize, runtime := (env.getD member 0) &&& 9 != 0,
-      bodies := body.toList.map Body.pack, records := g.records.filter (fun r => recordNames.contains r.name || hosts.any (·.name == r.name)),
+      bodies := body.toList.map Body.pack, records,
       residents := locals, effects := facts, imports := used.eraseDups : Recipe} :: recipes
+  let mut symbols := Std.HashSet.ofList (recipes.map (·.symbol))
   for entry in exports do
     unless entry.host do continue
     let root := exportRoot entry
     let q := byName[root]!
     let reachable ← g.reachableInstances root
     Capabilities.checkCallable {g with procs := reachable.map fun i => byName[i.name]!}
+    let wrapper := opaqueBody q (abi root)
+    let records ← recordsFor g (wrapper.decl.slots.map (·.ty))
     let host := {
       symbol := entry.symbol, roots := [(root,entry.symbol)], host := true, optimize
       runtime := (env.getD root 0) &&& 9 != 0 || q.decl.args.head?.any (·.ty == .owner)
-      bodies := [Body.pack (opaqueBody q (abi root))], records := g.records
+      bodies := [Body.pack wrapper], records
       effects := [(root,effects.summary root)], residents := [], imports := [] : Recipe}
-    if recipes.any (·.symbol == host.symbol) then throw s!"duplicate export symbol '{host.symbol}'"
+    if symbols.contains host.symbol then throw s!"duplicate export symbol '{host.symbol}'"
+    symbols := symbols.insert host.symbol
     recipes := host :: recipes
   let reads := if named.isEmpty then (names.toList.map Prod.fst) else (named.map (·.1.name)).eraseDups
   return (recipes,reads)

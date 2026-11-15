@@ -67,7 +67,7 @@ private def Body.prepare (p : CheckedProc) (retained : InputPlan) (wordCalls : W
   let hasAliases := !calls.isEmpty && !retained.isEmpty
   let aliases := Thunk.mk fun _ => if hasAliases then p.graph.retainedValues (retained.getD · []) else {}
   let params := Thunk.mk fun _ => p.graph.parameters.foldl (init := {}) fun ps param =>
-    ps.insert param.value (param.incoming.map Prod.snd)
+    ps.insert param.value param.inputs
   return { aliases, parameters := params, wordCalls, calls }
 
 /-- Different incoming constants may meet on a branch whose direction is

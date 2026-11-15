@@ -42,7 +42,7 @@ private def swapLoop (n : UInt64) : List UInt64 := Id.run do
     step 4 (.bin .sub 2 (.reg 2) (.lit 1)),.jump 0,.ret true]
   let g := SSA.build decl code
   let enter := fun (edge : SSA.Edge) (env : Env) =>
-    (g.arguments.getD edge []).foldl (init := env) fun out (dst,src) => out.insert dst (value env src)
+    (g.edgeArguments edge).foldl (init := env) fun out (dst,src) => out.insert dst (value env src)
   let mut env := enter .entry (({} : Env).insert (.input 0) 11 |>.insert (.input 1) 22 |>.insert (.input 2) n)
   let mut pc := 0
   for _ in [:6*n.toNat+2] do

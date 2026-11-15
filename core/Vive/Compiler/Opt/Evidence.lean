@@ -20,7 +20,7 @@ private def relation (p : CheckedProc) (e : Gap) :=
 def evidence (p : CheckedProc) (plan : GapPlan.Plan p) (q : GapPlan.Demand) : List Json × List Json := Id.run do
   let mut result := #[]
   let mut groups := #[]
-  for cert in plan.certificates do
+  for cert in plan.certificatesFor q.high q.low do
     unless cert.basis.tracks q.high && cert.basis.tracks q.low do continue
     let graph := cert.basis.project p
     let mut incoming := Array.replicate graph.size []
@@ -28,9 +28,9 @@ def evidence (p : CheckedProc) (plan : GapPlan.Plan p) (q : GapPlan.Demand) : Li
       for (dst,t) in graph[src] do incoming := incoming.modify dst ((src,t) :: ·)
     let low := GapPlan.atNames (cert.basis.atPC q.pc) q.low
     let high := GapPlan.atNames (cert.basis.atPC q.pc) q.high
-    let atUse := cert.table[q.pc]?.join.getD {}
+    let atUse := (cert.states.atPC q.pc).getD {}
     let incomingBounds := incoming[q.pc]!.filterMap fun (src,t) => do
-      let before ← cert.table[src]?.join
+      let before ← (cert.states.atPC src)
       return Json.mkObj [("from",toJson src),("gap",toJson ((t.apply before).bound low high))]
     groups := groups.push (Json.mkObj [("words",toJson cert.basis.words.size),
       ("extents",toJson cert.basis.extents.size),("gap",toJson (atUse.bound low high)),
@@ -48,9 +48,9 @@ def evidence (p : CheckedProc) (plan : GapPlan.Plan p) (q : GapPlan.Demand) : Li
         if visited.contains item then continue
         visited := visited.insert item
         let current := {goal with low := lo, high := hi}
-        let joined := cert.table[pc]?.join
+        let joined := (cert.states.atPC pc)
         for (src,t) in incoming[pc]! do
-          let some before := cert.table[src]?.join | continue
+          let some before := (cert.states.atPC src) | continue
           let after := t.apply before
           let previous := {goal with low := t.source lo, high := t.source hi}
           let edge := match p.code[src]! with

@@ -28,6 +28,8 @@ private structure Site where
 private structure Group where
   arguments : Arguments
   sites : List Site
+  lastSite : Nat
+  count : Nat
 
 private structure Variant where
   group : Group
@@ -50,7 +52,8 @@ private def formals (p q : CheckedProc) (pc : Nat) (actuals : List Nat) : Argume
 private def groups (g : Checked) (root : String) : Std.HashMap String (List Group) := Id.run do
   let byName := g.proceduresByName
   let parallel := Std.HashSet.ofList ((g.procs.filter Parallel.hasGate).map (·.decl.name))
-  let mut index : Std.HashMap String (List Group) := {}
+  let mut index : Std.HashMap (String × Arguments) Group := {}
+  let mut serial := 0
   for p in g.procs do
     -- Both dispatch outcomes must keep the same right-hand worker. Its
     -- ordinary callers can still select their own specialized workers.
@@ -65,11 +68,14 @@ private def groups (g : Checked) (root : String) : Std.HashMap String (List Grou
       let ordinary := arms.any (!·.contains pc)
       let args := if ordinary && types.isEmpty && windows.isEmpty then formals p q pc args else []
       let site := Site.mk p.decl.name pc
-      let entries := index.getD name []
-      let seen := entries.find? (·.arguments == args)
-      let group := {arguments := args,sites := site :: (seen.map (·.sites)).getD [] : Group}
-      index := index.insert name (group :: entries.filter (·.arguments != args))
-  return index
+      let key := (name,args)
+      let old := index[key]?
+      let group : Group := ⟨args,site :: (old.map (·.sites)).getD [],serial,(old.map (·.count)).getD 0 + 1⟩
+      index := index.insert key group
+      serial := serial+1
+  let mut grouped : Std.HashMap String (Array Group) := {}
+  for ((name,_),g) in index.toList do grouped := grouped.alter name fun gs => some ((gs.getD #[]).push g)
+  return grouped.map fun _ gs => (gs.qsort (fun a b => a.lastSite > b.lastSite)).toList
 
 private def residual? (q : CheckedProc) (inputs : InputPlan) (group : Group) (original : Nat) : Option Variant := do
   guard (!group.arguments.isEmpty)
@@ -106,11 +112,11 @@ def prepare (g : Checked) (root : String) (inputs : InputPlan) : Plan := Id.run 
       work := work - q.code.size
       if let some v := residual? q inputs group original then variants := variants.push v
     let ranked := variants.qsort fun a b =>
-      let gain := fun (v : Variant) => v.group.sites.length*(original-v.residual)
+      let gain := fun (v : Variant) => v.group.count*(original-v.residual)
       gain a * b.residual > gain b * a.residual
     let mut budget := original
     for v in ranked do
-      let count := v.group.sites.length
+      let count := v.group.count
       let shared := entries.length == 1
       -- An additional specialized body consumes its full residual.
       let charge := if shared then 0 else v.residual

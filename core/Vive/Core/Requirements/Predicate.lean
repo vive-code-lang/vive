@@ -6,7 +6,7 @@ namespace Vive.Core.Requirements
 
 inductive Property where
   | dispose | mobile | sharedElement | key | order | duplicate | forget
-  deriving BEq, DecidableEq, Inhabited, Repr
+  deriving BEq, DecidableEq, Inhabited, Repr, Hashable
 
 /-- Appending fills vacancies. Overwriting an initialized range also forgets
     its previous elements, even if the source and destination overlap. -/
@@ -92,7 +92,7 @@ private instance : DecidableEq Ty := fun a b => decidable_of_iff (a == b) (by si
 structure Application where
   name : String
   types : List Ty
-  deriving DecidableEq, Inhabited, Repr
+  deriving DecidableEq, Inhabited, Repr, Hashable
 
 def Application.subst (a : Application) (bindings : List (String × Ty)) : Application :=
   {a with types := a.types.map (·.subst bindings)}
@@ -101,7 +101,7 @@ inductive Predicate where
   | property (kind : Property) (type : Ty)
   | binding (method : String) (types : List Ty)
   | disposeOnFault (call : Application) (type : Ty)
-  deriving DecidableEq, Inhabited, Repr
+  deriving DecidableEq, Inhabited, Repr, Hashable
 
 /-- A mandatory resident keeps the fault condition itself. A structurally
     disposable resident needs the condition only on its disposable parameters. -/

@@ -17,22 +17,27 @@ def keyOperand? : Instr → Option (Keys.Kind × Nat)
   | .step (.relateRefs relation _ key _) .. => some (.ofRef relation, key)
   | _ => none
 
-def sourceGraph? (p : Checked) (all : List ProcInstance) : Result (Option Checked) := do
+def reusableBody (p : Checked) (proc : CheckedProc) : Bool :=
+  let d := proc.decl
+  d.params.isEmpty && d.byteMap.isNone && d.tabulate.isNone && d.valueInputs.isEmpty &&
+    !proc.code.any fun ins => (keyOperand? ins).isSome || match ins with
+      | .step (.call n ..) .. => (p.methods.lookup n).isSome
+      | _ => false
+
+def sourceGraphWith (p : Checked) (find : String → Result CheckedProc)
+    (reuse : CheckedProc → Bool) (all : List ProcInstance) : Result (Option Checked) := do
   let mut reversed := []
   for inst in all do
     if !inst.types.isEmpty then return none
-    let proc ← p.procedure inst.name
-    let d := proc.decl
-    if !p.methods.isEmpty && proc.code.any (fun
-        | .step (.call name ..) .. => (p.methods.lookup name).isSome
-        | _ => false) then return none
-    if !d.params.isEmpty || d.byteMap.isSome || d.tabulate.isSome ||
-        !d.valueInputs.isEmpty || proc.code.any (fun ins => (keyOperand? ins).isSome) then
-      return none
+    let proc ← find inst.name
+    unless reuse proc do return none
     reversed := proc :: reversed
   let procs := reversed.reverse
   for proc in procs do
     unless ← proc.allReachable do return none
   return some {p with procs}
+
+def sourceGraph? (p : Checked) := sourceGraphWith p p.procedure (reusableBody p)
+
 
 end Vive.Core.KeyLower

@@ -29,32 +29,62 @@ def prune (summaries : Summaries) (plan : Plan) : Plan :=
   let entries := index plan
   summaries.map fun (name,rows) => (name,accepted (fun k i => (entries[k]?).any (·.contains i)) rows)
 
-private def settle (summaries : Summaries) : Nat → Plan → Plan
-  | 0, _ => []
-  | fuel + 1, plan =>
-    let next := prune summaries plan
-    if next == plan then plan else settle summaries fuel next
+/-- Each rule survives until one of its forwarded requirements is absent.
+    A position with several rules stays available while any rule survives. -/
+private def supported (summaries : Summaries) : Plan := Id.run do
+  let mut counts : Std.HashMap Edge Nat := {}
+  let mut dependents : Std.HashMap Edge (List Nat) := {}
+  let mut rules : Array (Edge × List Edge) := #[]
+  for (name,rows) in summaries do
+    for (i,needs) in rows do
+      let key := (name,i)
+      counts := counts.alter key fun n => some (n.getD 0 + 1)
+      for need in needs do dependents := dependents.alter need fun ds => some (rules.size :: ds.getD [])
+      rules := rules.push (key,needs)
+  if rules.isEmpty then return []
+  let mut keep := Array.replicate rules.size true
+  let mut pending := dependents.toList.filterMap fun (key,_) => if counts.contains key then none else some key
+  while true do
+    let need :: rest := pending | break
+    pending := rest
+    for r in dependents.getD need [] do
+      if keep[r]! then
+        keep := keep.set! r false
+        let k := rules[r]!.1
+        let left := counts[k]!-1
+        counts := counts.insert k left
+        if left == 0 then pending := k :: pending
+  let mut pos := 0
+  let mut result := #[]
+  for (name,rows) in summaries do
+    let mut slots := #[]
+    for (i,_) in rows do
+      if keep[pos]! then slots := slots.push i
+      pos := pos+1
+    result := result.push (name,slots.toList)
+  return result.toList
 
-/-- Retain candidate positions whose forwarding requirements remain in the plan. -/
-def solve (summaries : Summaries) : Plan :=
-  let first := summaries.map fun (name,rows) => (name,rows.map (·.1))
-  let count := (first.map (·.2.length)).sum
-  if count = 0 then [] else settle summaries (count + 1) first
+private def validated (s : Summaries) (plan : Plan) : Plan :=
+  if prune s plan == plan then plan else []
 
-private theorem settled {s : Summaries} {n : Nat} {plan : Plan} :
-    settle s n plan = [] ∨ prune s (settle s n plan) = settle s n plan := by
-  induction n generalizing plan with
-  | zero => exact Or.inl rfl
-  | succ n ih =>
-    simp only [settle]
-    split
-    next same => exact Or.inr (beq_iff_eq.mp same)
-    next => exact ih
+/-- A locally eligible graph already closed under forwarding keeps every
+    formal. Construct reverse incidence only when some premise is missing. -/
+def solve (s : Summaries) : Plan :=
+  let all := s.map fun (name,rules) => (name,rules.map Prod.fst)
+  if !all.any (fun row => !row.2.isEmpty) then [] else
+    if prune s all == all then all else validated s (supported s)
 
 theorem closed (s : Summaries) : solve s = [] ∨ prune s (solve s) = solve s := by
   dsimp only [solve]
   split
   · exact Or.inl rfl
-  · exact settled
+  · split
+    · rename_i hit
+      exact Or.inr (beq_iff_eq.mp hit)
+    · unfold validated
+      split
+      · rename_i hit
+        exact Or.inr (beq_iff_eq.mp hit)
+      · exact Or.inl rfl
 
 end Vive.Core.FormalPlan

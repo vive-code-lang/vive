@@ -56,7 +56,7 @@ private def elemType (e : Emitter) (i : Nat) : Result Ty := do
 /-- A faulting callee settled every actual slot it received. A caller's
     other live owners, in checker-defined unwind order, are its responsibility. -/
 private def Emitter.cleanup (e : Emitter) (pc : Nat) (passed : List Nat) : Result (List Nat) := do
-  let some live := e.proc.unwind[pc]? | throw s!"missing checked unwind plan at {e.proc.decl.name}:{pc}"
+  let some live := (e.proc.unwindAt? (pc)) | throw s!"missing checked unwind plan at {e.proc.decl.name}:{pc}"
   return live.filter fun i => !passed.contains i
 
 def Emitter.cleanups (e : Emitter) (code : List (Instr × Nat)) : Result (List (List Nat)) := do
@@ -259,7 +259,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
       return cond s!"vive_copy_cells({r dst}.data, {r dst}.len, {a offset}, {r src}.data, {r src}.len, {a start}, {a count}, false)" yes no
     | .views i body => return Statement.join " " (NativeViews.emitCells (r i ++ ".data") (r i ++ ".len") yes no body)
     | .cleanup =>
-      let owners := e.proc.unwind[pc]!.filter fun i => e.slots[i]!.ty == .owner
+      let owners := (e.proc.unwindAt (pc)).filter fun i => e.slots[i]!.ty == .owner
       let drops := owners.map fun i => e.layout.drop .owner (r i)
       let forget := if e.banked then ((e.frames.saved.getD e.proc.decl.name []).filter (fun i => !ValueInputs.retained e.proc.decl i)).map fun i => s!"vive_forget_saved({e.bank i});" else []
       return success (String.intercalate " " (drops ++ forget))

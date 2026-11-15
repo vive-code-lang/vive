@@ -1,3 +1,4 @@
+import Vive.Analysis.Reachable
 import Vive.Core.Result
 import Vive.Core.IR.LoanOrigin
 import Vive.Core.IR.Assembly
@@ -47,6 +48,21 @@ instance : BEq Ty := ⟨beq⟩
 instance : LawfulBEq Ty where
   eq_of_beq h := (beq_iff _ _).mp h
   rfl := (beq_iff _ _).mpr rfl
+
+/-- Only the outer constructor and immediate names enter a lookup key. Exact
+    equality still distinguishes nested type arguments. -/
+def headHash : Ty → UInt64
+  | .host h => mixHash 0 (hash h.spelling)
+  | .boolean => 1 | .word => 2 | .octet => 3 | .fp .binary32 => 4 | .fp .binary64 => 5
+  | .owner => 6 | .span => 7 | .bytes => 8 | .mutbytes => 9
+  | .var n => mixHash 10 (hash n) | .named n _ => mixHash 11 (hash n)
+  | .buf _ => 12 | .slots _ => 13 | .compact _ => 14 | .ref _ => 15 | .slice _ => 16
+
+instance : Hashable Ty where
+  hash t := match t with
+    | .named _ args => args.foldl (fun h a => mixHash h a.headHash) t.headHash
+    | .buf e | .slots e | .compact e | .ref e | .slice e => mixHash t.headHash e.headHash
+    | _ => t.headHash
 
 end Ty
 
@@ -187,16 +203,24 @@ inductive ParamStep where
   | element (ty : Ty)
   | fields (members : List Field)
 
-/-- An active nominal specialization has already contributed its fields on this
-    path. A regular recursive edge therefore adds no duplicate obligations. -/
-def Ty.collectParams (step : Ty → Option ParamStep) (t : Ty) (active : List Ty := []) : Option (List String) := do
-  match ← step t with
-  | .done params => return params
-  | .element e => e.collectParams step active
-  | .fields fields =>
-    if active.contains t then return []
-    return (← fields.mapM fun f => f.ty.collectParams step (t :: active)).flatten.eraseDups
-partial_fixpoint
+def ParamStep.children (step : Ty → Option ParamStep) (t : Ty) : Except String (List Ty) :=
+  match step t with
+  | none => .error ""
+  | some (.done _) => .ok []
+  | some (.element e) => .ok [e]
+  | some (.fields fs) => .ok (fs.map Field.ty)
+
+def ParamStep.parameters (step : Ty → Option ParamStep) (t : Ty) : List String :=
+  match step t with | some (.done ps) => ps | _ => []
+
+/-- Visit each reachable nominal specialization once, in field order.
+    A recursive edge contributes no additional leaf or requirement. -/
+def Ty.collectParams (step : Ty → Option ParamStep) (t : Ty) : Option (List String) :=
+  match step t with
+  | none => none
+  | some (.done ps) => some ps
+  | _ => (Analysis.Reachable.reachableFromRoots [t] (ParamStep.children step)).toOption.map
+      fun nodes => (nodes.flatMap (ParamStep.parameters step)).eraseDups
 
 def Ty.useParams (records : List Record) (use : ValueUse) (t : Ty) : Option (List String) :=
   t.collectParams fun
@@ -211,8 +235,7 @@ def Ty.useParams (records : List Record) (use : ValueUse) (t : Ty) : Option (Lis
 
 /-- Disposing a polymorphic value requires disposal of the parameters it
     contains. A declared resource has no implicit disposer. -/
-def Ty.dropParams (rs : List Record) (ty : Ty) : Option (List String) :=
-  ty.collectParams fun
+def Ty.dropStep (rs : List Record) : Ty → Option ParamStep
     | .host _ | .boolean | .word | .octet | .fp _ | .owner | .span | .bytes | .mutbytes | .ref _ | .slice _ => some (.done [])
     | .var n => some (.done [n])
     | .buf e | .slots e | .compact e => some (.element e)
@@ -223,17 +246,20 @@ def Ty.dropParams (rs : List Record) (ty : Ty) : Option (List String) :=
         return .done []
       else return .fields (r.fieldsAt args)
 
+def Ty.dropParams (rs : List Record) (ty : Ty) := ty.collectParams (Ty.dropStep rs)
+
 def Ty.hostOwnedBinding (rs : List Record) : Ty → Option HostOwnedBinding
   | .named name [] => (rs.find? (·.name == name)).bind (·.hostBinding)
   | _ => none
 
 /-- Store descriptors do not embed their element payload in the descriptor. -/
-partial def Ty.embedsHostOwned (rs : List Record) : Ty → Bool
-  | .named name args =>
-    match rs.find? (·.name == name) with
-    | none => false
-    | some r => r.isHostOwned || (r.fieldsAt args).any (fun f => f.ty.embedsHostOwned rs)
-  | _ => false
+def Ty.embedsHostOwned (rs : List Record) (t : Ty) : Bool :=
+  (t.collectParams fun
+    | .named name args =>
+      match rs.find? (·.name == name) with
+      | some r => if r.isHostOwned then none else some (.fields (r.fieldsAt args))
+      | none => some (.done [])
+    | _ => some (.done [])).isNone
 
 /-- Program-owned immutable bytes, interned alongside the checked procedures. -/
 structure ByteLiteral where

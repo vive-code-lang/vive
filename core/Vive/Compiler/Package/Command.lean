@@ -28,26 +28,28 @@ private def read [FromJson α] (file : String) : IO α := do
 
 private def loadSources (r : SourceRequest) : IO (List Source.Module × List String) := do
   let dir := (← IO.FS.realPath r.directory).toString ++ "/"
-  let mut seen := ({} : Std.HashSet String)
   let mut modules := #[]
   let mut paths := (r.sources.map (dir ++ ·) ++ r.providers.flatMap (fun (a,b) => [dir++a,dir++b])).toArray
   let origin := fun (path : String) => r.identity ++ "/" ++ path.drop dir.length
   let mut choices := {}
   for (a,b) in r.providers do
     choices := choices.insert (← IO.FS.realPath (dir ++ a)).toString (← IO.FS.realPath (dir ++ b)).toString
-  for source in r.sources do
-    let files ← Source.load (dir ++ source) [] choices
-    for (path,src) in files.texts do
-      unless path.startsWith dir do
-        throw (IO.userError s!"{path}: source lies outside package '{r.identity}'; declare the dependency in vive.toml")
-      unless seen.contains path do
-        seen := seen.insert path
-        paths := paths.push path
-        let m ← IO.ofExcept (Source.parse src (some (origin path)))
-        for dep in m.imports do
-          if dep.endsWith ".vive" then paths := paths.push (((System.FilePath.mk path).parent.getD ".") / dep).toString
-        modules := modules.push {m with dependencies := (files.dependencies.getD path []).map origin}
-  return (modules.toList,paths.toList.eraseDups)
+  let files ← Source.loadRoots (r.sources.map fun s => System.FilePath.mk (dir ++ s)) [] choices
+  for (path,src) in files.texts do
+    unless path.startsWith dir do
+      throw (IO.userError s!"{path}: source lies outside package '{r.identity}'; declare the dependency in vive.toml")
+    paths := paths.push path
+    let m ← IO.ofExcept (Source.parse src (some (origin path)))
+    for dep in m.imports do
+      if dep.endsWith ".vive" then paths := paths.push (((System.FilePath.mk path).parent.getD ".") / dep).toString
+    modules := modules.push {m with dependencies := (files.dependencies.getD path []).map origin}
+  let mut seen := {}
+  let mut distinct := #[]
+  for path in paths do
+    unless (seen : Std.HashSet String).contains path do
+      seen := seen.insert path
+      distinct := distinct.push path
+  return (modules.toList,distinct.toList)
 
 private def run (mode input output : String) : IO PUnit := do
   let data ← match mode with

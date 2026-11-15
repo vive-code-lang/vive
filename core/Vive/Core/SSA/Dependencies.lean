@@ -28,11 +28,16 @@ private def destination : Binding → Option (Dependency × Nat)
   | .place p => some (.place p.index,p.index)
   | .value i _ v _ => (v.bind name?).map (·,i)
 
+private structure Observation where
+  pc : Nat
+  home : Option Nat
+  value : Option (Dependency × Nat)
+  deriving Inhabited
+
 structure Dependencies where
   homes : Std.HashMap Dependency (List Nat) := {}
   neighbors : Std.HashMap Dependency (List Dependency) := {}
-  measured : List Dependency := []
-  measuredHomes : Array Nat := #[]
+  private observations : Std.HashMap Nat (List Observation) := {}
 
 private def Dependencies.connect (s : Dependencies) (operands : List (Option (Dependency × Nat))) :=
   Id.run do
@@ -47,24 +52,22 @@ private def Dependencies.connect (s : Dependencies) (operands : List (Option (De
 
 /-- Dependencies of word differences and guards. Multiple definitions of a
     source slot meet only through actual SSA arguments to the same block. -/
-def Dependencies.build (g : Graph) (extents : Std.HashSet Nat) : Dependencies := Id.run do
+def Dependencies.build (g : Graph) : Dependencies := Id.run do
   let mut graph : Dependencies := {}
   for p in g.parameters do
     let some home := p.value.home? | continue
     let out := some (Dependency.value p.value, home)
-    for (_,input) in p.incoming do
+    for input in p.inputs do
       graph := graph.connect [out, (name? input).map (·,input.home?.getD home)]
-  let observe := fun (state : Dependencies) (home : Nat) (v : Option (Dependency × Nat)) =>
-    {(state.connect [v]) with measuredHomes := state.measuredHomes.push home
-                              measured := v.elim state.measured fun x => x.1 :: state.measured}
-  for site in g.sites do
+  let observe := fun (s : Dependencies) (extent : Nat) (m : Observation) =>
+    {s with observations := s.observations.alter extent fun ms => some (m :: ms.getD [])}
+  for h : pc in [:g.sites.size] do
+    let site := g.sites[pc]
     match site.instruction with
     | .step (.len d buf) .. =>
-      if extents.contains buf.home then
-        graph := observe graph d.home (destination d)
+      graph := observe graph buf.home ⟨pc,some d.home,destination d⟩
     | .step (.openWindow d _ _ count) .. =>
-      if extents.contains d.home then
-        if let some use := source site count then graph := observe graph use.2 (some use)
+      graph := observe graph d.home ⟨pc,(source site count).map Prod.snd,source site count⟩
     | .step (.set d a) .. => graph := graph.connect [destination d,source site a]
     | .step (.bin .add d a b) .. | .step (.bin .sub d a b) .. =>
       graph := graph.connect [destination d,source site a,source site b]
@@ -82,14 +85,19 @@ private def addHomes (limit : Nat) (initial : Std.HashSet Nat) (homes : List Nat
 
 /-- Project SSA names onto their allocated homes. Keep the usable prefix
     when the projection fills up. Facts about omitted homes remain unknown. -/
-def Dependencies.slice (s : Dependencies) (roots : List Dependency) (homes : Std.HashSet Nat)
-    (limit : Nat) : Std.HashSet Nat × Bool := Id.run do
+def Dependencies.observes (s : Dependencies) (extents : Std.HashSet Nat) :=
+  extents.toList.any s.observations.contains
+
+def Dependencies.slice (s : Dependencies) (extents : Std.HashSet Nat) (roots : List Dependency)
+    (homes : Std.HashSet Nat) (limit : Nat) : Std.HashSet Nat × Bool := Id.run do
   if homes.size > limit then return (homes,false)
-  let (measured,complete) := addHomes limit homes s.measuredHomes.toList
+  let observations := ((extents.toList.flatMap fun i => s.observations.getD i []).toArray.qsort
+    (fun a b => a.pc < b.pc)).toList
+  let (measured,complete) := addHomes limit homes (observations.filterMap (·.home))
   unless complete do return (measured,false)
   let mut words := measured
   let mut seen : Std.HashSet Dependency := {}
-  let mut todo := s.measured ++ roots
+  let mut todo := (observations.reverse.filterMap (fun m => m.value.map Prod.fst)) ++ roots
   while !todo.isEmpty do
     let v :: rest := todo | break
     todo := rest
