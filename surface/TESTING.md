@@ -1,5 +1,7 @@
 # Surface behavior and integration tests
 
+Choose tests by the behavior changed. Start with the affected compiler or tool suite, then use real Core/reference/native integration when lowering or ABI behavior changes. A retained report is historical evidence, not a new test run.
+
 The component and retained-evidence Make targets restore archived research receipts automatically. For direct Python discovery, first run `python3 scripts/artifacts.py restore research` at the repository root. [Evidence storage](../docs/artifacts/README.md)
 
 Use the [repository test map](../docs/repository-architecture.md#test-locations-and-entry-points) to choose a scope. `make test-surface-unit` exercises isolated components. `make test-surface-component` runs several Surface stages together. `make test-surface-python` discovers those suites and the retained validators from `make test-surface-evidence`. The real Core and native routes have separate targets.
@@ -136,130 +138,49 @@ Those later cases do not become preimplementation evidence.
 
 ## Generated opaque-owner gate
 
-Run the [owner replay and later holdouts](tests/resources/owned/README.md#reproduce)
-with Core's pinned Lake. The unchanged thirteen-case oracle is independent of
-Surface lowering. Both strategies must preserve real native open/read/close
-order, error zero, both error causes, one finalization and untouched caller
-outputs on a modeled trap. Acquisition refusal must finalize nothing.
-
-Later holdouts cover invalid boundary payloads, a shared helper's trap, and an
-argument trap before consumption. Deliberate semantic mutations must be caught;
-Core must reject skipped ordinary and trap finalizers. Test refusing or anchored
-providers as incompatible contracts, not permission to erase their obligations.
-Keep model/native-fault/cancellation exclusions and source/tool revisions in the
-retained report. These checks do not certify every resource family.
+Run the [owner replay](tests/resources/owned/README.md#reproduce) with pinned
+Core Lake. Its independently frozen oracle checks actual open/read/close order,
+Err0, finalization and untouched trap outputs. Keep later holdouts, mutations,
+provider refusals and tool pins separate from the original cohort.
 
 ## Private copyable outcome parameters
 
-The [parameter corpus](tests/parameters/README.md) freezes 176 input/outcome
-cases before implementation. Each compiler must pass 352 reference and 1,056
-native observations across both strategies and O0/O2/sanitizers. Preserve the
-nine refusals, caller-isolation and argument-swap mutations. Later mixed-width,
-repeated-actual and helper-local propagation cases retain their later status;
-six System clients cover the separate standalone path.
-
-Run the owner replay with `--binding direct --outcome-helpers` against its
-unchanged thirteen-case oracle. The helper can trap while the caller owns the
-resource, and a finalization error can accompany the operation error. Neither
-case may disappear behind a pure value test. Public input ABI, API fingerprints
-and old emissions remain separate regression controls.
+Use the [parameter corpus](tests/parameters/README.md) for pure call transport,
+caller isolation and argument-swap controls. Run the owner replay with
+`--binding direct --outcome-helpers` for cleanup across helper failures. Pure
+value tests do not cover resource finalization.
 
 ## Immediately matched owner transitions
 
-The [twenty-case transition corpus](tests/transitions/outcomes/README.md) was
-frozen before implementation. Run `tests/transitions/outcomes/replay.py` with
-Core's pinned `--lake`, `--cc clang` or `--cc gcc`, and fresh `--artifacts` and
-`--report` paths. Both inline/shared emitters must pass 40 reference and 120
-native observations per compiler at O0/O2 and with sanitizers. Eight source
-refusals and four missing/wrong foreign-grant refusals preserve the boundary.
-The later cause-discard edit must admit but fail the unchanged behavior oracle.
-
-Native traces independently observe exact handle identity, close/release/abort
-order, error zero and untouched public outputs on traps. The checked reference
-provider models ordinary outcomes separately from the C observer. Later
-`--variant reversed` and `--variant scalar-first` checks reuse seven literal
-cases each; label their source changes as postimplementation holdouts.
-`specs.py --check` joins retained records to exact case IDs, strategies, profiles,
-outputs, traces and refusals, with corruption controls in the unit suite.
-Rebuild Core tools after relevant merges and retain the new replay separately;
-do not relabel historical tool bases. This gate covers synchronous modeled
-Surface traps, not OS faults, cancellation or all resource families.
-
+Use the [transition guide](tests/transitions/outcomes/README.md) for the
+frozen runtime oracle, source refusals, mutation controls and exact reproduction
+commands. Check both ordinary and modeled-trap custody; broader asynchronous
+transitions remain outside this profile.
 
 ## Retained-input refusal
 
-Run the same transition replay with `--client retained`. It reuses the twenty
-previous literal cases and four new preimplementation cases. Each compiler must
-pass 48 reference/144 native observations, seven source refusals, four grant
-refusals and the original cause-discard control. The old source binding is dead
-on both exits; on refusal the new binding refers to Core's retained input slot.
-
-Later `--client retained --variant retained-guard` checks an ordinary wrapper
-that returns a scalar beside that retained owner. Six literal cases distinguish
-error zero, the upper valid payload, the first invalid payload, a refusing
-terminal handler and success with an inactive error word. The pattern discards
-the scalar, but its guard must still run after selecting the owner's handler.
-Each compiler must pass 12 reference/36 native observations. These are later
-holdouts, not preimplementation source evidence. Keep failed harness attempts
-private and record any setup corrections without changing literal expectations.
+Run the [transition replay](tests/transitions/outcomes/README.md) with `--client retained` for refused
+entry input and cleanup order. Keep ordinary error outcomes distinct from traps,
+and preserve the original independent oracle and provider grants.
 
 ## Private retained-owner helpers
 
-Run `tests/resources/owned/replay.py --binding direct --owner-helpers` with each
-C compiler, the pinned Core Lake and fresh artifact/report paths. All thirteen
-original cases must pass inline/shared reference execution and native O0/O2/
-sanitizers: 26 reference and 78 native observations per compiler. Eight source
-refusals and existing foreign authority refusals remain separate requirements.
-
-Add `--owner-helper-propagation` for the later mixed outcome/owner argument and
-helper-local `?` source; it reuses the unchanged oracle. Run
-`tests/resources/helpers/controls.py` against the actual emitted shared program.
-Lost custody must reject admission; swallowing a trap must admit but fail the
-behavior oracle even though finalization count and event order still agree.
-Retained evidence joins IDs, inputs, outputs and traces, including later and
-post-merge runs. Original evidence is never relabeled as a newer Core build.
+Run the [helper replay](tests/resources/helpers/README.md) for calls that retain
+an explicit owner. Check helper failure, caller-selected finalization and
+untouched trap outputs through actual Reference and native execution.
 
 ## Submission uncertainty and local ticket custody
 
-The [commit-ticket corpus](tests/resources/commit-ticket/README.md) composes
-S-OWNER-002/004 without extending source semantics. Its twenty cases were frozen
-at `893aebb` before the provider and harness. Run its `replay.py` with the pinned
-Lake, each C compiler and fresh artifact/report paths. Each compiler must pass
-40 reference and 120 native observations, five source refusals and four authority
-refusals. Preserve the two admitted edit controls and exact external state.
-
-Submission attempt, external commitment and acknowledgement are separate events.
-Local release must preserve the effect even when the source returns `Unknown(0)`
-or traps after submission. Before submission a trap aborts the transaction; after
-submission it releases the new tracking ticket. Two identical Unknown outcomes
-have different external completion states. A provider reset can preserve every
-source result and local cleanup count, so the independent native observer must
-check that state too. This is a deterministic protocol, not a database recovery
-or network/crash proof. [Evidence](../docs/spec/results/surface-commit-ticket.json)
-keeps original and post-merge tool bases separate; unit checks reject corrupt rows.
+Use the [ticket corpus](tests/resources/commit-ticket/README.md) for submission
+uncertainty and local custody. Preserve original and later cases separately;
+local receipt handling does not establish remote completion or cancellation.
 
 ## Retained-owner loops
 
-The [twenty-case real-file corpus](tests/resources/loops/README.md) was frozen
-at `bc8d751` before implementation `6b974bb`. Run its `replay.py` with each compiler,
-the pinned Core Lake and fresh artifacts/report paths. Both public entries and
-emission strategies must pass: 40 reference and 120 native observations per
-compiler at O0/O2/sanitizers. Six source refusals and eight foreign-grant refusals
-remain independent checks. The admitted wrong-break edit preserves reads/cleanup
-but changes the result, and must be detected.
-
-The native provider reads an actual temporary file with a stable handle. The
-reference provider models read positions; neither is a general native proof.
-Check zero iterations, EOF/error zero, conditions/body traps, continue, break,
-helper returns and the owning caller's zero-iteration cleanup. The old unchanged
-`owner-loop` refusal becomes a named positive admission check in both strategies;
-do not erase its historical evidence. Replay the earlier helper corpus too.
-The retained record is joined to exact entry/case IDs, results and native traces
-by unit/spec checks, including corruption controls for the zero-iteration path.
-
-The [nested-owner replay](tests/resources/nested/README.md) uses two actual temporary
-files plus a separate finite Core provider. Its frozen 42 cases and six later join
-holdouts check exact causes, identity, ordered events, close counts, leaks and
-untouched trap outputs. Both strategies and C compilers must pass O0/O2/sanitizers,
-foreign-grant refusals and an admitted wrong-owner mutation. Preserve the older
-helper/loop/ticket oracles and keep incomplete attempts distinct from passing runs.
+Run the [real-file loop replay](tests/resources/loops/README.md) with both
+strategies and pinned Core. Its independent cases cover zero iterations, EOF,
+Err0, traps, continue, break and cleanup; retain source/foreign-grant refusals
+and the admitted wrong-break mutation. The [nested-owner replay](tests/resources/nested/README.md)
+adds ordered custody over two files. Its later holdouts and failed attempts
+remain distinct from the original cases. The fixture guides own exact counts,
+compiler matrices, commands and evidence pins.

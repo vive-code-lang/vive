@@ -8,7 +8,7 @@ The optional `shared` emitter writes each reachable scalar function once and cal
 core/.lake/build/bin/nativeC export /tmp/shared.vive surface_export vive_compose > /tmp/shared.c
 ```
 
-Only `emit-core-export` accepts sharing. Standalone emission retains its existing behavior. Both choices check the same complete Surface source, require explicit public contracts, preserve checked intermediate arithmetic and reject recursion. Sharing changes emission, not source meaning or the callable ABI.
+Use `--calls shared` for callable exports. The CLI also offers `--calls auto` for bounded pure-scalar helper planning; see `./surface/vive --help`. Standalone emission retains its existing behavior. Both choices check the same complete Surface source, require explicit public contracts, preserve checked intermediate arithmetic and reject recursion. Sharing changes emission, not source meaning or the callable ABI.
 
 ## Admission and failure
 

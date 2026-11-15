@@ -8,6 +8,8 @@ Conventional Commits and independent full-flow checks. See
 
 ## Active work: private one-owner wrapper integration
 
+Checkpoint at `55943b26e`; consult `PROGRESS.active_work` for subsequent changes.
+
 The original maintained internal Core replay is `9427a93fd`; the descriptor
 `fe2934bc1` and projection adapter `920955d2d` now compose. Reused replay
 `dc2ca1023` passes after the separately preserved pre-execution guard failure.
@@ -51,105 +53,7 @@ No active build/native guard. Atlas is at http://localhost:8791; 8787 belongs to
 another project. Active Core build cache is retained for imminent integration;
 no owned Rust outputs were created. Private configuration stays in `.local/`.
 
-#425 producer-only entries are qualified at `c471d2e11`, implementation `7e48708dd`,
-independent packet `3980264dd`: eight histories,16 Reference/32 pointer/32 value
-observations,67 expected command statuses and runner/supervisor exit0. Three
-static actors/five refusals and one admitted same-API raw-route fault stay separate.
-All161 imports remained stable; nine owned ELF files retired200,704 allocated
-bytes. Verified100-member retention is committed. The broad2021-method attempt
-retains exit1 from one old auto-producer refusal assertion; test-only adoption
-passes affected80 methods normal/-O. A separate integrated full rerun is pending. Old4API/8Core
-controls remain exact. The later #426 slice adds pure copyable inputs; mixed authority remains excluded.
-
-#423 inference indices are qualified at `f362e4fe4` and verified 42-member retained.
-Both probes keep three rounds and exact contracts/API/Core/maps while record-map
-construction falls6->1. No timing/memory claim. Jeff owns broader inference/shared/
-call-planning scaling; coordinate overlapping changes.
-
-#422 copyable signed count loops are qualified at `eb9cc3765`, implementation
-`5b86ede06`, receiver `0cfaf9b80`, independent 8+3 freeze `3ff1552e8`.
-16 Reference/32 pointer/32 value observations pass; static and update-fault actors
-remain separate. Verified [95-member retention](../docs/research/results/copyable-counts-linux.json)
-is published. The detached component suite passed 2,004 tests in 330.530 seconds,
-exit 0; the earlier interrupted attempt remains incomplete and preserved.
-All guards/holds are released. Nine owned ELF files retired 180,224 allocated
-bytes. Its qualification used D173/C184; the historical Core interface lock is unchanged.
-
-#424 optional compact ELF layout is qualified at `8a31168be`, implementation
-`e65dcf602`, controls frozen `82015fcd6`. Sixteen paired O2 bundles/28 reused calls
-pass, all 190 commands and runner/supervisor exit 0. Complete delivered bundles
-save 8,709–8,789 bytes after metadata; allocated savings are 8,192 bytes each.
-First dpkg preflight failure is separate; this host's missing glibc license text
-remains an open platform/deployment item. Verified 289-member raw retention is committed. No active
-guard. D176/C187; Core source/ABI/lock and default recipe stay unchanged.
-
-#421 auto-copyable compact gate passes at `8f7cc2d0f`, with168-member verified
-retention `681be567a`. Six reused-answer rows12Ref12nativevalue8O2bundles,
-106expectedstatusesrunner/supervisor0,8actualCC0,161imports unchanged.16ELF
-retired262,144allocated bytes. Original stale banner withdrawn; currentcaption
-fix842323c63 is not fresh qualification. Jeff's scaling proposal2033 is retained
-and its Surface followups are linked in PLAN/RESEARCH. Defaults/costlimits stay.
-
-#420 signed scalar count loops pass at `8c8fa6fc1`:8CLI16Ref32pointer32value,
-three refusals and accumulatorfault separate;96expected statuses,runner/supervisor0,
-161imports unchanged. Nine ELF retired180,224 allocated bytes. [Verified110-member retention](../docs/research/results/signed-counts-linux.json)
-at `23218c60e`. Existing full-u64 endpoints remain; signed record/outcome count
-profiles were later admitted and separately qualified under #422. No new Core operation, ABI or native theorem.
-
-#419 signed outcomes passed at `815b66bf4`:original10outputs20Ref/40pointer/40value
-and separate4inputs8/16/16;132expected statuses,runner/supervisor0,161imports same.
-[Verified110-member retention](../docs/research/results/signed-outcomes-linux.json)
-preserves cohorts, Err0, padding, first pass and static/fault controls.17 ownELF
-retired319,488 allocated bytes. Whole-agent/performance/native theorem remain open.
-
-#418 signed records passed at `f8602f72f`:12original histories24Ref/48pointer/
-48value, four refusals and nested-route fault separate.107expected statuses,
-runner/supervisor0;165 compiled imports unchanged after declaration pre-refresh.
-Full component suite1,986methods335.436s exit0; nine ELF retired212,992 allocated
-bytes. [Verified130-member release](../docs/research/results/signed-records-linux.json)
-at `b2b5186b9` retains exact evidence. Original resource-provider
-forecast/correction and Source-only sum promotion remain explicit in adoptions.
-
-#417 signed shifts passed at `540de79c5`: 14 original CLI/28 Reference/56 pointer/
-56 value observations; two static refusals and wrong-rounding fault separate.
-133 expected statuses, runner/supervisor 0, 161 imports unchanged. Nine own ELF
-retired196,608 allocated bytes. [Verified141-member retention](../docs/research/results/signed-shifts-linux.json)
-at `48f37e062`. No native theorem or performance/whole-agent claim.
-
-#416 qualified at5c16646d0:10originalCLI10/Ref20/ptr40/value40, two carrier and
-AND-to-OR fault separate;106expectedstatusesrunner/supervisor0,161imports same.
-[Verified108-member retention](../docs/research/results/signed-bits-linux.json).
-Eager OR/divzero and signed nominal traps passed.9ownELF180224allocated retired.
-
-#415 qualified at7c13df9ed:15originalCLI15/Ref30/ptr60/value60, two staticzero
-refusals and signfault separate;116expectedstatusesrunner/supervisor0,161imports
-unchanged. [Verified100-member retention](../docs/research/results/signed-divmod-linux.json).
-MIN/-1qtrap andMIN%-1r0 onlyselectedSourceguard; oldroot/Corestd remain separate.
-9ownELF180224allocated retired. No generalnative/resource/performance/tokenclaim.
-
-#414 passes at3255c1246:6originalRef12/groupnative24+single1reuse,4Sourceinline
-refusals,wrongargumentfault,actualCC6all0;82expected statusesrunner/supervisor0.
-[Verified281-member retention](../docs/research/results/call-planning-linux.json)
-keeps firstpathcollisionharnessfailure separate. Libraries equalshared15408O2/
-15648Os; recordedauto bundle files+789metadata bytes. Notbinary/perf/tokenwin.
-Defaultinline/manualcontrols/API/ABI remain. No qualification guard.
-
-#413 signedproduct and#412scalar gates separately qualified/retained; see owning
-guides. Corebuildprovenanceunknown, native render/C/OS remain trusted; no general
-native theorem or whole-agent2x result follows. AllownedELFs retired afterconsumers.
-
-#411 passed at `948344a7d`:original17 histories34 Reference/68 pointer/68 value;
-informed4 give8/16/16; misuse/reuse/mutation separate. All161 import identities
-unchanged, prebuilt Core build provenance unknown. [Retention](../docs/research/results/native-record-linux.json)
-verifies299 members, exact download/restore and saved inspection0. Main38 and
-smoke4 owned ELF retired (745,472 allocated bytes). The independent packet and
-Source privacy/layout guides remain authoritative; no application C record layout.
-
-#410 both compact-count clients pass separately at `573e169d9`, each26 Reference,
-52 native,169 expected command statuses and runner/supervisor0. Its verified
-[retention](../docs/research/results/count-scopes-four-linux.json) has114 members.
-Source695→422→346 lexical counts are not model tokens or a whole-agent gain.
-#409 and#408 are separately qualified and retained; do not recreate those gates.
+Earlier #408–425 milestone details remain in the [pinned checkpoint](https://github.com/vive-code-lang/vive/blob/55943b26ed1de6a2b16035995934688ecf4091a6/surface/STATE.md#active-work-private-one-owner-wrapper-integration). Use the owning guides below for the latest qualification.
 
 ## Delivered work: use the owning guides
 

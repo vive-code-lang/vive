@@ -1,5 +1,8 @@
 # Surface checkpoint history
 
+Use [STATE.md](../STATE.md) to resume current work. Use the pinned revisions
+below only when recovering a superseded checkpoint or historical field.
+
 The November13 pre-search narrative is retained at
 [`4407ed186`](https://github.com/vive-code-lang/vive/tree/4407ed1864d05533d204fd4c7fa597e2c2f707e8).
 Its `surface/STATE.md` and root `HANDOVER.md` preserve the detailed #366–376

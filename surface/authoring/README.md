@@ -1,5 +1,9 @@
 # Scalar authoring development probe
 
+Use the [Reproduce](#reproduce) commands to rerun this published development
+probe. For current authoring evaluation requirements, start with
+[TOKENS.md](../TOKENS.md); the historical tasks here are already exposed.
+
 This six-task probe compares complete Surface modules with independently handwritten, idiomatic Core source implementing the same scalar behavior. Tasks are fixed in `tasks.json` before token counting. It is an engineering probe by one implementer, not a blind authoring study, a held-out corpus or a whole-agent cost result.
 
 Each source must pass independent mathematical/literal expectations through actual Core reference and native C execution. Both sides use the callable word interface. Every failure must preserve the result pointer; Bool false is a successful result containing zero. Task-specific declarations, checks and helpers count toward source cost. Generated Core is retained for debugging and never used as the direct-Core authoring baseline.

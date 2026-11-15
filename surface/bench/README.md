@@ -1,5 +1,9 @@
 # Measure the complete development command
 
+Run `provider_queries.py` on Linux with prepared Core tools. Supply the Git
+revision those tools were built from; the runner checks that provenance before
+measuring. The command below writes disposable output under `/tmp`.
+
 This extends the earlier [declaration-query workflow study](../authoring/declaration-query/README.md),
 which already measured a warm win, a much slower first compiled build and a
 large optional development executable. Retain that study's interpreted-default
@@ -50,7 +54,7 @@ Run after the pinned Core dependencies are available:
 ```sh
 .venv/bin/python surface/bench/provider_queries.py \
   --lake /path/to/core/lake --core-tools-built-from REV \
-  --artifacts .local/provider-query-timing
+  --artifacts /tmp/vive-provider-query-timing
 ```
 
 ## Object-pipeline extension

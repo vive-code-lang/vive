@@ -14,7 +14,7 @@ archived-field index, feature/resource ledgers, fixtures and original evidence p
 
 Keep frozen Surface source fixtures, independently specified expected values and Git-bound provider/tool metadata with the relevant tests. Publish retained transcripts, observed outputs and captured copies of the run inputs as private Vive release assets. In the qualification summary, identify the Surface revision, the Core build used and the restore group. [Evidence storage](../docs/artifacts/README.md)
 
-The current reference is `surface/spec/SPEC.md`; its companion is `core/spec/SPEC.md`. Follow `docs/spec/README.md` for paired rule/manifest/source-lock updates and generated HTML. The scalar-0 development profile now checks and automatically lowers a bounded scalar subset through Core. Broader S0 remains a candidate. Preserve the alternative authoring experiments before a syntax freeze and keep unsupported resource/host/traversal capabilities explicit.
+The current reference is `surface/spec/SPEC.md`; its companion is `core/spec/SPEC.md`. Follow `docs/spec/README.md` for paired rule/manifest/source-lock updates and generated HTML. The scalar-0 development profile checks and lowers its supported subset through Core. Broader S0 remains a candidate. Preserve the alternative authoring experiments before a syntax freeze and keep unsupported resource/host/traversal capabilities explicit.
 
 - This is **Surface**, the higher-level source language/frontend layer owned by Shahzad's team.
 - The lower-level implementation is **Core**, under `core/`, owned by Jeff's team. Do not modify its active work without coordination.
@@ -24,5 +24,5 @@ The current reference is `surface/spec/SPEC.md`; its companion is `core/spec/SPE
 - Preserve the existing numeric prototype and independent verification fixtures while designing the Surface-to-Core interface.
 - Production syntax, numeric defaults, the Surface implementation language, direct IR integration and additional backends are not frozen. Do not promote candidate choices or passing prototype tests into implemented Surface capabilities.
 - Keep the checkpoint and decision ledger current after material work. Use the existing requirement/finding IDs and G0-G6 gates; do not create replacement pros/cons catalogues.
-- Treat at least 2x token efficiency (Surface/Core ratios at most 0.50) as the unmeasured minimum gate; continue pursuing larger gains without treating 2x as completion. Read `surface/TOKENS.md`; never gain a ratio by weakening guarantees, hiding setup/glue or inflating Core verbosity.
+- Treat at least 2x token efficiency (Surface/Core ratios at most 0.50) as the minimum gate; consult the current evidence before claiming it is met, and continue pursuing larger gains without treating 2x as completion. Read `surface/TOKENS.md`; never gain a ratio by weakening guarantees, hiding setup/glue or inflating Core verbosity.
 - Preserve recovered SF feature contracts and the RP resource coverage from `surface/FEATURES.md`, `surface/features.json` and `surface/RESOURCES.md`. SSH stays an intact example among the profiles. Read `surface/SYNTAX.md` before inventing new spellings for recovered mechanisms.

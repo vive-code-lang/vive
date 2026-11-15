@@ -1,5 +1,21 @@
 # Vive Surface
 
+## Start here
+
+Run these commands from the repository root:
+
+```sh
+./surface/vive check surface/spec/examples/sum.vive
+./surface/vive api surface/spec/examples/sum.vive
+./surface/vive api surface/tests/programs/scalars.vive --entry inferred_compose
+./surface/vive run surface/spec/examples/sum.vive --entry sum_to --inputs '[20]'
+./surface/vive build surface/spec/examples/sum.vive --entry sum_to --inputs '[20]' --output /tmp/vive-sum
+/tmp/vive-sum
+```
+
+`run` and `build` require Core's pinned `lake build vive nativeC declarations`; native builds also need a system C compiler. The example returns 210. Inputs are bound during emission; the native executable prints Core observation JSON. Read the [profile limits](spec/SPEC.md#implemented-scalar-development-profile) before using other S0 examples.
+
+
 **Surface** is Vive's higher-level source language and frontend layer, owned by Shahzad's team. **Core** is the lower-level language and systems layer under `core/`, owned by Jeff's team. These names are locked.
 
 Surface work covers source syntax, parsing, names, elaboration/inference, diagnostics and lowering through an agreed Core interface. `parser` and `frontend` may describe compiler components; they are not alternative names for this top-level layer.
@@ -50,8 +66,9 @@ public exports in one library with per-entry generated headers/APIs; see
 Optional [`--link-layout compact`](tests/build/compact-layout/README.md) selects
 measured ELF packaging with default flags unchanged. Pure scalar-input
 [record-bearing outcome producers](tests/records/native-outcomes/README.md)
-also use the existing checked word carrier and generated headers; record-bearing
-inputs remain outside that bounded profile.
+also use the existing checked word carrier and generated headers. The separate
+[pure copyable input profile](tests/records/native-outcome-inputs/README.md) admits
+scalar/Bool, plain-record and copyable outcome inputs under checked word contracts.
 `build-lib` preserves the existing standalone `build` command. The [frozen-provider extension](tests/build/library-provider/README.md) separately
 admits explicit checked readonly Core providers. Provider-free plain records use
 the qualified word-leaf path above. Owning/host/mutable library interfaces and
@@ -86,18 +103,6 @@ ordinary source explicitly; no implicit package search is required.
 [Source-only module graphs](tests/libraries/byte-module-dag/README.md) compose
 byte/value libraries and shared domain leaves with complete dependency authority.
 
-## Start here
-
-```sh
-./surface/vive check surface/spec/examples/sum.vive
-./surface/vive api surface/spec/examples/sum.vive
-./surface/vive api surface/tests/programs/scalars.vive --entry inferred_compose
-./surface/vive run surface/spec/examples/sum.vive --entry sum_to --inputs '[20]'
-./surface/vive build surface/spec/examples/sum.vive --entry sum_to --inputs '[20]' --output /tmp/vive-sum
-/tmp/vive-sum
-```
-
-`run` and `build` require Core's pinned `lake build vive nativeC declarations`; native builds also need a system C compiler. The example returns 210. Inputs are bound during emission; the native executable prints Core observation JSON. Read the [profile limits](spec/SPEC.md#implemented-scalar-development-profile) before using other S0 examples.
 
 For runtime scalar arguments, emit a direct-word Core entry instead:
 

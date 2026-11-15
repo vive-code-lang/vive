@@ -1,5 +1,8 @@
 # Independent operation-contract fixtures
 
+Run the commands below from the repository root to exercise the frozen fixture
+and its independent transition model. The report is disposable output.
+
 Read the [cross-layer profile](../../docs/research/operation-contracts.md).
 `histories.json` freezes literal observations before a new transition model or
 Surface adapter. It does not reuse generated Core or native results as its oracle.
