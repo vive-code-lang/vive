@@ -39,7 +39,6 @@ def main():
         shutil.copytree(FIXTURE,p)
         cache=tmp/'cache'
         manifest=p/'vive.toml'
-        policy=p/'policy.vive'
         writable=p/'policy-core.vive'
         untouched=(p/'client.vive').read_bytes()
         original=manifest.read_text()

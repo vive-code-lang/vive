@@ -1,0 +1,208 @@
+"""Replay Shahzad's independent histories and negative cases through normal package entry points."""
+import csv
+import ctypes
+import json
+from pathlib import Path
+import re
+import shutil
+import sys
+import tempfile
+
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from mixed_check import ROOT, command
+
+ORACLE = ROOT/'surface/tests/package-interop/independent'
+WORD = ctypes.c_uint64
+
+
+def module(name, *, interface=None, core=(), surface=()):
+    row = f'[[module]]\nname={json.dumps(name)}\n'
+    if interface:
+        row += 'interface='+json.dumps(interface)+'\n'
+    return row+'core='+json.dumps(core)+'\nsurface='+json.dumps(surface)+'\n'
+
+
+def observe(pkg, cache, native, name, inputs, expected, sentinels):
+    ref = command('run',pkg,cache,'--entry',name,'--inputs',*map(str,inputs))
+    words = expected if expected is not None else []
+    assert ref == dict(status='ok' if expected is not None else 'err',
+                       result=(words[0] if len(words)==1 else expected)), (name,inputs,ref)
+    native.argtypes = [WORD]*len(inputs)+[ctypes.POINTER(WORD)]*len(sentinels)
+    native.restype = ctypes.c_bool
+    out = [WORD(987654321+i) for i in range(len(sentinels))]
+    assert native(*inputs,*(ctypes.byref(x) for x in out)) == (expected is not None)
+    assert [x.value for x in out] == sentinels,(name,inputs)
+
+
+def independent(tmp):
+    p = tmp/'receiver'
+    p.mkdir()
+    doc=json.loads((ORACLE/'CASES.json').read_text())
+    for file in ('api.vive','policy.vive'):
+        shutil.copy(ORACLE/file,p/file)
+    mutate=p/'poke.vive'
+    original='''implements poke in a b out?
+  locals tens:word total:word
+  set a 7
+  mul tens a 10
+  add total tens b
+  le total 99 ?
+  set out total
+  return ok
+end
+'''
+    mutate.write_text(original)
+    for name in ('p','q'):
+        (p/(name+'.vive')).write_text(f'module {name}; pub domain Small=0..2;')
+    cast='module casts; import p; import q; pub nominal_cast(x:p.Small)->q.Small { return q.Small(x); }'
+    (p/'cast.vive').write_text(cast)
+    entries={r['entry'] for r in doc['runtime_cases']}
+    qualify=lambda n: ('casts.' if n=='nominal_cast' else 'probe.')+n
+    main='[package]\nname="receiver"\nversion="1"\n'
+    modules=(module('p',interface='p.vive')+module('q',interface='q.vive')+
+             module('casts',surface=['cast.vive'])+module('probe',interface='api.vive',core=['poke.vive'],surface=['policy.vive']))
+    (p/'vive.toml').write_text(main+modules+'[exports]\n'+''.join(f'"{qualify(n)}"="vive_{n}"\n' for n in sorted(entries)))
+    cache=tmp/'receiver-cache'
+    out=p/'oracle.so'
+    command('build',p,cache,'-o',out)
+    lib=ctypes.CDLL(str(out))
+    for row in doc['runtime_cases']:
+        name=row['entry']; e=row['expected']
+        observe(p,cache,getattr(lib,'vive_'+name),qualify(name),list(map(int,row['semantic_inputs'])),
+                e['words'] if e['Core_ok'] else None,e['pointer_words'])
+    policy=p/'policy.vive'
+    body=policy.read_text()
+    mutation=doc['static_obligations'][0]['variant']
+    policy.write_text(body.replace(mutation['old'],mutation['new']))
+    command('check',p,cache,error='can trap')
+    policy.write_text(body)
+    (p/'cast.vive').write_text(cast.replace('q.Small(x)','x'))
+    command('check',p,cache,error='incompatible contracts')
+    (p/'cast.vive').write_text(cast)
+    policy.write_text(body+'\nhidden(x:N)->N { return x; }\n')
+    (p/'cast.vive').write_text('module casts; import probe; pub nominal_cast(x:probe.N)->probe.N { return probe.hidden(x); }')
+    command('check',p,cache,error='probe.hidden')
+    policy.write_text(body)
+    (p/'cast.vive').write_text(cast)
+
+    api=p/'api.vive'
+    api.write_text(api.read_text()+'\nsum CheckedBit { Good(Bool), Bad(Code) }\n'
+        'rawbit(raw:Word)->CheckedBit exits ok(v)=Good(v), err(e)=Bad(e);\n')
+    for instructions,message in [
+        ('set v 2\n  return ok','cannot establish ok word'),
+        ('set v raw\n  return ok','cannot establish ok word'),
+        ('return err','live')]:
+        mutate.write_text(original+'\nimplements rawbit in raw v? e?\n  '+instructions+'\nend\n')
+        command('check',p,cache,error=message)
+    mutate.write_text(original)
+    api.write_text(api.read_text().split('\nsum CheckedBit')[0])
+    # A pure Core signature and an empty write footprint do not prove an
+    # eligible closed Surface task body.
+    task=(ROOT/'surface/tests/concurrency/scalar-pair/source.vive').read_text()
+    (p/'task.vive').write_text(task.replace('module scalar_pair_candidate;','module tasks;')
+        .replace('right(m:Wide,seed:Wide)->Wide { return Wide(Small(m))+seed+1; }',''))
+    (p/'task-api.vive').write_text('module tasks; right(m:Wide,seed:Wide)->Wide;')
+    (p/'task-core.vive').write_text('implements right in m seed out?\n  set out 0\n  return ok\nend\n')
+    (p/'vive.toml').write_text(main+module('tasks',interface='task-api.vive',core=['task-core.vive'],surface=['task.vive']))
+    command('check',p,cache,error='closed Source')
+    print('Independent receiver: 12 Reference and 12 native pointer results, seven static obligations.')
+
+
+def effects(tmp):
+    fixtures=ROOT/'surface/tests/effects/imported-bounds'
+    cases=json.loads((ORACLE/'CASES.json').read_text())['reused_effect_bounds']['cases']
+    project=tmp/'effects'
+    project.mkdir()
+    for case in cases:
+        src={n:(fixtures/n).read_text() for n in ('lib.vive','entry.vive')}
+        for patch in case['patches']:
+            path=patch['path']
+            if 'append' in patch:
+                src[path]+=patch['append']
+            else:
+                assert patch['old'] in src[path]
+                src[path]=src[path].replace(patch['old'],patch['new'])
+        for name,text in src.items():
+            (project/name).write_text(text)
+        for expectation in case['checks']:
+            manifest='[package]\nname="effects"\nversion="1"\n'+module('lib',surface=['lib.vive'])
+            if expectation['source']=='entry.vive':
+                manifest+=module('entry',surface=['entry.vive'])
+            (project/'vive.toml').write_text(manifest)
+            command('check',project,tmp/'effect-cache',error=expectation['expected'].get('diagnostic'))
+    print('Imported effects: five existing cases in both entry contexts.')
+
+
+def places(tmp):
+    p=tmp/'places';p.mkdir()
+    for label in ('pairs','bytes'):
+        (p/(label+'-api.vive')).write_text('module '+label+';\npub domain W=0..18446744073709551615;\n'+(
+            'pub record Pair { left:W; right:W; }\nswap(p:Pair)->Pair;\npub first(a:W,b:W)->W;'
+            if label=='pairs' else 'write(edit input:Bytes,value:W)->Bool;\npub store(edit input:Bytes,value:W)->Bool;'))
+    (p/'pairs.vive').write_text('module pairs; implements first(a,b) { p:=Pair(a,b); q:=swap(p); return q.left; }')
+    (p/'pairs-core.vive').write_text('implements swap in a b x? y?\n  set x b\n  set y a\n  return ok\nend')
+    (p/'bytes.vive').write_text('module bytes; implements store(input,value) { return write(input,value); }')
+    (p/'bytes-core.vive').write_text('implements write in input value out?\n  bytes.write input 0 u8 value ?\n'
+        '  bytes.write input 1 u8 value ?\n  set out 1\n  return ok\nend')
+    # A rooted loan has the same origin obligations inside a named package.
+    loan='''record Box val:word
+proc choose in left:ref<Box> right:ref<Box> out?:ref<word>@left ok = out err =
+  ref.field out left val
+  return ok
+end
+'''
+    (p/'loan.vive').write_text(loan)
+    projects=''.join(module(label,interface=label+'-api.vive',core=[label+'-core.vive'],surface=[label+'.vive'])
+                     for label in ('pairs','bytes'))
+    (p/'vive.toml').write_text('[package]\nname="places"\nversion="1"\n'+projects+module('loans',core=['loan.vive'])+
+        '[exports]\n"pairs.first"="vive_first"\n"bytes.store"="vive_store"\n')
+    cache=tmp/'places-cache';out=p/'places.so';command('build',p,cache,'-o',out)
+    lib=ctypes.CDLL(str(out))
+    observe(p,cache,lib.vive_first,'pairs.first',[4,9],[9],[9])
+    obs=command('run',p,cache,'--entry','bytes.store','--inputs','hex:0000','17')
+    assert obs==dict(status='ok',result=1,mutableBytes=[[17,17]]),obs
+    refused=command('run',p,cache,'--entry','bytes.store','--inputs','hex:00','17')
+    assert refused==dict(status='err',result=None,mutableBytes=[[17]]),refused
+    fn=lib.vive_store
+    fn.argtypes=[ctypes.c_void_p,ctypes.c_size_t,WORD,ctypes.POINTER(WORD)];fn.restype=ctypes.c_bool
+    for size,ok,expected in [(1,False,[17,99]),(2,True,[17,17])]:
+        data=(ctypes.c_ubyte*2)(0,99);v=WORD(43)
+        assert fn(data,size,17,ctypes.byref(v))==ok and list(data)==expected
+        assert v.value==(1 if ok else 43)
+    (p/'loan.vive').write_text(loan.replace('ref.field out left','ref.field out right'))
+    command('check',p,cache,error="must derive from 'left'")
+    print('Record leaves, visible writes on refusal, and returned-loan origins passed.')
+
+
+def history(tmp):
+    fixture=ROOT/'surface/tests/algorithms/one-head-history'
+    vector=tmp/'vector';vector.mkdir()
+    def copy(path):
+        dest=vector/path.name
+        if dest.exists():
+            return
+        shutil.copy(path,dest)
+        for dep in re.findall(r'^import (\S+\.vive)$',dest.read_text(),re.M):
+            copy(path.parent/dep)
+    copy(ROOT/'core/std/owned_vector.vive')
+    (vector/'vive.toml').write_text('[package]\nname="vector"\nversion="1"\nsources=["owned_vector.vive"]\n')
+    p=tmp/'history';p.mkdir()
+    shutil.copy(fixture/'source.vive',p/'source.vive')
+    name='defra.one_head_history'
+    (p/'vive.toml').write_text('[package]\nname="history"\nversion="1"\n[dependencies]\nvector={path="../vector"}\n'+
+        module(name,surface=['source.vive'])+f'[exports]\n"{name}.run"="vive_walk"\n')
+    out=p/'walk.so';cache=tmp/'walk-cache'
+    command('build',p,cache,'-o',out)
+    fn=ctypes.CDLL(str(out)).vive_walk
+    with (fixture/'histories.tsv').open() as source:
+        for r in csv.DictReader(source,delimiter='\t'):
+            inputs=[int(r[k]) for k in ('parents','availability','root','depth','fuel')]
+            words=[int(r['tag']),int(r['value'])]
+            observe(p,cache,fn,name+'.run',inputs,words,words)
+    print('One-head history: 14 original histories through the package Reference and native worker.')
+
+
+if __name__=='__main__':
+    with tempfile.TemporaryDirectory(prefix='vive-mixed-oracle-') as directory:
+        for run in (independent,effects,places,history):
+            run(Path(directory))
