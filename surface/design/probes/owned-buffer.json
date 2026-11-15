@@ -1,0 +1,21 @@
+{
+  "classification": "informed Core representation control; not Surface syntax/owner identity or terminal-policy qualification",
+  "cases": [
+    {
+      "input": 0,
+      "expected_output": 35
+    },
+    {
+      "input": 7,
+      "expected_output": 42
+    }
+  ],
+  "reference_elements_held": 0,
+  "manual_reason": "Pack and unpack the entire concrete buffer descriptor with metadata; pop35, add original stamp, explicitly call vector_drop.",
+  "limits": "No allocation/nativefree counts, opaque-host inline fields, owner identity/event protocol, Surface ownership, generic disposal policy or native theorem.",
+  "controls": {
+    "owned-buffer.vive": "Concrete representation, generic memory disposal permissions",
+    "owned-resource.vive": "Same representation control, explicit non-forgettable wrapper resource",
+    "owned-resource-drop.vive": "Core admission MUST refuse implicit whole-wrapper drop"
+  }
+}

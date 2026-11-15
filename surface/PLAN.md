@@ -68,6 +68,19 @@ Fresh fullSource2,057methods336.849seconds exits0, preserving the prior2050failu
 Vector finalizer-error precedence, allocator/nativefree counts and new publicfacts
 are not established. The earlier2050Source diagnostic failures remain separate.
 
+### Next S5 stage: private owned wrappers (SF-007)
+
+After the copied-field connector checkpoint, develop [one-owner wrappers](design/owned-wrappers.md)
+with copyable metadata, explicit consuming transfer, destructive unpack and a
+required terminal. Core already supplies pack/unpack/typed occupancy; Surface
+ownership classification and typed lowering remain real work. No grammar/default
+is selected and no implementation is claimed. Preserve all copied record behavior,
+public ABI and pending/host/view boundaries. Coordinate shared.py with Jeff before
+edits; expose any concrete Core host-layout blocker as a separate minimal issue.
+Freeze exact-instance/error/cleanup histories before production code, then qualify
+both emitters and independent native observations. Files, locks, transactions,
+buffers and SSH remain examples with distinct adapter prerequisites.
+
 ### Compiler scaling follow-ups
 
 Jeff's [linear working-memory proposal](../docs/research/compiler-scaling-design.md)

@@ -1,0 +1,31 @@
+import ../../../core/std/owned_vector.vive
+
+record Bundle data:buffer<word> stamp:word
+
+proc probe in input:word result?:word ok input result err input
+  locals vec:Vector<word> restored:Vector<word> cap:word item:word stamp:word bundle:Bundle
+  set cap 0
+  call vector_init<word> vec cap -> put failed
+put:
+  set item 35
+  call vector_push<word> vec item -> packed drop_vec
+packed:
+  set stamp input
+  pack bundle vec stamp
+  unpack bundle restored stamp
+  call vector_pop<word> restored item -> add_value drop_restored
+add_value:
+  add result item stamp
+  call vector_drop<word> restored -> done drop_result
+done:
+  return ok
+drop_result:
+  drop result
+  return err
+drop_restored:
+  call vector_drop<word> restored -> failed failed
+drop_vec:
+  call vector_drop<word> vec -> failed failed
+failed:
+  return err
+end

@@ -1,0 +1,6 @@
+resource Bundle data:buffer<word> stamp:word
+
+proc rejected in bundle:Bundle ok - err -
+  drop bundle
+  return ok
+end

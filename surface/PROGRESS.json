@@ -633,7 +633,7 @@
     "status": "#429 finite native and fresh2057Source checkpoint pass; verified retention/publication next",
     "published_checkpoint": "e0890caff",
     "next_design": "surface/PLAN.md",
-    "next": "Commit candidate with tests/specs and receiver, qualify frozen6histories, retain #428 original full failure/parser followup separately.",
+    "next": "Finish #429 retention/publication, then freeze SF-007 private owned-wrapper semantics and independent exact-duty packet before choosing grammar or typed lowering.",
     "scoped_field_candidate": {
       "freeze": "709c74258",
       "contract": "surface/tests/records/field-scopes/CONTRACT.md",
@@ -656,7 +656,8 @@
       "seconds": 336.849,
       "exit": 0,
       "prior_failure": "e0890caff2050exit1 remains separately retained; parserfixace789994 passes42affectednormal/-O"
-    }
+    },
+    "owned_wrapper_plan": "surface/design/owned-wrappers.md"
   },
   "history": {
     "index": "surface/history/README.md",
