@@ -8,7 +8,10 @@ callee wrapper/child cleanup stay distinct; ordinary consumed Err0 remains
 successful Source result transport. Both emitters reuse typed owner slots.
 The first real shared Core admission caught a duplicate lexical cleanup label;
 the epilogue now marks its saved procedure failure root. Original development
-failure and unchanged manual cases are preserved; native qualification is pending.
+failure and unchanged manual cases are preserved. Native qualification atea8771b75
+passes12 Reference/24 pointer/24 value observations, four static actors and two
+separate informed metadata faults.95affected Source methods pass normal/-O;
+earlier local-wrapper runtime cases replay separately as compatibility evidence.
 Core typed calls, occupancy, host ABI and review16c39a49d are unchanged. The paired
 reference adds no Core rule/proof grant. Wrapper results/edit/view/public inputs,
 multiple owners, compound extras and broader resource profiles remain excluded.

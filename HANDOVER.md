@@ -1,11 +1,20 @@
 # Vive recovery checkpoint
 
-Continue on `main`. No owner pause or active native build hold applies. For the current Surface task, read [STATE](surface/STATE.md) and `active_work` in [PROGRESS.json](surface/PROGRESS.json).
+Continue autonomously on main; no owner pause. Private consuming wrapper inputs
+are qualified at ea8771b75 (feature87c6d37f2): six client cases,12Reference/
+24pointer/24value, four static actors and two separate informed faults.95affected
+Source methods pass normal/-O; earlier local-wrapper runtime cases replay0 as
+reused compatibility. Allholds released. See surface/STATE.md and compactPROGRESS.
+The first shared b12-label failure is retained; the epilogue uses a saved root.
+Earlier full2082Source atf4d stays separate; no new full-suite claim for helpers.
 
-The local constructor and destructive unpack for a private one-owner wrapper were qualified at `f4d13eec2`. Four Source histories passed eight Reference, sixteen pointer-ABI and sixteen value-ABI observations. Six static cases and two metadata faults were checked separately. The first full Source run reported three failures in 2,081 tests; after the compatibility fix, a fresh run passed all 2,082 tests. [Source qualification](surface/tests/records/owned-wrappers/source-candidate/QUALIFIED.json)
+PairedD182/C193check0, unchanged Core review16c39a49d/814paths and ABI. Jeffdocs
+through50efd204e mergedintact684fea3c7; onlygeneratedHTMLconflicts regenerated.
+Raw helperretention pending, thenpublish. Rootlastpublished47b9afd04. Next direct
+privatewrapper-return packet d34f3157c is frozen/unimplemented; no owningResult,
+publicABI/nested/host/pending or genericresource/nativeproof/token-gain claim.
 
-Next, implement private consuming helper inputs against the [frozen helper cases](surface/tests/records/owned-wrappers/take-helpers/README.md). Wrapper returns, nested owners, public ABI transport and broader resource support remain open. The paired specification edition is D181/C192. The Core interface review covers 814 paths at `16c39a49d`.
-
-Shahzad's team recovered the original curated Opus R1 log. Run `python3 scripts/artifacts.py restore opus-r1-curated-log --from release` for the exact 5,922 bytes. [Recovery record](docs/research/results/object-model/opus/log-recovery.json)
-
-Keep the active Core Lake cache. The owner's atlas uses port 8791; port 8787 is occupied on that host. Announce published checkpoints on the project board and read back the notice. Keep credentials and `.local/` files outside Git and release assets.
+Atlas8791D182 build/readercheck underway; don'trebuild whilebrowsercheckruns.
+Core.lake2GiBactive retained; noownedRustoutputs.8787otherproject. Recovered exact
+Opuslog publishedfebd4b4f8; JeffDocs restored/wiredit. Everypushboardnotice/readback.
+Keep.local/credentials outofGit/releases; preservefailed/reused/rawevidence.

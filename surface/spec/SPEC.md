@@ -1725,11 +1725,11 @@ separate from its current lexical cleanup label; destructive unpack can change
 that cleanup target. Existing copyable scalar/record calls and public host ABI
 retain their behavior. This adds no scope/host/pending or wrapper-result grant.
 
-[Six independent helper histories](../tests/records/owned-wrappers/take-helpers/README.md)
-were frozen at `78fa5c3b8`. Initial Source checks and both Core products/twelve
-Reference observations pass; the first shared duplicate-label failure and fix
-remain distinct. Fixed-revision native and fault qualification are pending.
-These are bounded development rules, not a production syntax freeze or theorem.
+The [qualification](../tests/records/owned-wrappers/take-helpers/QUALIFIED.json)
+at `ea8771b75` covers normal CLI admission, both emitters, twelve Reference and
+twenty-four observations for each native return carrier. Four static actors and
+two informed fault products remain separate. Frozen cases, first failures, reused
+controls and limits are retained with that record; no native theorem follows.
 
 <a id="s-record-003"></a>
 **S-RECORD-003 - Irrefutable copyable record bindings.**

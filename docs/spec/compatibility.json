@@ -612,7 +612,7 @@
       },
       "owned_product_take_inputs": {
         "rule": "S-RECORD-013",
-        "status": "development-Source-Core-Reference; fixed-native-pending",
+        "status": "finite-private-take-Source-qualified; broader-owning-results-pending",
         "cases": "surface/tests/records/owned-wrappers/take-helpers/CASES.json"
       }
     },
@@ -6341,10 +6341,11 @@
       "issue": 431,
       "freeze": "78fa5c3b8",
       "cases": "surface/tests/records/owned-wrappers/take-helpers/CASES.json",
-      "status": "Source-and-development-Core-Reference-pass; fixed-native-pending",
+      "status": "finite-normal-CLI-Core-Reference-pointer-value-qualified-at-ea8771b75",
       "scope": "One explicitly typed private take product input; scalar/Bool extras with monomorphic inference; scalar/Result output; exact entry and post-unpack cleanup.",
       "companion_review": "Existing typed Core calls/occupancy/word host ABI unchanged; review16c39a49d remains applicable.",
-      "limits": "No wrapper results/edit/view/public/multipleowner/compoundextras/host/pending/scope grants or native/performance theorem."
+      "limits": "No wrapper results/edit/view/public/multipleowner/compoundextras/host/pending/scope grants or native/performance theorem.",
+      "qualification": "surface/tests/records/owned-wrappers/take-helpers/QUALIFIED.json"
     }
   }
 }

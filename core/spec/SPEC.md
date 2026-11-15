@@ -629,7 +629,8 @@ Surface S-RECORD-013 additionally passes one private owned product to a consumin
 Source helper. It uses the existing typed Core call and per-exit occupancy rules;
 ordinary Source Err0 stays a successful Core result transport. Callee wrapper/
 child cleanup and the shared procedure's terminal failure label are separate
-Surface lowering obligations. No Core operation, ABI or proof rule changes.
+Surface lowering obligations. The finite qualification at `ea8771b75` exercises
+both emitters and native carriers; no Core operation, ABI or proof rule changes.
 
 A record or variant can declare `derive copy forget`, or either use separately. The checker derives the requested permission from its fields or all case payloads. A generic declaration inherits conditions only on the parameters its representation uses. `dup dest src` requires copying. If `dest:T` and `src:ref<T>`, it copies the referenced value. Dotted operands follow the same type and visibility rules. Overwriting an occupied place, `clear`, and leaving a local in scope on an ordinary exit require permission to forget its contents. Explicit disposal, mandatory settlement and permission to cross a worker boundary have their own rules. A nominal wrapper around a word can grant the same uses as a word. A resource with the same bits still requires settlement.
 

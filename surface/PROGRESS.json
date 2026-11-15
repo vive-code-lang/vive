@@ -89,7 +89,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "16c39a49def8fce1bc647b50ca520ad750fb9918",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Private consuming wrapper inputs with exact callee trap cleanup",
+  "next_milestone": "Direct private wrapper returns with exact transfer and cleanup",
   "milestones": [
     {
       "id": "S0",
@@ -631,10 +631,10 @@
       "core/spec/",
       "docs/spec/"
     ],
-    "status": "Private consuming wrapper inputs implemented; focused Source/Core/12Reference development checks pass, fixed-native qualification pending",
+    "status": "Private consuming wrapper inputs qualifiedea8771b75;95affectedSource normal/-O0; reused local-wrapper fullflow0; verified raw retention preparing",
     "published_checkpoint": "47b9afd04",
     "next_design": "surface/PLAN.md",
-    "next": "Commit bounded take-helper connector/receiver, then qualify six histories and static/fault controls across both emitters and native roots",
+    "next": "Publish helper qualification and merged docs, then implement direct private wrapper returns from frozend34f3157c",
     "scoped_field_candidate": {
       "freeze": "709c74258",
       "contract": "surface/tests/records/field-scopes/CONTRACT.md",
@@ -686,7 +686,13 @@
         "actual_exit": 0,
         "prior_2081_exit1_preserved": true
       },
-      "source_retention": "docs/research/results/owned-wrapper-source-linux.json"
+      "source_retention": "docs/research/results/owned-wrapper-source-linux.json",
+      "take_qualification": "surface/tests/records/owned-wrappers/take-helpers/QUALIFIED.json",
+      "take_implementation": "87c6d37f2",
+      "take_freeze": "78fa5c3b8",
+      "returns_freeze": "d34f3157c",
+      "returns_status": "unimplemented",
+      "docs_merge": "684fea3c7"
     }
   },
   "history": {
