@@ -1,0 +1,45 @@
+module scoped_byte_traversal;
+domain Byte = 0..255;
+domain Code = 0..31;
+domain Count = 0..63;
+domain Index = 0..63;
+domain Value = 0..511;
+domain Word = 0..65535;
+domain Guard = 0..15;
+domain Small = 0..2;
+domain Flow = 0..2;
+byte_length(edit input:Bytes)->Result[Count,Code];
+load_byte(edit input:Bytes,index:Index)->Result[Byte,Code];
+store_byte(edit input:Bytes,index:Index,value:Value)->Result[Byte,Code];
+
+visit(edit cell:Bytes,logical:Index,stop:Index,refuse:Bool)->Result[Byte,Code] {
+    prior := load_byte(cell,0)?;
+    written := store_byte(cell,0,Value(prior)+Value(logical)+1)?;
+    if refuse && logical == stop { return Err(19); }
+    return Ok(written);
+}
+
+walk(edit input:Bytes,first:Index,count:Count,stop:Index,refuse:Bool,flow:Flow,guard:Guard)->Result[Count,Code] {
+    length := byte_length(input)?;
+    for offset in 0..count {
+        logical := first+Index(offset);
+        if logical >= Index(length) { return Err(7); }
+        visited := visit(input[logical..logical+1],logical,stop,refuse)?;
+        if flow == 2 { checked := Small(guard); }
+    }
+    return Ok(count);
+}
+
+pub run(edit input:Bytes,first:Index,count:Count,stop:Index,refuse:Bool,flow:Flow,guard:Guard)->Result[Word,Code] {
+    match walk(input,first,count,stop,refuse,flow,guard) {
+        Ok(completed) => { return Ok(Word(completed)); }
+        Err(code) => {
+            if flow == 1 {
+                reused := store_byte(input,0,201)?;
+                length := byte_length(input)?;
+                return Ok(Word(length)*100+Word(code));
+            }
+            return Err(code);
+        }
+    }
+}
