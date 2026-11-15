@@ -2,20 +2,13 @@
 
 Choose tests by the behavior changed. Start with the affected compiler or tool suite, then use real Core/reference/native integration when lowering or ABI behavior changes. A retained report is historical evidence, not a new test run.
 
-The component and retained-evidence Make targets restore archived research receipts automatically. For direct Python discovery, first run `python3 scripts/artifacts.py restore research` at the repository root. [Evidence storage](../docs/artifacts/README.md)
-
-Use the [repository test map](../docs/repository-architecture.md#test-locations-and-entry-points) to choose a scope. `make test-surface-unit` exercises isolated components. `make test-surface-component` runs several Surface stages together. `make test-surface-python` discovers those suites and the retained validators from `make test-surface-evidence`. The real Core and native routes have separate targets.
-
-For compiler iteration, start with the unit and affected component tests. Run retained validators when changing reports or their validation, and use `test-surface-python` for the complete Python suite. Shared provider data and source transformations live in `tests/fixtures/`. Tests construct fixtures directly, so a suite can run independently of another test class's setup.
-
-
-The retained token-accounting tests use the pinned tokenizer in `surface/authoring/requirements.txt`. Install it into the interpreter selected by the test target.
+From the repository root, run the full Python suite with the pinned tokenizer, restored research receipts and canonical temporary paths:
 
 ```sh
-.venv/bin/python -m pip install -r surface/authoring/requirements.txt
-make test-surface-python PYTHON=.venv/bin/python
+./dev check surface
 ```
 
+For compiler iteration, start with the affected tests. `./dev check surface --match NAME` filters discovery in the same environment. The underlying Make targets run unit, component, and retained-evidence suites separately with your selected Python. Component and retained-evidence targets restore their inputs automatically. For direct Python discovery, run `python3 scripts/artifacts.py restore research` first. Shared provider data and source transformations live in `tests/fixtures/`. [Test map](../docs/repository-architecture.md#test-locations-and-entry-points) · [Evidence storage](../docs/artifacts/README.md)
 
 Independent behavior and the complete Surface → Core → native-output path are release gates for every implemented subset. A parser pass, a checked handwritten Core program, or agreement between two backends is insufficient alone. See the [implementation plan](PLAN.md) and [durable checkpoint](PROGRESS.json) for what has actually run.
 

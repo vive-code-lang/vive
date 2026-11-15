@@ -2,7 +2,6 @@
 import json
 from pathlib import Path
 import re
-import sys
 import unittest
 from unittest.mock import patch
 
@@ -10,10 +9,6 @@ from surface.compiler.call_planning import emit_auto, expansion_counts
 from surface.compiler.frontend import Diagnostic, Token
 from surface.compiler.modules import load
 from surface.compiler.shared import emit_shared
-
-# Match the existing root numeric unittest's Source-only import convention.
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'experiments'))
-from compiler import compile_source as numeric_check, Diagnostic as NumericDiagnostic
 
 HERE = Path(__file__).resolve().parents[1] / 'build/scaling-handoff'
 
@@ -65,26 +60,6 @@ class ScalingHandoff(unittest.TestCase):
         self.assertEqual(attempts, [{'leaf'}, None])
         self.assertEqual((core, mapping), complete)
         self.assertEqual(decision, self.packet['call_selection'])
-
-    def test_numeric_branch_and_loop_bindings_cannot_escape(self):
-        head = 'domain A=0..20; pub fn f(n:A)->A{'
-        for body in ['if true{let inner=n;}return inner;',
-                     'while n>0{let inner=n;}return inner;']:
-            with self.subTest(body=body), self.assertRaises(NumericDiagnostic) as caught:
-                numeric_check(head + body + '}')
-            self.assertEqual(caught.exception.code, 'E0101')
-
-    def test_numeric_sibling_locals_and_outer_assignment_remain_valid(self):
-        numeric_check('domain A=0..20; pub fn f(n:A)->A{var out=n;'
-                      'if n>0{let inner=n;out=inner;}else{let inner=A(0);out=inner;}'
-                      'while out>0{let inner=out;out=inner-1;}return out;}')
-
-    def test_numeric_nested_shadowing_stays_refused(self):
-        for block in ['if true', 'while n>0']:
-            with self.subTest(block=block), self.assertRaises(NumericDiagnostic) as caught:
-                numeric_check('domain A=0..20; pub fn f(n:A)->A{let outer=n;'
-                              + block + '{let outer=n;}return outer;}')
-            self.assertEqual(caught.exception.code, 'E0104')
 
     def test_fold_non_limit_failure_propagates_without_retry(self):
         checked = load(HERE / 'source.vive')

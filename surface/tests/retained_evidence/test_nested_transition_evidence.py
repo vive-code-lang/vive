@@ -2,13 +2,11 @@
 import copy
 import json
 from pathlib import Path
-import sys
 import unittest
 
-HERE = Path(__file__).resolve().parents[1]
-ROOT = HERE.parents[1]
-sys.path.insert(0, str(HERE))
-from resources.nested.transitions.evidence import validate
+from surface.tests.resources.nested.transitions.evidence import validate
+
+ROOT = Path(__file__).resolve().parents[3]
 
 
 class NestedTransitionEvidence(unittest.TestCase):
