@@ -76,10 +76,15 @@ One incoming normal readonly Bytes task root is implemented2bd7b2e98 with
 81focused Source methods passing normal/-O. It forwards the immutable descriptor
 while scalar actuals remain distinct snapshots. Original edit bindings, including
 call-local readonly downgrades, windows, Words and stored descriptors are refused.
-The first actual receiver at644d16025 stopped before Core admission because its
-signature parser did not expand existing `ok = ... err =` frame shorthand;
-its original failed receipt is preserved. Receiver correction and full native
-backing/canary/launch observations are next; no runtime pass claimed yet. Owning/Core-backed types and compound
+The corrected receiver atfbaa8e022 passes16Reference/36native,52commands0 and
+actual runner/supervisor0. Full input/canaries and actual pthread phase vectors
+match; emitted Core actually forwards the shared immutable descriptor and distinct
+scalar captures.85focused methods pass normal/-O. The first644d16025receiver
+parser failure remains separate. [Qualification](tests/concurrency/readonly-byte-workers/QUALIFIED.json).
+Raw release retention is in progress. Next direct known copyable record captures
+need per-occurrence flattened snapshots; an independent packet is preparing.
+Repeated Words/span captures remain deferred: Core's same-incoming Bytes
+manufacturing does not apply to span, whose actuals require distinct places. Owning/Core-backed types and compound
 captures remain excluded. No new physical task ABI is selected.
 
 Earlier owning records/results, byte/word libraries and tool milestones remain

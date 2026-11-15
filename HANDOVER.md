@@ -2,8 +2,8 @@
 
 Continue autonomously on main; no owner pause. Root integrates focused Conventional
 Commits and verifies push notices. Start with surface/STATE.md and PROGRESS.json.
-Publishedbcba380dd; current local644d16025 plus pending current-state docs.
-No active HEAD/compiler hold after readonly receiver stopped before Core.
+Publishedbcba380dd; local3f48f8ea9 plus pending current-state docs.
+No active HEAD/compiler hold; corrected readonly gate complete.
 
 Latest full at20998ceb0 passes2820/478.065s, actualtest0/detachedcompletionrecord0
 and stableHEAD. Includes imported-public effect correction, joined-tail propagation,
@@ -19,8 +19,12 @@ Packet5441b0e09 fixes8manual histories plus native-onlyEAGAIN. Receiver644d firs
 attempt failed beforeCore: parser did not expand existing = frame shorthand.
 Preserve /tmp/vive-readonly-byte-workers-qualified-20261115 failed report;
 NativeReceiver fixing only checker parser, then rerun under new producing revision.
-No native pass yet. Next independent mixed-package cases are in preparation;
-Jeff owns adapter/driver, origin e85 proposal not yet locally merged.
+Corrected receiverfbaa passes16Reference/36native,52commands0,actualrunner/supervisor0;
+full backing/canaries/phase and actualdescriptortransport checked.85Source methods
+normal/-O0; rawretention agentpreparing (DO NOT stage; rootowns index).
+Next directknownrecordcaptures independentpacket is scratch-only; Wordsrepeats
+deferredbecauseCoreduplicatebytes mechanism doesnotapplyto span.
+Jeff owns mixed adapter/driver; e85proposal merged locally, independentcases preparing.
 
 D204/C215, reviewed Core16c39a49d/814paths; no Core ABI/source-lock change.
 Atlas8791 earlierD199 build/static0; no fresh browser.8787 another project.

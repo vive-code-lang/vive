@@ -44,10 +44,15 @@ focused methods under the existing checked frame. Known scalar-leaf records insi
 e0f238795:16Reference/36native and73focused methods per Python mode. Full2820
 at20998 passes after these compositions, with raw retained in
 [task-record-values](../docs/research/results/task-record-values-linux.json).
-Next qualify one original readonly Bytes root shared across both pure workers;
+One original readonly Bytes root shared across both pure workers now qualifies at
+fbaa8e022:16Reference/36native,52commands0 and85focused methods normal/-O;
 connector2bd7b2e98 preserves distinct scalar snapshots and rejects edit downgrades.
 The frozen packet5441b0e09 keeps unchanged full backing/canaries and launch/trap
-outcomes independent from actual Core transport/native observations. Keep
+outcomes independent from actual Core transport/native observations.
+Next admit direct named known scalar-leaf record captures through distinct flattened
+snapshots, retaining no implicit owner or outcome capture permission. Repeated
+Words/span actuals cannot reuse the same incoming slot under current Core rules;
+they need a separate checked distinct-view mechanism rather than the Bytes rule. Keep
 application errors, worker traps and launch refusal separate, with complete
 vacant multiword output cleanup. Continue
 remaining S2/S5 work; bounded connectors are not full resource coverage.
