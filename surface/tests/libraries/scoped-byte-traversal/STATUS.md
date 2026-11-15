@@ -8,12 +8,14 @@ Both call modes pass 16 Reference/32 pointer/32 generated value-root observation
 at O0/O2. Status, output publication, byte effects and native canaries match.
 Late bounds Err7 and callback Err19 preserve written prefixes; parent recovery
 edits the restored root. A modeled postwrite trap retains its byte write.
-Callback counts/traces are UNOBSERVED; frozen forecasts are not event evidence.
+This original qualification measured public outcomes. A later independent
+[debugger replay](README.md#observe-callback-entries-and-returns) measured the
+frozen callback entry and return forecasts at c5db75ebd.
 Three Source actors refuse with S_VIEW. Separate admitted same-API wrong-index
 faults match all eight manual forecasts: 16 Reference/16 pointer O2 observations;
 unchanged native oracles reject both products with exit 1.
 All 53 expected statuses match (48x0,2x1,3x2); runner and supervisor exit 0.
 306 inputs, seven tools and 162 Lean imports stay stable; provider snapshot matches.
 Ten ELF/196608 allocated bytes retired. [Qualification](QUALIFIED.json) records
-limits; raw retention is pending. No generic traversal, callback counts, token/
-performance gain, allocator/free counts or native theorem is claimed.
+limits. Raw retention for that run is pending. Generic traversal semantics,
+allocation/free counts, performance and native proof remain outside this study.

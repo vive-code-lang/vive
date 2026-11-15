@@ -7,6 +7,7 @@ toolchain pinned by `core/lean-toolchain`, run:
 (cd core && lake build vive nativeC)
 python3 surface/tests/concurrency/scalar-pair/replay/check.py synchronous
 python3 surface/tests/concurrency/scalar-pair/replay/check.py candidate
+python3 surface/tests/concurrency/scalar-pair/replay/check.py mixed
 ```
 
 Use `--cc clang` or `--lake /path/to/lake` to select another installed
@@ -14,7 +15,7 @@ tool. The receiver uses a temporary build directory. The synchronous command
 runs the arithmetic as ordinary calls. The candidate command compiles the frozen scoped programs
 directly and propagates a frontend rejection.
 
-Both modes use the original [eight cases and launch-refusal control](../CASES.json)
+The synchronous and candidate modes use the original [eight cases and launch-refusal control](../CASES.json)
 and [ordered holdout](../ORDERED.json). Each program passes through the
 inline and shared call pipelines. Core Reference checks the status, output
 words and held elements. Linux clients exercise the pointer export with
@@ -36,6 +37,13 @@ the host with `-pthread -Wl,--export-dynamic -ldl`. Call
 `launch_actor_begin(refuse)` in a fresh process, invoke the public export,
 then read `launch_actor_read()`. Only the short-lived refusal process
 changes its own soft thread limit and, if root, switches to `nobody`.
+
+The `mixed` mode runs one scalar and one Result-valued worker in each
+orientation. Its [case table](../../result-workers/mixed/cases.json) gives the
+expected outer Ok payload or `null` for a checked trap. A launch-refusal trial
+reuses the ordinary successful inputs for each entry. The same native actor
+checks public words, pointer sentinels on failure and the real pthread events.
+[Mixed-width results](../../result-workers/STATUS.md)
 
 ## Worker entries on Linux
 
