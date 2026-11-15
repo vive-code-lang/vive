@@ -40,3 +40,4 @@ The first release scanned the eight odd-indexed bytes individually. On Apple M5 
 
 The build patch contains LGPL-licensed context from the pinned FFmpeg source. The optional configuration selects FFmpeg’s version 3 license mode. [Upstream license files](upstream/licenses)
 
+Use the direct NAL comparison for scanner and unescape changes, then replay the registered decoder cases when changing the FFmpeg adapter. The checked exports do not replace H.264 or HEVC slice decoding.

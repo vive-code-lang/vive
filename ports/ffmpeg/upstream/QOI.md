@@ -28,3 +28,5 @@ The two checkers take `--report PATH` to write portable JSON; generated images a
 - The standalone differential also covers each opcode, 62-pixel run boundaries, RGB-to-RGBA expansion, short output, malformed headers, incorrect markers, truncated chunks, and guarded padded or reverse-order destinations.
 
 The optional integration is configured with `--enable-version3` following FFmpeg’s external-library licensing rules. The [upstream notices](licenses/) and the [Vive project license](../../../LICENSE) apply to their respective sources.
+
+Use `qoi_build.py --mode` to select the build configuration and `--out` to isolate it from retained results. The upstream checker exercises registration; the standalone QOI checker exercises the codec independently.

@@ -64,3 +64,5 @@ The selected checked worker also passed all 16,777,216 Paeth triples, all
 65,536 Average pairs and 5,000 mixed rows against a scalar oracle. Each
 exhaustive domain ran for both four- and eight-byte pixels. The original
 worker and its timing controls remain available at revision `9126ce2`.
+
+Keep the ordinary and sanitizer configurations in distinct output directories. The upstream scanline comparison and the public PNG command checks cover different boundaries.

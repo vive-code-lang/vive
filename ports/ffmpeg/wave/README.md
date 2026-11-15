@@ -25,3 +25,5 @@ python3 ports/ffmpeg/wave/check.py --native-c core/.lake/build/bin/nativeC \
 ```
 
 The frozen Core compiler was built at `fc5d5d5307b5efda65744ae73528238c06740a34`. The test compares 86 complete file/pipe outputs and 160 raw sample conversions against the pinned binary. Eighteen CLI cases cover file and pipe inputs, and named and pipe outputs, across three widths and channel counts 1, 2 and 6. Both the release and fully instrumented commands passed the same cases. A raw producer received an open WAVE header before sending its first sample. A live six-channel packed stream publishes its first 18-byte frame before EOF, then rejects a one-byte tail after its two complete frames. A nondefault three-channel speaker mask also survives a WAVE-to-WAVE conversion through a pipe. [Replay](check.py) · [Output canaries](guards.c) · [Results](results.json)
+
+For a fresh local comparison, direct any new report to scratch with `--report /tmp/wave.json`. The reference argument is the FFmpeg executable, while `--cli` selects the standalone Vive command.

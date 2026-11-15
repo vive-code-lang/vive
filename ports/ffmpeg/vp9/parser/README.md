@@ -15,3 +15,5 @@ make ffmpeg ffprobe
 ```
 
 By default Clang can inline the checked classifier into the FFmpeg parser. Pass `--no-local-exports` to build.py to use the external archive. The parser follows `libavcodec/vp9_parser.c` by Ronald S. Bultje and Clément Bœsch, licensed under LGPL-2.1-or-later.
+
+Keep `$PROVIDER` absolute before changing into `$BUILD`; otherwise the configure include and library paths resolve from the wrong directory. The parser provider does not replace VP9 frame decoding.

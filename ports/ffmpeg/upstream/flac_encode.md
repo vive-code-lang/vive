@@ -52,3 +52,5 @@ The timing corpus contains deterministic PCM with small random perturbations and
 ## Notices
 
 `flac_encode.patch` retains context from FFmpeg's FLAC encoder, copyright 2006 Justin Ruggles, and the configure script, copyright 2000–2002 Fabrice Bellard, 2005–2008 Diego Biurrun and 2005–2008 Mans Rullgard. The encoder is LGPL 2.1 or later. The configure script retains its upstream terms. The opt-in FFmpeg build uses its version 3 licensing option. Vive's checked code and adapter use the [project license](../../../LICENSE). The upstream license texts are retained in [licenses](licenses). [FFmpeg licensing at the source pin](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/LICENSE.md)
+
+The encoder builder accepts `--library` for an explicitly prepared provider archive. Use the matching compiler and source checkout when rebuilding that archive; the decoder and encoder qualifications are separate.

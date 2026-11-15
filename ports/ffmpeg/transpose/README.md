@@ -38,3 +38,5 @@ python3 "$T/safety.py" --work "$W/controls-asan" --stock "$W/stock" --candidate 
 ```
 
 The [first registered comparison](BENCHMARK.md) measures the earlier pixel-dispatch implementation at `536fbd29`. The [row/word experiment](experiments/dispatch/README.md) isolates the first packed algorithm. The optional [patch](transpose.patch) carries upstream FFmpeg source context from Stefano Sabatini and Vitor Sessak under [LGPL-2.1-or-later](../upstream/licenses/COPYING.LGPLv2.1). The new Vive pixel procedure uses the project's Apache-2.0 WITH LLVM-exception license.
+
+The registered filter and its performance study have separate entry points. Use the functional comparison before interpreting timings, and consult [the benchmark registration](BENCHMARK.md) for the frozen workload and admission rules.
