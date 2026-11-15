@@ -2,38 +2,57 @@
 
 Research that spans the language, compiler, runtime and agent workflow belongs
 here. Each study distinguishes inspected source, tested behavior, modeled
-guarantees and proposed work. The implementation plans remain with their layers.
+guarantees and proposed work. The implementation plans remain with their layers. Use the scope and state column to distinguish completed measurements, bounded qualifications and unresolved proposals. A study can retain a finished experiment while its proposed design remains open; follow the linked module guide for current behavior.
+
+## Compiler, optimizer and native code
 
 | Study | Scope and state |
 | --- | --- |
 | [Native library layout](native-library-layout.md) | Same-object linker size controls: 14,736 to 5,832 bytes in one word worker; mapping policy differs, no default/performance/deployment claim |
 | [Core compiler design review](core-compiler-design-review.md) | Checked loop semantics, typed lowering plans, SSA fact ownership and the Core/LLVM boundary, informed by the measured byte-fold change. |
-| [Linear-space compiler algorithms](compiler-scaling-design.md) | Proposed algorithms for declaration checking, SSA and ownership, bounds and loop optimization, package invalidation and multi-root emission, with separate time, memory and output bounds. |
+| [Linear-space compiler algorithms](compiler-scaling-design.md) | The [implementation and scaling measurements](../../benchmarks/results/2026-11-14-linear-compiler/README.md) cover type admission, SSA, bounds and package loading. The design records the outstanding whole-build memory bounds. |
 | [Embedded build inputs](embedded-build-inputs/README.md) | Six isolated warm/cold/fix controls reproduce missing include invalidation; focused Core fix owned by Jeff, no existing-artifact staleness or speed claim |
 | [Qualification dependencies](qualification-footprints.md) | Proposed command-specific installation/provider profiles and causal invalidation controls; existing exact-tree policy remains unchanged |
 | [Generated control depth](generated-control-depth.md) | Retained rustc parser-stack failure on checked Surface/Core output; explicit tool-envelope replay and proposed renderer-depth controls, without performance or default-stack qualification |
+| [Core optimization and standard-library representations](optimization-policy.md) | Proposed storage and value analyses, loop and scan abstractions, and target-aware decisions grounded in the 44-case native suite |
+| [Trusted tool installations](trusted-tool-installations.md) | Relocatable producer/query selection; tool trust, provenance and fresh admission stay separate; proposed installation gates only |
+| [Cross-root native sharing](cross-root-native-sharing.md) | Source review of separate root lowering and internal export-local wrappers; matched LTO and joint multi-root planning remain unselected experiments |
+| [Native code ownership and runtime qualification](native-code-boundary.md) | Core, standard-library and application-port ownership and qualification boundaries. |
+
+## Language values, storage and ownership
+
+| Study | Scope and state |
+| --- | --- |
 | [Values, use contracts and call transport](value-use-and-call-transport.md) | Independent Astra/Opus review and resolved corrections; staged Core/Surface work with existing defaults preserved |
 | [Read, identity and capture controls](read-contract-controls.md) | First bounded S1 comparison of explicit snapshot/place/stable-shallow policies; finite model only, no new language default |
 | [Pinning, places and duties](pinning-and-duty-controls.md) | Explicit handle/place/loan and exact protocol-duty histories with separately frozen additions; prospective finite models, not compiler admission |
 | [Object-model controls](object-model-controls.md) | Source, tool pins, failed predictions, fresh replay and finite actual-Core summary checks; no native theorem or performance claim |
-| [Core optimization and standard-library representations](optimization-policy.md) | Proposed storage and value analyses, loop and scan abstractions, and target-aware decisions grounded in the 44-case native suite |
+| [Stored resource outcomes](stored-resource-outcomes.md) | Core library and separate inline research; custody, scope, refusal and fault gates before any Surface storage extension |
+| [Read-only word-span entry](readonly-word-spans.md) | Qualified bounded Source/Core/Reference/native connector; raw carrier versus element-domain validity, scalar limits, host duties and retained independent evidence |
+| [Checked projection catalogs](checked-projection-catalogs.md) | Bounded private groups are implemented and qualified; [complete accounting](../../surface/tests/projection-catalog/accounting/README.md) misses the minimum 2× gate, with broader catalogs still proposed |
+| [Signed domain admission](signed-domain-admission.md) | Source-reviewed Core support and unresolved Surface semantic and transport work; no new signed default. |
+
+## Operations, resources and host boundaries
+
+| Study | Scope and state |
+| --- | --- |
 | [Checked async operation contracts](async-operation-contracts.md) | Nuclei source research and independent Opus 5.5 xhigh review; staged cancellation, completion and buffer-custody work; no async/runtime adoption |
-| [Trusted tool installations](trusted-tool-installations.md) | Relocatable producer/query selection; tool trust, provenance and fresh admission stay separate; proposed installation gates only |
 | [Query cancellation ownership](query-cancellation-ownership.md) | Parent-death, supervisor and cgroup alternatives; six proposed leaf controls; no changed runtime approval or cancellation execution |
 | [Operation-contract corpus](operation-contracts.md) | Prospective S1 owned-read histories, intermediate access/custody observations and explicit unresolved shutdown; Surface/OS adapters pending |
 | [Operation source boundary](operation-source-boundary.md) | Core-reviewed S5 boundary for exact views and split duties; private terminal and whole-operation forwarding subsets are implemented; branch plans have separate internal qualification, while owning Surface bodies and OS adapters remain pending |
 | [Complete operation composition](operation-composition.md) | D60 qualifies one private lexical client with explicit incoming roles and static handlers; original unequal-frame forms still refuse; stored alternatives and physical I/O remain separate |
-| [Stored resource outcomes](stored-resource-outcomes.md) | Core library and separate inline research; custody, scope, refusal and fault gates before any Surface storage extension |
+| [Borrowed bytes and library outcomes](borrowed-byte-calls.md) | Internal word/byte, mutation and host-publication evidence; 432 actual FFmpeg packet histories with 288 complete checked records matching stock; normal admission and matched cost gates remain pending |
+| [Borrowed host contracts for ordering](host-ordering-contracts.md) | Separate S2/S5 host-schema, outcome, lifetime/stability and original-object connector plan; metadata completeness does not admit host objects into Source |
+
+## Source studies and agent workflows
+
+| Study | Scope and state |
+| --- | --- |
 | [Bend 2 source study](bend-2-source-study.md) | Pinned checker/kernel/codegen/runtime/history review, eight local probes and bounded cross-layer experiments; no Bend backend or runtime adoption |
 | [Authored origins through elaboration](authored-origin-correspondence.md) | Pinned Rust MIR, MLIR and Clang source review; explicit source/lookup/lineage/final-Binding distinctions for a default-off internal Surface experiment, with no public authority or native proof |
 | [Agent authoring and deployment](agent-authoring-and-deployment.md) | Prior art and experiments connecting compact agent decisions, checked editing and code sharing; candidates and measured subsets stay distinct |
 | [Staged schema maintenance](staged-schema-maintenance.md) | Source-only Surface/Core task candidate separating count, flush/sync order, consuming close and publication; no registered study or runtime result |
-| [Borrowed bytes and library outcomes](borrowed-byte-calls.md) | Internal word/byte, mutation and host-publication evidence; 432 actual FFmpeg packet histories with 288 complete checked records matching stock; normal admission and matched cost gates remain pending |
-| [Cross-root native sharing](cross-root-native-sharing.md) | Source review of separate root lowering and internal export-local wrappers; matched LTO and joint multi-root planning remain unselected experiments |
 | [Future leads](future.md) | Deferred work, including ra-jit-style incremental compilation after feature/performance gates |
-| [Read-only word-span entry](readonly-word-spans.md) | Qualified bounded Source/Core/Reference/native connector; raw carrier versus element-domain validity, scalar limits, host duties and retained independent evidence |
-| [Borrowed host contracts for ordering](host-ordering-contracts.md) | Separate S2/S5 host-schema, outcome, lifetime/stability and original-object connector plan; metadata completeness does not admit host objects into Source |
-| [Checked projection catalogs](checked-projection-catalogs.md) | Bounded private groups are implemented and qualified; [complete accounting](../../surface/tests/projection-catalog/accounting/README.md) misses the minimum 2× gate, with broader catalogs still proposed |
 
 ## Retained research and evidence
 
@@ -54,7 +73,3 @@ Layer-specific syntax, decisions and active progress belong in
 Tests and raw measurements stay beside the code or in their established result
 bundles. Broad new research goes here and links to the relevant development phase.
 
-[Native code ownership and runtime qualification](native-code-boundary.md) covers Core, the standard library and the application ports.
-
-
-- [Signed domain admission](signed-domain-admission.md): source-reviewed Core support, Surface semantic/transport gaps and required independent cases; no new signed default or implementation.

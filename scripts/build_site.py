@@ -30,61 +30,101 @@ DOCS = ROOT / 'docs/vive'
 SURFACE = ROOT / 'surface'
 SPEC_DOCS = ROOT / 'docs/spec'
 SITE = ROOT / 'site'
-PAGES = [
- ('README','Documentation map'), ('research/README','Cross-layer research'),
- ('research/async-operation-contracts','Async operation contracts'),
- ('research/operation-contracts','Independent operation histories'),
- ('index','Executive recommendation'), ('01-feasibility','Feasibility & inventory'),
- ('../surface/spec/SPEC','Surface language specification'), ('../core/spec/SPEC','Core language specification'),
- ('spec/README','Keeping the specifications aligned'),
- ('surface/README','Surface overview'), ('surface/PLAN','Surface development plan'),
- ('surface/DECISIONS','Surface decisions'), ('surface/CORE_INTERFACE','Surface to Core'),
- ('surface/RESEARCH','Surface evidence map'),
- ('surface/TOKENS','Surface token target'), ('surface/SYNTAX','Surface source experiments'),
- ('research/agent-authoring-and-deployment','Agent authoring & deployment experiments'),
- ('surface/TESTING','Surface behavior & integration tests'), ('surface/STATE','Resume Surface development'),
- ('surface/FEATURES','Recovered features & guarantees'), ('surface/RESOURCES','Resource protocol coverage'),
- ('06-language-specification','Historical 0.1 grammar'), ('07-resources-and-ssh','Resource protocols & examples'),
- ('17-first-principles','First principles: agent-first design'),
- ('18-domain-frontend','Development: numeric-domain frontend'),
- ('19-lean-core','Lean proofs & merge handoff'),
- ('20-vive-2-design','Recovered Surface/Core design'),
- ('08-parallelism','Compiler & runtime parallelism'), ('09-deployment-and-size','Deployment & size'),
- ('10-defradb-parity','The DefraDB acceptance test'), ('02-language-audit','100-language audit'),
- ('MASTER_PROS','Master advantages'), ('MASTER_CONS','Master limitations'),
- ('03-supplemental-research','Supplemental research'), ('04-architecture','Architecture decisions'),
- ('05-requirements','Requirements'), ('design-coverage','Design coverage & conflicts'),
- ('11-evaluation','Evaluation protocols'), ('12-results','Measured results'),
- ('14-size-optimization','Smaller binaries: experiments'),
- ('15-defra-baselines','Defra builds & first primitive'),
- ('16-vive-identity','Vive naming'), ('design-identity','Design identity & assets'),
- ('agent-coordination','Agent coordination'),
- ('repository-architecture','Repository architecture'), ('issue-management','Issue workflow'),
- ('licensing','License & notices'),
- ('13-roadmap','Roadmap & risks'), ('examples','Proposed program examples'), ('bibliography','Sources & provenance')]
+GUIDES = [
+    ('README', 'Documentation map'),
+    ('../surface/spec/SPEC', 'Surface language specification'),
+    ('../core/spec/SPEC', 'Core language specification'),
+    ('surface/README', 'Write a Surface program'),
+    ('surface/CORE_INTERFACE', 'Surface to Core'),
+    ('core/DESIGN', 'Core design'),
+    ('repository-architecture', 'Repository architecture and tests'),
+    ('surface/TESTING', 'Test Surface and Core together'),
+    ('surface/STATE', 'Resume Surface development'),
+    ('surface/PLAN', 'Surface development plan'),
+    ('core/PLAN', 'Core development plan'),
+    ('surface/DECISIONS', 'Surface decisions'),
+    ('surface/FEATURES', 'Surface features and guarantees'),
+    ('surface/RESOURCES', 'Resource profiles'),
+    ('surface/SYNTAX', 'Surface syntax and candidate forms'),
+    ('surface/TOKENS', 'Surface authoring cost target'),
+    ('spec/README', 'Maintain the specifications'),
+    ('agent-coordination', 'Agent coordination'),
+    ('issue-management', 'GitHub issue workflow'),
+    ('artifacts/README', 'Publish and restore evidence'),
+    ('licensing', 'License and notices'),
+    ('design-identity', 'Design identity and assets'),
+]
+RESEARCH = [
+    ('research/README', 'Cross-layer research index'),
+    ('surface/RESEARCH', 'Surface evidence map'),
+    ('research/async-operation-contracts', 'Async operation contracts'),
+    ('research/operation-contracts', 'Independent operation histories'),
+    ('research/agent-authoring-and-deployment', 'Agent authoring and deployment experiments'),
+    ('index', 'Original feasibility recommendation'),
+    ('01-feasibility', 'Feasibility and inventory'),
+    ('02-language-audit', '100-language audit'),
+    ('03-supplemental-research', 'Supplemental research'),
+    ('04-architecture', 'Proposed architecture'),
+    ('05-requirements', 'Original requirements'),
+    ('06-language-specification', 'Revision 0.1 grammar'),
+    ('07-resources-and-ssh', 'Resource protocols and SSH examples'),
+    ('08-parallelism', 'Compiler and runtime parallelism study'),
+    ('09-deployment-and-size', 'Deployment and size study'),
+    ('10-defradb-parity', 'DefraDB acceptance workload'),
+    ('11-evaluation', 'Evaluation protocols'),
+    ('12-results', 'Feasibility results'),
+    ('13-roadmap', 'Original roadmap and risks'),
+    ('14-size-optimization', 'Binary size experiments'),
+    ('15-defra-baselines', 'Defra builds and first primitive'),
+    ('16-vive-identity', 'Vive naming'),
+    ('17-first-principles', 'First-principles design review'),
+    ('18-domain-frontend', 'Numeric frontend milestone'),
+    ('19-lean-core', 'Independent Lean proof checkpoint'),
+    ('20-vive-2-design', 'Recovered Surface/Core design'),
+    ('MASTER_PROS', 'Design advantages'),
+    ('MASTER_CONS', 'Design limitations'),
+    ('design-coverage', 'Design coverage and conflicts'),
+    ('examples', 'Proposed program examples'),
+    ('bibliography', 'Sources and provenance'),
+]
 
 
 def sidebar(prefix, active):
-    links = []
-    for filename, label in PAGES:
-        current = ' aria-current="page"' if active == filename else ''
-        target = posixpath.normpath('docs/' + filename + '.html')
-        links.append(f'<a href="{prefix}{target}"{current}>{html.escape(label)}</a>')
+    def links(entries):
+        parts = []
+        for filename, label in entries:
+            current = ' aria-current="page"' if active == filename else ''
+            target = posixpath.normpath('docs/' + filename + '.html')
+            parts.append(f'<a href="{prefix}{target}"{current}>{html.escape(label)}</a>')
+        return ''.join(parts)
+
     inventory = json.loads((DOCS / 'data/coverage.json').read_text())
     languages = ''.join(f'<a href="{prefix}docs/{row["dossier"].replace(".md", ".html")}"><span>{row["number"]:02}</span> {html.escape(row["name"])}</a>' for row in inventory)
-    return '<nav aria-label="Research documentation" class="side-links">' + ''.join(links) + '<details><summary>Language dossiers <span>100</span></summary>' + languages + '</details></nav>'
+    expanded = ' open' if any(filename == active for filename, _ in RESEARCH) else ''
+    return (f'<nav aria-label="Documentation" class="side-links">{links(GUIDES)}'
+            f'<details{expanded}><summary>Design studies and history</summary>{links(RESEARCH)}</details>'
+            f'<details><summary>Language dossiers <span>100</span></summary>{languages}</details></nav>')
 
 
-def shell(title, content, prefix='', active='', article=False, toc=''):
+def article_kind(source):
+    if source.is_relative_to(DOCS):
+        return 'Original language research'
+    if source.is_relative_to(ROOT / 'docs/research') or source in (SPEC_DOCS / 'RESEARCH.md', SURFACE / 'RESEARCH.md'):
+        return 'Research and design'
+    if source.is_relative_to(SURFACE / 'tests') or source.is_relative_to(SURFACE / 'authoring') or source.is_relative_to(ROOT / 'tests') or source.is_relative_to(ROOT / 'core/bench') or source.is_relative_to(ROOT / 'experiments'):
+        return 'Studies and test guides'
+    if source.parent == SURFACE / 'history' or source == SPEC_DOCS / 'CHANGES.md' or source.name.startswith('issue-triage-'):
+        return 'Project history'
+    if source.parent == SURFACE / 'design' or source.name in ('PLAN.md', 'DECISIONS.md', 'value-transport-plan.md'):
+        return 'Design and planning'
+    return 'Project guide'
+
+
+def shell(title, content, prefix='', active='', article_label='', toc=''):
+    article = bool(article_label)
     side = f'<aside class="sidebar" id="navigation">{sidebar(prefix, active)}</aside>' if article else ''
-    primary = (f'<a href="{prefix}surface/spec/SPEC.html">Specification</a><a href="{prefix}docs/02-language-audit.html">The audit</a><a href="{prefix}docs/13-roadmap.html">Roadmap</a>' if article else f'<a href="{prefix}index.html#research">Research</a><a href="{prefix}index.html#binary-size">Results</a><a href="{prefix}index.html#defradb">DefraDB</a><a href="{prefix}surface/spec/SPEC.html">Specification</a>')
+    primary = (f'<a href="{prefix}surface/spec/SPEC.html">Specification</a><a href="{prefix}docs/README.html">Guides</a><a href="{prefix}docs/surface/PLAN.html">Roadmap</a>' if article else f'<a href="{prefix}index.html#research">Research</a><a href="{prefix}index.html#binary-size">Results</a><a href="{prefix}index.html#defradb">DefraDB</a><a href="{prefix}surface/spec/SPEC.html">Specification</a>')
     overview_assets=f'<link rel="stylesheet" href="{prefix}assets/overview.css"><script src="{prefix}assets/overview.js" defer></script>' if not article else ''
-    article_label = ('Surface / development context' if active.startswith('surface/') else
-                     'Cross-layer research' if active.startswith('research/') else
-                     'Independent behavior fixtures' if active.startswith('tests/') else
-                     'Design system' if active.startswith('design/') else
-                     'Documentation map' if active == 'README' else
-                     'Research specification / revision 0.1')
     return f'''<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{html.escape(title)} - Vive</title>
@@ -151,41 +191,25 @@ def build():
         from compiler import build as compile_kernel
         compile_kernel(ROOT / 'examples/prototype/kernel.vive', 'wasm', 'size', SITE / 'assets/kernel.wasm')
     index = []
-    sources = sorted(DOCS.rglob('*.md')) + [ROOT/'docs/design-identity.md', ROOT/'docs/agent-coordination.md', ROOT/'docs/licensing.md'] + sorted(SURFACE.glob('*.md')) + [SURFACE/'authoring/README.md', SURFACE/'authoring/context-cost.md', SURFACE/'authoring/resources/README.md', SURFACE/'authoring/resources/nested/README.md', SURFACE/'authoring/modules/README.md', SURFACE/'authoring/modules/reuse/README.md', SURFACE/'authoring/modules/reuse/PROTOCOL.md', SURFACE/'authoring/modules/outcome-reuse/README.md', SURFACE/'authoring/modules/outcome-reuse/PROTOCOL.md', SURFACE/'authoring/outcome-products/PROTOCOL.md', SURFACE/'authoring/outcome-products/RESEARCH.md', SURFACE/'authoring/outcome-routing/README.md', SURFACE/'authoring/outcome-routing/PROTOCOL.md', SURFACE/'authoring/modules/forwarders/PROTOCOL.md', SURFACE/'authoring/modules/forwarders/README.md', SURFACE/'authoring/modules/forwarders/ACCOUNTING.md', SURFACE/'authoring/modules/forwarders/NEXT.md', SURFACE/'authoring/context-reuse/PROTOCOL.md', SURFACE/'authoring/context-reuse/README.md', SURFACE/'authoring/modules/resource-forwarders/README.md', SURFACE/'tests/modules/resource-forwarders/PROTOCOL.md', SURFACE/'tests/modules/resource-forwarders/README.md', SURFACE/'tests/modules/forwarders/README.md', SURFACE/'tests/public-outcomes/README.md', SURFACE/'tests/public-outcomes/PROTOCOL.md', SURFACE/'tests/public-outcomes/effects/README.md', SURFACE/'tests/public-outcomes/effects/PROTOCOL.md', SURFACE/'tests/collections/vector/README.md', SURFACE/'tests/collections/vector/PROTOCOL.md', SURFACE/'tests/collections/vector/ACCOUNTING.md', SURFACE/'tests/inference/contexts/README.md', SURFACE/'authoring/resources/obligations.md', SURFACE/'tests/resources/README.md', SURFACE/'tests/outcomes/README.md', SURFACE/'tests/results/README.md', SURFACE/'tests/structured/README.md', SURFACE/'tests/structured/three-causes/README.md', SURFACE/'tests/interfaces/README.md', SURFACE/'tests/bindings/README.md', SURFACE/'tests/propagation/README.md', SURFACE/'tests/libraries/README.md', SURFACE/'tests/libraries/writeback/README.md', SURFACE/'tests/libraries/singletons/README.md', SURFACE/'tests/resources/owned/README.md', SURFACE/'tests/modules/README.md', SURFACE/'tests/modules/lexical/README.md', SURFACE/'tests/modules/outcomes/README.md', SURFACE/'tests/modules/resources/README.md', SURFACE/'tests/context/README.md', SURFACE/'tests/parameters/README.md', SURFACE/'tests/inference/outcomes/README.md', SURFACE/'tests/transitions/held-cursor/README.md', SURFACE/'tests/transitions/outcomes/README.md', SURFACE/'tests/transitions/retained/README.md', SURFACE/'tests/resources/helpers/README.md', SURFACE/'tests/resources/commit-ticket/README.md', SURFACE/'tests/resources/loops/README.md', SURFACE/'tests/resources/nested/README.md', SURFACE/'tests/resources/nested/transitions/README.md', SURFACE/'authoring/resources/scoped/README.md'] + sorted(SPEC_DOCS.glob('*.md'))
-    sources += sorted((SURFACE / 'authoring/declaration-query').glob('*.md'))
-    sources += sorted((SURFACE / 'authoring/agent-pilot').glob('*.md'))
-    sources += sorted((SURFACE / 'authoring/agent-pilot/repairs').glob('*.md'))
-    sources += sorted((SURFACE / 'authoring/resource-pilot').glob('*.md'))
-    sources += sorted((SURFACE / 'authoring/operations').glob('*.md'))
-    sources += sorted((SURFACE / 'tests/public-outcomes/nullary').glob('*.md'))
-    sources += sorted((SURFACE / 'tests/libraries/consumed-words').glob('*.md'))
-    sources += sorted((SURFACE / 'tests/collections/direct').glob('*.md'))
-    sources += sorted((SURFACE / 'tests/collections/opaque').rglob('*.md'))
-    sources += sorted((SURFACE / 'tests/operations').rglob('*.md'))
-    sources += sorted((SURFACE / 'tests/resources/failure-scope').rglob('*.md'))
-    sources += sorted((SURFACE / 'tests/resources/stored-choice').rglob('*.md'))
-    sources += [ROOT / 'experiments/bend-study/README.md']
-    sources += [ROOT / 'editors/vive/README.md']
-    sources += sorted((SURFACE / 'tests/named-exports').glob('*.md'))
-    sources += [ROOT / 'tests/operation_contracts/README.md',
-                ROOT / 'tests/value_contracts/README.md',
-                ROOT / 'tests/value_contracts/pinning/README.md',
-                ROOT / 'tests/value_contracts/duties/README.md']
+    sources = sorted(DOCS.rglob('*.md'))
     sources += sorted((ROOT / 'docs').glob('*.md'))
+    sources += sorted(SPEC_DOCS.glob('*.md'))
     sources += sorted((ROOT / 'docs/research').rglob('*.md'))
     sources += sorted((ROOT / 'docs/artifacts').glob('*.md'))
     sources += sorted((ROOT / 'docs/design').rglob('*.md'))
-    # Cross-layer research links to the canonical Core plan and its companion.
-    sources += [ROOT / 'core/PLAN.md', ROOT / 'core/DESIGN.md',
-                ROOT / 'core/design/value-transport-plan.md',
-                ROOT / 'core/bench/scalar-inputs/host-reads/README.md']
-    # Authored experiments and receivers acquire new guides as they grow.
-    # Register them systematically so links cannot point at unbuilt pages.
-    # Dedicated spec readers keep their separate generation path above.
+    # Dedicated spec readers keep their separate generation path.
     sources += sorted(path for path in SURFACE.rglob('*.md')
                       if path.relative_to(SURFACE).parts[0] != 'spec'
                       and not any(part.startswith('.') for part in path.relative_to(SURFACE).parts))
-    sources = list(dict.fromkeys(sources))
+    sources += [ROOT / 'experiments/bend-study/README.md',
+                ROOT / 'editors/vive/README.md',
+                ROOT / 'tests/operation_contracts/README.md',
+                ROOT / 'tests/value_contracts/README.md',
+                ROOT / 'tests/value_contracts/pinning/README.md',
+                ROOT / 'tests/value_contracts/duties/README.md',
+                ROOT / 'core/PLAN.md', ROOT / 'core/DESIGN.md',
+                ROOT / 'core/design/value-transport-plan.md',
+                ROOT / 'core/bench/scalar-inputs/host-reads/README.md']
     # Restored evidence can contain frozen copies of Markdown inputs. They
     # remain available at their recorded paths, but are not active articles.
     ignored = subprocess.run(['git', 'check-ignore', '-z', '--stdin'], cwd=ROOT,
@@ -309,7 +333,7 @@ def build():
         prefix = '../' * (len(relative.parts))
         active = str(relative.with_suffix(''))
         output = SITE / 'docs' / relative.with_suffix('.html'); output.parent.mkdir(parents=True, exist_ok=True)
-        output.write_text(shell(title, content, prefix, active, True, parser.toc))
+        output.write_text(shell(title, content, prefix, active, article_kind(source), parser.toc))
         src_output = SITE / 'source' / relative; src_output.parent.mkdir(parents=True, exist_ok=True); shutil.copy(source, src_output)
         plain = html.unescape(re.sub('<[^>]+>', ' ', content))
         index.append(dict(title=title, url='docs/' + str(relative.with_suffix('.html')), text=re.sub(r'\s+', ' ', plain)))
