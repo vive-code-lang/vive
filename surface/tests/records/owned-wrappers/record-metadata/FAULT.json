@@ -1,0 +1,77 @@
+{
+  "schema": "owned-record-metadata-routing-fault-1",
+  "classification": "Structured transcription after implementation of the independent prospective selector/arithmetic frozen6cb71d320; before this Source/Core/native mutation execution; no admission claimed",
+  "origin": "surface/tests/records/owned-wrappers/record-metadata/CASES.json@6cb71d320 prospective_fault",
+  "old": "box := Bundle(child,extra,11);",
+  "new": "box := Bundle(child,Extra(extra.info,11),5);",
+  "reason": "Same exact metadata nominal/child/ABI, but mark11 and tail5 replace mark5/tail11. Weighted metadata base rises from26 to38; original oracle is unchanged.",
+  "cases": [
+    {
+      "id": "nested-metadata-snapshot-true-unequal-offsets",
+      "ok": true,
+      "words": [
+        0,
+        49
+      ]
+    },
+    {
+      "id": "nested-metadata-snapshot-false",
+      "ok": true,
+      "words": [
+        0,
+        48
+      ]
+    },
+    {
+      "id": "zero-stamp-true",
+      "ok": true,
+      "words": [
+        0,
+        46
+      ]
+    },
+    {
+      "id": "zero-stamp-false",
+      "ok": true,
+      "words": [
+        0,
+        45
+      ]
+    },
+    {
+      "id": "maximum-metadata-domain-stamp",
+      "ok": true,
+      "words": [
+        0,
+        63
+      ]
+    },
+    {
+      "id": "prepack-nested-metadata-conversion-trap",
+      "ok": false,
+      "words": []
+    },
+    {
+      "id": "postpack-trap-cleans-wrapper-with-record-metadata",
+      "ok": false,
+      "words": []
+    },
+    {
+      "id": "postunpack-trap-cleans-extracted-child",
+      "ok": false,
+      "words": []
+    }
+  ],
+  "reference_fault": null,
+  "reference_elements_held": 0,
+  "failure_publication": {
+    "pointer_words": [
+      987654321,
+      987654322
+    ],
+    "value_root_words": [
+      0,
+      0
+    ]
+  }
+}
