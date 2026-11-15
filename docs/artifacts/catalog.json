@@ -2431,5 +2431,15 @@
       "inventory": "docs/artifacts/inventories/record-field-replacement-linux.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "record-field-resources-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "record-field-resources-linux-20261115.tar.gz",
+      "bytes": 3127666,
+      "directory": ".research-cache/evidence/pattern-in-scope/record-field-resources-linux-20261115",
+      "inventory": "docs/artifacts/inventories/record-field-resources-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }

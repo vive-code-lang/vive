@@ -52,6 +52,6 @@
     ],
     "clean_full_rerun": "not yet run"
   },
-  "retention": "pending separate verified record-field-resources-linux release",
+  "retention": "docs/research/results/record-field-resources-linux.json:86members verified download/restore/optimized inspection0; includes failedfull2050 and separate parserfollowups, no cleanfull/postfixnativeclaim",
   "limits": "Ordinary explicit retained/taken resource helpers only; fields remain copyable snapshots. Scope sugar, pending/provider variants, private operations, hosts/views/mutable roots and owning fields excluded. No new Core/ABI, native free/allocator-count, performance, whole-agent token or universal cleanup/native theorem claim."
 }

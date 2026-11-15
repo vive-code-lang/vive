@@ -1,0 +1,260 @@
+{
+  "schema": "record-field-resources-linux-retained/1",
+  "issue": 428,
+  "status": "native-pass-with-failed-full-Source-preserved",
+  "scope": "Historical e0890caff ordinary retained/taken resource helper composition with copied record-field replacement. Native pass, failed full Source and later parser follow-ups are separate cohorts.",
+  "artifact_conventions": "docs/artifacts/README.md",
+  "producing_revision": "e0890caff9231f442b51c7934a9f46ba2aeaef2c",
+  "implementation": "055a6d0b0",
+  "original_freeze": "9a25be408",
+  "owner_snapshot_revision": "298021fcd",
+  "qualification": "surface/tests/records/field-resources/QUALIFIED.json",
+  "fixture": "surface/tests/records/field-resources/CASES.json",
+  "chronology": "Native/source111normal-O passes at e0890caff precede full Source2050actualexit1. Parser diagnostic fix ace789994 then42normal/O passes. No clean full Source rerun or post-fix native rerun claimed.",
+  "runtime_receipts": {
+    "status": "passed-bounded-real-provider-native",
+    "original_composition_histories": 6,
+    "Reference": 12,
+    "pointer": 24,
+    "generated_value_native": 24,
+    "commands": 64,
+    "command_exits": {
+      "0": 60,
+      "2": 2,
+      "1": 2
+    },
+    "runner_exit": 0,
+    "supervisor_exit": 0,
+    "static_actors": 2,
+    "static_commands": 2,
+    "fault_actors": 1,
+    "fault_products": 2,
+    "compiled_imports": 162
+  },
+  "real_provider": {
+    "entry": "core/std/owned_vector.vive",
+    "sources": [
+      "core/std/owned_vector.vive",
+      "core/std/compaction.vive"
+    ],
+    "source_ids": {
+      "core/std/owned_vector.vive": {
+        "bytes": 6068,
+        "sha256": "3c01de310e8c1a21b09aef4f045d386da2450a20763b9da30785f397f965f30c"
+      },
+      "core/std/compaction.vive": {
+        "bytes": 445,
+        "sha256": "32ca0ad764f567738c1d88e5f9a418a5a06c86e2684005b5fcb725d5d8e7239d"
+      }
+    },
+    "compiled_snapshot_exit": 0,
+    "source_envelope_content_token": "41eaa69f70d4c8719a1fcb8a12a745e0555dd323",
+    "token_boundary": "Provider revision is the existing source-envelope Git-blob content token, not a repository commit. Snapshot source text/interface and guarded committed input bytes match.",
+    "limits": "Existing checked vector provider and one ordinary owner; no new provider/runtime or universal cleanup proof."
+  },
+  "native_cohort": {
+    "original_composition_histories": 6,
+    "Reference": 12,
+    "pointer": 24,
+    "generated_value_native": 24,
+    "entries": [
+      "run",
+      "consumed"
+    ],
+    "call_modes": [
+      "inline",
+      "shared"
+    ],
+    "C_optimizations": [
+      "0",
+      "2"
+    ],
+    "static_actors": 2,
+    "static_commands": 2,
+    "fault_actors": 1,
+    "fault_products": 2,
+    "old_actor_reasoning": "Existing record-binding actor and8/9 effect reasoning remain background, not replayed/added original scores.",
+    "transport": "Selected public scalar Wide API only: run(n:Wide,flag:Bool,flow:Flow), consumed(n:Wide,flag:Bool). Pair/State are internal snapshots; no compound JSON or new native ABI.",
+    "reference_observation": {
+      "metric": "actual result.elementsHeld appended by exact saved reader",
+      "zero_observations": 12,
+      "allocation_attempts": "unclaimed",
+      "native_free_counts": "unclaimed",
+      "limits": "No inference of allocation/free event counts, native cleanup instrumentation or arbitrary finalizer-error/allocation-refusal behavior."
+    }
+  },
+  "fault": {
+    "id": "repeat-effect-before-replacement",
+    "unchanged_case": "one-effect-retained-owner",
+    "unchanged_expected_words": [
+      8
+    ],
+    "manual_wrong_words": [
+      9
+    ],
+    "actual": "Both call strategies admit the same API, execute the extra tick, and produce predicted9 in Reference/native; unchanged pointer consumers each exit1.",
+    "limits": "One policy-fault actor/two products, not a seventh history or allocation/free counter."
+  },
+  "static_controls": {
+    "consumed_owner_on_field_RHS": "S_RESOURCE: use after take helper consumes exact owner",
+    "scope_sugar": "S_SCOPE at producing revision: the selected ordinary-resource slice does not grant using-scope composition; later deliberate adoption is separate."
+  },
+  "Source_receipts": {
+    "copied_once": 9,
+    "component_methods_per_mode": 111,
+    "normal_exit": 0,
+    "optimized_exit": 0,
+    "boundary": "Includes seven synthetic-provider Source controls; actual compiled two-source provider queried separately by receiver.",
+    "real_provider_Source_check_exit": 0,
+    "owner_emissions": 4,
+    "owner_Core_admissions": 4,
+    "owner_admission_command_exits": {
+      "0": 8
+    },
+    "baseline": "Original unsupported ordinary-resource field composition refusal retained."
+  },
+  "failed_full_Source": {
+    "revision": "e0890caff",
+    "methods": 2050,
+    "seconds": 344.844,
+    "actual_exit": 1,
+    "failures": 2,
+    "diagnostics": "Historical dotted-pattern tests expected S_UNSUPPORTED but got S_SYNTAX after parser field admission.",
+    "failed_methods": [
+      "test_pattern_bindings.PatternBindings.test_frozen_nonprovider_refusals",
+      "test_record_patterns.RecordPatterns.test_precise_terminal_scope_arity_and_nominal_refusals"
+    ],
+    "printed_git_TimeoutExpired_preserved": true,
+    "timeout_cause": "Not inferred",
+    "original_context_status": "running",
+    "context_limit": "Terminal failed log/exit retained beside original stale running context; no relabeling as a pass."
+  },
+  "later_parser_followup": {
+    "fix": "ace789994",
+    "normal_methods": 42,
+    "normal_exit": 0,
+    "optimized_methods": 42,
+    "optimized_exit": 0,
+    "classification": "Source-only affected checks after native e0890caff pass and failed full checkpoint; not a fresh native or full-suite rerun.",
+    "clean_full_rerun": false
+  },
+  "local_Core_build_association": {
+    "classification": "Captured local incremental-build association, not independent reconstruction/clean-build/native-correctness attestation",
+    "build_revision": "1f4112d80571ffc2254adce29d09cc8e42da234d",
+    "build_core_tree": "5eeb773ea83162356cdd64c33291fc1a2372e884",
+    "run_core_tree": "165aae1dc15d8d1d49f4e8f89bdb9f882c03fbd4",
+    "exact_reviewed_changes": [
+      "core/spec/SPEC.html",
+      "core/spec/SPEC.md"
+    ],
+    "matched_tools": [
+      "vive",
+      "nativeC",
+      "declarations"
+    ],
+    "limits": "Captured incremental local build association; only paired Core spec files differ since recorded build. No live cache reread, independent reconstruction, clean-room or native-correctness attestation."
+  },
+  "Lean_import_guard": {
+    "project_modules": 162,
+    "before_after_hash_stat_equal": true,
+    "SDK_version": "Lean (version 4.19.0, x86_64-unknown-linux-gnu, commit 6caaee842e94, Release)",
+    "compiled_import_bytes_bundled": 0
+  },
+  "source_packaging": {
+    "archive": "raw-sources.tar.gz",
+    "guarded_source_captures": 862,
+    "source_bytes": 6155036,
+    "Git_blob_comparisons": 862,
+    "frozen_comparisons": 5,
+    "supplemental_Git_comparisons": 21,
+    "nested_bytes": 1661720,
+    "nested_sha256": "12426d84484d6b97a409a5c5f67a8095b5cd4fa0278fcebcd7ed6aea589bbf4c",
+    "owner_snapshot": "Exact298021fcd QUALIFIED/README retains original pending-retention state.",
+    "contents": "Original guarded Source/Core/provider bytes nested once; generated Core/C/headers/callers, full raw reports, local tool receipt, original nine Source receipts, failed full log/exit/context and later parser JSON/source snapshots retained separately.",
+    "exclusions": "No ELF, compiled imports/build caches, .local configuration or credentials. Original absolute provenance paths/stat identities remain original observations; restore does not recreate them."
+  },
+  "raw_gaps": [
+    "Full Source context retains original running status despite terminal exit1; exact failed log/sidecar retained.",
+    "Full Source log prints a git TimeoutExpired line as well as two explicit assertion failures. Cause of that printed timeout is not inferred.",
+    "Parser follow-ups are Source-only42methods per mode; no clean full or post-fix native rerun supplied."
+  ],
+  "cleanup": {
+    "retired_ELF": 10,
+    "retired_logical_bytes": 177120,
+    "retired_allocated_bytes": 196608,
+    "retention_recovered_bytes": 0,
+    "owned_Rust_outputs": 0,
+    "original_raw_outputs_retained": true,
+    "shared_active_Core_cache_untouched": true
+  },
+  "retention_preparation": {
+    "first_saved_reader_exit": 1,
+    "reason": "Inspector initially treated provider.revision as a Git commit. It is the existing source-envelope Git-blob content token; corrected only the saved inspector, retaining original sources, snapshot and numerical oracles.",
+    "corrected_saved_reader_exit": 0,
+    "failed_receipts": "checks/saved-reader-attempt1.log and .exit"
+  },
+  "limits": "Ordinary checked vector provider and one explicit resource owner; scalar public ABI only. Reference elements-held0 is checked separately; allocation attempts and native free counts are unclaimed. No owning fields, field loans, pending/operation/host/view/scope-sugar or standalone compound JSON grant, native theorem, performance/cost or whole-agent claim.",
+  "retention": {
+    "release": "https://github.com/vive-code-lang/vive/releases/tag/evidence-2026-11-05",
+    "files": 86,
+    "bytes": 3127666,
+    "compressed_bytes": 1960242,
+    "sha256": "7ac23813d58d3d821b551ec0633643ea9d0be1d766bdc5344fe3e5652ab46b21",
+    "asset": "record-field-resources-linux-20261115.tar.gz",
+    "tag": "evidence-2026-11-05",
+    "group": "record-field-resources-linux",
+    "restore_directory": ".research-cache/evidence/pattern-in-scope/record-field-resources-linux-20261115",
+    "repository_private_verified": true,
+    "private_repository_check_exit": 0,
+    "immutable_asset_absence_check_exit": 0,
+    "upload_exit": 0,
+    "download_exit": 0,
+    "exact_download_inventory_verification_exit": 0,
+    "isolated_standard_restore_exit": 0,
+    "exact_restored_inventory_exit": 0,
+    "optimized_saved_reader_exit": 0,
+    "saved_inspection": {
+      "status": "passed-saved-inspection-native-pass-full-Source-failure-preserved",
+      "source_captures": 862,
+      "Git_blob_matches": 862,
+      "frozen_comparisons": 5,
+      "original_composition_histories": 6,
+      "Reference": 12,
+      "pointer": 24,
+      "generated_value_native": 24,
+      "commands": 64,
+      "command_exits": {
+        "0": 60,
+        "2": 2,
+        "1": 2
+      },
+      "static_actors": 2,
+      "fault_actor": 1,
+      "fault_products": 2,
+      "actual_provider_sources": 2,
+      "reference_elementsHeld_zero_observations": 12,
+      "allocation_attempts": "unclaimed",
+      "native_free_counts": "unclaimed",
+      "focused_methods_per_mode": 111,
+      "failed_full_Source_methods": 2050,
+      "failed_full_Source_seconds": 344.844,
+      "failed_full_Source_exit": 1,
+      "full_Source_failures": 2,
+      "post_parser_methods_per_mode": 42,
+      "post_parser_exits": [
+        0,
+        0
+      ],
+      "clean_full_rerun": false,
+      "compiled_import_metadata_unchanged": 162,
+      "retired_ELF": 10,
+      "retired_logical_bytes": 177120,
+      "retired_allocated_bytes": 196608,
+      "target_reruns": 0,
+      "retention_builds": 0
+    },
+    "target_runtime_reruns": 0,
+    "retention_builds": 0,
+    "original_raw_captures_retained": true
+  }
+}

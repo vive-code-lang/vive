@@ -24,7 +24,9 @@ captures the actual compiled vector declaration snapshot and both provider sourc
 Affected111Source methods pass normal/-O, including seven new synthetic-provider
 controls. The full2,050-method checkpoint retained exit1 from two dotted-pattern diagnostic
 regressions. Parser fix`ace789994` preserves their S_UNSUPPORTED boundary; affected42
-methods pass normal/-O. No clean full rerun is claimed; raw retention is pending.
+methods pass normal/-O. No clean full rerun is claimed by that original checkpoint.
+[Verified86-member retention](../../../../docs/research/results/record-field-resources-linux.json)
+keeps its full failure and targeted parser follow-ups separate.
 Ten owned ELF outputs retired196,608 allocated bytes. The incremental build
 association and spec-only Core changes do not attest clean-room or native
 correctness. Existing public scalar ABI and copied-value contracts remain.
