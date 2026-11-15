@@ -1,0 +1,71 @@
+import provider.vive
+
+# OWNED_PRODUCT_DEFINITIONS
+
+proc probe in a:word b:word result?:word ok a b result err a b
+  locals va:Vector<word> vb:Vector<word> ra:Vector<word> rb:Vector<word> boxA:OwnedTrial boxB:OwnedTrial cap:word item:word ma0:word ma1:word mb0:word mb1:word r0:word r1:word t0:word t1:word score:word part:word
+  set cap 1
+  call vector_init<word> va cap -> init_b failed
+init_b:
+  call vector_init<word> vb cap -> put_a drop_a
+put_a:
+  set item a
+  call vector_push<word> va item -> put_b drop_b_a
+put_b:
+  set item b
+  call vector_push<word> vb item -> make_a drop_b_a
+make_a:
+  set ma0 2
+  set ma1 3
+  call OwnedTrial_make va ma0 ma1 boxA -> make_b drop_b_a
+make_b:
+  set mb0 5
+  set mb1 8
+  call OwnedTrial_make vb mb0 mb1 boxB -> open_a drop_b_boxA
+open_a:
+  call OwnedTrial_unpack boxA ra r0 r1 -> open_b drop_boxes
+open_b:
+  call OwnedTrial_unpack boxB rb t0 t1 -> calculate drop_ra_boxB
+calculate:
+  mul score r0 10
+  add score score r1
+  mul part t0 10
+  add part part t1
+  add score score part
+  call OwnedTrial_make ra r0 r1 boxA -> repack_b drop_rb_ra
+repack_b:
+  call OwnedTrial_make rb t0 t1 boxB -> finish_a drop_rb_boxA
+finish_a:
+  call OwnedTrial_finish boxA -> a_ok finish_b
+a_ok:
+  add score score 100
+finish_b:
+  call OwnedTrial_finish boxB -> b_ok done
+b_ok:
+  add score score 1000
+done:
+  set result score
+  return ok
+drop_rb_ra:
+  call vector_drop<word> rb -> drop_ra drop_ra
+drop_rb_boxA:
+  call vector_drop<word> rb -> drop_boxA drop_boxA
+drop_ra_boxB:
+  call vector_drop<word> ra -> drop_boxB drop_boxB
+drop_boxes:
+  call OwnedTrial_finish boxA -> drop_boxB drop_boxB
+drop_b_boxA:
+  call vector_drop<word> vb -> drop_boxA drop_boxA
+drop_boxA:
+  call OwnedTrial_finish boxA -> failed failed
+drop_boxB:
+  call OwnedTrial_finish boxB -> failed failed
+drop_b_a:
+  call vector_drop<word> vb -> drop_a drop_a
+drop_a:
+  call vector_drop<word> va -> failed failed
+drop_ra:
+  call vector_drop<word> ra -> failed failed
+failed:
+  return err
+end

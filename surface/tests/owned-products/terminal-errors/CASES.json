@@ -1,0 +1,19 @@
+{
+  "schema":"internal-owned-product-consumed-terminal-errors-1",
+  "status":"independent literal controls before new conditional-terminal qualification; existing generator16c39a49d already exists; no target execution",
+  "provider":"provider.vive", "caller":"caller.vive", "marker":"# OWNED_PRODUCT_DEFINITIONS",
+  "product":"OwnedTrial", "metadata_words":2, "terminal":"conditional_finish", "source_terminal_singletons":[0,0],
+  "terminal_contract":{"sole_physical_port":"vec:buffer<word>","occupancy":[true,false,false],"physical_result_words":0,"selection":"popped0 selects ok; popped nonzero or empty selects err; every path calls vector_drop before returning","error_semantics":"consumed Err0 when separately bound to Source singleton Code0; no retained-error guarantee"},
+  "selection_authority":"Derive the closed terminal Instance and OwnerCall from an actual provider projection and checked binding. Never hand-author interface/occupancy metadata. This packet grants no Source wrapper syntax.",
+  "entry":"probe", "entry_layout":{"parameters":[["a",0,1],["b",1,1]],"input_words":2,"result_words":1},
+  "metadata":{"A":[2,3],"B":[5,8]},
+  "cases":[
+    {"id":"both-finish-ok","inputs":[0,0],"finish":["Ok","Ok"],"expected":{"ok":true,"words":[1181],"reference_elements_held":0}},
+    {"id":"a-ok-b-consumed-err0","inputs":[0,7],"finish":["Ok","Err0-consumed"],"expected":{"ok":true,"words":[181],"reference_elements_held":0}},
+    {"id":"a-consumed-err0-b-ok","inputs":[7,0],"finish":["Err0-consumed","Ok"],"expected":{"ok":true,"words":[1081],"reference_elements_held":0}},
+    {"id":"both-consumed-err0","inputs":[7,7],"finish":["Err0-consumed","Err0-consumed"],"expected":{"ok":true,"words":[81],"reference_elements_held":0}}
+  ],
+  "manual_reason":"Unpack A metadata2,3 and B5,8: 10*2+3+10*5+8=81. Repack both unchanged; add100 for A finish ok and1000 for B finish ok. Every terminal pops and drops its buffer, including either refusal. Caller represents finish errors by control flow and still returns outer ok.",
+  "faults":[{"id":"always-ok-finish","mutation":"generated finish forwards both terminal exits to return ok","unchanged_oracle":"mixed and both-error rows differ; forced score1181 is not181/1081/81"},{"id":"always-err-finish","mutation":"generated finish forwards both terminal exits to return err","unchanged_oracle":"success and mixed rows differ; forced score81 is not1181/181/1081"},{"id":"metadata-swap","mutation":"generated make exchanges same-type saved metadata fields","unchanged_oracle":"base metadata sum becomes32+85=117 rather than81; no expected rewrite"}],
+  "limits":"Four NEW internal generated-Core controls, no execution claim. Reference empty heap is separate from status. No allocation-attempt/native-free counts, exact logical-owner identity, timing, Source grammar/default/retained-error or theorem claim. This does not add observations to the original two controls until separately run."
+}

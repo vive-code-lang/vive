@@ -1,0 +1,21 @@
+import ../../../../core/std/owned_vector.vive
+
+# No physical error word: either exit consumes the sole buffer port.
+proc conditional_finish in vec:buffer<word> ok - err -
+  locals item:word
+  call vector_pop<word> vec item -> selected empty
+selected:
+  eq item 0 -> accepted refused
+accepted:
+  drop item
+  call vector_drop<word> vec -> done done
+done:
+  return ok
+refused:
+  drop item
+  call vector_drop<word> vec -> failed failed
+empty:
+  call vector_drop<word> vec -> failed failed
+failed:
+  return err
+end
