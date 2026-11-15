@@ -14,6 +14,8 @@ Lean clients can pass parsed modules to `Vive.Compiler.check`, or a single sourc
 
 For runnable Surface commands, use the [build and export guide](BUILDING.md). Core tool commands are documented separately in [Core native tools](../core/tools/native.md).
 
+The [mixed-package design](../docs/research/surface-core-interop.md) proposes ordinary calls in both directions and shows how to exercise the existing route with the UTF-8 library.
+
 ## Profile reviews and historical qualifications
 
 For a new connector, start with the boundary and entry paths, then consult the relevant profile and its qualification. The sections below retain narrower historical reviews; their pins apply only to the stated cohorts.

@@ -8,6 +8,7 @@ guarantees and proposed work. The implementation plans remain with their layers.
 
 | Study | Scope and state |
 | --- | --- |
+| [Mixing Surface and Core in one package](surface-core-interop.md) | Proposed bidirectional source imports, checked call semantics and separate compilation. Includes a replay of an existing UTF-8 call chain and its all-Core code generation control. |
 | [Native library layout](native-library-layout.md) | Same-object linker size controls: 14,736 to 5,832 bytes in one word worker; mapping policy differs, no default/performance/deployment claim |
 | [Core compiler design review](core-compiler-design-review.md) | Checked loop semantics, typed lowering plans, SSA fact ownership and the Core/LLVM boundary, informed by the measured byte-fold change. |
 | [Linear-space compiler algorithms](compiler-scaling-design.md) | The [implementation and scaling measurements](../../benchmarks/results/2026-11-14-linear-compiler/README.md) cover type admission, SSA, bounds and package loading. The design records the outstanding whole-build memory bounds. |
