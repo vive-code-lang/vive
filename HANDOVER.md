@@ -1,21 +1,18 @@
 # Vive recovery checkpoint
 
-Continue autonomously on main. Lastpublished3f82b0fd6. #426/#427 qualified,
-verifiedretained/published/closed. #428 retention86members committed5f5a772ff;
-nativee0890caff6hist12Ref24pointer24value64statuses0 stayshistorical withfailed
-full2050/344.844s exit1 and parserfixace789994/42normal/-O0 followups.
+Continue autonomously on main; no owner pause. Surface current local runtime
+checkpoint9427a93fd: internal private owned-product generator16c39a49d, frozen
+controls1b3c7a9a0. Maintained replay0:2Reference/4native38/108; separate sameAPI
+fieldorderfault2Reference/2native65/72 expectedconsumer1; staticwrapperdrop1.
+17statuses15zero2one,3ELF49152allocatedretired. Sourcewrappergrammar/admission
+remain unimplemented. Next checked private descriptor, then custody/lowering.
 
-#429 scopedfield? qualified3f82b0fd6:6hist12Ref24pointer24value65statuses0,
-3staticactors1duplicatepopfault/twoproducts;162imports/toolsstable.10ELF212992
-allocatedretired. Referenceheapempty0, Err0outertrue[1,0] vstrap distinction pass;
-noallocation/nativefree/finalizererrorprecedenceclaims. Freshfull2057/336.849s
-actualexit0; durationsslowestsyntheticdriver139.575s. Originalfailuresretained.
-PairedD179/C190write/check0. Allguards/holdsreleased. Q37d1cacf4 committed; 429raw87membersverified, retentioncommit/push next. Staticatlascheck0:1061pages/185110links, tokencontrastonly.
-Atlas8791D179 built; staticcheck0;8787otherproject. No readerCSSchange.
+Coreprivate-resource dispatch181f3e9e3 freshly incrementalbuilt0. Allresources
+alreadyopaque; originalwrongpublicforecast/firstfailure retained separately.
+Informedadoptionf09736669 tenexpectedstatuses harness0. PairedD180/C191check0,
+814reviewedpaths at16c39a49d; executableidentity distinct. Noactiveguard/build.
+#429publishedclosed eb01b6011,87memberretention; freshfull2057Sourceexit0 at3f82.
+Detailed checkpoints surface/STATE.md and compactPROGRESS.active_work.
 
-NextmajorS5 SF007 ownedwrapper intake /tmp/vive-owned-record-intake/INTAKE.md:
-privateoneowner+copyablemetadata, explicittransfer/unpack/terminal; noimplementation
-orgrammarfreeze. VerifyCorepremises, documentplan, coordinate shared.py withJeff.
-Activecontextbounded3KB; exact112retiredkeys snapshot298021fcd indexedinhistory.
-Core review1f4112d80/808paths; specpaironlyCorechanges. SharedCore.lake2GiBactive
-retained; noownedRustoutputs. Credentials.localneverpublish. Everypushboardnotice.
+Core.lake2GiBactive retained; noownedRustoutputs. Atlas8791,8787otherproject.
+Everypushmustsend/readbackboardnotice. No secrets or.local inGit/releases.

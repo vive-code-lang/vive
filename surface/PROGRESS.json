@@ -87,9 +87,9 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "1f4112d80571ffc2254adce29d09cc8e42da234d",
+  "reviewed_core_revision": "16c39a49def8fce1bc647b50ca520ad750fb9918",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Qualify bounded copyable field replacement, then continue next Surface feature",
+  "next_milestone": "Integrate private one-owner wrappers without weakening copyable records or terminal duties",
   "milestones": [
     {
       "id": "S0",
@@ -246,15 +246,15 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.179",
-    "contract_revision": 190,
+    "edition": "0.1-draft.180",
+    "contract_revision": 191,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values and outcomes; bounded named-word, read-only byte and word-span Core calls; stored nominal provider outcomes with checked payload settlement; synchronous owner/cleanup connectors; broader S0, public resource ABI, concurrency and traversal work remains open",
-    "reviewed_core_revision": "1f4112d80571ffc2254adce29d09cc8e42da234d",
+    "reviewed_core_revision": "16c39a49def8fce1bc647b50ca520ad750fb9918",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending."
   },
   "repository_architecture": "docs/repository-architecture.md",
@@ -622,18 +622,19 @@
       "qualification": "surface/tests/records/field-resources/QUALIFIED.json"
     },
     "paths": [
-      "surface/compiler/failure_scopes.py",
-      "surface/tests/records/field-scopes/",
+      "core/Vive/Frontend.lean",
+      "core/tests/integration/private_resource_headers/",
+      "surface/experiments/owned_product_core.py",
+      "surface/tests/component/test_owned_product_core.py",
+      "surface/tests/owned-products/",
       "surface/spec/",
       "core/spec/",
-      "docs/spec/",
-      "surface/STATE.md",
-      "surface/PROGRESS.json"
+      "docs/spec/"
     ],
-    "status": "#429 finite native and fresh2057Source checkpoint pass; verified retention/publication next",
-    "published_checkpoint": "e0890caff",
+    "status": "Internal generator and maintained Core/Reference/native replay9427a93fd pass; Source wrapper admission remains unimplemented",
+    "published_checkpoint": "eb01b6011",
     "next_design": "surface/PLAN.md",
-    "next": "Finish #429 retention/publication, then freeze SF-007 private owned-wrapper semantics and independent exact-duty packet before choosing grammar or typed lowering.",
+    "next": "Retain receipts and publish focused commits, then integrate the separate checked one-owner descriptor before Source syntax",
     "scoped_field_candidate": {
       "freeze": "709c74258",
       "contract": "surface/tests/records/field-scopes/CONTRACT.md",
@@ -657,7 +658,18 @@
       "exit": 0,
       "prior_failure": "e0890caff2050exit1 remains separately retained; parserfixace789994 passes42affectednormal/-O"
     },
-    "owned_wrapper_plan": "surface/design/owned-wrappers.md"
+    "owned_wrapper_plan": "surface/design/owned-wrappers.md",
+    "owned_product_generator": {
+      "freeze": "1b3c7a9a0",
+      "source": "surface/experiments/owned_product_core.py",
+      "status": "maintained replay exit0:2Reference/4native; separate2Reference/2native fault and one static refusal",
+      "Source_grammar": "unselected/unimplemented",
+      "implementation": "16c39a49d",
+      "core_build": "181f3e9e3",
+      "privacy_adoption": "f09736669",
+      "qualification_revision": "9427a93fd",
+      "source_units": "5 normal/5 optimized exit0"
+    }
   },
   "history": {
     "index": "surface/history/README.md",

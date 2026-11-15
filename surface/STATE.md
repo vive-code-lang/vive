@@ -6,29 +6,44 @@ Continue autonomously on `main`; no owner pause. Read root/Surface `AGENTS.md`,
 Conventional Commits and independent full-flow checks. See
 [checkpoint history](history/README.md) for retired chronology and exact Git pins.
 
-## Active work: qualify checkpoint, then SF-007 owned wrappers
+## Active work: private one-owner wrapper integration
 
-#429 scoped field propagation passes at`3f82b0fd6`: six original histories,
-12Reference/24pointer/24value, three static refusals and one duplicate-pop fault
-across both emitters. All65 expected statuses and runner/supervisor0;162imports/
-tools stable, tenELF212992allocated retired. OrdinaryErr0 staysoutertrue[1,0],
-separate fromtrap; Referenceheapempty0 observed. Allocation/nativefree counts and
-vector finalizer-error precedence remain unclaimed. [Qualification](tests/records/field-scopes/QUALIFIED.json).
-Fresh fullSource passes2,057 methods336.849seconds exit0; prior2050exit1 and
-parserfixace789994/42normal-and-optimized followups remain distinct.
+Current local checkpoint `9427a93fd` adds the maintained internal Core replay.
+The generator at `16c39a49d` emits private resource/make/unpack/finish helpers,
+using the child's checked terminal; it never substitutes generic wrapper drop.
+Frozen two-case controls are `1b3c7a9a0`. The maintained replay exits 0:
+two Reference and four native observations return 38/108; separate same-API
+metadata-swap controls return 65/72 and fail the unchanged oracle. One static
+wrapper-drop refusal is separate. All 17 command statuses match (15 zero/two one).
+Three owned executables were retired, recovering 49,152 allocated bytes.
+This is internal Core generation, not Source owner-field syntax or admission.
 
-First Source record-recheck and broader134 scope-diagnostic failures were fixed
-without changing frozen709c74258 oracles. Final134normal/-O and4Coreadmissions0.
-PairedD179/C190 generated/check0. Native429 rawretention is verified (87 members). #428 retains its
-86-member originalnative/fullfailure checkpoint separately; #426/#427 closed.
-Allguards/holdsreleased. Atlas8791nowD179;8787otherproject. No new browser claim.
+Core parser fix `181f3e9e3` routes private resource headers through the existing
+parser. Fresh incremental build exits 0; no checker, ABI or proof rule changed.
+All resources were already opaque outside their defining module. Preserve the
+original incorrect public-resource forecast and first regression failure; informed
+adoption `f09736669` passes ten expected statuses, harness 0. Do not describe the
+private prefix as introducing opacity. Paired D180/C191 write/check exit 0;
+reviewed source `16c39a49d`, 814 paths. Exact executable identities remain separate
+from the editorial review lock.
 
-Next larger S5 gap: private monomorphic wrappers with one existing resource owner
-and copyable metadata, explicit consuming transfer/destructive unpack/terminal.
-Read-only intake is /tmp/vive-owned-record-intake/INTAKE.md; review Core/source
-premises and coordinate shared.py with Jeff before implementation. This is not
-frozen grammar or delivered owner-field support. Preserve all copyable snapshots,
-public ABI and private/publicfacts exclusions. Do not recreate completed slices.
+Next: retain these receipts, publish focused commits, then integrate a separate
+checked one-owner descriptor before selecting constructor/unpack syntax. Read
+[the SF-007 plan](design/owned-wrappers.md). Root owns integration; coordinate
+shared.py edits with Jeff. Existing scalar/record snapshots, terminal policies,
+public ABI and host/view/pending exclusions remain intact.
+
+#429 is published and closed: six original histories, 12 Reference/24 pointer/
+24 value observations; three static refusals and one duplicate-pop fault across
+both emitters. All 65 expected statuses and runner/supervisor exit 0. Its verified
+87-member retention stays separate from #428's failed full checkpoint. The later
+full Source suite passed 2,057 methods in 336.849 seconds at `3f82b0fd6`, exit 0.
+[Qualification](tests/records/field-scopes/QUALIFIED.json). No whole-agent token,
+allocation/native-free count or finalizer-error precedence claim follows.
+
+No active build/native guard. Atlas is at http://localhost:8791; 8787 belongs to
+another project. Active Core build cache is retained for imminent integration;
+no owned Rust outputs were created. Private configuration stays in `.local/`.
 
 #425 producer-only entries are qualified at `c471d2e11`, implementation `7e48708dd`,
 independent packet `3980264dd`: eight histories,16 Reference/32 pointer/32 value
