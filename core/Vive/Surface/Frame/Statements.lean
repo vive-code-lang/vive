@@ -238,6 +238,13 @@ mutual
     if next == ":" then
       let n ← name; expect ":"
       emit n.toSite [n.text ++ ":"]
+    else if logical.isSome && ["drop","clear"].contains t.text && next != "(" && next != "=" then
+      discard take
+      repeat
+        let n ← name
+        emit n.toSite [t.text,← resolve n.text]
+        if !(← accept ",") then break
+      expect ";"
     else if logical.isSome && next == "," then tupleAssign
     else if next == ":=" || next == "=" then
       let n ← name; discard take

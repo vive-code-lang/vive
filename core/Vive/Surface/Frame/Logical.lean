@@ -133,8 +133,8 @@ private def expandStatic (path : String) (tokens : Array Token) : Except String 
     let mut values := #[]
     while tokens[at_]!.text != "]" do
       let t := tokens[at_]!
-      unless t.text != "<eof>" && t.line == head.line && t.text.front.isDigit do
-        failAt path t.toSite "S_SYNTAX" "expected a word literal in static iteration"
+      unless t.line == head.line && (Identifier.valid t.text || t.text.front.isDigit) do
+        failAt path t.toSite "S_SYNTAX" "expected a literal or a place in static iteration"
       values := values.push t.text
       at_ := at_+1
       if tokens[at_]!.text == "," then at_ := at_+1
@@ -192,6 +192,7 @@ private def layout (path : String) (input : Array Token) : Except String (Array 
       unless levels.head! == first.column do
         return ← failAt path first.toSite "S_SYNTAX" "inconsistent indentation"
     if first.text == "{" || first.text == "}" then
+      pending := false
       result := result.push first
       i := i+1
       continue
