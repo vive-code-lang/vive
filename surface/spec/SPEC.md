@@ -4250,8 +4250,10 @@ cleanup. Automatic resource planning remains excluded.
 
 [Independent module controls](../tests/modules/private-owning-variants/CONTRACT.md)
 adapt the retained writer policy. This is informed reuse, not a new independent
-resource-history cohort. Runtime, native effects, provider freshness and complete
-agent costs require their separately scoped evidence.
+resource-history cohort. Its [finite qualification](../tests/modules/private-owning-variants/QUALIFIED.json)
+separates original/cleanup native file effects from the later scripted CloseErr7
+score holdout. Public owning contracts, provider-mutation coverage and complete
+agent costs remain separate gates.
 
 <a id="s-module-006"></a>
 **S-MODULE-006 - Bounded read-only byte libraries.** The normal Bytes/count

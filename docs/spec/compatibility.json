@@ -297,13 +297,14 @@
         "retained_evidence": "docs/research/results/consuming-variant-linux.json"
       },
       "private_owning_modules": {
-        "status": "implemented-source-runtime-pending",
+        "status": "finite-source-reference-native-pass",
         "rule": "S-MODULE-012",
         "guide": "surface/tests/modules/private-owning-variants/CONTRACT.md",
         "source_tests": "surface/tests/component/test_private_owning_modules.py",
         "scope": "Private same-module ordinary resource alternatives and consumed-variant bindings behind closed value APIs; at most one owner plus one numeric/Bool scalar per owning arm, scalar-only other arms. No public owning sums, imported carriers, pending duties, nested outcomes, record metadata or native owning ABI.",
         "core_compatibility": "Existing typed calls, formal masks, variant storage and explicit finalizers; unchanged Core instructions/ABI/grants and trusted-native boundary.",
-        "evidence_limits": "Informed reuse of writer policy; component admission is not Reference/native, provider mutation, general resources or complete agent cost evidence."
+        "evidence_limits": "Informed writer reuse:6original+3cleanup,18Reference36native,6reusedfault observations; separateCloseErr7 adds2Reference4scripted-native-score observations.129expectedcommands,runner/supervisor0. Corrected full380ec2792tests0; firstClang-setupfull1 retained. No public owning ABI, general resource/native theorem or complete agent gain.",
+        "qualification": "surface/tests/modules/private-owning-variants/QUALIFIED.json"
       }
     },
     {
@@ -1106,13 +1107,14 @@
       },
       "private_resource_header_control": "core/tests/integration/private_resource_headers/EXPECTED.json",
       "private_owning_modules": {
-        "status": "implemented-source-runtime-pending",
+        "status": "finite-source-reference-native-pass",
         "rule": "S-MODULE-012",
         "guide": "surface/tests/modules/private-owning-variants/CONTRACT.md",
         "source_tests": "surface/tests/component/test_private_owning_modules.py",
         "scope": "Private same-module ordinary resource alternatives and consumed-variant bindings behind closed value APIs; at most one owner plus one numeric/Bool scalar per owning arm, scalar-only other arms. No public owning sums, imported carriers, pending duties, nested outcomes, record metadata or native owning ABI.",
         "core_compatibility": "Existing typed calls, formal masks, variant storage and explicit finalizers; unchanged Core instructions/ABI/grants and trusted-native boundary.",
-        "evidence_limits": "Informed reuse of writer policy; component admission is not Reference/native, provider mutation, general resources or complete agent cost evidence."
+        "evidence_limits": "Informed writer reuse:6original+3cleanup,18Reference36native,6reusedfault observations; separateCloseErr7 adds2Reference4scripted-native-score observations.129expectedcommands,runner/supervisor0. Corrected full380ec2792tests0; firstClang-setupfull1 retained. No public owning ABI, general resource/native theorem or complete agent gain.",
+        "qualification": "surface/tests/modules/private-owning-variants/QUALIFIED.json"
       }
     },
     {
@@ -6715,13 +6717,14 @@
       "prefix_controls": "Three native same-score faults (two reused), one symbolic same-score fault; duplicatedprefixactual[12,12,201] differsfrom[12,201] despiteequalreport. Fullcohortoriginal8/acq4/prefix4 retainedseparately."
     },
     "private_owning_modules": {
-      "status": "implemented-source-runtime-pending",
+      "status": "finite-source-reference-native-pass",
       "rule": "S-MODULE-012",
       "guide": "surface/tests/modules/private-owning-variants/CONTRACT.md",
       "source_tests": "surface/tests/component/test_private_owning_modules.py",
       "scope": "Private same-module ordinary resource alternatives and consumed-variant bindings behind closed value APIs; at most one owner plus one numeric/Bool scalar per owning arm, scalar-only other arms. No public owning sums, imported carriers, pending duties, nested outcomes, record metadata or native owning ABI.",
       "core_compatibility": "Existing typed calls, formal masks, variant storage and explicit finalizers; unchanged Core instructions/ABI/grants and trusted-native boundary.",
-      "evidence_limits": "Informed reuse of writer policy; component admission is not Reference/native, provider mutation, general resources or complete agent cost evidence."
+      "evidence_limits": "Informed writer reuse:6original+3cleanup,18Reference36native,6reusedfault observations; separateCloseErr7 adds2Reference4scripted-native-score observations.129expectedcommands,runner/supervisor0. Corrected full380ec2792tests0; firstClang-setupfull1 retained. No public owning ABI, general resource/native theorem or complete agent gain.",
+      "qualification": "surface/tests/modules/private-owning-variants/QUALIFIED.json"
     }
   }
 }

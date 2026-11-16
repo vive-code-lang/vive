@@ -32,3 +32,16 @@ Against Root's candidate built frontend, the separate component run passes
 13 methods normally and with optimized Python, both actual exits0. This is
 development admission/metadata evidence; it is not a fixed-revision runtime
 qualification or evidence that a native policy was executed.
+
+The later [finite runtime and full regression](QUALIFIED.json) pass at separately
+recorded pins. Six original writer histories and three cleanup controls produce
+18 Reference / 36 native observations; six reused same-score replay faults are
+detected. The later CloseErr7 holdout adds two Reference / four scripted native
+score-only observations. All129 commands have expected status, runner and
+supervisor exit0. Both call modes preserve the closed scalar API.
+
+The first full run fails only query-control setup under Lean's bundled Clang;
+the corrected system-compiler PATH passes2,792 tests with unchanged HEAD. Both
+receipts remain separate. Ten native executables were retired, recovering
+270,336 allocated bytes. This evidence does not admit public owning contracts,
+prove native correctness or establish token/performance/deployment gains.

@@ -1,0 +1,52 @@
+{
+  "status": "finite-source-reference-native-pass",
+  "implementation": "8007ffe2f",
+  "packet": "32a4ccd83",
+  "runtime_revision": "8b44b9d1ec0f9562e17b8735392fbf2db732df74",
+  "reviewed_interface": "8007ffe2f",
+  "contract": "S-MODULE-012 / VC-003 / VC-007 / VC-012",
+  "cohorts": {
+    "original_histories": 6,
+    "separate_cleanup_controls": 3,
+    "original_Reference": 12,
+    "cleanup_Reference": 6,
+    "original_native": 24,
+    "cleanup_native": 12,
+    "reused_replay_fault_observations": 6,
+    "later_CloseErr7_Reference_score_only": 2,
+    "later_CloseErr7_scripted_native_score_only": 4
+  },
+  "runtime": {
+    "commands": 129,
+    "expected_exits": {"0": 127, "1": 2},
+    "runner_exit": 0,
+    "supervisor_exit": 0,
+    "private_API_leaks": false,
+    "native_missing_grants_refused": 2,
+    "provider_snapshot_before_after_equal": true
+  },
+  "components": {"methods_per_mode": 49, "normal_exit": 0, "optimized_exit": 0},
+  "first_full": {
+    "revision": "8b44b9d1e",
+    "methods": 2780,
+    "seconds": 427.193,
+    "actual_test_exit": 1,
+    "supervisor_exit": 1,
+    "HEAD_unchanged": true,
+    "error": "SealedQueryControls setup selected Lean-bundled clang, which lacked stddef.h; no test assertion failures."
+  },
+  "corrected_full": {
+    "revision": "380ec391ea4eacffef2fc9b692249c39e21b7d6f",
+    "methods": 2792,
+    "seconds": 408.172,
+    "supervisor_seconds": 412.10635249401093,
+    "actual_test_exit": 0,
+    "supervisor_exit": 0,
+    "HEAD_unchanged": true,
+    "host_clang": "/usr/sbin/clang",
+    "repair": "Only PATH ordering changed; no test or language expectation was weakened."
+  },
+  "cleanup": {"ELF_retired": 10, "allocated_bytes_recovered": 270336, "owned_Rust_outputs": 0},
+  "retained_evidence": "docs/research/results/private-owning-modules-linux-20261116.json",
+  "limits": "Informed reuse, not ten new independent histories. Reference is scripted; original native observer checks actual files/events, but CloseErr7 is scripted score-only. Prebuilt runtime tools, not clean-room/native refinement. No public owning contract/ABI, OS uncertainty, provider mutation, whole-agent2x, performance or size claim. Factoring screen is authored-text/admission-only, with earlier Core static-guarantee limits."
+}

@@ -234,6 +234,9 @@ a closed value API. It reuses the existing checked formal masks, typed variants,
 call continuations and explicit settlement. Source qualification and finalizer
 selection remain frontend obligations. The extension adds no Core instruction,
 public owning transport, foreign grant, ABI change or native-refinement proof.
+Its [finite module qualification](../../surface/tests/modules/private-owning-variants/QUALIFIED.json)
+retains independent Source privacy/custody checks and separate Reference/native
+observations; it does not strengthen Core's existing proof/native boundary.
 
 In a mixed package, `implements NAME in FORMALS` inherits the shared declaration’s types and exit frame. Core admits the instructions, checks promised word ranges and preserves checked loan origins and provider grants. Each caller uses the same logical procedure and stable worker symbol for either implementation language. A source or compiled import must supply the mandatory call contract. Optional optimization summaries grant no type, effect or worker authority. [Mixed package guide](../design/packages.md#mix-surface-and-core-procedures)
 
