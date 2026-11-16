@@ -45,7 +45,7 @@ def caller_targets(base, paths=None):
             continue
         for m in PROC.finditer(text):
             if (m[1].startswith(('private ','policy ')) or '?:word' not in m[1] or
-                changes.isdisjoint(re.findall(r'\bcall\s+(\w+)',m[3]))):
+                changes.isdisjoint(re.findall(r'\b(?:call|invoke)\s+(\w+)',m[3]))):
                 continue
             slots=[x for x in m[1].partition(' in ')[2].partition(' ok ')[0].split() if x!='val']
             if all(x.split(':')[-1] in ('word','bytes','mutbytes') for x in slots):

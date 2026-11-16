@@ -35,12 +35,12 @@ def candidates(base, paths):
     rows=[]
     for path in paths:
         text=(ROOT/path).read_text()
-        if '\nsurface ' not in text:
+        if '\nsurface -> ' not in text and '\nsurface {' not in text:
             continue
         old=git('show',f'{base}:{path}')
         originals={m[2]:m for m in PROC.finditer(old)}
         for m in PROC.finditer(text):
-            if not m[3].startswith('surface '):
+            if not m[3].startswith(('surface {','surface -> ')):
                 continue
             name=m[2]
             original=originals[name]

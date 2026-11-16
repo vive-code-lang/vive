@@ -23,11 +23,11 @@ def procedures(paths, base, authored=None):
     rows=[]
     for p in paths:
         text=git('show',f'{authored}:{p}') if authored else (ROOT/p).read_text()
-        if '\nsurface ' not in text:
+        if '\nsurface -> ' not in text and '\nsurface {' not in text:
             continue
         old={m[2]:m for m in PROC.finditer(git('show',f'{base}:{p}'))}
         for m in PROC.finditer(text):
-            if m[3].startswith('surface '):
+            if m[3].startswith(('surface {','surface -> ')):
                 if m[1]!=old[m[2]][1]:
                     raise ValueError(f'{p}: changed frame')
                 rows.append((p,m[2],old[m[2]][0],m[0]))
