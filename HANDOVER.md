@@ -25,10 +25,14 @@ control exposed an implicit historical-file fallback; the fix never opens argv
 paths. Both attempts are retained separately. See the
 [cost findings](surface/authoring/public-owning-contracts/TRANSACTION-COSTS.md).
 
-Next capture actual task framing/setup and compare a qualified Core edit path;
-no whole-agent ratio or format default follows from this selected proxy. Root
-owns publication; the retention helper prepares the cost evidence group while
-preserving all existing catalog entries. No local compiler/native rebuild was
+The cost evidence group is verified and committed at `fb881508f`, preserving
+all 271 prior catalog entries. Root next freezes independent logical-exit caller
+cases for the [compact syntax proposal](surface/design/token-syntax/README.md)
+from `9146e2583`, now merged at `99978e9da`. LogicalExitCases prepares a /tmp-only
+patch; no compiler changes/runs are authorized for that helper yet. Coordinate
+shared parser/lowering claims with Jeff. Actual task framing/setup and comparable
+Core editing remain separate open work; no whole-agent ratio or format default
+follows from the selected proxy. No local compiler/native rebuild was
 run for this read-only counter after the peer lift. No qualification hold.
 
 ## Delivered and integrated

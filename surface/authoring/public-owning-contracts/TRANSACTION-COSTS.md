@@ -83,3 +83,6 @@ freshness checks, and actual task setup, conversation and Core editor parity are
 unobserved. Preserve existing formats and defaults. Next capture a bounded real
 authoring transaction with its setup, request/reply framing, failures and repairs,
 and qualify a comparable Core edit path before claiming a whole-task ratio.
+
+[Retained first/corrected cost receipts and restoration](../../../docs/research/results/owning-edit-cost-proxy-20261116.json)
+preserve this screen separately from its original language/runtime qualification.

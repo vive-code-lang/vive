@@ -152,6 +152,35 @@ Keep physical-frame coverage distinct from the compact value-oriented language;
 this is a negative compactness control and no minimum 2× or whole-agent gain.
 Keep the paired draft216/contract228 and its original evidence pins intact.
 
+### Compact logical signatures: next implementation direction
+
+The [production syntax-budget proposal](design/token-syntax/README.md), integrated
+from `9146e2583`, supplies the next candidate sequence: logical signatures and
+call binding, typed destinations/refusal edges, then projected views and static
+families. Keep existing value and physical-frame profiles working. This is a
+proposal, not implemented grammar or an approved new numeric/custody default.
+
+Its 16 sketches reach 2.06× only under the disclosed comment/fixed-table view;
+without the largest sample they reach 1.86×, and stdlib reaches 1.63×. Preserve
+both complete-file and eligible-denominator counts. Do not extrapolate the sample
+or equate its 423,441-token corpus target with the whole-agent gate.
+
+First freeze independent caller-visible outcomes for backward cursor actions
+and uvarint partial outputs. Refusal carrying action 4 must differ from the
+wrong same-payload success. Missing decoder bytes must retain published width
+and the exact accumulated prefix; neither whole-input prechecks nor staging all
+outputs until success preserve that interface. Observe full word values without
+packing away high bits. Freeze literal histories and negative controls before
+loosening admission. Root's independent packet is in preparation; coordinate
+parser/lowering ownership with Jeff before editing shared compiler paths.
+
+Implementation should reuse checked Core signatures, source origins, exact
+per-exit occupancy and loans. Public contract sharing must not infer finalizers,
+retry/discard policy or lifetime authority from layouts. Retain explicit physical
+continuations where necessary. Qualify emitted graphs and real callers before
+measuring compile time/native effects; then include instructions, retrieval,
+failed edits and repair costs in actual authoring trials.
+
 ## Current concurrency and traversal work
 
 The bounded one-child plus foreground connector under [#432](https://github.com/vive-code-lang/vive/issues/432)

@@ -99,7 +99,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "cc01a95494090f8f486f7afa1ce218a5266f1760",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Capture bounded real authoring transaction framing/setup and qualify comparable Core editing before whole-task cost claims.",
+  "next_milestone": "Freeze independent logical-exit caller cases; coordinate compact logical-signature implementation and actual authoring cost capture.",
   "milestones": [
     {
       "id": "S0",
@@ -674,9 +674,9 @@
       "full_run": "Latest full2820 at20998 includes correction; earlier2796 predates it."
     },
     "next": {
-      "task": "Capture bounded real authoring transaction framing/setup and qualify comparable Core editing before whole-task cost claims.",
-      "status": "Normalized CLI proxy counter implemented; raw cost screen retention pending. No new context format or syntax default selected.",
-      "design": "surface/authoring/public-owning-contracts/TRANSACTION-COSTS.md",
+      "task": "Freeze independent logical-exit caller cases; coordinate compact logical-signature implementation and actual authoring cost capture.",
+      "status": "Merged proposal9146 via99978; independent packet in preparation with LogicalExitCases. Counter/control and retained evidence are complete; no compiler edit claim yet.",
+      "design": "surface/design/token-syntax/README.md",
       "constraints": "Preserve exact custody/refinements, duplicated requests and failures, all unknown costs, original peer evidence and fair Core comparison. Minimum2x remains open."
     },
     "retention": {
@@ -707,13 +707,14 @@
         "fable-resumed-review-20261116",
         "private-owning-modules-linux-20261116"
       ],
-      "pending": "owning-edit-cost-proxy-20261116",
-      "catalog_groups": 271,
+      "pending": null,
+      "catalog_groups": 272,
       "public_owning_contracts": "docs/research/results/public-owning-contracts-linux-20261116.json",
       "factored_writer": "docs/research/results/factored-writer-linux-20261116.json",
       "package_owning_reuse": "docs/research/results/package-owning-reuse-linux-20261116.json",
       "owning_returns": "docs/research/results/owning-returns-linux-20261116.json",
-      "owning_return_edits": "docs/research/results/owning-return-edits-linux-20261116.json"
+      "owning_return_edits": "docs/research/results/owning-return-edits-linux-20261116.json",
+      "owning_edit_cost_proxy": "docs/research/results/owning-edit-cost-proxy-20261116.json"
     },
     "atlas": {
       "port": 8791,
@@ -986,6 +987,16 @@
       "o200k_token_increase_percent": 12.3,
       "evidence": "benchmarks/results/2026-11-16-production-frame-lift/README.md",
       "local_fresh_native_run": false
+    },
+    "compact_logical_proposal": {
+      "revision": "9146e2583",
+      "status": "proposed; unimplemented sketches",
+      "eligible_Core_tokens": 846883,
+      "eligible_Surface_target_tokens": 423441,
+      "sample_reduction": 2.06,
+      "without_largest_sample_reduction": 1.86,
+      "stdlib_reduction": 1.63,
+      "limits": "Disclosed comment/fixed-table exclusions; complete-file and whole-agent counts remain separate. No selected new default."
     }
   },
   "history": {
