@@ -1,4 +1,4 @@
-"""Statement comparisons branch without changing ordinary Boolean value lowering."""
+"""Exercise both uses of a comparison, as a control edge and as a stored Bool."""
 from pathlib import Path
 import tempfile
 import unittest
@@ -30,7 +30,7 @@ class DirectConditions(unittest.TestCase):
                 'pub less(a:N,b:N)->Bool {value:=a<b;return value;}')
             checked=load(source)
             text,_=Emitter(checked).program_export('less')
-            self.assertGreaterEqual(text.count('jump '),3)
+            self.assertIn('select.lt ',text)
 
     def test_all_public_APIs_are_exact_prechange_contracts(self):
         # No store, loop or condition appears in this control. Body changes
