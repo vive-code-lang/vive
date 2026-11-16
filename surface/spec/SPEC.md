@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.215 / contract 227.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `5e67a6428f7607c389e6deba6d0ad418dfa256c9`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.215 / contract 227.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `7d47d780ec737f8a0aedd98b4b0e47b88f67a8f4`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -241,10 +241,9 @@ frame-part = CORE-NAME | INT | STRING | FLOAT | ":" | "." | "?" | "=" | "@" | "%
            | "<", frame-word, { ",", frame-word }, ">"
            | "[", frame-word, { ",", frame-word }, "]" ;
 frame-block = "{", { frame-statement }, "}" ;
-frame-statement = frame-local | frame-exit | frame-conditional | frame-guard | "while", expression, frame-block
+frame-statement = frame-local | frame-exit | frame-conditional | "while", expression, frame-block
                 | "goto", CORE-NAME, ";" | CORE-NAME, ":" | frame-block | assignment
                 | CORE-NAME, ":=", expression, ";" | frame-operation ;
-frame-guard = "guard", expression, [ "else", CORE-NAME | "->", CORE-NAME, ",", CORE-NAME ], ";" ;
 frame-local = "let", frame-local-place, { ",", frame-local-place }, ";" ;
 frame-local-place = CORE-NAME, [ "?" ], [ ":", frame-word ], [ "=", expression ] ;
 frame-conditional = "if", expression, frame-block, [ "else", ( frame-block | frame-conditional ) ] ;
@@ -4333,9 +4332,9 @@ inferred from public visibility or physical equality.
 
 Clients MAY match these operation results, move stored outcomes once and settle
 the selected owner through the published operations. Retry, discard, resolution
-and error precedence remain authored policy. Incoming owning-sum parameters,
-authored Source-body returns of these sums (including inferred returns), and
-forwarding aliases returning them remain outside this first profile. Nested
+and error precedence remain authored policy. Incoming owning-sum parameters, inferred carrier results and forwarding aliases
+remain outside this first profile. Explicit direct Source-body returns require
+the separate S-MODULE-014 profile below. Nested
 Result/sum/record payloads, borrowed owners and pending duties remain excluded.
 Direct-owner Source helpers retain their separately admitted access contracts.
 
@@ -4354,6 +4353,43 @@ edit/native observations. Complete task costs remain open; admission alone
 establishes no runtime or freshness guarantee. S-MODULE-012's private/private
 contracts remain compatible. The former public-sum/private-owner refusal is
 now a public-closure `S_VISIBILITY` diagnostic.
+
+<a id="s-module-014"></a>
+**S-MODULE-014 - Direct returned stored owning outcomes.** An explicitly typed
+Source helper MAY return a checked public provider's existing stored named
+owning outcome. The helper MUST have exactly one ordinary `take` resource
+parameter; additional parameters MUST be scalar value contracts. Its declared
+result MUST be the exact nominal provider result with an existing checked Core
+carrier mapping. Equal layouts or arm spellings do not establish identity.
+
+The final statement MUST directly return that public explicit provider call.
+The actual in its consuming position MUST originate at the helper's resource
+formal. Before this return, ordinary bindings and assignments MAY compute
+copyable values. Existing elaboration checks types and the ownership checker
+checks availability, prior consumption, transfer and cleanup; syntax eligibility
+does not grant those facts. No new carrier representation is synthesized.
+
+Caller arguments evaluate before transfer into the helper. A caller argument
+trap leaves its original cleanup duty with the caller. After helper entry, a
+pre-return trap selects the helper's exact input finalizer. The provider receives
+the input only after its actuals evaluate. Ordinary Core refusal supplies no
+carrier and MUST NOT cause a second cleanup of its consumed input. Successful
+return transfers the selected owner and validates its payload before the outcome
+escapes. An invalid payload selects that returned owner's finalizer, never the
+old input's finalizer. Retry, discard and application-error policy remain authored.
+
+Public helpers MUST satisfy the existing closed Source-only API rules; native
+owning entry export remains `S_ENTRY`. Incoming owning-sum parameters, inferred
+carrier results, forwarding aliases, stored-name/constructor/nested owning
+returns, multiple ordinary inputs, record/view extras and unmapped split-exit
+carriers remain outside this profile. Private finalizers retain defining-module
+origin and explicit provider binding authority is unchanged.
+
+The [frozen return packet](../tests/modules/public-owning-returns/CONTRACT.md)
+retains the earlier standalone refusal and independent transfer duties. Its
+existing-package baseline separately observes Reference/native behavior and a
+host counter that distinguishes helper entry from caller argument traps. That
+baseline does not substitute for the new standalone emitter qualification.
 
 <a id="s-module-006"></a>
 **S-MODULE-006 - Bounded read-only byte libraries.** The normal Bytes/count

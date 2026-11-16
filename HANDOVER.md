@@ -1,106 +1,76 @@
 # Vive recovery checkpoint
 
-Continue autonomously on main; no owner pause or active qualification hold.
-Root owns index, HEAD and staging. Read `.local/LOCAL_AGENTS.md`,
-[surface/STATE.md](surface/STATE.md) and [surface/PLAN.md](surface/PLAN.md).
-Use small Conventional Commits, preserve peer history and verify push notices.
+Continue autonomously on main; no owner pause. Root owns index, HEAD and staging.
+Read `.local/LOCAL_AGENTS.md`, [Surface state](surface/STATE.md) and
+[plan](surface/PLAN.md). Use small Conventional Commits and verify push notices.
+Private machine configuration and credentials never enter Git or release assets.
 
 ## Production Surface procedures
 
 All 4,311 physical procedure bodies in the stdlib, DefraDB and FFmpeg inventory are authored in Surface. The files retain their physical declarations and import paths. Comparisons cover all 682 physical files, 36 benchmark worker exports, the 12 previously sensitive callers, and 117 runtime workloads on M5 Max and Xeon Platinum 8573C. The source still costs more tokens than its Core baseline. [Measurements and qualification scope](benchmarks/results/2026-11-16-production-frame-lift/README.md)
 
-## Delivered public owning-contract slice
+## Delivered and integrated
 
-S-MODULE-013 implementation `3ec7f7dd0`, reviewed source there, paired draft213 /
-contract225. Runtime packet `f8c9c8083`; reusable authority/freshness/edit receivers
-`0d7b4ba60`; developer query prebuild `f9cf513c4`. Frontend remains Lean under
-`core/Vive/Surface/`; do not restore the retired Python compiler.
+S-MODULE-014 at `3acda360b` admits a direct returned checked stored owning outcome
+through an explicitly typed one-owner helper. Exact nominal identity, original
+input and finalizer origin are retained. Scalar extras/copyable prework are bounded;
+incoming owning sums, inferred/alias/constructor returns and native owning entry
+remain excluded. No Core instruction/ABI/grant/default changed.
 
-Public Source-only ordinary resource identities and owning alternatives use
-same-module public owner payloads and explicitly checked provider targets.
-Private finalizers keep defining-module origin. Binding authority includes
-owner payloads reached through named outcomes, including zero-input factories.
-Incoming owning-sum parameters, authored/inferred/forwarded carrier returns,
-nested/borrowed/pending payloads and native owning entries remain excluded.
-Private S-MODULE-012 remains compatible. Core operations, ABI and grants are unchanged.
+Standalone gate `6c68bd4e3`:246 expected commands (244zero/two missing-grant1),
+40 Reference/80 native observations. Native helper-entry marker distinguishes
+caller argument trap0 from helper body trap1. ReturnedCode64 selected cleanup and
+consumed refusal remain distinct. Six retained histories and two cleanup controls
+are informed reuse; CloseErr7 is earlier scripted score-only evidence, not rerun here.20 outputs618496allocated
+bytes retired. No size/speed/theorem/whole-agent claim follows.
 
-[Qualification](surface/tests/modules/public-owning-contracts/QUALIFIED.json):
-runtimef8c9 passes149 expected statuses (147zero +2missinggrant1). Original six
-histories/three cleanup controls reuse18 Reference/36 native; six same-score
-replay faults are detected. Later CloseErr7 adds2 Reference/4 SCRIPTED native
-score-only observations. One new alternate client policy over a retained stimulus
-adds2 Reference/4 native: score2650112, real file[17], discarded[33], no retry.
-These counts are not independent new physical-history totals.
+Normal full `6c68bd4e3` passes2,813 tests/819.794seconds, actual/supervisor0,
+stableHEAD; supervisor827.848seconds. Correct un-resolved venv interpreter is
+recorded. Historical failed fullf8c9 (25missing-tiktoken observations from resolved
+system Python) stays separate.57 affected methods/mode pass before integration.
 
-Followup0d7: actual checked no-input factory authority and original/staged
-same-API executable-body freshness pass. Normal CLI inspect/apply passes21expected
-commands, two stale edits refused without client-byte changes, unchanged API
-and exact root-body publication; edited policy adds two reused nativeO2 observations
-across both call modes. All49 affected component methods per Python mode pass.
-A first normal-tool attempt failed after inspection changed a guarded tool;
-prepare checked declarations first. `./dev build` now includes that query target.
+Merge `7d47d780e` preserves Jeff's five physical-frame/independent-view commits
+through `5829dba0b` and both independently authored draft214/contract226 additions.
+Combined draft215/contract227 review records this integration. Post-merge developer build passes. At9055,59methods per Python mode and
+the physical-frame Reference/native/package fixture pass. Paired conformance
+passes247positive/rejection fixtures,23oracleinputs,58native storage programs
+and four Rust-host inputs. Do not attribute6c68 full to the merge.
 
-## Failed full and targeted environment repair
+Normal helper inspect/apply gate9055 passes37expected commands (33zero,
+two missinggrant1,two stale2), two stale byte-preservation controls and eight
+nativeO2 observations across both call modes. The intentional Tiny(gate)→Tiny(0)
+edit preserves API/settlement but changes the authored guard policy. Six owned
+outputs were retired147456allocated bytes. No whole-agent/parity gain follows.
 
-Fullf8c9 ran2,805 tests/399.772s (supervised403.688s), actual/supervisor1,
-stableHEAD:25missing-tiktoken error observations and zero assertion failures.
-Root's supervisor resolved `.venv/bin/python` to system `/usr/bin/python3.12`.
-All16 methods in the four error-producing evidence modules pass separately with
-the true venv interpreter, actual0/2.400s. No compiler or expected behavior changed.
-The full suite was not rerun or relabeled passed. Use `sys.executable` or the
-un-resolved venv executable. Keep the earlier passing full380ec/2,792 distinct.
+## Existing package findings and next work
 
-Initial build/fixture failures, the first freshness mutation-site mistake,
-tool-change failure, full environment failure and corrected targeted attempts
-remain separate in [retained evidence](docs/research/results/public-owning-contracts-linux-20261116.json).
-Production targets use system C headers; select Lake absolutely or append its bin.
+[Package reuse](surface/authoring/public-owning-contracts/PACKAGE-INTAKE.md)
+already works without a new DSL. Corrected Referencea3dde passes21commands and
+same-interface cache edits. Nativeaffd passes27expected statuses,12original/6cleanup
+observations across dev/O0+release/O3. First receiver failures remain preserved.
+[Group268](docs/research/results/package-owning-reuse-linux-20261116.json) is
+private-Release/download/restore/saved-reader verified and committed53509a084.
+Imported rebinding probes stop at unsupported provider types before intended
+authority checking; no bypass or authority qualification is claimed.
 
-## Research and next work
+The passed integration and helper-edit checkpoint is ready for publication.
+Direct-return evidence group269 is committed at `350e28ed4`; separate
+[integration/edit evidence](docs/research/results/owning-return-edits-linux-20261116.json)
+is verified and committed at `563029eec`. Next implement bounded transaction-cost
+accounting, keeping unobserved agent wire and fair Core editor parity explicit.
+Coordinate on Discord
+before overlapping work, fetch before landing, preserve peer history and inspect
+all outgoing Conventional Commit subjects. No forcepush or topic branches.
 
-The [resumed Fable5.2 max review](docs/research/fable-second-review.md) completed
-actual0,17turns, with independent corrections. No review/retry pending. Owner
-allows a future quota-stopped pending review to retry after its reported reset
-while implementation continues; never rerun a completed consultation.
+Then complete equal-factored provider/reuse/edit task costs and use observed cost
+to choose bounded expression/propagation or compact-context work. Source1144/1147
+versus Core1259/1271, analytical comment-line removal nearly equal, remains a
+negative result against minimum2x. No new default is selected. Fable second max
+review is complete actual0/17turns; no quota retry pending. Broader resources,
+concurrency, native refinement and database parity remain open. Preserve SSH and
+all resource profiles. Detailed historical receipts remain linked in module guides.
 
-Next compare complete provider-bound contract reuse/edit tasks against equally
-factored Core. Count provider/query/teaching/repair/failure costs and retain the
-sidecar130/133 versus explicit103/105 loss. Broader incoming/returned carriers,
-expression arms and automatic settlement need separate contracts/behavior gates.
-Minimum2x whole-agent gain, general resources/concurrency, native refinement
-and full database parity/deployment remain open. Keep SSH and all resource profiles.
+No owned Rust outputs. Shared active Core build (~2.6GiB) is retained for current
+development; native experiment receivers retire only their own completed outputs.
 
-Runtime/followup receivers retired16 owned ELF outputs. No owned Rust outputs.
-Active shared Core cache (~2.5GiB) is retained for ongoing development.
-
-## Equal-factoring result and current next step
-
-The [matched study](surface/authoring/public-owning-contracts/FINDINGS.md) passes
-465 expected statuses at `1a7ae934f` across retry/discard × Source inline/shared/
-manual Core. Frozen cohorts and score-only controls stay distinct. The counter
-at `b1fff1bd4` reports Source1,144/1,147 versus Core1,259/1,271; a comment-only-line
-removal view is essentially equal. This misses the minimum2x target, and complete
-agent costs plus static/edit parity remain open. No new grammar/default adopted.
-Thirty-six more owned executables retired897,024 allocated bytes. No Rust outputs;
-shared active Core cache remains2.5GiB.
-
-The factored-writer evidence is upload/download/restore/saved-reader verified
-in catalog267, committed at `3d5d44f80`, preserving every prior group.
-
-The [existing-package intake](surface/authoring/public-owning-contracts/PACKAGE-INTAKE.md)
-admits a shared domain/signature control, the writer facade and unchanged external
-Source client at `9b7d6428b`/`27a794c1b`. No new syntax/gate changes were needed.
-Imported factory/consuming rebinding refusals are currently `S_LIBRARY` unsupported
-provider types, not intended origin checks; no bypass or authority qualification
-is claimed. Private-name and missing-finalizer refusals remain separate.
-
-Root's PublicContractCases helper owns only the next `package-runtime.py` receiver.
-It must use independent scripted bodies through real package run, freeze original6,
-cleanup3 (especially Code64 selected-owner cleanup), CloseErr7 and same-interface
-cache changes. No execution/builds/production edits/commits before Root integrates.
-No current source/HEAD/tool hold; raw package admission receipts stay local under
-/tmp/vive-package-owning{,-client}-probe-20261116 pending the next retained gate.
-Existing package interfaces derive slots/masks/ranges, but owned nominal carriers
-skip scalar range generation: observe payload guards rather than trusting metadata.
-Keep the earlier failed full and targeted repair separate; no broad full rerun is
-needed for these experiment-only changes. Next native package effects/grants and
-shared-interface owning adaptation remain distinct from Reference qualification.
+Retained direct-return receipts: [qualification and restoration](docs/research/results/owning-returns-linux-20261116.json).

@@ -1,5 +1,28 @@
 # Specification changes
 
+## Draft 215 / contract 227 — combine independently reviewed profiles
+
+Integrate S-MODULE-014 direct stored owning returns and S-FRAME-001 physical
+frame procedures, each published or qualified independently as draft214/contract226.
+Both additive profiles retain their distinct admission and evidence boundaries.
+The integration preserves both teams’ implementation commits and rule text.
+
+## Draft 214 / contract 226 — direct returned stored owning outcomes
+
+S-MODULE-014 admits an explicitly typed Source helper directly returning a
+public checked provider's existing stored named outcome. Exactly one ordinary
+take input, scalar value extras, copyable binding/assignment prework, exact result
+nominality and actual formal origin are required. Existing type/custody checks
+remain authoritative. No new carrier representation or settlement policy is inferred.
+
+Both references and VC-003/005/007/012 obligations were reviewed. Core's existing
+consumed-input and success-only nominal result frame is unchanged, as are its
+variant operations, finalizers, grants, native ABI and trusted compiler boundary.
+Earlier standalone authored-return refusals remain at their producing revisions;
+new bounded direct returns are additive. Incoming sums, inferred results, aliases,
+stored/constructor/nested returns and native owning entries stay excluded.
+Existing package controls and the new standalone gate are separate evidence.
+
 ## Draft 214 / contract 226 — physical frame procedures
 
 S-FRAME-001 adds Surface source for Core place and exit signatures. Generic, owning, borrowed, multi-output and failure-payload procedures can use named places and explicit continuations. VC-001, VC-003, VC-004, VC-005, VC-006, VC-012 and VC-013 retain their existing Core meaning. A mixed file can keep its Core header and use the new body grammar. Existing value-returning Surface procedures keep their original source form.
@@ -4155,6 +4178,8 @@ Interface review at `8007ffe2f56c44bb43abbdbfb56b1570ae351a63`: Reviewed S-MODUL
 
 Interface review at `3ec7f7dd0bff91b0ae26b5ba3d0289639c60e6e7`: Reviewed S-MODULE-013 at 3ec7f7dd0: named-outcome owner authority, matching public carrier visibility, resolved/forwarded carrier refusals and existing exact provider masks. Core operations, native ABI and grants remain unchanged.
 
+Interface review at `3acda360b20788cbe240f334b7fbf89a6de455a6`: Reviewed S-MODULE-014 at 3acda360b: shared direct-call syntax eligibility, exact typed result/formal origin, mapped stored carrier and copyable prework; ordinary type/custody checks remain authoritative. No Core instruction, layout, native ABI or grant change.
+
 Interface review at `d79b26b9d415d29d546028e7d6afbb6b292becbf`: Reviewed S-FRAME-001 physical Surface syntax, both outcome frames, generic place operations, and shared Core and package admission.
 
-Interface review at `5e67a6428f7607c389e6deba6d0ad418dfa256c9`: Reviewed S-FRAME-001 guards, destination-passing expressions and checked addition on aliased word places. Core operation semantics and physical entry and exit obligations are preserved.
+Interface review at `7d47d780ec737f8a0aedd98b4b0e47b88f67a8f4`: Reviewed integration at 7d47d780e: preserve S-MODULE-014 exact owner/result-origin checks and S-FRAME-001 physical frame admission; no overlapping semantic conflict resolution or Core ABI/grant change

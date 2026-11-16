@@ -21,7 +21,7 @@ outcome, including a zero-input factory's result. Same-module public resource
 visibility and exact private finalizers are checked before binding. The earlier
 private-only gate protected this previously unreachable path; its refusal is
 historical evidence, not an exploitable old public API. Incoming owning-sum
-parameters and authored/inferred/forwarded carrier returns remain separate
+parameters and broader inferred/forwarded carrier returns remain separate
 profiles, with explicit refusals rather than implicit convention inference.
 
 Independent controls frozen before their respective execution:
@@ -73,3 +73,10 @@ costs against equally factored Core. The targeted original/staged provider-body
 freshness probes remain a narrower gate. General incoming/returned carriers,
 expression arms and inferred settlement require their own contracts and tests;
 no current cost, minimum2x, native-refinement or broader resource guarantee follows.
+
+## Direct returned stored outcomes
+
+[S-MODULE-014](../tests/modules/public-owning-returns/CONTRACT.md) now admits
+one exact checked provider call through a typed one-owner helper. Its bounded
+standalone gate preserves selected-owner cleanup and explicit caller policy;
+this does not admit general carrier constructors or incoming owning sums.

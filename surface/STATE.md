@@ -4,50 +4,55 @@ Continue autonomously on main; no owner pause. Root integrates focused Conventio
 Commits, preserves teammate history and verifies every push notice. Read
 [PLAN](PLAN.md), [PROGRESS](PROGRESS.json) and local instructions for active holds.
 
-## Active checkpoint — public Source-only owning contracts
+## Active checkpoint — direct owning returns and physical frames
 
-Continue on main; no owner pause. S-MODULE-013 is implemented at `3ec7f7dd0`,
-paired draft213/contract225, interface reviewed there. Public ordinary resources,
-bounded owning outcomes and explicitly targeted operations remain Source-only.
-Private finalizers preserve their declaring module; owner authority follows
-named payloads. Incoming owning-sum parameters and authored/inferred/forwarded
-carrier returns remain excluded. Core operations, grants and native ABI are unchanged.
+S-MODULE-014 is implemented at `3acda360b`: an explicitly typed helper may
+return one checked public provider's stored named owning outcome. One ordinary
+`take` owner, scalar extras, exact nominal result and original input identity
+are required. Private/public helpers retain existing custody and finalizers.
+Incoming owning sums, inferred/alias/constructor returns and native owning
+entries remain excluded. [Contract](tests/modules/public-owning-returns/CONTRACT.md)
 
-The [public qualification](tests/modules/public-owning-contracts/QUALIFIED.json)
-separates runtime `f8c9c8083` (149 expected commands), the retained six writer
-histories/three cleanup controls, and one independent discard-policy client over
-a reused stimulus. The latter passes2 Reference/4 native observations with
-literal2650112, file `[17]`, discarded `[33]` and zero retries. CloseErr7 remains
-scripted score-only; reused same-report replay faults retain separate attribution.
+Standalone receiver `6c68bd4e3` passes 246 expected commands (244 exit 0 and two
+missing-grant exit 1), with 40 Reference and 80 native observations in both call modes.
+The native marker distinguishes caller-argument trap before helper entry (0)
+from helper-body trap after entry (1). Selected Code64 cleanup and consumed
+refusal remain distinct. Six retained writer histories and two cleanup controls
+are informed reuse. CloseErr7 is earlier scripted score-only evidence and was
+not rerun here. No new Core ABI, grant, native theorem, size/performance or
+whole-agent claim follows.
 
-Followups `0d7b4ba60` pass a real zero-input factory authority check, original/
-staged same-API provider-body freshness, and the normal inspect/apply workflow.
-Its21 expected commands include two stale-edit refusals and two missing-grant
-refusals; the edited policy passes native O2 in both call modes. These two
-additional observations reuse the same alternate policy. The first guarded
-normal-tool attempt failed a tool-stability check; prepare `declarations` first.
-`./dev build` now includes it. No receipt is relabeled or silently replaced.
+The full normal suite at `6c68bd4e3` passes **2,813 tests in 819.794 seconds**,
+test/supervisor exit 0 and stable HEAD (supervised 827.848 seconds). This uses the true
+venv interpreter. The earlier failed `f8c9c8083`/2,805 missing-tiktoken run is
+retained separately and has not been relabeled. 57 affected methods per Python
+mode also pass before integration.
 
-Full `f8c9c8083` ran2,805 methods and exited1:25 missing-tiktoken errors, zero
-assertion failures. The supervisor resolved the venv Python symlink to system
-Python. All16 methods in the four error-producing modules pass separately with
-`.venv/bin/python`; the full suite was not rerun or relabeled passed. Preserve
-this distinction and the earlier passing full `380ec391e`/2,792 at its own revision.
-Use `sys.executable` or the un-resolved venv executable, never `Path.resolve()`.
+Integration `7d47d780e` preserves Jeff's five frame/view commits through
+`5829dba0b` and both independently authored draft214/contract226 rule additions.
+The combined references advance to draft215/contract227. Physical frames and
+value-oriented owning helpers retain distinct admission profiles. The merged
+build and affected gates pass at `9055fec62`: 59 methods per Python mode,
+the physical-frame Reference/native/package fixture and paired conformance all
+exit 0. The preceding full remains pre-integration. Root owns publication.
 
-The [Fable consultation](../docs/research/fable-second-review.md) is complete;
-no model/quota retry is pending. Next compare complete task reuse/edit costs
-against equally factored Core, then select shared lowering or bounded carrier
-extensions from actual gaps. Minimum2x, broader resources/concurrency, native
-refinement and database parity remain open. See [HANDOVER](../HANDOVER.md).
+Existing-package reuse now passes external Reference execution, same-interface
+cache invalidation and native file/event/grant controls. See the
+[package findings](authoring/public-owning-contracts/PACKAGE-INTAKE.md) and
+[verified retained evidence](../docs/research/results/package-owning-reuse-linux-20261116.json).
+No new binding DSL was needed. Imported rebindings still stop before the
+intended authority path and are not authority qualification.
 
-The [equal-factoring study](authoring/public-owning-contracts/FINDINGS.md) now
-passes465 expected statuses at `1a7ae934f` across all six treatments. Source
-1144/1147 tokens versus Core1259/1271 falls far short of2x; a comment-line removal
-view is essentially equal. Complete task and static/edit parity remain open.
-Next inspect existing package shared declarations for actual carrier-reuse gaps
-before adding a new representation. Public-contract evidence is verified in
-catalog266; the separate factored-writer evidence is verified in catalog267.
+Normal helper editing at `9055fec62` passes 37 expected commands, two stale
+byte-preservation controls and eight native O2 observations across both modes.
+Its `Tiny(gate)` → `Tiny(0)` change intentionally alters the guard, preserving
+the exact API and settlement. Next compare complete provider/reuse/edit tasks
+against equally factored Core before further syntax.
+The [matched writer cost](authoring/public-owning-contracts/FINDINGS.md) remains
+Source 1,144/1,147 versus Core 1,259/1,271; the comment-line removal view is nearly
+equal. Minimum 2× complete-task gain remains open. The completed Fable review
+has no pending quota retry. Broader resources/concurrency, native refinement and
+database parity remain open. Preserve SSH alongside all resource profiles.
 
 ## Frontend qualification
 
@@ -244,3 +249,8 @@ are verified. Fused shared Source865/866 versus maintained correctedCore1055/106
 remains below2x; sharedprovider847/850 is separate. Keep inline S_LIMIT and the
 post-model close-error counterexample. Numeric score tags trade away private
 Report structure; no whole-agent or all-policy equivalence follows.
+
+Retained direct-return receipts: [qualification and restoration](../docs/research/results/owning-returns-linux-20261116.json).
+
+The separate [merged integration and normal-edit receipts](../docs/research/results/owning-return-edits-linux-20261116.json)
+are release/download/restore verified; all earlier artifact groups are preserved.

@@ -28,8 +28,9 @@ The separate informed writer replay passes 20 Reference/40 native observations,
 including the later scripted CloseErr7 holdout, with reused faults and trust
 refusals retained separately. S-MODULE-013 now admits public Source-only owning contracts with named-payload
 origin authority and a separately frozen two-client execution gate. Incoming
-owning-sum parameters, authored/forwarded carrier returns and expression arms
-remain later profiles. Estimated token splits, arbitrary thresholds and a universal
+owning-sum parameters, broader carrier returns and expression arms
+remain later profiles. S-MODULE-014 now admits the separate exact direct-provider
+return profile described below. Estimated token splits, arbitrary thresholds and a universal
 claim that derivation must lose are not adopted. The quota failure stays retained.
 
 The [independent Fable 5.2 review and corrected dispositions](../docs/research/fable-direction-review.md)
@@ -112,13 +113,27 @@ context, queries, failures and repairs against equally factored Core. Adopt
 only separately qualified changes; no new grammar or numeric default is selected.
 
 The [package intake](authoring/public-owning-contracts/PACKAGE-INTAKE.md) confirms
-that existing package admission already accepts the writer contract and an
-unchanged external Source client. Reuse that path first; no new binding DSL or
-admission relaxation is justified. Qualify actual external execution, selected
-Code64 payload cleanup and same-interface cache invalidation next. Imported
-rebinding probes currently stop at unsupported provider types, so the intended
-origin-authority path is not qualified. A split shared-interface owning adapter
-is a separate step from the working Source-module package facade.
+that existing interfaces and package admission already support this writer
+facade and external Source client. Reference, cache-change and native effect/
+grant gates now pass with retained first failures. Do not add a binding DSL for
+an already working path. Imported rebinding probes stop before intended origin
+checks; broader authority and split-interface adaptation remain separate.
+
+S-MODULE-014 now admits [direct stored owning returns](tests/modules/public-owning-returns/CONTRACT.md)
+through an explicitly typed helper with one take-owner/scalar extras. The
+standalone gate passes40 Reference/80 native observations and the full2,813
+suite at6c68; exact custody, caller/helper timing and selected cleanup are observed.
+This reuses existing checked carriers and lowering. Incoming owning sums,
+constructors, inferred/forwarded results and native owning entries remain open.
+
+Integrate physical frames/independent view roots without conflating their
+physical place contract with value-oriented nominal policy. The
+normal helper inspect/apply/stale-edit transaction now passes37expected statuses
+and eight nativeO2 observations at9055, alongside merged frame/view gates. Next
+measure complete reuse/edit tasks against equally factored Core, including
+provider, queries, teaching, failures and repairs. Use the observed remaining
+cost to select bounded expression/propagation or compact-context experiments;
+no new grammar or automatic settlement default is selected by a source ratio.
 
 ## Current concurrency and traversal work
 

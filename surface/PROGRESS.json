@@ -97,9 +97,9 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "5e67a6428f7607c389e6deba6d0ad418dfa256c9",
+  "reviewed_core_revision": "7d47d780ec737f8a0aedd98b4b0e47b88f67a8f4",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Freeze the separate public Source-only owning-contract candidate: outcome-payload owner authority, visibility and API closure, with equal Core factoring and independent behavior.",
+  "next_milestone": "Qualify ordinary owning-helper body edits, then complete provider-bound reuse/edit cost comparisons.",
   "milestones": [
     {
       "id": "S0",
@@ -264,7 +264,7 @@
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values and outcomes; bounded named-word, read-only byte and word-span Core calls; stored nominal provider outcomes with checked payload settlement; synchronous owner/cleanup connectors; broader S0, public resource ABI, concurrency and traversal work remains open",
-    "reviewed_core_revision": "5e67a6428f7607c389e6deba6d0ad418dfa256c9",
+    "reviewed_core_revision": "7d47d780ec737f8a0aedd98b4b0e47b88f67a8f4",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending.",
     "mixed_package_guide": "core/design/packages.md",
     "mixed_package_oracle": "core/tests/integration/packages/mixed_oracle.py"
@@ -601,12 +601,12 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "S-MODULE-013 public Source-only owning contracts implemented3ec7; runtimef8c9 and ordinary authority/freshness/edit followups0d7 pass. Full2805 failed only wrong-interpreter missing-tiktoken observations; allfour affected modules16methods pass separately with venv. No fullrerun/relabel.",
+    "status": "S-MODULE-0143ac standalone6c68 full2813 pass; physicalframe/view merge7d47 build0,9055 affected59/mode+framefixture+pairedconformance pass; normalhelper edit37expected/8native pass.",
     "current_Core": {
-      "source_revision": "8007ffe2f",
-      "build": "Developer tools build actual0/42.365538s before the feature Git commit; captured uncommitted inputs, not clean-room build association. Runtime8b44; reviewed boundary8007.",
-      "reviewed_boundary": "8007ffe2f56c44bb43abbdbfb56b1570ae351a63",
-      "limits": "Existing Core masks, calls, variants, host ABI and trusted-native boundary unchanged. Source bridge admits private module-local carriers only."
+      "source_revision": "7d47d780e",
+      "reviewed_boundary": "7d47d780e",
+      "build": "Post-merge developer build actual0;59affected methods normal/-O,frameReference/native/package and pairedconformance actual0 at9055.",
+      "limits": "Direct stored owning returns and physical frames remain distinct; no new Core ABI, grants or native theorem."
     },
     "constraints": [
       "Private custody helpers do not approve producer/runtime, grant public facts or change --expect.",
@@ -624,15 +624,14 @@
       "docs/spec/"
     ],
     "latest_full_pass": {
-      "revision": "380ec391ea4eacffef2fc9b692249c39e21b7d6f",
-      "methods": 2792,
-      "seconds": 408.172,
-      "supervisor_seconds": 412.10635249401093,
+      "revision": "6c68bd4e38ba0a8ee6d95458ab11afd05df4e346",
+      "methods": 2813,
+      "seconds": 819.794,
+      "supervisor_seconds": 827.8476301619958,
       "actual_test_exit": 0,
       "actual_supervisor_exit": 0,
       "HEAD_unchanged": true,
-      "host_clang": "/usr/sbin/clang",
-      "scope": "Current Lean frontend normal full suite. First full2780 failed only bundled-Clang query setup; preserve separately. This does not establish native refinement or whole-agent cost."
+      "scope": "Pre-integration normal full using true .venv interpreter/tiktoken0.12.0; historical f8c9 failure remains distinct."
     },
     "current_gates": {
       "scalar_child": "surface/tests/concurrency/scalar-pair/QUALIFIED.json",
@@ -675,11 +674,10 @@
       "full_run": "Latest full2820 at20998 includes correction; earlier2796 predates it."
     },
     "next": {
-      "task": "Qualify existing package resource reuse through external Reference execution, selected Code64 cleanup and same-interface cache invalidation before any owning adapter change.",
-      "status": "Admission already accepts writer facade and unchanged external Source client; imported rebindings stop at unsupported provider types before intended authority path.",
-      "design": "surface/authoring/public-owning-contracts/PACKAGE-INTAKE.md",
-      "receiver_pending": "surface/authoring/public-owning-contracts/package-runtime.py",
-      "constraints": "No new DSL/admission relaxation. Preserve explicit domains, finalizers, nominal authority, selected payload guards, custody and complete costs. Native effects/grants and split-interface adaptation remain separate."
+      "task": "Qualify ordinary owning-helper body edits, then complete provider-bound reuse/edit cost comparisons.",
+      "status": "Implementation/integration/edit gates pass; raw evidence groups268–270 verified. Next prepare bounded request/reply cost accounting with missing-wire/Core parity limits explicit.",
+      "design": "surface/tests/modules/public-owning-returns/CONTRACT.md",
+      "constraints": "Preserve exact nominal authority, selected-owner cleanup, explicit refinements/settlement and equally factored Core controls. Minimum2x remains open."
     },
     "retention": {
       "verified": [
@@ -710,9 +708,12 @@
         "private-owning-modules-linux-20261116"
       ],
       "pending": null,
-      "catalog_groups": 265,
+      "catalog_groups": 270,
       "public_owning_contracts": "docs/research/results/public-owning-contracts-linux-20261116.json",
-      "factored_writer": "docs/research/results/factored-writer-linux-20261116.json"
+      "factored_writer": "docs/research/results/factored-writer-linux-20261116.json",
+      "package_owning_reuse": "docs/research/results/package-owning-reuse-linux-20261116.json",
+      "owning_returns": "docs/research/results/owning-returns-linux-20261116.json",
+      "owning_return_edits": "docs/research/results/owning-return-edits-linux-20261116.json"
     },
     "atlas": {
       "port": 8791,
@@ -727,14 +728,15 @@
       "owned_Rust_outputs": 0,
       "binding_draft_ELF_outputs_retired": 8,
       "binding_draft_allocated_bytes_recovered": 131072,
-      "active_Core_build_cache": "2.5GiB deliberately retained for continuing compiler work; no unknown/shared cache cleanup.",
+      "active_Core_build_cache": "2.6GiB deliberately retained for continuing compiler development; no owned Rust target cache.",
       "writer_ELF_outputs_retired": 6,
       "writer_allocated_bytes_recovered": 208896,
       "redundant_archival_verification_bytes_recovered": 6762496,
       "private_module_ELF_outputs_retired": 10,
       "private_module_allocated_bytes_recovered": 270336,
       "public_contract_allocated_bytes_recovered": 462848,
-      "factored_writer_allocated_bytes_recovered": 897024
+      "factored_writer_allocated_bytes_recovered": 897024,
+      "normal_helper_edit_allocated_bytes_recovered": 147456
     },
     "peer_controls": {
       "mixed_width_native": "surface/tests/concurrency/result-workers/STATUS.md#mixed-width-workers",
@@ -948,6 +950,19 @@
         1152
       ],
       "status": "Behavior passes; authored text near parity after comment sensitivity, minimum2x not met; static/edit/complete task parity open."
+    },
+    "normal_owning_helper_edit": {
+      "revision": "9055fec62a399b87f85255e3be882c88f84dbd2f",
+      "commands": 37,
+      "expected_exits": {
+        "0": 33,
+        "1": 2,
+        "2": 2
+      },
+      "native_O2": 8,
+      "stale_refusals": 2,
+      "actual_exit": 0,
+      "scope": "Intentional Tiny(gate)->Tiny(0) body policy change, exact API and selected cleanup; no guard parity or full task gain."
     }
   },
   "history": {
