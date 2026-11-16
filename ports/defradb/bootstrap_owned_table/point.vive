@@ -17,8 +17,7 @@ private fn seeded(edit target sibling first:word, kept:word) -> table:Table
   fail
 
 private fn read_table(edit table:Table, handle field:word) -> value:word
-  let view:ref<Table>
-  ref.local(view, table)
+  view = &table
   invoke table_get(view, ..) else absent
   drop(view)
   return

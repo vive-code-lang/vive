@@ -61,7 +61,7 @@ private fn write_document: write_document_signature
   invalid:
   return reason
   check:
-  ref.local(view, collection)
+  view = &collection
   inclusive = op == 1
   invoke typed_collection_get_visible(view, row, inclusive, previous) -> present, absent
   present:
@@ -74,7 +74,7 @@ private fn write_document: write_document_signature
   drop(view)
   guard op == 1 else missing
   publish:
-  ref.local(source, doc)
+  source = &doc
   if op == 1
     invoke typed_collection_insert(collection, row, source, scratch) -> saved, unavailable
   invoke typed_collection_update(collection, row, source, scratch) -> saved, unavailable
@@ -143,9 +143,9 @@ fn apply_write_member(edit staged:TypedCollection, schema, edit body, edit scrat
   code = 5
 
 private fn apply_batch(edit collection, schema, edit body, edit count:word, edit scratch) -> code
-  let staged:TypedCollection, view:ref<TypedCollection>
+  let staged:TypedCollection
   guard 0 < count else malformed
-  ref.local(view, collection)
+  view = &collection
   invoke typed_collection_copy(view, ..) -> ready, unavailable
   unavailable:
   drop(view)
@@ -228,7 +228,7 @@ fn apply_command(edit collection, schema, edit body, edit scratch out:mutbytes) 
   invoke apply_batch(.., selector, scratch, code) else failed
   goto mutation
   query:
-  ref.local(view, collection)
+  view = &collection
   invoke apply_query_with_schema(view, schema, body, selector, ..) else drop_view
   drop(view)
   goto reply
@@ -244,7 +244,7 @@ fn apply_command(edit collection, schema, edit body, edit scratch out:mutbytes) 
   guard n == 4 else malformed
   bytes.load(slot, body, 3) else malformed
   guard slot < 4 else missing_field
-  ref.local(view, collection)
+  view = &collection
   invoke collection_field_value(view, selector, slot, 0, ..) else drop_view
   drop(view)
   goto reply

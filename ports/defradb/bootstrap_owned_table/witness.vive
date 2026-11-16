@@ -27,7 +27,7 @@ private fn populated(edit a b, c d) -> table:Table
 fn observe(edit a b, c d handle field:word) -> result
   let table:Table, view:ref<Table>
   invoke populated(..) else refused
-  ref.local(view, table)
+  view = &table
   invoke table_get(view, .., result) else absent
   drop(view)
   drop(table)
@@ -50,7 +50,7 @@ private fn agrees(edit view:ref<Table>, handle field expected:word) -> bit:word
 fn observe_all(edit a b, c d) -> result
   let table:Table, view:ref<Table>, acc:word
   invoke populated(..) else refused
-  ref.local(view, table)
+  view = &table
   zero = 0
   one = 1
   x = 0

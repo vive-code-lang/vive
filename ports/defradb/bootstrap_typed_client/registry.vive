@@ -76,10 +76,10 @@ end
 
 private fn copy_entry(edit source:ref<CollectionEntry>, edit scratch) -> entry:CollectionEntry
   let data:ref<TypedCollection>, copied:TypedCollection, kind:ref<word>, schema:word
-  ref.field(data, source, data)
+  data = &source.data
   invoke typed_collection_copy(data, scratch, copied) else failed
   drop(data)
-  ref.field(kind, source, schema)
+  kind = &source.schema
   ref.word(schema, kind)
   drop(kind)
   pack(entry, schema, copied)
@@ -90,7 +90,7 @@ private fn copy_entry(edit source:ref<CollectionEntry>, edit scratch) -> entry:C
 
 private fn copy_registry(edit source:ref<TypedRegistry>, edit scratch) -> staged:TypedRegistry
   let entries:ref<slots<CollectionEntry>>, target:slots<CollectionEntry>, entry:ref<CollectionEntry>, copied:CollectionEntry, scope:word
-  ref.field(entries, source, entries)
+  entries = &source.entries
   slots.capacity(capacity, entries)
   slots.init(target, capacity) else failed
   at = 0
@@ -149,9 +149,9 @@ private fn scoped_write_member(edit staged:TypedRegistry, edit member:bytes, edi
 
 # Publish the prepared registry only after the entire cross-collection batch succeeds.
 private fn cross_batch(edit registry, edit body, edit count:word, edit scratch) -> code
-  let staged:TypedRegistry, view:ref<TypedRegistry>
+  let staged:TypedRegistry
   guard 0 < count else malformed
-  ref.local(view, registry)
+  view = &registry
   invoke copy_registry(view, ..) -> ready, unavailable
   unavailable:
   drop(view)

@@ -25,7 +25,7 @@ fn typed_collection_copy(edit source:ref<TypedCollection>, edit scratch:mutbytes
   done:
   unpack(staged, rows, retired)
   drop(retired)
-  ref.field(mask, source, retired)
+  mask = &source.retired
   ref.word(retired, mask)
   drop(mask)
   pack(staged, rows, retired)
@@ -97,11 +97,11 @@ fn typed_collection_delete(edit collection:TypedCollection, edit handle)
 
 # Status exists only for an occupied slot.
 fn typed_collection_deleted(edit collection, edit handle) -> deleted:word
-  let rows:ref<slots<TypedDocument>>, mask:ref<word>, value:word
-  ref.field(rows, collection, rows)
+  let value:word
+  rows = &collection.rows
   slots.has(rows, handle) else outside
   drop(rows)
-  ref.field(mask, collection, retired)
+  mask = &collection.retired
   ref.word(value, mask)
   drop(mask)
   deleted = value >>% handle
@@ -116,7 +116,7 @@ fn typed_collection_get_visible(edit collection, edit handle, inclusive:word) ->
   if inclusive == 0
     invoke typed_collection_deleted(..) else absent
     guard deleted == 0 else absent
-  ref.field(rows, collection, rows)
+  rows = &collection.rows
   slots.borrow(doc, rows, handle) else missing
   drop(rows)
   return
@@ -131,8 +131,7 @@ fn typed_collection_get(edit collection, edit handle) -> doc
 
 # Borrow the first visible row in physical handle order at or after start.
 fn typed_collection_next_visible(edit collection, start inclusive:word) -> handle, doc
-  let rows:ref<slots<TypedDocument>>
-  ref.field(rows, collection, rows)
+  rows = &collection.rows
   slots.capacity(capacity, rows)
   at = start
   seek:

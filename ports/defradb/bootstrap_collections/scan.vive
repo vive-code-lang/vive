@@ -88,7 +88,7 @@ private fn history(phase initial, edit tied, peer reuse:word) -> registry:Regist
 fn scan_probe(phase selector start field filtered filter_field expected ordinal initial:word, edit tied, peer reuse:word) -> handle present value:word
   let registry:Registry, view:ref<Registry>
   invoke history(..) else failed
-  ref.local(view, registry)
+  view = &registry
   cursor = start +% 0
   remaining = ordinal +% 0
   next:
@@ -134,11 +134,11 @@ fn main() -> result:word
   on = 1
   off = 0
   invoke seeded(..) else failed
-  ref.local(view, registry)
+  view = &registry
   invoke collection_next(view, left, .., on, key, tied, handle, present, first) else drop_view
   drop view, handle, present
   invoke collection_delete(registry, left, start) else drop_registry
-  ref.local(view, registry)
+  view = &registry
   invoke collection_next(view, left, .., off, key, tied, handle, present, after) else drop_view
   guard handle == 1 else drop_view
   guard after == tied else drop_view

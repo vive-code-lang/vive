@@ -40,7 +40,7 @@ private fn populated(edit a b, c d:word) -> registry:Registry
 fn observe(edit a b, c d selector handle field:word) -> result
   let registry:Registry, view:ref<Registry>
   invoke populated(..) else failed
-  ref.local(view, registry)
+  view = &registry
   invoke collection_get(view, .., result) else absent
   drop(view)
   drop(registry)
@@ -79,7 +79,7 @@ fn observe_all(edit a b, c d:word) -> result
   marker = 97
   mask = 0
   invoke populated(..) else failed
-  ref.local(view, registry)
+  view = &registry
   invoke match_field(view, left, row, x, a, mask) else close
   invoke match_field(view, left, row, y, b, mask) else close
   invoke match_field(view, right, row, x, c, mask) else close

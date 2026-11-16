@@ -9,11 +9,10 @@ places handle:word
 # Mode 0 lists all rows; 1 compares an operand with the declared field type.
 # Zero is the public unlimited limit. The cursor takes ownership of the operand.
 fn typed_scan_open(start limit operation slot:word, edit declared:ref<Field>, take operand:Field) -> cursor ! operand
-  let view:ref<Field>
   guard operation <= 1 else unsupported
   mode = operation
   guard operation != 0 else ready
-  ref.local(view, operand)
+  view = &operand
   invoke read_null(view) -> null, compare
   compare:
   invoke field_same_kind(declared, view) else wrong_kind
@@ -37,7 +36,7 @@ fn typed_scan_open(start limit operation slot:word, edit declared:ref<Field>, ta
 fn typed_scan_next_visible(edit collection, edit cursor, inclusive:word) -> found handle:word
   let equal:word, needle resident:ref<Field>, doc:ref<TypedDocument>
   with edit cursor as next remaining mode key operand
-    ref.local(needle, operand)
+    needle = &operand
     guard remaining != 0 else exhausted
     seek:
     invoke typed_collection_next_visible(collection, next, ..) else exhausted

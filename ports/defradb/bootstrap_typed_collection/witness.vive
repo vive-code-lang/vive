@@ -29,7 +29,7 @@ private fn write_row(edit rows:TypedCollection, edit handle:word, edit text:byte
   let input:TypedDocument, view:ref<TypedDocument>
   three = 3
   invoke make_row(.., input) ?
-  ref.local(view, input)
+  view = &input
   if update == 0
     invoke typed_collection_insert(rows, handle, view, scratch) -> success, refusal
   invoke typed_collection_update(rows, handle, view, scratch) -> success, refusal
@@ -119,7 +119,7 @@ fn inspect(edit src scratch:mutbytes, stage:word, edit row:word, slot mode index
     result = accepted
     drop(rows)
     return
-  ref.local(table, rows)
+  table = &rows
   invoke typed_collection_get(table, row, doc) else drop_table
   invoke document_get(doc, slot, field) else drop_doc
   if mode == 0

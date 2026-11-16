@@ -66,10 +66,10 @@ fn table_delete(edit table:Table, edit handle:word)
     drop(doc)
 
 fn table_get(edit table:ref<Table>, handle field:word) -> value:word
-  let rows:ref<slots<Document>>, doc:ref<Document>, fields:ref<owner>
-  ref.field(rows, table, rows)
+  let rows:ref<slots<Document>>, doc:ref<Document>
+  rows = &table.rows
   slots.borrow(doc, rows, handle) else absent
-  ref.field(fields, doc, fields)
+  fields = &doc.fields
   ref.load(value, fields, field) else absent_field
   drop fields, doc, rows
   return
@@ -82,14 +82,14 @@ fn table_get(edit table:ref<Table>, handle field:word) -> value:word
 
 # Start is inclusive. A live row may have no selected field.
 fn table_next(edit table:ref<Table>, start field filtered filter_field expected:word) -> handle present value:word
-  let rows:ref<slots<Document>>, doc:ref<Document>, fields:ref<owner>, actual:word
-  ref.field(rows, table, rows)
+  let rows:ref<slots<Document>>, doc:ref<Document>, actual:word
+  rows = &table.rows
   slots.capacity(capacity, rows)
   i = start +% 0
   scan:
   guard i < capacity else exhausted
   slots.borrow(doc, rows, i) else advance
-  ref.field(fields, doc, fields)
+  fields = &doc.fields
   guard filtered == 0 else compare
   project:
   ref.load(value, fields, field) else no_value

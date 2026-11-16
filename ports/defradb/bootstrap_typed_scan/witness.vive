@@ -57,7 +57,7 @@ private fn write_row(edit rows:TypedCollection, edit handle:word, edit text, edi
   select.eq(kind, handle, 0, 2, 1)
   bits = 0
   invoke put_field(input, ..) else release
-  ref.local(doc, input)
+  doc = &input
   if update == 0
     invoke typed_collection_insert(rows, handle, doc, scratch) else rejected
     goto stored
@@ -139,11 +139,11 @@ fn scan_probe(edit left right token:bytes, edit scratch, stage operation start l
   invoke fixture(..) ?
   invoke make_field(declared_kind, zero, left, declared) else release_rows
   invoke make_field(operand_kind, bits, token, operand) else release_declared
-  ref.local(schema, declared)
+  schema = &declared
   invoke typed_scan_open(.., filter, schema, operand, cursor) else bad_plan
   drop(schema)
   drop(declared)
-  ref.local(table, rows)
+  table = &rows
   remaining = ordinal
   guard aspect != 8 else no_read
   next:

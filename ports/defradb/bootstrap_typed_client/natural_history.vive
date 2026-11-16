@@ -86,7 +86,7 @@ fn natural_history_advance(edit history:NaturalHistory, take next:PackedBytes) !
 
 fn natural_creation_request(edit history:ref<NaturalHistory>, edit out:mutbytes) -> size
   let original:ref<PackedBytes>, n:word
-  ref.field(original, history, original)
+  original = &history.original
   invoke packed_len(original, n) else failed
   invoke packed_write(original, out, 0) else failed
   drop(original)
@@ -98,10 +98,10 @@ fn natural_creation_request(edit history:ref<NaturalHistory>, edit out:mutbytes)
 fn natural_generation(edit history:ref<NaturalHistory>, generation:word, edit image) -> length:word
   let source:ref<PackedBytes>, n:word
   if generation == 0
-    ref.field(source, history, current)
+    source = &history.current
   else
     guard generation == 1
-    ref.field(source, history, previous)
+    source = &history.previous
   invoke packed_len(source, n) else failed
   invoke packed_write(source, image, 0) else failed
   drop(source)

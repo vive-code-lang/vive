@@ -15,8 +15,7 @@ fn document_put(edit doc, edit index, take field:Field) ! field
     slots.put(fields, index, field) ?
 
 fn document_get(edit doc:ref<TypedDocument>, index) -> field:ref<Field>@doc
-  let fields:ref<slots<Field>>
-  ref.field(fields, doc, fields)
+  fields = &doc.fields
   slots.borrow(field, fields, index) else absent
   drop(fields)
   return
@@ -70,7 +69,7 @@ end
 # An empty draft inherits every occupied field and retains the source capacity.
 fn document_copy(edit source:ref<TypedDocument>, edit scratch:mutbytes) -> copy:TypedDocument
   let fields:ref<slots<Field>>
-  ref.field(fields, source, fields)
+  fields = &source.fields
   slots.capacity(capacity, fields)
   drop(fields)
   invoke document_new(capacity, copy) ?

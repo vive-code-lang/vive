@@ -3,9 +3,8 @@ import collections.vive
 places result:word
 
 private fn first_field(edit registry:Registry, selector handle:word) -> result
-  let view:ref<Registry>
   field = 0
-  ref.local(view, registry)
+  view = &registry
   invoke collection_get(view, .., result) else missing
   drop(view)
   return

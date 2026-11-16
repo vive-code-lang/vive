@@ -100,10 +100,10 @@ private fn natural_find(edit rows:ref<TypedCollection>, id:bytes, edit temp) -> 
 # The ID and public fields enter a single prepared TypedDocument. Its immutable
 # origin and initial generation are allocated before the row is published.
 private fn natural_insert(mode, edit rows, edit histories, edit layout body, edit temp command work image transfer out) -> size
-  let first a b parent handle vacant deleted copied ordinal:word, view:ref<TypedCollection>, origin:NaturalHistory
+  let first a b parent handle vacant deleted copied ordinal:word, origin:NaturalHistory
   invoke natural_genesis(layout, body, work, first, a, b, parent, reason) -> identify, refused
   identify:
-  ref.local(view, rows)
+  view = &rows
   invoke natural_find(view, work[1423,40], temp, handle, ..) else release_view
   drop(view)
   if handle >= 2
@@ -325,7 +325,7 @@ private fn natural_point(mode, edit rows, edit histories, edit layout, op, edit 
   let slot which offset id_at handle unused deleted width:word, view:ref<TypedCollection>, source:ref<slots<NaturalHistory>>
   n = body.len
   invoke natural_selector(..) else malformed
-  ref.local(view, rows)
+  view = &rows
   invoke natural_find(view, body[id_at,40], temp, handle, unused, deleted) else invalid
   drop(view)
   guard handle < 2 else missing_row
@@ -344,7 +344,7 @@ private fn natural_point(mode, edit rows, edit histories, edit layout, op, edit 
     prefix = op == 26
     available = out.len
     available -%= prefix
-    ref.local(view, rows)
+    view = &rows
     invoke collection_field_value(view, handle, slot, prefix, out[prefix,available], reason, width) else invalid
     drop(view)
     guard reason == 0 else refused
@@ -354,12 +354,12 @@ private fn natural_point(mode, edit rows, edit histories, edit layout, op, edit 
     return width +% prefix
     mutate:
     return natural_mutate(mode, edit rows, edit histories, edit layout, op, edit handle, slot, edit body, edit temp, edit command, edit work, edit old, edit image, edit transfer, edit out)?
-  ref.local(source, histories)
+  source = &histories
   invoke natural_preimage(source, handle, layout, slot, ..) else invalid_origin
   drop(source)
   return
   read_generation:
-  ref.local(source, histories)
+  source = &histories
   invoke natural_history_read(source, handle, op, slot, which, offset, old, ..) else invalid_origin
   drop(source)
   return
@@ -456,7 +456,7 @@ fn apply_natural(mode, edit store:slots<NaturalCollection>, op, edit body, edit 
     return
   slots.take(store, 0, entry) else missing
   unpack(entry, layout, rows, histories)
-  ref.local(mapping, layout)
+  mapping = &layout
   invoke packed_write(mapping, scratch[64,128], 0) else failed_mapping
   drop(mapping)
   if op == 32

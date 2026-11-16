@@ -88,7 +88,7 @@ private fn run_query(edit collection, layout:word, edit frame:bytes, start proje
   invoke declared_field(.., declared, reason) else release_operand
   if mode != 0
     invoke schema_accepts(layout, key, frame) else wrong_slot
-  ref.local(schema, declared)
+  schema = &declared
   invoke typed_scan_open(.., mode, key, schema, operand, cursor) else wrong_type
   drop(schema)
   drop(declared)

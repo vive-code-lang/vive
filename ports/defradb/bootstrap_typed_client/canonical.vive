@@ -61,12 +61,12 @@ private fn canonical_event(op, id old image:bytes, edit transfer hash:mutbytes) 
 # Keep the resident collection until the authoritative record is accepted. The
 # already allocated staged rows and history can then be installed without I/O.
 fn natural_write_row(mode, edit rows:TypedCollection, edit command:bytes, edit temp:mutbytes, op, edit id old image:bytes, edit transfer hash:mutbytes) -> reason ticket
-  let view:ref<TypedCollection>, staged:TypedCollection, code ordinal:word
+  let staged:TypedCollection, code ordinal:word
   if 3 > mode
     invoke apply_write_member(rows, 0, command, temp, reason) ?
     ticket = 0
     return
-  ref.local(view, rows)
+  view = &rows
   invoke typed_collection_copy(view, temp, staged) else unavailable
   drop(view)
   invoke apply_write_member(staged, 0, command, temp, code) else fail

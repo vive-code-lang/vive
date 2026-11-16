@@ -32,8 +32,8 @@ private fn overwrite(dst:mutbytes, byte:word)
 
 # Copy the source field into the second document, then clear the original.
 private fn copy_and_clear(edit first second:TypedDocument, edit at:word, edit scratch:mutbytes)
-  let doc:ref<TypedDocument>, original:ref<Field>, copy:Field
-  ref.local(doc, first)
+  let original:ref<Field>, copy:Field
+  doc = &first
   invoke document_get(doc, at, original) else drop_doc
   invoke field_copy(original, scratch, copy) else drop_original
   drop(original)
@@ -92,12 +92,12 @@ private fn populate(edit src scratch:mutbytes, bits limit:word) -> rows:Stored
 fn inspect(edit src scratch:mutbytes, bits limit row slot mode index:word) -> result:word
   let rows:Stored, view:ref<Stored>, doc:ref<TypedDocument>, field:ref<Field>, number:word
   invoke populate(..) else refused
-  ref.local(view, rows)
+  view = &rows
   if row != 0
     guard row == 1 else drop_view
-    ref.field(doc, view, second)
+    doc = &view.second
   else
-    ref.field(doc, view, first)
+    doc = &view.first
   invoke document_get(doc, slot, field) else drop_doc
   if mode == 0
     invoke read_integer(field, result) -> success, close
