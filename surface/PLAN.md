@@ -12,6 +12,16 @@ Multiple owners and owning nesting still need explicit aggregate cleanup policy.
 
 ## Shared lowering mechanisms: next implementation
 
+The [post-Lean review](../docs/research/lean-surface-contract-derivation.md)
+updates the implementation sequence: first an internal scalar binding-draft
+experiment using the existing checked inquiry, explicit Source refinements and
+ordinary prototype syntax; then reuse the actual ownership binder for one
+owning-result shape if the experiment proves useful. Count mapping, provider,
+generated-text and repair costs. Explain auto exclusions before widening its
+profile. Inline-budget retry advice is implemented without changing admission.
+The second requested Fable review reached quota without a report; this sequence
+is current-source/Codex analysis, not a completed second Fable recommendation.
+
 The [independent Fable 5.2 review and corrected dispositions](../docs/research/fable-direction-review.md)
 prioritize reusable mechanisms over another special-purpose connector. The first bounded extension is now
 [qualified](tests/resources/buffered-writer/uncertainty/QUALIFIED.json): signature-directed
@@ -21,11 +31,12 @@ implementation. Preserve these packets and the same-report data/event faults. Re
 operation roles only with complete types, origins/anchors, per-exit custody,
 loans, grants, effects and cleanup policy. Core remains admission authority.
 
-Extract a small typed lowering representation and obligation state incrementally
-where this slice exposes real duplication. Preserve current emitters and byte
+Reuse the existing `Provider.CallPlan`, `Resolve.Contracts` signature synthesis
+and `Package` interfaces; extract only where real duplication remains. The Lean
+frontend now serves standalone, package and framed bodies. Preserve emitters and byte
 identity for unchanged paths initially; intentional optimization needs semantic
 controls rather than permanent text identity. Coordinate overlapping files with
-Jeff's batched actual-frame/structured-body lowering. A scalar-only Core factory
+Jeff's current actual-frame/structured-body lowering. A scalar-only Core factory
 remains a possible control, not the preferred workaround for missing binding.
 
 Then compare generated/derived declarations against repeated prototypes, counting

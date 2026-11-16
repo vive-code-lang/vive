@@ -51,10 +51,20 @@ gain is established by the research-plan update.
 
 ## Independent direction review: bounded follow-ups
 
-Jeff's later requested compile-overhead study and Lean port of the file-authored
-production subset are active CorePerf work. Qualify existing callers, native
-behavior and stage costs; preserve the standalone Surface resource controls.
-That scoped implementation does not imply a general Surface rewrite or new ABI.
+The Lean frontend now serves standalone Surface modules, mixed package members
+and framed Core procedures. The delivered CorePerf study retains its separate
+M5/Xeon timing and unchanged-product evidence. Extend that implementation rather
+than the retired Python compiler; preserve standalone resource controls and ABI.
+
+The [post-Lean contract review](../docs/research/lean-surface-contract-derivation.md)
+keeps physical declaration projection distinct from Source refinements/effects.
+Surface's next internal drafting experiment must reuse actual checked plans and
+recheck generated ordinary declarations. Core need not change its source, ABI or
+custody rules for that scalar experiment. Any later owning inquiry must reuse
+the existing binder and grants, not a second host-side authority. Continue
+retained-root attribution before carrier/sharing trials; no new backend or
+optimization default follows. The second Fable run ended on quota without a
+final report; these updates are inspected-source follow-through.
 
 
 The owner-requested [Fable 5.2 review and corrected dispositions](../docs/research/fable-direction-review.md)

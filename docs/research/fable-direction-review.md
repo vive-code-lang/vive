@@ -1,5 +1,11 @@
 # Fable direction review: shared mechanisms before more syntax
 
+The [post-Lean follow-up](lean-surface-contract-derivation.md) records current
+implementation paths and the next bounded derivation experiment. The first
+consultation documented below completed successfully. A separately requested
+second maximum-effort Fable run exhausted its usage allowance before returning
+a report; no second-review conclusions are attributed to it.
+
 Owner-requested independent review, completed 16 November 2026. The read-only
 consultation used **Claude Fable 5.2**, requested maximum effort; its result
 reports only `claude-fable-5-2` in model usage, `is_error: false`, and process
