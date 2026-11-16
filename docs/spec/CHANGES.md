@@ -1,5 +1,16 @@
 # Specification changes
 
+## Contract 223 diagnostic presentation — inline budget recovery
+
+The Surface driver preserves an inline budget refusal's code, message, location
+and exit status while adding structured budget/retry advice in diagnostic
+`details`. A retry remains a separate explicit request; no output is published
+by a refused emission. Shared/auto selection, admission, source syntax, API and
+ABI are unchanged. Both references and VC mappings remain compatible without
+semantic edits or a source-lock refresh: the change is presentation in the
+exporter, outside the shared Core interface. Independent CLI/request regressions
+include an example where shared emission also refuses.
+
 ## Contract 223 implementation update — Lean Surface frontend
 
 The standalone compiler, mixed package members and framed procedures now share the Surface expression and statement parser, type elaboration and procedure lowering. Core still admits the resulting declarations. The public Surface syntax, numeric wire representation, package frame conventions and VC rule set retain their existing definitions. [Compiler entry points](../../surface/CORE_INTERFACE.md#boundary-and-entry-paths) · [Reviewed implementation](https://github.com/vive-code-lang/vive/commit/a34778977225be66af033bbbda24b6907a4016da)

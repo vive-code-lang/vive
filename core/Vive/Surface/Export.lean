@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Export.Body
+import Vive.Surface.Operations.Diagnostics
 import Lean.Data.Json.FromToJson
 
 namespace Vive.Surface.Export
@@ -45,8 +46,28 @@ private def callsOf (d : Declaration) := d.body.foldl (init := #[]) fun a l => a
 private def errorAt (i : Input) (d : Declaration) (code message : String) :=
   s!"{d.header.file.getD i.path}:{d.header.number}:{d.header.column}: {code}: {message}"
 
-private def budget? (s : String) := ["generated slot budget exceeded","generated instruction budget exceeded",
-  "call expansion budget exceeded","shared procedure budget exceeds 128","shared emitted program exceeds 8192 lines"].contains s
+private def budgetInfo? : String → Option (String × Nat)
+  | "generated slot budget exceeded" => some ("frame-slots",CallPlan.frameSlots)
+  | "generated instruction budget exceeded" => some ("instructions",CallPlan.instructions)
+  | "call expansion budget exceeded" => some ("call-expansions",CallPlan.expansions)
+  | "shared procedure budget exceeds 128" => some ("procedures",CallPlan.expansions)
+  | "shared emitted program exceeds 8192 lines" => some ("program-lines",CallPlan.instructions)
+  | _ => none
+
+private def budget? (s : String) := (budgetInfo? s).isSome
+
+/-- Recovery advice is presentation only: preserve the diagnostic and require an
+    explicit new request. Shared lowering can also refuse; no admission is promised. -/
+private def budgetError (input : Input) (root : Declaration) (mode : CallPlan.Mode)
+    (message : String) : String :=
+  let original := errorAt input root "S_LIMIT" message
+  match mode, budgetInfo? message with
+  | .inline, some (budget,limit) => Operations.Diagnostics.withDetails original (Lean.Json.mkObj [
+      ("kind",Lean.toJson "call-plan-limit"),("requested",Lean.toJson "inline"),
+      ("budget",Lean.toJson budget),("limit",Lean.toJson limit),
+      ("action",Lean.toJson "try-shared"),("calls",Lean.toJson "shared"),
+      ("hint",Lean.toJson "Retry with --calls shared to avoid inline expansion. Shared lowering still enforces every procedure and program budget; success is not guaranteed.")])
+  | _, _ => original
 
 def render (entry : String) (declarations : Array Declaration) (selection : Option Lean.Json := none) (sourceFiles := true) : Product := Id.run do
   let mut text : Array String := #[]
@@ -178,7 +199,7 @@ def produce (input : Input) (mode : CallPlan.Mode := .inline) (symbol : Option S
     throw ((if symbol.isSome then "--export-name" else "default export name") ++ " collides with a public Core provider procedure")
   if symbol.isSome && input.authored.any (!·.contains entry) && g.decls.contains entry then
     throw "--export-name collides with a generated worker"
-  let fail := errorAt input g.root "S_LIMIT"
+  let fail := budgetError input g.root mode
   let full := emitPlan input g entry symbol.isSome
   let count := g.source.counts.getD input.entry 1
   if mode != .auto then

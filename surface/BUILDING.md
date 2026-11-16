@@ -49,6 +49,15 @@ The scalar pointer ABI takes one `uint64_t` per parameter and a writable result 
 
 `--calls inline` is the default. `--calls shared` emits reachable helpers as checked Core calls; `--calls auto` chooses between supported lowering strategies for admitted pure graphs. See [call sharing](CALL_SHARING.md) for budgets, failure behavior and measured native results. Neither mode promises native body sharing.
 
+An inline emission-budget refusal retains its original `S_LIMIT`, message and
+location. Its JSON diagnostic also carries `details.kind = "call-plan-limit"`,
+the budget name and limit, and `action = "try-shared"` with `calls = "shared"`.
+An agent can explicitly retry with `--calls shared`; the compiler does not retry
+or publish an artifact on its behalf. Shared lowering can still exceed a frame
+or program budget. Type errors, unsupported auto profiles and unrelated limits
+do not receive this advice. The request client preserves it in
+`Diagnostic.record()["details"]`.
+
 ## Build a callable Linux library
 
 ```sh
