@@ -676,7 +676,7 @@
     },
     "next": {
       "task": "Run frozen logical-exit packet against the landed logical-signature elaborator without changing expected outcomes.",
-      "status": "Positive and admitted fault controls pass. Jeff owns compiler implementation; Root owns independent integration under#433. Raw baseline/fault retention pending.",
+      "status": "Positive and admitted fault controls plus verified raw evidence are complete. Await landed logical-signature compiler for unchanged candidate replay under#433; independently prepare18typed-assignment histories in parallel.",
       "design": "surface/design/token-syntax/README.md",
       "constraints": "Preserve exact custody/refinements, duplicated requests and failures, all unknown costs, original peer evidence and fair Core comparison. Minimum2x remains open."
     },
@@ -708,14 +708,15 @@
         "fable-resumed-review-20261116",
         "private-owning-modules-linux-20261116"
       ],
-      "pending": "logical-exit-baseline-linux-20261116",
-      "catalog_groups": 272,
+      "pending": null,
+      "catalog_groups": 273,
       "public_owning_contracts": "docs/research/results/public-owning-contracts-linux-20261116.json",
       "factored_writer": "docs/research/results/factored-writer-linux-20261116.json",
       "package_owning_reuse": "docs/research/results/package-owning-reuse-linux-20261116.json",
       "owning_returns": "docs/research/results/owning-returns-linux-20261116.json",
       "owning_return_edits": "docs/research/results/owning-return-edits-linux-20261116.json",
-      "owning_edit_cost_proxy": "docs/research/results/owning-edit-cost-proxy-20261116.json"
+      "owning_edit_cost_proxy": "docs/research/results/owning-edit-cost-proxy-20261116.json",
+      "logical_exit_baseline": "docs/research/results/logical-exit-baseline-linux-20261116.json"
     },
     "atlas": {
       "port": 8791,

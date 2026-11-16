@@ -59,8 +59,12 @@
     "scope": "All family accessors equal the predeclared wrong tuple and detect the unchanged correct oracle; cursor action4 survives while status changes."
   },
   "retention": {
-    "status": "completed baseline/fault retention in progress",
-    "group": "logical-exit-baseline-linux-20261116"
+    "status": "release-upload/fresh-download/isolated-restore/saved-inspection verified",
+    "group": "logical-exit-baseline-linux-20261116",
+    "summary": "docs/research/results/logical-exit-baseline-linux-20261116.json",
+    "evidence_commit": "cf19ccc8a",
+    "all_verification_exits": 0,
+    "prior_catalog_groups_preserved": 272
   },
   "limits": [
     "Three/two pure accessor observations repeat each history; optimization profiles are not independent histories.",

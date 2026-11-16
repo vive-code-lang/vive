@@ -46,9 +46,11 @@ this gate. Read [qualification](surface/tests/logical-signatures/QUALIFIED.json)
 
 Fault receiver `250749a1a` now passes all 50 commands: eight admitted mutants,
 21 Reference/42 native observations and 24 complete tuple detections over seven
-reused histories. Same-payload OK4 preserves action4 but changes status. The
-retention helper finalizes completed positive/fault receipts; runtime helpers
-are idle with no edit scope. Root owns remaining files/index/HEAD; no active hold.
+reused histories. Same-payload OK4 preserves action4 but changes status. [Retained evidence](docs/research/results/logical-exit-baseline-linux-20261116.json)
+is verified and committed at `cf19ccc8a`. Runtime helpers are idle;
+LogicalAssignmentCases prepares only a /tmp draft for 18 checked-assignment,
+pure-call and editing-call failure histories. It has no run/build/commit scope.
+Root owns remaining files/index/HEAD; no active hold.
 [Issue #433](https://github.com/vive-code-lang/vive/issues/433) tracks the actual
 Source elaborator/caller integration; Jeff owns compiler changes. Keep original imported bytes/oracles fixed,
 full words uncompressed, exact byte arrays and ordinary error payloads distinct.
