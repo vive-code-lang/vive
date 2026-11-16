@@ -4,16 +4,18 @@ import rgb_resize.vive
 
 # The last byte of the last row must fit before any output is changed.
 private proc resize_extent in length:word stride:word active:word h:word stop?:word ok = stop err =
-  locals rows:word space:word rest:word
-  le active stride ?
-  le active length ?
-  sub space length active
-  divmod space rest space stride ?
-  sub rows h 1
-  le rows space ?
-  mul stop rows stride
-  add stop stop active
-  return ok
+surface frame {
+  let rows:word, space:word, rest:word;
+  guard active <= stride;
+  guard active <= length;
+  space = length -% active;
+  divmod(space, rest, space, stride) ?;
+  rows = h -% 1;
+  guard rows <= space;
+  stop = rows *% stride;
+  stop = stop +% active;
+  return ok;
+}
 end
 
 private proc resize_index in i:word step:word n:word pos?:word ok = pos err =
@@ -26,185 +28,213 @@ surface {
 end
 
 private proc resize_copy in src:bytes dst:mutbytes width:word ok = err =
-  locals byte:word i:word
-  set i 0
-next: lt i width else done
-  bytes.load byte src i ?
-  bytes.store dst i byte ?
-  add i i 1
-  jump next
-done: return ok
+surface frame {
+  let byte:word, i:word;
+  i = 0;
+next:
+  guard i < width else done;
+  byte = src[i];
+  dst[i] = byte;
+  i = i +% 1;
+  goto next;
+done:
+  return ok;
+}
 end
 
 # RGBA's output alpha follows the full-range packed-RGB path during scaling.
 private proc resize_pixel in src:bytes dst:mutbytes fmt:word read:word write:word ok = err =
-  locals raw:word a:word
-  eq fmt 2 else big
-  bytes.load raw src read ?
-  bytes.store dst write raw ?
-  return ok
-big: eq fmt 3 -> two ya
-ya: eq fmt 7 -> two rgb
+surface frame {
+  let raw:word, a:word;
+  guard fmt == 2 else big;
+  raw = src[read];
+  dst[write] = raw;
+  return ok;
+big:
+  guard fmt == 3 -> two, ya;
+ya:
+  guard fmt == 7 -> two, rgb;
 two:
-  bytes.read raw src read u16be ?
-  bytes.write dst write u16be raw ?
-  return ok
-rgb: eq fmt 4 else four
-  bytes.read raw src read u24be ?
-  bytes.write dst write u24be raw ?
-  return ok
-four: bytes.read raw src read u32be ?
-  eq fmt 6 else put
-  and a raw 255
-  le 128 a else put
-  eq a 255 -> put boost
-boost: add raw raw 1
-put: bytes.write dst write u32be raw ?
-  return ok
+  raw = src.u16be[read];
+  dst.u16be[write] = raw;
+  return ok;
+rgb:
+  guard fmt == 4 else four;
+  raw = src.u24be[read];
+  dst.u24be[write] = raw;
+  return ok;
+four:
+  raw = src.u32be[read];
+  guard fmt == 6 else put;
+  a = raw & 255;
+  guard 128 <= a else put;
+  guard a == 255 -> put, boost;
+boost:
+  raw = raw +% 1;
+put:
+  dst.u32be[write] = raw;
+  return ok;
+}
 end
 
 # FFmpeg fills the spare bits of a mono row by dithering neutral luma at the
 # destination coordinates. The active bits still come from the selected sample.
 private proc resize_mono_row in src:bytes dst:mutbytes fmt:word sw:word dw:word xs:word y:word ok = err =
-  locals x:word i:word p:word col:word raw:word bit:word packed:word pad:word shift:word remain:word mask:word
-  and p y 1
-  select.eq pad p 0 0xaa 0x55
-  and p y 7
-  select.eq pad p 4 0xab pad
-  eq fmt 1 -> start invert
-invert: xor pad pad 255
-start:
-  drop p
-  set x 0
-  set i 0
-  set col 0
-  set packed 0
+surface frame {
+  let x:word, i:word, p:word, col:word, raw:word, bit:word, packed:word, pad:word, shift:word, remain:word, mask:word;
+  p = y & 1;
+  select.eq(pad, p, 0, 0xaa, 0x55);
+  p = y & 7;
+  select.eq(pad, p, 4, 0xab, pad);
+  if fmt != 1 {
+    pad = pad ^ 255;
+  }
+  drop(p);
+  x = 0;
+  i = 0;
+  col = 0;
+  packed = 0;
 next:
-  lt x dw else tail
-  call resize_index x xs sw p ?
-  shr raw p 3
-  bytes.load raw src raw ?
-  and shift p 7
-  sub shift 7 shift
-  shr bit raw shift
-  and bit bit 1
-  shl packed packed 1
-  add packed packed bit
-  drop p
-  add x x 1
-  add col col 1
-  eq col 8 else next
-  bytes.store dst i packed ?
-  add i i 1
-  set col 0
-  set packed 0
-  jump next
-tail: eq col 0 else store
-  return ok
+  guard x < dw else tail;
+  invoke resize_index(x, xs, sw, p) ?;
+  raw = p >> 3;
+  raw = src[raw];
+  shift = p & 7;
+  shift = 7 -% shift;
+  shr(bit, raw, shift);
+  bit = bit & 1;
+  shl(packed, packed, 1);
+  packed = packed +% bit;
+  drop(p);
+  x = x +% 1;
+  col = col +% 1;
+  guard col == 8 else next;
+  dst[i] = packed;
+  i = i +% 1;
+  col = 0;
+  packed = 0;
+  goto next;
+tail:
+  guard col == 0 else store;
+  return ok;
 store:
-  sub remain 8 col
-  shl packed packed remain
-  shl mask 1 remain
-  sub mask mask 1
-  and pad pad mask
-  add packed packed pad
-  bytes.store dst i packed ?
-  return ok
+  remain = 8 -% col;
+  shl(packed, packed, remain);
+  shl(mask, 1, remain);
+  mask = mask -% 1;
+  pad = pad & mask;
+  packed = packed +% pad;
+  dst[i] = packed;
+  return ok;
+}
 end
 
 private proc resize_point_row in src:bytes dst:mutbytes fmt:word sw:word dw:word xs:word bpp:word ok = err =
-  locals x:word p:word read:word write:word
-  set x 0
-next: lt x dw else done
-  call resize_index x xs sw p ?
-  mul read p bpp
-  mul write x bpp
-  call resize_pixel src dst fmt read write ?
-  drop p
-  add x x 1
-  jump next
-done: return ok
+surface frame {
+  let x:word, p:word, read:word, write:word;
+  x = 0;
+next:
+  guard x < dw else done;
+  invoke resize_index(x, xs, sw, p) ?;
+  read = p *% bpp;
+  write = x *% bpp;
+  invoke resize_pixel(src, dst, fmt, read, write) ?;
+  drop(p);
+  x = x +% 1;
+  goto next;
+done:
+  return ok;
+}
 end
 
 proc sws_resize in src:bytes dst:mutbytes fmt:word filter:word sw:word sh:word dw:word dh:word ss:word ds:word written?:word ok = written err =
-  locals srow:word drow:word read:word end:word n:word bpp:word xs:word ys:word y:word pos:word si:word di:word tmp:word
-  le filter 2 ?
-  le sw 8192 ?
-  le sh 8192 ?
-  le dw 8192 ?
-  le dh 8192 ?
-  lt 0 sh ?
-  lt 0 dh ?
-  call sws_row_bytes fmt sw srow ?
-  call sws_row_bytes fmt dw drow ?
-  bytes.len n src
-  call resize_extent n ss srow sh read ?
-  bytes.len n dst
-  call resize_extent n ds drow dh end ?
-  set y 0
-  eq sw dw else scaling
-  eq sh dh else scaling
-  jump copy
-copy: lt y dh else done
-  mul si y ss
-  mul di y ds
-  call resize_copy src[si,srow] dst[di,drow] drow ?
-  add y y 1
-  jump copy
+surface frame {
+  let srow:word, drow:word, read:word, end:word, n:word, bpp:word, xs:word, ys:word, y:word, pos:word, si:word, di:word, tmp:word;
+  guard filter <= 2;
+  guard sw <= 8192;
+  guard sh <= 8192;
+  guard dw <= 8192;
+  guard dh <= 8192;
+  guard 0 < sh;
+  guard 0 < dh;
+  invoke sws_row_bytes(fmt, sw, srow) ?;
+  invoke sws_row_bytes(fmt, dw, drow) ?;
+  n = src.len;
+  invoke resize_extent(n, ss, srow, sh, read) ?;
+  n = dst.len;
+  invoke resize_extent(n, ds, drow, dh, end) ?;
+  y = 0;
+  guard sw == dw else scaling;
+  guard sh == dh else scaling;
+  goto copy;
+copy:
+  guard y < dh else done;
+  si = y *% ss;
+  di = y *% ds;
+  invoke resize_copy(src[si,srow], dst[di,drow], drow) ?;
+  y = y +% 1;
+  goto copy;
 scaling:
-  call sws_resize_step sw dw xs ?
-  call sws_resize_step sh dh ys ?
-  eq filter 0 else interpolated
-  le fmt 1 -> mono_rows packed
-packed: eq fmt 5 -> matrix qualify
+  invoke sws_resize_step(sw, dw, xs) ?;
+  invoke sws_resize_step(sh, dh, ys) ?;
+  guard filter == 0 else interpolated;
+  guard fmt <= 1 -> mono_rows, packed;
+packed:
+  guard fmt == 5 -> matrix, qualify;
 qualify:
-  eq fmt 4 -> chroma other
-other: eq fmt 6 else steps
-chroma:
-  and tmp sw 1
-  eq tmp 0 else steps
-  shr tmp sw 1
-  lt tmp dw else matrix
+  if fmt != 4 {
+    guard fmt == 6 else steps;
+  }
+  tmp = sw & 1;
+  guard tmp == 0 else steps;
+  tmp = sw >> 1;
+  guard tmp < dw else matrix;
 steps:
-  set tmp 1
-  call sws_row_bytes fmt tmp bpp ?
-rows: lt y dh else done
-  call resize_index y ys sh pos ?
-  mul si pos ss
-  mul di y ds
-  call resize_point_row src[si,srow] dst[di,drow] fmt sw dw xs bpp ?
-  drop pos
-  add y y 1
-  jump rows
+  tmp = 1;
+  invoke sws_row_bytes(fmt, tmp, bpp) ?;
+rows:
+  guard y < dh else done;
+  invoke resize_index(y, ys, sh, pos) ?;
+  si = pos *% ss;
+  di = y *% ds;
+  invoke resize_point_row(src[si,srow], dst[di,drow], fmt, sw, dw, xs, bpp) ?;
+  drop(pos);
+  y = y +% 1;
+  goto rows;
 mono_rows:
-  lt y dh else done
-  call resize_index y ys sh pos ?
-  mul si pos ss
-  mul di y ds
-  call resize_mono_row src[si,srow] dst[di,drow] fmt sw dw xs y ?
-  drop pos
-  add y y 1
-  jump mono_rows
+  guard y < dh else done;
+  invoke resize_index(y, ys, sh, pos) ?;
+  si = pos *% ss;
+  di = y *% ds;
+  invoke resize_mono_row(src[si,srow], dst[di,drow], fmt, sw, dw, xs, y) ?;
+  drop(pos);
+  y = y +% 1;
+  goto mono_rows;
 interpolated:
-  le fmt 1 -> mono_filter scalar
-mono_filter:
-  # The pinned general packed filter can emit architecture-dependent bits
-  # beyond an odd logical row. Admit complete destination bytes.
-  and tmp dw 7
-  eq tmp 0 ?
-  jump gray
-scalar:
-  eq fmt 2 -> gray gray16
-gray16: eq fmt 3 -> gray gray_alpha
-gray_alpha: le 7 fmt else color
-  jump gray
-color: le 4 fmt ?
-  le fmt 6 ?
-  jump matrix
+  if fmt <= 1 {
+    # The pinned general packed filter can emit architecture-dependent bits
+    # beyond an odd logical row. Admit complete destination bytes.
+    tmp = dw & 7;
+    guard tmp == 0;
+    goto gray;
+  }
+  guard fmt == 2 -> gray, gray16;
+gray16:
+  guard fmt == 3 -> gray, gray_alpha;
+gray_alpha:
+  guard 7 <= fmt else color;
+  goto gray;
+color:
+  guard 4 <= fmt;
+  guard fmt <= 6;
+  goto matrix;
 gray:
-  call sws_gray_resize src dst fmt filter sw sh dw dh ss ds xs ys ?
-  jump done
-matrix: call sws_rgb_resize src dst fmt filter sw sh dw dh ss ds xs ys ?
-done: set written end
-  return ok
+  invoke sws_gray_resize(src, dst, fmt, filter, sw, sh, dw, dh, ss, ds, xs, ys) ?;
+  goto done;
+matrix:
+  invoke sws_rgb_resize(src, dst, fmt, filter, sw, sh, dw, dh, ss, ds, xs, ys) ?;
+done:
+  written = end;
+  return ok;
+}
 end

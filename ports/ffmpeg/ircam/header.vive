@@ -4,38 +4,40 @@ import ../../../core/std/byte_ranges.vive
 # The first four bytes identify both the IRCAM variant and the word order.
 # "64 A3 vv 00" and "00 vv A3 64" use opposite parity conventions.
 private proc marker in magic:word forward?:word version?:word ok = forward version err =
-  locals masked:word
-  stage results
-  and masked magic 0xff00ffff
-  eq masked 0x0000a364 -> leading trailing
-leading:
-  set forward 1
-  shr version magic 16
-  jump variant
-trailing:
-  and masked magic 0xffff00ff
-  eq masked 0x64a30000 ?
-  set forward 0
-  shr version magic 8
+surface frame {
+  let masked:word;
+  stage(results);
+  masked = magic & 0xff00ffff;
+  if masked == 0x0000a364 {
+    forward = 1;
+    version = magic >> 16;
+    goto variant;
+  }
+  masked = magic & 0xffff00ff;
+  guard masked == 0x64a30000;
+  forward = 0;
+  version = magic >> 8;
 variant:
-  and version version 255
-  lt 0 version ?
-  le version 4 ?
-  return ok
+  version = version & 255;
+  guard 0 < version;
+  guard version <= 4;
+  return ok;
+}
 end
 
 proc ircam_order in magic:word little?:word ok = little err =
-  locals forward?:word version?:word parity:word
-  call marker magic forward version ?
-  and parity version 1
-  eq forward 1 -> leading trailing
-leading:
-  le version 3 ?
-  set little parity
-  return ok
-trailing:
-  xor little parity 1
-  return ok
+surface frame {
+  let forward:word, version:word, parity:word;
+  invoke marker(magic, forward, version) ?;
+  parity = version & 1;
+  if forward == 1 {
+    guard version <= 3;
+    little = parity;
+    return ok;
+  }
+  little = parity ^ 1;
+  return ok;
+}
 end
 
 # The zero fourth byte of a leading marker may come from FFmpeg's probe
@@ -43,46 +45,49 @@ end
 # For the trailing marker, a nonzero rate and channel word are required.
 # A short last word has the same value as FFmpeg's zero-padded probe buffer.
 proc ircam_probe in data:bytes ok = err =
-  locals magic:word forward?:word version?:word size:word rate:word count:word i:word b:word
-  bytes.read magic data 0 u32le else padded_marker
-  jump identify
+surface frame {
+  let magic:word, forward:word, version:word, size:word, rate:word, count:word, i:word, b:word;
+  bytes.read(magic, data, 0, u32le) else padded_marker;
+  goto identify;
 padded_marker:
-  bytes.read magic data 0 u24le ?
+  magic = data.u24le[0];
 identify:
-  call marker magic forward version ?
-  eq forward 1 -> found trailing
+  invoke marker(magic, forward, version) ?;
+  guard forward == 1 -> found, trailing;
 trailing:
-  le version 3 ?
-  bytes.read rate data 4 u32le ?
-  lt 0 rate ?
-  bytes.len size data
-  le 12 size -> whole short
-whole:
-  bytes.read count data 8 u32le ?
-  lt 0 count ?
-  jump found
-short:
-  set i 8
+  guard version <= 3;
+  rate = data.u32le[4];
+  guard 0 < rate;
+  size = data.len;
+  if 12 <= size {
+    count = data.u32le[8];
+    guard 0 < count;
+    goto found;
+  }
+  i = 8;
 loop:
-  lt i size ?
-  bytes.load b data i ?
-  eq b 0 -> advance found
+  guard i < size;
+  b = data[i];
+  guard b == 0 -> advance, found;
 advance:
-  add i i 1
-  jump loop
+  i = i +% 1;
+  goto loop;
 found:
-  return ok
+  return ok;
+}
 end
 
 proc ircam_put_header in dst:mutbytes rate_bits:word channels:word tag:word ok = err =
-  locals size:word
-  lt 0 tag ?
-  bytes.len size dst
-  le 1024 size ?
-  bytes.write dst 0 u32le 0x0001a364 ?
-  bytes.write dst 4 u32le rate_bits ?
-  bytes.write dst 8 u32le channels ?
-  bytes.write dst 12 u32le tag ?
-  call byte_fill dst 16 1008 0 ?
-  return ok
+surface frame {
+  let size:word;
+  guard 0 < tag;
+  size = dst.len;
+  guard 1024 <= size;
+  dst.u32le[0] = 0x0001a364;
+  dst.u32le[4] = rate_bits;
+  dst.u32le[8] = channels;
+  dst.u32le[12] = tag;
+  invoke byte_fill(dst, 16, 1008, 0) ?;
+  return ok;
+}
 end

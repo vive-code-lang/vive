@@ -12,63 +12,81 @@ private foreign trusted nounwind proc publish c ff_sun_frame_publish in job:word
 private foreign trusted nounwind proc discard c ff_sun_frame_drop in job:word ok = err =
 
 proc sun_decode_frame in job:word src:bytes invalid:word unsupported:word code?:word ok = code err =
-  locals w?:word h?:word depth?:word mode?:word kind?:word n?:word start?:word len?:word pitch?:word size:word room:word limit:word active:word expand:word rle:word at:word y:word held:word seed:word next?:word left?:word value?:word owner:word frame:RasterFrame
-  call sun_header src invalid unsupported w h depth mode kind n start code else done
-  call configure job w h mode code else done
-  call sun_layout w depth len pitch else bad
-  bytes.len size src
-  sub room size start
-  set active len
-  set expand 0
-  eq mode 2 -> pal packed
-pal: lt depth 8 -> indices packed
-indices: set active w
-  set expand depth
-packed: select.eq rle kind 2 1 0
-  eq rle 1 -> compressed direct
-compressed: mul limit len h
-  mul limit limit 3
-  shr limit limit 8
-  le limit room else bad
-  jump get
-direct: mul limit pitch h
-  le limit room else bad
-get: call acquire job code else done
-  set owner job
-  pack frame owner
-  call project job 0 active h else cancel
-  eq mode 2 -> mapped single
-single: call writable job 1 code else drop_error
-  jump setup
-mapped: call project job 1 1024 1 else cancel
-  call writable job 2 code else drop_error
-  call colors job n else cancel
-setup: set at start
-  set held 0
-  set seed 0
-  set y 0
-  eq rle 0 -> raster rows
-raster: eq expand 0 -> blit rows
-blit: call raw job start pitch -> raw_ok rows
-raw_ok: mul at h pitch
-  add at at start
-  jump finish
-rows: call row job y at held seed len pitch expand rle next left value else cancel
-  set at next
-  set held left
-  set seed value
-  drop next
-  drop left
-  drop value
-  add y y 1
-  lt y h -> rows finish
-finish: eq held 0 else cancel
-  set code at
-  unpack frame owner
-  call publish owner -> done done
-cancel: set code invalid
-drop_error: unpack frame owner
-  call discard owner -> done done
-bad: set code invalid
-done: return ok
+surface frame {
+  let w:word, h:word, depth:word, mode:word, kind:word, n:word, start:word, len:word, pitch:word, size:word, room:word, limit:word, active:word, expand:word, rle:word, at:word, y:word, held:word, seed:word, next:word, left:word, value:word, owner:word, frame:RasterFrame;
+  invoke sun_header(src, invalid, unsupported, w, h, depth, mode, kind, n, start, code) else done;
+  invoke configure(job, w, h, mode, code) else done;
+  invoke sun_layout(w, depth, len, pitch) else bad;
+  size = src.len;
+  room = size -% start;
+  active = len;
+  expand = 0;
+  guard mode == 2 -> pal, packed;
+pal:
+  guard depth < 8 -> indices, packed;
+indices:
+  active = w;
+  expand = depth;
+packed:
+  rle = kind == 2;
+  if rle == 1 {
+    limit = len *% h;
+    limit = limit *% 3;
+    limit = limit >> 8;
+    guard limit <= room else bad;
+    goto get;
+  }
+  limit = pitch *% h;
+  guard limit <= room else bad;
+get:
+  invoke acquire(job, code) else done;
+  owner = job;
+  pack(frame, owner);
+  invoke project(job, 0, active, h) else cancel;
+  if mode != 2 {
+    invoke writable(job, 1, code) else drop_error;
+    goto setup;
+  }
+  invoke project(job, 1, 1024, 1) else cancel;
+  invoke writable(job, 2, code) else drop_error;
+  invoke colors(job, n) else cancel;
+setup:
+  at = start;
+  held = 0;
+  seed = 0;
+  y = 0;
+  guard rle == 0 -> raster, rows;
+raster:
+  guard expand == 0 -> blit, rows;
+blit:
+  invoke raw(job, start, pitch) -> raw_ok, rows;
+raw_ok:
+  at = h *% pitch;
+  at = at +% start;
+  goto finish;
+rows:
+  invoke row(job, y, at, held, seed, len, pitch, expand, rle, next, left, value) else cancel;
+  at = next;
+  held = left;
+  seed = value;
+  drop(next);
+  drop(left);
+  drop(value);
+  y = y +% 1;
+  guard y < h -> rows, finish;
+finish:
+  guard held == 0 else cancel;
+  code = at;
+  unpack(frame, owner);
+  invoke publish(owner) -> done, done;
+cancel:
+  code = invalid;
+drop_error:
+  unpack(frame, owner);
+  invoke discard(owner) -> done, done;
+bad:
+  code = invalid;
+done:
+  return ok;
+}
 end

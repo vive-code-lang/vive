@@ -6,35 +6,48 @@ import ../../../core/std/ascii_unsigned.vive
 # or report range (2). A failed numeric field at end of input, including a
 # whitespace-only suffix, clears it. A sign without a digit is a match failure.
 proc subtitle_scan_decimal in src:bytes pos:word signed:word max:word continues:word state:word value:word ok = err =
-  locals next?:word number?:word overflow?:word at:word c:word
-  eq signed 0 -> unsigned signed_field
-unsigned: call ascii_unsigned_decimal src pos max next number overflow ?
-  jump check
-signed_field: call ascii_signed src pos 10 next number overflow ?
-check: lt pos next -> matched failed
-failed: set at pos
-  call ascii_skip_space src pos at ?
-  bytes.load c src at else empty
-  eq c 0 else error
-empty: set state 1
-error: return err
-matched: set pos next
-  set value number
-  eq overflow 0 else range
-  return ok
+surface frame {
+  let next:word, number:word, overflow:word, at:word, c:word;
+  if signed == 0 {
+    invoke ascii_unsigned_decimal(src, pos, max, next, number, overflow) ?;
+    goto check;
+  }
+  invoke ascii_signed(src, pos, 10, next, number, overflow) ?;
+check:
+  if !(pos < next) {
+    at = pos;
+    invoke ascii_skip_space(src, pos, at) ?;
+    bytes.load(c, src, at) else empty;
+    guard c == 0 else error;
+  empty:
+    state = 1;
+  error:
+    return err;
+  }
+  pos = next;
+  value = number;
+  guard overflow == 0 else range;
+  return ok;
 # A scanf field ending exactly at EOF caches the pre-conversion errno.
 # Reading the next literal or raw character at that EOF restores that value.
-range: eq continues 0 -> report following
-following: bytes.load c src pos else done
-  eq c 0 -> done report
-report: set state 2
-done: return ok
+range:
+  guard continues == 0 -> report, following;
+following:
+  bytes.load(c, src, pos) else done;
+  guard c == 0 -> done, report;
+report:
+  state = 2;
+done:
+  return ok;
+}
 end
 
 proc subtitle_scan_literal in src:bytes pos:word want:word ok = err =
-  locals c:word
-  bytes.load c src pos ?
-  eq c want ?
-  add pos pos 1
-  return ok
+surface frame {
+  let c:word;
+  c = src[pos];
+  guard c == want;
+  pos = pos +% 1;
+  return ok;
+}
 end

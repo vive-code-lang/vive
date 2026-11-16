@@ -4,131 +4,128 @@ import ../../core/std/bit_writer.vive
 
 # Fixed-block frame numbers use FLAC's canonical one- through six-byte coding.
 private proc enc_number_size in number:word size?:word ok = size err =
-  locals n:word limit:word
-  lt number 128 -> single longer
-single:
-  set size 1
-  return ok
-longer:
-  set n 2
-  set limit 2048
-check:
-  lt number limit -> done grow
-grow:
-  shl limit limit 5
-  add n n 1
-  jump check
-done:
-  set size n
-  return ok
+surface frame {
+  let n:word, limit:word;
+  if number < 128 {
+    size = 1;
+    return ok;
+  }
+  n = 2;
+  limit = 2048;
+  while !(number < limit) {
+    shl(limit, limit, 5);
+    n = n +% 1;
+  }
+  size = n;
+  return ok;
+}
 end
 
 private proc enc_number in dst:mutbytes at:word number:word width:word ok = err =
-  locals left:word shift:word prefix:word octet:word
-  eq width 1 -> single longer
-single:
-  bytes.store dst at number else refused
-  add at at 1
-  return ok
-longer:
-  sub left width 1
-  mul shift left 6
-  sub prefix 8 width
-  shl prefix 255 prefix
-  and prefix prefix 255
-  shr octet number shift
-  xor octet octet prefix
-  bytes.store dst at octet else refused
+surface frame {
+  let left:word, shift:word, prefix:word, octet:word;
+  if width == 1 {
+    bytes.store(dst, at, number) else refused;
+    at = at +% 1;
+    return ok;
+  }
+  left = width -% 1;
+  shift = left *% 6;
+  prefix = 8 -% width;
+  shl(prefix, 255, prefix);
+  prefix = prefix & 255;
+  shr(octet, number, shift);
+  octet = octet ^ prefix;
+  bytes.store(dst, at, octet) else refused;
 continuation:
-  add at at 1
-  sub shift shift 6
-  shr octet number shift
-  and octet octet 63
-  add octet octet 128
-  bytes.store dst at octet else refused
-  sub left left 1
-  eq left 0 -> done continuation
+  at = at +% 1;
+  shift = shift -% 6;
+  shr(octet, number, shift);
+  octet = octet & 63;
+  octet = octet +% 128;
+  bytes.store(dst, at, octet) else refused;
+  left = left -% 1;
+  guard left == 0 -> done, continuation;
 done:
-  add at at 1
-  return ok
+  at = at +% 1;
+  return ok;
 refused:
-  return err
+  return err;
+}
 end
 
 # Use the short codes for common media rates. Other representable rates carry
 # their value explicitly; rates outside those fields are inherited from STREAMINFO.
 private proc enc_rate in rate:word code?:word width?:word payload?:word ok = code width payload err =
-  locals unit:word q:word r:word
-  eq rate 44100 -> cd just_48
-cd:
-  set code 9
-  jump known
-just_48:
-  eq rate 48000 -> video just_96
-video:
-  set code 10
-  jump known
-just_96:
-  eq rate 96000 -> double explicit
-double:
-  set code 11
-known:
-  set width 0
-  set payload 0
-  return ok
-explicit:
-  set unit 1000
-  divmod q r rate unit else refused
-  eq r 0 -> kilo hz
+surface frame {
+  let unit:word, q:word, r:word;
+  if rate == 44100 {
+    code = 9;
+    goto known;
+  }
+  if rate == 48000 {
+    code = 10;
+    goto known;
+  }
+  if rate == 96000 {
+    code = 11;
+  known:
+    width = 0;
+    payload = 0;
+    return ok;
+  }
+  unit = 1000;
+  divmod(q, r, rate, unit) else refused;
+  guard r == 0 -> kilo, hz;
 kilo:
-  le q 255 -> one hz
+  guard q <= 255 -> one, hz;
 one:
-  set code 12
-  set width 1
-  set payload q
-  return ok
+  code = 12;
+  width = 1;
+  payload = q;
+  return ok;
 hz:
-  le rate 65535 -> literals tens
-literals:
-  set code 13
-  set width 2
-  set payload rate
-  return ok
-tens:
-  set unit 10
-  divmod q r rate unit else refused
-  eq r 0 -> room inherit
+  if rate <= 65535 {
+    code = 13;
+    width = 2;
+    payload = rate;
+    return ok;
+  }
+  unit = 10;
+  divmod(q, r, rate, unit) else refused;
+  guard r == 0 -> room, inherit;
 room:
-  le q 65535 -> two inherit
+  guard q <= 65535 -> two, inherit;
 two:
-  set code 14
-  set width 2
-  set payload q
-  return ok
+  code = 14;
+  width = 2;
+  payload = q;
+  return ok;
 inherit:
-  set code 0
-  jump known
+  code = 0;
+  goto known;
 refused:
-  return err
+  return err;
+}
 end
 
 private proc enc_extra in dst:mutbytes at:word width:word value:word ok = err =
-  locals high:word low:word
-  eq width 0 -> done nonempty
-nonempty:
-  eq width 2 -> first last
-first:
-  shr high value 8
-  bytes.store dst at high else refused
-  add at at 1
-last:
-  and low value 255
-  bytes.store dst at low else refused
-  add at at 1
-done:
-  return ok
+surface frame {
+  let high:word, low:word;
+  if width != 0 {
+    if width == 2 {
+      high = value >> 8;
+      bytes.store(dst, at, high) else refused;
+      at = at +% 1;
+    }
+    low = value & 255;
+    bytes.store(dst, at, low) else refused;
+    at = at +% 1;
+  }
+  return ok;
 refused:
-  return err
+  return err;
+}
 end
 
 # Low header nibble (including the zero reserved bit) by PCM byte width.
@@ -137,244 +134,249 @@ private table enc_depth_nibble u8
 end
 
 private proc enc_header in dst:mutbytes count:word number:word numberWidth:word blockWidth:word rateCode:word rateWidth:word rateArg:word assignment:word depthCode:word ok = err =
-  locals at:word octet:word extra:word start:word crc:word
-  bytes.store dst 0 255 else refused
-  bytes.store dst 1 248 else refused
-  add octet blockWidth 5
-  shl octet octet 4
-  add octet octet rateCode
-  bytes.store dst 2 octet else refused
-  shl octet assignment 4
-  add octet octet depthCode
-  bytes.store dst 3 octet else refused
-  set at 4
-  call enc_number dst at number numberWidth else refused
-  sub extra count 1
-  call enc_extra dst at blockWidth extra else refused
-  call enc_extra dst at rateWidth rateArg else refused
-  set start 0
-  call flac_crc8 dst start at crc else refused
-  bytes.store dst at crc else refused
-  return ok
+surface frame {
+  let at:word, octet:word, extra:word, start:word, crc:word;
+  bytes.store(dst, 0, 255) else refused;
+  bytes.store(dst, 1, 248) else refused;
+  octet = blockWidth +% 5;
+  shl(octet, octet, 4);
+  octet = octet +% rateCode;
+  bytes.store(dst, 2, octet) else refused;
+  shl(octet, assignment, 4);
+  octet = octet +% depthCode;
+  bytes.store(dst, 3, octet) else refused;
+  at = 4;
+  invoke enc_number(dst, at, number, numberWidth) else refused;
+  extra = count -% 1;
+  invoke enc_extra(dst, at, blockWidth, extra) else refused;
+  invoke enc_extra(dst, at, rateWidth, rateArg) else refused;
+  start = 0;
+  invoke flac_crc8(dst, start, at, crc) else refused;
+  bytes.store(dst, at, crc) else refused;
+  return ok;
 refused:
-  return err
+  return err;
+}
 end
 
 # Encode one independently decodable frame. The returned extents describe
 # packed signed little-endian PCM consumed and FLAC bytes produced. Preflight
 # every subframe before writing the first destination byte. No heap is needed.
 proc flac_encode_frame_mode in pcm:bytes dst:mutbytes channels:word rate:word bps:word count:word number:word requested:word pcmBytes?:word frameBytes?:word ok = pcmBytes frameBytes err =
-  locals stride:word needed:word n:word modeA:word widthA:word kindA:word riceA:word lowA:word bitsA:word
-  locals modeB:word widthB:word kindB:word riceB:word lowB:word bitsB:word kind:word rice:word low:word bits:word assignment:word
-  locals rateCode:word rateWidth:word rateArg:word blockWidth:word numberWidth:word header:word total:word pos:word
-  locals start:word footer:word crc:word pad:word zero:word tried:word rightMode:word rightWidth:word
-  locals unit:word depthCode:word kinds:word rices:word shift:word value:word
-  le 1 channels else refused
-  le channels 8 else refused
-  le 1 rate else refused
-  le rate 0xfffff else refused
-  le 1 count else refused
-  le count 65535 else refused
-  le number 0x7fffffff else refused
-  shr unit bps 3
-  le 1 unit else refused
-  le unit 4 else refused
-  shl widthA unit 3
-  eq bps widthA else refused
-  set depthCode unit
-  call enc_depth_nibble depthCode else refused
-  mul stride channels unit
-  mul needed count stride
-  bytes.len n pcm
-  le needed n else refused
-  call enc_number_size number numberWidth else refused
-  call enc_rate rate rateCode rateWidth rateArg else refused
-  select.le blockWidth count 256 1 2
-  add header numberWidth 5
-  add header header blockWidth
-  add header header rateWidth
-  eq requested 0 -> automatic forced
-automatic:
-  le channels 2 -> pair many
-forced:
-  eq channels 2 else refused
-  set assignment requested
-  set modeA 0
-  set modeB 1
-  set widthA bps
-  set widthB bps
-  eq requested 1 -> plan_pair check_left
+surface frame {
+  let stride:word, needed:word, n:word, modeA:word, widthA:word, kindA:word, riceA:word, lowA:word, bitsA:word;
+  let modeB:word, widthB:word, kindB:word, riceB:word, lowB:word, bitsB:word, kind:word, rice:word, low:word, bits:word, assignment:word;
+  let rateCode:word, rateWidth:word, rateArg:word, blockWidth:word, numberWidth:word, header:word, total:word, pos:word;
+  let start:word, footer:word, crc:word, pad:word, zero:word, tried:word, rightMode:word, rightWidth:word;
+  let unit:word, depthCode:word, kinds:word, rices:word, shift:word, value:word;
+  guard 1 <= channels else refused;
+  guard channels <= 8 else refused;
+  guard 1 <= rate else refused;
+  guard rate <= 0xfffff else refused;
+  guard 1 <= count else refused;
+  guard count <= 65535 else refused;
+  guard number <= 0x7fffffff else refused;
+  unit = bps >> 3;
+  guard 1 <= unit else refused;
+  guard unit <= 4 else refused;
+  shl(widthA, unit, 3);
+  guard bps == widthA else refused;
+  depthCode = unit;
+  invoke enc_depth_nibble(depthCode) else refused;
+  stride = channels *% unit;
+  needed = count *% stride;
+  n = pcm.len;
+  guard needed <= n else refused;
+  invoke enc_number_size(number, numberWidth) else refused;
+  invoke enc_rate(rate, rateCode, rateWidth, rateArg) else refused;
+  select.le(blockWidth, count, 256, 1, 2);
+  header = numberWidth +% 5;
+  header = header +% blockWidth;
+  header = header +% rateWidth;
+  if requested == 0 {
+    guard channels <= 2 -> pair, many;
+  }
+  guard channels == 2 else refused;
+  assignment = requested;
+  modeA = 0;
+  modeB = 1;
+  widthA = bps;
+  widthB = bps;
+  guard requested == 1 -> plan_pair, check_left;
 check_left:
-  eq requested 8 -> use_side check_right
-check_right:
-  eq requested 9 -> right_side check_mid
-check_mid:
-  eq requested 10 else refused
-  set modeA 9
-use_side:
-  set modeB 8
-  add widthB bps 1
-  jump plan_pair
+  if requested != 8 {
+    guard requested == 9 -> right_side, check_mid;
+  check_mid:
+    guard requested == 10 else refused;
+    modeA = 9;
+  }
+  modeB = 8;
+  widthB = bps +% 1;
+  goto plan_pair;
 right_side:
-  set modeA 8
-  add widthA bps 1
+  modeA = 8;
+  widthA = bps +% 1;
 plan_pair:
-  call flac_encode_plan pcm stride modeA unit count widthA kindA riceA lowA bitsA else refused
-  call flac_encode_plan pcm stride modeB unit count widthB kindB riceB lowB bitsB else refused
-  jump measured
+  invoke flac_encode_plan(pcm, stride, modeA, unit, count, widthA, kindA, riceA, lowA, bitsA) else refused;
+  invoke flac_encode_plan(pcm, stride, modeB, unit, count, widthB, kindB, riceB, lowB, bitsB) else refused;
+  goto measured;
 pair:
-  set modeA 0
-  set widthA bps
-  call flac_encode_plan pcm stride modeA unit count widthA kindA riceA lowA bitsA else refused
-  set modeB 1
-  set widthB bps
-  set kindB 0
-  set riceB 0
-  set bitsB 0
-  set lowB 0
-  set assignment 0
-  eq channels 1 -> measured stereo
+  modeA = 0;
+  widthA = bps;
+  invoke flac_encode_plan(pcm, stride, modeA, unit, count, widthA, kindA, riceA, lowA, bitsA) else refused;
+  modeB = 1;
+  widthB = bps;
+  kindB = 0;
+  riceB = 0;
+  bitsB = 0;
+  lowB = 0;
+  assignment = 0;
+  guard channels == 1 -> measured, stereo;
 stereo:
-  call flac_encode_plan pcm stride modeB unit count widthB kind rice low bits else refused
-  set kindB kind
-  set riceB rice
-  set bitsB bits
-  set lowB low
-  drop low
-  drop kind
-  drop rice
-  drop bits
-  set modeB 8
-  add widthB bps 1
-  call flac_encode_plan pcm stride modeB unit count widthB kind rice low bits else refused
+  invoke flac_encode_plan(pcm, stride, modeB, unit, count, widthB, kind, rice, low, bits) else refused;
+  kindB = kind;
+  riceB = rice;
+  bitsB = bits;
+  lowB = low;
+  drop(low);
+  drop(kind);
+  drop(rice);
+  drop(bits);
+  modeB = 8;
+  widthB = bps +% 1;
+  invoke flac_encode_plan(pcm, stride, modeB, unit, count, widthB, kind, rice, low, bits) else refused;
   # Choose from the intervals when they are disjoint. The original tie
   # rule keeps the independent right channel on equal exact sizes.
-  lt bits lowB -> side cannot_prove_side
+  guard bits < lowB -> side, cannot_prove_side;
 cannot_prove_side:
-  le bitsB low -> independent resolve_right
+  guard bitsB <= low -> independent, resolve_right;
 resolve_right:
-  set rightMode 1
-  set rightWidth bps
-  call flac_encode_resolve pcm stride rightMode unit count rightWidth kindB riceB lowB bitsB else refused
-  le bitsB low -> independent resolve_side
+  rightMode = 1;
+  rightWidth = bps;
+  invoke flac_encode_resolve(pcm, stride, rightMode, unit, count, rightWidth, kindB, riceB, lowB, bitsB) else refused;
+  guard bitsB <= low -> independent, resolve_side;
 resolve_side:
-  call flac_encode_resolve pcm stride modeB unit count widthB kind rice low bits else refused
-  lt bits bitsB -> side independent
+  invoke flac_encode_resolve(pcm, stride, modeB, unit, count, widthB, kind, rice, low, bits) else refused;
+  guard bits < bitsB -> side, independent;
 side:
-  set assignment 8
-  set kindB kind
-  set riceB rice
-  set bitsB bits
-  set lowB low
-  jump measured
+  assignment = 8;
+  kindB = kind;
+  riceB = rice;
+  bitsB = bits;
+  lowB = low;
+  goto measured;
 independent:
-  set assignment 1
-  set modeB 1
-  set widthB bps
+  assignment = 1;
+  modeB = 1;
+  widthB = bps;
 measured:
-  shl pos header 3
-  set tried 0
-  bytes.len n dst
+  shl(pos, header, 3);
+  tried = 0;
+  n = dst.len;
 preflight:
-  add total pos bitsA
-  add total total bitsB
-  add footer total 7
-  shr footer footer 3
-  add total footer 2
-  le total n -> emit tight
-tight:
-  # A bound already fits the usual worst-case output buffer. A tight
-  # destination must accommodate the true count, including final padding.
-  eq tried 0 else refused
-  set tried 1
-  call flac_encode_resolve pcm stride modeA unit count widthA kindA riceA lowA bitsA else refused
-  eq channels 1 -> preflight second_size
-second_size:
-  call flac_encode_resolve pcm stride modeB unit count widthB kindB riceB lowB bitsB else refused
-  jump preflight
-emit:
-  call enc_header dst count number numberWidth blockWidth rateCode rateWidth rateArg assignment depthCode else refused
-  call flac_encode_subframe pcm dst pos stride modeA unit count widthA kindA riceA else refused
-  eq channels 1 -> finish second
+  total = pos +% bitsA;
+  total = total +% bitsB;
+  footer = total +% 7;
+  footer = footer >> 3;
+  total = footer +% 2;
+  if !(total <= n) {
+    # A bound already fits the usual worst-case output buffer. A tight
+    # destination must accommodate the true count, including final padding.
+    guard tried == 0 else refused;
+    tried = 1;
+    invoke flac_encode_resolve(pcm, stride, modeA, unit, count, widthA, kindA, riceA, lowA, bitsA) else refused;
+    guard channels == 1 -> preflight, second_size;
+  second_size:
+    invoke flac_encode_resolve(pcm, stride, modeB, unit, count, widthB, kindB, riceB, lowB, bitsB) else refused;
+    goto preflight;
+  }
+  invoke enc_header(dst, count, number, numberWidth, blockWidth, rateCode, rateWidth, rateArg, assignment, depthCode) else refused;
+  invoke flac_encode_subframe(pcm, dst, pos, stride, modeA, unit, count, widthA, kindA, riceA) else refused;
+  guard channels == 1 -> finish, second;
 second:
-  call flac_encode_subframe pcm dst pos stride modeB unit count widthB kindB riceB else refused
-  jump finish
+  invoke flac_encode_subframe(pcm, dst, pos, stride, modeB, unit, count, widthB, kindB, riceB) else refused;
+  goto finish;
 many:
   # Keep each selected kind and Rice parameter in one of eight slots within
   # two scalar words. Interleaved input is read directly; no plane is copied.
-  sub assignment channels 1
-  set modeA 0
-  set kinds 0
-  set rices 0
-  shl pos header 3
-  set total pos
+  assignment = channels -% 1;
+  modeA = 0;
+  kinds = 0;
+  rices = 0;
+  shl(pos, header, 3);
+  total = pos;
 plan_channel:
-  call flac_encode_plan pcm stride modeA unit count bps kind rice low bits else refused
-  call flac_encode_resolve pcm stride modeA unit count bps kind rice low bits else refused
-  add total total bits
-  mul shift modeA 4
-  shl value kind shift
-  xor kinds kinds value
-  mul shift modeA 5
-  shl value rice shift
-  xor rices rices value
-  drop kind
-  drop rice
-  drop low
-  drop bits
-  add modeA modeA 1
-  lt modeA channels -> plan_channel size_many
+  invoke flac_encode_plan(pcm, stride, modeA, unit, count, bps, kind, rice, low, bits) else refused;
+  invoke flac_encode_resolve(pcm, stride, modeA, unit, count, bps, kind, rice, low, bits) else refused;
+  total = total +% bits;
+  shift = modeA *% 4;
+  shl(value, kind, shift);
+  kinds = kinds ^ value;
+  shift = modeA *% 5;
+  shl(value, rice, shift);
+  rices = rices ^ value;
+  drop(kind);
+  drop(rice);
+  drop(low);
+  drop(bits);
+  modeA = modeA +% 1;
+  guard modeA < channels -> plan_channel, size_many;
 size_many:
-  add footer total 7
-  shr footer footer 3
-  add total footer 2
-  bytes.len n dst
-  le total n else refused
-  call enc_header dst count number numberWidth blockWidth rateCode rateWidth rateArg assignment depthCode else refused
-  set modeA 0
+  footer = total +% 7;
+  footer = footer >> 3;
+  total = footer +% 2;
+  n = dst.len;
+  guard total <= n else refused;
+  invoke enc_header(dst, count, number, numberWidth, blockWidth, rateCode, rateWidth, rateArg, assignment, depthCode) else refused;
+  modeA = 0;
 emit_channel:
-  and kind kinds 15
-  and rice rices 31
-  call flac_encode_subframe pcm dst pos stride modeA unit count bps kind rice else refused
-  drop kind
-  drop rice
-  shr kinds kinds 4
-  shr rices rices 5
-  add modeA modeA 1
-  lt modeA channels -> emit_channel finish
+  kind = kinds & 15;
+  rice = rices & 31;
+  invoke flac_encode_subframe(pcm, dst, pos, stride, modeA, unit, count, bps, kind, rice) else refused;
+  drop(kind);
+  drop(rice);
+  kinds = kinds >> 4;
+  rices = rices >> 5;
+  modeA = modeA +% 1;
+  guard modeA < channels -> emit_channel, finish;
 finish:
-  sub pad 0 pos
-  and pad pad 7
-  set zero 0
-  call bits_write dst pos pad zero else refused
-  shr footer pos 3
-  add total footer 2
-  set start 0
-  call flac_crc16 dst start footer zero crc else refused
-  set n footer
-  set pad 2
-  call enc_extra dst n pad crc else refused
-  set pcmBytes needed
-  set frameBytes total
-  return ok
+  pad = 0 -% pos;
+  pad = pad & 7;
+  zero = 0;
+  invoke bits_write(dst, pos, pad, zero) else refused;
+  footer = pos >> 3;
+  total = footer +% 2;
+  start = 0;
+  invoke flac_crc16(dst, start, footer, zero, crc) else refused;
+  n = footer;
+  pad = 2;
+  invoke enc_extra(dst, n, pad, crc) else refused;
+  pcmBytes = needed;
+  frameBytes = total;
+  return ok;
 refused:
-  return err
+  return err;
+}
 end
 
 # Default compression chooses independent channels, or left/side for stereo
 # when that representation is smaller. Explicit stereo assignments use the
 # same planner, and produce all four RFC stereo layouts.
 proc flac_encode_frame_bits in pcm:bytes dst:mutbytes channels:word rate:word bps:word count:word number:word pcmBytes?:word frameBytes?:word ok = pcmBytes frameBytes err =
-  locals requested:word
-  set requested 0
-  call flac_encode_frame_mode pcm dst channels rate bps count number requested pcmBytes frameBytes ?
-  return ok
+surface frame {
+  let requested:word;
+  requested = 0;
+  invoke flac_encode_frame_mode(pcm, dst, channels, rate, bps, count, number, requested, pcmBytes, frameBytes) ?;
+  return ok;
+}
 end
 
 # The registered PCM16 profile uses this entry with the same named results.
 proc flac_encode_frame in pcm:bytes dst:mutbytes channels:word rate:word count:word number:word pcmBytes?:word frameBytes?:word ok = pcmBytes frameBytes err =
-  locals bps:word
-  set bps 16
-  call flac_encode_frame_bits pcm dst channels rate bps count number pcmBytes frameBytes ?
-  return ok
+surface frame {
+  let bps:word;
+  bps = 16;
+  invoke flac_encode_frame_bits(pcm, dst, channels, rate, bps, count, number, pcmBytes, frameBytes) ?;
+  return ok;
+}
 end

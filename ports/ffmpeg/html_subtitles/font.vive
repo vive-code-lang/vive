@@ -6,122 +6,163 @@ private foreign trusted nounwind proc scan_state c ff_vive_html_scan_state in st
 # Return the next font attribute and its bounded value. FFmpeg owns the shared
 # color-name table and the output buffer.
 proc html_attr in text:bytes max:word next?:word kind?:word offset?:word width?:word number?:word ok = next kind offset width number err =
-  locals n:word scan:word p:word size:word code:word value:word magic:word ch:word quoted:word start:word count:word t:word status:word number_pos:word
-  bytes.len n text
-  lt 0 n ?
-  set p 0
-  set code 0
-  set start 0
-  set count 0
-  set value 0
-  set scan 0
-  bytes.read magic text 0 u32be else skip
-  or magic magic 0x20202020
-  eq magic 0x73697a65 -> size_eq face
-face: eq magic 0x66616365 -> face_eq color
-color: eq magic 0x636f6c6f else skip
-  bytes.read t text 4 u16be else skip
-  or t t 0x2000
-  eq t 0x723d else skip
-  set code 2
-  set p 6
-  jump quote
-size_eq: set code 1
-  jump eq_mark
-face_eq: set code 3
-eq_mark: bytes.load ch text 4 else value_bad
-  eq ch 61 else value_bad
-  set p 5
-quote: set quoted 0
-  lt p n else dispatch
-  bytes.load ch text p ?
-  eq ch 34 else dispatch
-  set quoted 1
-  add p p 1
-dispatch: set start p
-  set scan p
-  eq code 1 -> number_value color_value
-number_value: set number_pos p
-  set status 0
-  call subtitle_scan_decimal text number_pos 0 max 0 status value -> parsed refused
-parsed: call scan_state status ?
-  and value value 0xffffffff
-  jump skip
-refused: call scan_state status ?
-  jump value_bad
-value_bad: set code 0
-  jump skip
-color_value: eq code 2 else face_value
-color_sharp: lt p n else last_sharp
-  bytes.load ch text p ?
-  eq ch 35 else last_sharp
-  add p p 1
-  jump color_sharp
-last_sharp: eq p start -> color_tail keep_sharp
-keep_sharp: sub start p 1
-color_tail: lt p n else color_done
-  bytes.load ch text p ?
-  eq ch 34 -> color_done color_space
-color_space: eq ch 32 -> color_done color_gt
-color_gt: eq ch 62 -> color_done color_inc
-color_inc: add p p 1
-  jump color_tail
-color_done: sub count p start
-  jump skip
-face_value: lt p n else face_done
-  bytes.load ch text p ?
-  select.eq size quoted 0 32 34
-  eq ch size -> face_done face_inc
-face_inc: add p p 1
-  jump face_value
-face_done: sub count p start
-  le count 127 -> face_end cap_face
-cap_face: set count 127
-face_end: set scan p
-skip: lt scan n else done
-  bytes.load ch text scan ?
-  add scan scan 1
-  eq ch 32 -> done skip
-done: set next scan
-  set kind code
-  set offset start
-  set width count
-  set number value
-  return ok
+surface frame {
+  let n:word, scan:word, p:word, size:word, code:word, value:word, magic:word, ch:word, quoted:word, start:word, count:word, t:word, status:word, number_pos:word;
+  n = text.len;
+  guard 0 < n;
+  p = 0;
+  code = 0;
+  start = 0;
+  count = 0;
+  value = 0;
+  scan = 0;
+  bytes.read(magic, text, 0, u32be) else skip;
+  magic = magic | 0x20202020;
+  if magic != 0x73697a65 {
+    guard magic == 0x66616365 -> face_eq, color;
+  color:
+    guard magic == 0x636f6c6f else skip;
+    bytes.read(t, text, 4, u16be) else skip;
+    t = t | 0x2000;
+    guard t == 0x723d else skip;
+    code = 2;
+    p = 6;
+    goto quote;
+  }
+  code = 1;
+  goto eq_mark;
+face_eq:
+  code = 3;
+eq_mark:
+  bytes.load(ch, text, 4) else value_bad;
+  guard ch == 61 else value_bad;
+  p = 5;
+quote:
+  quoted = 0;
+  guard p < n else dispatch;
+  ch = text[p];
+  guard ch == 34 else dispatch;
+  quoted = 1;
+  p = p +% 1;
+dispatch:
+  start = p;
+  scan = p;
+  if code == 1 {
+    number_pos = p;
+    status = 0;
+    invoke subtitle_scan_decimal(text, number_pos, 0, max, 0, status, value) -> parsed, refused;
+  parsed:
+    invoke scan_state(status) ?;
+    value = value & 0xffffffff;
+    goto skip;
+  refused:
+    invoke scan_state(status) ?;
+    goto value_bad;
+  value_bad:
+    code = 0;
+    goto skip;
+  }
+  guard code == 2 else face_value;
+color_sharp:
+  guard p < n else last_sharp;
+  ch = text[p];
+  guard ch == 35 else last_sharp;
+  p = p +% 1;
+  goto color_sharp;
+last_sharp:
+  guard p == start -> color_tail, keep_sharp;
+keep_sharp:
+  start = p -% 1;
+color_tail:
+  guard p < n else color_done;
+  ch = text[p];
+  guard ch == 34 -> color_done, color_space;
+color_space:
+  guard ch == 32 -> color_done, color_gt;
+color_gt:
+  guard ch == 62 -> color_done, color_inc;
+color_inc:
+  p = p +% 1;
+  goto color_tail;
+color_done:
+  count = p -% start;
+  goto skip;
+face_value:
+  guard p < n else face_done;
+  ch = text[p];
+  select.eq(size, quoted, 0, 32, 34);
+  guard ch == size -> face_done, face_inc;
+face_inc:
+  p = p +% 1;
+  goto face_value;
+face_done:
+  count = p -% start;
+  if !(count <= 127) {
+    count = 127;
+  }
+  scan = p;
+skip:
+  guard scan < n else done;
+  ch = text[scan];
+  scan = scan +% 1;
+  guard ch == 32 -> done, skip;
+done:
+  next = scan;
+  kind = code;
+  offset = start;
+  width = count;
+  number = value;
+  return ok;
+}
 end
 
 # Closing a nested font restores only fields that changed since it opened.
 proc html_restore in face:bytes last:bytes size:word prior_size:word color:word prior_color:word action?:word ok = action err =
-  locals flags:word a:word b:word x:word y:word n:word m:word at:word
-  set flags 0
-  eq size 0 -> colors sz
-sz: eq prior_size 0 -> reset_size changed_size
-reset_size: set flags 1
-  jump colors
-changed_size: select.eq flags size prior_size 0 2
-colors: shr a color 24
-  eq a 0 -> faces last_color
-last_color: shr b prior_color 24
-  eq b 0 -> reset_color changed_color
-reset_color: or flags flags 4
-  jump faces
-changed_color: eq color prior_color -> faces color_value
-color_value: or flags flags 8
-faces: bytes.len n face
-  eq n 0 -> done last_face
-last_face: bytes.len m last
-  eq m 0 -> reset_face shape
-reset_face: or flags flags 16
-  jump done
-shape: eq n m else face_value
-  set at 0
-scan: eq at n -> done chars
-chars: bytes.load x face at ?
-  bytes.load y last at ?
-  eq x y else face_value
-  add at at 1
-  jump scan
-face_value: or flags flags 32
-done: set action flags
-  return ok
+surface frame {
+  let flags:word, a:word, b:word, x:word, y:word, n:word, m:word, at:word;
+  flags = 0;
+  guard size == 0 -> colors, sz;
+sz:
+  if prior_size == 0 {
+    flags = 1;
+    goto colors;
+  }
+  select.eq(flags, size, prior_size, 0, 2);
+colors:
+  a = color >> 24;
+  guard a == 0 -> faces, last_color;
+last_color:
+  b = prior_color >> 24;
+  if b == 0 {
+    flags = flags | 4;
+    goto faces;
+  }
+  guard color == prior_color -> faces, color_value;
+color_value:
+  flags = flags | 8;
+faces:
+  n = face.len;
+  guard n == 0 -> done, last_face;
+last_face:
+  m = last.len;
+  if m == 0 {
+    flags = flags | 16;
+    goto done;
+  }
+  guard n == m else face_value;
+  at = 0;
+scan:
+  guard at == n -> done, chars;
+chars:
+  x = face[at];
+  y = last[at];
+  guard x == y else face_value;
+  at = at +% 1;
+  goto scan;
+face_value:
+  flags = flags | 32;
+done:
+  action = flags;
+  return ok;
+}
 end

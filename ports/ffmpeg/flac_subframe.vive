@@ -3,502 +3,500 @@ import ../../core/std/bit_reader.vive
 # RFC 9639 §9.2. Samples and coefficients use sign-extended machine words.
 # Until wasted bits are restored, prediction operates at the coded precision.
 private proc flac_read_samples in src:bytes pos:word length:word width:word samples:owner ok = err =
-  locals i:word value:word
-  set i 0
-loop:
-  lt i length -> read done
-read:
-  call bits_signed src pos width value ?
-  owner.store samples i value ?
-  drop value
-  add i i 1
-  jump loop
-done:
-  return ok
+surface frame {
+  let i:word, value:word;
+  i = 0;
+  while i < length {
+    invoke bits_signed(src, pos, width, value) ?;
+    owner.store(samples, i, value) ?;
+    drop(value);
+    i = i +% 1;
+  }
+  return ok;
+}
 end
 
 private proc flac_rice_value in src:bytes pos:word param:word value?:word ok = value err =
-  locals q:word r:word limit:word folded:word sign:word
+surface frame {
+  let q:word, r:word, limit:word, folded:word, sign:word;
   # Folded residuals are at most 0xfffffffe: -2^31 is forbidden.
-  shr limit 0xfffffffe param
-  call bits_unary_bounded src pos limit q ?
-  call bits_read src pos param r ?
-  shl folded q param
-  add folded folded r
-  le folded 0xfffffffe ?
-  and sign folded 1
-  sub sign 0 sign
-  shr folded folded 1
-  xor value folded sign
-  return ok
+  shr(limit, 0xfffffffe, param);
+  invoke bits_unary_bounded(src, pos, limit, q) ?;
+  invoke bits_read(src, pos, param, r) ?;
+  shl(folded, q, param);
+  folded = folded +% r;
+  guard folded <= 0xfffffffe;
+  sign = folded & 1;
+  sign = 0 -% sign;
+  folded = folded >> 1;
+  value = folded ^ sign;
+  return ok;
+}
 end
 
 # A checked MSB-first cache is shared by every Rice codeword in the partition.
 # next is the index of the first byte outside the cache. held counts valid high
 # bits, so next * 8 - held is always the position of the next encoded bit.
 private proc flac_rice_partition in src:bytes pos:word param:word first:word stop:word samples:owner ok = err =
-  locals next:word held:word cache:word n:word i:word at:word octet:word word4:word shift:word used:word q:word
-  locals length:word mask:word folded:word sign:word value:word
-  set i first
-  bytes.len n src
+surface frame {
+  let next:word, held:word, cache:word, n:word, i:word, at:word, octet:word, word4:word, shift:word, used:word, q:word;
+  let length:word, mask:word, folded:word, sign:word, value:word;
+  i = first;
+  n = src.len;
   # Eight times any source byte position must fit in a word.
-  le n 0x1fffffffffffffff else generic
-  shl mask 1 param
-  sub mask mask 1
+  guard n <= 0x1fffffffffffffff else generic;
+  shl(mask, 1, param);
+  mask = mask -% 1;
 restart:
-  shr next pos 3
-  set cache 0
-  set held 0
-  and used pos 7
-  eq used 0 -> load partial
+  next = pos >> 3;
+  cache = 0;
+  held = 0;
+  used = pos & 7;
+  guard used == 0 -> load, partial;
 partial:
-  bytes.load cache src next ?
-  add next next 1
-  add shift used 56
-  shl cache cache shift
-  sub held 8 used
+  cache = src[next];
+  next = next +% 1;
+  shift = used +% 56;
+  shl(cache, cache, shift);
+  held = 8 -% used;
 load:
-  le 32 held -> symbol refill
-refill:
-  add at next 3
-  lt at n else tail
-  bytes.load word4 src next ?
-  add next next 1
-  bytes.load octet src next ?
-  shl word4 word4 8
-  add word4 word4 octet
-  add next next 1
-  bytes.load octet src next ?
-  shl word4 word4 8
-  add word4 word4 octet
-  bytes.load octet src at ?
-  shl word4 word4 8
-  add word4 word4 octet
-  add next at 1
-  sub shift 32 held
-  shl word4 word4 shift
-  add cache cache word4
-  add held held 32
-symbol:
-  clz q cache
-  add length q 1
-  add length length param
-  le length held else long
-  sub shift 64 length
-  shr folded cache shift
-  and folded folded mask
-  shl sign q param
-  add folded folded sign
-  le folded 0xfffffffe ?
-  and sign folded 1
-  sub sign 0 sign
-  shr folded folded 1
-  xor value folded sign
-  owner.store samples i value ?
-  drop value
-  add i i 1
-  shl cache cache length
-  sub held held length
-  lt i stop -> load done
+  if !(32 <= held) {
+    at = next +% 3;
+    guard at < n else tail;
+    word4 = src[next];
+    next = next +% 1;
+    octet = src[next];
+    shl(word4, word4, 8);
+    word4 = word4 +% octet;
+    next = next +% 1;
+    octet = src[next];
+    shl(word4, word4, 8);
+    word4 = word4 +% octet;
+    octet = src[at];
+    shl(word4, word4, 8);
+    word4 = word4 +% octet;
+    next = at +% 1;
+    shift = 32 -% held;
+    shl(word4, word4, shift);
+    cache = cache +% word4;
+    held = held +% 32;
+  }
+  clz(q, cache);
+  length = q +% 1;
+  length = length +% param;
+  guard length <= held else long;
+  shift = 64 -% length;
+  shr(folded, cache, shift);
+  folded = folded & mask;
+  shl(sign, q, param);
+  folded = folded +% sign;
+  guard folded <= 0xfffffffe;
+  sign = folded & 1;
+  sign = 0 -% sign;
+  folded = folded >> 1;
+  value = folded ^ sign;
+  owner.store(samples, i, value) ?;
+  drop(value);
+  i = i +% 1;
+  shl(cache, cache, length);
+  held = held -% length;
+  guard i < stop -> load, done;
 long:
-  shl pos next 3
-  sub pos pos held
-  call flac_rice_value src pos param value ?
-  owner.store samples i value ?
-  drop value
-  add i i 1
-  lt i stop -> restart finished
+  shl(pos, next, 3);
+  pos = pos -% held;
+  invoke flac_rice_value(src, pos, param, value) ?;
+  owner.store(samples, i, value) ?;
+  drop(value);
+  i = i +% 1;
+  guard i < stop -> restart, finished;
 tail:
-  shl pos next 3
-  sub pos pos held
+  shl(pos, next, 3);
+  pos = pos -% held;
 generic:
-  call flac_rice_value src pos param value ?
-  owner.store samples i value ?
-  drop value
-  add i i 1
-  lt i stop -> generic finished
+  invoke flac_rice_value(src, pos, param, value) ?;
+  owner.store(samples, i, value) ?;
+  drop(value);
+  i = i +% 1;
+  guard i < stop -> generic, finished;
 done:
-  shl pos next 3
-  sub pos pos held
+  shl(pos, next, 3);
+  pos = pos -% held;
 finished:
-  return ok
+  return ok;
+}
 end
 
 # The first partition omits warm-up samples. An escaped partition may use a
 # zero-bit literal, in which case it supplies zeros without consuming bits.
 private proc flac_residual in src:bytes pos:word count:word order:word samples:owner ok = err =
-  locals width:word method:word po:word parts:word mask:word uneven:word part_size:word
-  locals param_bits:word escape:word end_pos:word i:word param:word literal:word value:word
-  set width 2
-  call bits_read src pos width method ?
-  le method 1 ?
-  add param_bits 4 method
-  shl escape 1 param_bits
-  sub escape escape 1
-  set width 4
-  call bits_read src pos width po ?
-  shl parts 1 po
-  sub mask parts 1
-  and uneven count mask
-  eq uneven 0 ?
-  shr part_size count po
+surface frame {
+  let width:word, method:word, po:word, parts:word, mask:word, uneven:word, part_size:word;
+  let param_bits:word, escape:word, end_pos:word, i:word, param:word, literal:word, value:word;
+  width = 2;
+  invoke bits_read(src, pos, width, method) ?;
+  guard method <= 1;
+  param_bits = 4 +% method;
+  shl(escape, 1, param_bits);
+  escape = escape -% 1;
+  width = 4;
+  invoke bits_read(src, pos, width, po) ?;
+  shl(parts, 1, po);
+  mask = parts -% 1;
+  uneven = count & mask;
+  guard uneven == 0;
+  shr(part_size, count, po);
   # FFmpeg also writes an empty first partition when its size equals the
   # predictor order. Its parameter (and literal width if escaped) is present.
-  le order part_size ?
-  set i order
-  set end_pos part_size
+  guard order <= part_size;
+  i = order;
+  end_pos = part_size;
 partition:
-  call bits_read src pos param_bits param ?
-  eq param escape -> escaped rice
-escaped:
-  set width 5
-  call bits_read src pos width literal ?
-  eq i end_pos -> raw_done raw
-raw:
-  call bits_signed src pos literal value ?
-  owner.store samples i value ?
-  drop value
-  add i i 1
-  lt i end_pos -> raw raw_done
-raw_done:
-  drop literal
-  jump next
-rice:
-  eq i end_pos -> next rice_values
+  invoke bits_read(src, pos, param_bits, param) ?;
+  if param == escape {
+    width = 5;
+    invoke bits_read(src, pos, width, literal) ?;
+    guard i == end_pos -> raw_done, raw;
+  raw:
+    invoke bits_signed(src, pos, literal, value) ?;
+    owner.store(samples, i, value) ?;
+    drop(value);
+    i = i +% 1;
+    guard i < end_pos -> raw, raw_done;
+  raw_done:
+    drop(literal);
+    goto next;
+  }
+  guard i == end_pos -> next, rice_values;
 rice_values:
-  call flac_rice_partition src pos param i end_pos samples ?
-  set i end_pos
+  invoke flac_rice_partition(src, pos, param, i, end_pos, samples) ?;
+  i = end_pos;
 next:
-  drop param
-  eq end_pos count -> done another
-another:
-  add end_pos end_pos part_size
-  jump partition
-done:
-  return ok
+  drop(param);
+  if end_pos != count {
+    end_pos = end_pos +% part_size;
+    goto partition;
+  }
+  return ok;
+}
 end
 
 # Fixed predictions integrate successive differences. The order selects how
 # many running differences must be added before the next sample is known.
 private proc flac_fixed in samples:owner count:word order:word bias:word span_size:word ok = err =
-  locals i:word j:word last:word d1:word d2:word d3:word b:word c:word d:word old1:word old2:word
-  locals value:word shifted:word
-  set i order
-  set last 0
-  set d1 0
-  set d2 0
-  set d3 0
-  eq order 0 -> loop history
+surface frame {
+  let i:word, j:word, last:word, d1:word, d2:word, d3:word, b:word, c:word, d:word, old1:word, old2:word;
+  let value:word, shifted:word;
+  i = order;
+  last = 0;
+  d1 = 0;
+  d2 = 0;
+  d3 = 0;
+  guard order == 0 -> loop, history;
 history:
-  sub j order 1
-  drop last
-  owner.load last samples j ?
-  le order 1 -> loop first_diff
+  j = order -% 1;
+  drop(last);
+  owner.load(last, samples, j) ?;
+  guard order <= 1 -> loop, first_diff;
 first_diff:
-  sub j j 1
-  owner.load b samples j ?
-  sub d1 last b
-  le order 2 -> loop second_diff
+  j = j -% 1;
+  owner.load(b, samples, j) ?;
+  d1 = last -% b;
+  guard order <= 2 -> loop, second_diff;
 second_diff:
-  sub j j 1
-  owner.load c samples j ?
-  sub old1 b c
-  sub d2 d1 old1
-  le order 3 -> loop third_diff
+  j = j -% 1;
+  owner.load(c, samples, j) ?;
+  old1 = b -% c;
+  d2 = d1 -% old1;
+  guard order <= 3 -> loop, third_diff;
 third_diff:
-  sub j j 1
-  owner.load d samples j ?
-  sub old2 c d
-  sub old2 old1 old2
-  sub d3 d2 old2
+  j = j -% 1;
+  owner.load(d, samples, j) ?;
+  old2 = c -% d;
+  old2 = old1 -% old2;
+  d3 = d2 -% old2;
 loop:
-  lt i count -> read done
-read:
-  owner.load value samples i ?
-  eq order 4 -> third check_second
-third:
-  add d3 d3 value
-  set value d3
-check_second:
-  le 3 order -> second check_first
-second:
-  add d2 d2 value
-  set value d2
-check_first:
-  le 2 order -> first check_last
-first:
-  add d1 d1 value
-  set value d1
-check_last:
-  eq order 0 -> store integrate
-integrate:
-  add value last value
-store:
-  add shifted value bias
-  lt shifted span_size ?
-  owner.store samples i value ?
-  set last value
-  drop value
-  add i i 1
-  jump loop
-done:
-  return ok
+  if i < count {
+    owner.load(value, samples, i) ?;
+    if order == 4 {
+      d3 = d3 +% value;
+      value = d3;
+    }
+    if 3 <= order {
+      d2 = d2 +% value;
+      value = d2;
+    }
+    if 2 <= order {
+      d1 = d1 +% value;
+      value = d1;
+    }
+    guard order == 0 -> store, integrate;
+  integrate:
+    value = last +% value;
+  store:
+    shifted = value +% bias;
+    guard shifted < span_size;
+    owner.store(samples, i, value) ?;
+    last = value;
+    drop(value);
+    i = i +% 1;
+    goto loop;
+  }
+  return ok;
+}
 end
 
 # A 32-bit stereo stream can have a 33-bit side plane. Even at 32 taps
 # with 15-bit signed coefficients the dot product fits in a signed word.
 private proc flac_lpc_order1 in samples:owner coeffs:owner count:word order:word shift:word bias:word span_size:word ok = err =
-  locals i:word sum:word residual:word at:word shifted:word
-  locals c0:word w0:word
-  sub at order 1
-  owner.load c0 coeffs 0 ?
-  owner.load w0 samples at ?
-  set i order
-loop:
-  lt i count -> dot done
-dot:
-  mul sum c0 w0
-  sar sum sum shift 64
-  owner.load residual samples i ?
-  add sum sum residual
-  drop residual
-  add shifted sum bias
-  lt shifted span_size ?
-  owner.store samples i sum ?
-  set w0 sum
-  add i i 1
-  jump loop
-done:
-  return ok
+surface frame {
+  let i:word, sum:word, residual:word, at:word, shifted:word;
+  let c0:word, w0:word;
+  at = order -% 1;
+  owner.load(c0, coeffs, 0) ?;
+  owner.load(w0, samples, at) ?;
+  i = order;
+  while i < count {
+    sum = c0 *% w0;
+    sar(sum, sum, shift, 64);
+    owner.load(residual, samples, i) ?;
+    sum = sum +% residual;
+    drop(residual);
+    shifted = sum +% bias;
+    guard shifted < span_size;
+    owner.store(samples, i, sum) ?;
+    w0 = sum;
+    i = i +% 1;
+  }
+  return ok;
+}
 end
 
 # Coefficients beyond the prediction order contribute zero. Initialize each
 # short history from the signed warm-up samples before processing residuals.
 private proc flac_lpc_tap in samples:owner coeffs:owner order:word tap:word coeff?:word history?:word ok = coeff history err =
-  locals prev:word
-  lt tap order -> known unused
-known:
-  sub prev order tap
-  sub prev prev 1
-  owner.load coeff coeffs tap ?
-  owner.load history samples prev else clean
-  return ok
-clean:
-  drop coeff
-invalid:
-  return err
-unused:
-  set coeff 0
-  set history 0
-  return ok
+surface frame {
+  let prev:word;
+  if tap < order {
+    prev = order -% tap;
+    prev = prev -% 1;
+    owner.load(coeff, coeffs, tap) ?;
+    owner.load(history, samples, prev) else clean;
+    return ok;
+  clean:
+    drop(coeff);
+  invalid:
+    return err;
+  }
+  coeff = 0;
+  history = 0;
+  return ok;
+}
 end
 
 private proc flac_lpc_short in samples:owner coeffs:owner count:word order:word shift:word bias:word span_size:word ok = err =
-  locals i:word sum:word product:word residual:word at:word shifted:word
-  locals c0:word w0:word c1:word w1:word c2:word w2:word c3:word w3:word c4:word w4:word c5:word w5:word c6:word w6:word c7:word w7:word
-  set at 0
-  call flac_lpc_tap samples coeffs order at c0 w0 ?
-  set at 1
-  call flac_lpc_tap samples coeffs order at c1 w1 ?
-  set at 2
-  call flac_lpc_tap samples coeffs order at c2 w2 ?
-  set at 3
-  call flac_lpc_tap samples coeffs order at c3 w3 ?
-  set at 4
-  call flac_lpc_tap samples coeffs order at c4 w4 ?
-  set at 5
-  call flac_lpc_tap samples coeffs order at c5 w5 ?
-  set at 6
-  call flac_lpc_tap samples coeffs order at c6 w6 ?
-  set at 7
-  call flac_lpc_tap samples coeffs order at c7 w7 ?
-  set i order
-loop:
-  lt i count -> dot done
-dot:
-  mul sum c0 w0
-  mul product c1 w1
-  add sum sum product
-  mul product c2 w2
-  add sum sum product
-  mul product c3 w3
-  add sum sum product
-  mul product c4 w4
-  add sum sum product
-  mul product c5 w5
-  add sum sum product
-  mul product c6 w6
-  add sum sum product
-  mul product c7 w7
-  add sum sum product
-  sar sum sum shift 64
-  owner.load residual samples i ?
-  add sum sum residual
-  drop residual
-  add shifted sum bias
-  lt shifted span_size ?
-  owner.store samples i sum ?
-  set w7 w6
-  set w6 w5
-  set w5 w4
-  set w4 w3
-  set w3 w2
-  set w2 w1
-  set w1 w0
-  set w0 sum
-  add i i 1
-  jump loop
-done:
-  return ok
+surface frame {
+  let i:word, sum:word, product:word, residual:word, at:word, shifted:word;
+  let c0:word, w0:word, c1:word, w1:word, c2:word, w2:word, c3:word, w3:word, c4:word, w4:word, c5:word, w5:word, c6:word, w6:word, c7:word, w7:word;
+  at = 0;
+  invoke flac_lpc_tap(samples, coeffs, order, at, c0, w0) ?;
+  at = 1;
+  invoke flac_lpc_tap(samples, coeffs, order, at, c1, w1) ?;
+  at = 2;
+  invoke flac_lpc_tap(samples, coeffs, order, at, c2, w2) ?;
+  at = 3;
+  invoke flac_lpc_tap(samples, coeffs, order, at, c3, w3) ?;
+  at = 4;
+  invoke flac_lpc_tap(samples, coeffs, order, at, c4, w4) ?;
+  at = 5;
+  invoke flac_lpc_tap(samples, coeffs, order, at, c5, w5) ?;
+  at = 6;
+  invoke flac_lpc_tap(samples, coeffs, order, at, c6, w6) ?;
+  at = 7;
+  invoke flac_lpc_tap(samples, coeffs, order, at, c7, w7) ?;
+  i = order;
+  while i < count {
+    sum = c0 *% w0;
+    product = c1 *% w1;
+    sum = sum +% product;
+    product = c2 *% w2;
+    sum = sum +% product;
+    product = c3 *% w3;
+    sum = sum +% product;
+    product = c4 *% w4;
+    sum = sum +% product;
+    product = c5 *% w5;
+    sum = sum +% product;
+    product = c6 *% w6;
+    sum = sum +% product;
+    product = c7 *% w7;
+    sum = sum +% product;
+    sar(sum, sum, shift, 64);
+    owner.load(residual, samples, i) ?;
+    sum = sum +% residual;
+    drop(residual);
+    shifted = sum +% bias;
+    guard shifted < span_size;
+    owner.store(samples, i, sum) ?;
+    w7 = w6;
+    w6 = w5;
+    w5 = w4;
+    w4 = w3;
+    w3 = w2;
+    w2 = w1;
+    w1 = w0;
+    w0 = sum;
+    i = i +% 1;
+  }
+  return ok;
+}
 end
 
 private proc flac_lpc_predict in samples:owner coeffs:owner count:word order:word shift:word bias:word span_size:word ok = err =
-  locals i:word j:word prev:word sum:word coeff:word past:word product:word residual:word shifted:word
-  eq order 1 -> one choose_eight
-one:
-  call flac_lpc_order1 samples coeffs count order shift bias span_size -> done invalid
-choose_eight:
-  le order 8 -> eight general
-eight:
-  call flac_lpc_short samples coeffs count order shift bias span_size -> done invalid
-general:
-  set i order
+surface frame {
+  let i:word, j:word, prev:word, sum:word, coeff:word, past:word, product:word, residual:word, shifted:word;
+  if order == 1 {
+    invoke flac_lpc_order1(samples, coeffs, count, order, shift, bias, span_size) -> done, invalid;
+  }
+  if order <= 8 {
+    invoke flac_lpc_short(samples, coeffs, count, order, shift, bias, span_size) -> done, invalid;
+  }
+  i = order;
 sample:
-  lt i count -> start done
+  guard i < count -> start, done;
 start:
-  set j 0
-  set prev i
-  set sum 0
+  j = 0;
+  prev = i;
+  sum = 0;
 dot:
-  sub prev prev 1
-  owner.load coeff coeffs j ?
-  owner.load past samples prev ?
-  mul product coeff past
-  add sum sum product
-  drop coeff
-  drop past
-  add j j 1
-  lt j order -> dot finish
+  prev = prev -% 1;
+  owner.load(coeff, coeffs, j) ?;
+  owner.load(past, samples, prev) ?;
+  product = coeff *% past;
+  sum = sum +% product;
+  drop(coeff);
+  drop(past);
+  j = j +% 1;
+  guard j < order -> dot, finish;
 finish:
   # Arithmetic right shift rounds a negative sum toward minus infinity.
-  sar sum sum shift 64
-  owner.load residual samples i ?
-  add sum sum residual
-  drop residual
-  add shifted sum bias
-  lt shifted span_size ?
-  owner.store samples i sum ?
-  add i i 1
-  jump sample
+  sar(sum, sum, shift, 64);
+  owner.load(residual, samples, i) ?;
+  sum = sum +% residual;
+  drop(residual);
+  shifted = sum +% bias;
+  guard shifted < span_size;
+  owner.store(samples, i, sum) ?;
+  i = i +% 1;
+  goto sample;
 done:
-  return ok
+  return ok;
 invalid:
-  return err
+  return err;
+}
 end
 
 private proc flac_lpc in src:bytes pos:word count:word order:word samples:owner bias:word span_size:word ok = err =
-  locals field:word prec:word shift:word coeffs:owner i:word coeff:word
-  set field 4
-  call bits_read src pos field prec ?
-  lt prec 15 ?
-  add prec prec 1
-  set field 5
-  call bits_read src pos field shift ?
-  le shift 15 ?
-  owner.new coeffs order ?
-  set i 0
+surface frame {
+  let field:word, prec:word, shift:word, coeffs:owner, i:word, coeff:word;
+  field = 4;
+  invoke bits_read(src, pos, field, prec) ?;
+  guard prec < 15;
+  prec = prec +% 1;
+  field = 5;
+  invoke bits_read(src, pos, field, shift) ?;
+  guard shift <= 15;
+  owner.new(coeffs, order) ?;
+  i = 0;
 coefficients:
-  call bits_signed src pos prec coeff else release
-  owner.store coeffs i coeff else release
-  drop coeff
-  add i i 1
-  lt i order -> coefficients residual
+  invoke bits_signed(src, pos, prec, coeff) else release;
+  owner.store(coeffs, i, coeff) else release;
+  drop(coeff);
+  i = i +% 1;
+  guard i < order -> coefficients, residual;
 residual:
-  call flac_residual src pos count order samples else release
-  call flac_lpc_predict samples coeffs count order shift bias span_size else release
-  drop coeffs
-  return ok
+  invoke flac_residual(src, pos, count, order, samples) else release;
+  invoke flac_lpc_predict(samples, coeffs, count, order, shift, bias, span_size) else release;
+  drop(coeffs);
+  return ok;
 release:
-  drop coeffs
+  drop(coeffs);
 invalid:
-  return err
+  return err;
+}
 end
 
 # Decode into caller-owned scratch. A refusal preserves its owner and the
 # original cursor. The caller publishes no samples until the frame is valid.
 proc flac_subframe in src:bytes pos:word count:word bps:word samples:owner ok = err =
-  locals p:word capacity:word field:word head:word kind:word flag:word wasted:word zeroes:word bits:word
-  locals bias:word span_size:word order:word i:word value:word
-  le 1 count ?
-  le count 65535 ?
-  le 1 bps ?
-  le bps 33 ?
-  owner.len capacity samples
-  le count capacity ?
-  set p pos
-  set field 8
-  call bits_read src p field head ?
-  lt head 128 ?
-  shr kind head 1
-  and flag head 1
-  set wasted 0
-  eq flag 0 -> precision read_wasted
-read_wasted:
-  le 2 bps ?
-  sub bits bps 2
-  call bits_unary_bounded src p bits zeroes ?
-  add wasted zeroes 1
-precision:
-  sub bits bps wasted
-  shl span_size 1 bits
-  shr bias span_size 1
-  eq kind 0 -> constant check_verbatim
-constant:
-  call bits_signed src p bits value ?
-  set i 0
-repeat:
-  owner.store samples i value ?
-  add i i 1
-  lt i count -> repeat constant_done
-constant_done:
-  drop value
-  jump restore
-check_verbatim:
-  eq kind 1 -> verbatim check_fixed
-verbatim:
-  call flac_read_samples src p count bits samples ?
-  jump restore
-check_fixed:
-  lt kind 8 -> invalid predictive
-predictive:
-  le kind 12 -> fixed check_lpc
-fixed:
-  sub order kind 8
-  le order count ?
-  call flac_read_samples src p order bits samples ?
-  call flac_residual src p count order samples ?
-  call flac_fixed samples count order bias span_size ?
-  jump restore
-check_lpc:
-  le 32 kind ?
-  sub order kind 31
-  le order count ?
-  call flac_read_samples src p order bits samples ?
-  call flac_lpc src p count order samples bias span_size ?
-restore:
-  eq wasted 0 -> done place
-place:
-  set i 0
-unshift:
-  owner.load value samples i ?
-  shl value value wasted
-  owner.store samples i value ?
-  drop value
-  add i i 1
-  lt i count -> unshift done
-done:
-  set pos p
-  return ok
-invalid:
-  return err
+surface frame {
+  let p:word, capacity:word, field:word, head:word, kind:word, flag:word, wasted:word, zeroes:word, bits:word;
+  let bias:word, span_size:word, order:word, i:word, value:word;
+  guard 1 <= count;
+  guard count <= 65535;
+  guard 1 <= bps;
+  guard bps <= 33;
+  owner.len(capacity, samples);
+  guard count <= capacity;
+  p = pos;
+  field = 8;
+  invoke bits_read(src, p, field, head) ?;
+  guard head < 128;
+  kind = head >> 1;
+  flag = head & 1;
+  wasted = 0;
+  if flag != 0 {
+    guard 2 <= bps;
+    bits = bps -% 2;
+    invoke bits_unary_bounded(src, p, bits, zeroes) ?;
+    wasted = zeroes +% 1;
+  }
+  bits = bps -% wasted;
+  shl(span_size, 1, bits);
+  bias = span_size >> 1;
+  if kind == 0 {
+    invoke bits_signed(src, p, bits, value) ?;
+    i = 0;
+  repeat:
+    owner.store(samples, i, value) ?;
+    i = i +% 1;
+    guard i < count -> repeat, constant_done;
+  constant_done:
+    drop(value);
+    goto restore;
+  }
+  if kind == 1 {
+    invoke flac_read_samples(src, p, count, bits, samples) ?;
+    goto restore;
+  }
+  if !(kind < 8) {
+    if kind <= 12 {
+      order = kind -% 8;
+      guard order <= count;
+      invoke flac_read_samples(src, p, order, bits, samples) ?;
+      invoke flac_residual(src, p, count, order, samples) ?;
+      invoke flac_fixed(samples, count, order, bias, span_size) ?;
+      goto restore;
+    }
+    guard 32 <= kind;
+    order = kind -% 31;
+    guard order <= count;
+    invoke flac_read_samples(src, p, order, bits, samples) ?;
+    invoke flac_lpc(src, p, count, order, samples, bias, span_size) ?;
+  restore:
+    guard wasted == 0 -> done, place;
+  place:
+    i = 0;
+  unshift:
+    owner.load(value, samples, i) ?;
+    shl(value, value, wasted);
+    owner.store(samples, i, value) ?;
+    drop(value);
+    i = i +% 1;
+    guard i < count -> unshift, done;
+  done:
+    pos = p;
+    return ok;
+  }
+  return err;
+}
 end

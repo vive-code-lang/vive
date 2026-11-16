@@ -4,15 +4,16 @@ private map reverse_octets reverse u8 u8 word_identity
 private map reverse_rgb reverse u24le u24le word_identity
 
 proc hflip_row in src:bytes dst:mutbytes pixels:word pixel_bytes:word written?:word ok = written err =
-  locals bytes:word
-  eq pixel_bytes 1 -> planar rgb
-planar:
-  call reverse_octets src[0,pixels] dst[0,pixels] written ?
-  return ok
-rgb:
-  eq pixel_bytes 3 ?
-  le pixels 0x5555555555555555 ?
-  mul bytes pixels 3
-  call reverse_rgb src[0,bytes] dst[0,bytes] written ?
-  return ok
+surface frame {
+  let bytes:word;
+  if pixel_bytes == 1 {
+    invoke reverse_octets(src[0,pixels], dst[0,pixels], written) ?;
+    return ok;
+  }
+  guard pixel_bytes == 3;
+  guard pixels <= 0x5555555555555555;
+  bytes = pixels *% 3;
+  invoke reverse_rgb(src[0,bytes], dst[0,bytes], written) ?;
+  return ok;
+}
 end

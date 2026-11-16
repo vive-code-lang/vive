@@ -2,280 +2,268 @@
 # that word in native order. ARGB is four bytes in wire order on both hosts.
 # Indexed modes expand high-bit-first into one palette index per visible pixel.
 private proc qtrle_group in src:bytes dst:mutbytes source:word at:word visible:word bits:word big:word ok = err =
-  locals value:word byte:word index:word shift:word mask:word left:word pos:word out:word
-  eq bits 16 -> rgb555 other
-rgb555:
-  bytes.read value src source u16be ?
-  eq big 0 -> little big_endian
-little:
-  bytes.write dst at u16le value ?
-  return ok
-big_endian:
-  bytes.write dst at u16be value ?
-  return ok
-other:
-  eq bits 32 -> argb indexed
-argb:
-  bytes.read value src source u32be ?
-  bytes.write dst at u32be value ?
-  return ok
-indexed:
-  set mask 1
-  shl mask mask bits
-  sub mask mask 1
-  set left visible
-  set pos source
-  set out at
+surface frame {
+  let value:word, byte:word, index:word, shift:word, mask:word, left:word, pos:word, out:word;
+  if bits == 16 {
+    value = src.u16be[source];
+    if big == 0 {
+      dst.u16le[at] = value;
+      return ok;
+    }
+    dst.u16be[at] = value;
+    return ok;
+  }
+  if bits == 32 {
+    value = src.u32be[source];
+    dst.u32be[at] = value;
+    return ok;
+  }
+  mask = 1;
+  shl(mask, mask, bits);
+  mask = mask -% 1;
+  left = visible;
+  pos = source;
+  out = at;
 packed_byte:
-  bytes.load byte src pos ?
-  add pos pos 1
-  set shift 8
+  byte = src[pos];
+  pos = pos +% 1;
+  shift = 8;
 pixel:
-  sub shift shift bits
-  shr index byte shift
-  and index index mask
-  bytes.store dst out index ?
-  add out out 1
-  sub left left 1
-  eq left 0 -> done continued
-continued:
-  eq shift 0 -> packed_byte pixel
-done:
-  return ok
+  shift = shift -% bits;
+  shr(index, byte, shift);
+  index = index & mask;
+  dst[out] = index;
+  out = out +% 1;
+  left = left -% 1;
+  if left != 0 {
+    guard shift == 0 -> packed_byte, pixel;
+  }
+  return ok;
+}
 end
 
 # Dry and paint use the same stream parser. Unit counts for indexed pixels are
 # rounded to a whole coded group. The invisible end of the last group is
 # consumed from the packet but never stored in a frame's alignment padding.
 proc qtrle_depth_pass in src:bytes dst:mutbytes width:word height:word pitch:word flipped:word depth:word big:word paint:word out?:word ok = out err =
-  locals bits:word group:word coded:word stride:word groups:word spare:word n:word stop:word flags:word row:word end:word pos:word lines:word
-  locals seen:word col:word skip:word op:word run:word copies:word step:word remain:word source:word bytes:word x:word span:word row_at:word at:word
-  locals changed:word area:word visible:word left:word
-  lt 0 width ?
-  le width 0x7fffffff ?
-  lt 0 height ?
-  le height 0x7fffffff ?
-  le paint 1 ?
-  le big 1 ?
-  set bits depth
-  lt 32 bits -> gray layout
-gray:
-  sub bits bits 32
-  le bits 8 ?
-layout:
-  set stride 1
-  set coded 4
-  eq bits 1 -> mono maybe_two
-mono:
-  set group 16
-  set coded 2
-  jump header
-maybe_two:
-  eq bits 2 -> two maybe_four
-two:
-  set group 16
-  jump header
-maybe_four:
-  eq bits 4 -> four maybe_eight
-four:
-  set group 8
-  jump header
-maybe_eight:
-  eq bits 8 -> eight maybe_sixteen
-eight:
-  set group 4
-  jump header
-maybe_sixteen:
-  set group 1
-  eq bits 16 -> sixteen thirty_two
-sixteen:
-  set coded 2
-  set stride 2
-  jump header
-thirty_two:
-  eq bits 32 ?
-  set stride 4
+surface frame {
+  let bits:word, group:word, coded:word, stride:word, groups:word, spare:word, n:word, stop:word, flags:word, row:word, end:word, pos:word, lines:word;
+  let seen:word, col:word, skip:word, op:word, run:word, copies:word, step:word, remain:word, source:word, bytes:word, x:word, span:word, row_at:word, at:word;
+  let changed:word, area:word, visible:word, left:word;
+  guard 0 < width;
+  guard width <= 0x7fffffff;
+  guard 0 < height;
+  guard height <= 0x7fffffff;
+  guard paint <= 1;
+  guard big <= 1;
+  bits = depth;
+  if 32 < bits {
+    bits = bits -% 32;
+    guard bits <= 8;
+  }
+  stride = 1;
+  coded = 4;
+  if bits == 1 {
+    group = 16;
+    coded = 2;
+    goto header;
+  }
+  if bits == 2 {
+    group = 16;
+    goto header;
+  }
+  if bits == 4 {
+    group = 8;
+    goto header;
+  }
+  if bits == 8 {
+    group = 4;
+    goto header;
+  }
+  group = 1;
+  if bits == 16 {
+    coded = 2;
+    stride = 2;
+    goto header;
+  }
+  guard bits == 32;
+  stride = 4;
 header:
-  add groups width group
-  sub groups groups 1
-  divmod groups spare groups group ?
-  bytes.len n src
-  bytes.read flags src 0 u32be ?
-  and stop flags 0x3fffffff
-  le 4 stop ?
-  le stop n ?
-  lt stop 8 -> unchanged flags_at
+  groups = width +% group;
+  groups = groups -% 1;
+  divmod(groups, spare, groups, group) ?;
+  n = src.len;
+  flags = src.u32be[0];
+  stop = flags & 0x3fffffff;
+  guard 4 <= stop;
+  guard stop <= n;
+  guard stop < 8 -> unchanged, flags_at;
 flags_at:
-  bytes.read flags src 4 u16be ?
-  and flags flags 8
-  eq flags 0 -> whole partial
-whole:
-  set row 0
-  set end height
-  set pos 6
-  jump range
-partial:
-  le 14 stop ?
-  bytes.read row src 6 u16be ?
-  bytes.read lines src 10 u16be ?
-  add end row lines
-  le end height ?
-  set pos 14
+  flags = src.u16be[4];
+  flags = flags & 8;
+  if flags == 0 {
+    row = 0;
+    end = height;
+    pos = 6;
+    goto range;
+  }
+  guard 14 <= stop;
+  row = src.u16be[6];
+  lines = src.u16be[10];
+  end = row +% lines;
+  guard end <= height;
+  pos = 14;
 range:
-  eq row end -> unchanged prepare
+  guard row == end -> unchanged, prepare;
 prepare:
-  set changed 0
-  set seen 0
-  set col 0
-  eq paint 0 -> grammar geometry
-geometry:
-  le flipped 1 ?
-  mul bytes width stride
-  le bytes pitch ?
-  le pitch 0x80000000 ?
-  sub at height 1
-  mul at at pitch
-  add at at bytes
-  bytes.len n dst
-  le at n ?
-grammar:
-  eq bits 1 -> mono_pair line
+  changed = 0;
+  seen = 0;
+  col = 0;
+  if paint != 0 {
+    guard flipped <= 1;
+    bytes = width *% stride;
+    guard bytes <= pitch;
+    guard pitch <= 0x80000000;
+    at = height -% 1;
+    at = at *% pitch;
+    at = at +% bytes;
+    n = dst.len;
+    guard at <= n;
+  }
+  guard bits == 1 -> mono_pair, line;
 line:
-  eq row end -> finish first_skip
+  guard row == end -> finish, first_skip;
 first_skip:
-  lt pos stop ?
-  bytes.load skip src pos ?
-  add pos pos 1
-  eq skip 0 -> terminator begin_line
-terminator:
-  eq pos stop ?
-  jump finish
-begin_line:
-  sub col skip 1
-  le col groups ?
+  guard pos < stop;
+  skip = src[pos];
+  pos = pos +% 1;
+  if skip == 0 {
+    guard pos == stop;
+    goto finish;
+  }
+  col = skip -% 1;
+  guard col <= groups;
 command:
-  lt pos stop ?
-  bytes.load op src pos ?
-  add pos pos 1
-  eq op 255 -> end_line escape
-end_line:
-  add row row 1
-  jump line
-escape:
-  eq op 0 -> extra_skip length
+  guard pos < stop;
+  op = src[pos];
+  pos = pos +% 1;
+  if op == 255 {
+    row = row +% 1;
+    goto line;
+  }
+  guard op == 0 -> extra_skip, length;
 extra_skip:
-  lt pos stop ?
-  bytes.load skip src pos ?
-  add pos pos 1
-  lt 0 skip ?
-  sub skip skip 1
-  add col col skip
-  le col groups ?
-  jump command
+  guard pos < stop;
+  skip = src[pos];
+  pos = pos +% 1;
+  guard 0 < skip;
+  skip = skip -% 1;
+  col = col +% skip;
+  guard col <= groups;
+  goto command;
 
 # One-bit QTRLE has no line-level initial skip or EOL opcode. Every pair
 # carries a skip: bit 7 starts a new row, and the remaining bits skip groups
 # of 16 pixels. Opcode -1 moves only, and zero terminates the picture.
 mono_pair:
-  sub remain stop pos
-  le 2 remain ?
-  bytes.load skip src pos ?
-  add pos pos 1
-  bytes.load op src pos ?
-  add pos pos 1
-  eq op 0 -> finish mono_position
+  remain = stop -% pos;
+  guard 2 <= remain;
+  skip = src[pos];
+  pos = pos +% 1;
+  op = src[pos];
+  pos = pos +% 1;
+  guard op == 0 -> finish, mono_position;
 mono_position:
-  lt skip 128 -> mono_relative mono_new
-mono_new:
-  eq seen 0 -> mono_first mono_next
-mono_next:
-  add row row 1
-  eq row end -> mono_end mono_first
-mono_end:
-  eq op 255 ?
-  eq skip 128 ?
-  jump finish
-mono_first:
-  set seen 1
-  and col skip 0x7f
-  jump mono_skip
-mono_relative:
-  eq seen 1 ?
-  add col col skip
+  if !(skip < 128) {
+    guard seen == 0 -> mono_first, mono_next;
+  mono_next:
+    row = row +% 1;
+    guard row == end -> mono_end, mono_first;
+  mono_end:
+    guard op == 255;
+    guard skip == 128;
+    goto finish;
+  mono_first:
+    seen = 1;
+    col = skip & 0x7f;
+    goto mono_skip;
+  }
+  guard seen == 1;
+  col = col +% skip;
 mono_skip:
-  le col groups ?
-  eq op 255 -> mono_pair length
+  guard col <= groups;
+  guard op == 255 -> mono_pair, length;
 
 length:
-  lt op 128 -> literal repeat
-literal:
-  set run op
-  set copies run
-  set step coded
-  jump bounds
-repeat:
-  sub run 256 op
-  set copies 1
-  set step 0
+  if op < 128 {
+    run = op;
+    copies = run;
+    step = coded;
+    goto bounds;
+  }
+  run = 256 -% op;
+  copies = 1;
+  step = 0;
 bounds:
-  sub remain groups col
-  le run remain ?
-  mul bytes copies coded
-  sub remain stop pos
-  le bytes remain ?
-  set source pos
-  add pos pos bytes
-  mul x col group
-  sub remain width x
-  mul span run group
-  select.le span span remain span remain
-  add changed changed span
-  eq paint 0 -> advance loc
+  remain = groups -% col;
+  guard run <= remain;
+  bytes = copies *% coded;
+  remain = stop -% pos;
+  guard bytes <= remain;
+  source = pos;
+  pos = pos +% bytes;
+  x = col *% group;
+  remain = width -% x;
+  span = run *% group;
+  select.le(span, span, remain, span, remain);
+  changed = changed +% span;
+  guard paint == 0 -> advance, loc;
 loc:
-  set row_at row
-  eq flipped 0 -> output bottom_up
-bottom_up:
-  sub row_at height row
-  sub row_at row_at 1
-output:
-  mul row_at row_at pitch
-  mul at x stride
-  add at at row_at
-  set left span
+  row_at = row;
+  if flipped != 0 {
+    row_at = height -% row;
+    row_at = row_at -% 1;
+  }
+  row_at = row_at *% pitch;
+  at = x *% stride;
+  at = at +% row_at;
+  left = span;
 emit:
-  select.le visible left group left group
-  call qtrle_group src dst source at visible bits big ?
-  sub left left visible
-  eq left 0 -> advance next_group
+  select.le(visible, left, group, left, group);
+  invoke qtrle_group(src, dst, source, at, visible, bits, big) ?;
+  left = left -% visible;
+  guard left == 0 -> advance, next_group;
 next_group:
-  add source source step
-  mul bytes visible stride
-  add at at bytes
-  jump emit
+  source = source +% step;
+  bytes = visible *% stride;
+  at = at +% bytes;
+  goto emit;
 advance:
-  add col col run
-  eq bits 1 -> mono_pair command
+  col = col +% run;
+  guard bits == 1 -> mono_pair, command;
 finish:
-  eq changed 0 -> unchanged classify
+  guard changed == 0 -> unchanged, classify;
 classify:
-  mul area width height
-  select.eq out changed area 2 1
-  return ok
+  area = width *% height;
+  select.eq(out, changed, area, 2, 1);
+  return ok;
 unchanged:
-  set out 0
-  return ok
+  out = 0;
+  return ok;
+}
 end
 
 proc qtrle_depth in src:bytes dst:mutbytes width:word height:word pitch:word flipped:word depth:word big:word out?:word ok = out err =
-  locals paint:word kind:word
-  set paint 0
-  call qtrle_depth_pass src dst width height pitch flipped depth big paint kind ?
-  eq kind 0 -> unchanged apply
-apply:
-  set paint 1
-  call qtrle_depth_pass src dst width height pitch flipped depth big paint out ?
-  return ok
-unchanged:
-  set out 0
-  return ok
+surface frame {
+  let paint:word, kind:word;
+  paint = 0;
+  invoke qtrle_depth_pass(src, dst, width, height, pitch, flipped, depth, big, paint, kind) ?;
+  if kind != 0 {
+    paint = 1;
+    invoke qtrle_depth_pass(src, dst, width, height, pitch, flipped, depth, big, paint, out) ?;
+    return ok;
+  }
+  out = 0;
+  return ok;
+}
 end

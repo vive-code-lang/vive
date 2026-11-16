@@ -4,40 +4,48 @@ import ../../../../core/std/ascii_prefix.vive
 
 # A format name must match exactly. A URL only needs its four-byte scheme.
 proc play_start_match in text:bytes url:word live?:word ok = live err =
-  locals n:word hit:word
-  set hit 0
-  eq url 0 -> format scheme
-format: bytes.len n text
-  eq n 3 -> three four
-three: call ascii_prefix text 0 "rtp" 0 hit ?
-  eq hit 1 -> done other_three
-other_three: call ascii_prefix text 0 "sdp" 0 hit ?
-  jump done
-four: eq n 4 -> four_name done
-four_name: call ascii_prefix text 0 "rtsp" 0 hit ?
-  jump done
-scheme: call ascii_prefix text 0 "rtp:" 0 hit ?
-  eq hit 1 -> done other_scheme
-other_scheme: call ascii_prefix text 0 "udp:" 0 hit ?
-done: set live hit
-  return ok
+surface frame {
+  let n:word, hit:word;
+  hit = 0;
+  if url == 0 {
+    n = text.len;
+    if n == 3 {
+      invoke ascii_prefix(text, 0, "rtp", 0, hit) ?;
+      guard hit == 1 -> done, other_three;
+    other_three:
+      invoke ascii_prefix(text, 0, "sdp", 0, hit) ?;
+      goto done;
+    }
+    guard n == 4 -> four_name, done;
+  four_name:
+    invoke ascii_prefix(text, 0, "rtsp", 0, hit) ?;
+    goto done;
+  }
+  invoke ascii_prefix(text, 0, "rtp:", 0, hit) ?;
+  guard hit == 1 -> done, other_scheme;
+other_scheme:
+  invoke ascii_prefix(text, 0, "udp:", 0, hit) ?;
+done:
+  live = hit;
+  return ok;
+}
 end
 
 proc play_start_target in requested:word origin:word seek?:word target?:word ok = seek target err =
-  eq requested 0x8000000000000000 -> disabled enabled
-disabled:
-  set seek 0
-  set target 0
-  return ok
-enabled:
-  set seek 1
-  eq origin 0x8000000000000000 -> absolute relative
-absolute:
-  set target requested
-  return ok
-relative:
-  add target requested origin
-  return ok
+surface frame {
+  if requested == 0x8000000000000000 {
+    seek = 0;
+    target = 0;
+    return ok;
+  }
+  seek = 1;
+  if origin == 0x8000000000000000 {
+    target = requested;
+    return ok;
+  }
+  target = requested +% origin;
+  return ok;
+}
 end
 
 proc play_start_buffer in setting:word live:word result?:word ok = result err =
@@ -64,44 +72,48 @@ private foreign trusted nounwind proc show_status c vive_ffplay_start_status in 
 private foreign trusted nounwind proc dump_format c vive_ffplay_start_dump in frame:word ok = err =
 
 private proc install in owner:PendingTitle ok - err -
-  locals address?:word
-  unpack owner address
-  call publish_title address -> done done
+surface frame {
+  let address:word;
+  unpack(owner, address);
+  invoke publish_title(address) -> done, done;
 done:
-  return ok
+  return ok;
+}
 end
 
 proc play_read_presentation in frame:word ok = err =
-  locals address?:word owner?:PendingTitle value?:word live:word
-  call have_title frame -> seek lookup
+surface frame {
+  let address:word, owner:PendingTitle, value:word, live:word;
+  invoke have_title(frame) -> seek, lookup;
 lookup:
-  call find_title frame -> format seek
+  invoke find_title(frame) -> format, seek;
 format:
-  call format_title frame address -> own seek
+  invoke format_title(frame, address) -> own, seek;
 own:
-  pack owner address
-  call install owner -> seek seek
+  pack(owner, address);
+  invoke install(owner) -> seek, seek;
 seek:
-  call seek_target frame value -> apply classify
+  invoke seek_target(frame, value) -> apply, classify;
 apply:
-  call seek_input frame value -> classify failed
+  invoke seek_input(frame, value) -> classify, failed;
 failed:
-  call warn frame value -> classify classify
+  invoke warn(frame, value) -> classify, classify;
 classify:
-  call named_live frame -> realtime url
+  invoke named_live(frame) -> realtime, url;
 url:
-  call url_live frame -> realtime local
+  invoke url_live(frame) -> realtime, local;
 realtime:
-  set live 1
-  jump publish
+  live = 1;
+  goto publish;
 local:
-  set live 0
+  live = 0;
 publish:
-  call set_realtime frame live -> status status
+  invoke set_realtime(frame, live) -> status, status;
 status:
-  call show_status frame -> dump done
+  invoke show_status(frame) -> dump, done;
 dump:
-  call dump_format frame -> done done
+  invoke dump_format(frame) -> done, done;
 done:
-  return ok
+  return ok;
+}
 end

@@ -3,23 +3,31 @@
 # OptionDef names match whole keys or the part preceding the first stream
 # specifier. A leading slash reads the value from a file when options are applied.
 proc ff_cli_key in key:bytes start?:word length?:word ok = start length err =
-  locals size:word pos:word byte:word from:word
-  bytes.len size key
-  set from 0
-  eq size 0 -> scan first
+surface frame {
+  let size:word, pos:word, byte:word, from:word;
+  size = key.len;
+  from = 0;
+  guard size == 0 -> scan, first;
 first:
-  bytes.load byte key 0 ?
-  eq byte 47 -> slash scan
-slash: set from 1
-scan: set pos from
-next: eq pos size -> done read
-read: bytes.load byte key pos ?
-  eq byte 58 -> done advance
-advance: add pos pos 1
-  jump next
-done: set start from
-  sub length pos from
-  return ok
+  byte = key[0];
+  guard byte == 47 -> slash, scan;
+slash:
+  from = 1;
+scan:
+  pos = from;
+next:
+  guard pos == size -> done, read;
+read:
+  byte = key[pos];
+  guard byte == 58 -> done, advance;
+advance:
+  pos = pos +% 1;
+  goto next;
+done:
+  start = from;
+  length = pos -% from;
+  return ok;
+}
 end
 
 # The caller owns argv and its option registry. A lookup caches one OptionDef
@@ -35,97 +43,106 @@ private foreign trusted nounwind proc diagnostic c ffcli_error in host:word i:wo
 # Roles: unknown, named group, flag, required argument, optional exit argument.
 # add_option's value selects the next argv entry (2), true (1) or false (0).
 private proc split_token in host:word argc:word i:word escaped:word out?:word literal?:word status?:word ok = out literal err = status
-  locals next:word a?:word b?:word c?:word role?:word flag:word matched?:word neg?:word
-  call read_token host i a b c else invalid
-  add next i 1
-  eq a 45 -> dash output
+surface frame {
+  let next:word, a:word, b:word, c:word, role:word, flag:word, matched:word, neg:word;
+  invoke read_token(host, i, a, b, c) else invalid;
+  next = i +% 1;
+  guard a == 45 -> dash, output;
 dash:
-  eq b 45 -> double ordinary
+  guard b == 45 -> double, ordinary;
 double:
-  eq c 0 -> marker ordinary
+  guard c == 0 -> marker, ordinary;
 marker:
-  set literal 1
-  set out next
-  return ok
+  literal = 1;
+  out = next;
+  return ok;
 ordinary:
-  eq escaped 1 -> output single
+  guard escaped == 1 -> output, single;
 single:
-  eq b 0 -> output option
+  guard b == 0 -> output, option;
 output:
-  set flag 0
-  call close_group host i flag status else failed
-  jump one
+  flag = 0;
+  invoke close_group(host, i, flag, status) else failed;
+  goto one;
 option:
-  call lookup host i role else invalid
-  eq role 0 -> fallback named
-named:
-  eq role 1 -> group_arg flag_option
-group_arg:
-  lt next argc -> group missing
-group:
-  set flag 1
-  call close_group host next flag status else failed
-  jump two
-flag_option:
-  eq role 2 -> enable required
-enable:
-  set flag 1
-  call add_option host i flag status else failed
-  jump one
-required:
-  eq role 3 -> need_arg arg
-need_arg:
-  lt next argc -> arg missing
-arg:
-  set flag 2
-  call add_option host i flag status else failed
-  jump two
-fallback:
-  lt next argc -> av negative
+  invoke lookup(host, i, role) else invalid;
+  if role != 0 {
+    if role == 1 {
+      guard next < argc -> group, missing;
+    group:
+      flag = 1;
+      invoke close_group(host, next, flag, status) else failed;
+      goto two;
+    }
+    if role == 2 {
+      flag = 1;
+      invoke add_option(host, i, flag, status) else failed;
+      goto one;
+    }
+    guard role == 3 -> need_arg, arg;
+  need_arg:
+    guard next < argc -> arg, missing;
+  arg:
+    flag = 2;
+    invoke add_option(host, i, flag, status) else failed;
+    goto two;
+  }
+  guard next < argc -> av, negative;
 av:
-  call av_option host i matched status else failed
-  eq matched 1 -> two negative
+  invoke av_option(host, i, matched, status) else failed;
+  guard matched == 1 -> two, negative;
 negative:
-  eq b 110 -> maybe_no unknown
+  guard b == 110 -> maybe_no, unknown;
 maybe_no:
-  eq c 111 -> negated unknown
+  guard c == 111 -> negated, unknown;
 negated:
-  call lookup_negative host i neg else invalid
-  eq neg 0 -> unknown disable
+  invoke lookup_negative(host, i, neg) else invalid;
+  guard neg == 0 -> unknown, disable;
 disable:
-  set flag 0
-  call add_option host i flag status else failed
-  jump one
-missing: set flag 1
-  jump report
-unknown: set flag 0
-report: call diagnostic host i flag status else invalid
-failed: return err
-invalid: set status 22
-  return err
-two: add next next 1
-one: set out next
-  set literal 0
-  return ok
+  flag = 0;
+  invoke add_option(host, i, flag, status) else failed;
+  goto one;
+missing:
+  flag = 1;
+  goto report;
+unknown:
+  flag = 0;
+report:
+  invoke diagnostic(host, i, flag, status) else invalid;
+failed:
+  return err;
+invalid:
+  status = 22;
+  return err;
+two:
+  next = next +% 1;
+one:
+  out = next;
+  literal = 0;
+  return ok;
+}
 end
 
 proc ff_cli_split in host:word argc:word status?:word ok = status err =
-  locals i:word escaped:word out?:word literal?:word why?:word
-  set i 1
-  set escaped 0
+surface frame {
+  let i:word, escaped:word, out:word, literal:word, why:word;
+  i = 1;
+  escaped = 0;
 token:
-  lt i argc -> read done
-read:
-  call split_token host argc i escaped out literal why else failed
-  set i out
-  set escaped literal
-  drop out
-  drop literal
-  jump token
-failed: set status why
-  return ok
-done: set status 0
-  return ok
+  if i < argc {
+    invoke split_token(host, argc, i, escaped, out, literal, why) else failed;
+    i = out;
+    escaped = literal;
+    drop(out);
+    drop(literal);
+    goto token;
+  failed:
+    status = why;
+    return ok;
+  }
+  status = 0;
+  return ok;
+}
 end
 
 # Apply each group in argument order. The option registry provides its flags
@@ -135,30 +152,31 @@ private foreign trusted nounwind proc write_option c ffcli_write in host:word i:
 private foreign trusted nounwind proc wrong_group c ffcli_wrong_group in host:word i:word why?:word ok = why err =
 
 proc ff_cli_apply in host:word count:word group:word status?:word ok = status err =
-  locals i:word flags?:word shared:word why?:word
-  set i 0
+surface frame {
+  let i:word, flags:word, shared:word, why:word;
+  i = 0;
 next:
-  eq i count -> done entry
-entry:
-  eq group 0 -> write scope
-scope:
-  call option_flags host i flags ?
-  and shared group flags
-  drop flags
-  eq shared 0 -> refuse write
-write:
-  call write_option host i why else failed
-  add i i 1
-  jump next
-refuse:
-  call wrong_group host i status ?
-  return ok
-failed:
-  set status why
-  return ok
-done:
-  set status 0
-  return ok
+  if i != count {
+    guard group == 0 -> write, scope;
+  scope:
+    invoke option_flags(host, i, flags) ?;
+    shared = group & flags;
+    drop(flags);
+    guard shared == 0 -> refuse, write;
+  write:
+    invoke write_option(host, i, why) else failed;
+    i = i +% 1;
+    goto next;
+  refuse:
+    invoke wrong_group(host, i, status) ?;
+    return ok;
+  failed:
+    status = why;
+    return ok;
+  }
+  status = 0;
+  return ok;
+}
 end
 
 # ffprobe and ffplay share a flat argv list. Their -- is permanent.
@@ -167,42 +185,43 @@ private foreign trusted nounwind proc flat_option c ffcli_flat_option in host:wo
 private foreign trusted nounwind proc flat_operand c ffcli_flat_operand in host:word i:word why?:word ok = err = why
 
 proc ff_cli_flat in host:word argc:word status?:word ok = status err =
-  locals i:word literal:word a?:word b?:word c?:word used?:word why?:word
-  set i 1
-  set literal 0
+surface frame {
+  let i:word, literal:word, a:word, b:word, c:word, used:word, why:word;
+  i = 1;
+  literal = 0;
 next:
-  lt i argc -> scan finished
-scan:
-  call flat_head host i a b c ?
-  eq literal 1 -> operand classify
-classify:
-  eq a 45 -> dash operand
-dash:
-  eq b 0 -> operand double
-double:
-  eq b 45 -> marker option
-marker:
-  eq c 0 -> end_options option
-end_options:
-  set literal 1
-  jump advance
-option:
-  call flat_option host i used why else failed
-  add i i used
-  drop used
-  jump advance
-operand:
-  call flat_operand host i why else failed
-advance:
-  drop a
-  drop b
-  drop c
-  add i i 1
-  jump next
-failed:
-  set status why
-  return ok
-finished:
-  set status 0
-  return ok
+  if i < argc {
+    invoke flat_head(host, i, a, b, c) ?;
+    guard literal == 1 -> operand, classify;
+  classify:
+    guard a == 45 -> dash, operand;
+  dash:
+    guard b == 0 -> operand, double;
+  double:
+    guard b == 45 -> marker, option;
+  marker:
+    guard c == 0 -> end_options, option;
+  end_options:
+    literal = 1;
+    goto advance;
+  option:
+    invoke flat_option(host, i, used, why) else failed;
+    i = i +% used;
+    drop(used);
+    goto advance;
+  operand:
+    invoke flat_operand(host, i, why) else failed;
+  advance:
+    drop(a);
+    drop(b);
+    drop(c);
+    i = i +% 1;
+    goto next;
+  failed:
+    status = why;
+    return ok;
+  }
+  status = 0;
+  return ok;
+}
 end

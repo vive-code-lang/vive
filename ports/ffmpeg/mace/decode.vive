@@ -82,189 +82,223 @@ private table middle_step u8
 end
 
 private proc table_delta in index:word code:word middle:word value:word ok = err =
-  locals shift:word mask:word column:word row:word delta:word step:word decay:word reflect:word
-  select.eq shift middle 1 1 2
-  select.eq mask middle 1 1 3
+surface frame {
+  let shift:word, mask:word, column:word, row:word, delta:word, step:word, decay:word, reflect:word;
+  select.eq(shift, middle, 1, 1, 2);
+  select.eq(mask, middle, 1, 1, 3);
   # High codes traverse the table backwards and complement its positive value.
-  shr reflect code shift
-  sub reflect 0 reflect
-  xor column code reflect
-  and column column mask
-  and row index 0x7f0
-  shr row row 4
-  shl row row shift
-  add delta row column
-  set step code
-  eq middle 1 -> inner outer
-inner: call middle_delta delta ?
-  call middle_step step ?
-  jump update
-outer: call outer_delta delta ?
-  call outer_step step ?
-update: sar decay index 5 64
-  add index index step
-  sub index index 18
-  sub index index decay
-  sext index index 16
-  select.lt index index 0x8000000000000000 index 0
-  xor value delta reflect
-  return ok
+  shr(reflect, code, shift);
+  reflect = 0 -% reflect;
+  column = code ^ reflect;
+  column = column & mask;
+  row = index & 0x7f0;
+  row = row >> 4;
+  shl(row, row, shift);
+  delta = row +% column;
+  step = code;
+  if middle == 1 {
+    invoke middle_delta(delta) ?;
+    invoke middle_step(step) ?;
+    goto update;
+  }
+  invoke outer_delta(delta) ?;
+  invoke outer_step(step) ?;
+update:
+  sar(decay, index, 5, 64);
+  index = index +% step;
+  index = index -% 18;
+  index = index -% decay;
+  sext(index, index, 16);
+  select.lt(index, index, 0x8000000000000000, index, 0);
+  value = delta ^ reflect;
+  return ok;
+}
 end
 
 # MACE clamps below -32768 to -32767. Exactly -32768 remains representable.
 private proc mace_clip in value:word ok = err =
-  locals biased:word
-  xor biased value 0x8000000000000000
-  le 0x7fffffffffff8000 biased else low
-  le biased 0x8000000000007fff else high
-  return ok
-low: set value 0xffffffffffff8001
-  return ok
-high: set value 32767
-  return ok
+surface frame {
+  let biased:word;
+  biased = value ^ 0x8000000000000000;
+  guard 0x7fffffffffff8000 <= biased else low;
+  guard biased <= 0x8000000000007fff else high;
+  return ok;
+low:
+  value = 0xffffffffffff8001;
+  return ok;
+high:
+  value = 32767;
+  return ok;
+}
 end
 
 # QuickTime expands one signed high byte by duplicating it into both bytes.
 private proc emit_sample in dst:mutbytes pos:word sample:word ok = err =
-  locals hi:word
-  and sample sample 0xff00
-  shr hi sample 8
-  or sample sample hi
-  call write_le16 dst pos sample ?
-  add pos pos 2
-  return ok
+surface frame {
+  let hi:word;
+  sample = sample & 0xff00;
+  hi = sample >> 8;
+  sample = sample | hi;
+  invoke write_le16(dst, pos, sample) ?;
+  pos = pos +% 2;
+  return ok;
+}
 end
 
 private proc chomp3 in dst:mutbytes pos:word level:word current:word ok = err =
-  locals decay:word
-  add current current level
-  call mace_clip current ?
-  sar decay current 3 64
-  sub level current decay
-  call emit_sample dst pos current ?
-  return ok
+surface frame {
+  let decay:word;
+  current = current +% level;
+  invoke mace_clip(current) ?;
+  sar(decay, current, 3, 64);
+  level = current -% decay;
+  invoke emit_sample(dst, pos, current) ?;
+  return ok;
+}
 end
 
 private proc chomp6 in dst:mutbytes pos:word level:word factor:word older:word previous:word current:word ok = err =
-  locals sign:word delta:word first:word second:word
-  xor sign previous current
-  shr sign sign 63
-  eq sign 0 -> grow decline
-grow: add factor factor 506
-  jump clip
-decline: sub factor factor 314
-clip: call mace_clip factor ?
-  add current current level
-  call mace_clip current ?
-  mul level current factor
-  sar level level 15 64
-  sext level level 16
-  sar current current 1 64
-  sub delta older current
-  sar delta delta 2 64
-  add first previous older
-  sub first first delta
-  call emit_sample dst pos first ?
-  add second previous current
-  add second second delta
-  call emit_sample dst pos second ?
-  set older previous
-  set previous current
-  return ok
+surface frame {
+  let sign:word, delta:word, first:word, second:word;
+  sign = previous ^ current;
+  sign = sign >> 63;
+  if sign == 0 {
+    factor = factor +% 506;
+    goto clip;
+  }
+  factor = factor -% 314;
+clip:
+  invoke mace_clip(factor) ?;
+  current = current +% level;
+  invoke mace_clip(current) ?;
+  level = current *% factor;
+  sar(level, level, 15, 64);
+  sext(level, level, 16);
+  sar(current, current, 1, 64);
+  delta = older -% current;
+  sar(delta, delta, 2, 64);
+  first = previous +% older;
+  first = first -% delta;
+  invoke emit_sample(dst, pos, first) ?;
+  second = previous +% current;
+  second = second +% delta;
+  invoke emit_sample(dst, pos, second) ?;
+  older = previous;
+  previous = current;
+  return ok;
+}
 end
 
 # MACE3 consumes the low three bits first; MACE6 consumes the high bits
 # first. Its middle two-bit code uses the narrower adaptation table in both.
 private proc byte3 in dst:mutbytes pos:word index:word level:word byte:word ok = err =
-  locals code:word current:word
-  set current 0
-  and code byte 7
-  call table_delta index code 0 current ?
-  call chomp3 dst pos level current ?
-  shr code byte 3
-  and code code 3
-  call table_delta index code 1 current ?
-  call chomp3 dst pos level current ?
-  shr code byte 5
-  call table_delta index code 0 current ?
-  call chomp3 dst pos level current ?
-  return ok
+surface frame {
+  let code:word, current:word;
+  current = 0;
+  code = byte & 7;
+  invoke table_delta(index, code, 0, current) ?;
+  invoke chomp3(dst, pos, level, current) ?;
+  code = byte >> 3;
+  code = code & 3;
+  invoke table_delta(index, code, 1, current) ?;
+  invoke chomp3(dst, pos, level, current) ?;
+  code = byte >> 5;
+  invoke table_delta(index, code, 0, current) ?;
+  invoke chomp3(dst, pos, level, current) ?;
+  return ok;
+}
 end
 
 private proc byte6 in dst:mutbytes pos:word index:word level:word factor:word older:word previous:word byte:word ok = err =
-  locals code:word current:word
-  set current 0
-  shr code byte 5
-  call table_delta index code 0 current ?
-  call chomp6 dst pos level factor older previous current ?
-  shr code byte 3
-  and code code 3
-  call table_delta index code 1 current ?
-  call chomp6 dst pos level factor older previous current ?
-  and code byte 7
-  call table_delta index code 0 current ?
-  call chomp6 dst pos level factor older previous current ?
-  return ok
+surface frame {
+  let code:word, current:word;
+  current = 0;
+  code = byte >> 5;
+  invoke table_delta(index, code, 0, current) ?;
+  invoke chomp6(dst, pos, level, factor, older, previous, current) ?;
+  code = byte >> 3;
+  code = code & 3;
+  invoke table_delta(index, code, 1, current) ?;
+  invoke chomp6(dst, pos, level, factor, older, previous, current) ?;
+  code = byte & 7;
+  invoke table_delta(index, code, 0, current) ?;
+  invoke chomp6(dst, pos, level, factor, older, previous, current) ?;
+  return ok;
+}
 end
 
 proc mace_channels in channels:word ok = err =
-  le 1 channels ?
-  le channels 2 ?
-  return ok
+surface frame {
+  guard 1 <= channels;
+  guard channels <= 2;
+  return ok;
+}
 end
 
 # A nonempty incomplete channel group is logged. If it contains no complete
 # group at all, the native decoder refuses the packet before allocating a frame.
 proc mace_packet in size:word channels:word mode3:word used?:word samples?:word tail?:word ok = used samples tail err =
-  locals group:word count:word rest:word consumed:word total:word
-  shl group channels mode3
-  divmod count rest size group ?
-  sub consumed size rest
-  mul total count 6
-  eq rest 0 -> full remainder
-full: set tail 0
-  jump publish
-remainder: select.eq tail consumed 0 2 1
-publish: set used consumed
-  set samples total
-  return ok
+surface frame {
+  let group:word, count:word, rest:word, consumed:word, total:word;
+  shl(group, channels, mode3);
+  divmod(count, rest, size, group) ?;
+  consumed = size -% rest;
+  total = count *% 6;
+  if rest == 0 {
+    tail = 0;
+    goto publish;
+  }
+  select.eq(tail, consumed, 0, 2, 1);
+publish:
+  used = consumed;
+  samples = total;
+  return ok;
+}
 end
 
 # The packet interleaves channels by byte groups. Each channel retains its own
 # five signed predictors across packets, and writes one AVFrame audio plane.
 proc mace_plane in src:bytes dst:mutbytes state:mutbytes channels:word channel:word mode3:word ok = err =
-  locals index:word factor:word older:word previous:word level:word
-  locals size:word base:word stride:word at:word pos:word
-  locals byte:word
-  call read_i16_order state 0 0 index ?
-  call read_i16_order state 2 0 factor ?
-  call read_i16_order state 4 0 older ?
-  call read_i16_order state 6 0 previous ?
-  call read_i16_order state 8 0 level ?
-  bytes.len size src
-  set pos 0
-  eq mode3 1 -> triple sextuple
-triple: shl base channel 1
-  shl stride channels 1
-three_group: lt base size else done
-  set at base
-three_byte: bytes.load byte src at ?
-  call byte3 dst pos index level byte ?
-  eq at base -> second next_group
-second: add at base 1
-  jump three_byte
-next_group: add base base stride
-  jump three_group
-sextuple: set base channel
-six_group: lt base size else done
-  bytes.load byte src base ?
-  call byte6 dst pos index level factor older previous byte ?
-  add base base channels
-  jump six_group
-done: call write_i16_order state 0 index 0 ?
-  call write_i16_order state 2 factor 0 ?
-  call write_i16_order state 4 older 0 ?
-  call write_i16_order state 6 previous 0 ?
-  call write_i16_order state 8 level 0 ?
-  return ok
+surface frame {
+  let index:word, factor:word, older:word, previous:word, level:word;
+  let size:word, base:word, stride:word, at:word, pos:word;
+  let byte:word;
+  invoke read_i16_order(state, 0, 0, index) ?;
+  invoke read_i16_order(state, 2, 0, factor) ?;
+  invoke read_i16_order(state, 4, 0, older) ?;
+  invoke read_i16_order(state, 6, 0, previous) ?;
+  invoke read_i16_order(state, 8, 0, level) ?;
+  size = src.len;
+  pos = 0;
+  if mode3 == 1 {
+    shl(base, channel, 1);
+    shl(stride, channels, 1);
+  three_group:
+    guard base < size else done;
+    at = base;
+  three_byte:
+    byte = src[at];
+    invoke byte3(dst, pos, index, level, byte) ?;
+    if at == base {
+      at = base +% 1;
+      goto three_byte;
+    }
+    base = base +% stride;
+    goto three_group;
+  }
+  base = channel;
+six_group:
+  guard base < size else done;
+  byte = src[base];
+  invoke byte6(dst, pos, index, level, factor, older, previous, byte) ?;
+  base = base +% channels;
+  goto six_group;
+done:
+  invoke write_i16_order(state, 0, index, 0) ?;
+  invoke write_i16_order(state, 2, factor, 0) ?;
+  invoke write_i16_order(state, 4, older, 0) ?;
+  invoke write_i16_order(state, 6, previous, 0) ?;
+  invoke write_i16_order(state, 8, level, 0) ?;
+  return ok;
+}
 end

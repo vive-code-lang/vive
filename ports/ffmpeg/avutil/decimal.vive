@@ -2,24 +2,31 @@
 
 # Write an optional sign followed by an unsigned magnitude, including zero.
 proc ff_decimal in dst:mutbytes at:word magnitude:word negative:word end?:word ok = end err =
-  locals pos:word value:word walk:word tens:word digit:word
-  set pos at
-  eq negative 0 -> count sign
-sign: bytes.write dst pos u8 45 ?
-  add pos pos 1
-count: set value magnitude
-width: add pos pos 1
-  divmod tens digit value 10 ?
-  set value tens
-  eq value 0 -> fill width
-fill: set walk pos
-  set value magnitude
-loop: divmod tens digit value 10 ?
-  sub walk walk 1
-  add digit digit 48
-  bytes.write dst walk u8 digit ?
-  set value tens
-  eq value 0 -> done loop
-done: set end pos
-  return ok
+surface frame {
+  let pos:word, value:word, walk:word, tens:word, digit:word;
+  pos = at;
+  if negative != 0 {
+    dst.u8[pos] = 45;
+    pos = pos +% 1;
+  }
+  value = magnitude;
+width:
+  pos = pos +% 1;
+  divmod(tens, digit, value, 10) ?;
+  value = tens;
+  guard value == 0 -> fill, width;
+fill:
+  walk = pos;
+  value = magnitude;
+loop:
+  divmod(tens, digit, value, 10) ?;
+  walk = walk -% 1;
+  digit = digit +% 48;
+  dst.u8[walk] = digit;
+  value = tens;
+  guard value == 0 -> done, loop;
+done:
+  end = pos;
+  return ok;
+}
 end

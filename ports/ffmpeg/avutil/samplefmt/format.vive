@@ -8,21 +8,25 @@ private table sample_formats u16
 end
 
 proc sample_info in fmt:word width?:word planar?:word alt?:word ok = width planar alt err =
-  locals entry:word
-  set entry fmt
-  call sample_formats entry ?
-  and width entry 15
-  shr planar entry 4
-  and planar planar 1
-  shr alt entry 8
-  return ok
+surface frame {
+  let entry:word;
+  entry = fmt;
+  invoke sample_formats(entry) ?;
+  width = entry & 15;
+  planar = entry >> 4;
+  planar = planar & 1;
+  alt = entry >> 8;
+  return ok;
+}
 end
 
 proc sample_alt in fmt:word requested:word result?:word ok = result err =
-  locals width?:word planar?:word alt?:word
-  call sample_info fmt width planar alt ?
-  select.eq result planar requested fmt alt
-  return ok
+surface frame {
+  let width:word, planar:word, alt:word;
+  invoke sample_info(fmt, width, planar, alt) ?;
+  select.eq(result, planar, requested, fmt, alt);
+  return ok;
+}
 end
 
 proc sample_name_offset in fmt:word offset?:word ok = offset err =
@@ -34,31 +38,33 @@ end
 
 
 proc sample_find in names:bytes input:bytes fmt?:word ok = fmt err =
-  locals n:word i:word at:word j:word left:word right:word off:word
-  bytes.len n input
-  lt n 5 ?
-  set i 0
+surface frame {
+  let n:word, i:word, at:word, j:word, left:word, right:word, off:word;
+  n = input.len;
+  guard n < 5;
+  i = 0;
 search:
-  lt i 12 ?
-  mul at i 5
-  set j 0
+  guard i < 12;
+  at = i *% 5;
+  j = 0;
 compare:
-  lt j n else at_end
-  add off at j
-  bytes.load left names off ?
-  bytes.load right input j ?
-  eq left right else next
-  add j j 1
-  jump compare
+  guard j < n else at_end;
+  off = at +% j;
+  left = names[off];
+  right = input[j];
+  guard left == right else next;
+  j = j +% 1;
+  goto compare;
 at_end:
-  add off at n
-  bytes.load left names off ?
-  eq left 0 else next
-  set fmt i
-  return ok
+  off = at +% n;
+  left = names[off];
+  guard left == 0 else next;
+  fmt = i;
+  return ok;
 next:
-  add i i 1
-  jump search
+  i = i +% 1;
+  goto search;
+}
 end
 
 private table sample_header u8
@@ -67,145 +73,150 @@ end
 
 # Native snprintf produces twelve visible bytes and a trailing zero.
 proc sample_format_text in names:bytes dst:mutbytes fmt:word written?:word ok = written err =
-  locals size:word stop:word index:word ch:word at:word off:word width?:word planar?:word alt?:word bits:word tens:word ones:word
-  bytes.len size dst
-  eq size 0 -> no_write classify
+surface frame {
+  let size:word, stop:word, index:word, ch:word, at:word, off:word, width:word, planar:word, alt:word, bits:word, tens:word, ones:word;
+  size = dst.len;
+  guard size == 0 -> no_write, classify;
 classify:
-  lt fmt 0x8000000000000000 -> info for_header
-for_header:
-  set at 0
-  set tens 0
-  set ones 0
-  jump prefix
-info:
-  call sample_info fmt width planar alt else no_write
-  mul at fmt 5
-  shl bits width 3
-  divmod tens ones bits 10 ?
-  add tens tens 48
-  eq tens 48 else numeric
-  set tens 32
+  if !(fmt < 0x8000000000000000) {
+    at = 0;
+    tens = 0;
+    ones = 0;
+    goto prefix;
+  }
+  invoke sample_info(fmt, width, planar, alt) else no_write;
+  at = fmt *% 5;
+  shl(bits, width, 3);
+  divmod(tens, ones, bits, 10) ?;
+  tens = tens +% 48;
+  guard tens == 48 else numeric;
+  tens = 32;
 numeric:
-  add ones ones 48
+  ones = ones +% 48;
 prefix:
-  sub stop size 1
-  select.lt stop stop 12 stop 12
-  set index 0
+  stop = size -% 1;
+  select.lt(stop, stop, 12, stop, 12);
+  index = 0;
 next:
-  lt index stop else terminate
-  lt fmt 0x8000000000000000 else header
-  lt index 4 -> name number
-name:
-  add off at index
-  bytes.load ch names off ?
-  eq ch 0 -> space store
-number:
-  eq index 9 -> tens_digit not_tens
-not_tens:
-  eq index 10 -> ones_digit space
-tens_digit:
-  set ch tens
-  jump store
+  guard index < stop else terminate;
+  guard fmt < 0x8000000000000000 else header;
+  if index < 4 {
+    off = at +% index;
+    ch = names[off];
+    guard ch == 0 -> space, store;
+  }
+  if index != 9 {
+    guard index == 10 -> ones_digit, space;
+  }
+  ch = tens;
+  goto store;
 ones_digit:
-  set ch ones
-  jump store
+  ch = ones;
+  goto store;
 space:
-  set ch 32
-  jump store
+  ch = 32;
+  goto store;
 header:
-  set ch index
-  call sample_header ch ?
+  ch = index;
+  invoke sample_header(ch) ?;
 store:
-  bytes.store dst index ch ?
-  add index index 1
-  jump next
+  dst[index] = ch;
+  index = index +% 1;
+  goto next;
 terminate:
-  set ch 0
-  bytes.store dst stop ch ?
-  add written stop 1
-  return ok
+  ch = 0;
+  dst[stop] = ch;
+  written = stop +% 1;
+  return ok;
 no_write:
-  set written 0
-  return ok
+  written = 0;
+  return ok;
+}
 end
 
 proc sample_layout in channels:word samples:word fmt:word align:word line?:word size?:word planes?:word ok = line size planes err =
-  locals width?:word planar?:word alt?:word n:word boundary:word mask:word overhead:word limit:word rem:word product:word source:word
-  call sample_info fmt width planar alt ?
-  lt 0 channels ?
-  le channels 2147483647 ?
-  lt 0 samples ?
-  le samples 2147483647 ?
-  le align 2147483647 ?
-  set n samples
-  set boundary align
-  eq align 0 else check
-  le n 2147483616 ?
-  add n n 31
-  and n n 0xffffffffffffffe0
-  set boundary 1
+surface frame {
+  let width:word, planar:word, alt:word, n:word, boundary:word, mask:word, overhead:word, limit:word, rem:word, product:word, source:word;
+  invoke sample_info(fmt, width, planar, alt) ?;
+  guard 0 < channels;
+  guard channels <= 2147483647;
+  guard 0 < samples;
+  guard samples <= 2147483647;
+  guard align <= 2147483647;
+  n = samples;
+  boundary = align;
+  guard align == 0 else check;
+  guard n <= 2147483616;
+  n = n +% 31;
+  n = n & 0xffffffffffffffe0;
+  boundary = 1;
 check:
-  mul overhead channels boundary
-  le overhead 2147483647 ?
-  sub limit 2147483647 overhead
-  divmod limit rem limit width ?
-  mul product channels n
-  le product limit ?
-  select.eq source planar 1 n product
-  mul source source width
-  sub mask boundary 1
-  call word_round_mask source mask line ?
-  select.eq planes planar 1 channels 1
-  mul size line planes
-  return ok
+  overhead = channels *% boundary;
+  guard overhead <= 2147483647;
+  limit = 2147483647 -% overhead;
+  divmod(limit, rem, limit, width) ?;
+  product = channels *% n;
+  guard product <= limit;
+  select.eq(source, planar, 1, n, product);
+  source = source *% width;
+  mask = boundary -% 1;
+  invoke word_round_mask(source, mask, line) ?;
+  select.eq(planes, planar, 1, channels, 1);
+  size = line *% planes;
+  return ok;
+}
 end
 
 # Table length is supplied by the native AVAudioData array's public ABI.
 proc sample_fill in slots:mutbytes base:word planes:word line:word filled?:word ok = filled err =
-  locals cap:word i:word off:word address:word step:word
-  bytes.len cap slots
-  shr cap cap 3
-  le planes cap ?
-  select.eq step base 0 0 line
-  set i 0
-  set address base
+surface frame {
+  let cap:word, i:word, off:word, address:word, step:word;
+  cap = slots.len;
+  cap = cap >> 3;
+  guard planes <= cap;
+  select.eq(step, base, 0, 0, line);
+  i = 0;
+  address = base;
 loop:
-  lt i planes else done
-  shl off i 3
-  bytes.write slots off u64le address ?
-  add address address step
-  add i i 1
-  jump loop
+  guard i < planes else done;
+  shl(off, i, 3);
+  slots.u64le[off] = address;
+  address = address +% step;
+  i = i +% 1;
+  goto loop;
 done:
-  set filled planes
-  return ok
+  filled = planes;
+  return ok;
+}
 end
 
 # Used by the low-level copy/silence routines, including the stock zero-width
 # result for an unknown format. Offsets are signed int quantities at the C ABI.
 proc sample_range in fmt:word channels:word offset:word count:word planes?:word block?:word start?:word bytes?:word silence?:word ok = planes block start bytes silence err =
-  locals width?:word planar?:word alt?:word
-  call sample_info fmt width planar alt else unknown
-  eq planar 1 -> separate packed
+surface frame {
+  let width:word, planar:word, alt:word;
+  invoke sample_info(fmt, width, planar, alt) else unknown;
+  guard planar == 1 -> separate, packed;
 unknown:
-  set width 0
+  width = 0;
 packed:
-  set planes 1
-  mul block width channels
-  jump range
+  planes = 1;
+  block = width *% channels;
+  goto range;
 separate:
-  select.lt planes channels 0x8000000000000000 channels 0
-  set block width
+  select.lt(planes, channels, 0x8000000000000000, channels, 0);
+  block = width;
 range:
-  mul start offset block
-  mul bytes count block
-  eq fmt 0 -> center check_planar
+  start = offset *% block;
+  bytes = count *% block;
+  guard fmt == 0 -> center, check_planar;
 check_planar:
-  eq fmt 5 -> center zero
+  guard fmt == 5 -> center, zero;
 center:
-  set silence 128
-  return ok
+  silence = 128;
+  return ok;
 zero:
-  set silence 0
-  return ok
+  silence = 0;
+  return ok;
+}
 end

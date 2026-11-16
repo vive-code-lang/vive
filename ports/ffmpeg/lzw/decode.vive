@@ -4,66 +4,68 @@
 bytefields LzwRead 24 pos:u32le@0 cache:u32le@4 bits:u8@8 width:u8@9 minimum:u8@10 mode:u8@11 block:u32le@12 slot:u16le@16 previous:u16le@18 pending:u16le@20 finished:u8@22
 
 proc lzw_decode_init in state:mutbytes minimum:word mode:word ok = err =
-  locals limit:word clear:word width:word slot:word
-  lt 0 minimum ?
-  lt minimum 12 ?
-  bytes.len limit state
-  le LzwRead.extent limit ?
-  shl clear 1 minimum
-  add width minimum 1
-  add slot clear 2
-  bytes.write state LzwRead.pos 0 ?
-  bytes.write state LzwRead.cache 0 ?
-  bytes.write state LzwRead.bits 0 ?
-  bytes.write state LzwRead.width width ?
-  bytes.write state LzwRead.minimum minimum ?
-  bytes.write state LzwRead.mode mode ?
-  bytes.write state LzwRead.block 0 ?
-  bytes.write state LzwRead.slot slot ?
-  bytes.write state LzwRead.previous 4096 ?
-  bytes.write state LzwRead.pending 0 ?
-  bytes.write state LzwRead.finished 0 ?
-  return ok
+surface frame {
+  let limit:word, clear:word, width:word, slot:word;
+  guard 0 < minimum;
+  guard minimum < 12;
+  limit = state.len;
+  le(LzwRead.extent, limit) ?;
+  shl(clear, 1, minimum);
+  width = minimum +% 1;
+  slot = clear +% 2;
+  bytes.write(state, LzwRead.pos, 0) ?;
+  bytes.write(state, LzwRead.cache, 0) ?;
+  bytes.write(state, LzwRead.bits, 0) ?;
+  bytes.write(state, LzwRead.width, width) ?;
+  bytes.write(state, LzwRead.minimum, minimum) ?;
+  bytes.write(state, LzwRead.mode, mode) ?;
+  bytes.write(state, LzwRead.block, 0) ?;
+  bytes.write(state, LzwRead.slot, slot) ?;
+  bytes.write(state, LzwRead.previous, 4096) ?;
+  bytes.write(state, LzwRead.pending, 0) ?;
+  bytes.write(state, LzwRead.finished, 0) ?;
+  return ok;
+}
 end
 
 # The low bytes of a chunk are its string in forward order. Two writes can
 # overlap within a short string. Neither extends beyond the string.
 private proc lzw_write_chunk in dst:mutbytes at:word data:word count:word ok = err =
-  locals low:word shift:word delta:word rest:word
-  eq count 8 -> eight words
-eight:
-  bytes.write dst at u64le data ?
-  return ok
-words:
-  le 4 count else small
-  and low data 0xffffffff
-  bytes.write dst at u32le low ?
-  eq count 4 -> done two_words
+surface frame {
+  let low:word, shift:word, delta:word, rest:word;
+  if count == 8 {
+    dst.u64le[at] = data;
+    return ok;
+  }
+  guard 4 <= count else small;
+  low = data & 0xffffffff;
+  dst.u32le[at] = low;
+  guard count == 4 -> done, two_words;
 two_words:
-  sub delta count 4
-  shl shift delta 3
-  shr rest data shift
-  and rest rest 0xffffffff
-  add delta at delta
-  bytes.write dst delta u32le rest ?
-  return ok
+  delta = count -% 4;
+  shl(shift, delta, 3);
+  shr(rest, data, shift);
+  rest = rest & 0xffffffff;
+  delta = at +% delta;
+  dst.u32le[delta] = rest;
+  return ok;
 small:
-  eq count 1 -> one halves
-one:
-  and low data 255
-  bytes.store dst at low ?
-  return ok
-halves:
-  and low data 65535
-  bytes.write dst at u16le low ?
-  eq count 2 -> done final_byte
+  if count == 1 {
+    low = data & 255;
+    dst[at] = low;
+    return ok;
+  }
+  low = data & 65535;
+  dst.u16le[at] = low;
+  guard count == 2 -> done, final_byte;
 final_byte:
-  add delta at 2
-  shr low data 16
-  and low low 255
-  bytes.store dst delta low ?
+  delta = at +% 2;
+  low = data >> 16;
+  low = low & 255;
+  dst[delta] = low;
 done:
-  return ok
+  return ok;
+}
 end
 
 # Each dictionary entry caches up to eight final bytes. Its packed metadata
@@ -71,282 +73,281 @@ end
 # that fits the row writes directly to the caller, walking backward by eight.
 # Only a word split across caller buffers needs the reverse stack.
 private proc lzw_decode_rows in state:mutbytes table:mutbytes stack:mutbytes src:bytes dst:mutbytes produced?:word ok = produced err =
-  locals pos:word cache:word bits:word width:word minimum:word mode:word block:word slot:word first:word previous:word pending:word finished:word size:word capacity:word output:word clear:word endcode:word newcodes:word top:word mask:word octet:word input_code:word index:word link:word suffix:word threshold:word pm:word pt:word cm:word ct:word am:word av:word rowend:word cursor:word length:word part:word shift:word head:word extra:word tail_index:word
-  bytes.read finished state LzwRead.finished ?
-  bytes.len capacity dst
-  set output 0
-  eq finished 0 else done
-  lt 0 capacity else done
-  bytes.len index table
-  le 49152 index ?
-  bytes.len size src
-  bytes.read pos state LzwRead.pos ?
-  bytes.read cache state LzwRead.cache ?
-  bytes.read bits state LzwRead.bits ?
-  bytes.read width state LzwRead.width ?
-  bytes.read minimum state LzwRead.minimum ?
-  bytes.read mode state LzwRead.mode ?
-  bytes.read block state LzwRead.block ?
-  bytes.read slot state LzwRead.slot ?
-  bytes.read previous state LzwRead.previous ?
-  bytes.read pending state LzwRead.pending ?
-  shl clear 1 minimum
-  add endcode clear 1
-  add newcodes clear 2
-  set pm 0
-  set pt 0
-  lt previous newcodes -> old_literal prior
-old_literal:
-  and pt previous 255
-  shl pm pt 12
-  or pm pm 0x100000
-  jump ready
-prior:
-  lt previous 4096 else ready
-  and index previous 4095
-  shl tail_index index 3
-  add tail_index tail_index 16384
-  shl index index 2
-  bytes.read pm table index u32le ?
-  bytes.read pt table tail_index u64le ?
+surface frame {
+  let pos:word, cache:word, bits:word, width:word, minimum:word, mode:word, block:word, slot:word, first:word, previous:word, pending:word, finished:word, size:word, capacity:word, output:word, clear:word, endcode:word, newcodes:word, top:word, mask:word, octet:word, input_code:word, index:word, link:word, suffix:word, threshold:word, pm:word, pt:word, cm:word, ct:word, am:word, av:word, rowend:word, cursor:word, length:word, part:word, shift:word, head:word, extra:word, tail_index:word;
+  bytes.read(finished, state, LzwRead.finished) ?;
+  capacity = dst.len;
+  output = 0;
+  guard finished == 0 else done;
+  guard 0 < capacity else done;
+  index = table.len;
+  guard 49152 <= index;
+  size = src.len;
+  bytes.read(pos, state, LzwRead.pos) ?;
+  bytes.read(cache, state, LzwRead.cache) ?;
+  bytes.read(bits, state, LzwRead.bits) ?;
+  bytes.read(width, state, LzwRead.width) ?;
+  bytes.read(minimum, state, LzwRead.minimum) ?;
+  bytes.read(mode, state, LzwRead.mode) ?;
+  bytes.read(block, state, LzwRead.block) ?;
+  bytes.read(slot, state, LzwRead.slot) ?;
+  bytes.read(previous, state, LzwRead.previous) ?;
+  bytes.read(pending, state, LzwRead.pending) ?;
+  shl(clear, 1, minimum);
+  endcode = clear +% 1;
+  newcodes = clear +% 2;
+  pm = 0;
+  pt = 0;
+  if previous < newcodes {
+    pt = previous & 255;
+    shl(pm, pt, 12);
+    pm = pm | 0x100000;
+    goto ready;
+  }
+  guard previous < 4096 else ready;
+  index = previous & 4095;
+  shl(tail_index, index, 3);
+  tail_index = tail_index +% 16384;
+  shl(index, index, 2);
+  pm = table.u32le[index];
+  pt = table.u64le[tail_index];
 ready:
-  shl top 1 width
-  sub mask top 1
+  shl(top, 1, width);
+  mask = top -% 1;
 drain:
-  lt 0 pending else next
-  sub pending pending 1
-  bytes.load octet stack pending ?
-  bytes.store dst output octet ?
-  add output output 1
-  lt output capacity -> drain save
+  guard 0 < pending else next;
+  pending = pending -% 1;
+  octet = stack[pending];
+  dst[output] = octet;
+  output = output +% 1;
+  guard output < capacity -> drain, save;
 next:
-  lt bits width else extract
-  lt pos size else stop
+  guard bits < width else extract;
+  guard pos < size else stop;
 refill:
-  eq mode 0 -> gif tiff
-gif:
-  eq block 0 else gif_byte
-  set block 0
-  lt pos size else gif_byte
-  bytes.load block src pos ?
-  add pos pos 1
-gif_byte:
-  set octet 0
-  lt pos size else gif_append
-  bytes.load octet src pos ?
-  add pos pos 1
-gif_append:
-  shl octet octet bits
-  or cache cache octet
-  sub block block 1
-  and block block 0xffffffff
-  jump available
-tiff:
-  set octet 0
-  lt pos size else tiff_append
-  bytes.load octet src pos ?
-  add pos pos 1
+  if mode == 0 {
+    guard block == 0 else gif_byte;
+    block = 0;
+    guard pos < size else gif_byte;
+    block = src[pos];
+    pos = pos +% 1;
+  gif_byte:
+    octet = 0;
+    guard pos < size else gif_append;
+    octet = src[pos];
+    pos = pos +% 1;
+  gif_append:
+    shl(octet, octet, bits);
+    cache = cache | octet;
+    block = block -% 1;
+    block = block & 0xffffffff;
+    goto available;
+  }
+  octet = 0;
+  guard pos < size else tiff_append;
+  octet = src[pos];
+  pos = pos +% 1;
 tiff_append:
-  shl cache cache 8
-  or cache cache octet
+  shl(cache, cache, 8);
+  cache = cache | octet;
 available:
-  add bits bits 8
-  lt bits width -> refill extract
+  bits = bits +% 8;
+  guard bits < width -> refill, extract;
 extract:
-  sub bits bits width
-  eq mode 0 -> low high
-low:
-  and input_code cache mask
-  shr cache cache width
-  jump classify
-high:
-  shr input_code cache bits
-  and input_code input_code mask
+  bits = bits -% width;
+  if mode == 0 {
+    input_code = cache & mask;
+    shr(cache, cache, width);
+    goto classify;
+  }
+  shr(input_code, cache, bits);
+  input_code = input_code & mask;
 classify:
-  eq input_code endcode -> stop check_clear
+  guard input_code == endcode -> stop, check_clear;
 check_clear:
-  eq input_code clear -> reset expand
-reset:
-  add width minimum 1
-  shl top 1 width
-  sub mask top 1
-  set slot newcodes
-  set previous 4096
-  jump next
-expand:
-  set extra 0
-  lt input_code slot -> normal special
-special:
-  eq input_code slot else stop
-  lt previous 4096 else stop
-  set extra 1
-  shr first pm 12
-  and first first 255
-  set cm 0
-  set ct 0
-  jump learn
-normal:
-  lt input_code newcodes else lookup
-  and first input_code 255
-  shl cm first 12
-  or cm cm 0x100000
-  set ct first
-  jump learn
+  if input_code == clear {
+    width = minimum +% 1;
+    shl(top, 1, width);
+    mask = top -% 1;
+    slot = newcodes;
+    previous = 4096;
+    goto next;
+  }
+  extra = 0;
+  if !(input_code < slot) {
+    guard input_code == slot else stop;
+    guard previous < 4096 else stop;
+    extra = 1;
+    first = pm >> 12;
+    first = first & 255;
+    cm = 0;
+    ct = 0;
+    goto learn;
+  }
+  guard input_code < newcodes else lookup;
+  first = input_code & 255;
+  shl(cm, first, 12);
+  cm = cm | 0x100000;
+  ct = first;
+  goto learn;
 lookup:
-  and index input_code 4095
-  shl tail_index index 3
-  add tail_index tail_index 16384
-  shl index index 2
-  bytes.read cm table index u32le ?
-  bytes.read ct table tail_index u64le ?
-  shr first cm 12
-  and first first 255
+  index = input_code & 4095;
+  shl(tail_index, index, 3);
+  tail_index = tail_index +% 16384;
+  shl(index, index, 2);
+  cm = table.u32le[index];
+  ct = table.u64le[tail_index];
+  first = cm >> 12;
+  first = first & 255;
 learn:
-  lt slot top else remember
-  lt previous 4096 else remember
-  shr length pm 20
-  and part length 7
-  eq part 0 -> new_chunk extend_chunk
-new_chunk:
-  set head previous
-  set av first
-  jump add_entry
-extend_chunk:
-  and head pm 4095
-  shl shift part 3
-  shl av first shift
-  or av av pt
+  guard slot < top else remember;
+  guard previous < 4096 else remember;
+  length = pm >> 20;
+  part = length & 7;
+  if part == 0 {
+    head = previous;
+    av = first;
+    goto add_entry;
+  }
+  head = pm & 4095;
+  shl(shift, part, 3);
+  shl(av, first, shift);
+  av = av | pt;
 add_entry:
-  add length length 1
-  shl am length 20
-  and link pm 0xff000
-  or am am link
-  or am am head
-  and index slot 4095
-  shl tail_index index 3
-  add tail_index tail_index 16384
-  shl index index 2
-  bytes.write table index u32le am ?
-  bytes.write table tail_index u64le av ?
-  add slot slot 1
-  eq extra 0 -> remember inserted
+  length = length +% 1;
+  shl(am, length, 20);
+  link = pm & 0xff000;
+  am = am | link;
+  am = am | head;
+  index = slot & 4095;
+  shl(tail_index, index, 3);
+  tail_index = tail_index +% 16384;
+  shl(index, index, 2);
+  table.u32le[index] = am;
+  table.u64le[tail_index] = av;
+  slot = slot +% 1;
+  guard extra == 0 -> remember, inserted;
 inserted:
-  set cm am
-  set ct av
+  cm = am;
+  ct = av;
 remember:
-  set previous input_code
-  set pm cm
-  set pt ct
-  sub threshold top mode
-  le threshold slot else output_word
-  lt width 12 else output_word
-  add width width 1
-  shl top top 1
-  sub mask top 1
+  previous = input_code;
+  pm = cm;
+  pt = ct;
+  threshold = top -% mode;
+  guard threshold <= slot else output_word;
+  guard width < 12 else output_word;
+  width = width +% 1;
+  shl(top, top, 1);
+  mask = top -% 1;
 output_word:
-  shr length cm 20
-  eq length 1 -> one_byte more_bytes
-one_byte:
-  bytes.store dst output first ?
-  add output output 1
-  jump complete
-more_bytes:
-  sub rowend capacity output
-  sub part length 1
-  and part part 7
-  add part part 1
-  le length rowend else split
-  add output output length
-  sub cursor output part
-  call lzw_write_chunk dst cursor ct part ?
+  length = cm >> 20;
+  if length == 1 {
+    dst[output] = first;
+    output = output +% 1;
+    goto complete;
+  }
+  rowend = capacity -% output;
+  part = length -% 1;
+  part = part & 7;
+  part = part +% 1;
+  guard length <= rowend else split;
+  output = output +% length;
+  cursor = output -% part;
+  invoke lzw_write_chunk(dst, cursor, ct, part) ?;
 direct_parent:
-  and head cm 4095
-  eq head 0 -> complete read_chunk
+  head = cm & 4095;
+  guard head == 0 -> complete, read_chunk;
 read_chunk:
-  shl tail_index head 3
-  add tail_index tail_index 16384
-  shl index head 2
-  bytes.read cm table index u32le ?
-  bytes.read ct table tail_index u64le ?
-  sub cursor cursor 8
-  bytes.write dst cursor u64le ct ?
-  jump direct_parent
+  shl(tail_index, head, 3);
+  tail_index = tail_index +% 16384;
+  shl(index, head, 2);
+  cm = table.u32le[index];
+  ct = table.u64le[tail_index];
+  cursor = cursor -% 8;
+  dst.u64le[cursor] = ct;
+  goto direct_parent;
 complete:
-  lt output capacity -> next save
+  guard output < capacity -> next, save;
 split:
-  eq part 8 -> full_stack short_chunk
+  guard part == 8 -> full_stack, short_chunk;
 short_chunk:
-  sub part part 1
-  shl shift part 3
-  shr suffix ct shift
-  and suffix suffix 255
-  bytes.store stack pending suffix ?
-  add pending pending 1
-  lt 0 part -> short_chunk stack_parent
+  part = part -% 1;
+  shl(shift, part, 3);
+  shr(suffix, ct, shift);
+  suffix = suffix & 255;
+  stack[pending] = suffix;
+  pending = pending +% 1;
+  guard 0 < part -> short_chunk, stack_parent;
 full_stack:
-  bytes.write stack pending u64be ct ?
-  add pending pending 8
+  stack.u64be[pending] = ct;
+  pending = pending +% 8;
 stack_parent:
-  and head cm 4095
-  eq head 0 -> drain read_stack
+  head = cm & 4095;
+  guard head == 0 -> drain, read_stack;
 read_stack:
-  shl tail_index head 3
-  add tail_index tail_index 16384
-  shl index head 2
-  bytes.read cm table index u32le ?
-  bytes.read ct table tail_index u64le ?
-  jump full_stack
+  shl(tail_index, head, 3);
+  tail_index = tail_index +% 16384;
+  shl(index, head, 2);
+  cm = table.u32le[index];
+  ct = table.u64le[tail_index];
+  goto full_stack;
 stop:
-  set finished 1
+  finished = 1;
 save:
-  and cache cache 0xffffffff
-  bytes.write state LzwRead.pos pos ?
-  bytes.write state LzwRead.cache cache ?
-  bytes.write state LzwRead.bits bits ?
-  bytes.write state LzwRead.width width ?
-  bytes.write state LzwRead.block block ?
-  bytes.write state LzwRead.slot slot ?
-  bytes.write state LzwRead.previous previous ?
-  bytes.write state LzwRead.pending pending ?
-  bytes.write state LzwRead.finished finished ?
+  cache = cache & 0xffffffff;
+  bytes.write(state, LzwRead.pos, pos) ?;
+  bytes.write(state, LzwRead.cache, cache) ?;
+  bytes.write(state, LzwRead.bits, bits) ?;
+  bytes.write(state, LzwRead.width, width) ?;
+  bytes.write(state, LzwRead.block, block) ?;
+  bytes.write(state, LzwRead.slot, slot) ?;
+  bytes.write(state, LzwRead.previous, previous) ?;
+  bytes.write(state, LzwRead.pending, pending) ?;
+  bytes.write(state, LzwRead.finished, finished) ?;
 done:
-  set produced output
-  return ok
+  produced = output;
+  return ok;
+}
 end
 
 proc lzw_decode_tail in state:mutbytes src:bytes consumed?:word ok = consumed err =
-  locals pos:word n:word block:word mode:word left:word
-  bytes.read pos state LzwRead.pos ?
-  bytes.read block state LzwRead.block ?
-  bytes.read mode state LzwRead.mode ?
-  bytes.len n src
-  eq mode 0 -> more all
+surface frame {
+  let pos:word, n:word, block:word, mode:word, left:word;
+  bytes.read(pos, state, LzwRead.pos) ?;
+  bytes.read(block, state, LzwRead.block) ?;
+  bytes.read(mode, state, LzwRead.mode) ?;
+  n = src.len;
+  guard mode == 0 -> more, all;
 all:
-  set pos n
-  jump save
+  pos = n;
+  goto save;
 more:
-  lt 0 block else save
-  lt block 0x80000000 else save
-  lt pos n else save
-  sub left n pos
-  lt block left else end
-  add pos pos block
-  bytes.load block src pos ?
-  add pos pos 1
-  jump more
+  guard 0 < block else save;
+  guard block < 0x80000000 else save;
+  guard pos < n else save;
+  left = n -% pos;
+  guard block < left else end;
+  pos = pos +% block;
+  block = src[pos];
+  pos = pos +% 1;
+  goto more;
 end:
-  set pos n
-  set block 0
+  pos = n;
+  block = 0;
 save:
-  bytes.write state LzwRead.pos pos ?
-  bytes.write state LzwRead.block block ?
-  set consumed pos
-  return ok
+  bytes.write(state, LzwRead.pos, pos) ?;
+  bytes.write(state, LzwRead.block, block) ?;
+  consumed = pos;
+  return ok;
+}
 end
 
 # Keep the persisted control fields, 4,096 dictionary entries and reverse
 # stack in one owner. The checker verifies their three fixed, disjoint views.
 proc lzw_decode in state:mutbytes src:bytes dst:mutbytes produced?:word ok = produced err =
-  call lzw_decode_rows state[0,24] state[32,49152] state[49184,4096] src dst produced ?
-  return ok
+surface frame {
+  invoke lzw_decode_rows(state[0,24], state[32,49152], state[49184,4096], src, dst, produced) ?;
+  return ok;
+}
 end

@@ -6,9 +6,11 @@ bytefields Vc3Prefix 44 offset:u16be@2 tag:u8@4 field:u8@5 flags:u16be@6 height:
 bytefields Vc3Picture 368 coding:u8@44 user:u8@95 reserved:u8@359 index_bytes:u16be@362 rows:u16be@364 trailer:u8@367
 
 proc dnxhd_data_offset in rows:word offset?:word ok = offset err =
-  locals length:word
-  shl length rows 2
-  add length length Vc3Picture.extent
-  select.lt offset 68 rows length 0x280
-  return ok
+surface frame {
+  let length:word;
+  shl(length, rows, 2);
+  add(length, length, Vc3Picture.extent);
+  select.lt(offset, 68, rows, length, 0x280);
+  return ok;
+}
 end

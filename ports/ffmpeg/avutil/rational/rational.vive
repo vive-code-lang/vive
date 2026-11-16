@@ -3,35 +3,43 @@
 import reduce.vive
 
 proc av_mul_q in a:word b:word c:word d:word n?:word den?:word ok = n den err =
-  locals num:word prod:word exact?:word max:word
-  mul num a c
-  mul prod b d
-  set max 2147483647
-  call av_reduce num prod max n den exact ?
-  return ok
+surface frame {
+  let num:word, prod:word, exact:word, max:word;
+  num = a *% c;
+  prod = b *% d;
+  max = 2147483647;
+  invoke av_reduce(num, prod, max, n, den, exact) ?;
+  return ok;
+}
 end
 
 proc av_div_q in a:word b:word c:word d:word n?:word den?:word ok = n den err =
-  call av_mul_q a b d c n den ?
-  return ok
+surface frame {
+  invoke av_mul_q(a, b, d, c, n, den) ?;
+  return ok;
+}
 end
 
 proc av_add_q in a:word b:word c:word d:word n?:word den?:word ok = n den err =
-  locals num:word tmp:word prod:word exact?:word max:word
-  mul num a d
-  mul tmp c b
-  add num num tmp
-  mul prod b d
-  set max 2147483647
-  call av_reduce num prod max n den exact ?
-  return ok
+surface frame {
+  let num:word, tmp:word, prod:word, exact:word, max:word;
+  num = a *% d;
+  tmp = c *% b;
+  num = num +% tmp;
+  prod = b *% d;
+  max = 2147483647;
+  invoke av_reduce(num, prod, max, n, den, exact) ?;
+  return ok;
+}
 end
 
 proc av_sub_q in a:word b:word c:word d:word n?:word den?:word ok = n den err =
-  locals neg:word
-  sub neg 0 c
-  shl neg neg 32
-  sar neg neg 32 64
-  call av_add_q a b neg d n den ?
-  return ok
+surface frame {
+  let neg:word;
+  neg = 0 -% c;
+  shl(neg, neg, 32);
+  sar(neg, neg, 32, 64);
+  invoke av_add_q(a, b, neg, d, n, den) ?;
+  return ok;
+}
 end

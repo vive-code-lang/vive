@@ -1,10 +1,13 @@
 private proc sws_down16 in value:word ok = err =
-  add value value 128
-  shr value value 8
-  le value 255 else white
-  return ok
-white: set value 255
-  return ok
+surface frame {
+  value = value +% 128;
+  value = value >> 8;
+  guard value <= 255 else white;
+  return ok;
+white:
+  value = 255;
+  return ok;
+}
 end
 
 # Limited-range BT.601 luma at six fractional bits, as used before stock range conversion.
@@ -19,128 +22,160 @@ end
 
 # The black endpoint can lie just below zero. Clamp before unsigned subtraction.
 private proc sws_gray8 in value:word ok = err =
-  mul value value 38156
-  le 39084288 value else black
-  sub value value 39084288
-  shr value value 14
-  add value value 64
-  shr value value 7
-  le value 255 else white
-  return ok
-black: set value 0
-  return ok
-white: set value 255
-  return ok
+surface frame {
+  value = value *% 38156;
+  guard 39084288 <= value else black;
+  value = value -% 39084288;
+  value = value >> 14;
+  value = value +% 64;
+  value = value >> 7;
+  guard value <= 255 else white;
+  return ok;
+black:
+  value = 0;
+  return ok;
+white:
+  value = 255;
+  return ok;
+}
 end
 
 private proc sws_gray16 in value:word round:word ok = err =
-  mul value value 9805728
-  le 10041161728 value else black
-  sub value value 10041161728
-  shr value value 18
-  add value value round
-  shr value value 3
-  le value 65535 else white
-  return ok
-black: set value 0
-  return ok
-white: set value 65535
-  return ok
+surface frame {
+  value = value *% 9805728;
+  guard 10041161728 <= value else black;
+  value = value -% 10041161728;
+  value = value >> 18;
+  value = value +% round;
+  value = value >> 3;
+  guard value <= 65535 else white;
+  return ok;
+black:
+  value = 0;
+  return ok;
+white:
+  value = 65535;
+  return ok;
+}
 end
 
 private proc sws_opaque_gray in v:word ok = err =
-  mul v v 0x01010100
-  add v v 255
-  return ok
+surface frame {
+  v = v *% 0x01010100;
+  v = v +% 255;
+  return ok;
+}
 end
 
 private proc sws_gray16_pixel in v:word ok = err =
-  call sws_down16 v ?
-  call sws_opaque_gray v ?
-  return ok
+surface frame {
+  invoke sws_down16(v) ?;
+  invoke sws_opaque_gray(v) ?;
+  return ok;
+}
 end
 
 private proc sws_opaque_rgb in v:word ok = err =
-  shl v v 8
-  add v v 255
-  return ok
+surface frame {
+  shl(v, v, 8);
+  v = v +% 255;
+  return ok;
+}
 end
 
 private proc sws_ya_pixel in v:word ok = err =
-  locals a:word
-  and a v 255
-  shr v v 8
-  mul v v 0x01010100
-  add v v a
-  return ok
+surface frame {
+  let a:word;
+  a = v & 255;
+  v = v >> 8;
+  v = v *% 0x01010100;
+  v = v +% a;
+  return ok;
+}
 end
 
 private proc sws_ya16_pixel in v:word ok = err =
-  locals a:word
-  and a v 65535
-  shr v v 16
-  call sws_down16 a ?
-  call sws_down16 v ?
-  mul v v 0x01010100
-  add v v a
-  return ok
+surface frame {
+  let a:word;
+  a = v & 65535;
+  v = v >> 16;
+  invoke sws_down16(a) ?;
+  invoke sws_down16(v) ?;
+  v = v *% 0x01010100;
+  v = v +% a;
+  return ok;
+}
 end
 
 private proc sws_keep_rgb in v:word ok = err =
-  shr v v 8
-  return ok
+surface frame {
+  v = v >> 8;
+  return ok;
+}
 end
 
 private proc sws_keep_rgba in v:word ok = err =
-  return ok
+surface frame {
+  return ok;
+}
 end
 
 private proc sws_to_gray in v:word ok = err =
-  locals y:word
-  call sws_luma14 v y ?
-  call sws_gray8 y ?
-  set v y
-  return ok
+surface frame {
+  let y:word;
+  invoke sws_luma14(v, y) ?;
+  invoke sws_gray8(y) ?;
+  v = y;
+  return ok;
+}
 end
 
 private proc sws_to_gray16 in v:word ok = err =
-  locals y:word round:word
-  call sws_luma14 v y ?
-  set round 4
-  call sws_gray16 y round ?
-  set v y
-  return ok
+surface frame {
+  let y:word, round:word;
+  invoke sws_luma14(v, y) ?;
+  round = 4;
+  invoke sws_gray16(y, round) ?;
+  v = y;
+  return ok;
+}
 end
 
 private proc sws_alpha16 in v:word ok = err =
-  locals low:word
-  and v v 255
-  and low v 252
-  shl v v 8
-  add v v low
-  return ok
+surface frame {
+  let low:word;
+  v = v & 255;
+  low = v & 252;
+  shl(v, v, 8);
+  v = v +% low;
+  return ok;
+}
 end
 
 private proc sws_to_ya in v:word ok = err =
-  locals y:word
-  call sws_luma14 v y ?
-  call sws_gray8 y ?
-  call sws_alpha16 v ?
-  call sws_down16 v ?
-  shl y y 8
-  add v y v
-  return ok
+surface frame {
+  let y:word;
+  invoke sws_luma14(v, y) ?;
+  invoke sws_gray8(y) ?;
+  invoke sws_alpha16(v) ?;
+  invoke sws_down16(v) ?;
+  shl(y, y, 8);
+  v = y +% v;
+  return ok;
+}
 end
 
 private proc sws_to_ya16 in v:word ok = err =
-  locals y:word round:word
-  call sws_luma14 v y ?
-  set round 0
-  call sws_gray16 y round ?
-  call sws_alpha16 v ?
-  shl y y 16
-  add v y v
-  return ok
+surface frame {
+  let y:word, round:word;
+  invoke sws_luma14(v, y) ?;
+  round = 0;
+  invoke sws_gray16(y, round) ?;
+  invoke sws_alpha16(v) ?;
+  shl(y, y, 16);
+  v = y +% v;
+  return ok;
+}
 end
 
 map sws_gray_rgba u8 u32be sws_opaque_gray

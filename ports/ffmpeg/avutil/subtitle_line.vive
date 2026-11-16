@@ -3,14 +3,20 @@
 # ff_get_line consumes through CR, LF or NUL, and retains at most one final
 # line delimiter in its bounded destination. Keep all other whitespace.
 proc subtitle_line_length in text:bytes length:word ok = err =
-  locals n:word c:word last:word
-  bytes.len n text
-  set length n
-  eq n 0 -> done tail
-tail: sub last n 1
-  bytes.load c text last ?
-  eq c 13 -> trim newline
-newline: eq c 10 -> trim done
-trim: set length last
-done: return ok
+surface frame {
+  let n:word, c:word, last:word;
+  n = text.len;
+  length = n;
+  guard n == 0 -> done, tail;
+tail:
+  last = n -% 1;
+  c = text[last];
+  guard c == 13 -> trim, newline;
+newline:
+  guard c == 10 -> trim, done;
+trim:
+  length = last;
+done:
+  return ok;
+}
 end

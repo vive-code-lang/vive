@@ -12,31 +12,32 @@ table dnxhr_packet_scale u16
 end
 
 proc dnxhd_frame_size in cid:word width:word height:word size?:word ok = size err =
-  locals index:word w:word h:word value:word remainder:word
-  sub index cid 1235
-  call dnxhd_frame_blocks index -> classic hr
+surface frame {
+  let index:word, w:word, h:word, value:word, remainder:word;
+  index = cid -% 1235;
+  invoke dnxhd_frame_blocks(index) -> classic, hr;
 classic:
-  lt 0 index ?
-  shl size index 12
-  return ok
+  guard 0 < index;
+  shl(size, index, 12);
+  return ok;
 hr:
-  sub index cid 1270
-  call dnxhr_packet_scale index ?
-  add w width 15
-  shr w w 4
-  add h height 15
-  shr h h 4
-  mul value w h
-  mul value value index
-  divmod value remainder value 255 ?
-  add value value 2048
-  and value value 0xfffff000
+  index = cid -% 1270;
+  invoke dnxhr_packet_scale(index) ?;
+  w = width +% 15;
+  w = w >> 4;
+  h = height +% 15;
+  h = h >> 4;
+  value = w *% h;
+  value = value *% index;
+  divmod(value, remainder, value, 255) ?;
+  value = value +% 2048;
+  value = value & 0xfffff000;
   # The FFmpeg API holds the rounded result in a signed 32-bit int.
-  lt value 0x80000000 -> floor minimum
-floor:
-  select.lt size value 8192 8192 value
-  return ok
-minimum:
-  set size 8192
-  return ok
+  if value < 0x80000000 {
+    select.lt(size, value, 8192, 8192, value);
+    return ok;
+  }
+  size = 8192;
+  return ok;
+}
 end

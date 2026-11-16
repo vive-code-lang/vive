@@ -1,119 +1,120 @@
 # Integer duration option. FFmpeg keeps at most six fractional digits, and
 # supports seconds, milliseconds, microseconds, MM:SS or HH:MM:SS.
 private proc play_digits in src:bytes pos:word stop:word value:word digits:word ok = err =
-  locals byte:word
-  set value 0
-  set digits 0
+surface frame {
+  let byte:word;
+  value = 0;
+  digits = 0;
 scan:
-  lt pos stop -> read done
+  guard pos < stop -> read, done;
 read:
-  bytes.load byte src pos ?
-  le 48 byte -> upper done
+  byte = src[pos];
+  guard 48 <= byte -> upper, done;
 upper:
-  le byte 57 -> number done
+  guard byte <= 57 -> number, done;
 number:
-  le value 922337203685477580 ?
-  sub byte byte 48
-  mul value value 10
-  add value value byte
-  le value 0x7fffffffffffffff ?
-  add pos pos 1
-  add digits digits 1
-  jump scan
+  guard value <= 922337203685477580;
+  byte = byte -% 48;
+  value = value *% 10;
+  value = value +% byte;
+  guard value <= 0x7fffffffffffffff;
+  pos = pos +% 1;
+  digits = digits +% 1;
+  goto scan;
 done:
-  lt 0 digits ?
-  return ok
+  guard 0 < digits;
+  return ok;
+}
 end
 
 proc play_duration in src:bytes micros?:word ok = micros err =
-  locals pos:word stop:word unit:word digits:word first:word second:word third:word byte:word whole:word part:word factor:word rest:word room:word
-  bytes.len stop src
-  set pos 0
-  set first 0
-  set digits 0
-  call play_digits src pos stop first digits ?
-  set whole first
-  lt pos stop -> separator fraction
+surface frame {
+  let pos:word, stop:word, unit:word, digits:word, first:word, second:word, third:word, byte:word, whole:word, part:word, factor:word, rest:word, room:word;
+  stop = src.len;
+  pos = 0;
+  first = 0;
+  digits = 0;
+  invoke play_digits(src, pos, stop, first, digits) ?;
+  whole = first;
+  guard pos < stop -> separator, fraction;
 separator:
-  bytes.load byte src pos ?
-  eq byte 58 -> second_field fraction
+  byte = src[pos];
+  guard byte == 58 -> second_field, fraction;
 second_field:
-  le digits 4 ?
-  add pos pos 1
-  set second 0
-  call play_digits src pos stop second digits ?
-  le digits 2 ?
-  le second 59 ?
-  lt pos stop -> triple minutes
+  guard digits <= 4;
+  pos = pos +% 1;
+  second = 0;
+  invoke play_digits(src, pos, stop, second, digits) ?;
+  guard digits <= 2;
+  guard second <= 59;
+  guard pos < stop -> triple, minutes;
 triple:
-  bytes.load byte src pos ?
-  eq byte 58 -> hours minutes
+  byte = src[pos];
+  guard byte == 58 -> hours, minutes;
 minutes:
-  le first 59 ?
-  mul whole first 60
-  add whole whole second
-  jump fraction
+  guard first <= 59;
+  whole = first *% 60;
+  whole = whole +% second;
+  goto fraction;
 hours:
-  add pos pos 1
-  set third 0
-  call play_digits src pos stop third digits ?
-  le digits 2 ?
-  le third 59 ?
-  mul whole first 3600
-  mul second second 60
-  add whole whole second
-  add whole whole third
+  pos = pos +% 1;
+  third = 0;
+  invoke play_digits(src, pos, stop, third, digits) ?;
+  guard digits <= 2;
+  guard third <= 59;
+  whole = first *% 3600;
+  second = second *% 60;
+  whole = whole +% second;
+  whole = whole +% third;
 fraction:
-  set part 0
-  set factor 100000
-  lt pos stop -> decimal suffix
+  part = 0;
+  factor = 100000;
+  guard pos < stop -> decimal, suffix;
 decimal:
-  bytes.load byte src pos ?
-  eq byte 46 -> point suffix
+  byte = src[pos];
+  guard byte == 46 -> point, suffix;
 point:
-  add pos pos 1
+  pos = pos +% 1;
 fraction_digits:
-  lt pos stop -> fdigit suffix
+  guard pos < stop -> fdigit, suffix;
 fdigit:
-  bytes.load byte src pos ?
-  le 48 byte -> fupper suffix
+  byte = src[pos];
+  guard 48 <= byte -> fupper, suffix;
 fupper:
-  le byte 57 -> add_digit suffix
+  guard byte <= 57 -> add_digit, suffix;
 add_digit:
-  sub byte byte 48
-  mul byte byte factor
-  add part part byte
-  divmod factor rest factor 10 ?
-  add pos pos 1
-  jump fraction_digits
+  byte = byte -% 48;
+  byte = byte *% factor;
+  part = part +% byte;
+  divmod(factor, rest, factor, 10) ?;
+  pos = pos +% 1;
+  goto fraction_digits;
 suffix:
-  set unit 1000000
-  eq pos stop -> scale classify
-classify:
-  bytes.load byte src pos ?
-  add pos pos 1
-  eq byte 115 -> ended millisecond
-millisecond:
-  eq byte 109 -> ms microsecond
-ms:
-  set unit 1000
-  divmod part rest part 1000 ?
-  jump last_s
-microsecond:
-  eq byte 117 ?
-  set unit 1
-  set part 0
-last_s:
-  bytes.load byte src pos ?
-  eq byte 115 ?
-  add pos pos 1
-ended:
-  eq pos stop ?
-scale:
-  sub room 0x7fffffffffffffff part
-  divmod room rest room unit ?
-  le whole room ?
-  mul whole whole unit
-  add micros whole part
-  return ok
+  unit = 1000000;
+  if pos != stop {
+    byte = src[pos];
+    pos = pos +% 1;
+    if byte != 115 {
+      if byte == 109 {
+        unit = 1000;
+        divmod(part, rest, part, 1000) ?;
+        goto last_s;
+      }
+      guard byte == 117;
+      unit = 1;
+      part = 0;
+    last_s:
+      byte = src[pos];
+      guard byte == 115;
+      pos = pos +% 1;
+    }
+    guard pos == stop;
+  }
+  room = 0x7fffffffffffffff -% part;
+  divmod(room, rest, room, unit) ?;
+  guard whole <= room;
+  whole = whole *% unit;
+  micros = whole +% part;
+  return ok;
+}
 end

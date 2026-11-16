@@ -1,61 +1,61 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 
 private proc reverse_sample in src:bytes dst:mutbytes from:word to:word width:word ok = err =
-  locals bits:word
-  eq width 2 -> short other
-short:
-  bytes.read bits src from u16le ?
-  bytes.write dst to u16le bits ?
-  return ok
-other:
-  eq width 4 -> medium wide
-medium:
-  bytes.read bits src from u32le ?
-  bytes.write dst to u32le bits ?
-  return ok
-wide:
-  bytes.read bits src from u64le ?
-  bytes.write dst to u64le bits ?
-  return ok
+surface frame {
+  let bits:word;
+  if width == 2 {
+    bits = src.u16le[from];
+    dst.u16le[to] = bits;
+    return ok;
+  }
+  if width == 4 {
+    bits = src.u32le[from];
+    dst.u32le[to] = bits;
+    return ok;
+  }
+  bits = src.u64le[from];
+  dst.u64le[to] = bits;
+  return ok;
+}
 end
 
 # Reverse complete samples between distinct AVFrame planes. Source and
 # destination offsets count samples and every extent is proved before writing.
 proc biquad_reverse in src:bytes dst:mutbytes width:word input:word output:word count:word ok = err =
-  locals shift:word size:word remaining:word begin:word end:word to:word
-  eq width 2 -> two other
-two:
-  set shift 1
-  jump range
-other:
-  eq width 4 -> four eight
-four:
-  set shift 2
-  jump range
-eight:
-  eq width 8 ?
-  set shift 3
+surface frame {
+  let shift:word, size:word, remaining:word, begin:word, end:word, to:word;
+  if width == 2 {
+    shift = 1;
+    goto range;
+  }
+  if width == 4 {
+    shift = 2;
+    goto range;
+  }
+  guard width == 8;
+  shift = 3;
 range:
-  bytes.len size src
-  shr size size shift
-  le input size ?
-  sub remaining size input
-  le count remaining ?
-  bytes.len size dst
-  shr size size shift
-  le output size ?
-  sub remaining size output
-  le count remaining ?
-  shl begin input shift
-  add end input count
-  shl end end shift
-  shl to output shift
+  size = src.len;
+  shr(size, size, shift);
+  guard input <= size;
+  remaining = size -% input;
+  guard count <= remaining;
+  size = dst.len;
+  shr(size, size, shift);
+  guard output <= size;
+  remaining = size -% output;
+  guard count <= remaining;
+  shl(begin, input, shift);
+  end = input +% count;
+  shl(end, end, shift);
+  shl(to, output, shift);
 loop:
-  lt begin end else done
-  sub end end width
-  call reverse_sample src dst end to width ?
-  add to to width
-  jump loop
+  guard begin < end else done;
+  end = end -% width;
+  invoke reverse_sample(src, dst, end, to, width) ?;
+  to = to +% width;
+  goto loop;
 done:
-  return ok
+  return ok;
+}
 end

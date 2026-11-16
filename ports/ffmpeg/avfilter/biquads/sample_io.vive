@@ -9,9 +9,12 @@ surface {
 end
 
 proc write_u64_order in dst:mutbytes offset:word big:word value:word ok = err =
-  eq big 0 -> little network
-little: bytes.write dst offset u64le value ?
-  return ok
-network: bytes.write dst offset u64be value ?
-  return ok
+surface frame {
+  if big == 0 {
+    dst.u64le[offset] = value;
+    return ok;
+  }
+  dst.u64be[offset] = value;
+  return ok;
+}
 end

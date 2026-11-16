@@ -6,33 +6,33 @@ private foreign trusted nounwind proc excessive_channels c ff_vive_ircam_excessi
 private foreign trusted nounwind proc publish c ff_vive_ircam_publish in job:word id:word channels:word rate:word bits:word alignment:word pad:word ok = err =
 
 proc ircam_open in job:word data:bytes little:word channel_limit:word ok = err =
-  locals rate_bits:word input_rate:f32 channels:word tag:word rate?:word id?:word bits?:word alignment:word
-  eq little 0 -> big small
-big:
-  bytes.read rate_bits data 0 u32be ?
-  bytes.read channels data 4 u32be ?
-  bytes.read tag data 8 u32be ?
-  jump stream
-small:
-  bytes.read rate_bits data 0 u32le ?
-  bytes.read channels data 4 u32le ?
-  bytes.read tag data 8 u32le ?
+surface frame {
+  let rate_bits:word, input_rate:f32, channels:word, tag:word, rate:word, id:word, bits:word, alignment:word;
+  if little == 0 {
+    rate_bits = data.u32be[0];
+    channels = data.u32be[4];
+    tag = data.u32be[8];
+    goto stream;
+  }
+  rate_bits = data.u32le[0];
+  channels = data.u32le[4];
+  tag = data.u32le[8];
 stream:
   # AVCodecParameters stores the rounded rate as a positive signed int.
   # Positive binary32 encodings below 2^31 are all finite and round in range.
-  lt rate_bits 0x4f000000 ?
-  fp.from_bits input_rate rate_bits ?
-  call ambient_f32_round_i32 input_rate rate ?
-  lt 0 rate ?
-  lt 0 channels ?
-  le channels channel_limit -> encoding excessive
-excessive:
-  call excessive_channels job ?
-  return err
-encoding:
-  call codec job little tag id bits ?
-  mul alignment bits channels
-  shr alignment alignment 3
-  call publish job id channels rate bits alignment 1008 ?
-  return ok
+  guard rate_bits < 0x4f000000;
+  fp.from_bits(input_rate, rate_bits) ?;
+  invoke ambient_f32_round_i32(input_rate, rate) ?;
+  guard 0 < rate;
+  guard 0 < channels;
+  if !(channels <= channel_limit) {
+    invoke excessive_channels(job) ?;
+    return err;
+  }
+  invoke codec(job, little, tag, id, bits) ?;
+  alignment = bits *% channels;
+  alignment = alignment >> 3;
+  invoke publish(job, id, channels, rate, bits, alignment, 1008) ?;
+  return ok;
+}
 end

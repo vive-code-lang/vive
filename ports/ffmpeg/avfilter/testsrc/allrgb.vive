@@ -25,121 +25,156 @@ private foreign trusted nounwind proc advance_limit c ff_vive_allrgb_advance_lim
 private foreign trusted nounwind proc send_frame c ff_vive_allrgb_send in ctx:word raw:word status?:word ok = status err =
 
 proc allrgb_init in ctx:word rate_num:word rate_den:word ok = err =
-  locals side?:word
-  call allrgb_side side ?
-  call start ctx side side 1 rate_den rate_num 0 0 ?
-  return ok
+surface frame {
+  let side:word;
+  invoke allrgb_side(side) ?;
+  invoke start(ctx, side, side, 1, rate_den, rate_num, 0, 0) ?;
+  return ok;
+}
 end
 
 proc allrgb_config in link:word width:word height:word ok = err =
-  call map_format link ?
-  call publish_config link width height ?
-  return ok
+surface frame {
+  invoke map_format(link) ?;
+  invoke publish_config(link, width, height) ?;
+  return ok;
+}
 end
 
 proc allrgb_paint in frame:word ok = err =
-  locals row:word bytes:word side?:word
-  call allrgb_side side ?
-  mul bytes side 3
-  set row 0
-next: lt row side else done
-  call write_row frame row bytes ?
-  add row row 1
-  jump next
-done: return ok
+surface frame {
+  let row:word, bytes:word, side:word;
+  invoke allrgb_side(side) ?;
+  bytes = side *% 3;
+  row = 0;
+next:
+  guard row < side else done;
+  invoke write_row(frame, row, bytes) ?;
+  row = row +% 1;
+  goto next;
+done:
+  return ok;
+}
 end
 
 proc allrgb_uninit in ctx:word ok = err =
-  call drop_cache ctx ?
-  call drop_lut ctx ?
-  return ok
+surface frame {
+  invoke drop_cache(ctx) ?;
+  invoke drop_lut(ctx) ?;
+  return ok;
+}
 end
 
 private proc cache in frame:AllRgbFrame ctx:word ok ctx err ctx
-  locals raw:word
-  unpack frame raw
-  call store_cache ctx raw ?
-  return ok
+surface frame {
+  let raw:word;
+  unpack(frame, raw);
+  invoke store_cache(ctx, raw) ?;
+  return ok;
+}
 end
 
 private proc emit in frame:AllRgbFrame ctx:word result?:word ok ctx result err ctx
-  locals raw:word
-  unpack frame raw
-  call send_frame ctx raw result ?
-  return ok
+surface frame {
+  let raw:word;
+  unpack(frame, raw);
+  invoke send_frame(ctx, raw, result) ?;
+  return ok;
+}
 end
 
 private proc discard in frame:AllRgbFrame ok - err -
-  locals raw:word
-  unpack frame raw
-  call release_frame raw -> done done
-done: return ok
+surface frame {
+  let raw:word;
+  unpack(frame, raw);
+  invoke release_frame(raw) -> done, done;
+done:
+  return ok;
+}
 end
 
 # Stamp before painting a fresh frame. Advance both counters before transferring it,
 # including when the downstream queue returns a negative AVERROR.
 private proc deliver in frame:AllRgbFrame raw:word ctx:word pts:word count:word once:word key_flag:word interlaced:word picture:word bug:word result?:word ok raw ctx pts count once key_flag interlaced picture bug result err raw ctx pts count once key_flag interlaced picture bug
-  locals old?:word value:word clear:word next_pts:word next_count:word
-  call flags raw old else cleanup
-  or value old key_flag
-  drop old
-  xor clear interlaced 0xffffffff
-  and value value clear
-  call stamp ctx raw pts 1 value picture else cleanup
-  eq once 0 -> paint tick
-paint: call fill_frame ctx raw else cleanup
-tick: add next_count count 1
-  and next_count next_count 0xffffffff
-  eq pts 0x7fffffffffffffff -> limit ordinary
-ordinary: add next_pts pts 1
-  call advance ctx next_pts next_count else cleanup
-  jump transfer
-limit: call advance_limit ctx next_count else cleanup
-transfer: call emit frame ctx result ?
-  return ok
-cleanup: call discard frame -> failed failed
-failed: set result bug
-  return ok
+surface frame {
+  let old:word, value:word, clear:word, next_pts:word, next_count:word;
+  invoke flags(raw, old) else cleanup;
+  value = old | key_flag;
+  drop(old);
+  clear = interlaced ^ 0xffffffff;
+  value = value & clear;
+  invoke stamp(ctx, raw, pts, 1, value, picture) else cleanup;
+  if once == 0 {
+    invoke fill_frame(ctx, raw) else cleanup;
+  }
+  next_count = count +% 1;
+  next_count = next_count & 0xffffffff;
+  if pts != 0x7fffffffffffffff {
+    next_pts = pts +% 1;
+    invoke advance(ctx, next_pts, next_count) else cleanup;
+    goto transfer;
+  }
+  invoke advance_limit(ctx, next_count) else cleanup;
+transfer:
+  invoke emit(frame, ctx, result) ?;
+  return ok;
+cleanup:
+  invoke discard(frame) -> failed, failed;
+failed:
+  result = bug;
+  return ok;
+}
 end
 
 proc allrgb_activate in ctx:word pts:word count:word duration:word num:word den:word once:word reset:word cached:word idle:word nomem:word eof:word key_flag:word interlaced:word picture:word bug:word result?:word ok = result err =
-  locals want?:word sign:word micros?:word current:word raw?:word token:word frame:AllRgbFrame fresh?:word cache_token:word acquired:AllRgbFrame
-  call wanted ctx want ?
-  eq want 0 -> not_ready duration_sign
-duration_sign: shr sign duration 63
-  eq sign 0 else choose
-  call av_rescale_q_rnd pts num den 1 1000000 5 micros else choose
-  shr sign micros 63
-  eq sign 0 else still_running
-  le duration micros -> eof_reached still_running
-still_running: drop micros
-  jump choose
-eof_reached: call end_output ctx eof pts ?
-  set result 0
-  return ok
-choose: eq once 0 -> uncached cached_state
-cached_state: set current cached
-  eq reset 0 -> has_cache invalidate
-invalidate: call drop_cache ctx ?
-  call reset_done ctx ?
-  set current 0
-has_cache: eq current 0 -> allocate_cache clone
-allocate_cache: call new_frame ctx fresh else exhausted
-  set current fresh
-  set cache_token fresh
-  pack acquired cache_token
-  call cache acquired ctx ?
-  drop fresh
-  call fill_frame ctx current ?
-clone: call clone_frame current raw else exhausted
-  jump acquired_frame
-uncached: call new_frame ctx raw else exhausted
-acquired_frame: set token raw
-  pack frame token
-  call deliver frame raw ctx pts count once key_flag interlaced picture bug result ?
-  return ok
-not_ready: set result idle
-  return ok
-exhausted: set result nomem
-  return ok
+surface frame {
+  let want:word, sign:word, micros:word, current:word, raw:word, token:word, frame:AllRgbFrame, fresh:word, cache_token:word, acquired:AllRgbFrame;
+  invoke wanted(ctx, want) ?;
+  if want != 0 {
+    sign = duration >> 63;
+    guard sign == 0 else choose;
+    invoke av_rescale_q_rnd(pts, num, den, 1, 1000000, 5, micros) else choose;
+    sign = micros >> 63;
+    guard sign == 0 else still_running;
+    guard duration <= micros -> eof_reached, still_running;
+  still_running:
+    drop(micros);
+    goto choose;
+  eof_reached:
+    invoke end_output(ctx, eof, pts) ?;
+    result = 0;
+    return ok;
+  choose:
+    if once != 0 {
+      current = cached;
+      if reset != 0 {
+        invoke drop_cache(ctx) ?;
+        invoke reset_done(ctx) ?;
+        current = 0;
+      }
+      if current == 0 {
+        invoke new_frame(ctx, fresh) else exhausted;
+        current = fresh;
+        cache_token = fresh;
+        pack(acquired, cache_token);
+        invoke cache(acquired, ctx) ?;
+        drop(fresh);
+        invoke fill_frame(ctx, current) ?;
+      }
+      invoke clone_frame(current, raw) else exhausted;
+      goto acquired_frame;
+    }
+    invoke new_frame(ctx, raw) else exhausted;
+  acquired_frame:
+    token = raw;
+    pack(frame, token);
+    invoke deliver(frame, raw, ctx, pts, count, once, key_flag, interlaced, picture, bug, result) ?;
+    return ok;
+  }
+  result = idle;
+  return ok;
+exhausted:
+  result = nomem;
+  return ok;
+}
 end
