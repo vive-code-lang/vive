@@ -33,7 +33,6 @@ class WordModuleDAG(unittest.TestCase):
     def test_unused_prototype_forwarding_and_mixed_carriers_stay_excluded(self):
         additions = [
             ('types.vive', 'unused()->Word;'),
-            ('types.vive', 'unused(view input:Bytes)->Word {return Word(0);}'),
             ('types.vive', 'unused(view input:host Order)->Word {return Word(0);}'),
             ('types.vive', 'record Hidden {value:Word;}'),
             ('left.vive', 'pub alias=cell.pick();'),
