@@ -97,8 +97,7 @@ private fn search_byte_set(edit pattern, edit needle, val n) -> bits:word
   guard i < n else done
   value = utf8_str_byte(edit pattern, edit needle, i)?
   value &= 63
-  bit = 1 <<% value
-  set_bits |= bit
+  set_bits |= 1 <<% value
   drop(value)
   i +%= 1
   goto scan
@@ -270,8 +269,7 @@ fn utf8_str_short_edge(edit text, edit view, val width key reverse:word) -> inde
   left = sample >>% shift
   shift = 8 -% width
   shift <<%= 3
-  mask = 0xffffffffffffffff >>% shift
-  right = sample & mask
+  right = sample & (0xffffffffffffffff >>% shift)
   select.eq(near, reverse, 0, left, right)
   if near == key
     select.eq(offset, reverse, 0, 0, extra)

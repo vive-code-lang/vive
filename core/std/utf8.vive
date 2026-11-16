@@ -14,8 +14,7 @@ private fn utf8_complete_window(val window)
   let allowed exceptional at_e0 at_ed at_f0 at_f4:word
   high = window & 0x8080808080808080
   guard high != 0 else accept
-  six = window <<% 1
-  lead = high & six
+  lead = high & (window <<% 1)
   five = window <<% 2
   wide = lead & five
   four = window <<% 3
@@ -25,8 +24,7 @@ private fn utf8_complete_window(val window)
   need |= x
   x = longest >> 24
   need |= x
-  cont = high ^ lead
-  guard need == cont
+  guard need == (high ^ lead)
   x = lead & 0x80
   y = wide & 0x8080
   x |= y

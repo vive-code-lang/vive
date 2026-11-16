@@ -170,9 +170,8 @@ fn md5_final(edit ctx digest:mutbytes) -> written:word
   guard 16 <= cap
   invoke md5_load(..) ?
   bytes.read(total, ctx, 16, u64le) ?
-  used = total & 63
   base = 24
-  at = base +% used
+  at = base +% (total & 63)
   bytes.store(ctx, at, 128) ?
   at +%= 1
   if at > 80

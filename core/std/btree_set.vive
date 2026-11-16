@@ -346,8 +346,7 @@ private fn set_relation_bounds<K>(edit a b:ref<BTreeMap<K,word>>, want) -> decis
   decision = 2
 
 private fn set_relation_scan<K>(edit small other:ref<BTreeMap<K,word>>, edit n m, want) -> yes
-  threshold = m >> 4
-  if threshold >= n
+  if (m >> 4) >= n
     invoke set_relation_probe(.., n, want, yes) ?
     return
   invoke set_relation_merge(small, other, ..) ?

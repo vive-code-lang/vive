@@ -102,8 +102,7 @@ fn bits_read: bits_signature
 # the supplied physical view ends before the logical limit.
 fn bits_read_bounded(src, edit pos, limit width:word) -> value
   guard pos <= limit
-  room = limit -% pos
-  guard width <= room
+  guard width <= (limit -% pos)
   value = bits_read(src, edit pos, width)?
 
 # Move the field's sign bit to bit 63 and shift it back arithmetically.
@@ -126,8 +125,7 @@ fn bits_unary_continue(src, edit pos, maximum:word, edit zeros:word) -> ready:wo
 
   # last is the final bit where a one can be consumed without wrapping.
   room = maximum -% zeros
-  limit = 0xfffffffffffffffe -% pos
-  if room <= limit
+  if room <= (0xfffffffffffffffe -% pos)
     last = pos +% room
     goto physical
   last = 0xfffffffffffffffe
@@ -137,8 +135,7 @@ fn bits_unary_continue(src, edit pos, maximum:word, edit zeros:word) -> ready:wo
     stop = n
   bytes.load(octet, src, at) ?
   used = pos & 7
-  mask = 255 >>% used
-  octet &= mask
+  octet &= 255 >>% used
   guard octet == 0 else in_octet
   next_byte:
   at +%= 1

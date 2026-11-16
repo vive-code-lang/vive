@@ -4,8 +4,7 @@
 # mark exactly the matching lanes in either scan direction.
 fn word_byte_equal_lanes(val value repeated:word) -> mask:word
   bits = value ^ repeated
-  low = (bits & 0x7f7f7f7f7f7f7f7f) +% 0x7f7f7f7f7f7f7f7f | bits | 0x7f7f7f7f7f7f7f7f
-  mask = low ^ 0xffffffffffffffff
+  mask = ((bits & 0x7f7f7f7f7f7f7f7f) +% 0x7f7f7f7f7f7f7f7f | bits | 0x7f7f7f7f7f7f7f7f) ^ 0xffffffffffffffff
 
 fn word_byte_matching_lane(val mask reverse:word) -> lane:word
   if reverse == 0

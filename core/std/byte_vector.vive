@@ -291,8 +291,7 @@ fn byte_vector_write(edit vec:ref<ByteVector>, edit out:mutbytes, offset:word)
   size = byte_vector_len(edit vec)?
   cap = out.len
   guard offset <= cap else refused
-  room = cap -% offset
-  guard size <= room else refused
+  guard size <= (cap -% offset) else refused
   invoke byte_vector_slice(vec, 0, size, part) ?
   whole = size & 0xfffffffffffffff8
   i = 0

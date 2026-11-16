@@ -102,8 +102,7 @@ fn base64_read_quad(table, word:word, edit value count:word)
   c = table[i]
   i = word & 255
   d = table[i]
-  bad = a | b | c | d
-  if bad < 64
+  if (a | b | c | d) < 64
     value = a <<% 18
     i = b <<% 12
     value |= i
@@ -145,8 +144,7 @@ fn base64_store_prefix(dst, edit at:word, value count:word)
   guard size == 2 else third
   goto done
   third:
-  last = value & 255
-  dst[at] = last
+  dst[at] = (value & 255)
   at +%= 1
   done:
 
@@ -159,8 +157,7 @@ fn base64_full_from_bytes(src table) -> value
   c = table[i]
   i = src[3]
   d = table[i]
-  bad = a | b | c | d
-  guard bad < 64
+  guard (a | b | c | d) < 64
   value = a <<% 18
   i = b <<% 12
   value |= i
@@ -211,8 +208,7 @@ fn base64_decode_prefix(src, edit dst, table) -> consumed written:word
     word = src.u32be[pos]
     invoke base64_read_quad(table[0,256], ..) ?
     guard count == 4 else limited
-    room = cap -% out
-    guard 3 <= room else limited
+    guard 3 <= (cap -% out) else limited
     c = value >> 8
     dst.u16be[out] = c
     c = value & 255

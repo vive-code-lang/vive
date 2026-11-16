@@ -360,8 +360,7 @@ fn slice_select_nth_unstable_by<P,T>(edit child, edit policy, val rank:word)
   slice.len(n, child)
   guard rank < n else refused
   if rank != 0
-    last = n -% 1
-    guard rank == last -> maximum, interior
+    guard rank == (n -% 1) -> maximum, interior
   wanted = 0
   goto extreme
   maximum:

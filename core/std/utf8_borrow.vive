@@ -31,8 +31,7 @@ private fn borrow_boundary(data, first stop pos:word) -> result:word
 
 fn utf8_borrow_is_char_boundary(data, edit view, index:word) -> result:word
   with edit view as first stop
-    size = stop -% first
-    guard index <= size else outside
+    guard index <= (stop -% first) else outside
     pos = first +% index
     invoke borrow_boundary(..) ?
     goto done
@@ -42,8 +41,7 @@ fn utf8_borrow_is_char_boundary(data, edit view, index:word) -> result:word
 
 fn utf8_borrow_byte(data, edit view, index:word) -> byte:word
   with edit view as first stop
-    size = stop -% first
-    guard index < size
+    guard index < (stop -% first)
     pos = first +% index
     bytes.load(byte, data, pos) ?
 
@@ -51,8 +49,7 @@ fn utf8_borrow_get(data, edit view, lo hi:word) -> part:BorrowedStr@data
   let boundary:word
   with edit view as first stop
     guard lo <= hi
-    size = stop -% first
-    guard hi <= size
+    guard hi <= (stop -% first)
     start = first +% lo
     end = first +% hi
     invoke borrow_boundary(.., start, boundary) ?
@@ -65,8 +62,7 @@ fn utf8_borrow_get(data, edit view, lo hi:word) -> part:BorrowedStr@data
 fn utf8_borrow_split_at_checked(data, edit view, mid:word) -> left right:BorrowedStr@data
   let boundary:word
   with edit view as first stop
-    size = stop -% first
-    guard mid <= size
+    guard mid <= (stop -% first)
     cut = first +% mid
     invoke borrow_boundary(.., cut, boundary) ?
     guard boundary == 1

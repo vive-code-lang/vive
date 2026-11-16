@@ -17,8 +17,7 @@ private fn stable_bound<P,T>(edit child, edit policy, val first end pivot upper:
   hi = end
   next:
   guard lo < hi else done
-  half = hi -% lo >> 1
-  mid = lo +% half
+  mid = lo +% (hi -% lo >> 1)
   invoke slice_order_code_at<P,T>(.., mid, pivot, order) ?
   guard order != 0 else after
   guard order == 1 else before

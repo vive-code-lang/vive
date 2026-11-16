@@ -5,8 +5,7 @@ private fn order_leaf_scale() -> scale:word = 4
 fn order_small_partition(val width:word)
   let scale:word
   scale = order_leaf_scale()?
-  leaf = 1 <<% scale
-  if width <= leaf
+  if width <= (1 <<% scale)
     return
   fail
 
@@ -16,6 +15,4 @@ fn order_repair_credit(val progress:word) -> credit:word
   let scale:word
   scale = order_leaf_scale()?
   leaf = 1 <<% scale
-  initial = leaf >> 1
-  earned = progress >>% scale
-  credit = initial +% earned
+  credit = (leaf >> 1) +% (progress >>% scale)

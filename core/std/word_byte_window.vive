@@ -14,8 +14,7 @@ fn word_byte_window(edit words, val logical first count:word) -> view
   needed +%= extra
   guard needed <= initialized
   guard first <= logical
-  room = logical -% first
-  guard count <= room
+  guard count <= (logical -% first)
   start = first
   size = count
   pack(view, start, size)
@@ -31,8 +30,7 @@ fn word_byte_window_sub(words, edit view, val first count:word) -> child:WordByt
   size = length
   pack(view, base, length)
   guard first <= size
-  room = size -% first
-  guard count <= room
+  guard count <= (size -% first)
   base = start +% first
   length = count
   pack(child, base, length)
@@ -53,8 +51,7 @@ fn word_byte_window_prefix(edit words, edit view, val index width:word) -> value
   pack(view, first, length)
   guard width <= 8
   guard index <= size
-  room = size -% index
-  guard width <= room
+  guard width <= (size -% index)
   if width == 0
     return 0
   start +%= index
@@ -63,13 +60,11 @@ fn word_byte_window_prefix(edit words, edit view, val index width:word) -> value
   shift = skip <<% 3
   first_word = window_word(edit words, slot)?
   first_word <<%= shift
-  n = 8 -% skip
-  if width > n
+  if width > (8 -% skip)
     slot +%= 1
     next = window_word(edit words, slot)?
     shift = 64 -% shift
-    part = next >>% shift
-    first_word |= part
+    first_word |= next >>% shift
   pad = 8 -% width
   pad <<%= 3
   value = first_word >>% pad

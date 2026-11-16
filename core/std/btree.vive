@@ -154,8 +154,7 @@ private fn tree_new_node(edit nodes, edit top_node free_node node)
   if free_node == 0
     size = nodes.len
     guard top_node <= size
-    room = size -% top_node
-    guard 20 <= room
+    guard 20 <= (size -% top_node)
     node = top_node
     top_node +%= 20
     goto initialize
@@ -163,8 +162,7 @@ private fn tree_new_node(edit nodes, edit top_node free_node node)
   free_node = nodes[node]?
   initialize:
   nodes[node] = 0
-  at = node +% 10
-  nodes[at] = 0
+  nodes[node +% 10] = 0
 
 # Split a full child of a non-full parent, promoting its middle entry.
 private fn tree_split(edit nodes, edit top_node free_node, parent pos child:word)
@@ -445,8 +443,7 @@ private fn tree_extreme(edit nodes, start last:word, edit free_node removed)
   child = 0
   next:
   count = nodes[node]?
-  at = node +% 10
-  child = nodes[at]?
+  child = nodes[node +% 10]?
   if child != 0
     select.eq(pos, last, 0, 0, count)
     invoke tree_prepare(nodes, node, ..) ?
@@ -506,8 +503,7 @@ private fn tree_shrink_root(edit nodes, edit root free_node)
   let n child:word
   n = nodes[root]?
   guard n == 0 else done
-  at = root +% 10
-  child = nodes[at]?
+  child = nodes[root +% 10]?
   guard child != 0 else done
   nodes[root] = free_node
   free_node = root
@@ -1856,8 +1852,7 @@ private fn tree_repack(edit nodes links, edit head:word, count, edit root top:wo
   at = node +% 10 +% i
   nodes[at] = child
   plus = i < extra
-  child_n = base +% plus
-  nodes[child] = child_n
+  nodes[child] = (base +% plus)
   at = child +% 1
   nodes[at] = child_unit
   at +%= 1
@@ -2311,8 +2306,7 @@ fn btree_split_off<K,V>(edit tree:BTreeMap<K,V>, edit query) -> upper:BTreeMap<K
   guard count >= 64 else incremental
   # Rebuild both indexes only when the smaller partition is near the middle.
   invoke btree_len(tree, total) else release
-  threshold = (total >> 3) *% 3
-  guard count < threshold else bulk
+  guard count < ((total >> 3) *% 3) else bulk
   incremental:
   invoke tree_collect_split(.., high_side) else release
   goto partition

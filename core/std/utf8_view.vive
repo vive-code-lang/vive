@@ -79,8 +79,7 @@ fn utf8_str_find_pair(edit text, edit view, val first second reverse:word) -> at
 
 fn utf8_str_byte(edit text, edit view, index) -> value
   with edit view as first stop
-    size = stop -% first
-    guard index < size
+    guard index < (stop -% first)
     absolute = first +% index
     invoke utf8_string_byte(text, absolute, value) ?
 
@@ -89,8 +88,7 @@ fn utf8_str_byte(edit text, edit view, index) -> value
 fn utf8_str_step_boundary(edit text, edit view, val index reverse) -> next:word
   let byte code tails:word
   with edit view as first stop
-    size = stop -% first
-    guard index <= size
+    guard index <= (stop -% first)
     pos = first +% index
     if reverse == 0
       guard pos < stop
@@ -142,8 +140,7 @@ fn utf8_str_read_short_word(edit text, edit view, val offset count:word) -> valu
     guard count <= 8
     size = stop -% first
     guard offset <= size
-    room = size -% offset
-    guard count <= room
+    guard count <= (size -% offset)
     pos = first +% offset
     invoke utf8_string_prefix_word(text, pos, lane) ?
     shift = 8 -% count
@@ -273,8 +270,7 @@ static for (kind, value) in [(prefix, 0), (suffix, 1)]
 fn utf8_str_split_at_checked(edit text, edit view, mid:word) -> left right:Utf8Str@text
   let boundary:word
   with edit view as first stop
-    size = stop -% first
-    guard mid <= size
+    guard mid <= (stop -% first)
     cut = first +% mid
     invoke utf8_string_is_char_boundary(text, cut, boundary) ?
     guard boundary == 1
@@ -345,8 +341,7 @@ fn utf8_char_indices_next_back: char_indices_next_signature
     pos -%= 1
     invoke utf8_string_byte(text, pos, byte) ?
     classify:
-    tag = byte & 192
-    if tag == 128
+    if (byte & 192) == 128
       byte &= 63
       byte <<%= shift
       acc |= byte
@@ -525,8 +520,7 @@ fn utf8_string_push_str(edit text:Utf8String, edit source, edit view:Utf8Str@sou
 # Vertical tab and every byte of a non-ASCII scalar stay in a word.
 private fn ascii_space(val octet:word) -> yes:word
   if octet != 32
-    control = octet -% 9
-    guard control < 5 else ordinary
+    guard (octet -% 9) < 5 else ordinary
     select.eq(yes, octet, 11, 0, 1)
     return
   return 1

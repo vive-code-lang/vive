@@ -252,9 +252,7 @@ private fn hm_close<K,V>(edit cells, mask, edit hole:word)
   ref.field(tag, bucket, hash)
   ref.word(hash, tag)
   home = hash & mask
-  hd = hole -% home & mask
-  pd = pos -% home & mask
-  guard hd < pd else next
+  guard (hole -% home & mask) < (pos -% home & mask) else next
   slots.move(cells, pos, cells, hole) else next
   hole = pos
   goto next
@@ -495,8 +493,7 @@ private fn hm_iter_bucket<K,V,M>(edit map:ref<HashMap<K,V>>, edit iter) -> bucke
         next_group +%= 64
         goto scan
       ctz(lane, ready)
-      lower = ready -% 1
-      ready &= lower
+      ready &= ready -% 1
       index = next_group -% 64 +% lane
       slots.borrow(bucket, cells, index) else scan
       left -%= 1

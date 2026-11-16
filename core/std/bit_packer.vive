@@ -29,10 +29,9 @@ fn bits_le_append(edit dst:mutbytes, edit writer, width value:word)
     guard held <= 31
     n = dst.len
     guard next <= n
-    left = n -% next
     total = held +% width
     bytes = total +% 7 >> 3
-    guard bytes <= left
+    guard bytes <= (n -% next)
     mask = 1 <<% width
     mask -%= 1
     field = value & mask
@@ -54,9 +53,8 @@ fn bits_le_finish(edit dst:mutbytes, take writer) -> bytes:word ! writer
     guard held <= 31
     size = dst.len
     guard next <= size
-    remain = size -% next
     count = held +% 7 >> 3
-    guard count <= remain
+    guard count <= (size -% next)
     while count != 0
       b = cache & 255
       bytes.store(dst, next, b) ?

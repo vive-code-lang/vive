@@ -23,8 +23,7 @@ fn byte_move(edit data, src dst count:word)
   n = data.len
   static for field in [src, dst]
     guard field <= n
-    room = n -% field
-    guard count <= room
+    guard count <= (n -% field)
   guard src != dst else done
   guard count != 0 else done
   guard count != 8 else word
@@ -75,8 +74,7 @@ fn byte_move(edit data, src dst count:word)
 private fn byte_fill_view(data, value:word)
   n = data.len
   if n == 8
-    tile = value *% 0x0101010101010101
-    data.u64le[0] = tile
+    data.u64le[0] = (value *% 0x0101010101010101)
     return
   i = 0
   loop:

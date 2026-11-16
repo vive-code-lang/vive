@@ -371,8 +371,7 @@ private fn heap_extend<T>(edit base tail:buffer<T>, edit n, m:word, edit total:w
   put:
   buffer.put(base, item) -> transfer, put
   repair:
-  cutoff = n >> 3
-  guard m <= cutoff else rebuild
+  guard m <= (n >> 3) else rebuild
   suffix:
   guard n < total else done
   pos = n

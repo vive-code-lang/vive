@@ -100,8 +100,7 @@ private fn write_packed_prefix: packed_prefix_signature
   guard tail != 0 else done
   ref.load(value, data, i) ?
   last:
-  byte = value >> 56
-  dest[pos] = byte
+  dest[pos] = (value >> 56)
   value <<%= 8
   pos +%= 1
   tail -%= 1
@@ -175,8 +174,7 @@ fn packed_store_prefix(edit key:PackedBytes, val index wire count:word)
     invoke replace_octets(.., first, wire) ?
     guard first != count else done
     rest = count -% first
-    shift = first <<% 3
-    tail = wire <<% shift
+    tail = wire <<% (first <<% 3)
     slot +%= 1
     invoke replace_octets(.., 0, rest, tail) ?
     done:
@@ -201,8 +199,7 @@ fn packed_prefix_word(edit key, index limit:word) -> window:word
   guard skip != 0 else mask
   shift = skip <<% 3
   value <<%= shift
-  part = 8 -% skip
-  guard room > part else mask
+  guard room > (8 -% skip) else mask
   slot +%= 1
   ref.load(next, data, slot) else invalid
   shift = 64 -% shift
@@ -274,8 +271,7 @@ fn packed_copy_range(edit dest:PackedBytes, edit source:ref<PackedBytes>, val at
     read_slot +%= 1
     ref.load(next, src, read_slot) else held
     wire = carry <<% shift
-    part = next >>% right
-    wire |= part
+    wire |= next >>% right
     owner.store(data, write_slot, wire) else held
     drop(wire)
     carry = next
@@ -331,8 +327,7 @@ fn packed_ascii_end(edit key, start limit:word) -> next:word
     goto scan
     single:
     ref.load(value, data, slot) else invalid
-  shift = skip <<% 3
-  value <<%= shift
+  value <<%= skip <<% 3
   value &= 0x8080808080808080
   if value == 0
     step = 8 -% skip

@@ -137,8 +137,7 @@ static for (kind, value) in [(front, 1), (back, 0)]
 private fn list_unlink(edit links, edit first last, free node:word, edit right)
   let left:word
   guard node != 0
-  index = node -% 1
-  at = index <<% 1
+  at = (node -% 1) <<% 1
   left = links[at]?
   at +%= 1
   right = links[at]?

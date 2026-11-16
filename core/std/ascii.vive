@@ -10,8 +10,7 @@ fn ascii_skip_space(src, at, edit next)
   guard pos < size else done
   c = src.u8[pos]
   guard c != 32 else space
-  ctl = c -% 9
-  guard ctl < 5 else done
+  guard (c -% 9) < 5 else done
   space:
   pos +%= 1
   goto loop

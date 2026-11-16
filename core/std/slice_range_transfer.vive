@@ -8,8 +8,7 @@ private fn swap_count(val a b left_len c d right_len:word) -> count:word
   guard c <= d else invalid
   guard d <= right_len else invalid
   count = b -% a
-  other = d -% c
-  if count != other
+  if count != (d -% c)
     drop(count)
     invalid:
     fail

@@ -147,8 +147,7 @@ fn record_sort_probe(edit data, take order) -> compare ! order
     guard step != 2 else children
     guard step == 3 -> parent, complete
     children:
-    half = limit >> 1
-    if root >= half
+    if root >= (limit >> 1)
       step = 1
       goto new_root
     left = root <<% 1
