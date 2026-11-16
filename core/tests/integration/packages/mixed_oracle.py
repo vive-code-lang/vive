@@ -191,7 +191,10 @@ def shared_nominal(tmp):
     cache=tmp/'nominal-cache'
     archive=tmp/'identity.vpkg'
     command('pack',library,cache,'-o',archive)
-    for label,dep in [('source','{path="../nominals"}'),('object','{artifact="../identity.vpkg"}')]:
+    for label,dep in [('source','{path="../nominals"}'),('object','{artifact="../identity.vpkg"}'),
+                      ('forwarded','{artifact="../identity.vpkg"}')]:
+        if label=='forwarded':
+            (caller/'client.vive').write_text('module client; import identity as api; pub use = api.identity();')
         (caller/'vive.toml').write_text(base+dep+'\n')
         out=caller/(label+'.so')
         command('build',caller,cache,'-o',out)
@@ -212,14 +215,23 @@ def shared_nominal(tmp):
         command('build',library,cache,'-o',out)
         fn=ctypes.CDLL(str(out)).vive_checked_id
         observe(library,cache,fn,'identity.identity',[6],None,[987654321])
+    # The active constructor determines which lanes may contain a payload at the host ABI.
+    (library/'source.vive').write_text('module identity; import ids as source; implements identity(x) { return x; } '
+        'pub sum Choice { Value(source.Id), Empty } pub active(x:Choice)->Bool { '
+        'match x { Value(y) => {return true;} Empty => {return false;} } }')
+    (library/'vive.toml').write_text((library/'vive.toml').read_text() + '"identity.active"="vive_active"\n')
+    out=library/'padded.so'; command('build',library,cache,'-o',out)
+    fn=ctypes.CDLL(str(out)).vive_active
+    for args,word in [([0,4],1),([1,0],0),([1,4],None)]:
+        observe(library,cache,fn,'identity.active',args,None if word is None else [word],[987654321 if word is None else word])
     print('Aliased nominal types agree across a source and an object-only package.')
 
 
 def task_exits(tmp):
     pkg=tmp/'tasks'
     pkg.mkdir()
-    source=(ROOT/'surface/tests/concurrency/scalar-pair/source.vive').read_text()
-    source=source.replace('module scalar_pair_candidate;','module tasks;').replace(
+    base=(ROOT/'surface/tests/concurrency/scalar-pair/source.vive').read_text().replace('module scalar_pair_candidate;','module tasks;')
+    source=base.replace(
         'left(n:Wide,seed:Wide)->Wide { return Wide(Small(n))+seed; }',
         '''implements classify(n) { if n == 0 { return Low(n); } return High(n); }
 left(n:Wide,seed:Wide)->Wide {
@@ -238,7 +250,17 @@ left(n:Wide,seed:Wide)->Wide {
         observe(pkg,cache,run,'tasks.run',args,words,words)
     (pkg/'tasks.vive').write_text(source.replace('return High(n);','return High(n+1);'))
     command('check',pkg,cache,error='can trap')
-    print('A generated task worker takes both shared exits; a reachable third outcome is refused.')
+    # A split result is application data even when its producer is the child itself.
+    direct=base.replace('right(m:Wide,seed:Wide)->Wide { return Wide(Small(m))+seed+1; }',
+        'implements classify(n) { if n == 0 { return Low(n); } return High(n); }').replace('right(m,seed)','classify(m)')
+    (pkg/'tasks.vive').write_text(direct.replace('return Ok(foreground+background);',
+        'match background { Low(v)=>{return Ok(foreground+v);} High(v)=>{return Ok(foreground+v+1);} }'))
+    out=pkg/'direct.so'
+    command('build',pkg,cache,'-o',out)
+    run=ctypes.CDLL(str(out)).vive_tasks
+    for args,words in [([1,0,2],[0,3]),([1,2,2],[0,6]),([6,0,0],None)]:
+        observe(pkg,cache,run,'tasks.run',args,words,words or [987654321,987654322])
+    print('Task workers preserve both direct and transitive shared exits and refuse genuine failure.')
 
 
 def word_window(tmp):

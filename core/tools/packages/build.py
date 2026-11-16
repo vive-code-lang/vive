@@ -22,6 +22,19 @@ from manifest import encode, lock, resolve
 CORE = Path(__file__).resolve().parents[2]
 
 
+def exported_member(pkg, image, name):
+    if '.' not in name:
+        return name
+    module, local = name.rsplit('.', 1)
+    api = image.get('logical', {}).get(pkg.identity+'/'+module, {})
+    for member in api.get("functions", ()):
+        if member["name"] == local:
+            return member["symbol"]
+    if local in api.get('core', {}):
+        return api['core'][local]
+    raise ValueError(f'{pkg.path}: unknown or private export {name}')
+
+
 def build(args, packages, store, work, compiler, compiler_id):
     root = packages[-1]
     stats = dict(checked=[], reused=[], admitted_packages=[], refreshed_packages=[], optimized=[], objects=[], imported_bodies={},
@@ -33,7 +46,6 @@ def build(args, packages, store, work, compiler, compiler_id):
     if args.action in ("run","inspect"):
         if not args.entry:
             raise ValueError(f"package {args.action} requires --entry MODULE.MEMBER")
-        from mixed import exported_member
         name = exported_member(root, images.header(root), args.entry) if root.modules else args.entry
         needed = images.call_index(packages).reachable([name])
         query = dict(packages=images.link_inputs(packages, needed),root=name,inputs=args.inputs)
@@ -50,7 +62,6 @@ def build(args, packages, store, work, compiler, compiler_id):
     exports = [{"name": name, "symbol": symbol, "host": True, "entryRanges": []}
                for name, symbol in sorted(root.exports.items())]
     if root.modules:
-        from mixed import exported_member
         for export in exports:
             export["name"] = exported_member(root, images.header(root), export["name"])
             export["entryRanges"] = images.header(root).get("entryRanges",{}).get(export["name"],[])

@@ -4,26 +4,18 @@ import Vive.Compiler.Package.Refinements
 import Vive.Compiler.Opt.ProbeABI
 import Vive.Core.Declarations.Projection
 import Vive.JsonInput
+import Vive.Surface.Package.Sources
+import Vive.Surface.Pipeline
 
 namespace Vive.Compiler.Package
 open Lean Core
-
-structure SourceOverlay where
-  disk : String
-  origin : String
-  text : String
-  lines : Array Nat := #[]
-  functions : List String := []
-  definitions : List String := []
-  privateMembers : List String := []
-  deriving FromJson
 
 structure SourceRequest where
   identity : String
   directory : String
   sources : List String
-  overlays : Option (List SourceOverlay) := none
-  contracts : Option (List CallContract) := none
+  logicalModules : Option (List Surface.Package.ModuleSpec) := none
+  logicalImports : Option (List Json) := none
   providers : List (String × String) := []
   imports : List String := []
   previous : Option String := none
@@ -48,57 +40,89 @@ structure RunRequest where
 private def read [FromJson α] (file : String) : IO α := do
   IO.ofExcept (fromJson? (← JsonInput.readFile file))
 
-private def loadSources (r : SourceRequest) : IO (List Source.Module × List String × Bool) := do
-  let dir := (← IO.FS.realPath r.directory).toString ++ "/"
+private def declarations (units : List Unit) : Result Declarations.Interface := do
+  let checked ← link units
+  let rows := Std.HashMap.ofList ((units.flatMap (·.members)).map fun m => (m.signature.name,m.requirements))
+  return Declarations.ofChecked checked rows
+
+private def lowerSources : Surface.Package.SourceCompiler := fun units imports frames provider => do
+  let externals := Std.HashSet.ofList (frames.toList.map Prod.fst)
+  let pipeline ← Surface.Pipeline.checkUnits units imports provider {} externals
+  let defaults := pipeline.layouts (·.decl.name.text) (fun f => frames.contains f.decl.name.text)
+  let frames := frames.fold (init := defaults) fun map name frame => map.insert name frame
+  let lowered ← pipeline.lowerUnits frames
+  return lowered.map fun (path,decls) => (path,⟨some path,decls,[]⟩)
+
+private def loadSources (r : SourceRequest) (deps : List Unit) : IO (List Source.Module × List String × Surface.Package.Prepared) := do
+  let root ← IO.FS.realPath r.directory
+  let dir := root.toString ++ "/"
+  let specs := r.logicalModules.getD []
+  let prepared ← if specs.isEmpty then pure {} else do
+    let inputs ← Surface.Package.inputFiles root r.identity r.sources specs (r.logicalImports.getD [])
+    let provider ← if inputs.usesProvider then
+      pure (some (Surface.Provider.Catalog.ofInterface (← IO.ofExcept (declarations deps))))
+    else pure none
+    IO.ofExcept (Surface.Package.prepare inputs lowerSources provider)
   let mut modules := #[]
-  let mut paths := (r.sources.map (dir ++ ·) ++ r.providers.flatMap (fun (a,b) => [dir++a,dir++b])).toArray
-  let mut overlays : Std.HashMap String SourceOverlay := {}
-  for input in r.overlays.getD [] do
-    overlays := overlays.insert (← IO.FS.realPath (dir ++ input.disk)).toString input
+  let mut mapped := #[]
+  let mut paths := prepared.paths ++ (r.sources.map (dir ++ ·) ++ r.providers.flatMap (fun (a,b) => [dir++a,dir++b])).toArray
+  let mut logical : Std.HashMap String Surface.Package.SourceInfo := {}
+  for info in prepared.infos do
+    logical := logical.insert (← IO.FS.realPath (root / info.disk)).toString info
   let origin := fun (path : String) => r.identity ++ "/" ++ path.drop dir.length
   let mut choices := {}
   for (a,b) in r.providers do
     choices := choices.insert (← IO.FS.realPath (dir ++ a)).toString (← IO.FS.realPath (dir ++ b)).toString
-  let files ← Source.loadRoots (r.sources.map fun s => System.FilePath.mk (dir ++ s))
-    (overlays.toList.map fun (path,input) => (path,input.text)) choices
-  for (path,src) in files.texts do
+  let mut supplied := []
+  for (disk,text) in prepared.coreText do
+    supplied := ((← IO.FS.realPath (root / disk)).toString,text) :: supplied
+  let roots := r.sources ++ prepared.coreText.toList.map Prod.fst
+  let files ← Source.loadRoots (roots.map fun s => root / System.FilePath.mk s) supplied choices
+  for path in files.sourcePaths do
     unless path.startsWith dir do
       throw (IO.userError s!"{path}: source lies outside package '{r.identity}'; declare the dependency in vive.toml")
     paths := paths.push path
-    let m := files.atSource path (← IO.ofExcept (Source.parse src (some (origin path))))
-    let m : Source.Module := match overlays[path]? with
-      | none => m
-      | some input =>
-        let atSource := fun (ln : Source.Line) =>
-          {ln with file := some (r.identity ++ "/" ++ input.disk),
-                   number := (input.lines[ln.number-1]?).getD ln.number}
-        {m with declarations := m.declarations.map fun (d : Source.Declaration) =>
-          {d with header := atSource d.header, body := d.body.map atSource}}
+  for (path,src) in files.texts do
+    let m ← IO.ofExcept (files.moduleAt path src (some (origin path)))
     for dep in m.imports do
       if dep.endsWith ".vive" then paths := paths.push (((System.FilePath.mk path).parent.getD ".") / dep).toString
-    modules := modules.push {m with dependencies := (files.dependencies.getD path []).map origin}
-  let mut seen := {}
+    let m := {m with dependencies := (files.dependencies.getD path []).map origin}
+    if let some info := logical[path]? then
+      let m ← IO.ofExcept (Surface.Package.linkCore prepared.scope info m)
+      mapped := mapped.push (info,m)
+      modules := modules.push m
+    else modules := modules.push m
+  for info in prepared.infos do
+    if let some m := prepared.compiled[info.disk]? then
+      let path := some (r.identity ++ "/" ++ info.disk)
+      let locate := fun (l : Source.Line) => {l with file := path}
+      let m := {m with file := path, declarations := m.declarations.map fun d =>
+        {d with header := locate d.header,body := d.body.map locate}}
+      mapped := mapped.push (info,m)
+      modules := modules.push m
+  unless prepared.compiled.isEmpty do IO.ofExcept (Surface.Package.checkCycles mapped)
+  let mut seen : Std.HashSet String := {}
   let mut distinct := #[]
-  for path in paths do
-    unless (seen : Std.HashSet String).contains path do
-      seen := seen.insert path
-      distinct := distinct.push path
-  return (modules.toList,distinct.toList,!files.authored.isEmpty)
+  for p in paths do
+    unless seen.contains p do
+      seen := seen.insert p
+      distinct := distinct.push p
+  return (modules.toList,distinct.toList,prepared)
 
 private def run (mode input output : String) : IO PUnit := do
   let data ← match mode with
     | "admit" => do
       let r : SourceRequest ← read input
-      let (modules,paths,usesSurface) ← loadSources r
       let deps ← r.imports.mapM (fun f => read (α := Unit) f)
+      let (modules,paths,prepared) ← loadSources r deps
       let old ← r.previous.elim (pure []) (fun f => read f)
-      let overlays := r.overlays.getD []
-      let rules := r.contracts.getD []
-      let origins := Std.HashMap.ofList (overlays.flatMap fun input =>
+      let infos := prepared.infos.toList
+      let rules := prepared.rules
+      let origins := Std.HashMap.ofList (infos.flatMap fun input =>
         input.functions.map fun name => (name, r.identity ++ "/" ++ input.origin))
-      let hidden := Std.HashSet.ofList (overlays.flatMap (·.privateMembers))
+      let hidden := Std.HashSet.ofList (infos.flatMap (·.privateMembers))
       let contracts := Std.HashMap.ofList (rules.map fun c => (c.name,c))
-      let surface := Std.HashSet.ofList (overlays.flatMap fun o => o.functions.filter (!o.definitions.contains ·))
+      let surface := Std.HashSet.ofList (infos.flatMap fun o => if o.authoredSurface then o.functions else [])
       let refine := fun (q : CheckedProc) (total : Std.HashSet String) => show Result CheckedProc from do
         if surface.contains q.decl.name then
           if let some c := contracts[q.decl.name]? then
@@ -117,8 +141,12 @@ private def run (mode input output : String) : IO PUnit := do
       let clients := result.image.members.filterMap fun m =>
         m.signature.linkageOrigin.map fun _ =>
           (m.signature.name,toJson (clientSignature m.signature))
-      pure <| (toJson result).mergeObj (Json.mkObj [("files",toJson paths),("usesSurface",toJson usesSurface),
-        ("clientSignatures",Json.mkObj clients)])
+      let clientNames := Std.HashSet.ofList (clients.map Prod.fst)
+      let ranges := rules.filterMap fun c =>
+        let entry := c.ranges.filter (·.when == "entry")
+        if !entry.isEmpty && clientNames.contains c.name then some (c.name,toJson entry) else none
+      pure <| (toJson result).mergeObj (Json.mkObj [("files",toJson paths),("logical",prepared.logical),
+        ("logicalUses",toJson prepared.uses),("entryRanges",Json.mkObj ranges),("clientSignatures",Json.mkObj clients)])
     | "refresh" => do
       let paths : List String ← read input
       let source :: imports := paths | throw (IO.userError "missing package for summary refresh")
@@ -127,9 +155,7 @@ private def run (mode input output : String) : IO PUnit := do
     | "declarations" => do
       let paths : List String ← read input
       let units ← paths.mapM (fun f => read (α := Unit) f)
-      let checked ← IO.ofExcept (link units)
-      let rows := Std.HashMap.ofList ((units.flatMap (·.members)).map fun m => (m.signature.name,m.requirements))
-      IO.FS.writeFile output (Vive.JsonOutput.encode (Declarations.ofChecked checked rows)).compress
+      IO.FS.writeFile output (Vive.JsonOutput.encode (← IO.ofExcept (declarations units))).compress
       return
     | "run" => do
       let r : RunRequest ← read input

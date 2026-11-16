@@ -181,8 +181,7 @@ def admit(packages, compiler, compiler_id, store, work, stats):
         old = store.json("admission", p.key, {})
         inputs = [compiler_id, index_stamp, p.sources, p.providers, [d.key for d in p.dependencies]]
         if p.modules:
-            import mixed
-            inputs.extend([p.modules, mixed.frontend_stamps()])
+            inputs.append(p.modules)
         dependency_versions = [environment_versions[d.key] for d in p.dependencies]
         graph_changed = inputs != old.get("inputs") or dependency_versions != old.get("dependency_versions")
         try:
@@ -244,22 +243,12 @@ def admit(packages, compiler, compiler_id, store, work, stats):
                 if previous:
                     prev.write_text(previous)
                 req = dict(identity=p.identity, directory=str(p.path.parent), sources=p.sources,
-                           overlays=[], contracts=[],
+                           logicalModules=p.modules, logicalImports=[v for k,v in available.items() if k.startswith("module/")],
                            providers=sorted(p.providers.items()), imports=[images.admission_path(d) for d in (deps or ())],
                            previous=str(prev) if previous else None)
                 dest = work / f"{idx}.admitted"
-                logical, logical_uses = {}, ()
                 while True:
                     start = time.time_ns()
-                    authored = []
-                    if p.modules:
-                        def provider():
-                            inputs = [images.admission_path(d) for d in deps]
-                            target = work / f"{idx}.provider"
-                            compiler("declarations", write(work / f"{idx}.declarations", inputs), target)
-                            return json.loads(target.read_bytes())
-                        overlays, authored, logical, logical_uses, calls = mixed.prepare(p, available, provider)
-                        req.update(overlays=overlays, contracts=calls, sources=[*p.sources, *(o["disk"] for o in overlays)])
                     request = write(work / f"{idx}.request", req)
                     try:
                         if independent:
@@ -285,22 +274,17 @@ def admit(packages, compiler, compiler_id, store, work, stats):
                         full = dict(req, imports=[images.admission_path(d, full=True) for d in deps])
                         compiler("admit", write(work / f"{idx}.full", full), dest)
                     result = json.loads(dest.read_bytes())
-                    files = file_stamps([*result["files"], *authored])
-                    if result.get("usesSurface"):
-                        import mixed
-                        files.update(mixed.frontend_stamps())
+                    files = file_stamps(result["files"])
                     if all(st[4] <= start for st in files.values()):
                         break
                 checked, reused, admitted = result["checked"], result["reused"], [p.identity]
                 image = result["image"]
-                if logical:
-                    image["logical"] = logical
+                if result["logical"]:
+                    image["logical"] = result["logical"]
                     image["clientSignatures"] = result["clientSignatures"]
-                    image["entryRanges"] = {c["name"]: entry for c in calls
-                        if c["name"] in image["clientSignatures"] and
-                        (entry := [r for r in c["ranges"] if r["when"]=="entry"])}
+                    image["entryRanges"] = result["entryRanges"]
                 uses = dependencies_of(result, available)
-                uses.update({key:available[key] for key in logical_uses})
+                uses.update({key:available[key] for key in result["logicalUses"]})
                 observed = {c["name"]: facts[c["name"]] for _, row in result["cache"]
                             for c, _ in row["key"]["calls"] if c["name"] in facts}
                 store.save("memo", p.key, encode(result["cache"]))

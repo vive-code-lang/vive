@@ -1,0 +1,276 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Declarations
+import Lean.Data.Json.FromToJson
+
+namespace Vive.Surface.Package
+open Lean
+
+abbrev Result := Except String
+
+/-- Physical procedure identity, also used for object-only packages. Components have
+    an injective UTF-8 encoding even when the package and module names contain dots. -/
+def memberName (package module name : String) : String := Id.run do
+  let digits := "0123456789abcdef".toUTF8
+  let digit := fun n => Char.ofNat digits[n]!.toNat
+  let mut id := "mixed"
+  for part in [package,module,name] do
+    id := id.push '_'
+    for b in part.toUTF8.data do
+      id := id.push (digit (b.toNat / 16)) |>.push (digit (b.toNat % 16))
+  return id
+
+structure Member where
+  name : Token
+  public : Bool
+  params : Array ParamDecl
+  result : TypeRef
+  effects : Array Token
+  exits : Array ExitDecl
+  deriving Inhabited
+
+/-- Public API, declaration order and lexical aliases belong to one logical module.
+    Keep the map for lookup and the member order for stable published interfaces. -/
+structure Interface where
+  package : String
+  name : String
+  path : String
+  types : Std.HashMap String Decl := {}
+  members : Std.HashMap String Member := {}
+  order : Array String := #[]
+  forwards : Std.HashMap String Decl := {}
+  core : Std.HashMap String String := {}
+  imports : Std.HashMap String String := {}
+  deriving Inhabited
+
+def Interface.origin (m : Interface) := m.package ++ "/" ++ m.name
+
+def Interface.insertMember (m : Interface) (f : Member) : Result Interface := do
+  if m.members.contains f.name.text || m.forwards.contains f.name.text then throw s!"{m.path}:{f.name.line}: duplicate shared declaration {f.name.text}"
+  return {m with members := m.members.insert f.name.text f, order := m.order.push f.name.text}
+
+def Interface.collect (m : Interface) (source : ParsedModule) (path : String) (body : Bool) : Result Interface := do
+  if source.name.text != m.name then failAt path source.name.toSite "S_MODULE" s!"expected module {m.name}, found {source.name.text}"
+  let mut m := m
+  for i in source.imports do
+    if let some prior := m.imports[i.alias.text]? then
+      if prior != i.path.text then failAt path i.alias.toSite "S_IMPORT" s!"ambiguous shared type qualifier {i.alias.text}"
+    m := {m with imports := m.imports.insert i.alias.text i.path.text}
+  for d in source.declarations do
+    match d.value with
+    | .implements .. | .projection .. => continue
+    | .function f =>
+      if body && !d.isPublic then continue
+      if !body && !(f.body matches .signature) then
+        failAt path d.name.toSite "S_SIGNATURE" "a package interface declares procedures without bodies"
+      if f.body matches .forwarding .. then
+        if m.members.contains d.name.text || m.forwards.contains d.name.text then
+          failAt path d.name.toSite "S_DUPLICATE" s!"duplicate shared declaration {d.name.text}"
+        m := {m with forwards := m.forwards.insert d.name.text d,order := m.order.push d.name.text}
+        continue
+      let some result := f.result | failAt path d.name.toSite "S_SIGNATURE" "a shared procedure needs a result contract"
+      if f.params.any (·.type.isNone) then failAt path d.name.toSite "S_SIGNATURE" "a shared parameter requires an explicit type"
+      m ← m.insertMember ⟨d.name,d.isPublic,f.params,result,f.effects.getD #[],f.exits⟩
+    | _ =>
+      if m.types.contains d.name.text then failAt path d.name.toSite "S_DUPLICATE" s!"duplicate shared type {d.name.text}"
+      m := {m with types := m.types.insert d.name.text d}
+  return m
+
+def textToken (text : String) : Token := (Site.atPosition 0 0).token text
+
+private def typeToJson : TypeRef → Json
+  | .named t => toJson t.text
+  | .host t => Json.mkObj [("host",toJson t.text)]
+  | .result a b => Json.mkObj [("Result",toJson #[a.text,b.text])]
+
+private def typeFromJson (j : Json) : Result TypeRef := do
+  if let .str n := j then return .named (textToken n)
+  if let .ok (args : Array String) := j.getObjValAs? (Array String) "Result" then
+    if let #[a,b] := args then return .result (textToken a) (textToken b)
+  return .host (textToken (← j.getObjValAs? String "host"))
+
+private def typeChildren : TypeRef → List String
+  | .named n => [n.text] | .result a b => [a.text,b.text] | .host _ => []
+
+private def declChildren (d : Decl) : List String := match d.value with
+  | .record fs => fs.toList.flatMap (fun (_,ty) => typeChildren ty)
+  | .sum vs => vs.toList.flatMap (fun (_,terms) => terms.toList.flatMap typeChildren)
+  | _ => []
+
+private def typeDeclJson (d : Decl) : Json :=
+  let pair := fun (label : String) (fields : Json) => Json.arr #[.str label,fields]
+  match d.value with
+  | .domain lo hi => pair "domain" (toJson #[lo,hi])
+  | .resource fin => pair "resource" (toJson (fin.map (·.text)))
+  | .record fs => pair "record" (toJson (fs.map fun (n,t) => (n.text,typeToJson t)))
+  | .sum vs => pair "sum" (toJson (vs.map fun (tag,ts) => (tag.text,ts.map typeToJson)))
+  | _ => .null
+
+private def typeDeclFrom (j : Json) : Result DeclValue := do
+  let #[.str label,fields] ← j.getArr? | throw "invalid shared type declaration"
+  match label with
+  | "domain" =>
+    let #[lo,hi] ← fromJson? (α := Array Int) fields | throw "invalid domain bounds"
+    return .domain lo hi
+  | "resource" => return .resource ((← fromJson? (α := Option String) fields).map textToken)
+  | "record" =>
+    let fs ← fromJson? (α := Array (String × Json)) fields
+    return .record (← fs.mapM fun (s,t) => do pure (textToken s,← typeFromJson t))
+  | "sum" =>
+    let vs ← fromJson? (α := Array (String × Array Json)) fields
+    return .sum (← vs.mapM fun (n,ts) => do pure (textToken n, ← ts.mapM typeFromJson))
+  | s => throw s!"unknown shared type {s}"
+
+def Member.api (f : Member) : Json :=
+  let exits := if f.exits.isEmpty then .null else Json.mkObj (f.exits.toList.map fun e =>
+    (e.edge.text,Json.arr #[toJson (e.live.map (·.text)),toJson e.tag.text,toJson (e.payload.map (·.text))]))
+  Json.mkObj [("name",toJson f.name.text),("public",toJson f.public),("effects",toJson (f.effects.map (·.text))),
+    ("params",toJson (f.params.map fun p => Json.arr #[.str p.name.text,.str p.mode.spelling,typeToJson p.type.get!])),
+    ("result",typeToJson f.result),("exits",exits)]
+
+private def memberFrom (j : Json) : Result Member := do
+  let name ← j.getObjValAs? String "name"
+  let params ← (← j.getObjValAs? (Array Json) "params").mapM fun v => do
+    let #[.str n,.str mode,ty] ← v.getArr? | throw "invalid shared parameter"
+    let m ← match mode with
+      | "value" => pure ParamMode.value | "view" => pure .view | "edit" => pure .edit | "take" => pure .take
+      | other => throw s!"unknown shared parameter mode {other}"
+    return ⟨textToken n,m,some (← typeFromJson ty)⟩
+  let mut exits := #[]
+  let es ← j.getObjVal? "exits"
+  if es != .null then
+    for edge in ["ok","err"] do
+      let e ← es.getObjVal? edge
+      let #[live,.str tag,fields] ← e.getArr? | throw s!"invalid {edge} exit"
+      let ls ← fromJson? (α := Array String) live
+      let fs ← fromJson? (α := Array String) fields
+      exits := exits.push ⟨textToken edge,ls.map textToken,textToken tag,fs.map textToken⟩
+  return ⟨textToken name,← j.getObjValAs? Bool "public",params,← typeFromJson (← j.getObjVal? "result"),
+    (← j.getObjValAs? (Array String) "effects").map textToken,exits⟩
+
+def jsonPairs (j : Json) : Result (List (String × Json)) := do
+  let tree ← j.getObj?
+  return tree.fold (fun xs k v => (k,v) :: xs) []
+
+def Interface.fromApi (j : Json) : Result Interface := do
+  let name ← j.getObjValAs? String "module"
+  let pkg ← j.getObjValAs? String "package"
+  let exports := Std.HashSet.ofList (← j.getObjValAs? (List String) "public_types")
+  let pairs := fun (key : String) => do
+    let xs ← jsonPairs (← j.getObjVal? key)
+    pure (Std.HashMap.ofList (← xs.mapM fun (k,v) => do return (k,← v.getStr?)))
+  let core ← pairs "core"
+  let imports ← pairs "imports"
+  let mut m : Interface := { name, package := pkg, path := pkg ++ "/" ++ name, core, imports }
+  for (n,t) in (← jsonPairs (← j.getObjVal? "types")) do
+    m := {m with types := m.types.insert n { name := textToken n,isPublic := exports.contains n,value := ← typeDeclFrom t }}
+  for f in (← j.getObjValAs? (Array Json) "functions") do m ← m.insertMember (← memberFrom f)
+  return m
+
+def Interface.api (m : Interface) : Json := Id.run do
+  let publicTypes := m.types.toList.filterMap fun (n,d) => if d.isPublic then some n else none
+  let functions := m.order.filterMap fun n => m.members[n]?.bind (fun f => if f.public then some f else none)
+  let mut types : Std.HashMap String Json := {}
+  let mut pending := publicTypes ++ functions.toList.flatMap fun f =>
+    typeChildren f.result ++ f.params.toList.flatMap (fun p => p.type.toList.flatMap typeChildren)
+  while !pending.isEmpty do
+    let h :: rest := pending | break
+    pending := rest
+    unless types.contains h do
+      if let some d := m.types[h]? then
+        types := types.insert h (typeDeclJson d)
+        pending := declChildren d ++ pending
+  return Json.mkObj [("module",toJson m.name),("package",toJson m.package),("core",Json.mkObj (m.core.toList.map fun (k,v) => (k,toJson v))),
+    ("types",Json.mkObj types.toList),("public_types",toJson publicTypes.mergeSort),("imports",Json.mkObj (m.imports.toList.map fun (k,v) => (k,toJson v))),
+    ("functions",toJson (functions.map fun f => f.api.mergeObj (Json.mkObj [("symbol",toJson (memberName m.package m.name f.name.text))])))]
+
+/-- Both unqualified imports of unique modules and package-qualified imports select
+    the original module identity. A local module shadows imported short names. -/
+structure Scope where
+  modules : Std.HashMap String Interface := {}
+  names : Std.HashMap String (List String) := {}
+  deriving Inhabited
+
+def Scope.add (s : Scope) (m : Interface) (localModule : Bool) : Scope := Id.run do
+  let full := m.origin
+  let base := m.package.splitOn "@" |>.head!
+  let names := s.names.insert (base ++ "." ++ m.name) [full]
+  let choices := names.getD m.name []
+  let names := names.insert m.name (if localModule then [full] else full :: choices)
+  return {modules := s.modules.insert full m, names}
+
+def Scope.module? (s : Scope) (name : String) : Result Interface := do
+  match s.names.getD name [] with
+  | [k] => return s.modules[k]!
+  | [] => throw s!"unknown imported module {name}"
+  | _ => throw s!"ambiguous imported module {name}"
+
+def qualified (s : String) : Option (String × String) := do
+  let k := s.splitOn "."
+  let _ :: _ :: _ := k | none
+  return (String.intercalate "." k.dropLast,k.getLast!)
+
+def Scope.type (s : Scope) (m : Interface) (name : String) : Result (Interface × Decl) := do
+  if let some (alias,n) := qualified name then
+    let other ← s.module? (m.imports.getD alias alias)
+    if let some d := other.types[n]? then if d.isPublic then return (other,d)
+  if let some d := m.types[name]? then return (m,d)
+  throw s!"{m.path}: unknown or private shared type {name}"
+
+private def reexported (scope : Scope) (source from_ : Interface) (t : TypeRef) : Result TypeRef := do
+  let reference := fun (n : Token) => do
+    if ["Bool","Bytes","Words"].contains n.text && !from_.types.contains n.text then return n
+    let (owner,d) ← scope.type from_ n.text
+    if owner.origin == source.origin then return {n with text := d.name.text}
+    let pkg := (owner.package.splitOn "@").head!
+    return {n with text := pkg ++ "." ++ owner.name ++ "." ++ d.name.text}
+  match t with
+  | .named n => return .named (← reference n)
+  | .result ok err => return .result (← reference ok) (← reference err)
+  | .host _ => return t
+
+private structure ExportState where
+  signatures : Std.HashMap String Member := {}
+  active : Std.HashSet String := {}
+
+private partial def forwarded (scope : Scope) (m : Interface) (name : String) :
+    StateT ExportState (Except String) Member := do
+  if let some f := m.members[name]? then return f
+  let key := memberName m.package m.name name
+  if let some f := (← get).signatures[key]? then return f
+  let some d := m.forwards[name]? | throw s!"{m.path}: unknown or private member {m.name}.{name}"
+  if (← get).active.contains key then throw s!"{m.path}:{d.name.line}: cyclic forwarding declarations are unsupported"
+  let .function {body := .forwarding t bindings,..} := d.value | throw "invalid forwarding declaration"
+  let some (qualifier,callee) := qualified t.text | throw s!"{m.path}:{t.line}: forwarding requires an imported public function"
+  let some targetName := m.imports[qualifier]? | throw s!"{m.path}:{t.line}: qualification requires an import of {qualifier}"
+  let owner ← scope.module? targetName
+  modify fun s => {s with active := s.active.insert key}
+  let target ← forwarded scope owner callee
+  unless target.public do throw s!"{m.path}:{t.line}: unknown or private member {t.text}"
+  let bound := Std.HashSet.ofList (bindings.toList.map (·.1.text))
+  let mut params := #[]
+  for p in target.params do
+    unless bound.contains p.name.text do
+      params := params.push {p with type := some (← reexported scope m owner p.type.get!)}
+  let f := {name := d.name,public := true,params,result := ← reexported scope m owner target.result,
+            effects := target.effects,exits := #[] : Member}
+  modify fun s => {s with active := s.active.erase key,signatures := s.signatures.insert key f}
+  return f
+
+/-- A public forwarding has the same interface as its imported target, minus
+    arguments supplied by the alias. Types keep their defining module's identity. -/
+def closeExports (s : Scope) (modules : Array Interface) : Result (Scope × Array Interface) := do
+  let mut result := s
+  let mut closed := #[]
+  let mut state : ExportState := {}
+  for m in modules do
+    let mut members := m.members
+    for (name,_) in m.forwards do
+      let (f,next) ← (forwarded s m name).run state
+      members := members.insert name f
+      state := next
+    let m := {m with members}
+    result := {result with modules := result.modules.insert m.origin m}
+    closed := closed.push m
+  return (result,closed)
+
+end Vive.Surface.Package

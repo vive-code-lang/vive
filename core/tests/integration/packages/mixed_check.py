@@ -80,6 +80,21 @@ end
         assert json.loads(result)==expected
 
 
+def package_framed_peer(tmp):
+    """Resolve a framed call in its local module before assigning package link names."""
+    project = tmp / 'physical'
+    project.mkdir()
+    (project / 'vive.toml').write_text('[package]\nname="physical"\nversion="1"\n'
+        '[[module]]\nname="math"\ncore=["math.vive"]\n[exports]\n"math.inc"="vive_inc"\n')
+    (project / 'math.vive').write_text(
+        'proc identity in val x:word result?:word ok = result err =\n'
+        '  set result x\n  return ok\nend\n'
+        'proc inc in val x:word result?:word ok = result err =\n'
+        '  surface {\n    return identity(x) + 1;\n  }\nend\n')
+    assert command('run',project,tmp/'physical-cache','--entry','math.inc','--inputs','41') == {
+        'status':'ok','result':42}
+
+
 def framed_windows(tmp):
     """A window has its own extent. Its lifetime ends on either call exit."""
     source = tmp/'windows.vive'
@@ -154,6 +169,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix='vive-mixed-check-') as td:
         tmp=Path(td)
         framed_calls(tmp)
+        package_framed_peer(tmp)
         framed_windows(tmp)
         checked_offsets(tmp)
         p=tmp/'lib'

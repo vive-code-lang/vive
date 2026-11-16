@@ -1,0 +1,137 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Package.Interface
+import Vive.Surface.Types
+import Vive.Surface.Resolve.Rewrite
+
+namespace Vive.Surface.Package
+
+def unitSymbol (m : Interface) (path name : String) := memberName m.origin path name
+
+def Scope.resolveTy (s : Scope) (m : Interface) (t : TypeRef) (mode := ParamMode.value) : Result Ty := do
+  let named := fun (n : Token) => do
+    if n.text == "Bool" then return Ty.named "Bool"
+    if n.text == "Bytes" && !m.types.contains n.text && (mode == .view || mode == .edit) then
+      return .view (if mode == .edit then .mutableBytes else .bytes)
+    if n.text == "Words" && !m.types.contains n.text && mode == .view then return .view .words
+    let (owner,decl) ← s.type m n.text
+    return Ty.named (memberName owner.package owner.name decl.name.text)
+  match t with
+  | .named t => named t
+  | .host t => return .host t.text
+  | .result a b => return .result (← named a) (← named b)
+
+def Scope.resolveRef (s : Scope) (m : Interface) (r : TypeRef) (mode := ParamMode.value) : Result TypeRef := do
+  let ty ← s.resolveTy m r mode
+  match r,ty with
+  | .named n,_ => return .named {n with text := ty.spelling}
+  | .result a b,.result ta tb => return .result {a with text := ta.spelling} {b with text := tb.spelling}
+  | _,_ => return r
+
+structure Names where
+  scope : Scope
+  owner : Interface
+  file : String
+  privateNames : Std.HashMap String String := {}
+
+def Names.local (ctx : Names) (name : String) : String := Id.run do
+  if let some id := ctx.privateNames[name]? then return id
+  if ctx.owner.types.contains name || ctx.owner.members.contains name then return memberName ctx.owner.package ctx.owner.name name
+  return ctx.owner.core.getD name name
+
+def Names.resolve (ctx : Names) (t : Token) : Result Token := do
+  let some (qualifier,name) := qualified t.text | return {t with text := ctx.local t.text}
+  let module ← if qualifier == ctx.owner.name then pure ctx.owner else do
+    let some key := ctx.owner.imports[qualifier]? | failAt ctx.file t.toSite "S_IMPORT" s!"module {qualifier} is not imported"
+    ctx.scope.module? key
+  if let some f := module.members[name]? then
+    if module.origin != ctx.owner.origin && !f.public then throw s!"{ctx.file}:{t.line}: {module.name}.{name} is private"
+    return {t with text := memberName module.package module.name name}
+  if let some d := module.types[name]? then
+    if module.origin != ctx.owner.origin && !d.isPublic then throw s!"{ctx.file}:{t.line}: {module.name}.{name} is private"
+    return {t with text := memberName module.package module.name name}
+  if let some sym := module.core[name]? then return {t with text := sym}
+  throw s!"{ctx.file}:{t.line}: unknown or private member {qualifier}.{name}"
+
+private def Names.rewrite (ctx : Names) : NameRewrite := {
+  call := fun t => do return {← ctx.resolve t with constructorName := some t.text}
+  annotation := fun t => do
+    if t.text.startsWith "Result[" then
+      if let [ok,err] := ((t.text.drop 7).dropRight 1).splitOn "," then
+        let ty ← ctx.scope.resolveRef ctx.owner (.result {t with text := ok} {t with text := err})
+        return {t with text := ty.spelling}
+    return ← ctx.resolve t
+  field := fun root _ => do
+    if let .name n := root then
+      if ctx.owner.imports.contains n.text then
+        failAt ctx.file n.toSite "S_UNSUPPORTED" "imported members are types or direct calls in this profile"
+}
+
+def resolvedFn (ctx : Names) (f : FunctionDecl) : Result FunctionDecl := do
+  let params ← f.params.mapM fun p => do return {p with type := ← p.type.mapM (ctx.scope.resolveRef ctx.owner · p.mode)}
+  let result ← f.result.mapM (ctx.scope.resolveRef ctx.owner ·)
+  let body ← match f.body with
+    | .statements b => do pure <| .statements (← b.mapM ctx.rewrite.stmt)
+    | .forwarding n args => do
+      let args ← args.mapM fun (t,e) => do return (t,← ctx.rewrite.expr e)
+      pure <| .forwarding (← ctx.resolve n) args
+    | other => pure other
+  return {f with params,result,body}
+
+private def resolveTypeDecl (ctx : Names) (d : Decl) : Result Decl := do
+  let values ← match d.value with
+    | .domain lo hi => pure (.domain lo hi)
+    | .record fs => do pure <| .record (← fs.mapM fun (n,t) => do return (n,← ctx.scope.resolveRef ctx.owner t))
+    | .sum arms => do pure <| .sum (← arms.mapM fun (n,ts) => do return (n,← ts.mapM (ctx.scope.resolveRef ctx.owner ·)))
+    | .resource n => do pure <| .resource (← n.mapM ctx.resolve)
+    | .projection names t => do pure <| .projection (← names.mapM ctx.resolve) (← ctx.scope.resolveRef ctx.owner t)
+    | t => pure t
+  return {d with name := ← ctx.resolve d.name,value := values}
+
+/-- Resolved public and private nominal declarations are shared by signatures from either
+    language; retain source visibility even for modules read from a compiled object. -/
+def typeUnit (s : Scope) (m : Interface) : Result ParsedModule := do
+  let ctx : Names := ⟨s,m,m.path,{}⟩
+  let decls ← m.types.toList.mapM fun (_,d) => resolveTypeDecl ctx d
+  return {name := textToken m.origin,imports := #[],declarations := decls.toArray}
+
+/-- Core implementations and external logical imports contribute signatures only. -/
+def addSignatures (s : Scope) (env : TypeEnv) : Result TypeEnv := do
+  let mut signatures := env.signatures
+  for (_,m) in s.modules do
+    for n in m.order do
+      let f := m.members[n]!
+      let params ← f.params.mapM fun p => do return (p.name.text,← s.resolveTy m p.type.get! p.mode)
+      let signature := {params,result := ← s.resolveTy m f.result,modes := f.params.map (·.mode),
+                        effects := f.effects.map (·.text) : FunctionType}
+      signatures := signatures.insert (memberName m.package m.name n) signature
+  return {env with signatures}
+
+/-- A shared signature can be implemented by a body with its own parameter names.
+    Its type and both return frames continue to come from the interface. -/
+def linked (scope : Scope) (m : Interface) (file : String) (unit : ParsedModule) : Result ParsedModule := do
+  let mut privateNames := {}
+  for d in unit.declarations do
+    if d.value matches .function .. then
+      unless m.members.contains d.name.text do
+        privateNames := privateNames.insert d.name.text (unitSymbol m file d.name.text)
+  let ctx : Names := ⟨scope,m,file,privateNames⟩
+  let mut decls := #[]
+  for d in unit.declarations do
+    let f ← match d.value with
+      | .function f => pure f
+      | .implements ns b => do
+        let some entry := m.members[d.name.text]? | throw s!"{file}:{d.name.line}: no declaration for {d.name.text}"
+        if ns.size != entry.params.size then failAt file d.name.toSite "S_ARITY" s!"{d.name.text} expects {entry.params.size} parameters"
+        let params := ns.zipWith (fun n p => {p with name := n}) entry.params
+        pure {params, result := entry.result, effects := some entry.effects, exits := entry.exits, body := .statements b}
+      | _ =>
+        decls := decls.push (← resolveTypeDecl ctx d)
+        continue
+    let n ← ctx.resolve d.name
+    let f := if (f.body matches .signature) && !m.members.contains d.name.text then
+      {f with body := .provider d.name #[]} else f
+    let declaredPublic := (m.members[d.name.text]?.map (·.public)).getD false
+    decls := decls.push {d with name := n, isPublic := declaredPublic, value := .function (← resolvedFn ctx f)}
+  return {unit with name := {unit.name with text := m.origin},declarations := decls}
+
+end Vive.Surface.Package
