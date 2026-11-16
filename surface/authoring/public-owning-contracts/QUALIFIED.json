@@ -1,0 +1,64 @@
+{
+  "status": "finite-matched-behavior-pass-authored-token-target-not-met",
+  "runtime_revision": "1a7ae934f986d7533b9de9b8550c8ea1c343b0d7",
+  "token_revision": "b1fff1bd48d2d16fa332e9c4a582b6a90a38527e",
+  "treatments": 6,
+  "commands": 465,
+  "expected_exits": {
+    "0": 459,
+    "1": 6
+  },
+  "runtime_actual_exit": 0,
+  "supervisor_exit": 0,
+  "supervisor_seconds": 230.56606500199996,
+  "cohorts": {
+    "reference": 33,
+    "alternate_reference": 3,
+    "cleanup_reference": 18,
+    "invalid_reference": 24,
+    "native": 66,
+    "alternate_native": 6,
+    "cleanup_native": 36,
+    "invalid_native": 48,
+    "faults": 18,
+    "scripted_reference": 9,
+    "scripted_native": 18
+  },
+  "token_screen": [
+    {
+      "encoding": "cl100k_base",
+      "Source_unique": 1144,
+      "Core_unique": 1259,
+      "common_provider": 847,
+      "authored_ratio_Source_over_Core": 0.9086576648133439,
+      "plus_provider_ratio": 0.9453941120607787,
+      "comment_line_removed_view": {
+        "Source": 1144,
+        "Core": 1141,
+        "ratio_Source_over_Core": 1.002629272567923,
+        "scope": "Mechanical comment-only-line removal for both layers; all original maintained bytes also counted. Not a separately executed source treatment or static-parity qualification."
+      }
+    },
+    {
+      "encoding": "o200k_base",
+      "Source_unique": 1147,
+      "Core_unique": 1271,
+      "common_provider": 850,
+      "authored_ratio_Source_over_Core": 0.9024390243902439,
+      "plus_provider_ratio": 0.9415370108439416,
+      "comment_line_removed_view": {
+        "Source": 1147,
+        "Core": 1152,
+        "ratio_Source_over_Core": 0.9956597222222222,
+        "scope": "Mechanical comment-only-line removal for both layers; all original maintained bytes also counted. Not a separately executed source treatment or static-parity qualification."
+      }
+    }
+  ],
+  "cleanup": {
+    "ELF_retired": 36,
+    "allocated_bytes_recovered": 897024,
+    "owned_Rust_outputs": 0
+  },
+  "retained_evidence": "docs/research/results/factored-writer-linux-20261116.json",
+  "limits": "Six repeated treatments, not six independent case cohorts. Alternate decision uses retained stimulus; CloseErr7/discardErr7 are scripted score-only. Mechanical comment-line removal is an analytical count view, not separately executed code. Static numeric/nominal/finalizer and ordinary edit parity, complete query/teaching/repair/failure costs and minimum2x remain open. No native theorem, speed or binary-size claim."
+}
