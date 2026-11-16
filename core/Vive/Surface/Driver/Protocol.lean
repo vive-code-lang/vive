@@ -28,8 +28,15 @@ private def errorRecord (input : Json) (e : IO.Error) : IO (UInt32 × Json) := d
     let col ← IO.ofExcept <| d.getObjValAs? Nat "column"
     let some text := (source.splitOn "\n")[line-1]? | return (code,record)
     let some tokens := (Vive.Surface.lex label text line).toOption | return (code,record)
-    let some atSite := tokens.find? (·.column == col) | return (code,record)
-    return (code,record.setObjVal! "token" (toJson atSite.text))
+    let some start := tokens.findIdx? (·.column == col) | return (code,record)
+    let mut token := tokens[start]!.text
+    let mut index := start + 1
+    -- The parser joins qualified names into one reference at its first token.
+    if Identifier.valid token then
+      while index + 1 < tokens.size && tokens[index]!.text == "." && Identifier.valid tokens[index+1]!.text do
+        token := token ++ "." ++ tokens[index+1]!.text
+        index := index + 2
+    return (code,record.setObjVal! "token" (toJson token))
   catch _ => return (code,record)
 
 def rpc (handle : Json → IO Json) (input : String) : IO (UInt32 × Json) := do

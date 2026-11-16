@@ -233,6 +233,24 @@ private def patternPayloads : Parse (Array Token) := do
   expect ")"
   return names
 
+/-- A call's located token covers its complete, possibly qualified callee name. -/
+def callName (root : Token) (fields : Array Token) : Token :=
+  if fields.isEmpty then root else {root with text := String.intercalate "." (root.text :: fields.toList.map (·.text))}
+
+/-- Recover the spelling represented by a source coordinate in an editor diagnostic.
+    Field reads have separate tokens; a qualified function call carries one name. -/
+def tokenAtColumn (tokens : Array Token) (column : Nat) : Option Token := do
+  let i ← tokens.findIdx? (·.column == column)
+  let root := tokens[i]!
+  let mut j := i+1
+  let mut fields := #[]
+  while (tokens[j]?).any (·.text == ".") do
+    let some field := tokens[j+1]? | break
+    unless validName field.text do break
+    fields := fields.push field
+    j := j+2
+  return if (tokens[j]?).any (·.text == "(") then callName root fields else root
+
 private def closeBlock (opening : Token) : Parse Bool := do
   let t ← peek
   if ["<eof>","module","import","pub","domain","sum","resource"].contains t.text ||
@@ -261,8 +279,7 @@ mutual
           let mut fields := #[]
           while ← accept "." do fields := fields.push (← identifier)
           if ← accept "(" then
-            let name := if fields.isEmpty then root else
-              {root with text := String.intercalate "." (root.text :: fields.toList.map (·.text))}
+            let name := callName root fields
             let mut args := #[]
             unless ← accept ")" do
               repeat

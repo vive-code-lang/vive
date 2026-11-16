@@ -40,7 +40,7 @@ partial def statements (xs : Array Stmt) (top := false) : Solve Bool := do
   let mut terminal := false
   let mut capturePrefix := top
   for (st,i) in xs.zipIdx do
-    if terminal then atSite st.site "S_UNSUPPORTED" "unreachable statements are outside scalar-0"
+    if terminal then atSite (((← get).heads[st.site.key]?).map (·.toSite) |>.getD st.site) "S_UNSUPPORTED" "unreachable statements are outside scalar-0"
     unless st matches .capture .. do capturePrefix := false
     let rhs := match st with | .bind _ _ e | .assign _ e | .assignField _ _ e => some e.site.key | _ => none
     modify fun q => {q with rhs}
@@ -109,6 +109,9 @@ partial def statements (xs : Array Stmt) (top := false) : Solve Bool := do
       discard <| nested <| statements body
       modify fun q => {q with inside := q.inside-1}
     | .count t endpoint body =>
+      if let .name n := endpoint then
+        if (← typeOf (← lookup n).var).any (· matches .host _ | .hostSlice _) then
+          atSite endpoint.site "S_TYPE" "count iteration requires a zero-based numeric domain"
       let v ← expression endpoint
       require (.count t.toSite v); stored endpoint
       modify fun q => {q with inside := q.inside+1}
@@ -131,7 +134,11 @@ partial def statements (xs : Array Stmt) (top := false) : Solve Bool := do
     | .patternBind tag names e otherwise =>
       modify fun q => {q with hasPattern := true}
       let ty ← outcome e
-      if ((← get).env.alternatives ty).size < 2 then atSite tag.toSite "S_MATCH" "refutable pattern bindings require at least two alternatives"
+      let env := (← get).env
+      let owns := fun kind => env.isResource kind || (env.fields kind).any (env.isResource ·.2)
+      if (env.alternatives ty).any (·.2.any owns) then
+        atSite tag.toSite "S_RESOURCE" "scalar pattern bindings cannot discard resource alternatives"
+      if (env.alternatives ty).size < 2 then atSite tag.toSite "S_MATCH" "refutable pattern bindings require at least two alternatives"
       unless ← nested (statements otherwise) do atSite tag.toSite "S_CONTROL" "pattern binding else must return, break or continue on every path"
       openFields tag names ty
     | .capture t e =>

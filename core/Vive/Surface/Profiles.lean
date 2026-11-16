@@ -21,14 +21,18 @@ private def control (g : Graph) (providerBytes : Bool) : Except String Unit := d
         u.fail p.name.toSite "S_VIEW" "mutable bytes require the normal Source profile"
   if let some (u,s) := g.site? (·.facts.count) then
     u.fail s "S_UNSUPPORTED" "count iteration requires the normal checked Source profile"
+  -- Imports resolve nominal type references before parameter modes. The raw
+  -- provider byte experiment only binds unqualified standalone declarations.
+  let linked := g.units.size > 1 || g.units.any (fun u => u.source.declarations.any
+    (fun d => d.isPublic && (d.value matches .record _ | .resource _)))
   for u in g.units do
     for f in u.functions do
       for p in f.fn.params do
         if p.type.any (· matches .host _) then
           u.fail p.name.toSite "S_UNSUPPORTED" "host type references require the normal checked Source profile"
         let some (.named n) := p.type | continue
-        if !u.declared.contains n.text && (n.text == "Words" || (!providerBytes && n.text == "Bytes")) then
-          if p.mode != .value then u.fail p.name.toSite "S_RESOURCE" "access modes require an opaque owner input"
+        if !u.declared.contains n.text && (n.text == "Words" || ((linked || !providerBytes) && n.text == "Bytes")) then
+          if !linked && p.mode != .value then u.fail p.name.toSite "S_RESOURCE" "access modes require an opaque owner input"
           u.fail n.toSite "S_TYPE" s!"unknown type {n.text}"
       for (name,at_,literalEnds) in f.facts.windowCalls do
         if let some (_,target) := g.target? u name.text then

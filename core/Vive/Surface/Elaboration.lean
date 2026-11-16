@@ -10,6 +10,7 @@ private structure Work where
   path : String
   decl : Decl
   function : FunctionDecl
+  heads : StatementHeads
   deriving Inhabited
 
 private structure Inferred where
@@ -89,7 +90,7 @@ private def collect (work : Array Work) : Solve (Array Inferred) := do
   let mut result := #[]
   for w in work do
     let f := (← get).signatures.get! w.decl.name.text
-    modify fun q => {q with path := w.path,locals := {},scope := {},exprs := {},bindings := {},origins := {},
+    modify fun q => {q with path := w.path,heads := w.heads,locals := {},scope := {},exprs := {},bindings := {},origins := {},
                             stored := {},synthetic := {},calls := {},inside := 0,result := f.result,task := false,hasPattern := false,
                             markedScope := false,propagation := none,rhs := none}
     for (name,v,_) in f.params do bind name v false true
@@ -168,7 +169,7 @@ def checkPrepared (sources : Array (String × ParsedModule)) (env : TypeEnv) (ex
   let mut work := #[]
   for (path,m) in sources do
     for d in m.declarations do
-      if let .function f := d.value then work := work.push (⟨path,d,f⟩ : Work)
+      if let .function f := d.value then work := work.push (⟨path,d,f,m.statementHeads⟩ : Work)
   let run : Solve CheckedModule := do
     let inferred ← collect work
     solveDefaults

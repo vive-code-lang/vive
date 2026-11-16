@@ -88,6 +88,8 @@ mutual
       let base ← place root
       let ty ← known root.site base "record projection requires an exact input contract; add an annotation"
       let members := env.fields ty
+      if (ty matches .view .bytes | .view .mutableBytes) && !env.contextualPositions then
+        atSite member.toSite "S_UNSUPPORTED" "byte value projections require the normal Source view profile"
       if member.text == "len" && (ty matches .view _) then return ← note e.site (← fresh (some .rawWord))
       if packedLayout member.text && (ty == .view .bytes || ty == .view .mutableBytes) then
         return ← note e.site base
@@ -98,7 +100,9 @@ mutual
       let ty ← known root.site v
       indexValue pos
       match ty with
-      | .view _ => note s (← fresh (some .rawWord))
+      | .view k =>
+        if k != .words && !env.contextualPositions then atSite s "S_UNSUPPORTED" "byte value projections require the normal Source view profile"
+        note s (← fresh (some .rawWord))
       | _ => atSite s "S_UNSUPPORTED" "indexing requires an incoming byte or word view"
     | .window root s lo hi =>
       let v ← place root

@@ -37,6 +37,7 @@ structure Problem where
   env : TypeEnv
   externalNames : Std.HashSet String := {}
   path : String := ""
+  heads : StatementHeads := {}
   parents : Array Variable := #[]
   concrete : Std.HashMap Ty Var := {}
   signatures : Std.HashMap String Signature := {}
