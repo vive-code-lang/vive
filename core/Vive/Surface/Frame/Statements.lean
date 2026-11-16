@@ -116,11 +116,13 @@ private def ownedResult (dst : String) (e : Expr) : Compile String := do
     emit op.toSite ["unpack",root,tmp]
   | .call constructor args =>
     let (record,_) ← liftM <| Core.typeApplication ty
-    unless record == constructor.text do
+    let shapes := (← get).shapes
+    let variant := shapes[record]?.any (fun shape => shape.alternatives.contains constructor.text)
+    unless variant || record == constructor.text do
       let value ← expressionValue e
       emit e.site ["move",value,tmp]
       return tmp
-    let fields ← liftM <| (← get).shapes.fields ty
+    let fields ← liftM <| shapes.fields ty (if variant then some constructor.text else none)
     unless args.size == fields.length do problem constructor "wrong number of record fields"
     let mut operands := #[]
     for ((_,fieldType),arg) in fields.zip args.toList do
@@ -134,7 +136,7 @@ private def ownedResult (dst : String) (e : Expr) : Compile String := do
           expressionTo scalar arg
           pure scalar
       operands := operands.push place
-    emit constructor.toSite (["pack",tmp] ++ operands.toList)
+    emit constructor.toSite ((if variant then ["inject",tmp,constructor.text] else ["pack",tmp]) ++ operands.toList)
   | _ => problem (e.site.token "") "expected an owning constructor or move"
   return tmp
 
