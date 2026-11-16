@@ -2,7 +2,12 @@
 
 Status: design constraints for the bounded [buffered-writer control](../../surface/tests/resources/buffered-writer/CONTRACT.md), not an implemented I/O runtime. This extends the [operation-contract study](async-operation-contracts.md) across Core, Surface and adapters. Source reviewed: Linux man-pages 6.19, accessed 2026-11-15. The Open Group pages returned HTTP 403; the primary Linux manual was read directly.
 
-The [first bounded qualification](../../surface/tests/resources/buffered-writer/QUALIFIED.json) passes eight histories through existing checked transitions. Its native observer sees actual data/events; the scripted model observes public scores only. This does not admit the broader progress policies below.
+The [first bounded qualification](../../surface/tests/resources/buffered-writer/QUALIFIED.json) passes eight histories through existing checked transitions. Its native observer sees actual data/events; the scripted model observes public scores only. The separately [qualified known-prefix control](../../surface/tests/resources/buffered-writer/prefix/README.md)
+now observes explicit actual count1, the retained suffix, suffix-only retry and
+irreversible already-written bytes. It keeps Source unchanged and catches
+same-score duplicate replay. These scripted stop signals are not an OS errno or
+evidence of arbitrary kernel short/unknown writes; the remaining policies below
+stay open.
 
 A successful write can transfer only a prefix; a subsequent call may fail. It also does not establish durable storage. An adapter therefore needs a progress contract as well as an owner. [write(2)](https://man7.org/linux/man-pages/man2/write.2.html)
 

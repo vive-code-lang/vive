@@ -50,16 +50,23 @@ python3 surface/tests/resources/buffered-writer/check.py \
 
 Use a fresh output directory. The receiver guards HEAD, maintained inputs, tools
 and the compiled Lean imports, and retires its own six ELF products after use
-(163,840 allocated bytes). It does not rebuild tools. Raw release retention is
-pending; runtime receipts remain under the qualification's recorded scratch path.
+(163,840 allocated bytes). It does not rebuild tools. The original eight-case raw evidence, including the failed first receiver, is
+privately retained: [retention summary](../../../../docs/research/results/buffered-writer-linux.json).
+Restore with `python3 scripts/artifacts.py restore buffered-writer-linux --from release`;
+fresh download, exact inventory, isolated restore and optimized saved inspection
+all exit 0. Later acquisition additions remain separate.
 
 ## Boundaries
 
 Refusal is injected **before write**. Terminal error is injected **after actual
 close**. Real short/zero/error writes or actual close failures are fatal unsupported
 adapter observations, never relabeled ordinary refusal. Clean means application
-queue empty, not fsync durability. The initial eight histories do not activate
-acquisition/queue refusal or the additive Open/Queue/QueueClose Report arms.
-The two-byte synchronous queue does not qualify arbitrary buffered I/O, partial
-progress, cancellation, crash recovery, an SDK, native refinement or performance.
+queue empty, not fsync durability. The initial eight histories do not activate acquisition/queue refusal; the
+separate [four-case additive gate](acquisition/README.md) now qualifies the
+Open/Queue/QueueClose ordinary outcomes, with no Source-program changes.
+The separately [qualified prefix control](prefix/README.md) now preserves a
+known one-byte suffix with the same Source policy. This is an explicit requested
+prefix, not arbitrary kernel short-write handling. Unknown progress, arbitrary
+buffering, cancellation, crash recovery, SDK, native refinement and performance
+remain unqualified.
 [Contract and next cases](CONTRACT.md) · [Cross-layer progress research](../../../../docs/research/write-progress-and-terminal-custody.md).

@@ -1,0 +1,59 @@
+{
+  "schema": "buffered-writer-prefix-linux-retained/1",
+  "status": "passed-finite-additive-native-gate",
+  "artifact_conventions": "docs/artifacts/README.md",
+  "qualification_snapshot": "0ff1b5e41",
+  "qualification": "surface/tests/resources/buffered-writer/prefix/QUALIFIED.json",
+  "producer": "7b5ad55b223b7937c84da67f459e6b2792a2b5d3",
+  "Source_body_provider_model_freeze": "b8d0febd3",
+  "original_logical_freeze": "e35357b31",
+  "original_wire_freeze": "469980c2b",
+  "additive_packet": "f3e620676",
+  "producing_command": "Exact supervisor.json argv/stdout/stderr/exit, every command receipt and generated Core/C retained.",
+  "cohort_scope": {"original":8,"acquisition":4,"prefix":4,"new_in_this_packet":4},
+  "receipts": {"manual_contexts_in_combined_gate":16,"public_Reference":32,"pointer_native":64,"commands":200,"command_exits":{"0":193,"1":2,"2":5},"Source_refusals":5,"deliberate_missing_grants":2,"same_score_native_faults":3,"separate_symbolic_model_faults":1,"runner_exit":0,"saved_supervisor_exit":0},
+  "new_cohort_receipts": {"manual_histories":4,"public_Reference":8,"pointer_native":16,"attribution":"Four additive post-model contexts only; other histories and controls are replays."},
+  "conditions": {"call_modes":["inline","shared"],"native_optimizations":["O0","O2"],"native_ABI":"pointer-only","public_scalar_inputs":4,"public_score_words":1,"Reference_elements_held":0,"foreign_authority":"Exact provider trust passed explicitly; two missing-grant refusals remain expectedexit1."},
+  "additive_wire_rows": [
+    {"id":"prefix-seven-retry-suffix-success","inputs":[12,201,1,0],"ok":true,"words":[290816]},
+    {"id":"prefix-zero-discard-only-suffix","inputs":[0,255,0,0],"ok":true,"words":[786432]},
+    {"id":"prefix-zero-refusal-nine-abort-five","inputs":[255,0,1,0],"ok":true,"words":[1573445]},
+    {"id":"prefix-seven-retry-close-zero","inputs":[73,146,1,0],"ok":true,"words":[2125824]}
+  ],
+  "additive_data_oracles": [
+    {"id":"prefix-seven-retry-suffix-success","inputs":[12,201,1,0],"actions":{"flush":[{"write_prefix":1,"then_err":7},{"write_remaining":true,"then_ok":0}],"close":{"ok":0},"discard":{"ok":0}},"expected":{"report":{"Retried":[7]},"events":["open:W17","queue:W17:12,201","write-prefix:W17:12:err7","write:W17:201","close:W17:ok"],"states":[["Clean",[]],["Dirty",[12,201]],["Dirty",[201]],["Clean",[]],["Dead",[]]],"state_identities":[17,17,17,17,17],"state_liveness":[true,true,true,true,false],"sink":[12,201],"discarded":[],"actual_write_requests":[[12],[201]],"actual_write_results":[1,1],"counts":{"open_attempts":1,"writer_opens":1,"queue_calls":1,"flush_calls":2,"write_attempts":2,"writes":2,"close_attempts":1,"closes":1,"observer_opens":1,"observer_closes":1}}},
+    {"id":"prefix-zero-discard-only-suffix","inputs":[0,255,0,0],"actions":{"flush":[{"write_prefix":1,"then_err":0}],"close":{"ok":0},"discard":{"ok":0}},"expected":{"report":{"Flush":[0]},"events":["open:W17","queue:W17:0,255","write-prefix:W17:0:err0","discard:W17:255:ok"],"states":[["Clean",[]],["Dirty",[0,255]],["Dirty",[255]],["Dead",[]]],"state_identities":[17,17,17,17],"state_liveness":[true,true,true,false],"sink":[0],"discarded":[255],"actual_write_requests":[[0]],"actual_write_results":[1],"counts":{"open_attempts":1,"writer_opens":1,"queue_calls":1,"flush_calls":1,"write_attempts":1,"writes":1,"close_attempts":1,"closes":1,"observer_opens":1,"observer_closes":1}}},
+    {"id":"prefix-zero-refusal-nine-abort-five","inputs":[255,0,1,0],"actions":{"flush":[{"write_prefix":1,"then_err":0},{"prewrite_err":9}],"close":{"ok":0},"discard":{"err":5}},"expected":{"report":{"RetriesAbort":[0,9,5]},"events":["open:W17","queue:W17:255,0","write-prefix:W17:255:err0","refuse:W17:9","discard:W17:0:err5"],"states":[["Clean",[]],["Dirty",[255,0]],["Dirty",[0]],["Dirty",[0]],["Dead",[]]],"state_identities":[17,17,17,17,17],"state_liveness":[true,true,true,true,false],"sink":[255],"discarded":[0],"actual_write_requests":[[255]],"actual_write_results":[1],"counts":{"open_attempts":1,"writer_opens":1,"queue_calls":1,"flush_calls":2,"write_attempts":1,"writes":1,"close_attempts":1,"closes":1,"observer_opens":1,"observer_closes":1}}},
+    {"id":"prefix-seven-retry-close-zero","inputs":[73,146,1,0],"actions":{"flush":[{"write_prefix":1,"then_err":7},{"write_remaining":true,"then_ok":0}],"close":{"err":0},"discard":{"ok":0}},"expected":{"report":{"RetryClose":[7,0]},"events":["open:W17","queue:W17:73,146","write-prefix:W17:73:err7","write:W17:146","close:W17:err0"],"states":[["Clean",[]],["Dirty",[73,146]],["Dirty",[146]],["Clean",[]],["Dead",[]]],"state_identities":[17,17,17,17,17],"state_liveness":[true,true,true,true,false],"sink":[73,146],"discarded":[],"actual_write_requests":[[73],[146]],"actual_write_results":[1,1],"counts":{"open_attempts":1,"writer_opens":1,"queue_calls":1,"flush_calls":2,"write_attempts":2,"writes":2,"close_attempts":1,"closes":1,"observer_opens":1,"observer_closes":1}}}
+  ],
+  "observed_semantics": "A deliberate actual one-byte write commits the prefix; the exact live Dirty suffix survives adapter Err0/Err7, then explicit retry writes only suffix or discard drops suffix. Queue/state snapshots and complete file bytes independently detect duplicated prefix.",
+  "observation_boundary": {"native":"Actual file bytes, queue/identity/liveness snapshots, ordered events, writer/observer counters, actual write request bytes and syscall return counts.","Reference":"Scripted public score/status and zero held elements only; no physical file/queue/events.","private_Report_words_padding":"UNOBSERVED","source_calls":"No private Source helper/foreground call-count claim."},
+  "model_private": {"model":"c6def","probe":"dc243","observations":8,"reused_contexts":4,"output_order":["handle","head","tail","remaining","position","attempt"],"symbolic_fault":"Old head retained instead of suffix; public score unchanged, private symbolic state mismatched.","boundary":"Same four contexts repeated twice, not eight histories; Core model-private observation, no Source/public/native state projection."},
+  "native_faults": [
+    {"id":"discard-but-report-Done","same_public_words":true,"classification":"Source/Core admitted route fault"},
+    {"id":"corrupt-retained-queue","same_public_words":true,"classification":"Trusted foreign-data fault"},
+    {"id":"replay-original-after-prefix","same_public_words":true,"classification":"Trusted foreign-data fault"}
+  ],
+  "failure_publication": {"pointer_false_raw_word":987654321,"public_trap_words":[],"ordinary_error_zero":"Encoded by distinct wire tag, not Corefalse."},
+  "development_supplement": {"archive":"supplementary-scratch.tar.gz","members":39,"classification":"Original public proposal/native/model scratch; not producing Git or extra qualified histories. No claimed preimplementation chronology.","source_first_failure":"Earlier original writer provider S_LIBRARY/compile mkstemp failure remains in buffered-writer-linux; not duplicated."},
+  "guards": {"source_generated_inputs":416,"tools":7,"compiled_Lean_imports":163,"identities_unchanged":true},
+  "build_provenance": "UNKNOWN prebuilt tool association; receiver performs no rebuild/repair",
+  "API_fingerprint": "7c2c11dc16c6f53f4be3f64668465fa36843b26726f89623f800bfdbbdc43b8c",
+  "source_packaging": {"archive":"source-snapshot.tar.gz","producing_Git_records":297,"pinned_Git_records":18,"classification":"Exact producing source reconstructed from Git against every saved guard; original/four-additive packets/model/probe/committedQ separately pinned. No current-tree actor substitution."},
+  "prior_groups": {"original":"buffered-writer-linux","acquisition":"buffered-writer-acquisition-linux","historical_full":"prelude-matching-linux"},
+  "raw_gaps": [
+    "Exact producing/frozen source reconstructed from Git against saved guards; not during-run source copies.",
+    "Actual native file/queue/event JSON retained; transient OS files unlinked and owned ELF retired.",
+    "Public scripted Reference does not observe native data/events; model-state probes, when present, are separately symbolic.",
+    "No fresh full copy or private Fable consultation; original writer first failures remain in original group."
+  ],
+  "cleanup": {"owned_ELF_retired":7,"logical_bytes":213704,"allocated_bytes":217088,"retention_targets":0,"retention_builds":0,"owned_Rust_outputs":0,"shared_Core_cache_untouched":true},
+  "limits": [
+    "Original eight writer histories plus separately selected additive cohorts, repeated across inline/shared and pointer-native O0/O2. Scripted Reference observes public score/custody only, not file data/events. Native separately observes actual files, queue, identity, events and close counts. Refusal is injected before write; terminal errors after actual close. Real short/zero/error write and actual close failure are unsupported fatal adapter outcomes. Four post-model independent acquisition/queue refusal histories are separate from the eight originals. No acquired identity/file is inferred when open refuses. No SDK, general writer/arbitrary-or-uncertain-progress/durability/async/native theorem or performance/token claim. Known-prefix cohort uses explicit actual count1 requests, then an adapter stop signal, not OS errno/spontaneous kernel short write. Unknown progress/durability remain unsupported.",
+    "The four additions are separate from repeated original/earlier-additive controls; symbolic probes/faults are separately attributed.",
+    "Actual OS acquisition/write failure and arbitrary uncertain progress are not injected; requested count1 prefix is not a spontaneous kernel short write.",
+    "No new full copy; historical2856 full in prelude-matching-linux precedes this gate.",
+    "No SDK/value-root ABI, generic writer, arbitrary buffering, durability/fsync/async, native theorem, performance/token, binary-size or deployment claim."
+  ],
+  "retention": {"group":"buffered-writer-prefix-linux","tag":"evidence-2026-11-05","asset":"buffered-writer-prefix-linux-20261116.tar.gz","release_url":"https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/buffered-writer-prefix-linux-20261116.tar.gz","inventory":"docs/artifacts/inventories/buffered-writer-prefix-linux.json","restore_directory":".research-cache/evidence/pattern-in-scope/buffered-writer-prefix-linux-20261116","files":130,"bytes":2141551,"compressed_bytes":794347,"sha256":"705d49abda35479106c15e488d59e4fd8ff1e418512db60f6b840ce0bf991597","restore_command":"python3 scripts/artifacts.py restore buffered-writer-prefix-linux --from release","saved_reader_command":"python3 -O RESTORED_ROOT/review_saved.py RESTORED_ROOT VIVE_GIT_ROOT","verification_exits":{"upload":0,"fresh_download":0,"download_inventory":0,"standard_isolated_restore":0,"restored_inventory":0,"original_optimized_saved_inspection":0,"restored_optimized_saved_inspection":0},"prior_catalog_groups_preserved":253}
+}

@@ -10,6 +10,39 @@ same single child duty. Eight frozen contexts and the independently specified sa
 now qualify through both CLI emitters, checked Core, Reference and native.
 Multiple owners and owning nesting still need explicit aggregate cleanup policy.
 
+## Shared lowering mechanisms: next implementation
+
+The [independent Fable 5.2 review and corrected dispositions](../docs/research/fable-direction-review.md)
+prioritize reusable mechanisms over another special-purpose connector. First
+extend signature-directed call planning for one consumed owner returning three
+owning alternatives, addressing the [observed binder gap](../docs/research/owning-variant-call-inputs.md).
+Freeze independent owner/data/event and refusal cases before implementation;
+keep the existing writer packets and semantic-fault controls unchanged. Reuse
+operation roles only with complete types, origins/anchors, per-exit custody,
+loans, grants, effects and cleanup policy. Core remains admission authority.
+
+Extract a small typed lowering representation and obligation state incrementally
+where this slice exposes real duplication. Preserve current emitters and byte
+identity for unchanged paths initially; intentional optimization needs semantic
+controls rather than permanent text identity. Coordinate overlapping files with
+Jeff's batched actual-frame/structured-body lowering. A scalar-only Core factory
+remains a possible control, not the preferred workaround for missing binding.
+
+Then compare generated/derived declarations against repeated prototypes, counting
+provider/query/repair costs and preserving explicit refinements and lifecycle
+policy. Consider normal-exit inferred settlement only with an explicit per-phase
+loss/error policy: trap `using` is not consent to discard data on success. Keep
+existing operation syntax and explicit matching; defer further special-purpose
+growth while shared mechanisms are evaluated.
+
+Measure per-function lowering against inline controls before changing defaults
+or retiring dual-mode qualification. Authoring trials compare familiar spelling,
+expression arms, structural-range candidates and fix-carrying diagnostics using
+repeated whole tasks. None is adopted grammar. Report source, visible and provider
+totals by scalar/resource/composition/maintenance family, including failures and
+setup. Compare compact source-like context without removing machine protocols
+or public freshness/authority checks. No 2x whole-agent gain is established.
+
 ## Current concurrency and traversal work
 
 The bounded one-child plus foreground connector under [#432](https://github.com/vive-code-lang/vive/issues/432)
@@ -70,10 +103,13 @@ The six cases and two native controls preserve setup-trap precedence and ordinar
 Err0 data. Ordinary pure setup completion qualifies separately at `885319776`:
 113 focused methods per mode, 12 Reference / 32 native and all 48 commands exit 0.
 Early parent results and exact-error propagation create no child; continuing paths
-still join. No wider capabilities follow. Next select a missing S5 resource
-profile under #78, beginning with buffered-writer state/data custody and separate
-scripted versus real adapter outcomes.
-Continue remaining S2/S5 work; bounded connectors are not full resource coverage.
+still join. No wider capabilities follow. The buffered-writer profile under #78
+now qualifies original acquisition/queue/flush/terminal histories and separately
+frozen acquisition and known-prefix additions; see its [guide](tests/resources/buffered-writer/README.md).
+The next S5 slice is consuming-owner multi-arm binding above, followed by separately
+scripted and real uncertainty adapters. Known-prefix progress is not arbitrary
+short-write, uncertainty, durability or async evidence. Continue S2/S5 composition;
+bounded connectors are not full resource coverage.
 
 ## Mixed-language package integration
 
@@ -95,7 +131,7 @@ Preserve existing Source snapshot and imported-public effect bounds.
 
 ## Compiler scaling follow-ups
 
-The compiler now schedules inference from changed dependencies, folds some single-use helpers and streams export publication. The [M5 qualification](../benchmarks/results/2026-11-14-linear-compiler/README.md) records faster large checks, nearly unchanged helper rebuilds and a 12.8% aggregate cold-export regression. Continue with wide joins, expanded generic instances, package images and per-call materialization. Preserve the incumbent planner's optimization coverage and the supported call semantics. Measure compile time, rebuild time, peak memory, expanded output, scratch I/O and native runtime separately. The [algorithm design](../docs/research/compiler-scaling-design.md) explains the outstanding source-linear memory bound.
+The compiler now schedules inference from changed dependencies, folds some single-use helpers and streams export publication. The [M5 qualification](../benchmarks/results/2026-11-14-linear-compiler/README.md) records faster large checks, nearly unchanged helper rebuilds and a 12.8% aggregate cold-export regression. Reproduce current stage costs before prioritizing wide joins, expanded generic instances, package images or per-call materialization; retain their budget/correctness controls while deferring speculative tuning. Preserve the incumbent planner's optimization coverage and the supported call semantics. Measure compile time, rebuild time, peak memory, expanded output, scratch I/O and native runtime separately. The [algorithm design](../docs/research/compiler-scaling-design.md) explains the outstanding source-linear memory bound.
 
 ## Value-use contracts and call transport
 
@@ -116,7 +152,7 @@ Use these stages when deciding what evidence a change needs. Implementation adva
 | S0 — consolidated context | This plan, decision ledger, Core boundary, evidence map and checkpoint | Source links and status claims checked; no implementation implied | Research/context checkpoint |
 | S1 — semantic baseline | Versioned value/resource/concurrency contract corpus and declared first subset | Independent expected outcomes; boundary/intermediate-failure, custody, SSH and other profile cases; unsupported cases explicit | G0; B002, B004, B005, B016 |
 | S2 — first complete paths | One development candidate through admitted Core entries: scalar controls, ordering host procedure and a scoped mutable traversal | Match independent outputs/errors; reject overlap, readonly mutation, escaped loans and invalid host entries; preserve callback indices and owner outcomes | G1; B004, B007, B016 |
-| S3 — agent authoring comparison | Familiar, compact and structured authoring across the delivered value/resource/concurrency subset | Minimum source and whole-task ratios at most 0.50 against fair direct Core; continue improving beyond the floor, with separate established-language baselines; retain success/repair/runtime costs | G2; B003, B010, B017 |
+| S3 — agent authoring comparison | Familiar, compact and structured authoring across the delivered value/resource/concurrency subset | Minimum source and whole-task ratios at most 0.50 against fair direct Core; continue improving beyond the floor, with separate established-language baselines; retain success/repair/runtime costs and separate family/source/visible/provider totals | G2; B003, B010, B017 |
 | S4 — modules and compiler budgets | Closed interfaces, deterministic diagnostics, invalidation and bounded generics/inference | Private/public edit tests, corrupt-cache rejection, cache/worker agreement and cold/warm CPU/RSS | G3; B006, B009, B010 |
 | S5 — useful safe programs | Compositional records/sums/wrappers, scoped observations/linear results, admitted resource profiles and resource-aware lowering | Preserve SF/RP acceptance cases, cancellation/quiescence and partial initialization; review each Core/driver dependency | G4-G5; B002, B004, B007 |
 | S6 — representation and size trials | Storage, sharing, specialization and optional backend/memory alternatives | Matched semantics/features, full retained-code attribution, useful-work measurements and compiler cost | G3-G5; B009, B013-B016 |

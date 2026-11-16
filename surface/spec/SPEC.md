@@ -2867,7 +2867,21 @@ zero still consumes. At `c56e4e0ab`, eight histories pass 16 scripted Reference 
 refusals and two missing-authority refusals. Two same-score semantic faults are
 detected by independent native data/events. Reference does not observe files or
 queue contents. This adds no admission rule: partial/uncertain writes, durability,
-acquisition/queue error runtime and general RP-01 coverage remain outside the gate.
+general RP-01 coverage remain outside the original gate. A separately frozen
+four-case acquisition/queue addition now passes eight Reference / sixteen native
+observations at `c3f0afac4`, replaying the original eight separately in the same
+run. Failed acquisition creates no owner or file; queue refusal retains Clean
+until one explicit consuming close. [Additive qualification](../tests/resources/buffered-writer/acquisition/README.md).
+A separate [known-prefix control](../tests/resources/buffered-writer/prefix/README.md)
+now reuses the same Source program: a deliberately requested actual count1
+advances Dirty to its remaining suffix, then existing Source chooses retry or
+discard. Four new histories pass eight public Reference / sixteen native
+observations, plus separate private symbolic state probes on reused contexts.
+Duplicate full replay and a wrong symbolic head keep public scores unchanged
+but fail their independent data/state observations. This is an adapter stop
+signal after an explicit prefix, not an OS errno or arbitrary short-write result.
+No Source projection, ABI, permission or general uncertainty/durability guarantee
+is added; retained ownership already permitted contents to change.
 
 <a id="s-owner-004"></a>
 **S-OWNER-004 - Private helpers declare explicit owner custody.** A private Surface

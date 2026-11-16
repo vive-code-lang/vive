@@ -10,6 +10,7 @@ guarantees and proposed work. The implementation plans remain with their layers.
 | --- | --- |
 | [Mixing Surface and Core in one package](surface-core-interop.md) | Implemented bidirectional calls, stable declarations and separate compilation. The original UTF-8 code generation control and linked package tests distinguish proposal from qualification. |
 | [Native library layout](native-library-layout.md) | Same-object linker size controls: 14,736 to 5,832 bytes in one word worker; mapping policy differs, no default/performance/deployment claim |
+| [Independent Fable direction review](fable-direction-review.md) | Verified Fable 5.2 source review with corrected dispositions: shared call plans first; cleanup, authoring, carrier and sharing experiments remain bounded candidates |
 | [Core compiler design review](core-compiler-design-review.md) | Checked loop semantics, typed lowering plans, SSA fact ownership and the Core/LLVM boundary, informed by the measured byte-fold change. |
 | [Linear-space compiler algorithms](compiler-scaling-design.md) | The [implementation and scaling measurements](../../benchmarks/results/2026-11-14-linear-compiler/README.md) cover type admission, SSA, bounds and package loading. The design records the outstanding whole-build memory bounds. |
 | [Embedded build inputs](embedded-build-inputs/README.md) | Six isolated warm/cold/fix controls reproduce missing include invalidation; focused Core fix owned by Jeff, no existing-artifact staleness or speed claim |
@@ -39,6 +40,7 @@ guarantees and proposed work. The implementation plans remain with their layers.
 | --- | --- |
 | [Checked async operation contracts](async-operation-contracts.md) | Nuclei source research and independent Opus 5.5 xhigh review; staged cancellation, completion and buffer-custody work; no async/runtime adoption |
 | [Write progress and terminal custody](write-progress-and-terminal-custody.md) | Buffered-writer contract selection: zero-progress refusal, known prefixes, uncertainty and consumed terminal errors; eight-history profile qualified separately; broader progress remains open |
+| [Consuming owners and multi-arm result bindings](owning-variant-call-inputs.md) | Concrete Source binder gap versus an authored Core factory workaround; prospective uncertainty cases, no admission or runtime result |
 | [Query cancellation ownership](query-cancellation-ownership.md) | Parent-death, supervisor and cgroup alternatives; six proposed leaf controls; no changed runtime approval or cancellation execution |
 | [Operation-contract corpus](operation-contracts.md) | Prospective S1 owned-read histories, intermediate access/custody observations and explicit unresolved shutdown; Surface/OS adapters pending |
 | [Operation source boundary](operation-source-boundary.md) | Core-reviewed S5 boundary for exact views and split duties; private terminal and whole-operation forwarding subsets are implemented; branch plans have separate internal qualification, while owning Surface bodies and OS adapters remain pending |

@@ -1,5 +1,28 @@
 # Specification changes
 
+## Draft 210 evidence update — known writer-prefix progress
+
+Four separately frozen histories at `f3e620676` qualify at `7b5ad55b2`. The
+combined run replays original8/acquisition4/prefix4: 32 public Reference / 64 native,
+eight private symbolic state observations on reused contexts, three native and
+one symbolic same-score faults detected. Commands preserve 193 successes plus
+seven expected refusals; runner/supervisor0. A duplicate replay actually writes
+[12,12,201] instead of [12,201] with an unchanged report. The Source program,
+Core operations, ABI and permissions are unchanged. This explicitly requested
+count1 plus adapter stop is not general short-write/unknown-progress or durability
+coverage. Both references record evidence under the unchanged draft/contract;
+the symbolic private state probe grants no Source/native projection.
+
+## Draft 210 evidence update — writer acquisition and queue refusal
+
+The separate four-case packet `1816b106b` qualifies at `c3f0afac4`: eight additive
+Reference / sixteen additive pointer-native observations, plus original-eight
+replays. The combined gate retains 140 commands exit0, two missing grants exit1
+and five Source refusals exit2; runner/supervisor0. Absent acquisition is observed
+without a file read or owner; queue refusal retains Clean until explicit close.
+The Source program and original logical/wire packets remain unchanged. Paired
+references add evidence only; no rule, ABI, reviewed source or revision changes.
+
 ## Draft 210 evidence update — bounded buffered writer
 
 Existing S-OWNER-003/VC-006/VC-011 transitions now have a bounded two-byte writer

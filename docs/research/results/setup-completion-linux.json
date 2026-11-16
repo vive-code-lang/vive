@@ -1,0 +1,53 @@
+{
+  "schema": "setup-completion-linux-retained/1",
+  "status": "passed-finite-native-gate",
+  "artifact_conventions": "docs/artifacts/README.md",
+  "qualification_snapshot": "fa3d5d6fe",
+  "qualification": "surface/tests/concurrency/setup-completion/QUALIFIED.json",
+  "feature": "4b23f656c",
+  "producer": "885319776ae184ed548706661aa8cb20ba16edaa",
+  "packet_freeze": "528f31ddcb180707d8aed36d77efe5a26fe1c191",
+  "packet_chronology": "Independently manually specified without target outputs; this receiver makes no freeze/implementation-order claim.",
+  "producing_command": "Exact supervisor.json argv/stdout/stderr/exit and all48 target command receipts retained.",
+  "receipts": {"manual_histories":6,"Reference":12,"pointer_native":16,"value_root_native":16,"native_total":32,"native_ordinary":24,"native_only_control_cases":2,"commands":48,"command_exits":{"0":48},"runner_exit":0,"saved_supervisor_exit":0},
+  "cohort_classification": "Six independently specified literal setup contexts, repeated across two call modes/interfaces; prototype scratch is separate and not added to qualification observations. No freeze/implementation-order claim.",
+  "conditions": {"call_modes":["inline","shared"],"native_optimization":"O2","native_ABIs":["pointer","actual-generated-value-root-SDK"],"public_scalar_inputs":6,"public_Result_words":2,"Reference_elements_held":0},
+  "observed_cases": [
+    {"id":"early-parent-Ok-before-any-launch","inputs":[3,3,7,1,1,3],"ok":true,"words":[0,7],"attempted_launch":false,"literal_native_phases":[0,0,0,0,0,0]},
+    {"id":"early-parent-Err0-before-any-launch","inputs":[3,3,7,1,0,3],"ok":true,"words":[1,0],"attempted_launch":false,"literal_native_phases":[0,0,0,0,0,0]},
+    {"id":"exact-error-setup-propagation-Err0-before-launch","inputs":[3,3,7,2,1,3],"ok":true,"words":[1,0],"attempted_launch":false,"literal_native_phases":[0,0,0,0,0,0]},
+    {"id":"valid-setup-propagation-then-joined-work","inputs":[1,0,2,0,1,0],"ok":true,"words":[0,9],"attempted_launch":true,"literal_native_phases":[1,1,1,1,1,0]},
+    {"id":"setup-checked-failure-is-not-propagated-Err0","inputs":[3,0,0,0,0,0],"ok":false,"words":[],"attempted_launch":false,"literal_native_phases":[0,0,0,0,0,0]},
+    {"id":"postjoin-tail-trap-after-valid-setup","inputs":[1,0,2,0,1,3],"ok":false,"words":[],"attempted_launch":true,"literal_native_phases":[1,1,1,1,1,0]}
+  ],
+  "native_only_controls": [
+    {"id":"armed-EAGAIN-does-not-force-launch-on-early-Ok","inputs":[3,3,7,1,1,3],"ok":true,"words":[0,7],"attempted_launch":false,"literal_native_phases":[0,0,0,0,0,0]},
+    {"id":"actual-EAGAIN-after-valid-completed-setup","inputs":[1,0,2,0,1,0],"ok":true,"words":[1,0],"attempted_launch":true,"literal_native_phases":[1,0,0,0,0,11]}
+  ],
+  "observed_semantics": "Early parent Ok7, ordinary Err0 and exact-error propagated Err0 complete before launch; setup checked failure is Corefalse with no attempt. Valid joined work returns Ok9; postjoin tail trap retains joined phases. Armed EAGAIN cannot force launch on early Ok; actual EAGAIN after valid setup returns consumed Launch0.",
+  "phase_cohorts": {"native_total":32,"armed_refusal":8,"actual_EAGAIN":4,"prelaunch_no_attempt":20,"overlap":"Classifications overlap within32, not additional observations."},
+  "native_actor": {"fields":["attempts","starts","enters","returns","joins","create_status"],"joined":[1,1,1,1,1,0],"actual_EAGAIN":[1,0,0,0,0,11],"no_attempt":[0,0,0,0,0,0],"oracle":"Literal packet phases compared directly with raw stdout separately from public words.","Source_helper_foreground_counts":"UNOBSERVED","Reference_refusal_injection":false},
+  "failure_publication": {"pointer_words":[987654321,987654322],"value_root_words":[0,0],"ordinary_Err0":"Coretrue[1,0], distinct from Corefalse checked traps."},
+  "Source_checks": {"before":{"exit":2,"code":"S_SCOPE"},"initial_normal":{"methods":113,"exit":1,"failures":1,"reason":"Old prelude early-return refusal deliberately promoted; Diagnostic not raised"},"final_normal":{"methods":113,"exit":0},"final_optimized":{"methods":113,"exit":0},"overlap":"Repeated113 suites overlap; failed initial suite remains failed."},
+  "prototype": {"members":90,"archive":"prototype-source.tar.gz","classification":"Original isolated working prototype plus receiver/packet drafts; NOT qualified Git source, extra histories or a preimplementation chronology claim.","observations":"Six isolated prototype Reference rows, two Core checks and two static Source probes remain separate from the final packet/native gate."},
+  "admitted_fault_cohorts": 0,
+  "guards": {"native_source_generated_inputs":299,"tools":7,"compiled_Lean_imports":162,"identities_unchanged":true},
+  "build_provenance": "UNKNOWN prebuilt Core executable association; no receiver rebuild/repair",
+  "API_fingerprint": "36b9cff704ab0c6036e250ee97c55ed36844e434d4c5e872a8f97e444baedf4f",
+  "source_packaging": {"archive":"source-snapshot.tar.gz","producing_Git_records":281,"pinned_Git_records":7,"classification":"Exact producing/frozen/Q/CONTRACT/helper Git reconstruction matched saved guards; generated C/Core/headers/manifests saved separately, no binaries/cache."},
+  "historical_full": {"group":"prelude-matching-linux","revision":"f4bed83fe","methods":2856,"classification":"Predates setup completion; raw not duplicated; no fresh full claim."},
+  "raw_gaps": [
+    "Exact producing/frozen/Q/helper Git reconstruction matched saved guards; not during-run source-copy directories.",
+    "Guarded SDK ELF payloads retired; identity/manifest/retirement rows retained.",
+    "Prototype working files and observations are isolated uncommitted scratch; no freeze/implementation-order claim or addition to native histories.",
+    "Initial Source old-refusal test failure remains exit1; final113 suites overlap.",
+    "Private Source helper/foreground call counts UNOBSERVED; pthread boundary phases only."
+  ],
+  "cleanup": {"owned_ELF_retired":6,"logical_bytes":98560,"allocated_bytes":114688,"retention_builds":0,"target_reruns":0,"owned_Rust_outputs":0,"original_raw_retained":true,"shared_Core_cache_untouched":true},
+  "limits": [
+    "Six manual pure setup-completion contexts distinguish early parent Ok/Err, exact-error propagated Err, setup checked failure, valid joined work and postjoin trap. Literal packet pthread phase vectors are independent of public result words: early completion/setup trap has no attempt, valid remaining paths join, armed refusal never forces launch, and actual EAGAIN is native-only. No helper/foreground call counts, extra rights, live-child abandonment, general concurrency, ABI/performance or native theorem claim.",
+    "No new full-suite run/copy; completed2856 full predates this feature and is retained only in prelude-matching-linux.",
+    "No new Core operation, ABI or source-lock grant; no generic concurrency, native theorem, performance/token, binary-size or deployment claim."
+  ],
+  "retention": {"group":"setup-completion-linux","tag":"evidence-2026-11-05","asset":"setup-completion-linux-20261115.tar.gz","release_url":"https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/setup-completion-linux-20261115.tar.gz","inventory":"docs/artifacts/inventories/setup-completion-linux.json","restore_directory":".research-cache/evidence/pattern-in-scope/setup-completion-linux-20261115","files":36,"bytes":1436430,"compressed_bytes":899874,"sha256":"894418e8d6c3b4c09d7971e12999a88468b5a2cada35fd09acbd83ef2ca8d7f5","restore_command":"python3 scripts/artifacts.py restore setup-completion-linux --from release","saved_reader_command":"python3 -O RESTORED_ROOT/review_saved.py RESTORED_ROOT VIVE_GIT_ROOT","verification_exits":{"upload":0,"fresh_download":0,"download_inventory":0,"standard_isolated_restore":0,"restored_inventory":0,"original_optimized_saved_inspection":0,"restored_optimized_saved_inspection":0},"prior_catalog_groups_preserved":250}
+}

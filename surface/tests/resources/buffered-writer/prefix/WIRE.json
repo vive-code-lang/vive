@@ -1,0 +1,16 @@
+{
+  "schema": "buffered-writer-known-prefix-wire-proposal-1",
+  "status": "four manually authored secondary transport oracles; unrun",
+  "original_wire_packet": "469980c2b",
+  "entry": "run",
+  "parameters": [["a","Byte"],["b","Byte"],["policy","Policy"],["guard","Guard"]],
+  "result_domain": [0,4194303],
+  "encoding": "tag*262144 + first_code*4096 + second_code*64 + third_code; absent codes zero",
+  "rows": [
+    {"id":"prefix-seven-retry-suffix-success","inputs":[12,201,1,0],"ok":true,"words":[290816]},
+    {"id":"prefix-zero-discard-only-suffix","inputs":[0,255,0,0],"ok":true,"words":[786432]},
+    {"id":"prefix-zero-refusal-nine-abort-five","inputs":[255,0,1,0],"ok":true,"words":[1573445]},
+    {"id":"prefix-seven-retry-close-zero","inputs":[73,146,1,0],"ok":true,"words":[2125824]}
+  ],
+  "limits": "Source and Report encoding unchanged. These same kinds of scores cannot distinguish zero-progress from known-prefix progress. Only the independent queue, actual write and sink/discard observations can catch duplicated prefix, lost suffix or fictional rollback. Original eight plus acquisition four remain separate cohorts."
+}

@@ -93,9 +93,21 @@ qualifies eight histories at `c56e4e0ab`: 16 scripted Reference / 32 pointer-nat
 observations, five custody/type refusals, two missing grants and two same-score
 semantic faults caught by actual native data/events. Commands: 100 exit 0, two
 expected exit 1, five expected exit 2; runner/supervisor 0. First native compile
-failure is preserved. Partial writes, acquisition/queue error runtime, durability
-and general RP-01 remain open. Next qualify additive acquisition/queue outcomes,
-then explicit known-prefix/remaining-suffix progress without silent full replay.
+failure is preserved. The separate acquisition gate at `c3f0afac4` passes four additive histories
+(eight Reference / sixteen native observations), replaying the original eight in
+the same run. Failed acquisition creates no file/owner; queue refusal preserves
+Clean for exactly one close. The separate prefix gate `7b5ad55b2` now qualifies four more histories: eight
+public Reference / sixteen native observations plus eight private-model state
+observations on reused contexts. The combined run repeats all16 histories; three
+native same-score faults and one symbolic same-score fault are detected. Actual
+duplicate replay produced [12,12,201], while the Source report stayed unchanged.
+The Source program remains byte-identical. Unknown progress, arbitrary IO,
+durability and general RP-01 remain open. Next implement the concrete consuming-owner/multi-arm variant binding slice
+through shared checked call planning. The completed [Fable review](../docs/research/fable-direction-review.md)
+and corrected dispositions are in both layer plans. An independent six-history
+uncertainty packet is being prepared before compiler edits; no new admission yet.
+Jeff concurrently owns batched actual-frame structured-body lowering; coordinate
+parser/checker/emitter overlap before integration.
 
 The [mixed-package driver](../core/design/packages.md#mix-surface-and-core-procedures)
 can move a procedure between Surface and Core behind the same callers. Both
@@ -118,9 +130,8 @@ owner, collection, host and tool milestones stay at their saved pins; use the
 and [history](history/README.md) instead of recreating delivered slices.
 
 Paired D210/C221; reviewed Core87c38d5e3/817 paths. Historical task receipts
-retain their earlier reviewed boundaries. Atlas [localhost:8791](http://localhost:8791/) serves D207, build/static exits 0; no fresh browser.
-Port8787 belongs to another project. Six latest receiver ELF products retired,
-114688 allocated bytes in the Words receiver; no owned Rust outputs. Shared active Core cache (~2 GiB)
+retain their earlier reviewed boundaries. Atlas [localhost:8791](http://localhost:8791/) serves D210 before acquisition/prefix evidence refresh, build/static exits 0; no fresh browser.
+Port8787 belongs to another project. Seven prefix receiver ELF products retired (217,088 allocated bytes); no owned Rust outputs. Shared active Core cache (~2 GiB)
 is retained for imminent gates. Historical receivers retain UNKNOWN prebuilt associations; current package
 builds record their actual commands and producing revision.
 No native theorem, speedup, minimum whole-agent token gate or full-language

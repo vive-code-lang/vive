@@ -21,5 +21,5 @@ Source refusal and isolated prototype remain separate development controls.
 The full 2,856 run at `f4bed83fe` precedes this feature. No Core operation, ABI
 or source-lock change; no wider capabilities or abandonment after launch.
 Six owned ELF products retired, 114,688 allocated bytes; no Rust outputs.
-Raw retention is pending. No new full-suite, native theorem or performance/token
+Raw evidence is privately retained with exact source reconstruction and separate prototype/first-failure receipts: [retention summary](../../../../docs/research/results/setup-completion-linux.json). Restore with `python3 scripts/artifacts.py restore setup-completion-linux --from release`; fresh download, exact inventory, isolated restore and optimized saved inspection all exit 0. No new full-suite, native theorem or performance/token
 claim follows.

@@ -12,7 +12,10 @@ refusal before write retains Dirty/data, while explicit discard and close consum
 even on error zero. Actual native bytes/events are independent of scripted public
 results. This is a bounded synchronous profile, not complete buffered I/O or
 partial-progress handling; [write progress research](../docs/research/write-progress-and-terminal-custody.md)
-records the next obligations.
+records the next obligations. A separate known-prefix control now retains only
+the unwritten suffix under the same Dirty type and unchanged Source policy;
+private symbolic probes and actual native sink/request observations are separate.
+The four prefix histories do not qualify arbitrary or unknown write progress.
 
 ## One compositional model
 

@@ -33,7 +33,7 @@ static bool word(const char *s, uint64_t *out) {
 }
 int main(int argc, char **argv) {
     uint64_t scenario, a, b, policy, guard;
-    if (argc != 6 || !word(argv[1],&scenario) || scenario >= 8 ||
+    if (argc != 6 || !word(argv[1],&scenario) || scenario >= 16 ||
         !word(argv[2],&a) || !word(argv[3],&b) || !word(argv[4],&policy) || !word(argv[5],&guard)) return 2;
     bw_actor_begin((unsigned)scenario);
 #ifdef VALUE_ROOT

@@ -24,6 +24,11 @@ Later explicit owner decisions take precedence over contrary assumptions in the 
 | [Independent Lean checkpoint](../docs/vive/19-lean-core.md) | Scope-aware formal evidence and reproducible axiom audit | Separate proof project; not an end-to-end production compiler theorem |
 | [Evaluation](../docs/vive/11-evaluation.md), [original roadmap](../docs/vive/13-roadmap.md) | Independent oracles, held-out agent tasks, full accounting and B001-B017 | Historical estimates are not a new implementation schedule |
 
+The [independent Fable 5.2 direction review](../docs/research/fable-direction-review.md)
+selects shared call planning as the next bounded experiment. Its corrected
+dispositions keep cleanup, syntax, sharing and physical carriers as candidates,
+not measured wins or adopted defaults.
+
 ## Evidence that must not be overstated
 
 - The numeric-domain report records 3,774 valid native checks, 48 sampled native traps and 4,647 Wasm cases. These validate the numeric prototype, not Surface.

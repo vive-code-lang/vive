@@ -49,6 +49,41 @@ semantic or ABI adoption still requires independent evidence, an explicit owner
 policy choice and paired-spec review. No compiler/native proof or performance
 gain is established by the research-plan update.
 
+## Independent direction review: bounded follow-ups
+
+The owner-requested [Fable 5.2 review and corrected dispositions](../docs/research/fable-direction-review.md)
+adds candidates to the existing priorities; it does not select a new ABI,
+object model or default. Jeff owns Core implementation and scheduling.
+
+- Inspect whether the current built `vive` can expose the declaration projection
+  used by Surface before adding another executable or daemon. Measure cold/warm
+  query latency, installation size and memory against the current path.
+- Inspect existing nominal/host-owned foreign contracts before proposing direct
+  nominal handle formals. Preserve exact grants, per-exit custody and trust;
+  fewer authored pack/unpack wrappers need not mean faster native code.
+- Reproduce the historical cold-export regression at current source/tool pins,
+  then attribute checking, expansion, C emission, Clang and linking separately.
+  Keep wide-join/generic/package budget and correctness tests; prioritize further
+  optimization when current workload costs justify it.
+- Extend retained-root attribution toward an emitted per-symbol reason map.
+  Verify pure leaves import no scheduler/thread roots and count required adapters,
+  libraries and sidecars alongside the main file.
+- Consider a small-result carrier pilot under the [transport plan](design/value-transport-plan.md).
+  Start with one full word plus status, or a proven bounded tag/payload; preserve
+  canonical adapters, input write-back, failure sentinels and staged output.
+- Later compare representation-class body sharing with specialization and linker
+  controls, including provider/destructor/address identity and total dispatch
+  costs. No sharing default or mandatory runtime is selected.
+- Compare selected native idiom renderers with facts-only emission on their actual
+  workloads/hosts before adding or retiring renderers. Keep the current C backend
+  as the baseline; a new backend needs a demonstrated bottleneck.
+
+Surface's immediate candidate is consumed-owner multi-arm call planning using
+existing Core authority. Share new call-plan abstractions with that work and the
+batched structured-body lowering; do not create a parallel semantic graph.
+Ordinary inferred settlement remains a Surface policy experiment and cannot
+change Core custody or silently authorize data loss.
+
 ## Retained failure-scope coordination
 
 Surface owns the failure-scope qualification and its retained evidence. Consult the [Surface plan](../surface/PLAN.md) before proposing a Core interface change.

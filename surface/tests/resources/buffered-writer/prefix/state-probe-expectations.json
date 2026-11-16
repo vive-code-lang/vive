@@ -1,0 +1,12 @@
+{
+  "status": "manual symbolic model-private observation; no native backing claim",
+  "procedure": "model_prefix_probe",
+  "output_order": ["handle","head","tail","remaining","position","attempt"],
+  "rows": [
+    {"id":"prefix-seven-retry-suffix-success","inputs":[12,201],"ok":true,"words":[17,201,0,1,1,1]},
+    {"id":"prefix-zero-discard-only-suffix","inputs":[0,255],"ok":true,"words":[17,255,0,1,1,1]},
+    {"id":"prefix-zero-refusal-nine-abort-five","inputs":[255,0],"ok":true,"words":[17,0,0,1,1,1]},
+    {"id":"prefix-seven-retry-close-zero","inputs":[73,146],"ok":true,"words":[17,146,0,1,1,1]}
+  ],
+  "limits": "Four reused prefix contexts, repeated in two Source call-mode qualification directories if desired; not eight new histories. The probe itself uses the same ordinary Core calls and is independent of Source call mode. It unpacks private Dirty only inside the defining scripted model; no Source/public/native projection is authorized."
+}

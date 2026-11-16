@@ -138,6 +138,29 @@ Inspect the historical #205 candidate against current HostABI.byValue and
 staging/guards first. The issue author's older measured gap is a lead, not
 evidence it survives today or a mandate to reorder all compiler work.
 
+## Small-result carrier candidate from the Fable review
+
+The [independent review and corrections](../../docs/research/fable-direction-review.md)
+adds an S2/S6 pilot candidate, not a mandatory priority or default change. Inspect
+existing `WorkerPrototype`, `CallOperands` and `HostABI.byValue` first: selected
+inputs already pass by value. Do not characterize every current worker as
+pointer-only or assume an older no-LTO gap survives current code.
+
+A two-word carrier cannot encode two arbitrary full words plus a distinct failure
+without restricting the state space. Start with **one unrestricted word and an
+explicit status**, or a declared, proved bounded tag/payload representation.
+Preserve ordinary refusal versus Fault, Err0, original input write-back, aliases,
+selected output publication and unchanged public sentinels. Keep wider/pointer
+entries and canonical adapters available. Result placement follows the named
+target ABI and declared contract, not optimizer success.
+
+Freeze independent boundary values and fault/status collision counterexamples;
+run actual cross-object callers with and without LTO against current worker and
+host-wrapper controls. Measure native time, full object/library bytes, compile
+CPU/RSS and wrapper costs. A C aggregate is not universally a register return.
+A local win may justify a named target profile; it establishes neither a universal
+ABI nor complete deployment superiority. Follow paired-spec review for adoption.
+
 ## Solver and adoption limits
 
 Current FormalPlan.closed proves empty-or-fixed-point; buildPlan_closed validates
