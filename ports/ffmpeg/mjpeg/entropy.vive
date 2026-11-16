@@ -11,26 +11,19 @@ end
 
 # Position points to the next physical byte. An entropy FF consumes its
 # stuffed zero; a real marker may only be taken between complete intervals.
-proc jpeg_bit in src:bytes pos:word byte:word left:word bit:word ok = err =
-surface frame {
-  let stuffed:word;
-  guard left == 0 -> refill, take;
-refill:
-  byte = src[pos];
-  pos = pos +% 1;
-  left = 8;
-  guard byte == 255 -> escape, take;
-escape:
-  stuffed = src[pos];
-  guard stuffed == 0;
-  pos = pos +% 1;
-take:
-  left = left -% 1;
-  shr(bit, byte, left);
-  bit = bit & 1;
-  return ok;
-}
-end
+fn jpeg_bit(src:bytes, edit pos byte left bit:word)
+  guard left == 0 else take
+  byte = src[pos]
+  pos +%= 1
+  left = 8
+  guard byte == 255 else take
+  stuffed = src[pos]
+  guard stuffed == 0
+  pos +%= 1
+  take:
+  left -%= 1
+  bit = byte >>% left
+  bit &= 1
 
 proc jpeg_align in byte:word left:word ok = err =
 surface -> left {
@@ -40,148 +33,116 @@ surface -> left {
 }
 end
 
-proc jpeg_marker in src:bytes pos:word tag:word ok = err =
-surface frame {
-  tag = src[pos];
-  guard tag == 255;
-fill:
-  pos = pos +% 1;
-  tag = src[pos];
-  guard tag == 255 -> fill, done;
-done:
-  guard 0 < tag;
-  pos = pos +% 1;
-  return ok;
-}
-end
+fn jpeg_marker(src:bytes, edit pos tag:word)
+  tag = src[pos]
+  guard tag == 255
+  fill:
+  pos +%= 1
+  tag = src[pos]
+  guard tag != 255 else fill
+  guard 0 < tag
+  pos +%= 1
 
 # table points to the sixteen code-length counts. Canonical codes and
 # symbols at each length are contiguous, even if that length has none.
-proc jpeg_huff in src:bytes table:word pos:word byte:word left:word symbol:word ok = err =
-surface frame {
-  let length:word, code:word, first:word, symbols:word, count:word, bit:word, at:word, delta:word;
-  length = 0;
-  code = 0;
-  first = 0;
-  bit = 0;
-  count = 0;
-  symbols = 16;
-level:
-  invoke jpeg_bit(src, pos, byte, left, bit) ?;
-  shl(code, code, 1);
-  code = code +% bit;
-  invoke jpeg_table_byte(src, table, length, count) ?;
-  delta = code -% first;
-  if !(delta < count) {
-    symbols = symbols +% count;
-    first = first +% count;
-    shl(first, first, 1);
-    length = length +% 1;
-    guard length < 16;
-    goto level;
-  }
-  at = symbols +% delta;
-  invoke jpeg_table_byte(src, table, at, symbol) ?;
-  return ok;
-}
-end
+fn jpeg_huff(src:bytes, table:word, edit pos byte left symbol:word)
+  length = 0
+  code = 0
+  first = 0
+  bit = 0
+  count = 0
+  symbols = 16
+  level:
+  jpeg_bit(src, edit pos, edit byte, edit left, edit bit)?
+  code <<%= 1
+  code +%= bit
+  jpeg_table_byte(src, table, length, edit count)?
+  delta = code -% first
+  if delta >= count
+    symbols +%= count
+    first +%= count
+    first <<%= 1
+    length +%= 1
+    guard length < 16
+    goto level
+  at = symbols +% delta
+  jpeg_table_byte(src, table, at, edit symbol)?
 
-proc jpeg_extend in src:bytes width:word pos:word byte:word left:word value:word ok = err =
-surface frame {
-  let count:word, bit:word, threshold:word;
-  count = 0;
-  bit = 0;
-  value = 0;
-  guard width == 0 -> done, read;
-read:
-  invoke jpeg_bit(src, pos, byte, left, bit) ?;
-  shl(value, value, 1);
-  value = value +% bit;
-  count = count +% 1;
-  guard count < width -> read, sign;
-sign:
-  shl(threshold, 1, width);
-  bit = threshold >> 1;
-  guard value < bit -> negative, done;
-negative:
-  threshold = threshold -% 1;
-  value = value -% threshold;
-done:
-  return ok;
-}
-end
+fn jpeg_extend(src:bytes, width:word, edit pos byte left value:word)
+  count = 0
+  bit = 0
+  value = 0
+  guard width != 0 else done
+  read:
+  jpeg_bit(src, edit pos, edit byte, edit left, edit bit)?
+  value <<%= 1
+  value +%= bit
+  count +%= 1
+  guard count >= width else read
+  threshold = 1 <<% width
+  bit = threshold >> 1
+  guard value < bit else done
+  threshold -%= 1
+  value -%= threshold
+  done:
 
-proc jpeg_coefficient in src:bytes table:word k:word value:word block:owner ok = err =
-surface frame {
-  let at:word, spec:word, quant:word, natural:word;
-  at = table -% 1;
-  spec = src[at];
-  if spec < 16 {
-    at = table +% k;
-    quant = src[at];
-    goto store;
-  }
-  shl(at, k, 1);
-  at = at +% table;
-  quant = src.u16be[at];
-store:
-  value = value *% quant;
-  natural = k;
-  invoke jpeg_zigzag(natural) ?;
-  owner.store(block, natural, value) ?;
-  return ok;
-}
-end
+fn jpeg_coefficient(src:bytes, table k:word, edit value:word, edit block:owner)
+  at = table -% 1
+  spec = src[at]
+  if spec < 16
+    at = table +% k
+    quant = src[at]
+    goto store
+  at = k <<% 1
+  at +%= table
+  quant = src.u16be[at]
+  store:
+  value *%= quant
+  natural = k
+  invoke jpeg_zigzag(natural) ?
+  block[natural] = value
 
-proc jpeg_block in src:bytes precision:word quant:word dc:word ac:word predictor:word pos:word byte:word left:word block:owner nonzero:word ok = err =
-surface frame {
-  let k:word, zero:word, symbol:word, value:word, bound:word, run:word, width:word, limit:word, magnitude:word;
-  zero = 0;
-  k = 0;
-clear:
-  owner.store(block, k, zero) ?;
-  k = k +% 1;
-  guard k < 64 -> clear, dc_symbol;
-dc_symbol:
-  symbol = 0;
-  value = 0;
-  invoke jpeg_huff(src, dc, pos, byte, left, symbol) ?;
-  limit = precision +% 3;
-  guard symbol <= limit;
-  invoke jpeg_extend(src, symbol, pos, byte, left, value) ?;
-  predictor = predictor +% value;
-  shl(magnitude, 1, limit);
-  bound = predictor +% magnitude;
-  shl(magnitude, magnitude, 1);
-  guard bound < magnitude;
-  k = 0;
-  value = predictor;
-  invoke jpeg_coefficient(src, quant, k, value, block) ?;
-  nonzero = 0;
-  k = 1;
-ac_symbol:
-  invoke jpeg_huff(src, ac, pos, byte, left, symbol) ?;
-  guard symbol == 0 -> done, run_length;
-run_length:
-  if symbol == 240 {
-    k = k +% 16;
-    guard k <= 64;
-    goto next;
-  }
-  run = symbol >> 4;
-  width = symbol & 15;
-  guard 0 < width;
-  limit = precision +% 2;
-  guard width <= limit;
-  k = k +% run;
-  guard k < 64;
-  invoke jpeg_extend(src, width, pos, byte, left, value) ?;
-  invoke jpeg_coefficient(src, quant, k, value, block) ?;
-  nonzero = 1;
-  k = k +% 1;
-next:
-  guard k < 64 -> ac_symbol, done;
-done:
-  return ok;
-}
-end
+fn jpeg_block(src:bytes, precision quant dc ac:word, edit predictor pos byte left:word, edit block:owner, edit nonzero:word)
+  zero = 0
+  k = 0
+  clear:
+  block[k] = zero
+  k +%= 1
+  guard k >= 64 else clear
+  symbol = 0
+  value = 0
+  jpeg_huff(src, dc, edit pos, edit byte, edit left, edit symbol)?
+  limit = precision +% 3
+  guard symbol <= limit
+  jpeg_extend(src, symbol, edit pos, edit byte, edit left, edit value)?
+  predictor +%= value
+  magnitude = 1 <<% limit
+  bound = predictor +% magnitude
+  magnitude <<%= 1
+  guard bound < magnitude
+  k = 0
+  value = predictor
+  jpeg_coefficient(src, quant, k, edit value, edit block)?
+  nonzero = 0
+  k = 1
+  ac_symbol:
+  jpeg_huff(src, ac, edit pos, edit byte, edit left, edit symbol)?
+  guard symbol != 0 else done
+  if symbol == 240
+    k +%= 16
+    guard k <= 64
+    goto next
+  run = symbol >> 4
+  width = symbol & 15
+  guard 0 < width
+  limit = precision +% 2
+  guard width <= limit
+  k +%= run
+  guard k < 64
+  jpeg_extend(src, width, edit pos, edit byte, edit left, edit value)?
+  jpeg_coefficient(src, quant, k, edit value, edit block)?
+  nonzero = 1
+  k +%= 1
+  next:
+  guard k >= 64 else ac_symbol
+  done:

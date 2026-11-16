@@ -11,110 +11,83 @@ private foreign trusted nounwind proc raw_ref c ff_qtre_ref in spare:word pictur
 private foreign trusted nounwind proc raw_clear c ff_qtre_clear in old:word e?:word ok e err e
 private foreign trusted nounwind proc raw_free c ff_qtre_free in frame:word ok - err -
 
-private proc qth_take in slot:word vacant?:QtreVacant held?:QtrePrevious empty?:QtreSpare ok vacant held empty err slot
-surface frame {
-  let p:word, e:word;
-  invoke raw_take(slot, p, e) ?;
-  pack(vacant, slot);
-  pack(held, p);
-  pack(empty, e);
-  return ok;
-}
-end
+private fn qth_take(take slot:word) -> vacant:QtreVacant, held:QtrePrevious, empty:QtreSpare ! slot
+  let p e:word
+  invoke raw_take(slot, p, e) ?
+  pack(vacant, slot)
+  pack(held, p)
+  pack(empty, e)
 
-private proc qth_put in vacant:QtreVacant held:QtrePrevious empty:QtreSpare ok - err -
-surface frame {
-  let slot:word, p:word, e:word;
-  unpack(vacant, slot);
-  unpack(held, p);
-  unpack(empty, e);
-  invoke raw_put(slot, p, e) ?;
-  return ok;
-}
-end
+private fn qth_put(take vacant:QtreVacant, take held:QtrePrevious, take empty:QtreSpare)
+  let slot p e:word
+  unpack(vacant, slot)
+  unpack(held, p)
+  unpack(empty, e)
+  invoke raw_put(slot, p, e) ?
 
-private proc qth_reference in empty:QtreSpare picture:word fresh?:QtrePrevious why?:word ok picture fresh err empty picture why
-surface frame {
-  let e:word;
-  unpack(empty, e);
-  invoke raw_ref(e, picture, why) else refused;
-  pack(fresh, e);
-  return ok;
-refused:
-  pack(empty, e);
-  return err;
-}
-end
+private fn qth_reference(take empty:QtreSpare, edit picture:word) -> fresh:QtrePrevious ! empty, why:word
+  let e:word
+  unpack(empty, e)
+  invoke raw_ref(e, picture, why) else refused
+  pack(fresh, e)
+  return
+  refused:
+  pack(empty, e)
+  fail
 
-private proc qth_clear in held:QtrePrevious empty?:QtreSpare ok empty err empty
-surface frame {
-  let p:word, e:word;
-  unpack(held, p);
-  invoke raw_clear(p, e) else cleared;
-cleared:
-  pack(empty, e);
-  return ok;
-}
-end
+private fn qth_clear(take held:QtrePrevious) -> empty:QtreSpare ! empty
+  let p e:word
+  unpack(held, p)
+  invoke raw_clear(p, e) else cleared
+  cleared:
+  pack(empty, e)
 
-proc qtrle_history_new in slot:word count?:word ok count err -
-surface frame {
-  let p:word, e:word, vacant:QtreVacant, previous:QtrePrevious, empty:QtreSpare;
-  invoke raw_new(slot, p, e) else failed;
-  pack(vacant, slot);
-  pack(previous, p);
-  pack(empty, e);
-  invoke qth_put(vacant, previous, empty) ?;
-  count = 2;
-  return ok;
-failed:
-  drop(slot);
-  return err;
-}
-end
+fn qtrle_history_new(take slot:word) -> count:word
+  let p e:word, vacant:QtreVacant, previous:QtrePrevious, empty:QtreSpare
+  invoke raw_new(slot, p, e) else failed
+  pack(vacant, slot)
+  pack(previous, p)
+  pack(empty, e)
+  invoke qth_put(vacant, previous, empty) ?
+  return 2
+  failed:
+  drop(slot)
+  fail
 
-proc qtrle_history_update in slot:word picture:word status?:word ok status err -
-surface frame {
-  let vacant:QtreVacant, previous:QtrePrevious, empty:QtreSpare, fresh:QtrePrevious, why:word;
-  invoke qth_take(slot, vacant, previous, empty) else absent;
-  invoke qth_reference(empty, picture, fresh, why) else retain;
-  drop(picture);
-  invoke qth_clear(previous, empty) else cleared;
-cleared:
-  invoke qth_put(vacant, fresh, empty) ?;
-  status = 0;
-  return ok;
-retain:
-  drop(picture);
-  invoke qth_put(vacant, previous, empty) else failed;
-  move(why, status);
-  return ok;
-failed:
-  drop(why);
-  return err;
-absent:
-  drop(slot);
-  drop(picture);
-  return err;
-}
-end
+fn qtrle_history_update(take slot picture:word) -> status:word
+  let vacant:QtreVacant, previous fresh:QtrePrevious, empty:QtreSpare, why:word
+  invoke qth_take(slot, vacant, previous, empty) else absent
+  invoke qth_reference(empty, picture, fresh, why) else retain
+  drop(picture)
+  invoke qth_clear(previous, empty) else cleared
+  cleared:
+  invoke qth_put(vacant, fresh, empty) ?
+  return 0
+  retain:
+  drop(picture)
+  invoke qth_put(vacant, previous, empty) else failed
+  move(why, status)
+  return
+  failed:
+  drop(why)
+  fail
+  absent:
+  drop(slot)
+  drop(picture)
+  fail
 
-proc qtrle_history_close in slot:word count?:word ok count err -
-surface frame {
-  let vacant:QtreVacant, previous:QtrePrevious, empty:QtreSpare, p:word, e:word;
-  invoke qth_take(slot, vacant, previous, empty) else absent;
-  unpack(previous, p);
-  invoke raw_free(p) else second;
-second:
-  unpack(empty, e);
-  invoke raw_free(e) else closed;
-closed:
-  unpack(vacant, slot);
-  drop(slot);
-  count = 0;
-  return ok;
-absent:
-  drop(slot);
-  return err;
-}
-end
+fn qtrle_history_close(take slot:word) -> count:word
+  let vacant:QtreVacant, previous:QtrePrevious, empty:QtreSpare, p e:word
+  invoke qth_take(slot, vacant, previous, empty) else absent
+  unpack(previous, p)
+  invoke raw_free(p) else second
+  second:
+  unpack(empty, e)
+  invoke raw_free(e) else closed
+  closed:
+  unpack(vacant, slot)
+  drop(slot)
+  return 0
+  absent:
+  drop(slot)
+  fail

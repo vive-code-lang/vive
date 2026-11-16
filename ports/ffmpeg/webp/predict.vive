@@ -1,189 +1,147 @@
 # Average all four channels independently, rounding down.
-private proc webp_average in a:word b:word ok = err =
-surface frame {
-  let diff:word, common:word;
-  diff = a ^ b;
-  diff = diff >> 1;
-  diff = diff & 0x7f7f7f7f;
-  common = a & b;
-  a = common +% diff;
-  return ok;
-}
-end
+private fn webp_average(edit a:word, b:word)
+  diff = (a ^ b) >> 1 & 0x7f7f7f7f
+  a = (a & b) +% diff
 
 # Modes 11..13 use all four channels for the select decision, or clamp the
 # full/half gradient independently for every channel.
-private proc webp_gradient in mode:word left:word top:word corner:word predicted?:word ok = predicted err =
-surface frame {
-  let shift:word, l:word, t:word, c:word, dl:word, dt:word, sl:word, st:word, d:word, step:word, v:word, pixel:word, lo:word, hi:word;
-  shift = 0;
-  sl = 0;
-  st = 0;
-  pixel = 0;
-channel:
-  shr(l, left, shift);
-  l = l & 255;
-  shr(t, top, shift);
-  t = t & 255;
-  shr(c, corner, shift);
-  c = c & 255;
-  guard mode == 11 -> select, gradient;
-select:
-  select.lt(lo, l, c, l, c);
-  select.lt(hi, l, c, c, l);
-  dl = hi -% lo;
-  sl = sl +% dl;
-  select.lt(lo, t, c, t, c);
-  select.lt(hi, t, c, c, t);
-  dt = hi -% lo;
-  st = st +% dt;
-  goto next;
-gradient:
-  d = l +% t;
-  if mode == 12 {
-    select.lt(d, d, c, c, d);
-    v = d -% c;
-    goto clamp;
-  }
-  d = d >> 1;
-  if d < c {
-    step = c -% d;
-    step = step >> 1;
-    select.lt(v, d, step, step, d);
-    v = v -% step;
-    goto clamp;
-  }
-  step = d -% c;
-  step = step >> 1;
-  v = d +% step;
-clamp:
-  select.lt(v, 255, v, 255, v);
-  shl(v, v, shift);
-  pixel = pixel +% v;
-next:
-  shift = shift +% 8;
-  guard shift < 32 -> channel, finish;
-finish:
-  if mode == 11 {
-    select.lt(predicted, st, sl, left, top);
-    return ok;
-  }
-  predicted = pixel;
-  return ok;
-}
-end
+private fn webp_gradient(mode left top corner:word) -> predicted:word
+  shift = 0
+  sl = 0
+  st = 0
+  pixel = 0
+  channel:
+  l = left >>% shift
+  l &= 255
+  t = top >>% shift
+  t &= 255
+  c = corner >>% shift
+  c &= 255
+  guard mode == 11 else gradient
+  select:
+  select.lt(lo, l, c, l, c)
+  select.lt(hi, l, c, c, l)
+  dl = hi -% lo
+  sl +%= dl
+  select.lt(lo, t, c, t, c)
+  select.lt(hi, t, c, c, t)
+  dt = hi -% lo
+  st +%= dt
+  goto next
+  gradient:
+  d = l +% t
+  if mode == 12
+    select.lt(d, d, c, c, d)
+    v = d -% c
+    goto clamp
+  d >>= 1
+  if d < c
+    step = c -% d >> 1
+    select.lt(v, d, step, step, d)
+    v -%= step
+    goto clamp
+  step = d -% c >> 1
+  v = d +% step
+  clamp:
+  select.lt(v, 255, v, 255, v)
+  v <<%= shift
+  pixel +%= v
+  next:
+  shift +%= 8
+  guard shift >= 32 else channel
+  if mode == 11
+    select.lt(predicted, st, sl, left, top)
+    return
+  predicted = pixel
 
-private proc webp_prediction in mode:word left:word top:word corner:word right:word pred?:word ok = pred err =
-surface frame {
-  let a:word, b:word;
-  if mode == 0 {
-    pred = 0xff000000;
-    return ok;
-  }
-  if mode <= 4 {
-    select.eq(a, mode, 1, left, top);
-    select.eq(a, mode, 3, right, a);
-    select.eq(pred, mode, 4, corner, a);
-    return ok;
-  }
-  if !(mode <= 10) {
-    guard mode <= 13;
-    invoke webp_gradient(mode, left, top, corner, a) ?;
-    pred = a;
-    return ok;
-  }
-  if mode == 10 {
-    a = left;
-    invoke webp_average(a, corner) ?;
-    b = top;
-    invoke webp_average(b, right) ?;
-    goto mean;
-  }
-  if mode == 5 {
-    a = left;
-    invoke webp_average(a, right) ?;
-    b = top;
-    goto mean;
-  }
-  select.lt(a, mode, 8, left, top);
-  select.eq(a, mode, 8, corner, a);
-  select.eq(b, mode, 6, corner, top);
-  select.eq(b, mode, 9, right, b);
-mean:
-  invoke webp_average(a, b) ?;
-  pred = a;
-  return ok;
-}
-end
+private fn webp_prediction(mode left top corner right:word) -> pred:word
+  if mode == 0
+    return 0xff000000
+  if mode <= 4
+    select.eq(a, mode, 1, left, top)
+    select.eq(a, mode, 3, right, a)
+    select.eq(pred, mode, 4, corner, a)
+    return
+  if mode > 10
+    guard mode <= 13
+    a = webp_gradient(mode, left, top, corner)?
+    return a
+  if mode == 10
+    a = left
+    webp_average(edit a, corner)?
+    b = top
+    webp_average(edit b, right)?
+    goto mean
+  if mode == 5
+    a = left
+    webp_average(edit a, right)?
+    b = top
+    goto mean
+  select.lt(a, mode, 8, left, top)
+  select.eq(a, mode, 8, corner, a)
+  select.eq(b, mode, 6, corner, top)
+  select.eq(b, mode, 9, right, b)
+  mean:
+  webp_average(edit a, b)?
+  pred = a
 
-proc webp_restore_predict in img:mutbytes map:bytes w:word h:word tile:word written?:word ok = written err =
-surface frame {
-  let x:word, y:word, at:word, across:word, stride:word, prior:word, offset:word, index:word, mode:word, left:word, top:word, corner:word, right:word, pred:word, residual:word, low:word, high:word, active:word;
-  shl(stride, w, 2);
-  shl(across, 1, tile);
-  across = across +% w;
-  across = across -% 1;
-  shr(across, across, tile);
-  x = 0;
-  y = 0;
-  at = 0;
-row:
-  guard y < h -> column, done;
-column:
-  if x < w {
-    if x == 0 {
-      if y == 0 {
-        active = 0xff000000;
-        goto add_residual;
-      }
-      prior = at -% stride;
-      active = img.u32be[prior];
-      goto add_residual;
-    }
-    offset = at -% 4;
-    left = img.u32be[offset];
-    if y == 0 {
-      active = left;
-      goto add_residual;
-    }
-    shr(index, y, tile);
-    index = index *% across;
-    shr(offset, x, tile);
-    index = index +% offset;
-    shl(index, index, 2);
-    index = index +% 2;
-    mode = map[index];
-    prior = at -% stride;
-    top = img.u32be[prior];
-    offset = prior -% 4;
-    corner = img.u32be[offset];
-    offset = prior +% 4;
+fn webp_restore_predict(img:mutbytes, map:bytes, w h tile:word) -> written:word
+  let pred:word
+  stride = w <<% 2
+  across = 1 <<% tile
+  across = across +% w -% 1
+  across >>%= tile
+  x = 0
+  y = 0
+  at = 0
+  row:
+  guard y < h else done
+  column:
+  if x < w
+    if x == 0
+      if y == 0
+        active = 0xff000000
+        goto add_residual
+      prior = at -% stride
+      active = img.u32be[prior]
+      goto add_residual
+    offset = at -% 4
+    left = img.u32be[offset]
+    if y == 0
+      active = left
+      goto add_residual
+    index = y >>% tile
+    index *%= across
+    offset = x >>% tile
+    index +%= offset
+    index <<%= 2
+    index +%= 2
+    mode = map[index]
+    prior = at -% stride
+    top = img.u32be[prior]
+    offset = prior -% 4
+    corner = img.u32be[offset]
+    offset = prior +% 4
     # At the right edge this is the first reconstructed pixel of the current row.
-    right = img.u32be[offset];
-    invoke webp_prediction(mode, left, top, corner, right, pred) ?;
-    active = pred;
-    drop(pred);
-  add_residual:
-    residual = img.u32be[at];
-    low = residual & 0x00ff00ff;
-    high = active & 0x00ff00ff;
-    low = low +% high;
-    low = low & 0x00ff00ff;
-    high = residual & 0xff00ff00;
-    active = active & 0xff00ff00;
-    high = high +% active;
-    high = high & 0xff00ff00;
-    high = low +% high;
-    img.u32be[at] = high;
-    at = at +% 4;
-    x = x +% 1;
-    goto column;
-  }
-  y = y +% 1;
-  x = 0;
-  goto row;
-done:
-  written = at;
-  return ok;
-}
-end
+    right = img.u32be[offset]
+    pred = webp_prediction(mode, left, top, corner, right)?
+    active = pred
+    drop(pred)
+    add_residual:
+    residual = img.u32be[at]
+    low = residual & 0x00ff00ff
+    high = active & 0x00ff00ff
+    low = low +% high & 0x00ff00ff
+    high = residual & 0xff00ff00
+    active &= 0xff00ff00
+    high = high +% active & 0xff00ff00
+    high = low +% high
+    img.u32be[at] = high
+    at +%= 4
+    x +%= 1
+    goto column
+  y +%= 1
+  x = 0
+  goto row
+  done:
+  written = at

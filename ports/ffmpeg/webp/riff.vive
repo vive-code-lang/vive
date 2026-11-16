@@ -1,151 +1,118 @@
 # RIFF chunk data excludes its optional zero pad. Bound every size against the
 # remaining original bytes before computing the following chunk's position.
-proc webp_chunk in src:bytes pos:word kind?:word size?:word data?:word next?:word ok = kind size data next err =
-surface frame {
-  let len:word, left:word, type:word, n:word, at:word, stop:word, odd:word, pad:word;
-  len = src.len;
-  guard pos <= len;
-  left = len -% pos;
-  guard 8 <= left;
-  left = left -% 8;
-  type = src.u32be[pos];
-  at = pos +% 4;
-  n = src.u32le[at];
-  odd = n & 1;
-  stop = n +% odd;
-  guard stop <= left;
-  at = at +% 4;
-  stop = at +% n;
-  if odd != 0 {
-    pad = src[stop];
-    guard pad == 0;
-    stop = stop +% 1;
-  }
-  kind = type;
-  size = n;
-  data = at;
-  next = stop;
-  return ok;
-}
-end
+fn webp_chunk(src:bytes, pos:word) -> kind size data next:word
+  len = src.len
+  guard pos <= len
+  left = len -% pos
+  guard 8 <= left
+  left -%= 8
+  type = src.u32be[pos]
+  at = pos +% 4
+  n = src.u32le[at]
+  odd = n & 1
+  stop = n +% odd
+  guard stop <= left
+  at +%= 4
+  stop = at +% n
+  if odd != 0
+    pad = src[stop]
+    guard pad == 0
+    stop +%= 1
+  kind = type
+  size = n
+  data = at
+  next = stop
 
 # Static VP8L file. Preserve the VP8L alpha hint independently of VP8X and
 # treat unknown chunk data as opaque. Animation and lossy image chunks have
 # their own layouts and are outside this static lossless profile.
-proc webp_info in src:bytes width?:word height?:word alpha?:word payload?:word count?:word ok = width height alpha payload count err =
-surface frame {
-  let len:word, n:word, form:word, pos:word, kind:word, size:word, data:word, next:word, at:word, extended:word, flags:word, seen:word, canvas_w:word, canvas_h:word, image:word, image_n:word, w:word, h:word, a:word, v:word, wanted:word;
-  len = src.len;
-  guard 12 <= len;
-  form = src.u32be[0];
-  guard form == 0x52494646;
-  n = src.u32le[4];
-  n = n +% 8;
-  guard n == len;
-  form = src.u32be[8];
-  guard form == 0x57454250;
-  pos = 12;
-  extended = 0;
-  flags = 0;
-  seen = 0;
-  image = 0;
-  image_n = 0;
-  w = 0;
-  h = 0;
-  a = 0;
-  canvas_w = 0;
-  canvas_h = 0;
-  while pos < len {
-    invoke webp_chunk(src, pos, kind, size, data, next) ?;
-    if kind == 0x56503858 {
-      guard pos == 12;
-      guard size == 10;
-      flags = src[data];
-      v = flags & 0xc3;
-      guard v == 0;
-      at = data +% 1;
-      v = src.u24le[at];
-      guard v == 0;
-      at = at +% 3;
-      canvas_w = src.u24le[at];
-      canvas_w = canvas_w +% 1;
-      at = at +% 3;
-      canvas_h = src.u24le[at];
-      canvas_h = canvas_h +% 1;
-      extended = 1;
-      goto advance;
-    }
-    if kind == 0x5650384c {
-      guard image == 0;
-      guard 5 < size;
-      v = src[data];
-      guard v == 0x2f;
-      at = data +% 1;
-      v = src.u32le[at];
-      n = v >> 29;
-      guard n == 0;
-      w = v & 0x3fff;
-      w = w +% 1;
-      h = v >> 14;
-      h = h & 0x3fff;
-      h = h +% 1;
-      a = v >> 28;
-      a = a & 1;
-      image = data;
-      image_n = size;
-      guard extended == 0 -> advance, canvas;
-    canvas:
-      guard w == canvas_w;
-      guard h == canvas_h;
-      goto advance;
-    }
-    if kind == 0x49434350 {
-      guard extended == 1;
-      guard image == 0;
-      wanted = 32;
-      goto flag;
-    }
-    if kind == 0x45584946 {
-      wanted = 8;
-      goto flag;
-    }
-    if kind == 0x584d5020 {
-      wanted = 4;
-    flag:
-      v = flags & wanted;
-      guard v == wanted;
-      v = seen & wanted;
-      guard v == 0;
-      seen = seen +% wanted;
-      goto advance;
-    }
-    guard kind == 0x56503820 -> invalid, alpha_chunk;
-  alpha_chunk:
-    guard kind == 0x414c5048 -> invalid, anim;
-  anim:
-    guard kind == 0x414e494d -> invalid, frame;
-  frame:
-    guard kind == 0x414e4d46 -> invalid, advance;
-  advance:
-    pos = next;
-    drop(kind);
-    drop(size);
-    drop(data);
-    drop(next);
-  }
-  guard 0 < image;
-  wanted = flags & 44;
-  guard wanted == seen;
-  width = w;
-  height = h;
-  alpha = a;
-  payload = image;
-  count = image_n;
-  return ok;
-invalid:
-  return err;
-}
-end
+fn webp_info(src:bytes) -> width height alpha payload count:word
+  let kind size data next:word
+  len = src.len
+  guard 12 <= len
+  form = src.u32be[0]
+  guard form == 0x52494646
+  n = src.u32le[4]
+  n +%= 8
+  guard n == len
+  form = src.u32be[8]
+  guard form == 0x57454250
+  pos = 12
+  extended = 0
+  flags = 0
+  seen = 0
+  image = 0
+  image_n = 0
+  w = 0
+  h = 0
+  a = 0
+  canvas_w = 0
+  canvas_h = 0
+  while pos < len
+    kind, size, data, next = webp_chunk(src, pos)?
+    if kind == 0x56503858
+      guard pos == 12
+      guard size == 10
+      flags = src[data]
+      v = flags & 0xc3
+      guard v == 0
+      at = data +% 1
+      v = src.u24le[at]
+      guard v == 0
+      at +%= 3
+      canvas_w = src.u24le[at]
+      canvas_w +%= 1
+      at +%= 3
+      canvas_h = src.u24le[at]
+      canvas_h +%= 1
+      extended = 1
+      goto advance
+    if kind == 0x5650384c
+      guard image == 0
+      guard 5 < size
+      v = src[data]
+      guard v == 0x2f
+      at = data +% 1
+      v = src.u32le[at]
+      n = v >> 29
+      guard n == 0
+      w = (v & 0x3fff) +% 1
+      h = (v >> 14 & 0x3fff) +% 1
+      a = v >> 28 & 1
+      image = data
+      image_n = size
+      guard extended != 0 else advance
+      guard w == canvas_w
+      guard h == canvas_h
+      goto advance
+    if kind == 0x49434350
+      guard extended == 1
+      guard image == 0
+      wanted = 32
+      goto flag
+    if kind == 0x45584946
+      wanted = 8
+      goto flag
+    if kind == 0x584d5020
+      wanted = 4
+      flag:
+      v = flags & wanted
+      guard v == wanted
+      v = seen & wanted
+      guard v == 0
+      seen +%= wanted
+      goto advance
+    guard kind != 0x56503820
+    guard kind != 0x414c5048
+    guard kind != 0x414e494d
+    guard kind != 0x414e4d46
+    advance:
+    pos = next
+    drop kind, size, data, next
+  guard 0 < image
+  wanted = flags & 44
+  guard wanted == seen
+  return w, h, a, image, image_n
 
 # Locate one complete RIFF packet within an image pipe. webp_info validates
 # its chunks after the demuxer selects exactly this byte span.

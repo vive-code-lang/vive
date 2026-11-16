@@ -1,98 +1,72 @@
 # Squaring a signed byte difference in wrapping words gives its nonnegative
 # square. The largest distance is 510, so the ordering is exact.
-private proc png_encode_paeth in left:word up:word corner:word value:word ok = err =
-surface frame {
-  let dl:word, du:word, dc:word, closest:word, best:word;
-  dl = up -% corner;
-  du = left -% corner;
-  dc = dl +% du;
-  dl = dl *% dl;
-  du = du *% du;
-  dc = dc *% dc;
-  select.le(best, dl, du, left, up);
-  select.le(closest, dl, du, dl, du);
-  select.lt(value, dc, closest, corner, best);
-  return ok;
-}
-end
+private fn png_encode_paeth(left up corner:word, edit value:word)
+  dl = up -% corner
+  du = left -% corner
+  dc = dl +% du
+  dl *%= dl
+  du *%= du
+  dc *%= dc
+  select.le(best, dl, du, left, up)
+  select.le(closest, dl, du, dl, du)
+  select.lt(value, dc, closest, corner, best)
 
-private proc png_encode_filter in row:bytes prior:bytes scan:mutbytes kind:word bpp:word score?:word ok = score err =
-surface frame {
-  let n:word, i:word, at:word, source:word, left:word, up:word, corner:word, prediction:word, residual:word, magnitude:word, cost:word;
-  n = row.len;
-  scan[0] = kind;
-  cost = kind;
-  i = 0;
-loop:
-  source = row[i];
-  if kind != 0 {
-    left = 0;
-    corner = 0;
-    guard i < bpp -> upper, has_left;
-  has_left:
-    at = i -% bpp;
-    left = row[at];
-    guard kind == 4 -> has_corner, upper;
-  has_corner:
-    corner = prior[at];
-  upper:
-    if kind == 1 {
-      prediction = left;
-      goto diff;
-    }
-    up = prior[i];
-    if kind == 2 {
-      prediction = up;
-      goto diff;
-    }
-    if kind == 3 {
-      prediction = left +% up;
-      prediction = prediction >> 1;
-      goto diff;
-    }
-    prediction = 0;
-    invoke png_encode_paeth(left, up, corner, prediction) ?;
-  diff:
-    residual = source -% prediction;
-    residual = residual & 255;
-    goto store;
-  }
-  residual = source;
-store:
-  i = i +% 1;
-  scan[i] = residual;
-  magnitude = 256 -% residual;
-  select.lt(magnitude, residual, magnitude, residual, magnitude);
-  cost = cost +% magnitude;
-  guard i < n -> loop, done;
-done:
-  score = cost;
-  return ok;
-}
-end
+private fn png_encode_filter(row prior:bytes, scan:mutbytes, kind bpp:word) -> score:word
+  n = row.len
+  scan[0] = kind
+  cost = kind
+  i = 0
+  loop:
+  source = row[i]
+  if kind != 0
+    left = 0
+    corner = 0
+    guard i >= bpp else upper
+    at = i -% bpp
+    left = row[at]
+    guard kind == 4 else upper
+    corner = prior[at]
+    upper:
+    if kind == 1
+      prediction = left
+      goto diff
+    up = prior[i]
+    if kind == 2
+      prediction = up
+      goto diff
+    if kind == 3
+      prediction = left +% up >> 1
+      goto diff
+    prediction = 0
+    png_encode_paeth(left, up, corner, edit prediction)?
+    diff:
+    residual = source -% prediction & 255
+    goto store
+  residual = source
+  store:
+  i +%= 1
+  scan[i] = residual
+  magnitude = 256 -% residual
+  select.lt(magnitude, residual, magnitude, residual, magnitude)
+  cost +%= magnitude
+  guard i >= n else loop
+  score = cost
 
 # Mixed mode minimizes the sum of absolute signed residuals, counting the
 # filter byte. The first filter wins ties. Reuse one scan buffer for trials
 # and regenerate the winner, keeping workspace independent of filter mode.
-proc png_encode_choose in row:bytes prior:bytes scan:mutbytes mode:word bpp:word score?:word ok = score err =
-surface frame {
-  let trial:word, best:word, cost:word, minimum:word;
-  if mode != 5 {
-    invoke png_encode_filter(row, prior, scan, mode, bpp, score) ?;
-    return ok;
-  }
-  trial = 0;
-  best = 0;
-  minimum = 0xffffffffffffffff;
-candidate:
-  invoke png_encode_filter(row, prior, scan, trial, bpp, cost) ?;
-  select.lt(best, cost, minimum, trial, best);
-  select.lt(minimum, cost, minimum, cost, minimum);
-  drop(cost);
-  trial = trial +% 1;
-  guard trial < 5 -> candidate, chosen;
-chosen:
-  invoke png_encode_filter(row, prior, scan, best, bpp, score) ?;
-  return ok;
-}
-end
+fn png_encode_choose(row prior:bytes, edit scan:mutbytes, mode bpp:word) -> score:word
+  let cost:word
+  if mode != 5
+    return png_encode_filter(row, prior, scan, mode, bpp)?
+  trial = 0
+  best = 0
+  minimum = 0xffffffffffffffff
+  candidate:
+  cost = png_encode_filter(row, prior, scan, trial, bpp)?
+  select.lt(best, cost, minimum, trial, best)
+  select.lt(minimum, cost, minimum, cost, minimum)
+  drop(cost)
+  trial +%= 1
+  guard trial >= 5 else candidate
+  score = png_encode_filter(row, prior, scan, best, bpp)?

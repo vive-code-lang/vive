@@ -2,232 +2,184 @@ import entropy.vive
 
 # T.81 Annex H. One signed Huffman residual reconstructs one transformed
 # sample. Coded padding remains in a small row ring until its MCU is done.
-private proc jpeg_lossless_address in state:owner index:word x:word y:word address:word ok = err =
-surface frame {
-  let at:word, cols:word, rows:word, offset:word, row:word, quotient:word;
-  at = index +% 360;
-  owner.load(offset, state, at) ?;
-  at = index +% 364;
-  owner.load(cols, state, at) ?;
-  at = index +% 368;
-  owner.load(rows, state, at) ?;
-  divmod(quotient, row, y, rows) ?;
-  address = row *% cols;
-  address = address +% x;
-  address = address +% offset;
-  return ok;
-}
-end
+private fn jpeg_lossless_address(edit state:owner, index x y:word, edit address:word)
+  let cols rows offset:word
+  at = index +% 360
+  offset = state[at]?
+  at = index +% 364
+  cols = state[at]?
+  at = index +% 368
+  rows = state[at]?
+  divmod(quotient, row, y, rows) ?
+  address = row *% cols +% x +% offset
 
-private proc jpeg_lossless_predict in state:owner ring:owner index:word base:word x:word y:word pred:word ok = err =
-surface frame {
-  let at:word, rx:word, ry:word, start_y:word, vf:word, n:word, code:word, a:word, b:word, c:word, tmp:word, precision:word, pt:word;
-  at = 0;
-  owner.load(start_y, state, 85) ?;
-  owner.load(n, state, 67) ?;
-  if n != 1 {
-    at = base +% 2;
-    owner.load(vf, state, at) ?;
-    start_y = start_y *% vf;
-  }
-  if y == start_y {
-    if x == 0 {
-      owner.load(precision, state, 11) ?;
-      owner.load(pt, state, 80) ?;
-      tmp = precision -% pt;
-      tmp = tmp -% 1;
-      shl(pred, 1, tmp);
-      return ok;
-    }
-    rx = x -% 1;
-    invoke jpeg_lossless_address(state, index, rx, y, at) ?;
-    owner.load(pred, ring, at) ?;
-    return ok;
-  }
-  ry = y -% 1;
-  invoke jpeg_lossless_address(state, index, x, ry, at) ?;
-  owner.load(b, ring, at) ?;
-  guard x == 0 -> above, selected;
-above:
-  pred = b;
-  return ok;
-selected:
-  owner.load(code, state, 77) ?;
-  guard code == 2 -> above, neighbors;
-neighbors:
-  rx = x -% 1;
-  invoke jpeg_lossless_address(state, index, rx, y, at) ?;
-  owner.load(a, ring, at) ?;
-  if code == 1 {
-    pred = a;
-    return ok;
-  }
-  if code == 7 {
-    pred = a +% b;
-    pred = pred >> 1;
-    return ok;
-  }
-  invoke jpeg_lossless_address(state, index, rx, ry, at) ?;
-  owner.load(c, ring, at) ?;
-  if code == 3 {
-    pred = c;
-    return ok;
-  }
-  if code == 4 {
-    pred = a +% b;
-    pred = pred -% c;
-    return ok;
-  }
-  if code == 5 {
-    tmp = b -% c;
-    sar(tmp, tmp, 1, 64);
-    pred = a +% tmp;
-    return ok;
-  }
-  tmp = a -% c;
-  sar(tmp, tmp, 1, 64);
-  pred = b +% tmp;
-  return ok;
-}
-end
+private fn jpeg_lossless_predict(edit state ring:owner, index base x y:word, edit pred:word)
+  let start_y vf n code a b c precision pt:word
+  at = 0
+  start_y = state[85]?
+  n = state[67]?
+  if n != 1
+    at = base +% 2
+    vf = state[at]?
+    start_y *%= vf
+  if y == start_y
+    if x == 0
+      precision = state[11]?
+      pt = state[80]?
+      tmp = precision -% pt -% 1
+      pred = 1 <<% tmp
+      return
+    rx = x -% 1
+    jpeg_lossless_address(edit state, index, rx, y, edit at)?
+    pred = ring[at]?
+    return
+  ry = y -% 1
+  jpeg_lossless_address(edit state, index, x, ry, edit at)?
+  b = ring[at]?
+  guard x == 0 else selected
+  above:
+  pred = b
+  return
+  selected:
+  code = state[77]?
+  guard code != 2 else above
+  rx = x -% 1
+  jpeg_lossless_address(edit state, index, rx, y, edit at)?
+  a = ring[at]?
+  if code == 1
+    pred = a
+    return
+  if code == 7
+    pred = a +% b >> 1
+    return
+  jpeg_lossless_address(edit state, index, rx, ry, edit at)?
+  c = ring[at]?
+  if code == 3
+    pred = c
+    return
+  if code == 4
+    pred = a +% b -% c
+    return
+  if code == 5
+    tmp = b -% c
+    sar(tmp, tmp, 1, 64)
+    pred = a +% tmp
+    return
+  tmp = a -% c
+  sar(tmp, tmp, 1, 64)
+  pred = b +% tmp
 
-proc jpeg_lossless_unit in src:bytes state:owner ring:owner dst:mutbytes index:word base:word x:word y:word pos:word byte:word left:word ok = err =
-surface frame {
-  let at:word, dc:word, category:word, delta:word, sample:word, precision:word, pt:word, width:word, height:word, value:word, address:word, shift:word, mask:word;
-  at = base +% 4;
-  owner.load(dc, state, at) ?;
-  category = 0;
-  invoke jpeg_huff(src, dc, pos, byte, left, category) ?;
-  guard category <= 16;
-  if category == 16 {
-    delta = 32768;     # category 16 has no following magnitude bits.
-    goto reconstruct;
-  }
-  delta = 0;
-  invoke jpeg_extend(src, category, pos, byte, left, delta) ?;
-reconstruct:
-  sample = 0;
-  invoke jpeg_lossless_predict(state, ring, index, base, x, y, sample) ?;
-  owner.load(precision, state, 11) ?;
-  owner.load(pt, state, 80) ?;
-  shift = precision -% pt;
-  shl(mask, 1, shift);
-  mask = mask -% 1;
-  sample = sample +% delta;
-  sample = sample & mask;
-  address = 0;
-  invoke jpeg_lossless_address(state, index, x, y, address) ?;
-  owner.store(ring, address, sample) ?;
-  owner.load(at, state, 3) ?;
-  guard at < 8 -> plane, packed_kind;
-packed_kind:
-  guard at <= 11 -> done, plane;
-plane:
-  at = base +% 8;
-  owner.load(width, state, at) ?;
-  guard x < width -> vertical, done;
-vertical:
-  at = base +% 9;
-  owner.load(height, state, at) ?;
-  guard y < height -> visible, done;
-visible:
-  at = base +% 7;
-  owner.load(address, state, at) ?;
-  at = y *% width;
-  address = address +% at;
-  address = address +% x;
-  shl(value, sample, pt);
-  if precision <= 8 {
-    shift = 8 -% precision;
-    shl(value, value, shift);
-    dst[address] = value;
-    return ok;
-  }
-  shift = 16 -% precision;
-  shl(value, value, shift);
-  shl(address, address, 1);
-  dst.u16le[address] = value;
-done:
-  return ok;
-}
-end
+fn jpeg_lossless_unit(src:bytes, edit state ring:owner, dst:mutbytes, index base x y:word, edit pos byte left:word)
+  let dc precision pt width height:word
+  at = base +% 4
+  dc = state[at]?
+  category = 0
+  jpeg_huff(src, dc, edit pos, edit byte, edit left, edit category)?
+  guard category <= 16
+  if category == 16
+    delta = 32768 # category 16 has no following magnitude bits.
+    goto reconstruct
+  delta = 0
+  jpeg_extend(src, category, edit pos, edit byte, edit left, edit delta)?
+  reconstruct:
+  sample = 0
+  jpeg_lossless_predict(edit state, edit ring, index, base, x, y, edit sample)?
+  precision = state[11]?
+  pt = state[80]?
+  shift = precision -% pt
+  mask = 1 <<% shift
+  mask -%= 1
+  sample = sample +% delta & mask
+  address = 0
+  jpeg_lossless_address(edit state, index, x, y, edit address)?
+  ring[address] = sample
+  at = state[3]?
+  guard at >= 8 else plane
+  guard at > 11 else done
+  plane:
+  at = base +% 8
+  width = state[at]?
+  guard x < width else done
+  at = base +% 9
+  height = state[at]?
+  guard y < height else done
+  at = base +% 7
+  address = state[at]?
+  at = y *% width
+  address = address +% at +% x
+  value = sample <<% pt
+  if precision <= 8
+    shift = 8 -% precision
+    value <<%= shift
+    dst[address] = value
+    return
+  shift = 16 -% precision
+  value <<%= shift
+  address <<%= 1
+  dst.u16le[address] = value
+  done:
 
 # FFmpeg's 9-bit lossless RGB uses a reversible Y, B-G, R-G transform.
 # Its native packed views are BGR24 and ABGR. Alpha is the fourth component.
-proc jpeg_lossless_color in state:owner ring:owner dst:mutbytes x:word y:word ok = err =
-surface frame {
-  let n:word, precision:word, pt:word, width:word, at:word, address:word, i:word, value:word, c0:word, c1:word, c2:word, green:word, channel:word;
-  at = 0;
-  owner.load(n, state, 2) ?;
-  owner.load(width, state, 0) ?;
-  owner.load(pt, state, 80) ?;
-  address = y *% width;
-  address = address +% x;
-  address = address *% n;
-  owner.load(precision, state, 11) ?;
-  if precision != 9 {
-    i = 0;
-  component:
-    invoke jpeg_lossless_address(state, i, x, y, at) ?;
-    owner.load(value, ring, at) ?;
-    shl(value, value, pt);
-    guard n == 4 -> rgba_order, reverse;
-  rgba_order:
-    guard precision <= 8 -> reverse, rgba;
-  rgba:
-    channel = i;
-    goto store;
-  reverse:
-    channel = n -% i;
-    channel = channel -% 1;
-  store:
-    at = address +% channel;
-    if precision <= 8 {
-      dst[at] = value;
-      goto advance;
-    }
-    shl(at, at, 1);
-    dst.u16le[at] = value;
-  advance:
-    i = i +% 1;
-    guard i < n -> component, done;
-  }
-  i = 0;
-  invoke jpeg_lossless_address(state, i, x, y, at) ?;
-  owner.load(c0, ring, at) ?;
-  i = 1;
-  invoke jpeg_lossless_address(state, i, x, y, at) ?;
-  owner.load(c1, ring, at) ?;
-  i = 2;
-  invoke jpeg_lossless_address(state, i, x, y, at) ?;
-  owner.load(c2, ring, at) ?;
-  shl(c0, c0, pt);
-  shl(c1, c1, pt);
-  shl(c2, c2, pt);
-  if n == 4 {
-    i = 3;
-    invoke jpeg_lossless_address(state, i, x, y, at) ?;
-    owner.load(value, ring, at) ?;
-    shl(value, value, pt);
-    value = value & 255;
-    dst[address] = value;
-    address = address +% 1;
-  }
-  value = c1 +% c2;
-  value = value -% 512;
-  sar(value, value, 2, 64);
-  green = c0 -% value;
-  value = c1 +% green;
-  value = value & 255;
-  dst[address] = value;
-  address = address +% 1;
-  value = green & 255;
-  dst[address] = value;
-  address = address +% 1;
-  value = c2 +% green;
-  value = value & 255;
-  dst[address] = value;
-done:
-  return ok;
-}
-end
+fn jpeg_lossless_color(edit state ring:owner, dst:mutbytes, x y:word)
+  let n precision pt width:word
+  at = 0
+  n = state[2]?
+  width = state[0]?
+  pt = state[80]?
+  address = (y *% width +% x) *% n
+  precision = state[11]?
+  if precision != 9
+    i = 0
+    component:
+    jpeg_lossless_address(edit state, i, x, y, edit at)?
+    value = ring[at]?
+    value <<%= pt
+    guard n == 4 else reverse
+    guard precision > 8 else reverse
+    channel = i
+    goto store
+    reverse:
+    channel = n -% i -% 1
+    store:
+    at = address +% channel
+    if precision <= 8
+      dst[at] = value
+      goto advance
+    at <<%= 1
+    dst.u16le[at] = value
+    advance:
+    i +%= 1
+    guard i < n -> component, done
+  i = 0
+  jpeg_lossless_address(edit state, i, x, y, edit at)?
+  c0 = ring[at]?
+  i = 1
+  jpeg_lossless_address(edit state, i, x, y, edit at)?
+  c1 = ring[at]?
+  i = 2
+  jpeg_lossless_address(edit state, i, x, y, edit at)?
+  c2 = ring[at]?
+  c0 <<%= pt
+  c1 <<%= pt
+  c2 <<%= pt
+  if n == 4
+    i = 3
+    jpeg_lossless_address(edit state, i, x, y, edit at)?
+    value = ring[at]?
+    value <<%= pt
+    value &= 255
+    dst[address] = value
+    address +%= 1
+  value = c1 +% c2 -% 512
+  sar(value, value, 2, 64)
+  green = c0 -% value
+  value = c1 +% green & 255
+  dst[address] = value
+  address +%= 1
+  value = green & 255
+  dst[address] = value
+  address +%= 1
+  value = c2 +% green & 255
+  dst[address] = value
+  done:

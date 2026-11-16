@@ -1,115 +1,87 @@
 # VP8L writes integer fields least-significant bit first. The output position
 # is an absolute bit index. Preserve existing low bits in a partially used byte.
-proc webp_put in dst:mutbytes pos:word value:word width:word ok = err =
-surface frame {
-  let at:word, offset:word, old:word, bits:word, byte:word, room:word;
-  guard width <= 8;
-  if width != 0 {
-    at = pos >> 3;
-    offset = pos & 7;
-    old = 0;
-    if offset != 0 {
-      old = dst[at];
-    }
-    shl(bits, value, offset);
-    byte = old +% bits;
-    byte = byte & 255;
-    dst[at] = byte;
-    room = 8 -% offset;
-    if !(width <= room) {
-      shr(byte, value, room);
-      at = at +% 1;
-      dst[at] = byte;
-    }
-    pos = pos +% width;
-  }
-  return ok;
-}
-end
+fn webp_put(dst:mutbytes, edit pos:word, value width:word)
+  guard width <= 8
+  if width != 0
+    at = pos >> 3
+    offset = pos & 7
+    old = 0
+    if offset != 0
+      old = dst[at]
+    bits = value <<% offset
+    byte = old +% bits & 255
+    dst[at] = byte
+    room = 8 -% offset
+    if width > room
+      byte = value >>% room
+      at +%= 1
+      dst[at] = byte
+    pos +%= width
 
 # Canonical Huffman literal codes are consumed most-significant bit first,
 # while fields use least-significant bit order. Reverse an eight-bit code.
-private proc webp_reverse_entry in value:word ok = err =
-surface frame {
-  tabulate(u8, 256);
-  let v:word, n:word, bit:word;
-  v = value;
-  value = 0;
-  n = 8;
-next:
-  bit = v & 1;
-  shl(value, value, 1);
-  value = value +% bit;
-  v = v >> 1;
-  n = n -% 1;
-  guard 0 < n -> next, done;
-done:
-  return ok;
-}
-end
+private fn webp_reverse_entry(edit value:word)
+  tabulate(u8, 256)
+  v = value
+  value = 0
+  n = 8
+  next:
+  bit = v & 1
+  value <<%= 1
+  value +%= bit
+  v >>= 1
+  n -%= 1
+  guard 0 >= n else next
 
-proc webp_literal in dst:mutbytes pos:word pixel:word variable:word shift:word ok = err =
-surface frame {
-  let active:word, ch:word, width:word;
-  shr(active, variable, shift);
-  active = active & 255;
-  if active != 0 {
-    shr(ch, pixel, shift);
-    ch = ch & 255;
-    invoke webp_reverse_entry(ch) ?;
-    width = 8;
-    invoke webp_put(dst, pos, ch, width) ?;
-  }
-  return ok;
-}
-end
+fn webp_literal(edit dst:mutbytes, edit pos:word, pixel variable shift:word)
+  active = variable >>% shift
+  active &= 255
+  if active != 0
+    ch = pixel >>% shift
+    ch &= 255
+    webp_reverse_entry(edit ch)?
+    width = 8
+    webp_put(dst, edit pos, ch, width)?
 
 # Constant channels are simple single-symbol trees (no pixel bits). A varying
 # channel has the full canonical 256-symbol, eight-bit literal alphabet. Its
 # code-length tree contains only symbol 8; it costs no bits per length.
-proc webp_tree in dst:mutbytes pos:word first:word variable:word shift:word ok = err =
-surface frame {
-  let active:word, ch:word, w:word, v:word, i:word;
-  shr(active, variable, shift);
-  active = active & 255;
-  if active == 0 {
-    shr(ch, first, shift);
-    ch = ch & 255;
-    v = 1;
-    w = 2;
-    invoke webp_put(dst, pos, v, w) ?;
-    select.lt(v, ch, 2, 0, 1);
-    w = 1;
-    invoke webp_put(dst, pos, v, w) ?;
-    select.eq(w, v, 0, 1, 8);
-    invoke webp_put(dst, pos, ch, w) ?;
-    return ok;
-  }
+fn webp_tree(edit dst:mutbytes, edit pos:word, first variable shift:word)
+  active = variable >>% shift
+  active &= 255
+  if active == 0
+    ch = first >>% shift
+    ch &= 255
+    v = 1
+    w = 2
+    webp_put(dst, edit pos, v, w)?
+    select.lt(v, ch, 2, 0, 1)
+    w = 1
+    webp_put(dst, edit pos, v, w)?
+    select.eq(w, v, 0, 1, 8)
+    webp_put(dst, edit pos, ch, w)?
+    return
   # Normal code, 12 code-length-code lengths; only the 12th (symbol 8) is 1.
-  v = 0;
-  w = 1;
-  invoke webp_put(dst, pos, v, w) ?;
-  v = 8;
-  w = 4;
-  invoke webp_put(dst, pos, v, w) ?;
-  v = 0;
-  w = 3;
-  i = 0;
-length:
-  invoke webp_put(dst, pos, v, w) ?;
-  i = i +% 1;
-  guard i < 11 -> length, last;
-last:
-  v = 1;
-  invoke webp_put(dst, pos, v, w) ?;
-  w = 1;
-  invoke webp_put(dst, pos, v, w) ?;
-  v = 3;
-  w = 3;
-  invoke webp_put(dst, pos, v, w) ?;
-  v = 254;
-  w = 8;
-  invoke webp_put(dst, pos, v, w) ?;
-  return ok;
-}
-end
+  v = 0
+  w = 1
+  webp_put(dst, edit pos, v, w)?
+  v = 8
+  w = 4
+  webp_put(dst, edit pos, v, w)?
+  v = 0
+  w = 3
+  i = 0
+  length:
+  webp_put(dst, edit pos, v, w)?
+  i +%= 1
+  guard i >= 11 else length
+  v = 1
+  webp_put(dst, edit pos, v, w)?
+  w = 1
+  webp_put(dst, edit pos, v, w)?
+  v = 3
+  w = 3
+  webp_put(dst, edit pos, v, w)?
+  v = 254
+  w = 8
+  webp_put(dst, edit pos, v, w)?

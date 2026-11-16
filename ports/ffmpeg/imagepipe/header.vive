@@ -2,67 +2,46 @@
 
 # Image sequences may use file timestamps. Named image pipes use the supplied
 # frame rate. FFmpeg publishes the reciprocal as the stream's time base.
-proc imagepipe_clock in mode:word nanoseconds:word rate_num:word rate_den:word num?:word den?:word publish_rate?:word ok = num den publish_rate err =
-surface frame {
-  if mode == 0 {
-    num = rate_den;
-    den = rate_num;
-    publish_rate = 1;
-    return ok;
-  }
-  if mode != 2 {
-    den = 1;
-    goto clock;
-  }
-  guard 0 < nanoseconds;
-  den = 1000000000;
-clock:
-  num = 1;
-  publish_rate = 0;
-  return ok;
-}
-end
+fn imagepipe_clock(mode nanoseconds rate_num rate_den:word) -> num den publish_rate:word
+  if mode == 0
+    return rate_den, rate_num, 1
+  if mode != 2
+    den = 1
+    goto clock
+  guard 0 < nanoseconds
+  den = 1000000000
+  clock:
+  num = 1
+  publish_rate = 0
 
 # A forced video codec takes precedence over a forced audio codec. A named
 # pipe otherwise exposes its registered video codec and optional pixel format.
-proc imagepipe_stream in video:word audio:word registered:word pixel:word width:word height:word codec?:word is_video?:word format?:word w?:word h?:word ok = codec is_video format w h err =
-surface frame {
-  guard width == 0 -> unspecified, check_height;
-check_height:
-  guard height == 0 -> unspecified, size;
-size:
-  w = width;
-  h = height;
-  goto select;
-unspecified:
-  w = 0;
-  h = 0;
-select:
-  if video != 0 {
-    codec = video;
-    goto pixels;
-  }
-  if audio == 0 {
-    codec = registered;
-  pixels:
-    is_video = 1;
-    format = pixel;
-    return ok;
-  }
-  codec = audio;
-  is_video = 0;
-  format = 0xffffffffffffffff;
-  return ok;
-}
-end
+fn imagepipe_stream(video audio registered pixel width height:word) -> codec is_video format w h:word
+  guard width != 0 else unspecified
+  guard height != 0 else unspecified
+  w = width
+  h = height
+  goto select
+  unspecified:
+  w = 0
+  h = 0
+  select:
+  if video != 0
+    codec = video
+    goto pixels
+  if audio == 0
+    codec = registered
+    pixels:
+    is_video = 1
+    format = pixel
+    return
+  codec = audio
+  is_video = 0
+  format = 0xffffffffffffffff
 
 # Named pipe streams begin at image zero and use the full packet parser.
-proc imagepipe_initial in count?:word number?:word pipe?:word parsing?:word ok = count number pipe parsing err =
-surface frame {
-  count = 0;
-  number = 0;
-  pipe = 1;
-  parsing = 1;
-  return ok;
-}
-end
+fn imagepipe_initial() -> count number pipe parsing:word
+  count = 0
+  number = 0
+  pipe = 1
+  parsing = 1

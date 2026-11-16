@@ -6,137 +6,102 @@ private foreign trusted nounwind proc entropy_bits c ff_vive_jls_bits in job:wor
 private foreign trusted nounwind proc regular_error c ff_vive_jls_regular in job:word context:word bias?:word errval?:word ok = bias errval err =
 private foreign trusted nounwind proc interruption_error c ff_vive_jls_interrupt in job:word exponent:word errval?:word ok = errval err =
 
-proc jls_sample_layout in channels:word bits:word width:word stride:word size?:word ok = size err =
-surface frame {
-  let n:word;
-  guard channels == 3;
-  guard 2 <= bits;
-  guard bits <= 8;
-  guard 0 < width;
-  guard width <= 0x5555555555555555;
-  n = width *% 3;
-  guard n <= stride;
-  size = n;
-  return ok;
-}
-end
+fn jls_sample_layout(channels bits width stride:word) -> size:word
+  guard channels == 3
+  guard 2 <= bits
+  guard bits <= 8
+  guard 0 < width
+  guard width <= 0x5555555555555555
+  n = width *% 3
+  guard n <= stride
+  size = n
 
-private proc jls_gradient in a:word b:word near:word t1:word t2:word t3:word value?:word ok = value err =
-surface frame {
-  let distance:word, level:word, negative:word;
-  if a < b {
-    distance = b -% a;
-    negative = 1;
-    goto quantize;
-  }
-  distance = a -% b;
-  negative = 0;
-quantize:
-  if !(distance <= near) {
-    select.lt(level, distance, t1, 1, 2);
-    select.lt(level, distance, t2, level, 3);
-    select.lt(level, distance, t3, level, 4);
-    if negative == 0 {
-      value = level;
-      return ok;
-    }
-    value = 0 -% level;
-    return ok;
-  }
-  value = 0;
-  return ok;
-}
-end
+private fn jls_gradient(a b near t1 t2 t3:word) -> value:word
+  if a < b
+    distance = b -% a
+    negative = 1
+    goto quantize
+  distance = a -% b
+  negative = 0
+  quantize:
+  if distance > near
+    select.lt(level, distance, t1, 1, 2)
+    select.lt(level, distance, t2, level, 3)
+    select.lt(level, distance, t3, level, 4)
+    if negative == 0
+      return level
+    return 0 -% level
+  value = 0
 
-private proc jls_color_context in left:word above:word diagonal:word right:word shift:word near:word t1:word t2:word t3:word ctx?:word pred?:word ok = ctx pred err =
-surface frame {
-  let a:word, b:word, c:word, d:word, q0:word, q1:word, q2:word, lo:word, hi:word, value:word;
-  shr(a, left, shift);
-  a = a & 255;
-  shr(b, above, shift);
-  b = b & 255;
-  shr(c, diagonal, shift);
-  c = c & 255;
-  shr(d, right, shift);
-  d = d & 255;
-  invoke jls_gradient(d, b, near, t1, t2, t3, q0) ?;
-  invoke jls_gradient(b, c, near, t1, t2, t3, q1) ?;
-  invoke jls_gradient(c, a, near, t1, t2, t3, q2) ?;
-  value = q0 *% 81;
-  hi = q1 *% 9;
-  value = value +% hi;
-  ctx = value +% q2;
-  select.lt(lo, a, b, a, b);
-  select.lt(hi, a, b, b, a);
-  if !(hi <= c) {
-    guard c <= lo -> upper, middle;
-  }
-  pred = lo;
-  return ok;
-upper:
-  pred = hi;
-  return ok;
-middle:
-  value = a +% b;
-  pred = value -% c;
-  return ok;
-}
-end
+private fn jls_color_context(left above diagonal right shift near t1 t2 t3:word) -> ctx pred:word
+  let q0 q1 q2:word
+  a = left >>% shift
+  a &= 255
+  b = above >>% shift
+  b &= 255
+  c = diagonal >>% shift
+  c &= 255
+  d = right >>% shift
+  d &= 255
+  q0 = jls_gradient(d, b, near, t1, t2, t3)?
+  q1 = jls_gradient(b, c, near, t1, t2, t3)?
+  q2 = jls_gradient(c, a, near, t1, t2, t3)?
+  value = q0 *% 81
+  hi = q1 *% 9
+  value +%= hi
+  ctx = value +% q2
+  select.lt(lo, a, b, a, b)
+  select.lt(hi, a, b, b, a)
+  if hi > c
+    guard c <= lo -> upper, middle
+  pred = lo
+  return
+  upper:
+  pred = hi
+  return
+  middle:
+  value = a +% b
+  pred = value -% c
 
-private proc jls_clip in value:word maxval:word out?:word ok = out err =
-surface {
-  if value >= 0x8000000000000000 { return 0; }
-  if value > maxval { return maxval; }
-  return value;
-}
-end
+private fn jls_clip(value maxval:word) -> out:word
+  if value >= 0x8000000000000000 return 0
+  if value > maxval return maxval
+  return value
 
-private proc jls_reconstruct in pred:word error:word near:word maxval:word span:word out?:word ok = out err =
-surface frame {
-  let value:word, limit:word;
-  value = pred +% error;
-  limit = value +% near;
-  if !(limit < 0x8000000000000000) {
-    value = value +% span;
-    goto clip;
-  }
-  guard value < 0x8000000000000000 else clip;
-  limit = maxval +% near;
-  guard value <= limit else wrap_high;
-  goto clip;
-wrap_high:
-  value = value -% span;
-clip:
-  invoke jls_clip(value, maxval, out) ?;
-  return ok;
-}
-end
+private fn jls_reconstruct(pred error near maxval span:word) -> out:word
+  value = pred +% error
+  limit = value +% near
+  if limit >= 0x8000000000000000
+    value +%= span
+    goto clip
+  guard value < 0x8000000000000000 else clip
+  limit = maxval +% near
+  guard value <= limit else wrap_high
+  goto clip
+  wrap_high:
+  value -%= span
+  clip:
+  invoke jls_clip(value, maxval, out) ?
 
-private proc jls_regular_sample in job:word ctx:word pred:word near:word maxval:word span:word out?:word ok = out err =
-surface frame {
-  let q:word, sign:word, bias:word, decoded:word, error:word, estimate:word, base:word;
-  if ctx < 0x8000000000000000 {
-    q = ctx;
-    sign = 0;
-    goto read;
-  }
-  q = 0 -% ctx;
-  sign = 1;
-read:
-  invoke regular_error(job, q, bias, decoded) ?;
-  if sign == 0 {
-    estimate = pred +% bias;
-    error = decoded;
-    goto clip;
-  }
-  estimate = pred -% bias;
-  error = 0 -% decoded;
-clip:
-  invoke jls_clip(estimate, maxval, base) ?;
-  invoke jls_reconstruct(base, error, near, maxval, span, out) ?;
-  return ok;
-}
-end
+private fn jls_regular_sample(job ctx pred near maxval span:word) -> out:word
+  let bias decoded base:word
+  if ctx < 0x8000000000000000
+    q = ctx
+    sign = 0
+    goto read
+  q = 0 -% ctx
+  sign = 1
+  read:
+  invoke regular_error(job, q, bias, decoded) ?
+  if sign == 0
+    estimate = pred +% bias
+    error = decoded
+    goto clip
+  estimate = pred -% bias
+  error = 0 -% decoded
+  clip:
+  invoke jls_clip(estimate, maxval, base) ?
+  out = jls_reconstruct(base, error, near, maxval, span)?
 
 private proc jls_run_exponent in index:word exponent?:word ok = exponent err =
 surface {
@@ -146,135 +111,105 @@ surface {
 }
 end
 
-private proc jls_run_length in job:word room:word index:word count?:word ok = count err =
-surface frame {
-  let done:word, left:word, exponent:word, bit:word, step:word, tail:word;
-  done = 0;
-symbol:
-  invoke entropy_bits(job, 1, bit) ?;
-  invoke jls_run_exponent(index, exponent) ?;
-  if bit != 0 {
-    shl(step, 1, exponent);
-    left = room -% done;
-    guard step <= left else through_end;
-    done = done +% step;
-    if index < 31 {
-      index = index +% 1;
-    }
-    guard done < room -> again, finish;
-  again:
-    drop(bit);
-    drop(exponent);
-    goto symbol;
-  through_end:
-    done = room;
-    goto finish;
-  }
-  invoke entropy_bits(job, exponent, tail) ?;
-  done = done +% tail;
-  guard done <= room;
-finish:
-  count = done;
-  return ok;
-}
-end
+private fn jls_run_length(job room:word, edit index:word) -> count:word
+  let exponent bit tail:word
+  done = 0
+  symbol:
+  invoke entropy_bits(job, 1, bit) ?
+  invoke jls_run_exponent(index, exponent) ?
+  if bit != 0
+    step = 1 <<% exponent
+    left = room -% done
+    guard step <= left else through_end
+    done +%= step
+    if index < 31
+      index +%= 1
+    guard done < room else finish
+    drop(bit)
+    drop(exponent)
+    goto symbol
+    through_end:
+    done = room
+    goto finish
+  invoke entropy_bits(job, exponent, tail) ?
+  done +%= tail
+  guard done <= room
+  finish:
+  count = done
 
-private proc jls_interrupt_sample in job:word left:word above:word shift:word exponent:word near:word maxval:word span:word out?:word ok = out err =
-surface frame {
-  let a:word, b:word, decoded:word, error:word;
-  shr(a, left, shift);
-  a = a & 255;
-  shr(b, above, shift);
-  b = b & 255;
-  invoke interruption_error(job, exponent, decoded) ?;
-  if b < a {
-    error = 0 -% decoded;
-    goto finish;
-  }
-  error = decoded;
-finish:
-  invoke jls_reconstruct(b, error, near, maxval, span, out) ?;
-  return ok;
-}
-end
+private fn jls_interrupt_sample(job left above shift exponent near maxval span:word) -> out:word
+  let decoded:word
+  a = left >>% shift
+  a &= 255
+  b = above >>% shift
+  b &= 255
+  invoke interruption_error(job, exponent, decoded) ?
+  if b < a
+    error = 0 -% decoded
+    goto finish
+  error = decoded
+  finish:
+  out = jls_reconstruct(b, error, near, maxval, span)?
 
 # In sample interleave all three gradients must be zero before entering a
 # run. Its interruption always uses run context zero, once per component.
-proc jls_sample_line in last:bytes dst:mutbytes job:word edge:word near:word t1:word t2:word t3:word maxval:word span:word prior_index:word next_index?:word ok = next_index err =
-surface frame {
-  let n:word, at:word, left:word, above:word, diagonal:word, right:word, next:word, prev:word, q0:word, q1:word, q2:word, p0:word, p1:word, p2:word, active:word, index:word, x:word, y:word, z:word, triplet:word, room:word, rest:word, count:word, end:word, exponent:word;
-  n = dst.len;
-  index = prior_index;
-  at = 0;
-pixel:
-  guard at < n else finish;
-  above = last.u24le[at];
-  if at == 0 {
-    left = above;
-    diagonal = edge;
-    goto lookahead;
-  }
-  prev = at -% 3;
-  left = dst.u24le[prev];
-  diagonal = last.u24le[prev];
-lookahead:
-  next = at +% 3;
-  if next < n {
-    right = last.u24le[next];
-    goto contexts;
-  }
-  right = above;
-contexts:
-  invoke jls_color_context(left, above, diagonal, right, 0, near, t1, t2, t3, q0, p0) ?;
-  invoke jls_color_context(left, above, diagonal, right, 8, near, t1, t2, t3, q1, p1) ?;
-  invoke jls_color_context(left, above, diagonal, right, 16, near, t1, t2, t3, q2, p2) ?;
-  active = q0 | q1;
-  active = active | q2;
-  if active != 0 {
-    invoke jls_regular_sample(job, q0, p0, near, maxval, span, x) ?;
-    invoke jls_regular_sample(job, q1, p1, near, maxval, span, y) ?;
-    invoke jls_regular_sample(job, q2, p2, near, maxval, span, z) ?;
-    goto store;
-  }
-  rest = n -% at;
-  divmod(room, rest, rest, 3) ?;
-  invoke jls_run_length(job, room, index, count) ?;
-  end = count *% 3;
-  drop(count);
-  end = at +% end;
-  while at < end {
-    dst.u24le[at] = left;
-    at = at +% 3;
-  }
-  guard at < n else finish;
-  above = last.u24le[at];
-  invoke jls_run_exponent(index, exponent) ?;
-  invoke jls_interrupt_sample(job, left, above, 0, exponent, near, maxval, span, x) ?;
-  invoke jls_interrupt_sample(job, left, above, 8, exponent, near, maxval, span, y) ?;
-  invoke jls_interrupt_sample(job, left, above, 16, exponent, near, maxval, span, z) ?;
-  drop(exponent);
-  guard index == 0 -> store, decrease;
-decrease:
-  index = index -% 1;
-store:
-  shl(triplet, y, 8);
-  triplet = triplet | x;
-  shl(active, z, 16);
-  triplet = triplet | active;
-  dst.u24le[at] = triplet;
-  drop(q0);
-  drop(q1);
-  drop(q2);
-  drop(p0);
-  drop(p1);
-  drop(p2);
-  drop(x);
-  drop(y);
-  drop(z);
-  at = at +% 3;
-  goto pixel;
-finish:
-  next_index = index;
-  return ok;
-}
-end
+fn jls_sample_line(last:bytes, dst:mutbytes, job edge near t1 t2 t3 maxval span prior_index:word) -> next_index:word
+  let q0 q1 q2 p0 p1 p2 x y z count exponent:word
+  n = dst.len
+  index = prior_index
+  at = 0
+  pixel:
+  guard at < n else finish
+  above = last.u24le[at]
+  if at == 0
+    left = above
+    diagonal = edge
+    goto lookahead
+  prev = at -% 3
+  left = dst.u24le[prev]
+  diagonal = last.u24le[prev]
+  lookahead:
+  next = at +% 3
+  if next < n
+    right = last.u24le[next]
+    goto contexts
+  right = above
+  contexts:
+  invoke jls_color_context(left, above, diagonal, right, 0, near, t1, t2, t3, q0, p0) ?
+  invoke jls_color_context(left, above, diagonal, right, 8, near, t1, t2, t3, q1, p1) ?
+  invoke jls_color_context(left, above, diagonal, right, 16, near, t1, t2, t3, q2, p2) ?
+  active = q0 | q1 | q2
+  if active != 0
+    x = jls_regular_sample(job, q0, p0, near, maxval, span)?
+    y = jls_regular_sample(job, q1, p1, near, maxval, span)?
+    z = jls_regular_sample(job, q2, p2, near, maxval, span)?
+    goto store
+  rest = n -% at
+  divmod(room, rest, rest, 3) ?
+  count = jls_run_length(job, room, edit index)?
+  end = count *% 3
+  drop(count)
+  end = at +% end
+  while at < end
+    dst.u24le[at] = left
+    at +%= 3
+  guard at < n else finish
+  above = last.u24le[at]
+  invoke jls_run_exponent(index, exponent) ?
+  invoke jls_interrupt_sample(job, left, above, 0, exponent, near, maxval, span, x) ?
+  invoke jls_interrupt_sample(job, left, above, 8, exponent, near, maxval, span, y) ?
+  invoke jls_interrupt_sample(job, left, above, 16, exponent, near, maxval, span, z) ?
+  drop(exponent)
+  guard index != 0 else store
+  index -%= 1
+  store:
+  triplet = y <<% 8
+  triplet |= x
+  active = z <<% 16
+  triplet |= active
+  dst.u24le[at] = triplet
+  drop q0, q1, q2, p0, p1, p2, x, y, z
+  at +%= 3
+  goto pixel
+  finish:
+  next_index = index

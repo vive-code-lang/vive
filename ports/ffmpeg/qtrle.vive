@@ -1,200 +1,167 @@
 # A pass returns 0 for no pixel writes, 1 for a delta, and 2 when it replaces
 # every pixel. A dry pass validates the selected row commands without touching the frame.
 # The host applies an admitted immutable packet to the same dimensions.
-proc qtrle_rgb24_pass in src:bytes dst:mutbytes width:word height:word pitch:word flipped:word paint:word out?:word ok = out err =
-surface frame {
-  let n:word, stop:word, field:word, start:word, lines:word, pos:word, row:word, col:word, at:word, byte:word, run:word, source:word, copies:word, step:word;
-  let remaining:word, end:word, limit:word, rowbytes:word, row_at:word, pixels:word, changed:word, area:word, color:word, two:word, first:word, second:word, third:word;
-  guard 1 <= width else bad;
-  guard width <= 0x7fffffff else bad;
-  guard 1 <= height else bad;
-  guard height <= 0x7fffffff else bad;
-  guard paint <= 1 else bad;
-  n = src.len;
-  bytes.read(field, src, 0, u32be) else bad;
-  stop = field & 0x3fffffff;
-  guard 4 <= stop else bad;
-  guard stop <= n else bad;
-  guard stop < 8 -> unchanged, flags;
-flags:
-  bytes.read(field, src, 4, u16be) else bad;
-  field = field & 8;
-  if field == 0 {
-    start = 0;
-    lines = height;
-    pos = 6;
-    goto rows;
-  }
-  guard 14 <= stop else bad;
-  bytes.read(start, src, 6, u16be) else bad;
-  bytes.read(lines, src, 10, u16be) else bad;
-  pos = 14;
-rows:
-  end = start +% lines;
-  guard end <= height else bad;
-  guard lines == 0 -> unchanged, prepare;
-prepare:
-  row = start;
-  row_at = 0;
-  changed = 0;
-  guard paint == 0 -> line, geometry;
-geometry:
-  guard flipped <= 1 else bad;
-  rowbytes = width *% 3;
-  guard rowbytes <= pitch else bad;
-  guard pitch <= 0x80000000 else bad;
-  at = height -% 1;
-  limit = at *% pitch;
-  limit = limit +% rowbytes;
-  n = dst.len;
-  guard limit <= n else bad;
-line:
-  guard row == end -> finish, first_skip;
-first_skip:
-  guard pos < stop else bad;
-  bytes.load(byte, src, pos) else bad;
-  pos = pos +% 1;
+fn qtrle_rgb24_pass(src:bytes, edit dst:mutbytes, width height pitch flipped paint:word) -> out:word
+  guard 1 <= width
+  guard width <= 0x7fffffff
+  guard 1 <= height
+  guard height <= 0x7fffffff
+  guard paint <= 1
+  n = src.len
+  bytes.read(field, src, 0, u32be) ?
+  stop = field & 0x3fffffff
+  guard 4 <= stop
+  guard stop <= n
+  guard stop >= 8 else unchanged
+  bytes.read(field, src, 4, u16be) ?
+  field &= 8
+  if field == 0
+    start = 0
+    lines = height
+    pos = 6
+    goto rows
+  guard 14 <= stop
+  bytes.read(start, src, 6, u16be) ?
+  bytes.read(lines, src, 10, u16be) ?
+  pos = 14
+  rows:
+  end = start +% lines
+  guard end <= height
+  guard lines != 0 else unchanged
+  row = start
+  row_at = 0
+  changed = 0
+  guard paint != 0 else line
+  guard flipped <= 1
+  rowbytes = width *% 3
+  guard rowbytes <= pitch
+  guard pitch <= 0x80000000
+  at = height -% 1
+  limit = at *% pitch +% rowbytes
+  n = dst.len
+  guard limit <= n
+  line:
+  guard row != end else finish
+  guard pos < stop
+  bytes.load(byte, src, pos) ?
+  pos +%= 1
   # A zero in place of the initial skip is the pixel-stream terminator.
-  if byte == 0 {
-    guard pos == stop else bad;
-    goto finish;
-  }
-  col = byte -% 1;
-  guard col <= width else bad;
-  guard paint == 0 -> command, output_row;
-output_row:
-  at = row;
-  if flipped != 0 {
-    at = height -% row;
-    at = at -% 1;
-  }
-  row_at = at *% pitch;
-command:
-  guard pos < stop else bad;
-  bytes.load(byte, src, pos) else bad;
-  pos = pos +% 1;
-  if byte != 255 {
-    if byte == 0 {
-      guard pos < stop else bad;
-      bytes.load(byte, src, pos) else bad;
-      pos = pos +% 1;
-      guard 0 < byte else bad;
-      byte = byte -% 1;
-      col = col +% byte;
-      guard col <= width else bad;
-      goto command;
-    }
-    if byte < 128 {
-      run = byte;
-      copies = run;
-      step = 3;
-      goto span;
-    }
-    run = 256 -% byte;
-    copies = 1;
-    step = 0;
-  span:
-    remaining = width -% col;
-    guard run <= remaining else bad;
-    pixels = copies *% 3;
-    remaining = stop -% pos;
-    guard pixels <= remaining else bad;
-    source = pos;
-    pos = pos +% pixels;
-    changed = changed +% run;
-    guard paint == 0 -> advance, fill;
-  fill:
-    at = col *% 3;
-    at = at +% row_at;
-    copies = run;
-    if step != 0 {
+  if byte == 0
+    guard pos == stop
+    goto finish
+  col = byte -% 1
+  guard col <= width
+  guard paint != 0 else command
+  at = row
+  if flipped != 0
+    at = height -% row -% 1
+  row_at = at *% pitch
+  command:
+  guard pos < stop
+  bytes.load(byte, src, pos) ?
+  pos +%= 1
+  if byte != 255
+    if byte == 0
+      guard pos < stop
+      bytes.load(byte, src, pos) ?
+      pos +%= 1
+      guard 0 < byte
+      byte -%= 1
+      col +%= byte
+      guard col <= width
+      goto command
+    if byte < 128
+      run = byte
+      copies = run
+      step = 3
+      goto span
+    run = 256 -% byte
+    copies = 1
+    step = 0
+    span:
+    remaining = width -% col
+    guard run <= remaining
+    pixels = copies *% 3
+    remaining = stop -% pos
+    guard pixels <= remaining
+    source = pos
+    pos +%= pixels
+    changed +%= run
+    guard paint != 0 else advance
+    fill:
+    at = col *% 3 +% row_at
+    copies = run
+    if step != 0
       # Literal pixels already have the destination byte order. Copy complete
       # eight-byte words and finish the short tail, including incomplete RGB triples.
-      copies = pixels;
-      guard copies < 8 -> literal_tail, literal_word;
-    literal_word:
-      bytes.read(color, src, source, u64le) else bad;
-      bytes.write(dst, at, u64le, color) else bad;
-      source = source +% 8;
-      at = at +% 8;
-      copies = copies -% 8;
-      guard 8 <= copies -> literal_word, literal_tail;
-    literal_tail:
-      guard copies == 0 -> advance, literal_byte;
-    literal_byte:
-      bytes.load(color, src, source) else bad;
-      bytes.store(dst, at, color) else bad;
-      source = source +% 1;
-      at = at +% 1;
-      copies = copies -% 1;
-      guard copies == 0 -> advance, literal_byte;
-    }
-    bytes.read(color, src, source, u24le) else bad;
-    guard copies < 8 -> repeat_pixel, prepare_eight;
-  prepare_eight:
+      copies = pixels
+      guard copies >= 8 else literal_tail
+      literal_word:
+      bytes.read(color, src, source, u64le) ?
+      bytes.write(dst, at, u64le, color) ?
+      source +%= 8
+      at +%= 8
+      copies -%= 8
+      guard 8 > copies else literal_word
+      literal_tail:
+      guard copies != 0 else advance
+      literal_byte:
+      bytes.load(color, src, source) ?
+      bytes.store(dst, at, color) ?
+      source +%= 1
+      at +%= 1
+      copies -%= 1
+      guard copies == 0 -> advance, literal_byte
+    bytes.read(color, src, source, u24le) ?
+    guard copies >= 8 else repeat_pixel
     # Two RGB copies occupy the low 48 bits. Eight pixels fill three words
     # beginning with R, B, then G.
-    shl(two, color, 24);
-    two = two +% color;
-    shl(first, two, 48);
-    first = first +% two;
-    second = two >> 16;
-    shl(third, two, 32);
-    second = second +% third;
-    third = two >> 8;
-    shl(two, two, 40);
-    third = third +% two;
-  repeat_eight:
-    bytes.write(dst, at, u64le, first) else bad;
-    at = at +% 8;
-    bytes.write(dst, at, u64le, second) else bad;
-    at = at +% 8;
-    bytes.write(dst, at, u64le, third) else bad;
-    at = at +% 8;
-    copies = copies -% 8;
-    guard 8 <= copies -> repeat_eight, repeat_tail;
-  repeat_tail:
-    guard copies == 0 -> advance, repeat_pixel;
-  repeat_pixel:
-    bytes.write(dst, at, u24le, color) else bad;
-    at = at +% 3;
-    copies = copies -% 1;
-    guard copies == 0 -> advance, repeat_pixel;
-  advance:
-    col = col +% run;
-    goto command;
-  }
-  row = row +% 1;
-  goto line;
-finish:
-  guard changed == 0 -> unchanged, classify;
-classify:
-  area = width *% height;
-  select.eq(out, changed, area, 2, 1);
-  return ok;
-unchanged:
-  out = 0;
-  return ok;
-bad:
-  return err;
-}
-end
+    two = color <<% 24
+    two +%= color
+    first = two <<% 48
+    first +%= two
+    second = two >> 16
+    third = two <<% 32
+    second +%= third
+    third = two >> 8
+    two <<%= 40
+    third +%= two
+    repeat_eight:
+    bytes.write(dst, at, u64le, first) ?
+    at +%= 8
+    bytes.write(dst, at, u64le, second) ?
+    at +%= 8
+    bytes.write(dst, at, u64le, third) ?
+    at +%= 8
+    copies -%= 8
+    guard 8 > copies else repeat_eight
+    guard copies != 0 else advance
+    repeat_pixel:
+    bytes.write(dst, at, u24le, color) ?
+    at +%= 3
+    copies -%= 1
+    guard copies == 0 else repeat_pixel
+    advance:
+    col +%= run
+    goto command
+  row +%= 1
+  goto line
+  finish:
+  guard changed != 0 else unchanged
+  area = width *% height
+  select.eq(out, changed, area, 2, 1)
+  return
+  unchanged:
+  return 0
 
 # Standalone callers can update an existing plane atomically with this entry.
 # The FFmpeg adapter uses the same two passes around its refcounted allocation.
-proc qtrle_rgb24 in src:bytes dst:mutbytes width:word height:word pitch:word flipped:word out?:word ok = out err =
-surface frame {
-  let paint:word, kind:word;
-  paint = 0;
-  invoke qtrle_rgb24_pass(src, dst, width, height, pitch, flipped, paint, kind) else bad;
-  if kind != 0 {
-    paint = 1;
-    invoke qtrle_rgb24_pass(src, dst, width, height, pitch, flipped, paint, out) else bad;
-    return ok;
-  }
-  out = 0;
-  return ok;
-bad:
-  return err;
-}
-end
+fn qtrle_rgb24(src:bytes, edit dst:mutbytes, width height pitch flipped:word) -> out:word
+  let kind:word
+  paint = 0
+  invoke qtrle_rgb24_pass(src, dst, width, height, pitch, flipped, paint, kind) ?
+  if kind != 0
+    paint = 1
+    invoke qtrle_rgb24_pass(src, dst, width, height, pitch, flipped, paint, out) ?
+    return
+  return 0

@@ -5,148 +5,118 @@ import ../../../core/std/strided_range.vive
 
 # Decide frame disposal and the minimal changed rectangle. Keep one bottom-
 # right pixel for a wholly transparent or unchanged frame, as FFmpeg does.
-proc gif_image_crop in src:bytes first:word pitch:word ref:bytes prior:word step:word width:word height:word transparent:word offsets:word compare:word image:word left?:word top?:word w?:word h?:word disposal?:word ok = left top w h disposal err =
-surface frame {
-  let n:word, fits:word, pos:word, prev:word, y:word, hit:word, alpha:word, begin:word, end:word, right:word, bottom:word, xmin:word, ymin:word, columns:word, rows:word, method:word;
-  guard 0 < width;
-  guard 0 < height;
-  guard width <= 65535;
-  guard height <= 65535;
-  n = src.len;
-  invoke byte_rows_within(first, n, width, height, pitch, fits) ?;
-  guard fits == 1;
-  drop(fits);
-  alpha = 0;
-  guard image == 0 else opaque;
-  guard transparent < 256 else opaque;
-  y = 0;
-  pos = first;
-find_alpha:
-  invoke byte_find(src[pos,width], 0, transparent, hit) ?;
-  if !(hit < width) {
-    drop(hit);
-    pos = pos +% pitch;
-    y = y +% 1;
-    guard y < height -> find_alpha, opaque;
-  }
-  drop(hit);
-  alpha = 1;
-  method = 2;
-  guard offsets == 0 -> full, bounds;
-opaque:
-  method = 1;
-  guard offsets == 0 -> full, delta;
-delta:
-  guard compare == 0 -> full, check_ref;
-check_ref:
-  n = ref.len;
-  invoke byte_rows_within(prior, n, width, height, step, fits) ?;
-  guard fits == 1;
-  drop(fits);
-bounds:
-  xmin = width;
-  ymin = height;
-  right = 0;
-  bottom = 0;
-  y = 0;
-  pos = first;
-  prev = prior;
-row:
-  if alpha == 0 {
-    invoke byte_difference_bounds(src[pos,width], ref[prev,width], begin, end) ?;
-    goto include;
-  }
-  invoke byte_unequal_bounds(src[pos,width], transparent, begin, end) ?;
-include:
-  guard begin < end else next;
-  if begin < xmin {
-    xmin = begin;
-  }
-  if right < end {
-    right = end;
-  }
-  if y < ymin {
-    ymin = y;
-  }
-  bottom = y +% 1;
-next:
-  drop(begin);
-  drop(end);
-  pos = pos +% pitch;
-  prev = prev +% step;
-  y = y +% 1;
-  guard y < height -> row, extent;
-extent:
-  if right == 0 {
-    xmin = width -% 1;
-    ymin = height -% 1;
-    columns = 1;
-    rows = 1;
-    left = xmin;
-    top = ymin;
-    w = columns;
-    h = rows;
-    disposal = method;
-    return ok;
-  }
-  columns = right -% xmin;
-  rows = bottom -% ymin;
-  left = xmin;
-  top = ymin;
-  w = columns;
-  h = rows;
-  disposal = method;
-  return ok;
-full:
-  xmin = 0;
-  ymin = 0;
-  columns = width;
-  rows = height;
-  left = xmin;
-  top = ymin;
-  w = columns;
-  h = rows;
-  disposal = method;
-  return ok;
-}
-end
+fn gif_image_crop(src:bytes, first pitch:word, ref:bytes, prior step width height transparent offsets compare image:word) -> left top w h disposal:word
+  let fits hit begin end:word
+  guard 0 < width
+  guard 0 < height
+  guard width <= 65535
+  guard height <= 65535
+  n = src.len
+  fits = byte_rows_within(first, n, width, height, pitch)?
+  guard fits == 1
+  drop(fits)
+  alpha = 0
+  guard image == 0 else opaque
+  guard transparent < 256 else opaque
+  y = 0
+  pos = first
+  find_alpha:
+  invoke byte_find(src[pos,width], 0, transparent, hit) ?
+  if hit >= width
+    drop(hit)
+    pos +%= pitch
+    y +%= 1
+    guard y < height -> find_alpha, opaque
+  drop(hit)
+  alpha = 1
+  method = 2
+  guard offsets == 0 -> full, bounds
+  opaque:
+  method = 1
+  guard offsets != 0 else full
+  guard compare != 0 else full
+  n = ref.len
+  fits = byte_rows_within(prior, n, width, height, step)?
+  guard fits == 1
+  drop(fits)
+  bounds:
+  xmin = width
+  ymin = height
+  right = 0
+  bottom = 0
+  y = 0
+  pos = first
+  prev = prior
+  row:
+  if alpha == 0
+    invoke byte_difference_bounds(src[pos,width], ref[prev,width], begin, end) ?
+    goto include
+  invoke byte_unequal_bounds(src[pos,width], transparent, begin, end) ?
+  include:
+  guard begin < end else next
+  if begin < xmin
+    xmin = begin
+  if right < end
+    right = end
+  if y < ymin
+    ymin = y
+  bottom = y +% 1
+  next:
+  drop(begin)
+  drop(end)
+  pos +%= pitch
+  prev +%= step
+  y +%= 1
+  guard y >= height else row
+  if right == 0
+    xmin = width -% 1
+    ymin = height -% 1
+    columns = 1
+    rows = 1
+    return xmin, ymin, columns, rows, method
+  columns = right -% xmin
+  rows = bottom -% ymin
+  return xmin, ymin, columns, rows, method
+  full:
+  xmin = 0
+  ymin = 0
+  columns = width
+  rows = height
+  left = xmin
+  top = ymin
+  w = columns
+  h = rows
+  disposal = method
 
 # Records which input palette slots occur, so a changed-region encoder can
 # use the first unused index for unchanged pixels.
-proc gif_spare_index in src:bytes first:word pitch:word width:word height:word map:bytes seen:mutbytes spare?:word ok = spare err =
-surface frame {
-  let pos:word, y:word, x:word, at:word, value:word, index:word, tables:word;
-  tables = map.len;
-  pos = first;
-  y = 0;
-rows:
-  guard y < height else find;
-  x = 0;
-pixels:
-  guard x < width else next;
-  at = pos +% x;
-  value = src[at];
-  if tables != 0 {
-    value = map[value];
-  }
-  seen[value] = 1;
-  x = x +% 1;
-  goto pixels;
-next:
-  pos = pos +% pitch;
-  y = y +% 1;
-  goto rows;
-find:
-  index = 0;
-slot:
-  guard index < 256 else done;
-  value = seen[index];
-  guard value == 0 -> done, advance;
-advance:
-  index = index +% 1;
-  goto slot;
-done:
-  spare = index;
-  return ok;
-}
-end
+fn gif_spare_index(src:bytes, first pitch width height:word, map:bytes, seen:mutbytes) -> spare:word
+  tables = map.len
+  pos = first
+  y = 0
+  rows:
+  guard y < height else find
+  x = 0
+  pixels:
+  guard x < width else next
+  at = pos +% x
+  value = src[at]
+  if tables != 0
+    value = map[value]
+  seen[value] = 1
+  x +%= 1
+  goto pixels
+  next:
+  pos +%= pitch
+  y +%= 1
+  goto rows
+  find:
+  index = 0
+  slot:
+  guard index < 256 else done
+  value = seen[index]
+  guard value != 0 else done
+  index +%= 1
+  goto slot
+  done:
+  spare = index

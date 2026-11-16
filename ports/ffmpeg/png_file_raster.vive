@@ -7,34 +7,21 @@ private table png_file_grid u16
   0x0000 0x0033 0x4033 0x0423 0x2022 0x0212 0x1011 0x0101
 end
 
-private proc png_file_pass in w:word h:word pass:word x?:word y?:word dx?:word dy?:word cols?:word rows?:word ok = x y dx dy cols rows err =
-surface frame {
-  let grid:word, span:word, sx:word, sy:word;
-  grid = pass;
-  invoke png_file_grid(grid) else refused;
-  x = grid >> 12;
-  y = grid >> 8;
-  y = y & 15;
-  sx = grid >> 4;
-  sx = sx & 15;
-  sy = grid & 15;
-  shl(dx, 1, sx);
-  shl(dy, 1, sy);
+private fn png_file_pass(w h pass:word) -> x y dx dy cols rows:word
+  grid = pass
+  invoke png_file_grid(grid) ?
+  x = grid >> 12
+  y = grid >> 8 & 15
+  sx = grid >> 4 & 15
+  sy = grid & 15
+  dx = 1 <<% sx
+  dy = 1 <<% sy
   # The grid always has origin < stride. Ceiling division therefore also
   # gives zero when a narrow image has no samples along this pass axis.
-  span = w +% dx;
-  span = span -% 1;
-  span = span -% x;
-  shr(cols, span, sx);
-  span = h +% dy;
-  span = span -% 1;
-  span = span -% y;
-  shr(rows, span, sy);
-  return ok;
-refused:
-  return err;
-}
-end
+  span = w +% dx -% 1 -% x
+  cols = span >>% sx
+  span = h +% dy -% 1 -% y
+  rows = span >>% sy
 
 # Each pass row is packed and padded separately, including a partial byte
 # at its right edge. Empty passes contribute no bytes.
@@ -44,138 +31,102 @@ surface {
 }
 end
 
-private proc png_file_pass_size in w:word h:word bits:word pass:word size:word ok = err =
-surface frame {
-  let x:word, y:word, dx:word, dy:word, cols:word, rows:word, n:word;
-  invoke png_file_pass(w, h, pass, x, y, dx, dy, cols, rows) ?;
-  if cols != 0 {
-    invoke png_file_row_bytes(cols, bits, n) ?;
-    n = n +% 1;
-    n = n *% rows;
-    size = size +% n;
-  }
-  return ok;
-}
-end
+private fn png_file_pass_size(w h bits pass:word, edit size:word)
+  let x y dx dy cols rows n:word
+  x, y, dx, dy, cols, rows = png_file_pass(w, h, pass)?
+  if cols != 0
+    invoke png_file_row_bytes(cols, bits, n) ?
+    n +%= 1
+    n *%= rows
+    size +%= n
 
-proc png_file_extent in w:word h:word bits:word interlace:word filtered?:word ok = filtered err =
-surface frame {
-  let size:word, pass:word, last:word;
-  guard 0 < w;
-  guard 0 < h;
-  guard w <= 0x4000000;
-  guard h <= 0x4000000;
-  size = w *% h;
-  guard size <= 0x4000000;
-  guard interlace <= 1;
-  size = 0;
-  pass = interlace;
-  last = interlace *% 7;
-next_pass:
-  invoke png_file_pass_size(w, h, bits, pass, size) ?;
-  pass = pass +% 1;
-  guard pass <= last -> next_pass, done;
-done:
-  filtered = size;
-  return ok;
-}
-end
+fn png_file_extent(w h bits interlace:word) -> filtered:word
+  guard 0 < w
+  guard 0 < h
+  guard w <= 0x4000000
+  guard h <= 0x4000000
+  size = w *% h
+  guard size <= 0x4000000
+  guard interlace <= 1
+  size = 0
+  pass = interlace
+  last = interlace *% 7
+  next_pass:
+  png_file_pass_size(w, h, bits, pass, edit size)?
+  pass +%= 1
+  guard pass > last else next_pass
+  filtered = size
 
-private proc png_file_scatter in row:bytes out:mutbytes pal:bytes trans:bytes cols:word layout:word bits:word key:word at:word stride:word ok = err =
-surface frame {
-  let bit:word, pixel:word, remaining:word;
-  remaining = cols;
-  bit = 0;
-next:
-  invoke png_file_pixel(row, pal, trans, bit, layout, key, pixel) ?;
-  out.u32be[at] = pixel;
-  drop(pixel);
-  bit = bit +% bits;
-  at = at +% stride;
-  remaining = remaining -% 1;
-  guard 0 < remaining -> next, done;
-done:
-  return ok;
-}
-end
+private fn png_file_scatter(row:bytes, out:mutbytes, pal trans:bytes, cols layout bits key:word, edit at:word, stride:word)
+  let pixel:word
+  remaining = cols
+  bit = 0
+  next:
+  pixel = png_file_pixel(row, pal, trans, bit, layout, key)?
+  out.u32be[at] = pixel
+  drop(pixel)
+  bit +%= bits
+  at +%= stride
+  remaining -%= 1
+  guard 0 >= remaining else next
 
-private proc png_file_render_pass in filtered:bytes row:mutbytes out:mutbytes pal:bytes trans:bytes w:word h:word layout:word bits:word key:word pass:word pos:word ok = err =
-surface frame {
-  let x:word, y:word, dx:word, dy:word, cols:word, rows:word, n:word, bpp:word, i:word, kind:word, count:word, at:word, stride:word;
-  invoke png_file_pass(w, h, pass, x, y, dx, dy, cols, rows) ?;
-  guard cols == 0 -> done, height;
-height:
-  guard rows == 0 -> done, start;
-start:
-  invoke png_file_row_bytes(cols, bits, n) ?;
-  bpp = bits +% 7;
-  bpp = bpp >> 3;
-  shl(stride, dx, 2);
-  i = 0;
-clear_prior:
-  row[i] = 0;
-  i = i +% 1;
-  guard i < n -> clear_prior, scanline;
-scanline:
-  kind = filtered[pos];
-  pos = pos +% 1;
-  invoke png_unfilter_inplace(filtered[pos,n], row[0,n], kind, bpp, count) ?;
-  pos = pos +% n;
-  drop(count);
-  at = y *% w;
-  at = at +% x;
-  shl(at, at, 2);
-  invoke png_file_scatter(row, out, pal, trans, cols, layout, bits, key, at, stride) ?;
-  y = y +% dy;
-  rows = rows -% 1;
-  guard 0 < rows -> scanline, done;
-done:
-  return ok;
-}
-end
+private fn png_file_render_pass(filtered:bytes, edit row out:mutbytes, pal trans:bytes, w h layout bits key pass:word, edit pos:word)
+  let x y dx dy cols rows n count:word
+  x, y, dx, dy, cols, rows = png_file_pass(w, h, pass)?
+  guard cols != 0 else done
+  guard rows != 0 else done
+  invoke png_file_row_bytes(cols, bits, n) ?
+  bpp = bits +% 7 >> 3
+  stride = dx <<% 2
+  i = 0
+  clear_prior:
+  row[i] = 0
+  i +%= 1
+  guard i >= n else clear_prior
+  scanline:
+  kind = filtered[pos]
+  pos +%= 1
+  invoke png_unfilter_inplace(filtered[pos,n], row[0,n], kind, bpp, count) ?
+  pos +%= n
+  drop(count)
+  at = y *% w +% x
+  at <<%= 2
+  png_file_scatter(row, out, pal, trans, cols, layout, bits, key, edit at, stride)?
+  y +%= dy
+  rows -%= 1
+  guard 0 >= rows else scanline
+  done:
 
 # A zero offset denotes an absent optional chunk. Otherwise the checked
 # plan supplies its payload offset in the same immutable file.
-private proc png_file_chunk_size in src:bytes data:word size?:word ok = size err =
-surface frame {
-  let length:word;
-  if data != 0 {
-    length = data -% 8;
-    size = src.u32be[length];
-    return ok;
-  }
-  size = 0;
-  return ok;
-}
-end
+private fn png_file_chunk_size(src:bytes, data:word) -> size:word
+  if data != 0
+    length = data -% 8
+    return src.u32be[length]
+  size = 0
 
-proc png_file_render in src:bytes filtered:bytes row:mutbytes out:mutbytes w:word h:word layout:word interlace:word pal:word trns:word ffmpeg:word written?:word ok = written err =
-surface frame {
-  let size:word, bits:word, bytes:word, scratch:word, total:word, pass:word, last:word, pos:word, pal_size:word, trns_size:word, key:word;
-  invoke png_file_bits(layout, bits) ?;
-  invoke png_file_extent(w, h, bits, interlace, size) ?;
-  bytes = filtered.len;
-  guard bytes == size;
-  invoke png_file_row_bytes(w, bits, scratch) ?;
-  bytes = row.len;
-  guard bytes == scratch;
-  total = w *% h;
-  shl(total, total, 2);
-  bytes = out.len;
-  guard total <= bytes;
-  invoke png_file_chunk_size(src, pal, pal_size) ?;
-  invoke png_file_chunk_size(src, trns, trns_size) ?;
-  invoke png_file_key(src[trns,trns_size], layout, ffmpeg, key) ?;
-  pos = 0;
-  pass = interlace;
-  last = interlace *% 7;
-next_pass:
-  invoke png_file_render_pass(filtered, row, out, src[pal,pal_size], src[trns,trns_size], w, h, layout, bits, key, pass, pos) ?;
-  pass = pass +% 1;
-  guard pass <= last -> next_pass, done;
-done:
-  guard pos == size;
-  written = total;
-  return ok;
-}
-end
+fn png_file_render(src filtered:bytes, edit row out:mutbytes, w h layout interlace pal trns ffmpeg:word) -> written:word
+  let size bits scratch pal_size trns_size key:word
+  bits = png_file_bits(layout)?
+  size = png_file_extent(w, h, bits, interlace)?
+  bytes = filtered.len
+  guard bytes == size
+  invoke png_file_row_bytes(w, bits, scratch) ?
+  bytes = row.len
+  guard bytes == scratch
+  total = w *% h
+  total <<%= 2
+  bytes = out.len
+  guard total <= bytes
+  pal_size = png_file_chunk_size(src, pal)?
+  trns_size = png_file_chunk_size(src, trns)?
+  invoke png_file_key(src[trns,trns_size], layout, ffmpeg, key) ?
+  pos = 0
+  pass = interlace
+  last = interlace *% 7
+  next_pass:
+  invoke png_file_render_pass(filtered, row, out, src[pal,pal_size], src[trns,trns_size], w, h, layout, bits, key, pass, pos) ?
+  pass +%= 1
+  guard pass > last else next_pass
+  guard pos == size
+  written = total

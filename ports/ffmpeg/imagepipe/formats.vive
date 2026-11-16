@@ -2,657 +2,257 @@
 import ../../../core/std/byte_io.vive
 
 # Several formats return the extension score plus one for a four-byte signature.
-private proc imagepipe_signature in src:bytes magic:word score?:word ok = score err =
-surface frame {
-  let v:word;
-  bytes.read(v, src, 0, u32be) else miss;
-  select.eq(score, v, magic, 51, 0);
-  return ok;
-miss:
-  score = 0;
-  return ok;
-}
-end
+private fn imagepipe_signature(src:bytes, magic:word) -> score:word
+  found = src.u32be[0]? or return 0
+  if found == magic then 51 else 0
 
 # Cintel RAW starts with the four-byte DVCC tag.
-proc imagepipe_cri in src:bytes logical:word score?:word ok = score err =
-surface frame {
-  let v:word;
-  bytes.read(v, src, 0, u32be) else miss;
-  guard v == 0x01000000 -> part1, miss;
-part1:
-  bytes.read(v, src, 4, u32be) else miss;
-  guard v == 0x04000000 -> part2, miss;
-part2:
-  bytes.read(v, src, 8, u32be) else miss;
-  guard v == 0x44564343 -> hit, miss;
-hit:
-  score = 99;
-  return ok;
-miss:
-  score = 0;
-  return ok;
-}
-end
+signature imagepipe_signatures(src:bytes, logical:word) -> score:word
+fn imagepipe_cri: imagepipe_signatures = if src.at(0, "\x01\x00\x00\x00\x04\x00\x00\x00DVCC") then 99 else 0
 
 # OpenEXR stores its signature little endian.
-proc imagepipe_exr in src:bytes logical:word score?:word ok = score err =
-surface {
-  return imagepipe_signature(src, 0x762f3101);
-}
-end
+fn imagepipe_exr: imagepipe_signatures = imagepipe_signature(src, 0x762f3101)?
 
 # JPEG XS SOC and PIH markers.
-proc imagepipe_jpegxs in src:bytes logical:word score?:word ok = score err =
-surface {
-  return imagepipe_signature(src, 0xff10ff50);
-}
-end
+fn imagepipe_jpegxs: imagepipe_signatures = imagepipe_signature(src, 0xff10ff50)?
 
 # Pictor stores 0x1234 little endian.
-proc imagepipe_pictor in src:bytes logical:word score?:word ok = score err =
-surface frame {
-  let v:word;
-  bytes.read(v, src, 0, u16be) else miss;
-  guard v == 0x3412 -> hit, miss;
-hit:
-  score = 12;
-  return ok;
-miss:
-  score = 0;
-  return ok;
-}
-end
+fn imagepipe_pictor: imagepipe_signatures = if src.at(0, "\x34\x12") then 12 else 0
 
 # The supported PGX byte-order prefix is "PG ML ".
-proc imagepipe_pgx in src:bytes logical:word score?:word ok = score err =
-surface frame {
-  let v:word;
-  bytes.read(v, src, 0, u32be) else miss;
-  guard v == 0x5047204d -> part1, miss;
-part1:
-  bytes.read(v, src, 4, u16be) else miss;
-  guard v == 0x4c20 -> hit, miss;
-hit:
-  score = 51;
-  return ok;
-miss:
-  score = 0;
-  return ok;
-}
-end
+fn imagepipe_pgx: imagepipe_signatures = if src.at(0, "PG ML ") then 51 else 0
 
 # Sun rasterfile magic.
-proc imagepipe_sunrast in src:bytes logical:word score?:word ok = score err =
-surface {
-  return imagepipe_signature(src, 0x59a66a95);
-}
-end
+fn imagepipe_sunrast: imagepipe_signatures = imagepipe_signature(src, 0x59a66a95)?
 
 # Radiance header "#?RADIANCE" followed by a newline.
-proc imagepipe_hdr in src:bytes logical:word score?:word ok = score err =
-surface frame {
-  let v:word;
-  bytes.read(v, src, 0, u64be) else miss;
-  guard v == 0x233f52414449414e -> part1, miss;
-part1:
-  bytes.read(v, src, 8, u16be) else miss;
-  guard v == 0x4345 -> part2, miss;
-part2:
-  bytes.read(v, src, 10, u8) else miss;
-  guard v == 0x0a -> hit, miss;
-hit:
-  score = 100;
-  return ok;
-miss:
-  score = 0;
-  return ok;
-}
-end
+fn imagepipe_hdr: imagepipe_signatures = if src.at(0, "#?RADIANCE\x0a") then 100 else 0
 
 # X PixMap C source begins with "/* XPM */".
-proc imagepipe_xpm in src:bytes logical:word score?:word ok = score err =
-surface frame {
-  let v:word;
-  bytes.read(v, src, 0, u64be) else miss;
-  guard v == 0x2f2a2058504d202a -> part1, miss;
-part1:
-  bytes.read(v, src, 8, u8) else miss;
-  guard v == 0x2f -> hit, miss;
-hit:
-  score = 99;
-  return ok;
-miss:
-  score = 0;
-  return ok;
-}
-end
+fn imagepipe_xpm: imagepipe_signatures = if src.at(0, "/* XPM */") then 99 else 0
 
 # Vizrt Binary Image version 3.4.
-proc imagepipe_vbn in src:bytes logical:word score?:word ok = score err =
-surface frame {
-  let v:word;
-  bytes.read(v, src, 0, u32be) else miss;
-  guard v == 0x1ef10d90 -> part1, miss;
-part1:
-  bytes.read(v, src, 4, u32be) else miss;
-  guard v == 0x03000000 -> part2, miss;
-part2:
-  bytes.read(v, src, 8, u32be) else miss;
-  guard v == 0x04000000 -> hit, miss;
-hit:
-  score = 99;
-  return ok;
-miss:
-  score = 0;
-  return ok;
-}
-end
+fn imagepipe_vbn: imagepipe_signatures = if src.at(0, "\x1e\xf1\x0d\x90\x03\x00\x00\x00\x04\x00\x00\x00") then 99 else 0
 
 # DDS header size is 124, with nonzero flags and height.
-proc imagepipe_dds in src:bytes logical:word score?:word ok = score err =
-surface frame {
-  let v:word;
-  bytes.read(v, src, 0, u64be) else miss;
-  guard v == 0x444453207c000000 else miss;
-  bytes.read(v, src, 8, u32le) else miss;
-  guard v == 0 -> miss, height;
-height:
-  bytes.read(v, src, 12, u32le) else miss;
-  guard v == 0 -> miss, hit;
-hit:
-  score = 99;
-  return ok;
-miss:
-  score = 0;
-  return ok;
-}
-end
+fn imagepipe_dds: imagepipe_signatures
+  on fail return 0
+  guard src.u64be[0]? == 0x444453207c000000
+  guard src.u32le[8]? != 0
+  guard src.u32le[12]? != 0
+  return 99
 
 # Accept the JP2 signature box or a JPEG 2000 SOC/SIZ codestream.
-proc imagepipe_j2k in src:bytes logical:word score?:word ok = score err =
-surface frame {
-  let v:word;
-  bytes.read(v, src, 0, u64be) else codestream;
-  guard v == 0x0000000c6a502020 -> hit, codestream;
-codestream:
-  bytes.read(v, src, 0, u32be) else miss;
-  guard v == 0xff4fff51 -> hit, miss;
-hit:
-  score = 51;
-  return ok;
-miss:
-  score = 0;
-  return ok;
-}
-end
+fn imagepipe_j2k: imagepipe_signatures
+  if src.at(0,"\x00\x00\x00\x0cjP  ") || src.at(0,"\xff\x4f\xff\x51") then 51 else 0
 
 # The TIFF byte-order mark selects the encoding of magic 42.
-proc imagepipe_tiff in src:bytes logical:word score?:word ok = score err =
-surface frame {
-  let v:word;
-  bytes.read(v, src, 0, u32be) else miss;
-  guard v == 0x49492a00 -> hit, big;
-big:
-  guard v == 0x4d4d002a -> hit, miss;
-hit:
-  score = 51;
-  return ok;
-miss:
-  score = 0;
-  return ok;
-}
-end
+fn imagepipe_tiff: imagepipe_signatures
+  if src.at(0,"II*\x00") || src.at(0,"MM\x00*") then 51 else 0
 
 # GIF87a and GIF89a require a nonempty logical screen.
-proc imagepipe_gif in src:bytes logical:word score?:word ok = score err =
-surface frame {
-  let v:word;
-  bytes.read(v, src, 0, u32be) else miss;
-  guard v == 0x47494638 else miss;
-  bytes.read(v, src, 4, u16be) else miss;
-  if v != 0x3761 {
-    guard v == 0x3961 else miss;
-  }
-  bytes.read(v, src, 6, u16le) else miss;
-  guard v == 0 -> miss, height;
-height:
-  bytes.read(v, src, 8, u16le) else miss;
-  guard v == 0 -> miss, hit;
-hit:
-  score = 99;
-  return ok;
-miss:
-  score = 0;
-  return ok;
-}
-end
+fn imagepipe_gif: imagepipe_signatures
+  on fail return 0
+  guard (src.at(0,"GIF87a") || src.at(0,"GIF89a")) && src.u16le[6]? != 0 && src.u16le[8]? != 0
+  99
 
 # QOI requires nonzero image size, three or four channels, and a known color space.
-proc imagepipe_qoi in src:bytes logical:word score?:word ok = score err =
-surface frame {
-  let v:word;
-  bytes.read(v, src, 0, u32be) else miss;
-  guard v == 0x716f6966 else miss;
-  bytes.read(v, src, 4, u32be) else miss;
-  guard v == 0 -> miss, height;
-height:
-  bytes.read(v, src, 8, u32be) else miss;
-  guard v == 0 -> miss, channels;
-channels:
-  bytes.read(v, src, 12, u8) else miss;
-  if v != 3 {
-    guard v == 4 else miss;
-  }
-  bytes.read(v, src, 13, u8) else miss;
-  guard v <= 1 -> hit, miss;
-hit:
-  score = 99;
-  return ok;
-miss:
-  score = 0;
-  return ok;
-}
-end
+fn imagepipe_qoi: imagepipe_signatures
+  on fail return 0
+  guard src.at(0,"qoif") && src.u32be[4]? != 0 && src.u32be[8]? != 0
+  guard src[12]? in [3,4] && src[13]? <= 1
+  99
 
 # SGI magic, compression flag, component size, and dimension count.
-proc imagepipe_sgi in src:bytes logical:word score?:word ok = score err =
-surface frame {
-  let v:word;
-  bytes.read(v, src, 0, u16be) else miss;
-  guard v == 474 else miss;
-  bytes.read(v, src, 2, u8) else miss;
-  guard v <= 1 else miss;
-  bytes.read(v, src, 3, u8) else miss;
-  guard 0 < v else miss;
-  guard v <= 3 else miss;
-  bytes.read(v, src, 4, u16be) else miss;
-  guard 0 < v else miss;
-  guard v <= 7 -> hit, miss;
-hit:
-  score = 51;
-  return ok;
-miss:
-  score = 0;
-  return ok;
-}
-end
+fn imagepipe_sgi: imagepipe_signatures
+  on fail return 0
+  guard src.u16be[0]? == 474 && src[2]? <= 1 && src[3]? in 1..4 && src.u16be[4]? in 1..8
+  51
 
 # DPX accepts either byte order and positive signed 32-bit dimensions.
-proc imagepipe_dpx in src:bytes logical:word score?:word ok = score err =
-surface frame {
-  let v:word, order:word, width:word, height:word;
-  guard 780 <= logical else miss;
-  bytes.read(v, src, 0, u32be) else miss;
-  if v != 0x53445058 {
-    guard v == 0x58504453 else miss;
-    order = 0;
-    goto dimensions;
-  }
-  order = 1;
-dimensions:
-  invoke read_u32_order(src, 772, order, width) else miss;
-  invoke read_u32_order(src, 776, order, height) else miss;
-  guard 0 < width else miss;
-  guard width <= 0x7fffffff else miss;
-  guard 0 < height else miss;
-  guard height <= 0x7fffffff -> hit, miss;
-hit:
-  score = 51;
-  return ok;
-miss:
-  score = 0;
-  return ok;
-}
-end
+fn imagepipe_dpx: imagepipe_signatures
+  let width height:word
+  guard 780 <= logical else miss
+  bytes.read(v, src, 0, u32be) else miss
+  if v != 0x53445058
+    guard v == 0x58504453 else miss
+    order = 0
+    goto dimensions
+  order = 1
+  dimensions:
+  invoke read_u32_order(src, 772, order, width) else miss
+  invoke read_u32_order(src, 776, order, height) else miss
+  guard 0 < width else miss
+  guard width <= 0x7fffffff else miss
+  guard 0 < height else miss
+  guard height <= 0x7fffffff else miss
+  return 51
+  miss:
+  score = 0
 
 # Check PCD_OPA at the start or PCD_IPI on the next sector.
-proc imagepipe_photocd in src:bytes logical:word score?:word ok = score err =
-surface frame {
-  let v:word;
-  bytes.read(v, src, 0, u32be) else second;
-  guard v == 0x5043445f else second;
-  bytes.read(v, src, 4, u16be) else second;
-  guard v == 0x4f50 else second;
-  bytes.read(v, src, 6, u8) else second;
-  guard v == 65 -> hit, second;
-second:
-  guard 2055 <= logical else miss;
-  bytes.read(v, src, 2048, u32be) else miss;
-  guard v == 0x5043445f else miss;
-  bytes.read(v, src, 2052, u16be) else miss;
-  guard v == 0x4950 else miss;
-  bytes.read(v, src, 2054, u8) else miss;
-  guard v == 73 -> hit, miss;
-hit:
-  score = 99;
-  return ok;
-miss:
-  score = 0;
-  return ok;
-}
-end
+fn imagepipe_photocd: imagepipe_signatures
+  if src.at(0,"PCD_OPA") || logical >= 2055 && src.at(2048,"PCD_IPI") then 99 else 0
 
 # The X10 comment scores higher than the ordinary #define prefix.
-proc imagepipe_xbm in src:bytes logical:word score?:word ok = score err =
-surface frame {
-  let v:word;
-  bytes.read(v, src, 0, u64be) else define;
-  guard v == 0x2f2a2058424d2058 else define;
-  bytes.read(v, src, 8, u64be) else define;
-  guard v == 0x313020666f726d61 else define;
-  bytes.read(v, src, 16, u32be) else define;
-  guard v == 0x74202a2f -> x10, define;
-define:
-  bytes.read(v, src, 0, u32be) else miss;
-  guard v == 0x23646566 else miss;
-  bytes.read(v, src, 4, u16be) else miss;
-  guard v == 0x696e else miss;
-  bytes.read(v, src, 6, u8) else miss;
-  guard v == 101 -> hit, miss;
-x10:
-  score = 100;
-  return ok;
-hit:
-  score = 99;
-  return ok;
-miss:
-  score = 0;
-  return ok;
-}
-end
+fn imagepipe_xbm: imagepipe_signatures
+  if src.at(0,"/* XBM X10 format */") return 100
+  if src.at(0,"#define") then 99 else 0
 
 # PCX reserved bytes 74–127 can lower the score of an otherwise valid header.
-proc imagepipe_pcx in src:bytes logical:word score?:word ok = score err =
-surface frame {
-  let v:word, bits:word, low:word, xmax:word, ymax:word, i:word;
-  guard 128 <= logical else miss;
-  bytes.read(v, src, 0, u8) else miss;
-  guard v == 10 else miss;
-  bytes.read(v, src, 1, u8) else miss;
-  guard v <= 5 else miss;
-  bytes.read(v, src, 2, u8) else miss;
-  guard v <= 1 else miss;
-  bytes.read(bits, src, 3, u8) else miss;
-  guard 0 < bits else miss;
-  guard bits <= 8 else miss;
-  v = bits -% 1;
-  v = v & bits;
-  guard v == 0 else miss;
-  bytes.read(low, src, 4, u16le) else miss;
-  bytes.read(xmax, src, 8, u16le) else miss;
-  guard low <= xmax else miss;
-  bytes.read(low, src, 6, u16le) else miss;
-  bytes.read(ymax, src, 10, u16le) else miss;
-  guard low <= ymax else miss;
-  bytes.read(v, src, 64, u8) else miss;
-  guard v == 0 else miss;
-  i = 74;
-tail:
-  bytes.read(v, src, i, u8) else miss;
-  guard v == 0 else weak;
-  i = i +% 1;
-  guard i < 128 -> tail, hit;
-weak:
-  score = 12;
-  return ok;
-hit:
-  score = 51;
-  return ok;
-miss:
-  score = 0;
-  return ok;
-}
-end
+fn imagepipe_pcx: imagepipe_signatures
+  on fail return 0
+  guard logical >= 128 && src[0]? == 10 && src[1]? <= 5 && src[2]? <= 1 && src[3]? in [1,2,4,8]
+  guard src.u16le[4]? <= src.u16le[8]? && src.u16le[6]? <= src.u16le[10]? && src[64]? == 0
+  for i in 74..128
+    if src[i]? != 0 return 12
+  51
 
-private proc imagepipe_qdraw_marker in src:bytes base:word yes?:word ok = yes err =
-surface frame {
-  let at:word, value:word, upper:word, tail:word;
-  yes = 0;
-  at = base +% 6;
-  bytes.read(value, src, at, u16be) else done;
-  guard value == 0 -> done, signature;
-signature:
-  at = base +% 8;
-  bytes.read(value, src, at, u64be) else done;
-  upper = value >> 48;
-  guard upper == 0 -> done, match;
-match:
-  tail = value & 0xffffffffffff;
-  guard tail == 0x001102ff0c00 else done;
-  yes = 1;
-done:
-  return ok;
-}
-end
+private fn imagepipe_qdraw_marker(src: bytes, base: word) -> yes: word
+  on fail return 0
+  guard src.u16be[base +% 6]? != 0
+  v = src.u64be[base +% 8]?
+  return v >> 48 != 0 && v & 0xffffffffffff == 0x001102ff0c00
 
 # PSD version one earns two further points for zero reserved bytes and an admitted color mode.
-proc imagepipe_psd in src:bytes logical:word score?:word ok = score err =
-surface frame {
-  let v:word, points:word, mode:word;
-  bytes.read(v, src, 0, u32be) else miss;
-  guard v == 0x38425053 else miss;
-  bytes.read(v, src, 4, u16be) else miss;
-  guard v == 1 else miss;
-  points = 52;
-  bytes.read(v, src, 6, u32be) else miss;
-  guard v == 0 else color;
-  bytes.read(v, src, 10, u16be) else miss;
-  guard v == 0 else color;
-  points = points +% 1;
-color:
-  bytes.read(mode, src, 24, u16be) else miss;
-  guard mode <= 9 else finish;
-  guard mode == 5 -> finish, six;
-six:
-  guard mode == 6 -> finish, recognized;
-recognized:
-  points = points +% 1;
-finish:
-  score = points;
-  return ok;
-miss:
-  score = 0;
-  return ok;
-}
-end
+fn imagepipe_psd: imagepipe_signatures
+  on fail return 0
+  guard src.at(0,"8BPS\x00\x01")
+  reserved = src.u32be[6]? == 0 && src.u16be[10]? == 0
+  mode = src.u16be[24]?
+  52 + word(reserved) + word(mode <= 9 && mode != 5 && mode != 6)
 
 # A PICT header after a 512-byte file prefix scores higher than its bare form.
-proc imagepipe_qdraw in src:bytes logical:word score?:word ok = score err =
-surface frame {
-  let marked:word, bare:word;
-  guard 528 <= logical else short_header;
-  invoke imagepipe_qdraw_marker(src, 512, marked) ?;
-  guard marked == 0 else hit;
-short_header:
-  invoke imagepipe_qdraw_marker(src, 0, bare) ?;
-  if bare != 0 {
-    score = 12;
-    return ok;
-  hit:
-    score = 75;
-    return ok;
-  }
-  score = 0;
-  return ok;
-}
-end
+fn imagepipe_qdraw: imagepipe_signatures
+  if logical >= 528 && imagepipe_qdraw_marker(src,512)? != 0 return 75
+  if imagepipe_qdraw_marker(src,0)? != 0 then 12 else 0
 
 # GEM version/dimensions/plane count admit the header. Extended tags STTT, TIMG or XIMG raise its score.
-proc imagepipe_gem in src:bytes logical:word score?:word ok = score err =
-surface frame {
-  let v:word;
-  bytes.read(v, src, 0, u16be) else miss;
-  guard 0 < v else miss;
-  guard v <= 3 else miss;
-  bytes.read(v, src, 2, u16be) else miss;
-  guard 8 <= v else miss;
-  guard v <= 779 else miss;
-  bytes.read(v, src, 4, u16be) else miss;
-  guard 0 < v else miss;
-  guard v <= 32 else miss;
-  bytes.read(v, src, 6, u16be) else miss;
-  guard 0 < v else miss;
-  guard v <= 8 else miss;
-  bytes.read(v, src, 8, u16be) else miss;
-  guard 0 < v else miss;
-  bytes.read(v, src, 10, u16be) else miss;
-  guard 0 < v else miss;
-  bytes.read(v, src, 12, u16be) else miss;
-  guard 0 < v else miss;
-  bytes.read(v, src, 14, u16be) else miss;
-  guard 0 < v else miss;
-  bytes.read(v, src, 16, u32be) else weak;
-  guard v == 0x53545454 -> hit, timg;
-timg:
-  guard v == 0x54494d47 -> hit, ximg;
-ximg:
-  guard v == 0x58494d47 -> hit, weak;
-weak:
-  score = 12;
-  return ok;
-hit:
-  score = 51;
-  return ok;
-miss:
-  score = 0;
-  return ok;
-}
-end
+fn imagepipe_gem: imagepipe_signatures
+  bytes.read(v, src, 0, u16be) else miss
+  guard 0 < v else miss
+  guard v <= 3 else miss
+  bytes.read(v, src, 2, u16be) else miss
+  guard 8 <= v else miss
+  guard v <= 779 else miss
+  bytes.read(v, src, 4, u16be) else miss
+  guard 0 < v else miss
+  guard v <= 32 else miss
+  bytes.read(v, src, 6, u16be) else miss
+  guard 0 < v else miss
+  guard v <= 8 else miss
+  bytes.read(v, src, 8, u16be) else miss
+  guard 0 < v else miss
+  bytes.read(v, src, 10, u16be) else miss
+  guard 0 < v else miss
+  bytes.read(v, src, 12, u16be) else miss
+  guard 0 < v else miss
+  bytes.read(v, src, 14, u16be) else miss
+  guard 0 < v else miss
+  bytes.read(v, src, 16, u32be) else weak
+  guard v != 0x53545454 else hit
+  guard v != 0x54494d47 else hit
+  guard v != 0x58494d47 else hit
+  weak:
+  return 12
+  hit:
+  return 51
+  miss:
+  score = 0
 
 # SVG admits a direct tag or one at the start of a line following an XML declaration or comment.
-proc imagepipe_svg in src:bytes logical:word score?:word ok = score err =
-surface frame {
-  let i:word, v:word, left:word, tag:word;
-  i = 0;
-space:
-  guard i < logical else miss;
-  bytes.read(v, src, i, u8) else miss;
-  guard v == 32 -> advance, other_space;
-other_space:
-  guard v < 9 -> first, white;
-white:
-  guard v <= 13 -> advance, first;
-advance:
-  i = i +% 1;
-  goto space;
-first:
-  left = logical -% i;
-  guard 5 < left else miss;
-  bytes.read(tag, src, i, u32be) else miss;
-  guard tag == 0x3c737667 -> hit, possible;
-possible:
-  guard tag == 0x3c212d2d -> line, xml;
-xml:
-  bytes.read(v, src, 0, u32be) else miss;
-  guard v == 0x3c3f786d else miss;
-  bytes.read(v, src, 4, u8) else miss;
-  guard v == 108 else miss;
-line:
-  guard i < logical else miss;
-  bytes.read(v, src, i, u8) else miss;
-  guard v == 0 -> miss, cr;
-cr:
-  guard v == 13 -> carriage, lf;
-lf:
-  guard v == 10 -> newline, ordinary;
-ordinary:
-  i = i +% 1;
-  goto line;
-carriage:
-  i = i +% 1;
-  guard i < logical else miss;
-  bytes.read(v, src, i, u8) else miss;
-  guard v == 13 -> carriage, optional_lf;
-optional_lf:
-  guard v == 10 -> newline, next;
-newline:
-  i = i +% 1;
-next:
-  left = logical -% i;
-  guard 4 < left else miss;
-  bytes.read(tag, src, i, u32be) else miss;
-  guard tag == 0x3c737667 -> hit, line;
-hit:
-  score = 51;
-  return ok;
-miss:
-  score = 0;
-  return ok;
-}
-end
+fn imagepipe_svg: imagepipe_signatures
+  i = 0
+  space:
+  guard i < logical else miss
+  bytes.read(v, src, i, u8) else miss
+  guard v != 32 else advance
+  guard v >= 9 else first
+  guard v <= 13 else first
+  advance:
+  i +%= 1
+  goto space
+  first:
+  left = logical -% i
+  guard 5 < left else miss
+  bytes.read(tag, src, i, u32be) else miss
+  guard tag != 0x3c737667 else hit
+  guard tag != 0x3c212d2d else line
+  bytes.read(v, src, 0, u32be) else miss
+  guard v == 0x3c3f786d else miss
+  bytes.read(v, src, 4, u8) else miss
+  guard v == 108 else miss
+  line:
+  guard i < logical else miss
+  bytes.read(v, src, i, u8) else miss
+  guard v != 0 else miss
+  guard v != 13 else carriage
+  guard v != 10 else newline
+  i +%= 1
+  goto line
+  carriage:
+  i +%= 1
+  guard i < logical else miss
+  bytes.read(v, src, i, u8) else miss
+  guard v != 13 else carriage
+  guard v == 10 else next
+  newline:
+  i +%= 1
+  next:
+  left = logical -% i
+  guard 4 < left else miss
+  bytes.read(tag, src, i, u32be) else miss
+  guard tag == 0x3c737667 else line
+  hit:
+  return 51
+  miss:
+  score = 0
 
-private proc imagepipe_xwd_unit in value:word ok = err =
-surface frame {
-  guard value == 8 -> done, sixteen;
-sixteen:
-  guard value == 16 -> done, thirty_two;
-thirty_two:
-  guard value == 32;
-done:
-  return ok;
-}
-end
+private fn imagepipe_xwd_unit(value:word)
+  guard value != 8 else done
+  guard value != 16 else done
+  guard value == 32
+  done:
 
 # Use the full-width padded scanline size so a forged width cannot wrap to zero.
-proc imagepipe_xwd in src:bytes logical:word score?:word ok = score err =
-surface frame {
-  let v:word, width:word, pad:word, bpp:word, line:word, bits:word, alignment:word;
-  guard 100 <= logical else miss;
-  bytes.read(v, src, 0, u32be) else miss;
-  guard 100 <= v else miss;
-  bytes.read(v, src, 4, u32be) else miss;
-  guard v == 7 else miss;
-  bytes.read(v, src, 8, u32be) else miss;
-  guard v == 2 else miss;
-  bytes.read(v, src, 12, u32be) else miss;
-  guard 0 < v else miss;
-  guard v <= 32 else miss;
-  bytes.read(width, src, 16, u32be) else miss;
-  guard 0 < width else miss;
-  bytes.read(v, src, 20, u32be) else miss;
-  guard 0 < v else miss;
-  bytes.read(v, src, 28, u32be) else miss;
-  guard v <= 1 else miss;
-  bytes.read(v, src, 32, u32be) else miss;
-  invoke imagepipe_xwd_unit(v) else miss;
-  bytes.read(v, src, 36, u32be) else miss;
-  guard v <= 1 else miss;
-  bytes.read(pad, src, 40, u32be) else miss;
-  invoke imagepipe_xwd_unit(pad) else miss;
-  bytes.read(bpp, src, 44, u32be) else miss;
-  guard 0 < bpp else miss;
-  guard bpp <= 32 else miss;
-  bytes.read(v, src, 68, u32be) else miss;
-  guard v <= 256 else miss;
-  bytes.read(line, src, 48, u32be) else miss;
-  bits = width *% bpp;
-  bits = bits +% pad;
-  bits = bits -% 1;
-  alignment = 0 -% pad;
-  bits = bits & alignment;
-  bits = bits >> 3;
-  guard bits <= line -> hit, miss;
-hit:
-  score = 51;
-  return ok;
-miss:
-  score = 0;
-  return ok;
-}
-end
+fn imagepipe_xwd: imagepipe_signatures
+  guard 100 <= logical else miss
+  bytes.read(v, src, 0, u32be) else miss
+  guard 100 <= v else miss
+  bytes.read(v, src, 4, u32be) else miss
+  guard v == 7 else miss
+  bytes.read(v, src, 8, u32be) else miss
+  guard v == 2 else miss
+  bytes.read(v, src, 12, u32be) else miss
+  guard 0 < v else miss
+  guard v <= 32 else miss
+  bytes.read(width, src, 16, u32be) else miss
+  guard 0 < width else miss
+  bytes.read(v, src, 20, u32be) else miss
+  guard 0 < v else miss
+  bytes.read(v, src, 28, u32be) else miss
+  guard v <= 1 else miss
+  bytes.read(v, src, 32, u32be) else miss
+  invoke imagepipe_xwd_unit(v) else miss
+  bytes.read(v, src, 36, u32be) else miss
+  guard v <= 1 else miss
+  bytes.read(pad, src, 40, u32be) else miss
+  invoke imagepipe_xwd_unit(pad) else miss
+  bytes.read(bpp, src, 44, u32be) else miss
+  guard 0 < bpp else miss
+  guard bpp <= 32 else miss
+  bytes.read(v, src, 68, u32be) else miss
+  guard v <= 256 else miss
+  bytes.read(line, src, 48, u32be) else miss
+  bits = width *% bpp +% pad -% 1
+  alignment = 0 -% pad
+  bits = (bits & alignment) >> 3
+  guard bits <= line else miss
+  return 51
+  miss:
+  score = 0
 
 # WebP is a RIFF container with the WEBP type at byte eight.
-proc imagepipe_webp in src:bytes logical:word score?:word ok = score err =
-surface frame {
-  let tag:word;
-  bytes.read(tag, src, 0, u32be) else miss;
-  guard tag == 0x52494646 else miss;
-  bytes.read(tag, src, 8, u32be) else miss;
-  select.eq(score, tag, 0x57454250, 99, 0);
-  return ok;
-miss:
-  score = 0;
-  return ok;
-}
-end
+fn imagepipe_webp: imagepipe_signatures
+  if src.at(0,"RIFF") && src.at(8,"WEBP") then 99 else 0
+

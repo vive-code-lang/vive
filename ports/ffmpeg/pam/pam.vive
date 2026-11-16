@@ -1,566 +1,431 @@
 import ../pnm/text.vive
 
 # FFmpeg's padded image-size bound also keeps the eight-byte pixel extent in range.
-private proc pam_layout in w:word h:word d:word m:word pixels:word payload:word ok = err =
-surface frame {
-  let x:word, y:word, size:word;
-  guard 0 < w;
-  guard 0 < h;
-  guard w <= 2147483647;
-  guard h <= 2147483647;
-  x = w +% 128;
-  y = h +% 128;
-  size = x *% y;
-  guard size <= 268435455;
-  guard 0 < d;
-  guard d <= 4;
-  guard 0 < m;
-  guard m <= 65535;
-  payload = w *% h;
-  payload = payload *% d;
-  if 255 < m {
-    payload = payload *% 2;
-  }
-  pixels = payload;
-  guard d == 1 -> gray, done;
-gray:
-  guard m == 1 -> mono, done;
-mono:
-  x = w +% 7;
-  x = x >> 3;
-  pixels = x *% h;
-done:
-  return ok;
-}
-end
+private fn pam_layout(w h d m:word, edit pixels payload:word)
+  guard 0 < w
+  guard 0 < h
+  guard w <= 2147483647
+  guard h <= 2147483647
+  x = w +% 128
+  size = x *% (h +% 128)
+  guard size <= 268435455
+  guard 0 < d
+  guard d <= 4
+  guard 0 < m
+  guard m <= 65535
+  payload = w *% h *% d
+  if 255 < m
+    payload *%= 2
+  pixels = payload
+  guard d == 1 else done
+  guard m == 1 else done
+  x = w +% 7 >> 3
+  pixels = x *% h
+  done:
 
 # Up to three little-endian ASCII words describe a standard visual tuple.
-private proc pam_tuple in id:word a:word b:word c:word length:word ok = err =
-surface frame {
-  b = 0;
-  c = 0;
-  if id == 1 {
-    a = 0x4c41435359415247;  # GRAYSCALE
-    b = 0x45;
-    length = 9;
-    return ok;
-  }
-  if id == 2 {
-    a = 0x4c41435359415247;  # GRAYSCALE_ALPHA
-    b = 0x4148504c415f45;
-    length = 15;
-    return ok;
-  }
-  if id == 3 {
-    a = 0x424752;  # RGB
-    length = 3;
-    return ok;
-  }
-  if id == 4 {
-    a = 0x48504c415f424752;  # RGB_ALPHA
-    b = 0x41;
-    length = 9;
-    return ok;
-  }
-  if id == 5 {
-    a = 0x444e414b43414c42;  # BLACKANDWHITE
-    b = 0x4554494857;
-    length = 13;
-    return ok;
-  }
-  guard id == 6;
-  a = 0x444e414b43414c42;  # BLACKANDWHITE_ALPHA
-  b = 0x4c415f4554494857;
-  c = 0x414850;
-  length = 19;
-  return ok;
-}
-end
+private fn pam_tuple(id:word, edit a b c length:word)
+  b = 0
+  c = 0
+  if id == 1
+    a = 0x4c41435359415247 # GRAYSCALE
+    b = 0x45
+    length = 9
+    return
+  if id == 2
+    a = 0x4c41435359415247 # GRAYSCALE_ALPHA
+    b = 0x4148504c415f45
+    length = 15
+    return
+  if id == 3
+    a = 0x424752 # RGB
+    length = 3
+    return
+  if id == 4
+    a = 0x48504c415f424752 # RGB_ALPHA
+    b = 0x41
+    length = 9
+    return
+  if id == 5
+    a = 0x444e414b43414c42 # BLACKANDWHITE
+    b = 0x4554494857
+    length = 13
+    return
+  guard id == 6
+  a = 0x444e414b43414c42 # BLACKANDWHITE_ALPHA
+  b = 0x4c415f4554494857
+  c = 0x414850
+  length = 19
 
-private proc pam_check_tuple in src:bytes start:word stop:word depth:word maxval:word ok = err =
-surface frame {
-  let id:word, a:word, b:word, c:word, length:word, size:word, i:word, at:word, byte:word, wanted:word;
-  id = depth;
-  byte = src[start];
-  if byte == 66 {
-    guard maxval == 1;
-    guard depth <= 2;
-    id = depth +% 4;
-  }
-  a = 0;
-  b = 0;
-  c = 0;
-  length = 0;
-  invoke pam_tuple(id, a, b, c, length) ?;
-  size = stop -% start;
-  guard size == length;
-  i = 0;
-  at = start;
-compare:
-  if i == 8 {
-    a = b;
-    goto read;
-  }
-  guard i == 16 -> third, read;
-third:
-  a = c;
-read:
-  byte = src[at];
-  wanted = a & 255;
-  guard byte == wanted;
-  a = a >> 8;
-  at = at +% 1;
-  i = i +% 1;
-  guard i < size -> compare, done;
-done:
-  return ok;
-}
-end
+private fn pam_check_tuple(src:bytes, start stop depth maxval:word)
+  id = depth
+  byte = src[start]
+  if byte == 66
+    guard maxval == 1
+    guard depth <= 2
+    id = depth +% 4
+  a = 0
+  b = 0
+  c = 0
+  length = 0
+  pam_tuple(id, edit a, edit b, edit c, edit length)?
+  size = stop -% start
+  guard size == length
+  i = 0
+  at = start
+  compare:
+  if i == 8
+    a = b
+    goto read
+  guard i == 16 else read
+  a = c
+  read:
+  byte = src[at]
+  wanted = a & 255
+  guard byte == wanted
+  a >>= 8
+  at +%= 1
+  i +%= 1
+  guard i >= size else compare
 
 # A P7 header line ends at LF. Only header whitespace or an inline comment may
 # follow its value. For ENDHDR the byte following this LF is already raster.
-private proc pam_line_end in src:bytes at:word next:word ok = err =
-surface frame {
-  let byte:word;
-  next = at;
-scan:
-  byte = src[next];
-  next = next +% 1;
-  guard byte == 10 -> done, hash;
-hash:
-  guard byte == 35 -> comment, horizontal;
-horizontal:
-  guard byte == 32 -> scan, control;
-control:
-  guard 9 <= byte;
-  guard byte <= 13;
-  goto scan;
-comment:
-  byte = src[next];
-  next = next +% 1;
-  guard byte == 10 -> done, comment;
-done:
-  return ok;
-}
-end
+private fn pam_line_end(src:bytes, at:word, edit next:word)
+  next = at
+  scan:
+  byte = src[next]
+  next +%= 1
+  guard byte != 10 else done
+  guard byte != 35 else comment
+  guard byte != 32 else scan
+  guard 9 <= byte
+  guard byte <= 13
+  goto scan
+  comment:
+  byte = src[next]
+  next +%= 1
+  guard byte == 10 else comment
+  done:
 
 # Separate a field name and value on the same line, then use the shared scanner.
-private proc pam_value in src:bytes at:word start:word stop:word next:word ok = err =
-surface frame {
-  let byte:word, pos:word, after:word;
-  pos = at;
-  start = 0;
-  stop = 0;
-  after = 0;
-  invoke pnm_token(src, at, start, stop, after) ?;
-  guard pos < start;
-gap:
-  byte = src[pos];
-  guard byte == 32 -> advance, control;
-control:
-  guard 9 <= byte;
-  guard byte <= 13;
-  guard byte == 10 -> bad, advance;
-advance:
-  pos = pos +% 1;
-  guard pos < start -> gap, endline;
-endline:
-  invoke pam_line_end(src, stop, next) ?;
-  return ok;
-bad:
-  return err;
-}
-end
+private fn pam_value(src:bytes, at:word, edit start stop next:word)
+  pos = at
+  start = 0
+  stop = 0
+  after = 0
+  pnm_token(src, at, edit start, edit stop, edit after)?
+  guard pos < start
+  gap:
+  byte = src[pos]
+  guard byte != 32 else advance
+  guard 9 <= byte
+  guard byte <= 13
+  guard byte != 10
+  advance:
+  pos +%= 1
+  guard pos >= start else gap
+  pam_line_end(src, stop, edit next)?
 
-private proc pam_key in src:bytes start:word stop:word key:word ok = err =
-surface frame {
-  let n:word, pos:word, byte:word;
-  n = stop -% start;
-  pos = start;
-  key = 0;
-  if n == 9 {
+private fn pam_key(src:bytes, start stop:word, edit key:word)
+  n = stop -% start
+  pos = start
+  key = 0
+  if n == 9
     # Pinned FFmpeg's historic TUPLETYPE spelling denotes TUPLTYPE.
-    key = src.u64be[pos];
-    guard key == 0x5455504c45545950;
-    pos = pos +% 8;
-    byte = src[pos];
-    guard byte == 69;
-    key = 0x5455504c54595045;
-    return ok;
-  }
-  guard n <= 8;
-read:
-  byte = src[pos];
-  guard 65 <= byte;
-  guard byte <= 90;
-  shl(key, key, 8);
-  key = key +% byte;
-  pos = pos +% 1;
-  guard pos < stop -> read, done;
-done:
-  return ok;
-}
-end
+    key = src.u64be[pos]
+    guard key == 0x5455504c45545950
+    pos +%= 8
+    byte = src[pos]
+    guard byte == 69
+    key = 0x5455504c54595045
+    return
+  guard n <= 8
+  read:
+  byte = src[pos]
+  guard 65 <= byte
+  guard byte <= 90
+  key <<%= 8
+  key +%= byte
+  pos +%= 1
+  guard pos >= stop else read
 
-proc pam_info in src:bytes width?:word height?:word depth?:word maxval?:word raster_at?:word pixel_bytes?:word consumed?:word ok = width height depth maxval raster_at pixel_bytes consumed err =
-surface frame {
-  let w:word, h:word, d:word, m:word, tu:word, tend:word, cursor:word, start:word, stop:word, after:word, key:word, byte:word, val:word;
-  let nameEnd:word, n:word, pixels:word, payload:word, room:word;
-  key = src.u16be[0];
-  guard key == 0x5037;  # P7
-  byte = src[2];
-  if byte != 10 {
-    guard byte == 13;
-    byte = src[3];
-    guard byte == 10;
-    cursor = 4;
-    goto fields;
-  }
-  cursor = 3;
-fields:
-  w = 0;
-  h = 0;
-  d = 0;
-  m = 0;
-  tu = 0;
-  tend = 0;
-  start = 0;
-  stop = 0;
-  after = 0;
-  val = 0;
-field:
-  invoke pnm_token(src, cursor, start, stop, after) ?;
-  invoke pam_key(src, start, stop, key) ?;
-  if key != 0x454e44484452 { # ENDHDR
-    nameEnd = stop;
-    invoke pam_value(src, nameEnd, start, stop, cursor) ?;
-    if key == 0x5455504c54595045 { # TUPLTYPE
-      guard tu == 0;
-      tu = start;
-      tend = stop;
-      goto field;
-    }
-    invoke pnm_uint(src, start, stop, val) ?;
-    guard 0 < val;
-    if key == 0x5749445448 { # WIDTH
-      guard w == 0;
-      w = val;
-      goto field;
-    }
-    if key == 0x484549474854 { # HEIGHT
-      guard h == 0;
-      h = val;
-      goto field;
-    }
-    if key == 0x4445505448 { # DEPTH
-      guard d == 0;
-      d = val;
-      goto field;
-    }
-    guard key == 0x4d415856414c;  # MAXVAL
-    guard m == 0;
-    m = val;
-    goto field;
-  }
-  pixels = 0;
-  payload = 0;
-  invoke pam_line_end(src, stop, cursor) ?;
-  invoke pam_layout(w, h, d, m, pixels, payload) ?;
-  guard 0 < tu;
-  invoke pam_check_tuple(src, tu, tend, d, m) ?;
-  n = src.len;
-  room = n -% cursor;
-  guard payload <= room;
-  width = w;
-  height = h;
-  depth = d;
-  maxval = m;
-  raster_at = cursor;
-  pixel_bytes = pixels;
-  consumed = cursor +% payload;
-  return ok;
-}
-end
+fn pam_info(src:bytes) -> width height depth maxval raster_at pixel_bytes consumed:word
+  key = src.u16be[0]
+  guard key == 0x5037 # P7
+  byte = src[2]
+  if byte != 10
+    guard byte == 13
+    byte = src[3]
+    guard byte == 10
+    cursor = 4
+    goto fields
+  cursor = 3
+  fields:
+  w = 0
+  h = 0
+  d = 0
+  m = 0
+  tu = 0
+  tend = 0
+  start = 0
+  stop = 0
+  after = 0
+  val = 0
+  field:
+  pnm_token(src, cursor, edit start, edit stop, edit after)?
+  pam_key(src, start, stop, edit key)?
+  if key != 0x454e44484452 # ENDHDR
+    nameEnd = stop
+    pam_value(src, nameEnd, edit start, edit stop, edit cursor)?
+    if key == 0x5455504c54595045 # TUPLTYPE
+      guard tu == 0
+      tu = start
+      tend = stop
+      goto field
+    pnm_uint(src, start, stop, edit val)?
+    guard 0 < val
+    if key == 0x5749445448 # WIDTH
+      guard w == 0
+      w = val
+      goto field
+    if key == 0x484549474854 # HEIGHT
+      guard h == 0
+      h = val
+      goto field
+    if key == 0x4445505448 # DEPTH
+      guard d == 0
+      d = val
+      goto field
+    guard key == 0x4d415856414c # MAXVAL
+    guard m == 0
+    m = val
+    goto field
+  pixels = 0
+  payload = 0
+  pam_line_end(src, stop, edit cursor)?
+  pam_layout(w, h, d, m, edit pixels, edit payload)?
+  guard 0 < tu
+  pam_check_tuple(src, tu, tend, d, m)?
+  room = src.len -% cursor
+  guard payload <= room
+  width = w
+  height = h
+  depth = d
+  maxval = m
+  raster_at = cursor
+  pixel_bytes = pixels
+  consumed = cursor +% payload
 
 # Full-range samples already have the public raw transport representation.
-private proc pam_copy in src:bytes from:word dst:mutbytes to:word n:word ok = err =
-surface frame {
-  let value:word;
-groups:
-  guard 8 <= n -> group, tail;
-group:
-  value = src.u64le[from];
-  dst.u64le[to] = value;
-  from = from +% 8;
-  to = to +% 8;
-  n = n -% 8;
-  goto groups;
-tail:
-  if n != 0 {
-    value = src[from];
-    dst[to] = value;
-    from = from +% 1;
-    to = to +% 1;
-    n = n -% 1;
-    goto tail;
-  }
-  return ok;
-}
-end
+private fn pam_copy(src:bytes, edit from:word, dst:mutbytes, edit to n:word)
+  groups:
+  guard 8 <= n else tail
+  value = src.u64le[from]
+  dst.u64le[to] = value
+  from +%= 8
+  to +%= 8
+  n -%= 8
+  goto groups
+  tail:
+  if n != 0
+    value = src[from]
+    dst[to] = value
+    from +%= 1
+    to +%= 1
+    n -%= 1
+    goto tail
 
 # A PAM monochrome raster uses one byte per pixel. Raw monob packs each
 # row separately, with its leftmost pixel in the high bit.
-private proc pam_pack_mono in src:bytes from:word dst:mutbytes width:word height:word ok = err =
-surface frame {
-  let y:word, x:word, value:word, byte:word, shift:word, to:word;
-  y = 0;
-  to = 0;
-row:
-  x = 0;
-group:
-  byte = 0;
-  shift = 7;
-pixel:
-  value = src[from];
-  guard value <= 1;
-  shl(value, value, shift);
-  byte = byte +% value;
-  from = from +% 1;
-  x = x +% 1;
-  guard x == width -> store, more;
-more:
-  guard shift == 0 -> store, advance;
-advance:
-  shift = shift -% 1;
-  goto pixel;
-store:
-  dst[to] = byte;
-  to = to +% 1;
-  guard x < width -> group, next_row;
-next_row:
-  y = y +% 1;
-  guard y < height -> row, done;
-done:
-  return ok;
-}
-end
+private fn pam_pack_mono(src:bytes, edit from:word, dst:mutbytes, width height:word)
+  y = 0
+  to = 0
+  row:
+  x = 0
+  group:
+  byte = 0
+  shift = 7
+  pixel:
+  value = src[from]
+  guard value <= 1
+  value <<%= shift
+  byte +%= value
+  from +%= 1
+  x +%= 1
+  guard x != width else store
+  guard shift != 0 else store
+  shift -%= 1
+  goto pixel
+  store:
+  dst[to] = byte
+  to +%= 1
+  guard x >= width else group
+  y +%= 1
+  guard y >= height else row
 
 # FFmpeg's raw grayscale and RGB upgrade low MAXVAL with fixed-point rounding.
 # Its 8-bit alpha layouts preserve every component; all 16-bit layouts scale.
-private proc pam_samples in src:bytes from:word dst:mutbytes n:word depth:word maxval:word ok = err =
-surface frame {
-  let to:word, sample:word, f:word, bias:word, shift:word, rem:word, half:word;
-  to = 0;
-  half = maxval >> 1;
-  guard maxval == 255 -> copy, full16;
-full16:
-  guard maxval == 65535 -> copy, width;
-copy:
-  invoke pam_copy(src, from, dst, to, n) ?;
-  return ok;
-width:
-  if !(255 < maxval) {
-    rem = depth & 1;
-    if rem == 0 {
-      f = 1;
-      bias = 0;
-      shift = 0;
-      goto byte;
-    }
-    f = 32640 +% half;
-    divmod(f, rem, f, maxval) ?;
-    bias = 64;
-    shift = 7;
-  byte:
-    sample = src[from];
-    guard sample <= maxval;
-    sample = sample *% f;
-    sample = sample +% bias;
-    shr(sample, sample, shift);
-    sample = sample & 255;
-    dst[to] = sample;
-    from = from +% 1;
-    to = to +% 1;
-    guard to < n -> byte, done;
-  }
-  f = 2147450880 +% half;
-  divmod(f, rem, f, maxval) ?;
-word:
-  sample = src.u16be[from];
-  guard sample <= maxval;
-  sample = sample *% f;
-  sample = sample +% 16384;
-  sample = sample >> 15;
-  sample = sample & 65535;
-  dst.u16be[to] = sample;
-  from = from +% 2;
-  to = to +% 2;
-  guard to < n -> word, done;
-done:
-  return ok;
-}
-end
+private fn pam_samples(src:bytes, edit from:word, edit dst:mutbytes, edit n:word, depth maxval:word)
+  to = 0
+  half = maxval >> 1
+  guard maxval != 255 else copy
+  guard maxval == 65535 else width
+  copy:
+  pam_copy(src, edit from, dst, edit to, edit n)?
+  return
+  width:
+  if 255 >= maxval
+    rem = depth & 1
+    if rem == 0
+      f = 1
+      bias = 0
+      shift = 0
+      goto byte
+    f = 32640 +% half
+    divmod(f, rem, f, maxval) ?
+    bias = 64
+    shift = 7
+    byte:
+    sample = src[from]
+    guard sample <= maxval
+    sample = sample *% f +% bias
+    sample >>%= shift
+    sample &= 255
+    dst[to] = sample
+    from +%= 1
+    to +%= 1
+    guard to < n -> byte, done
+  f = 2147450880 +% half
+  divmod(f, rem, f, maxval) ?
+  word:
+  sample = src.u16be[from]
+  guard sample <= maxval
+  sample = sample *% f +% 16384 >> 15 & 65535
+  dst.u16be[to] = sample
+  from +%= 2
+  to +%= 2
+  guard to >= n else word
+  done:
 
-proc pam_decode in src:bytes dst:mutbytes written?:word ok = written err =
-surface frame {
-  let w:word, h:word, d:word, m:word, pos:word, pixels:word, end:word, cap:word, count:word;
-  invoke pam_info(src, w, h, d, m, pos, pixels, end) ?;
-  cap = dst.len;
-  guard pixels <= cap;
-  guard d == 1 -> gray, samples;
-gray:
-  guard m == 1 -> mono, samples;
-mono:
-  invoke pam_pack_mono(src, pos, dst, w, h) ?;
-  goto done;
-samples:
-  count = pixels;
-  invoke pam_samples(src, pos, dst, count, d, m) ?;
-done:
-  written = pixels;
-  return ok;
-}
-end
+fn pam_decode(src:bytes, edit dst:mutbytes) -> written:word
+  let w h d m pos pixels end:word
+  w, h, d, m, pos, pixels, end = pam_info(src)?
+  cap = dst.len
+  guard pixels <= cap
+  guard d == 1 else samples
+  guard m == 1 else samples
+  pam_pack_mono(src, edit pos, dst, w, h)?
+  goto done
+  samples:
+  count = pixels
+  pam_samples(src, edit pos, edit dst, edit count, d, m)?
+  done:
+  written = pixels
 
-private proc pam_put in dst:mutbytes at:word text:word n:word ok = err =
-surface frame {
-  let byte:word;
-  while n != 0 {
-    byte = text & 255;
-    dst[at] = byte;
-    at = at +% 1;
-    text = text >> 8;
-    n = n -% 1;
-  }
-  return ok;
-}
-end
+private fn pam_put(dst:mutbytes, edit at text n:word)
+  while n != 0
+    byte = text & 255
+    dst[at] = byte
+    at +%= 1
+    text >>= 8
+    n -%= 1
 
-private proc pam_write_tuple in dst:mutbytes at:word id:word ok = err =
-surface frame {
-  let a:word, b:word, c:word, length:word, n:word;
-  a = 0;
-  b = 0;
-  c = 0;
-  length = 0;
-  invoke pam_tuple(id, a, b, c, length) ?;
-  if length <= 8 {
-    invoke pam_put(dst, at, a, length) ?;
-    return ok;
-  }
-  n = 8;
-  invoke pam_put(dst, at, a, n) ?;
-  length = length -% 8;
-  if length <= 8 {
-    invoke pam_put(dst, at, b, length) ?;
-    return ok;
-  }
-  n = 8;
-  invoke pam_put(dst, at, b, n) ?;
-  length = length -% 8;
-  invoke pam_put(dst, at, c, length) ?;
-  return ok;
-}
-end
+private fn pam_write_tuple(edit dst:mutbytes, edit at:word, id:word)
+  a = 0
+  b = 0
+  c = 0
+  length = 0
+  pam_tuple(id, edit a, edit b, edit c, edit length)?
+  if length <= 8
+    pam_put(dst, edit at, edit a, edit length)?
+    return
+  n = 8
+  pam_put(dst, edit at, edit a, edit n)?
+  length -%= 8
+  if length <= 8
+    pam_put(dst, edit at, edit b, edit length)?
+    return
+  n = 8
+  pam_put(dst, edit at, edit b, edit n)?
+  length -%= 8
+  pam_put(dst, edit at, edit c, edit length)?
 
-private proc pam_write_header in dst:mutbytes at:word w:word h:word d:word m:word id:word ok = err =
-surface frame {
-  let text:word, n:word;
-  text = 0x0a3750;        # P7 LF
-  n = 3;
-  invoke pam_put(dst, at, text, n) ?;
-  text = 0x204854444957;  # WIDTH SP
-  n = 6;
-  invoke pam_put(dst, at, text, n) ?;
-  invoke pnm_put_uint(dst, at, w) ?;
-  text = 0x205448474945480a;  # LF HEIGHT SP
-  n = 8;
-  invoke pam_put(dst, at, text, n) ?;
-  invoke pnm_put_uint(dst, at, h) ?;
-  text = 0x2048545045440a;  # LF DEPTH SP
-  n = 7;
-  invoke pam_put(dst, at, text, n) ?;
-  invoke pnm_put_uint(dst, at, d) ?;
-  text = 0x204c415658414d0a;  # LF MAXVAL SP
-  n = 8;
-  invoke pam_put(dst, at, text, n) ?;
-  invoke pnm_put_uint(dst, at, m) ?;
-  dst[at] = 10;
-  at = at +% 1;
-  text = 0x455059544c505554;  # TUPLTYPE
-  n = 8;
-  invoke pam_put(dst, at, text, n) ?;
-  dst[at] = 32;
-  at = at +% 1;
-  invoke pam_write_tuple(dst, at, id) ?;
-  text = 0x0a524448444e450a;  # LF ENDHDR LF
-  n = 8;
-  invoke pam_put(dst, at, text, n) ?;
-  return ok;
-}
-end
+private fn pam_write_header(edit dst:mutbytes, edit at:word, w h d m id:word)
+  text = 0x0a3750 # P7 LF
+  n = 3
+  pam_put(dst, edit at, edit text, edit n)?
+  text = 0x204854444957 # WIDTH SP
+  n = 6
+  pam_put(dst, edit at, edit text, edit n)?
+  pnm_put_uint(dst, edit at, w)?
+  text = 0x205448474945480a # LF HEIGHT SP
+  n = 8
+  pam_put(dst, edit at, edit text, edit n)?
+  pnm_put_uint(dst, edit at, h)?
+  text = 0x2048545045440a # LF DEPTH SP
+  n = 7
+  pam_put(dst, edit at, edit text, edit n)?
+  pnm_put_uint(dst, edit at, d)?
+  text = 0x204c415658414d0a # LF MAXVAL SP
+  n = 8
+  pam_put(dst, edit at, edit text, edit n)?
+  pnm_put_uint(dst, edit at, m)?
+  dst[at] = 10
+  at +%= 1
+  text = 0x455059544c505554 # TUPLTYPE
+  n = 8
+  pam_put(dst, edit at, edit text, edit n)?
+  dst[at] = 32
+  at +%= 1
+  pam_write_tuple(edit dst, edit at, id)?
+  text = 0x0a524448444e450a # LF ENDHDR LF
+  n = 8
+  pam_put(dst, edit at, edit text, edit n)?
 
-private proc pam_unpack_mono in src:bytes dst:mutbytes to:word width:word height:word ok = err =
-surface frame {
-  let from:word, y:word, x:word, byte:word, shift:word, value:word;
-  from = 0;
-  y = 0;
-row:
-  x = 0;
-group:
-  byte = src[from];
-  from = from +% 1;
-  shift = 7;
-pixel:
-  shr(value, byte, shift);
-  value = value & 1;
-  dst[to] = value;
-  to = to +% 1;
-  x = x +% 1;
-  if x != width {
-    guard shift == 0 -> group, advance;
-  advance:
-    shift = shift -% 1;
-    goto pixel;
-  }
-  y = y +% 1;
-  guard y < height -> row, done;
-done:
-  return ok;
-}
-end
+private fn pam_unpack_mono(src:bytes, dst:mutbytes, edit to:word, width height:word)
+  from = 0
+  y = 0
+  row:
+  x = 0
+  group:
+  byte = src[from]
+  from +%= 1
+  shift = 7
+  pixel:
+  value = byte >>% shift
+  value &= 1
+  dst[to] = value
+  to +%= 1
+  x +%= 1
+  if x != width
+    guard shift != 0 else group
+    shift -%= 1
+    goto pixel
+  y +%= 1
+  guard y >= height else row
 
-proc pam_encode in src:bytes dst:mutbytes width:word height:word depth:word maxval:word written?:word ok = written err =
-surface frame {
-  let pixels:word, payload:word, n:word, id:word, at:word, cap:word, room:word, from:word;
-  pixels = 0;
-  payload = 0;
-  invoke pam_layout(width, height, depth, maxval, pixels, payload) ?;
-  n = src.len;
-  guard pixels <= n;
-  id = depth;
-  if maxval == 1 {
-    guard depth == 1;
-    id = 5;
-    goto header;
-  }
-  guard maxval == 255 -> header, wide;
-wide:
-  guard maxval == 65535;
-header:
-  at = 0;
-  invoke pam_write_header(dst, at, width, height, depth, maxval, id) ?;
-  cap = dst.len;
-  room = cap -% at;
-  guard payload <= room;
-  if id == 5 {
-    invoke pam_unpack_mono(src, dst, at, width, height) ?;
-    goto done;
-  }
-  from = 0;
-  invoke pam_copy(src, from, dst, at, payload) ?;
-done:
-  written = at;
-  return ok;
-}
-end
+fn pam_encode(src:bytes, edit dst:mutbytes, width height depth maxval:word) -> written:word
+  pixels = 0
+  payload = 0
+  pam_layout(width, height, depth, maxval, edit pixels, edit payload)?
+  n = src.len
+  guard pixels <= n
+  id = depth
+  if maxval == 1
+    guard depth == 1
+    id = 5
+    goto header
+  guard maxval != 255 else header
+  guard maxval == 65535
+  header:
+  at = 0
+  pam_write_header(edit dst, edit at, width, height, depth, maxval, id)?
+  room = dst.len -% at
+  guard payload <= room
+  if id == 5
+    pam_unpack_mono(src, dst, edit at, width, height)?
+    goto done
+  from = 0
+  pam_copy(src, edit from, dst, edit at, edit payload)?
+  done:
+  written = at

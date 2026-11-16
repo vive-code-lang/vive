@@ -4,62 +4,47 @@ import ../../../../core/std/byte_ranges.vive
 
 # An invalid selector consumes one byte. An excessive symbol count consumes
 # the selector and all sixteen code-length counts, as in the registered decoder.
-proc jpeg_huff_header in src:bytes action?:word kind?:word id?:word count?:word used?:word ok = action kind id count used err =
-surface frame {
-  let n:word, tag:word, class:word, table:word, total:word, pos:word, value:word, left:word, code:word;
-  n = src.len;
-  code = 0;
-  class = 0;
-  table = 0;
-  total = 0;
-  pos = 0;
-  guard n == 0 -> done, need;
-need:
-  guard n < 17 -> invalid, selector;
-selector:
-  tag = src[0];
-  pos = 1;
-  class = tag >> 4;
-  guard class < 2 -> index, invalid;
-index:
-  table = tag & 15;
-  guard table < 4 -> counts, invalid;
-counts:
-  value = src[pos];
-  total = total +% value;
-  pos = pos +% 1;
-  guard pos < 17 -> counts, bound;
-bound:
-  guard total <= 256 -> extent, invalid;
-extent:
-  left = n -% pos;
-  guard total <= left -> ready, invalid;
-ready:
-  code = 1;
-  pos = pos +% total;
-  goto done;
-invalid:
-  code = 2;
-done:
-  action = code;
-  kind = class;
-  id = table;
-  count = total;
-  used = pos;
-  return ok;
-}
-end
+fn jpeg_huff_header(src:bytes) -> action kind id count used:word
+  n = src.len
+  code = 0
+  class = 0
+  table = 0
+  total = 0
+  pos = 0
+  guard n != 0 else done
+  guard n >= 17 else invalid
+  tag = src[0]
+  pos = 1
+  class = tag >> 4
+  guard class < 2 else invalid
+  table = tag & 15
+  guard table < 4 else invalid
+  counts:
+  value = src[pos]
+  total +%= value
+  pos +%= 1
+  guard pos >= 17 else counts
+  guard total <= 256 else invalid
+  left = n -% pos
+  guard total <= left else invalid
+  code = 1
+  pos +%= total
+  goto done
+  invalid:
+  code = 2
+  done:
+  action = code
+  kind = class
+  id = table
+  count = total
+  used = pos
 
 # The raw hardware table has 256 slots even when a DHT defines fewer
 # symbols. Publish only after both VLC replacements have succeeded.
-proc jpeg_huff_save in src:bytes lengths:mutbytes values:mutbytes count:word ok = err =
-surface frame {
-  let copied:word, tail:word;
-  invoke byte_copy(src[1,16], lengths, copied) ?;
-  drop(copied);
-  invoke byte_copy(src[17,count], values, copied) ?;
-  tail = 256 -% count;
-  invoke byte_fill(values, count, tail, 0) ?;
-  return ok;
-}
-end
+fn jpeg_huff_save(src:bytes, edit lengths values:mutbytes, count:word)
+  let copied:word
+  invoke byte_copy(src[1,16], lengths, copied) ?
+  drop(copied)
+  invoke byte_copy(src[17,count], values, copied) ?
+  tail = 256 -% count
+  invoke byte_fill(values, count, tail, 0) ?

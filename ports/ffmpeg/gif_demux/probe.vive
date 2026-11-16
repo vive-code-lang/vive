@@ -2,63 +2,39 @@
 # FFmpeg n8.1.1 GIF demuxer, copyright (c) 2012 Vitaliy E Sugrobov.
 import ../gif_wire/fields.vive
 
-proc gif_demux_probe in data:bytes ok = err =
-surface frame {
-  let width:word, height:word, size:word;
-  invoke gif_signature(data) ?;
-  bytes.read(width, data, GifScreen.width) ?;
-  size = data.len;
-  if size == 9 {
+fn gif_demux_probe(data:bytes)
+  gif_signature(data)?
+  bytes.read(width, data, GifScreen.width) ?
+  size = data.len
+  if size == 9
     # The registered AVProbeData convention pads the missing high byte with zero.
-    height = data[8];
-    goto check;
-  }
-  bytes.read(height, data, GifScreen.height) ?;
-check:
-  guard 0 < width;
-  guard 0 < height;
-  return ok;
-}
-end
+    height = data[8]
+    goto check
+  bytes.read(height, data, GifScreen.height) ?
+  check:
+  guard 0 < width
+  guard 0 < height
 
-proc gif_demux_application_id in data:bytes ok = err =
-surface frame {
-  invoke gif_loop_application_id(data) ?;
-  return ok;
-}
-end
+fn gif_demux_application_id(data:bytes)
+  gif_loop_application_id(data)?
 
 # Describe one available AVIO window without consuming part of a split payload.
 # The caller can issue the original seek from the byte following its length.
-proc gif_demux_block_window in data:bytes used?:word pending?:word ended?:word ok = used pending ended err =
-surface frame {
-  let size:word, pos:word, n:word, left:word;
-  size = data.len;
-  pos = 0;
-record:
-  if pos != size {
-    n = data[pos];
-    pos = pos +% 1;
-    guard n == 0 -> end_block, payload;
-  payload:
-    left = size -% pos;
-    if !(left < n) {
-      pos = pos +% n;
-      goto record;
-    }
-    used = pos;
-    pending = n;
-    ended = 0;
-    return ok;
-  }
-  used = pos;
-  pending = 0;
-  ended = 0;
-  return ok;
-end_block:
-  used = pos;
-  pending = 0;
-  ended = 1;
-  return ok;
-}
-end
+fn gif_demux_block_window(data:bytes) -> used pending ended:word
+  size = data.len
+  pos = 0
+  record:
+  if pos != size
+    n = data[pos]
+    pos +%= 1
+    guard n != 0 else end_block
+    left = size -% pos
+    if left >= n
+      pos +%= n
+      goto record
+    return pos, n, 0
+  return pos, 0, 0
+  end_block:
+  used = pos
+  pending = 0
+  ended = 1

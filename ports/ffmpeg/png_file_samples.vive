@@ -3,253 +3,185 @@ private table png_file_channels u8
   1 0 3 1 2 0 4
 end
 
-proc png_file_bits in layout:word bits?:word ok = bits err =
-surface frame {
-  let depth:word, color:word, channels:word;
-  depth = layout >> 8;
-  color = layout & 255;
-  channels = color;
-  invoke png_file_channels(channels) ?;
-  guard 0 < channels;
-  guard depth == 8 -> valid, not_eight;
-not_eight:
-  if depth == 16 {
-    guard color == 3 -> invalid, valid;
-  }
-  if color != 0 {
-    guard color == 3;
-  }
-  guard depth == 1 -> valid, not_one;
-not_one:
-  guard depth == 2 -> valid, four;
-four:
-  guard depth == 4;
-valid:
-  bits = channels *% depth;
-  return ok;
-invalid:
-  return err;
-}
-end
+fn png_file_bits(layout:word) -> bits:word
+  depth = layout >> 8
+  color = layout & 255
+  channels = color
+  invoke png_file_channels(channels) ?
+  guard 0 < channels
+  guard depth != 8 else valid
+  if depth == 16
+    guard color == 3 -> invalid, valid
+  if color != 0
+    guard color == 3
+  guard depth != 1 else valid
+  guard depth != 2 else valid
+  guard depth == 4
+  valid:
+  return channels *% depth
+  invalid:
+  fail
 
 # Extract one grayscale or palette sample. Packed rows restart at bit zero
 # for every pass scanline; unused bits after the final sample are ignored.
-private proc png_file_sample in row:bytes bit:word depth:word sample?:word ok = sample err =
-surface frame {
-  let at:word, raw:word, shift:word, mask:word;
-  at = bit >> 3;
-  if depth == 16 {
-    sample = row.u16be[at];
-    return ok;
-  }
-  raw = row[at];
-  shift = bit & 7;
-  shift = shift +% depth;
-  shift = 8 -% shift;
-  shr(raw, raw, shift);
-  shl(mask, 1, depth);
-  mask = mask -% 1;
-  sample = raw & mask;
-  return ok;
-}
-end
+private fn png_file_sample(row:bytes, bit depth:word) -> sample:word
+  at = bit >> 3
+  if depth == 16
+    return row.u16be[at]
+  raw = row[at]
+  shift = (bit & 7) +% depth
+  shift = 8 -% shift
+  raw >>%= shift
+  mask = 1 <<% depth
+  mask -%= 1
+  sample = raw & mask
 
 # Both the RGB transparency key and the pixel are compared at source depth.
 # No legal gray or RGB key can collide with the sentinel.
-proc png_file_key in trans:bytes layout:word ffmpeg:word key?:word ok = key err =
-surface frame {
-  let size:word, color:word, depth:word, r:word, g:word, b:word, mask:word;
-  size = trans.len;
-  guard size == 0 -> opaque, tagged;
-tagged:
-  color = layout & 255;
-  guard color == 3 -> opaque, unpack;
-unpack:
-  depth = layout >> 8;
-  shl(mask, 1, depth);
-  mask = mask -% 1;
-  r = trans.u16be[0];
-  r = r & mask;
-  if color == 0 {
+fn png_file_key(trans:bytes, layout ffmpeg:word) -> key:word
+  size = trans.len
+  guard size != 0 else opaque
+  color = layout & 255
+  guard color != 3 else opaque
+  depth = layout >> 8
+  mask = 1 <<% depth
+  mask -%= 1
+  r = trans.u16be[0]
+  r &= mask
+  if color == 0
     # FFmpeg 8.1.1 skips mono tRNS and compares expanded gray samples at
     # depths 2 and 4. Only zero can equal its unexpanded key in those depths.
-    guard ffmpeg == 0 -> gray_key, stock_gray;
-  stock_gray:
-    guard depth == 1 -> opaque, not_mono;
-  not_mono:
-    guard depth < 8 -> packed, gray_key;
-  packed:
-    guard r == 0 -> gray_key, opaque;
-  gray_key:
-    key = r;
-    return ok;
-  }
-  g = trans.u16be[2];
-  g = g & mask;
-  b = trans.u16be[4];
-  b = b & mask;
-  shl(r, r, depth);
-  r = r +% g;
-  shl(r, r, depth);
-  key = r +% b;
-  return ok;
-opaque:
-  key = 0xffffffffffffffff;
-  return ok;
-}
-end
+    guard ffmpeg != 0 else gray_key
+    guard depth != 1 else opaque
+    guard depth < 8 else gray_key
+    guard r == 0 else opaque
+    gray_key:
+    return r
+  g = trans.u16be[2]
+  g &= mask
+  b = trans.u16be[4]
+  b &= mask
+  r <<%= depth
+  r +%= g
+  r <<%= depth
+  return r +% b
+  opaque:
+  key = 0xffffffffffffffff
 
 # The gray/alpha conversion rounds the high byte and saturates pure white.
-private proc png_file_narrow in sample:word ok = err =
-surface frame {
-  sample = sample +% 128;
-  sample = sample >> 8;
-  select.lt(sample, sample, 255, sample, 255);
-  return ok;
-}
-end
+private fn png_file_narrow(edit sample:word)
+  sample = sample +% 128 >> 8
+  select.lt(sample, sample, 255, sample, 255)
 
 # Full-resolution RGB48/RGBA64 to RGBA8 in FFmpeg 8.1.1 passes through
 # 15-bit luma/chroma. Keep both fixed-point roundings at their source
 # positions. Y is studio-range BT.601; U and V below have zero center.
-private proc png_file_clip_rgb in channel:word ok = err =
-surface frame {
-  let negative:word;
-  negative = channel >> 63;
-  channel = channel >> 20;
-  select.lt(channel, channel, 255, channel, 255);
-  select.eq(channel, negative, 0, channel, 0);
-  return ok;
-}
-end
+private fn png_file_clip_rgb(edit channel:word)
+  negative = channel >> 63
+  channel >>= 20
+  select.lt(channel, channel, 255, channel, 255)
+  select.eq(channel, negative, 0, channel, 0)
 
-private proc png_file_rgb16 in row:bytes at:word color:word key:word pixel?:word ok = pixel err =
-surface frame {
-  let r:word, g:word, b:word, a:word, y:word, u:word, v:word, t:word, rs:word, gs:word, bs:word;
-  r = row.u16be[at];
-  at = at +% 2;
-  g = row.u16be[at];
-  at = at +% 2;
-  b = row.u16be[at];
-  if color == 6 {
-    at = at +% 2;
-    a = row.u16be[at];
-    invoke png_file_narrow(a) ?;
-    goto convert;
-  }
-  shl(t, r, 16);
-  t = t +% g;
-  shl(t, t, 16);
-  t = t +% b;
-  select.eq(a, t, key, 0, 255);
-convert:
-  y = r *% 8414;
-  t = g *% 16519;
-  y = y +% t;
-  t = b *% 3208;
-  y = y +% t;
-  y = y +% 16384;
-  y = y >> 16;
-  u = b *% 14392;
-  t = r *% 4865;
-  u = u -% t;
-  t = g *% 9528;
-  u = u -% t;
-  u = u +% 16384;
-  sar(u, u, 16, 64);
-  v = r *% 14392;
-  t = g *% 12061;
-  v = v -% t;
-  t = b *% 2332;
-  v = v -% t;
-  v = v +% 16384;
-  sar(v, v, 16, 64);
+private fn png_file_rgb16(row:bytes, edit at:word, color key:word) -> pixel:word
+  r = row.u16be[at]
+  at +%= 2
+  g = row.u16be[at]
+  at +%= 2
+  b = row.u16be[at]
+  if color == 6
+    at +%= 2
+    a = row.u16be[at]
+    png_file_narrow(edit a)?
+    goto convert
+  t = r <<% 16
+  t +%= g
+  t <<%= 16
+  t +%= b
+  select.eq(a, t, key, 0, 255)
+  convert:
+  y = r *% 8414
+  t = g *% 16519
+  y +%= t
+  t = b *% 3208
+  y = y +% t +% 16384 >> 16
+  u = b *% 14392
+  t = r *% 4865
+  u -%= t
+  t = g *% 9528
+  u = u -% t +% 16384
+  sar(u, u, 16, 64)
+  v = r *% 14392
+  t = g *% 12061
+  v -%= t
+  t = b *% 2332
+  v = v -% t +% 16384
+  sar(v, v, 16, 64)
 
-  y = y *% 9539;
-  y = y +% 524288;
-  rs = v *% 13075;
-  rs = rs +% y;
-  t = u *% 3209;
-  gs = y -% t;
-  t = v *% 6660;
-  gs = gs -% t;
-  bs = u *% 16525;
-  bs = bs +% y;
-  invoke png_file_clip_rgb(rs) ?;
-  invoke png_file_clip_rgb(gs) ?;
-  invoke png_file_clip_rgb(bs) ?;
-  shl(rs, rs, 8);
-  rs = rs +% gs;
-  shl(rs, rs, 8);
-  rs = rs +% bs;
-  shl(rs, rs, 8);
-  pixel = rs +% a;
-  return ok;
-}
-end
+  y = y *% 9539 +% 524288
+  rs = v *% 13075 +% y
+  t = u *% 3209
+  gs = y -% t
+  t = v *% 6660
+  gs -%= t
+  bs = u *% 16525 +% y
+  png_file_clip_rgb(edit rs)?
+  png_file_clip_rgb(edit gs)?
+  png_file_clip_rgb(edit bs)?
+  rs <<%= 8
+  rs +%= gs
+  rs <<%= 8
+  rs +%= bs
+  rs <<%= 8
+  pixel = rs +% a
 
-proc png_file_pixel in row:bytes pal:bytes trans:bytes bit:word layout:word key:word pixel?:word ok = pixel err =
-surface frame {
-  let at:word, depth:word, color:word, raw:word, rgb:word, alpha:word, size:word, scale:word, remainder:word;
-  at = bit >> 3;
-  if layout == 0x0806 {
-    pixel = row.u32be[at];
-    return ok;
-  }
-  if layout == 0x0802 {
-    rgb = row.u24be[at];
-    select.eq(alpha, rgb, key, 0, 255);
-    goto emit;
-  }
-  depth = layout >> 8;
-  color = layout & 255;
-  guard color == 2 -> rgb16, maybe_rgba;
-maybe_rgba:
-  guard color == 6 -> rgb16, sample;
-rgb16:
-  invoke png_file_rgb16(row, at, color, key, pixel) ?;
-  return ok;
-sample:
-  invoke png_file_sample(row, bit, depth, raw) ?;
-  if color == 3 {
-    at = raw *% 3;
-    bytes.read(rgb, pal, at, u24be) else missing_entry;
-    size = trans.len;
-    guard raw < size -> palette_alpha, opaque;
-  missing_entry:
+fn png_file_pixel(row pal trans:bytes, bit layout key:word) -> pixel:word
+  let raw:word
+  at = bit >> 3
+  if layout == 0x0806
+    return row.u32be[at]
+  if layout == 0x0802
+    rgb = row.u24be[at]
+    select.eq(alpha, rgb, key, 0, 255)
+    goto emit
+  depth = layout >> 8
+  color = layout & 255
+  guard color != 2 else rgb16
+  guard color == 6 else sample
+  rgb16:
+  return png_file_rgb16(row, edit at, color, key)?
+  sample:
+  raw = png_file_sample(row, bit, depth)?
+  if color == 3
+    at = raw *% 3
+    bytes.read(rgb, pal, at, u24be) else missing_entry
+    size = trans.len
+    guard raw < size -> palette_alpha, opaque
+    missing_entry:
     # PNG 3 requires opaque black for an out-of-range palette index.
-    pixel = 255;
-    return ok;
-  palette_alpha:
-    alpha = trans[raw];
-    goto emit;
-  opaque:
-    alpha = 255;
-    goto emit;
-  }
-  if color == 4 {
-    at = bit +% depth;
-    invoke png_file_sample(row, at, depth, alpha) ?;
-    guard depth == 16 -> narrow_alpha, gray;
-  narrow_alpha:
-    invoke png_file_narrow(alpha) ?;
-    goto gray;
-  }
-  select.eq(alpha, raw, key, 0, 255);
-gray:
-  if depth == 16 {
-    invoke png_file_narrow(raw) ?;
-    goto repeat_gray;
-  }
-  shl(size, 1, depth);
-  size = size -% 1;
-  divmod(scale, remainder, 255, size) ?;
-  raw = raw *% scale;
-repeat_gray:
-  rgb = raw *% 0x010101;
-emit:
-  shl(rgb, rgb, 8);
-  pixel = rgb +% alpha;
-  return ok;
-}
-end
+    return 255
+    palette_alpha:
+    alpha = trans[raw]
+    goto emit
+    opaque:
+    alpha = 255
+    goto emit
+  if color == 4
+    at = bit +% depth
+    alpha = png_file_sample(row, at, depth)?
+    guard depth == 16 else gray
+    png_file_narrow(edit alpha)?
+    goto gray
+  select.eq(alpha, raw, key, 0, 255)
+  gray:
+  if depth == 16
+    png_file_narrow(edit raw)?
+    goto repeat_gray
+  size = 1 <<% depth
+  size -%= 1
+  divmod(scale, remainder, 255, size) ?
+  raw *%= scale
+  repeat_gray:
+  rgb = raw *% 0x010101
+  emit:
+  rgb <<%= 8
+  pixel = rgb +% alpha

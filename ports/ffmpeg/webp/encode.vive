@@ -1,258 +1,212 @@
 import bits.vive
 
-private proc webp_packing in colors:word shift?:word ok = shift err =
-surface {
-  if colors <= 2 { return 3; }
-  if colors <= 4 { return 2; }
-  if colors <= 16 { return 1; }
-  return 0;
-}
-end
+private fn webp_packing(colors:word) -> shift:word
+  if colors <= 2 return 3
+  if colors <= 4 return 2
+  if colors <= 16 return 1
+  return 0
 
 # The optional RGBA table selects indexed input (one byte per pixel). Before
 # granting storage, check the whole index plane and the VP8L dimension fields.
-proc webp_plan in src:bytes palette:bytes w:word h:word bound?:word colors?:word alpha?:word ok = bound colors alpha err =
-surface frame {
-  let pixels:word, size:word, pal:word, entries:word, at:word, v:word, transparent:word, max:word, bits:word, per:word, stride:word;
-  guard 0 < w;
-  guard 0 < h;
-  guard w <= 16384;
-  guard h <= 16384;
-  pixels = w *% h;
-  size = src.len;
-  pal = palette.len;
-  entries = 0;
-  transparent = 0;
-  if pal == 0 {
-    shl(max, pixels, 2);
-    guard max == size;
-    at = 3;
-  raw_alpha:
-    v = src[at];
-    guard v < 255 -> has_alpha, next_raw;
-  next_raw:
-    at = at +% 4;
-    guard at < size -> raw_alpha, done;
-  }
-  guard 4 <= pal;
-  guard pal <= 1024;
-  v = pal & 3;
-  guard v == 0;
-  entries = pal >> 2;
-  guard size == pixels;
-  at = 0;
-indices:
-  v = src[at];
-  guard v < entries;
-  at = at +% 1;
-  guard at < size -> indices, index_size;
-index_size:
-  invoke webp_packing(entries, bits) ?;
-  shl(per, 1, bits);
-  stride = w +% per;
-  stride = stride -% 1;
-  shr(stride, stride, bits);
-  max = stride *% h;
-  max = max +% pal;
-  at = 3;
-pal_alpha:
-  v = palette[at];
-  guard v < 255 -> has_alpha, next_entry;
-next_entry:
-  at = at +% 4;
-  guard at < pal -> pal_alpha, done;
-has_alpha:
-  transparent = 1;
-done:
+fn webp_plan(src palette:bytes, w h:word) -> bound colors alpha:word
+  let bits:word
+  guard 0 < w
+  guard 0 < h
+  guard w <= 16384
+  guard h <= 16384
+  pixels = w *% h
+  size = src.len
+  pal = palette.len
+  entries = 0
+  transparent = 0
+  if pal == 0
+    max = pixels <<% 2
+    guard max == size
+    at = 3
+    raw_alpha:
+    v = src[at]
+    guard v >= 255 else has_alpha
+    at +%= 4
+    guard at < size -> raw_alpha, done
+  guard 4 <= pal
+  guard pal <= 1024
+  v = pal & 3
+  guard v == 0
+  entries = pal >> 2
+  guard size == pixels
+  at = 0
+  indices:
+  v = src[at]
+  guard v < entries
+  at +%= 1
+  guard at >= size else indices
+  invoke webp_packing(entries, bits) ?
+  per = 1 <<% bits
+  stride = w +% per -% 1
+  stride >>%= bits
+  max = stride *% h +% pal
+  at = 3
+  pal_alpha:
+  v = palette[at]
+  guard v >= 255 else has_alpha
+  at +%= 4
+  guard at < pal -> pal_alpha, done
+  has_alpha:
+  transparent = 1
+  done:
   # Two sets of five prefix trees, 25-byte header, byte alignment and RIFF pad.
-  bound = max +% 128;
-  colors = entries;
-  alpha = transparent;
-  return ok;
-}
-end
+  bound = max +% 128
+  colors = entries
+  alpha = transparent
 
 # Return one RRGGBBAA word for any of the three entropy image roles. The
 # palette table encodes per-channel differences. The indexed image bundles
 # adjacent indexes into the green byte and restarts at each row boundary.
-private proc webp_sample in src:bytes i:word mode:word w:word packing:word pixel?:word ok = pixel err =
-surface frame {
-  let at:word, cur:word, prev:word, lo:word, hi:word, old:word, per:word, stride:word, y:word, block:word, x:word, width:word, shift:word, index:word, packed:word, n:word;
-  if mode != 2 {
-    shl(at, i, 2);
-    cur = src.u32be[at];
-    guard mode == 0 -> direct, delta;
-  delta:
-    guard i == 0 -> direct, previous;
-  previous:
-    at = at -% 4;
-    prev = src.u32be[at];
+private fn webp_sample(src:bytes, i mode w packing:word) -> pixel:word
+  if mode != 2
+    at = i <<% 2
+    cur = src.u32be[at]
+    guard mode != 0 else direct
+    guard i != 0 else direct
+    at -%= 4
+    prev = src.u32be[at]
     # Each 16-bit lane has room to subtract a byte without borrowing from
     # its neighbor. Discard the carry and assemble the four modulo-256 deltas.
-    lo = cur & 0x00ff00ff;
-    old = prev & 0x00ff00ff;
-    lo = lo +% 0x01000100;
-    lo = lo -% old;
-    lo = lo & 0x00ff00ff;
-    hi = cur >> 8;
-    hi = hi & 0x00ff00ff;
-    old = prev >> 8;
-    old = old & 0x00ff00ff;
-    hi = hi +% 0x01000100;
-    hi = hi -% old;
-    hi = hi & 0x00ff00ff;
-    shl(hi, hi, 8);
-    cur = lo +% hi;
-  direct:
-    pixel = cur;
-    return ok;
-  }
-  shl(per, 1, packing);
-  stride = w +% per;
-  stride = stride -% 1;
-  shr(stride, stride, packing);
-  divmod(y, block, i, stride) ?;
-  at = y *% w;
-  shl(x, block, packing);
-  at = at +% x;
-  shr(width, 8, packing);
-  shift = 0;
-  packed = 0;
-  n = 0;
-index:
-  index = src[at];
-  shl(index, index, shift);
-  packed = packed +% index;
-  n = n +% 1;
-  x = x +% 1;
-  guard x == w -> finish, more;
-more:
-  guard n == per -> finish, advance;
-advance:
-  at = at +% 1;
-  shift = shift +% width;
-  goto index;
-finish:
-  shl(packed, packed, 16);
-  pixel = packed +% 255;
-  return ok;
-}
-end
+    lo = cur & 0x00ff00ff
+    old = prev & 0x00ff00ff
+    lo = lo +% 0x01000100 -% old & 0x00ff00ff
+    hi = cur >> 8 & 0x00ff00ff
+    old = prev >> 8 & 0x00ff00ff
+    hi = hi +% 0x01000100 -% old & 0x00ff00ff
+    hi <<%= 8
+    cur = lo +% hi
+    direct:
+    return cur
+  per = 1 <<% packing
+  stride = w +% per -% 1
+  stride >>%= packing
+  divmod(y, block, i, stride) ?
+  at = y *% w
+  x = block <<% packing
+  at +%= x
+  width = 8 >>% packing
+  shift = 0
+  packed = 0
+  n = 0
+  index:
+  index = src[at]
+  index <<%= shift
+  packed +%= index
+  n +%= 1
+  x +%= 1
+  guard x != w else finish
+  guard n != per else finish
+  at +%= 1
+  shift +%= width
+  goto index
+  finish:
+  packed <<%= 16
+  pixel = packed +% 255
 
 # Emit one entropy image. Variability is tracked separately for each color
 # component. A single-symbol tree consumes no bits for each following sample.
-private proc webp_image in src:bytes dst:mutbytes pos:word count:word mode:word w:word packing:word ok = err =
-surface frame {
-  let i:word, first:word, pixel:word, variable:word, changed:word, both:word, shift:word, zero:word, fields:word;
-  i = 0;
-  invoke webp_sample(src, i, mode, w, packing, first) ?;
-  i = 1;
-  variable = 0;
-  while i < count {
-    invoke webp_sample(src, i, mode, w, packing, pixel) ?;
-    changed = pixel ^ first;
-    both = variable & changed;
-    variable = variable ^ changed;
-    variable = variable ^ both;
-    drop(pixel);
-    i = i +% 1;
-  }
-  zero = 0;
+private fn webp_image(src:bytes, edit dst:mutbytes, edit pos:word, count mode w packing:word)
+  let first pixel:word
+  i = 0
+  first = webp_sample(src, i, mode, w, packing)?
+  i = 1
+  variable = 0
+  while i < count
+    pixel = webp_sample(src, i, mode, w, packing)?
+    changed = pixel ^ first
+    both = variable & changed
+    variable = variable ^ changed ^ both
+    drop(pixel)
+    i +%= 1
+  zero = 0
   # Only the top-level image has a meta-prefix flag after color-cache control.
-  select.eq(fields, mode, 1, 1, 2);
-  invoke webp_put(dst, pos, zero, fields) ?;
-  shift = 16;
-  invoke webp_tree(dst, pos, first, variable, shift) ?;
-  shift = 24;
-  invoke webp_tree(dst, pos, first, variable, shift) ?;
-  shift = 8;
-  invoke webp_tree(dst, pos, first, variable, shift) ?;
-  shift = 0;
-  invoke webp_tree(dst, pos, first, variable, shift) ?;
-  fields = 0;
-  invoke webp_tree(dst, pos, zero, fields, shift) ?;
-  guard variable == 0 -> done, literals;
-literals:
-  i = 0;
-write:
-  invoke webp_sample(src, i, mode, w, packing, pixel) ?;
-  shift = 16;
-  invoke webp_literal(dst, pos, pixel, variable, shift) ?;
-  shift = 24;
-  invoke webp_literal(dst, pos, pixel, variable, shift) ?;
-  shift = 8;
-  invoke webp_literal(dst, pos, pixel, variable, shift) ?;
-  shift = 0;
-  invoke webp_literal(dst, pos, pixel, variable, shift) ?;
-  drop(pixel);
-  i = i +% 1;
-  guard i < count -> write, done;
-done:
-  return ok;
-}
-end
+  select.eq(fields, mode, 1, 1, 2)
+  webp_put(dst, edit pos, zero, fields)?
+  shift = 16
+  webp_tree(edit dst, edit pos, first, variable, shift)?
+  shift = 24
+  webp_tree(edit dst, edit pos, first, variable, shift)?
+  shift = 8
+  webp_tree(edit dst, edit pos, first, variable, shift)?
+  shift = 0
+  webp_tree(edit dst, edit pos, first, variable, shift)?
+  fields = 0
+  webp_tree(edit dst, edit pos, zero, fields, shift)?
+  guard variable != 0 else done
+  i = 0
+  write:
+  pixel = webp_sample(src, i, mode, w, packing)?
+  shift = 16
+  webp_literal(edit dst, edit pos, pixel, variable, shift)?
+  shift = 24
+  webp_literal(edit dst, edit pos, pixel, variable, shift)?
+  shift = 8
+  webp_literal(edit dst, edit pos, pixel, variable, shift)?
+  shift = 0
+  webp_literal(edit dst, edit pos, pixel, variable, shift)?
+  drop(pixel)
+  i +%= 1
+  guard i >= count else write
+  done:
 
-proc webp_encode in src:bytes palette:bytes dst:mutbytes w:word h:word written?:word ok = written err =
-surface frame {
-  let bound:word, colors:word, alpha:word, capacity:word, header:word, v:word, bits:word, pos:word, mode:word, packing:word, pixels:word, per:word, stride:word, n:word, size:word, total:word;
-  invoke webp_plan(src, palette, w, h, bound, colors, alpha) ?;
-  capacity = dst.len;
-  guard bound <= capacity;
-  dst.u32be[0] = 0x52494646;
-  dst.u32be[8] = 0x57454250;
-  dst.u32be[12] = 0x5650384c;
-  dst[20] = 0x2f;
-  header = w -% 1;
-  v = h -% 1;
-  shl(v, v, 14);
-  header = header +% v;
-  shl(v, alpha, 28);
-  header = header +% v;
-  dst.u32le[21] = header;
-  pos = 200;
-  packing = 0;
-  if colors == 0 {
-    v = 0;
-    bits = 1;
-    invoke webp_put(dst, pos, v, bits) ?;
-    mode = 0;
-    pixels = w *% h;
-    goto image;
-  }
+fn webp_encode(src palette:bytes, edit dst:mutbytes, w h:word) -> written:word
+  let bound colors alpha:word
+  bound, colors, alpha = webp_plan(src, palette, w, h)?
+  capacity = dst.len
+  guard bound <= capacity
+  dst.u32be[0] = 0x52494646
+  dst.u32be[8] = 0x57454250
+  dst.u32be[12] = 0x5650384c
+  dst[20] = 0x2f
+  header = w -% 1
+  v = h -% 1
+  v <<%= 14
+  header +%= v
+  v = alpha <<% 28
+  header +%= v
+  dst.u32le[21] = header
+  pos = 200
+  packing = 0
+  if colors == 0
+    v = 0
+    bits = 1
+    webp_put(dst, edit pos, v, bits)?
+    mode = 0
+    pixels = w *% h
+    goto image
   # Transform-present flag and type 3 (color indexing), then table length.
-  v = 7;
-  bits = 3;
-  invoke webp_put(dst, pos, v, bits) ?;
-  v = colors -% 1;
-  bits = 8;
-  invoke webp_put(dst, pos, v, bits) ?;
-  mode = 1;
-  invoke webp_image(palette, dst, pos, colors, mode, w, packing) ?;
-  v = 0;
-  bits = 1;
-  invoke webp_put(dst, pos, v, bits) ?;
-  drop(packing);
-  invoke webp_packing(colors, packing) ?;
-  shl(per, 1, packing);
-  stride = w +% per;
-  stride = stride -% 1;
-  shr(stride, stride, packing);
-  pixels = stride *% h;
-  mode = 2;
-image:
-  invoke webp_image(src, dst, pos, pixels, mode, w, packing) ?;
-  n = pos +% 7;
-  n = n >> 3;
-  size = n -% 20;
-  dst.u32le[16] = size;
-  v = n & 1;
-  if v != 0 {
-    dst[n] = 0;
-  }
-  total = n +% v;
-  size = total -% 8;
-  dst.u32le[4] = size;
-  written = total;
-  return ok;
-}
-end
+  v = 7
+  bits = 3
+  webp_put(dst, edit pos, v, bits)?
+  v = colors -% 1
+  bits = 8
+  webp_put(dst, edit pos, v, bits)?
+  mode = 1
+  webp_image(palette, edit dst, edit pos, colors, mode, w, packing)?
+  v = 0
+  bits = 1
+  webp_put(dst, edit pos, v, bits)?
+  drop(packing)
+  invoke webp_packing(colors, packing) ?
+  per = 1 <<% packing
+  stride = w +% per -% 1
+  stride >>%= packing
+  pixels = stride *% h
+  mode = 2
+  image:
+  webp_image(src, edit dst, edit pos, pixels, mode, w, packing)?
+  n = pos +% 7 >> 3
+  size = n -% 20
+  dst.u32le[16] = size
+  v = n & 1
+  if v != 0
+    dst[n] = 0
+  total = n +% v
+  size = total -% 8
+  dst.u32le[4] = size
+  written = total

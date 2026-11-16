@@ -3,180 +3,141 @@ import extract.vive
 # FFmpeg rounds the opaque-background case to nearest /255. With two partial
 # alpha values its straight-alpha color division truncates, using rounded
 # output alpha. Fully transparent source pixels preserve all background bytes.
-private proc apng_over in front:word back:word pixel?:word ok = pixel err =
-surface frame {
-  let fa:word, ba:word, inv:word, fw:word, bw:word, alpha:word, den:word, shift:word, f:word, b:word, v:word, rem:word, color:word;
-  fa = front & 255;
-  if fa != 255 {
-    guard fa == 0 -> background, weights;
-  }
-  pixel = front;
-  return ok;
-background:
-  pixel = back;
-  return ok;
-weights:
-  ba = back & 255;
-  inv = 255 -% fa;
-  bw = inv *% ba;
-  alpha = bw +% 127;
-  divmod(alpha, rem, alpha, 255) ?;
-  alpha = fa +% alpha;
-  if ba == 255 {
-    fw = fa;
-    bw = inv;
-    den = 255;
-    goto colors;
-  }
-  fw = fa *% 255;
-  den = alpha *% 255;
-colors:
-  color = alpha;
-  shift = 24;
-channel:
-  shr(f, front, shift);
-  f = f & 255;
-  shr(b, back, shift);
-  b = b & 255;
-  f = f *% fw;
-  b = b *% bw;
-  v = f +% b;
-  if ba == 255 {
-    v = v +% 127;
-  }
-  divmod(v, rem, v, den) ?;
-  v = v & 255;
-  shl(v, v, shift);
-  color = color +% v;
-  shift = shift -% 8;
-  guard 0 < shift -> channel, done;
-done:
-  pixel = color;
-  return ok;
-}
-end
+private fn apng_over(front back:word) -> pixel:word
+  fa = front & 255
+  if fa != 255
+    guard fa == 0 -> background, weights
+  return front
+  background:
+  return back
+  weights:
+  ba = back & 255
+  inv = 255 -% fa
+  bw = inv *% ba
+  alpha = bw +% 127
+  divmod(alpha, rem, alpha, 255) ?
+  alpha = fa +% alpha
+  if ba == 255
+    fw = fa
+    bw = inv
+    den = 255
+    goto colors
+  fw = fa *% 255
+  den = alpha *% 255
+  colors:
+  color = alpha
+  shift = 24
+  channel:
+  f = front >>% shift
+  f &= 255
+  b = back >>% shift
+  b &= 255
+  f *%= fw
+  b *%= bw
+  v = f +% b
+  if ba == 255
+    v +%= 127
+  divmod(v, rem, v, den) ?
+  v &= 255
+  v <<%= shift
+  color +%= v
+  shift -%= 8
+  guard 0 >= shift else channel
+  pixel = color
 
 # The canvas holds the state after disposal. The separate output frame captures
 # the displayed pixels. PREVIOUS can leave its rectangle in the canvas alone.
-proc apng_compose in canvas:mutbytes patch:bytes out:mutbytes w:word h:word fw:word fh:word x:word y:word ops:word clear:word written?:word ok = written err =
-surface frame {
-  let size:word, n:word, total:word, src_at:word, dst_at:word, i:word, row:word, col:word, front:word, back:word, pixel:word, dispose:word, over:word, skip:word;
-  guard 0 < fw;
-  guard 0 < fh;
-  guard fw <= w;
-  guard fh <= h;
-  size = w -% fw;
-  guard x <= size;
-  size = h -% fh;
-  guard y <= size;
-  total = w *% h;
-  shl(total, total, 2);
-  size = canvas.len;
-  guard size == total;
-  size = out.len;
-  guard size == total;
-  n = fw *% fh;
-  shl(n, n, 2);
-  size = patch.len;
-  guard size == n;
-  dispose = ops >> 8;
-  guard dispose <= 2;
-  over = ops & 255;
-  guard over <= 1;
-  guard clear <= 255;
-  i = 0;
-  dst_at = 0;
-  invoke apng_copy(canvas, i, out, dst_at, total) ?;
-  dst_at = y *% w;
-  dst_at = dst_at +% x;
-  shl(dst_at, dst_at, 2);
-  skip = w -% fw;
-  shl(skip, skip, 2);
-  src_at = 0;
-  row = 0;
-start_row:
-  col = 0;
-next_pixel:
-  front = patch.u32be[src_at];
-  if over != 0 {
-    back = canvas.u32be[dst_at];
-    invoke apng_over(front, back, pixel) ?;
-    goto show;
-  }
-  pixel = front;
-show:
-  out.u32be[dst_at] = pixel;
-  if dispose != 2 {
-    select.eq(pixel, dispose, 1, clear, pixel);
-    canvas.u32be[dst_at] = pixel;
-  }
-  drop(pixel);
-  src_at = src_at +% 4;
-  dst_at = dst_at +% 4;
-  col = col +% 1;
-  guard col < fw -> next_pixel, end_row;
-end_row:
-  dst_at = dst_at +% skip;
-  row = row +% 1;
-  guard row < fh -> start_row, done;
-done:
-  written = total;
-  return ok;
-}
-end
+fn apng_compose(edit canvas:mutbytes, patch:bytes, edit out:mutbytes, w h fw fh x y ops clear:word) -> written:word
+  guard 0 < fw
+  guard 0 < fh
+  guard fw <= w
+  guard fh <= h
+  size = w -% fw
+  guard x <= size
+  size = h -% fh
+  guard y <= size
+  total = w *% h
+  total <<%= 2
+  size = canvas.len
+  guard size == total
+  size = out.len
+  guard size == total
+  n = fw *% fh
+  n <<%= 2
+  size = patch.len
+  guard size == n
+  dispose = ops >> 8
+  guard dispose <= 2
+  over = ops & 255
+  guard over <= 1
+  guard clear <= 255
+  i = 0
+  dst_at = 0
+  apng_copy(canvas, i, out, edit dst_at, total)?
+  dst_at = y *% w +% x
+  dst_at <<%= 2
+  skip = w -% fw
+  skip <<%= 2
+  src_at = 0
+  row = 0
+  start_row:
+  col = 0
+  next_pixel:
+  front = patch.u32be[src_at]
+  if over != 0
+    back = canvas.u32be[dst_at]
+    pixel = apng_over(front, back)?
+    goto show
+  pixel = front
+  show:
+  out.u32be[dst_at] = pixel
+  if dispose != 2
+    select.eq(pixel, dispose, 1, clear, pixel)
+    canvas.u32be[dst_at] = pixel
+  drop(pixel)
+  src_at +%= 4
+  dst_at +%= 4
+  col +%= 1
+  guard col >= fw else next_pixel
+  dst_at +%= skip
+  row +%= 1
+  guard row >= fh else start_row
+  written = total
 
 # The first frame and opaque planes do not need alpha arithmetic. The pinned
 # decoder accepts 16-bit alpha for SOURCE and refuses a later blended frame.
-proc apng_mode in src:bytes first:word w:word h:word fw:word fh:word ops:word clear:word effective?:word ok = effective err =
-surface frame {
-  let over:word, depth:word, mode:word, dispose:word;
-  mode = src.u16be[24];
+fn apng_mode(src:bytes, first w h fw fh ops clear:word) -> effective:word
+  mode = src.u16be[24]
   # FFmpeg has no APNG raster format for a one-bit grayscale sample plane.
-  if mode != 0x0100 {
-    if first == 1 {
+  if mode != 0x0100
+    if first == 1
       # Both the pinned decoder and demuxer require sequence zero to fill IHDR,
       # including after a separate poster.
-      guard fw == w;
-      guard fh == h;
-      goto source;
-    }
-    over = ops & 255;
-    if over != 0 {
-      guard fw == w -> full_height, opaque;
-    full_height:
-      guard fh == h -> full_disposal, opaque;
-    full_disposal:
+      guard fw == w
+      guard fh == h
+      goto source
+    over = ops & 255
+    if over != 0
+      guard fw == w else opaque
+      guard fh == h else opaque
       # The stock demuxer marks a full BACKGROUND frame as a key packet. Its
       # decoder consequently displays the patch as-is, even with blend OVER.
-      dispose = ops >> 8;
-      guard dispose == 1 -> source, opaque;
-    opaque:
-      guard clear == 255 -> source, depth_check;
-    depth_check:
-      depth = src[24];
-      guard depth <= 8;
-    }
-    effective = ops;
-    return ok;
-  source:
-    mode = ops & 0xff00;
-    effective = mode;
-    return ok;
-  }
-  return err;
-}
-end
+      dispose = ops >> 8
+      guard dispose != 1 else source
+      opaque:
+      guard clear != 255 else source
+      depth = src[24]
+      guard depth <= 8
+    return ops
+    source:
+    mode = ops & 0xff00
+    return mode
+  fail
 
-proc apng_reset in canvas:mutbytes clear:word written?:word ok = written err =
-surface frame {
-  let size:word, pos:word;
-  size = canvas.len;
-  pos = 0;
-  while pos < size {
-    canvas.u32be[pos] = clear;
-    pos = pos +% 4;
-  }
-  written = size;
-  return ok;
-}
-end
+fn apng_reset(canvas:mutbytes, clear:word) -> written:word
+  size = canvas.len
+  pos = 0
+  while pos < size
+    canvas.u32be[pos] = clear
+    pos +%= 4
+  written = size

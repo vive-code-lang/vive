@@ -41,23 +41,17 @@ private table jpeg_x86_12_basis u16
   16384 42811 21407 46271 16384 52663 8867 61016
 end
 
-private proc jpeg_weight in index:word weights:word ok = err =
-surface frame {
-  if weights == 0 {
-    invoke jpeg_x86_12_basis(index) ?;
-    sext(index, index, 16);
-    return ok;
-  }
-  if weights == 8 {
-    invoke jpeg_stock_basis(index) ?;
-    sext(index, index, 16);
-    return ok;
-  }
-  invoke jpeg_stock12_basis(index) ?;
-  sext(index, index, 32);
-  return ok;
-}
-end
+private fn jpeg_weight(edit index:word, weights:word)
+  if weights == 0
+    invoke jpeg_x86_12_basis(index) ?
+    sext(index, index, 16)
+    return
+  if weights == 8
+    invoke jpeg_stock_basis(index) ?
+    sext(index, index, 16)
+    return
+  invoke jpeg_stock12_basis(index) ?
+  sext(index, index, 32)
 
 private proc jpeg_saturate16 in value:word ok = err =
 surface -> value {
@@ -72,152 +66,127 @@ end
 # Mode 2 reproduces the scalar simple-IDCT row shortcut and widened column bias.
 # Mode 3 follows x86 SSE2/AVX, including signed row saturation and a
 # wrapping word-sized column bias. JPEG supplies its level shift before IDCT.
-proc jpeg_idct_stock in block:owner method:word precision:word ok = err =
-surface frame {
-  let x:word, y:word, k:word, at:word, i:word, value:word, basis:word, sum:word, first:word, rowshift:word, colshift:word, colbias:word, rowround:word, maximum:word, dc_offset:word, weights:word;
-  weights = precision;
-  rowshift = 11;
-  colshift = 20;
-  colbias = 32;
-  rowround = 1024;
-  maximum = 255;
-  guard precision == 8 -> offsets, twelve;
-twelve:
-  maximum = 4095;
-  colbias = 2;
-  if method == 3 {
-    weights = 0;
-    rowshift = 15;
-    colshift = 16;
-    rowround = 16384;
-    goto offsets;
-  }
-  rowshift = 16;
-  colshift = 17;
-  rowround = 32768;
-offsets:
-  owner.load(value, block, 0) ?;
-  shl(dc_offset, 4, precision);
-  value = value +% dc_offset;
-  invoke jpeg_saturate16(value) ?;
-  owner.store(block, 0, value) ?;
-  y = 0;
-row:
-  x = 0;
-  guard weights == 0 -> row_x, check_sparse;
-check_sparse:
-  guard precision == 12 -> sparse_check, check_method;
-check_method:
-  guard method == 0 -> row_x, sparse_check;
-sparse_check:
-  shl(first, y, 3);
-  k = 1;
-test_ac:
-  at = first +% k;
-  owner.load(value, block, at) ?;
-  sext(value, value, 16);
-  guard value == 0 -> sparse_next, row_x;
-sparse_next:
-  k = k +% 1;
-  guard k < 8 -> test_ac, sparse_dc;
-sparse_dc:
-  owner.load(value, block, first) ?;
-  sext(value, value, 16);
-  if precision == 8 {
-    shl(value, value, 3);
-    goto sparse_value;
-  }
-  value = value +% 1;
-  sar(value, value, 1, 32);
-sparse_value:
-  sext(value, value, 16);
-  first = first +% 64;
-sparse_copy:
-  at = first +% x;
-  owner.store(block, at, value) ?;
-  x = x +% 1;
-  guard x < 8 -> sparse_copy, next_row;
-row_x:
-  k = 0;
-  sum = rowround;
-row_k:
-  shl(at, y, 3);
-  at = at +% k;
-  owner.load(value, block, at) ?;
-  sext(value, value, 16);
-  shl(basis, x, 3);
-  basis = basis +% k;
-  invoke jpeg_weight(basis, weights) ?;
-  value = value *% basis;
-  sum = sum +% value;
-  k = k +% 1;
-  guard k < 8 -> row_k, row_result;
-row_result:
-  sar(sum, sum, rowshift, 32);
-  if method == 3 {
-    invoke jpeg_saturate16(sum) ?;
-    goto row_store;
-  }
-  sext(sum, sum, 16);
-row_store:
-  shl(at, y, 3);
-  at = at +% x;
-  at = at +% 64;
-  owner.store(block, at, sum) ?;
-  x = x +% 1;
-  guard x < 8 -> row_x, next_row;
-next_row:
-  y = y +% 1;
-  guard y < 8 -> row, columns;
-columns:
-  y = 0;
-column_y:
-  x = 0;
-column_x:
-  k = 0;
-  sum = 0;
-column_k:
-  shl(at, k, 3);
-  at = at +% x;
-  at = at +% 64;
-  owner.load(value, block, at) ?;
-  guard k == 0 -> bias, multiply;
-bias:
-  value = value +% colbias;
-  guard method == 3 -> narrow_bias, other_bias;
-other_bias:
-  guard precision == 12 -> multiply, check_neon;
-check_neon:
-  guard method == 2 -> multiply, narrow_bias;
-narrow_bias:
-  sext(value, value, 16);
-multiply:
-  shl(basis, y, 3);
-  basis = basis +% k;
-  invoke jpeg_weight(basis, weights) ?;
-  value = value *% basis;
-  sum = sum +% value;
-  k = k +% 1;
-  guard k < 8 -> column_k, clip;
-clip:
-  sar(sum, sum, colshift, 32);
-  guard sum <= maximum -> publish, outside;
-outside:
-  if sum < 0x8000000000000000 {
-    sum = maximum;
-    goto publish;
-  }
-  sum = 0;
-publish:
-  shl(i, y, 3);
-  i = i +% x;
-  owner.store(block, i, sum) ?;
-  x = x +% 1;
-  guard x < 8 -> column_x, cnext;
-cnext:
-  y = y +% 1;
-  guard y < 8 -> column_y, done;
-done:
-  return ok;
-}
-end
+fn jpeg_idct_stock(edit block:owner, method precision:word)
+  weights = precision
+  rowshift = 11
+  colshift = 20
+  colbias = 32
+  rowround = 1024
+  maximum = 255
+  guard precision != 8 else offsets
+  maximum = 4095
+  colbias = 2
+  if method == 3
+    weights = 0
+    rowshift = 15
+    colshift = 16
+    rowround = 16384
+    goto offsets
+  rowshift = 16
+  colshift = 17
+  rowround = 32768
+  offsets:
+  value = block[0]?
+  dc_offset = 4 <<% precision
+  value +%= dc_offset
+  invoke jpeg_saturate16(value) ?
+  block[0] = value
+  y = 0
+  row:
+  x = 0
+  guard weights != 0 else row_x
+  guard precision != 12 else sparse_check
+  guard method != 0 else row_x
+  sparse_check:
+  first = y <<% 3
+  k = 1
+  test_ac:
+  at = first +% k
+  value = block[at]?
+  sext(value, value, 16)
+  guard value == 0 else row_x
+  k +%= 1
+  guard k >= 8 else test_ac
+  value = block[first]?
+  sext(value, value, 16)
+  if precision == 8
+    value <<%= 3
+    goto sparse_value
+  value +%= 1
+  sar(value, value, 1, 32)
+  sparse_value:
+  sext(value, value, 16)
+  first +%= 64
+  sparse_copy:
+  at = first +% x
+  block[at] = value
+  x +%= 1
+  guard x < 8 -> sparse_copy, next_row
+  row_x:
+  k = 0
+  sum = rowround
+  row_k:
+  at = y <<% 3
+  at +%= k
+  value = block[at]?
+  sext(value, value, 16)
+  basis = x <<% 3
+  basis +%= k
+  jpeg_weight(edit basis, weights)?
+  value *%= basis
+  sum +%= value
+  k +%= 1
+  guard k >= 8 else row_k
+  sar(sum, sum, rowshift, 32)
+  if method == 3
+    invoke jpeg_saturate16(sum) ?
+    goto row_store
+  sext(sum, sum, 16)
+  row_store:
+  at = y <<% 3
+  at = at +% x +% 64
+  block[at] = sum
+  x +%= 1
+  guard x >= 8 else row_x
+  next_row:
+  y +%= 1
+  guard y >= 8 else row
+  y = 0
+  column_y:
+  x = 0
+  column_x:
+  k = 0
+  sum = 0
+  column_k:
+  at = k <<% 3
+  at = at +% x +% 64
+  value = block[at]?
+  guard k == 0 else multiply
+  value +%= colbias
+  guard method != 3 else narrow_bias
+  guard precision != 12 else multiply
+  guard method != 2 else multiply
+  narrow_bias:
+  sext(value, value, 16)
+  multiply:
+  basis = y <<% 3
+  basis +%= k
+  jpeg_weight(edit basis, weights)?
+  value *%= basis
+  sum +%= value
+  k +%= 1
+  guard k >= 8 else column_k
+  sar(sum, sum, colshift, 32)
+  guard sum > maximum else publish
+  if sum < 0x8000000000000000
+    sum = maximum
+    goto publish
+  sum = 0
+  publish:
+  i = y <<% 3
+  i +%= x
+  block[i] = sum
+  x +%= 1
+  guard x >= 8 else column_x
+  y +%= 1
+  guard y >= 8 else column_y

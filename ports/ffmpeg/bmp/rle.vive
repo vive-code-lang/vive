@@ -4,346 +4,297 @@ import ../../../core/std/byte_swap.vive
 
 # The original GetByteContext saturates at EOF. A missing escape or run value
 # reads as zero; the caller publishes the pixels written before a stream error.
-private proc bmp_rle_byte in src:bytes pos:word value:word ok = err =
-surface frame {
-  let n:word;
-  n = src.len;
-  guard pos < n else exhausted;
-  value = src[pos];
-  pos = pos +% 1;
-  return ok;
-exhausted:
-  value = 0;
-  return ok;
-}
-end
+private fn bmp_rle_byte(src:bytes, edit pos value:word)
+  n = src.len
+  guard pos < n else exhausted
+  value = src[pos]
+  pos +%= 1
+  return
+  exhausted:
+  value = 0
 
-private proc bmp_rle4_line in src:bytes row:mutbytes pos:word x:word move:word reason:word code:word ok = err =
-surface frame {
-  let n:word, width:word, op:word, value:word, count:word, end:word, at:word, i:word, shift:word, nibble:word, delta:word;
-  n = src.len;
-  width = row.len;
-  op = 0;
-  value = 0;
-  delta = 0;
-command:
-  guard x <= width else outside;
-  guard pos < n else empty;
-  code = src[pos];
-  pos = pos +% 1;
-  if code == 0 {
-    invoke bmp_rle_byte(src, pos, op) ?;
-    guard op == 0 -> newline, is_end;
-  is_end:
-    guard op == 1 -> stop, is_skip;
-  is_skip:
-    if op == 2 {
-      invoke bmp_rle_byte(src, pos, delta) ?;
-      x = x +% delta;
-      invoke bmp_rle_byte(src, pos, move) ?;
-      reason = 11;
-      return ok;
-    }
-    end = x +% op;
-    guard end <= width else short_copy;
-    count = op +% 1;
-    count = count >> 1;
-    end = pos +% count;
-    guard end <= n else short_copy;
-    i = 0;
-  literal_pixel:
-    guard i < op else advance;
-    at = i >> 1;
-    at = at +% pos;
-    value = src[at];
-    shift = i & 1;
-    select.eq(shift, shift, 0, 4, 0);
-    shr(nibble, value, shift);
-    nibble = nibble & 15;
-    row[x] = nibble;
-    x = x +% 1;
-    i = i +% 1;
-    goto literal_pixel;
-  advance:
-    i = count & 1;
-    end = end +% i;
-    select.lt(pos, n, end, n, end);
-    goto command;
-  }
-  end = x +% code;
-  at = width +% 1;
-  guard end <= at else long_run;
-  invoke bmp_rle_byte(src, pos, value) ?;
-  select.lt(end, width, end, width, end);
-  i = 0;
-run_pixel:
-  guard x < end else command;
-  shift = i & 1;
-  select.eq(shift, shift, 0, 4, 0);
-  shr(nibble, value, shift);
-  nibble = nibble & 15;
-  row[x] = nibble;
-  i = i +% 1;
-  x = x +% 1;
-  goto run_pixel;
-newline:
-  x = 0;
-  move = 1;
-  reason = 10;
-  return ok;
-outside:
-  guard pos == n -> stop, tail;
-tail:
-  reason = 4;
-  return ok;
-stop:
-  reason = 0;
-  return ok;
-empty:
-  reason = 1;
-  return ok;
-short_copy:
-  reason = 2;
-  return ok;
-long_run:
-  reason = 3;
-  return ok;
-}
-end
+private fn bmp_rle4_line(edit src:bytes, row:mutbytes, edit pos x move reason code:word)
+  let n:word, width:word, op:word, value:word, count:word, end:word, at:word, i:word, shift:word, nibble:word, delta:word
+  n = src.len
+  width = row.len
+  op = 0
+  value = 0
+  delta = 0
+  command:
+  guard x <= width else outside
+  guard pos < n else empty
+  code = src[pos]
+  pos = pos +% 1
+  if code == 0
+    invoke bmp_rle_byte(src, pos, op) ?
+    guard op == 0 -> newline, is_end
+    is_end:
+    guard op == 1 -> stop, is_skip
+    is_skip:
+    if op == 2
+      invoke bmp_rle_byte(src, pos, delta) ?
+      x = x +% delta
+      invoke bmp_rle_byte(src, pos, move) ?
+      reason = 11
+      return
+    end = x +% op
+    guard end <= width else short_copy
+    count = op +% 1
+    count = count >> 1
+    end = pos +% count
+    guard end <= n else short_copy
+    i = 0
+    literal_pixel:
+    guard i < op else advance
+    at = i >> 1
+    at = at +% pos
+    value = src[at]
+    shift = i & 1
+    select.eq(shift, shift, 0, 4, 0)
+    shr(nibble, value, shift)
+    nibble = nibble & 15
+    row[x] = nibble
+    x = x +% 1
+    i = i +% 1
+    goto literal_pixel
+    advance:
+    i = count & 1
+    end = end +% i
+    select.lt(pos, n, end, n, end)
+    goto command
+  end = x +% code
+  at = width +% 1
+  guard end <= at else long_run
+  invoke bmp_rle_byte(src, pos, value) ?
+  select.lt(end, width, end, width, end)
+  i = 0
+  run_pixel:
+  guard x < end else command
+  shift = i & 1
+  select.eq(shift, shift, 0, 4, 0)
+  shr(nibble, value, shift)
+  nibble = nibble & 15
+  row[x] = nibble
+  i = i +% 1
+  x = x +% 1
+  goto run_pixel
+  newline:
+  x = 0
+  move = 1
+  reason = 10
+  return
+  outside:
+  guard pos == n -> stop, tail
+  tail:
+  reason = 4
+  return
+  stop:
+  reason = 0
+  return
+  empty:
+  reason = 1
+  return
+  short_copy:
+  reason = 2
+  return
+  long_run:
+  reason = 3
 
 # A short get_le32 consumes the tail and returns
 # zero. The 24-bit case in the original instead fetches three individual bytes.
-private proc bmp_rle_color in src:bytes pos:word unit:word color:word ok = err =
-surface frame {
-  let n:word, end:word, next:word;
-  if unit != 1 {
-    guard unit == 3 -> triple, word;
-  word:
-    n = src.len;
-    end = pos +% unit;
-    guard end <= n else empty;
-    color = src.u32le[pos];
-    pos = end;
-    return ok;
-  empty:
-    pos = n;
-    color = 0;
-    return ok;
-  }
-  invoke bmp_rle_byte(src, pos, color) ?;
-  return ok;
-triple:
-  next = 0;
-  invoke bmp_rle_byte(src, pos, color) ?;
-  invoke bmp_rle_byte(src, pos, next) ?;
-  shl(next, next, 8);
-  color = color | next;
-  invoke bmp_rle_byte(src, pos, next) ?;
-  shl(next, next, 16);
-  color = color | next;
-  return ok;
-}
-end
+private fn bmp_rle_color(src:bytes, edit pos:word, unit:word, edit color:word)
+  if unit != 1
+    guard unit != 3 else triple
+    n = src.len
+    end = pos +% unit
+    guard end <= n else empty
+    color = src.u32le[pos]
+    pos = end
+    return
+    empty:
+    pos = n
+    color = 0
+    return
+  bmp_rle_byte(src, edit pos, edit color)?
+  return
+  triple:
+  next = 0
+  bmp_rle_byte(src, edit pos, edit color)?
+  bmp_rle_byte(src, edit pos, edit next)?
+  next <<%= 8
+  color |= next
+  bmp_rle_byte(src, edit pos, edit next)?
+  next <<%= 16
+  color |= next
 
-private proc bmp_rle_run in row:mutbytes at:word count:word unit:word big:word color:word ok = err =
-surface frame {
-  let end:word, span:word;
-  if unit == 1 {
-    invoke byte_fill(row, at, count, color) ?;
-    return ok;
-  }
-  span = count *% unit;
-  end = at +% span;
-loop:
-  guard at < end else done;
-  if unit == 3 {
-    row.u24le[at] = color;
-    goto next;
-  }
-  invoke write_u32_order(row, at, big, color) ?;
-next:
-  at = at +% unit;
-  goto loop;
-done:
-  return ok;
-}
-end
+private fn bmp_rle_run(edit row:mutbytes, edit at:word, count unit big color:word)
+  if unit == 1
+    byte_fill(edit row, at, count, color)?
+    return
+  end = at +% count *% unit
+  loop:
+  guard at < end else done
+  if unit == 3
+    row.u24le[at] = color
+    goto next
+  invoke write_u32_order(row, at, big, color) ?
+  next:
+  at +%= unit
+  goto loop
+  done:
 
-private proc bmp_rle_line in src:bytes row:mutbytes depth:word big:word pos:word x:word move:word reason:word code:word ok = err =
-surface frame {
-  let n:word, capacity:word, unit:word, width:word, rest:word, op:word, count:word, span:word, at:word, end:word, next:word, color:word, copied:word;
-  if depth == 4 {
-    invoke bmp_rle4_line(src, row, pos, x, move, reason, code) ?;
-    return ok;
-  }
-  n = src.len;
-  capacity = row.len;
-  unit = depth >> 3;
-  divmod(width, rest, capacity, unit) ?;
-  op = 0;
-  count = 0;
-  color = 0;
-command:
-  guard pos < n else exhausted;
-  code = src[pos];
-  pos = pos +% 1;
-  at = x *% unit;
-  if code == 0 {
-    invoke bmp_rle_byte(src, pos, op) ?;
-    guard op == 0 -> newline, is_end;
-  is_end:
-    guard op == 1 -> stop, is_skip;
-  is_skip:
-    if op == 2 {
-      invoke bmp_rle_byte(src, pos, count) ?;
-      x = x +% count;
-      invoke bmp_rle_byte(src, pos, move) ?;
-      guard x < width else invalid_skip;
-      reason = 11;
-      return ok;
-    }
-    span = op *% unit;
-    end = at +% span;
-    guard end <= capacity else discard;
-    next = pos +% span;
-    guard next <= n else overrun;
-    guard big == 0 -> copy, sized;
-  sized:
-    guard unit == 4 -> swap32, copy;
-  swap32:
-    invoke byte_swap32(src[pos,span], row[at,span], copied) ?;
-    goto copied_literal;
-  copy:
-    invoke byte_copy_bulk(src[pos,span], row[at,span], copied) ?;
-  copied_literal:
-    drop(copied);
-    x = x +% op;
-    pos = next;
-    guard unit == 1 else command;
-    count = op & 1;
-    next = pos +% count;
-    select.lt(pos, n, next, n, next);
-    goto command;
-  discard:
-    shl(count, unit, 1);
-    next = pos +% count;
-    select.lt(pos, n, next, n, next);
-    goto command;
-  }
-  span = code *% unit;
-  end = at +% span;
-  guard end <= capacity else command;
-  invoke bmp_rle_color(src, pos, unit, color) ?;
-  invoke bmp_rle_run(row, at, code, unit, big, color) ?;
-  x = x +% code;
-  goto command;
-newline:
-  x = 0;
-  move = 1;
-  reason = 10;
-  return ok;
-stop:
-  reason = 0;
-  return ok;
-invalid_skip:
-  reason = 6;
-  return ok;
-overrun:
-  reason = 7;
-  return ok;
-exhausted:
-  reason = 8;
-  return ok;
-}
-end
+private fn bmp_rle_line(edit src:bytes, edit row:mutbytes, depth:word, edit big pos x move reason code:word)
+  let n:word, capacity:word, unit:word, width:word, rest:word, op:word, count:word, span:word, at:word, end:word, next:word, color:word, copied:word
+  if depth == 4
+    invoke bmp_rle4_line(src, row, pos, x, move, reason, code) ?
+    return
+  n = src.len
+  capacity = row.len
+  unit = depth >> 3
+  divmod(width, rest, capacity, unit) ?
+  op = 0
+  count = 0
+  color = 0
+  command:
+  guard pos < n else exhausted
+  code = src[pos]
+  pos = pos +% 1
+  at = x *% unit
+  if code == 0
+    invoke bmp_rle_byte(src, pos, op) ?
+    guard op == 0 -> newline, is_end
+    is_end:
+    guard op == 1 -> stop, is_skip
+    is_skip:
+    if op == 2
+      invoke bmp_rle_byte(src, pos, count) ?
+      x = x +% count
+      invoke bmp_rle_byte(src, pos, move) ?
+      guard x < width else invalid_skip
+      reason = 11
+      return
+    span = op *% unit
+    end = at +% span
+    guard end <= capacity else discard
+    next = pos +% span
+    guard next <= n else overrun
+    guard big == 0 -> copy, sized
+    sized:
+    guard unit == 4 -> swap32, copy
+    swap32:
+    invoke byte_swap32(src[pos,span], row[at,span], copied) ?
+    goto copied_literal
+    copy:
+    invoke byte_copy_bulk(src[pos,span], row[at,span], copied) ?
+    copied_literal:
+    drop(copied)
+    x = x +% op
+    pos = next
+    guard unit == 1 else command
+    count = op & 1
+    next = pos +% count
+    select.lt(pos, n, next, n, next)
+    goto command
+    discard:
+    shl(count, unit, 1)
+    next = pos +% count
+    select.lt(pos, n, next, n, next)
+    goto command
+  span = code *% unit
+  end = at +% span
+  guard end <= capacity else command
+  invoke bmp_rle_color(src, pos, unit, color) ?
+  invoke bmp_rle_run(row, at, code, unit, big, color) ?
+  x = x +% code
+  goto command
+  newline:
+  x = 0
+  move = 1
+  reason = 10
+  return
+  stop:
+  reason = 0
+  return
+  invalid_skip:
+  reason = 6
+  return
+  overrun:
+  reason = 7
+  return
+  exhausted:
+  reason = 8
 
 # An EOF or malformed RLE command ends decoding, preserving the partial frame
 # as in bmp_decode_frame. Reasons 10 and 11 are internal row transitions.
-proc bmp_decode_rle in src:bytes prefix:mutbytes suffix:mutbytes first:word pitch:word suffix_at:word width:word height:word signed_height:word comp:word depth:word big:word diagnostic?:word consumed?:word column?:word line?:word run?:word published_first?:word published_pitch?:word ok = diagnostic consumed column line run published_first published_pitch err =
-surface frame {
-  let initial:word, step:word, left:word, n:word, dist:word, span:word, y:word, x:word, pos:word, move:word, reason:word, code:word, at:word, temp:word;
-  initial = first;
-  step = pitch;
-  left = prefix.len;
-  n = src.len;
-  pos = 0;
-  x = 0;
-  y = height -% 1;
-  code = 0;
-  reason = 9;
-  if depth != 4 {
-    guard depth == 8 -> other, d24;
-  d24:
-    guard depth == 24 -> other, d32;
-  d32:
-    guard depth == 32 else publish;
-  other:
-    span = pitch;
-    guard span < 0x8000000000000000 -> orient, neg;
-  neg:
-    span = 0 -% span;
-    goto orient;
-  }
-  span = width;
-orient:
-  guard comp == 1 else scan;
-  guard signed_height < 0x80000000 -> scan, flip;
-flip:
-  dist = y *% pitch;
-  first = first +% dist;
-  pitch = 0 -% pitch;
-scan:
-  at = y *% pitch;
-  at = first +% at;
-  move = 0;
-  if at < left {
-    invoke bmp_rle_line(src, prefix[at,span], depth, big, pos, x, move, reason, code) ?;
-    goto step;
-  }
-  at = at -% suffix_at;
-  invoke bmp_rle_line(src, suffix[at,span], depth, big, pos, x, move, reason, code) ?;
-step:
-  guard reason < 10 -> publish, transition;
-transition:
-  guard move <= y else beyond;
-  y = y -% move;
-  goto scan;
-beyond:
-  if depth == 4 {
-    select.eq(reason, pos, n, 0, 4);
-    goto publish;
-  }
-  if reason == 11 {
-    reason = 6;
-    goto publish;
-  }
-  reason = 5;
-  temp = pos +% 2;
-  guard temp <= n else final_bytes;
-  at = src.u16le[pos];
-  pos = temp;
-  select.eq(reason, at, 0x0100, 0, 5);
-  goto publish;
-final_bytes:
-  pos = n;
-publish:
-  guard comp == 2 else fields;
-  guard signed_height < 0x80000000 -> fields, topdown;
-# A negative-height RLE4 frame is published with its rows reversed. RLE8
-# reversed the writer above and keeps the original allocation view at return.
-topdown:
-  dist = height -% 1;
-  dist = dist *% step;
-  initial = initial +% dist;
-  step = 0 -% step;
-fields:
-  published_first = initial;
-  published_pitch = step;
-  diagnostic = reason;
-  consumed = pos;
-  column = x;
-  line = y;
-  run = code;
-  return ok;
-}
-end
+fn bmp_decode_rle(src:bytes, edit prefix suffix:mutbytes, edit first pitch:word, suffix_at width height signed_height comp depth big:word) -> diagnostic consumed column line run published_first published_pitch:word
+  initial = first
+  step = pitch
+  left = prefix.len
+  n = src.len
+  pos = 0
+  x = 0
+  y = height -% 1
+  code = 0
+  reason = 9
+  if depth != 4
+    guard depth != 8 else other
+    guard depth != 24 else other
+    guard depth == 32 else publish
+    other:
+    span = pitch
+    guard span >= 0x8000000000000000 else orient
+    span = 0 -% span
+    goto orient
+  span = width
+  orient:
+  guard comp == 1 else scan
+  guard signed_height >= 0x80000000 else scan
+  dist = y *% pitch
+  first +%= dist
+  pitch = 0 -% pitch
+  scan:
+  at = y *% pitch
+  at = first +% at
+  move = 0
+  if at < left
+    invoke bmp_rle_line(src, prefix[at,span], depth, big, pos, x, move, reason, code) ?
+    goto step
+  at -%= suffix_at
+  invoke bmp_rle_line(src, suffix[at,span], depth, big, pos, x, move, reason, code) ?
+  step:
+  guard reason >= 10 else publish
+  guard move <= y else beyond
+  y -%= move
+  goto scan
+  beyond:
+  if depth == 4
+    select.eq(reason, pos, n, 0, 4)
+    goto publish
+  if reason == 11
+    reason = 6
+    goto publish
+  reason = 5
+  temp = pos +% 2
+  guard temp <= n else final_bytes
+  at = src.u16le[pos]
+  pos = temp
+  select.eq(reason, at, 0x0100, 0, 5)
+  goto publish
+  final_bytes:
+  pos = n
+  publish:
+  guard comp == 2 else fields
+  guard signed_height >= 0x80000000 else fields
+  # A negative-height RLE4 frame is published with its rows reversed. RLE8
+  # reversed the writer above and keeps the original allocation view at return.
+  dist = (height -% 1) *% step
+  initial +%= dist
+  step = 0 -% step
+  fields:
+  published_first = initial
+  published_pitch = step
+  diagnostic = reason
+  consumed = pos
+  column = x
+  line = y
+  run = code

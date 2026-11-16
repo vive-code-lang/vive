@@ -2,102 +2,74 @@
 
 # The Rice parameter is the smallest k for which count * 2^k reaches target.
 # A run interruption of type one adds half the count to the accumulated sum.
-proc jls_golomb_k in count:word sum:word run_type:word k?:word ok = k err =
-surface frame {
-  let target:word, half:word, nz:word, az:word, scaled:word;
-  guard 0 < count;
-  guard count <= 0x7fffffff;
-  guard sum <= 0x7fffffff;
-  guard run_type <= 1;
-  target = sum;
-  if run_type != 0 {
-    half = count >> 1;
-    target = target +% half;
-    guard target <= 0x7fffffff;
-  }
-  if target <= count {
-    k = 0;
-    return ok;
-  }
-  clz(nz, count);
-  clz(az, target);
-  k = nz -% az;
-  shl(scaled, count, k);
-  if scaled < target {
-    k = k +% 1;
-  }
-  return ok;
-}
-end
+fn jls_golomb_k(count sum run_type:word) -> k:word
+  guard 0 < count
+  guard count <= 0x7fffffff
+  guard sum <= 0x7fffffff
+  guard run_type <= 1
+  target = sum
+  if run_type != 0
+    half = count >> 1
+    target +%= half
+    guard target <= 0x7fffffff
+  if target <= count
+    return 0
+  clz(nz, count)
+  clz(az, target)
+  k = nz -% az
+  scaled = count <<% k
+  if scaled < target
+    k +%= 1
 
 # Lossless, zero-parameter regular contexts reverse the error mapping when
 # their signed bias is at most minus half the count.
-private proc jls_regular_flip in count:word bias:word near:word k:word flip?:word ok = flip err =
-surface frame {
-  let signed:word, magnitude:word;
-  flip = 0;
-  guard near == 0 else done;
-  guard k == 0 else done;
-  sext(signed, bias, 32);
-  guard signed < 0x8000000000000000 -> done, negative;
-negative:
-  magnitude = 0 -% signed;
-  shl(magnitude, magnitude, 1);
-  guard count <= magnitude else done;
-  flip = 1;
-done:
-  return ok;
-}
-end
+private fn jls_regular_flip(count bias near k:word) -> flip:word
+  flip = 0
+  guard near == 0 else done
+  guard k == 0 else done
+  sext(signed, bias, 32)
+  guard signed >= 0x8000000000000000 else done
+  magnitude = 0 -% signed
+  magnitude <<%= 1
+  guard count <= magnitude else done
+  flip = 1
+  done:
 
-proc jls_regular_decode in raw:word count:word bias:word near:word k:word error?:word ok = error err =
-surface frame {
-  let odd:word, flip:word;
-  invoke jls_regular_flip(count, bias, near, k, flip) ?;
-  sext(error, raw, 32);
-  odd = error & 1;
-  if odd != 0 {
-    error = error +% 1;
-    sar(error, error, 1, 64);
-    error = 0 -% error;
-    goto mapping;
-  }
-  sar(error, error, 1, 32);
-mapping:
-  guard flip == 0 else reverse;
-  return ok;
-reverse:
-  error = error +% 1;
-  error = 0 -% error;
-  return ok;
-}
-end
+fn jls_regular_decode(raw count bias near k:word) -> error:word
+  let flip:word
+  flip = jls_regular_flip(count, bias, near, k)?
+  sext(error, raw, 32)
+  odd = error & 1
+  if odd != 0
+    error +%= 1
+    sar(error, error, 1, 64)
+    error = 0 -% error
+    goto mapping
+  sar(error, error, 1, 32)
+  mapping:
+  guard flip == 0 else reverse
+  return
+  reverse:
+  error +%= 1
+  error = 0 -% error
 
-proc jls_regular_encode in residual:word range:word count:word bias:word near:word k:word error?:word code?:word ok = error code err =
-surface frame {
-  let folded:word, middle:word, magnitude:word, flip:word;
-  guard 0 < range;
-  guard range <= 65536;
-  sext(folded, residual, 32);
-  if !(folded < 0x8000000000000000) {
-    folded = folded +% range;
-  }
-  guard folded < range;
-  invoke jls_regular_flip(count, bias, near, k, flip) ?;
-  middle = range +% 1;
-  middle = middle >> 1;
-  if folded < middle {
-    error = folded;
-    shl(code, folded, 1);
-    code = code +% flip;
-    return ok;
-  }
-  magnitude = range -% folded;
-  error = folded -% range;
-  shl(code, magnitude, 1);
-  code = code -% 1;
-  code = code -% flip;
-  return ok;
-}
-end
+fn jls_regular_encode(residual range count bias near k:word) -> error code:word
+  let flip:word
+  guard 0 < range
+  guard range <= 65536
+  sext(folded, residual, 32)
+  if folded >= 0x8000000000000000
+    folded +%= range
+  guard folded < range
+  flip = jls_regular_flip(count, bias, near, k)?
+  middle = range +% 1 >> 1
+  if folded < middle
+    error = folded
+    code = folded <<% 1
+    code +%= flip
+    return
+  magnitude = range -% folded
+  error = folded -% range
+  code = magnitude <<% 1
+  code = code -% 1 -% flip
 
