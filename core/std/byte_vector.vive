@@ -6,12 +6,10 @@ import owned_vector.vive
 private record ByteVector data:buffer<u8> capacity:word
 
 private proc rounded_capacity in val requested:word bytes?:word ok = bytes err =
-  le requested 9223372036854775807 else refused
-  add bytes requested 7
-  and bytes bytes 0xfffffffffffffff8
-  return ok
-refused:
-  return err
+surface {
+  if requested > 0x7fffffffffffffff { return; }
+  return (requested + 7) & 0xfffffffffffffff8;
+}
 end
 
 proc byte_vector_with_capacity in val capacity:word vec?:ByteVector ok = vec err =

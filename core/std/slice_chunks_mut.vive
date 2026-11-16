@@ -222,11 +222,9 @@ private proc visit_suffix<P,T> in prefix:mutslice<T> selected:mutslice<T> state:
 end
 
 private proc last_chunk_start in val length:word val width:word start?:word ok = start err =
-  le width length else too_short
-  sub start length width
-  return ok
-too_short:
-  return err
+surface {
+  return length - width;
+}
 end
 
 proc slice_first_chunk_mut<P,T> in child:mutslice<T> val width:word state:P ok = err =

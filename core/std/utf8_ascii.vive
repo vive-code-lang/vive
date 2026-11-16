@@ -16,17 +16,11 @@ end
 # Setting bit 5 folds only ASCII capitals. Each addition stays within its own
 # octet. The high bit changes between the two sums exactly for A through Z.
 private proc fold_ascii_word in val raw:word folded?:word ok = folded err -
-  locals seven:word first:word stop:word uppercase:word ascii_lanes:word
-  and seven raw 0x7f7f7f7f7f7f7f7f
-  add first seven 0x3f3f3f3f3f3f3f3f
-  add stop seven 0x2525252525252525
-  xor uppercase first stop
-  and uppercase uppercase 0x8080808080808080
-  xor ascii_lanes raw 0xffffffffffffffff
-  and uppercase uppercase ascii_lanes
-  shr uppercase uppercase 2
-  or folded raw uppercase
-  return ok
+surface {
+  seven := raw & 0x7f7f7f7f7f7f7f7f;
+  flags := ((seven + 0x3f3f3f3f3f3f3f3f) ^ (seven + 0x2525252525252525)) & 0x8080808080808080;
+  return raw | ((flags & (raw ^ 0xffffffffffffffff)) >> 2);
+}
 end
 
 private proc equal_ascii_bytes in left:slice<u8> right:slice<u8> equal?:word ok = equal err =

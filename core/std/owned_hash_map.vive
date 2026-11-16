@@ -11,10 +11,9 @@ private record MapVacant<K,V> map:HashMap<K,V> pos:word hash:word key:K
 # Open addressing reserves a quarter of each power-of-two backing for empty
 # probes. Reservation, shrink and insertion all use the same usable count.
 private proc hm_live_capacity in room:word ok = err =
-  locals empty:word
-  shr empty room 2
-  sub room room empty
-  return ok
+surface -> room {
+  return room -% (room >> 2);
+}
 end
 
 # Choose the smallest power-of-two backing at or above cap that fits need.

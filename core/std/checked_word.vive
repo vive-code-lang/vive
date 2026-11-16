@@ -1,12 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 # Shift an unsigned word exactly. Refusal leaves the result vacant.
 proc word_shift_left_exact in val data:word val count:word result?:word ok = result err =
-  locals limit:word
-  lt count 64 else refuse
-  shr limit 0xffffffffffffffff count
-  le data limit else refuse
-  shl result data count
-  return ok
-refuse:
-  return err
+surface {
+  return data << count;
+}
 end

@@ -29,18 +29,11 @@ proc utf8_borrow_is_empty in data:bytes view:BorrowedStr@data empty?:word ok = e
 end
 
 private proc borrow_boundary in data:bytes first:word stop:word pos:word result?:word ok = result err =
-  locals byte:word
-  eq pos first -> edge upper
-upper:
-  eq pos stop -> edge inside
-inside:
-  bytes.load byte data pos ?
-  and byte byte 192
-  select.eq result byte 128 0 1
-  return ok
-edge:
-  set result 1
-  return ok
+surface {
+  if pos == first || pos == stop { return 1; }
+  if (Word(data[pos]) & 192) == 128 { return 0; }
+  return 1;
+}
 end
 
 proc utf8_borrow_is_char_boundary in data:bytes view:BorrowedStr@data index:word result?:word ok = result err =

@@ -4,17 +4,15 @@ proc word_identity in element:word ok = err =
 end
 
 proc read_le16 in src:bytes offset:word value?:word ok = value err =
-  bytes.read value src offset u16le else failed
-  return ok
-failed:
-  return err
+surface {
+  return Word(src.u16le[offset]);
+}
 end
 
 proc read_le32 in src:bytes offset:word value?:word ok = value err =
-  bytes.read value src offset u32le else failed
-  return ok
-failed:
-  return err
+surface {
+  return Word(src.u32le[offset]);
+}
 end
 
 proc write_le16 in dst:mutbytes offset:word value:word ok = err =
@@ -33,21 +31,19 @@ end
 
 # A zero order selects little endian and a nonzero order selects big endian.
 proc read_u16_order in src:bytes offset:word big:word value?:word ok = value err =
-  eq big 0 -> little network
-little: bytes.read value src offset u16le ?
-  return ok
-network: bytes.read value src offset u16be ?
-  return ok
+surface {
+  if big == 0 { return Word(src.u16le[offset]); }
+  return Word(src.u16be[offset]);
+}
 end
 
 # Read or write one 32-bit word at a byte offset. A zero order selects
 # little endian and a nonzero order selects big endian.
 proc read_u32_order in src:bytes offset:word big:word value?:word ok = value err =
-  eq big 0 -> little network
-little: bytes.read value src offset u32le ?
-  return ok
-network: bytes.read value src offset u32be ?
-  return ok
+surface {
+  if big == 0 { return Word(src.u32le[offset]); }
+  return Word(src.u32be[offset]);
+}
 end
 
 proc write_u32_order in dst:mutbytes offset:word big:word value:word ok = err =

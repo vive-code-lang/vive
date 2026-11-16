@@ -15,16 +15,10 @@ end
 # Geometric growth from an empty allocation starts at four. A doubled
 # capacity outside the word range lets bulk requests try their exact total.
 private proc vector_growth in cap:word next?:word ok = next err =
-  eq cap 0 -> first double
-first:
-  set next 4
-  return ok
-double:
-  le cap 9223372036854775807 else refused
-  add next cap cap
-  return ok
-refused:
-  return err
+surface {
+  if cap == 0 { return 4; }
+  return cap + cap;
+}
 end
 
 private proc vector_room<T> in vec:Vector<T> ok = err =
