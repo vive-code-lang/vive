@@ -601,7 +601,7 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "Owning-return/edit checkpoint70ff is published; clean peer intake546ccd includes production frame lift and D216/C228. Offline transaction counter3c71 passes normal/optimized/missing-body controls; actual agent/Core cost gate remains open.",
+    "status": "Published1b7 counter/proposal checkpoint. Logical-exit packetdf870 and positive baselinea406 pass8commands/221Reference/442native over79histories; proposed syntax unrun and eight fault witnesses pending.",
     "current_Core": {
       "source_revision": "7d47d780e",
       "reviewed_boundary": "7d47d780e",
@@ -660,7 +660,8 @@
       "consuming_variant": "surface/tests/resources/buffered-writer/uncertainty/QUALIFIED.json",
       "Lean_cutover_intake": "docs/research/results/lean-surface-intake-20261116.json",
       "private_owning_modules": "surface/tests/modules/private-owning-variants/QUALIFIED.json",
-      "public_owning_contracts": "surface/tests/modules/public-owning-contracts/QUALIFIED.json"
+      "public_owning_contracts": "surface/tests/modules/public-owning-contracts/QUALIFIED.json",
+      "logical_exit_baseline": "surface/tests/logical-signatures/QUALIFIED.json"
     },
     "imported_effect_correction": {
       "implementation": "34358e6d3",
@@ -675,7 +676,7 @@
     },
     "next": {
       "task": "Freeze independent logical-exit caller cases; coordinate compact logical-signature implementation and actual authoring cost capture.",
-      "status": "Merged proposal9146 via99978; independent packet in preparation with LogicalExitCases. Counter/control and retained evidence are complete; no compiler edit claim yet.",
+      "status": "Jeff owns logical signatures/calls/failure/ownership compiler work. Root owns independent logical exit cases and focused baseline/fault receipts; positive baseline passes, fault receiver in preparation.",
       "design": "surface/design/token-syntax/README.md",
       "constraints": "Preserve exact custody/refinements, duplicated requests and failures, all unknown costs, original peer evidence and fair Core comparison. Minimum2x remains open."
     },
@@ -707,7 +708,7 @@
         "fable-resumed-review-20261116",
         "private-owning-modules-linux-20261116"
       ],
-      "pending": null,
+      "pending": "logical-exit-baseline-linux-20261116",
       "catalog_groups": 272,
       "public_owning_contracts": "docs/research/results/public-owning-contracts-linux-20261116.json",
       "factored_writer": "docs/research/results/factored-writer-linux-20261116.json",
@@ -737,7 +738,8 @@
       "private_module_allocated_bytes_recovered": 270336,
       "public_contract_allocated_bytes_recovered": 462848,
       "factored_writer_allocated_bytes_recovered": 897024,
-      "normal_helper_edit_allocated_bytes_recovered": 147456
+      "normal_helper_edit_allocated_bytes_recovered": 147456,
+      "logical_exit_baseline_allocated_bytes_recovered": 32768
     },
     "peer_controls": {
       "mixed_width_native": "surface/tests/concurrency/result-workers/STATUS.md#mixed-width-workers",

@@ -35,6 +35,22 @@ Core editing remain separate open work; no whole-agent ratio or format default
 follows from the selected proxy. No local compiler/native rebuild was
 run for this read-only counter after the peer lift. No qualification hold.
 
+## Logical-exit acceptance checkpoint
+
+Jeff claims logical signature/call/failure/ownership implementation on Discord
+`1572016075921555649`; Root leaves those compiler paths clear. The independent
+[packet](surface/tests/logical-signatures/CONTRACT.md) is frozen at `df870d45c`.
+Positive baseline `a40606c38` passes eight commands, 221 Reference and 442 native
+O0/O2 observations over 79 histories. Source proposals remain unimplemented in
+this gate. Read [qualification](surface/tests/logical-signatures/QUALIFIED.json).
+
+LogicalRuntime prepares only `faults.py` as a /tmp patch for eight frozen
+witnesses. No fault runs yet. Retention helper prepares completed positive
+receipts, waits for the fault phase before upload/metadata. Root owns remaining
+files/index/HEAD; no active hold. Keep original imported bytes/oracles fixed,
+full words uncompressed, exact byte arrays and ordinary error payloads distinct.
+Two shared libraries were retired (32 KiB); active Core tools/cache stay retained.
+
 ## Delivered and integrated
 
 S-MODULE-014 at `3acda360b` admits a direct returned checked stored owning outcome

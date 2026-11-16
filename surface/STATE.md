@@ -74,6 +74,17 @@ Next capture actual task framing/setup and retain failures/repairs, while
 qualifying comparable Core editing. These selected normalized receipts do not
 establish complete agent costs or the minimum 2× gate.
 
+## Logical-exit acceptance baseline
+
+The [frozen packet](tests/logical-signatures/CONTRACT.md) and
+[positive qualification](tests/logical-signatures/QUALIFIED.json) now pass at
+`a40606c38`: 16 cursor and 63 byte histories produce 221 Reference and 442
+native O0/O2 accessor observations. Exact unsigned words, partial error outputs,
+readonly byte backing and output guards match. Imported Core controls and new
+callers are qualified; proposed logical syntax is not. The eight frozen fault
+witnesses are the next focused gate, alongside Jeff's compiler implementation.
+No new compiler build, numeric default, native theorem or token win follows.
+
 ## Frontend qualification
 
 Build `surfaceCompiler` with the toolchain in `core/lean-toolchain`. Standalone modules, package definitions and Surface bodies in Core frames use the shared Lean expression parser, elaborator and procedure lowerer. The [build guide](BUILDING.md#choose-the-entry-point) identifies which entry supplies each signature. The documented `sum_to(20)` example returned 210 in Core Reference and as a compiled executable on M5.

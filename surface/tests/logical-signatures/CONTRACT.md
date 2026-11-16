@@ -102,3 +102,19 @@ oracle. A malformed mutant is a compiler refusal, not observed oracle detection.
 
 No native grant, foreign/OS adapter, new ownership rule, memory layout, ABI,
 performance, token gain, complete agent cost or database-parity claim follows.
+
+## Positive Core baseline checkpoint
+
+The imported controls and authored callers now pass at `a40606c38`: eight
+commands exit 0, yielding 221 Reference and 442 native observations over the
+79 histories. Both O0 and O2 pass. All 378 native byte observations retain the
+readonly backing/canaries; all 442 output guards remain unchanged. Cursor words
+cross by value and make no input-region preservation claim. Five actual C
+prototypes were checked before ctypes setup. Two owned shared libraries were
+retired, recovering 32 KiB of allocated storage.
+
+[Current qualification](QUALIFIED.json) separates this positive baseline from
+proposed-syntax elaboration and the eight still-pending fault witnesses. The
+original import/case statuses record the pre-run freeze. Prebuilt tools declare
+source `7d47d780e`; there is no fresh SDK/build or native-refinement claim.
+Existing Core words are a control, not a chosen default numeric type for Vive.
