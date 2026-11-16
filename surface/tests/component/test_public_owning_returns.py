@@ -48,7 +48,8 @@ class PublicOwningReturns(unittest.TestCase):
         with self.assertRaises(Diagnostic) as caught:
             with self.checked(text):
                 pass
-        self.assertEqual((caught.exception.code, caught.exception.message), sources.CURRENT_REFUSAL)
+        self.assertEqual((caught.exception.code, caught.exception.message),
+                         ('S_UNSUPPORTED', 'an explicit return contract is required'))
 
     def test_incoming_sum_and_forwarding_stay_excluded(self):
         for name, helper in sources.EXCLUDED.items():

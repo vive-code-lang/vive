@@ -76,7 +76,8 @@ The later Cleaned/CloseErr7 holdout remains scripted score-only, scalar2125824.
 
 Current component tests preserve the accepted original boundary and the first
 authored-return refusal, including inferred-result and excluded input/alias
-neighbors. Future accepted/refused recipes and transfer expectations are frozen
+neighbors. The inferred result currently stops earlier with “an explicit return
+contract is required”; it does not reach the explicit authored-return guard. Future accepted/refused recipes and transfer expectations are frozen
 data, not skipped or purportedly passing admission/runtime tests. Invalid
 recipes forecast their eventual semantic diagnostic; the current outer refusal
 can mask those deeper checks. No priority among unrelated errors is promised.
