@@ -32,9 +32,46 @@ def native(library, symbol, cases):
         assert fn(data,len(data),index,ctypes.byref(result)) and result.value == expected, (data,index,result.value)
 
 
+def framed_calls(tmp):
+    """Cross a real file import on both exits, including caller-visible retained words."""
+    source = tmp/'ops.vive'
+    source.write_text('module math; domain Digit=0..9; '
+                      'pub identity(x:Digit)->Digit { return x; } '
+                      'pub checked(x:Digit)->Digit { return identity(x); }')
+    (tmp/'words.vive').write_text('''import ops.vive
+proc mix in x:word mask:word ok = err =
+surface -> x {
+  if mask == 0 { return; }
+  return (x +% 1) & mask;
+}
+end
+proc from_core in n:word mask:word result?:word ok = result err =
+  locals digit:word
+  call mix n mask -> used refused
+used:
+  call checked n result ?
+  return ok
+refused:
+  set result n
+  return ok
+end
+''')
+    bin = ROOT/'core/.lake/build/bin/vive'
+    def run(x, mask):
+        result = subprocess.check_output([bin,'run',tmp/'words.vive','from_core',str(x),str(mask)],text=True)
+        return json.loads(result)
+    assert run((1<<64)-1, 7) == {'status':'ok','result':0}
+    assert run(22, 0) == {'status':'ok','result':22}
+    assert run(18, 255) == {'status':'err','result':None}
+    source.write_text('module math; domain Digit=0..9; pub f(x:Digit)->Digit { return x +% 1; }')
+    bad=subprocess.run([bin,'check',source],text=True,capture_output=True)
+    assert bad.returncode and 'requires an unsigned full-word domain' in bad.stderr, bad
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix='vive-mixed-check-') as td:
         tmp=Path(td)
+        framed_calls(tmp)
         p=tmp/'lib'
         shutil.copytree(FIXTURE,p)
         cache=tmp/'cache'

@@ -147,6 +147,8 @@ class Emitter:
         return source, borrowed
 
     def expression(self, node, env):
+        if node.kind == 'binary' and node.constant is not None:
+            return str(int(node.constant) & MAX_WORD)
         if node.kind in ('word_load', 'word_length', 'byte_load', 'byte_length'):
             from .view_values import emit
             return emit(self, node, env)
@@ -270,7 +272,7 @@ class Emitter:
                 self.mark(done)
             else:
                 right = self.expression(node.children[1], env)
-                from .signed_numeric import signed, arithmetic, bias, product, division
+                from .signed_numeric import signed, arithmetic, product, division
                 signed_operands = signed(self.checked, node.children[0].type.root().name)
                 if op in ('+%', '-%', '*%'):
                     instruction = {'+%':'add', '-%':'sub', '*%':'mul'}[op]
@@ -338,16 +340,9 @@ class Emitter:
                         self.emit(f'eq {high} 0 else {self.trap}', token)
                     self.guard(result, node.type.root().name, token)
                 else:
-                    yes, no, done = self.label(), self.label(), self.label()
-                    inst = {'==': 'eq', '!=': 'eq', '<': 'lt', '<=': 'le', '>': 'lt', '>=': 'le'}[op]
-                    if signed_operands and op not in ('==', '!='):
-                        left, right = bias(self, left, token), bias(self, right, token)
-                    if op in ('>', '>='):
-                        left, right = right, left
-                    self.emit(f'{inst} {left} {right} -> {yes} {no}', token)
-                    self.mark(yes); self.emit(f'set {result} {0 if op == "!=" else 1}'); self.emit(f'jump {done}')
-                    self.mark(no); self.emit(f'set {result} {1 if op == "!=" else 0}'); self.emit(f'jump {done}')
-                    self.mark(done)
+                    inst, left, right, inverted = self.comparison(node, left, right)
+                    choices = '0 1' if inverted else '1 0'
+                    self.emit(f'select.{inst} {result} {left} {right} {choices}', token)
         return result
 
     def taken_owner(self, fn, arguments):
@@ -765,18 +760,35 @@ class Emitter:
                 self.mark(following)
         return labels, done, {name: values[1:] for name, _ in variants}
 
+    def comparison(self, node, left, right):
+        from .signed_numeric import bias, signed
+        op = node.value
+        if op not in ('==','!=') and signed(self.checked, node.children[0].type.root().name):
+            left, right = bias(self, left, node.token), bias(self, right, node.token)
+        if op in ('>','>='):
+            left, right = right, left
+        inst = {'==':'eq','!=':'eq','<':'lt','>':'lt','<=':'le','>=':'le'}[op]
+        return inst, left, right, op == '!='
+
     def condition(self, node, env, yes, no):
+        if node.kind == 'binary' and node.value in ('&&','||'):
+            second = self.label()
+            self.condition(node.children[0], env, second if node.value=='&&' else yes,
+                           no if node.value=='&&' else second)
+            self.mark(second)
+            self.condition(node.children[1], env, yes, no)
+            return
+        if node.kind == 'not':
+            self.condition(node.children[0], env, no, yes)
+            return
         if node.kind == 'binary' and node.value in ('==', '!=', '<', '<=', '>', '>='):
             # Keep operand evaluation and every check on the ordinary value
             # path. Only the intermediate Boolean and its join disappear.
             left = self.expression(node.children[0], env)
             right = self.expression(node.children[1], env)
-            op = node.value
-            if op in ('>', '>='):
-                left, right = right, left
-            if op == '!=':
+            instruction, left, right, inverted = self.comparison(node, left, right)
+            if inverted:
                 yes, no = no, yes
-            instruction = {'==':'eq', '!=':'eq', '<':'lt', '<=':'le', '>':'lt', '>=':'le'}[op]
             self.emit(f'{instruction} {left} {right} -> {yes} {no}', node.token)
         else:
             value = self.expression(node, env)
