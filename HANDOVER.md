@@ -27,9 +27,16 @@ system Python) stays separate.57 affected methods/mode pass before integration.
 
 Merge `7d47d780e` preserves Jeff's five physical-frame/independent-view commits
 through `5829dba0b` and both independently authored draft214/contract226 additions.
-Combined draft215/contract227 review records this integration. Post-merge build,
-focused tests and conformance are pending; do not attribute6c68 full to the merge.
-The normal helper-edit receiver is prepared but execution remains pending.
+Combined draft215/contract227 review records this integration. Post-merge developer build passes. At9055,59methods per Python mode and
+the physical-frame Reference/native/package fixture pass. Paired conformance
+passes247positive/rejection fixtures,23oracleinputs,58native storage programs
+and four Rust-host inputs. Do not attribute6c68 full to the merge.
+
+Normal helper inspect/apply gate9055 passes37expected commands (33zero,
+two missinggrant1,two stale2), two stale byte-preservation controls and eight
+nativeO2 observations across both call modes. The intentional Tiny(gate)→Tiny(0)
+edit preserves API/settlement but changes the authored guard policy. Six owned
+outputs were retired147456allocated bytes. No whole-agent/parity gain follows.
 
 ## Existing package findings and next work
 
@@ -42,9 +49,9 @@ private-Release/download/restore/saved-reader verified and committed53509a084.
 Imported rebinding probes stop at unsupported provider types before intended
 authority checking; no bypass or authority qualification is claimed.
 
-Root: finish merged build/affected tests/spec conformance; run normal helper
-inspect/apply/stale-edit gate; checkpoint and publish focused commits. Retention
-helper finalizes completed direct-return/group269 receipts. Coordinate on Discord
+Root: checkpoint and publish the passed integration and normal helper-edit
+gates. Direct-return evidence group269 is committed350e28ed4; retention helper
+finalizes the separate integration/edit group270. Coordinate on Discord
 before overlapping work, fetch before landing, preserve peer history and inspect
 all outgoing Conventional Commit subjects. No forcepush or topic branches.
 

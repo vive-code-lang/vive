@@ -127,8 +127,9 @@ This reuses existing checked carriers and lowering. Incoming owning sums,
 constructors, inferred/forwarded results and native owning entries remain open.
 
 Integrate physical frames/independent view roots without conflating their
-physical place contract with value-oriented nominal policy. First qualify the
-normal inspect/apply/stale-edit transaction for the delivered helper. Then
+physical place contract with value-oriented nominal policy. The
+normal helper inspect/apply/stale-edit transaction now passes37expected statuses
+and eight nativeO2 observations at9055, alongside merged frame/view gates. Next
 measure complete reuse/edit tasks against equally factored Core, including
 provider, queries, teaching, failures and repairs. Use the observed remaining
 cost to select bounded expression/propagation or compact-context experiments;

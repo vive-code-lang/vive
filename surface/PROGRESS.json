@@ -601,11 +601,11 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "S-MODULE-014 implemented3ac; standalone6c68 passes246expected commands/40Reference/80native; full2813 actual0. Peer frame/view integration7d47 awaits post-merge qualification.",
+    "status": "S-MODULE-0143ac standalone6c68 full2813 pass; physicalframe/view merge7d47 build0,9055 affected59/mode+framefixture+pairedconformance pass; normalhelper edit37expected/8native pass.",
     "current_Core": {
       "source_revision": "7d47d780e",
       "reviewed_boundary": "7d47d780e",
-      "build": "Post-merge developer build running; do not claim a pass until actual exit is inspected.",
+      "build": "Post-merge developer build actual0;59affected methods normal/-O,frameReference/native/package and pairedconformance actual0 at9055.",
       "limits": "Direct stored owning returns and physical frames remain distinct; no new Core ABI, grants or native theorem."
     },
     "constraints": [
@@ -675,7 +675,7 @@
     },
     "next": {
       "task": "Qualify ordinary owning-helper body edits, then complete provider-bound reuse/edit cost comparisons.",
-      "status": "Peer frame/view integration build and affected checks pending. No qualification hold.",
+      "status": "Implementation/integration/edit gates pass. Retention270pending before publication; no active qualification hold.",
       "design": "surface/tests/modules/public-owning-returns/CONTRACT.md",
       "constraints": "Preserve exact nominal authority, selected-owner cleanup, explicit refinements/settlement and equally factored Core controls. Minimum2x remains open."
     },
@@ -707,11 +707,12 @@
         "fable-resumed-review-20261116",
         "private-owning-modules-linux-20261116"
       ],
-      "pending": "owning-returns-linux-20261116",
-      "catalog_groups": 268,
+      "pending": "owning-return-edits-linux-20261116",
+      "catalog_groups": 269,
       "public_owning_contracts": "docs/research/results/public-owning-contracts-linux-20261116.json",
       "factored_writer": "docs/research/results/factored-writer-linux-20261116.json",
-      "package_owning_reuse": "docs/research/results/package-owning-reuse-linux-20261116.json"
+      "package_owning_reuse": "docs/research/results/package-owning-reuse-linux-20261116.json",
+      "owning_returns": "docs/research/results/owning-returns-linux-20261116.json"
     },
     "atlas": {
       "port": 8791,
@@ -733,7 +734,8 @@
       "private_module_ELF_outputs_retired": 10,
       "private_module_allocated_bytes_recovered": 270336,
       "public_contract_allocated_bytes_recovered": 462848,
-      "factored_writer_allocated_bytes_recovered": 897024
+      "factored_writer_allocated_bytes_recovered": 897024,
+      "normal_helper_edit_allocated_bytes_recovered": 147456
     },
     "peer_controls": {
       "mixed_width_native": "surface/tests/concurrency/result-workers/STATUS.md#mixed-width-workers",
@@ -947,6 +949,19 @@
         1152
       ],
       "status": "Behavior passes; authored text near parity after comment sensitivity, minimum2x not met; static/edit/complete task parity open."
+    },
+    "normal_owning_helper_edit": {
+      "revision": "9055fec62a399b87f85255e3be882c88f84dbd2f",
+      "commands": 37,
+      "expected_exits": {
+        "0": 33,
+        "1": 2,
+        "2": 2
+      },
+      "native_O2": 8,
+      "stale_refusals": 2,
+      "actual_exit": 0,
+      "scope": "Intentional Tiny(gate)->Tiny(0) body policy change, exact API and selected cleanup; no guard parity or full task gain."
     }
   },
   "history": {

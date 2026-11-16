@@ -98,6 +98,9 @@ Receiver `6c68bd4e3` passes246 expected statuses (244zero/two missing-grant1),
 The six histories and two cleanup controls are informed reuse; timing contexts
 are recorded separately. CloseErr7 is
 scripted score-only. The normal full at the same revision passes2,813 tests;
-post-integration and ordinary helper-edit gates remain separately qualified.
+post-integration and ordinary helper-edit gates are qualified separately at9055.
+The latter passes37expected statuses,2stale refusals and8nativeO2 observations.
+Tiny(gate)→Tiny(0) intentionally changes guard behavior with exactAPI unchanged;
+selected Code64 and consumed-refusal cleanup remain checked.
 
 Retained direct-return receipts: [qualification and restoration](../../../../docs/research/results/owning-returns-linux-20261116.json).

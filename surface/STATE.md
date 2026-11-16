@@ -13,26 +13,28 @@ are required. Private/public helpers retain existing custody and finalizers.
 Incoming owning sums, inferred/alias/constructor returns and native owning
 entries remain excluded. [Contract](tests/modules/public-owning-returns/CONTRACT.md)
 
-Standalone receiver `6c68bd4e3` passes246 expected commands (244exit0 and two
-missing-grant exit1),40 Reference/80 native observations in both call modes.
+Standalone receiver `6c68bd4e3` passes 246 expected commands (244 exit 0 and two
+missing-grant exit 1), with 40 Reference and 80 native observations in both call modes.
 The native marker distinguishes caller-argument trap before helper entry (0)
 from helper-body trap after entry (1). Selected Code64 cleanup and consumed
 refusal remain distinct. Six retained writer histories and two cleanup controls
-are informed reuse; CloseErr7 remains earlier scripted score-only evidence and was not rerun here. No new Core ABI,
-grant, native theorem, size/performance or whole-agent claim follows.
+are informed reuse. CloseErr7 is earlier scripted score-only evidence and was
+not rerun here. No new Core ABI, grant, native theorem, size/performance or
+whole-agent claim follows.
 
-The full normal suite at `6c68bd4e3` passes **2,813 tests in819.794 seconds**,
-actual/supervisor0 and stableHEAD (supervised827.848seconds). This uses the true
+The full normal suite at `6c68bd4e3` passes **2,813 tests in 819.794 seconds**,
+test/supervisor exit 0 and stable HEAD (supervised 827.848 seconds). This uses the true
 venv interpreter. The earlier failed `f8c9c8083`/2,805 missing-tiktoken run is
-retained separately and has not been relabeled.57 affected methods per Python
+retained separately and has not been relabeled. 57 affected methods per Python
 mode also pass before integration.
 
 Integration `7d47d780e` preserves Jeff's five frame/view commits through
 `5829dba0b` and both independently authored draft214/contract226 rule additions.
 The combined references advance to draft215/contract227. Physical frames and
-value-oriented owning helpers retain distinct admission profiles. Post-merge
-build, affected tests and conformance are pending; the preceding full is not
-attributed to the integration. Root owns staging and publication.
+value-oriented owning helpers retain distinct admission profiles. The merged
+build and affected gates pass at `9055fec62`: 59 methods per Python mode,
+the physical-frame Reference/native/package fixture and paired conformance all
+exit 0. The preceding full remains pre-integration. Root owns publication.
 
 Existing-package reuse now passes external Reference execution, same-interface
 cache invalidation and native file/event/grant controls. See the
@@ -41,11 +43,14 @@ cache invalidation and native file/event/grant controls. See the
 No new binding DSL was needed. Imported rebindings still stop before the
 intended authority path and are not authority qualification.
 
-Next qualify the normal helper-body edit transaction, then compare complete
-provider/reuse/edit tasks against equally factored Core before further syntax.
+Normal helper editing at `9055fec62` passes 37 expected commands, two stale
+byte-preservation controls and eight native O2 observations across both modes.
+Its `Tiny(gate)` → `Tiny(0)` change intentionally alters the guard, preserving
+the exact API and settlement. Next compare complete provider/reuse/edit tasks
+against equally factored Core before further syntax.
 The [matched writer cost](authoring/public-owning-contracts/FINDINGS.md) remains
-Source1144/1147 versus Core1259/1271; the comment-line removal view is nearly
-equal. Minimum2x complete-task gain remains open. The completed Fable review
+Source 1,144/1,147 versus Core 1,259/1,271; the comment-line removal view is nearly
+equal. Minimum 2× complete-task gain remains open. The completed Fable review
 has no pending quota retry. Broader resources/concurrency, native refinement and
 database parity remain open. Preserve SSH alongside all resource profiles.
 
