@@ -4,6 +4,8 @@
 
 The inventory covered 4,311 procedure declarations in 687 production source files. It excluded frozen examples, benchmarks, conformance inputs, retained historical material and independent correctness oracles. Of 188 authored candidates that reached native comparison, 113 passed. The remaining production code includes multi-output state machines, ownership and loan transfers, generic implementations, native-provider calls, and mutable or multiple-view procedures. The study does not establish that every unconverted procedure is inexpressible in Surface.
 
+Of the 4,123 unscreened declarations, 1,895 use generic, nominal, inferred or other typed frames. Among the remaining physical scalar/view frames, 761 have no fresh result, 590 have multiple fresh outputs, 430 combine one output with writable or multiple views, 310 contain calls, and 137 have one output without calls. These are disjoint source-shape counts. The last 137 are the smallest group to examine individually in a further lift. The 430 writable or multi-view procedures are a larger opportunity for the frontend's borrow and effect model.
+
 ## Native runtime
 
 The M5 Max used Apple Clang 21.0.0. The Xeon Platinum 8573C used Clang 18.1.3. Both arms on each CPU used the same compiler, C ABI, optimization flags, native driver and input tapes. The 113 landed entries each agreed with the historical Core on their selected results and observable caller state. Each CPU replayed 188,404 inputs in the differential screen. The observation path separately consumed retained scalar arguments on both success and refusal.
@@ -72,4 +74,4 @@ The present aggregate misses the 2× source target. The largest removable costs 
 
 The [study guide](../../studies/core/surface_lift/README.md) gives the build and measurement commands. The immutable asset includes candidate patches, per-procedure input counts, raw paired trials, caller attribution, token counts, build-cache observations and both scaling sweeps. Restore it with `python3 scripts/artifacts.py restore surface-lift-20261116 --from release`. [Download the evidence](https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/surface-production-lift-20261116.tar.gz).
 
-The mixed-file and mixed-package integration check, stdlib collection suite, QOI native binding check, and paired specification check each exited 0. The independent Surface suite ran 2,860 tests with 38 skips before integrating the concurrent owner-call change.
+The mixed-file and mixed-package integration check, stdlib collection suite, QOI native binding check, and paired specification check each exited 0. After integrating the concurrent owner-call change, the combined Surface suite ran 2,876 tests with 38 skips and exited 0. A preceding full run exposed a missing argument on the module import adapter. Forwarding the consumed-owner inputs fixed the 82 affected test errors.

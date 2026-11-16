@@ -3,6 +3,7 @@ import argparse
 import collections
 import json
 import math
+import re
 import statistics
 import sys
 from pathlib import Path
@@ -55,6 +56,35 @@ def production_paths():
     paths = git('ls-files','core/std/*.vive','ports/ffmpeg/**/*.vive','ports/ffmpeg/*.vive','ports/defradb/**/*.vive','ports/defradb/*.vive').splitlines()
     ignored = {'test','tests','fixtures','results','bench','upstream','authoring'}
     return [p for p in paths if not set(Path(p).parts)&ignored]
+
+
+def inventory(decisions):
+    screened={key(r):r['accepted'] for r in decisions}
+    counts=collections.Counter()
+    paths=production_paths()
+    blocks=re.compile(r'^(?:(?:private|policy) )?proc (\S+)([^\n]*)\n(.*?)^end[ \t]*$',re.M|re.S)
+    for path in paths:
+        for name,header,body in blocks.findall((ROOT/path).read_text()):
+            frame=header.partition(' in ')[2].partition(' ok ')[0]
+            slots=[s for s in frame.split() if s!='val']
+            kinds=[s.partition(':')[2] for s in slots]
+            outputs=sum(s.partition(':')[0].endswith('?') for s in slots)
+            if (path,name) in screened:
+                family='lifted' if screened[path,name] else 'qualified candidate retained in Core'
+            elif not frame or any(t not in ('word','bytes','mutbytes','span') for t in kinds):
+                family='typed, generic or non-simple frame'
+            elif outputs>1:
+                family='multiple fresh outputs'
+            elif outputs==0:
+                family='no fresh result'
+            elif 'mutbytes' in kinds or sum(t in ('bytes','span') for t in kinds)>1:
+                family='one output with mutable or multiple views'
+            elif re.search(r'\bcall\s',body):
+                family='one output with calls'
+            else:
+                family='one output without calls'
+            counts[family]+=1
+    return dict(files=len(paths),procedures=sum(counts.values()),families=counts)
 
 
 def tokens(base, counts):
@@ -133,9 +163,7 @@ def main():
     data=dict(base=git('rev-parse',a.base).strip(),revision=git('rev-parse','HEAD').strip(),cases=rows)
     if a.tokens:
         data['tokens']=tokens(a.base,rows)
-        files=production_paths()
-        data['inventory']=dict(files=len(files),procedures=sum(
-            sum(1 for line in (ROOT/path).read_text().splitlines() if line.startswith(('proc ','private proc ','policy proc '))) for path in files))
+        data['inventory']=inventory(rows)
     a.output.write_text(json.dumps(data,indent=2)+'\n')
     print(f'{sum(r["accepted"] for r in rows)}/{len(rows)} accepted, {sum(r["accepted"] and r["identical"] for r in rows)} byte-identical on every host')
 
