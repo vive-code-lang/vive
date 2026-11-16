@@ -200,19 +200,12 @@ end
 
 # trun data_offset is signed relative to a nonnegative file position.
 proc mov_data_offset in base:word delta:word result?:word ok = result err =
-  locals n:word
-  le base 0x7fffffffffffffff ?
-  lt delta 0x8000000000000000 -> forward back
-back:
-  sub n 0 delta
-  le n base ?
-  sub result base n
-  return ok
-forward:
-  sub n 0x7fffffffffffffff base
-  le delta n ?
-  add result base delta
-  return ok
+surface {
+  if base > 0x7fffffffffffffff { return; }
+  if delta >= 0x8000000000000000 { return base - (0 -% delta); }
+  if delta > 0x7fffffffffffffff - base { return; }
+  return base +% delta;
+}
 end
 
 # The next sample inherits these clocks and the position immediately after the

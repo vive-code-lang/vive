@@ -46,17 +46,13 @@ end
 # FFmpeg compares independently rounded microsecond times, including a
 # start granule of -1 after an entirely unfinished page.
 proc ogg_sample_time in samples:word rate:word out?:word ok = out err =
-  locals q:word r:word half:word scaled:word us:word
-  le rate 0xfffff ?
-  divmod q r samples rate ?
-  le q 9223372036853 ?
-  mul us q 1000000
-  mul scaled r 1000000
-  shr half rate 1
-  add scaled scaled half
-  divmod q r scaled rate ?
-  add out us q
-  return ok
+surface {
+  if rate > 0xfffff { return; }
+  seconds := samples / rate;
+  if seconds > 9223372036853 { return; }
+  remaining := samples % rate;
+  return seconds * 1000000 + (remaining * 1000000 + (rate >> 1)) / rate;
+}
 end
 
 private proc ogg_page_due in start:word end:word rate:word span:word due?:word ok = due err =

@@ -365,17 +365,9 @@ advance: sub available 0xffffffffffffffff pts
 end
 
 proc apng_frame_bytes in width:word height:word bits:word size?:word ok = size err =
-  locals pixels:word row:word
-  lt 0 width ?
-  lt 0 height ?
-  le width 0x4000000 ?
-  le height 0x4000000 ?
-  mul pixels width height
-  le pixels 0x4000000 ?
-  le bits 48 ?
-  mul row width bits
-  add row row 7
-  shr row row 3
-  mul size row height
-  return ok
+surface {
+  if width == 0 || height == 0 || width > 0x4000000 || height > 0x4000000 { return; }
+  if width *% height > 0x4000000 || bits > 48 { return; }
+  return ((width *% bits +% 7) >> 3) *% height;
+}
 end

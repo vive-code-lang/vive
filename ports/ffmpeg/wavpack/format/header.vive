@@ -4,14 +4,12 @@ import ../channels.vive
 import ../rates.vive
 
 private proc declared_block in data:bytes size?:word ok = size err =
-  locals tag:word n:word
-  bytes.read tag data 0 u32le ?
-  eq tag 0x6b707677 ?
-  bytes.read n data 4 u32le ?
-  le 24 n ?
-  le n 1048576 ?
-  sub size n 24
-  return ok
+surface {
+  if Word(data.u32le[0]) != 0x6b707677 { return; }
+  size := Word(data.u32le[4]);
+  if size > 1048576 { return; }
+  return size - 24;
+}
 end
 
 proc wv_file_probe in data:bytes score?:word ok = score err =

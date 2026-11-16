@@ -253,15 +253,11 @@ surface {
 end
 
 private proc join_pairs in a:word b:word out?:word ok = out err =
-  locals left:word right:word
-  shr left a 16
-  or left left a
-  and left left 0xffffffff
-  shr right b 16
-  or right right b
-  shl right right 32
-  or out left right
-  return ok
+surface {
+  low := (a | (a >> 16)) & 0xffffffff;
+  high := (b | (b >> 16)) & 0xffffffff;
+  return low | (high << 32);
+}
 end
 
 # The second six-tap sum carries 32 * 4096 from the first pass. Another

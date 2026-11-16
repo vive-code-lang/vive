@@ -4,20 +4,16 @@ import planar_color.vive
 # A 256th-of-sample source position includes a half sample from the ideal edge.
 # FFmpeg defaults an unspecified location to centered in both dimensions.
 proc sws_chroma_position in location:word sub:word horizontal:word position?:word ok = position err =
-  eq sub 0 -> identity choose
-identity: set position 128
-  return ok
-choose: eq horizontal 0 -> vertical h
-h: eq location 1 -> low top_left
-top_left: eq location 3 -> low bottom_left
-bottom_left: eq location 5 -> low identity
-vertical: eq location 3 -> low top
-top: eq location 4 -> low bottom
-bottom: le 5 location -> high identity
-low: set position 64
-  return ok
-high: set position 192
-  return ok
+surface {
+  if sub == 0 { return 128; }
+  if horizontal != 0 {
+    if location == 1 || location == 3 || location == 5 { return 64; }
+  } else {
+    if location == 3 || location == 4 { return 64; }
+    if location >= 5 { return 192; }
+  }
+  return 128;
+}
 end
 
 # Keep U and V together in one word, with the signed 15-bit intermediate

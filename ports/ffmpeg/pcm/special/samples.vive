@@ -22,15 +22,11 @@ map daud_encode_{I} I:U16Order u24be daud_encode
 map daud_decode_{O} u24be O:U16Order daud_decode
 
 private proc sga_decode in sample:word ok = err =
-  locals magnitude:word
-  and magnitude sample 0x7f
-  lt sample 128 -> positive negative
-positive:
-  add sample 128 magnitude
-  return ok
-negative:
-  sub sample 128 magnitude
-  return ok
+surface -> sample {
+  magnitude := sample & 127;
+  if sample < 128 { return 128 +% magnitude; }
+  return 128 -% magnitude;
+}
 end
 map sga_decode_u8 u8 u8 sga_decode
 

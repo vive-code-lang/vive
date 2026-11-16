@@ -528,13 +528,12 @@ s32:
 end
 
 proc wav_ds64_size in src:bytes size?:word ok = size err =
-  locals id:word n:word
-  bytes.read id src 0 u32le ?
-  eq id 0x34367364 ?
-  bytes.read n src 4 u32le ?
-  le 24 n ?
-  set size n
-  return ok
+surface {
+  if Word(src.u32le[0]) != 0x34367364 { return; }
+  size := Word(src.u32le[4]);
+  if size < 24 { return; }
+  return size;
+}
 end
 
 # Stream work holds exactly the table bytes. Each resolved occurrence clears

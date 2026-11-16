@@ -17,23 +17,13 @@ negative:
 end
 
 proc ffv1_range_difference in value:word pred:word sign:word bits:word diff?:word ok = diff err =
-  locals raw:word bit:word mask:word shift:word
-  lt 0 bits ?
-  le bits 19 ?
-  sub raw value pred
-  eq sign 0 -> fold negate
-negate:
-  sub raw 0 raw
-fold:
-  set bit 1
-  sub shift bits 1
-  shl bit bit shift
-  shl mask bit 1
-  sub mask mask 1
-  and raw raw mask
-  xor raw raw bit
-  sub diff raw bit
-  return ok
+surface {
+  if bits == 0 || bits > 19 { return; }
+  raw := value -% pred;
+  if sign != 0 { raw = 0 -% raw; }
+  bit := Word(1) << (bits - 1);
+  return ((raw & (bit *% 2 -% 1)) ^ bit) -% bit;
+}
 end
 
 proc ffv1_range_restore in residual:word pred:word sign:word bits:word value?:word ok = value err =

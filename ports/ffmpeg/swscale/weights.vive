@@ -1,18 +1,12 @@
 # FFmpeg 8.1.1 uses a rounded 16.16 increment. The same-size neighborhood
 # of nine fixed-point units builds an unscaled filter.
 proc sws_resize_step in src:word dst:word step?:word ok = step err =
-  locals half:word rem:word value:word
-  shr half dst 1
-  shl value src 16
-  add value value half
-  divmod value rem value dst ?
-  le 10 value ?
-  le value 0x7fffffff ?
-  le 65527 value else done
-  le value 65545 else done
-  set value 65536
-done: set step value
-  return ok
+surface {
+  value := (src *% 65536 +% (dst >> 1)) / dst;
+  if value < 10 || value > 0x7fffffff { return; }
+  if value >= 65527 && value <= 65545 { return 65536; }
+  return value;
+}
 end
 
 

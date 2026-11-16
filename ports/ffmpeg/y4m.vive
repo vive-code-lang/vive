@@ -647,26 +647,14 @@ end
 # Seek uses the same nominal packet size even for tagged inputs, as upstream
 # does. Backward seeks select the preceding packet, clamped to time zero.
 proc y4m_seek in base:word size:word pts:word backward:word position?:word ok = position err =
-  locals stride:word n:word room:word maximum:word rest:word bytes:word
-  lt 0 size else refused
-  le size 2147483641 else refused
-  le base 0x7fffffffffffffff else refused
-  set n pts
-  eq backward 0 -> bound previous
-previous:
-  eq n 0 -> bound decrement
-decrement:
-  sub n n 1
-bound:
-  add stride size 6
-  sub room 0x7fffffffffffffff base
-  divmod maximum rest room stride else refused
-  le n maximum else refused
-  mul bytes n stride
-  add position base bytes
-  return ok
-refused:
-  return err
+surface {
+  if size == 0 || size > 2147483641 || base > 0x7fffffffffffffff { return; }
+  frame := pts;
+  if backward != 0 && pts != 0 { frame = pts - 1; }
+  stride := size + 6;
+  if frame <= (0x7fffffffffffffff - base) / stride { return base + frame * stride; }
+  return;
+}
 end
 
 # Return rows in the high word and bytes per row in the low word, so native

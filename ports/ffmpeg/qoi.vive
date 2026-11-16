@@ -23,19 +23,11 @@ end
 # eight bytes per pixel and 128 pixels of padding in each dimension must
 # fit below INT_MAX. Padded dimensions are multiplied only after bounding them.
 private proc qoi_extent in width:word height:word pixels?:word ok = pixels err =
-  locals n:word padded_w:word padded_h:word
-  lt 0 width else failed
-  lt 0 height else failed
-  le width 0x7fffffff else failed
-  le height 0x7fffffff else failed
-  add padded_w width 128
-  add padded_h height 128
-  mul n padded_w padded_h
-  le n 0x0fffffff else failed
-  mul pixels width height
-  return ok
-failed:
-  return err
+surface {
+  if width == 0 || height == 0 || width > 0x7fffffff || height > 0x7fffffff { return; }
+  if (width + 128) * (height + 128) > 0x0fffffff { return; }
+  return width * height;
+}
 end
 
 private proc qoi_parse in src:bytes width?:word height?:word channels?:word colorspace?:word ok = width height channels colorspace err =

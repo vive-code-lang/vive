@@ -193,13 +193,12 @@ no:
 end
 
 proc ogg_stream_serial in first:word index:word serial?:word ok = serial err =
-  locals value:word
-  le first 0xffffffff ?
-  le index 0xffffffff ?
-  add value first index
-  le value 0xffffffff ?
-  set serial value
-  return ok
+surface {
+  if first > 0xffffffff || index > 0xffffffff { return; }
+  serial := first + index;
+  if serial > 0xffffffff { return; }
+  return serial;
+}
 end
 
 # State holds phase, channel count, rate, sample width, block bound,
