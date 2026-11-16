@@ -40,10 +40,7 @@ def checkUnits (units : Array (String × ParsedModule)) (imports : TypeEnv := {}
   let mut ownership := #[]
   if !checked.types.resources.isEmpty then
     Ownership.Signatures.resolved checked
-    for (path,m) in units do
-      let memberNames := if singleOwner.isEmpty then {} else Std.HashSet.ofList
-        (m.declarations.toList.filterMap fun d => if singleOwner.contains d.name.text then some d.name.text else none)
-      ownership := ownership.push (← Ownership.check path m checked.types checked.functions ownerLimit memberNames)
+    ownership ← Ownership.checkUnits units checked.types checked.functions ownerLimit singleOwner
   let scopeCost ← Ownership.scopeCost units checked ownership
   return {units, checked, providers, ownership, scopeCost}
 

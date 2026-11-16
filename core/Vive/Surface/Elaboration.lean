@@ -35,7 +35,6 @@ private def formals (w : Work) : Solve Signature := do
     seen := seen.insert p.name.text
     let ty := p.type.map (paramType env · p.mode)
     if let some t := ty then
-      liftM <| validateType env w.path p.name.toSite t
       match t with
       | .view .bytes | .view .words =>
         if p.mode != .view then atSite p.name.toSite "S_VIEW" "read-only roots require explicit view access"
@@ -66,7 +65,6 @@ private def formals (w : Work) : Solve Signature := do
     if let some f := env.signatures[w.decl.name.text]? then return ⟨params,f.result⟩
     atSite w.decl.name.toSite "S_SIGNATURE" "an explicit return contract is required"
   let result := env.resolve res
-  liftM <| validateType env w.path w.decl.name.toSite result
   if result matches .view _ | .host _ then atSite w.decl.name.toSite "S_TYPE" "a borrowed descriptor cannot be returned"
   if let .result ok _ := result then
     if env.isResource ok && !nativeProvider then

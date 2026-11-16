@@ -59,8 +59,8 @@ def Model.infer (env : TypeEnv) : Model := Id.run do
 
 /-- Two-exit resource calls transport the selected owner and at most one
     word. A checked provider's stored variant has its own typed physical frame. -/
-def checkOutcomes (path : String) (m : ParsedModule) (types : TypeEnv) : Except String Unit := do
-  let model := Model.infer types
+def Model.checkOutcomes (model : Model) (path : String) (m : ParsedModule) : Except String Unit := do
+  let types := model.types
   for d in m.declarations do
     let ty := Ty.named d.name.text
     if model.ownedSums.contains d.name.text && !types.ownerTypes.contains d.name.text then
@@ -69,6 +69,9 @@ def checkOutcomes (path : String) (m : ParsedModule) (types : TypeEnv) : Except 
         failAt path d.name.toSite "S_UNSUPPORTED" "owner outcomes admit at most one scalar beside the owner"
       if arms.size != 2 || !arms.all (fun a => ["Ok","Err"].contains a.1 && (a.2.filter types.isResource).size == 1) then
         failAt path d.name.toSite "S_RESOURCE" "owner outcomes require exactly one resource in each Ok/Err arm"
+
+def checkOutcomes (path : String) (m : ParsedModule) (types : TypeEnv) : Except String Unit :=
+  (Model.infer types).checkOutcomes path m
 
 /-- Source-qualified names are legal Source input. The separator is escaped so two
     nominally distinct declarations cannot acquire the same private Core identity. -/

@@ -131,7 +131,7 @@ def linked (scope : Scope) (m : Interface) (file : String) (unit : ParsedModule)
     let f := if (f.body matches .signature) && !m.members.contains d.name.text then
       {f with body := .provider d.name #[]} else f
     let declaredPublic := (m.members[d.name.text]?.map (·.public)).getD false
-    decls := decls.push {d with name := n, isPublic := declaredPublic, value := .function (← resolvedFn ctx f)}
+    decls := decls.push {d with name := n,isPublic := declaredPublic,value := .function (← resolvedFn ctx f)}
   return {unit with name := {unit.name with text := m.origin},declarations := decls}
 
 end Vive.Surface.Package

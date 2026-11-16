@@ -3,6 +3,7 @@ import Vive.Surface.Package.Core
 import Vive.Surface.Provider.Model
 import Vive.Surface.Elaboration.Environment
 import Vive.Surface.Resolve.Contracts
+import Vive.Surface.Pipeline
 
 namespace Vive.Surface.Package
 open Lean
@@ -90,9 +91,6 @@ structure Prepared where
   rules : List Vive.Compiler.Package.CallContract := []
   paths : Array String := #[]
 
-abbrev SourceCompiler := Array (String × ParsedModule) → TypeEnv → Std.HashMap String ProcedureLayout →
-    Option Provider.Catalog → Result (Array (String × Source.Module))
-
 private def claim (claims : Std.HashMap String String) (m : Interface) (n file : String) (line : Nat) :
     Result (Std.HashMap String String) := do
   let key := memberName m.package m.name n
@@ -138,63 +136,93 @@ private def resolveForwards (units : Array (String × ParsedModule)) (scope : Sc
       | none => d
     (file,{m with declarations})
 
-def prepare (inputs : Inputs) (compile : SourceCompiler) (provider : Option Provider.Catalog) : Result Prepared := do
+/-- Provider bindings are type-checked against the selected native declaration.
+    Give an exported binding its own package worker that directly invokes that
+    checked plan, including ownership and split-exit projection. -/
+private def exportedBinding (f : CheckedFunction) : CheckedFunction := Id.run do
+  let .function fn := f.decl.value | return f
+  unless f.decl.isPublic && (fn.body matches .provider ..) do return f
+  let target := f.decl.name
+  let mut info := f.exprs.insert target.toSite.key {type := f.result,call := some (.procedure target.text)}
+  let mut args := #[]
+  for p in fn.params, (_,ty) in f.params do
+    args := args.push (.name p.name)
+    info := info.insert p.name.toSite.key {type := ty}
+  let body := .statements #[.ret target.toSite (some (.call target args))]
+  return {f with exprs := info,decl := {f.decl with value := .function {fn with body}}}
+
+def prepare (inputs : Inputs) (provider : Option Provider.Catalog) : Result Prepared := do
   let mut used : Std.HashSet String := {}
   for m in inputs.modules do
     for (_,alias) in m.imports do used := used.insert (← inputs.scope.module? alias).origin
   let mut types := #[]
-  for (_,m) in inputs.scope.modules do
-    types := types.push (m.path,← typeUnit inputs.scope m)
-  let env ← addSignatures inputs.scope (← Elaboration.environment types)
-  let mut layouts : Std.HashMap String ABI := {}
-  for (_,m) in inputs.scope.modules do
-    for n in m.order do
-      let ab ← memberABI env m m.members[n]!
-      layouts := layouts.insert ab.layout.name ab
-  let mut checked : Array (String × ParsedModule) := #[]
-  let mut out : Prepared := { scope := inputs.scope,paths := inputs.paths,logical := Json.mkObj <| inputs.modules.toList.map (fun m => (m.origin,m.api)) }
+  for (_,m) in inputs.scope.modules do types := types.push (m.path,← typeUnit inputs.scope m)
+  let imported ← addSignatures inputs.scope (← Elaboration.environment types)
+  let mut sources := #[]
+  let mut infos := #[]
   let mut claims := {}
   for unit in inputs.units do
+    let some parsed := unit.parsed | continue
     let m ← inputs.scope.module? unit.module
-    if let some parsed := unit.parsed then
-      let resolved ← linked inputs.scope m unit.disk parsed
-      checked := checked.push (unit.disk,resolved)
-      let mut members := #[]
-      let mut hidden := #[]
-      for d in parsed.declarations do
-        if m.members.contains d.name.text &&
-          ((d.value matches .implements ..) || (d.value matches .function {body := .statements ..,..}) ||
-           (d.value matches .function {body := .forwarding ..,..})) then
-          claims ← claim claims m d.name.text unit.disk d.name.line
-          let id := memberName m.package m.name d.name.text
-          members := members.push id
-          unless m.members[d.name.text]!.public do hidden := hidden.push id
-      out := {out with infos := out.infos.push ⟨unit.disk,m.name,members.toList,hidden.toList,true,{}⟩}
-    else
-      let (text,info,defs,imports) ← coreSource inputs.scope m layouts unit.disk unit.contents
-      for (n,line) in defs do claims ← claim claims m n unit.disk line
-      for key in imports do used := used.insert key
-      out := {out with infos := out.infos.push info, coreText := out.coreText.push (unit.disk,text)}
-  for m in inputs.modules do
-    for n in m.order do
-      let id := memberName m.package m.name n
-      unless claims.contains id do throw s!"{m.path}:{m.members[n]!.name.line}: {m.name}.{n}: missing implementation"
-  let localNames := Std.HashSet.ofList (inputs.modules.toList.map (·.origin))
-  let imports := used.toList.filter (!localNames.contains ·)
-  let visible := localNames.union (Std.HashSet.ofList imports)
-  let mut rules := #[]
-  for k in visible do
-    let m := inputs.scope.modules[k]!
-    for n in m.order do
-      if let some abi := layouts[memberName m.package m.name n]? then rules := rules.push abi.contract
-  let frames := Std.HashMap.ofList (layouts.toList.map fun (n,l) => (n,l.layout))
-  let compiled ← if checked.isEmpty then pure #[] else do
-    let authored := Std.HashSet.ofList (checked.toList.flatMap fun (_,u) => u.declarations.toList.map (·.name.text))
+    sources := sources.push (unit.disk,← linked inputs.scope m unit.disk parsed)
+    let mut members := #[]
+    let mut hidden := #[]
+    for d in parsed.declarations do
+      let some signature := m.members[d.name.text]? | continue
+      if d.value matches .implements .. | .function {body := .statements ..,..} |
+          .function {body := .forwarding ..,..} | .function {body := .provider ..,..} then
+        claims ← claim claims m d.name.text unit.disk d.name.line
+        let id := memberName m.package m.name d.name.text
+        members := members.push id
+        unless signature.public do hidden := hidden.push id
+    infos := infos.push (⟨unit.disk,m.name,members.toList,hidden.toList,true,{}⟩ : SourceInfo)
+  let pipeline ← if sources.isEmpty then pure none else do
+    let authored := Std.HashSet.ofList (sources.toList.flatMap fun (_,u) => u.declarations.toList.map (·.name.text))
     let supplement := types.filterMap fun (p,u) =>
       let ds := u.declarations.filter (!authored.contains ·.name.text)
       if ds.isEmpty then none else some (p,{u with declarations := ds})
-    compile (← resolveForwards (checked ++ supplement) inputs.scope) env frames provider
-  return {out with
-    compiled := .ofList compiled.toList, rules := rules.toList, uses := imports.map ("module/" ++ ·)}
+    let units ← resolveForwards (sources ++ supplement) inputs.scope
+    let mut external := Std.HashSet.ofList (imported.signatures.toList.map Prod.fst)
+    for (_,u) in units do
+      for d in u.declarations do
+        if d.value matches .function {body := .provider ..,..} then external := external.erase d.name.text
+    pure (some (← Pipeline.checkUnits units imported provider {} external))
+  let env := pipeline.elim imported (·.checked.types)
+  let mut layouts : Std.HashMap String ABI := {}
+  for (_,m) in inputs.scope.modules do
+    for n in m.order do
+      let abi ← memberABI env m m.members[n]!
+      layouts := layouts.insert abi.layout.name abi
+  let mut coreText := #[]
+  for unit in inputs.units do
+    if unit.parsed.isSome then continue
+    let m ← inputs.scope.module? unit.module
+    let (text,info,defs,imports) ← coreSource inputs.scope m layouts unit.disk unit.contents
+    for (n,line) in defs do claims ← claim claims m n unit.disk line
+    for key in imports do used := used.insert key
+    infos := infos.push info
+    coreText := coreText.push (unit.disk,text)
+  for m in inputs.modules do
+    for n in m.order do
+      unless claims.contains (memberName m.package m.name n) do
+        throw s!"{m.path}:{m.members[n]!.name.line}: {m.name}.{n}: missing implementation"
+  let localNames := Std.HashSet.ofList (inputs.modules.toList.map (·.origin))
+  let imports := used.toList.filter (!localNames.contains ·)
+  let mut rules := #[]
+  for k in localNames.union (Std.HashSet.ofList imports) do
+    let m := inputs.scope.modules[k]!
+    for n in m.order do
+      if let some abi := layouts[memberName m.package m.name n]? then rules := rules.push abi.contract
+  let mut lowered := #[]
+  if let some p := pipeline then
+    let p := {p with checked := {p.checked with functions := p.checked.functions.map exportedBinding}}
+    let frames := p.layouts (·.decl.name.text) (fun f => layouts.contains f.decl.name.text)
+    let frames := layouts.fold (init := frames) fun map name abi => map.insert name abi.layout
+    for (path,ds) in (← p.lowerUnits frames) do lowered := lowered.push (path,⟨some path,ds,[]⟩)
+  return {
+    scope := inputs.scope, infos, coreText, compiled := .ofList lowered.toList
+    logical := Json.mkObj (inputs.modules.toList.map fun m => (m.origin,m.api)), rules := rules.toList
+    paths := inputs.paths, uses := imports.map ("module/" ++ ·)
+  }
 
 end Vive.Surface.Package

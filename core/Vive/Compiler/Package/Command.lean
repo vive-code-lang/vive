@@ -5,7 +5,6 @@ import Vive.Compiler.Opt.ProbeABI
 import Vive.Core.Declarations.Projection
 import Vive.JsonInput
 import Vive.Surface.Package.Sources
-import Vive.Surface.Pipeline
 
 namespace Vive.Compiler.Package
 open Lean Core
@@ -45,14 +44,6 @@ private def declarations (units : List Unit) : Result Declarations.Interface := 
   let rows := Std.HashMap.ofList ((units.flatMap (·.members)).map fun m => (m.signature.name,m.requirements))
   return Declarations.ofChecked checked rows
 
-private def lowerSources : Surface.Package.SourceCompiler := fun units imports frames provider => do
-  let externals := Std.HashSet.ofList (frames.toList.map Prod.fst)
-  let pipeline ← Surface.Pipeline.checkUnits units imports provider {} externals
-  let defaults := pipeline.layouts (·.decl.name.text) (fun f => frames.contains f.decl.name.text)
-  let frames := frames.fold (init := defaults) fun map name frame => map.insert name frame
-  let lowered ← pipeline.lowerUnits frames
-  return lowered.map fun (path,decls) => (path,⟨some path,decls,[]⟩)
-
 private def loadSources (r : SourceRequest) (deps : List Unit) : IO (List Source.Module × List String × Surface.Package.Prepared) := do
   let root ← IO.FS.realPath r.directory
   let dir := root.toString ++ "/"
@@ -62,7 +53,7 @@ private def loadSources (r : SourceRequest) (deps : List Unit) : IO (List Source
     let provider ← if inputs.usesProvider then
       pure (some (Surface.Provider.Catalog.ofInterface (← IO.ofExcept (declarations deps))))
     else pure none
-    IO.ofExcept (Surface.Package.prepare inputs lowerSources provider)
+    IO.ofExcept (Surface.Package.prepare inputs provider)
   let mut modules := #[]
   let mut mapped := #[]
   let mut paths := prepared.paths ++ (r.sources.map (dir ++ ·) ++ r.providers.flatMap (fun (a,b) => [dir++a,dir++b])).toArray

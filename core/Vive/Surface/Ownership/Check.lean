@@ -45,8 +45,8 @@ private def takeNamed (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) : C
   let some v := ls[t.text]? | problem c t.toSite "owner is unavailable or already consumed"
   let some atName := live.find? (fun d => d.source.toSite.key == v.token.toSite.key)
     | problem c t.toSite "owner is unavailable or already consumed"
-  if atName.retained then problem c t.toSite "a borrowed helper input must be retained"
-  let some top := live.find? (!·.retained) | problem c t.toSite "owner is unavailable or already consumed"
+  let some top := live.find? (fun d => !d.retained || d.source.toSite.key == atName.source.toSite.key)
+    | problem c t.toSite "owner is unavailable or already consumed"
   if top.source.toSite.key != v.token.toSite.key then problem c t.toSite "consume the innermost live owner first"
   return live.filter (fun d => d.source.toSite.key != atName.source.toSite.key)
 
@@ -302,9 +302,45 @@ private def analyzeFunction (c : Walk) (sig : FunctionType) (statements : Array 
         "S_RESOURCE" "function exit leaves outstanding owner duties"
   return plan
 
-def check (path : String) (m : ParsedModule) (types : TypeEnv) (typed : Array CheckedFunction := #[])
-    (ownerLimit := 4) (singleOwner : Std.HashSet String := {}) : Except String Plan := do
+/-- The typing table and two reverse-call closures are shared by all lexical
+    modules. A module walk consumes only its declarations and selected functions. -/
+structure Context where
+  model : Model
+  byName : Std.HashMap String CheckedFunction
+  authored : Std.HashSet String
+  acquires : Std.HashSet String
+  produces : Std.HashSet String
+  terminals : Std.HashSet String
+  deriving Inhabited
+
+def prepare (units : Array (String × ParsedModule)) (types : TypeEnv)
+    (typed : Array CheckedFunction) : Context := Id.run do
   let model := Model.infer types
+  let mut byName : Std.HashMap String CheckedFunction := {}
+  for f in typed do byName := byName.insert f.decl.name.text f
+  let mut incoming : Std.HashMap String (Array String) := {}
+  let mut direct : Std.HashSet String := {}
+  let mut producing : Std.HashSet String := {}
+  let mut authored : Std.HashSet String := {}
+  let mut terminals : Std.HashSet String := {}
+  for (_,m) in units do
+   for d in m.declarations do
+     let .function fd := d.value | continue
+     let some sig := types.signatures[d.name.text]? | continue
+     if fd.body matches .statements .. then authored := authored.insert d.name.text
+     else
+       if let .result ok _ := sig.result then
+         if types.isResource ok && !sig.params.any (fun p => model.linear p.2) then direct := direct.insert d.name.text
+       if sig.params.zip sig.modes |>.any (fun ((_,t),mode) => mode == .take && model.pending t) then terminals := terminals.insert d.name.text
+     if model.linear sig.result then producing := producing.insert d.name.text
+     if let some inspected := byName[d.name.text]? then
+       for called in inspected.calls do incoming := incoming.insert called ((incoming.getD called #[]).push d.name.text)
+  return ⟨model,byName,authored,closure incoming direct,closure incoming producing,terminals⟩
+
+private def checkModule (ctx : Context) (path : String) (m : ParsedModule) (ownerLimit : Nat)
+    (singleOwner : Std.HashSet String) : Except String Plan := do
+  let model := ctx.model
+  let types := model.types
   let mut funcs := {}
   for d in m.declarations do
     let t := Ty.named d.name.text
@@ -322,7 +358,7 @@ def check (path : String) (m : ParsedModule) (types : TypeEnv) (typed : Array Ch
         failAt path d.name.toSite "S_UNSUPPORTED" "owned metadata requires at most four words of copyable scalar or record fields"
     else if (types.fields t).any (fun f => model.linear f.2) then
       failAt path d.name.toSite "S_UNSUPPORTED" "owned products cannot be nested in records"
-  checkOutcomes path m types
+  model.checkOutcomes path m
   for d in m.declarations do
     let t := Ty.named d.name.text
     if let .resource (some close) := d.value then
@@ -331,40 +367,36 @@ def check (path : String) (m : ParsedModule) (types : TypeEnv) (typed : Array Ch
           (sig.result matches .result ..)) do
         failAt path close.toSite "S_RESOURCE" "resource finalizer must consume exactly this resource on both exits"
   if types.resources.isEmpty then return ⟨model,funcs⟩
-  let mut byName : Std.HashMap String CheckedFunction := {}
-  for f in typed do byName := byName.insert f.decl.name.text f
-  let mut incoming : Std.HashMap String (Array String) := {}
-  let mut direct : Std.HashSet String := {}
-  let mut producing : Std.HashSet String := {}
-  let mut authored : Std.HashSet String := {}
-  let mut terminals : Std.HashSet String := {}
-  let mut graphDecls := m.declarations
-  let localNames := Std.HashSet.ofList (m.declarations.toList.map (·.name.text))
-  for f in typed do unless localNames.contains f.decl.name.text do graphDecls := graphDecls.push f.decl
-  for d in graphDecls do
-    let .function fd := d.value | continue
-    let some sig := types.signatures[d.name.text]? | continue
-    if fd.body matches .statements .. then authored := authored.insert d.name.text
-    else
-      if let .result ok _ := sig.result then
-        if types.isResource ok && !sig.params.any (fun p => model.linear p.2) then direct := direct.insert d.name.text
-      if sig.params.zip sig.modes |>.any (fun ((_,t),mode) => mode == .take && model.pending t) then terminals := terminals.insert d.name.text
-    if model.linear sig.result then producing := producing.insert d.name.text
-    if let some inspected := byName[d.name.text]? then
-      for called in inspected.calls do incoming := incoming.insert called ((incoming.getD called #[]).push d.name.text)
-  let acquires := closure incoming direct
-  let produces := closure incoming producing
   for d in m.declarations do
     if let .function fn := d.value then
       if let .statements stmts := fn.body then
         if let some sig := types.signatures[d.name.text]? then
-          let plan ← analyzeFunction {path, model, fn, result := sig.result, checked := byName[d.name.text]?, ownerLimit, selected := singleOwner.contains d.name.text, authored, acquires, produces, terminals} sig stmts
+          let plan ← analyzeFunction {path, model, fn, result := sig.result, checked := ctx.byName[d.name.text]?, ownerLimit, selected := singleOwner.contains d.name.text, authored := ctx.authored, acquires := ctx.acquires, produces := ctx.produces, terminals := ctx.terminals} sig stmts
           funcs := funcs.insert d.name.text plan
-  for name in singleOwner do
-    let some plan := funcs[name]? | failAt path m.name.toSite "S_RESOURCE" s!"unknown single-owner function '{name}'"
-    if let some at_ := plan.profileViolation then
-      failAt path at_ "S_SCOPE" "normal opaque imports require at most one live Source owner and no live-owner producer helper"
   return ⟨model,funcs⟩
+
+/-- First complete ordinary custody for the entire graph. A later unrelated loss
+    must take precedence over a restrictive profile violation in an earlier unit. -/
+def checkUnits (units : Array (String × ParsedModule)) (types : TypeEnv) (typed : Array CheckedFunction)
+    (ownerLimit := 4) (singleOwner : Std.HashSet String := {}) : Except String (Array Plan) := do
+  let ctx := prepare units types typed
+  let plans ← units.mapM fun (path,m) => checkModule ctx path m ownerLimit singleOwner
+  if singleOwner.isEmpty then return plans
+  let mut found : Std.HashSet String := {}
+  for (path,m) in units, plan in plans do
+    for d in m.declarations do
+      if !singleOwner.contains d.name.text then continue
+      let some f := plan.functions[d.name.text]? | continue
+      found := found.insert d.name.text
+      if let some s := f.profileViolation then
+        failAt path s "S_SCOPE" "normal opaque imports require at most one live Source owner and no live-owner producer helper"
+  if let some unknown := singleOwner.toList.find? (!found.contains ·) then
+    throw s!"single_owner_functions names an unknown checked function '{unknown}'"
+  return plans
+
+def check (path : String) (m : ParsedModule) (types : TypeEnv) (typed : Array CheckedFunction := #[])
+    (ownerLimit := 4) (singleOwner : Std.HashSet String := {}) : Except String Plan := do
+  return (← checkUnits #[(path,m)] types typed ownerLimit singleOwner)[0]!
 
 def analyze (path : String) (m : ParsedModule) : Except String Plan :=
   check path m (declarationTypes m)

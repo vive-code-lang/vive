@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Package.ABI
-import Vive.Source.Syntax
+import Vive.Source.Targets
 import Vive.ControlFlow
 
 namespace Vive.Surface.Package
@@ -14,33 +14,11 @@ structure SourceInfo where
   aliases : Std.HashMap String String := {}
   deriving Inhabited
 
-private def procName (word : String) := (word.splitOn "<").head!
-
-/-- Call operands have precise grammar positions even on parallel and split edges.
-    Never rewrite a data operand, local label, generic parameter or literal text. -/
-private def callIndices (body : List String) : List Nat := match body with
-    | "call" :: _ | "tail" :: _ | "ranges.call" :: _ | "split.call" :: _ | "edit.call" :: _ => [1]
-    | "fork" :: _ | "bind" :: _ => [1,2]
-    | "match" :: "call" :: _ => [2]
-    | "parallel" :: _ => 1 :: (body.zipIdx.filterMap fun (t,i) => if t == "|" then some (i+1) else none)
-    | _ => []
-
-private def mapCalls (words : List String) (resolve : String → Result String) : Result (List String) := do
-  let (label,body) := Source.statement words
-  let marked := callIndices body
-  if marked.isEmpty then return words
-  let mut out := body.toArray
-  for i in marked do
-    let some arg := out[i]? | continue
-    let name := procName arg
-    out := out.set! i ((← resolve name) ++ arg.drop name.length)
-  return (label.map (· ++ ":")).toList ++ out.toList
-
 def coreNames (m : Interface) (src : String) : Interface := Id.run do
   let mut m := m
   for line in src.splitOn "\n" do
     if let "proc" :: n :: _ := Source.tokens line then
-      let n := procName n
+      let n := Source.Targets.name n
       m := {m with core := m.core.insert n (memberName m.package m.name n)}
   return m
 
@@ -77,7 +55,7 @@ def coreSource (scope : Scope) (m : Interface) (layouts : Std.HashMap String ABI
       if !m.members[n]!.public then hidden := hidden.push symbol
     | "implements" :: _ => throw s!"{site}: expected implements MEMBER in FORMALS from {m.name}"
     | "proc" :: n :: _ =>
-      let name := procName n
+      let name := Source.Targets.name n
       if m.members.contains name then throw s!"{site}: use implements {name} for its declared shared signature"
       let symbol := m.core[name]!
       claims := claims.push (name,number); names := names.push symbol
@@ -92,9 +70,9 @@ def linkCore (scope : Scope) (info : SourceInfo) (unit : Source.Module) : Result
   let owner ← scope.module? info.origin
   let ctx : Names := ⟨scope,{owner with imports := info.aliases},info.disk,{}⟩
   let localNames := Std.HashSet.ofList (unit.declarations.toList.filterMap fun d =>
-    if d.isPrivate then d.procedure.map (procName ·.name) else none)
+    if d.isPrivate then d.procedure.map (Source.Targets.name ·.name) else none)
   let calls := fun (line : Source.Line) => do
-    let words ← mapCalls line.words fun name => do
+    let words ← Source.Targets.mapM line.words fun name => do
       if localNames.contains name then return name
       if name.startsWith "mixed_" then throw s!"{info.disk}:{line.number}: unknown or private member {owner.name}.{name}"
       return (← ctx.resolve ((Site.atPosition line.number line.column).token name)).text
@@ -103,7 +81,7 @@ def linkCore (scope : Scope) (info : SourceInfo) (unit : Source.Module) : Result
     let body ← d.body.mapM calls
     if let some p := d.procedure then
       if d.isPrivate then return {d with body}
-      let n := procName p.name
+      let n := Source.Targets.name p.name
       let symbol := (ctx.local n) ++ p.name.drop n.length
       return {d with body,procedure := some {p with name := symbol},header := {d.header with words := d.header.words.set 1 symbol}}
     return {d with header := ← calls d.header,body}
@@ -128,9 +106,7 @@ def checkCycles (files : Array (SourceInfo × Source.Module)) : Result Unit := d
       surface := surface.push info.authoredSurface
       let mut edges := #[]
       for ln in d.body do
-        let (_,body) := Source.statement ln.words
-        for i in callIndices body do
-          if let some arg := body[i]? then edges := edges.push (key (procName arg))
+        for target in Source.Targets.names ln.words do edges := edges.push (key target)
       calls := calls.push edges
   let graph : Array (List Nat) := calls.map (fun ns => ns.toList.filterMap (fun n => ids[n]?))
   let some groups := Vive.ControlFlow.components? graph | throw "invalid package call graph"
