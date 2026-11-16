@@ -294,8 +294,11 @@ mutual
       if ← accept "." then lhs := .field lhs (← identifier)
       else if ← accept "[" then
         let first ← expression 1 (depth+1)
-        if ← accept ".." then lhs := .window lhs next.toSite first (← expression 1 (depth+1))
-        else lhs := .index lhs next.toSite first
+        if ← accept ".." then
+          lhs := .window lhs next.toSite first (← expression 1 (depth+1))
+          expect "]"
+          break
+        lhs := .index lhs next.toSite first
         expect "]"
       else break
     while (← peek).text == "?" do lhs := .propagate (← take) lhs
