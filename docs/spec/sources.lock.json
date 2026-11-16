@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "3ec7f7dd0bff91b0ae26b5ba3d0289639c60e6e7",
+  "reviewed_commit": "3acda360b20788cbe240f334b7fbf89a6de455a6",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2557,5 +2557,5 @@
       "path": "core/Vive/Surface/Resolve/Contracts.lean"
     }
   ],
-  "review_reason": "Reviewed S-MODULE-013 at 3ec7f7dd0: named-outcome owner authority, matching public carrier visibility, resolved/forwarded carrier refusals and existing exact provider masks. Core operations, native ABI and grants remain unchanged."
+  "review_reason": "Reviewed S-MODULE-014 at 3acda360b: shared direct-call syntax eligibility, exact typed result/formal origin, mapped stored carrier and copyable prework; ordinary type/custody checks remain authoritative. No Core instruction, layout, native ABI or grant change."
 }

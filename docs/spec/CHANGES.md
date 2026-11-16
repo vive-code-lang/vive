@@ -4166,3 +4166,5 @@ Interface review at `edc9eaf02317d6e3f0d37aa439b8b84bcb335e98`: Review same-file
 Interface review at `8007ffe2f56c44bb43abbdbfb56b1570ae351a63`: Reviewed S-MODULE-012 private owning alternatives in Resolve/Contracts and Provider/Prepare at 8007ffe2f; same-module private carriers, unchanged Core masks/variant ABI and closed-value host boundary. Added the resolver paths to the explicit source inventory.
 
 Interface review at `3ec7f7dd0bff91b0ae26b5ba3d0289639c60e6e7`: Reviewed S-MODULE-013 at 3ec7f7dd0: named-outcome owner authority, matching public carrier visibility, resolved/forwarded carrier refusals and existing exact provider masks. Core operations, native ABI and grants remain unchanged.
+
+Interface review at `3acda360b20788cbe240f334b7fbf89a6de455a6`: Reviewed S-MODULE-014 at 3acda360b: shared direct-call syntax eligibility, exact typed result/formal origin, mapped stored carrier and copyable prework; ordinary type/custody checks remain authoritative. No Core instruction, layout, native ABI or grant change.
