@@ -1,6 +1,6 @@
 # Build and export Surface programs
 
-Run these commands from the repository root. Surface checks source and lowers typed functions to Core declarations. Core checks their frames, executes the checked program in its reference interpreter and emits native C. From a checkout with the pinned toolchain installed, build the developer tools first.
+Run these commands from the repository root. Surface checks source and lowers typed functions to Core declarations. Core checks their frames, executes the checked program in its reference interpreter and emits native C. From a checkout with the pinned toolchain installed, build the developer tools first. This includes the checked declarations query used by provider-bound inspection and edits, so the first query need not rebuild it during a guarded run.
 
 ```sh
 ./dev build

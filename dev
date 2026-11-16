@@ -89,7 +89,7 @@ def run_command(args, parser, resolved, tools):
         subprocess.run(argv, cwd=cwd, env=env, check=True, stdout=stdout)
 
     if args.command == 'build':
-        run([resolved, 'build', 'vive', 'nativeC', 'packageCore', 'surfaceCompiler'], CORE)
+        run([resolved, 'build', 'vive', 'nativeC', 'packageCore', 'surfaceCompiler', 'declarations'], CORE)
         return
     if args.command == 'package':
         run([resolved, 'build', 'packageCore'], CORE)
