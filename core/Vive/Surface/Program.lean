@@ -41,8 +41,9 @@ def loadWith (path : FilePath) (options : LoadOptions := {}) : IO Program := do
 
 def load (path : FilePath) (provider : Option FilePath := none) := loadWith path {provider}
 
-private def relativeProvider (path : FilePath) (toDir : Option FilePath) : String := Id.run do
-  let some dir := toDir | return path.toString
+/-- An emitted Core import resolves from the output directory, including for CLI
+    typed units and ordinary procedure exports. -/
+def relativeImport (path dir : FilePath) : String := Id.run do
   let mut origin := dir.components
   let mut target := path.components
   while !origin.isEmpty && !target.isEmpty && origin.head! == target.head! do
@@ -97,9 +98,10 @@ def exportInputs (p : Program) (entries : Array String) (outputDir : Option File
   let mut preamble := #[]
   let mut imported : Std.HashSet String := {}
   if let some file := p.providerFile.filter (fun _ => !p.providers.isEmpty || !p.checked.types.hosts.isEmpty) then
-    preamble := preamble.push {header := {number := 1,words := ["import",relativeProvider file outputDir],file := some root.label}}
+    preamble := preamble.push {header := {number := 1,words := ["import",outputDir.elim file.toString (relativeImport file)],file := some root.label}}
     imported := reserved
   preamble := preamble ++ Ownership.declarations p.checked.types
+  let mut helpers : Std.HashSet String := {}
   for f in checked do
     let some layout := layouts[f.decl.name.text]? | continue
     unless authored.contains layout.name do continue
@@ -108,7 +110,14 @@ def exportInputs (p : Program) (entries : Array String) (outputDir : Option File
     if group.entryChecks.start < group.entryChecks.stop then
       entryChecks := entryChecks.insert layout.name group.entryChecks
     for d in group.declarations do
-      if d.procedure.isSome then declarations := declarations.push d else preamble := preamble.push d
+      if let some proc := d.procedure then
+        -- An adapter belongs to its callee's physical ABI. Independent callers
+        -- of the same member share one generated declaration in this unit.
+        if !authored.contains proc.name then
+          if helpers.contains proc.name then continue
+          helpers := helpers.insert proc.name
+        declarations := declarations.push d
+      else preamble := preamble.push d
   let t := p.checked.types
   let copyable := fun ty => t.isScalar ty || t.isRecord ty || t.isOutcome ty
   let allowAuto := p.provider.isNone && p.operations.isNone && t.resources.isEmpty && t.hosts.isEmpty &&

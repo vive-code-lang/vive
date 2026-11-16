@@ -2,6 +2,7 @@
 import Lean.Data.Json
 import Vive.Surface.Types
 import Vive.Surface.Operations.Diagnostics
+import Vive.Surface.Provider.Errors
 
 namespace Vive.Surface.Driver
 open Lean
@@ -95,7 +96,8 @@ def diagnostic? (message : String) : Option Json := do
 def toolError (message : String) : Json := json [("status","tool-error"),("message",message)]
 
 def failure (e : IO.Error) : UInt32 × Json :=
-  if let some d := diagnostic? e.toString then (2,json [("status","rejected"),("diagnostic",d)])
+  if let some d := Provider.rejection? e.toString then (2,json [("status","rejected"),("diagnostic",d)])
+  else if let some d := diagnostic? e.toString then (2,json [("status","rejected"),("diagnostic",d)])
   else (3,toolError e.toString)
 
 end Vive.Surface.Driver

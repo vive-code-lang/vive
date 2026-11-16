@@ -13,6 +13,10 @@ namespace Vive.Surface.Driver
 open Lean _root_.System
 
 def loadOptions (obj : Json) : IO Program.LoadOptions := do
+  let requested := string? obj "profile"
+  if let some name := requested then
+    unless ["control","readonly-bytes","scalar-0/readonly-bytes","scalar-0/internal-byte-views"].contains name do
+      throw <| IO.userError s!"unknown Source profile '{name}'"
   return {
     provider := (string? obj "provider").map FilePath.mk
     providerInterface := field? obj "providerInterface"
@@ -20,7 +24,7 @@ def loadOptions (obj : Json) : IO Program.LoadOptions := do
     files := ← IO.ofExcept <| Authoring.fileOverrides obj
     features := (field? obj "features").getD .null
     providerOptions := (field? obj "providerOptions").getD .null
-    profile := string? obj "profile"
+    profile := requested
   }
 
 def interface (p : Program) (opts : Program.LoadOptions) : Interface := Id.run do
@@ -45,7 +49,8 @@ def interface (p : Program) (opts : Program.LoadOptions) : Interface := Id.run d
     provider := p.provider
     allowsRecordABI := p.provider.isNone && p.checked.types.resources.isEmpty && p.checked.types.hosts.isEmpty &&
       !p.checked.functions.any (fun f => f.params.any fun (_,t) => t matches .view _ | .host _)
-    internalBytes := opts.profile == some "scalar-0/internal-byte-views"
+    internalBytes := opts.profile == some "scalar-0/internal-byte-views" ||
+      (opts.profile == some "control" && (opts.providerOptions.getObjValAs? Bool "experimentalByteViews").toOption.getD false)
   }
 
 private def outputDir (req : Json) : IO (Option FilePath) := do

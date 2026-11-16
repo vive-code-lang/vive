@@ -15,6 +15,9 @@ def project (catalog : Provider.Catalog) (name : String) : Except String Signatu
   let p ← (catalog.findProcedure name).mapError (fun why => s!"{name}: requires a checked public declaration ({why})")
   unless p.params.isEmpty && p.keyParams.isEmpty && p.orderParams.isEmpty && p.floatParam?.isNone do
     throw "generic or constrained operations need a separate profile"
+  let names := p.formals.map (·.name)
+  unless names.all Identifier.valid && (Std.HashSet.ofList names).size == names.length do
+    throw "operation formal names must be unique identifiers"
   let [root] := p.formals.filter (fun f => f.ty == .slice .word)
     | throw "operation requires one exact retained word-slice root"
   unless root.entry && root.ok && root.err do throw "the exact root must remain live on both ordinary exits"

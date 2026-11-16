@@ -15,11 +15,13 @@ def selected (m : ParsedModule) : Bool := m.declarations.any fun decl =>
     | _ => false
   | _ => false
 
-def checkImport (path : String) (m : ParsedModule) : Except String PUnit := do
-  -- A resource without a finalizer binds an incoming view or duty through private
-  -- provider metadata. Its defining module alone may establish that association.
+/-- A defining module alone may associate finalizerless types with their exact terminal.
+    Run after whole-graph profile checks and before resolving ordinary imports. -/
+def checkDutyImport (path : String) (m : ParsedModule) : Except String PUnit := do
   if let some d := m.declarations.find? (fun d => d.value matches .resource none) then
     failAt path d.name.toSite "S_OPERATION" "private incoming view and duty units cannot be imported"
+
+def checkImport (path : String) (m : ParsedModule) : Except String PUnit := do
   unless selected m do return ⟨⟩
   for d in m.declarations do
     if let .function {body := .operation tokens,..} := d.value then

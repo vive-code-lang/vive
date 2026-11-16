@@ -55,6 +55,8 @@ def admit (graph : ModuleGraph) (provider : Option Provider.Catalog := none) (op
             m.declarations.any (·.value matches .resource _) do continue
         Ownership.Signatures.admit (Ownership.declarationTypes m) #[(path,m)]
       throw why
+  for dep in graph.modules.extract 1 graph.modules.size do
+    Operations.checkDutyImport dep.label dep.parsed
   let ownerLimit := if failureScopes.singleCountOwner then 1 else ordinaryLimit
   let expanded ← graph.modules.mapM fun unit => do
     return {unit with parsed := ← Operations.expandProjections unit.label unit.parsed provider operationOptions}

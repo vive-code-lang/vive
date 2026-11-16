@@ -77,7 +77,9 @@ private def returnValues : Parse (Array (Option Token × Token)) :=
   argumentList do
     let n ← identifier
     if ← accept ":" then
-      if (← peek).text.front.isDigit || (← peek).text == "-" then return (some n,(← word "S_BODY_WORD").1)
+      if (← peek).text.front.isDigit || (← peek).text == "-" then
+        let (t,v) ← word "S_BODY_WORD"
+        return (some n,{t with text := toString v.toNat})
       return (some n,← identifier)
     return (none,n)
 

@@ -34,7 +34,10 @@ def linkGraph (graph : ModuleGraph) (hasLibrary := true) : Except String Linked 
       for v in graph.modules do
         if let some fw := v.parsed.declarations.find? (fun d => d.value matches .function {body := .forwarding .., ..}) then
           failAt v.label fw.name.toSite "S_UNSUPPORTED" "forwarding resource modules require an explicit checked Core library"
-      failAt u.label u.parsed.declarations[0]!.name.toSite "S_LIBRARY" "resource modules require an explicit checked Core library"
+      -- The provider checker diagnoses prototype-only interfaces from their
+      -- resolved types. An opaque resource needs a provider even without one.
+      if let some owner := u.parsed.declarations.find? (fun d => d.value matches .resource _) then
+        failAt u.label owner.name.toSite "S_LIBRARY" "resource modules require an explicit checked Core library"
   unless root.unit.parsed.declarations.any (fun d => d.value matches .function _ | .projection ..) do
     root.problem root.unit.parsed.name "S_ENTRY" "entry module has no function"
   let mut result : Linked := {}
