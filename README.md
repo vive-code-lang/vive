@@ -22,16 +22,17 @@ Vive pairs compact source with explicit contracts and compiler checks. You direc
 
 *We'll bring the zest.*
 
-Check a Surface program with Python 3.10+. No packages required.
+Install Python 3.11+ for the build driver and the [pinned Lean toolchain](core/README.md#try-it), then check a Surface program.
 
 ```sh
 git clone https://github.com/vive-code-lang/vive.git
 cd vive
+./dev build
 ./surface/vive check surface/spec/examples/sum.vive
 ./surface/vive api surface/spec/examples/sum.vive --entry sum_to
 ```
 
-To run or build it, follow the [Surface quick start](surface/README.md) for Core's pinned Lean toolchain and a C compiler.
+The example sums the integers from 1 to its input. To run it or build a native executable, follow the [Surface quick start](surface/README.md).
 
 ## Built so far
 

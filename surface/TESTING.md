@@ -2,7 +2,7 @@
 
 Choose tests by the behavior changed. Start with the affected compiler or tool suite, then use real Core/reference/native integration when lowering or ABI behavior changes. A retained report is historical evidence, not a new test run.
 
-From the repository root, run the full Python suite with the pinned tokenizer, restored research receipts and canonical temporary paths:
+From the repository root, run the Surface suite with the compiled Lean frontend, the Python test harness, the pinned tokenizer, restored research receipts and canonical temporary paths:
 
 ```sh
 ./dev check surface
@@ -26,11 +26,9 @@ For a single byte-library change, `python3 surface/tests/stdlib/be/check.py`
 runs the frozen big-endian field and AIFF cases through both Surface call
 modes, Core Reference and native O0/O3. It uses the current checkout and
 writes its build products to a temporary directory. Pass `--lake` and `--cc`
-to select the toolchain. For a separate clock of the frontend itself, a
-dependency-free Python environment avoids site startup from unrelated
-packages. On M5 the same DefraDB export took 49 ms there and 172 ms in the
-active development environment. [Byte replay](tests/stdlib/be/README.md) ·
-[Compiler timing commands and conditions](../benchmarks/results/2026-11-13-surface-cli-startup/README.md)
+to select the toolchain. [Byte replay](tests/stdlib/be/README.md)
+
+Time a cold CLI invocation separately from repeated requests to an already running `surfaceCompiler serve` process. For a package, measure the clean build, a no-op rebuild and a rebuild after a helper edit. Run the emitted native program separately to measure its execution time. The earlier DefraDB study measured Python process startup and environment imports in the compiler at its recorded revision. [M5 and Xeon measurement recipe](../benchmarks/studies/core/surface_frontend_cutover/README.md) · [Historical CLI timing](../benchmarks/results/2026-11-13-surface-cli-startup/README.md)
 
 ## Reference tapes
 

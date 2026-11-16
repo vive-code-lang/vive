@@ -4,6 +4,12 @@ Continue autonomously on main; no owner pause. Root integrates focused Conventio
 Commits, preserves teammate history and verifies every push notice. Read
 [PLAN](PLAN.md), [PROGRESS](PROGRESS.json) and local instructions for active holds.
 
+## Frontend qualification
+
+Build `surfaceCompiler` with the toolchain in `core/lean-toolchain`. Standalone modules, package definitions and Surface bodies in Core frames use the shared Lean expression parser, elaborator and procedure lowerer. The [build guide](BUILDING.md#choose-the-entry-point) identifies which entry supplies each signature. The documented `sum_to(20)` example returned 210 in Core Reference and as a compiled executable on M5.
+
+The [M5 and Xeon qualification](../benchmarks/results/2026-11-16-surface-frontend-cutover/README.md) records separate timings for fresh compiler commands, clean and incremental package builds, and native calls. The [measurement recipe](../benchmarks/studies/core/surface_frontend_cutover/README.md) identifies the fixtures, independent expectations, compiler revisions and host tools. The dated checks below describe their original compiler revisions.
+
 ## Current implementation
 
 The bounded scope connector supports one child, foreground work and immediate
@@ -130,8 +136,7 @@ owner, collection, host and tool milestones stay at their saved pins; use the
 [feature ledger](FEATURES.md), [wrapper guide](tests/records/owned-wrappers/README.md)
 and [history](history/README.md) instead of recreating delivered slices.
 
-Paired D211/C223; inherited peer-reviewed Coreedc9eaf02/817 paths. Historical task receipts
-retain their earlier reviewed boundaries. Atlas [localhost:8791](http://localhost:8791/) serves D210 before acquisition/prefix evidence refresh, build/static exits 0; no fresh browser.
+The paired reference remains draft 211 / contract 223. The [source inventory](../docs/spec/sources.lock.json) records 850 paths at the compiler retirement revision `a34778977`. Historical task receipts retain their original review pins. Atlas [localhost:8791](http://localhost:8791/) serves D210 before acquisition/prefix evidence refresh, build/static exits 0; no fresh browser.
 Port8787 belongs to another project. Seven prefix receiver ELF products retired (217,088 allocated bytes); no owned Rust outputs. Shared active Core cache (~2 GiB)
 is retained for imminent gates. Historical receivers retain UNKNOWN prebuilt associations; current package
 builds record their actual commands and producing revision.

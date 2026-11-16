@@ -1,5 +1,9 @@
 # Specification changes
 
+## Contract 223 implementation update — Lean Surface frontend
+
+The standalone compiler, mixed package members and framed procedures now share the Surface expression and statement parser, type elaboration and procedure lowering. Core still admits the resulting declarations. The public Surface syntax, numeric wire representation, package frame conventions and VC rule set retain their existing definitions. [Compiler entry points](../../surface/CORE_INTERFACE.md#boundary-and-entry-paths) · [Reviewed implementation](https://github.com/vive-code-lang/vive/commit/a34778977225be66af033bbbda24b6907a4016da)
+
 ## Contract 223 integration correction — module adapter
 
 The module adapter accepts the optional call-role argument while preserving

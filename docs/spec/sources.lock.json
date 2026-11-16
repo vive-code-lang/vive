@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "edc9eaf02317d6e3f0d37aa439b8b84bcb335e98",
+  "reviewed_commit": "a34778977225be66af033bbbda24b6907a4016da",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -985,13 +985,13 @@
       "path": "core/Vive/Core/Optimize/Inputs.lean"
     },
     {
-      "path": "core/Vive/Core/Native/Workers.lean"
+      "path": "core/Vive/Core/Optimize/Workers.lean"
     },
     {
-      "path": "core/Vive/Core/Native/RecordFields.lean"
+      "path": "core/Vive/Core/Optimize/RecordFields.lean"
     },
     {
-      "path": "core/Vive/Core/Native/RecordFieldsProof.lean"
+      "path": "core/Vive/Core/Optimize/RecordFieldsProof.lean"
     },
     {
       "path": "core/runtime/owned_channel.c"
@@ -2041,7 +2041,7 @@
       "path": "core/bench/static-methods/Aliases.lean"
     },
     {
-      "path": "core/Vive/Core/ScalarOutputs.lean"
+      "path": "core/Vive/Core/Check/Elaboration.lean"
     },
     {
       "path": "core/spec/examples/discarded-owned-result.vive"
@@ -2453,7 +2453,106 @@
     },
     {
       "path": "core/Vive/Core/KeyLower/SourceGraph.lean"
+    },
+    {
+      "path": "core/SurfaceMain.lean"
+    },
+    {
+      "path": "core/Vive/Source/Syntax.lean"
+    },
+    {
+      "path": "core/runtime/source_io/ViveSourceIO.lean"
+    },
+    {
+      "path": "core/runtime/source_io/regular.c"
+    },
+    {
+      "path": "core/Vive/Core/Declarations/Interface.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Syntax.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Declarations.lean"
+    },
+    {
+      "path": "core/Vive/Surface/ModuleGraph.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Resolve.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Types.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Elaboration.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Profiles.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Ownership.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Effects.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Concurrency/Admission.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Provider/Prepare.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Provider/Load.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Host.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Pipeline.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Lowering/Layout.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Body.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Framed.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Operations.lean"
+    },
+    {
+      "path": "core/Vive/Surface/CallPlan.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Export.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Frontend.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Program.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Package/ABI.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Package/Interface.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Package/Sources.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Authoring.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Driver.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Driver/Protocol.lean"
     }
   ],
-  "review_reason": "Review same-file typed calls, retained results, and packed byte projections through shared Core admission and the production callers."
+  "review_reason": "Reviewed the shared Lean Surface syntax, elaboration, admission and lowering, package ABI preparation, framed bodies, Core imports and replay, and the standalone command and machine protocol. Updated four retired paths to their current optimizer or typed-call implementation."
 }

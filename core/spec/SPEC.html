@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html" aria-current="page">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#scope-status-and-notation">Scope, status and notation</a></li><li><a href="#a-complete-ordinary-program">A complete ordinary program</a></li><li><a href="#ordinary-source-and-grammar">Ordinary source and grammar</a></li><li><a href="#physical-values-and-arithmetic">Physical values and arithmetic</a></li><li><a href="#procedures-contexts-and-control">Procedures, contexts and control</a></li><li><a href="#operations-and-outcome-edges">Operations and outcome edges</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#calls-partitions-and-loans">Calls, partitions and loans</a></li><li><a href="#validity-and-references">Validity and references</a></li><li><a href="#typed-records-and-storage">Typed records and storage</a></li><li><a href="#scoped-work-and-observations">Scoped work and observations</a></li><li><a href="#cancellation-devices-and-external-completion">Cancellation, devices and external completion</a></li><li><a href="#linked-communication-libraries">Linked communication libraries</a></li><li><a href="#extensible-resource-rules">Extensible resource rules</a></li><li><a href="#visibility-and-named-frames">Visibility and named frames</a></li><li><a href="#host-leaves-and-callable-exports">Host leaves and callable exports</a></li><li><a href="#scoped-traversal-api">Scoped traversal API</a></li><li><a href="#admission-and-modeled-execution">Admission and modeled execution</a></li><li><a href="#optimization-and-native-rendering">Optimization and native rendering</a></li><li><a href="#runtime-and-target-boundaries">Runtime and target boundaries</a></li><li><a href="#diagnostics-and-observable-results">Diagnostics and observable results</a></li><li><a href="#compiler-work-and-capabilities">Compiler work and capabilities</a></li><li><a href="#editions-and-cross-layer-compatibility">Editions and cross-layer compatibility</a></li><li><a href="#running-the-reference-tools">Running the reference tools</a></li><li><a href="#formal-model-and-proof-boundaries">Formal-model and proof boundaries</a></li><li><a href="#interface-source-appendix">Interface source appendix</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../surface/spec/SPEC.html">Companion Surface spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Core</h1><p class="lead">The checked foundation for values, control flow and resource responsibility.</p><p class="edition">C0 / 0.1-draft.211 / contract 223<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/edc9eaf02317d6e3f0d37aa439b8b84bcb335e98">edc9eaf</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Core</h1><p class="lead">The checked foundation for values, control flow and resource responsibility.</p><p class="edition">C0 / 0.1-draft.211 / contract 223<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/a34778977225be66af033bbbda24b6907a4016da">a347789</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.</p>
 <p>Start with <a href="#scope-status-and-notation">scope, status and notation</a> to identify the profile a rule applies to, then read the <a href="#a-complete-ordinary-program">ordinary program</a> and <a href="#ordinary-source-and-grammar">source grammar</a>. Shared <code>VC-</code> rules connect this reference to Surface; <code>C-</code> rules describe Core details. The <a href="#qualification-notes">qualification notes</a> record bounded studies and do not extend those rules.</p>
 <section class="chapter"><h2 id="scope-status-and-notation">Scope, status and notation</h2>
@@ -205,7 +205,7 @@ information; they are not optional effect summaries. Keep the package driver
 and compiler protocol paired. Placement preserves the declared exits,
 writebacks, faults and grants; native rendering and linking remain trusted.</p>
 <h4 id="file-authored-procedures">File-authored procedures</h4>
-<p>The file loader supports ordinary Core declarations, complete self-contained Surface modules and Surface bodies within a Core declaration. File imports resolve relative to the declaring file. Packages resolve logical module imports through their shared interfaces.</p>
+<p>The file loader supports ordinary Core declarations, complete Surface modules and Surface bodies within a Core declaration. File imports resolve relative to the declaring file. Packages resolve logical module imports through their shared interfaces. All three Surface entry paths use the Lean body parser, elaborator and procedure lowerer. <a href="../../surface/CORE_INTERFACE.md#boundary-and-entry-paths">Source and Core entry points</a></p>
 <pre><code class="language-vive">proc packet_word in src:bytes pos:word out?:word ok = out err =
 surface {
   return Word(src.u32be[pos]);
@@ -2847,13 +2847,13 @@ lake exe nativeC bind-rust spec/examples/host.vive /tmp/vive-host read_point viv
 <td><a href="../Vive/Core/Optimize/Inputs.lean">core/Vive/Core/Optimize/Inputs.lean</a></td>
 </tr>
 <tr>
-<td><a href="https://github.com/vive-code-lang/vive/blob/edc9eaf02317d6e3f0d37aa439b8b84bcb335e98/core/Vive/Core/Native/Workers.lean">core/Vive/Core/Native/Workers.lean</a></td>
+<td><a href="../Vive/Core/Optimize/Workers.lean">core/Vive/Core/Optimize/Workers.lean</a></td>
 </tr>
 <tr>
-<td><a href="https://github.com/vive-code-lang/vive/blob/edc9eaf02317d6e3f0d37aa439b8b84bcb335e98/core/Vive/Core/Native/RecordFields.lean">core/Vive/Core/Native/RecordFields.lean</a></td>
+<td><a href="../Vive/Core/Optimize/RecordFields.lean">core/Vive/Core/Optimize/RecordFields.lean</a></td>
 </tr>
 <tr>
-<td><a href="https://github.com/vive-code-lang/vive/blob/edc9eaf02317d6e3f0d37aa439b8b84bcb335e98/core/Vive/Core/Native/RecordFieldsProof.lean">core/Vive/Core/Native/RecordFieldsProof.lean</a></td>
+<td><a href="../Vive/Core/Optimize/RecordFieldsProof.lean">core/Vive/Core/Optimize/RecordFieldsProof.lean</a></td>
 </tr>
 <tr>
 <td><a href="../runtime/owned_channel.c">core/runtime/owned_channel.c</a></td>
@@ -3903,7 +3903,7 @@ lake exe nativeC bind-rust spec/examples/host.vive /tmp/vive-host read_point viv
 <td><a href="../bench/static-methods/Aliases.lean">core/bench/static-methods/Aliases.lean</a></td>
 </tr>
 <tr>
-<td><a href="https://github.com/vive-code-lang/vive/blob/edc9eaf02317d6e3f0d37aa439b8b84bcb335e98/core/Vive/Core/ScalarOutputs.lean">core/Vive/Core/ScalarOutputs.lean</a></td>
+<td><a href="../Vive/Core/Check/Elaboration.lean">core/Vive/Core/Check/Elaboration.lean</a></td>
 </tr>
 <tr>
 <td><a href="examples/discarded-owned-result.vive">core/spec/examples/discarded-owned-result.vive</a></td>
@@ -4315,6 +4315,105 @@ lake exe nativeC bind-rust spec/examples/host.vive /tmp/vive-host read_point viv
 </tr>
 <tr>
 <td><a href="../Vive/Core/KeyLower/SourceGraph.lean">core/Vive/Core/KeyLower/SourceGraph.lean</a></td>
+</tr>
+<tr>
+<td><a href="../SurfaceMain.lean">core/SurfaceMain.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Source/Syntax.lean">core/Vive/Source/Syntax.lean</a></td>
+</tr>
+<tr>
+<td><a href="../runtime/source_io/ViveSourceIO.lean">core/runtime/source_io/ViveSourceIO.lean</a></td>
+</tr>
+<tr>
+<td><a href="../runtime/source_io/regular.c">core/runtime/source_io/regular.c</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Core/Declarations/Interface.lean">core/Vive/Core/Declarations/Interface.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Surface/Syntax.lean">core/Vive/Surface/Syntax.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Surface/Declarations.lean">core/Vive/Surface/Declarations.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Surface/ModuleGraph.lean">core/Vive/Surface/ModuleGraph.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Surface/Resolve.lean">core/Vive/Surface/Resolve.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Surface/Types.lean">core/Vive/Surface/Types.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Surface/Elaboration.lean">core/Vive/Surface/Elaboration.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Surface/Profiles.lean">core/Vive/Surface/Profiles.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Surface/Ownership.lean">core/Vive/Surface/Ownership.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Surface/Effects.lean">core/Vive/Surface/Effects.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Surface/Concurrency/Admission.lean">core/Vive/Surface/Concurrency/Admission.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Surface/Provider/Prepare.lean">core/Vive/Surface/Provider/Prepare.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Surface/Provider/Load.lean">core/Vive/Surface/Provider/Load.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Surface/Host.lean">core/Vive/Surface/Host.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Surface/Pipeline.lean">core/Vive/Surface/Pipeline.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Surface/Lowering/Layout.lean">core/Vive/Surface/Lowering/Layout.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Surface/Body.lean">core/Vive/Surface/Body.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Surface/Framed.lean">core/Vive/Surface/Framed.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Surface/Operations.lean">core/Vive/Surface/Operations.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Surface/CallPlan.lean">core/Vive/Surface/CallPlan.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Surface/Export.lean">core/Vive/Surface/Export.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Surface/Frontend.lean">core/Vive/Surface/Frontend.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Surface/Program.lean">core/Vive/Surface/Program.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Surface/Package/ABI.lean">core/Vive/Surface/Package/ABI.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Surface/Package/Interface.lean">core/Vive/Surface/Package/Interface.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Surface/Package/Sources.lean">core/Vive/Surface/Package/Sources.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Surface/Authoring.lean">core/Vive/Surface/Authoring.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Surface/Driver.lean">core/Vive/Surface/Driver.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Surface/Driver/Protocol.lean">core/Vive/Surface/Driver/Protocol.lean</a></td>
 </tr>
 </tbody>
 </table></div>
@@ -4898,5 +4997,5 @@ custody; existing Core calls, guards, cleanup and word ABI are unchanged. No new
 Core theorem or provider/native-refinement claim follows.
 <a href="../../surface/spec/SPEC.html#s-record-011">Surface rule</a>.</p></section></article><footer class="endnote"><span>One language. Shared contracts.</span><a href="../../surface/spec/SPEC.html">Read the Surface specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: edc9eaf02317d6e3f0d37aa439b8b84bcb335e98 -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: a34778977225be66af033bbbda24b6907a4016da -->
 </body></html>

@@ -146,15 +146,9 @@ conditional instance-coupled case requires a separately declared association;
 otherwise detect an admitted policy fault with an independent event oracle.
 Duplicate consumption and use-after-consume remain separate static obligations.
 
-## Implemented internal descriptor checkpoint
+## Internal descriptor study at `dc2ca1023`
 
-`surface/compiler/owned_products.py` now keeps a private one-owner product's
-logical fields separate from its physical Core fields. It derives the child's
-exact terminal from an ordinarily checked resource declaration, retains metadata
-domain names/bounds, and refuses the currently excluded profiles. It neither
-registers a Source type nor changes the copyable `RecordType` path. The descriptor
-retains shared checked projection objects; frozen fields are not a freshness or
-metadata-authority guarantee.
+The [descriptor at this revision](https://github.com/vive-code-lang/vive/blob/dc2ca1023/surface/compiler/owned_products.py) kept the product’s logical fields separate from its physical Core fields. It derived the child’s terminal from a checked resource declaration and retained metadata domains and bounds. The frozen descriptor recorded checked projections for that study. The current [owned-product query](../../core/Vive/Surface/Ownership/Product.lean) derives its worker interface from the checked Surface program and provider. [Physical carriers](../../core/Vive/Surface/Ownership/Carriers.lean)
 
 The experimental generator accepts that descriptor through `plan_for_product`.
 The replay at `dc2ca1023` passes the two original Core-generation histories through

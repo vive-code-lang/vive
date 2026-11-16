@@ -8,6 +8,8 @@ The pair is a living draft. Surface S0 specifies a concrete source candidate and
 
 For an editorial change, edit the authored Markdown, preserve rule IDs and semantics, then regenerate and check both HTML editions. For a language or interface change, follow [A change to either language](#a-change-to-either-language), review both references and the compatibility manifest, and run the affected conformance cases. Refresh the source lock only after deliberately reviewing changed interface source. For reader CSS, JavaScript or navigation changes, also run the browser checks.
 
+The executable implementation of this development profile uses the [Lean Surface frontend](../../core/Vive/Surface/Frontend.lean) and the [Core checker](../../core/Vive/Core/Check.lean). The [independent grammar probe](../../scripts/spec_grammar.py) recognizes examples for the document checks. Run actual compiler and native tests separately when qualifying a language or implementation change.
+
 ## Files and authority
 
 | File | Responsibility |
@@ -32,12 +34,11 @@ If source, text and tests disagree, record a defect and resolve the intended beh
 From the repository root:
 
 ```sh
-.venv/bin/python scripts/specs.py --write
-.venv/bin/python scripts/specs.py --check
-.venv/bin/python scripts/specs.py --conformance
-python3 -m unittest discover -s surface/tests -p 'test_*.py' -v
-python3 surface/tests/integration.py --report /tmp/vive-surface-tests.json
-python3 surface/tests/exports.py --artifacts /tmp/vive-surface-exports
+make specs spec-check spec-conformance PYTHON=.venv/bin/python
+./dev build
+./dev check surface
+python3 surface/tests/cross_layer/integration.py --report /tmp/vive-surface-tests.json
+python3 surface/tests/cross_layer/exports.py --artifacts /tmp/vive-surface-exports
 ./vive docs --build-only
 .venv/bin/python scripts/check_site.py
 ./vive docs --port 8787

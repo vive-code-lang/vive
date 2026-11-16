@@ -1,6 +1,6 @@
 # Checked body edits
 
-Use this tool when changing a function body while preserving its checked declaration and module context. Start with `inspect`, retain its revision, and pass that revision to `apply`.
+Use this tool when changing a function body while preserving its checked declaration and module context. Start with `inspect`, retain its revision, and pass that revision to `apply`. Run `./dev build` once so the editor can ask the Lean frontend for checked declarations and source ranges. The editor owns the Git revision check and file replacement. [Frontend request client](tools/native_frontend.py)
 
 An agent can replace one scalar function body against an exact source revision. The experimental tool checks the complete updated module graph before publishing the entry file. A stale revision, malformed body or semantic error leaves the source unchanged.
 

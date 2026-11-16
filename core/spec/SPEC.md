@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.211 / contract 223.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `edc9eaf02317d6e3f0d37aa439b8b84bcb335e98`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.211 / contract 223.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `a34778977225be66af033bbbda24b6907a4016da`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -202,7 +202,7 @@ writebacks, faults and grants; native rendering and linking remain trusted.
 
 #### File-authored procedures
 
-The file loader supports ordinary Core declarations, complete self-contained Surface modules and Surface bodies within a Core declaration. File imports resolve relative to the declaring file. Packages resolve logical module imports through their shared interfaces.
+The file loader supports ordinary Core declarations, complete Surface modules and Surface bodies within a Core declaration. File imports resolve relative to the declaring file. Packages resolve logical module imports through their shared interfaces. All three Surface entry paths use the Lean body parser, elaborator and procedure lowerer. [Source and Core entry points](../../surface/CORE_INTERFACE.md#boundary-and-entry-paths)
 
 ```vive
 proc packet_word in src:bytes pos:word out?:word ok = out err =
@@ -2500,9 +2500,9 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Core/Check/SlotDeclarations.lean](../Vive/Core/Check/SlotDeclarations.lean) |
 | [core/Vive/Core/Parallel.lean](../Vive/Core/Parallel.lean) |
 | [core/Vive/Core/Optimize/Inputs.lean](../Vive/Core/Optimize/Inputs.lean) |
-| [core/Vive/Core/Native/Workers.lean](https://github.com/vive-code-lang/vive/blob/edc9eaf02317d6e3f0d37aa439b8b84bcb335e98/core/Vive/Core/Native/Workers.lean) |
-| [core/Vive/Core/Native/RecordFields.lean](https://github.com/vive-code-lang/vive/blob/edc9eaf02317d6e3f0d37aa439b8b84bcb335e98/core/Vive/Core/Native/RecordFields.lean) |
-| [core/Vive/Core/Native/RecordFieldsProof.lean](https://github.com/vive-code-lang/vive/blob/edc9eaf02317d6e3f0d37aa439b8b84bcb335e98/core/Vive/Core/Native/RecordFieldsProof.lean) |
+| [core/Vive/Core/Optimize/Workers.lean](../Vive/Core/Optimize/Workers.lean) |
+| [core/Vive/Core/Optimize/RecordFields.lean](../Vive/Core/Optimize/RecordFields.lean) |
+| [core/Vive/Core/Optimize/RecordFieldsProof.lean](../Vive/Core/Optimize/RecordFieldsProof.lean) |
 | [core/runtime/owned_channel.c](../runtime/owned_channel.c) |
 | [core/std/owned_channel.vive](../std/owned_channel.vive) |
 | [core/std/buffer_session.vive](../std/buffer_session.vive) |
@@ -2852,7 +2852,7 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/static-methods/nested-disposal.vive](../bench/static-methods/nested-disposal.vive) |
 | [core/Vive/Core/Disposal/Issued.lean](../Vive/Core/Disposal/Issued.lean) |
 | [core/bench/static-methods/Aliases.lean](../bench/static-methods/Aliases.lean) |
-| [core/Vive/Core/ScalarOutputs.lean](https://github.com/vive-code-lang/vive/blob/edc9eaf02317d6e3f0d37aa439b8b84bcb335e98/core/Vive/Core/ScalarOutputs.lean) |
+| [core/Vive/Core/Check/Elaboration.lean](../Vive/Core/Check/Elaboration.lean) |
 | [core/spec/examples/discarded-owned-result.vive](examples/discarded-owned-result.vive) |
 | [core/spec/examples/discarded-scalar-result.vive](examples/discarded-scalar-result.vive) |
 | [core/Vive/Core/Disposal/InstanceReach.lean](../Vive/Core/Disposal/InstanceReach.lean) |
@@ -2990,6 +2990,39 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Compiler/Package/Refinements.lean](../Vive/Compiler/Package/Refinements.lean) |
 | [core/Vive/Core/SSA/WordFacts.lean](../Vive/Core/SSA/WordFacts.lean) |
 | [core/Vive/Core/KeyLower/SourceGraph.lean](../Vive/Core/KeyLower/SourceGraph.lean) |
+| [core/SurfaceMain.lean](../SurfaceMain.lean) |
+| [core/Vive/Source/Syntax.lean](../Vive/Source/Syntax.lean) |
+| [core/runtime/source_io/ViveSourceIO.lean](../runtime/source_io/ViveSourceIO.lean) |
+| [core/runtime/source_io/regular.c](../runtime/source_io/regular.c) |
+| [core/Vive/Core/Declarations/Interface.lean](../Vive/Core/Declarations/Interface.lean) |
+| [core/Vive/Surface/Syntax.lean](../Vive/Surface/Syntax.lean) |
+| [core/Vive/Surface/Declarations.lean](../Vive/Surface/Declarations.lean) |
+| [core/Vive/Surface/ModuleGraph.lean](../Vive/Surface/ModuleGraph.lean) |
+| [core/Vive/Surface/Resolve.lean](../Vive/Surface/Resolve.lean) |
+| [core/Vive/Surface/Types.lean](../Vive/Surface/Types.lean) |
+| [core/Vive/Surface/Elaboration.lean](../Vive/Surface/Elaboration.lean) |
+| [core/Vive/Surface/Profiles.lean](../Vive/Surface/Profiles.lean) |
+| [core/Vive/Surface/Ownership.lean](../Vive/Surface/Ownership.lean) |
+| [core/Vive/Surface/Effects.lean](../Vive/Surface/Effects.lean) |
+| [core/Vive/Surface/Concurrency/Admission.lean](../Vive/Surface/Concurrency/Admission.lean) |
+| [core/Vive/Surface/Provider/Prepare.lean](../Vive/Surface/Provider/Prepare.lean) |
+| [core/Vive/Surface/Provider/Load.lean](../Vive/Surface/Provider/Load.lean) |
+| [core/Vive/Surface/Host.lean](../Vive/Surface/Host.lean) |
+| [core/Vive/Surface/Pipeline.lean](../Vive/Surface/Pipeline.lean) |
+| [core/Vive/Surface/Lowering/Layout.lean](../Vive/Surface/Lowering/Layout.lean) |
+| [core/Vive/Surface/Body.lean](../Vive/Surface/Body.lean) |
+| [core/Vive/Surface/Framed.lean](../Vive/Surface/Framed.lean) |
+| [core/Vive/Surface/Operations.lean](../Vive/Surface/Operations.lean) |
+| [core/Vive/Surface/CallPlan.lean](../Vive/Surface/CallPlan.lean) |
+| [core/Vive/Surface/Export.lean](../Vive/Surface/Export.lean) |
+| [core/Vive/Surface/Frontend.lean](../Vive/Surface/Frontend.lean) |
+| [core/Vive/Surface/Program.lean](../Vive/Surface/Program.lean) |
+| [core/Vive/Surface/Package/ABI.lean](../Vive/Surface/Package/ABI.lean) |
+| [core/Vive/Surface/Package/Interface.lean](../Vive/Surface/Package/Interface.lean) |
+| [core/Vive/Surface/Package/Sources.lean](../Vive/Surface/Package/Sources.lean) |
+| [core/Vive/Surface/Authoring.lean](../Vive/Surface/Authoring.lean) |
+| [core/Vive/Surface/Driver.lean](../Vive/Surface/Driver.lean) |
+| [core/Vive/Surface/Driver/Protocol.lean](../Vive/Surface/Driver/Protocol.lean) |
 <!-- sources:end -->
 
 ## Qualification notes

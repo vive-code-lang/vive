@@ -4,9 +4,10 @@ Surface is Vive's higher-level source language and frontend, owned by Shahzad's 
 
 ## Start here
 
-Run from the repository root:
+The build driver uses Python 3.11+ and the [pinned Lean toolchain](../core/README.md#try-it). Run these commands from the repository root.
 
 ```sh
+./dev build
 ./surface/vive check surface/spec/examples/sum.vive
 ./surface/vive api surface/spec/examples/sum.vive
 ./surface/vive run surface/spec/examples/sum.vive --entry sum_to --inputs '[20]'
@@ -14,7 +15,7 @@ Run from the repository root:
 /tmp/vive-sum
 ```
 
-The example returns 210. `run` and `build` require Core's pinned `lake build vive nativeC declarations`; native builds also need a C compiler. The `run` and `build` examples bind the input during emission. For runtime inputs, callable libraries, generated headers and provider integration, use the [build and export guide](BUILDING.md). Consult the [implemented profile](spec/SPEC.md#implemented-scalar-development-profile) before using other S0 examples.
+The example returns 210. The CLI runs the compiled Lean frontend from `core/.lake/build/bin/surfaceCompiler`. These examples bind the input during emission. `build` also uses a system C compiler. For runtime inputs, callable libraries, generated headers and provider integration, use the [build and export guide](BUILDING.md). Consult the [implemented profile](spec/SPEC.md#implemented-scalar-development-profile) before using other S0 examples.
 
 ## Choose a guide
 

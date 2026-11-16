@@ -1,9 +1,9 @@
 # Build and export Surface programs
 
-Run these commands from the repository root. Surface checks Source and emits checked Core procedures; Core supplies admission, reference execution and native C lowering. Build Core's pinned tools first:
+Run these commands from the repository root. Surface checks source and lowers typed functions to Core declarations. Core checks their frames, executes the checked program in its reference interpreter and emits native C. From a checkout with the pinned toolchain installed, build the developer tools first.
 
 ```sh
-(cd core && lake build vive nativeC declarations)
+./dev build
 ```
 
 Use the [Core toolchain setup](../core/README.md#try-it) for the pinned Lean version and macOS deployment target. Native builds also require a system C compiler. See [Core native tools](../core/tools/native.md) for Core's own CLI and [the interface](CORE_INTERFACE.md#boundary-and-entry-paths) for the layer boundary.
@@ -12,9 +12,29 @@ Use the [Core toolchain setup](../core/README.md#try-it) for the pinned Lean ver
 
 Use the [quick start](README.md#start-here) to check and run a program with fixed inputs. `build` binds the selected inputs during emission. For inputs supplied on each call, export the procedure below or build a shared library. Use `./surface/vive api FILE --entry NAME` to inspect one entry's declared interface and the [editing guide](EDITING.md) to change a checked body.
 
-Within a Core file, `surface {` and `surface -> place {` keep the declared physical frame. Run `core/.lake/build/bin/vive check FILE` directly. The Lean frontend parses the body, resolves its numeric expressions and call scopes, and hands located instructions to Core. A self-contained Surface `module`, the Surface CLI and shared package definitions use the Python frontend.
+Choose the entry point according to where the function gets its signature.
+
+| Source | Check from the repository root | Where the signature comes from |
+| --- | --- | --- |
+| A Surface `module` | `./surface/vive check FILE` | The module declares its public members and can infer private types. |
+| A named package with Surface and Core implementations | `./vive package check DIRECTORY` | The package interface supplies the declared member; a typed public implementation can also supply its own signature. |
+| A `surface {` or `surface -> place {` body in a Core `proc` | `core/.lake/build/bin/vive check FILE` | The procedure's physical Core frame supplies parameter types and its fresh or retained result place. |
+
+All three use the Lean expression and statement parser, type elaboration and procedure lowering. The Core file and package loaders consume the declarations in memory. Use `emit-core-export` to inspect a callable entry as Core text. [Source and Core entry points](CORE_INTERFACE.md#boundary-and-entry-paths)
 
 A successful guard can prove later arithmetic safe. In `count <= (capacity - start) / stride`, the subtraction and division can refuse. When the comparison succeeds, `start + count * stride` fits in `capacity`. Write the checked operations directly. The compiler carries that proof through immutable bindings and invalidates it when the count changes. Use `+%`, `-%` and `*%` for arithmetic whose intended result wraps. When comparing translations, inspect the emitted worker *and its callers* to see whether the branch ordering, fast exit or arithmetic changed after inlining. [File procedure reference](../core/spec/SPEC.md#file-authored-procedures) · [Production lift study](../benchmarks/studies/core/surface_lift/README.md)
+
+## Call the frontend from a tool
+
+`surfaceCompiler request` reads one JSON object on stdin. `surfaceCompiler serve` accepts one object per line, writes one response per line and exits when stdin closes. Each request carries its own source path and options. Python tools can reuse the bundled client from the repository root.
+
+```python
+from surface.tools.native_frontend import request
+
+api = request("api", path="surface/spec/examples/sum.vive", entry="sum_to")
+```
+
+Both command-line and machine requests use the same driver. The client returns the `result` object or raises a diagnostic with its original code and location. [Request protocol](../core/Vive/Surface/Driver/Protocol.lean) · [Tool client](tools/native_frontend.py)
 
 ## Export runtime inputs
 
@@ -44,8 +64,7 @@ For a single entry, `--export-name` changes the C symbol/header. `--calls shared
 
 ```sh
 ./surface/vive check surface/tests/libraries/multi-output/program.vive \
-  --core-library surface/tests/libraries/multi-output/provider.vive \
-  --core-query compiled
+  --core-library surface/tests/libraries/multi-output/provider.vive
 ```
 
-This command needs the pinned Lake on `PATH`, in `LAKE`, or passed with `--lake`. It checks the Source declarations against the provider. Full Core admission is a separate step. See the [provider qualification](tests/libraries/multi-output/admission/CANDIDATE.md) and [independent test plan](TESTING.md) before extending a connector.
+The compiled frontend reads the provider’s public declaration interface and checks its Surface bindings. To admit the generated client and its actual calls, export it and run the Core checker. See the [provider qualification](tests/libraries/multi-output/admission/CANDIDATE.md) and [independent test plan](TESTING.md) before extending a connector.

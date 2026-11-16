@@ -24,7 +24,7 @@ The service combines the FIFO, a published cell, an owned buffer and a transacti
 
 Use the [native manual](tools/native.md) to compile standalone programs, export callable C workers or generate Rust bindings. Run `python3 bench/native/check.py` for the native differential fixture; its [guide](bench/native/README.md) explains observation receipts.
 
-The Lean file frontend accepts Core instructions and structured Surface bodies in the same source graph. A `surface {` body enters Core admission in the same process as its caller. Complete `module` files and logical package interfaces use the Python Surface frontend. Both routes supply the same Core checker and native emitter. [File procedure reference](spec/SPEC.md#file-authored-procedures)
+The file loader accepts complete Surface modules and `surface {` bodies alongside ordinary Core procedures. The Surface CLI and the package driver use the same Lean body parser, elaborator and lowerer. A framed body keeps its declared Core places. All three routes enter the Core checker and native emitter. [File procedure reference](spec/SPEC.md#file-authored-procedures) · [Surface entry points](../surface/BUILDING.md#choose-the-entry-point)
 
 ### Native code generation and handwritten instructions
 

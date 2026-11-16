@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.211 / contract 223.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `edc9eaf02317d6e3f0d37aa439b8b84bcb335e98`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.211 / contract 223.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `a34778977225be66af033bbbda24b6907a4016da`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -26,7 +26,7 @@ The language reference describes observable behavior and accepted contracts. Opt
 
 Calls use bounded inlining by default; recursion is unsupported. A standalone generated Core `main` binds the supplied inputs, checks domain contracts and uses Core's public executable admission. A private terminal `err` path transports a scalar trap; Surface has no recovery handler for it. The native development executable reports Core observation JSON, including `status: err` for a trap, and exits zero after a completed observation. The Surface `run` command maps this to `status: trap` and exit 1. Host transport errors, tool failures and timeouts are distinct from language traps.
 
-`check` performs Surface semantic checks; with `--core-library` it also queries and checks that Core dependency, without admitting the generated client; `emit-core` emits inspectable source and optional source maps. `run` and `build` require actual Core checking/admission. Native `build` uses the existing C renderer/runtime with observation support at `-O0` or `-O2`. These artifacts include diagnostic/runtime costs and are not production footprint measurements. The compiler is Python development tooling; generated programs do not execute a Python runtime.
+`check` performs Surface semantic checks; with `--core-library` it also queries and checks that Core dependency, without admitting the generated client; `emit-core` emits inspectable source and optional source maps. `run` and `build` require actual Core checking/admission. Native `build` uses the existing C renderer/runtime with observation support at `-O0` or `-O2`. These artifacts include diagnostic/runtime costs and are not production footprint measurements. The development frontend is compiled with the Lean toolchain in `core/lean-toolchain`. Native programs execute the generated Core workers.
 
 For scalar-only signatures, `emit-core-export` emits a typed-storage procedure named `surface_export` by default with runtime word parameters and one result. Copyable outcome boundaries use S-OUTCOME-006 and the result transport below. Core's `nativeC export` checks and emits the callable C entry. Its arguments follow Surface parameter order, followed by a valid, aligned, writable `uint64_t *result`. Success returns true and writes the scalar value; a trap returns false without changing the caller's result. A successful Bool false is true with result zero. The entry retains domain guards and uses no copied input buffer or result sentinel. It needs the Core runtime headers but no `runtime.c` linkage. This command emits source; native build automation and a generated Rust wrapper are not part of the command.
 
@@ -622,8 +622,7 @@ most the unsigned word ceiling; negative values are at least -2^63. The declared
 entry domain then selects signed or unsigned carrier admission. S-NUMERIC-005
 CLI run results decode signed mathematical values; raw native words stay unsigned. Bare unsafe JSON numbers, small numeric strings, floats,
 noncanonical strings and over-word values refuse S_INPUT/exit2. Decode before
-nominal input checks. The internal semantic Emitter may accept exact Python
-integers directly; it does not gain general string coercion.
+nominal input checks. The elaborator and lowerer use exact integers internally. Decimal-string decoding belongs to the CLI boundary.
 
 Generated standalone observation executables retain the **Core** observation
 protocol, including raw numeric word payloads. Surface CLI run parses that exactly
@@ -4251,7 +4250,7 @@ The loader supplies all recursively parsed groups. Both original preflight and
 reconstructed Linked declaration partitions MUST retain required metadata,
 public/alias relationships and graph-wide exclusions. Linked completeness is
 checked against current declaration tables. These structural facts do not
-cryptographically authenticate arbitrary hand-built Python objects or source
+cryptographically authenticate arbitrary hand-built declaration tables or source
 text omitted from an invented metadata set. No caller boolean substitutes for
 the actual loader/table authorities.
 
@@ -4284,7 +4283,7 @@ Validate every original declaration, including unused members, and reconstruct
 Linked partitions against the complete current tables. This MUST run without
 count loops; missing, stale, overlapping or partial partitions and invalid
 alias/public membership MUST reject. These structural facts do not authenticate
-source omitted from invented Python objects. Each function has at most one root;
+source omitted from hand-built declaration tables. Each function has at most one root;
 existing descriptor nonescape, resource/record/host/Words/projection/operation
 exclusions and extra/transitive-import fences remain. No new Core instruction,
 ABI, numerical default or public descriptor value is introduced.
@@ -4320,7 +4319,7 @@ reborrow adapters/frames. All declarations, including unused ones, are checked.
 Ordinary errors and later traps preserve prior writes; no rollback or output
 publication on trap is added. Missing/stale/overlapping partitions or cached
 approval flags grant no authority. Structural checks do not authenticate source
-omitted from invented Python objects.
+omitted from hand-built declaration tables.
 
 The [frozen graph contract](../tests/libraries/byte-module-dag/CONTRACT.md)
 separates nineteen sibling/diamond value/effect histories from Source/Linked
@@ -4345,7 +4344,7 @@ cycles, duplicate aliases, omitted/overlapping partitions and unknown targets
 reject. A cached approval flag grants no authority. All declarations are checked,
 including unused ones. Public API closure retains canonical defining-module
 identities and private visibility. Structural validation does not authenticate
-source omitted from invented Python objects.
+source omitted from hand-built declaration tables.
 
 Provider-bound and forwarding window profiles retain their separate topology.
 Count/Words composition requires S-ITER-003. This rule adds no mutable/stored/escaping word views,

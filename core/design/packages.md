@@ -34,6 +34,8 @@ core = ["reader.vive", "client.vive"]
 "packet.accept" = "vive_packet_accept"
 ```
 
+The manifest selects the files, and the Lean package frontend resolves their shared declarations and constructs the physical frames. It passes Surface bodies to the same elaborator and lowerer used by standalone modules. [Package source admission](../Vive/Surface/Package/Sources.lean) · [Surface elaboration](../Vive/Surface/Elaboration.lean)
+
 An interface declares `pub valid(view input:Bytes, index:Word) -> Bool;`. Its Surface implementation starts with `implements valid(input, index) {`. Its [Core implementation](../tests/integration/packages/mixed/policy-core.vive) starts with `implements valid in input index answer?`. Select exactly one implementation. Both the Surface call `valid(input, index)` and the Core call `call packet.valid input index answer ?` keep their spelling. Without an interface file, an explicitly typed public Surface definition supplies its own signature. Ordinary Core procedures remain available through their qualified module names. An interface member without `pub` is callable inside its module. `[exports]` selects the C entry points separately.
 
 A returned `Result.Err` normally uses the success continuation and carries a tag and payload. For a Core procedure that already returns its constructor payloads on different exits, write their meaning in the interface.

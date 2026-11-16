@@ -35,9 +35,7 @@ No failed receipt was relabeled as a pass. Use `.venv/bin/python` and its PATH.
 Peer a7b4ca09c is merged at ec93ac206, preserving113 production lifts and typed
 file-call work.34affected tests pass; both standalone emitted Core products are
 byte-identical to89bd. No new full/native gate is attributed to this later merge.
-Paired draft211/contract223, inherited peer-reviewed Coreedc9eaf02/817paths;
-latest paired checks0. Required Coretools were built61b at0/47.22s; no later
-Core/Vive implementation change in this intake. Preserve separate tool provenance.
+That intake used draft 211 / contract 223 and the earlier `edc9eaf02` review. Its Core tools were built at `61b` (exit 0, 47.22 s). The [current source review](docs/spec/sources.lock.json) covers 850 paths at `a34778977`, with both generated editions checked.
 
 Next: strengthen authoring comparisons, derived contracts and per-function
 lowering using the existing ModuleContract/PackageEmitter path. The study is
@@ -51,9 +49,7 @@ all15-policy equivalence claimed. Study raw is [Release/download/restore verifie
 
 Earlier writer original8/acquisition4/prefix4 and their source/program receipts
 remain separate and release-verified. Shared active Core cache (~2GiB) retained;
-no owned Rust outputs. Jeff/CorePerf owns the measured Lean port of the file-authored production subset;
-coordinate source_units/file loading changes. Python standalone resources stay a
-separate control. Atlas8791 remainsD210 before latest evidence;8787 belongs
+no owned Rust outputs. Standalone modules, package definitions and framed procedures use the shared Lean Surface frontend. The [Surface checkpoint](surface/STATE.md#frontend-qualification) links the M5/Xeon compiler, rebuild and native measurements. Atlas8791 remainsD210 before latest evidence;8787 belongs
 to another project. Last publishedb654; later fixes/intake/retention/checkpoints
 need push and a verified broadcast. No language completion, native theorem,
 speed/size, whole-agent minimum2x or full-database parity claim.
