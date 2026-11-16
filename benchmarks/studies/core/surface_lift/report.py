@@ -106,9 +106,18 @@ def main():
     p.add_argument('--output',required=True,type=Path)
     p.add_argument('--base',default=BASE)
     p.add_argument('--tokens',action='store_true')
+    p.add_argument('--caller-attribution',type=Path,help='single-procedure substitutions that changed a slower compiled caller')
     a=p.parse_args()
     read=lambda files:[json.loads(f.read_text()) for f in files]
     rows=decisions(read(a.screen),read(a.repeat))
+    if a.caller_attribution:
+        by_candidate=collections.defaultdict(list)
+        for entry in json.loads(a.caller_attribution.read_text()):
+            if entry['changed']:
+                by_candidate[tuple(entry['candidate'])].append(entry['caller'])
+        for row in rows:
+            if key(row) in by_candidate:
+                row.update(accepted=False,held_for_callers=by_candidate[key(row)])
     data=dict(base=git('rev-parse',a.base).strip(),revision=git('rev-parse','HEAD').strip(),cases=rows)
     if a.tokens:
         data['tokens']=tokens(a.base,rows)
