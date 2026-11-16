@@ -30,184 +30,246 @@ private foreign trusted nounwind proc io_free_input c vbsf_free_input in h:word 
 private foreign trusted nounwind proc io_unref_output c vbsf_unref_output in h:word ok = err =
 
 private proc acquire_inline in kind:word input?:BsfInput size?:word why?:word ok = input size err = why
-  locals h:word
-  call io_receive kind h size why else failed
-  pack input h
-  return ok
-failed: return err
+surface frame {
+  let h:word;
+  invoke io_receive(kind, h, size, why) else failed;
+  pack(input, h);
+  return ok;
+failed:
+  return err;
+}
 end
 
 private proc acquire_heap in input?:BsfDetached size?:word why?:word ok input size err why
-  locals h:word
-  call io_receive_heap h size why else failed
-  pack input h
-  return ok
-failed: return err
+surface frame {
+  let h:word;
+  invoke io_receive_heap(h, size, why) else failed;
+  pack(input, h);
+  return ok;
+failed:
+  return err;
+}
 end
 
 private proc release_input in input:BsfInput ok - err -
-  locals h:word
-  unpack input h
-  call io_unref_input h ?
-  return ok
+surface frame {
+  let h:word;
+  unpack(input, h);
+  invoke io_unref_input(h) ?;
+  return ok;
+}
 end
 
 private proc free_input in packet:BsfDetached ok - err -
-  locals h:word
-  unpack packet h
-  call io_free_input h ?
-  return ok
+surface frame {
+  let h:word;
+  unpack(packet, h);
+  invoke io_free_input(h) ?;
+  return ok;
+}
 end
 
 private proc trim in input:BsfInput policy:word why?:word ok policy err = why
-  locals h:word
-  unpack input h
-  eq policy 0 -> chomp other
-other: eq policy 1 -> timed_text transform
-transform: call io_transform h why else retained
-  return ok
-chomp:
-  call io_chomp h why else retained
-  return ok
-timed_text: call io_movtext h why else retained
-  return ok
-retained: pack input h
-  return err
+surface frame {
+  let h:word;
+  unpack(input, h);
+  if policy != 0 {
+    guard policy == 1 -> timed_text, transform;
+  transform:
+    invoke io_transform(h, why) else retained;
+    return ok;
+  }
+  invoke io_chomp(h, why) else retained;
+  return ok;
+timed_text:
+  invoke io_movtext(h, why) else retained;
+  return ok;
+retained:
+  pack(input, h);
+  return err;
+}
 end
 
 private proc forward in input:BsfInput ok - err -
-  locals h:word
-  unpack input h
-  call io_forward h ?
-  return ok
+surface frame {
+  let h:word;
+  unpack(input, h);
+  invoke io_forward(h) ?;
+  return ok;
+}
 end
 
 private proc allocate<Shell> in input:BsfPacket<Shell> size:word out?:BsfAllocated why?:word ok = out err = why
-  locals allocated:word
-  call io_allocate input.h size allocated why ?
-  pack out allocated
-  return ok
+surface frame {
+  let allocated:word;
+  invoke io_allocate(input.h, size, allocated, why) ?;
+  pack(out, allocated);
+  return ok;
+}
 end
 
 private proc copy_props<Shell> in input:BsfPacket<Shell> out:BsfAllocated copied?:BsfWithProperties why?:word ok input copied err = why
-  locals h:word
-  unpack out h
-  call io_props input.h h why else retained
-  pack copied h
-  return ok
-retained: pack out h
-  return err
+surface frame {
+  let h:word;
+  unpack(out, h);
+  invoke io_props(input.h, h, why) else retained;
+  pack(copied, h);
+  return ok;
+retained:
+  pack(out, h);
+  return err;
+}
 end
 
 # Successful fill publishes the output to the caller. On refusal both references stay live.
 private proc fill<Shell> in input:BsfPacket<Shell> copied:BsfWithProperties policy:word why?:word ok input policy err = why
-  locals src:word dst:word
-  set src input.h
-  unpack copied dst
-  eq policy 0 -> extra timed_text
-extra: call io_fill src dst why -> published retained
-timed_text: call io_text_fill src dst why else retained
-published: return ok
-retained: pack copied dst
-  return err
+surface frame {
+  let src:word, dst:word;
+  set(src, input.h);
+  unpack(copied, dst);
+  if policy == 0 {
+    invoke io_fill(src, dst, why) -> published, retained;
+  }
+  invoke io_text_fill(src, dst, why) else retained;
+published:
+  return ok;
+retained:
+  pack(copied, dst);
+  return err;
+}
 end
 
 private proc release_output<Phase> in out:BsfOutput<Phase> ok - err -
-  locals h:word
-  unpack out h
-  call io_unref_output h ?
-  return ok
+surface frame {
+  let h:word;
+  unpack(out, h);
+  invoke io_unref_output(h) ?;
+  return ok;
+}
 end
 
 private proc slice_packet in policy:word status?:word ok = status err =
-  locals input:BsfInput kind:word size:word
-  set kind 0
-  call acquire_inline kind input size status else done
-  call trim input policy status else discard
-  set status 0
-  return ok
-discard: call release_input input -> done done
-done: return ok
+surface frame {
+  let input:BsfInput, kind:word, size:word;
+  kind = 0;
+  invoke acquire_inline(kind, input, size, status) else done;
+  invoke trim(input, policy, status) else discard;
+  status = 0;
+  return ok;
+discard:
+  invoke release_input(input) -> done, done;
+done:
+  return ok;
+}
 end
 
 private proc rewrite_packet<Shell> in input:BsfPacket<Shell> size:word policy:word status?:word ok = err = status
-  locals out:BsfAllocated copied:BsfWithProperties
-  call allocate<Shell> input size out status else failed
-  call copy_props<Shell> input out copied status else discard_allocation
-  call fill<Shell> input copied policy status else discard_copy
-  return ok
-discard_copy: call release_output<BsfPropsCopied> copied -> failed failed
-discard_allocation: call release_output<BsfDataOnly> out -> failed failed
-failed: return err
+surface frame {
+  let out:BsfAllocated, copied:BsfWithProperties;
+  invoke allocate<Shell>(input, size, out, status) else failed;
+  invoke copy_props<Shell>(input, out, copied, status) else discard_allocation;
+  invoke fill<Shell>(input, copied, policy, status) else discard_copy;
+  return ok;
+discard_copy:
+  invoke release_output<BsfPropsCopied>(copied) -> failed, failed;
+discard_allocation:
+  invoke release_output<BsfDataOnly>(out) -> failed, failed;
+failed:
+  return err;
+}
 end
 
 # FFmpeg returns error magnitudes to these entries, including EOF and EAGAIN.
 proc bsf_filter_chomp in option:word status?:word ok = status err =
-  locals policy:word
-  set policy 0
-  call slice_packet policy status ?
-  return ok
+surface frame {
+  let policy:word;
+  policy = 0;
+  invoke slice_packet(policy, status) ?;
+  return ok;
+}
 end
 
 proc bsf_filter_mov2text in option:word status?:word ok = status err =
-  locals policy:word
-  set policy 1
-  call slice_packet policy status ?
-  return ok
+surface frame {
+  let policy:word;
+  policy = 1;
+  invoke slice_packet(policy, status) ?;
+  return ok;
+}
 end
 
 proc bsf_filter_dump in frequency:word status?:word ok = status err =
-  locals input:BsfInput kind:word prefix:word size:word policy:word
-  set kind 1
-  call acquire_inline kind input size status else done
-  call io_prefix input.h frequency prefix status else discard
-  eq prefix 0 -> reuse rewrite
-reuse: call forward input -> success success
-rewrite: add size size prefix
-  set policy 0
-  call rewrite_packet<BsfInline> input size policy status else discard
-  call release_input input -> success success
-success: set status 0
-  return ok
-discard: call release_input input -> done done
-done: return ok
+surface frame {
+  let input:BsfInput, kind:word, prefix:word, size:word, policy:word;
+  kind = 1;
+  invoke acquire_inline(kind, input, size, status) else done;
+  invoke io_prefix(input.h, frequency, prefix, status) else discard;
+  if prefix == 0 {
+    invoke forward(input) -> success, success;
+  }
+  size = size +% prefix;
+  policy = 0;
+  invoke rewrite_packet<BsfInline>(input, size, policy, status) else discard;
+  invoke release_input(input) -> success, success;
+success:
+  status = 0;
+  return ok;
+discard:
+  invoke release_input(input) -> done, done;
+done:
+  return ok;
+}
 end
 
 # An in-place transform retains the caller-owned shell and releases the payload on error.
 proc bsf_filter_transform in option:word status?:word ok = status err =
-  locals policy:word
-  set policy 2
-  call slice_packet policy status ?
-  return ok
+surface frame {
+  let policy:word;
+  policy = 2;
+  invoke slice_packet(policy, status) ?;
+  return ok;
+}
 end
 
 proc bsf_filter_text2mov in option:word status?:word ok = status err =
-  locals input:BsfDetached size:word total:word policy:word
-  call acquire_heap input size status else done
-  call bsf_textmov_size size total else invalid
-  set policy 1
-  call rewrite_packet<BsfHeap> input total policy status else discard
-  call free_input input -> success success
-success: set status 0
-done: return ok
-discard: call free_input input -> done done
-invalid: call free_input input -> rejected rejected
-rejected: return err
+surface frame {
+  let input:BsfDetached, size:word, total:word, policy:word;
+  invoke acquire_heap(input, size, status) else done;
+  invoke bsf_textmov_size(size, total) else invalid;
+  policy = 1;
+  invoke rewrite_packet<BsfHeap>(input, total, policy, status) else discard;
+  invoke free_input(input) -> success, success;
+success:
+  status = 0;
+done:
+  return ok;
+discard:
+  invoke free_input(input) -> done, done;
+invalid:
+  invoke free_input(input) -> rejected, rejected;
+rejected:
+  return err;
+}
 end
 
 # The MXF writer fills the packet before FFmpeg copies side data and timestamps.
 
 proc bsf_filter_imx in option:word status?:word ok = status err =
-  locals input:BsfDetached out:BsfAllocated copied:BsfWithProperties size:word published:word
-  call acquire_heap input size status else done
-  add size size 20
-  call allocate<BsfHeap> input size out status else finish
-  call io_imx_fill input.h out.h status else discard_output
-  call copy_props<BsfHeap> input out copied status else discard_output
-  unpack copied published
-  set status 0
-  jump finish
-discard_output: call release_output<BsfDataOnly> out -> finish finish
-finish: call free_input input -> done done
-done: return ok
+surface frame {
+  let input:BsfDetached, out:BsfAllocated, copied:BsfWithProperties, size:word, published:word;
+  invoke acquire_heap(input, size, status) else done;
+  size = size +% 20;
+  invoke allocate<BsfHeap>(input, size, out, status) else finish;
+  invoke io_imx_fill(input.h, out.h, status) else discard_output;
+  invoke copy_props<BsfHeap>(input, out, copied, status) else discard_output;
+  unpack(copied, published);
+  status = 0;
+  goto finish;
+discard_output:
+  invoke release_output<BsfDataOnly>(out) -> finish, finish;
+finish:
+  invoke free_input(input) -> done, done;
+done:
+  return ok;
+}
 end

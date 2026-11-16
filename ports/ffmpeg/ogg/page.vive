@@ -2,353 +2,354 @@ import lacing.vive
 
 # RFC 3533 uses the unreflected polynomial, initial register zero, no final xor.
 private proc ogg_crc_entry in v:word ok = err =
-  tabulate u32 256
-  locals n:word high:word
-  shl v v 24
-  set n 8
+surface frame {
+  tabulate(u32, 256);
+  let n:word, high:word;
+  shl(v, v, 24);
+  n = 8;
 bit:
-  and high v 0x80000000
-  shl v v 1
-  eq high 0 -> next poly
-poly:
-  xor v v 0x04c11db7
-next:
-  sub n n 1
-  eq n 0 -> done bit
+  high = v & 0x80000000;
+  shl(v, v, 1);
+  if high != 0 {
+    v = v ^ 0x04c11db7;
+  }
+  n = n -% 1;
+  guard n == 0 -> done, bit;
 done:
-  and v v 0xffffffff
-  return ok
+  v = v & 0xffffffff;
+  return ok;
+}
 end
 
 # Bytes 22..25 are always treated as zero, even while verifying a stored CRC.
 private proc ogg_crc in src:bytes end:word sum?:word ok = sum err =
-  locals p:word crc:word octet:word ix:word
-  set crc 0
-  set p 0
-read:
-  eq p end -> done test
-test:
-  lt p 22 -> load checksum
-checksum:
-  lt p 26 -> zero load
-zero:
-  set octet 0
-  jump fold
-load:
-  bytes.load octet src p ?
-fold:
-  shr ix crc 24
-  xor ix ix octet
-  call ogg_crc_entry ix ?
-  shl crc crc 8
-  xor crc crc ix
-  and crc crc 0xffffffff
-  add p p 1
-  jump read
-done:
-  set sum crc
-  return ok
+surface frame {
+  let p:word, crc:word, octet:word, ix:word;
+  crc = 0;
+  p = 0;
+  while p != end {
+    guard p < 22 -> load, checksum;
+  checksum:
+    guard p < 26 -> zero, load;
+  zero:
+    octet = 0;
+    goto fold;
+  load:
+    octet = src[p];
+  fold:
+    ix = crc >> 24;
+    ix = ix ^ octet;
+    invoke ogg_crc_entry(ix) ?;
+    shl(crc, crc, 8);
+    crc = crc ^ ix;
+    crc = crc & 0xffffffff;
+    p = p +% 1;
+  }
+  sum = crc;
+  return ok;
+}
 end
 
 # Retain three trailing bytes across reads if no complete capture pattern exists.
 proc ogg_sync in src:bytes skip?:word ok = skip err =
-  locals n:word i:word left:word tag:word
-  bytes.len n src
-  set i 0
+surface frame {
+  let n:word, i:word, left:word, tag:word;
+  n = src.len;
+  i = 0;
 scan:
-  sub left n i
-  lt left 4 -> done test
+  left = n -% i;
+  guard left < 4 -> done, test;
 test:
-  bytes.read tag src i u32le ?
-  eq tag 0x5367674f -> done another
+  tag = src.u32le[i];
+  guard tag == 0x5367674f -> done, another;
 another:
-  add i i 1
-  jump scan
+  i = i +% 1;
+  goto scan;
 done:
-  set skip i
-  return ok
+  skip = i;
+  return ok;
+}
 end
 
 # On a prefix, need is the next exact extent and size is zero. A full page
 # can have at most 255 laces and 65,025 payload bytes.
 proc ogg_page_need in src:bytes need?:word size?:word ok = need size err =
-  locals n:word tag:word count:word head:word total:word body?:word last?:word
-  bytes.len n src
-  le 27 n -> header prefix
-prefix:
-  set need 27
-  set size 0
-  return ok
-header:
-  bytes.read tag src 0 u32le ?
-  eq tag 0x5367674f ?
-  bytes.load count src 26 ?
-  add head count 27
-  le head n -> laces more_header
-more_header:
-  set need head
-  set size 0
-  return ok
-laces:
-  call ogg_lace_table src[27,count] body last ?
-  add total head body
-  set need total
-  le total n -> ready body
+surface frame {
+  let n:word, tag:word, count:word, head:word, total:word, body:word, last:word;
+  n = src.len;
+  if !(27 <= n) {
+    need = 27;
+    size = 0;
+    return ok;
+  }
+  tag = src.u32le[0];
+  guard tag == 0x5367674f;
+  count = src[26];
+  head = count +% 27;
+  if !(head <= n) {
+    need = head;
+    size = 0;
+    return ok;
+  }
+  invoke ogg_lace_table(src[27,count], body, last) ?;
+  total = head +% body;
+  need = total;
+  guard total <= n -> ready, body;
 body:
-  set size 0
-  return ok
+  size = 0;
+  return ok;
 ready:
-  set size total
-  return ok
+  size = total;
+  return ok;
+}
 end
 
 # last is one past the final terminating lace, or zero. Only that packet
 # receives the page's granule; a page may end with a later partial packet.
 proc ogg_page_info in src:bytes strict:word serial?:word sequence?:word flags?:word granule?:word segments?:word last?:word size?:word ok = serial sequence flags granule segments last size err =
-  locals need:word extent:word version:word f:word gp:word sid:word seq:word crc:word stored:word n:word body?:word final?:word
-  call ogg_page_need src need extent ?
-  lt 0 extent ?
-  bytes.load version src 4 ?
-  eq version 0 ?
-  bytes.load f src 5 ?
-  bytes.read gp src 6 u64le ?
-  bytes.read sid src 14 u32le ?
-  bytes.read seq src 18 u32le ?
-  bytes.read stored src 22 u32le ?
-  call ogg_crc src extent crc ?
-  eq stored crc ?
-  bytes.load n src 26 ?
-  call ogg_lace_table src[27,n] body final ?
-  eq strict 0 -> done check
+surface frame {
+  let need:word, extent:word, version:word, f:word, gp:word, sid:word, seq:word, crc:word, stored:word, n:word, body:word, final:word;
+  invoke ogg_page_need(src, need, extent) ?;
+  guard 0 < extent;
+  version = src[4];
+  guard version == 0;
+  f = src[5];
+  gp = src.u64le[6];
+  sid = src.u32le[14];
+  seq = src.u32le[18];
+  stored = src.u32le[22];
+  invoke ogg_crc(src, extent, crc) ?;
+  guard stored == crc;
+  n = src[26];
+  invoke ogg_lace_table(src[27,n], body, final) ?;
+  guard strict == 0 -> done, check;
 check:
-  le f 7 ?
-  eq final 0 -> no_packet valid_gp
-no_packet:
-  eq gp 0xffffffffffffffff ?
-  jump done
-valid_gp:
-  le gp 0x7fffffffffffffff ?
+  guard f <= 7;
+  if final == 0 {
+    guard gp == 0xffffffffffffffff;
+    goto done;
+  }
+  guard gp <= 0x7fffffffffffffff;
 done:
-  set serial sid
-  set sequence seq
-  set flags f
-  set granule gp
-  set segments n
-  set last final
-  set size extent
-  return ok
+  serial = sid;
+  sequence = seq;
+  flags = f;
+  granule = gp;
+  segments = n;
+  last = final;
+  size = extent;
+  return ok;
+}
 end
 
 # One buffered-reader decision. On either a partial capture pattern or partial
 # page, retain the prefix and request need bytes. A tolerant reader drops a
 # bad candidate's first byte and scans again, including inside its old body.
 proc ogg_page_step in src:bytes strict:word scanned:word skip?:word need?:word size?:word serial?:word seq?:word flags?:word gp?:word segments?:word last?:word body?:word examined?:word ok = skip need size serial seq flags gp segments last body examined err =
-  locals skipped:word required:word extent:word room:word
-  call ogg_sync src skipped ?
-  eq skipped 0 -> aligned junk
-junk:
-  eq strict 0 ?
-  le scanned 65306 ?
-  sub room 65306 scanned
-  le skipped room ?
-  add examined scanned skipped
-  set skip skipped
-  set need 0
-  jump empty
-aligned:
-  call ogg_page_need src required extent ?
-  eq extent 0 -> prefix complete
-prefix:
-  set examined scanned
-  set skip 0
-  set need required
-  jump empty
-complete:
-  call ogg_page_info src strict serial seq flags gp segments last size -> ready corrupt
+surface frame {
+  let skipped:word, required:word, extent:word, room:word;
+  invoke ogg_sync(src, skipped) ?;
+  if skipped != 0 {
+    guard strict == 0;
+    guard scanned <= 65306;
+    room = 65306 -% scanned;
+    guard skipped <= room;
+    examined = scanned +% skipped;
+    skip = skipped;
+    need = 0;
+    goto empty;
+  }
+  invoke ogg_page_need(src, required, extent) ?;
+  if extent == 0 {
+    examined = scanned;
+    skip = 0;
+    need = required;
+    goto empty;
+  }
+  invoke ogg_page_info(src, strict, serial, seq, flags, gp, segments, last, size) -> ready, corrupt;
 ready:
-  set examined 0
-  set skip 0
-  set need size
-  add body segments 27
-  return ok
+  examined = 0;
+  skip = 0;
+  need = size;
+  body = segments +% 27;
+  return ok;
 corrupt:
-  eq strict 0 ?
-  set examined 0
-  set skip 4
-  set need 0
+  guard strict == 0;
+  examined = 0;
+  skip = 4;
+  need = 0;
 empty:
-  set size 0
-  set serial 0
-  set seq 0
-  set flags 0
-  set gp 0
-  set segments 0
-  set last 0
-  set body 0
-  return ok
+  size = 0;
+  serial = 0;
+  seq = 0;
+  flags = 0;
+  gp = 0;
+  segments = 0;
+  last = 0;
+  body = 0;
+  return ok;
+}
 end
 
 # One returned span is contiguous in this page. idx and pos are the next
 # lace index and payload cursor, initially 0 and 27+segments.
 proc ogg_piece in src:bytes idx:word pos:word last:word gp:word next?:word bytes?:word complete?:word stamp?:word ok = next bytes complete stamp err =
-  locals n:word cap:word i?:word count?:word room:word done?:word reported:word
-  bytes.load n src 26 ?
-  lt idx n ?
-  bytes.len cap src
-  le pos cap ?
-  sub room cap pos
-  call ogg_lace_span src[27,n] idx i count done ?
-  set reported 0xffffffffffffffff
-  eq done 0 -> output end_packet
+surface frame {
+  let n:word, cap:word, i:word, count:word, room:word, done:word, reported:word;
+  n = src[26];
+  guard idx < n;
+  cap = src.len;
+  guard pos <= cap;
+  room = cap -% pos;
+  invoke ogg_lace_span(src[27,n], idx, i, count, done) ?;
+  reported = 0xffffffffffffffff;
+  guard done == 0 -> output, end_packet;
 end_packet:
-  eq i last -> mark output
+  guard i == last -> mark, output;
 mark:
-  set reported gp
+  reported = gp;
 output:
-  le count room ?
-  set next i
-  set bytes count
-  set complete done
-  set stamp reported
-  return ok
+  guard count <= room;
+  next = i;
+  bytes = count;
+  complete = done;
+  stamp = reported;
+  return ok;
+}
 end
 
 # A stream expects modulo-2^32 sequence numbers. The default FFmpeg reader
 # ignores sequence gaps; it also joins a pending packet without the CONT bit.
 # If a page continues a packet whose prefix was not seen, skip that packet.
 proc ogg_stream_page in strict:word expected:word pending:word ended:word flags:word seq:word next?:word skip?:word eos?:word ok = next skip eos err =
-  locals cont:word bos:word out:word advance:word
-  and cont flags 1
-  and bos flags 2
-  set out 0
-  eq strict 0 -> loose state
-state:
-  eq ended 0 ?
-  eq expected 0xffffffffffffffff -> first later
-first:
-  eq bos 2 ?
-  eq seq 0 ?
-  eq cont 0 ?
-  jump done
-later:
-  eq bos 0 ?
-  eq expected seq ?
-  eq pending 0 -> boundary continued
-boundary:
-  eq cont 0 ?
-  jump done
-continued:
-  eq cont 1 ?
-  jump done
-loose:
-  eq cont 1 -> prefix done
+surface frame {
+  let cont:word, bos:word, out:word, advance:word;
+  cont = flags & 1;
+  bos = flags & 2;
+  out = 0;
+  if strict != 0 {
+    guard ended == 0;
+    if expected == 0xffffffffffffffff {
+      guard bos == 2;
+      guard seq == 0;
+      guard cont == 0;
+      goto done;
+    }
+    guard bos == 0;
+    guard expected == seq;
+    if pending == 0 {
+      guard cont == 0;
+      goto done;
+    }
+    guard cont == 1;
+    goto done;
+  }
+  guard cont == 1 -> prefix, done;
 prefix:
-  eq pending 0 -> discard done
+  guard pending == 0 -> discard, done;
 discard:
-  set out 1
+  out = 1;
 done:
-  add advance seq 1
-  and next advance 0xffffffff
-  set skip out
-  and eos flags 4
-  shr eos eos 2
-  return ok
+  advance = seq +% 1;
+  next = advance & 0xffffffff;
+  skip = out;
+  eos = flags & 4;
+  eos = eos >> 2;
+  return ok;
+}
 end
 
 # Write one portion of a packet. A zero-length terminator gets its own
 # continued page when exactly 65,025 bytes filled the preceding lacing table.
 proc ogg_mux_page in src:bytes dst:mutbytes pos:word serial:word seq:word bos:word eos:word granule:word next?:word complete?:word next_seq?:word written?:word ok = next complete next_seq written err =
-  locals n:word cap:word left:word count:word tail:word payload:word head:word total:word done:word g:word f:word i:word at:word p:word out:word octet:word
-  bytes.len n src
-  le pos n ?
-  le serial 0xffffffff ?
-  le seq 0xffffffff ?
-  le bos 1 ?
-  le eos 1 ?
-  le granule 0x7fffffffffffffff ?
-  sub left n pos
-  lt left 65025 -> final full
-full:
-  set count 255
-  set tail 255
-  set payload 65025
-  set g 0xffffffffffffffff
-  set done 0
-  jump flags
-final:
-  divmod count tail left 255 ?
-  add count count 1
-  set payload left
-  set g granule
-  set done 1
+surface frame {
+  let n:word, cap:word, left:word, count:word, tail:word, payload:word, head:word, total:word, done:word, g:word, f:word, i:word, at:word, p:word, out:word, octet:word;
+  n = src.len;
+  guard pos <= n;
+  guard serial <= 0xffffffff;
+  guard seq <= 0xffffffff;
+  guard bos <= 1;
+  guard eos <= 1;
+  guard granule <= 0x7fffffffffffffff;
+  left = n -% pos;
+  if !(left < 65025) {
+    count = 255;
+    tail = 255;
+    payload = 65025;
+    g = 0xffffffffffffffff;
+    done = 0;
+    goto flags;
+  }
+  divmod(count, tail, left, 255) ?;
+  count = count +% 1;
+  payload = left;
+  g = granule;
+  done = 1;
 flags:
-  eq pos 0 -> first continued
-first:
-  shl f bos 1
-  jump last
-continued:
-  set f 1
+  if pos == 0 {
+    shl(f, bos, 1);
+    goto last;
+  }
+  f = 1;
 last:
-  eq done 0 -> header maybe_eos
-maybe_eos:
-  shl octet eos 2
-  add f f octet
-header:
-  add head count 27
-  add total head payload
-  bytes.len cap dst
-  le total cap ?
-  set i 0
+  if done != 0 {
+    shl(octet, eos, 2);
+    f = f +% octet;
+  }
+  head = count +% 27;
+  total = head +% payload;
+  cap = dst.len;
+  guard total <= cap;
+  i = 0;
 laces:
-  add at i 27
-  add i i 1
-  eq i count -> last_lace more_laces
-more_laces:
-  bytes.store dst at 255 ?
-  jump laces
-last_lace:
-  bytes.store dst at tail ?
+  at = i +% 27;
+  i = i +% 1;
+  if i != count {
+    dst[at] = 255;
+    goto laces;
+  }
+  dst[at] = tail;
 body:
-  set p pos
-  set out head
-copy:
-  eq out total -> finish byte
-byte:
-  bytes.load octet src p ?
-  bytes.store dst out octet ?
-  add p p 1
-  add out out 1
-  jump copy
-finish:
-  call ogg_seal_page dst total serial seq f g count next_seq ?
-  set next p
-  set complete done
-  set written total
-  return ok
+  p = pos;
+  out = head;
+  while out != total {
+    octet = src[p];
+    dst[out] = octet;
+    p = p +% 1;
+    out = out +% 1;
+  }
+  invoke ogg_seal_page(dst, total, serial, seq, f, g, count, next_seq) ?;
+  next = p;
+  complete = done;
+  written = total;
+  return ok;
+}
 end
 
 # The caller has filled the lacing table and body. Seal exactly that page.
 proc ogg_seal_page in dst:mutbytes total:word serial:word seq:word flags:word granule:word count:word next?:word ok = next err =
-  locals cap:word head:word crc:word adv:word
-  bytes.len cap dst
-  le total cap ?
-  le count 255 ?
-  add head count 27
-  le head total ?
-  le serial 0xffffffff ?
-  le seq 0xffffffff ?
-  le flags 7 ?
-  bytes.write dst 0 u32le 0x5367674f ?
-  bytes.store dst 4 0 ?
-  bytes.store dst 5 flags ?
-  bytes.write dst 6 u64le granule ?
-  bytes.write dst 14 u32le serial ?
-  bytes.write dst 18 u32le seq ?
-  bytes.write dst 22 u32le 0 ?
-  bytes.store dst 26 count ?
-  call ogg_crc dst total crc ?
-  bytes.write dst 22 u32le crc ?
-  add adv seq 1
-  and next adv 0xffffffff
-  return ok
+surface frame {
+  let cap:word, head:word, crc:word, adv:word;
+  cap = dst.len;
+  guard total <= cap;
+  guard count <= 255;
+  head = count +% 27;
+  guard head <= total;
+  guard serial <= 0xffffffff;
+  guard seq <= 0xffffffff;
+  guard flags <= 7;
+  dst.u32le[0] = 0x5367674f;
+  dst[4] = 0;
+  dst[5] = flags;
+  dst.u64le[6] = granule;
+  dst.u32le[14] = serial;
+  dst.u32le[18] = seq;
+  dst.u32le[22] = 0;
+  dst[26] = count;
+  invoke ogg_crc(dst, total, crc) ?;
+  dst.u32le[22] = crc;
+  adv = seq +% 1;
+  next = adv & 0xffffffff;
+  return ok;
+}
 end

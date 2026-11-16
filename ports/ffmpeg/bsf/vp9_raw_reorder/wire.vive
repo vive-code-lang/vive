@@ -3,162 +3,164 @@
 import ../padded_bits.vive
 
 private proc reorder_prefix in src:bytes bits?:word ok = bits err =
-  locals pos:word tail?:word
-  bytes.read bits src 0 u64be else short
-  return ok
+surface frame {
+  let pos:word, tail:word;
+  bytes.read(bits, src, 0, u64be) else short;
+  return ok;
 short:
-  set pos 0
-  call bsf_read_padded src pos 56 tail ?
-  shl bits tail 8
-  return ok
+  pos = 0;
+  invoke bsf_read_padded(src, pos, 56, tail) ?;
+  shl(bits, tail, 8);
+  return ok;
+}
 end
 
 private proc reorder_take in bits:word width:word target:word ok = err =
-  locals shift:word
-  sub shift 64 width
-  shr target bits shift
-  shl bits bits width
-  return ok
+surface frame {
+  let shift:word;
+  shift = 64 -% width;
+  shr(target, bits, shift);
+  shl(bits, bits, width);
+  return ok;
+}
 end
 
 # At most 52 uncompressed-header bits determine reference and display order.
 # A short packet is zero-padded once, using only its declared bytes.
 proc vp9_reorder_header in src:bytes profile?:word existing?:word slot?:word inter?:word shown?:word refresh?:word reason?:word detail?:word ok = profile existing slot inter shown refresh reason detail err =
-  locals n:word bits?:word v:word p:word low:word high:word show_old:word at:word kind:word visible:word flags:word resilient:word intra:word why:word bad:word
-  bytes.len n src
-  le n 268435391 ?
-  call reorder_prefix src bits ?
-  set v 0
-  set low 0
-  set high 0
-  set resilient 0
-  set p 0
-  set show_old 0
-  set at 0
-  set kind 0
-  set visible 0
-  set flags 0
-  set why 0
-  set bad 0
-  call reorder_take bits 2 v ?
-  eq v 2 -> read_profile bad_marker
-bad_marker:
-  set why 1
-  set bad v
-  jump publish
-read_profile:
-  call reorder_take bits 1 low ?
-  call reorder_take bits 1 high ?
-  shl high high 1
-  or p high low
-  eq p 3 -> reserved presentation
+surface frame {
+  let n:word, bits:word, v:word, p:word, low:word, high:word, show_old:word, at:word, kind:word, visible:word, flags:word, resilient:word, intra:word, why:word, bad:word;
+  n = src.len;
+  guard n <= 268435391;
+  invoke reorder_prefix(src, bits) ?;
+  v = 0;
+  low = 0;
+  high = 0;
+  resilient = 0;
+  p = 0;
+  show_old = 0;
+  at = 0;
+  kind = 0;
+  visible = 0;
+  flags = 0;
+  why = 0;
+  bad = 0;
+  invoke reorder_take(bits, 2, v) ?;
+  if v != 2 {
+    why = 1;
+    bad = v;
+    goto publish;
+  }
+  invoke reorder_take(bits, 1, low) ?;
+  invoke reorder_take(bits, 1, high) ?;
+  shl(high, high, 1);
+  p = high | low;
+  guard p == 3 -> reserved, presentation;
 reserved:
-  call reorder_take bits 1 v ?
-  eq v 0 -> presentation bad_profile
+  invoke reorder_take(bits, 1, v) ?;
+  guard v == 0 -> presentation, bad_profile;
 bad_profile:
-  set why 2
-  jump publish
+  why = 2;
+  goto publish;
 presentation:
-  call reorder_take bits 1 show_old ?
-  eq show_old 0 -> new_frame old_frame
-old_frame:
-  call reorder_take bits 3 at ?
-  jump publish
-new_frame:
-  call reorder_take bits 1 kind ?
-  call reorder_take bits 1 visible ?
-  call reorder_take bits 1 resilient ?
-  eq kind 0 -> keyframe predictive
-keyframe:
-  call reorder_take bits 24 v ?
-  eq v 0x498342 -> key_refresh bad_sync
-key_refresh:
-  set flags 255
-  jump publish
-bad_sync:
-  set why 3
-  set bad v
-  jump publish
-predictive:
-  set intra 0
-  eq visible 0 -> intra_flag context
-intra_flag:
-  call reorder_take bits 1 intra ?
-context:
-  eq resilient 0 -> reset after_reset
-reset:
-  shl bits bits 2
-after_reset:
-  eq intra 0 -> read_flags intra_sync
+  invoke reorder_take(bits, 1, show_old) ?;
+  if show_old != 0 {
+    invoke reorder_take(bits, 3, at) ?;
+    goto publish;
+  }
+  invoke reorder_take(bits, 1, kind) ?;
+  invoke reorder_take(bits, 1, visible) ?;
+  invoke reorder_take(bits, 1, resilient) ?;
+  if kind == 0 {
+    invoke reorder_take(bits, 24, v) ?;
+    guard v == 0x498342 -> key_refresh, bad_sync;
+  key_refresh:
+    flags = 255;
+    goto publish;
+  bad_sync:
+    why = 3;
+    bad = v;
+    goto publish;
+  }
+  intra = 0;
+  if visible == 0 {
+    invoke reorder_take(bits, 1, intra) ?;
+  }
+  if resilient == 0 {
+    shl(bits, bits, 2);
+  }
+  guard intra == 0 -> read_flags, intra_sync;
 intra_sync:
-  call reorder_take bits 24 v ?
-  eq v 0x498342 -> color bad_sync
+  invoke reorder_take(bits, 24, v) ?;
+  guard v == 0x498342 -> color, bad_sync;
 color:
-  eq p 0 -> read_flags color_depth
+  guard p == 0 -> read_flags, color_depth;
 color_depth:
-  le 2 p -> depth color_space
-depth:
-  shl bits bits 1
-color_space:
-  call reorder_take bits 3 v ?
-  and low p 1
-  eq v 7 -> rgb yuv
-rgb:
-  eq low 0 -> read_flags rgb_reserved
-rgb_reserved:
-  shl bits bits 1
-  jump read_flags
-yuv:
-  shl bits bits 1
-  eq low 0 -> read_flags subsampling
+  if 2 <= p {
+    shl(bits, bits, 1);
+  }
+  invoke reorder_take(bits, 3, v) ?;
+  low = p & 1;
+  if v == 7 {
+    guard low == 0 -> read_flags, rgb_reserved;
+  rgb_reserved:
+    shl(bits, bits, 1);
+    goto read_flags;
+  }
+  shl(bits, bits, 1);
+  guard low == 0 -> read_flags, subsampling;
 subsampling:
-  shl bits bits 3
+  shl(bits, bits, 3);
 read_flags:
-  call reorder_take bits 8 flags ?
+  invoke reorder_take(bits, 8, flags) ?;
 publish:
-  set profile p
-  set existing show_old
-  set slot at
-  set inter kind
-  set shown visible
-  set refresh flags
-  set reason why
-  set detail bad
-  return ok
+  profile = p;
+  existing = show_old;
+  slot = at;
+  inter = kind;
+  shown = visible;
+  refresh = flags;
+  reason = why;
+  detail = bad;
+  return ok;
+}
 end
 
 # Encode the two-byte show-existing frame for a previously retained slot.
 proc vp9_reorder_show in dst:mutbytes profile:word slot:word ok = err =
-  locals out:word low:word high:word bits:word
-  le profile 3 ?
-  le slot 7 ?
-  and low profile 1
-  shl low low 13
-  and high profile 2
-  shl high high 11
-  or out low high
-  or out out 0x8000
-  or bits slot 8
-  select.eq low profile 3 7 8
-  shl bits bits low
-  or out out bits
-  bytes.write dst 0 u16be out ?
-  return ok
+surface frame {
+  let out:word, low:word, high:word, bits:word;
+  guard profile <= 3;
+  guard slot <= 7;
+  low = profile & 1;
+  shl(low, low, 13);
+  high = profile & 2;
+  shl(high, high, 11);
+  out = low | high;
+  out = out | 0x8000;
+  bits = slot | 8;
+  select.eq(low, profile, 3, 7, 8);
+  shl(bits, bits, low);
+  out = out | bits;
+  dst.u16be[0] = out;
+  return ok;
+}
 end
 
 # A raw input packet may not carry a VP9 superframe marker. FFmpeg maps the
 # empty and superframe cases to its two distinct public errors before allocation.
 proc vp9_reorder_input in packet:bytes kind?:word ok = kind err =
-  locals size:word end_at:word marker:word
-  bytes.len size packet
-  eq size 0 -> empty tail
-empty:
-  set kind 1
-  return ok
-tail:
-  sub end_at size 1
-  bytes.load marker packet end_at ?
-  and marker marker 0xe0
-  select.eq kind marker 0xc0 2 0
-  return ok
+surface frame {
+  let size:word, end_at:word, marker:word;
+  size = packet.len;
+  if size == 0 {
+    kind = 1;
+    return ok;
+  }
+  end_at = size -% 1;
+  marker = packet[end_at];
+  marker = marker & 0xe0;
+  select.eq(kind, marker, 0xc0, 2, 0);
+  return ok;
+}
 end

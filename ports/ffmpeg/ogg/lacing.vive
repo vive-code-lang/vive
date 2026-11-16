@@ -3,49 +3,53 @@
 # A page has at most 255 laces. A value below 255 terminates a packet,
 # including the zero lace after a packet with length divisible by 255.
 proc ogg_lace_table in laces:bytes size?:word last?:word ok = size last err =
-  locals n:word i:word lace:word total:word terminator:word
-  bytes.len n laces
-  le n 255 ?
-  set total 0
-  set terminator 0
-  set i 0
+surface frame {
+  let n:word, i:word, lace:word, total:word, terminator:word;
+  n = laces.len;
+  guard n <= 255;
+  total = 0;
+  terminator = 0;
+  i = 0;
 step:
-  eq i n -> done item
-item:
-  bytes.load lace laces i ?
-  add total total lace
-  add i i 1
-  eq lace 255 -> step finish
-finish:
-  set terminator i
-  jump step
-done:
-  set size total
-  set last terminator
-  return ok
+  if i != n {
+    lace = laces[i];
+    total = total +% lace;
+    i = i +% 1;
+    guard lace == 255 -> step, finish;
+  finish:
+    terminator = i;
+    goto step;
+  }
+  size = total;
+  last = terminator;
+  return ok;
+}
 end
 
 # Return the first packet piece at index, including all remaining laces
 # when the packet continues onto another page. At the end there is no piece.
 proc ogg_lace_span in laces:bytes index:word next?:word size?:word complete?:word ok = next size complete err =
-  locals n:word i:word lace:word total:word
-  bytes.len n laces
-  le n 255 ?
-  le index n ?
-  set i index
-  set total 0
+surface frame {
+  let n:word, i:word, lace:word, total:word;
+  n = laces.len;
+  guard n <= 255;
+  guard index <= n;
+  i = index;
+  total = 0;
 step:
-  eq i n -> partial item
-item:
-  bytes.load lace laces i ?
-  add total total lace
-  add i i 1
-  eq lace 255 -> step whole
-whole: set complete 1
-  jump done
-partial: set complete 0
+  if i != n {
+    lace = laces[i];
+    total = total +% lace;
+    i = i +% 1;
+    guard lace == 255 -> step, whole;
+  whole:
+    complete = 1;
+    goto done;
+  }
+  complete = 0;
 done:
-  set next i
-  set size total
-  return ok
+  next = i;
+  size = total;
+  return ok;
+}
 end

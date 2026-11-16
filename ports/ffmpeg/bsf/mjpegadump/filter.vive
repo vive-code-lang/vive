@@ -15,43 +15,64 @@ private foreign trusted nounwind proc move_input c ff_vive_mja_move_input in raw
 private foreign trusted nounwind proc notice c ff_vive_mja_notice in raw:word existing:word ok = err =
 
 private proc release_input in item:JpegInput ok - err -
-  locals raw:word
-  unpack item raw
-  call free_input raw ?
-  return ok
+surface frame {
+  let raw:word;
+  unpack(item, raw);
+  invoke free_input(raw) ?;
+  return ok;
+}
 end
 
 private proc release_output in item:JpegOutput ok - err -
-  locals raw:word
-  unpack item raw
-  call unref_output raw ?
-  return ok
+surface frame {
+  let raw:word;
+  unpack(item, raw);
+  invoke unref_output(raw) ?;
+  return ok;
+}
 end
 
 proc mjpega_filter in job:word status?:word ok = status err =
-  locals input:JpegInput output:JpegOutput raw?:word length?:word size?:word action?:word quant?:word huff?:word frame?:word scan?:word data?:word
-  call receive job raw length status -> received reported
-received: pack input raw
-  call mjpega_size length size -> sized input_only
-sized: call allocate job size raw -> reserved input_only
-reserved: pack output raw
-  call properties job -> inspect discard
-inspect: call plan job action quant huff frame scan data -> select discard
-select: eq action 1 -> write passthrough
-write: call render job quant huff frame scan data -> publish discard
-publish: unpack output raw
-  drop raw
-  call release_input input -> success success
-passthrough: eq action 2 -> existing missing
-existing: call notice job action -> forward forward
-forward: call release_output output -> take take
-take: unpack input raw
-  call move_input raw -> success success
-missing: call notice job action -> discard discard
-discard: call release_output output -> input_only input_only
-input_only: call release_input input -> invalid invalid
-invalid: sub status 0 1094995529
-  return ok
-success: set status 0
-reported: return ok
+surface frame {
+  let input:JpegInput, output:JpegOutput, raw:word, length:word, size:word, action:word, quant:word, huff:word, frame:word, scan:word, data:word;
+  invoke receive(job, raw, length, status) -> received, reported;
+received:
+  pack(input, raw);
+  invoke mjpega_size(length, size) -> sized, input_only;
+sized:
+  invoke allocate(job, size, raw) -> reserved, input_only;
+reserved:
+  pack(output, raw);
+  invoke properties(job) -> inspect, discard;
+inspect:
+  invoke plan(job, action, quant, huff, frame, scan, data) -> select, discard;
+select:
+  if action == 1 {
+    invoke render(job, quant, huff, frame, scan, data) -> publish, discard;
+  publish:
+    unpack(output, raw);
+    drop(raw);
+    invoke release_input(input) -> success, success;
+  }
+  if action == 2 {
+    invoke notice(job, action) -> forward, forward;
+  forward:
+    invoke release_output(output) -> take, take;
+  take:
+    unpack(input, raw);
+    invoke move_input(raw) -> success, success;
+  }
+  invoke notice(job, action) -> discard, discard;
+discard:
+  invoke release_output(output) -> input_only, input_only;
+input_only:
+  invoke release_input(input) -> invalid, invalid;
+invalid:
+  status = 0 -% 1094995529;
+  return ok;
+success:
+  status = 0;
+reported:
+  return ok;
+}
 end

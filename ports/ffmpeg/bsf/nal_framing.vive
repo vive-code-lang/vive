@@ -3,53 +3,70 @@
 import ../../../core/std/byte_copy.vive
 
 proc nal_start_coded in src:bytes existing?:word ok = existing err =
-  locals n:word value:word tail:word
-  bytes.len n src
-  eq n 0 -> yes prefix
-prefix: lt n 3 -> no read
-read: bytes.read value src 0 u16be ?
-  eq value 0 -> third no
-third: bytes.load tail src 2 ?
-  eq tail 1 -> yes fourth
-fourth: lt n 4 -> no check
-check: bytes.read value src 0 u32be ?
-  eq value 1 -> yes no
-yes: set existing 1
-  return ok
-no: set existing 0
-  return ok
+surface frame {
+  let n:word, value:word, tail:word;
+  n = src.len;
+  guard n == 0 -> yes, prefix;
+prefix:
+  guard n < 3 -> no, read;
+read:
+  value = src.u16be[0];
+  guard value == 0 -> third, no;
+third:
+  tail = src[2];
+  guard tail == 1 -> yes, fourth;
+fourth:
+  guard n < 4 -> no, check;
+check:
+  value = src.u32be[0];
+  guard value == 1 -> yes, no;
+yes:
+  existing = 1;
+  return ok;
+no:
+  existing = 0;
+  return ok;
+}
 end
 
 proc nal_length_span in src:bytes pos:word width:word body:word size:word ok = err =
-  locals n:word d:word value:word room:word
-  bytes.len n src
-  eq width 4 -> long_code short_width
-long_code: bytes.read size src pos u32be ?
-  jump header
-short_width: eq width 2 -> pair other_width
-pair: bytes.read size src pos u16be ?
-  jump header
-other_width: eq width 1 -> octet triple
-octet: bytes.load size src pos ?
-  jump header
-triple: eq width 3 ?
-  bytes.read size src pos u16be ?
-  add d pos 2
-  bytes.load value src d ?
-  shl size size 8
-  add size size value
-header: add body pos width
-  le body n ?
-  sub room n body
-  le size room ?
-  return ok
+surface frame {
+  let n:word, d:word, value:word, room:word;
+  n = src.len;
+  if width == 4 {
+    size = src.u32be[pos];
+    goto header;
+  }
+  if width == 2 {
+    size = src.u16be[pos];
+    goto header;
+  }
+  if width == 1 {
+    size = src[pos];
+    goto header;
+  }
+  guard width == 3;
+  size = src.u16be[pos];
+  d = pos +% 2;
+  value = src[d];
+  shl(size, size, 8);
+  size = size +% value;
+header:
+  body = pos +% width;
+  guard body <= n;
+  room = n -% body;
+  guard size <= room;
+  return ok;
+}
 end
 
 proc nal_copy_start4 in src:bytes dst:mutbytes used?:word ok = used err =
-  locals size:word moved?:word
-  bytes.len size src
-  bytes.write dst 0 u32be 1 ?
-  call byte_copy src dst[4,size] moved ?
-  add used moved 4
-  return ok
+surface frame {
+  let size:word, moved:word;
+  size = src.len;
+  dst.u32be[0] = 1;
+  invoke byte_copy(src, dst[4,size], moved) ?;
+  used = moved +% 4;
+  return ok;
+}
 end

@@ -15,73 +15,103 @@ private foreign trusted nounwind proc notice c ff_vive_unpack_notice in job:word
 private foreign trusted nounwind proc config_notice c ff_vive_unpack_config_notice in job:word ok = err =
 
 proc unpack_config in src:bytes dst:mutbytes job:word ok = err =
-  locals marker?:word count?:word second?:word n:word
-  call unpack_scan src marker count second ?
-  bytes.len n src
-  lt marker n -> edit done
-edit: call config_notice job ?
-  call unpack_clear_marker dst marker ?
-done: return ok
+surface frame {
+  let marker:word, count:word, second:word, n:word;
+  invoke unpack_scan(src, marker, count, second) ?;
+  n = src.len;
+  if marker < n {
+    invoke config_notice(job) ?;
+    invoke unpack_clear_marker(dst, marker) ?;
+  }
+  return ok;
+}
 end
 
 private proc pull in job:word item?:SavedVop ok job item err job
-  locals raw?:word
-  call take job raw ?
-  pack item raw
-  return ok
+surface frame {
+  let raw:word;
+  invoke take(job, raw) ?;
+  pack(item, raw);
+  return ok;
+}
 end
 
 private proc save in job:word item:SavedVop ok job err job
-  locals raw:word
-  unpack item raw
-  call store job raw ?
-  return ok
+surface frame {
+  let raw:word;
+  unpack(item, raw);
+  invoke store(job, raw) ?;
+  return ok;
+}
 end
 
 private proc discard in item:SavedVop ok - err -
-  locals raw:word
-  unpack item raw
-  call release raw ?
-  return ok
+surface frame {
+  let raw:word;
+  unpack(item, raw);
+  invoke release(raw) ?;
+  return ok;
+}
 end
 
 proc unpack_flush in job:word ok = err =
-  locals item:SavedVop
-  call pull job item -> stored empty
-stored: call discard item -> empty empty
-empty: return ok
+surface frame {
+  let item:SavedVop;
+  invoke pull(job, item) -> stored, empty;
+stored:
+  invoke discard(item) -> empty, empty;
+empty:
+  return ok;
+}
 end
 
 proc unpack_packet in job:word size:word marker:word count:word second:word status?:word ok = status err =
-  locals item:SavedVop raw?:word incoming?:word length?:word event:word
-  lt second size -> packed single
-packed: call pull job item -> replace new_tail
-replace: set event 0
-  call notice job event count -> drop_old drop_old
-drop_old: call discard item -> new_tail new_tail
-new_tail: call tail job second raw status -> acquired failed
-acquired: pack item raw
-  call save job item ?
-  lt 2 count -> multiple split
-multiple: set event 1
-  call notice job event count -> split split
-split: call truncate_packet job second ?
-  jump done
+surface frame {
+  let item:SavedVop, raw:word, incoming:word, length:word, event:word;
+  if second < size {
+    invoke pull(job, item) -> replace, new_tail;
+  replace:
+    event = 0;
+    invoke notice(job, event, count) -> drop_old, drop_old;
+  drop_old:
+    invoke discard(item) -> new_tail, new_tail;
+  new_tail:
+    invoke tail(job, second, raw, status) -> acquired, failed;
+  acquired:
+    pack(item, raw);
+    invoke save(job, item) ?;
+    guard 2 < count -> multiple, split;
+  multiple:
+    event = 1;
+    invoke notice(job, event, count) -> split, split;
+  split:
+    invoke truncate_packet(job, second) ?;
+    goto done;
 
-single: eq count 1 -> pending marker_check
-pending: call pull job item -> handoff marker_check
-handoff: unpack item raw
-  call exchange job raw incoming length ?
-  pack item incoming
-  le length 19 -> skip retain
-skip: set event 2
-  call notice job event count -> drop_nvop drop_nvop
-drop_nvop: call discard item -> done done
-retain: call save job item ?
-  jump done
+  }
+  guard count == 1 -> pending, marker_check;
+pending:
+  invoke pull(job, item) -> handoff, marker_check;
+handoff:
+  unpack(item, raw);
+  invoke exchange(job, raw, incoming, length) ?;
+  pack(item, incoming);
+  if length <= 19 {
+    event = 2;
+    invoke notice(job, event, count) -> drop_nvop, drop_nvop;
+  drop_nvop:
+    invoke discard(item) -> done, done;
+  }
+  invoke save(job, item) ?;
+  goto done;
 
-marker_check: lt marker size -> edit done
-edit: call writable job marker status -> done failed
-done: set status 0
-failed: return ok
+marker_check:
+  guard marker < size -> edit, done;
+edit:
+  invoke writable(job, marker, status) -> done, failed;
+done:
+  status = 0;
+failed:
+  return ok;
+}
 end

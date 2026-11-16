@@ -4,108 +4,104 @@ import ../avutil/time/time.vive
 # Consume one explicit Xiph or EBML lace descriptor. For EBML each value after
 # the first is a biased signed difference from the previous frame's length.
 private proc mkv_piece in src:bytes mode:word index:word limit:word pos:word size:word ok = err =
-  locals byte:word v:word w:word ones:word max:word bits:word bias:word delta:word
-  eq mode 1 -> xiph ebml
-xiph:
-  set size 0
-xiph_byte:
-  lt pos limit ?
-  bytes.load byte src pos ?
-  add pos pos 1
-  add size size byte
-  le size 0x7fffffff ?
-  eq byte 255 -> xiph_byte done
-ebml:
-  eq mode 3 ?
-  set v 0
-  set w 0
-  set ones 0
-  set max 8
-  call ebml_vint src pos limit max v w ones ?
-  add pos pos w
-  eq index 0 -> first signed
-first:
-  set size v
-  jump check
-signed:
-  mul bits w 7
-  sub bits bits 1
-  shl bias 1 bits
-  sub bias bias 1
-  lt v bias -> negative positive
-negative:
-  sub delta bias v
-  le delta size ?
-  sub size size delta
-  jump check
-positive:
-  sub delta v bias
-  add size size delta
+surface frame {
+  let byte:word, v:word, w:word, ones:word, max:word, bits:word, bias:word, delta:word;
+  if mode == 1 {
+    size = 0;
+  xiph_byte:
+    guard pos < limit;
+    byte = src[pos];
+    pos = pos +% 1;
+    size = size +% byte;
+    guard size <= 0x7fffffff;
+    guard byte == 255 -> xiph_byte, done;
+  }
+  guard mode == 3;
+  v = 0;
+  w = 0;
+  ones = 0;
+  max = 8;
+  invoke ebml_vint(src, pos, limit, max, v, w, ones) ?;
+  pos = pos +% w;
+  if index == 0 {
+    size = v;
+    goto check;
+  }
+  bits = w *% 7;
+  bits = bits -% 1;
+  shl(bias, 1, bits);
+  bias = bias -% 1;
+  if v < bias {
+    delta = bias -% v;
+    guard delta <= size;
+    size = size -% delta;
+    goto check;
+  }
+  delta = v -% bias;
+  size = size +% delta;
 check:
-  le size 0x7fffffff ?
+  guard size <= 0x7fffffff;
 done:
-  return ok
+  return ok;
+}
 end
 
 # Confirm every size (including the inferred final size) before any frame
 # offsets are published. Xiph/EBML are scanned once more to write the result.
 private proc mkv_layout in src:bytes start:word end:word mode:word align:word count:word data:word ok = err =
-  locals n:word span:word size:word index:word last:word total:word room:word position:word residue:word mask:word
-  bytes.len n src
-  le start end ?
-  le end n ?
-  sub span end start
-  le span 0x7fffffff ?
-  sub mask align 1
-  set data start
-  eq mode 0 -> none lacing
-none:
-  set count 1
-  and residue span mask
-  eq residue 0 ?
-  return ok
-lacing:
-  le mode 3 ?
-  lt data end ?
-  bytes.load count src data ?
+surface frame {
+  let n:word, span:word, size:word, index:word, last:word, total:word, room:word, position:word, residue:word, mask:word;
+  n = src.len;
+  guard start <= end;
+  guard end <= n;
+  span = end -% start;
+  guard span <= 0x7fffffff;
+  mask = align -% 1;
+  data = start;
+  if mode == 0 {
+    count = 1;
+    residue = span & mask;
+    guard residue == 0;
+    return ok;
+  }
+  guard mode <= 3;
+  guard data < end;
+  count = src[data];
   # Matroska lacing is for two or more frames, up to 256.
-  lt 0 count ?
-  add count count 1
-  add data data 1
-  sub span end data
-  eq mode 2 -> exact variable
-exact:
-  divmod size residue span count ?
-  eq residue 0 ?
-  and residue size mask
-  eq residue 0 ?
-  return ok
-variable:
-  set position data
-  set total 0
-  set size 0
-  set index 0
-  sub last count 1
-next:
-  eq index last -> final piece
-piece:
-  call mkv_piece src mode index end position size ?
-  and residue size mask
-  eq residue 0 ?
-  sub room end position
-  le total room ?
-  sub room room total
-  le size room ?
-  add total total size
-  add index index 1
-  jump next
-final:
-  sub room end position
-  sub size room total
-  and residue size mask
-  eq residue 0 ?
-  set data position
-  return ok
+  guard 0 < count;
+  count = count +% 1;
+  data = data +% 1;
+  span = end -% data;
+  if mode == 2 {
+    divmod(size, residue, span, count) ?;
+    guard residue == 0;
+    residue = size & mask;
+    guard residue == 0;
+    return ok;
+  }
+  position = data;
+  total = 0;
+  size = 0;
+  index = 0;
+  last = count -% 1;
+  while index != last {
+    invoke mkv_piece(src, mode, index, end, position, size) ?;
+    residue = size & mask;
+    guard residue == 0;
+    room = end -% position;
+    guard total <= room;
+    room = room -% total;
+    guard size <= room;
+    total = total +% size;
+    index = index +% 1;
+  }
+  room = end -% position;
+  size = room -% total;
+  residue = size & mask;
+  guard residue == 0;
+  data = position;
+  return ok;
+}
 end
 
 # Emit 32-byte little-endian records [payload offset, size, PTS, duration].
@@ -113,148 +109,144 @@ end
 # maximum scratch for any Matroska Block is 256 records. On refusal even its
 # bytes stay untouched. Nonoverlapping src/table views are enforced at admission.
 proc mkv_laced_frames in src:bytes start:word end:word mode:word channels:word allow:word time:word duration:word defaultNs:word scale:word delay:word table:mutbytes out?:word ok = out err =
-  locals align:word count:word data:word total:word cap:word needed:word left:word rnd:word step:word max:word
-  locals index:word last:word read:word at:word size:word pos:word residue:word before:word after:word stamp:word dt:word
-  lt 0 scale ?
-  le delay 0x7fffffffffffffff ?
-  le channels 2 ?
-  eq channels 0 -> video audio
-video:
-  set align 1
-  jump flags
-audio:
-  mul align channels 2
+surface frame {
+  let align:word, count:word, data:word, total:word, cap:word, needed:word, left:word, rnd:word, step:word, max:word;
+  let index:word, last:word, read:word, at:word, size:word, pos:word, residue:word, before:word, after:word, stamp:word, dt:word;
+  guard 0 < scale;
+  guard delay <= 0x7fffffffffffffff;
+  guard channels <= 2;
+  if channels == 0 {
+    align = 1;
+    goto flags;
+  }
+  align = channels *% 2;
 flags:
-  eq mode 0 -> layout enabled
-enabled:
-  eq allow 1 ?
-layout:
-  set count 0
-  set data 0
-  call mkv_layout src start end mode align count data ?
-  mul needed count 32
-  bytes.len cap table
-  le needed cap ?
-  eq duration 0xffffffffffffffff -> fallback explicit
+  if mode != 0 {
+    guard allow == 1;
+  }
+  count = 0;
+  data = 0;
+  invoke mkv_layout(src, start, end, mode, align, count, data) ?;
+  needed = count *% 32;
+  cap = table.len;
+  guard needed <= cap;
+  guard duration == 0xffffffffffffffff -> fallback, explicit;
 explicit:
-  eq duration 0 -> fallback use_duration
+  guard duration == 0 -> fallback, use_duration;
 use_duration:
-  set total duration
-  jump time_range
+  total = duration;
+  goto time_range;
 fallback:
   # Divide the product only after proving it is representable.
-  divmod max residue 0xffffffffffffffff count ?
-  le defaultNs max ?
-  mul total defaultNs count
-  divmod total residue total scale ?
+  divmod(max, residue, 0xffffffffffffffff, count) ?;
+  guard defaultNs <= max;
+  total = defaultNs *% count;
+  divmod(total, residue, total, scale) ?;
 time_range:
-  le total 0x7fffffffffffffff ?
-  eq time 0x8000000000000000 -> prepare bound_time
-bound_time:
-  sub left 0x7fffffffffffffff total
-  le time left ?
-prepare:
-  set rnd 0
-  set at data
-  set read start
-  add read read 1
-  set size 0
-  set index 0
-  set pos 0
-  set before 0
-  sub last count 1
-next:
-  eq index count -> done frame
-frame:
-  eq index last -> final earlier
-final:
-  sub size end at
-  jump emit
-earlier:
-  eq mode 2 -> fixed variable
-fixed:
-  sub size end data
-  divmod size residue size count ?
-  jump emit
-variable:
-  call mkv_piece src mode index data read size ?
-emit:
-  # Floor the cumulative duration in source ticks, even when its product is wide.
-  add step index 1
-  call av_rescale_rnd total step count rnd after ?
-  sub dt after before
-  eq time 0x8000000000000000 -> no_time known
-known:
-  eq index 0 -> dated later
-later:
-  # When the first duration is zero the demuxer loses the timestamp for
-  # subsequent laces; it cannot infer a new clock from their payload sizes.
-  lt total count -> no_time dated
-dated:
-  add stamp time before
-  sub stamp stamp delay
-  jump publish
-no_time:
-  set stamp 0x8000000000000000
-publish:
-  bytes.write table pos u64le at ?
-  add pos pos 8
-  bytes.write table pos u64le size ?
-  add pos pos 8
-  bytes.write table pos u64le stamp ?
-  add pos pos 8
-  bytes.write table pos u64le dt ?
-  add pos pos 8
-  add at at size
-  set before after
-  drop after
-  add index index 1
-  jump next
-done:
-  set out count
-  return ok
+  guard total <= 0x7fffffffffffffff;
+  if time != 0x8000000000000000 {
+    left = 0x7fffffffffffffff -% total;
+    guard time <= left;
+  }
+  rnd = 0;
+  at = data;
+  read = start;
+  read = read +% 1;
+  size = 0;
+  index = 0;
+  pos = 0;
+  before = 0;
+  last = count -% 1;
+  while index != count {
+    if index == last {
+      size = end -% at;
+      goto emit;
+    }
+    if mode == 2 {
+      size = end -% data;
+      divmod(size, residue, size, count) ?;
+      goto emit;
+    }
+    invoke mkv_piece(src, mode, index, data, read, size) ?;
+  emit:
+    # Floor the cumulative duration in source ticks, even when its product is wide.
+    step = index +% 1;
+    invoke av_rescale_rnd(total, step, count, rnd, after) ?;
+    dt = after -% before;
+    guard time == 0x8000000000000000 -> no_time, known;
+  known:
+    guard index == 0 -> dated, later;
+  later:
+    # When the first duration is zero the demuxer loses the timestamp for
+    # subsequent laces; it cannot infer a new clock from their payload sizes.
+    guard total < count -> no_time, dated;
+  dated:
+    stamp = time +% before;
+    stamp = stamp -% delay;
+    goto publish;
+  no_time:
+    stamp = 0x8000000000000000;
+  publish:
+    table.u64le[pos] = at;
+    pos = pos +% 8;
+    table.u64le[pos] = size;
+    pos = pos +% 8;
+    table.u64le[pos] = stamp;
+    pos = pos +% 8;
+    table.u64le[pos] = dt;
+    pos = pos +% 8;
+    at = at +% size;
+    before = after;
+    drop(after);
+    index = index +% 1;
+  }
+  out = count;
+  return ok;
+}
 end
 
 proc mkv_laces in src:bytes start:word end:word mode:word channels:word allow:word time:word duration:word defaultNs:word scale:word table:mutbytes out?:word ok = out err =
-  locals noDelay:word
-  set noDelay 0
-  call mkv_laced_frames src start end mode channels allow time duration defaultNs scale noDelay table out ?
-  return ok
+surface frame {
+  let noDelay:word;
+  noDelay = 0;
+  invoke mkv_laced_frames(src, start, end, mode, channels, allow, time, duration, defaultNs, scale, noDelay, table, out) ?;
+  return ok;
+}
 end
 
 # Convert a signed BlockGroup DiscardPadding to the packet's two sample trims.
 # Stock demux applies a group's value to each lace. Initial codec priming
 # replaces either block trim on the first packet of that track.
 proc mkv_lace_trim in padding:word rate:word initial:word skip?:word discard?:word present?:word ok = skip discard present err =
-  locals billion:word near:word scaled:word high:word lead:word tail:word side:word
-  le initial 0xffffffff ?
-  set lead 0
-  set tail 0
-  set side 0
-  eq padding 0 -> priming scale
+surface frame {
+  let billion:word, near:word, scaled:word, high:word, lead:word, tail:word, side:word;
+  guard initial <= 0xffffffff;
+  lead = 0;
+  tail = 0;
+  side = 0;
+  guard padding == 0 -> priming, scale;
 scale:
-  set side 1
-  set billion 1000000000
-  set near 5
-  call av_rescale_rnd padding rate billion near scaled ?
-  shr high scaled 63
-  eq high 0 -> trailing leading
-trailing:
-  le scaled 0xffffffff ?
-  set tail scaled
-  jump priming
-leading:
-  sub lead 0 scaled
-  le lead 0xffffffff ?
+  side = 1;
+  billion = 1000000000;
+  near = 5;
+  invoke av_rescale_rnd(padding, rate, billion, near, scaled) ?;
+  high = scaled >> 63;
+  if high == 0 {
+    guard scaled <= 0xffffffff;
+    tail = scaled;
+    goto priming;
+  }
+  lead = 0 -% scaled;
+  guard lead <= 0xffffffff;
 priming:
-  eq initial 0 -> publish replace
-replace:
-  set side 1
-  set lead initial
-  set tail 0
-publish:
-  set skip lead
-  set discard tail
-  set present side
-  return ok
+  if initial != 0 {
+    side = 1;
+    lead = initial;
+    tail = 0;
+  }
+  skip = lead;
+  discard = tail;
+  present = side;
+  return ok;
+}
 end

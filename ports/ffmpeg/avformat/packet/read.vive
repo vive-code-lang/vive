@@ -8,32 +8,40 @@ private foreign trusted nounwind proc read_packet c ff_vive_packet_read in io:wo
 private foreign trusted nounwind proc publish c ff_vive_packet_publish in packet:word flags:word stream:word ok = err =
 
 proc ff_packet_receive in io:word packet:word size:word item?:PacketRead ok = item err =
-  locals handle:word status?:word flags?:word
-  call read_packet io packet size status flags ?
-  set handle packet
-  pack item handle status flags
-  return ok
+surface frame {
+  let handle:word, status:word, flags:word;
+  invoke read_packet(io, packet, size, status, flags) ?;
+  handle = packet;
+  pack(item, handle, status, flags);
+  return ok;
+}
 end
 
 proc ff_packet_take in item:PacketRead packet?:word status?:word flags?:word ok packet status flags err -
-  unpack item packet status flags
-  return ok
+surface frame {
+  unpack(item, packet, status, flags);
+  return ok;
+}
 end
 
 private proc finish in item:PacketRead corrupt:word result?:word ok corrupt result err corrupt
-  locals packet?:word status?:word flags?:word mask:word stream:word
-  call ff_packet_take item packet status flags ?
-  xor mask corrupt 0xffffffffffffffff
-  and flags flags mask
-  set stream 0
-  call publish packet flags stream ?
-  set result status
-  return ok
+surface frame {
+  let packet:word, status:word, flags:word, mask:word, stream:word;
+  invoke ff_packet_take(item, packet, status, flags) ?;
+  mask = corrupt ^ 0xffffffffffffffff;
+  flags = flags & mask;
+  stream = 0;
+  invoke publish(packet, flags, stream) ?;
+  result = status;
+  return ok;
+}
 end
 
 proc ff_packet_read in io:word packet:word size:word corrupt:word result?:word ok = result err =
-  locals pending:PacketRead
-  call ff_packet_receive io packet size pending ?
-  call finish pending corrupt result ?
-  return ok
+surface frame {
+  let pending:PacketRead;
+  invoke ff_packet_receive(io, packet, size, pending) ?;
+  invoke finish(pending, corrupt, result) ?;
+  return ok;
+}
 end

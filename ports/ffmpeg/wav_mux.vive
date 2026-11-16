@@ -3,44 +3,49 @@ import wav_layout.vive
 
 # Advance the byte cursor only after the complete field is written.
 private proc wav_append16 in dst:mutbytes cursor:word value:word ok = err =
-  call write_le16 dst cursor value else failed
-  add cursor cursor 2
-  return ok
+surface frame {
+  invoke write_le16(dst, cursor, value) else failed;
+  cursor = cursor +% 2;
+  return ok;
 failed:
-  return err
+  return err;
+}
 end
 
 private proc wav_append32 in dst:mutbytes cursor:word value:word ok = err =
-  call write_le32 dst cursor value else failed
-  add cursor cursor 4
-  return ok
+surface frame {
+  invoke write_le32(dst, cursor, value) else failed;
+  cursor = cursor +% 4;
+  return ok;
 failed:
-  return err
+  return err;
+}
 end
 
 # Write the 22-byte WAVEFORMATEXTENSIBLE extension.
 # The GUID is <format>-0000-0010-8000-00AA00389B71, in WAVE byte order.
 private proc wav_extensible in dst:mutbytes cursor:word format:word mask:word bits:word ok = err =
-  locals field:word
-  set field 22
-  call wav_append16 dst cursor field else failed
-  call wav_append16 dst cursor bits else failed
+surface frame {
+  let field:word;
+  field = 22;
+  invoke wav_append16(dst, cursor, field) else failed;
+  invoke wav_append16(dst, cursor, bits) else failed;
   # In normal compliance FFmpeg leaves reserved speaker positions unspecified.
-  le mask 0x3ffff -> speakers unspecified
-unspecified:
-  set mask 0
-speakers:
-  call wav_append32 dst cursor mask else failed
-  call wav_append32 dst cursor format else failed
-  set field 0x00100000     # 00 00 10 00
-  call wav_append32 dst cursor field else failed
-  set field 0xaa000080  # 80 00 00 aa
-  call wav_append32 dst cursor field else failed
-  set field 0x719b3800  # 00 38 9b 71
-  call wav_append32 dst cursor field else failed
-  return ok
+  if !(mask <= 0x3ffff) {
+    mask = 0;
+  }
+  invoke wav_append32(dst, cursor, mask) else failed;
+  invoke wav_append32(dst, cursor, format) else failed;
+  field = 0x00100000;     # 00 00 10 00
+  invoke wav_append32(dst, cursor, field) else failed;
+  field = 0xaa000080;  # 80 00 00 aa
+  invoke wav_append32(dst, cursor, field) else failed;
+  field = 0x719b3800;  # 00 38 9b 71
+  invoke wav_append32(dst, cursor, field) else failed;
+  return ok;
 failed:
-  return err
+  return err;
+}
 end
 
 # FFmpeg's default layouts for one through eight raw channels. A source
@@ -50,145 +55,142 @@ table wav_default_mask u32
 end
 
 proc wav_header in dst:mutbytes format:word channels:word rate:word size:word out?:word ok = out err =
-  locals bits:word
-  le size 0xffffffff ?
-  eq format 1 -> pcm law
-pcm:
-  set bits 16
-  jump write
-law:
-  set bits 8
+surface frame {
+  let bits:word;
+  guard size <= 0xffffffff;
+  if format == 1 {
+    bits = 16;
+    goto write;
+  }
+  bits = 8;
 write:
-  call wav_header_bits dst format channels rate bits size out ?
-  return ok
+  invoke wav_header_bits(dst, format, channels, rate, bits, size, out) ?;
+  return ok;
+}
 end
 
 proc wav_header_bits in dst:mutbytes format:word channels:word rate:word bits:word size:word out?:word ok = out err =
-  locals mask:word
-  sub mask channels 1
-  call wav_default_mask mask ?
-  call wav_header_layout dst format channels rate bits mask size out ?
-  return ok
+surface frame {
+  let mask:word;
+  mask = channels -% 1;
+  invoke wav_default_mask(mask) ?;
+  invoke wav_header_layout(dst, format, channels, rate, bits, mask, size, out) ?;
+  return ok;
+}
 end
 
 # The data size excludes padding. The enclosing RIFF size includes it.
 # UINT64_MAX requests a nonseekable header, which omits a G.711 fact chunk.
 proc wav_header_layout in dst:mutbytes format:word channels:word rate:word bits:word mask:word size:word out?:word ok = out err =
-  locals block:word width:word tag:word fmt_size:word header:word rate_bytes:word frames:word pad:word riff_size:word limit:word tail:word space:word cursor:word field:word payload:word work:word count:word
-  le 1 channels ?
-  le channels 8 ?
-  le 1 rate ?
-  le rate 2147483647 ?
-  le mask 0xffffffff ?
-  eq mask 0 -> codec speakers
-speakers:
-  set count 0
-  set work mask
-speaker:
-  sub field work 1
-  and work work field
-  add count count 1
-  eq work 0 -> check_count speaker
-check_count:
-  eq count channels ?
-codec:
-  eq format 1 -> pcm maybe_alaw
-maybe_alaw:
-  eq format 6 -> g711 maybe_mulaw
-maybe_mulaw:
-  eq format 7 else refused
-g711:
-  le channels 2 ?
-  eq bits 8 ?
-  eq size 0xffffffffffffffff -> streaming_law finite_law
-streaming_law:
-  set header 28
-  jump layout
-finite_law:
-  set header 40
-  jump layout
-pcm:
-  le 8 bits ?
-  le bits 32 ?
-  and tail bits 7
-  eq tail 0 ?
-  set header 28
+surface frame {
+  let block:word, width:word, tag:word, fmt_size:word, header:word, rate_bytes:word, frames:word, pad:word, riff_size:word, limit:word, tail:word, space:word, cursor:word, field:word, payload:word, work:word, count:word;
+  guard 1 <= channels;
+  guard channels <= 8;
+  guard 1 <= rate;
+  guard rate <= 2147483647;
+  guard mask <= 0xffffffff;
+  if mask != 0 {
+    count = 0;
+    work = mask;
+  speaker:
+    field = work -% 1;
+    work = work & field;
+    count = count +% 1;
+    guard work == 0 -> check_count, speaker;
+  check_count:
+    guard count == channels;
+  }
+  if format != 1 {
+    if format != 6 {
+      guard format == 7 else refused;
+    }
+    guard channels <= 2;
+    guard bits == 8;
+    if size == 0xffffffffffffffff {
+      header = 28;
+      goto layout;
+    }
+    header = 40;
+    goto layout;
+  }
+  guard 8 <= bits;
+  guard bits <= 32;
+  tail = bits & 7;
+  guard tail == 0;
+  header = 28;
 layout:
-  set tag format
-  shr width bits 3
-  mul block channels width
-  mul rate_bytes block rate
-  le rate_bytes 0xffffffff ?
-  call wav_fmt_size format rate bits mask fmt_size ?
-  eq fmt_size 40 -> extend size_header
-extend:
-  set tag 65534
-size_header:
-  add header header fmt_size
-  bytes.len space dst
-  le header space ?
-  eq size 0xffffffffffffffff -> open sized
-open:
-  set riff_size 0xffffffff
-  set payload 0xffffffff
-  set frames 0
-  jump emit
-sized:
-  divmod frames tail size block ?
-  eq tail 0 ?
-  and pad size 1
-  sub riff_size header 8
-  sub limit 0xffffffff riff_size
-  sub limit limit pad
-  le size limit ?
-  add riff_size riff_size size
-  add riff_size riff_size pad
-  set payload size
+  tag = format;
+  width = bits >> 3;
+  block = channels *% width;
+  rate_bytes = block *% rate;
+  guard rate_bytes <= 0xffffffff;
+  invoke wav_fmt_size(format, rate, bits, mask, fmt_size) ?;
+  if fmt_size == 40 {
+    tag = 65534;
+  }
+  header = header +% fmt_size;
+  space = dst.len;
+  guard header <= space;
+  if size == 0xffffffffffffffff {
+    riff_size = 0xffffffff;
+    payload = 0xffffffff;
+    frames = 0;
+    goto emit;
+  }
+  divmod(frames, tail, size, block) ?;
+  guard tail == 0;
+  pad = size & 1;
+  riff_size = header -% 8;
+  limit = 0xffffffff -% riff_size;
+  limit = limit -% pad;
+  guard size <= limit;
+  riff_size = riff_size +% size;
+  riff_size = riff_size +% pad;
+  payload = size;
 emit:
-  set cursor 0
-  set field 0x46464952  # RIFF
-  call wav_append32 dst cursor field else refused
-  call wav_append32 dst cursor riff_size else refused
-  set field 0x45564157  # WAVE
-  call wav_append32 dst cursor field else refused
-  set field 0x20746d66  # fmt
-  call wav_append32 dst cursor field else refused
-  call wav_append32 dst cursor fmt_size else refused
-  call wav_append16 dst cursor tag else refused
-  call wav_append16 dst cursor channels else refused
-  call wav_append32 dst cursor rate else refused
-  call wav_append32 dst cursor rate_bytes else refused
-  call wav_append16 dst cursor block else refused
-  call wav_append16 dst cursor bits else refused
-  eq fmt_size 40 -> extended classic
-extended:
-  call wav_extensible dst cursor format mask bits else refused
-  eq format 1 -> data fact
-classic:
-  eq format 1 -> data cb_size
+  cursor = 0;
+  field = 0x46464952;  # RIFF
+  invoke wav_append32(dst, cursor, field) else refused;
+  invoke wav_append32(dst, cursor, riff_size) else refused;
+  field = 0x45564157;  # WAVE
+  invoke wav_append32(dst, cursor, field) else refused;
+  field = 0x20746d66;  # fmt
+  invoke wav_append32(dst, cursor, field) else refused;
+  invoke wav_append32(dst, cursor, fmt_size) else refused;
+  invoke wav_append16(dst, cursor, tag) else refused;
+  invoke wav_append16(dst, cursor, channels) else refused;
+  invoke wav_append32(dst, cursor, rate) else refused;
+  invoke wav_append32(dst, cursor, rate_bytes) else refused;
+  invoke wav_append16(dst, cursor, block) else refused;
+  invoke wav_append16(dst, cursor, bits) else refused;
+  if fmt_size == 40 {
+    invoke wav_extensible(dst, cursor, format, mask, bits) else refused;
+    guard format == 1 -> data, fact;
+  }
+  guard format == 1 -> data, cb_size;
 cb_size:
-  set field 0
-  call wav_append16 dst cursor field else refused
+  field = 0;
+  invoke wav_append16(dst, cursor, field) else refused;
 fact:
-  eq size 0xffffffffffffffff -> data write_fact
+  guard size == 0xffffffffffffffff -> data, write_fact;
 write_fact:
-  set field 0x74636166  # fact
-  call wav_append32 dst cursor field else refused
-  set field 4
-  call wav_append32 dst cursor field else refused
+  field = 0x74636166;  # fact
+  invoke wav_append32(dst, cursor, field) else refused;
+  field = 4;
+  invoke wav_append32(dst, cursor, field) else refused;
   # FFmpeg 8.1.1 reports one fact sample for a seekable, empty G.711 file;
   # the data chunk still has size zero and contains no audio.
-  eq frames 0 -> empty_fact fact_count
-empty_fact:
-  set frames 1
-fact_count:
-  call wav_append32 dst cursor frames else refused
+  if frames == 0 {
+    frames = 1;
+  }
+  invoke wav_append32(dst, cursor, frames) else refused;
 data:
-  set field 0x61746164  # data
-  call wav_append32 dst cursor field else refused
-  call wav_append32 dst cursor payload else refused
-  set out cursor
-  return ok
+  field = 0x61746164;  # data
+  invoke wav_append32(dst, cursor, field) else refused;
+  invoke wav_append32(dst, cursor, payload) else refused;
+  out = cursor;
+  return ok;
 refused:
-  return err
+  return err;
+}
 end
