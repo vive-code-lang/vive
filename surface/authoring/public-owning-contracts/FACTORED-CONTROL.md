@@ -1,7 +1,8 @@
 # Equally factored public writer controls
 
-Status: **authored, unrun**. No token, runtime, static-guarantee or normal-edit
-parity promotion. This packet gives both languages one shared policy spine and
+Status: **Core admission only** at `8d383b6ae`: both roots check20 procedures,
+actual exits0. Reference/native execution, Source factoring, token, static-
+guarantee and normal-edit parity remain unqualified. This packet gives both languages one shared policy spine and
 two scalar wrappers. Comparing two complete Source policies with one shared
 Core policy, or the reverse, is not the proposed experiment.
 
