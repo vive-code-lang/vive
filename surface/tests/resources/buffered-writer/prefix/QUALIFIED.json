@@ -1,0 +1,60 @@
+{
+  "schema": "buffered-writer-prefix-qualified-1",
+  "status": "passed-finite-known-prefix-control",
+  "producer": "7b5ad55b223b7937c84da67f459e6b2792a2b5d3",
+  "logical_freeze": "f3e620676",
+  "model": "c6def6a04",
+  "state_probe": "dc243949f",
+  "Source_program": "b8d0febd3",
+  "Source_program_unchanged": true,
+  "raw": "/tmp/vive-buffered-writer-prefix-qualified-20261116",
+  "report_sha256": "5c0c7903c3af7de3f343ff04b79b5cdccba1607a5cfc5b8dcbe241f6ad907eb4",
+  "runner_exit": 0,
+  "supervisor_exit": 0,
+  "commands": {
+    "total": 200,
+    "statuses": {
+      "0": 193,
+      "1": 2,
+      "2": 5
+    }
+  },
+  "cohorts": {
+    "original_histories": 8,
+    "reused_acquisition_histories": 4,
+    "additive_prefix_histories": 4,
+    "public_Reference_total": 32,
+    "prefix_public_Reference": 8,
+    "private_model_state": 8,
+    "model_state_contexts": "Four reused prefix contexts, repeated per Source-mode directory; not eight new histories.",
+    "native_total": 64,
+    "prefix_native": 16,
+    "reused_Source_refusals": 5,
+    "native_same_score_faults": 3,
+    "symbolic_same_score_faults": 1
+  },
+  "observations": {
+    "progress": "Actual deliberately requested count1 advances to the suffix; explicit retry writes only remaining bytes; discard cannot roll back the written prefix.",
+    "native": "Actual write request bytes and returned counts, whole sink, pending queue, discarded suffix, identity/events/terminal counts.",
+    "model": "Separate Core probe inside the defining symbolic model observes(handle,head,tail,remaining,position,attempt), not native file data or a Source projection.",
+    "duplicated_prefix_fault": {
+      "public_score_unchanged": true,
+      "observed_sink": [
+        12,
+        12,
+        201
+      ],
+      "expected_sink": [
+        12,
+        201
+      ]
+    },
+    "symbolic_fault": "Keeping the original head preserves Source public score but is caught by private model-state observations."
+  },
+  "retired": {
+    "ELFs": 7,
+    "allocated_bytes": 217088
+  },
+  "limits": "Explicit one-byte request plus adapter stop Code0/7, not OS errno or a spontaneous short return for a two-byte request. Fixed initial two-byte queue; no arbitrary/unknown progress, durability, SDK, native theorem or performance/token claim.",
+  "build_provenance": "UNKNOWN prebuilt tool association; receiver performs no rebuild/repair"
+}

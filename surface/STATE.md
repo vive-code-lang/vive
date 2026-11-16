@@ -96,9 +96,14 @@ expected exit 1, five expected exit 2; runner/supervisor 0. First native compile
 failure is preserved. The separate acquisition gate at `c3f0afac4` passes four additive histories
 (eight Reference / sixteen native observations), replaying the original eight in
 the same run. Failed acquisition creates no file/owner; queue refusal preserves
-Clean for exactly one close. Next explicit known-prefix/remaining-suffix progress
-uses its separately frozen packet. Partial/uncertain IO, durability and general
-RP-01 remain open.
+Clean for exactly one close. The separate prefix gate `7b5ad55b2` now qualifies four more histories: eight
+public Reference / sixteen native observations plus eight private-model state
+observations on reused contexts. The combined run repeats all16 histories; three
+native same-score faults and one symbolic same-score fault are detected. Actual
+duplicate replay produced [12,12,201], while the Source report stayed unchanged.
+The Source program remains byte-identical. Unknown progress, arbitrary IO,
+durability and general RP-01 remain open. Next evaluate the concrete consuming-
+owner/multi-arm variant binding gap, alongside the owner-requested Fable review.
 
 The [mixed-package driver](../core/design/packages.md#mix-surface-and-core-procedures)
 can move a procedure between Surface and Core behind the same callers. Both

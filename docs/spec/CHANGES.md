@@ -1,5 +1,18 @@
 # Specification changes
 
+## Draft 210 evidence update — known writer-prefix progress
+
+Four separately frozen histories at `f3e620676` qualify at `7b5ad55b2`. The
+combined run replays original8/acquisition4/prefix4: 32 public Reference / 64 native,
+eight private symbolic state observations on reused contexts, three native and
+one symbolic same-score faults detected. Commands preserve 193 successes plus
+seven expected refusals; runner/supervisor0. A duplicate replay actually writes
+[12,12,201] instead of [12,201] with an unchanged report. The Source program,
+Core operations, ABI and permissions are unchanged. This explicitly requested
+count1 plus adapter stop is not general short-write/unknown-progress or durability
+coverage. Both references record evidence under the unchanged draft/contract;
+the symbolic private state probe grants no Source/native projection.
+
 ## Draft 210 evidence update — writer acquisition and queue refusal
 
 The separate four-case packet `1816b106b` qualifies at `c3f0afac4`: eight additive

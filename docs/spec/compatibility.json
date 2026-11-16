@@ -582,7 +582,10 @@
         "evidence": "Finitec56e4e0ab:8manual histories/16Reference32pointer-native O0/O2,5Source refusals,2missinggrants,2same-scoresemanticfaults detected.100commands0+2deliberate1+5deliberate2; runner/supervisor0.",
         "limits": "Reference only public scores/custody. Native file/data/events separate. Initial8 plus additive4 ordinary paths; no SDK, partial/uncertain progress, durability, general RP01 or native theorem.",
         "acquisition_qualification": "surface/tests/resources/buffered-writer/acquisition/QUALIFIED.json",
-        "acquisition_scope": "Four independently authored post-model histories,8Reference16native; original8 replayed separately. OpenErr0/63 noowner/file, queueErr7/0 retainsClean for consumingclose; noSourcechange."
+        "acquisition_scope": "Four independently authored post-model histories,8Reference16native; original8 replayed separately. OpenErr0/63 noowner/file, queueErr7/0 retainsClean for consumingclose; noSourcechange.",
+        "prefix_qualification": "surface/tests/resources/buffered-writer/prefix/QUALIFIED.json",
+        "prefix_scope": "Four additive known-prefix histories; same Sourceprogram.8publicReference16native plus8private-model state observations on reusedfourcontexts. Explicitcount1+adapterstop, suffix-onlyretry/discard; no arbitrary/unknown progress or durability.",
+        "prefix_controls": "Three native same-score faults (two reused), one symbolic same-score fault; duplicatedprefixactual[12,12,201] differsfrom[12,201] despiteequalreport. Fullcohortoriginal8/acq4/prefix4 retainedseparately."
       }
     },
     {
@@ -922,7 +925,10 @@
         "evidence": "Finitec56e4e0ab:8manual histories/16Reference32pointer-native O0/O2,5Source refusals,2missinggrants,2same-scoresemanticfaults detected.100commands0+2deliberate1+5deliberate2; runner/supervisor0.",
         "limits": "Reference only public scores/custody. Native file/data/events separate. Initial8 plus additive4 ordinary paths; no SDK, partial/uncertain progress, durability, general RP01 or native theorem.",
         "acquisition_qualification": "surface/tests/resources/buffered-writer/acquisition/QUALIFIED.json",
-        "acquisition_scope": "Four independently authored post-model histories,8Reference16native; original8 replayed separately. OpenErr0/63 noowner/file, queueErr7/0 retainsClean for consumingclose; noSourcechange."
+        "acquisition_scope": "Four independently authored post-model histories,8Reference16native; original8 replayed separately. OpenErr0/63 noowner/file, queueErr7/0 retainsClean for consumingclose; noSourcechange.",
+        "prefix_qualification": "surface/tests/resources/buffered-writer/prefix/QUALIFIED.json",
+        "prefix_scope": "Four additive known-prefix histories; same Sourceprogram.8publicReference16native plus8private-model state observations on reusedfourcontexts. Explicitcount1+adapterstop, suffix-onlyretry/discard; no arbitrary/unknown progress or durability.",
+        "prefix_controls": "Three native same-score faults (two reused), one symbolic same-score fault; duplicatedprefixactual[12,12,201] differsfrom[12,201] despiteequalreport. Fullcohortoriginal8/acq4/prefix4 retainedseparately."
       }
     },
     {
@@ -6662,7 +6668,10 @@
       "evidence": "Finitec56e4e0ab:8manual histories/16Reference32pointer-native O0/O2,5Source refusals,2missinggrants,2same-scoresemanticfaults detected.100commands0+2deliberate1+5deliberate2; runner/supervisor0.",
       "limits": "Reference only public scores/custody. Native file/data/events separate. Initial8 plus additive4 ordinary paths; no SDK, partial/uncertain progress, durability, general RP01 or native theorem.",
       "acquisition_qualification": "surface/tests/resources/buffered-writer/acquisition/QUALIFIED.json",
-      "acquisition_scope": "Four independently authored post-model histories,8Reference16native; original8 replayed separately. OpenErr0/63 noowner/file, queueErr7/0 retainsClean for consumingclose; noSourcechange."
+      "acquisition_scope": "Four independently authored post-model histories,8Reference16native; original8 replayed separately. OpenErr0/63 noowner/file, queueErr7/0 retainsClean for consumingclose; noSourcechange.",
+      "prefix_qualification": "surface/tests/resources/buffered-writer/prefix/QUALIFIED.json",
+      "prefix_scope": "Four additive known-prefix histories; same Sourceprogram.8publicReference16native plus8private-model state observations on reusedfourcontexts. Explicitcount1+adapterstop, suffix-onlyretry/discard; no arbitrary/unknown progress or durability.",
+      "prefix_controls": "Three native same-score faults (two reused), one symbolic same-score fault; duplicatedprefixactual[12,12,201] differsfrom[12,201] despiteequalreport. Fullcohortoriginal8/acq4/prefix4 retainedseparately."
     }
   }
 }

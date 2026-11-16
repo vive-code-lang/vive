@@ -64,6 +64,9 @@ adapter observations, never relabeled ordinary refusal. Clean means application
 queue empty, not fsync durability. The initial eight histories do not activate acquisition/queue refusal; the
 separate [four-case additive gate](acquisition/README.md) now qualifies the
 Open/Queue/QueueClose ordinary outcomes, with no Source-program changes.
-The two-byte synchronous queue does not qualify arbitrary buffered I/O, partial
-progress, cancellation, crash recovery, an SDK, native refinement or performance.
+The separately [qualified prefix control](prefix/README.md) now preserves a
+known one-byte suffix with the same Source policy. This is an explicit requested
+prefix, not arbitrary kernel short-write handling. Unknown progress, arbitrary
+buffering, cancellation, crash recovery, SDK, native refinement and performance
+remain unqualified.
 [Contract and next cases](CONTRACT.md) · [Cross-layer progress research](../../../../docs/research/write-progress-and-terminal-custody.md).

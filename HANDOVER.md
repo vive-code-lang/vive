@@ -25,12 +25,27 @@ Acquisition gate `c3f0afac4` passes original8+additive4: 24 Reference / 48 nativ
 Open errors create no owner/file; queue errors retain Clean until consumed close.
 Raw `/tmp/vive-buffered-writer-acquisition-qualified-20261115`; Q in acquisition/.
 
-Next known-prefix packet `f3e620676`: four manual histories, no runtime result.
-Prefix model and native actor are being prepared in scratch by the two helpers;
-Root owns receiver integration. Explicit actual count1 transfers a prefix, Dirty
-keeps only suffix, retry must not replay full data. No new Source/Core permission,
-unknown-progress or durability claim. Original8+acquisition4 remain immutable.
-#78 owns this profile; #432 retains broader task gaps.
+Known-prefix gate `7b5ad55b2` passes original8/acquisition4/prefix4: 32 public
+Reference /64 native, eight private symbolic state observations on reused four
+contexts, three native same-score faults and one symbolic same-score fault.
+200 commands:193zero+2expected1+5expected2, runner/supervisor0. Duplicated prefix
+actually produced [12,12,201] instead of [12,201] with the same report. Raw:
+/tmp/vive-buffered-writer-prefix-qualified-20261116. Q in prefix/QUALIFIED.json.
+Seven ELF products retired (217,088 allocated bytes). Source program unchanged.
+Explicit requested count1+adapter stop, not OS errno/arbitrary short return.
+
+Owner requested Fable 5.2 independent direction review. CLI review is RUNNING:
+/tmp/vive-fable-direction-review-20261116. Explicit model
+claude-fable-5-2,max,read-only Read/Glob/Grep,noMCP/no builds/writes. Verify modelUsage
+before attribution, inspect recommendations, then update Surface/Core plans only
+where supported. Root has not edited those plans while review reads them. Shared
+AGENTS excludes local credentials; prompt forbids private paths.
+
+Next concrete gap: consuming-owner to three-arm owning variant Source binding.
+Scratch feasibility /tmp/vive-writer-uncertainty-feasibility-20261116/NOTES.md;
+variant_call currently needs retained words, ordinary owning sums onlyOk/Err.
+A scalar Core factory can expose the variant but shifts lifecycle intoCore. No
+new admission claimed. #78 owns profile, #432 broader task gaps.
 
 Setup completion `4b23f656c` / `885319776` separately passes 113 focused methods
 per Python mode, 12 Reference / 32 native and all 48 commands exit 0. Full
