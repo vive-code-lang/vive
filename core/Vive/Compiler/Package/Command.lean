@@ -68,7 +68,10 @@ private def loadSources (r : SourceRequest) (deps : List Unit) : IO (List Source
   for (disk,text) in prepared.coreText do
     supplied := ((← IO.FS.realPath (root / disk)).toString,text) :: supplied
   let roots := r.sources ++ prepared.coreText.toList.map Prod.fst
-  let files ← Source.loadRoots (roots.map fun s => root / System.FilePath.mk s) supplied choices
+  let mut files ← Source.loadRoots (roots.map fun s => root / System.FilePath.mk s) supplied choices
+  for (disk,frame) in prepared.frames do
+    let p := (← IO.FS.realPath (root / disk)).toString
+    files := {files with surfaceModules := files.surfaceModules.insert p frame}
   for path in files.sourcePaths do
     unless path.startsWith dir do
       throw (IO.userError s!"{path}: source lies outside package '{r.identity}'; declare the dependency in vive.toml")

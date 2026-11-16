@@ -1,0 +1,35 @@
+frame module frame_places;
+
+resource(Box<T>, payload:T);
+
+proc take_payload<T>(src:Box<T>, dest?:T) ok(dest) err(src) {
+  unpack(src, dest);
+  return ok;
+}
+
+proc split(val x:word, low?:word, high?:word) ok(=, low, high) err(=, low) {
+  if x == 0 {
+    return err(low = 7);
+  }
+  return ok(low = x & 15, high = x >> 4);
+}
+
+proc tagged(val x:word, out?:word) ok(=, out) err(=) {
+  let box:Box<word>, item:word, key:ref<word>, low:word, high:word;
+  pack(box, x);
+  invoke take_payload<word>(box, item) else clean;
+  ref.local(key, item);
+  ref.word(out, key);
+  drop(key);
+  drop(item);
+  invoke split(out, low, high) -> accepted, missing;
+accepted:
+  out = high -% low;
+  return ok;
+missing:
+  out = low;
+  return ok;
+clean:
+  drop(box);
+  return err;
+}

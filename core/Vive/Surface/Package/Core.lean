@@ -22,6 +22,60 @@ def coreNames (m : Interface) (src : String) : Interface := Id.run do
       m := {m with core := m.core.insert n (memberName m.package m.name n)}
   return m
 
+private def importedModule (scope : Scope) (site name : String) (rest : List String) :
+    Result (String × String) := do
+  let other ← scope.module? name
+  let alias ← match rest with
+    | [] => pure (name.splitOn ".").getLast!
+    | ["as",n] => pure n
+    | _ => throw s!"{site}: expected import MODULE [as ALIAS]"
+  return (alias,other.origin)
+
+private def checkFrameABI (p : Source.Procedure) (l : ProcedureLayout) (site : String) : Result Unit := do
+  let actual := p.frame.formals
+  let names := actual.map fun a => if a.live then a.name else a.name ++ "?"
+  let "proc" :: _ :: header ← implementationHeader l names site | unreachable!
+  let expected ← Source.Signature.parse header
+  let slotsMatch := actual.zip expected.formals |>.all fun (a,e) =>
+    a.type == e.type && a.byValue == e.byValue
+  unless actual.length == p.frame.entry.length && slotsMatch &&
+      p.frame.exitFields p.frame.ok == expected.exitFields expected.ok &&
+      p.frame.exitFields p.frame.err == expected.exitFields expected.err do
+    throw s!"{site}: {p.name} does not implement its declared physical frame"
+
+/-- Physical Surface definitions enter the same package name and refinement
+    checks as ordinary physical implementations. File imports remain Core
+    dependencies, while logical imports resolve through the package scope. -/
+def framedSource (scope : Scope) (m : Interface) (layouts : Std.HashMap String ABI)
+    (disk : String) (unit : Source.Module) :
+    Result (Source.Module × SourceInfo × List (String × Nat) × List String) := do
+  let mut aliases := m.imports
+  let mut declarations := #[]
+  let mut defs := #[]
+  let mut names := #[]
+  let mut hidden := #[]
+  let mut imports := #[]
+  for d in unit.declarations do
+    let site := d.header.location
+    if let "import" :: name :: rest := d.header.words then
+      if scope.names.contains name then
+        let (alias,origin) ← importedModule scope site name rest
+        aliases := aliases.insert alias name
+        imports := imports.push origin
+        continue
+    declarations := declarations.push d
+    let some p := d.procedure | continue
+    if d.isPrivate then continue
+    let n := Source.Targets.name p.name
+    let symbol := memberName m.package m.name n
+    if let some abi := layouts[symbol]? then
+      checkFrameABI p abi.layout site
+      unless m.members[n]!.public do hidden := hidden.push symbol
+    defs := defs.push (n,d.header.number)
+    names := names.push symbol
+  return ({unit with declarations},⟨disk,m.name,names.toList,hidden.toList,false,aliases⟩,
+    defs.toList,imports.toList)
+
 def coreSource (scope : Scope) (m : Interface) (layouts : Std.HashMap String ABI) (disk src : String) :
     Result (String × SourceInfo × List (String × Nat) × List String) := do
   let mut aliases := m.imports
@@ -39,13 +93,9 @@ def coreSource (scope : Scope) (m : Interface) (layouts : Std.HashMap String ABI
     match words with
     | "import" :: name :: rest =>
       if scope.names.contains name then
-        let other ← scope.module? name
-        let alias ← match rest with
-          | [] => pure (name.splitOn ".").getLast!
-          | ["as",n] => pure n
-          | _ => throw s!"{site}: expected import MODULE [as ALIAS]"
+        let (alias,origin) ← importedModule scope site name rest
         aliases := aliases.insert alias name
-        used := used.push other.origin
+        used := used.push origin
         out := ""
     | "implements" :: n :: "in" :: actuals =>
       let symbol := memberName m.package m.name n
@@ -82,7 +132,7 @@ def linkCore (scope : Scope) (info : SourceInfo) (unit : Source.Module) : Result
       if d.isPrivate then return {d with body}
       let n := Source.Targets.name p.name
       let symbol := (ctx.local n) ++ p.name.drop n.length
-      return {d with body,procedure := some {p with name := symbol},header := {d.header with words := d.header.words.set 1 symbol}}
+      return {d with body,procedure := some {p with name := symbol},header := {d.header with words := d.header.words.set (if d.header.words.head? == some "policy" then 2 else 1) symbol}}
     return {d with header := ← calls d.header,body}
   return {unit with declarations := ds}
 

@@ -465,6 +465,14 @@ def compileProcedure (path : String) (types : TypeEnv) (fn : CheckedFunction) (l
     (links : Std.HashMap String ProcedureLayout) (providers : Std.HashMap String Provider.CallPlan := {})
     (procedureNames : Option (Std.HashSet String) := none) :
     Except String ProcedureGroup := do
+  if let .function {body := .framed p lines,..} := fn.decl.value then
+    let lines ← lines.mapM fun ln => do
+      let words ← Source.Targets.mapM ln.words fun n => pure ((links[n]?).map (·.name) |>.getD n)
+      return {ln with words}
+    let d := layout.declaration path fn.decl.name.toSite lines
+    let d := if p.cold then {d with header := {d.header with words := (d.header.words.takeWhile (· != "in")) ++ "cold" :: (d.header.words.dropWhile (· != "in"))},
+                                     procedure := some {d.procedure.get! with cold := true}} else d
+    return ⟨#[d],[0:0]⟩
   let body ← compileBody path types fn layout links providers procedureNames
   let decl := layout.declaration path fn.decl.name.toSite body.lines
   return ⟨#[decl] ++ body.helpers,body.entryChecks⟩

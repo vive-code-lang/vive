@@ -93,6 +93,10 @@ private def infer (w : Work) : Solve Inferred := do
   match w.function.body with
   | .statements body =>
     unless ← statements body true do atSite w.decl.name.toSite "S_RETURN" "function can finish without returning a value"
+  | .framed _ lines =>
+    for ln in lines do
+      for n in Source.Targets.names ln.words do
+        modify fun q => {q with calls := q.calls.insert n}
   | .forwarding t _ =>
     unless (← get).signatures.contains t.text do atSite t.toSite "S_FORWARD" s!"unknown forwarding target {t.text}"
     modify fun q => {q with calls := q.calls.insert t.text}

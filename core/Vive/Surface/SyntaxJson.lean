@@ -74,6 +74,7 @@ end
 
 private def fnBody (heads : StatementHeads) : FunctionBody → Json
   | .statements ss => object "statements" [("statements",statements heads ss)]
+  | .framed p lines => object "framed" [("name",toJson p.name),("operations",toJson (lines.map (·.words)))]
   | .signature => object "signature" []
   | .provider n args => object "provider" [("target",token n),("args",tokens args)]
   | .forwarding n bindings => object "forwarding" [("target",token n),("bindings",.arr <|

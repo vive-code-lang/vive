@@ -4,7 +4,7 @@ import ViveSourceIO
 import Lean.Data.Json.FromToJson
 
 namespace Vive.Surface
-open System
+open _root_.System
 
 /-- A document has a physical origin for linking and a root-relative label for diagnostics. -/
 structure UnitSource where
@@ -61,7 +61,7 @@ private def readDocument (path : FilePath) (label : String) (atFile : String) (s
   return text
 
 /-- A proposed file may not exist yet; resolve its existing ancestors to enforce the entry directory. -/
-private partial def overlayPath (path : FilePath) : IO FilePath := do
+partial def overlayPath (path : FilePath) : IO FilePath := do
   if ← path.pathExists then return ← IO.FS.realPath path
   let some p := path.parent | return path
   let some n := path.fileName | return path
@@ -115,7 +115,7 @@ private def collect [Monad m] [MonadExceptOf String m] (reader : Reader m) (entr
 /-- Load and parse a lexical import closure. An editor or another source loader may supply
     a complete file overlay; those inputs belong to that caller rather than the filesystem. -/
 def load (path : FilePath) (source : Option String := none) (files : Std.HashMap String String := {})
-    (standalone := false) : IO ModuleGraph := do
+    (standalone := false) (entryRead : Option String := none) : IO ModuleGraph := do
   let requested := (← IO.currentDir) / path
   let entry ← overlayPath requested
   let root := entry.parent.getD "."
@@ -132,7 +132,9 @@ def load (path : FilePath) (source : Option String := none) (files : Std.HashMap
     if let some text := supplied then return ⟨replacement.getD text,none⟩
     if let some text := replacement then
       if !(← (FilePath.mk actual).pathExists) then return ⟨text,none⟩
-    let original ← readDocument actual label atFile site
+    let original ← match entryRead with
+      | some text => if label == entryLabel then pure text else readDocument actual label atFile site
+      | none => readDocument actual label atFile site
     return ⟨replacement.getD original,some original⟩
   let graph ← IO.ofExcept (← (collect (m := ExceptT String IO) ⟨resolve,read,standalone⟩ entryLabel).run)
   return {graph with requested}

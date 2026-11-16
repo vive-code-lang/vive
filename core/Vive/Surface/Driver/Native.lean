@@ -21,8 +21,7 @@ private def command (cmd : String) (args : Array String) : IO String := do
     throw <| IO.userError s!"tool failed ({output.exitCode}): {cmd}\n{output.stderr.trimRight}"
   return output.stdout
 
-def buildCore (text : String) (target : FilePath) (opt : String) : IO Json :=
-  IO.FS.withTempDir fun dir => do
+def buildCoreIn (dir : FilePath) (text : String) (target : FilePath) (opt : String) : IO Json := do
     let core := dir / "program.vive"
     IO.FS.writeFile core text
     let graph ← Compiler.load core
@@ -44,5 +43,8 @@ def buildCore (text : String) (target : FilePath) (opt : String) : IO Json :=
       return json [("status","built"),("profile","scalar-0"),("format","Core observation JSON executable"),("bytes",toJson size.toNat)]
     finally
       if ← temporary.pathExists then IO.FS.removeFile temporary
+
+def buildCore (text : String) (target : FilePath) (opt : String) : IO Json :=
+  IO.FS.withTempDir fun dir => buildCoreIn dir text target opt
 
 end Vive.Surface.Driver

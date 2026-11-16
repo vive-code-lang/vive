@@ -11,6 +11,10 @@ private def slotsFor (types : TypeEnv) (ty : Ty) (prefix_ : String) (start : Nat
 /-- Produce the physical signature common to a file export and its private workers.
     A result owns its slots only on normal completion. Inputs keep the declared modes. -/
 def defaultLayout (types : TypeEnv) (fn : CheckedFunction) (symbol : String) (isPrivate := false) : ProcedureLayout := Id.run do
+  if let .function {body := .framed p _,..} := fn.decl.value then
+    let fs := p.frame.formals
+    return {name := symbol, frame := p.frame, isPrivate, inputs := (fs.dropLast.map fun f => #[f.name]).toArray,
+            outputs := #[fs.getLast!.name], checkedInputs := true}
   let outputs := slotsFor types fn.result "v" 0
   let mut next := outputs.size
   let mut inputs := #[]

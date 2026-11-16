@@ -49,7 +49,7 @@ def prepare(source, entries, *, calls='inline', bundle=False, library=None,
     provider = {} if library is None else dict(provider=str(library.entry), providerInterface=library.interface)
     response = request('export-group', path=str(logical), files=graph.source_files(),
                        entries=entries, calls=calls, bundle=bundle, allowProvider=allow_provider,
-                       outputDir=str(output_dir or logical.parent), **provider)
+                       **({'outputDir':str(output_dir)} if output_dir else {}), **provider)
     files, products = {}, []
     for index, product in enumerate(response['entries']):
         entry = product['entry']
@@ -60,9 +60,9 @@ def prepare(source, entries, *, calls='inline', bundle=False, library=None,
         products.append(dict(entry=entry, core=core, source_map=mapping,
                              core_entry=product['core_entry'], api=product['api'],
                              **({'call_selection': product['call_selection']} if 'call_selection' in product else {})))
-    manifest = dict(schema_version=1,status='emitted-core-exports',profile=PROFILE,
+    manifest = dict(schema_version=1,status='emitted-core-exports',profile=response.get("profile",PROFILE),
                     source=logical.name,revision=source_revision(graph,graph.root),calls=calls,
-                    core_admission='not-run',entries=products,**revision_scope(graph.root))
+                    core_admission=response.get('core_admission','not-run'),entries=products,**revision_scope(graph.root))
     if bundle:
         manifest['core_module'] = 'exports.vive'
         files['exports.vive'] = ''.join('import ' + p['core'] + '\n' for p in products)
@@ -101,9 +101,9 @@ def publish(plan,destination):
     # not report a completed group as failed for this cosmetic cleanup.
     try:pending.unlink()
     except OSError:pass
-    return dict(status='emitted-core-exports',profile=PROFILE,output_dir=str(destination),
+    return dict(status='emitted-core-exports',profile=plan['manifest']['profile'],output_dir=str(destination),
         manifest='manifest.json',entries=[p['entry'] for p in plan['manifest']['entries']],
-        revision=plan['manifest']['revision'],core_admission='not-run',
+        revision=plan['manifest']['revision'],core_admission=plan['manifest']['core_admission'],
         **({'core_module':plan['manifest']['core_module']} if 'core_module' in plan['manifest'] else {}))
 
 
@@ -120,7 +120,7 @@ def main(argv=None):
         # before planning, then rely on exclusive mkdir to close the race.
         if args.output_dir.exists() or args.output_dir.is_symlink():
             raise ExportGroupError('S_OUTPUT_EXISTS','export output directory must not exist')
-        print(json.dumps(publish(prepare(args.source,args.entry,calls=args.calls,bundle=args.bundle),args.output_dir)))
+        print(json.dumps(publish(prepare(args.source,args.entry,calls=args.calls,bundle=args.bundle,output_dir=args.output_dir),args.output_dir)))
         return 0
     except Diagnostic as error:
         diagnostic=error.record()
