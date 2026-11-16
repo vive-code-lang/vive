@@ -101,6 +101,7 @@ mutual
       discard take; returns t.toSite
     else if t.text == "goto" && next != "(" then
       discard take; let n ← name; expect ";"; emit t.toSite ["jump",n.text]
+    else if t.text == "guard" then guardEdges
     else if t.text == "let" && next != "(" then localPlaces
     else if t.text == "{" then block
     else if !(← structured? block) then operation

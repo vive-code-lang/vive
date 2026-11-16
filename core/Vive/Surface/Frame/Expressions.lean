@@ -8,9 +8,21 @@ namespace Vive.Surface.Frame
 private def mark (s : Site) (label : String) : Compile Unit := emit s [label ++ ":"]
 private def jump (s : Site) (label : String) : Compile Unit := emit s ["jump",label]
 
-private def arithmetic (t : Token) (x y : String) : Compile String := do
+private def resultPlace (dest : Option String) : Compile String :=
+  match dest with
+  | some name => pure name
+  | none => freshWord
+
+private def assignWord (s : Site) (dest : Option String) (value : String) : Compile String := do
+  if let some place := dest then
+    emit s ["set",place,value]
+    return place
+  return value
+
+private def arithmetic (t : Token) (x y : String) (dest : Option String := none) : Compile String := do
   let s := t.toSite
-  let out ← freshWord
+  -- Checked addition observes the sum before it can publish the assignment.
+  let out ← resultPlace (if t.text == "+" then none else dest)
   if let some cmp := comparison? t.text then
     let (op,l,r) := cmp.operands x y
     emit s ["select." ++ op,out,l,r,if cmp.reversed then "0" else "1",if cmp.reversed then "1" else "0"]
@@ -18,7 +30,9 @@ private def arithmetic (t : Token) (x y : String) : Compile String := do
   match t.text with
   | "+" | "+%" =>
     emit s ["add",out,x,y]
-    if t.text == "+" then emit s ["le",x,out,"?"]
+    if t.text == "+" then
+      emit s ["le",x,out,"?"]
+      return ← assignWord s dest out
   | "-" | "-%" =>
     if t.text == "-" then emit s ["le",y,x,"?"]
     emit s ["sub",out,x,y]
@@ -55,25 +69,25 @@ private def viewRoot (t : Token) : Compile (String × Bool) := do
   | _ => problem t "expected a byte or word view"
 
 mutual
-  private partial def word (e : Expr) : Compile String := do
+  private partial def word (e : Expr) (dest : Option String := none) : Compile String := do
     match e with
     | .literal s n =>
       if n > wordMax then problem (s.token "") "integer does not fit in a word"
-      return toString n
-    | .boolean _ b => return if b then "1" else "0"
-    | .name t => resolve t.text
+      assignWord s dest (toString n)
+    | .boolean s b => assignWord s dest (if b then "1" else "0")
+    | .name t => assignWord t.toSite dest (← resolve t.text)
     | .unary op arg =>
       let x ← word arg
       match op.text with
       | "!" =>
-        let r ← freshWord
+        let r ← resultPlace dest
         emit op.toSite ["select.eq",r,x,"0","1","0"]
         return r
-      | "-" => return ← arithmetic op "0" x
+      | "-" => return ← arithmetic op "0" x dest
       | _ => problem op "unknown unary word operator"
     | .binary op lhs rhs =>
       if op.text == "&&" || op.text == "||" then
-        let r ← freshWord
+        let r ← resultPlace dest
         let yes ← freshLabel
         let no ← freshLabel
         let done_ ← freshLabel
@@ -81,11 +95,11 @@ mutual
         mark op.toSite yes; emit op.toSite ["set",r,"1"]; jump op.toSite done_
         mark op.toSite no; emit op.toSite ["set",r,"0"]; mark op.toSite done_
         return r
-      arithmetic op (← word lhs) (← word rhs)
+      arithmetic op (← word lhs) (← word rhs) dest
     | .field (.name t) field =>
       unless field.text == "len" do problem field "expected a view length"
       let (root,span) ← viewRoot t
-      let r ← freshWord
+      let r ← resultPlace dest
       emit field.toSite [if span then "span.len" else "bytes.len",r,root]
       return r
     | .index base s idx =>
@@ -100,13 +114,13 @@ mutual
           pure (root,"bytes.read",[format.text])
         | _ => problem (s.token "[") "expected a named view"
       let i ← word idx
-      let r ← freshWord
+      let r ← resultPlace dest
       emit s ([op,r,root,i] ++ layout ++ ["?"])
       return r
     | .call t args =>
       if t.text == "Word" then
         let #[a] := args | problem t "Word expects one operand"
-        return ← word a
+        return ← word a dest
       let mut inputs := #[]
       for a in args do
         let x ← word a
@@ -119,7 +133,7 @@ mutual
         emit a.site ["set",snapshot,x]
         inputs := inputs.push snapshot
       let out ← freshWord
-      let r ← freshWord
+      let r ← resultPlace dest
       emit t.toSite (["call",t.text] ++ inputs.toList ++ [out,"?"])
       emit t.toSite ["set",r,out]
       -- A fresh result position must be vacant again on the next loop iteration.
@@ -149,9 +163,7 @@ end
 def operand : Compile String := do word (← syntaxP Vive.Surface.expression)
 
 def expressionInto (dest : String) : Compile Unit := do
-  let e ← syntaxP Vive.Surface.expression
-  let x ← word e
-  emit e.site ["set",dest,x]
+  discard <| word (← syntaxP Vive.Surface.expression) (some dest)
 
 /-- Indexed writes use the same bounds/refusal edge as reads. Core owns
     mutability and carrier checking for the selected byte layout. -/
@@ -174,6 +186,27 @@ def store : Compile Unit := do
 
 def condition (yes no : String) : Compile Unit := do
   branch (← syntaxP Vive.Surface.expression) yes no
+
+/-- Test a predicate against the enclosing failure continuation or named exits.
+    A single success edge falls through, as does a successful bounds check. -/
+def guardEdges : Compile Unit := do
+  let start ← take
+  let e ← syntaxP Vive.Surface.expression
+  if ← accept "->" then
+    let yes ← name
+    expect ","
+    let no ← name
+    expect ";"
+    return ← branch e yes.text no.text
+  let refusal ← if ← accept "else" then pure ["else",(← name).text]
+    else pure ["?"]
+  expect ";"
+  if let .binary t lhs rhs := e then
+    if let some cmp := comparison? t.text then
+      if !cmp.reversed then
+        let (op,x,y) := cmp.operands (← word lhs) (← word rhs)
+        return ← emit t.toSite ([op,x,y] ++ refusal)
+  emit start.toSite (["lt","0",(← word e)] ++ refusal)
 
 private def fallsThrough : Compile Bool := do
   let some line := (← get).lines.back? | return true

@@ -33,3 +33,18 @@ clean:
   drop(box);
   return err;
 }
+
+private proc increment(x:word) ok(=) err(=) {
+  guard x != 0;
+  x = x + 1;
+  return ok;
+}
+
+proc observed(val x:word, out?:word) ok(=, out) err(=) {
+  out = x;
+  invoke increment(out) -> ready, refused;
+ready:
+  out = out ^ 3;
+refused:
+  return ok;
+}

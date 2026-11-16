@@ -13,7 +13,7 @@ SOURCE = Path(__file__).with_suffix('.vive')
 CASES = [(0, 7), (32, 2), (225, 13), (15, 2**64 - 15)]
 
 
-def run_cases(path, name, work):
+def run_cases(path, name, work, cases=CASES):
     unit = work / (name + '.c')
     with unit.open('w') as dest:
         subprocess.run([BIN/'nativeC', 'export', path, name, 'vive_frame_result'], stdout=dest, check=True)
@@ -23,7 +23,7 @@ def run_cases(path, name, work):
     exported = ctypes.CDLL(str(library)).vive_frame_result
     exported.argtypes = [ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64)]
     exported.restype = ctypes.c_bool
-    for x, expected in CASES:
+    for x, expected in cases:
         reference = subprocess.check_output([BIN/'vive', 'run', path, name, str(x)])
         assert json.loads(reference) == {'status': 'ok', 'result': expected}, reference
         value = ctypes.c_uint64(123)
@@ -82,6 +82,7 @@ def main():
                           'proc client in val x:word out?:word ok = out err =\n'
                           '  call tagged x out ?\n  return ok\nend\n')
         run_cases(frame, 'tagged', work)
+        run_cases(frame, 'observed', work, [(0, 0), (4, 6), (2**64 - 1, 2**64 - 1)])
         run_cases(caller, 'client', work)
         mixed_calls(work)
         package_calls(work)
