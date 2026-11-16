@@ -55,14 +55,16 @@ with compiled queries: four original views, two later holdouts, four refusals
 and four corrupt-data controls. Mixed-engine locking and failed-build tests
 retain the same refresh boundary.
 
-Keep the interpreted path as the default. The warm improvement warrants an
-explicit compiled opt-in for repeated development queries, with its first-build
-and disk costs visible. Neither path may skip refresh or silently use stale
-facts. This experiment changes no language contract, API projection, ownership
-guarantee or native output. Paired D37/C36 therefore needs no semantic revision.
+At this revision, the maintainers kept the interpreted query as the default and
+offered the compiled query for repeated development work. Both paths refreshed
+provider declarations before each read and returned the same public interface.
+The current frontend is documented in the [Surface guide](../../README.md).
 
-The initial experiment requires a development cache without an existing
-`declarations` executable, and writes fresh ignored artifact directories:
+The replay commands load the original observer and compiler together in a temporary
+checkout. `measure.py` uses the measured revision `044b8d1c`, and `verify.py`
+uses the public CLI replay revision `818170ae`. Pass a fresh output directory and
+the original Lean toolchain. New timing samples have the cache and machine state
+of the replay host.
 
 ```sh
 python3 surface/authoring/declaration-query/measure.py \
@@ -70,7 +72,5 @@ python3 surface/authoring/declaration-query/measure.py \
   --report .local/declaration-query/new-run.json
 ```
 
-Do not remove an actively used compiler cache to satisfy that condition. Use an
-isolated checkout. No other timing job or compiler build ran in this checkout
-during the measurement. Broader workloads, other machines, actual agent tokens
-and application performance remain separate measurements.
+The original measurement used an isolated checkout without concurrent compiler
+builds. It measured this declaration workflow on one host.

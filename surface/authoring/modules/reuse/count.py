@@ -14,7 +14,7 @@ from evidence import ARMS, validate
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 sys.path.insert(0,str(ROOT))
-from surface.compiler.modules import load
+from surface.tools.native_frontend import request as frontend_request
 from surface.tools import context, edit
 
 
@@ -39,7 +39,7 @@ def main():
         relative=path.relative_to(ROOT).as_posix()
         assert subprocess.check_output(['git','show',evidence['execution_source']+':'+relative],cwd=ROOT)==path.read_bytes(),relative
     inputs=sorted({p.relative_to(ROOT).as_posix() for p in [*sources,evidence_path,HERE/'count.py',HERE/'evidence.py',
-        HERE/'PROTOCOL.md',HERE/'cases.json',*list((ROOT/'surface/compiler').glob('*.py')),
+        HERE/'PROTOCOL.md',HERE/'cases.json',*(ROOT/'core/Vive/Surface').rglob('*.lean'),
         ROOT/'surface/tools/edit.py',ROOT/'surface/tools/context.py']})
     subprocess.check_output(['git','ls-files','--error-unmatch','--',*inputs],cwd=ROOT)
     assert subprocess.run(['git','diff','--quiet','HEAD','--',*inputs],cwd=ROOT).returncode==0,'commit counting code and inputs first'
@@ -68,7 +68,7 @@ def main():
     for client in range(1,9):
         path=HERE/'surface-modular'/f'client{client}.vive'
         request_source=path.relative_to(HERE).as_posix()
-        checked=load(path);snapshot=edit.inspect(path,'run')
+        snapshot=edit.inspect(path,'run')
         selected=context.inspect(path,'run');expanded=context.inspect(path,'run',['steps.advance'])
         reachable=context.inspect(path,'run',dependencies=True)
         assert selected['revision']==expanded['revision']==reachable['revision']==snapshot['revision']
@@ -76,11 +76,11 @@ def main():
         assert reachable['functions']['steps.advance']['body'].startswith('{')
         assert 'omitted' in selected['functions']['steps.advance']['body']
         full=[dict(command='read-sources',source=request_source),
-              dict(revision=snapshot['revision'],files=checked.module_sources)]
+              dict(revision=snapshot['revision'],files=edit.source_graph(path,path.read_bytes())[0].sources())]
         first=[dict(command='context',source=request_source,entry='run'),selected]
         follow=[dict(command='context',source=request_source,entry='run',expand=['steps.advance']),expanded]
         exchanges.append(dict(client=client,full_source=full,
-            selected_api=[dict(command='api',source=request_source,entry='run'),checked.api('run')],
+            selected_api=[dict(command='api',source=request_source,entry='run'),frontend_request('api',path=str(path),entry='run')],
             selected_body=first,selected_then_expanded=first+follow,
             reachable_body=[dict(command='context',source=request_source,entry='run',dependencies=True),reachable]))
     for name,encoding in encodings.items():
@@ -94,12 +94,12 @@ def main():
     with tempfile.TemporaryDirectory() as directory:
         root=Path(directory);shutil.copytree(HERE/'surface-modular',root,dirs_exist_ok=True)
         entry=root/'client1.vive';dependency=root/'steps.vive';original=dependency.read_text()
-        before=edit.inspect(entry,'run');api=load(entry).api('run')
+        before=edit.inspect(entry,'run');api=frontend_request('api',path=str(entry),entry='run')
         dependency.write_text(original.replace('Total(n) + Total(k)','Total(n) + Total(1)'))
-        private=edit.inspect(entry,'run');private_api=load(entry).api('run')
+        private=edit.inspect(entry,'run');private_api=frontend_request('api',path=str(entry),entry='run')
         assert private['revision']!=before['revision'] and private_api==api
         dependency.write_text(original.replace('N = 0..7','N = 0..8'))
-        public=edit.inspect(entry,'run');public_api=load(entry).api('run')
+        public=edit.inspect(entry,'run');public_api=frontend_request('api',path=str(entry),entry='run')
         assert public['revision']!=before['revision'] and public_api!=api
         changes=dict(implementation_revision_changed=True,implementation_api_unchanged=True,
             public_revision_changed=True,public_api_changed=True,

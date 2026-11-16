@@ -64,7 +64,7 @@ hash providers and IEEE CRC32 in journal framing. Omit it for a portable build.
 Use Lean 4.19 and the Rust toolchain specified by the pinned checkout. Run these commands from the Vive repository root. Use an empty Cargo target directory for each checkout when comparing builds. A shared target can retain Rust artifacts from another checkout even when Cargo picks up the new native archive.
 
 ```sh
-(cd core && lake build nativeC)
+(cd core && lake build surfaceCompiler nativeC)
 python3 ports/defradb/port.py /path/to/defradb.rs /path/to/new/defradb-vive --check query crdt storage docid db
 ```
 
@@ -75,7 +75,7 @@ To use native C for limit, backward cursor and unique-index decisions, build `na
 When concurrent live documents claim the same unique value, pinned Rust assigns the index entry to the smaller public document ID. The DB passes both UTF-8 strings directly to the native comparison. Equality keeps the current holder. A refused native call uses Rust’s original string comparison. Ordinary local duplicate writes still return a unique-constraint error.
 
 ```sh
-(cd core && lake build nativeC)
+(cd core && lake build surfaceCompiler nativeC)
 python3 -m ports.defradb.tests.bindings.borrowed_query core
 python3 ports/defradb/port.py /path/to/defradb.rs /path/to/new/defradb-native --native-core core --check query storage db
 (cd /path/to/new/defradb-native && cargo build --locked --profile super-dev -p cli --bin defra)

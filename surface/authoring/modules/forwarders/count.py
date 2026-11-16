@@ -15,7 +15,7 @@ OLD = HERE.parent/'outcome-reuse'
 EVIDENCE = ROOT/'docs/spec/results/surface-static-forwarding.json'
 CONTROLS = ROOT/'docs/spec/results/surface-outcome-reuse-selected-counts.json'
 sys.path.insert(0, str(ROOT))
-from surface.compiler.modules import load
+from surface.tools.native_frontend import request as frontend_request
 from surface.tests.modules.forwarders.evidence import validate
 from surface.tools import context
 
@@ -51,7 +51,7 @@ def main():
                 evidence['execution_source']+':'+path.relative_to(ROOT).as_posix()], cwd=ROOT)
     paths = {*[p for files in sources.values() for p in files], EVIDENCE, CONTROLS,
         HERE/'count.py', HERE/'ACCOUNTING.md', ROOT/'surface/tests/modules/forwarders/evidence.py',
-        *(ROOT/'surface/compiler').glob('*.py'), ROOT/'surface/tools/context.py', ROOT/'surface/tools/edit.py'}
+        *(ROOT/'core/Vive/Surface').rglob('*.lean'), ROOT/'surface/tools/context.py', ROOT/'surface/tools/edit.py'}
     inputs = sorted(p.relative_to(ROOT).as_posix() for p in paths)
     subprocess.check_output(['git', 'ls-files', '--error-unmatch', '--', *inputs], cwd=ROOT)
     assert subprocess.run(['git', 'diff', '--quiet', 'HEAD', '--', *inputs], cwd=ROOT).returncode == 0
@@ -83,14 +83,13 @@ def main():
             for client in range(1, 9):
                 path = root/f'client{client}.vive'
                 path.write_bytes((HERE/arm/f'client{client}.txt').read_bytes())
-                checked = load(path)
-                api = checked.api('run')
-                assert checked.api() == evidence['runs']['clang']['apis'][f'{arm}-{client}']
+                api = frontend_request('api',path=str(path),entry='run')
+                assert frontend_request('api',path=str(path)) == evidence['runs']['clang']['apis'][f'{arm}-{client}']
                 replies = {form:context.inspect(path, 'run', dependencies=True, output_format=form)
                            for form in ('structured', 'source', 'auto')}
                 selected = context.inspect(path, 'run')
                 structured = replies['structured']; revision = structured['revision']
-                assert replies['source']['files'] == checked.module_sources
+                assert replies['source']['files'] == edit.source_graph(path,path.read_bytes())[0].sources()
                 assert all(reply['revision']==revision for reply in [*replies.values(), selected])
                 assert set(structured['functions']) == {'run', 'policy.combine'}
                 assert structured['functions']['run']['declaration'] == path.read_text().splitlines()[-1]
@@ -106,7 +105,7 @@ def main():
                     assert context.inspect(restored/path.name, 'run', dependencies=True) == structured
                 request = dict(command='context', source=path.name, entry='run')
                 forms = dict(plain_source=[dict(command='read-sources', source=path.name),
-                    dict(revision=revision, files=checked.module_sources)],
+                    dict(revision=revision, files=edit.source_graph(path,path.read_bytes())[0].sources())],
                     selected_api=[dict(command='api', source=path.name, entry='run'), api],
                     selected_context=[request, selected],
                     reachable_context=[dict(request, dependencies=True), structured])

@@ -7,7 +7,7 @@ The published `emit-core-export` frontend can compile this module once and accep
 The scalar-0 test builds one real two-pixel-wide PNG carrying 45 predictor inputs and decodes it with unmodified FFmpeg. It then checks those 45 observations and three invalid domain inputs in the Surface-to-Core interpreter and separately built native executables. Both backends matched each expected byte or trap. Inputs to this scalar-0 route are bound at emission. The measured work is a scalar predictor; the independent C11/Core source-token pilot implements a complete row. [Source](paeth.vive) · [Per-case receipt](scalar-0.json) · [Separate whole-row pilot](../authoring/paeth/README.md)
 
 ```sh
-(cd core && lake build vive nativeC)
+(cd core && lake build surfaceCompiler)
 python3 ports/ffmpeg/surface/check.py --ffmpeg "$STOCK_FFMPEG" \
   --source-revision "$(git rev-parse HEAD)"
 ```

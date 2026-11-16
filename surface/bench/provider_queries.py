@@ -57,7 +57,7 @@ def main():
     built = subprocess.check_output(['git', 'rev-parse', args.core_tools_built_from], text=True).strip()
     assert not subprocess.check_output(['git', 'diff', built, 'HEAD', '--', 'core'], text=True)
     assert not subprocess.check_output(['git', 'status', '--porcelain', '--',
-        'core', 'surface/compiler', 'surface/bench'], cwd=ROOT, text=True).strip()
+        'core', 'surface/tools', 'surface/vive', 'surface/bench'], cwd=ROOT, text=True).strip()
     cpu = min(os.sched_getaffinity(0)); os.sched_setaffinity(0, {cpu})
     tools = ROOT / 'core/.lake/build/bin'
     report = dict(status='running', core_tools_built_from=built, source_revision=subprocess.check_output(

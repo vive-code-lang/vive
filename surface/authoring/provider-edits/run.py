@@ -36,7 +36,7 @@ def main():
     git = lambda *a:subprocess.check_output(['git', *a], cwd=ROOT, text=True).strip()
     built = git('rev-parse', args.core_tools_built_from)
     assert not git('diff', built, 'HEAD', '--', 'core')
-    paths = ['core', 'surface/compiler', 'surface/tools', 'surface/bench', str(HERE)]
+    paths = ['core', 'surface/vive', 'surface/tools', 'surface/bench', str(HERE)]
     assert not git('status', '--porcelain', '--', *paths)
     out = args.artifacts.resolve(); out.mkdir(parents=True, exist_ok=False)
     lake = args.lake.absolute(); os.environ['LAKE'] = str(lake)

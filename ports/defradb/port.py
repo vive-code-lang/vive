@@ -146,7 +146,7 @@ def install_native_query(checkout: Path, core: Path) -> None:
 
 
 def lower_surface(surface: Path, source: Path, entry: str, output: Path) -> None:
-    subprocess.run([sys.executable, surface / "vive", "emit-core-export", source,
+    subprocess.run([surface / "vive", "emit-core-export", source,
                     "--entry", entry, "--output", output], check=True)
 
 

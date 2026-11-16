@@ -29,7 +29,7 @@ def main():
     report = dict(status='running', source_revision=subprocess.check_output(
         ['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
         source_dirty=bool(subprocess.check_output(['git', 'status', '--porcelain', '--',
-            'core', 'surface/compiler', 'surface/tools', str(Path(__file__).parent)], cwd=ROOT, text=True).strip()),
+            'core', 'surface/vive', 'surface/tools', str(Path(__file__).parent)], cwd=ROOT, text=True).strip()),
         tokenizer='tiktoken '+tiktoken.__version__, cases=[],
         scope='Four disclosed development inspections. Same checker, no model/native execution or whole-agent gate.')
     def save():

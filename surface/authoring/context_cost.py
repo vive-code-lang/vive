@@ -13,8 +13,8 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from surface.tools import context, edit
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.core_interface import query
+from surface.tools.core_interface import ProviderSource
+from surface.tools.core_interface import query
 
 # Include every scalar source-pilot task, plus existing private policy/helper
 # shapes. These are development selections, not held-out or agent-chosen tasks.
@@ -61,7 +61,7 @@ def main():
                 library_path = ROOT/task['library']; common = library_path.read_text()
                 for dependency in task.get('library_dependencies', []):
                     common += '\n' + (ROOT/dependency).read_text()
-                library = CoreLibrary(library_path, query(library_path, lake=args.lake))
+                library = ProviderSource(library_path, query(library_path, lake=args.lake))
             # The strong control returns exact source + revision without adding
             # the candidate's derived metadata to inflate its token count.
             full = [dict(command='read', source=task['path']),

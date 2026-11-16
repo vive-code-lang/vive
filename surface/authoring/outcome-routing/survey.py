@@ -11,19 +11,18 @@ import tiktoken
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 sys.path.insert(0, str(ROOT))
-from surface.compiler.model import Node
-from surface.compiler.parser import Parser
+from surface.tools.native_frontend import request
 
 
-def walk(value):
+def matches(value):
     if isinstance(value, list):
         for child in value:
-            yield from walk(child)
-    elif isinstance(value, Node):
-        yield value
-        yield from walk(value.children)
-        if value.kind == 'match':
-            yield from walk(value.value)
+            yield from matches(child)
+    elif isinstance(value, dict):
+        if value.get('kind') == 'match':
+            yield value
+        for child in value.values():
+            yield from matches(child)
 
 
 def main():
@@ -33,7 +32,8 @@ def main():
     assert tiktoken.__version__ == '0.12.0'
     selection = json.loads((HERE/'sites.json').read_text())
     inputs = [HERE/'survey.py', HERE/'sites.json', HERE/'PROTOCOL.md',
-              ROOT/'surface/compiler/model.py', ROOT/'surface/compiler/parser.py',
+              ROOT/'core/Vive/Surface/SyntaxJson.lean', ROOT/'core/Vive/Surface/Declarations.lean',
+              ROOT/'core/Vive/Surface/Syntax.lean',
               *(ROOT/site['path'] for site in selection['sites'])]
     relative = sorted(path.relative_to(ROOT).as_posix() for path in inputs)
     subprocess.check_output(['git', 'ls-files', '--error-unmatch', '--', *relative], cwd=ROOT)
@@ -45,16 +45,17 @@ def main():
         path = ROOT/site['path']; source = path.read_text()
         assert path.read_bytes() == subprocess.check_output(
             ['git', 'show', selection['source']+':'+site['path']], cwd=ROOT)
-        parsed = Parser(source, allow_imports=True)
-        _, _, functions = parsed.parse()
-        matches = [node for fn in functions.values() for node in walk(fn.body) if node.kind == 'match']
-        direct = lambda arm: len(arm.children) == 1 and arm.children[0].kind == 'return'
+        tree = request('parse', path=site['path'], source=source)
+        by_function = {decl['name']['text']: list(matches(decl['body'])) for decl in tree['declarations']
+                       if decl['kind'] in ('function','implements')}
+        sites = [match for items in by_function.values() for match in items]
+        def direct(arm):
+            return len(arm['body']) == 1 and arm['body'][0]['kind'] == 'ret'
         rows.append(dict(site, source_tokens={name:len(enc.encode(source, disallowed_special=()))
-                    for name,enc in encodings.items()}, matches=len(matches),
-            direct_return_arms=sum(direct(arm) for node in matches for arm in node.value),
-            all_direct_return_matches=sum(all(direct(arm) for arm in node.value) for node in matches),
-            matches_by_function={name:sum(node.kind=='match' for node in walk(fn.body))
-                                 for name,fn in functions.items()}))
+                    for name,enc in encodings.items()}, matches=len(sites),
+            direct_return_arms=sum(direct(arm) for m in sites for arm in m['arms']),
+            all_direct_return_matches=sum(all(direct(arm) for arm in m['arms']) for m in sites),
+            matches_by_function={name:len(items) for name,items in by_function.items()}))
     assert commit == subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
     assert subprocess.run(['git','diff','--quiet','HEAD','--',*relative], cwd=ROOT).returncode == 0
     report = dict(status='exploratory-structure-only', counting_source=commit,

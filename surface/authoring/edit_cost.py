@@ -14,7 +14,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from surface.compiler.frontend import Parser
+from surface.tools.native_frontend import request as frontend_request
 from surface.tools import edit
 
 # Reuse all six source-pilot tasks; include small and large bodies without selection by score.
@@ -62,8 +62,11 @@ def main():
                         selected=request['entry']; body=request['body']
                     else:
                         # The control matches a complete function body, not arbitrary text.
-                        functions=Parser(source).parse()[2]
-                        candidates=[name for name in functions if source[slice(*edit.body_span(source,name))]==request['old']]
+                        outline=frontend_request('authoring-parse', path=path.name, source=source)
+                        functions=edit.Module.from_outline(path, source, outline).functions
+                        lines=edit.SourceLines(source)
+                        candidates=[name for name, fn in functions.items() if fn.body_span is not None
+                                    and source[slice(*lines.offsets(fn.body_span))]==request['old']]
                         assert len(candidates)==1
                         selected=candidates[0]; body=request['new']
                     response=edit.apply(path,selected,request['revision'],body)

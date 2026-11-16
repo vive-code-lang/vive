@@ -136,7 +136,7 @@ def main():
         assert report.get('mode','generation')==('repairs' if args.repairs else 'generation')
         assert report['core_tools_built_from']==args.core_tools_built_from
         subprocess.run(['git','diff','--exit-code',report['source'],'--',
-            'core','surface/compiler','surface/vive','surface/authoring/agent-pilot',
+            'core','surface/tools','surface/vive','surface/authoring/agent-pilot',
             'surface/authoring/tasks.json','surface/authoring/oracles.py',
             'surface/tests/results/Reference.lean','surface/tests/propagation/transport.py'],cwd=ROOT,check=True)
         report.setdefault('resume_revisions',[]).append(revision)

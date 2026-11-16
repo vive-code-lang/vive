@@ -17,7 +17,7 @@ from provider import audit
 SYSTEM = ('Implement the task using the supplied language and library contract. '
           'Return only the complete source file. You have no tools. '
           'Do not simulate tool calls or claim tests were run.')
-BOUND_PATHS = ['core', 'surface/compiler', 'surface/vive', 'surface/authoring/resource-pilot',
+BOUND_PATHS = ['core', 'surface/tools', 'surface/vive', 'surface/authoring/resource-pilot',
                'surface/tests/collections', 'surface/tests/propagation/transport.py']
 
 
@@ -142,7 +142,7 @@ def main():
     assert not git('status', '--porcelain'), 'Freeze the entire tracked checkout before model requests'
     subprocess.run(['git', 'diff', '--exit-code', args.core_tools_built_from, '--', 'core'], cwd=ROOT, check=True)
     subprocess.run(['git', 'diff', '--exit-code', qualified['source_start'], '--',
-        'core', 'surface/compiler', 'surface/vive', str(HERE / 'grader.py'), str(HERE / 'tasks.json'),
+        'core', 'surface/tools', 'surface/vive', str(HERE / 'grader.py'), str(HERE / 'tasks.json'),
         'surface/tests/collections'], cwd=ROOT, check=True)
     out = args.artifacts.resolve()
     out.mkdir(parents=True, exist_ok=args.resume)

@@ -4,7 +4,6 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor
 import itertools
 import json
-import os
 from pathlib import Path
 import random
 import struct
@@ -18,8 +17,8 @@ PORT = HERE.parent
 ROOT = PORT.parents[1]
 SURFACE = ROOT / "surface"
 sys.path.insert(0, str(PORT))
-sys.path.insert(0, str(SURFACE))
-from compiler.native_driver import observe
+sys.path.insert(0, str(ROOT))
+from surface.tools.native_driver import observe
 from fixtures import execute, verify_reference
 from png_check import chunk
 from reference import REVISION
@@ -43,17 +42,16 @@ def png_oracle(reference, triples):
 
 def check(case):
     triple, expected = case
-    # The explicit package path also works when the user sets PYTHONSAFEPATH.
-    env = {**os.environ, "PYTHONPATH": str(SURFACE)}
     flags = [HERE / "paeth.vive", "--entry", "paeth", "--inputs", json.dumps(triple)]
     expected_obs = {"status": "trap"} if expected is None else {"status": "ok", "value": expected}
-    run = subprocess.run([SURFACE / "vive", "run", *flags], capture_output=True, env=env)
+    run = subprocess.run([SURFACE / "vive", "run", *flags], capture_output=True)
+    assert run.returncode == int(expected is None), (triple, run.returncode, run.stderr)
     interpreter = json.loads(run.stdout)
-    assert run.returncode == int(expected is None) and interpreter == expected_obs, (triple, run.stderr, interpreter)
+    assert interpreter == expected_obs, (triple, interpreter, expected_obs)
     with tempfile.TemporaryDirectory() as directory:
         binary = Path(directory) / "paeth"
         subprocess.run([SURFACE / "vive", "build", *flags, "--opt", "2", "--output", binary],
-                       stdout=subprocess.DEVNULL, check=True, env=env)
+                       stdout=subprocess.DEVNULL, check=True)
         native = subprocess.run([binary], capture_output=True, text=True)
         observation = observe(native.stdout, "Octet")
         assert observation == expected_obs, (triple, native.stderr, observation)

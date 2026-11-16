@@ -11,8 +11,8 @@ import tempfile
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT))
 from surface.tools import context, edit
-from surface.compiler.core_interface import query
-from surface.compiler.core_calls import CoreLibrary
+from surface.tools.core_interface import query
+from surface.tools.core_interface import ProviderSource
 
 CORPUS=ROOT/'surface/tests/context/formats.json'
 
@@ -29,7 +29,7 @@ def main():
     import tiktoken
     assert tiktoken.__version__=='0.12.0'
     tasks=json.loads(CORPUS.read_text())['tasks'];snapshots={};inputs={CORPUS,Path(__file__).resolve()}
-    inputs.update((ROOT/'surface/compiler').glob('*.py'))
+    inputs.update((ROOT/'core/Vive/Surface').rglob('*.lean'))
     inputs.update([ROOT/'surface/tools/context.py',ROOT/'surface/tools/edit.py',ROOT/'core/tools/declarations.lean'])
     inputs.update((ROOT/'core/Vive').rglob('*.lean'))
     for task in tasks:
@@ -55,7 +55,7 @@ def main():
                 library_path=ROOT/task['library'];common=library_path.read_text()
                 for dependency in task.get('library_dependencies',[]):common+='\n'+(ROOT/dependency).read_text()
                 if task['library'] not in libraries:
-                    libraries[task['library']]=CoreLibrary(library_path,query(library_path,lake=args.lake))
+                    libraries[task['library']]=ProviderSource(library_path,query(library_path,lake=args.lake))
                 library=libraries[task['library']]
             full_reply=dict(revision=revision,**({'source':files[path.name]} if len(files)==1 else {'files':files}))
             exchanges={'full':[dict(command='read',source=task['path']),full_reply]}

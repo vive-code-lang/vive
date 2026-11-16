@@ -13,9 +13,7 @@ ROOT = HERE.parents[3]
 OLD = HERE.parent/'outcome-reuse'
 COUNTS = ROOT/'docs/spec/results/surface-outcome-reuse-selected-counts.json'
 sys.path.insert(0, str(ROOT))
-from surface.compiler.frontend import Emitter
-from surface.compiler.modules import load
-from surface.compiler.shared import emit_shared
+from surface.tools.native_frontend import request
 
 
 def main():
@@ -35,17 +33,18 @@ def main():
     inputs = sorted({p.relative_to(ROOT).as_posix() for p in [
         HERE/'screen.py', HERE/'PROTOCOL.md', COUNTS, *HERE.glob('*/*.txt'),
         *HERE.glob('*/*.vive'), *(p for paths in sources.values() for p in paths),
-        *(ROOT/'surface/compiler').glob('*.py')]})
+        *(ROOT/'core/Vive/Surface').rglob('*.lean')]})
     subprocess.check_output(['git', 'ls-files', '--error-unmatch', '--', *inputs], cwd=ROOT)
     assert subprocess.run(['git', 'diff', '--quiet', 'HEAD', '--', *inputs], cwd=ROOT).returncode == 0
     commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
     comparisons = []
     for n in range(1,9):
-        previous = load(OLD/'surface-modular'/f'client{n}.vive')
-        direct = load(HERE/'explicit-direct'/f'client{n}.vive')
-        assert previous.api() == direct.api()
-        for strategy, emit in [('inline', lambda c:Emitter(c).program_export('run')[0]),
-                               ('shared', lambda c:emit_shared(c, 'run')[0])]:
+        previous = OLD/'surface-modular'/f'client{n}.vive'
+        direct = HERE/'explicit-direct'/f'client{n}.vive'
+        assert request('api', path=str(previous)) == request('api', path=str(direct))
+        for strategy in ('inline','shared'):
+            def emit(path):
+                return request('emit-core-export', path=str(path), entry='run', calls=strategy)['core']
             assert emit(previous) == emit(direct)
             comparisons.append(dict(client=n, strategy=strategy, api_equal=True, emitted_core_equal=True))
     counts = {}
