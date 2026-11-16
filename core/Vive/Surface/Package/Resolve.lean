@@ -39,6 +39,8 @@ def Names.local (ctx : Names) (name : String) : String := Id.run do
   return ctx.owner.core.getD name name
 
 def Names.resolve (ctx : Names) (t : Token) : Result Token := do
+  if t.text.startsWith "mixed_" && ctx.local t.text == t.text then
+    failAt ctx.file t.toSite "S_VISIBILITY" s!"unknown or private member {ctx.owner.name}.{t.text}"
   let some (qualifier,name) := qualified t.text | return {t with text := ctx.local t.text}
   let module ← if qualifier == ctx.owner.name then pure ctx.owner else do
     let some key := ctx.owner.imports[qualifier]? | failAt ctx.file t.toSite "S_IMPORT" s!"module {qualifier} is not imported"

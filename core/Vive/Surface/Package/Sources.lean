@@ -76,6 +76,18 @@ def inputFiles (root : System.FilePath) (identity : String) (ordinary : List Str
         else
           m := coreNames m src
           units := units.push ⟨filename,spec.name,src,none⟩
+    let finalizers := Std.HashSet.ofList (m.types.toList.filterMap fun (_,d) =>
+      match d.value with | .resource (some f) => if d.isPublic then some f.text else none | _ => none)
+    if !finalizers.isEmpty then
+      for file in units do
+        if file.module != m.name then continue
+        let some src := file.parsed | continue
+        for d in src.declarations do
+          unless finalizers.contains d.name.text && !m.members.contains d.name.text do continue
+          let .function f := d.value | continue
+          let some result := f.result | IO.ofExcept (failAt file.disk d.name.toSite "S_SIGNATURE" "resource finalizer needs a result contract")
+          m ← IO.ofExcept <| m.insertMember ⟨d.name,false,f.params,result,f.effects.getD #[],f.exits⟩
+          m := {m with privateFinalizers := m.privateFinalizers.push d.name.text}
     modules := modules.push m
     scope := scope.add m true
   let (closed,publicModules) ← IO.ofExcept (closeExports scope modules)
@@ -141,7 +153,7 @@ private def resolveForwards (units : Array (String × ParsedModule)) (scope : Sc
     checked plan, including ownership and split-exit projection. -/
 private def exportedBinding (f : CheckedFunction) : CheckedFunction := Id.run do
   let .function fn := f.decl.value | return f
-  unless f.decl.isPublic && (fn.body matches .provider ..) do return f
+  unless fn.body matches .provider .. do return f
   let target := f.decl.name
   let mut info := f.exprs.insert target.toSite.key {type := f.result,call := some (.procedure target.text)}
   let mut args := #[]
@@ -176,7 +188,9 @@ def prepare (inputs : Inputs) (provider : Option Provider.Catalog) : Result Prep
         claims ← claim claims m d.name.text unit.disk d.name.line
         let id := memberName m.package m.name d.name.text
         members := members.push id
-        unless signature.public do hidden := hidden.push id
+        -- A private finalizer of a public owner is callable by the consumer's
+        -- generated cleanup, even though it is absent from source name lookup.
+        unless signature.public || m.privateFinalizers.contains d.name.text do hidden := hidden.push id
     infos := infos.push (⟨unit.disk,m.name,members.toList,hidden.toList,true,{}⟩ : SourceInfo)
   let pipeline ← if sources.isEmpty then pure none else do
     let authored := Std.HashSet.ofList (sources.toList.flatMap fun (_,u) => u.declarations.toList.map (·.name.text))
@@ -235,7 +249,7 @@ def prepare (inputs : Inputs) (provider : Option Provider.Catalog) : Result Prep
     let localSymbols := Std.HashSet.ofList (inputs.modules.toList.flatMap fun m =>
       m.order.toList.map (memberName m.package m.name ·))
     let adapters := p.checked.functions.filter fun f =>
-      f.decl.isPublic && localSymbols.contains f.decl.name.text && p.providers.contains f.decl.name.text
+      localSymbols.contains f.decl.name.text && p.providers.contains f.decl.name.text
     let providers := adapters.foldl (fun ps f => ps.erase f.decl.name.text) p.providers
     let adapterNames := Std.HashSet.ofList (adapters.toList.map (·.decl.name.text))
     let frames := p.layouts (·.decl.name.text) (fun f => layouts.contains f.decl.name.text)

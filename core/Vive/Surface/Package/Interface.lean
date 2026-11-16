@@ -38,6 +38,7 @@ structure Interface where
   members : Std.HashMap String Member := {}
   order : Array String := #[]
   forwards : Std.HashMap String Decl := {}
+  privateFinalizers : Array String := #[]
   core : Std.HashMap String String := {}
   imports : Std.HashMap String String := {}
   carriers : Std.HashMap String String := {}
@@ -166,13 +167,19 @@ def Interface.fromApi (j : Json) : Result Interface := do
   for (n,t) in (← jsonPairs (← j.getObjVal? "types")) do
     m := {m with types := m.types.insert n { name := textToken n,isPublic := exports.contains n,value := ← typeDeclFrom t }}
   for f in (← j.getObjValAs? (Array Json) "functions") do m ← m.insertMember (← memberFrom f)
+  if let .ok finalizers := j.getObjValAs? (Array Json) "privateFinalizers" then
+    for f in finalizers do
+      let routine ← memberFrom f
+      m ← m.insertMember routine
+      m := {m with privateFinalizers := m.privateFinalizers.push routine.name.text}
   return m
 
 def Interface.api (m : Interface) : Json := Id.run do
   let publicTypes := m.types.toList.filterMap fun (n,d) => if d.isPublic then some n else none
   let functions := m.order.filterMap fun n => m.members[n]?.bind (fun f => if f.public then some f else none)
   let mut types : Std.HashMap String Json := {}
-  let mut pending := publicTypes ++ functions.toList.flatMap fun f =>
+  let finalizers := m.privateFinalizers.map (m.members[·]!)
+  let mut pending := publicTypes ++ (functions ++ finalizers).toList.flatMap fun f =>
     typeChildren f.result ++ f.params.toList.flatMap (fun p => p.type.toList.flatMap typeChildren)
   while !pending.isEmpty do
     let h :: rest := pending | break
@@ -185,6 +192,7 @@ def Interface.api (m : Interface) : Json := Id.run do
     ("types",Json.mkObj types.toList),("public_types",toJson publicTypes.mergeSort),("imports",Json.mkObj (m.imports.toList.map fun (k,v) => (k,toJson v))),
     ("functions",toJson (functions.map fun f => f.api.mergeObj (Json.mkObj [("symbol",toJson (memberName m.package m.name f.name.text))])))]
 
+  let api := if finalizers.isEmpty then api else api.mergeObj (Json.mkObj [("privateFinalizers",toJson (finalizers.map Member.api))])
   if m.carriers.isEmpty then return api
   return api.mergeObj (Json.mkObj [("carriers",Json.mkObj (m.carriers.toList.map fun (n,t) => (n,toJson t)))])
 

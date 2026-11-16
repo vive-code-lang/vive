@@ -74,7 +74,6 @@ def linkCore (scope : Scope) (info : SourceInfo) (unit : Source.Module) : Result
   let calls := fun (line : Source.Line) => do
     let words ← Source.Targets.mapM line.words fun name => do
       if localNames.contains name then return name
-      if name.startsWith "mixed_" then throw s!"{info.disk}:{line.number}: unknown or private member {owner.name}.{name}"
       return (← ctx.resolve ((Site.atPosition line.number line.column).token name)).text
     return {line with words}
   let ds ← unit.declarations.mapM fun d => do

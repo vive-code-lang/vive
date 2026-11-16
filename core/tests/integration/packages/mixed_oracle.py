@@ -346,7 +346,7 @@ def owned_provider_package(tmp):
     copy_core_sources(ROOT/'core/std/owned_vector.vive',vector/'owned_vector.vive')
     (vector/'vive.toml').write_text('[package]\nname="vector"\nversion="1"\nsources=["owned_vector.vive"]\n')
     bag.mkdir(); client.mkdir()
-    shutil.copy(fixtures/'bag.vive',bag/'bag.vive')
+    shutil.copy(fixtures/'peer/fixture/bag.vive',bag/'bag.vive')
     shutil.copy(fixtures/'application.vive',client/'application.vive')
     (bag/'vive.toml').write_text('[package]\nname="defs"\nversion="1"\n[dependencies]\nvector={path="../provider-vector"}\n'
         +module('bag',surface=['bag.vive']))
@@ -360,7 +360,12 @@ def owned_provider_package(tmp):
     run.argtypes=[WORD]*4+[ctypes.POINTER(WORD)]*4
     words=[WORD(99) for _ in range(4)]
     assert run(3,1,3,0,*map(ctypes.byref,words)) and [x.value for x in words]==[0,6,3,3]
-    print('Object-only provider preserves ownership across acquisition, push, pop and release.')
+    words=[WORD(99) for _ in range(4)]
+    assert not run(1,4,2,1,*map(ctypes.byref,words)) and [x.value for x in words]==[99]*4
+    src=client/'application.vive'
+    src.write_text(src.read_text().replace('v.release(numbers)','v.discard(numbers)'))
+    command('check',client,cache,error='discard is private')
+    print('Object-only providers share owners and preserve private finalization on a normal exit and a trap.')
 
 
 def history(tmp):
