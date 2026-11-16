@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.211 / contract 222.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `f39b59aa57ad648df236d6fafdfb1ee21c5bf40d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.211 / contract 222.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `edc9eaf02317d6e3f0d37aa439b8b84bcb335e98`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -212,7 +212,7 @@ surface {
 end
 ```
 
-The Core declaration owns the physical parameters, visibility, symbol and exits. The body can read words and views. `return expression;` initializes the fresh word on success. `return;` takes the refusal exit with the result vacant. A body marked `surface -> place {` instead returns into a writable word already live at entry. That word receives its new value on success and keeps its original value on refusal. Other incoming scalar parameters are copied into the Surface function's bindings. The implicit `Word` domain covers the unsigned 64-bit carrier. Complete Surface packages can declare additional nominal types and shared call contracts. Both body forms enter the normal Core checker, optimizer and native emitter.
+The Core declaration owns the physical parameters, visibility, symbol and exits. The body can read words and views. `return expression;` initializes the fresh word on success. `return;` takes the refusal exit with the result vacant. A body marked `surface -> place {` instead returns into a writable word already live at entry. That word receives its new value on success and keeps its original value on refusal. Other incoming scalar parameters are copied into the Surface function's bindings. The implicit `Word` domain covers the unsigned 64-bit carrier. Complete Surface packages can declare additional nominal types and shared call contracts. Both body forms enter the normal Core checker, optimizer and native emitter. A Surface expression may call another value-returning procedure declared in the same file. The callee may appear later or be private. A refused call follows the caller's failure exit. Word arguments are evaluated into value temporaries, while borrowed reads retain their view and extent. The checker resolves only the referenced signatures. Calls involving multiple incoming views or other exit layouts continue to use their supported shared interfaces or authored Core bodies.
 
 An ordinary call binds its operands to the callee’s named formals in declaration order. The caller can supply explicit operands, including reordered locations or projected byte windows. Omitting the operand list selects the first caller formals. A `val` word initializes a private binding, so mutations are local and the caller retains its original word on both exits. A call also passes the declared grants and returns their resulting states. Nested calls and joined workers follow the same rules. [Linked calls and FIFO service](../../core/tests/integration/linked_calls/)
 
@@ -2487,9 +2487,9 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Core/Check/SlotDeclarations.lean](../Vive/Core/Check/SlotDeclarations.lean) |
 | [core/Vive/Core/Parallel.lean](../Vive/Core/Parallel.lean) |
 | [core/Vive/Core/Optimize/Inputs.lean](../Vive/Core/Optimize/Inputs.lean) |
-| [core/Vive/Core/Native/Workers.lean](https://github.com/vive-code-lang/vive/blob/f39b59aa57ad648df236d6fafdfb1ee21c5bf40d/core/Vive/Core/Native/Workers.lean) |
-| [core/Vive/Core/Native/RecordFields.lean](https://github.com/vive-code-lang/vive/blob/f39b59aa57ad648df236d6fafdfb1ee21c5bf40d/core/Vive/Core/Native/RecordFields.lean) |
-| [core/Vive/Core/Native/RecordFieldsProof.lean](https://github.com/vive-code-lang/vive/blob/f39b59aa57ad648df236d6fafdfb1ee21c5bf40d/core/Vive/Core/Native/RecordFieldsProof.lean) |
+| [core/Vive/Core/Native/Workers.lean](https://github.com/vive-code-lang/vive/blob/edc9eaf02317d6e3f0d37aa439b8b84bcb335e98/core/Vive/Core/Native/Workers.lean) |
+| [core/Vive/Core/Native/RecordFields.lean](https://github.com/vive-code-lang/vive/blob/edc9eaf02317d6e3f0d37aa439b8b84bcb335e98/core/Vive/Core/Native/RecordFields.lean) |
+| [core/Vive/Core/Native/RecordFieldsProof.lean](https://github.com/vive-code-lang/vive/blob/edc9eaf02317d6e3f0d37aa439b8b84bcb335e98/core/Vive/Core/Native/RecordFieldsProof.lean) |
 | [core/runtime/owned_channel.c](../runtime/owned_channel.c) |
 | [core/std/owned_channel.vive](../std/owned_channel.vive) |
 | [core/std/buffer_session.vive](../std/buffer_session.vive) |
@@ -2839,7 +2839,7 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/static-methods/nested-disposal.vive](../bench/static-methods/nested-disposal.vive) |
 | [core/Vive/Core/Disposal/Issued.lean](../Vive/Core/Disposal/Issued.lean) |
 | [core/bench/static-methods/Aliases.lean](../bench/static-methods/Aliases.lean) |
-| [core/Vive/Core/ScalarOutputs.lean](https://github.com/vive-code-lang/vive/blob/f39b59aa57ad648df236d6fafdfb1ee21c5bf40d/core/Vive/Core/ScalarOutputs.lean) |
+| [core/Vive/Core/ScalarOutputs.lean](https://github.com/vive-code-lang/vive/blob/edc9eaf02317d6e3f0d37aa439b8b84bcb335e98/core/Vive/Core/ScalarOutputs.lean) |
 | [core/spec/examples/discarded-owned-result.vive](examples/discarded-owned-result.vive) |
 | [core/spec/examples/discarded-scalar-result.vive](examples/discarded-scalar-result.vive) |
 | [core/Vive/Core/Disposal/InstanceReach.lean](../Vive/Core/Disposal/InstanceReach.lean) |
