@@ -6,23 +6,15 @@ import ../bootstrap_typed_client/natural_mapping.vive
 
 # JSON whitespace is narrower than the standard ASCII whitespace class.
 proc json_space in src:bytes at:word next?:word ok = next err =
-  locals pos:word ch:word
-  set pos at
-scan:
-  bytes.load ch src pos else done
-  eq ch 32 -> advance tab
-tab:
-  eq ch 9 -> advance newline
-newline:
-  eq ch 10 -> advance cr
-cr:
-  eq ch 13 -> advance done
-advance:
-  add pos pos 1
-  jump scan
-done:
-  set next pos
-  return ok
+surface {
+  pos := at;
+  while pos < Word(src.len) {
+    ch := Word(src[pos]);
+    if ch != 32 && ch != 9 && ch != 10 && ch != 13 { break; }
+    pos = pos +% 1;
+  }
+  return pos;
+}
 end
 
 proc json_integer in src:bytes at:word next?:word bits?:word ok = next bits err =

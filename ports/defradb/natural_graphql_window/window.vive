@@ -4,25 +4,9 @@
 # happens inside that call, so only the first poll and polls after a yield
 # can stop at the endpoint.
 proc collection_window in limit:word offset:word consumed:word action?:word ok = action err =
-  locals endpoint:word next:word
-  eq limit 0 -> poll check_entry
-check_entry:
-  eq consumed 0 -> bound after_yield
-after_yield:
-  lt offset consumed -> bound poll
-bound:
-  add endpoint limit offset
-  le endpoint consumed -> stop poll
-poll:
-  add next consumed 1
-  le next offset -> skip emit
-stop:
-  set action 0
-  return ok
-skip:
-  set action 1
-  return ok
-emit:
-  set action 2
-  return ok
+surface {
+  if limit != 0 && (consumed == 0 || offset < consumed) && (limit +% offset) <= consumed { return 0; }
+  if (consumed +% 1) <= offset { return 1; }
+  return 2;
+}
 end

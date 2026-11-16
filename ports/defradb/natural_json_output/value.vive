@@ -146,20 +146,10 @@ done:
 end
 
 proc json_scalar_present in data:bytes present?:word ok = present err =
-  locals width:word octet:word
-  bytes.len width data
-  eq width 0 -> missing sized
-sized:
-  eq width 1 -> single value
-single:
-  bytes.load octet data 0 ?
-  eq octet 0xf6 -> missing value
-missing:
-  set present 0
-  return ok
-value:
-  set present 1
-  return ok
+surface {
+  if Word(data.len) == 0 || (Word(data.len) == 1 && Word(data[0]) == 0xf6) { return 0; }
+  return 1;
+}
 end
 
 proc json_boolean in flag:word out:mutbytes at:word next?:word ok = next err =
