@@ -231,7 +231,8 @@ def project_returns(f, fn, part, mapped):
 
 def forwarding_body(declaration, fn, calls):
     """Forward a typed tail call when its actuals are distinct incoming places."""
-    if declaration is None or declaration.exits or len(fn.body) != 1 or fn.body[0].kind != 'return':
+    if (declaration is None or declaration.exits or len(fn.body) != 1 or
+        fn.body[0].kind != 'return' or not fn.body[0].children):
         return None
     call = fn.body[0].children[0]
     target = calls.get(call.value) if call.kind == 'call' else None
@@ -274,7 +275,7 @@ def lower(contract, files, imports, core_names, *, library=None, parsed=None):
             if n not in decls.defined:
                 continue
             f = decls.package_calls.get(n)
-            direct = forwarding_body(f, fn, decls.package_calls)
+            direct = None if contract.file_linkage else forwarding_body(f, fn, decls.package_calls)
             if direct is not None:
                 part, mapped = direct
             else:
@@ -282,7 +283,7 @@ def lower(contract, files, imports, core_names, *, library=None, parsed=None):
                 emitter.task_workers = tasks
                 part, mapped = emitter.procedure(fn, entry=f is not None, private=f is None,
                                                  stage_results=f is not None and f.exits is None,
-                                                 checked_inputs=f is not None)
+                                                 checked_inputs=f is not None and not contract.file_linkage)
             if f is not None and direct is None:
                 if f.exits:
                     part, mapped = project_returns(f, fn, part, mapped)

@@ -4,21 +4,32 @@ from .profiles import SourceProfile
 from .readonly_views import is_byte_view_type, is_word_span_type, is_mutable_byte_type
 
 
+BYTE_LAYOUTS = {f'u{width}{order}' for width in (16, 24, 32, 48, 64) for order in ('le', 'be')}
+
+
 def conversion(checked, node, scopes, depth):
     projection, = node.children
     if projection.kind not in ('field', 'host_index'):
         return False
     root = projection.children[0]
+    layout = None
+    if projection.kind == 'host_index' and root.kind == 'field' and root.value in BYTE_LAYOUTS:
+        layout, root = root.value, root.children[0]
     if root.kind != 'name':
         return False
     binding = checked.lookup(scopes, root)
     kind = binding.type.root().name
     if is_word_span_type(checked, kind):
+        if layout is not None:
+            return False
         family, noun = 'word', 'Words'
     elif checked.source_profile is SourceProfile.READONLY_BYTES and is_byte_view_type(checked, kind):
         family, noun = 'byte', 'Bytes'
     else:
         return False
+    if layout is not None:
+        projection.value = layout
+        projection.children[0] = root
     if projection.kind == 'field':
         if projection.value != 'len':
             fail('S_TYPE', f'{noun} exposes only the scalar len projection', projection.token)
@@ -76,7 +87,9 @@ def emit(emitter, node, env):
             emitter.emit(f'set {position} {value}', index.token)
             emitter.guard(position, index.type.root().name, index.token)
         result = emitter.slot()
-        emitter.emit(f'{carrier}.load {result} {root} {position} else {emitter.trap}', node.token)
+        layout = node.children[0].value
+        load = f'bytes.read {result} {root} {position} {layout}' if layout else f'{carrier}.load {result} {root} {position}'
+        emitter.emit(f'{load} else {emitter.trap}', node.token)
     emitter.guard(result, node.value, node.token)
     return result
 

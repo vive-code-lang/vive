@@ -48,7 +48,7 @@ structure RunRequest where
 private def read [FromJson α] (file : String) : IO α := do
   IO.ofExcept (fromJson? (← JsonInput.readFile file))
 
-private def loadSources (r : SourceRequest) : IO (List Source.Module × List String) := do
+private def loadSources (r : SourceRequest) : IO (List Source.Module × List String × Bool) := do
   let dir := (← IO.FS.realPath r.directory).toString ++ "/"
   let mut modules := #[]
   let mut paths := (r.sources.map (dir ++ ·) ++ r.providers.flatMap (fun (a,b) => [dir++a,dir++b])).toArray
@@ -83,13 +83,13 @@ private def loadSources (r : SourceRequest) : IO (List Source.Module × List Str
     unless (seen : Std.HashSet String).contains path do
       seen := seen.insert path
       distinct := distinct.push path
-  return (modules.toList,distinct.toList)
+  return (modules.toList,distinct.toList,!files.authored.isEmpty)
 
 private def run (mode input output : String) : IO PUnit := do
   let data ← match mode with
     | "admit" => do
       let r : SourceRequest ← read input
-      let (modules,paths) ← loadSources r
+      let (modules,paths,usesSurface) ← loadSources r
       let deps ← r.imports.mapM (fun f => read (α := Unit) f)
       let old ← r.previous.elim (pure []) (fun f => read f)
       let overlays := r.overlays.getD []
@@ -117,7 +117,7 @@ private def run (mode input output : String) : IO PUnit := do
       let clients := result.image.members.filterMap fun m =>
         m.signature.linkageOrigin.map fun _ =>
           (m.signature.name,toJson (clientSignature m.signature))
-      pure <| (toJson result).mergeObj (Json.mkObj [("files",toJson paths),
+      pure <| (toJson result).mergeObj (Json.mkObj [("files",toJson paths),("usesSurface",toJson usesSurface),
         ("clientSignatures",Json.mkObj clients)])
     | "refresh" => do
       let paths : List String ← read input

@@ -9,6 +9,8 @@ if __name__ == '__main__':
 from surface.compiler.checking import Checked
 from surface.compiler.model import Diagnostic
 from surface.compiler.parser import Parser
+from surface.compiler import package_bodies
+from surface.compiler.package_contracts import ModuleContract
 from surface.compiler.profiles import DEFAULT_SOURCE_PROFILE
 from surface.compiler.shared import ProcedureEmitter
 
@@ -53,6 +55,7 @@ def body(path, frame, text):
     signature = ', '.join(annotation for _, annotation in inputs)
     source = f'module body; domain Word=0..18446744073709551615; pub {name}({signature})->Word {{\n{text}\n}}'
     parser = Parser(source, source_name=path, experimental_byte_views=True)
+    parser.record_syntax = True
     checked = Checked(source, parsed=parser, source_profile=DEFAULT_SOURCE_PROFILE)
     fn = checked.functions[name]
     emitter = ImportedEmitter(checked, {name: name}, formals)
@@ -90,19 +93,11 @@ def lower(path, text):
         return '\n'.join(lines), locations
     parser = Parser(text, allow_imports=True, source_name=path, experimental_byte_views=True)
     parser.record_syntax = True
-    checked = Checked(text, parsed=parser, source_profile=DEFAULT_SOURCE_PROFILE)
-    names = {name: name for name in checked.functions}
-    lines, locations = [], []
-    for name, fn in checked.functions.items():
-        emitter = ProcedureEmitter(checked, names)
-        part, mapping = emitter.procedure(fn, entry=fn.public, private=not fn.public,
-                                          stage_results=fn.public)
-        source = [fn.token.line] * len(part)
-        for entry in mapping:
-            source[entry['core_line'] - 1] = entry['line']
-        lines.extend(part)
-        locations.extend(source)
-    return '\n'.join(lines), locations
+    name, _, _ = parser.parse()
+    module = ModuleContract(name, '', text, path, file_linkage=True)
+    module.collect(text, path, definitions=True, parsed=parser)
+    module.scope = {name: module}
+    return package_bodies.lower(module, {path: text}, module.scope, set(), parsed={path: parser})[path]
 
 
 if __name__ == '__main__':

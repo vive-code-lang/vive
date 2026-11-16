@@ -189,7 +189,7 @@ private partial def visit (path : System.FilePath) (input : Snapshot) (supplied 
   while !source.atEnd start do
     let stop : String.Pos := ⟨lineEnd source start.byteIdx⟩
     let line : Substring := ⟨source, start, stop⟩
-    if line.trim.toString == "surface {" then
+    if line.trim == "surface {".toSubstring then
       input := {input with authored := input.authored.insert path.toString source}
     if (line.trimLeft.dropPrefix? "import".toSubstring).isSome then
       if let ["import", dep] := tokens line.toString then
