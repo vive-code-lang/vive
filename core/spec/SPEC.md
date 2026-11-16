@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.217 / contract 229.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `ffb0b42841d92eb0c9131664f55ed6c0feefb976`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.218 / contract 230.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `9fb0998c74b0228dc91916775e07a0e1fa057e50`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -528,6 +528,8 @@ Other pairs that write through a shared mutable parent must both be windows. Lit
 The common refusal edge must admit both the unchanged preflight state and the callee's declared refusal state. A windowed call that consumes an owner on refusal can therefore be rejected even when the equivalent whole-view call is admitted. The final `?` uses the same rule. Uncatchable faults retain the existing unwind behavior and any completed external writes. Windows are temporary call descriptors, not stored slice values or a new Surface connector.
 
 `bytes.read dst view offset layout` reads one unsigned packed element at a byte offset using any `byte-layout` listed in VC-007. The complete element must fit within the view; otherwise the failure edge preserves every slot and byte. Successful reads zero-extend into a word, except that a 64-bit layout fills the word. A six-byte `u48le` or `u48be` field occupies exactly six bytes at its offset. Its decoded word ranges from `0` through `0xffffffffffff`. Alignment is not required, and reading through a mutable view does not modify its bytes. `bytes.load` remains the one-byte form.
+
+A quoted byte literal can also supply the source view for `bytes.len`, `bytes.load`, `bytes.read`, or `bytes.window`. It has the same read-only backing and decoded length as a byte literal passed to a procedure.
 
 `bytes.write view offset layout value` writes one unsigned packed element through a `mutbytes` view, using any `byte-layout` listed in VC-007. Before any byte changes, the complete element must fit at the byte offset and the word must fit the selected unsigned width. All words fit a 64-bit layout. Either failure takes the ordinary failure edge with all slots and bytes unchanged. Alignment is not required. `bytes.store` remains the one-byte form. Earlier successful writes retain their existing visibility after a later refusal or fault.
 

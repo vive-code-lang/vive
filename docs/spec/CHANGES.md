@@ -1,5 +1,10 @@
 # Specification changes
 
+## Draft 218 / contract 230 — shared place types and byte writes
+
+S-FRAME-001 allows module-local place types and same-named call forwarding. Static iteration infers local words from each instantiated body. A streaming write returns the next offset on success and preserves the bytes that fit on refusal. VC-007 accepts literal source views in byte operations. The caller's frame layout and both continuations retain their existing meaning.
+
+
 ## Draft 217 / contract 229 — logical procedures in physical modules
 
 S-FRAME-001 adds grouped parameters, explicit fresh outputs on either exit, typed calls, scoped record patterns, declaration families and indented control flow. A borrowed result retains its caller origin, and a partially initialized failure result remains observable by a Core caller. See the [logical frame source](../../surface/spec/SPEC.md#physical-frame-procedures).
@@ -4191,3 +4196,5 @@ Interface review at `7d47d780ec737f8a0aedd98b4b0e47b88f67a8f4`: Reviewed integra
 Interface review at `cc01a95494090f8f486f7afa1ce218a5266f1760`: Reviewed S-FRAME-001 direct destination and guard lowering together with S-MODULE-014 owning helper resolution. Both profiles share Core admission and preserve their respective entry, exit and ownership rules.
 
 Interface review at `ffb0b42841d92eb0c9131664f55ed6c0feefb976`: Reviewed logical signatures, failed results, scoped record ownership, projected borrows, word predicates and place iteration against Core entry and exit contracts.
+
+Interface review at `9fb0998c74b0228dc91916775e07a0e1fa057e50`: Reviewed logical place types, call forwarding, static iteration bindings and streaming byte writes, including the short-destination failure edge.

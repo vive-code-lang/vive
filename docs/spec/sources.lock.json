@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "ffb0b42841d92eb0c9131664f55ed6c0feefb976",
+  "reviewed_commit": "9fb0998c74b0228dc91916775e07a0e1fa057e50",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2587,5 +2587,5 @@
       "path": "core/Vive/Surface/Resolve/Contracts.lean"
     }
   ],
-  "review_reason": "Reviewed logical signatures, failed results, scoped record ownership, projected borrows, word predicates and place iteration against Core entry and exit contracts."
+  "review_reason": "Reviewed logical place types, call forwarding, static iteration bindings and streaming byte writes, including the short-destination failure edge."
 }

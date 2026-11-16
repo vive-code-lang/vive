@@ -1,9 +1,11 @@
 (* Surface S0: a reviewable source candidate, not a frozen production grammar. *)
 program = value-program | frame-module | logical-program ;
 logical-program = logical-declaration, { logical-declaration } ;
-logical-declaration = logical-procedure | "signature", CORE-NAME, logical-signature, NEWLINE
+logical-declaration = logical-procedure | "places", typed-names, { ",", typed-names }, NEWLINE
+                    | "signature", CORE-NAME, logical-signature, NEWLINE
                     | "static", "for", family-parameters, "in", "[", [ family-row, { ",", family-row } ], "]",
                       NEWLINE, INDENT, logical-program, DEDENT ;
+typed-names = CORE-NAME, { CORE-NAME }, ":", frame-word ;
 family-parameters = CORE-NAME | "(", CORE-NAME, { ",", CORE-NAME }, ")" ;
 family-row = family-constant | "(", family-constant, { ",", family-constant }, ")" ;
 family-constant = CORE-NAME | INT ;
@@ -102,7 +104,7 @@ frame-procedure = "proc", frame-word, [ "cold" ], "(", [ frame-formal, { ",", fr
 frame-formal = [ "val" ], frame-word ;
 frame-directive = frame-word, frame-arguments, ( ";" | "{", { frame-word, frame-arguments, ";" }, "}" ) ;
 frame-arguments = "(", [ frame-argument, { ",", frame-argument } ], ")" ;
-frame-argument = frame-word | "group", frame-arguments ;
+frame-argument = frame-word | ".." | "group", frame-arguments ;
 frame-word = frame-part, { frame-part } ;
 frame-part = CORE-NAME | INT | STRING | FLOAT | ":" | "." | "?" | "=" | "@" | "%" | "|" | "-"
            | "->" | "+" | "*" | "/" | ".."
@@ -120,7 +122,7 @@ logical-signature = "(", [ logical-group, { ",", logical-group } ], ")",
                     [ "->", logical-group, { ",", logical-group } ],
                     [ "!", logical-error, { [ "," ], logical-error } ] ;
 logical-error = CORE-NAME, [ ":", frame-word ] ;
-logical-group = [ "edit" | "take" | "val" ], CORE-NAME, { CORE-NAME }, ":", frame-word ;
+logical-group = [ "edit" | "take" | "val" ], CORE-NAME, { CORE-NAME }, [ ":", frame-word ] ;
 logical-statements = { logical-line | logical-control } ;
 expression-list = expression, { ",", expression } ;
 logical-value = expression | "if", expression, "then", expression, "else", expression ;
