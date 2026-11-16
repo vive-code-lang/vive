@@ -31,3 +31,11 @@ Twelve interleaved M5 trials measured Core and Surface in fresh compiler process
 Ten paired M5 builds timed a package exporting the production uvarint decoder and DocID validator. Cold builds took 337.5 ms in Core and 351.3 ms in Surface. No-op builds took 187.3 and 194.5 ms. After editing the decoder's bias, rebuilds took 308.8 and 310.6 ms. Each edited build rechecked only the decoder, and the native caller observed the new value. These results describe this two-export package.
 
 Restore the generated workers, timing drivers, raw paired samples and per-file counts with `python3 scripts/artifacts.py restore logical-surface-protocols-20261116 --from release`. In the restored `writers/` and `probes/` directories, `python3 run.py` rebuilds and times both arms with Clang.
+
+## Single-use scalar values
+
+At `6633e0af2`, 287 files express selected single-use scalar definitions directly at their use. The full eligible corpus is **730,517 tokens**, including 163,421 in stdlib, 111,375 in DefraDB and 455,721 in FFmpeg. The sixteen design examples cost 4,409 tokens against 7,962 in Core. All 682 production roots admitted.
+
+The first candidate changed generated C for nine of the suite's 36 workers. Twelve paired blocks on M5 and Xeon timed the 22 affected workloads and checked all four comparison arms. Only portable SHA-256 and the portable SHA-1 DocID worker had different machine text. The parent-block workload took 1.342× on M5 and 1.217× on Xeon. DocID took 1.346× and 1.039× respectively. Those four SHA source files retained their earlier expressions. Fresh exports of the two affected procedures and their two instruction-backed variants matched the prior qualified C byte for byte. Both hosts produced identical worker machine text for the remaining seven changed C exports. The writer and probe observations matched again. Native runtime coverage remains bounded to these workloads.
+
+Restore `logical-surface-values-20261116` with the artifact tool for the paired samples and the trial C, including the rejected SHA changes.

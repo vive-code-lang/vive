@@ -3172,5 +3172,14 @@
       "bytes": 323730,
       "source_revision": "e5f851343aadaa4fa76c9688d0b5b85d2e3b7e92"
     }
+  ],
+  "logical-surface-values-20261116": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-values-20261116.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 142923,
+      "source_revision": "6633e0af24cfcefc286eb96df9b5805765b5c760"
+    }
   ]
 }

@@ -128,3 +128,29 @@
 /writers/xeon.json
 /writers6-correct.log
 # end
+
+# evidence-2026-11-05/logical-surface-values-20261116.tar.gz
+/value-elision/counts.txt
+/value-elision/inputs.txt
+/value-elision/m5.json
+/value-elision/roots.txt
+/value-elision/workers/db_block_sha256/after.c
+/value-elision/workers/db_block_sha256/before.c
+/value-elision/workers/db_block_sha256_native/after.c
+/value-elision/workers/db_block_sha256_native/before.c
+/value-elision/workers/db_docid_v5/after.c
+/value-elision/workers/db_docid_v5/before.c
+/value-elision/workers/db_docid_v5_native/after.c
+/value-elision/workers/db_docid_v5_native/before.c
+/value-elision/workers/std_btree_bulk/after.c
+/value-elision/workers/std_btree_bulk/before.c
+/value-elision/workers/std_btree_retain_region/after.c
+/value-elision/workers/std_btree_retain_region/before.c
+/value-elision/workers/std_hash_owned_map/after.c
+/value-elision/workers/std_hash_owned_map/before.c
+/value-elision/workers/std_primitive_utf8_owned/after.c
+/value-elision/workers/std_primitive_utf8_owned/before.c
+/value-elision/workers/video_swscale_planar/after.c
+/value-elision/workers/video_swscale_planar/before.c
+/value-elision/xeon.json
+# end
