@@ -1336,7 +1336,7 @@ remains outside the count-iteration development subset.
 A package module can declare a procedure once and define it with `implements` in either language. Surface calls keep their nominal parameter and result types, declared effects, evaluation order and value snapshots. By default a returned outcome, including `Err`, is a successful Core return. A shared declaration may instead map each of the two Core exits to a distinct constructor and its live payload slots. Such a Surface implementation must establish that no additional checked failure can escape. An ordinary Core fault retains its unwind behavior. [Mixed package guide](../../core/design/packages.md#mix-surface-and-core-procedures)
 
 A private Core prototype may return a named Surface sum by supplying one checked, success-only nominal variant. The connector checks every visible case and its payload types, including concrete type arguments and declared resources. The binding supports retained word formals and, in the bounded consuming-input
-extension, one explicit private `take` input with an exact opaque nongeneric
+standalone extension, one explicit private `take` input with an exact opaque nongeneric
 unanchored ordinary Core nominal. That input MUST be consumed on both ordinary
 Core exits; the returned owning variant MUST be present only on success.
 Other word inputs retain exact names and separate Source snapshots. Loan/paired,
@@ -1345,6 +1345,7 @@ Before the call, argument evaluation/narrowing retains the input's cleanup duty.
 On Core refusal, the provider has already settled the input: Source follows the
 outer modeled-trap continuation without settling it twice or manufacturing Err0.
 On success, selected-arm guards use the returned owner and its exact finalizer.
+Imported consuming variants require a separate module profile.
 This adds no public owning ABI or normal-exit implicit settlement.
 [Consuming-input contract and finite evidence](../tests/resources/buffered-writer/uncertainty/README.md)
 The [guarded runtime gate](../tests/resources/buffered-writer/uncertainty/QUALIFIED.json)

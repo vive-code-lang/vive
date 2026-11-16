@@ -235,7 +235,7 @@ A nominal variant declares named alternatives with zero or more typed fields. Fo
 
 `inject result Displaced old` moves the payload into the result. `return result Displaced old` also takes the procedure's ordinary success exit. `case result Displaced old -> hit other` consumes the result and initializes the selected fields on a hit. A miss retains the result. `match result Inserted -> fresh | Displaced old -> replaced | Refused key -> declined` must name every alternative exactly once. `match call replace set key with …` supplies the fresh variant result and dispatches its cases directly. An optional `else label` before `with` handles ordinary call refusal. Without it, ordinary refusal propagates through `?`. Both spellings use the same checked type and payload duties.
 
-Surface's bounded consumed-input variant connector uses these existing checked
+Surface's bounded standalone consumed-input variant connector uses these existing checked
 call and variant rules. Its one ordinary opaque input is occupied on entry and
 vacant on both ordinary exits; its owning variant result is vacant on entry and
 refusal and occupied only on success. The provider settles any consumed input

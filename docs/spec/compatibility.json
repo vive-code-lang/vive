@@ -292,7 +292,7 @@
         "controls": "surface/tests/resources/buffered-writer/uncertainty/CLEANUP-CONTROLS.json",
         "source_tests": "surface/tests/component/test_consuming_variant_source.py",
         "core_compatibility": "Existing consumed formal masks, typed calls and variant storage/match; unchanged Core source, ABI, grants and reviewed lock.",
-        "limits": "Six original histories, three post-packet cleanup controls and three reused native replay contexts across two modes; no arbitrary OS/async/durability, owning public ABI, theorem or whole-agent cost claim.",
+        "limits": "Standalone binding; imported consuming variants require a separate module profile. Six original histories, three post-packet cleanup controls and three reused native replay contexts across two modes; no arbitrary OS/async/durability, owning public ABI, theorem or whole-agent cost claim.",
         "evidence": "surface/tests/resources/buffered-writer/uncertainty/QUALIFIED.json"
       }
     },

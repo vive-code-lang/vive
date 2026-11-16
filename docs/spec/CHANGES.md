@@ -1,5 +1,13 @@
 # Specification changes
 
+## Contract 223 integration correction — module adapter
+
+The module adapter accepts the optional call-role argument while preserving
+legacy scalar binding and the existing refusal of imported consuming variants.
+This fixes an internal protocol mismatch; it grants no new module ownership
+profile. The failed full run at `b654cfeb8` is retained separately from the
+passed standalone runtime gate.
+
 ## Draft 211 / contract 223 — consuming variant input
 
 Surface VC-003 adds one explicit private opaque `take` input to an owner-bearing
