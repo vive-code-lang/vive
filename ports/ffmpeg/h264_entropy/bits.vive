@@ -1,80 +1,52 @@
 import ../../../core/std/bit_reader.vive
 
 # The last byte of an RBSP can contain padding after the logical bit limit.
-proc h264_bit_window in src:bytes pos:word limit:word ok = err =
-surface frame {
-  let n:word, whole:word, tail:word;
-  guard pos <= limit;
-  n = src.len;
-  whole = limit >> 3;
-  tail = limit & 7;
-  if tail == 0 {
-    guard whole <= n;
-    return ok;
-  }
-  guard whole < n;
-  return ok;
-}
-end
+fn h264_bit_window(src:bytes, pos limit:word)
+  guard pos <= limit
+  n = src.len
+  whole = limit >> 3
+  tail = limit & 7
+  if tail == 0
+    guard whole <= n
+    return
+  guard whole < n
 
-proc h264_field in src:bytes pos:word limit:word width:word value?:word ok = value err =
-surface frame {
-  invoke bits_read_bounded(src, pos, limit, width, value) ?;
-  return ok;
-}
-end
+fn h264_field(src:bytes, edit pos:word, limit width:word) -> value:word = bits_read_bounded(src, edit pos, limit, width)?
 
-proc h264_prefix in src:bytes pos:word limit:word cap:word zeros?:word ok = zeros err =
-surface frame {
-  let room:word, maximum:word;
-  guard pos < limit;
-  room = limit -% pos;
-  room = room -% 1;
-  select.lt(maximum, room, cap, room, cap);
-  invoke bits_unary_bounded(src, pos, maximum, zeros) ?;
-  return ok;
-}
-end
+fn h264_prefix(src:bytes, edit pos:word, limit cap:word) -> zeros:word
+  guard pos < limit
+  room = limit -% pos -% 1
+  select.lt(maximum, room, cap, room, cap)
+  zeros = bits_unary_bounded(src, edit pos, maximum)?
 
-proc h264_code_num in src:bytes pos:word limit:word value?:word ok = value err =
-surface frame {
-  let cap:word, zeros:word, suffix:word, base:word;
-  cap = 63;
-  invoke h264_prefix(src, pos, limit, cap, zeros) ?;
-  invoke h264_field(src, pos, limit, zeros, suffix) ?;
-  shl(base, 1, zeros);
-  base = base -% 1;
-  value = base +% suffix;
-  return ok;
-}
-end
+fn h264_code_num(src:bytes, edit pos:word, limit:word) -> value:word
+  let zeros suffix:word
+  cap = 63
+  zeros = h264_prefix(src, edit pos, limit, cap)?
+  suffix = h264_field(src, edit pos, limit, zeros)?
+  base = 1 <<% zeros
+  base -%= 1
+  value = base +% suffix
 
 # Exported values are written little-endian; next is the first unread bit.
-proc h264_ue in src:bytes start:word limit:word out:mutbytes next?:word ok = next err =
-surface frame {
-  let pos:word, value:word;
-  invoke h264_bit_window(src, start, limit) ?;
-  pos = start;
-  invoke h264_code_num(src, pos, limit, value) ?;
-  out.u64le[0] = value;
-  next = pos;
-  return ok;
-}
-end
+signature h264_signature(src:bytes, start limit:word, out:mutbytes) -> next:word
+fn h264_ue: h264_signature
+  let value:word
+  h264_bit_window(src, start, limit)?
+  pos = start
+  value = h264_code_num(src, edit pos, limit)?
+  out.u64le[0] = value
+  next = pos
 
-proc h264_se in src:bytes start:word limit:word out:mutbytes next?:word ok = next err =
-surface frame {
-  let pos:word, code:word, odd:word, val:word, plus:word, minus:word;
-  invoke h264_bit_window(src, start, limit) ?;
-  pos = start;
-  invoke h264_code_num(src, pos, limit, code) ?;
-  odd = code & 1;
-  val = code >> 1;
-  plus = val +% 1;
-  minus = 0 -% val;
-  select.eq(val, odd, 1, plus, minus);
-  out.u64le[0] = val;
-  next = pos;
-  return ok;
-}
-end
+fn h264_se: h264_signature
+  let code:word
+  h264_bit_window(src, start, limit)?
+  pos = start
+  code = h264_code_num(src, edit pos, limit)?
+  odd = code & 1
+  val = code >> 1
+  plus = val +% 1
+  minus = 0 -% val
+  select.eq(val, odd, 1, plus, minus)
+  out.u64le[0] = val
+  next = pos

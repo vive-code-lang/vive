@@ -3,79 +3,64 @@
 # FFmpeg supplies an H.264 scan and optional native-endian dequantizer table.
 # Check the complete view before writing, and touch only nonzero entropy
 # coefficients: an 8x8 transform is filled by four separate residual calls.
-proc h264_cavlc_apply in raw:bytes scan:bytes factors:bytes plane:mutbytes maximum:word wide:word big:word total?:word ok = total err =
-surface frame {
-  let n:word, count:word, fs:word, bytes:word, unit:word, cap:word, i:word, index:word, at:word, off:word, value:word, factor:word;
-  n = raw.len;
-  guard 68 <= n;
-  guard maximum <= 16;
-  guard 0 < maximum;
-  guard wide <= 1;
-  guard big <= 1;
-  count = raw.u32le[0];
-  guard count <= maximum;
-  guard count == 0 -> done, active;
-active:
-  n = scan.len;
-  guard maximum <= n;
-  select.eq(unit, wide, 0, 2, 4);
-  bytes = plane.len;
-  select.eq(cap, wide, 0, 1, 2);
-  shr(cap, bytes, cap);
-  fs = factors.len;
-  if fs != 0 {
-    n = fs >> 2;
-    guard cap <= n;
-  }
-  i = 0;
-validate:
-  index = scan[i];
-  guard index < cap;
-  i = i +% 1;
-  guard i < maximum -> validate, start;
-start:
-  i = 0;
-next:
-  shl(at, i, 2);
-  at = at +% 4;
-  value = raw.u32le[at];
-  guard value == 0 -> advance, mapped;
-mapped:
-  index = scan[i];
-  off = index *% unit;
-  if fs != 0 {
-    shl(at, index, 2);
-    if big == 0 {
-      factor = factors.u32le[at];
-      goto scale;
-    }
-    factor = factors.u32be[at];
-  scale:
+fn h264_cavlc_apply(raw scan factors:bytes, plane:mutbytes, maximum wide big:word) -> total:word
+  n = raw.len
+  guard 68 <= n
+  guard maximum <= 16
+  guard 0 < maximum
+  guard wide <= 1
+  guard big <= 1
+  count = raw.u32le[0]
+  guard count <= maximum
+  guard count != 0 else done
+  n = scan.len
+  guard maximum <= n
+  select.eq(unit, wide, 0, 2, 4)
+  bytes = plane.len
+  select.eq(cap, wide, 0, 1, 2)
+  cap = bytes >>% cap
+  fs = factors.len
+  if fs != 0
+    n = fs >> 2
+    guard cap <= n
+  i = 0
+  validate:
+  index = scan[i]
+  guard index < cap
+  i +%= 1
+  guard i >= maximum else validate
+  i = 0
+  next:
+  at = i <<% 2
+  at +%= 4
+  value = raw.u32le[at]
+  guard value != 0 else advance
+  index = scan[i]
+  off = index *% unit
+  if fs != 0
+    at = index <<% 2
+    if big == 0
+      factor = factors.u32le[at]
+      goto scale
+    factor = factors.u32be[at]
+    scale:
     # Stock applies the multiplication/add in uint32, then shifts signed int32.
-    value = value *% factor;
-    value = value +% 32;
-    sar(value, value, 6, 32);
-  }
-  if wide == 0 {
-    value = value & 65535;
-    if big == 0 {
-      plane.u16le[off] = value;
-      goto advance;
-    }
-    plane.u16be[off] = value;
-    goto advance;
-  }
-  value = value & 0xffffffff;
-  if big == 0 {
-    plane.u32le[off] = value;
-    goto advance;
-  }
-  plane.u32be[off] = value;
-advance:
-  i = i +% 1;
-  guard i < maximum -> next, done;
-done:
-  total = count;
-  return ok;
-}
-end
+    value = value *% factor +% 32
+    sar(value, value, 6, 32)
+  if wide == 0
+    value &= 65535
+    if big == 0
+      plane.u16le[off] = value
+      goto advance
+    plane.u16be[off] = value
+    goto advance
+  value &= 0xffffffff
+  if big == 0
+    plane.u32le[off] = value
+    goto advance
+  plane.u32be[off] = value
+  advance:
+  i +%= 1
+  guard i >= maximum else next
+  done:
+  total = count

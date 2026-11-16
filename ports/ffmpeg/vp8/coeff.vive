@@ -18,241 +18,204 @@ private table vp8_category_base u8
 end
 
 # Nodes 3..10 choose values 2, 3, 4, or one of six extended categories.
-private proc vp8_magnitude in src:bytes cfg:bytes state:word node:word value?:word ok = value err =
-surface frame {
-  let at:word, p:word, bit:word, branch:word, cat:word, end:word, acc:word;
-  at = node +% 3;
-  p = cfg[at];
-  invoke vp8_bit(src, state, p, bit) ?;
-  if bit == 0 {
-    at = node +% 4;
-    p = cfg[at];
-    drop(bit);
-    invoke vp8_bit(src, state, p, bit) ?;
-    if bit == 0 {
-      value = 2;
-      return ok;
-    }
-    at = node +% 5;
-    p = cfg[at];
-    drop(bit);
-    invoke vp8_bit(src, state, p, bit) ?;
-    value = bit +% 3;
-    return ok;
-  }
-  at = node +% 6;
-  p = cfg[at];
-  drop(bit);
-  invoke vp8_bit(src, state, p, bit) ?;
-  if bit == 0 {
-    at = node +% 7;
-    p = cfg[at];
-    invoke vp8_bit(src, state, p, cat) ?;
-    goto extra;
-  }
-  at = node +% 8;
-  p = cfg[at];
-  invoke vp8_bit(src, state, p, branch) ?;
-  at = node +% 9;
-  at = at +% branch;
-  p = cfg[at];
-  invoke vp8_bit(src, state, p, cat) ?;
-  shl(branch, branch, 1);
-  cat = cat +% branch;
-  cat = cat +% 2;
-extra:
-  at = cat;
-  invoke vp8_category_at(at) ?;
-  end = cat +% 1;
-  invoke vp8_category_at(end) ?;
-  acc = 0;
-bits:
-  p = at;
-  invoke vp8_category_probs(p) ?;
-  drop(bit);
-  invoke vp8_bit(src, state, p, bit) ?;
-  shl(acc, acc, 1);
-  acc = acc +% bit;
-  at = at +% 1;
-  guard at < end -> bits, finish;
-finish:
-  invoke vp8_category_base(cat) ?;
-  value = cat +% acc;
-  return ok;
-}
-end
+private fn vp8_magnitude(src cfg:bytes, edit state:word, node:word) -> value:word
+  let bit cat:word
+  at = node +% 3
+  p = cfg[at]
+  bit = vp8_bit(src, edit state, p)?
+  if bit == 0
+    at = node +% 4
+    p = cfg[at]
+    drop(bit)
+    bit = vp8_bit(src, edit state, p)?
+    if bit == 0
+      return 2
+    at = node +% 5
+    p = cfg[at]
+    drop(bit)
+    bit = vp8_bit(src, edit state, p)?
+    return bit +% 3
+  at = node +% 6
+  p = cfg[at]
+  drop(bit)
+  bit = vp8_bit(src, edit state, p)?
+  if bit == 0
+    at = node +% 7
+    p = cfg[at]
+    cat = vp8_bit(src, edit state, p)?
+    goto extra
+  at = node +% 8
+  p = cfg[at]
+  branch = vp8_bit(src, edit state, p)?
+  at = node +% 9 +% branch
+  p = cfg[at]
+  cat = vp8_bit(src, edit state, p)?
+  branch <<%= 1
+  cat = cat +% branch +% 2
+  extra:
+  at = cat
+  invoke vp8_category_at(at) ?
+  end = cat +% 1
+  invoke vp8_category_at(end) ?
+  acc = 0
+  bits:
+  p = at
+  invoke vp8_category_probs(p) ?
+  drop(bit)
+  bit = vp8_bit(src, edit state, p)?
+  acc <<%= 1
+  acc +%= bit
+  at +%= 1
+  guard at >= end else bits
+  invoke vp8_category_base(cat) ?
+  value = cat +% acc
 
-private proc vp8_coeff_block in src:bytes cfg:bytes coeff:mutbytes state:word type:word context:word first:word quant:word nz?:word ok = nz err =
-surface frame {
-  let n:word, band:word, node:word, typebase:word, ctx:word, p:word, bit:word, magnitude:word, at:word, factor:word, negative:word, nonzero:word, test_eob:word;
-  n = first;
-  ctx = context;
-  typebase = type *% 264;
-  typebase = typebase +% 128;
-  nonzero = 0;
-  test_eob = 1;
-position:
-  guard n < 16 -> probabilities, done;
-probabilities:
-  band = n;
-  invoke vp8_bands(band) ?;
-  node = band *% 33;
-  node = node +% typebase;
-  at = ctx *% 11;
-  node = node +% at;
-  if test_eob != 0 {
-    p = cfg[node];
-    invoke vp8_bit(src, state, p, bit) ?;
-    guard bit == 0 -> done, more;
-  more:
-    drop(bit);
-  }
-  at = node +% 1;
-  p = cfg[at];
-  invoke vp8_bit(src, state, p, bit) ?;
-  if bit == 0 {
-    ctx = 0;
-    test_eob = 0;
-    drop(bit);
-    n = n +% 1;
-    goto position;
-  }
-  at = node +% 2;
-  p = cfg[at];
-  drop(bit);
-  invoke vp8_bit(src, state, p, bit) ?;
-  if bit == 0 {
-    magnitude = 1;
-    ctx = 1;
-    goto sign;
-  }
-  invoke vp8_magnitude(src, cfg, state, node, magnitude) ?;
-  ctx = 2;
-sign:
-  p = 128;
-  drop(bit);
-  invoke vp8_bit(src, state, p, bit) ?;
-  at = quant;
-  if n != 0 {
-    at = at +% 2;
-  }
-  factor = cfg.u16le[at];
-  magnitude = magnitude *% factor;
-  negative = 0 -% magnitude;
-  select.eq(magnitude, bit, 0, magnitude, negative);
-  magnitude = magnitude & 65535;
-  at = n;
-  invoke vp8_zigzag(at) ?;
-  shl(at, at, 1);
-  coeff.u16le[at] = magnitude;
-  nonzero = 1;
-  test_eob = 1;
-  drop(bit);
-  drop(magnitude);
-  n = n +% 1;
-  goto position;
-done:
-  nz = nonzero;
-  return ok;
-}
-end
+private fn vp8_coeff_block(src cfg:bytes, coeff:mutbytes, edit state:word, type context first quant:word) -> nz:word
+  let bit:word
+  n = first
+  ctx = context
+  typebase = type *% 264 +% 128
+  nonzero = 0
+  test_eob = 1
+  position:
+  guard n < 16 else done
+  band = n
+  invoke vp8_bands(band) ?
+  node = band *% 33 +% typebase
+  at = ctx *% 11
+  node +%= at
+  if test_eob != 0
+    p = cfg[node]
+    bit = vp8_bit(src, edit state, p)?
+    guard bit != 0 else done
+    drop(bit)
+  at = node +% 1
+  p = cfg[at]
+  bit = vp8_bit(src, edit state, p)?
+  if bit == 0
+    ctx = 0
+    test_eob = 0
+    drop(bit)
+    n +%= 1
+    goto position
+  at = node +% 2
+  p = cfg[at]
+  drop(bit)
+  bit = vp8_bit(src, edit state, p)?
+  if bit == 0
+    magnitude = 1
+    ctx = 1
+    goto sign
+  magnitude = vp8_magnitude(src, cfg, edit state, node)?
+  ctx = 2
+  sign:
+  p = 128
+  drop(bit)
+  bit = vp8_bit(src, edit state, p)?
+  at = quant
+  if n != 0
+    at +%= 2
+  factor = cfg.u16le[at]
+  magnitude *%= factor
+  negative = 0 -% magnitude
+  select.eq(magnitude, bit, 0, magnitude, negative)
+  magnitude &= 65535
+  at = n
+  invoke vp8_zigzag(at) ?
+  at <<%= 1
+  coeff.u16le[at] = magnitude
+  nonzero = 1
+  test_eob = 1
+  drop(bit)
+  drop(magnitude)
+  n +%= 1
+  goto position
+  done:
+  nz = nonzero
 
 # Nine top/left context slots: four Y, two U, two V, and a second-order DC
 # slot. An I4 macroblock deliberately preserves its unused Y2 context.
-proc vp8_residual in src:bytes cfg:bytes mb:bytes context:mutbytes coeff:mutbytes start:word mx:word cols:word next?:word inner?:word ok = next inner err =
-surface frame {
-  let state:word, top:word, left:word, at:word, pos:word, base:word, lmode:word, segment:word, skip:word, n:word, type:word, first:word, q:word, ta:word, la:word, a:word, b:word, sum:word, nz:word, any:word, size:word, block:word, quant:word, k:word;
-  at = 0;
-clear:
-  coeff.u64le[at] = 0;
-  at = at +% 8;
-  guard at < 800 -> clear, begin;
-begin:
-  top = mx *% 9;
-  left = cols *% 9;
-  if mx == 0 {
-    context.u64le[left] = 0;
-    at = left +% 8;
-    context[at] = 0;
-  }
-  lmode = mb[2];
-  segment = mb[0];
-  skip = mb[1];
-  base = segment *% 12;
-  base = base +% 64;
-  state = start;
-  any = 0;
-  if skip != 0 {
-    context.u64le[top] = 0;
-    context.u64le[left] = 0;
-    guard lmode == 10 -> done, reset_y2;
-  reset_y2:
-    ta = top +% 8;
-    la = left +% 8;
-    context[ta] = 0;
-    context[la] = 0;
-    goto done;
-  }
-  if state == 0 {
-    drop(state);
-    invoke vp8_start(src, state) ?;
-  }
-  if lmode != 10 {
-    ta = top +% 8;
-    la = left +% 8;
-    a = context[ta];
-    b = context[la];
-    sum = a +% b;
-    type = 1;
-    first = 0;
-    quant = base +% 4;
-    invoke vp8_coeff_block(src, cfg, coeff[768,32], state, type, sum, first, quant, nz) ?;
-    context[ta] = nz;
-    context[la] = nz;
-    any = nz;
-    drop(nz);
-  }
-  block = 0;
-block_loop:
-  if block < 16 {
-    a = block & 3;
-    b = block >> 2;
-    select.eq(type, lmode, 10, 3, 0);
-    select.eq(first, lmode, 10, 0, 1);
-    quant = base;
-    goto contexts;
-  }
-  k = block -% 16;
-  n = k >> 2;
-  shl(n, n, 1);
-  n = n +% 4;
-  a = k & 1;
-  b = k >> 1;
-  b = b & 1;
-  a = a +% n;
-  b = b +% n;
-  type = 2;
-  first = 0;
-  quant = base +% 8;
-contexts:
-  ta = top +% a;
-  la = left +% b;
-  a = context[ta];
-  b = context[la];
-  sum = a +% b;
-  shl(pos, block, 5);
-  size = 32;
-  invoke vp8_coeff_block(src, cfg, coeff[pos,size], state, type, sum, first, quant, nz) ?;
-  context[ta] = nz;
-  context[la] = nz;
-  any = any +% nz;
-  drop(nz);
-  block = block +% 1;
-  guard block < 24 -> block_loop, done;
-done:
-  any = 0 < any;
-  select.eq(inner, lmode, 10, 1, any);
-  next = state;
-  return ok;
-}
-end
+fn vp8_residual(src cfg mb:bytes, context:mutbytes, edit coeff:mutbytes, start mx cols:word) -> next inner:word
+  let q nz:word
+  at = 0
+  clear:
+  coeff.u64le[at] = 0
+  at +%= 8
+  guard at >= 800 else clear
+  top = mx *% 9
+  left = cols *% 9
+  if mx == 0
+    context.u64le[left] = 0
+    at = left +% 8
+    context[at] = 0
+  lmode = mb[2]
+  segment = mb[0]
+  skip = mb[1]
+  base = segment *% 12 +% 64
+  state = start
+  any = 0
+  if skip != 0
+    context.u64le[top] = 0
+    context.u64le[left] = 0
+    guard lmode != 10 else done
+    ta = top +% 8
+    la = left +% 8
+    context[ta] = 0
+    context[la] = 0
+    goto done
+  if state == 0
+    drop(state)
+    invoke vp8_start(src, state) ?
+  if lmode != 10
+    ta = top +% 8
+    la = left +% 8
+    a = context[ta]
+    b = context[la]
+    sum = a +% b
+    type = 1
+    first = 0
+    quant = base +% 4
+    invoke vp8_coeff_block(src, cfg, coeff[768,32], state, type, sum, first, quant, nz) ?
+    context[ta] = nz
+    context[la] = nz
+    any = nz
+    drop(nz)
+  block = 0
+  block_loop:
+  if block < 16
+    a = block & 3
+    b = block >> 2
+    select.eq(type, lmode, 10, 3, 0)
+    select.eq(first, lmode, 10, 0, 1)
+    quant = base
+    goto contexts
+  k = block -% 16
+  n = k >> 2
+  n <<%= 1
+  n +%= 4
+  a = k & 1
+  b = k >> 1 & 1
+  a +%= n
+  b +%= n
+  type = 2
+  first = 0
+  quant = base +% 8
+  contexts:
+  ta = top +% a
+  la = left +% b
+  a = context[ta]
+  b = context[la]
+  sum = a +% b
+  pos = block <<% 5
+  size = 32
+  invoke vp8_coeff_block(src, cfg, coeff[pos,size], state, type, sum, first, quant, nz) ?
+  context[ta] = nz
+  context[la] = nz
+  any +%= nz
+  drop(nz)
+  block +%= 1
+  guard block >= 24 else block_loop
+  done:
+  any = 0 < any
+  select.eq(inner, lmode, 10, 1, any)
+  next = state

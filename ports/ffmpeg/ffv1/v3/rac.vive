@@ -2,426 +2,319 @@
 
 # The seven u32 fields are low, range, cursor, deferred byte (0xffffffff if
 # absent), deferred count, virtual zero count, and exclusive physical end.
-proc ffv3_fill in dst:mutbytes at:word size:word value:word ok = err =
-surface frame {
-  let n:word, left:word, pos:word, end:word, block:word;
-  n = dst.len;
-  guard at <= n;
-  left = n -% at;
-  guard size <= left;
-  guard value <= 255;
-  block = value *% 0x0101010101010101;
-  pos = at;
-  end = at +% size;
-wide:
-  left = end -% pos;
-  guard left < 8 -> tail, store8;
-store8:
-  dst.u64le[pos] = block;
-  pos = pos +% 8;
-  goto wide;
-tail:
-  if pos != end {
-    dst[pos] = value;
-    pos = pos +% 1;
-    goto tail;
-  }
-  return ok;
-}
-end
+fn ffv3_fill(dst:mutbytes, at size value:word)
+  n = dst.len
+  guard at <= n
+  left = n -% at
+  guard size <= left
+  guard value <= 255
+  block = value *% 0x0101010101010101
+  pos = at
+  end = at +% size
+  wide:
+  left = end -% pos
+  guard left >= 8 else tail
+  dst.u64le[pos] = block
+  pos +%= 8
+  goto wide
+  tail:
+  if pos != end
+    dst[pos] = value
+    pos +%= 1
+    goto tail
 
 # Produce the exact default FFV1 n8.1.1 probability transitions. The table
 # is zero_state[256] followed by one_state[256], as in native RangeCoder.
-proc ffv3_default_table in dst:mutbytes ok = err =
-surface frame {
-  let pos:word, n:word, p:word, p8:word, last:word, idx:word, delta:word, next:word;
-  pos = 0;
-  n = 512;
-  delta = 0;
-  invoke ffv3_fill(dst, pos, n, delta) ?;
-  p = 0x80000000;
-  last = 0;
-  pos = 0;
-  while pos != 128 {
-    shl(p8, p, 8);
-    p8 = p8 +% 0x80000000;
-    p8 = p8 >> 32;
-    next = last +% 1;
-    select.le(p8, p8, last, next, p8);
-    guard last == 0 -> step, table;
-  table:
-    guard p8 <= 248 -> put, step;
-  put:
-    guard last < 256 -> entry, step;
-  entry:
-    idx = last +% 256;
-    dst[idx] = p8;
-  step:
-    delta = 0x100000000 -% p;
-    delta = delta *% 214748364;
-    delta = delta +% 0x80000000;
-    delta = delta >> 32;
-    p = p +% delta;
-    last = p8;
-    pos = pos +% 1;
-  }
-  pos = 8;
-  while !(248 < pos) {
-    idx = pos +% 256;
-    n = dst[idx];
-    if n == 0 {
-      shl(p, pos, 32);
-      p = p +% 128;
-      p = p >> 8;
-      delta = 0x100000000 -% p;
-      delta = delta *% 214748364;
-      delta = delta +% 0x80000000;
-      delta = delta >> 32;
-      p = p +% delta;
-      shl(p8, p, 8);
-      p8 = p8 +% 0x80000000;
-      p8 = p8 >> 32;
-      next = pos +% 1;
-      select.le(p8, p8, pos, next, p8);
-      select.le(p8, p8, 248, p8, 248);
-      dst[idx] = p8;
-    }
-    pos = pos +% 1;
-  }
-  pos = 1;
-  while pos != 255 {
-    idx = 512 -% pos;
-    n = dst[idx];
-    n = 256 -% n;
-    n = n & 255;
-    dst[pos] = n;
-    pos = pos +% 1;
-  }
-  return ok;
-}
-end
+fn ffv3_default_table(edit dst:mutbytes)
+  pos = 0
+  n = 512
+  delta = 0
+  ffv3_fill(dst, pos, n, delta)?
+  p = 0x80000000
+  last = 0
+  pos = 0
+  while pos != 128
+    p8 = p <<% 8
+    p8 = p8 +% 0x80000000 >> 32
+    next = last +% 1
+    select.le(p8, p8, last, next, p8)
+    guard last != 0 else step
+    guard p8 <= 248 else step
+    guard last < 256 else step
+    idx = last +% 256
+    dst[idx] = p8
+    step:
+    delta = (0x100000000 -% p) *% 214748364 +% 0x80000000 >> 32
+    p +%= delta
+    last = p8
+    pos +%= 1
+  pos = 8
+  while 248 >= pos
+    idx = pos +% 256
+    n = dst[idx]
+    if n == 0
+      p = pos <<% 32
+      p = p +% 128 >> 8
+      delta = (0x100000000 -% p) *% 214748364 +% 0x80000000 >> 32
+      p +%= delta
+      p8 = p <<% 8
+      p8 = p8 +% 0x80000000 >> 32
+      next = pos +% 1
+      select.le(p8, p8, pos, next, p8)
+      select.le(p8, p8, 248, p8, 248)
+      dst[idx] = p8
+    pos +%= 1
+  pos = 1
+  while pos != 255
+    idx = 512 -% pos
+    n = dst[idx]
+    n = 256 -% n & 255
+    dst[pos] = n
+    pos +%= 1
 
-proc ffv3_encoder_start in dst:mutbytes rc:mutbytes start:word limit:word ok = err =
-surface frame {
-  let n:word;
-  n = dst.len;
-  guard limit <= n;
-  guard start <= limit;
-  guard limit <= 0xffffffff;
-  n = rc.len;
-  guard 28 <= n;
-  rc.u32le[0] = 0;
-  rc.u32le[4] = 0xff00;
-  rc.u32le[8] = start;
-  rc.u32le[12] = 0xffffffff;
-  rc.u32le[16] = 0;
-  rc.u32le[20] = 0;
-  rc.u32le[24] = limit;
-  return ok;
-}
-end
+fn ffv3_encoder_start(dst rc:mutbytes, start limit:word)
+  n = dst.len
+  guard limit <= n
+  guard start <= limit
+  guard limit <= 0xffffffff
+  n = rc.len
+  guard 28 <= n
+  rc.u32le[0] = 0
+  rc.u32le[4] = 0xff00
+  rc.u32le[8] = start
+  rc.u32le[12] = 0xffffffff
+  rc.u32le[16] = 0
+  rc.u32le[20] = 0
+  rc.u32le[24] = limit
 
-proc ffv3_decoder_start in src:bytes rc:mutbytes start:word limit:word ok = err =
-surface frame {
-  let n:word, rem:word, low:word, pos:word;
-  n = src.len;
-  guard limit <= n;
-  guard start <= limit;
-  guard limit <= 0xffffffff;
-  rem = limit -% start;
-  guard 2 <= rem;
-  n = rc.len;
-  guard 28 <= n;
-  low = src.u16be[start];
-  guard low < 0xff00;
-  pos = start +% 2;
-  rc.u32le[0] = low;
-  rc.u32le[4] = 0xff00;
-  rc.u32le[8] = pos;
-  rc.u32le[12] = 0xffffffff;
-  rc.u32le[16] = 0;
-  rc.u32le[20] = 0;
-  rc.u32le[24] = limit;
-  return ok;
-}
-end
+fn ffv3_decoder_start(src:bytes, rc:mutbytes, start limit:word)
+  n = src.len
+  guard limit <= n
+  guard start <= limit
+  guard limit <= 0xffffffff
+  rem = limit -% start
+  guard 2 <= rem
+  n = rc.len
+  guard 28 <= n
+  low = src.u16be[start]
+  guard low < 0xff00
+  pos = start +% 2
+  rc.u32le[0] = low
+  rc.u32le[4] = 0xff00
+  rc.u32le[8] = pos
+  rc.u32le[12] = 0xffffffff
+  rc.u32le[16] = 0
+  rc.u32le[20] = 0
+  rc.u32le[24] = limit
 
 # Flush a carry into the deferred byte and its pending 0xff sequence once the
 # interval is unambiguous. No write occurs past the declared end.
-private proc ffv3_emit in dst:mutbytes rc:mutbytes low:word range:word ok = err =
-surface frame {
-  let pos:word, deferred:word, count:word, limit:word, carry:word, octet:word, fill:word, left:word, needed:word;
-  pos = rc.u32le[8];
-  deferred = rc.u32le[12];
-  count = rc.u32le[16];
-  limit = rc.u32le[24];
-  if !(low < 0xff01) {
-    guard low < 0x10000 -> pending, carry_out;
-  pending:
-    guard count < 0xffffffff;
-    count = count +% 1;
-    rc.u32le[16] = count;
-    goto shift;
-  }
-  carry = 0;
-  fill = 255;
-  goto publish;
-carry_out:
-  carry = 1;
-  fill = 0;
-publish:
-  guard pos <= limit;
-  left = limit -% pos;
-  select.eq(needed, deferred, 0xffffffff, 0, 1);
-  needed = needed +% count;
-  guard needed <= left;
-  if deferred != 0xffffffff {
-    octet = deferred +% carry;
-    octet = octet & 255;
-    dst[pos] = octet;
-    pos = pos +% 1;
-  }
-  invoke ffv3_fill(dst, pos, count, fill) ?;
-  pos = pos +% count;
-  deferred = low >> 8;
-  rc.u32le[8] = pos;
-  rc.u32le[12] = deferred;
-  rc.u32le[16] = 0;
-shift:
-  low = low & 255;
-  shl(low, low, 8);
-  shl(range, range, 8);
-  return ok;
-}
-end
+private fn ffv3_emit(edit dst:mutbytes, rc:mutbytes, edit low range:word)
+  pos = rc.u32le[8]
+  deferred = rc.u32le[12]
+  count = rc.u32le[16]
+  limit = rc.u32le[24]
+  if low >= 0xff01
+    guard low < 0x10000 else carry_out
+    guard count < 0xffffffff
+    count +%= 1
+    rc.u32le[16] = count
+    goto shift
+  carry = 0
+  fill = 255
+  goto publish
+  carry_out:
+  carry = 1
+  fill = 0
+  publish:
+  guard pos <= limit
+  left = limit -% pos
+  select.eq(needed, deferred, 0xffffffff, 0, 1)
+  needed +%= count
+  guard needed <= left
+  if deferred != 0xffffffff
+    octet = deferred +% carry & 255
+    dst[pos] = octet
+    pos +%= 1
+  ffv3_fill(dst, pos, count, fill)?
+  pos +%= count
+  deferred = low >> 8
+  rc.u32le[8] = pos
+  rc.u32le[12] = deferred
+  rc.u32le[16] = 0
+  shift:
+  low &= 255
+  low <<%= 8
+  range <<%= 8
 
-proc ffv3_put_prob in dst:mutbytes rc:mutbytes probability:word bit:word ok = err =
-surface frame {
-  let low:word, range:word, one:word;
-  guard 0 < probability;
-  guard probability <= 255;
-  guard bit <= 1;
-  low = rc.u32le[0];
-  range = rc.u32le[4];
-  one = range *% probability;
-  one = one >> 8;
-  guard 0 < one;
-  guard one < range;
-  range = range -% one;
-  if bit != 0 {
-    low = low +% range;
-    range = one;
-  }
-  if range < 256 {
-    invoke ffv3_emit(dst, rc, low, range) ?;
-  }
-  rc.u32le[0] = low;
-  rc.u32le[4] = range;
-  return ok;
-}
-end
+fn ffv3_put_prob(edit dst rc:mutbytes, probability bit:word)
+  guard 0 < probability
+  guard probability <= 255
+  guard bit <= 1
+  low = rc.u32le[0]
+  range = rc.u32le[4]
+  one = range *% probability >> 8
+  guard 0 < one
+  guard one < range
+  range -%= one
+  if bit != 0
+    low +%= range
+    range = one
+  if range < 256
+    ffv3_emit(edit dst, rc, edit low, edit range)?
+  rc.u32le[0] = low
+  rc.u32le[4] = range
 
-proc ffv3_get_prob in src:bytes rc:mutbytes probability:word bit?:word ok = bit err =
-surface frame {
-  let low:word, range:word, one:word, found:word, pos:word, limit:word, byte:word, over:word;
-  guard 0 < probability;
-  guard probability <= 255;
-  low = rc.u32le[0];
-  range = rc.u32le[4];
-  one = range *% probability;
-  one = one >> 8;
-  guard 0 < one;
-  guard one < range;
-  range = range -% one;
-  if low < range {
-    found = 0;
-    goto renorm;
-  }
-  found = 1;
-  low = low -% range;
-  range = one;
-renorm:
-  guard range < 256 -> fill, save;
-fill:
-  shl(range, range, 8);
-  shl(low, low, 8);
-  pos = rc.u32le[8];
-  limit = rc.u32le[24];
-  if pos < limit {
-    byte = src[pos];
-    low = low +% byte;
-    pos = pos +% 1;
-    rc.u32le[8] = pos;
-    goto save;
-  }
-  over = rc.u32le[20];
-  guard over < 2;
-  over = over +% 1;
-  rc.u32le[20] = over;
-save:
-  rc.u32le[0] = low;
-  rc.u32le[4] = range;
-  bit = found;
-  return ok;
-}
-end
+fn ffv3_get_prob(src:bytes, rc:mutbytes, probability:word) -> bit:word
+  guard 0 < probability
+  guard probability <= 255
+  low = rc.u32le[0]
+  range = rc.u32le[4]
+  one = range *% probability >> 8
+  guard 0 < one
+  guard one < range
+  range -%= one
+  if low < range
+    found = 0
+    goto renorm
+  found = 1
+  low -%= range
+  range = one
+  renorm:
+  guard range < 256 else save
+  range <<%= 8
+  low <<%= 8
+  pos = rc.u32le[8]
+  limit = rc.u32le[24]
+  if pos < limit
+    byte = src[pos]
+    low +%= byte
+    pos +%= 1
+    rc.u32le[8] = pos
+    goto save
+  over = rc.u32le[20]
+  guard over < 2
+  over +%= 1
+  rc.u32le[20] = over
+  save:
+  rc.u32le[0] = low
+  rc.u32le[4] = range
+  bit = found
 
-proc ffv3_put_bit in dst:mutbytes rc:mutbytes table:bytes bank:mutbytes at:word bit:word ok = err =
-surface frame {
-  let p:word, i:word, next:word;
-  p = bank[at];
-  invoke ffv3_put_prob(dst, rc, p, bit) ?;
-  shl(i, bit, 8);
-  i = i +% p;
-  next = table[i];
-  bank[at] = next;
-  return ok;
-}
-end
+fn ffv3_put_bit(edit dst rc:mutbytes, table:bytes, bank:mutbytes, at bit:word)
+  p = bank[at]
+  ffv3_put_prob(edit dst, edit rc, p, bit)?
+  i = bit <<% 8
+  i +%= p
+  next = table[i]
+  bank[at] = next
 
-proc ffv3_get_bit in src:bytes rc:mutbytes table:bytes bank:mutbytes at:word bit?:word ok = bit err =
-surface frame {
-  let p:word, i:word, next:word, b:word;
-  p = bank[at];
-  invoke ffv3_get_prob(src, rc, p, b) ?;
-  shl(i, b, 8);
-  i = i +% p;
-  next = table[i];
-  bank[at] = next;
-  bit = b;
-  return ok;
-}
-end
+fn ffv3_get_bit(src:bytes, edit rc:mutbytes, table:bytes, bank:mutbytes, at:word) -> bit:word
+  let b:word
+  p = bank[at]
+  b = ffv3_get_prob(src, rc, p)?
+  i = b <<% 8
+  i +%= p
+  next = table[i]
+  bank[at] = next
+  bit = b
 
-proc ffv3_finish in dst:mutbytes rc:mutbytes termination:word end?:word ok = end err =
-surface frame {
-  let low:word, range:word, p:word, zero:word;
-  guard termination <= 1;
-  if termination != 0 {
-    p = 129;
-    zero = 0;
-    invoke ffv3_put_prob(dst, rc, p, zero) ?;
-  }
-  low = rc.u32le[0];
-  low = low +% 255;
-  range = 255;
-  invoke ffv3_emit(dst, rc, low, range) ?;
-  range = 255;
-  invoke ffv3_emit(dst, rc, low, range) ?;
-  rc.u32le[0] = low;
-  rc.u32le[4] = range;
-  end = rc.u32le[8];
-  return ok;
-}
-end
+fn ffv3_finish(edit dst rc:mutbytes, termination:word) -> end:word
+  guard termination <= 1
+  if termination != 0
+    p = 129
+    zero = 0
+    ffv3_put_prob(edit dst, edit rc, p, zero)?
+  low = rc.u32le[0]
+  low +%= 255
+  range = 255
+  ffv3_emit(edit dst, rc, edit low, edit range)?
+  range = 255
+  ffv3_emit(edit dst, rc, edit low, edit range)?
+  rc.u32le[0] = low
+  rc.u32le[4] = range
+  end = rc.u32le[8]
 
-proc ffv3_put_symbol in dst:mutbytes rc:mutbytes table:bytes bank:mutbytes base:word value:word signed:word ok = err =
-surface frame {
-  let abs:word, sign:word, top:word, e:word, i:word, at:word, b:word, bit:word;
-  guard signed <= 1;
-  if value == 0 {
-    b = 1;
-    invoke ffv3_put_bit(dst, rc, table, bank, base, b) ?;
-    return ok;
-  }
-  sign = value >> 63;
-  if sign != 0 {
-    guard signed == 1;
-    abs = 0 -% value;
-    goto exp;
-  }
-  abs = value;
-exp:
-  guard abs <= 0xffffffff;
-  b = 0;
-  invoke ffv3_put_bit(dst, rc, table, bank, base, b) ?;
-  e = 0;
-  top = abs;
-highest:
-  top = top >> 1;
-  if top != 0 {
-    e = e +% 1;
-    goto highest;
-  }
-  i = 0;
-ones:
-  select.le(at, i, 9, i, 9);
-  at = at +% base;
-  at = at +% 1;
-  if i != e {
-    bit = 1;
-    invoke ffv3_put_bit(dst, rc, table, bank, at, bit) ?;
-    i = i +% 1;
-    goto ones;
-  }
-  bit = 0;
-  invoke ffv3_put_bit(dst, rc, table, bank, at, bit) ?;
-  i = e;
-  while i != 0 {
-    i = i -% 1;
-    select.le(at, i, 9, i, 9);
-    at = at +% base;
-    at = at +% 22;
-    shr(bit, abs, i);
-    bit = bit & 1;
-    invoke ffv3_put_bit(dst, rc, table, bank, at, bit) ?;
-  }
-  if signed != 0 {
-    select.le(at, e, 10, e, 10);
-    at = at +% base;
-    at = at +% 11;
-    invoke ffv3_put_bit(dst, rc, table, bank, at, sign) ?;
-  }
-  return ok;
-}
-end
+fn ffv3_put_symbol(edit dst rc:mutbytes, table:bytes, edit bank:mutbytes, base value signed:word)
+  guard signed <= 1
+  if value == 0
+    b = 1
+    ffv3_put_bit(edit dst, edit rc, table, bank, base, b)?
+    return
+  sign = value >> 63
+  if sign != 0
+    guard signed == 1
+    abs = 0 -% value
+    goto exp
+  abs = value
+  exp:
+  guard abs <= 0xffffffff
+  b = 0
+  ffv3_put_bit(edit dst, edit rc, table, bank, base, b)?
+  e = 0
+  top = abs
+  highest:
+  top >>= 1
+  if top != 0
+    e +%= 1
+    goto highest
+  i = 0
+  ones:
+  select.le(at, i, 9, i, 9)
+  at = at +% base +% 1
+  if i != e
+    bit = 1
+    ffv3_put_bit(edit dst, edit rc, table, bank, at, bit)?
+    i +%= 1
+    goto ones
+  bit = 0
+  ffv3_put_bit(edit dst, edit rc, table, bank, at, bit)?
+  i = e
+  while i != 0
+    i -%= 1
+    select.le(at, i, 9, i, 9)
+    at = at +% base +% 22
+    bit = abs >>% i
+    bit &= 1
+    ffv3_put_bit(edit dst, edit rc, table, bank, at, bit)?
+  if signed != 0
+    select.le(at, e, 10, e, 10)
+    at = at +% base +% 11
+    ffv3_put_bit(edit dst, edit rc, table, bank, at, sign)?
 
-proc ffv3_get_symbol in src:bytes rc:mutbytes table:bytes bank:mutbytes base:word signed:word value?:word ok = value err =
-surface frame {
-  let b:word, at:word, e:word, i:word, mag:word;
-  guard signed <= 1;
-  invoke ffv3_get_bit(src, rc, table, bank, base, b) ?;
-  if b == 1 {
-    value = 0;
-    return ok;
-  }
-  drop(b);
-  e = 0;
-prefix:
-  select.le(at, e, 9, e, 9);
-  at = at +% base;
-  at = at +% 1;
-  invoke ffv3_get_bit(src, rc, table, bank, at, b) ?;
-  if b != 0 {
-    drop(b);
-    e = e +% 1;
-    guard e <= 31;
-    goto prefix;
-  }
-  drop(b);
-  mag = 1;
-  i = e;
-  while i != 0 {
-    i = i -% 1;
-    select.le(at, i, 9, i, 9);
-    at = at +% base;
-    at = at +% 22;
-    invoke ffv3_get_bit(src, rc, table, bank, at, b) ?;
-    shl(mag, mag, 1);
-    mag = mag +% b;
-    drop(b);
-  }
-  guard signed == 0 -> done, signbit;
-signbit:
-  select.le(at, e, 10, e, 10);
-  at = at +% base;
-  at = at +% 11;
-  invoke ffv3_get_bit(src, rc, table, bank, at, b) ?;
-  guard b == 0 -> done, negate;
-negate:
-  mag = 0 -% mag;
-done:
-  value = mag -% 0;
-  return ok;
-}
-end
+fn ffv3_get_symbol(src:bytes, edit rc:mutbytes, table:bytes, edit bank:mutbytes, base signed:word) -> value:word
+  let b:word
+  guard signed <= 1
+  b = ffv3_get_bit(src, edit rc, table, bank, base)?
+  if b == 1
+    return 0
+  drop(b)
+  e = 0
+  prefix:
+  select.le(at, e, 9, e, 9)
+  at = at +% base +% 1
+  b = ffv3_get_bit(src, edit rc, table, bank, at)?
+  if b != 0
+    drop(b)
+    e +%= 1
+    guard e <= 31
+    goto prefix
+  drop(b)
+  mag = 1
+  i = e
+  while i != 0
+    i -%= 1
+    select.le(at, i, 9, i, 9)
+    at = at +% base +% 22
+    b = ffv3_get_bit(src, edit rc, table, bank, at)?
+    mag <<%= 1
+    mag +%= b
+    drop(b)
+  guard signed != 0 else done
+  select.le(at, e, 10, e, 10)
+  at = at +% base +% 11
+  b = ffv3_get_bit(src, edit rc, table, bank, at)?
+  guard b != 0 else done
+  mag = 0 -% mag
+  done:
+  value = mag -% 0

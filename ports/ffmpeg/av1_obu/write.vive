@@ -2,38 +2,28 @@
 import ./select.vive
 
 # Return the next sequence or metadata OBU, preserving their order.
-proc av1_config_next in input:bytes seen:word end?:word begin?:word payload_at?:word payload_bytes?:word sequence?:word ok = end begin payload_at payload_bytes sequence err =
-surface frame {
-  let kind:word, forbidden:word;
-  select.eq(forbidden, seen, 0, 0, 0x2);
-  invoke av1_select_config_obu(input, 0x22, forbidden, end, begin, payload_at, payload_bytes, kind) ?;
-  sequence = kind == 1;
-  return ok;
-}
-end
+fn av1_config_next(input:bytes, seen:word) -> end begin payload_at payload_bytes sequence:word
+  let kind:word
+  select.eq(forbidden, seen, 0, 0, 0x2)
+  end, begin, payload_at, payload_bytes, kind = av1_select_config_obu(input, 0x22, forbidden)?
+  sequence = kind == 1
 
 # Pack fields supplied by the checked sequence reader into an AV1CodecConfigurationRecord.
-proc av1_config_header in profile:word level:word tier:word depth:word mono:word chroma_x:word chroma_y:word position:word header?:word ok = header err =
-surface frame {
-  let syntax:word, flags:word, bit:word;
-  shl(syntax, profile, 5);
-  syntax = syntax | level;
-  shl(syntax, syntax, 16);
-  shl(flags, tier, 7);
-  select.lt(bit, 8, depth, 0x40, 0);
-  flags = flags | bit;
-  select.eq(bit, depth, 12, 0x20, 0);
-  flags = flags | bit;
-  shl(bit, mono, 4);
-  flags = flags | bit;
-  shl(bit, chroma_x, 3);
-  flags = flags | bit;
-  shl(bit, chroma_y, 2);
-  flags = flags | bit;
-  flags = flags | position;
-  shl(flags, flags, 8);
-  syntax = syntax | flags;
-  header = syntax | 0x81000000;
-  return ok;
-}
-end
+fn av1_config_header(profile level tier depth mono chroma_x chroma_y position:word) -> header:word
+  syntax = profile <<% 5
+  syntax |= level
+  syntax <<%= 16
+  flags = tier <<% 7
+  select.lt(bit, 8, depth, 0x40, 0)
+  flags |= bit
+  select.eq(bit, depth, 12, 0x20, 0)
+  flags |= bit
+  bit = mono <<% 4
+  flags |= bit
+  bit = chroma_x <<% 3
+  flags |= bit
+  bit = chroma_y <<% 2
+  flags = flags | bit | position
+  flags <<%= 8
+  syntax |= flags
+  header = syntax | 0x81000000

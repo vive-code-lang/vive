@@ -5,81 +5,61 @@ import header.vive
 
 # Validate the on-wire scan table before the decoder dispatches any row.
 # The first bad row and its offset are returned for FFmpeg's diagnostic.
-proc dnxhd_decode_rows in src:bytes prefix:word width:word height:word interlaced:word capacity:word columns?:word rows?:word picture_height?:word data_at?:word reason?:word bad_row?:word bad_offset?:word ok = columns rows picture_height data_at reason bad_row bad_offset err =
-surface frame {
-  let count:word, n:word, mbh:word, pixels:word, fields:word, start:word, room:word, i:word, at:word, value:word, failure_row:word, failure_offset:word;
-  n = src.len;
-  bytes.read(count, src, Vc3Picture.rows) ?;
-  pixels = height;
-  mbh = height +% 15;
-  mbh = mbh >> 4;
-  if mbh == count {
-    shl(pixels, pixels, interlaced);
-  }
-  failure_row = 0;
-  failure_offset = 0;
-  invoke dnxhd_data_offset(count, start) ?;
-  guard count <= 68 -> check_height, tall;
-tall:
-  invoke dnxhd_hr_prefix(prefix) -> check_height, classic_height;
-classic_height:
+fn dnxhd_decode_rows(src:bytes, prefix width height interlaced capacity:word) -> columns rows picture_height data_at reason bad_row bad_offset:word
+  n = src.len
+  bytes.read(count, src, Vc3Picture.rows) ?
+  pixels = height
+  mbh = height +% 15 >> 4
+  if mbh == count
+    pixels <<%= interlaced
+  failure_row = 0
+  failure_offset = 0
+  invoke dnxhd_data_offset(count, start) ?
+  guard count > 68 else check_height
+  invoke dnxhd_hr_prefix(prefix) -> check_height, classic_height
+  classic_height:
   # A classic header refuses before establishing a new payload offset.
-  start = 0;
-  goto bad_height;
-check_height:
-  shl(fields, count, interlaced);
-  mbh = pixels +% 15;
-  mbh = mbh >> 4;
-  guard fields <= mbh -> check_size, bad_height;
-check_size:
-  if start <= n {
-    guard count <= capacity -> directory, too_many;
-  directory:
-    room = n -% start;
-    i = 0;
-    set(at, Vc3Picture.extent);
-    while i < count {
-      value = src.u32be[at];
-      guard value <= room -> advance, bad_entry;
-    advance:
-      at = at +% 4;
-      i = i +% 1;
-    }
-    reason = 0;
-    goto publish;
-  bad_height:
-    reason = 1;
-    goto publish;
-  }
-  reason = 2;
-  goto publish;
-too_many:
-  reason = 3;
-  goto publish;
-bad_entry:
-  failure_row = i;
-  failure_offset = value;
-  reason = 4;
-publish:
-  columns = width +% 15;
-  columns = columns >> 4;
-  rows = count;
-  picture_height = pixels;
-  data_at = start;
-  bad_row = failure_row;
-  bad_offset = failure_offset;
-  return ok;
-}
-end
+  start = 0
+  goto bad_height
+  check_height:
+  fields = count <<% interlaced
+  mbh = pixels +% 15 >> 4
+  guard fields <= mbh else bad_height
+  if start <= n
+    guard count <= capacity else too_many
+    room = n -% start
+    i = 0
+    set(at, Vc3Picture.extent)
+    while i < count
+      value = src.u32be[at]
+      guard value <= room else bad_entry
+      at +%= 4
+      i +%= 1
+    reason = 0
+    goto publish
+    bad_height:
+    reason = 1
+    goto publish
+  reason = 2
+  goto publish
+  too_many:
+  reason = 3
+  goto publish
+  bad_entry:
+  failure_row = i
+  failure_offset = value
+  reason = 4
+  publish:
+  columns = width +% 15 >> 4
+  rows = count
+  picture_height = pixels
+  data_at = start
+  bad_row = failure_row
+  bad_offset = failure_offset
 
 # A row worker borrows the already validated header for its single offset.
-proc dnxhd_row_offset in header:bytes row:word offset?:word ok = offset err =
-surface frame {
-  let at:word;
-  guard row <= 0xffff;
-  shl(at, row, 2);
-  add(at, at, Vc3Picture.extent);
-  offset = header.u32be[at];
-  return ok;
-}
-end
+fn dnxhd_row_offset(header:bytes, row:word) -> offset:word
+  guard row <= 0xffff
+  at = row <<% 2
+  add(at, at, Vc3Picture.extent)
+  offset = header.u32be[at]

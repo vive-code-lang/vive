@@ -1,504 +1,401 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 # The remaining widths are single opaque pixels split across two checked words.
-private proc copy_wide in src:bytes dst:mutbytes at:word to:word unit:word ok = err =
-surface frame {
-  let head:word, tail:word, s:word, d:word;
-  if unit == 6 {
-    head = src.u32le[at];
-    s = at +% 4;
-    tail = src.u16le[s];
-    dst.u32le[to] = head;
-    d = to +% 4;
-    dst.u16le[d] = tail;
-    return ok;
-  }
-  head = src.u64le[at];
-  s = at +% 8;
-  d = to +% 8;
-  if unit == 12 {
-    tail = src.u32le[s];
-    dst.u64le[to] = head;
-    dst.u32le[d] = tail;
-    return ok;
-  }
-  tail = src.u64le[s];
-  dst.u64le[to] = head;
-  dst.u64le[d] = tail;
-  return ok;
-}
-end
+private fn copy_wide(src:bytes, dst:mutbytes, at to unit:word)
+  if unit == 6
+    head = src.u32le[at]
+    s = at +% 4
+    tail = src.u16le[s]
+    dst.u32le[to] = head
+    d = to +% 4
+    dst.u16le[d] = tail
+    return
+  head = src.u64le[at]
+  s = at +% 8
+  d = to +% 8
+  if unit == 12
+    tail = src.u32le[s]
+    dst.u64le[to] = head
+    dst.u32le[d] = tail
+    return
+  tail = src.u64le[s]
+  dst.u64le[to] = head
+  dst.u64le[d] = tail
 
 # Copy one strided tile row. The packed layout is constant throughout the row.
-private proc pack_row in src:bytes dst:mutbytes initialSrc:word initialDst:word n:word step:word unit:word ok = err =
-surface frame {
-  let v:word, at:word, to:word, count:word;
-  at = initialSrc;
-  to = initialDst;
-  count = n;
-  guard unit == 1 -> loop1, test2;
-loop1:
-  guard count == 0 -> done, body1;
-body1:
-  v = src[at];
-  dst[to] = v;
-  count = count -% 1;
-  at = at +% step;
-  to = to +% 1;
-  goto loop1;
-test2:
-  guard unit == 2 -> loop2, test3;
-loop2:
-  guard count == 0 -> done, body2;
-body2:
-  v = src.u16le[at];
-  dst.u16le[to] = v;
-  count = count -% 1;
-  at = at +% step;
-  to = to +% 2;
-  goto loop2;
-test3:
-  guard unit == 3 -> loop3, test4;
-loop3:
-  guard count == 0 -> done, body3;
-body3:
-  v = src.u24le[at];
-  dst.u24le[to] = v;
-  count = count -% 1;
-  at = at +% step;
-  to = to +% 3;
-  goto loop3;
-test4:
-  guard unit == 4 -> loop4, test8;
-loop4:
-  guard count == 0 -> done, body4;
-body4:
-  v = src.u32le[at];
-  dst.u32le[to] = v;
-  count = count -% 1;
-  at = at +% step;
-  to = to +% 4;
-  goto loop4;
-test8:
-  guard unit == 8 -> loop8, generic;
-loop8:
-  guard count == 0 -> done, body8;
-body8:
-  v = src.u64le[at];
-  dst.u64le[to] = v;
-  count = count -% 1;
-  at = at +% step;
-  to = to +% 8;
-  goto loop8;
-generic:
-  guard count == 0 -> done, copy;
-copy:
-  invoke copy_wide(src, dst, at, to, unit) ?;
-  count = count -% 1;
-  at = at +% step;
-  to = to +% unit;
-  goto generic;
-done:
-  return ok;
-}
-end
+private fn pack_row(src:bytes, edit dst:mutbytes, initialSrc initialDst n step unit:word)
+  at = initialSrc
+  to = initialDst
+  count = n
+  guard unit == 1 else test2
+  loop1:
+  guard count != 0 else done
+  v = src[at]
+  dst[to] = v
+  count -%= 1
+  at +%= step
+  to +%= 1
+  goto loop1
+  test2:
+  guard unit == 2 else test3
+  loop2:
+  guard count != 0 else done
+  v = src.u16le[at]
+  dst.u16le[to] = v
+  count -%= 1
+  at +%= step
+  to +%= 2
+  goto loop2
+  test3:
+  guard unit == 3 else test4
+  loop3:
+  guard count != 0 else done
+  v = src.u24le[at]
+  dst.u24le[to] = v
+  count -%= 1
+  at +%= step
+  to +%= 3
+  goto loop3
+  test4:
+  guard unit == 4 else test8
+  loop4:
+  guard count != 0 else done
+  v = src.u32le[at]
+  dst.u32le[to] = v
+  count -%= 1
+  at +%= step
+  to +%= 4
+  goto loop4
+  test8:
+  guard unit == 8 else generic
+  loop8:
+  guard count != 0 else done
+  v = src.u64le[at]
+  dst.u64le[to] = v
+  count -%= 1
+  at +%= step
+  to +%= 8
+  goto loop8
+  generic:
+  guard count != 0 else done
+  copy_wide(src, dst, at, to, unit)?
+  count -%= 1
+  at +%= step
+  to +%= unit
+  goto generic
+  done:
 
 # Swap groups of lanes across two machine words in the transpose network.
-private proc transpose_pair in lo:word hi:word shift:word mask:word ok = err =
-surface frame {
-  let t:word;
-  shr(t, lo, shift);
-  t = t ^ hi;
-  t = t & mask;
-  hi = hi ^ t;
-  shl(t, t, shift);
-  lo = lo ^ t;
-  return ok;
-}
-end
+private fn transpose_pair(edit lo hi:word, shift mask:word)
+  t = lo >>% shift
+  t ^= hi
+  t &= mask
+  hi ^= t
+  t <<%= shift
+  lo ^= t
 
 # For backwards columns, read the contiguous source row from its low address
 # and write its transposed columns in reverse destination-row order.
-private proc tile_origin in s0:word d0:word colStep:word dstStep:word last:word s?:word d?:word step?:word ok = s d step err =
-surface frame {
-  let delta:word;
-  if colStep <= 16 {
-    s = s0;
-    d = d0;
-    step = dstStep;
-    return ok;
-  }
-  delta = last *% colStep;
-  s = s0 +% delta;
-  delta = last *% dstStep;
-  d = d0 +% delta;
-  step = 0 -% dstStep;
-  return ok;
-}
-end
+private fn tile_origin(s0 d0 colStep dstStep last:word) -> s d step:word
+  if colStep <= 16
+    return s0, d0, dstStep
+  delta = last *% colStep
+  s = s0 +% delta
+  delta = last *% dstStep
+  d = d0 +% delta
+  step = 0 -% dstStep
 
 # Read or write four eight-byte rows, advancing the local tile cursor.
-private proc read_four_words in src:bytes at:word step:word a?:word b?:word c?:word d?:word ok = a b c d err =
-surface frame {
-  let row0:word, row1:word, row2:word;
-  row0 = src.u64le[at];
-  at = at +% step;
-  row1 = src.u64le[at];
-  at = at +% step;
-  row2 = src.u64le[at];
-  at = at +% step;
-  d = src.u64le[at];
-  at = at +% step;
-  a = row0;
-  b = row1;
-  c = row2;
-  return ok;
-}
-end
+signature read_signature(src:bytes, edit at:word, step:word) -> a b c d:word
+private fn read_four_words: read_signature
+  row0 = src.u64le[at]
+  at +%= step
+  row1 = src.u64le[at]
+  at +%= step
+  row2 = src.u64le[at]
+  at +%= step
+  d = src.u64le[at]
+  at +%= step
+  a = row0
+  b = row1
+  c = row2
 
-private proc write_four_words in dst:mutbytes at:word step:word a:word b:word c:word d:word ok = err =
-surface frame {
-  dst.u64le[at] = a;
-  at = at +% step;
-  dst.u64le[at] = b;
-  at = at +% step;
-  dst.u64le[at] = c;
-  at = at +% step;
-  dst.u64le[at] = d;
-  at = at +% step;
-  return ok;
-}
-end
+signature write_signature(dst:mutbytes, edit at:word, step a b c d:word)
+private fn write_four_words: write_signature
+  dst.u64le[at] = a
+  at +%= step
+  dst.u64le[at] = b
+  at +%= step
+  dst.u64le[at] = c
+  at +%= step
+  dst.u64le[at] = d
+  at +%= step
 
 # Four RGB24 pixels occupy twelve bytes. Pixel c crosses the boundary between
 # the eight-byte and four-byte loads. The inverse split writes one complete row.
-private proc read_rgb4 in src:bytes at:word step:word a?:word b?:word c?:word d?:word ok = a b c d err =
-surface frame {
-  let lo:word, hi:word, tail:word, bits:word;
-  lo = src.u64le[at];
-  tail = at +% 8;
-  hi = src.u32le[tail];
-  a = lo & 0xffffff;
-  b = lo >> 24;
-  b = b & 0xffffff;
-  c = lo >> 48;
-  bits = hi & 255;
-  shl(bits, bits, 16);
-  c = c ^ bits;
-  d = hi >> 8;
-  at = at +% step;
-  return ok;
-}
-end
+private fn read_rgb4: read_signature
+  lo = src.u64le[at]
+  tail = at +% 8
+  hi = src.u32le[tail]
+  a = lo & 0xffffff
+  b = lo >> 24 & 0xffffff
+  c = lo >> 48
+  bits = hi & 255
+  bits <<%= 16
+  c ^= bits
+  d = hi >> 8
+  at +%= step
 
-private proc write_rgb4 in dst:mutbytes at:word step:word a:word b:word c:word d:word ok = err =
-surface frame {
-  let lo:word, hi:word, bits:word;
-  shl(lo, b, 24);
-  lo = lo ^ a;
-  shl(bits, c, 48);
-  lo = lo ^ bits;
-  hi = c >> 16;
-  shl(bits, d, 8);
-  hi = hi ^ bits;
-  dst.u64le[0] = lo;
-  dst.u32le[8] = hi;
-  at = at +% step;
-  return ok;
-}
-end
+private fn write_rgb4: write_signature
+  lo = b <<% 24
+  lo ^= a
+  bits = c <<% 48
+  lo ^= bits
+  hi = c >> 16
+  bits = d <<% 8
+  hi ^= bits
+  dst.u64le[0] = lo
+  dst.u32le[8] = hi
+  at +%= step
 
 # Word lanes transpose in three stages: adjacent bytes, pairs, then halves.
-private proc square8_1 in src:bytes dst:mutbytes s0:word d0:word srcStep:word colStep:word dstStep:word ok = err =
-surface frame {
-  let r0:word, r1:word, r2:word, r3:word, r4:word, r5:word, r6:word, r7:word;
-  let s:word, d:word, step:word, last:word, shift:word, mask:word;
-  last = 7;
-  invoke tile_origin(s0, d0, colStep, dstStep, last, s, d, step) ?;
-  invoke read_four_words(src, s, srcStep, r0, r1, r2, r3) ?;
-  invoke read_four_words(src, s, srcStep, r4, r5, r6, r7) ?;
-  shift = 8;
-  mask = 0x00ff00ff00ff00ff;
-  invoke transpose_pair(r0, r1, shift, mask) ?;
-  invoke transpose_pair(r2, r3, shift, mask) ?;
-  invoke transpose_pair(r4, r5, shift, mask) ?;
-  invoke transpose_pair(r6, r7, shift, mask) ?;
-  shift = 16;
-  mask = 0x0000ffff0000ffff;
-  invoke transpose_pair(r0, r2, shift, mask) ?;
-  invoke transpose_pair(r1, r3, shift, mask) ?;
-  invoke transpose_pair(r4, r6, shift, mask) ?;
-  invoke transpose_pair(r5, r7, shift, mask) ?;
-  shift = 32;
-  mask = 0xffffffff;
-  invoke transpose_pair(r0, r4, shift, mask) ?;
-  invoke transpose_pair(r1, r5, shift, mask) ?;
-  invoke transpose_pair(r2, r6, shift, mask) ?;
-  invoke transpose_pair(r3, r7, shift, mask) ?;
-  invoke write_four_words(dst, d, step, r0, r1, r2, r3) ?;
-  invoke write_four_words(dst, d, step, r4, r5, r6, r7) ?;
-  return ok;
-}
-end
+signature square8_1_signature(src:bytes, edit dst:mutbytes, s0 d0 srcStep colStep dstStep:word)
+private fn square8_1: square8_1_signature
+  let r0 r1 r2 r3 r4 r5 r6 r7:word
+  let s d step:word
+  last = 7
+  s, d, step = tile_origin(s0, d0, colStep, dstStep, last)?
+  r0, r1, r2, r3 = read_four_words(src, edit s, srcStep)?
+  r4, r5, r6, r7 = read_four_words(src, edit s, srcStep)?
+  shift = 8
+  mask = 0x00ff00ff00ff00ff
+  transpose_pair(edit r0, edit r1, shift, mask)?
+  transpose_pair(edit r2, edit r3, shift, mask)?
+  transpose_pair(edit r4, edit r5, shift, mask)?
+  transpose_pair(edit r6, edit r7, shift, mask)?
+  shift = 16
+  mask = 0x0000ffff0000ffff
+  transpose_pair(edit r0, edit r2, shift, mask)?
+  transpose_pair(edit r1, edit r3, shift, mask)?
+  transpose_pair(edit r4, edit r6, shift, mask)?
+  transpose_pair(edit r5, edit r7, shift, mask)?
+  shift = 32
+  mask = 0xffffffff
+  transpose_pair(edit r0, edit r4, shift, mask)?
+  transpose_pair(edit r1, edit r5, shift, mask)?
+  transpose_pair(edit r2, edit r6, shift, mask)?
+  transpose_pair(edit r3, edit r7, shift, mask)?
+  write_four_words(dst, edit d, step, r0, r1, r2, r3)?
+  write_four_words(dst, edit d, step, r4, r5, r6, r7)?
 
-private proc square4_2 in src:bytes dst:mutbytes s0:word d0:word srcStep:word colStep:word dstStep:word ok = err =
-surface frame {
-  let a:word, b:word, c:word, e:word, s:word, d:word, step:word, last:word, shift:word, mask:word;
-  last = 3;
-  invoke tile_origin(s0, d0, colStep, dstStep, last, s, d, step) ?;
-  invoke read_four_words(src, s, srcStep, a, b, c, e) ?;
-  shift = 16;
-  mask = 0x0000ffff0000ffff;
-  invoke transpose_pair(a, b, shift, mask) ?;
-  invoke transpose_pair(c, e, shift, mask) ?;
-  shift = 32;
-  mask = 0xffffffff;
-  invoke transpose_pair(a, c, shift, mask) ?;
-  invoke transpose_pair(b, e, shift, mask) ?;
-  invoke write_four_words(dst, d, step, a, b, c, e) ?;
-  return ok;
-}
-end
+private fn square4_2: square8_1_signature
+  let a b c e s d step:word
+  last = 3
+  s, d, step = tile_origin(s0, d0, colStep, dstStep, last)?
+  a, b, c, e = read_four_words(src, edit s, srcStep)?
+  shift = 16
+  mask = 0x0000ffff0000ffff
+  transpose_pair(edit a, edit b, shift, mask)?
+  transpose_pair(edit c, edit e, shift, mask)?
+  shift = 32
+  mask = 0xffffffff
+  transpose_pair(edit a, edit c, shift, mask)?
+  transpose_pair(edit b, edit e, shift, mask)?
+  write_four_words(dst, edit d, step, a, b, c, e)?
 
 # Name the sixteen pixels by input row and column; emit one column per output row.
-private proc square4_3 in src:bytes dst:mutbytes s0:word d0:word srcStep:word colStep:word dstStep:word ok = err =
-surface frame {
-  let p00:word, p01:word, p02:word, p03:word, p10:word, p11:word, p12:word, p13:word;
-  let p20:word, p21:word, p22:word, p23:word, p30:word, p31:word, p32:word, p33:word;
-  let s:word, d:word, step:word, last:word;
-  last = 3;
-  invoke tile_origin(s0, d0, colStep, dstStep, last, s, d, step) ?;
-  invoke read_rgb4(src, s, srcStep, p00, p01, p02, p03) ?;
-  invoke read_rgb4(src, s, srcStep, p10, p11, p12, p13) ?;
-  invoke read_rgb4(src, s, srcStep, p20, p21, p22, p23) ?;
-  invoke read_rgb4(src, s, srcStep, p30, p31, p32, p33) ?;
-  invoke write_rgb4(dst[d,12], d, step, p00, p10, p20, p30) ?;
-  invoke write_rgb4(dst[d,12], d, step, p01, p11, p21, p31) ?;
-  invoke write_rgb4(dst[d,12], d, step, p02, p12, p22, p32) ?;
-  invoke write_rgb4(dst[d,12], d, step, p03, p13, p23, p33) ?;
-  return ok;
-}
-end
+private fn square4_3: square8_1_signature
+  let p00 p01 p02 p03 p10 p11 p12 p13:word
+  let p20 p21 p22 p23 p30 p31 p32 p33:word
+  let s d step:word
+  last = 3
+  s, d, step = tile_origin(s0, d0, colStep, dstStep, last)?
+  p00, p01, p02, p03 = read_rgb4(src, edit s, srcStep)?
+  p10, p11, p12, p13 = read_rgb4(src, edit s, srcStep)?
+  p20, p21, p22, p23 = read_rgb4(src, edit s, srcStep)?
+  p30, p31, p32, p33 = read_rgb4(src, edit s, srcStep)?
+  invoke write_rgb4(dst[d,12], d, step, p00, p10, p20, p30) ?
+  invoke write_rgb4(dst[d,12], d, step, p01, p11, p21, p31) ?
+  invoke write_rgb4(dst[d,12], d, step, p02, p12, p22, p32) ?
+  invoke write_rgb4(dst[d,12], d, step, p03, p13, p23, p33) ?
 
-private proc write_rgba_row in dst:mutbytes a:word b:word c:word d:word ok = err =
-surface frame {
-  dst.u64le[0] = a;
-  dst.u64le[8] = b;
-  dst.u64le[16] = c;
-  dst.u64le[24] = d;
-  return ok;
-}
-end
+private fn write_rgba_row(dst:mutbytes, a b c d:word)
+  dst.u64le[0] = a
+  dst.u64le[8] = b
+  dst.u64le[16] = c
+  dst.u64le[24] = d
 
 # Two adjacent RGBA pixels in each of eight source rows become two output
 # rows. Each 64-bit input word contains one pair of whole 32-bit pixels.
-private proc rgba_pair_rows in src:bytes dst:mutbytes s0:word d0:word srcStep:word colStep:word dstStep:word ok = err =
-surface frame {
-  let s:word, d:word, next:word, shift:word, mask:word, r0:word, r1:word, r2:word, r3:word, r4:word, r5:word, r6:word, r7:word;
-  if colStep == 4 {
-    s = s0;
-    d = d0;
-    next = d0 +% dstStep;
-    goto load;
-  }
-  s = s0 -% 4;
-  d = d0 +% dstStep;
-  next = d0;
-load:
-  r0 = src.u64le[s];
-  s = s +% srcStep;
-  r1 = src.u64le[s];
-  s = s +% srcStep;
-  r2 = src.u64le[s];
-  s = s +% srcStep;
-  r3 = src.u64le[s];
-  s = s +% srcStep;
-  r4 = src.u64le[s];
-  s = s +% srcStep;
-  r5 = src.u64le[s];
-  s = s +% srcStep;
-  r6 = src.u64le[s];
-  s = s +% srcStep;
-  r7 = src.u64le[s];
-  shift = 32;
-  mask = 0xffffffff;
-  invoke transpose_pair(r0, r1, shift, mask) ?;
-  invoke transpose_pair(r2, r3, shift, mask) ?;
-  invoke transpose_pair(r4, r5, shift, mask) ?;
-  invoke transpose_pair(r6, r7, shift, mask) ?;
-  invoke write_rgba_row(dst[d,32], r0, r2, r4, r6) ?;
-  invoke write_rgba_row(dst[next,32], r1, r3, r5, r7) ?;
-  return ok;
-}
-end
+private fn rgba_pair_rows: square8_1_signature
+  if colStep == 4
+    s = s0
+    d = d0
+    next = d0 +% dstStep
+    goto load
+  s = s0 -% 4
+  d = d0 +% dstStep
+  next = d0
+  load:
+  r0 = src.u64le[s]
+  s +%= srcStep
+  r1 = src.u64le[s]
+  s +%= srcStep
+  r2 = src.u64le[s]
+  s +%= srcStep
+  r3 = src.u64le[s]
+  s +%= srcStep
+  r4 = src.u64le[s]
+  s +%= srcStep
+  r5 = src.u64le[s]
+  s +%= srcStep
+  r6 = src.u64le[s]
+  s +%= srcStep
+  r7 = src.u64le[s]
+  shift = 32
+  mask = 0xffffffff
+  transpose_pair(edit r0, edit r1, shift, mask)?
+  transpose_pair(edit r2, edit r3, shift, mask)?
+  transpose_pair(edit r4, edit r5, shift, mask)?
+  transpose_pair(edit r6, edit r7, shift, mask)?
+  invoke write_rgba_row(dst[d,32], r0, r2, r4, r6) ?
+  invoke write_rgba_row(dst[next,32], r1, r3, r5, r7) ?
 
-private proc rgba_tile in src:bytes dst:mutbytes s0:word d0:word srcStep:word colStep:word dstStep:word ok = err =
-surface frame {
-  let s:word, d:word, sa:word, da:word, remaining:word;
-  s = s0;
-  d = d0;
-  sa = colStep *% 2;
-  da = dstStep *% 2;
-  remaining = 4;
-pair:
-  invoke rgba_pair_rows(src, dst, s, d, srcStep, colStep, dstStep) ?;
-  remaining = remaining -% 1;
-  if remaining != 0 {
-    s = s +% sa;
-    d = d +% da;
-    goto pair;
-  }
-  return ok;
-}
-end
+private fn rgba_tile: square8_1_signature
+  s = s0
+  d = d0
+  sa = colStep *% 2
+  da = dstStep *% 2
+  remaining = 4
+  pair:
+  rgba_pair_rows(src, edit dst, s, d, srcStep, colStep, dstStep)?
+  remaining -%= 1
+  if remaining != 0
+    s +%= sa
+    d +%= da
+    goto pair
 
 # The caller passes the input plane and only this job's output rows, each
 # starting at its lowest address. srcNeg/dstNeg describe the original logical
 # line strides. Validate both complete rectangles before the first store.
-proc transpose_slice in src:bytes dst:mutbytes width:word height:word first:word end:word unit:word srcPitch:word dstPitch:word srcNeg:word dstNeg:word dir:word written?:word ok = written err =
-surface frame {
-  let sourceLen:word, targetLen:word, row:word, count:word, span:word, k:word, flip:word;
-  let srcStep:word, dstStep:word, colStep:word, srcBase:word, colBase:word, dstBase:word;
-  let yt:word, ye:word, xt:word, xe:word, y:word, x:word, sourceRow:word, targetRow:word, advance:word, tile:word;
-  guard 0 < width;
-  guard 0 < height;
-  guard width <= 0x7fffffff;
-  guard height <= 0x7fffffff;
-  guard first <= end;
-  guard end <= width;
-  guard dir <= 3;
-  guard srcNeg <= 1;
-  guard dstNeg <= 1;
-  guard srcPitch <= 0x80000000;
-  guard dstPitch <= 0x80000000;
-  guard unit == 6 -> shape, test8;
-test8:
-  guard unit == 8 -> shape, test12;
-test12:
-  guard unit == 12 -> shape, test16;
-test16:
-  guard unit == 16 -> shape, small;
-small:
-  guard 0 < unit;
-  guard unit <= 4;
-shape:
-  row = width *% unit;
-  guard row <= srcPitch;
-  k = height -% 1;
-  span = k *% srcPitch;
-  span = span +% row;
-  sourceLen = src.len;
-  guard span <= sourceLen;
-  row = height *% unit;
-  guard row <= dstPitch;
-  count = end -% first;
-  guard count == 0 -> finish, target;
-target:
-  k = count -% 1;
-  span = k *% dstPitch;
-  span = span +% row;
-  targetLen = dst.len;
-  guard span <= targetLen;
-  flip = dir & 1;
-  flip = flip ^ srcNeg;
-  if flip == 0 {
-    srcBase = 0;
-    srcStep = srcPitch;
-    goto columns;
-  }
-  k = height -% 1;
-  srcBase = k *% srcPitch;
-  srcStep = 0 -% srcPitch;
-columns:
-  flip = dir & 2;
-  if flip == 0 {
-    colBase = first *% unit;
-    colStep = unit;
-    goto output;
-  }
-  k = width -% 1;
-  k = k -% first;
-  colBase = k *% unit;
-  colStep = 0 -% unit;
-output:
-  if dstNeg == 0 {
-    dstBase = 0;
-    dstStep = dstPitch;
-    goto begin;
-  }
-  k = count -% 1;
-  dstBase = k *% dstPitch;
-  dstStep = 0 -% dstPitch;
-begin:
-  guard unit == 1 -> normal_tile, choose_tile;
-choose_tile:
-  guard unit == 2 -> small_tile, check_rgb;
-check_rgb:
-  guard unit == 3 -> small_tile, normal_tile;
-normal_tile:
-  tile = 8;
-  goto begin_tiles;
-small_tile:
-  tile = 4;
-begin_tiles:
-  yt = first;
-tile_rows:
-  guard yt < end else finish;
-  ye = yt +% tile;
-  select.lt(ye, end, ye, end, ye);
-  xt = 0;
-tile_cols:
-  guard xt < height else next_rows;
-  xe = xt +% tile;
-  select.lt(xe, height, xe, height, xe);
-  k = xt *% srcStep;
-  sourceRow = srcBase +% k;
-  sourceRow = sourceRow +% colBase;
-  k = xt *% unit;
-  targetRow = dstBase +% k;
-  y = ye -% yt;
-  x = xe -% xt;
-  guard x == tile else rows_start;
-  guard y == tile else rows_start;
-  if unit == 1 {
-    invoke square8_1(src, dst, sourceRow, targetRow, srcStep, colStep, dstStep) ?;
-    goto next_cols;
-  }
-  if unit == 2 {
-    invoke square4_2(src, dst, sourceRow, targetRow, srcStep, colStep, dstStep) ?;
-    goto next_cols;
-  }
-  if unit == 3 {
-    invoke square4_3(src, dst, sourceRow, targetRow, srcStep, colStep, dstStep) ?;
-    goto next_cols;
-  }
-  guard unit == 4 -> packed4, rows_start;
-packed4:
-  invoke rgba_tile(src, dst, sourceRow, targetRow, srcStep, colStep, dstStep) ?;
-  goto next_cols;
-rows_start:
-  y = yt;
-rows:
-  guard y < ye else next_cols;
-  x = xe -% xt;
-  invoke pack_row(src, dst, sourceRow, targetRow, x, srcStep, unit) ?;
-  sourceRow = sourceRow +% colStep;
-  targetRow = targetRow +% dstStep;
-  y = y +% 1;
-  goto rows;
-next_cols:
-  xt = xe;
-  goto tile_cols;
-next_rows:
-  advance = ye -% yt;
-  k = advance *% colStep;
-  colBase = colBase +% k;
-  k = advance *% dstStep;
-  dstBase = dstBase +% k;
-  yt = ye;
-  goto tile_rows;
-finish:
-  written = count *% row;
-  return ok;
-}
-end
+fn transpose_slice(src:bytes, edit dst:mutbytes, width height first end unit srcPitch dstPitch srcNeg dstNeg dir:word) -> written:word
+  guard 0 < width
+  guard 0 < height
+  guard width <= 0x7fffffff
+  guard height <= 0x7fffffff
+  guard first <= end
+  guard end <= width
+  guard dir <= 3
+  guard srcNeg <= 1
+  guard dstNeg <= 1
+  guard srcPitch <= 0x80000000
+  guard dstPitch <= 0x80000000
+  guard unit != 6 else shape
+  guard unit != 8 else shape
+  guard unit != 12 else shape
+  guard unit != 16 else shape
+  guard 0 < unit
+  guard unit <= 4
+  shape:
+  row = width *% unit
+  guard row <= srcPitch
+  k = height -% 1
+  span = k *% srcPitch +% row
+  sourceLen = src.len
+  guard span <= sourceLen
+  row = height *% unit
+  guard row <= dstPitch
+  count = end -% first
+  guard count != 0 else finish
+  k = count -% 1
+  span = k *% dstPitch +% row
+  targetLen = dst.len
+  guard span <= targetLen
+  flip = dir & 1 ^ srcNeg
+  if flip == 0
+    srcBase = 0
+    srcStep = srcPitch
+    goto columns
+  k = height -% 1
+  srcBase = k *% srcPitch
+  srcStep = 0 -% srcPitch
+  columns:
+  flip = dir & 2
+  if flip == 0
+    colBase = first *% unit
+    colStep = unit
+    goto output
+  k = width -% 1 -% first
+  colBase = k *% unit
+  colStep = 0 -% unit
+  output:
+  if dstNeg == 0
+    dstBase = 0
+    dstStep = dstPitch
+    goto begin
+  k = count -% 1
+  dstBase = k *% dstPitch
+  dstStep = 0 -% dstPitch
+  begin:
+  guard unit != 1 else normal_tile
+  guard unit != 2 else small_tile
+  guard unit != 3 else small_tile
+  normal_tile:
+  tile = 8
+  goto begin_tiles
+  small_tile:
+  tile = 4
+  begin_tiles:
+  yt = first
+  tile_rows:
+  guard yt < end else finish
+  ye = yt +% tile
+  select.lt(ye, end, ye, end, ye)
+  xt = 0
+  tile_cols:
+  guard xt < height else next_rows
+  xe = xt +% tile
+  select.lt(xe, height, xe, height, xe)
+  k = xt *% srcStep
+  sourceRow = srcBase +% k +% colBase
+  k = xt *% unit
+  targetRow = dstBase +% k
+  y = ye -% yt
+  x = xe -% xt
+  guard x == tile else rows_start
+  guard y == tile else rows_start
+  if unit == 1
+    square8_1(src, edit dst, sourceRow, targetRow, srcStep, colStep, dstStep)?
+    goto next_cols
+  if unit == 2
+    square4_2(src, edit dst, sourceRow, targetRow, srcStep, colStep, dstStep)?
+    goto next_cols
+  if unit == 3
+    square4_3(src, edit dst, sourceRow, targetRow, srcStep, colStep, dstStep)?
+    goto next_cols
+  guard unit == 4 else rows_start
+  rgba_tile(src, edit dst, sourceRow, targetRow, srcStep, colStep, dstStep)?
+  goto next_cols
+  rows_start:
+  y = yt
+  rows:
+  guard y < ye else next_cols
+  x = xe -% xt
+  pack_row(src, edit dst, sourceRow, targetRow, x, srcStep, unit)?
+  sourceRow +%= colStep
+  targetRow +%= dstStep
+  y +%= 1
+  goto rows
+  next_cols:
+  xt = xe
+  goto tile_cols
+  next_rows:
+  advance = ye -% yt
+  k = advance *% colStep
+  colBase +%= k
+  k = advance *% dstStep
+  dstBase +%= k
+  yt = ye
+  goto tile_rows
+  finish:
+  written = count *% row

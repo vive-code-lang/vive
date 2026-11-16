@@ -1,280 +1,217 @@
 import control.vive
 
-private proc vp8_absdiff in a:word b:word difference?:word ok = difference err =
-surface frame {
-  let high:word, low:word;
-  select.lt(high, a, b, b, a);
-  select.lt(low, a, b, a, b);
-  difference = high -% low;
-  return ok;
-}
-end
+private fn vp8_absdiff(a b:word) -> difference:word
+  select.lt(high, a, b, b, a)
+  select.lt(low, a, b, a, b)
+  difference = high -% low
 
-private proc vp8_signed_clip in value:word ok = err =
-surface frame {
-  let max:word;
-  value = value +% 128;
-  max = 255;
-  invoke vp8_clip(value, max) ?;
-  value = value -% 128;
-  return ok;
-}
-end
+private fn vp8_signed_clip(edit value:word)
+  value +%= 128
+  max = 255
+  vp8_clip(edit value, max)?
+  value -%= 128
 
-private proc vp8_adjust in img:mutbytes at:word delta:word ok = err =
-surface frame {
-  let v:word, max:word;
-  v = img[at];
-  v = v +% delta;
-  max = 255;
-  invoke vp8_clip(v, max) ?;
-  img[at] = v;
-  return ok;
-}
-end
+private fn vp8_adjust(img:mutbytes, at delta:word)
+  v = img[at]
+  v +%= delta
+  max = 255
+  vp8_clip(edit v, max)?
+  img[at] = v
 
 # One filter sample, with q0 at the supplied edge and step normal to it.
-private proc vp8_filter_sample in img:mutbytes edge:word step:word threshold:word interior:word hev:word simple:word outer:word ok = err =
-surface frame {
-  let p0:word, p1:word, q0:word, q1:word, at:word, off:word, dp:word, dq:word, strength:word, i:word, pp:word, qq:word, v:word, prediction:word, flat:word, include:word, a:word, f1:word, f2:word, delta:word, weight:word;
-  at = edge -% step;
-  p0 = img[at];
-  at = at -% step;
-  p1 = img[at];
-  q0 = img[edge];
-  at = edge +% step;
-  q1 = img[at];
-  invoke vp8_absdiff(p0, q0, dp) ?;
-  invoke vp8_absdiff(p1, q1, dq) ?;
-  shl(strength, dp, 1);
-  dq = dq >> 1;
-  strength = strength +% dq;
-  guard strength <= threshold -> mask, done;
-mask:
-  drop(dp);
-  drop(dq);
-  flat = 1;
-  guard simple == 1 -> strong, normal;
-normal:
-  pp = p0;
-  qq = q0;
-  i = 1;
-  flat = 1;
-neighbors:
-  off = i *% step;
-  at = edge -% off;
-  at = at -% step;
-  v = img[at];
-  invoke vp8_absdiff(v, pp, dp) ?;
-  pp = v;
-  at = edge +% off;
-  v = img[at];
-  invoke vp8_absdiff(v, qq, dq) ?;
-  qq = v;
-  select.lt(dp, dp, dq, dq, dp);
-  guard dp <= interior -> variance, done;
-variance:
-  if i == 1 {
-    flat = dp <= hev;
-  }
-  drop(dp);
-  drop(dq);
-  i = i +% 1;
-  guard i <= 3 -> neighbors, choose;
-choose:
-  guard flat == 0 -> strong, smooth;
-strong:
-  include = 1;
-  goto adjustment;
-smooth:
-  include = outer;
-adjustment:
-  a = q0 -% p0;
-  a = a *% 3;
-  if include != 0 {
-    prediction = p1 -% q1;
-    invoke vp8_signed_clip(prediction) ?;
-    a = a +% prediction;
-  }
-  invoke vp8_signed_clip(a) ?;
-  guard simple == 1 -> narrow, shape;
-shape:
-  guard flat == 0 -> narrow, macro;
-macro:
-  guard outer == 0 -> narrow, wide;
-wide:
-  i = 0;
-wide_pair:
-  weight = i *% 9;
-  weight = 27 -% weight;
-  delta = weight *% a;
-  delta = delta +% 63;
-  sar(delta, delta, 7, 64);
-  off = i *% step;
-  at = edge -% off;
-  at = at -% step;
-  invoke vp8_adjust(img, at, delta) ?;
-  at = edge +% off;
-  delta = 0 -% delta;
-  invoke vp8_adjust(img, at, delta) ?;
-  i = i +% 1;
-  guard i < 3 -> wide_pair, done;
-narrow:
-  f1 = a +% 4;
-  invoke vp8_signed_clip(f1) ?;
-  sar(f1, f1, 3, 64);
-  f2 = a +% 3;
-  invoke vp8_signed_clip(f2) ?;
-  sar(f2, f2, 3, 64);
-  at = edge -% step;
-  invoke vp8_adjust(img, at, f2) ?;
-  delta = 0 -% f1;
-  invoke vp8_adjust(img, edge, delta) ?;
-  guard include == 1 -> done, secondary;
-secondary:
-  delta = f1 +% 1;
-  sar(delta, delta, 1, 64);
-  at = at -% step;
-  invoke vp8_adjust(img, at, delta) ?;
-  at = edge +% step;
-  delta = 0 -% delta;
-  invoke vp8_adjust(img, at, delta) ?;
-done:
-  return ok;
-}
-end
+private fn vp8_filter_sample(edit img:mutbytes, edge step threshold interior hev simple outer:word)
+  let dq:word
+  at = edge -% step
+  p0 = img[at]
+  at -%= step
+  p1 = img[at]
+  q0 = img[edge]
+  at = edge +% step
+  q1 = img[at]
+  dp = vp8_absdiff(p0, q0)?
+  dq = vp8_absdiff(p1, q1)?
+  strength = dp <<% 1
+  dq >>= 1
+  strength +%= dq
+  guard strength <= threshold else done
+  drop(dp)
+  drop(dq)
+  flat = 1
+  guard simple != 1 else strong
+  pp = p0
+  qq = q0
+  i = 1
+  flat = 1
+  neighbors:
+  off = i *% step
+  at = edge -% off -% step
+  v = img[at]
+  dp = vp8_absdiff(v, pp)?
+  pp = v
+  at = edge +% off
+  v = img[at]
+  dq = vp8_absdiff(v, qq)?
+  qq = v
+  select.lt(dp, dp, dq, dq, dp)
+  guard dp <= interior else done
+  if i == 1
+    flat = dp <= hev
+  drop(dp)
+  drop(dq)
+  i +%= 1
+  guard i > 3 else neighbors
+  guard flat == 0 else smooth
+  strong:
+  include = 1
+  goto adjustment
+  smooth:
+  include = outer
+  adjustment:
+  a = (q0 -% p0) *% 3
+  if include != 0
+    prediction = p1 -% q1
+    vp8_signed_clip(edit prediction)?
+    a +%= prediction
+  vp8_signed_clip(edit a)?
+  guard simple != 1 else narrow
+  guard flat != 0 else narrow
+  guard outer != 0 else narrow
+  i = 0
+  wide_pair:
+  weight = i *% 9
+  weight = 27 -% weight
+  delta = weight *% a +% 63
+  sar(delta, delta, 7, 64)
+  off = i *% step
+  at = edge -% off -% step
+  vp8_adjust(img, at, delta)?
+  at = edge +% off
+  delta = 0 -% delta
+  vp8_adjust(img, at, delta)?
+  i +%= 1
+  guard i < 3 -> wide_pair, done
+  narrow:
+  f1 = a +% 4
+  vp8_signed_clip(edit f1)?
+  sar(f1, f1, 3, 64)
+  f2 = a +% 3
+  vp8_signed_clip(edit f2)?
+  sar(f2, f2, 3, 64)
+  at = edge -% step
+  vp8_adjust(img, at, f2)?
+  delta = 0 -% f1
+  vp8_adjust(img, edge, delta)?
+  guard include != 1 else done
+  delta = f1 +% 1
+  sar(delta, delta, 1, 64)
+  at -%= step
+  vp8_adjust(img, at, delta)?
+  at = edge +% step
+  delta = 0 -% delta
+  vp8_adjust(img, at, delta)?
+  done:
 
-proc vp8_filter_edge in img:mutbytes edge:word normal:word along:word length:word threshold:word interior:word hev:word simple:word outer:word written?:word ok = written err =
-surface frame {
-  let i:word;
-  i = 0;
-  while i != length {
-    invoke vp8_filter_sample(img, edge, normal, threshold, interior, hev, simple, outer) ?;
-    edge = edge +% along;
-    i = i +% 1;
-  }
-  written = length;
-  return ok;
-}
-end
+fn vp8_filter_edge(edit img:mutbytes, edit edge:word, normal along length threshold interior hev simple outer:word) -> written:word
+  i = 0
+  while i != length
+    vp8_filter_sample(edit img, edge, normal, threshold, interior, hev, simple, outer)?
+    edge +%= along
+    i +%= 1
+  written = length
 
-private proc vp8_filter_plane in img:mutbytes stride:word dim:word mx:word my:word level:word interior:word hev:word simple:word inner:word ok = err =
-surface frame {
-  let base:word, axis:word, normal:word, along:word, coord:word, offset:word, at:word, done:word, edge:word, limit:word, outer:word;
-  base = my *% dim;
-  base = base *% stride;
-  at = mx *% dim;
-  base = base +% at;
-  axis = 0;
-direction:
-  select.eq(normal, axis, 0, 1, stride);
-  select.eq(along, axis, 0, stride, 1);
-  select.eq(coord, axis, 0, mx, my);
-  offset = 0;
-edge_loop:
-  if offset == 0 {
-    guard coord == 0 -> next, enabled;
-  enabled:
-    outer = 1;
-    goto apply;
-  }
-  guard inner == 0 -> next, subblock;
-subblock:
-  outer = 0;
-apply:
-  shl(limit, level, 1);
-  limit = limit +% interior;
-  shl(at, outer, 2);
-  limit = limit +% at;
-  edge = offset *% normal;
-  edge = edge +% base;
-  invoke vp8_filter_edge(img, edge, normal, along, dim, limit, interior, hev, simple, outer, done) ?;
-  drop(done);
-next:
-  offset = offset +% 4;
-  guard offset < dim -> edge_loop, other;
-other:
-  axis = axis +% 1;
-  guard axis < 2 -> direction, done;
-done:
-  return ok;
-}
-end
+private fn vp8_filter_plane(edit img:mutbytes, stride dim mx my level interior hev simple inner:word)
+  let done:word
+  base = my *% dim *% stride
+  at = mx *% dim
+  base +%= at
+  axis = 0
+  direction:
+  select.eq(normal, axis, 0, 1, stride)
+  select.eq(along, axis, 0, stride, 1)
+  select.eq(coord, axis, 0, mx, my)
+  offset = 0
+  edge_loop:
+  if offset == 0
+    guard coord != 0 else next
+    outer = 1
+    goto apply
+  guard inner != 0 else next
+  outer = 0
+  apply:
+  limit = level <<% 1
+  limit +%= interior
+  at = outer <<% 2
+  limit +%= at
+  edge = offset *% normal +% base
+  done = vp8_filter_edge(edit img, edit edge, normal, along, dim, limit, interior, hev, simple, outer)?
+  drop(done)
+  next:
+  offset +%= 4
+  guard offset >= dim else edge_loop
+  axis +%= 1
+  guard axis >= 2 else direction
+  done:
 
-proc vp8_filter_mb in cfg:bytes mb:bytes yp:mutbytes up:mutbytes vp:mutbytes mx:word my:word cols:word key:word done?:word ok = done err =
-surface frame {
-  let level:word, sharp:word, interior:word, simple:word, inner:word, mode:word, segment:word, delta:word, v:word, at:word, max:word, shift:word, hev:word, stride:word, dim:word, ref:word;
-  v = cfg[0];
-  level = cfg[4];
-  if v != 0 {
-    segment = mb[0];
-    shl(at, segment, 1);
-    at = at +% 24;
-    delta = cfg.u16le[at];
-    sext(delta, delta, 16);
-    v = cfg[2];
-    select.eq(level, v, 0, level, 0);
-    level = level +% delta;
-  }
-  v = cfg[6];
-  guard v == 0 -> clip, deltas;
-deltas:
-  ref = mb[21];
-  shl(at, ref, 1);
-  at = at +% 36;
-  delta = cfg.u16le[at];
-  sext(delta, delta, 16);
-  level = level +% delta;
-  mode = mb[2];
-  if ref == 0 {
-    guard mode == 10 -> intra4, clip;
-  intra4:
-    at = 44;
-    goto mode_delta;
-  }
-  v = mb[22];
-  shl(at, v, 1);
-  at = at +% 44;
-mode_delta:
-  delta = cfg.u16le[at];
-  sext(delta, delta, 16);
-  level = level +% delta;
-clip:
-  max = 63;
-  invoke vp8_clip(level, max) ?;
-  guard level == 0 -> finish, strength;
-strength:
-  sharp = cfg[5];
-  interior = level;
-  if sharp != 0 {
-    shift = sharp +% 3;
-    shift = shift >> 2;
-    shr(interior, interior, shift);
-    v = 9 -% sharp;
-    select.lt(interior, interior, v, interior, v);
-  }
-  select.lt(interior, interior, 1, 1, interior);
-  select.lt(hev, level, 15, 0, 1);
-  if key == 1 {
-    select.le(hev, 40, level, 2, hev);
-    goto filter;
-  }
-  select.le(hev, 20, level, 2, hev);
-  select.le(hev, 40, level, 3, hev);
-filter:
-  simple = cfg[3];
-  inner = mb[20];
-  shl(stride, cols, 4);
-  dim = 16;
-  invoke vp8_filter_plane(yp, stride, dim, mx, my, level, interior, hev, simple, inner) ?;
-  guard simple == 1 -> finish, uv;
-uv:
-  stride = stride >> 1;
-  dim = 8;
-  invoke vp8_filter_plane(up, stride, dim, mx, my, level, interior, hev, simple, inner) ?;
-  invoke vp8_filter_plane(vp, stride, dim, mx, my, level, interior, hev, simple, inner) ?;
-finish:
-  done = level;
-  return ok;
-}
-end
+fn vp8_filter_mb(cfg mb:bytes, edit yp up vp:mutbytes, mx my cols key:word) -> done:word
+  v = cfg[0]
+  level = cfg[4]
+  if v != 0
+    segment = mb[0]
+    at = segment <<% 1
+    at +%= 24
+    delta = cfg.u16le[at]
+    sext(delta, delta, 16)
+    v = cfg[2]
+    select.eq(level, v, 0, level, 0)
+    level +%= delta
+  v = cfg[6]
+  guard v != 0 else clip
+  ref = mb[21]
+  at = ref <<% 1
+  at +%= 36
+  delta = cfg.u16le[at]
+  sext(delta, delta, 16)
+  level +%= delta
+  mode = mb[2]
+  if ref == 0
+    guard mode == 10 else clip
+    at = 44
+    goto mode_delta
+  v = mb[22]
+  at = v <<% 1
+  at +%= 44
+  mode_delta:
+  delta = cfg.u16le[at]
+  sext(delta, delta, 16)
+  level +%= delta
+  clip:
+  max = 63
+  vp8_clip(edit level, max)?
+  guard level != 0 else finish
+  sharp = cfg[5]
+  interior = level
+  if sharp != 0
+    shift = sharp +% 3 >> 2
+    interior >>%= shift
+    v = 9 -% sharp
+    select.lt(interior, interior, v, interior, v)
+  select.lt(interior, interior, 1, 1, interior)
+  select.lt(hev, level, 15, 0, 1)
+  if key == 1
+    select.le(hev, 40, level, 2, hev)
+    goto filter
+  select.le(hev, 20, level, 2, hev)
+  select.le(hev, 40, level, 3, hev)
+  filter:
+  simple = cfg[3]
+  inner = mb[20]
+  stride = cols <<% 4
+  dim = 16
+  vp8_filter_plane(edit yp, stride, dim, mx, my, level, interior, hev, simple, inner)?
+  guard simple != 1 else finish
+  stride >>= 1
+  dim = 8
+  vp8_filter_plane(edit up, stride, dim, mx, my, level, interior, hev, simple, inner)?
+  vp8_filter_plane(edit vp, stride, dim, mx, my, level, interior, hev, simple, inner)?
+  finish:
+  done = level

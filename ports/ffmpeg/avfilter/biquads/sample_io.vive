@@ -1,20 +1,12 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import ../../../../core/std/byte_io.vive
 
-proc read_u64_order in src:bytes offset:word big:word value?:word ok = value err =
-surface {
-  if big == 0 { return Word(src.u64le[offset]); }
-  return Word(src.u64be[offset]);
-}
-end
+fn read_u64_order(src:bytes, offset big:word) -> value:word
+  if big == 0 return Word(src.u64le[offset])
+  return Word(src.u64be[offset])
 
-proc write_u64_order in dst:mutbytes offset:word big:word value:word ok = err =
-surface frame {
-  if big == 0 {
-    dst.u64le[offset] = value;
-    return ok;
-  }
-  dst.u64be[offset] = value;
-  return ok;
-}
-end
+fn write_u64_order(dst:mutbytes, offset big value:word)
+  if big == 0
+    dst.u64le[offset] = value
+    return
+  dst.u64be[offset] = value

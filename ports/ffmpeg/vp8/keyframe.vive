@@ -6,82 +6,67 @@ import filter.vive
 
 # Decode all macroblocks to padded 4:2:0 planes. Partition range
 # states continue between rows assigned to the same token partition.
-proc vp8_key_raster in src:bytes cfg:mutbytes modes:mutbytes context:mutbytes coeff:mutbytes edge:mutbytes parts:mutbytes states:mutbytes yp:mutbytes up:mutbytes vp:mutbytes written?:word ok = written err =
-surface frame {
-  let key:word, ver:word, show:word, w:word, h:word, control:word, len:word, start:word, pos:word, count:word, cols:word, rows:word, next:word, n:word, x:word, y:word, at:word, group:word, state:word, body:word, bytes:word, mb:word, offset:word, inner:word, done:word, ctxsize:word;
-  invoke vp8_header(src, key, ver, show, w, h, control, len) ?;
-  guard key == 1;
-  cols = w +% 15;
-  cols = cols >> 4;
-  rows = h +% 15;
-  rows = rows >> 4;
-  invoke vp8_key_config(src[control,len], cfg, pos, count) ?;
-  invoke vp8_key_modes(src[control,len], cfg, modes, pos, cols, rows, next) ?;
-  start = control +% len;
-  invoke vp8_partitions(src, parts, start, count, n) ?;
-  at = 0;
-token_states:
-  states.u64le[at] = 0;
-  at = at +% 8;
-  guard at < n -> token_states, contexts;
-contexts:
-  ctxsize = cols +% 1;
-  ctxsize = ctxsize *% 9;
-  at = 0;
-clear:
-  context[at] = 0;
-  at = at +% 1;
-  guard at < ctxsize -> clear, frame;
-frame:
-  y = 0;
-  mb = 0;
-row:
-  x = 0;
-  group = count -% 1;
-  group = group & y;
-  shl(group, group, 3);
-  body = parts.u32le[group];
-  at = group +% 4;
-  bytes = parts.u32le[at];
-  state = states.u64le[group];
-block:
-  shl(offset, mb, 5);
-  drop(next);
-  invoke vp8_residual(src[body,bytes], cfg, modes[offset,32], context, coeff, state, x, cols, next, inner) ?;
-  state = next;
-  at = offset +% 20;
-  modes[at] = inner;
-  drop(inner);
-  invoke vp8_intra_reconstruct(yp, up, vp, coeff, edge, modes[offset,32], x, y, cols, done) ?;
-  drop(done);
-  x = x +% 1;
-  mb = mb +% 1;
-  guard x < cols -> block, advance;
-advance:
-  states.u64le[group] = state;
-  y = y +% 1;
-  guard y < rows -> row, filter_enabled;
-filter_enabled:
-  at = cfg[4];
-  guard at == 0 -> finish, filter_start;
-filter_start:
-  y = 0;
-  mb = 0;
-filter_row:
-  x = 0;
-filter_block:
-  shl(offset, mb, 5);
-  invoke vp8_filter_mb(cfg, modes[offset,32], yp, up, vp, x, y, cols, key, done) ?;
-  drop(done);
-  x = x +% 1;
-  mb = mb +% 1;
-  guard x < cols -> filter_block, filter_next;
-filter_next:
-  y = y +% 1;
-  guard y < rows -> filter_row, finish;
-finish:
-  written = cols *% rows;
-  written = written *% 384;
-  return ok;
-}
-end
+fn vp8_key_raster(src:bytes, edit cfg modes context coeff edge parts:mutbytes, states:mutbytes, edit yp up vp:mutbytes) -> written:word
+  let key ver show w h control len pos count next n inner done:word
+  key, ver, show, w, h, control, len = vp8_header(src)?
+  guard key == 1
+  cols = w +% 15 >> 4
+  rows = h +% 15 >> 4
+  invoke vp8_key_config(src[control,len], cfg, pos, count) ?
+  invoke vp8_key_modes(src[control,len], cfg, modes, pos, cols, rows, next) ?
+  start = control +% len
+  n = vp8_partitions(src, parts, start, count)?
+  at = 0
+  token_states:
+  states.u64le[at] = 0
+  at +%= 8
+  guard at >= n else token_states
+  ctxsize = (cols +% 1) *% 9
+  at = 0
+  clear:
+  context[at] = 0
+  at +%= 1
+  guard at >= ctxsize else clear
+  y = 0
+  mb = 0
+  row:
+  x = 0
+  group = count -% 1 & y
+  group <<%= 3
+  body = parts.u32le[group]
+  at = group +% 4
+  bytes = parts.u32le[at]
+  state = states.u64le[group]
+  block:
+  offset = mb <<% 5
+  drop(next)
+  invoke vp8_residual(src[body,bytes], cfg, modes[offset,32], context, coeff, state, x, cols, next, inner) ?
+  state = next
+  at = offset +% 20
+  modes[at] = inner
+  drop(inner)
+  invoke vp8_intra_reconstruct(yp, up, vp, coeff, edge, modes[offset,32], x, y, cols, done) ?
+  drop(done)
+  x +%= 1
+  mb +%= 1
+  guard x >= cols else block
+  states.u64le[group] = state
+  y +%= 1
+  guard y >= rows else row
+  at = cfg[4]
+  guard at != 0 else finish
+  y = 0
+  mb = 0
+  filter_row:
+  x = 0
+  filter_block:
+  offset = mb <<% 5
+  invoke vp8_filter_mb(cfg, modes[offset,32], yp, up, vp, x, y, cols, key, done) ?
+  drop(done)
+  x +%= 1
+  mb +%= 1
+  guard x >= cols else filter_block
+  y +%= 1
+  guard y >= rows else filter_row
+  finish:
+  written = cols *% rows *% 384

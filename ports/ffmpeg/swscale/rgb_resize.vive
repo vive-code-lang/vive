@@ -1,517 +1,415 @@
 import weights.vive
 
 # Normalize one packed pixel to four unsigned 16-bit lanes in a word.
-private proc rgb_source in src:bytes fmt:word pos:word pixel?:word ok = pixel err =
-surface frame {
-  let r:word, g:word, b:word, a:word, v:word, w:word, i:word;
-  if fmt == 5 {
-    v = src.u32be[pos];
-    i = pos +% 4;
-    b = src.u16be[i];
-    shl(pixel, v, 32);
-    shl(b, b, 16);
-    pixel = pixel +% b;
-    return ok;
-  }
-  if fmt == 6 {
-    v = src.u32be[pos];
-    a = v & 255;
-    v = v >> 8;
-    goto split;
-  }
-  v = src.u24be[pos];
-  a = 255;
-split:
-  r = v >> 16;
-  g = v >> 8;
-  g = g & 255;
-  b = v & 255;
-  shl(r, r, 48);
-  shl(g, g, 32);
-  shl(b, b, 16);
-  w = r +% g;
-  w = w +% b;
-  pixel = w +% a;
-  return ok;
-}
-end
+private fn rgb_source(src:bytes, fmt pos:word) -> pixel:word
+  if fmt == 5
+    v = src.u32be[pos]
+    i = pos +% 4
+    b = src.u16be[i]
+    pixel = v <<% 32
+    b <<%= 16
+    pixel +%= b
+    return
+  if fmt == 6
+    v = src.u32be[pos]
+    a = v & 255
+    v >>= 8
+    goto split
+  v = src.u24be[pos]
+  a = 255
+  split:
+  r = v >> 16
+  g = v >> 8 & 255
+  b = v & 255
+  r <<%= 48
+  g <<%= 32
+  b <<%= 16
+  w = r +% g +% b
+  pixel = w +% a
 
-private proc rgb_chroma in r:word g:word b:word bias:word shift:word u?:word v?:word ok = u v err =
-surface frame {
-  let tmp:word;
-  u = b *% 14392;
-  tmp = r *% 4865;
-  u = u -% tmp;
-  tmp = g *% 9528;
-  u = u -% tmp;
-  u = u +% bias;
-  sar(u, u, shift, 64);
-  v = r *% 14392;
-  tmp = g *% 12061;
-  v = v -% tmp;
-  tmp = b *% 2332;
-  v = v -% tmp;
-  v = v +% bias;
-  sar(v, v, shift, 64);
-  return ok;
-}
-end
+private fn rgb_chroma(r g b bias shift:word) -> u v:word
+  u = b *% 14392
+  tmp = r *% 4865
+  u -%= tmp
+  tmp = g *% 9528
+  u = u -% tmp +% bias
+  sar(u, u, shift, 64)
+  v = r *% 14392
+  tmp = g *% 12061
+  v -%= tmp
+  tmp = b *% 2332
+  v = v -% tmp +% bias
+  sar(v, v, shift, 64)
 
-private proc rgb_luma in p:word fmt:word yy?:word a?:word ok = yy a err =
-surface frame {
-  let r:word, g:word, b:word, tmp:word, bias:word, shift:word;
-  r = p >> 48;
-  g = p >> 32;
-  g = g & 65535;
-  b = p >> 16;
-  b = b & 65535;
-  a = p & 65535;
-  tmp = a >> 2;
-  shl(a, a, 6);
-  a = a +% tmp;
-  yy = r *% 8414;
-  tmp = g *% 16519;
-  yy = yy +% tmp;
-  tmp = b *% 3208;
-  yy = yy +% tmp;
-  select.eq(bias, fmt, 5, 134234112, 524544);
-  select.eq(shift, fmt, 5, 15, 9);
-  yy = yy +% bias;
-  shr(yy, yy, shift);
-  return ok;
-}
-end
+private fn rgb_luma(p fmt:word) -> yy a:word
+  r = p >> 48
+  g = p >> 32 & 65535
+  b = p >> 16 & 65535
+  a = p & 65535
+  tmp = a >> 2
+  a <<%= 6
+  a +%= tmp
+  yy = r *% 8414
+  tmp = g *% 16519
+  yy +%= tmp
+  tmp = b *% 3208
+  yy +%= tmp
+  select.eq(bias, fmt, 5, 134234112, 524544)
+  select.eq(shift, fmt, 5, 15, 9)
+  yy +%= bias
+  yy >>%= shift
 
 # Chroma uses adjacent source pixels when the input grid is subsampled.
-private proc rgb_uv in p:word next:word fmt:word half:word u?:word v?:word ok = u v err =
-surface frame {
-  let r:word, g:word, b:word, tmp:word, bias:word, shift:word;
-  r = p >> 48;
-  g = p >> 32;
-  g = g & 65535;
-  b = p >> 16;
-  b = b & 65535;
-  guard half == 0 -> full, pair;
-pair:
-  tmp = next >> 48;
-  r = r +% tmp;
-  tmp = next >> 32;
-  tmp = tmp & 65535;
-  g = g +% tmp;
-  tmp = next >> 16;
-  tmp = tmp & 65535;
-  b = b +% tmp;
-  if fmt == 5 {
-    r = r +% 1;
-    g = g +% 1;
-    b = b +% 1;
-    r = r >> 1;
-    g = g >> 1;
-    b = b >> 1;
-    goto full;
-  }
-  bias = 8389120;
-  shift = 10;
-  goto uv;
-full:
-  select.eq(bias, fmt, 5, 1073758208, 4194560);
-  select.eq(shift, fmt, 5, 15, 9);
-uv:
-  invoke rgb_chroma(r, g, b, bias, shift, u, v) ?;
-  return ok;
-}
-end
+private fn rgb_uv(p next fmt half:word) -> u v:word
+  r = p >> 48
+  g = p >> 32 & 65535
+  b = p >> 16 & 65535
+  guard half != 0 else full
+  tmp = next >> 48
+  r +%= tmp
+  tmp = next >> 32 & 65535
+  g +%= tmp
+  tmp = next >> 16 & 65535
+  b +%= tmp
+  if fmt == 5
+    r +%= 1
+    g +%= 1
+    b +%= 1
+    r >>= 1
+    g >>= 1
+    b >>= 1
+    goto full
+  bias = 8389120
+  shift = 10
+  goto uv
+  full:
+  select.eq(bias, fmt, 5, 1073758208, 4194560)
+  select.eq(shift, fmt, 5, 15, 9)
+  uv:
+  u, v = rgb_chroma(r, g, b, bias, shift)?
 
-private proc rgb_input in src:bytes image:owner fmt:word sw:word sh:word stride:word half:word bpp:word ok = err =
-surface frame {
-  let x:word, y:word, pos:word, p:word, next:word, a:word, yy:word, u:word, v:word, tmp:word, index:word;
-  y = 0;
-row:
-  guard y < sh else done;
-  x = 0;
-pixel:
-  guard x < sw else next_row;
-  pos = y *% stride;
-  tmp = x *% bpp;
-  pos = pos +% tmp;
-  invoke rgb_source(src, fmt, pos, p) ?;
-  invoke rgb_luma(p, fmt, yy, a) ?;
-  if half != 0 {
-    tmp = x & 1;
-    guard tmp == 0 else luma;
-    pos = pos +% bpp;
-    invoke rgb_source(src, fmt, pos, next) ?;
-    goto uv;
-  }
-  next = 0;
-uv:
-  invoke rgb_uv(p, next, fmt, half, u, v) ?;
-  drop(next);
-  goto save;
-luma:
-  u = 0;
-  v = 0;
-save:
-  shl(p, yy, 48);
-  shl(u, u, 32);
-  shl(v, v, 16);
-  p = p +% u;
-  p = p +% v;
-  p = p +% a;
-  index = y *% sw;
-  index = index +% x;
-  owner.store(image, index, p) ?;
-  drop(yy);
-  drop(a);
-  drop(u);
-  drop(v);
-  drop(p);
-  x = x +% 1;
-  goto pixel;
-next_row:
-  y = y +% 1;
-  goto row;
-done:
-  return ok;
-}
-end
+private fn rgb_input(src:bytes, edit image:owner, fmt sw sh stride half bpp:word)
+  let a yy:word
+  y = 0
+  row:
+  guard y < sh else done
+  x = 0
+  pixel:
+  guard x < sw else next_row
+  pos = y *% stride
+  tmp = x *% bpp
+  pos +%= tmp
+  p = rgb_source(src, fmt, pos)?
+  yy, a = rgb_luma(p, fmt)?
+  if half != 0
+    tmp = x & 1
+    guard tmp == 0 else luma
+    pos +%= bpp
+    next = rgb_source(src, fmt, pos)?
+    goto uv
+  next = 0
+  uv:
+  u, v = rgb_uv(p, next, fmt, half)?
+  drop(next)
+  goto save
+  luma:
+  u = 0
+  v = 0
+  save:
+  p = yy <<% 48
+  u <<%= 32
+  v <<%= 16
+  p = p +% u +% v +% a
+  index = y *% sw +% x
+  image[index] = p
+  drop yy, a, u, v, p
+  x +%= 1
+  goto pixel
+  next_row:
+  y +%= 1
+  goto row
+  done:
 
-private proc rgb_horizontal in image:owner mid:owner plan:owner dw:word sw:word sh:word pitch:word taps:word step:word lane:word fmt:word ok = err =
-surface frame {
-  let y:word, x:word, j:word, pos:word, cell:word, base:word, first:word, weight:word, value:word, sum:word, shift:word, bit:word, limit:word;
-  select.eq(shift, fmt, 5, 11, 13);
-  select.eq(limit, fmt, 5, 524287, 32767);
-  bit = 3 -% lane;
-  shl(bit, bit, 4);
-  y = 0;
-row:
-  guard y < sh else done;
-  x = 0;
-pixel:
-  guard x < dw else next_row;
-  base = x *% pitch;
-  owner.load(first, plan, base) ?;
-  j = 0;
-  sum = 0;
-tap:
-  guard j < taps else save;
-  cell = base +% j;
-  cell = cell +% 1;
-  owner.load(weight, plan, cell) ?;
-  if weight != 0 {
-    pos = first +% j;
-    pos = pos *% step;
-    cell = y *% sw;
-    pos = cell +% pos;
-    owner.load(value, image, pos) ?;
-    shr(value, value, bit);
-    value = value & 65535;
-    value = value *% weight;
-    sum = sum +% value;
-  }
-  j = j +% 1;
-  goto tap;
-save:
-  sar(value, sum, shift, 64);
-  guard value < 0x8000000000000000 else store;
-  select.le(value, value, limit, value, limit);
-store:
-  pos = y *% dw;
-  pos = pos +% x;
-  shl(pos, pos, 2);
-  pos = pos +% lane;
-  owner.store(mid, pos, value) ?;
-  x = x +% 1;
-  goto pixel;
-next_row:
-  y = y +% 1;
-  goto row;
-done:
-  return ok;
-}
-end
+private fn rgb_horizontal(edit image mid plan:owner, dw sw sh pitch taps step lane fmt:word)
+  let first weight:word
+  select.eq(shift, fmt, 5, 11, 13)
+  select.eq(limit, fmt, 5, 524287, 32767)
+  bit = 3 -% lane
+  bit <<%= 4
+  y = 0
+  row:
+  guard y < sh else done
+  x = 0
+  pixel:
+  guard x < dw else next_row
+  base = x *% pitch
+  first = plan[base]?
+  j = 0
+  sum = 0
+  tap:
+  guard j < taps else save
+  cell = base +% j +% 1
+  weight = plan[cell]?
+  if weight != 0
+    pos = (first +% j) *% step
+    cell = y *% sw
+    pos = cell +% pos
+    value = image[pos]?
+    value >>%= bit
+    value = (value & 65535) *% weight
+    sum +%= value
+  j +%= 1
+  goto tap
+  save:
+  sar(value, sum, shift, 64)
+  guard value < 0x8000000000000000 else store
+  select.le(value, value, limit, value, limit)
+  store:
+  pos = y *% dw +% x
+  pos <<%= 2
+  pos +%= lane
+  mid[pos] = value
+  x +%= 1
+  goto pixel
+  next_row:
+  y +%= 1
+  goto row
+  done:
 
-private proc rgb_clip in v:word shift:word limit:word ok = err =
-surface frame {
-  sar(v, v, shift, 64);
-  select.lt(v, v, 0x8000000000000000, v, 0);
-  select.le(v, v, limit, v, limit);
-  return ok;
-}
-end
+private fn rgb_clip(edit v:word, shift limit:word)
+  sar(v, v, shift, 64)
+  select.lt(v, v, 0x8000000000000000, v, 0)
+  select.le(v, v, limit, v, limit)
 
-private proc rgb_store in dst:mutbytes fmt:word pos:word yy:word u:word v:word a:word bias:word ok = err =
-surface frame {
-  let r:word, g:word, b:word, tmp:word, shift:word, limit:word;
-  if fmt == 5 {
-    sar(yy, yy, 14, 64);
-    u = u -% 1073741824;
-    v = v -% 1073741824;
-    sar(u, u, 14, 64);
-    sar(v, v, 14, 64);
-    yy = yy -% 8192;
-    yy = yy *% 9539;
-    yy = yy +% 8192;
-    shift = 14;
-    limit = 65535;
-    goto inverse;
-  }
-  yy = yy +% bias;
-  sar(yy, yy, 10, 64);
-  yy = yy -% 8192;
-  yy = yy *% 9539;
-  yy = yy +% 2097152;
-  u = u +% bias;
-  v = v +% bias;
-  u = u -% 67108864;
-  v = v -% 67108864;
-  sar(u, u, 10, 64);
-  sar(v, v, 10, 64);
-  shift = 22;
-  limit = 255;
-inverse:
-  r = v *% 13075;
-  r = r +% yy;
-  g = u *% 3209;
-  g = yy -% g;
-  tmp = v *% 6660;
-  g = g -% tmp;
-  b = u *% 16525;
-  b = b +% yy;
-  invoke rgb_clip(r, shift, limit) ?;
-  invoke rgb_clip(g, shift, limit) ?;
-  invoke rgb_clip(b, shift, limit) ?;
-  if fmt == 5 {
-    shl(r, r, 16);
-    r = r +% g;
-    dst.u32be[pos] = r;
-    pos = pos +% 4;
-    dst.u16be[pos] = b;
-    return ok;
-  }
-  shl(r, r, 8);
-  r = r +% g;
-  shl(r, r, 8);
-  r = r +% b;
-  if fmt == 4 {
-    dst.u24be[pos] = r;
-    return ok;
-  }
-  a = a +% 262144;
-  shift = 19;
-  invoke rgb_clip(a, shift, limit) ?;
-  shl(r, r, 8);
-  r = r +% a;
-  dst.u32be[pos] = r;
-  return ok;
-}
-end
+private fn rgb_store(dst:mutbytes, fmt:word, edit pos yy u v a:word, bias:word)
+  if fmt == 5
+    sar(yy, yy, 14, 64)
+    u -%= 1073741824
+    v -%= 1073741824
+    sar(u, u, 14, 64)
+    sar(v, v, 14, 64)
+    yy = (yy -% 8192) *% 9539 +% 8192
+    shift = 14
+    limit = 65535
+    goto inverse
+  yy +%= bias
+  sar(yy, yy, 10, 64)
+  yy = (yy -% 8192) *% 9539 +% 2097152
+  u +%= bias
+  v +%= bias
+  u -%= 67108864
+  v -%= 67108864
+  sar(u, u, 10, 64)
+  sar(v, v, 10, 64)
+  shift = 22
+  limit = 255
+  inverse:
+  r = v *% 13075 +% yy
+  g = u *% 3209
+  g = yy -% g
+  tmp = v *% 6660
+  g -%= tmp
+  b = u *% 16525 +% yy
+  rgb_clip(edit r, shift, limit)?
+  rgb_clip(edit g, shift, limit)?
+  rgb_clip(edit b, shift, limit)?
+  if fmt == 5
+    r <<%= 16
+    r +%= g
+    dst.u32be[pos] = r
+    pos +%= 4
+    dst.u16be[pos] = b
+    return
+  r <<%= 8
+  r +%= g
+  r <<%= 8
+  r +%= b
+  if fmt == 4
+    dst.u24be[pos] = r
+    return
+  a +%= 262144
+  shift = 19
+  rgb_clip(edit a, shift, limit)?
+  r <<%= 8
+  r +%= a
+  dst.u32be[pos] = r
 
 # Nearest selects luma and chroma on independent 16.16 grids. Convert only
 # the output's selected pixels. A half-width chroma cell reads its two neighbors.
-private proc rgb_point in src:bytes dst:mutbytes fmt:word sw:word sh:word dw:word dh:word ss:word ds:word xs:word ys:word cw:word cx:word half:word bpp:word ok = err =
-surface frame {
-  let x:word, y:word, xpos:word, ypos:word, cpos:word, row:word, index:word, pos:word, tmp:word, lastx:word, lastc:word, lasty:word, shift:word, zero:word, p:word, c:word, d:word, yy:word, u:word, v:word, a:word;
-  lastx = sw -% 1;
-  lastc = cw -% 1;
-  lasty = sh -% 1;
-  select.eq(shift, fmt, 5, 15, 13);
-  zero = 0;
-  y = 0;
-  ypos = ys >> 1;
-row:
-  guard y < dh else done;
-  row = ypos >> 16;
-  select.le(row, row, lasty, row, lasty);
-  row = row *% ss;
-  xpos = xs >> 1;
-  cpos = cx >> 1;
-  x = 0;
-pixel:
-  guard x < dw else next_row;
-  index = xpos >> 16;
-  select.le(index, index, lastx, index, lastx);
-  pos = index *% bpp;
-  pos = pos +% row;
-  invoke rgb_source(src, fmt, pos, p) ?;
-  invoke rgb_luma(p, fmt, yy, a) ?;
-  if half == 0 {
-    c = p;
-    d = 0;
-    goto chroma;
-  }
-  index = cpos >> 16;
-  select.le(index, index, lastc, index, lastc);
-  shl(index, index, 1);
-  pos = index *% bpp;
-  pos = pos +% row;
-  invoke rgb_source(src, fmt, pos, c) ?;
-  pos = pos +% bpp;
-  invoke rgb_source(src, fmt, pos, d) ?;
-chroma:
-  invoke rgb_uv(c, d, fmt, half, u, v) ?;
-  shl(yy, yy, shift);
-  shl(u, u, shift);
-  shl(v, v, shift);
-  shl(a, a, shift);
-  pos = y *% ds;
-  tmp = x *% bpp;
-  pos = pos +% tmp;
-  invoke rgb_store(dst, fmt, pos, yy, u, v, a, zero) ?;
-  drop(p);
-  drop(c);
-  drop(d);
-  drop(yy);
-  drop(u);
-  drop(v);
-  drop(a);
-  xpos = xpos +% xs;
-  cpos = cpos +% cx;
-  x = x +% 1;
-  goto pixel;
-next_row:
-  ypos = ypos +% ys;
-  y = y +% 1;
-  goto row;
-done:
-  return ok;
-}
-end
+private fn rgb_point(src:bytes, edit dst:mutbytes, fmt sw sh dw dh ss ds xs ys cw cx half bpp:word)
+  let p:word
+  lastx = sw -% 1
+  lastc = cw -% 1
+  lasty = sh -% 1
+  select.eq(shift, fmt, 5, 15, 13)
+  zero = 0
+  y = 0
+  ypos = ys >> 1
+  row:
+  guard y < dh else done
+  row = ypos >> 16
+  select.le(row, row, lasty, row, lasty)
+  row *%= ss
+  xpos = xs >> 1
+  cpos = cx >> 1
+  x = 0
+  pixel:
+  guard x < dw else next_row
+  index = xpos >> 16
+  select.le(index, index, lastx, index, lastx)
+  pos = index *% bpp +% row
+  p = rgb_source(src, fmt, pos)?
+  yy, a = rgb_luma(p, fmt)?
+  if half == 0
+    c = p
+    d = 0
+    goto chroma
+  index = cpos >> 16
+  select.le(index, index, lastc, index, lastc)
+  index <<%= 1
+  pos = index *% bpp +% row
+  c = rgb_source(src, fmt, pos)?
+  pos +%= bpp
+  d = rgb_source(src, fmt, pos)?
+  chroma:
+  u, v = rgb_uv(c, d, fmt, half)?
+  yy <<%= shift
+  u <<%= shift
+  v <<%= shift
+  a <<%= shift
+  pos = y *% ds
+  tmp = x *% bpp
+  pos +%= tmp
+  rgb_store(dst, fmt, edit pos, edit yy, edit u, edit v, edit a, zero)?
+  drop p, c, d, yy, u, v, a
+  xpos +%= xs
+  cpos +%= cx
+  x +%= 1
+  goto pixel
+  next_row:
+  ypos +%= ys
+  y +%= 1
+  goto row
+  done:
 
-private proc rgb_vertical in dst:mutbytes mid:owner plan:owner fmt:word dw:word dh:word stride:word pitch:word taps:word bpp:word ok = err =
-surface frame {
-  let y:word, x:word, j:word, base:word, first:word, yy:word, u:word, v:word, a:word, val:word, w:word, pos:word, cell:word, bias:word, tmp:word;
-  y = 0;
-row:
-  guard y < dh else done;
-  base = y *% pitch;
-  owner.load(first, plan, base) ?;
-  bias = 512;
-  if taps != 1 {
-    guard taps == 2 else start;
-    cell = base +% 2;
-    owner.load(w, plan, cell) ?;
-    guard w <= 4096 else start;
-    cell = base +% 1;
-    owner.load(val, plan, cell) ?;
-    val = val +% w;
-    guard val == 4096 else start;
-  }
-  bias = 0;
-start:
-  x = 0;
-pixel:
-  guard x < dw else next_row;
-  yy = 0;
-  u = 0;
-  v = 0;
-  a = 0;
-  j = 0;
-tap:
-  guard j < taps else write;
-  cell = base +% j;
-  cell = cell +% 1;
-  owner.load(w, plan, cell) ?;
-  guard w == 0 -> advance, fetch;
-fetch:
-  pos = first +% j;
-  pos = pos *% dw;
-  pos = pos +% x;
-  shl(pos, pos, 2);
-  owner.load(val, mid, pos) ?;
-  val = val *% w;
-  yy = yy +% val;
-  pos = pos +% 1;
-  owner.load(val, mid, pos) ?;
-  val = val *% w;
-  u = u +% val;
-  pos = pos +% 1;
-  owner.load(val, mid, pos) ?;
-  val = val *% w;
-  v = v +% val;
-  guard fmt == 6 else advance;
-  pos = pos +% 1;
-  owner.load(val, mid, pos) ?;
-  val = val *% w;
-  a = a +% val;
-advance:
-  j = j +% 1;
-  goto tap;
-write:
-  pos = y *% stride;
-  tmp = x *% bpp;
-  pos = pos +% tmp;
-  invoke rgb_store(dst, fmt, pos, yy, u, v, a, bias) ?;
-  x = x +% 1;
-  goto pixel;
-next_row:
-  y = y +% 1;
-  goto row;
-done:
-  return ok;
-}
-end
+private fn rgb_vertical(edit dst:mutbytes, edit mid plan:owner, fmt dw dh stride pitch taps bpp:word)
+  let first val w:word
+  y = 0
+  row:
+  guard y < dh else done
+  base = y *% pitch
+  first = plan[base]?
+  bias = 512
+  if taps != 1
+    guard taps == 2 else start
+    cell = base +% 2
+    w = plan[cell]?
+    guard w <= 4096 else start
+    cell = base +% 1
+    val = plan[cell]?
+    val +%= w
+    guard val == 4096 else start
+  bias = 0
+  start:
+  x = 0
+  pixel:
+  guard x < dw else next_row
+  yy = 0
+  u = 0
+  v = 0
+  a = 0
+  j = 0
+  tap:
+  guard j < taps else write
+  cell = base +% j +% 1
+  w = plan[cell]?
+  guard w != 0 else advance
+  pos = (first +% j) *% dw +% x
+  pos <<%= 2
+  val = mid[pos]?
+  val *%= w
+  yy +%= val
+  pos +%= 1
+  val = mid[pos]?
+  val *%= w
+  u +%= val
+  pos +%= 1
+  val = mid[pos]?
+  val *%= w
+  v +%= val
+  guard fmt == 6 else advance
+  pos +%= 1
+  val = mid[pos]?
+  val *%= w
+  a +%= val
+  advance:
+  j +%= 1
+  goto tap
+  write:
+  pos = y *% stride
+  tmp = x *% bpp
+  pos +%= tmp
+  rgb_store(dst, fmt, edit pos, edit yy, edit u, edit v, edit a, bias)?
+  x +%= 1
+  goto pixel
+  next_row:
+  y +%= 1
+  goto row
+  done:
 
-proc sws_rgb_resize in src:bytes dst:mutbytes fmt:word mode:word sw:word sh:word dw:word dh:word ss:word ds:word xs:word ys:word ok = err =
-surface frame {
-  let xplan:owner, chroma:owner, yplan:owner, image:owner, mid:owner, px:word, nx:word, pc:word, nc:word, py:word, ny:word, cw:word, cx:word, half:word, step:word, unit:word, n:word, lane:word, bpp:word;
-  half = 0;
-  step = 1;
-  cw = sw;
-  n = sw & 1;
-  guard n == 0 else plan;
-  n = sw >> 1;
-  guard dw <= n else plan;
-  half = 1;
-  step = 2;
-  cw = n;
-plan:
-  invoke sws_resize_step(cw, dw, cx) ?;
-  select.eq(bpp, fmt, 4, 3, 4);
-  select.eq(bpp, fmt, 5, 6, bpp);
-  guard mode == 0 else filters;
-  invoke rgb_point(src, dst, fmt, sw, sh, dw, dh, ss, ds, xs, ys, cw, cx, half, bpp) ?;
-  return ok;
-filters:
-  unit = 16384;
-  invoke sws_axis(sw, dw, xs, mode, unit, xplan, px, nx) ?;
-  invoke sws_axis(cw, dw, cx, mode, unit, chroma, pc, nc) else drop_x;
-  unit = 4096;
-  invoke sws_axis(sh, dh, ys, mode, unit, yplan, py, ny) else drop_c;
-  n = sw *% sh;
-  owner.new(image, n) else drop_y;
-  invoke rgb_input(src, image, fmt, sw, sh, ss, half, bpp) else drop_image;
-  n = dw *% sh;
-  shl(n, n, 2);
-  owner.new(mid, n) else drop_image;
-  lane = 0;
-  unit = 1;
-  invoke rgb_horizontal(image, mid, xplan, dw, sw, sh, px, nx, unit, lane, fmt) else drop_mid;
-  lane = 1;
-  invoke rgb_horizontal(image, mid, chroma, dw, sw, sh, pc, nc, step, lane, fmt) else drop_mid;
-  lane = 2;
-  invoke rgb_horizontal(image, mid, chroma, dw, sw, sh, pc, nc, step, lane, fmt) else drop_mid;
-  guard fmt == 6 else output;
-  lane = 3;
-  invoke rgb_horizontal(image, mid, xplan, dw, sw, sh, px, nx, unit, lane, fmt) else drop_mid;
-output:
-  invoke rgb_vertical(dst, mid, yplan, fmt, dw, dh, ds, py, ny, bpp) else drop_mid;
-  drop(mid);
-  drop(image);
-  drop(yplan);
-  drop(chroma);
-  drop(xplan);
-  return ok;
-drop_mid:
-  drop(mid);
-drop_image:
-  drop(image);
-drop_y:
-  drop(yplan);
-drop_c:
-  drop(chroma);
-drop_x:
-  drop(xplan);
-  return err;
-}
-end
+fn sws_rgb_resize(edit src:bytes, edit dst:mutbytes, fmt mode sw sh dw dh ss ds xs ys:word)
+  let xplan chroma yplan image mid:owner, px nx pc nc py ny cx:word
+  half = 0
+  step = 1
+  cw = sw
+  n = sw & 1
+  guard n == 0 else plan
+  n = sw >> 1
+  guard dw <= n else plan
+  half = 1
+  step = 2
+  cw = n
+  plan:
+  invoke sws_resize_step(cw, dw, cx) ?
+  select.eq(bpp, fmt, 4, 3, 4)
+  select.eq(bpp, fmt, 5, 6, bpp)
+  guard mode == 0 else filters
+  rgb_point(src, edit dst, fmt, sw, sh, dw, dh, ss, ds, xs, ys, cw, cx, half, bpp)?
+  return
+  filters:
+  unit = 16384
+  invoke sws_axis(sw, dw, xs, mode, unit, xplan, px, nx) ?
+  invoke sws_axis(cw, dw, cx, mode, unit, chroma, pc, nc) else drop_x
+  unit = 4096
+  invoke sws_axis(sh, dh, ys, mode, unit, yplan, py, ny) else drop_c
+  n = sw *% sh
+  owner.new(image, n) else drop_y
+  invoke rgb_input(src, image, fmt, sw, sh, ss, half, bpp) else drop_image
+  n = dw *% sh
+  n <<%= 2
+  owner.new(mid, n) else drop_image
+  lane = 0
+  unit = 1
+  invoke rgb_horizontal(image, mid, xplan, dw, sw, sh, px, nx, unit, lane, fmt) else drop_mid
+  lane = 1
+  invoke rgb_horizontal(image, mid, chroma, dw, sw, sh, pc, nc, step, lane, fmt) else drop_mid
+  lane = 2
+  invoke rgb_horizontal(image, mid, chroma, dw, sw, sh, pc, nc, step, lane, fmt) else drop_mid
+  guard fmt == 6 else output
+  lane = 3
+  invoke rgb_horizontal(image, mid, xplan, dw, sw, sh, px, nx, unit, lane, fmt) else drop_mid
+  output:
+  invoke rgb_vertical(dst, mid, yplan, fmt, dw, dh, ds, py, ny, bpp) else drop_mid
+  drop mid, image, yplan, chroma, xplan
+  return
+  drop_mid:
+  drop(mid)
+  drop_image:
+  drop(image)
+  drop_y:
+  drop(yplan)
+  drop_c:
+  drop(chroma)
+  drop_x:
+  drop(xplan)
+  fail

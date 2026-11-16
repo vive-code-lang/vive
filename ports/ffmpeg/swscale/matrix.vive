@@ -1,101 +1,77 @@
-private proc sws_clip_channel in value:word shift:word maximum:word ok = err =
-surface frame {
-  let sign:word;
-  sign = value >> 63;
-  guard sign == 0 else black;
-  shr(value, value, shift);
-  guard value <= maximum else white;
-  return ok;
-white:
-  value = maximum;
-  return ok;
-black:
-  value = 0;
-  return ok;
-}
-end
+private fn sws_clip_channel(edit value:word, shift maximum:word)
+  sign = value >> 63
+  guard sign == 0 else black
+  value >>%= shift
+  guard value <= maximum else white
+  return
+  white:
+  value = maximum
+  return
+  black:
+  value = 0
 
 # Stock RGB48BE ↔ RGBA crosses a limited-range BT.601 intermediate even at the
 # original size. Keeping both roundings matters near output code boundaries.
 # wide is 1 for a 16-bit source, 0 for an 8-bit source.
-proc sws_wide_rgb in r:word g:word b:word wide:word pixel?:word ok = pixel err =
-surface frame {
-  let y:word, u:word, v:word, n:word, red:word, green:word, blue:word, shift:word, max:word, bits:word;
-  y = r *% 8414;
-  n = g *% 16519;
-  y = y +% n;
-  n = b *% 3208;
-  y = y +% n;
-  u = b *% 14392;
-  n = r *% 4865;
-  u = u -% n;
-  n = g *% 9528;
-  u = u -% n;
-  v = r *% 14392;
-  n = g *% 12061;
-  v = v -% n;
-  n = b *% 2332;
-  v = v -% n;
+fn sws_wide_rgb(r g b wide:word) -> pixel:word
+  y = r *% 8414
+  n = g *% 16519
+  y +%= n
+  n = b *% 3208
+  y +%= n
+  u = b *% 14392
+  n = r *% 4865
+  u -%= n
+  n = g *% 9528
+  u -%= n
+  v = r *% 14392
+  n = g *% 12061
+  v -%= n
+  n = b *% 2332
+  v -%= n
 
-  if wide == 0 {
+  if wide == 0
     # 8→16 uses 14-bit samples, then scales them by eight for the RGB matrix.
-    y = y +% 524544;
-    y = y >> 9;
-    shl(y, y, 3);
-    u = u +% 4194560;
-    u = u >> 9;
-    u = u -% 8192;
-    shl(u, u, 3);
-    v = v +% 4194560;
-    v = v >> 9;
-    v = v -% 8192;
-    shl(v, v, 3);
-    shift = 14;
-    max = 65535;
-    bits = 16;
-    goto inverse;
-  }
+    y = y +% 524544 >> 9
+    y <<%= 3
+    u = (u +% 4194560 >> 9) -% 8192
+    u <<%= 3
+    v = (v +% 4194560 >> 9) -% 8192
+    v <<%= 3
+    shift = 14
+    max = 65535
+    bits = 16
+    goto inverse
   # 16→8 drops the low intermediate bit before the inverse matrix.
-  y = y +% 134234112;
-  y = y >> 16;
-  shl(y, y, 2);
-  u = u +% 1073758208;
-  u = u >> 16;
-  u = u -% 16384;
-  shl(u, u, 2);
-  v = v +% 1073758208;
-  v = v >> 16;
-  v = v -% 16384;
-  shl(v, v, 2);
-  shift = 22;
-  max = 255;
-  bits = 8;
-inverse:
-  y = y -% 8192;
-  y = y *% 9539;
-  n = shift -% 1;
-  shl(n, 1, n);
-  y = y +% n;
-  red = v *% 13075;
-  red = red +% y;
-  blue = u *% 16525;
-  blue = blue +% y;
-  n = u *% 3209;
-  green = y -% n;
-  n = v *% 6660;
-  green = green -% n;
-  invoke sws_clip_channel(red, shift, max) ?;
-  invoke sws_clip_channel(green, shift, max) ?;
-  invoke sws_clip_channel(blue, shift, max) ?;
-  shl(pixel, red, bits);
-  pixel = pixel +% green;
-  shl(pixel, pixel, bits);
-  pixel = pixel +% blue;
-  guard wide == 0 else alpha;
-  return ok;
-alpha:
-  shl(pixel, pixel, 8);
-  pixel = pixel +% 255;
-  return ok;
-}
-end
+  y = y +% 134234112 >> 16
+  y <<%= 2
+  u = (u +% 1073758208 >> 16) -% 16384
+  u <<%= 2
+  v = (v +% 1073758208 >> 16) -% 16384
+  v <<%= 2
+  shift = 22
+  max = 255
+  bits = 8
+  inverse:
+  y = (y -% 8192) *% 9539
+  n = shift -% 1
+  n = 1 <<% n
+  y +%= n
+  red = v *% 13075 +% y
+  blue = u *% 16525 +% y
+  n = u *% 3209
+  green = y -% n
+  n = v *% 6660
+  green -%= n
+  sws_clip_channel(edit red, shift, max)?
+  sws_clip_channel(edit green, shift, max)?
+  sws_clip_channel(edit blue, shift, max)?
+  pixel = red <<% bits
+  pixel +%= green
+  pixel <<%= bits
+  pixel +%= blue
+  guard wide == 0 else alpha
+  return
+  alpha:
+  pixel <<%= 8
+  pixel +%= 255

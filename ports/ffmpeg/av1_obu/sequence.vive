@@ -1,41 +1,27 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 
 # The writer already has the first octet and the remaining size.
-proc av1_config_prefix in octet:word available:word ok = err =
-surface frame {
-  guard 4 <= available;
-  guard octet == 0x81;
-  return ok;
-}
-end
+fn av1_config_prefix(octet available:word)
+  guard 4 <= available
+  guard octet == 0x81
 
 # AV1CodecConfigurationRecord. The fourth byte is present even though these
 # sequence parameters do not use its initial-presentation-delay fields.
-proc av1_config_record in src:bytes profile?:word level?:word tier?:word depth?:word mono?:word chroma_x?:word chroma_y?:word position?:word ok = profile level tier depth mono chroma_x chroma_y position err =
-surface frame {
-  let size:word, syntax:word, flags:word, version:word, high:word, twelve:word;
-  size = src.len;
-  version = src[0];
-  invoke av1_config_prefix(version, size) ?;
-  syntax = src[1];
-  flags = src[2];
-  profile = syntax >> 5;
-  level = syntax & 31;
-  tier = flags >> 7;
-  high = flags >> 6;
-  high = high & 1;
-  twelve = flags >> 5;
-  twelve = twelve & 1;
-  depth = high +% twelve;
-  shl(depth, depth, 1);
-  depth = depth +% 8;
-  mono = flags >> 4;
-  mono = mono & 1;
-  chroma_x = flags >> 3;
-  chroma_x = chroma_x & 1;
-  chroma_y = flags >> 2;
-  chroma_y = chroma_y & 1;
-  position = flags & 3;
-  return ok;
-}
-end
+fn av1_config_record(src:bytes) -> profile level tier depth mono chroma_x chroma_y position:word
+  size = src.len
+  version = src[0]
+  av1_config_prefix(version, size)?
+  syntax = src[1]
+  flags = src[2]
+  profile = syntax >> 5
+  level = syntax & 31
+  tier = flags >> 7
+  high = flags >> 6 & 1
+  twelve = flags >> 5 & 1
+  depth = high +% twelve
+  depth <<%= 1
+  depth +%= 8
+  mono = flags >> 4 & 1
+  chroma_x = flags >> 3 & 1
+  chroma_y = flags >> 2 & 1
+  position = flags & 3

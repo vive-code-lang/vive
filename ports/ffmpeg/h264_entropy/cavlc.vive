@@ -3,216 +3,165 @@ import tables.vive
 
 # H.264 section 9.2. The trie returns a symbol after consuming exactly its
 # codeword. The reserved edge rejects a bit pattern with no VLC assignment.
-private proc cavlc_symbol in src:bytes pos:word limit:word group:word symbol?:word ok = symbol err =
-surface frame {
-  let node:word, bit:word, width:word;
-  node = group;
-  invoke cavlc_root(node) ?;
-  width = 1;
-walk:
-  invoke h264_field(src, pos, limit, width, bit) ?;
-  shl(node, node, 1);
-  node = node +% bit;
-  drop(bit);
-  invoke cavlc_edge(node) ?;
-  guard node < 32768 -> walk, leaf;
-leaf:
-  guard node < 65535;
-  symbol = node -% 32768;
-  return ok;
-}
-end
+private fn cavlc_symbol(src:bytes, edit pos:word, limit group:word) -> symbol:word
+  let bit:word
+  node = group
+  invoke cavlc_root(node) ?
+  width = 1
+  walk:
+  bit = h264_field(src, edit pos, limit, width)?
+  node <<%= 1
+  node +%= bit
+  drop(bit)
+  invoke cavlc_edge(node) ?
+  guard node >= 32768 else walk
+  guard node < 65535
+  symbol = node -% 32768
 
 # nC selects columns of Table 9-5; the two chroma DC contexts are -1/-2.
-private proc cavlc_group in nc:word maximum:word group?:word ok = group err =
-surface frame {
-  if maximum != 4 {
-    guard maximum == 8 -> dc422, ordinary;
-  }
-  guard nc == 0xffffffffffffffff;
-  group = 4;
-  return ok;
-dc422:
-  guard nc == 0xfffffffffffffffe;
-  group = 5;
-  return ok;
-ordinary:
-  guard 15 <= maximum;
-  guard maximum <= 16;
-  guard nc <= 16;
-  select.lt(group, nc, 2, 0, 1);
-  select.lt(group, nc, 4, group, 2);
-  select.lt(group, nc, 8, group, 3);
-  return ok;
-}
-end
+private fn cavlc_group(nc maximum:word) -> group:word
+  if maximum != 4
+    guard maximum == 8 -> dc422, ordinary
+  guard nc == 0xffffffffffffffff
+  return 4
+  dc422:
+  guard nc == 0xfffffffffffffffe
+  return 5
+  ordinary:
+  guard 15 <= maximum
+  guard maximum <= 16
+  guard nc <= 16
+  select.lt(group, nc, 2, 0, 1)
+  select.lt(group, nc, 4, group, 2)
+  select.lt(group, nc, 8, group, 3)
 
 # Decode one signed level. In escape mode the suffix width depends on the
 # unary prefix; the first nontrailing level skips the +/-1 codes when needed.
-private proc cavlc_level in src:bytes pos:word limit:word suffix:word first:word level?:word ok = level err =
-surface frame {
-  let cap:word, prefix:word, width:word, bits:word, code:word, x:word, odd:word, mag:word, neg:word, threshold:word;
-  cap = 28;
-  invoke h264_prefix(src, pos, limit, cap, prefix) ?;
-  width = suffix;
-  if prefix < 15 {
-    if prefix == 14 {
-      select.eq(width, suffix, 0, 4, suffix);
-    }
-    shl(code, prefix, suffix);
-    goto read;
-  }
-  width = prefix -% 3;
-  shl(code, 15, suffix);
-  if suffix == 0 {
-    code = code +% 15;
-  }
-  guard 15 < prefix -> extra, read;
-extra:
-  shl(x, 1, width);
-  x = x -% 4096;
-  code = code +% x;
-read:
-  invoke h264_field(src, pos, limit, width, bits) ?;
-  code = code +% bits;
-  code = code +% first;
-  odd = code & 1;
-  mag = code >> 1;
-  mag = mag +% 1;
-  neg = 0 -% mag;
-  select.eq(level, odd, 1, neg, mag);
-  select.eq(suffix, suffix, 0, 1, suffix);
-  x = suffix -% 1;
-  shl(threshold, 3, x);
-  guard suffix < 6 -> adapt, done;
-adapt:
-  guard threshold < mag -> increase, done;
-increase:
-  suffix = suffix +% 1;
-done:
-  return ok;
-}
-end
+private fn cavlc_level(src:bytes, edit pos:word, limit:word, edit suffix:word, first:word) -> level:word
+  let prefix bits:word
+  cap = 28
+  prefix = h264_prefix(src, edit pos, limit, cap)?
+  width = suffix
+  if prefix < 15
+    if prefix == 14
+      select.eq(width, suffix, 0, 4, suffix)
+    code = prefix <<% suffix
+    goto read
+  width = prefix -% 3
+  code = 15 <<% suffix
+  if suffix == 0
+    code +%= 15
+  guard 15 < prefix else read
+  x = 1 <<% width
+  x -%= 4096
+  code +%= x
+  read:
+  bits = h264_field(src, edit pos, limit, width)?
+  code = code +% bits +% first
+  odd = code & 1
+  mag = (code >> 1) +% 1
+  neg = 0 -% mag
+  select.eq(level, odd, 1, neg, mag)
+  select.eq(suffix, suffix, 0, 1, suffix)
+  x = suffix -% 1
+  threshold = 3 <<% x
+  guard suffix < 6 else done
+  guard threshold < mag else done
+  suffix +%= 1
+  done:
 
 # A 4-bit scan position per nonzero coefficient fits in a single word.
-private proc cavlc_positions in src:bytes pos:word limit:word maximum:word total:word positions?:word ok = positions err =
-surface frame {
-  let zeros:word, group:word, run:word, index:word, i:word, shift:word, nibble:word, packed:word;
-  zeros = 0;
-  if total != maximum {
-    group = total +% 5;
-    if maximum == 4 {
-      group = total +% 20;
-      goto zeros_code;
-    }
-    guard maximum == 8 -> dc422, zeros_code;
-  dc422:
-    group = total +% 23;
-  zeros_code:
-    drop(zeros);
-    invoke cavlc_symbol(src, pos, limit, group, zeros) ?;
-    index = maximum -% total;
-    guard zeros <= index;
-  }
-  index = total +% zeros;
-  index = index -% 1;
-  i = 0;
-  packed = 0;
-place:
-  shl(shift, i, 2);
-  shl(nibble, index, shift);
-  packed = packed +% nibble;
-  i = i +% 1;
-  if i != total {
-    run = 0;
-    if zeros != 0 {
-      select.lt(group, zeros, 7, zeros, 7);
-      group = group +% 30;
-      drop(run);
-      invoke cavlc_symbol(src, pos, limit, group, run) ?;
-      guard run <= zeros;
-      zeros = zeros -% run;
-    }
-    index = index -% 1;
-    index = index -% run;
-    goto place;
-  }
-  positions = packed;
-  return ok;
-}
-end
+private fn cavlc_positions(src:bytes, edit pos:word, limit maximum total:word) -> positions:word
+  zeros = 0
+  if total != maximum
+    group = total +% 5
+    if maximum == 4
+      group = total +% 20
+      goto zeros_code
+    guard maximum == 8 else zeros_code
+    group = total +% 23
+    zeros_code:
+    drop(zeros)
+    zeros = cavlc_symbol(src, edit pos, limit, group)?
+    index = maximum -% total
+    guard zeros <= index
+  index = total +% zeros -% 1
+  i = 0
+  packed = 0
+  place:
+  shift = i <<% 2
+  nibble = index <<% shift
+  packed +%= nibble
+  i +%= 1
+  if i != total
+    run = 0
+    if zeros != 0
+      select.lt(group, zeros, 7, zeros, 7)
+      group +%= 30
+      drop(run)
+      run = cavlc_symbol(src, edit pos, limit, group)?
+      guard run <= zeros
+      zeros -%= run
+    index = index -% 1 -% run
+    goto place
+  positions = packed
 
 # At most sixteen calls hold one level apiece. No output becomes visible
 # before every level, total_zeros and run_before code has been checked.
-private proc cavlc_levels in src:bytes pos:word limit:word maximum:word total:word ones:word i:word suffix:word block:mutbytes positions?:word ok = positions err =
-surface frame {
-  let level:word, width:word, sign:word, first:word, nexti:word, packed:word, shift:word, offset:word, raw:word, clear:word;
-  if i != total {
-    if i < ones {
-      width = 1;
-      invoke h264_field(src, pos, limit, width, sign) ?;
-      select.eq(level, sign, 0, 1, 0xffffffffffffffff);
-      goto descend;
-    }
-    first = 0;
-    if i == ones {
-      select.lt(first, ones, 3, 2, 0);
-    }
-    invoke cavlc_level(src, pos, limit, suffix, first, level) ?;
-  descend:
-    nexti = i +% 1;
-    invoke cavlc_levels(src, pos, limit, maximum, total, ones, nexti, suffix, block, packed) ?;
-    shl(shift, i, 2);
-    shr(offset, packed, shift);
-    offset = offset & 15;
-    shl(offset, offset, 2);
-    offset = offset +% 4;
-    raw = level & 0xffffffff;
-    block.u32le[offset] = raw;
-    positions = packed;
-    return ok;
-  }
-  invoke cavlc_positions(src, pos, limit, maximum, total, packed) ?;
-  block.u32le[0] = total;
-  clear = 4;
-clear_block:
-  block.u32le[clear] = 0;
-  clear = clear +% 4;
-  guard clear < 68 -> clear_block, done;
-done:
-  positions = packed;
-  return ok;
-}
-end
+private fn cavlc_levels(src:bytes, edit pos:word, limit maximum total ones i:word, edit suffix:word, edit block:mutbytes) -> positions:word
+  let sign packed:word
+  if i != total
+    if i < ones
+      width = 1
+      sign = h264_field(src, edit pos, limit, width)?
+      select.eq(level, sign, 0, 1, 0xffffffffffffffff)
+      goto descend
+    first = 0
+    if i == ones
+      select.lt(first, ones, 3, 2, 0)
+    level = cavlc_level(src, edit pos, limit, edit suffix, first)?
+    descend:
+    nexti = i +% 1
+    packed = cavlc_levels(src, edit pos, limit, maximum, total, ones, nexti, edit suffix, edit block)?
+    shift = i <<% 2
+    offset = packed >>% shift
+    offset &= 15
+    offset <<%= 2
+    offset +%= 4
+    raw = level & 0xffffffff
+    block.u32le[offset] = raw
+    return packed
+  packed = cavlc_positions(src, edit pos, limit, maximum, total)?
+  block.u32le[0] = total
+  clear = 4
+  clear_block:
+  block.u32le[clear] = 0
+  clear +%= 4
+  guard clear >= 68 else clear_block
+  positions = packed
 
-proc h264_cavlc in src:bytes start:word limit:word nc:word maximum:word block:mutbytes next?:word ok = next err =
-surface frame {
-  let pos:word, group:word, token:word, total:word, ones:word, i:word, suffix:word, positions:word, n:word, clear:word;
-  invoke h264_bit_window(src, start, limit) ?;
-  n = block.len;
-  guard 68 <= n;
-  invoke cavlc_group(nc, maximum, group) ?;
-  pos = start;
-  invoke cavlc_symbol(src, pos, limit, group, token) ?;
-  total = token >> 2;
-  ones = token & 3;
-  guard total <= maximum;
-  if total != 0 {
-    i = 0;
-    suffix = 0;
-    if 10 < total {
-      suffix = ones < 3;
-    }
-    invoke cavlc_levels(src, pos, limit, maximum, total, ones, i, suffix, block, positions) ?;
-    goto done;
-  }
-  clear = 0;
-clear_block:
-  block.u32le[clear] = 0;
-  clear = clear +% 4;
-  guard clear < 68 -> clear_block, done;
-done:
-  next = pos;
-  return ok;
-}
-end
+fn h264_cavlc(src:bytes, start limit nc maximum:word, edit block:mutbytes) -> next:word
+  let group token positions:word
+  h264_bit_window(src, start, limit)?
+  n = block.len
+  guard 68 <= n
+  group = cavlc_group(nc, maximum)?
+  pos = start
+  token = cavlc_symbol(src, edit pos, limit, group)?
+  total = token >> 2
+  ones = token & 3
+  guard total <= maximum
+  if total != 0
+    i = 0
+    suffix = 0
+    if 10 < total
+      suffix = ones < 3
+    positions = cavlc_levels(src, edit pos, limit, maximum, total, ones, i, edit suffix, edit block)?
+    goto done
+  clear = 0
+  clear_block:
+  block.u32le[clear] = 0
+  clear +%= 4
+  guard clear >= 68 else clear_block
+  done:
+  next = pos

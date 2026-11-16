@@ -13,129 +13,103 @@ private table vp8_mc_weights u8
   0 1 12 123 6 0
 end
 
-private proc vp8_subpixel in plane:bytes pos:word step:word phase:word linear:word sample?:word ok = sample err =
-surface frame {
-  let v:word, b:word, i:word, end:word, at:word, table:word, weight:word, odd:word, acc:word, max:word;
-  if phase == 0 {
-    sample = plane[pos];
-    return ok;
-  }
-  if linear != 0 {
-    v = plane[pos];
-    at = pos +% step;
-    b = plane[at];
-    weight = 8 -% phase;
-    v = v *% weight;
-    b = b *% phase;
-    v = v +% b;
-    v = v +% 4;
-    sample = v >> 3;
-    return ok;
-  }
-  odd = phase & 1;
-  i = odd;
-  end = 6 -% odd;
-  at = 2 -% odd;
-  at = at *% step;
-  at = pos -% at;
-  table = phase *% 6;
-  acc = 64;
-tap:
-  v = plane[at];
-  weight = table +% i;
-  invoke vp8_mc_weights(weight) ?;
-  v = v *% weight;
-  guard i == 1 -> subtract, fourth;
-fourth:
-  guard i == 4 -> subtract, add;
-subtract:
-  acc = acc -% v;
-  goto next;
-add:
-  acc = acc +% v;
-next:
-  at = at +% step;
-  i = i +% 1;
-  guard i < end -> tap, clip;
-clip:
-  sar(acc, acc, 7, 64);
-  max = 255;
-  invoke vp8_clip(acc, max) ?;
-  sample = acc;
-  return ok;
-}
-end
+private fn vp8_subpixel(plane:bytes, pos step phase linear:word) -> sample:word
+  if phase == 0
+    return plane[pos]
+  if linear != 0
+    v = plane[pos]
+    at = pos +% step
+    b = plane[at]
+    weight = 8 -% phase
+    v *%= weight
+    b *%= phase
+    v = v +% b +% 4
+    return v >> 3
+  odd = phase & 1
+  i = odd
+  end = 6 -% odd
+  at = (2 -% odd) *% step
+  at = pos -% at
+  table = phase *% 6
+  acc = 64
+  tap:
+  v = plane[at]
+  weight = table +% i
+  invoke vp8_mc_weights(weight) ?
+  v *%= weight
+  guard i != 1 else subtract
+  guard i == 4 else add
+  subtract:
+  acc -%= v
+  goto next
+  add:
+  acc +%= v
+  next:
+  at +%= step
+  i +%= 1
+  guard i >= end else tap
+  sar(acc, acc, 7, 64)
+  max = 255
+  vp8_clip(edit acc, max)?
+  sample = acc
 
 # src and dst are strided native plane spans with explicit origins. tmp holds
 # the clipped horizontal pass, including the support of the vertical pass.
-proc vp8_motion in src:bytes tmp:mutbytes dst:mutbytes origin:word ss:word dest:word ds:word w:word h:word mx:word my:word linear:word written?:word ok = written err =
-surface frame {
-  let up:word, down:word, halo:word, rows:word, y:word, x:word, sp:word, tp:word, dp:word, pixel:word, one:word, cap:word;
-  guard 0 < w;
-  guard w <= 16;
-  guard 0 < h;
-  guard h <= 16;
-  guard mx < 8;
-  guard my < 8;
-  guard linear <= 1;
-  up = 0;
-  down = 0;
-  guard my == 0 -> layout, margins;
-margins:
-  if linear == 0 {
-    halo = my & 1;
-    up = 2 -% halo;
-    down = up +% 1;
-    goto layout;
-  }
-  down = 1;
-layout:
-  rows = h +% up;
-  rows = rows +% down;
-  cap = rows *% w;
-  halo = tmp.len;
-  guard cap <= halo;
-  halo = up *% ss;
-  sp = origin -% halo;
-  one = 1;
-  y = 0;
-  tp = 0;
-horizontal:
-  x = 0;
-h_sample:
-  invoke vp8_subpixel(src, sp, one, mx, linear, pixel) ?;
-  tmp[tp] = pixel;
-  drop(pixel);
-  sp = sp +% 1;
-  tp = tp +% 1;
-  x = x +% 1;
-  guard x < w -> h_sample, h_next;
-h_next:
-  sp = sp -% w;
-  sp = sp +% ss;
-  y = y +% 1;
-  guard y < rows -> horizontal, vertical;
-vertical:
-  tp = up *% w;
-  dp = dest;
-  y = 0;
-row:
-  x = 0;
-v_sample:
-  invoke vp8_subpixel(tmp, tp, w, my, linear, pixel) ?;
-  dst[dp] = pixel;
-  drop(pixel);
-  tp = tp +% 1;
-  dp = dp +% 1;
-  x = x +% 1;
-  guard x < w -> v_sample, v_next;
-v_next:
-  dp = dp -% w;
-  dp = dp +% ds;
-  y = y +% 1;
-  guard y < h -> row, finish;
-finish:
-  written = w *% h;
-  return ok;
-}
-end
+fn vp8_motion(src:bytes, edit tmp:mutbytes, dst:mutbytes, origin ss dest ds w h mx my linear:word) -> written:word
+  let pixel:word
+  guard 0 < w
+  guard w <= 16
+  guard 0 < h
+  guard h <= 16
+  guard mx < 8
+  guard my < 8
+  guard linear <= 1
+  up = 0
+  down = 0
+  guard my != 0 else layout
+  if linear == 0
+    halo = my & 1
+    up = 2 -% halo
+    down = up +% 1
+    goto layout
+  down = 1
+  layout:
+  rows = h +% up +% down
+  cap = rows *% w
+  halo = tmp.len
+  guard cap <= halo
+  halo = up *% ss
+  sp = origin -% halo
+  one = 1
+  y = 0
+  tp = 0
+  horizontal:
+  x = 0
+  h_sample:
+  pixel = vp8_subpixel(src, sp, one, mx, linear)?
+  tmp[tp] = pixel
+  drop(pixel)
+  sp +%= 1
+  tp +%= 1
+  x +%= 1
+  guard x >= w else h_sample
+  sp = sp -% w +% ss
+  y +%= 1
+  guard y >= rows else horizontal
+  tp = up *% w
+  dp = dest
+  y = 0
+  row:
+  x = 0
+  v_sample:
+  pixel = vp8_subpixel(tmp, tp, w, my, linear)?
+  dst[dp] = pixel
+  drop(pixel)
+  tp +%= 1
+  dp +%= 1
+  x +%= 1
+  guard x >= w else v_sample
+  dp = dp -% w +% ds
+  y +%= 1
+  guard y >= h else row
+  written = w *% h

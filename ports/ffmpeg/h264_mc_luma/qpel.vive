@@ -4,417 +4,291 @@
 import six_tap_u8.vive
 
 # Horizontal intermediates keep their signed, unrounded value for the vertical pass.
-private proc sample in data:bytes at:word unit:word v?:word ok = v err =
-surface frame {
-  if unit == 1 {
-    v = data[at];
-    return ok;
-  }
-  if unit == 2 {
-    v = data.u16le[at];
-    return ok;
-  }
-  v = data.u32le[at];
-  sext(v, v, 32);
-  return ok;
-}
-end
+private fn sample(data:bytes, at unit:word) -> v:word
+  if unit == 1
+    return data[at]
+  if unit == 2
+    return data.u16le[at]
+  v = data.u32le[at]
+  sext(v, v, 32)
 
-private proc put in data:mutbytes at:word unit:word v:word ok = err =
-surface frame {
-  if unit == 1 {
-    data[at] = v;
-    return ok;
-  }
-  data.u16le[at] = v;
-  return ok;
-}
-end
+private fn put(data:mutbytes, at unit v:word)
+  if unit == 1
+    data[at] = v
+    return
+  data.u16le[at] = v
 
 # [1, -5, 20, 20, -5, 1], centered between the third and fourth samples.
-private proc six in data:bytes at:word step:word unit:word out?:word ok = out err =
-surface frame {
-  let i:word, j:word, a:word, b:word, total:word;
-  j = at +% step;
-  invoke sample(data, at, unit, a) ?;
-  invoke sample(data, j, unit, b) ?;
-  total = a +% b;
-  total = total *% 20;
-  drop(a);
-  drop(b);
-  i = at -% step;
-  j = j +% step;
-  invoke sample(data, i, unit, a) ?;
-  invoke sample(data, j, unit, b) ?;
-  a = a +% b;
-  a = a *% 5;
-  total = total -% a;
-  drop(a);
-  drop(b);
-  i = i -% step;
-  j = j +% step;
-  invoke sample(data, i, unit, a) ?;
-  invoke sample(data, j, unit, b) ?;
-  total = total +% a;
-  out = total +% b;
-  return ok;
-}
-end
+private fn six(data:bytes, at step unit:word) -> out:word
+  let a b:word
+  j = at +% step
+  a = sample(data, at, unit)?
+  b = sample(data, j, unit)?
+  total = a +% b
+  total *%= 20
+  drop(a)
+  drop(b)
+  i = at -% step
+  j +%= step
+  a = sample(data, i, unit)?
+  b = sample(data, j, unit)?
+  a +%= b
+  a *%= 5
+  total -%= a
+  drop(a)
+  drop(b)
+  i -%= step
+  j +%= step
+  a = sample(data, i, unit)?
+  b = sample(data, j, unit)?
+  total +%= a
+  out = total +% b
 
-private proc clipped in v:word shift:word maximum:word out?:word ok = out err =
-surface frame {
-  let bias:word, cap:word;
-  bias = shift -% 1;
-  shl(bias, 1, bias);
-  v = v +% bias;
-  sar(v, v, shift, 32);
-  select.lt(cap, v, maximum, v, maximum);
-  select.lt(out, v, 0x8000000000000000, cap, 0);
-  return ok;
-}
-end
+private fn clipped(edit v:word, shift maximum:word) -> out:word
+  bias = shift -% 1
+  bias = 1 <<% bias
+  v +%= bias
+  sar(v, v, shift, 32)
+  select.lt(cap, v, maximum, v, maximum)
+  select.lt(out, v, 0x8000000000000000, cap, 0)
 
-private proc half in data:bytes at:word step:word unit:word maximum:word v?:word ok = v err =
-surface frame {
-  let raw:word, shift:word;
-  shift = 5;
-  invoke six(data, at, step, unit, raw) ?;
-  invoke clipped(raw, shift, maximum, v) ?;
-  return ok;
-}
-end
+private fn half(data:bytes, at step unit maximum:word) -> v:word
+  let raw:word
+  shift = 5
+  raw = six(data, at, step, unit)?
+  v = clipped(edit raw, shift, maximum)?
 
-private proc axis in data:bytes at:word step:word unit:word maximum:word phase:word out?:word ok = out err =
-surface frame {
-  let a:word, b:word, near:word;
-  invoke half(data, at, step, unit, maximum, a) ?;
-  if phase == 2 {
-    out = a;
-    return ok;
-  }
-  near = at +% step;
-  select.eq(near, phase, 3, near, at);
-  invoke sample(data, near, unit, b) ?;
-  a = a +% b;
-  a = a +% 1;
-  out = a >> 1;
-  return ok;
-}
-end
+private fn axis(data:bytes, at step unit maximum phase:word) -> out:word
+  let a b:word
+  a = half(data, at, step, unit, maximum)?
+  if phase == 2
+    return a
+  near = at +% step
+  select.eq(near, phase, 3, near, at)
+  b = sample(data, near, unit)?
+  a = a +% b +% 1
+  out = a >> 1
 
-private proc diagonal_precision in shift?:word ok = shift err =
-surface frame {
-  shift = 10;
-  return ok;
-}
-end
+private fn diagonal_precision() -> shift:word = 10
 
-private proc interpolate in src:bytes sums:bytes at:word mid:word stride:word row:word unit:word maximum:word x:word y:word out?:word ok = out err =
-surface frame {
-  let a:word, b:word, sy:word, sx:word, total:word, temp_unit:word, shift:word, column:word;
-  column = unit;
-  if x == 0 {
-    if y == 0 {
-      invoke sample(src, at, unit, out) ?;
-      return ok;
-    }
-    invoke axis(src, at, stride, unit, maximum, y, out) ?;
-    return ok;
-  }
-  if y == 0 {
-    invoke axis(src, at, column, unit, maximum, x, out) ?;
-    return ok;
-  }
-  sy = at +% stride;
-  select.eq(sy, y, 3, sy, at);
-  sx = at +% unit;
-  select.eq(sx, x, 3, sx, at);
-  guard x == 2 -> center, xodd;
-xodd:
-  guard y == 2 -> center, corner;
-corner:
-  invoke half(src, sy, column, unit, maximum, a) ?;
-  invoke half(src, sx, stride, unit, maximum, b) ?;
-  goto mean;
-center:
-  temp_unit = 4;
-  invoke diagonal_precision(shift) ?;
-  invoke six(sums, mid, row, temp_unit, total) ?;
-  invoke clipped(total, shift, maximum, a) ?;
-  if x == 2 {
-    if y == 2 {
-      out = a;
-      return ok;
-    }
-    invoke half(src, sy, column, unit, maximum, b) ?;
-    goto mean;
-  }
-  invoke half(src, sx, stride, unit, maximum, b) ?;
-mean:
-  a = a +% b;
-  a = a +% 1;
-  out = a >> 1;
-  return ok;
-}
-end
+private fn interpolate(src sums:bytes, at mid stride row unit maximum x y:word) -> out:word
+  let a b total shift:word
+  column = unit
+  if x == 0
+    if y == 0
+      return sample(src, at, unit)?
+    return axis(src, at, stride, unit, maximum, y)?
+  if y == 0
+    return axis(src, at, column, unit, maximum, x)?
+  sy = at +% stride
+  select.eq(sy, y, 3, sy, at)
+  sx = at +% unit
+  select.eq(sx, x, 3, sx, at)
+  guard x != 2 else center
+  guard y != 2 else center
+  a = half(src, sy, column, unit, maximum)?
+  b = half(src, sx, stride, unit, maximum)?
+  goto mean
+  center:
+  temp_unit = 4
+  shift = diagonal_precision()?
+  total = six(sums, mid, row, temp_unit)?
+  a = clipped(edit total, shift, maximum)?
+  if x == 2
+    if y == 2
+      return a
+    b = half(src, sy, column, unit, maximum)?
+    goto mean
+  b = half(src, sx, stride, unit, maximum)?
+  mean:
+  a = a +% b +% 1
+  out = a >> 1
 
 # Describe the active rectangle in a signed-stride view, without overflowing
 # a stride product before the extent is validated.
-private proc origin in plane:bytes stride:word rows:word width_bytes:word top:word left:word out?:word ok = out err =
-surface frame {
-  let size:word, pitch:word, room:word, limit:word, rem:word, last:word;
-  size = plane.len;
-  guard size < width_bytes -> bad, extent;
-extent:
-  room = size -% width_bytes;
-  last = rows -% 1;
-  divmod(limit, rem, room, last) ?;
-  pitch = 0 -% stride;
-  select.lt(pitch, stride, 0x8000000000000000, stride, pitch);
-  guard limit < pitch -> bad, first;
-first:
-  last = last -% top;
-  select.lt(top, stride, 0x8000000000000000, top, last);
-  out = top *% pitch;
-  out = out +% left;
-  return ok;
-bad:
-  return err;
-}
-end
+private fn origin(plane:bytes, stride rows width_bytes:word, edit top:word, left:word) -> out:word
+  size = plane.len
+  guard size >= width_bytes
+  room = size -% width_bytes
+  last = rows -% 1
+  divmod(limit, rem, room, last) ?
+  pitch = 0 -% stride
+  select.lt(pitch, stride, 0x8000000000000000, stride, pitch)
+  guard limit >= pitch
+  last -%= top
+  select.lt(top, stride, 0x8000000000000000, top, last)
+  out = top *% pitch +% left
 
-private proc format in side:word depth:word unit?:word ok = unit err =
-surface frame {
-  let mask:word;
-  guard 14 < depth -> bad, bits;
-bits:
-  shl(mask, 1, depth);
-  mask = mask & 0x5700;
-  guard mask == 0 -> bad, four;
-four:
-  guard side == 4 -> done, eight;
-eight:
-  guard side == 8 -> done, sixteen;
-sixteen:
-  guard side == 16 -> done, bad;
-done:
-  select.eq(unit, depth, 8, 1, 2);
-  return ok;
-bad:
-  return err;
-}
-end
-
-private proc horizontal_sums in src:bytes sums:mutbytes at:word stride:word unit:word side:word ok = err =
-surface frame {
-  let x:word, y:word, pos:word, dst:word, v:word, rows:word, cap:word, column:word, first:word;
-  column = unit;
-  rows = side +% 5;
-  cap = rows *% side;
-  cap = cap *% 4;
-  dst = sums.len;
-  if !(dst < cap) {
-    y = 0;
-    dst = 0;
-    first = at -% stride;
-    first = first -% stride;
-  next_row:
-    pos = first;
-    x = 0;
-  pixel:
-    invoke six(src, pos, column, unit, v) ?;
-    v = v & 0xffffffff;
-    sums.u32le[dst] = v;
-    drop(v);
-    dst = dst +% 4;
-    pos = pos +% unit;
-    x = x +% 1;
-    guard x < side -> pixel, advance;
-  advance:
-    first = first +% stride;
-    y = y +% 1;
-    guard y < rows -> next_row, done;
+private fn format(side depth:word) -> unit:word
+  guard 14 >= depth
+  mask = 1 <<% depth
+  mask &= 0x5700
+  guard mask != 0
+  guard side != 4 else done
+  guard side != 8 else done
+  guard side == 16
   done:
-    return ok;
-  }
-  return err;
-}
-end
+  select.eq(unit, depth, 8, 1, 2)
 
-private proc load_chunk in data:bytes at:word chunk:word v?:word ok = v err =
-surface {
-  if chunk == 4 { return Word(data.u32le[at]); }
-  return Word(data.u64le[at]);
-}
-end
+private fn horizontal_sums(src:bytes, sums:mutbytes, at stride unit side:word)
+  let v:word
+  column = unit
+  rows = side +% 5
+  cap = rows *% side *% 4
+  dst = sums.len
+  if dst >= cap
+    y = 0
+    dst = 0
+    first = at -% stride -% stride
+    next_row:
+    pos = first
+    x = 0
+    pixel:
+    v = six(src, pos, column, unit)?
+    v &= 0xffffffff
+    sums.u32le[dst] = v
+    drop(v)
+    dst +%= 4
+    pos +%= unit
+    x +%= 1
+    guard x >= side else pixel
+    first +%= stride
+    y +%= 1
+    guard y >= rows else next_row
+    return
+  fail
 
-private proc store_chunk in data:mutbytes at:word chunk:word v:word ok = err =
-surface frame {
-  if chunk == 4 {
-    data.u32le[at] = v;
-    return ok;
-  }
-  data.u64le[at] = v;
-  return ok;
-}
-end
+private fn load_chunk(data:bytes, at chunk:word) -> v:word
+  if chunk == 4 return Word(data.u32le[at])
+  return Word(data.u64le[at])
+
+private fn store_chunk(data:mutbytes, at chunk v:word)
+  if chunk == 4
+    data.u32le[at] = v
+    return
+  data.u64le[at] = v
 
 # A 4- or 8-byte chunk ends on a whole sample. The mask keeps the average
 # within each lane when shifting right, regardless of the neighboring sample.
-private proc transfer in src:bytes dst:mutbytes so:word doff:word ss:word ds:word side:word unit:word avg:word ok = err =
-surface frame {
-  let width:word, chunk:word, mask:word, row:word, col:word, si:word, di:word, a:word, b:word, mix:word, sr:word, dr:word;
-  width = side *% unit;
-  select.lt(chunk, width, 8, width, 8);
-  select.eq(mask, unit, 1, 0x7f7f7f7f7f7f7f7f, 0x7fff7fff7fff7fff);
-  sr = so;
-  dr = doff;
-  row = 0;
-next_row:
-  col = 0;
-  si = sr;
-  di = dr;
-word:
-  invoke load_chunk(src, si, chunk, a) ?;
-  if avg != 0 {
-    invoke load_chunk(dst, di, chunk, b) ?;
-    mix = a ^ b;
-    a = a & b;
-    a = a +% mix;
-    mix = mix >> 1;
-    mix = mix & mask;
-    a = a -% mix;
-    drop(b);
-  }
-  invoke store_chunk(dst, di, chunk, a) ?;
-  drop(a);
-  si = si +% chunk;
-  di = di +% chunk;
-  col = col +% chunk;
-  guard col < width -> word, advance;
-advance:
-  sr = sr +% ss;
-  dr = dr +% ds;
-  row = row +% 1;
-  guard row < side -> next_row, done;
-done:
-  return ok;
-}
-end
+private fn transfer(src:bytes, edit dst:mutbytes, so doff ss ds side unit avg:word)
+  let a b:word
+  width = side *% unit
+  select.lt(chunk, width, 8, width, 8)
+  select.eq(mask, unit, 1, 0x7f7f7f7f7f7f7f7f, 0x7fff7fff7fff7fff)
+  sr = so
+  dr = doff
+  row = 0
+  next_row:
+  col = 0
+  si = sr
+  di = dr
+  word:
+  invoke load_chunk(src, si, chunk, a) ?
+  if avg != 0
+    invoke load_chunk(dst, di, chunk, b) ?
+    mix = a ^ b
+    a &= b
+    a +%= mix
+    mix >>= 1
+    mix &= mask
+    a -%= mix
+    drop(b)
+  store_chunk(dst, di, chunk, a)?
+  drop(a)
+  si +%= chunk
+  di +%= chunk
+  col +%= chunk
+  guard col >= width else word
+  sr +%= ss
+  dr +%= ds
+  row +%= 1
+  guard row >= side else next_row
 
-proc h264_qpel_predict in src:bytes prediction:mutbytes sums:mutbytes stride:word depth:word side:word x:word y:word out?:word ok = out err =
-surface frame {
-  let unit:word, cols:word, rows:word, top:word, left:word, maximum:word, at:word, dst:word, pos:word, i:word, j:word, mid:word, row:word, v:word, size:word, need:word, dense:word, zero:word, op:word;
-  invoke format(side, depth, unit) ?;
-  guard 3 < x -> bad, check_y;
-check_y:
-  guard 3 < y -> bad, shape;
-shape:
-  select.eq(cols, x, 0, 0, 5);
-  select.eq(rows, y, 0, 0, 5);
-  select.eq(left, x, 0, 0, 2);
-  select.eq(top, y, 0, 0, 2);
-  left = left *% unit;
-  cols = cols +% side;
-  cols = cols *% unit;
-  rows = rows +% side;
-  invoke origin(src, stride, rows, cols, top, left, at) ?;
-  need = side *% side;
-  need = need *% unit;
-  size = prediction.len;
-  guard size < need -> bad, geometry_ok;
-geometry_ok:
-  dst = x +% y;
-  if dst == 0 {
-    zero = 0;
-    op = 0;
-    dense = side *% unit;
-    invoke transfer(src, prediction, at, zero, stride, dense, side, unit, op) ?;
-    goto done;
-  }
-  if depth == 8 {
-    if y == 0 {
-      op = 1;
-      invoke qpel_u8_axis(src, prediction, at, stride, side, x, op) ?;
-      goto done;
-    }
-    if x == 0 {
-      invoke qpel_u8_axis(src, prediction, at, stride, side, y, stride) ?;
-      goto done;
-    }
-    guard x == 2 -> center8, check_center;
-  check_center:
-    guard y == 2 -> center8, corners;
-  center8:
-    invoke qpel_u8_sums(src, sums, at, stride, side) ?;
-    invoke diagonal_precision(mid) ?;
-    invoke qpel_u8_centers(src, prediction, sums, at, stride, side, x, y, mid) ?;
-    goto done;
-  corners:
-    invoke qpel_u8_corners(src, prediction, at, stride, side, x, y) ?;
-    goto done;
-  }
-  row = side *% 4;
-  mid = row *% 2;
-  guard x == 0 -> start, nonzero_x;
-nonzero_x:
-  guard y == 0 -> start, diagonal_x;
-diagonal_x:
-  guard x == 2 -> prepare, diagonal_y;
-diagonal_y:
-  guard y == 2 -> prepare, start;
-prepare:
-  invoke horizontal_sums(src, sums, at, stride, unit, side) ?;
-start:
-  shl(maximum, 1, depth);
-  maximum = maximum -% 1;
-  i = 0;
-  dst = 0;
-next_row:
-  pos = at;
-  j = 0;
-pixel:
-  invoke interpolate(src, sums, pos, mid, stride, row, unit, maximum, x, y, v) ?;
-  invoke put(prediction, dst, unit, v) ?;
-  drop(v);
-  pos = pos +% unit;
-  dst = dst +% unit;
-  mid = mid +% 4;
-  j = j +% 1;
-  guard j < side -> pixel, advance;
-advance:
-  at = at +% stride;
-  i = i +% 1;
-  guard i < side -> next_row, done;
-done:
-  out = side *% side;
-  return ok;
-bad:
-  return err;
-}
-end
+fn h264_qpel_predict(src:bytes, edit prediction sums:mutbytes, stride depth side x y:word) -> out:word
+  let unit at v:word
+  unit = format(side, depth)?
+  guard 3 >= x
+  guard 3 >= y
+  select.eq(cols, x, 0, 0, 5)
+  select.eq(rows, y, 0, 0, 5)
+  select.eq(left, x, 0, 0, 2)
+  select.eq(top, y, 0, 0, 2)
+  left *%= unit
+  cols = (cols +% side) *% unit
+  rows +%= side
+  at = origin(src, stride, rows, cols, edit top, left)?
+  need = side *% side *% unit
+  size = prediction.len
+  guard size >= need
+  dst = x +% y
+  if dst == 0
+    zero = 0
+    op = 0
+    dense = side *% unit
+    transfer(src, edit prediction, at, zero, stride, dense, side, unit, op)?
+    goto done
+  if depth == 8
+    if y == 0
+      op = 1
+      qpel_u8_axis(src, prediction, at, stride, side, x, op)?
+      goto done
+    if x == 0
+      qpel_u8_axis(src, prediction, at, stride, side, y, stride)?
+      goto done
+    guard x != 2 else center8
+    guard y == 2 else corners
+    center8:
+    qpel_u8_sums(src, sums, at, stride, side)?
+    mid = diagonal_precision()?
+    qpel_u8_centers(src, prediction, sums, at, stride, side, x, y, mid)?
+    goto done
+    corners:
+    qpel_u8_corners(src, prediction, at, stride, side, x, y)?
+    goto done
+  row = side *% 4
+  mid = row *% 2
+  guard x != 0 else start
+  guard y != 0 else start
+  guard x != 2 else prepare
+  guard y == 2 else start
+  prepare:
+  horizontal_sums(src, sums, at, stride, unit, side)?
+  start:
+  maximum = 1 <<% depth
+  maximum -%= 1
+  i = 0
+  dst = 0
+  next_row:
+  pos = at
+  j = 0
+  pixel:
+  v = interpolate(src, sums, pos, mid, stride, row, unit, maximum, x, y)?
+  put(prediction, dst, unit, v)?
+  drop(v)
+  pos +%= unit
+  dst +%= unit
+  mid +%= 4
+  j +%= 1
+  guard j >= side else pixel
+  at +%= stride
+  i +%= 1
+  guard i >= side else next_row
+  done:
+  return side *% side
 
 # Prediction and destination are separate borrows, including when fields
 # of one reference picture share a physical allocation.
-proc h264_qpel_write in prediction:bytes dest:mutbytes stride:word depth:word side:word avg:word out?:word ok = out err =
-surface frame {
-  let unit:word, width:word, at:word, src:word, size:word, need:word, top:word, left:word;
-  invoke format(side, depth, unit) ?;
-  guard 1 < avg -> bad, extent;
-extent:
-  width = side *% unit;
-  need = width *% side;
-  size = prediction.len;
-  guard size < need -> bad, target;
-target:
-  top = 0;
-  left = 0;
-  invoke origin(dest, stride, side, width, top, left, at) ?;
-  src = 0;
-  invoke transfer(prediction, dest, src, at, width, stride, side, unit, avg) ?;
-  out = side *% side;
-  return ok;
-bad:
-  return err;
-}
-end
+fn h264_qpel_write(prediction:bytes, edit dest:mutbytes, stride depth side avg:word) -> out:word
+  let unit at:word
+  unit = format(side, depth)?
+  guard 1 >= avg
+  width = side *% unit
+  need = width *% side
+  size = prediction.len
+  guard size >= need
+  top = 0
+  left = 0
+  at = origin(dest, stride, side, width, edit top, left)?
+  src = 0
+  transfer(prediction, edit dest, src, at, width, stride, side, unit, avg)?
+  return side *% side

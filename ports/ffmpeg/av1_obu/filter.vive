@@ -3,69 +3,55 @@ import ./header.vive
 
 # Skip excluded units and return the end and start of the next retained unit.
 # Equal positions mean the entire remaining input can be skipped.
-proc av1_obu_filter_next in input:bytes total?:word start?:word ok = total start err =
-surface frame {
-  let n:word, pos:word, remaining:word, width:word, kind:word, excluded:word;
-  n = input.len;
-  pos = 0;
-scan:
-  if pos != n {
-    remaining = n -% pos;
-    invoke av1_obu_header(input[pos,remaining], width, _, _, kind, _, _) ?;
-    shr(excluded, 0x8184, kind);
-    excluded = excluded & 1;
-    if excluded != 0 {
-      pos = pos +% width;
-      drop(width);
-      drop(kind);
-      goto scan;
-    }
-    start = pos;
-    total = pos +% width;
-    return ok;
-  }
-  start = n;
-  total = n;
-  return ok;
-}
-end
+fn av1_obu_filter_next(input:bytes) -> total start:word
+  let width kind:word
+  n = input.len
+  pos = 0
+  scan:
+  if pos != n
+    remaining = n -% pos
+    invoke av1_obu_header(input[pos,remaining], width, _, _, kind, _, _) ?
+    excluded = 0x8184 >>% kind
+    excluded &= 1
+    if excluded != 0
+      pos +%= width
+      drop(width)
+      drop(kind)
+      goto scan
+    start = pos
+    total = pos +% width
+    return
+  start = n
+  total = n
 
 # MOV borrows when all retained units occupy one contiguous region.
-proc av1_obu_filter_plan in input:bytes size?:word offset?:word fragmented?:word ok = size offset fragmented err =
-surface frame {
-  let n:word, pos:word, length:word, first_at:word, gap_seen:word, remaining:word, end:word, lead:word, at:word, kept:word, adjacent:word;
-  n = input.len;
-  pos = 0;
-  length = 0;
-  first_at = 0;
-  gap_seen = 0;
-scan:
-  guard pos == n -> done, next_unit;
-next_unit:
-  remaining = n -% pos;
-  invoke av1_obu_filter_next(input[pos,remaining], end, lead) ?;
-  guard end == lead -> done, retained;
-retained:
-  at = pos +% lead;
-  if length == 0 {
-    first_at = at;
-    goto keep;
-  }
-  adjacent = first_at +% length;
-  guard adjacent == at -> keep, gap;
-gap:
-  gap_seen = 1;
-keep:
-  kept = end -% lead;
-  length = length +% kept;
-  pos = pos +% end;
-  drop(end);
-  drop(lead);
-  goto scan;
-done:
-  size = length;
-  offset = first_at;
-  fragmented = gap_seen;
-  return ok;
-}
-end
+fn av1_obu_filter_plan(input:bytes) -> size offset fragmented:word
+  let end lead:word
+  n = input.len
+  pos = 0
+  length = 0
+  first_at = 0
+  gap_seen = 0
+  scan:
+  guard pos != n else done
+  remaining = n -% pos
+  invoke av1_obu_filter_next(input[pos,remaining], end, lead) ?
+  guard end != lead else done
+  at = pos +% lead
+  if length == 0
+    first_at = at
+    goto keep
+  adjacent = first_at +% length
+  guard adjacent != at else keep
+  gap_seen = 1
+  keep:
+  kept = end -% lead
+  length +%= kept
+  pos +%= end
+  drop(end)
+  drop(lead)
+  goto scan
+  done:
+  size = length
+  offset = first_at
+  fragmented = gap_seen

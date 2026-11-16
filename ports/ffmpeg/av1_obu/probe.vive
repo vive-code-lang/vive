@@ -3,134 +3,98 @@ import ./header.vive
 
 # A sequence header followed by a frame identifies the stream. Metadata and
 # padding may occur between them.
-private proc probe_kind in kind:word sequence:word found:word ok = err =
-surface frame {
-  if kind == 1 {
-    sequence = 1;
-    goto more;
-  }
-  guard kind == 3 -> frame, full_frame;
-full_frame:
-  guard kind == 6 -> frame, metadata;
-frame:
-  guard sequence == 1;
-  found = 1;
-  return ok;
-metadata:
-  guard kind == 5 -> more, padding;
-padding:
-  guard kind == 15;
-more:
-  found = 0;
-  return ok;
-}
-end
+private fn probe_kind(kind:word, edit sequence found:word)
+  if kind == 1
+    sequence = 1
+    goto more
+  guard kind != 3 else frame
+  guard kind == 6 else metadata
+  frame:
+  guard sequence == 1
+  found = 1
+  return
+  metadata:
+  guard kind != 5 else more
+  guard kind == 15
+  more:
+  found = 0
 
-private proc probe_sized_obu in input:bytes at:word end:word size:word kind:word ok = err =
-surface frame {
-  let n:word, room:word, span:word, body:word, tag:word;
-  n = input.len;
-  room = n -% at;
-  invoke av1_sized_obu_header(input[at,room], span, body, tag) ?;
-  end = at +% span;
-  size = body;
-  kind = tag;
-  return ok;
-}
-end
+private fn probe_sized_obu(input:bytes, at:word, edit end size kind:word)
+  let span body tag:word
+  room = input.len -% at
+  invoke av1_sized_obu_header(input[at,room], span, body, tag) ?
+  end = at +% span
+  size = body
+  kind = tag
 
-proc av1_obu_probe in input:bytes ok = err =
-surface frame {
-  let n:word, pos:word, next:word, size:word, kind:word, sequence:word, found:word;
-  pos = 0;
-  next = 0;
-  size = 0;
-  kind = 0;
-  found = 0;
-  invoke probe_sized_obu(input, 0, pos, size, kind) ?;
-  guard kind == 2;
-  guard size == 0;
-  sequence = 0;
-  n = input.len;
-loop:
-  guard pos < n;
-  invoke probe_sized_obu(input, pos, next, size, kind) ?;
-  pos = next;
-  guard 0 < size;
-  invoke probe_kind(kind, sequence, found) ?;
-  guard found == 1 -> matched, loop;
-matched:
-  return ok;
-}
-end
+fn av1_obu_probe(input:bytes)
+  pos = 0
+  next = 0
+  size = 0
+  kind = 0
+  found = 0
+  invoke probe_sized_obu(input, 0, pos, size, kind) ?
+  guard kind == 2
+  guard size == 0
+  sequence = 0
+  n = input.len
+  loop:
+  guard pos < n
+  probe_sized_obu(input, pos, edit next, edit size, edit kind)?
+  pos = next
+  guard 0 < size
+  probe_kind(kind, edit sequence, edit found)?
+  guard found == 1 else loop
 
 # Annex B has an outer, strictly terminated 32-bit length in addition to the
 # optional payload size inside the OBU.
-private proc annex_length in input:bytes at:word value:word next:word ok = err =
-surface frame {
-  let last:word, octet:word, length:word, after:word;
-  invoke av1_obu_payload_size(input, at, length, after) ?;
-  guard length <= 0xffffffff;
-  last = after -% 1;
-  octet = input[last];
-  guard octet < 0x80;
-  value = length;
-  next = after;
-  return ok;
-}
-end
+private fn annex_length(input:bytes, at:word, edit value next:word)
+  let length after:word
+  length, after = av1_obu_payload_size(input, at)?
+  guard length <= 0xffffffff
+  last = after -% 1
+  octet = input[last]
+  guard octet < 0x80
+  value = length
+  next = after
 
-private proc annex_unit in input:bytes kind:word size:word ok = err =
-surface frame {
-  let total:word, start:word, body:word, tag:word, temporal:word, spatial:word;
-  invoke av1_obu_header(input, total, start, body, tag, temporal, spatial) ?;
-  kind = tag;
-  size = body;
-  return ok;
-}
-end
+private fn annex_unit(input:bytes, edit kind size:word)
+  let total start body tag temporal spatial:word
+  total, start, body, tag, temporal, spatial = av1_obu_header(input)?
+  kind = tag
+  size = body
 
-proc av1_annexb_probe in input:bytes ok = err =
-surface frame {
-  let temporal:word, frame:word, unit:word, pos:word, next:word, count:word, kind:word, size:word, sequence:word, found:word;
-  temporal = 0;
-  frame = 0;
-  unit = 0;
-  pos = 0;
-  next = 0;
-  found = 0;
-  invoke annex_length(input, 0, temporal, pos) ?;
-  invoke annex_length(input, pos, frame, next) ?;
-  count = next -% pos;
-  count = count +% frame;
-  guard count <= temporal;
-  pos = next;
-  invoke annex_length(input, pos, unit, next) ?;
-  count = next -% pos;
-  count = count +% unit;
-  guard count < frame;
-  frame = frame -% count;
-  kind = 0;
-  size = 0;
-  invoke annex_unit(input[next,unit], kind, size) ?;
-  guard kind == 2;
-  guard size == 0;
-  pos = next +% unit;
-  sequence = 0;
-loop:
-  invoke annex_length(input, pos, unit, next) ?;
-  count = next -% pos;
-  count = count +% unit;
-  guard count <= frame;
-  invoke annex_unit(input[next,unit], kind, size) ?;
-  invoke probe_kind(kind, sequence, found) ?;
-  if found != 1 {
-    pos = next +% unit;
+fn av1_annexb_probe(input:bytes)
+  temporal = 0
+  frame = 0
+  unit = 0
+  pos = 0
+  next = 0
+  found = 0
+  invoke annex_length(input, 0, temporal, pos) ?
+  annex_length(input, pos, edit frame, edit next)?
+  count = next -% pos +% frame
+  guard count <= temporal
+  pos = next
+  annex_length(input, pos, edit unit, edit next)?
+  count = next -% pos +% unit
+  guard count < frame
+  frame -%= count
+  kind = 0
+  size = 0
+  invoke annex_unit(input[next,unit], kind, size) ?
+  guard kind == 2
+  guard size == 0
+  pos = next +% unit
+  sequence = 0
+  loop:
+  annex_length(input, pos, edit unit, edit next)?
+  count = next -% pos +% unit
+  guard count <= frame
+  invoke annex_unit(input[next,unit], kind, size) ?
+  probe_kind(kind, edit sequence, edit found)?
+  if found != 1
+    pos = next +% unit
     # The upstream scanner subtracts the unit length plus its -1 continuation result.
-    frame = frame -% unit;
-    frame = frame +% 1;
-    goto loop;
-  }
-  return ok;
-}
-end
+    frame = frame -% unit +% 1
+    goto loop
