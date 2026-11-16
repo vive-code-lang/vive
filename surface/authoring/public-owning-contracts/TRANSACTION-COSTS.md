@@ -48,3 +48,38 @@ and no interchangeability claim between source snapshots and revision-bound
 edit context. Initial setup/reads, teaching, reasoning, omitted failures and
 transport remain missing. Existing Core ordinary-edit parity is open; no fair
 Core comparison, minimum2x or whole-agent success claim follows.
+
+## Retained edit screen
+
+Counter `3c71bba41` reads the normalized report and 58-byte body from
+[the retained edit gate](../../../docs/research/results/owning-return-edits-linux-20261116.json),
+whose execution revision is `9055fec62`. These are counts of supplied retained
+text, not a fresh language run or the original host-path tokenization.
+
+| Recorded CLI phase | Commands | cl100k_base tokens | o200k_base tokens |
+| --- | ---: | ---: | ---: |
+| API | 4 | 812 | 828 |
+| Edit inspection | 2 | 1,565 | 1,578 |
+| Refused stale applies | 2 | 346 | 346 |
+| Successful apply | 1 | 314 | 314 |
+| Known public proxy subtotal | 9 | 3,037 | 3,066 |
+
+The retained body contributes 17 tokens on each of three applies, including both
+refusals. Request-argv proxies contribute 916/907 tokens; captured reply text
+contributes 2,070/2,108. The separate 28-command harness proxy is 45,173/45,181,
+including emitted C. It is not added to the public subtotal as supposed agent
+wire, nor treated as free. The real agent visibility and framing were not captured.
+
+Normal and optimized Python produce identical totals. Omitting explicit body
+evidence leaves three attachments unknown and reduces the *known* subtotal by
+51 tokens. The first control failed because the original counter followed a
+recorded path into a surviving temporary file. The correction reads only explicit
+`--body` evidence; argv text has no filesystem authority. First and corrected
+receipts remain separate.
+
+Inspection accounts for about half of this selected public proxy. That does not
+establish a formatter bottleneck: this qualification deliberately repeats API and
+freshness checks, and actual task setup, conversation and Core editor parity are
+unobserved. Preserve existing formats and defaults. Next capture a bounded real
+authoring transaction with its setup, request/reply framing, failures and repairs,
+and qualify a comparable Core edit path before claiming a whole-task ratio.

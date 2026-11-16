@@ -99,7 +99,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "cc01a95494090f8f486f7afa1ce218a5266f1760",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Qualify ordinary owning-helper body edits, then complete provider-bound reuse/edit cost comparisons.",
+  "next_milestone": "Capture bounded real authoring transaction framing/setup and qualify comparable Core editing before whole-task cost claims.",
   "milestones": [
     {
       "id": "S0",
@@ -601,7 +601,7 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "S-MODULE-0143ac standalone6c68 full2813 pass; physicalframe/view merge7d47 build0,9055 affected59/mode+framefixture+pairedconformance pass; normalhelper edit37expected/8native pass.",
+    "status": "Owning-return/edit checkpoint70ff is published; clean peer intake546ccd includes production frame lift and D216/C228. Offline transaction counter3c71 passes normal/optimized/missing-body controls; actual agent/Core cost gate remains open.",
     "current_Core": {
       "source_revision": "7d47d780e",
       "reviewed_boundary": "7d47d780e",
@@ -674,10 +674,10 @@
       "full_run": "Latest full2820 at20998 includes correction; earlier2796 predates it."
     },
     "next": {
-      "task": "Qualify ordinary owning-helper body edits, then complete provider-bound reuse/edit cost comparisons.",
-      "status": "Implementation/integration/edit gates pass; raw evidence groups268\u2013270 verified. Next prepare bounded request/reply cost accounting with missing-wire/Core parity limits explicit.",
-      "design": "surface/tests/modules/public-owning-returns/CONTRACT.md",
-      "constraints": "Preserve exact nominal authority, selected-owner cleanup, explicit refinements/settlement and equally factored Core controls. Minimum2x remains open."
+      "task": "Capture bounded real authoring transaction framing/setup and qualify comparable Core editing before whole-task cost claims.",
+      "status": "Normalized CLI proxy counter implemented; raw cost screen retention pending. No new context format or syntax default selected.",
+      "design": "surface/authoring/public-owning-contracts/TRANSACTION-COSTS.md",
+      "constraints": "Preserve exact custody/refinements, duplicated requests and failures, all unknown costs, original peer evidence and fair Core comparison. Minimum2x remains open."
     },
     "retention": {
       "verified": [
@@ -707,8 +707,8 @@
         "fable-resumed-review-20261116",
         "private-owning-modules-linux-20261116"
       ],
-      "pending": null,
-      "catalog_groups": 270,
+      "pending": "owning-edit-cost-proxy-20261116",
+      "catalog_groups": 271,
       "public_owning_contracts": "docs/research/results/public-owning-contracts-linux-20261116.json",
       "factored_writer": "docs/research/results/factored-writer-linux-20261116.json",
       "package_owning_reuse": "docs/research/results/package-owning-reuse-linux-20261116.json",
@@ -963,6 +963,29 @@
       "stale_refusals": 2,
       "actual_exit": 0,
       "scope": "Intentional Tiny(gate)->Tiny(0) body policy change, exact API and selected cleanup; no guard parity or full task gain."
+    },
+    "transaction_proxy": {
+      "counter_revision": "3c71bba41",
+      "input_execution_revision": "9055fec62",
+      "path_view": "retained-normalized",
+      "public_commands": 9,
+      "harness_commands": 28,
+      "known_public_proxy_tokens": {
+        "cl100k_base": 3037,
+        "o200k_base": 3066
+      },
+      "normal_optimized_totals_equal": true,
+      "missing_attachments_unknown": 3,
+      "first_control_exit": 1,
+      "corrected_controls_exit": 0,
+      "scope": "Selected CLI receipt proxy, not actual agent wire or fair Core/whole-agent ratio."
+    },
+    "peer_physical_frame_lift": {
+      "revision": "546ccd658",
+      "procedures": 4311,
+      "o200k_token_increase_percent": 12.3,
+      "evidence": "benchmarks/results/2026-11-16-production-frame-lift/README.md",
+      "local_fresh_native_run": false
     }
   },
   "history": {

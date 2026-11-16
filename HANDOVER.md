@@ -9,6 +9,28 @@ Private machine configuration and credentials never enter Git or release assets.
 
 All 4,311 physical procedure bodies in the stdlib, DefraDB and FFmpeg inventory are authored in Surface. The files retain their physical declarations and import paths. Comparisons cover all 682 physical files, 36 benchmark worker exports, the 12 previously sensitive callers, and 117 runtime workloads on M5 Max and Xeon Platinum 8573C. The source still costs more tokens than its Core baseline. [Measurements and qualification scope](benchmarks/results/2026-11-16-production-frame-lift/README.md)
 
+## Latest continuation
+
+The owning-return checkpoint `70ff3912e` is published and its Discord notice
+`1572010290353016944` is verified. Clean fast-forward `546ccd658` adds Jeff's
+production physical-frame lift and paired draft216/contract228. Its reported
+12.3% physical-source token increase remains distinct from compact Surface goals.
+The runtime receipts below stay at their original revisions.
+
+Counter `3c71bba41` now accounts for retained normalized CLI transaction proxies:
+3,037/3,066 known public tokens over nine commands, with 28 harness commands
+separate. Each of three applies charges the full retained body. Normal/optimized
+results agree, and missing explicit body evidence remains unknown. The first
+control exposed an implicit historical-file fallback; the fix never opens argv
+paths. Both attempts are retained separately. See the
+[cost findings](surface/authoring/public-owning-contracts/TRANSACTION-COSTS.md).
+
+Next capture actual task framing/setup and compare a qualified Core edit path;
+no whole-agent ratio or format default follows from this selected proxy. Root
+owns publication; the retention helper prepares the cost evidence group while
+preserving all existing catalog entries. No local compiler/native rebuild was
+run for this read-only counter after the peer lift. No qualification hold.
+
 ## Delivered and integrated
 
 S-MODULE-014 at `3acda360b` admits a direct returned checked stored owning outcome

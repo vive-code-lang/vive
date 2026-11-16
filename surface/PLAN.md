@@ -135,6 +135,23 @@ provider, queries, teaching, failures and repairs. Use the observed remaining
 cost to select bounded expression/propagation or compact-context experiments;
 no new grammar or automatic settlement default is selected by a source ratio.
 
+### Observed tooling costs and physical-frame intake
+
+The [retained transaction proxy](authoring/public-owning-contracts/TRANSACTION-COSTS.md)
+now counts all nine public CLI transactions and 28 separate harness commands.
+Known public subtotals are 3,037/3,066 tokens, including three full body charges
+and both stale refusals. Missing attachments remain unknown; they are never
+recovered by following old argv paths. These are normalized receipt proxies,
+not actual conversation costs or a fair Core comparison. Capture complete task
+framing and qualify Core editor parity before selecting a new context format.
+
+Jeff's [production frame lift](../benchmarks/results/2026-11-16-production-frame-lift/README.md)
+is integrated at `546ccd658`: 4,311 physical bodies use Surface, with separately
+qualified native parity. Complete physical files use 12.3% more o200k tokens.
+Keep physical-frame coverage distinct from the compact value-oriented language;
+this is a negative compactness control and no minimum 2× or whole-agent gain.
+Keep the paired draft216/contract228 and its original evidence pins intact.
+
 ## Current concurrency and traversal work
 
 The bounded one-child plus foreground connector under [#432](https://github.com/vive-code-lang/vive/issues/432)

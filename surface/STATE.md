@@ -54,6 +54,26 @@ equal. Minimum 2× complete-task gain remains open. The completed Fable review
 has no pending quota retry. Broader resources/concurrency, native refinement and
 database parity remain open. Preserve SSH alongside all resource profiles.
 
+## Current followup — bounded tooling cost accounting
+
+Clean upstream intake `546ccd658` preserves the checkpoint and adds physical
+frame assignment/guard lowering plus the production lift. Its peer evidence
+covers all 4,311 physical bodies and reports a 12.3% token increase. See the
+[production result](../benchmarks/results/2026-11-16-production-frame-lift/README.md).
+Paired draft216/contract228 is retained. Local `9055fec62` runtime receipts are
+not attributed to this later source; no additional local compiler build was run.
+
+The offline [transaction counter](authoring/public-owning-contracts/TRANSACTION-COSTS.md)
+at `3c71bba41` reports known public CLI proxies of 3,037/3,066 tokens for nine
+transactions. It charges each retained body on all three applies and keeps
+28 harness commands separate. Normal/optimized totals match; missing evidence
+leaves three attachments unknown. The first host-dependent body-path control
+failure and correction are preserved. No format or syntax default changed.
+
+Next capture actual task framing/setup and retain failures/repairs, while
+qualifying comparable Core editing. These selected normalized receipts do not
+establish complete agent costs or the minimum 2× gate.
+
 ## Frontend qualification
 
 Build `surfaceCompiler` with the toolchain in `core/lean-toolchain`. Standalone modules, package definitions and Surface bodies in Core frames use the shared Lean expression parser, elaborator and procedure lowerer. The [build guide](BUILDING.md#choose-the-entry-point) identifies which entry supplies each signature. The documented `sum_to(20)` example returned 210 in Core Reference and as a compiled executable on M5.
