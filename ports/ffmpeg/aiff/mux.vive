@@ -1,170 +1,140 @@
 import container.vive
 import metadata.vive
 
-private proc aiff_copy in dst:mutbytes at:word src:bytes ok = err =
-surface frame {
-  let i:word, n:word, pos:word, b:word;
-  n = src.len;
-  i = 0;
-  while i != n {
-    b = src[i];
-    pos = at +% i;
-    dst[pos] = b;
-    i = i +% 1;
-  }
-  return ok;
-}
-end
+private fn aiff_copy(dst:mutbytes, at:word, src:bytes)
+  n = src.len
+  i = 0
+  while i != n
+    b = src[i]
+    pos = at +% i
+    dst[pos] = b
+    i +%= 1
 
-proc aiff_metadata in dst:mutbytes which:word src:bytes written?:word ok = written err =
-surface frame {
-  let n:word, tag:word, stored:word, cap:word, size:word, at:word;
-  n = src.len;
-  guard n <= 0xfffffffe;
-  invoke aiff_metadata_fields(which, n, tag, stored) ?;
-  size = stored +% 8;
-  cap = dst.len;
-  guard size <= cap;
-  dst.u32be[0] = tag;
-  dst.u32be[4] = stored;
-  at = 8;
-  invoke aiff_copy(dst, at, src) ?;
-  if stored != n {
-    at = at +% n;
-    dst[at] = 0;
-  }
-  written = size;
-  return ok;
-}
-end
+fn aiff_metadata(edit dst:mutbytes, which:word, src:bytes) -> written:word
+  let tag stored:word
+  n = src.len
+  guard n <= 0xfffffffe
+  tag, stored = aiff_metadata_fields(which, n)?
+  size = stored +% 8
+  cap = dst.len
+  guard size <= cap
+  dst.u32be[0] = tag
+  dst.u32be[4] = stored
+  at = 8
+  aiff_copy(dst, at, src)?
+  if stored != n
+    at +%= n
+    dst[at] = 0
+  written = size
 
 # Known sizes produce seekable file bytes. Unknown sizes reproduce FFmpeg's
 # zero FORM/COMM/SSND placeholders on a nonseekable output.
-proc aiff_header in dst:mutbytes tags:bytes codec:word channels:word rate:word preferred:word source_layout:word payload:word known:word written?:word ok = written err =
-surface frame {
-  let bits:word, align:word, tag:word, frames:word, rem:word, size:word, form:word, sound:word, chan_chunk:word, n:word, header:word, cap:word, pos:word, field:word, version:word, layout:word, mask:word, exp:word, mant:word, pad:word;
-  invoke aiff_pcm(codec, channels, bits, align, tag) ?;
-  guard preferred == 0 -> valid_tag, same_tag;
-same_tag:
-  guard preferred == tag -> valid_tag, alternate;
-alternate:
-  guard codec <= 4;
-  guard preferred == 0x74776f73 -> preserve, int24;
-int24:
-  if preferred == 0x696e3234 {
-    guard codec == 3;
-    goto preserve;
-  }
-  guard preferred == 0x696e3332;
-  guard codec == 4;
-preserve:
-  tag = preferred;
-valid_tag:
-  guard 1 <= rate;
-  guard rate <= 0x7fffffff;
-  guard known <= 1;
-  guard payload <= 0xfffffff7;
-  divmod(frames, rem, payload, align) ?;
-  guard rem == 0;
-  n = tags.len;
-  guard n <= 0xffffffb0;
-  rem = n & 1;
-  guard rem == 0;
-  header = n +% 54;
-  if tag == 0x4e4f4e45 {
-    version = 0x41494646;
-    goto channel;
-  }
-  version = 0x41494643;
-  header = header +% 18;
-channel:
-  chan_chunk = 0;
-  guard channels <= 2 -> lengths, layout_order;
-layout_order:
+fn aiff_header(edit dst:mutbytes, tags:bytes, codec channels rate preferred source_layout payload known:word) -> written:word
+  let bits align field:word
+  bits, align, tag = aiff_pcm(codec, channels)?
+  guard preferred != 0 else valid_tag
+  guard preferred != tag else valid_tag
+  guard codec <= 4
+  guard preferred != 0x74776f73 else preserve
+  if preferred == 0x696e3234
+    guard codec == 3
+    goto preserve
+  guard preferred == 0x696e3332
+  guard codec == 4
+  preserve:
+  tag = preferred
+  valid_tag:
+  guard 1 <= rate
+  guard rate <= 0x7fffffff
+  guard known <= 1
+  guard payload <= 0xfffffff7
+  divmod(frames, rem, payload, align) ?
+  guard rem == 0
+  n = tags.len
+  guard n <= 0xffffffb0
+  rem = n & 1
+  guard rem == 0
+  header = n +% 54
+  if tag == 0x4e4f4e45
+    version = 0x41494646
+    goto channel
+  version = 0x41494643
+  header +%= 18
+  channel:
+  chan_chunk = 0
+  guard channels > 2 else lengths
   # The registered reader reports Apple's MPEG 7.1_C as a custom order.
   # FFmpeg writes CHAN only when the input has native channel order.
-  guard source_layout == 8 -> lengths, multichannel;
-multichannel:
-  chan_chunk = 1;
-  header = header +% 20;
-lengths:
-  cap = dst.len;
-  guard header <= cap;
-  pad = payload & 1;
-  form = header +% payload;
-  form = form +% pad;
-  form = form -% 8;
-  guard form <= 0xffffffff;
-  sound = payload +% 8;
-  if known != 1 {
-    form = 0;
-    frames = 0;
-    sound = 0;
-  }
-  bytes.write(dst, AiffForm.id, 0x464f524d) ?;
-  bytes.write(dst, AiffForm.size, form) ?;
-  bytes.write(dst, AiffForm.kind, version) ?;
-  pos = 12;
-  if version != 0x41494646 {
-    dst.u32be[12] = 0x46564552;
-    dst.u32be[16] = 4;
-    dst.u32be[20] = 0xa2805140;
-    pos = 24;
-  }
-  if chan_chunk != 0 {
-    layout = channels -% 3;
-    mask = layout;
-    invoke aiff_layout_tag(layout) ?;
-    invoke aiff_layout_mask(mask) ?;
-    dst.u32be[pos] = 0x4348414e;
-    pos = pos +% 4;
-    dst.u32be[pos] = 12;
-    pos = pos +% 4;
-    dst.u32be[pos] = layout;
-    pos = pos +% 4;
-    dst.u32be[pos] = mask;
-    pos = pos +% 4;
-    dst.u32be[pos] = 0;
-    pos = pos +% 4;
-  }
-  invoke aiff_copy(dst, pos, tags) ?;
-  pos = pos +% n;
-  dst.u32be[pos] = 0x434f4d4d;
-  size = 18;
-  if version != 0x41494646 {
-    size = 24;
-  }
-  pos = pos +% 4;
-  dst.u32be[pos] = size;
-  pos = pos +% 4;
-  dst.u16be[pos] = channels;
-  pos = pos +% 2;
-  dst.u32be[pos] = frames;
-  pos = pos +% 4;
-  dst.u16be[pos] = bits;
-  pos = pos +% 2;
-  exp = 16446;
-  mant = rate;
-  while !(0x8000000000000000 <= mant) {
-    shl(mant, mant, 1);
-    exp = exp -% 1;
-  }
-  dst.u16be[pos] = exp;
-  pos = pos +% 2;
-  dst.u64be[pos] = mant;
-  pos = pos +% 8;
-  if version != 0x41494646 {
-    dst.u32be[pos] = tag;
-    pos = pos +% 4;
-    dst.u16be[pos] = 0;
-    pos = pos +% 2;
-  }
-  dst.u32be[pos] = 0x53534e44;
-  pos = pos +% 4;
-  dst.u32be[pos] = sound;
-  pos = pos +% 4;
-  dst.u64be[pos] = 0;
-  written = header;
-  return ok;
-}
-end
+  guard source_layout != 8 else lengths
+  chan_chunk = 1
+  header +%= 20
+  lengths:
+  cap = dst.len
+  guard header <= cap
+  pad = payload & 1
+  form = header +% payload +% pad -% 8
+  guard form <= 0xffffffff
+  sound = payload +% 8
+  if known != 1
+    form = 0
+    frames = 0
+    sound = 0
+  bytes.write(dst, AiffForm.id, 0x464f524d) ?
+  bytes.write(dst, AiffForm.size, form) ?
+  bytes.write(dst, AiffForm.kind, version) ?
+  pos = 12
+  if version != 0x41494646
+    dst.u32be[12] = 0x46564552
+    dst.u32be[16] = 4
+    dst.u32be[20] = 0xa2805140
+    pos = 24
+  if chan_chunk != 0
+    layout = channels -% 3
+    mask = layout
+    invoke aiff_layout_tag(layout) ?
+    invoke aiff_layout_mask(mask) ?
+    dst.u32be[pos] = 0x4348414e
+    pos +%= 4
+    dst.u32be[pos] = 12
+    pos +%= 4
+    dst.u32be[pos] = layout
+    pos +%= 4
+    dst.u32be[pos] = mask
+    pos +%= 4
+    dst.u32be[pos] = 0
+    pos +%= 4
+  aiff_copy(dst, pos, tags)?
+  pos +%= n
+  dst.u32be[pos] = 0x434f4d4d
+  size = 18
+  if version != 0x41494646
+    size = 24
+  pos +%= 4
+  dst.u32be[pos] = size
+  pos +%= 4
+  dst.u16be[pos] = channels
+  pos +%= 2
+  dst.u32be[pos] = frames
+  pos +%= 4
+  dst.u16be[pos] = bits
+  pos +%= 2
+  exp = 16446
+  mant = rate
+  while 0x8000000000000000 > mant
+    mant <<%= 1
+    exp -%= 1
+  dst.u16be[pos] = exp
+  pos +%= 2
+  dst.u64be[pos] = mant
+  pos +%= 8
+  if version != 0x41494646
+    dst.u32be[pos] = tag
+    pos +%= 4
+    dst.u16be[pos] = 0
+    pos +%= 2
+  dst.u32be[pos] = 0x53534e44
+  pos +%= 4
+  dst.u32be[pos] = sound
+  pos +%= 4
+  dst.u64be[pos] = 0
+  written = header

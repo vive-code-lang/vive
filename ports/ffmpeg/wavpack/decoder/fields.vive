@@ -3,204 +3,150 @@
 # predictor reads the same 80-byte slots directly while consuming residuals.
 import ../math.vive
 
-proc wv_term_fields in data:bytes state:mutbytes terms?:word ok = terms err =
-surface frame {
-  let n:word, i:word, slot:word, at:word, packed:word, delta:word, term:word;
-  n = data.len;
-  guard n <= 16;
-  i = 0;
-  slot = n;
-  while i < n {
-    slot = slot -% 1;
-    at = slot *% 80;
-    packed = data.u8[i];
-    delta = packed >> 5;
-    term = packed & 31;
-    term = term -% 5;
-    term = term & 0xffffffff;
-    state.u32le[at] = delta;
-    at = at +% 4;
-    state.u32le[at] = term;
-    i = i +% 1;
-  }
-  terms = n;
-  return ok;
-}
-end
+fn wv_term_fields(data:bytes, state:mutbytes) -> terms:word
+  n = data.len
+  guard n <= 16
+  i = 0
+  slot = n
+  while i < n
+    slot -%= 1
+    at = slot *% 80
+    packed = data.u8[i]
+    delta = packed >> 5
+    term = (packed & 31) -% 5 & 0xffffffff
+    state.u32le[at] = delta
+    at +%= 4
+    state.u32le[at] = term
+    i +%= 1
+  terms = n
 
-private proc weight in data:bytes pos:word state:mutbytes dest:word ok = err =
-surface frame {
-  let value:word, adjust:word, sign:word;
-  value = data.u8[pos];
-  pos = pos +% 1;
-  sext(value, value, 8);
-  shl(value, value, 3);
-  sign = value >> 63;
-  if sign == 0 {
-    adjust = value +% 64;
-    adjust = adjust >> 7;
-    value = value +% adjust;
-  }
-  value = value & 0xffffffff;
-  state.u32le[dest] = value;
-  return ok;
-}
-end
+signature weight_signature(data:bytes, edit pos:word, state:mutbytes, dest:word)
+private fn weight: weight_signature
+  value = data.u8[pos]
+  pos +%= 1
+  sext(value, value, 8)
+  value <<%= 3
+  sign = value >> 63
+  if sign == 0
+    adjust = value +% 64 >> 7
+    value +%= adjust
+  value &= 0xffffffff
+  state.u32le[dest] = value
 
-proc wv_weight_fields in data:bytes state:mutbytes terms:word stereo:word ok = err =
-surface frame {
-  let size:word, count:word, i:word, slot:word, pos:word, at:word;
-  size = data.len;
-  shr(count, size, stereo);
-  guard count <= terms;
-  i = 0;
-  pos = 0;
-  slot = terms;
-  while i < count {
-    slot = slot -% 1;
-    at = slot *% 80;
-    at = at +% 8;
-    invoke weight(data, pos, state, at) ?;
-    if stereo != 0 {
-      at = at +% 4;
-      invoke weight(data, pos, state, at) ?;
-    }
-    i = i +% 1;
-  }
-  return ok;
-}
-end
+signature wv_signature(data:bytes, edit state:mutbytes, terms stereo:word)
+fn wv_weight_fields: wv_signature
+  size = data.len
+  count = size >>% stereo
+  guard count <= terms
+  i = 0
+  pos = 0
+  slot = terms
+  while i < count
+    slot -%= 1
+    at = slot *% 80 +% 8
+    weight(data, edit pos, state, at)?
+    if stereo != 0
+      at +%= 4
+      weight(data, edit pos, state, at)?
+    i +%= 1
 
-private proc sample in data:bytes pos:word state:mutbytes dest:word ok = err =
-surface frame {
-  let packed:word, value:word;
-  packed = data.u16le[pos];
-  pos = pos +% 2;
-  invoke wv_exp2(packed, value) ?;
-  state.u32le[dest] = value;
-  return ok;
-}
-end
+private fn sample: weight_signature
+  let value:word
+  packed = data.u16le[pos]
+  pos +%= 2
+  value = wv_exp2(packed)?
+  state.u32le[dest] = value
 
-proc wv_history_fields in data:bytes state:mutbytes terms:word stereo:word ok = err =
-surface frame {
-  let size:word, pos:word, slot:word, at:word, term:word, left:word, right:word, i:word, sign:word;
-  size = data.len;
-  slot = terms;
-  pos = 0;
-next:
-  guard slot == 0 -> done, payload;
-payload:
-  guard pos < size -> one, done;
-one:
-  slot = slot -% 1;
-  left = slot *% 80;
-  at = left +% 4;
-  term = state.u32le[at];
-  left = left +% 16;
-  right = left +% 32;
-  sign = term >> 31;
-  if sign == 0 {
-    guard 8 < term -> recent, ring_start;
-  recent:
-    invoke sample(data, pos, state, left) ?;
-    left = left +% 4;
-    invoke sample(data, pos, state, left) ?;
-    guard stereo == 0 -> next, recent_right;
-  recent_right:
-    invoke sample(data, pos, state, right) ?;
-    right = right +% 4;
-    invoke sample(data, pos, state, right) ?;
-    goto next;
-  }
-  invoke sample(data, pos, state, left) ?;
-  invoke sample(data, pos, state, right) ?;
-  goto next;
-ring_start:
-  i = 0;
-ring:
-  guard i < term -> ring_left, next;
-ring_left:
-  invoke sample(data, pos, state, left) ?;
-  left = left +% 4;
-  if stereo != 0 {
-    invoke sample(data, pos, state, right) ?;
-    right = right +% 4;
-  }
-  i = i +% 1;
-  goto ring;
-done:
-  return ok;
-}
-end
+fn wv_history_fields: wv_signature
+  size = data.len
+  slot = terms
+  pos = 0
+  next:
+  guard slot != 0 else done
+  guard pos < size else done
+  slot -%= 1
+  left = slot *% 80
+  at = left +% 4
+  term = state.u32le[at]
+  left +%= 16
+  right = left +% 32
+  sign = term >> 31
+  if sign == 0
+    guard 8 < term else ring_start
+    sample(data, edit pos, state, left)?
+    left +%= 4
+    sample(data, edit pos, state, left)?
+    guard stereo != 0 else next
+    sample(data, edit pos, state, right)?
+    right +%= 4
+    sample(data, edit pos, state, right)?
+    goto next
+  sample(data, edit pos, state, left)?
+  sample(data, edit pos, state, right)?
+  goto next
+  ring_start:
+  i = 0
+  ring:
+  guard i < term else next
+  sample(data, edit pos, state, left)?
+  left +%= 4
+  if stereo != 0
+    sample(data, edit pos, state, right)?
+    right +%= 4
+  i +%= 1
+  goto ring
+  done:
 
 # Residual decoding consumes two 28-byte channel records and three shared
 # words. Their medians, slow levels and rates arrive in two on-wire records.
-proc wv_median_fields in data:bytes state:mutbytes stereo:word ok = err =
-surface frame {
-  let channels:word, size:word, needed:word, ch:word, pos:word, at:word, i:word;
-  channels = stereo +% 1;
-  needed = channels *% 6;
-  size = data.len;
-  guard size == needed;
-  ch = 0;
-  pos = 0;
-  while ch < channels {
-    at = ch *% 28;
-    i = 0;
-  median:
-    invoke sample(data, pos, state, at) ?;
-    at = at +% 4;
-    i = i +% 1;
-    guard i < 3 -> median, advance;
-  advance:
-    ch = ch +% 1;
-  }
-  return ok;
-}
-end
+fn wv_median_fields(data:bytes, edit state:mutbytes, stereo:word)
+  channels = stereo +% 1
+  needed = channels *% 6
+  size = data.len
+  guard size == needed
+  ch = 0
+  pos = 0
+  while ch < channels
+    at = ch *% 28
+    i = 0
+    median:
+    sample(data, edit pos, state, at)?
+    at +%= 4
+    i +%= 1
+    guard i >= 3 else median
+    ch +%= 1
 
-proc wv_hybrid_fields in data:bytes state:mutbytes stereo:word bitrate:word ok = err =
-surface frame {
-  let channels:word, ch:word, pos:word, size:word, at:word, code:word;
-  size = data.len;
-  channels = stereo +% 1;
-  pos = 0;
-  ch = 0;
-  guard bitrate == 0 -> rates, levels;
-levels:
-  at = ch *% 28;
-  at = at +% 12;
-  invoke sample(data, pos, state, at) ?;
-  ch = ch +% 1;
-  guard ch < channels -> levels, rates;
-rates:
-  ch = 0;
-rate:
-  at = ch *% 28;
-  at = at +% 20;
-  code = data.u16le[pos];
-  pos = pos +% 2;
-  shl(code, code, 16);
-  state.u32le[at] = code;
-  ch = ch +% 1;
-  guard ch < channels -> rate, deltas;
-deltas:
-  ch = 0;
-  guard pos < size -> delta, clear;
-delta:
-  at = ch *% 28;
-  at = at +% 24;
-  invoke sample(data, pos, state, at) ?;
-  ch = ch +% 1;
-  guard ch < channels -> delta, done;
-clear:
-  at = ch *% 28;
-  at = at +% 24;
-  state.u32le[at] = 0;
-  ch = ch +% 1;
-  guard ch < channels -> clear, done;
-done:
-  return ok;
-}
-end
+fn wv_hybrid_fields(data:bytes, edit state:mutbytes, stereo bitrate:word)
+  size = data.len
+  channels = stereo +% 1
+  pos = 0
+  ch = 0
+  guard bitrate != 0 else rates
+  levels:
+  at = ch *% 28 +% 12
+  sample(data, edit pos, state, at)?
+  ch +%= 1
+  guard ch >= channels else levels
+  rates:
+  ch = 0
+  rate:
+  at = ch *% 28 +% 20
+  code = data.u16le[pos]
+  pos +%= 2
+  code <<%= 16
+  state.u32le[at] = code
+  ch +%= 1
+  guard ch >= channels else rate
+  ch = 0
+  guard pos < size else clear
+  delta:
+  at = ch *% 28 +% 24
+  sample(data, edit pos, state, at)?
+  ch +%= 1
+  guard ch < channels -> delta, done
+  clear:
+  at = ch *% 28 +% 24
+  state.u32le[at] = 0
+  ch +%= 1
+  guard ch >= channels else clear
+  done:

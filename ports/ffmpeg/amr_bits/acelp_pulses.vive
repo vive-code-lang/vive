@@ -5,155 +5,112 @@
 import ../../../core/std/byte_io.vive
 
 # The other pulse flips the base sign when it precedes the base position.
-private proc acelp_write_pair in x:mutbytes y:mutbytes big:word base_at:word other_at:word base:word other:word negative:word ok = err =
-surface frame {
-  let base_y:word, other_y:word;
-  if negative == 0 {
-    base_y = 0x3f800000;
-    goto polarity;
-  }
-  base_y = 0xbf800000;
-polarity:
-  other_y = base_y;
-  if other < base {
-    other_y = other_y ^ 0x80000000;
-  }
-  invoke write_u32_order(x, other_at, big, other) ?;
-  invoke write_u32_order(y, other_at, big, other_y) ?;
-  invoke write_u32_order(x, base_at, big, base) ?;
-  invoke write_u32_order(y, base_at, big, base_y) ?;
-  return ok;
-}
-end
+private fn acelp_write_pair(edit x y:mutbytes, big base_at other_at base other negative:word)
+  if negative == 0
+    base_y = 0x3f800000
+    goto polarity
+  base_y = 0xbf800000
+  polarity:
+  other_y = base_y
+  if other < base
+    other_y ^= 0x80000000
+  write_u32_order(x, other_at, big, other)?
+  write_u32_order(y, other_at, big, other_y)?
+  write_u32_order(x, base_at, big, base)?
+  write_u32_order(y, base_at, big, base_y)?
 
-private proc acelp_track in indices:bytes gray:bytes x:mutbytes y:mutbytes big:word track:word field_mask:word sign_bit:word ok = err =
-surface frame {
-  let at:word, base_at:word, even:word, odd:word, e:word, o:word, negative:word;
-  shl(at, track, 2);
-  invoke read_u16_order(indices, at, big, even) ?;
-  at = at +% 2;
-  invoke read_u16_order(indices, at, big, odd) ?;
-  e = even & field_mask;
-  e = gray[e];
-  e = e +% track;
-  o = odd & field_mask;
-  o = gray[o];
-  o = o +% track;
-  negative = odd & sign_bit;
-  shl(at, track, 3);
-  base_at = at +% 4;
-  invoke acelp_write_pair(x, y, big, base_at, at, o, e, negative) ?;
-  return ok;
-}
-end
+private fn acelp_track(indices gray:bytes, edit x y:mutbytes, big track field_mask sign_bit:word)
+  let even odd:word
+  at = track <<% 2
+  invoke read_u16_order(indices, at, big, even) ?
+  at +%= 2
+  invoke read_u16_order(indices, at, big, odd) ?
+  e = even & field_mask
+  e = gray[e]
+  e +%= track
+  o = odd & field_mask
+  o = gray[o]
+  o +%= track
+  negative = odd & sign_bit
+  at = track <<% 3
+  base_at = at +% 4
+  acelp_write_pair(edit x, edit y, big, base_at, at, o, e, negative)?
 
 # Each input pair is two host-order 16-bit indices. The sign bit follows
 # the position field. Emit integer positions and the IEEE f32 signs in order.
-proc acelp_five_tracks in indices:bytes gray:bytes bits:word big:word x:mutbytes y:mutbytes ok = err =
-surface frame {
-  let track:word, field_mask:word, sign_bit:word;
-  sign_bit = 1;
-  shl(sign_bit, sign_bit, bits);
-  field_mask = sign_bit -% 1;
-  track = 0;
-next:
-  invoke acelp_track(indices, gray, x, y, big, track, field_mask, sign_bit) ?;
-  track = track +% 1;
-  guard track < 5 -> next, done;
-done:
-  return ok;
-}
-end
+fn acelp_five_tracks(indices gray:bytes, bits big:word, edit x y:mutbytes)
+  sign_bit = 1
+  sign_bit <<%= bits
+  field_mask = sign_bit -% 1
+  track = 0
+  next:
+  acelp_track(indices, gray, edit x, edit y, big, track, field_mask, sign_bit)?
+  track +%= 1
+  guard track >= 5 else next
 
 # The low bits select parity. The upper seven encode three base-five digits;
 # FFmpeg's reserved entries 125..127 contain zero digits.
-private proc amrnb_pulse_triplet in code:word low?:word middle?:word high?:word ok = low middle high err =
-surface frame {
-  let digits:word, rest:word, bit:word;
-  digits = code >> 3;
-  if !(digits < 125) {
-    digits = 0;
-  }
-  divmod(high, rest, digits, 25) ?;
-  divmod(middle, low, rest, 5) ?;
-  shl(low, low, 1);
-  bit = code & 1;
-  low = low +% bit;
-  shl(middle, middle, 1);
-  bit = code >> 1;
-  bit = bit & 1;
-  middle = middle +% bit;
-  shl(high, high, 1);
-  bit = code >> 2;
-  bit = bit & 1;
-  high = high +% bit;
-  return ok;
-}
-end
+private fn amrnb_pulse_triplet(code:word) -> low middle high:word
+  digits = code >> 3
+  if digits >= 125
+    digits = 0
+  divmod(high, rest, digits, 25) ?
+  divmod(middle, low, rest, 5) ?
+  low <<%= 1
+  bit = code & 1
+  low +%= bit
+  middle <<%= 1
+  bit = code >> 1 & 1
+  middle +%= bit
+  high <<%= 1
+  bit = code >> 2 & 1
+  high +%= bit
 
-private proc amrnb_last_pair in code:word low?:word high?:word ok = low high err =
-surface frame {
-  let bin:word, bit:word;
-  bin = code >> 2;
-  bin = bin *% 25;
-  bin = bin +% 12;
-  bin = bin >> 5;
-  divmod(high, low, bin, 5) ?;
-  bit = high & 1;
-  if bit != 0 {
-    low = 4 -% low;
-  }
-  shl(low, low, 1);
-  bit = code & 1;
-  low = low +% bit;
-  shl(high, high, 1);
-  bit = code >> 1;
-  bit = bit & 1;
-  high = high +% bit;
-  return ok;
-}
-end
+private fn amrnb_last_pair(code:word) -> low high:word
+  bin = (code >> 2) *% 25 +% 12 >> 5
+  divmod(high, low, bin, 5) ?
+  bit = high & 1
+  if bit != 0
+    low = 4 -% low
+  low <<%= 1
+  bit = code & 1
+  low +%= bit
+  high <<%= 1
+  bit = code >> 1 & 1
+  high +%= bit
 
-private proc amrnb_eight_track in indices:bytes x:mutbytes y:mutbytes big:word track:word base:word other:word ok = err =
-surface frame {
-  let at:word, other_at:word, negative:word;
-  shl(at, track, 1);
-  invoke read_u16_order(indices, at, big, negative) ?;
-  shl(base, base, 2);
-  base = base +% track;
-  shl(other, other, 2);
-  other = other +% track;
-  shl(at, track, 2);
-  other_at = at +% 16;
-  invoke acelp_write_pair(x, y, big, at, other_at, base, other, negative) ?;
-  return ok;
-}
-end
+private fn amrnb_eight_track(indices:bytes, edit x y:mutbytes, big track:word, edit base other:word)
+  let negative:word
+  at = track <<% 1
+  invoke read_u16_order(indices, at, big, negative) ?
+  base <<%= 2
+  base +%= track
+  other <<%= 2
+  other +%= track
+  at = track <<% 2
+  other_at = at +% 16
+  acelp_write_pair(edit x, edit y, big, at, other_at, base, other, negative)?
 
 # Two triplets and a final pair occupy different tracks in the 40-sample
 # subframe. The first four input words carry the base signs.
-proc amrnb_eight_pulses in indices:bytes big:word x:mutbytes y:mutbytes ok = err =
-surface frame {
-  let at:word, code:word, track:word, p0:word, p1:word, p2:word, p3:word, p4:word, p5:word, p6:word, p7:word;
-  at = 8;
-  invoke read_u16_order(indices, at, big, code) ?;
-  invoke amrnb_pulse_triplet(code, p0, p4, p1) ?;
-  drop(code);
-  at = at +% 2;
-  invoke read_u16_order(indices, at, big, code) ?;
-  invoke amrnb_pulse_triplet(code, p2, p6, p5) ?;
-  drop(code);
-  at = at +% 2;
-  invoke read_u16_order(indices, at, big, code) ?;
-  invoke amrnb_last_pair(code, p3, p7) ?;
-  track = 0;
-  invoke amrnb_eight_track(indices, x, y, big, track, p0, p4) ?;
-  track = 1;
-  invoke amrnb_eight_track(indices, x, y, big, track, p1, p5) ?;
-  track = 2;
-  invoke amrnb_eight_track(indices, x, y, big, track, p2, p6) ?;
-  track = 3;
-  invoke amrnb_eight_track(indices, x, y, big, track, p3, p7) ?;
-  return ok;
-}
-end
+fn amrnb_eight_pulses(indices:bytes, big:word, edit x y:mutbytes)
+  let code p0 p1 p2 p3 p4 p5 p6 p7:word
+  at = 8
+  invoke read_u16_order(indices, at, big, code) ?
+  p0, p4, p1 = amrnb_pulse_triplet(code)?
+  drop(code)
+  at +%= 2
+  invoke read_u16_order(indices, at, big, code) ?
+  p2, p6, p5 = amrnb_pulse_triplet(code)?
+  drop(code)
+  at +%= 2
+  invoke read_u16_order(indices, at, big, code) ?
+  p3, p7 = amrnb_last_pair(code)?
+  track = 0
+  amrnb_eight_track(indices, edit x, edit y, big, track, edit p0, edit p4)?
+  track = 1
+  amrnb_eight_track(indices, edit x, edit y, big, track, edit p1, edit p5)?
+  track = 2
+  amrnb_eight_track(indices, edit x, edit y, big, track, edit p2, edit p6)?
+  track = 3
+  amrnb_eight_track(indices, edit x, edit y, big, track, edit p3, edit p7)?

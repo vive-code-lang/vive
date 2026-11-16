@@ -1,98 +1,83 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # FFmpeg 8.1.1 MPEG Layer III requantization, libavcodec/mpegaudiodec_template.c.
 import ../requant.vive
-private proc mp3_f32 in magnitude:word word?:word ok = word err =
-surface frame {
-  let value:f32;
-  fp.of_word(value, magnitude);
-  fp.bits(word, value);
-  return ok;
-}
-end
+private fn mp3_f32(magnitude:word) -> word:word
+  let value:f32
+  fp.of_word(value, magnitude)
+  fp.bits(word, value)
 private map mp3_publish_float u32le u32le word_identity
 
 # Only escaped large quantized amplitudes cross a numeric conversion boundary.
 # Small amplitudes read the actual binary32 table bit pattern directly.
-proc mp3_requant_float in quant:bytes exponents:bytes small:bytes shifts:bytes mantissas:bytes work:mutbytes out:mutbytes pairs:word big:word written?:word ok = written err =
-surface frame {
-  let n:word, i:word, pairEnd:word, at:word, raw:word, sign:word, mag:word, ei:word, e:word, slot:word, val:word, dest:word, doneBytes:word, integer:word, polarity:word, negative:word;
-  guard pairs <= 288;
-  guard big <= 1;
-  n = quant.len;
-  guard 1152 <= n;
-  n = exponents.len;
-  guard 1152 <= n;
-  n = small.len;
-  guard 32768 <= n;
-  n = shifts.len;
-  guard 32828 <= n;
-  n = mantissas.len;
-  guard 131312 <= n;
-  n = work.len;
-  guard 2304 <= n;
-  n = out.len;
-  guard 2304 <= n;
-  shl(pairEnd, pairs, 1);
-  i = 0;
-sample:
-  shl(at, i, 1);
-  raw = quant.u16le[at];
-  if raw == 0 {
-    val = 0;
-    goto store;
-  }
-  sign = raw & 32768;
-  mag = 65536 -% raw;
-  select.eq(mag, sign, 0, raw, mag);
-  guard mag <= 8206;
-  shl(polarity, sign, 16);
-  ei = i & 0xfffffffffffffffe;
-  select.lt(ei, i, pairEnd, ei, i);
-  shl(ei, ei, 1);
-  if big == 0 {
-    e = exponents.u16le[ei];
-    goto magnitude;
-  }
-  e = exponents.u16be[ei];
-magnitude:
-  sext(e, e, 16);
-  if mag < 15 {
-    guard e < 512;
-    shl(slot, e, 4);
-    slot = slot +% mag;
-    shl(slot, slot, 2);
-    invoke mp3_fixed_u32(small, slot, big, val) ?;
-    val = val ^ polarity;
-    goto store;
-  }
-  invoke mp3_large_value(shifts, mantissas, mag, e, big, integer) ?;
-  if integer == 0 {
-    drop(integer);
-    val = 0;
-    goto store;
-  }
-  negative = integer & 0x80000000;
-  if negative != 0 {
-    integer = 0x100000000 -% integer;
-    polarity = polarity ^ 0x80000000;
-  }
-  invoke mp3_f32(integer, val) ?;
-  drop(integer);
-  val = val ^ polarity;
-store:
-  shl(dest, i, 2);
-  if big == 0 {
-    work.u32le[dest] = val;
-    goto advance;
-  }
-  work.u32be[dest] = val;
-advance:
-  drop(val);
-  i = i +% 1;
-  guard i < 576 -> sample, publish;
-publish:
-  invoke mp3_publish_float(work[0,2304], out[0,2304], doneBytes) ?;
-  written = 576;
-  return ok;
-}
-end
+fn mp3_requant_float(quant exponents small shifts mantissas:bytes, edit work out:mutbytes, pairs big:word) -> written:word
+  let doneBytes:word
+  guard pairs <= 288
+  guard big <= 1
+  n = quant.len
+  guard 1152 <= n
+  n = exponents.len
+  guard 1152 <= n
+  n = small.len
+  guard 32768 <= n
+  n = shifts.len
+  guard 32828 <= n
+  n = mantissas.len
+  guard 131312 <= n
+  n = work.len
+  guard 2304 <= n
+  n = out.len
+  guard 2304 <= n
+  pairEnd = pairs <<% 1
+  i = 0
+  sample:
+  at = i <<% 1
+  raw = quant.u16le[at]
+  if raw == 0
+    val = 0
+    goto store
+  sign = raw & 32768
+  mag = 65536 -% raw
+  select.eq(mag, sign, 0, raw, mag)
+  guard mag <= 8206
+  polarity = sign <<% 16
+  ei = i & 0xfffffffffffffffe
+  select.lt(ei, i, pairEnd, ei, i)
+  ei <<%= 1
+  if big == 0
+    e = exponents.u16le[ei]
+    goto magnitude
+  e = exponents.u16be[ei]
+  magnitude:
+  sext(e, e, 16)
+  if mag < 15
+    guard e < 512
+    slot = e <<% 4
+    slot +%= mag
+    slot <<%= 2
+    invoke mp3_fixed_u32(small, slot, big, val) ?
+    val ^= polarity
+    goto store
+  integer = mp3_large_value(shifts, mantissas, mag, e, big)?
+  if integer == 0
+    drop(integer)
+    val = 0
+    goto store
+  negative = integer & 0x80000000
+  if negative != 0
+    integer = 0x100000000 -% integer
+    polarity ^= 0x80000000
+  val = mp3_f32(integer)?
+  drop(integer)
+  val ^= polarity
+  store:
+  dest = i <<% 2
+  if big == 0
+    work.u32le[dest] = val
+    goto advance
+  work.u32be[dest] = val
+  advance:
+  drop(val)
+  i +%= 1
+  guard i >= 576 else sample
+  invoke mp3_publish_float(work[0,2304], out[0,2304], doneBytes) ?
+  written = 576

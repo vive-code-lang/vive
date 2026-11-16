@@ -6,60 +6,48 @@ private foreign trusted nounwind proc transform c ff_vive_wv_joint_transform in 
 
 # A joint search preserves the two input planes, storing the wrapped
 # left-right difference and right + floor(difference/2) in separate planes.
-proc wv_joint_samples in left:bytes right:bytes delta:mutbytes mid:mutbytes samples:word big:word ok = err =
-surface frame {
-  let size:word, length:word, at:word, l:word, r:word, difference:word, half:word, average:word;
-  guard samples <= 0x1fffffff;
-  shl(size, samples, 2);
-  length = left.len;
-  guard size <= length;
-  length = right.len;
-  guard size <= length;
-  length = delta.len;
-  guard size <= length;
-  length = mid.len;
-  guard size <= length;
-  at = 0;
-next:
-  guard at < size else done;
-  invoke read_u32_order(left, at, big, l) ?;
-  invoke read_u32_order(right, at, big, r) ?;
-  difference = l -% r;
-  difference = difference & 0xffffffff;
-  sar(half, difference, 1, 32);
-  average = r +% half;
-  average = average & 0xffffffff;
-  invoke write_u32_order(delta, at, big, difference) ?;
-  invoke write_u32_order(mid, at, big, average) ?;
-  drop(l);
-  drop(r);
-  at = at +% 4;
-  goto next;
-done:
-  return ok;
-}
-end
+fn wv_joint_samples(left right:bytes, edit delta mid:mutbytes, samples big:word)
+  let l r:word
+  guard samples <= 0x1fffffff
+  size = samples <<% 2
+  length = left.len
+  guard size <= length
+  length = right.len
+  guard size <= length
+  length = delta.len
+  guard size <= length
+  length = mid.len
+  guard size <= length
+  at = 0
+  next:
+  guard at < size else done
+  invoke read_u32_order(left, at, big, l) ?
+  invoke read_u32_order(right, at, big, r) ?
+  difference = l -% r & 0xffffffff
+  sar(half, difference, 1, 32)
+  average = r +% half & 0xffffffff
+  write_u32_order(delta, at, big, difference)?
+  write_u32_order(mid, at, big, average)?
+  drop(l)
+  drop(r)
+  at +%= 4
+  goto next
+  done:
 
-proc wv_prepare_joint in job:word left:word right:word samples:word invalid:word nomem:word code?:word ok = code err =
-surface frame {
-  let bytes:word, status:word;
-  guard samples <= 0x1fffffff else refused;
-  shl(bytes, samples, 2);
-  invoke wv_fit_work_plane(left, bytes, invalid, nomem, status) ?;
-  guard status == 0 else failure;
-  drop(status);
-  invoke wv_fit_work_plane(right, bytes, invalid, nomem, status) ?;
-  guard status == 0 else failure;
-  drop(status);
-  invoke transform(job, samples) -> ok, refused;
-ok:
-  code = 0;
-  return ok;
-failure:
-  code = status;
-  return ok;
-refused:
-  code = invalid;
-  return ok;
-}
-end
+fn wv_prepare_joint(job left right samples invalid nomem:word) -> code:word
+  let status:word
+  guard samples <= 0x1fffffff else refused
+  bytes = samples <<% 2
+  status = wv_fit_work_plane(left, bytes, invalid, nomem)?
+  guard status == 0 else failure
+  drop(status)
+  status = wv_fit_work_plane(right, bytes, invalid, nomem)?
+  guard status == 0 else failure
+  drop(status)
+  invoke transform(job, samples) -> ok, refused
+  ok:
+  return 0
+  failure:
+  return status
+  refused:
+  code = invalid

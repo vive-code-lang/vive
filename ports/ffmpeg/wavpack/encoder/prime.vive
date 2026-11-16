@@ -5,99 +5,76 @@ import ../../../../core/std/byte_io.vive
 # FFmpeg's optional priming estimate uses signed medians. On representable
 # updates the shared on-wire update agrees. At its signed boundary the C
 # division truncates toward zero before storing a wrapped 32-bit word.
-private proc wv_prime_update in state:mutbytes lane:word raw:word grow:word ok = err =
-surface frame {
-  let ignored:word, off:word, shift:word, divisor:word, change:word, sign:word, term:word;
-  if raw < 0x7fffff00 {
-    invoke wv_median_at(state, 0, lane, grow, ignored) ?;
-    return ok;
-  }
-  shift = 7 -% lane;
-  shl(divisor, 1, shift);
-  change = raw +% divisor;
-  if grow == 0 {
-    change = change -% 2;
-  }
-  change = change & 0xffffffff;
-  sign = change >> 31;
-  if sign != 0 {
-    change = 0 -% change;
-    change = change & 0xffffffff;
-  }
-  shr(change, change, shift);
-  if sign != 0 {
-    change = 0 -% change;
-  }
-  if grow == 0 {
-    shl(term, change, 1);
-    raw = raw -% term;
-    goto write;
-  }
-  term = change *% 5;
-  raw = raw +% term;
-write:
-  shl(off, lane, 2);
-  state.u32le[off] = raw;
-  return ok;
-}
-end
+private fn wv_prime_update(edit state:mutbytes, lane:word, edit raw:word, grow:word)
+  let ignored:word
+  if raw < 0x7fffff00
+    ignored = wv_median_at(state, 0, lane, grow)?
+    return
+  shift = 7 -% lane
+  divisor = 1 <<% shift
+  change = raw +% divisor
+  if grow == 0
+    change -%= 2
+  change &= 0xffffffff
+  sign = change >> 31
+  if sign != 0
+    change = 0 -% change & 0xffffffff
+  change >>%= shift
+  if sign != 0
+    change = 0 -% change
+  if grow == 0
+    term = change <<% 1
+    raw -%= term
+    goto write
+  term = change *% 5
+  raw +%= term
+  write:
+  off = lane <<% 2
+  state.u32le[off] = raw
 
 # The encoder primes the same three medians that the lossless word reader
 # and writer update later. Its predictor examines the last sample first.
-proc wv_prime_words in src:bytes state:mutbytes samples:word reverse:word big:word ok = err =
-surface frame {
-  let input:word, needed:word, n:word, step:word, at:word, i:word, raw:word, value:word, begin:word, lane:word, off:word, current:word, width:word, remain:word, grow:word;
-  guard samples <= 0x1fffffff;
-  shl(needed, samples, 2);
-  input = src.len;
-  guard needed <= input;
-  n = state.len;
-  guard 12 <= n;
-  guard samples == 0 -> done, direction;
-direction:
-  if reverse == 0 {
-    at = 0;
-    step = 4;
-    goto count;
-  }
-  at = needed -% 4;
-  step = 0xfffffffffffffffc;
-count:
-  i = 0;
-sample:
-  invoke read_u32_order(src, at, big, raw) ?;
-  value = raw;
-  drop(raw);
-  n = value >> 31;
-  if n != 0 {
-    value = 0 -% value;
-    value = value & 0xffffffff;
-  }
-  begin = 0;
-  lane = 0;
-median:
-  shl(off, lane, 2);
-  current = state.u32le[off];
-  sar(width, current, 4, 32);
-  width = width +% 1;
-  width = width & 0xffffffff;
-  remain = value -% begin;
-  remain = remain & 0xffffffff;
-  select.lt(grow, remain, width, 0, 1);
-  invoke wv_prime_update(state, lane, current, grow) ?;
-  guard grow == 0 -> advance, higher;
-higher:
-  guard lane == 2 -> advance, last;
-last:
-  begin = begin +% width;
-  begin = begin & 0xffffffff;
-  lane = lane +% 1;
-  goto median;
-advance:
-  i = i +% 1;
-  at = at +% step;
-  guard i < samples -> sample, done;
-done:
-  return ok;
-}
-end
+fn wv_prime_words(src:bytes, edit state:mutbytes, samples reverse big:word)
+  let raw:word
+  guard samples <= 0x1fffffff
+  needed = samples <<% 2
+  input = src.len
+  guard needed <= input
+  n = state.len
+  guard 12 <= n
+  guard samples != 0 else done
+  if reverse == 0
+    at = 0
+    step = 4
+    goto count
+  at = needed -% 4
+  step = 0xfffffffffffffffc
+  count:
+  i = 0
+  sample:
+  invoke read_u32_order(src, at, big, raw) ?
+  value = raw
+  drop(raw)
+  n = value >> 31
+  if n != 0
+    value = 0 -% value & 0xffffffff
+  begin = 0
+  lane = 0
+  median:
+  off = lane <<% 2
+  current = state.u32le[off]
+  sar(width, current, 4, 32)
+  width = width +% 1 & 0xffffffff
+  remain = value -% begin & 0xffffffff
+  select.lt(grow, remain, width, 0, 1)
+  wv_prime_update(edit state, lane, edit current, grow)?
+  guard grow != 0 else advance
+  guard lane != 2 else advance
+  begin = begin +% width & 0xffffffff
+  lane +%= 1
+  goto median
+  advance:
+  i +%= 1
+  at +%= step
+  guard i >= samples else sample
+  done:

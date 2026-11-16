@@ -18,162 +18,115 @@ end
 # Count the PCM from an entire WAVE data chunk without touching its packets.
 # Both the declared block and the data length must be whole channel groups.
 # A nonempty final remainder is then large enough to hold its own predictors.
-proc ima_wav_pcm_bytes in size:word block:word channels:word out?:word ok = out err =
-surface frame {
-  let header:word, frame:word, mask:word, invalid:word, rest:word, blocks:word;
-  let covered:word, first:word, packed:word, room:word;
-  guard 1 <= channels else refused;
-  guard channels <= 2 else refused;
-  shl(header, channels, 2);
-  shl(frame, channels, 1);
-  guard header <= block else refused;
-  mask = header -% 1;
-  invalid = block & mask;
-  guard invalid == 0 else refused;
-  invalid = size & mask;
-  guard invalid == 0 else refused;
-  divmod(blocks, rest, size, block) else refused;
-  if rest != 0 {
-    blocks = blocks +% 1;
-  }
-  covered = blocks *% header;
-  packed = size -% covered;
-  first = blocks *% frame;
-  room = 0xffffffffffffffff -% first;
-  room = room >> 2;
-  guard packed <= room else refused;
-  shl(packed, packed, 2);
-  out = packed +% first;
-  return ok;
-refused:
-  return err;
-}
-end
+fn ima_wav_pcm_bytes(size block channels:word) -> out:word
+  guard 1 <= channels
+  guard channels <= 2
+  header = channels <<% 2
+  frame = channels <<% 1
+  guard header <= block
+  mask = header -% 1
+  invalid = block & mask
+  guard invalid == 0
+  invalid = size & mask
+  guard invalid == 0
+  divmod(blocks, rest, size, block) ?
+  if rest != 0
+    blocks +%= 1
+  packed = size -% blocks *% header
+  first = blocks *% frame
+  room = 0xffffffffffffffff -% first >> 2
+  guard packed <= room
+  packed <<%= 2
+  return packed +% first
 
 # Bias the signed predictor by 32768 so clipping to [-32768,32767] becomes
 # unsigned clipping to [0,65535]. The three shifts round independently.
-private proc ima_nibble in predictor:word index:word code:word ok = err =
-surface frame {
-  let step:word, delta:word, part:word, flag:word, magnitude:word, sign:word;
-  step = index;
-  invoke ima_step(step) else refused;
-  delta = step >> 3;
-  flag = code & 1;
-  part = step >> 2;
-  part = part *% flag;
-  delta = delta +% part;
-  flag = code >> 1;
-  flag = flag & 1;
-  part = step >> 1;
-  part = part *% flag;
-  delta = delta +% part;
-  flag = code >> 2;
-  flag = flag & 1;
-  part = step *% flag;
-  delta = delta +% part;
-  sign = code & 8;
-  if sign == 0 {
-    predictor = predictor +% delta;
-    guard predictor <= 65535 -> adjust, high;
-  high:
-    predictor = 65535;
-    goto adjust;
-  }
-  if delta <= predictor {
-    predictor = predictor -% delta;
-    goto adjust;
-  }
-  predictor = 0;
-adjust:
-  magnitude = code & 7;
-  if magnitude <= 3 {
-    guard index == 0 -> done, decrement;
-  decrement:
-    index = index -% 1;
-    goto done;
-  }
-  part = magnitude -% 3;
-  shl(part, part, 1);
-  index = index +% part;
-  guard index <= 88 -> done, max_step;
-max_step:
-  index = 88;
-done:
-  return ok;
-refused:
-  return err;
-}
-end
+private fn ima_nibble(edit predictor index:word, code:word)
+  step = index
+  invoke ima_step(step) ?
+  delta = step >> 3
+  flag = code & 1
+  part = (step >> 2) *% flag
+  delta +%= part
+  flag = code >> 1 & 1
+  part = (step >> 1) *% flag
+  delta +%= part
+  flag = code >> 2 & 1
+  part = step *% flag
+  delta +%= part
+  sign = code & 8
+  if sign == 0
+    predictor +%= delta
+    guard predictor > 65535 else adjust
+    predictor = 65535
+    goto adjust
+  if delta <= predictor
+    predictor -%= delta
+    goto adjust
+  predictor = 0
+  adjust:
+  magnitude = code & 7
+  if magnitude <= 3
+    guard index != 0 else done
+    index -%= 1
+    goto done
+  part = magnitude -% 3
+  part <<%= 1
+  index +%= part
+  guard index > 88 else done
+  index = 88
+  done:
 
-private proc ima_channel in src:bytes dst:mutbytes channel:word channels:word n:word offset:word stride:word ok = err =
-surface frame {
-  let header:word, index_at:word, predictor:word, index:word, pcm:word, period:word;
-  let pos:word, group_end:word, skip:word, write_at:word, octet:word, code:word;
-  shl(header, channel, 2);
-  invoke read_le16(src, header, predictor) else refused;
-  index_at = header +% 2;
-  bytes.load(index, src, index_at) else refused;
-  write_at = offset;
-  invoke write_le16(dst, write_at, predictor) else refused;
-  predictor = predictor ^ 0x8000;
-  shl(period, channels, 2);
-  skip = period -% 4;
-  pos = period +% header;
-  write_at = write_at +% stride;
-  while pos < n {
-    group_end = pos +% 4;
-  byte:
-    bytes.load(octet, src, pos) else refused;
-    code = octet & 15;
-    invoke ima_nibble(predictor, index, code) else refused;
-    pcm = predictor ^ 0x8000;
-    invoke write_le16(dst, write_at, pcm) else refused;
-    write_at = write_at +% stride;
-    code = octet >> 4;
-    invoke ima_nibble(predictor, index, code) else refused;
-    pcm = predictor ^ 0x8000;
-    invoke write_le16(dst, write_at, pcm) else refused;
-    write_at = write_at +% stride;
-    pos = pos +% 1;
-    guard pos < group_end -> byte, next_group;
-  next_group:
-    pos = pos +% skip;
-  }
-  return ok;
-refused:
-  return err;
-}
-end
+private fn ima_channel(src:bytes, edit dst:mutbytes, channel channels n offset stride:word)
+  let predictor:word
+  header = channel <<% 2
+  invoke read_le16(src, header, predictor) ?
+  index_at = header +% 2
+  bytes.load(index, src, index_at) ?
+  write_at = offset
+  invoke write_le16(dst, write_at, predictor) ?
+  predictor ^= 0x8000
+  period = channels <<% 2
+  skip = period -% 4
+  pos = period +% header
+  write_at +%= stride
+  while pos < n
+    group_end = pos +% 4
+    byte:
+    bytes.load(octet, src, pos) ?
+    code = octet & 15
+    invoke ima_nibble(predictor, index, code) ?
+    pcm = predictor ^ 0x8000
+    invoke write_le16(dst, write_at, pcm) ?
+    write_at +%= stride
+    code = octet >> 4
+    invoke ima_nibble(predictor, index, code) ?
+    pcm = predictor ^ 0x8000
+    invoke write_le16(dst, write_at, pcm) ?
+    write_at +%= stride
+    pos +%= 1
+    guard pos >= group_end else byte
+    pos +%= skip
 
 # Input starts with one predictor/index/reserved header per channel, followed
 # by four-byte groups for each channel. Check every index, including the other
 # plane's, before publishing a PCM sample.
-private proc ima_block_layout in src:bytes channels:word size?:word data?:word ok = size data err =
-surface frame {
-  let n:word, header:word, packed:word, mask:word, unused:word, at:word, index:word;
-  guard 1 <= channels else refused;
-  guard channels <= 2 else refused;
-  shl(header, channels, 2);
-  n = src.len;
-  guard header <= n else refused;
-  packed = n -% header;
-  mask = header -% 1;
-  unused = packed & mask;
-  guard unused == 0 else refused;
-  at = 2;
-headers:
-  bytes.load(index, src, at) else refused;
-  guard index <= 88 else refused;
-  at = at +% 4;
-  guard at < header -> headers, done;
-done:
-  size = n;
-  data = packed;
-  return ok;
-refused:
-  return err;
-}
-end
+private fn ima_block_layout(src:bytes, channels:word) -> size data:word
+  guard 1 <= channels
+  guard channels <= 2
+  header = channels <<% 2
+  n = src.len
+  guard header <= n
+  packed = n -% header
+  unused = packed & header -% 1
+  guard unused == 0
+  at = 2
+  headers:
+  bytes.load(index, src, at) ?
+  guard index <= 88
+  at +%= 4
+  guard at >= header else headers
+  return n, packed
 
 # Each predictor takes two PCM bytes; each packed byte produces another four.
 private proc ima_required in cap:word first:word packed:word required?:word ok = required err =
@@ -185,44 +138,31 @@ end
 
 # Decode one complete four-bit IMA WAVE block into interleaved little-endian
 # PCM. A header-only packet contains one PCM frame.
-proc decode_ima_wav_block in src:bytes dst:mutbytes channels:word out?:word ok = out err =
-surface frame {
-  let n:word, packed:word, capacity:word, frame:word, required:word, c:word, at:word;
-  invoke ima_block_layout(src, channels, n, packed) else refused;
-  capacity = dst.len;
-  shl(frame, channels, 1);
-  invoke ima_required(capacity, frame, packed, required) else refused;
-  c = 0;
-channel:
-  shl(at, c, 1);
-  invoke ima_channel(src, dst, c, channels, n, at, frame) else refused;
-  c = c +% 1;
-  guard c < channels -> channel, done;
-done:
-  out = required;
-  return ok;
-refused:
-  return err;
-}
-end
+fn decode_ima_wav_block(src:bytes, edit dst:mutbytes, channels:word) -> out:word
+  let n packed required:word
+  invoke ima_block_layout(src, channels, n, packed) ?
+  capacity = dst.len
+  frame = channels <<% 1
+  invoke ima_required(capacity, frame, packed, required) ?
+  c = 0
+  channel:
+  at = c <<% 1
+  invoke ima_channel(src, dst, c, channels, n, at, frame) ?
+  c +%= 1
+  guard c >= channels else channel
+  return required
 
 # FFmpeg allocates independent S16P planes. Decode exactly the requested
 # plane, without writing a temporary interleaved block or touching its peer.
-proc decode_ima_wav_plane in src:bytes dst:mutbytes channels:word channel:word out?:word ok = out err =
-surface frame {
-  let n:word, packed:word, capacity:word, shift:word, own:word, first:word, required:word, at:word;
-  guard channel < channels else refused;
-  invoke ima_block_layout(src, channels, n, packed) else refused;
-  shift = channels -% 1;
-  shr(own, packed, shift);
-  capacity = dst.len;
-  first = 2;
-  invoke ima_required(capacity, first, own, required) else refused;
-  at = 0;
-  invoke ima_channel(src, dst, channel, channels, n, at, first) else refused;
-  out = required;
-  return ok;
-refused:
-  return err;
-}
-end
+fn decode_ima_wav_plane(src:bytes, edit dst:mutbytes, channels channel:word) -> out:word
+  let n packed required:word
+  guard channel < channels
+  invoke ima_block_layout(src, channels, n, packed) ?
+  shift = channels -% 1
+  own = packed >>% shift
+  capacity = dst.len
+  first = 2
+  invoke ima_required(capacity, first, own, required) ?
+  at = 0
+  invoke ima_channel(src, dst, channel, channels, n, at, first) ?
+  return required

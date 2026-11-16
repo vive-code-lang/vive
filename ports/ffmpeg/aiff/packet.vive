@@ -3,32 +3,16 @@
 
 # Compressed block codecs request one block. PCM rounds down to a block
 # boundary. The final physical packet may contain part of a sample.
-proc aiff_packet_request in left:word align:word single:word size?:word ok = size err =
-surface frame {
-  let blocks:word, rem:word, target:word;
-  guard 0 < left;
-  guard 0 < align;
-  if single != 0 {
-    target = align;
-    goto limit;
-  }
-  divmod(blocks, rem, 4096, align) ?;
-  guard 0 < blocks;
-  target = blocks *% align;
-limit:
-  select.lt(size, left, target, left, target);
-  return ok;
-}
-end
+fn aiff_packet_request(left align single:word) -> size:word
+  guard left > 0 && align > 0
+  target = align
+  if single == 0
+    blocks = 4096 / align
+    guard blocks > 0
+    target = blocks *% align
+  return min(left, target)
 
 # FFmpeg clears the corrupt flag from the requested size, including a short
 # AVIO read. Duration counts only complete blocks actually returned.
-proc aiff_packet_finish in request:word received:word align:word block_duration:word whole?:word duration?:word ok = whole duration err =
-surface frame {
-  let blocks:word, rem:word;
-  divmod(blocks, rem, received, align) ?;
-  duration = blocks *% block_duration;
-  select.lt(whole, request, align, 0, 1);
-  return ok;
-}
-end
+fn aiff_packet_finish(request received align block_duration:word) -> whole duration:word
+  return request >= align, (received / align) *% block_duration

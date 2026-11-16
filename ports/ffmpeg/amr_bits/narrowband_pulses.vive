@@ -18,96 +18,76 @@ end
 
 # Each pulse lies in a 40-sample subframe. The result carries its count in
 # three bits, four positive-sign bits, then four six-bit pulse positions.
-proc amrnb_sparse_low in mode:word subframe:word index:word signs:word packed?:word ok = packed err =
-surface frame {
-  let a:word, b:word, c:word, d:word, track:word, tmp:word, count:word;
-  if !(mode <= 1) {
-    guard mode == 2 -> two_pulses, more;
-  more:
-    guard mode == 3 -> three_pulses, four_pulses;
-  }
-  track = index >> 3;
-  track = track & 8;
-  shl(tmp, subframe, 1);
-  track = track +% tmp;
-  tmp = track;
-  invoke amrnb_track(tmp) ?;
-  invoke amrnb_track_pulse(index, tmp, a) ?;
-  track = track +% 1;
-  invoke amrnb_track(track) ?;
-  tmp = index >> 3;
-  invoke amrnb_track_pulse(tmp, track, b) ?;
-  goto pair;
-two_pulses:
-  track = index & 1;
-  shl(track, track, 1);
-  track = track +% 1;
-  tmp = index >> 1;
-  invoke amrnb_track_pulse(tmp, track, a) ?;
-  track = index >> 4;
-  track = track & 3;
-  if track == 3 {
-    track = 4;
-  }
-  tmp = index >> 6;
-  invoke amrnb_track_pulse(tmp, track, b) ?;
-  guard a == b -> coincident, pair;
-coincident:
-  count = 1;
-  goto two_done;
-pair:
-  count = 2;
-two_done:
-  c = 0;
-  d = 0;
-  goto pack;
-three_pulses:
-  track = 0;
-  invoke amrnb_track_pulse(index, track, a) ?;
-  track = index >> 2;
-  track = track & 2;
-  track = track +% 1;
-  tmp = index >> 4;
-  invoke amrnb_track_pulse(tmp, track, b) ?;
-  track = index >> 6;
-  track = track & 2;
-  track = track +% 2;
-  tmp = index >> 8;
-  invoke amrnb_track_pulse(tmp, track, c) ?;
-  d = 0;
-  count = 3;
-  goto pack;
-four_pulses:
-  a = index & 7;
-  invoke amrnb_gray(a) ?;
-  b = index >> 3;
-  b = b & 7;
-  invoke amrnb_gray(b) ?;
-  b = b +% 1;
-  c = index >> 6;
-  c = c & 7;
-  invoke amrnb_gray(c) ?;
-  c = c +% 2;
-  d = index >> 10;
-  d = d & 7;
-  invoke amrnb_gray(d) ?;
-  track = index >> 9;
-  track = track & 1;
-  d = d +% track;
-  d = d +% 3;
-  count = 4;
-pack:
-  shl(packed, d, 6);
-  packed = packed | c;
-  shl(packed, packed, 6);
-  packed = packed | b;
-  shl(packed, packed, 6);
-  packed = packed | a;
-  shl(packed, packed, 4);
-  signs = signs & 15;
-  packed = packed | signs;
-  shl(packed, packed, 3);
-  packed = packed | count;
-  return ok;
-}
-end
+fn amrnb_sparse_low(mode subframe index:word, edit signs:word) -> packed:word
+  if mode > 1
+    guard mode != 2 else two_pulses
+    guard mode == 3 -> three_pulses, four_pulses
+  track = index >> 3 & 8
+  tmp = subframe <<% 1
+  track +%= tmp
+  tmp = track
+  invoke amrnb_track(tmp) ?
+  invoke amrnb_track_pulse(index, tmp, a) ?
+  track +%= 1
+  invoke amrnb_track(track) ?
+  tmp = index >> 3
+  invoke amrnb_track_pulse(tmp, track, b) ?
+  goto pair
+  two_pulses:
+  track = index & 1
+  track <<%= 1
+  track +%= 1
+  tmp = index >> 1
+  invoke amrnb_track_pulse(tmp, track, a) ?
+  track = index >> 4 & 3
+  if track == 3
+    track = 4
+  tmp = index >> 6
+  invoke amrnb_track_pulse(tmp, track, b) ?
+  guard a == b else pair
+  count = 1
+  goto two_done
+  pair:
+  count = 2
+  two_done:
+  c = 0
+  d = 0
+  goto pack
+  three_pulses:
+  track = 0
+  invoke amrnb_track_pulse(index, track, a) ?
+  track = (index >> 2 & 2) +% 1
+  tmp = index >> 4
+  invoke amrnb_track_pulse(tmp, track, b) ?
+  track = (index >> 6 & 2) +% 2
+  tmp = index >> 8
+  invoke amrnb_track_pulse(tmp, track, c) ?
+  d = 0
+  count = 3
+  goto pack
+  four_pulses:
+  a = index & 7
+  invoke amrnb_gray(a) ?
+  b = index >> 3 & 7
+  invoke amrnb_gray(b) ?
+  b +%= 1
+  c = index >> 6 & 7
+  invoke amrnb_gray(c) ?
+  c +%= 2
+  d = index >> 10 & 7
+  invoke amrnb_gray(d) ?
+  track = index >> 9 & 1
+  d = d +% track +% 3
+  count = 4
+  pack:
+  packed = d <<% 6
+  packed |= c
+  packed <<%= 6
+  packed |= b
+  packed <<%= 6
+  packed |= a
+  packed <<%= 4
+  signs &= 15
+  packed |= signs
+  packed <<%= 3
+  packed |= count

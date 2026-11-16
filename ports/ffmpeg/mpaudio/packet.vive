@@ -3,89 +3,63 @@ import frame.vive
 # Inspect a bounded prefix at a known physical packet boundary. kind=0 asks
 # for more prefix bytes, 1 is audio, 2 is ID3v2, 3 is terminal ID3v1, and 4 is ID3v2 with a footer.
 # extent counts bytes from the current boundary, including the header.
-proc mpa_prefix in src:bytes info:mutbytes kind?:word extent?:word ok = kind extent err =
-surface frame {
-  let n:word, marker:word, code:word, major:word, minor:word, flags:word, valid:word, raw:word, mask:word, size:word, part:word, pos:word, frame:word;
-  n = src.len;
-  if n < 3 {
-    kind = 0;
-    extent = 3;
-    return ok;
-  }
-  marker = src.u24be[0];
-  if marker != 0x494433 {
-    if marker == 0x544147 {
-      kind = 3;
-      extent = 128;
-      return ok;
-    }
-    if n < 4 {
-      kind = 0;
-      extent = 4;
-      return ok;
-    }
+fn mpa_prefix(src:bytes, edit info:mutbytes) -> kind extent:word
+  let frame:word
+  n = src.len
+  if n < 3
+    return 0, 3
+  marker = src.u24be[0]
+  if marker != 0x494433
+    if marker == 0x544147
+      return 3, 128
+    if n < 4
+      return 0, 4
     # A free-format header has no physical packet size. Do not guess a boundary
     # from sync-looking payload bytes; FFmpeg's ordinary MP3 decoder refuses it.
-    code = src[2];
-    code = code & 240;
-    guard 0 < code;
-    invoke mpa_header(src, info, frame) ?;
-    kind = 1;
-    extent = frame;
-    return ok;
-  }
-  if n < 10 {
-    kind = 0;
-    extent = 10;
-    return ok;
-  }
-  major = src[3];
-  guard 2 <= major;
-  guard major <= 4;
-  minor = src[4];
-  guard minor < 255;
-  flags = src[5];
-  select.eq(valid, major, 2, 0xc0, 0xe0);
-  select.eq(valid, major, 4, 0xf0, valid);
-  mask = flags & valid;
-  guard mask == flags;
-  raw = src.u32be[6];
-  mask = raw & 0x80808080;
-  guard mask == 0;
-  size = 0;
-  pos = 6;
-synchsafe:
-  part = src[pos];
-  shl(size, size, 7);
-  size = size +% part;
-  pos = pos +% 1;
-  guard pos < 10 -> synchsafe, tag_size;
-tag_size:
-  size = size +% 10;
-  flags = flags & 16;
-  select.eq(part, flags, 0, 0, 10);
-  size = size +% part;
-  select.eq(kind, flags, 0, 2, 4);
-  extent = size;
-  return ok;
-}
-end
+    code = src[2]
+    code &= 240
+    guard 0 < code
+    frame = mpa_header(src, info)?
+    return 1, frame
+  if n < 10
+    return 0, 10
+  major = src[3]
+  guard 2 <= major
+  guard major <= 4
+  minor = src[4]
+  guard minor < 255
+  flags = src[5]
+  select.eq(valid, major, 2, 0xc0, 0xe0)
+  select.eq(valid, major, 4, 0xf0, valid)
+  mask = flags & valid
+  guard mask == flags
+  mask = (src.u32be[6]) & 0x80808080
+  guard mask == 0
+  size = 0
+  pos = 6
+  synchsafe:
+  part = src[pos]
+  size <<%= 7
+  size +%= part
+  pos +%= 1
+  guard pos >= 10 else synchsafe
+  size +%= 10
+  flags &= 16
+  select.eq(part, flags, 0, 0, 10)
+  size +%= part
+  select.eq(kind, flags, 0, 2, 4)
+  extent = size
 
 # Compare a v2.4 footer to the first tag header (marker is reversed).
-proc mpa_footer in head:bytes foot:bytes length?:word ok = length err =
-surface frame {
-  let marker:word, version:word, fields:word, a:word, b:word;
-  marker = foot.u24be[0];
-  guard marker == 0x334449;
-  version = foot[3];
-  guard version == 4;
-  fields = head.u24be[3];
-  a = foot.u24be[3];
-  guard fields == a;
-  a = head.u32be[6];
-  b = foot.u32be[6];
-  guard a == b;
-  length = 10;
-  return ok;
-}
-end
+fn mpa_footer(head foot:bytes) -> length:word
+  marker = foot.u24be[0]
+  guard marker == 0x334449
+  version = foot[3]
+  guard version == 4
+  fields = head.u24be[3]
+  a = foot.u24be[3]
+  guard fields == a
+  a = head.u32be[6]
+  b = foot.u32be[6]
+  guard a == b
+  length = 10

@@ -3,153 +3,119 @@ import ../../../../core/std/byte_io.vive
 
 # The four masks describe all input values. The WVX checksum observes left,
 # then right at each position, before either plane is normalized.
-private proc wv_integer_sample in sample:word wide:word mag:word any:word every:word unlike:word crc:word ok = err =
-surface frame {
-  let sign:word, value:word, bit:word, low:word, high:word;
-  sar(sign, sample, 31, 32);
-  value = sample ^ sign;
-  value = value & 0xffffffff;
-  mag = mag | value;
-  any = any | sample;
-  every = every & sample;
-  bit = sample & 1;
-  bit = 0 -% bit;
-  value = sample ^ bit;
-  value = value & 0xffffffff;
-  unlike = unlike | value;
-  if wide != 0 {
-    low = sample & 65535;
-    high = sample >> 16;
-    crc = crc *% 9;
-    low = low *% 3;
-    crc = crc +% low;
-    crc = crc +% high;
-    crc = crc & 0xffffffff;
-  }
-  return ok;
-}
-end
+private fn wv_integer_sample(sample wide:word, edit mag any every unlike crc:word)
+  sar(sign, sample, 31, 32)
+  value = (sample ^ sign) & 0xffffffff
+  mag |= value
+  any |= sample
+  every &= sample
+  bit = sample & 1
+  bit = 0 -% bit
+  value = (sample ^ bit) & 0xffffffff
+  unlike |= value
+  if wide != 0
+    low = sample & 65535
+    high = sample >> 16
+    crc *%= 9
+    low *%= 3
+    crc = crc +% low +% high & 0xffffffff
 
-proc wv_shift_plane in plane:mutbytes size:word shift:word big:word ok = err =
-surface frame {
-  let at:word, value:word;
-  at = 0;
-next:
-  guard at < size else done;
-  invoke read_u32_order(plane, at, big, value) ?;
-  sar(value, value, shift, 32);
-  value = value & 0xffffffff;
-  invoke write_u32_order(plane, at, big, value) ?;
-  drop(value);
-  at = at +% 4;
-  goto next;
-done:
-  return ok;
-}
-end
+fn wv_shift_plane(edit plane:mutbytes, size shift big:word)
+  at = 0
+  next:
+  guard at < size else done
+  invoke read_u32_order(plane, at, big, value) ?
+  sar(value, value, shift, 32)
+  value &= 0xffffffff
+  write_u32_order(plane, at, big, value)?
+  drop(value)
+  at +%= 4
+  goto next
+  done:
 
 # Field bytes, low first, are extra bits, common zeroes, common ones and
 # duplicated low bits. Early narrow blocks keep their previous magnitude.
-proc wv_scan_integer in left:mutbytes right:mutbytes samples:word flags:word wide:word big:word previous_crc:word header?:word checksum?:word fields?:word ok = header checksum fields err =
-surface frame {
-  let size:word, n:word, at:word, mono:word, mag:word, any:word, every:word, unlike:word, crc:word, sample:word, test:word, bit:word, width:word, shift:word, packed:word, sent:word, result:word;
-  guard samples <= 0x1fffffff;
-  shl(size, samples, 2);
-  n = left.len;
-  guard size <= n;
-  mono = flags & 0x40000004;
-  if mono == 0 {
-    n = right.len;
-    guard size <= n;
-  }
-  crc = previous_crc;
-  if wide != 0 {
-    crc = 0xffffffff;
-  }
-  at = 0;
-  mag = 0;
-  any = 0;
-  every = 0xffffffff;
-  unlike = 0;
-  result = flags;
-  packed = 0;
-scan:
-  guard at < size else magnitude;
-  invoke read_u32_order(left, at, big, sample) ?;
-  invoke wv_integer_sample(sample, wide, mag, any, every, unlike, crc) ?;
-  drop(sample);
-  if mono == 0 {
-    invoke read_u32_order(right, at, big, sample) ?;
-    invoke wv_integer_sample(sample, wide, mag, any, every, unlike, crc) ?;
-    drop(sample);
-  }
-  guard wide == 0 -> narrow, next;
-narrow:
-  test = any & 1;
-  guard test == 0 -> next, any_one;
-any_one:
-  test = every & 1;
-  guard test == 0 -> mixed_low, next;
-mixed_low:
-  test = unlike & 2;
-  guard test == 0 -> next, done;
-next:
-  at = at +% 4;
-  goto scan;
-magnitude:
-  result = flags & 0xff83ffff;
-  if mag == 0 {
-    guard wide == 0 -> done, clear_extended;
-  clear_extended:
-    result = result & 0xfffffeff;
-    goto done;
-  }
-  clz(width, mag);
-  width = 64 -% width;
-  shift = 0;
-  bit = any & 1;
-  if bit == 0 {
-    ctz(shift, any);
-    shl(packed, shift, 8);
-    goto reduce;
-  }
-  bit = every & 1;
-  if bit != 0 {
-    test = every ^ 0xffffffff;
-    ctz(shift, test);
-    shl(packed, shift, 16);
-    goto reduce;
-  }
-  bit = unlike & 2;
-  guard bit == 0 -> repeated, reduce;
-repeated:
-  ctz(shift, unlike);
-  shift = shift -% 1;
-  shl(packed, shift, 24);
-reduce:
-  width = width -% shift;
-  guard wide == 0 -> set_width, extra;
-extra:
-  guard width <= 23 -> set_width, send;
-send:
-  sent = width -% 23;
-  packed = packed | sent;
-  shift = shift +% sent;
-  width = 23;
-set_width:
-  shl(width, width, 18);
-  result = result | width;
-  guard shift == 0 -> done, transform;
-transform:
-  result = result | 256;
-  invoke wv_shift_plane(left, size, shift, big) ?;
-  guard mono == 0 -> shift_right, done;
-shift_right:
-  invoke wv_shift_plane(right, size, shift, big) ?;
-done:
-  header = result;
-  checksum = crc;
-  fields = packed;
-  return ok;
-}
-end
+fn wv_scan_integer(edit left right:mutbytes, samples flags wide big previous_crc:word) -> header checksum fields:word
+  let sample:word
+  guard samples <= 0x1fffffff
+  size = samples <<% 2
+  n = left.len
+  guard size <= n
+  mono = flags & 0x40000004
+  if mono == 0
+    n = right.len
+    guard size <= n
+  crc = previous_crc
+  if wide != 0
+    crc = 0xffffffff
+  at = 0
+  mag = 0
+  any = 0
+  every = 0xffffffff
+  unlike = 0
+  result = flags
+  packed = 0
+  scan:
+  guard at < size else magnitude
+  invoke read_u32_order(left, at, big, sample) ?
+  wv_integer_sample(sample, wide, edit mag, edit any, edit every, edit unlike, edit crc)?
+  drop(sample)
+  if mono == 0
+    invoke read_u32_order(right, at, big, sample) ?
+    wv_integer_sample(sample, wide, edit mag, edit any, edit every, edit unlike, edit crc)?
+    drop(sample)
+  guard wide == 0 else next
+  test = any & 1
+  guard test != 0 else next
+  test = every & 1
+  guard test == 0 else next
+  test = unlike & 2
+  guard test == 0 else done
+  next:
+  at +%= 4
+  goto scan
+  magnitude:
+  result = flags & 0xff83ffff
+  if mag == 0
+    guard wide != 0 else done
+    result &= 0xfffffeff
+    goto done
+  clz(width, mag)
+  width = 64 -% width
+  shift = 0
+  bit = any & 1
+  if bit == 0
+    ctz(shift, any)
+    packed = shift <<% 8
+    goto reduce
+  bit = every & 1
+  if bit != 0
+    test = every ^ 0xffffffff
+    ctz(shift, test)
+    packed = shift <<% 16
+    goto reduce
+  bit = unlike & 2
+  guard bit == 0 else reduce
+  ctz(shift, unlike)
+  shift -%= 1
+  packed = shift <<% 24
+  reduce:
+  width -%= shift
+  guard wide != 0 else set_width
+  guard width > 23 else set_width
+  sent = width -% 23
+  packed |= sent
+  shift +%= sent
+  width = 23
+  set_width:
+  width <<%= 18
+  result |= width
+  guard shift != 0 else done
+  result |= 256
+  wv_shift_plane(edit left, size, shift, big)?
+  guard mono == 0 else done
+  wv_shift_plane(edit right, size, shift, big)?
+  done:
+  header = result
+  checksum = crc
+  fields = packed

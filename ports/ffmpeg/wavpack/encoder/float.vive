@@ -4,309 +4,229 @@ import ../../../../core/std/bit_packer.vive
 
 # The WavPack representation carries a signed integer approximation in the
 # ordinary stream. This decomposition is shared with the WVX correction writer.
-private proc wv_float_value in mant:word exp:word maximum:word value?:word shift?:word ok = value shift err =
-surface frame {
-  let n:word, count:word;
-  if exp == 255 {
-    n = 0x1000000;
-    count = 0;
-    goto result;
-  }
-  if exp != 0 {
-    guard exp <= maximum;
-    count = maximum -% exp;
-    n = mant | 0x800000;
-    goto reduce;
-  }
-  if maximum == 0 {
-    count = 0;
-    goto fraction;
-  }
-  count = maximum -% 1;
-fraction:
-  n = mant;
-reduce:
-  if count < 25 {
-    shr(n, n, count);
-    goto result;
-  }
-  n = 0;
-result:
-  value = n;
-  shift = count;
-  return ok;
-}
-end
+private fn wv_float_value(mant exp maximum:word) -> value shift:word
+  if exp == 255
+    n = 0x1000000
+    count = 0
+    goto result
+  if exp != 0
+    guard exp <= maximum
+    count = maximum -% exp
+    n = mant | 0x800000
+    goto reduce
+  if maximum == 0
+    count = 0
+    goto fraction
+  count = maximum -% 1
+  fraction:
+  n = mant
+  reduce:
+  if count < 25
+    n >>%= count
+    goto result
+  n = 0
+  result:
+  value = n
+  shift = count
 
-private proc wv_float_peak in plane:bytes at:word big:word maximum:word crc:word ok = err =
-surface frame {
-  let bits:word, mant:word, exp:word, sign:word, term:word;
-  invoke read_u32_order(plane, at, big, bits) ?;
-  mant = bits & 0x7fffff;
-  exp = bits >> 23;
-  exp = exp & 255;
-  sign = bits >> 31;
-  crc = crc *% 27;
-  term = mant *% 9;
-  crc = crc +% term;
-  term = exp *% 3;
-  crc = crc +% term;
-  crc = crc +% sign;
-  crc = crc & 0xffffffff;
-  if exp != 255 {
-    select.lt(maximum, maximum, exp, exp, maximum);
-  }
-  return ok;
-}
-end
+private fn wv_float_peak(plane:bytes, at big:word, edit maximum crc:word)
+  let bits:word
+  invoke read_u32_order(plane, at, big, bits) ?
+  mant = bits & 0x7fffff
+  exp = bits >> 23 & 255
+  sign = bits >> 31
+  crc *%= 27
+  term = mant *% 9
+  crc +%= term
+  term = exp *% 3
+  crc = crc +% term +% sign & 0xffffffff
+  if exp != 255
+    select.lt(maximum, maximum, exp, exp, maximum)
 
 # The shifted-out mantissa suffix can contain zeroes, ones or a mixture.
 # The format flags separately record exceptions and encoded zeroes.
-private proc wv_float_normalize in plane:mutbytes at:word big:word maximum:word seen:word marks:word magnitude:word ok = err =
-surface frame {
-  let bits:word, mant:word, exp:word, sign:word, value:word, shift:word, mask:word, low:word, encoded:word;
-  invoke read_u32_order(plane, at, big, bits) ?;
-  mant = bits & 0x7fffff;
-  exp = bits >> 23;
-  exp = exp & 255;
-  sign = bits >> 31;
-  invoke wv_float_value(mant, exp, maximum, value, shift) ?;
-  if exp == 255 {
-    marks = marks | 32;
-  }
-  if value == 0 {
-    low = exp | mant;
-    if low != 0 {
-      marks = marks | 8;
-      goto store;
-    }
-    guard sign == 0 -> store, negative_zero;
-  negative_zero:
-    marks = marks | 24;
-    goto store;
-  }
-  guard shift == 0 -> store, suffix;
-suffix:
-  shl(mask, 1, shift);
-  mask = mask -% 1;
-  low = mant & mask;
-  if low == 0 {
-    seen = seen | 1;
-    goto store;
-  }
-  if low == mask {
-    seen = seen | 2;
-    goto store;
-  }
-  seen = seen | 4;
-store:
-  magnitude = magnitude | value;
-  encoded = 0 -% value;
-  select.eq(encoded, sign, 0, value, encoded);
-  encoded = encoded & 0xffffffff;
-  invoke write_u32_order(plane, at, big, encoded) ?;
-  return ok;
-}
-end
+private fn wv_float_normalize(edit plane:mutbytes, at big maximum:word, edit seen marks magnitude:word)
+  let bits value shift:word
+  invoke read_u32_order(plane, at, big, bits) ?
+  mant = bits & 0x7fffff
+  exp = bits >> 23 & 255
+  sign = bits >> 31
+  value, shift = wv_float_value(mant, exp, maximum)?
+  if exp == 255
+    marks |= 32
+  if value == 0
+    low = exp | mant
+    if low != 0
+      marks |= 8
+      goto store
+    guard sign != 0 else store
+    marks |= 24
+    goto store
+  guard shift != 0 else store
+  mask = 1 <<% shift
+  mask -%= 1
+  low = mant & mask
+  if low == 0
+    seen |= 1
+    goto store
+  if low == mask
+    seen |= 2
+    goto store
+  seen |= 4
+  store:
+  magnitude |= value
+  encoded = 0 -% value
+  select.eq(encoded, sign, 0, value, encoded)
+  encoded &= 0xffffffff
+  invoke write_u32_order(plane, at, big, encoded) ?
 
-proc wv_scan_float in left:mutbytes right:mutbytes samples:word flags:word big:word header?:word checksum?:word fields?:word extra?:word ok = header checksum fields extra err =
-surface frame {
-  let size:word, len:word, mono:word, at:word, maximum:word, crc:word, marks:word, seen:word, mag:word, shift:word, n:word, term:word, result:word, mode:word, packed:word;
-  guard samples <= 0x1fffffff;
-  shl(size, samples, 2);
-  len = left.len;
-  guard size <= len;
-  mono = flags & 0x40000004;
-  if mono == 0 {
-    len = right.len;
-    guard size <= len;
-  }
-  at = 0;
-  maximum = 0;
-  crc = 0xffffffff;
-peaks:
-  guard at < size else convert_start;
-  invoke wv_float_peak(left, at, big, maximum, crc) ?;
-  if mono == 0 {
-    invoke wv_float_peak(right, at, big, maximum, crc) ?;
-  }
-  at = at +% 4;
-  goto peaks;
-convert_start:
-  at = 0;
-  marks = 0;
-  seen = 0;
-  mag = 0;
-  shift = 0;
-convert:
-  guard at < size else classify;
-  invoke wv_float_normalize(left, at, big, maximum, seen, marks, mag) ?;
-  if mono == 0 {
-    invoke wv_float_normalize(right, at, big, maximum, seen, marks, mag) ?;
-  }
-  at = at +% 4;
-  goto convert;
-classify:
-  n = seen & 4;
-  if n != 0 {
-    marks = marks | 4;
-    goto header_bits;
-  }
-  if seen == 2 {
-    marks = marks | 1;
-    goto header_bits;
-  }
-  if seen == 3 {
-    marks = marks | 2;
-    goto header_bits;
-  }
-  guard mag == 0 -> header_bits, low;
-low:
-  n = mag & 1;
-  guard n == 0 -> common_shift, header_bits;
-common_shift:
-  ctz(shift, mag);
-  shr(mag, mag, shift);
-  invoke wv_shift_plane(left, size, shift, big) ?;
-  guard mono == 0 -> common_right, header_bits;
-common_right:
-  invoke wv_shift_plane(right, size, shift, big) ?;
-header_bits:
-  result = flags & 0xff83ffff;
-  clz(n, mag);
-  n = 64 -% n;
-  shl(n, n, 18);
-  result = result | n;
-  mode = marks & 0x2e;
-  shl(term, maximum, 16);
-  shl(packed, shift, 8);
-  packed = packed | term;
-  packed = packed | marks;
-  header = result;
-  checksum = crc;
-  fields = packed;
-  extra = mode;
-  return ok;
-}
-end
+fn wv_scan_float(edit left right:mutbytes, samples flags big:word) -> header checksum fields extra:word
+  guard samples <= 0x1fffffff
+  size = samples <<% 2
+  len = left.len
+  guard size <= len
+  mono = flags & 0x40000004
+  if mono == 0
+    len = right.len
+    guard size <= len
+  at = 0
+  maximum = 0
+  crc = 0xffffffff
+  peaks:
+  guard at < size else convert_start
+  wv_float_peak(left, at, big, edit maximum, edit crc)?
+  if mono == 0
+    wv_float_peak(right, at, big, edit maximum, edit crc)?
+  at +%= 4
+  goto peaks
+  convert_start:
+  at = 0
+  marks = 0
+  seen = 0
+  mag = 0
+  shift = 0
+  convert:
+  guard at < size else classify
+  wv_float_normalize(edit left, at, big, maximum, edit seen, edit marks, edit mag)?
+  if mono == 0
+    wv_float_normalize(edit right, at, big, maximum, edit seen, edit marks, edit mag)?
+  at +%= 4
+  goto convert
+  classify:
+  n = seen & 4
+  if n != 0
+    marks |= 4
+    goto header_bits
+  if seen == 2
+    marks |= 1
+    goto header_bits
+  if seen == 3
+    marks |= 2
+    goto header_bits
+  guard mag != 0 else header_bits
+  n = mag & 1
+  guard n == 0 else header_bits
+  ctz(shift, mag)
+  mag >>%= shift
+  wv_shift_plane(edit left, size, shift, big)?
+  guard mono == 0 else header_bits
+  wv_shift_plane(edit right, size, shift, big)?
+  header_bits:
+  result = flags & 0xff83ffff
+  clz(n, mag)
+  n = 64 -% n
+  n <<%= 18
+  result |= n
+  mode = marks & 0x2e
+  term = maximum <<% 16
+  packed = shift <<% 8
+  packed = packed | term | marks
+  header = result
+  checksum = crc
+  fields = packed
+  extra = mode
 
 # Count the variable-length correction before writing when the packet cannot
 # hold the worst-case 33 bits per sample. A short packet keeps every byte.
-private proc wv_float_field in dst:mutbytes writer:LEBitWriter measure:word width:word value:word total:word ok = err =
-surface frame {
-  total = total +% width;
-  if measure == 0 {
-    invoke bits_le_append(dst, writer, width, value) ?;
-  }
-  return ok;
-}
-end
+private fn wv_float_field(edit dst:mutbytes, edit writer:LEBitWriter, measure width value:word, edit total:word)
+  total +%= width
+  if measure == 0
+    bits_le_append(edit dst, edit writer, width, value)?
 
-private proc wv_float_bits in src:bytes at:word big:word mode:word maximum:word dst:mutbytes writer:LEBitWriter measure:word total:word ok = err =
-surface frame {
-  let bits:word, mant:word, exp:word, sign:word, value:word, shift:word, n:word;
-  invoke read_u32_order(src, at, big, bits) ?;
-  mant = bits & 0x7fffff;
-  exp = bits >> 23;
-  exp = exp & 255;
-  sign = bits >> 31;
-  invoke wv_float_value(mant, exp, maximum, value, shift) ?;
-  if exp == 255 {
-    if mant == 0 {
-      invoke wv_float_field(dst, writer, measure, 1, 0, total) ?;
-      return ok;
-    }
-    invoke wv_float_field(dst, writer, measure, 1, 1, total) ?;
-    invoke wv_float_field(dst, writer, measure, 23, mant, total) ?;
-    return ok;
-  }
-  if value == 0 {
-    n = mode & 8;
-    guard n == 0 -> done, lost_or_zero;
-  lost_or_zero:
-    n = exp | mant;
-    if n == 0 {
-      invoke wv_float_field(dst, writer, measure, 1, 0, total) ?;
-      n = mode & 16;
-      guard n == 0 -> done, sign_field;
-    }
-    invoke wv_float_field(dst, writer, measure, 1, 1, total) ?;
-    invoke wv_float_field(dst, writer, measure, 23, mant, total) ?;
-    guard 25 <= maximum -> exponent, sign_field;
-  exponent:
-    invoke wv_float_field(dst, writer, measure, 8, exp, total) ?;
-  sign_field:
-    invoke wv_float_field(dst, writer, measure, 1, sign, total) ?;
-    return ok;
-  }
-  guard shift == 0 -> done, suffix;
-suffix:
-  n = mode & 4;
-  if n != 0 {
-    invoke wv_float_field(dst, writer, measure, shift, mant, total) ?;
-    return ok;
-  }
-  n = mode & 2;
-  guard n == 0 -> done, one;
-one:
-  invoke wv_float_field(dst, writer, measure, 1, mant, total) ?;
-done:
-  return ok;
-}
-end
+private fn wv_float_bits(src:bytes, at big mode maximum:word, edit dst:mutbytes, edit writer:LEBitWriter, measure:word, edit total:word)
+  let bits value shift:word
+  invoke read_u32_order(src, at, big, bits) ?
+  mant = bits & 0x7fffff
+  exp = bits >> 23 & 255
+  sign = bits >> 31
+  value, shift = wv_float_value(mant, exp, maximum)?
+  if exp == 255
+    if mant == 0
+      invoke wv_float_field(dst, writer, measure, 1, 0, total) ?
+      return
+    invoke wv_float_field(dst, writer, measure, 1, 1, total) ?
+    invoke wv_float_field(dst, writer, measure, 23, mant, total) ?
+    return
+  if value == 0
+    n = mode & 8
+    guard n != 0 else done
+    n = exp | mant
+    if n == 0
+      invoke wv_float_field(dst, writer, measure, 1, 0, total) ?
+      n = mode & 16
+      guard n == 0 -> done, sign_field
+    invoke wv_float_field(dst, writer, measure, 1, 1, total) ?
+    invoke wv_float_field(dst, writer, measure, 23, mant, total) ?
+    guard 25 <= maximum else sign_field
+    invoke wv_float_field(dst, writer, measure, 8, exp, total) ?
+    sign_field:
+    invoke wv_float_field(dst, writer, measure, 1, sign, total) ?
+    return
+  guard shift != 0 else done
+  n = mode & 4
+  if n != 0
+    wv_float_field(edit dst, edit writer, measure, shift, mant, edit total)?
+    return
+  n = mode & 2
+  guard n != 0 else done
+  invoke wv_float_field(dst, writer, measure, 1, mant, total) ?
+  done:
 
-private proc wv_float_bit_rows in left:bytes right:bytes size:word mono:word big:word mode:word maximum:word dst:mutbytes writer:LEBitWriter measure:word total:word ok = err =
-surface frame {
-  let at:word;
-  at = 0;
-next:
-  guard at < size else done;
-  invoke wv_float_bits(left, at, big, mode, maximum, dst, writer, measure, total) ?;
-  if mono == 0 {
-    invoke wv_float_bits(right, at, big, mode, maximum, dst, writer, measure, total) ?;
-  }
-  at = at +% 4;
-  goto next;
-done:
-  return ok;
-}
-end
+private fn wv_float_bit_rows(left right:bytes, size mono big mode maximum:word, edit dst:mutbytes, edit writer:LEBitWriter, measure:word, edit total:word)
+  at = 0
+  next:
+  guard at < size else done
+  wv_float_bits(left, at, big, mode, maximum, edit dst, edit writer, measure, edit total)?
+  if mono == 0
+    wv_float_bits(right, at, big, mode, maximum, edit dst, edit writer, measure, edit total)?
+  at +%= 4
+  goto next
+  done:
 
-proc wv_pack_extra_float in left:bytes right:bytes dst:mutbytes samples:word flags:word mode:word maximum:word big:word written?:word ok = written err =
-surface frame {
-  let size:word, len:word, mono:word, channels:word, worst:word, total:word, writer:LEBitWriter, extent:word;
-  guard samples <= 0x1fffffff;
-  guard maximum <= 254;
-  shl(size, samples, 2);
-  len = left.len;
-  guard size <= len;
-  mono = flags & 0x40000004;
-  select.eq(channels, mono, 0, 2, 1);
-  if mono == 0 {
-    len = right.len;
-    guard size <= len;
-  }
-  len = dst.len;
-  worst = samples *% channels;
-  worst = worst *% 33;
-  worst = worst +% 7;
-  worst = worst >> 3;
-  total = 0;
-  invoke bits_le_begin(0, writer) ?;
-  if !(worst <= len) {
-    invoke wv_float_bit_rows(left, right, size, mono, big, mode, maximum, dst, writer, 1, total) else cancel;
-    total = total +% 7;
-    total = total >> 3;
-    guard total <= len else cancel;
-    total = 0;
-  }
-  invoke wv_float_bit_rows(left, right, size, mono, big, mode, maximum, dst, writer, 0, total) else cancel;
-  invoke bits_le_finish(dst, writer, extent) else cancel;
-  written = extent;
-  return ok;
-cancel:
-  invoke bits_le_cancel(writer) -> refused, refused;
-refused:
-  return err;
-}
-end
+fn wv_pack_extra_float(left right:bytes, edit dst:mutbytes, samples flags mode maximum big:word) -> written:word
+  let writer:LEBitWriter, extent:word
+  guard samples <= 0x1fffffff
+  guard maximum <= 254
+  size = samples <<% 2
+  len = left.len
+  guard size <= len
+  mono = flags & 0x40000004
+  select.eq(channels, mono, 0, 2, 1)
+  if mono == 0
+    len = right.len
+    guard size <= len
+  len = dst.len
+  worst = samples *% channels *% 33 +% 7 >> 3
+  total = 0
+  invoke bits_le_begin(0, writer) ?
+  if worst > len
+    invoke wv_float_bit_rows(left, right, size, mono, big, mode, maximum, dst, writer, 1, total) else cancel
+    total = total +% 7 >> 3
+    guard total <= len else cancel
+    total = 0
+  invoke wv_float_bit_rows(left, right, size, mono, big, mode, maximum, dst, writer, 0, total) else cancel
+  invoke bits_le_finish(dst, writer, extent) else cancel
+  return extent
+  cancel:
+  invoke bits_le_cancel(writer) either
+  fail

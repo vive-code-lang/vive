@@ -5,119 +5,99 @@ import ../../../../core/std/byte_io.vive
 
 # FFmpeg sends each predictor history as a signed WavPack logarithm, then
 # immediately resumes encoding from the same quantized value as the decoder.
-private proc history_one in dst:mutbytes pos:word passes:mutbytes source:word big:word ok = err =
-surface frame {
-  let value:word, log:word, restore:word, sign:word, number:word, code:word;
-  invoke read_u32_order(passes, source, big, value) ?;
-  sign = value >> 31;
-  if sign != 0 {
-    number = 0 -% value;
-    number = number & 0xffffffff;
-    goto quantize;
-  }
-  number = value;
-quantize:
-  invoke wv_log2(number, log) ?;
-  if sign != 0 {
-    code = 0 -% log;
-    code = code & 0xffff;
-    goto emit;
-  }
-  code = log;
-emit:
-  invoke wv_exp2(code, restore) ?;
-  dst.u16le[pos] = code;
-  invoke write_u32_order(passes, source, big, restore) ?;
-  pos = pos +% 2;
-  return ok;
-}
-end
+private fn history_one(dst:mutbytes, edit pos:word, edit passes:mutbytes, source big:word)
+  let value log restore:word
+  invoke read_u32_order(passes, source, big, value) ?
+  sign = value >> 31
+  if sign != 0
+    number = 0 -% value & 0xffffffff
+    goto quantize
+  number = value
+  quantize:
+  log = wv_log2(number)?
+  if sign != 0
+    code = 0 -% log & 0xffff
+    goto emit
+  code = log
+  emit:
+  restore = wv_exp2(code)?
+  dst.u16le[pos] = code
+  write_u32_order(passes, source, big, restore)?
+  pos +%= 2
 
-proc wv_history_record in dst:mutbytes passes:mutbytes count:word stride:word flags:word big:word used?:word ok = used err =
-surface frame {
-  let extent:word, n:word, total:word, channels:word, mono:word, value:word, term:word, sign:word, shape:word, payload:word, pos:word, i:word, a:word, b:word, row:word, end:word;
-  guard count <= 16;
-  guard 80 <= stride;
-  guard stride <= 0xffffffff;
-  n = count *% stride;
-  extent = passes.len;
-  guard n <= extent;
-  mono = flags & 0x40000004;
-  select.eq(channels, mono, 0, 2, 1);
-  shape = 0;
-  term = 0;
-  if count != 0 {
-    invoke read_u32_order(passes, 4, big, value) ?;
-    term = value;
-    drop(value);
-    sign = term >> 31;
-    if sign != 0 {
-      shape = 1;
-      payload = 4;
-      goto space;
-    }
-    if !(term <= 8) {
-      shape = 2;
-      shl(payload, channels, 2);
-      goto space;
-    }
-    shape = 3;
-    payload = term *% channels;
-    shl(payload, payload, 1);
-    goto space;
-  }
-  payload = 0;
-space:
-  total = payload +% 2;
-  extent = dst.len;
-  guard total <= extent;
-  invoke wv_short_record(dst, 0, 4, payload) ?;
-  pos = 2;
-  guard shape == 0 -> done, select;
-select:
-  if shape == 1 {
-    invoke history_one(dst, pos, passes, 16, big) ?;
-    invoke history_one(dst, pos, passes, 48, big) ?;
-    goto later;
-  }
-  if shape == 2 {
-    invoke history_one(dst, pos, passes, 16, big) ?;
-    invoke history_one(dst, pos, passes, 20, big) ?;
-    guard channels == 1 -> later, mate;
-  mate:
-    invoke history_one(dst, pos, passes, 48, big) ?;
-    invoke history_one(dst, pos, passes, 52, big) ?;
-    goto later;
-  }
-  i = 0;
-ring_sample:
-  guard i < term else later;
-  shl(a, i, 2);
-  a = a +% 16;
-  invoke history_one(dst, pos, passes, a, big) ?;
-  if channels != 1 {
-    b = a +% 32;
-    invoke history_one(dst, pos, passes, b, big) ?;
-  }
-  i = i +% 1;
-  goto ring_sample;
-later:
-  row = 1;
-remaining:
-  guard row < count else done;
-  a = row *% stride;
-  a = a +% 16;
-  end = a +% 64;
-zero:
-  guard a < end else advance;
-  passes.u64le[a] = 0;
-  a = a +% 8;
-  goto zero;
-advance:
-  row = row +% 1;
-  goto remaining;
-done:
-  used = total;
-  return ok;
-}
-end
+fn wv_history_record(edit dst passes:mutbytes, count stride flags big:word) -> used:word
+  let value:word
+  guard count <= 16
+  guard 80 <= stride
+  guard stride <= 0xffffffff
+  n = count *% stride
+  extent = passes.len
+  guard n <= extent
+  mono = flags & 0x40000004
+  select.eq(channels, mono, 0, 2, 1)
+  shape = 0
+  term = 0
+  if count != 0
+    invoke read_u32_order(passes, 4, big, value) ?
+    term = value
+    drop(value)
+    sign = term >> 31
+    if sign != 0
+      shape = 1
+      payload = 4
+      goto space
+    if term > 8
+      shape = 2
+      payload = channels <<% 2
+      goto space
+    shape = 3
+    payload = term *% channels
+    payload <<%= 1
+    goto space
+  payload = 0
+  space:
+  total = payload +% 2
+  extent = dst.len
+  guard total <= extent
+  wv_short_record(dst, 0, 4, payload)?
+  pos = 2
+  guard shape != 0 else done
+  select:
+  if shape == 1
+    invoke history_one(dst, pos, passes, 16, big) ?
+    invoke history_one(dst, pos, passes, 48, big) ?
+    goto later
+  if shape == 2
+    invoke history_one(dst, pos, passes, 16, big) ?
+    invoke history_one(dst, pos, passes, 20, big) ?
+    guard channels != 1 else later
+    invoke history_one(dst, pos, passes, 48, big) ?
+    invoke history_one(dst, pos, passes, 52, big) ?
+    goto later
+  i = 0
+  ring_sample:
+  guard i < term else later
+  a = i <<% 2
+  a +%= 16
+  history_one(dst, edit pos, edit passes, a, big)?
+  if channels != 1
+    b = a +% 32
+    history_one(dst, edit pos, edit passes, b, big)?
+  i +%= 1
+  goto ring_sample
+  later:
+  row = 1
+  remaining:
+  guard row < count else done
+  a = row *% stride +% 16
+  end = a +% 64
+  zero:
+  guard a < end else advance
+  passes.u64le[a] = 0
+  a +%= 8
+  goto zero
+  advance:
+  row +%= 1
+  goto remaining
+  done:
+  used = total

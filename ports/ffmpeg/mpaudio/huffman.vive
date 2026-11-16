@@ -4,113 +4,87 @@ import huffman_tables.vive
 # Books 0, 4 and 14 consume no bits and yield (0,0), as in the FFmpeg tables.
 # A pair symbol is its two unsigned magnitude nibbles; book 32/33 instead
 # returns a four-bit count1 presence mask. pos is committed only at the leaf.
-private proc mp3_huff_tree in src:bytes pos:word limit:word book:word symbol?:word ok = symbol err =
-surface frame {
-  let at:word, node:word, width:word, bit:word;
-  at = pos;
-  node = book;
-  invoke mp3_huff_root(node) ?;
-  width = 0;
-  invoke bits_read_bounded(src, at, limit, width, bit) ?;
-  drop(bit);
-  width = 1;
-  while node < 32768 {
-    invoke bits_read_bounded(src, at, limit, width, bit) ?;
-    shl(node, node, 1);
-    node = node +% bit;
-    drop(bit);
-    invoke mp3_huff_edge(node) ?;
-  }
-  pos = at;
-  symbol = node -% 32768;
-  return ok;
-}
-end
+private fn mp3_huff_tree(src:bytes, edit pos:word, limit book:word) -> symbol:word
+  let bit:word
+  at = pos
+  node = book
+  invoke mp3_huff_root(node) ?
+  width = 0
+  bit = bits_read_bounded(src, edit at, limit, width)?
+  drop(bit)
+  width = 1
+  while node < 32768
+    bit = bits_read_bounded(src, edit at, limit, width)?
+    node <<%= 1
+    node +%= bit
+    drop(bit)
+    invoke mp3_huff_edge(node) ?
+  pos = at
+  symbol = node -% 32768
 
 # Registered GetBitContext adapters advance only after receiving both outputs.
-proc mp3_huff_code in src:bytes start:word limit:word book:word next?:word symbol?:word ok = next symbol err =
-surface frame {
-  let pos:word, raw:word;
-  pos = start;
-  invoke mp3_huff_tree(src, pos, limit, book, raw) ?;
-  next = pos;
-  symbol = raw;
-  return ok;
-}
-end
+fn mp3_huff_code(src:bytes, start limit book:word) -> next symbol:word
+  let raw:word
+  pos = start
+  raw = mp3_huff_tree(src, edit pos, limit, book)?
+  next = pos
+  symbol = raw
 
 # An escaped magnitude adds linbits *before* that value's sign bit. Zeroes
 # have no sign, and the maximum magnitude of 8206 fits a signed 16-bit sample.
-private proc mp3_signed_magnitude in src:bytes pos:word limit:word linbits:word magnitude:word signed?:word ok = signed err =
-surface frame {
-  let at:word, extra:word, width:word, sign:word;
-  at = pos;
-  if magnitude == 15 {
-    invoke bits_read_bounded(src, at, limit, linbits, extra) ?;
-    magnitude = magnitude +% extra;
-  }
-  guard magnitude == 0 -> done, read_sign;
-read_sign:
-  width = 1;
-  invoke bits_read_bounded(src, at, limit, width, sign) ?;
-  guard sign == 0 -> done, negate;
-negate:
-  magnitude = 0 -% magnitude;
-done:
-  pos = at;
-  signed = magnitude;
-  return ok;
-}
-end
+private fn mp3_signed_magnitude(src:bytes, edit pos:word, limit linbits:word, edit magnitude:word) -> signed:word
+  let extra sign:word
+  at = pos
+  if magnitude == 15
+    extra = bits_read_bounded(src, edit at, limit, linbits)?
+    magnitude +%= extra
+  guard magnitude != 0 else done
+  width = 1
+  sign = bits_read_bounded(src, edit at, limit, width)?
+  guard sign != 0 else done
+  magnitude = 0 -% magnitude
+  done:
+  pos = at
+  signed = magnitude
 
 # Decode the complete pair, preserving all public scalar outputs on refusal.
-proc mp3_huff_pair in src:bytes start:word limit:word book:word next?:word x?:word y?:word ok = next x y err =
-surface frame {
-  let pos:word, raw:word, linbits:word, a:word, b:word, sx:word, sy:word;
-  guard book < 32;
-  pos = start;
-  invoke mp3_huff_tree(src, pos, limit, book, raw) ?;
-  linbits = book;
-  invoke mp3_huff_linbits(linbits) ?;
-  a = raw >> 4;
-  b = raw & 15;
-  invoke mp3_signed_magnitude(src, pos, limit, linbits, a, sx) ?;
-  invoke mp3_signed_magnitude(src, pos, limit, linbits, b, sy) ?;
-  next = pos;
-  x = sx;
-  y = sy;
-  return ok;
-}
-end
+fn mp3_huff_pair(src:bytes, start limit book:word) -> next x y:word
+  let raw sx sy:word
+  guard book < 32
+  pos = start
+  raw = mp3_huff_tree(src, edit pos, limit, book)?
+  linbits = book
+  invoke mp3_huff_linbits(linbits) ?
+  a = raw >> 4
+  b = raw & 15
+  sx = mp3_signed_magnitude(src, edit pos, limit, linbits, edit a)?
+  sy = mp3_signed_magnitude(src, edit pos, limit, linbits, edit b)?
+  next = pos
+  x = sx
+  y = sy
 
 # Count1 encodes four {0,+1,-1} values. Pack them as four signed bytes, first
 # frequency in the low byte, only after every required sign bit has arrived.
-proc mp3_huff_quad in src:bytes start:word limit:word book:word next?:word values?:word ok = next values err =
-surface frame {
-  let pos:word, raw:word, table:word, mask:word, word:word, shift:word, sign:word, width:word, value:word;
-  guard book < 2;
-  table = book +% 32;
-  pos = start;
-  invoke mp3_huff_tree(src, pos, limit, table, raw) ?;
-  mask = 8;
-  shift = 0;
-  width = 1;
-  word = 0;
-quad:
-  value = raw & mask;
-  if value != 0 {
-    invoke bits_read_bounded(src, pos, limit, width, sign) ?;
-    select.eq(value, sign, 0, 1, 255);
-    drop(sign);
-    shl(value, value, shift);
-    word = word +% value;
-  }
-  mask = mask >> 1;
-  shift = shift +% 8;
-  guard 0 < mask -> quad, done;
-done:
-  next = pos;
-  values = word;
-  return ok;
-}
-end
+fn mp3_huff_quad(src:bytes, start limit book:word) -> next values:word
+  let raw sign:word
+  guard book < 2
+  table = book +% 32
+  pos = start
+  raw = mp3_huff_tree(src, edit pos, limit, table)?
+  mask = 8
+  shift = 0
+  width = 1
+  word = 0
+  quad:
+  value = raw & mask
+  if value != 0
+    sign = bits_read_bounded(src, edit pos, limit, width)?
+    select.eq(value, sign, 0, 1, 255)
+    drop(sign)
+    value <<%= shift
+    word +%= value
+  mask >>= 1
+  shift +%= 8
+  guard 0 >= mask else quad
+  next = pos
+  values = word

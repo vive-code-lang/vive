@@ -1,28 +1,24 @@
 # RFC 7845 §5.1. The input rate is informational. All Opus durations and
 # pre-skip counts use the 48 kHz clock. This profile accepts version 1 and
 # the single-stream mono/stereo channel mapping family (family zero).
-proc opus_head in src:bytes at:word size:word channels?:word preSkip?:word inputRate?:word gain?:word ok = channels preSkip inputRate gain err =
-surface frame {
-  let header:bytes, value:word;
-  stage(results);
-  bytes.window(header, src, at, size) ?;
-  guard size == 19;
-  value = header.u64be[0];
-  guard value == 0x4f70757348656164;
-  value = header[8];
-  guard value == 1;
-  value = header[18];
-  guard value == 0;
-  channels = header[9];
-  guard 0 < channels;
-  guard channels <= 2;
-  preSkip = header.u16le[10];
-  inputRate = header.u32le[12];
-  gain = header.u16le[16];
-  sar(gain, gain, 0, 16);
-  return ok;
-}
-end
+fn opus_head(src:bytes, at size:word) -> channels preSkip inputRate gain:word
+  let header:bytes
+  stage(results)
+  bytes.window(header, src, at, size) ?
+  guard size == 19
+  value = header.u64be[0]
+  guard value == 0x4f70757348656164
+  value = header[8]
+  guard value == 1
+  value = header[18]
+  guard value == 0
+  channels = header[9]
+  guard 0 < channels
+  guard channels <= 2
+  preSkip = header.u16le[10]
+  inputRate = header.u32le[12]
+  gain = header.u16le[16]
+  sar(gain, gain, 0, 16)
 
 # RFC 6716 §3.1, configuration numbers 0..31, in 48 kHz samples.
 private table opus_frame_samples u16
@@ -33,116 +29,96 @@ end
 
 # Decode the TOC byte and the optional count byte. Container packet timing can
 # inspect this prefix without asserting that the compressed frames are valid.
-private proc opus_prefix in src:bytes at:word size:word pos:word end:word code:word count:word flags:word samples:word ok = err =
-surface frame {
-  let packet:bytes, toc:word, config:word;
-  bytes.window(packet, src, at, size) ?;
-  guard 0 < size;
-  end = at +% size;
-  toc = packet[0];
-  pos = at +% 1;
-  config = toc >> 3;
-  invoke opus_frame_samples(config) ?;
-  code = toc & 3;
-  flags = 0;
-  if code == 0 {
-    count = 1;
-    goto clock;
-  }
-  if code != 3 {
-    count = 2;
-    goto clock;
-  }
-  flags = packet[1];
-  pos = pos +% 1;
-  count = flags & 63;
-clock:
-  samples = config *% count;
-  return ok;
-}
-end
+private fn opus_prefix(src:bytes, at size:word, edit pos end code count flags samples:word)
+  let packet:bytes
+  bytes.window(packet, src, at, size) ?
+  guard 0 < size
+  end = at +% size
+  toc = packet[0]
+  pos = at +% 1
+  config = toc >> 3
+  invoke opus_frame_samples(config) ?
+  code = toc & 3
+  flags = 0
+  if code == 0
+    count = 1
+    goto clock
+  if code != 3
+    count = 2
+    goto clock
+  flags = packet[1]
+  pos +%= 1
+  count = flags & 63
+  clock:
+  samples = config *% count
 
 # The Ogg demuxer can report coded time from this prefix even if the optional
 # padding or frame lengths would be refused by a full packet parser.
-proc opus_toc in src:bytes at:word size:word samples?:word ok = samples err =
-surface frame {
-  let pos:word, end:word, code:word, count:word, flags:word, duration:word;
-  pos = 0;
-  end = 0;
-  code = 0;
-  count = 0;
-  flags = 0;
-  duration = 0;
-  invoke opus_prefix(src, at, size, pos, end, code, count, flags, duration) ?;
-  samples = duration;
-  return ok;
-}
-end
+signature opus_signature(src:bytes, at size:word) -> samples:word
+fn opus_toc: opus_signature
+  pos = 0
+  end = 0
+  code = 0
+  count = 0
+  flags = 0
+  duration = 0
+  opus_prefix(src, at, size, edit pos, edit end, edit code, edit count, edit flags, edit duration)?
+  samples = duration
 
 # Validate explicit and implied frame lengths before publishing their coded
 # duration. Empty frame payloads are legal discontinuous transmission.
-proc opus_packet in src:bytes at:word size:word samples?:word ok = samples err =
-surface frame {
-  let room:word, pos:word, end:word, code:word, count:word, flags:word, value:word, width:word, sum:word, explicit:word, duration:word, residue:word;
-  pos = 0;
-  end = 0;
-  code = 0;
-  count = 0;
-  flags = 0;
-  duration = 0;
-  invoke opus_prefix(src, at, size, pos, end, code, count, flags, duration) ?;
-  guard 0 < count;
-  guard duration <= 5760;
-  guard code < 2 -> cbr, variable;
-variable:
-  guard code == 2 -> vbr, multiple;
-multiple:
-  value = flags & 64;
-  guard value == 0 -> mode, padding;
-padding:
-  guard pos < end;
-  value = src[pos];
-  pos = pos +% 1;
-  width = value;
-  if value == 255 {
-    width = 254;
-  }
-  room = end -% pos;
-  guard width <= room;
-  end = end -% width;
-  guard value == 255 -> padding, mode;
-mode:
-  value = flags & 128;
-  guard value == 0 -> cbr, vbr;
-cbr:
-  room = end -% pos;
-  divmod(width, residue, room, count) ?;
-  guard residue == 0;
-  guard width <= 1275;
-  goto publish;
-vbr:
-  sum = 0;
-  explicit = count -% 1;
-  while explicit != 0 {
-    guard pos < end;
-    width = src[pos];
-    pos = pos +% 1;
-    if !(width < 252) {
-      guard pos < end;
-      value = src[pos];
-      pos = pos +% 1;
-      shl(value, value, 2);
-      width = width +% value;
-    }
-    sum = sum +% width;
-    explicit = explicit -% 1;
-  }
-  room = end -% pos;
-  guard sum <= room;
-  width = room -% sum;
-  guard width <= 1275;
-publish:
-  samples = duration;
-  return ok;
-}
-end
+fn opus_packet: opus_signature
+  pos = 0
+  end = 0
+  code = 0
+  count = 0
+  flags = 0
+  duration = 0
+  opus_prefix(src, at, size, edit pos, edit end, edit code, edit count, edit flags, edit duration)?
+  guard 0 < count
+  guard duration <= 5760
+  guard code >= 2 else cbr
+  guard code != 2 else vbr
+  value = flags & 64
+  guard value != 0 else mode
+  padding:
+  guard pos < end
+  value = src[pos]
+  pos +%= 1
+  width = value
+  if value == 255
+    width = 254
+  room = end -% pos
+  guard width <= room
+  end -%= width
+  guard value != 255 else padding
+  mode:
+  value = flags & 128
+  guard value == 0 else vbr
+  cbr:
+  room = end -% pos
+  divmod(width, residue, room, count) ?
+  guard residue == 0
+  guard width <= 1275
+  goto publish
+  vbr:
+  sum = 0
+  explicit = count -% 1
+  while explicit != 0
+    guard pos < end
+    width = src[pos]
+    pos +%= 1
+    if width >= 252
+      guard pos < end
+      value = src[pos]
+      pos +%= 1
+      value <<%= 2
+      width +%= value
+    sum +%= width
+    explicit -%= 1
+  room = end -% pos
+  guard sum <= room
+  width = room -% sum
+  guard width <= 1275
+  publish:
+  samples = duration

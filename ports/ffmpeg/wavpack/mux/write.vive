@@ -10,60 +10,44 @@ private foreign trusted nounwind proc tell c ff_vive_wvm_tell in context:word po
 private foreign trusted nounwind proc seek c ff_vive_wvm_seek in context:word position:word ok = err =
 private foreign trusted nounwind proc tags c ff_vive_wvm_tags in context:word ok = err =
 
-proc wv_mux_samples in data:bytes declared:word count?:word ok = count err =
-surface frame {
-  let size:word, payload:word, version:word, total:word, pts:word, samples:word, flags:word;
-  size = data.len;
-  guard declared == size;
-  invoke wv_file_block(data, payload, version, total, pts, samples, flags) ?;
-  count = samples;
-  return ok;
-}
-end
+fn wv_mux_samples(data:bytes, declared:word) -> count:word
+  let payload version total pts samples flags:word
+  size = data.len
+  guard declared == size
+  payload, version, total, pts, samples, flags = wv_file_block(data)?
+  count = samples
 
 # The packet remains borrowed for this synchronous AVIO write. Like FFmpeg,
 # the muxer accepts the first valid header and copies every supplied byte.
-proc wv_mux_packet in context:word packet:word data:bytes declared:word running:word invalid:word status?:word ok = status err =
-surface frame {
-  let samples:word, next:word;
-  invoke wv_mux_samples(data, declared, samples) else refuse;
-  next = running +% samples;
-  invoke set_count(context, next) ?;
-  invoke write(context, packet) ?;
-  status = 0;
-  return ok;
-refuse:
-  status = invalid;
-  return ok;
-}
-end
+fn wv_mux_packet(context packet:word, data:bytes, declared running invalid:word) -> status:word
+  let samples:word
+  invoke wv_mux_samples(data, declared, samples) else refuse
+  next = running +% samples
+  invoke set_count(context, next) ?
+  invoke write(context, packet) ?
+  return 0
+  refuse:
+  status = invalid
 
 # AVIO records a failed write or seek in its own context. The original muxer
 # still attempts the little-endian patch, restoration and APEv2 trailer.
-proc wv_mux_trailer in context:word seekable:word samples:word prefix:mutbytes ok = err =
-surface frame {
-  let pos:word, signed:word, encoded:word, a:word, b:word, c0:word, d:word;
-  guard seekable == 0 -> finish, count;
-count:
-  guard samples == 0 -> finish, fits;
-fits:
-  signed = samples >> 63;
-  guard signed == 1 -> patch, unsigned;
-unsigned:
-  guard samples < 0xffffffff -> patch, finish;
-patch:
-  encoded = samples & 0xffffffff;
-  prefix.u32le[0] = encoded;
-  invoke tell(context, pos) ?;
-  invoke seek(context, 12) ?;
-  a = prefix.u8[0];
-  b = prefix.u8[1];
-  c0 = prefix.u8[2];
-  d = prefix.u8[3];
-  invoke patch_bytes(context, a, b, c0, d) ?;
-  invoke seek(context, pos) ?;
-finish:
-  invoke tags(context) ?;
-  return ok;
-}
-end
+fn wv_mux_trailer(context seekable samples:word, prefix:mutbytes)
+  let pos:word
+  guard seekable != 0 else finish
+  guard samples != 0 else finish
+  signed = samples >> 63
+  guard signed != 1 else patch
+  guard samples < 0xffffffff else finish
+  patch:
+  encoded = samples & 0xffffffff
+  prefix.u32le[0] = encoded
+  invoke tell(context, pos) ?
+  invoke seek(context, 12) ?
+  a = prefix.u8[0]
+  b = prefix.u8[1]
+  c0 = prefix.u8[2]
+  d = prefix.u8[3]
+  invoke patch_bytes(context, a, b, c0, d) ?
+  invoke seek(context, pos) ?
+  finish:
+  invoke tags(context) ?

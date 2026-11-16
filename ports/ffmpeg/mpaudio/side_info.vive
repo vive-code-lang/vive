@@ -5,209 +5,151 @@ import bands.vive
 # MPEG Layer III long scalefactor-band boundaries in Huffman pairs. Derived
 # from FFmpeg 8.1.1 mpegaudiodec_common.c, Copyright (c) 2002 Fabrice Bellard.
 
-private proc mp3_put8 in dst:mutbytes at:word val:word ok = err =
-surface frame {
-  dst[at] = val;
-  at = at +% 1;
-  return ok;
-}
-end
-private proc mp3_put16 in dst:mutbytes at:word val:word ok = err =
-surface frame {
-  dst.u16le[at] = val;
-  at = at +% 2;
-  return ok;
-}
-end
+private fn mp3_put8(dst:mutbytes, edit at:word, val:word)
+  dst[at] = val
+  at = at +% 1
+private fn mp3_put16(dst:mutbytes, edit at:word, val:word)
+  dst.u16le[at] = val
+  at = at +% 2
 
 # Both branches of window_switching occupy 22 bits. Keep this row in locals
 # until its Huffman bounds and block type are known. The first pass does only
 # the admission work, so an invalid final row cannot publish earlier rows.
-private proc mp3_side_row in src:bytes pos:word dst:mutbytes row:word lsf:word rateIndex:word modeExt:word scfsi:word publish:word ok = err =
-surface frame {
-  let width:word, prefix:word, flags:word, body:word, tail:word, big:word, split:word, block:word;
-  let part:word, gain:word, scale:word, mixed:word, t0:word, t1:word, t2:word, g0:word, g1:word, g2:word;
-  let r0:word, r1:word, r2:word, base:word, band1:word, band2:word, longEnd:word, shortStart:word, pre:word, scaleBit:word, count1:word, at:word;
-  width = 29;
-  invoke bits_read(src, pos, width, prefix) ?;
-  big = prefix >> 8;
-  big = big & 511;
-  guard big <= 288;
-  select.eq(width, lsf, 0, 5, 10);
-  invoke bits_read(src, pos, width, flags) ?;
-  split = flags & 1;
-  width = 22;
-  invoke bits_read(src, pos, width, body) ?;
-  select.eq(width, lsf, 0, 3, 2);
-  invoke bits_read(src, pos, width, tail) ?;
-  block = body >> 20;
-  if split != 0 {
-    guard 0 < block;
-  }
-  if publish != 0 {
-    part = prefix >> 17;
-    gain = prefix & 255;
-    if modeExt == 2 {
-      gain = gain -% 2;
-      gain = gain & 65535;
-    }
-    scale = flags >> 1;
-    if split == 0 {
-      block = 0;
-      mixed = 0;
-      t0 = body >> 17;
-      t1 = body >> 12;
-      t1 = t1 & 31;
-      t2 = body >> 7;
-      t2 = t2 & 31;
-      g0 = 0;
-      g1 = 0;
-      g2 = 0;
+private fn mp3_side_row(src:bytes, edit pos:word, edit dst:mutbytes, row lsf rateIndex modeExt scfsi publish:word)
+  let prefix flags body tail:word
+  width = 29
+  invoke bits_read(src, pos, width, prefix) ?
+  big = prefix >> 8 & 511
+  guard big <= 288
+  select.eq(width, lsf, 0, 5, 10)
+  invoke bits_read(src, pos, width, flags) ?
+  split = flags & 1
+  width = 22
+  invoke bits_read(src, pos, width, body) ?
+  select.eq(width, lsf, 0, 3, 2)
+  invoke bits_read(src, pos, width, tail) ?
+  block = body >> 20
+  if split != 0
+    guard 0 < block
+  if publish != 0
+    part = prefix >> 17
+    gain = prefix & 255
+    if modeExt == 2
+      gain = gain -% 2 & 65535
+    scale = flags >> 1
+    if split == 0
+      block = 0
+      mixed = 0
+      t0 = body >> 17
+      t1 = body >> 12 & 31
+      t2 = body >> 7 & 31
+      g0 = 0
+      g1 = 0
+      g2 = 0
       # Long region addresses select two cumulative scalefactor-band boundaries.
-      band1 = body >> 3;
-      band1 = band1 & 15;
-      band1 = band1 +% 1;
-      band2 = body & 7;
-      band2 = band2 +% band1;
-      band2 = band2 +% 1;
-      select.lt(band2, 22, band2, 22, band2);
-      base = rateIndex *% 23;
-      r0 = base +% band1;
-      invoke mp3_long_bands(r0) ?;
-      r1 = base +% band2;
-      invoke mp3_long_bands(r1) ?;
-      goto bands;
-    }
-    mixed = body >> 19;
-    mixed = mixed & 1;
-    t0 = body >> 14;
-    t0 = t0 & 31;
-    t1 = body >> 9;
-    t1 = t1 & 31;
-    t2 = 0;
-    g0 = body >> 6;
-    g0 = g0 & 7;
-    g1 = body >> 3;
-    g1 = g1 & 7;
-    g2 = body & 7;
-    r1 = 288;
-    if block == 2 {
-      select.eq(r0, rateIndex, 8, 36, 18);
-      goto bands;
-    }
-    select.le(r0, rateIndex, 2, 18, 27);
-    select.eq(r0, rateIndex, 8, 54, r0);
-  bands:
-    longEnd = 22;
-    shortStart = 13;
-    if block == 2 {
-      select.le(longEnd, rateIndex, 2, 8, 6);
-      select.eq(longEnd, mixed, 0, 0, longEnd);
-      select.eq(shortStart, mixed, 0, 0, 3);
-    }
-    select.lt(r0, big, r0, big, r0);
-    select.lt(r1, big, r1, big, r1);
-    r2 = big -% r1;
-    r1 = r1 -% r0;
-    pre = tail >> 2;
-    scaleBit = tail >> 1;
-    scaleBit = scaleBit & 1;
-    count1 = tail & 1;
-    at = row *% 32;
-    invoke mp3_put16(dst, at, part) ?;
-    invoke mp3_put16(dst, at, big) ?;
-    invoke mp3_put16(dst, at, gain) ?;
-    invoke mp3_put16(dst, at, scale) ?;
-    invoke mp3_put8(dst, at, block) ?;
-    invoke mp3_put8(dst, at, mixed) ?;
-    invoke mp3_put8(dst, at, t0) ?;
-    invoke mp3_put8(dst, at, t1) ?;
-    invoke mp3_put8(dst, at, t2) ?;
-    invoke mp3_put8(dst, at, g0) ?;
-    invoke mp3_put8(dst, at, g1) ?;
-    invoke mp3_put8(dst, at, g2) ?;
-    invoke mp3_put8(dst, at, pre) ?;
-    invoke mp3_put8(dst, at, scaleBit) ?;
-    invoke mp3_put8(dst, at, count1) ?;
-    invoke mp3_put8(dst, at, scfsi) ?;
-    invoke mp3_put16(dst, at, r0) ?;
-    invoke mp3_put16(dst, at, r1) ?;
-    invoke mp3_put16(dst, at, r2) ?;
-    invoke mp3_put8(dst, at, shortStart) ?;
-    invoke mp3_put8(dst, at, longEnd) ?;
-    dst.u32le[at] = 0;
-  }
-  return ok;
-}
-end
+      band1 = (body >> 3 & 15) +% 1
+      band2 = (body & 7) +% band1 +% 1
+      select.lt(band2, 22, band2, 22, band2)
+      base = rateIndex *% 23
+      r0 = base +% band1
+      invoke mp3_long_bands(r0) ?
+      r1 = base +% band2
+      invoke mp3_long_bands(r1) ?
+      goto bands
+    mixed = body >> 19 & 1
+    t0 = body >> 14 & 31
+    t1 = body >> 9 & 31
+    t2 = 0
+    g0 = body >> 6 & 7
+    g1 = body >> 3 & 7
+    g2 = body & 7
+    r1 = 288
+    if block == 2
+      select.eq(r0, rateIndex, 8, 36, 18)
+      goto bands
+    select.le(r0, rateIndex, 2, 18, 27)
+    select.eq(r0, rateIndex, 8, 54, r0)
+    bands:
+    longEnd = 22
+    shortStart = 13
+    if block == 2
+      select.le(longEnd, rateIndex, 2, 8, 6)
+      select.eq(longEnd, mixed, 0, 0, longEnd)
+      select.eq(shortStart, mixed, 0, 0, 3)
+    select.lt(r0, big, r0, big, r0)
+    select.lt(r1, big, r1, big, r1)
+    r2 = big -% r1
+    r1 -%= r0
+    pre = tail >> 2
+    scaleBit = tail >> 1 & 1
+    count1 = tail & 1
+    at = row *% 32
+    static for field in [part, big, gain, scale]
+      invoke mp3_put16(dst, at, field) ?
+    static for field in [block, mixed, t0, t1, t2, g0, g1, g2, pre, scaleBit, count1, scfsi]
+      invoke mp3_put8(dst, at, field) ?
+    static for field in [r0, r1, r2]
+      invoke mp3_put16(dst, at, field) ?
+    invoke mp3_put8(dst, at, shortStart) ?
+    invoke mp3_put8(dst, at, longEnd) ?
+    dst.u32le[at] = 0
 
 # Output rows are granule-major and channel-minor. Side information occupies
 # 17/32 bytes in MPEG-1 or 9/17 in MPEG-2/2.5, after header and optional CRC.
-proc mp3_side_info in src:bytes dst:mutbytes mainOffset?:word backstep?:word ok = mainOffset backstep err =
-surface frame {
-  let raw:word, layer:word, rateIndex:word, lsf:word, channels:word, modeExt:word, crc:word, start:word, side:word, stop:word, n:word;
-  let first:word, pos:word, width:word, back:word, skip:word, reuse:word, rows:word, room:word, row:word, mask:word, second:word, publish:word;
-  raw = src.u32be[0];
-  invoke mpa_codes(raw, layer, rateIndex, lsf, channels, modeExt, crc) ?;
-  guard layer == 3;
-  shl(start, crc, 1);
-  start = start +% 4;
-  if lsf == 0 {
-    select.eq(side, channels, 1, 17, 32);
-    shl(rows, channels, 1);
-    width = 9;
-    select.eq(skip, channels, 1, 5, 3);
-    goto prefix;
-  }
-  select.eq(side, channels, 1, 9, 17);
-  rows = channels;
-  width = 8;
-  skip = channels;
-prefix:
-  stop = start +% side;
-  n = src.len;
-  guard stop <= n;
-  n = dst.len;
-  room = rows *% 32;
-  guard room <= n;
-  shl(pos, start, 3);
-  invoke bits_read(src, pos, width, back) ?;
-  pos = pos +% skip;
-  if lsf == 0 {
-    shl(width, channels, 2);
-    invoke bits_read(src, pos, width, reuse) ?;
-    goto first_row;
-  }
-  reuse = 0;
-first_row:
-  first = pos;
-  publish = 0;
-begin_pass:
-  pos = first;
-  row = 0;
-next:
-  mask = 0;
-  if !(row < channels) {
-    mask = reuse;
-    guard channels == 2 -> stereo, mask_low;
-  stereo:
-    second = row & 1;
-    guard second == 0 -> mask_high, mask_low;
-  mask_high:
-    mask = mask >> 4;
-  mask_low:
-    mask = mask & 15;
-  }
-  invoke mp3_side_row(src, pos, dst, row, lsf, rateIndex, modeExt, mask, publish) ?;
-  row = row +% 1;
-  guard row < rows -> next, end_pass;
-end_pass:
-  if publish == 0 {
-    publish = 1;
-    goto begin_pass;
-  }
-  mainOffset = stop;
-  backstep = back;
-  return ok;
-}
-end
+fn mp3_side_info(src:bytes, edit dst:mutbytes) -> mainOffset backstep:word
+  let layer rateIndex lsf channels modeExt crc:word
+  let back:word
+  raw = src.u32be[0]
+  layer, rateIndex, lsf, channels, modeExt, crc = mpa_codes(raw)?
+  guard layer == 3
+  start = crc <<% 1
+  start +%= 4
+  if lsf == 0
+    select.eq(side, channels, 1, 17, 32)
+    rows = channels <<% 1
+    width = 9
+    select.eq(skip, channels, 1, 5, 3)
+    goto prefix
+  select.eq(side, channels, 1, 9, 17)
+  rows = channels
+  width = 8
+  skip = channels
+  prefix:
+  stop = start +% side
+  n = src.len
+  guard stop <= n
+  n = dst.len
+  room = rows *% 32
+  guard room <= n
+  pos = start <<% 3
+  invoke bits_read(src, pos, width, back) ?
+  pos +%= skip
+  if lsf == 0
+    width = channels <<% 2
+    invoke bits_read(src, pos, width, reuse) ?
+    goto first_row
+  reuse = 0
+  first_row:
+  first = pos
+  publish = 0
+  begin_pass:
+  pos = first
+  row = 0
+  next:
+  mask = 0
+  if row >= channels
+    mask = reuse
+    guard channels == 2 else mask_low
+    second = row & 1
+    guard second == 0 else mask_low
+    mask >>= 4
+    mask_low:
+    mask &= 15
+  mp3_side_row(src, edit pos, edit dst, row, lsf, rateIndex, modeExt, mask, publish)?
+  row +%= 1
+  guard row >= rows else next
+  if publish == 0
+    publish = 1
+    goto begin_pass
+  mainOffset = stop
+  backstep = back

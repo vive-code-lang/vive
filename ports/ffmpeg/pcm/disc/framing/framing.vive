@@ -4,177 +4,132 @@ end
 
 # Each 20/24-bit group holds four lanes; mono still uses four samples per
 # decode block, with two independently packed pairs in its payload.
-private proc dvd_geometry in bits:word channels:word block?:word spb?:word ok = block spb err =
-surface frame {
-  let samples:word, tail:word;
-  if bits == 16 {
-    shl(block, channels, 1);
-    spb = 1;
-    return ok;
-  }
-  guard channels == 1 -> four_lanes, two;
-two:
-  guard channels == 2 -> four_lanes, four;
-four:
-  guard channels == 4 -> four_lanes, eight;
-four_lanes:
-  samples = 4;
-  goto count;
-eight:
-  if channels == 8 {
-    samples = 8;
-    goto count;
-  }
-  shl(samples, channels, 2);
-count:
-  divmod(spb, tail, samples, channels) ?;
-  block = samples *% bits;
-  block = block >> 3;
-  return ok;
-}
-end
+private fn dvd_geometry(bits channels:word) -> block spb:word
+  if bits == 16
+    block = channels <<% 1
+    spb = 1
+    return
+  guard channels != 1 else four_lanes
+  guard channels != 2 else four_lanes
+  guard channels == 4 else eight
+  four_lanes:
+  samples = 4
+  goto count
+  eight:
+  if channels == 8
+    samples = 8
+    goto count
+  samples = channels <<% 2
+  count:
+  divmod(spb, tail, samples, channels) ?
+  block = samples *% bits >> 3
 
 # state: 0 = same cached header, 1 = unsupported depth, 2 = new valid header.
-proc dvd_header in src:bytes last:word state?:word key?:word bits?:word rate?:word channels?:word bitrate?:word block?:word spb?:word ok = state key bits rate channels bitrate block spb err =
-surface frame {
-  let tag:word, d:word, r:word, ch:word, br:word, b:word, s:word, kind:word;
-  tag = src.u24le[0];
-  tag = tag & 0xffffe0;
-  d = 0;
-  r = 0;
-  ch = 0;
-  br = 0;
-  kind = 0;
-  guard tag == last -> empty, changed;
-changed:
-  d = tag >> 14;
-  d = d & 3;
-  shl(d, d, 2);
-  d = d +% 16;
-  kind = 1;
-  guard d == 28 -> empty, valid;
-valid:
-  r = tag >> 12;
-  r = r & 3;
-  invoke dvd_rate(r) ?;
-  ch = tag >> 8;
-  ch = ch & 7;
-  ch = ch +% 1;
-  br = d *% ch;
-  br = br *% r;
-  invoke dvd_geometry(d, ch, b, s) ?;
-  kind = 2;
-  goto done;
-empty:
-  b = 0;
-  s = 0;
-done:
-  state = kind;
-  key = tag;
-  bits = d;
-  rate = r;
-  channels = ch;
-  bitrate = br;
-  block = b;
-  spb = s;
-  return ok;
-}
-end
+fn dvd_header(src:bytes, last:word) -> state key bits rate channels bitrate block spb:word
+  tag = src.u24le[0]
+  tag &= 0xffffe0
+  d = 0
+  r = 0
+  ch = 0
+  br = 0
+  kind = 0
+  guard tag != last else empty
+  d = tag >> 14 & 3
+  d <<%= 2
+  d +%= 16
+  kind = 1
+  guard d != 28 else empty
+  r = tag >> 12 & 3
+  invoke dvd_rate(r) ?
+  ch = (tag >> 8 & 7) +% 1
+  br = d *% ch *% r
+  b, s = dvd_geometry(d, ch)?
+  kind = 2
+  goto done
+  empty:
+  b = 0
+  s = 0
+  done:
+  state = kind
+  key = tag
+  bits = d
+  rate = r
+  channels = ch
+  bitrate = br
+  block = b
+  spb = s
 
 # init returns the bitrate and block alignment even when the bitrate is refused.
-proc dvd_config in header:mutbytes bits:word channels:word rate:word requested:word allowed?:word align?:word bitrate?:word block?:word spb?:word frame?:word ok = allowed align bitrate block spb frame err =
-surface frame {
-  let cap:word, bytes:word, br:word, b:word, s:word, f:word, tail:word, tag:word, quant:word, freq:word, limit:word, pad:word;
-  cap = header.len;
-  guard 3 <= cap;
-  guard 1 <= channels;
-  guard channels <= 8;
-  if bits == 16 {
-    quant = 0;
-    goto frequency;
-  }
-  guard bits == 24;
-  quant = 128;
-frequency:
-  if rate == 48000 {
-    freq = 0;
-    goto layout;
-  }
-  guard rate == 96000;
-  freq = 16;
-layout:
-  bytes = channels *% bits;
-  bytes = bytes >> 3;
-  br = bytes *% rate;
-  shl(br, br, 3);
-  if br <= 9800000 {
-    invoke dvd_geometry(bits, channels, b, s) ?;
-    divmod(f, tail, 2008, b) ?;
-    pad = s -% 1;
-    f = f +% pad;
-    divmod(f, tail, f, s) ?;
-    f = f *% s;
-    select.eq(f, requested, 0, f, requested);
-    tag = channels -% 1;
-    tag = tag +% quant;
-    tag = tag +% freq;
-    header[0] = 12;
-    header[1] = tag;
-    header[2] = 128;
-    limit = 1;
-    goto done;
-  }
-  b = 0;
-  s = 0;
-  f = 0;
-  limit = 0;
-done:
-  allowed = limit;
-  align = bytes;
-  bitrate = br;
-  block = b;
-  spb = s;
-  frame = f;
-  return ok;
-}
-end
+fn dvd_config(header:mutbytes, bits channels rate requested:word) -> allowed align bitrate block spb frame:word
+  cap = header.len
+  guard 3 <= cap
+  guard 1 <= channels
+  guard channels <= 8
+  if bits == 16
+    quant = 0
+    goto frequency
+  guard bits == 24
+  quant = 128
+  frequency:
+  if rate == 48000
+    freq = 0
+    goto layout
+  guard rate == 96000
+  freq = 16
+  layout:
+  bytes = channels *% bits >> 3
+  br = bytes *% rate
+  br <<%= 3
+  if br <= 9800000
+    b, s = dvd_geometry(bits, channels)?
+    divmod(f, tail, 2008, b) ?
+    pad = s -% 1
+    f +%= pad
+    divmod(f, tail, f, s) ?
+    f *%= s
+    select.eq(f, requested, 0, f, requested)
+    tag = channels -% 1 +% quant +% freq
+    header[0] = 12
+    header[1] = tag
+    header[2] = 128
+    limit = 1
+    goto done
+  b = 0
+  s = 0
+  f = 0
+  limit = 0
+  done:
+  allowed = limit
+  align = bytes
+  bitrate = br
+  block = b
+  spb = s
+  frame = f
 
-proc dvd_send in samples:word spb:word block:word blocks?:word packet?:word ok = blocks packet err =
-surface frame {
-  let count:word, tail:word;
-  divmod(count, tail, samples, spb) ?;
-  packet = count *% block;
-  packet = packet +% 3;
-  blocks = count;
-  return ok;
-}
-end
+fn dvd_send(samples spb block:word) -> blocks packet:word
+  divmod(count, tail, samples, spb) ?
+  packet = count *% block +% 3
+  blocks = count
 
 # Split this packet after its three-byte header into completion of the prior
 # block, whole direct blocks, and the new tail. When no block is complete,
 # FFmpeg's frame allocation fails before changing the private carry storage.
-proc dvd_receive in bytes:word carry:word block:word spb:word samples?:word prefix?:word joined?:word direct?:word tail_at?:word tail_size?:word ok = samples prefix joined direct tail_at tail_size err =
-surface frame {
-  let total:word, count:word, rem:word, want:word, head:word, assembled:word, whole:word, at:word;
-  guard carry < block;
-  total = bytes +% carry;
-  divmod(count, rem, total, block) ?;
-  want = block -% carry;
-  select.lt(head, bytes, want, bytes, want);
-  select.eq(head, carry, 0, 0, head);
-  assembled = head == want;
-  whole = count -% assembled;
-  at = whole *% block;
-  at = at +% head;
-  samples = count *% spb;
-  prefix = head;
-  joined = assembled;
-  direct = whole;
-  tail_at = at;
-  tail_size = bytes -% at;
-  return ok;
-}
-end
+fn dvd_receive(bytes carry block spb:word) -> samples prefix joined direct tail_at tail_size:word
+  guard carry < block
+  total = bytes +% carry
+  divmod(count, rem, total, block) ?
+  want = block -% carry
+  select.lt(head, bytes, want, bytes, want)
+  select.eq(head, carry, 0, 0, head)
+  assembled = head == want
+  whole = count -% assembled
+  at = whole *% block +% head
+  samples = count *% spb
+  prefix = head
+  joined = assembled
+  direct = whole
+  tail_at = at
+  tail_size = bytes -% at
 
 # FFmpeg native channel masks in Blu-ray channel-assignment order. Zero codes
 # are reserved. The same table is used to encode the inverse mapping.
@@ -195,169 +150,127 @@ end
 # stage counts the public context updates reached by the decoder: depth, rate,
 # layout, then bitrate. A malformed header preserves earlier stages' mutations.
 # The two-byte declared payload length does not govern stock decoding.
-proc bd_header in src:bytes big:word stage?:word bits?:word rate?:word mask?:word bitrate?:word assignment?:word samples?:word payload?:word consumed?:word ok = stage bits rate mask bitrate assignment samples payload consumed err =
-surface frame {
-  let h:word, n:word, d:word, r:word, m:word, ch:word, br:word, layout:word, width:word, frames:word, body:word, used:word, eaten:word, level:word, tail:word;
-  h = src.u32be[0];
-  n = src.len;
-  body = n -% 4;
-  d = h >> 6;
-  d = d & 3;
-  invoke bd_bits(d) ?;
-  layout = h >> 12;
-  layout = layout & 15;
-  r = 0;
-  m = 0;
-  br = 0;
-  frames = 0;
-  used = 0;
-  eaten = 0;
-  level = 0;
-  guard d == 16 -> frequency, depth;
-depth:
-  guard d == 24 -> frequency, done;
-frequency:
-  r = h >> 8;
-  r = r & 15;
-  invoke bd_rate(r) ?;
-  level = 1;
-  guard r == 0 -> done, channel;
-channel:
-  m = layout;
-  invoke bd_mask(m) ?;
-  level = 2;
-  guard m == 0 -> done, geometry;
-geometry:
-  ch = layout;
-  invoke bd_channels(ch) ?;
-  tail = ch & 1;
-  ch = ch +% tail;
-  width = ch *% d;
-  br = width *% r;
-  width = width >> 3;
-  divmod(frames, tail, body, width) ?;
-  used = frames *% width;
-  eaten = used;
-  level = 3;
-  guard frames == 0 -> done, endian;
-endian:
-  guard big == 0 -> done, format;
-format:
-  guard d == 16 -> straight, done;
-straight:
-  guard layout == 3 -> all, four;
-four:
-  guard layout == 6 -> all, last;
-last:
-  guard layout == 7 -> all, done;
-all:
-  eaten = body;
-done:
-  stage = level;
-  bits = d;
-  rate = r;
-  mask = m;
-  bitrate = br;
-  assignment = layout;
-  samples = frames;
-  payload = used;
-  consumed = eaten;
-  return ok;
-}
-end
+fn bd_header(src:bytes, big:word) -> stage bits rate mask bitrate assignment samples payload consumed:word
+  h = src.u32be[0]
+  body = src.len -% 4
+  d = h >> 6 & 3
+  invoke bd_bits(d) ?
+  layout = h >> 12 & 15
+  r = 0
+  m = 0
+  br = 0
+  frames = 0
+  used = 0
+  eaten = 0
+  level = 0
+  guard d != 16 else frequency
+  guard d == 24 else done
+  frequency:
+  r = h >> 8 & 15
+  invoke bd_rate(r) ?
+  level = 1
+  guard r != 0 else done
+  m = layout
+  invoke bd_mask(m) ?
+  level = 2
+  guard m != 0 else done
+  ch = layout
+  invoke bd_channels(ch) ?
+  tail = ch & 1
+  ch +%= tail
+  width = ch *% d
+  br = width *% r
+  width >>= 3
+  divmod(frames, tail, body, width) ?
+  used = frames *% width
+  eaten = used
+  level = 3
+  guard frames != 0 else done
+  guard big != 0 else done
+  guard d == 16 else done
+  guard layout != 3 else all
+  guard layout != 6 else all
+  guard layout == 7 else done
+  all:
+  eaten = body
+  done:
+  stage = level
+  bits = d
+  rate = r
+  mask = m
+  bitrate = br
+  assignment = layout
+  samples = frames
+  payload = used
+  consumed = eaten
 
-proc bd_config in bits:word rate:word mask:word tag?:word frame?:word ok = tag frame err =
-surface frame {
-  let freq:word, quant:word, samples:word, layout:word, seen:word, x:word;
-  if bits == 16 {
-    quant = 64;
-    samples = 240;
-    goto frequency;
-  }
-  guard bits == 24;
-  quant = 192;
-  samples = 360;
-frequency:
-  if rate == 48000 {
-    freq = 1;
-    goto first;
-  }
-  if rate == 96000 {
-    freq = 4;
-    goto first;
-  }
-  guard rate == 192000;
-  freq = 5;
-first:
-  layout = 1;
-scan:
-  guard layout <= 11;
-  seen = layout;
-  invoke bd_mask(seen) ?;
-  guard seen == 0 -> advance, match;
-match:
-  guard seen == mask -> found, advance;
-advance:
-  layout = layout +% 1;
-  goto scan;
-found:
-  shl(x, layout, 4);
-  x = x +% freq;
-  shl(x, x, 8);
-  tag = x +% quant;
-  frame = samples;
-  return ok;
-}
-end
+fn bd_config(bits rate mask:word) -> tag frame:word
+  if bits == 16
+    quant = 64
+    samples = 240
+    goto frequency
+  guard bits == 24
+  quant = 192
+  samples = 360
+  frequency:
+  if rate == 48000
+    freq = 1
+    goto first
+  if rate == 96000
+    freq = 4
+    goto first
+  guard rate == 192000
+  freq = 5
+  first:
+  layout = 1
+  scan:
+  guard layout <= 11
+  seen = layout
+  invoke bd_mask(seen) ?
+  guard seen != 0 else advance
+  guard seen != mask else found
+  advance:
+  layout +%= 1
+  goto scan
+  found:
+  x = layout <<% 4
+  x +%= freq
+  x <<%= 8
+  tag = x +% quant
+  frame = samples
 
-proc bd_send in header:mutbytes tag:word samples:word packet?:word assignment?:word ok = packet assignment err =
-surface frame {
-  let cap:word, layout:word, channels:word, bits:word, stride:word, body:word, physical:word, tail:word, declared:word;
-  cap = header.len;
-  guard 4 <= cap;
-  layout = tag >> 12;
-  channels = layout;
-  invoke bd_channels(channels) ?;
-  guard 0 < channels;
-  bits = tag >> 6;
-  bits = bits & 3;
-  invoke bd_bits(bits) ?;
-  if bits != 16 {
-    guard bits == 24;
-  }
-  tail = channels & 1;
-  physical = channels +% tail;
-  stride = physical *% bits;
-  stride = stride >> 3;
-  body = stride *% samples;
-  declared = body & 0xffff;
-  header.u16be[0] = declared;
-  header.u16be[2] = tag;
-  packet = body +% 4;
-  assignment = layout;
-  return ok;
-}
-end
+fn bd_send(header:mutbytes, tag samples:word) -> packet assignment:word
+  cap = header.len
+  guard 4 <= cap
+  layout = tag >> 12
+  channels = layout
+  invoke bd_channels(channels) ?
+  guard 0 < channels
+  bits = tag >> 6 & 3
+  invoke bd_bits(bits) ?
+  if bits != 16
+    guard bits == 24
+  stride = (channels +% (channels & 1)) *% bits >> 3
+  body = stride *% samples
+  declared = body & 0xffff
+  header.u16be[0] = declared
+  header.u16be[2] = tag
+  packet = body +% 4
+  assignment = layout
 
 # Retain the planned prefix or tail in the decoder's private pending block.
 # An insufficient view is refused before any retained bytes change.
-proc dvd_preserve in src:bytes pending:mutbytes offset:word saved?:word ok = saved err =
-surface frame {
-  let size:word, cap:word, room:word, i:word, at:word, x:word;
-  size = src.len;
-  cap = pending.len;
-  guard offset <= cap;
-  room = cap -% offset;
-  guard size <= room;
-  i = 0;
-  at = offset;
-  while i != size {
-    x = src[i];
-    pending[at] = x;
-    i = i +% 1;
-    at = at +% 1;
-  }
-  saved = at;
-  return ok;
-}
-end
+fn dvd_preserve(src:bytes, pending:mutbytes, offset:word) -> saved:word
+  size = src.len
+  cap = pending.len
+  guard offset <= cap
+  room = cap -% offset
+  guard size <= room
+  i = 0
+  at = offset
+  while i != size
+    x = src[i]
+    pending[at] = x
+    i +%= 1
+    at +%= 1
+  saved = at

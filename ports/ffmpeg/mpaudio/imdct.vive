@@ -10,187 +10,141 @@
 # A long subband uses 18 temporary words, always local to this call. Its
 # byte order is internal. All products operate on the low signed 32 bits
 # of both operands, including any earlier modulo-32 doubling.
-private proc imdct_get in src:bytes at:word big:word ok = err =
-surface frame {
-  if big == 0 {
-    at = src.u32le[at];
-    return ok;
-  }
-  at = src.u32be[at];
-  return ok;
-}
-end
+private fn imdct_get(src:bytes, edit at:word, big:word)
+  if big == 0
+    at = src.u32le[at]
+    return
+  at = src.u32be[at]
 
-private proc imdct_put in dst:mutbytes at:word big:word value:word ok = err =
-surface frame {
-  let bits:word;
-  bits = value & 0xffffffff;
-  if big == 0 {
-    dst.u32le[at] = bits;
-    return ok;
-  }
-  dst.u32be[at] = bits;
-  return ok;
-}
-end
+private fn imdct_put(dst:mutbytes, at big value:word)
+  bits = value & 0xffffffff
+  if big == 0
+    dst.u32le[at] = bits
+    return
+  dst.u32be[at] = bits
 
-private proc imdct_save in dst:mutbytes value:word ok = err =
-surface frame {
-  let bits:word;
-  bits = value & 0xffffffff;
-  dst.u32le[0] = bits;
-  return ok;
-}
-end
+private fn imdct_save(dst:mutbytes, value:word)
+  bits = value & 0xffffffff
+  dst.u32le[0] = bits
 
-private proc imdct_product in x:word coeff:word shift:word ok = err =
-surface frame {
-  let c:word;
-  sar(x, x, 0, 32);
-  sar(c, coeff, 0, 32);
-  x = x *% c;
-  shr(x, x, shift);
-  x = x & 0xffffffff;
-  return ok;
-}
-end
+private fn imdct_product(edit x:word, coeff shift:word)
+  sar(x, x, 0, 32)
+  sar(c, coeff, 0, 32)
+  x *%= c
+  x >>%= shift
+  x &= 0xffffffff
 
 # The first nine-point transform reads words 0,2,...,16, and the second
 # reads 1,3,...,17 through a shifted view. Both produce interleaved rows.
-private proc imdct_nine in src:bytes tmp:mutbytes big:word ok = err =
-surface frame {
-  let a:word, b:word, c:word, d:word, e:word, f:word, g:word, h:word, k:word;
-  let t0:word, t1:word, t2:word, t3:word, v:word, coeff:word, hi:word;
-  hi = 32;
-  a = 0;
-  b = 8;
-  c = 16;
-  d = 24;
-  e = 32;
-  f = 40;
-  g = 48;
-  h = 56;
-  k = 64;
-  invoke imdct_get(src, a, big) ?;
-  invoke imdct_get(src, b, big) ?;
-  invoke imdct_get(src, c, big) ?;
-  invoke imdct_get(src, d, big) ?;
-  invoke imdct_get(src, e, big) ?;
-  invoke imdct_get(src, f, big) ?;
-  invoke imdct_get(src, g, big) ?;
-  invoke imdct_get(src, h, big) ?;
-  invoke imdct_get(src, k, big) ?;
-  t2 = e +% k;
-  t2 = t2 -% c;
-  sar(t3, g, 1, 32);
-  t3 = a +% t3;
-  t1 = a -% g;
-  sar(v, t2, 1, 32);
-  v = t1 -% v;
-  invoke imdct_save(tmp[24,4], v) ?;
-  v = t1 +% t2;
-  invoke imdct_save(tmp[64,4], v) ?;
+private fn imdct_nine(src:bytes, edit tmp:mutbytes, big:word)
+  hi = 32
+  a = 0
+  b = 8
+  c = 16
+  d = 24
+  e = 32
+  f = 40
+  g = 48
+  h = 56
+  k = 64
+  imdct_get(src, edit a, big)?
+  imdct_get(src, edit b, big)?
+  imdct_get(src, edit c, big)?
+  imdct_get(src, edit d, big)?
+  imdct_get(src, edit e, big)?
+  imdct_get(src, edit f, big)?
+  imdct_get(src, edit g, big)?
+  imdct_get(src, edit h, big)?
+  imdct_get(src, edit k, big)?
+  t2 = e +% k -% c
+  sar(t3, g, 1, 32)
+  t3 = a +% t3
+  t1 = a -% g
+  sar(v, t2, 1, 32)
+  v = t1 -% v
+  invoke imdct_save(tmp[24,4], v) ?
+  v = t1 +% t2
+  invoke imdct_save(tmp[64,4], v) ?
 
-  t0 = c +% e;
-  shl(t0, t0, 1);
-  coeff = 0x7847d909;
-  invoke imdct_product(t0, coeff, hi) ?;
-  t1 = e -% k;
-  coeff = 0xd38bcb04;
-  invoke imdct_product(t1, coeff, hi) ?;
-  t2 = c +% k;
-  shl(t2, t2, 1);
-  coeff = 0x9df24175;
-  invoke imdct_product(t2, coeff, hi) ?;
-  v = t3 -% t0;
-  v = v -% t2;
-  invoke imdct_save(tmp[40,4], v) ?;
-  v = t3 +% t0;
-  v = v +% t1;
-  invoke imdct_save(tmp[8,4], v) ?;
-  v = t3 +% t2;
-  v = v -% t1;
-  invoke imdct_save(tmp[56,4], v) ?;
+  t0 = c +% e
+  t0 <<%= 1
+  coeff = 0x7847d909
+  imdct_product(edit t0, coeff, hi)?
+  t1 = e -% k
+  coeff = 0xd38bcb04
+  imdct_product(edit t1, coeff, hi)?
+  t2 = c +% k
+  t2 <<%= 1
+  coeff = 0x9df24175
+  imdct_product(edit t2, coeff, hi)?
+  v = t3 -% t0 -% t2
+  invoke imdct_save(tmp[40,4], v) ?
+  v = t3 +% t0 +% t1
+  invoke imdct_save(tmp[8,4], v) ?
+  v = t3 +% t2 -% t1
+  invoke imdct_save(tmp[56,4], v) ?
 
-  v = f +% h;
-  v = v -% b;
-  shl(v, v, 1);
-  coeff = 0x9126145f;
-  invoke imdct_product(v, coeff, hi) ?;
-  invoke imdct_save(tmp[16,4], v) ?;
-  t2 = b +% f;
-  shl(t2, t2, 1);
-  coeff = 0x7e0e2e32;
-  invoke imdct_product(t2, coeff, hi) ?;
-  t3 = f -% h;
-  coeff = 0xa8715e2e;
-  invoke imdct_product(t3, coeff, hi) ?;
-  shl(t0, d, 1);
-  coeff = 0x6ed9eba1;
-  invoke imdct_product(t0, coeff, hi) ?;
-  t1 = b +% h;
-  shl(t1, t1, 1);
-  coeff = 0xadb922b7;
-  invoke imdct_product(t1, coeff, hi) ?;
-  v = t2 +% t3;
-  v = v +% t0;
-  invoke imdct_save(tmp[0,4], v) ?;
-  v = t2 +% t1;
-  v = v -% t0;
-  invoke imdct_save(tmp[48,4], v) ?;
-  v = t3 -% t1;
-  v = v -% t0;
-  invoke imdct_save(tmp[32,4], v) ?;
-  return ok;
-}
-end
+  v = f +% h -% b
+  v <<%= 1
+  coeff = 0x9126145f
+  imdct_product(edit v, coeff, hi)?
+  invoke imdct_save(tmp[16,4], v) ?
+  t2 = b +% f
+  t2 <<%= 1
+  coeff = 0x7e0e2e32
+  imdct_product(edit t2, coeff, hi)?
+  t3 = f -% h
+  coeff = 0xa8715e2e
+  imdct_product(edit t3, coeff, hi)?
+  t0 = d <<% 1
+  coeff = 0x6ed9eba1
+  imdct_product(edit t0, coeff, hi)?
+  t1 = b +% h
+  t1 <<%= 1
+  coeff = 0xadb922b7
+  imdct_product(edit t1, coeff, hi)?
+  v = t2 +% t3 +% t0
+  invoke imdct_save(tmp[0,4], v) ?
+  v = t2 +% t1 -% t0
+  invoke imdct_save(tmp[48,4], v) ?
+  v = t3 -% t1 -% t0
+  invoke imdct_save(tmp[32,4], v) ?
 
 # Both scans descend so each addition uses the original left neighbor.
-private proc imdct_prefix in src:mutbytes big:word distance:word stop:word ok = err =
-surface frame {
-  let at:word, x:word, y:word;
-  at = 68;
-next:
-  x = at;
-  invoke imdct_get(src, x, big) ?;
-  y = at -% distance;
-  invoke imdct_get(src, y, big) ?;
-  x = x +% y;
-  invoke imdct_put(src, at, big, x) ?;
-  if at != stop {
-    at = at -% distance;
-    goto next;
-  }
-  return ok;
-}
-end
+private fn imdct_prefix(edit src:mutbytes, big distance stop:word)
+  at = 68
+  next:
+  x = at
+  imdct_get(src, edit x, big)?
+  y = at -% distance
+  imdct_get(src, edit y, big)?
+  x +%= y
+  imdct_put(src, at, big, x)?
+  if at != stop
+    at -%= distance
+    goto next
 
 # The 18 windows address output samples 32 words apart. Previous and
 # next overlap share the same four-word-stride column.
-private proc imdct_overlap in buf:mutbytes out:mutbytes win:bytes sample:word current:word next:word big:word ok = err =
-surface frame {
-  let at:word, coeff:word, y:word, prior:word, hi:word;
-  hi = 32;
-  shl(coeff, sample, 2);
-  invoke imdct_get(win, coeff, big) ?;
-  y = current;
-  invoke imdct_product(y, coeff, hi) ?;
-  shl(at, sample, 4);
-  prior = at;
-  invoke imdct_get(buf, prior, big) ?;
-  y = y +% prior;
-  shl(at, sample, 7);
-  invoke imdct_put(out, at, big, y) ?;
-  shl(coeff, sample, 2);
-  coeff = coeff +% 80;
-  invoke imdct_get(win, coeff, big) ?;
-  y = next;
-  invoke imdct_product(y, coeff, hi) ?;
-  shl(at, sample, 4);
-  invoke imdct_put(buf, at, big, y) ?;
-  return ok;
-}
-end
+private fn imdct_overlap(edit buf out:mutbytes, win:bytes, sample current next big:word)
+  hi = 32
+  coeff = sample <<% 2
+  imdct_get(win, edit coeff, big)?
+  y = current
+  imdct_product(edit y, coeff, hi)?
+  at = sample <<% 4
+  prior = at
+  imdct_get(buf, edit prior, big)?
+  y +%= prior
+  at = sample <<% 7
+  imdct_put(out, at, big, y)?
+  coeff = sample <<% 2
+  coeff +%= 80
+  imdct_get(win, edit coeff, big)?
+  y = next
+  imdct_product(edit y, coeff, hi)?
+  at = sample <<% 4
+  imdct_put(buf, at, big, y)?
 
 # icos36h[j] and icos36[8-j], in the order used by the fixed window pass.
 private table imdct_cos_high u32
@@ -200,375 +154,305 @@ private table imdct_cos_frac u32
   0x2de5151 0xf746ea 0x976fd9 0x6f94a2
 end
 
-private proc imdct36_band in hybrid:mutbytes buf:mutbytes out:mutbytes win:bytes tmp:mutbytes big:word ok = err =
-surface frame {
-  let distance:word, stop:word, j:word, at:word, a:word, b:word, c:word, d:word;
-  let s0:word, s1:word, s2:word, s3:word, coeff:word, hi:word, frac:word;
-  let current:word, next:word, sample:word;
-  distance = 4;
-  stop = 4;
-  invoke imdct_prefix(hybrid, big, distance, stop) ?;
-  distance = 8;
-  stop = 12;
-  invoke imdct_prefix(hybrid, big, distance, stop) ?;
-  invoke imdct_nine(hybrid[0,68], tmp[0,68], big) ?;
-  invoke imdct_nine(hybrid[4,68], tmp[4,68], big) ?;
-  j = 0;
-  hi = 32;
-  frac = 23;
-  s2 = 0;
-  s3 = 0;
-butterfly:
-  shl(at, j, 4);
-  a = tmp.u32le[at];
-  at = at +% 4;
-  b = tmp.u32le[at];
-  coeff = j;
-  invoke imdct_cos_high(coeff) ?;
-  if j == 4 {
-    s0 = a;
-    shl(s1, b, 1);
-    goto upper;
-  }
-  at = at +% 4;
-  c = tmp.u32le[at];
-  at = at +% 4;
-  d = tmp.u32le[at];
-  s0 = c +% a;
-  s2 = c -% a;
-  s1 = d +% b;
-  shl(s1, s1, 1);
-  s3 = d -% b;
-upper:
-  invoke imdct_product(s1, coeff, hi) ?;
-  next = s0 +% s1;
-  current = s0 -% s1;
-  sample = 9 +% j;
-  invoke imdct_overlap(buf, out, win, sample, current, next, big) ?;
-  sample = 8 -% j;
-  invoke imdct_overlap(buf, out, win, sample, current, next, big) ?;
-  if j != 4 {
-    coeff = j;
-    invoke imdct_cos_frac(coeff) ?;
-    invoke imdct_product(s3, coeff, frac) ?;
-    next = s2 +% s3;
-    current = s2 -% s3;
-    sample = 17 -% j;
-    invoke imdct_overlap(buf, out, win, sample, current, next, big) ?;
-    sample = j;
-    invoke imdct_overlap(buf, out, win, sample, current, next, big) ?;
-    j = j +% 1;
-    goto butterfly;
-  }
-  return ok;
-}
-end
+private fn imdct36_band(edit hybrid buf out:mutbytes, win:bytes, edit tmp:mutbytes, big:word)
+  distance = 4
+  stop = 4
+  imdct_prefix(edit hybrid, big, distance, stop)?
+  distance = 8
+  stop = 12
+  imdct_prefix(edit hybrid, big, distance, stop)?
+  invoke imdct_nine(hybrid[0,68], tmp[0,68], big) ?
+  invoke imdct_nine(hybrid[4,68], tmp[4,68], big) ?
+  j = 0
+  hi = 32
+  frac = 23
+  s2 = 0
+  s3 = 0
+  butterfly:
+  at = j <<% 4
+  a = tmp.u32le[at]
+  at +%= 4
+  b = tmp.u32le[at]
+  coeff = j
+  invoke imdct_cos_high(coeff) ?
+  if j == 4
+    s0 = a
+    s1 = b <<% 1
+    goto upper
+  at +%= 4
+  c = tmp.u32le[at]
+  at +%= 4
+  d = tmp.u32le[at]
+  s0 = c +% a
+  s2 = c -% a
+  s1 = d +% b
+  s1 <<%= 1
+  s3 = d -% b
+  upper:
+  imdct_product(edit s1, coeff, hi)?
+  next = s0 +% s1
+  current = s0 -% s1
+  sample = 9 +% j
+  imdct_overlap(edit buf, edit out, win, sample, current, next, big)?
+  sample = 8 -% j
+  imdct_overlap(edit buf, edit out, win, sample, current, next, big)?
+  if j != 4
+    coeff = j
+    invoke imdct_cos_frac(coeff) ?
+    imdct_product(edit s3, coeff, frac)?
+    next = s2 +% s3
+    current = s2 -% s3
+    sample = 17 -% j
+    imdct_overlap(edit buf, edit out, win, sample, current, next, big)?
+    sample = j
+    imdct_overlap(edit buf, edit out, win, sample, current, next, big)?
+    j +%= 1
+    goto butterfly
 
 # One native S32 column at the real decoder's strides, with its chosen
 # padded 40-word window row. All caller-visible writes follow admission.
-proc mp3_imdct36_fixed in hybrid:mutbytes buf:mutbytes out:mutbytes win:bytes tmp:mutbytes big:word written?:word ok = written err =
-surface frame {
-  let n:word;
-  guard big <= 1;
-  n = hybrid.len;
-  guard 72 <= n;
-  n = buf.len;
-  guard 276 <= n;
-  n = out.len;
-  guard 2180 <= n;
-  n = win.len;
-  guard 160 <= n;
-  n = tmp.len;
-  guard 72 <= n;
-  invoke imdct36_band(hybrid, buf, out, win, tmp, big) ?;
-  written = 18;
-  return ok;
-}
-end
+fn mp3_imdct36_fixed(edit hybrid buf out:mutbytes, win:bytes, edit tmp:mutbytes, big:word) -> written:word
+  guard big <= 1
+  n = hybrid.len
+  guard 72 <= n
+  n = buf.len
+  guard 276 <= n
+  n = out.len
+  guard 2180 <= n
+  n = win.len
+  guard 160 <= n
+  n = tmp.len
+  guard 72 <= n
+  imdct36_band(edit hybrid, edit buf, edit out, win, edit tmp, big)?
+  written = 18
 
-private proc imdct_pair in dst:mutbytes left:word right:word big:word value:word ok = err =
-surface frame {
-  invoke imdct_put(dst, left, big, value) ?;
-  invoke imdct_put(dst, right, big, value) ?;
-  return ok;
-}
-end
+private fn imdct_pair(edit dst:mutbytes, left right big value:word)
+  imdct_put(dst, left, big, value)?
+  imdct_put(dst, right, big, value)?
 
 # One of three short windows. Its six input lines are three words apart.
-private proc imdct12_band in src:bytes dst:mutbytes big:word ok = err =
-surface frame {
-  let a:word, b:word, c:word, d:word, e:word, f:word, t1:word, t2:word;
-  let left:word, right:word, value:word, coeff:word, hi:word;
-  hi = 32;
-  a = 0;
-  b = 12;
-  c = 24;
-  d = 36;
-  e = 48;
-  f = 60;
-  invoke imdct_get(src, a, big) ?;
-  invoke imdct_get(src, b, big) ?;
-  invoke imdct_get(src, c, big) ?;
-  invoke imdct_get(src, d, big) ?;
-  invoke imdct_get(src, e, big) ?;
-  invoke imdct_get(src, f, big) ?;
-  f = f +% e;
-  e = e +% d;
-  d = d +% c;
-  c = c +% b;
-  b = b +% a;
-  f = f +% d;
-  d = d +% b;
-  coeff = 0x6ed9eba1;
-  shl(c, c, 1);
-  invoke imdct_product(c, coeff, hi) ?;
-  shl(d, d, 2);
-  invoke imdct_product(d, coeff, hi) ?;
-  t1 = a -% e;
-  t2 = b -% f;
-  shl(t2, t2, 1);
-  coeff = 0x5a82799a;
-  invoke imdct_product(t2, coeff, hi) ?;
-  value = t1 +% t2;
-  left = 28;
-  right = 40;
-  invoke imdct_pair(dst, left, right, big, value) ?;
-  value = t1 -% t2;
-  left = 4;
-  right = 16;
-  invoke imdct_pair(dst, left, right, big, value) ?;
+private fn imdct12_band(src:bytes, edit dst:mutbytes, big:word)
+  hi = 32
+  a = 0
+  b = 12
+  c = 24
+  d = 36
+  e = 48
+  f = 60
+  imdct_get(src, edit a, big)?
+  imdct_get(src, edit b, big)?
+  imdct_get(src, edit c, big)?
+  imdct_get(src, edit d, big)?
+  imdct_get(src, edit e, big)?
+  imdct_get(src, edit f, big)?
+  f +%= e
+  e +%= d
+  d +%= c
+  c +%= b
+  b +%= a
+  f +%= d
+  d +%= b
+  coeff = 0x6ed9eba1
+  c <<%= 1
+  imdct_product(edit c, coeff, hi)?
+  d <<%= 2
+  imdct_product(edit d, coeff, hi)?
+  t1 = a -% e
+  t2 = b -% f
+  t2 <<%= 1
+  coeff = 0x5a82799a
+  imdct_product(edit t2, coeff, hi)?
+  value = t1 +% t2
+  left = 28
+  right = 40
+  imdct_pair(edit dst, left, right, big, value)?
+  value = t1 -% t2
+  left = 4
+  right = 16
+  imdct_pair(edit dst, left, right, big, value)?
 
-  sar(value, e, 1, 32);
-  a = a +% value;
-  e = a +% c;
-  shl(value, b, 1);
-  f = f +% value;
-  b = f +% d;
-  coeff = 0x4241f706;
-  invoke imdct_product(b, coeff, hi) ?;
-  value = e +% b;
-  left = 32;
-  right = 36;
-  invoke imdct_pair(dst, left, right, big, value) ?;
-  value = e -% b;
-  left = 8;
-  right = 12;
-  invoke imdct_pair(dst, left, right, big, value) ?;
+  sar(value, e, 1, 32)
+  a +%= value
+  e = a +% c
+  value = b <<% 1
+  f +%= value
+  b = f +% d
+  coeff = 0x4241f706
+  imdct_product(edit b, coeff, hi)?
+  value = e +% b
+  left = 32
+  right = 36
+  imdct_pair(edit dst, left, right, big, value)?
+  value = e -% b
+  left = 8
+  right = 12
+  imdct_pair(edit dst, left, right, big, value)?
 
-  a = a -% c;
-  f = f -% d;
-  shl(f, f, 1);
-  coeff = 0x7ba3751d;
-  invoke imdct_product(f, coeff, hi) ?;
-  value = a -% f;
-  left = 0;
-  right = 20;
-  invoke imdct_pair(dst, left, right, big, value) ?;
-  value = a +% f;
-  left = 24;
-  right = 44;
-  invoke imdct_pair(dst, left, right, big, value) ?;
-  return ok;
-}
-end
+  a -%= c
+  f -%= d
+  f <<%= 1
+  coeff = 0x7ba3751d
+  imdct_product(edit f, coeff, hi)?
+  value = a -% f
+  left = 0
+  right = 20
+  imdct_pair(edit dst, left, right, big, value)?
+  value = a +% f
+  left = 24
+  right = 44
+  imdct_pair(edit dst, left, right, big, value)?
 
-proc mp3_imdct12_fixed in hybrid:bytes out:mutbytes big:word written?:word ok = written err =
-surface frame {
-  let n:word;
-  guard big <= 1;
-  n = hybrid.len;
-  guard 64 <= n;
-  n = out.len;
-  guard 48 <= n;
-  invoke imdct12_band(hybrid, out, big) ?;
-  written = 12;
-  return ok;
-}
-end
+fn mp3_imdct12_fixed(hybrid:bytes, edit out:mutbytes, big:word) -> written:word
+  guard big <= 1
+  n = hybrid.len
+  guard 64 <= n
+  n = out.len
+  guard 48 <= n
+  imdct12_band(hybrid, edit out, big)?
+  written = 12
 
 # Pass the old overlap straight through to output. Short blocks first
 # publish six samples this way. Inactive bands drain all 18 and clear them.
-private proc imdct_drain in buf:mutbytes out:mutbytes big:word count:word clear:word ok = err =
-surface frame {
-  let i:word, source:word, dest:word, value:word, zero:word;
-  i = 0;
-  zero = 0;
-next:
-  shl(source, i, 4);
-  value = source;
-  invoke imdct_get(buf, value, big) ?;
-  shl(dest, i, 7);
-  invoke imdct_put(out, dest, big, value) ?;
-  if clear != 0 {
-    invoke imdct_put(buf, source, big, zero) ?;
-  }
-  i = i +% 1;
-  guard i < count -> next, done;
-done:
-  return ok;
-}
-end
+private fn imdct_drain(edit buf out:mutbytes, big count clear:word)
+  i = 0
+  zero = 0
+  next:
+  source = i <<% 4
+  value = source
+  imdct_get(buf, edit value, big)?
+  dest = i <<% 7
+  imdct_put(out, dest, big, value)?
+  if clear != 0
+    imdct_put(buf, source, big, zero)?
+  i +%= 1
+  guard i >= count else next
 
 # Each short transform advances six samples. The first two hops publish
 # their first half and save their second half in overlap. The third adds
 # its first half to the retained overlap and clears the last six slots.
-private proc imdct_short_hop in buf:mutbytes out:mutbytes win:bytes tmp:bytes big:word hop:word ok = err =
-surface frame {
-  let i:word, at:word, coeff:word, value:word, prior:word, hi:word, zero:word;
-  let readBase:word, writeBase:word, outBase:word, offset:word;
-  hi = 32;
-  i = 0;
-  zero = 0;
-  select.eq(readBase, hop, 0, 96, 192);
-  select.eq(writeBase, hop, 0, 192, 0);
-  select.eq(outBase, hop, 0, 768, 1536);
-  guard hop == 2 -> tail, next;
-tail:
-  readBase = 0;
-  writeBase = 96;
-next:
-  shl(at, i, 2);
-  value = at;
-  coeff = at;
-  invoke imdct_get(tmp, value, big) ?;
-  invoke imdct_get(win, coeff, big) ?;
-  invoke imdct_product(value, coeff, hi) ?;
-  shl(offset, i, 4);
-  at = offset +% readBase;
-  prior = at;
-  invoke imdct_get(buf, prior, big) ?;
-  value = value +% prior;
-  if hop == 2 {
-    invoke imdct_put(buf, at, big, value) ?;
-    at = offset +% 192;
-    invoke imdct_put(buf, at, big, zero) ?;
-    goto second_half;
-  }
-  shl(at, i, 7);
-  at = at +% outBase;
-  invoke imdct_put(out, at, big, value) ?;
-second_half:
-  shl(at, i, 2);
-  at = at +% 24;
-  value = at;
-  coeff = at;
-  invoke imdct_get(tmp, value, big) ?;
-  invoke imdct_get(win, coeff, big) ?;
-  invoke imdct_product(value, coeff, hi) ?;
-  at = offset +% writeBase;
-  invoke imdct_put(buf, at, big, value) ?;
-  i = i +% 1;
-  guard i < 6 -> next, done;
-done:
-  return ok;
-}
-end
+private fn imdct_short_hop(edit buf out:mutbytes, win tmp:bytes, big hop:word)
+  hi = 32
+  i = 0
+  zero = 0
+  select.eq(readBase, hop, 0, 96, 192)
+  select.eq(writeBase, hop, 0, 192, 0)
+  select.eq(outBase, hop, 0, 768, 1536)
+  guard hop == 2 else next
+  readBase = 0
+  writeBase = 96
+  next:
+  at = i <<% 2
+  value = at
+  coeff = at
+  imdct_get(tmp, edit value, big)?
+  imdct_get(win, edit coeff, big)?
+  imdct_product(edit value, coeff, hi)?
+  offset = i <<% 4
+  at = offset +% readBase
+  prior = at
+  imdct_get(buf, edit prior, big)?
+  value +%= prior
+  if hop == 2
+    imdct_put(buf, at, big, value)?
+    at = offset +% 192
+    imdct_put(buf, at, big, zero)?
+    goto second_half
+  at = i <<% 7
+  at +%= outBase
+  imdct_put(out, at, big, value)?
+  second_half:
+  at = i <<% 2
+  at +%= 24
+  value = at
+  coeff = at
+  imdct_get(tmp, edit value, big)?
+  imdct_get(win, edit coeff, big)?
+  imdct_product(edit value, coeff, hi)?
+  at = offset +% writeBase
+  imdct_put(buf, at, big, value)?
+  i +%= 1
+  guard i >= 6 else next
 
-private proc imdct_short_band in hybrid:bytes buf:mutbytes out:mutbytes win:bytes tmp:mutbytes big:word ok = err =
-surface frame {
-  let hop:word, at:word, count:word, clear:word;
-  count = 6;
-  clear = 0;
-  invoke imdct_drain(buf, out, big, count, clear) ?;
-  hop = 0;
-next:
-  shl(at, hop, 2);
-  invoke imdct12_band(hybrid[at,64], tmp, big) ?;
-  invoke imdct_short_hop(buf, out, win, tmp, big, hop) ?;
-  hop = hop +% 1;
-  guard hop < 3 -> next, done;
-done:
-  return ok;
-}
-end
+private fn imdct_short_band(hybrid:bytes, edit buf out:mutbytes, win:bytes, edit tmp:mutbytes, big:word)
+  count = 6
+  clear = 0
+  imdct_drain(edit buf, edit out, big, count, clear)?
+  hop = 0
+  next:
+  at = hop <<% 2
+  invoke imdct12_band(hybrid[at,64], tmp, big) ?
+  imdct_short_hop(edit buf, edit out, win, tmp, big, hop)?
+  hop +%= 1
+  guard hop >= 3 else next
 
 # The scalar decoder processes at least two bands. Above that floor the
 # last nonzero 32-bit spectral line determines the number of active bands.
-private proc imdct_limit in hybrid:bytes count?:word ok = count err =
-surface frame {
-  let at:word, base:word, x:word, bands:word;
-  bands = 32;
-  at = 2304;
-  base = 2232;
-scan:
-  at = at -% 4;
-  x = hybrid.u32le[at];
-  guard x == 0 -> empty, done;
-empty:
-  guard at == base -> lower, scan;
-lower:
-  bands = bands -% 1;
-  guard bands == 2 -> done, next_band;
-next_band:
-  base = base -% 72;
-  goto scan;
-done:
-  count = bands;
-  return ok;
-}
-end
+private fn imdct_limit(hybrid:bytes) -> count:word
+  bands = 32
+  at = 2304
+  base = 2232
+  scan:
+  at -%= 4
+  x = hybrid.u32le[at]
+  guard x == 0 else done
+  guard at == base else scan
+  bands -%= 1
+  guard bands != 2 else done
+  base -%= 72
+  goto scan
+  done:
+  count = bands
 
 # A full fixed granule. The 576-word overlap buffer holds groups of four
 # interleaved subbands. The 18x32 output is time-major. The original
 # fixed window table has eight 40-word rows with frequency inversion
 # already folded into rows 4..7.
-proc mp3_imdct_fixed in hybrid:mutbytes buf:mutbytes out:mutbytes wins:bytes tmp:mutbytes block:word mixed:word big:word active?:word ok = active err =
-surface frame {
-  let n:word, limit:word, band:word, h:word, b:word, o:word, row:word, w:word;
-  let longEnd:word, at:word, count:word, clear:word;
-  guard block <= 3;
-  guard mixed <= 1;
-  guard big <= 1;
-  n = hybrid.len;
-  guard 2304 <= n;
-  n = buf.len;
-  guard 2304 <= n;
-  n = out.len;
-  guard 2304 <= n;
-  n = wins.len;
-  guard 1280 <= n;
-  n = tmp.len;
-  guard 72 <= n;
-  invoke imdct_limit(hybrid, limit) ?;
-  longEnd = limit;
-  if block == 2 {
-    shl(longEnd, mixed, 1);
-  }
-  band = 0;
-next:
-  h = band *% 72;
-  b = band >> 2;
-  b = b *% 288;
-  at = band & 3;
-  shl(at, at, 2);
-  b = b +% at;
-  shl(o, band, 2);
-  if band < limit {
-    row = band & 1;
-    shl(row, row, 2);
-    if band < longEnd {
-      at = block;
-      if mixed != 0 {
-        select.le(at, band, 1, 0, block);
-      }
-      row = row +% at;
-      w = row *% 160;
-      invoke imdct36_band(hybrid[h,72], buf[b,276], out[o,2180], wins[w,160], tmp, big) ?;
-      goto advance;
-    }
-    row = row +% 2;
-    w = row *% 160;
-    invoke imdct_short_band(hybrid[h,72], buf[b,276], out[o,2180], wins[w,160], tmp, big) ?;
-    goto advance;
-  }
-  count = 18;
-  clear = 1;
-  invoke imdct_drain(buf[b,276], out[o,2180], big, count, clear) ?;
-advance:
-  band = band +% 1;
-  guard band < 32 -> next, done;
-done:
-  active = limit;
-  return ok;
-}
-end
+fn mp3_imdct_fixed(edit hybrid buf out:mutbytes, wins:bytes, edit tmp:mutbytes, block mixed big:word) -> active:word
+  let limit:word
+  guard block <= 3
+  guard mixed <= 1
+  guard big <= 1
+  n = hybrid.len
+  guard 2304 <= n
+  n = buf.len
+  guard 2304 <= n
+  n = out.len
+  guard 2304 <= n
+  n = wins.len
+  guard 1280 <= n
+  n = tmp.len
+  guard 72 <= n
+  limit = imdct_limit(hybrid)?
+  longEnd = limit
+  if block == 2
+    longEnd = mixed <<% 1
+  band = 0
+  next:
+  h = band *% 72
+  b = (band >> 2) *% 288
+  at = band & 3
+  at <<%= 2
+  b +%= at
+  o = band <<% 2
+  if band < limit
+    row = band & 1
+    row <<%= 2
+    if band < longEnd
+      at = block
+      if mixed != 0
+        select.le(at, band, 1, 0, block)
+      row +%= at
+      w = row *% 160
+      invoke imdct36_band(hybrid[h,72], buf[b,276], out[o,2180], wins[w,160], tmp, big) ?
+      goto advance
+    row +%= 2
+    w = row *% 160
+    invoke imdct_short_band(hybrid[h,72], buf[b,276], out[o,2180], wins[w,160], tmp, big) ?
+    goto advance
+  count = 18
+  clear = 1
+  invoke imdct_drain(buf[b,276], out[o,2180], big, count, clear) ?
+  advance:
+  band +%= 1
+  guard band >= 32 else next
+  active = limit

@@ -8,118 +8,100 @@ private map mp3_emit_spectra u16le u16le word_identity
 # Read a frame's authenticated side bytes and assemble its true Layer III main
 # data. Both output byte views are scratch; the caller exchanges its old
 # history for following only when the packet has been accepted.
-proc mp3_prepare in packet:bytes previous:bytes side:mutbytes main:mutbytes following:mutbytes length?:word kept?:word missing?:word ok = length kept missing err =
-surface frame {
-  let at:word, back:word, n:word, k:word, gap:word;
-  invoke mp3_side_info(packet, side, at, back) ?;
-  invoke mp3_join(previous, packet, at, back, main, following, n, k, gap) ?;
-  length = n;
-  kept = k;
-  missing = gap;
-  return ok;
-}
-end
+fn mp3_prepare(packet previous:bytes, edit side main following:mutbytes) -> length kept missing:word
+  let at back n k gap:word
+  at, back = mp3_side_info(packet, edit side)?
+  n, k, gap = mp3_join(previous, packet, at, back, edit main, edit following)?
+  length = n
+  kept = k
+  missing = gap
 
 # end is the first bit of the following granule, including any stuffing bits
 # left after its last complete count1 symbol. Factors and work are private
 # scratch; the 576 output coefficients are published together.
-proc mp3_read_granule in main:bytes row:bytes previous:bytes factors:mutbytes work:mutbytes out:mutbytes start:word lsf:word intensity:word end?:word preflag?:word terms?:word ok = end preflag terms err =
-surface frame {
-  let part:word, sf:word, block:word, mixed:word, scfsi:word, initial:word, pos:word, pre:word, used:word, coded:word, stop:word, room:word;
-  part = row.u16le[0];
-  room = 0xffffffffffffffff -% start;
-  guard part <= room;
-  stop = start +% part;
-  sf = row.u16le[6];
-  block = row[8];
-  mixed = row[9];
-  scfsi = row[19];
-  initial = row[16];
-  invoke mp3_scalefactors(main, previous, factors, start, part, lsf, sf, block, mixed, scfsi, intensity, initial, pos, pre) ?;
-  invoke mp3_quantized(main, row, pos, stop, work, out, used, coded) ?;
-  end = stop;
-  preflag = pre;
-  terms = used;
-  return ok;
-}
-end
+fn mp3_read_granule(main row previous:bytes, edit factors work out:mutbytes, edit start:word, lsf intensity:word) -> end preflag terms:word
+  let pos pre used coded:word
+  part = row.u16le[0]
+  room = 0xffffffffffffffff -% start
+  guard part <= room
+  stop = start +% part
+  sf = row.u16le[6]
+  block = row[8]
+  mixed = row[9]
+  scfsi = row[19]
+  initial = row[16]
+  pos, pre = mp3_scalefactors(main, previous, factors, edit start, part, lsf, edit sf, block, mixed, scfsi, intensity, initial)?
+  used, coded = mp3_quantized(main, row, pos, stop, edit work, edit out)?
+  end = stop
+  preflag = pre
+  terms = used
 
 # Incomplete initial reservoir history conceals *whole* granules across all
 # channels, as in the original decoder. The bit cursor still advances by each
 # row's part2_3_length. A later granule can resume in this same packet.
-proc mp3_entropy_rows in packet:bytes main:bytes side:mutbytes first:mutbytes second:mutbytes work:mutbytes staged:mutbytes out:mutbytes missing:word rows?:word concealed?:word ok = rows concealed err =
-surface frame {
-  let raw:word, layer:word, rateIndex:word, lsf:word, channels:word, modeExt:word, crc:word, count:word, groups:word, need:word, n:word;
-  let gap:word, bits:word, grp:word, ch:word, row:word, at:word, dest:word, bank:word, skip:word, skipped:word, part:word, term:word, pos:word, pre:word, words:word, emitted:word, intensity:word, bit:word, zeroAt:word, zeroEnd:word;
-  raw = packet.u32be[0];
-  invoke mpa_codes(raw, layer, rateIndex, lsf, channels, modeExt, crc) ?;
-  guard layer == 3;
-  guard missing <= 511;
-  select.eq(groups, lsf, 0, 2, 1);
-  count = groups *% channels;
-  need = count *% 32;
-  n = side.len;
-  guard need <= n;
-  need = channels *% 40;
-  n = first.len;
-  guard need <= n;
-  n = second.len;
-  guard need <= n;
-  n = work.len;
-  guard 1152 <= n;
-  need = count *% 1152;
-  n = staged.len;
-  guard need <= n;
-  n = out.len;
-  guard need <= n;
-  shl(gap, missing, 3);
-  grp = 0;
-  row = 0;
-  bits = 0;
-  skipped = 0;
-granule:
-  skip = bits < gap;
-  ch = 0;
-channel:
-  at = row *% 32;
-  dest = row *% 1152;
-  bank = ch *% 40;
-  part = side.u16le[at];
-  if skip != 0 {
-    skipped = skipped +% 1;
-    zeroAt = dest;
-    zeroEnd = dest +% 1152;
-  zero_band:
-    staged.u16le[zeroAt] = 0;
-    zeroAt = zeroAt +% 2;
-    guard zeroAt < zeroEnd -> zero_band, advance;
-  }
-  pos = bits -% gap;
-  intensity = modeExt & 1;
-  select.eq(intensity, ch, 1, intensity, 0);
-  if grp == 0 {
-    invoke mp3_read_granule(main, side[at,32], second[bank,40], first[bank,40], work, staged[dest,1152], pos, lsf, intensity, term, pre, words) ?;
-    goto remember;
-  }
-  invoke mp3_read_granule(main, side[at,32], first[bank,40], second[bank,40], work, staged[dest,1152], pos, lsf, intensity, term, pre, words) ?;
-remember:
-  bit = at +% 16;
-  side[bit] = pre;
-  drop(pre);
-  drop(words);
-  drop(term);
-advance:
-  bits = bits +% part;
-  ch = ch +% 1;
-  row = row +% 1;
-  guard ch < channels -> channel, group_end;
-group_end:
-  grp = grp +% 1;
-  guard grp < groups -> granule, publish;
-publish:
-  invoke mp3_emit_spectra(staged[0,need], out[0,need], emitted) ?;
-  rows = count;
-  concealed = skipped;
-  return ok;
-}
-end
+fn mp3_entropy_rows(packet main:bytes, edit side first second work staged out:mutbytes, missing:word) -> rows concealed:word
+  let layer rateIndex lsf channels modeExt crc:word
+  let term pre words emitted:word
+  raw = packet.u32be[0]
+  invoke mpa_codes(raw, layer, rateIndex, lsf, channels, modeExt, crc) ?
+  guard layer == 3
+  guard missing <= 511
+  select.eq(groups, lsf, 0, 2, 1)
+  count = groups *% channels
+  need = count *% 32
+  n = side.len
+  guard need <= n
+  need = channels *% 40
+  n = first.len
+  guard need <= n
+  n = second.len
+  guard need <= n
+  n = work.len
+  guard 1152 <= n
+  need = count *% 1152
+  n = staged.len
+  guard need <= n
+  n = out.len
+  guard need <= n
+  gap = missing <<% 3
+  grp = 0
+  row = 0
+  bits = 0
+  skipped = 0
+  granule:
+  skip = bits < gap
+  ch = 0
+  channel:
+  at = row *% 32
+  dest = row *% 1152
+  bank = ch *% 40
+  part = side.u16le[at]
+  if skip != 0
+    skipped +%= 1
+    zeroAt = dest
+    zeroEnd = dest +% 1152
+    zero_band:
+    staged.u16le[zeroAt] = 0
+    zeroAt +%= 2
+    guard zeroAt < zeroEnd -> zero_band, advance
+  pos = bits -% gap
+  intensity = modeExt & 1
+  select.eq(intensity, ch, 1, intensity, 0)
+  if grp == 0
+    invoke mp3_read_granule(main, side[at,32], second[bank,40], first[bank,40], work, staged[dest,1152], pos, lsf, intensity, term, pre, words) ?
+    goto remember
+  invoke mp3_read_granule(main, side[at,32], first[bank,40], second[bank,40], work, staged[dest,1152], pos, lsf, intensity, term, pre, words) ?
+  remember:
+  bit = at +% 16
+  side[bit] = pre
+  drop pre, words, term
+  advance:
+  bits +%= part
+  ch +%= 1
+  row +%= 1
+  guard ch >= channels else channel
+  grp +%= 1
+  guard grp >= groups else granule
+  invoke mp3_emit_spectra(staged[0,need], out[0,need], emitted) ?
+  rows = count
+  concealed = skipped

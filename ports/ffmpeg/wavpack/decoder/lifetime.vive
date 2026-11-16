@@ -30,38 +30,25 @@ private foreign trusted nounwind proc take_block c ff_vive_wv_take_block in ctx:
 private foreign trusted nounwind proc free_block c ff_vive_wv_free_block in value:word ok = err =
 private foreign trusted nounwind proc end_blocks c ff_vive_wv_end_blocks in ctx:word ok = err =
 
-private proc release_ref in item:WvReference ok - err -
-surface frame {
-  let value:word;
-  unpack(item, value);
-  invoke unref(value) ?;
-  return ok;
-}
-end
+private fn release_ref(take item:WvReference)
+  let value:word
+  unpack(item, value)
+  invoke unref(value) ?
 
-private proc publish_ref in item:WvReference ctx:word slot:word ok ctx slot err ctx slot
-surface frame {
-  let value:word;
-  unpack(item, value);
-  invoke store_ref(ctx, slot, value) -> done, undo;
-undo:
-  invoke unref(value) -> refused, refused;
-refused:
-  return err;
-done:
-  return ok;
-}
-end
+private fn publish_ref(take item:WvReference, ctx slot:word)
+  let value:word
+  unpack(item, value)
+  invoke store_ref(ctx, slot, value) -> done, undo
+  undo:
+  invoke unref(value) either
+  fail
+  done:
 
-private proc clear_ref in ctx:word slot:word ok = err =
-surface frame {
-  let raw:word, owner:WvReference;
-  invoke take_ref(ctx, slot, raw) ?;
-  pack(owner, raw);
-  invoke release_ref(owner) ?;
-  return ok;
-}
-end
+private fn clear_ref(ctx slot:word)
+  let raw:word, owner:WvReference
+  invoke take_ref(ctx, slot, raw) ?
+  pack(owner, raw)
+  invoke release_ref(owner) ?
 
 private proc initialize_history in item:WvReference count:word ok item count err count
 surface frame {
@@ -84,225 +71,154 @@ refused:
 }
 end
 
-proc wv_flush_state in ctx:word ok = err =
-surface frame {
-  let slot:word;
-  invoke set_channels(ctx, 0) ?;
-  slot = 0;
-  invoke clear_ref(ctx, slot) ?;
-  slot = 1;
-  invoke clear_ref(ctx, slot) ?;
-  slot = 2;
-  invoke clear_ref(ctx, slot) ?;
-  return ok;
-}
-end
+fn wv_flush_state(ctx:word)
+  invoke set_channels(ctx, 0) ?
+  slot = 0
+  clear_ref(ctx, slot)?
+  slot = 1
+  clear_ref(ctx, slot)?
+  slot = 2
+  clear_ref(ctx, slot)?
 
 # Slot 0 is DSD history, 1 is the current thread epoch and 2 is its predecessor.
 # A failed reset also leaves every prior slot empty, as does a zero-channel flush.
-proc wv_reset_refs in ctx:word channels:word max_channels:word stride:word invalid:word nomem:word code?:word ok = code err =
-surface frame {
-  let raw:word, owner:WvReference, size:word, slot:word;
-  invoke wv_flush_state(ctx) ?;
-  if channels != 0 {
-    guard channels <= max_channels else too_many;
-    size = channels *% stride;
-    invoke new_dsd(size, raw) ?;
-    guard raw == 0 -> failed, acquired;
-  acquired:
-    pack(owner, raw);
-    invoke initialize_history(owner, channels) ?;
-    slot = 0;
-    invoke publish_ref(owner, ctx, slot) ?;
-    invoke set_channels(ctx, channels) ?;
-    invoke dsd_table(ctx) ?;
-  }
-  code = 0;
-  return ok;
-failed:
-  code = nomem;
-  return ok;
-too_many:
-  code = invalid;
-  return ok;
-}
-end
+fn wv_reset_refs(ctx channels max_channels stride invalid nomem:word) -> code:word
+  let raw:word, owner:WvReference
+  wv_flush_state(ctx)?
+  if channels != 0
+    guard channels <= max_channels else too_many
+    size = channels *% stride
+    invoke new_dsd(size, raw) ?
+    guard raw != 0 else failed
+    pack(owner, raw)
+    invoke initialize_history(owner, channels) ?
+    slot = 0
+    invoke publish_ref(owner, ctx, slot) ?
+    invoke set_channels(ctx, channels) ?
+    invoke dsd_table(ctx) ?
+  return 0
+  failed:
+  return nomem
+  too_many:
+  code = invalid
 
-private proc copy_ref in dst:word src:word slot:word ok = err =
-surface frame {
-  let before:word, after:word, fresh:word, owner:WvReference;
-  invoke peek_ref(src, slot, after) ?;
-  invoke peek_ref(dst, slot, before) ?;
-  if before != after {
-    invoke ref(after, fresh) ?;
-    pack(owner, fresh);
-    invoke clear_ref(dst, slot) else undo;
-    invoke publish_ref(owner, dst, slot) ?;
-  }
-  return ok;
-undo:
-  invoke release_ref(owner) -> refused, refused;
-refused:
-  return err;
-}
-end
+private fn copy_ref(dst src slot:word)
+  let before after fresh:word, owner:WvReference
+  invoke peek_ref(src, slot, after) ?
+  invoke peek_ref(dst, slot, before) ?
+  if before != after
+    invoke ref(after, fresh) ?
+    pack(owner, fresh)
+    invoke clear_ref(dst, slot) else undo
+    invoke publish_ref(owner, dst, slot) ?
+  return
+  undo:
+  invoke release_ref(owner) either
+  fail
 
-proc wv_copy_thread in dst:word src:word channels:word ok = err =
-surface frame {
-  let slot:word;
-  slot = 1;
-  invoke copy_ref(dst, src, slot) ?;
-  slot = 0;
-  invoke copy_ref(dst, src, slot) ?;
-  invoke set_channels(dst, channels) ?;
-  return ok;
-}
-end
+fn wv_copy_thread(dst src channels:word)
+  slot = 1
+  copy_ref(dst, src, slot)?
+  slot = 0
+  copy_ref(dst, src, slot)?
+  invoke set_channels(dst, channels) ?
 
 # A fresh pool entry becomes current only after its predecessor is released.
 # Current is then moved into the previous slot. PCM frame threads need only
 # the FFmpeg setup notification.
-proc wv_finish_thread in ctx:word pool:word dsd:word nomem:word made?:word code?:word ok = made code err =
-surface frame {
-  let raw:word, epoch:WvReference, previous:WvReference, state:word, slot:word;
-  state = 0;
-  if pool != 0 {
-    if dsd != 0 {
-      slot = 2;
-      invoke clear_ref(ctx, slot) ?;
-      invoke get_epoch(ctx, raw) ?;
-      guard raw == 0 -> failed, acquired;
-    acquired:
-      pack(epoch, raw);
-      invoke take_ref(ctx, 1, raw) else discard;
-      pack(previous, raw);
-      slot = 2;
-      invoke publish_ref(previous, ctx, slot) else discard;
-      slot = 1;
-      invoke publish_ref(epoch, ctx, slot) ?;
-      state = 1;
-    }
-    invoke finish_thread(ctx) ?;
-  }
-  made = state;
-  code = 0;
-  return ok;
-failed:
-  made = 0;
-  code = nomem;
-  return ok;
-discard:
-  invoke release_ref(epoch) -> refused, refused;
-refused:
-  return err;
-}
-end
+fn wv_finish_thread(ctx pool dsd nomem:word) -> made code:word
+  let raw:word, epoch previous:WvReference
+  state = 0
+  if pool != 0
+    if dsd != 0
+      slot = 2
+      clear_ref(ctx, slot)?
+      invoke get_epoch(ctx, raw) ?
+      guard raw != 0 else failed
+      pack(epoch, raw)
+      invoke take_ref(ctx, 1, raw) else discard
+      pack(previous, raw)
+      slot = 2
+      invoke publish_ref(previous, ctx, slot) else discard
+      slot = 1
+      invoke publish_ref(epoch, ctx, slot) ?
+      state = 1
+    invoke finish_thread(ctx) ?
+  return state, 0
+  failed:
+  return 0, nomem
+  discard:
+  invoke release_ref(epoch) either
+  fail
 
-private proc release_pool in item:WvProgressPool ok - err -
-surface frame {
-  let raw:word;
-  unpack(item, raw);
-  invoke end_pool(raw) ?;
-  return ok;
-}
-end
+private fn release_pool(take item:WvProgressPool)
+  let raw:word
+  unpack(item, raw)
+  invoke end_pool(raw) ?
 
-private proc publish_pool in item:WvProgressPool ctx:word ok ctx err ctx
-surface frame {
-  let value:word;
-  unpack(item, value);
-  invoke store_pool(ctx, value) -> done, undo;
-undo:
-  pack(item, value);
-  invoke release_pool(item) -> refused, refused;
-refused:
-  return err;
-done:
-  return ok;
-}
-end
+private fn publish_pool(take item:WvProgressPool, ctx:word)
+  let value:word
+  unpack(item, value)
+  invoke store_pool(ctx, value) -> done, undo
+  undo:
+  pack(item, value)
+  invoke release_pool(item) either
+  fail
+  done:
 
-proc wv_open_pool in ctx:word av:word nomem:word code?:word ok = code err =
-surface frame {
-  let raw:word, pool:WvProgressPool, first:word;
-  invoke open_context(ctx, av, 0, first) ?;
-  if first != 0 {
-    invoke new_pool(ctx, raw) ?;
-    guard raw == 0 -> failed, acquired;
-  acquired:
-    pack(pool, raw);
-    invoke publish_pool(pool, ctx) ?;
-  }
-  code = 0;
-  return ok;
-failed:
-  code = nomem;
-  return ok;
-}
-end
+fn wv_open_pool(ctx av nomem:word) -> code:word
+  let raw first:word, pool:WvProgressPool
+  invoke open_context(ctx, av, 0, first) ?
+  if first != 0
+    invoke new_pool(ctx, raw) ?
+    guard raw != 0 else failed
+    pack(pool, raw)
+    invoke publish_pool(pool, ctx) ?
+  return 0
+  failed:
+  code = nomem
 
-private proc release_block in item:WvBlockContext ok - err -
-surface frame {
-  let raw:word;
-  unpack(item, raw);
-  invoke free_block(raw) ?;
-  return ok;
-}
-end
+private fn release_block(take item:WvBlockContext)
+  let raw:word
+  unpack(item, raw)
+  invoke free_block(raw) ?
 
-private proc publish_block in item:WvBlockContext ctx:word index:word count:word ok ctx index count err ctx index count
-surface frame {
-  let value:word;
-  unpack(item, value);
-  invoke store_block(ctx, index, count, value) -> done, undo;
-undo:
-  pack(item, value);
-  invoke release_block(item) -> refused, refused;
-refused:
-  return err;
-done:
-  return ok;
-}
-end
+private fn publish_block(take item:WvBlockContext, ctx index count:word)
+  let value:word
+  unpack(item, value)
+  invoke store_block(ctx, index, count, value) -> done, undo
+  undo:
+  pack(item, value)
+  invoke release_block(item) either
+  fail
+  done:
 
-proc wv_add_block in ctx:word count:word error:word code?:word ok = code err =
-surface frame {
-  let next:word, grew:word, raw:word, owner:WvBlockContext;
-  next = count +% 1;
-  invoke frame_array(ctx, next, grew) ?;
-  guard grew == 0 -> failed, create;
-create:
-  invoke new_block(ctx, raw) ?;
-  guard raw == 0 -> failed, acquired;
-acquired:
-  pack(owner, raw);
-  invoke publish_block(owner, ctx, count, next) ?;
-success:
-  code = 0;
-  return ok;
-failed:
-  code = error;
-  return ok;
-}
-end
+fn wv_add_block(ctx count error:word) -> code:word
+  let grew raw:word, owner:WvBlockContext
+  next = count +% 1
+  invoke frame_array(ctx, next, grew) ?
+  guard grew != 0 else failed
+  invoke new_block(ctx, raw) ?
+  guard raw != 0 else failed
+  pack(owner, raw)
+  invoke publish_block(owner, ctx, count, next) ?
+  return 0
+  failed:
+  code = error
 
-proc wv_close_state in ctx:word count:word ok = err =
-surface frame {
-  let i:word, raw:word, block:WvBlockContext, pool:WvProgressPool;
-  i = 0;
-blocks:
-  guard i < count else vector;
-  invoke take_block(ctx, i, raw) ?;
-  pack(block, raw);
-  invoke release_block(block) ?;
-  i = i +% 1;
-  goto blocks;
-vector:
-  invoke end_blocks(ctx) ?;
-  invoke take_pool(ctx, raw) ?;
-  pack(pool, raw);
-  invoke release_pool(pool) ?;
-  invoke wv_flush_state(ctx) ?;
-  return ok;
-}
-end
+fn wv_close_state(ctx count:word)
+  let raw:word, block:WvBlockContext, pool:WvProgressPool
+  i = 0
+  blocks:
+  guard i < count else vector
+  invoke take_block(ctx, i, raw) ?
+  pack(block, raw)
+  invoke release_block(block) ?
+  i +%= 1
+  goto blocks
+  vector:
+  invoke end_blocks(ctx) ?
+  invoke take_pool(ctx, raw) ?
+  pack(pool, raw)
+  invoke release_pool(pool) ?
+  wv_flush_state(ctx)?

@@ -11,203 +11,155 @@ table flac_mask_tag u8
 end
 
 # A Vorbis vendor or comment is a little-endian length followed by bytes.
-private proc flac_string in src:bytes pos:word stop:word text?:word ok = text err =
-surface frame {
-  let n:word, left:word, first:word;
-  guard pos <= stop;
-  left = stop -% pos;
-  guard 4 <= left;
-  invoke read_le32(src, pos, n) ?;
-  first = pos +% 4;
-  left = stop -% first;
-  guard n <= left;
-  pos = first +% n;
-  text = first;
-  return ok;
-}
-end
+private fn flac_string(src:bytes, edit pos:word, stop:word) -> text:word
+  let n:word
+  guard pos <= stop
+  left = stop -% pos
+  guard 4 <= left
+  n = read_le32(src, pos)?
+  first = pos +% 4
+  left = stop -% first
+  guard n <= left
+  pos = first +% n
+  text = first
 
 # Like FFmpeg's base-zero integer parsing, decimal, octal and 0x hex are
 # accepted. Match ASCII case only in the tag. An unusable comment leaves
 # the codec's default in place.
-private proc flac_mask_comment in src:bytes at:word stop:word channels:word mask?:word ok = mask err =
-surface frame {
-  let i:word, want:word, c:word;
-  i = stop -% at;
-  guard 34 < i;
-  i = 0;
-name:
-  c = src[at];
-  guard c < 65 -> compare, upper;
-upper:
-  guard c <= 90 -> lower, compare;
-lower:
-  c = c +% 32;
-compare:
-  want = i;
-  invoke flac_mask_tag(want) ?;
-  guard want == c;
-  at = at +% 1;
-  i = i +% 1;
-  guard i < 34 -> name, number;
-number:
-  invoke flac_mask_number(src, at, stop, channels, mask) -> matched, invalid_value;
-invalid_value:
-  mask = 0;
-matched:
-  return ok;
-}
-end
+signature mask_signature(src:bytes, edit at:word, stop channels:word) -> mask:word
+private fn flac_mask_comment: mask_signature
+  i = stop -% at
+  guard 34 < i
+  i = 0
+  name:
+  c = src[at]
+  guard c >= 65 else compare
+  guard c <= 90 else compare
+  c +%= 32
+  compare:
+  want = i
+  invoke flac_mask_tag(want) ?
+  guard want == c
+  at +%= 1
+  i +%= 1
+  guard i >= 34 else name
+  invoke flac_mask_number(src, at, stop, channels, mask) -> matched, invalid_value
+  invalid_value:
+  mask = 0
+  matched:
 
-private proc flac_mask_number in src:bytes at:word stop:word channels:word mask?:word ok = mask err =
-surface frame {
-  let c:word, base:word, digit:word, value:word, bits:word, count:word, next:word;
-leading:
-  guard at < stop;
-  c = src[at];
-  guard c == 32 -> advance, check_tab;
-check_tab:
-  guard 9 <= c -> space_or_value, sign;
-space_or_value:
-  guard c <= 13 -> advance, sign;
-advance:
-  at = at +% 1;
-  goto leading;
-sign:
-  if c == 43 {
-    at = at +% 1;
-    guard at < stop;
-    c = src[at];
-  }
-  base = 10;
-  guard c == 48 -> leading_zero, begin;
-leading_zero:
-  base = 8;
-  at = at +% 1;
-  guard at < stop;
-  c = src[at];
-  c = c & 0xdf;
-  guard c == 88 -> hex, begin;
-hex:
-  base = 16;
-  at = at +% 1;
-begin:
-  value = 0;
-digits:
-  guard at < stop -> byte, finish;
-byte:
-  c = src[at];
-  digit = c -% 48;
-  if !(digit <= 9) {
-    c = c & 0xdf;
-    digit = c -% 65;
-    guard digit <= 5 -> hex_digit, finish;
-  hex_digit:
-    digit = digit +% 10;
-  }
-  guard digit < base -> accumulate, finish;
-accumulate:
-  value = value *% base;
-  value = value +% digit;
-  guard value <= 0x3ffff;
-  at = at +% 1;
-  goto digits;
-finish:
-  guard 0 < value;
-  bits = value;
-  count = 0;
-speaker:
-  next = bits -% 1;
-  bits = bits & next;
-  count = count +% 1;
-  guard bits == 0 -> matched, speaker;
-matched:
-  guard count == channels;
-  mask = value;
-  return ok;
-}
-end
+private fn flac_mask_number: mask_signature
+  leading:
+  guard at < stop
+  c = src[at]
+  guard c != 32 else advance
+  guard 9 <= c else sign
+  guard c <= 13 else sign
+  advance:
+  at +%= 1
+  goto leading
+  sign:
+  if c == 43
+    at +%= 1
+    guard at < stop
+    c = src[at]
+  base = 10
+  guard c == 48 else begin
+  base = 8
+  at +%= 1
+  guard at < stop
+  c = src[at]
+  c &= 0xdf
+  guard c == 88 else begin
+  base = 16
+  at +%= 1
+  begin:
+  value = 0
+  digits:
+  guard at < stop else finish
+  c = src[at]
+  digit = c -% 48
+  if digit > 9
+    c &= 0xdf
+    digit = c -% 65
+    guard digit <= 5 else finish
+    digit +%= 10
+  guard digit < base else finish
+  value = value *% base +% digit
+  guard value <= 0x3ffff
+  at +%= 1
+  goto digits
+  finish:
+  guard 0 < value
+  bits = value
+  count = 0
+  speaker:
+  next = bits -% 1
+  bits &= next
+  count +%= 1
+  guard bits == 0 else speaker
+  guard count == channels
+  mask = value
 
-private proc flac_comment_layout in src:bytes pos:word stop:word channels:word mask:word ok = err =
-surface frame {
-  let item:word, count:word, room:word, candidate:word;
-  invoke flac_string(src, pos, stop, item) ?;
-  drop(item);
-  room = stop -% pos;
-  guard 4 <= room;
-  invoke read_le32(src, pos, count) ?;
-  pos = pos +% 4;
-next:
-  guard count == 0 -> done, read;
-read:
-  invoke flac_string(src, pos, stop, item) ?;
-  invoke flac_mask_comment(src, item, pos, channels, candidate) -> recognized, skip;
-recognized:
+private fn flac_comment_layout(src:bytes, edit pos:word, stop channels:word, edit mask:word)
+  let item count candidate:word
+  item = flac_string(src, edit pos, stop)?
+  drop(item)
+  room = stop -% pos
+  guard 4 <= room
+  count = read_le32(src, pos)?
+  pos +%= 4
+  next:
+  guard count != 0 else done
+  item = flac_string(src, edit pos, stop)?
+  invoke flac_mask_comment(src, item, pos, channels, candidate) -> recognized, skip
+  recognized:
   # FFmpeg joins duplicate comment values with a semicolon; its integer
   # parser therefore sees only the first nonempty mask value.
-  guard candidate == 0 -> done, override;
-override:
-  mask = candidate;
-  return ok;
-skip:
-  drop(item);
-  count = count -% 1;
-  goto next;
-done:
-  return ok;
-}
-end
+  guard candidate != 0 else done
+  mask = candidate
+  return
+  skip:
+  drop(item)
+  count -%= 1
+  goto next
+  done:
 
 # Call after flac_stream_info. Unknown or malformed optional comment fields
 # leave the codec layout intact. Bound every metadata block against src.
-proc flac_channel_mask in src:bytes channels:word out?:word ok = out err =
-surface frame {
-  let pos:word, n:word, header:word, len:word, kind:word, endPos:word, mask:word, last:word, room:word;
-  guard 1 <= channels;
-  guard channels <= 8;
-  mask = channels;
-  invoke flac_layout_default(mask) ?;
-  n = src.len;
-  guard 42 <= n;
-  header = src[4];
-  pos = 42;
-next:
-  last = header & 128;
-  if last == 0 {
-    header = src[pos];
-    pos = pos +% 1;
-    bytes.read(len, src, pos, u24be) else invalid;
-    pos = pos +% 3;
-    room = n -% pos;
-    guard len <= room;
-    endPos = pos +% len;
-    kind = header & 127;
-    guard kind == 4 -> comments, skip;
-  comments:
-    invoke flac_comment_layout(src, pos, endPos, channels, mask) -> skip, skip;
-  skip:
-    pos = endPos;
-    goto next;
-  }
-  out = mask;
-  return ok;
-invalid:
-  return err;
-}
-end
+fn flac_channel_mask(src:bytes, channels:word) -> out:word
+  guard 1 <= channels
+  guard channels <= 8
+  mask = channels
+  invoke flac_layout_default(mask) ?
+  n = src.len
+  guard 42 <= n
+  header = src[4]
+  pos = 42
+  next:
+  last = header & 128
+  if last == 0
+    header = src[pos]
+    pos +%= 1
+    bytes.read(len, src, pos, u24be) ?
+    pos +%= 3
+    room = n -% pos
+    guard len <= room
+    endPos = pos +% len
+    kind = header & 127
+    guard kind == 4 else skip
+    invoke flac_comment_layout(src, pos, endPos, channels, mask) -> skip, skip
+    skip:
+    pos = endPos
+    goto next
+  return mask
 
 # Read one complete optional VorbisComment payload independently of the file.
-proc flac_stream_layout in src:bytes channels:word prior:word mask?:word ok = mask err =
-surface frame {
-  let pos:word, endPos:word, layout:word;
-  guard 1 <= channels;
-  guard channels <= 8;
-  endPos = src.len;
-  pos = 0;
-  layout = prior;
-  invoke flac_comment_layout(src, pos, endPos, channels, layout) -> done, done;
-done:
-  mask = layout;
-  return ok;
-}
-end
+fn flac_stream_layout(src:bytes, channels prior:word) -> mask:word
+  guard 1 <= channels
+  guard channels <= 8
+  endPos = src.len
+  pos = 0
+  layout = prior
+  invoke flac_comment_layout(src, pos, endPos, channels, layout) either
+  mask = layout

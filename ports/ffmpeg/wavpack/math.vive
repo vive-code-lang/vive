@@ -39,80 +39,55 @@ private table wv_log2_table u8
   244 245 246 247 247 248 249 249 250 251 252 252 253 254 255 255
 end
 
-proc wv_exp2 in input:word value?:word ok = value err =
-surface frame {
-  let mag:word, part:word, shift:word, number:word, sign:word;
-  sext(mag, input, 16);
-  sign = mag >> 63;
-  if sign != 0 {
-    mag = 0 -% mag;
-  }
-  part = mag & 255;
-  invoke wv_exp2_table(part) ?;
-  number = part | 256;
-  shift = mag >> 8;
-  guard shift <= 31 else range;
-  if shift <= 9 {
-    shift = 9 -% shift;
-    shr(number, number, shift);
-    goto signed;
-  }
-  shift = shift -% 9;
-  shl(number, number, shift);
-signed:
-  if sign != 0 {
-    number = 0 -% number;
-  }
-  value = number & 0xffffffff;
-  return ok;
-range:
-  value = 0x80000000;
-  return ok;
-}
-end
+fn wv_exp2(input:word) -> value:word
+  sext(mag, input, 16)
+  sign = mag >> 63
+  if sign != 0
+    mag = 0 -% mag
+  part = mag & 255
+  invoke wv_exp2_table(part) ?
+  number = part | 256
+  shift = mag >> 8
+  guard shift <= 31 else range
+  if shift <= 9
+    shift = 9 -% shift
+    number >>%= shift
+    goto signed
+  shift -%= 9
+  number <<%= shift
+  signed:
+  if sign != 0
+    number = 0 -% number
+  return number & 0xffffffff
+  range:
+  value = 0x80000000
 
 # A WavPack logarithm combines an integer bit count with one table byte.
 # The entropy code counts bits after rounding. The encoder's search heuristic
 # counts them before rounding, so it supplies its own bit count.
-proc wv_log2_scaled in x:word bits:word value?:word ok = value err =
-surface frame {
-  let top:word, step:word, idx:word;
-  if bits < 9 {
-    step = 9 -% bits;
-    shl(idx, x, step);
-    goto table;
-  }
-  step = bits -% 9;
-  shr(idx, x, step);
-table:
-  idx = idx & 255;
-  invoke wv_log2_table(idx) ?;
-  shl(top, bits, 8);
-  value = top +% idx;
-  return ok;
-}
-end
+fn wv_log2_scaled(x bits:word) -> value:word
+  if bits < 9
+    step = 9 -% bits
+    idx = x <<% step
+    goto table
+  step = bits -% 9
+  idx = x >>% step
+  table:
+  idx &= 255
+  invoke wv_log2_table(idx) ?
+  top = bits <<% 8
+  value = top +% idx
 
-proc wv_log2 in input:word value?:word ok = value err =
-surface frame {
-  let x:word, top:word, bits:word;
-  x = input & 0xffffffff;
-  if x != 0 {
-    guard x == 1 -> unit, magnitude;
-  magnitude:
-    top = x >> 9;
-    x = x +% top;
-    x = x & 0xffffffff;
-    clz(top, x);
-    bits = 64 -% top;
-    select.eq(bits, x, 0, 1, bits);
-    invoke wv_log2_scaled(x, bits, value) ?;
-    return ok;
-  }
-  value = 0;
-  return ok;
-unit:
-  value = 256;
-  return ok;
-}
-end
+fn wv_log2(input:word) -> value:word
+  x = input & 0xffffffff
+  if x != 0
+    guard x != 1 else unit
+    top = x >> 9
+    x = x +% top & 0xffffffff
+    clz(top, x)
+    bits = 64 -% top
+    select.eq(bits, x, 0, 1, bits)
+    return wv_log2_scaled(x, bits)?
+  return 0
+  unit:
+  value = 256

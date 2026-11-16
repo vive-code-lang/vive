@@ -8,47 +8,30 @@ private foreign trusted nounwind proc install c ff_vive_wv_slot_install in slot:
 private foreign trusted nounwind proc take c ff_vive_wv_slot_take in slot:word address?:word capacity?:word ok = address capacity err =
 private foreign trusted nounwind proc free c ff_vive_wv_original_free in address:word ok = err =
 
-private proc drop_work_plane in plane:WvWorkPlane ok - err -
-surface frame {
-  let address:word, capacity:word;
-  unpack(plane, address, capacity);
-  invoke free(address) ?;
-  return ok;
-}
-end
+private fn drop_work_plane(take plane:WvWorkPlane)
+  let address capacity:word
+  unpack(plane, address, capacity)
+  invoke free(address) ?
 
-proc wv_fit_work_plane in slot:word bytes:word invalid:word nomem:word code?:word ok = code err =
-surface frame {
-  let address:word, capacity:word, plane:WvWorkPlane, p:word, n:word;
-  invoke resize(slot, bytes, address, capacity) ?;
-  if address != 0 {
-    pack(plane, address, capacity);
-    unpack(plane, p, n);
-    guard bytes <= n -> keep, short;
-  keep:
-    invoke install(slot, p, n) -> kept, short;
-  kept:
-    code = 0;
-    return ok;
-  short:
-    pack(plane, p, n);
-    invoke drop_work_plane(plane) -> refused, refused;
-  refused:
-    code = invalid;
-    return ok;
-  }
-  code = nomem;
-  return ok;
-}
-end
+fn wv_fit_work_plane(slot bytes invalid nomem:word) -> code:word
+  let address capacity p n:word, plane:WvWorkPlane
+  invoke resize(slot, bytes, address, capacity) ?
+  if address != 0
+    pack(plane, address, capacity)
+    unpack(plane, p, n)
+    guard bytes <= n else short
+    invoke install(slot, p, n) -> kept, short
+    kept:
+    return 0
+    short:
+    pack(plane, p, n)
+    invoke drop_work_plane(plane) either
+    return invalid
+  code = nomem
 
 
-proc wv_release_work_plane in slot:word ok = err =
-surface frame {
-  let address:word, capacity:word, plane:WvWorkPlane;
-  invoke take(slot, address, capacity) ?;
-  pack(plane, address, capacity);
-  invoke drop_work_plane(plane) ?;
-  return ok;
-}
-end
+fn wv_release_work_plane(slot:word)
+  let address capacity:word, plane:WvWorkPlane
+  invoke take(slot, address, capacity) ?
+  pack(plane, address, capacity)
+  invoke drop_work_plane(plane) ?

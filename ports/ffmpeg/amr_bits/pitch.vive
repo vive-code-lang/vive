@@ -6,62 +6,47 @@ import ../../../core/std/signed_arithmetic.vive
 # Express lag in quarter samples. The quarter-resolution codebook rounds
 # a half sample down; the half-resolution one rounds it up.
 # The fractional result has a bias of two for the unsigned word ABI.
-proc amrwb_pitch in mode:word subframe:word index:word base:word lag?:word fraction_plus_two?:word next_base?:word ok = lag fraction_plus_two next_base err =
-surface frame {
-  let quarters:word, rounding:word, delta:word;
-  guard subframe == 0 -> absolute, later;
-later:
-  guard subframe == 2 -> third, relative;
-third:
-  guard mode == 0 -> relative, absolute;
-absolute:
-  if mode <= 1 {
-    if index < 116 {
-      quarters = index +% 68;
-      goto half;
-    }
-    quarters = index -% 24;
-    goto whole;
-  }
-  if index < 376 {
-    quarters = index +% 136;
-    rounding = 1;
-    goto window;
-  }
-  if index < 440 {
-    quarters = index -% 120;
-    goto half;
-  }
-  quarters = index -% 280;
-whole:
-  shl(quarters, quarters, 2);
-  rounding = 0;
-  goto window;
-half:
-  shl(quarters, quarters, 1);
-  rounding = 2;
-window:
-  delta = quarters >> 2;
-  delta = delta -% 8;
-  invoke i64_clamp(delta, 34, 216, next_base) ?;
-  goto finish;
-relative:
-  next_base = base;
-  shl(quarters, base, 2);
-  if mode <= 1 {
-    shl(delta, index, 1);
-    quarters = quarters +% delta;
-    rounding = 2;
-    goto finish;
-  }
-  quarters = quarters +% index;
-  rounding = 1;
-finish:
-  lag = quarters +% rounding;
-  lag = lag >> 2;
-  shl(delta, lag, 2);
-  fraction_plus_two = quarters +% 2;
-  fraction_plus_two = fraction_plus_two -% delta;
-  return ok;
-}
-end
+fn amrwb_pitch(mode subframe index base:word) -> lag fraction_plus_two next_base:word
+  guard subframe != 0 else absolute
+  guard subframe == 2 else relative
+  guard mode != 0 else relative
+  absolute:
+  if mode <= 1
+    if index < 116
+      quarters = index +% 68
+      goto half
+    quarters = index -% 24
+    goto whole
+  if index < 376
+    quarters = index +% 136
+    rounding = 1
+    goto window
+  if index < 440
+    quarters = index -% 120
+    goto half
+  quarters = index -% 280
+  whole:
+  quarters <<%= 2
+  rounding = 0
+  goto window
+  half:
+  quarters <<%= 1
+  rounding = 2
+  window:
+  delta = (quarters >> 2) -% 8
+  invoke i64_clamp(delta, 34, 216, next_base) ?
+  goto finish
+  relative:
+  next_base = base
+  quarters = base <<% 2
+  if mode <= 1
+    delta = index <<% 1
+    quarters +%= delta
+    rounding = 2
+    goto finish
+  quarters +%= index
+  rounding = 1
+  finish:
+  lag = quarters +% rounding >> 2
+  delta = lag <<% 2
+  fraction_plus_two = quarters +% 2 -% delta

@@ -1,60 +1,27 @@
 # FFmpeg's fixed precision clip takes a signed 32-bit result. Arithmetic
 # right shift extracts an all-zero or all-one sign mask for the saturation.
-private proc clip_s16 in sample:word ok = err =
-surface frame {
-  let biased:word;
-  biased = sample +% 0x8000;
-  biased = biased & 0xffffffff;
-  if !(biased <= 0xffff) {
-    sar(sample, sample, 31, 32);
-    sample = sample ^ 0x7fff;
-  }
-  sample = sample & 0xffff;
-  return ok;
-}
-end
+private fn clip_s16(edit sample:word)
+  biased = sample +% 0x8000 & 0xffffffff
+  if biased > 0xffff
+    sar(sample, sample, 31, 32)
+    sample ^= 0x7fff
+  sample &= 0xffff
 
-private proc scale_small in sample:word gain:word ok = err =
-surface frame {
-  sext(sample, sample, 16);
-  sext(gain, gain, 32);
-  sample = sample *% gain;
-  sample = sample +% 128;
-  sar(sample, sample, 8, 32);
-  invoke clip_s16(sample) else refuse;
-  return ok;
-refuse:
-  return err;
-}
-end
-
-private proc scale_wide in sample:word gain:word ok = err =
-surface frame {
-  sext(sample, sample, 16);
-  sext(gain, gain, 32);
-  sample = sample *% gain;
-  sample = sample +% 128;
-  sar(sample, sample, 8, 64);
-  invoke clip_s16(sample) else refuse;
-  return ok;
-refuse:
-  return err;
-}
-end
+static for (kind, width) in [(small, 32), (wide, 64)]
+  private fn scale_{kind}(edit sample gain:word)
+    sext(sample, sample, 16)
+    sext(gain, gain, 32)
+    sample *%= gain
+    sample +%= 128
+    sar(sample, sample, 8, width)
+    invoke clip_s16(sample) ?
 
 private map narrow inplace u16le scale_small with word
 private map wide inplace u16le scale_wide with word
 
-proc volume_s16le in plane:mutbytes gain:word out?:word ok = out err =
-surface frame {
-  guard gain <= 0x7fffffff else refuse;
-  if gain < 65536 {
-    invoke narrow(plane, gain, out) else refuse;
-    return ok;
-  }
-  invoke wide(plane, gain, out) else refuse;
-  return ok;
-refuse:
-  return err;
-}
-end
+fn volume_s16le(edit plane:mutbytes, gain:word) -> out:word
+  guard gain <= 0x7fffffff
+  if gain < 65536
+    invoke narrow(plane, gain, out) ?
+    return
+  invoke wide(plane, gain, out) ?

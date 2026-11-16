@@ -2,51 +2,32 @@ import ../../core/std/byte_io.vive
 import wav_layout.vive
 
 # Advance the byte cursor only after the complete field is written.
-private proc wav_append16 in dst:mutbytes cursor:word value:word ok = err =
-surface frame {
-  invoke write_le16(dst, cursor, value) else failed;
-  cursor = cursor +% 2;
-  return ok;
-failed:
-  return err;
-}
-end
+signature wav_signature(edit dst:mutbytes, edit cursor:word, value:word)
+private fn wav_append16: wav_signature
+  invoke write_le16(dst, cursor, value) ?
+  cursor +%= 2
 
-private proc wav_append32 in dst:mutbytes cursor:word value:word ok = err =
-surface frame {
-  invoke write_le32(dst, cursor, value) else failed;
-  cursor = cursor +% 4;
-  return ok;
-failed:
-  return err;
-}
-end
+private fn wav_append32: wav_signature
+  invoke write_le32(dst, cursor, value) ?
+  cursor +%= 4
 
 # Write the 22-byte WAVEFORMATEXTENSIBLE extension.
 # The GUID is <format>-0000-0010-8000-00AA00389B71, in WAVE byte order.
-private proc wav_extensible in dst:mutbytes cursor:word format:word mask:word bits:word ok = err =
-surface frame {
-  let field:word;
-  field = 22;
-  invoke wav_append16(dst, cursor, field) else failed;
-  invoke wav_append16(dst, cursor, bits) else failed;
+private fn wav_extensible(edit dst:mutbytes, edit cursor:word, format:word, edit mask:word, bits:word)
+  field = 22
+  invoke wav_append16(dst, cursor, field) ?
+  invoke wav_append16(dst, cursor, bits) ?
   # In normal compliance FFmpeg leaves reserved speaker positions unspecified.
-  if !(mask <= 0x3ffff) {
-    mask = 0;
-  }
-  invoke wav_append32(dst, cursor, mask) else failed;
-  invoke wav_append32(dst, cursor, format) else failed;
-  field = 0x00100000;     # 00 00 10 00
-  invoke wav_append32(dst, cursor, field) else failed;
-  field = 0xaa000080;  # 80 00 00 aa
-  invoke wav_append32(dst, cursor, field) else failed;
-  field = 0x719b3800;  # 00 38 9b 71
-  invoke wav_append32(dst, cursor, field) else failed;
-  return ok;
-failed:
-  return err;
-}
-end
+  if mask > 0x3ffff
+    mask = 0
+  invoke wav_append32(dst, cursor, mask) ?
+  invoke wav_append32(dst, cursor, format) ?
+  field = 0x00100000 # 00 00 10 00
+  invoke wav_append32(dst, cursor, field) ?
+  field = 0xaa000080 # 80 00 00 aa
+  invoke wav_append32(dst, cursor, field) ?
+  field = 0x719b3800 # 00 38 9b 71
+  invoke wav_append32(dst, cursor, field) ?
 
 # FFmpeg's default layouts for one through eight raw channels. A source
 # with known speaker positions can supply its own mask to wav_header_layout.
@@ -54,143 +35,112 @@ table wav_default_mask u32
   0x4 0x3 0xb 0x107 0x37 0x3f 0x70f 0x63f
 end
 
-proc wav_header in dst:mutbytes format:word channels:word rate:word size:word out?:word ok = out err =
-surface frame {
-  let bits:word;
-  guard size <= 0xffffffff;
-  if format == 1 {
-    bits = 16;
-    goto write;
-  }
-  bits = 8;
-write:
-  invoke wav_header_bits(dst, format, channels, rate, bits, size, out) ?;
-  return ok;
-}
-end
+fn wav_header(edit dst:mutbytes, format channels rate size:word) -> out:word
+  guard size <= 0xffffffff
+  if format == 1
+    bits = 16
+    goto write
+  bits = 8
+  write:
+  out = wav_header_bits(edit dst, format, channels, rate, bits, size)?
 
-proc wav_header_bits in dst:mutbytes format:word channels:word rate:word bits:word size:word out?:word ok = out err =
-surface frame {
-  let mask:word;
-  mask = channels -% 1;
-  invoke wav_default_mask(mask) ?;
-  invoke wav_header_layout(dst, format, channels, rate, bits, mask, size, out) ?;
-  return ok;
-}
-end
+fn wav_header_bits(edit dst:mutbytes, format channels rate bits size:word) -> out:word
+  mask = channels -% 1
+  invoke wav_default_mask(mask) ?
+  out = wav_header_layout(edit dst, format, channels, rate, bits, edit mask, size)?
 
 # The data size excludes padding. The enclosing RIFF size includes it.
 # UINT64_MAX requests a nonseekable header, which omits a G.711 fact chunk.
-proc wav_header_layout in dst:mutbytes format:word channels:word rate:word bits:word mask:word size:word out?:word ok = out err =
-surface frame {
-  let block:word, width:word, tag:word, fmt_size:word, header:word, rate_bytes:word, frames:word, pad:word, riff_size:word, limit:word, tail:word, space:word, cursor:word, field:word, payload:word, work:word, count:word;
-  guard 1 <= channels;
-  guard channels <= 8;
-  guard 1 <= rate;
-  guard rate <= 2147483647;
-  guard mask <= 0xffffffff;
-  if mask != 0 {
-    count = 0;
-    work = mask;
-  speaker:
-    field = work -% 1;
-    work = work & field;
-    count = count +% 1;
-    guard work == 0 -> check_count, speaker;
-  check_count:
-    guard count == channels;
-  }
-  if format != 1 {
-    if format != 6 {
-      guard format == 7 else refused;
-    }
-    guard channels <= 2;
-    guard bits == 8;
-    if size == 0xffffffffffffffff {
-      header = 28;
-      goto layout;
-    }
-    header = 40;
-    goto layout;
-  }
-  guard 8 <= bits;
-  guard bits <= 32;
-  tail = bits & 7;
-  guard tail == 0;
-  header = 28;
-layout:
-  tag = format;
-  width = bits >> 3;
-  block = channels *% width;
-  rate_bytes = block *% rate;
-  guard rate_bytes <= 0xffffffff;
-  invoke wav_fmt_size(format, rate, bits, mask, fmt_size) ?;
-  if fmt_size == 40 {
-    tag = 65534;
-  }
-  header = header +% fmt_size;
-  space = dst.len;
-  guard header <= space;
-  if size == 0xffffffffffffffff {
-    riff_size = 0xffffffff;
-    payload = 0xffffffff;
-    frames = 0;
-    goto emit;
-  }
-  divmod(frames, tail, size, block) ?;
-  guard tail == 0;
-  pad = size & 1;
-  riff_size = header -% 8;
-  limit = 0xffffffff -% riff_size;
-  limit = limit -% pad;
-  guard size <= limit;
-  riff_size = riff_size +% size;
-  riff_size = riff_size +% pad;
-  payload = size;
-emit:
-  cursor = 0;
-  field = 0x46464952;  # RIFF
-  invoke wav_append32(dst, cursor, field) else refused;
-  invoke wav_append32(dst, cursor, riff_size) else refused;
-  field = 0x45564157;  # WAVE
-  invoke wav_append32(dst, cursor, field) else refused;
-  field = 0x20746d66;  # fmt
-  invoke wav_append32(dst, cursor, field) else refused;
-  invoke wav_append32(dst, cursor, fmt_size) else refused;
-  invoke wav_append16(dst, cursor, tag) else refused;
-  invoke wav_append16(dst, cursor, channels) else refused;
-  invoke wav_append32(dst, cursor, rate) else refused;
-  invoke wav_append32(dst, cursor, rate_bytes) else refused;
-  invoke wav_append16(dst, cursor, block) else refused;
-  invoke wav_append16(dst, cursor, bits) else refused;
-  if fmt_size == 40 {
-    invoke wav_extensible(dst, cursor, format, mask, bits) else refused;
-    guard format == 1 -> data, fact;
-  }
-  guard format == 1 -> data, cb_size;
-cb_size:
-  field = 0;
-  invoke wav_append16(dst, cursor, field) else refused;
-fact:
-  guard size == 0xffffffffffffffff -> data, write_fact;
-write_fact:
-  field = 0x74636166;  # fact
-  invoke wav_append32(dst, cursor, field) else refused;
-  field = 4;
-  invoke wav_append32(dst, cursor, field) else refused;
+fn wav_header_layout(edit dst:mutbytes, format channels rate bits:word, edit mask:word, size:word) -> out:word
+  let fmt_size:word
+  guard 1 <= channels
+  guard channels <= 8
+  guard 1 <= rate
+  guard rate <= 2147483647
+  guard mask <= 0xffffffff
+  if mask != 0
+    count = 0
+    work = mask
+    speaker:
+    field = work -% 1
+    work &= field
+    count +%= 1
+    guard work == 0 else speaker
+    guard count == channels
+  if format != 1
+    if format != 6
+      guard format == 7
+    guard channels <= 2
+    guard bits == 8
+    if size == 0xffffffffffffffff
+      header = 28
+      goto layout
+    header = 40
+    goto layout
+  guard 8 <= bits
+  guard bits <= 32
+  tail = bits & 7
+  guard tail == 0
+  header = 28
+  layout:
+  tag = format
+  block = channels *% (bits >> 3)
+  rate_bytes = block *% rate
+  guard rate_bytes <= 0xffffffff
+  invoke wav_fmt_size(format, rate, bits, mask, fmt_size) ?
+  if fmt_size == 40
+    tag = 65534
+  header +%= fmt_size
+  space = dst.len
+  guard header <= space
+  if size == 0xffffffffffffffff
+    riff_size = 0xffffffff
+    payload = 0xffffffff
+    frames = 0
+    goto emit
+  divmod(frames, tail, size, block) ?
+  guard tail == 0
+  pad = size & 1
+  riff_size = header -% 8
+  limit = 0xffffffff -% riff_size -% pad
+  guard size <= limit
+  riff_size = riff_size +% size +% pad
+  payload = size
+  emit:
+  cursor = 0
+  field = 0x46464952 # RIFF
+  invoke wav_append32(dst, cursor, field) ?
+  invoke wav_append32(dst, cursor, riff_size) ?
+  field = 0x45564157 # WAVE
+  invoke wav_append32(dst, cursor, field) ?
+  field = 0x20746d66 # fmt
+  invoke wav_append32(dst, cursor, field) ?
+  invoke wav_append32(dst, cursor, fmt_size) ?
+  invoke wav_append16(dst, cursor, tag) ?
+  invoke wav_append16(dst, cursor, channels) ?
+  invoke wav_append32(dst, cursor, rate) ?
+  invoke wav_append32(dst, cursor, rate_bytes) ?
+  invoke wav_append16(dst, cursor, block) ?
+  invoke wav_append16(dst, cursor, bits) ?
+  if fmt_size == 40
+    invoke wav_extensible(dst, cursor, format, mask, bits) ?
+    guard format == 1 -> data, fact
+  guard format != 1 else data
+  field = 0
+  invoke wav_append16(dst, cursor, field) ?
+  fact:
+  guard size != 0xffffffffffffffff else data
+  field = 0x74636166 # fact
+  invoke wav_append32(dst, cursor, field) ?
+  field = 4
+  invoke wav_append32(dst, cursor, field) ?
   # FFmpeg 8.1.1 reports one fact sample for a seekable, empty G.711 file;
   # the data chunk still has size zero and contains no audio.
-  if frames == 0 {
-    frames = 1;
-  }
-  invoke wav_append32(dst, cursor, frames) else refused;
-data:
-  field = 0x61746164;  # data
-  invoke wav_append32(dst, cursor, field) else refused;
-  invoke wav_append32(dst, cursor, payload) else refused;
-  out = cursor;
-  return ok;
-refused:
-  return err;
-}
-end
+  if frames == 0
+    frames = 1
+  invoke wav_append32(dst, cursor, frames) ?
+  data:
+  field = 0x61746164 # data
+  invoke wav_append32(dst, cursor, field) ?
+  invoke wav_append32(dst, cursor, payload) ?
+  return cursor

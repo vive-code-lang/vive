@@ -5,109 +5,85 @@ import ../amr/frames.vive
 
 # Carry is zero before a new channel. Otherwise it is one plus the number
 # of bytes still needed, including the zero-byte carry at an exact boundary.
-private proc amr_frame_plan in src:bytes wide:word channels:word start:word saved:word complete:word missing:word next?:word channel?:word carry?:word duration?:word ok = next channel carry duration err =
-surface frame {
-  let n:word, at:word, width:word, toc:word, mode:word, base:word, quotient:word, cursor:word, remaining:word, offset:word;
-  n = src.len;
-  cursor = start;
-  remaining = saved;
-  if complete != 0 {
-    offset = n;
-    goto done;
-  }
-  at = 0;
-  shl(base, wide, 4);
-scan:
-  guard cursor < channels else frame;
-  if remaining != 0 {
-    width = remaining -% 1;
-    goto block;
-  }
+private fn amr_frame_plan(src:bytes, wide channels start saved complete missing:word) -> next channel carry duration:word
+  n = src.len
+  cursor = start
+  remaining = saved
+  if complete != 0
+    offset = n
+    goto done
+  at = 0
+  base = wide <<% 4
+  scan:
+  guard cursor < channels else frame
+  if remaining != 0
+    width = remaining -% 1
+    goto block
   # The public parser supplies zero padding even for an empty input at EOF.
-  bytes.load(toc, src, at) else padding;
-  goto mode;
-padding:
-  toc = 0;
-mode:
-  mode = toc >> 3;
-  mode = mode & 15;
-  width = base +% mode;
-  invoke amr_frame_bytes(width) ?;
-block:
-  at = at +% width;
-  guard at < n else partial;
-  remaining = 0;
-  cursor = cursor +% 1;
-  goto scan;
-partial:
-  remaining = at -% n;
-  remaining = remaining +% 1;
-  offset = missing;
-  goto done;
-frame:
+  bytes.load(toc, src, at) else padding
+  goto mode
+  padding:
+  toc = 0
+  mode:
+  mode = toc >> 3 & 15
+  width = base +% mode
+  invoke amr_frame_bytes(width) ?
+  block:
+  at +%= width
+  guard at < n else partial
+  remaining = 0
+  cursor +%= 1
+  goto scan
+  partial:
+  remaining = at -% n +% 1
+  offset = missing
+  goto done
+  frame:
   # A smaller channel layout can skip the loop while a fragment is pending.
-  select.eq(offset, remaining, 0, at, missing);
-  guard cursor == channels -> wrap, layout_changed;
-wrap:
-  cursor = 0;
-  goto done;
-layout_changed:
-  divmod(quotient, cursor, cursor, channels) else wrap;
-  goto done;
-done:
-  next = offset;
-  channel = cursor;
-  carry = remaining;
-  select.eq(duration, wide, 0, 160, 320);
-  return ok;
-}
-end
+  select.eq(offset, remaining, 0, at, missing)
+  guard cursor == channels else layout_changed
+  wrap:
+  cursor = 0
+  goto done
+  layout_changed:
+  divmod(quotient, cursor, cursor, channels) else wrap
+  done:
+  next = offset
+  channel = cursor
+  carry = remaining
+  select.eq(duration, wide, 0, 160, 320)
 
-private proc amr_running_rate in size:word total:word count:word sum?:word blocks?:word rate?:word ok = sum blocks rate err =
-surface frame {
-  let room:word, bytes:word, frames:word, average:word, remainder:word;
-  room = 0xffffffffffffffff -% size;
-  guard total < room else full;
-  bytes = total +% size;
-  frames = count +% 1;
-  divmod(average, remainder, bytes, frames) ?;
-  rate = average *% 400;
-  sum = bytes;
-  blocks = frames;
-  return ok;
-full:
-  return err;
-}
-end
+private fn amr_running_rate(size total count:word) -> sum blocks rate:word
+  room = 0xffffffffffffffff -% size
+  guard total < room
+  bytes = total +% size
+  frames = count +% 1
+  divmod(average, remainder, bytes, frames) ?
+  rate = average *% 400
+  sum = bytes
+  blocks = frames
 
 # The first three little-endian words return the offset, duration and bitrate.
 # The remaining four belong to Vive: channel, carry, accumulated bytes, frames.
-proc amr_packet in src:bytes wide:word channels:word complete:word missing:word rate:word state:mutbytes ok = err =
-surface frame {
-  let capacity:word, cursor:word, saved:word, next:word, channel:word, carry:word, duration:word, total:word, count:word, sum:word, blocks:word, updated:word;
-  capacity = state.len;
-  guard 56 <= capacity else short;
-  cursor = state.u64le[24];
-  saved = state.u64le[32];
-  invoke amr_frame_plan(src, wide, channels, cursor, saved, complete, missing, next, channel, carry, duration) ?;
-  guard complete == 0 else write;
-  guard next == missing -> write, update;
-update:
-  total = state.u64le[40];
-  count = state.u64le[48];
-  invoke amr_running_rate(next, total, count, sum, blocks, updated) -> changed, write;
-changed:
-  rate = updated;
-  state.u64le[40] = sum;
-  state.u64le[48] = blocks;
-write:
-  state.u64le[0] = next;
-  state.u64le[8] = duration;
-  state.u64le[16] = rate;
-  state.u64le[24] = channel;
-  state.u64le[32] = carry;
-  return ok;
-short:
-  return err;
-}
-end
+fn amr_packet(src:bytes, wide channels complete missing:word, edit rate:word, state:mutbytes)
+  let next channel carry duration sum blocks updated:word
+  capacity = state.len
+  guard 56 <= capacity
+  cursor = state.u64le[24]
+  saved = state.u64le[32]
+  next, channel, carry, duration = amr_frame_plan(src, wide, channels, cursor, saved, complete, missing)?
+  guard complete == 0 else write
+  guard next != missing else write
+  total = state.u64le[40]
+  count = state.u64le[48]
+  invoke amr_running_rate(next, total, count, sum, blocks, updated) -> changed, write
+  changed:
+  rate = updated
+  state.u64le[40] = sum
+  state.u64le[48] = blocks
+  write:
+  state.u64le[0] = next
+  state.u64le[8] = duration
+  state.u64le[16] = rate
+  state.u64le[24] = channel
+  state.u64le[32] = carry

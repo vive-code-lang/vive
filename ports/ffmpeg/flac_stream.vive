@@ -3,320 +3,266 @@ import flac_framing.vive
 # Native FLAC begins with fLaC and one 34-byte STREAMINFO. The remaining
 # metadata blocks have independent 24-bit byte counts; only Vorbis comments
 # need to be retained for WAVE speaker layout.
-proc flac_stream_start in src:bytes channels?:word rate?:word bps?:word maxBlock?:word declared?:word mask?:word last?:word ok = channels rate bps maxBlock declared mask last err =
-surface frame {
-  let ch:word, hz:word, bits:word, block:word, header:word, samples:word, layout:word;
-  invoke flac_stream_fields(src, ch, hz, bits, block, header) ?;
-  invoke flac_total_samples(src, samples) ?;
-  layout = ch;
-  invoke flac_layout_default(layout) ?;
-  channels = ch;
-  rate = hz;
-  bps = bits;
-  maxBlock = block;
-  declared = samples;
-  mask = layout;
-  last = header >> 7;
-  return ok;
-}
-end
+fn flac_stream_start(src:bytes) -> channels rate bps maxBlock declared mask last:word
+  let ch hz bits block header samples:word
+  ch, hz, bits, block, header = flac_stream_fields(src)?
+  samples = flac_total_samples(src)?
+  layout = ch
+  invoke flac_layout_default(layout) ?
+  channels = ch
+  rate = hz
+  bps = bits
+  maxBlock = block
+  declared = samples
+  mask = layout
+  last = header >> 7
 
-proc flac_stream_block in src:bytes kind?:word length?:word last?:word ok = kind length last err =
-surface frame {
-  let header:word, tag:word, size:word;
-  header = src[0];
-  tag = header & 127;
-  guard 0 < tag;
-  guard tag < 127;
-  bytes.read(size, src, 1, u24be) else invalid;
-  kind = tag;
-  length = size;
-  last = header >> 7;
-  return ok;
-invalid:
-  return err;
-}
-end
+fn flac_stream_block(src:bytes) -> kind length last:word
+  header = src[0]
+  tag = header & 127
+  guard 0 < tag
+  guard tag < 127
+  bytes.read(size, src, 1, u24be) ?
+  kind = tag
+  length = size
+  last = header >> 7
 
 # src is a cumulative prefix starting at the sync code. Set the 128-byte
 # state to zero for each new frame. An incomplete frame commits its cursor
 # and gives a safe absolute lower bound for the next read. A complete frame
 # publishes its exact extent only after validating padding and the CRC.
-proc flac_stream_packet in src:bytes state:mutbytes channels:word rate:word bps:word maxBlock:word used?:word needed?:word ok = used needed err =
-surface frame {
-  let stage:word, pos:word, block:word, mode:word, plane:word, depth:word, kind:word, order:word;
-  let paramBits:word, parts:word, partSize:word, part:word, remaining:word, param:word, zeros:word;
-  let n:word, start:word, field:word, value:word, work:word, target:word, cap:word, ready:word;
-  let strategy:word, number:word, first:word, firstBlock:word, firstMode:word, endPos:word, consumed:word;
-  n = state.len;
-  guard 128 <= n;
-  n = src.len;
-  guard n <= 0x1fffffffffffffff;
-  bytes.read(stage, state, 0, u64le) else invalid;
-  bytes.read(pos, state, 8, u64le) else invalid;
-  bytes.read(block, state, 16, u64le) else invalid;
-  bytes.read(mode, state, 24, u64le) else invalid;
-  bytes.read(plane, state, 32, u64le) else invalid;
-  bytes.read(depth, state, 40, u64le) else invalid;
-  bytes.read(kind, state, 48, u64le) else invalid;
-  bytes.read(order, state, 56, u64le) else invalid;
-  bytes.read(paramBits, state, 64, u64le) else invalid;
-  bytes.read(parts, state, 72, u64le) else invalid;
-  bytes.read(partSize, state, 80, u64le) else invalid;
-  bytes.read(part, state, 88, u64le) else invalid;
-  bytes.read(remaining, state, 96, u64le) else invalid;
-  bytes.read(param, state, 104, u64le) else invalid;
-  bytes.read(zeros, state, 112, u64le) else invalid;
-  start = 0;
-  if stage != 0 {
+fn flac_stream_packet(src:bytes, edit state:mutbytes, channels rate bps maxBlock:word) -> used needed:word
+  let value ready:word
+  let strategy number first firstBlock firstMode consumed:word
+  n = state.len
+  guard 128 <= n
+  n = src.len
+  guard n <= 0x1fffffffffffffff
+  bytes.read(stage, state, 0, u64le) ?
+  bytes.read(pos, state, 8, u64le) ?
+  bytes.read(block, state, 16, u64le) ?
+  bytes.read(mode, state, 24, u64le) ?
+  bytes.read(plane, state, 32, u64le) ?
+  bytes.read(depth, state, 40, u64le) ?
+  bytes.read(kind, state, 48, u64le) ?
+  bytes.read(order, state, 56, u64le) ?
+  bytes.read(paramBits, state, 64, u64le) ?
+  bytes.read(parts, state, 72, u64le) ?
+  bytes.read(partSize, state, 80, u64le) ?
+  bytes.read(part, state, 88, u64le) ?
+  bytes.read(remaining, state, 96, u64le) ?
+  bytes.read(param, state, 104, u64le) ?
+  bytes.read(zeros, state, 112, u64le) ?
+  start = 0
+  if stage != 0
     # These are the RFC maxima of a reachable checkpoint. Bound externally
     # supplied state before using its counts or shifts.
-    guard 1 <= channels;
-    guard channels <= 8;
-    guard 4 <= bps;
-    guard bps <= 32;
-    guard 1 <= block;
-    guard block <= maxBlock;
-    guard maxBlock <= 65535;
-    guard plane <= channels;
-    guard mode <= 10;
-    guard depth <= 33;
-    guard order <= 32;
-    guard paramBits <= 5;
-    guard parts <= block;
-    guard part <= parts;
-    guard partSize <= block;
-    guard remaining <= block;
-    guard param <= 31;
-    guard zeros <= 0xfffffffe;
-    guard pos <= 0x3fffffffffffffff;
-    guard stage == 1 -> subheader, was_wasted;
-  was_wasted:
-    guard stage == 2 -> wasted, was_lpc;
-  was_lpc:
-    guard stage == 3 -> lpc, was_method;
-  was_method:
-    guard stage == 4 -> method, was_partition;
-  was_partition:
-    guard stage == 5 -> partition, was_escape;
-  was_escape:
-    guard stage == 6 -> escape, was_quotient;
-  was_quotient:
-    guard stage == 7 -> quotient, was_remainder;
-  was_remainder:
-    guard stage == 8 -> remainder, was_footer;
-  was_footer:
-    guard stage == 9;
-    goto footer;
-  }
-  invoke flac_parse_frame_header(src, start, channels, rate, bps, maxBlock, firstBlock, firstMode, strategy, number, first) -> header_ok, header_short;
-header_short:
+    guard 1 <= channels
+    guard channels <= 8
+    guard 4 <= bps
+    guard bps <= 32
+    guard 1 <= block
+    guard block <= maxBlock
+    guard maxBlock <= 65535
+    guard plane <= channels
+    guard mode <= 10
+    guard depth <= 33
+    guard order <= 32
+    guard paramBits <= 5
+    guard parts <= block
+    guard part <= parts
+    guard partSize <= block
+    guard remaining <= block
+    guard param <= 31
+    guard zeros <= 0xfffffffe
+    guard pos <= 0x3fffffffffffffff
+    guard stage != 1 else subheader
+    guard stage != 2 else wasted
+    guard stage != 3 else lpc
+    guard stage != 4 else method
+    guard stage != 5 else partition
+    guard stage != 6 else escape
+    guard stage != 7 else quotient
+    guard stage != 8 else remainder
+    guard stage == 9
+    goto footer
+  invoke flac_parse_frame_header(src, start, channels, rate, bps, maxBlock, firstBlock, firstMode, strategy, number, first) -> header_ok, header_short
+  header_short:
   # Even the largest coded number and block/rate extras fit a 16-byte header.
-  guard n < 16;
-  target = n +% 1;
-  goto save;
-header_ok:
-  block = firstBlock;
-  mode = firstMode;
-  shl(pos, first, 3);
-  plane = 0;
-next_plane:
-  stage = 1;
-subheader:
-  field = 8;
-  target = pos +% field;
-  invoke bits_read(src, pos, field, value) else need_bits;
-  guard value < 128;
-  kind = value >> 1;
-  depth = bps;
-  if mode == 9 {
-    guard plane == 0 -> side, subflags;
-  }
-  guard plane == 1 -> check_mode, subflags;
-check_mode:
-  guard mode == 8 -> side, check_mid;
-check_mid:
-  guard mode == 10 -> side, subflags;
-side:
-  depth = depth +% 1;
-subflags:
-  work = value & 1;
-  drop(value);
-  if work != 0 {
-    stage = 2;
-    zeros = 0;
-  wasted:
-    guard 2 <= depth;
-    cap = depth -% 2;
-    invoke bits_unary_continue(src, pos, cap, zeros, ready) ?;
-    guard ready == 0 -> need_prefix, trim;
-  trim:
-    drop(ready);
-    depth = depth -% zeros;
-    depth = depth -% 1;
-  }
-  if kind == 0 {
-    pos = pos +% depth;
-    goto finish_plane;
-  }
-  if kind == 1 {
-    work = block *% depth;
-    pos = pos +% work;
-    goto finish_plane;
-  }
-  guard 8 <= kind;
-  if kind <= 12 {
-    order = kind -% 8;
-    guard order <= block;
-    work = order *% depth;
-    pos = pos +% work;
-    goto start_method;
-  }
-  guard 32 <= kind;
-  order = kind -% 31;
-  guard order <= block;
-  work = order *% depth;
-  pos = pos +% work;
-  stage = 3;
-lpc:
-  field = 9;
-  target = pos +% field;
-  invoke bits_read(src, pos, field, value) else need_bits;
-  work = value & 31;
-  guard work <= 15;
-  work = value >> 5;
-  guard work < 15;
-  work = work +% 1;
-  work = work *% order;
-  pos = pos +% work;
-  drop(value);
-start_method:
-  stage = 4;
-method:
-  field = 6;
-  target = pos +% field;
-  invoke bits_read(src, pos, field, value) else need_bits;
-  work = value >> 4;
-  guard work <= 1;
-  paramBits = work +% 4;
-  work = value & 15;
-  shl(parts, 1, work);
-  field = parts -% 1;
-  field = block & field;
-  guard field == 0;
-  shr(partSize, block, work);
-  guard order <= partSize;
-  part = 0;
-  drop(value);
-start_partition:
-  stage = 5;
-partition:
-  guard part < parts -> parameter, finish_plane;
-parameter:
-  target = pos +% paramBits;
-  invoke bits_read(src, pos, paramBits, value) else need_bits;
-  param = value;
-  drop(value);
-  remaining = partSize;
-  if part == 0 {
-    remaining = remaining -% order;
-  }
-  shl(work, 1, paramBits);
-  work = work -% 1;
-  guard param == work -> start_escape, symbol;
-start_escape:
-  stage = 6;
-escape:
-  field = 5;
-  target = pos +% field;
-  invoke bits_read(src, pos, field, value) else need_bits;
-  work = value *% remaining;
-  pos = pos +% work;
-  drop(value);
-  goto next_partition;
-symbol:
-  guard remaining == 0 -> next_partition, start_quotient;
-start_quotient:
-  zeros = 0;
-  stage = 7;
-quotient:
-  guard 0 < remaining;
-  guard param <= 30;
-  shr(cap, 0xfffffffe, param);
-  invoke bits_unary_continue(src, pos, cap, zeros, ready) ?;
-  guard ready == 0 -> need_rice, begin_remainder;
-begin_remainder:
-  drop(ready);
-  stage = 8;
-remainder:
-  guard 0 < remaining;
-  guard param <= 30;
-  target = pos +% param;
-  invoke bits_read(src, pos, param, value) else need_rice;
-  shl(work, zeros, param);
-  work = work +% value;
-  guard work <= 0xfffffffe;
-  drop(value);
-  remaining = remaining -% 1;
-  goto symbol;
-next_partition:
-  part = part +% 1;
-  goto start_partition;
-finish_plane:
-  plane = plane +% 1;
-  guard plane < channels -> next_plane, start_footer;
-start_footer:
-  stage = 9;
-footer:
-  endPos = pos +% 7;
-  endPos = endPos >> 3;
-  target = endPos +% 2;
-  guard target <= n -> verify, save;
-verify:
-  field = 0 -% pos;
-  field = field & 7;
-  invoke bits_read(src, pos, field, value) ?;
-  guard value == 0;
-  invoke flac_frame_footer(src, start, endPos, consumed) ?;
-  used = consumed;
-  needed = 0;
-  return ok;
-need_prefix:
-  target = pos +% 1;
-  goto need_bits;
-need_rice:
+  guard n < 16
+  target = n +% 1
+  goto save
+  header_ok:
+  block = firstBlock
+  mode = firstMode
+  pos = first <<% 3
+  plane = 0
+  next_plane:
+  stage = 1
+  subheader:
+  field = 8
+  target = pos +% field
+  invoke bits_read(src, pos, field, value) else need_bits
+  guard value < 128
+  kind = value >> 1
+  depth = bps
+  if mode == 9
+    guard plane == 0 -> side, subflags
+  guard plane == 1 else subflags
+  guard mode != 8 else side
+  guard mode == 10 else subflags
+  side:
+  depth +%= 1
+  subflags:
+  work = value & 1
+  drop(value)
+  if work != 0
+    stage = 2
+    zeros = 0
+    wasted:
+    guard 2 <= depth
+    cap = depth -% 2
+    invoke bits_unary_continue(src, pos, cap, zeros, ready) ?
+    guard ready != 0 else need_prefix
+    drop(ready)
+    depth = depth -% zeros -% 1
+  if kind == 0
+    pos +%= depth
+    goto finish_plane
+  if kind == 1
+    work = block *% depth
+    pos +%= work
+    goto finish_plane
+  guard 8 <= kind
+  if kind <= 12
+    order = kind -% 8
+    guard order <= block
+    work = order *% depth
+    pos +%= work
+    goto start_method
+  guard 32 <= kind
+  order = kind -% 31
+  guard order <= block
+  work = order *% depth
+  pos +%= work
+  stage = 3
+  lpc:
+  field = 9
+  target = pos +% field
+  invoke bits_read(src, pos, field, value) else need_bits
+  work = value & 31
+  guard work <= 15
+  work = value >> 5
+  guard work < 15
+  work = (work +% 1) *% order
+  pos +%= work
+  drop(value)
+  start_method:
+  stage = 4
+  method:
+  field = 6
+  target = pos +% field
+  invoke bits_read(src, pos, field, value) else need_bits
+  work = value >> 4
+  guard work <= 1
+  paramBits = work +% 4
+  work = value & 15
+  parts = 1 <<% work
+  field = parts -% 1
+  field = block & field
+  guard field == 0
+  partSize = block >>% work
+  guard order <= partSize
+  part = 0
+  drop(value)
+  start_partition:
+  stage = 5
+  partition:
+  guard part < parts else finish_plane
+  target = pos +% paramBits
+  invoke bits_read(src, pos, paramBits, value) else need_bits
+  param = value
+  drop(value)
+  remaining = partSize
+  if part == 0
+    remaining -%= order
+  work = 1 <<% paramBits
+  work -%= 1
+  guard param == work else symbol
+  stage = 6
+  escape:
+  field = 5
+  target = pos +% field
+  invoke bits_read(src, pos, field, value) else need_bits
+  work = value *% remaining
+  pos +%= work
+  drop(value)
+  goto next_partition
+  symbol:
+  guard remaining != 0 else next_partition
+  zeros = 0
+  stage = 7
+  quotient:
+  guard 0 < remaining
+  guard param <= 30
+  cap = 0xfffffffe >>% param
+  invoke bits_unary_continue(src, pos, cap, zeros, ready) ?
+  guard ready != 0 else need_rice
+  drop(ready)
+  stage = 8
+  remainder:
+  guard 0 < remaining
+  guard param <= 30
+  target = pos +% param
+  invoke bits_read(src, pos, param, value) else need_rice
+  work = zeros <<% param
+  work +%= value
+  guard work <= 0xfffffffe
+  drop(value)
+  remaining -%= 1
+  goto symbol
+  next_partition:
+  part +%= 1
+  goto start_partition
+  finish_plane:
+  plane +%= 1
+  guard plane >= channels else next_plane
+  stage = 9
+  footer:
+  endPos = pos +% 7 >> 3
+  target = endPos +% 2
+  guard target <= n else save
+  field = 0 -% pos & 7
+  invoke bits_read(src, pos, field, value) ?
+  guard value == 0
+  consumed = flac_frame_footer(src, start, endPos)?
+  return consumed, 0
+  need_prefix:
+  target = pos +% 1
+  goto need_bits
+  need_rice:
   # The unfinished partition requires at least a unary stop bit and param
   # remainder bits for each remaining symbol, in addition to the frame CRC.
-  work = param +% 1;
-  work = work *% remaining;
-  target = pos +% work;
-  guard stage == 7 -> need_bits, after_unary;
-after_unary:
-  target = target -% 1;
-need_bits:
-  target = target +% 7;
-  target = target >> 3;
-  target = target +% 2;
-save:
-  bytes.write(state, 0, u64le, stage) else invalid;
-  bytes.write(state, 8, u64le, pos) else invalid;
-  bytes.write(state, 16, u64le, block) else invalid;
-  bytes.write(state, 24, u64le, mode) else invalid;
-  bytes.write(state, 32, u64le, plane) else invalid;
-  bytes.write(state, 40, u64le, depth) else invalid;
-  bytes.write(state, 48, u64le, kind) else invalid;
-  bytes.write(state, 56, u64le, order) else invalid;
-  bytes.write(state, 64, u64le, paramBits) else invalid;
-  bytes.write(state, 72, u64le, parts) else invalid;
-  bytes.write(state, 80, u64le, partSize) else invalid;
-  bytes.write(state, 88, u64le, part) else invalid;
-  bytes.write(state, 96, u64le, remaining) else invalid;
-  bytes.write(state, 104, u64le, param) else invalid;
-  bytes.write(state, 112, u64le, zeros) else invalid;
-  used = 0;
-  needed = target;
-  return ok;
-invalid:
-  return err;
-}
-end
+  work = (param +% 1) *% remaining
+  target = pos +% work
+  guard stage != 7 else need_bits
+  target -%= 1
+  need_bits:
+  target = (target +% 7 >> 3) +% 2
+  save:
+  bytes.write(state, 0, u64le, stage) ?
+  bytes.write(state, 8, u64le, pos) ?
+  bytes.write(state, 16, u64le, block) ?
+  bytes.write(state, 24, u64le, mode) ?
+  bytes.write(state, 32, u64le, plane) ?
+  bytes.write(state, 40, u64le, depth) ?
+  bytes.write(state, 48, u64le, kind) ?
+  bytes.write(state, 56, u64le, order) ?
+  bytes.write(state, 64, u64le, paramBits) ?
+  bytes.write(state, 72, u64le, parts) ?
+  bytes.write(state, 80, u64le, partSize) ?
+  bytes.write(state, 88, u64le, part) ?
+  bytes.write(state, 96, u64le, remaining) ?
+  bytes.write(state, 104, u64le, param) ?
+  bytes.write(state, 112, u64le, zeros) ?
+  return 0, target

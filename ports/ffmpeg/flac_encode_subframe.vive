@@ -2,356 +2,272 @@ import ../../core/std/bit_writer.vive
 
 # Source samples are tightly packed signed little-endian integers. Channels
 # 0..7 select an independent plane; 8 reads the difference and 9 the mid.
-private proc enc_pcm_at in src:bytes at:word unit:word value?:word ok = value err =
-surface frame {
-  if unit == 1 {
-    value = src[at];
-    sext(value, value, 8);
-    return ok;
-  }
-  if unit == 2 {
-    bytes.read(value, src, at, u16le) else invalid;
-    sext(value, value, 16);
-    return ok;
-  }
-  if unit == 3 {
-    bytes.read(value, src, at, u24le) else invalid;
-    value = value ^ 0x800000;
-    value = value -% 0x800000;
-    return ok;
-  }
-  bytes.read(value, src, at, u32le) else invalid;
-  sext(value, value, 32);
-  return ok;
-invalid:
-  return err;
-}
-end
+private fn enc_pcm_at(src:bytes, at unit:word) -> value:word
+  if unit == 1
+    value = src[at]
+    sext(value, value, 8)
+    return
+  if unit == 2
+    bytes.read(value, src, at, u16le) ?
+    sext(value, value, 16)
+    return
+  if unit == 3
+    bytes.read(value, src, at, u24le) ?
+    value ^= 0x800000
+    value -%= 0x800000
+    return
+  bytes.read(value, src, at, u32le) ?
+  sext(value, value, 32)
 
-private proc enc_sample in src:bytes at:word mode:word unit:word value?:word ok = value err =
-surface frame {
-  let ix:word, right:word;
-  if mode < 8 {
-    ix = mode *% unit;
-    ix = at +% ix;
-    invoke enc_pcm_at(src, ix, unit, value) ?;
-    return ok;
-  }
-  ix = at;
-  invoke enc_pcm_at(src, ix, unit, value) ?;
-  ix = ix +% unit;
-  invoke enc_pcm_at(src, ix, unit, right) else undo;
-  if mode == 8 {
-    value = value -% right;
-    return ok;
-  }
-  value = value +% right;
-  sar(value, value, 1, 64);
-  return ok;
-undo:
-  drop(value);
-  return err;
-}
-end
+private fn enc_sample(src:bytes, at mode unit:word) -> value:word
+  let right:word
+  if mode < 8
+    ix = mode *% unit
+    ix = at +% ix
+    return enc_pcm_at(src, ix, unit)?
+  ix = at
+  value = enc_pcm_at(src, ix, unit)?
+  ix +%= unit
+  invoke enc_pcm_at(src, ix, unit, right) else undo
+  if mode == 8
+    value -%= right
+    return
+  value +%= right
+  sar(value, value, 1, 64)
+  return
+  undo:
+  drop(value)
+  fail
 
-private proc enc_fold in value:word ok = err =
-surface frame {
-  let sign:word;
-  sar(sign, value, 63, 64);
-  shl(value, value, 1);
-  value = value ^ sign;
-  return ok;
-}
-end
+private fn enc_fold(edit value:word)
+  sar(sign, value, 63, 64)
+  value <<%= 1
+  value ^= sign
 
 # Unsigned Rice totals for the five fixed predictors. Differences of order k
 # enter the sum only once k warm-up samples have been observed. A residual
 # outside FLAC's signed Rice range marks its predictor as ineligible. All
 # legal totals are below 2^48 for the 65,535-sample frame maximum.
-private proc enc_sums in src:bytes stride:word mode:word unit:word n:word s0?:word s1?:word s2?:word s3?:word s4?:word ok = s0 s1 s2 s3 s4 err =
-surface frame {
-  let i:word, at:word, h0:word, h1:word, h2:word, h3:word, x:word, a:word, b:word, c:word, d:word;
-  let z0:word, z1:word, z2:word, z3:word, z4:word;
-  i = 0;
-  at = 0;
-  h0 = 0;
-  h1 = 0;
-  h2 = 0;
-  h3 = 0;
-  z0 = 0;
-  z1 = 0;
-  z2 = 0;
-  z3 = 0;
-  z4 = 0;
-sample:
-  invoke enc_sample(src, at, mode, unit, x) else failed;
-  a = x -% h0;
-  b = a -% h1;
-  c = b -% h2;
-  d = c -% h3;
-  h0 = x;
-  h1 = a;
-  h2 = b;
-  h3 = c;
-  invoke enc_fold(x) else failed;
-  z0 = z0 +% x;
-  select.le(z0, x, 0xfffffffe, z0, 0x8000000000000000);
-  drop(x);
-  guard i < 1 -> advance, first;
-first:
-  invoke enc_fold(a) else failed;
-  z1 = z1 +% a;
-  select.le(z1, a, 0xfffffffe, z1, 0x8000000000000000);
-  guard i < 2 -> advance, second;
-second:
-  invoke enc_fold(b) else failed;
-  z2 = z2 +% b;
-  select.le(z2, b, 0xfffffffe, z2, 0x8000000000000000);
-  guard i < 3 -> advance, third;
-third:
-  invoke enc_fold(c) else failed;
-  z3 = z3 +% c;
-  select.le(z3, c, 0xfffffffe, z3, 0x8000000000000000);
-  guard i < 4 -> advance, fourth;
-fourth:
-  invoke enc_fold(d) else failed;
-  z4 = z4 +% d;
-  select.le(z4, d, 0xfffffffe, z4, 0x8000000000000000);
-advance:
-  at = at +% stride;
-  i = i +% 1;
-  guard i < n -> sample, done;
-done:
-  s0 = z0;
-  s1 = z1;
-  s2 = z2;
-  s3 = z3;
-  s4 = z4;
-  return ok;
-failed:
-  return err;
-}
-end
+private fn enc_sums(src:bytes, stride mode unit n:word) -> s0 s1 s2 s3 s4:word
+  let x:word
+  i = 0
+  at = 0
+  h0 = 0
+  h1 = 0
+  h2 = 0
+  h3 = 0
+  z0 = 0
+  z1 = 0
+  z2 = 0
+  z3 = 0
+  z4 = 0
+  sample:
+  invoke enc_sample(src, at, mode, unit, x) ?
+  a = x -% h0
+  b = a -% h1
+  c = b -% h2
+  d = c -% h3
+  h0 = x
+  h1 = a
+  h2 = b
+  h3 = c
+  invoke enc_fold(x) ?
+  z0 +%= x
+  select.le(z0, x, 0xfffffffe, z0, 0x8000000000000000)
+  drop(x)
+  guard i >= 1 else advance
+  invoke enc_fold(a) ?
+  z1 +%= a
+  select.le(z1, a, 0xfffffffe, z1, 0x8000000000000000)
+  guard i >= 2 else advance
+  invoke enc_fold(b) ?
+  z2 +%= b
+  select.le(z2, b, 0xfffffffe, z2, 0x8000000000000000)
+  guard i >= 3 else advance
+  invoke enc_fold(c) ?
+  z3 +%= c
+  select.le(z3, c, 0xfffffffe, z3, 0x8000000000000000)
+  guard i >= 4 else advance
+  invoke enc_fold(d) ?
+  z4 +%= d
+  select.le(z4, d, 0xfffffffe, z4, 0x8000000000000000)
+  advance:
+  at +%= stride
+  i +%= 1
+  guard i >= n else sample
+  return z0, z1, z2, z3, z4
 
 # Sum(folded) >> k bounds Sum(folded >> k) from above. Select an inexpensive
 # order and parameter with this bound. The exact count is needed only when
 # the intervals leave a stereo or capacity decision unresolved.
-private proc enc_consider in n:word width:word order:word total:word best:word kind:word rice:word ok = err =
-surface frame {
-  let count:word, fixed:word, param:word, cost:word, extra:word, maxRice:word;
-  guard total < 0x8000000000000000 -> valid, done;
-valid:
-  guard order < n -> begin, done;
-begin:
-  count = n -% order;
-  fixed = order *% width;
-  fixed = fixed +% 18;
-  select.le(maxRice, width, 17, 14, 30);
-  param = 0;
-next:
-  cost = param +% 1;
-  cost = cost *% count;
-  cost = cost +% fixed;
-  select.le(extra, param, 14, 0, 1);
-  cost = cost +% extra;
-  shr(extra, total, param);
-  cost = cost +% extra;
-  if cost < best {
-    best = cost;
-    kind = order +% 8;
-    rice = param;
-  }
-  param = param +% 1;
-  guard param <= maxRice -> next, done;
-done:
-  return ok;
-}
-end
+private fn enc_consider(n width order total:word, edit best kind rice:word)
+  guard total < 0x8000000000000000 else done
+  guard order < n else done
+  count = n -% order
+  fixed = order *% width +% 18
+  select.le(maxRice, width, 17, 14, 30)
+  param = 0
+  next:
+  cost = (param +% 1) *% count +% fixed
+  select.le(extra, param, 14, 0, 1)
+  cost +%= extra
+  extra = total >>% param
+  cost +%= extra
+  if cost < best
+    best = cost
+    kind = order +% 8
+    rice = param
+  param +%= 1
+  guard param > maxRice else next
+  done:
 
 # Compute the selected finite difference while advancing all four histories.
-private proc enc_next in x:word order:word h0:word h1:word h2:word h3:word z?:word ok = z err =
-surface frame {
-  let a:word, b:word, c:word, d:word;
-  a = x -% h0;
-  b = a -% h1;
-  c = b -% h2;
-  d = c -% h3;
-  h0 = x;
-  h1 = a;
-  h2 = b;
-  h3 = c;
-  select.eq(z, order, 0, x, a);
-  select.eq(z, order, 2, b, z);
-  select.eq(z, order, 3, c, z);
-  select.eq(z, order, 4, d, z);
-  invoke enc_fold(z) -> done, impossible;
-done:
-  return ok;
-impossible:
-  drop(z);
-  return err;
-}
-end
+private fn enc_next(x order:word, edit h0 h1 h2 h3:word) -> z:word
+  a = x -% h0
+  b = a -% h1
+  c = b -% h2
+  d = c -% h3
+  h0 = x
+  h1 = a
+  h2 = b
+  h3 = c
+  select.eq(z, order, 0, x, a)
+  select.eq(z, order, 2, b, z)
+  select.eq(z, order, 3, c, z)
+  select.eq(z, order, 4, d, z)
+  invoke enc_fold(z) -> done, impossible
+  done:
+  return
+  impossible:
+  drop(z)
+  fail
 
-private proc enc_exact in src:bytes stride:word mode:word unit:word n:word width:word order:word rice:word bits?:word ok = bits err =
-surface frame {
-  let i:word, at:word, h0:word, h1:word, h2:word, h3:word, x:word, z:word, cost:word, payload:word;
-  cost = n -% order;
-  payload = rice +% 1;
-  cost = cost *% payload;
-  payload = order *% width;
-  cost = cost +% payload;
-  cost = cost +% 18;
-  select.le(payload, rice, 14, 0, 1);
-  cost = cost +% payload;
-  h0 = 0;
-  h1 = 0;
-  h2 = 0;
-  h3 = 0;
-  i = 0;
-  at = 0;
-sample:
-  invoke enc_sample(src, at, mode, unit, x) else failed;
-  invoke enc_next(x, order, h0, h1, h2, h3, z) else failed;
-  drop(x);
-  if !(i < order) {
-    shr(z, z, rice);
-    cost = cost +% z;
-  }
-  drop(z);
-  at = at +% stride;
-  i = i +% 1;
-  guard i < n -> sample, done;
-done:
-  bits = cost;
-  return ok;
-failed:
-  return err;
-}
-end
+private fn enc_exact(src:bytes, stride mode unit n width order rice:word) -> bits:word
+  let x:word
+  cost = n -% order
+  payload = rice +% 1
+  cost *%= payload
+  payload = order *% width
+  cost = cost +% payload +% 18
+  select.le(payload, rice, 14, 0, 1)
+  cost +%= payload
+  h0 = 0
+  h1 = 0
+  h2 = 0
+  h3 = 0
+  i = 0
+  at = 0
+  sample:
+  invoke enc_sample(src, at, mode, unit, x) ?
+  invoke enc_next(x, order, h0, h1, h2, h3, z) ?
+  drop(x)
+  if i >= order
+    z >>%= rice
+    cost +%= z
+  drop(z)
+  at +%= stride
+  i +%= 1
+  guard i >= n else sample
+  return cost
 
 # kind is the six-bit RFC subframe type: 0 constant, 1 verbatim, 8..12 fixed.
-proc flac_encode_plan in src:bytes stride:word mode:word unit:word n:word width:word kind?:word rice?:word lower?:word bits?:word ok = kind rice lower bits err =
-surface frame {
-  let s0:word, s1:word, s2:word, s3:word, s4:word, best:word, choice:word, k:word, order:word, spread:word;
-  invoke enc_sums(src, stride, mode, unit, n, s0, s1, s2, s3, s4) else failed;
-  if s1 == 0 {
-    kind = 0;
-    rice = 0;
-    bits = width +% 8;
-    lower = bits;
-    return ok;
-  }
-  best = n *% width;
-  best = best +% 8;
-  choice = 1;
-  k = 0;
-  order = 0;
-  invoke enc_consider(n, width, order, s0, best, choice, k) else failed;
-  order = 1;
-  invoke enc_consider(n, width, order, s1, best, choice, k) else failed;
-  order = 2;
-  invoke enc_consider(n, width, order, s2, best, choice, k) else failed;
-  order = 3;
-  invoke enc_consider(n, width, order, s3, best, choice, k) else failed;
-  order = 4;
-  invoke enc_consider(n, width, order, s4, best, choice, k) else failed;
-  kind = choice;
-  rice = k;
-  bits = best;
-  lower = best;
-  guard choice < 8 -> done, fixed;
-fixed:
-  guard k == 0 -> done, interval;
-interval:
+fn flac_encode_plan(src:bytes, stride mode unit n width:word) -> kind rice lower bits:word
+  let s0 s1 s2 s3 s4:word
+  invoke enc_sums(src, stride, mode, unit, n, s0, s1, s2, s3, s4) ?
+  if s1 == 0
+    kind = 0
+    rice = 0
+    bits = width +% 8
+    lower = bits
+    return
+  best = n *% width +% 8
+  choice = 1
+  k = 0
+  order = 0
+  invoke enc_consider(n, width, order, s0, best, choice, k) ?
+  order = 1
+  invoke enc_consider(n, width, order, s1, best, choice, k) ?
+  order = 2
+  invoke enc_consider(n, width, order, s2, best, choice, k) ?
+  order = 3
+  invoke enc_consider(n, width, order, s3, best, choice, k) ?
+  order = 4
+  invoke enc_consider(n, width, order, s4, best, choice, k) ?
+  kind = choice
+  rice = k
+  bits = best
+  lower = best
+  guard choice >= 8 else done
+  guard k != 0 else done
   # The quotient of the sum overestimates the sum of the quotients by 0..(N-1).
   # N is the number of residuals, so this also covers a single residual.
-  order = choice -% 8;
-  spread = n -% order;
-  spread = spread -% 1;
-  lower = best -% spread;
-done:
-  return ok;
-failed:
-  return err;
-}
-end
+  order = choice -% 8
+  spread = n -% order -% 1
+  lower = best -% spread
+  done:
 
 # Collapse the interval only if a capacity or stereo decision needs it.
-proc flac_encode_resolve in src:bytes stride:word mode:word unit:word n:word width:word kind:word rice:word lower:word bits:word ok = err =
-surface frame {
-  let order:word, actual:word;
-  if lower != bits {
-    order = kind -% 8;
-    invoke enc_exact(src, stride, mode, unit, n, width, order, rice, actual) else failed;
-    lower = actual;
-    bits = actual;
-  }
-  return ok;
-failed:
-  return err;
-}
-end
+fn flac_encode_resolve(src:bytes, stride mode unit n width kind rice:word, edit lower bits:word)
+  let actual:word
+  if lower != bits
+    order = kind -% 8
+    invoke enc_exact(src, stride, mode, unit, n, width, order, rice, actual) ?
+    lower = actual
+    bits = actual
 
-proc flac_encode_subframe in src:bytes dst:mutbytes pos:word stride:word mode:word unit:word n:word width:word kind:word rice:word ok = err =
-surface frame {
-  let field:word, header:word, i:word, at:word, order:word, x:word, z:word, h0:word, h1:word, h2:word, h3:word, q:word;
-  shl(header, kind, 1);
-  field = 8;
-  invoke bits_write(dst, pos, field, header) else failed;
-  i = 0;
-  at = 0;
-  if kind == 0 {
-    invoke enc_sample(src, at, mode, unit, x) else failed;
-    invoke bits_write(dst, pos, width, x) -> done, failed;
-  }
-  guard kind == 1 -> literal, fixed;
-literal:
-  invoke enc_sample(src, at, mode, unit, x) else failed;
-  invoke bits_write(dst, pos, width, x) else failed;
-  drop(x);
-  i = i +% 1;
-  at = at +% stride;
-  guard i < n -> literal, done;
-fixed:
-  order = kind -% 8;
-  h0 = 0;
-  h1 = 0;
-  h2 = 0;
-  h3 = 0;
-  while i < order {
-    invoke enc_sample(src, at, mode, unit, x) else failed;
-    invoke enc_next(x, order, h0, h1, h2, h3, z) else failed;
-    invoke bits_write(dst, pos, width, x) else failed;
-    drop(x);
-    drop(z);
-    i = i +% 1;
-    at = at +% stride;
-  }
+fn flac_encode_subframe(src:bytes, edit dst:mutbytes, edit pos:word, stride mode unit n width kind rice:word)
+  let x z:word
+  header = kind <<% 1
+  field = 8
+  invoke bits_write(dst, pos, field, header) else failed
+  i = 0
+  at = 0
+  if kind == 0
+    invoke enc_sample(src, at, mode, unit, x) else failed
+    invoke bits_write(dst, pos, width, x) -> done, failed
+  guard kind == 1 else fixed
+  literal:
+  invoke enc_sample(src, at, mode, unit, x) else failed
+  invoke bits_write(dst, pos, width, x) else failed
+  drop(x)
+  i +%= 1
+  at +%= stride
+  guard i < n -> literal, done
+  fixed:
+  order = kind -% 8
+  h0 = 0
+  h1 = 0
+  h2 = 0
+  h3 = 0
+  while i < order
+    invoke enc_sample(src, at, mode, unit, x) else failed
+    invoke enc_next(x, order, h0, h1, h2, h3, z) else failed
+    invoke bits_write(dst, pos, width, x) else failed
+    drop(x)
+    drop(z)
+    i +%= 1
+    at +%= stride
   # The Rice parameter occupies four bits for method 0 or five for method 1.
-  if rice <= 14 {
-    field = 10;
-    header = rice;
-    goto emit_rice;
-  }
-  field = 11;
-  header = rice +% 512;
-emit_rice:
-  invoke bits_write(dst, pos, field, header) else failed;
-residual:
-  invoke enc_sample(src, at, mode, unit, x) else failed;
-  invoke enc_next(x, order, h0, h1, h2, h3, z) else failed;
-  drop(x);
-  shr(q, z, rice);
-  invoke bits_write_unary(dst, pos, q) else failed;
-  invoke bits_write(dst, pos, rice, z) else failed;
-  drop(z);
-  i = i +% 1;
-  at = at +% stride;
-  guard i < n -> residual, done;
-done:
-  return ok;
-failed:
-  return err;
-}
-end
+  if rice <= 14
+    field = 10
+    header = rice
+    goto emit_rice
+  field = 11
+  header = rice +% 512
+  emit_rice:
+  invoke bits_write(dst, pos, field, header) else failed
+  residual:
+  invoke enc_sample(src, at, mode, unit, x) else failed
+  invoke enc_next(x, order, h0, h1, h2, h3, z) else failed
+  drop(x)
+  q = z >>% rice
+  invoke bits_write_unary(dst, pos, q) else failed
+  invoke bits_write(dst, pos, rice, z) else failed
+  drop(z)
+  i +%= 1
+  at +%= stride
+  guard i >= n else residual
+  done:
+  return
+  failed:
+  fail

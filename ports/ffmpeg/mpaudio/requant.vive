@@ -2,113 +2,92 @@ import ../../../core/std/byte_io.vive
 
 private map mp3_publish_fixed u32le u32le word_identity
 
-proc mp3_fixed_u32 in buf:bytes at:word big:word out?:word ok = out err =
-surface {
-  if big == 0 { return Word(buf.u32le[at]); }
-  return Word(buf.u32be[at]);
-}
-end
+fn mp3_fixed_u32(buf:bytes, at big:word) -> out:word
+  if big == 0 return Word(buf.u32le[at])
+  return Word(buf.u32be[at])
 
 # Escape values use a normalized 31-bit mantissa and signed exponent; the
 # original fixed decoder returns zero when this shift is outside 0..31.
-proc mp3_large_value in shifts:bytes mantissas:bytes mag:word exponent:word big:word out?:word ok = out err =
-surface frame {
-  let i:word, frac:word, shift:word, half:word, mant:word, gain:word;
-  shl(i, mag, 2);
-  frac = exponent & 3;
-  i = i +% frac;
-  shift = shifts[i];
-  sext(shift, shift, 8);
-  sar(gain, exponent, 2, 64);
-  shift = shift -% gain;
-  if !(shift <= 31) {
-    out = 0;
-    return ok;
-  }
-  shl(i, i, 2);
-  invoke mp3_fixed_u32(mantissas, i, big, mant) ?;
-  shl(half, 1, shift);
-  half = half >> 1;
-  mant = mant +% half;
-  mant = mant & 0xffffffff;
-  shr(out, mant, shift);
-  return ok;
-}
-end
+fn mp3_large_value(shifts mantissas:bytes, mag exponent big:word) -> out:word
+  let mant:word
+  i = mag <<% 2
+  frac = exponent & 3
+  i +%= frac
+  shift = shifts[i]
+  sext(shift, shift, 8)
+  sar(gain, exponent, 2, 64)
+  shift -%= gain
+  if shift > 31
+    return 0
+  i <<%= 2
+  invoke mp3_fixed_u32(mantissas, i, big, mant) ?
+  half = 1 <<% shift
+  half >>= 1
+  mant = mant +% half & 0xffffffff
+  out = mant >>% shift
 
 # Requantize the independently decoded signed spectrum. Ordinary big-value
 # pairs share their first exponent; count1 uses each frequency's exponent.
 # The truncated spectral cleanup paths still produce exact integer zero.
-proc mp3_requant_fixed in quant:bytes exponents:bytes small:bytes shifts:bytes mantissas:bytes work:mutbytes out:mutbytes pairs:word big:word written?:word ok = written err =
-surface frame {
-  let n:word, i:word, pairEnd:word, at:word, raw:word, sign:word, mag:word, ei:word, e:word, slot:word, val:word, dest:word, doneBytes:word;
-  guard pairs <= 288;
-  guard big <= 1;
-  n = quant.len;
-  guard 1152 <= n;
-  n = exponents.len;
-  guard 1152 <= n;
-  n = small.len;
-  guard 32768 <= n;
-  n = shifts.len;
-  guard 32828 <= n;
-  n = mantissas.len;
-  guard 131312 <= n;
-  n = work.len;
-  guard 2304 <= n;
-  n = out.len;
-  guard 2304 <= n;
-  shl(pairEnd, pairs, 1);
-  i = 0;
-sample:
-  shl(at, i, 1);
-  raw = quant.u16le[at];
-  if raw == 0 {
-    val = 0;
-    goto store;
-  }
-  sign = raw & 32768;
-  mag = 65536 -% raw;
-  select.eq(mag, sign, 0, raw, mag);
-  guard mag <= 8206;
-  ei = i & 0xfffffffffffffffe;
-  select.lt(ei, i, pairEnd, ei, i);
-  shl(ei, ei, 1);
-  if big == 0 {
-    e = exponents.u16le[ei];
-    goto magnitude;
-  }
-  e = exponents.u16be[ei];
-magnitude:
-  sext(e, e, 16);
-  if mag < 15 {
-    guard e < 512;
-    shl(slot, e, 4);
-    slot = slot +% mag;
-    shl(slot, slot, 2);
-    invoke mp3_fixed_u32(small, slot, big, val) ?;
-    goto signed_value;
-  }
-  invoke mp3_large_value(shifts, mantissas, mag, e, big, val) ?;
-signed_value:
-  guard sign == 0 -> store, negative;
-negative:
-  val = 0 -% val;
-  val = val & 0xffffffff;
-store:
-  shl(dest, i, 2);
-  if big == 0 {
-    work.u32le[dest] = val;
-    goto advance;
-  }
-  work.u32be[dest] = val;
-advance:
-  drop(val);
-  i = i +% 1;
-  guard i < 576 -> sample, publish;
-publish:
-  invoke mp3_publish_fixed(work[0,2304], out[0,2304], doneBytes) ?;
-  written = 576;
-  return ok;
-}
-end
+fn mp3_requant_fixed(quant exponents small shifts mantissas:bytes, edit work out:mutbytes, pairs big:word) -> written:word
+  let doneBytes:word
+  guard pairs <= 288
+  guard big <= 1
+  n = quant.len
+  guard 1152 <= n
+  n = exponents.len
+  guard 1152 <= n
+  n = small.len
+  guard 32768 <= n
+  n = shifts.len
+  guard 32828 <= n
+  n = mantissas.len
+  guard 131312 <= n
+  n = work.len
+  guard 2304 <= n
+  n = out.len
+  guard 2304 <= n
+  pairEnd = pairs <<% 1
+  i = 0
+  sample:
+  at = i <<% 1
+  raw = quant.u16le[at]
+  if raw == 0
+    val = 0
+    goto store
+  sign = raw & 32768
+  mag = 65536 -% raw
+  select.eq(mag, sign, 0, raw, mag)
+  guard mag <= 8206
+  ei = i & 0xfffffffffffffffe
+  select.lt(ei, i, pairEnd, ei, i)
+  ei <<%= 1
+  if big == 0
+    e = exponents.u16le[ei]
+    goto magnitude
+  e = exponents.u16be[ei]
+  magnitude:
+  sext(e, e, 16)
+  if mag < 15
+    guard e < 512
+    slot = e <<% 4
+    slot +%= mag
+    slot <<%= 2
+    invoke mp3_fixed_u32(small, slot, big, val) ?
+    goto signed_value
+  val = mp3_large_value(shifts, mantissas, mag, e, big)?
+  signed_value:
+  guard sign != 0 else store
+  val = 0 -% val & 0xffffffff
+  store:
+  dest = i <<% 2
+  if big == 0
+    work.u32le[dest] = val
+    goto advance
+  work.u32be[dest] = val
+  advance:
+  drop(val)
+  i +%= 1
+  guard i >= 576 else sample
+  invoke mp3_publish_fixed(work[0,2304], out[0,2304], doneBytes) ?
+  written = 576
