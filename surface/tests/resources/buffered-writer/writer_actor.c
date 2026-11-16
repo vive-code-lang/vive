@@ -10,22 +10,26 @@
 #include <string.h>
 #include <unistd.h>
 
-struct outcome { bool ok; uint64_t code; };
+struct outcome { bool ok; uint64_t code; bool prefix; };
 struct script { unsigned count; struct outcome flush[2], terminal; bool terminal_discard; struct outcome opening, queuing; };
 /* Configuration only: no expected input, score, event, state or sink table. */
-static const struct script scripts[12] = {
-    {1, {{true,0}}, {true,0}, false, {true,0}, {true,0}},
-    {1, {{false,0}}, {true,0}, true, {true,0}, {true,0}},
-    {2, {{false,7},{true,0}}, {true,0}, false, {true,0}, {true,0}},
-    {2, {{false,0},{false,9}}, {false,5}, true, {true,0}, {true,0}},
-    {0, {{false,0}}, {true,0}, true, {true,0}, {true,0}},
-    {0, {{false,0}}, {false,0}, true, {true,0}, {true,0}},
-    {1, {{true,0}}, {false,0}, false, {true,0}, {true,0}},
-    {1, {{false,0}}, {false,7}, true, {true,0}, {true,0}},
-    {0, {{false,0}}, {true,0}, false, {false,0}, {true,0}},
-    {0, {{false,0}}, {true,0}, false, {false,63}, {true,0}},
-    {0, {{false,0}}, {true,0}, false, {true,0}, {false,7}},
-    {0, {{false,0}}, {false,7}, false, {true,0}, {false,0}}
+static const struct script scripts[16] = {
+    {1, {{true,0,false}}, {true,0,false}, false, {true,0,false}, {true,0,false}},
+    {1, {{false,0,false}}, {true,0,false}, true, {true,0,false}, {true,0,false}},
+    {2, {{false,7,false},{true,0,false}}, {true,0,false}, false, {true,0,false}, {true,0,false}},
+    {2, {{false,0,false},{false,9,false}}, {false,5,false}, true, {true,0,false}, {true,0,false}},
+    {0, {{false,0,false}}, {true,0,false}, true, {true,0,false}, {true,0,false}},
+    {0, {{false,0,false}}, {false,0,false}, true, {true,0,false}, {true,0,false}},
+    {1, {{true,0,false}}, {false,0,false}, false, {true,0,false}, {true,0,false}},
+    {1, {{false,0,false}}, {false,7,false}, true, {true,0,false}, {true,0,false}},
+    {0, {{false,0,false}}, {true,0,false}, false, {false,0,false}, {true,0,false}},
+    {0, {{false,0,false}}, {true,0,false}, false, {false,63,false}, {true,0,false}},
+    {0, {{false,0,false}}, {true,0,false}, false, {true,0,false}, {false,7,false}},
+    {0, {{false,0,false}}, {false,7,false}, false, {true,0,false}, {false,0,false}},
+    {2, {{false,7,true},{true,0,false}}, {true,0,false}, false, {true,0,false}, {true,0,false}},
+    {1, {{false,0,true}}, {true,0,false}, true, {true,0,false}, {true,0,false}},
+    {2, {{false,0,true},{false,9,false}}, {false,5,false}, true, {true,0,false}, {true,0,false}},
+    {2, {{false,7,true},{true,0,false}}, {false,0,false}, false, {true,0,false}, {true,0,false}}
 };
 enum phase { ABSENT, DEAD, CLEAN, DIRTY };
 struct snapshot { enum phase phase; uint8_t queue[2]; size_t count; uint64_t identity; bool live; };
@@ -39,6 +43,7 @@ static struct {
     enum phase phase;
     uint8_t queue[2], discarded[2];
     size_t queued, discarded_count;
+    struct { uint8_t bytes[2]; size_t count; ssize_t result; } transfers[16];
     char events[16][96]; unsigned event_count;
     struct snapshot states[16]; unsigned state_count;
     unsigned open_attempts, opens, write_attempts, writes, close_attempts, closes;
@@ -68,7 +73,7 @@ static void require_writer(uint64_t handle, enum phase phase, uint64_t *data) {
         writer.fd < 0 || writer.phase != phase || !data) fatal("invalid identity, phase, liveness or output");
 }
 void bw_actor_begin(unsigned index) {
-    if (index >= 12 || writer.configured) fatal("invalid/repeated configuration");
+    if (index >= 16 || writer.configured) fatal("invalid/repeated configuration");
     writer.configured = true; writer.script = scripts[index];
     if (atexit(cleanup)) fatal("atexit registration");
 }
@@ -99,10 +104,36 @@ bool bw_queue(uint64_t handle, uint64_t a, uint64_t b, uint64_t *data) {
     event("queue:W%" PRIu64 ":%u,%u",handle,(unsigned)writer.queue[0],(unsigned)writer.queue[1]);
     return true;
 }
+static void byte_text(char text[8], const uint8_t *data, size_t count) {
+    if (count < 1 || count > 2) fatal("invalid pending byte extent");
+    if (count == 1) snprintf(text,8,"%u",(unsigned)data[0]);
+    else snprintf(text,8,"%u,%u",(unsigned)data[0],(unsigned)data[1]);
+}
+static void write_pending(size_t count) {
+    if (!count || count > writer.queued || count > 2 || writer.write_attempts == 16) fatal("invalid write extent/capacity");
+    unsigned index = writer.write_attempts++;
+    writer.transfers[index].count = count;
+    memcpy(writer.transfers[index].bytes,writer.queue,count);
+    ssize_t result = write(writer.fd,writer.queue,count);
+    writer.transfers[index].result = result;
+    if (result != (ssize_t)count) fatal("write count differs from explicit request; progress path unqualified");
+    ++writer.writes;
+}
 bool bw_flush(uint64_t handle, uint64_t *data) {
     require_writer(handle,DIRTY,data);
-    if (writer.queued != 2 || writer.next_flush >= writer.script.count) fatal("flush outside configured bounded script");
+    if (writer.queued < 1 || writer.queued > 2 || writer.next_flush >= writer.script.count) fatal("flush outside configured bounded script");
     ++writer.flush_calls; struct outcome result = writer.script.flush[writer.next_flush++];
+    if (result.prefix) {
+        if (result.ok || writer.queued != 2) fatal("prefix action requires two pending bytes and adapter stop");
+        uint8_t prefix = writer.queue[0];
+        write_pending(1);
+#ifndef PREFIX_REPLAY
+        writer.queue[0] = writer.queue[1]; writer.queued = 1;
+#endif
+        *data = result.code;
+        event("write-prefix:W%" PRIu64 ":%u:err%" PRIu64,handle,(unsigned)prefix,result.code);
+        return false;
+    }
     if (!result.ok) {
         *data = result.code;
 #ifdef REFUSAL_MUTATE
@@ -111,30 +142,29 @@ bool bw_flush(uint64_t handle, uint64_t *data) {
 #endif
         event("refuse:W%" PRIu64 ":%" PRIu64,handle,result.code); return false;
     }
-    ++writer.write_attempts;
-    ssize_t count = write(writer.fd,writer.queue,2);
-    if (count != 2) fatal("write was not exactly two bytes; cannot retain unchanged Dirty");
-    ++writer.writes; uint8_t a = writer.queue[0], b = writer.queue[1];
+    char written[8]; byte_text(written,writer.queue,writer.queued);
+    write_pending(writer.queued);
     writer.queued = 0; writer.phase = CLEAN; *data = 0;
-    event("write:W%" PRIu64 ":%u,%u",handle,(unsigned)a,(unsigned)b); return true;
+    event("write:W%" PRIu64 ":%s",handle,written); return true;
 }
 static bool terminal(uint64_t handle, uint64_t *data, bool discard) {
     require_writer(handle,discard ? DIRTY : CLEAN,data);
-    if (writer.queued != (discard ? 2u : 0u)) fatal("terminal queue mismatch");
-    uint8_t a = writer.queue[0], b = writer.queue[1];
+    if (discard ? (writer.queued < 1 || writer.queued > 2) : writer.queued != 0) fatal("terminal queue mismatch");
+    size_t pending = writer.queued; char discarded[8];
+    if (discard) byte_text(discarded,writer.queue,pending);
     ++writer.close_attempts;
     int fd = writer.fd; writer.fd = -1;
     if (close(fd)) fatal("real descriptor close failed; terminal outcome unqualified");
     ++writer.closes; ++writer.terminals;
-    if (discard) { memcpy(writer.discarded,writer.queue,2); writer.discarded_count = 2; }
+    if (discard) { memcpy(writer.discarded,writer.queue,pending); writer.discarded_count = pending; }
     writer.queued = 0; writer.phase = DEAD;
     struct outcome result = writer.script.terminal_discard == discard
-        ? writer.script.terminal : (struct outcome){true,0};
+        ? writer.script.terminal : (struct outcome){true,0,false};
     *data = result.ok ? 0 : result.code;
     char outcome[32];
     if (result.ok) strcpy(outcome,"ok");
     else snprintf(outcome,sizeof outcome,"err%" PRIu64,result.code);
-    if (discard) event("discard:W%" PRIu64 ":%u,%u:%s",handle,(unsigned)a,(unsigned)b,outcome);
+    if (discard) event("discard:W%" PRIu64 ":%s:%s",handle,discarded,outcome);
     else event("close:W%" PRIu64 ":%s",handle,outcome);
     return result.ok;
 }
@@ -172,7 +202,14 @@ void bw_actor_report(void) {
     bytes_json(writer.queue,writer.queued);
     printf(",\"sink\":"); bytes_json(sink,size);
     printf(",\"discarded\":"); bytes_json(writer.discarded,writer.discarded_count);
-    printf(",\"events\":[");
+    printf(",\"actual_write_requests\":[");
+    for (unsigned i = 0; i < writer.write_attempts; ++i) {
+        if (i) putchar(',');
+        bytes_json(writer.transfers[i].bytes,writer.transfers[i].count);
+    }
+    printf("],\"actual_write_results\":[");
+    for (unsigned i = 0; i < writer.write_attempts; ++i) printf("%s%zd",i ? "," : "",writer.transfers[i].result);
+    printf("],\"events\":[");
     for (unsigned i = 0; i < writer.event_count; ++i) printf("%s\"%s\"",i ? "," : "",writer.events[i]);
     printf("],\"states\":[");
     for (unsigned i = 0; i < writer.state_count; ++i) {
