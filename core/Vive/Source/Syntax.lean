@@ -59,6 +59,26 @@ def lineEnd (s : String) (i : Nat) : Nat :=
   else i
 termination_by s.utf8ByteSize - i
 
+/-- Split the optional borrow origin and derivations from the record's
+    field declarations. Both the checked frontend and Surface place lookup
+    consume this spelling. -/
+structure RecordMembers where
+  anchor : Option String := none
+  viaField : Option String := none
+  paired : Option (String × String) := none
+  fields : List String
+  derives : List String := []
+  deriving Inhabited
+
+def recordMembers (source : List String) : RecordMembers := Id.run do
+  let (anchor,viaField,paired,body) := match source with
+    | "anchored" :: root :: "via" :: field :: rest => (some root, some field, none, rest)
+    | "anchored" :: root :: rest => (some root, none, none, rest)
+    | "paired" :: lhs :: rhs :: rest => (none, none, some (lhs,rhs), rest)
+    | rest => (none, none, none, rest)
+  let (fields,derives) := body.span (· != "derive")
+  return ⟨anchor,viaField,paired,fields,derives⟩
+
 structure Procedure where
   name : String
   frame : Signature

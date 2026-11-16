@@ -120,14 +120,12 @@ private def recordHeader (origin : String) (ln : Line) : Result RecordSource := 
   return ⟨ln.location, origin, name, params, fields, isPrivate, isResource, isHostOwned, kind == "host", kind == "variant", ln.words.head? == some "sealed", mobile⟩
 
 private def recordDecl (resolve : Resolve) (r : RecordSource) : Result Record := do
-  let (anchor, anchorField, pairedFields, tokens) ← match r.fields with
-    | "anchored" :: root :: "via" :: field :: fields =>
-      pure (some (← resolve r.params root), some (← identifier field), none, fields)
-    | "anchored" :: root :: fields => pure (some (← resolve r.params root), none, none, fields)
-    | "paired" :: first :: second :: fields =>
-      pure (none, none, some (← identifier first, ← identifier second), fields)
-    | tokens => pure (none, none, none, tokens)
-  let (tokens, suffix) := tokens.span (· != "derive")
+  let members := Vive.Source.recordMembers r.fields
+  let anchor ← members.anchor.mapM (resolve r.params)
+  let anchorField ← members.viaField.mapM identifier
+  let pairedFields ← members.paired.mapM fun (a,b) => do pure (← identifier a, ← identifier b)
+  let tokens := members.fields
+  let suffix := members.derives
   let derives ← suffix.drop 1 |>.mapM fun
     | "copy" => pure ValueUse.duplicate
     | "forget" => pure ValueUse.forget

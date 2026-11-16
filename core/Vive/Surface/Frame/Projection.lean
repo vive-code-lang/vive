@@ -17,7 +17,8 @@ def RecordShapes.add (shapes : RecordShapes) (words : List String) : RecordShape
   unless kind == "record" || kind == "resource" do return shapes
   let .ok (name,params) := Core.typeApplication type | return shapes
   let mut shape := #[]
-  for field in fields do
+  for field in (Source.recordMembers fields).fields do
+    if ["read","order"].contains field then continue
     let [key,ty] := field.splitOn ":" | return shapes
     shape := shape.push (key,ty)
   return shapes.insert name ⟨params,shape.toList⟩
@@ -29,7 +30,7 @@ partial def specializeType (bindings : List (String × String)) (ty : String) : 
   return name ++ "<" ++ String.intercalate "," (← args.mapM (specializeType bindings)) ++ ">"
 
 def RecordShapes.fields (shapes : RecordShapes) (ty : String) : Except String (List (String × String)) := do
-  let (name,args) ← Core.typeApplication ty
+  let (name,args) ← Core.typeApplication ((ty.splitOn "@").head!)
   let some shape := shapes[name]? | throw s!"unknown record '{name}'"
   unless shape.parameters.length == args.length do throw s!"wrong number of type arguments for '{name}'"
   let bindings := shape.parameters.zip args
