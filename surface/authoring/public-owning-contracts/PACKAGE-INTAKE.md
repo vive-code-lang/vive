@@ -1,15 +1,15 @@
-# Existing package reuse: first admission results
+# Existing package reuse: admission and execution
 
 The current package mechanism already admits this writer family. No new binding
-syntax or relaxed gate was needed. These are admission observations, not runtime,
-static-authority, payload-range or token-efficiency qualification.
+syntax or relaxed gate was needed. The first probes below are admission observations. Later execution and cache
+controls have separate pins; static-authority and token gates remain open.
 
 The [probe recipe](package-probe.py) fixes its inputs and desired outcomes before
 execution. The first run at `9b7d6428b` admits the shared scalar/domain interface,
 its Core and Surface implementations, the actual raw-provider dependency and
 the complete public writer contract. The additive run at `27a794c1b` also admits
 the unchanged maintained client as a separate dependent package. Both receivers
-exit0, with exact command stdout/stderr retained locally for the next evidence gate.
+exit0; their exact receipts are retained with the later executable gates.
 
 | Probe | Actual result | What follows |
 | --- | --- | --- |
@@ -38,18 +38,31 @@ Source domains, alternative schemas, finalizer selection, access and error polic
 remain semantic information. Physical frame equality does not authorize another
 Source module's resource policy or determine those decisions.
 
-## Next executable gate
+## Completed executable gates
 
-Run the external client's complete path through package Source → Core → Reference
-using the independent scripted provider. Preserve original histories and cleanup
-controls, especially selected `NoReceipt(Uncertain,64)`: owned nominal carriers
-receive no scalar `Package.ABI.ranges` contract, so active payload guards and
-selected-owner cleanup must be observed rather than inferred from interface text.
-A later native gate must separately observe actual file/events and foreign grants.
+Reference receiver `a3dde07f3` passes21 commands: six reused writer histories,
+three separate cleanup controls, scripted CloseErr7 and two same-interface
+provider edits. CloseErr7 scores2125824; close7→8 gives2129920; close8→64 traps
+with no result. The raw package and logical interface stay fixed while the
+changed worker is checked again. The first receiver's incremental-name assertion
+was corrected separately; no compiler or oracle changed.
 
-Change a provider body without changing its interface and exercise the package
-cache. Existing cache invalidation is not the ordinary editor's `E_STALE` token.
-Only after these controls pass should shared-interface owning adaptation or
-carrier-import support be widened. Keep the actual unsupported-binding refusals
-as first receipts and add the intended authority controls before making their
-currently intercepted paths reachable.
+Native receiver `affd6d2ef` passes27 expected statuses:25zero and two required
+missing-trust refusals. Six histories produce12 native observations, and three
+cleanup controls produce6, separately across dev/O0 and release/O3. Actual file,
+event, sentinel and selected-owner cleanup controls pass. The earlier missing-
+grant diagnostic mismatch is preserved as a receiver failure.
+
+Selected `NoReceipt(Uncertain,64)` traps and releases Uncertain once rather than
+finalizing the consumed Dirty. Nominal carrier headers alone do not prove this:
+`Package.ABI.ranges` skips these owning carriers. Reference public scores and
+native physical observations remain separate. The actor is included once inside
+the static archive; the host links that archive without another actor object.
+
+[Retained receipts and restoration](../../../docs/research/results/package-owning-reuse-linux-20261116.json)
+include admission, first/corrected Reference and native attempts. Owned native
+outputs/caches were retired. No native theorem, ordinary-editor freshness,
+complete-task gain or wider adapter profile follows. Imported unsupported-
+binding refusals still intercept the intended origin-authority path. Any future
+widening must first add the intended authority controls; shared-interface owning
+adaptation remains a distinct capability from this working module facade.

@@ -1,4 +1,4 @@
-# Candidate: direct returned public owning provider calls
+# Direct returned public owning provider calls
 
 This packet freezes the bounded S-MODULE-014 implementation. The earlier
 standalone `S_UNSUPPORTED` authored-return refusal is preserved at `994488764` /
@@ -90,3 +90,11 @@ ordinary consumed refusal and returned Code64 distinctly. Do not derive expected
 scores, effects, cleanup actors or diagnostic codes from observed compiler output.
 No new native, package, ABI, grant, proof, performance or whole-agent cost claim
 follows from freezing this packet.
+
+## Completed standalone gate
+
+Receiver `6c68bd4e3` passes246 expected statuses (244zero/two missing-grant1),
+40 Reference/80 native observations, including the observable entry marker.
+The six histories and three cleanup controls are informed reuse. CloseErr7 is
+scripted score-only. The normal full at the same revision passes2,813 tests;
+post-integration and ordinary helper-edit gates remain separately qualified.

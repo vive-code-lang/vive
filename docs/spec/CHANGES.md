@@ -4181,3 +4181,5 @@ Interface review at `3ec7f7dd0bff91b0ae26b5ba3d0289639c60e6e7`: Reviewed S-MODUL
 Interface review at `3acda360b20788cbe240f334b7fbf89a6de455a6`: Reviewed S-MODULE-014 at 3acda360b: shared direct-call syntax eligibility, exact typed result/formal origin, mapped stored carrier and copyable prework; ordinary type/custody checks remain authoritative. No Core instruction, layout, native ABI or grant change.
 
 Interface review at `d79b26b9d415d29d546028e7d6afbb6b292becbf`: Reviewed S-FRAME-001 physical Surface syntax, both outcome frames, generic place operations, and shared Core and package admission.
+
+Interface review at `7d47d780ec737f8a0aedd98b4b0e47b88f67a8f4`: Reviewed integration at 7d47d780e: preserve S-MODULE-014 exact owner/result-origin checks and S-FRAME-001 physical frame admission; no overlapping semantic conflict resolution or Core ABI/grant change

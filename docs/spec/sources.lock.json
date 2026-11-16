@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "3acda360b20788cbe240f334b7fbf89a6de455a6",
+  "reviewed_commit": "7d47d780ec737f8a0aedd98b4b0e47b88f67a8f4",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2578,5 +2578,5 @@
       "path": "core/Vive/Surface/Resolve/Contracts.lean"
     }
   ],
-  "review_reason": "Reviewed S-MODULE-014 at 3acda360b: shared direct-call syntax eligibility, exact typed result/formal origin, mapped stored carrier and copyable prework; ordinary type/custody checks remain authoritative. No Core instruction, layout, native ABI or grant change."
+  "review_reason": "Reviewed integration at 7d47d780e: preserve S-MODULE-014 exact owner/result-origin checks and S-FRAME-001 physical frame admission; no overlapping semantic conflict resolution or Core ABI/grant change"
 }
