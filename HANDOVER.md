@@ -5,11 +5,9 @@ Root owns index, HEAD and staging. Read `.local/LOCAL_AGENTS.md`,
 [surface/STATE.md](surface/STATE.md) and [surface/PLAN.md](surface/PLAN.md).
 Use small Conventional Commits, preserve peer history and verify push notices.
 
-## Physical Surface procedures
+## Production Surface procedures
 
-Implementation `d79b26b9d` supports `frame module` files, place-based bodies inside Core procedures, and single-result physical procedures alongside ordinary Surface functions. Inputs and both exits retain their physical names and types. Core specializes generic calls and checks moves, loans and exit liveness. `5c3acb2ef` adds multiple independently borrowed roots to ordinary Surface. See the [authoring guide](surface/BUILDING.md#choose-the-entry-point) and [generic owner and split-exit fixture](core/tests/integration/source_forms/frame_places.vive).
-
-An offline transcription under a temporary directory compared 682 physical files from the stdlib, DefraDB and FFmpeg inventory. All 6,359 declaration headers and all 4,311 procedure bodies matched after normalizing label layout and vacant locals at entry. The remaining five files in that inventory were already ordinary Surface modules. The public checker admitted 680 file roots in both forms with identical procedure counts. The sequential and threaded recode experiments both lack their generated `fixture.vive` when checked in isolation and fail in either form. The mixed-language runtime fixture checks success, refusal, ownership, package calls and native results. The stdlib and ports retain their original authored sources. Performance qualification is pending.
+All 4,311 physical procedure bodies in the stdlib, DefraDB and FFmpeg inventory are authored in Surface. The files retain their physical declarations and import paths. Comparisons cover all 682 physical files, 36 benchmark worker exports, the 12 previously sensitive callers, and 117 runtime workloads on M5 Max and Xeon Platinum 8573C. The source still costs more tokens than its Core baseline. [Measurements and qualification scope](benchmarks/results/2026-11-16-production-frame-lift/README.md)
 
 ## Delivered public owning-contract slice
 

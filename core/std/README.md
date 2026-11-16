@@ -1,6 +1,6 @@
 # Core libraries
 
-Core libraries are ordinary checked Vive procedures. Import their source files relative to your program. Start with the guide for the task at hand:
+The stdlib is authored in Surface. Its procedures use the same physical frames, Core checker and native workers as their callers. Import the source files relative to your program. Start with the guide for the task at hand:
 
 - [Numeric, byte and text primitives](primitives.md): bit streams, checksums, numeric conversions, row layouts and byte operations.
 - [Owned vectors](owned-vector.md), [deques and hash collections](owned-collections.md), [linked lists](linked-list.md), and [B-trees](btree.md): public operations, ownership and refusal behavior.

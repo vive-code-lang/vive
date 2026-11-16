@@ -3095,5 +3095,14 @@
       "inventory": "docs/artifacts/inventories/factored-writer-linux-20261116.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "production-frame-lift-20261116": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "production-frame-lift-20261116.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-production-frame-lift",
+      "bytes": 1118719,
+      "source_revision": "517d9b739bc92cb3962040987574affb280abb5c"
+    }
   ]
 }
