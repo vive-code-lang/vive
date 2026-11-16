@@ -7,7 +7,7 @@ Private machine configuration and credentials never enter Git or release assets.
 
 ## Logical Surface migration
 
-Production at `6633e0af2` uses 730,517 eligible tokens across 682 files versus 846,883 in Core. The 2× target is open by 307,076 tokens. The 117-case native suite retains its qualified generated C or identical worker machine text on each host. Paired M5 and Xeon timings cover the changed image probes and protocol writers. [Corpus](surface/design/token-syntax/README.md) · [Runtime, compile and rebuild measurements](benchmarks/results/2026-11-16-surface-protocols/README.md)
+Production at `073e79b2a` uses 727,960 eligible tokens across 682 files versus 846,883 in Core. The 2× target is open by 304,519 tokens. The 117-case native suite retains its qualified generated C or identical worker machine text on each host. Paired M5 and Xeon timings cover the changed image probes and protocol writers. [Corpus](surface/design/token-syntax/README.md) · [Runtime, compile and rebuild measurements](benchmarks/results/2026-11-16-surface-protocols/README.md)
 
 ## Production Surface procedures
 

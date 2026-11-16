@@ -39,3 +39,19 @@ At `6633e0af2`, 287 files express selected single-use scalar definitions directl
 The first candidate changed generated C for nine of the suite's 36 workers. Twelve paired blocks on M5 and Xeon timed the 22 affected workloads and checked all four comparison arms. Only portable SHA-256 and the portable SHA-1 DocID worker had different machine text. The parent-block workload took 1.342× on M5 and 1.217× on Xeon. DocID took 1.346× and 1.039× respectively. Those four SHA source files retained their earlier expressions. Fresh exports of the two affected procedures and their two instruction-backed variants matched the prior qualified C byte for byte. Both hosts produced identical worker machine text for the remaining seven changed C exports. The writer and probe observations matched again. Native runtime coverage remains bounded to these workloads.
 
 Restore `logical-surface-values-20261116` with the artifact tool for the paired samples and the trial C, including the rejected SHA changes.
+
+## Borrowed places
+
+Production at `8257f79bc` uses **728,146 eligible tokens**. A local binding can infer the reference type of `&key`, and a borrowed result can return `&visit.key` with the collection origin in its signature. The migration replaced 237 explicit field borrows and 116 local borrows across 53 files. Where a temporary loan had a single scalar read, the source now reads the record field directly.
+
+All 682 production roots passed admission. The borrowed hash controls passed 1,722 collection histories, 35 reference checks and two rejected loans. The B-tree controls passed 1,168 stock Rust replacement histories, 30 reference checks, 3,932 allocation histories, 216 retries and three rejected programs. The separate resource map control passed 32 histories, seven reference checks and 256 allocation histories.
+
+Seven of the 36 benchmark exports changed C. Twelve paired blocks covered the 30 workloads that use those workers. All produced identical worker machine text for both arms on M5 and Xeon. Median ratios across those workloads were 0.991 and 1.001 respectively. The checks on the other 29 exports compared the generated C directly. Restore the raw samples and workers with `python3 scripts/artifacts.py restore logical-surface-borrows-20261116 --from release`.
+
+## B-tree iterator storage
+
+At `073e79b2a`, a full B-tree iterator stores its range alongside the remaining count. Advancing and cloning use the stored range field directly. Each nested position retains the exact shared view supplied by the caller, even if the containing record also owns ordinary state. The checker rejects packing and unpacking a sibling position through another view of the same type.
+
+The final eligible corpus uses **727,960 tokens**. The stdlib contributes 161,071, DefraDB 111,184 and FFmpeg 455,705. All 682 roots passed admission. All 36 workload exports produced identical C to the preceding borrowed-place revision. A separate iterator driver exercised the change on M5 and Xeon with 8, 64 and 127 keys, forward and mixed traversal, and cloned map and set iterators. Across 25 interleaved process pairs per case, the twelve median runtime ratios ranged from 0.365 to 0.879 on M5 and 0.719 to 0.986 on Xeon.
+
+The Rust comparison checked 5,466 ordinary map/set histories and 645 forced allocation histories. A second comparison checked the same counts for key/value projections. Each comparison also replayed 165 complete iterator frames in the reference executor. An earlier implementation that unpacked the range for each step slowed Xeon map traversal. The retained trial timings and final paired samples are available via `python3 scripts/artifacts.py restore logical-surface-iterators-20261116 --from release`.

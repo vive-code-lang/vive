@@ -3181,5 +3181,23 @@
       "bytes": 142923,
       "source_revision": "6633e0af24cfcefc286eb96df9b5805765b5c760"
     }
+  ],
+  "logical-surface-borrows-20261116": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-borrows-20261116.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 100380,
+      "source_revision": "8257f79bc269b593e2b70168d1f7a805bbcc931f"
+    }
+  ],
+  "logical-surface-iterators-20261116": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-iterators-20261116.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 173770,
+      "source_revision": "073e79b2aa4f2f4041896567e49de8d95d918c3e"
+    }
   ]
 }

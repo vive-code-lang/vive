@@ -2,17 +2,17 @@
 
 **Proposal.** Let authors state a procedure’s values, ownership and observable exits once. Let the Lean frontend choose the frame places, temporaries and branch destinations that implement it. Use the same expression and pattern rules for scalar code, borrowed views and affine values. Keep a direct spelling for operations whose physical sequencing matters.
 
-The target is **at most 423,441 authored tokens** across the 682 physical production files in the [migration inventory](../../../benchmarks/results/2026-11-16-production-frame-lift/README.md). The reconstructed Core implementations cost 846,883 eligible tokens. Shipping Surface costs 962,562. Sixteen hand-authored module sketches cost 3,866 against 7,962 Core tokens, a **2.06× reduction on that sample**. They are design inputs. They have token measurements and source review, and still need an executable elaborator and runtime qualification.
+The target is **at most 423,441 authored tokens** across the 682 physical production files in the [migration inventory](../../../benchmarks/results/2026-11-16-production-frame-lift/README.md). The reconstructed Core implementations cost 846,883 eligible tokens. The initial physical Surface transcription cost 962,562. Sixteen hand-authored module sketches cost 3,866 against 7,962 Core tokens, a **2.06× reduction on that sample**. Those sketches are design inputs. The qualified production implementations and their actual counts appear below.
 
 ## Production measurements
 
-At the [production revision](https://github.com/vive-code-lang/vive/tree/6633e0af24cfcefc286eb96df9b5805765b5c760), the eligible corpus uses **730,517 tokens**. That gives **1.159×** and leaves **307,076 tokens** to remove for 2×. The 16 proposal modules use 4,409 tokens in executable production source versus 7,962 in Core, or **1.80×**. Run `python3 surface/design/token-syntax/count.py --working-tree` to measure the checkout.
+At the [production revision](https://github.com/vive-code-lang/vive/tree/073e79b2aa4f2f4041896567e49de8d95d918c3e), the eligible corpus uses **727,960 tokens**. That gives **1.163×** and leaves **304,519 tokens** to remove for 2×. The 16 proposal modules use 4,409 tokens in executable production source versus 7,962 in Core, or **1.80×**. Run `python3 surface/design/token-syntax/count.py --working-tree` to measure the checkout.
 
 | Production files | Files | Core tokens | Migrated tokens |
 | --- | ---: | ---: | ---: |
-| Stdlib | 136 | 194,810 | 163,421 |
-| DefraDB | 139 | 125,247 | 111,375 |
-| FFmpeg | 407 | 526,826 | 455,721 |
+| Stdlib | 136 | 194,810 | 161,071 |
+| DefraDB | 139 | 125,247 | 111,184 |
+| FFmpeg | 407 | 526,826 | 455,705 |
 
 The native comparison covers 117 workload shapes on both hosts, plus paired measurements and failure observations for changed image probes and protocol writers. [Runtime, compile time and rebuild time](../../../benchmarks/results/2026-11-16-surface-protocols/README.md)
 
@@ -90,4 +90,4 @@ For closed families, a typed `static for` over literal cases can generate ordina
 - Measure frontend elaboration separately from native runtime. Reuse the production 64/256/1,024 procedure scaling workload, then vary branch joins and the number of actual generic instantiations. Record package cold build, no-op and one-helper edit times. Compare checks and rebuilt workers as well as elapsed time.
 - Measure complete agent edits separately from authored source size. Charge retrieved interfaces, failed patches, compiler diagnostics and queries on the same tasks. A common signature used by twenty functions saves source tokens. If agents have to fetch it repeatedly to understand a mutation, those retrievals still cost tokens.
 
-Run `python3 surface/design/token-syntax/count.py` with the project’s `tiktoken` environment to reproduce the corpus and sketch counts from Git. The current sketches establish a plausible direction for the language. The 2× claim remains open for the other production modules and for total agent edit cost.
+Run `python3 surface/design/token-syntax/count.py` with the project’s `tiktoken` environment to reproduce the corpus and sketch counts from Git. The 2× authored-source target remains open for the eligible production corpus. End-to-end agent edit cost is a separate measurement.
