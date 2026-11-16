@@ -69,7 +69,11 @@
     "authority": {
       "exit": 0,
       "commands": 4,
-      "scope": "Checked actual no-input Core factory; defining-module Source-only API accepted, importing binding rejected S_VISIBILITY"
+      "scope": "Checked actual no-input Core factory; defining-module Source-only API accepted, importing binding rejected S_VISIBILITY",
+      "expected_exits": {
+        "0": 3,
+        "2": 1
+      }
     },
     "freshness": {
       "exit": 0,

@@ -4,31 +4,42 @@ Continue autonomously on main; no owner pause. Root integrates focused Conventio
 Commits, preserves teammate history and verifies every push notice. Read
 [PLAN](PLAN.md), [PROGRESS](PROGRESS.json) and local instructions for active holds.
 
-## Active checkpoint — private owning modules
+## Active checkpoint — public Source-only owning contracts
 
-Continue on main; no active hold. S-MODULE-012 is implemented at8007ffe2f with
-paired draft 212/contract 224 and reviewed boundary 8007. The [qualified private
-module](tests/modules/private-owning-variants/QUALIFIED.json) passes a separate
-20 Reference / 40 native matrix, including the later scripted CloseErr7 score-only
-holdout. Six original histories, three cleanup controls and reused same-score
-faults remain separately attributed; this is not a new independent cohort.
+Continue on main; no owner pause. S-MODULE-013 is implemented at `3ec7f7dd0`,
+paired draft213/contract225, interface reviewed there. Public ordinary resources,
+bounded owning outcomes and explicitly targeted operations remain Source-only.
+Private finalizers preserve their declaring module; owner authority follows
+named payloads. Incoming owning-sum parameters and authored/inferred/forwarded
+carrier returns remain excluded. Core operations, grants and native ABI are unchanged.
 
-Current Lean full 380ec391e passes 2,792 tests, actual/supervisor 0 and stable HEAD.
-Its first full 8b44 failed only query-fixture setup when PATH selected bundled
-Clang without stddef.h; the system-compiler correction and both runs are retained.
-No test expectations were weakened. Earlier dated checkpoints below retain
-their own original compiler/evidence scope.
+The [public qualification](tests/modules/public-owning-contracts/QUALIFIED.json)
+separates runtime `f8c9c8083` (149 expected commands), the retained six writer
+histories/three cleanup controls, and one independent discard-policy client over
+a reused stimulus. The latter passes2 Reference/4 native observations with
+literal2650112, file `[17]`, discarded `[33]` and zero retries. CloseErr7 remains
+scripted score-only; reused same-report replay faults retain separate attribution.
 
-The [resumed Fable review](../docs/research/fable-second-review.md) completed with exit 0,
-only Fable 5.2, 17 turns, with explicit unread/estimated limits and independent Core
-corrections. No retry is pending. User authorizes future quota-stopped pending
-reviews to retry after the reported reset while implementation continues.
+Followups `0d7b4ba60` pass a real zero-input factory authority check, original/
+staged same-API provider-body freshness, and the normal inspect/apply workflow.
+Its21 expected commands include two stale-edit refusals and two missing-grant
+refusals; the edited policy passes native O2 in both call modes. These two
+additional observations reuse the same alternate policy. The first guarded
+normal-tool attempt failed a tool-stability check; prepare `declarations` first.
+`./dev build` now includes it. No receipt is relabeled or silently replaced.
 
-Next freeze the separate [public owning-contract candidate](design/owning-module-contracts.md),
-including owner-origin authority through named outcome payloads before any
-public-sum promotion. Current public owning/native boundaries remain unchanged.
-Whole-agent minimum 2x and broader resource/concurrency/native guarantees stay open.
-See [HANDOVER](../HANDOVER.md) for source pins, recovery and failure distinctions.
+Full `f8c9c8083` ran2,805 methods and exited1:25 missing-tiktoken errors, zero
+assertion failures. The supervisor resolved the venv Python symlink to system
+Python. All16 methods in the four error-producing modules pass separately with
+`.venv/bin/python`; the full suite was not rerun or relabeled passed. Preserve
+this distinction and the earlier passing full `380ec391e`/2,792 at its own revision.
+Use `sys.executable` or the un-resolved venv executable, never `Path.resolve()`.
+
+The [Fable consultation](../docs/research/fable-second-review.md) is complete;
+no model/quota retry is pending. Next compare complete task reuse/edit costs
+against equally factored Core, then select shared lowering or bounded carrier
+extensions from actual gaps. Minimum2x, broader resources/concurrency, native
+refinement and database parity remain open. See [HANDOVER](../HANDOVER.md).
 
 ## Frontend qualification
 
@@ -78,9 +89,9 @@ remains byte-identical to 8be1d2f85. The adapted source then refused record task
 actuals before implementation. Both original failures are retained. Ninety focused
 methods pass normal and optimized Python after the feature.
 
-## Full regression and retained evidence
+## Historical full regression and retained evidence
 
-The latest full at `662c4667a` passes **2,877 tests in 518.440 seconds** using
+The historical Python-frontend full at `662c4667a` passes **2,877 tests in 518.440 seconds** using
 the repository environment, actual test/supervisor exits0 and stableHEAD
 (supervised522.464seconds). The first integration attempt at `b654cfeb8` failed;
 its raw2,876-test/107-error/two-failure receipt is preserved with the corrected

@@ -3,71 +3,67 @@
 Continue autonomously on main; no owner pause or active qualification hold.
 Root owns index, HEAD and staging. Read `.local/LOCAL_AGENTS.md`,
 [surface/STATE.md](surface/STATE.md) and [surface/PLAN.md](surface/PLAN.md).
-Use small Conventional Commits, preserve peer history and verify push broadcasts.
+Use small Conventional Commits, preserve peer history and verify push notices.
 
-## Delivered private owning-module slice
+## Delivered public owning-contract slice
 
-S-MODULE-012 is implemented at `8007ffe2f`, packet `32a4ccd83`, interface review
-at `8007ffe2f` / paired draft 212 / contract 224. The frontend remains Lean under
+S-MODULE-013 implementation `3ec7f7dd0`, reviewed source there, paired draft213 /
+contract225. Runtime packet `f8c9c8083`; reusable authority/freshness/edit receivers
+`0d7b4ba60`; developer query prebuild `f9cf513c4`. Frontend remains Lean under
 `core/Vive/Surface/`; do not restore the retired Python compiler.
 
-Private sums may carry a private ordinary owner defined in the same module,
-with at most one numeric/Bool scalar beside it. Private consumed-variant bindings
-reuse the actual binder/custody walk. The public API stays closed values. Public
-owning sums, imported resource policies, pending duties, nested outcomes,
-record metadata and native owning entries remain excluded by this module slice.
-No new Core operation, host ABI, foreign grant or settlement default is added.
+Public Source-only ordinary resource identities and owning alternatives use
+same-module public owner payloads and explicitly checked provider targets.
+Private finalizers keep defining-module origin. Binding authority includes
+owner payloads reached through named outcomes, including zero-input factories.
+Incoming owning-sum parameters, authored/inferred/forwarded carrier returns,
+nested/borrowed/pending payloads and native owning entries remain excluded.
+Private S-MODULE-012 remains compatible. Core operations, ABI and grants are unchanged.
 
-[Qualification](surface/tests/modules/private-owning-variants/QUALIFIED.json):
-runtime `8b44b9d1e` passes 129 expected statuses (127 zero + 2 missing-grant refusals).
-Six reused original histories and three separate cleanup controls give 18 Reference /
-36 native; six reused same-score replay faults are detected. A later CloseErr7
-holdout adds 2 Reference / 4 SCRIPTED native score observations, not file/event telemetry.
-Ten owned executables retired, recovering 270,336 allocated bytes. Build tools 0,
-49 affected component methods per Python mode 0; not clean-room/native refinement.
+[Qualification](surface/tests/modules/public-owning-contracts/QUALIFIED.json):
+runtimef8c9 passes149 expected statuses (147zero +2missinggrant1). Original six
+histories/three cleanup controls reuse18 Reference/36 native; six same-score
+replay faults are detected. Later CloseErr7 adds2 Reference/4 SCRIPTED native
+score-only observations. One new alternate client policy over a retained stimulus
+adds2 Reference/4 native: score2650112, real file[17], discarded[33], no retry.
+These counts are not independent new physical-history totals.
 
-## Full regression and retained failures
+Followup0d7: actual checked no-input factory authority and original/staged
+same-API executable-body freshness pass. Normal CLI inspect/apply passes21expected
+commands, two stale edits refused without client-byte changes, unchanged API
+and exact root-body publication; edited policy adds two reused nativeO2 observations
+across both call modes. All49 affected component methods per Python mode pass.
+A first normal-tool attempt failed after inspection changed a guarded tool;
+prepare checked declarations first. `./dev build` now includes that query target.
 
-First full `8b44b9d1e` FAILED: 2,780 tests/427.193s, one SealedQueryControls setup
-error, no assertion failures. PATH selected Lean's bundled Clang, missing
-`stddef.h`. Exact bundled compiler 1 / system compiler 0 reproduction is saved.
-Use system C compiler first; select Lake absolutely or append its bin directory.
+## Failed full and targeted environment repair
 
-Corrected full `380ec391e` PASSES 2,792 tests/408.172s (supervised 412.106s), actual
-and supervisor 0, unchanged HEAD. No test or language expectation was weakened.
-This is current Lean frontend evidence. Old Python full 662c / 2,877 remains
-historical, with its earlier failures preserved in its original retained group.
-[Runtime/full evidence](docs/research/results/private-owning-modules-linux-20261116.json)
-keeps first and corrected runs separate. Release upload/download, inventory,
-restore and saved readers all exit 0; catalog265 preserves every earlier group.
+Fullf8c9 ran2,805 tests/399.772s (supervised403.688s), actual/supervisor1,
+stableHEAD:25missing-tiktoken error observations and zero assertion failures.
+Root's supervisor resolved `.venv/bin/python` to system `/usr/bin/python3.12`.
+All16 methods in the four error-producing evidence modules pass separately with
+the true venv interpreter, actual0/2.400s. No compiler or expected behavior changed.
+The full suite was not rerun or relabeled passed. Use `sys.executable` or the
+un-resolved venv executable. Keep the earlier passing full380ec/2,792 distinct.
 
-## Completed Fable review and corrections
+Initial build/fixture failures, the first freshness mutation-site mistake,
+tool-change failure, full environment failure and corrected targeted attempts
+remain separate in [retained evidence](docs/research/results/public-owning-contracts-linux-20261116.json).
+Production targets use system C headers; select Lake absolutely or append its bin.
 
-Resumed Fable 5.2 maximum-effort consultation at `92c1b259e` completed: actual 0,
-is_error: false, only Fable 5.2, 17 turns. [Corrected disposition](docs/research/fable-second-review.md)
-and [verified retention](docs/research/results/fable-resumed-review-20261116.json)
-retain unread-source/estimated-claim limits and the prior quota failure separately.
-Existing host `--value-root` is a control, not a missing feature. Core carrier
-pilots need an actual internal/package gap; identical-body and representation
-sharing remain distinct. Arbitrary reviewer percentage thresholds are not gates.
+## Research and next work
 
-No model review or quota retry is pending. The owner authorizes automatic retry
-of a FUTURE quota-stopped pending consultation after its reported reset while
-implementation continues. Preserve each attempt; stop on successful completion.
-Private job configuration stays local. Do not invent continuous hosted monitoring.
+The [resumed Fable5.2 max review](docs/research/fable-second-review.md) completed
+actual0,17turns, with independent corrections. No review/retry pending. Owner
+allows a future quota-stopped pending review to retry after its reported reset
+while implementation continues; never rerun a completed consultation.
 
-## Next work
+Next compare complete provider-bound contract reuse/edit tasks against equally
+factored Core. Count provider/query/teaching/repair/failure costs and retain the
+sidecar130/133 versus explicit103/105 loss. Broader incoming/returned carriers,
+expression arms and automatic settlement need separate contracts/behavior gates.
+Minimum2x whole-agent gain, general resources/concurrency, native refinement
+and full database parity/deployment remain open. Keep SSH and all resource profiles.
 
-[Public Source-only owning contracts](surface/design/owning-module-contracts.md)
-are a separate candidate, not delivered by S-MODULE-012. Before widening public
-outcomes, owner-origin checks must follow named-sum payloads; current shallow
-signature checks alone are insufficient. The private module gate protects that
-unreachable path today. Freeze authority/visibility, finalizer-origin, Source-only
-API and independent client-policy controls, then qualify through Core/native.
-
-Preserve full provider/teaching/query/repair costs and strong factored Core
-controls. Sidecar 130/133 versus explicit 103/105 is a loss. The later factoring
-screen is admission/text-only, not matched static/native or whole-agent parity.
-Minimum 2x, full general resources/concurrency, native refinement and database
-parity/deployment remain open. Keep SSH and every resource profile intact.
-No owned Rust outputs. Active shared Core cache (~2.5GiB) stays for ongoing work.
+Runtime/followup receivers retired16 owned ELF outputs. No owned Rust outputs.
+Active shared Core cache (~2.5GiB) is retained for ongoing development.

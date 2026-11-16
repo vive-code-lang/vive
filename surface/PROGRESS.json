@@ -83,7 +83,8 @@
     "Pure public plain-record callable entries use factored declaration-order word-leaf layout metadata and existing Core native transport; standalone JSON and compound/provider/resource/view boundaries remain separate (S-RECORD-006).",
     "explicit public spawn authority with transitive private checking and API fingerprints (S-EFFECT-001)",
     "one joined pure scalar child plus foreground with explicit launch refusal, real Core workers and both call modes (S-TASK-001)",
-    "structured file bodies with retained Core frames, modular word arithmetic and packed byte projections"
+    "structured file bodies with retained Core frames, modular word arithmetic and packed byte projections",
+    "Public Source-only same-module ordinary owner/outcome contracts with explicit provider targets, private finalizers, named-payload origin authority and unchanged native owning-entry refusal (S-MODULE-013)."
   ],
   "entry_document": "surface/README.md",
   "frontend": {
@@ -600,7 +601,7 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "S-MODULE-012 private owning module alternatives implemented8007, runtime8b44 and corrected full380ec pass. Resumed Fable5.2 max review completed; next public owning-contract scope remains a candidate.",
+    "status": "S-MODULE-013 public Source-only owning contracts implemented3ec7; runtimef8c9 and ordinary authority/freshness/edit followups0d7 pass. Full2805 failed only wrong-interpreter missing-tiktoken observations; allfour affected modules16methods pass separately with venv. No fullrerun/relabel.",
     "current_Core": {
       "source_revision": "8007ffe2f",
       "build": "Developer tools build actual0/42.365538s before the feature Git commit; captured uncommitted inputs, not clean-room build association. Runtime8b44; reviewed boundary8007.",
@@ -659,7 +660,8 @@
       "writer_prefix": "surface/tests/resources/buffered-writer/prefix/QUALIFIED.json",
       "consuming_variant": "surface/tests/resources/buffered-writer/uncertainty/QUALIFIED.json",
       "Lean_cutover_intake": "docs/research/results/lean-surface-intake-20261116.json",
-      "private_owning_modules": "surface/tests/modules/private-owning-variants/QUALIFIED.json"
+      "private_owning_modules": "surface/tests/modules/private-owning-variants/QUALIFIED.json",
+      "public_owning_contracts": "surface/tests/modules/public-owning-contracts/QUALIFIED.json"
     },
     "imported_effect_correction": {
       "implementation": "34358e6d3",
@@ -673,10 +675,10 @@
       "full_run": "Latest full2820 at20998 includes correction; earlier2796 predates it."
     },
     "next": {
-      "task": "Freeze public Source-only owning contracts separately, including owner-origin checks through named sum payloads before allowing cross-module outcomes.",
+      "task": "Compare complete provider-bound reuse/edit task costs with equally factored Core, then prioritize shared lowering or bounded incoming/returned Source carriers only where independent behavior reveals a real gap.",
       "design": "surface/design/owning-module-contracts.md",
-      "status": "Candidate only; private owning-module slice and corrected full pass. Fable consultation completed, no quota retry pending.",
-      "constraints": "Preserve explicit domains/policy, finalizer origin, distinct Source identities, snapshots, exact custody, grants/freshness and native owning-entry refusal. Compare complete costs with equally factored Core; no2x claim."
+      "status": "Public bounded contracts and ordinary root-edit flow delivered; matched complete task/cost gate open. General incoming owning sums and authored/inferred/forwarded carrier returns remain excluded.",
+      "constraints": "Preserve domains, authored settlement/error policy, finalizer origin, nominal identities, per-exit custody, loans, grants and original/staged freshness. Count setup, contexts, teaching, edits, repairs and failures; minimum2x remains unestablished."
     },
     "retention": {
       "verified": [
@@ -727,7 +729,8 @@
       "writer_allocated_bytes_recovered": 208896,
       "redundant_archival_verification_bytes_recovered": 6762496,
       "private_module_ELF_outputs_retired": 10,
-      "private_module_allocated_bytes_recovered": 270336
+      "private_module_allocated_bytes_recovered": 270336,
+      "public_contract_allocated_bytes_recovered": 462848
     },
     "peer_controls": {
       "mixed_width_native": "surface/tests/concurrency/result-workers/STATUS.md#mixed-width-workers",
@@ -844,10 +847,10 @@
         0
       ],
       "compiler_tool_build_exit": 0,
-      "scope": "Private module, existing resource/opaque/module outcome and consuming variant controls. Full2792 normal suite separate."
+      "scope": "Public/private owning module, ordinary resource/opaque module and consuming-variant controls. Full failed environment/targeted repair separately recorded."
     },
-    "implementation_checkpoint": "8007ffe2f",
-    "qualification_revision": "380ec391e",
+    "implementation_checkpoint": "3ec7f7dd0",
+    "qualification_revision": "0d7b4ba60",
     "private_owning_modules": {
       "rule": "S-MODULE-012",
       "implementation": "8007ffe2f",
@@ -877,6 +880,45 @@
       },
       "retained_evidence": "docs/research/results/private-owning-modules-linux-20261116.json",
       "limits": "Private-only value API; public owning contracts remain proposed. Informed reuse and scripted holdout are not new independent physical histories."
+    },
+    "public_owning_contracts": {
+      "rule": "S-MODULE-013",
+      "implementation": "3ec7f7dd0",
+      "runtime": "f8c9c80832251f094f959aaef39222265a1446f2",
+      "followups": "0d7b4ba6083bca22bb0b834914657ce5e3062996",
+      "qualification": "surface/tests/modules/public-owning-contracts/QUALIFIED.json",
+      "runtime_commands": 149,
+      "runtime_exit": 0,
+      "original_and_cleanup_Reference": 18,
+      "original_and_cleanup_native": 36,
+      "alternate_policy_Reference": 2,
+      "alternate_policy_native": 4,
+      "ordinary_tool_commands": 21,
+      "ordinary_tool_exit": 0,
+      "edited_alternate_native_reuse": 2,
+      "retained_evidence": "docs/research/results/public-owning-contracts-linux-20261116.json",
+      "limits": "Informed reuse plus one independent policy over retained stimulus. CloseErr7 remains scripted score-only. First full failed interpreter dependency; targeted repair0 is not a full pass. General carriers/native ABI/complete costs remain open."
+    },
+    "latest_full_attempt": {
+      "status": "failed-environment-with-targeted-repair",
+      "revision": "f8c9c80832251f094f959aaef39222265a1446f2",
+      "methods": 2805,
+      "seconds": 399.772,
+      "supervisor_seconds": 403.68782514499617,
+      "actual_test_exit": 1,
+      "supervisor_exit": 1,
+      "HEAD_unchanged": true,
+      "errors": 25,
+      "assertion_failures": 0,
+      "cause": "Supervisor resolved .venv/bin/python symlink to /usr/bin/python3.12; system interpreter lacks tiktoken. All25 errors are missing-tiktoken observations in four retained-evidence modules.",
+      "targeted_repair": {
+        "methods": 16,
+        "seconds": 2.4,
+        "supervisor_seconds": 2.7744335859897546,
+        "exit": 0,
+        "interpreter": ".venv/bin/python without resolving symlink",
+        "scope": "All four error-producing modules rerun; full suite not rerun or relabeled passed. No compiler or test expectations changed."
+      }
     }
   },
   "history": {
