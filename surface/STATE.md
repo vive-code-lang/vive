@@ -17,8 +17,8 @@ Standalone receiver `6c68bd4e3` passes246 expected commands (244exit0 and two
 missing-grant exit1),40 Reference/80 native observations in both call modes.
 The native marker distinguishes caller-argument trap before helper entry (0)
 from helper-body trap after entry (1). Selected Code64 cleanup and consumed
-refusal remain distinct. Existing six writer histories/three cleanup controls
-are informed reuse; CloseErr7 remains scripted score-only. No new Core ABI,
+refusal remain distinct. Six retained writer histories and two cleanup controls
+are informed reuse; CloseErr7 remains earlier scripted score-only evidence and was not rerun here. No new Core ABI,
 grant, native theorem, size/performance or whole-agent claim follows.
 
 The full normal suite at `6c68bd4e3` passes **2,813 tests in819.794 seconds**,
@@ -244,3 +244,5 @@ are verified. Fused shared Source865/866 versus maintained correctedCore1055/106
 remains below2x; sharedprovider847/850 is separate. Keep inline S_LIMIT and the
 post-model close-error counterexample. Numeric score tags trade away private
 Report structure; no whole-agent or all-policy equivalence follows.
+
+Retained direct-return receipts: [qualification and restoration](../docs/research/results/owning-returns-linux-20261116.json).

@@ -95,6 +95,9 @@ follows from freezing this packet.
 
 Receiver `6c68bd4e3` passes246 expected statuses (244zero/two missing-grant1),
 40 Reference/80 native observations, including the observable entry marker.
-The six histories and three cleanup controls are informed reuse. CloseErr7 is
+The six histories and two cleanup controls are informed reuse; timing contexts
+are recorded separately. CloseErr7 is
 scripted score-only. The normal full at the same revision passes2,813 tests;
 post-integration and ordinary helper-edit gates remain separately qualified.
+
+Retained direct-return receipts: [qualification and restoration](../../../../docs/research/results/owning-returns-linux-20261116.json).

@@ -16,8 +16,8 @@ remain excluded. No Core instruction/ABI/grant/default changed.
 Standalone gate `6c68bd4e3`:246 expected commands (244zero/two missing-grant1),
 40 Reference/80 native observations. Native helper-entry marker distinguishes
 caller argument trap0 from helper body trap1. ReturnedCode64 selected cleanup and
-consumed refusal remain distinct. Existing six histories/three cleanup controls
-are informed reuse; CloseErr7 is scripted score-only.20 outputs618496allocated
+consumed refusal remain distinct. Six retained histories and two cleanup controls
+are informed reuse; CloseErr7 is earlier scripted score-only evidence, not rerun here.20 outputs618496allocated
 bytes retired. No size/speed/theorem/whole-agent claim follows.
 
 Normal full `6c68bd4e3` passes2,813 tests/819.794seconds, actual/supervisor0,
@@ -58,3 +58,5 @@ all resource profiles. Detailed historical receipts remain linked in module guid
 
 No owned Rust outputs. Shared active Core build (~2.5GiB) is retained for current
 development; native experiment receivers retire only their own completed outputs.
+
+Retained direct-return receipts: [qualification and restoration](docs/research/results/owning-returns-linux-20261116.json).
