@@ -108,7 +108,19 @@ def main():
     p.add_argument('--tokens',action='store_true')
     p.add_argument('--caller-attribution',type=Path,help='single-procedure substitutions that changed a slower compiled caller')
     a=p.parse_args()
-    read=lambda files:[json.loads(f.read_text()) for f in files]
+    def read(files):
+        by_cpu={}
+        for f in files:
+            report=json.loads(f.read_text())
+            cpu=report['cpu']
+            if cpu not in by_cpu:
+                by_cpu[cpu]=dict(cpu=cpu,cases=[])
+            by_cpu[cpu]['cases'].extend(report['cases'])
+        for report in by_cpu.values():
+            cases=report['cases']
+            if len({key(r) for r in cases})!=len(cases):
+                raise ValueError(f'duplicate case on {report["cpu"]}')
+        return list(by_cpu.values())
     rows=decisions(read(a.screen),read(a.repeat))
     if a.caller_attribution:
         by_candidate=collections.defaultdict(list)

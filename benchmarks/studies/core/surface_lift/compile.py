@@ -45,7 +45,8 @@ def main():
     rows=procedures(paths,a.base)
     # Public names from different real modules can coincide. Here every body has
     # no procedure dependencies, so qualifying its local name preserves the graph.
-    names=[f'bench_procedure_{i}' for i in range(len(rows))]
+    independent=[row for row in rows if not any(line.strip().startswith('call ') for line in row[2].splitlines())]
+    names=[f'bench_procedure_{i}' for i in range(len(independent))]
     outputs={'core':{},'surface':{}}
     vive=ROOT/'core/.lake/build/bin/vive'
     native=ROOT/'core/.lake/build/bin/nativeC'
@@ -54,7 +55,7 @@ def main():
         directory.mkdir(parents=True,exist_ok=True)
         app=directory/'lib.vive'
         parts=[]
-        for (path,n,old,new),name in zip(rows,names):
+        for (path,n,old,new),name in zip(independent,names):
             body=(old,new)[idx]
             head,_,tail=body.partition('\n')
             suffix = head.partition('proc '+n+' in ')[2]
@@ -62,7 +63,7 @@ def main():
         app.write_text('\n'.join(parts)+'\n')
         # Cold export includes the common checked graph and native planning for
         # every selected procedure. Do not include the separate Clang process.
-        args=[v for i,(n,row) in enumerate(zip(names,rows)) if '?:word' in row[2].splitlines()[0]
+        args=[v for i,(n,row) in enumerate(zip(names,independent)) if '?:word' in row[2].splitlines()[0]
               for v in (n,f'vive_out_{i}')]
         cdir=directory/'generated'
         trials=collections.defaultdict(list)
@@ -108,7 +109,8 @@ def main():
         outputs[arm]=dict(trials_ms=trials,package_stats=rows_stats)
         print(arm,{k:round(statistics.median(v),2) for k,v in trials.items()},flush=True)
     a.output.write_text(json.dumps(dict(revision=git('rev-parse','HEAD').strip(),base=git('rev-parse',a.base).strip(),
-        procedures=len(rows),fresh_exports=len(args)//2,results=outputs),indent=2)+'\n')
+        procedures=len(independent),linked_procedures=len(rows)-len(independent),
+        fresh_exports=len(args)//2,results=outputs),indent=2)+'\n')
 
 
 if __name__=='__main__':
