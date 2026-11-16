@@ -116,7 +116,7 @@ def main():
             commands.append(dict(profile=profile,opt=opt,actor_cc=list(map(str,actor_cc)),
                 package_build=list(map(str,build)),host_cc=list(map(str,host_cc)),
                 missing_grant_expected_exit=1,
-                missing_grant_diagnostic='requires host grant',
+                missing_grant_diagnostic='requires host trust for declaring module',
                 grant='writer_raw@1/provider.vive',
                 runs=[dict(id=row['id'],argv=list(map(str,[binary,i,*map(int,row['inputs'])])))
                       for i,row in enumerate(cases+controls)]))
@@ -132,7 +132,7 @@ def main():
             manifest.write_text(ungranted)
             run(name+'-actor-cc',profile['actor_cc'])
             refused = run(name+'-missing-grant',profile['package_build'],expected=1)
-            require('requires host grant' in refused.stderr and
+            require('requires host trust for declaring module' in refused.stderr and
                 'writer_raw@1/provider.vive' in refused.stderr,'unrelated missing-grant refusal')
             report['grants'].append(dict(profile=name,exit=1,declaring_module='writer_raw@1/provider.vive'))
             manifest.write_text(granted)
