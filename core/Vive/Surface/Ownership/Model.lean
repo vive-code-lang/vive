@@ -59,19 +59,17 @@ def Model.infer (env : TypeEnv) : Model := Id.run do
 
 /-- Two-exit resource calls transport the selected owner and at most one
     word. A checked provider's stored variant has its own typed physical frame. -/
-def Model.checkOutcomes (model : Model) (path : String) (m : ParsedModule) : Except String Unit := do
-  let types := model.types
+def checkOutcomes (path : String) (m : ParsedModule) (types : TypeEnv) : Except String Unit := do
   for d in m.declarations do
-    let ty := Ty.named d.name.text
-    if model.ownedSums.contains d.name.text && !types.ownerTypes.contains d.name.text then
-      let arms := types.alternatives ty
-      if arms.any (fun a => a.2.size > 2) then
-        failAt path d.name.toSite "S_UNSUPPORTED" "owner outcomes admit at most one scalar beside the owner"
-      if arms.size != 2 || !arms.all (fun a => ["Ok","Err"].contains a.1 && (a.2.filter types.isResource).size == 1) then
-        failAt path d.name.toSite "S_RESOURCE" "owner outcomes require exactly one resource in each Ok/Err arm"
-
-def checkOutcomes (path : String) (m : ParsedModule) (types : TypeEnv) : Except String Unit :=
-  (Model.infer types).checkOutcomes path m
+    let .sum _ := d.value | continue
+    if types.ownerTypes.contains d.name.text then continue
+    let arms := types.alternatives (.named d.name.text)
+    let owns (t : Ty) := types.isResource t || (types.fields t).any (fun f => types.isResource f.2)
+    unless arms.any (fun a => a.2.any owns) do continue
+    if arms.any (fun a => a.2.size > 2) then
+      failAt path d.name.toSite "S_UNSUPPORTED" "owner outcomes admit at most one scalar beside the owner"
+    if arms.size != 2 || !arms.all (fun a => ["Ok","Err"].contains a.1 && (a.2.filter types.isResource).size == 1) then
+      failAt path d.name.toSite "S_RESOURCE" "owner outcomes require exactly one resource in each Ok/Err arm"
 
 /-- Source-qualified names are legal Source input. The separator is escaped so two
     nominally distinct declarations cannot acquire the same private Core identity. -/

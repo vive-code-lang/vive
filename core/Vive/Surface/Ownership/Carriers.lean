@@ -10,9 +10,6 @@ def carriers (env : TypeEnv) (ty : Ty) : Array String :=
   if let some storage := coreType? env ty then #[storage]
   else Array.replicate (env.width ty) "word"
 
-def logicalFields (env : TypeEnv) (ty : Ty) : Array (String × Array Ty) :=
-  env.alternatives ty
-
 private def schema (env : TypeEnv) (xs : Array Ty) : List String :=
   (xs.flatMap (carriers env)).toList.zipIdx.map fun (ty,i) => "m" ++ toString i ++ ":" ++ ty
 
@@ -34,7 +31,7 @@ def declarations (env : TypeEnv) : Array Source.Declaration := Id.run do
     let fields := env.fields ty
     let header ← if !fields.isEmpty then pure (["private","resource",storage] ++ schema env (fields.map (·.2)))
       else do
-        let arms := logicalFields env ty
+        let arms := env.alternatives ty
         if arms.isEmpty then continue
         work := (arms.flatMap (·.2)).toList ++ work
         let alternatives := arms.toList.map fun (tag,payload) => tag :: schema env payload

@@ -324,17 +324,17 @@ def prepare (units : Array (String × ParsedModule)) (types : TypeEnv)
   let mut authored : Std.HashSet String := {}
   let mut terminals : Std.HashSet String := {}
   for (_,m) in units do
-   for d in m.declarations do
-     let .function fd := d.value | continue
-     let some sig := types.signatures[d.name.text]? | continue
-     if fd.body matches .statements .. then authored := authored.insert d.name.text
-     else
-       if let .result ok _ := sig.result then
-         if types.isResource ok && !sig.params.any (fun p => model.linear p.2) then direct := direct.insert d.name.text
-       if sig.params.zip sig.modes |>.any (fun ((_,t),mode) => mode == .take && model.pending t) then terminals := terminals.insert d.name.text
-     if model.linear sig.result then producing := producing.insert d.name.text
-     if let some inspected := byName[d.name.text]? then
-       for called in inspected.calls do incoming := incoming.insert called ((incoming.getD called #[]).push d.name.text)
+    for d in m.declarations do
+      let .function fd := d.value | continue
+      let some sig := types.signatures[d.name.text]? | continue
+      if fd.body matches .statements .. then authored := authored.insert d.name.text
+      else
+        if let .result ok _ := sig.result then
+          if types.isResource ok && !sig.params.any (fun p => model.linear p.2) then direct := direct.insert d.name.text
+        if sig.params.zip sig.modes |>.any (fun ((_,t),mode) => mode == .take && model.pending t) then terminals := terminals.insert d.name.text
+      if model.linear sig.result then producing := producing.insert d.name.text
+      if let some inspected := byName[d.name.text]? then
+        for called in inspected.calls do incoming := incoming.insert called ((incoming.getD called #[]).push d.name.text)
   return ⟨model,byName,authored,closure incoming direct,closure incoming producing,terminals⟩
 
 private def checkModule (ctx : Context) (path : String) (m : ParsedModule) (ownerLimit : Nat)
@@ -358,7 +358,7 @@ private def checkModule (ctx : Context) (path : String) (m : ParsedModule) (owne
         failAt path d.name.toSite "S_UNSUPPORTED" "owned metadata requires at most four words of copyable scalar or record fields"
     else if (types.fields t).any (fun f => model.linear f.2) then
       failAt path d.name.toSite "S_UNSUPPORTED" "owned products cannot be nested in records"
-  model.checkOutcomes path m
+  checkOutcomes path m types
   for d in m.declarations do
     let t := Ty.named d.name.text
     if let .resource (some close) := d.value then

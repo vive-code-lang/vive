@@ -6,8 +6,6 @@ import Vive.Surface.Lowering.Numeric
 namespace Vive.Surface.Ownership
 open Lowering
 
-private def kinds (env : TypeEnv) (ty : Ty) : Array String := carriers env ty
-
 private def vacant (ty : String) := localSlot ("?:" ++ ty)
 
 private def operand (n : String) (ty : Ty) : Emit Value := do
@@ -39,18 +37,19 @@ private def callFrame (s : Site) (p : Provider.CallPlan) (values : Array String)
 
 /-- Supply a raw finalizer on exactly one physical edge. A refused finalizer
     still consumed the input, so either edge can continue with its parent. -/
-private def terminal (s : Site) (ty : Ty) (place yes no : String) : Emit (Option (Provider.CallPlan × Array String)) := do
+private def terminal (s : Site) (ty : Ty) (place yes no : String) : Emit Unit := do
   let c ← read
   let .named name := ty | problem s "S_RESOURCE" "expected a named resource for finalization"
   let some (some target) := c.types.resources[name]? | problem s "S_RESOURCE" "a pending duty has no implicit terminal"
   if let some p := c.providers[target]? then
-    return some (p,← callFrame s p #[place] yes no)
+    discard <| callFrame s p #[place] yes no
+    return
   if let some l := c.links[target]? then
     let mut actual := #[]
     for f in l.frame.formals do
       actual := actual.push (← if f.live then pure place else vacant (f.type.getD "word"))
     emit s (["call",l.name] ++ actual.toList ++ ["->",yes,no])
-    return none
+    return
   problem s "S_CALL" s!"missing checked terminal '{target}'"
 
 private def destruct (s : Site) (ty : Ty) (place : String) :
@@ -58,13 +57,13 @@ private def destruct (s : Site) (ty : Ty) (place : String) :
   let env := (← read).types
   let mut cmd := ["match",place]
   let mut result := #[]
-  for ((tag,types),k) in (logicalFields env ty).zipIdx do
+  for ((tag,types),k) in (env.alternatives ty).zipIdx do
     let label ← fresh
     let mut fields := #[]
     if k != 0 then cmd := cmd ++ ["|"]
     cmd := cmd ++ [tag]
     for field in types do
-      let homes ← (kinds env field).mapM vacant
+      let homes ← (carriers env field).mapM vacant
       fields := fields.push (field,homes)
       cmd := cmd ++ homes.toList
     cmd := cmd ++ ["->",label]
@@ -76,12 +75,12 @@ private partial def clean (s : Site) (ty : Ty) (place outer : String) : Emit Uni
   let env := (← read).types
   if env.isResource ty then
     let next ← fresh; let no ← fresh
-    discard <| terminal s ty place next no
+    terminal s ty place next no
     mark s next; jump s outer; mark s no; jump s outer
   else if env.isRecord ty then
     let fields := env.fields ty
     let mut homes := #[]
-    for (_,t) in fields do homes := homes ++ (← (kinds env t).mapM vacant)
+    for (_,t) in fields do homes := homes ++ (← (carriers env t).mapM vacant)
     emit s (["unpack",place] ++ homes.toList)
     clean s fields[0]!.2 homes[0]! outer
   else
@@ -128,9 +127,8 @@ private def payload (s : Site) (ty : Ty) (v : Value) : Emit (Array String) := do
   guardPayload s ty v.operands
   v.operands.mapM fun src => do let tmp ← slot; moveTo s tmp src; return tmp
 
-private def inject (s : Site) (ty : Ty) (tag : String) (fields : Array String) (dst : String) : Emit Unit := do
+private def inject (s : Site) (tag : String) (fields : Array String) (dst : String) : Emit Unit :=
   emit s (["inject",dst,tag] ++ fields.toList)
-  let _ := ty
 
 private def physicalEdge (p : Provider.CallPlan) (homes : Array String) (which : Bool)
     (env : TypeEnv) (expected : Array Ty) : Array String := Id.run do
@@ -142,7 +140,7 @@ private def physicalEdge (p : Provider.CallPlan) (homes : Array String) (which :
   for ty in expected do
     if env.isScalar ty then values := values.push (toString singleton)
     else
-      let width := (kinds env ty).size
+      let width := (carriers env ty).size
       values := values ++ projected.extract offset (offset+width)
       offset := offset+width
   return values
@@ -159,9 +157,9 @@ private def sourceCall (s : Site) (sym : String) (values : Array Value) (ty : Ty
       let outer ← refusal
       mark s no; jump s outer; mark s yes
       return ← operand homes[st.slot]! ty
-    let alts := logicalFields c.types ty
+    let alts := c.types.alternatives ty
     let linear := (coreType? c.types ty).isSome
-    let outputs ← if linear then (kinds c.types ty).mapM vacant else (kinds c.types ty).mapM fun _ => slot
+    let outputs ← if linear then (carriers c.types ty).mapM vacant else (carriers c.types ty).mapM fun _ => slot
     let done_ ← fresh
     for (ok,idx,label) in [(true,0,yes),(false,1,no)] do
       mark s label
@@ -171,18 +169,18 @@ private def sourceCall (s : Site) (sym : String) (values : Array Value) (ty : Ty
         let mut offset := 0
         let mut fields := #[]
         for t in expected do
-          let width := (kinds c.types t).size
+          let width := (carriers c.types t).size
           let part := actual.extract offset (offset+width)
           if (coreType? c.types t).isSome then fields := fields ++ part
           else
             for word in part do
               let saved ← slot; moveTo s saved word; fields := fields.push saved
           offset := offset+width
-        inject s ty tag fields outputs[0]!
+        inject s tag fields outputs[0]!
       else
         let mut offset := 0
         for t in expected do
-          let width := (kinds c.types t).size
+          let width := (carriers c.types t).size
           guardPayload s t (actual.extract offset (offset+width))
           offset := offset+width
         moveTo s outputs[0]! (toString idx)
@@ -219,14 +217,14 @@ def emitValue? (eval : Expr → Emit Value) (e : Expr) : Emit (Option Value) := 
       emit n.toSite (["pack",dst] ++ fields.toList)
       for owner in owners.reverse do removeDuty owner
     | some (.alternative _ ordinal) =>
-      let (tag,fields) := (logicalFields c.types ty)[ordinal]!
+      let (tag,fields) := (c.types.alternatives ty)[ordinal]!
       let mut outputs := #[]
       let mut owners := #[]
       for arg in args, field in fields do
         let v ← eval arg
         outputs := outputs ++ (← payload arg.site field v)
         if (coreType? c.types field).isSome then owners := owners.push v.operand
-      inject n.toSite ty tag outputs dst
+      inject n.toSite tag outputs dst
       for owner in owners.reverse do removeDuty owner
     | _ => return none
     return some (← operand dst ty)
@@ -275,7 +273,7 @@ private def returnError (publish : Site → Value → Emit Unit) (s : Site) (err
   let returnTy := c.fn.get!.result
   if let some physical := coreType? c.types returnTy then
     let result ← vacant physical
-    inject s returnTy "Err" #[carry] result
+    inject s "Err" #[carry] result
     publish s {operand := result,kind := .place}
   else
     let words := #["1", carry] ++ Array.replicate (c.types.width returnTy - 2) "0"
@@ -335,7 +333,7 @@ def emitStatement? (eval : Expr → Emit Value) (block : Array Stmt → Emit Boo
     if (coreType? c.types ty).isSome then
       let fields := c.types.fields ty
       let source ← eval e; removeDuty source.operand
-      let places ← fields.mapM fun (_,field) => (kinds c.types field).mapM vacant
+      let places ← fields.mapM fun (_,field) => (carriers c.types field).mapM vacant
       emit t.toSite (["unpack",source.operand] ++ (places.flatMap id).toList)
       for n in names, (_,field) in fields, homes in places do bindField n field homes
       return some true
