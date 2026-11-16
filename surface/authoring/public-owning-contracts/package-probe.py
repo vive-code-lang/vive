@@ -87,6 +87,12 @@ def main():
         contract = packet.CONTRACT+'\npub make_state()->WriteState = make_state;\n'
         writer = package('writer', 'writer_probe', {'contract.vive': contract},
                          surface=['contract.vive'], dependencies=[('writer_raw','raw')])
+        # Informed reuse of the full retained policy, byte-for-byte unchanged.
+        # Unlike the rebinding neighbors, this client only invokes imported
+        # operations; it declares no replacement provider or carrier metadata.
+        external = package('external-client', 'external_client',
+            {'client.vive': packet.client_source()}, surface=['client.vive'],
+            dependencies=[('writer_probe','writer')])
         changed = packet.replace_once(contract, 'pub resource Dirty using drop_dirty;', 'pub resource Dirty;')
         missing = package('writer-missing-finalizer', 'writer_probe', {'contract.vive': changed},
                           surface=['contract.vive'], dependencies=[('writer_raw','raw')])
@@ -123,6 +129,8 @@ def main():
                 dict(id='writer-first-admission', argv=command('check',writer), desired_exit=0,
                      permitted_probe_exits=[0,1], refusal_meaning='profile not reached; preserve exact diagnostic'),
                 dict(id='writer-interface', argv=command('interface',writer), expected_exit=0,
+                     requires='writer-first-admission accepted'),
+                dict(id='external-source-client', argv=command('check',external), expected_exit=0,
                      requires='writer-first-admission accepted'),
                 dict(id='missing-finalizer', argv=command('check',missing), expected_exit=1),
                 dict(id='absent-private-finalizer', argv=command('check',absent), expected_exit=1),
