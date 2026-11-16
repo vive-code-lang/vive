@@ -71,6 +71,13 @@ end
                       'surface {\n  total := v3 +% _v3; return total & v3;\n}\nend\n')
     result=subprocess.check_output([bin,'run',module,'names','7','3'],text=True)
     assert json.loads(result)=={'status':'ok','result':2}
+    module.write_text('proc observe in x:word result?:word ok = result err =\n'
+                      'surface {\n  return twice(x, 7) +% x;\n}\nend\n'
+                      'private proc twice in x:word minimum:word result?:word ok = result err =\n'
+                      '  le minimum x ?\n  add x x x\n  set result x\n  return ok\nend\n')
+    for x,expected in [(3,{'status':'err','result':None}),(9,{'status':'ok','result':27})]:
+        result=subprocess.check_output([bin,'run',module,'observe',str(x)],text=True)
+        assert json.loads(result)==expected
 
 
 def main():
