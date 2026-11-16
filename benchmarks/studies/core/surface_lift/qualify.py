@@ -5,6 +5,7 @@ import concurrent.futures
 import ctypes
 import itertools
 import json
+import os
 import random
 import re
 import statistics
@@ -50,6 +51,18 @@ def candidates(base, paths):
             arity=sum(x.endswith(':word') for x in args)
             if arity + borrowed != len(args):
                 raise ValueError(f'unhandled native signature: {m[1]}')
+            dependency_calls=set(re.findall(r'\bcall\s+(\w+)',original[3]))
+            if dependency_calls:
+                formals=[a.partition(':')[0] for a in args]
+                slots=' '.join(args)
+                observe=(f'proc observe_{len(rows)} in {slots} witness?:word ok = witness err =\n'
+                         '  locals value:word\n  set value 0\n  drop value\n'
+                         +f'  call {name} {" ".join(formals)} value -> ok err\n'
+                         +'ok: set witness value\n  return ok\nerr: set witness 0\n  return ok\nend')
+                rows.append(dict(path=path,name=name,arity=arity,borrowed=borrowed,destination=None,
+                                 core=original[0],surface=m[0],callee_file=True,observer=observe,
+                                 frame=m[1],core_body=original[3],surface_body=m[3]))
+                continue
             # A real Core caller observes retained argument writes on both exits.
             # The external C scalar ABI alone only exposes fresh results.
             marker = m[3].splitlines()[0].split()
@@ -90,11 +103,25 @@ def candidates(base, paths):
 def build(rows, area, host, compiler):
     for arm in ('core','surface'):
         file=area/(arm+'.vive')
-        file.write_text('\n'.join(r[arm] for r in rows)+'\n')
+        file.write_text('\n'.join(r[arm] for r in rows if not r.get('callee_file'))+'\n')
         out=area/arm
-        flags=[arg for i,r in enumerate(rows) for arg in
+        flags=[arg for i,r in enumerate(rows) if not r.get('callee_file') for arg in
                (f'direct_{i}' if r['destination'] else r['name'],f'vive_case_{i}',f'observe_{i}',f'vive_witness_{i}')]
-        subprocess.run([compiler,'export-many',file,out,*flags],check=True,stdout=subprocess.DEVNULL)
+        if flags:
+            subprocess.run([compiler,'export-many',file,out,*flags],check=True,stdout=subprocess.DEVNULL)
+        peers=collections.defaultdict(list)
+        for i,r in enumerate(rows):
+            if r.get('callee_file'):
+                peers[r['path']].append((i,r))
+        if peers and arm=='core':
+            from benchmarks.studies.core.surface_lift.consumers import baseline
+            baseline(rows[0]['base'],area/'originals')
+        for j,(path,group) in enumerate(peers.items()):
+            source=(ROOT if arm=='surface' else area/'originals')/path
+            wrapper=area/f'{arm}-module-{j}.vive'
+            wrapper.write_text('import '+os.path.relpath(source,area)+'\n'+'\n'.join(r['observer'] for i,r in group)+'\n')
+            flags=[arg for i,r in group for arg in (r['name'],f'vive_case_{i}',f'observe_{i}',f'vive_witness_{i}')]
+            subprocess.run([compiler,'export-many',wrapper,out,*flags],check=True,stdout=subprocess.DEVNULL)
     def compile_one(key):
         arm,i=key
         generated=area/arm/f'vive_case_{i}.c'
@@ -223,6 +250,8 @@ def main():
     a=p.parse_args()
     paths=a.paths or git('ls-files','core/std/*.vive','ports/**/*.vive').splitlines()
     rows=candidates(a.base,paths)
+    for row in rows:
+        row['base']=a.base
     a.work.mkdir(parents=True,exist_ok=True)
     if a.repeat_built:
         names = set(a.repeat_built.split(','))
