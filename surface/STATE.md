@@ -47,7 +47,7 @@ passes465 expected statuses at `1a7ae934f` across all six treatments. Source
 view is essentially equal. Complete task and static/edit parity remain open.
 Next inspect existing package shared declarations for actual carrier-reuse gaps
 before adding a new representation. Public-contract evidence is verified in
-catalog266; the separate factored-writer evidence is being retained.
+catalog266; the separate factored-writer evidence is verified in catalog267.
 
 ## Frontend qualification
 

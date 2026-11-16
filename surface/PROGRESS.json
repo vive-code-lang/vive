@@ -675,11 +675,11 @@
       "full_run": "Latest full2820 at20998 includes correction; earlier2796 predates it."
     },
     "next": {
-      "task": "Inspect existing mixed-package shared declarations and freeze actual owning-carrier reuse gaps before designing another binding representation.",
-      "design": "surface/design/owning-module-contracts.md",
-      "status": "Equal-factored six-treatment behavior passes; token screen is near parity, not minimum2x. PublicContractCases is inspecting existing package ABI/visibility/carrier preparation constraints read-only.",
-      "constraints": "Preserve domains, authored settlement/error policy, finalizer origin, nominal identities, per-exit custody, loans, grants and original/staged freshness. Count setup, contexts, teaching, edits, repairs and failures; minimum2x remains unestablished.",
-      "factored_packet": "surface/authoring/public-owning-contracts/FACTORED-CONTROL.md"
+      "task": "Qualify existing package resource reuse through external Reference execution, selected Code64 cleanup and same-interface cache invalidation before any owning adapter change.",
+      "status": "Admission already accepts writer facade and unchanged external Source client; imported rebindings stop at unsupported provider types before intended authority path.",
+      "design": "surface/authoring/public-owning-contracts/PACKAGE-INTAKE.md",
+      "receiver_pending": "surface/authoring/public-owning-contracts/package-runtime.py",
+      "constraints": "No new DSL/admission relaxation. Preserve explicit domains, finalizers, nominal authority, selected payload guards, custody and complete costs. Native effects/grants and split-interface adaptation remain separate."
     },
     "retention": {
       "verified": [
@@ -711,7 +711,8 @@
       ],
       "pending": null,
       "catalog_groups": 265,
-      "public_owning_contracts": "docs/research/results/public-owning-contracts-linux-20261116.json"
+      "public_owning_contracts": "docs/research/results/public-owning-contracts-linux-20261116.json",
+      "factored_writer": "docs/research/results/factored-writer-linux-20261116.json"
     },
     "atlas": {
       "port": 8791,

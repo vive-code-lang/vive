@@ -79,15 +79,24 @@ agent costs plus static/edit parity remain open. No new grammar/default adopted.
 Thirty-six more owned executables retired897,024 allocated bytes. No Rust outputs;
 shared active Core cache remains2.5GiB.
 
-The private factored-writer raw release group is being verified separately;
-Root's retention helper owns only its result/inventory/catalog267 metadata.
-All runtime/token/admission payloads are complete, with no qualification hold.
-PublicContractCases owns only the next `package-probe.py` recipe under the
-factored study: existing mixed-package scalar/domain positive, then a discriminating
-three-arm owning writer contract using actual checked dependency facts. No gate
-may be relaxed. Freeze first diagnostics, private finalizer/authority/payload
-checks and exact inputs before running. Existing package `interface`/`implements`
-already derives shared slots, masks and ranges; inspect actual limits before
-inventing another binding representation. Core nominal range generation skips
-owned carriers, so selected-arm payload guards remain a required review point.
-Public-contract evidence is verified/catalog266 at `2d461f5ac`; prior265 preserved.
+The factored-writer evidence is upload/download/restore/saved-reader verified
+in catalog267, committed at `3d5d44f80`, preserving every prior group.
+
+The [existing-package intake](surface/authoring/public-owning-contracts/PACKAGE-INTAKE.md)
+admits a shared domain/signature control, the writer facade and unchanged external
+Source client at `9b7d6428b`/`27a794c1b`. No new syntax/gate changes were needed.
+Imported factory/consuming rebinding refusals are currently `S_LIBRARY` unsupported
+provider types, not intended origin checks; no bypass or authority qualification
+is claimed. Private-name and missing-finalizer refusals remain separate.
+
+Root's PublicContractCases helper owns only the next `package-runtime.py` receiver.
+It must use independent scripted bodies through real package run, freeze original6,
+cleanup3 (especially Code64 selected-owner cleanup), CloseErr7 and same-interface
+cache changes. No execution/builds/production edits/commits before Root integrates.
+No current source/HEAD/tool hold; raw package admission receipts stay local under
+/tmp/vive-package-owning{,-client}-probe-20261116 pending the next retained gate.
+Existing package interfaces derive slots/masks/ranges, but owned nominal carriers
+skip scalar range generation: observe payload guards rather than trusting metadata.
+Keep the earlier failed full and targeted repair separate; no broad full rerun is
+needed for these experiment-only changes. Next native package effects/grants and
+shared-interface owning adaptation remain distinct from Reference qualification.
