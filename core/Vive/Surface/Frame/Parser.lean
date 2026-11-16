@@ -18,7 +18,6 @@ structure LogicalExits where
   clearSuccess : List String
   clearFailure : List String
   readOnly : List String
-  editable : List String
   deriving Inhabited
 
 structure Callable where
@@ -28,14 +27,26 @@ structure Callable where
   consumed : List String := []
   deriving Inhabited
 
+def Callable.freshOn (c : Callable) (exit_ : Source.Exit) :=
+  let live := c.frame.exitFields exit_ |>.map fun field => (field.splitOn ":").head!
+  c.frame.formals.filter fun f => !f.live && live.contains f.name
+
 abbrev Callables := Std.HashMap String Callable
+
+structure OpenRecord where
+  root : String
+  parts : List String
+  consume : Bool
+  deriving Inhabited
+
+def OpenRecord.pack (r : OpenRecord) := ["pack",r.root] ++ r.parts
 
 structure State where
   calls : Callables := {}
   matchStack : List MatchContext := []
   logical : Option LogicalExits := none
   shapes : RecordShapes := {}
-  opened : List (String × List String) := []
+  opened : List OpenRecord := []
   projections : Std.HashMap String String := {}
   cursor : Cursor
   signature : Source.Signature
@@ -52,7 +63,7 @@ structure State where
   recoveryLabel : Option (String × Nat) := none
   retryLabel : Option String := none
   cleanups : Std.HashMap (List String) String := {}
-  cleanupBodies : Array (String × List (String × List String) × String) := #[]
+  cleanupBodies : Array (String × List OpenRecord × String) := #[]
   serial : Nat := 0
 
 abbrev Compile := Pass State
@@ -77,7 +88,7 @@ def emit (site : Site) (words : List String) : Compile Unit := do
     if opened.isEmpty then
       modify fun s => {s with lines := s.lines.push ⟨site.line,words.dropLast ++ ["else",target],s.file,site.column⟩}
       return
-    let key := target :: opened.flatMap fun (root,fields) => root :: fields
+    let key := target :: opened.flatMap fun r => r.root :: r.parts
     let (label,st) := match st.cleanups[key]? with
       | some label => (label,st)
       | none => Id.run do
@@ -96,7 +107,7 @@ def emit (site : Site) (words : List String) : Compile Unit := do
 def emitFailure (site : Site) : Compile Unit := do
   let st ← get
   let (target,keep) := st.recoveryLabel.getD (st.failureLabel,0)
-  for (root,parts) in st.opened.take (st.opened.length-keep) do emit site (["pack",root] ++ parts)
+  for record in st.opened.take (st.opened.length-keep) do emit site record.pack
   if target.isEmpty then emit site ["return","err"] else emit site ["jump",target]
 
 private def fresh : Compile String := do

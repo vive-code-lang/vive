@@ -62,12 +62,31 @@ private def arithmetic (t : Token) (x y : String) (dest : Option String := none)
   | _ => problem t "unknown word operator"
   return out
 
-private def viewRoot (t : Token) : Compile (String × Bool) := do
-  let n ← resolve t.text
-  match ← placeType n with
-  | some "span" => return (n,true)
-  | some "bytes" | some "mutbytes" => return (n,false)
-  | _ => problem t "expected a byte or word view"
+private def viewRoot (t : Token) : Compile (String × String) := do
+  let root ← resolve t.text
+  match ← placeType root with
+    | some "span" => return (root,"span")
+    | some "owner" => return (root,"owner")
+    | some "ref<owner>" => return (root,"ref")
+    | some "bytes" | some "mutbytes" => return (root,"bytes")
+    | _ => problem t "expected a byte or word view"
+
+/-- A dynamic endian selector lowers both cases to ordinary Core layouts.
+    Index, value, and selector terms are each evaluated once. -/
+private def endianAccess (site : Site) (width endian : String)
+    (access : String → Compile Unit) : Compile Unit := do
+  let little := width ++ "le"
+  let big := width ++ "be"
+  let .ok _ := Core.ByteLayout.parse little | problem (site.token width) "unknown packed layout"
+  if let some value := endian.toNat? then return ← access (if value == 0 then little else big)
+  let other ← freshLabel
+  let done_ ← freshLabel
+  emit site ["eq",endian,"0","else",other]
+  access little
+  jump site done_
+  mark site other
+  access big
+  mark site done_
 
 mutual
   private partial def word (e : Expr) (dest : Option String := none) : Compile String := do
@@ -125,24 +144,29 @@ mutual
       if let some projected := (← get).projections[t.text ++ "." ++ field.text]? then
         return ← assignWord field.toSite dest projected
       unless field.text == "len" do problem field "expected a view length"
-      let (root,span) ← viewRoot t
+      let (root,carrier) ← viewRoot t
       let r ← resultPlace dest
-      emit field.toSite [if span then "span.len" else "bytes.len",r,root]
+      emit field.toSite [carrier ++ ".len",r,root]
       return r
     | .index base s idx =>
-      let (root,op,layout) ← match base with
-        | .name t => do
-          let (root,span) ← viewRoot t
-          pure (root,if span then "span.load" else "bytes.load",[])
-        | .field (.name t) format => do
-          let (root,span) ← viewRoot t
-          if span then problem format "packed layouts require a byte view"
-          let .ok _ := Core.ByteLayout.parse format.text | problem format "unknown byte layout"
-          pure (root,"bytes.read",[format.text])
-        | _ => problem (s.token "[") "expected a named view"
-      let i ← word idx
       let r ← resultPlace dest
-      emit s ([op,r,root,i] ++ layout ++ ["?"])
+      match base with
+      | .name t =>
+        let (root,carrier) ← viewRoot t
+        emit s [carrier ++ ".load",r,root,← word idx,"?"]
+      | .field (.name t) format =>
+        let (root,carrier) ← viewRoot t
+        unless carrier == "bytes" do problem format "packed layouts require a byte view"
+        let .ok _ := Core.ByteLayout.parse format.text | problem format "unknown byte layout"
+        emit s ["bytes.read",r,root,← word idx,format.text,"?"]
+      | .call t #[order] =>
+        let [name,width] := t.text.splitOn "." | problem t "expected view.layout(endian)"
+        let (root,carrier) ← viewRoot {t with text := name}
+        unless carrier == "bytes" do problem t "packed layouts require a byte view"
+        let endian ← word order
+        let index ← word idx
+        endianAccess s width endian fun fmt => emit s ["bytes.read",r,root,index,fmt,"?"]
+      | _ => problem (s.token "[") "expected a named view"
       return r
     | .call t args =>
       if (← get).logical.isSome then
@@ -154,7 +178,7 @@ mutual
             if (← get).calls.contains target then
               let callee := if params.isEmpty then target else target ++ "<" ++ String.intercalate "," params ++ ">"
               return ← word (.call {t with text := callee} (#[.name {t with text := receiver}] ++ args)) dest
-      if t.text == "Word" then
+      if t.text == "Word" || (t.text == "word" && (← get).logical.isSome) then
         let #[a] := args | problem t "Word expects one operand"
         return ← word a dest
       if let some callee ← lookupCall t then
@@ -202,11 +226,11 @@ mutual
     unless inputs.length == args.size do problem t s!"{t.text} expects {inputs.length} inputs"
     let mut actuals := #[]
     let mut i := 0
-    let mut results := #[]
+    let mut fresh := #[]
     for f in formals do
       if !f.live then
         let result ← freshSlot (f.type.getD "word")
-        results := results.push result
+        fresh := fresh.push (f,result)
         actuals := actuals.push result
       else
         let a := args[i]!
@@ -228,8 +252,10 @@ mutual
           else pure v
         actuals := actuals.push value
         i := i+1
-    let failure := (callee.frame.exitFields callee.frame.err).map fun s => (s.splitOn ":").head!
-    let refused := ((formals.filter (!·.live)).zip results.toList).filter (fun (f,_) => failure.contains f.name)
+    let success := (callee.freshOn callee.frame.ok).map (·.name)
+    let failure := (callee.freshOn callee.frame.err).map (·.name)
+    let results := fresh.filter (fun (f,_) => success.contains f.name) |>.map (·.2)
+    let refused := fresh.filter fun (f,_) => failure.contains f.name
     if refused.isEmpty then emit t.toSite (["call",t.text] ++ actuals.toList ++ ["?"])
     else
       let ok ← freshLabel
@@ -278,20 +304,29 @@ def expressionInto (dest : String) : Compile Unit := do
     mutability and carrier checking for the selected byte layout. -/
 def store : Compile Unit := do
   let t ← name
-  let root ← resolve t.text
-  let layout ← if ← accept "." then do
-    let fmt ← name
-    let .ok _ := Core.ByteLayout.parse fmt.text | problem fmt "unknown byte layout"
-    pure (some fmt.text)
-  else pure none
+  let (root,carrier) ← viewRoot t
+  let layout ← if ← accept "." then some <$> name else pure none
+  let endian ← if layout.isSome && (← accept "(") then do
+    let order ← operand
+    expect ")"
+    pure (some order)
+    else pure none
   expect "["
   let idx ← operand
   expect "]"; discard <| accept "?"; expect "="
   let v ← operand
   expect ";"
   match layout with
-  | some fmt => emit t.toSite ["bytes.write",root,idx,fmt,v,"?"]
-  | none => emit t.toSite ["bytes.store",root,idx,v,"?"]
+  | some fmt =>
+    unless carrier == "bytes" do problem fmt "packed layouts require a byte view"
+    let access := fun (layout : String) => emit t.toSite ["bytes.write",root,idx,layout,v,"?"]
+    if let some order := endian then endianAccess fmt.toSite fmt.text order access
+    else
+      let .ok _ := Core.ByteLayout.parse fmt.text | problem fmt "unknown byte layout"
+      access fmt.text
+  | none =>
+    unless carrier == "owner" || carrier == "bytes" do problem t "indexed writes require a mutable owner or byte view"
+    emit t.toSite [carrier ++ ".store",root,idx,v,"?"]
 
 def condition (yes no : String) : Compile Unit := do
   branch (← syntaxP Vive.Surface.expression) yes no

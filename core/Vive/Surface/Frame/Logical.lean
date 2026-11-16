@@ -27,7 +27,7 @@ private def symbol : Parse String := do
 private def parameters (stop : List String) (withMode : Bool) : Parse (List Parameter) := do
   let mut fields := #[]
   while !stop.contains (← Surface.peek).text do
-    let mode ← if withMode && ["edit","take","val"].contains (← Surface.peek).text then
+    let mode ← if withMode && (← Surface.peekAt 1).text != ":" && ["edit","take","val"].contains (← Surface.peek).text then
         pure (← Surface.take).text else pure ""
     let mut names := #[← symbol]
     while (← Surface.peek).text != ":" do names := names.push (← symbol)
@@ -48,21 +48,25 @@ private def parseHeader (file : Option String) : Parse Header := do
   Surface.expect ")"
   let outputs ← if ← Surface.accept "->" then parameters ["!","=","<eof>"] false else pure []
   let mut failure := #[]
+  let mut errorOutputs := #[]
   if ← Surface.accept "!" then
     repeat
-      failure := failure.push (← symbol)
+      let field ← symbol
+      failure := failure.push field
+      if ← Surface.accept ":" then
+        errorOutputs := errorOutputs.push ⟨field,← parseWord [",","=","<eof>"],""⟩
       discard <| Surface.accept ","
       if ["=","<eof>"].contains (← Surface.peek).text then break
-  let all := inputs ++ outputs
+  let all := inputs ++ outputs ++ errorOutputs.toList
   unless Vive.allDistinct (all.map (·.name)) do Surface.syntaxError site "duplicate parameter or output"
   unless Vive.allDistinct failure.toList do Surface.syntaxError site "duplicate failure place"
   let retained := inputs.filter (·.mode != "take") |>.map (·.name)
-  let allowed := (inputs.filter (·.mode == "take") ++ outputs).map (·.name)
+  let allowed := (inputs.filter (·.mode == "take") ++ outputs ++ errorOutputs.toList).map (·.name)
   for f in failure do
     unless allowed.contains f do Surface.syntaxError site s!"unknown or already retained failure place '{f}'"
   let formals := inputs.flatMap fun p =>
     (if p.mode == "val" then ["val"] else []) ++ [p.name ++ ":" ++ p.ty]
-  let args := formals ++ outputs.map (fun p => p.name ++ "?:" ++ p.ty)
+  let args := formals ++ (outputs ++ errorOutputs.toList).map (fun p => p.name ++ "?:" ++ p.ty)
   let clause := fun (xs : List String) => if xs.isEmpty then ["-"] else xs
   let exit := fun (xs : List String) =>
     if retained.length == inputs.length then "=" :: xs else clause (retained ++ xs)
@@ -98,15 +102,19 @@ def header (path : String) (file : Option String) (line : Nat) (text : String)
     tokens := tokens.extract 0 i ++ sig ++ tokens.extract (i+2) tokens.size
   return (← Pass.finish (parseHeader file) {path,tokens}).1
 
-private def expressionArms (tokens : Array Token) : Array Token := Id.run do
-  if tokens[0]?.any (·.text == "if") then
-    if let some yes := tokens.findIdx? (·.text == "then") then
-      if let some no := tokens.findIdx? (·.text == "else") then
-        let site := tokens[0]!.toSite
-        return tokens.extract 0 yes ++ #[site.token "{",site.token "return"] ++ tokens.extract (yes+1) no ++
-          #[site.token ";",site.token "}",site.token "else",site.token "{",site.token "return"] ++
-          tokens.extract (no+1) tokens.size ++ #[site.token ";",site.token "}"]
-  return (#[(tokens[0]!).toSite.token "return"] ++ tokens)
+/-- A value-producing arm has the same evaluation and publication rules as
+    the corresponding statement in that branch. Tuple destinations are bound
+    by the enclosing layout and assigned only in the selected arm. -/
+private def conditionalArms (path : String) (tokens assign : Array Token) : Except String (Array Token) := do
+  let t := tokens[0]!
+  let some yes := tokens.findIdx? (·.text == "then") | failAt path t.toSite "S_SYNTAX" "expected then"
+  let some no := tokens.findIdx? (·.text == "else") | failAt path t.toSite "S_SYNTAX" "expected else"
+  unless yes < no && no+1 < tokens.size do failAt path t.toSite "S_SYNTAX" "expected two conditional values"
+  let arm := fun (a : Array Token) =>
+    let a := if assign.any (·.text == ",") && a[0]?.any (·.text == "(") && a.back?.any (·.text == ")")
+      then a.extract 1 (a.size-1) else a
+    #[t.toSite.token "{"] ++ assign ++ a ++ #[t.toSite.token ";",t.toSite.token "}"]
+  return tokens.extract 0 yes ++ arm (tokens.extract (yes+1) no) ++ #[t.toSite.token "else"] ++ arm (tokens.extract (no+1) tokens.size)
 
 /-- Translate indentation to the same block tokens consumed by the physical
     frontend. Synthesized punctuation retains the authored statement site. -/
@@ -193,9 +201,14 @@ private def layout (path : String) (input : Array Token) : Except String (Array 
     let arm := if line.size > 1 && line[1]!.text == "=>" then some 1 else none
     let assigned := line[1]?.any (fun t => ["=",":="].contains t.text) || line[2]?.any (·.text == "=")
     pending := (!assigned && ["if","else","while","for","with","match","retry"].contains first.text && !(first.text == "match" && line[1]?.any (·.text == "(")) && line.back!.text != ":") || arm == some (line.size-1)
+    if let some eq := line.findIdx? (·.text == "=") then
+      if line[eq+1]?.any (·.text == "if") then
+        result := result ++ (← conditionalArms path (line.extract (eq+1) line.size) (line.extract 0 (eq+1)))
+        pending := false
+        continue
     if pending && first.text == "if" then
       if let some at_ := line.findIdx? (fun t => ["return","fail","then"].contains t.text) then
-        if line[at_]!.text == "then" then result := result ++ expressionArms line
+        if line[at_]!.text == "then" then result := result ++ (← conditionalArms path line #[first.toSite.token "return"])
         else
           result := result ++ line.extract 0 at_ ++ #[first.toSite.token "{"] ++ line.extract at_ line.size ++
             #[first.toSite.token ";",first.toSite.token "}"]
@@ -207,9 +220,12 @@ private def layout (path : String) (input : Array Token) : Except String (Array 
         let body := line.extract (arrow+1) line.size
         let value := !["return","fail","goto","break","continue"].contains body[0]!.text && !body[1]?.any (·.text == "=")
         result := result.push (first.toSite.token "{")
-        if value then result := result.push (body[0]!.toSite.token "return")
-        result := result ++ body
-        result := result.push (line.back!.toSite.token ";")
+        if body[0]!.text == "if" then
+          result := result ++ (← conditionalArms path body #[first.toSite.token "return"])
+        else
+          if value then result := result.push (body[0]!.toSite.token "return")
+          result := result ++ body
+          result := result.push (line.back!.toSite.token ";")
         result := result.push (line.back!.toSite.token "}")
         continue
     else if line.size ≥ 3 && line[2]!.text == "=" &&
@@ -253,11 +269,34 @@ private def inferredWords (tokens : Array Token) (inputs outputs : List Paramete
               known := known.insert n.text
               words := words.push n.text
     if t.text == "let" then
+      let mut inNames := true
+      let mut angles := 0
       for j in [start+1:i] do
-        if tokens[j-1]!.text == "let" || tokens[j-1]!.text == "," then known := known.insert tokens[j]!.text
+        let w := tokens[j]!.text
+        if w == "<" then angles := angles+1
+        else if w == ">" then angles := angles-1
+        else if w == ">>" then angles := angles-2
+        else if w == "," && angles == 0 then inNames := true
+        else if w == ":" || w == "=" then inNames := false
+        else if inNames && Identifier.valid w then known := known.insert w
+    else if t.text == "with" then
+      if tokens[start+3]?.any (·.text == "as") then
+        for j in [start+4:i] do known := known.insert tokens[j]!.text
+    else if tokens[start+1]?.any (·.text == ",") && (tokens.extract start i).any (·.text == "if") then
+      for j in [start:i] do
+        let n := tokens[j]!.text
+        if n == "=" then break
+        if n != "," && Identifier.valid n && !known.contains n then
+          -- A call can bind affine results; its own signature supplies the
+          -- type. A conditional tuple contains scalar expressions.
+          known := known.insert n
+          words := words.push n
     else if t.text == "for" then known := known.insert tokens[start+1]!.text
     else if t.text == "static" then known := known.insert tokens[start+2]!.text
-    else if Identifier.valid t.text && tokens[start+1]?.any (·.text == "=") && !known.contains t.text then
+    else if Identifier.valid t.text && !known.contains t.text &&
+        (tokens[start+1]?.any (·.text == "=") ||
+         tokens[start+2]?.any (·.text == "=") ||
+         (tokens[start+2]?.any (·.text == "%") && tokens[start+3]?.any (·.text == "="))) then
       known := known.insert t.text
       words := words.push t.text
   return words
@@ -269,17 +308,16 @@ def lower (path : String) (file : Option String) (h : Header) (source : String)
     let s := h.expression[0]!.toSite
     pure ((if h.expression[0]!.text == "if" then h.expression
       else if h.outputs.isEmpty then h.expression
-      else expressionArms h.expression).push (s.token "<eof>"))
+      else #[s.token "return"] ++ h.expression).push (s.token "<eof>"))
   let claimed := h.inputs.filter (·.mode == "take")
   let cleanup := fun (fields : List String) =>
     claimed.filter (fun p => ["word","bool"].contains p.ty && !fields.contains p.name) |>.map (·.name)
   let logical : LogicalExits := {
     success := h.outputs.map (·.name), failure := h.failure
     clearSuccess := cleanup [], clearFailure := cleanup h.failure
-    editable := (h.inputs.filter (·.mode == "edit")).map (·.name)
     readOnly := (h.inputs.filter fun p => p.mode.isEmpty && ["word","bool"].contains p.ty).map (·.name)
   }
-  let inferred := inferredWords tokens h.inputs h.outputs
+  let inferred := inferredWords tokens h.inputs (sig.formals.filter (!·.live) |>.map fun f => ⟨f.name,f.type.getD "word",""⟩)
   let body ← Frame.lower path file sig (← layout path tokens) (some logical) shapes calls inferred
   return {h.declaration with body}
 

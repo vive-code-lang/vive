@@ -41,11 +41,14 @@ private def operation : Compile Unit := do
 private def localPlaces : Compile Unit := do
   expect "let"
   repeat
-    let n ← name
+    let mut names := #[← name]
     discard <| accept "?"
+    if (← get).logical.isSome then
+      while ![":",",",";","="].contains (← peek).text do names := names.push (← name)
     let ty ← if ← accept ":" then wordsUntil [",",";","="] else pure ""
-    let dst ← declare n ty
-    if ← accept "=" then expressionInto dst
+    for n in names do
+      let dst ← declare n ty
+      if names.size == 1 && (← accept "=") then expressionInto dst
     if !(← accept ",") then break
   expect ";"
 
@@ -161,7 +164,8 @@ private def logicalExit (t : Token) (exits : LogicalExits) : Compile Unit := do
     for (dst,src) in staged do
       if dst != src then
         emit t.toSite (if (← placeType dst) == some "word" then ["set",dst,src] else ["move",src,dst])
-  for (root,parts) in (← get).opened do emit t.toSite (["pack",root] ++ parts)
+  for record in (← get).opened do
+    if failing || !record.consume then emit t.toSite record.pack
   for n in (if failing then exits.clearFailure else exits.clearSuccess) do
     emit t.toSite ["clear",n]
   emit t.toSite ["return",if failing then "err" else "ok"]
@@ -180,7 +184,7 @@ private def tupleAssign : Compile Unit := do
   if let .call t args := rhs then
     if (← peek).text == ";" then
       let some c ← lookupCall t | problem t "tuple call requires a declared signature"
-      let outs := c.frame.formals.filter (!·.live)
+      let outs := c.freshOn c.frame.ok
       unless names.size == outs.length do problem t "call result arity mismatch"
       let mut bound := #[]
       for (n,f) in names.toList.zip outs do
@@ -229,7 +233,8 @@ mutual
       let some dst := (← get).projections[t.text ++ "." ++ field.text]? | problem t "field assignment requires an open record"
       expressionInto dst
       expect ";"
-    else if next == "[" || (next == "." && (← peekAt 3).text == "[") then
+    else if next == "[" || (next == "." && ((← peekAt 3).text == "[" ||
+        ((← peekAt 3).text == "(" && ["u16","u24","u32","u48","u64"].contains (← peekAt 2).text))) then
       store
     else if logical.isSome && ["fail","return"].contains t.text then
       discard take; logicalExit t logical.get!
@@ -285,23 +290,30 @@ mutual
       modify fun s => {s with retryLabel := outer}
     else if logical.isSome && t.text == "with" then
       discard take
-      expect "edit"
+      let consume ← accept "move"
+      unless consume do expect "edit"
       let t ← name
       let root ← resolve t.text
       let some ty ← placeType root | problem t "expected a typed record place"
       let st ← get
       let fields ← liftM <| st.shapes.fields ty
-      let mut parts := #[]
-      for (field,fieldTy) in fields do
-        let n ← freshSlot fieldTy
-        parts := parts.push n
-        modify fun s => {s with projections := s.projections.insert (t.text ++ "." ++ field) n}
-      emit t.toSite (["unpack",root] ++ parts.toList)
-      modify fun s => {s with opened := (root,parts.toList) :: s.opened}
-      block
-      let last := (← get).lines.back?.bind (·.words.head?)
-      unless last == some "return" || last == some "fault" do emit t.toSite (["pack",root] ++ parts.toList)
-      modify fun s => {s with opened := st.opened, projections := st.projections}
+      let bind ← accept "as"
+      withScope do
+        let mut parts := #[]
+        for (field,fieldTy) in fields do
+          let n ← if bind then do
+              let label ← name
+              let dst ← resolve label.text
+              if (← get).types.contains dst then pure dst else declare label fieldTy
+            else freshSlot fieldTy
+          parts := parts.push n
+          modify fun s => {s with projections := s.projections.insert (t.text ++ "." ++ field) n}
+        let record : OpenRecord := ⟨root,parts.toList,consume⟩
+        emit t.toSite (["unpack",root] ++ record.parts)
+        modify fun s => {s with opened := record :: s.opened}
+        contents
+        if !consume && (← fallsThrough) then emit t.toSite record.pack
+        modify fun s => {s with opened := st.opened, projections := st.projections}
     else if logical.isSome && ["(","<"].contains next && (← get).calls.contains t.text then
       discard <| expressionValue (← syntaxP Surface.expression)
       expect ";"
@@ -345,7 +357,7 @@ def lower (path : String) (file : Option String) (signature : Source.Signature)
         emit start ["return","ok"]
       for (label,opened,target) in (← get).cleanupBodies do
         emit start [label ++ ":"]
-        for (root,parts) in opened do emit start (["pack",root] ++ parts)
+        for record in opened do emit start record.pack
         emit start (if target.isEmpty then ["return","err"] else ["jump",target])
       let st ← get
       if !l.clearFailure.isEmpty && st.lines.any (fun line => line.words.getLast? == some st.failureLabel) then
