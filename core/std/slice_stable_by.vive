@@ -1,9 +1,17 @@
 import slice_child_order.vive
 import stable_sort.vive
 
+places plan:CachedPlan
+places keys:Vector<KeyValue<word,CacheUnit>>
+places child:mutslice<T>
+places p:owner
+places policy:ref<P>
+places data:slice<T>
+places end first middle n:word
+
 # Binary-search a sorted run relative to one pivot in the original child.
 # An upper bound retains earlier equal residents on the left of the merge.
-private fn stable_bound<P,T>(edit child:mutslice<T>, edit policy:ref<P>, val first end pivot upper:word) -> cut:word
+private fn stable_bound<P,T>(edit child, edit policy, val first end pivot upper:word) -> cut:word
   let order:word
   lo = first
   hi = end
@@ -11,7 +19,7 @@ private fn stable_bound<P,T>(edit child:mutslice<T>, edit policy:ref<P>, val fir
   guard lo < hi else done
   half = hi -% lo >> 1
   mid = lo +% half
-  invoke slice_order_code_at<P,T>(child, policy, mid, pivot, order) ?
+  invoke slice_order_code_at<P,T>(.., mid, pivot, order) ?
   guard order != 0 else after
   guard order == 1 else before
   guard upper == 1 else before
@@ -26,7 +34,7 @@ private fn stable_bound<P,T>(edit child:mutslice<T>, edit policy:ref<P>, val fir
   done:
   cut = lo
 
-private fn stable_reverse_run<T>(edit child:mutslice<T>, val first end:word)
+private fn stable_reverse_run<T>(edit child, val first end)
   lo = first
   hi = end
   next:
@@ -39,20 +47,20 @@ private fn stable_reverse_run<T>(edit child:mutslice<T>, val first end:word)
   done:
 
 # Rotating two adjacent blocks preserves the order of members within either block.
-private fn stable_rotate_runs<T>(edit child:mutslice<T>, val first middle end:word)
+private fn stable_rotate_runs<T>(edit child, val first middle end)
   guard first != middle else done
   guard middle != end else done
-  invoke stable_reverse_run<T>(child, first, middle) ?
+  invoke stable_reverse_run<T>(.., middle) ?
   invoke stable_reverse_run<T>(child, middle, end) ?
-  invoke stable_reverse_run<T>(child, first, end) ?
+  invoke stable_reverse_run<T>(..) ?
   done:
 
-private fn stable_merge_runs<P,T>(edit child:mutslice<T>, edit policy:ref<P>, val first middle end:word)
+private fn stable_merge_runs<P,T>(edit child, edit policy, val first middle end)
   let order:word
   guard first != middle else done
   guard middle != end else done
   prior = middle -% 1
-  invoke slice_order_code_at<P,T>(child, policy, prior, middle, order) ?
+  invoke slice_order_code_at<P,T>(.., prior, middle, order) ?
   guard order == 2 else done
   drop(order)
   left = middle -% first
@@ -63,28 +71,28 @@ private fn stable_merge_runs<P,T>(edit child:mutslice<T>, edit policy:ref<P>, va
   return
   check_extremes:
   last = end -% 1
-  invoke slice_order_code_at<P,T>(child, policy, last, first, order) ?
+  invoke slice_order_code_at<P,T>(.., last, first, order) ?
   if order == 0
-    invoke stable_rotate_runs<T>(child, first, middle, end) ?
+    invoke stable_rotate_runs<T>(..) ?
     return
   drop(order)
   if right < left
     count = left >> 1
     cut_left = first +% count
-    invoke stable_bound<P,T>(child, policy, middle, end, cut_left, 0, cut_right) ?
+    invoke stable_bound<P,T>(.., middle, end, cut_left, 0, cut_right) ?
     goto rotate
   count = right >> 1
   cut_right = middle +% count
-  invoke stable_bound<P,T>(child, policy, first, middle, cut_right, 1, cut_left) ?
+  invoke stable_bound<P,T>(.., middle, cut_right, 1, cut_left) ?
   rotate:
   invoke stable_rotate_runs<T>(child, cut_left, middle, cut_right) ?
   count = cut_right -% middle
   boundary = cut_left +% count
-  invoke stable_merge_runs<P,T>(child, policy, first, cut_left, boundary) ?
-  invoke stable_merge_runs<P,T>(child, policy, boundary, cut_right, end) ?
+  invoke stable_merge_runs<P,T>(.., cut_left, boundary) ?
+  invoke stable_merge_runs<P,T>(.., boundary, cut_right, end) ?
   done:
 
-private fn stable_in_place<P,T>(edit child:mutslice<T>, edit policy:ref<P>, val n:word)
+private fn stable_in_place<P,T>(edit child, edit policy, val n)
   width = 1
   pass:
   first = 0
@@ -95,7 +103,7 @@ private fn stable_in_place<P,T>(edit child:mutslice<T>, edit policy:ref<P>, val 
     room = n -% middle
     select.lt(take, room, width, room, width)
     end = middle +% take
-    invoke stable_merge_runs<P,T>(child, policy, first, middle, end) ?
+    invoke stable_merge_runs<P,T>(..) ?
     first = end
     goto next
   room = n -% width
@@ -105,18 +113,18 @@ private fn stable_in_place<P,T>(edit child:mutslice<T>, edit policy:ref<P>, val 
 
 # Find one natural run. Descending runs are strict so reversing one never
 # exchanges two equal residents.
-private fn stable_run_end<P,T>(edit data:slice<T>, edit policy:ref<P>, val first end:word) -> stop backward:word
+private fn stable_run_end<P,T>(edit data, edit policy, val first end) -> stop backward:word
   let order:word
   i = first +% 1
   if end > i
-    invoke slice_view_order_code_at<P,T>(data, policy, first, i, order) ?
+    invoke slice_view_order_code_at<P,T>(.., first, i, order) ?
     if order != 2
       drop(order)
       forward:
       i +%= 1
       guard i < end else ascending
       prior = i -% 1
-      invoke slice_view_order_code_at<P,T>(data, policy, prior, i, order) ?
+      invoke slice_view_order_code_at<P,T>(.., prior, i, order) ?
       guard order != 2 else ascending
       drop(order)
       goto forward
@@ -125,7 +133,7 @@ private fn stable_run_end<P,T>(edit data:slice<T>, edit policy:ref<P>, val first
     i +%= 1
     guard i < end else descending
     prior = i -% 1
-    invoke slice_view_order_code_at<P,T>(data, policy, prior, i, order) ?
+    invoke slice_view_order_code_at<P,T>(.., prior, i, order) ?
     guard order == 2 else descending
     drop(order)
     goto reverse
@@ -138,7 +146,7 @@ private fn stable_run_end<P,T>(edit data:slice<T>, edit policy:ref<P>, val first
 
 # Merge original positions through one shared view; equal keys take the
 # left input first. No element moves while comparison can still refuse.
-private fn stable_merge_indices<P,T>(edit data:slice<T>, edit policy:ref<P>, edit src dst:owner, val first middle end:word)
+private fn stable_merge_indices<P,T>(edit data, edit policy, edit src dst:owner, val first middle end)
   let left right order:word
   i = first
   j = middle
@@ -148,7 +156,7 @@ private fn stable_merge_indices<P,T>(edit data:slice<T>, edit policy:ref<P>, edi
     if j < end
       left = src[i]?
       right = src[j]?
-      invoke slice_view_order_code_at<P,T>(data, policy, left, right, order) ?
+      invoke slice_view_order_code_at<P,T>(.., left, right, order) ?
       if order != 2
         drop(order)
         goto write_left
@@ -169,7 +177,7 @@ private fn stable_merge_indices<P,T>(edit data:slice<T>, edit policy:ref<P>, edi
   goto next
   done:
 
-private fn stable_run_indices(edit p:owner, val first end backward:word)
+private fn stable_run_indices(edit p, val first end backward:word)
   i = first
   other = end -% 1
   next:
@@ -181,7 +189,7 @@ private fn stable_run_indices(edit p:owner, val first end backward:word)
   goto next
   done:
 
-private fn stable_index_plan<P,T>(edit data:slice<T>, edit policy:ref<P>, edit p q:owner, val n:word)
+private fn stable_index_plan<P,T>(edit data, edit policy, edit p q:owner, val n)
   let temp:owner
   i = 0
   indices:
@@ -201,7 +209,7 @@ private fn stable_index_plan<P,T>(edit data:slice<T>, edit policy:ref<P>, edit p
   room = n -% middle
   select.lt(end, width, room, width, room)
   end = middle +% end
-  invoke stable_merge_indices<P,T>(data, policy, p, q, first, middle, end) ?
+  invoke stable_merge_indices<P,T>(data, policy, p, q, ..) ?
   first = end
   goto pair
   rotate:
@@ -214,7 +222,7 @@ private fn stable_index_plan<P,T>(edit data:slice<T>, edit policy:ref<P>, edit p
     goto pass
 
 # The plan maps destination to source. A cycle of k owners takes k-1 swaps.
-private fn stable_apply<T>(edit child:mutslice<T>, edit p:owner, val n:word)
+private fn stable_apply<T>(edit child, edit p, val n)
   let source:word
   first = 0
   next:
@@ -234,34 +242,34 @@ private fn stable_apply<T>(edit child:mutslice<T>, edit p:owner, val n:word)
 
 # Stable sort with a no-allocation fallback. The common case of two natural
 # runs needs one comparison merge regardless of their lengths.
-fn slice_sort_by<P,T>(edit child:mutslice<T>, edit policy:ref<P>)
+fn slice_sort_by<P,T>(edit child, edit policy)
   let data:slice<T>, cut stop left_back right_back:word, p q tmp:owner
   slice.len(n, child)
   slice.view(data, child) ?
-  invoke stable_run_end<P,T>(data, policy, 0, n, cut, left_back) else bad_view
+  invoke stable_run_end<P,T>(.., 0, n, cut, left_back) else bad_view
   if cut == n
     drop(data)
     guard left_back != 0 else done
     reverse:
     slice.reverse(child) ?
     return
-  invoke stable_run_end<P,T>(data, policy, cut, n, stop, right_back) else bad_view
+  invoke stable_run_end<P,T>(.., cut, n, stop, right_back) else bad_view
   guard n > 16 else fallback
   owner.new(p, n) else fallback
   owner.new(q, n) else release_p
   if stop == n
     invoke stable_run_indices(p, 0, cut, left_back) else bad_plan
     invoke stable_run_indices(p, cut, n, right_back) else bad_plan
-    invoke stable_merge_indices<P,T>(data, policy, p, q, 0, cut, n) else bad_plan
+    invoke stable_merge_indices<P,T>(.., p, q, 0, cut, n) else bad_plan
     move(p, tmp)
     move(q, p)
     move(tmp, q)
     goto apply
-  invoke stable_index_plan<P,T>(data, policy, p, q, n) else bad_plan
+  invoke stable_index_plan<P,T>(..) else bad_plan
   apply:
   drop(q)
   drop(data)
-  invoke stable_apply<T>(child, p, n) else bad_apply
+  invoke stable_apply<T>(..) else bad_apply
   drop(p)
   done:
   return
@@ -274,9 +282,9 @@ fn slice_sort_by<P,T>(edit child:mutslice<T>, edit policy:ref<P>)
       invoke stable_reverse_run<T>(child, 0, cut) ?
     if right_back != 0
       invoke stable_reverse_run<T>(child, cut, n) ?
-    invoke stable_merge_runs<P,T>(child, policy, 0, cut, n) ?
+    invoke stable_merge_runs<P,T>(.., 0, cut, n) ?
     return
-  invoke stable_in_place<P,T>(child, policy, n) ?
+  invoke stable_in_place<P,T>(..) ?
   return
   bad_plan:
   drop(p)
@@ -298,7 +306,7 @@ method settle_cached_key<P,K:ord> in policy:ref<P> key:K ok policy err policy
 
 # A projection refusal leaves the collected prefix in keys. A refused insert
 # also returns the single new pair that was never placed in the buffer.
-private fn cache_project_all<P,T,K:ord>(edit data:slice<T>, edit policy:ref<P>, edit keys:Vector<KeyValue<K,CacheUnit>>, val n:word) -> complete:word ! pending:KeyValue<K,CacheUnit>
+private fn cache_project_all<P,T,K:ord>(edit data, edit policy, edit keys:Vector<KeyValue<K,CacheUnit>>, val n) -> complete:word ! pending:KeyValue<K,CacheUnit>
   let i:word, item:ref<T>, key:K, unit:CacheUnit
   i = 0
   project:
@@ -324,7 +332,7 @@ private fn cache_project_all<P,T,K:ord>(edit data:slice<T>, edit policy:ref<P>, 
 
 # Only mixed keys need an index array. An empty owner encodes a monotone run
 # and carries no backing allocation.
-private fn cached_order_plan<K>(edit keys:Vector<KeyValue<K,CacheUnit>>) -> plan:CachedPlan
+private fn cached_order_plan<K>(edit keys:Vector<KeyValue<K,CacheUnit>>) -> plan
   let direction:word, indices:owner
   invoke vector_key_run_direction<K,CacheUnit>(keys, direction) ?
   if direction == 2
@@ -334,7 +342,7 @@ private fn cached_order_plan<K>(edit keys:Vector<KeyValue<K,CacheUnit>>) -> plan
   ready:
   pack(plan, direction, indices)
 
-private fn apply_cached_plan<T>(edit child:mutslice<T>, take plan:CachedPlan)
+private fn apply_cached_plan<T>(edit child, take plan)
   let direction:word, indices:owner
   unpack(plan, direction, indices)
   if direction != 2
@@ -352,18 +360,18 @@ private fn apply_cached_plan<T>(edit child:mutslice<T>, take plan:CachedPlan)
   drop(indices)
   fail
 
-fn slice_sort_by_cached_key<P,T,K:ord>(edit child:mutslice<T>, edit policy:ref<P>)
+fn slice_sort_by_cached_key<P,T,K:ord>(edit child, edit policy)
   let data:slice<T>, complete:word, pending:KeyValue<K,CacheUnit>, keys:Vector<KeyValue<K,CacheUnit>>, plan:CachedPlan
   slice.len(n, child)
   if n > 1
     slice.view(data, child) ?
     buffer.init(keys, n) else close_view
-    invoke cache_project_all<P,T,K>(data, policy, keys, n, complete, pending) else unplaced
+    invoke cache_project_all<P,T,K>(..) else unplaced
     drop(data)
     guard complete == 1 else release_keys
-    invoke cached_order_plan<K>(keys, plan) else release_keys
+    invoke cached_order_plan<K>(..) else release_keys
     drop(keys)
-    invoke apply_cached_plan<T>(child, plan) ?
+    invoke apply_cached_plan<T>(..) ?
   return
   unplaced:
   drop(pending)
@@ -377,7 +385,7 @@ fn slice_sort_by_cached_key<P,T,K:ord>(edit child:mutslice<T>, edit policy:ref<P
 
 # Settle all acquired keys even if one settlement declines. Empty-only release
 # certifies that the buffer contains no outstanding resource.
-private fn settle_cache<P,K:ord>(take keys:Vector<KeyValue<K,CacheUnit>>, edit policy:ref<P>)
+private fn settle_cache<P,K:ord>(take keys:Vector<KeyValue<K,CacheUnit>>, edit policy)
   let pair:KeyValue<K,CacheUnit>, key:K, unit:CacheUnit
   accepted = 1
   next:
@@ -396,18 +404,18 @@ private fn settle_cache<P,K:ord>(take keys:Vector<KeyValue<K,CacheUnit>>, edit p
 
 # Projection, scratch or settlement refusal preserves the complete original
 # child. All keys settle before the first resident moves.
-fn slice_sort_by_cached_key_with_settlement<P,T,K:ord>(edit child:mutslice<T>, edit policy:ref<P>)
+fn slice_sort_by_cached_key_with_settlement<P,T,K:ord>(edit child, edit policy)
   let data:slice<T>, complete:word, pending:KeyValue<K,CacheUnit>, keys:Vector<KeyValue<K,CacheUnit>>, key:K, unit:CacheUnit, plan:CachedPlan
   slice.len(n, child)
   if n > 1
     slice.view(data, child) ?
     buffer.init(keys, n) else close_view
-    invoke cache_project_all<P,T,K>(data, policy, keys, n, complete, pending) else unplaced
+    invoke cache_project_all<P,T,K>(..) else unplaced
     drop(data)
     guard complete == 1 else refused_keys
-    invoke cached_order_plan<K>(keys, plan) else refused_keys
-    invoke settle_cache<P,K>(keys, policy) else failed_plan
-    invoke apply_cached_plan<T>(child, plan) ?
+    invoke cached_order_plan<K>(..) else refused_keys
+    invoke settle_cache<P,K>(..) else failed_plan
+    invoke apply_cached_plan<T>(..) ?
   return
   unplaced:
   drop(data)
@@ -415,7 +423,7 @@ fn slice_sort_by_cached_key_with_settlement<P,T,K:ord>(edit child:mutslice<T>, e
   drop(unit)
   invoke settle_cached_key(policy, key) -> refused_keys, refused_keys
   refused_keys:
-  invoke settle_cache<P,K>(keys, policy) -> refused, refused
+  invoke settle_cache<P,K>(..) -> refused, refused
   close_view:
   drop(data)
   refused:
@@ -426,7 +434,7 @@ fn slice_sort_by_cached_key_with_settlement<P,T,K:ord>(edit child:mutslice<T>, e
 
 # A word key has a known unsigned order. Unequal bytes are sufficient to
 # distinguish it, and a stable scatter keeps ties in original index order.
-private fn cached_word_at(edit keys:Vector<KeyValue<word,CacheUnit>>, val i:word) -> value:word
+private fn cached_word_at(edit keys, val i:word) -> value:word
   let pair:ref<KeyValue<word,CacheUnit>>, key:ref<word>
   buffer.borrow(pair, keys, i) ?
   ref.field(key, pair, key)
@@ -434,7 +442,7 @@ private fn cached_word_at(edit keys:Vector<KeyValue<word,CacheUnit>>, val i:word
   drop(key)
   drop(pair)
 
-private fn cached_word_indices(edit keys:Vector<KeyValue<word,CacheUnit>>) -> p:owner
+private fn cached_word_indices(edit keys) -> p
   let seed key count index:word
   buffer.len(n, keys)
   guard n <= 9223372036854775679 else refused
@@ -447,7 +455,7 @@ private fn cached_word_indices(edit keys:Vector<KeyValue<word,CacheUnit>>) -> p:
   identity:
   guard i < n else begin
   owner.store(p, i, i) else release
-  invoke cached_word_at(keys, i, key) else release
+  invoke cached_word_at(.., key) else release
   differing = key ^ seed
   drop(key)
   variation |= differing
@@ -471,7 +479,7 @@ private fn cached_word_indices(edit keys:Vector<KeyValue<word,CacheUnit>>) -> p:
     i = 0
     frequency:
     guard i < n else offsets
-    invoke cached_word_at(keys, i, key) else release
+    invoke cached_word_at(.., key) else release
     digit = key >>% shift
     drop(key)
     digit &= 255
@@ -532,7 +540,7 @@ private fn cached_word_indices(edit keys:Vector<KeyValue<word,CacheUnit>>) -> p:
   fail
 
 # A descending run must be strict so equal projected keys keep input order.
-private fn cached_word_run(edit keys:Vector<KeyValue<word,CacheUnit>>, val first n:word) -> stop reverse:word
+private fn cached_word_run(edit keys, val first n) -> stop reverse:word
   let key:word
   stop = first +% 1
   reverse = 0
@@ -559,7 +567,7 @@ private fn cached_word_run(edit keys:Vector<KeyValue<word,CacheUnit>>, val first
 
 # Each source cursor names the next key in ascending order, even when its
 # original run is descending. The left run wins on a tie.
-private fn cached_merge_word_runs(edit keys:Vector<KeyValue<word,CacheUnit>>, val middle n left_reverse right_reverse:word) -> p:owner
+private fn cached_merge_word_runs(edit keys, val middle n left_reverse right_reverse:word) -> p
   let a b:word
   owner.new(p, n) ?
   i = 0
@@ -605,7 +613,7 @@ private fn cached_merge_word_runs(edit keys:Vector<KeyValue<word,CacheUnit>>, va
   drop(p)
   fail
 
-private fn cached_word_plan(edit keys:Vector<KeyValue<word,CacheUnit>>) -> plan:CachedPlan
+private fn cached_word_plan(edit keys) -> plan
   let middle stop direction left_reverse right_reverse:word, indices:owner
   invoke vector_key_run_direction<word,CacheUnit>(keys, direction) ?
   if direction == 2
@@ -613,7 +621,7 @@ private fn cached_word_plan(edit keys:Vector<KeyValue<word,CacheUnit>>) -> plan:
     middle, left_reverse = cached_word_run(edit keys, 0, n)?
     stop, right_reverse = cached_word_run(edit keys, middle, n)?
     if stop == n
-      invoke cached_merge_word_runs(keys, middle, n, left_reverse, right_reverse, indices) ?
+      invoke cached_merge_word_runs(.., indices) ?
       goto ready
     invoke cached_word_indices(keys, indices) ?
     goto ready
@@ -623,5 +631,5 @@ private fn cached_word_plan(edit keys:Vector<KeyValue<word,CacheUnit>>) -> plan:
 
 bind cached_order_plan<word> cached_word_plan
 
-fn slice_sort_by_cached_word_key<P,T>(edit child:mutslice<T>, edit policy:ref<P>)
-  invoke slice_sort_by_cached_key<P,T,word>(child, policy) ?
+fn slice_sort_by_cached_word_key<P,T>(edit child, edit policy)
+  invoke slice_sort_by_cached_key<P,T,word>(..) ?

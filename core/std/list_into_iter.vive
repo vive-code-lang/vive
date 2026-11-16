@@ -3,24 +3,26 @@ import linked_list.vive
 # The iterator owns the remaining nodes in their original arena.
 private record ListIntoIter<T> rest:LinkedList<T>
 
-fn list_into_iter<T>(take list:LinkedList<T>) -> iter:ListIntoIter<T> ! list
+places iter:ListIntoIter<T>
+
+fn list_into_iter<T>(take list:LinkedList<T>) -> iter ! list
   pack(iter, list)
 
-fn list_into_next<T>(edit iter:ListIntoIter<T>) -> item:T
+fn list_into_next<T>(edit iter) -> item:T
   with edit iter as list
-    invoke list_pop_front(list, item) ?
+    invoke list_pop_front(..) ?
 
-fn list_into_next_back<T>(edit iter:ListIntoIter<T>) -> item:T
+fn list_into_next_back<T>(edit iter) -> item:T
   with edit iter as list
-    invoke list_pop_back(list, item) ?
+    invoke list_pop_back(..) ?
 
-fn list_into_len<T>(edit iter:ListIntoIter<T>) -> n:word
+fn list_into_len<T>(edit iter) -> n:word
   with edit iter as list
     invoke list_len(list, n) ?
 
-fn list_into_remaining<T>(take iter:ListIntoIter<T>) -> list:LinkedList<T> ! list
+fn list_into_remaining<T>(take iter) -> list:LinkedList<T> ! list
   unpack(iter, list)
 
-fn list_into_release_empty<T>(take iter:ListIntoIter<T>) ! iter
+fn list_into_release_empty<T>(take iter) ! iter
   with move iter as list
     invoke list_release_empty(list) ?

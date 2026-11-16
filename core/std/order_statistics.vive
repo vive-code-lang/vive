@@ -2,7 +2,10 @@ import order_policy.vive
 import rearrange.vive
 import binary_heap.vive
 
-private fn order_small<T>(edit vec:Vector<T>, first end:word)
+places vec:Vector<T>
+places end first pivot:word
+
+private fn order_small<T>(edit vec, first end)
   guard first < end else done
   i = first +% 1
   order = 0
@@ -24,7 +27,7 @@ private fn order_small<T>(edit vec:Vector<T>, first end:word)
   done:
 
 # Sort three sampled positions and leave their median at the midpoint.
-private fn order_sample<T>(edit vec:Vector<T>, edit first:word, end:word, edit pivot:word)
+private fn order_sample<T>(edit vec, edit first, end, edit pivot)
   last = end -% 1
   pivot = (end -% first >> 1) +% first
   order = 0
@@ -43,7 +46,7 @@ private fn order_sample<T>(edit vec:Vector<T>, edit first:word, end:word, edit p
 # scanned item is greater, so it can be swapped with the current item on
 # either comparison outcome. Once a tie appears, keep [lo,hi) equal and
 # [hi,i) greater. A smaller item then rotates through the two boundaries.
-private fn order_partition<T>(edit vec:Vector<T>, first end:word, edit pivot lo hi:word)
+private fn order_partition<T>(edit vec, first end, edit pivot lo hi:word)
   last = end -% 1
   buffer.swap(vec, pivot, last) ?
   lo = first
@@ -80,7 +83,7 @@ private fn order_partition<T>(edit vec:Vector<T>, first end:word, edit pivot lo 
 
 # Compress the medians of disjoint groups of five into the front of the
 # range, then select their true median. Every movement stays inside [lo,hi).
-private fn order_median<T>(edit vec:Vector<T>, lo hi:word, edit pivot:word)
+private fn order_median<T>(edit vec, lo hi:word, edit pivot)
   group = lo
   write = lo
   groups:
@@ -98,7 +101,7 @@ private fn order_median<T>(edit vec:Vector<T>, lo hi:word, edit pivot:word)
   pivot = (write -% lo >> 1) +% lo
   invoke order_deterministic(vec, lo, write, pivot) ?
 
-private fn order_deterministic<T>(edit vec:Vector<T>, first end nth:word)
+private fn order_deterministic<T>(edit vec, first end nth:word)
   lo = first
   hi = end
   pivot = 0
@@ -108,7 +111,7 @@ private fn order_deterministic<T>(edit vec:Vector<T>, first end nth:word)
   width = hi -% lo
   invoke order_small_partition(width) -> small, partition
   partition:
-  invoke order_median(vec, lo, hi, pivot) ?
+  invoke order_median(..) ?
   invoke order_partition(vec, lo, hi, pivot, left, right) ?
   if nth >= left
     guard nth < right -> done, after
@@ -123,7 +126,7 @@ private fn order_deterministic<T>(edit vec:Vector<T>, first end nth:word)
 
 # Quickselect has a linear partition budget. Once it would exceed that
 # budget, median-of-medians bounds the remaining work in the worst case.
-fn vector_select_nth<T>(edit vec:Vector<T>, nth:word)
+fn vector_select_nth<T>(edit vec, nth:word)
   buffer.len(hi, vec)
   guard nth < hi
   lo = 0
@@ -154,7 +157,7 @@ fn vector_select_nth<T>(edit vec:Vector<T>, nth:word)
   done:
 
 # Recurse only into the shorter side and iterate over the longer one.
-private fn order_sort_range<T>(edit vec:Vector<T>, first end depth:word)
+private fn order_sort_range<T>(edit vec, first end depth:word)
   lo = first
   hi = end
   budget = depth
@@ -187,7 +190,7 @@ private fn order_sort_range<T>(edit vec:Vector<T>, first end depth:word)
 
 # Recognize a single monotone run before partitioning. Equal keys may lie
 # anywhere in the run; reversing a descending run is valid for unstable sort.
-private fn order_single_run<T>(edit vec:Vector<T>, end:word, edit handled:word)
+private fn order_single_run<T>(edit vec, end, edit handled:word)
   i = 1
   order = 1
   direction:
@@ -207,22 +210,22 @@ private fn order_single_run<T>(edit vec:Vector<T>, end:word, edit handled:word)
     complete:
     guard opposite != 2 else ordered
     first = 0
-    invoke vector_reverse(vec, first, end) ?
+    invoke vector_reverse(..) ?
     ordered:
     handled = 1
     return
   handled = 0
 
-fn vector_sort_unstable<T>(edit vec:Vector<T>)
+fn vector_sort_unstable<T>(edit vec)
   first = 0
   buffer.len(end, vec)
   handled = 0
-  invoke order_single_run(vec, end, handled) ?
+  invoke order_single_run(..) ?
   guard handled == 0 else done
   width = end
   depth = 0
   while width > 1
     width >>= 1
     depth +%= 2
-  invoke order_sort_range(vec, first, end, depth) ?
+  invoke order_sort_range(..) ?
   done:

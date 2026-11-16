@@ -2,16 +2,19 @@
 # It returns that slot's value and the visitor state on either ordinary exit.
 method edit_mut_item<P,T> in state:P item:T ok = err =
 
-private fn edit_resident<P,T>(edit item:T, edit state:P)
+places state:P
+places child:mutslice<T>
+
+private fn edit_resident<P,T>(edit item:T, edit state)
   invoke edit_mut_item(state, item) ?
 
-fn slice_get_mut<P,T>(edit child:mutslice<T>, val index:word, edit state:P)
+fn slice_get_mut<P,T>(edit child, val index:word, edit state)
   edit.call(edit_resident<P,T>, child, index, state) ?
 
-fn slice_first_mut<P,T>(edit child:mutslice<T>, edit state:P)
+fn slice_first_mut<P,T>(edit child, edit state)
   invoke slice_get_mut(child, 0, state) ?
 
-fn slice_last_mut<P,T>(edit child:mutslice<T>, edit state:P)
+fn slice_last_mut<P,T>(edit child, edit state)
   slice.len(n, child)
   if n != 0
     last = n -% 1
@@ -20,7 +23,7 @@ fn slice_last_mut<P,T>(edit child:mutslice<T>, edit state:P)
   fail
 
 # Stop at the first refusal. The failing resident has already been restored.
-fn slice_iter_mut<P,T>(edit child:mutslice<T>, edit state:P)
+fn slice_iter_mut<P,T>(edit child, edit state)
   slice.len(n, child)
   i = 0
   next:
@@ -30,7 +33,7 @@ fn slice_iter_mut<P,T>(edit child:mutslice<T>, edit state:P)
   goto next
   done:
 
-fn slice_iter_mut_rev<P,T>(edit child:mutslice<T>, edit state:P)
+fn slice_iter_mut_rev<P,T>(edit child, edit state)
   slice.len(i, child)
   next:
   guard i != 0 else done

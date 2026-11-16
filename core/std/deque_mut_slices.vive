@@ -5,7 +5,9 @@ import owned_deque.vive
 resource DequeMutSlices<T> deq:Deque<T> first:word second:word
 resource DequeMutSliceVisit<T> entry:DequeEntry<T> first:word second:word
 
-fn deque_as_mut_slices<T>(take deq:Deque<T>) -> pair:DequeMutSlices<T> ! deq
+places pair:DequeMutSlices<T>
+
+fn deque_as_mut_slices<T>(take deq:Deque<T>) -> pair ! deq
   let view:ref<Deque<T>>, a b:DequeRun<T>@view, first second:word
   ref.local(view, deq)
   invoke deque_runs(view, a, b) else refused
@@ -23,12 +25,10 @@ fn deque_as_mut_slices<T>(take deq:Deque<T>) -> pair:DequeMutSlices<T> ! deq
 
 fn deque_mut_slices_lengths<T>(edit pair:ref<DequeMutSlices<T>>) -> first second:word
   let field:ref<word>
-  ref.field(field, pair, first)
-  ref.word(first, field)
-  drop(field)
-  ref.field(field, pair, second)
-  ref.word(second, field)
-  drop(field)
+  static for item in [first, second]
+    ref.field(field, pair, item)
+    ref.word(item, field)
+    drop(field)
 
 private proc deque_mut_slice_open<T> in pair:DequeMutSlices<T> val side:word val index:word held?:DequeMutSliceVisit<T> item?:T ok held item err pair
 surface frame {
@@ -65,12 +65,12 @@ surface frame {
 }
 end
 
-fn deque_mut_slices_put<T>(take held:DequeMutSliceVisit<T>, take item:T) -> pair:DequeMutSlices<T> ! held item
+fn deque_mut_slices_put<T>(take held:DequeMutSliceVisit<T>, take item:T) -> pair ! held item
   let deq:Deque<T>
   with move held as entry first second
-    invoke deque_close(entry, item, deq) ?
+    invoke deque_close(..) ?
     pack(pair, deq, first, second)
 
-fn deque_mut_slices_close<T>(take pair:DequeMutSlices<T>) -> deq:Deque<T> ! pair
+fn deque_mut_slices_close<T>(take pair) -> deq:Deque<T> ! pair
   let first second:word
   unpack(pair, deq, first, second)

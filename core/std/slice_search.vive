@@ -36,7 +36,7 @@ static for (kind, value) in [(lower, 1), (upper, 2)]
 # The position is the first equal key or its insertion index.
 fn slice_binary_search<T>(edit data:slice<T>, edit key:ref<T>) -> pos found:word
   let item:ref<T>
-  invoke slice_lower_bound(data, key, pos) else invalid
+  invoke slice_lower_bound(..) else invalid
   slice.len(size, data)
   guard pos < size else missing
   slice.get(item, data, pos) else bad_pos

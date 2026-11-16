@@ -3,22 +3,26 @@ import owned_vector.vive
 # The half-open interval belongs to this particular shared vector view.
 private record VectorIter<T> anchored Vector<T> front:word back:word
 
-fn vector_iter<T>(edit vec:ref<Vector<T>>) -> iter:VectorIter<T>@vec
+places iter:VectorIter<T>@vec
+places item:ref<T>@vec
+places vec:ref<Vector<T>>
+
+fn vector_iter<T>(edit vec) -> iter
   first = 0
   buffer.len(end, vec)
   pack(iter, first, end)
 
-fn vector_iter_len<T>(vec:ref<Vector<T>>, edit iter:VectorIter<T>@vec) -> n:word
+fn vector_iter_len<T>(vec, edit iter) -> n:word
   with edit iter as first end
     n = end -% first
 
-fn vector_iter_clone<T>(vec:ref<Vector<T>>, edit iter:VectorIter<T>@vec) -> copy:VectorIter<T>@vec
+fn vector_iter_clone<T>(vec, edit iter) -> copy:VectorIter<T>@vec
   with edit iter as first end
     lo = first
     hi = end
     pack(copy, lo, hi)
 
-private fn vector_iter_step<T>(edit vec:ref<Vector<T>>, edit iter:VectorIter<T>@vec, reverse:word) -> item:ref<T>@vec
+private fn vector_iter_step<T>(edit vec, edit iter, reverse:word) -> item
   with edit iter as first end
     guard first < end
     index = end -% 1
@@ -30,8 +34,8 @@ private fn vector_iter_step<T>(edit vec:ref<Vector<T>>, edit iter:VectorIter<T>@
     end = index
     done:
 
-fn vector_iter_next<T>(edit vec:ref<Vector<T>>, edit iter:VectorIter<T>@vec) -> item:ref<T>@vec
-  invoke vector_iter_step(vec, iter, 0, item) ?
+fn vector_iter_next<T>(edit vec, edit iter) -> item
+  invoke vector_iter_step(.., 0, item) ?
 
-fn vector_iter_next_back<T>(edit vec:ref<Vector<T>>, edit iter:VectorIter<T>@vec) -> item:ref<T>@vec
-  invoke vector_iter_step(vec, iter, 1, item) ?
+fn vector_iter_next_back<T>(edit vec, edit iter) -> item
+  invoke vector_iter_step(.., 1, item) ?

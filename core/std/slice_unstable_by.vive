@@ -1,7 +1,11 @@
 import order_policy.vive
 import slice_child_order.vive
 
-private fn child_sift<P,T>(edit child:mutslice<T>, edit policy:ref<P>, val base start stop:word)
+places child:mutslice<T>
+places policy:ref<P>
+places base end:word
+
+private fn child_sift<P,T>(edit child, edit policy, val base start stop:word)
   let order:word
   at = start
   parents = stop >> 1
@@ -13,14 +17,14 @@ private fn child_sift<P,T>(edit child:mutslice<T>, edit policy:ref<P>, val base 
   guard other < stop else compare_parent
   chosen_pos = base +% best
   other_pos = base +% other
-  invoke slice_order_code_at(child, policy, chosen_pos, other_pos, order) ?
+  invoke slice_order_code_at(.., chosen_pos, other_pos, order) ?
   if order == 0
     best = other
   drop(order)
   compare_parent:
   parent_pos = base +% at
   chosen_pos = base +% best
-  invoke slice_order_code_at(child, policy, parent_pos, chosen_pos, order) ?
+  invoke slice_order_code_at(.., parent_pos, chosen_pos, order) ?
   guard order == 0 else done
   drop(order)
   slice.swap(child, parent_pos, chosen_pos) ?
@@ -28,23 +32,23 @@ private fn child_sift<P,T>(edit child:mutslice<T>, edit policy:ref<P>, val base 
   goto next
   done:
 
-private fn child_heap<P,T>(edit child:mutslice<T>, edit policy:ref<P>, val base end:word)
+private fn child_heap<P,T>(edit child, edit policy, val base end)
   n = end -% base
   i = n >> 1
   zero = 0
   while i != 0
     i -%= 1
-    invoke child_sift(child, policy, base, i, n) ?
+    invoke child_sift(.., i, n) ?
   stop = n
   while stop > 1
     stop -%= 1
     last = base +% stop
     slice.swap(child, base, last) ?
-    invoke child_sift(child, policy, base, zero, stop) ?
+    invoke child_sift(.., zero, stop) ?
 
 # Full insertion finishes the range. The adaptive probe stops when observed
 # exchanges exceed the allowance earned by scanning the range.
-private fn child_insertion<P,T>(edit child:mutslice<T>, edit policy:ref<P>, val base end probing:word) -> complete:word
+private fn child_insertion<P,T>(edit child, edit policy, val base end probing:word) -> complete:word
   let order available:word
   i = base
   moved = 0
@@ -55,7 +59,7 @@ private fn child_insertion<P,T>(edit child:mutslice<T>, edit policy:ref<P>, val 
   insert:
   guard base < j else next
   before = j -% 1
-  invoke slice_order_code_at(child, policy, j, before, order) ?
+  invoke slice_order_code_at(.., j, before, order) ?
   if order == 0
     drop(order)
     guard probing != 0 else swap
@@ -76,9 +80,9 @@ private fn child_insertion<P,T>(edit child:mutslice<T>, edit policy:ref<P>, val 
   complete = 0
 
 # Choose among three original residents without moving any of them.
-private fn child_pivot<P,T>(edit child:mutslice<T>, edit policy:ref<P>, val first mid last:word) -> pivot:word
+private fn child_pivot<P,T>(edit child, edit policy, val first mid last:word) -> pivot:word
   let order:word
-  invoke slice_order_code_at(child, policy, first, mid, order) ?
+  invoke slice_order_code_at(.., first, mid, order) ?
   if order != 2
     smaller = first
     larger = mid
@@ -87,16 +91,16 @@ private fn child_pivot<P,T>(edit child:mutslice<T>, edit policy:ref<P>, val firs
   larger = first
   check_larger:
   drop(order)
-  invoke slice_order_code_at(child, policy, larger, last, order) ?
+  invoke slice_order_code_at(.., larger, last, order) ?
   if order != 2
     return larger
   drop(order)
-  invoke slice_order_code_at(child, policy, smaller, last, order) ?
+  invoke slice_order_code_at(.., smaller, last, order) ?
   select.eq(pivot, order, 2, smaller, last)
 
 # Keep the chosen pivot in the last slot. Neither remaining range contains
 # a member of the equal band.
-private fn child_partition_at<P,T>(edit child:mutslice<T>, edit policy:ref<P>, val base end pivot:word) -> low high:word
+private fn child_partition_at<P,T>(edit child, edit policy, val base end pivot:word) -> low high:word
   let order:word
   last = end -% 1
   slice.swap(child, pivot, last) ?
@@ -104,7 +108,7 @@ private fn child_partition_at<P,T>(edit child:mutslice<T>, edit policy:ref<P>, v
   i = base
   distinct:
   guard i < last else no_ties
-  invoke slice_order_code_at(child, policy, i, last, order) ?
+  invoke slice_order_code_at(.., i, last, order) ?
   if order != 1
     slice.swap(child, left, i) ?
     step = order == 0
@@ -118,7 +122,7 @@ private fn child_partition_at<P,T>(edit child:mutslice<T>, edit policy:ref<P>, v
   i +%= 1
   scan:
   guard i < last else finish
-  invoke slice_order_code_at(child, policy, i, last, order) ?
+  invoke slice_order_code_at(.., i, last, order) ?
   if order != 2
     slice.swap(child, equal, i) ?
     if order != 1
@@ -135,17 +139,17 @@ private fn child_partition_at<P,T>(edit child:mutslice<T>, edit policy:ref<P>, v
   low = left
   high = equal +% 1
 
-private fn child_partition<P,T>(edit child:mutslice<T>, edit policy:ref<P>, val base end:word) -> low high:word
+private fn child_partition<P,T>(edit child, edit policy, val base end) -> low high:word
   let pivot:word
   last = end -% 1
   mid = end -% base >> 1
   mid = base +% mid
-  invoke child_pivot(child, policy, base, mid, last, pivot) ?
-  invoke child_partition_at(child, policy, base, end, pivot, low, high) ?
+  invoke child_pivot(child, policy, base, ..) ?
+  invoke child_partition_at(..) ?
 
 # Recurse only on the shorter partition. After two levels per bit of the
 # original length, heapsort bounds the work on the remaining range.
-private fn child_quick<P,T>(edit child:mutslice<T>, edit policy:ref<P>, val base end limit:word)
+private fn child_quick<P,T>(edit child, edit policy, val base end limit:word)
   let left right complete:word
   lo = base
   hi = end
@@ -156,35 +160,35 @@ private fn child_quick<P,T>(edit child:mutslice<T>, edit policy:ref<P>, val base
   budget:
   if depth != 0
     depth -%= 1
-    invoke child_partition(child, policy, lo, hi, left, right) ?
+    invoke child_partition(.., lo, hi, left, right) ?
     nleft = left -% lo
     nright = hi -% right
     if nleft < nright
       if nleft > 1
-        invoke child_quick(child, policy, lo, left, depth) ?
+        invoke child_quick(.., lo, left, depth) ?
       lo = right
       goto release
     if nright > 1
-      invoke child_quick(child, policy, right, hi, depth) ?
+      invoke child_quick(.., right, hi, depth) ?
     hi = left
     release:
     drop(left)
     drop(right)
     goto next
     small:
-    invoke child_insertion(child, policy, lo, hi, 0, complete) ?
+    invoke child_insertion(.., lo, hi, 0, complete) ?
     return
-  invoke child_heap(child, policy, lo, hi) ?
+  invoke child_heap(.., lo, hi) ?
 
 # Equal neighbors leave the direction undecided. Once a pair differs,
 # only the opposite ordering can end the run.
-private fn child_direction<P,T>(edit data:slice<T>, edit policy:ref<P>, val n:word) -> direction:word
+private fn child_direction<P,T>(edit data:slice<T>, edit policy, val n:word) -> direction:word
   let order:word
   i = 1
   prefix:
   guard i < n else ordered
   prior = i -% 1
-  invoke slice_view_order_code_at(data, policy, prior, i, order) ?
+  invoke slice_view_order_code_at(.., prior, i, order) ?
   i +%= 1
   if order == 1
     drop(order)
@@ -194,14 +198,14 @@ private fn child_direction<P,T>(edit data:slice<T>, edit policy:ref<P>, val n:wo
   drop(order)
   guard i < n else ordered
   prior = i -% 1
-  invoke slice_view_order_code_at(data, policy, prior, i, order) ?
+  invoke slice_view_order_code_at(.., prior, i, order) ?
   i +%= 1
   guard order == 2 -> mixed, up
   down:
   drop(order)
   guard i < n else reversed
   prior = i -% 1
-  invoke slice_view_order_code_at(data, policy, prior, i, order) ?
+  invoke slice_view_order_code_at(.., prior, i, order) ?
   i +%= 1
   guard order == 0 -> mixed, down
   ordered:
@@ -213,7 +217,7 @@ private fn child_direction<P,T>(edit data:slice<T>, edit policy:ref<P>, val n:wo
 
 # A nearly reversed range can be repaired just as cheaply as a nearly
 # ordered one. Sample its orientation before exchanging the whole child.
-private fn child_reverse_candidate<P,T>(edit child:mutslice<T>, edit policy:ref<P>, val n:word) -> reverse:word
+private fn child_reverse_candidate<P,T>(edit child, edit policy, val n:word) -> reverse:word
   let order:word
   guard n >= 32 else keep
   last = n -% 1
@@ -222,7 +226,7 @@ private fn child_reverse_candidate<P,T>(edit child:mutslice<T>, edit policy:ref<
   at = stride
   seen = 0
   sample:
-  invoke slice_order_code_at(child, policy, prior, at, order) ?
+  invoke slice_order_code_at(.., prior, at, order) ?
   guard order != 0 else keep
   select.eq(seen, order, 2, 1, seen)
   drop(order)
@@ -238,28 +242,28 @@ private fn child_reverse_candidate<P,T>(edit child:mutslice<T>, edit policy:ref<
 
 # Sort in place with no auxiliary allocation. Comparator refusal preserves
 # every original resident and may leave the selected child partially ordered.
-fn slice_sort_unstable_by<P,T>(edit child:mutslice<T>, edit policy:ref<P>)
+fn slice_sort_unstable_by<P,T>(edit child, edit policy)
   let data:slice<T>, direction complete reverse_first:word
   slice.len(n, child)
   slice.view(data, child) ?
-  invoke child_direction(data, policy, n, direction) else failed
+  invoke child_direction(..) else failed
   drop(data)
   guard direction != 0 else done
   if direction == 1
     slice.reverse(child) ?
     return
-  invoke child_reverse_candidate(child, policy, n, reverse_first) ?
+  invoke child_reverse_candidate(.., reverse_first) ?
   if reverse_first != 0
     slice.reverse(child) ?
   zero = 0
-  invoke child_insertion(child, policy, zero, n, 1, complete) ?
+  invoke child_insertion(.., zero, n, 1, complete) ?
   guard complete != 1 else done
   width = n
   limit = 0
   while width > 1
     width >>= 1
     limit +%= 2
-  invoke child_quick(child, policy, zero, n, limit) ?
+  invoke child_quick(.., zero, n, limit) ?
   done:
   return
   failed:
@@ -268,7 +272,7 @@ fn slice_sort_unstable_by<P,T>(edit child:mutslice<T>, edit policy:ref<P>)
 
 # Gather one median from each group of five at the front of this range.
 # Every exchange stays within the original child.
-private fn child_group_medians<P,T>(edit child:mutslice<T>, edit policy:ref<P>, val base end:word) -> prefix_end:word
+private fn child_group_medians<P,T>(edit child, edit policy, val base end) -> prefix_end:word
   let complete:word
   pos = base
   prefix = base
@@ -277,7 +281,7 @@ private fn child_group_medians<P,T>(edit child:mutslice<T>, edit policy:ref<P>, 
   width = end -% pos
   select.lt(width, width, 5, width, 5)
   stop = pos +% width
-  invoke child_insertion(child, policy, pos, stop, 0, complete) ?
+  invoke child_insertion(.., pos, stop, 0, complete) ?
   drop(complete)
   middle = pos +% (width >> 1)
   slice.swap(child, prefix, middle) ?
@@ -289,7 +293,7 @@ private fn child_group_medians<P,T>(edit child:mutslice<T>, edit policy:ref<P>, 
 
 # Charge each cheap partition against a linear budget. After exhausting it,
 # select the median of the group medians, including during recursive pivot selection.
-private fn child_select_range<P,T>(edit child:mutslice<T>, edit policy:ref<P>, val base end rank credit:word)
+private fn child_select_range<P,T>(edit child, edit policy, val base end rank credit:word)
   let left right prefix complete:word
   lo = base
   hi = end
@@ -301,13 +305,13 @@ private fn child_select_range<P,T>(edit child:mutslice<T>, edit policy:ref<P>, v
   choose:
   if width <= budget
     budget -%= width
-    invoke child_partition(child, policy, lo, hi, left, right) ?
+    invoke child_partition(.., lo, hi, left, right) ?
     goto narrow
   budget = 0
-  invoke child_group_medians(child, policy, lo, hi, prefix) ?
+  invoke child_group_medians(.., lo, hi, prefix) ?
   middle = (prefix -% lo >> 1) +% lo
-  invoke child_select_range(child, policy, lo, prefix, middle, zero) ?
-  invoke child_partition_at(child, policy, lo, hi, middle, left, right) ?
+  invoke child_select_range(.., lo, prefix, middle, zero) ?
+  invoke child_partition_at(.., lo, hi, middle, left, right) ?
   drop(prefix)
   narrow:
   if rank >= left
@@ -321,11 +325,11 @@ private fn child_select_range<P,T>(edit child:mutslice<T>, edit policy:ref<P>, v
   drop(right)
   goto next
   small:
-  invoke child_insertion(child, policy, lo, hi, 0, complete) ?
+  invoke child_insertion(.., lo, hi, 0, complete) ?
   done:
 
 # Selecting an endpoint needs one read-only scan and at most one swap.
-private fn child_extreme<P,T>(edit data:slice<T>, edit policy:ref<P>, val n wanted:word) -> position:word
+private fn child_extreme<P,T>(edit data:slice<T>, edit policy, val n wanted:word) -> position:word
   let candidate current:ref<T>, compared:Ordering, tag:word
   best = 0
   i = 1
@@ -351,7 +355,7 @@ private fn child_extreme<P,T>(edit data:slice<T>, edit policy:ref<P>, val n want
 
 # Place the original rank-th element under the supplied comparison, with
 # smaller or equal elements before it and larger or equal elements after it.
-fn slice_select_nth_unstable_by<P,T>(edit child:mutslice<T>, edit policy:ref<P>, val rank:word)
+fn slice_select_nth_unstable_by<P,T>(edit child, edit policy, val rank:word)
   let candidate:word, view:slice<T>
   slice.len(n, child)
   guard rank < n else refused
@@ -364,7 +368,7 @@ fn slice_select_nth_unstable_by<P,T>(edit child:mutslice<T>, edit policy:ref<P>,
   wanted = 2
   extreme:
   slice.view(view, child) ?
-  invoke child_extreme(view, policy, n, wanted, candidate) else failed
+  invoke child_extreme(view, .., candidate) else failed
   drop(view)
   if rank != candidate
     slice.swap(child, rank, candidate) ?
@@ -373,7 +377,7 @@ fn slice_select_nth_unstable_by<P,T>(edit child:mutslice<T>, edit policy:ref<P>,
     zero = 0
     budget = n +% n
     select.lt(budget, budget, n, 18446744073709551615, budget)
-    invoke child_select_range(child, policy, zero, n, rank, budget) ?
+    invoke child_select_range(.., zero, n, rank, budget) ?
   return
   failed:
   drop(view)

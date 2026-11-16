@@ -3,12 +3,10 @@
 fn word_copy_within(edit data:owner, src dst count:word)
   let value:word
   n = data.len
-  guard src <= n
-  room = n -% src
-  guard count <= room
-  guard dst <= n
-  room = n -% dst
-  guard count <= room
+  static for field in [src, dst]
+    guard field <= n
+    room = n -% field
+    guard count <= room
   guard src != dst else done
   if src < dst
     i = count

@@ -2,19 +2,21 @@
 # above U+10FFFF. Both string iteration and string mutation use this type.
 private record Utf8Scalar value:word
 
-fn utf8_scalar_from_word(val value:word) -> scalar:Utf8Scalar
+places scalar:Utf8Scalar
+
+fn utf8_scalar_from_word(val value:word) -> scalar
   guard value <= 1114111
   if value >= 55296
     guard 57343 < value
   code = value
   pack(scalar, code)
 
-fn utf8_scalar_value(edit scalar:Utf8Scalar) -> value:word
+fn utf8_scalar_value(edit scalar) -> value:word
   with edit scalar as code
     value = code
 
 # The first byte occupies the high end of wire, as in a byte-vector window.
-fn utf8_scalar_encode(edit scalar:Utf8Scalar) -> wire width:word
+fn utf8_scalar_encode(edit scalar) -> wire width:word
   let code:word
   code = utf8_scalar_value(edit scalar)?
   if code < 128
@@ -49,7 +51,7 @@ fn utf8_scalar_encode(edit scalar:Utf8Scalar) -> wire width:word
 
 # Unicode White_Space in Rust 1.88 includes vertical tab, NEL and the
 # nonbreaking spaces. The narrower ASCII predicate has a different set.
-fn utf8_scalar_is_whitespace(edit scalar:Utf8Scalar) -> yes:word
+fn utf8_scalar_is_whitespace(edit scalar) -> yes:word
   let code:word
   code = utf8_scalar_value(edit scalar)?
   if code < 128

@@ -59,13 +59,13 @@ fn vector_dedup<T>(edit vec:Vector<T>)
   drop(prior)
   compact.keep(cur, first) else held_first
   finish:
-  invoke compact_finish(cur, vec) either
+  invoke compact_finish(..) either
   return
   held_both:
   drop(item)
   held_first:
   drop(first)
-  invoke compact_finish(cur, vec) -> refused, refused
+  invoke compact_finish(..) -> refused, refused
   refused:
   fail
   unique:

@@ -14,7 +14,11 @@ fn word_ascii_space_lanes(val value:word) -> mask:word
   tab |= ff
   mask = tab | space
 
-private fn scan_edge(edit words:slice<word>, edit view:WordByteWindow@words, val first count wanted reverse:word) -> at:word
+places view:WordByteWindow@words
+places words:slice<word>
+places at reverse wanted:word
+
+private fn scan_edge(edit words, edit view, val first count wanted reverse:word) -> at
   let value:word
   i = 0
   next:
@@ -47,7 +51,7 @@ private fn group_has_byte(edit group:slice<word>, val count repeated:word) -> an
   done:
   select.eq(any, bits, 0, 0, 1)
 
-private fn group_find_byte(edit group:slice<word>, val repeated reverse:word) -> at:word
+private fn group_find_byte(edit group:slice<word>, val repeated reverse:word) -> at
   let cell:ref<word>, value mask lane:word
   slice.len(n, group)
   i = 0
@@ -68,7 +72,7 @@ private fn group_find_byte(edit group:slice<word>, val repeated reverse:word) ->
   at = slot <<% 3
   at +%= lane
 
-private fn find_words(edit words:slice<word>, val wanted reverse:word) -> at:word
+private fn find_words(edit words, val wanted reverse) -> at
   let group:slice<word>, any index:word
   repeated = wanted *% 0x0101010101010101
   slice.len(size, words)
@@ -79,7 +83,7 @@ private fn find_words(edit words:slice<word>, val wanted reverse:word) -> at:wor
     start = remaining -% 32
     select.eq(start, reverse, 0, used, start)
     slice.open(group, words, start, 32) ?
-    invoke group_has_byte(group, 32, repeated, any) else held
+    invoke group_has_byte(group, 32, ..) else held
     guard any != 1 else locate
     drop(any)
     drop(group)
@@ -88,7 +92,7 @@ private fn find_words(edit words:slice<word>, val wanted reverse:word) -> at:wor
   select.eq(start, reverse, 0, used, 0)
   slice.open(group, words, start, remaining) ?
   locate:
-  invoke group_find_byte(group, repeated, reverse, index) else held
+  invoke group_find_byte(.., index) else held
   at = start <<% 3
   at +%= index
   drop(group)
@@ -99,18 +103,18 @@ private fn find_words(edit words:slice<word>, val wanted reverse:word) -> at:wor
 
 # Return the byte index relative to the checked window. Forward and reverse
 # search both return ordinary refusal if the byte is absent.
-fn word_byte_window_find(edit words:slice<word>, edit view:WordByteWindow@words, val wanted reverse:word) -> at:word
+fn word_byte_window_find(edit words, edit view, val wanted reverse) -> at
   let head tail hit:word, middle:slice<word>
   guard wanted < 256 else absent
-  invoke word_byte_window_words(words, view, head, middle, tail) ?
+  invoke word_byte_window_words(..) ?
   slice.len(n, middle)
   back = n <<% 3
   back = head +% back
   select.eq(first, reverse, 0, 0, back)
   select.eq(count, reverse, 0, head, tail)
-  invoke scan_edge(words, view, first, count, wanted, reverse, hit) -> edge_hit, scan_words
+  invoke scan_edge(.., hit) -> edge_hit, scan_words
   scan_words:
-  invoke find_words(middle, wanted, reverse, hit) -> center_hit, last_edge
+  invoke find_words(middle, .., hit) -> center_hit, last_edge
   center_hit:
   at = head +% hit
   drop(middle)
@@ -118,7 +122,7 @@ fn word_byte_window_find(edit words:slice<word>, edit view:WordByteWindow@words,
   last_edge:
   select.eq(first, reverse, 0, back, 0)
   select.eq(count, reverse, 0, tail, head)
-  invoke scan_edge(words, view, first, count, wanted, reverse, hit) -> edge_hit, held
+  invoke scan_edge(.., hit) -> edge_hit, held
   edge_hit:
   at = hit
   drop(middle)
@@ -130,7 +134,7 @@ fn word_byte_window_find(edit words:slice<word>, edit view:WordByteWindow@words,
 
 # Match neighboring bytes with two overlapping reads. Their lane masks
 # describe the same candidate starts. The final mask discards padded lanes.
-fn word_byte_window_find_pair(edit words:slice<word>, edit view:WordByteWindow@words, val first second reverse:word) -> at:word
+fn word_byte_window_find_pair(edit words, edit view, val first second reverse:word) -> at
   let size x y b lane found value:word
   guard first < 256
   guard second < 256

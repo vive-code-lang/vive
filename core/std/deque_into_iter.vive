@@ -4,24 +4,26 @@ import owned_deque.vive
 # holds the head, count, capacity and occupied slots across every step.
 private record DequeIntoIter<T> rest:Deque<T>
 
-fn deque_into_iter<T>(take deq:Deque<T>) -> iter:DequeIntoIter<T> ! deq
+places iter:DequeIntoIter<T>
+
+fn deque_into_iter<T>(take deq:Deque<T>) -> iter ! deq
   pack(iter, deq)
 
-fn deque_into_next<T>(edit iter:DequeIntoIter<T>) -> item:T
+fn deque_into_next<T>(edit iter) -> item:T
   with edit iter as deq
-    invoke deque_pop_front(deq, item) ?
+    invoke deque_pop_front(..) ?
 
-fn deque_into_next_back<T>(edit iter:DequeIntoIter<T>) -> item:T
+fn deque_into_next_back<T>(edit iter) -> item:T
   with edit iter as deq
-    invoke deque_pop_back(deq, item) ?
+    invoke deque_pop_back(..) ?
 
-fn deque_into_len<T>(edit iter:DequeIntoIter<T>) -> n:word
+fn deque_into_len<T>(edit iter) -> n:word
   with edit iter as deq
     invoke deque_len(deq, n) ?
 
-fn deque_into_remaining<T>(take iter:DequeIntoIter<T>) -> deq:Deque<T> ! deq
+fn deque_into_remaining<T>(take iter) -> deq:Deque<T> ! deq
   unpack(iter, deq)
 
-fn deque_into_release_empty<T>(take iter:DequeIntoIter<T>) ! iter
+fn deque_into_release_empty<T>(take iter) ! iter
   with move iter as deq
     invoke deque_release_empty(deq) ?

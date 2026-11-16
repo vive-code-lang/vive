@@ -4,8 +4,13 @@ import compaction.vive
 resource SliceFill<T> cursor:compact<T> left:word
 resource SliceFillVisit<T> cursor:compact<T> left:word
 
+places scan:SliceFill<T>
+places edit:SliceFillClone<T>
+places item:T
+places vec:Vector<T>
+
 # There is no open hole between visits. Closing keeps the untouched suffix.
-fn slice_fill_with<T>(take vec:Vector<T>, edit first:word, stop:word) -> scan:SliceFill<T> ! vec
+fn slice_fill_with<T>(take vec, edit first:word, stop:word) -> scan ! vec
   let cursor:compact<T>
   buffer.len(size, vec)
   guard first <= stop
@@ -21,28 +26,28 @@ fn slice_fill_remaining<T>(edit scan:ref<SliceFill<T>>) -> left:word
   drop(field)
 
 # Only a visit can own both the vacancy and the original destination value.
-fn slice_fill_visit<T>(take scan:SliceFill<T>) -> visit:SliceFillVisit<T>, item:T ! scan
+fn slice_fill_visit<T>(take scan) -> visit:SliceFillVisit<T>, item ! scan
   with move scan as cursor left
     guard left != 0
     compact.next(cursor, item) ?
     left -%= 1
     pack(visit, cursor, left)
 
-fn slice_fill_put<T>(take visit:SliceFillVisit<T>, take item:T) -> scan:SliceFill<T> ! visit item
+fn slice_fill_put<T>(take visit:SliceFillVisit<T>, take item) -> scan ! visit item
   with move visit as cursor left
     compact.keep(cursor, item) ?
     pack(scan, cursor, left)
 
 # The producer supplies the replacement before the old element leaves its slot.
-fn slice_fill_replace<T>(edit scan:SliceFill<T>, edit item:T)
+fn slice_fill_replace<T>(edit scan, edit item)
   let visit:SliceFillVisit<T>, old:T
-  invoke slice_fill_visit(scan, visit, old) ?
+  invoke slice_fill_visit(.., old) ?
   put:
-  invoke slice_fill_put(visit, item, scan) -> replaced, put
+  invoke slice_fill_put(..) -> replaced, put
   replaced:
   move(old, item)
 
-fn slice_fill_finish<T>(take scan:SliceFill<T>) -> vec:Vector<T> ! vec
+fn slice_fill_finish<T>(take scan) -> vec ! vec
   let cursor:compact<T>, left:word
   unpack(scan, cursor, left)
   invoke compact_finish(cursor, vec) either
@@ -51,16 +56,16 @@ resource SliceFillClone<T> scan:SliceFill<T> seed:T
 resource SliceFillCloneVisit<T> visit:SliceFillVisit<T> seed:T
 
 # The seed stays inside the clone cursor until the final assignment or cancellation.
-fn slice_fill<T>(take vec:Vector<T>, edit first stop:word, take seed:T) -> edit:SliceFillClone<T> ! vec, seed
+fn slice_fill<T>(take vec, edit first stop:word, take seed:T) -> edit ! vec, seed
   let scan:SliceFill<T>
-  invoke slice_fill_with(vec, first, stop, scan) else refused
+  invoke slice_fill_with(..) else refused
   pack(edit, scan, seed)
   return
   refused:
   fail
 
 # Each nonfinal destination goes through the caller's clone_from operation.
-fn slice_fill_clone_next<T>(take edit:SliceFillClone<T>) -> visit:SliceFillCloneVisit<T>, old:T ! edit
+fn slice_fill_clone_next<T>(take edit) -> visit:SliceFillCloneVisit<T>, old:T ! edit
   let scan:SliceFill<T>, seed:T, anchor:ref<SliceFill<T>>, left:word, current:SliceFillVisit<T>
   unpack(edit, scan, seed)
   ref.local(anchor, scan)
@@ -80,7 +85,7 @@ fn slice_fill_clone_next<T>(take edit:SliceFillClone<T>) -> visit:SliceFillClone
 fn slice_fill_seed<T>(edit visit:ref<SliceFillCloneVisit<T>>) -> seed:ref<T>@visit
   ref.field(seed, visit, seed)
 
-fn slice_fill_clone_put<T>(take visit:SliceFillCloneVisit<T>, take old:T) -> edit:SliceFillClone<T> ! visit, old
+fn slice_fill_clone_put<T>(take visit:SliceFillCloneVisit<T>, take old:T) -> edit ! visit, old
   let current:SliceFillVisit<T>, scan:SliceFill<T>, seed:T
   unpack(visit, current, seed)
   invoke slice_fill_put(current, old, scan) else restore
@@ -90,15 +95,15 @@ fn slice_fill_clone_put<T>(take visit:SliceFillCloneVisit<T>, take old:T) -> edi
   pack(visit, current, seed)
   fail
 
-fn slice_fill_cancel<T>(take edit:SliceFillClone<T>) -> vec:Vector<T>, seed:T ! vec, seed
+fn slice_fill_cancel<T>(take edit) -> vec, seed:T ! vec, seed
   let scan:SliceFill<T>
   unpack(edit, scan, seed)
-  invoke slice_fill_finish(scan, vec) -> done, done
+  invoke slice_fill_finish(..) -> done, done
   done:
 
 # Move the original seed into the last destination. On an empty range the
 # caller receives the unused seed; on a nonempty range it receives the old last value.
-fn slice_fill_last<T>(take edit:SliceFillClone<T>) -> vec:Vector<T>, retired:T ! edit
+fn slice_fill_last<T>(take edit) -> vec, retired:T ! edit
   let scan:SliceFill<T>, anchor:ref<SliceFill<T>>, left:word
   unpack(edit, scan, retired)
   ref.local(anchor, scan)
@@ -107,7 +112,7 @@ fn slice_fill_last<T>(take edit:SliceFillClone<T>) -> vec:Vector<T>, retired:T !
   guard left <= 1 else restore
   if left != 0
     invoke slice_fill_replace(scan, retired) else restore
-  invoke slice_fill_finish(scan, vec) -> done, done
+  invoke slice_fill_finish(..) -> done, done
   done:
   return
   no_count:

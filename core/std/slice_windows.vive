@@ -3,7 +3,11 @@ import slice.vive
 # Front and end bound the unread window starts in this exact source descriptor.
 private record SliceWindows<T> anchored slice<T> front:word end:word width:word
 
-fn slice_windows<T>(edit data:slice<T>, width:word) -> iter:SliceWindows<T>@data
+places iter:SliceWindows<T>@data
+places data:slice<T>
+places view:slice<T>@data
+
+fn slice_windows<T>(edit data, width:word) -> iter
   guard 0 < width
   slice.len(n, data)
   first = 0
@@ -16,11 +20,11 @@ fn slice_windows<T>(edit data:slice<T>, width:word) -> iter:SliceWindows<T>@data
   size = width
   pack(iter, first, end, size)
 
-fn slice_windows_len<T>(data:slice<T>, edit iter:SliceWindows<T>@data) -> n:word
+fn slice_windows_len<T>(data, edit iter) -> n:word
   with edit iter as front end width
     n = end -% front
 
-private fn slice_windows_step<T>(edit data:slice<T>, edit iter:SliceWindows<T>@data, reverse:word) -> view:slice<T>@data
+private fn slice_windows_step<T>(edit data, edit iter, reverse:word) -> view
   with edit iter as front end width
     guard front < end
     index = end -% 1
@@ -32,8 +36,8 @@ private fn slice_windows_step<T>(edit data:slice<T>, edit iter:SliceWindows<T>@d
     end = index
     done:
 
-fn slice_windows_next<T>(edit data:slice<T>, edit iter:SliceWindows<T>@data) -> view:slice<T>@data
-  invoke slice_windows_step(data, iter, 0, view) ?
+fn slice_windows_next<T>(edit data, edit iter) -> view
+  invoke slice_windows_step(.., 0, view) ?
 
-fn slice_windows_next_back<T>(edit data:slice<T>, edit iter:SliceWindows<T>@data) -> view:slice<T>@data
-  invoke slice_windows_step(data, iter, 1, view) ?
+fn slice_windows_next_back<T>(edit data, edit iter) -> view
+  invoke slice_windows_step(.., 1, view) ?

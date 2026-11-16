@@ -1,5 +1,7 @@
 import owned_vector.vive
 
+places vec:Vector<T>
+
 # Both callers reserve the entire destination before moving any owner. Each
 # unread item therefore fits without allocating, and exhaustion closes the source.
 private fn move_reserved<T>(take cursor:compact<T>, edit dst:Vector<T>) -> src:Vector<T> ! src
@@ -21,7 +23,7 @@ fn vector_append<T>(edit vec donor:Vector<T>)
   invoke move_reserved(cursor, vec, donor) -> done, done
   done:
 
-fn vector_split_off<T>(edit vec:Vector<T>, edit at:word) -> suffix:Vector<T>
+fn vector_split_off<T>(edit vec, edit at:word) -> suffix:Vector<T>
   let cursor:compact<T>
   buffer.len(len, vec)
   guard at <= len else refused
@@ -36,9 +38,9 @@ fn vector_split_off<T>(edit vec:Vector<T>, edit at:word) -> suffix:Vector<T>
   fail
 
 # A refused contraction preserves the original backing and every live owner.
-fn vector_shrink_to<T>(edit vec:Vector<T>, edit minimum:word)
+fn vector_shrink_to<T>(edit vec, edit minimum:word)
   buffer.shrink_to(vec, minimum) ?
 
-fn vector_shrink_to_fit<T>(edit vec:Vector<T>)
+fn vector_shrink_to_fit<T>(edit vec)
   zero = 0
   invoke vector_shrink_to(vec, zero) ?
