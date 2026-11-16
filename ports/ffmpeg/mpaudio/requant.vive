@@ -11,8 +11,7 @@ fn mp3_fixed_u32(buf:bytes, at big:word) -> out:word
 fn mp3_large_value(shifts mantissas:bytes, mag exponent big:word) -> out:word
   let mant:word
   i = mag <<% 2
-  frac = exponent & 3
-  i +%= frac
+  i +%= exponent & 3
   shift = shifts[i]
   sext(shift, shift, 8)
   sar(gain, exponent, 2, 64)
@@ -48,8 +47,7 @@ fn mp3_requant_fixed(quant exponents small shifts mantissas:bytes, edit work out
   pairEnd = pairs <<% 1
   i = 0
   sample:
-  at = i <<% 1
-  raw = quant.u16le[at]
+  raw = quant.u16le[i <<% 1]
   if raw == 0
     val = 0
     goto store

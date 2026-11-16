@@ -230,8 +230,7 @@ private fn synth_dot(history:bytes, pos window big:word) -> value:word
   invoke synth_window(coeff) ?
   static for field in [coeff, x]
     sar(field, field, 0, 32)
-  product = x *% coeff
-  total +%= product
+  total +%= x *% coeff
   drop(x)
   w +%= 64
   at +%= 256
@@ -243,8 +242,7 @@ private fn synth_dot(history:bytes, pos window big:word) -> value:word
 # residual to the next sample in the synthesis filter's publication order.
 private fn synth_sample(out:mutbytes, j stride big total:word) -> residual:word
   sar(v, total, 24, 64)
-  biased = v +% 0x8000 & 0xffffffff
-  if biased > 0xffff
+  if (v +% 0x8000 & 0xffffffff) > 0xffff
     sar(v, v, 31, 32)
     v ^= 0x7fff
   v &= 0xffff
@@ -271,8 +269,7 @@ fn mp3_synth_fixed(band:bytes, edit history tmp pcm:mutbytes, offset dither stri
   n = history.len
   guard 4096 <= n
   n = pcm.len
-  need = stride *% 62 +% 2
-  guard need <= n
+  guard (stride *% 62 +% 2) <= n
   src = offset <<% 2
   invoke mp3_dct32_fixed(band, history[src,128], .., count) ?
   dst = src +% 2048

@@ -105,11 +105,9 @@ private fn mp3_sf_bits(edit counts widths copy:word) -> bits:word
   sum = 0
   step = 4
   next:
-  test = copy & 8
-  if test == 0
+  if (copy & 8) == 0
     n = counts & 255
-    width = widths & 15
-    n *%= width
+    n *%= widths & 15
     sum +%= n
   counts >>= 8
   widths >>= 4
@@ -180,8 +178,7 @@ fn mp3_scalefactors(src prev:bytes, dst:mutbytes, edit pos:word, part lsf:word, 
   group:
   remaining = counts & 255
   guard remaining != 0 else advance
-  mask = copy & 8
-  guard mask == 0 else repeat_previous
+  guard (copy & 8) == 0 else repeat_previous
   width = widths & 15
   guard width != 0 else zero
   read:

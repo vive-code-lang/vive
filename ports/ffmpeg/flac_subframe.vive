@@ -124,8 +124,7 @@ private fn flac_residual(src, edit pos, count order, edit samples)
   width = 4
   po = bits_read(src, edit pos, width)?
   parts = 1 <<% po
-  uneven = count & parts -% 1
-  guard uneven == 0
+  guard (count & parts -% 1) == 0
   part_size = count >>% po
   # FFmpeg also writes an empty first partition when its size equals the
   # predictor order. Its parameter (and literal width if escaped) is present.
@@ -197,8 +196,7 @@ private fn flac_fixed(edit samples, count order bias span_size:word)
     guard order != 0 else store
     value = last +% value
     store:
-    shifted = value +% bias
-    guard shifted < span_size
+    guard (value +% bias) < span_size
     samples[i] = value
     last = value
     drop(value)
@@ -221,8 +219,7 @@ private fn flac_lpc_order1: lpc_signature
     residual = samples[i]?
     sum +%= residual
     drop(residual)
-    shifted = sum +% bias
-    guard shifted < span_size
+    guard (sum +% bias) < span_size
     samples[i] = sum
     w0 = sum
     i +%= 1
@@ -281,8 +278,7 @@ private fn flac_lpc_short: lpc_signature
     residual = samples[i]?
     sum +%= residual
     drop(residual)
-    shifted = sum +% bias
-    guard shifted < span_size
+    guard (sum +% bias) < span_size
     samples[i] = sum
     w7 = w6
     w6 = w5
@@ -310,8 +306,7 @@ private fn flac_lpc_predict: lpc_signature
   prev -%= 1
   coeff = coeffs[j]?
   past = samples[prev]?
-  product = coeff *% past
-  sum +%= product
+  sum +%= coeff *% past
   drop(coeff)
   drop(past)
   j +%= 1
@@ -321,8 +316,7 @@ private fn flac_lpc_predict: lpc_signature
   residual = samples[i]?
   sum +%= residual
   drop(residual)
-  shifted = sum +% bias
-  guard shifted < span_size
+  guard (sum +% bias) < span_size
   samples[i] = sum
   i +%= 1
   goto sample
@@ -371,9 +365,8 @@ fn flac_subframe(edit src, edit pos, count bps:word, edit samples)
   head = bits_read(src, edit p, field)?
   guard head < 128
   kind = head >> 1
-  flag = head & 1
   wasted = 0
-  if flag != 0
+  if (head & 1) != 0
     guard 2 <= bps
     bits = bps -% 2
     zeroes = bits_unary_bounded(src, edit p, bits)?

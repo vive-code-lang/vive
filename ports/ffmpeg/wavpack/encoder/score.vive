@@ -7,8 +7,7 @@ import ../../../../core/std/byte_io.vive
 private fn score_sample(plane:bytes, at big limit:word, edit sum:word) -> prune:word
   let sample cost:word
   invoke read_u32_order(plane, at, big, sample) ?
-  sign = sample >> 31
-  if sign != 0
+  if (sample >> 31) != 0
     value = 0 -% sample & 0xffffffff
     goto score
   value = sample

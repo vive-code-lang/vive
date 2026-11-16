@@ -28,8 +28,7 @@ private fn imdct_put(dst, at big value:word)
   dst.u32be[at] = bits
 
 private fn imdct_save(dst, value:word)
-  bits = value & 0xffffffff
-  dst.u32le[0] = bits
+  dst.u32le[0] = (value & 0xffffffff)
 
 private fn imdct_product(edit x:word, coeff shift:word)
   sar(x, x, 0, 32)

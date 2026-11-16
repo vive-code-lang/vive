@@ -28,8 +28,7 @@ fn mp3_requant_float(quant exponents small shifts mantissas:bytes, edit work out
   pairEnd = pairs <<% 1
   i = 0
   sample:
-  at = i <<% 1
-  raw = quant.u16le[at]
+  raw = quant.u16le[i <<% 1]
   if raw == 0
     val = 0
     goto store
@@ -60,8 +59,7 @@ fn mp3_requant_float(quant exponents small shifts mantissas:bytes, edit work out
     drop(integer)
     val = 0
     goto store
-  negative = integer & 0x80000000
-  if negative != 0
+  if (integer & 0x80000000) != 0
     integer = 0x100000000 -% integer
     polarity ^= 0x80000000
   val = mp3_f32(integer)?

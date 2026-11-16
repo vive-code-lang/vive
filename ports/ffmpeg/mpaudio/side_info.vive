@@ -121,8 +121,7 @@ fn mp3_side_info(src:bytes, edit dst) -> mainOffset backstep:word
   n = src.len
   guard stop <= n
   n = dst.len
-  room = rows *% 32
-  guard room <= n
+  guard (rows *% 32) <= n
   pos = start <<% 3
   invoke bits_read(src, pos, width, back) ?
   pos +%= skip
@@ -142,8 +141,7 @@ fn mp3_side_info(src:bytes, edit dst) -> mainOffset backstep:word
   if row >= channels
     mask = reuse
     guard channels == 2 else mask_low
-    second = row & 1
-    guard second == 0 else mask_low
+    guard (row & 1) == 0 else mask_low
     mask >>= 4
     mask_low:
     mask &= 15

@@ -47,9 +47,7 @@ fn mp3_stream_tag(src:bytes, seekable remaining:word, info:mutbytes) -> skip:wor
   guard remaining > 4 else toc
   seenSize = remaining -% 4
   guard seenSize > declared else toc
-  delta = seenSize -% declared
-  threshold = declared >> 4
-  guard delta > threshold else toc
+  guard (seenSize -% declared) > (declared >> 4) else toc
   forget:
   frames = 0
   toc:
@@ -117,8 +115,7 @@ fn mp3_stream_tag(src:bytes, seekable remaining:word, info:mutbytes) -> skip:wor
 # more than a complete 576-sample MPEG-2 frame at the start. The last tag
 # frame count only trims packets that overlap the declared stream's end.
 fn mp3_present(sample count leading firstDiscard lastDiscard:word) -> offset keep:word
-  room = 0xffffffffffffffff -% sample
-  guard count <= room
+  guard count <= (0xffffffffffffffff -% sample)
   end = sample +% count
   select.lt(start, sample, leading, leading, sample)
   select.lt(start, end, start, end, start)
@@ -159,8 +156,7 @@ fn mp3_parser_clock(packet:bytes, samples rate prior waiting duration tick:word)
   clock = mp3_clock(samples, rate)?
   frame = clock
   advance:
-  room = 0xffffffffffffffff -% tick
-  guard frame <= room
+  guard frame <= (0xffffffffffffffff -% tick)
   shape = header
   nextWait = wait
   active = frame

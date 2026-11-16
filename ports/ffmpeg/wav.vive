@@ -62,8 +62,7 @@ private fn wav_ima_block(src:bytes, base extra channels bits block:word)
   invoke read_le16(src, at, samples) ?
   tail = block -% group
   tail +%= tail
-  shift = channels -% 1
-  tail >>%= shift
+  tail >>%= channels -% 1
   tail +%= 1
   guard samples == tail
 
@@ -173,8 +172,7 @@ fn wav_demux(src:bytes, edit info:mutbytes) -> written:word
     invoke read_le32(src, pos, kind) ?
     at = pos +% 4
     invoke read_le32(src, at, size) ?
-    pad = size & 1
-    next = payload +% size +% pad
+    next = payload +% size +% (size & 1)
     guard next <= end_pos
     if kind == 0x20746d66
       guard fmt_pos == 0

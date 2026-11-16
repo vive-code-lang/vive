@@ -97,8 +97,7 @@ private fn flac_mask_number: mask_signature
   bits = value
   count = 0
   speaker:
-  next = bits -% 1
-  bits &= next
+  bits &= bits -% 1
   count +%= 1
   guard bits == 0 else speaker
   guard count == channels
@@ -108,8 +107,7 @@ private fn flac_comment_layout(src, edit pos:word, stop channels, edit mask)
   let item count candidate:word
   item = flac_string(src, edit pos, stop)?
   drop(item)
-  room = stop -% pos
-  guard 4 <= room
+  guard 4 <= (stop -% pos)
   count = read_le32(src, pos)?
   pos +%= 4
   next:
@@ -140,17 +138,14 @@ fn flac_channel_mask(src, channels) -> out:word
   header = src[4]
   pos = 42
   next:
-  last = header & 128
-  if last == 0
+  if (header & 128) == 0
     header = src[pos]
     pos +%= 1
     bytes.read(len, src, pos, u24be) ?
     pos +%= 3
-    room = n -% pos
-    guard len <= room
+    guard len <= (n -% pos)
     endPos = pos +% len
-    kind = header & 127
-    guard kind == 4 else skip
+    guard (header & 127) == 4 else skip
     invoke flac_comment_layout(.., endPos, channels, mask) -> skip, skip
     skip:
     pos = endPos

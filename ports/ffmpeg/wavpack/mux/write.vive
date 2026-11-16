@@ -35,12 +35,10 @@ fn wv_mux_trailer(context seekable samples:word, prefix:mutbytes)
   let pos:word
   guard seekable != 0 else finish
   guard samples != 0 else finish
-  signed = samples >> 63
-  guard signed != 1 else patch
+  guard (samples >> 63) != 1 else patch
   guard samples < 0xffffffff else finish
   patch:
-  encoded = samples & 0xffffffff
-  prefix.u32le[0] = encoded
+  prefix.u32le[0] = (samples & 0xffffffff)
   invoke tell(context, pos) ?
   invoke seek(context, 12) ?
   a = prefix.u8[0]

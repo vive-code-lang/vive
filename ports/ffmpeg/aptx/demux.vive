@@ -29,8 +29,7 @@ private fn finish(take item:PacketRead, edit block:word, corrupt:word) -> result
   if status < 0x8000000000000000
     divmod(full, remainder, status, block) ?
     if remainder == 0
-      mask = corrupt ^ 0xffffffffffffffff
-      flags &= mask
+      flags &= corrupt ^ 0xffffffffffffffff
       invoke set_flags(packet, flags) ?
     return 0
   result = status

@@ -30,15 +30,13 @@ fn ima_wav_pcm_bytes(size block channels:word) -> out
   guard header <= block
   mask = header -% 1
   static for field in [block, size]
-    invalid = field & mask
-    guard invalid == 0
+    guard (field & mask) == 0
   divmod(blocks, rest, size, block) ?
   if rest != 0
     blocks +%= 1
   packed = size -% blocks *% header
   first = blocks *% frame
-  room = 0xffffffffffffffff -% first >> 2
-  guard packed <= room
+  guard packed <= (0xffffffffffffffff -% first >> 2)
   packed <<%= 2
   return packed +% first
 
@@ -57,8 +55,7 @@ private fn ima_nibble(edit predictor index:word, code:word)
   flag = code >> 2 & 1
   part = step *% flag
   delta +%= part
-  sign = code & 8
-  if sign == 0
+  if (code & 8) == 0
     predictor +%= delta
     guard predictor > 65535 else adjust
     predictor = 65535
@@ -121,8 +118,7 @@ private fn ima_block_layout(src, channels) -> size data:word
   n = src.len
   guard header <= n
   packed = n -% header
-  unused = packed & header -% 1
-  guard unused == 0
+  guard (packed & header -% 1) == 0
   at = 2
   headers:
   bytes.load(index, src, at) ?
@@ -161,8 +157,7 @@ fn decode_ima_wav_plane(src, edit dst, channels channel:word) -> out
   let n packed required:word
   guard channel < channels
   invoke ima_block_layout(.., n, packed) ?
-  shift = channels -% 1
-  own = packed >>% shift
+  own = packed >>% (channels -% 1)
   capacity = dst.len
   first = 2
   invoke ima_required(capacity, first, own, required) ?

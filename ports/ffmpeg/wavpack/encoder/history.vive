@@ -41,8 +41,7 @@ fn wv_history_record(edit dst passes:mutbytes, count stride flags big:word) -> u
     invoke read_u32_order(passes, 4, ..) ?
     term = value
     drop(value)
-    sign = term >> 31
-    if sign != 0
+    if (term >> 31) != 0
       shape = 1
       payload = 4
       goto space

@@ -138,14 +138,12 @@ fn wv_scan_float(edit left right:mutbytes, samples flags big:word) -> header che
   n = 64 -% n
   n <<%= 18
   result |= n
-  mode = marks & 0x2e
-  term = maximum <<% 16
   packed = shift <<% 8
-  packed = packed | term | marks
+  packed = packed | (maximum <<% 16) | marks
   header = result
   checksum = crc
   fields = packed
-  extra = mode
+  extra = marks & 0x2e
 
 # Count the variable-length correction before writing when the packet cannot
 # hold the worst-case 33 bits per sample. A short packet keeps every byte.

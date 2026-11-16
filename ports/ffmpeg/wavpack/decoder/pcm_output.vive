@@ -44,8 +44,7 @@ fn wv_integer_sample(src, edit position, limit:word, edit sample:word, extra wid
   guard extra != 0 else no_side
   guard width != 0 else extend
   guard position <= limit else no_side
-  room = limit -% position
-  guard width <= room else no_side
+  guard width <= (limit -% position) else no_side
   low = bits_read_le(src, edit position, width)?
   sample <<%= width
   sample = (sample | low) & 0xffffffff
@@ -56,8 +55,7 @@ fn wv_integer_sample(src, edit position, limit:word, edit sample:word, extra wid
     shift = 0
     goto extend
   guard hybrid != 0 else extend
-  stored = flags & 3
-  guard stored == 3 else extend
+  guard (flags & 3) == 3 else extend
   guard declared < 8 else extend
   move = 8 -% declared
   select.lt(move, shift, move, shift, move)
@@ -70,8 +68,7 @@ fn wv_integer_sample(src, edit position, limit:word, edit sample:word, extra wid
   v = v -% bit & 0xffffffff
   if extra != 0
     bit = (v & 65535) *% 3
-    hi = v >> 16
-    bit +%= hi
+    bit +%= v >> 16
     checksum = checksum *% 9 +% bit
   declared &= 31
   post = align +% declared
@@ -86,9 +83,8 @@ fn wv_float_sample(src, edit position, limit cap padding:word, edit sample:word,
   let shifted bits:word
   start = position
   if extra != 0
-    room = limit +% padding
     n = position +% 33
-    guard n <= room else missing
+    guard n <= (limit +% padding) else missing
   sample &= 0xffffffff
   if sample != 0
     v = sample <<% scale

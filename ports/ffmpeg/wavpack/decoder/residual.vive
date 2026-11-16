@@ -31,11 +31,9 @@ private fn wv_run(data, edit pos, limit n:word) -> value
     return n
   guard n < 32
   width = n -% 1
-  end = pos +% width
-  guard end <= limit
+  guard (pos +% width) <= limit
   low = bits_read_le(data, edit pos, width)?
-  high = 1 <<% width
-  value = low | high
+  value = low | (1 <<% width)
 
 private fn wv_tail(data, edit pos, maximum:word) -> value
   let v bit:word
@@ -84,8 +82,7 @@ private fn install_limit(state, at mode bitrate level:word)
     goto decode
   input = level -% bitrate +% 256
   sext(input, input, 32)
-  sign = input >> 63
-  guard sign == 0 else none
+  guard (input >> 63) == 0 else none
   guard 0 >= input else decode
   none:
   off = 16 +% at
@@ -108,11 +105,9 @@ private fn wv_error_limits(edit state, stereo hybrid_rate:word)
   guard hybrid_rate != 0 else save
   bal = rl -% ll +% r +% 1
   sar(bal, bal, 1, 32)
-  sign = bal >> 63
-  if sign == 0
+  if (bal >> 63) == 0
     guard l < bal -> right_only, split
-  n = 0 -% bal
-  guard l < n -> left_only, split
+  guard l < (0 -% bal) -> left_only, split
   right_only:
   r = l <<% 1
   l = 0
@@ -173,8 +168,7 @@ private fn wv_range(edit channel, symbol:word) -> base addition:word
   select.eq(up, symbol, 2, 0, 1)
   invoke median(channel, 2, up, m2) ?
   low = m0 +% m1
-  n = (symbol -% 2) *% m2
-  low +%= n
+  low +%= (symbol -% 2) *% m2
   span = m2
   end:
   base = low & 0xffffffff
@@ -192,8 +186,7 @@ private fn wv_midpoint(data, edit pos, limit:word, edit base addend:word, allowe
   b = allowed ^ 0x80000000
   loop:
   invoke midpoint(base, addend, mid) ?
-  a = addend ^ 0x80000000
-  if b < a
+  if b < (addend ^ 0x80000000)
     guard pos < limit
     invoke bits_read_le(data, pos, 1, bit) ?
     room = mid -% base

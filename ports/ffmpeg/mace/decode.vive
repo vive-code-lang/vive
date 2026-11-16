@@ -123,8 +123,7 @@ private fn mace_clip(edit value:word)
 # QuickTime expands one signed high byte by duplicating it into both bytes.
 private fn emit_sample(edit dst, edit pos sample:word)
   sample &= 0xff00
-  hi = sample >> 8
-  sample |= hi
+  sample |= sample >> 8
   write_le16(edit dst, pos, sample)?
   pos +%= 2
 
@@ -136,8 +135,7 @@ private fn chomp3(edit dst, edit pos level current:word)
   emit_sample(edit dst, edit pos, edit current)?
 
 private fn chomp6(edit dst, edit pos level factor older previous current:word)
-  sign = (previous ^ current) >> 63
-  if sign == 0
+  if ((previous ^ current) >> 63) == 0
     factor +%= 506
     goto clip
   factor -%= 314

@@ -6,8 +6,7 @@ import ../../../../core/std/byte_io.vive
 # get the same small correction as the publisher before rounding to eight bits.
 private fn store_weight(input:word) -> code:word
   sext(value, input, 32)
-  sign = value >> 63
-  if sign != 0
+  if (value >> 63) != 0
     n = 0 -% value
     select.lt(n, 1024, n, 1024, n)
     value = 0 -% n
@@ -31,10 +30,8 @@ private fn write_weight(dst:mutbytes, pos:word, edit passes:mutbytes, at big:wor
   dst.u8[pos] = packed
   sext(value, packed, 8)
   value <<%= 3
-  sign = value >> 63
-  if sign == 0
-    n = value +% 64 >> 7
-    value +%= n
+  if (value >> 63) == 0
+    value +%= value +% 64 >> 7
   value &= 0xffffffff
   write_u32_order(passes, at, big, value)?
 
@@ -71,11 +68,9 @@ fn wv_term_weights(edit dst passes:mutbytes, count stride flags big:word) -> use
     drop(r)
   drop(l)
   lengths:
-  terms = count +% 1 & 0xfffffffe
-  at = terms +% 2
+  at = (count +% 1 & 0xfffffffe) +% 2
   weight = last *% channels
-  width = weight +% 1 & 0xfffffffe
-  total = at +% 2 +% width
+  total = at +% 2 +% (weight +% 1 & 0xfffffffe)
   extent = dst.len
   guard total <= extent
   wv_short_record(dst, 0, 2, count)?

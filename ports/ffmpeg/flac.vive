@@ -42,8 +42,7 @@ private fn flac_stereo(edit a b:owner, count assignment bps:word)
   right = left -% right
   range:
   static for field in [left, right]
-    biased = field +% bias
-    guard biased < span
+    guard (field +% bias) < span
   a[i] = left
   b[i] = right
   drop(left)

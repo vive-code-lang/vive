@@ -22,8 +22,7 @@ fn mp3_prepare(packet previous:bytes, edit side main following:mutbytes) -> leng
 fn mp3_read_granule(main row previous:bytes, edit factors work out:mutbytes, edit start:word, lsf intensity:word) -> end preflag terms:word
   let pos pre used coded:word
   part = row.u16le[0]
-  room = 0xffffffffffffffff -% start
-  guard part <= room
+  guard part <= (0xffffffffffffffff -% start)
   stop = start +% part
   sf = row.u16le[6]
   block = row[8]
@@ -88,8 +87,7 @@ fn mp3_entropy_rows(packet main:bytes, edit side first second work staged out:mu
     goto remember
   invoke mp3_read_granule(main, side[at,32], first[bank,40], second[bank,40], work, staged[dest,1152], pos, .., term, pre, words) ?
   remember:
-  bit = at +% 16
-  side[bit] = pre
+  side[at +% 16] = pre
   drop pre, words, term
   advance:
   bits +%= part

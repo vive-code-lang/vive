@@ -15,9 +15,8 @@ fn wv_term_fields(data, state) -> terms:word
     slot -%= 1
     at = slot *% 80
     packed = data.u8[i]
-    delta = packed >> 5
     term = (packed & 31) -% 5 & 0xffffffff
-    state.u32le[at] = delta
+    state.u32le[at] = (packed >> 5)
     at +%= 4
     state.u32le[at] = term
     i +%= 1
@@ -29,10 +28,8 @@ private fn weight: weight_signature
   pos +%= 1
   sext(value, value, 8)
   value <<%= 3
-  sign = value >> 63
-  if sign == 0
-    adjust = value +% 64 >> 7
-    value +%= adjust
+  if (value >> 63) == 0
+    value +%= value +% 64 >> 7
   value &= 0xffffffff
   state.u32le[dest] = value
 
@@ -69,12 +66,10 @@ fn wv_history_fields: wv_signature
   guard pos < size else done
   slot -%= 1
   left = slot *% 80
-  at = left +% 4
-  term = state.u32le[at]
+  term = state.u32le[left +% 4]
   left +%= 16
   right = left +% 32
-  sign = term >> 31
-  if sign == 0
+  if (term >> 31) == 0
     guard 8 < term else ring_start
     sample(data, edit pos, state, left)?
     left +%= 4

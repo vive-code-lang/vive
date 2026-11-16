@@ -82,8 +82,7 @@ fn dvd_config(header:mutbytes, bits channels rate requested:word) -> allowed ali
   if br <= 9800000
     b, s = dvd_geometry(bits, channels)?
     divmod(f, tail, 2008, b) ?
-    pad = s -% 1
-    f +%= pad
+    f +%= s -% 1
     divmod(f, tail, f, s) ?
     f *%= s
     select.eq(f, requested, 0, f, requested)
@@ -242,10 +241,8 @@ fn bd_send(header:mutbytes, tag samples:word) -> packet assignment:word
   invoke bd_bits(bits) ?
   if bits != 16
     guard bits == 24
-  stride = (channels +% (channels & 1)) *% bits >> 3
-  body = stride *% samples
-  declared = body & 0xffff
-  header.u16be[0] = declared
+  body = ((channels +% (channels & 1)) *% bits >> 3) *% samples
+  header.u16be[0] = (body & 0xffff)
   header.u16be[2] = tag
   packet = body +% 4
   assignment = layout
@@ -256,8 +253,7 @@ fn dvd_preserve(src, pending:mutbytes, offset:word) -> saved:word
   size = src.len
   cap = pending.len
   guard offset <= cap
-  room = cap -% offset
-  guard size <= room
+  guard size <= (cap -% offset)
   i = 0
   at = offset
   while i != size

@@ -143,8 +143,7 @@ private fn dsd_probabilities(src, edit prob:mutbytes, sums:mutbytes, edit lookup
     while symbol != 256
       code = prob[pos]
       tally +%= code
-      cell = pos <<% 1
-      sums.u16le[cell] = tally
+      sums.u16le[pos <<% 1] = tally
       end = total +% code
       guard end <= limit
       byte_fill(edit lookup, total, code, symbol)?
@@ -166,8 +165,7 @@ private fn dsd_fast_code(src prob sums lookup offsets:bytes, edit interval, row:
   divmod(multiple, rem, span, total) else failed
   if multiple == 0
     n = src.len
-    left = n -% at
-    guard 4 <= left else reset
+    guard 4 <= (n -% at) else reset
     bytes.read(code, src, at, u32be) else failed
     at +%= 4
     reset:
@@ -292,8 +290,7 @@ private fn dsd_prob_table(table, initial rate_shift:word)
     table.u32le[at] = value
     at = 255 -% i
     at <<%= 2
-    mirror = 0x100ffff -% value
-    table.u32le[at] = mirror
+    table.u32le[at] = (0x100ffff -% value)
     if value > 0x10000
       n = rate *% rate_shift +% 128
       sar(n, n, 8, 32)
@@ -310,9 +307,8 @@ private fn dsd_high_bit(src, edit table, edit range:WvDsdRange, edit filter)
   index = pred >> 8 & 255
   index <<%= 2
   bytes.read(prob, table, index, u32le) else failed
-  span = (high -% low & 0xffffffff) >> 8
   n = prob >> 16
-  split = span *% n
+  split = ((high -% low & 0xffffffff) >> 8) *% n
   split = low +% split & 0xffffffff
   if code <= split
     high = split
@@ -327,8 +323,7 @@ private fn dsd_high_bit(src, edit table, edit range:WvDsdRange, edit filter)
   sar(delta, delta, 8, 32)
   prob = prob +% delta & 0xffffffff
   bytes.write(table, index, u32le, prob) else failed
-  diff = (high ^ low) >> 24
-  if diff == 0
+  if ((high ^ low) >> 24) == 0
     n = src.len
     guard at < n else failed
   pack(range, at, low, high, code)

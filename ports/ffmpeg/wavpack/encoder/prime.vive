@@ -11,8 +11,7 @@ private fn wv_prime_update(edit state:mutbytes, lane:word, edit raw:word, grow:w
     ignored = wv_median_at(state, 0, lane, grow)?
     return
   shift = 7 -% lane
-  divisor = 1 <<% shift
-  change = raw +% divisor
+  change = raw +% (1 <<% shift)
   if grow == 0
     change -%= 2
   change &= 0xffffffff
@@ -29,8 +28,7 @@ private fn wv_prime_update(edit state:mutbytes, lane:word, edit raw:word, grow:w
   term = change *% 5
   raw +%= term
   write:
-  off = lane <<% 2
-  state.u32le[off] = raw
+  state.u32le[lane <<% 2] = raw
 
 # The encoder primes the same three medians that the lossless word reader
 # and writer update later. Its predictor examines the last sample first.
@@ -61,8 +59,7 @@ fn wv_prime_words(src:bytes, edit state:mutbytes, samples reverse big:word)
   begin = 0
   lane = 0
   median:
-  off = lane <<% 2
-  current = state.u32le[off]
+  current = state.u32le[lane <<% 2]
   sar(width, current, 4, 32)
   width = width +% 1 & 0xffffffff
   remain = value -% begin & 0xffffffff

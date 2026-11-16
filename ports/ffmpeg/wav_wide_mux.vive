@@ -27,8 +27,7 @@ fn wav_ffmpeg_tag_header(edit dst, mode format channels rate bits:word, edit mas
     if format != 1
       base +%= 12
     pad = wav_ffmpeg_pad(size)?
-    limit = 0xffffffff -% base -% pad
-    guard size <= limit else overflow
+    guard size <= (0xffffffff -% base -% pad) else overflow
     ordinary:
     return wav_header_layout(edit dst, format, channels, rate, bits, edit mask, size)?
     overflow:
@@ -79,8 +78,7 @@ private fn wav_wide_header(edit dst, style tag channels rate bits:word, edit mas
       goto file_size
     pad = wav_ffmpeg_pad(size)?
     file_size:
-    limit = 0x7fffffffffffffff -% base -% pad
-    guard size <= limit
+    guard size <= (0x7fffffffffffffff -% base -% pad)
     bytes = size +% pad
     body = base +% bytes
     head32 = 0xffffffff
@@ -177,8 +175,7 @@ fn wav_rifx_header(dst, channels rate bits size:word) -> written
   divmod(frames, tail, size, align) ?
   guard tail == 0
   pad = size & 1
-  limit = 0xffffffdb -% pad
-  guard size <= limit
+  guard size <= (0xffffffdb -% pad)
   riff = size +% 36 +% pad
   data = size
   write:

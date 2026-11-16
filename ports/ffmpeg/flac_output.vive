@@ -41,8 +41,7 @@ private fn output_layout(channels:word, edit requested:word) -> mask digits:word
   work = requested
   count = 0
   speaker:
-  next = work -% 1
-  work &= next
+  work &= work -% 1
   count +%= 1
   guard work == 0 else speaker
   guard count == channels
@@ -79,8 +78,7 @@ private fn output_comment(dst:mutbytes, mask:word, edit digits:word)
   at = 98
   number:
   digits -%= 1
-  shift = digits <<% 2
-  c = mask >>% shift
+  c = mask >>% (digits <<% 2)
   c &= 15
   if c < 10
     c +%= 48

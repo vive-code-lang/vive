@@ -111,10 +111,8 @@ fn wv_encoder_frame(job channels samples fmt depth hz:word, edit index:word, pad
   packet_size:
   capacity = samples *% channels
   capacity <<%= 3
-  header = channels *% 200
-  capacity +%= header
-  limit = 0x7fffffff -% padding
-  guard capacity <= limit else bad
+  capacity +%= channels *% 200
+  guard capacity <= (0x7fffffff -% padding) else bad
   invoke allocate(job, capacity, code, present, extent) ?
   if present != 0
     handle = job

@@ -27,8 +27,7 @@ fn pcm_packet_size(align bits rate channels declared:word) -> size:word
     if max_samples < count
       count = max_samples
     clz(zeros, count)
-    shift = 63 -% zeros
-    count = 1 <<% shift
+    count = 1 <<% (63 -% zeros)
     goto done
   divmod(count, rem, 4096, align) ?
   guard count == 0 else done

@@ -41,8 +41,7 @@ fn wv_block_preamble(edit dst:mutbytes, index samples flags crc order speakers c
   if custom != 0
     wv_short_record(dst, off, 0x27, 3)?
     off +%= 2
-    tail = hz & 0xffffff
-    dst.u32le[off] = tail
+    dst.u32le[off] = (hz & 0xffffff)
   used = size
 
 # Integer corrections and floating-point corrections have independently

@@ -29,8 +29,7 @@ private fn dvd_s16(src, edit dst, big encode:word) -> size:word
   n = src.len
   room = dst.len
   guard n <= room
-  tail = n & 1
-  guard tail == 0
+  guard (n & 1) == 0
   at = 0
   while at != n
     if encode == 1

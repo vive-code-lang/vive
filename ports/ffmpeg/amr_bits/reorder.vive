@@ -27,9 +27,8 @@ fn amr_unpack(src map:bytes, edit frame:mutbytes, width big:word)
     gather:
     position = map_entry(map, at, width, big)?
     at +%= width
-    octet = position >> 3
     shift = position & 7
-    selected = src[octet]
+    selected = src[position >> 3]
     selected >>%= shift
     selected &= 1
     value <<%= 1

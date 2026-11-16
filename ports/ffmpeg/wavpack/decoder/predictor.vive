@@ -128,8 +128,7 @@ private fn decorrelate(edit pass:mutbytes, pos stereo narrow:word, edit left rig
 
 private fn absolute32(value:word) -> result:word
   sar(result, value, 0, 32)
-  sign = result >> 63
-  if sign != 0
+  if (result >> 63) != 0
     result = 0 -% result
 
 fn wv_predict(edit state, terms pos stereo narrow joint left right checksum:word) -> l r crc valid:word
@@ -158,8 +157,7 @@ fn wv_predict(edit state, terms pos stereo narrow joint left right checksum:word
   if narrow != 0
     a = absolute32(x)?
     b = absolute32(y)?
-    sum = a +% b
-    guard sum <= 524288 else too_large
+    guard (a +% b) <= 524288 else too_large
   if joint != 0
     sar(half, x, 1, 32)
     y = y -% half & 0xffffffff

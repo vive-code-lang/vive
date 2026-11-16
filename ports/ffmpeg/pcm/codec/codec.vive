@@ -71,8 +71,7 @@ fn pcm_codec_bytes(src:bytes, edit dst:mutbytes, kind encode host_big:word) -> w
     if input_big != 0
       mask = 0x80
       goto mapped
-    shift = width *% 8 -% 1
-    mask = 1 <<% shift
+    mask = 1 <<% (width *% 8 -% 1)
     mapped:
     if width == 1
       invoke pcm_u8(src, dst, mask, written) ?
@@ -167,8 +166,7 @@ fn pcm_codec_frame(job kind requested channels count encode:word) -> status:word
     decoded:
     bytes = count -% remainder
     setup:
-    planar_store = kind & 64
-    if planar_store != 0
+    if (kind & 64) != 0
       planes = channels
       lanes = frames
       goto spans

@@ -208,8 +208,7 @@ private fn scan_burst(bits first second:word, edit quiet state kind:word)
     guard second == b else done
     state = 1
     return
-  shift = bits -% 16
-  kind = first >>% shift
+  kind = first >>% (bits -% 16)
   kind &= 31
   state = 2
   done:

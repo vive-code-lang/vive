@@ -34,8 +34,7 @@ private fn dot8(history dct win:bytes, p w step subtract initial:word) -> result
   fp.bits(result, sum)
 
 private fn store_sample(pcm:mutbytes, sample word:word)
-  at = sample <<% 2
-  pcm.u32le[at] = word
+  pcm.u32le[sample <<% 2] = word
 
 # path 0 uses the scalar FFmpeg accumulation order. The SSE callback uses
 # two independent partial sums. Paths 1 (planar) and 2 (interleaved) differ

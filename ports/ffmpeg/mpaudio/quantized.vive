@@ -44,8 +44,7 @@ fn mp3_quantized(src row:bytes, start limit:word, edit work out:mutbytes) -> ter
   r0 = row.u16le[20]
   r1 = row.u16le[22]
   r2 = row.u16le[24]
-  sum = r0 +% r1 +% r2
-  guard sum == big
+  guard (r0 +% r1 +% r2) == big
   at = 0
   pos = start
   mp3_pairs(src, edit pos, limit, b0, edit r0, work, edit at)?

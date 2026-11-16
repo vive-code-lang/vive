@@ -77,8 +77,7 @@ fn wv_log2_scaled(x bits:word) -> value
   table:
   idx &= 255
   invoke wv_log2_table(idx) ?
-  top = bits <<% 8
-  value = top +% idx
+  value = (bits <<% 8) +% idx
 
 fn wv_log2(input:word) -> value
   x = input & 0xffffffff

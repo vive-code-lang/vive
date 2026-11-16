@@ -32,8 +32,7 @@ private fn vidc_decode(edit sample)
   fraction +%= 132
   fraction <<%= segment
   fraction -%= 132
-  sign = sample & 1
-  if sign != 0
+  if (sample & 1) != 0
     fraction = 0 -% fraction
   sample = fraction & 0xffff
 
@@ -85,8 +84,7 @@ private fn scale_float(edit sample shift:word)
   fraction >>%= shift
   guard half >= tail else up
   guard half == tail else join
-  odd = fraction & 1
-  guard odd == 1 else join
+  guard (fraction & 1) == 1 else join
   up:
   fraction +%= 1
   join:

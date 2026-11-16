@@ -105,8 +105,7 @@ fn wav_header_layout(edit dst, format channels rate bits, edit mask:word, size) 
   guard tail == 0
   pad = size & 1
   riff_size = header -% 8
-  limit = 0xffffffff -% riff_size -% pad
-  guard size <= limit
+  guard size <= (0xffffffff -% riff_size -% pad)
   riff_size = riff_size +% size +% pad
   payload = size
   emit:

@@ -8,8 +8,7 @@ private fn aiff_copy(dst, at:word, src:bytes)
   i = 0
   while i != n
     b = src[i]
-    pos = at +% i
-    dst[pos] = b
+    dst[at +% i] = b
     i +%= 1
 
 fn aiff_metadata(edit dst, which:word, src:bytes) -> written:word
@@ -73,8 +72,7 @@ fn aiff_header(edit dst, tags:bytes, codec channels rate preferred source_layout
   lengths:
   cap = dst.len
   guard header <= cap
-  pad = payload & 1
-  form = header +% payload +% pad -% 8
+  form = header +% payload +% (payload & 1) -% 8
   guard form <= 0xffffffff
   sound = payload +% 8
   if known != 1

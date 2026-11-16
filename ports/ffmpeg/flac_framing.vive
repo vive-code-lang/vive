@@ -30,8 +30,7 @@ fn flac_stream_fields(src) -> channels rate bps maxBlock header:word
   raw = read_le32(src, at)?
   guard raw == 0x43614c66
   firstHeader = src[4]
-  kind = firstHeader & 127
-  guard kind == 0
+  guard (firstHeader & 127) == 0
   p = 5
   width = 3
   len = flac_uint(src, edit p, width)?
@@ -74,8 +73,7 @@ fn flac_stream_info(src, edit info:mutbytes) -> out
   n = src.len
   p = 42
   metadata:
-  last = header & 128
-  if last == 0
+  if (header & 128) == 0
     header = src[p]
     p +%= 1
     kind = header & 127
@@ -83,8 +81,7 @@ fn flac_stream_info(src, edit info:mutbytes) -> out
     guard kind < 127
     width = 3
     len = flac_uint(src, edit p, width)?
-    room = n -% p
-    guard len <= room
+    guard len <= (n -% p)
     p +%= len
     drop(len)
     goto metadata
@@ -167,8 +164,7 @@ fn flac_crc16(src, start stop seed:word) -> out
   p = start
   acc = seed
   group:
-  left = stop -% p
-  guard left >= 8 else next
+  guard (stop -% p) >= 8 else next
   octet = src[p]
   p +%= 1
   lane7 = (acc >> 8 ^ octet) +% 0x700
@@ -239,8 +235,7 @@ private fn flac_number(src, edit pos) -> value
   mask = 128
   count = 0
   prefix:
-  bit = first & mask
-  if bit != 0
+  if (first & mask) != 0
     count +%= 1
     guard count <= 7
     mask >>= 1
@@ -251,8 +246,7 @@ private fn flac_number(src, edit pos) -> value
   left = count -% 1
   continuation:
   octet = src[cur]
-  tag = octet & 0xc0
-  guard tag == 0x80
+  guard (octet & 0xc0) == 0x80
   raw <<%= 6
   octet &= 0x3f
   raw +%= octet

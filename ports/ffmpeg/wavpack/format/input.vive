@@ -239,8 +239,7 @@ fn wv_file_read(h eof invalid unsupported external:word) -> status
   drop(rc)
   drop(off)
   tail:
-  final = flags & 0x1000
-  if 0 >= final
+  if 0 >= (flags & 0x1000)
     drop pos, size, samples, flags, pts, total, version
     invoke next_header(.., rc) else abandoned
     guard rc == 0 else rejected

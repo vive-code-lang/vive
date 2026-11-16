@@ -86,8 +86,7 @@ fn wv_block_rate(flags custom factor:word) -> hz code:word
 # errors were requested. The first block cannot succeed without a channel.
 fn wv_block_channel(offset stereo channels strict invalid:word) -> next action status:word
   guard offset < channels else excess
-  room = channels -% offset
-  guard stereo < room else excess
+  guard stereo < (channels -% offset) else excess
   next = offset +% stereo +% 1
   action = 0
   status = 0

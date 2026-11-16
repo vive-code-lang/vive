@@ -202,8 +202,7 @@ private fn wav_info_read(edit entries:Vector<WaveInfoEntry>, edit src)
       byte = len & 1
       guard byte != 0 else store
       pad:
-      physical = pos -% 1
-      byte = src[physical]
+      byte = src[pos -% 1]
       guard byte != 0 else store
       len +%= 1
       store:

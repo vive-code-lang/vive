@@ -12,8 +12,7 @@ fn wv_record(src:bytes, pos:word) -> id start size padded next status:word
   at +%= 1
   bytes.read(units, src, at, u8) else short
   at +%= 1
-  flag = tag & 0x80
-  if flag != 0
+  if (tag & 0x80) != 0
     bytes.read(high, src, at, u16le) else short
     high <<%= 8
     units |= high
@@ -46,8 +45,7 @@ fn wv_record(src:bytes, pos:word) -> id start size padded next status:word
 fn wv_short_record(dst:mutbytes, at kind bytes:word)
   odd = bytes & 1
   odd <<%= 6
-  units = bytes +% 1 >> 1
-  header = units <<% 8
+  header = (bytes +% 1 >> 1) <<% 8
   header = header | kind | odd
   dst.u16le[at] = header
 

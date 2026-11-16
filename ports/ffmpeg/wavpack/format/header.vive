@@ -104,8 +104,7 @@ fn wv_file_parameters(data, body first flags:word, edit prev_rate prev_count pre
   guard needed != 0 else resolve
   read_metadata(data, body, edit rate, edit factor, edit count, edit mask)?
   guard 0 < rate
-  tmp = rate *% factor
-  guard tmp < 0x7fffffff
+  guard (rate *% factor) < 0x7fffffff
   resolve:
   requested = rate *% factor
   select.eq(prev_depth, prev_depth, 0, depth, prev_depth)
