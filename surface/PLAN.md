@@ -26,8 +26,10 @@ complete the second consultation. Its narrower first step, S-MODULE-012, admits
 private same-module ordinary owning alternatives behind a closed value API.
 The separate informed writer replay passes 20 Reference/40 native observations,
 including the later scripted CloseErr7 holdout, with reused faults and trust
-refusals retained separately. Public owning contracts and expression arms remain
-later profiles. Estimated token splits, arbitrary thresholds and a universal
+refusals retained separately. S-MODULE-013 now admits public Source-only owning contracts with named-payload
+origin authority and a separately frozen two-client execution gate. Incoming
+owning-sum parameters, authored/forwarded carrier returns and expression arms
+remain later profiles. Estimated token splits, arbitrary thresholds and a universal
 claim that derivation must lose are not adopted. The quota failure stays retained.
 
 The [independent Fable 5.2 review and corrected dispositions](../docs/research/fable-direction-review.md)
@@ -75,10 +77,13 @@ literal counterexample despite the earlier six-history pass.
 
 The scalar derivation experiment is complete as internal tooling and retains
 its mapping-cost loss. S-MODULE-012 supplies a foundation for reusable private
-resource policies. A later public owning-contract profile needs independently
-specified visibility, binding authority and Source-only outcome boundaries before
-widening admission; the [next contract plan](design/owning-module-contracts.md)
-freezes those obligations, including owner discovery through named outcomes.
+resource policies. S-MODULE-013 now implements the separate public Source-only owning-contract
+profile. Its [contract plan](design/owning-module-contracts.md) records named-
+payload authority, public closure and private finalizer origin. The public
+execution packet passes both call strategies, retained writer controls and one
+independently specified discard-policy client over a reused stimulus. Continue
+with complete provider/edit transactions and equal-factoring cost trials before
+wider incoming/returned-carrier admission.
 Compare complete treatments with equally factored Core,
 preserving refinements, terminal policy, freshness and setup/repair costs.
 The original inline S_LIMIT is historical: the current Lean module gate passes

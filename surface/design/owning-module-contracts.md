@@ -1,8 +1,10 @@
 # Public Source-only owning contracts
 
-Status: design candidate after private [S-MODULE-012](../spec/SPEC.md#s-module-012).
-No implementation or API adoption. The [private module packet](../tests/modules/private-owning-variants/CONTRACT.md)
-and its informed execution evidence remain separate from this proposal.
+Status: bounded Source-only [S-MODULE-013](../spec/SPEC.md#s-module-013) implemented
+at `3ec7f7dd0`, after private [S-MODULE-012](../spec/SPEC.md#s-module-012).
+The public packet at `f8c9c8083` passes real Source → checked Core → Reference/native
+execution. The [private module packet](../tests/modules/private-owning-variants/CONTRACT.md)
+retains its own informed evidence; the public gate does not relabel it.
 
 Purpose: reuse a resource family's explicit domains, owner types, finalizers,
 phase outcomes and operations while independent clients keep their own policy.
@@ -14,14 +16,15 @@ Core provider, one consumed owner per call, one owner plus at most one scalar pe
 owning arm, scalar other arms, no nested sums/Results/records/pending/loans or new
 native owning ABI. Preserve qualified Source identities and explicit finalizers.
 
-Before promotion, verify owner-origin authority THROUGH a named outcome:
-Resolve.checkFunction currently collects direct resource leaves from the Source
-signature, while a named sum is not itself a resource. A future public owning
-sum requires checking its resource payloads too. Today S-MODULE-012's public-sum
-refusal protects that path; this is a prerequisite, not a current demonstrated
-binding bypass. Do not relax the public-sum gate without closing this condition.
+The implemented owner-origin check follows resource payloads through a named
+outcome, including a zero-input factory's result. Same-module public resource
+visibility and exact private finalizers are checked before binding. The earlier
+private-only gate protected this previously unreachable path; its refusal is
+historical evidence, not an exploitable old public API. Incoming owning-sum
+parameters and authored/inferred/forwarded carrier returns remain separate
+profiles, with explicit refusals rather than implicit convention inference.
 
-Independent cases to freeze before execution:
+Independent controls frozen before their respective execution:
 - An operation binds its own module's declared public resources and owning sum.
 - An outside client cannot bind a no-owner-input factory returning that sum,
   even when the Core carrier matches and the private Source prototype is typed.
@@ -48,3 +51,25 @@ claim from one tiny wrapper. Update paired specs and VC-003/005/007/012 before a
 admission change. No new spelling, backend or object model is selected here.
 
 Start from the [current plan](../PLAN.md) and [corrected review](../../docs/research/fable-second-review.md). Preserve every general resource profile, including SSH; the writer is a bounded control, not the definition of resource management.
+
+## Execution checkpoint
+
+The [public receiver](../tests/modules/public-owning-contracts/check.py) at
+`f8c9c8083` passes all149 expected commands (147 zero and two missing-grant
+refusals). Original six writer histories plus three separate cleanup controls
+produce18 Reference/36 native observations; six reused same-score replay faults
+are detected. A later CloseErr7 holdout adds2 Reference/4 scripted-native score
+observations only. These are informed reuse, not new independent physical cases.
+
+The [second client policy](../tests/modules/public-owning-contracts/POLICY.md)
+adds one independent policy over the retained DirtyLeft7 stimulus. It discards
+rather than retries:2 Reference/4 native observations match literal2650112,
+actual file `[17]`, discarded suffix `[33]` and zero retries. This demonstrates
+that a shared ownership contract does not force a shared settlement policy.
+Both explicit emitters preserve existing Core grants and selected cleanup.
+
+Next qualify complete normal edit/build transactions and matched whole-task
+costs against equally factored Core. The targeted original/staged provider-body
+freshness probes remain a narrower gate. General incoming/returned carriers,
+expression arms and inferred settlement require their own contracts and tests;
+no current cost, minimum2x, native-refinement or broader resource guarantee follows.
