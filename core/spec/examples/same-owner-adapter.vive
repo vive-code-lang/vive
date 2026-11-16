@@ -1,16 +1,20 @@
 record Root n:word
 private record Position anchored Root index:word
-private record Adapter anchored Root inner:Position
+private record Adapter anchored Root first:Position count:word last:Position
 
 proc main in result?:word ok result err -
-  locals owner:Root view:ref<Root> p:Position@view adapter:Adapter@view n:word
+  locals owner:Root view:ref<Root> p:Position@view q:Position@view adapter:Adapter@view n:word next:word count:word
   set n 41
   pack owner n
   ref.local view owner
   set n 42
   pack p n
-  pack adapter p
-  unpack adapter p
+  set next 7
+  pack q next
+  set count 2
+  pack adapter p count q
+  unpack adapter p count q
+  unpack q next
   unpack p result
   drop view
   drop owner

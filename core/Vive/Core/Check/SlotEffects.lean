@@ -63,19 +63,22 @@ private def borrowState (d : Proc) (s : Live) (dst src : Nat) (field : Option Na
 
 /-- A nested position retains the wrapper's exact view or its declared field
     projection. Both associations are checked before native code is emitted. -/
-private def nestedPosition? (p : Program) (d : Proc) (s : Live) (wrapper root : Nat)
-    (fields : List Nat) : Result (Option (Nat × Nat)) := do
-  let [inner] := fields | return none
-  let some childName := (slotAt d inner).exactRoot? | return none
+private def nestedPositions (p : Program) (d : Proc) (s : Live) (wrapper root : Nat)
+    (fields : List Nat) : Result (List (Nat × Nat)) := do
+  -- An ordinary payload has no scope origin. This also avoids resolving
+  -- the record for the common case of a plain anchored position.
+  let members := fields.filter fun i => (slotAt d i).origins.isSome
+  if members.isEmpty then return []
   let .named name _ := (slotAt d wrapper).ty | throw "expected scoped wrapper"
   let r ← findRecord p name
-  let child ← slotIndex d childName
-  if r.hasSameRootMember p.records then
-    ScopedRecords.checkSource (.borrowed child) root
-  else
-    let some (index, _) := r.rootProjection? p.records | throw "expected scoped projection"
-    ScopedRecords.checkField s[child]! root index
-  return some (inner, child)
+  members.mapM fun inner => do
+    let some childName := (slotAt d inner).exactRoot? | throw "nested position must name its exact view"
+    let child ← slotIndex d childName
+    if r.anchorField.isNone then ScopedRecords.checkSource (.borrowed child) root
+    else
+      let some (index, _) := r.rootProjection? p.records | throw "expected scoped projection"
+      ScopedRecords.checkField s[child]! root index
+    return (inner, child)
 
 /-- Packing and unpacking route each nested position through its own declared
     view. The order comes from the two named fields, not their nominal types. -/
@@ -225,7 +228,7 @@ def Check.transfer (p : Program) (d : Proc) (slot : Nat → Slot) (held : Nat �
         for (member,root) in ← pairedMembers p d dst parent second fields do
           ScopedRecords.checkSource s[member]! root
         return moved.set! dst (.paired parent second)
-      if let some (inner, child) ← nestedPosition? p d s dst parent fields then
+      for (inner, child) in ← nestedPositions p d s dst parent fields do
         ScopedRecords.checkSource s[inner]! child
       pure (moved.set! dst (.borrowed parent))
     else pure (mark moved dst true)
@@ -249,9 +252,9 @@ def Check.transfer (p : Program) (d : Proc) (slot : Nat → Slot) (held : Nat �
         ScopedRecords.checkPair s[src]! parent second
         let bindings ← pairedMembers p d src parent second fields
         return bindings.foldl (fun held (member,root) => held.set! member (.borrowed root)) opened
-      if let some (inner, child) ← nestedPosition? p d s src parent fields then
-        ScopedRecords.checkSource s[src]! parent
-        return opened.set! inner (.borrowed child)
+      let nested ← nestedPositions p d s src parent fields
+      unless nested.isEmpty do ScopedRecords.checkSource s[src]! parent
+      return nested.foldl (fun live (inner,child) => live.set! inner (.borrowed child)) opened
     pure opened
   | .alloc dst n | .init dst n | .sinit dst n => unchanged do fresh dst; word n; pure (mark s dst true)
   | .fromWords dst values => unchanged do fresh dst; values.forM word; pure (mark s dst true)

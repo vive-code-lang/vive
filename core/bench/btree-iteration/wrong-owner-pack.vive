@@ -1,8 +1,8 @@
 record Root n:word
 private record Position anchored Root index:word
-private record Adapter anchored Root inner:Position
+private record Adapter anchored Root left:Position count:word right:Position
 
-proc bad in a:ref<Root> b:ref<Root> original:Position@b out?:Adapter@a ok a b out err a b original
-  pack out original
+proc bad in a:ref<Root> b:ref<Root> first:Position@a count:word original:Position@b out?:Adapter@a ok a b out err a b first count original
+  pack out first count original
   return ok
 end
