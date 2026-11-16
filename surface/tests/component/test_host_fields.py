@@ -182,6 +182,16 @@ class HostFields(unittest.TestCase):
                         pass
                 self.assertEqual(caught.exception.code, control['expected_code'])
 
+        data = deepcopy(self.interface)
+        row = next(n for n in data['nominals'] if n['name'] == 'Row')
+        value = next(field for field in row['fields'] if field['name'] == 'value')
+        value['ty']['width'] = 64
+        with self.subTest(case='unexpected-word-width'):
+            with self.assertRaises(Diagnostic) as caught:
+                with self.checked((HERE / 'candidate.vive').read_text(), data):
+                    pass
+            self.assertEqual(caught.exception.code, 'S_TYPE')
+
     def test_standalone_word_transport_still_cannot_consume_a_host_root(self):
         with self.checked((HERE / 'candidate.vive').read_text()) as checked:
             for entry in ('run', 'repeated'):
