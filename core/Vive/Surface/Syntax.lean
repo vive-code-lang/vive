@@ -396,6 +396,26 @@ mutual
     let mut comparisons := #[]
     repeat
       let op ← peek
+      if c.logicalFrame && op.text == "in" && minimum <= 4 then
+        if comparisons.contains 4 then syntaxError op "comparison operators require explicit grouping"
+        comparisons := comparisons.push 4
+        discard take
+        if ← accept "[" then
+          let mut args := #[lhs]
+          unless ← accept "]" do
+            repeat
+              let literal ← take
+              unless literal.text.front.isDigit do syntaxError literal "expected a literal set member"
+              args := args.push (.literal literal.toSite (← number literal))
+              if ← accept "]" then break
+              expect ","
+          lhs := .call {op with text := "in []"} args
+        else
+          let low ← expression 5 (depth+1)
+          expect ".."
+          let high ← expression 5 (depth+1)
+          lhs := .call {op with text := "in .."} #[lhs,low,high]
+        continue
       let power := precedence op.text
       if power < minimum then break
       if power == 3 || power == 4 then

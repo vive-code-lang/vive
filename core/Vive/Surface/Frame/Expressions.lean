@@ -169,6 +169,15 @@ mutual
       | _ => problem (s.token "[") "expected a named view"
       return r
     | .call t args =>
+      if ["in []","in .."].contains t.text then
+        let yes ← freshLabel
+        let no ← freshLabel
+        let done_ ← freshLabel
+        let dst ← resultPlace dest
+        branch e yes no
+        mark t.toSite yes; emit t.toSite ["set",dst,"1"]; jump t.toSite done_
+        mark t.toSite no; emit t.toSite ["set",dst,"0"]; mark t.toSite done_
+        return dst
       if (← get).logical.isSome then
         if let [receiver,method] := t.text.splitOn "." then
           let root ← resolve receiver
@@ -273,6 +282,22 @@ mutual
 
   private partial def branch (e : Expr) (yes no : String) : Compile Unit := do
     match e with
+    | .call t args =>
+      if t.text == "in []" then
+        let x ← word args[0]!
+        for member in args.extract 1 args.size do
+          let next ← freshLabel
+          emit t.toSite ["eq",x,← word member,"->",yes,next]
+          mark t.toSite next
+        return ← jump t.toSite no
+      if t.text == "in .." then
+        let x ← freshWord
+        discard <| word args[0]! (some x)
+        let low ← freshWord
+        discard <| word args[1]! (some low)
+        let high ← word args[2]!
+        emit t.toSite ["le",low,x,"else",no]
+        return ← emit t.toSite ["lt",x,high,"->",yes,no]
     | .unary t arg =>
       if t.text == "!" then return ← branch arg no yes
     | .binary t lhs rhs =>
@@ -393,6 +418,31 @@ partial def structured? (block : Compile Unit) : Compile Bool := do
       if (← peek).text == "if" then discard <| structured? block else block
       if fall then mark s done_
     else mark s no
+  | "repeat" =>
+    if !(← get).logical.isSome then return false
+    discard take
+    let body ← freshLabel
+    let test ← freshLabel
+    let stop ← freshLabel
+    let count ← if (← peek).text == "{" then pure none else do
+      let left ← freshWord
+      expressionInto left
+      emit s ["lt","0",left,"else",stop]
+      pure (some left)
+    mark s body
+    let outer := (← get).loopTargets
+    modify fun st => {st with loopTargets := (stop,test)::outer}
+    block
+    modify fun st => {st with loopTargets := outer}
+    mark s test
+    if let some left := count then
+      emit s ["sub",left,left,"1"]
+      emit s ["eq",left,"0","->",stop,body]
+    else
+      expect "until"
+      condition stop body
+      expect ";"
+    mark s stop
   | "while" =>
     discard take
     let test ← freshLabel

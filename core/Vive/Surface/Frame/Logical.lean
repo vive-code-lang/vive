@@ -200,7 +200,7 @@ private def layout (path : String) (input : Array Token) : Except String (Array 
     let line := tokens.extract start i
     let arm := if line.size > 1 && line[1]!.text == "=>" then some 1 else none
     let assigned := line[1]?.any (fun t => ["=",":="].contains t.text) || line[2]?.any (·.text == "=")
-    pending := (!assigned && ["if","else","while","for","with","match","retry"].contains first.text && !(first.text == "match" && line[1]?.any (·.text == "(")) && line.back!.text != ":") || arm == some (line.size-1)
+    pending := (!assigned && ["if","else","while","for","with","match","retry","repeat"].contains first.text && !(first.text == "match" && line[1]?.any (·.text == "(")) && line.back!.text != ":") || arm == some (line.size-1)
     if let some eq := line.findIdx? (·.text == "=") then
       if line[eq+1]?.any (·.text == "if") then
         result := result ++ (← conditionalArms path (line.extract (eq+1) line.size) (line.extract 0 (eq+1)))
