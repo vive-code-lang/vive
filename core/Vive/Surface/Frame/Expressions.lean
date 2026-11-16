@@ -240,18 +240,12 @@ mutual
       if let some projected := (← get).projections[t.text ++ "." ++ field.text]? then
         return ← assignWord field.toSite dest projected
       let root ← resolve t.text
-      if let some ty ← placeType root then
-        let (kind,args) ← liftM <| Core.typeApplication ((ty.splitOn "@").head!)
-        let base := if kind == "ref" then args.head! else ty
-        let (record,_) ← liftM <| Core.typeApplication base
-        if (← get).shapes.contains record || field.text != "len" then
-          let r ← resultPlace dest
-          emit field.toSite ["read place",r,root,field.text]
-          return r
-      unless field.text == "len" do problem field "expected a view length"
-      let (root,carrier) ← viewRoot t
       let r ← resultPlace dest
-      emit field.toSite [carrier ++ ".len",r,root]
+      let ty ← placeType root
+      if field.text == "len" && ty.any (fun view => ["span","owner","ref<owner>","bytes","mutbytes"].contains view) then
+        let (_,carrier) ← viewRoot t
+        emit field.toSite [carrier ++ ".len",r,root]
+      else emit field.toSite ["read place",r,root,field.text]
       return r
     | .index base s idx =>
       let r ← resultPlace dest
