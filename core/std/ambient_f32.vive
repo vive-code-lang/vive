@@ -7,51 +7,61 @@ private ambient sub_f32 f32.sub
 private ambient truncate f32.trunc_i32
 
 proc ambient_f32_from_u32 in x:word result?:f32 ok = result err =
-  call from_u32 x result ?
-  return ok
+surface frame {
+  invoke from_u32(x, result) ?;
+  return ok;
+}
 end
 
 proc ambient_f32_mul in x:f32 y:f32 result?:f32 ok = result err =
-  call multiply x y result ?
-  return ok
+surface frame {
+  invoke multiply(x, y, result) ?;
+  return ok;
+}
 end
 
 proc ambient_f32_trunc_i32 in x:f32 result?:word ok = result err =
-  call truncate x result ?
-  return ok
+surface frame {
+  invoke truncate(x, result) ?;
+  return ok;
+}
 end
 
 # Add a signed 2^23 to round a small magnitude to an integer in the host's
 # rounding mode. Subtraction is then exact. Larger finite inputs are integral.
 proc ambient_f32_round_i32 in x:f32 result?:word ok = result err =
-  locals bits:word magnitude:word scale:f32 padded?:f32 rounded?:f32
-  fp.bits bits x
-  and magnitude bits 0x7fffffff
-  le 0x4b000000 magnitude -> integral round
-round:
-  and bits bits 0x80000000
-  or bits bits 0x4b000000
-  fp.from_bits scale bits ?
-  call add_f32 x scale padded ?
-  call sub_f32 padded scale rounded ?
-  call truncate rounded result ?
-  return ok
-integral:
-  call truncate x result ?
-  return ok
+surface frame {
+  let bits:word, magnitude:word, scale:f32, padded:f32, rounded:f32;
+  fp.bits(bits, x);
+  magnitude = bits & 0x7fffffff;
+  if !(0x4b000000 <= magnitude) {
+    bits = bits & 0x80000000;
+    bits = bits | 0x4b000000;
+    fp.from_bits(scale, bits) ?;
+    invoke add_f32(x, scale, padded) ?;
+    invoke sub_f32(padded, scale, rounded) ?;
+    invoke truncate(rounded, result) ?;
+    return ok;
+  }
+  invoke truncate(x, result) ?;
+  return ok;
+}
 end
 
 # For a fraction in [0,1], including negative zero, each rounded product
 # stays at most the largest binary32 below 2^31, so truncation fits i32.
 proc ambient_f32_unit_scale in factor:word fraction:f32 result?:word ok = result err =
-  locals bits:word scale?:f32 product?:f32
-  le factor 2147483520 ?
-  fp.bits bits fraction
-  eq bits 0x80000000 -> convert nonnegative
-nonnegative: le bits 0x3f800000 ?
-convert: call from_u32 factor scale ?
-  call multiply scale fraction product ?
-  call truncate product result ?
-  return ok
+surface frame {
+  let bits:word, scale:f32, product:f32;
+  guard factor <= 2147483520;
+  fp.bits(bits, fraction);
+  if bits != 0x80000000 {
+    guard bits <= 0x3f800000;
+  }
+  invoke from_u32(factor, scale) ?;
+  invoke multiply(scale, fraction, product) ?;
+  invoke truncate(product, result) ?;
+  return ok;
+}
 end
 

@@ -3,129 +3,143 @@
 private record WordByteWindow anchored slice<word> first:word count:word
 
 proc word_byte_window in words:slice<word> val logical:word val first:word val count:word view?:WordByteWindow@words ok = view err =
-  locals initialized:word needed:word tail:word extra:word room:word start:word size:word
-  slice.len initialized words
-  shr needed logical 3
-  and tail logical 7
-  select.eq extra tail 0 0 1
-  add needed needed extra
-  le needed initialized else outside
-  le first logical else outside
-  sub room logical first
-  le count room else outside
-  set start first
-  set size count
-  pack view start size
-  return ok
+surface frame {
+  let initialized:word, needed:word, tail:word, extra:word, room:word, start:word, size:word;
+  slice.len(initialized, words);
+  needed = logical >> 3;
+  tail = logical & 7;
+  select.eq(extra, tail, 0, 0, 1);
+  needed = needed +% extra;
+  guard needed <= initialized else outside;
+  guard first <= logical else outside;
+  room = logical -% first;
+  guard count <= room else outside;
+  start = first;
+  size = count;
+  pack(view, start, size);
+  return ok;
 outside:
-  return err
+  return err;
+}
 end
 
 proc word_byte_window_len in words:slice<word> view:WordByteWindow@words size?:word ok = size err =
-  locals first:word count:word
-  unpack view first count
-  set size count
-  pack view first count
-  return ok
+surface frame {
+  let first:word, count:word;
+  unpack(view, first, count);
+  size = count;
+  pack(view, first, count);
+  return ok;
+}
 end
 
 # The child remains anchored to the original slice after the parent is dropped.
 proc word_byte_window_sub in words:slice<word> view:WordByteWindow@words val first:word val count:word child?:WordByteWindow@words ok = child err =
-  locals start:word size:word base:word length:word room:word
-  unpack view base length
-  set start base
-  set size length
-  pack view base length
-  le first size else outside
-  sub room size first
-  le count room else outside
-  add base start first
-  set length count
-  pack child base length
-  return ok
+surface frame {
+  let start:word, size:word, base:word, length:word, room:word;
+  unpack(view, base, length);
+  start = base;
+  size = length;
+  pack(view, base, length);
+  guard first <= size else outside;
+  room = size -% first;
+  guard count <= room else outside;
+  base = start +% first;
+  length = count;
+  pack(child, base, length);
+  return ok;
 outside:
-  return err
+  return err;
+}
 end
 
 private proc window_word in words:slice<word> val slot:word value?:word ok = value err =
-  locals cell:ref<word>
-  slice.get cell words slot ?
-  ref.word value cell
-  drop cell
-  return ok
+surface frame {
+  let cell:ref<word>;
+  slice.get(cell, words, slot) ?;
+  ref.word(value, cell);
+  drop(cell);
+  return ok;
+}
 end
 
 # Return up to eight bytes left-aligned in a word. A short read masks the
 # trailing bits, even when the backing buffer retains more initialized data.
 proc word_byte_window_prefix in words:slice<word> view:WordByteWindow@words val index:word val width:word value?:word ok = value err =
-  locals first:word length:word start:word size:word room:word slot:word skip:word shift:word first_word:word next:word part:word pad:word n:word
-  unpack view first length
-  set start first
-  set size length
-  pack view first length
-  le width 8 else outside
-  le index size else outside
-  sub room size index
-  le width room else outside
-  eq width 0 -> empty nonempty
-empty:
-  set value 0
-  return ok
-nonempty:
-  add start start index
-  shr slot start 3
-  and skip start 7
-  shl shift skip 3
-  call window_word words slot first_word ?
-  shl first_word first_word shift
-  sub n 8 skip
-  le width n -> mask join
-join:
-  add slot slot 1
-  call window_word words slot next ?
-  sub shift 64 shift
-  shr part next shift
-  or first_word first_word part
-mask:
-  sub pad 8 width
-  shl pad pad 3
-  shr value first_word pad
-  shl value value pad
-  return ok
+surface frame {
+  let first:word, length:word, start:word, size:word, room:word, slot:word, skip:word, shift:word, first_word:word, next:word, part:word, pad:word, n:word;
+  unpack(view, first, length);
+  start = first;
+  size = length;
+  pack(view, first, length);
+  guard width <= 8 else outside;
+  guard index <= size else outside;
+  room = size -% index;
+  guard width <= room else outside;
+  if width == 0 {
+    value = 0;
+    return ok;
+  }
+  start = start +% index;
+  slot = start >> 3;
+  skip = start & 7;
+  shl(shift, skip, 3);
+  invoke window_word(words, slot, first_word) ?;
+  shl(first_word, first_word, shift);
+  n = 8 -% skip;
+  if !(width <= n) {
+    slot = slot +% 1;
+    invoke window_word(words, slot, next) ?;
+    shift = 64 -% shift;
+    shr(part, next, shift);
+    first_word = first_word | part;
+  }
+  pad = 8 -% width;
+  shl(pad, pad, 3);
+  shr(value, first_word, pad);
+  shl(value, value, pad);
+  return ok;
 outside:
-  return err
+  return err;
+}
 end
 
 proc word_byte_window_get in words:slice<word> view:WordByteWindow@words val index:word byte?:word ok = byte err =
-  locals prefix:word
-  call word_byte_window_prefix words view index 1 prefix ?
-  shr byte prefix 56
-  return ok
+surface frame {
+  let prefix:word;
+  invoke word_byte_window_prefix(words, view, index, 1, prefix) ?;
+  byte = prefix >> 56;
+  return ok;
+}
 end
 
 proc word_byte_window_read_be64 in words:slice<word> view:WordByteWindow@words val index:word value?:word ok = value err =
-  call word_byte_window_prefix words view index 8 value ?
-  return ok
+surface frame {
+  invoke word_byte_window_prefix(words, view, index, 8, value) ?;
+  return ok;
+}
 end
 
 # The middle contains only whole words inside the logical window. The two
 # counts locate the edge bytes that remain accessible through the window.
 proc word_byte_window_words in words:slice<word> view:WordByteWindow@words head?:word middle?:slice<word>@words tail?:word ok = head middle tail err =
-  locals first:word count:word base:word size:word offset:word n:word lead:word rest:word
-  unpack view first count
-  set base first
-  set size count
-  pack view first count
-  and offset base 7
-  sub lead 8 offset
-  and lead lead 7
-  select.lt lead size lead size lead
-  sub rest size lead
-  shr n rest 3
-  add base base lead
-  shr base base 3
-  slice.open middle words base n ?
-  set head lead
-  and tail rest 7
-  return ok
+surface frame {
+  let first:word, count:word, base:word, size:word, offset:word, n:word, lead:word, rest:word;
+  unpack(view, first, count);
+  base = first;
+  size = count;
+  pack(view, first, count);
+  offset = base & 7;
+  lead = 8 -% offset;
+  lead = lead & 7;
+  select.lt(lead, size, lead, size, lead);
+  rest = size -% lead;
+  n = rest >> 3;
+  base = base +% lead;
+  base = base >> 3;
+  slice.open(middle, words, base, n) ?;
+  head = lead;
+  tail = rest & 7;
+  return ok;
+}
 end

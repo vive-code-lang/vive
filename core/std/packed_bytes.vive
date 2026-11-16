@@ -6,133 +6,143 @@ private record PackedBytes data:owner size:word
 
 # Read and zero-pad the final one to seven bytes in big-endian order.
 private proc packed_tail in src:bytes at:word tail:word value?:word ok = value err =
-  locals pos:word left:word b:word shift:word
-  set value 0
-  set pos at
-  set left tail
-read:
-  eq left 0 -> pad one
-one:
-  bytes.load b src pos else invalid
-  shl value value 8
-  add value value b
-  add pos pos 1
-  sub left left 1
-  jump read
-pad:
-  sub shift 8 tail
-  shl shift shift 3
-  shl value value shift
-  return ok
+surface frame {
+  let pos:word, left:word, b:word, shift:word;
+  value = 0;
+  pos = at;
+  left = tail;
+  while left != 0 {
+    bytes.load(b, src, pos) else invalid;
+    shl(value, value, 8);
+    value = value +% b;
+    pos = pos +% 1;
+    left = left -% 1;
+  }
+  shift = 8 -% tail;
+  shl(shift, shift, 3);
+  shl(value, value, shift);
+  return ok;
 invalid:
-  drop value
-  return err
+  drop(value);
+  return err;
+}
 end
 
 proc packed_from in src:bytes offset:word count:word out?:PackedBytes ok = out err =
-  locals part:bytes full:word tail:word words:word data:owner at:word i:word value:word last:word size:word
-  bytes.window part src offset count ?
-  shr full count 3
-  and tail count 7
-  select.eq words tail 0 0 1
-  add words words full
-  owner.new data words else refused
-  set i 0
-  set at 0
+surface frame {
+  let part:bytes, full:word, tail:word, words:word, data:owner, at:word, i:word, value:word, last:word, size:word;
+  bytes.window(part, src, offset, count) ?;
+  full = count >> 3;
+  tail = count & 7;
+  select.eq(words, tail, 0, 0, 1);
+  words = words +% full;
+  owner.new(data, words) else refused;
+  i = 0;
+  at = 0;
 blocks:
-  lt i full else remainder
-  bytes.read value part at u64be else invalid
-  owner.store data i value else invalid
-  add at at 8
-  add i i 1
-  jump blocks
+  guard i < full else remainder;
+  bytes.read(value, part, at, u64be) else invalid;
+  owner.store(data, i, value) else invalid;
+  at = at +% 8;
+  i = i +% 1;
+  goto blocks;
 remainder:
-  eq tail 0 -> done assemble
-assemble:
-  call packed_tail part at tail last else invalid
-  owner.store data i last else invalid
-done:
-  set size count
-  pack out data size
-  return ok
+  if tail != 0 {
+    invoke packed_tail(part, at, tail, last) else invalid;
+    owner.store(data, i, last) else invalid;
+  }
+  size = count;
+  pack(out, data, size);
+  return ok;
 invalid:
-  drop data
+  drop(data);
 refused:
-  return err
+  return err;
+}
 end
 
 proc packed_len in key:ref<PackedBytes> size?:word ok = size err =
-  set size key.size
-  return ok
+surface frame {
+  set(size, key.size);
+  return ok;
+}
 end
 
 proc packed_get in key:ref<PackedBytes> index:word byte?:word ok = byte err =
-  locals data:ref<owner> size:word i:word shift:word value:word
-  call packed_len key size else absent
-  lt index size else absent
-  ref.field data key data
-  shr i index 3
-  ref.load value data i else release
-  drop data
-  and shift index 7
-  sub shift 7 shift
-  shl shift shift 3
-  shr byte value shift
-  and byte byte 255
-  return ok
+surface frame {
+  let data:ref<owner>, size:word, i:word, shift:word, value:word;
+  invoke packed_len(key, size) else absent;
+  guard index < size else absent;
+  ref.field(data, key, data);
+  i = index >> 3;
+  ref.load(value, data, i) else release;
+  drop(data);
+  shift = index & 7;
+  shift = 7 -% shift;
+  shl(shift, shift, 3);
+  shr(byte, value, shift);
+  byte = byte & 255;
+  return ok;
 release:
-  drop data
+  drop(data);
 absent:
-  return err
+  return err;
+}
 end
 
 # Write the entire packed key in byte order after checking the destination.
 # A partial final word contributes only its leading initialized bytes.
 private proc write_packed_prefix in key:ref<PackedBytes> out:mutbytes offset:word size:word ok = err =
-  locals data:ref<owner> dest:mutbytes full:word i:word pos:word tail:word value:word byte:word
-  bytes.window dest out offset size ?
-  ref.field data key data
-  shr full size 3
-  set i 0
-  set pos 0
+surface frame {
+  let data:ref<owner>, dest:mutbytes, full:word, i:word, pos:word, tail:word, value:word, byte:word;
+  bytes.window(dest, out, offset, size) ?;
+  ref.field(data, key, data);
+  full = size >> 3;
+  i = 0;
+  pos = 0;
 blocks:
-  lt i full else remainder
-  ref.load value data i ?
-  bytes.write dest pos u64be value ?
-  add pos pos 8
-  add i i 1
-  jump blocks
+  guard i < full else remainder;
+  ref.load(value, data, i) ?;
+  dest.u64be[pos] = value;
+  pos = pos +% 8;
+  i = i +% 1;
+  goto blocks;
 remainder:
-  and tail size 7
-  eq tail 0 -> done partial
+  tail = size & 7;
+  guard tail == 0 -> done, partial;
 partial:
-  ref.load value data i ?
+  ref.load(value, data, i) ?;
 last:
-  shr byte value 56
-  bytes.store dest pos byte ?
-  shl value value 8
-  add pos pos 1
-  sub tail tail 1
-  eq tail 0 -> done last
+  byte = value >> 56;
+  dest[pos] = byte;
+  shl(value, value, 8);
+  pos = pos +% 1;
+  tail = tail -% 1;
+  guard tail == 0 -> done, last;
 done:
-  return ok
+  return ok;
+}
 end
 
 proc packed_write in key:ref<PackedBytes> out:mutbytes offset:word ok = err =
-  locals size:word
-  call packed_len key size ?
-  call write_packed_prefix key out offset size ?
-  return ok
+surface frame {
+  let size:word;
+  invoke packed_len(key, size) ?;
+  invoke write_packed_prefix(key, out, offset, size) ?;
+  return ok;
+}
 end
 
 proc packed_write_prefix in key:ref<PackedBytes> out:mutbytes offset:word size:word ok = err =
-  locals limit:word
-  call packed_len key limit ?
-  le size limit else refused
-  call write_packed_prefix key out offset size ?
-  return ok
+surface frame {
+  let limit:word;
+  invoke packed_len(key, limit) ?;
+  guard size <= limit else refused;
+  invoke write_packed_prefix(key, out, offset, size) ?;
+  return ok;
 refused:
-  return err
+  return err;
+}
 end
 
 private proc packed_extent in val size:word words?:word ok = words err =
@@ -144,398 +154,413 @@ surface {
 end
 
 proc packed_zeroed in val size:word key?:PackedBytes ok = key err =
-  locals data:owner words:word length:word
-  call packed_extent size words ?
-  owner.new data words ?
-  set length size
-  pack key data length
-  return ok
+surface frame {
+  let data:owner, words:word, length:word;
+  invoke packed_extent(size, words) ?;
+  owner.new(data, words) ?;
+  length = size;
+  pack(key, data, length);
+  return ok;
+}
 end
 
 # Extend a packed byte sequence with zeros. The final partial word was
 # already zero padded; owner.grow zeroes each newly added word.
 proc packed_grow in key:PackedBytes size:word ok = err =
-  locals data:owner old:word words:word
-  unpack key data old
-  lt old size else done
-  call packed_extent size words else refused
-  owner.grow data words else refused
-  set old size
+surface frame {
+  let data:owner, old:word, words:word;
+  unpack(key, data, old);
+  guard old < size else done;
+  invoke packed_extent(size, words) else refused;
+  owner.grow(data, words) else refused;
+  old = size;
 done:
-  pack key data old
-  return ok
+  pack(key, data, old);
+  return ok;
 refused:
-  pack key data old
-  return err
+  pack(key, data, old);
+  return err;
+}
 end
 
 # Replace a fragment within one word. The caller has split the store at
 # the word boundary, so an eight-byte fragment always starts at offset zero.
 private proc replace_octets in data:owner val slot:word val offset:word val count:word val wire:word ok = err =
-  locals shift:word mask:word bits:word old:word
-  eq count 8 -> whole part
-whole:
-  owner.store data slot wire ?
-  return ok
-part:
-  sub shift 8 count
-  shl shift shift 3
-  shl mask 18446744073709551615 shift
-  and bits wire mask
-  shl shift offset 3
-  shr bits bits shift
-  shr mask mask shift
-  xor mask mask 18446744073709551615
-  owner.load old data slot ?
-  and old old mask
-  or old old bits
-  owner.store data slot old ?
-  return ok
+surface frame {
+  let shift:word, mask:word, bits:word, old:word;
+  if count == 8 {
+    owner.store(data, slot, wire) ?;
+    return ok;
+  }
+  shift = 8 -% count;
+  shl(shift, shift, 3);
+  shl(mask, 18446744073709551615, shift);
+  bits = wire & mask;
+  shl(shift, offset, 3);
+  shr(bits, bits, shift);
+  shr(mask, mask, shift);
+  mask = mask ^ 18446744073709551615;
+  owner.load(old, data, slot) ?;
+  old = old & mask;
+  old = old | bits;
+  owner.store(data, slot, old) ?;
+  return ok;
+}
 end
 
 proc packed_store_prefix in key:PackedBytes val index:word val wire:word val count:word ok = err =
-  locals data:owner size:word room:word slot:word offset:word first:word rest:word shift:word tail:word
-  unpack key data size
-  le index size else refused
-  sub room size index
-  le count room else refused
-  le count 8 else refused
-  eq count 0 -> done store
+surface frame {
+  let data:owner, size:word, room:word, slot:word, offset:word, first:word, rest:word, shift:word, tail:word;
+  unpack(key, data, size);
+  guard index <= size else refused;
+  room = size -% index;
+  guard count <= room else refused;
+  guard count <= 8 else refused;
+  guard count == 0 -> done, store;
 store:
-  shr slot index 3
-  and offset index 7
-  sub room 8 offset
-  select.lt first count room count room
-  call replace_octets data slot offset first wire else refused
-  eq first count -> done second
+  slot = index >> 3;
+  offset = index & 7;
+  room = 8 -% offset;
+  select.lt(first, count, room, count, room);
+  invoke replace_octets(data, slot, offset, first, wire) else refused;
+  guard first == count -> done, second;
 second:
-  sub rest count first
-  shl shift first 3
-  shl tail wire shift
-  add slot slot 1
-  call replace_octets data slot 0 rest tail else refused
+  rest = count -% first;
+  shl(shift, first, 3);
+  shl(tail, wire, shift);
+  slot = slot +% 1;
+  invoke replace_octets(data, slot, 0, rest, tail) else refused;
 done:
-  pack key data size
-  return ok
+  pack(key, data, size);
+  return ok;
 refused:
-  pack key data size
-  return err
+  pack(key, data, size);
+  return err;
+}
 end
 
 proc packed_set in key:PackedBytes index:word byte:word ok = err =
-  locals wire:word
-  le byte 255 else refused
-  shl wire byte 56
-  call packed_store_prefix key index wire 1 ?
-  return ok
+surface frame {
+  let wire:word;
+  guard byte <= 255 else refused;
+  shl(wire, byte, 56);
+  invoke packed_store_prefix(key, index, wire, 1) ?;
+  return ok;
 refused:
-  return err
+  return err;
+}
 end
 
 # Load the next one to eight bytes, left-aligned in a big-endian word.
 # Ignore every byte after the caller's logical limit, including spare space.
 proc packed_prefix_word in key:ref<PackedBytes> index:word limit:word window?:word ok = window err =
-  locals capacity:word data:ref<owner> slot:word skip:word shift:word value:word next:word room:word part:word
-  call packed_len key capacity ?
-  lt index limit else refused
-  le limit capacity else refused
-  ref.field data key data
-  shr slot index 3
-  ref.load value data slot else invalid
-  sub room limit index
-  and skip index 7
-  eq skip 0 -> mask shifted
+surface frame {
+  let capacity:word, data:ref<owner>, slot:word, skip:word, shift:word, value:word, next:word, room:word, part:word;
+  invoke packed_len(key, capacity) ?;
+  guard index < limit else refused;
+  guard limit <= capacity else refused;
+  ref.field(data, key, data);
+  slot = index >> 3;
+  ref.load(value, data, slot) else invalid;
+  room = limit -% index;
+  skip = index & 7;
+  guard skip == 0 -> mask, shifted;
 shifted:
-  shl shift skip 3
-  shl value value shift
-  sub part 8 skip
-  le room part -> mask second
+  shl(shift, skip, 3);
+  shl(value, value, shift);
+  part = 8 -% skip;
+  guard room <= part -> mask, second;
 second:
-  add slot slot 1
-  ref.load next data slot else invalid
-  sub shift 64 shift
-  shr next next shift
-  or value value next
+  slot = slot +% 1;
+  ref.load(next, data, slot) else invalid;
+  shift = 64 -% shift;
+  shr(next, next, shift);
+  value = value | next;
 mask:
-  lt room 8 else done
-  sub shift 8 room
-  shl shift shift 3
-  shr value value shift
-  shl value value shift
+  guard room < 8 else done;
+  shift = 8 -% room;
+  shl(shift, shift, 3);
+  shr(value, value, shift);
+  shl(value, value, shift);
 done:
-  drop data
-  set window value
-  return ok
+  drop(data);
+  window = value;
+  return ok;
 invalid:
-  drop data
+  drop(data);
 refused:
-  return err
+  return err;
+}
 end
 
 # Each end fragment occupies a single destination word. In the middle,
 # aligned sources copy whole words; a shifted source needs just one new
 # word per iteration after loading the carry.
 proc packed_copy_range in dest:PackedBytes source:ref<PackedBytes> val at:word val start:word val count:word ok = err =
-  locals data:owner capacity:word source_size:word room:word limit:word src:ref<owner> from:word to:word left:word offset:word step:word wire:word read_slot:word write_slot:word words:word carry:word next:word shift:word right:word part:word
-  call packed_len source source_size ?
-  le start source_size else invalid
-  sub room source_size start
-  le count room else invalid
-  unpack dest data capacity
-  le at capacity else restore
-  sub room capacity at
-  le count room else restore
-  add limit start count
-  set from start
-  set to at
-  set left count
-  eq left 0 -> done leading
+surface frame {
+  let data:owner, capacity:word, source_size:word, room:word, limit:word, src:ref<owner>, from:word, to:word, left:word, offset:word, step:word, wire:word, read_slot:word, write_slot:word, words:word, carry:word, next:word, shift:word, right:word, part:word;
+  invoke packed_len(source, source_size) ?;
+  guard start <= source_size else invalid;
+  room = source_size -% start;
+  guard count <= room else invalid;
+  unpack(dest, data, capacity);
+  guard at <= capacity else restore;
+  room = capacity -% at;
+  guard count <= room else restore;
+  limit = start +% count;
+  from = start;
+  to = at;
+  left = count;
+  guard left == 0 -> done, leading;
 leading:
-  and offset to 7
-  eq offset 0 -> middle prefix
-prefix:
-  sub step 8 offset
-  select.lt step left step left step
-  call packed_prefix_word source from limit wire else restore
-  shr write_slot to 3
-  call replace_octets data write_slot offset step wire else restore
-  drop wire
-  add from from step
-  add to to step
-  sub left left step
-middle:
-  shr words left 3
-  eq words 0 -> tail borrow
-borrow:
-  ref.field src source data
-  shr read_slot from 3
-  shr write_slot to 3
-  and offset from 7
-  eq offset 0 -> aligned shifted
-aligned:
-  ref.load wire src read_slot else held
-  owner.store data write_slot wire else held
-  drop wire
-  add read_slot read_slot 1
-  add write_slot write_slot 1
-  sub words words 1
-  eq words 0 -> release aligned
-shifted:
-  shl shift offset 3
-  sub right 64 shift
-  ref.load carry src read_slot else held
-joined:
-  add read_slot read_slot 1
-  ref.load next src read_slot else held
-  shl wire carry shift
-  shr part next right
-  or wire wire part
-  owner.store data write_slot wire else held
-  drop wire
-  set carry next
-  add write_slot write_slot 1
-  sub words words 1
-  eq words 0 -> release joined
-release:
-  drop src
-  and left left 7
-  sub from limit left
-  shl to write_slot 3
-tail:
-  eq left 0 -> done suffix
+  offset = to & 7;
+  if offset != 0 {
+    step = 8 -% offset;
+    select.lt(step, left, step, left, step);
+    invoke packed_prefix_word(source, from, limit, wire) else restore;
+    write_slot = to >> 3;
+    invoke replace_octets(data, write_slot, offset, step, wire) else restore;
+    drop(wire);
+    from = from +% step;
+    to = to +% step;
+    left = left -% step;
+  }
+  words = left >> 3;
+  if words != 0 {
+    ref.field(src, source, data);
+    read_slot = from >> 3;
+    write_slot = to >> 3;
+    offset = from & 7;
+    guard offset == 0 -> aligned, shifted;
+  aligned:
+    ref.load(wire, src, read_slot) else held;
+    owner.store(data, write_slot, wire) else held;
+    drop(wire);
+    read_slot = read_slot +% 1;
+    write_slot = write_slot +% 1;
+    words = words -% 1;
+    guard words == 0 -> release, aligned;
+  shifted:
+    shl(shift, offset, 3);
+    right = 64 -% shift;
+    ref.load(carry, src, read_slot) else held;
+  joined:
+    read_slot = read_slot +% 1;
+    ref.load(next, src, read_slot) else held;
+    shl(wire, carry, shift);
+    shr(part, next, right);
+    wire = wire | part;
+    owner.store(data, write_slot, wire) else held;
+    drop(wire);
+    carry = next;
+    write_slot = write_slot +% 1;
+    words = words -% 1;
+    guard words == 0 -> release, joined;
+  release:
+    drop(src);
+    left = left & 7;
+    from = limit -% left;
+    shl(to, write_slot, 3);
+  }
+  guard left == 0 -> done, suffix;
 suffix:
-  call packed_prefix_word source from limit wire else restore
-  shr write_slot to 3
-  call replace_octets data write_slot 0 left wire else restore
+  invoke packed_prefix_word(source, from, limit, wire) else restore;
+  write_slot = to >> 3;
+  invoke replace_octets(data, write_slot, 0, left, wire) else restore;
 done:
-  pack dest data capacity
-  return ok
+  pack(dest, data, capacity);
+  return ok;
 held:
-  drop src
+  drop(src);
 restore:
-  pack dest data capacity
+  pack(dest, data, capacity);
 invalid:
-  return err
+  return err;
+}
 end
 
 # Scan high bits a packed word at a time. At most the caller's logical
 # prefix is counted when its last word also contains unused capacity.
 proc packed_ascii_end in key:ref<PackedBytes> start:word limit:word next?:word ok = next err =
-  locals capacity:word data:ref<owner> at:word slot:word skip:word shift:word value:word room:word step:word lane:word lanes:word other:word
-  call packed_len key capacity ?
-  le start limit else refused
-  le limit capacity else refused
-  ref.field data key data
-  set at start
+surface frame {
+  let capacity:word, data:ref<owner>, at:word, slot:word, skip:word, shift:word, value:word, room:word, step:word, lane:word, lanes:word, other:word;
+  invoke packed_len(key, capacity) ?;
+  guard start <= limit else refused;
+  guard limit <= capacity else refused;
+  ref.field(data, key, data);
+  at = start;
 scan:
-  lt at limit else done
-  shr slot at 3
-  and skip at 7
-  sub room limit at
-  eq skip 0 -> aligned single
+  guard at < limit else done;
+  slot = at >> 3;
+  skip = at & 7;
+  room = limit -% at;
+  guard skip == 0 -> aligned, single;
 aligned:
-  le 32 room else single
-  ref.load value data slot else invalid
-  add lane slot 1
-  ref.load lanes data lane else invalid
-  add lane lane 1
-  ref.load other data lane else invalid
-  or lanes lanes other
-  add lane lane 1
-  ref.load other data lane else invalid
-  or lanes lanes other
-  or lanes lanes value
-  and lanes lanes 0x8080808080808080
-  eq lanes 0 -> wide inspect
-wide:
-  add at at 32
-  jump scan
-single:
-  ref.load value data slot else invalid
-inspect:
-  shl shift skip 3
-  shl value value shift
-  and value value 0x8080808080808080
-  eq value 0 -> advance hit
-advance:
-  sub step 8 skip
-  select.lt step room step room step
-  add at at step
-  jump scan
-hit:
-  clz step value
-  shr step step 3
-  select.lt step room step room step
-  add at at step
+  guard 32 <= room else single;
+  ref.load(value, data, slot) else invalid;
+  lane = slot +% 1;
+  ref.load(lanes, data, lane) else invalid;
+  lane = lane +% 1;
+  ref.load(other, data, lane) else invalid;
+  lanes = lanes | other;
+  lane = lane +% 1;
+  ref.load(other, data, lane) else invalid;
+  lanes = lanes | other;
+  lanes = lanes | value;
+  lanes = lanes & 0x8080808080808080;
+  if lanes == 0 {
+    at = at +% 32;
+    goto scan;
+  single:
+    ref.load(value, data, slot) else invalid;
+  }
+  shl(shift, skip, 3);
+  shl(value, value, shift);
+  value = value & 0x8080808080808080;
+  if value == 0 {
+    step = 8 -% skip;
+    select.lt(step, room, step, room, step);
+    at = at +% step;
+    goto scan;
+  }
+  clz(step, value);
+  step = step >> 3;
+  select.lt(step, room, step, room, step);
+  at = at +% step;
 done:
-  drop data
-  set next at
-  return ok
+  drop(data);
+  next = at;
+  return ok;
 invalid:
-  drop data
+  drop(data);
 refused:
-  return err
+  return err;
+}
 end
 
 proc packed_starts_with in key:ref<PackedBytes> prefix:ref<PackedBytes> found?:word ok = found err =
-  locals a:ref<owner> b:ref<owner> size:word n:word full:word tail:word i:word x:word y:word shift:word
-  call packed_len key size else refused
-  call packed_len prefix n else refused
-  le n size else too_short
-  ref.field a key data
-  ref.field b prefix data
-  shr full n 3
-  and tail n 7
-  set i 0
+surface frame {
+  let a:ref<owner>, b:ref<owner>, size:word, n:word, full:word, tail:word, i:word, x:word, y:word, shift:word;
+  invoke packed_len(key, size) else refused;
+  invoke packed_len(prefix, n) else refused;
+  guard n <= size else too_short;
+  ref.field(a, key, data);
+  ref.field(b, prefix, data);
+  full = n >> 3;
+  tail = n & 7;
+  i = 0;
 blocks:
-  lt i full else partial
-  ref.load x a i else invalid
-  ref.load y b i else invalid
-  eq x y else different
-  add i i 1
-  jump blocks
+  guard i < full else partial;
+  ref.load(x, a, i) else invalid;
+  ref.load(y, b, i) else invalid;
+  guard x == y else different;
+  i = i +% 1;
+  goto blocks;
 partial:
-  eq tail 0 -> equal last
+  guard tail == 0 -> equal, last;
 last:
-  ref.load x a i else invalid
-  ref.load y b i else invalid
-  sub shift 8 tail
-  shl shift shift 3
-  shr x x shift
-  shr y y shift
-  eq x y -> equal different
+  ref.load(x, a, i) else invalid;
+  ref.load(y, b, i) else invalid;
+  shift = 8 -% tail;
+  shl(shift, shift, 3);
+  shr(x, x, shift);
+  shr(y, y, shift);
+  guard x == y -> equal, different;
 equal:
-  set found 1
-  jump done
+  found = 1;
+  goto done;
 different:
-  set found 0
+  found = 0;
 done:
-  drop b
-  drop a
-  return ok
+  drop(b);
+  drop(a);
+  return ok;
 too_short:
-  set found 0
-  return ok
+  found = 0;
+  return ok;
 invalid:
-  drop b
-  drop a
+  drop(b);
+  drop(a);
 refused:
-  return err
+  return err;
+}
 end
 
 
 # Fold the same stream as PackedBytes: owner length, packed words, byte length.
 # Callers can pass src[offset,count] to borrow an interior window.
 proc packed_bytes_hash in src:bytes hash?:word ok = hash err =
-  locals n:word full:word tail:word words:word i:word at:word w:word last:word
-  bytes.len n src
-  shr full n 3
-  and tail n 7
-  select.eq words tail 0 0 1
-  add words full words
-  set hash 0
-  call hash_seed hash else invalid
-  call fold_word words hash else invalid
-  set i 0
-  set at 0
+surface frame {
+  let n:word, full:word, tail:word, words:word, i:word, at:word, w:word, last:word;
+  n = src.len;
+  full = n >> 3;
+  tail = n & 7;
+  select.eq(words, tail, 0, 0, 1);
+  words = full +% words;
+  hash = 0;
+  invoke hash_seed(hash) else invalid;
+  invoke fold_word(words, hash) else invalid;
+  i = 0;
+  at = 0;
 blocks:
-  lt i full else remainder
-  bytes.read w src at u64be else invalid
-  call fold_word w hash else invalid
-  add at at 8
-  add i i 1
-  jump blocks
+  guard i < full else remainder;
+  bytes.read(w, src, at, u64be) else invalid;
+  invoke fold_word(w, hash) else invalid;
+  at = at +% 8;
+  i = i +% 1;
+  goto blocks;
 remainder:
-  eq tail 0 -> finish partial
-partial:
-  call packed_tail src at tail last else invalid
-  call fold_word last hash else invalid
-finish:
-  call fold_word n hash else invalid
-  call hash_finish hash else invalid
-  return ok
+  if tail != 0 {
+    invoke packed_tail(src, at, tail, last) else invalid;
+    invoke fold_word(last, hash) else invalid;
+  }
+  invoke fold_word(n, hash) else invalid;
+  invoke hash_finish(hash) else invalid;
+  return ok;
 invalid:
-  drop hash
-  return err
+  drop(hash);
+  return err;
+}
 end
 
 proc packed_eq_bytes in key:ref<PackedBytes> src:bytes equal?:word ok = equal err =
-  locals data:ref<owner> n:word size:word full:word tail:word i:word at:word w:word last:word resident:word
-  bytes.len n src
-  call packed_len key size else invalid
-  eq size n else unequal_size
-  shr full n 3
-  and tail n 7
-  ref.field data key data
-  set i 0
-  set at 0
+surface frame {
+  let data:ref<owner>, n:word, size:word, full:word, tail:word, i:word, at:word, w:word, last:word, resident:word;
+  n = src.len;
+  invoke packed_len(key, size) else invalid;
+  guard size == n else unequal_size;
+  full = n >> 3;
+  tail = n & 7;
+  ref.field(data, key, data);
+  i = 0;
+  at = 0;
 blocks:
-  lt i full else remainder
-  bytes.read w src at u64be else release
-  ref.load resident data i else release
-  eq resident w else unequal
-  add at at 8
-  add i i 1
-  jump blocks
+  guard i < full else remainder;
+  bytes.read(w, src, at, u64be) else release;
+  ref.load(resident, data, i) else release;
+  guard resident == w else unequal;
+  at = at +% 8;
+  i = i +% 1;
+  goto blocks;
 remainder:
-  eq tail 0 -> identical partial
-partial:
-  call packed_tail src at tail last else release
-  ref.load resident data i else release
-  eq resident last else unequal
-identical:
-  set equal 1
-  jump done
+  if tail != 0 {
+    invoke packed_tail(src, at, tail, last) else release;
+    ref.load(resident, data, i) else release;
+    guard resident == last else unequal;
+  }
+  equal = 1;
+  goto done;
 unequal:
-  set equal 0
+  equal = 0;
 done:
-  drop data
-  return ok
+  drop(data);
+  return ok;
 unequal_size:
-  set equal 0
-  return ok
+  equal = 0;
+  return ok;
 release:
-  drop data
+  drop(data);
 invalid:
-  return err
+  return err;
+}
 end

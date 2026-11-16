@@ -2,42 +2,46 @@ import owned_vector.vive
 
 # Reverse the half-open interval [first, end). Invalid intervals change nothing.
 proc vector_reverse<T> in vec:Vector<T> first:word end:word ok = err =
-  locals i:word j:word n:word
-  buffer.len n vec
-  le first end else invalid
-  le end n else invalid
-  set i first
-  set j end
+surface frame {
+  let i:word, j:word, n:word;
+  buffer.len(n, vec);
+  guard first <= end else invalid;
+  guard end <= n else invalid;
+  i = first;
+  j = end;
 again:
-  lt i j else done
-  sub j j 1
-  lt i j else done
-  buffer.swap vec i j else invalid
-  add i i 1
-  jump again
+  guard i < j else done;
+  j = j -% 1;
+  guard i < j else done;
+  buffer.swap(vec, i, j) else invalid;
+  i = i +% 1;
+  goto again;
 done:
-  return ok
+  return ok;
 invalid:
-  return err
+  return err;
+}
 end
 
 # Rotate [first,end) so that the item at middle becomes the first. Each
 # half keeps its original order; middle may equal either boundary.
 proc vector_rotate<T> in vec:Vector<T> first:word middle:word end:word ok = err =
-  locals n:word
-  buffer.len n vec
-  le first middle else invalid
-  le middle end else invalid
-  le end n else invalid
-  eq first middle -> done more
+surface frame {
+  let n:word;
+  buffer.len(n, vec);
+  guard first <= middle else invalid;
+  guard middle <= end else invalid;
+  guard end <= n else invalid;
+  guard first == middle -> done, more;
 more:
-  eq middle end -> done reverse
+  guard middle == end -> done, reverse;
 reverse:
-  call vector_reverse<T> vec first middle else invalid
-  call vector_reverse<T> vec middle end else invalid
-  call vector_reverse<T> vec first end else invalid
+  invoke vector_reverse<T>(vec, first, middle) else invalid;
+  invoke vector_reverse<T>(vec, middle, end) else invalid;
+  invoke vector_reverse<T>(vec, first, end) else invalid;
 done:
-  return ok
+  return ok;
 invalid:
-  return err
+  return err;
+}
 end

@@ -7,738 +7,786 @@ import word_ranges.vive
 private record BTreeMap<K,V> nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word
 
 private proc tree_words in cap:word words:word ok = err =
+surface frame {
   # Every non-root node has at least four entries. Include the root and
   # sentinel and leave room for a transient split during insertion.
-  shr words cap 2
-  add words words 3
-  le words 922337203685477580 else refused
-  mul words words 20
-  return ok
+  words = cap >> 2;
+  words = words +% 3;
+  guard words <= 922337203685477580 else refused;
+  words = words *% 20;
+  return ok;
 refused:
-  return err
+  return err;
+}
 end
 
 proc btree_init<K,V> in tree?:BTreeMap<K,V> reserve:word ok tree reserve err reserve
-  locals nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word cap:word words:word
-  select.lt cap reserve 4 4 reserve
-  set words 0
-  call tree_words cap words else refused
-  owner.new nodes words else refused
-  owner.new links cap else drop_nodes
-  slots.init entries cap else drop_links
-  set root 20
-  set top_node 40
-  set free_node 0
-  set top 0
-  set free 0
-  pack tree nodes entries links root top_node free_node top free
-  return ok
+surface frame {
+  let nodes:owner, entries:slots<KeyValue<K,V>>, links:owner, root:word, top_node:word, free_node:word, top:word, free:word, cap:word, words:word;
+  select.lt(cap, reserve, 4, 4, reserve);
+  words = 0;
+  invoke tree_words(cap, words) else refused;
+  owner.new(nodes, words) else refused;
+  owner.new(links, cap) else drop_nodes;
+  slots.init(entries, cap) else drop_links;
+  root = 20;
+  top_node = 40;
+  free_node = 0;
+  top = 0;
+  free = 0;
+  pack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  return ok;
 drop_links:
-  drop links
+  drop(links);
 drop_nodes:
-  drop nodes
+  drop(nodes);
 refused:
-  return err
+  return err;
+}
 end
 
 proc btree_len<K,V> in tree:BTreeMap<K,V> size?:word ok tree size err tree
-  locals nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word
-  unpack tree nodes entries links root top_node free_node top free
-  slots.len size entries
-  pack tree nodes entries links root top_node free_node top free
-  return ok
+surface frame {
+  let nodes:owner, entries:slots<KeyValue<K,V>>, links:owner, root:word, top_node:word, free_node:word, top:word, free:word;
+  unpack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  slots.len(size, entries);
+  pack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  return ok;
+}
 end
 
 proc btree_read_len<K,V> in tree:ref<BTreeMap<K,V>> size?:word ok = size err =
-  locals entries:ref<slots<KeyValue<K,V>>>
-  ref.field entries tree entries
-  slots.len size entries
-  drop entries
-  return ok
+surface frame {
+  let entries:ref<slots<KeyValue<K,V>>>;
+  ref.field(entries, tree, entries);
+  slots.len(size, entries);
+  drop(entries);
+  return ok;
+}
 end
 
 proc btree_is_empty<K,V> in tree:ref<BTreeMap<K,V>> empty?:word ok = empty err =
-  locals n:word
-  call btree_read_len<K,V> tree n ?
-  select.eq empty n 0 1 0
-  return ok
+surface frame {
+  let n:word;
+  invoke btree_read_len<K,V>(tree, n) ?;
+  empty = n == 0;
+  return ok;
+}
 end
 
 proc btree_drop<K,V> in tree:BTreeMap<K,V> ok - err -
-  drop tree
-  return ok
+surface frame {
+  drop(tree);
+  return ok;
+}
 end
 
 private proc tree_key_order<K,V> in nodes:owner entries:slots<KeyValue<K,V>> needle:ref<K> at:word hit:word order:word ok = err =
-  locals pair:ref<KeyValue<K,V>> key:ref<K>
-  owner.load hit nodes at else invalid
-  slots.borrow pair entries hit else invalid
-  ref.field key pair key
-  ref.cmp order key needle
-  drop key
-  drop pair
-  return ok
+surface frame {
+  let pair:ref<KeyValue<K,V>>, key:ref<K>;
+  owner.load(hit, nodes, at) else invalid;
+  slots.borrow(pair, entries, hit) else invalid;
+  ref.field(key, pair, key);
+  ref.cmp(order, key, needle);
+  drop(key);
+  drop(pair);
+  return ok;
 invalid:
-  return err
+  return err;
+}
 end
 
 # Check the rightmost key first. Ascending insertions and queries beyond a
 # subtree can select its last child after one comparison. On a miss, pos is
 # the child to descend into or the insertion point in a leaf.
 private proc tree_scan<K,V> in nodes:owner entries:slots<KeyValue<K,V>> needle:ref<K> node:word pos:word hit:word ok = err =
-  locals count:word at:word order:word
-  set pos 0
-  owner.load count nodes node else absent
-  eq count 0 -> absent last
+surface frame {
+  let count:word, at:word, order:word;
+  pos = 0;
+  owner.load(count, nodes, node) else absent;
+  guard count == 0 -> absent, last;
 last:
-  add at node count
-  set order 0
-  call tree_key_order<K,V> nodes entries needle at hit order else absent
-  eq order 0 -> tail check_last
-tail:
-  set pos count
-  return err
-check_last:
-  sub count count 1
-  eq order 1 -> found_last again
+  at = node +% count;
+  order = 0;
+  invoke tree_key_order<K,V>(nodes, entries, needle, at, hit, order) else absent;
+  if order == 0 {
+    pos = count;
+    return err;
+  }
+  count = count -% 1;
+  guard order == 1 -> found_last, again;
 found_last:
-  set pos count
-  return ok
+  pos = count;
+  return ok;
 again:
-  lt pos count else absent
-  add at node 1
-  add at at pos
-  call tree_key_order<K,V> nodes entries needle at hit order else absent
-  eq order 0 -> advance stop
-advance:
-  add pos pos 1
-  jump again
-stop:
-  eq order 1 -> found absent
+  guard pos < count else absent;
+  at = node +% 1;
+  at = at +% pos;
+  invoke tree_key_order<K,V>(nodes, entries, needle, at, hit, order) else absent;
+  if order == 0 {
+    pos = pos +% 1;
+    goto again;
+  }
+  guard order == 1 -> found, absent;
 found:
-  return ok
+  return ok;
 absent:
-  return err
+  return err;
+}
 end
 
 private proc tree_find<K,V> in nodes:owner entries:slots<KeyValue<K,V>> needle:ref<K> root:word node:word pos:word hit:word ok = err =
-  locals at:word child:word
-  set node root
+surface frame {
+  let at:word, child:word;
+  node = root;
 again:
-  call tree_scan<K,V> nodes entries needle node pos hit -> found descend
+  invoke tree_scan<K,V>(nodes, entries, needle, node, pos, hit) -> found, descend;
 descend:
-  add at node 10
-  owner.load child nodes at else absent
-  eq child 0 -> absent branch
+  at = node +% 10;
+  owner.load(child, nodes, at) else absent;
+  guard child == 0 -> absent, branch;
 branch:
-  add at at pos
-  owner.load child nodes at else absent
-  eq child 0 -> absent next
+  at = at +% pos;
+  owner.load(child, nodes, at) else absent;
+  guard child == 0 -> absent, next;
 next:
-  set node child
-  jump again
+  node = child;
+  goto again;
 found:
-  return ok
+  return ok;
 absent:
-  return err
+  return err;
+}
 end
 
 proc btree_contains<K,V> in tree:BTreeMap<K,V> query:K found?:word ok tree query found err tree query
-  locals nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word needle:ref<K> node:word pos:word slot:word
-  unpack tree nodes entries links root top_node free_node top free
-  set node 0
-  set pos 0
-  set slot 0
-  ref.local needle query
-  call tree_find<K,V> nodes entries needle root node pos slot -> present missing
+surface frame {
+  let nodes:owner, entries:slots<KeyValue<K,V>>, links:owner, root:word, top_node:word, free_node:word, top:word, free:word, needle:ref<K>, node:word, pos:word, slot:word;
+  unpack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  node = 0;
+  pos = 0;
+  slot = 0;
+  ref.local(needle, query);
+  invoke tree_find<K,V>(nodes, entries, needle, root, node, pos, slot) -> present, missing;
 present:
-  set found 1
-  jump done
+  found = 1;
+  goto done;
 missing:
-  set found 0
+  found = 0;
 done:
-  drop needle
-  pack tree nodes entries links root top_node free_node top free
-  return ok
+  drop(needle);
+  pack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  return ok;
+}
 end
 
 private proc tree_grow<K,V> in nodes:owner links:owner entries:slots<KeyValue<K,V>> cap:word ok = err =
-  locals next:word words:word
-  le cap 9223372036854775807 else refused
-  add next cap cap
-  select.lt next next 4 4 next
-  set words 0
-  call tree_words next words else refused
-  owner.grow nodes words else refused
-  owner.grow links next else refused
-  slots.reserve entries next else refused
-  return ok
+surface frame {
+  let next:word, words:word;
+  guard cap <= 9223372036854775807 else refused;
+  next = cap +% cap;
+  select.lt(next, next, 4, 4, next);
+  words = 0;
+  invoke tree_words(next, words) else refused;
+  owner.grow(nodes, words) else refused;
+  owner.grow(links, next) else refused;
+  slots.reserve(entries, next) else refused;
+  return ok;
 refused:
-  return err
+  return err;
+}
 end
 
 # A deleted node uses its first word for the free list. Set the child-zero
 # link explicitly so a recycled leaf never inherits children from an old node.
 private proc tree_new_node in nodes:owner top_node:word free_node:word node:word ok = err =
-  locals at:word size:word room:word
-  eq free_node 0 -> fresh reuse
-fresh:
-  owner.len size nodes
-  le top_node size else invalid
-  sub room size top_node
-  le 20 room else invalid
-  set node top_node
-  add top_node top_node 20
-  jump initialize
-reuse:
-  set node free_node
-  owner.load free_node nodes node else invalid
+surface frame {
+  let at:word, size:word, room:word;
+  if free_node == 0 {
+    owner.len(size, nodes);
+    guard top_node <= size else invalid;
+    room = size -% top_node;
+    guard 20 <= room else invalid;
+    node = top_node;
+    top_node = top_node +% 20;
+    goto initialize;
+  }
+  node = free_node;
+  owner.load(free_node, nodes, node) else invalid;
 initialize:
-  owner.store nodes node 0 else invalid
-  add at node 10
-  owner.store nodes at 0 else invalid
-  return ok
+  owner.store(nodes, node, 0) else invalid;
+  at = node +% 10;
+  owner.store(nodes, at, 0) else invalid;
+  return ok;
 invalid:
-  return err
+  return err;
+}
 end
 
 # Split a full child of a non-full parent, promoting its middle entry.
 private proc tree_split in nodes:owner top_node:word free_node:word parent:word pos:word child:word ok = err =
-  locals right:word src:word dst:word n:word count:word median:word a:word
-  set right 0
-  call tree_new_node nodes top_node free_node right else invalid
-  add src child 6
-  add dst right 1
-  set n 4
-  call word_copy_within nodes src dst n else invalid
-  add src child 10
-  owner.load a nodes src else invalid
-  eq a 0 -> promote children
-children:
-  add src child 15
-  add dst right 10
-  set n 5
-  call word_copy_within nodes src dst n else invalid
-promote:
-  owner.load count nodes parent else invalid
-  sub n count pos
-  add src parent 1
-  add src src pos
-  add dst src 1
-  call word_copy_within nodes src dst n else invalid
-  add a child 5
-  owner.load median nodes a else invalid
-  owner.store nodes src median else invalid
-  add src parent 11
-  add src src pos
-  add dst src 1
-  call word_copy_within nodes src dst n else invalid
-  owner.store nodes src right else invalid
-  owner.store nodes child 4 else invalid
-  owner.store nodes right 4 else invalid
-  add count count 1
-  owner.store nodes parent count else invalid
-  return ok
+surface frame {
+  let right:word, src:word, dst:word, n:word, count:word, median:word, a:word;
+  right = 0;
+  invoke tree_new_node(nodes, top_node, free_node, right) else invalid;
+  src = child +% 6;
+  dst = right +% 1;
+  n = 4;
+  invoke word_copy_within(nodes, src, dst, n) else invalid;
+  src = child +% 10;
+  owner.load(a, nodes, src) else invalid;
+  if a != 0 {
+    src = child +% 15;
+    dst = right +% 10;
+    n = 5;
+    invoke word_copy_within(nodes, src, dst, n) else invalid;
+  }
+  owner.load(count, nodes, parent) else invalid;
+  n = count -% pos;
+  src = parent +% 1;
+  src = src +% pos;
+  dst = src +% 1;
+  invoke word_copy_within(nodes, src, dst, n) else invalid;
+  a = child +% 5;
+  owner.load(median, nodes, a) else invalid;
+  owner.store(nodes, src, median) else invalid;
+  src = parent +% 11;
+  src = src +% pos;
+  dst = src +% 1;
+  invoke word_copy_within(nodes, src, dst, n) else invalid;
+  owner.store(nodes, src, right) else invalid;
+  owner.store(nodes, child, 4) else invalid;
+  owner.store(nodes, right, 4) else invalid;
+  count = count +% 1;
+  owner.store(nodes, parent, count) else invalid;
+  return ok;
 invalid:
-  return err
+  return err;
+}
 end
 
 # Descend through non-full nodes, splitting a full child before entry.
 # On success node/pos identify a leaf with room for this absent key.
 private proc tree_leaf<K,V> in nodes:owner entries:slots<KeyValue<K,V>> needle:ref<K> root:word top_node:word free_node:word node:word pos:word ok = err =
-  locals count:word child:word at:word hit:word parent:word zero:word order:word
-  set hit 0
-  owner.load count nodes root else invalid
-  eq count 9 -> split_root start
-split_root:
-  set parent 0
-  call tree_new_node nodes top_node free_node parent else invalid
-  add at parent 10
-  owner.store nodes at root else invalid
-  set zero 0
-  call tree_split nodes top_node free_node parent zero root else invalid
-  set root parent
-start:
-  set node root
+surface frame {
+  let count:word, child:word, at:word, hit:word, parent:word, zero:word, order:word;
+  hit = 0;
+  owner.load(count, nodes, root) else invalid;
+  if count == 9 {
+    parent = 0;
+    invoke tree_new_node(nodes, top_node, free_node, parent) else invalid;
+    at = parent +% 10;
+    owner.store(nodes, at, root) else invalid;
+    zero = 0;
+    invoke tree_split(nodes, top_node, free_node, parent, zero, root) else invalid;
+    root = parent;
+  }
+  node = root;
 scan:
-  call tree_scan<K,V> nodes entries needle node pos hit -> invalid descend
+  invoke tree_scan<K,V>(nodes, entries, needle, node, pos, hit) -> invalid, descend;
 descend:
-  add at node 10
-  owner.load child nodes at else invalid
-  eq child 0 -> done branch
-branch:
-  add at at pos
-  owner.load child nodes at else invalid
-  owner.load count nodes child else invalid
-  eq count 9 -> split next
-split:
-  call tree_split nodes top_node free_node node pos child else invalid
-  # The old child spans both halves. Only its newly promoted median can
-  # change the insertion's direction or expose an equal resident.
-  add at node 1
-  add at at pos
-  set order 0
-  call tree_key_order<K,V> nodes entries needle at hit order else invalid
-  eq order 1 -> invalid side
-side:
-  eq order 0 -> right next
-right:
-  add at node 11
-  add at at pos
-  owner.load child nodes at else invalid
-next:
-  set node child
-  jump scan
-done:
-  return ok
+  at = node +% 10;
+  owner.load(child, nodes, at) else invalid;
+  if child != 0 {
+    at = at +% pos;
+    owner.load(child, nodes, at) else invalid;
+    owner.load(count, nodes, child) else invalid;
+    guard count == 9 -> split, next;
+  split:
+    invoke tree_split(nodes, top_node, free_node, node, pos, child) else invalid;
+    # The old child spans both halves. Only its newly promoted median can
+    # change the insertion's direction or expose an equal resident.
+    at = node +% 1;
+    at = at +% pos;
+    order = 0;
+    invoke tree_key_order<K,V>(nodes, entries, needle, at, hit, order) else invalid;
+    guard order == 1 -> invalid, side;
+  side:
+    guard order == 0 -> right, next;
+  right:
+    at = node +% 11;
+    at = at +% pos;
+    owner.load(child, nodes, at) else invalid;
+  next:
+    node = child;
+    goto scan;
+  }
+  return ok;
 invalid:
-  return err
+  return err;
+}
 end
 
 # Insert into an already located nonfull leaf, taking the next free slot.
 private proc tree_leaf_put<K,V> in nodes:owner links:owner entries:slots<KeyValue<K,V>> node:word pos:word top:word free:word key:K value:V ok nodes links entries node pos top free err =
-  locals slot:word count:word src:word dst:word length:word pair:KeyValue<K,V>
-  eq free 0 -> fresh reuse
-fresh:
-  set slot top
-  add top top 1
-  jump shift
-reuse:
-  sub slot free 1
-  owner.load free links slot else refused
+surface frame {
+  let slot:word, count:word, src:word, dst:word, length:word, pair:KeyValue<K,V>;
+  if free == 0 {
+    slot = top;
+    top = top +% 1;
+    goto shift;
+  }
+  slot = free -% 1;
+  owner.load(free, links, slot) else refused;
 shift:
-  owner.load count nodes node else refused
-  add src node 1
-  add src src pos
-  add dst src 1
-  sub length count pos
-  call word_copy_within nodes src dst length else refused
-  owner.store nodes src slot else refused
-  add count count 1
-  owner.store nodes node count else refused
-  pack pair key value
-  slots.put entries slot pair else refuse_pair
-  return ok
+  owner.load(count, nodes, node) else refused;
+  src = node +% 1;
+  src = src +% pos;
+  dst = src +% 1;
+  length = count -% pos;
+  invoke word_copy_within(nodes, src, dst, length) else refused;
+  owner.store(nodes, src, slot) else refused;
+  count = count +% 1;
+  owner.store(nodes, node, count) else refused;
+  pack(pair, key, value);
+  slots.put(entries, slot, pair) else refuse_pair;
+  return ok;
 refuse_pair:
-  unpack pair key value
-  jump refused
+  unpack(pair, key, value);
+  goto refused;
 refused:
-  return err
+  return err;
+}
 end
 
 # On duplicate or refused growth, the caller retains both incoming values.
 proc btree_try_insert<K,V> in tree:BTreeMap<K,V> key:K value:V ok tree err =
-  locals nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word needle:ref<K> node:word pos:word slot:word cap:word
-  unpack tree nodes entries links root top_node free_node top free
-  set node 0
-  set pos 0
-  set slot 0
-  ref.local needle key
+surface frame {
+  let nodes:owner, entries:slots<KeyValue<K,V>>, links:owner, root:word, top_node:word, free_node:word, top:word, free:word, needle:ref<K>, node:word, pos:word, slot:word, cap:word;
+  unpack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  node = 0;
+  pos = 0;
+  slot = 0;
+  ref.local(needle, key);
   # Only probe separately when a new element would require allocation.
   # At capacity, detect a duplicate before requesting any storage.
-  eq free 0 -> capacity locate
+  guard free == 0 -> capacity, locate;
 capacity:
-  slots.capacity cap entries
-  lt top cap -> locate check_duplicate
+  slots.capacity(cap, entries);
+  guard top < cap -> locate, check_duplicate;
 check_duplicate:
-  eq root 0 -> grow first_probe
+  guard root == 0 -> grow, first_probe;
 first_probe:
-  call tree_find<K,V> nodes entries needle root node pos slot -> refused_loan grow
+  invoke tree_find<K,V>(nodes, entries, needle, root, node, pos, slot) -> refused_loan, grow;
 grow:
-  call tree_grow<K,V> nodes links entries cap else refused_loan
-  eq root 0 -> first_root locate
+  invoke tree_grow<K,V>(nodes, links, entries, cap) else refused_loan;
+  guard root == 0 -> first_root, locate;
 first_root:
-  set root 20
-  set top_node 40
+  root = 20;
+  top_node = 40;
 locate:
-  call tree_leaf<K,V> nodes entries needle root top_node free_node node pos else refused_loan
-  drop needle
-  call tree_leaf_put<K,V> nodes links entries node pos top free key value else refused
-  pack tree nodes entries links root top_node free_node top free
-  return ok
+  invoke tree_leaf<K,V>(nodes, entries, needle, root, top_node, free_node, node, pos) else refused_loan;
+  drop(needle);
+  invoke tree_leaf_put<K,V>(nodes, links, entries, node, pos, top, free, key, value) else refused;
+  pack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  return ok;
 refused_loan:
-  drop needle
+  drop(needle);
 refused:
-  pack tree nodes entries links root top_node free_node top free
-  return err
+  pack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  return err;
+}
 end
 
 # Fast read of a word-valued mapping. The resident key never leaves its slot.
 proc btree_get_word<K> in tree:BTreeMap<K,word> query:K value?:word ok tree query value err tree query
-  locals nodes:owner entries:slots<KeyValue<K,word>> links:owner root:word top_node:word free_node:word top:word free:word needle:ref<K> node:word pos:word slot:word pair:ref<KeyValue<K,word>> v:ref<word>
-  unpack tree nodes entries links root top_node free_node top free
-  set node 0
-  set pos 0
-  set slot 0
-  ref.local needle query
-  call tree_find<K,word> nodes entries needle root node pos slot else missing
-  slots.borrow pair entries slot else missing
-  ref.field v pair value
-  ref.word value v
-  drop v
-  drop pair
-  drop needle
-  pack tree nodes entries links root top_node free_node top free
-  return ok
+surface frame {
+  let nodes:owner, entries:slots<KeyValue<K,word>>, links:owner, root:word, top_node:word, free_node:word, top:word, free:word, needle:ref<K>, node:word, pos:word, slot:word, pair:ref<KeyValue<K,word>>, v:ref<word>;
+  unpack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  node = 0;
+  pos = 0;
+  slot = 0;
+  ref.local(needle, query);
+  invoke tree_find<K,word>(nodes, entries, needle, root, node, pos, slot) else missing;
+  slots.borrow(pair, entries, slot) else missing;
+  ref.field(v, pair, value);
+  ref.word(value, v);
+  drop(v);
+  drop(pair);
+  drop(needle);
+  pack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  return ok;
 missing:
-  drop needle
-  pack tree nodes entries links root top_node free_node top free
-  return err
+  drop(needle);
+  pack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  return err;
+}
 end
 
 # Remove the first/last/internal slot in a leaf without moving any payload.
 private proc tree_leaf_erase in nodes:owner node:word pos:word removed:word ok = err =
-  locals count:word a:word b:word length:word
-  owner.load count nodes node else invalid
-  add a node 1
-  add a a pos
-  owner.load removed nodes a else invalid
-  add b a 1
-  sub count count 1
-  sub length count pos
-  call word_copy_within nodes b a length else invalid
-  owner.store nodes node count else invalid
-  return ok
+surface frame {
+  let count:word, a:word, b:word, length:word;
+  owner.load(count, nodes, node) else invalid;
+  a = node +% 1;
+  a = a +% pos;
+  owner.load(removed, nodes, a) else invalid;
+  b = a +% 1;
+  count = count -% 1;
+  length = count -% pos;
+  invoke word_copy_within(nodes, b, a, length) else invalid;
+  owner.store(nodes, node, count) else invalid;
+  return ok;
 invalid:
-  return err
+  return err;
+}
 end
 
 # Append the separator and all of right to left, remove one parent key/edge,
 # and recycle the empty right node. The two children have four entries each.
 private proc tree_merge in nodes:owner parent:word pos:word left:word right:word free_node:word ok = err =
-  locals a:word b:word length:word count:word value:word
-  add a parent 1
-  add a a pos
-  owner.load value nodes a else invalid
-  add b left 5
-  owner.store nodes b value else invalid
-  add a right 1
-  add b left 6
-  set length 4
-  call word_copy_within nodes a b length else invalid
-  add a right 10
-  owner.load value nodes a else invalid
-  eq value 0 -> parent_keys children
-children:
-  add b left 15
-  set length 5
-  call word_copy_within nodes a b length else invalid
-parent_keys:
-  owner.store nodes left 9 else invalid
-  owner.load count nodes parent else invalid
-  sub count count 1
-  sub length count pos
-  add b parent 1
-  add b b pos
-  add a b 1
-  call word_copy_within nodes a b length else invalid
-  add b parent 11
-  add b b pos
-  add a b 1
-  call word_copy_within nodes a b length else invalid
-  owner.store nodes parent count else invalid
-  owner.store nodes right free_node else invalid
-  set free_node right
-  return ok
+surface frame {
+  let a:word, b:word, length:word, count:word, value:word;
+  a = parent +% 1;
+  a = a +% pos;
+  owner.load(value, nodes, a) else invalid;
+  b = left +% 5;
+  owner.store(nodes, b, value) else invalid;
+  a = right +% 1;
+  b = left +% 6;
+  length = 4;
+  invoke word_copy_within(nodes, a, b, length) else invalid;
+  a = right +% 10;
+  owner.load(value, nodes, a) else invalid;
+  if value != 0 {
+    b = left +% 15;
+    length = 5;
+    invoke word_copy_within(nodes, a, b, length) else invalid;
+  }
+  owner.store(nodes, left, 9) else invalid;
+  owner.load(count, nodes, parent) else invalid;
+  count = count -% 1;
+  length = count -% pos;
+  b = parent +% 1;
+  b = b +% pos;
+  a = b +% 1;
+  invoke word_copy_within(nodes, a, b, length) else invalid;
+  b = parent +% 11;
+  b = b +% pos;
+  a = b +% 1;
+  invoke word_copy_within(nodes, a, b, length) else invalid;
+  owner.store(nodes, parent, count) else invalid;
+  owner.store(nodes, right, free_node) else invalid;
+  free_node = right;
+  return ok;
 invalid:
-  return err
+  return err;
+}
 end
 
 # Move the parent's separating key down and the left sibling's last key up.
 private proc tree_lend_left in nodes:owner parent:word pos:word child:word sibling:word ok = err =
-  locals a:word b:word n:word length:word key:word at:word child0:word
-  add a child 1
-  add b a 1
-  set length 4
-  call word_copy_within nodes a b length else invalid
-  add at parent pos
-  owner.load key nodes at else invalid
-  owner.store nodes a key else invalid
-  owner.load n nodes sibling else invalid
-  add a sibling n
-  owner.load key nodes a else invalid
-  owner.store nodes at key else invalid
-  add a child 10
-  owner.load child0 nodes a else invalid
-  eq child0 0 -> counts children
-children:
-  add b a 1
-  set length 5
-  call word_copy_within nodes a b length else invalid
-  add b sibling 10
-  add b b n
-  owner.load child0 nodes b else invalid
-  owner.store nodes a child0 else invalid
-counts:
-  sub n n 1
-  owner.store nodes sibling n else invalid
-  owner.store nodes child 5 else invalid
-  return ok
+surface frame {
+  let a:word, b:word, n:word, length:word, key:word, at:word, child0:word;
+  a = child +% 1;
+  b = a +% 1;
+  length = 4;
+  invoke word_copy_within(nodes, a, b, length) else invalid;
+  at = parent +% pos;
+  owner.load(key, nodes, at) else invalid;
+  owner.store(nodes, a, key) else invalid;
+  owner.load(n, nodes, sibling) else invalid;
+  a = sibling +% n;
+  owner.load(key, nodes, a) else invalid;
+  owner.store(nodes, at, key) else invalid;
+  a = child +% 10;
+  owner.load(child0, nodes, a) else invalid;
+  if child0 != 0 {
+    b = a +% 1;
+    length = 5;
+    invoke word_copy_within(nodes, a, b, length) else invalid;
+    b = sibling +% 10;
+    b = b +% n;
+    owner.load(child0, nodes, b) else invalid;
+    owner.store(nodes, a, child0) else invalid;
+  }
+  n = n -% 1;
+  owner.store(nodes, sibling, n) else invalid;
+  owner.store(nodes, child, 5) else invalid;
+  return ok;
 invalid:
-  return err
+  return err;
+}
 end
 
 # Symmetric rotation from the right sibling.
 private proc tree_lend_right in nodes:owner parent:word pos:word child:word sibling:word ok = err =
-  locals a:word b:word n:word length:word key:word at:word child0:word
-  add at parent 1
-  add at at pos
-  owner.load key nodes at else invalid
-  add b child 5
-  owner.store nodes b key else invalid
-  add b sibling 1
-  owner.load key nodes b else invalid
-  owner.store nodes at key else invalid
-  owner.load n nodes sibling else invalid
-  sub length n 1
-  add a b 1
-  call word_copy_within nodes a b length else invalid
-  add b sibling 10
-  owner.load child0 nodes b else invalid
-  eq child0 0 -> counts children
-children:
-  add a child 15
-  owner.store nodes a child0 else invalid
-  add a b 1
-  call word_copy_within nodes a b n else invalid
-counts:
-  owner.store nodes sibling length else invalid
-  owner.store nodes child 5 else invalid
-  return ok
+surface frame {
+  let a:word, b:word, n:word, length:word, key:word, at:word, child0:word;
+  at = parent +% 1;
+  at = at +% pos;
+  owner.load(key, nodes, at) else invalid;
+  b = child +% 5;
+  owner.store(nodes, b, key) else invalid;
+  b = sibling +% 1;
+  owner.load(key, nodes, b) else invalid;
+  owner.store(nodes, at, key) else invalid;
+  owner.load(n, nodes, sibling) else invalid;
+  length = n -% 1;
+  a = b +% 1;
+  invoke word_copy_within(nodes, a, b, length) else invalid;
+  b = sibling +% 10;
+  owner.load(child0, nodes, b) else invalid;
+  if child0 != 0 {
+    a = child +% 15;
+    owner.store(nodes, a, child0) else invalid;
+    a = b +% 1;
+    invoke word_copy_within(nodes, a, b, n) else invalid;
+  }
+  owner.store(nodes, sibling, length) else invalid;
+  owner.store(nodes, child, 5) else invalid;
+  return ok;
 invalid:
-  return err
+  return err;
+}
 end
 
 # Before descending, make sure the selected child has at least five keys.
 # This allows a leaf removal without propagating an underflow on the return.
 private proc tree_prepare in nodes:owner parent:word pos:word free_node:word child:word ok = err =
-  locals count:word a:word base:word left:word right:word n:word sep:word
-  add base parent 10
-  add base base pos
-  owner.load child nodes base else invalid
-  owner.load n nodes child else invalid
-  lt 4 n -> done try_left
-try_left:
-  eq pos 0 -> try_right left_index
-left_index:
-  sub a base 1
-  owner.load left nodes a else invalid
-  owner.load n nodes left else invalid
-  lt 4 n -> lend_left try_right
-lend_left:
-  call tree_lend_left nodes parent pos child left else invalid
-  return ok
-try_right:
-  owner.load count nodes parent else invalid
-  lt pos count -> right_index merge_left
-right_index:
-  add a base 1
-  owner.load right nodes a else invalid
-  owner.load n nodes right else invalid
-  lt 4 n -> lend_right merge_right
-lend_right:
-  call tree_lend_right nodes parent pos child right else invalid
-  return ok
-merge_right:
-  call tree_merge nodes parent pos child right free_node else invalid
-  return ok
-merge_left:
-  sub sep pos 1
-  sub a base 1
-  owner.load left nodes a else invalid
-  call tree_merge nodes parent sep left child free_node else invalid
-  set child left
-done:
-  return ok
+surface frame {
+  let count:word, a:word, base:word, left:word, right:word, n:word, sep:word;
+  base = parent +% 10;
+  base = base +% pos;
+  owner.load(child, nodes, base) else invalid;
+  owner.load(n, nodes, child) else invalid;
+  if !(4 < n) {
+    guard pos == 0 -> try_right, left_index;
+  left_index:
+    a = base -% 1;
+    owner.load(left, nodes, a) else invalid;
+    owner.load(n, nodes, left) else invalid;
+    guard 4 < n -> lend_left, try_right;
+  lend_left:
+    invoke tree_lend_left(nodes, parent, pos, child, left) else invalid;
+    return ok;
+  try_right:
+    owner.load(count, nodes, parent) else invalid;
+    if pos < count {
+      a = base +% 1;
+      owner.load(right, nodes, a) else invalid;
+      owner.load(n, nodes, right) else invalid;
+      if 4 < n {
+        invoke tree_lend_right(nodes, parent, pos, child, right) else invalid;
+        return ok;
+      }
+      invoke tree_merge(nodes, parent, pos, child, right, free_node) else invalid;
+      return ok;
+    }
+    sep = pos -% 1;
+    a = base -% 1;
+    owner.load(left, nodes, a) else invalid;
+    invoke tree_merge(nodes, parent, sep, left, child, free_node) else invalid;
+    child = left;
+  }
+  return ok;
 invalid:
-  return err
+  return err;
+}
 end
 
 # Extract one extreme entry handle from a subtree with at least five keys.
 private proc tree_extreme in nodes:owner start:word last:word free_node:word removed:word ok = err =
-  locals node:word pos:word child:word at:word count:word
-  set node start
-  set child 0
+surface frame {
+  let node:word, pos:word, child:word, at:word, count:word;
+  node = start;
+  child = 0;
 next:
-  owner.load count nodes node else invalid
-  add at node 10
-  owner.load child nodes at else invalid
-  eq child 0 -> leaf descend
-descend:
-  select.eq pos last 0 0 count
-  call tree_prepare nodes node pos free_node child else invalid
-  set node child
-  jump next
-leaf:
-  sub pos count 1
-  select.eq pos last 0 0 pos
-  call tree_leaf_erase nodes node pos removed else invalid
-  return ok
+  owner.load(count, nodes, node) else invalid;
+  at = node +% 10;
+  owner.load(child, nodes, at) else invalid;
+  if child != 0 {
+    select.eq(pos, last, 0, 0, count);
+    invoke tree_prepare(nodes, node, pos, free_node, child) else invalid;
+    node = child;
+    goto next;
+  }
+  pos = count -% 1;
+  select.eq(pos, last, 0, 0, pos);
+  invoke tree_leaf_erase(nodes, node, pos, removed) else invalid;
+  return ok;
 invalid:
-  return err
+  return err;
+}
 end
 
 private proc tree_delete<K,V> in nodes:owner entries:slots<KeyValue<K,V>> needle:ref<K> root:word free_node:word removed:word ok = err =
-  locals node:word pos:word left:word right:word at:word count:word replacement:word direction:word
-  set node root
-  set pos 0
-  set left 0
-  set replacement 0
+surface frame {
+  let node:word, pos:word, left:word, right:word, at:word, count:word, replacement:word, direction:word;
+  node = root;
+  pos = 0;
+  left = 0;
+  replacement = 0;
 next:
-  call tree_scan<K,V> nodes entries needle node pos removed -> found descend
+  invoke tree_scan<K,V>(nodes, entries, needle, node, pos, removed) -> found, descend;
 descend:
-  add at node 10
-  owner.load left nodes at else absent
-  eq left 0 -> absent prepare
+  at = node +% 10;
+  owner.load(left, nodes, at) else absent;
+  guard left == 0 -> absent, prepare;
 prepare:
-  call tree_prepare nodes node pos free_node left else absent
-  set node left
-  jump next
+  invoke tree_prepare(nodes, node, pos, free_node, left) else absent;
+  node = left;
+  goto next;
 found:
-  add at node 10
-  owner.load left nodes at else absent
-  eq left 0 -> leaf internal
-leaf:
-  call tree_leaf_erase nodes node pos removed else absent
-  return ok
-internal:
-  add at at pos
-  owner.load left nodes at else absent
-  add at at 1
-  owner.load right nodes at else absent
-  owner.load count nodes left else absent
-  lt 4 count -> predecessor check_right
-check_right:
-  owner.load count nodes right else absent
-  lt 4 count -> successor merge
-predecessor:
-  set direction 1
-  call tree_extreme nodes left direction free_node replacement else absent
-  jump replace
+  at = node +% 10;
+  owner.load(left, nodes, at) else absent;
+  if left == 0 {
+    invoke tree_leaf_erase(nodes, node, pos, removed) else absent;
+    return ok;
+  }
+  at = at +% pos;
+  owner.load(left, nodes, at) else absent;
+  at = at +% 1;
+  owner.load(right, nodes, at) else absent;
+  owner.load(count, nodes, left) else absent;
+  if !(4 < count) {
+    owner.load(count, nodes, right) else absent;
+    guard 4 < count -> successor, merge;
+  }
+  direction = 1;
+  invoke tree_extreme(nodes, left, direction, free_node, replacement) else absent;
+  goto replace;
 successor:
-  set direction 0
-  call tree_extreme nodes right direction free_node replacement else absent
+  direction = 0;
+  invoke tree_extreme(nodes, right, direction, free_node, replacement) else absent;
 replace:
-  add at node 1
-  add at at pos
-  owner.store nodes at replacement else absent
-  return ok
+  at = node +% 1;
+  at = at +% pos;
+  owner.store(nodes, at, replacement) else absent;
+  return ok;
 merge:
-  call tree_merge nodes node pos left right free_node else absent
-  set node left
-  jump next
+  invoke tree_merge(nodes, node, pos, left, right, free_node) else absent;
+  node = left;
+  goto next;
 absent:
-  return err
+  return err;
+}
 end
 
 # A deletion can empty an internal root even when its search misses. Its
 # only child becomes the next root, and the old root rejoins the free list.
 private proc tree_shrink_root in nodes:owner root:word free_node:word ok = err =
-  locals n:word at:word child:word
-  owner.load n nodes root else invalid
-  eq n 0 -> maybe done
+surface frame {
+  let n:word, at:word, child:word;
+  owner.load(n, nodes, root) else invalid;
+  guard n == 0 -> maybe, done;
 maybe:
-  add at root 10
-  owner.load child nodes at else invalid
-  eq child 0 -> done shrink
+  at = root +% 10;
+  owner.load(child, nodes, at) else invalid;
+  guard child == 0 -> done, shrink;
 shrink:
-  owner.store nodes root free_node else invalid
-  set free_node root
-  set root child
+  owner.store(nodes, root, free_node) else invalid;
+  free_node = root;
+  root = child;
 done:
-  return ok
+  return ok;
 invalid:
-  return err
+  return err;
+}
 end
 
 proc btree_remove_entry<K,V> in tree:BTreeMap<K,V> query:ref<K> item?:KeyValue<K,V> ok tree query item err tree query
-  locals nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word slot:word found:word
-  unpack tree nodes entries links root top_node free_node top free
-  set slot 0
-  call tree_delete<K,V> nodes entries query root free_node slot -> hit miss
+surface frame {
+  let nodes:owner, entries:slots<KeyValue<K,V>>, links:owner, root:word, top_node:word, free_node:word, top:word, free:word, slot:word, found:word;
+  unpack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  slot = 0;
+  invoke tree_delete<K,V>(nodes, entries, query, root, free_node, slot) -> hit, miss;
 hit:
-  set found 1
-  jump close
+  found = 1;
+  goto close;
 miss:
-  set found 0
+  found = 0;
 close:
-  call tree_shrink_root nodes root free_node else absent
-  eq found 0 -> absent take
+  invoke tree_shrink_root(nodes, root, free_node) else absent;
+  guard found == 0 -> absent, take;
 take:
-  owner.store links slot free else absent
-  add free slot 1
-  slots.take entries slot item else absent
-  pack tree nodes entries links root top_node free_node top free
-  return ok
+  owner.store(links, slot, free) else absent;
+  free = slot +% 1;
+  slots.take(entries, slot, item) else absent;
+  pack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  return ok;
 absent:
-  pack tree nodes entries links root top_node free_node top free
-  return err
+  pack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  return err;
+}
 end
 
 proc btree_remove<K,V> in tree:BTreeMap<K,V> query:ref<K> value?:V ok = value err =
-  locals pair:KeyValue<K,V> key:K
-  call btree_remove_entry<K,V> tree query pair ?
-  unpack pair key value
-  drop key
-  return ok
+surface frame {
+  let pair:KeyValue<K,V>, key:K;
+  invoke btree_remove_entry<K,V>(tree, query, pair) ?;
+  unpack(pair, key, value);
+  drop(key);
+  return ok;
+}
 end
 
 proc btree_take<K,V> in tree:BTreeMap<K,V> query:K item?:KeyValue<K,V> ok = item err =
-  locals needle:ref<K>
-  ref.local needle query
-  call btree_remove_entry<K,V> tree needle item ?
-  return ok
+surface frame {
+  let needle:ref<K>;
+  ref.local(needle, query);
+  invoke btree_remove_entry<K,V>(tree, needle, item) ?;
+  return ok;
+}
 end
 
 proc btree_release_empty<K,V> in tree:BTreeMap<K,V> ok - err tree
-  locals nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word
-  unpack tree nodes entries links root top_node free_node top free
-  slots.release_empty entries else occupied
-  drop links
-  drop nodes
-  return ok
+surface frame {
+  let nodes:owner, entries:slots<KeyValue<K,V>>, links:owner, root:word, top_node:word, free_node:word, top:word, free:word;
+  unpack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  slots.release_empty(entries) else occupied;
+  drop(links);
+  drop(nodes);
+  return ok;
 occupied:
-  pack tree nodes entries links root top_node free_node top free
-  return err
+  pack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  return err;
+}
 end
 
 private proc btree_pop_end<K,V> in tree:BTreeMap<K,V> last:word item?:KeyValue<K,V> ok tree last item err tree last
-  locals nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word n:word slot:word
-  unpack tree nodes entries links root top_node free_node top free
-  slots.len n entries
-  eq n 0 -> absent remove
+surface frame {
+  let nodes:owner, entries:slots<KeyValue<K,V>>, links:owner, root:word, top_node:word, free_node:word, top:word, free:word, n:word, slot:word;
+  unpack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  slots.len(n, entries);
+  guard n == 0 -> absent, remove;
 remove:
-  set slot 0
-  call tree_extreme nodes root last free_node slot else absent
-  call tree_shrink_root nodes root free_node else absent
-  owner.store links slot free else absent
-  add free slot 1
-  slots.take entries slot item else absent
-  pack tree nodes entries links root top_node free_node top free
-  return ok
+  slot = 0;
+  invoke tree_extreme(nodes, root, last, free_node, slot) else absent;
+  invoke tree_shrink_root(nodes, root, free_node) else absent;
+  owner.store(links, slot, free) else absent;
+  free = slot +% 1;
+  slots.take(entries, slot, item) else absent;
+  pack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  return ok;
 absent:
-  pack tree nodes entries links root top_node free_node top free
-  return err
+  pack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  return err;
+}
 end
 
 proc btree_pop_first<K,V> in tree:BTreeMap<K,V> item?:KeyValue<K,V> ok tree item err tree
-  locals last:word
-  set last 0
-  call btree_pop_end<K,V> tree last item -> found absent
+surface frame {
+  let last:word;
+  last = 0;
+  invoke btree_pop_end<K,V>(tree, last, item) -> found, absent;
 found:
-  return ok
+  return ok;
 absent:
-  return err
+  return err;
+}
 end
 
 proc btree_pop_last<K,V> in tree:BTreeMap<K,V> item?:KeyValue<K,V> ok tree item err tree
-  locals last:word
-  set last 1
-  call btree_pop_end<K,V> tree last item -> found absent
+surface frame {
+  let last:word;
+  last = 1;
+  invoke btree_pop_end<K,V>(tree, last, item) -> found, absent;
 found:
-  return ok
+  return ok;
 absent:
-  return err
+  return err;
+}
 end
 
 # A cursor owns the tree while it holds node positions. A visit keeps its
@@ -747,293 +795,321 @@ private record BTreeCursor<K,V> tree:BTreeMap<K,V> path:owner depth:word reverse
 private record BTreeVisit<K,V> cursor:BTreeCursor<K,V> slot:word read key:K
 
 private proc tree_path in nodes:ref<owner> root:word path?:owner ok nodes root path err nodes root
-  locals node:word words:word at:word count:word
-  set node root
-  set words 0
-  eq root 0 -> allocate level
+surface frame {
+  let node:word, words:word, at:word, count:word;
+  node = root;
+  words = 0;
+  guard root == 0 -> allocate, level;
 level:
-  ref.load count nodes node else refused
-  eq count 0 -> allocate frame
+  ref.load(count, nodes, node) else refused;
+  guard count == 0 -> allocate, frame;
 frame:
-  add words words 2
-  add at node 10
-  ref.load node nodes at else refused
-  eq node 0 -> allocate level
+  words = words +% 2;
+  at = node +% 10;
+  ref.load(node, nodes, at) else refused;
+  guard node == 0 -> allocate, level;
 allocate:
-  owner.new path words else refused
-  return ok
+  owner.new(path, words) else refused;
+  return ok;
 refused:
-  return err
+  return err;
+}
 end
 
 private proc tree_push_path in path:owner depth:word node:word pos:word ok = err =
-  owner.store path depth node else invalid
-  add depth depth 1
-  owner.store path depth pos else invalid
-  add depth depth 1
-  return ok
+surface frame {
+  owner.store(path, depth, node) else invalid;
+  depth = depth +% 1;
+  owner.store(path, depth, pos) else invalid;
+  depth = depth +% 1;
+  return ok;
 invalid:
-  return err
+  return err;
+}
 end
 
 # Push the spine at the requested end. Each frame is the next entry to visit.
 private proc tree_spine in nodes:ref<owner> path:owner depth:word start:word reverse:word ok = err =
-  locals node:word pos:word count:word at:word
-  set node start
+surface frame {
+  let node:word, pos:word, count:word, at:word;
+  node = start;
 level:
-  eq node 0 -> done frame
+  guard node == 0 -> done, frame;
 frame:
-  ref.load count nodes node else invalid
-  eq count 0 -> done push
+  ref.load(count, nodes, node) else invalid;
+  guard count == 0 -> done, push;
 push:
-  sub pos count 1
-  select.eq pos reverse 0 0 pos
-  call tree_push_path path depth node pos else invalid
-  add at node 10
-  ref.load node nodes at else invalid
-  eq node 0 -> done child
+  pos = count -% 1;
+  select.eq(pos, reverse, 0, 0, pos);
+  invoke tree_push_path(path, depth, node, pos) else invalid;
+  at = node +% 10;
+  ref.load(node, nodes, at) else invalid;
+  guard node == 0 -> done, child;
 child:
-  eq reverse 0 -> level right
+  guard reverse == 0 -> level, right;
 right:
-  add at at count
-  ref.load node nodes at else invalid
-  jump level
+  at = at +% count;
+  ref.load(node, nodes, at) else invalid;
+  goto level;
 done:
-  return ok
+  return ok;
 invalid:
-  return err
+  return err;
+}
 end
 
 private proc tree_cursor_end<K,V> in tree:BTreeMap<K,V> reverse:word cur?:BTreeCursor<K,V> ok reverse cur err tree reverse
-  locals nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word path:owner depth:word direction:word view:ref<owner>
-  unpack tree nodes entries links root top_node free_node top free
-  ref.local view nodes
-  call tree_path view root path else refused
-  set depth 0
-  call tree_spine view path depth root reverse else clear
-  drop view
-  pack tree nodes entries links root top_node free_node top free
-  set direction reverse
-  pack cur tree path depth direction
-  return ok
+surface frame {
+  let nodes:owner, entries:slots<KeyValue<K,V>>, links:owner, root:word, top_node:word, free_node:word, top:word, free:word, path:owner, depth:word, direction:word, view:ref<owner>;
+  unpack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  ref.local(view, nodes);
+  invoke tree_path(view, root, path) else refused;
+  depth = 0;
+  invoke tree_spine(view, path, depth, root, reverse) else clear;
+  drop(view);
+  pack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  direction = reverse;
+  pack(cur, tree, path, depth, direction);
+  return ok;
 clear:
-  drop path
+  drop(path);
 refused:
-  drop view
-  pack tree nodes entries links root top_node free_node top free
-  return err
+  drop(view);
+  pack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  return err;
+}
 end
 
 proc btree_cursor_start<K,V> in tree:BTreeMap<K,V> cur?:BTreeCursor<K,V> ok cur err tree
-  locals reverse:word
-  set reverse 0
-  call tree_cursor_end<K,V> tree reverse cur else refused
-  return ok
+surface frame {
+  let reverse:word;
+  reverse = 0;
+  invoke tree_cursor_end<K,V>(tree, reverse, cur) else refused;
+  return ok;
 refused:
-  return err
+  return err;
+}
 end
 
 proc btree_cursor_last<K,V> in tree:BTreeMap<K,V> cur?:BTreeCursor<K,V> ok cur err tree
-  locals reverse:word
-  set reverse 1
-  call tree_cursor_end<K,V> tree reverse cur else refused
-  return ok
+surface frame {
+  let reverse:word;
+  reverse = 1;
+  invoke tree_cursor_end<K,V>(tree, reverse, cur) else refused;
+  return ok;
 refused:
-  return err
+  return err;
+}
 end
 
 private proc tree_cursor_bound<K,V> in tree:BTreeMap<K,V> query:K exclusive:word reverse:word cur?:BTreeCursor<K,V> ok query exclusive reverse cur err =
-  locals nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word path:owner depth:word needle:ref<K> node:word pos:word slot:word count:word at:word child:word candidate_pos:word direction:word view:ref<owner>
-  unpack tree nodes entries links root top_node free_node top free
-  ref.local view nodes
-  call tree_path view root path else bad_view
-  drop view
-  ref.local needle query
-  set depth 0
-  set node root
-  set pos 0
-  set slot 0
-  eq node 0 -> ready scan
+surface frame {
+  let nodes:owner, entries:slots<KeyValue<K,V>>, links:owner, root:word, top_node:word, free_node:word, top:word, free:word, path:owner, depth:word, needle:ref<K>, node:word, pos:word, slot:word, count:word, at:word, child:word, candidate_pos:word, direction:word, view:ref<owner>;
+  unpack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  ref.local(view, nodes);
+  invoke tree_path(view, root, path) else bad_view;
+  drop(view);
+  ref.local(needle, query);
+  depth = 0;
+  node = root;
+  pos = 0;
+  slot = 0;
+  guard node == 0 -> ready, scan;
 scan:
-  call tree_scan<K,V> nodes entries needle node pos slot -> equal candidate
+  invoke tree_scan<K,V>(nodes, entries, needle, node, pos, slot) -> equal, candidate;
 equal:
-  eq exclusive 0 -> match skip
-match:
-  call tree_push_path path depth node pos else clear
-  jump ready
-skip:
-  eq reverse 0 -> after candidate
+  if exclusive == 0 {
+    invoke tree_push_path(path, depth, node, pos) else clear;
+    goto ready;
+  }
+  guard reverse == 0 -> after, candidate;
 after:
-  add pos pos 1
+  pos = pos +% 1;
 candidate:
-  eq reverse 0 -> forward backward
-backward:
-  eq pos 0 -> descend prior
-prior:
-  sub candidate_pos pos 1
-  call tree_push_path path depth node candidate_pos else clear
-  jump descend
-forward:
-  owner.load count nodes node else clear
-  lt pos count -> remember descend
+  if reverse != 0 {
+    guard pos == 0 -> descend, prior;
+  prior:
+    candidate_pos = pos -% 1;
+    invoke tree_push_path(path, depth, node, candidate_pos) else clear;
+    goto descend;
+  }
+  owner.load(count, nodes, node) else clear;
+  guard pos < count -> remember, descend;
 remember:
-  call tree_push_path path depth node pos else clear
+  invoke tree_push_path(path, depth, node, pos) else clear;
 descend:
-  add at node 10
-  owner.load child nodes at else clear
-  eq child 0 -> ready branch
+  at = node +% 10;
+  owner.load(child, nodes, at) else clear;
+  guard child == 0 -> ready, branch;
 branch:
-  add at at pos
-  owner.load node nodes at else clear
-  jump scan
+  at = at +% pos;
+  owner.load(node, nodes, at) else clear;
+  goto scan;
 ready:
-  drop needle
-  pack tree nodes entries links root top_node free_node top free
-  set direction reverse
-  pack cur tree path depth direction
-  return ok
+  drop(needle);
+  pack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  direction = reverse;
+  pack(cur, tree, path, depth, direction);
+  return ok;
 clear:
-  drop needle
-  drop path
-  jump refused
+  drop(needle);
+  drop(path);
+  goto refused;
 bad_view:
-  drop view
+  drop(view);
 refused:
-  pack tree nodes entries links root top_node free_node top free
-  return err
+  pack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  return err;
+}
 end
 
 # First key >= query, or > query for an exclusive bound.
 proc btree_cursor_seek<K,V> in tree:BTreeMap<K,V> query:K exclusive:word cur?:BTreeCursor<K,V> ok query exclusive cur err =
-  locals reverse:word
-  set reverse 0
-  call tree_cursor_bound<K,V> tree query exclusive reverse cur else refused
-  return ok
+surface frame {
+  let reverse:word;
+  reverse = 0;
+  invoke tree_cursor_bound<K,V>(tree, query, exclusive, reverse, cur) else refused;
+  return ok;
 refused:
-  return err
+  return err;
+}
 end
 
 # Last key <= query, or < query for an exclusive bound.
 proc btree_cursor_seek_back<K,V> in tree:BTreeMap<K,V> query:K exclusive:word cur?:BTreeCursor<K,V> ok query exclusive cur err =
-  locals reverse:word
-  set reverse 1
-  call tree_cursor_bound<K,V> tree query exclusive reverse cur else refused
-  return ok
+surface frame {
+  let reverse:word;
+  reverse = 1;
+  invoke tree_cursor_bound<K,V>(tree, query, exclusive, reverse, cur) else refused;
+  return ok;
 refused:
-  return err
+  return err;
+}
 end
 
 private proc tree_advance in nodes:ref<owner> path:owner depth:word reverse:word slot:word ok = err =
-  locals at:word node:word pos:word edge:word count:word child:word
-  eq depth 0 -> empty frame
+surface frame {
+  let at:word, node:word, pos:word, edge:word, count:word, child:word;
+  guard depth == 0 -> empty, frame;
 frame:
-  sub depth depth 2
-  owner.load node path depth else empty
-  add at depth 1
-  owner.load pos path at else empty
-  add at node 1
-  add at at pos
-  ref.load slot nodes at else empty
-  eq reverse 0 -> forward backward
-forward:
-  add pos pos 1
-  set edge pos
-  ref.load count nodes node else empty
-  lt pos count -> keep descend
-backward:
-  set edge pos
-  eq pos 0 -> descend previous
+  depth = depth -% 2;
+  owner.load(node, path, depth) else empty;
+  at = depth +% 1;
+  owner.load(pos, path, at) else empty;
+  at = node +% 1;
+  at = at +% pos;
+  ref.load(slot, nodes, at) else empty;
+  if reverse == 0 {
+    pos = pos +% 1;
+    edge = pos;
+    ref.load(count, nodes, node) else empty;
+    guard pos < count -> keep, descend;
+  }
+  edge = pos;
+  guard pos == 0 -> descend, previous;
 previous:
-  sub pos pos 1
+  pos = pos -% 1;
 keep:
-  call tree_push_path path depth node pos else empty
+  invoke tree_push_path(path, depth, node, pos) else empty;
 descend:
-  add at node 10
-  ref.load child nodes at else empty
-  eq child 0 -> done branch
-branch:
-  add at at edge
-  ref.load child nodes at else empty
-  call tree_spine nodes path depth child reverse else empty
-done:
-  return ok
+  at = node +% 10;
+  ref.load(child, nodes, at) else empty;
+  if child != 0 {
+    at = at +% edge;
+    ref.load(child, nodes, at) else empty;
+    invoke tree_spine(nodes, path, depth, child, reverse) else empty;
+  }
+  return ok;
 empty:
-  return err
+  return err;
+}
 end
 
 proc btree_cursor_next<K,V> in cur:BTreeCursor<K,V> visit?:BTreeVisit<K,V> value?:V ok visit value err cur
-  locals tree:BTreeMap<K,V> nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word path:owner depth:word reverse:word slot:word item:KeyValue<K,V> key:K view:ref<owner>
-  unpack cur tree path depth reverse
-  unpack tree nodes entries links root top_node free_node top free
-  set slot 0
-  ref.local view nodes
-  call tree_advance view path depth reverse slot else empty_view
-  drop view
-  slots.take entries slot item else empty
-  unpack item key value
-  pack tree nodes entries links root top_node free_node top free
-  pack cur tree path depth reverse
-  pack visit cur slot key
-  return ok
+surface frame {
+  let tree:BTreeMap<K,V>, nodes:owner, entries:slots<KeyValue<K,V>>, links:owner, root:word, top_node:word, free_node:word, top:word, free:word, path:owner, depth:word, reverse:word, slot:word, item:KeyValue<K,V>, key:K, view:ref<owner>;
+  unpack(cur, tree, path, depth, reverse);
+  unpack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  slot = 0;
+  ref.local(view, nodes);
+  invoke tree_advance(view, path, depth, reverse, slot) else empty_view;
+  drop(view);
+  slots.take(entries, slot, item) else empty;
+  unpack(item, key, value);
+  pack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  pack(cur, tree, path, depth, reverse);
+  pack(visit, cur, slot, key);
+  return ok;
 empty_view:
-  drop view
+  drop(view);
 empty:
-  pack tree nodes entries links root top_node free_node top free
-  pack cur tree path depth reverse
-  return err
+  pack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  pack(cur, tree, path, depth, reverse);
+  return err;
+}
 end
 
 proc btree_visit_key_word<V> in visit:BTreeVisit<word,V> result?:word ok visit result err visit
-  locals cur:BTreeCursor<word,V> slot:word key:word
-  unpack visit cur slot key
-  set result key
-  pack visit cur slot key
-  return ok
+surface frame {
+  let cur:BTreeCursor<word,V>, slot:word, key:word;
+  unpack(visit, cur, slot, key);
+  result = key;
+  pack(visit, cur, slot, key);
+  return ok;
+}
 end
 
 proc btree_visit_cmp<K,V> in visit:BTreeVisit<K,V> query:K order?:word ok visit query order err visit query
-  locals cur:BTreeCursor<K,V> slot:word key:K a:ref<K> b:ref<K>
-  unpack visit cur slot key
-  ref.local a key
-  ref.local b query
-  ref.cmp order a b
-  drop b
-  drop a
-  pack visit cur slot key
-  return ok
+surface frame {
+  let cur:BTreeCursor<K,V>, slot:word, key:K, a:ref<K>, b:ref<K>;
+  unpack(visit, cur, slot, key);
+  ref.local(a, key);
+  ref.local(b, query);
+  ref.cmp(order, a, b);
+  drop(b);
+  drop(a);
+  pack(visit, cur, slot, key);
+  return ok;
+}
 end
 
 private proc tree_restore<K,V> in tree:BTreeMap<K,V> slot:word key:K value:V ok tree slot err =
-  locals nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word item:KeyValue<K,V>
-  unpack tree nodes entries links root top_node free_node top free
-  pack item key value
-  slots.put entries slot item else retained
-  pack tree nodes entries links root top_node free_node top free
-  return ok
+surface frame {
+  let nodes:owner, entries:slots<KeyValue<K,V>>, links:owner, root:word, top_node:word, free_node:word, top:word, free:word, item:KeyValue<K,V>;
+  unpack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  pack(item, key, value);
+  slots.put(entries, slot, item) else retained;
+  pack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  return ok;
 retained:
-  unpack item key value
-  pack tree nodes entries links root top_node free_node top free
-  return err
+  unpack(item, key, value);
+  pack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  return err;
+}
 end
 
 proc btree_visit_close<K,V> in visit:BTreeVisit<K,V> value:V cur?:BTreeCursor<K,V> ok cur err visit value
-  locals tree:BTreeMap<K,V> slot:word key:K path:owner depth:word reverse:word
-  unpack visit cur slot key
-  unpack cur tree path depth reverse
-  call tree_restore<K,V> tree slot key value else retained
-  pack cur tree path depth reverse
-  return ok
+surface frame {
+  let tree:BTreeMap<K,V>, slot:word, key:K, path:owner, depth:word, reverse:word;
+  unpack(visit, cur, slot, key);
+  unpack(cur, tree, path, depth, reverse);
+  invoke tree_restore<K,V>(tree, slot, key, value) else retained;
+  pack(cur, tree, path, depth, reverse);
+  return ok;
 retained:
-  pack cur tree path depth reverse
-  pack visit cur slot key
-  return err
+  pack(cur, tree, path, depth, reverse);
+  pack(visit, cur, slot, key);
+  return err;
+}
 end
 
 proc btree_cursor_close<K,V> in cur:BTreeCursor<K,V> tree?:BTreeMap<K,V> ok tree err cur
-  locals path:owner depth:word reverse:word
-  unpack cur tree path depth reverse
-  drop path
-  return ok
+surface frame {
+  let path:owner, depth:word, reverse:word;
+  unpack(cur, tree, path, depth, reverse);
+  drop(path);
+  return ok;
+}
 end
 
 # Entry tickets own their map. A vacant ticket can reuse the saved insertion
@@ -1044,254 +1120,277 @@ private record BTreeVacant<K,V> tree:BTreeMap<K,V> node:word pos:word read key:K
 # On a hit the caller keeps its incoming key; the occupied ticket owns the
 # distinct resident. On a miss the vacant ticket owns the incoming key.
 proc btree_entry_recover_key<K,V> in tree:BTreeMap<K,V> candidate:K occupied?:BTreeOccupied<K,V> value?:V vacant?:BTreeVacant<K,V> ok candidate occupied value err vacant
-  locals nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word needle:ref<K> node:word pos:word slot:word pair:KeyValue<K,V> stored:K
-  unpack tree nodes entries links root top_node free_node top free
-  set node 0
-  set pos 0
-  set slot 0
-  ref.local needle candidate
-  call tree_find<K,V> nodes entries needle root node pos slot else missing
-  slots.take entries slot pair else missing
-  drop needle
-  unpack pair stored value
-  pack tree nodes entries links root top_node free_node top free
-  pack occupied tree slot stored
-  return ok
+surface frame {
+  let nodes:owner, entries:slots<KeyValue<K,V>>, links:owner, root:word, top_node:word, free_node:word, top:word, free:word, needle:ref<K>, node:word, pos:word, slot:word, pair:KeyValue<K,V>, stored:K;
+  unpack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  node = 0;
+  pos = 0;
+  slot = 0;
+  ref.local(needle, candidate);
+  invoke tree_find<K,V>(nodes, entries, needle, root, node, pos, slot) else missing;
+  slots.take(entries, slot, pair) else missing;
+  drop(needle);
+  unpack(pair, stored, value);
+  pack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  pack(occupied, tree, slot, stored);
+  return ok;
 missing:
-  drop needle
-  pack tree nodes entries links root top_node free_node top free
-  pack vacant tree node pos candidate
-  return err
+  drop(needle);
+  pack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  pack(vacant, tree, node, pos, candidate);
+  return err;
+}
 end
 
 # Replace only a key that compares equal. The occupied entry owns the precise
 # vacant slot left by its take; restoring this slot needs no allocation.
 proc btree_replace_or_vacant<K,V> in tree:BTreeMap<K,V> candidate:K displaced?:K vacant?:BTreeVacant<K,V> ok tree displaced err vacant
-  locals occupied:BTreeOccupied<K,V> value:V slot:word
-  call btree_entry_recover_key<K,V> tree candidate occupied value vacant else missing
-  unpack occupied tree slot displaced
+surface frame {
+  let occupied:BTreeOccupied<K,V>, value:V, slot:word;
+  invoke btree_entry_recover_key<K,V>(tree, candidate, occupied, value, vacant) else missing;
+  unpack(occupied, tree, slot, displaced);
 restore:
-  call tree_restore<K,V> tree slot candidate value -> done restore
+  invoke tree_restore<K,V>(tree, slot, candidate, value) -> done, restore;
 done:
-  return ok
+  return ok;
 missing:
-  return err
+  return err;
+}
 end
 
 proc btree_entry<K,V> in tree:BTreeMap<K,V> candidate:K occupied?:BTreeOccupied<K,V> value?:V vacant?:BTreeVacant<K,V> ok occupied value err vacant
-  call btree_entry_recover_key<K,V> tree candidate occupied value vacant else missing
-  drop candidate
-  return ok
+surface frame {
+  invoke btree_entry_recover_key<K,V>(tree, candidate, occupied, value, vacant) else missing;
+  drop(candidate);
+  return ok;
 missing:
-  return err
+  return err;
+}
 end
 
 proc btree_occupied_close<K,V> in entry:BTreeOccupied<K,V> value:V tree?:BTreeMap<K,V> ok tree err entry value
-  locals slot:word key:K
-  unpack entry tree slot key
-  call tree_restore<K,V> tree slot key value else retained
-  return ok
+surface frame {
+  let slot:word, key:K;
+  unpack(entry, tree, slot, key);
+  invoke tree_restore<K,V>(tree, slot, key, value) else retained;
+  return ok;
 retained:
-  pack entry tree slot key
-  return err
+  pack(entry, tree, slot, key);
+  return err;
+}
 end
 
 proc btree_vacant_close<K,V> in entry:BTreeVacant<K,V> tree?:BTreeMap<K,V> key?:K ok tree key err entry
-  locals node:word pos:word
-  unpack entry tree node pos key
-  return ok
+surface frame {
+  let node:word, pos:word;
+  unpack(entry, tree, node, pos, key);
+  return ok;
+}
 end
 
 proc btree_vacant_insert<K,V> in entry:BTreeVacant<K,V> value:V tree?:BTreeMap<K,V> ok tree err entry value
-  locals nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word node:word pos:word key:K count:word cap:word
-  unpack entry tree node pos key
-  unpack tree nodes entries links root top_node free_node top free
-  eq node 0 -> locate room
+surface frame {
+  let nodes:owner, entries:slots<KeyValue<K,V>>, links:owner, root:word, top_node:word, free_node:word, top:word, free:word, node:word, pos:word, key:K, count:word, cap:word;
+  unpack(entry, tree, node, pos, key);
+  unpack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  guard node == 0 -> locate, room;
 room:
-  eq free 0 -> capacity leaf
+  guard free == 0 -> capacity, leaf;
 capacity:
-  slots.capacity cap entries
-  lt top cap else locate
+  slots.capacity(cap, entries);
+  guard top < cap else locate;
 leaf:
-  owner.load count nodes node else locate
-  lt count 9 else locate
-  call tree_leaf_put<K,V> nodes links entries node pos top free key value else repack
-  pack tree nodes entries links root top_node free_node top free
-  return ok
+  owner.load(count, nodes, node) else locate;
+  guard count < 9 else locate;
+  invoke tree_leaf_put<K,V>(nodes, links, entries, node, pos, top, free, key, value) else repack;
+  pack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  return ok;
 locate:
-  pack tree nodes entries links root top_node free_node top free
-  call btree_try_insert<K,V> tree key value else retry
-  return ok
+  pack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  invoke btree_try_insert<K,V>(tree, key, value) else retry;
+  return ok;
 repack:
-  pack tree nodes entries links root top_node free_node top free
+  pack(tree, nodes, entries, links, root, top_node, free_node, top, free);
 retry:
-  set node 0
-  pack entry tree node pos key
-  return err
+  node = 0;
+  pack(entry, tree, node, pos, key);
+  return err;
+}
 end
 
 # Probe a resident pair without moving or reconstructing it. Both the value and
 # its comparison are available so an equal binding can be returned in place.
 private proc tree_probe_ref<K,V> in nodes:ref<owner> entries:ref<slots<KeyValue<K,V>>> query:ref<K> at:word pair?:ref<KeyValue<K,V>>@entries order:word ok nodes entries query at pair order err =
-  locals slot:word key:ref<K>
-  ref.load slot nodes at else missing
-  slots.borrow pair entries slot else missing
-  ref.field key pair key
-  ref.cmp order key query
-  drop key
-  return ok
+surface frame {
+  let slot:word, key:ref<K>;
+  ref.load(slot, nodes, at) else missing;
+  slots.borrow(pair, entries, slot) else missing;
+  ref.field(key, pair, key);
+  ref.cmp(order, key, query);
+  drop(key);
+  return ok;
 missing:
-  return err
+  return err;
+}
 end
 
 # Read-only lookup can return the probed slot directly. Check the right edge
 # first for ordered queries, then scan the preceding entries before following a child.
 proc btree_get_key_value<K,V> in tree:ref<BTreeMap<K,V>> query:ref<K> pair?:ref<KeyValue<K,V>>@tree ok tree query pair err tree query
-  locals nodes:ref<owner> entries:ref<slots<KeyValue<K,V>>> root:ref<word> node:word count:word lo:word last_pos:word base:word at:word order:word
-  ref.field nodes tree nodes
-  ref.field entries tree entries
-  ref.field root tree root
-  ref.word node root
-  drop root
-  set order 0
+surface frame {
+  let nodes:ref<owner>, entries:ref<slots<KeyValue<K,V>>>, root:ref<word>, node:word, count:word, lo:word, last_pos:word, base:word, at:word, order:word;
+  ref.field(nodes, tree, nodes);
+  ref.field(entries, tree, entries);
+  ref.field(root, tree, root);
+  ref.word(node, root);
+  drop(root);
+  order = 0;
 scan:
-  ref.load count nodes node else missing
-  set lo 0
-  eq count 0 -> child last
+  ref.load(count, nodes, node) else missing;
+  lo = 0;
+  guard count == 0 -> child, last;
 last:
-  add at node count
-  call tree_probe_ref<K,V> nodes entries query at pair order else missing
-  eq order 1 -> found miss_last
+  at = node +% count;
+  invoke tree_probe_ref<K,V>(nodes, entries, query, at, pair, order) else missing;
+  guard order == 1 -> found, miss_last;
 miss_last:
-  drop pair
-  eq order 0 -> beyond middle
-beyond:
-  set lo count
-  jump child
-middle:
-  sub last_pos count 1
-  add base node 1
+  drop(pair);
+  if order == 0 {
+    lo = count;
+    goto child;
+  }
+  last_pos = count -% 1;
+  base = node +% 1;
 linear:
-  lt lo last_pos else child
-  add at base lo
-  call tree_probe_ref<K,V> nodes entries query at pair order else missing
-  eq order 1 -> found not_equal
+  guard lo < last_pos else child;
+  at = base +% lo;
+  invoke tree_probe_ref<K,V>(nodes, entries, query, at, pair, order) else missing;
+  guard order == 1 -> found, not_equal;
 not_equal:
-  drop pair
-  eq order 0 -> advance child
+  drop(pair);
+  guard order == 0 -> advance, child;
 advance:
-  add lo lo 1
-  jump linear
+  lo = lo +% 1;
+  goto linear;
 child:
   # A reused leaf can retain inactive links. Its first child is the leaf marker.
-  add at node 10
-  ref.load node nodes at else missing
-  eq node 0 -> missing branch
+  at = node +% 10;
+  ref.load(node, nodes, at) else missing;
+  guard node == 0 -> missing, branch;
 branch:
-  add at at lo
-  ref.load node nodes at else missing
-  eq node 0 -> missing scan
+  at = at +% lo;
+  ref.load(node, nodes, at) else missing;
+  guard node == 0 -> missing, scan;
 found:
-  drop entries
-  drop nodes
-  return ok
+  drop(entries);
+  drop(nodes);
+  return ok;
 missing:
-  drop entries
-  drop nodes
-  return err
+  drop(entries);
+  drop(nodes);
+  return err;
+}
 end
 
 # Return the closest resident at or beyond the query in the chosen direction.
 # The saved candidate is an entry address in an ancestor node. A later child
 # can improve it; a leaf with no closer candidate leaves it intact.
 proc btree_bound<K,V> in tree:ref<BTreeMap<K,V>> query:ref<K> exclusive:word reverse:word pair?:ref<KeyValue<K,V>>@tree ok = pair err =
-  locals nodes:ref<owner> entries:ref<slots<KeyValue<K,V>>> root:ref<word> node:word candidate:word count:word lo:word base:word at:word order:word slot:word
-  ref.field nodes tree nodes
-  ref.field entries tree entries
-  ref.field root tree root
-  ref.word node root
-  drop root
-  set candidate 0
-  set order 0
+surface frame {
+  let nodes:ref<owner>, entries:ref<slots<KeyValue<K,V>>>, root:ref<word>, node:word, candidate:word, count:word, lo:word, base:word, at:word, order:word, slot:word;
+  ref.field(nodes, tree, nodes);
+  ref.field(entries, tree, entries);
+  ref.field(root, tree, root);
+  ref.word(node, root);
+  drop(root);
+  candidate = 0;
+  order = 0;
 node:
-  ref.load count nodes node else missing
-  add base node 1
-  set lo 0
+  ref.load(count, nodes, node) else missing;
+  base = node +% 1;
+  lo = 0;
 linear:
-  lt lo count else choose
-  add at base lo
-  call tree_probe_ref<K,V> nodes entries query at pair order else missing
-  eq order 1 -> equal unequal
-equal:
-  eq exclusive 0 -> found skip
-skip:
-  drop pair
-  eq reverse 0 -> after_equal choose
-after_equal:
-  add lo lo 1
-  jump choose
-unequal:
-  drop pair
-  eq order 0 -> advance choose
+  guard lo < count else choose;
+  at = base +% lo;
+  invoke tree_probe_ref<K,V>(nodes, entries, query, at, pair, order) else missing;
+  if order == 1 {
+    guard exclusive == 0 -> found, skip;
+  skip:
+    drop(pair);
+    guard reverse == 0 -> after_equal, choose;
+  after_equal:
+    lo = lo +% 1;
+    goto choose;
+  }
+  drop(pair);
+  guard order == 0 -> advance, choose;
 advance:
-  add lo lo 1
-  jump linear
+  lo = lo +% 1;
+  goto linear;
 choose:
-  eq reverse 0 -> higher lower
-higher:
-  lt lo count else child
-  add candidate base lo
-  jump child
-lower:
-  eq lo 0 -> child remember
+  if reverse == 0 {
+    guard lo < count else child;
+    candidate = base +% lo;
+    goto child;
+  }
+  guard lo == 0 -> child, remember;
 remember:
-  add candidate node lo
+  candidate = node +% lo;
 child:
-  add at node 10
-  ref.load node nodes at else missing
-  eq node 0 -> leaf descend
+  at = node +% 10;
+  ref.load(node, nodes, at) else missing;
+  guard node == 0 -> leaf, descend;
 descend:
-  add at at lo
-  ref.load node nodes at else missing
-  eq node 0 -> leaf node
+  at = at +% lo;
+  ref.load(node, nodes, at) else missing;
+  guard node == 0 -> leaf, node;
 leaf:
-  eq candidate 0 -> missing selected
+  guard candidate == 0 -> missing, selected;
 selected:
-  ref.load slot nodes candidate else missing
-  slots.borrow pair entries slot else missing
+  ref.load(slot, nodes, candidate) else missing;
+  slots.borrow(pair, entries, slot) else missing;
 found:
-  drop entries
-  drop nodes
-  return ok
+  drop(entries);
+  drop(nodes);
+  return ok;
 missing:
-  drop entries
-  drop nodes
-  return err
+  drop(entries);
+  drop(nodes);
+  return err;
+}
 end
 
 proc btree_get<K,V> in tree:ref<BTreeMap<K,V>> query:ref<K> value?:ref<V>@tree ok tree query value err tree query
-  locals pair:ref<KeyValue<K,V>>
-  call btree_get_key_value<K,V> tree query pair else missing
-  ref.field value pair value
-  drop pair
-  return ok
+surface frame {
+  let pair:ref<KeyValue<K,V>>;
+  invoke btree_get_key_value<K,V>(tree, query, pair) else missing;
+  ref.field(value, pair, value);
+  drop(pair);
+  return ok;
 missing:
-  return err
+  return err;
+}
 end
 
 proc btree_visit_key<K,V> in visit:ref<BTreeVisit<K,V>> key?:ref<K>@visit ok visit key err visit
-  ref.field key visit key
-  return ok
+surface frame {
+  ref.field(key, visit, key);
+  return ok;
+}
 end
 
 proc btree_occupied_key<K,V> in entry:ref<BTreeOccupied<K,V>> key?:ref<K>@entry ok entry key err entry
-  ref.field key entry key
-  return ok
+surface frame {
+  ref.field(key, entry, key);
+  return ok;
+}
 end
 
 proc btree_vacant_key<K,V> in entry:ref<BTreeVacant<K,V>> key?:ref<K>@entry ok entry key err entry
-  ref.field key entry key
-  return ok
+surface frame {
+  ref.field(key, entry, key);
+  return ok;
+}
 end
 
 # A range owns its two traversal stacks. Its root ties both positions to one
@@ -1301,462 +1400,510 @@ private record TreeSide path:owner depth:word
 private record BTreeRange<K,V> anchored BTreeMap<K,V> front:TreeSide back:TreeSide first:word last:word
 
 private proc tree_side_empty in side?:TreeSide ok = side err =
-  locals path:owner depth:word
-  owner.new path 0 ?
-  set depth 0
-  pack side path depth
-  return ok
+surface frame {
+  let path:owner, depth:word;
+  owner.new(path, 0) ?;
+  depth = 0;
+  pack(side, path, depth);
+  return ok;
+}
 end
 
 private proc tree_side_try_clone in side:TreeSide copy?:TreeSide ok = copy err =
-  locals path:owner depth:word other:owner size:word i:word frame:word copied:word
-  unpack side path depth
-  owner.len size path
-  owner.new other size else refused
-  set i 0
+surface frame {
+  let path:owner, depth:word, other:owner, size:word, i:word, frame:word, copied:word;
+  unpack(side, path, depth);
+  owner.len(size, path);
+  owner.new(other, size) else refused;
+  i = 0;
 frames:
-  lt i depth else ready
-  owner.load frame path i else bad
-  owner.store other i frame else bad
-  add i i 1
-  jump frames
+  guard i < depth else ready;
+  owner.load(frame, path, i) else bad;
+  owner.store(other, i, frame) else bad;
+  i = i +% 1;
+  goto frames;
 ready:
-  set copied depth
-  pack copy other copied
-  pack side path depth
-  return ok
+  copied = depth;
+  pack(copy, other, copied);
+  pack(side, path, depth);
+  return ok;
 bad:
-  drop other
+  drop(other);
 refused:
-  pack side path depth
-  return err
+  pack(side, path, depth);
+  return err;
+}
 end
 
 private proc tree_side_next in nodes:ref<owner> side:TreeSide reverse:word handle:word ok = err =
-  locals path:owner depth:word slot:word
-  unpack side path depth
-  set slot 0
-  call tree_advance nodes path depth reverse slot -> found empty
+surface frame {
+  let path:owner, depth:word, slot:word;
+  unpack(side, path, depth);
+  slot = 0;
+  invoke tree_advance(nodes, path, depth, reverse, slot) -> found, empty;
 found:
-  add handle slot 1
-  jump ready
+  handle = slot +% 1;
+  goto ready;
 empty:
-  set handle 0
+  handle = 0;
 ready:
-  pack side path depth
-  return ok
+  pack(side, path, depth);
+  return ok;
+}
 end
 
 private proc tree_nodes<K,V> in tree:ref<BTreeMap<K,V>> nodes?:ref<owner>@tree root?:word ok = nodes root err =
-  locals at:ref<word>
-  ref.field nodes tree nodes
-  ref.field at tree root
-  ref.word root at
-  drop at
-  return ok
+surface frame {
+  let at:ref<word>;
+  ref.field(nodes, tree, nodes);
+  ref.field(at, tree, root);
+  ref.word(root, at);
+  drop(at);
+  return ok;
+}
 end
 
 private proc tree_side_end<K,V> in tree:ref<BTreeMap<K,V>> reverse:word side?:TreeSide handle?:word ok = side handle err =
-  locals nodes:ref<owner> root:word path:owner depth:word
-  call tree_nodes<K,V> tree nodes root ?
-  call tree_path nodes root path else bad_nodes
-  set depth 0
-  call tree_spine nodes path depth root reverse else bad_path
-  pack side path depth
-  set handle 0
-  call tree_side_next nodes side reverse handle else bad_side
-  drop nodes
-  return ok
+surface frame {
+  let nodes:ref<owner>, root:word, path:owner, depth:word;
+  invoke tree_nodes<K,V>(tree, nodes, root) ?;
+  invoke tree_path(nodes, root, path) else bad_nodes;
+  depth = 0;
+  invoke tree_spine(nodes, path, depth, root, reverse) else bad_path;
+  pack(side, path, depth);
+  handle = 0;
+  invoke tree_side_next(nodes, side, reverse, handle) else bad_side;
+  drop(nodes);
+  return ok;
 bad_side:
-  drop side
-  drop handle
-  jump bad_nodes
+  drop(side);
+  drop(handle);
+  goto bad_nodes;
 bad_path:
-  drop path
+  drop(path);
 bad_nodes:
-  drop nodes
-  return err
+  drop(nodes);
+  return err;
+}
 end
 
 private proc tree_side_bound<K,V> in tree:ref<BTreeMap<K,V>> query:ref<K> strict:word reverse:word side?:TreeSide handle?:word ok = side handle err =
-  locals nodes:ref<owner> entries:ref<slots<KeyValue<K,V>>> pair:ref<KeyValue<K,V>> node:word path:owner depth:word count:word pos:word at:word base:word order:word previous:word
-  call tree_nodes<K,V> tree nodes node ?
-  call tree_path nodes node path else bad_nodes
-  ref.field entries tree entries
-  set depth 0
-  set order 0
-  eq node 0 -> ready level
+surface frame {
+  let nodes:ref<owner>, entries:ref<slots<KeyValue<K,V>>>, pair:ref<KeyValue<K,V>>, node:word, path:owner, depth:word, count:word, pos:word, at:word, base:word, order:word, previous:word;
+  invoke tree_nodes<K,V>(tree, nodes, node) ?;
+  invoke tree_path(nodes, node, path) else bad_nodes;
+  ref.field(entries, tree, entries);
+  depth = 0;
+  order = 0;
+  guard node == 0 -> ready, level;
 level:
-  ref.load count nodes node else bad_path
-  add base node 1
-  set pos 0
+  ref.load(count, nodes, node) else bad_path;
+  base = node +% 1;
+  pos = 0;
 scan:
-  lt pos count else candidate
-  add at base pos
-  call tree_probe_ref<K,V> nodes entries query at pair order else bad_path
-  drop pair
-  eq order 0 -> advance stop
-advance:
-  add pos pos 1
-  jump scan
-stop:
-  eq order 1 -> equal candidate
+  guard pos < count else candidate;
+  at = base +% pos;
+  invoke tree_probe_ref<K,V>(nodes, entries, query, at, pair, order) else bad_path;
+  drop(pair);
+  if order == 0 {
+    pos = pos +% 1;
+    goto scan;
+  }
+  guard order == 1 -> equal, candidate;
 equal:
-  eq strict 0 -> found skip
-found:
-  call tree_push_path path depth node pos else bad_path
-  jump ready
-skip:
-  eq reverse 0 -> after candidate
+  if strict == 0 {
+    invoke tree_push_path(path, depth, node, pos) else bad_path;
+    goto ready;
+  }
+  guard reverse == 0 -> after, candidate;
 after:
-  add pos pos 1
+  pos = pos +% 1;
 candidate:
-  eq reverse 0 -> higher lower
-higher:
-  lt pos count -> keep descend
-keep:
-  call tree_push_path path depth node pos else bad_path
-  jump descend
-lower:
-  eq pos 0 -> descend prior
+  if reverse == 0 {
+    guard pos < count -> keep, descend;
+  keep:
+    invoke tree_push_path(path, depth, node, pos) else bad_path;
+    goto descend;
+  }
+  guard pos == 0 -> descend, prior;
 prior:
-  sub previous pos 1
-  call tree_push_path path depth node previous else bad_path
+  previous = pos -% 1;
+  invoke tree_push_path(path, depth, node, previous) else bad_path;
 descend:
-  add at node 10
-  ref.load node nodes at else bad_path
-  eq node 0 -> ready branch
+  at = node +% 10;
+  ref.load(node, nodes, at) else bad_path;
+  guard node == 0 -> ready, branch;
 branch:
-  add at at pos
-  ref.load node nodes at else bad_path
-  eq node 0 -> ready level
+  at = at +% pos;
+  ref.load(node, nodes, at) else bad_path;
+  guard node == 0 -> ready, level;
 ready:
-  drop entries
-  pack side path depth
-  set handle 0
-  call tree_side_next nodes side reverse handle else bad_side
-  drop nodes
-  return ok
+  drop(entries);
+  pack(side, path, depth);
+  handle = 0;
+  invoke tree_side_next(nodes, side, reverse, handle) else bad_side;
+  drop(nodes);
+  return ok;
 bad_side:
-  drop side
-  drop handle
-  jump bad_nodes
+  drop(side);
+  drop(handle);
+  goto bad_nodes;
 bad_path:
-  drop entries
-  drop path
+  drop(entries);
+  drop(path);
 bad_nodes:
-  drop nodes
-  return err
+  drop(nodes);
+  return err;
+}
 end
 
 # Compare the two initial residents once. After that, equality of stable slot
 # handles identifies the final member regardless of which end advances.
 private proc tree_range_join<K,V> in tree:ref<BTreeMap<K,V>> front:TreeSide back:TreeSide first:word last:word range?:BTreeRange<K,V>@tree ok tree first last range err tree first last
-  locals entries:ref<slots<KeyValue<K,V>>> a:ref<KeyValue<K,V>> b:ref<KeyValue<K,V>> ka:ref<K> kb:ref<K> slot:word order:word f:word l:word
-  eq first 0 -> empty test_last
+surface frame {
+  let entries:ref<slots<KeyValue<K,V>>>, a:ref<KeyValue<K,V>>, b:ref<KeyValue<K,V>>, ka:ref<K>, kb:ref<K>, slot:word, order:word, f:word, l:word;
+  guard first == 0 -> empty, test_last;
 test_last:
-  eq last 0 -> empty compare
+  guard last == 0 -> empty, compare;
 compare:
-  eq first last -> use inspect
+  guard first == last -> use, inspect;
 inspect:
-  ref.field entries tree entries
-  sub slot first 1
-  slots.borrow a entries slot else bad_entries
-  sub slot last 1
-  slots.borrow b entries slot else bad_a
-  ref.field ka a key
-  ref.field kb b key
-  ref.cmp order ka kb
-  drop kb
-  drop ka
-  drop b
-  drop a
-  drop entries
-  eq order 2 -> empty use
+  ref.field(entries, tree, entries);
+  slot = first -% 1;
+  slots.borrow(a, entries, slot) else bad_entries;
+  slot = last -% 1;
+  slots.borrow(b, entries, slot) else bad_a;
+  ref.field(ka, a, key);
+  ref.field(kb, b, key);
+  ref.cmp(order, ka, kb);
+  drop(kb);
+  drop(ka);
+  drop(b);
+  drop(a);
+  drop(entries);
+  guard order == 2 -> empty, use;
 use:
-  set f first
-  set l last
-  jump done
+  f = first;
+  l = last;
+  goto done;
 empty:
-  set f 0
-  set l 0
+  f = 0;
+  l = 0;
 done:
-  pack range front back f l
-  return ok
+  pack(range, front, back, f, l);
+  return ok;
 bad_a:
-  drop a
+  drop(a);
 bad_entries:
-  drop entries
-  drop front
-  drop back
-  return err
+  drop(entries);
+  drop(front);
+  drop(back);
+  return err;
+}
 end
 
 private proc tree_range_end<K,V> in tree:ref<BTreeMap<K,V>> front:TreeSide first:word range?:BTreeRange<K,V>@tree ok tree first range err tree first
-  locals back:TreeSide last:word reverse:word
-  set reverse 1
-  call tree_side_end<K,V> tree reverse back last else refused
-  call tree_range_join<K,V> tree front back first last range ?
-  return ok
+surface frame {
+  let back:TreeSide, last:word, reverse:word;
+  reverse = 1;
+  invoke tree_side_end<K,V>(tree, reverse, back, last) else refused;
+  invoke tree_range_join<K,V>(tree, front, back, first, last, range) ?;
+  return ok;
 refused:
-  drop front
-  return err
+  drop(front);
+  return err;
+}
 end
 
 private proc tree_range_upper<K,V> in tree:ref<BTreeMap<K,V>> front:TreeSide first:word upper:ref<K> strict:word range?:BTreeRange<K,V>@tree ok tree first upper strict range err tree first upper strict
-  locals back:TreeSide last:word reverse:word
-  set reverse 1
-  call tree_side_bound<K,V> tree upper strict reverse back last else refused
-  call tree_range_join<K,V> tree front back first last range ?
-  return ok
+surface frame {
+  let back:TreeSide, last:word, reverse:word;
+  reverse = 1;
+  invoke tree_side_bound<K,V>(tree, upper, strict, reverse, back, last) else refused;
+  invoke tree_range_join<K,V>(tree, front, back, first, last, range) ?;
+  return ok;
 refused:
-  drop front
-  return err
+  drop(front);
+  return err;
+}
 end
 
 # The two extremes of the same tree are already ordered.
 proc btree_range_all<K,V> in tree:ref<BTreeMap<K,V>> range?:BTreeRange<K,V>@tree ok = range err =
-  locals front:TreeSide back:TreeSide first:word last:word reverse:word
-  set reverse 0
-  call tree_side_end<K,V> tree reverse front first ?
-  set reverse 1
-  call tree_side_end<K,V> tree reverse back last else held
-  pack range front back first last
-  return ok
+surface frame {
+  let front:TreeSide, back:TreeSide, first:word, last:word, reverse:word;
+  reverse = 0;
+  invoke tree_side_end<K,V>(tree, reverse, front, first) ?;
+  reverse = 1;
+  invoke tree_side_end<K,V>(tree, reverse, back, last) else held;
+  pack(range, front, back, first, last);
+  return ok;
 held:
-  drop front
-  return err
+  drop(front);
+  return err;
+}
 end
 
 proc btree_range_try_clone<K,V> in tree:ref<BTreeMap<K,V>> range:BTreeRange<K,V>@tree copy?:BTreeRange<K,V>@tree ok = copy err =
-  locals front:TreeSide back:TreeSide first:word last:word new_front:TreeSide new_back:TreeSide lo:word hi:word
-  unpack range front back first last
-  eq first 0 -> empty live
-live:
-  call tree_side_try_clone front new_front else refused
-  call tree_side_try_clone back new_back else held
-  jump ready
-empty:
-  call tree_side_empty new_front else refused
-  call tree_side_empty new_back else held
+surface frame {
+  let front:TreeSide, back:TreeSide, first:word, last:word, new_front:TreeSide, new_back:TreeSide, lo:word, hi:word;
+  unpack(range, front, back, first, last);
+  if first != 0 {
+    invoke tree_side_try_clone(front, new_front) else refused;
+    invoke tree_side_try_clone(back, new_back) else held;
+    goto ready;
+  }
+  invoke tree_side_empty(new_front) else refused;
+  invoke tree_side_empty(new_back) else held;
 ready:
-  set lo first
-  set hi last
-  pack copy new_front new_back lo hi
-  pack range front back first last
-  return ok
+  lo = first;
+  hi = last;
+  pack(copy, new_front, new_back, lo, hi);
+  pack(range, front, back, first, last);
+  return ok;
 held:
-  drop new_front
+  drop(new_front);
 refused:
-  pack range front back first last
-  return err
+  pack(range, front, back, first, last);
+  return err;
+}
 end
 
 proc btree_range_from<K,V> in tree:ref<BTreeMap<K,V>> lower:ref<K> strict:word range?:BTreeRange<K,V>@tree ok = range err =
-  locals front:TreeSide first:word reverse:word
-  set reverse 0
-  call tree_side_bound<K,V> tree lower strict reverse front first ?
-  call tree_range_end<K,V> tree front first range ?
-  return ok
+surface frame {
+  let front:TreeSide, first:word, reverse:word;
+  reverse = 0;
+  invoke tree_side_bound<K,V>(tree, lower, strict, reverse, front, first) ?;
+  invoke tree_range_end<K,V>(tree, front, first, range) ?;
+  return ok;
+}
 end
 
 proc btree_range_to<K,V> in tree:ref<BTreeMap<K,V>> upper:ref<K> strict:word range?:BTreeRange<K,V>@tree ok = range err =
-  locals front:TreeSide first:word reverse:word
-  set reverse 0
-  call tree_side_end<K,V> tree reverse front first ?
-  call tree_range_upper<K,V> tree front first upper strict range ?
-  return ok
+surface frame {
+  let front:TreeSide, first:word, reverse:word;
+  reverse = 0;
+  invoke tree_side_end<K,V>(tree, reverse, front, first) ?;
+  invoke tree_range_upper<K,V>(tree, front, first, upper, strict, range) ?;
+  return ok;
+}
 end
 
 proc btree_range<K,V> in tree:ref<BTreeMap<K,V>> lower:ref<K> lower_strict:word upper:ref<K> upper_strict:word range?:BTreeRange<K,V>@tree ok = range err =
-  locals front:TreeSide first:word reverse:word order:word count:word
-  ref.cmp order lower upper
-  eq order 2 -> invalid equal
+surface frame {
+  let front:TreeSide, first:word, reverse:word, order:word, count:word;
+  ref.cmp(order, lower, upper);
+  guard order == 2 -> invalid, equal;
 equal:
-  eq order 1 -> endpoints start
+  guard order == 1 -> endpoints, start;
 endpoints:
-  eq lower_strict 0 -> start check_upper
+  guard lower_strict == 0 -> start, check_upper;
 check_upper:
-  eq upper_strict 0 else invalid
+  guard upper_strict == 0 else invalid;
 start:
-  set reverse 0
-  call tree_side_bound<K,V> tree lower lower_strict reverse front first ?
-  call tree_range_upper<K,V> tree front first upper upper_strict range ?
-  return ok
+  reverse = 0;
+  invoke tree_side_bound<K,V>(tree, lower, lower_strict, reverse, front, first) ?;
+  invoke tree_range_upper<K,V>(tree, front, first, upper, upper_strict, range) ?;
+  return ok;
 invalid:
   # Rust accepts even reversed or doubly excluded bounds on an empty tree.
-  call btree_read_len<K,V> tree count ?
-  eq count 0 -> start refused
+  invoke btree_read_len<K,V>(tree, count) ?;
+  guard count == 0 -> start, refused;
 refused:
-  return err
+  return err;
+}
 end
 
 # Handles address original resident pairs without transferring either field.
 private proc tree_handle<K,V> in tree:ref<BTreeMap<K,V>> handle:word pair?:ref<KeyValue<K,V>>@tree ok = pair err =
-  locals entries:ref<slots<KeyValue<K,V>>> slot:word
-  sub slot handle 1
-  ref.field entries tree entries
-  slots.borrow pair entries slot else absent
-  drop entries
-  return ok
+surface frame {
+  let entries:ref<slots<KeyValue<K,V>>>, slot:word;
+  slot = handle -% 1;
+  ref.field(entries, tree, entries);
+  slots.borrow(pair, entries, slot) else absent;
+  drop(entries);
+  return ok;
 absent:
-  drop entries
-  return err
+  drop(entries);
+  return err;
+}
 end
 
 # Descend a single spine. A shared extremum needs neither a path stack nor a key comparison.
 private proc tree_edge_ref<K,V> in tree:ref<BTreeMap<K,V>> last:word pair?:ref<KeyValue<K,V>>@tree ok = pair err =
-  locals nodes:ref<owner> node:word count:word at:word child:word pos:word slot:word
-  call tree_nodes<K,V> tree nodes node ?
+surface frame {
+  let nodes:ref<owner>, node:word, count:word, at:word, child:word, pos:word, slot:word;
+  invoke tree_nodes<K,V>(tree, nodes, node) ?;
 level:
-  ref.load count nodes node else empty
-  eq count 0 -> empty branch
+  ref.load(count, nodes, node) else empty;
+  guard count == 0 -> empty, branch;
 branch:
-  add at node 10
-  ref.load child nodes at else empty
-  eq child 0 -> leaf descend
-descend:
-  eq last 0 -> left right
-left:
-  set node child
-  jump level
-right:
-  add at at count
-  ref.load node nodes at else empty
-  jump level
-leaf:
-  select.eq pos last 0 1 count
-  add at node pos
-  ref.load slot nodes at else empty
-  drop nodes
-  add slot slot 1
-  call tree_handle<K,V> tree slot pair ?
-  return ok
+  at = node +% 10;
+  ref.load(child, nodes, at) else empty;
+  if child != 0 {
+    if last == 0 {
+      node = child;
+      goto level;
+    }
+    at = at +% count;
+    ref.load(node, nodes, at) else empty;
+    goto level;
+  }
+  select.eq(pos, last, 0, 1, count);
+  at = node +% pos;
+  ref.load(slot, nodes, at) else empty;
+  drop(nodes);
+  slot = slot +% 1;
+  invoke tree_handle<K,V>(tree, slot, pair) ?;
+  return ok;
 empty:
-  drop nodes
-  return err
+  drop(nodes);
+  return err;
+}
 end
 
 proc btree_first_key_value<K,V> in tree:ref<BTreeMap<K,V>> pair?:ref<KeyValue<K,V>>@tree ok = pair err =
-  call tree_edge_ref<K,V> tree 0 pair ?
-  return ok
+surface frame {
+  invoke tree_edge_ref<K,V>(tree, 0, pair) ?;
+  return ok;
+}
 end
 
 proc btree_last_key_value<K,V> in tree:ref<BTreeMap<K,V>> pair?:ref<KeyValue<K,V>>@tree ok = pair err =
-  call tree_edge_ref<K,V> tree 1 pair ?
-  return ok
+surface frame {
+  invoke tree_edge_ref<K,V>(tree, 1, pair) ?;
+  return ok;
+}
 end
 
 private proc tree_range_shift<K,V> in tree:ref<BTreeMap<K,V>> front:TreeSide back:TreeSide first:word last:word reverse:word ok = err =
-  locals nodes:ref<owner>
-  eq first last -> exhausted advance
-advance:
-  ref.field nodes tree nodes
-  eq reverse 0 -> forward backward
-forward:
-  call tree_side_next nodes front reverse first -> ready bad_side
-backward:
-  call tree_side_next nodes back reverse last -> ready bad_side
-ready:
-  drop nodes
-  return ok
-exhausted:
-  set first 0
-  set last 0
-  return ok
+surface frame {
+  let nodes:ref<owner>;
+  if first != last {
+    ref.field(nodes, tree, nodes);
+    if reverse == 0 {
+      invoke tree_side_next(nodes, front, reverse, first) -> ready, bad_side;
+    }
+    invoke tree_side_next(nodes, back, reverse, last) -> ready, bad_side;
+  ready:
+    drop(nodes);
+    return ok;
+  }
+  first = 0;
+  last = 0;
+  return ok;
 bad_side:
-  drop nodes
-  return err
+  drop(nodes);
+  return err;
+}
 end
 
 private proc tree_range_step<K,V> in tree:ref<BTreeMap<K,V>> range:BTreeRange<K,V>@tree reverse:word pair?:ref<KeyValue<K,V>>@tree ok = pair err =
-  locals front:TreeSide back:TreeSide first:word last:word handle:word
-  unpack range front back first last
-  eq first 0 -> absent select
+surface frame {
+  let front:TreeSide, back:TreeSide, first:word, last:word, handle:word;
+  unpack(range, front, back, first, last);
+  guard first == 0 -> absent, select;
 select:
-  select.eq handle reverse 0 first last
-  call tree_handle<K,V> tree handle pair else absent
-  call tree_range_shift<K,V> tree front back first last reverse else bad_pair
-  pack range front back first last
-  return ok
+  select.eq(handle, reverse, 0, first, last);
+  invoke tree_handle<K,V>(tree, handle, pair) else absent;
+  invoke tree_range_shift<K,V>(tree, front, back, first, last, reverse) else bad_pair;
+  pack(range, front, back, first, last);
+  return ok;
 bad_pair:
-  drop pair
+  drop(pair);
 absent:
-  pack range front back first last
-  return err
+  pack(range, front, back, first, last);
+  return err;
+}
 end
 
 proc btree_range_next<K,V> in tree:ref<BTreeMap<K,V>> range:BTreeRange<K,V>@tree pair?:ref<KeyValue<K,V>>@tree ok = pair err =
-  call tree_range_step<K,V> tree range 0 pair ?
-  return ok
+surface frame {
+  invoke tree_range_step<K,V>(tree, range, 0, pair) ?;
+  return ok;
+}
 end
 
 proc btree_range_next_back<K,V> in tree:ref<BTreeMap<K,V>> range:BTreeRange<K,V>@tree pair?:ref<KeyValue<K,V>>@tree ok = pair err =
-  call tree_range_step<K,V> tree range 1 pair ?
-  return ok
+surface frame {
+  invoke tree_range_step<K,V>(tree, range, 1, pair) ?;
+  return ok;
+}
 end
 
 # A full traversal knows its exact length without walking an arbitrary range.
 private record BTreeIter<K,V> anchored BTreeMap<K,V> front:TreeSide back:TreeSide first:word last:word left:word
 
 proc btree_iter<K,V> in tree:ref<BTreeMap<K,V>> iter?:BTreeIter<K,V>@tree ok = iter err =
-  locals range:BTreeRange<K,V>@tree count:word front:TreeSide back:TreeSide first:word last:word
-  call btree_read_len<K,V> tree count ?
-  call btree_range_all<K,V> tree range ?
-  unpack range front back first last
-  pack iter front back first last count
-  return ok
+surface frame {
+  let range:BTreeRange<K,V>@tree, count:word, front:TreeSide, back:TreeSide, first:word, last:word;
+  invoke btree_read_len<K,V>(tree, count) ?;
+  invoke btree_range_all<K,V>(tree, range) ?;
+  unpack(range, front, back, first, last);
+  pack(iter, front, back, first, last, count);
+  return ok;
+}
 end
 
 proc btree_iter_len<K,V> in tree:ref<BTreeMap<K,V>> iter:BTreeIter<K,V>@tree n?:word ok = n err =
-  locals front:TreeSide back:TreeSide first:word last:word left:word
-  unpack iter front back first last left
-  set n left
-  pack iter front back first last left
-  return ok
+surface frame {
+  let front:TreeSide, back:TreeSide, first:word, last:word, left:word;
+  unpack(iter, front, back, first, last, left);
+  n = left;
+  pack(iter, front, back, first, last, left);
+  return ok;
+}
 end
 
 proc btree_iter_try_clone<K,V> in tree:ref<BTreeMap<K,V>> iter:BTreeIter<K,V>@tree copy?:BTreeIter<K,V>@tree ok = copy err =
-  locals range:BTreeRange<K,V>@tree other:BTreeRange<K,V>@tree front:TreeSide back:TreeSide first:word last:word left:word n:word
-  unpack iter front back first last left
-  pack range front back first last
-  call btree_range_try_clone<K,V> tree range other else refused
-  set n left
-  unpack other front back first last
-  pack copy front back first last n
-  unpack range front back first last
-  pack iter front back first last left
-  return ok
+surface frame {
+  let range:BTreeRange<K,V>@tree, other:BTreeRange<K,V>@tree, front:TreeSide, back:TreeSide, first:word, last:word, left:word, n:word;
+  unpack(iter, front, back, first, last, left);
+  pack(range, front, back, first, last);
+  invoke btree_range_try_clone<K,V>(tree, range, other) else refused;
+  n = left;
+  unpack(other, front, back, first, last);
+  pack(copy, front, back, first, last, n);
+  unpack(range, front, back, first, last);
+  pack(iter, front, back, first, last, left);
+  return ok;
 refused:
-  unpack range front back first last
-  pack iter front back first last left
-  return err
+  unpack(range, front, back, first, last);
+  pack(iter, front, back, first, last, left);
+  return err;
+}
 end
 
 private proc tree_iter_step<K,V> in tree:ref<BTreeMap<K,V>> iter:BTreeIter<K,V>@tree val reverse:word pair?:ref<KeyValue<K,V>>@tree ok = pair err =
-  locals range:BTreeRange<K,V>@tree front:TreeSide back:TreeSide first:word last:word left:word direction:word
-  unpack iter front back first last left
-  pack range front back first last
-  set direction reverse
-  call tree_range_step<K,V> tree range direction pair else absent
-  sub left left 1
-  unpack range front back first last
-  pack iter front back first last left
-  return ok
+surface frame {
+  let range:BTreeRange<K,V>@tree, front:TreeSide, back:TreeSide, first:word, last:word, left:word, direction:word;
+  unpack(iter, front, back, first, last, left);
+  pack(range, front, back, first, last);
+  direction = reverse;
+  invoke tree_range_step<K,V>(tree, range, direction, pair) else absent;
+  left = left -% 1;
+  unpack(range, front, back, first, last);
+  pack(iter, front, back, first, last, left);
+  return ok;
 absent:
-  unpack range front back first last
-  pack iter front back first last left
-  return err
+  unpack(range, front, back, first, last);
+  pack(iter, front, back, first, last, left);
+  return err;
+}
 end
 
 proc btree_iter_next<K,V> in tree:ref<BTreeMap<K,V>> iter:BTreeIter<K,V>@tree pair?:ref<KeyValue<K,V>>@tree ok = pair err =
-  call tree_iter_step<K,V> tree iter 0 pair ?
-  return ok
+surface frame {
+  invoke tree_iter_step<K,V>(tree, iter, 0, pair) ?;
+  return ok;
+}
 end
 
 proc btree_iter_next_back<K,V> in tree:ref<BTreeMap<K,V>> iter:BTreeIter<K,V>@tree pair?:ref<KeyValue<K,V>>@tree ok = pair err =
-  call tree_iter_step<K,V> tree iter 1 pair ?
-  return ok
+surface frame {
+  invoke tree_iter_step<K,V>(tree, iter, 1, pair) ?;
+  return ok;
+}
 end
 
 # Shared projections keep the same map loan as the underlying iterator.
@@ -1764,86 +1911,106 @@ private record BTreeKeys
 private record BTreeProjection<K,V,M> anchored BTreeMap<K,V> inner:BTreeIter<K,V>
 
 private proc tree_projection<K,V,M> in tree:ref<BTreeMap<K,V>> iter?:BTreeProjection<K,V,M>@tree ok = iter err =
-  locals inner:BTreeIter<K,V>@tree
-  call btree_iter<K,V> tree inner ?
-  pack iter inner
-  return ok
+surface frame {
+  let inner:BTreeIter<K,V>@tree;
+  invoke btree_iter<K,V>(tree, inner) ?;
+  pack(iter, inner);
+  return ok;
+}
 end
 
 proc btree_keys<K,V> in tree:ref<BTreeMap<K,V>> iter?:BTreeProjection<K,V,BTreeKeys>@tree ok = iter err =
-  call tree_projection<K,V,BTreeKeys> tree iter ?
-  return ok
+surface frame {
+  invoke tree_projection<K,V,BTreeKeys>(tree, iter) ?;
+  return ok;
+}
 end
 
 proc btree_values<K,V> in tree:ref<BTreeMap<K,V>> iter?:BTreeProjection<K,V,BTreeValues>@tree ok = iter err =
-  call tree_projection<K,V,BTreeValues> tree iter ?
-  return ok
+surface frame {
+  invoke tree_projection<K,V,BTreeValues>(tree, iter) ?;
+  return ok;
+}
 end
 
 proc btree_projection_len<K,V,M> in tree:ref<BTreeMap<K,V>> iter:BTreeProjection<K,V,M>@tree n?:word ok = n err =
-  locals inner:BTreeIter<K,V>@tree
-  unpack iter inner
-  call btree_iter_len<K,V> tree inner n else refused
-  pack iter inner
-  return ok
+surface frame {
+  let inner:BTreeIter<K,V>@tree;
+  unpack(iter, inner);
+  invoke btree_iter_len<K,V>(tree, inner, n) else refused;
+  pack(iter, inner);
+  return ok;
 refused:
-  pack iter inner
-  return err
+  pack(iter, inner);
+  return err;
+}
 end
 
 proc btree_projection_try_clone<K,V,M> in tree:ref<BTreeMap<K,V>> iter:BTreeProjection<K,V,M>@tree copy?:BTreeProjection<K,V,M>@tree ok = copy err =
-  locals inner:BTreeIter<K,V>@tree other:BTreeIter<K,V>@tree
-  unpack iter inner
-  call btree_iter_try_clone<K,V> tree inner other else refused
-  pack copy other
-  pack iter inner
-  return ok
+surface frame {
+  let inner:BTreeIter<K,V>@tree, other:BTreeIter<K,V>@tree;
+  unpack(iter, inner);
+  invoke btree_iter_try_clone<K,V>(tree, inner, other) else refused;
+  pack(copy, other);
+  pack(iter, inner);
+  return ok;
 refused:
-  pack iter inner
-  return err
+  pack(iter, inner);
+  return err;
+}
 end
 
 private proc tree_projection_step<K,V,M> in tree:ref<BTreeMap<K,V>> iter:BTreeProjection<K,V,M>@tree val reverse:word pair?:ref<KeyValue<K,V>>@tree ok = pair err =
-  locals inner:BTreeIter<K,V>@tree
-  unpack iter inner
-  call tree_iter_step<K,V> tree inner reverse pair else absent
-  pack iter inner
-  return ok
+surface frame {
+  let inner:BTreeIter<K,V>@tree;
+  unpack(iter, inner);
+  invoke tree_iter_step<K,V>(tree, inner, reverse, pair) else absent;
+  pack(iter, inner);
+  return ok;
 absent:
-  pack iter inner
-  return err
+  pack(iter, inner);
+  return err;
+}
 end
 
 proc btree_keys_next<K,V> in tree:ref<BTreeMap<K,V>> iter:BTreeProjection<K,V,BTreeKeys>@tree item?:ref<K>@tree ok = item err =
-  locals pair:ref<KeyValue<K,V>>
-  call tree_projection_step<K,V,BTreeKeys> tree iter 0 pair ?
-  ref.field item pair key
-  drop pair
-  return ok
+surface frame {
+  let pair:ref<KeyValue<K,V>>;
+  invoke tree_projection_step<K,V,BTreeKeys>(tree, iter, 0, pair) ?;
+  ref.field(item, pair, key);
+  drop(pair);
+  return ok;
+}
 end
 
 proc btree_keys_next_back<K,V> in tree:ref<BTreeMap<K,V>> iter:BTreeProjection<K,V,BTreeKeys>@tree item?:ref<K>@tree ok = item err =
-  locals pair:ref<KeyValue<K,V>>
-  call tree_projection_step<K,V,BTreeKeys> tree iter 1 pair ?
-  ref.field item pair key
-  drop pair
-  return ok
+surface frame {
+  let pair:ref<KeyValue<K,V>>;
+  invoke tree_projection_step<K,V,BTreeKeys>(tree, iter, 1, pair) ?;
+  ref.field(item, pair, key);
+  drop(pair);
+  return ok;
+}
 end
 
 proc btree_values_next<K,V> in tree:ref<BTreeMap<K,V>> iter:BTreeProjection<K,V,BTreeValues>@tree item?:ref<V>@tree ok = item err =
-  locals pair:ref<KeyValue<K,V>>
-  call tree_projection_step<K,V,BTreeValues> tree iter 0 pair ?
-  ref.field item pair value
-  drop pair
-  return ok
+surface frame {
+  let pair:ref<KeyValue<K,V>>;
+  invoke tree_projection_step<K,V,BTreeValues>(tree, iter, 0, pair) ?;
+  ref.field(item, pair, value);
+  drop(pair);
+  return ok;
+}
 end
 
 proc btree_values_next_back<K,V> in tree:ref<BTreeMap<K,V>> iter:BTreeProjection<K,V,BTreeValues>@tree item?:ref<V>@tree ok = item err =
-  locals pair:ref<KeyValue<K,V>>
-  call tree_projection_step<K,V,BTreeValues> tree iter 1 pair ?
-  ref.field item pair value
-  drop pair
-  return ok
+surface frame {
+  let pair:ref<KeyValue<K,V>>;
+  invoke tree_projection_step<K,V,BTreeValues>(tree, iter, 1, pair) ?;
+  ref.field(item, pair, value);
+  drop(pair);
+  return ok;
+}
 end
 
 # The iterator owns the map. An outstanding entry keeps both the cursor and
@@ -1857,169 +2024,201 @@ resource BTreeIterMut<K,V,M,S> tree:BTreeMap<K,V> position:TreeMutPosition left:
 resource BTreeMutEntry<K,V,M,S> iter:BTreeIterMut<K,V,M,S> slot:word key:K
 
 private proc tree_mut_attach<K,V,M,S> in tree:BTreeMap<K,V> position:TreeMutPosition iter?:BTreeIterMut<K,V,M,S> ok iter err tree
-  locals left:word
-  call btree_len<K,V> tree left else refused
-  pack iter tree position left
-  return ok
+surface frame {
+  let left:word;
+  invoke btree_len<K,V>(tree, left) else refused;
+  pack(iter, tree, position, left);
+  return ok;
 refused:
-  drop position
-  return err
+  drop(position);
+  return err;
+}
 end
 
 # A whole-map interval is already ordered. Its two ends require no key comparison.
 private proc tree_mut_all<K,V,M,S> in tree:BTreeMap<K,V> iter?:BTreeIterMut<K,V,M,S> ok iter err tree
-  locals view:ref<BTreeMap<K,V>> front:TreeSide back:TreeSide first:word last:word direction:word position:TreeMutPosition
-  ref.local view tree
-  set direction 0
-  call tree_side_end<K,V> view direction front first else bad_view
-  set direction 1
-  call tree_side_end<K,V> view direction back last else bad_front
-  drop view
-  pack position front back first last
-  call tree_mut_attach<K,V,M,S> tree position iter ?
-  return ok
+surface frame {
+  let view:ref<BTreeMap<K,V>>, front:TreeSide, back:TreeSide, first:word, last:word, direction:word, position:TreeMutPosition;
+  ref.local(view, tree);
+  direction = 0;
+  invoke tree_side_end<K,V>(view, direction, front, first) else bad_view;
+  direction = 1;
+  invoke tree_side_end<K,V>(view, direction, back, last) else bad_front;
+  drop(view);
+  pack(position, front, back, first, last);
+  invoke tree_mut_attach<K,V,M,S>(tree, position, iter) ?;
+  return ok;
 bad_front:
-  drop front
+  drop(front);
 bad_view:
-  drop view
-  return err
+  drop(view);
+  return err;
+}
 end
 
 proc btree_iter_mut<K,V> in tree:BTreeMap<K,V> iter?:BTreeIterMut<K,V,BTreePairs,BTreeFull> ok iter err tree
-  call tree_mut_all<K,V,BTreePairs,BTreeFull> tree iter ?
-  return ok
+surface frame {
+  invoke tree_mut_all<K,V,BTreePairs,BTreeFull>(tree, iter) ?;
+  return ok;
+}
 end
 
 proc btree_values_mut<K,V> in tree:BTreeMap<K,V> iter?:BTreeIterMut<K,V,BTreeValues,BTreeFull> ok iter err tree
-  call tree_mut_all<K,V,BTreeValues,BTreeFull> tree iter ?
-  return ok
+surface frame {
+  invoke tree_mut_all<K,V,BTreeValues,BTreeFull>(tree, iter) ?;
+  return ok;
+}
 end
 
 proc btree_range_mut_all<K,V> in tree:BTreeMap<K,V> iter?:BTreeIterMut<K,V,BTreePairs,BTreeBounded> ok iter err tree
-  call tree_mut_all<K,V,BTreePairs,BTreeBounded> tree iter ?
-  return ok
+surface frame {
+  invoke tree_mut_all<K,V,BTreePairs,BTreeBounded>(tree, iter) ?;
+  return ok;
+}
 end
 
 # Only stack storage and stable slot handles cross from the temporary shared
 # view into its owning iterator. Neither endpoint retains the caller's bound.
 private proc tree_mut_positions<K,V> in view:ref<BTreeMap<K,V>> range:BTreeRange<K,V>@view position?:TreeMutPosition ok view position err view
-  locals front:TreeSide back:TreeSide first:word last:word
-  unpack range front back first last
-  pack position front back first last
-  return ok
+surface frame {
+  let front:TreeSide, back:TreeSide, first:word, last:word;
+  unpack(range, front, back, first, last);
+  pack(position, front, back, first, last);
+  return ok;
+}
 end
 
 proc btree_range_mut_from<K,V> in tree:BTreeMap<K,V> lower:ref<K> strict:word iter?:BTreeIterMut<K,V,BTreePairs,BTreeBounded> ok lower strict iter err =
-  locals view:ref<BTreeMap<K,V>> range:BTreeRange<K,V>@view position:TreeMutPosition
-  ref.local view tree
-  call btree_range_from<K,V> view lower strict range else bad_view
-  call tree_mut_positions<K,V> view range position else bad_view
-  drop view
-  call tree_mut_attach<K,V,BTreePairs,BTreeBounded> tree position iter ?
-  return ok
+surface frame {
+  let view:ref<BTreeMap<K,V>>, range:BTreeRange<K,V>@view, position:TreeMutPosition;
+  ref.local(view, tree);
+  invoke btree_range_from<K,V>(view, lower, strict, range) else bad_view;
+  invoke tree_mut_positions<K,V>(view, range, position) else bad_view;
+  drop(view);
+  invoke tree_mut_attach<K,V,BTreePairs,BTreeBounded>(tree, position, iter) ?;
+  return ok;
 bad_view:
-  drop view
-  return err
+  drop(view);
+  return err;
+}
 end
 
 proc btree_range_mut_to<K,V> in tree:BTreeMap<K,V> upper:ref<K> strict:word iter?:BTreeIterMut<K,V,BTreePairs,BTreeBounded> ok upper strict iter err =
-  locals view:ref<BTreeMap<K,V>> range:BTreeRange<K,V>@view position:TreeMutPosition
-  ref.local view tree
-  call btree_range_to<K,V> view upper strict range else bad_view
-  call tree_mut_positions<K,V> view range position else bad_view
-  drop view
-  call tree_mut_attach<K,V,BTreePairs,BTreeBounded> tree position iter ?
-  return ok
+surface frame {
+  let view:ref<BTreeMap<K,V>>, range:BTreeRange<K,V>@view, position:TreeMutPosition;
+  ref.local(view, tree);
+  invoke btree_range_to<K,V>(view, upper, strict, range) else bad_view;
+  invoke tree_mut_positions<K,V>(view, range, position) else bad_view;
+  drop(view);
+  invoke tree_mut_attach<K,V,BTreePairs,BTreeBounded>(tree, position, iter) ?;
+  return ok;
 bad_view:
-  drop view
-  return err
+  drop(view);
+  return err;
+}
 end
 
 proc btree_range_mut<K,V> in tree:BTreeMap<K,V> lower:ref<K> lower_strict:word upper:ref<K> upper_strict:word iter?:BTreeIterMut<K,V,BTreePairs,BTreeBounded> ok lower lower_strict upper upper_strict iter err =
-  locals view:ref<BTreeMap<K,V>> range:BTreeRange<K,V>@view position:TreeMutPosition
-  ref.local view tree
-  call btree_range<K,V> view lower lower_strict upper upper_strict range else bad_view
-  call tree_mut_positions<K,V> view range position else bad_view
-  drop view
-  call tree_mut_attach<K,V,BTreePairs,BTreeBounded> tree position iter ?
-  return ok
+surface frame {
+  let view:ref<BTreeMap<K,V>>, range:BTreeRange<K,V>@view, position:TreeMutPosition;
+  ref.local(view, tree);
+  invoke btree_range<K,V>(view, lower, lower_strict, upper, upper_strict, range) else bad_view;
+  invoke tree_mut_positions<K,V>(view, range, position) else bad_view;
+  drop(view);
+  invoke tree_mut_attach<K,V,BTreePairs,BTreeBounded>(tree, position, iter) ?;
+  return ok;
 bad_view:
-  drop view
-  return err
+  drop(view);
+  return err;
+}
 end
 
 proc btree_iter_mut_len<K,V,M> in iter:ref<BTreeIterMut<K,V,M,BTreeFull>> left?:word ok = left err =
-  locals field:ref<word>
-  ref.field field iter left
-  ref.word left field
-  drop field
-  return ok
+surface frame {
+  let field:ref<word>;
+  ref.field(field, iter, left);
+  ref.word(left, field);
+  drop(field);
+  return ok;
+}
 end
 
 private proc tree_mut_step<K,V,M,S> in iter:BTreeIterMut<K,V,M,S> reverse:word entry?:BTreeMutEntry<K,V,M,S> value?:V ok reverse entry value err iter reverse
-  locals tree:BTreeMap<K,V> position:TreeMutPosition left:word front:TreeSide back:TreeSide first:word last:word slot:word view:ref<BTreeMap<K,V>> nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word pair:KeyValue<K,V> key:K
-  unpack iter tree position left
-  unpack position front back first last
-  eq first 0 -> empty step
+surface frame {
+  let tree:BTreeMap<K,V>, position:TreeMutPosition, left:word, front:TreeSide, back:TreeSide, first:word, last:word, slot:word, view:ref<BTreeMap<K,V>>, nodes:owner, entries:slots<KeyValue<K,V>>, links:owner, root:word, top_node:word, free_node:word, top:word, free:word, pair:KeyValue<K,V>, key:K;
+  unpack(iter, tree, position, left);
+  unpack(position, front, back, first, last);
+  guard first == 0 -> empty, step;
 step:
-  select.eq slot reverse 0 first last
-  sub slot slot 1
-  ref.local view tree
-  call tree_range_shift<K,V> view front back first last reverse else bad_view
-  drop view
-  unpack tree nodes entries links root top_node free_node top free
-  slots.take entries slot pair else bad_tree
-  pack tree nodes entries links root top_node free_node top free
-  unpack pair key value
-  sub left left 1
-  pack position front back first last
-  pack iter tree position left
-  pack entry iter slot key
-  return ok
+  select.eq(slot, reverse, 0, first, last);
+  slot = slot -% 1;
+  ref.local(view, tree);
+  invoke tree_range_shift<K,V>(view, front, back, first, last, reverse) else bad_view;
+  drop(view);
+  unpack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  slots.take(entries, slot, pair) else bad_tree;
+  pack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  unpack(pair, key, value);
+  left = left -% 1;
+  pack(position, front, back, first, last);
+  pack(iter, tree, position, left);
+  pack(entry, iter, slot, key);
+  return ok;
 bad_tree:
-  pack tree nodes entries links root top_node free_node top free
-  jump empty
+  pack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  goto empty;
 bad_view:
-  drop view
+  drop(view);
 empty:
-  pack position front back first last
-  pack iter tree position left
-  return err
+  pack(position, front, back, first, last);
+  pack(iter, tree, position, left);
+  return err;
+}
 end
 
 proc btree_iter_mut_next<K,V,M,S> in iter:BTreeIterMut<K,V,M,S> entry?:BTreeMutEntry<K,V,M,S> value?:V ok entry value err iter
-  call tree_mut_step<K,V,M,S> iter 0 entry value ?
-  return ok
+surface frame {
+  invoke tree_mut_step<K,V,M,S>(iter, 0, entry, value) ?;
+  return ok;
+}
 end
 
 proc btree_iter_mut_next_back<K,V,M,S> in iter:BTreeIterMut<K,V,M,S> entry?:BTreeMutEntry<K,V,M,S> value?:V ok entry value err iter
-  call tree_mut_step<K,V,M,S> iter 1 entry value ?
-  return ok
+surface frame {
+  invoke tree_mut_step<K,V,M,S>(iter, 1, entry, value) ?;
+  return ok;
+}
 end
 
 proc btree_iter_mut_key<K,V,S> in entry:ref<BTreeMutEntry<K,V,BTreePairs,S>> key?:ref<K>@entry ok = key err =
-  ref.field key entry key
-  return ok
+surface frame {
+  ref.field(key, entry, key);
+  return ok;
+}
 end
 
 proc btree_iter_mut_put<K,V,M,S> in entry:BTreeMutEntry<K,V,M,S> value:V iter?:BTreeIterMut<K,V,M,S> ok iter err entry value
-  locals tree:BTreeMap<K,V> position:TreeMutPosition left:word slot:word key:K
-  unpack entry iter slot key
-  unpack iter tree position left
-  call tree_restore<K,V> tree slot key value else retained
-  pack iter tree position left
-  return ok
+surface frame {
+  let tree:BTreeMap<K,V>, position:TreeMutPosition, left:word, slot:word, key:K;
+  unpack(entry, iter, slot, key);
+  unpack(iter, tree, position, left);
+  invoke tree_restore<K,V>(tree, slot, key, value) else retained;
+  pack(iter, tree, position, left);
+  return ok;
 retained:
-  pack iter tree position left
-  pack entry iter slot key
-  return err
+  pack(iter, tree, position, left);
+  pack(entry, iter, slot, key);
+  return err;
+}
 end
 
 proc btree_iter_mut_close<K,V,M,S> in iter:BTreeIterMut<K,V,M,S> tree?:BTreeMap<K,V> ok tree err iter
-  locals position:TreeMutPosition left:word
-  unpack iter tree position left
-  drop position
-  return ok
+surface frame {
+  let position:TreeMutPosition, left:word;
+  unpack(iter, tree, position, left);
+  drop(position);
+  return ok;
+}
 end
 
 # A directional reader reserves one stack and visits only the requested end.
@@ -2027,80 +2226,91 @@ private record BTreeReadCursor<K,V> anchored BTreeMap<K,V> side:TreeSide handle:
 
 # An already-exhausted reader holds its view without allocating a traversal path.
 proc btree_read_empty<K,V> in tree:ref<BTreeMap<K,V>> cursor?:BTreeReadCursor<K,V>@tree ok = cursor err =
-  locals side:TreeSide handle:word reverse:word
-  call tree_side_empty side ?
-  set handle 0
-  set reverse 0
-  pack cursor side handle reverse
-  return ok
+surface frame {
+  let side:TreeSide, handle:word, reverse:word;
+  invoke tree_side_empty(side) ?;
+  handle = 0;
+  reverse = 0;
+  pack(cursor, side, handle, reverse);
+  return ok;
+}
 end
 
 proc btree_read_try_clone<K,V> in tree:ref<BTreeMap<K,V>> cursor:BTreeReadCursor<K,V>@tree copy?:BTreeReadCursor<K,V>@tree ok = copy err =
-  locals side:TreeSide other:TreeSide handle:word reverse:word h:word r:word
-  unpack cursor side handle reverse
-  eq handle 0 -> empty active
-active:
-  call tree_side_try_clone side other else refused
-  set h handle
-  set r reverse
-  pack copy other h r
-  jump ready
-empty:
-  call btree_read_empty<K,V> tree copy else refused
+surface frame {
+  let side:TreeSide, other:TreeSide, handle:word, reverse:word, h:word, r:word;
+  unpack(cursor, side, handle, reverse);
+  if handle != 0 {
+    invoke tree_side_try_clone(side, other) else refused;
+    h = handle;
+    r = reverse;
+    pack(copy, other, h, r);
+    goto ready;
+  }
+  invoke btree_read_empty<K,V>(tree, copy) else refused;
 ready:
-  pack cursor side handle reverse
-  return ok
+  pack(cursor, side, handle, reverse);
+  return ok;
 refused:
-  pack cursor side handle reverse
-  return err
+  pack(cursor, side, handle, reverse);
+  return err;
+}
 end
 
 proc btree_read_peek<K,V> in tree:ref<BTreeMap<K,V>> cursor:BTreeReadCursor<K,V>@tree pair?:ref<KeyValue<K,V>>@tree ok = pair err =
-  locals side:TreeSide handle:word reverse:word
-  unpack cursor side handle reverse
-  eq handle 0 -> empty read
+surface frame {
+  let side:TreeSide, handle:word, reverse:word;
+  unpack(cursor, side, handle, reverse);
+  guard handle == 0 -> empty, read;
 read:
-  call tree_handle<K,V> tree handle pair else empty
-  pack cursor side handle reverse
-  return ok
+  invoke tree_handle<K,V>(tree, handle, pair) else empty;
+  pack(cursor, side, handle, reverse);
+  return ok;
 empty:
-  pack cursor side handle reverse
-  return err
+  pack(cursor, side, handle, reverse);
+  return err;
+}
 end
 
 proc btree_read_start<K,V> in tree:ref<BTreeMap<K,V>> reverse:word cursor?:BTreeReadCursor<K,V>@tree ok = cursor err =
-  locals side:TreeSide handle:word direction:word
-  call tree_side_end<K,V> tree reverse side handle ?
-  set direction reverse
-  pack cursor side handle direction
-  return ok
+surface frame {
+  let side:TreeSide, handle:word, direction:word;
+  invoke tree_side_end<K,V>(tree, reverse, side, handle) ?;
+  direction = reverse;
+  pack(cursor, side, handle, direction);
+  return ok;
+}
 end
 
 proc btree_read_from<K,V> in tree:ref<BTreeMap<K,V>> query:ref<K> strict:word reverse:word cursor?:BTreeReadCursor<K,V>@tree ok = cursor err =
-  locals side:TreeSide handle:word direction:word
-  call tree_side_bound<K,V> tree query strict reverse side handle ?
-  set direction reverse
-  pack cursor side handle direction
-  return ok
+surface frame {
+  let side:TreeSide, handle:word, direction:word;
+  invoke tree_side_bound<K,V>(tree, query, strict, reverse, side, handle) ?;
+  direction = reverse;
+  pack(cursor, side, handle, direction);
+  return ok;
+}
 end
 
 proc btree_read_next<K,V> in tree:ref<BTreeMap<K,V>> cursor:BTreeReadCursor<K,V>@tree pair?:ref<KeyValue<K,V>>@tree ok = pair err =
-  locals side:TreeSide handle:word reverse:word nodes:ref<owner>
-  unpack cursor side handle reverse
-  eq handle 0 -> absent resident
+surface frame {
+  let side:TreeSide, handle:word, reverse:word, nodes:ref<owner>;
+  unpack(cursor, side, handle, reverse);
+  guard handle == 0 -> absent, resident;
 resident:
-  call tree_handle<K,V> tree handle pair else absent
-  ref.field nodes tree nodes
-  call tree_side_next nodes side reverse handle else bad
-  drop nodes
-  pack cursor side handle reverse
-  return ok
+  invoke tree_handle<K,V>(tree, handle, pair) else absent;
+  ref.field(nodes, tree, nodes);
+  invoke tree_side_next(nodes, side, reverse, handle) else bad;
+  drop(nodes);
+  pack(cursor, side, handle, reverse);
+  return ok;
 bad:
-  drop nodes
-  drop pair
+  drop(nodes);
+  drop(pair);
 absent:
-  pack cursor side handle reverse
-  return err
+  pack(cursor, side, handle, reverse);
+  return err;
+}
 end
 
 # The consumed tree's free-slot links become two disjoint traversal stacks.
@@ -2108,348 +2318,390 @@ end
 resource BTreeIntoIter<K,V> nodes:owner entries:slots<KeyValue<K,V>> path:owner root:word split:word front:word back:word
 
 proc btree_into_iter<K,V> in tree:BTreeMap<K,V> iter?:BTreeIntoIter<K,V> ok iter err tree
-  locals nodes:owner entries:slots<KeyValue<K,V>> path:owner root:word top_node:word free_node:word top:word free:word capacity:word split:word front:word back:word
-  unpack tree nodes entries path root top_node free_node top free
-  owner.len capacity path
-  shr split capacity 1
-  set front 0
-  set back split
-  pack iter nodes entries path root split front back
-  return ok
+surface frame {
+  let nodes:owner, entries:slots<KeyValue<K,V>>, path:owner, root:word, top_node:word, free_node:word, top:word, free:word, capacity:word, split:word, front:word, back:word;
+  unpack(tree, nodes, entries, path, root, top_node, free_node, top, free);
+  owner.len(capacity, path);
+  split = capacity >> 1;
+  front = 0;
+  back = split;
+  pack(iter, nodes, entries, path, root, split, front, back);
+  return ok;
+}
 end
 
 proc btree_into_len<K,V> in iter:ref<BTreeIntoIter<K,V>> left?:word ok = left err =
-  locals entries:ref<slots<KeyValue<K,V>>>
-  ref.field entries iter entries
-  slots.len left entries
-  drop entries
-  return ok
+surface frame {
+  let entries:ref<slots<KeyValue<K,V>>>;
+  ref.field(entries, iter, entries);
+  slots.len(left, entries);
+  drop(entries);
+  return ok;
+}
 end
 
 private proc tree_into_step<K,V> in iter:BTreeIntoIter<K,V> reverse:word pair?:KeyValue<K,V> ok = pair err =
-  locals nodes:owner entries:slots<KeyValue<K,V>> path:owner root:word split:word front:word back:word count:word depth:word floor:word slot:word view:ref<owner>
-  unpack iter nodes entries path root split front back
-  slots.len count entries
-  eq count 0 -> empty choose
+surface frame {
+  let nodes:owner, entries:slots<KeyValue<K,V>>, path:owner, root:word, split:word, front:word, back:word, count:word, depth:word, floor:word, slot:word, view:ref<owner>;
+  unpack(iter, nodes, entries, path, root, split, front, back);
+  slots.len(count, entries);
+  guard count == 0 -> empty, choose;
 choose:
-  select.eq depth reverse 0 front back
-  select.eq floor reverse 0 0 split
-  ref.local view nodes
-  eq depth floor -> start visit
-start:
-  call tree_spine view path depth root reverse else bad_view
-visit:
-  set slot 0
-  call tree_advance view path depth reverse slot else bad_view
-  drop view
-  slots.take entries slot pair else empty
-  eq reverse 0 -> forward backward
-forward:
-  set front depth
-  jump done
-backward:
-  set back depth
+  select.eq(depth, reverse, 0, front, back);
+  select.eq(floor, reverse, 0, 0, split);
+  ref.local(view, nodes);
+  if depth == floor {
+    invoke tree_spine(view, path, depth, root, reverse) else bad_view;
+  }
+  slot = 0;
+  invoke tree_advance(view, path, depth, reverse, slot) else bad_view;
+  drop(view);
+  slots.take(entries, slot, pair) else empty;
+  if reverse == 0 {
+    front = depth;
+    goto done;
+  }
+  back = depth;
 done:
-  pack iter nodes entries path root split front back
-  return ok
+  pack(iter, nodes, entries, path, root, split, front, back);
+  return ok;
 bad_view:
-  drop view
+  drop(view);
 empty:
-  pack iter nodes entries path root split front back
-  return err
+  pack(iter, nodes, entries, path, root, split, front, back);
+  return err;
+}
 end
 
 proc btree_into_next<K,V> in iter:BTreeIntoIter<K,V> pair?:KeyValue<K,V> ok = pair err =
-  call tree_into_step<K,V> iter 0 pair ?
-  return ok
+surface frame {
+  invoke tree_into_step<K,V>(iter, 0, pair) ?;
+  return ok;
+}
 end
 
 proc btree_into_next_back<K,V> in iter:BTreeIntoIter<K,V> pair?:KeyValue<K,V> ok = pair err =
-  call tree_into_step<K,V> iter 1 pair ?
-  return ok
+surface frame {
+  invoke tree_into_step<K,V>(iter, 1, pair) ?;
+  return ok;
+}
 end
 
 proc btree_into_release_empty<K,V> in iter:BTreeIntoIter<K,V> ok - err iter
-  locals nodes:owner entries:slots<KeyValue<K,V>> path:owner root:word split:word front:word back:word
-  unpack iter nodes entries path root split front back
-  slots.release_empty entries else occupied
-  drop path
-  drop nodes
-  return ok
+surface frame {
+  let nodes:owner, entries:slots<KeyValue<K,V>>, path:owner, root:word, split:word, front:word, back:word;
+  unpack(iter, nodes, entries, path, root, split, front, back);
+  slots.release_empty(entries) else occupied;
+  drop(path);
+  drop(nodes);
+  return ok;
 occupied:
-  pack iter nodes entries path root split front back
-  return err
+  pack(iter, nodes, entries, path, root, split, front, back);
+  return err;
+}
 end
 
 # Recover the empty map using its three original allocations. An occupied
 # iterator retains its position on refusal. Allocating a node initializes
 # its count and first child before any stale words are read.
 proc btree_into_reuse_empty<K,V> in iter:BTreeIntoIter<K,V> tree?:BTreeMap<K,V> ok tree err iter
-  locals nodes:owner entries:slots<KeyValue<K,V>> path:owner root:word split:word front:word back:word count:word top_node:word free_node:word top:word free:word
-  unpack iter nodes entries path root split front back
-  slots.len count entries
-  eq count 0 else retained
-  eq root 0 -> unreserved reset
-reset:
-  owner.store nodes 20 0 else retained
-  owner.store nodes 30 0 else retained
-  set root 20
-  set top_node 40
-  jump empty
-unreserved:
-  set top_node 0
+surface frame {
+  let nodes:owner, entries:slots<KeyValue<K,V>>, path:owner, root:word, split:word, front:word, back:word, count:word, top_node:word, free_node:word, top:word, free:word;
+  unpack(iter, nodes, entries, path, root, split, front, back);
+  slots.len(count, entries);
+  guard count == 0 else retained;
+  if root != 0 {
+    owner.store(nodes, 20, 0) else retained;
+    owner.store(nodes, 30, 0) else retained;
+    root = 20;
+    top_node = 40;
+    goto empty;
+  }
+  top_node = 0;
 empty:
-  set free_node 0
-  set top 0
-  set free 0
-  pack tree nodes entries path root top_node free_node top free
-  return ok
+  free_node = 0;
+  top = 0;
+  free = 0;
+  pack(tree, nodes, entries, path, root, top_node, free_node, top, free);
+  return ok;
 retained:
-  pack iter nodes entries path root split front back
-  return err
+  pack(iter, nodes, entries, path, root, split, front, back);
+  return err;
+}
 end
 
 # Its first insertion grows the arenas and installs a root.
 private proc tree_empty<K,V> in tree?:BTreeMap<K,V> ok tree err -
-  locals nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word
-  owner.new nodes 0 ?
-  owner.new links 0 else drop_nodes
-  slots.init entries 0 else drop_links
-  set root 0
-  set top_node 0
-  set free_node 0
-  set top 0
-  set free 0
-  pack tree nodes entries links root top_node free_node top free
-  return ok
+surface frame {
+  let nodes:owner, entries:slots<KeyValue<K,V>>, links:owner, root:word, top_node:word, free_node:word, top:word, free:word;
+  owner.new(nodes, 0) ?;
+  owner.new(links, 0) else drop_nodes;
+  slots.init(entries, 0) else drop_links;
+  root = 0;
+  top_node = 0;
+  free_node = 0;
+  top = 0;
+  free = 0;
+  pack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  return ok;
 drop_links:
-  drop links
+  drop(links);
 drop_nodes:
-  drop nodes
-  return err
+  drop(nodes);
+  return err;
+}
 end
 
 # A cleared tree releases its storage. Empty iterator recovery retains capacity.
 proc btree_clear<K,V> in tree:BTreeMap<K,V> ok tree err tree
-  locals empty:BTreeMap<K,V> iter:BTreeIntoIter<K,V>
-  call tree_empty<K,V> empty ?
-  call btree_into_iter<K,V> tree iter else drop_empty
-  move empty tree
-  call btree_into_drop<K,V> iter ?
-  return ok
+surface frame {
+  let empty:BTreeMap<K,V>, iter:BTreeIntoIter<K,V>;
+  invoke tree_empty<K,V>(empty) ?;
+  invoke btree_into_iter<K,V>(tree, iter) else drop_empty;
+  move(empty, tree);
+  invoke btree_into_drop<K,V>(iter) ?;
+  return ok;
 drop_empty:
-  drop empty
-  return err
+  drop(empty);
+  return err;
+}
 end
 
 private proc tree_into_drain<K,V> in iter:BTreeIntoIter<K,V> ok iter err iter
-  locals pair:KeyValue<K,V> key:K value:V
+surface frame {
+  let pair:KeyValue<K,V>, key:K, value:V;
 drain:
-  call btree_into_next<K,V> iter pair else done
-  unpack pair key value
-  drop key
-  drop value
-  jump drain
+  invoke btree_into_next<K,V>(iter, pair) else done;
+  unpack(pair, key, value);
+  drop(key);
+  drop(value);
+  goto drain;
 done:
-  return ok
+  return ok;
+}
 end
 
 # Preserve the original capacity when the caller intends to refill it.
 proc btree_clear_reuse<K,V> in tree:BTreeMap<K,V> ok tree err tree
-  locals iter:BTreeIntoIter<K,V>
-  call btree_into_iter<K,V> tree iter else retained
+surface frame {
+  let iter:BTreeIntoIter<K,V>;
+  invoke btree_into_iter<K,V>(tree, iter) else retained;
 drain:
-  call tree_into_drain<K,V> iter -> reuse reuse
+  invoke tree_into_drain<K,V>(iter) -> reuse, reuse;
 reuse:
-  call btree_into_reuse_empty<K,V> iter tree -> done drain
+  invoke btree_into_reuse_empty<K,V>(iter, tree) -> done, drain;
 done:
-  return ok
+  return ok;
 retained:
-  return err
+  return err;
+}
 end
 
 # Disposal follows the same ascending order as repeated next. The resource
 # declaration requires clients to choose this operation or empty-only release.
 proc btree_into_drop<K,V> in iter:BTreeIntoIter<K,V> ok - err -
-  locals nodes:owner entries:slots<KeyValue<K,V>> path:owner root:word split:word front:word back:word
-  call tree_into_drain<K,V> iter else remaining
-  call btree_into_release_empty<K,V> iter -> done remaining
+surface frame {
+  let nodes:owner, entries:slots<KeyValue<K,V>>, path:owner, root:word, split:word, front:word, back:word;
+  invoke tree_into_drain<K,V>(iter) else remaining;
+  invoke btree_into_release_empty<K,V>(iter) -> done, remaining;
 remaining:
-  unpack iter nodes entries path root split front back
-  drop entries
-  drop path
-  drop nodes
-  return err
+  unpack(iter, nodes, entries, path, root, split, front, back);
+  drop(entries);
+  drop(path);
+  drop(nodes);
+  return err;
 done:
-  return ok
+  return ok;
+}
 end
 
 # The projection owns the pair iterator, including every unread resident.
 resource BTreeIntoProjection<K,V,M> inner:BTreeIntoIter<K,V>
 
 proc btree_into_keys<K,V> in table:BTreeMap<K,V> iter?:BTreeIntoProjection<K,V,BTreeKeys> ok iter err table
-  call btree_into_iter<K,V> table iter.inner ?
-  return ok
+surface frame {
+  invoke btree_into_iter<K,V>(table, iter.inner) ?;
+  return ok;
+}
 end
 
 private proc tree_into_keys_step<K,V> in iter:BTreeIntoProjection<K,V,BTreeKeys> val reverse:word item?:K ok = item err =
-  locals pair:KeyValue<K,V> other:V
-  call tree_into_step<K,V> iter.inner reverse pair ?
-  unpack pair item other
-  drop other
-  return ok
+surface frame {
+  let pair:KeyValue<K,V>, other:V;
+  invoke tree_into_step<K,V>(iter.inner, reverse, pair) ?;
+  unpack(pair, item, other);
+  drop(other);
+  return ok;
+}
 end
 
 proc btree_into_keys_next<K,V> in iter:BTreeIntoProjection<K,V,BTreeKeys> item?:K ok = item err =
-  call tree_into_keys_step<K,V> iter 0 item ?
-  return ok
+surface frame {
+  invoke tree_into_keys_step<K,V>(iter, 0, item) ?;
+  return ok;
+}
 end
 
 proc btree_into_keys_next_back<K,V> in iter:BTreeIntoProjection<K,V,BTreeKeys> item?:K ok = item err =
-  call tree_into_keys_step<K,V> iter 1 item ?
-  return ok
+surface frame {
+  invoke tree_into_keys_step<K,V>(iter, 1, item) ?;
+  return ok;
+}
 end
 
 proc btree_into_values<K,V> in table:BTreeMap<K,V> iter?:BTreeIntoProjection<K,V,BTreeValues> ok iter err table
-  call btree_into_iter<K,V> table iter.inner ?
-  return ok
+surface frame {
+  invoke btree_into_iter<K,V>(table, iter.inner) ?;
+  return ok;
+}
 end
 
 private proc tree_into_values_step<K,V> in iter:BTreeIntoProjection<K,V,BTreeValues> val reverse:word item?:V ok = item err =
-  locals pair:KeyValue<K,V> other:K
-  call tree_into_step<K,V> iter.inner reverse pair ?
-  unpack pair other item
-  drop other
-  return ok
+surface frame {
+  let pair:KeyValue<K,V>, other:K;
+  invoke tree_into_step<K,V>(iter.inner, reverse, pair) ?;
+  unpack(pair, other, item);
+  drop(other);
+  return ok;
+}
 end
 
 proc btree_into_values_next<K,V> in iter:BTreeIntoProjection<K,V,BTreeValues> item?:V ok = item err =
-  call tree_into_values_step<K,V> iter 0 item ?
-  return ok
+surface frame {
+  invoke tree_into_values_step<K,V>(iter, 0, item) ?;
+  return ok;
+}
 end
 
 proc btree_into_values_next_back<K,V> in iter:BTreeIntoProjection<K,V,BTreeValues> item?:V ok = item err =
-  call tree_into_values_step<K,V> iter 1 item ?
-  return ok
+surface frame {
+  invoke tree_into_values_step<K,V>(iter, 1, item) ?;
+  return ok;
+}
 end
 
 proc btree_into_projection_len<K,V,M> in iter:ref<BTreeIntoProjection<K,V,M>> n?:word ok = n err =
-  locals pairs:ref<BTreeIntoIter<K,V>>
-  ref.field pairs iter inner
-  call btree_into_len<K,V> pairs n ?
-  return ok
+surface frame {
+  let pairs:ref<BTreeIntoIter<K,V>>;
+  ref.field(pairs, iter, inner);
+  invoke btree_into_len<K,V>(pairs, n) ?;
+  return ok;
+}
 end
 
 proc btree_into_projection_pairs<K,V,M> in iter:BTreeIntoProjection<K,V,M> pairs?:BTreeIntoIter<K,V> ok pairs err iter
-  unpack iter pairs
-  return ok
+surface frame {
+  unpack(iter, pairs);
+  return ok;
+}
 end
 
 proc btree_into_projection_release_empty<K,V,M> in iter:BTreeIntoProjection<K,V,M> ok - err iter
-  locals pairs:BTreeIntoIter<K,V>
-  unpack iter pairs
-  call btree_into_release_empty<K,V> pairs else occupied
-  return ok
+surface frame {
+  let pairs:BTreeIntoIter<K,V>;
+  unpack(iter, pairs);
+  invoke btree_into_release_empty<K,V>(pairs) else occupied;
+  return ok;
 occupied:
-  pack iter pairs
-  return err
+  pack(iter, pairs);
+  return err;
+}
 end
 
 proc btree_into_projection_drop<K,V,M> in iter:BTreeIntoProjection<K,V,M> ok - err -
-  locals pairs:BTreeIntoIter<K,V>
-  unpack iter pairs
-  call btree_into_drop<K,V> pairs ?
-  return ok
+surface frame {
+  let pairs:BTreeIntoIter<K,V>;
+  unpack(iter, pairs);
+  invoke btree_into_drop<K,V>(pairs) ?;
+  return ok;
+}
 end
 
 # Rebuild in descending key order. Each pending child stores its entry count,
 # unit and next separator in its own vacant node. Each pending separator points
 # to its left child until the separator receives its permanent entry handle.
 private proc tree_repack in nodes:owner links:owner head:word count:word root:word top:word ok = err =
-  locals unit:word next:word node:word n:word after:word at:word i:word total:word children:word rem:word minimum:word keys:word base:word extra:word child_unit:word child_n:word child:word separator:word plus:word handle:word
-  set unit 1
+surface frame {
+  let unit:word, next:word, node:word, n:word, after:word, at:word, i:word, total:word, children:word, rem:word, minimum:word, keys:word, base:word, extra:word, child_unit:word, child_n:word, child:word, separator:word, plus:word, handle:word;
+  unit = 1;
 height:
-  mul next unit 10
-  lt count next -> start taller
-taller:
-  set unit next
-  jump height
-start:
-  set root 20
-  set top 40
-  set node root
-  set n count
-  set after 0
+  next = unit *% 10;
+  if !(count < next) {
+    unit = next;
+    goto height;
+  }
+  root = 20;
+  top = 40;
+  node = root;
+  n = count;
+  after = 0;
 visit:
-  eq unit 1 -> leaf branch
-leaf:
-  owner.store nodes node n ?
-  add at node 10
-  owner.store nodes at 0 ?
-  set i n
-leaf_next:
-  eq i 0 -> resume leaf_key
-leaf_key:
-  sub handle head 1
-  owner.load head links handle ?
-  add at node i
-  owner.store nodes at handle ?
-  sub i i 1
-  jump leaf_next
-branch:
-  add total n 1
-  divmod children rem total unit ?
-  eq rem 0 -> fanout round_up
-round_up:
-  add children children 1
-fanout:
-  select.eq minimum node root 2 5
-  select.lt children children minimum minimum children
-  sub keys children 1
-  owner.store nodes node keys ?
-  sub total n keys
-  divmod base extra total children ?
-  divmod child_unit rem unit 10 ?
-  set i 0
-  set separator after
+  if unit == 1 {
+    owner.store(nodes, node, n) ?;
+    at = node +% 10;
+    owner.store(nodes, at, 0) ?;
+    i = n;
+  leaf_next:
+    guard i == 0 -> resume, leaf_key;
+  leaf_key:
+    handle = head -% 1;
+    owner.load(head, links, handle) ?;
+    at = node +% i;
+    owner.store(nodes, at, handle) ?;
+    i = i -% 1;
+    goto leaf_next;
+  }
+  total = n +% 1;
+  divmod(children, rem, total, unit) ?;
+  if rem != 0 {
+    children = children +% 1;
+  }
+  select.eq(minimum, node, root, 2, 5);
+  select.lt(children, children, minimum, minimum, children);
+  keys = children -% 1;
+  owner.store(nodes, node, keys) ?;
+  total = n -% keys;
+  divmod(base, extra, total, children) ?;
+  divmod(child_unit, rem, unit, 10) ?;
+  i = 0;
+  separator = after;
 child_next:
-  set child top
-  add top top 20
-  add at node 10
-  add at at i
-  owner.store nodes at child ?
-  select.lt plus i extra 1 0
-  add child_n base plus
-  owner.store nodes child child_n ?
-  add at child 1
-  owner.store nodes at child_unit ?
-  add at at 1
-  owner.store nodes at separator ?
-  eq i keys -> rightmost sibling
-sibling:
-  add i i 1
-  add separator node i
-  owner.store nodes separator child ?
-  jump child_next
-rightmost:
-  set node child
+  child = top;
+  top = top +% 20;
+  at = node +% 10;
+  at = at +% i;
+  owner.store(nodes, at, child) ?;
+  plus = i < extra;
+  child_n = base +% plus;
+  owner.store(nodes, child, child_n) ?;
+  at = child +% 1;
+  owner.store(nodes, at, child_unit) ?;
+  at = at +% 1;
+  owner.store(nodes, at, separator) ?;
+  if i != keys {
+    i = i +% 1;
+    separator = node +% i;
+    owner.store(nodes, separator, child) ?;
+    goto child_next;
+  }
+  node = child;
 enter:
-  owner.load n nodes node ?
-  add at node 1
-  owner.load unit nodes at ?
-  add at at 1
-  owner.load after nodes at ?
-  jump visit
+  owner.load(n, nodes, node) ?;
+  at = node +% 1;
+  owner.load(unit, nodes, at) ?;
+  at = at +% 1;
+  owner.load(after, nodes, at) ?;
+  goto visit;
 resume:
-  eq after 0 -> done next_subtree
-next_subtree:
-  owner.load node nodes after ?
-  sub handle head 1
-  owner.load head links handle ?
-  owner.store nodes after handle ?
-  jump enter
-done:
-  return ok
+  if after != 0 {
+    owner.load(node, nodes, after) ?;
+    handle = head -% 1;
+    owner.load(head, links, handle) ?;
+    owner.store(nodes, after, handle) ?;
+    goto enter;
+  }
+  return ok;
+}
 end
 
 # Ordered retains leave the cursor's original node index intact while the
@@ -2459,377 +2711,397 @@ private record BTreeRetain<K,V> cursor:BTreeCursor<K,V> head:word removed:word
 private record BTreeRetainVisit<K,V> position:BTreeVisit<K,V> head:word removed:word
 
 proc btree_retain<K,V> in tree:BTreeMap<K,V> scan?:BTreeRetain<K,V> ok scan err tree
-  locals cur:BTreeCursor<K,V> head:word removed:word
-  call btree_cursor_start<K,V> tree cur ?
-  set head 0
-  set removed 0
-  pack scan cur head removed
-  return ok
+surface frame {
+  let cur:BTreeCursor<K,V>, head:word, removed:word;
+  invoke btree_cursor_start<K,V>(tree, cur) ?;
+  head = 0;
+  removed = 0;
+  pack(scan, cur, head, removed);
+  return ok;
+}
 end
 
 proc btree_retain_next<K,V> in scan:BTreeRetain<K,V> visit?:BTreeRetainVisit<K,V> value?:V ok visit value err scan
-  locals cur:BTreeCursor<K,V> pos:BTreeVisit<K,V> head:word removed:word
-  unpack scan cur head removed
-  call btree_cursor_next<K,V> cur pos value else end_of_tree
-  pack visit pos head removed
-  return ok
+surface frame {
+  let cur:BTreeCursor<K,V>, pos:BTreeVisit<K,V>, head:word, removed:word;
+  unpack(scan, cur, head, removed);
+  invoke btree_cursor_next<K,V>(cur, pos, value) else end_of_tree;
+  pack(visit, pos, head, removed);
+  return ok;
 end_of_tree:
-  pack scan cur head removed
-  return err
+  pack(scan, cur, head, removed);
+  return err;
+}
 end
 
 proc btree_retain_key<K,V> in visit:ref<BTreeRetainVisit<K,V>> key?:ref<K>@visit ok = key err =
-  locals pos:ref<BTreeVisit<K,V>>
-  ref.field pos visit position
-  call btree_visit_key<K,V> pos key else failed
-  drop pos
-  return ok
+surface frame {
+  let pos:ref<BTreeVisit<K,V>>;
+  ref.field(pos, visit, position);
+  invoke btree_visit_key<K,V>(pos, key) else failed;
+  drop(pos);
+  return ok;
 failed:
-  drop pos
-  return err
+  drop(pos);
+  return err;
+}
 end
 
 proc btree_retain_keep<K,V> in visit:BTreeRetainVisit<K,V> value:V scan?:BTreeRetain<K,V> ok scan err visit value
-  locals cur:BTreeCursor<K,V> pos:BTreeVisit<K,V> head:word removed:word tree:BTreeMap<K,V> path:owner depth:word reverse:word slot:word key:K item:KeyValue<K,V> nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word
-  unpack visit pos head removed
-  unpack pos cur slot key
-  unpack cur tree path depth reverse
-  unpack tree nodes entries links root top_node free_node top free
-  owner.store links slot head else failed
-  pack item key value
-  slots.put entries slot item else refused
-  add head slot 1
-  pack tree nodes entries links root top_node free_node top free
-  pack cur tree path depth reverse
-  pack scan cur head removed
-  return ok
+surface frame {
+  let cur:BTreeCursor<K,V>, pos:BTreeVisit<K,V>, head:word, removed:word, tree:BTreeMap<K,V>, path:owner, depth:word, reverse:word, slot:word, key:K, item:KeyValue<K,V>, nodes:owner, entries:slots<KeyValue<K,V>>, links:owner, root:word, top_node:word, free_node:word, top:word, free:word;
+  unpack(visit, pos, head, removed);
+  unpack(pos, cur, slot, key);
+  unpack(cur, tree, path, depth, reverse);
+  unpack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  owner.store(links, slot, head) else failed;
+  pack(item, key, value);
+  slots.put(entries, slot, item) else refused;
+  head = slot +% 1;
+  pack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  pack(cur, tree, path, depth, reverse);
+  pack(scan, cur, head, removed);
+  return ok;
 refused:
-  unpack item key value
+  unpack(item, key, value);
 failed:
-  pack tree nodes entries links root top_node free_node top free
-  pack cur tree path depth reverse
-  pack pos cur slot key
-  pack visit pos head removed
-  return err
+  pack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  pack(cur, tree, path, depth, reverse);
+  pack(pos, cur, slot, key);
+  pack(visit, pos, head, removed);
+  return err;
+}
 end
 
 # The caller already holds the current V. Return the precise original K;
 # each can require explicit settlement.
 proc btree_retain_remove<K,V> in visit:BTreeRetainVisit<K,V> key?:K scan?:BTreeRetain<K,V> ok key scan err visit
-  locals cur:BTreeCursor<K,V> pos:BTreeVisit<K,V> head:word removed:word tree:BTreeMap<K,V> path:owner depth:word reverse:word slot:word nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word
-  unpack visit pos head removed
-  unpack pos cur slot key
-  unpack cur tree path depth reverse
-  unpack tree nodes entries links root top_node free_node top free
-  owner.store links slot free else failed
-  add free slot 1
-  set removed 1
-  pack tree nodes entries links root top_node free_node top free
-  pack cur tree path depth reverse
-  pack scan cur head removed
-  return ok
+surface frame {
+  let cur:BTreeCursor<K,V>, pos:BTreeVisit<K,V>, head:word, removed:word, tree:BTreeMap<K,V>, path:owner, depth:word, reverse:word, slot:word, nodes:owner, entries:slots<KeyValue<K,V>>, links:owner, root:word, top_node:word, free_node:word, top:word, free:word;
+  unpack(visit, pos, head, removed);
+  unpack(pos, cur, slot, key);
+  unpack(cur, tree, path, depth, reverse);
+  unpack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  owner.store(links, slot, free) else failed;
+  free = slot +% 1;
+  removed = 1;
+  pack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  pack(cur, tree, path, depth, reverse);
+  pack(scan, cur, head, removed);
+  return ok;
 failed:
-  pack tree nodes entries links root top_node free_node top free
-  pack cur tree path depth reverse
-  pack pos cur slot key
-  pack visit pos head removed
-  return err
+  pack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  pack(cur, tree, path, depth, reverse);
+  pack(pos, cur, slot, key);
+  pack(visit, pos, head, removed);
+  return err;
+}
 end
 
 proc btree_retain_finish<K,V> in scan:BTreeRetain<K,V> tree?:BTreeMap<K,V> ok tree err scan
-  locals cur:BTreeCursor<K,V> head:word removed:word path:owner depth:word reverse:word slot:word view:ref<owner> nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word count:word build_head:word
-  unpack scan cur head removed
-  eq removed 0 -> untouched rebuild
-untouched:
-  unpack cur tree path depth reverse
-  drop path
-  return ok
-rebuild:
-  unpack cur tree path depth reverse
-  unpack tree nodes entries links root top_node free_node top free
-  ref.local view nodes
-  set slot 0
+surface frame {
+  let cur:BTreeCursor<K,V>, head:word, removed:word, path:owner, depth:word, reverse:word, slot:word, view:ref<owner>, nodes:owner, entries:slots<KeyValue<K,V>>, links:owner, root:word, top_node:word, free_node:word, top:word, free:word, count:word, build_head:word;
+  unpack(scan, cur, head, removed);
+  if removed == 0 {
+    unpack(cur, tree, path, depth, reverse);
+    drop(path);
+    return ok;
+  }
+  unpack(cur, tree, path, depth, reverse);
+  unpack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  ref.local(view, nodes);
+  slot = 0;
 suffix:
-  call tree_advance view path depth reverse slot else pack_nodes
+  invoke tree_advance(view, path, depth, reverse, slot) else pack_nodes;
 link:
-  owner.store links slot head -> linked link
+  owner.store(links, slot, head) -> linked, link;
 linked:
-  add head slot 1
-  jump suffix
+  head = slot +% 1;
+  goto suffix;
 pack_nodes:
-  drop view
-  slots.len count entries
-  set build_head head
-  call tree_repack nodes links build_head count root top_node else retry
-  set free_node 0
-  drop path
-  pack tree nodes entries links root top_node free_node top free
-  return ok
+  drop(view);
+  slots.len(count, entries);
+  build_head = head;
+  invoke tree_repack(nodes, links, build_head, count, root, top_node) else retry;
+  free_node = 0;
+  drop(path);
+  pack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  return ok;
 retry:
-  pack tree nodes entries links root top_node free_node top free
-  pack cur tree path depth reverse
-  pack scan cur head removed
-  return err
+  pack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  pack(cur, tree, path, depth, reverse);
+  pack(scan, cur, head, removed);
+  return err;
+}
 end
 
 # A read-only predicate leaves the whole pair in its slot until removal.
 private record BTreeReadVisit<K,V> scan:BTreeRetain<K,V> slot:word
 
 proc btree_retain_read_next<K,V> in scan:BTreeRetain<K,V> visit?:BTreeReadVisit<K,V> ok visit err scan
-  locals cur:BTreeCursor<K,V> tree:BTreeMap<K,V> path:owner depth:word reverse:word head:word removed:word slot:word view:ref<BTreeMap<K,V>> nodes:ref<owner>
-  unpack scan cur head removed
-  unpack cur tree path depth reverse
-  set slot 0
-  ref.local view tree
-  ref.field nodes view nodes
-  call tree_advance nodes path depth reverse slot else exhausted
-  drop nodes
-  drop view
-  pack cur tree path depth reverse
-  pack scan cur head removed
-  pack visit scan slot
-  return ok
+surface frame {
+  let cur:BTreeCursor<K,V>, tree:BTreeMap<K,V>, path:owner, depth:word, reverse:word, head:word, removed:word, slot:word, view:ref<BTreeMap<K,V>>, nodes:ref<owner>;
+  unpack(scan, cur, head, removed);
+  unpack(cur, tree, path, depth, reverse);
+  slot = 0;
+  ref.local(view, tree);
+  ref.field(nodes, view, nodes);
+  invoke tree_advance(nodes, path, depth, reverse, slot) else exhausted;
+  drop(nodes);
+  drop(view);
+  pack(cur, tree, path, depth, reverse);
+  pack(scan, cur, head, removed);
+  pack(visit, scan, slot);
+  return ok;
 exhausted:
-  drop nodes
-  drop view
-  pack cur tree path depth reverse
-  pack scan cur head removed
-  return err
+  drop(nodes);
+  drop(view);
+  pack(cur, tree, path, depth, reverse);
+  pack(scan, cur, head, removed);
+  return err;
+}
 end
 
 proc btree_retain_read_key<K,V> in visit:ref<BTreeReadVisit<K,V>> key?:ref<K>@visit ok = key err =
-  locals scan:ref<BTreeRetain<K,V>> cur:ref<BTreeCursor<K,V>> tree:ref<BTreeMap<K,V>> entries:ref<slots<KeyValue<K,V>>> item:ref<KeyValue<K,V>> at:ref<word> slot:word
-  ref.field at visit slot
-  ref.word slot at
-  drop at
-  ref.field scan visit scan
-  ref.field cur scan cursor
-  ref.field tree cur tree
-  ref.field entries tree entries
-  slots.borrow item entries slot else missing
-  ref.field key item key
-  drop item
-  drop entries
-  drop tree
-  drop cur
-  drop scan
-  return ok
+surface frame {
+  let scan:ref<BTreeRetain<K,V>>, cur:ref<BTreeCursor<K,V>>, tree:ref<BTreeMap<K,V>>, entries:ref<slots<KeyValue<K,V>>>, item:ref<KeyValue<K,V>>, at:ref<word>, slot:word;
+  ref.field(at, visit, slot);
+  ref.word(slot, at);
+  drop(at);
+  ref.field(scan, visit, scan);
+  ref.field(cur, scan, cursor);
+  ref.field(tree, cur, tree);
+  ref.field(entries, tree, entries);
+  slots.borrow(item, entries, slot) else missing;
+  ref.field(key, item, key);
+  drop(item);
+  drop(entries);
+  drop(tree);
+  drop(cur);
+  drop(scan);
+  return ok;
 missing:
-  drop entries
-  drop tree
-  drop cur
-  drop scan
-  return err
+  drop(entries);
+  drop(tree);
+  drop(cur);
+  drop(scan);
+  return err;
+}
 end
 
 proc btree_retain_read_keep<K,V> in visit:BTreeReadVisit<K,V> scan?:BTreeRetain<K,V> ok scan err visit
-  locals cur:BTreeCursor<K,V> head:word removed:word path:owner depth:word reverse:word slot:word tree:BTreeMap<K,V> nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word
-  unpack visit scan slot
-  unpack scan cur head removed
-  unpack cur tree path depth reverse
-  unpack tree nodes entries links root top_node free_node top free
-  owner.store links slot head else failed
-  add head slot 1
-  pack tree nodes entries links root top_node free_node top free
-  pack cur tree path depth reverse
-  pack scan cur head removed
-  return ok
+surface frame {
+  let cur:BTreeCursor<K,V>, head:word, removed:word, path:owner, depth:word, reverse:word, slot:word, tree:BTreeMap<K,V>, nodes:owner, entries:slots<KeyValue<K,V>>, links:owner, root:word, top_node:word, free_node:word, top:word, free:word;
+  unpack(visit, scan, slot);
+  unpack(scan, cur, head, removed);
+  unpack(cur, tree, path, depth, reverse);
+  unpack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  owner.store(links, slot, head) else failed;
+  head = slot +% 1;
+  pack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  pack(cur, tree, path, depth, reverse);
+  pack(scan, cur, head, removed);
+  return ok;
 failed:
-  pack tree nodes entries links root top_node free_node top free
-  pack cur tree path depth reverse
-  pack scan cur head removed
-  pack visit scan slot
-  return err
+  pack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  pack(cur, tree, path, depth, reverse);
+  pack(scan, cur, head, removed);
+  pack(visit, scan, slot);
+  return err;
+}
 end
 
 proc btree_retain_read_take<K,V> in visit:BTreeReadVisit<K,V> item?:KeyValue<K,V> scan?:BTreeRetain<K,V> ok item scan err visit
-  locals cur:BTreeCursor<K,V> head:word removed:word path:owner depth:word reverse:word slot:word tree:BTreeMap<K,V> nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word
-  unpack visit scan slot
-  unpack scan cur head removed
-  unpack cur tree path depth reverse
-  unpack tree nodes entries links root top_node free_node top free
-  owner.store links slot free else failed
-  slots.take entries slot item else failed
-  add free slot 1
-  set removed 1
-  pack tree nodes entries links root top_node free_node top free
-  pack cur tree path depth reverse
-  pack scan cur head removed
-  return ok
+surface frame {
+  let cur:BTreeCursor<K,V>, head:word, removed:word, path:owner, depth:word, reverse:word, slot:word, tree:BTreeMap<K,V>, nodes:owner, entries:slots<KeyValue<K,V>>, links:owner, root:word, top_node:word, free_node:word, top:word, free:word;
+  unpack(visit, scan, slot);
+  unpack(scan, cur, head, removed);
+  unpack(cur, tree, path, depth, reverse);
+  unpack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  owner.store(links, slot, free) else failed;
+  slots.take(entries, slot, item) else failed;
+  free = slot +% 1;
+  removed = 1;
+  pack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  pack(cur, tree, path, depth, reverse);
+  pack(scan, cur, head, removed);
+  return ok;
 failed:
-  pack tree nodes entries links root top_node free_node top free
-  pack cur tree path depth reverse
-  pack scan cur head removed
-  pack visit scan slot
-  return err
+  pack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  pack(cur, tree, path, depth, reverse);
+  pack(scan, cur, head, removed);
+  pack(visit, scan, slot);
+  return err;
+}
 end
 
 # A leaf contributes its whole key count in one load. Internal nodes add
 # their separators and visit children without borrowing any payload.
 private proc tree_subtree_size in nodes:ref<owner> val node:word size:word ok = err =
-  locals count:word children:word child:word at:word i:word
-  ref.load count nodes node ?
-  add size size count
-  add children node 10
-  ref.load child nodes children ?
-  eq child 0 -> done descend
+surface frame {
+  let count:word, children:word, child:word, at:word, i:word;
+  ref.load(count, nodes, node) ?;
+  size = size +% count;
+  children = node +% 10;
+  ref.load(child, nodes, children) ?;
+  guard child == 0 -> done, descend;
 descend:
-  set i 0
+  i = 0;
 next:
-  call tree_subtree_size nodes child size ?
-  eq i count -> done advance
+  invoke tree_subtree_size(nodes, child, size) ?;
+  guard i == count -> done, advance;
 advance:
-  add i i 1
-  add at children i
-  ref.load child nodes at ?
-  jump next
+  i = i +% 1;
+  at = children +% i;
+  ref.load(child, nodes, at) ?;
+  goto next;
 done:
-  return ok
+  return ok;
+}
 end
 
 # Follow one lower-bound search. At each level, count complete sibling
 # subtrees on the chosen side of that path. The root separator selects the
 # side to count; the total number of residents gives the other side exactly.
 private proc tree_split_count<K,V> in tree:ref<BTreeMap<K,V>> query:ref<K> count?:word high_side?:word ok = count high_side err =
-  locals nodes:ref<owner> entries:ref<slots<KeyValue<K,V>>> pair:ref<KeyValue<K,V>> node:word root:word total:word size:word high:word len:word pos:word at:word order:word children:word child:word i:word stop:word other:word lower:word upper:word
-  call tree_nodes<K,V> tree nodes root ?
-  ref.field entries tree entries
-  slots.len total entries
-  eq total 0 -> empty init
-init:
-  set node root
-  set size 0
-  set high 0
-  set order 0
-level:
-  ref.load len nodes node else failed
-  set pos 0
-scan:
-  lt pos len else choose
-  add at node 1
-  add at at pos
-  call tree_probe_ref<K,V> nodes entries query at pair order else failed
-  drop pair
-  eq order 0 -> below choose
-below:
-  add pos pos 1
-  jump scan
-choose:
-  eq node root -> root_side measure
-root_side:
-  sub other len pos
-  select.lt high other pos 1 0
-measure:
-  sub other len pos
-  select.eq other high 0 pos other
-  add size size other
-  add children node 10
-  ref.load child nodes children else failed
-  eq child 0 -> finish siblings
-siblings:
-  eq high 0 -> left right
-left:
-  set i 0
-  set stop pos
-  jump sibling
-right:
-  add i pos 1
-  add stop len 1
-sibling:
-  lt i stop else descend
-  add at children i
-  ref.load child nodes at else failed
-  call tree_subtree_size nodes child size else failed
-  add i i 1
-  jump sibling
-descend:
-  add at children pos
-  ref.load node nodes at else failed
-  jump level
-finish:
-  sub other total size
-  select.eq lower high 0 size other
-  sub upper total lower
-  select.lt high_side upper lower 1 0
-  select.lt count upper lower upper lower
-  jump done
-empty:
-  set high_side 1
-  set count 0
+surface frame {
+  let nodes:ref<owner>, entries:ref<slots<KeyValue<K,V>>>, pair:ref<KeyValue<K,V>>, node:word, root:word, total:word, size:word, high:word, len:word, pos:word, at:word, order:word, children:word, child:word, i:word, stop:word, other:word, lower:word, upper:word;
+  invoke tree_nodes<K,V>(tree, nodes, root) ?;
+  ref.field(entries, tree, entries);
+  slots.len(total, entries);
+  if total != 0 {
+    node = root;
+    size = 0;
+    high = 0;
+    order = 0;
+  level:
+    ref.load(len, nodes, node) else failed;
+    pos = 0;
+  scan:
+    guard pos < len else choose;
+    at = node +% 1;
+    at = at +% pos;
+    invoke tree_probe_ref<K,V>(nodes, entries, query, at, pair, order) else failed;
+    drop(pair);
+    guard order == 0 -> below, choose;
+  below:
+    pos = pos +% 1;
+    goto scan;
+  choose:
+    if node == root {
+      other = len -% pos;
+      high = other < pos;
+    }
+    other = len -% pos;
+    select.eq(other, high, 0, pos, other);
+    size = size +% other;
+    children = node +% 10;
+    ref.load(child, nodes, children) else failed;
+    if child != 0 {
+      if high == 0 {
+        i = 0;
+        stop = pos;
+        goto sibling;
+      }
+      i = pos +% 1;
+      stop = len +% 1;
+    sibling:
+      guard i < stop else descend;
+      at = children +% i;
+      ref.load(child, nodes, at) else failed;
+      invoke tree_subtree_size(nodes, child, size) else failed;
+      i = i +% 1;
+      goto sibling;
+    descend:
+      at = children +% pos;
+      ref.load(node, nodes, at) else failed;
+      goto level;
+    }
+    other = total -% size;
+    select.eq(lower, high, 0, size, other);
+    upper = total -% lower;
+    high_side = upper < lower;
+    select.lt(count, upper, lower, upper, lower);
+    goto done;
+  }
+  high_side = 1;
+  count = 0;
 done:
-  drop entries
-  drop nodes
-  return ok
+  drop(entries);
+  drop(nodes);
+  return ok;
 failed:
-  drop entries
-  drop nodes
-  return err
+  drop(entries);
+  drop(nodes);
+  return err;
+}
 end
 
 # pop_end already visits the smaller partition in key order. Its j-th
 # resident goes straight to its final slot, without an insertion search.
 # Fill the links of the new sorted arena and build its node index once.
 private proc tree_collect_split<K,V> in tree:BTreeMap<K,V> small:BTreeMap<K,V> count:word high:word ok = err =
-  locals nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word taken:word at:word head:word pair:KeyValue<K,V> key:K value:V
-  unpack small nodes entries links root top_node free_node top free
-  set taken 0
+surface frame {
+  let nodes:owner, entries:slots<KeyValue<K,V>>, links:owner, root:word, top_node:word, free_node:word, top:word, free:word, taken:word, at:word, head:word, pair:KeyValue<K,V>, key:K, value:V;
+  unpack(small, nodes, entries, links, root, top_node, free_node, top, free);
+  taken = 0;
 take:
-  eq taken count -> index move_next
-move_next:
-  call btree_pop_end<K,V> tree high pair else rollback
-  set at taken
-  eq high 0 -> link descending
-descending:
-  sub at count taken
-  sub at at 1
-link:
-  owner.store links at at else restore
-  slots.put entries at pair else restore
-  add taken taken 1
-  jump take
-index:
-  set head count
-  call tree_repack nodes links head count root top_node else rollback
-  set top count
-  pack small nodes entries links root top_node free_node top free
-  return ok
+  if taken != count {
+    invoke btree_pop_end<K,V>(tree, high, pair) else rollback;
+    at = taken;
+    if high != 0 {
+      at = count -% taken;
+      at = at -% 1;
+    }
+    owner.store(links, at, at) else restore;
+    slots.put(entries, at, pair) else restore;
+    taken = taken +% 1;
+    goto take;
+  }
+  head = count;
+  invoke tree_repack(nodes, links, head, count, root, top_node) else rollback;
+  top = count;
+  pack(small, nodes, entries, links, root, top_node, free_node, top, free);
+  return ok;
 rollback:
-  eq taken 0 -> refused undo
-undo:
-  sub taken taken 1
-  set at taken
-  eq high 0 -> recover undo_descending
-undo_descending:
-  sub at count taken
-  sub at at 1
-recover:
-  slots.take entries at pair -> restore recover
-restore:
-  unpack pair key value
-restore_key:
-  call btree_try_insert<K,V> tree key value -> rollback restore_key
-refused:
-  set top 0
-  pack small nodes entries links root top_node free_node top free
-  return err
+  if taken != 0 {
+    taken = taken -% 1;
+    at = taken;
+    guard high == 0 -> recover, undo_descending;
+  undo_descending:
+    at = count -% taken;
+    at = at -% 1;
+  recover:
+    slots.take(entries, at, pair) -> restore, recover;
+  restore:
+    unpack(pair, key, value);
+  restore_key:
+    invoke btree_try_insert<K,V>(tree, key, value) -> rollback, restore_key;
+  }
+  top = 0;
+  pack(small, nodes, entries, links, root, top_node, free_node, top, free);
+  return err;
+}
 end
 
 # The old index remains intact while the traversal writes descending chains
 # of occupied slot handles. Vacant slots keep their original free-list links.
 private proc tree_chain_handles in nodes:ref<owner> path:owner depth:word links:owner val count:word head:word ok = err =
-  locals i:word slot:word forward:word
-  set i 0
-  set slot 0
-  set forward 0
+surface frame {
+  let i:word, slot:word, forward:word;
+  i = 0;
+  slot = 0;
+  forward = 0;
 next:
-  lt i count else done
-  call tree_advance nodes path depth forward slot ?
-  owner.store links slot head ?
-  add head slot 1
-  add i i 1
-  jump next
+  guard i < count else done;
+  invoke tree_advance(nodes, path, depth, forward, slot) ?;
+  owner.store(links, slot, head) ?;
+  head = slot +% 1;
+  i = i +% 1;
+  goto next;
 done:
-  return ok
+  return ok;
+}
 end
 
 # For a substantial split, one ordered walk and two linear index builds
@@ -2838,128 +3110,130 @@ end
 # allocation can split the transaction. Each moved pair records its exact
 # old slot until all transfers succeed.
 private proc tree_bulk_split<K,V> in tree:BTreeMap<K,V> small:BTreeMap<K,V> val count:word val high:word val total:word ok = err =
-  locals nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word other_nodes:owner other_entries:slots<KeyValue<K,V>> other_links:owner other_root:word other_node_top:word other_free_node:word other_top:word other_free:word view:ref<owner> depth:word forward:word kept:word low:word upper:word lo_head:word hi_head:word moving:word staying:word next:word saved:word src:word dst:word head:word pair:KeyValue<K,V>
-  unpack tree nodes entries links root top_node free_node top free
-  unpack small other_nodes other_entries other_links other_root other_node_top other_free_node other_top other_free
-  sub kept total count
-  select.eq low high 0 count kept
-  sub upper total low
-  set depth 0
-  set forward 0
-  set lo_head 0
-  set hi_head 0
-  ref.local view nodes
-  call tree_spine view other_nodes depth root forward else bad_view
-  call tree_chain_handles view other_nodes depth links low lo_head else bad_view
-  call tree_chain_handles view other_nodes depth links upper hi_head else bad_view
-  drop view
-  select.eq moving high 0 lo_head hi_head
-  select.eq staying high 0 hi_head lo_head
+surface frame {
+  let nodes:owner, entries:slots<KeyValue<K,V>>, links:owner, root:word, top_node:word, free_node:word, top:word, free:word, other_nodes:owner, other_entries:slots<KeyValue<K,V>>, other_links:owner, other_root:word, other_node_top:word, other_free_node:word, other_top:word, other_free:word, view:ref<owner>, depth:word, forward:word, kept:word, low:word, upper:word, lo_head:word, hi_head:word, moving:word, staying:word, next:word, saved:word, src:word, dst:word, head:word, pair:KeyValue<K,V>;
+  unpack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  unpack(small, other_nodes, other_entries, other_links, other_root, other_node_top, other_free_node, other_top, other_free);
+  kept = total -% count;
+  select.eq(low, high, 0, count, kept);
+  upper = total -% low;
+  depth = 0;
+  forward = 0;
+  lo_head = 0;
+  hi_head = 0;
+  ref.local(view, nodes);
+  invoke tree_spine(view, other_nodes, depth, root, forward) else bad_view;
+  invoke tree_chain_handles(view, other_nodes, depth, links, low, lo_head) else bad_view;
+  invoke tree_chain_handles(view, other_nodes, depth, links, upper, hi_head) else bad_view;
+  drop(view);
+  select.eq(moving, high, 0, lo_head, hi_head);
+  select.eq(staying, high, 0, hi_head, lo_head);
   # Build the reserved destination index before moving a single resident.
-  set dst 0
+  dst = 0;
 dense:
-  lt dst count else prepare
-  owner.store other_links dst dst else failed
-  add dst dst 1
-  jump dense
+  guard dst < count else prepare;
+  owner.store(other_links, dst, dst) else failed;
+  dst = dst +% 1;
+  goto dense;
 prepare:
-  set head count
-  call tree_repack other_nodes other_links head count other_root other_node_top else failed
-  set saved 0
+  head = count;
+  invoke tree_repack(other_nodes, other_links, head, count, other_root, other_node_top) else failed;
+  saved = 0;
 transfer:
-  lt saved count else rebuild
-  sub dst count saved
-  sub dst dst 1
-  sub src moving 1
-  owner.load next links src else undo
-  owner.store other_links dst src else undo
-  slots.take entries src pair else undo
-  slots.put other_entries dst pair else restore_current
-  set moving next
-  add saved saved 1
-  jump transfer
+  guard saved < count else rebuild;
+  dst = count -% saved;
+  dst = dst -% 1;
+  src = moving -% 1;
+  owner.load(next, links, src) else undo;
+  owner.store(other_links, dst, src) else undo;
+  slots.take(entries, src, pair) else undo;
+  slots.put(other_entries, dst, pair) else restore_current;
+  moving = next;
+  saved = saved +% 1;
+  goto transfer;
 restore_current:
-  slots.put entries src pair -> undo restore_current
+  slots.put(entries, src, pair) -> undo, restore_current;
 undo:
-  eq saved 0 -> failed undo_slot
+  guard saved == 0 -> failed, undo_slot;
 undo_slot:
-  sub dst count saved
-  owner.load src other_links dst -> undo_take undo_slot
+  dst = count -% saved;
+  owner.load(src, other_links, dst) -> undo_take, undo_slot;
 undo_take:
-  slots.take other_entries dst pair -> undo_put undo_take
+  slots.take(other_entries, dst, pair) -> undo_put, undo_take;
 undo_put:
-  slots.put entries src pair -> undone undo_put
+  slots.put(entries, src, pair) -> undone, undo_put;
 undone:
-  sub saved saved 1
-  jump undo
+  saved = saved -% 1;
+  goto undo;
 rebuild:
   # The retained count cannot exceed the old index's original capacity.
-  set head staying
-  call tree_repack nodes links head kept root top_node else rebuild
-  set free_node 0
-  set dst 0
+  head = staying;
+  invoke tree_repack(nodes, links, head, kept, root, top_node) else rebuild;
+  free_node = 0;
+  dst = 0;
 release_slots:
-  lt dst count else done
+  guard dst < count else done;
 original:
-  owner.load src other_links dst else original
+  owner.load(src, other_links, dst) else original;
 recycle:
-  owner.store links src free else recycle
-  add free src 1
-  add dst dst 1
-  jump release_slots
+  owner.store(links, src, free) else recycle;
+  free = src +% 1;
+  dst = dst +% 1;
+  goto release_slots;
 done:
-  set other_top count
-  pack tree nodes entries links root top_node free_node top free
-  pack small other_nodes other_entries other_links other_root other_node_top other_free_node other_top other_free
-  return ok
+  other_top = count;
+  pack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  pack(small, other_nodes, other_entries, other_links, other_root, other_node_top, other_free_node, other_top, other_free);
+  return ok;
 bad_view:
-  drop view
+  drop(view);
 failed:
-  pack tree nodes entries links root top_node free_node top free
-  pack small other_nodes other_entries other_links other_root other_node_top other_free_node other_top other_free
-  return err
+  pack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  pack(small, other_nodes, other_entries, other_links, other_root, other_node_top, other_free_node, other_top, other_free);
+  return err;
+}
 end
 
 # Keep keys below query in tree and transfer keys at or above query into upper.
 # Reserve for the exact number of residents that cross between the two arenas.
 proc btree_split_off<K,V> in tree:BTreeMap<K,V> query:ref<K> upper?:BTreeMap<K,V> ok = upper err =
-  locals view:ref<BTreeMap<K,V>> small:BTreeMap<K,V> count:word high_side:word total:word threshold:word
-  ref.local view tree
-  call tree_split_count<K,V> view query count high_side else close_view
-  drop view
-  eq count 0 -> empty reserve
-empty:
-  call tree_empty<K,V> small else refused
-  jump partition
-reserve:
-  call btree_init<K,V> small count else refused
-  lt count 64 -> incremental density
+surface frame {
+  let view:ref<BTreeMap<K,V>>, small:BTreeMap<K,V>, count:word, high_side:word, total:word, threshold:word;
+  ref.local(view, tree);
+  invoke tree_split_count<K,V>(view, query, count, high_side) else close_view;
+  drop(view);
+  if count == 0 {
+    invoke tree_empty<K,V>(small) else refused;
+    goto partition;
+  }
+  invoke btree_init<K,V>(small, count) else refused;
+  guard count < 64 -> incremental, density;
 density:
   # Rebuild both indexes only when the smaller partition is near the middle.
-  call btree_len<K,V> tree total else release
-  shr threshold total 3
-  mul threshold threshold 3
-  lt count threshold -> incremental bulk
+  invoke btree_len<K,V>(tree, total) else release;
+  threshold = total >> 3;
+  threshold = threshold *% 3;
+  guard count < threshold -> incremental, bulk;
 incremental:
-  call tree_collect_split<K,V> tree small count high_side else release
-  jump partition
+  invoke tree_collect_split<K,V>(tree, small, count, high_side) else release;
+  goto partition;
 bulk:
-  call tree_bulk_split<K,V> tree small count high_side total else release
+  invoke tree_bulk_split<K,V>(tree, small, count, high_side, total) else release;
 partition:
-  eq high_side 0 -> lower upper_ready
-lower:
-  move tree upper
-  move small tree
-  return ok
-upper_ready:
-  move small upper
-  return ok
+  if high_side == 0 {
+    move(tree, upper);
+    move(small, tree);
+    return ok;
+  }
+  move(small, upper);
+  return ok;
 release:
-  call btree_release_empty<K,V> small -> refused release
+  invoke btree_release_empty<K,V>(small) -> refused, release;
 close_view:
-  drop view
+  drop(view);
 refused:
-  return err
+  return err;
+}
 end
 
 # Sorted output owns the original pairs. Dense handles link directly to
@@ -2967,111 +3241,115 @@ end
 # Append consumes both inputs forward. Their spines are initialized once and
 # the native call passes just the fields used by each step.
 private proc tree_append_next<K,V> in nodes:ref<owner> entries:slots<KeyValue<K,V>> path:owner depth:word pair?:KeyValue<K,V> ok = pair err =
-  locals slot:word
-  set slot 0
-  call tree_advance nodes path depth 0 slot ?
-  slots.take entries slot pair ?
-  return ok
+surface frame {
+  let slot:word;
+  slot = 0;
+  invoke tree_advance(nodes, path, depth, 0, slot) ?;
+  slots.take(entries, slot, pair) ?;
+  return ok;
+}
 end
 
 private proc tree_append_put<K,V> in entries:slots<KeyValue<K,V>> links:owner next:word pair:KeyValue<K,V> ok entries links next err =
-  owner.store links next next ?
-  slots.put entries next pair ?
-  add next next 1
-  return ok
+surface frame {
+  owner.store(links, next, next) ?;
+  slots.put(entries, next, pair) ?;
+  next = next +% 1;
+  return ok;
+}
 end
 
 # Reserve before consuming either input. Once both iterators are open, every
 # output slot and node fits the reserved destination. Equal keys keep the
 # complete pair from other, including its original key.
 proc btree_append<K,V> in tree:BTreeMap<K,V> other:BTreeMap<K,V> ok = err =
-  locals left:BTreeIntoIter<K,V> right:BTreeIntoIter<K,V> result:BTreeMap<K,V> a:KeyValue<K,V> b:KeyValue<K,V> pa:ref<KeyValue<K,V>> pb:ref<KeyValue<K,V>> ka:ref<K> kb:ref<K> nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word n:word m:word cap:word next:word head:word order:word left_nodes:owner left_entries:slots<KeyValue<K,V>> left_path:owner left_root:word left_split:word left_depth:word left_back:word right_nodes:owner right_entries:slots<KeyValue<K,V>> right_path:owner right_root:word right_split:word right_depth:word right_back:word left_view:ref<owner> right_view:ref<owner>
-  call btree_len<K,V> other m ?
-  eq m 0 -> done check_left
-check_left:
-  call btree_len<K,V> tree n ?
-  eq n 0 -> exchange prepare
-exchange:
-  move tree result
-  move other tree
-  move result other
-  return ok
-prepare:
-  add cap n m
-  lt cap n -> refused reserve
-reserve:
-  call btree_init<K,V> result cap else refused
-left_iter:
-  call btree_into_iter<K,V> tree left -> right_iter left_iter
-right_iter:
-  call btree_into_iter<K,V> other right -> start right_iter
-start:
-  unpack result nodes entries links root top_node free_node top free
-  unpack left left_nodes left_entries left_path left_root left_split left_depth left_back
-  unpack right right_nodes right_entries right_path right_root right_split right_depth right_back
-  ref.local left_view left_nodes
-  ref.local right_view right_nodes
-seed_left:
-  call tree_spine left_view left_path left_depth left_root 0 -> seed_right seed_left
-seed_right:
-  call tree_spine right_view right_path right_depth right_root 0 -> ready seed_right
-ready:
-  set next 0
-  set order 0
-both:
-  call tree_append_next<K,V> left_view left_entries left_path left_depth a else right_rest
-  call tree_append_next<K,V> right_view right_entries right_path right_depth b else flush_left
-compare:
-  ref.local pa a
-  ref.local pb b
-  ref.field ka pa key
-  ref.field kb pb key
-  ref.cmp order ka kb
-  drop kb
-  drop ka
-  drop pb
-  drop pa
-  eq order 0 -> put_left not_less
-not_less:
-  eq order 1 -> equal put_right
-put_left:
-  call tree_append_put<K,V> entries links next a -> more_left put_left
-more_left:
-  call tree_append_next<K,V> left_view left_entries left_path left_depth a -> compare flush_right
-put_right:
-  call tree_append_put<K,V> entries links next b -> more_right put_right
-more_right:
-  call tree_append_next<K,V> right_view right_entries right_path right_depth b -> compare flush_left
-equal:
-  drop a
-equal_right:
-  call tree_append_put<K,V> entries links next b -> both equal_right
-left_rest:
-  call tree_append_next<K,V> left_view left_entries left_path left_depth a else index
-flush_left:
-  call tree_append_put<K,V> entries links next a -> left_rest flush_left
-right_rest:
-  call tree_append_next<K,V> right_view right_entries right_path right_depth b else index
-flush_right:
-  call tree_append_put<K,V> entries links next b -> right_rest flush_right
-index:
-  drop right_view
-  drop left_view
-  pack left left_nodes left_entries left_path left_root left_split left_depth left_back
-  pack right right_nodes right_entries right_path right_root right_split right_depth right_back
-release_left:
-  call btree_into_release_empty<K,V> left -> empty_other release_left
-empty_other:
-  call btree_into_reuse_empty<K,V> right other -> index_head empty_other
-index_head:
-  set head next
-repack:
-  call tree_repack nodes links head next root top_node -> finish repack
-finish:
-  set top next
-  pack tree nodes entries links root top_node free_node top free
-done:
-  return ok
+surface frame {
+  let left:BTreeIntoIter<K,V>, right:BTreeIntoIter<K,V>, result:BTreeMap<K,V>, a:KeyValue<K,V>, b:KeyValue<K,V>, pa:ref<KeyValue<K,V>>, pb:ref<KeyValue<K,V>>, ka:ref<K>, kb:ref<K>, nodes:owner, entries:slots<KeyValue<K,V>>, links:owner, root:word, top_node:word, free_node:word, top:word, free:word, n:word, m:word, cap:word, next:word, head:word, order:word, left_nodes:owner, left_entries:slots<KeyValue<K,V>>, left_path:owner, left_root:word, left_split:word, left_depth:word, left_back:word, right_nodes:owner, right_entries:slots<KeyValue<K,V>>, right_path:owner, right_root:word, right_split:word, right_depth:word, right_back:word, left_view:ref<owner>, right_view:ref<owner>;
+  invoke btree_len<K,V>(other, m) ?;
+  if m != 0 {
+    invoke btree_len<K,V>(tree, n) ?;
+    if n == 0 {
+      move(tree, result);
+      move(other, tree);
+      move(result, other);
+      return ok;
+    }
+    cap = n +% m;
+    guard cap < n -> refused, reserve;
+  reserve:
+    invoke btree_init<K,V>(result, cap) else refused;
+  left_iter:
+    invoke btree_into_iter<K,V>(tree, left) -> right_iter, left_iter;
+  right_iter:
+    invoke btree_into_iter<K,V>(other, right) -> start, right_iter;
+  start:
+    unpack(result, nodes, entries, links, root, top_node, free_node, top, free);
+    unpack(left, left_nodes, left_entries, left_path, left_root, left_split, left_depth, left_back);
+    unpack(right, right_nodes, right_entries, right_path, right_root, right_split, right_depth, right_back);
+    ref.local(left_view, left_nodes);
+    ref.local(right_view, right_nodes);
+  seed_left:
+    invoke tree_spine(left_view, left_path, left_depth, left_root, 0) -> seed_right, seed_left;
+  seed_right:
+    invoke tree_spine(right_view, right_path, right_depth, right_root, 0) -> ready, seed_right;
+  ready:
+    next = 0;
+    order = 0;
+  both:
+    invoke tree_append_next<K,V>(left_view, left_entries, left_path, left_depth, a) else right_rest;
+    invoke tree_append_next<K,V>(right_view, right_entries, right_path, right_depth, b) else flush_left;
+  compare:
+    ref.local(pa, a);
+    ref.local(pb, b);
+    ref.field(ka, pa, key);
+    ref.field(kb, pb, key);
+    ref.cmp(order, ka, kb);
+    drop(kb);
+    drop(ka);
+    drop(pb);
+    drop(pa);
+    guard order == 0 -> put_left, not_less;
+  not_less:
+    guard order == 1 -> equal, put_right;
+  put_left:
+    invoke tree_append_put<K,V>(entries, links, next, a) -> more_left, put_left;
+  more_left:
+    invoke tree_append_next<K,V>(left_view, left_entries, left_path, left_depth, a) -> compare, flush_right;
+  put_right:
+    invoke tree_append_put<K,V>(entries, links, next, b) -> more_right, put_right;
+  more_right:
+    invoke tree_append_next<K,V>(right_view, right_entries, right_path, right_depth, b) -> compare, flush_left;
+  equal:
+    drop(a);
+  equal_right:
+    invoke tree_append_put<K,V>(entries, links, next, b) -> both, equal_right;
+  left_rest:
+    invoke tree_append_next<K,V>(left_view, left_entries, left_path, left_depth, a) else index;
+  flush_left:
+    invoke tree_append_put<K,V>(entries, links, next, a) -> left_rest, flush_left;
+  right_rest:
+    invoke tree_append_next<K,V>(right_view, right_entries, right_path, right_depth, b) else index;
+  flush_right:
+    invoke tree_append_put<K,V>(entries, links, next, b) -> right_rest, flush_right;
+  index:
+    drop(right_view);
+    drop(left_view);
+    pack(left, left_nodes, left_entries, left_path, left_root, left_split, left_depth, left_back);
+    pack(right, right_nodes, right_entries, right_path, right_root, right_split, right_depth, right_back);
+  release_left:
+    invoke btree_into_release_empty<K,V>(left) -> empty_other, release_left;
+  empty_other:
+    invoke btree_into_reuse_empty<K,V>(right, other) -> index_head, empty_other;
+  index_head:
+    head = next;
+  repack:
+    invoke tree_repack(nodes, links, head, next, root, top_node) -> finish, repack;
+  finish:
+    top = next;
+    pack(tree, nodes, entries, links, root, top_node, free_node, top, free);
+  }
+  return ok;
 refused:
-  return err
+  return err;
+}
 end

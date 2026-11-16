@@ -6,25 +6,31 @@ import vector_transfer.vive
 private record BoxedSlice<T> data:Vector<T>
 
 proc vector_into_boxed_slice<T> in vec:Vector<T> boxed?:BoxedSlice<T> ok boxed err vec
-  call vector_shrink_to_fit<T> vec ?
-  pack boxed vec
-  return ok
+surface frame {
+  invoke vector_shrink_to_fit<T>(vec) ?;
+  pack(boxed, vec);
+  return ok;
+}
 end
 
 proc boxed_slice_view<T> in boxed:ref<BoxedSlice<T>> view?:slice<T>@boxed ok = view err =
-  locals data:ref<Vector<T>> start:word len:word
-  ref.field data boxed data
-  set start 0
-  buffer.len len data
-  call vector_slice<T> data start len view else refused
-  drop data
-  return ok
+surface frame {
+  let data:ref<Vector<T>>, start:word, len:word;
+  ref.field(data, boxed, data);
+  start = 0;
+  buffer.len(len, data);
+  invoke vector_slice<T>(data, start, len, view) else refused;
+  drop(data);
+  return ok;
 refused:
-  drop data
-  return err
+  drop(data);
+  return err;
+}
 end
 
 proc boxed_slice_into_vec<T> in boxed:BoxedSlice<T> vec?:Vector<T> ok vec err vec
-  unpack boxed vec
-  return ok
+surface frame {
+  unpack(boxed, vec);
+  return ok;
+}
 end

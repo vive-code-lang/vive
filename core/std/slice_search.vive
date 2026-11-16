@@ -2,67 +2,75 @@ import slice.vive
 
 # Skip smaller elements for a lower bound and smaller or equal elements for an upper bound.
 private proc slice_bound<T> in data:slice<T> key:ref<T> limit:word pos?:word ok = pos err =
-  locals size:word half:word mid:word order:word item:ref<T>
-  slice.len size data
-  set pos 0
-  eq size 0 -> done narrow
+surface frame {
+  let size:word, half:word, mid:word, order:word, item:ref<T>;
+  slice.len(size, data);
+  pos = 0;
+  guard size == 0 -> done, narrow;
 narrow:
-  lt 1 size else last
-  shr half size 1
-  add mid pos half
-  slice.get item data mid else refused
-  ref.cmp order item key
-  drop item
-  select.lt pos order limit mid pos
-  sub size size half
-  jump narrow
+  guard 1 < size else last;
+  half = size >> 1;
+  mid = pos +% half;
+  slice.get(item, data, mid) else refused;
+  ref.cmp(order, item, key);
+  drop(item);
+  select.lt(pos, order, limit, mid, pos);
+  size = size -% half;
+  goto narrow;
 last:
-  slice.get item data pos else refused
-  ref.cmp order item key
-  drop item
-  add mid pos 1
-  select.lt pos order limit mid pos
+  slice.get(item, data, pos) else refused;
+  ref.cmp(order, item, key);
+  drop(item);
+  mid = pos +% 1;
+  select.lt(pos, order, limit, mid, pos);
 done:
-  return ok
+  return ok;
 refused:
-  drop pos
-  return err
+  drop(pos);
+  return err;
+}
 end
 
 proc slice_lower_bound<T> in data:slice<T> key:ref<T> pos?:word ok data key pos err data key
-  locals limit:word
-  set limit 1
-  call slice_bound<T> data key limit pos else invalid
-  return ok
+surface frame {
+  let limit:word;
+  limit = 1;
+  invoke slice_bound<T>(data, key, limit, pos) else invalid;
+  return ok;
 invalid:
-  return err
+  return err;
+}
 end
 
 proc slice_upper_bound<T> in data:slice<T> key:ref<T> pos?:word ok data key pos err data key
-  locals limit:word
-  set limit 2
-  call slice_bound<T> data key limit pos else invalid
-  return ok
+surface frame {
+  let limit:word;
+  limit = 2;
+  invoke slice_bound<T>(data, key, limit, pos) else invalid;
+  return ok;
 invalid:
-  return err
+  return err;
+}
 end
 
 # The position is the first equal key or its insertion index.
 proc slice_binary_search<T> in data:slice<T> key:ref<T> pos?:word found?:word ok data key pos found err data key
-  locals item:ref<T> size:word
-  call slice_lower_bound<T> data key pos else invalid
-  slice.len size data
-  lt pos size else missing
-  slice.get item data pos else bad_pos
-  ref.cmp found item key
-  select.eq found found 1 1 0
-  drop item
-  return ok
+surface frame {
+  let item:ref<T>, size:word;
+  invoke slice_lower_bound<T>(data, key, pos) else invalid;
+  slice.len(size, data);
+  guard pos < size else missing;
+  slice.get(item, data, pos) else bad_pos;
+  ref.cmp(found, item, key);
+  found = found == 1;
+  drop(item);
+  return ok;
 missing:
-  set found 0
-  return ok
+  found = 0;
+  return ok;
 bad_pos:
-  drop pos
+  drop(pos);
 invalid:
-  return err
+  return err;
+}
 end

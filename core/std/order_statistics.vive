@@ -3,56 +3,59 @@ import rearrange.vive
 import binary_heap.vive
 
 private proc order_small<T> in vec:Vector<T> first:word end:word ok = err =
-  locals i:word at:word prior:word order:word
-  lt first end else done
-  add i first 1
-  set order 0
+surface frame {
+  let i:word, at:word, prior:word, order:word;
+  guard first < end else done;
+  i = first +% 1;
+  order = 0;
 next:
-  lt i end else done
-  set at i
+  guard i < end else done;
+  at = i;
 insert:
-  lt first at else advance
-  sub prior at 1
-  call vector_order_at<T> vec at prior order else invalid
-  eq order 0 -> swap advance
+  guard first < at else advance;
+  prior = at -% 1;
+  invoke vector_order_at<T>(vec, at, prior, order) else invalid;
+  guard order == 0 -> swap, advance;
 swap:
-  buffer.swap vec at prior else invalid
-  set at prior
-  jump insert
+  buffer.swap(vec, at, prior) else invalid;
+  at = prior;
+  goto insert;
 advance:
-  add i i 1
-  jump next
+  i = i +% 1;
+  goto next;
 done:
-  return ok
+  return ok;
 invalid:
-  return err
+  return err;
+}
 end
 
 # Sort three sampled positions and leave their median at the midpoint.
 private proc order_sample<T> in vec:Vector<T> first:word end:word pivot:word ok = err =
-  locals last:word order:word
-  sub last end 1
-  sub pivot end first
-  shr pivot pivot 1
-  add pivot pivot first
-  set order 0
-  call vector_order_at<T> vec first pivot order else invalid
-  eq order 2 -> swap_first second
-swap_first:
-  buffer.swap vec first pivot else invalid
-second:
-  call vector_order_at<T> vec pivot last order else invalid
-  eq order 2 -> swap_last done
+surface frame {
+  let last:word, order:word;
+  last = end -% 1;
+  pivot = end -% first;
+  pivot = pivot >> 1;
+  pivot = pivot +% first;
+  order = 0;
+  invoke vector_order_at<T>(vec, first, pivot, order) else invalid;
+  if order == 2 {
+    buffer.swap(vec, first, pivot) else invalid;
+  }
+  invoke vector_order_at<T>(vec, pivot, last, order) else invalid;
+  guard order == 2 -> swap_last, done;
 swap_last:
-  buffer.swap vec pivot last else invalid
-  call vector_order_at<T> vec first pivot order else invalid
-  eq order 2 -> swap_again done
+  buffer.swap(vec, pivot, last) else invalid;
+  invoke vector_order_at<T>(vec, first, pivot, order) else invalid;
+  guard order == 2 -> swap_again, done;
 swap_again:
-  buffer.swap vec first pivot else invalid
+  buffer.swap(vec, first, pivot) else invalid;
 done:
-  return ok
+  return ok;
 invalid:
-  return err
+  return err;
+}
 end
 
 # Keep [first,lo) less than the pivot. Until the first tie, every other
@@ -60,251 +63,251 @@ end
 # either comparison outcome. Once a tie appears, keep [lo,hi) equal and
 # [hi,i) greater. A smaller item then rotates through the two boundaries.
 private proc order_partition<T> in vec:Vector<T> first:word end:word pivot:word lo:word hi:word ok = err =
-  locals last:word i:word order:word step:word
-  sub last end 1
-  buffer.swap vec pivot last else invalid
-  set lo first
-  set i first
-  set order 0
+surface frame {
+  let last:word, i:word, order:word, step:word;
+  last = end -% 1;
+  buffer.swap(vec, pivot, last) else invalid;
+  lo = first;
+  i = first;
+  order = 0;
 distinct:
-  lt i last else no_ties
-  call vector_order_at<T> vec i last order else invalid
-  eq order 1 -> first_tie split
-split:
-  buffer.swap vec lo i else invalid
-  select.eq step order 0 1 0
-  add lo lo step
-  add i i 1
-  jump distinct
-first_tie:
-  buffer.swap vec lo i else invalid
-  add hi lo 1
-  add i i 1
+  guard i < last else no_ties;
+  invoke vector_order_at<T>(vec, i, last, order) else invalid;
+  if order != 1 {
+    buffer.swap(vec, lo, i) else invalid;
+    step = order == 0;
+    lo = lo +% step;
+    i = i +% 1;
+    goto distinct;
+  }
+  buffer.swap(vec, lo, i) else invalid;
+  hi = lo +% 1;
+  i = i +% 1;
 scan:
-  lt i last else finish
-  call vector_order_at<T> vec i last order else invalid
-  eq order 2 -> advance move
-move:
-  buffer.swap vec hi i else invalid
-  eq order 1 -> equal smaller
-smaller:
-  buffer.swap vec lo hi else invalid
-  add lo lo 1
-equal:
-  add hi hi 1
-advance:
-  add i i 1
-  jump scan
+  guard i < last else finish;
+  invoke vector_order_at<T>(vec, i, last, order) else invalid;
+  if order != 2 {
+    buffer.swap(vec, hi, i) else invalid;
+    if order != 1 {
+      buffer.swap(vec, lo, hi) else invalid;
+      lo = lo +% 1;
+    }
+    hi = hi +% 1;
+  }
+  i = i +% 1;
+  goto scan;
 no_ties:
-  set hi lo
+  hi = lo;
 finish:
-  buffer.swap vec hi last else invalid
-  add hi hi 1
-  return ok
+  buffer.swap(vec, hi, last) else invalid;
+  hi = hi +% 1;
+  return ok;
 invalid:
-  return err
+  return err;
+}
 end
 
 # Compress the medians of disjoint groups of five into the front of the
 # range, then select their true median. Every movement stays inside [lo,hi).
 private proc order_median<T> in vec:Vector<T> lo:word hi:word pivot:word ok = err =
-  locals group:word stop:word length:word middle:word write:word
-  set group lo
-  set write lo
+surface frame {
+  let group:word, stop:word, length:word, middle:word, write:word;
+  group = lo;
+  write = lo;
 groups:
-  lt group hi else select_median
-  sub length hi group
-  select.lt length length 5 length 5
-  add stop group length
-  call order_small<T> vec group stop else invalid
-  shr middle length 1
-  add middle middle group
-  buffer.swap vec write middle else invalid
-  add write write 1
-  set group stop
-  jump groups
+  guard group < hi else select_median;
+  length = hi -% group;
+  select.lt(length, length, 5, length, 5);
+  stop = group +% length;
+  invoke order_small<T>(vec, group, stop) else invalid;
+  middle = length >> 1;
+  middle = middle +% group;
+  buffer.swap(vec, write, middle) else invalid;
+  write = write +% 1;
+  group = stop;
+  goto groups;
 select_median:
-  sub pivot write lo
-  shr pivot pivot 1
-  add pivot pivot lo
-  call order_deterministic<T> vec lo write pivot else invalid
-  return ok
+  pivot = write -% lo;
+  pivot = pivot >> 1;
+  pivot = pivot +% lo;
+  invoke order_deterministic<T>(vec, lo, write, pivot) else invalid;
+  return ok;
 invalid:
-  return err
+  return err;
+}
 end
 
 private proc order_deterministic<T> in vec:Vector<T> first:word end:word nth:word ok = err =
-  locals lo:word hi:word width:word pivot:word left:word right:word
-  set lo first
-  set hi end
-  set pivot 0
-  set left 0
-  set right 0
+surface frame {
+  let lo:word, hi:word, width:word, pivot:word, left:word, right:word;
+  lo = first;
+  hi = end;
+  pivot = 0;
+  left = 0;
+  right = 0;
 again:
-  sub width hi lo
-  call order_small_partition width -> small partition
+  width = hi -% lo;
+  invoke order_small_partition(width) -> small, partition;
 partition:
-  call order_median<T> vec lo hi pivot else invalid
-  call order_partition<T> vec lo hi pivot left right else invalid
-  lt nth left -> before test_right
-test_right:
-  lt nth right -> done after
-before:
-  set hi left
-  jump again
+  invoke order_median<T>(vec, lo, hi, pivot) else invalid;
+  invoke order_partition<T>(vec, lo, hi, pivot, left, right) else invalid;
+  if !(nth < left) {
+    guard nth < right -> done, after;
+  }
+  hi = left;
+  goto again;
 after:
-  set lo right
-  jump again
+  lo = right;
+  goto again;
 small:
-  call order_small<T> vec lo hi else invalid
+  invoke order_small<T>(vec, lo, hi) else invalid;
 done:
-  return ok
+  return ok;
 invalid:
-  return err
+  return err;
+}
 end
 
 # Quickselect has a linear partition budget. Once it would exceed that
 # budget, median-of-medians bounds the remaining work in the worst case.
 proc vector_select_nth<T> in vec:Vector<T> nth:word ok = err =
-  locals lo:word hi:word width:word budget:word pivot:word left:word right:word
-  buffer.len hi vec
-  lt nth hi else invalid
-  set lo 0
-  shl budget hi 3
-  select.le budget hi 2305843009213693951 budget 18446744073709551615
-  set pivot 0
-  set left 0
-  set right 0
+surface frame {
+  let lo:word, hi:word, width:word, budget:word, pivot:word, left:word, right:word;
+  buffer.len(hi, vec);
+  guard nth < hi else invalid;
+  lo = 0;
+  shl(budget, hi, 3);
+  select.le(budget, hi, 2305843009213693951, budget, 18446744073709551615);
+  pivot = 0;
+  left = 0;
+  right = 0;
 again:
-  sub width hi lo
-  call order_small_partition width -> small choose
+  width = hi -% lo;
+  invoke order_small_partition(width) -> small, choose;
 choose:
-  le width budget -> sample fallback
-sample:
-  sub budget budget width
-  call order_sample<T> vec lo hi pivot else invalid
-  call order_partition<T> vec lo hi pivot left right else invalid
-  lt nth left -> before test_right
-test_right:
-  lt nth right -> done after
-before:
-  set hi left
-  jump again
-after:
-  set lo right
-  jump again
-fallback:
-  call order_deterministic<T> vec lo hi nth else invalid
-  return ok
+  if width <= budget {
+    budget = budget -% width;
+    invoke order_sample<T>(vec, lo, hi, pivot) else invalid;
+    invoke order_partition<T>(vec, lo, hi, pivot, left, right) else invalid;
+    if !(nth < left) {
+      guard nth < right -> done, after;
+    }
+    hi = left;
+    goto again;
+  after:
+    lo = right;
+    goto again;
+  }
+  invoke order_deterministic<T>(vec, lo, hi, nth) else invalid;
+  return ok;
 small:
-  call order_small<T> vec lo hi else invalid
+  invoke order_small<T>(vec, lo, hi) else invalid;
 done:
-  return ok
+  return ok;
 invalid:
-  return err
+  return err;
+}
 end
 
 # Recurse only into the shorter side and iterate over the longer one.
 private proc order_sort_range<T> in vec:Vector<T> first:word end:word depth:word ok = err =
-  locals lo:word hi:word width:word budget:word pivot:word left:word right:word nleft:word nright:word
-  set lo first
-  set hi end
-  set budget depth
-  set pivot 0
-  set left 0
-  set right 0
+surface frame {
+  let lo:word, hi:word, width:word, budget:word, pivot:word, left:word, right:word, nleft:word, nright:word;
+  lo = first;
+  hi = end;
+  budget = depth;
+  pivot = 0;
+  left = 0;
+  right = 0;
 again:
-  sub width hi lo
-  call order_small_partition width -> small check_depth
+  width = hi -% lo;
+  invoke order_small_partition(width) -> small, check_depth;
 check_depth:
-  eq budget 0 -> heap partition
-partition:
-  sub budget budget 1
-  call order_sample<T> vec lo hi pivot else invalid
-  call order_partition<T> vec lo hi pivot left right else invalid
-  sub nleft left lo
-  sub nright hi right
-  lt nleft nright -> short_left short_right
-short_left:
-  le nleft 1 -> after recurse_left
-recurse_left:
-  call order_sort_range<T> vec lo left budget else invalid
-after:
-  set lo right
-  jump again
-short_right:
-  le nright 1 -> before recurse_right
-recurse_right:
-  call order_sort_range<T> vec right hi budget else invalid
-before:
-  set hi left
-  jump again
-heap:
-  call vector_heap_sort_range<T> vec lo hi else invalid
-  return ok
+  if budget != 0 {
+    budget = budget -% 1;
+    invoke order_sample<T>(vec, lo, hi, pivot) else invalid;
+    invoke order_partition<T>(vec, lo, hi, pivot, left, right) else invalid;
+    nleft = left -% lo;
+    nright = hi -% right;
+    if nleft < nright {
+      if !(nleft <= 1) {
+        invoke order_sort_range<T>(vec, lo, left, budget) else invalid;
+      }
+      lo = right;
+      goto again;
+    }
+    if !(nright <= 1) {
+      invoke order_sort_range<T>(vec, right, hi, budget) else invalid;
+    }
+    hi = left;
+    goto again;
+  }
+  invoke vector_heap_sort_range<T>(vec, lo, hi) else invalid;
+  return ok;
 small:
-  call order_small<T> vec lo hi else invalid
-  return ok
+  invoke order_small<T>(vec, lo, hi) else invalid;
+  return ok;
 invalid:
-  return err
+  return err;
+}
 end
 
 # Recognize a single monotone run before partitioning. Equal keys may lie
 # anywhere in the run; reversing a descending run is valid for unstable sort.
 private proc order_single_run<T> in vec:Vector<T> end:word handled:word ok = err =
-  locals i:word prior:word order:word opposite:word first:word
-  set i 1
-  set order 1
+surface frame {
+  let i:word, prior:word, order:word, opposite:word, first:word;
+  i = 1;
+  order = 1;
 direction:
-  lt i end else ordered
-  sub prior i 1
-  call vector_order_at<T> vec prior i order else invalid
-  add i i 1
-  eq order 1 -> direction known
+  guard i < end else ordered;
+  prior = i -% 1;
+  invoke vector_order_at<T>(vec, prior, i, order) else invalid;
+  i = i +% 1;
+  guard order == 1 -> direction, known;
 known:
-  sub opposite 2 order
+  opposite = 2 -% order;
 scan:
-  lt i end else complete
-  sub prior i 1
-  call vector_order_at<T> vec prior i order else invalid
-  eq order opposite -> mixed next
-next:
-  add i i 1
-  jump scan
-complete:
-  eq opposite 2 -> ordered reverse
-reverse:
-  set first 0
-  call vector_reverse<T> vec first end else invalid
-ordered:
-  set handled 1
-  return ok
-mixed:
-  set handled 0
-  return ok
+  guard i < end else complete;
+  prior = i -% 1;
+  invoke vector_order_at<T>(vec, prior, i, order) else invalid;
+  if order != opposite {
+    i = i +% 1;
+    goto scan;
+  complete:
+    guard opposite == 2 -> ordered, reverse;
+  reverse:
+    first = 0;
+    invoke vector_reverse<T>(vec, first, end) else invalid;
+  ordered:
+    handled = 1;
+    return ok;
+  }
+  handled = 0;
+  return ok;
 invalid:
-  return err
+  return err;
+}
 end
 
 proc vector_sort_unstable<T> in vec:Vector<T> ok = err =
-  locals first:word end:word width:word depth:word handled:word
-  set first 0
-  buffer.len end vec
-  set handled 0
-  call order_single_run<T> vec end handled else invalid
-  eq handled 0 else done
-  set width end
-  set depth 0
-levels:
-  le width 1 -> sort level
-level:
-  shr width width 1
-  add depth depth 2
-  jump levels
-sort:
-  call order_sort_range<T> vec first end depth else invalid
+surface frame {
+  let first:word, end:word, width:word, depth:word, handled:word;
+  first = 0;
+  buffer.len(end, vec);
+  handled = 0;
+  invoke order_single_run<T>(vec, end, handled) else invalid;
+  guard handled == 0 else done;
+  width = end;
+  depth = 0;
+  while !(width <= 1) {
+    width = width >> 1;
+    depth = depth +% 2;
+  }
+  invoke order_sort_range<T>(vec, first, end, depth) else invalid;
 done:
-  return ok
+  return ok;
 invalid:
-  return err
+  return err;
+}
 end

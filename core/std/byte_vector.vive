@@ -13,716 +13,762 @@ surface {
 end
 
 proc byte_vector_with_capacity in val capacity:word vec?:ByteVector ok = vec err =
-  locals data:buffer<u8> rounded:word cap:word
-  call rounded_capacity capacity rounded ?
-  buffer.init data rounded ?
-  set cap capacity
-  pack vec data cap
-  return ok
+surface frame {
+  let data:buffer<u8>, rounded:word, cap:word;
+  invoke rounded_capacity(capacity, rounded) ?;
+  buffer.init(data, rounded) ?;
+  cap = capacity;
+  pack(vec, data, cap);
+  return ok;
+}
 end
 
 proc byte_vector_from_bytes in src:bytes vec?:ByteVector ok = vec err =
-  locals data:buffer<u8> size:word physical:word i:word value:word byte:u8
-  bytes.len size src
-  call rounded_capacity size physical ?
-  buffer.init data physical ?
-  set i 0
+surface frame {
+  let data:buffer<u8>, size:word, physical:word, i:word, value:word, byte:u8;
+  size = src.len;
+  invoke rounded_capacity(size, physical) ?;
+  buffer.init(data, physical) ?;
+  i = 0;
 next:
-  lt i size else ready
-  bytes.load value src i else held
-  u8.from_word byte value else held
-  buffer.put data byte else held
-  drop value
-  add i i 1
-  jump next
+  guard i < size else ready;
+  bytes.load(value, src, i) else held;
+  u8.from_word(byte, value) else held;
+  buffer.put(data, byte) else held;
+  drop(value);
+  i = i +% 1;
+  goto next;
 ready:
-  pack vec data size
-  return ok
+  pack(vec, data, size);
+  return ok;
 held:
-  drop data
-  return err
+  drop(data);
+  return err;
+}
 end
 
 proc byte_vector_len in vec:ref<ByteVector> size?:word ok = size err =
-  locals data:ref<buffer<u8>>
-  ref.field data vec data
-  buffer.len size data
-  drop data
-  return ok
+surface frame {
+  let data:ref<buffer<u8>>;
+  ref.field(data, vec, data);
+  buffer.len(size, data);
+  drop(data);
+  return ok;
+}
 end
 
 proc byte_vector_capacity in vec:ref<ByteVector> capacity?:word ok = capacity err =
-  locals cap:ref<word>
-  ref.field cap vec capacity
-  ref.word capacity cap
-  drop cap
-  return ok
+surface frame {
+  let cap:ref<word>;
+  ref.field(cap, vec, capacity);
+  ref.word(capacity, cap);
+  drop(cap);
+  return ok;
+}
 end
 
 proc byte_vector_slice in vec:ref<ByteVector> val first:word val count:word part?:slice<u8>@vec ok = part err =
-  locals data:ref<buffer<u8>>
-  ref.field data vec data
-  slice.open part data first count -> done refused
+surface frame {
+  let data:ref<buffer<u8>>;
+  ref.field(data, vec, data);
+  slice.open(part, data, first, count) -> done, refused;
 done:
-  drop data
-  return ok
+  drop(data);
+  return ok;
 refused:
-  drop data
-  return err
+  drop(data);
+  return err;
+}
 end
 
 private proc octet_at in part:slice<u8> val index:word value?:word ok = value err =
-  slice.read value part index u8 ?
-  return ok
+surface frame {
+  slice.read(value, part, index, u8) ?;
+  return ok;
+}
 end
 
 proc byte_vector_get in vec:ref<ByteVector> index:word byte?:word ok = byte err =
-  locals data:ref<buffer<u8>> cell:ref<u8> value:u8
-  ref.field data vec data
-  buffer.borrow cell data index else held
-  ref.u8 value cell
-  drop cell
-  drop data
-  u8.to_word byte value
-  return ok
+surface frame {
+  let data:ref<buffer<u8>>, cell:ref<u8>, value:u8;
+  ref.field(data, vec, data);
+  buffer.borrow(cell, data, index) else held;
+  ref.u8(value, cell);
+  drop(cell);
+  drop(data);
+  u8.to_word(byte, value);
+  return ok;
 held:
-  drop data
-  return err
+  drop(data);
+  return err;
+}
 end
 
 # The numeric result is big-endian and left-aligned. A short suffix is
 # padded with zero bits without reading past the end of its borrowed slice.
 proc byte_vector_prefix_word in vec:ref<ByteVector> index:word window?:word ok = window err =
-  locals part:slice<u8> size:word width:word i:word byte:word shift:word value:word
-  call byte_vector_len vec size ?
-  lt index size else refused
-  sub width size index
-  select.lt width width 8 width 8
-  call byte_vector_slice vec index width part ?
-  eq width 8 -> full partial
-full:
-  slice.read window part 0 u64be else held
-  drop part
-  return ok
-partial:
-  set value 0
-  set i 0
-  set shift 56
+surface frame {
+  let part:slice<u8>, size:word, width:word, i:word, byte:word, shift:word, value:word;
+  invoke byte_vector_len(vec, size) ?;
+  guard index < size else refused;
+  width = size -% index;
+  select.lt(width, width, 8, width, 8);
+  invoke byte_vector_slice(vec, index, width, part) ?;
+  if width == 8 {
+    slice.read(window, part, 0, u64be) else held;
+    drop(part);
+    return ok;
+  }
+  value = 0;
+  i = 0;
+  shift = 56;
 next:
-  lt i width else ready
-  call octet_at part i byte else held
-  shl byte byte shift
-  or value value byte
-  drop byte
-  sub shift shift 8
-  add i i 1
-  jump next
+  guard i < width else ready;
+  invoke octet_at(part, i, byte) else held;
+  shl(byte, byte, shift);
+  value = value | byte;
+  drop(byte);
+  shift = shift -% 8;
+  i = i +% 1;
+  goto next;
 ready:
-  drop part
-  set window value
-  return ok
+  drop(part);
+  window = value;
+  return ok;
 held:
-  drop part
+  drop(part);
 refused:
-  return err
+  return err;
+}
 end
 
 private proc octet_position in part:slice<u8> needle:u8 val reverse:word at?:word ok = at err =
-  eq reverse 0 -> forward backward
-forward:
-  slice.find_byte at part needle ?
-  return ok
-backward:
-  slice.rfind_byte at part needle ?
-  return ok
+surface frame {
+  if reverse == 0 {
+    slice.find_byte(at, part, needle) ?;
+    return ok;
+  }
+  slice.rfind_byte(at, part, needle) ?;
+  return ok;
+}
 end
 
 # Two overlapping reads describe the same eight candidate starts.
 private proc octet_pair_mask in part:slice<u8> val pos:word val left:word val right:word mask?:word ok = mask err =
-  locals x:word y:word a:word b:word next:word
-  slice.read x part pos u64be ?
-  add next pos 1
-  slice.read y part next u64be ?
-  call word_byte_equal_lanes x left a ?
-  call word_byte_equal_lanes y right b ?
-  and mask a b
-  return ok
+surface frame {
+  let x:word, y:word, a:word, b:word, next:word;
+  slice.read(x, part, pos, u64be) ?;
+  next = pos +% 1;
+  slice.read(y, part, next, u64be) ?;
+  invoke word_byte_equal_lanes(x, left, a) ?;
+  invoke word_byte_equal_lanes(y, right, b) ?;
+  mask = a & b;
+  return ok;
+}
 end
 
 # A candidate must contain both octets. Search for the leading one in the
 # traversal direction, then skip starts preceding the first possible partner.
 private proc octet_pair_position in part:slice<u8> val first:word val second:word val reverse:word at?:word ok = at err =
-  locals size:word starts:word pos:word expected:word value:word lead:word other:word needle:u8 anchor:word rank:word used:word remaining:word left:word right:word mask:word lane:word
-  slice.len size part
-  sub starts size 1
-  sub pos starts 1
-  select.eq pos reverse 0 0 pos
-  shl expected first 8
-  or expected expected second
-  slice.read value part pos u16be ?
-  eq value expected -> found probe
+surface frame {
+  let size:word, starts:word, pos:word, expected:word, value:word, lead:word, other:word, needle:u8, anchor:word, rank:word, used:word, remaining:word, left:word, right:word, mask:word, lane:word;
+  slice.len(size, part);
+  starts = size -% 1;
+  pos = starts -% 1;
+  select.eq(pos, reverse, 0, 0, pos);
+  shl(expected, first, 8);
+  expected = expected | second;
+  slice.read(value, part, pos, u16be) ?;
+  guard value == expected -> found, probe;
 probe:
-  drop value
-  select.eq lead reverse 0 first second
-  select.eq other reverse 0 second first
-  u8.from_word needle lead ?
-  call octet_position part needle reverse anchor ?
-  drop needle
-  sub rank starts anchor
-  select.eq rank reverse 0 anchor rank
-  lt rank starts else absent
-  sub pos anchor 1
-  select.eq pos reverse 0 anchor pos
-  slice.read value part pos u16be ?
-  eq value expected -> found skip
+  drop(value);
+  select.eq(lead, reverse, 0, first, second);
+  select.eq(other, reverse, 0, second, first);
+  u8.from_word(needle, lead) ?;
+  invoke octet_position(part, needle, reverse, anchor) ?;
+  drop(needle);
+  rank = starts -% anchor;
+  select.eq(rank, reverse, 0, anchor, rank);
+  guard rank < starts else absent;
+  pos = anchor -% 1;
+  select.eq(pos, reverse, 0, anchor, pos);
+  slice.read(value, part, pos, u16be) ?;
+  guard value == expected -> found, skip;
 skip:
-  drop value
-  add used rank 1
-  eq lead other -> masks partner
+  drop(value);
+  used = rank +% 1;
+  guard lead == other -> masks, partner;
 partner:
-  drop anchor
-  u8.from_word needle other ?
-  call octet_position part needle reverse anchor ?
-  sub rank starts anchor
-  select.eq rank reverse 0 anchor rank
-  le rank used -> masks bound
+  drop(anchor);
+  u8.from_word(needle, other) ?;
+  invoke octet_position(part, needle, reverse, anchor) ?;
+  rank = starts -% anchor;
+  select.eq(rank, reverse, 0, anchor, rank);
+  guard rank <= used -> masks, bound;
 bound:
-  sub rank rank 1
-  select.lt used used rank rank used
+  rank = rank -% 1;
+  select.lt(used, used, rank, rank, used);
 masks:
-  mul left first 0x0101010101010101
-  mul right second 0x0101010101010101
+  left = first *% 0x0101010101010101;
+  right = second *% 0x0101010101010101;
 scan:
-  sub remaining starts used
-  lt remaining 8 -> tail full
-full:
-  sub pos remaining 8
-  select.eq pos reverse 0 used pos
-  call octet_pair_mask part pos left right mask ?
-  eq mask 0 -> advance group_hit
-advance:
-  drop mask
-  add used used 8
-  jump scan
-group_hit:
-  call word_byte_matching_lane mask reverse lane ?
-  add at pos lane
-  return ok
-tail:
-  eq remaining 0 -> absent next
+  remaining = starts -% used;
+  if !(remaining < 8) {
+    pos = remaining -% 8;
+    select.eq(pos, reverse, 0, used, pos);
+    invoke octet_pair_mask(part, pos, left, right, mask) ?;
+    if mask == 0 {
+      drop(mask);
+      used = used +% 8;
+      goto scan;
+    }
+    invoke word_byte_matching_lane(mask, reverse, lane) ?;
+    at = pos +% lane;
+    return ok;
+  }
+  guard remaining == 0 -> absent, next;
 next:
-  sub pos remaining 1
-  select.eq pos reverse 0 used pos
-  slice.read value part pos u16be ?
-  eq value expected -> found step
+  pos = remaining -% 1;
+  select.eq(pos, reverse, 0, used, pos);
+  slice.read(value, part, pos, u16be) ?;
+  guard value == expected -> found, step;
 step:
-  drop value
-  add used used 1
-  jump scan
+  drop(value);
+  used = used +% 1;
+  goto scan;
 found:
-  set at pos
-  return ok
+  at = pos;
+  return ok;
 absent:
-  return err
+  return err;
+}
 end
 
 proc byte_vector_find_octets in vec:ref<ByteVector> val first:word val count:word val wanted:word val second:word val width:word val reverse:word at?:word ok = at err =
-  locals part:slice<u8> needle:u8 pos:word value:word
-  le wanted 255 else refused
-  eq width 1 -> range pair
-pair:
-  eq width 2 else refused
-  le second 255 else refused
-range:
-  le width count else refused
-  call byte_vector_slice vec first count part ?
-  eq width 1 -> single two
-single:
-  sub pos count 1
-  select.eq pos reverse 0 0 pos
-  slice.read value part pos u8 else held
-  eq value wanted -> edge next
-next:
-  eq count 1 -> held neighbor
-neighbor:
-  drop value
-  sub pos count 2
-  select.eq pos reverse 0 1 pos
-  slice.read value part pos u8 else held
-  eq value wanted -> edge distant
-edge:
-  set at pos
-  jump found
-distant:
-  u8.from_word needle wanted else held
-  call octet_position part needle reverse at -> found held
-two:
-  call octet_pair_position part wanted second reverse at else held
+surface frame {
+  let part:slice<u8>, needle:u8, pos:word, value:word;
+  guard wanted <= 255 else refused;
+  if width != 1 {
+    guard width == 2 else refused;
+    guard second <= 255 else refused;
+  }
+  guard width <= count else refused;
+  invoke byte_vector_slice(vec, first, count, part) ?;
+  if width == 1 {
+    pos = count -% 1;
+    select.eq(pos, reverse, 0, 0, pos);
+    slice.read(value, part, pos, u8) else held;
+    guard value == wanted -> edge, next;
+  next:
+    guard count == 1 -> held, neighbor;
+  neighbor:
+    drop(value);
+    pos = count -% 2;
+    select.eq(pos, reverse, 0, 1, pos);
+    slice.read(value, part, pos, u8) else held;
+    guard value == wanted -> edge, distant;
+  edge:
+    at = pos;
+    goto found;
+  distant:
+    u8.from_word(needle, wanted) else held;
+    invoke octet_position(part, needle, reverse, at) -> found, held;
+  }
+  invoke octet_pair_position(part, wanted, second, reverse, at) else held;
 found:
-  drop part
-  return ok
+  drop(part);
+  return ok;
 held:
-  drop part
+  drop(part);
 refused:
-  return err
+  return err;
+}
 end
 
 proc byte_vector_find_byte in vec:ref<ByteVector> val first:word val count:word val wanted:word val reverse:word at?:word ok = at err =
-  call byte_vector_find_octets vec first count wanted 0 1 reverse at ?
-  return ok
+surface frame {
+  invoke byte_vector_find_octets(vec, first, count, wanted, 0, 1, reverse, at) ?;
+  return ok;
+}
 end
 
 proc byte_slice_ascii_prefix in part:slice<u8> prefix?:word ok = prefix err =
-  locals count:word i:word remaining:word value:word high:word lane:word j:word a:word b:word c:word d:word
-  slice.len count part
-  set i 0
-  lt count 8 -> scan full
+surface frame {
+  let count:word, i:word, remaining:word, value:word, high:word, lane:word, j:word, a:word, b:word, c:word, d:word;
+  slice.len(count, part);
+  i = 0;
+  guard count < 8 -> scan, full;
 scan:
-  sub remaining count i
-  lt remaining 32 -> short block
-block:
-  slice.read a part i u64le else refused
-  add j i 8
-  slice.read b part j u64le else refused
-  add j i 16
-  slice.read c part j u64le else refused
-  add j i 24
-  slice.read d part j u64le else refused
-  or high a b
-  or high high c
-  or high high d
-  and high high 0x8080808080808080
-  drop a
-  drop b
-  drop c
-  drop d
-  eq high 0 -> next_block full
-next_block:
-  add i i 32
-  jump scan
-short:
-  lt remaining 8 -> tail full
+  remaining = count -% i;
+  if !(remaining < 32) {
+    slice.read(a, part, i, u64le) else refused;
+    j = i +% 8;
+    slice.read(b, part, j, u64le) else refused;
+    j = i +% 16;
+    slice.read(c, part, j, u64le) else refused;
+    j = i +% 24;
+    slice.read(d, part, j, u64le) else refused;
+    high = a | b;
+    high = high | c;
+    high = high | d;
+    high = high & 0x8080808080808080;
+    drop(a);
+    drop(b);
+    drop(c);
+    drop(d);
+    guard high == 0 -> next_block, full;
+  next_block:
+    i = i +% 32;
+    goto scan;
+  }
+  guard remaining < 8 -> tail, full;
 full:
-  slice.read value part i u64be else refused
-  and high value 0x8080808080808080
-  drop value
-  eq high 0 -> advance boundary
-advance:
-  add i i 8
-  jump scan
-boundary:
-  clz lane high
-  shr lane lane 3
-  add i i lane
-  jump found
+  slice.read(value, part, i, u64be) else refused;
+  high = value & 0x8080808080808080;
+  drop(value);
+  if high == 0 {
+    i = i +% 8;
+    goto scan;
+  }
+  clz(lane, high);
+  lane = lane >> 3;
+  i = i +% lane;
+  goto found;
 tail:
-  eq remaining 0 -> found scalar
+  guard remaining == 0 -> found, scalar;
 scalar:
-  slice.read value part i u8 else refused
-  lt value 128 else found
-  drop value
-  add i i 1
-  jump scan
+  slice.read(value, part, i, u8) else refused;
+  guard value < 128 else found;
+  drop(value);
+  i = i +% 1;
+  goto scan;
 found:
-  set prefix i
-  return ok
+  prefix = i;
+  return ok;
 refused:
-  return err
+  return err;
+}
 end
 
 proc byte_vector_ascii_end in vec:ref<ByteVector> start:word next?:word ok = next err =
-  locals size:word count:word prefix:word part:slice<u8>
-  call byte_vector_len vec size ?
-  le start size else refused
-  sub count size start
-  call byte_vector_slice vec start count part ?
-  call byte_slice_ascii_prefix part prefix else held
-  drop part
-  add next start prefix
-  return ok
+surface frame {
+  let size:word, count:word, prefix:word, part:slice<u8>;
+  invoke byte_vector_len(vec, size) ?;
+  guard start <= size else refused;
+  count = size -% start;
+  invoke byte_vector_slice(vec, start, count, part) ?;
+  invoke byte_slice_ascii_prefix(part, prefix) else held;
+  drop(part);
+  next = start +% prefix;
+  return ok;
 held:
-  drop part
+  drop(part);
 refused:
-  return err
+  return err;
+}
 end
 
 proc byte_vector_write in vec:ref<ByteVector> out:mutbytes offset:word ok = err =
-  locals size:word cap:word room:word part:slice<u8> i:word pos:word byte:word whole:word
-  call byte_vector_len vec size ?
-  bytes.len cap out
-  le offset cap else refused
-  sub room cap offset
-  le size room else refused
-  call byte_vector_slice vec 0 size part ?
-  and whole size 0xfffffffffffffff8
-  set i 0
-  set pos offset
+surface frame {
+  let size:word, cap:word, room:word, part:slice<u8>, i:word, pos:word, byte:word, whole:word;
+  invoke byte_vector_len(vec, size) ?;
+  cap = out.len;
+  guard offset <= cap else refused;
+  room = cap -% offset;
+  guard size <= room else refused;
+  invoke byte_vector_slice(vec, 0, size, part) ?;
+  whole = size & 0xfffffffffffffff8;
+  i = 0;
+  pos = offset;
 words:
-  lt i whole else tail
-  slice.read byte part i u64be else held
-  bytes.write out pos u64be byte else held
-  drop byte
-  add i i 8
-  add pos pos 8
-  jump words
+  guard i < whole else tail;
+  slice.read(byte, part, i, u64be) else held;
+  bytes.write(out, pos, u64be, byte) else held;
+  drop(byte);
+  i = i +% 8;
+  pos = pos +% 8;
+  goto words;
 tail:
-  lt i size else ready
-  slice.read byte part i u8 else held
-  bytes.store out pos byte else held
-  drop byte
-  add i i 1
-  add pos pos 1
-  jump tail
+  guard i < size else ready;
+  slice.read(byte, part, i, u8) else held;
+  bytes.store(out, pos, byte) else held;
+  drop(byte);
+  i = i +% 1;
+  pos = pos +% 1;
+  goto tail;
 ready:
-  drop part
-  return ok
+  drop(part);
+  return ok;
 held:
-  drop part
+  drop(part);
 refused:
-  return err
+  return err;
+}
 end
 
 proc byte_vector_truncate in vec:ByteVector length:word ok = err =
-  locals data:buffer<u8> cap:word
-  unpack vec data cap
-  call vector_truncate<u8> data length -> done refused
+surface frame {
+  let data:buffer<u8>, cap:word;
+  unpack(vec, data, cap);
+  invoke vector_truncate<u8>(data, length) -> done, refused;
 done:
-  pack vec data cap
-  return ok
+  pack(vec, data, cap);
+  return ok;
 refused:
-  pack vec data cap
-  return err
+  pack(vec, data, cap);
+  return err;
+}
 end
 
 private proc reserve_bytes in vec:ByteVector val additional:word val exact:word ok = err =
-  locals data:buffer<u8> size:word cap:word room:word needed:word next:word rounded:word
-  unpack vec data cap
-  buffer.len size data
-  sub room cap size
-  le additional room -> done choose
-choose:
-  sub room 9223372036854775807 size
-  le additional room else restore
-  add needed size additional
-  eq exact 1 -> exact_size geometric
-exact_size:
-  set next needed
-  jump grow
-geometric:
-  add next cap cap
-  select.lt next next needed needed next
-  select.lt next next 8 8 next
-grow:
-  call rounded_capacity next rounded else restore
-  buffer.reserve data rounded else restore
-  set cap next
-done:
-  pack vec data cap
-  return ok
+surface frame {
+  let data:buffer<u8>, size:word, cap:word, room:word, needed:word, next:word, rounded:word;
+  unpack(vec, data, cap);
+  buffer.len(size, data);
+  room = cap -% size;
+  if !(additional <= room) {
+    room = 9223372036854775807 -% size;
+    guard additional <= room else restore;
+    needed = size +% additional;
+    if exact == 1 {
+      next = needed;
+      goto grow;
+    }
+    next = cap +% cap;
+    select.lt(next, next, needed, needed, next);
+    select.lt(next, next, 8, 8, next);
+  grow:
+    invoke rounded_capacity(next, rounded) else restore;
+    buffer.reserve(data, rounded) else restore;
+    cap = next;
+  }
+  pack(vec, data, cap);
+  return ok;
 restore:
-  pack vec data cap
-  return err
+  pack(vec, data, cap);
+  return err;
+}
 end
 
 proc byte_vector_reserve in vec:ByteVector val additional:word ok = err =
-  call reserve_bytes vec additional 0 ?
-  return ok
+surface frame {
+  invoke reserve_bytes(vec, additional, 0) ?;
+  return ok;
+}
 end
 
 proc byte_vector_reserve_exact in vec:ByteVector val additional:word ok = err =
-  call reserve_bytes vec additional 1 ?
-  return ok
+surface frame {
+  invoke reserve_bytes(vec, additional, 1) ?;
+  return ok;
+}
 end
 
 proc byte_vector_shrink_to in vec:ByteVector val minimum:word ok = err =
-  locals data:buffer<u8> cap:word size:word target:word physical:word
-  unpack vec data cap
-  buffer.len size data
-  select.lt target size minimum minimum size
-  lt target cap else done
-  call rounded_capacity target physical else restore
-  buffer.shrink_to data physical else restore
-  set cap target
+surface frame {
+  let data:buffer<u8>, cap:word, size:word, target:word, physical:word;
+  unpack(vec, data, cap);
+  buffer.len(size, data);
+  select.lt(target, size, minimum, minimum, size);
+  guard target < cap else done;
+  invoke rounded_capacity(target, physical) else restore;
+  buffer.shrink_to(data, physical) else restore;
+  cap = target;
 done:
-  pack vec data cap
-  return ok
+  pack(vec, data, cap);
+  return ok;
 restore:
-  pack vec data cap
-  return err
+  pack(vec, data, cap);
+  return err;
+}
 end
 
 proc byte_vector_extend_within in vec:ByteVector val first:word val stop:word ok = err =
-  locals data:buffer<u8> cap:word size:word count:word
-  unpack vec data cap
-  buffer.len size data
-  le first stop else restore
-  le stop size else restore
-  pack vec data cap
-  sub count stop first
-  call byte_vector_reserve vec count ?
-  unpack vec data cap
-  buffer.extend_within data first stop else restore
-  pack vec data cap
-  return ok
+surface frame {
+  let data:buffer<u8>, cap:word, size:word, count:word;
+  unpack(vec, data, cap);
+  buffer.len(size, data);
+  guard first <= stop else restore;
+  guard stop <= size else restore;
+  pack(vec, data, cap);
+  count = stop -% first;
+  invoke byte_vector_reserve(vec, count) ?;
+  unpack(vec, data, cap);
+  buffer.extend_within(data, first, stop) else restore;
+  pack(vec, data, cap);
+  return ok;
 restore:
-  pack vec data cap
-  return err
+  pack(vec, data, cap);
+  return err;
+}
 end
 
 proc byte_vector_append_word in vec:ByteVector val wire:word val count:word ok = err =
-  locals data:buffer<u8> cap:word remaining:word value:word raw:word byte:u8
-  le count 8 else refused
-  eq count 0 -> unchanged reserve
-reserve:
-  call byte_vector_reserve vec count ?
-  unpack vec data cap
-  set remaining count
-  set value wire
-next:
-  shr raw value 56
-  u8.from_word byte raw else restore
-  buffer.put data byte else restore
-  shl value value 8
-  sub remaining remaining 1
-  eq remaining 0 -> ready next
-ready:
-  pack vec data cap
-unchanged:
-  return ok
+surface frame {
+  let data:buffer<u8>, cap:word, remaining:word, value:word, raw:word, byte:u8;
+  guard count <= 8 else refused;
+  if count != 0 {
+    invoke byte_vector_reserve(vec, count) ?;
+    unpack(vec, data, cap);
+    remaining = count;
+    value = wire;
+  next:
+    raw = value >> 56;
+    u8.from_word(byte, raw) else restore;
+    buffer.put(data, byte) else restore;
+    shl(value, value, 8);
+    remaining = remaining -% 1;
+    guard remaining == 0 -> ready, next;
+  ready:
+    pack(vec, data, cap);
+  }
+  return ok;
 restore:
-  pack vec data cap
+  pack(vec, data, cap);
 refused:
-  return err
+  return err;
+}
 end
 
 # Insert up to one left-aligned wire word. Reserve and publish the new length
 # before moving the original suffix; all remaining writes are in that extent.
 proc byte_vector_insert_word in vec:ByteVector val at:word val wire:word val count:word ok = err =
-  locals view:ref<ByteVector> n:word data:buffer<u8> cap:word dest:word pos:word value:word raw:word byte:u8
-  ref.local view vec
-  call byte_vector_len view n else held
-  drop view
-  le at n else refused
-  call byte_vector_append_word vec wire count ?
-  eq at n -> done interior
+surface frame {
+  let view:ref<ByteVector>, n:word, data:buffer<u8>, cap:word, dest:word, pos:word, value:word, raw:word, byte:u8;
+  ref.local(view, vec);
+  invoke byte_vector_len(view, n) else held;
+  drop(view);
+  guard at <= n else refused;
+  invoke byte_vector_append_word(vec, wire, count) ?;
+  guard at == n -> done, interior;
 interior:
-  eq count 0 -> done shift
+  guard count == 0 -> done, shift;
 shift:
-  unpack vec data cap
-  add dest at count
-  buffer.copy_within data at n dest else restore
-  set pos at
-  set value wire
+  unpack(vec, data, cap);
+  dest = at +% count;
+  buffer.copy_within(data, at, n, dest) else restore;
+  pos = at;
+  value = wire;
 write:
-  shr raw value 56
-  u8.from_word byte raw else restore
-  buffer.exchange data pos byte else restore
-  drop byte
-  shl value value 8
-  add pos pos 1
-  lt pos dest -> write ready
+  raw = value >> 56;
+  u8.from_word(byte, raw) else restore;
+  buffer.exchange(data, pos, byte) else restore;
+  drop(byte);
+  shl(value, value, 8);
+  pos = pos +% 1;
+  guard pos < dest -> write, ready;
 ready:
-  pack vec data cap
+  pack(vec, data, cap);
 done:
-  return ok
+  return ok;
 restore:
-  pack vec data cap
-  return err
+  pack(vec, data, cap);
+  return err;
 held:
-  drop view
+  drop(view);
 refused:
-  return err
+  return err;
+}
 end
 
 # Delete a checked half-open byte interval without shrinking the allocation.
 proc byte_vector_delete_range in vec:ByteVector val first:word val stop:word ok = err =
-  locals data:buffer<u8> cap:word n:word removed:word final:word
-  unpack vec data cap
-  buffer.len n data
-  le first stop else restore
-  buffer.copy_within data stop n first else restore
-  sub removed stop first
-  sub final n removed
-  call vector_truncate<u8> data final else restore
-  pack vec data cap
-  return ok
+surface frame {
+  let data:buffer<u8>, cap:word, n:word, removed:word, final:word;
+  unpack(vec, data, cap);
+  buffer.len(n, data);
+  guard first <= stop else restore;
+  buffer.copy_within(data, stop, n, first) else restore;
+  removed = stop -% first;
+  final = n -% removed;
+  invoke vector_truncate<u8>(data, final) else restore;
+  pack(vec, data, cap);
+  return ok;
 restore:
-  pack vec data cap
-  return err
+  pack(vec, data, cap);
+  return err;
+}
 end
 
 # The final length fits the reserved backing. Append the replacement bytes that
 # land beyond the old end, then append the original tail bytes that move there.
 # The remaining tail shifts once and the remaining replacement fits in the gap.
 private proc grow_byte_replacement in data:buffer<u8> source:slice<u8> val first:word val stop:word val n:word val width:word val added:word ok = err =
-  locals tail:word copied:word extra:word prefix:word start:word dest:word limit:word part:slice<u8>
-  sub tail n stop
-  select.le copied added tail added tail
-  sub extra added copied
-  sub prefix width extra
-  eq extra 0 -> suffix append
-append:
-  slice.open part source prefix extra ?
-  buffer.extend_from_slice data part else held
-  drop part
-suffix:
-  sub start n copied
-  buffer.extend_within data start n ?
-  add dest stop added
-  buffer.copy_within data stop start dest ?
-  slice.open part source 0 prefix ?
-  add limit first prefix
-  buffer.copy_from_slice data first limit part else held
-  drop part
-  return ok
+surface frame {
+  let tail:word, copied:word, extra:word, prefix:word, start:word, dest:word, limit:word, part:slice<u8>;
+  tail = n -% stop;
+  select.le(copied, added, tail, added, tail);
+  extra = added -% copied;
+  prefix = width -% extra;
+  if extra != 0 {
+    slice.open(part, source, prefix, extra) ?;
+    buffer.extend_from_slice(data, part) else held;
+    drop(part);
+  }
+  start = n -% copied;
+  buffer.extend_within(data, start, n) ?;
+  dest = stop +% added;
+  buffer.copy_within(data, stop, start, dest) ?;
+  slice.open(part, source, 0, prefix) ?;
+  limit = first +% prefix;
+  buffer.copy_from_slice(data, first, limit, part) else held;
+  drop(part);
+  return ok;
 held:
-  drop part
-  return err
+  drop(part);
+  return err;
+}
 end
 
 proc byte_vector_replace_range in vec:ByteVector val first:word val stop:word source:slice<u8> ok = err =
-  locals view:ref<ByteVector> data:buffer<u8> cap:word n:word width:word removed:word extent:word dest:word
-  ref.local view vec
-  call byte_vector_len view n else viewed
-  drop view
-  le first stop else refused
-  le stop n else refused
-  slice.len width source
-  eq width 0 -> erase nonempty
-erase:
-  call byte_vector_delete_range vec first stop ?
-  return ok
-nonempty:
-  sub removed stop first
-  lt removed width -> grow fit
-grow:
-  sub extent width removed
-  call byte_vector_reserve vec extent ?
-  unpack vec data cap
-  call grow_byte_replacement data source first stop n width extent -> ready restore
-fit:
-  unpack vec data cap
-  add dest first width
-  buffer.copy_from_slice data first dest source else restore
-  eq dest stop -> ready shrink
+surface frame {
+  let view:ref<ByteVector>, data:buffer<u8>, cap:word, n:word, width:word, removed:word, extent:word, dest:word;
+  ref.local(view, vec);
+  invoke byte_vector_len(view, n) else viewed;
+  drop(view);
+  guard first <= stop else refused;
+  guard stop <= n else refused;
+  slice.len(width, source);
+  if width == 0 {
+    invoke byte_vector_delete_range(vec, first, stop) ?;
+    return ok;
+  }
+  removed = stop -% first;
+  if removed < width {
+    extent = width -% removed;
+    invoke byte_vector_reserve(vec, extent) ?;
+    unpack(vec, data, cap);
+    invoke grow_byte_replacement(data, source, first, stop, n, width, extent) -> ready, restore;
+  }
+  unpack(vec, data, cap);
+  dest = first +% width;
+  buffer.copy_from_slice(data, first, dest, source) else restore;
+  guard dest == stop -> ready, shrink;
 shrink:
-  buffer.copy_within data stop n dest else restore
-  sub extent stop dest
-  sub extent n extent
-  call vector_truncate<u8> data extent else restore
+  buffer.copy_within(data, stop, n, dest) else restore;
+  extent = stop -% dest;
+  extent = n -% extent;
+  invoke vector_truncate<u8>(data, extent) else restore;
 ready:
-  pack vec data cap
-  return ok
+  pack(vec, data, cap);
+  return ok;
 restore:
-  pack vec data cap
-  return err
+  pack(vec, data, cap);
+  return err;
 viewed:
-  drop view
+  drop(view);
 refused:
-  return err
+  return err;
+}
 end
 
 proc byte_vector_push in vec:ByteVector byte:word ok = err =
-  locals wire:word
-  le byte 255 else refused
-  shl wire byte 56
-  call byte_vector_append_word vec wire 1 ?
-  return ok
+surface frame {
+  let wire:word;
+  guard byte <= 255 else refused;
+  shl(wire, byte, 56);
+  invoke byte_vector_append_word(vec, wire, 1) ?;
+  return ok;
 refused:
-  return err
+  return err;
+}
 end
 
 proc byte_vector_extend_range in vec:ByteVector source:ref<ByteVector> val start:word val count:word ok = err =
-  locals data:buffer<u8> cap:word part:slice<u8>
-  call byte_vector_slice source start count part ?
-  call byte_vector_reserve vec count else held
-  unpack vec data cap
-  buffer.extend_from_slice data part -> ready restore
+surface frame {
+  let data:buffer<u8>, cap:word, part:slice<u8>;
+  invoke byte_vector_slice(source, start, count, part) ?;
+  invoke byte_vector_reserve(vec, count) else held;
+  unpack(vec, data, cap);
+  buffer.extend_from_slice(data, part) -> ready, restore;
 ready:
-  pack vec data cap
-  drop part
-  return ok
+  pack(vec, data, cap);
+  drop(part);
+  return ok;
 restore:
-  pack vec data cap
+  pack(vec, data, cap);
 held:
-  drop part
-  return err
+  drop(part);
+  return err;
+}
 end
 
 proc byte_vector_equal_range in left:ref<ByteVector> val start:word right:ref<ByteVector> val from:word val count:word equal?:word ok = equal err =
-  locals a:slice<u8> b:slice<u8> i:word x:word y:word remaining:word
-  call byte_vector_slice left start count a ?
-  call byte_vector_slice right from count b else held_left
-  set i 0
+surface frame {
+  let a:slice<u8>, b:slice<u8>, i:word, x:word, y:word, remaining:word;
+  invoke byte_vector_slice(left, start, count, a) ?;
+  invoke byte_vector_slice(right, from, count, b) else held_left;
+  i = 0;
 next:
-  sub remaining count i
-  lt remaining 8 -> tail full
-full:
-  slice.read x a i u64be else held
-  slice.read y b i u64be else held
-  eq x y else different
-  drop x
-  drop y
-  add i i 8
-  jump next
-tail:
-  eq remaining 0 -> same scalar
-scalar:
-  slice.read x a i u8 else held
-  slice.read y b i u8 else held
-  eq x y else different
-  drop x
-  drop y
-  add i i 1
-  jump next
-different:
-  set equal 0
-  jump ready
-same:
-  set equal 1
+  remaining = count -% i;
+  if !(remaining < 8) {
+    slice.read(x, a, i, u64be) else held;
+    slice.read(y, b, i, u64be) else held;
+    guard x == y else different;
+    drop(x);
+    drop(y);
+    i = i +% 8;
+    goto next;
+  }
+  if remaining != 0 {
+    slice.read(x, a, i, u8) else held;
+    slice.read(y, b, i, u8) else held;
+    guard x == y else different;
+    drop(x);
+    drop(y);
+    i = i +% 1;
+    goto next;
+  different:
+    equal = 0;
+    goto ready;
+  }
+  equal = 1;
 ready:
-  drop b
-  drop a
-  return ok
+  drop(b);
+  drop(a);
+  return ok;
 held:
-  drop b
+  drop(b);
 held_left:
-  drop a
-  return err
+  drop(a);
+  return err;
+}
 end
 
 # Change ASCII letters in the original allocation. Other octets keep their bit pattern.
 proc byte_vector_make_ascii_case_range in vec:ByteVector val first:word val stop:word val upper:word ok = err =
-  locals data:buffer<u8> cap:word n:word i:word low:word distance:word toggle:word cell:ref<u8> byte:u8 raw:word
-  unpack vec data cap
-  buffer.len n data
-  le first stop else refused
-  le stop n else refused
-  select.eq low upper 0 65 97
-  set i first
+surface frame {
+  let data:buffer<u8>, cap:word, n:word, i:word, low:word, distance:word, toggle:word, cell:ref<u8>, byte:u8, raw:word;
+  unpack(vec, data, cap);
+  buffer.len(n, data);
+  guard first <= stop else refused;
+  guard stop <= n else refused;
+  select.eq(low, upper, 0, 65, 97);
+  i = first;
 next:
-  lt i stop else done
-  buffer.borrow cell data i else refused
-  ref.u8 byte cell
-  drop cell
-  u8.to_word raw byte
-  drop byte
-  sub distance raw low
-  and distance distance 255
-  select.lt toggle distance 26 32 0
-  xor raw raw toggle
-  u8.from_word byte raw else refused
-  buffer.exchange data i byte else unplaced
-  drop byte
-  drop raw
-  add i i 1
-  jump next
+  guard i < stop else done;
+  buffer.borrow(cell, data, i) else refused;
+  ref.u8(byte, cell);
+  drop(cell);
+  u8.to_word(raw, byte);
+  drop(byte);
+  distance = raw -% low;
+  distance = distance & 255;
+  select.lt(toggle, distance, 26, 32, 0);
+  raw = raw ^ toggle;
+  u8.from_word(byte, raw) else refused;
+  buffer.exchange(data, i, byte) else unplaced;
+  drop(byte);
+  drop(raw);
+  i = i +% 1;
+  goto next;
 done:
-  pack vec data cap
-  return ok
+  pack(vec, data, cap);
+  return ok;
 unplaced:
-  drop byte
+  drop(byte);
 refused:
-  pack vec data cap
-  return err
+  pack(vec, data, cap);
+  return err;
+}
 end

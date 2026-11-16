@@ -6,29 +6,37 @@ import ascii.vive
 # Overflow saturates to max and still consumes every digit. With no digits the
 # cursor stays at start, including when whitespace or a sign was examined.
 proc ascii_unsigned_decimal in src:bytes start:word max:word next?:word value?:word overflow?:word ok = next value overflow err =
-  locals n:word pos:word c:word negative:word end?:word digits?:word large?:word
-  bytes.len n src
-  le start n ?
-  set pos start
-  set negative 0
-  call ascii_skip_space src start pos ?
-  bytes.load c src pos else empty
-  eq c 45 -> minus plus
-minus: set negative 1
-  jump sign
-plus: eq c 43 -> sign read
-sign: add pos pos 1
-read: call ascii_uint src pos max end digits large else empty
-  eq large 0 else done
-  eq negative 0 -> done negate
-negate: sub digits 0 digits
-  and digits digits max
-done: set next end
-  set value digits
-  set overflow large
-  return ok
-empty: set next start
-  set value 0
-  set overflow 0
-  return ok
+surface frame {
+  let n:word, pos:word, c:word, negative:word, end:word, digits:word, large:word;
+  n = src.len;
+  guard start <= n;
+  pos = start;
+  negative = 0;
+  invoke ascii_skip_space(src, start, pos) ?;
+  bytes.load(c, src, pos) else empty;
+  if c == 45 {
+    negative = 1;
+    goto sign;
+  }
+  guard c == 43 -> sign, read;
+sign:
+  pos = pos +% 1;
+read:
+  invoke ascii_uint(src, pos, max, end, digits, large) else empty;
+  guard large == 0 else done;
+  guard negative == 0 -> done, negate;
+negate:
+  digits = 0 -% digits;
+  digits = digits & max;
+done:
+  next = end;
+  value = digits;
+  overflow = large;
+  return ok;
+empty:
+  next = start;
+  value = 0;
+  overflow = 0;
+  return ok;
+}
 end

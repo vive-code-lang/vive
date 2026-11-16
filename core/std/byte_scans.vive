@@ -1,57 +1,76 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 proc ascii_prefix_length in data:bytes count?:word ok = count err =
-  locals n:word i:word avail:word bits:word byte:word
-  bytes.len n data
-  set i 0
-word: sub avail n i
-  lt avail 8 -> tail load
-load: bytes.read bits data i u64le ?
-  and bits bits 0x8080808080808080
-  eq bits 0 -> advance mismatch
-advance: add i i 8
-  jump word
-mismatch: ctz bits bits
-  shr bits bits 3
-  add count i bits
-  return ok
-tail: eq i n -> done one
-one: bytes.load byte data i ?
-  lt byte 128 -> step done
-step: add i i 1
-  jump tail
-done: set count i
-  return ok
+surface frame {
+  let n:word, i:word, avail:word, bits:word, byte:word;
+  n = data.len;
+  i = 0;
+word:
+  avail = n -% i;
+  guard avail < 8 -> tail, load;
+load:
+  bits = data.u64le[i];
+  bits = bits & 0x8080808080808080;
+  if bits == 0 {
+    i = i +% 8;
+    goto word;
+  }
+  ctz(bits, bits);
+  bits = bits >> 3;
+  count = i +% bits;
+  return ok;
+tail:
+  guard i == n -> done, one;
+one:
+  byte = data[i];
+  guard byte < 128 -> step, done;
+step:
+  i = i +% 1;
+  goto tail;
+done:
+  count = i;
+  return ok;
+}
 end
 
 proc byte_common_prefix in a:bytes b:bytes count?:word ok = count err =
-  locals n:word m:word i:word avail:word x:word y:word
-  bytes.len n a
-  bytes.len m b
-  select.lt n n m n m
-  set i 0
-  eq n 0 -> done first
-first: bytes.load x a 0 ?
-  bytes.load y b 0 ?
-  eq x y -> word done
-word: sub avail n i
-  lt avail 8 -> tail load
-load: bytes.read x a i u64le ?
-  bytes.read y b i u64le ?
-  xor x x y
-  eq x 0 -> advance mismatch
-advance: add i i 8
-  jump word
-mismatch: ctz x x
-  shr x x 3
-  add count i x
-  return ok
-tail: eq i n -> done one
-one: bytes.load x a i ?
-  bytes.load y b i ?
-  eq x y -> step done
-step: add i i 1
-  jump tail
-done: set count i
-  return ok
+surface frame {
+  let n:word, m:word, i:word, avail:word, x:word, y:word;
+  n = a.len;
+  m = b.len;
+  select.lt(n, n, m, n, m);
+  i = 0;
+  guard n == 0 -> done, first;
+first:
+  x = a[0];
+  y = b[0];
+  guard x == y -> word, done;
+word:
+  avail = n -% i;
+  guard avail < 8 -> tail, load;
+load:
+  x = a.u64le[i];
+  y = b.u64le[i];
+  x = x ^ y;
+  if x == 0 {
+    i = i +% 8;
+    goto word;
+  }
+  ctz(x, x);
+  x = x >> 3;
+  count = i +% x;
+  return ok;
+tail:
+  guard i == n -> done, one;
+one:
+  x = a[i];
+  y = b[i];
+  guard x == y -> step, done;
+step:
+  i = i +% 1;
+  goto tail;
+done:
+  count = i;
+  return ok;
+}
 end

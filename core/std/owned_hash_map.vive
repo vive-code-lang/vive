@@ -18,413 +18,464 @@ end
 
 # Choose the smallest power-of-two backing at or above cap that fits need.
 private proc hm_buckets in cap:word need:word ok = err =
-  locals limit:word
+surface frame {
+  let limit:word;
 size:
-  set limit cap
-  call hm_live_capacity limit -> usable usable
+  limit = cap;
+  invoke hm_live_capacity(limit) -> usable, usable;
 usable:
-  le need limit -> ready more
-more:
-  le cap 9223372036854775807 else refused
-  add cap cap cap
-  select.lt cap cap 8 8 cap
-  jump size
-ready:
-  return ok
+  if !(need <= limit) {
+    guard cap <= 9223372036854775807 else refused;
+    cap = cap +% cap;
+    select.lt(cap, cap, 8, 8, cap);
+    goto size;
+  }
+  return ok;
 refused:
-  return err
+  return err;
+}
 end
 
 # reserve counts live entries, rather than raw buckets.
 proc map_init<K,V> in map?:HashMap<K,V> reserve:word ok map reserve err reserve
-  locals cells:slots<HmBucket<K,V>> cap:word mask:word
-  set cap 0
-  call hm_buckets cap reserve else refused
-  slots.init cells cap else refused
-  sub mask cap 1
-  pack map cells mask
-  return ok
+surface frame {
+  let cells:slots<HmBucket<K,V>>, cap:word, mask:word;
+  cap = 0;
+  invoke hm_buckets(cap, reserve) else refused;
+  slots.init(cells, cap) else refused;
+  mask = cap -% 1;
+  pack(map, cells, mask);
+  return ok;
 refused:
-  return err
+  return err;
+}
 end
 
 proc map_len<K,V> in map:HashMap<K,V> size?:word ok map size err map
-  locals cells:slots<HmBucket<K,V>> mask:word
-  unpack map cells mask
-  slots.len size cells
-  pack map cells mask
-  return ok
+surface frame {
+  let cells:slots<HmBucket<K,V>>, mask:word;
+  unpack(map, cells, mask);
+  slots.len(size, cells);
+  pack(map, cells, mask);
+  return ok;
+}
 end
 
 proc map_is_empty<K,V> in map:ref<HashMap<K,V>> empty?:word ok = empty err =
-  locals cells:ref<slots<HmBucket<K,V>>> count:word
-  ref.field cells map cells
-  slots.len count cells
-  select.eq empty count 0 1 0
-  return ok
+surface frame {
+  let cells:ref<slots<HmBucket<K,V>>>, count:word;
+  ref.field(cells, map, cells);
+  slots.len(count, cells);
+  empty = count == 0;
+  return ok;
+}
 end
 
 # The map grows before inserting a new key into a three-quarters-full table.
 proc map_capacity_ref<K,V> in map:ref<HashMap<K,V>> count?:word ok = count err =
-  locals cells:ref<slots<HmBucket<K,V>>> cap:word
-  ref.field cells map cells
-  slots.capacity cap cells
-  set count cap
-  call hm_live_capacity count -> usable usable
+surface frame {
+  let cells:ref<slots<HmBucket<K,V>>>, cap:word;
+  ref.field(cells, map, cells);
+  slots.capacity(cap, cells);
+  count = cap;
+  invoke hm_live_capacity(count) -> usable, usable;
 usable:
-  return ok
+  return ok;
+}
 end
 
 proc map_clear<K,V> in map:HashMap<K,V> ok = err =
-  locals cells:slots<HmBucket<K,V>> mask:word
-  unpack map cells mask
-  call sparse_clear<HmBucket<K,V>> cells -> done done
+surface frame {
+  let cells:slots<HmBucket<K,V>>, mask:word;
+  unpack(map, cells, mask);
+  invoke sparse_clear<HmBucket<K,V>>(cells) -> done, done;
 done:
-  pack map cells mask
-  return ok
+  pack(map, cells, mask);
+  return ok;
+}
 end
 
 proc map_drop<K,V> in map:HashMap<K,V> ok - err -
-  drop map
-  return ok
+surface frame {
+  drop(map);
+  return ok;
+}
 end
 
 proc map_release_empty<K,V> in map:HashMap<K,V> ok - err map
-  locals cells:slots<HmBucket<K,V>> mask:word
-  unpack map cells mask
-  slots.release_empty cells else occupied
-  return ok
+surface frame {
+  let cells:slots<HmBucket<K,V>>, mask:word;
+  unpack(map, cells, mask);
+  slots.release_empty(cells) else occupied;
+  return ok;
 occupied:
-  pack map cells mask
-  return err
+  pack(map, cells, mask);
+  return err;
+}
 end
 
 # Skip occupied buckets with a different hash and report the first vacancy.
 private proc hm_candidate<K,V> in cells:ref<slots<HmBucket<K,V>>> mask:word hash:word pos:word bucket?:ref<HmBucket<K,V>>@cells ok = bucket err =
-  locals tag:ref<word> cached:word
+surface frame {
+  let tag:ref<word>, cached:word;
 probe:
-  slots.borrow bucket cells pos else missing
-  ref.field tag bucket hash
-  ref.word cached tag
-  eq cached hash -> found next
-next:
-  drop bucket
-  add pos pos 1
-  and pos pos mask
-  jump probe
-found:
-  return ok
+  slots.borrow(bucket, cells, pos) else missing;
+  ref.field(tag, bucket, hash);
+  ref.word(cached, tag);
+  if cached != hash {
+    drop(bucket);
+    pos = pos +% 1;
+    pos = pos & mask;
+    goto probe;
+  }
+  return ok;
 missing:
-  return err
+  return err;
+}
 end
 
 private proc hm_find<K,V> in cells:ref<slots<HmBucket<K,V>>> mask:word query:ref<K> hash:word pos?:word bucket?:ref<HmBucket<K,V>>@cells ok = pos bucket err = pos
-  locals key:ref<K> equal:word
-  and pos hash mask
+surface frame {
+  let key:ref<K>, equal:word;
+  pos = hash & mask;
 probe:
-  call hm_candidate<K,V> cells mask hash pos bucket else missing
-  ref.field key bucket key
-  ref.eq equal key query
-  eq equal 1 -> found next
-next:
-  drop bucket
-  add pos pos 1
-  and pos pos mask
-  jump probe
-found:
-  return ok
+  invoke hm_candidate<K,V>(cells, mask, hash, pos, bucket) else missing;
+  ref.field(key, bucket, key);
+  ref.eq(equal, key, query);
+  if equal != 1 {
+    drop(bucket);
+    pos = pos +% 1;
+    pos = pos & mask;
+    goto probe;
+  }
+  return ok;
 missing:
-  return err
+  return err;
+}
 end
 
 private proc hm_probe<K,V> in cells:slots<HmBucket<K,V>> mask:word key:K hash?:word pos?:word ok = hash pos err = hash pos
-  locals view:ref<slots<HmBucket<K,V>>> needle:ref<K> bucket:ref<HmBucket<K,V>>
-  ref.local view cells
-  ref.local needle key
-  ref.hash hash needle
-  call hm_find<K,V> view mask needle hash pos bucket else missing
-  return ok
+surface frame {
+  let view:ref<slots<HmBucket<K,V>>>, needle:ref<K>, bucket:ref<HmBucket<K,V>>;
+  ref.local(view, cells);
+  ref.local(needle, key);
+  ref.hash(hash, needle);
+  invoke hm_find<K,V>(view, mask, needle, hash, pos, bucket) else missing;
+  return ok;
 missing:
-  return err
+  return err;
+}
 end
 
 private proc hm_gap<K,V> in cells:slots<HmBucket<K,V>> mask:word hash:word pos?:word ok = pos err = pos
-  and pos hash mask
+surface frame {
+  pos = hash & mask;
 loop:
-  slots.has cells pos -> occupied vacant
+  slots.has(cells, pos) -> occupied, vacant;
 occupied:
-  add pos pos 1
-  and pos pos mask
-  jump loop
+  pos = pos +% 1;
+  pos = pos & mask;
+  goto loop;
 vacant:
-  return ok
+  return ok;
+}
 end
 
 # Allocate the replacement before taking any entry. Refusal preserves the old
 # table; after that every old bucket can move to a vacant slot without allocation.
 private proc hm_rehash<K,V> in cells:slots<HmBucket<K,V>> mask:word next_cap:word ok = err =
-  locals next:slots<HmBucket<K,V>> cap:word next_mask:word i:word dest:word hash:word bucket:ref<HmBucket<K,V>> tag:ref<word>
-  slots.capacity cap cells
-  eq next_cap cap -> done allocate
-allocate:
-  slots.init next next_cap else refused
-  sub next_mask next_cap 1
-scan_start:
-  set i 0
-scan:
-  lt i cap else finish
-  slots.borrow bucket cells i else advance
-  ref.field tag bucket hash
-  ref.word hash tag
-  and dest hash next_mask
-probe:
-  slots.move cells i next dest -> advance occupied
-occupied:
-  add dest dest 1
-  and dest dest next_mask
-  jump probe
-advance:
-  add i i 1
-  jump scan
-finish:
-  slots.release_empty cells else scan_start
-  move next cells
-  set mask next_mask
-done:
-  return ok
+surface frame {
+  let next:slots<HmBucket<K,V>>, cap:word, next_mask:word, i:word, dest:word, hash:word, bucket:ref<HmBucket<K,V>>, tag:ref<word>;
+  slots.capacity(cap, cells);
+  if next_cap != cap {
+    slots.init(next, next_cap) else refused;
+    next_mask = next_cap -% 1;
+  scan_start:
+    i = 0;
+  scan:
+    guard i < cap else finish;
+    slots.borrow(bucket, cells, i) else advance;
+    ref.field(tag, bucket, hash);
+    ref.word(hash, tag);
+    dest = hash & next_mask;
+  probe:
+    slots.move(cells, i, next, dest) -> advance, occupied;
+  occupied:
+    dest = dest +% 1;
+    dest = dest & next_mask;
+    goto probe;
+  advance:
+    i = i +% 1;
+    goto scan;
+  finish:
+    slots.release_empty(cells) else scan_start;
+    move(next, cells);
+    mask = next_mask;
+  }
+  return ok;
 refused:
-  return err
+  return err;
+}
 end
 
 proc map_reserve<K,V> in map:HashMap<K,V> additional:word ok = err =
-  locals cells:slots<HmBucket<K,V>> mask:word live:word need:word cap:word
-  unpack map cells mask
-  slots.len live cells
-  add need live additional
-  lt need live -> refused size
+surface frame {
+  let cells:slots<HmBucket<K,V>>, mask:word, live:word, need:word, cap:word;
+  unpack(map, cells, mask);
+  slots.len(live, cells);
+  need = live +% additional;
+  guard need < live -> refused, size;
 size:
-  add cap mask 1
-  call hm_buckets cap need else refused
-  call hm_rehash<K,V> cells mask cap else refused
-  pack map cells mask
-  return ok
+  cap = mask +% 1;
+  invoke hm_buckets(cap, need) else refused;
+  invoke hm_rehash<K,V>(cells, mask, cap) else refused;
+  pack(map, cells, mask);
+  return ok;
 refused:
-  pack map cells mask
-  return err
+  pack(map, cells, mask);
+  return err;
+}
 end
 
 proc map_shrink_to<K,V> in map:HashMap<K,V> minimum:word ok = err =
-  locals cells:slots<HmBucket<K,V>> mask:word live:word need:word cap:word limit:word
-  unpack map cells mask
-  add cap mask 1
-  set limit cap
-  call hm_live_capacity limit -> usable usable
+surface frame {
+  let cells:slots<HmBucket<K,V>>, mask:word, live:word, need:word, cap:word, limit:word;
+  unpack(map, cells, mask);
+  cap = mask +% 1;
+  limit = cap;
+  invoke hm_live_capacity(limit) -> usable, usable;
 usable:
-  le limit minimum -> done size
-size:
-  slots.len live cells
-  select.lt need live minimum minimum live
-  set cap 0
-  call hm_buckets cap need else refused
-  call hm_rehash<K,V> cells mask cap else refused
-done:
-  pack map cells mask
-  return ok
+  if !(limit <= minimum) {
+    slots.len(live, cells);
+    select.lt(need, live, minimum, minimum, live);
+    cap = 0;
+    invoke hm_buckets(cap, need) else refused;
+    invoke hm_rehash<K,V>(cells, mask, cap) else refused;
+  }
+  pack(map, cells, mask);
+  return ok;
 refused:
-  pack map cells mask
-  return err
+  pack(map, cells, mask);
+  return err;
+}
 end
 
 proc map_shrink_to_fit<K,V> in map:HashMap<K,V> ok = err =
-  call map_shrink_to<K,V> map 0 ?
-  return ok
+surface frame {
+  invoke map_shrink_to<K,V>(map, 0) ?;
+  return ok;
+}
 end
 
 proc map_contains<K,V> in map:HashMap<K,V> key:K found?:word ok map key found err map key
-  locals cells:slots<HmBucket<K,V>> mask:word hash:word pos:word
-  unpack map cells mask
-  call hm_probe<K,V> cells mask key hash pos -> yes no
+surface frame {
+  let cells:slots<HmBucket<K,V>>, mask:word, hash:word, pos:word;
+  unpack(map, cells, mask);
+  invoke hm_probe<K,V>(cells, mask, key, hash, pos) -> yes, no;
 yes:
-  set found 1
-  jump done
+  found = 1;
+  goto done;
 no:
-  set found 0
+  found = 0;
 done:
-  pack map cells mask
-  return ok
+  pack(map, cells, mask);
+  return ok;
+}
 end
 
 # The entry owns the map between probing and insertion, so pos stays vacant.
 # A grow relocates the table but retains the key hash and both incoming owners.
 private proc hm_insert_at<K,V> in cells:slots<HmBucket<K,V>> mask:word pos:word hash:word key:K value:V ok cells mask pos err =
-  locals n:word cap:word limit:word bucket:HmBucket<K,V>
-  slots.len n cells
-  add cap mask 1
-  set limit cap
-  call hm_live_capacity limit -> usable usable
+surface frame {
+  let n:word, cap:word, limit:word, bucket:HmBucket<K,V>;
+  slots.len(n, cells);
+  cap = mask +% 1;
+  limit = cap;
+  invoke hm_live_capacity(limit) -> usable, usable;
 usable:
-  lt n limit -> insert grow
-grow:
-  add n n 1
-  call hm_buckets cap n else refused
-  call hm_rehash<K,V> cells mask cap else refused
-  drop pos
-  call hm_gap<K,V> cells mask hash pos else refused
-insert:
-  pack bucket hash key value
-  slots.put cells pos bucket else retained
-  return ok
+  if !(n < limit) {
+    n = n +% 1;
+    invoke hm_buckets(cap, n) else refused;
+    invoke hm_rehash<K,V>(cells, mask, cap) else refused;
+    drop(pos);
+    invoke hm_gap<K,V>(cells, mask, hash, pos) else refused;
+  }
+  pack(bucket, hash, key, value);
+  slots.put(cells, pos, bucket) else retained;
+  return ok;
 retained:
-  unpack bucket hash key value
+  unpack(bucket, hash, key, value);
 refused:
-  return err
+  return err;
+}
 end
 
 # Replacement keeps the resident key. A duplicate insertion keeps the whole
 # resident pair. Only a refused growth returns the incoming pair to the caller.
 private proc hm_write<K,V> in map:HashMap<K,V> key:K value:V replace:word inserted?:word ok map replace inserted err =
-  locals cells:slots<HmBucket<K,V>> mask:word hash:word pos:word bucket:HmBucket<K,V> resident:K old:V tag:word
-  unpack map cells mask
-  call hm_probe<K,V> cells mask key hash pos -> existing absent
+surface frame {
+  let cells:slots<HmBucket<K,V>>, mask:word, hash:word, pos:word, bucket:HmBucket<K,V>, resident:K, old:V, tag:word;
+  unpack(map, cells, mask);
+  invoke hm_probe<K,V>(cells, mask, key, hash, pos) -> existing, absent;
 existing:
-  eq replace 0 -> duplicate update
-duplicate:
-  drop value
-  jump keep
-update:
-  slots.take cells pos bucket else broken
-  unpack bucket tag resident old
-  drop old
-  pack bucket tag resident value
-  slots.put cells pos bucket else broken_update
+  if replace == 0 {
+    drop(value);
+    goto keep;
+  }
+  slots.take(cells, pos, bucket) else broken;
+  unpack(bucket, tag, resident, old);
+  drop(old);
+  pack(bucket, tag, resident, value);
+  slots.put(cells, pos, bucket) else broken_update;
 keep:
-  drop key
-  set inserted 0
-  jump done
+  drop(key);
+  inserted = 0;
+  goto done;
 absent:
-  call hm_insert_at<K,V> cells mask pos hash key value else refused
-  set inserted 1
+  invoke hm_insert_at<K,V>(cells, mask, pos, hash, key, value) else refused;
+  inserted = 1;
 done:
-  pack map cells mask
-  return ok
+  pack(map, cells, mask);
+  return ok;
 refused:
-  pack map cells mask
-  return err
+  pack(map, cells, mask);
+  return err;
 broken:
-  fault
+  fault();
 broken_update:
-  fault
+  fault();
+}
 end
 
 proc map_put<K,V> in map:HashMap<K,V> key:K value:V ok map err =
-  locals mode:word inserted:word
-  set mode 1
-  call hm_write<K,V> map key value mode inserted else refused
-  return ok
+surface frame {
+  let mode:word, inserted:word;
+  mode = 1;
+  invoke hm_write<K,V>(map, key, value, mode, inserted) else refused;
+  return ok;
 refused:
-  return err
+  return err;
+}
 end
 
 proc map_insert<K,V> in map:HashMap<K,V> key:K value:V inserted?:word ok map inserted err =
-  locals mode:word
-  set mode 0
-  call hm_write<K,V> map key value mode inserted else refused
-  return ok
+surface frame {
+  let mode:word;
+  mode = 0;
+  invoke hm_write<K,V>(map, key, value, mode, inserted) else refused;
+  return ok;
 refused:
-  return err
+  return err;
+}
 end
 
 # After deletion, shift a resident into the hole only when it crossed the hole
 # while probing from home. Both distances wrap around the power-of-two table.
 private proc hm_close<K,V> in cells:slots<HmBucket<K,V>> mask:word hole:word ok = err =
-  locals pos:word hash:word home:word hd:word pd:word bucket:ref<HmBucket<K,V>> tag:ref<word>
-  set pos hole
+surface frame {
+  let pos:word, hash:word, home:word, hd:word, pd:word, bucket:ref<HmBucket<K,V>>, tag:ref<word>;
+  pos = hole;
 next:
-  add pos pos 1
-  and pos pos mask
-  slots.borrow bucket cells pos else done
-  ref.field tag bucket hash
-  ref.word hash tag
-  and home hash mask
-  sub hd hole home
-  and hd hd mask
-  sub pd pos home
-  and pd pd mask
-  lt hd pd else next
-  slots.move cells pos cells hole else next
-  set hole pos
-  jump next
+  pos = pos +% 1;
+  pos = pos & mask;
+  slots.borrow(bucket, cells, pos) else done;
+  ref.field(tag, bucket, hash);
+  ref.word(hash, tag);
+  home = hash & mask;
+  hd = hole -% home;
+  hd = hd & mask;
+  pd = pos -% home;
+  pd = pd & mask;
+  guard hd < pd else next;
+  slots.move(cells, pos, cells, hole) else next;
+  hole = pos;
+  goto next;
 done:
-  return ok
+  return ok;
+}
 end
 
 # Lookup has finished before the exclusive take. Both query forms therefore
 # remove the same resident bucket and close its probe chain exactly once.
 private proc hm_take_at<K,V> in map:HashMap<K,V> pos:word stored?:K value?:V ok = stored value err =
-  locals cells:slots<HmBucket<K,V>> mask:word bucket:HmBucket<K,V> tag:word
-  unpack map cells mask
-  slots.take cells pos bucket else missing
-  unpack bucket tag stored value
-  call hm_close<K,V> cells mask pos -> done done
+surface frame {
+  let cells:slots<HmBucket<K,V>>, mask:word, bucket:HmBucket<K,V>, tag:word;
+  unpack(map, cells, mask);
+  slots.take(cells, pos, bucket) else missing;
+  unpack(bucket, tag, stored, value);
+  invoke hm_close<K,V>(cells, mask, pos) -> done, done;
 done:
-  pack map cells mask
-  return ok
+  pack(map, cells, mask);
+  return ok;
 missing:
-  pack map cells mask
-  return err
+  pack(map, cells, mask);
+  return err;
+}
 end
 
 proc map_remove_entry<K,V> in map:HashMap<K,V> query:ref<K> stored?:K value?:V ok = stored value err =
-  locals view:ref<HashMap<K,V>> pos:word bucket:ref<HmBucket<K,V>>
-  ref.local view map
-  call hm_lookup<K,V> view query pos bucket ?
-  call hm_take_at<K,V> map pos stored value ?
-  return ok
+surface frame {
+  let view:ref<HashMap<K,V>>, pos:word, bucket:ref<HmBucket<K,V>>;
+  ref.local(view, map);
+  invoke hm_lookup<K,V>(view, query, pos, bucket) ?;
+  invoke hm_take_at<K,V>(map, pos, stored, value) ?;
+  return ok;
+}
 end
 
 proc map_remove_ref<K,V> in map:HashMap<K,V> query:ref<K> value?:V ok = value err =
-  locals stored:K
-  call map_remove_entry<K,V> map query stored value ?
-  drop stored
-  return ok
+surface frame {
+  let stored:K;
+  invoke map_remove_entry<K,V>(map, query, stored, value) ?;
+  drop(stored);
+  return ok;
+}
 end
 
 proc map_take_entry<K,V> in map:HashMap<K,V> key:K stored?:K out?:V ok = stored out err =
-  locals query:ref<K>
-  ref.local query key
-  call map_remove_entry<K,V> map query stored out ?
-  return ok
+surface frame {
+  let query:ref<K>;
+  ref.local(query, key);
+  invoke map_remove_entry<K,V>(map, query, stored, out) ?;
+  return ok;
+}
 end
 
 proc map_remove<K,V> in map:HashMap<K,V> key:K out?:V ok = out err =
-  locals query:ref<K>
-  ref.local query key
-  call map_remove_ref<K,V> map query out ?
-  return ok
+surface frame {
+  let query:ref<K>;
+  ref.local(query, key);
+  invoke map_remove_ref<K,V>(map, query, out) ?;
+  return ok;
+}
 end
 
 # The ticket keeps the map, its temporary hole, and the original key and hash.
 # The caller exclusively owns the value until close; abandoning the ticket
 # drops the resident key and the rest of the map.
 private proc hm_open<K,V> in map:HashMap<K,V> query:K entry?:MapEntry<K,V> value?:V hash?:word pos?:word ok query entry value err map query hash pos
-  locals cells:slots<HmBucket<K,V>> mask:word b:HmBucket<K,V> resident:K tag:word
-  unpack map cells mask
-  call hm_probe<K,V> cells mask query hash pos else missing
-  slots.take cells pos b else missing
-  unpack b tag resident value
-  drop hash
-  pack map cells mask
-  pack entry map pos tag resident
-  return ok
+surface frame {
+  let cells:slots<HmBucket<K,V>>, mask:word, b:HmBucket<K,V>, resident:K, tag:word;
+  unpack(map, cells, mask);
+  invoke hm_probe<K,V>(cells, mask, query, hash, pos) else missing;
+  slots.take(cells, pos, b) else missing;
+  unpack(b, tag, resident, value);
+  drop(hash);
+  pack(map, cells, mask);
+  pack(entry, map, pos, tag, resident);
+  return ok;
 missing:
-  pack map cells mask
-  return err
+  pack(map, cells, mask);
+  return err;
+}
 end
 
 proc map_open<K,V> in map:HashMap<K,V> query:K entry?:MapEntry<K,V> value?:V ok query entry value err map query
-  locals hash:word pos:word
-  call hm_open<K,V> map query entry value hash pos ?
-  return ok
+surface frame {
+  let hash:word, pos:word;
+  invoke hm_open<K,V>(map, query, entry, value, hash, pos) ?;
+  return ok;
+}
 end
 
 # A hit returns the original value and occupied ticket. A miss keeps the
@@ -432,178 +483,211 @@ end
 sealed variant HashMapLookup<K,V> = Occupied entry:MapEntry<K,V> value:V | Vacant entry:MapVacant<K,V>
 
 proc map_entry<K,V> in map:HashMap<K,V> candidate:K result?:HashMapLookup<K,V> ok result err map candidate
-  locals hash:word pos:word occupied:MapEntry<K,V> value:V vacant:MapVacant<K,V>
-  call hm_open<K,V> map candidate occupied value hash pos else missing
-  drop candidate
-  return result Occupied occupied value
+surface frame {
+  let hash:word, pos:word, occupied:MapEntry<K,V>, value:V, vacant:MapVacant<K,V>;
+  invoke hm_open<K,V>(map, candidate, occupied, value, hash, pos) else missing;
+  drop(candidate);
+  return(result, Occupied, occupied, value);
 missing:
-  pack vacant map pos hash candidate
-  return result Vacant vacant
+  pack(vacant, map, pos, hash, candidate);
+  return(result, Vacant, vacant);
+}
 end
 
 proc map_occupied_key<K,V> in entry:ref<MapEntry<K,V>> key?:ref<K>@entry ok = key err =
-  ref.field key entry key
-  return ok
+surface frame {
+  ref.field(key, entry, key);
+  return ok;
+}
 end
 
 proc map_vacant_key<K,V> in entry:ref<MapVacant<K,V>> key?:ref<K>@entry ok = key err =
-  ref.field key entry key
-  return ok
+surface frame {
+  ref.field(key, entry, key);
+  return ok;
+}
 end
 
 proc map_vacant_close<K,V> in entry:MapVacant<K,V> map?:HashMap<K,V> key?:K ok map key err entry
-  locals hash:word pos:word
-  unpack entry map pos hash key
-  return ok
+surface frame {
+  let hash:word, pos:word;
+  unpack(entry, map, pos, hash, key);
+  return ok;
+}
 end
 
 proc map_vacant_insert<K,V> in entry:MapVacant<K,V> value:V map?:HashMap<K,V> ok map err entry value
-  locals cells:slots<HmBucket<K,V>> mask:word hash:word pos:word key:K
-  unpack entry map pos hash key
-  unpack map cells mask
-  call hm_insert_at<K,V> cells mask pos hash key value else retain
-  pack map cells mask
-  return ok
+surface frame {
+  let cells:slots<HmBucket<K,V>>, mask:word, hash:word, pos:word, key:K;
+  unpack(entry, map, pos, hash, key);
+  unpack(map, cells, mask);
+  invoke hm_insert_at<K,V>(cells, mask, pos, hash, key, value) else retain;
+  pack(map, cells, mask);
+  return ok;
 retain:
-  pack map cells mask
-  pack entry map pos hash key
-  return err
+  pack(map, cells, mask);
+  pack(entry, map, pos, hash, key);
+  return err;
+}
 end
 
 # The occupied value is already with the caller. Remove the resident key and
 # close the hole in its probe chain before returning the map.
 proc map_occupied_remove<K,V> in entry:MapEntry<K,V> map?:HashMap<K,V> key?:K ok map key err entry
-  locals cells:slots<HmBucket<K,V>> mask:word hash:word pos:word
-  unpack entry map pos hash key
-  unpack map cells mask
-  call hm_close<K,V> cells mask pos -> done done
+surface frame {
+  let cells:slots<HmBucket<K,V>>, mask:word, hash:word, pos:word;
+  unpack(entry, map, pos, hash, key);
+  unpack(map, cells, mask);
+  invoke hm_close<K,V>(cells, mask, pos) -> done, done;
 done:
-  pack map cells mask
-  return ok
+  pack(map, cells, mask);
+  return ok;
+}
 end
 
 # The ticket identifies the vacant bucket, so close needs no hash or allocation.
 proc map_close<K,V> in entry:MapEntry<K,V> value:V map?:HashMap<K,V> ok map err entry value
-  locals cells:slots<HmBucket<K,V>> mask:word pos:word tag:word resident:K b:HmBucket<K,V>
-  unpack entry map pos tag resident
-  unpack map cells mask
-  pack b tag resident value
-  slots.put cells pos b else restore
-  pack map cells mask
-  return ok
+surface frame {
+  let cells:slots<HmBucket<K,V>>, mask:word, pos:word, tag:word, resident:K, b:HmBucket<K,V>;
+  unpack(entry, map, pos, tag, resident);
+  unpack(map, cells, mask);
+  pack(b, tag, resident, value);
+  slots.put(cells, pos, b) else restore;
+  pack(map, cells, mask);
+  return ok;
 restore:
-  unpack b tag resident value
-  pack map cells mask
-  pack entry map pos tag resident
-  return err
+  unpack(b, tag, resident, value);
+  pack(map, cells, mask);
+  pack(entry, map, pos, tag, resident);
+  return err;
+}
 end
 
 private proc hm_parts<K,V> in map:ref<HashMap<K,V>> cells?:ref<slots<HmBucket<K,V>>>@map mask?:word ok = cells mask err =
-  locals field:ref<word>
-  ref.field cells map cells
-  ref.field field map mask
-  ref.word mask field
-  return ok
+surface frame {
+  let field:ref<word>;
+  ref.field(cells, map, cells);
+  ref.field(field, map, mask);
+  ref.word(mask, field);
+  return ok;
+}
 end
 
 private proc hm_lookup<K,V> in map:ref<HashMap<K,V>> query:ref<K> pos?:word bucket?:ref<HmBucket<K,V>>@map ok = pos bucket err =
-  locals cells:ref<slots<HmBucket<K,V>>> mask:word hash:word
-  call hm_parts<K,V> map cells mask ?
-  ref.hash hash query
-  call hm_find<K,V> cells mask query hash pos bucket else absent
-  return ok
+surface frame {
+  let cells:ref<slots<HmBucket<K,V>>>, mask:word, hash:word;
+  invoke hm_parts<K,V>(map, cells, mask) ?;
+  ref.hash(hash, query);
+  invoke hm_find<K,V>(cells, mask, query, hash, pos, bucket) else absent;
+  return ok;
 absent:
-  drop pos
-  return err
+  drop(pos);
+  return err;
+}
 end
 
 private proc hm_lookup_bytes<V> in map:ref<HashMap<PackedBytes,V>> query:bytes pos?:word bucket?:ref<HmBucket<PackedBytes,V>>@map ok = pos bucket err =
-  locals cells:ref<slots<HmBucket<PackedBytes,V>>> key:ref<PackedBytes> mask:word hash:word i:word equal:word
-  call packed_bytes_hash query hash ?
-  call hm_parts<PackedBytes,V> map cells mask ?
-  and i hash mask
+surface frame {
+  let cells:ref<slots<HmBucket<PackedBytes,V>>>, key:ref<PackedBytes>, mask:word, hash:word, i:word, equal:word;
+  invoke packed_bytes_hash(query, hash) ?;
+  invoke hm_parts<PackedBytes,V>(map, cells, mask) ?;
+  i = hash & mask;
 probe:
-  call hm_candidate<PackedBytes,V> cells mask hash i bucket ?
-  ref.field key bucket key
-  call packed_eq_bytes key query equal else invalid
-  eq equal 1 -> found next
-next:
-  drop equal
-  drop bucket
-  add i i 1
-  and i i mask
-  jump probe
-found:
-  set pos i
-  return ok
+  invoke hm_candidate<PackedBytes,V>(cells, mask, hash, i, bucket) ?;
+  ref.field(key, bucket, key);
+  invoke packed_eq_bytes(key, query, equal) else invalid;
+  if equal != 1 {
+    drop(equal);
+    drop(bucket);
+    i = i +% 1;
+    i = i & mask;
+    goto probe;
+  }
+  pos = i;
+  return ok;
 invalid:
-  drop bucket
-  return err
+  drop(bucket);
+  return err;
+}
 end
 
 # Returned references borrow the collection. An independent query may end here.
 proc map_get_key_value<K,V> in map:ref<HashMap<K,V>> query:ref<K> key?:ref<K>@map value?:ref<V>@map ok = key value err =
-  locals pos:word bucket:ref<HmBucket<K,V>>
-  call hm_lookup<K,V> map query pos bucket ?
-  ref.field key bucket key
-  ref.field value bucket value
-  return ok
+surface frame {
+  let pos:word, bucket:ref<HmBucket<K,V>>;
+  invoke hm_lookup<K,V>(map, query, pos, bucket) ?;
+  ref.field(key, bucket, key);
+  ref.field(value, bucket, value);
+  return ok;
+}
 end
 
 proc map_get<K,V> in map:ref<HashMap<K,V>> query:ref<K> value?:ref<V>@map ok = value err =
-  locals key:ref<K>
-  call map_get_key_value<K,V> map query key value ?
-  return ok
+surface frame {
+  let key:ref<K>;
+  invoke map_get_key_value<K,V>(map, query, key, value) ?;
+  return ok;
+}
 end
 
 proc map_get_key_value_bytes<V> in map:ref<HashMap<PackedBytes,V>> query:bytes key?:ref<PackedBytes>@map value?:ref<V>@map ok = key value err =
-  locals pos:word bucket:ref<HmBucket<PackedBytes,V>>
-  call hm_lookup_bytes<V> map query pos bucket ?
-  ref.field key bucket key
-  ref.field value bucket value
-  return ok
+surface frame {
+  let pos:word, bucket:ref<HmBucket<PackedBytes,V>>;
+  invoke hm_lookup_bytes<V>(map, query, pos, bucket) ?;
+  ref.field(key, bucket, key);
+  ref.field(value, bucket, value);
+  return ok;
+}
 end
 
 proc map_get_bytes<V> in map:ref<HashMap<PackedBytes,V>> query:bytes value?:ref<V>@map ok = value err =
-  locals key:ref<PackedBytes>
-  call map_get_key_value_bytes<V> map query key value ?
-  return ok
+surface frame {
+  let key:ref<PackedBytes>;
+  invoke map_get_key_value_bytes<V>(map, query, key, value) ?;
+  return ok;
+}
 end
 
 proc map_remove_entry_bytes<V> in map:HashMap<PackedBytes,V> query:bytes stored?:PackedBytes value?:V ok = stored value err =
-  locals view:ref<HashMap<PackedBytes,V>> pos:word bucket:ref<HmBucket<PackedBytes,V>>
-  ref.local view map
-  call hm_lookup_bytes<V> view query pos bucket ?
-  call hm_take_at<PackedBytes,V> map pos stored value ?
-  return ok
+surface frame {
+  let view:ref<HashMap<PackedBytes,V>>, pos:word, bucket:ref<HmBucket<PackedBytes,V>>;
+  ref.local(view, map);
+  invoke hm_lookup_bytes<V>(view, query, pos, bucket) ?;
+  invoke hm_take_at<PackedBytes,V>(map, pos, stored, value) ?;
+  return ok;
+}
 end
 
 proc map_remove_bytes<V> in map:HashMap<PackedBytes,V> query:bytes value?:V ok = value err =
-  locals stored:PackedBytes
-  call map_remove_entry_bytes<V> map query stored value ?
-  drop stored
-  return ok
+surface frame {
+  let stored:PackedBytes;
+  invoke map_remove_entry_bytes<V>(map, query, stored, value) ?;
+  drop(stored);
+  return ok;
+}
 end
 
 # A read scan can return several simultaneous views into the same map.
 # Start at bucket zero and retain the updated position between calls.
 proc map_scan_next<K,V> in map:ref<HashMap<K,V>> next:word key?:ref<K>@map value?:ref<V>@map ok = key value err =
-  locals cells:ref<slots<HmBucket<K,V>>> limit:word pos:word bucket:ref<HmBucket<K,V>>
-  ref.field cells map cells
-  slots.capacity limit cells
+surface frame {
+  let cells:ref<slots<HmBucket<K,V>>>, limit:word, pos:word, bucket:ref<HmBucket<K,V>>;
+  ref.field(cells, map, cells);
+  slots.capacity(limit, cells);
 scan:
-  lt next limit else exhausted
-  slots.find pos cells next limit
-  lt pos limit else finish
-  add next pos 1
-  slots.borrow bucket cells pos else scan
-  ref.field key bucket key
-  ref.field value bucket value
-  return ok
+  guard next < limit else exhausted;
+  slots.find(pos, cells, next, limit);
+  guard pos < limit else finish;
+  next = pos +% 1;
+  slots.borrow(bucket, cells, pos) else scan;
+  ref.field(key, bucket, key);
+  ref.field(value, bucket, value);
+  return ok;
 finish:
-  set next limit
+  next = limit;
 exhausted:
-  return err
+  return err;
+}
 end
 
 # Retain the physical scan position and the exact number of live items.
@@ -615,99 +699,119 @@ private record HashMapProjection<K,V,M> anchored HashMap<K,V> next_group:word re
 type HashMapIter<K,V> = HashMapProjection<K,V,MapKeyValues>
 
 private proc hm_iter<K,V,M> in map:ref<HashMap<K,V>> iter?:HashMapProjection<K,V,M>@map ok = iter err =
-  locals cells:ref<slots<HmBucket<K,V>>> next_group:word ready:word left:word
-  ref.field cells map cells
-  slots.len left cells
-  set next_group 0
-  set ready 0
-  pack iter next_group ready left
-  return ok
+surface frame {
+  let cells:ref<slots<HmBucket<K,V>>>, next_group:word, ready:word, left:word;
+  ref.field(cells, map, cells);
+  slots.len(left, cells);
+  next_group = 0;
+  ready = 0;
+  pack(iter, next_group, ready, left);
+  return ok;
+}
 end
 
 proc map_projection_len<K,V,M> in map:ref<HashMap<K,V>> iter:HashMapProjection<K,V,M>@map n?:word ok = n err =
-  set n iter.left
-  return ok
+surface frame {
+  set(n, iter.left);
+  return ok;
+}
 end
 
 proc map_iter<K,V> in map:ref<HashMap<K,V>> iter?:HashMapIter<K,V>@map ok = iter err =
-  call hm_iter<K,V,MapKeyValues> map iter ?
-  return ok
+surface frame {
+  invoke hm_iter<K,V,MapKeyValues>(map, iter) ?;
+  return ok;
+}
 end
 
 proc map_keys<K,V> in map:ref<HashMap<K,V>> iter?:HashMapProjection<K,V,MapOnlyKeys>@map ok = iter err =
-  call hm_iter<K,V,MapOnlyKeys> map iter ?
-  return ok
+surface frame {
+  invoke hm_iter<K,V,MapOnlyKeys>(map, iter) ?;
+  return ok;
+}
 end
 
 proc map_values<K,V> in map:ref<HashMap<K,V>> iter?:HashMapProjection<K,V,MapOnlyValues>@map ok = iter err =
-  call hm_iter<K,V,MapOnlyValues> map iter ?
-  return ok
+surface frame {
+  invoke hm_iter<K,V,MapOnlyValues>(map, iter) ?;
+  return ok;
+}
 end
 
 private proc hm_iter_bucket<K,V,M> in map:ref<HashMap<K,V>> iter:HashMapProjection<K,V,M>@map bucket?:ref<HmBucket<K,V>>@map ok = bucket err =
-  locals next_group:word ready:word left:word cap:word index:word lane:word lower:word cells:ref<slots<HmBucket<K,V>>>
-  unpack iter next_group ready left
-  eq left 0 -> empty open
-open:
-  ref.field cells map cells
-scan:
-  eq ready 0 -> refill select
-refill:
-  slots.capacity cap cells
-  lt next_group cap else exhausted
-  slots.mask ready cells next_group
-  add next_group next_group 64
-  jump scan
-select:
-  ctz lane ready
-  sub lower ready 1
-  and ready ready lower
-  sub index next_group 64
-  add index index lane
-  slots.borrow bucket cells index else scan
-  sub left left 1
-  pack iter next_group ready left
-  return ok
-exhausted:
-empty:
-  pack iter next_group ready left
-  return err
+surface frame {
+  let next_group:word, ready:word, left:word, cap:word, index:word, lane:word, lower:word, cells:ref<slots<HmBucket<K,V>>>;
+  unpack(iter, next_group, ready, left);
+  if left != 0 {
+    ref.field(cells, map, cells);
+  scan:
+    if ready == 0 {
+      slots.capacity(cap, cells);
+      guard next_group < cap else exhausted;
+      slots.mask(ready, cells, next_group);
+      next_group = next_group +% 64;
+      goto scan;
+    }
+    ctz(lane, ready);
+    lower = ready -% 1;
+    ready = ready & lower;
+    index = next_group -% 64;
+    index = index +% lane;
+    slots.borrow(bucket, cells, index) else scan;
+    left = left -% 1;
+    pack(iter, next_group, ready, left);
+    return ok;
+  exhausted:
+  }
+  pack(iter, next_group, ready, left);
+  return err;
+}
 end
 
 proc map_iter_len<K,V> in map:ref<HashMap<K,V>> iter:HashMapIter<K,V>@map n?:word ok = n err =
-  call map_projection_len<K,V,MapKeyValues> map iter n ?
-  return ok
+surface frame {
+  invoke map_projection_len<K,V,MapKeyValues>(map, iter, n) ?;
+  return ok;
+}
 end
 
 proc map_projection_clone<K,V,M> in map:ref<HashMap<K,V>> iter:HashMapProjection<K,V,M>@map copy?:HashMapProjection<K,V,M>@map ok = copy err =
-  locals group:word ready:word left:word
-  set group iter.next_group
-  set ready iter.ready
-  set left iter.left
-  pack copy group ready left
-  return ok
+surface frame {
+  let group:word, ready:word, left:word;
+  set(group, iter.next_group);
+  set(ready, iter.ready);
+  set(left, iter.left);
+  pack(copy, group, ready, left);
+  return ok;
+}
 end
 
 proc map_iter_next<K,V> in map:ref<HashMap<K,V>> iter:HashMapIter<K,V>@map key?:ref<K>@map value?:ref<V>@map ok = key value err =
-  locals bucket:ref<HmBucket<K,V>>
-  call hm_iter_bucket<K,V,MapKeyValues> map iter bucket ?
-  ref.field key bucket key
-  ref.field value bucket value
-  return ok
+surface frame {
+  let bucket:ref<HmBucket<K,V>>;
+  invoke hm_iter_bucket<K,V,MapKeyValues>(map, iter, bucket) ?;
+  ref.field(key, bucket, key);
+  ref.field(value, bucket, value);
+  return ok;
+}
 end
 
 proc map_keys_next<K,V> in map:ref<HashMap<K,V>> iter:HashMapProjection<K,V,MapOnlyKeys>@map key?:ref<K>@map ok = key err =
-  locals bucket:ref<HmBucket<K,V>>
-  call hm_iter_bucket<K,V,MapOnlyKeys> map iter bucket ?
-  ref.field key bucket key
-  return ok
+surface frame {
+  let bucket:ref<HmBucket<K,V>>;
+  invoke hm_iter_bucket<K,V,MapOnlyKeys>(map, iter, bucket) ?;
+  ref.field(key, bucket, key);
+  return ok;
+}
 end
 
 proc map_values_next<K,V> in map:ref<HashMap<K,V>> iter:HashMapProjection<K,V,MapOnlyValues>@map value?:ref<V>@map ok = value err =
-  locals bucket:ref<HmBucket<K,V>>
-  call hm_iter_bucket<K,V,MapOnlyValues> map iter bucket ?
-  ref.field value bucket value
-  return ok
+surface frame {
+  let bucket:ref<HmBucket<K,V>>;
+  invoke hm_iter_bucket<K,V,MapOnlyValues>(map, iter, bucket) ?;
+  ref.field(value, bucket, value);
+  return ok;
+}
 end
 
 # Consuming iteration removes buckets without backshifting. The caller owns
@@ -715,96 +819,118 @@ end
 private record HashMapIntoIter<K,V> cells:slots<HmBucket<K,V>> next:word
 
 proc map_into_iter<K,V> in map:HashMap<K,V> iter?:HashMapIntoIter<K,V> ok iter err map
-  locals cells:slots<HmBucket<K,V>> mask:word next:word
-  unpack map cells mask
-  set next 0
-  pack iter cells next
-  return ok
+surface frame {
+  let cells:slots<HmBucket<K,V>>, mask:word, next:word;
+  unpack(map, cells, mask);
+  next = 0;
+  pack(iter, cells, next);
+  return ok;
+}
 end
 
 proc map_into_next<K,V> in iter:HashMapIntoIter<K,V> key?:K value?:V ok iter key value err iter
-  locals cells:slots<HmBucket<K,V>> next:word count:word pos:word bucket:HmBucket<K,V> hash:word
-  unpack iter cells next
-  slots.len count cells
-  eq count 0 -> exhausted scan
+surface frame {
+  let cells:slots<HmBucket<K,V>>, next:word, count:word, pos:word, bucket:HmBucket<K,V>, hash:word;
+  unpack(iter, cells, next);
+  slots.len(count, cells);
+  guard count == 0 -> exhausted, scan;
 scan:
-  set pos next
-  add next next 1
-  slots.take cells pos bucket else scan
-  unpack bucket hash key value
-  pack iter cells next
-  return ok
+  pos = next;
+  next = next +% 1;
+  slots.take(cells, pos, bucket) else scan;
+  unpack(bucket, hash, key, value);
+  pack(iter, cells, next);
+  return ok;
 exhausted:
-  pack iter cells next
-  return err
+  pack(iter, cells, next);
+  return err;
+}
 end
 
 proc map_into_len<K,V> in iter:HashMapIntoIter<K,V> count?:word ok iter count err iter
-  locals cells:slots<HmBucket<K,V>> next:word
-  unpack iter cells next
-  slots.len count cells
-  pack iter cells next
-  return ok
+surface frame {
+  let cells:slots<HmBucket<K,V>>, next:word;
+  unpack(iter, cells, next);
+  slots.len(count, cells);
+  pack(iter, cells, next);
+  return ok;
+}
 end
 
 proc map_into_release_empty<K,V> in iter:HashMapIntoIter<K,V> ok - err iter
-  locals cells:slots<HmBucket<K,V>> next:word
-  unpack iter cells next
-  slots.release_empty cells else occupied
-  return ok
+surface frame {
+  let cells:slots<HmBucket<K,V>>, next:word;
+  unpack(iter, cells, next);
+  slots.release_empty(cells) else occupied;
+  return ok;
 occupied:
-  pack iter cells next
-  return err
+  pack(iter, cells, next);
+  return err;
+}
 end
 
 # The projection owns the pair iterator, including every unread resident.
 private record HashMapIntoProjection<K,V,M> inner:HashMapIntoIter<K,V>
 
 proc map_into_keys<K,V> in table:HashMap<K,V> iter?:HashMapIntoProjection<K,V,MapOnlyKeys> ok iter err table
-  call map_into_iter<K,V> table iter.inner ?
-  return ok
+surface frame {
+  invoke map_into_iter<K,V>(table, iter.inner) ?;
+  return ok;
+}
 end
 
 proc map_into_keys_next<K,V> in iter:HashMapIntoProjection<K,V,MapOnlyKeys> item?:K ok = item err =
-  locals other:V
-  call map_into_next<K,V> iter.inner item other ?
-  drop other
-  return ok
+surface frame {
+  let other:V;
+  invoke map_into_next<K,V>(iter.inner, item, other) ?;
+  drop(other);
+  return ok;
+}
 end
 
 proc map_into_values<K,V> in table:HashMap<K,V> iter?:HashMapIntoProjection<K,V,MapOnlyValues> ok iter err table
-  call map_into_iter<K,V> table iter.inner ?
-  return ok
+surface frame {
+  invoke map_into_iter<K,V>(table, iter.inner) ?;
+  return ok;
+}
 end
 
 proc map_into_values_next<K,V> in iter:HashMapIntoProjection<K,V,MapOnlyValues> item?:V ok = item err =
-  locals other:K
-  call map_into_next<K,V> iter.inner other item ?
-  drop other
-  return ok
+surface frame {
+  let other:K;
+  invoke map_into_next<K,V>(iter.inner, other, item) ?;
+  drop(other);
+  return ok;
+}
 end
 
 proc map_into_projection_len<K,V,M> in iter:ref<HashMapIntoProjection<K,V,M>> n?:word ok = n err =
-  locals pairs:ref<HashMapIntoIter<K,V>> cells:ref<slots<HmBucket<K,V>>>
-  ref.field pairs iter inner
-  ref.field cells pairs cells
-  slots.len n cells
-  return ok
+surface frame {
+  let pairs:ref<HashMapIntoIter<K,V>>, cells:ref<slots<HmBucket<K,V>>>;
+  ref.field(pairs, iter, inner);
+  ref.field(cells, pairs, cells);
+  slots.len(n, cells);
+  return ok;
+}
 end
 
 proc map_into_projection_pairs<K,V,M> in iter:HashMapIntoProjection<K,V,M> pairs?:HashMapIntoIter<K,V> ok pairs err iter
-  unpack iter pairs
-  return ok
+surface frame {
+  unpack(iter, pairs);
+  return ok;
+}
 end
 
 proc map_into_projection_release_empty<K,V,M> in iter:HashMapIntoProjection<K,V,M> ok - err iter
-  locals pairs:HashMapIntoIter<K,V>
-  unpack iter pairs
-  call map_into_release_empty<K,V> pairs else occupied
-  return ok
+surface frame {
+  let pairs:HashMapIntoIter<K,V>;
+  unpack(iter, pairs);
+  invoke map_into_release_empty<K,V>(pairs) else occupied;
+  return ok;
 occupied:
-  pack iter pairs
-  return err
+  pack(iter, pairs);
+  return err;
+}
 end
 
 # A drain owns the map until every key and value has been yielded or disposed.
@@ -812,59 +938,69 @@ end
 resource HashMapDrain<K,V> entries:HashMapIntoIter<K,V>
 
 proc map_drain<K,V> in map:HashMap<K,V> drain?:HashMapDrain<K,V> ok drain err map
-  locals entries:HashMapIntoIter<K,V>
-  call map_into_iter<K,V> map entries else refused
-  pack drain entries
-  return ok
+surface frame {
+  let entries:HashMapIntoIter<K,V>;
+  invoke map_into_iter<K,V>(map, entries) else refused;
+  pack(drain, entries);
+  return ok;
 refused:
-  return err
+  return err;
+}
 end
 
 proc map_drain_len<K,V> in drain:ref<HashMapDrain<K,V>> count?:word ok = count err =
-  locals entries:ref<HashMapIntoIter<K,V>> cells:ref<slots<HmBucket<K,V>>>
-  ref.field entries drain entries
-  ref.field cells entries cells
-  slots.len count cells
-  return ok
+surface frame {
+  let entries:ref<HashMapIntoIter<K,V>>, cells:ref<slots<HmBucket<K,V>>>;
+  ref.field(entries, drain, entries);
+  ref.field(cells, entries, cells);
+  slots.len(count, cells);
+  return ok;
+}
 end
 
 proc map_drain_next<K,V> in drain:HashMapDrain<K,V> key?:K value?:V ok = key value err =
-  locals entries:HashMapIntoIter<K,V>
-  unpack drain entries
-  call map_into_next<K,V> entries key value else empty
-  pack drain entries
-  return ok
+surface frame {
+  let entries:HashMapIntoIter<K,V>;
+  unpack(drain, entries);
+  invoke map_into_next<K,V>(entries, key, value) else empty;
+  pack(drain, entries);
+  return ok;
 empty:
-  pack drain entries
-  return err
+  pack(drain, entries);
+  return err;
+}
 end
 
 proc map_drain_finish_empty<K,V> in drain:HashMapDrain<K,V> map?:HashMap<K,V> ok map err drain
-  locals entries:HashMapIntoIter<K,V> cells:slots<HmBucket<K,V>> next:word count:word mask:word
-  unpack drain entries
-  unpack entries cells next
-  slots.len count cells
-  eq count 0 else pending
-  slots.capacity mask cells
-  sub mask mask 1
-  pack map cells mask
-  return ok
+surface frame {
+  let entries:HashMapIntoIter<K,V>, cells:slots<HmBucket<K,V>>, next:word, count:word, mask:word;
+  unpack(drain, entries);
+  unpack(entries, cells, next);
+  slots.len(count, cells);
+  guard count == 0 else pending;
+  slots.capacity(mask, cells);
+  mask = mask -% 1;
+  pack(map, cells, mask);
+  return ok;
 pending:
-  pack entries cells next
-  pack drain entries
-  return err
+  pack(entries, cells, next);
+  pack(drain, entries);
+  return err;
+}
 end
 
 proc map_drain_close<K,V> in drain:HashMapDrain<K,V> map?:HashMap<K,V> ok map err drain
-  locals key:K value:V
+surface frame {
+  let key:K, value:V;
 next:
-  call map_drain_next<K,V> drain key value else empty
-  drop key
-  drop value
-  jump next
+  invoke map_drain_next<K,V>(drain, key, value) else empty;
+  drop(key);
+  drop(value);
+  goto next;
 empty:
-  call map_drain_finish_empty<K,V> drain map ?
-  return ok
+  invoke map_drain_finish_empty<K,V>(drain, map) ?;
+  return ok;
+}
 end
 
 # A filter owns the table until close. A visit owns its hole and resident key
@@ -873,85 +1009,95 @@ resource HashMapFilter<K,V> cells:slots<HmBucket<K,V>> mask:word pos:word left:w
 resource HashMapFilterVisit<K,V> scan:HashMapFilter<K,V> hash:word key:K
 
 proc map_filter<K,V> in map:HashMap<K,V> scan?:HashMapFilter<K,V> ok scan err map
-  locals cells:slots<HmBucket<K,V>> mask:word pos:word left:word
-  unpack map cells mask
-  slots.len left cells
-  add pos mask 1
-  pack scan cells mask pos left
-  return ok
+surface frame {
+  let cells:slots<HmBucket<K,V>>, mask:word, pos:word, left:word;
+  unpack(map, cells, mask);
+  slots.len(left, cells);
+  pos = mask +% 1;
+  pack(scan, cells, mask, pos, left);
+  return ok;
+}
 end
 
 # Start just after an original vacancy so backshifting a wrapped cluster
 # can only bring an unvisited resident to the current hole.
 proc map_filter_next<K,V> in scan:HashMapFilter<K,V> visit?:HashMapFilterVisit<K,V> value?:V ok visit value err scan
-  locals cells:slots<HmBucket<K,V>> mask:word pos:word left:word bucket:HmBucket<K,V> hash:word key:K
-  unpack scan cells mask pos left
-  eq left 0 -> exhausted start
-start:
-  le pos mask -> probe origin
-origin:
-  set pos mask
-boundary:
-  slots.has cells pos -> previous advance
-previous:
-  sub pos pos 1
-  and pos pos mask
-  jump boundary
-advance:
-  add pos pos 1
-  and pos pos mask
-probe:
-  slots.take cells pos bucket else advance
-  unpack bucket hash key value
-  sub left left 1
-  pack scan cells mask pos left
-  pack visit scan hash key
-  return ok
-exhausted:
-  pack scan cells mask pos left
-  return err
+surface frame {
+  let cells:slots<HmBucket<K,V>>, mask:word, pos:word, left:word, bucket:HmBucket<K,V>, hash:word, key:K;
+  unpack(scan, cells, mask, pos, left);
+  if left != 0 {
+    if !(pos <= mask) {
+      pos = mask;
+    boundary:
+      slots.has(cells, pos) -> previous, advance;
+    previous:
+      pos = pos -% 1;
+      pos = pos & mask;
+      goto boundary;
+    advance:
+      pos = pos +% 1;
+      pos = pos & mask;
+    }
+    slots.take(cells, pos, bucket) else advance;
+    unpack(bucket, hash, key, value);
+    left = left -% 1;
+    pack(scan, cells, mask, pos, left);
+    pack(visit, scan, hash, key);
+    return ok;
+  }
+  pack(scan, cells, mask, pos, left);
+  return err;
+}
 end
 
 proc map_filter_key<K,V> in visit:ref<HashMapFilterVisit<K,V>> key?:ref<K>@visit ok = key err =
-  ref.field key visit key
-  return ok
+surface frame {
+  ref.field(key, visit, key);
+  return ok;
+}
 end
 
 proc map_filter_keep<K,V> in visit:HashMapFilterVisit<K,V> value:V scan?:HashMapFilter<K,V> ok scan err visit value
-  locals cells:slots<HmBucket<K,V>> mask:word pos:word left:word bucket:HmBucket<K,V> hash:word key:K
-  unpack visit scan hash key
-  unpack scan cells mask pos left
-  pack bucket hash key value
-  slots.put cells pos bucket else restore
-  add pos pos 1
-  and pos pos mask
-  pack scan cells mask pos left
-  return ok
+surface frame {
+  let cells:slots<HmBucket<K,V>>, mask:word, pos:word, left:word, bucket:HmBucket<K,V>, hash:word, key:K;
+  unpack(visit, scan, hash, key);
+  unpack(scan, cells, mask, pos, left);
+  pack(bucket, hash, key, value);
+  slots.put(cells, pos, bucket) else restore;
+  pos = pos +% 1;
+  pos = pos & mask;
+  pack(scan, cells, mask, pos, left);
+  return ok;
 restore:
-  unpack bucket hash key value
-  pack scan cells mask pos left
-  pack visit scan hash key
-  return err
+  unpack(bucket, hash, key, value);
+  pack(scan, cells, mask, pos, left);
+  pack(visit, scan, hash, key);
+  return err;
+}
 end
 
 # The value stays with the caller. Return the matching original key and
 # inspect this same position again if deletion moved another resident here.
 proc map_filter_take<K,V> in visit:HashMapFilterVisit<K,V> scan?:HashMapFilter<K,V> key?:K ok scan key err visit
-  locals cells:slots<HmBucket<K,V>> mask:word pos:word left:word hash:word hole:word
-  unpack visit scan hash key
-  unpack scan cells mask pos left
-  set hole pos
-  call hm_close<K,V> cells mask hole -> done done
+surface frame {
+  let cells:slots<HmBucket<K,V>>, mask:word, pos:word, left:word, hash:word, hole:word;
+  unpack(visit, scan, hash, key);
+  unpack(scan, cells, mask, pos, left);
+  hole = pos;
+  invoke hm_close<K,V>(cells, mask, hole) -> done, done;
 done:
-  pack scan cells mask pos left
-  return ok
+  pack(scan, cells, mask, pos, left);
+  return ok;
+}
 end
 
 proc map_filter_close<K,V> in scan:HashMapFilter<K,V> map?:HashMap<K,V> ok map err scan
-  locals cells:slots<HmBucket<K,V>> mask:word pos:word left:word
-  unpack scan cells mask pos left
-  pack map cells mask
-  return ok
+surface frame {
+  let cells:slots<HmBucket<K,V>>, mask:word, pos:word, left:word;
+  unpack(scan, cells, mask, pos, left);
+  pack(map, cells, mask);
+  return ok;
+}
 end
 
 # Both modes visit each resident once. Only the key/value mode lends its key.
@@ -959,84 +1105,100 @@ resource HashMapIterMut<K,V,M> state:HashMapFilter<K,V>
 resource HashMapMutEntry<K,V,M> state:HashMapFilterVisit<K,V>
 
 private proc hm_iter_mut<K,V,M> in map:HashMap<K,V> iter?:HashMapIterMut<K,V,M> ok iter err map
-  locals cells:slots<HmBucket<K,V>> mask:word pos:word left:word scan:HashMapFilter<K,V>
-  unpack map cells mask
-  slots.len left cells
+surface frame {
+  let cells:slots<HmBucket<K,V>>, mask:word, pos:word, left:word, scan:HashMapFilter<K,V>;
+  unpack(map, cells, mask);
+  slots.len(left, cells);
   # Every visit restores its own bucket. The scan can start at zero without
   # looking for the vacancy needed by a filter that may backshift residents.
-  set pos 0
-  pack scan cells mask pos left
-  pack iter scan
-  return ok
+  pos = 0;
+  pack(scan, cells, mask, pos, left);
+  pack(iter, scan);
+  return ok;
+}
 end
 
 proc map_iter_mut<K,V> in map:HashMap<K,V> iter?:HashMapIterMut<K,V,MapKeyValues> ok iter err map
-  call hm_iter_mut<K,V,MapKeyValues> map iter ?
-  return ok
+surface frame {
+  invoke hm_iter_mut<K,V,MapKeyValues>(map, iter) ?;
+  return ok;
+}
 end
 
 proc map_values_mut<K,V> in map:HashMap<K,V> iter?:HashMapIterMut<K,V,MapOnlyValues> ok iter err map
-  call hm_iter_mut<K,V,MapOnlyValues> map iter ?
-  return ok
+surface frame {
+  invoke hm_iter_mut<K,V,MapOnlyValues>(map, iter) ?;
+  return ok;
+}
 end
 
 proc map_iter_mut_len<K,V,M> in iter:ref<HashMapIterMut<K,V,M>> size?:word ok = size err =
-  locals scan:ref<HashMapFilter<K,V>> left:ref<word>
-  ref.field scan iter state
-  ref.field left scan left
-  ref.word size left
-  return ok
+surface frame {
+  let scan:ref<HashMapFilter<K,V>>, left:ref<word>;
+  ref.field(scan, iter, state);
+  ref.field(left, scan, left);
+  ref.word(size, left);
+  return ok;
+}
 end
 
 proc map_iter_mut_next<K,V,M> in iter:HashMapIterMut<K,V,M> entry?:HashMapMutEntry<K,V,M> value?:V ok entry value err iter
-  locals scan:HashMapFilter<K,V> visit:HashMapFilterVisit<K,V> cells:slots<HmBucket<K,V>> mask:word pos:word left:word limit:word hit:word bucket:HmBucket<K,V> hash:word key:K
-  unpack iter scan
-  unpack scan cells mask pos left
-  eq left 0 -> empty next
+surface frame {
+  let scan:HashMapFilter<K,V>, visit:HashMapFilterVisit<K,V>, cells:slots<HmBucket<K,V>>, mask:word, pos:word, left:word, limit:word, hit:word, bucket:HmBucket<K,V>, hash:word, key:K;
+  unpack(iter, scan);
+  unpack(scan, cells, mask, pos, left);
+  guard left == 0 -> empty, next;
 next:
-  add limit mask 1
-  slots.find hit cells pos limit
-  slots.take cells hit bucket else empty
-  unpack bucket hash key value
-  sub left left 1
-  pack scan cells mask hit left
-  pack visit scan hash key
-  pack entry visit
-  return ok
+  limit = mask +% 1;
+  slots.find(hit, cells, pos, limit);
+  slots.take(cells, hit, bucket) else empty;
+  unpack(bucket, hash, key, value);
+  left = left -% 1;
+  pack(scan, cells, mask, hit, left);
+  pack(visit, scan, hash, key);
+  pack(entry, visit);
+  return ok;
 empty:
-  pack scan cells mask pos left
-  pack iter scan
-  return err
+  pack(scan, cells, mask, pos, left);
+  pack(iter, scan);
+  return err;
+}
 end
 
 proc map_iter_mut_key<K,V> in entry:ref<HashMapMutEntry<K,V,MapKeyValues>> key?:ref<K>@entry ok = key err =
-  locals visit:ref<HashMapFilterVisit<K,V>>
-  ref.field visit entry state
-  ref.field key visit key
-  return ok
+surface frame {
+  let visit:ref<HashMapFilterVisit<K,V>>;
+  ref.field(visit, entry, state);
+  ref.field(key, visit, key);
+  return ok;
+}
 end
 
 # The map stays inaccessible until the original or replacement value occupies
 # the visited bucket again. The resident key never leaves the private entry.
 proc map_iter_mut_put<K,V,M> in entry:HashMapMutEntry<K,V,M> value:V iter?:HashMapIterMut<K,V,M> ok iter err entry value
-  locals visit:HashMapFilterVisit<K,V> scan:HashMapFilter<K,V>
-  unpack entry visit
-  call map_filter_keep<K,V> visit value scan else refused
-  pack iter scan
-  return ok
+surface frame {
+  let visit:HashMapFilterVisit<K,V>, scan:HashMapFilter<K,V>;
+  unpack(entry, visit);
+  invoke map_filter_keep<K,V>(visit, value, scan) else refused;
+  pack(iter, scan);
+  return ok;
 refused:
-  pack entry visit
-  return err
+  pack(entry, visit);
+  return err;
+}
 end
 
 proc map_iter_mut_close<K,V,M> in iter:HashMapIterMut<K,V,M> map?:HashMap<K,V> ok map err iter
-  locals scan:HashMapFilter<K,V>
-  unpack iter scan
-  call map_filter_close<K,V> scan map else refused
-  return ok
+surface frame {
+  let scan:HashMapFilter<K,V>;
+  unpack(iter, scan);
+  invoke map_filter_close<K,V>(scan, map) else refused;
+  return ok;
 refused:
-  pack iter scan
-  return err
+  pack(iter, scan);
+  return err;
+}
 end
 
 # One private ticket per selected position keeps its original key, hash and
@@ -1045,125 +1207,130 @@ private record HmDisjointKey<K> bucket:word hash:word key:K
 resource MapDisjoint<K,V> map:HashMap<K,V> keys:slots<HmDisjointKey<K>> count:word
 
 private proc hm_disjoint_plan<K,V> in cells:ref<slots<HmBucket<K,V>>> mask:word queries:slice<K> positions:owner ok = err =
-  locals query:ref<K> bucket:ref<HmBucket<K,V>> hash:word pos:word n:word i:word j:word marker:word earlier:word
-  slice.len n queries
-  set i 0
+surface frame {
+  let query:ref<K>, bucket:ref<HmBucket<K,V>>, hash:word, pos:word, n:word, i:word, j:word, marker:word, earlier:word;
+  slice.len(n, queries);
+  i = 0;
 next:
-  lt i n else done
-  slice.get query queries i else invalid
-  ref.hash hash query
-  call hm_find<K,V> cells mask query hash pos bucket -> found absent
+  guard i < n else done;
+  slice.get(query, queries, i) else invalid;
+  ref.hash(hash, query);
+  invoke hm_find<K,V>(cells, mask, query, hash, pos, bucket) -> found, absent;
 found:
-  drop hash
-  add marker pos 1
-  drop pos
-  set j 0
+  drop(hash);
+  marker = pos +% 1;
+  drop(pos);
+  j = 0;
 distinct:
-  lt j i else save
-  owner.load earlier positions j else invalid
-  eq earlier marker -> invalid advance
+  guard j < i else save;
+  owner.load(earlier, positions, j) else invalid;
+  guard earlier == marker -> invalid, advance;
 advance:
-  add j j 1
-  jump distinct
+  j = j +% 1;
+  goto distinct;
 absent:
-  drop hash
-  drop pos
-  set marker 0
+  drop(hash);
+  drop(pos);
+  marker = 0;
 save:
-  owner.store positions i marker else invalid
-  add i i 1
-  jump next
+  owner.store(positions, i, marker) else invalid;
+  i = i +% 1;
+  goto next;
 done:
-  return ok
+  return ok;
 invalid:
-  return err
+  return err;
+}
 end
 
 # Resolve every query and reserve both result stores before vacating a bucket.
 proc map_get_disjoint_mut<K,V> in map:HashMap<K,V> queries:slice<K> held?:MapDisjoint<K,V> values?:slots<V> ok queries held values err map queries
-  locals cells:slots<HmBucket<K,V>> view:ref<slots<HmBucket<K,V>>> keys:slots<HmDisjointKey<K>> positions:owner original:HmBucket<K,V> ticket:HmDisjointKey<K> key:K value:V mask:word n:word i:word pos:word tag:word
-  slice.len n queries
-  owner.new positions n else refused
-  unpack map cells mask
-  ref.local view cells
-  call hm_disjoint_plan<K,V> view mask queries positions else bad_view
-  slots.init keys n else recover
-  slots.init values n else empty_keys
-  set i 0
+surface frame {
+  let cells:slots<HmBucket<K,V>>, view:ref<slots<HmBucket<K,V>>>, keys:slots<HmDisjointKey<K>>, positions:owner, original:HmBucket<K,V>, ticket:HmDisjointKey<K>, key:K, value:V, mask:word, n:word, i:word, pos:word, tag:word;
+  slice.len(n, queries);
+  owner.new(positions, n) else refused;
+  unpack(map, cells, mask);
+  ref.local(view, cells);
+  invoke hm_disjoint_plan<K,V>(view, mask, queries, positions) else bad_view;
+  slots.init(keys, n) else recover;
+  slots.init(values, n) else empty_keys;
+  i = 0;
 next:
-  lt i n else opened
+  guard i < n else opened;
 position:
-  owner.load pos positions i else position
-  eq pos 0 -> advance lift
-lift:
-  sub pos pos 1
-take:
-  slots.take cells pos original else take
-  unpack original tag key value
-  pack ticket pos tag key
-save_key:
-  slots.put keys i ticket else save_key
-save_value:
-  slots.put values i value else save_value
-advance:
-  add i i 1
-  jump next
+  owner.load(pos, positions, i) else position;
+  if pos != 0 {
+    pos = pos -% 1;
+  take:
+    slots.take(cells, pos, original) else take;
+    unpack(original, tag, key, value);
+    pack(ticket, pos, tag, key);
+  save_key:
+    slots.put(keys, i, ticket) else save_key;
+  save_value:
+    slots.put(values, i, value) else save_value;
+  }
+  i = i +% 1;
+  goto next;
 opened:
-  drop positions
-  pack map cells mask
-  pack held map keys n
-  return ok
+  drop(positions);
+  pack(map, cells, mask);
+  pack(held, map, keys, n);
+  return ok;
 bad_view:
-  jump recover
+  goto recover;
 empty_keys:
-  slots.release_empty keys else empty_keys
+  slots.release_empty(keys) else empty_keys;
 recover:
-  pack map cells mask
-  drop positions
+  pack(map, cells, mask);
+  drop(positions);
 refused:
-  return err
+  return err;
+}
 end
 
 # Before changing the table, check that the returned storage contains one value
 # at each selected query position and no other values. A caller can exchange
 # values between positions or supply replacements of the same type.
 proc map_disjoint_close<K,V> in held:MapDisjoint<K,V> values:slots<V> map?:HashMap<K,V> ok map err held values
-  locals keys:slots<HmDisjointKey<K>> cells:slots<HmBucket<K,V>> ticket:HmDisjointKey<K> original:HmBucket<K,V> key:K value:V mask:word n:word i:word present:word returned:word pos:word tag:word
-  unpack held map keys n
-  slots.len present keys
-  slots.len returned values
-  eq present returned else refused
-  set i 0
+surface frame {
+  let keys:slots<HmDisjointKey<K>>, cells:slots<HmBucket<K,V>>, ticket:HmDisjointKey<K>, original:HmBucket<K,V>, key:K, value:V, mask:word, n:word, i:word, present:word, returned:word, pos:word, tag:word;
+  unpack(held, map, keys, n);
+  slots.len(present, keys);
+  slots.len(returned, values);
+  guard present == returned else refused;
+  i = 0;
 check:
-  lt i n else restore
-  slots.has keys i -> selected advance_check
+  guard i < n else restore;
+  slots.has(keys, i) -> selected, advance_check;
 selected:
-  slots.has values i else refused
+  slots.has(values, i) else refused;
 advance_check:
-  add i i 1
-  jump check
+  i = i +% 1;
+  goto check;
 restore:
-  unpack map cells mask
-  set i 0
+  unpack(map, cells, mask);
+  i = 0;
 next:
-  lt i n else empty_keys
-  slots.take keys i ticket else advance
+  guard i < n else empty_keys;
+  slots.take(keys, i, ticket) else advance;
 take:
-  slots.take values i value else take
-  unpack ticket pos tag key
-  pack original tag key value
+  slots.take(values, i, value) else take;
+  unpack(ticket, pos, tag, key);
+  pack(original, tag, key, value);
 put:
-  slots.put cells pos original else put
+  slots.put(cells, pos, original) else put;
 advance:
-  add i i 1
-  jump next
+  i = i +% 1;
+  goto next;
 empty_keys:
-  slots.release_empty keys else empty_keys
+  slots.release_empty(keys) else empty_keys;
 empty_values:
-  slots.release_empty values else empty_values
-  pack map cells mask
-  return ok
+  slots.release_empty(values) else empty_values;
+  pack(map, cells, mask);
+  return ok;
 refused:
-  pack held map keys n
-  return err
+  pack(held, map, keys, n);
+  return err;
+}
 end

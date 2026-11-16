@@ -3,103 +3,115 @@
 private record RecordSpanMut anchored mutbytes base:word count:word width:word
 
 proc record_span_mut in data:mutbytes val first:word val count:word val width:word span?:RecordSpanMut@data ok = span err =
-  locals n:word room:word limit:word rem:word base:word size:word stride:word
-  bytes.len n data
-  le first n else invalid
-  eq width 0 -> invalid extent
+surface frame {
+  let n:word, room:word, limit:word, rem:word, base:word, size:word, stride:word;
+  n = data.len;
+  guard first <= n else invalid;
+  guard width == 0 -> invalid, extent;
 extent:
-  sub room n first
-  divmod limit rem room width ?
-  le count limit else invalid
-  set base first
-  set size count
-  set stride width
-  pack span base size stride
-  return ok
+  room = n -% first;
+  divmod(limit, rem, room, width) ?;
+  guard count <= limit else invalid;
+  base = first;
+  size = count;
+  stride = width;
+  pack(span, base, size, stride);
+  return ok;
 invalid:
-  return err
+  return err;
+}
 end
 
 proc record_span_close in data:mutbytes span:RecordSpanMut@data ok data err data span
-  locals base:word count:word width:word
-  unpack span base count width
-  return ok
+surface frame {
+  let base:word, count:word, width:word;
+  unpack(span, base, count, width);
+  return ok;
+}
 end
 
 # The two records are either identical or disjoint. Both indices are validated
 # before the first write and every byte, including native padding, is exchanged.
 private proc record_swap_bytes in data:mutbytes a:word b:word left:word ok = err =
-  locals x:word y:word
+surface frame {
+  let x:word, y:word;
 again:
-  le 8 left -> word tail
+  guard 8 <= left -> word, tail;
 word:
-  bytes.read x data a u64le ?
-  bytes.read y data b u64le ?
-  bytes.write data a u64le y ?
-  bytes.write data b u64le x ?
-  sub left left 8
-  add a a 8
-  add b b 8
-  jump again
+  x = data.u64le[a];
+  y = data.u64le[b];
+  data.u64le[a] = y;
+  data.u64le[b] = x;
+  left = left -% 8;
+  a = a +% 8;
+  b = b +% 8;
+  goto again;
 tail:
-  eq left 0 -> done byte
-byte:
-  bytes.load x data a ?
-  bytes.load y data b ?
-  bytes.store data a y ?
-  bytes.store data b x ?
-  sub left left 1
-  add a a 1
-  add b b 1
-  jump tail
-done:
-  return ok
+  if left != 0 {
+    x = data[a];
+    y = data[b];
+    data[a] = y;
+    data[b] = x;
+    left = left -% 1;
+    a = a +% 1;
+    b = b +% 1;
+    goto tail;
+  }
+  return ok;
+}
 end
 
 private proc record_exchange in data:mutbytes val base:word val width:word val i:word val j:word ok = err =
-  locals a:word b:word left:word
-  mul a i width
-  add a a base
-  mul b j width
-  add b b base
-  set left width
-  call record_swap_bytes data a b left ?
-  return ok
+surface frame {
+  let a:word, b:word, left:word;
+  a = i *% width;
+  a = a +% base;
+  b = j *% width;
+  b = b +% base;
+  left = width;
+  invoke record_swap_bytes(data, a, b, left) ?;
+  return ok;
+}
 end
 
 proc record_span_swap in data:mutbytes span:RecordSpanMut@data val i:word val j:word ok = err =
-  locals base:word count:word width:word
-  unpack span base count width
-  lt i count else invalid
-  lt j count else invalid
-  eq i j -> done swap
-swap:
-  call record_exchange data base width i j else invalid
-done:
-  pack span base count width
-  return ok
+surface frame {
+  let base:word, count:word, width:word;
+  unpack(span, base, count, width);
+  guard i < count else invalid;
+  guard j < count else invalid;
+  if i != j {
+    invoke record_exchange(data, base, width, i, j) else invalid;
+  }
+  pack(span, base, count, width);
+  return ok;
 invalid:
-  pack span base count width
-  return err
+  pack(span, base, count, width);
+  return err;
+}
 end
 
 # Row construction checks a whole window. Its byte offsets are relative to the
 # row, and its lifetime is tied to the caller's original descriptor.
 proc record_span_row in data:mutbytes span:RecordSpanMut@data val i:word row?:bytes@data ok = row err =
-  locals width:word at:word
-  lt i span.count ?
-  set width span.width
-  mul at i width
-  add at at span.base
-  bytes.window row data at width ?
-  return ok
+surface frame {
+  let width:word, at:word;
+  lt(i, span.count) ?;
+  set(width, span.width);
+  at = i *% width;
+  add(at, at, span.base);
+  bytes.window(row, data, at, width) ?;
+  return ok;
+}
 end
 
 proc record_span_u32le in data:mutbytes span:RecordSpanMut@data val i:word val field:word value?:word ok = value err =
-  locals row:bytes
-  call record_span_row data span i row ?
-  bytes.read value row field u32le ?
-  return ok
+surface frame {
+  let row:bytes;
+  invoke record_span_row(data, span, i, row) ?;
+  value = row.u32le[field];
+  return ok;
+}
 end
 
 # Start with the input run (5 undecided, 6 nondecreasing, 7 strictly descending).
@@ -111,223 +123,228 @@ private record RecordCompare anchored mutbytes base:word count:word width:word p
 
 # Reverse only a strictly descending prefix. Equal rows never change order here.
 private proc record_reverse in data:mutbytes val base:word val width:word val count:word ok = err =
-  locals lo:word hi:word
-  set lo 0
-  set hi count
+surface frame {
+  let lo:word, hi:word;
+  lo = 0;
+  hi = count;
 next:
-  lt lo hi else done
-  sub hi hi 1
-  lt lo hi else done
-  call record_exchange data base width lo hi ?
-  add lo lo 1
-  jump next
+  guard lo < hi else done;
+  hi = hi -% 1;
+  guard lo < hi else done;
+  invoke record_exchange(data, base, width, lo, hi) ?;
+  lo = lo +% 1;
+  goto next;
 done:
-  return ok
+  return ok;
+}
 end
 
 proc record_sort_begin in data:mutbytes span:RecordSpanMut@data order?:RecordOrder@data ok data order err data span
-  locals base:word count:word width:word progress:RecordProgress limit:word next:word root:word best:word step:word
-  unpack span base count width
-  set limit count
-  set best 0
-  set next 1
-  set root 0
-  set step 5
-  pack progress limit next root best step
-  pack order base count width progress
-  return ok
+surface frame {
+  let base:word, count:word, width:word, progress:RecordProgress, limit:word, next:word, root:word, best:word, step:word;
+  unpack(span, base, count, width);
+  limit = count;
+  best = 0;
+  next = 1;
+  root = 0;
+  step = 5;
+  pack(progress, limit, next, root, best, step);
+  pack(order, base, count, width, progress);
+  return ok;
+}
 end
 
 proc record_sort_probe in data:mutbytes order:RecordOrder@data compare?:RecordCompare@data ok data compare err data order
-  locals base:word count:word width:word progress:RecordProgress limit:word next:word root:word best:word step:word left:word right:word half:word boundary:word
-  unpack order base count width progress
-  unpack progress limit next root best step
-  le 5 step -> scan_run dispatch
-scan_run:
-  lt next count -> scan_pair run_done
-scan_pair:
-  sub left next 1
-  set right next
-  jump request
-run_done:
-  eq step 7 -> reverse_all complete
-reverse_all:
-  call record_reverse data base width count else pending
-  jump complete
-dispatch:
-  eq step 0 -> insertion large
+surface frame {
+  let base:word, count:word, width:word, progress:RecordProgress, limit:word, next:word, root:word, best:word, step:word, left:word, right:word, half:word, boundary:word;
+  unpack(order, base, count, width, progress);
+  unpack(progress, limit, next, root, best, step);
+  if 5 <= step {
+    if next < count {
+      left = next -% 1;
+      right = next;
+      goto request;
+    }
+    guard step == 7 -> reverse_all, complete;
+  reverse_all:
+    invoke record_reverse(data, base, width, count) else pending;
+    goto complete;
+  }
+  guard step == 0 -> insertion, large;
 insertion:
-  lt next count else complete
-  eq root 0 -> next_insert compare_neighbor
-next_insert:
-  add next next 1
-  set root next
-  jump insertion
-compare_neighbor:
-  sub left root 1
-  set right root
-  jump request
+  guard next < count else complete;
+  if root == 0 {
+    next = next +% 1;
+    root = next;
+    goto insertion;
+  }
+  left = root -% 1;
+  right = root;
+  goto request;
 large:
-  eq step 1 -> new_root sift
+  guard step == 1 -> new_root, sift;
 new_root:
-  eq next 0 -> extract build
-build:
-  sub next next 1
-  set root next
-  set step 2
-  jump children
-extract:
-  le limit 1 -> complete exchange_root
+  if next != 0 {
+    next = next -% 1;
+    root = next;
+    step = 2;
+    goto children;
+  }
+  guard limit <= 1 -> complete, exchange_root;
 exchange_root:
-  sub boundary limit 1
-  call record_exchange data base width 0 boundary else pending
-  set limit boundary
-  set root 0
-  set step 2
-  jump children
+  boundary = limit -% 1;
+  invoke record_exchange(data, base, width, 0, boundary) else pending;
+  limit = boundary;
+  root = 0;
+  step = 2;
+  goto children;
 sift:
-  eq step 2 -> children check_parent
+  guard step == 2 -> children, check_parent;
 check_parent:
-  eq step 3 -> parent complete
+  guard step == 3 -> parent, complete;
 children:
-  shr half limit 1
-  lt root half -> has_child settled
-settled:
-  set step 1
-  jump new_root
-has_child:
-  shl left root 1
-  add left left 1
-  add right left 1
-  lt right limit -> request only_child
+  half = limit >> 1;
+  if !(root < half) {
+    step = 1;
+    goto new_root;
+  }
+  shl(left, root, 1);
+  left = left +% 1;
+  right = left +% 1;
+  guard right < limit -> request, only_child;
 only_child:
-  set best left
-  set step 3
+  best = left;
+  step = 3;
 parent:
-  set left root
-  set right best
+  left = root;
+  right = best;
 request:
-  pack progress limit next root best step
-  pack compare base count width progress left right
-  return ok
+  pack(progress, limit, next, root, best, step);
+  pack(compare, base, count, width, progress, left, right);
+  return ok;
 complete:
-  set step 4
+  step = 4;
 pending:
-  pack progress limit next root best step
-  pack order base count width progress
-  return err
+  pack(progress, limit, next, root, best, step);
+  pack(order, base, count, width, progress);
+  return err;
+}
 end
 
 # The caller can lend these exact windows to a noescape byte comparator.
 proc record_compare_windows in data:mutbytes compare:RecordCompare@data a?:word b?:word size?:word ok = a b size err =
-  locals base:word count:word width:word progress:RecordProgress left:word right:word
-  unpack compare base count width progress left right
-  mul a left width
-  add a a base
-  mul b right width
-  add b b base
-  set size width
-  pack compare base count width progress left right
-  return ok
+surface frame {
+  let base:word, count:word, width:word, progress:RecordProgress, left:word, right:word;
+  unpack(compare, base, count, width, progress, left, right);
+  a = left *% width;
+  a = a +% base;
+  b = right *% width;
+  b = b +% base;
+  size = width;
+  pack(compare, base, count, width, progress, left, right);
+  return ok;
+}
 end
 
 proc record_sort_answer in data:mutbytes compare:RecordCompare@data val relation:word order?:RecordOrder@data ok data relation order err =
-  locals base:word count:word width:word progress:RecordProgress limit:word next:word root:word best:word step:word left:word right:word
-  le relation 2 else invalid
-  unpack compare base count width progress left right
-  unpack progress limit next root best step
-  le 5 step -> run_direction dispatch
-run_direction:
-  eq step 5 -> first_pair direction_known
-first_pair:
-  select.eq step relation 2 7 6
-  jump extend_run
-direction_known:
-  eq step 6 -> ascending descending
-ascending:
-  le relation 1 -> extend_run ascending_end
-ascending_end:
-  le count 16 else start_heap
-  set step 0
-  jump swap_neighbor
-descending:
-  eq relation 2 -> extend_run descending_end
-descending_end:
-  le count 16 else start_heap
-  call record_reverse data base width next else refused
-  set root next
-  set step 0
-  jump ready
-extend_run:
-  add next next 1
-  jump ready
-start_heap:
-  shr next count 1
-  set step 1
-  jump ready
-dispatch:
-  eq step 0 -> neighbor heap
-neighbor:
-  le relation 1 -> settled_insert swap_neighbor
-settled_insert:
-  add next next 1
-  set root next
-  jump ready
-swap_neighbor:
-  call record_exchange data base width left right else refused
-  set root left
-  jump ready
-heap:
-  eq step 2 -> choose compare_root
-choose:
-  select.eq best relation 0 right left
-  set step 3
-  jump ready
-compare_root:
-  eq relation 0 -> swap_parent settled_heap
-settled_heap:
-  set step 1
-  jump ready
-swap_parent:
-  call record_exchange data base width left right else refused
-  set root right
-  set step 2
+surface frame {
+  let base:word, count:word, width:word, progress:RecordProgress, limit:word, next:word, root:word, best:word, step:word, left:word, right:word;
+  guard relation <= 2 else invalid;
+  unpack(compare, base, count, width, progress, left, right);
+  unpack(progress, limit, next, root, best, step);
+  if 5 <= step {
+    if step == 5 {
+      select.eq(step, relation, 2, 7, 6);
+      goto extend_run;
+    }
+    if step == 6 {
+      guard relation <= 1 -> extend_run, ascending_end;
+    ascending_end:
+      guard count <= 16 else start_heap;
+      step = 0;
+      goto swap_neighbor;
+    }
+    guard relation == 2 -> extend_run, descending_end;
+  descending_end:
+    guard count <= 16 else start_heap;
+    invoke record_reverse(data, base, width, next) else refused;
+    root = next;
+    step = 0;
+    goto ready;
+  extend_run:
+    next = next +% 1;
+    goto ready;
+  start_heap:
+    next = count >> 1;
+    step = 1;
+    goto ready;
+  }
+  if step == 0 {
+    guard relation <= 1 -> settled_insert, swap_neighbor;
+  settled_insert:
+    next = next +% 1;
+    root = next;
+    goto ready;
+  swap_neighbor:
+    invoke record_exchange(data, base, width, left, right) else refused;
+    root = left;
+    goto ready;
+  }
+  if step == 2 {
+    select.eq(best, relation, 0, right, left);
+    step = 3;
+    goto ready;
+  }
+  if relation != 0 {
+    step = 1;
+    goto ready;
+  }
+  invoke record_exchange(data, base, width, left, right) else refused;
+  root = right;
+  step = 2;
 ready:
-  pack progress limit next root best step
-  pack order base count width progress
-  return ok
+  pack(progress, limit, next, root, best, step);
+  pack(order, base, count, width, progress);
+  return ok;
 refused:
-  pack progress limit next root best step
-  pack compare base count width progress left right
+  pack(progress, limit, next, root, best, step);
+  pack(compare, base, count, width, progress, left, right);
 invalid:
-  return err
+  return err;
+}
 end
 
 proc record_sort_finish in data:mutbytes order:RecordOrder@data span?:RecordSpanMut@data ok data span err data order
-  locals base:word count:word width:word progress:RecordProgress limit:word next:word root:word best:word step:word
-  unpack order base count width progress
-  unpack progress limit next root best step
-  eq step 4 else pending
-  pack span base count width
-  return ok
+surface frame {
+  let base:word, count:word, width:word, progress:RecordProgress, limit:word, next:word, root:word, best:word, step:word;
+  unpack(order, base, count, width, progress);
+  unpack(progress, limit, next, root, best, step);
+  guard step == 4 else pending;
+  pack(span, base, count, width);
+  return ok;
 pending:
-  pack progress limit next root best step
-  pack order base count width progress
-  return err
+  pack(progress, limit, next, root, best, step);
+  pack(order, base, count, width, progress);
+  return err;
+}
 end
 
 proc record_sort_cancel in data:mutbytes order:RecordOrder@data span?:RecordSpanMut@data ok data span err data order
-  locals base:word count:word width:word progress:RecordProgress
-  unpack order base count width progress
-  drop progress
-  pack span base count width
-  return ok
+surface frame {
+  let base:word, count:word, width:word, progress:RecordProgress;
+  unpack(order, base, count, width, progress);
+  drop(progress);
+  pack(span, base, count, width);
+  return ok;
+}
 end
 
 proc record_sort_cancel_compare in data:mutbytes compare:RecordCompare@data span?:RecordSpanMut@data ok data span err data compare
-  locals base:word count:word width:word progress:RecordProgress left:word right:word
-  unpack compare base count width progress left right
-  drop progress
-  pack span base count width
-  return ok
+surface frame {
+  let base:word, count:word, width:word, progress:RecordProgress, left:word, right:word;
+  unpack(compare, base, count, width, progress, left, right);
+  drop(progress);
+  pack(span, base, count, width);
+  return ok;
+}
 end

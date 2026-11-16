@@ -13,10 +13,12 @@ end
 
 # The high octet of the reversed halfword is the reversed low octet.
 proc bits_reverse8 in value:word ok = err =
-  tabulate u8 256
-  call bits_reverse16 value else refused
-  shr value value 8
-  return ok
+surface frame {
+  tabulate(u8, 256);
+  invoke bits_reverse16(value) else refused;
+  value = value >> 8;
+  return ok;
 refused:
-  return err
+  return err;
+}
 end

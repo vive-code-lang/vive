@@ -5,98 +5,104 @@
 resource LEBitWriter next:word cache:word held:word
 
 proc bits_le_begin in start:word writer?:LEBitWriter ok start writer err start
-  locals next:word cache:word held:word
-  set next start
-  set cache 0
-  set held 0
-  pack writer next cache held
-  return ok
+surface frame {
+  let next:word, cache:word, held:word;
+  next = start;
+  cache = 0;
+  held = 0;
+  pack(writer, next, cache, held);
+  return ok;
+}
 end
 
 proc bits_le_position in writer:LEBitWriter pos?:word ok writer pos err writer
-  locals next:word cache:word held:word n:word
-  unpack writer next cache held
-  le held 31 else invalid
-  sub n 0xffffffffffffffff held
-  shr n n 3
-  le next n else invalid
-  shl n next 3
-  add n n held
-  pack writer next cache held
-  set pos n
-  return ok
+surface frame {
+  let next:word, cache:word, held:word, n:word;
+  unpack(writer, next, cache, held);
+  guard held <= 31 else invalid;
+  n = 0xffffffffffffffff -% held;
+  n = n >> 3;
+  guard next <= n else invalid;
+  shl(n, next, 3);
+  n = n +% held;
+  pack(writer, next, cache, held);
+  pos = n;
+  return ok;
 invalid:
-  pack writer next cache held
-  return err
+  pack(writer, next, cache, held);
+  return err;
+}
 end
 
 # Append at most 32 low bits. On success, write a complete little-endian word
 # whenever available. The remaining bits are owned by the writer.
 proc bits_le_append in dst:mutbytes writer:LEBitWriter width:word value:word ok = err =
-  locals next:word cache:word held:word left:word n:word total:word bytes:word field:word mask:word joined:word low:word
-  unpack writer next cache held
-  le width 32 else invalid
-  le held 31 else invalid
-  bytes.len n dst
-  le next n else invalid
-  sub left n next
-  add total held width
-  add bytes total 7
-  shr bytes bytes 3
-  le bytes left else invalid
-  shl mask 1 width
-  sub mask mask 1
-  and field value mask
-  shl field field held
-  or joined cache field
-  lt total 32 -> keep full
-full:
-  and low joined 0xffffffff
-  bytes.write dst next u32le low else invalid
-  add next next 4
-  shr joined joined 32
-  sub total total 32
-keep:
-  set cache joined
-  set held total
-  pack writer next cache held
-  return ok
+surface frame {
+  let next:word, cache:word, held:word, left:word, n:word, total:word, bytes:word, field:word, mask:word, joined:word, low:word;
+  unpack(writer, next, cache, held);
+  guard width <= 32 else invalid;
+  guard held <= 31 else invalid;
+  n = dst.len;
+  guard next <= n else invalid;
+  left = n -% next;
+  total = held +% width;
+  bytes = total +% 7;
+  bytes = bytes >> 3;
+  guard bytes <= left else invalid;
+  shl(mask, 1, width);
+  mask = mask -% 1;
+  field = value & mask;
+  shl(field, field, held);
+  joined = cache | field;
+  if !(total < 32) {
+    low = joined & 0xffffffff;
+    bytes.write(dst, next, u32le, low) else invalid;
+    next = next +% 4;
+    joined = joined >> 32;
+    total = total -% 32;
+  }
+  cache = joined;
+  held = total;
+  pack(writer, next, cache, held);
+  return ok;
 invalid:
-  pack writer next cache held
-  return err
+  pack(writer, next, cache, held);
+  return err;
+}
 end
 
 # Emit the final one to four octets with zero high padding. Refusal preserves
 # the writer and leaves every byte untouched so a caller can retry.
 proc bits_le_finish in dst:mutbytes writer:LEBitWriter bytes?:word ok dst bytes err dst writer
-  locals next:word cache:word held:word size:word remain:word count:word b:word
-  unpack writer next cache held
-  le held 31 else invalid
-  bytes.len size dst
-  le next size else invalid
-  sub remain size next
-  add count held 7
-  shr count count 3
-  le count remain else invalid
-loop:
-  eq count 0 -> done emit
-emit:
-  and b cache 255
-  bytes.store dst next b else invalid
-  shr cache cache 8
-  add next next 1
-  sub count count 1
-  jump loop
-done:
-  set bytes next
-  return ok
+surface frame {
+  let next:word, cache:word, held:word, size:word, remain:word, count:word, b:word;
+  unpack(writer, next, cache, held);
+  guard held <= 31 else invalid;
+  size = dst.len;
+  guard next <= size else invalid;
+  remain = size -% next;
+  count = held +% 7;
+  count = count >> 3;
+  guard count <= remain else invalid;
+  while count != 0 {
+    b = cache & 255;
+    bytes.store(dst, next, b) else invalid;
+    cache = cache >> 8;
+    next = next +% 1;
+    count = count -% 1;
+  }
+  bytes = next;
+  return ok;
 invalid:
-  pack writer next cache held
-  return err
+  pack(writer, next, cache, held);
+  return err;
+}
 end
 
 proc bits_le_cancel in writer:LEBitWriter ok - err -
-  locals next:word cache:word held:word
-  unpack writer next cache held
-  return ok
+surface frame {
+  let next:word, cache:word, held:word;
+  unpack(writer, next, cache, held);
+  return ok;
+}
 end

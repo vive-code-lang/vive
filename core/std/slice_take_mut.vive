@@ -6,123 +6,148 @@ resource SliceTakeMut<T> data:buffer<T> bounds:SliceTakeBounds
 private variant SliceOneSided = To stop:word | Through last:word | From first:word
 
 proc slice_range_to in val at:word range?:SliceOneSided ok = range err =
-  return range To at
+surface frame {
+  return(range, To, at);
+}
 end
 
 proc slice_range_to_inclusive in val at:word range?:SliceOneSided ok = range err =
-  return range Through at
+surface frame {
+  return(range, Through, at);
+}
 end
 
 proc slice_range_from in val at:word range?:SliceOneSided ok = range err =
-  return range From at
+surface frame {
+  return(range, From, at);
+}
 end
 
 proc slice_take_mut_range<T> in data:buffer<T> val first:word val end:word cursor?:SliceTakeMut<T> ok first end cursor err =
-  locals n:word lo:word hi:word bounds:SliceTakeBounds
-  buffer.len n data
-  lt end first -> invalid upper
+surface frame {
+  let n:word, lo:word, hi:word, bounds:SliceTakeBounds;
+  buffer.len(n, data);
+  guard end < first -> invalid, upper;
 upper:
-  lt n end -> invalid ready
+  guard n < end -> invalid, ready;
 ready:
-  set lo first
-  set hi end
-  pack bounds lo hi
-  pack cursor data bounds
-  return ok
+  lo = first;
+  hi = end;
+  pack(bounds, lo, hi);
+  pack(cursor, data, bounds);
+  return ok;
 invalid:
-  return err
+  return err;
+}
 end
 
 proc slice_take_mut<T> in data:buffer<T> cursor?:SliceTakeMut<T> ok cursor err =
-  locals n:word
-  buffer.len n data
-  call slice_take_mut_range<T> data 0 n cursor ?
-  return ok
+surface frame {
+  let n:word;
+  buffer.len(n, data);
+  invoke slice_take_mut_range<T>(data, 0, n, cursor) ?;
+  return ok;
+}
 end
 
 proc slice_take_mut_len<T> in cursor:SliceTakeMut<T> len?:word ok = len err =
-  sub len cursor.bounds.end cursor.bounds.first
-  return ok
+surface frame {
+  sub(len, cursor.bounds.end, cursor.bounds.first);
+  return ok;
+}
 end
 
 private proc take_bounds in bounds:SliceTakeBounds range:SliceOneSided start?:word size?:word ok bounds start size err bounds
-  locals at:word span:word
-  sub span bounds.end bounds.first
-  match range To at -> prefix | Through at -> inclusive | From at -> suffix
+surface frame {
+  let at:word, span:word;
+  sub(span, bounds.end, bounds.first);
+  match(range, To, at, ->, prefix, |, Through, at, ->, inclusive, |, From, at, ->, suffix);
 inclusive:
-  lt at span ?
-  add at at 1
-  jump cut_prefix
+  guard at < span;
+  at = at +% 1;
+  goto cut_prefix;
 prefix:
-  le at span ?
+  guard at <= span;
 cut_prefix:
-  set start bounds.first
-  set size at
-  add bounds.first start at
-  return ok
+  set(start, bounds.first);
+  size = at;
+  add(bounds.first, start, at);
+  return ok;
 suffix:
-  le at span ?
-  add start bounds.first at
-  sub size bounds.end start
-  set bounds.end start
-  return ok
+  guard at <= span;
+  add(start, bounds.first, at);
+  sub(size, bounds.end, start);
+  set(bounds.end, start);
+  return ok;
+}
 end
 
 proc slice_split_off_mut<P,T> in cursor:SliceTakeMut<T> range:SliceOneSided visitor:P ok cursor visitor err cursor visitor
-  locals data:buffer<T> bounds:SliceTakeBounds start:word size:word
-  unpack cursor data bounds
-  call take_bounds bounds range start size else refused
-  call slice_visit_mut_range<P,T> data start size visitor else refused
-  pack cursor data bounds
-  return ok
+surface frame {
+  let data:buffer<T>, bounds:SliceTakeBounds, start:word, size:word;
+  unpack(cursor, data, bounds);
+  invoke take_bounds(bounds, range, start, size) else refused;
+  invoke slice_visit_mut_range<P,T>(data, start, size, visitor) else refused;
+  pack(cursor, data, bounds);
+  return ok;
 refused:
-  pack cursor data bounds
-  return err
+  pack(cursor, data, bounds);
+  return err;
+}
 end
 
 private proc edit_edge<P,T> in prefix:mutslice<T> tail:mutslice<T> state:P ok = err =
-  call slice_first_mut<P,T> tail state ?
-  return ok
+surface frame {
+  invoke slice_first_mut<P,T>(tail, state) ?;
+  return ok;
+}
 end
 
 private proc take_edge<P,T> in cursor:SliceTakeMut<T> state:P back:word ok = err =
-  locals data:buffer<T> bounds:SliceTakeBounds first:word end:word index:word
-  unpack cursor data bounds
-  unpack bounds first end
-  eq first end -> refused choose
+surface frame {
+  let data:buffer<T>, bounds:SliceTakeBounds, first:word, end:word, index:word;
+  unpack(cursor, data, bounds);
+  unpack(bounds, first, end);
+  guard first == end -> refused, choose;
 choose:
-  eq back 0 -> front rear
-front:
-  set index first
-  add first first 1
-  jump edit
-rear:
-  sub end end 1
-  set index end
+  if back == 0 {
+    index = first;
+    first = first +% 1;
+    goto edit;
+  }
+  end = end -% 1;
+  index = end;
 edit:
-  split.call edit_edge<P,T> data index state else refused
-  pack bounds first end
-  pack cursor data bounds
-  return ok
+  split.call(edit_edge<P,T>, data, index, state) else refused;
+  pack(bounds, first, end);
+  pack(cursor, data, bounds);
+  return ok;
 refused:
-  pack bounds first end
-  pack cursor data bounds
-  return err
+  pack(bounds, first, end);
+  pack(cursor, data, bounds);
+  return err;
+}
 end
 
 proc slice_split_off_first_mut<P,T> in cursor:SliceTakeMut<T> state:P ok = err =
-  call take_edge<P,T> cursor state 0 ?
-  return ok
+surface frame {
+  invoke take_edge<P,T>(cursor, state, 0) ?;
+  return ok;
+}
 end
 
 proc slice_split_off_last_mut<P,T> in cursor:SliceTakeMut<T> state:P ok = err =
-  call take_edge<P,T> cursor state 1 ?
-  return ok
+surface frame {
+  invoke take_edge<P,T>(cursor, state, 1) ?;
+  return ok;
+}
 end
 
 proc slice_take_mut_close<T> in cursor:SliceTakeMut<T> data?:buffer<T> first?:word end?:word ok data first end err cursor
-  locals bounds:SliceTakeBounds
-  unpack cursor data bounds
-  unpack bounds first end
-  return ok
+surface frame {
+  let bounds:SliceTakeBounds;
+  unpack(cursor, data, bounds);
+  unpack(bounds, first, end);
+  return ok;
+}
 end

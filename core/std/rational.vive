@@ -14,11 +14,13 @@ surface {
 end
 
 proc word_fraction in num:word den:word n?:word d?:word ok = n d err =
-  locals divisor?:word remainder:word quotient:word
-  lt 0 den ?
-  call word_gcd num den divisor ?
-  divmod quotient remainder num divisor ?
-  divmod d remainder den divisor ?
-  set n quotient
-  return ok
+surface frame {
+  let divisor:word, remainder:word, quotient:word;
+  guard 0 < den;
+  invoke word_gcd(num, den, divisor) ?;
+  divmod(quotient, remainder, num, divisor) ?;
+  divmod(d, remainder, den, divisor) ?;
+  n = quotient;
+  return ok;
+}
 end

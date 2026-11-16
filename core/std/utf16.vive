@@ -1,78 +1,86 @@
 import utf8_view.vive
 
 private proc read_utf16_unit in data:slice<Utf16Unit> val index:word value?:word ok = value err =
-  locals unit:ref<Utf16Unit>
-  slice.get unit data index else absent
-  call utf16_unit_read unit value else refused
-  drop unit
-  return ok
+surface frame {
+  let unit:ref<Utf16Unit>;
+  slice.get(unit, data, index) else absent;
+  invoke utf16_unit_read(unit, value) else refused;
+  drop(unit);
+  return ok;
 refused:
-  drop unit
+  drop(unit);
 absent:
-  return err
+  return err;
+}
 end
 
 private proc decode_utf16 in data:slice<Utf16Unit> val lossy:word text?:Utf8String ok = text err =
-  locals n:word i:word first:word second:word value:word scalar:Utf8Scalar
-  slice.len n data
-  call utf8_string_with_capacity n text ?
-  set i 0
+surface frame {
+  let n:word, i:word, first:word, second:word, value:word, scalar:Utf8Scalar;
+  slice.len(n, data);
+  invoke utf8_string_with_capacity(n, text) ?;
+  i = 0;
 next:
-  lt i n else done
-  call read_utf16_unit data i first else failed
-  add i i 1
-  lt first 55296 -> basic surrogate
+  guard i < n else done;
+  invoke read_utf16_unit(data, i, first) else failed;
+  i = i +% 1;
+  guard first < 55296 -> basic, surrogate;
 surrogate:
-  lt 57343 first -> basic in_range
+  guard 57343 < first -> basic, in_range;
 in_range:
-  lt first 56320 else malformed
-  call read_utf16_unit data i second else malformed
-  lt second 56320 -> unpaired check_low
+  guard first < 56320 else malformed;
+  invoke read_utf16_unit(data, i, second) else malformed;
+  guard second < 56320 -> unpaired, check_low;
 check_low:
-  lt 57343 second -> unpaired pair
+  guard 57343 < second -> unpaired, pair;
 pair:
-  add i i 1
-  sub value first 55296
-  shl value value 10
-  sub second second 56320
-  add value value second
-  add value value 65536
-  drop second
-  jump emit
+  i = i +% 1;
+  value = first -% 55296;
+  shl(value, value, 10);
+  second = second -% 56320;
+  value = value +% second;
+  value = value +% 65536;
+  drop(second);
+  goto emit;
 unpaired:
-  drop second
+  drop(second);
 malformed:
-  eq lossy 0 -> failed replacement
+  guard lossy == 0 -> failed, replacement;
 replacement:
-  set value 65533
-  jump emit
+  value = 65533;
+  goto emit;
 basic:
-  set value first
+  value = first;
 emit:
-  drop first
-  call utf8_scalar_from_word value scalar else failed
-  call utf8_string_push text scalar else drop_scalar
-  drop scalar
-  jump next
+  drop(first);
+  invoke utf8_scalar_from_word(value, scalar) else failed;
+  invoke utf8_string_push(text, scalar) else drop_scalar;
+  drop(scalar);
+  goto next;
 done:
-  return ok
+  return ok;
 drop_scalar:
-  drop scalar
+  drop(scalar);
 failed:
-  drop text
-  return err
+  drop(text);
+  return err;
+}
 end
 
 proc utf8_string_from_utf16 in data:slice<Utf16Unit> text?:Utf8String ok = text err =
-  locals lossy:word
-  set lossy 0
-  call decode_utf16 data lossy text ?
-  return ok
+surface frame {
+  let lossy:word;
+  lossy = 0;
+  invoke decode_utf16(data, lossy, text) ?;
+  return ok;
+}
 end
 
 proc utf8_string_from_utf16_lossy in data:slice<Utf16Unit> text?:Utf8String ok = text err =
-  locals lossy:word
-  set lossy 1
-  call decode_utf16 data lossy text ?
-  return ok
+surface frame {
+  let lossy:word;
+  lossy = 1;
+  invoke decode_utf16(data, lossy, text) ?;
+  return ok;
+}
 end

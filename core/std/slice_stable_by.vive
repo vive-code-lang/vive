@@ -4,361 +4,367 @@ import stable_sort.vive
 # Binary-search a sorted run relative to one pivot in the original child.
 # An upper bound retains earlier equal residents on the left of the merge.
 private proc stable_bound<P,T> in child:mutslice<T> policy:ref<P> val first:word val end:word val pivot:word val upper:word cut?:word ok = cut err =
-  locals lo:word hi:word half:word mid:word order:word
-  set lo first
-  set hi end
+surface frame {
+  let lo:word, hi:word, half:word, mid:word, order:word;
+  lo = first;
+  hi = end;
 next:
-  lt lo hi else done
-  sub half hi lo
-  shr half half 1
-  add mid lo half
-  call slice_order_code_at<P,T> child policy mid pivot order ?
-  eq order 0 -> after tie
+  guard lo < hi else done;
+  half = hi -% lo;
+  half = half >> 1;
+  mid = lo +% half;
+  invoke slice_order_code_at<P,T>(child, policy, mid, pivot, order) ?;
+  guard order == 0 -> after, tie;
 tie:
-  eq order 1 -> equal before
+  guard order == 1 -> equal, before;
 equal:
-  eq upper 1 -> after before
+  guard upper == 1 -> after, before;
 after:
-  drop order
-  add lo mid 1
-  jump next
+  drop(order);
+  lo = mid +% 1;
+  goto next;
 before:
-  drop order
-  set hi mid
-  jump next
+  drop(order);
+  hi = mid;
+  goto next;
 done:
-  set cut lo
-  return ok
+  cut = lo;
+  return ok;
+}
 end
 
 private proc stable_reverse_run<T> in child:mutslice<T> val first:word val end:word ok = err =
-  locals lo:word hi:word
-  set lo first
-  set hi end
+surface frame {
+  let lo:word, hi:word;
+  lo = first;
+  hi = end;
 next:
-  lt lo hi else done
-  sub hi hi 1
-  lt lo hi else done
-  slice.swap child lo hi ?
-  add lo lo 1
-  jump next
+  guard lo < hi else done;
+  hi = hi -% 1;
+  guard lo < hi else done;
+  slice.swap(child, lo, hi) ?;
+  lo = lo +% 1;
+  goto next;
 done:
-  return ok
+  return ok;
+}
 end
 
 # Rotating two adjacent blocks preserves the order of members within either block.
 private proc stable_rotate_runs<T> in child:mutslice<T> val first:word val middle:word val end:word ok = err =
-  eq first middle -> done right
+surface frame {
+  guard first == middle -> done, right;
 right:
-  eq middle end -> done rotate
+  guard middle == end -> done, rotate;
 rotate:
-  call stable_reverse_run<T> child first middle ?
-  call stable_reverse_run<T> child middle end ?
-  call stable_reverse_run<T> child first end ?
+  invoke stable_reverse_run<T>(child, first, middle) ?;
+  invoke stable_reverse_run<T>(child, middle, end) ?;
+  invoke stable_reverse_run<T>(child, first, end) ?;
 done:
-  return ok
+  return ok;
+}
 end
 
 private proc stable_merge_runs<P,T> in child:mutslice<T> policy:ref<P> val first:word val middle:word val end:word ok = err =
-  locals left:word right:word prior:word last:word order:word cut_left:word cut_right:word count:word boundary:word
-  eq first middle -> done check_right
+surface frame {
+  let left:word, right:word, prior:word, last:word, order:word, cut_left:word, cut_right:word, count:word, boundary:word;
+  guard first == middle -> done, check_right;
 check_right:
-  eq middle end -> done check_edge
+  guard middle == end -> done, check_edge;
 check_edge:
-  sub prior middle 1
-  call slice_order_code_at<P,T> child policy prior middle order ?
-  eq order 2 -> inverted done
+  prior = middle -% 1;
+  invoke slice_order_code_at<P,T>(child, policy, prior, middle, order) ?;
+  guard order == 2 -> inverted, done;
 inverted:
-  drop order
-  sub left middle first
-  sub right end middle
-  eq left 1 -> left_single check_extremes
+  drop(order);
+  left = middle -% first;
+  right = end -% middle;
+  guard left == 1 -> left_single, check_extremes;
 left_single:
-  eq right 1 -> exchange check_extremes
+  guard right == 1 -> exchange, check_extremes;
 exchange:
-  slice.swap child first middle ?
-  return ok
+  slice.swap(child, first, middle) ?;
+  return ok;
 check_extremes:
-  sub last end 1
-  call slice_order_code_at<P,T> child policy last first order ?
-  eq order 0 -> all_before divide
-all_before:
-  call stable_rotate_runs<T> child first middle end ?
-  return ok
-divide:
-  drop order
-  lt right left -> cut_first cut_second
-cut_first:
-  shr count left 1
-  add cut_left first count
-  call stable_bound<P,T> child policy middle end cut_left 0 cut_right ?
-  jump rotate
-cut_second:
-  shr count right 1
-  add cut_right middle count
-  call stable_bound<P,T> child policy first middle cut_right 1 cut_left ?
+  last = end -% 1;
+  invoke slice_order_code_at<P,T>(child, policy, last, first, order) ?;
+  if order == 0 {
+    invoke stable_rotate_runs<T>(child, first, middle, end) ?;
+    return ok;
+  }
+  drop(order);
+  if right < left {
+    count = left >> 1;
+    cut_left = first +% count;
+    invoke stable_bound<P,T>(child, policy, middle, end, cut_left, 0, cut_right) ?;
+    goto rotate;
+  }
+  count = right >> 1;
+  cut_right = middle +% count;
+  invoke stable_bound<P,T>(child, policy, first, middle, cut_right, 1, cut_left) ?;
 rotate:
-  call stable_rotate_runs<T> child cut_left middle cut_right ?
-  sub count cut_right middle
-  add boundary cut_left count
-  call stable_merge_runs<P,T> child policy first cut_left boundary ?
-  call stable_merge_runs<P,T> child policy boundary cut_right end ?
+  invoke stable_rotate_runs<T>(child, cut_left, middle, cut_right) ?;
+  count = cut_right -% middle;
+  boundary = cut_left +% count;
+  invoke stable_merge_runs<P,T>(child, policy, first, cut_left, boundary) ?;
+  invoke stable_merge_runs<P,T>(child, policy, boundary, cut_right, end) ?;
 done:
-  return ok
+  return ok;
+}
 end
 
 private proc stable_in_place<P,T> in child:mutslice<T> policy:ref<P> val n:word ok = err =
-  locals width:word first:word middle:word end:word room:word take:word
-  set width 1
+surface frame {
+  let width:word, first:word, middle:word, end:word, room:word, take:word;
+  width = 1;
 pass:
-  set first 0
+  first = 0;
 next:
-  sub room n first
-  le room width -> grow pair
-pair:
-  add middle first width
-  sub room n middle
-  select.lt take room width room width
-  add end middle take
-  call stable_merge_runs<P,T> child policy first middle end ?
-  set first end
-  jump next
-grow:
-  sub room n width
-  le room width -> done twice
-twice:
-  add width width width
-  jump pass
-done:
-  return ok
+  room = n -% first;
+  if !(room <= width) {
+    middle = first +% width;
+    room = n -% middle;
+    select.lt(take, room, width, room, width);
+    end = middle +% take;
+    invoke stable_merge_runs<P,T>(child, policy, first, middle, end) ?;
+    first = end;
+    goto next;
+  }
+  room = n -% width;
+  if !(room <= width) {
+    width = width +% width;
+    goto pass;
+  }
+  return ok;
+}
 end
 
 # Find one natural run. Descending runs are strict so reversing one never
 # exchanges two equal residents.
 private proc stable_run_end<P,T> in data:slice<T> policy:ref<P> val first:word val end:word stop?:word backward?:word ok = stop backward err =
-  locals i:word prior:word order:word
-  add i first 1
-  le end i -> single compare
-compare:
-  call slice_view_order_code_at<P,T> data policy first i order ?
-  eq order 2 -> begin_backward begin_forward
-begin_forward:
-  drop order
-forward:
-  add i i 1
-  lt i end else ascending
-  sub prior i 1
-  call slice_view_order_code_at<P,T> data policy prior i order ?
-  eq order 2 -> ascending next_forward
-next_forward:
-  drop order
-  jump forward
-begin_backward:
-  drop order
-reverse:
-  add i i 1
-  lt i end else descending
-  sub prior i 1
-  call slice_view_order_code_at<P,T> data policy prior i order ?
-  eq order 2 -> next_backward descending
-next_backward:
-  drop order
-  jump reverse
-ascending:
-  set stop i
-  set backward 0
-  return ok
-descending:
-  set stop i
-  set backward 1
-  return ok
-single:
-  set stop end
-  set backward 0
-  return ok
+surface frame {
+  let i:word, prior:word, order:word;
+  i = first +% 1;
+  if !(end <= i) {
+    invoke slice_view_order_code_at<P,T>(data, policy, first, i, order) ?;
+    if order != 2 {
+      drop(order);
+    forward:
+      i = i +% 1;
+      guard i < end else ascending;
+      prior = i -% 1;
+      invoke slice_view_order_code_at<P,T>(data, policy, prior, i, order) ?;
+      guard order == 2 -> ascending, next_forward;
+    next_forward:
+      drop(order);
+      goto forward;
+    }
+    drop(order);
+  reverse:
+    i = i +% 1;
+    guard i < end else descending;
+    prior = i -% 1;
+    invoke slice_view_order_code_at<P,T>(data, policy, prior, i, order) ?;
+    guard order == 2 -> next_backward, descending;
+  next_backward:
+    drop(order);
+    goto reverse;
+  ascending:
+    stop = i;
+    backward = 0;
+    return ok;
+  descending:
+    stop = i;
+    backward = 1;
+    return ok;
+  }
+  stop = end;
+  backward = 0;
+  return ok;
+}
 end
 
 # Merge original positions through one shared view; equal keys take the
 # left input first. No element moves while comparison can still refuse.
 private proc stable_merge_indices<P,T> in data:slice<T> policy:ref<P> src:owner dst:owner val first:word val middle:word val end:word ok = err =
-  locals i:word j:word out:word left:word right:word order:word
-  set i first
-  set j middle
-  set out first
+surface frame {
+  let i:word, j:word, out:word, left:word, right:word, order:word;
+  i = first;
+  j = middle;
+  out = first;
 next:
-  lt i middle -> has_left right_tail
-has_left:
-  lt j end -> compare left_tail
-compare:
-  owner.load left src i ?
-  owner.load right src j ?
-  call slice_view_order_code_at<P,T> data policy left right order ?
-  eq order 2 -> pick_right pick_left
-pick_left:
-  drop order
-  jump write_left
-pick_right:
-  drop order
-  jump write_right
-left_tail:
-  owner.load left src i ?
-write_left:
-  owner.store dst out left ?
-  add out out 1
-  add i i 1
-  jump next
-right_tail:
-  lt j end else done
-  owner.load right src j ?
+  if i < middle {
+    if j < end {
+      owner.load(left, src, i) ?;
+      owner.load(right, src, j) ?;
+      invoke slice_view_order_code_at<P,T>(data, policy, left, right, order) ?;
+      if order != 2 {
+        drop(order);
+        goto write_left;
+      }
+      drop(order);
+      goto write_right;
+    }
+    owner.load(left, src, i) ?;
+  write_left:
+    owner.store(dst, out, left) ?;
+    out = out +% 1;
+    i = i +% 1;
+    goto next;
+  }
+  guard j < end else done;
+  owner.load(right, src, j) ?;
 write_right:
-  owner.store dst out right ?
-  add out out 1
-  add j j 1
-  jump next
+  owner.store(dst, out, right) ?;
+  out = out +% 1;
+  j = j +% 1;
+  goto next;
 done:
-  return ok
+  return ok;
+}
 end
 
 private proc stable_run_indices in p:owner val first:word val end:word val backward:word ok = err =
-  locals i:word other:word source:word
-  set i first
-  sub other end 1
+surface frame {
+  let i:word, other:word, source:word;
+  i = first;
+  other = end -% 1;
 next:
-  lt i end else done
-  select.eq source backward 1 other i
-  owner.store p i source ?
-  add i i 1
-  sub other other 1
-  jump next
+  guard i < end else done;
+  select.eq(source, backward, 1, other, i);
+  owner.store(p, i, source) ?;
+  i = i +% 1;
+  other = other -% 1;
+  goto next;
 done:
-  return ok
+  return ok;
+}
 end
 
 private proc stable_index_plan<P,T> in data:slice<T> policy:ref<P> p:owner q:owner val n:word ok = err =
-  locals i:word width:word first:word middle:word end:word room:word temp:owner
-  set i 0
+surface frame {
+  let i:word, width:word, first:word, middle:word, end:word, room:word, temp:owner;
+  i = 0;
 indices:
-  lt i n else begin
-  owner.store p i i ?
-  add i i 1
-  jump indices
+  guard i < n else begin;
+  owner.store(p, i, i) ?;
+  i = i +% 1;
+  goto indices;
 begin:
-  set width 1
+  width = 1;
 pass:
-  set first 0
+  first = 0;
 pair:
-  lt first n else rotate
-  sub room n first
-  select.lt middle width room width room
-  add middle first middle
-  sub room n middle
-  select.lt end width room width room
-  add end middle end
-  call stable_merge_indices<P,T> data policy p q first middle end ?
-  set first end
-  jump pair
+  guard first < n else rotate;
+  room = n -% first;
+  select.lt(middle, width, room, width, room);
+  middle = first +% middle;
+  room = n -% middle;
+  select.lt(end, width, room, width, room);
+  end = middle +% end;
+  invoke stable_merge_indices<P,T>(data, policy, p, q, first, middle, end) ?;
+  first = end;
+  goto pair;
 rotate:
-  move p temp
-  move q p
-  move temp q
-  sub room n width
-  le room width -> done twice
-twice:
-  add width width width
-  jump pass
-done:
-  return ok
+  move(p, temp);
+  move(q, p);
+  move(temp, q);
+  room = n -% width;
+  if !(room <= width) {
+    width = width +% width;
+    goto pass;
+  }
+  return ok;
+}
 end
 
 # The plan maps destination to source. A cycle of k owners takes k-1 swaps.
 private proc stable_apply<T> in child:mutslice<T> p:owner val n:word ok = err =
-  locals first:word at:word source:word
-  set first 0
+surface frame {
+  let first:word, at:word, source:word;
+  first = 0;
 next:
-  lt first n else done
-  set at first
+  guard first < n else done;
+  at = first;
 cycle:
-  owner.load source p at ?
-  eq source first -> close exchange
-exchange:
-  slice.swap child at source ?
-  owner.store p at at ?
-  set at source
-  jump cycle
-close:
-  owner.store p at at ?
-  add first first 1
-  jump next
+  owner.load(source, p, at) ?;
+  if source != first {
+    slice.swap(child, at, source) ?;
+    owner.store(p, at, at) ?;
+    at = source;
+    goto cycle;
+  }
+  owner.store(p, at, at) ?;
+  first = first +% 1;
+  goto next;
 done:
-  return ok
+  return ok;
+}
 end
 
 # Stable sort with a no-allocation fallback. The common case of two natural
 # runs needs one comparison merge regardless of their lengths.
 proc slice_sort_by<P,T> in child:mutslice<T> policy:ref<P> ok = err =
-  locals data:slice<T> n:word cut:word stop:word left_back:word right_back:word p:owner q:owner tmp:owner
-  slice.len n child
-  slice.view data child ?
-  call stable_run_end<P,T> data policy 0 n cut left_back else bad_view
-  eq cut n -> one second
-one:
-  drop data
-  eq left_back 0 -> done reverse
-reverse:
-  slice.reverse child ?
-  return ok
-second:
-  call stable_run_end<P,T> data policy cut n stop right_back else bad_view
-  le n 16 -> fallback allocate
+surface frame {
+  let data:slice<T>, n:word, cut:word, stop:word, left_back:word, right_back:word, p:owner, q:owner, tmp:owner;
+  slice.len(n, child);
+  slice.view(data, child) ?;
+  invoke stable_run_end<P,T>(data, policy, 0, n, cut, left_back) else bad_view;
+  if cut == n {
+    drop(data);
+    guard left_back == 0 -> done, reverse;
+  reverse:
+    slice.reverse(child) ?;
+    return ok;
+  }
+  invoke stable_run_end<P,T>(data, policy, cut, n, stop, right_back) else bad_view;
+  guard n <= 16 -> fallback, allocate;
 allocate:
-  owner.new p n else fallback
-  owner.new q n else release_p
-  eq stop n -> two general
-two:
-  call stable_run_indices p 0 cut left_back else bad_plan
-  call stable_run_indices p cut n right_back else bad_plan
-  call stable_merge_indices<P,T> data policy p q 0 cut n else bad_plan
-  move p tmp
-  move q p
-  move tmp q
-  jump apply
-general:
-  call stable_index_plan<P,T> data policy p q n else bad_plan
+  owner.new(p, n) else fallback;
+  owner.new(q, n) else release_p;
+  if stop == n {
+    invoke stable_run_indices(p, 0, cut, left_back) else bad_plan;
+    invoke stable_run_indices(p, cut, n, right_back) else bad_plan;
+    invoke stable_merge_indices<P,T>(data, policy, p, q, 0, cut, n) else bad_plan;
+    move(p, tmp);
+    move(q, p);
+    move(tmp, q);
+    goto apply;
+  }
+  invoke stable_index_plan<P,T>(data, policy, p, q, n) else bad_plan;
 apply:
-  drop q
-  drop data
-  call stable_apply<T> child p n else bad_apply
-  drop p
+  drop(q);
+  drop(data);
+  invoke stable_apply<T>(child, p, n) else bad_apply;
+  drop(p);
 done:
-  return ok
+  return ok;
 release_p:
-  drop p
+  drop(p);
 fallback:
-  drop data
-  eq stop n -> rotate_left in_place
-rotate_left:
-  eq left_back 0 -> rotate_right turn_left
-turn_left:
-  call stable_reverse_run<T> child 0 cut ?
-rotate_right:
-  eq right_back 0 -> join turn_right
-turn_right:
-  call stable_reverse_run<T> child cut n ?
-join:
-  call stable_merge_runs<P,T> child policy 0 cut n ?
-  return ok
-in_place:
-  call stable_in_place<P,T> child policy n ?
-  return ok
+  drop(data);
+  if stop == n {
+    if left_back != 0 {
+      invoke stable_reverse_run<T>(child, 0, cut) ?;
+    }
+    if right_back != 0 {
+      invoke stable_reverse_run<T>(child, cut, n) ?;
+    }
+    invoke stable_merge_runs<P,T>(child, policy, 0, cut, n) ?;
+    return ok;
+  }
+  invoke stable_in_place<P,T>(child, policy, n) ?;
+  return ok;
 bad_plan:
-  drop p
-  drop q
+  drop(p);
+  drop(q);
 bad_view:
-  drop data
-  return err
+  drop(data);
+  return err;
 bad_apply:
-  drop p
-  return err
+  drop(p);
+  return err;
+}
 end
 
 private record CacheUnit
@@ -372,376 +378,387 @@ method settle_cached_key<P,K:ord> in policy:ref<P> key:K ok policy err policy
 # A projection refusal leaves the collected prefix in keys. A refused insert
 # also returns the single new pair that was never placed in the buffer.
 private proc cache_project_all<P,T,K:ord> in data:slice<T> policy:ref<P> keys:Vector<KeyValue<K,CacheUnit>> val n:word complete?:word pending?:KeyValue<K,CacheUnit> ok = complete err = pending
-  locals i:word item:ref<T> key:K unit:CacheUnit
-  set i 0
+surface frame {
+  let i:word, item:ref<T>, key:K, unit:CacheUnit;
+  i = 0;
 project:
-  lt i n else done
-  slice.get item data i else refused
-  call cache_key policy item key else failed_item
-  drop item
-  pack unit
-  pack pending key unit
-  buffer.put keys pending else unplaced
-  add i i 1
-  jump project
+  guard i < n else done;
+  slice.get(item, data, i) else refused;
+  invoke cache_key(policy, item, key) else failed_item;
+  drop(item);
+  pack(unit);
+  pack(pending, key, unit);
+  buffer.put(keys, pending) else unplaced;
+  i = i +% 1;
+  goto project;
 done:
-  set complete 1
-  return ok
+  complete = 1;
+  return ok;
 failed_item:
-  drop item
+  drop(item);
 refused:
-  set complete 0
-  return ok
+  complete = 0;
+  return ok;
 unplaced:
-  return err
+  return err;
+}
 end
 
 # Only mixed keys need an index array. An empty owner encodes a monotone run
 # and carries no backing allocation.
 private proc cached_order_plan<K> in keys:Vector<KeyValue<K,CacheUnit>> plan?:CachedPlan ok = plan err =
-  locals direction:word indices:owner
-  call vector_key_run_direction<K,CacheUnit> keys direction ?
-  eq direction 2 -> mixed monotone
-mixed:
-  call vector_key_permutation<K,CacheUnit> keys indices ?
-  jump ready
-monotone:
-  owner.new indices 0 ?
+surface frame {
+  let direction:word, indices:owner;
+  invoke vector_key_run_direction<K,CacheUnit>(keys, direction) ?;
+  if direction == 2 {
+    invoke vector_key_permutation<K,CacheUnit>(keys, indices) ?;
+    goto ready;
+  }
+  owner.new(indices, 0) ?;
 ready:
-  pack plan direction indices
-  return ok
+  pack(plan, direction, indices);
+  return ok;
+}
 end
 
 private proc apply_cached_plan<T> in child:mutslice<T> plan:CachedPlan ok child err child
-  locals direction:word indices:owner n:word
-  unpack plan direction indices
-  eq direction 2 -> permute monotone
-monotone:
-  drop indices
-  eq direction 0 -> done reverse
-reverse:
-  slice.reverse child ?
-  return ok
-permute:
-  slice.len n child
-  call stable_apply<T> child indices n else release
-  drop indices
+surface frame {
+  let direction:word, indices:owner, n:word;
+  unpack(plan, direction, indices);
+  if direction != 2 {
+    drop(indices);
+    guard direction == 0 -> done, reverse;
+  reverse:
+    slice.reverse(child) ?;
+    return ok;
+  }
+  slice.len(n, child);
+  invoke stable_apply<T>(child, indices, n) else release;
+  drop(indices);
 done:
-  return ok
+  return ok;
 release:
-  drop indices
-  return err
+  drop(indices);
+  return err;
+}
 end
 
 proc slice_sort_by_cached_key<P,T,K:ord> in child:mutslice<T> policy:ref<P> ok = err =
-  locals data:slice<T> n:word complete:word pending:KeyValue<K,CacheUnit> keys:Vector<KeyValue<K,CacheUnit>> plan:CachedPlan
-  slice.len n child
-  le n 1 -> done open
-open:
-  slice.view data child ?
-  buffer.init keys n else close_view
-  call cache_project_all<P,T,K> data policy keys n complete pending else unplaced
-  drop data
-  eq complete 1 else release_keys
-  call cached_order_plan<K> keys plan else release_keys
-  drop keys
-  call apply_cached_plan<T> child plan ?
-done:
-  return ok
+surface frame {
+  let data:slice<T>, n:word, complete:word, pending:KeyValue<K,CacheUnit>, keys:Vector<KeyValue<K,CacheUnit>>, plan:CachedPlan;
+  slice.len(n, child);
+  if !(n <= 1) {
+    slice.view(data, child) ?;
+    buffer.init(keys, n) else close_view;
+    invoke cache_project_all<P,T,K>(data, policy, keys, n, complete, pending) else unplaced;
+    drop(data);
+    guard complete == 1 else release_keys;
+    invoke cached_order_plan<K>(keys, plan) else release_keys;
+    drop(keys);
+    invoke apply_cached_plan<T>(child, plan) ?;
+  }
+  return ok;
 unplaced:
-  drop pending
-  drop keys
+  drop(pending);
+  drop(keys);
 close_view:
-  drop data
-  return err
+  drop(data);
+  return err;
 release_keys:
-  drop keys
-  return err
+  drop(keys);
+  return err;
+}
 end
 
 # Settle all acquired keys even if one settlement declines. Empty-only release
 # certifies that the buffer contains no outstanding resource.
 private proc settle_cache<P,K:ord> in keys:Vector<KeyValue<K,CacheUnit>> policy:ref<P> ok policy err policy
-  locals pair:KeyValue<K,CacheUnit> key:K unit:CacheUnit accepted:word
-  set accepted 1
+surface frame {
+  let pair:KeyValue<K,CacheUnit>, key:K, unit:CacheUnit, accepted:word;
+  accepted = 1;
 next:
-  buffer.take keys pair else empty
-  unpack pair key unit
-  drop unit
-  call settle_cached_key policy key -> next declined
+  buffer.take(keys, pair) else empty;
+  unpack(pair, key, unit);
+  drop(unit);
+  invoke settle_cached_key(policy, key) -> next, declined;
 declined:
-  set accepted 0
-  jump next
+  accepted = 0;
+  goto next;
 empty:
-  buffer.release_empty keys else next
-  eq accepted 1 -> done refused
-done:
-  return ok
-refused:
-  return err
+  buffer.release_empty(keys) else next;
+  if accepted == 1 {
+    return ok;
+  }
+  return err;
+}
 end
 
 # Projection, scratch or settlement refusal preserves the complete original
 # child. All keys settle before the first resident moves.
 proc slice_sort_by_cached_key_with_settlement<P,T,K:ord> in child:mutslice<T> policy:ref<P> ok = err =
-  locals data:slice<T> n:word complete:word pending:KeyValue<K,CacheUnit> keys:Vector<KeyValue<K,CacheUnit>> key:K unit:CacheUnit plan:CachedPlan
-  slice.len n child
-  le n 1 -> done open
-open:
-  slice.view data child ?
-  buffer.init keys n else close_view
-  call cache_project_all<P,T,K> data policy keys n complete pending else unplaced
-  drop data
-  eq complete 1 else refused_keys
-  call cached_order_plan<K> keys plan else refused_keys
-  call settle_cache<P,K> keys policy else failed_plan
-  call apply_cached_plan<T> child plan ?
-done:
-  return ok
+surface frame {
+  let data:slice<T>, n:word, complete:word, pending:KeyValue<K,CacheUnit>, keys:Vector<KeyValue<K,CacheUnit>>, key:K, unit:CacheUnit, plan:CachedPlan;
+  slice.len(n, child);
+  if !(n <= 1) {
+    slice.view(data, child) ?;
+    buffer.init(keys, n) else close_view;
+    invoke cache_project_all<P,T,K>(data, policy, keys, n, complete, pending) else unplaced;
+    drop(data);
+    guard complete == 1 else refused_keys;
+    invoke cached_order_plan<K>(keys, plan) else refused_keys;
+    invoke settle_cache<P,K>(keys, policy) else failed_plan;
+    invoke apply_cached_plan<T>(child, plan) ?;
+  }
+  return ok;
 unplaced:
-  drop data
-  unpack pending key unit
-  drop unit
-  call settle_cached_key policy key -> refused_keys refused_keys
+  drop(data);
+  unpack(pending, key, unit);
+  drop(unit);
+  invoke settle_cached_key(policy, key) -> refused_keys, refused_keys;
 refused_keys:
-  call settle_cache<P,K> keys policy -> refused refused
+  invoke settle_cache<P,K>(keys, policy) -> refused, refused;
 close_view:
-  drop data
+  drop(data);
 refused:
-  return err
+  return err;
 failed_plan:
-  drop plan
-  return err
+  drop(plan);
+  return err;
+}
 end
 
 # A word key has a known unsigned order. Unequal bytes are sufficient to
 # distinguish it, and a stable scatter keeps ties in original index order.
 private proc cached_word_at in keys:Vector<KeyValue<word,CacheUnit>> val i:word value?:word ok = value err =
-  locals pair:ref<KeyValue<word,CacheUnit>> key:ref<word>
-  buffer.borrow pair keys i ?
-  ref.field key pair key
-  ref.word value key
-  drop key
-  drop pair
-  return ok
+surface frame {
+  let pair:ref<KeyValue<word,CacheUnit>>, key:ref<word>;
+  buffer.borrow(pair, keys, i) ?;
+  ref.field(key, pair, key);
+  ref.word(value, key);
+  drop(key);
+  drop(pair);
+  return ok;
+}
 end
 
 private proc cached_word_indices in keys:Vector<KeyValue<word,CacheUnit>> p?:owner ok = p err =
-  locals n:word size:word bins:word i:word seed:word key:word variation:word differing:word shift:word digit:word bucket:word count:word prefix:word src:word dst:word at:word index:word
-  buffer.len n keys
-  le n 9223372036854775679 else refused
-  add bins n n
-  add size bins 256
-  call cached_word_at keys 0 seed ?
-  owner.new p size ?
-  set i 0
-  set variation 0
+surface frame {
+  let n:word, size:word, bins:word, i:word, seed:word, key:word, variation:word, differing:word, shift:word, digit:word, bucket:word, count:word, prefix:word, src:word, dst:word, at:word, index:word;
+  buffer.len(n, keys);
+  guard n <= 9223372036854775679 else refused;
+  bins = n +% n;
+  size = bins +% 256;
+  invoke cached_word_at(keys, 0, seed) ?;
+  owner.new(p, size) ?;
+  i = 0;
+  variation = 0;
 identity:
-  lt i n else begin
-  owner.store p i i else release
-  call cached_word_at keys i key else release
-  xor differing key seed
-  drop key
-  or variation variation differing
-  add i i 1
-  jump identity
+  guard i < n else begin;
+  owner.store(p, i, i) else release;
+  invoke cached_word_at(keys, i, key) else release;
+  differing = key ^ seed;
+  drop(key);
+  variation = variation | differing;
+  i = i +% 1;
+  goto identity;
 begin:
-  set src 0
-  set dst n
-  set shift 0
+  src = 0;
+  dst = n;
+  shift = 0;
 pass:
-  lt shift 64 else finish
-  shr digit variation shift
-  and digit digit 255
-  eq digit 0 -> advance clear
-clear:
-  set digit 0
-clear_next:
-  add bucket bins digit
-  owner.store p bucket 0 else release
-  add digit digit 1
-  lt digit 256 -> clear_next count_all
-count_all:
-  set i 0
-frequency:
-  lt i n else offsets
-  call cached_word_at keys i key else release
-  shr digit key shift
-  drop key
-  and digit digit 255
-  add bucket bins digit
-  owner.load count p bucket else release
-  add count count 1
-  owner.store p bucket count else release
-  add i i 1
-  jump frequency
-offsets:
-  set digit 0
-  set prefix 0
-offset:
-  add bucket bins digit
-  owner.load count p bucket else release
-  owner.store p bucket prefix else release
-  add prefix prefix count
-  add digit digit 1
-  lt digit 256 -> offset scatter
-scatter:
-  set i 0
-place:
-  lt i n else swap
-  add at src i
-  owner.load index p at else release
-  call cached_word_at keys index key else release
-  shr digit key shift
-  drop key
-  and digit digit 255
-  add bucket bins digit
-  owner.load prefix p bucket else release
-  add at dst prefix
-  owner.store p at index else release
-  add prefix prefix 1
-  owner.store p bucket prefix else release
-  add i i 1
-  jump place
-swap:
-  set at dst
-  set dst src
-  set src at
-advance:
-  add shift shift 8
-  jump pass
+  guard shift < 64 else finish;
+  shr(digit, variation, shift);
+  digit = digit & 255;
+  if digit != 0 {
+    digit = 0;
+  clear_next:
+    bucket = bins +% digit;
+    owner.store(p, bucket, 0) else release;
+    digit = digit +% 1;
+    guard digit < 256 -> clear_next, count_all;
+  count_all:
+    i = 0;
+  frequency:
+    guard i < n else offsets;
+    invoke cached_word_at(keys, i, key) else release;
+    shr(digit, key, shift);
+    drop(key);
+    digit = digit & 255;
+    bucket = bins +% digit;
+    owner.load(count, p, bucket) else release;
+    count = count +% 1;
+    owner.store(p, bucket, count) else release;
+    i = i +% 1;
+    goto frequency;
+  offsets:
+    digit = 0;
+    prefix = 0;
+  offset:
+    bucket = bins +% digit;
+    owner.load(count, p, bucket) else release;
+    owner.store(p, bucket, prefix) else release;
+    prefix = prefix +% count;
+    digit = digit +% 1;
+    guard digit < 256 -> offset, scatter;
+  scatter:
+    i = 0;
+  place:
+    guard i < n else swap;
+    at = src +% i;
+    owner.load(index, p, at) else release;
+    invoke cached_word_at(keys, index, key) else release;
+    shr(digit, key, shift);
+    drop(key);
+    digit = digit & 255;
+    bucket = bins +% digit;
+    owner.load(prefix, p, bucket) else release;
+    at = dst +% prefix;
+    owner.store(p, at, index) else release;
+    prefix = prefix +% 1;
+    owner.store(p, bucket, prefix) else release;
+    i = i +% 1;
+    goto place;
+  swap:
+    at = dst;
+    dst = src;
+    src = at;
+  }
+  shift = shift +% 8;
+  goto pass;
 finish:
-  eq src 0 -> done copy
+  guard src == 0 -> done, copy;
 copy:
-  set i 0
+  i = 0;
 copy_next:
-  lt i n else done
-  add at src i
-  owner.load index p at else release
-  owner.store p i index else release
-  add i i 1
-  jump copy_next
+  guard i < n else done;
+  at = src +% i;
+  owner.load(index, p, at) else release;
+  owner.store(p, i, index) else release;
+  i = i +% 1;
+  goto copy_next;
 done:
-  return ok
+  return ok;
 release:
-  drop p
+  drop(p);
 refused:
-  return err
+  return err;
+}
 end
 
 # A descending run must be strict so equal projected keys keep input order.
 private proc cached_word_run in keys:Vector<KeyValue<word,CacheUnit>> val first:word val n:word stop?:word reverse?:word ok = stop reverse err =
-  locals previous:word key:word
-  add stop first 1
-  set reverse 0
-  lt stop n else done
-  call cached_word_at keys first previous else refused
-  call cached_word_at keys stop key else refused
-  lt key previous -> descending advance
+surface frame {
+  let previous:word, key:word;
+  stop = first +% 1;
+  reverse = 0;
+  guard stop < n else done;
+  invoke cached_word_at(keys, first, previous) else refused;
+  invoke cached_word_at(keys, stop, key) else refused;
+  guard key < previous -> descending, advance;
 descending:
-  set reverse 1
+  reverse = 1;
 advance:
-  set previous key
-  drop key
-  add stop stop 1
-  lt stop n else done
-  call cached_word_at keys stop key else refused
-  eq reverse 0 -> ascending falling
-ascending:
-  le previous key -> advance done
-falling:
-  lt key previous -> advance done
+  previous = key;
+  drop(key);
+  stop = stop +% 1;
+  guard stop < n else done;
+  invoke cached_word_at(keys, stop, key) else refused;
+  if reverse == 0 {
+    guard previous <= key -> advance, done;
+  }
+  guard key < previous -> advance, done;
 done:
-  return ok
+  return ok;
 refused:
-  drop stop
-  drop reverse
-  return err
+  drop(stop);
+  drop(reverse);
+  return err;
+}
 end
 
 # Each source cursor names the next key in ascending order, even when its
 # original run is descending. The left run wins on a tie.
 private proc cached_merge_word_runs in keys:Vector<KeyValue<word,CacheUnit>> val middle:word val n:word val left_reverse:word val right_reverse:word p?:owner ok = p err =
-  locals i:word j:word at:word left:word right:word a:word b:word end_left:word end_right:word width:word
-  owner.new p n ?
-  set i 0
-  set j 0
-  set at 0
-  sub end_left middle 1
-  sub end_right n 1
-  sub width n middle
+surface frame {
+  let i:word, j:word, at:word, left:word, right:word, a:word, b:word, end_left:word, end_right:word, width:word;
+  owner.new(p, n) ?;
+  i = 0;
+  j = 0;
+  at = 0;
+  end_left = middle -% 1;
+  end_right = n -% 1;
+  width = n -% middle;
 next:
-  lt at n else done
-  eq left_reverse 0 -> left_forward left_back
-left_forward:
-  set left i
-  jump right_position
-left_back:
-  sub left end_left i
+  guard at < n else done;
+  if left_reverse == 0 {
+    left = i;
+    goto right_position;
+  }
+  left = end_left -% i;
 right_position:
-  eq right_reverse 0 -> right_forward right_back
-right_forward:
-  add right middle j
-  jump select_run
-right_back:
-  sub right end_right j
+  if right_reverse == 0 {
+    right = middle +% j;
+    goto select_run;
+  }
+  right = end_right -% j;
 select_run:
-  eq i middle -> take_right right_remains
-right_remains:
-  eq j width -> take_left compare
-compare:
-  call cached_word_at keys left a else failed
-  call cached_word_at keys right b else failed
-  le a b -> smaller_left smaller_right
-smaller_left:
-  drop a
-  drop b
-  jump take_left
-smaller_right:
-  drop a
-  drop b
-take_right:
-  owner.store p at right else failed
-  add j j 1
-  jump stored
+  if i != middle {
+    guard j == width -> take_left, compare;
+  compare:
+    invoke cached_word_at(keys, left, a) else failed;
+    invoke cached_word_at(keys, right, b) else failed;
+    if a <= b {
+      drop(a);
+      drop(b);
+      goto take_left;
+    }
+    drop(a);
+    drop(b);
+  }
+  owner.store(p, at, right) else failed;
+  j = j +% 1;
+  goto stored;
 take_left:
-  owner.store p at left else failed
-  add i i 1
+  owner.store(p, at, left) else failed;
+  i = i +% 1;
 stored:
-  add at at 1
-  jump next
+  at = at +% 1;
+  goto next;
 done:
-  return ok
+  return ok;
 failed:
-  drop p
-  return err
+  drop(p);
+  return err;
+}
 end
 
 private proc cached_word_plan in keys:Vector<KeyValue<word,CacheUnit>> plan?:CachedPlan ok = plan err =
-  locals n:word middle:word stop:word direction:word left_reverse:word right_reverse:word indices:owner
-  call vector_key_run_direction<word,CacheUnit> keys direction ?
-  eq direction 2 -> mixed monotone
-mixed:
-  buffer.len n keys
-  call cached_word_run keys 0 n middle left_reverse ?
-  call cached_word_run keys middle n stop right_reverse ?
-  eq stop n -> two general
-two:
-  call cached_merge_word_runs keys middle n left_reverse right_reverse indices ?
-  jump ready
-general:
-  call cached_word_indices keys indices ?
-  jump ready
-monotone:
-  owner.new indices 0 ?
+surface frame {
+  let n:word, middle:word, stop:word, direction:word, left_reverse:word, right_reverse:word, indices:owner;
+  invoke vector_key_run_direction<word,CacheUnit>(keys, direction) ?;
+  if direction == 2 {
+    buffer.len(n, keys);
+    invoke cached_word_run(keys, 0, n, middle, left_reverse) ?;
+    invoke cached_word_run(keys, middle, n, stop, right_reverse) ?;
+    if stop == n {
+      invoke cached_merge_word_runs(keys, middle, n, left_reverse, right_reverse, indices) ?;
+      goto ready;
+    }
+    invoke cached_word_indices(keys, indices) ?;
+    goto ready;
+  }
+  owner.new(indices, 0) ?;
 ready:
-  pack plan direction indices
-  return ok
+  pack(plan, direction, indices);
+  return ok;
+}
 end
 
 bind cached_order_plan<word> cached_word_plan
 
 proc slice_sort_by_cached_word_key<P,T> in child:mutslice<T> policy:ref<P> ok = err =
-  call slice_sort_by_cached_key<P,T,word> child policy ?
-  return ok
+surface frame {
+  invoke slice_sort_by_cached_key<P,T,word>(child, policy) ?;
+  return ok;
+}
 end

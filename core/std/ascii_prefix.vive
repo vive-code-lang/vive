@@ -1,61 +1,85 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 private proc prefix_view in src:bytes pattern:bytes fold:word yes:word ok = err =
-  locals n:word i:word a:word b:word delta:word letter:word left:word
-  bytes.len n pattern
-  set i 0
-block: sub left n i
-  lt left 8 -> short word
-word: bytes.read a src i u64le ?
-  bytes.read b pattern i u64le ?
-  xor delta a b
-  eq delta 0 -> advance folded
-folded: eq fold 0 -> miss case_bits
-# A change outside the case bit cannot be an ASCII letter pair.
-case_bits: and letter delta 0xdfdfdfdfdfdfdfdf
-  eq letter 0 -> tail miss
-advance: add i i 8
-  lt i n -> block hit
-short: eq fold 0 -> four tail
-four: lt left 4 -> two load_four
-load_four: bytes.read a src i u32le ?
-  bytes.read b pattern i u32le ?
-  eq a b -> after_four miss
-after_four: add i i 4
-  eq i n -> hit rest
-rest: sub left n i
-two: lt left 2 -> tail load_two
-load_two: bytes.read a src i u16le ?
-  bytes.read b pattern i u16le ?
-  eq a b -> after_two miss
-after_two: add i i 2
-  eq i n -> hit tail
-tail: bytes.read a src i u8 ?
-  bytes.read b pattern i u8 ?
-  eq a b -> next different
-different: eq fold 0 -> miss toggle
-toggle: xor delta a b
-  eq delta 32 -> letter_pair miss
-letter_pair: and letter a 0xdf
-  sub letter letter 65
-  lt letter 26 -> next miss
-next: add i i 1
-  lt i n -> tail hit
-hit: set yes 1
-  return ok
-miss: set yes 0
-  return ok
+surface frame {
+  let n:word, i:word, a:word, b:word, delta:word, letter:word, left:word;
+  n = pattern.len;
+  i = 0;
+block:
+  left = n -% i;
+  guard left < 8 -> short, word;
+word:
+  a = src.u64le[i];
+  b = pattern.u64le[i];
+  delta = a ^ b;
+  if delta != 0 {
+    guard fold == 0 -> miss, case_bits;
+  # A change outside the case bit cannot be an ASCII letter pair.
+  case_bits:
+    letter = delta & 0xdfdfdfdfdfdfdfdf;
+    guard letter == 0 -> tail, miss;
+  }
+  i = i +% 8;
+  guard i < n -> block, hit;
+short:
+  guard fold == 0 -> four, tail;
+four:
+  if !(left < 4) {
+    a = src.u32le[i];
+    b = pattern.u32le[i];
+    guard a == b -> after_four, miss;
+  after_four:
+    i = i +% 4;
+    guard i == n -> hit, rest;
+  rest:
+    left = n -% i;
+  }
+  guard left < 2 -> tail, load_two;
+load_two:
+  a = src.u16le[i];
+  b = pattern.u16le[i];
+  guard a == b -> after_two, miss;
+after_two:
+  i = i +% 2;
+  guard i == n -> hit, tail;
+tail:
+  a = src.u8[i];
+  b = pattern.u8[i];
+  guard a == b -> next, different;
+different:
+  guard fold == 0 -> miss, toggle;
+toggle:
+  delta = a ^ b;
+  guard delta == 32 -> letter_pair, miss;
+letter_pair:
+  letter = a & 0xdf;
+  letter = letter -% 65;
+  guard letter < 26 -> next, miss;
+next:
+  i = i +% 1;
+  guard i < n -> tail, hit;
+hit:
+  yes = 1;
+  return ok;
+miss:
+  yes = 0;
+  return ok;
+}
 end
 
 # Compare a bounded byte prefix. Folding accepts only ASCII letter pairs.
 proc ascii_prefix in src:bytes at:word pattern:bytes fold:word yes:word ok = err =
-  locals n:word
-  bytes.len n pattern
-  eq n 0 -> hit compare
-compare: call prefix_view src[at,n] pattern fold yes else miss
-  return ok
-hit: set yes 1
-  return ok
-miss: set yes 0
-  return ok
+surface frame {
+  let n:word;
+  n = pattern.len;
+  if n != 0 {
+    invoke prefix_view(src[at,n], pattern, fold, yes) else miss;
+    return ok;
+  }
+  yes = 1;
+  return ok;
+miss:
+  yes = 0;
+  return ok;
+}
 end

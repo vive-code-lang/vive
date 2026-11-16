@@ -2,103 +2,129 @@
 
 # Check all nonempty rows against one allocation. Stride is a signed word.
 proc byte_rows_within in offset:word capacity:word width:word count:word stride:word valid?:word ok = valid err =
-  locals last:word room:word magnitude:word travel:word steps:word rem:word
-  eq count 0 -> fits row
-row: eq width 0 -> fits beginning
-beginning: le offset capacity else invalid
-  sub room capacity offset
-  le width room else invalid
-  sub room room width
-  eq count 1 -> fits step
-step: eq stride 0 -> fits distance
-distance: sub last count 1
-  lt stride 0x8000000000000000 -> forward backward
-forward: set magnitude stride
-  jump product
-backward: sub magnitude 0 stride
-  set room offset
-product: le last 0xffffffff else wide
-  le magnitude 0xffffffff else wide
-  mul travel last magnitude
-  le travel room -> fits invalid
-wide: divmod steps rem room magnitude ?
-  le last steps -> fits invalid
-fits: set valid 1
-  return ok
-invalid: set valid 0
-  return ok
+surface frame {
+  let last:word, room:word, magnitude:word, travel:word, steps:word, rem:word;
+  guard count == 0 -> fits, row;
+row:
+  guard width == 0 -> fits, beginning;
+beginning:
+  guard offset <= capacity else invalid;
+  room = capacity -% offset;
+  guard width <= room else invalid;
+  room = room -% width;
+  guard count == 1 -> fits, step;
+step:
+  guard stride == 0 -> fits, distance;
+distance:
+  last = count -% 1;
+  if stride < 0x8000000000000000 {
+    magnitude = stride;
+    goto product;
+  }
+  magnitude = 0 -% stride;
+  room = offset;
+product:
+  guard last <= 0xffffffff else wide;
+  guard magnitude <= 0xffffffff else wide;
+  travel = last *% magnitude;
+  guard travel <= room -> fits, invalid;
+wide:
+  divmod(steps, rem, room, magnitude) ?;
+  guard last <= steps -> fits, invalid;
+fits:
+  valid = 1;
+  return ok;
+invalid:
+  valid = 0;
+  return ok;
+}
 end
 
 # Locate a single active row window. Stride and y are signed words.
 # A zero-width window can designate the one-past position.
 proc byte_row_offset in origin:word capacity:word stride:word y:word x:word width:word offset?:word ok = offset err =
-  locals limit:word step:word rows:word negative:word travel:word start:word room:word q:word r:word available:word tail:word
-  le origin capacity ?
-  le width capacity ?
-  sub limit capacity width
-  xor negative stride y
-  set step stride
-  set rows y
-  lt stride 0x8000000000000000 -> index flip_stride
-flip_stride: sub step 0 stride
-index: lt y 0x8000000000000000 -> grid flip_index
-flip_index: sub rows 0 y
-grid: eq step 0 -> zero nonzero
-nonzero: le step 0xffffffff else wide
-  le rows 0xffffffff else wide
-  mul travel rows step
-  lt negative 0x8000000000000000 -> forward backward
-zero: set travel 0
-forward: le origin limit ?
-  sub room limit origin
-  le x room ?
-  sub room room x
-  le travel room ?
-  add start origin x
-  add start start travel
-  jump done
-backward: le travel x -> gain loss
-gain: sub travel x travel
-  le origin limit ?
-  sub room limit origin
-  le travel room ?
-  add start origin travel
-  jump done
-loss: sub travel travel x
-  le travel origin ?
-  sub start origin travel
-  jump bounded
+surface frame {
+  let limit:word, step:word, rows:word, negative:word, travel:word, start:word, room:word, q:word, r:word, available:word, tail:word;
+  guard origin <= capacity;
+  guard width <= capacity;
+  limit = capacity -% width;
+  negative = stride ^ y;
+  step = stride;
+  rows = y;
+  if !(stride < 0x8000000000000000) {
+    step = 0 -% stride;
+  }
+  if !(y < 0x8000000000000000) {
+    rows = 0 -% y;
+  }
+  if step != 0 {
+    guard step <= 0xffffffff else wide;
+    guard rows <= 0xffffffff else wide;
+    travel = rows *% step;
+    guard negative < 0x8000000000000000 -> forward, backward;
+  }
+  travel = 0;
+forward:
+  guard origin <= limit;
+  room = limit -% origin;
+  guard x <= room;
+  room = room -% x;
+  guard travel <= room;
+  start = origin +% x;
+  start = start +% travel;
+  goto done;
+backward:
+  guard travel <= x -> gain, loss;
+gain:
+  travel = x -% travel;
+  guard origin <= limit;
+  room = limit -% origin;
+  guard travel <= room;
+  start = origin +% travel;
+  goto done;
+loss:
+  travel = travel -% x;
+  guard travel <= origin;
+  start = origin -% travel;
+  goto bounded;
 # The usual signed 32-bit coordinates fit one word of multiplication.
 # For wider inputs, compare quotients before multiplying.
-wide: lt negative 0x8000000000000000 -> wide_forward wide_backward
-wide_forward: le origin limit ?
-  sub room limit origin
-  le x room ?
-  sub room room x
-  divmod q r room step ?
-  le rows q ?
-  mul travel rows step
-  add start origin x
-  add start start travel
-  jump done
-wide_backward: divmod q r x step ?
-  le rows q -> within_x past_x
-within_x: mul travel rows step
-  jump gain
-past_x: sub rows rows q
-  divmod available tail origin step ?
-  le rows available -> within_origin crossing
-within_origin: mul travel rows step
-  sub start origin travel
-  add start start r
-  jump bounded
-# A final step can be covered jointly by the two remainders.
-crossing: sub rows rows available
-  eq rows 1 ?
-  sub travel step tail
-  le travel r ?
-  sub start r travel
-bounded: le start limit ?
-done: set offset start
-  return ok
+wide:
+  if negative < 0x8000000000000000 {
+    guard origin <= limit;
+    room = limit -% origin;
+    guard x <= room;
+    room = room -% x;
+    divmod(q, r, room, step) ?;
+    guard rows <= q;
+    travel = rows *% step;
+    start = origin +% x;
+    start = start +% travel;
+    goto done;
+  }
+  divmod(q, r, x, step) ?;
+  if rows <= q {
+    travel = rows *% step;
+    goto gain;
+  }
+  rows = rows -% q;
+  divmod(available, tail, origin, step) ?;
+  if rows <= available {
+    travel = rows *% step;
+    start = origin -% travel;
+    start = start +% r;
+    goto bounded;
+  # A final step can be covered jointly by the two remainders.
+  }
+  rows = rows -% available;
+  guard rows == 1;
+  travel = step -% tail;
+  guard travel <= r;
+  start = r -% travel;
+bounded:
+  guard start <= limit;
+done:
+  offset = start;
+  return ok;
+}
 end

@@ -2,18 +2,22 @@ import hash_table_storage.vive
 # Directory heads and links use slot + 1. A free cell lends its link to the
 # free list. Rehash reads cached digests without calling the stored policy.
 policy proc policy_hash<P,K> in policy:ref<P> key:ref<K> digest?:word ok = digest err =
-  ref.hash digest key
-  return ok
+surface frame {
+  ref.hash(digest, key);
+  return ok;
+}
 end
 # Equal keys must have the same digest. The policy owner can specialize both
 # operations together. Ordinary structural keys use this default.
 policy proc policy_equal<P,K> in policy:ref<P> left:ref<K> right:ref<K> ok = err =
-  locals equal:word
-  ref.eq equal left right
-  eq equal 1 else different
-  return ok
+surface frame {
+  let equal:word;
+  ref.eq(equal, left, right);
+  guard equal == 1 else different;
+  return ok;
 different:
-  return err
+  return err;
+}
 end
 
 private record PolicyCell<K,V> hash:word key:K value:V
@@ -22,327 +26,355 @@ private record SetMember
 private record PolicySet<K,P> map:PolicyMap<K,SetMember,P>
 
 proc policy_map_with_capacity_and_hasher<K,V,P> in cap:word builder:P map?:PolicyMap<K,V,P> ok cap map err cap builder
-  locals cells:slots<PolicyCell<K,V>> meta:owner mask:word top:word free:word room:word
-  eq cap 0 -> lazy sized
-lazy:
-  slots.init cells 0 ?
-  owner.new meta 0 else release_cells
-  set mask 0
-  jump ready
-sized:
-  set room 4
-  call chained_capacity_for room cap ?
-  call chained_storage<PolicyCell<K,V>> cells meta room mask ?
+surface frame {
+  let cells:slots<PolicyCell<K,V>>, meta:owner, mask:word, top:word, free:word, room:word;
+  if cap == 0 {
+    slots.init(cells, 0) ?;
+    owner.new(meta, 0) else release_cells;
+    mask = 0;
+    goto ready;
+  }
+  room = 4;
+  invoke chained_capacity_for(room, cap) ?;
+  invoke chained_storage<PolicyCell<K,V>>(cells, meta, room, mask) ?;
 ready:
-  set top 0
-  set free 0
-  pack map cells meta mask top free builder
-  return ok
+  top = 0;
+  free = 0;
+  pack(map, cells, meta, mask, top, free, builder);
+  return ok;
 release_cells:
-  slots.release_empty cells else broken
-  return err
+  slots.release_empty(cells) else broken;
+  return err;
 broken:
-  fault
+  fault();
+}
 end
 
 proc policy_map_with_hasher<K,V,P> in builder:P map?:PolicyMap<K,V,P> ok map err builder
-  call policy_map_with_capacity_and_hasher<K,V,P> 0 builder map ?
-  return ok
+surface frame {
+  invoke policy_map_with_capacity_and_hasher<K,V,P>(0, builder, map) ?;
+  return ok;
+}
 end
 proc policy_map_hasher<K,V,P> in map:ref<PolicyMap<K,V,P>> builder?:ref<P>@map ok = builder err =
-  ref.field builder map policy
-  return ok
+surface frame {
+  ref.field(builder, map, policy);
+  return ok;
+}
 end
 
 private proc policy_digest<K,V,P> in map:ref<PolicyMap<K,V,P>> key:ref<K> digest?:word ok = digest err =
-  call policy_hash map.policy key digest ?
-  return ok
+surface frame {
+  invoke policy_hash(map.policy, key, digest) ?;
+  return ok;
+}
 end
 
 
 # Move each occupied chain directly into the new directory, using cached digests.
 private proc policy_rehash<K,V> in cells:slots<PolicyCell<K,V>> meta:owner mask:word top:word free:word next_cap:word ok = err =
-  locals fresh:slots<PolicyCell<K,V>> nextmeta:owner old_dirs:word bucket:word cursor:word cap:word dirs:word newmask:word i:word out:word link:word prev:word head:word hash:word at:word key:PolicyCell<K,V> node:ref<PolicyCell<K,V>> tag:ref<word>
-  slots.capacity cap cells
-  eq next_cap cap -> done allocate
-allocate:
-  call chained_storage<PolicyCell<K,V>> fresh nextmeta next_cap newmask else refused
-  add dirs newmask 1
-  add old_dirs mask 1
-  set out 0
-  set bucket 0
-  eq top 0 -> install next_bucket
-next_bucket:
-  lt bucket old_dirs -> bucket_head install
-bucket_head:
-  owner.load cursor meta bucket else broken
-consume:
-  eq cursor 0 -> advance one
-one:
-  sub i cursor 1
-  add at old_dirs i
-  owner.load cursor meta at else broken
-  slots.take cells i key else broken
-  ref.local node key
-  ref.field tag node hash
-  ref.word hash tag
-  slots.put fresh out key else broken_key
-  and head hash newmask
-  owner.load prev nextmeta head else broken
-  add link out 1
-  owner.store nextmeta head link else broken
-  add at dirs out
-  owner.store nextmeta at prev else broken
-  add out out 1
-  jump consume
-advance:
-  add bucket bucket 1
-  jump next_bucket
-install:
-  slots.release_empty cells else broken
-  drop meta
-  move fresh cells
-  move nextmeta meta
-  set mask newmask
-  set top out
-  set free 0
-done:
-  return ok
+surface frame {
+  let fresh:slots<PolicyCell<K,V>>, nextmeta:owner, old_dirs:word, bucket:word, cursor:word, cap:word, dirs:word, newmask:word, i:word, out:word, link:word, prev:word, head:word, hash:word, at:word, key:PolicyCell<K,V>, node:ref<PolicyCell<K,V>>, tag:ref<word>;
+  slots.capacity(cap, cells);
+  if next_cap != cap {
+    invoke chained_storage<PolicyCell<K,V>>(fresh, nextmeta, next_cap, newmask) else refused;
+    dirs = newmask +% 1;
+    old_dirs = mask +% 1;
+    out = 0;
+    bucket = 0;
+    guard top == 0 -> install, next_bucket;
+  next_bucket:
+    guard bucket < old_dirs -> bucket_head, install;
+  bucket_head:
+    owner.load(cursor, meta, bucket) else broken;
+    while cursor != 0 {
+      i = cursor -% 1;
+      at = old_dirs +% i;
+      owner.load(cursor, meta, at) else broken;
+      slots.take(cells, i, key) else broken;
+      ref.local(node, key);
+      ref.field(tag, node, hash);
+      ref.word(hash, tag);
+      slots.put(fresh, out, key) else broken_key;
+      head = hash & newmask;
+      owner.load(prev, nextmeta, head) else broken;
+      link = out +% 1;
+      owner.store(nextmeta, head, link) else broken;
+      at = dirs +% out;
+      owner.store(nextmeta, at, prev) else broken;
+      out = out +% 1;
+    }
+    bucket = bucket +% 1;
+    goto next_bucket;
+  install:
+    slots.release_empty(cells) else broken;
+    drop(meta);
+    move(fresh, cells);
+    move(nextmeta, meta);
+    mask = newmask;
+    top = out;
+    free = 0;
+  }
+  return ok;
 refused:
-  return err
+  return err;
 broken:
-  fault
+  fault();
 broken_key:
-  fault
+  fault();
+}
 end
 
 proc policy_map_reserve<K,V,P> in map:PolicyMap<K,V,P> extra:word ok = err =
-  locals cells:slots<PolicyCell<K,V>> meta:owner mask:word top:word free:word builder:P live:word need:word room:word
-  eq extra 0 -> done open
-open:
-  unpack map cells meta mask top free builder
-  slots.len live cells
-  add need live extra
-  lt need live -> refused size
-size:
-  slots.capacity room cells
-  le need room -> restore grow
-grow:
-  select.lt room room 4 4 room
-  call chained_capacity_for room need else refused
-  call policy_rehash<K,V> cells meta mask top free room else refused
-restore:
-  pack map cells meta mask top free builder
-done:
-  return ok
+surface frame {
+  let cells:slots<PolicyCell<K,V>>, meta:owner, mask:word, top:word, free:word, builder:P, live:word, need:word, room:word;
+  if extra != 0 {
+    unpack(map, cells, meta, mask, top, free, builder);
+    slots.len(live, cells);
+    need = live +% extra;
+    guard need < live -> refused, size;
+  size:
+    slots.capacity(room, cells);
+    if !(need <= room) {
+      select.lt(room, room, 4, 4, room);
+      invoke chained_capacity_for(room, need) else refused;
+      invoke policy_rehash<K,V>(cells, meta, mask, top, free, room) else refused;
+    }
+    pack(map, cells, meta, mask, top, free, builder);
+  }
+  return ok;
 refused:
-  pack map cells meta mask top free builder
-  return err
+  pack(map, cells, meta, mask, top, free, builder);
+  return err;
+}
 end
 
 proc policy_map_capacity<K,V,P> in map:ref<PolicyMap<K,V,P>> cap?:word ok = cap err =
-  locals cells:ref<slots<PolicyCell<K,V>>>
-  ref.field cells map cells
-  slots.capacity cap cells
-  return ok
+surface frame {
+  let cells:ref<slots<PolicyCell<K,V>>>;
+  ref.field(cells, map, cells);
+  slots.capacity(cap, cells);
+  return ok;
+}
 end
 
 # pred names the word linking to the matched cell, or to zero at the chain end.
 private proc policy_find<K,V,P> in map:ref<PolicyMap<K,V,P>> query:ref<K> hash:word pred?:word i?:word cell?:ref<PolicyCell<K,V>>@map ok = pred i cell err = pred
-  locals cells:ref<slots<PolicyCell<K,V>>> meta:ref<owner> m:ref<word> mask:word dirs:word link:word stored:word
-  ref.field m map mask
-  ref.word mask m
-  add dirs mask 1
-  and pred hash mask
-  ref.field cells map cells
-  ref.field meta map meta
-  eq mask 0 -> missing probe
+surface frame {
+  let cells:ref<slots<PolicyCell<K,V>>>, meta:ref<owner>, m:ref<word>, mask:word, dirs:word, link:word, stored:word;
+  ref.field(m, map, mask);
+  ref.word(mask, m);
+  dirs = mask +% 1;
+  pred = hash & mask;
+  ref.field(cells, map, cells);
+  ref.field(meta, map, meta);
+  guard mask == 0 -> missing, probe;
 probe:
-  ref.load link meta pred else broken
-  eq link 0 -> missing candidate
+  ref.load(link, meta, pred) else broken;
+  guard link == 0 -> missing, candidate;
 candidate:
-  sub i link 1
-  slots.borrow cell cells i else broken
-  set stored cell.hash
-  eq stored hash else skip
-  call policy_equal map.policy cell.key query -> found skip
+  i = link -% 1;
+  slots.borrow(cell, cells, i) else broken;
+  set(stored, cell.hash);
+  guard stored == hash else skip;
+  invoke policy_equal(map.policy, cell.key, query) -> found, skip;
 skip:
-  add pred dirs i
-  drop cell
-  drop i
-  jump probe
+  pred = dirs +% i;
+  drop(cell);
+  drop(i);
+  goto probe;
 found:
-  return ok
+  return ok;
 missing:
-  return err
+  return err;
 broken:
-  fault
+  fault();
+}
 end
 
 proc policy_map_try_insert<K,V,P> in map:PolicyMap<K,V,P> key:K value:V duplicate?:word ok map err = duplicate
-  locals state:ref<PolicyMap<K,V,P>> query:ref<K> hash:word pred:word i:word resident:ref<PolicyCell<K,V>> cells:slots<PolicyCell<K,V>> meta:owner mask:word top:word free:word builder:P dirs:word at:word follow:word cap:word link:word cell:PolicyCell<K,V> growth:word
-  ref.local state map
-  ref.local query key
-  call policy_digest<K,V,P> state query hash else no_digest
-  call policy_find<K,V,P> state query hash pred i resident -> duplicate_key vacant
+surface frame {
+  let state:ref<PolicyMap<K,V,P>>, query:ref<K>, hash:word, pred:word, i:word, resident:ref<PolicyCell<K,V>>, cells:slots<PolicyCell<K,V>>, meta:owner, mask:word, top:word, free:word, builder:P, dirs:word, at:word, follow:word, cap:word, link:word, cell:PolicyCell<K,V>, growth:word;
+  ref.local(state, map);
+  ref.local(query, key);
+  invoke policy_digest<K,V,P>(state, query, hash) else no_digest;
+  invoke policy_find<K,V,P>(state, query, hash, pred, i, resident) -> duplicate_key, vacant;
 duplicate_key:
-  set duplicate 1
-  return err
+  duplicate = 1;
+  return err;
 vacant:
-  unpack map cells meta mask top free builder
-  eq free 0 -> end_pos reuse
-reuse:
-  sub i free 1
-  add dirs mask 1
-  add at dirs i
-  owner.load free meta at else broken
-  jump put
-end_pos:
-  slots.capacity cap cells
-  lt top cap -> extend grow
-grow:
-  set growth 2
-  call chained_capacity_grow cap growth else refused
-  call policy_rehash<K,V> cells meta mask top free cap else refused
-extend:
-  set i top
-  add top top 1
-  add dirs mask 1
-  add at dirs i
+  unpack(map, cells, meta, mask, top, free, builder);
+  if free != 0 {
+    i = free -% 1;
+    dirs = mask +% 1;
+    at = dirs +% i;
+    owner.load(free, meta, at) else broken;
+    goto put;
+  }
+  slots.capacity(cap, cells);
+  if !(top < cap) {
+    growth = 2;
+    invoke chained_capacity_grow(cap, growth) else refused;
+    invoke policy_rehash<K,V>(cells, meta, mask, top, free, cap) else refused;
+  }
+  i = top;
+  top = top +% 1;
+  dirs = mask +% 1;
+  at = dirs +% i;
 put:
-  and pred hash mask
-  owner.load follow meta pred else broken
-  owner.store meta at follow else broken
-  add link i 1
-  owner.store meta pred link else broken
-  pack cell hash key value
-  slots.put cells i cell else broken_cell
-  pack map cells meta mask top free builder
-  return ok
+  pred = hash & mask;
+  owner.load(follow, meta, pred) else broken;
+  owner.store(meta, at, follow) else broken;
+  link = i +% 1;
+  owner.store(meta, pred, link) else broken;
+  pack(cell, hash, key, value);
+  slots.put(cells, i, cell) else broken_cell;
+  pack(map, cells, meta, mask, top, free, builder);
+  return ok;
 refused:
-  pack map cells meta mask top free builder
-  set duplicate 0
-  return err
+  pack(map, cells, meta, mask, top, free, builder);
+  duplicate = 0;
+  return err;
 no_digest:
-  drop query
-  drop state
-  set duplicate 0
-  return err
+  drop(query);
+  drop(state);
+  duplicate = 0;
+  return err;
 broken:
-  fault
+  fault();
 broken_cell:
-  fault
+  fault();
+}
 end
 
 proc policy_map_get_key_value<K,V,P> in map:ref<PolicyMap<K,V,P>> query:ref<K> key?:ref<K>@map value?:ref<V>@map ok = key value err =
-  locals hash:word pred:word i:word cell:ref<PolicyCell<K,V>>
-  call policy_digest<K,V,P> map query hash ?
-  call policy_find<K,V,P> map query hash pred i cell ?
-  ref.field key cell key
-  ref.field value cell value
-  return ok
+surface frame {
+  let hash:word, pred:word, i:word, cell:ref<PolicyCell<K,V>>;
+  invoke policy_digest<K,V,P>(map, query, hash) ?;
+  invoke policy_find<K,V,P>(map, query, hash, pred, i, cell) ?;
+  ref.field(key, cell, key);
+  ref.field(value, cell, value);
+  return ok;
+}
 end
 
 proc policy_map_take_entry<K,V,P> in map:PolicyMap<K,V,P> query:ref<K> key?:K value?:V ok = key value err =
-  locals state:ref<PolicyMap<K,V,P>> hash:word pred:word i:word resident:ref<PolicyCell<K,V>> cells:slots<PolicyCell<K,V>> meta:owner mask:word top:word free:word builder:P dirs:word at:word next:word cell:PolicyCell<K,V> tag:word
-  ref.local state map
-  call policy_digest<K,V,P> state query hash else missing
-  call policy_find<K,V,P> state query hash pred i resident else missing
-  unpack map cells meta mask top free builder
-  add dirs mask 1
-  add at dirs i
-  owner.load next meta at else broken
-  owner.store meta pred next else broken
-  owner.store meta at free else broken
-  add free i 1
-  slots.take cells i cell else broken
-  unpack cell tag key value
-  pack map cells meta mask top free builder
-  return ok
+surface frame {
+  let state:ref<PolicyMap<K,V,P>>, hash:word, pred:word, i:word, resident:ref<PolicyCell<K,V>>, cells:slots<PolicyCell<K,V>>, meta:owner, mask:word, top:word, free:word, builder:P, dirs:word, at:word, next:word, cell:PolicyCell<K,V>, tag:word;
+  ref.local(state, map);
+  invoke policy_digest<K,V,P>(state, query, hash) else missing;
+  invoke policy_find<K,V,P>(state, query, hash, pred, i, resident) else missing;
+  unpack(map, cells, meta, mask, top, free, builder);
+  dirs = mask +% 1;
+  at = dirs +% i;
+  owner.load(next, meta, at) else broken;
+  owner.store(meta, pred, next) else broken;
+  owner.store(meta, at, free) else broken;
+  free = i +% 1;
+  slots.take(cells, i, cell) else broken;
+  unpack(cell, tag, key, value);
+  pack(map, cells, meta, mask, top, free, builder);
+  return ok;
 missing:
-  return err
+  return err;
 broken:
-  fault
+  fault();
+}
 end
 
 proc policy_set_with_capacity_and_hasher<K,P> in cap:word builder:P set?:PolicySet<K,P> ok cap set err cap builder
-  locals map:PolicyMap<K,SetMember,P>
-  call policy_map_with_capacity_and_hasher<K,SetMember,P> cap builder map ?
-  pack set map
-  return ok
+surface frame {
+  let map:PolicyMap<K,SetMember,P>;
+  invoke policy_map_with_capacity_and_hasher<K,SetMember,P>(cap, builder, map) ?;
+  pack(set, map);
+  return ok;
+}
 end
 
 proc policy_set_with_hasher<K,P> in builder:P set?:PolicySet<K,P> ok set err builder
-  call policy_set_with_capacity_and_hasher<K,P> 0 builder set ?
-  return ok
+surface frame {
+  invoke policy_set_with_capacity_and_hasher<K,P>(0, builder, set) ?;
+  return ok;
+}
 end
 
 proc policy_set_hasher<K,P> in set:ref<PolicySet<K,P>> builder?:ref<P>@set ok = builder err =
-  locals map:ref<PolicyMap<K,SetMember,P>>
-  ref.field map set map
-  call policy_map_hasher<K,SetMember,P> map builder else invalid
-  return ok
+surface frame {
+  let map:ref<PolicyMap<K,SetMember,P>>;
+  ref.field(map, set, map);
+  invoke policy_map_hasher<K,SetMember,P>(map, builder) else invalid;
+  return ok;
 invalid:
-  fault
+  fault();
+}
 end
 
 proc policy_set_capacity<K,P> in set:ref<PolicySet<K,P>> cap?:word ok = cap err =
-  locals map:ref<PolicyMap<K,SetMember,P>>
-  ref.field map set map
-  call policy_map_capacity<K,SetMember,P> map cap else failed
-  return ok
+surface frame {
+  let map:ref<PolicyMap<K,SetMember,P>>;
+  ref.field(map, set, map);
+  invoke policy_map_capacity<K,SetMember,P>(map, cap) else failed;
+  return ok;
 failed:
-  return err
+  return err;
+}
 end
 
 proc policy_set_reserve<K,P> in set:PolicySet<K,P> extra:word ok = err =
-  locals map:PolicyMap<K,SetMember,P>
-  unpack set map
-  call policy_map_reserve<K,SetMember,P> map extra else refused
-  pack set map
-  return ok
+surface frame {
+  let map:PolicyMap<K,SetMember,P>;
+  unpack(set, map);
+  invoke policy_map_reserve<K,SetMember,P>(map, extra) else refused;
+  pack(set, map);
+  return ok;
 refused:
-  pack set map
-  return err
+  pack(set, map);
+  return err;
+}
 end
 
 proc policy_set_insert<K,P> in set:PolicySet<K,P> key:K inserted?:word ok set inserted err set key
-  locals map:PolicyMap<K,SetMember,P> member:SetMember duplicate:word
-  unpack set map
-  pack member
-  call policy_map_try_insert<K,SetMember,P> map key member duplicate else retained
-  pack set map
-  set inserted 1
-  return ok
+surface frame {
+  let map:PolicyMap<K,SetMember,P>, member:SetMember, duplicate:word;
+  unpack(set, map);
+  pack(member);
+  invoke policy_map_try_insert<K,SetMember,P>(map, key, member, duplicate) else retained;
+  pack(set, map);
+  inserted = 1;
+  return ok;
 retained:
-  drop member
-  pack set map
-  eq duplicate 1 -> present refused
-present:
-  drop key
-  set inserted 0
-  return ok
-refused:
-  return err
+  drop(member);
+  pack(set, map);
+  if duplicate == 1 {
+    drop(key);
+    inserted = 0;
+    return ok;
+  }
+  return err;
+}
 end
 
 proc policy_set_get<K,P> in set:ref<PolicySet<K,P>> query:ref<K> key?:ref<K>@set ok = key err =
-  locals map:ref<PolicyMap<K,SetMember,P>> marker:ref<SetMember>
-  ref.field map set map
-  call policy_map_get_key_value<K,SetMember,P> map query key marker else absent
-  return ok
+surface frame {
+  let map:ref<PolicyMap<K,SetMember,P>>, marker:ref<SetMember>;
+  ref.field(map, set, map);
+  invoke policy_map_get_key_value<K,SetMember,P>(map, query, key, marker) else absent;
+  return ok;
 absent:
-  return err
+  return err;
+}
 end
 
 proc policy_set_take<K,P> in set:PolicySet<K,P> query:ref<K> key?:K ok = key err =
-  locals map:PolicyMap<K,SetMember,P> member:SetMember
-  unpack set map
-  call policy_map_take_entry<K,SetMember,P> map query key member else absent
-  drop member
-  pack set map
-  return ok
+surface frame {
+  let map:PolicyMap<K,SetMember,P>, member:SetMember;
+  unpack(set, map);
+  invoke policy_map_take_entry<K,SetMember,P>(map, query, key, member) else absent;
+  drop(member);
+  pack(set, map);
+  return ok;
 absent:
-  pack set map
-  return err
+  pack(set, map);
+  return err;
+}
 end

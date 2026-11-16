@@ -2,40 +2,46 @@ import slice_search.vive
 
 # Vector results are absolute; slice results are relative to the borrowed window.
 proc vector_lower_bound<T> in data:ref<Vector<T>> first:word end:word key:ref<T> pos?:word ok = pos err =
-  locals view:slice<T>
-  call vector_slice<T> data first end view else invalid
-  call slice_lower_bound<T> view key pos else release
-  drop view
-  add pos pos first
-  return ok
+surface frame {
+  let view:slice<T>;
+  invoke vector_slice<T>(data, first, end, view) else invalid;
+  invoke slice_lower_bound<T>(view, key, pos) else release;
+  drop(view);
+  pos = pos +% first;
+  return ok;
 release:
-  drop view
+  drop(view);
 invalid:
-  return err
+  return err;
+}
 end
 
 proc vector_upper_bound<T> in data:ref<Vector<T>> first:word end:word key:ref<T> pos?:word ok = pos err =
-  locals view:slice<T>
-  call vector_slice<T> data first end view else invalid
-  call slice_upper_bound<T> view key pos else release
-  drop view
-  add pos pos first
-  return ok
+surface frame {
+  let view:slice<T>;
+  invoke vector_slice<T>(data, first, end, view) else invalid;
+  invoke slice_upper_bound<T>(view, key, pos) else release;
+  drop(view);
+  pos = pos +% first;
+  return ok;
 release:
-  drop view
+  drop(view);
 invalid:
-  return err
+  return err;
+}
 end
 
 proc vector_binary_search<T> in data:ref<Vector<T>> first:word end:word key:ref<T> pos?:word found?:word ok = pos found err =
-  locals view:slice<T>
-  call vector_slice<T> data first end view else invalid
-  call slice_binary_search<T> view key pos found else release
-  drop view
-  add pos pos first
-  return ok
+surface frame {
+  let view:slice<T>;
+  invoke vector_slice<T>(data, first, end, view) else invalid;
+  invoke slice_binary_search<T>(view, key, pos, found) else release;
+  drop(view);
+  pos = pos +% first;
+  return ok;
 release:
-  drop view
+  drop(view);
 invalid:
-  return err
+  return err;
+}
 end

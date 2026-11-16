@@ -3,27 +3,30 @@
 # Each low seven-bit sum stays within its own byte. The remaining high bits
 # mark exactly the matching lanes in either scan direction.
 proc word_byte_equal_lanes in val value:word val repeated:word mask?:word ok = mask err =
-  locals bits:word low:word
-  xor bits value repeated
-  and low bits 0x7f7f7f7f7f7f7f7f
-  add low low 0x7f7f7f7f7f7f7f7f
-  or low low bits
-  or low low 0x7f7f7f7f7f7f7f7f
-  xor mask low 0xffffffffffffffff
-  return ok
+surface frame {
+  let bits:word, low:word;
+  bits = value ^ repeated;
+  low = bits & 0x7f7f7f7f7f7f7f7f;
+  low = low +% 0x7f7f7f7f7f7f7f7f;
+  low = low | bits;
+  low = low | 0x7f7f7f7f7f7f7f7f;
+  mask = low ^ 0xffffffffffffffff;
+  return ok;
+}
 end
 
 proc word_byte_matching_lane in val mask:word val reverse:word lane?:word ok = lane err =
-  locals bit:word
-  eq reverse 0 -> first last
-first:
-  clz bit mask
-  shr lane bit 3
-  return ok
-last:
-  ctz bit mask
-  shr lane bit 3
-  sub lane 7 lane
-  return ok
+surface frame {
+  let bit:word;
+  if reverse == 0 {
+    clz(bit, mask);
+    lane = bit >> 3;
+    return ok;
+  }
+  ctz(bit, mask);
+  lane = bit >> 3;
+  lane = 7 -% lane;
+  return ok;
+}
 end
 

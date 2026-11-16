@@ -3,20 +3,20 @@ import crc32_step.vive
 
 # Continue a reflected IEEE CRC32. The caller chooses initial/final XOR values.
 proc crc32_ieee_update_portable in src:bytes crc:word ok = err =
-  locals at:word n:word octet:word index:word
-  bytes.len n src
-  set at 0
-  and crc crc 0xffffffff
-loop:
-  eq at n -> done next
-next:
-  bytes.load octet src at ?
-  xor index crc octet
-  and index index 255
-  call crc32_ieee_step8 index ?
-  shr crc crc 8
-  xor crc crc index
-  add at at 1
-  jump loop
-done: return ok
+surface frame {
+  let at:word, n:word, octet:word, index:word;
+  n = src.len;
+  at = 0;
+  crc = crc & 0xffffffff;
+  while at != n {
+    octet = src[at];
+    index = crc ^ octet;
+    index = index & 255;
+    invoke crc32_ieee_step8(index) ?;
+    crc = crc >> 8;
+    crc = crc ^ index;
+    at = at +% 1;
+  }
+  return ok;
+}
 end

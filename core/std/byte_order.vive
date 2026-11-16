@@ -2,80 +2,101 @@
 
 # Compare equal-length views. The last word can overlap because all earlier bytes match.
 private proc byte_compare_prefix in a:bytes b:bytes result?:word ok = result err =
-  locals limit:word m:word last:word pair:word i:word x:word y:word
-  bytes.len limit a
-  bytes.len m b
-  eq limit m ?
-  set i 0
-  lt limit 8 -> tail first
-first: bytes.read x a 0 u64be ?
-  bytes.read y b 0 u64be ?
-  eq x y -> matched order
-matched: set i 8
-  le 136 limit -> tail short
-short: sub last limit 8
-  le last i -> final pair_limit
-pair_limit: sub pair last 8
-two: lt i pair -> first_of_two one
-first_of_two: bytes.read x a i u64be ?
-  bytes.read y b i u64be ?
-  eq x y -> second_of_two order
-second_of_two: add i i 8
-  bytes.read x a i u64be ?
-  bytes.read y b i u64be ?
-  eq x y -> advance order
-advance: add i i 8
-  jump two
-one: lt i last -> extra final
-extra: bytes.read x a i u64be ?
-  bytes.read y b i u64be ?
-  eq x y -> final order
-final: bytes.read x a last u64be ?
-  bytes.read y b last u64be ?
-  eq x y -> equal order
-tail: lt i limit -> byte equal
-byte: bytes.load x a i ?
-  bytes.load y b i ?
-  eq x y -> next order
-next: add i i 1
-  jump tail
-order: lt x y -> less greater
-less: set result 0
-  return ok
-equal: set result 1
-  return ok
-greater: set result 2
-  return ok
+surface frame {
+  let limit:word, m:word, last:word, pair:word, i:word, x:word, y:word;
+  limit = a.len;
+  m = b.len;
+  guard limit == m;
+  i = 0;
+  guard limit < 8 -> tail, first;
+first:
+  x = a.u64be[0];
+  y = b.u64be[0];
+  guard x == y -> matched, order;
+matched:
+  i = 8;
+  guard 136 <= limit -> tail, short;
+short:
+  last = limit -% 8;
+  guard last <= i -> final, pair_limit;
+pair_limit:
+  pair = last -% 8;
+  while i < pair {
+    x = a.u64be[i];
+    y = b.u64be[i];
+    guard x == y -> second_of_two, order;
+  second_of_two:
+    i = i +% 8;
+    x = a.u64be[i];
+    y = b.u64be[i];
+    guard x == y -> advance, order;
+  advance:
+    i = i +% 8;
+  }
+  guard i < last -> extra, final;
+extra:
+  x = a.u64be[i];
+  y = b.u64be[i];
+  guard x == y -> final, order;
+final:
+  x = a.u64be[last];
+  y = b.u64be[last];
+  guard x == y -> equal, order;
+tail:
+  guard i < limit -> byte, equal;
+byte:
+  x = a[i];
+  y = b[i];
+  guard x == y -> next, order;
+next:
+  i = i +% 1;
+  goto tail;
+order:
+  if x < y {
+    result = 0;
+    return ok;
+  equal:
+    result = 1;
+    return ok;
+  }
+  result = 2;
+  return ok;
+}
 end
 
 
 proc byte_compare in left:bytes right:bytes order?:word ok = order err =
-  locals n:word m:word common:word relation?:word
-  bytes.len n left
-  bytes.len m right
-  select.lt common n m n m
-  call byte_compare_prefix left[0,common] right[0,common] relation ?
-  eq relation 1 -> sizes different
-different: set order relation
-  return ok
-sizes: eq n m -> equal unequal
-unequal: select.lt order n m 0 2
-  return ok
-equal: set order 1
-  return ok
+surface frame {
+  let n:word, m:word, common:word, relation:word;
+  n = left.len;
+  m = right.len;
+  select.lt(common, n, m, n, m);
+  invoke byte_compare_prefix(left[0,common], right[0,common], relation) ?;
+  if relation != 1 {
+    order = relation;
+    return ok;
+  }
+  if n != m {
+    select.lt(order, n, m, 0, 2);
+    return ok;
+  }
+  order = 1;
+  return ok;
+}
 end
 
 # Unequal lengths cannot compare equal, even if their shared prefix matches.
 proc byte_equal in left:bytes right:bytes equal?:word ok = equal err =
-  locals n:word m:word order?:word
-  bytes.len n left
-  bytes.len m right
-  eq n m -> compare different
-compare:
-  call byte_compare left right order ?
-  select.eq equal order 1 1 0
-  return ok
-different:
-  set equal 0
-  return ok
+surface frame {
+  let n:word, m:word, order:word;
+  n = left.len;
+  m = right.len;
+  if n == m {
+    invoke byte_compare(left, right, order) ?;
+    equal = order == 1;
+    return ok;
+  }
+  equal = 0;
+  return ok;
+}
 end

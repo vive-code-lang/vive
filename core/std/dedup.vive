@@ -4,80 +4,81 @@ import compaction.vive
 # Alternate the two shared positions. Each input is borrowed once until the
 # first equal pair, without transferring a loan from one local to another.
 private proc first_duplicate<T> in data:ref<Vector<T>> start?:word ok = start err =
-  locals a:ref<T> b:ref<T> pos:word same:word
-  buffer.borrow a data 0 else unique
-  set pos 1
+surface frame {
+  let a:ref<T>, b:ref<T>, pos:word, same:word;
+  buffer.borrow(a, data, 0) else unique;
+  pos = 1;
 read_b:
-  buffer.borrow b data pos else end_a
-  ref.eq same a b
-  drop a
-  eq same 0 -> advance_b found_b
-advance_b:
-  add pos pos 1
-  buffer.borrow a data pos else end_b
-  ref.eq same b a
-  drop b
-  eq same 0 -> advance_a found_a
-advance_a:
-  add pos pos 1
-  jump read_b
-found_a:
-  drop a
-  jump found
-found_b:
-  drop b
+  buffer.borrow(b, data, pos) else end_a;
+  ref.eq(same, a, b);
+  drop(a);
+  if same == 0 {
+    pos = pos +% 1;
+    buffer.borrow(a, data, pos) else end_b;
+    ref.eq(same, b, a);
+    drop(b);
+    if same == 0 {
+      pos = pos +% 1;
+      goto read_b;
+    }
+    drop(a);
+    goto found;
+  }
+  drop(b);
 found:
-  sub start pos 1
-  return ok
+  start = pos -% 1;
+  return ok;
 end_a:
-  drop a
-  return err
+  drop(a);
+  return err;
 end_b:
-  drop b
+  drop(b);
 unique:
-  return err
+  return err;
+}
 end
 
 # Hold the first owner of the current run. It can be borrowed across advances
 # of the independent cursor, and is kept when a new run begins.
 proc vector_dedup<T> in vec:Vector<T> ok = err =
-  locals cur:compact<T> first:T item:T prior:ref<T> candidate:ref<T> same:word whole:ref<Vector<T>> start:word
-  ref.local whole vec
-  call first_duplicate<T> whole start else unique
-  drop whole
-  compact.open cur vec start else refused
-  compact.next cur first else finish
+surface frame {
+  let cur:compact<T>, first:T, item:T, prior:ref<T>, candidate:ref<T>, same:word, whole:ref<Vector<T>>, start:word;
+  ref.local(whole, vec);
+  invoke first_duplicate<T>(whole, start) else unique;
+  drop(whole);
+  compact.open(cur, vec, start) else refused;
+  compact.next(cur, first) else finish;
 run:
-  ref.local prior first
+  ref.local(prior, first);
 scan:
-  compact.next cur item else last
-  ref.local candidate item
-  ref.eq same prior candidate
-  drop candidate
-  eq same 0 -> change discard
-discard:
-  drop item
-  jump scan
-change:
-  drop prior
-  compact.keep cur first else held_both
-  move item first
-  jump run
+  compact.next(cur, item) else last;
+  ref.local(candidate, item);
+  ref.eq(same, prior, candidate);
+  drop(candidate);
+  if same != 0 {
+    drop(item);
+    goto scan;
+  }
+  drop(prior);
+  compact.keep(cur, first) else held_both;
+  move(item, first);
+  goto run;
 last:
-  drop prior
-  compact.keep cur first else held_first
+  drop(prior);
+  compact.keep(cur, first) else held_first;
 finish:
-  call compact_finish<T> cur vec -> done done
+  invoke compact_finish<T>(cur, vec) -> done, done;
 done:
-  return ok
+  return ok;
 held_both:
-  drop item
+  drop(item);
 held_first:
-  drop first
-  call compact_finish<T> cur vec -> refused refused
+  drop(first);
+  invoke compact_finish<T>(cur, vec) -> refused, refused;
 refused:
-  return err
+  return err;
 unique:
-  drop whole
-  return ok
+  drop(whole);
+  return ok;
+}
 end

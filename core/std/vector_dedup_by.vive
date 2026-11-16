@@ -6,57 +6,67 @@ resource VectorDedupBy<T> cursor:compact<T> earlier:T
 resource VectorDedupPair<T> cursor:compact<T>
 
 proc vector_dedup_by<T> in vec:Vector<T> scan?:VectorDedupBy<T> ok scan err vec
-  locals cursor:compact<T> earlier:T
-  compact.open cursor vec
-  compact.next cursor earlier else empty
-  pack scan cursor earlier
-  return ok
+surface frame {
+  let cursor:compact<T>, earlier:T;
+  compact.open(cursor, vec);
+  compact.next(cursor, earlier) else empty;
+  pack(scan, cursor, earlier);
+  return ok;
 empty:
-  call compact_finish<T> cursor vec -> refused refused
+  invoke compact_finish<T>(cursor, vec) -> refused, refused;
 refused:
-  return err
+  return err;
+}
 end
 
 # Rust supplies the later element first and the last kept element second.
 proc vector_dedup_pair<T> in scan:VectorDedupBy<T> pair?:VectorDedupPair<T> later?:T earlier?:T ok pair later earlier err scan
-  locals cursor:compact<T>
-  unpack scan cursor earlier
-  compact.next cursor later else exhausted
-  pack pair cursor
-  return ok
+surface frame {
+  let cursor:compact<T>;
+  unpack(scan, cursor, earlier);
+  compact.next(cursor, later) else exhausted;
+  pack(pair, cursor);
+  return ok;
 exhausted:
-  pack scan cursor earlier
-  return err
+  pack(scan, cursor, earlier);
+  return err;
+}
 end
 
 # The caller keeps the later duplicate and can settle it explicitly.
 proc vector_dedup_same<T> in pair:VectorDedupPair<T> earlier:T scan?:VectorDedupBy<T> ok scan err scan
-  locals cursor:compact<T>
-  unpack pair cursor
-  pack scan cursor earlier
-  return ok
+surface frame {
+  let cursor:compact<T>;
+  unpack(pair, cursor);
+  pack(scan, cursor, earlier);
+  return ok;
+}
 end
 
 # A comparison owns two original vacancies. Refill the earlier one and carry later.
 proc vector_dedup_distinct<T> in pair:VectorDedupPair<T> later:T earlier:T scan?:VectorDedupBy<T> ok scan err scan
-  locals cursor:compact<T>
-  unpack pair cursor
+surface frame {
+  let cursor:compact<T>;
+  unpack(pair, cursor);
 keep:
-  compact.keep cursor earlier -> advance keep
+  compact.keep(cursor, earlier) -> advance, keep;
 advance:
-  pack scan cursor later
-  return ok
+  pack(scan, cursor, later);
+  return ok;
+}
 end
 
 proc vector_dedup_finish<T> in scan:VectorDedupBy<T> vec?:Vector<T> ok vec err vec
-  locals cursor:compact<T> earlier:T
-  unpack scan cursor earlier
+surface frame {
+  let cursor:compact<T>, earlier:T;
+  unpack(scan, cursor, earlier);
 keep:
-  compact.keep cursor earlier -> close keep
+  compact.keep(cursor, earlier) -> close, keep;
 close:
-  call compact_finish<T> cursor vec -> done done
+  invoke compact_finish<T>(cursor, vec) -> done, done;
 done:
-  return ok
+  return ok;
+}
 end
 
 # A projection can edit its resident on either exit. Each decision visits the
@@ -68,34 +78,40 @@ method settle_vector_dedup_value<S,V> in settlement:S value:V ok settlement err 
 private record ImplicitDedupSettlement
 
 private proc equal_dedup_keys<K:key> in settlement:ImplicitDedupSettlement left:ref<K> right:ref<K> equal?:word ok = equal err =
-  ref.eq equal left right
-  return ok
+surface frame {
+  ref.eq(equal, left, right);
+  return ok;
+}
 end
 bind equal_vector_dedup_keys<ImplicitDedupSettlement,_> equal_dedup_keys
 
 private proc drop_dedup_value<V> in settlement:ImplicitDedupSettlement value:V ok settlement err settlement
-  drop value
-  return ok
+surface frame {
+  drop(value);
+  return ok;
+}
 end
 bind settle_vector_dedup_value<ImplicitDedupSettlement,_> drop_dedup_value
 
 private proc vector_equal_projected_keys<P,S,T,K> in policy:P settlement:S later:T earlier:T same?:word ok = same err =
-  locals a:K b:K left:ref<K> right:ref<K> equal:word
-  call project_vector_dedup_key policy later a ?
-  call project_vector_dedup_key policy earlier b else first_only
-  ref.local left a
-  ref.local right b
-  call equal_vector_dedup_keys settlement left right equal else comparison_refused
-  call settle_vector_dedup_value settlement b else first_only
-  call settle_vector_dedup_value settlement a ?
-  set same equal
-  return ok
+surface frame {
+  let a:K, b:K, left:ref<K>, right:ref<K>, equal:word;
+  invoke project_vector_dedup_key(policy, later, a) ?;
+  invoke project_vector_dedup_key(policy, earlier, b) else first_only;
+  ref.local(left, a);
+  ref.local(right, b);
+  invoke equal_vector_dedup_keys(settlement, left, right, equal) else comparison_refused;
+  invoke settle_vector_dedup_value(settlement, b) else first_only;
+  invoke settle_vector_dedup_value(settlement, a) ?;
+  same = equal;
+  return ok;
 comparison_refused:
-  call settle_vector_dedup_value settlement b -> first_only first_only
+  invoke settle_vector_dedup_value(settlement, b) -> first_only, first_only;
 first_only:
-  call settle_vector_dedup_value settlement a -> refused refused
+  invoke settle_vector_dedup_value(settlement, a) -> refused, refused;
 refused:
-  return err
+  return err;
+}
 end
 
 # The comparison borrows neither resident across the next iteration. Its ordinary
@@ -110,8 +126,10 @@ private record ProjectedDedupComparison
 private method decide_vector_dedup_pair<D,P,S,T,K> in policy:P settlement:S later:T earlier:T same?:word ok = same err =
 
 private proc compare_vector_dedup_items<P,S,T,K> in policy:P settlement:S later:T earlier:T same?:word ok = same err =
-  call same_vector_dedup_items policy later earlier same ?
-  return ok
+surface frame {
+  invoke same_vector_dedup_items(policy, later, earlier, same) ?;
+  return ok;
+}
 end
 bind decide_vector_dedup_pair<MutableDedupComparison,_,_,_,_> compare_vector_dedup_items
 bind decide_vector_dedup_pair<ProjectedDedupComparison,_,_,_,_> vector_equal_projected_keys
@@ -119,188 +137,202 @@ bind decide_vector_dedup_pair<ProjectedDedupComparison,_,_,_,_> vector_equal_pro
 # Each keep refills a hole opened by next. The callback receives only the
 # residents, so it cannot change these cursor positions.
 private proc vector_dedup_adjacent<D,P,S,T,K> in vec:Vector<T> policy:P settlement:S ok = err =
-  locals cursor:compact<T> later:T earlier:T same:word n:word
-  buffer.len n vec
-  lt 1 n else done
-  compact.open cursor vec
-  compact.next cursor earlier else finish
+surface frame {
+  let cursor:compact<T>, later:T, earlier:T, same:word, n:word;
+  buffer.len(n, vec);
+  guard 1 < n else done;
+  compact.open(cursor, vec);
+  compact.next(cursor, earlier) else finish;
 next:
-  compact.next cursor later else keep_last
-  call decide_vector_dedup_pair<D,P,S,T,K> policy settlement later earlier same else restore
-  eq same 0 -> distinct duplicate
-distinct:
-  drop same
-keep_earlier:
-  compact.keep cursor earlier -> advance keep_earlier
-advance:
-  move later earlier
-  jump next
-duplicate:
-  drop same
-  call settle_vector_dedup_value settlement later -> next keep_interrupted
+  compact.next(cursor, later) else keep_last;
+  invoke decide_vector_dedup_pair<D,P,S,T,K>(policy, settlement, later, earlier, same) else restore;
+  if same == 0 {
+    drop(same);
+  keep_earlier:
+    compact.keep(cursor, earlier) -> advance, keep_earlier;
+  advance:
+    move(later, earlier);
+    goto next;
+  }
+  drop(same);
+  invoke settle_vector_dedup_value(settlement, later) -> next, keep_interrupted;
 keep_last:
-  compact.keep cursor earlier -> finish keep_last
+  compact.keep(cursor, earlier) -> finish, keep_last;
 finish:
-  call compact_finish cursor vec ?
+  invoke compact_finish(cursor, vec) ?;
 done:
-  return ok
+  return ok;
 restore:
-  compact.keep cursor earlier -> restore_later restore
+  compact.keep(cursor, earlier) -> restore_later, restore;
 restore_later:
-  compact.keep cursor later -> interrupted restore_later
+  compact.keep(cursor, later) -> interrupted, restore_later;
 keep_interrupted:
-  compact.keep cursor earlier -> interrupted keep_interrupted
+  compact.keep(cursor, earlier) -> interrupted, keep_interrupted;
 interrupted:
-  call compact_finish cursor vec -> refused refused
+  invoke compact_finish(cursor, vec) -> refused, refused;
 refused:
-  return err
+  return err;
+}
 end
 
 proc vector_dedup_by_with_settlement<P,S,T> in vec:Vector<T> policy:P settlement:S ok = err =
-  call vector_dedup_adjacent<MutableDedupComparison,P,S,T,word> vec policy settlement ?
-  return ok
+surface frame {
+  invoke vector_dedup_adjacent<MutableDedupComparison,P,S,T,word>(vec, policy, settlement) ?;
+  return ok;
+}
 end
 
 proc vector_dedup_by_with<P,T> in vec:Vector<T> policy:P ok = err =
-  locals settlement:ImplicitDedupSettlement
-  pack settlement
-  call vector_dedup_by_with_settlement vec policy settlement else refused
-  drop settlement
-  return ok
+surface frame {
+  let settlement:ImplicitDedupSettlement;
+  pack(settlement);
+  invoke vector_dedup_by_with_settlement(vec, policy, settlement) else refused;
+  drop(settlement);
+  return ok;
 refused:
-  drop settlement
-  return err
+  drop(settlement);
+  return err;
+}
 end
 
 proc vector_dedup_by_key_with_policy<P,S,T,K> in vec:Vector<T> policy:P settlement:S ok = err =
-  call vector_dedup_adjacent<ProjectedDedupComparison,P,S,T,K> vec policy settlement ?
-  return ok
+surface frame {
+  invoke vector_dedup_adjacent<ProjectedDedupComparison,P,S,T,K>(vec, policy, settlement) ?;
+  return ok;
+}
 end
 
 proc vector_dedup_by_key<P,T,K:key> in vec:Vector<T> policy:P ok = err =
-  locals settlement:ImplicitDedupSettlement
-  pack settlement
-  call vector_dedup_by_key_with_policy<P,ImplicitDedupSettlement,T,K> vec policy settlement else refused
-  drop settlement
-  return ok
+surface frame {
+  let settlement:ImplicitDedupSettlement;
+  pack(settlement);
+  invoke vector_dedup_by_key_with_policy<P,ImplicitDedupSettlement,T,K>(vec, policy, settlement) else refused;
+  drop(settlement);
+  return ok;
 refused:
-  drop settlement
-  return err
+  drop(settlement);
+  return err;
+}
 end
 
 # Return the index of the first retained element followed by a duplicate, or
 # the length if the vector is unique. Alternate loan slots so each comparison
 # keeps the previous resident and borrows only one new element.
 private proc first_shared_duplicate<P,T> in data:ref<Vector<T>> policy:P start?:word ok = start err =
-  locals left:ref<T> right:ref<T> pos:word same:word
-  buffer.borrow left data 0 else unique
-  set pos 1
+surface frame {
+  let left:ref<T>, right:ref<T>, pos:word, same:word;
+  buffer.borrow(left, data, 0) else unique;
+  pos = 1;
 read_right:
-  buffer.borrow right data pos else end_left
-  call same_vector_neighbors<P,T> policy right left same else refused
-  drop left
-  eq same 0 -> advance_right found_right
-advance_right:
-  drop same
-  add pos pos 1
-  buffer.borrow left data pos else end_right
-  call same_vector_neighbors<P,T> policy left right same else refused
-  drop right
-  eq same 0 -> advance_left found_left
-advance_left:
-  drop same
-  add pos pos 1
-  jump read_right
-found_right:
-  drop right
-  jump found
+  buffer.borrow(right, data, pos) else end_left;
+  invoke same_vector_neighbors<P,T>(policy, right, left, same) else refused;
+  drop(left);
+  if same == 0 {
+    drop(same);
+    pos = pos +% 1;
+    buffer.borrow(left, data, pos) else end_right;
+    invoke same_vector_neighbors<P,T>(policy, left, right, same) else refused;
+    drop(right);
+    guard same == 0 -> advance_left, found_left;
+  advance_left:
+    drop(same);
+    pos = pos +% 1;
+    goto read_right;
+  }
+  drop(right);
+  goto found;
 found_left:
-  drop left
+  drop(left);
 found:
-  sub start pos 1
-  return ok
+  start = pos -% 1;
+  return ok;
 end_right:
-  drop right
-  jump unique
+  drop(right);
+  goto unique;
 end_left:
-  drop left
+  drop(left);
 unique:
-  buffer.len start data
-  return ok
+  buffer.len(start, data);
+  return ok;
 refused:
-  drop left
-  drop right
-  return err
+  drop(left);
+  drop(right);
+  return err;
+}
 end
 
 private proc match_shared_resident<P,T> in policy:P later:T earlier:ref<T> same?:word ok = same err =
-  locals view:ref<T>
-  ref.local view later
-  call same_vector_neighbors policy view earlier same ?
-  return ok
+surface frame {
+  let view:ref<T>;
+  ref.local(view, later);
+  invoke same_vector_neighbors(policy, view, earlier, same) ?;
+  return ok;
+}
 end
 
 # Hold the survivor outside the cursor while comparing a run. Both read sites
 # borrow that same survivor. A distinct resident starts the next run.
 proc vector_dedup_by_ref<P,T> in vec:Vector<T> policy:P ok = err =
-  locals whole:ref<Vector<T>> start:word n:word cursor:compact<T> earlier:T later:T earlier_view:ref<T> same:word
-  ref.local whole vec
-  call first_shared_duplicate<P,T> whole policy start else failed_read
-  buffer.len n whole
-  drop whole
-  lt start n else done
-  compact.open cursor vec start else refused
-  compact.next cursor earlier else close
-  ref.local earlier_view earlier
-  compact.next cursor later else last
-  jump first_discard
+surface frame {
+  let whole:ref<Vector<T>>, start:word, n:word, cursor:compact<T>, earlier:T, later:T, earlier_view:ref<T>, same:word;
+  ref.local(whole, vec);
+  invoke first_shared_duplicate<P,T>(whole, policy, start) else failed_read;
+  buffer.len(n, whole);
+  drop(whole);
+  guard start < n else done;
+  compact.open(cursor, vec, start) else refused;
+  compact.next(cursor, earlier) else close;
+  ref.local(earlier_view, earlier);
+  compact.next(cursor, later) else last;
+  goto first_discard;
 run:
-  ref.local earlier_view earlier
+  ref.local(earlier_view, earlier);
 read_first:
-  compact.next cursor later else last
-  call match_shared_resident policy later earlier_view same else failed_comparison
-  eq same 0 -> changed discard_first
+  compact.next(cursor, later) else last;
+  invoke match_shared_resident(policy, later, earlier_view, same) else failed_comparison;
+  guard same == 0 -> changed, discard_first;
 discard_first:
-  drop same
-  call settle_vector_dedup_value<P,T> policy later -> read_second failed_disposal
+  drop(same);
+  invoke settle_vector_dedup_value<P,T>(policy, later) -> read_second, failed_disposal;
 read_second:
-  compact.next cursor later else last
-  call match_shared_resident policy later earlier_view same else failed_comparison
-  eq same 0 -> changed discard_second
+  compact.next(cursor, later) else last;
+  invoke match_shared_resident(policy, later, earlier_view, same) else failed_comparison;
+  guard same == 0 -> changed, discard_second;
 discard_second:
-  drop same
+  drop(same);
 first_discard:
-  call settle_vector_dedup_value<P,T> policy later -> read_first failed_disposal
+  invoke settle_vector_dedup_value<P,T>(policy, later) -> read_first, failed_disposal;
 changed:
-  drop same
-  drop earlier_view
+  drop(same);
+  drop(earlier_view);
 keep:
-  compact.keep cursor earlier -> advance keep
+  compact.keep(cursor, earlier) -> advance, keep;
 advance:
-  move later earlier
-  jump run
+  move(later, earlier);
+  goto run;
 last:
-  drop earlier_view
+  drop(earlier_view);
 keep_last:
-  compact.keep cursor earlier -> close keep_last
+  compact.keep(cursor, earlier) -> close, keep_last;
 close:
-  call compact_finish<T> cursor vec ?
+  invoke compact_finish<T>(cursor, vec) ?;
 done:
-  return ok
+  return ok;
 failed_comparison:
-  drop earlier_view
+  drop(earlier_view);
 restore_earlier:
-  compact.keep cursor earlier -> restore_later restore_earlier
+  compact.keep(cursor, earlier) -> restore_later, restore_earlier;
 restore_later:
-  compact.keep cursor later -> close_refused restore_later
+  compact.keep(cursor, later) -> close_refused, restore_later;
 failed_disposal:
-  drop earlier_view
+  drop(earlier_view);
 keep_previous:
-  compact.keep cursor earlier -> close_refused keep_previous
+  compact.keep(cursor, earlier) -> close_refused, keep_previous;
 close_refused:
-  call compact_finish<T> cursor vec -> refused refused
+  invoke compact_finish<T>(cursor, vec) -> refused, refused;
 failed_read:
-  drop whole
+  drop(whole);
 refused:
-  return err
+  return err;
+}
 end

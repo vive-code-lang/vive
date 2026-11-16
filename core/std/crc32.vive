@@ -2,6 +2,8 @@
 import crc32_portable.vive
 
 proc crc32_ieee_update in src:bytes crc:word ok = err =
-  call crc32_ieee_update_portable src crc ?
-  return ok
+surface frame {
+  invoke crc32_ieee_update_portable(src, crc) ?;
+  return ok;
+}
 end

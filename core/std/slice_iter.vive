@@ -5,85 +5,102 @@ import slice.vive
 private record SliceIter<T> anchored slice<T> front:word end:word
 
 proc slice_iter<T> in data:slice<T> iter?:SliceIter<T>@data ok = iter err =
-  locals first:word stop:word
-  set first 0
-  slice.len stop data
-  pack iter first stop
-  return ok
+surface frame {
+  let first:word, stop:word;
+  first = 0;
+  slice.len(stop, data);
+  pack(iter, first, stop);
+  return ok;
+}
 end
 
 proc slice_iter_len<T> in data:slice<T> iter:SliceIter<T>@data n?:word ok = n err =
-  locals first:word stop:word
-  unpack iter first stop
-  sub n stop first
-  pack iter first stop
-  return ok
+surface frame {
+  let first:word, stop:word;
+  unpack(iter, first, stop);
+  n = stop -% first;
+  pack(iter, first, stop);
+  return ok;
+}
 end
 
 proc slice_iter_as_slice<T> in data:slice<T> iter:SliceIter<T>@data view?:slice<T>@data ok = view err =
-  locals first:word stop:word left:word
-  unpack iter first stop
-  sub left stop first
-  slice.open view data first left else invalid
-  pack iter first stop
-  return ok
+surface frame {
+  let first:word, stop:word, left:word;
+  unpack(iter, first, stop);
+  left = stop -% first;
+  slice.open(view, data, first, left) else invalid;
+  pack(iter, first, stop);
+  return ok;
 invalid:
-  pack iter first stop
-  return err
+  pack(iter, first, stop);
+  return err;
+}
 end
 
 proc slice_iter_clone<T> in data:slice<T> iter:SliceIter<T>@data copy?:SliceIter<T>@data ok = copy err =
-  locals first:word stop:word low:word high:word
-  unpack iter first stop
-  set low first
-  set high stop
-  pack iter first stop
-  pack copy low high
-  return ok
+surface frame {
+  let first:word, stop:word, low:word, high:word;
+  unpack(iter, first, stop);
+  low = first;
+  high = stop;
+  pack(iter, first, stop);
+  pack(copy, low, high);
+  return ok;
+}
 end
 
 private proc slice_iter_take<T> in data:slice<T> iter:SliceIter<T>@data skip:word reverse:word item?:ref<T>@data ok = item err =
-  locals first:word stop:word left:word index:word
-  unpack iter first stop
-  sub left stop first
-  lt skip left else exhausted
-  eq reverse 0 -> front back
-front:
-  add index first skip
-  slice.get item data index else invalid
-  add first index 1
-  jump done
-back:
-  sub index stop skip
-  sub index index 1
-  slice.get item data index else invalid
-  set stop index
+surface frame {
+  let first:word, stop:word, left:word, index:word;
+  unpack(iter, first, stop);
+  left = stop -% first;
+  guard skip < left else exhausted;
+  if reverse == 0 {
+    index = first +% skip;
+    slice.get(item, data, index) else invalid;
+    first = index +% 1;
+    goto done;
+  }
+  index = stop -% skip;
+  index = index -% 1;
+  slice.get(item, data, index) else invalid;
+  stop = index;
 done:
-  pack iter first stop
-  return ok
+  pack(iter, first, stop);
+  return ok;
 exhausted:
-  set first stop
+  first = stop;
 invalid:
-  pack iter first stop
-  return err
+  pack(iter, first, stop);
+  return err;
+}
 end
 
 proc slice_iter_nth<T> in data:slice<T> iter:SliceIter<T>@data skip:word item?:ref<T>@data ok = item err =
-  call slice_iter_take<T> data iter skip 0 item ?
-  return ok
+surface frame {
+  invoke slice_iter_take<T>(data, iter, skip, 0, item) ?;
+  return ok;
+}
 end
 
 proc slice_iter_nth_back<T> in data:slice<T> iter:SliceIter<T>@data skip:word item?:ref<T>@data ok = item err =
-  call slice_iter_take<T> data iter skip 1 item ?
-  return ok
+surface frame {
+  invoke slice_iter_take<T>(data, iter, skip, 1, item) ?;
+  return ok;
+}
 end
 
 proc slice_iter_next<T> in data:slice<T> iter:SliceIter<T>@data item?:ref<T>@data ok = item err =
-  call slice_iter_nth<T> data iter 0 item ?
-  return ok
+surface frame {
+  invoke slice_iter_nth<T>(data, iter, 0, item) ?;
+  return ok;
+}
 end
 
 proc slice_iter_next_back<T> in data:slice<T> iter:SliceIter<T>@data item?:ref<T>@data ok = item err =
-  call slice_iter_nth_back<T> data iter 0 item ?
-  return ok
+surface frame {
+  invoke slice_iter_nth_back<T>(data, iter, 0, item) ?;
+  return ok;
+}
 end

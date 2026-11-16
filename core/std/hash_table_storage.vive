@@ -2,42 +2,45 @@
 # Grow before transferring any resident. The directory is always a power of
 # two, so hashing into it requires only its mask.
 proc chained_storage<T> in cells?:slots<T> meta?:owner cap:word mask?:word ok cells meta cap mask err cap
-  locals dirs:word words:word
-  add dirs cap cap
-  add words dirs cap
-  slots.init cells cap else refused
-  owner.new meta words else release_cells
-  sub mask dirs 1
-  return ok
+surface frame {
+  let dirs:word, words:word;
+  dirs = cap +% cap;
+  words = dirs +% cap;
+  slots.init(cells, cap) else refused;
+  owner.new(meta, words) else release_cells;
+  mask = dirs -% 1;
+  return ok;
 release_cells:
-  slots.release_empty cells else broken
+  slots.release_empty(cells) else broken;
 refused:
-  return err
+  return err;
 broken:
-  fault
+  fault();
+}
 end
 
 # Shift by one for the smallest adequate reservation. On an insertion miss
 # a shift of two buys more room before the next whole-table relocation.
 # Each limit is derived from the three metadata words per resident.
 proc chained_capacity_grow in cap:word val shift:word ok = err =
-  locals max_slots:word remainder:word limit:word
-  divmod max_slots remainder 0xffffffffffffffff 3 ?
-  shr limit max_slots shift
-  le cap limit ?
-  shl cap cap shift
-  select.lt cap cap 4 4 cap
-  return ok
+surface frame {
+  let max_slots:word, remainder:word, limit:word;
+  divmod(max_slots, remainder, 0xffffffffffffffff, 3) ?;
+  shr(limit, max_slots, shift);
+  guard cap <= limit;
+  shl(cap, cap, shift);
+  select.lt(cap, cap, 4, 4, cap);
+  return ok;
+}
 end
 
 proc chained_capacity_for in cap:word need:word ok = err =
-  locals shift:word
-  set shift 1
-size:
-  le need cap -> ready more
-more:
-  call chained_capacity_grow cap shift ?
-  jump size
-ready:
-  return ok
+surface frame {
+  let shift:word;
+  shift = 1;
+  while !(need <= cap) {
+    invoke chained_capacity_grow(cap, shift) ?;
+  }
+  return ok;
+}
 end

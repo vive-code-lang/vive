@@ -4,29 +4,33 @@ map byte_copy_bulk u8 u8 word_identity
 
 # Copy into the destination prefix. A short destination keeps every byte.
 proc byte_copy in src:bytes dst:mutbytes count?:word ok = count err =
-  locals size:word value:word
-  bytes.len size src
-  eq size 8 -> word check_four
+surface frame {
+  let size:word, value:word;
+  size = src.len;
+  guard size == 8 -> word, check_four;
 check_four:
-  eq size 4 -> half bulk
+  guard size == 4 -> half, bulk;
 word:
-  bytes.read value src 0 u64le ?
-  bytes.write dst 0 u64le value ?
-  set count 8
-  return ok
+  value = src.u64le[0];
+  dst.u64le[0] = value;
+  count = 8;
+  return ok;
 half:
-  bytes.read value src 0 u32le ?
-  bytes.write dst 0 u32le value ?
-  set count 4
-  return ok
+  value = src.u32le[0];
+  dst.u32le[0] = value;
+  count = 4;
+  return ok;
 bulk:
-  call byte_copy_bulk src dst count ?
-  return ok
+  invoke byte_copy_bulk(src, dst, count) ?;
+  return ok;
+}
 end
 
 # Copy the same prefix when the caller only needs success or refusal.
 proc byte_copy_into in src:bytes dst:mutbytes ok = err =
-  locals copied?:word
-  call byte_copy src dst copied ?
-  return ok
+surface frame {
+  let copied:word;
+  invoke byte_copy(src, dst, copied) ?;
+  return ok;
+}
 end

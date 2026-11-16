@@ -3,236 +3,244 @@ import word_byte_lanes.vive
 
 # Each set high bit identifies exactly one of the five ASCII whitespace bytes.
 proc word_ascii_space_lanes in val value:word mask?:word ok = mask err =
-  locals tab:word lf:word ff:word cr:word space:word
-  call word_byte_equal_lanes value 0x0909090909090909 tab ?
-  call word_byte_equal_lanes value 0x0a0a0a0a0a0a0a0a lf ?
-  call word_byte_equal_lanes value 0x0c0c0c0c0c0c0c0c ff ?
-  call word_byte_equal_lanes value 0x0d0d0d0d0d0d0d0d cr ?
-  call word_byte_equal_lanes value 0x2020202020202020 space ?
-  or tab tab lf
-  or ff ff cr
-  or tab tab ff
-  or mask tab space
-  return ok
+surface frame {
+  let tab:word, lf:word, ff:word, cr:word, space:word;
+  invoke word_byte_equal_lanes(value, 0x0909090909090909, tab) ?;
+  invoke word_byte_equal_lanes(value, 0x0a0a0a0a0a0a0a0a, lf) ?;
+  invoke word_byte_equal_lanes(value, 0x0c0c0c0c0c0c0c0c, ff) ?;
+  invoke word_byte_equal_lanes(value, 0x0d0d0d0d0d0d0d0d, cr) ?;
+  invoke word_byte_equal_lanes(value, 0x2020202020202020, space) ?;
+  tab = tab | lf;
+  ff = ff | cr;
+  tab = tab | ff;
+  mask = tab | space;
+  return ok;
+}
 end
 
 private proc scan_edge in words:slice<word> view:WordByteWindow@words val first:word val count:word val wanted:word val reverse:word at?:word ok = at err =
-  locals i:word index:word value:word
-  set i 0
+surface frame {
+  let i:word, index:word, value:word;
+  i = 0;
 next:
-  lt i count else absent
-  sub index count 1
-  sub index index i
-  select.eq index reverse 0 i index
-  add index first index
-  call word_byte_window_get words view index value ?
-  eq value wanted -> found advance
-advance:
-  drop value
-  add i i 1
-  jump next
-found:
-  set at index
-  return ok
+  guard i < count else absent;
+  index = count -% 1;
+  index = index -% i;
+  select.eq(index, reverse, 0, i, index);
+  index = first +% index;
+  invoke word_byte_window_get(words, view, index, value) ?;
+  if value != wanted {
+    drop(value);
+    i = i +% 1;
+    goto next;
+  }
+  at = index;
+  return ok;
 absent:
-  return err
+  return err;
+}
 end
 
 private proc group_has_byte in group:slice<word> val count:word val repeated:word any?:word ok = any err =
-  locals i:word cell:ref<word> value:word mask:word bits:word
-  set i 0
-  set bits 0
+surface frame {
+  let i:word, cell:ref<word>, value:word, mask:word, bits:word;
+  i = 0;
+  bits = 0;
 scan:
-  lt i count else done
-  slice.get cell group i ?
-  ref.word value cell
-  drop cell
-  call word_byte_equal_lanes value repeated mask ?
-  or bits bits mask
-  drop mask
-  drop value
-  add i i 1
-  jump scan
+  guard i < count else done;
+  slice.get(cell, group, i) ?;
+  ref.word(value, cell);
+  drop(cell);
+  invoke word_byte_equal_lanes(value, repeated, mask) ?;
+  bits = bits | mask;
+  drop(mask);
+  drop(value);
+  i = i +% 1;
+  goto scan;
 done:
-  select.eq any bits 0 0 1
-  return ok
+  select.eq(any, bits, 0, 0, 1);
+  return ok;
+}
 end
 
 private proc group_find_byte in group:slice<word> val repeated:word val reverse:word at?:word ok = at err =
-  locals n:word i:word slot:word cell:ref<word> value:word mask:word lane:word
-  slice.len n group
-  set i 0
+surface frame {
+  let n:word, i:word, slot:word, cell:ref<word>, value:word, mask:word, lane:word;
+  slice.len(n, group);
+  i = 0;
 next:
-  lt i n else absent
-  sub slot n 1
-  sub slot slot i
-  select.eq slot reverse 0 i slot
-  slice.get cell group slot ?
-  ref.word value cell
-  drop cell
-  call word_byte_equal_lanes value repeated mask ?
-  drop value
-  eq mask 0 -> advance hit
-advance:
-  drop mask
-  add i i 1
-  jump next
-hit:
-  call word_byte_matching_lane mask reverse lane ?
-  shl at slot 3
-  add at at lane
-  return ok
+  guard i < n else absent;
+  slot = n -% 1;
+  slot = slot -% i;
+  select.eq(slot, reverse, 0, i, slot);
+  slice.get(cell, group, slot) ?;
+  ref.word(value, cell);
+  drop(cell);
+  invoke word_byte_equal_lanes(value, repeated, mask) ?;
+  drop(value);
+  if mask == 0 {
+    drop(mask);
+    i = i +% 1;
+    goto next;
+  }
+  invoke word_byte_matching_lane(mask, reverse, lane) ?;
+  shl(at, slot, 3);
+  at = at +% lane;
+  return ok;
 absent:
-  return err
+  return err;
+}
 end
 
 private proc find_words in words:slice<word> val wanted:word val reverse:word at?:word ok = at err =
-  locals repeated:word size:word used:word remaining:word start:word group:slice<word> any:word index:word
-  mul repeated wanted 0x0101010101010101
-  slice.len size words
-  set used 0
+surface frame {
+  let repeated:word, size:word, used:word, remaining:word, start:word, group:slice<word>, any:word, index:word;
+  repeated = wanted *% 0x0101010101010101;
+  slice.len(size, words);
+  used = 0;
 blocks:
-  sub remaining size used
-  lt remaining 32 -> tail full
-full:
-  sub start remaining 32
-  select.eq start reverse 0 used start
-  slice.open group words start 32 ?
-  call group_has_byte group 32 repeated any else held
-  eq any 1 -> locate advance
-advance:
-  drop any
-  drop group
-  add used used 32
-  jump blocks
-tail:
-  select.eq start reverse 0 used 0
-  slice.open group words start remaining ?
+  remaining = size -% used;
+  if !(remaining < 32) {
+    start = remaining -% 32;
+    select.eq(start, reverse, 0, used, start);
+    slice.open(group, words, start, 32) ?;
+    invoke group_has_byte(group, 32, repeated, any) else held;
+    guard any == 1 -> locate, advance;
+  advance:
+    drop(any);
+    drop(group);
+    used = used +% 32;
+    goto blocks;
+  }
+  select.eq(start, reverse, 0, used, 0);
+  slice.open(group, words, start, remaining) ?;
 locate:
-  call group_find_byte group repeated reverse index else held
-  shl at start 3
-  add at at index
-  drop group
-  return ok
+  invoke group_find_byte(group, repeated, reverse, index) else held;
+  shl(at, start, 3);
+  at = at +% index;
+  drop(group);
+  return ok;
 held:
-  drop group
-  return err
+  drop(group);
+  return err;
+}
 end
 
 # Return the byte index relative to the checked window. Forward and reverse
 # search both return ordinary refusal if the byte is absent.
 proc word_byte_window_find in words:slice<word> view:WordByteWindow@words val wanted:word val reverse:word at?:word ok = at err =
-  locals head:word tail:word middle:slice<word> n:word back:word first:word count:word hit:word
-  lt wanted 256 else absent
-  call word_byte_window_words words view head middle tail ?
-  slice.len n middle
-  shl back n 3
-  add back head back
-  select.eq first reverse 0 0 back
-  select.eq count reverse 0 head tail
-  call scan_edge words view first count wanted reverse hit -> edge_hit scan_words
+surface frame {
+  let head:word, tail:word, middle:slice<word>, n:word, back:word, first:word, count:word, hit:word;
+  guard wanted < 256 else absent;
+  invoke word_byte_window_words(words, view, head, middle, tail) ?;
+  slice.len(n, middle);
+  shl(back, n, 3);
+  back = head +% back;
+  select.eq(first, reverse, 0, 0, back);
+  select.eq(count, reverse, 0, head, tail);
+  invoke scan_edge(words, view, first, count, wanted, reverse, hit) -> edge_hit, scan_words;
 scan_words:
-  call find_words middle wanted reverse hit -> center_hit last_edge
+  invoke find_words(middle, wanted, reverse, hit) -> center_hit, last_edge;
 center_hit:
-  add at head hit
-  drop middle
-  return ok
+  at = head +% hit;
+  drop(middle);
+  return ok;
 last_edge:
-  select.eq first reverse 0 back 0
-  select.eq count reverse 0 tail head
-  call scan_edge words view first count wanted reverse hit -> edge_hit held
+  select.eq(first, reverse, 0, back, 0);
+  select.eq(count, reverse, 0, tail, head);
+  invoke scan_edge(words, view, first, count, wanted, reverse, hit) -> edge_hit, held;
 edge_hit:
-  set at hit
-  drop middle
-  return ok
+  at = hit;
+  drop(middle);
+  return ok;
 held:
-  drop middle
+  drop(middle);
 absent:
-  return err
+  return err;
+}
 end
 
 # Match neighboring bytes with two overlapping reads. Their lane masks
 # describe the same candidate starts. The final mask discards padded lanes.
 proc word_byte_window_find_pair in words:slice<word> view:WordByteWindow@words val first:word val second:word val reverse:word at?:word ok = at err =
-  locals size:word positions:word used:word left:word right:word remaining:word width:word start:word next:word x:word y:word a:word b:word mask:word pad:word lane:word lead:word other:word found:word rank:word before:word after:word value:word
-  lt first 256 else absent
-  lt second 256 else absent
-  call word_byte_window_len words view size ?
-  le 2 size else absent
-  sub positions size 1
-  sub start size 2
-  select.eq start reverse 0 0 start
-  call word_byte_window_prefix words view start 2 value ?
-  shr value value 48
-  shl a first 8
-  or a a second
-  eq value a -> edge probe
-edge:
-  set at start
-  return ok
-probe:
-  drop a
-  drop value
-  select.eq lead reverse 0 first second
-  select.eq other reverse 0 second first
-  call word_byte_window_find words view lead reverse found ?
-  sub rank positions found
-  select.eq rank reverse 0 found rank
-  lt rank positions else absent
-  add after found 1
-  sub before found 1
-  select.eq next reverse 0 after before
-  call word_byte_window_get words view next value ?
-  eq value other -> anchor skip
-anchor:
-  select.eq at reverse 0 found before
-  return ok
-skip:
-  add used rank 1
-  eq lead other -> masks partner
+surface frame {
+  let size:word, positions:word, used:word, left:word, right:word, remaining:word, width:word, start:word, next:word, x:word, y:word, a:word, b:word, mask:word, pad:word, lane:word, lead:word, other:word, found:word, rank:word, before:word, after:word, value:word;
+  guard first < 256 else absent;
+  guard second < 256 else absent;
+  invoke word_byte_window_len(words, view, size) ?;
+  guard 2 <= size else absent;
+  positions = size -% 1;
+  start = size -% 2;
+  select.eq(start, reverse, 0, 0, start);
+  invoke word_byte_window_prefix(words, view, start, 2, value) ?;
+  value = value >> 48;
+  shl(a, first, 8);
+  a = a | second;
+  if value == a {
+    at = start;
+    return ok;
+  }
+  drop(a);
+  drop(value);
+  select.eq(lead, reverse, 0, first, second);
+  select.eq(other, reverse, 0, second, first);
+  invoke word_byte_window_find(words, view, lead, reverse, found) ?;
+  rank = positions -% found;
+  select.eq(rank, reverse, 0, found, rank);
+  guard rank < positions else absent;
+  after = found +% 1;
+  before = found -% 1;
+  select.eq(next, reverse, 0, after, before);
+  invoke word_byte_window_get(words, view, next, value) ?;
+  if value == other {
+    select.eq(at, reverse, 0, found, before);
+    return ok;
+  }
+  used = rank +% 1;
+  guard lead == other -> masks, partner;
 partner:
-  drop found
-  call word_byte_window_find words view other reverse found ?
-  sub rank positions found
-  select.eq rank reverse 0 found rank
-  le rank used -> masks bound
+  drop(found);
+  invoke word_byte_window_find(words, view, other, reverse, found) ?;
+  rank = positions -% found;
+  select.eq(rank, reverse, 0, found, rank);
+  guard rank <= used -> masks, bound;
 bound:
-  sub rank rank 1
-  select.lt used used rank rank used
+  rank = rank -% 1;
+  select.lt(used, used, rank, rank, used);
 masks:
-  mul left first 0x0101010101010101
-  mul right second 0x0101010101010101
+  left = first *% 0x0101010101010101;
+  right = second *% 0x0101010101010101;
 group:
-  sub remaining positions used
-  eq remaining 0 -> absent compare
+  remaining = positions -% used;
+  guard remaining == 0 -> absent, compare;
 compare:
-  select.lt width remaining 8 remaining 8
-  sub start remaining width
-  select.eq start reverse 0 used start
-  add next start 1
-  call word_byte_window_prefix words view start width x ?
-  call word_byte_window_prefix words view next width y ?
-  call word_byte_equal_lanes x left a ?
-  call word_byte_equal_lanes y right b ?
-  and mask a b
-  sub pad 8 width
-  shl pad pad 3
-  shr mask mask pad
-  shl mask mask pad
-  drop x
-  drop y
-  drop a
-  drop b
-  eq mask 0 -> advance hit
-advance:
-  add used used width
-  jump group
-hit:
-  call word_byte_matching_lane mask reverse lane ?
-  add at start lane
-  return ok
+  select.lt(width, remaining, 8, remaining, 8);
+  start = remaining -% width;
+  select.eq(start, reverse, 0, used, start);
+  next = start +% 1;
+  invoke word_byte_window_prefix(words, view, start, width, x) ?;
+  invoke word_byte_window_prefix(words, view, next, width, y) ?;
+  invoke word_byte_equal_lanes(x, left, a) ?;
+  invoke word_byte_equal_lanes(y, right, b) ?;
+  mask = a & b;
+  pad = 8 -% width;
+  shl(pad, pad, 3);
+  shr(mask, mask, pad);
+  shl(mask, mask, pad);
+  drop(x);
+  drop(y);
+  drop(a);
+  drop(b);
+  if mask == 0 {
+    used = used +% width;
+    goto group;
+  }
+  invoke word_byte_matching_lane(mask, reverse, lane) ?;
+  at = start +% lane;
+  return ok;
 absent:
-  return err
+  return err;
+}
 end
 
 # Unsigned per-octet comparison. Setting each minuend's high bit prevents

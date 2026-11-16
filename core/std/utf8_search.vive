@@ -3,118 +3,123 @@ import utf8_view.vive
 # Index into a view in search order. Reverse search uses the same factorization
 # and matcher over the reversed byte sequence, without allocating a reversal.
 private proc search_byte in text:ref<Utf8String> view:Utf8Str@text val size:word val reverse:word val index:word value?:word ok = value err =
-  locals last:word at:word
-  sub last size 1
-  sub at last index
-  select.eq at reverse 0 index at
-  call utf8_str_byte text view at value ?
-  return ok
+surface frame {
+  let last:word, at:word;
+  last = size -% 1;
+  at = last -% index;
+  select.eq(at, reverse, 0, index, at);
+  invoke utf8_str_byte(text, view, at, value) ?;
+  return ok;
+}
 end
 
 # Compute a maximal suffix in one lexical order. The larger of the two
 # suffix starts gives a critical factorization of the literal.
 private proc maximal_suffix in text:ref<Utf8String> view:Utf8Str@text val n:word val reverse:word val greater:word cut?:word period?:word ok = cut period err =
-  locals left:word right:word offset:word p:word at:word a:word b:word step:word
-  set left 0
-  set right 1
-  set offset 0
-  set p 1
+surface frame {
+  let left:word, right:word, offset:word, p:word, at:word, a:word, b:word, step:word;
+  left = 0;
+  right = 1;
+  offset = 0;
+  p = 1;
 next:
-  add at right offset
-  lt at n else done
-  call search_byte text view n reverse at a ?
-  add at left offset
-  call search_byte text view n reverse at b ?
-  add step offset 1
-  eq a b -> equal unequal
-unequal:
-  lt a b -> smaller larger
-smaller:
-  eq greater 0 -> discard replace
-larger:
-  eq greater 0 -> replace discard
-discard:
-  add right right step
-  set offset 0
-  sub p right left
-  jump release
-replace:
-  set left right
-  add right right 1
-  set offset 0
-  set p 1
-  jump release
-equal:
-  eq step p -> skip advance
-skip:
-  add right right step
-  set offset 0
-  jump release
-advance:
-  set offset step
+  at = right +% offset;
+  guard at < n else done;
+  invoke search_byte(text, view, n, reverse, at, a) ?;
+  at = left +% offset;
+  invoke search_byte(text, view, n, reverse, at, b) ?;
+  step = offset +% 1;
+  if a != b {
+    if a < b {
+      guard greater == 0 -> discard, replace;
+    }
+    guard greater == 0 -> replace, discard;
+  discard:
+    right = right +% step;
+    offset = 0;
+    p = right -% left;
+    goto release;
+  replace:
+    left = right;
+    right = right +% 1;
+    offset = 0;
+    p = 1;
+    goto release;
+  }
+  if step == p {
+    right = right +% step;
+    offset = 0;
+    goto release;
+  }
+  offset = step;
 release:
-  drop b
-  drop a
-  jump next
+  drop(b);
+  drop(a);
+  goto next;
 done:
-  set cut left
-  set period p
-  return ok
+  cut = left;
+  period = p;
+  return ok;
+}
 end
 
 # A short period lets the scan remember an already matched prefix when it
 # shifts. For a long period, the two sides determine a safe lower bound.
 private proc search_factor in pattern:ref<Utf8String> needle:Utf8Str@pattern val n:word val reverse:word cut?:word shift?:word memory?:word ok = cut shift memory err =
-  locals a:word ap:word b:word bp:word split:word period:word tail:word i:word j:word left:word right:word
-  call maximal_suffix pattern needle n reverse 0 a ap ?
-  call maximal_suffix pattern needle n reverse 1 b bp ?
-  select.lt split b a a b
-  select.lt period b a ap bp
-  sub tail n split
-  le period tail else long
-  set i 0
+surface frame {
+  let a:word, ap:word, b:word, bp:word, split:word, period:word, tail:word, i:word, j:word, left:word, right:word;
+  invoke maximal_suffix(pattern, needle, n, reverse, 0, a, ap) ?;
+  invoke maximal_suffix(pattern, needle, n, reverse, 1, b, bp) ?;
+  select.lt(split, b, a, a, b);
+  select.lt(period, b, a, ap, bp);
+  tail = n -% split;
+  guard period <= tail else long;
+  i = 0;
 check:
-  lt i split else short
-  add j period i
-  call search_byte pattern needle n reverse i left ?
-  call search_byte pattern needle n reverse j right ?
-  eq left right -> same long
+  guard i < split else short;
+  j = period +% i;
+  invoke search_byte(pattern, needle, n, reverse, i, left) ?;
+  invoke search_byte(pattern, needle, n, reverse, j, right) ?;
+  guard left == right -> same, long;
 same:
-  drop left
-  drop right
-  add i i 1
-  jump check
+  drop(left);
+  drop(right);
+  i = i +% 1;
+  goto check;
 short:
-  set cut split
-  set shift period
-  sub memory n period
-  return ok
+  cut = split;
+  shift = period;
+  memory = n -% period;
+  return ok;
 long:
-  set cut split
-  select.lt shift split tail tail split
-  add shift shift 1
-  set memory 0
-  return ok
+  cut = split;
+  select.lt(shift, split, tail, tail, split);
+  shift = shift +% 1;
+  memory = 0;
+  return ok;
+}
 end
 
 # The 64-bit filter may have collisions. A clear bit proves the byte is
 # absent from the entire needle, so the next possible start is one needle away.
 private proc search_byte_set in pattern:ref<Utf8String> needle:Utf8Str@pattern val n:word bits?:word ok = bits err =
-  locals i:word value:word bit:word set_bits:word
-  set set_bits 0
-  set i 0
+surface frame {
+  let i:word, value:word, bit:word, set_bits:word;
+  set_bits = 0;
+  i = 0;
 scan:
-  lt i n else done
-  call utf8_str_byte pattern needle i value ?
-  and value value 63
-  shl bit 1 value
-  or set_bits set_bits bit
-  drop value
-  add i i 1
-  jump scan
+  guard i < n else done;
+  invoke utf8_str_byte(pattern, needle, i, value) ?;
+  value = value & 63;
+  shl(bit, 1, value);
+  set_bits = set_bits | bit;
+  drop(value);
+  i = i +% 1;
+  goto scan;
 done:
-  set bits set_bits
-  return ok
+  bits = set_bits;
+  return ok;
+}
 end
 
 # A match must contain the first pattern byte and every other pattern byte
@@ -122,268 +127,277 @@ end
 # one from the far side. Its first occurrence bounds the earliest possible
 # start without assuming anything about byte frequencies.
 private proc first_possible in text:ref<Utf8String> view:Utf8Str@text pattern:ref<Utf8String> needle:Utf8Str@pattern val size:word val n:word val reverse:word pos?:word ok = pos err =
-  locals first:word other:word at:word rank:word index:word
-  call search_byte pattern needle n reverse 0 first ?
-  call utf8_str_find_byte text view first reverse at ?
-  sub rank size 1
-  sub rank rank at
-  select.eq rank reverse 0 at rank
-  eq rank 0 -> probe found
-found:
-  set pos rank
-  return ok
-probe:
-  drop at
-  sub index n 1
+surface frame {
+  let first:word, other:word, at:word, rank:word, index:word;
+  invoke search_byte(pattern, needle, n, reverse, 0, first) ?;
+  invoke utf8_str_find_byte(text, view, first, reverse, at) ?;
+  rank = size -% 1;
+  rank = rank -% at;
+  select.eq(rank, reverse, 0, at, rank);
+  if rank != 0 {
+    pos = rank;
+    return ok;
+  }
+  drop(at);
+  index = n -% 1;
 distinct:
-  eq index 0 -> edge check
+  guard index == 0 -> edge, check;
 check:
-  call search_byte pattern needle n reverse index other ?
-  eq other first -> earlier locate
-earlier:
-  drop other
-  sub index index 1
-  jump distinct
-locate:
-  call utf8_str_find_byte text view other reverse at ?
-  sub rank size 1
-  sub rank rank at
-  select.eq rank reverse 0 at rank
-  le index rank else edge
-  sub pos rank index
-  return ok
+  invoke search_byte(pattern, needle, n, reverse, index, other) ?;
+  if other == first {
+    drop(other);
+    index = index -% 1;
+    goto distinct;
+  }
+  invoke utf8_str_find_byte(text, view, other, reverse, at) ?;
+  rank = size -% 1;
+  rank = rank -% at;
+  select.eq(rank, reverse, 0, at, rank);
+  guard index <= rank else edge;
+  pos = rank -% index;
+  return ok;
 edge:
-  set pos 0
-  return ok
+  pos = 0;
+  return ok;
+}
 end
 
 private proc critical_pair_start in text:ref<Utf8String> view:Utf8Str@text pattern:ref<Utf8String> needle:Utf8Str@pattern val size:word val n:word val reverse:word val cut:word val lower:word pos?:word ok = pos err =
-  locals i:word next:word a:word b:word left:word right:word hit:word rank:word
-  sub i n 2
-  select.lt i cut i cut i
-  add next i 1
-  call search_byte pattern needle n reverse i a ?
-  call search_byte pattern needle n reverse next b ?
-  select.eq left reverse 0 a b
-  select.eq right reverse 0 b a
-  call utf8_str_find_pair text view left right reverse hit ?
-  sub rank size 2
-  sub rank rank hit
-  select.eq rank reverse 0 hit rank
-  le i rank else unchanged
-  sub rank rank i
-  select.lt pos lower rank rank lower
-  return ok
+surface frame {
+  let i:word, next:word, a:word, b:word, left:word, right:word, hit:word, rank:word;
+  i = n -% 2;
+  select.lt(i, cut, i, cut, i);
+  next = i +% 1;
+  invoke search_byte(pattern, needle, n, reverse, i, a) ?;
+  invoke search_byte(pattern, needle, n, reverse, next, b) ?;
+  select.eq(left, reverse, 0, a, b);
+  select.eq(right, reverse, 0, b, a);
+  invoke utf8_str_find_pair(text, view, left, right, reverse, hit) ?;
+  rank = size -% 2;
+  rank = rank -% hit;
+  select.eq(rank, reverse, 0, hit, rank);
+  guard i <= rank else unchanged;
+  rank = rank -% i;
+  select.lt(pos, lower, rank, rank, lower);
+  return ok;
 unchanged:
-  set pos lower
-  return ok
+  pos = lower;
+  return ok;
+}
 end
 
 private proc literal_search in text:ref<Utf8String> view:Utf8Str@text pattern:ref<Utf8String> needle:Utf8Str@pattern val reverse:word result?:word ok = result err =
-  locals size:word n:word last:word tail:word pos:word cut:word shift:word saved:word memory:word bits:word bit:word i:word at:word a:word b:word step:word equal:word start:word stop:word trial:Utf8Str@text
-  call utf8_str_len text view size ?
-  call utf8_str_len pattern needle n ?
-  le n size else absent
-  eq n 0 -> empty nonempty
-empty:
-  select.eq result reverse 0 0 size
-  return ok
-nonempty:
-  eq n 1 -> single multiple
-single:
-  call utf8_str_byte pattern needle 0 a ?
-  call utf8_str_find_byte text view a reverse result ?
-  return ok
-multiple:
-  eq n 2 -> pair prepare
-pair:
-  call utf8_str_byte pattern needle 0 a ?
-  call utf8_str_byte pattern needle 1 b ?
-  call utf8_str_find_pair text view a b reverse result ?
-  return ok
-prepare:
-  sub last size n
-  eq reverse 0 -> first_edge last_edge
-first_edge:
-  call utf8_str_starts_with text view pattern needle equal ?
-  jump edge_result
-last_edge:
-  call utf8_str_ends_with text view pattern needle equal ?
+surface frame {
+  let size:word, n:word, last:word, tail:word, pos:word, cut:word, shift:word, saved:word, memory:word, bits:word, bit:word, i:word, at:word, a:word, b:word, step:word, equal:word, start:word, stop:word, trial:Utf8Str@text;
+  invoke utf8_str_len(text, view, size) ?;
+  invoke utf8_str_len(pattern, needle, n) ?;
+  guard n <= size else absent;
+  if n == 0 {
+    select.eq(result, reverse, 0, 0, size);
+    return ok;
+  }
+  if n == 1 {
+    invoke utf8_str_byte(pattern, needle, 0, a) ?;
+    invoke utf8_str_find_byte(text, view, a, reverse, result) ?;
+    return ok;
+  }
+  if n == 2 {
+    invoke utf8_str_byte(pattern, needle, 0, a) ?;
+    invoke utf8_str_byte(pattern, needle, 1, b) ?;
+    invoke utf8_str_find_pair(text, view, a, b, reverse, result) ?;
+    return ok;
+  }
+  last = size -% n;
+  if reverse == 0 {
+    invoke utf8_str_starts_with(text, view, pattern, needle, equal) ?;
+    goto edge_result;
+  }
+  invoke utf8_str_ends_with(text, view, pattern, needle, equal) ?;
 edge_result:
-  eq equal 1 -> at_edge first_byte
-at_edge:
-  select.eq result reverse 0 0 last
-  return ok
-first_byte:
-  drop equal
-  call first_possible text view pattern needle size n reverse pos ?
-  le pos last else absent
-  eq pos 0 -> next_candidate try_first
+  if equal == 1 {
+    select.eq(result, reverse, 0, 0, last);
+    return ok;
+  }
+  drop(equal);
+  invoke first_possible(text, view, pattern, needle, size, n, reverse, pos) ?;
+  guard pos <= last else absent;
+  guard pos == 0 -> next_candidate, try_first;
 try_first:
-  sub start last pos
-  select.eq start reverse 0 pos start
-  add stop start n
-  call utf8_str_get text view start stop trial -> check_trial next_candidate
+  start = last -% pos;
+  select.eq(start, reverse, 0, pos, start);
+  stop = start +% n;
+  invoke utf8_str_get(text, view, start, stop, trial) -> check_trial, next_candidate;
 check_trial:
-  call utf8_str_starts_with text trial pattern needle equal else held_trial
-  drop trial
-  eq equal 1 -> found_trial next_candidate
+  invoke utf8_str_starts_with(text, trial, pattern, needle, equal) else held_trial;
+  drop(trial);
+  guard equal == 1 -> found_trial, next_candidate;
 found_trial:
-  set result start
-  return ok
+  result = start;
+  return ok;
 held_trial:
-  drop trial
-  return err
+  drop(trial);
+  return err;
 next_candidate:
-  add pos pos 1
-  le pos last else absent
+  pos = pos +% 1;
+  guard pos <= last else absent;
 factor:
-  call search_factor pattern needle n reverse cut shift saved ?
-  set step pos
-  drop pos
-  call critical_pair_start text view pattern needle size n reverse cut step pos ?
-  call search_byte_set pattern needle n bits ?
-  sub tail n 1
-  set memory 0
+  invoke search_factor(pattern, needle, n, reverse, cut, shift, saved) ?;
+  step = pos;
+  drop(pos);
+  invoke critical_pair_start(text, view, pattern, needle, size, n, reverse, cut, step, pos) ?;
+  invoke search_byte_set(pattern, needle, n, bits) ?;
+  tail = n -% 1;
+  memory = 0;
 candidate:
-  le pos last else absent
-  add at pos tail
-  call search_byte text view size reverse at a ?
-  and a a 63
-  shl bit 1 a
-  and bit bits bit
-  drop a
-  eq bit 0 -> skip compare
-skip:
-  add pos pos n
-  set memory 0
-  jump candidate
-compare:
-  select.lt i cut memory memory cut
+  guard pos <= last else absent;
+  at = pos +% tail;
+  invoke search_byte(text, view, size, reverse, at, a) ?;
+  a = a & 63;
+  shl(bit, 1, a);
+  bit = bits & bit;
+  drop(a);
+  if bit == 0 {
+    pos = pos +% n;
+    memory = 0;
+    goto candidate;
+  }
+  select.lt(i, cut, memory, memory, cut);
 right:
-  lt i n else check_left
-  add at pos i
-  call search_byte text view size reverse at a ?
-  call search_byte pattern needle n reverse i b ?
-  eq a b -> right_equal right_miss
-right_equal:
-  drop a
-  drop b
-  add i i 1
-  jump right
-right_miss:
-  drop a
-  drop b
-  sub step i cut
-  add step step 1
-  add pos pos step
-  set memory 0
-  jump candidate
+  guard i < n else check_left;
+  at = pos +% i;
+  invoke search_byte(text, view, size, reverse, at, a) ?;
+  invoke search_byte(pattern, needle, n, reverse, i, b) ?;
+  if a == b {
+    drop(a);
+    drop(b);
+    i = i +% 1;
+    goto right;
+  }
+  drop(a);
+  drop(b);
+  step = i -% cut;
+  step = step +% 1;
+  pos = pos +% step;
+  memory = 0;
+  goto candidate;
 check_left:
-  set i cut
+  i = cut;
 left:
-  lt memory i else found
-  sub i i 1
-  add at pos i
-  call search_byte text view size reverse at a ?
-  call search_byte pattern needle n reverse i b ?
-  eq a b -> left_equal left_miss
-left_equal:
-  drop a
-  drop b
-  jump left
-left_miss:
-  drop a
-  drop b
-  add pos pos shift
-  set memory saved
-  jump candidate
+  guard memory < i else found;
+  i = i -% 1;
+  at = pos +% i;
+  invoke search_byte(text, view, size, reverse, at, a) ?;
+  invoke search_byte(pattern, needle, n, reverse, i, b) ?;
+  if a == b {
+    drop(a);
+    drop(b);
+    goto left;
+  }
+  drop(a);
+  drop(b);
+  pos = pos +% shift;
+  memory = saved;
+  goto candidate;
 found:
-  sub at last pos
-  select.eq result reverse 0 pos at
-  return ok
+  at = last -% pos;
+  select.eq(result, reverse, 0, pos, at);
+  return ok;
 absent:
-  return err
+  return err;
+}
 end
 
 # Test the two edge alignments of a short literal using one checked word.
 # Eight-byte literals occupy the whole word and test only the nearer edge.
 proc utf8_str_short_edge in text:ref<Utf8String> view:Utf8Str@text val width:word val key:word val reverse:word index?:word ok = index err =
-  locals size:word extra:word count:word start:word sample:word shift:word left:word right:word mask:word near:word other:word offset:word
-  lt 0 width else missing
-  call utf8_str_len text view size ?
-  le width size else missing
-  select.lt extra width size 1 0
-  select.eq extra width 8 0 extra
-  add count width extra
-  sub start size count
-  select.eq start reverse 0 0 start
-  call utf8_str_read_short_word text view start count sample ?
-  shl shift extra 3
-  shr left sample shift
-  sub shift 8 width
-  shl shift shift 3
-  shr mask 0xffffffffffffffff shift
-  and right sample mask
-  select.eq near reverse 0 left right
-  eq near key -> closest further
-closest:
-  select.eq offset reverse 0 0 extra
-  jump found
-further:
-  eq extra 0 -> missing compare
+surface frame {
+  let size:word, extra:word, count:word, start:word, sample:word, shift:word, left:word, right:word, mask:word, near:word, other:word, offset:word;
+  guard 0 < width else missing;
+  invoke utf8_str_len(text, view, size) ?;
+  guard width <= size else missing;
+  extra = width < size;
+  select.eq(extra, width, 8, 0, extra);
+  count = width +% extra;
+  start = size -% count;
+  select.eq(start, reverse, 0, 0, start);
+  invoke utf8_str_read_short_word(text, view, start, count, sample) ?;
+  shl(shift, extra, 3);
+  shr(left, sample, shift);
+  shift = 8 -% width;
+  shl(shift, shift, 3);
+  shr(mask, 0xffffffffffffffff, shift);
+  right = sample & mask;
+  select.eq(near, reverse, 0, left, right);
+  if near == key {
+    select.eq(offset, reverse, 0, 0, extra);
+    goto found;
+  }
+  guard extra == 0 -> missing, compare;
 compare:
-  select.eq other reverse 0 right left
-  eq other key else missing
-  select.eq offset reverse 0 extra 0
+  select.eq(other, reverse, 0, right, left);
+  guard other == key else missing;
+  select.eq(offset, reverse, 0, extra, 0);
 found:
-  add index start offset
-  return ok
+  index = start +% offset;
+  return ok;
 missing:
-  return err
+  return err;
+}
 end
 
 proc utf8_str_find in text:ref<Utf8String> view:Utf8Str@text pattern:ref<Utf8String> needle:Utf8Str@pattern at?:word ok = at err =
-  call literal_search text view pattern needle 0 at ?
-  return ok
+surface frame {
+  invoke literal_search(text, view, pattern, needle, 0, at) ?;
+  return ok;
+}
 end
 
 proc utf8_str_rfind in text:ref<Utf8String> view:Utf8Str@text pattern:ref<Utf8String> needle:Utf8Str@pattern at?:word ok = at err =
-  call literal_search text view pattern needle 1 at ?
-  return ok
+surface frame {
+  invoke literal_search(text, view, pattern, needle, 1, at) ?;
+  return ok;
+}
 end
 
 proc utf8_str_contains in text:ref<Utf8String> view:Utf8Str@text pattern:ref<Utf8String> needle:Utf8Str@pattern found?:word ok = found err =
-  locals at:word
-  call utf8_str_find text view pattern needle at -> present absent
+surface frame {
+  let at:word;
+  invoke utf8_str_find(text, view, pattern, needle, at) -> present, absent;
 present:
-  set found 1
-  return ok
+  found = 1;
+  return ok;
 absent:
-  set found 0
-  return ok
+  found = 0;
+  return ok;
+}
 end
 
 private proc split_literal_once in text:ref<Utf8String> view:Utf8Str@text pattern:ref<Utf8String> needle:Utf8Str@pattern val reverse:word left?:Utf8Str@text right?:Utf8Str@text ok = left right err =
-  locals at:word n:word size:word after:word
-  call literal_search text view pattern needle reverse at ?
-  call utf8_str_len pattern needle n ?
-  call utf8_str_len text view size ?
-  add after at n
-  call utf8_str_get text view 0 at left ?
-  call utf8_str_get text view after size right else held
-  return ok
+surface frame {
+  let at:word, n:word, size:word, after:word;
+  invoke literal_search(text, view, pattern, needle, reverse, at) ?;
+  invoke utf8_str_len(pattern, needle, n) ?;
+  invoke utf8_str_len(text, view, size) ?;
+  after = at +% n;
+  invoke utf8_str_get(text, view, 0, at, left) ?;
+  invoke utf8_str_get(text, view, after, size, right) else held;
+  return ok;
 held:
-  drop left
-  return err
+  drop(left);
+  return err;
+}
 end
 
 proc utf8_str_split_once in text:ref<Utf8String> view:Utf8Str@text pattern:ref<Utf8String> needle:Utf8Str@pattern left?:Utf8Str@text right?:Utf8Str@text ok = left right err =
-  call split_literal_once text view pattern needle 0 left right ?
-  return ok
+surface frame {
+  invoke split_literal_once(text, view, pattern, needle, 0, left, right) ?;
+  return ok;
+}
 end
 
 proc utf8_str_rsplit_once in text:ref<Utf8String> view:Utf8Str@text pattern:ref<Utf8String> needle:Utf8Str@pattern left?:Utf8Str@text right?:Utf8Str@text ok = left right err =
-  call split_literal_once text view pattern needle 1 left right ?
-  return ok
+surface frame {
+  invoke split_literal_once(text, view, pattern, needle, 1, left, right) ?;
+  return ok;
+}
 end

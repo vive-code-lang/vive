@@ -109,18 +109,19 @@ private asm proc checksum in data:bytes seed:word used?:word value?:word ok = us
 end
 
 proc crc32_ieee_update in src:bytes crc:word ok = err =
-  locals size:word used?:word value?:word
-  bytes.len size src
-  call checksum src crc used value -> consumed portable
+surface frame {
+  let size:word, used:word, value:word;
+  size = src.len;
+  invoke checksum(src, crc, used, value) -> consumed, portable;
 consumed:
-  set crc value
-  eq size used -> done tail
-tail:
-  sub size size used
-  call crc32_ieee_update_portable src[used,size] crc ?
-done:
-  return ok
+  crc = value;
+  if size != used {
+    size = size -% used;
+    invoke crc32_ieee_update_portable(src[used,size], crc) ?;
+  }
+  return ok;
 portable:
-  call crc32_ieee_update_portable src crc ?
-  return ok
+  invoke crc32_ieee_update_portable(src, crc) ?;
+  return ok;
+}
 end

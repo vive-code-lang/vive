@@ -7,76 +7,89 @@ private record SliceClone<T> anchored slice<T> dest:Vector<T> at:word count:word
 private record SliceCloneSlot<T> anchored slice<T> dest:Vector<T> at:word count:word
 
 proc slice_to_vec<T> in data:slice<T> scan?:SliceClone<T>@data ok = scan err =
-  locals dest:Vector<T> at:word count:word
-  slice.len count data
-  buffer.init dest count else refused
-  set at 0
-  pack scan dest at count
-  return ok
+surface frame {
+  let dest:Vector<T>, at:word, count:word;
+  slice.len(count, data);
+  buffer.init(dest, count) else refused;
+  at = 0;
+  pack(scan, dest, at, count);
+  return ok;
 refused:
-  return err
+  return err;
+}
 end
 
 # Reserve the complete suffix before the first clone. On refusal the
 # original vector and shared source are both available to the caller.
 proc vector_extend_from_slice<T> in data:slice<T> vec:Vector<T> scan?:SliceClone<T>@data ok data scan err data vec
-  locals at:word count:word
-  slice.len count data
-  call vector_reserve<T> vec count else refused
-  set at 0
-  pack scan vec at count
-  return ok
+surface frame {
+  let at:word, count:word;
+  slice.len(count, data);
+  invoke vector_reserve<T>(vec, count) else refused;
+  at = 0;
+  pack(scan, vec, at, count);
+  return ok;
 refused:
-  return err
+  return err;
+}
 end
 
 proc slice_clone_next<T> in data:slice<T> scan:SliceClone<T>@data slot?:SliceCloneSlot<T>@data item?:ref<T>@data ok data slot item err data scan
-  locals dest:Vector<T> at:word count:word
-  unpack scan dest at count
-  slice.get item data at else exhausted
-  pack slot dest at count
-  return ok
+surface frame {
+  let dest:Vector<T>, at:word, count:word;
+  unpack(scan, dest, at, count);
+  slice.get(item, data, at) else exhausted;
+  pack(slot, dest, at, count);
+  return ok;
 exhausted:
-  pack scan dest at count
-  return err
+  pack(scan, dest, at, count);
+  return err;
+}
 end
 
 proc slice_clone_put<T> in data:slice<T> slot:SliceCloneSlot<T>@data item:T scan?:SliceClone<T>@data ok data scan err =
-  locals dest:Vector<T> at:word count:word
-  unpack slot dest at count
-  buffer.put dest item else refused
-  add at at 1
-  pack scan dest at count
-  return ok
+surface frame {
+  let dest:Vector<T>, at:word, count:word;
+  unpack(slot, dest, at, count);
+  buffer.put(dest, item) else refused;
+  at = at +% 1;
+  pack(scan, dest, at, count);
+  return ok;
 refused:
-  pack slot dest at count
-  return err
+  pack(slot, dest, at, count);
+  return err;
+}
 end
 
 proc slice_clone_cancel<T> in data:slice<T> slot:SliceCloneSlot<T>@data scan?:SliceClone<T>@data ok data scan err data slot
-  locals dest:Vector<T> at:word count:word
-  unpack slot dest at count
-  pack scan dest at count
-  return ok
+surface frame {
+  let dest:Vector<T>, at:word, count:word;
+  unpack(slot, dest, at, count);
+  pack(scan, dest, at, count);
+  return ok;
+}
 end
 
 # Finish requires a clone for every original. A caller interrupted by its
 # own clone operation may recover all completed clones with into_partial.
 proc slice_clone_finish<T> in data:slice<T> scan:SliceClone<T>@data vec?:Vector<T> ok data vec err data scan
-  locals at:word count:word
-  unpack scan vec at count
-  eq at count -> complete partial
-complete:
-  return ok
-partial:
-  pack scan vec at count
-  return err
+surface frame {
+  let at:word, count:word;
+  unpack(scan, vec, at, count);
+  if at == count {
+    return ok;
+  }
+  pack(scan, vec, at, count);
+  return err;
+}
 end
 
 proc slice_clone_into_partial<T> in data:slice<T> scan:SliceClone<T>@data vec?:Vector<T> ok data vec err data scan
-  locals at:word count:word
-  unpack scan vec at count
-  return ok
+surface frame {
+  let at:word, count:word;
+  unpack(scan, vec, at, count);
+  return ok;
+}
 end
 
 # Clone from an equal-length source into an existing destination interval.
@@ -86,86 +99,98 @@ private record CloneFrom<T> anchored slice<T> fill:SliceFill<T> at:word
 private record CloneFromVisit<T> anchored slice<T> fill:SliceFillVisit<T> at:word
 
 proc slice_clone_from<T> in source:slice<T> dest:Vector<T> val first:word val stop:word scan?:CloneFrom<T>@source ok source first stop scan err =
-  locals fill:SliceFill<T> count:word len:word at:word
-  le first stop else invalid
-  sub count stop first
-  slice.len len source
-  eq count len else invalid
-  call slice_fill_with<T> dest first stop fill else invalid
-  set at 0
-  pack scan fill at
-  return ok
+surface frame {
+  let fill:SliceFill<T>, count:word, len:word, at:word;
+  guard first <= stop else invalid;
+  count = stop -% first;
+  slice.len(len, source);
+  guard count == len else invalid;
+  invoke slice_fill_with<T>(dest, first, stop, fill) else invalid;
+  at = 0;
+  pack(scan, fill, at);
+  return ok;
 invalid:
-  return err
+  return err;
+}
 end
 
 proc slice_clone_from_next<T> in source:slice<T> scan:CloneFrom<T>@source visit?:CloneFromVisit<T>@source old?:T item?:ref<T>@source ok source visit old item err source scan
-  locals fill:SliceFill<T> current:SliceFillVisit<T> at:word
-  unpack scan fill at
-  slice.get item source at else exhausted
-  call slice_fill_visit<T> fill current old else close_read
-  pack visit current at
-  return ok
+surface frame {
+  let fill:SliceFill<T>, current:SliceFillVisit<T>, at:word;
+  unpack(scan, fill, at);
+  slice.get(item, source, at) else exhausted;
+  invoke slice_fill_visit<T>(fill, current, old) else close_read;
+  pack(visit, current, at);
+  return ok;
 close_read:
-  drop item
+  drop(item);
 exhausted:
-  pack scan fill at
-  return err
+  pack(scan, fill, at);
+  return err;
+}
 end
 
 proc slice_clone_from_put<T> in source:slice<T> visit:CloneFromVisit<T>@source replacement:T scan?:CloneFrom<T>@source ok source scan err =
-  locals fill:SliceFill<T> current:SliceFillVisit<T> at:word
-  unpack visit current at
-  call slice_fill_put<T> current replacement fill else refused
-  add at at 1
-  pack scan fill at
-  return ok
+surface frame {
+  let fill:SliceFill<T>, current:SliceFillVisit<T>, at:word;
+  unpack(visit, current, at);
+  invoke slice_fill_put<T>(current, replacement, fill) else refused;
+  at = at +% 1;
+  pack(scan, fill, at);
+  return ok;
 refused:
-  pack visit current at
-  return err
+  pack(visit, current, at);
+  return err;
+}
 end
 
 # Closing at any settled element preserves the rest of the destination.
 proc slice_clone_from_finish<T> in source:slice<T> scan:CloneFrom<T>@source dest?:Vector<T> ok source dest err source dest
-  locals fill:SliceFill<T> at:word
-  unpack scan fill at
-  call slice_fill_finish<T> fill dest ?
-  return ok
+surface frame {
+  let fill:SliceFill<T>, at:word;
+  unpack(scan, fill, at);
+  invoke slice_fill_finish<T>(fill, dest) ?;
+  return ok;
+}
 end
 
 # Words are directly copyable. Check the complete product before allocating
 # or reading the source, including when either extent is zero.
 proc slice_repeat_word in data:slice<word> copies:word vec?:Vector<word> ok = vec err =
-  locals width:word high:word total:word round:word at:word item:ref<word> value:word
-  slice.len width data
-  mulhi high width copies
-  eq high 0 else refused
-  mul total width copies
-  buffer.init vec total else refused
-  eq total 0 -> done begin
+surface frame {
+  let width:word, high:word, total:word, round:word, at:word, item:ref<word>, value:word;
+  slice.len(width, data);
+  mulhi(high, width, copies);
+  guard high == 0 else refused;
+  total = width *% copies;
+  buffer.init(vec, total) else refused;
+  guard total == 0 -> done, begin;
 begin:
-  set round 0
+  round = 0;
 repeat:
-  set at 0
+  at = 0;
 copy:
-  slice.get item data at else discard
-  ref.word value item
-  drop item
-  buffer.put vec value else discard
-  add at at 1
-  lt at width -> copy copied
+  slice.get(item, data, at) else discard;
+  ref.word(value, item);
+  drop(item);
+  buffer.put(vec, value) else discard;
+  at = at +% 1;
+  guard at < width -> copy, copied;
 copied:
-  add round round 1
-  lt round copies -> repeat done
+  round = round +% 1;
+  guard round < copies -> repeat, done;
 done:
-  return ok
+  return ok;
 discard:
-  drop vec
+  drop(vec);
 refused:
-  return err
+  return err;
+}
 end
 
 proc slice_to_vec_word in data:slice<word> vec?:Vector<word> ok = vec err =
-  call slice_repeat_word data 1 vec ?
-  return ok
+surface frame {
+  invoke slice_repeat_word(data, 1, vec) ?;
+  return ok;
+}
 end

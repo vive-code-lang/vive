@@ -4,75 +4,87 @@ import owned_vector.vive
 resource VectorExtendWithin<T> vec:Vector<T> next:word stop:word
 
 proc vector_extend_from_within<T> in vec:Vector<T> first:word stop:word edit?:VectorExtendWithin<T> ok first stop edit err =
-  locals len:word count:word pos:word end:word
-  buffer.len len vec
-  le first stop else refused
-  le stop len else refused
-  sub count stop first
-  call vector_reserve<T> vec count else refused
-  set pos first
-  set end stop
-  pack edit vec pos end
-  return ok
+surface frame {
+  let len:word, count:word, pos:word, end:word;
+  buffer.len(len, vec);
+  guard first <= stop else refused;
+  guard stop <= len else refused;
+  count = stop -% first;
+  invoke vector_reserve<T>(vec, count) else refused;
+  pos = first;
+  end = stop;
+  pack(edit, vec, pos, end);
+  return ok;
 refused:
-  return err
+  return err;
+}
 end
 
 # The original element borrows this exact edit, so append must wait until the
 # caller has finished reading it. The original range stays live on cancellation.
 proc vector_extend_within_source<T> in edit:ref<VectorExtendWithin<T>> item?:ref<T>@edit ok = item err =
-  locals vec:ref<Vector<T>> field:ref<word> pos:word stop:word
-  ref.field field edit next
-  ref.word pos field
-  drop field
-  ref.field field edit stop
-  ref.word stop field
-  drop field
-  lt pos stop else done
-  ref.field vec edit vec
-  buffer.borrow item vec pos else absent
-  drop vec
-  return ok
+surface frame {
+  let vec:ref<Vector<T>>, field:ref<word>, pos:word, stop:word;
+  ref.field(field, edit, next);
+  ref.word(pos, field);
+  drop(field);
+  ref.field(field, edit, stop);
+  ref.word(stop, field);
+  drop(field);
+  guard pos < stop else done;
+  ref.field(vec, edit, vec);
+  buffer.borrow(item, vec, pos) else absent;
+  drop(vec);
+  return ok;
 absent:
-  drop vec
+  drop(vec);
 done:
-  return err
+  return err;
+}
 end
 
 proc vector_extend_within_put<T> in edit:VectorExtendWithin<T> clone:T ok edit err edit clone
-  locals vec:Vector<T> pos:word stop:word
-  unpack edit vec pos stop
-  lt pos stop else refused
-  buffer.put vec clone else refused
-  add pos pos 1
-  pack edit vec pos stop
-  return ok
+surface frame {
+  let vec:Vector<T>, pos:word, stop:word;
+  unpack(edit, vec, pos, stop);
+  guard pos < stop else refused;
+  buffer.put(vec, clone) else refused;
+  pos = pos +% 1;
+  pack(edit, vec, pos, stop);
+  return ok;
 refused:
-  pack edit vec pos stop
-  return err
+  pack(edit, vec, pos, stop);
+  return err;
+}
 end
 
 proc vector_extend_within_finish<T> in edit:VectorExtendWithin<T> vec?:Vector<T> ok vec err edit
-  locals pos:word stop:word
-  unpack edit vec pos stop
-  eq pos stop else partial
-  return ok
+surface frame {
+  let pos:word, stop:word;
+  unpack(edit, vec, pos, stop);
+  guard pos == stop else partial;
+  return ok;
 partial:
-  pack edit vec pos stop
-  return err
+  pack(edit, vec, pos, stop);
+  return err;
+}
 end
 
 proc vector_extend_within_into_partial<T> in edit:VectorExtendWithin<T> vec?:Vector<T> ok vec err vec
-  locals pos:word stop:word
-  unpack edit vec pos stop
-  return ok
+surface frame {
+  let pos:word, stop:word;
+  unpack(edit, vec, pos, stop);
+  return ok;
+}
 end
 
 # Reserve once, then copy the original elements directly into the vacant tail.
 proc vector_extend_copy_within<T> in vec:Vector<T> first:word stop:word ok = err =
-  locals edit:VectorExtendWithin<T> begin:word end:word
-  call vector_extend_from_within<T> vec first stop edit ?
-  unpack edit vec begin end
-  buffer.extend_within vec begin end ?
-  return ok
+surface frame {
+  let edit:VectorExtendWithin<T>, begin:word, end:word;
+  invoke vector_extend_from_within<T>(vec, first, stop, edit) ?;
+  unpack(edit, vec, begin, end);
+  buffer.extend_within(vec, begin, end) ?;
+  return ok;
+}
 end

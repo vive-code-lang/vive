@@ -5,11 +5,13 @@ import compaction.vive
 type Vector<T> = buffer<T>
 
 proc vector_init<T> in vec?:Vector<T> cap:word ok vec cap err cap
-  buffer.init vec cap -> ready refused
+surface frame {
+  buffer.init(vec, cap) -> ready, refused;
 ready:
-  return ok
+  return ok;
 refused:
-  return err
+  return err;
+}
 end
 
 # Geometric growth from an empty allocation starts at four. A doubled
@@ -22,220 +24,256 @@ surface {
 end
 
 private proc vector_room<T> in vec:Vector<T> ok = err =
-  locals len:word cap:word next:word
-  buffer.len len vec
-  buffer.capacity cap vec
-  lt len cap -> done grow
-grow:
-  call vector_growth cap next else refused
-  buffer.reserve vec next else refused
-done:
-  return ok
+surface frame {
+  let len:word, cap:word, next:word;
+  buffer.len(len, vec);
+  buffer.capacity(cap, vec);
+  if !(len < cap) {
+    invoke vector_growth(cap, next) else refused;
+    buffer.reserve(vec, next) else refused;
+  }
+  return ok;
 refused:
-  return err
+  return err;
+}
 end
 
 # Reserve room for additional elements without changing the live prefix.
 proc vector_reserve<T> in vec:Vector<T> additional:word ok = err =
-  locals len:word cap:word required:word next:word
-  buffer.len len vec
-  add required len additional
-  le len required else refused
-  buffer.capacity cap vec
-  le required cap -> done grow
-grow:
-  call vector_growth cap next -> choose exact
-choose:
-  le required next -> reserve exact
-exact:
-  set next required
-reserve:
-  buffer.reserve vec next else refused
-done:
-  return ok
+surface frame {
+  let len:word, cap:word, required:word, next:word;
+  buffer.len(len, vec);
+  required = len +% additional;
+  guard len <= required else refused;
+  buffer.capacity(cap, vec);
+  if !(required <= cap) {
+    invoke vector_growth(cap, next) -> choose, exact;
+  choose:
+    guard required <= next -> reserve, exact;
+  exact:
+    next = required;
+  reserve:
+    buffer.reserve(vec, next) else refused;
+  }
+  return ok;
 refused:
-  return err
+  return err;
+}
 end
 
 proc vector_reserve_exact<T> in vec:Vector<T> additional:word ok = err =
-  locals len:word required:word
-  buffer.len len vec
-  add required len additional
-  le len required else refused
-  buffer.reserve vec required else refused
-  return ok
+surface frame {
+  let len:word, required:word;
+  buffer.len(len, vec);
+  required = len +% additional;
+  guard len <= required else refused;
+  buffer.reserve(vec, required) else refused;
+  return ok;
 refused:
-  return err
+  return err;
+}
 end
 
 proc vector_push<T> in vec:Vector<T> item:T ok vec err vec item
-  call vector_room<T> vec else refused
-  buffer.put vec item else refused
-  return ok
+surface frame {
+  invoke vector_room<T>(vec) else refused;
+  buffer.put(vec, item) else refused;
+  return ok;
 refused:
-  return err
+  return err;
+}
 end
 
 # Insert without growing. Each exchange carries the next resident in item;
 # the final put moves the last resident into the already reserved end slot.
 proc vector_insert_reserved<T> in vec:Vector<T> index:word item:T ok vec index err =
-  locals len:word cap:word pos:word
-  buffer.len len vec
-  buffer.capacity cap vec
-  le index len else refused
-  lt len cap else refused
-  set pos index
+surface frame {
+  let len:word, cap:word, pos:word;
+  buffer.len(len, vec);
+  buffer.capacity(cap, vec);
+  guard index <= len else refused;
+  guard len < cap else refused;
+  pos = index;
 shift:
-  lt pos len else append
-  buffer.exchange vec pos item else refused
-  add pos pos 1
-  jump shift
+  guard pos < len else append;
+  buffer.exchange(vec, pos, item) else refused;
+  pos = pos +% 1;
+  goto shift;
 append:
-  buffer.put vec item else refused
-  return ok
+  buffer.put(vec, item) else refused;
+  return ok;
 refused:
-  return err
+  return err;
+}
 end
 
 proc vector_insert<T> in vec:Vector<T> index:word item:T ok vec index err =
-  locals len:word
-  buffer.len len vec
-  le index len else refused
-  call vector_room<T> vec else refused
-  call vector_insert_reserved<T> vec index item else refused
-  return ok
+surface frame {
+  let len:word;
+  buffer.len(len, vec);
+  guard index <= len else refused;
+  invoke vector_room<T>(vec) else refused;
+  invoke vector_insert_reserved<T>(vec, index, item) else refused;
+  return ok;
 refused:
-  return err
+  return err;
+}
 end
 
 # Open one vacancy at the requested element, then carry each unread owner
 # directly into that vacancy through the ordinary compaction library.
 proc vector_remove<T> in vec:Vector<T> index:word item?:T ok = item err =
-  locals len:word cur:compact<T>
-  buffer.len len vec
-  lt index len else absent
-  compact.open cur vec index else absent
-  compact.next cur item -> finish restore
+surface frame {
+  let len:word, cur:compact<T>;
+  buffer.len(len, vec);
+  guard index < len else absent;
+  compact.open(cur, vec, index) else absent;
+  compact.next(cur, item) -> finish, restore;
 finish:
-  call compact_finish<T> cur vec -> done done
+  invoke compact_finish<T>(cur, vec) -> done, done;
 done:
-  return ok
+  return ok;
 restore:
-  compact.close vec cur -> absent restore
+  compact.close(vec, cur) -> absent, restore;
 absent:
-  return err
+  return err;
+}
 end
 
 proc vector_swap_remove<T> in vec:Vector<T> index:word item?:T ok = item err =
-  locals len:word last:word
-  buffer.len len vec
-  lt index len else absent
-  sub last len 1
-  buffer.swap vec index last else absent
-  buffer.take vec item else absent
-  return ok
+surface frame {
+  let len:word, last:word;
+  buffer.len(len, vec);
+  guard index < len else absent;
+  last = len -% 1;
+  buffer.swap(vec, index, last) else absent;
+  buffer.take(vec, item) else absent;
+  return ok;
 absent:
-  return err
+  return err;
+}
 end
 
 proc vector_pop<T> in vec:Vector<T> item?:T ok vec item err vec
-  buffer.take vec item -> found empty
+surface frame {
+  buffer.take(vec, item) -> found, empty;
 found:
-  return ok
+  return ok;
 empty:
-  return err
+  return err;
+}
 end
 
 proc vector_is_empty<T> in data:ref<Vector<T>> empty?:word ok data empty err data
-  locals n:word
-  buffer.len n data
-  select.eq empty n 0 1 0
-  return ok
+surface frame {
+  let n:word;
+  buffer.len(n, data);
+  empty = n == 0;
+  return ok;
+}
 end
 
 proc vector_len<T> in vec:Vector<T> size?:word ok vec size err vec
-  buffer.len size vec
-  return ok
+surface frame {
+  buffer.len(size, vec);
+  return ok;
+}
 end
 
 # Keep the prefix in its original allocation and dispose of the suffix in order.
 # A position beyond the initialized prefix leaves the vector unchanged.
 proc vector_truncate<T> in vec:Vector<T> length:word ok = err =
-  locals cur:compact<T> item:T
-  compact.open cur vec length else done
+surface frame {
+  let cur:compact<T>, item:T;
+  compact.open(cur, vec, length) else done;
 next:
-  compact.next cur item else close
-  drop item
-  jump next
+  compact.next(cur, item) else close;
+  drop(item);
+  goto next;
 close:
-  compact.close vec cur -> done next
+  compact.close(vec, cur) -> done, next;
 done:
-  return ok
+  return ok;
+}
 end
 
 proc vector_clear<T> in vec:Vector<T> ok = err =
-  locals zero:word
-  set zero 0
-  call vector_truncate<T> vec zero -> done done
+surface frame {
+  let zero:word;
+  zero = 0;
+  invoke vector_truncate<T>(vec, zero) -> done, done;
 done:
-  return ok
+  return ok;
+}
 end
 
 # Exchange one initialized element with the caller's live item. On refusal
 # the caller still holds its original item and the vector is unchanged.
 proc vector_exchange<T> in vec:Vector<T> i:word item:T ok = err =
-  buffer.exchange vec i item else absent
-  return ok
+surface frame {
+  buffer.exchange(vec, i, item) else absent;
+  return ok;
 absent:
-  return err
+  return err;
+}
 end
 
 proc vector_swap<T> in vec:Vector<T> i:word j:word ok = err =
-  buffer.swap vec i j else absent
-  return ok
+surface frame {
+  buffer.swap(vec, i, j) else absent;
+  return ok;
 absent:
-  return err
+  return err;
+}
 end
 
 proc vector_release_empty<T> in vec:Vector<T> ok - err vec
-  buffer.release_empty vec -> closed occupied
+surface frame {
+  buffer.release_empty(vec) -> closed, occupied;
 closed:
-  return ok
+  return ok;
 occupied:
-  return err
+  return err;
+}
 end
 
 proc vector_drop<T> in vec:Vector<T> ok - err -
-  locals item:T
+surface frame {
+  let item:T;
 next:
-  buffer.take vec item -> one empty
+  buffer.take(vec, item) -> one, empty;
 one:
-  drop item
-  jump next
+  drop(item);
+  goto next;
 empty:
-  drop vec
-  return ok
+  drop(vec);
+  return ok;
+}
 end
 
 # Compare live elements without opening a hole or releasing either owner.
 proc vector_order_at<T> in vec:Vector<T> a:word b:word order:word ok = err =
-  locals left:ref<T> right:ref<T>
-  buffer.borrow left vec a else invalid
-  buffer.borrow right vec b else release
-  ref.cmp order left right
-  drop right
-  drop left
-  return ok
+surface frame {
+  let left:ref<T>, right:ref<T>;
+  buffer.borrow(left, vec, a) else invalid;
+  buffer.borrow(right, vec, b) else release;
+  ref.cmp(order, left, right);
+  drop(right);
+  drop(left);
+  return ok;
 release:
-  drop left
+  drop(left);
 invalid:
-  return err
+  return err;
+}
 end
 
 # A successful element loan keeps the caller's vector view alive.
 proc vector_get<T> in vec:ref<Vector<T>> index:word item?:ref<T>@vec ok vec index item err vec index
-  buffer.borrow item vec index else absent
-  return ok
+surface frame {
+  buffer.borrow(item, vec, index) else absent;
+  return ok;
 absent:
-  return err
+  return err;
+}
 end

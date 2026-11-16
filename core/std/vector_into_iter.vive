@@ -7,78 +7,92 @@ import rearrange.vive
 private record VectorIntoIter<T> cursor:compact<T>
 
 proc vector_into_iter<T> in vec:Vector<T> iter?:VectorIntoIter<T> ok iter err vec
-  locals cursor:compact<T>
-  compact.open cursor vec
-  pack iter cursor
-  return ok
+surface frame {
+  let cursor:compact<T>;
+  compact.open(cursor, vec);
+  pack(iter, cursor);
+  return ok;
+}
 end
 
 proc vector_into_next<T> in iter:VectorIntoIter<T> item?:T ok iter item err iter
-  locals cursor:compact<T>
-  unpack iter cursor
-  compact.next cursor item else empty
-  pack iter cursor
-  return ok
+surface frame {
+  let cursor:compact<T>;
+  unpack(iter, cursor);
+  compact.next(cursor, item) else empty;
+  pack(iter, cursor);
+  return ok;
 empty:
-  pack iter cursor
-  return err
+  pack(iter, cursor);
+  return err;
+}
 end
 
 proc vector_into_next_back<T> in iter:VectorIntoIter<T> item?:T ok iter item err iter
-  locals cursor:compact<T>
-  unpack iter cursor
-  compact.next_back cursor item else empty
-  pack iter cursor
-  return ok
+surface frame {
+  let cursor:compact<T>;
+  unpack(iter, cursor);
+  compact.next_back(cursor, item) else empty;
+  pack(iter, cursor);
+  return ok;
 empty:
-  pack iter cursor
-  return err
+  pack(iter, cursor);
+  return err;
+}
 end
 
 proc vector_into_len<T> in iter:VectorIntoIter<T> n?:word ok = n err =
-  locals cursor:compact<T>
-  unpack iter cursor
-  compact.len n cursor
-  pack iter cursor
-  return ok
+surface frame {
+  let cursor:compact<T>;
+  unpack(iter, cursor);
+  compact.len(n, cursor);
+  pack(iter, cursor);
+  return ok;
+}
 end
 
 # Borrow only the contiguous interval between the two consuming endpoints.
 proc vector_into_slice<T> in iter:ref<VectorIntoIter<T>> view?:slice<T>@iter ok = view err =
-  locals cursor:ref<compact<T>> n:word
-  ref.field cursor iter cursor
-  compact.len n cursor
-  slice.open view cursor 0 n else refused
-  drop cursor
-  return ok
+surface frame {
+  let cursor:ref<compact<T>>, n:word;
+  ref.field(cursor, iter, cursor);
+  compact.len(n, cursor);
+  slice.open(view, cursor, 0, n) else refused;
+  drop(cursor);
+  return ok;
 refused:
-  drop cursor
-  return err
+  drop(cursor);
+  return err;
+}
 end
 
 # Recover the remaining owners in their original order and capacity.
 proc vector_into_remaining<T> in iter:VectorIntoIter<T> vec?:Vector<T> ok vec err vec
-  locals cursor:compact<T>
-  unpack iter cursor
-  call compact_finish<T> cursor vec -> done done
+surface frame {
+  let cursor:compact<T>;
+  unpack(iter, cursor);
+  invoke compact_finish<T>(cursor, vec) -> done, done;
 done:
-  return ok
+  return ok;
+}
 end
 
 proc vector_into_release_empty<T> in iter:VectorIntoIter<T> ok - err iter
-  locals cursor:compact<T> left:word vec:Vector<T>
-  unpack iter cursor
-  compact.len left cursor
-  eq left 0 else retained
-  compact.close vec cursor else retained
-  buffer.release_empty vec -> done restore
+surface frame {
+  let cursor:compact<T>, left:word, vec:Vector<T>;
+  unpack(iter, cursor);
+  compact.len(left, cursor);
+  guard left == 0 else retained;
+  compact.close(vec, cursor) else retained;
+  buffer.release_empty(vec) -> done, restore;
 restore:
-  compact.open cursor vec
+  compact.open(cursor, vec);
 retained:
-  pack iter cursor
-  return err
+  pack(iter, cursor);
+  return err;
 done:
-  return ok
+  return ok;
+}
 end
 
 # The drain owns the vector until the caller explicitly recovers it. Its
@@ -86,85 +100,99 @@ end
 resource VectorDrain<T> inner:VectorIntoIter<T>
 
 proc vector_drain<T> in vec:Vector<T> first:word end:word drain?:VectorDrain<T> ok first end drain err =
-  locals size:word count:word keep:word cursor:compact<T> inner:VectorIntoIter<T>
-  buffer.len size vec
+surface frame {
+  let size:word, count:word, keep:word, cursor:compact<T>, inner:VectorIntoIter<T>;
+  buffer.len(size, vec);
   # [prefix, selected, tail] becomes [prefix, tail, selected].
-  call vector_rotate<T> vec first end size else refused
-  sub count end first
-  sub keep size count
-  compact.open cursor vec keep else refused
-  pack inner cursor
-  pack drain inner
-  return ok
+  invoke vector_rotate<T>(vec, first, end, size) else refused;
+  count = end -% first;
+  keep = size -% count;
+  compact.open(cursor, vec, keep) else refused;
+  pack(inner, cursor);
+  pack(drain, inner);
+  return ok;
 refused:
-  return err
+  return err;
+}
 end
 
 proc vector_drain_len<T> in drain:ref<VectorDrain<T>> n?:word ok = n err =
-  locals inner:ref<VectorIntoIter<T>> cursor:ref<compact<T>>
-  ref.field inner drain inner
-  ref.field cursor inner cursor
-  compact.len n cursor
-  drop cursor
-  drop inner
-  return ok
+surface frame {
+  let inner:ref<VectorIntoIter<T>>, cursor:ref<compact<T>>;
+  ref.field(inner, drain, inner);
+  ref.field(cursor, inner, cursor);
+  compact.len(n, cursor);
+  drop(cursor);
+  drop(inner);
+  return ok;
+}
 end
 
 proc vector_drain_slice<T> in drain:ref<VectorDrain<T>> view?:slice<T>@drain ok = view err =
-  locals inner:ref<VectorIntoIter<T>>
-  ref.field inner drain inner
-  call vector_into_slice<T> inner view else refused
-  drop inner
-  return ok
+surface frame {
+  let inner:ref<VectorIntoIter<T>>;
+  ref.field(inner, drain, inner);
+  invoke vector_into_slice<T>(inner, view) else refused;
+  drop(inner);
+  return ok;
 refused:
-  drop inner
-  return err
+  drop(inner);
+  return err;
+}
 end
 
 proc vector_drain_next<T> in drain:VectorDrain<T> item?:T ok = item err =
-  locals inner:VectorIntoIter<T>
-  unpack drain inner
-  call vector_into_next<T> inner item else empty
-  pack drain inner
-  return ok
+surface frame {
+  let inner:VectorIntoIter<T>;
+  unpack(drain, inner);
+  invoke vector_into_next<T>(inner, item) else empty;
+  pack(drain, inner);
+  return ok;
 empty:
-  pack drain inner
-  return err
+  pack(drain, inner);
+  return err;
+}
 end
 
 proc vector_drain_next_back<T> in drain:VectorDrain<T> item?:T ok = item err =
-  locals inner:VectorIntoIter<T>
-  unpack drain inner
-  call vector_into_next_back<T> inner item else empty
-  pack drain inner
-  return ok
+surface frame {
+  let inner:VectorIntoIter<T>;
+  unpack(drain, inner);
+  invoke vector_into_next_back<T>(inner, item) else empty;
+  pack(drain, inner);
+  return ok;
 empty:
-  pack drain inner
-  return err
+  pack(drain, inner);
+  return err;
+}
 end
 
 proc vector_drain_finish_empty<T> in drain:VectorDrain<T> vec?:Vector<T> ok vec err drain
-  locals inner:VectorIntoIter<T> count:word
-  unpack drain inner
-  call vector_into_len<T> inner count else retained
-  eq count 0 else retained
-  call vector_into_remaining<T> inner vec -> done done
+surface frame {
+  let inner:VectorIntoIter<T>, count:word;
+  unpack(drain, inner);
+  invoke vector_into_len<T>(inner, count) else retained;
+  guard count == 0 else retained;
+  invoke vector_into_remaining<T>(inner, vec) -> done, done;
 done:
-  return ok
+  return ok;
 retained:
-  pack drain inner
-  return err
+  pack(drain, inner);
+  return err;
+}
 end
 
 proc vector_drain_close<T> in drain:VectorDrain<T> vec?:Vector<T> ok vec err drain
-  locals item:T
+surface frame {
+  let item:T;
 next:
-  call vector_drain_next<T> drain item else empty
-  drop item
-  jump next
+  invoke vector_drain_next<T>(drain, item) else empty;
+  drop(item);
+  goto next;
 empty:
-  call vector_drain_finish_empty<T> drain vec else retained
-  return ok
+  invoke vector_drain_finish_empty<T>(drain, vec) else retained;
+  return ok;
 retained:
-  return err
+  return err;
+}
 end
