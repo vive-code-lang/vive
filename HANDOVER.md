@@ -49,9 +49,12 @@ private-Release/download/restore/saved-reader verified and committed53509a084.
 Imported rebinding probes stop at unsupported provider types before intended
 authority checking; no bypass or authority qualification is claimed.
 
-Root: checkpoint and publish the passed integration and normal helper-edit
-gates. Direct-return evidence group269 is committed350e28ed4; retention helper
-finalizes the separate integration/edit group270. Coordinate on Discord
+The passed integration and helper-edit checkpoint is ready for publication.
+Direct-return evidence group269 is committed at `350e28ed4`; separate
+[integration/edit evidence](docs/research/results/owning-return-edits-linux-20261116.json)
+is verified and committed at `563029eec`. Next implement bounded transaction-cost
+accounting, keeping unobserved agent wire and fair Core editor parity explicit.
+Coordinate on Discord
 before overlapping work, fetch before landing, preserve peer history and inspect
 all outgoing Conventional Commit subjects. No forcepush or topic branches.
 
@@ -63,7 +66,7 @@ review is complete actual0/17turns; no quota retry pending. Broader resources,
 concurrency, native refinement and database parity remain open. Preserve SSH and
 all resource profiles. Detailed historical receipts remain linked in module guides.
 
-No owned Rust outputs. Shared active Core build (~2.5GiB) is retained for current
+No owned Rust outputs. Shared active Core build (~2.6GiB) is retained for current
 development; native experiment receivers retire only their own completed outputs.
 
 Retained direct-return receipts: [qualification and restoration](docs/research/results/owning-returns-linux-20261116.json).

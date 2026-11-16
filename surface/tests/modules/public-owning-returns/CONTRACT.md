@@ -104,3 +104,6 @@ Tiny(gate)→Tiny(0) intentionally changes guard behavior with exactAPI unchange
 selected Code64 and consumed-refusal cleanup remain checked.
 
 Retained direct-return receipts: [qualification and restoration](../../../../docs/research/results/owning-returns-linux-20261116.json).
+
+The separate [merged integration and normal-edit receipts](../../../../docs/research/results/owning-return-edits-linux-20261116.json)
+are release/download/restore verified; all earlier artifact groups are preserved.

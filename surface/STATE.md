@@ -251,3 +251,6 @@ post-model close-error counterexample. Numeric score tags trade away private
 Report structure; no whole-agent or all-policy equivalence follows.
 
 Retained direct-return receipts: [qualification and restoration](../docs/research/results/owning-returns-linux-20261116.json).
+
+The separate [merged integration and normal-edit receipts](../docs/research/results/owning-return-edits-linux-20261116.json)
+are release/download/restore verified; all earlier artifact groups are preserved.
