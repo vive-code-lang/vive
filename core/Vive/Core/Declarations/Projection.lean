@@ -1,3 +1,4 @@
+import Vive.Core.Declarations.Interface
 import Vive.Frontend
 import Vive.Core.Check
 import Vive.Core.Declarations.Requirements
@@ -29,73 +30,6 @@ private partial def typeJson (t : Ty) : Value := Id.run do
     return object [("kind", encode t.spelling)]
 
 private instance : Encode Ty := ⟨typeJson⟩
-
-/-- Occupancy on an ordinary exit is conditional on taking that exit. -/
-structure Formal where
-  name : String
-  ty : Ty
-  entry : Bool
-  ok : Bool
-  err : Bool
-  loanFrom : Option String
-  loanFromAny? : Option (List String) := none
-  pairedFrom? : Option (String × String) := none
-  valueInput? : Option Bool := none
-  deriving Repr
-
-structure ReceiverBinding where
-  receiver : Ty
-  keyParams : List String
-  orderParams : List String
-  deriving Repr
-
-structure Procedure where
-  name : String
-  params : List String
-  keyParams : List String
-  orderParams : List String
-  formals : List Formal
-  floatParam? : Option String := none
-  /-- An abstract method lists its concrete type tuples without exposing private bodies. -/
-  methodBindings? : Option (List (List Ty)) := none
-  methodReceiverBindings? : Option (List ReceiverBinding) := none
-  requirements : List Requirements.Use := []
-  defaultOverrides : List (List Ty) := []
-  explainRequirements : Bool := false
-  deriving Repr
-
-structure ReadableField where
-  name : String
-  ty : Ty
-  deriving Repr
-
-structure Nominal where
-  name : String
-  params : List String
-  resource : Bool
-  hostOwned : Bool
-  /-- Source anchor as written, in this nominal's type parameters. -/
-  anchor : Option Ty
-  /-- The exact type required of the named view slot. -/
-  anchorView? : Option Ty
-  /-- Visible only inside the module that can pack or unpack the nested position. -/
-  anchorField? : Option String := none
-  pairedRoots? : Option (Ty × Ty) := none
-  pairedFields? : Option (String × String) := none
-  /-- Caller can use pack/unpack. Publicly readable fields alone do not grant this. -/
-  constructible : Bool
-  fields : List ReadableField
-  alternatives : List (String × List Ty) := []
-  uses : List String := []
-  /-- Borrowed host-view declaration; distinct from opaque host ownership. -/
-  hostView : Bool := false
-  deriving Repr
-
-structure Interface where
-  procedures : List Procedure
-  nominals : List Nominal
-  byteLayouts : List ByteFields := []
-  deriving Repr
 
 private def optional [Encode α] (name : String) (value : Option α) : List (String × Value) :=
   value.toList.map fun v => (name, encode v)
