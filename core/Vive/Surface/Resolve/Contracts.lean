@@ -31,6 +31,22 @@ private def leaves : TypeRef → Array Token
   | .named t => #[t]
   | .host _ => #[]
 
+/-- Admitted named outcomes have direct scalar/resource payloads. Include their
+    owners in binding authority; a result name cannot hide another module's duty.
+    Nested outcomes are rejected separately, so no recursive expansion is needed. -/
+private def ownerLeaves (ds : Declarations) (ty : TypeRef) : Array Token :=
+  (leaves ty).flatMap fun ref =>
+    if isResource ds ref.text then #[ref]
+    else match ds[ref.text]? with
+      | some authored => match authored.decl.value with
+        | .sum arms => ((arms.flatMap (·.2)).flatMap leaves).filter (isResource ds ·.text)
+        | _ => #[]
+      | none => #[]
+
+private def publicOwningOutcome (ds : Declarations) (ty : TypeRef) : Bool :=
+  (leaves ty).any fun ref => !isResource ds ref.text &&
+    ds[ref.text]?.any (·.decl.isPublic) && !(ownerLeaves ds (.named ref)).isEmpty
+
 private def closedLeaf (ds : Declarations) (owner : Scope) (at_ ref : Token) : Except String Unit := do
   if let some d := ds[ref.text]? then
     unless d.decl.isPublic do
@@ -57,10 +73,15 @@ def checkResultName (ds : Declarations) (s : Scope) (d : Decl) (f : FunctionDecl
 private def checkFunction (ds : Declarations) (s : Scope) (d : Decl) (f : FunctionDecl) : Except String Unit := do
   if f.body matches .forwarding .. then return
   checkResultName ds s d f
+  for p in f.params do
+    if p.type.any (publicOwningOutcome ds) then
+      s.problem p.name "S_UNSUPPORTED" "owning outcome parameters require a separate Source carrier profile"
+  if (f.body matches .statements _) && f.result.any (publicOwningOutcome ds) then
+    s.problem d.name "S_UNSUPPORTED" "authored owning outcome returns require a separate Source carrier profile"
   let external := f.body matches .provider .. | .signature
   if external then
     let signature := (f.params.filterMap (·.type)) ++ f.result.toArray
-    let owners := (signature.flatMap leaves).filter (isResource ds ·.text)
+    let owners := signature.flatMap (ownerLeaves ds)
     for ref in owners do
       let module := (ds.get! ref.text).owner.unit.parsed.name.text
       if module != s.unit.parsed.name.text then
@@ -89,12 +110,14 @@ def checkContract (ds : Declarations) (s : Scope) (d : Decl) : Except String Uni
     for (_, fields) in variants do
       let owners := (fields.flatMap leaves).filter (isResource ds ·.text)
       if owning then
-        unless !d.isPublic && owners.size ≤ 1 && (owners.isEmpty || fields.size ≤ 2) &&
+        if d.isPublic then
+          for field in fields do closed ds s d.name field
+        unless owners.size ≤ 1 && (owners.isEmpty || fields.size ≤ 2) &&
             fields.all (fun field => isOwnerRef ds field || isScalarRef ds field) && owners.all (fun ref =>
-            (ds[ref.text]?).any fun a => !a.decl.isPublic &&
+            (ds[ref.text]?).any fun a => a.decl.isPublic == d.isPublic &&
               a.owner.unit.parsed.name.text == s.unit.parsed.name.text &&
               (a.decl.value matches .resource (some _))) do
-          s.problem d.name "S_UNSUPPORTED" "module owning outcomes require one private local ordinary owner and at most one scalar"
+          s.problem d.name "S_UNSUPPORTED" "module owning outcomes require one same-module ordinary owner of matching visibility and at most one scalar"
       for field in fields do
         if (field matches .result ..) || (leaves field).any (fun t => isSum ds t.text) then
           s.problem d.name "S_UNSUPPORTED" "named module outcomes require scalar payloads"
@@ -126,6 +149,9 @@ partial def Forwards.resolve (ctx : Forwards) (name : String) : StateT ForwardSt
   modify fun st => {st with active := st.active.insert name}
   let targetDecl := (ctx.declarations.get! target.text).decl
   let targetFn ← ctx.resolve target.text
+  if targetFn.result.any (publicOwningOutcome ctx.declarations) ||
+      targetFn.params.any (fun p => p.type.any (publicOwningOutcome ctx.declarations)) then
+    s.problem target "S_UNSUPPORTED" "owning outcome forwarding requires a separate Source carrier profile"
   if targetFn.params.any (fun p => p.type.any (·.spelling == "Words")) then
     unless targetDecl.value matches .function {body := .statements _, ..} do
       s.problem target "S_FORWARD" "Words forwarding requires a direct defined Source target"

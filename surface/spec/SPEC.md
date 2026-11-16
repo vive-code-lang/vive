@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.212 / contract 224.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `8007ffe2f56c44bb43abbdbfb56b1570ae351a63`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.213 / contract 225.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `8007ffe2f56c44bb43abbdbfb56b1570ae351a63`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -4205,7 +4205,7 @@ live owners with strict LIFO consumption, at most one retained owner parameter
 in a private helper, and refusal of a transitive acquiring helper while any
 caller owner is live. Ordinary outcomes retain their explicit finalization
 policy; modeled Surface traps run the selected cleanup continuations. Imported
-owner-transition sums outside S-MODULE-012, public custody, borrowed or anchored owners, generic
+owner-transition sums outside S-MODULE-012/013, unsupported public custody, borrowed or anchored owners, generic
 providers and multiple Core providers remain unsupported. Arbitrary provider
 faults and cancellation acquire no new guarantee.
 
@@ -4232,7 +4232,8 @@ resource payload MUST name a private ordinary resource defined in that same
 module, with its checked consuming finalizer. Each owning arm contains at most
 one owner and one numeric-domain or Bool scalar. Other arms contain only the
 existing bounded scalar payloads. Nested Result/sum payloads, record metadata,
-pending duties, imported resource payloads and public owning sums remain refused.
+pending duties and imported resource payloads remain refused. Public owning sums
+require the separate S-MODULE-013 profile below.
 
 A consuming stored-variant prototype MUST itself be private, with its named
 result and every resource carrier private to that defining module. Linking
@@ -4252,8 +4253,46 @@ cleanup. Automatic resource planning remains excluded.
 adapt the retained writer policy. This is informed reuse, not a new independent
 resource-history cohort. Its [finite qualification](../tests/modules/private-owning-variants/QUALIFIED.json)
 separates original/cleanup native file effects from the later scripted CloseErr7
-score holdout. Public owning contracts, provider-mutation coverage and complete
-agent costs remain separate gates.
+score holdout. S-MODULE-013 separately admits public Source contracts; provider-
+mutation coverage and complete agent costs remain separate gates.
+
+<a id="s-module-013"></a>
+**S-MODULE-013 - Public Source-only owning contracts.** A resource module MAY
+publish a bounded named owning outcome and explicit checked provider operations.
+Each owner payload MUST name a public ordinary resource declared in that same
+module, with an explicit checked consuming finalizer. Each owning arm has at
+most one owner and one numeric-domain or Bool scalar; other arms contain only
+bounded scalar payloads. Every exposed payload type MUST satisfy public closure.
+Private finalizers remain private to their defining module and MAY be selected
+there for generated cleanup. A client cannot call them directly.
+
+Binding authority MUST include resource payloads reached through a named result,
+including a result whose provider takes no owner input. An importing module MUST
+NOT bind another module's owner policy, even when its Core representation is
+equal. Public provider targets remain explicit. The existing binder checks exact
+Core types, input/exit masks and stored alternatives; no second authority is
+inferred from public visibility or physical equality.
+
+Clients MAY match these operation results, move stored outcomes once and settle
+the selected owner through the published operations. Retry, discard, resolution
+and error precedence remain authored policy. Incoming owning-sum parameters,
+authored Source-body returns of these sums (including inferred returns), and
+forwarding aliases returning them remain outside this first profile. Nested
+Result/sum/record payloads, borrowed owners and pending duties remain excluded.
+Direct-owner Source helpers retain their separately admitted access contracts.
+
+Public owning operation APIs MUST expose their closed qualified resource/outcome
+schemas and `surface_only` classification. Native owning entries remain refused;
+clients with existing scalar entries use the unchanged Core calls, variants,
+cleanup and host transport. Public Source visibility grants no native layout,
+foreign execution authority, edit authority or automatic settlement.
+
+The [independent contract controls](../tests/modules/public-owning-contracts/CONTRACT.md)
+cover exact binding plans, closure, defining-module finalizers and authority
+refusals. Runtime histories, provider/body freshness and complete task costs are
+separate gates; admission tests alone establish none of them. S-MODULE-012's
+private/private contracts remain compatible. The former public-sum/private-owner
+refusal is now a public-closure `S_VISIBILITY` diagnostic.
 
 <a id="s-module-006"></a>
 **S-MODULE-006 - Bounded read-only byte libraries.** The normal Bytes/count

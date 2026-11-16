@@ -39,7 +39,7 @@ def checkUnits (units : Array (String × ParsedModule)) (imports : TypeEnv := {}
   Concurrency.validate checked
   let mut ownership := #[]
   if !checked.types.resources.isEmpty then
-    Ownership.Signatures.resolved checked
+    Ownership.Signatures.resolved checked publicNames
     ownership ← Ownership.checkUnits units checked.types checked.functions ownerLimit singleOwner
   let scopeCost ← Ownership.scopeCost units checked ownership
   return {units, checked, providers, ownership, scopeCost}

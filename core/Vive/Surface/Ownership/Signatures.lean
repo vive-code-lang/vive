@@ -77,11 +77,18 @@ def admit (env : TypeEnv) (units : Array (String × ParsedModule)) (publicNames 
 
 /-- A private helper may infer scalar extras, but inferring a record or owner must
     not implicitly select an owning convention or widen a consuming signature. -/
-def resolved (m : CheckedModule) : Except String Unit := do
+def resolved (m : CheckedModule) (publicNames : Std.HashSet String := {}) : Except String Unit := do
   let env := m.types
+  let publicOwning := fun t => publicNames.contains t.spelling &&
+    (env.alternatives t).any (fun (_,fields) => fields.any env.isResource)
   if env.resources.isEmpty then return
   for f in m.functions do
     let .function decl := f.decl.value | continue
+    for p in f.params do
+      if publicOwning p.2 then
+        failAt f.path f.decl.name.toSite "S_UNSUPPORTED" "owning outcome parameters require a separate Source carrier profile"
+    if (decl.body matches .statements _) && publicOwning f.result then
+      failAt f.path f.decl.name.toSite "S_UNSUPPORTED" "authored owning outcome returns require a separate Source carrier profile"
     let productBoundary := (productChild env f.result).isSome || f.params.any fun (_,t) =>
       (productChild env t).isSome || carrier env t
     for p in decl.params, (_,t) in f.params do

@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.212 / contract 224.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `8007ffe2f56c44bb43abbdbfb56b1570ae351a63`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.213 / contract 225.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `8007ffe2f56c44bb43abbdbfb56b1570ae351a63`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -237,6 +237,15 @@ public owning transport, foreign grant, ABI change or native-refinement proof.
 Its [finite module qualification](../../surface/tests/modules/private-owning-variants/QUALIFIED.json)
 retains independent Source privacy/custody checks and separate Reference/native
 observations; it does not strengthen Core's existing proof/native boundary.
+
+Surface S-MODULE-013 separately exposes bounded Source-only public owning
+contracts. Source owner-origin checks follow named outcome payloads, while Core
+continues to admit the same exact formal masks, calls, variant storage and
+explicit settlement. Public Source schemas confer no native owning ABI or
+provider grant. Incoming public owning-sum parameters and authored/forwarded
+carrier returns remain outside this first Surface profile. This extends the
+frontend's admission and visibility checks; it changes no Core instruction,
+ordinary execution rule, C transport or proof boundary.
 
 In a mixed package, `implements NAME in FORMALS` inherits the shared declaration’s types and exit frame. Core admits the instructions, checks promised word ranges and preserves checked loan origins and provider grants. Each caller uses the same logical procedure and stable worker symbol for either implementation language. A source or compiled import must supply the mandatory call contract. Optional optimization summaries grant no type, effect or worker authority. [Mixed package guide](../design/packages.md#mix-surface-and-core-procedures)
 

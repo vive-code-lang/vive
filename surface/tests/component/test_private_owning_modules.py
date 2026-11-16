@@ -81,7 +81,9 @@ class PrivateOwningModules(unittest.TestCase):
 
     def test_public_owning_sum_and_private_type_leaks_stay_refused(self):
         worker = sources.worker_source()
-        self.refuse('S_UNSUPPORTED', worker=sources.replace_once(
+        # Public owning contracts now have their own profile; exposing this
+        # still-private payload is diagnosed by ordinary visibility closure.
+        self.refuse('S_VISIBILITY', worker=sources.replace_once(
             worker, 'sum WriteState {', 'pub sum WriteState {'))
         self.refuse('S_VISIBILITY', worker=worker+'''
 pub expose()->WriteState { return flush_outcome(0); }

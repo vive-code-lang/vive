@@ -1,5 +1,22 @@
 # Specification changes
 
+## Draft 213 / contract 225 — public Source-only owning contracts
+
+S-MODULE-013 admits bounded same-module public ordinary resources and named
+owning outcomes through explicit checked provider operations. Finalizers may
+remain private, with defining-module cleanup origin. Owner binding authority
+now includes payloads of named outcomes, including zero-input factories. Public
+closure remains mandatory. Incoming owning-sum parameters, authored/inferred
+carrier returns, forwarding returns, nested payloads and native owning entries
+remain refused. No implicit retry, settlement or error policy is introduced.
+
+Private S-MODULE-012 remains compatible. A public sum exposing a private owner
+now reports S_VISIBILITY rather than the previous unsupported-profile code;
+clients testing that diagnostic should update their expectation. Both specs and
+VC-003/005/007/012 obligations were reviewed. Core operations, formal masks,
+variant storage, native transport, provider grants and proof boundaries remain
+unchanged. Focused component checks are separate from runtime/freshness/cost gates.
+
 ## Draft 212 / contract 224 — private owning module alternatives
 
 S-MODULE-012 admits private owning sums and consuming-variant bindings only

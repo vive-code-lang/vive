@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.212 / contract 224<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/8007ffe2f56c44bb43abbdbfb56b1570ae351a63">8007ffe</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.213 / contract 225<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/8007ffe2f56c44bb43abbdbfb56b1570ae351a63">8007ffe</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
@@ -3615,7 +3615,7 @@ live owners with strict LIFO consumption, at most one retained owner parameter
 in a private helper, and refusal of a transitive acquiring helper while any
 caller owner is live. Ordinary outcomes retain their explicit finalization
 policy; modeled Surface traps run the selected cleanup continuations. Imported
-owner-transition sums outside S-MODULE-012, public custody, borrowed or anchored owners, generic
+owner-transition sums outside S-MODULE-012/013, unsupported public custody, borrowed or anchored owners, generic
 providers and multiple Core providers remain unsupported. Arbitrary provider
 faults and cancellation acquire no new guarantee.</p>
 <p>Public APIs expose closed value contracts without private owner/provider
@@ -3639,7 +3639,8 @@ resource payload MUST name a private ordinary resource defined in that same
 module, with its checked consuming finalizer. Each owning arm contains at most
 one owner and one numeric-domain or Bool scalar. Other arms contain only the
 existing bounded scalar payloads. Nested Result/sum payloads, record metadata,
-pending duties, imported resource payloads and public owning sums remain refused.</p>
+pending duties and imported resource payloads remain refused. Public owning sums
+require the separate S-MODULE-013 profile below.</p>
 <p>A consuming stored-variant prototype MUST itself be private, with its named
 result and every resource carrier private to that defining module. Linking
 preserves qualified Source identities, exact Core carrier selection, per-exit
@@ -3656,8 +3657,41 @@ cleanup. Automatic resource planning remains excluded.</p>
 adapt the retained writer policy. This is informed reuse, not a new independent
 resource-history cohort. Its <a href="../tests/modules/private-owning-variants/QUALIFIED.json">finite qualification</a>
 separates original/cleanup native file effects from the later scripted CloseErr7
-score holdout. Public owning contracts, provider-mutation coverage and complete
-agent costs remain separate gates.</p>
+score holdout. S-MODULE-013 separately admits public Source contracts; provider-
+mutation coverage and complete agent costs remain separate gates.</p>
+<p><a id="s-module-013"></a>
+<strong>S-MODULE-013 - Public Source-only owning contracts.</strong> A resource module MAY
+publish a bounded named owning outcome and explicit checked provider operations.
+Each owner payload MUST name a public ordinary resource declared in that same
+module, with an explicit checked consuming finalizer. Each owning arm has at
+most one owner and one numeric-domain or Bool scalar; other arms contain only
+bounded scalar payloads. Every exposed payload type MUST satisfy public closure.
+Private finalizers remain private to their defining module and MAY be selected
+there for generated cleanup. A client cannot call them directly.</p>
+<p>Binding authority MUST include resource payloads reached through a named result,
+including a result whose provider takes no owner input. An importing module MUST
+NOT bind another module's owner policy, even when its Core representation is
+equal. Public provider targets remain explicit. The existing binder checks exact
+Core types, input/exit masks and stored alternatives; no second authority is
+inferred from public visibility or physical equality.</p>
+<p>Clients MAY match these operation results, move stored outcomes once and settle
+the selected owner through the published operations. Retry, discard, resolution
+and error precedence remain authored policy. Incoming owning-sum parameters,
+authored Source-body returns of these sums (including inferred returns), and
+forwarding aliases returning them remain outside this first profile. Nested
+Result/sum/record payloads, borrowed owners and pending duties remain excluded.
+Direct-owner Source helpers retain their separately admitted access contracts.</p>
+<p>Public owning operation APIs MUST expose their closed qualified resource/outcome
+schemas and <code>surface_only</code> classification. Native owning entries remain refused;
+clients with existing scalar entries use the unchanged Core calls, variants,
+cleanup and host transport. Public Source visibility grants no native layout,
+foreign execution authority, edit authority or automatic settlement.</p>
+<p>The <a href="../tests/modules/public-owning-contracts/CONTRACT.md">independent contract controls</a>
+cover exact binding plans, closure, defining-module finalizers and authority
+refusals. Runtime histories, provider/body freshness and complete task costs are
+separate gates; admission tests alone establish none of them. S-MODULE-012's
+private/private contracts remain compatible. The former public-sum/private-owner
+refusal is now a public-closure <code>S_VISIBILITY</code> diagnostic.</p>
 <p><a id="s-module-006"></a>
 <strong>S-MODULE-006 - Bounded read-only byte libraries.</strong> The normal Bytes/count
 profile admits a two-module client-to-library graph through one supplied checked
