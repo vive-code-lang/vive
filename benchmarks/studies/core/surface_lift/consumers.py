@@ -3,6 +3,7 @@ import argparse
 import json
 import subprocess
 import sys
+import re
 import tarfile
 from pathlib import Path
 
@@ -50,8 +51,8 @@ def main():
         if path not in owners and not deps&owners:
             continue
         for m in PROC.finditer(text):
-            if m[1].startswith(('private ','policy ')) or '?:word' not in m[1] or not any(
-                    tok in changes for line in m[3].splitlines() for i,tok in enumerate(line.split()) if i and line.split()[i-1]=='call'):
+            if (m[1].startswith(('private ','policy ')) or '?:word' not in m[1] or
+                changes.isdisjoint(re.findall(r'\bcall\s+(\w+)',m[3]))):
                 continue
             slots=[x for x in m[1].partition(' in ')[2].partition(' ok ')[0].split() if x!='val']
             if all(x.split(':')[-1] in ('word','bytes','mutbytes') for x in slots):
