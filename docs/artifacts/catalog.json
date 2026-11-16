@@ -3035,5 +3035,25 @@
       "bytes": 85261,
       "source_revision": "554c5cd7a9a92f0033077e47ccb84f44a6b597c2"
     }
+  ],
+  "lean-surface-intake-20261116": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "lean-surface-intake-20261116.tar.gz",
+      "bytes": 2286125,
+      "directory": ".research-cache/evidence/pattern-in-scope/lean-surface-intake-20261116",
+      "inventory": "docs/artifacts/inventories/lean-surface-intake-20261116.json",
+      "restore_format": "evidence-cache-v1"
+    }
+  ],
+  "binding-drafts-linux-20261116": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "binding-drafts-linux-20261116.tar.gz",
+      "bytes": 150758,
+      "directory": ".research-cache/evidence/pattern-in-scope/binding-drafts-linux-20261116",
+      "inventory": "docs/artifacts/inventories/binding-drafts-linux-20261116.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }
