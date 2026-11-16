@@ -1,24 +1,4 @@
-proc limit_action in bounded:word limit:word offset:word row:word returned:word action ok action:word err action:word
-surface frame {
-  guard bounded == 0 -> offset_check, limit_check;
-limit_check:
-  guard returned < limit -> offset_check, stop;
-stop:
-  action = 0;
-  goto finish;
-offset_check:
-  row = row +% 1;
-  if row <= offset {
-    action = 1;
-    goto finish;
-  }
-  action = 2;
-finish:
-  clear(bounded);
-  clear(limit);
-  clear(offset);
-  clear(row);
-  clear(returned);
-  return ok;
-}
-end
+fn limit_action(take bounded limit offset row returned:word) -> action:word ! action
+  if bounded != 0 && returned >= limit return 0
+  if row +% 1 <= offset return 1
+  return 2

@@ -1,35 +1,25 @@
 # Observe the short-ID mapping (0), the public reference (1), then its deleted marker (2).
-proc create_admission in val stage:word val found:bool action?:word ok = action err = action
-surface frame {
-  let flag:word;
-  bool-word(flag, found);
-  if stage != 0 {
-    guard stage == 1 -> public_id, check_marker;
-  check_marker:
-    guard stage == 2 -> marker, invalid;
-  }
-  guard flag == 0 -> read_public, duplicate;
-public_id:
-  guard flag == 0 -> register, read_marker;
-marker:
-  guard flag == 0 -> duplicate, deleted;
-read_public:
-  action = 0;
-  return ok;
-read_marker:
-  action = 1;
-  return ok;
-register:
-  action = 2;
-  return ok;
-duplicate:
-  action = 3;
-  return ok;
-deleted:
-  action = 4;
-  return ok;
-invalid:
-  action = 0;
-  return err;
-}
-end
+fn create_admission(val stage:word, val found:bool) -> action:word ! action
+  let flag:word
+  bool-word(flag, found)
+  if stage != 0
+    guard stage != 1 else public_id
+    guard stage == 2 -> marker, invalid
+  guard flag == 0 -> read_public, duplicate
+  public_id:
+  guard flag == 0 -> register, read_marker
+  marker:
+  guard flag == 0 -> duplicate, deleted
+  read_public:
+  return 0
+  read_marker:
+  return 1
+  register:
+  return 2
+  duplicate:
+  return 3
+  deleted:
+  return 4
+  invalid:
+  action = 0
+  fail

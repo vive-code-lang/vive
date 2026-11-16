@@ -18,234 +18,180 @@ private table history_key_octet u8
 end
 
 # Return zero for an unknown text key. The complete outer item has been checked.
-private proc history_key in input:bytes at:word token?:word value_at?:word ok = token value_at err =
-surface frame {
-  let major:word, size:word, text:word, entry:word, code:word, width:word, base:word, i:word, offset:word, actual:word, expected:word, value_pos:word;
-  invoke read_head(input, at, major, size, text) ?;
-  guard major == 3;
-  value_pos = text +% size;
-  entry = 0;
-  code = 1;
-candidate:
-  guard code <= 10 else unknown;
-  width = entry;
-  invoke history_key_octet(width) ?;
-  base = entry +% 1;
-  guard width == size -> compare, advance;
-compare:
-  i = 0;
-octet:
-  if i != width {
-    offset = text +% i;
-    actual = input[offset];
-    expected = base +% i;
-    invoke history_key_octet(expected) ?;
-    guard actual == expected -> matched, advance;
-  matched:
-    i = i +% 1;
-    goto octet;
-  advance:
-    entry = base +% width;
-    code = code +% 1;
-    goto candidate;
-  }
-  token = code;
-  value_at = value_pos;
-  return ok;
-unknown:
-  token = 0;
-  value_at = value_pos;
-  return ok;
-}
-end
+private fn history_key(input:bytes, at:word) -> token value_at:word
+  let major size text:word
+  major, size, text = read_head(input, at)?
+  guard major == 3
+  value_pos = text +% size
+  entry = 0
+  code = 1
+  candidate:
+  guard code <= 10 else unknown
+  width = entry
+  invoke history_key_octet(width) ?
+  base = entry +% 1
+  guard width == size else advance
+  i = 0
+  octet:
+  if i != width
+    offset = text +% i
+    actual = input[offset]
+    expected = base +% i
+    invoke history_key_octet(expected) ?
+    guard actual == expected else advance
+    i +%= 1
+    goto octet
+    advance:
+    entry = base +% width
+    code +%= 1
+    goto candidate
+  return code, value_pos
+  unknown:
+  token = 0
+  value_at = value_pos
 
-private proc history_major in input:bytes at:word wanted:word ok = err =
-surface frame {
-  let major:word, arg:word, next:word;
-  invoke read_head(input, at, major, arg, next) ?;
-  guard major == wanted;
-  return ok;
-}
-end
+private fn history_major(input:bytes, at wanted:word)
+  let major arg next:word
+  major, arg, next = read_head(input, at)?
+  guard major == wanted
 
 # The existing typed caller owns schema and UTF-8 admission. This projection
 # needs the delta variant and its unsigned priority; data items stay opaque.
-private proc history_delta in input:bytes at:word ok = err =
-surface frame {
-  let major:word, count:word, pos:word, variant:word, payload:word, cursor:word, seen:word, token:word, value:word, endpos:word;
-  invoke read_head(input, at, major, count, pos) ?;
-  guard major == 5;
-  guard count == 1;
-  invoke history_key(input, pos, variant, payload) ?;
-  guard 4 <= variant;
-  guard variant <= 6;
-  drop(major);
-  drop(count);
-  invoke read_head(input, payload, major, count, cursor) ?;
-  guard major == 5;
-  seen = 0;
-  while count != 0 {
-    invoke history_key(input, cursor, token, value) ?;
-    if token == 7 {
-      guard seen == 0;
-      invoke history_major(input, value, 0) ?;
-      seen = 1;
-      goto next;
-    }
-    guard token == 10 -> data, next;
-  data:
-    invoke history_major(input, value, 2) ?;
-  next:
-    invoke item_end(input, value, endpos) ?;
-    cursor = endpos;
-    drop(endpos);
-    drop(token);
-    drop(value);
-    count = count -% 1;
-  }
-  guard seen == 1;
-  return ok;
-}
-end
+private fn history_delta(input:bytes, at:word)
+  let major count pos variant payload token value endpos:word
+  major, count, pos = read_head(input, at)?
+  guard major == 5
+  guard count == 1
+  variant, payload = history_key(input, pos)?
+  guard 4 <= variant
+  guard variant <= 6
+  drop(major)
+  drop(count)
+  major, count, cursor = read_head(input, payload)?
+  guard major == 5
+  seen = 0
+  while count != 0
+    token, value = history_key(input, cursor)?
+    if token == 7
+      guard seen == 0
+      history_major(input, value, 0)?
+      seen = 1
+      goto next
+    guard token == 10 else next
+    history_major(input, value, 2)?
+    next:
+    endpos = item_end(input, value)?
+    cursor = endpos
+    drop endpos, token, value
+    count -%= 1
+  guard seen == 1
 
 # Retain the two array positions independently of the physical map key order.
 # Zero marks absence: a map value always starts after its key.
-private proc history_groups in input:bytes heads?:word links?:word ok = heads links err =
-surface frame {
-  let major:word, count:word, pos:word, token:word, val:word, endpos:word, seen_delta:word, head_pos:word, link_pos:word;
-  invoke read_head(input, 0, major, count, pos) ?;
-  guard major == 5;
-  guard 1 <= count;
-  guard count <= 3;
-  seen_delta = 0;
-  head_pos = 0;
-  link_pos = 0;
-  while count != 0 {
-    invoke history_key(input, pos, token, val) ?;
-    if token == 1 {
-      guard seen_delta == 0;
-      invoke history_delta(input, val) ?;
-      seen_delta = 1;
-      goto next;
-    }
-    if token == 2 {
-      guard head_pos == 0;
-      head_pos = val;
-      goto next;
-    }
-    guard token == 3;
-    guard link_pos == 0;
-    link_pos = val;
-  next:
-    invoke item_end(input, val, endpos) ?;
-    pos = endpos;
-    drop(endpos);
-    drop(token);
-    drop(val);
-    count = count -% 1;
-  }
-  guard seen_delta == 1;
-  heads = head_pos;
-  links = link_pos;
-  return ok;
-}
-end
+private fn history_groups(input:bytes) -> heads links:word
+  let major count token val endpos:word
+  major, count, pos = read_head(input, 0)?
+  guard major == 5
+  guard 1 <= count
+  guard count <= 3
+  seen_delta = 0
+  head_pos = 0
+  link_pos = 0
+  while count != 0
+    token, val = history_key(input, pos)?
+    if token == 1
+      guard seen_delta == 0
+      history_delta(input, val)?
+      seen_delta = 1
+      goto next
+    if token == 2
+      guard head_pos == 0
+      head_pos = val
+      goto next
+    guard token == 3
+    guard link_pos == 0
+    link_pos = val
+    next:
+    endpos = item_end(input, val)?
+    pos = endpos
+    drop endpos, token, val
+    count -%= 1
+  guard seen_delta == 1
+  heads = head_pos
+  links = link_pos
 
-private proc history_frame in input:bytes at:word frame?:word endpos?:word ok = frame endpos err =
-surface frame {
-  let length:word, prefix:word, start:word;
-  invoke link_frame(input, at, start, length) ?;
-  guard length == 36;
-  prefix = input.u32be[start];
-  guard prefix == 0x01711220;
-  frame = start;
-  endpos = start +% length;
-  return ok;
-}
-end
+signature history_frame_signature(input:bytes, at:word) -> frame endpos:word
+private fn history_frame: history_frame_signature
+  let length start:word
+  start, length = link_frame(input, at)?
+  guard length == 36
+  prefix = input.u32be[start]
+  guard prefix == 0x01711220
+  frame = start
+  endpos = start +% length
 
-private proc named_history_frame in input:bytes at:word frame?:word endpos?:word ok = frame endpos err =
-surface frame {
-  let major:word, count:word, pos:word, token:word, val:word, nextpos:word, start:word, found:word;
-  invoke read_head(input, at, major, count, pos) ?;
-  guard major == 5;
-  guard count == 2;
-  found = 0;
-  while count != 0 {
-    invoke history_key(input, pos, token, val) ?;
-    if token == 8 {
-      guard found == 0;
-      invoke history_frame(input, val, start, nextpos) ?;
-      found = start;
-      drop(start);
-      goto next;
-    }
-    guard token == 9;
-    invoke history_major(input, val, 3) ?;
-    invoke item_end(input, val, nextpos) ?;
-  next:
-    pos = nextpos;
-    drop(nextpos);
-    drop(token);
-    drop(val);
-    count = count -% 1;
-  }
-  guard 0 < found;
-  frame = found;
-  endpos = pos;
-  return ok;
-}
-end
+private fn named_history_frame: history_frame_signature
+  let major count token val nextpos start:word
+  major, count, pos = read_head(input, at)?
+  guard major == 5
+  guard count == 2
+  found = 0
+  while count != 0
+    token, val = history_key(input, pos)?
+    if token == 8
+      guard found == 0
+      start, nextpos = history_frame(input, val)?
+      found = start
+      drop(start)
+      goto next
+    guard token == 9
+    history_major(input, val, 3)?
+    nextpos = item_end(input, val)?
+    next:
+    pos = nextpos
+    drop nextpos, token, val
+    count -%= 1
+  guard 0 < found
+  frame = found
+  endpos = pos
 
-private proc history_array in input:bytes at:word named:word output:mutbytes writing:word cursor:word next?:word ok = next err =
-surface frame {
-  let major:word, count:word, pos:word, frame:word, after:word, written:word;
-  written = cursor;
-  guard at == 0 -> done, array;
-array:
-  invoke read_head(input, at, major, count, pos) ?;
-  guard major == 4;
-entry:
-  guard count == 0 -> done, select;
-select:
-  if named == 0 {
-    invoke history_frame(input, pos, frame, after) ?;
-    goto emit;
-  }
-  invoke named_history_frame(input, pos, frame, after) ?;
-emit:
-  if writing != 0 {
-    output.u64le[written] = frame;
-  }
-  written = written +% 8;
-  pos = after;
-  drop(after);
-  drop(frame);
-  count = count -% 1;
-  goto entry;
-done:
-  next = written;
-  return ok;
-}
-end
+private fn history_array(input:bytes, at named:word, output:mutbytes, writing cursor:word) -> next:word
+  let major count frame after:word
+  written = cursor
+  guard at != 0 else done
+  major, count, pos = read_head(input, at)?
+  guard major == 4
+  entry:
+  guard count != 0 else done
+  if named == 0
+    frame, after = history_frame(input, pos)?
+    goto emit
+  frame, after = named_history_frame(input, pos)?
+  emit:
+  if writing != 0
+    output.u64le[written] = frame
+  written +%= 8
+  pos = after
+  drop(after)
+  drop(frame)
+  count -%= 1
+  goto entry
+  done:
+  next = written
 
 # Validate and size every dependency before the first output write. Offsets are
 # little-endian u64 words into input. Preserve head order, then named-link order.
-proc dependency_offsets in input:bytes output:mutbytes count?:word ok = count err =
-surface frame {
-  let size:word, endpos:word, heads:word, links:word, head_bytes:word, total:word, capacity:word, final:word;
-  size = input.len;
-  invoke item_end(input, 0, endpos) ?;
-  guard endpos == size;
-  invoke history_groups(input, heads, links) ?;
-  invoke history_array(input, heads, 0, output, 0, 0, head_bytes) ?;
-  invoke history_array(input, links, 1, output, 0, head_bytes, total) ?;
-  capacity = output.len;
-  guard total <= capacity;
-  drop(head_bytes);
-  invoke history_array(input, heads, 0, output, 1, 0, head_bytes) ?;
-  invoke history_array(input, links, 1, output, 1, head_bytes, final) ?;
-  count = final >> 3;
-  return ok;
-}
-end
+fn dependency_offsets(input:bytes, edit output:mutbytes) -> count:word
+  let endpos heads links head_bytes total final:word
+  size = input.len
+  endpos = item_end(input, 0)?
+  guard endpos == size
+  heads, links = history_groups(input)?
+  head_bytes = history_array(input, heads, 0, output, 0, 0)?
+  total = history_array(input, links, 1, output, 0, head_bytes)?
+  capacity = output.len
+  guard total <= capacity
+  drop(head_bytes)
+  head_bytes = history_array(input, heads, 0, output, 1, 0)?
+  final = history_array(input, links, 1, output, 1, head_bytes)?
+  count = final >> 3

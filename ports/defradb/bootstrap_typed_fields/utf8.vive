@@ -1,53 +1,42 @@
 # Validate complete UTF-8 scalars before accepting bytes as text.
-proc valid_utf8 in src:bytes ok = err =
-surface frame {
-  let size:word, i:word, byte:word, point:word, minimum:word, remaining:word;
-  size = src.len;
-  i = 0;
-next:
-  guard i < size else done;
-  bytes.load(byte, src, i) else invalid;
-  i = i +% 1;
-  guard byte < 128 -> next, multibyte;
-multibyte:
-  guard byte < 194 -> invalid, length;
-length:
-  if byte < 224 {
-    point = byte & 31;
-    minimum = 128;
-    remaining = 1;
-    goto tail;
-  }
-  if byte < 240 {
-    point = byte & 15;
-    minimum = 2048;
-    remaining = 2;
-    goto tail;
-  }
-  guard byte < 245 else invalid;
-  point = byte & 7;
-  minimum = 65536;
-  remaining = 3;
-tail:
-  bytes.load(byte, src, i) else invalid;
-  guard byte < 128 -> invalid, upper;
-upper:
-  guard byte < 192 else invalid;
-  shl(point, point, 6);
-  byte = byte & 63;
-  point = point +% byte;
-  i = i +% 1;
-  remaining = remaining -% 1;
-  guard remaining == 0 -> scalar, tail;
-scalar:
-  guard minimum <= point else invalid;
-  guard point <= 0x10ffff else invalid;
-  guard point < 0xd800 -> next, surrogate;
-surrogate:
-  guard point < 0xe000 -> invalid, next;
-done:
-  return ok;
-invalid:
-  return err;
-}
-end
+fn valid_utf8(src:bytes)
+  size = src.len
+  i = 0
+  next:
+  guard i < size else done
+  bytes.load(byte, src, i) else invalid
+  i +%= 1
+  guard byte >= 128 else next
+  guard byte >= 194 else invalid
+  if byte < 224
+    point = byte & 31
+    minimum = 128
+    remaining = 1
+    goto tail
+  if byte < 240
+    point = byte & 15
+    minimum = 2048
+    remaining = 2
+    goto tail
+  guard byte < 245 else invalid
+  point = byte & 7
+  minimum = 65536
+  remaining = 3
+  tail:
+  bytes.load(byte, src, i) else invalid
+  guard byte >= 128 else invalid
+  guard byte < 192 else invalid
+  point <<%= 6
+  byte &= 63
+  point +%= byte
+  i +%= 1
+  remaining -%= 1
+  guard remaining == 0 else tail
+  guard minimum <= point else invalid
+  guard point <= 0x10ffff else invalid
+  guard point >= 0xd800 else next
+  guard point < 0xe000 -> invalid, next
+  done:
+  return
+  invalid:
+  fail

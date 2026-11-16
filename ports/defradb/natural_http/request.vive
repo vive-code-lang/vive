@@ -23,467 +23,368 @@ private table http_words u8
 end
 
 # Compare a bounded byte view with one of the fixed protocol words.
-private proc http_word in text:bytes first:word width:word fold:word same?:word ok = same err =
-surface frame {
-  let size:word, i:word, ch:word, expected:word;
-  size = text.len;
-  guard size == width else different;
-  i = 0;
-scan:
-  guard i < width else equal;
-  ch = text[i];
-  expected = first +% i;
-  invoke http_words(expected) ?;
-  guard fold == 0 -> compare, lower;
-lower:
-  guard 65 <= ch else compare;
-  guard ch <= 90 else compare;
-  ch = ch +% 32;
-compare:
-  guard ch == expected else different;
-  i = i +% 1;
-  goto scan;
-equal:
-  same = 1;
-  return ok;
-different:
-  same = 0;
-  return ok;
-}
-end
+private fn http_word(text:bytes, first width fold:word) -> same:word
+  size = text.len
+  guard size == width else different
+  i = 0
+  scan:
+  guard i < width else equal
+  ch = text[i]
+  expected = first +% i
+  invoke http_words(expected) ?
+  guard fold != 0 else compare
+  guard 65 <= ch else compare
+  guard ch <= 90 else compare
+  ch +%= 32
+  compare:
+  guard ch == expected else different
+  i +%= 1
+  goto scan
+  equal:
+  return 1
+  different:
+  same = 0
 
 # Return the first byte of the body, or zero while the header is incomplete.
-private proc http_head_end in wire:bytes end?:word ok = end err =
-surface frame {
-  let size:word, start:word, lf:word, cr:word, ch:word, next:word;
-  size = wire.len;
-  start = 0;
-scan:
-  invoke byte_find(wire, start, 10, lf) ?;
-  guard lf < size else incomplete;
-  guard lf < 8192;
-  guard start < lf;
-  cr = lf -% 1;
-  ch = wire[cr];
-  guard ch == 13;
-  next = lf +% 1;
-  if start != cr {
-    start = next;
-    drop(lf);
-    goto scan;
-  }
-  end = next;
-  return ok;
-incomplete:
-  guard size < 8192;
-  end = 0;
-  return ok;
-}
-end
+private fn http_head_end(wire:bytes) -> end:word
+  let lf:word
+  size = wire.len
+  start = 0
+  scan:
+  lf = byte_find(wire, start, 10)?
+  guard lf < size else incomplete
+  guard lf < 8192
+  guard start < lf
+  cr = lf -% 1
+  ch = wire[cr]
+  guard ch == 13
+  next = lf +% 1
+  if start != cr
+    start = next
+    drop(lf)
+    goto scan
+  return next
+  incomplete:
+  guard size < 8192
+  end = 0
 
-private proc http_method in text:bytes method?:word ok = method err =
-surface frame {
-  let width:word, start:word, op:word, same:word;
-  width = text.len;
-  if width != 4 {
-    guard width == 3 -> get, maybe_patch;
-  maybe_patch:
-    guard width == 5 -> patch, delete;
-  }
-  start = 0;
-  op = 1;
-  goto check;
-get:
-  start = 4;
-  op = 2;
-  goto check;
-patch:
-  start = 7;
-  op = 3;
-  goto check;
-delete:
-  guard width == 6;
-  start = 12;
-  op = 4;
-check:
-  invoke http_word(text, start, width, 0, same) ?;
-  guard same == 1;
-  method = op;
-  return ok;
-}
-end
+private fn http_method(text:bytes) -> method:word
+  let same:word
+  width = text.len
+  if width != 4
+    guard width != 3 else get
+    guard width == 5 -> patch, delete
+  start = 0
+  op = 1
+  goto check
+  get:
+  start = 4
+  op = 2
+  goto check
+  patch:
+  start = 7
+  op = 3
+  goto check
+  delete:
+  guard width == 6
+  start = 12
+  op = 4
+  check:
+  same = http_word(text, start, width, 0)?
+  guard same == 1
+  method = op
 
 # The natural store uses the lowercase versioned UUID emitted by genesis_identity.
-private proc http_route in line:bytes collection:bytes stock:word method?:word action?:word id_at?:word id_len?:word show_deleted?:word selector_at?:word selector_len?:word ok = method action id_at id_len show_deleted selector_at selector_len err =
-surface frame {
-  let size:word, stop:word, path:word, pos:word, width:word, end:word, same:word, op:word, id:word, tail:word, version:word, name:word, match:word, metadata:word, v1:word, visible:word, code:word, selector:word, selector_size:word;
-  size = line.len;
-  invoke byte_find(line, 0, 32, stop) ?;
-  invoke http_method(line[0,stop], op) ?;
-  path = stop +% 1;
-  guard 9 <= size;
-  tail = size -% 9;
-  pos = line[tail];
-  guard pos == 32;
-  version = tail +% 1;
-  invoke http_word(line[version,8], 48, 8, 0, same) ?;
-  guard same == 1;
-  drop(same);
-  metadata = 0;
-  v1 = 0;
-  visible = 0;
-  selector = 0;
-  selector_size = 0;
-  invoke http_word(line[path,20], 18, 20, 0, same) ?;
-  if same == 1 {
-    pos = path +% 20;
-    goto name_start;
-  }
-  guard stock == 1;
-  drop(same);
-  invoke http_word(line[path,19], 91, 19, 0, same) ?;
-  guard same == 1;
-  v1 = 1;
-  pos = path +% 19;
-  if pos == tail {
-    guard op == 2;
-    code = 6;
-    end = tail;
-    goto no_id;
-  }
-  end = line[pos];
-  if end == 47 {
-    pos = pos +% 1;
-    goto name_start;
-  }
-  guard op == 2;
-  drop(same);
-  invoke http_word(line[pos,6], 110, 6, 0, same) ?;
-  guard same == 1;
-  pos = pos +% 6;
-  selector = pos;
-  metadata = 1;
-  guard pos == tail -> empty_lookup, name_start;
-empty_lookup:
-  code = 7;
-  end = tail;
-  goto no_id;
-name_start:
-  invoke sdl_name(line, pos, name, width) ?;
-  guard name == pos;
-  invoke byte_equal(line[pos,width], collection, match) ?;
-  end = pos +% width;
-  if metadata == 1 {
-    selector_size = width;
-    select.eq(code, match, 1, 6, 7);
-    goto no_id;
-  }
-  select.eq(code, match, 1, op, 5);
-  guard op == 1 -> no_id, with_id;
-no_id:
-  id = 0;
-  width = 0;
-  goto suffix;
-with_id:
-  drop(same);
-  invoke http_word(line[end,10], 38, 10, 0, same) ?;
-  guard same == 1;
-  id = end +% 10;
-  width = 40;
-  invoke docid_text_valid(line[id,40]) ?;
-  end = id +% 40;
-  guard end == tail -> suffix, query;
-query:
-  guard v1 == 1;
-  guard op == 2;
-  drop(same);
-  invoke http_word(line[end,18], 116, 18, 0, same) ?;
-  guard same == 1;
-  end = end +% 18;
-  visible = 1;
-suffix:
-  guard end == tail;
-  method = op;
-  action = code;
-  id_at = id;
-  id_len = width;
-  show_deleted = visible;
-  selector_at = selector;
-  selector_len = selector_size;
-  return ok;
-}
-end
+private fn http_route(line collection:bytes, stock:word) -> method action id_at id_len show_deleted selector_at selector_len:word
+  let stop same op name match:word
+  size = line.len
+  stop = byte_find(line, 0, 32)?
+  invoke http_method(line[0,stop], op) ?
+  path = stop +% 1
+  guard 9 <= size
+  tail = size -% 9
+  pos = line[tail]
+  guard pos == 32
+  version = tail +% 1
+  invoke http_word(line[version,8], 48, 8, 0, same) ?
+  guard same == 1
+  drop(same)
+  metadata = 0
+  v1 = 0
+  visible = 0
+  selector = 0
+  selector_size = 0
+  invoke http_word(line[path,20], 18, 20, 0, same) ?
+  if same == 1
+    pos = path +% 20
+    goto name_start
+  guard stock == 1
+  drop(same)
+  invoke http_word(line[path,19], 91, 19, 0, same) ?
+  guard same == 1
+  v1 = 1
+  pos = path +% 19
+  if pos == tail
+    guard op == 2
+    code = 6
+    end = tail
+    goto no_id
+  end = line[pos]
+  if end == 47
+    pos +%= 1
+    goto name_start
+  guard op == 2
+  drop(same)
+  invoke http_word(line[pos,6], 110, 6, 0, same) ?
+  guard same == 1
+  pos +%= 6
+  selector = pos
+  metadata = 1
+  guard pos == tail else name_start
+  code = 7
+  end = tail
+  goto no_id
+  name_start:
+  name, width = sdl_name(line, pos)?
+  guard name == pos
+  invoke byte_equal(line[pos,width], collection, match) ?
+  end = pos +% width
+  if metadata == 1
+    selector_size = width
+    select.eq(code, match, 1, 6, 7)
+    goto no_id
+  select.eq(code, match, 1, op, 5)
+  guard op == 1 else with_id
+  no_id:
+  id = 0
+  width = 0
+  goto suffix
+  with_id:
+  drop(same)
+  invoke http_word(line[end,10], 38, 10, 0, same) ?
+  guard same == 1
+  id = end +% 10
+  width = 40
+  invoke docid_text_valid(line[id,40]) ?
+  end = id +% 40
+  guard end != tail else suffix
+  guard v1 == 1
+  guard op == 2
+  drop(same)
+  invoke http_word(line[end,18], 116, 18, 0, same) ?
+  guard same == 1
+  end +%= 18
+  visible = 1
+  suffix:
+  guard end == tail
+  method = op
+  action = code
+  id_at = id
+  id_len = width
+  show_deleted = visible
+  selector_at = selector
+  selector_len = selector_size
 
 # RFC token characters for field names. Reject whitespace before the colon
 # and control bytes in values so ignored headers cannot hide another line.
-private proc http_token_byte in ch:word ok = err =
-surface frame {
-  let lower:word, digit:word;
-  lower = ch | 32;
-  lower = lower -% 97;
-  guard lower < 26 -> yes, number;
-number:
-  digit = ch -% 48;
-  guard digit < 10 -> yes, punctuation;
-punctuation:
-  guard ch == 33 -> yes, hash;
-hash:
-  guard 35 <= ch -> hash_end, star;
-hash_end:
-  guard ch <= 39 -> yes, star;
-star:
-  guard ch == 42 -> yes, plus;
-plus:
-  guard ch == 43 -> yes, dash;
-dash:
-  guard ch == 45 -> yes, dot;
-dot:
-  guard ch == 46 -> yes, caret;
-caret:
-  guard 94 <= ch -> caret_end, bar;
-caret_end:
-  guard ch <= 96 -> yes, bar;
-bar:
-  guard ch == 124 -> yes, tilde;
-tilde:
-  guard ch == 126;
-yes:
-  return ok;
-}
-end
+private fn http_token_byte(ch:word)
+  lower = (ch | 32) -% 97
+  guard lower >= 26 else yes
+  digit = ch -% 48
+  guard digit >= 10 else yes
+  guard ch != 33 else yes
+  guard 35 <= ch else star
+  guard ch > 39 else yes
+  star:
+  guard ch != 42 else yes
+  guard ch != 43 else yes
+  guard ch != 45 else yes
+  guard ch != 46 else yes
+  guard 94 <= ch else bar
+  guard ch > 96 else yes
+  bar:
+  guard ch != 124 else yes
+  guard ch == 126
+  yes:
 
 # Locate and validate the name and the trimmed value of one field line.
-private proc http_field in line:bytes colon?:word value_at?:word value_len?:word ok = colon value_at value_len err =
-surface frame {
-  let size:word, split:word, i:word, ch:word, start:word, last:word;
-  size = line.len;
-  invoke byte_find(line, 0, 58, split) ?;
-  guard 0 < split;
-  guard split < size;
-  i = 0;
-name:
-  guard i < split else value;
-  ch = line[i];
-  invoke http_token_byte(ch) ?;
-  i = i +% 1;
-  goto name;
-value:
-  i = split +% 1;
-  start = size;
-  last = size;
-scan:
-  guard i < size else done;
-  ch = line[i];
-  guard ch == 9 -> advance, visible;
-visible:
-  guard 32 <= ch;
-  if ch != 127 {
-    guard ch == 32 -> advance, data;
-  data:
-    if start == size {
-      start = i;
-    }
-    last = i +% 1;
-  advance:
-    i = i +% 1;
-    goto scan;
-  done:
-    colon = split;
-    value_at = start;
-    value_len = last -% start;
-    return ok;
-  }
-  return err;
-}
-end
+private fn http_field(line:bytes) -> colon value_at value_len:word
+  let split:word
+  size = line.len
+  split = byte_find(line, 0, 58)?
+  guard 0 < split
+  guard split < size
+  i = 0
+  name:
+  guard i < split else value
+  ch = line[i]
+  http_token_byte(ch)?
+  i +%= 1
+  goto name
+  value:
+  i = split +% 1
+  start = size
+  last = size
+  scan:
+  guard i < size else done
+  ch = line[i]
+  guard ch != 9 else advance
+  guard 32 <= ch
+  if ch != 127
+    guard ch != 32 else advance
+    if start == size
+      start = i
+    last = i +% 1
+    advance:
+    i +%= 1
+    goto scan
+    done:
+    colon = split
+    value_at = start
+    value_len = last -% start
+    return
+  fail
 
 # The development authority accepts DNS labels, IPv4 text and bracketed
 # loopback. An optional port is decimal. The socket always binds loopback.
-private proc http_host in host:bytes ok = err =
-surface frame {
-  let size:word, pos:word, ch:word, label:word, dash:word, digit:word, lower:word, next:word, port:word;
-  size = host.len;
-  ch = host[0];
-  if ch == 91 {
-    ch = host.u32be[0];
-    guard ch == 0x5b3a3a31;
-    ch = host[4];
-    guard ch == 93;
-    pos = 5;
-    goto optional_port;
-  }
-  pos = 0;
-  label = 0;
-  dash = 0;
-scan:
-  guard pos < size else finish_name;
-  ch = host[pos];
-  guard ch == 58 -> finish_name, dot;
-dot:
-  if ch == 46 {
-    guard 0 < label;
-    guard dash == 0;
-    label = 0;
-    pos = pos +% 1;
-    goto scan;
-  }
-  if ch == 45 {
-    guard 0 < label;
-    dash = 1;
-    goto advance;
-  }
-  lower = ch | 32;
-  lower = lower -% 97;
-  if !(lower < 26) {
-    digit = ch -% 48;
-    guard digit < 10;
-  }
-  dash = 0;
-advance:
-  label = label +% 1;
-  guard label <= 63;
-  pos = pos +% 1;
-  goto scan;
-finish_name:
-  guard 0 < pos;
-  guard pos <= 254;
-  guard dash == 0;
-optional_port:
-  if pos != size {
-    ch = host[pos];
-    guard ch == 58;
-    pos = pos +% 1;
-    invoke ascii_uint_exact(host, pos, 65535, next, port) ?;
-    guard next == size;
-  }
-  return ok;
-}
-end
+private fn http_host(host:bytes)
+  let next port:word
+  size = host.len
+  ch = host[0]
+  if ch == 91
+    ch = host.u32be[0]
+    guard ch == 0x5b3a3a31
+    ch = host[4]
+    guard ch == 93
+    pos = 5
+    goto optional_port
+  pos = 0
+  label = 0
+  dash = 0
+  scan:
+  guard pos < size else finish_name
+  ch = host[pos]
+  guard ch != 58 else finish_name
+  if ch == 46
+    guard 0 < label
+    guard dash == 0
+    label = 0
+    pos +%= 1
+    goto scan
+  if ch == 45
+    guard 0 < label
+    dash = 1
+    goto advance
+  lower = (ch | 32) -% 97
+  if lower >= 26
+    digit = ch -% 48
+    guard digit < 10
+  dash = 0
+  advance:
+  label +%= 1
+  guard label <= 63
+  pos +%= 1
+  goto scan
+  finish_name:
+  guard 0 < pos
+  guard pos <= 254
+  guard dash == 0
+  optional_port:
+  if pos != size
+    ch = host[pos]
+    guard ch == 58
+    pos +%= 1
+    invoke ascii_uint_exact(host, pos, 65535, next, port) ?
+    guard next == size
 
 # Parse framing fields once the entire head is available. This profile
 # accepts one Host, at most one Content-Length and no Transfer-Encoding.
-private proc http_body_length in header:bytes start:word method:word length?:word ok = length err =
-surface frame {
-  let at:word, lf:word, cr:word, width:word, name:word, val:word, count:word, same:word, host:word, has_length:word, body:word, next:word, n:word, pos:word;
-  at = start;
-  host = 0;
-  has_length = 0;
-  body = 0;
-line:
-  invoke byte_find(header, at, 10, lf) ?;
-  cr = lf -% 1;
-  width = cr -% at;
-  if width != 0 {
-    invoke http_field(header[at,width], name, val, count) ?;
-    if name == 4 {
-      invoke http_word(header[at,name], 87, 4, 1, same) ?;
-      guard same == 1 -> set_host, known;
-    set_host:
-      guard host == 0;
-      pos = at +% val;
-      invoke http_host(header[pos,count]) ?;
-      host = 1;
-      goto known;
-    }
-    if name == 14 {
-      invoke http_word(header[at,name], 56, 14, 1, same) ?;
-      guard same == 1 -> set_length, known;
-    set_length:
-      guard has_length == 0;
-      pos = at +% val;
-      invoke ascii_uint_exact(header[pos,count], 0, 4096, next, n) ?;
-      guard next == count;
-      body = n;
-      has_length = 1;
-      drop(next);
-      drop(n);
-      goto known;
-    }
-    guard name == 17 else advance;
-    invoke http_word(header[at,name], 70, 17, 1, same) ?;
-    guard same == 0;
-  known:
-    drop(same);
-  advance:
-    at = lf +% 1;
-    drop(lf);
-    drop(name);
-    drop(val);
-    drop(count);
-    goto line;
-  }
-  guard host == 1;
-  guard method == 1 -> write, maybe_patch;
-maybe_patch:
-  guard method == 3 -> write, read;
-write:
-  guard has_length == 1;
-  goto finish;
-read:
-  guard body == 0;
-finish:
-  length = body;
-  return ok;
-}
-end
+private fn http_body_length(header:bytes, start method:word) -> length:word
+  let lf name val count same next n:word
+  at = start
+  host = 0
+  has_length = 0
+  body = 0
+  line:
+  lf = byte_find(header, at, 10)?
+  width = (lf -% 1) -% at
+  if width != 0
+    invoke http_field(header[at,width], name, val, count) ?
+    if name == 4
+      invoke http_word(header[at,name], 87, 4, 1, same) ?
+      guard same == 1 else known
+      guard host == 0
+      pos = at +% val
+      invoke http_host(header[pos,count]) ?
+      host = 1
+      goto known
+    if name == 14
+      invoke http_word(header[at,name], 56, 14, 1, same) ?
+      guard same == 1 else known
+      guard has_length == 0
+      pos = at +% val
+      invoke ascii_uint_exact(header[pos,count], 0, 4096, next, n) ?
+      guard next == count
+      body = n
+      has_length = 1
+      drop(next)
+      drop(n)
+      goto known
+    guard name == 17 else advance
+    invoke http_word(header[at,name], 70, 17, 1, same) ?
+    guard same == 0
+    known:
+    drop(same)
+    advance:
+    at = lf +% 1
+    drop lf, name, val, count
+    goto line
+  guard host == 1
+  guard method != 1 else write
+  guard method == 3 else read
+  write:
+  guard has_length == 1
+  goto finish
+  read:
+  guard body == 0
+  finish:
+  length = body
 
 # A zero method is a valid incomplete prefix. Completed requests return
 # borrowed offsets into wire. A malformed or overlong request returns err.
-private proc http_decode in wire:bytes collection:bytes stock:word method?:word id_at?:word id_len?:word body_at?:word body_len?:word show_deleted?:word selector_at?:word selector_len?:word ok = method id_at id_len body_at body_len show_deleted selector_at selector_len err =
-surface frame {
-  let size:word, head:word, lf:word, cr:word, start:word, op:word, action:word, id:word, ids:word, visible:word, selector:word, width:word, body:word, end:word;
-  size = wire.len;
-  guard size <= 12288;
-  invoke http_head_end(wire, head) ?;
-  guard head == 0 -> pending, decode;
-decode:
-  invoke byte_find(wire, 0, 10, lf) ?;
-  cr = lf -% 1;
-  invoke http_route(wire[0,cr], collection, stock, op, action, id, ids, visible, selector, width) ?;
-  start = lf +% 1;
-  invoke http_body_length(wire[0,head], start, op, body) ?;
-  end = head +% body;
-  guard size < end -> pending, complete;
-complete:
-  guard size == end;
-  method = action;
-  id_at = id;
-  id_len = ids;
-  body_at = head;
-  body_len = body;
-  show_deleted = visible;
-  selector_at = selector;
-  selector_len = width;
-  return ok;
-pending:
-  method = 0;
-  id_at = 0;
-  id_len = 0;
-  body_at = 0;
-  body_len = 0;
-  show_deleted = 0;
-  selector_at = 0;
-  selector_len = 0;
-  return ok;
-}
-end
+private fn http_decode(wire collection:bytes, stock:word) -> method id_at id_len body_at body_len show_deleted selector_at selector_len:word
+  let head lf op action id ids visible selector width body:word
+  size = wire.len
+  guard size <= 12288
+  head = http_head_end(wire)?
+  guard head != 0 else pending
+  lf = byte_find(wire, 0, 10)?
+  cr = lf -% 1
+  invoke http_route(wire[0,cr], collection, stock, op, action, id, ids, visible, selector, width) ?
+  start = lf +% 1
+  invoke http_body_length(wire[0,head], start, op, body) ?
+  end = head +% body
+  guard size >= end else pending
+  guard size == end
+  return action, id, ids, head, body, visible, selector, width
+  pending:
+  method = 0
+  id_at = 0
+  id_len = 0
+  body_at = 0
+  body_len = 0
+  show_deleted = 0
+  selector_at = 0
+  selector_len = 0
 
-proc natural_http_request in wire:bytes collection:bytes method?:word id_at?:word id_len?:word body_at?:word body_len?:word ok = method id_at id_len body_at body_len err =
-surface frame {
-  let visible:word, selector:word, width:word;
-  invoke http_decode(wire, collection, 0, method, id_at, id_len, body_at, body_len, visible, selector, width) ?;
-  return ok;
-}
-end
+fn natural_http_request(wire collection:bytes) -> method id_at id_len body_at body_len:word
+  let visible selector width:word
+  invoke http_decode(wire, collection, 0, method, id_at, id_len, body_at, body_len, visible, selector, width) ?
 
 # This entry also accepts the stock Go client's v1 name lookup and point
 # requests. Visibility belongs to the point GET, including an update pre-read.
-proc natural_http_stock_request in wire:bytes collection:bytes method?:word id_at?:word id_len?:word body_at?:word body_len?:word show_deleted?:word selector_at?:word selector_len?:word ok = method id_at id_len body_at body_len show_deleted selector_at selector_len err =
-surface frame {
-  invoke http_decode(wire, collection, 1, method, id_at, id_len, body_at, body_len, show_deleted, selector_at, selector_len) ?;
-  return ok;
-}
-end
+fn natural_http_stock_request(wire collection:bytes) -> method id_at id_len body_at body_len show_deleted selector_at selector_len:word
+  invoke http_decode(wire, collection, 1, method, id_at, id_len, body_at, body_len, show_deleted, selector_at, selector_len) ?
 
 private proc http_hex in byte:word value?:word ok = value err =
 surface {
@@ -497,40 +398,32 @@ end
 
 # Decode one form-query octet. An unescaped ampersand separates parameters,
 # and Go discards a parameter containing an unescaped semicolon.
-private proc http_query_octet in text:bytes at:word next?:word value?:word ok = next value err =
-surface frame {
-  let ch:word, pos:word, high:word, low:word;
-  ch = text[at];
-  if ch != 37 {
-    if ch == 43 {
-      ch = 32;
-      goto plain;
-    }
-    guard 32 < ch;
-    guard ch == 127 -> invalid, amp;
-  amp:
-    guard ch == 38 -> invalid, semicolon;
-  semicolon:
-    guard ch == 59 -> invalid, plain;
-  invalid:
-    return err;
-  plain:
-    value = ch;
-    next = at +% 1;
-    return ok;
-  }
-  pos = at +% 1;
-  ch = text[pos];
-  invoke http_hex(ch, high) ?;
-  pos = pos +% 1;
-  ch = text[pos];
-  invoke http_hex(ch, low) ?;
-  shl(high, high, 4);
-  value = high | low;
-  next = pos +% 1;
-  return ok;
-}
-end
+private fn http_query_octet(text:bytes, at:word) -> next value:word
+  let low:word
+  ch = text[at]
+  if ch != 37
+    if ch == 43
+      ch = 32
+      goto plain
+    guard 32 < ch
+    guard ch != 127 else invalid
+    guard ch != 38 else invalid
+    guard ch == 59 else plain
+    invalid:
+    fail
+    plain:
+    value = ch
+    next = at +% 1
+    return
+  pos = at +% 1
+  ch = text[pos]
+  invoke http_hex(ch, high) ?
+  pos +%= 1
+  ch = text[pos]
+  invoke http_hex(ch, low) ?
+  high <<%= 4
+  value = high | low
+  next = pos +% 1
 
 private table catalog_query_words u8
   110 97 109 101  # name
@@ -539,346 +432,274 @@ private table catalog_query_words u8
   99 111 108 108 101 99 116 105 111 110 95 105 100  # collection_id
 end
 
-private proc catalog_word in encoded:bytes start:word width:word same?:word ok = same err =
-surface frame {
-  let n:word, i:word, j:word, next:word, value:word, expected:word;
-  n = encoded.len;
-  i = 0;
-  j = 0;
-again:
-  guard i < n else done;
-  guard j < width else different;
-  invoke http_query_octet(encoded, i, next, value) ?;
-  expected = start +% j;
-  invoke catalog_query_words(expected) ?;
-  guard value == expected else different;
-  i = next;
-  j = j +% 1;
-  drop(next);
-  drop(value);
-  goto again;
-done:
-  same = j == width;
-  return ok;
-different:
-  same = 0;
-  return ok;
-}
-end
+private fn catalog_word(encoded:bytes, start width:word) -> same:word
+  let next value:word
+  n = encoded.len
+  i = 0
+  j = 0
+  again:
+  guard i < n else done
+  guard j < width else different
+  next, value = http_query_octet(encoded, i)?
+  expected = start +% j
+  invoke catalog_query_words(expected) ?
+  guard value == expected else different
+  i = next
+  j +%= 1
+  drop(next)
+  drop(value)
+  goto again
+  done:
+  return j == width
+  different:
+  same = 0
 
 # strconv.ParseBool accepts six spellings for each value.
-private proc catalog_bool in text:bytes value?:word ok = value err =
-surface frame {
-  let size:word, pos:word, used:word, bits:word, next:word, octet:word;
-  size = text.len;
-  pos = 0;
-  used = 0;
-  bits = 0;
-scan:
-  guard pos < size else parsed;
-  guard used < 5;
-  invoke http_query_octet(text, pos, next, octet) ?;
-  shl(bits, bits, 8);
-  bits = bits | octet;
-  used = used +% 1;
-  pos = next;
-  drop(next);
-  drop(octet);
-  goto scan;
-parsed:
-  if used == 1 {
-    guard bits == 49 -> yes, true_letter;
-  true_letter:
-    guard bits == 48 -> no, letter;
-  letter:
-    bits = bits | 32;
-    guard bits == 116 -> yes, false_letter;
-  false_letter:
-    guard bits == 102;
-    goto no;
-  }
-  if used == 4 {
-    guard bits == 0x74727565 -> yes, title_true;
-  title_true:
-    guard bits == 0x54727565 -> yes, upper_true;
-  upper_true:
-    guard bits == 0x54525545;
-    goto yes;
-  }
-  guard used == 5;
-lower_false:
-  guard bits == 0x66616c7365 -> no, title_false;
-title_false:
-  guard bits == 0x46616c7365 -> no, upper_false;
-upper_false:
-  guard bits == 0x46414c5345;
-no:
-  value = 0;
-  return ok;
-yes:
-  value = 1;
-  return ok;
-}
-end
+private fn catalog_bool(text:bytes) -> value:word
+  let next octet:word
+  size = text.len
+  pos = 0
+  used = 0
+  bits = 0
+  scan:
+  guard pos < size else parsed
+  guard used < 5
+  next, octet = http_query_octet(text, pos)?
+  bits <<%= 8
+  bits |= octet
+  used +%= 1
+  pos = next
+  drop(next)
+  drop(octet)
+  goto scan
+  parsed:
+  if used == 1
+    guard bits != 49 else yes
+    guard bits != 48 else no
+    bits |= 32
+    guard bits != 116 else yes
+    guard bits == 102
+    goto no
+  if used == 4
+    guard bits != 0x74727565 else yes
+    guard bits != 0x54727565 else yes
+    guard bits == 0x54525545
+    goto yes
+  guard used == 5
+  guard bits != 0x66616c7365 else no
+  guard bits != 0x46616c7365 else no
+  guard bits == 0x46414c5345
+  no:
+  return 0
+  yes:
+  value = 1
 
 # Return the first name, version ID, collection ID and Boolean. Bad percent escapes drop their
 # parameter as in net/url.ParseQuery; unknown options have no catalog effect.
-private proc catalog_options in line:bytes start:word tail:word code?:word selector?:word count?:word inactive?:word version_at?:word version_len?:word collection_at?:word collection_len?:word ok = code selector count inactive version_at version_len collection_at collection_len err =
-surface frame {
-  let at:word, width:word, pair:word, key:word, value_at:word, value_size:word, end:word, same:word, flag:word, have_flag:word, ch:word, found:word, length:word, include:word, version:word, version_size:word, collection:word, collection_size:word;
-  ch = line[start];
-  guard ch == 63;
-  at = start +% 1;
-  found = 0;
-  length = 0;
-  include = 0;
-  have_flag = 0;
-  version = 0;
-  version_size = 0;
-  collection = 0;
-  collection_size = 0;
-raw:
-  guard at < tail else begin;
-  ch = line[at];
-  guard 32 < ch;
-  if ch != 127 {
-    at = at +% 1;
-    goto raw;
-  }
-  return err;
-begin:
-  at = start +% 1;
-scan:
-  guard at < tail else done;
-  width = tail -% at;
-  invoke byte_find(line[at,width], 0, 38, pair) ?;
-  end = at +% pair;
-  invoke byte_find(line[at,pair], 0, 61, key) ?;
-  value_at = at +% key;
-  if value_at < end {
-    value_at = value_at +% 1;
-  }
-  value_size = end -% value_at;
-  invoke http_query_valid(line[at,key]) else skip_pair;
-  invoke http_query_valid(line[value_at,value_size]) else skip_pair;
-  invoke catalog_word(line[at,key], 0, 4, same) ?;
-  if same == 1 {
-    guard found == 0 else advance;
-    found = value_at;
-    length = value_size;
-    goto advance;
-  }
-  drop(same);
-  invoke catalog_word(line[at,key], 4, 12, same) ?;
-  if same == 1 {
-    guard have_flag == 0 else advance;
-    invoke catalog_bool(line[value_at,value_size], flag) else bad_bool;
-    include = flag;
-    have_flag = 1;
-    drop(flag);
-    goto advance;
-  bad_bool:
-    code = 32;
-    selector = value_at;
-    count = value_size;
-    inactive = 0;
-    version_at = 0;
-    version_len = 0;
-    collection_at = 0;
-    collection_len = 0;
-    return ok;
-  }
-  drop(same);
-  invoke catalog_word(line[at,key], 16, 10, same) ?;
-  if same == 1 {
-    guard version == 0 else advance;
-    version = value_at;
-    version_size = value_size;
-    goto advance;
-  }
-  drop(same);
-  invoke catalog_word(line[at,key], 26, 13, same) ?;
-  guard same == 1 else advance;
-  guard collection == 0 else advance;
-  collection = value_at;
-  collection_size = value_size;
-advance:
-  drop(same);
-skip_pair:
-  at = end +% 1;
-  drop(pair);
-  drop(key);
-  goto scan;
-done:
-  code = 6;
-  selector = found;
-  count = length;
-  inactive = include;
-  version_at = version;
-  version_len = version_size;
-  collection_at = collection;
-  collection_len = collection_size;
-  return ok;
-}
-end
+private fn catalog_options(line:bytes, start tail:word) -> code selector count inactive version_at version_len collection_at collection_len:word
+  let pair key same flag:word
+  ch = line[start]
+  guard ch == 63
+  at = start +% 1
+  found = 0
+  length = 0
+  include = 0
+  have_flag = 0
+  version = 0
+  version_size = 0
+  collection = 0
+  collection_size = 0
+  raw:
+  guard at < tail else begin
+  ch = line[at]
+  guard 32 < ch
+  if ch != 127
+    at +%= 1
+    goto raw
+  fail
+  begin:
+  at = start +% 1
+  scan:
+  guard at < tail else done
+  width = tail -% at
+  invoke byte_find(line[at,width], 0, 38, pair) ?
+  end = at +% pair
+  invoke byte_find(line[at,pair], 0, 61, key) ?
+  value_at = at +% key
+  if value_at < end
+    value_at +%= 1
+  value_size = end -% value_at
+  invoke http_query_valid(line[at,key]) else skip_pair
+  invoke http_query_valid(line[value_at,value_size]) else skip_pair
+  invoke catalog_word(line[at,key], 0, 4, same) ?
+  if same == 1
+    guard found == 0 else advance
+    found = value_at
+    length = value_size
+    goto advance
+  drop(same)
+  invoke catalog_word(line[at,key], 4, 12, same) ?
+  if same == 1
+    guard have_flag == 0 else advance
+    invoke catalog_bool(line[value_at,value_size], flag) else bad_bool
+    include = flag
+    have_flag = 1
+    drop(flag)
+    goto advance
+    bad_bool:
+    return 32, value_at, value_size, 0, 0, 0, 0, 0
+  drop(same)
+  invoke catalog_word(line[at,key], 16, 10, same) ?
+  if same == 1
+    guard version == 0 else advance
+    version = value_at
+    version_size = value_size
+    goto advance
+  drop(same)
+  invoke catalog_word(line[at,key], 26, 13, same) ?
+  guard same == 1 else advance
+  guard collection == 0 else advance
+  collection = value_at
+  collection_size = value_size
+  advance:
+  drop(same)
+  skip_pair:
+  at = end +% 1
+  drop(pair)
+  drop(key)
+  goto scan
+  done:
+  code = 6
+  selector = found
+  count = length
+  inactive = include
+  version_at = version
+  version_len = version_size
+  collection_at = collection
+  collection_len = collection_size
 
-private proc http_query_valid in text:bytes ok = err =
-surface frame {
-  let size:word, pos:word, next:word, value:word;
-  size = text.len;
-  pos = 0;
-scan:
-  guard pos < size else done;
-  invoke http_query_octet(text, pos, next, value) ?;
-  pos = next;
-  drop(next);
-  drop(value);
-  goto scan;
-done:
-  return ok;
-}
-end
+private fn http_query_valid(text:bytes)
+  let next value:word
+  size = text.len
+  pos = 0
+  scan:
+  guard pos < size else done
+  next, value = http_query_octet(text, pos)?
+  pos = next
+  drop(next)
+  drop(value)
+  goto scan
+  done:
 
-proc natural_http_query_name in text:bytes out:mutbytes written?:word ok = written err =
-surface frame {
-  let size:word, pos:word, i:word, next:word, value:word;
-  size = text.len;
-  pos = 0;
-  i = 0;
-scan:
-  guard pos < size else done;
-  invoke http_query_octet(text, pos, next, value) ?;
-  out[i] = value;
-  i = i +% 1;
-  pos = next;
-  drop(next);
-  drop(value);
-  goto scan;
-done:
-  written = i;
-  return ok;
-}
-end
+fn natural_http_query_name(text:bytes, out:mutbytes) -> written:word
+  let next value:word
+  size = text.len
+  pos = 0
+  i = 0
+  scan:
+  guard pos < size else done
+  next, value = http_query_octet(text, pos)?
+  out[i] = value
+  i +%= 1
+  pos = next
+  drop(next)
+  drop(value)
+  goto scan
+  done:
+  written = i
 
 # Point document paths use the stock route and the collection in that path.
-private proc http_registry_route in line:bytes method?:word action?:word id_at?:word id_len?:word show_deleted?:word selector_at?:word selector_len?:word collection_at?:word collection_len?:word ok = method action id_at id_len show_deleted selector_at selector_len collection_at collection_len err =
-surface frame {
-  let space:word, path:word, path_len:word, pos:word, op:word, v1:word, same:word, ch:word, name:word, width:word, size:word, tail:word, version:word, code:word, selector:word, count:word;
-  invoke byte_find(line, 0, 32, space) ?;
-  invoke http_method(line[0,space], op) ?;
-  path = space +% 1;
-  size = line.len;
-  guard 9 <= size;
-  tail = size -% 9;
-  guard path <= tail;
-  ch = line[tail];
-  guard ch == 32;
-  version = tail +% 1;
-  invoke http_word(line[version,8], 48, 8, 0, same) ?;
-  guard same == 1;
-  drop(same);
-  path_len = tail -% path;
-  invoke http_word(line[path,path_len], 134, 15, 0, same) ?;
-  if same == 1 {
-    guard op == 1;
-    code = 9;
-    selector = 0;
-    count = 0;
-    goto result;
-  }
-  drop(same);
-  invoke http_word(line[path,19], 18, 19, 0, same) ?;
-  if same == 1 {
-    v1 = 0;
-    goto target;
-  }
-  drop(same);
-  invoke http_word(line[path,19], 91, 19, 0, same) ?;
-  guard same == 1;
-  v1 = 1;
-target:
-  pos = path +% 19;
-  ch = line[pos];
-  if ch == 47 {
-    pos = pos +% 1;
-    invoke sdl_name(line, pos, name, width) ?;
-    guard name == pos;
-    invoke http_route(line, line[name,width], 1, method, action, id_at, id_len, show_deleted, selector_at, selector_len) ?;
-    collection_at = name;
-    collection_len = width;
-    return ok;
-  }
-  selector = 0;
-  count = 0;
-  if op == 1 {
-    guard v1 == 1;
-    guard pos == tail;
-    code = 8;
-    goto result;
-  }
-  guard op == 2;
-  code = 6;
-  guard pos == tail -> result, filtered;
-filtered:
-  drop(code);
-  drop(selector);
-  drop(count);
-  invoke catalog_options(line, pos, tail, code, selector, count, show_deleted, id_at, id_len, collection_at, collection_len) ?;
-  goto finish;
-result:
-  show_deleted = 0;
-  id_at = 0;
-  id_len = 0;
-  collection_at = 0;
-  collection_len = 0;
-finish:
-  method = op;
-  action = code;
-  selector_at = selector;
-  selector_len = count;
-  return ok;
-}
-end
+private fn http_registry_route(line:bytes) -> method action id_at id_len show_deleted selector_at selector_len collection_at collection_len:word
+  let space op same name width:word
+  space = byte_find(line, 0, 32)?
+  invoke http_method(line[0,space], op) ?
+  path = space +% 1
+  size = line.len
+  guard 9 <= size
+  tail = size -% 9
+  guard path <= tail
+  ch = line[tail]
+  guard ch == 32
+  version = tail +% 1
+  invoke http_word(line[version,8], 48, 8, 0, same) ?
+  guard same == 1
+  drop(same)
+  path_len = tail -% path
+  invoke http_word(line[path,path_len], 134, 15, 0, same) ?
+  if same == 1
+    guard op == 1
+    code = 9
+    selector = 0
+    count = 0
+    goto result
+  drop(same)
+  invoke http_word(line[path,19], 18, 19, 0, same) ?
+  if same == 1
+    v1 = 0
+    goto target
+  drop(same)
+  invoke http_word(line[path,19], 91, 19, 0, same) ?
+  guard same == 1
+  v1 = 1
+  target:
+  pos = path +% 19
+  ch = line[pos]
+  if ch == 47
+    pos +%= 1
+    name, width = sdl_name(line, pos)?
+    guard name == pos
+    invoke http_route(line, line[name,width], 1, method, action, id_at, id_len, show_deleted, selector_at, selector_len) ?
+    collection_at = name
+    collection_len = width
+    return
+  selector = 0
+  count = 0
+  if op == 1
+    guard v1 == 1
+    guard pos == tail
+    code = 8
+    goto result
+  guard op == 2
+  code = 6
+  guard pos != tail else result
+  drop code, selector, count
+  code, selector, count, show_deleted, id_at, id_len, collection_at, collection_len = catalog_options(line, pos, tail)?
+  goto finish
+  result:
+  show_deleted = 0
+  id_at = 0
+  id_len = 0
+  collection_at = 0
+  collection_len = 0
+  finish:
+  method = op
+  action = code
+  selector_at = selector
+  selector_len = count
 
-proc natural_http_dynamic_request in wire:bytes method?:word id_at?:word id_len?:word body_at?:word body_len?:word show_deleted?:word selector_at?:word selector_len?:word collection_at?:word collection_len?:word ok = method id_at id_len body_at body_len show_deleted selector_at selector_len collection_at collection_len err =
-surface frame {
-  let size:word, head:word, lf:word, cr:word, start:word, op:word, action:word, id:word, ids:word, visible:word, selector:word, width:word, name:word, name_len:word, body:word, end:word;
-  size = wire.len;
-  guard size <= 12288;
-  invoke http_head_end(wire, head) ?;
-  guard head == 0 -> pending, decode;
-decode:
-  invoke byte_find(wire, 0, 10, lf) ?;
-  cr = lf -% 1;
-  invoke http_registry_route(wire[0,cr], op, action, id, ids, visible, selector, width, name, name_len) ?;
-  start = lf +% 1;
-  invoke http_body_length(wire[0,head], start, op, body) ?;
-  end = head +% body;
-  guard size < end -> pending, complete;
-complete:
-  guard size == end;
-  method = action;
-  id_at = id;
-  id_len = ids;
-  body_at = head;
-  body_len = body;
-  show_deleted = visible;
-  selector_at = selector;
-  selector_len = width;
-  collection_at = name;
-  collection_len = name_len;
-  return ok;
-pending:
-  method = 0;
-  id_at = 0;
-  id_len = 0;
-  body_at = 0;
-  body_len = 0;
-  show_deleted = 0;
-  selector_at = 0;
-  selector_len = 0;
-  collection_at = 0;
-  collection_len = 0;
-  return ok;
-}
-end
+fn natural_http_dynamic_request(wire:bytes) -> method id_at id_len body_at body_len show_deleted selector_at selector_len collection_at collection_len:word
+  let head lf op action id ids visible selector width name name_len body:word
+  size = wire.len
+  guard size <= 12288
+  head = http_head_end(wire)?
+  guard head != 0 else pending
+  lf = byte_find(wire, 0, 10)?
+  cr = lf -% 1
+  invoke http_registry_route(wire[0,cr], op, action, id, ids, visible, selector, width, name, name_len) ?
+  start = lf +% 1
+  invoke http_body_length(wire[0,head], start, op, body) ?
+  end = head +% body
+  guard size >= end else pending
+  guard size == end
+  return action, id, ids, head, body, visible, selector, width, name, name_len
+  pending:
+  method = 0
+  id_at = 0
+  id_len = 0
+  body_at = 0
+  body_len = 0
+  show_deleted = 0
+  selector_at = 0
+  selector_len = 0
+  collection_at = 0
+  collection_len = 0

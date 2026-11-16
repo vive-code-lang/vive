@@ -8,58 +8,46 @@ private table hex_digit u8
   48 49 50 51 52 53 54 55 56 57 97 98 99 100 101 102
 end
 
-private proc docid_text in uuid:bytes text:mutbytes ok = err =
-surface frame {
-  let i:word, at:word, value:word, high:word, low:word;
-  text.u32be[0] = 0x6261652d;
-  i = 0;
-  at = 4;
-next:
-  guard i < 16 else done;
-  guard i == 4 -> hyphen, after_four;
-after_four:
-  guard i == 6 -> hyphen, after_six;
-after_six:
-  guard i == 8 -> hyphen, after_eight;
-after_eight:
-  guard i == 10 -> hyphen, digits;
-hyphen:
-  text[at] = 45;
-  at = at +% 1;
-digits:
-  value = uuid[i];
-  high = value >> 4;
-  low = value & 15;
-  invoke hex_digit(high) ?;
-  invoke hex_digit(low) ?;
-  text[at] = high;
-  at = at +% 1;
-  text[at] = low;
-  at = at +% 1;
-  i = i +% 1;
-  goto next;
-done:
-  return ok;
-}
-end
+private fn docid_text(uuid:bytes, text:mutbytes)
+  text.u32be[0] = 0x6261652d
+  i = 0
+  at = 4
+  next:
+  guard i < 16 else done
+  guard i != 4 else hyphen
+  guard i != 6 else hyphen
+  guard i != 8 else hyphen
+  guard i == 10 else digits
+  hyphen:
+  text[at] = 45
+  at +%= 1
+  digits:
+  value = uuid[i]
+  high = value >> 4
+  low = value & 15
+  invoke hex_digit(high) ?
+  invoke hex_digit(low) ?
+  text[at] = high
+  at +%= 1
+  text[at] = low
+  at +%= 1
+  i +%= 1
+  goto next
+  done:
 
 # Output is CID bytes, CID text, UUID bytes, and versioned DocID text, in order.
-proc genesis_identity in block:bytes work:mutbytes output:mutbytes ok = err =
-surface frame {
-  let cap:word, frame_len:word, text_len:word;
-  cap = work.len;
-  guard 136 <= cap;
-  cap = output.len;
-  guard 151 <= cap;
-  invoke block_sha256(block, work[0,104], work[104,32]) ?;
-  invoke encode(1, 0x71, 0x12, work[104,32], output[0,36], frame_len) ?;
-  invoke cid_text(output[0,36], output[36,59], text_len) ?;
+fn genesis_identity(block:bytes, edit work output:mutbytes)
+  let frame_len text_len:word
+  cap = work.len
+  guard 136 <= cap
+  cap = output.len
+  guard 151 <= cap
+  invoke block_sha256(block, work[0,104], work[104,32]) ?
+  invoke encode(1, 0x71, 0x12, work[104,32], output[0,36], frame_len) ?
+  invoke cid_text(output[0,36], output[36,59], text_len) ?
   # The SHA-256 digest is no longer needed. Use its space for the Defra namespace.
-  work.u64be[104] = 0xc94acbfadd5340d0;
-  work.u64be[112] = 0x97f329ce16c333fc;
+  work.u64be[104] = 0xc94acbfadd5340d0
+  work.u64be[112] = 0x97f329ce16c333fc
   # The UUID is the first 16 of 20 SHA-1 bytes. The DocID prefix overwrites the rest.
-  invoke docid_v5(work[104,16], output[36,59], work[0,92], output[95,20]) ?;
-  invoke docid_text(output[95,16], output[111,40]) ?;
-  return ok;
-}
-end
+  invoke docid_v5(work[104,16], output[36,59], work[0,92], output[95,20]) ?
+  invoke docid_text(output[95,16], output[111,40]) ?

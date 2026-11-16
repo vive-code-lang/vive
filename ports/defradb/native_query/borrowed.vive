@@ -1,46 +1,27 @@
 # The query crate passes five words in the same order as the scalar limit policy.
-proc limit_action in frame:span action?:word ok = action err =
-surface frame {
-  let bounded:word, limit:word, offset:word, row:word, returned:word;
-  bounded = frame[0];
-  limit = frame[1];
-  offset = frame[2];
-  row = frame[3];
-  returned = frame[4];
-  guard bounded == 0 -> offset_check, limit_check;
-limit_check:
-  guard returned < limit -> offset_check, stop;
-stop:
-  action = 0;
-  return ok;
-offset_check:
-  row = row +% 1;
-  select.le(action, row, offset, 1, 2);
-  return ok;
-}
-end
+fn limit_action(frame:span) -> action:word
+  bounded = frame[0]
+  limit = frame[1]
+  offset = frame[2]
+  row = frame[3]
+  returned = frame[4]
+  guard bounded != 0 else offset_check
+  guard returned >= limit else offset_check
+  return 0
+  offset_check:
+  row +%= 1
+  select.le(action, row, offset, 1, 2)
 
 # Rust retains the deque. The generated entry returns its next action.
-proc backward_next in frame:span action?:word ok = action err =
-surface frame {
-  let populated:word, state:word, indexed:word, count:word;
-  populated = frame[0];
-  state = frame[1];
-  indexed = frame[2];
-  count = frame[3];
-  if populated == 0 {
-    action = indexed == 0;
-    return ok;
-  }
-  if state != 1 {
-    guard state == 0 -> check_buffer, invalid;
-  check_buffer:
-    select.eq(action, count, 0, 3, 2);
-    return ok;
-  }
-  action = 3;
-  return ok;
-invalid:
-  return err;
-}
-end
+fn backward_next(frame:span) -> action:word
+  populated = frame[0]
+  state = frame[1]
+  indexed = frame[2]
+  count = frame[3]
+  if populated == 0
+    return indexed == 0
+  if state != 1
+    guard state == 0
+    select.eq(action, count, 0, 3, 2)
+    return
+  return 3

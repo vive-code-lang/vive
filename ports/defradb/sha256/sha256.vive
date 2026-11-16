@@ -4,123 +4,88 @@ import block.vive
 
 # Eight chaining words occupy bytes 0..31, the byte count occupies 32..39,
 # and the pending block in 40..103 is reused as the sixteen-word schedule.
-proc sha256_start in context:mutbytes ok = err =
-surface frame {
-  let capacity:word;
-  capacity = context.len;
-  guard 104 <= capacity;
-  context.u32be[0] = 0x6a09e667;
-  context.u32be[4] = 0xbb67ae85;
-  context.u32be[8] = 0x3c6ef372;
-  context.u32be[12] = 0xa54ff53a;
-  context.u32be[16] = 0x510e527f;
-  context.u32be[20] = 0x9b05688c;
-  context.u32be[24] = 0x1f83d9ab;
-  context.u32be[28] = 0x5be0cd19;
-  context.u64be[32] = 0;
-  return ok;
-}
-end
+fn sha256_start(context:mutbytes)
+  capacity = context.len
+  guard 104 <= capacity
+  context.u32be[0] = 0x6a09e667
+  context.u32be[4] = 0xbb67ae85
+  context.u32be[8] = 0x3c6ef372
+  context.u32be[12] = 0xa54ff53a
+  context.u32be[16] = 0x510e527f
+  context.u32be[20] = 0x9b05688c
+  context.u32be[24] = 0x1f83d9ab
+  context.u32be[28] = 0x5be0cd19
+  context.u64be[32] = 0
 
-proc sha256_update in context:mutbytes input:bytes ok = err =
-surface frame {
-  let capacity:word, size:word, count:word, room:word, pos:word, at:word, octet:word, full_bytes:word;
-  capacity = context.len;
-  guard 104 <= capacity;
-  size = input.len;
-  count = context.u64be[32];
-  guard count <= 0x1fffffffffffffff;
-  room = 0x1fffffffffffffff -% count;
-  guard size <= room;
-  pos = count & 63;
-  pos = pos +% 40;
-  count = count +% size;
-  context.u64be[32] = count;
-  at = 0;
-  guard pos == 40 -> aligned, next;
-aligned:
-  full_bytes = size -% at;
-  full_bytes = full_bytes & 0xffffffffffffffc0;
-  guard full_bytes == 0 -> next, batch;
-batch:
-  invoke sha256_try_blocks(context, input[at,full_bytes]) -> consumed, next;
-consumed:
-  at = at +% full_bytes;
-next:
-  guard at < size else done;
-  octet = input[at];
-  context[pos] = octet;
-  at = at +% 1;
-  pos = pos +% 1;
-  guard pos < 104 -> next, full;
-full:
-  invoke sha256_compress(context) ?;
-  pos = 40;
-  goto aligned;
-done:
-  return ok;
-}
-end
+fn sha256_update(edit context:mutbytes, input:bytes)
+  capacity = context.len
+  guard 104 <= capacity
+  size = input.len
+  count = context.u64be[32]
+  guard count <= 0x1fffffffffffffff
+  room = 0x1fffffffffffffff -% count
+  guard size <= room
+  pos = (count & 63) +% 40
+  count +%= size
+  context.u64be[32] = count
+  at = 0
+  guard pos == 40 else next
+  aligned:
+  full_bytes = size -% at & 0xffffffffffffffc0
+  guard full_bytes != 0 else next
+  invoke sha256_try_blocks(context, input[at,full_bytes]) -> consumed, next
+  consumed:
+  at +%= full_bytes
+  next:
+  guard at < size else done
+  octet = input[at]
+  context[pos] = octet
+  at +%= 1
+  pos +%= 1
+  guard pos >= 104 else next
+  sha256_compress(edit context)?
+  pos = 40
+  goto aligned
+  done:
 
-private proc sha256_zero in context:mutbytes pos:word limit:word ok = err =
-surface frame {
-next:
-  guard pos < limit else done;
-  context[pos] = 0;
-  pos = pos +% 1;
-  goto next;
-done:
-  return ok;
-}
-end
+private fn sha256_zero(context:mutbytes, edit pos:word, limit:word)
+  next:
+  guard pos < limit else done
+  context[pos] = 0
+  pos +%= 1
+  goto next
+  done:
 
-proc sha256_pad in context:mutbytes ok = err =
-surface frame {
-  let capacity:word, count:word, pos:word, bits:word;
-  capacity = context.len;
-  guard 104 <= capacity;
-  count = context.u64be[32];
-  guard count <= 0x1fffffffffffffff;
-  pos = count & 63;
-  pos = pos +% 40;
-  context[pos] = 0x80;
-  pos = pos +% 1;
-  if !(pos <= 96) {
-    invoke sha256_zero(context, pos, 104) ?;
-    invoke sha256_compress(context) ?;
-    pos = 40;
-  }
-  invoke sha256_zero(context, pos, 96) ?;
-  shl(bits, count, 3);
-  context.u64be[96] = bits;
-  return ok;
-}
-end
+fn sha256_pad(edit context:mutbytes)
+  capacity = context.len
+  guard 104 <= capacity
+  count = context.u64be[32]
+  guard count <= 0x1fffffffffffffff
+  pos = (count & 63) +% 40
+  context[pos] = 0x80
+  pos +%= 1
+  if pos > 96
+    sha256_zero(context, edit pos, 104)?
+    sha256_compress(edit context)?
+    pos = 40
+  sha256_zero(context, edit pos, 96)?
+  bits = count <<% 3
+  context.u64be[96] = bits
 
-proc sha256_copy_digest in context:bytes digest:mutbytes ok = err =
-surface frame {
-  let pos:word, value:word;
-  pos = 0;
-copy:
-  guard pos < 32 else done;
-  value = context.u32be[pos];
-  digest.u32be[pos] = value;
-  pos = pos +% 4;
-  goto copy;
-done:
-  return ok;
-}
-end
+fn sha256_copy_digest(context:bytes, digest:mutbytes)
+  pos = 0
+  copy:
+  guard pos < 32 else done
+  value = context.u32be[pos]
+  digest.u32be[pos] = value
+  pos +%= 4
+  goto copy
+  done:
 
 
-proc sha256_final in context:mutbytes digest:mutbytes ok = err =
-surface frame {
-  let capacity:word;
-  capacity = digest.len;
-  guard 32 <= capacity;
-  invoke sha256_pad(context) ?;
-  invoke sha256_compress(context) ?;
-  invoke sha256_copy_digest(context, digest) ?;
-  return ok;
-}
-end
+fn sha256_final(edit context digest:mutbytes)
+  capacity = digest.len
+  guard 32 <= capacity
+  sha256_pad(edit context)?
+  sha256_compress(edit context)?
+  sha256_copy_digest(context, digest)?

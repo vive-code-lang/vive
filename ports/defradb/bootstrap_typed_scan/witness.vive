@@ -1,252 +1,198 @@
 import scan.vive
 
-private proc make_field in kind:word bits:word text:bytes field?:Field ok = field err =
-surface frame {
-  let length:word;
-  if kind != 0 {
-    guard kind == 1 -> integer, boolean_test;
-  boolean_test:
-    guard kind == 2 -> boolean, text_test;
-  text_test:
-    guard kind == 3 else failed;
-    length = text.len;
-    invoke field_text(text, length, field) ?;
-    return ok;
-  }
-  invoke field_null(field) ?;
-  return ok;
-integer:
-  invoke field_integer(bits, field) ?;
-  return ok;
-boolean:
-  invoke field_boolean(bits, field) ?;
-  return ok;
-failed:
-  return err;
-}
-end
+private fn make_field(kind bits:word, edit text:bytes) -> field:Field
+  if kind != 0
+    guard kind != 1 else integer
+    guard kind != 2 else boolean
+    guard kind == 3
+    length = text.len
+    invoke field_text(text, length, field) ?
+    return
+  invoke field_null(field) ?
+  return
+  integer:
+  invoke field_integer(bits, field) ?
+  return
+  boolean:
+  invoke field_boolean(bits, field) ?
 
-private proc put_field in doc:TypedDocument slot:word kind:word bits:word text:bytes ok = err =
-surface frame {
-  let value:Field;
-  invoke make_field(kind, bits, text, value) ?;
-  invoke document_put(doc, slot, value) else release;
-  return ok;
-release:
-  drop(value);
-  return err;
-}
-end
+private fn put_field(edit doc:TypedDocument, edit slot:word, kind bits:word, edit text:bytes)
+  let value:Field
+  invoke make_field(kind, bits, text, value) ?
+  invoke document_put(doc, slot, value) else release
+  return
+  release:
+  drop(value)
+  fail
 
 # Slot 3 is explicit null on row zero and absent on row one. Slot 4 is a tie.
 # The deliberately mixed slot 5 exercises stored-kind errors in a schema-free table.
-private proc write_row in rows:TypedCollection handle:word text:bytes scratch:mutbytes update:word ok = err =
-surface frame {
-  let input:TypedDocument, doc:ref<TypedDocument>, capacity:word, slot:word, kind:word, bits:word;
-  capacity = 6;
-  invoke document_new(capacity, input) ?;
-  slot = 0;
-  kind = 1;
-  select.eq(bits, handle, 0, 18446744073709551609, 0);
-  invoke put_field(input, slot, kind, bits, text) else release;
-  slot = 1;
-  kind = 2;
-  invoke put_field(input, slot, kind, handle, text) else release;
-  slot = 2;
-  kind = 3;
-  invoke put_field(input, slot, kind, bits, text) else release;
-  guard handle == 0 else common;
-  slot = 3;
-  kind = 0;
-  invoke put_field(input, slot, kind, bits, text) else release;
-common:
-  slot = 4;
-  kind = 1;
-  bits = 7;
-  invoke put_field(input, slot, kind, bits, text) else release;
-  slot = 5;
-  select.eq(kind, handle, 0, 2, 1);
-  bits = 0;
-  invoke put_field(input, slot, kind, bits, text) else release;
-  ref.local(doc, input);
-  if update == 0 {
-    invoke typed_collection_insert(rows, handle, doc, scratch) else rejected;
-    goto stored;
-  }
-  invoke typed_collection_update(rows, handle, doc, scratch) else rejected;
-stored:
-  drop(doc);
-  drop(input);
-  return ok;
-rejected:
-  drop(doc);
-release:
-  drop(input);
-  return err;
-}
-end
+private fn write_row(edit rows:TypedCollection, edit handle:word, edit text:bytes, edit scratch:mutbytes, update:word)
+  let input:TypedDocument, doc:ref<TypedDocument>
+  capacity = 6
+  invoke document_new(capacity, input) ?
+  slot = 0
+  kind = 1
+  select.eq(bits, handle, 0, 18446744073709551609, 0)
+  invoke put_field(input, slot, kind, bits, text) else release
+  slot = 1
+  kind = 2
+  invoke put_field(input, slot, kind, handle, text) else release
+  slot = 2
+  kind = 3
+  invoke put_field(input, slot, kind, bits, text) else release
+  guard handle == 0 else common
+  slot = 3
+  kind = 0
+  invoke put_field(input, slot, kind, bits, text) else release
+  common:
+  slot = 4
+  kind = 1
+  bits = 7
+  invoke put_field(input, slot, kind, bits, text) else release
+  slot = 5
+  select.eq(kind, handle, 0, 2, 1)
+  bits = 0
+  invoke put_field(input, slot, kind, bits, text) else release
+  ref.local(doc, input)
+  if update == 0
+    invoke typed_collection_insert(rows, handle, doc, scratch) else rejected
+    goto stored
+  invoke typed_collection_update(rows, handle, doc, scratch) else rejected
+  stored:
+  drop(doc)
+  drop(input)
+  return
+  rejected:
+  drop(doc)
+  release:
+  drop(input)
+  fail
 
-private proc fixture in left:bytes right:bytes scratch:mutbytes stage:word rows?:TypedCollection ok = rows err =
-surface frame {
-  let lo:word, hi:word, insert:word, update:word;
-  lo = 0;
-  hi = 1;
-  insert = 0;
-  update = 1;
-  invoke typed_collection_new(rows) ?;
-  invoke write_row(rows, hi, right, scratch, insert) else failed;
-  invoke write_row(rows, lo, left, scratch, insert) else failed;
-  guard stage == 0 -> done, next;
-next:
-  if stage == 4 {
-    invoke write_row(rows, hi, left, scratch, update) else failed;
-    return ok;
-  }
-  invoke typed_collection_delete(rows, lo) else failed;
-  guard stage == 1 -> done, more;
-more:
-  if stage == 2 {
-    invoke typed_collection_delete(rows, hi) else failed;
-    return ok;
-  }
-  guard stage == 3 else failed;
-  invoke write_row(rows, lo, right, scratch, insert) else failed;
-done:
-  return ok;
-failed:
-  drop(rows);
-  return err;
-}
-end
+private fn fixture(edit left right:bytes, edit scratch:mutbytes, stage:word) -> rows:TypedCollection
+  lo = 0
+  hi = 1
+  insert = 0
+  update = 1
+  invoke typed_collection_new(rows) ?
+  invoke write_row(rows, hi, right, scratch, insert) else failed
+  invoke write_row(rows, lo, left, scratch, insert) else failed
+  guard stage != 0 else done
+  if stage == 4
+    invoke write_row(rows, hi, left, scratch, update) else failed
+    return
+  invoke typed_collection_delete(rows, lo) else failed
+  guard stage != 1 else done
+  if stage == 2
+    invoke typed_collection_delete(rows, hi) else failed
+    return
+  guard stage == 3 else failed
+  invoke write_row(rows, lo, right, scratch, insert) else failed
+  done:
+  return
+  failed:
+  drop(rows)
+  fail
 
 # A scalar look at each coordinate of the actual borrowed Field.
-private proc observe in value:ref<Field> aspect:word at:word result?:word ok = result err =
-surface frame {
-  let ignored:word;
-  if aspect != 2 {
-    guard aspect == 3 -> kind, integer_test;
-  integer_test:
-    guard aspect == 4 -> integer, bool_test;
-  bool_test:
-    guard aspect == 5 -> boolean, length_test;
-  length_test:
-    guard aspect == 6 -> length, byte_test;
-  byte_test:
-    guard aspect == 7 else failed;
-    invoke text_byte(value, at, result) ?;
-    return ok;
-  }
-  result = 1;
-  return ok;
-kind:
-  invoke read_null(value) -> is_null, not_null;
-not_null:
-  invoke read_integer(value, ignored) -> is_int, not_int;
-not_int:
-  invoke read_boolean(value, ignored) -> is_bool, not_bool;
-not_bool:
-  invoke text_length(value, ignored) ?;
-  result = 3;
-  return ok;
-is_null:
-  result = 0;
-  return ok;
-is_int:
-  result = 1;
-  return ok;
-is_bool:
-  result = 2;
-  return ok;
-integer:
-  invoke read_integer(value, result) ?;
-  return ok;
-boolean:
-  invoke read_boolean(value, result) ?;
-  return ok;
-length:
-  invoke text_length(value, result) ?;
-  return ok;
-failed:
-  return err;
-}
-end
+private fn observe(edit value:ref<Field>, aspect at:word) -> result:word
+  let ignored:word
+  if aspect != 2
+    guard aspect != 3 else kind
+    guard aspect != 4 else integer
+    guard aspect != 5 else boolean
+    guard aspect != 6 else length
+    guard aspect == 7
+    invoke text_byte(value, at, result) ?
+    return
+  return 1
+  kind:
+  invoke read_null(value) -> is_null, not_null
+  not_null:
+  invoke read_integer(value, ignored) -> is_int, not_int
+  not_int:
+  invoke read_boolean(value, ignored) -> is_bool, not_bool
+  not_bool:
+  invoke text_length(value, ignored) ?
+  return 3
+  is_null:
+  return 0
+  is_int:
+  return 1
+  is_bool:
+  return 2
+  integer:
+  invoke read_integer(value, result) ?
+  return
+  boolean:
+  invoke read_boolean(value, result) ?
+  return
+  length:
+  invoke text_length(value, result) ?
 
-proc scan_probe in left:bytes right:bytes token:bytes scratch:mutbytes stage:word operation:word start:word limit:word filter:word declared_kind:word operand_kind:word bits:word ordinal:word project:word aspect:word at:word result?:word ok = result err =
-surface frame {
-  let rows:TypedCollection, table:ref<TypedCollection>, declared:Field, schema:ref<Field>, operand:Field, cursor:TypedScan, handle:word, found:word, remaining:word, field:ref<Field>, zero:word, status:word;
-  zero = 0;
-  invoke fixture(left, right, scratch, stage, rows) ?;
-  invoke make_field(declared_kind, zero, left, declared) else release_rows;
-  invoke make_field(operand_kind, bits, token, operand) else release_declared;
-  ref.local(schema, declared);
-  invoke typed_scan_open(start, limit, operation, filter, schema, operand, cursor) else bad_plan;
-  drop(schema);
-  drop(declared);
-  ref.local(table, rows);
-  remaining = ordinal;
-  guard aspect == 8 -> no_read, next;
-next:
-  invoke typed_scan_next(table, cursor, found, handle) else bad_resident;
-  if found != 0 {
-    if remaining != 0 {
-      drop(found);
-      drop(handle);
-      remaining = remaining -% 1;
-      goto next;
-    }
-    if aspect != 0 {
-      guard aspect == 1 -> row, projection;
-    projection:
-      invoke typed_scan_project(table, handle, project, field) else absent;
-      invoke observe(field, aspect, at, result) else bad_projection;
-      drop(field);
-      goto answered;
-    absent:
-      guard aspect == 2 else fail_read;
-      result = 0;
-      goto answered;
-    bad_projection:
-      drop(field);
-      goto fail_read;
-    }
-    result = 0;
-    goto answered;
-  row:
-    result = handle;
-    goto answered;
-  no_read:
-    result = 0;
-    goto answered;
-  }
-  status = 1;
-  goto read_status;
-bad_resident:
-  status = 3;
-read_status:
-  guard aspect == 0 else fail_read;
-  result = status;
-answered:
-  drop(table);
-  drop(cursor);
-  drop(rows);
-  return ok;
-fail_read:
-  drop(table);
-  drop(cursor);
-  drop(rows);
-  return err;
-bad_plan:
-  drop(schema);
-  drop(operand);
-  drop(declared);
-  guard aspect == 0 else release_rows;
-  result = 2;
-  drop(rows);
-  return ok;
-release_declared:
-  drop(declared);
-release_rows:
-  drop(rows);
-  return err;
-}
-end
+fn scan_probe(edit left right token:bytes, edit scratch:mutbytes, stage operation start limit filter declared_kind operand_kind bits ordinal project aspect at:word) -> result:word
+  let rows:TypedCollection, table:ref<TypedCollection>, declared operand:Field, schema field:ref<Field>, cursor:TypedScan, handle found:word
+  zero = 0
+  invoke fixture(left, right, scratch, stage, rows) ?
+  invoke make_field(declared_kind, zero, left, declared) else release_rows
+  invoke make_field(operand_kind, bits, token, operand) else release_declared
+  ref.local(schema, declared)
+  invoke typed_scan_open(start, limit, operation, filter, schema, operand, cursor) else bad_plan
+  drop(schema)
+  drop(declared)
+  ref.local(table, rows)
+  remaining = ordinal
+  guard aspect != 8 else no_read
+  next:
+  invoke typed_scan_next(table, cursor, found, handle) else bad_resident
+  if found != 0
+    if remaining != 0
+      drop(found)
+      drop(handle)
+      remaining -%= 1
+      goto next
+    if aspect != 0
+      guard aspect != 1 else row
+      invoke typed_scan_project(table, handle, project, field) else absent
+      invoke observe(field, aspect, at, result) else bad_projection
+      drop(field)
+      goto answered
+      absent:
+      guard aspect == 2 else fail_read
+      result = 0
+      goto answered
+      bad_projection:
+      drop(field)
+      goto fail_read
+    result = 0
+    goto answered
+    row:
+    result = handle
+    goto answered
+    no_read:
+    result = 0
+    goto answered
+  status = 1
+  goto read_status
+  bad_resident:
+  status = 3
+  read_status:
+  guard aspect == 0 else fail_read
+  result = status
+  answered:
+  drop table, cursor, rows
+  return
+  fail_read:
+  drop table, cursor, rows
+  fail
+  bad_plan:
+  drop schema, operand, declared
+  guard aspect == 0 else release_rows
+  result = 2
+  drop(rows)
+  return
+  release_declared:
+  drop(declared)
+  release_rows:
+  drop(rows)
+  fail

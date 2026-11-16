@@ -4,190 +4,151 @@ import ../cid_parse/decode.vive
 import ../../../core/std/byte_order.vive
 
 # Read one shortest definite head. The exclusive cursor does not consume its operand.
-proc read_head in input:bytes at:word major?:word argument?:word next?:word ok = major argument next err =
-surface frame {
-  let octet:word, kind:word, info:word, value:word, pos:word, width:word, shortest:word;
-  octet = input[at];
-  kind = octet >> 5;
-  info = octet & 31;
-  pos = at +% 1;
-  if info < 24 {
-    value = info;
-    goto finish;
-  }
-  if info != 24 {
-    guard info == 25 -> u16, test_u32;
-  test_u32:
-    guard info == 26 -> u32, u64;
-  }
-  value = input[pos];
-  width = 1;
-  goto shortest_head;
-u16:
-  value = input.u16be[pos];
-  width = 2;
-  goto shortest_head;
-u32:
-  value = input.u32be[pos];
-  width = 4;
-  goto shortest_head;
-u64:
-  guard info == 27;
-  value = input.u64be[pos];
-  width = 8;
-shortest_head:
-  invoke cbor_head_size(value, shortest) ?;
-  pos = pos +% width;
-  width = pos -% at;
-  guard width == shortest;
-finish:
-  major = kind;
-  argument = value;
-  next = pos;
-  return ok;
-}
-end
+fn read_head(input:bytes, at:word) -> major argument next:word
+  let shortest:word
+  octet = input[at]
+  kind = octet >> 5
+  info = octet & 31
+  pos = at +% 1
+  if info < 24
+    value = info
+    goto finish
+  if info != 24
+    guard info != 25 else u16
+    guard info == 26 -> u32, u64
+  value = input[pos]
+  width = 1
+  goto shortest_head
+  u16:
+  value = input.u16be[pos]
+  width = 2
+  goto shortest_head
+  u32:
+  value = input.u32be[pos]
+  width = 4
+  goto shortest_head
+  u64:
+  guard info == 27
+  value = input.u64be[pos]
+  width = 8
+  shortest_head:
+  invoke cbor_head_size(value, shortest) ?
+  pos +%= width
+  width = pos -% at
+  guard width == shortest
+  finish:
+  major = kind
+  argument = value
+  next = pos
 
 # Every pending child needs at least one input byte. Check the remaining budget
 # before adding children, including twice the number of entries in a map.
-proc item_end in input:bytes at:word endpos?:word ok = endpos err =
-surface frame {
-  let pos:word, pending:word, size:word, major:word, arg:word, nextpos:word, left:word, room:word, begin:word, frame:word, length:word;
-  size = input.len;
-  pos = at;
-  pending = 1;
-next:
-  begin = pos;
-  invoke read_head(input, pos, major, arg, nextpos) ?;
-  pos = nextpos;
-  drop(nextpos);
-  pending = pending -% 1;
-  left = size -% pos;
-  guard pending <= left;
-  room = left -% pending;
-  guard major < 2 -> advanced, string_test;
-string_test:
-  if major < 4 {
-    guard arg <= room;
-    pos = pos +% arg;
-    goto advanced;
-  }
-  if major == 4 {
-    guard arg <= room;
-    pending = pending +% arg;
-    goto advanced;
-  }
-  if major == 5 {
-    room = room >> 1;
-    guard arg <= room;
-    shl(arg, arg, 1);
-    pending = pending +% arg;
-    goto advanced;
-  }
-  if major == 6 {
-    guard arg == 42;
-    invoke link_frame(input, begin, frame, length) ?;
-    pos = frame +% length;
-    drop(frame);
-    drop(length);
-    goto advanced;
-  }
-  guard 20 <= arg;
-  guard arg <= 22;
-advanced:
-  drop(major);
-  drop(arg);
-  guard pending == 0 -> finish, next;
-finish:
-  endpos = pos;
-  return ok;
-}
-end
+fn item_end(input:bytes, at:word) -> endpos:word
+  let major nextpos frame length:word
+  size = input.len
+  pos = at
+  pending = 1
+  next:
+  begin = pos
+  major, arg, nextpos = read_head(input, pos)?
+  pos = nextpos
+  drop(nextpos)
+  pending -%= 1
+  left = size -% pos
+  guard pending <= left
+  room = left -% pending
+  guard major >= 2 else advanced
+  if major < 4
+    guard arg <= room
+    pos +%= arg
+    goto advanced
+  if major == 4
+    guard arg <= room
+    pending +%= arg
+    goto advanced
+  if major == 5
+    room >>= 1
+    guard arg <= room
+    arg <<%= 1
+    pending +%= arg
+    goto advanced
+  if major == 6
+    guard arg == 42
+    frame, length = link_frame(input, begin)?
+    pos = frame +% length
+    drop(frame)
+    drop(length)
+    goto advanced
+  guard 20 <= arg
+  guard arg <= 22
+  advanced:
+  drop(major)
+  drop(arg)
+  guard pending == 0 else next
+  endpos = pos
 
 # Look up a text key in a structurally complete map with unique keys.
-proc map_value in input:bytes at:word key:bytes result?:word limit?:word ok = result limit err =
-surface frame {
-  let major:word, count:word, pos:word, size:word, start:word, order:word, nextpos:word;
-  invoke read_head(input, at, major, count, pos) ?;
-  guard major == 5;
-  drop(major);
-entry:
-  guard 0 < count;
-  invoke read_head(input, pos, major, size, start) ?;
-  guard major == 3;
-  invoke byte_compare(input[start,size], key, order) ?;
-  pos = start +% size;
-  if order != 1 {
-    invoke item_end(input, pos, nextpos) ?;
-    pos = nextpos;
-    drop(nextpos);
-    drop(major);
-    drop(size);
-    drop(start);
-    drop(order);
-    count = count -% 1;
-    goto entry;
-  }
-  invoke item_end(input, pos, limit) ?;
-  result = pos;
-  return ok;
-}
-end
+fn map_value(input:bytes, at:word, key:bytes) -> result limit:word
+  let major count size start order nextpos:word
+  major, count, pos = read_head(input, at)?
+  guard major == 5
+  drop(major)
+  entry:
+  guard 0 < count
+  major, size, start = read_head(input, pos)?
+  guard major == 3
+  invoke byte_compare(input[start,size], key, order) ?
+  pos = start +% size
+  if order != 1
+    nextpos = item_end(input, pos)?
+    pos = nextpos
+    drop nextpos, major, size, start, order
+    count -%= 1
+    goto entry
+  limit = item_end(input, pos)?
+  result = pos
 
-proc array_value in input:bytes at:word index:word result?:word limit?:word ok = result limit err =
-surface frame {
-  let major:word, count:word, pos:word, skip:word, nextpos:word;
-  invoke read_head(input, at, major, count, pos) ?;
-  guard major == 4;
-  guard index < count;
-  skip = index;
-  while skip != 0 {
-    invoke item_end(input, pos, nextpos) ?;
-    pos = nextpos;
-    drop(nextpos);
-    skip = skip -% 1;
-  }
-  invoke item_end(input, pos, limit) ?;
-  result = pos;
-  return ok;
-}
-end
+fn array_value(input:bytes, at index:word) -> result limit:word
+  let major count nextpos:word
+  major, count, pos = read_head(input, at)?
+  guard major == 4
+  guard index < count
+  skip = index
+  while skip != 0
+    nextpos = item_end(input, pos)?
+    pos = nextpos
+    drop(nextpos)
+    skip -%= 1
+  limit = item_end(input, pos)?
+  result = pos
 
 # A field delta's data is a byte string containing exactly one encoded value.
-proc embedded_value in input:bytes at:word result?:word limit?:word ok = result limit err =
-surface frame {
-  let major:word, size:word, start:word, finish:word, used:word;
-  invoke read_head(input, at, major, size, start) ?;
-  guard major == 2;
-  invoke item_end(input, start, finish) ?;
-  used = finish -% start;
-  guard used == size;
-  result = start;
-  limit = finish;
-  return ok;
-}
-end
+fn embedded_value(input:bytes, at:word) -> result limit:word
+  let major size start finish:word
+  major, size, start = read_head(input, at)?
+  guard major == 2
+  finish = item_end(input, start)?
+  used = finish -% start
+  guard used == size
+  result = start
+  limit = finish
 
 # Tag 42 wraps one byte string containing a zero prefix and one entire CID.
-proc link_frame in input:bytes at:word start?:word length?:word ok = start length err =
-surface frame {
-  let major:word, arg:word, pos:word, payload:word, size:word, marker:word, status:word, version:word, codec:word, hash:word, digest:word, digest_len:word, consumed:word;
-  invoke read_head(input, at, major, arg, pos) ?;
-  guard major == 6;
-  guard arg == 42;
-  drop(major);
-  invoke read_head(input, pos, major, size, payload) ?;
-  guard major == 2;
-  guard 0 < size;
-  marker = input[payload];
-  guard marker == 0;
-  payload = payload +% 1;
-  size = size -% 1;
-  invoke decode(input[payload,size], status, version, codec, hash, digest, digest_len, consumed) ?;
-  guard status == 0;
-  guard consumed == size;
-  start = payload;
-  length = size;
-  return ok;
-}
-end
+fn link_frame(input:bytes, at:word) -> start length:word
+  let major arg pos payload size status version codec hash digest digest_len consumed:word
+  major, arg, pos = read_head(input, at)?
+  guard major == 6
+  guard arg == 42
+  drop(major)
+  major, size, payload = read_head(input, pos)?
+  guard major == 2
+  guard 0 < size
+  marker = input[payload]
+  guard marker == 0
+  payload +%= 1
+  size -%= 1
+  invoke decode(input[payload,size], status, version, codec, hash, digest, digest_len, consumed) ?
+  guard status == 0
+  guard consumed == size
+  start = payload
+  length = size

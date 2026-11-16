@@ -3,140 +3,107 @@ import json_tokens.vive
 import ../natural_schema/bind.vive
 import ../cid_text/text.vive
 
-private proc metadata_copy in text:bytes out:mutbytes at:word next?:word ok = next err =
-surface frame {
-  let size:word, copied:word;
-  size = text.len;
-  invoke byte_copy(text, out[at,size], copied) ?;
-  next = at +% copied;
-  return ok;
-}
-end
+private fn metadata_copy(text:bytes, edit out:mutbytes, at:word) -> next:word
+  let copied:word
+  size = text.len
+  invoke byte_copy(text, out[at,size], copied) ?
+  next = at +% copied
 
 # Each checked definition record is u16be body size, CID36, then its body.
-private proc metadata_field_id in records:bytes ordinal:word out:mutbytes at:word next?:word ok = next err =
-surface frame {
-  let pos:word, index:word, size:word, frame:word, width:word;
-  pos = 0;
-  index = 0;
-seek:
-  guard index < ordinal else emit;
-  size = records.u16be[pos];
-  pos = pos +% 38;
-  pos = pos +% size;
-  index = index +% 1;
-  goto seek;
-emit:
-  frame = pos +% 2;
-  invoke cid_text(records[frame,36], out[at,59], width) ?;
-  next = at +% width;
-  return ok;
-}
-end
+private fn metadata_field_id(records:bytes, ordinal:word, edit out:mutbytes, at:word) -> next:word
+  let width:word
+  pos = 0
+  index = 0
+  seek:
+  guard index < ordinal else emit
+  size = records.u16be[pos]
+  pos = pos +% 38 +% size
+  index +%= 1
+  goto seek
+  emit:
+  frame = pos +% 2
+  invoke cid_text(records[frame,36], out[at,59], width) ?
+  next = at +% width
 
 # Ordinal zero is the implicit ID. User ordinals follow SDL declaration order.
-private proc metadata_field in layout:bytes records:bytes ordinal:word out:mutbytes at:word next?:word ok = next err =
-surface frame {
-  let pos:word, after:word, name_at:word, name_len:word, slot:word, tag:word, kind:word;
-  invoke metadata_literal(4, out, at, pos) ?;
-  invoke metadata_field_id(records, ordinal, out, pos, after) ?;
-  drop(pos);
-  invoke metadata_literal(5, out, after, pos) ?;
-  drop(after);
-  if ordinal == 0 {
-    invoke metadata_literal(6, out, pos, after) ?;
-    goto finish;
-  }
-  slot = ordinal -% 1;
-  invoke natural_mapping_field(layout, slot, tag, name_at, name_len) ?;
-  invoke metadata_copy(layout[name_at,name_len], out, pos, after) ?;
-  drop(pos);
-  select.eq(kind, tag, 2, 12, 8);
-  select.eq(kind, tag, 1, 7, kind);
-  invoke metadata_literal(kind, out, after, pos) ?;
-  after = pos;
-finish:
-  invoke metadata_literal(9, out, after, next) ?;
-  return ok;
-}
-end
+private fn metadata_field(layout records:bytes, ordinal:word, edit out:mutbytes, at:word) -> next:word
+  let pos name_at name_len tag:word
+  invoke metadata_literal(4, out, at, pos) ?
+  after = metadata_field_id(records, ordinal, edit out, pos)?
+  drop(pos)
+  invoke metadata_literal(5, out, after, pos) ?
+  drop(after)
+  if ordinal == 0
+    invoke metadata_literal(6, out, pos, after) ?
+    goto finish
+  slot = ordinal -% 1
+  invoke natural_mapping_field(layout, slot, tag, name_at, name_len) ?
+  invoke metadata_copy(layout[name_at,name_len], out, pos, after) ?
+  drop(pos)
+  select.eq(kind, tag, 2, 12, 8)
+  select.eq(kind, tag, 1, 7, kind)
+  pos = metadata_literal(kind, out, after)?
+  after = pos
+  finish:
+  invoke metadata_literal(9, out, after, next) ?
 
-private proc metadata_user_order in layout:bytes first?:word second?:word ok = first second err =
-surface frame {
-  let t0:word, t1:word, p0:word, p1:word, n0:word, n1:word, order:word;
-  invoke natural_mapping_field(layout, 0, t0, p0, n0) ?;
-  invoke natural_mapping_field(layout, 1, t1, p1, n1) ?;
-  invoke byte_compare(layout[p0,n0], layout[p1,n1], order) ?;
-  select.eq(first, order, 2, 2, 1);
-  select.eq(second, order, 2, 1, 2);
-  return ok;
-}
-end
+private fn metadata_user_order(layout:bytes) -> first second:word
+  let t0 t1 p0 p1 n0 n1 order:word
+  invoke natural_mapping_field(layout, 0, t0, p0, n0) ?
+  invoke natural_mapping_field(layout, 1, t1, p1, n1) ?
+  invoke byte_compare(layout[p0,n0], layout[p1,n1], order) ?
+  select.eq(first, order, 2, 2, 1)
+  select.eq(second, order, 2, 1, 2)
 
-private proc metadata_users in layout:bytes records:bytes out:mutbytes at:word next?:word ok = next err =
-surface frame {
-  let count:word, first:word, second:word, pos:word, after:word;
-  count = layout[0];
-  out[at] = 44;
-  pos = at +% 1;
-  if count == 1 {
-    invoke metadata_field(layout, records, 1, out, pos, next) ?;
-    return ok;
-  }
-  invoke metadata_user_order(layout, first, second) ?;
-  invoke metadata_field(layout, records, first, out, pos, after) ?;
-  out[after] = 44;
-  pos = after +% 1;
-  invoke metadata_field(layout, records, second, out, pos, next) ?;
-  return ok;
-}
-end
+private fn metadata_users(layout records:bytes, edit out:mutbytes, at:word) -> next:word
+  let first second after:word
+  count = layout[0]
+  out[at] = 44
+  pos = at +% 1
+  if count == 1
+    invoke metadata_field(layout, records, 1, out, pos, next) ?
+    return
+  first, second = metadata_user_order(layout)?
+  after = metadata_field(layout, records, first, edit out, pos)?
+  out[after] = 44
+  pos = after +% 1
+  next = metadata_field(layout, records, second, edit out, pos)?
 
-private proc metadata_collection in name:bytes layout:bytes records:bytes out:mutbytes written?:word ok = written err =
-surface frame {
-  let pos:word, after:word;
-  invoke metadata_literal(0, out, 0, pos) ?;
-  invoke metadata_copy(name, out, pos, after) ?;
-  drop(pos);
-  invoke metadata_literal(1, out, after, pos) ?;
-  drop(after);
-  invoke metadata_copy(layout[1,59], out, pos, after) ?;
-  drop(pos);
-  invoke metadata_literal(2, out, after, pos) ?;
-  drop(after);
-  invoke metadata_copy(layout[1,59], out, pos, after) ?;
-  drop(pos);
-  invoke metadata_literal(3, out, after, pos) ?;
-  drop(after);
-  invoke metadata_field(layout, records, 0, out, pos, after) ?;
-  drop(pos);
-  invoke metadata_users(layout, records, out, after, pos) ?;
-  invoke metadata_literal(10, out, pos, written) ?;
-  return ok;
-}
-end
+private fn metadata_collection(name layout records:bytes, edit out:mutbytes) -> written:word
+  let pos after:word
+  invoke metadata_literal(0, out, 0, pos) ?
+  after = metadata_copy(name, edit out, pos)?
+  drop(pos)
+  invoke metadata_literal(1, out, after, pos) ?
+  drop(after)
+  invoke metadata_copy(layout[1,59], out, pos, after) ?
+  drop(pos)
+  invoke metadata_literal(2, out, after, pos) ?
+  drop(after)
+  invoke metadata_copy(layout[1,59], out, pos, after) ?
+  drop(pos)
+  invoke metadata_literal(3, out, after, pos) ?
+  drop(after)
+  invoke metadata_field(layout, records, 0, out, pos, after) ?
+  drop(pos)
+  pos = metadata_users(layout, records, edit out, after)?
+  invoke metadata_literal(10, out, pos, written) ?
 
 # has_name distinguishes a missing selector from the present empty name.
-proc natural_collection_metadata in sdl:bytes selector:bytes has_name:word out:mutbytes work:mutbytes status?:word written?:word ok = status written err =
-surface frame {
-  let bound:word, record_len:word, keyword:word, width:word, at:word, name_at:word, name_len:word, equal:word, layout_len:word;
-  guard has_name <= 1;
-  invoke natural_schema_binding(sdl, work[0,129], work[129,1024], work[1153,465], bound, record_len) ?;
-  invoke sdl_name(sdl, 0, keyword, width) ?;
-  at = keyword +% width;
-  invoke sdl_name(sdl, at, name_at, name_len) ?;
-  guard has_name == 0 -> selected, compare;
-compare:
-  invoke byte_equal(sdl[name_at,name_len], selector, equal) ?;
-  guard equal == 1 -> selected, empty;
-empty:
-  invoke metadata_literal(11, out, 0, written) ?;
-  status = 200;
-  return ok;
-selected:
-  layout_len = bound -% 3;
-  invoke metadata_collection(sdl[name_at,name_len], work[3,layout_len], work[129,record_len], out, written) ?;
-  status = 200;
-  return ok;
-}
-end
+fn natural_collection_metadata(sdl selector:bytes, has_name:word, edit out work:mutbytes) -> status written:word
+  let bound record_len keyword width name_at name_len equal:word
+  guard has_name <= 1
+  invoke natural_schema_binding(sdl, work[0,129], work[129,1024], work[1153,465], bound, record_len) ?
+  invoke sdl_name(sdl, 0, keyword, width) ?
+  at = keyword +% width
+  invoke sdl_name(sdl, at, name_at, name_len) ?
+  guard has_name != 0 else selected
+  invoke byte_equal(sdl[name_at,name_len], selector, equal) ?
+  guard equal != 1 else selected
+  invoke metadata_literal(11, out, 0, written) ?
+  status = 200
+  return
+  selected:
+  layout_len = bound -% 3
+  invoke metadata_collection(sdl[name_at,name_len], work[3,layout_len], work[129,record_len], out, written) ?
+  status = 200

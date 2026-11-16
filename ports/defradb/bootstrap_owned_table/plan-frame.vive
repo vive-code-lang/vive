@@ -1,12 +1,6 @@
 # Plan-pin word-frame version. Two fixed rows, two unsigned fields each.
-proc insert_pair in rows:owner input:owner at:word ok = err =
-surface frame {
-  copy(rows, at, input, 0, 2) else refused;
-  return ok;
-refused:
-  return err;
-}
-end
+fn insert_pair(edit rows input:owner, edit at:word)
+  copy(rows, at, input, 0, 2) ?
 
 proc main in rows input at value mask ok mask:word err -
 surface frame {

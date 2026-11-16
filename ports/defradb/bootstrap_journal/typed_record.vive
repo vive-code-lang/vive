@@ -1,60 +1,44 @@
 # Reflected IEEE CRC-32 over the complete supplied byte slice.
-proc crc32 in data:bytes value?:word ok = value err =
-surface frame {
-  let length:word, pos:word, octet:word, bits:word, low:word, crc:word;
-  length = data.len;
-  crc = 0xffffffff;
-  pos = 0;
-  while pos < length {
-    octet = data[pos];
-    crc = crc ^ octet;
-    bits = 8;
-  next_bit:
-    low = crc & 1;
-    crc = crc >> 1;
-    if low != 0 {
-      crc = crc ^ 0xedb88320;
-    }
-    bits = bits -% 1;
-    guard bits == 0 -> advance, next_bit;
-  advance:
-    pos = pos +% 1;
-  }
-  value = crc ^ 0xffffffff;
-  return ok;
-}
-end
+fn crc32(data:bytes) -> value:word
+  length = data.len
+  crc = 0xffffffff
+  pos = 0
+  while pos < length
+    octet = data[pos]
+    crc ^= octet
+    bits = 8
+    next_bit:
+    low = crc & 1
+    crc >>= 1
+    if low != 0
+      crc ^= 0xedb88320
+    bits -%= 1
+    guard bits == 0 else next_bit
+    pos +%= 1
+  value = crc ^ 0xffffffff
 
 # V2 stores the position, the complete V1 payload, then its big-endian checksum.
 # Status 1 means a misplaced record. Status 2 means its checksum does not match.
-proc typed_record in data:mutbytes position:word writing:word status?:word ok = status err =
-surface frame {
-  let length:word, stored:word, checksum:word;
-  length = data.len;
-  guard length == 262;
-  guard position <= 65535;
-  if writing != 0 {
-    data.u16be[0] = position;
-    goto calculate;
-  }
-  stored = data.u16be[0];
-  guard stored == position -> calculate, misplaced;
-calculate:
-  invoke crc32(data[0,258], checksum) ?;
-  if writing != 0 {
-    data.u32be[258] = checksum;
-    goto valid;
-  }
-  stored = data.u32be[258];
-  guard stored == checksum -> valid, damaged;
-valid:
-  status = 0;
-  return ok;
-misplaced:
-  status = 1;
-  return ok;
-damaged:
-  status = 2;
-  return ok;
-}
-end
+fn typed_record(edit data:mutbytes, position writing:word) -> status:word
+  let checksum:word
+  length = data.len
+  guard length == 262
+  guard position <= 65535
+  if writing != 0
+    data.u16be[0] = position
+    goto calculate
+  stored = data.u16be[0]
+  guard stored == position else misplaced
+  calculate:
+  invoke crc32(data[0,258], checksum) ?
+  if writing != 0
+    data.u32be[258] = checksum
+    goto valid
+  stored = data.u32be[258]
+  guard stored == checksum else damaged
+  valid:
+  return 0
+  misplaced:
+  return 1
+  damaged:
+  status = 2

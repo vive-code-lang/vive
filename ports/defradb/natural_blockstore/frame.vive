@@ -5,324 +5,233 @@ import ../../../core/std/crc32.vive
 
 # [ordinal:u16, command length:u8, command:255, DocID:40, previous:36,
 #  field0:{CID:36,length:u16,body:320}, field1:{...}, root:{...,body:384}, crc:u32].
-private proc slot_layout in slot:word cid?:word start?:word cap?:word ok = cid start cap err =
-surface frame {
-  guard slot <= 2;
-  cid = slot *% 358;
-  cid = cid +% 334;
-  start = cid +% 38;
-  select.eq(cap, slot, 2, 384, 320);
-  return ok;
-}
-end
+private fn slot_layout(slot:word) -> cid start cap:word
+  guard slot <= 2
+  cid = slot *% 358 +% 334
+  start = cid +% 38
+  select.eq(cap, slot, 2, 384, 320)
 
-proc block_slot in row:bytes slot:word cid?:word start?:word width?:word ok = cid start width err =
-surface frame {
-  let c:word, body:word, cap:word, at:word, n:word;
-  invoke slot_layout(slot, c, body, cap) ?;
-  at = body -% 2;
-  n = row.u16be[at];
-  guard n <= cap;
-  cid = c;
-  start = body;
-  width = n;
-  return ok;
-}
-end
+fn block_slot(row:bytes, slot:word) -> cid start width:word
+  let c body cap:word
+  c, body, cap = slot_layout(slot)?
+  at = body -% 2
+  n = row.u16be[at]
+  guard n <= cap
+  cid = c
+  start = body
+  width = n
 
 # The host supplies a zeroed row. Optional fields use empty views.
-proc store_block in row:mutbytes slot:word key:bytes body:bytes ok = err =
-surface frame {
-  let cid:word, start:word, cap:word, size:word, keys:word, at:word;
-  invoke slot_layout(slot, cid, start, cap) ?;
-  keys = key.len;
-  size = body.len;
-  if size == 0 {
-    guard keys == 0;
-    return ok;
-  }
-  guard keys == 36;
-  guard size <= cap;
-  invoke byte_copy_into(key, row[cid,36]) ?;
-  at = start -% 2;
-  row.u16be[at] = size;
-  invoke byte_copy_into(body, row[start,size]) ?;
-  return ok;
-}
-end
+fn store_block(edit row:mutbytes, slot:word, key body:bytes)
+  let cid start cap:word
+  cid, start, cap = slot_layout(slot)?
+  keys = key.len
+  size = body.len
+  if size == 0
+    guard keys == 0
+    return
+  guard keys == 36
+  guard size <= cap
+  invoke byte_copy_into(key, row[cid,36]) ?
+  at = start -% 2
+  row.u16be[at] = size
+  invoke byte_copy_into(body, row[start,size]) ?
 
-proc store_header in row:mutbytes command:bytes docid:bytes previous:bytes ok = err =
-surface frame {
-  let n:word;
-  n = command.len;
-  guard n <= 255;
-  row.u8[2] = n;
-  invoke byte_copy_into(command, row[3,255]) ?;
-  invoke byte_copy_into(docid, row[258,40]) ?;
-  invoke byte_copy_into(previous, row[298,36]) ?;
-  return ok;
-}
-end
+fn store_header(edit row:mutbytes, command docid previous:bytes)
+  n = command.len
+  guard n <= 255
+  row.u8[2] = n
+  invoke byte_copy_into(command, row[3,255]) ?
+  invoke byte_copy_into(docid, row[258,40]) ?
+  invoke byte_copy_into(previous, row[298,36]) ?
 
-proc store_pn_header in row:mutbytes kind:word docid:bytes version:bytes name:bytes ok = err =
-surface frame {
-  let n:word;
-  if kind == 1 {
-    n = version.len;
-    guard n == 59;
-    n = name.len;
-    guard n <= 31;
-    row.u8[5] = n;
-    invoke byte_copy_into(version, row[6,59]) ?;
-    invoke byte_copy_into(name, row[65,31]) ?;
-    goto common;
-  }
-  guard kind == 2;
-  n = docid.len;
-  guard n == 40;
-common:
-  row.u8[2] = 246;
-  row.u8[3] = 2;
-  row.u8[4] = kind;
-  invoke byte_copy_into(docid, row[258,40]) ?;
-  return ok;
-}
-end
+fn store_pn_header(edit row:mutbytes, kind:word, docid version name:bytes)
+  if kind == 1
+    n = version.len
+    guard n == 59
+    n = name.len
+    guard n <= 31
+    row.u8[5] = n
+    invoke byte_copy_into(version, row[6,59]) ?
+    invoke byte_copy_into(name, row[65,31]) ?
+    goto common
+  guard kind == 2
+  n = docid.len
+  guard n == 40
+  common:
+  row.u8[2] = 246
+  row.u8[3] = 2
+  row.u8[4] = kind
+  invoke byte_copy_into(docid, row[258,40]) ?
 
-private proc store_size in past:bytes count:word ok = err =
-surface frame {
-  let n:word, expected:word;
-  guard count <= 4096;
-  n = past.len;
-  expected = count *% 1476;
-  guard n == expected;
-  return ok;
-}
-end
+private fn store_size(past:bytes, count:word)
+  guard count <= 4096
+  n = past.len
+  expected = count *% 1476
+  guard n == expected
 
-proc store_zero in span:bytes ok = err =
-surface frame {
-  let size:word, at:word, v:word;
-  size = span.len;
-  at = 0;
-  while at != size {
-    v = span[at];
-    guard v == 0;
-    at = at +% 1;
-  }
-  return ok;
-}
-end
+fn store_zero(span:bytes)
+  size = span.len
+  at = 0
+  while at != size
+    v = span[at]
+    guard v == 0
+    at +%= 1
 
-proc record_envelope in row:mutbytes position:word replay:word ok = err =
-surface frame {
-  let n:word, stored:word, crc:word;
-  n = row.len;
-  guard n == 1476;
-  if replay == 0 {
-    row.u16be[0] = position;
-    goto check;
-  }
-  stored = row.u16be[0];
-  guard stored == position;
-check:
-  crc = 0xffffffff;
-  invoke crc32_ieee_update(row[0,1472], crc) ?;
-  crc = crc ^ 0xffffffff;
-  if replay == 0 {
-    row.u32be[1472] = crc;
-    return ok;
-  }
-  stored = row.u32be[1472];
-  guard crc == stored;
-  return ok;
-}
-end
+fn record_envelope(edit row:mutbytes, position replay:word)
+  n = row.len
+  guard n == 1476
+  if replay == 0
+    row.u16be[0] = position
+    goto check
+  stored = row.u16be[0]
+  guard stored == position
+  check:
+  crc = 0xffffffff
+  invoke crc32_ieee_update(row[0,1472], crc) ?
+  crc ^= 0xffffffff
+  if replay == 0
+    row.u32be[1472] = crc
+    return
+  stored = row.u32be[1472]
+  guard crc == stored
 
 # Locate any historic body. Zero width means absent; body starts are absolute.
-proc store_body in past:bytes count:word key:bytes at?:word width?:word ok = at width err =
-surface frame {
-  let n:word, base:word, i:word, slot:word, c:word, start:word, size:word, same:word;
-  invoke store_size(past, count) ?;
-  n = key.len;
-  guard n == 36;
-  i = 0;
-  while i != count {
-    base = i *% 1476;
-    slot = 0;
-  one:
-    invoke block_slot(past[base,1476], slot, c, start, size) ?;
-    guard size == 0 -> advance, compare;
-  compare:
-    c = c +% base;
-    invoke byte_equal(past[c,36], key, same) ?;
-    if same != 1 {
-      drop(same);
-      goto advance;
-    }
-    at = base +% start;
-    width = size;
-    return ok;
-  advance:
-    drop(c);
-    drop(start);
-    drop(size);
-    slot = slot +% 1;
-    guard slot < 3 -> one, another;
-  another:
-    i = i +% 1;
-  }
-  at = 0;
-  width = 0;
-  return ok;
-}
-end
+fn store_body(past:bytes, count:word, key:bytes) -> at width:word
+  let c start size same:word
+  store_size(past, count)?
+  n = key.len
+  guard n == 36
+  i = 0
+  while i != count
+    base = i *% 1476
+    slot = 0
+    one:
+    invoke block_slot(past[base,1476], slot, c, start, size) ?
+    guard size != 0 else advance
+    c +%= base
+    invoke byte_equal(past[c,36], key, same) ?
+    if same != 1
+      drop(same)
+      goto advance
+    at = base +% start
+    width = size
+    return
+    advance:
+    drop c, start, size
+    slot +%= 1
+    guard slot >= 3 else one
+    i +%= 1
+  at = 0
+  width = 0
 
 # Return the latest written body of a document's slot, its own local clock,
 # and its journal ordinal. Looking up slot 2 selects the document head.
-proc store_latest in past:bytes count:word doc:bytes slot:word base_out?:word at?:word width?:word height?:word ok = base_out at width height err =
-surface frame {
-  let n:word, i:word, base:word, pos:word, family:word, same:word, cid:word, start:word, size:word, last:word, body:word, length:word, clock:word;
-  invoke store_size(past, count) ?;
-  n = doc.len;
-  guard n == 40;
-  guard slot <= 2;
-  i = 0;
-  last = 0;
-  body = 0;
-  length = 0;
-  clock = 0;
-  while i != count {
-    base = i *% 1476;
-    pos = base +% 3;
-    family = past[pos];
-    if family == 1 {
-      pos = base +% 258;
-      invoke byte_equal(past[pos,40], doc, same) ?;
-      if same != 0 {
-        invoke block_slot(past[base,1476], slot, cid, start, size) ?;
-        if size != 0 {
-          last = base;
-          body = base +% start;
-          length = size;
-          clock = clock +% 1;
-        }
-        drop(cid);
-        drop(start);
-        drop(size);
-      }
-      drop(same);
-    }
-    i = i +% 1;
-  }
-  base_out = last;
-  at = body;
-  width = length;
-  height = clock;
-  return ok;
-}
-end
+fn store_latest(past:bytes, count:word, doc:bytes, slot:word) -> base_out at width height:word
+  let same cid start size:word
+  store_size(past, count)?
+  n = doc.len
+  guard n == 40
+  guard slot <= 2
+  i = 0
+  last = 0
+  body = 0
+  length = 0
+  clock = 0
+  while i != count
+    base = i *% 1476
+    pos = base +% 3
+    family = past[pos]
+    if family == 1
+      pos = base +% 258
+      invoke byte_equal(past[pos,40], doc, same) ?
+      if same != 0
+        invoke block_slot(past[base,1476], slot, cid, start, size) ?
+        if size != 0
+          last = base
+          body = base +% start
+          length = size
+          clock +%= 1
+        drop cid, start, size
+      drop(same)
+    i +%= 1
+  base_out = last
+  at = body
+  width = length
+  height = clock
 
 # Retry identity is the complete normalized accepted batch, independently of
 # the current document head. Position and CRC are assigned by the journal.
-proc store_retry in past:bytes count:word row:bytes position?:word ok = position err =
-surface frame {
-  let i:word, base:word, offset:word, same:word;
-  invoke store_size(past, count) ?;
-  i = 0;
-next:
-  guard i == count -> done, scan;
-scan:
-  base = i *% 1476;
-  offset = base +% 2;
-  invoke byte_equal(past[offset,1470], row[2,1470], same) ?;
-  guard same == 1 -> done, advance;
-advance:
-  drop(same);
-  i = i +% 1;
-  goto next;
-done:
-  position = i;
-  return ok;
-}
-end
+fn store_retry(past:bytes, count:word, row:bytes) -> position:word
+  let same:word
+  store_size(past, count)?
+  i = 0
+  next:
+  guard i != count else done
+  offset = (i *% 1476) +% 2
+  invoke byte_equal(past[offset,1470], row[2,1470], same) ?
+  guard same != 1 else done
+  drop(same)
+  i +%= 1
+  goto next
+  done:
+  position = i
 
 # Global journal ordinals include both record families. A zero-length document
 # selects by type alone (used for the single LWW binding).
-proc store_find_record in past:bytes count:word family:word kind:word doc:bytes first?:word last?:word ok = first last err =
-surface frame {
-  let i:word, base:word, pos:word, v:word, op:word, n:word, same:word, a:word, b:word;
-  invoke store_size(past, count) ?;
-  n = doc.len;
-  a = count;
-  b = count;
-  i = 0;
-  while i != count {
-    base = i *% 1476;
-    pos = base +% 3;
-    v = past[pos];
-    guard v == family -> matches_family, advance;
-  matches_family:
-    guard kind == 0 -> check_doc, exact;
-  exact:
-    pos = base +% 4;
-    op = past[pos];
-    guard op == kind -> check_doc, advance;
-  check_doc:
-    if n != 0 {
-      pos = base +% 258;
-      invoke byte_equal(past[pos,40], doc, same) ?;
-      if same != 1 {
-        drop(same);
-        goto advance;
-      }
-      drop(same);
-    }
-    if a == count {
-      a = i;
-    }
-    b = i;
-  advance:
-    i = i +% 1;
-  }
-  first = a;
-  last = b;
-  return ok;
-}
-end
+fn store_find_record(past:bytes, count family kind:word, doc:bytes) -> first last:word
+  let same:word
+  store_size(past, count)?
+  n = doc.len
+  a = count
+  b = count
+  i = 0
+  while i != count
+    base = i *% 1476
+    pos = base +% 3
+    v = past[pos]
+    guard v == family else advance
+    guard kind != 0 else check_doc
+    pos = base +% 4
+    op = past[pos]
+    guard op == kind else advance
+    check_doc:
+    if n != 0
+      pos = base +% 258
+      invoke byte_equal(past[pos,40], doc, same) ?
+      if same != 1
+        drop(same)
+        goto advance
+      drop(same)
+    if a == count
+      a = i
+    b = i
+    advance:
+    i +%= 1
+  first = a
+  last = b
 
 # Offsets borrow storage in an admitted record. Zero marks an absent identity.
-proc store_record_header in row:bytes command?:word width?:word doc?:word previous?:word ok = command width doc previous err =
-surface frame {
-  let family:word, opcode:word, n:word;
-  family = row.u8[3];
-  guard family == 1;
-  opcode = row.u8[4];
-  n = row.u8[2];
-  command = 3;
-  width = n;
-  select.eq(doc, opcode, 17, 0, 258);
-  if opcode != 17 {
-    select.eq(previous, opcode, 18, 0, 298);
-    return ok;
-  }
-  previous = 0;
-  return ok;
-}
-end
+fn store_record_header(row:bytes) -> command width doc previous:word
+  family = row.u8[3]
+  guard family == 1
+  opcode = row.u8[4]
+  n = row.u8[2]
+  command = 3
+  width = n
+  select.eq(doc, opcode, 17, 0, 258)
+  if opcode != 17
+    select.eq(previous, opcode, 18, 0, 298)
+    return
+  previous = 0
 
-proc store_counter_fields in row:bytes kind?:word doc?:word version?:word name?:word width?:word ok = kind doc version name width err =
-surface frame {
-  let family:word, k:word, n:word;
-  family = row.u8[3];
-  guard family == 2;
-  k = row.u8[4];
-  n = row.u8[5];
-  kind = k;
-  doc = 258;
-  version = 6;
-  name = 65;
-  width = n;
-  return ok;
-}
-end
+fn store_counter_fields(row:bytes) -> kind doc version name width:word
+  family = row.u8[3]
+  guard family == 2
+  k = row.u8[4]
+  n = row.u8[5]
+  kind = k
+  doc = 258
+  version = 6
+  name = 65
+  width = n

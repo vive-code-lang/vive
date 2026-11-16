@@ -5,144 +5,109 @@ private table json_control_escape u8
   8 0 0 0 12 0 0 0 0 0 0 0 10 0 0 0 13 0 9
 end
 
-private proc json_hex4 in src:bytes at:word unit?:word ok = unit err =
-surface frame {
-  let end:word, pos:word, ch:word, digit:word, value:word;
-  end = at +% 4;
-  pos = at;
-  value = 0;
-next:
-  ch = src[pos];
-  digit = ch -% 48;
-  if !(digit < 10) {
-    ch = ch | 32;
-    digit = ch -% 97;
-    guard digit < 6;
-    digit = digit +% 10;
-  }
-  shl(value, value, 4);
-  value = value | digit;
-  pos = pos +% 1;
-  guard pos < end -> next, done;
-done:
-  unit = value;
-  return ok;
-}
-end
+private fn json_hex4(src:bytes, at:word) -> unit:word
+  end = at +% 4
+  pos = at
+  value = 0
+  next:
+  ch = src[pos]
+  digit = ch -% 48
+  if digit >= 10
+    ch |= 32
+    digit = ch -% 97
+    guard digit < 6
+    digit +%= 10
+  value <<%= 4
+  value |= digit
+  pos +%= 1
+  guard pos >= end else next
+  unit = value
 
 # Decode one UTF-16 escape, including a required low surrogate after a high one.
-private proc json_unicode in src:bytes at:word next?:word scalar?:word ok = next scalar err =
-surface frame {
-  let first:word, second:word, pos:word, marker:word, high:word, low:word;
-  invoke json_hex4(src, at, first) ?;
-  pos = at +% 4;
-  high = first -% 0xd800;
-  if !(high < 0x400) {
-    low = first -% 0xdc00;
-    guard 0x400 <= low;
-    scalar = first;
-    goto done;
-  }
-  marker = src.u16be[pos];
-  guard marker == 0x5c75;
-  pos = pos +% 2;
-  invoke json_hex4(src, pos, second) ?;
-  low = second -% 0xdc00;
-  guard low < 0x400;
-  shl(high, high, 10);
-  high = high +% low;
-  scalar = high +% 0x10000;
-  pos = pos +% 4;
-done:
-  next = pos;
-  return ok;
-}
-end
+private fn json_unicode(src:bytes, at:word) -> next scalar:word
+  let first second:word
+  first = json_hex4(src, at)?
+  pos = at +% 4
+  high = first -% 0xd800
+  if high >= 0x400
+    low = first -% 0xdc00
+    guard 0x400 <= low
+    scalar = first
+    goto done
+  marker = src.u16be[pos]
+  guard marker == 0x5c75
+  pos +%= 2
+  second = json_hex4(src, pos)?
+  low = second -% 0xdc00
+  guard low < 0x400
+  high <<%= 10
+  high +%= low
+  scalar = high +% 0x10000
+  pos +%= 4
+  done:
+  next = pos
 
-private proc json_utf8_write in dst:mutbytes at:word point:word next?:word ok = next err =
-surface frame {
-  let prefix:word, width:word, end:word, pos:word, tail:word, bits:word;
-  if point < 128 {
-    dst[at] = point;
-    next = at +% 1;
-    return ok;
-  }
-  if point < 0x800 {
-    prefix = 0xc0;
-    width = 2;
-    goto tails;
-  }
-  if point < 0x10000 {
-    prefix = 0xe0;
-    width = 3;
-    goto tails;
-  }
-  prefix = 0xf0;
-  width = 4;
-tails:
-  end = at +% width;
-  pos = end;
-  bits = point;
-tail:
-  pos = pos -% 1;
-  if pos != at {
-    tail = bits & 63;
-    tail = tail | 128;
-    dst[pos] = tail;
-    bits = bits >> 6;
-    goto tail;
-  }
-  bits = bits | prefix;
-  dst[at] = bits;
-  next = end;
-  return ok;
-}
-end
+private fn json_utf8_write(dst:mutbytes, at point:word) -> next:word
+  if point < 128
+    dst[at] = point
+    return at +% 1
+  if point < 0x800
+    prefix = 0xc0
+    width = 2
+    goto tails
+  if point < 0x10000
+    prefix = 0xe0
+    width = 3
+    goto tails
+  prefix = 0xf0
+  width = 4
+  tails:
+  end = at +% width
+  pos = end
+  bits = point
+  tail:
+  pos -%= 1
+  if pos != at
+    tail = bits & 63 | 128
+    dst[pos] = tail
+    bits >>= 6
+    goto tail
+  bits |= prefix
+  dst[at] = bits
+  next = end
 
 # The enclosing document has already checked the raw input's UTF-8.
-proc json_string in src:bytes start:word dst:mutbytes next?:word width?:word ok = next width err =
-surface frame {
-  let at:word, out:word, ch:word, index:word, end:word, point:word, after:word;
-  ch = src[start];
-  guard ch == 34;
-  at = start +% 1;
-  out = 0;
-read:
-  ch = src[at];
-  at = at +% 1;
-  if ch != 34 {
-    guard 32 <= ch;
-    guard ch == 92 -> escape, write;
-  escape:
-    ch = src[at];
-    at = at +% 1;
-    guard ch == 34 -> write, slash;
-  slash:
-    guard ch == 47 -> write, backslash;
-  backslash:
-    guard ch == 92 -> write, unicode;
-  unicode:
-    if ch != 117 {
-      index = ch -% 98;
-      invoke json_control_escape(index) ?;
-      guard 0 < index;
-      ch = index;
-    write:
-      dst[out] = ch;
-      out = out +% 1;
-      goto read;
-    }
-    invoke json_unicode(src, at, end, point) ?;
-    invoke json_utf8_write(dst, out, point, after) ?;
-    at = end;
-    out = after;
-    drop(end);
-    drop(point);
-    drop(after);
-    goto read;
-  }
-  next = at;
-  width = out;
-  return ok;
-}
-end
+fn json_string(src:bytes, start:word, edit dst:mutbytes) -> next width:word
+  let end point after:word
+  ch = src[start]
+  guard ch == 34
+  at = start +% 1
+  out = 0
+  read:
+  ch = src[at]
+  at +%= 1
+  if ch != 34
+    guard 32 <= ch
+    guard ch == 92 else write
+    ch = src[at]
+    at +%= 1
+    guard ch != 34 else write
+    guard ch != 47 else write
+    guard ch != 92 else write
+    if ch != 117
+      index = ch -% 98
+      invoke json_control_escape(index) ?
+      guard 0 < index
+      ch = index
+      write:
+      dst[out] = ch
+      out +%= 1
+      goto read
+    end, point = json_unicode(src, at)?
+    after = json_utf8_write(dst, out, point)?
+    at = end
+    out = after
+    drop end, point, after
+    goto read
+  next = at
+  width = out

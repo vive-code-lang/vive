@@ -1,53 +1,43 @@
 # Kinds are Int64 (0), Float32 (1), Float64 (2). Success returns the original
 # bits. Failure returns 0 for a kind mismatch, 1 for a decrement, or the width.
-proc checked_value in val expected:word val actual:word val allow_decrement:bool data:bytes result?:word ok = result err = result
-surface frame {
-  let width:word, sign:word, infinity:word, length:word, i:word, octet:word, allow:word;
-  result = 0;
-  if expected == actual {
-    if expected == 1 {
-      width = 4;
+fn checked_value(val expected actual:word, val allow_decrement:bool, data:bytes) -> result:word ! result
+  let allow:word
+  result = 0
+  if expected == actual
+    if expected == 1
+      width = 4
       # A set sign and an all-ones exponent encode negative infinity.
-      shl(sign, 1, 31);
-      shl(infinity, 511, 23);
-      goto size;
-    }
-    width = 8;
-    shl(sign, 1, 63);
-    shl(infinity, 4095, 52);
-  size:
-    length = data.len;
-    i = 0;
-    octet = 0;
-    guard length == width -> next, bad_width;
-  next:
-    bytes.load(octet, data, i) else bad_width;
-    shl(result, result, 8);
-    result = result +% octet;
-    i = i +% 1;
-    guard i < width -> next, policy;
-  policy:
-    bool-word(allow, allow_decrement);
-    guard allow == 1 -> accept, positive_only;
-  positive_only:
-    guard result < sign -> accept, signed;
-  signed:
-    guard expected == 0 -> decrement, floating;
-  floating:
+      sign = 1 <<% 31
+      infinity = 511 <<% 23
+      goto size
+    width = 8
+    sign = 1 <<% 63
+    infinity = 4095 <<% 52
+    size:
+    length = data.len
+    i = 0
+    octet = 0
+    guard length == width else bad_width
+    next:
+    bytes.load(octet, data, i) else bad_width
+    result <<%= 8
+    result +%= octet
+    i +%= 1
+    guard i >= width else next
+    bool-word(allow, allow_decrement)
+    guard allow != 1 else accept
+    guard result >= sign else accept
+    guard expected != 0 else decrement
     # Negative zero equals zero. Negative NaNs sort above negative infinity
     # in this unsigned bit ordering, and compare false to zero in IEEE-754.
-    guard result == sign -> accept, nonzero;
-  nonzero:
-    guard result <= infinity -> decrement, accept;
-  accept:
-    return ok;
-  }
-  return err;
-decrement:
-  result = 1;
-  return err;
-bad_width:
-  result = width;
-  return err;
-}
-end
+    guard result != sign else accept
+    guard result > infinity else decrement
+    accept:
+    return
+  fail
+  decrement:
+  result = 1
+  fail
+  bad_width:
+  result = width
+  fail

@@ -12,193 +12,149 @@ private table hex_digit u8
 end
 
 # Go's JSON encoder uses lowercase hex for controls, HTML and line separators.
-private proc escaped_code in value:word out:mutbytes at:word next?:word ok = next err =
-surface frame {
-  let pos:word, digits:word, digit:word, n:word;
-  out.u16be[at] = 0x5c75;
-  pos = at +% 6;
-  n = value;
-  digits = 4;
-again:
-  digit = n & 15;
-  invoke hex_digit(digit) ?;
-  pos = pos -% 1;
-  out[pos] = digit;
-  n = n >> 4;
-  digits = digits -% 1;
-  guard 0 < digits -> again, done;
-done:
-  next = at +% 6;
-  return ok;
-}
-end
+private fn escaped_code(value:word, out:mutbytes, at:word) -> next:word
+  out.u16be[at] = 0x5c75
+  pos = at +% 6
+  n = value
+  digits = 4
+  again:
+  digit = n & 15
+  invoke hex_digit(digit) ?
+  pos -%= 1
+  out[pos] = digit
+  n >>= 4
+  digits -%= 1
+  guard 0 >= digits else again
+  next = at +% 6
 
 # Append a previously validated UTF-8 slice inside an open JSON string.
-proc json_string_content in text:bytes out:mutbytes at:word next?:word ok = next err =
-surface frame {
-  let n:word, i:word, pos:word, ch:word, short:word, after:word, two:word, scalar:word;
-  n = text.len;
-  pos = at;
-  i = 0;
-again:
-  guard i < n else finish;
-  ch = text[i];
-  i = i +% 1;
-  if ch < 32 {
-    short = ch;
-    invoke control_escape(short) ?;
-    guard short == 0 -> hex, pair;
-  }
-  guard ch == 34 -> slash, backslash;
-backslash:
-  guard ch == 92 -> slash, html;
-slash:
-  short = ch;
-pair:
-  short = short | 0x5c00;
-  out.u16be[pos] = short;
-  pos = pos +% 2;
-  goto again;
-html:
-  guard ch == 38 -> hex, less;
-less:
-  guard ch == 60 -> hex, greater;
-greater:
-  guard ch == 62 -> hex, separator;
-hex:
-  invoke escaped_code(ch, out, pos, after) ?;
-  pos = after;
-  drop(after);
-  goto again;
-separator:
-  guard ch == 0xe2 -> unicode, copy;
-unicode:
+signature string_signature(text:bytes, edit out:mutbytes, at:word) -> next:word
+fn json_string_content: string_signature
+  let after:word
+  n = text.len
+  pos = at
+  i = 0
+  again:
+  guard i < n else finish
+  ch = text[i]
+  i +%= 1
+  if ch < 32
+    short = ch
+    invoke control_escape(short) ?
+    guard short == 0 -> hex, pair
+  guard ch != 34 else slash
+  guard ch == 92 else html
+  slash:
+  short = ch
+  pair:
+  short |= 0x5c00
+  out.u16be[pos] = short
+  pos +%= 2
+  goto again
+  html:
+  guard ch != 38 else hex
+  guard ch != 60 else hex
+  guard ch == 62 else separator
+  hex:
+  after = escaped_code(ch, out, pos)?
+  pos = after
+  drop(after)
+  goto again
+  separator:
+  guard ch == 0xe2 else copy
   # UTF-8 was validated, so an E2 lead byte has two following bytes.
-  two = text.u16be[i];
-  guard two == 0x80a8 -> line, paragraph;
-paragraph:
-  guard two == 0x80a9 -> line, copy;
-line:
-  scalar = two & 1;
-  scalar = scalar +% 0x2028;
-  invoke escaped_code(scalar, out, pos, after) ?;
-  pos = after;
-  drop(after);
-  i = i +% 2;
-  goto again;
-copy:
-  out[pos] = ch;
-  pos = pos +% 1;
-  goto again;
-finish:
-  next = pos;
-  return ok;
-}
-end
+  two = text.u16be[i]
+  guard two != 0x80a8 else line
+  guard two == 0x80a9 else copy
+  line:
+  scalar = (two & 1) +% 0x2028
+  after = escaped_code(scalar, out, pos)?
+  pos = after
+  drop(after)
+  i +%= 2
+  goto again
+  copy:
+  out[pos] = ch
+  pos +%= 1
+  goto again
+  finish:
+  next = pos
 
-proc json_string in text:bytes out:mutbytes at:word next?:word ok = next err =
-surface frame {
-  let start:word, endpos:word;
-  invoke valid_utf8(text) ?;
-  out[at] = 34;
-  start = at +% 1;
-  invoke json_string_content(text, out, start, endpos) ?;
-  out[endpos] = 34;
-  next = endpos +% 1;
-  return ok;
-}
-end
+fn json_string: string_signature
+  let endpos:word
+  valid_utf8(text)?
+  out[at] = 34
+  start = at +% 1
+  endpos = json_string_content(text, edit out, start)?
+  out[endpos] = 34
+  next = endpos +% 1
 
 # The CBOR argument of a negative integer is -(value + 1). Its magnitude
 # fits an unsigned word even for the signed minimum.
-proc json_integer in major:word argument:word out:mutbytes at:word next?:word ok = next err =
-surface frame {
-  let magnitude:word, start:word, pos:word, quotient:word, digit:word, left:word, right:word, a:word, b:word;
-  guard argument <= 0x7fffffffffffffff;
-  if major != 0 {
-    guard major == 1;
-    out[at] = 45;
-    start = at +% 1;
-    magnitude = argument +% 1;
-    goto begin;
-  }
-  start = at;
-  magnitude = argument;
-begin:
-  pos = start;
-digit_loop:
-  divmod(quotient, digit, magnitude, 10) ?;
-  digit = digit +% 48;
-  out[pos] = digit;
-  pos = pos +% 1;
-  magnitude = quotient;
-  guard 0 < magnitude -> digit_loop, reverse;
-reverse:
-  left = start;
-  right = pos -% 1;
-swap:
-  guard left < right else done;
-  a = out[left];
-  b = out[right];
-  out[left] = b;
-  out[right] = a;
-  left = left +% 1;
-  right = right -% 1;
-  goto swap;
-done:
-  next = pos;
-  return ok;
-}
-end
+fn json_integer(major argument:word, out:mutbytes, at:word) -> next:word
+  guard argument <= 0x7fffffffffffffff
+  if major != 0
+    guard major == 1
+    out[at] = 45
+    start = at +% 1
+    magnitude = argument +% 1
+    goto begin
+  start = at
+  magnitude = argument
+  begin:
+  pos = start
+  digit_loop:
+  divmod(quotient, digit, magnitude, 10) ?
+  digit +%= 48
+  out[pos] = digit
+  pos +%= 1
+  magnitude = quotient
+  guard 0 >= magnitude else digit_loop
+  left = start
+  right = pos -% 1
+  swap:
+  guard left < right else done
+  a = out[left]
+  b = out[right]
+  out[left] = b
+  out[right] = a
+  left +%= 1
+  right -%= 1
+  goto swap
+  done:
+  next = pos
 
-proc json_scalar_present in data:bytes present?:word ok = present err =
-surface {
-  if Word(data.len) == 0 || (Word(data.len) == 1 && Word(data[0]) == 0xf6) { return 0; }
-  return 1;
-}
-end
+fn json_scalar_present(data:bytes) -> present:word
+  if Word(data.len) == 0 || (Word(data.len) == 1 && Word(data[0]) == 0xf6) return 0
+  return 1
 
-proc json_boolean in flag:word out:mutbytes at:word next?:word ok = next err =
-surface frame {
-  let endpos:word;
-  if flag == 1 {
-    out.u32be[at] = 0x74727565;
-    next = at +% 4;
-    return ok;
-  }
-  guard flag == 0;
-  out.u32be[at] = 0x66616c73;
-  endpos = at +% 4;
-  out[endpos] = 101;
-  next = endpos +% 1;
-  return ok;
-}
-end
+fn json_boolean(flag:word, out:mutbytes, at:word) -> next:word
+  if flag == 1
+    out.u32be[at] = 0x74727565
+    return at +% 4
+  guard flag == 0
+  out.u32be[at] = 0x66616c73
+  endpos = at +% 4
+  out[endpos] = 101
+  next = endpos +% 1
 
-proc json_scalar_value in declared:word data:bytes out:mutbytes at:word next?:word ok = next err =
-surface frame {
-  let width:word, major:word, argument:word, payload:word, endpos:word;
-  width = data.len;
-  invoke read_head(data, 0, major, argument, payload) ?;
-  if declared != 3 {
-    guard payload == width;
-    guard declared == 2 -> boolean, integer;
-  boolean:
-    guard major == 7;
-    guard 20 <= argument;
-    argument = argument -% 20;
-    invoke json_boolean(argument, out, at, next) ?;
-    return ok;
-  }
-  guard major == 3;
-  guard argument <= 64;
-  endpos = payload +% argument;
-  guard endpos == width;
-  invoke json_string(data[payload,argument], out, at, next) ?;
-  return ok;
-integer:
-  guard declared == 1;
-  invoke json_integer(major, argument, out, at, next) ?;
-  return ok;
-}
-end
+fn json_scalar_value(declared:word, data:bytes, edit out:mutbytes, at:word) -> next:word
+  let major argument payload:word
+  width = data.len
+  major, argument, payload = read_head(data, 0)?
+  if declared != 3
+    guard payload == width
+    guard declared == 2 else integer
+    guard major == 7
+    guard 20 <= argument
+    argument -%= 20
+    return json_boolean(argument, out, at)?
+  guard major == 3
+  guard argument <= 64
+  endpos = payload +% argument
+  guard endpos == width
+  invoke json_string(data[payload,argument], out, at, next) ?
+  return
+  integer:
+  guard declared == 1
+  next = json_integer(major, argument, out, at)?

@@ -3,24 +3,15 @@ import ../block_sha256/digest.vive
 import ../../../core/std/byte_order.vive
 
 # Hash-on-read accepts a complete SHA2-256 digest. Other algorithms are reported to the caller.
-proc block_verify in code:word data:bytes claimed:bytes work:mutbytes verdict?:word ok = verdict err =
-surface frame {
-  let size:word, order:word;
-  if code == 0x12 {
-    invoke block_sha256(data, work[0,104], work[104,32]) ?;
-    size = claimed.len;
-    guard size == 32 -> compare, mismatch;
-  compare:
-    invoke byte_compare(claimed, work[104,size], order) ?;
-    guard order == 1 -> matched, mismatch;
-  matched:
-    verdict = 1;
-    return ok;
-  mismatch:
-    verdict = 0;
-    return ok;
-  }
-  verdict = 2;
-  return ok;
-}
-end
+fn block_verify(code:word, data claimed:bytes, edit work:mutbytes) -> verdict:word
+  let order:word
+  if code == 0x12
+    invoke block_sha256(data, work[0,104], work[104,32]) ?
+    size = claimed.len
+    guard size == 32 else mismatch
+    invoke byte_compare(claimed, work[104,size], order) ?
+    guard order == 1 else mismatch
+    return 1
+    mismatch:
+    return 0
+  verdict = 2

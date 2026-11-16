@@ -1,38 +1,9 @@
 # Decide what a backward next() needs from the host. Fill an indexed page
 # in a temporary buffer (0) or scan into the persistent window (1). After
 # filling, emit the front document (2) or mark the node drained (3).
-proc backward_next in populated:word state:word indexed:word count:word action ok action:word err action:word
-surface frame {
-  if populated == 0 {
-    if indexed != 0 {
-      action = 0;
-      goto success;
-    }
-    action = 1;
-    goto success;
-  }
-  guard state == 1 -> done, collecting;
-collecting:
-  if state == 0 {
-    guard count == 0 -> done, emit;
-  emit:
-    action = 2;
-    goto success;
-  done:
-    action = 3;
-    goto success;
-  }
-  action = 4;
-  clear(populated);
-  clear(state);
-  clear(indexed);
-  clear(count);
-  return err;
-success:
-  clear(populated);
-  clear(state);
-  clear(indexed);
-  clear(count);
-  return ok;
-}
-end
+fn backward_next(take populated state indexed count: word) -> action: word ! action
+  if populated == 0 return word(indexed == 0)
+  match state
+    0 => if count == 0 then 3 else 2
+    1 => 3
+    _ => fail 4

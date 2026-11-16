@@ -1,143 +1,120 @@
 import registry.vive
 import ../../../core/std/packed_bytes.vive
 
-private proc receipt_status in out:mutbytes reason:word size?:word ok = size err =
-surface frame {
-  out.u16be[0] = reason;
-  size = 2;
-  return ok;
-}
-end
+private fn receipt_status(out:mutbytes, reason:word) -> size:word
+  out.u16be[0] = reason
+  size = 2
 
-private proc receipt_ack in out:mutbytes key:word size?:word ok = size err =
-surface frame {
-  out.u16be[0] = 0;
-  out.u16be[2] = key;
-  size = 4;
-  return ok;
-}
-end
+private fn receipt_ack(out:mutbytes, key:word) -> size:word
+  out.u16be[0] = 0
+  out.u16be[2] = key
+  size = 4
 
-private proc submit_receipt in registry:TypedRegistry receipts:slots<PackedBytes> key:word batch:bytes scratch:mutbytes out:mutbytes size?:word effective?:word ok = size effective err =
-surface frame {
-  let previous:ref<PackedBytes>, copy:PackedBytes, equal:word, n:word, version:word, op:word, cap:word, inner:word, reason:word, zero:word;
-  slots.has(receipts, key) -> used, fresh;
-used:
-  slots.borrow(previous, receipts, key) else broken;
-  invoke packed_eq_bytes(previous, batch, equal) -> compared, unreadable;
-compared:
-  drop(previous);
-  if equal == 1 {
-    invoke receipt_ack(out, key, size) ?;
-    effective = 0;
-    return ok;
-  }
-  reason = 18;
-  goto refuse;
-unreadable:
-  drop(previous);
-  return err;
-fresh:
-  n = batch.len;
-  guard 3 <= n else malformed;
-  version = batch[0];
-  guard version == 1 else bad_version;
-  op = batch[1];
-  guard op == 12 else unsupported;
-  zero = 0;
-  invoke packed_from(batch, zero, n, copy) else unavailable;
-  cap = key +% 1;
-  slots.reserve(receipts, cap) else no_capacity;
-  invoke apply_registry(registry, batch, scratch, out, size, inner) else failed;
-  drop(inner);
-  bytes.read(reason, out, 0, u16be) else invalid;
-  guard reason == 0 else rejected;
-  slots.put(receipts, key, copy) else impossible;
-  drop(size);
-  invoke receipt_ack(out, key, size) ?;
-  effective = 15;
-  return ok;
-rejected:
-  drop(copy);
-  effective = 0;
-  return ok;
-failed:
-  drop(copy);
-  return err;
-no_capacity:
-  drop(copy);
-unavailable:
-  reason = 3;
-  goto refuse;
-malformed:
-  reason = 1;
-  goto refuse;
-bad_version:
-  reason = 5;
-  goto refuse;
-unsupported:
-  reason = 6;
-refuse:
-  invoke receipt_status(out, reason, size) ?;
-  effective = 0;
-  return ok;
-broken:
-  fault();
-impossible:
-  fault();
-invalid:
-  fault();
-}
-end
+private fn submit_receipt(edit registry:TypedRegistry, edit receipts:slots<PackedBytes>, edit key:word, edit batch:bytes, edit scratch out:mutbytes) -> size effective:word
+  let previous:ref<PackedBytes>, copy:PackedBytes, equal inner:word
+  slots.has(receipts, key) -> used, fresh
+  used:
+  slots.borrow(previous, receipts, key) else broken
+  invoke packed_eq_bytes(previous, batch, equal) -> compared, unreadable
+  compared:
+  drop(previous)
+  if equal == 1
+    size = receipt_ack(out, key)?
+    effective = 0
+    return
+  reason = 18
+  goto refuse
+  unreadable:
+  drop(previous)
+  fail
+  fresh:
+  n = batch.len
+  guard 3 <= n else malformed
+  version = batch[0]
+  guard version == 1 else bad_version
+  op = batch[1]
+  guard op == 12 else unsupported
+  zero = 0
+  invoke packed_from(batch, zero, n, copy) else unavailable
+  cap = key +% 1
+  slots.reserve(receipts, cap) else no_capacity
+  invoke apply_registry(registry, batch, scratch, out, size, inner) else failed
+  drop(inner)
+  bytes.read(reason, out, 0, u16be) else invalid
+  guard reason == 0 else rejected
+  slots.put(receipts, key, copy) else impossible
+  drop(size)
+  size = receipt_ack(out, key)?
+  effective = 15
+  return
+  rejected:
+  drop(copy)
+  effective = 0
+  return
+  failed:
+  drop(copy)
+  fail
+  no_capacity:
+  drop(copy)
+  unavailable:
+  reason = 3
+  goto refuse
+  malformed:
+  reason = 1
+  goto refuse
+  bad_version:
+  reason = 5
+  goto refuse
+  unsupported:
+  reason = 6
+  refuse:
+  size = receipt_status(out, reason)?
+  effective = 0
+  return
+  broken:
+  fault()
+  impossible:
+  fault()
+  invalid:
+  fault()
 
 # The receipt table belongs to the journal's session, outside collection lifetimes.
-proc apply_client in registry:TypedRegistry receipts:slots<PackedBytes> body:bytes scratch:mutbytes out:mutbytes size?:word effective?:word ok = size effective err =
-surface frame {
-  let n:word, version:word, op:word, key:word, length:word, cap:word, seen:word, reason:word;
-  bytes.load(version, body, 0) else ordinary;
-  guard version == 1 else ordinary;
-  bytes.load(op, body, 1) else ordinary;
-  guard op == 15 -> named, check_status;
-check_status:
-  guard op == 16 -> named, ordinary;
-ordinary:
-  invoke apply_registry(registry, body, scratch, out, size, effective) ?;
-  return ok;
-named:
-  n = body.len;
-  guard 4 <= n else malformed;
-  key = body.u16be[2];
-  guard key < 4096 else outside;
-  if op == 16 {
-    guard n == 4 else malformed;
-    slots.has(receipts, key) -> present, absent;
-  present:
-    seen = 1;
-    goto answer;
-  absent:
-    seen = 0;
-  answer:
-    out.u16be[0] = 0;
-    out[2] = seen;
-    size = 3;
-    effective = 0;
-    return ok;
-  }
-  cap = out.len;
-  guard 4 <= cap else failed;
-  length = n -% 4;
-  invoke submit_receipt(registry, receipts, key, body[4,length], scratch, out, size, effective) ?;
-  return ok;
-malformed:
-  reason = 1;
-  goto refuse;
-outside:
-  reason = 17;
-refuse:
-  invoke receipt_status(out, reason, size) ?;
-  effective = 0;
-  return ok;
-failed:
-  return err;
-}
-end
+fn apply_client(edit registry:TypedRegistry, edit receipts:slots<PackedBytes>, edit body:bytes, edit scratch out:mutbytes) -> size effective:word
+  bytes.load(version, body, 0) else ordinary
+  guard version == 1 else ordinary
+  bytes.load(op, body, 1) else ordinary
+  guard op != 15 else named
+  guard op != 16 else named
+  ordinary:
+  size, effective = apply_registry(edit registry, edit body, edit scratch, edit out)?
+  return
+  named:
+  n = body.len
+  guard 4 <= n else malformed
+  key = body.u16be[2]
+  guard key < 4096 else outside
+  if op == 16
+    guard n == 4 else malformed
+    slots.has(receipts, key) -> present, absent
+    present:
+    seen = 1
+    goto answer
+    absent:
+    seen = 0
+    answer:
+    out.u16be[0] = 0
+    out[2] = seen
+    return 3, 0
+  cap = out.len
+  guard 4 <= cap
+  length = n -% 4
+  invoke submit_receipt(registry, receipts, key, body[4,length], scratch, out, size, effective) ?
+  return
+  malformed:
+  reason = 1
+  goto refuse
+  outside:
+  reason = 17
+  refuse:
+  size = receipt_status(out, reason)?
+  effective = 0

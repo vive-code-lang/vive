@@ -1,154 +1,120 @@
 private record Document fields:owner
 private record Table rows:slots<Document>
 
-proc table_create in table?:Table ok table err -
-surface frame {
-  let rows:slots<Document>;
-  slots.init(rows, 2) else refused;
-  pack(table, rows);
-  return ok;
-refused:
-  return err;
-}
-end
+fn table_create() -> table:Table
+  let rows:slots<Document>
+  slots.init(rows, 2) ?
+  pack(table, rows)
 
-private proc copy_document in input:owner doc?:Document ok = doc err =
-surface frame {
-  let fields:owner, size:word, i:word, value:word;
-  owner.len(size, input);
-  owner.new(fields, size) else refused;
-  i = 0;
-copy:
-  guard i < size else copied;
-  owner.load(value, input, i) else discard;
-  owner.store(fields, i, value) else discard;
-  i = i +% 1;
-  goto copy;
-copied:
-  pack(doc, fields);
-  return ok;
-discard:
-  drop(fields);
-refused:
-  return err;
-}
-end
+private fn copy_document(edit input:owner) -> doc:Document
+  let fields:owner, value:word
+  size = input.len
+  owner.new(fields, size) else refused
+  i = 0
+  copy:
+  guard i < size else copied
+  owner.load(value, input, i) else discard
+  owner.store(fields, i, value) else discard
+  i +%= 1
+  goto copy
+  copied:
+  pack(doc, fields)
+  return
+  discard:
+  drop(fields)
+  refused:
+  fail
 
-proc table_insert in table:Table handle:word input:owner ok = err =
-surface frame {
-  let rows:slots<Document>, doc:Document;
-  invoke copy_document(input, doc) else refused;
-  unpack(table, rows);
-  slots.put(rows, handle, doc) else discard;
-  pack(table, rows);
-  return ok;
-discard:
-  pack(table, rows);
-  drop(doc);
-refused:
-  return err;
-}
-end
+signature table_signature(edit table:Table, edit handle:word, edit input:owner)
+fn table_insert: table_signature
+  let rows:slots<Document>, doc:Document
+  invoke copy_document(input, doc) else refused
+  unpack(table, rows)
+  slots.put(rows, handle, doc) else discard
+  pack(table, rows)
+  return
+  discard:
+  pack(table, rows)
+  drop(doc)
+  refused:
+  fail
 
-proc table_update in table:Table handle:word input:owner ok = err =
-surface frame {
-  let rows:slots<Document>, old:Document, replacement:Document;
-  unpack(table, rows);
-  slots.has(rows, handle) -> occupied, refused;
-occupied:
-  invoke copy_document(input, replacement) else refused;
-  slots.take(rows, handle, old) else discard;
-  slots.put(rows, handle, replacement) else restore;
-  drop(old);
-  pack(table, rows);
-  return ok;
-restore:
-  slots.put(rows, handle, old) else discard_old;
-  goto discard;
-discard_old:
-  drop(old);
-discard:
-  drop(replacement);
-refused:
-  pack(table, rows);
-  return err;
-}
-end
+fn table_update: table_signature
+  let old replacement:Document
+  with edit table as rows
+    slots.has(rows, handle) -> occupied, refused
+    occupied:
+    invoke copy_document(input, replacement) else refused
+    slots.take(rows, handle, old) else discard
+    slots.put(rows, handle, replacement) else restore
+    drop(old)
+    return
+    restore:
+    slots.put(rows, handle, old) else discard_old
+    goto discard
+    discard_old:
+    drop(old)
+    discard:
+    drop(replacement)
+    refused:
+    fail
 
-proc table_delete in table:Table handle:word ok = err =
-surface frame {
-  let rows:slots<Document>, doc:Document;
-  unpack(table, rows);
-  slots.take(rows, handle, doc) else refused;
-  drop(doc);
-  pack(table, rows);
-  return ok;
-refused:
-  pack(table, rows);
-  return err;
-}
-end
+fn table_delete(edit table:Table, edit handle:word)
+  let doc:Document
+  with edit table as rows
+    slots.take(rows, handle, doc) ?
+    drop(doc)
 
-proc table_get in table:ref<Table> handle:word field:word value?:word ok = value err =
-surface frame {
-  let rows:ref<slots<Document>>, doc:ref<Document>, fields:ref<owner>;
-  ref.field(rows, table, rows);
-  slots.borrow(doc, rows, handle) else absent;
-  ref.field(fields, doc, fields);
-  ref.load(value, fields, field) else absent_field;
-  drop(fields);
-  drop(doc);
-  drop(rows);
-  return ok;
-absent_field:
-  drop(fields);
-  drop(doc);
-absent:
-  drop(rows);
-  return err;
-}
-end
+fn table_get(edit table:ref<Table>, handle field:word) -> value:word
+  let rows:ref<slots<Document>>, doc:ref<Document>, fields:ref<owner>
+  ref.field(rows, table, rows)
+  slots.borrow(doc, rows, handle) else absent
+  ref.field(fields, doc, fields)
+  ref.load(value, fields, field) else absent_field
+  drop fields, doc, rows
+  return
+  absent_field:
+  drop(fields)
+  drop(doc)
+  absent:
+  drop(rows)
+  fail
 
 # Start is inclusive. A live row may have no selected field.
-proc table_next in table:ref<Table> start:word field:word filtered:word filter_field:word expected:word handle?:word present?:word value?:word ok = handle present value err =
-surface frame {
-  let rows:ref<slots<Document>>, doc:ref<Document>, fields:ref<owner>, capacity:word, i:word, actual:word;
-  ref.field(rows, table, rows);
-  slots.capacity(capacity, rows);
-  i = start +% 0;
-scan:
-  guard i < capacity else exhausted;
-  slots.borrow(doc, rows, i) else advance;
-  ref.field(fields, doc, fields);
-  guard filtered == 0 else compare;
-project:
-  ref.load(value, fields, field) else no_value;
-  present = 1;
-  goto found;
-no_value:
-  present = 0;
-  value = 0;
-found:
-  handle = i +% 0;
-  drop(fields);
-  drop(doc);
-  drop(rows);
-  return ok;
-compare:
-  ref.load(actual, fields, filter_field) else skip;
-  guard actual == expected else mismatch;
-  drop(actual);
-  goto project;
-mismatch:
-  drop(actual);
-skip:
-  drop(fields);
-  drop(doc);
-advance:
-  i = i +% 1;
-  goto scan;
-exhausted:
-  drop(rows);
-  return err;
-}
-end
+fn table_next(edit table:ref<Table>, start field filtered filter_field expected:word) -> handle present value:word
+  let rows:ref<slots<Document>>, doc:ref<Document>, fields:ref<owner>, actual:word
+  ref.field(rows, table, rows)
+  slots.capacity(capacity, rows)
+  i = start +% 0
+  scan:
+  guard i < capacity else exhausted
+  slots.borrow(doc, rows, i) else advance
+  ref.field(fields, doc, fields)
+  guard filtered == 0 else compare
+  project:
+  ref.load(value, fields, field) else no_value
+  present = 1
+  goto found
+  no_value:
+  present = 0
+  value = 0
+  found:
+  handle = i +% 0
+  drop fields, doc, rows
+  return
+  compare:
+  ref.load(actual, fields, filter_field) else skip
+  guard actual == expected else mismatch
+  drop(actual)
+  goto project
+  mismatch:
+  drop(actual)
+  skip:
+  drop(fields)
+  drop(doc)
+  advance:
+  i +%= 1
+  goto scan
+  exhausted:
+  drop(rows)
+  fail

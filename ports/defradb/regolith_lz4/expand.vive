@@ -1,19 +1,14 @@
 # Regolith's safe LZ4 decoder has already validated the match and output extent.
 # Later reads can observe bytes written by earlier iterations.
-proc expand_match in output:mutbytes start:word stop:word dest:word next?:word ok = next err =
-surface frame {
-  let i:word, j:word, byte:word;
-  i = start;
-  j = dest;
-loop:
-  guard i < stop else done;
-  byte = output[i];
-  output[j] = byte;
-  i = i +% 1;
-  j = j +% 1;
-  goto loop;
-done:
-  next = j;
-  return ok;
-}
-end
+fn expand_match(output:mutbytes, start stop dest:word) -> next:word
+  i = start
+  j = dest
+  loop:
+  guard i < stop else done
+  byte = output[i]
+  output[j] = byte
+  i +%= 1
+  j +%= 1
+  goto loop
+  done:
+  next = j

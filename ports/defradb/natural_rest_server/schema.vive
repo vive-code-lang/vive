@@ -2,17 +2,13 @@
 import ../natural_schema/bind.vive
 
 # Return the validated binding and its collection name for HTTP routing.
-proc rest_schema in sdl:bytes bind:mutbytes records:mutbytes work:mutbytes bound?:word name_at?:word name_len?:word version_prefix?:word ok = bound name_at name_len version_prefix err =
-surface frame {
-  let written:word, record_bytes:word, keyword:word, width:word, next:word, collection:word, length:word;
-  invoke natural_schema_binding(sdl, bind, records, work, written, record_bytes) ?;
-  invoke sdl_name(sdl, 0, keyword, width) ?;
-  next = keyword +% width;
-  invoke sdl_name(sdl, next, collection, length) ?;
-  invoke natural_schema_version_prefix(bind, version_prefix) ?;
-  bound = written;
-  name_at = collection;
-  name_len = length;
-  return ok;
-}
-end
+fn rest_schema(sdl:bytes, edit bind records work:mutbytes) -> bound name_at name_len version_prefix:word
+  let written record_bytes keyword width collection length:word
+  written, record_bytes = natural_schema_binding(sdl, edit bind, edit records, edit work)?
+  invoke sdl_name(sdl, 0, keyword, width) ?
+  next = keyword +% width
+  invoke sdl_name(sdl, next, collection, length) ?
+  invoke natural_schema_version_prefix(bind, version_prefix) ?
+  bound = written
+  name_at = collection
+  name_len = length

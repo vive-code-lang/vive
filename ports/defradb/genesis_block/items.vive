@@ -3,71 +3,48 @@ import ../dag_cbor_head/head.vive
 import ../bootstrap_typed_fields/utf8.vive
 import ../../../core/std/byte_copy.vive
 
-proc cbor_head_at in output:mutbytes cursor:word major:word value:word next?:word ok = next err =
-surface frame {
-  let room:word, size:word;
-  room = output.len;
-  guard cursor <= room;
-  room = room -% cursor;
-  invoke cbor_head(major, value, output[cursor,room], size) ?;
-  next = cursor +% size;
-  return ok;
-}
-end
+fn cbor_head_at(edit output:mutbytes, cursor major value:word) -> next:word
+  let size:word
+  room = output.len
+  guard cursor <= room
+  room -%= cursor
+  invoke cbor_head(major, value, output[cursor,room], size) ?
+  next = cursor +% size
 
-proc cbor_raw_at in output:mutbytes cursor:word input:bytes next?:word ok = next err =
-surface frame {
-  let room:word, size:word;
-  room = output.len;
-  guard cursor <= room;
-  room = room -% cursor;
-  invoke byte_copy(input, output[cursor,room], size) ?;
-  next = cursor +% size;
-  return ok;
-}
-end
+signature cbor_signature(edit output:mutbytes, cursor:word, input:bytes) -> next:word
+fn cbor_raw_at: cbor_signature
+  let size:word
+  room = output.len
+  guard cursor <= room
+  room -%= cursor
+  invoke byte_copy(input, output[cursor,room], size) ?
+  next = cursor +% size
 
 # Subtract the header and payload separately so a requested extent cannot wrap.
-proc cbor_item_room in room:word value:word payload:word rest?:word ok = rest err =
-surface frame {
-  let head:word, left:word;
-  invoke cbor_head_size(value, head) ?;
-  guard head <= room;
-  left = room -% head;
-  guard payload <= left;
-  rest = left -% payload;
-  return ok;
-}
-end
+fn cbor_item_room(room value payload:word) -> rest:word
+  let head:word
+  invoke cbor_head_size(value, head) ?
+  guard head <= room
+  left = room -% head
+  guard payload <= left
+  rest = left -% payload
 
-private proc cbor_string_at in output:mutbytes cursor:word major:word input:bytes next?:word ok = next err =
-surface frame {
-  let room:word, size:word, remaining:word, start:word;
-  room = output.len;
-  guard cursor <= room;
-  room = room -% cursor;
-  size = input.len;
-  invoke cbor_item_room(room, size, size, remaining) ?;
-  invoke cbor_head_at(output, cursor, major, size, start) ?;
-  invoke cbor_raw_at(output, start, input, next) ?;
-  return ok;
-}
-end
+private fn cbor_string_at(edit output:mutbytes, cursor major:word, input:bytes) -> next:word
+  let remaining start:word
+  room = output.len
+  guard cursor <= room
+  room -%= cursor
+  size = input.len
+  remaining = cbor_item_room(room, size, size)?
+  start = cbor_head_at(edit output, cursor, major, size)?
+  next = cbor_raw_at(edit output, start, input)?
 
-proc cbor_bytes_at in output:mutbytes cursor:word input:bytes next?:word ok = next err =
-surface frame {
-  invoke cbor_string_at(output, cursor, 2, input, next) ?;
-  return ok;
-}
-end
+fn cbor_bytes_at: cbor_signature
+  invoke cbor_string_at(output, cursor, 2, input, next) ?
 
-proc cbor_text_at in output:mutbytes cursor:word input:bytes next?:word ok = next err =
-surface frame {
-  invoke valid_utf8(input) ?;
-  invoke cbor_string_at(output, cursor, 3, input, next) ?;
-  return ok;
-}
-end
+fn cbor_text_at: cbor_signature
+  valid_utf8(input)?
+  invoke cbor_string_at(output, cursor, 3, input, next) ?
 
 # Canonical text keys, including each item's text header.
 # delta, priority, collectionVersionID, data, fieldName, heads, nonce
@@ -81,144 +58,93 @@ private table cbor_key_octet u8
   0x65 0x6e 0x6f 0x6e 0x63 0x65
 end
 
-private proc cbor_key_at in output:mutbytes cursor:word first:word count:word next?:word ok = next err =
-surface frame {
-  let room:word, octet:word, index:word, pos:word, left:word;
-  room = output.len;
-  guard cursor <= room;
-  room = room -% cursor;
-  guard count <= room;
-  index = first;
-  pos = cursor;
-  left = count;
-copy:
-  guard left == 0 else put;
-  next = pos;
-  return ok;
-put:
-  octet = index;
-  invoke cbor_key_octet(octet) ?;
-  output[pos] = octet;
-  index = index +% 1;
-  pos = pos +% 1;
-  left = left -% 1;
-  goto copy;
-}
-end
+private fn cbor_key_at(output:mutbytes, cursor first count:word) -> next:word
+  room = output.len
+  guard cursor <= room
+  room -%= cursor
+  guard count <= room
+  index = first
+  pos = cursor
+  left = count
+  copy:
+  guard left == 0 else put
+  return pos
+  put:
+  octet = index
+  invoke cbor_key_octet(octet) ?
+  output[pos] = octet
+  index +%= 1
+  pos +%= 1
+  left -%= 1
+  goto copy
 
 # Verify the complete key/value extent before exposing a keyed item's first byte.
-private proc cbor_entry_key in output:mutbytes cursor:word first:word count:word value:word payload:word next?:word ok = next err =
-surface frame {
-  let room:word, rest:word;
-  room = output.len;
-  guard cursor <= room;
-  room = room -% cursor;
-  guard count <= room;
-  room = room -% count;
-  invoke cbor_item_room(room, value, payload, rest) ?;
-  invoke cbor_key_at(output, cursor, first, count, next) ?;
-  return ok;
-}
-end
+private fn cbor_entry_key(edit output:mutbytes, cursor first count value payload:word) -> next:word
+  let rest:word
+  room = output.len
+  guard cursor <= room
+  room -%= cursor
+  guard count <= room
+  room -%= count
+  rest = cbor_item_room(room, value, payload)?
+  next = cbor_key_at(output, cursor, first, count)?
 
-proc cbor_delta_key_at in output:mutbytes cursor:word next?:word ok = next err =
-surface frame {
-  invoke cbor_key_at(output, cursor, 0, 6, next) ?;
-  return ok;
-}
-end
+fn cbor_delta_key_at(edit output:mutbytes, cursor:word) -> next:word = cbor_key_at(output, cursor, 0, 6)?
 
 # The input word holds the two's-complement bits of a signed 64-bit integer.
-proc cbor_int_at in output:mutbytes cursor:word value:word next?:word ok = next err =
-surface frame {
-  let magnitude:word;
-  if value < 0x8000000000000000 {
-    invoke cbor_head_at(output, cursor, 0, value, next) ?;
-    return ok;
-  }
-  magnitude = value ^ 0xffffffffffffffff;
-  invoke cbor_head_at(output, cursor, 1, magnitude, next) ?;
-  return ok;
-}
-end
+fn cbor_int_at(edit output:mutbytes, cursor value:word) -> next:word
+  if value < 0x8000000000000000
+    invoke cbor_head_at(output, cursor, 0, value, next) ?
+    return
+  magnitude = value ^ 0xffffffffffffffff
+  invoke cbor_head_at(output, cursor, 1, magnitude, next) ?
 
-proc cbor_nonce_at in output:mutbytes cursor:word nonce:word next?:word ok = next err =
-surface frame {
-  let at:word;
-  invoke cbor_key_at(output, cursor, 56, 6, at) ?;
-  invoke cbor_int_at(output, at, nonce, next) ?;
-  return ok;
-}
-end
+fn cbor_nonce_at(edit output:mutbytes, cursor nonce:word) -> next:word
+  let at:word
+  at = cbor_key_at(output, cursor, 56, 6)?
+  next = cbor_int_at(edit output, at, nonce)?
 
-proc cbor_priority_at in output:mutbytes cursor:word priority:word next?:word ok = next err =
-surface frame {
-  let start:word;
-  invoke cbor_entry_key(output, cursor, 6, 9, priority, 0, start) ?;
-  invoke cbor_head_at(output, start, 0, priority, next) ?;
-  return ok;
-}
-end
+fn cbor_priority_at(edit output:mutbytes, cursor priority:word) -> next:word
+  let start:word
+  invoke cbor_entry_key(output, cursor, 6, 9, priority, 0, start) ?
+  invoke cbor_head_at(output, start, 0, priority, next) ?
 
-proc cbor_version_at in output:mutbytes cursor:word version:bytes next?:word ok = next err =
-surface frame {
-  let start:word, size:word;
-  size = version.len;
-  invoke cbor_entry_key(output, cursor, 15, 20, size, size, start) ?;
-  invoke cbor_text_at(output, start, version, next) ?;
-  return ok;
-}
-end
+fn cbor_version_at(edit output:mutbytes, cursor:word, version:bytes) -> next:word
+  let start:word
+  size = version.len
+  invoke cbor_entry_key(output, cursor, 15, 20, size, size, start) ?
+  next = cbor_text_at(edit output, start, version)?
 
-proc cbor_data_at in output:mutbytes cursor:word data:bytes next?:word ok = next err =
-surface frame {
-  let start:word, size:word;
-  size = data.len;
-  invoke cbor_entry_key(output, cursor, 35, 5, size, size, start) ?;
-  invoke cbor_bytes_at(output, start, data, next) ?;
-  return ok;
-}
-end
+fn cbor_data_at(edit output:mutbytes, cursor:word, data:bytes) -> next:word
+  let start:word
+  size = data.len
+  invoke cbor_entry_key(output, cursor, 35, 5, size, size, start) ?
+  next = cbor_bytes_at(edit output, start, data)?
 
-proc cbor_field_name_at in output:mutbytes cursor:word field:bytes next?:word ok = next err =
-surface frame {
-  let start:word, size:word;
-  size = field.len;
-  invoke cbor_entry_key(output, cursor, 40, 10, size, size, start) ?;
-  invoke cbor_text_at(output, start, field, next) ?;
-  return ok;
-}
-end
+fn cbor_field_name_at(edit output:mutbytes, cursor:word, field:bytes) -> next:word
+  let start:word
+  size = field.len
+  invoke cbor_entry_key(output, cursor, 40, 10, size, size, start) ?
+  next = cbor_text_at(edit output, start, field)?
 
 # DAG-CBOR tag 42 contains a byte string starting with a zero byte and the CID.
-proc cbor_cid_at in output:mutbytes cursor:word frame:bytes next?:word ok = next err =
-surface frame {
-  let tagged:word, size:word, marker:word, first:word;
-  invoke cbor_head_at(output, cursor, 6, 42, tagged) ?;
-  size = frame.len;
-  size = size +% 1;
-  invoke cbor_head_at(output, tagged, 2, size, marker) ?;
-  output[marker] = 0;
-  first = marker +% 1;
-  invoke cbor_raw_at(output, first, frame, next) ?;
-  return ok;
-}
-end
+signature cbor_signatures(edit output:mutbytes, cursor:word, frame:bytes) -> next:word
+fn cbor_cid_at: cbor_signatures
+  let tagged marker:word
+  invoke cbor_head_at(output, cursor, 6, 42, tagged) ?
+  size = frame.len
+  size +%= 1
+  invoke cbor_head_at(output, tagged, 2, size, marker) ?
+  output[marker] = 0
+  first = marker +% 1
+  next = cbor_raw_at(edit output, first, frame)?
 
-proc cbor_heads_at in output:mutbytes cursor:word count:word item?:word ok = item err =
-surface frame {
-  let array:word;
-  invoke cbor_key_at(output, cursor, 50, 6, array) ?;
-  invoke cbor_head_at(output, array, 4, count, item) ?;
-  return ok;
-}
-end
+fn cbor_heads_at(edit output:mutbytes, cursor count:word) -> item:word
+  let array:word
+  array = cbor_key_at(output, cursor, 50, 6)?
+  invoke cbor_head_at(output, array, 4, count, item) ?
 
-proc cbor_single_head_at in output:mutbytes cursor:word frame:bytes next?:word ok = next err =
-surface frame {
-  let item:word;
-  invoke cbor_heads_at(output, cursor, 1, item) ?;
-  invoke cbor_cid_at(output, item, frame, next) ?;
-  return ok;
-}
-end
+fn cbor_single_head_at: cbor_signatures
+  let item:word
+  invoke cbor_heads_at(output, cursor, 1, item) ?
+  next = cbor_cid_at(edit output, item, frame)?

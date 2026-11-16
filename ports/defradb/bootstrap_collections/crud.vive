@@ -1,18 +1,15 @@
 import collections.vive
 
-private proc first_field in registry:Registry selector:word handle:word result?:word ok = result err =
-surface frame {
-  let view:ref<Registry>, field:word;
-  field = 0;
-  ref.local(view, registry);
-  invoke collection_get(view, selector, handle, field, result) else missing;
-  drop(view);
-  return ok;
-missing:
-  drop(view);
-  return err;
-}
-end
+private fn first_field(edit registry:Registry, selector handle:word) -> result:word
+  let view:ref<Registry>
+  field = 0
+  ref.local(view, registry)
+  invoke collection_get(view, selector, handle, field, result) else missing
+  drop(view)
+  return
+  missing:
+  drop(view)
+  fail
 
 private proc check_bit in mask:word actual:word wanted:word ok = err =
 surface -> mask {
@@ -22,70 +19,60 @@ surface -> mask {
 end
 
 # Each observation comes from one registry while both collections keep the same local handle.
-proc history in initial:word sibling:word updated:word reused:word which:word result?:word ok = result err =
-surface frame {
-  let registry:Registry, input:owner, left:word, right:word, row:word, before:word, edited:word, peer:word, after_delete:word, last:word, unexpected:word, mask:word, observations:owner;
-  left = 0;
-  right = 1;
-  row = 0;
-  invoke registry_create(registry) else failed;
-  invoke collection_create(registry, left) else drop_registry;
-  invoke collection_create(registry, right) else drop_registry;
-  owner.from(input, initial) else drop_registry;
-  invoke collection_insert(registry, left, row, input) else drop_both;
-  owner.store(input, 0, sibling) else drop_both;
-  invoke collection_insert(registry, right, row, input) else drop_both;
-  invoke first_field(registry, left, row, before) else drop_both;
-  owner.store(input, 0, updated) else drop_both;
-  invoke collection_update(registry, left, row, input) else drop_both;
-  owner.store(input, 0, reused) else drop_both;
-  invoke first_field(registry, left, row, edited) else drop_both;
-  invoke first_field(registry, right, row, peer) else drop_both;
-  invoke collection_delete(registry, right, row) else drop_both;
-  invoke first_field(registry, right, row, unexpected) -> drop_both, absent;
-absent:
-  invoke collection_update(registry, right, row, input) -> drop_both, still_absent;
-still_absent:
-  invoke collection_delete(registry, right, row) -> drop_both, reusable;
-reusable:
-  invoke first_field(registry, left, row, after_delete) else drop_both;
-  invoke collection_insert(registry, right, row, input) else drop_both;
-  drop(input);
-  invoke first_field(registry, right, row, last) else drop_registry;
-  drop(registry);
-  mask = 0;
-  invoke check_bit(mask, before, initial) else failed;
-  invoke check_bit(mask, edited, updated) else failed;
-  invoke check_bit(mask, peer, sibling) else failed;
-  invoke check_bit(mask, after_delete, updated) else failed;
-  invoke check_bit(mask, last, reused) else failed;
-  owner.from(observations, before, edited, peer, after_delete, last, mask) else failed;
-  owner.load(result, observations, which) else no_observation;
-  drop(observations);
-  return ok;
-no_observation:
-  drop(observations);
-  return err;
-drop_both:
-  drop(input);
-drop_registry:
-  drop(registry);
-failed:
-  return err;
-}
-end
+fn history(edit initial:word, sibling updated reused which:word) -> result:word
+  let registry:Registry, input observations:owner, before edited peer after_delete last unexpected:word
+  left = 0
+  right = 1
+  row = 0
+  invoke registry_create(registry) else failed
+  invoke collection_create(registry, left) else drop_registry
+  invoke collection_create(registry, right) else drop_registry
+  owner.from(input, initial) else drop_registry
+  invoke collection_insert(registry, left, row, input) else drop_both
+  owner.store(input, 0, sibling) else drop_both
+  invoke collection_insert(registry, right, row, input) else drop_both
+  invoke first_field(registry, left, row, before) else drop_both
+  owner.store(input, 0, updated) else drop_both
+  invoke collection_update(registry, left, row, input) else drop_both
+  owner.store(input, 0, reused) else drop_both
+  invoke first_field(registry, left, row, edited) else drop_both
+  invoke first_field(registry, right, row, peer) else drop_both
+  invoke collection_delete(registry, right, row) else drop_both
+  invoke first_field(registry, right, row, unexpected) -> drop_both, absent
+  absent:
+  invoke collection_update(registry, right, row, input) -> drop_both, still_absent
+  still_absent:
+  invoke collection_delete(registry, right, row) -> drop_both, reusable
+  reusable:
+  invoke first_field(registry, left, row, after_delete) else drop_both
+  invoke collection_insert(registry, right, row, input) else drop_both
+  drop(input)
+  invoke first_field(registry, right, row, last) else drop_registry
+  drop(registry)
+  mask = 0
+  invoke check_bit(mask, before, initial) else failed
+  invoke check_bit(mask, edited, updated) else failed
+  invoke check_bit(mask, peer, sibling) else failed
+  invoke check_bit(mask, after_delete, updated) else failed
+  invoke check_bit(mask, last, reused) else failed
+  owner.from(observations, before, edited, peer, after_delete, last, mask) else failed
+  owner.load(result, observations, which) else no_observation
+  drop(observations)
+  return
+  no_observation:
+  drop(observations)
+  fail
+  drop_both:
+  drop(input)
+  drop_registry:
+  drop(registry)
+  failed:
+  fail
 
-proc main in result?:word ok result err -
-surface frame {
-  let first:word, second:word, changed:word, reused:word, all:word;
-  first = 11;
-  second = 29;
-  changed = 41;
-  reused = 83;
-  all = 5;
-  invoke history(first, second, changed, reused, all, result) else failed;
-  return ok;
-failed:
-  return err;
-}
-end
+fn main() -> result:word
+  first = 11
+  second = 29
+  changed = 41
+  reused = 83
+  all = 5
+  result = history(edit first, second, changed, reused, all)?

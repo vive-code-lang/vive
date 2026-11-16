@@ -1,47 +1,33 @@
 # A unique violation observes eligibility (0), holder (1), body (2), then marker (3).
 # At eligibility left is the collection ID length. At holder left/right are the full short IDs.
-proc stale_unique_action in val stage:word val present:bool val left:word val right:word action?:word ok = action err = action
-surface frame {
-  let flag:word;
-  bool-word(flag, present);
-  if stage != 0 {
-    guard stage == 1 -> holder, check_body;
-  check_body:
-    guard stage == 2 -> body, check_marker;
-  check_marker:
-    guard stage == 3 -> marker, invalid;
-  }
-  guard flag == 0 -> refuse, collection;
-collection:
-  guard left == 0 -> refuse, read_holder;
-holder:
-  guard flag == 0 -> refuse, compare_ids;
-compare_ids:
-  guard left == right -> save_same, read_body;
-body:
-  guard flag == 0 -> reclaim, read_marker;
-marker:
-  guard flag == 0 -> refuse, reclaim;
-read_holder:
-  action = 0;
-  return ok;
-read_body:
-  action = 1;
-  return ok;
-read_marker:
-  action = 2;
-  return ok;
-save_same:
-  action = 3;
-  return ok;
-reclaim:
-  action = 4;
-  return ok;
-refuse:
-  action = 5;
-  return ok;
-invalid:
-  action = 0;
-  return err;
-}
-end
+fn stale_unique_action(val stage:word, val present:bool, val left right:word) -> action:word ! action
+  let flag:word
+  bool-word(flag, present)
+  if stage != 0
+    guard stage != 1 else holder
+    guard stage != 2 else body
+    guard stage == 3 -> marker, invalid
+  guard flag != 0 else refuse
+  guard left == 0 -> refuse, read_holder
+  holder:
+  guard flag != 0 else refuse
+  guard left == right -> save_same, read_body
+  body:
+  guard flag == 0 -> reclaim, read_marker
+  marker:
+  guard flag == 0 -> refuse, reclaim
+  read_holder:
+  return 0
+  read_body:
+  return 1
+  read_marker:
+  return 2
+  save_same:
+  return 3
+  reclaim:
+  return 4
+  refuse:
+  return 5
+  invalid:
+  action = 0
+  fail

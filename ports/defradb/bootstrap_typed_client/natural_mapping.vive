@@ -2,179 +2,143 @@ import ../../../core/std/byte_order.vive
 import ../bootstrap_typed_fields/utf8.vive
 
 # A 36-byte CIDv1/DAG-CBOR/SHA2-256 frame has 58 unpadded base32 digits.
-private proc natural_version in text:bytes ok = err =
-surface frame {
-  let size:word, prefix:word, part:word, at:word, ch:word, digit:word, padding:word;
-  size = text.len;
-  guard size == 59;
-  prefix = text.u32be[0];
-  guard prefix == 0x62616679;
-  part = text.u16be[4];
-  guard part == 0x7265;
-  ch = text[6];
-  guard ch == 105;
-  ch = text[7];
-  guard 97 <= ch;
-  guard ch <= 104;
-  at = 8;
-next:
-  ch = text[at];
-  if 97 <= ch {
-    guard ch <= 122;
-    digit = ch -% 97;
-    goto complete;
-  }
-  guard 50 <= ch;
-  guard ch <= 55;
-  digit = ch -% 24;
-complete:
-  if at != 58 {
-    at = at +% 1;
-    goto next;
-  }
-  padding = digit & 3;
-  guard padding == 0;
-  return ok;
-}
-end
+private fn natural_version(text:bytes)
+  size = text.len
+  guard size == 59
+  prefix = text.u32be[0]
+  guard prefix == 0x62616679
+  part = text.u16be[4]
+  guard part == 0x7265
+  ch = text[6]
+  guard ch == 105
+  ch = text[7]
+  guard 97 <= ch
+  guard ch <= 104
+  at = 8
+  next:
+  ch = text[at]
+  if 97 <= ch
+    guard ch <= 122
+    digit = ch -% 97
+    goto complete
+  guard 50 <= ch
+  guard ch <= 55
+  digit = ch -% 24
+  complete:
+  if at != 58
+    at +%= 1
+    goto next
+  padding = digit & 3
+  guard padding == 0
 
-private proc natural_name in name:bytes ok = err =
-surface frame {
-  let n:word, i:word, ch:word;
-  n = name.len;
-  guard 0 < n;
-  guard n <= 31;
-  i = 0;
-next:
-  ch = name[i];
-  guard 65 <= ch -> upper, other;
-upper:
-  guard ch <= 90 -> advance, lower;
-lower:
-  if 97 <= ch {
-    guard ch <= 122 -> advance, other;
-  }
-  guard ch == 95 else other;
-  guard 0 < i;
-  goto advance;
-other:
-  guard 0 < i;
-  guard 48 <= ch;
-  guard ch <= 57;
-advance:
-  i = i +% 1;
-  guard i < n -> next, done;
-done:
-  return ok;
-}
-end
+private fn natural_name(name:bytes)
+  n = name.len
+  guard 0 < n
+  guard n <= 31
+  i = 0
+  next:
+  ch = name[i]
+  guard 65 <= ch else other
+  guard ch > 90 else advance
+  if 97 <= ch
+    guard ch <= 122 -> advance, other
+  guard ch == 95 else other
+  guard 0 < i
+  goto advance
+  other:
+  guard 0 < i
+  guard 48 <= ch
+  guard ch <= 57
+  advance:
+  i +%= 1
+  guard i >= n else next
 
 # Layout is COUNT VERSION59 (TAG NAME_WIDTH NAME)*, indexed in declaration order.
-proc natural_mapping_field in layout:bytes slot:word tag?:word start?:word width?:word ok = tag start width err =
-surface frame {
-  let count:word, at:word, n:word, end:word, t:word, pos:word, len:word;
-  count = layout[0];
-  guard slot < count;
-  at = 60;
-  if slot != 0 {
-    guard slot == 1;
-    len = layout[61];
-    at = 62 +% len;
-  }
-  t = layout[at];
-  at = at +% 1;
-  len = layout[at];
-  pos = at +% 1;
-  end = pos +% len;
-  n = layout.len;
-  guard end <= n;
-  tag = t;
-  start = pos;
-  width = len;
-  return ok;
-}
-end
+fn natural_mapping_field(layout:bytes, slot:word) -> tag start width:word
+  count = layout[0]
+  guard slot < count
+  at = 60
+  if slot != 0
+    guard slot == 1
+    len = layout[61]
+    at = 62 +% len
+  t = layout[at]
+  at +%= 1
+  len = layout[at]
+  pos = at +% 1
+  end = pos +% len
+  n = layout.len
+  guard end <= n
+  tag = t
+  start = pos
+  width = len
 
-private proc natural_mapping_item in layout:bytes slot:word at?:word width?:word ok = at width err =
-surface frame {
-  let tag:word, pos:word, len:word;
-  invoke natural_mapping_field(layout, slot, tag, pos, len) ?;
-  guard 1 <= tag;
-  guard tag <= 3;
-  invoke natural_name(layout[pos,len]) ?;
-  at = pos;
-  width = len;
-  return ok;
-}
-end
+private fn natural_mapping_item(layout:bytes, slot:word) -> at width:word
+  let tag pos len:word
+  tag, pos, len = natural_mapping_field(layout, slot)?
+  guard 1 <= tag
+  guard tag <= 3
+  invoke natural_name(layout[pos,len]) ?
+  at = pos
+  width = len
 
-proc natural_mapping_valid in layout:bytes ok = err =
-surface frame {
-  let n:word, count:word, a:word, aw:word, b:word, bw:word, end:word, same:word;
-  n = layout.len;
-  guard 60 <= n;
-  invoke natural_version(layout[1,59]) ?;
-  count = layout[0];
-  invoke natural_mapping_item(layout, 0, a, aw) ?;
-  if count == 1 {
-    end = a +% aw;
-    goto done;
-  }
-  guard count == 2;
-  invoke natural_mapping_item(layout, 1, b, bw) ?;
-  invoke byte_equal(layout[a,aw], layout[b,bw], same) ?;
-  guard same == 0;
-  end = b +% bw;
-done:
-  guard end == n;
-  return ok;
-}
-end
+fn natural_mapping_valid(layout:bytes)
+  let a aw b bw same:word
+  n = layout.len
+  guard 60 <= n
+  invoke natural_version(layout[1,59]) ?
+  count = layout[0]
+  invoke natural_mapping_item(layout, 0, a, aw) ?
+  if count == 1
+    end = a +% aw
+    goto done
+  guard count == 2
+  invoke natural_mapping_item(layout, 1, b, bw) ?
+  invoke byte_equal(layout[a,aw], layout[b,bw], same) ?
+  guard same == 0
+  end = b +% bw
+  done:
+  guard end == n
 
 # Decode one mapped public field without allocating an owned row.
-proc natural_scalar in layout:bytes slot:word frame:bytes offset:word size:word kind?:word bits?:word name_at?:word name_size?:word reason?:word ok = kind bits name_at name_size err = reason
-surface frame {
-  let declared:word, tag:word, payload:word, pos:word, len:word, number:word, k:word, start:word;
-  invoke natural_mapping_field(layout, slot, declared, pos, len) else outside;
-  guard size <= 65 else wide;
-  guard 0 < size else malformed;
-  bytes.load(tag, frame, offset) else malformed;
-  start = offset +% 1;
-  guard declared == tag else wrong;
-  if tag == 3 {
-    payload = size -% 1;
-    invoke valid_utf8(frame[start,payload]) else malformed;
-    k = 0;
-    number = 0;
-    goto decoded;
-  }
-  if tag == 2 {
-    guard size == 2 else malformed;
-    bytes.load(number, frame, start) else malformed;
-    guard number <= 1 else malformed;
-    k = 4;
-    goto decoded;
-  }
-  guard size == 9 else malformed;
-  bytes.read(number, frame, start, u64be) else malformed;
-  k = 1;
-decoded:
-  kind = k;
-  bits = number;
-  name_at = pos;
-  name_size = len;
-  return ok;
-outside:
-  reason = 4;
-  return err;
-wide:
-  reason = 2;
-  return err;
-wrong:
-  reason = 14;
-  return err;
-malformed:
-  reason = 1;
-  return err;
-}
-end
+fn natural_scalar(edit layout:bytes, edit slot:word, edit frame:bytes, edit offset:word, size:word) -> kind bits name_at name_size:word ! reason:word
+  let declared:word, tag:word, payload:word, pos:word, len:word, number:word, k:word, start:word
+  invoke natural_mapping_field(layout, slot, declared, pos, len) else outside
+  guard size <= 65 else wide
+  guard 0 < size else malformed
+  bytes.load(tag, frame, offset) else malformed
+  start = offset +% 1
+  guard declared == tag else wrong
+  if tag == 3
+    payload = size -% 1
+    invoke valid_utf8(frame[start,payload]) else malformed
+    k = 0
+    number = 0
+    goto decoded
+  if tag == 2
+    guard size == 2 else malformed
+    bytes.load(number, frame, start) else malformed
+    guard number <= 1 else malformed
+    k = 4
+    goto decoded
+  guard size == 9 else malformed
+  bytes.read(number, frame, start, u64be) else malformed
+  k = 1
+  decoded:
+  kind = k
+  bits = number
+  name_at = pos
+  name_size = len
+  return
+  outside:
+  reason = 4
+  fail
+  wide:
+  reason = 2
+  fail
+  wrong:
+  reason = 14
+  fail
+  malformed:
+  reason = 1
+  fail

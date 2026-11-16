@@ -1,60 +1,46 @@
 # A zero short ID omits the numeric segment. Alias prefixes end in a slash.
-proc doc_index_key in dst:mutbytes val id:word alias:word used?:word ok = used err =
-surface frame {
-  let header:word, tag:word, wire:word, size:word, cap:word, pos:word, octet:word;
-  guard alias <= 1 else refused;
+fn doc_index_key(dst:mutbytes, val id:word, alias:word) -> used:word
+  guard alias <= 1
   # Big-endian "/d/s" for the primary key and "/d/r" for aliases.
-  select.eq(header, alias, 0, 0x2f642f73, 0x2f642f72);
-  if id == 0 {
-    tag = 0;
-    wire = 0;
-    size = 4;
-    goto capacity;
-  }
-  if id < 240 {
-    tag = id;
-    wire = 1;
-    goto numbered;
-  }
-  if id <= 2287 {
-    id = id -% 240;
-    tag = id >> 8;
-    tag = tag +% 240;
-    wire = 2;
-    goto numbered;
-  }
-  clz(wire, id);
-  wire = wire >> 3;
-  wire = 9 -% wire;
-  tag = wire +% 246;
-numbered:
-  size = 5 +% wire;
-capacity:
-  size = size +% alias;
-  cap = dst.len;
-  guard size <= cap else refused;
-  dst.u32be[0] = header;
-  guard wire == 0 -> tail, marker;
-marker:
-  dst[4] = 47;
-  dst[5] = tag;
-  pos = 4 +% wire;
-payload:
-  guard pos == 5 -> tail, byte;
-byte:
-  octet = id & 255;
-  dst[pos] = octet;
-  id = id >> 8;
-  pos = pos -% 1;
-  goto payload;
-tail:
-  if alias != 0 {
-    pos = size -% 1;
-    dst[pos] = 47;
-  }
-  used = size;
-  return ok;
-refused:
-  return err;
-}
-end
+  select.eq(header, alias, 0, 0x2f642f73, 0x2f642f72)
+  if id == 0
+    tag = 0
+    wire = 0
+    size = 4
+    goto capacity
+  if id < 240
+    tag = id
+    wire = 1
+    goto numbered
+  if id <= 2287
+    id -%= 240
+    tag = (id >> 8) +% 240
+    wire = 2
+    goto numbered
+  clz(wire, id)
+  wire >>= 3
+  wire = 9 -% wire
+  tag = wire +% 246
+  numbered:
+  size = 5 +% wire
+  capacity:
+  size +%= alias
+  cap = dst.len
+  guard size <= cap
+  dst.u32be[0] = header
+  guard wire != 0 else tail
+  dst[4] = 47
+  dst[5] = tag
+  pos = 4 +% wire
+  payload:
+  guard pos != 5 else tail
+  octet = id & 255
+  dst[pos] = octet
+  id >>= 8
+  pos -%= 1
+  goto payload
+  tail:
+  if alias != 0
+    pos = size -% 1
+    dst[pos] = 47
+  return size

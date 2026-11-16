@@ -5,85 +5,46 @@ private foreign trusted nounwind proc begin_record c typed_begin_record in mode?
 private foreign trusted nounwind proc append_record c typed_append_record in - ok - err -
 private foreign trusted nounwind proc reject_record c typed_reject_record in - ok - err -
 
-proc record_source in mode?:word ok mode err -
-surface frame {
-  invoke begin_record(mode) ?;
-  return ok;
-}
-end
+fn record_source() -> mode:word
+  invoke begin_record(mode) ?
 
-proc save_record in - ok - err -
-surface frame {
-  invoke append_record() ?;
-  return ok;
-}
-end
+fn save_record()
+  invoke append_record() ?
 
-proc invalid_record in - ok - err -
-surface frame {
-  invoke reject_record() ?;
-  return err;
-}
-end
+fn invalid_record()
+  invoke reject_record() ?
+  fail
 
-proc next_octet in byte?:word ok byte err -
-surface frame {
-  invoke read_octet(byte) ?;
-  return ok;
-}
-end
+fn next_octet() -> byte:word
+  invoke read_octet(byte) ?
 
-proc send_reply in response:bytes ok = err =
-surface frame {
-  invoke write_reply(response) ?;
-  return ok;
-}
-end
+fn send_reply(response:bytes)
+  invoke write_reply(response) ?
 
 # A bounded transfer area is shared with the canonical store host. Byte spans
 # stay in that area. Only lengths, decisions and ordinals cross the foreign ABI.
 private foreign trusted nounwind proc commit_blocks c typed_commit_blocks in op:word a:word b:word root:word decision?:word ordinal?:word ok = decision ordinal err =
 private foreign trusted nounwind proc fetch_blocks c typed_fetch_blocks in op:word offset:word reason?:word total?:word width?:word ordinal?:word ok = reason total width ordinal err =
 
-proc store_commit_blocks in op:word a:word b:word root:word decision?:word ordinal?:word ok = decision ordinal err =
-surface frame {
-  invoke commit_blocks(op, a, b, root, decision, ordinal) ?;
-  return ok;
-}
-end
+fn store_commit_blocks(op a b root:word) -> decision ordinal:word
+  invoke commit_blocks(op, a, b, root, decision, ordinal) ?
 
-proc store_fetch_blocks in op:word offset:word reason?:word total?:word width?:word ordinal?:word ok = reason total width ordinal err =
-surface frame {
-  invoke fetch_blocks(op, offset, reason, total, width, ordinal) ?;
-  return ok;
-}
-end
+fn store_fetch_blocks(op offset:word) -> reason total width ordinal:word
+  invoke fetch_blocks(op, offset, reason, total, width, ordinal) ?
 
 # Internal store fetches 0 and 1 select an identity and stream its commands.
 # The first 40 transfer bytes hold the DocID. The separate 255-byte buffer
 # receives one command at a time; length zero ends the projection.
-proc store_select_document in changed?:word ok = changed err =
-surface frame {
-  let reason:word, total:word, ordinal:word;
-  invoke fetch_blocks(0, 0, reason, total, changed, ordinal) ?;
-  return ok;
-}
-end
+fn store_select_document() -> changed:word
+  let reason total ordinal:word
+  invoke fetch_blocks(0, 0, reason, total, changed, ordinal) ?
 
-proc store_next_document in length?:word ok = length err =
-surface frame {
-  let reason:word, total:word, ordinal:word;
-  invoke fetch_blocks(1, 0, reason, total, length, ordinal) ?;
-  return ok;
-}
-end
+fn store_next_document() -> length:word
+  let reason total ordinal:word
+  invoke fetch_blocks(1, 0, reason, total, length, ordinal) ?
 
 
 private foreign trusted nounwind proc group_control c typed_group_control in op:word count:word reason?:word ok = reason err =
 
-proc store_group_control in op:word count:word reason?:word ok = reason err =
-surface frame {
-  invoke group_control(op, count, reason) ?;
-  return ok;
-}
-end
+fn store_group_control(op count:word) -> reason:word
+  invoke group_control(op, count, reason) ?

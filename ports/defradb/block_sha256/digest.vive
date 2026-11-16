@@ -1,10 +1,6 @@
 import ../sha256/sha256.vive
 
-proc block_sha256 in data:bytes context:mutbytes digest:mutbytes ok = err =
-surface frame {
-  invoke sha256_start(context) ?;
-  invoke sha256_update(context, data) ?;
-  invoke sha256_final(context, digest) ?;
-  return ok;
-}
-end
+fn block_sha256(data:bytes, edit context digest:mutbytes)
+  sha256_start(context)?
+  sha256_update(edit context, data)?
+  sha256_final(edit context, edit digest)?

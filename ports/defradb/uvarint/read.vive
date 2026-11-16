@@ -1,38 +1,8 @@
-proc read_uvarint in input:bytes width?:word value?:word ok = width value err = width value
-surface frame {
-  let first:word, bias:word, i:word, octet:word;
-  width = 0;
-  value = 0;
-  bytes.load(first, input, 0) else empty;
-  if first < 240 {
-    width = 1;
-    value = first;
-    return ok;
-  }
-  if first <= 247 {
-    width = 2;
-    value = first -% 240;
-    bias = 240;
-    goto start;
-  }
-  # F8 through FF accept one through eight payload bytes, including leading zeros.
-  width = first -% 246;
-  bias = 0;
-start:
-  i = 1;
-  octet = 0;
-next:
-  bytes.load(octet, input, i) else incomplete;
-  shl(value, value, 8);
-  value = value +% octet;
-  i = i +% 1;
-  guard i < width -> next, done;
-done:
-  value = value +% bias;
-  return ok;
-empty:
-  return err;
-incomplete:
-  return err;
-}
-end
+fn read_uvarint(input: bytes) -> width value: word ! width value
+  width, value = 0, 0
+  first = input[0]?
+  if first < 240 return 1, first
+  width, value, bias = if first <= 247 then (2, first - 240, 240) else (first - 246, 0, 0)
+  for i in 1..width
+    value = (value <<% 8) +% input[i]?
+  return width, value +% bias

@@ -59,93 +59,79 @@ private table error_actual_token u8
   0 5 6 7 1 3 8 9
 end
 
-private proc error_literal in token:word out:mutbytes at:word next?:word ok = next err =
-surface frame {
-  let first:word, stop:word, pos:word, ch:word;
-  first = token;
-  invoke error_offsets(first) ?;
-  stop = token +% 1;
-  invoke error_offsets(stop) ?;
-  pos = at;
-copy:
-  guard first < stop else done;
-  ch = first;
-  invoke error_octets(ch) ?;
-  out[pos] = ch;
-  first = first +% 1;
-  pos = pos +% 1;
-  goto copy;
-done:
-  next = pos;
-  return ok;
-}
-end
+private fn error_literal(token:word, out:mutbytes, at:word) -> next:word
+  first = token
+  invoke error_offsets(first) ?
+  stop = token +% 1
+  invoke error_offsets(stop) ?
+  pos = at
+  copy:
+  guard first < stop else done
+  ch = first
+  invoke error_octets(ch) ?
+  out[pos] = ch
+  first +%= 1
+  pos +%= 1
+  goto copy
+  done:
+  next = pos
 
 # Escape the complete Go message, including any field name supplied in JSON.
-proc rest_scalar_error in expected:word actual:word field:bytes work:mutbytes out:mutbytes written?:word ok = written err =
-surface frame {
-  let at:word, end:word, size:word, copied:word, token:word, encoded:word;
-  if expected == 0 {
-    invoke error_literal(10, work, 0, at) ?;
-    size = field.len;
-    invoke byte_copy(field, work[at,size], copied) ?;
-    end = at +% copied;
-    goto encode;
-  }
-  if expected == 8 {
-  # Array members use the original unwrapped object-type error.
-    invoke error_literal(0, work, 0, at) ?;
-    invoke error_literal(8, work, at, end) ?;
-    drop(at);
-    invoke error_literal(4, work, end, at) ?;
-    drop(end);
-    goto type_name;
-  }
-  if 5 <= expected {
-    size = field.len;
-    if expected == 5 {
-      invoke error_literal(12, work, 0, at) ?;
-      invoke byte_copy(field, work[at,size], copied) ?;
-      at = at +% copied;
-      invoke error_literal(13, work, at, end) ?;
-      guard actual <= size;
-      size = size -% actual;
-      drop(copied);
-      invoke byte_copy(field[actual,size], work[end,size], copied) ?;
-      at = end +% copied;
-      drop(end);
-      invoke error_literal(14, work, at, end) ?;
-      goto encode;
-    }
-    guard expected <= 7;
-    invoke error_literal(15, work, 0, at) ?;
-    invoke byte_copy(field, work[at,size], copied) ?;
-    at = at +% copied;
-    token = expected +% 10;
-    invoke error_literal(token, work, at, end) ?;
-    goto encode;
-  }
-  if expected == 4 {
-    invoke error_literal(11, work, 0, at) ?;
-    goto type_name;
-  }
-  guard expected <= 3;
-  invoke error_literal(0, work, 0, at) ?;
-  invoke error_literal(expected, work, at, end) ?;
-  drop(at);
-  invoke error_literal(4, work, end, at) ?;
-  drop(end);
-type_name:
-  guard 0 < actual;
-  token = actual;
-  invoke error_actual_token(token) ?;
-  invoke error_literal(token, work, at, end) ?;
-encode:
-  out.u64be[0] = 0x7b226572726f7222;
-  out[8] = 58;
-  invoke json_string(work[0,end], out, 9, encoded) ?;
-  out.u16be[encoded] = 0x7d0a;
-  written = encoded +% 2;
-  return ok;
-}
-end
+fn rest_scalar_error(expected actual:word, field:bytes, edit work out:mutbytes) -> written:word
+  let copied encoded:word
+  if expected == 0
+    at = error_literal(10, work, 0)?
+    size = field.len
+    invoke byte_copy(field, work[at,size], copied) ?
+    end = at +% copied
+    goto encode
+  if expected == 8
+    # Array members use the original unwrapped object-type error.
+    at = error_literal(0, work, 0)?
+    end = error_literal(8, work, at)?
+    drop(at)
+    at = error_literal(4, work, end)?
+    drop(end)
+    goto type_name
+  if 5 <= expected
+    size = field.len
+    if expected == 5
+      at = error_literal(12, work, 0)?
+      invoke byte_copy(field, work[at,size], copied) ?
+      at +%= copied
+      end = error_literal(13, work, at)?
+      guard actual <= size
+      size -%= actual
+      drop(copied)
+      invoke byte_copy(field[actual,size], work[end,size], copied) ?
+      at = end +% copied
+      drop(end)
+      end = error_literal(14, work, at)?
+      goto encode
+    guard expected <= 7
+    at = error_literal(15, work, 0)?
+    invoke byte_copy(field, work[at,size], copied) ?
+    at +%= copied
+    token = expected +% 10
+    end = error_literal(token, work, at)?
+    goto encode
+  if expected == 4
+    at = error_literal(11, work, 0)?
+    goto type_name
+  guard expected <= 3
+  at = error_literal(0, work, 0)?
+  end = error_literal(expected, work, at)?
+  drop(at)
+  at = error_literal(4, work, end)?
+  drop(end)
+  type_name:
+  guard 0 < actual
+  token = actual
+  invoke error_actual_token(token) ?
+  end = error_literal(token, work, at)?
+  encode:
+  out.u64be[0] = 0x7b226572726f7222
+  out[8] = 58
+  invoke json_string(work[0,end], out, 9, encoded) ?
+  out.u16be[encoded] = 0x7d0a
+  written = encoded +% 2

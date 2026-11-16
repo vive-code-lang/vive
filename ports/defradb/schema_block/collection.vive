@@ -11,114 +11,89 @@ private table collection_octet u8
   0xa1 0x6d 0x63 0x6f 0x6c 0x6c 0x65 0x63 0x74 0x69 0x6f 0x6e 0x53 0x65 0x74 0xa1
 end
 
-private proc collection_token in output:mutbytes at:word first:word stop:word next?:word ok = next err =
-surface frame {
-  let pos:word, i:word, value:word;
-  pos = at;
-  i = first;
-copy:
-  guard i < stop else done;
-  value = i;
-  invoke collection_octet(value) ?;
-  output[pos] = value;
-  i = i +% 1;
-  pos = pos +% 1;
-  goto copy;
-done:
-  next = pos;
-  return ok;
-}
-end
+private fn collection_token(output:mutbytes, at first stop:word) -> next:word
+  pos = at
+  i = first
+  copy:
+  guard i < stop else done
+  value = i
+  invoke collection_octet(value) ?
+  output[pos] = value
+  i +%= 1
+  pos +%= 1
+  goto copy
+  done:
+  next = pos
 
 # Root entries are ordered delta, heads, links. Empty heads and links are omitted.
-private proc definition_delta in previous:bytes members:bytes output:mutbytes delta?:word ok = delta err =
-surface frame {
-  let head_size:word, member_size:word, entries:word, at:word;
-  head_size = previous.len;
-  member_size = members.len;
-  entries = 1;
-  guard head_size == 0 else add_head;
-  goto count_links;
-add_head:
-  entries = entries +% 1;
-count_links:
-  guard member_size == 0 else add_links;
-  goto begin;
-add_links:
-  entries = entries +% 1;
-begin:
-  invoke cbor_head_at(output, 0, 5, entries, at) ?;
-  invoke cbor_delta_key_at(output, at, delta) ?;
-  return ok;
-}
-end
+private fn definition_delta(previous members:bytes, edit output:mutbytes) -> delta:word
+  let at:word
+  head_size = previous.len
+  member_size = members.len
+  entries = 1
+  guard head_size == 0 else add_head
+  goto count_links
+  add_head:
+  entries +%= 1
+  count_links:
+  guard member_size == 0 else add_links
+  goto begin
+  add_links:
+  entries +%= 1
+  begin:
+  invoke cbor_head_at(output, 0, 5, entries, at) ?
+  invoke cbor_delta_key_at(output, at, delta) ?
 
 # Field and collection CIDs share the anonymous link encoding and CID text order.
-private proc finish_definition in previous:bytes members:bytes output:mutbytes after_delta:word work:mutbytes identity:mutbytes written?:word ok = written err =
-surface frame {
-  let head_size:word, member_size:word, after_head:word, count:word, index_at:word, i:word, source:word, member_at:word, next:word, size:word, text_size:word;
-  head_size = previous.len;
-  if head_size != 0 {
-    invoke previous_head_at(output, after_delta, previous, work, after_head) ?;
-    goto links;
-  }
-  after_head = after_delta;
-links:
-  member_size = members.len;
-  if member_size == 0 {
-    size = after_head;
-    goto identify;
-  }
-  invoke field_cid_order(members, work, count, index_at) ?;
-  invoke cbor_links_at(output, after_head, count, size) ?;
-  i = 0;
-emit:
-  guard i < count else identify;
-  source = work.u64le[index_at];
-  member_at = source *% 36;
-  invoke cbor_named_link_at(output, size, members[0,0], members[member_at,36], next) ?;
-  size = next;
-  drop(next);
-  index_at = index_at +% 8;
-  i = i +% 1;
-  goto emit;
-identify:
-  invoke document_block_cid(output[0,size], work, identity[0,36]) ?;
-  invoke cid_text(identity[0,36], identity[36,59], text_size) ?;
-  written = size;
-  return ok;
-}
-end
+private fn finish_definition(previous members:bytes, edit output:mutbytes, after_delta:word, edit work identity:mutbytes) -> written:word
+  let count index_at next text_size:word
+  head_size = previous.len
+  if head_size != 0
+    after_head = previous_head_at(edit output, after_delta, previous, edit work)?
+    goto links
+  after_head = after_delta
+  links:
+  member_size = members.len
+  if member_size == 0
+    size = after_head
+    goto identify
+  count, index_at = field_cid_order(members, edit work)?
+  invoke cbor_links_at(output, after_head, count, size) ?
+  i = 0
+  emit:
+  guard i < count else identify
+  member_at = (work.u64le[index_at]) *% 36
+  invoke cbor_named_link_at(output, size, members[0,0], members[member_at,36], next) ?
+  size = next
+  drop(next)
+  index_at +%= 8
+  i +%= 1
+  goto emit
+  identify:
+  invoke document_block_cid(output[0,size], work, identity[0,36]) ?
+  invoke cid_text(identity[0,36], identity[36,59], text_size) ?
+  written = size
 
-proc collection_definition in has_name:word name:bytes priority:word previous:bytes fields:bytes output:mutbytes work:mutbytes identity:mutbytes written?:word ok = written err =
-surface frame {
-  let properties:word, delta:word, variant:word, item:word, name_at:word, priority_at:word, after_priority:word;
-  guard has_name <= 1;
-  invoke definition_delta(previous, fields, output, delta) ?;
-  invoke collection_token(output, delta, 0, 22, variant) ?;
-  properties = has_name +% 1;
-  invoke cbor_head_at(output, variant, 5, properties, item) ?;
-  if has_name == 1 {
-    invoke collection_token(output, item, 22, 27, name_at) ?;
-    invoke cbor_text_at(output, name_at, name, priority_at) ?;
-    goto priority_key;
-  }
-  priority_at = item;
-priority_key:
-  invoke cbor_priority_at(output, priority_at, priority, after_priority) ?;
-  invoke finish_definition(previous, fields, output, after_priority, work, identity, written) ?;
-  return ok;
-}
-end
+fn collection_definition(has_name:word, name:bytes, priority:word, previous fields:bytes, edit output work identity:mutbytes) -> written:word
+  let delta variant item name_at after_priority:word
+  guard has_name <= 1
+  delta = definition_delta(previous, fields, edit output)?
+  variant = collection_token(output, delta, 0, 22)?
+  properties = has_name +% 1
+  invoke cbor_head_at(output, variant, 5, properties, item) ?
+  if has_name == 1
+    name_at = collection_token(output, item, 22, 27)?
+    invoke cbor_text_at(output, name_at, name, priority_at) ?
+    goto priority_key
+  priority_at = item
+  priority_key:
+  invoke cbor_priority_at(output, priority_at, priority, after_priority) ?
+  written = finish_definition(previous, fields, edit output, after_priority, edit work, edit identity)?
 
 # A circular schema group is identified by its collection-version CIDs.
-proc collection_set in priority:word previous:bytes members:bytes output:mutbytes work:mutbytes identity:mutbytes written?:word ok = written err =
-surface frame {
-  let delta:word, priority_at:word, after_priority:word;
-  invoke definition_delta(previous, members, output, delta) ?;
-  invoke collection_token(output, delta, 27, 43, priority_at) ?;
-  invoke cbor_priority_at(output, priority_at, priority, after_priority) ?;
-  invoke finish_definition(previous, members, output, after_priority, work, identity, written) ?;
-  return ok;
-}
-end
+fn collection_set(priority:word, previous members:bytes, edit output work identity:mutbytes) -> written:word
+  let delta priority_at after_priority:word
+  delta = definition_delta(previous, members, edit output)?
+  priority_at = collection_token(output, delta, 27, 43)?
+  invoke cbor_priority_at(output, priority_at, priority, after_priority) ?
+  written = finish_definition(previous, members, edit output, after_priority, edit work, edit identity)?

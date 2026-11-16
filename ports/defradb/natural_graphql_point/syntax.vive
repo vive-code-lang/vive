@@ -13,303 +13,222 @@ private table graphql_word_offsets u8
   0 5 18 27
 end
 
-proc graphql_name in src:bytes at:word first?:word width?:word ok = first width err =
-surface frame {
-  let start:word, pos:word, ch:word, lower:word, digit:word;
-  invoke sdl_skip(src, at, start) ?;
-  pos = start;
-scan:
-  bytes.load(ch, src, pos) else done;
-  guard ch == 95 -> advance, letter;
-letter:
-  lower = ch | 32;
-  lower = lower -% 97;
-  guard lower < 26 -> advance, number;
-number:
-  guard pos == start -> done, digit;
-digit:
-  digit = ch -% 48;
-  guard digit < 10 else done;
-advance:
-  pos = pos +% 1;
-  goto scan;
-done:
-  guard start < pos;
-  first = start;
-  width = pos -% start;
-  return ok;
-}
-end
+fn graphql_name(src:bytes, at:word) -> first width:word
+  let start:word
+  start = sdl_skip(src, at)?
+  pos = start
+  scan:
+  bytes.load(ch, src, pos) else done
+  guard ch != 95 else advance
+  lower = (ch | 32) -% 97
+  guard lower >= 26 else advance
+  guard pos != start else done
+  digit:
+  digit = ch -% 48
+  guard digit < 10 else done
+  advance:
+  pos +%= 1
+  goto scan
+  done:
+  guard start < pos
+  first = start
+  width = pos -% start
 
-private proc graphql_word in name:bytes code?:word ok = code err =
-surface frame {
-  let size:word, i:word, start:word, end:word, width:word, at:word, index:word, ch:word, match:word;
-  size = name.len;
-  i = 0;
-next:
-  guard i < 3 else unknown;
-  start = i;
-  invoke graphql_word_offsets(start) ?;
-  i = i +% 1;
-  end = i;
-  invoke graphql_word_offsets(end) ?;
-  width = end -% start;
-  guard width == size else next;
-  at = 0;
-compare:
-  guard at < size else found;
-  index = start +% at;
-  match = index;
-  invoke graphql_words(match) ?;
-  ch = name[at];
-  guard ch == match else next;
-  at = at +% 1;
-  goto compare;
-found:
-  code = i;
-  return ok;
-unknown:
-  code = 0;
-  return ok;
-}
-end
+private fn graphql_word(name:bytes) -> code:word
+  size = name.len
+  i = 0
+  next:
+  guard i < 3 else unknown
+  start = i
+  invoke graphql_word_offsets(start) ?
+  i +%= 1
+  end = i
+  invoke graphql_word_offsets(end) ?
+  width = end -% start
+  guard width == size else next
+  at = 0
+  compare:
+  guard at < size else found
+  match = start +% at
+  invoke graphql_words(match) ?
+  ch = name[at]
+  guard ch == match else next
+  at +%= 1
+  goto compare
+  found:
+  return i
+  unknown:
+  code = 0
 
-proc graphql_selection in src:bytes at:word key?:word width?:word field?:word field_width?:word next?:word ok = key width field field_width next err =
-surface frame {
-  let start:word, size:word, pos:word, ch:word, after:word;
-  invoke graphql_name(src, at, start, size) ?;
-  after = start +% size;
-  invoke sdl_skip(src, after, pos) ?;
-  bytes.load(ch, src, pos) else simple;
-  guard ch == 58 -> alias, simple;
-alias:
-  after = pos +% 1;
-  invoke graphql_name(src, after, field, field_width) ?;
-  next = field +% field_width;
-  goto done;
-simple:
-  field = start;
-  field_width = size;
-  next = after;
-done:
-  key = start;
-  width = size;
-  return ok;
-}
-end
+fn graphql_selection(src:bytes, at:word) -> key width field field_width next:word
+  let start size pos:word
+  start, size = graphql_name(src, at)?
+  after = start +% size
+  pos = sdl_skip(src, after)?
+  bytes.load(ch, src, pos) else simple
+  guard ch == 58 else simple
+  after = pos +% 1
+  field, field_width = graphql_name(src, after)?
+  next = field +% field_width
+  goto done
+  simple:
+  field = start
+  field_width = size
+  next = after
+  done:
+  key = start
+  width = size
 
-proc graphql_put_name in name:bytes out:mutbytes at:word next?:word ok = next err =
-surface frame {
-  let size:word, pos:word, copied:word;
-  size = name.len;
-  out.u16le[at] = size;
-  pos = at +% 2;
-  invoke byte_copy(name, out[pos,size], copied) ?;
-  next = pos +% size;
-  return ok;
-}
-end
+fn graphql_put_name(name:bytes, edit out:mutbytes, at:word) -> next:word
+  let copied:word
+  size = name.len
+  out.u16le[at] = size
+  pos = at +% 2
+  invoke byte_copy(name, out[pos,size], copied) ?
+  next = pos +% size
 
-proc graphql_open_gap in out:mutbytes at:word end:word width:word ok = err =
-surface frame {
-  let from:word, to:word, ch:word;
-  from = end;
-shift:
-  guard at < from else done;
-  from = from -% 1;
-  to = from +% width;
-  ch = out[from];
-  out[to] = ch;
-  goto shift;
-done:
-  return ok;
-}
-end
+fn graphql_open_gap(out:mutbytes, at end width:word)
+  from = end
+  shift:
+  guard at < from else done
+  from -%= 1
+  to = from +% width
+  ch = out[from]
+  out[to] = ch
+  goto shift
+  done:
 
-proc graphql_operation in src:bytes selector:bytes open?:word ok = open err =
-surface frame {
-  let at:word, pos:word, ch:word, name:word, size:word, keyword:word, after:word, operation:word, operation_width:word, selector_width:word, same:word;
-  selector_width = selector.len;
-  invoke sdl_skip(src, 0, at) ?;
-  ch = src[at];
-  if ch != 123 {
-    invoke graphql_name(src, at, name, size) ?;
-    invoke graphql_word(src[name,size], keyword) ?;
-    guard keyword == 1;
-    after = name +% size;
-    invoke sdl_skip(src, after, pos) ?;
-    ch = src[pos];
-    if ch != 123 {
-      invoke graphql_name(src, pos, operation, operation_width) ?;
-      if selector_width != 0 {
-        invoke byte_equal(src[operation,operation_width], selector, same) ?;
-        guard same == 1;
-      }
-      after = operation +% operation_width;
-      invoke sdl_punct(src, after, 123, open) ?;
-      return ok;
-    }
-    guard selector_width == 0;
-    open = pos +% 1;
-    return ok;
-  }
-  guard selector_width == 0;
-  open = at +% 1;
-  return ok;
-}
-end
+fn graphql_operation(src selector:bytes) -> open:word
+  let at pos name size keyword operation operation_width same:word
+  selector_width = selector.len
+  at = sdl_skip(src, 0)?
+  ch = src[at]
+  if ch != 123
+    name, size = graphql_name(src, at)?
+    invoke graphql_word(src[name,size], keyword) ?
+    guard keyword == 1
+    after = name +% size
+    pos = sdl_skip(src, after)?
+    ch = src[pos]
+    if ch != 123
+      operation, operation_width = graphql_name(src, pos)?
+      if selector_width != 0
+        invoke byte_equal(src[operation,operation_width], selector, same) ?
+        guard same == 1
+      after = operation +% operation_width
+      return sdl_punct(src, after, 123)?
+    guard selector_width == 0
+    return pos +% 1
+  guard selector_width == 0
+  open = at +% 1
 
-proc graphql_operation_end in src:bytes at:word ok = err =
-surface frame {
-  let close:word, end:word, size:word;
-  invoke sdl_punct(src, at, 125, close) ?;
-  invoke sdl_skip(src, close, end) ?;
-  size = src.len;
-  guard end == size;
-  return ok;
-}
-end
+fn graphql_operation_end(src:bytes, at:word)
+  let close end:word
+  close = sdl_punct(src, at, 125)?
+  end = sdl_skip(src, close)?
+  size = src.len
+  guard end == size
 
-proc graphql_document_id in src:bytes at:word out:mutbytes next?:word empty?:word ok = next empty err =
-surface frame {
-  let start:word, ch:word, end:word, size:word, integer_end:word, digit:word, i:word;
-  invoke sdl_skip(src, at, start) ?;
-  ch = src[start];
-  if ch == 34 {
-    invoke json_string(src, start, out, end, size) ?;
-    invoke docid_text_valid(out[0,size]) -> found, missing;
-  }
-  invoke span_number(src, start, end, integer_end) ?;
-  guard integer_end == end;
-  bytes.load(ch, src, end) else missing;
-  digit = ch -% 48;
-  guard 10 <= digit;  # a second digit after a leading zero is invalid
-  goto missing;
-found:
-  next = end;
-  empty = 0;
-  return ok;
-missing:
-  i = 0;
-zero:
-  guard i < 40 else done;
-  out[i] = 0;
-  i = i +% 1;
-  goto zero;
-done:
-  next = end;
-  empty = 1;
-  return ok;
-}
-end
+fn graphql_document_id(src:bytes, at:word, edit out:mutbytes) -> next empty:word
+  let start end size integer_end:word
+  start = sdl_skip(src, at)?
+  ch = src[start]
+  if ch == 34
+    invoke json_string(src, start, out, end, size) ?
+    invoke docid_text_valid(out[0,size]) -> found, missing
+  end, integer_end = span_number(src, start)?
+  guard integer_end == end
+  bytes.load(ch, src, end) else missing
+  digit = ch -% 48
+  guard 10 <= digit # a second digit after a leading zero is invalid
+  goto missing
+  found:
+  return end, 0
+  missing:
+  i = 0
+  zero:
+  guard i < 40 else done
+  out[i] = 0
+  i +%= 1
+  goto zero
+  done:
+  next = end
+  empty = 1
 
-private proc graphql_envelope in json:bytes work:mutbytes query?:word operation?:word status?:word ok = query operation status err =
-surface frame {
-  let n:word, span:word, kind:word, tail:word, start:word, pos:word, ch:word, key_end:word, key_width:word, code:word, colon:word, value:word, value_end:word, value_kind:word, flag:word, seen:word, had:word, query_at:word, operation_at:word, member:word, child:word, marker:word;
-  n = json.len;
-  invoke json_value_span(json, 0, work, span, kind) else malformed;
-  invoke span_space(json, span, tail) ?;
-  guard tail == n else malformed;
-  guard kind == 6 else malformed;
-  invoke span_space(json, 0, start) ?;
-  start = start +% 1;
-  seen = 0;
-  query_at = 0;
-  operation_at = 0;
-next:
-  invoke span_space(json, start, pos) ?;
-  ch = json[pos];
-  guard ch == 125 -> done, read_key;
-read_key:
-  invoke json_string(json, pos, work, key_end, key_width) ?;
-  invoke graphql_word(work[0,key_width], code) ?;
-  invoke span_space(json, key_end, colon) ?;
-  colon = colon +% 1;
-  invoke span_space(json, colon, value) ?;
-  invoke json_value_span(json, value, work, value_end, value_kind) ?;
-  if code != 1 {
-    if code != 2 {
-      guard code == 3 else unsupported;
-      flag = 4;
-      guard value_kind == 1 -> recorded, empty_object;
-    empty_object:
-      guard value_kind == 6 else unsupported;
-      member = value +% 1;
-      invoke span_space(json, member, child) ?;
-      marker = json[child];
-      guard marker == 125 else unsupported;
-      drop(child);
-      drop(member);
-      goto recorded;
-    }
-    flag = 2;
-    guard value_kind == 1 -> recorded, operation_string;
-  operation_string:
-    guard value_kind == 5 else unsupported;
-    operation_at = value;
-    goto recorded;
-  }
-  guard value_kind == 5 else malformed;
-  flag = 1;
-  query_at = value;
-recorded:
-  had = seen & flag;
-  guard had == 0 else unsupported;
-  seen = seen | flag;
-  invoke span_space(json, value_end, member) ?;
-  ch = json[member];
-  guard ch == 125 -> done, more;
-more:
-  start = member +% 1;
-  drop(pos);
-  drop(key_end);
-  drop(key_width);
-  drop(code);
-  drop(colon);
-  drop(value);
-  drop(value_end);
-  drop(value_kind);
-  drop(member);
-  goto next;
-done:
-  had = seen & 1;
-  guard had == 1 else malformed;
-  query = query_at;
-  operation = operation_at;
-  status = 0;
-  return ok;
-unsupported:
-  query = 0;
-  operation = 0;
-  status = 1;
-  return ok;
-malformed:
-  query = 0;
-  operation = 0;
-  status = 2;
-  return ok;
-}
-end
+private fn graphql_envelope(json:bytes, edit work:mutbytes) -> query operation status:word
+  let span kind tail pos key_end key_width code colon value value_end value_kind child:word
+  n = json.len
+  invoke json_value_span(json, 0, work, span, kind) else malformed
+  invoke span_space(json, span, tail) ?
+  guard tail == n else malformed
+  guard kind == 6 else malformed
+  invoke span_space(json, 0, start) ?
+  start +%= 1
+  seen = 0
+  query_at = 0
+  operation_at = 0
+  next:
+  invoke span_space(json, start, pos) ?
+  ch = json[pos]
+  guard ch != 125 else done
+  invoke json_string(json, pos, work, key_end, key_width) ?
+  invoke graphql_word(work[0,key_width], code) ?
+  invoke span_space(json, key_end, colon) ?
+  colon +%= 1
+  invoke span_space(json, colon, value) ?
+  value_end, value_kind = json_value_span(json, value, edit work)?
+  if code != 1
+    if code != 2
+      guard code == 3 else unsupported
+      flag = 4
+      guard value_kind != 1 else recorded
+      guard value_kind == 6 else unsupported
+      member = value +% 1
+      invoke span_space(json, member, child) ?
+      marker = json[child]
+      guard marker == 125 else unsupported
+      drop(child)
+      drop(member)
+      goto recorded
+    flag = 2
+    guard value_kind != 1 else recorded
+    guard value_kind == 5 else unsupported
+    operation_at = value
+    goto recorded
+  guard value_kind == 5 else malformed
+  flag = 1
+  query_at = value
+  recorded:
+  had = seen & flag
+  guard had == 0 else unsupported
+  seen |= flag
+  invoke span_space(json, value_end, member) ?
+  ch = json[member]
+  guard ch != 125 else done
+  start = member +% 1
+  drop pos, key_end, key_width, code, colon, value, value_end, value_kind, member
+  goto next
+  done:
+  had = seen & 1
+  guard had == 1 else malformed
+  return query_at, operation_at, 0
+  unsupported:
+  return 0, 0, 1
+  malformed:
+  query = 0
+  operation = 0
+  status = 2
 
-proc graphql_request_query in json:bytes work:mutbytes selector:mutbytes query_width?:word selector_width?:word status?:word ok = query_width selector_width status err =
-surface frame {
-  let query:word, operation:word, parsed:word, query_end:word, size:word, operation_end:word;
-  invoke graphql_envelope(json, work, query, operation, parsed) ?;
-  if parsed != 0 {
-    query_width = 0;
-    selector_width = 0;
-    status = parsed;
-    return ok;
-  }
-  invoke json_string(json, query, work, query_end, size) ?;
-  if operation == 0 {
-    selector_width = 0;
-    goto ready;
-  }
-  invoke json_string(json, operation, selector, operation_end, selector_width) ?;
-ready:
-  query_width = size;
-  status = 0;
-  return ok;
-}
-end
+fn graphql_request_query(json:bytes, edit work selector:mutbytes) -> query_width selector_width status:word
+  let query operation parsed query_end size operation_end:word
+  query, operation, parsed = graphql_envelope(json, edit work)?
+  if parsed != 0
+    return 0, 0, parsed
+  invoke json_string(json, query, work, query_end, size) ?
+  if operation == 0
+    selector_width = 0
+    goto ready
+  invoke json_string(json, operation, selector, operation_end, selector_width) ?
+  ready:
+  query_width = size
+  status = 0

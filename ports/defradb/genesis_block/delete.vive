@@ -2,55 +2,42 @@
 import composite.vive
 import value.vive
 
-private proc delete_heads in output:mutbytes cursor:word first:bytes second:bytes next?:word ok = next err =
-surface frame {
-  let item:word, middle:word;
-  invoke cbor_heads_at(output, cursor, 2, item) ?;
-  invoke cbor_cid_at(output, item, first, middle) ?;
-  invoke cbor_cid_at(output, middle, second, next) ?;
-  return ok;
-}
-end
+private fn delete_heads(edit output:mutbytes, cursor:word, first second:bytes) -> next:word
+  let item middle:word
+  invoke cbor_heads_at(output, cursor, 2, item) ?
+  invoke cbor_cid_at(output, item, first, middle) ?
+  invoke cbor_cid_at(output, middle, second, next) ?
 
 # A delete adds one composite and no field delta. The caller supplies its
 # snapshot maximum. Rust includes non-composite fields in that maximum.
-proc document_delete in version:bytes heads:bytes max_priority:word parent:mutbytes work:mutbytes frame:mutbytes written?:word ok = written err =
-surface frame {
-  let length:word, priority:word, entries:word, at:word, size:word, prefix:word, order:word;
-  guard max_priority < 0xffffffffffffffff;
-  priority = max_priority +% 1;
-  length = heads.len;
-  if length == 0 {
-    entries = 1;
-    goto delta;
-  }
-  if length != 36 {
-    guard length == 72;
-    prefix = heads.u32be[36];
-    guard prefix == 0x01711220;
-  }
-  prefix = heads.u32be[0];
-  guard prefix == 0x01711220;
-  entries = 2;
-delta:
-  invoke composite_delta_block(entries, version, priority, 2, parent, at) ?;
-  if length == 0 {
-    size = at;
-    goto finish;
-  }
-  if length == 36 {
-    invoke cbor_single_head_at(parent, at, heads, size) ?;
-    goto finish;
-  }
-  invoke document_cid_order(heads[0,36], heads[36,36], work, order) ?;
-  if order == 2 {
-    invoke delete_heads(parent, at, heads[36,36], heads[0,36], size) ?;
-    goto finish;
-  }
-  invoke delete_heads(parent, at, heads[0,36], heads[36,36], size) ?;
-finish:
-  invoke document_block_cid(parent[0,size], work, frame) ?;
-  written = size;
-  return ok;
-}
-end
+fn document_delete(version heads:bytes, max_priority:word, edit parent work frame:mutbytes) -> written:word
+  let at order:word
+  guard max_priority < 0xffffffffffffffff
+  priority = max_priority +% 1
+  length = heads.len
+  if length == 0
+    entries = 1
+    goto delta
+  if length != 36
+    guard length == 72
+    prefix = heads.u32be[36]
+    guard prefix == 0x01711220
+  prefix = heads.u32be[0]
+  guard prefix == 0x01711220
+  entries = 2
+  delta:
+  invoke composite_delta_block(entries, version, priority, 2, parent, at) ?
+  if length == 0
+    size = at
+    goto finish
+  if length == 36
+    invoke cbor_single_head_at(parent, at, heads, size) ?
+    goto finish
+  invoke document_cid_order(heads[0,36], heads[36,36], work, order) ?
+  if order == 2
+    invoke delete_heads(parent, at, heads[36,36], heads[0,36], size) ?
+    goto finish
+  invoke delete_heads(parent, at, heads[0,36], heads[36,36], size) ?
+  finish:
+  invoke document_block_cid(parent[0,size], work, frame) ?
+  written = size

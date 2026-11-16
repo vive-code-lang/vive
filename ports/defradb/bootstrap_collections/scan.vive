@@ -1,176 +1,152 @@
 import collections.vive
 
 # Field zero is the fixture's explicit ordinal. Field one can be missing.
-private proc seeded in initial:word tied:word peer:word registry?:Registry ok = registry err =
-surface frame {
-  let left:word, right:word, row0:word, row1:word, input:owner, short:owner;
-  left = 0;
-  right = 1;
-  row0 = 0;
-  row1 = 1;
-  invoke registry_create(registry) else failed;
-  invoke collection_create(registry, left) else drop_registry;
-  invoke collection_create(registry, right) else drop_registry;
-  owner.from(input, right, tied) else drop_registry;
-  invoke collection_insert(registry, left, row1, input) else drop_input;
-  owner.store(input, 0, left) else drop_input;
-  owner.store(input, 1, initial) else drop_input;
-  invoke collection_insert(registry, left, row0, input) else drop_input;
-  owner.store(input, 1, peer) else drop_input;
-  invoke collection_insert(registry, right, row0, input) else drop_input;
-  owner.from(short, right) else drop_input;
-  invoke collection_insert(registry, right, row1, short) else drop_short;
-  drop(short);
-  drop(input);
-  return ok;
-drop_short:
-  drop(short);
-drop_input:
-  drop(input);
-drop_registry:
-  drop(registry);
-failed:
-  return err;
-}
-end
+private fn seeded(initial:word, edit tied:word, peer:word) -> registry:Registry
+  let input short:owner
+  left = 0
+  right = 1
+  row0 = 0
+  row1 = 1
+  invoke registry_create(registry) else failed
+  invoke collection_create(registry, left) else drop_registry
+  invoke collection_create(registry, right) else drop_registry
+  owner.from(input, right, tied) else drop_registry
+  invoke collection_insert(registry, left, row1, input) else drop_input
+  owner.store(input, 0, left) else drop_input
+  owner.store(input, 1, initial) else drop_input
+  invoke collection_insert(registry, left, row0, input) else drop_input
+  owner.store(input, 1, peer) else drop_input
+  invoke collection_insert(registry, right, row0, input) else drop_input
+  owner.from(short, right) else drop_input
+  invoke collection_insert(registry, right, row1, short) else drop_short
+  drop(short)
+  drop(input)
+  return
+  drop_short:
+  drop(short)
+  drop_input:
+  drop(input)
+  drop_registry:
+  drop(registry)
+  failed:
+  fail
 
-private proc history in phase:word initial:word tied:word peer:word reuse:word registry?:Registry ok = registry err =
-surface frame {
-  let left:word, right:word, row0:word, row1:word, input:owner;
-  left = 0;
-  right = 1;
-  row0 = 0;
-  row1 = 1;
-  guard phase == 7 else create;
-  invoke registry_create(registry) else failed;
-  return ok;
-create:
-  invoke seeded(initial, tied, peer, registry) else failed;
-  guard phase == 0 else update;
-  return ok;
-update:
-  owner.from(input, left, tied) else drop_registry;
-  invoke collection_update(registry, left, row0, input) else drop_input;
-  guard phase == 1 else erase;
-  goto finish;
-erase:
-  invoke collection_delete(registry, left, row0) else drop_input;
-  guard phase == 2 else replace;
-  goto finish;
-replace:
-  owner.store(input, 1, reuse) else drop_input;
-  invoke collection_insert(registry, left, row0, input) else drop_input;
-  guard phase == 3 else shorten;
-  goto finish;
-shorten:
-  drop(input);
-  owner.from(input, right) else drop_registry;
-  invoke collection_update(registry, left, row1, input) else drop_input;
-  guard phase == 4 else erase_peer;
-  goto finish;
-erase_peer:
-  invoke collection_delete(registry, right, row0) else drop_input;
-  guard phase == 5 else empty_left;
-  goto finish;
-empty_left:
-  guard phase == 6 else drop_input;
-  invoke collection_delete(registry, left, row0) else drop_input;
-  invoke collection_delete(registry, left, row1) else drop_input;
-finish:
-  drop(input);
-  return ok;
-drop_input:
-  drop(input);
-drop_registry:
-  drop(registry);
-failed:
-  return err;
-}
-end
+private fn history(phase initial:word, edit tied:word, peer reuse:word) -> registry:Registry
+  let input:owner
+  left = 0
+  right = 1
+  row0 = 0
+  row1 = 1
+  guard phase == 7 else create
+  invoke registry_create(registry) else failed
+  return
+  create:
+  invoke seeded(initial, tied, peer, registry) else failed
+  guard phase == 0 else update
+  return
+  update:
+  owner.from(input, left, tied) else drop_registry
+  invoke collection_update(registry, left, row0, input) else drop_input
+  guard phase == 1 else erase
+  goto finish
+  erase:
+  invoke collection_delete(registry, left, row0) else drop_input
+  guard phase == 2 else replace
+  goto finish
+  replace:
+  owner.store(input, 1, reuse) else drop_input
+  invoke collection_insert(registry, left, row0, input) else drop_input
+  guard phase == 3 else shorten
+  goto finish
+  shorten:
+  drop(input)
+  owner.from(input, right) else drop_registry
+  invoke collection_update(registry, left, row1, input) else drop_input
+  guard phase == 4 else erase_peer
+  goto finish
+  erase_peer:
+  invoke collection_delete(registry, right, row0) else drop_input
+  guard phase == 5 else empty_left
+  goto finish
+  empty_left:
+  guard phase == 6 else drop_input
+  invoke collection_delete(registry, left, row0) else drop_input
+  invoke collection_delete(registry, left, row1) else drop_input
+  finish:
+  drop(input)
+  return
+  drop_input:
+  drop(input)
+  drop_registry:
+  drop(registry)
+  failed:
+  fail
 
 # Visit successive matches on the same borrowed registry.
-proc scan_probe in phase:word selector:word start:word field:word filtered:word filter_field:word expected:word ordinal:word initial:word tied:word peer:word reuse:word handle?:word present?:word value?:word ok = handle present value err =
-surface frame {
-  let registry:Registry, view:ref<Registry>, cursor:word, remaining:word;
-  invoke history(phase, initial, tied, peer, reuse, registry) else failed;
-  ref.local(view, registry);
-  cursor = start +% 0;
-  remaining = ordinal +% 0;
-next:
-  invoke collection_next(view, selector, cursor, field, filtered, filter_field, expected, handle, present, value) else exhausted;
-  guard remaining == 0 else advance;
-  drop(view);
-  drop(registry);
-  return ok;
-advance:
-  cursor = handle +% 1;
-  drop(handle);
-  drop(present);
-  drop(value);
-  remaining = remaining -% 1;
-  goto next;
-exhausted:
-  drop(view);
-  drop(registry);
-failed:
-  return err;
-}
-end
+fn scan_probe(phase selector start field filtered filter_field expected ordinal initial:word, edit tied:word, peer reuse:word) -> handle present value:word
+  let registry:Registry, view:ref<Registry>
+  invoke history(phase, initial, tied, peer, reuse, registry) else failed
+  ref.local(view, registry)
+  cursor = start +% 0
+  remaining = ordinal +% 0
+  next:
+  invoke collection_next(view, selector, cursor, field, filtered, filter_field, expected, handle, present, value) else exhausted
+  guard remaining == 0 else advance
+  drop(view)
+  drop(registry)
+  return
+  advance:
+  cursor = handle +% 1
+  drop handle, present, value
+  remaining -%= 1
+  goto next
+  exhausted:
+  drop(view)
+  drop(registry)
+  failed:
+  fail
 
 # The CLI's reference entry exposes one scalar output at a time.
-proc observe in phase:word selector:word start:word field:word filtered:word filter_field:word expected:word ordinal:word initial:word tied:word peer:word reuse:word which:word result?:word ok = result err =
-surface frame {
-  let handle:word, present:word, value:word;
-  invoke scan_probe(phase, selector, start, field, filtered, filter_field, expected, ordinal, initial, tied, peer, reuse, handle, present, value) else failed;
-  guard which == 0 else presence;
-  result = handle +% 0;
-  return ok;
-presence:
-  guard which == 1 else selected;
-  result = present +% 0;
-  return ok;
-selected:
-  guard which == 2 else failed;
-  result = value +% 0;
-  return ok;
-failed:
-  return err;
-}
-end
+fn observe(phase selector start field filtered filter_field expected ordinal initial:word, edit tied:word, peer reuse which:word) -> result:word
+  let handle present value:word
+  invoke scan_probe(phase, selector, start, field, filtered, filter_field, expected, ordinal, initial, tied, peer, reuse, handle, present, value) ?
+  guard which == 0 else presence
+  return handle +% 0
+  presence:
+  guard which == 1 else selected
+  return present +% 0
+  selected:
+  guard which == 2
+  return value +% 0
 
 # Capture an equality match, delete its lower neighbor, then scan over the hole.
-proc main in result?:word ok result err -
-surface frame {
-  let registry:Registry, view:ref<Registry>, initial:word, tied:word, peer:word, left:word, start:word, field:word, key:word, on:word, off:word, handle:word, present:word, first:word, after:word;
-  initial = 11;
-  tied = 29;
-  peer = 71;
-  left = 0;
-  start = 0;
-  field = 1;
-  key = 1;
-  on = 1;
-  off = 0;
-  invoke seeded(initial, tied, peer, registry) else failed;
-  ref.local(view, registry);
-  invoke collection_next(view, left, start, field, on, key, tied, handle, present, first) else drop_view;
-  drop(view);
-  drop(handle);
-  drop(present);
-  invoke collection_delete(registry, left, start) else drop_registry;
-  ref.local(view, registry);
-  invoke collection_next(view, left, start, field, off, key, tied, handle, present, after) else drop_view;
-  guard handle == 1 else drop_view;
-  guard after == tied else drop_view;
-  result = first +% 0;
-  drop(view);
-  drop(registry);
-  return ok;
-drop_view:
-  drop(view);
-drop_registry:
-  drop(registry);
-failed:
-  return err;
-}
-end
+fn main() -> result:word
+  let registry:Registry, view:ref<Registry>, handle present first after:word
+  initial = 11
+  tied = 29
+  peer = 71
+  left = 0
+  start = 0
+  field = 1
+  key = 1
+  on = 1
+  off = 0
+  invoke seeded(initial, tied, peer, registry) else failed
+  ref.local(view, registry)
+  invoke collection_next(view, left, start, field, on, key, tied, handle, present, first) else drop_view
+  drop view, handle, present
+  invoke collection_delete(registry, left, start) else drop_registry
+  ref.local(view, registry)
+  invoke collection_next(view, left, start, field, off, key, tied, handle, present, after) else drop_view
+  guard handle == 1 else drop_view
+  guard after == tied else drop_view
+  result = first +% 0
+  drop(view)
+  drop(registry)
+  return
+  drop_view:
+  drop(view)
+  drop_registry:
+  drop(registry)
+  failed:
+  fail

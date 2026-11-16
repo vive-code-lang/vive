@@ -1,8 +1,3 @@
 import text.vive
 
-proc encode in frame:bytes text:mutbytes written?:word ok = written err =
-surface frame {
-  invoke cid_text(frame, text, written) ?;
-  return ok;
-}
-end
+fn encode(frame:bytes, edit text:mutbytes) -> written:word = cid_text(frame, text)?

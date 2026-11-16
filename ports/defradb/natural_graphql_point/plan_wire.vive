@@ -3,193 +3,139 @@ import ../../../core/std/byte_order.vive
 
 # The request producer writes nonempty length-prefixed names. A window-error
 # event uses the same encoding for its literal, which may be empty.
-private proc plan_string in wire:bytes at:word start?:word size?:word ok = start size err =
-surface frame {
-  let n:word, pos:word, len:word, available:word;
-  n = wire.len;
-  len = wire.u16le[at];
-  pos = at +% 2;
-  available = n -% pos;
-  guard len <= available;
-  start = pos;
-  size = len;
-  return ok;
-}
-end
+private fn plan_string(wire:bytes, at:word) -> start size:word
+  n = wire.len
+  len = wire.u16le[at]
+  pos = at +% 2
+  available = n -% pos
+  guard len <= available
+  start = pos
+  size = len
 
-private proc plan_names in wire:bytes at:word response?:word rsize?:word source?:word ssize?:word ok = response rsize source ssize err =
-surface frame {
-  let a:word, b:word, c:word, d:word, pos:word;
-  invoke plan_string(wire, at, a, b) ?;
-  guard 0 < b;
-  pos = a +% b;
-  invoke plan_string(wire, pos, c, d) ?;
-  guard 0 < d;
-  response = a;
-  rsize = b;
-  source = c;
-  ssize = d;
-  return ok;
-}
-end
+private fn plan_names(wire:bytes, at:word) -> response rsize source ssize:word
+  let a b c d:word
+  a, b = plan_string(wire, at)?
+  guard 0 < b
+  pos = a +% b
+  c, d = plan_string(wire, pos)?
+  guard 0 < d
+  response = a
+  rsize = b
+  source = c
+  ssize = d
 
-proc point_plan_header in wire:bytes flags?:word response?:word rsize?:word source?:word ssize?:word offset?:word limit?:word errors?:word esize?:word fields?:word ok = flags response rsize source ssize offset limit errors esize fields err =
-surface frame {
-  let f:word, a:word, b:word, c:word, d:word, at:word, bit:word, o:word, l:word, e:word, z:word, n:word, room:word;
-  f = wire.u8[0];
-  invoke plan_names(wire, 41, a, b, c, d) ?;
-  at = c +% d;
-  o = 0;
-  l = 0;
-  e = 0;
-  z = 0;
-  bit = f & 128;
-  if bit != 0 {
-    z = wire.u16le[at];
-    at = at +% 2;
-    o = wire.u64le[at];
-    at = at +% 8;
-    l = wire.u64le[at];
-    e = at +% 8;
-    n = wire.len;
-    room = n -% e;
-    guard z <= room;
-    at = e +% z;
-  }
-  flags = f;
-  response = a;
-  rsize = b;
-  source = c;
-  ssize = d;
-  offset = o;
-  limit = l;
-  errors = e;
-  esize = z;
-  fields = at;
-  return ok;
-}
-end
+fn point_plan_header(wire:bytes) -> flags response rsize source ssize offset limit errors esize fields:word
+  let a b c d:word
+  f = wire.u8[0]
+  invoke plan_names(wire, 41, a, b, c, d) ?
+  at = c +% d
+  o = 0
+  l = 0
+  e = 0
+  z = 0
+  bit = f & 128
+  if bit != 0
+    z = wire.u16le[at]
+    at +%= 2
+    o = wire.u64le[at]
+    at +%= 8
+    l = wire.u64le[at]
+    e = at +% 8
+    room = wire.len -% e
+    guard z <= room
+    at = e +% z
+  flags = f
+  response = a
+  rsize = b
+  source = c
+  ssize = d
+  offset = o
+  limit = l
+  errors = e
+  esize = z
+  fields = at
 
-proc point_plan_field in wire:bytes at:word ordinal?:word response?:word rsize?:word source?:word ssize?:word ok = ordinal response rsize source ssize err =
-surface frame {
-  let id:word, pos:word;
-  id = wire.u16le[at];
-  pos = at +% 2;
-  invoke plan_names(wire, pos, response, rsize, source, ssize) ?;
-  ordinal = id;
-  return ok;
-}
-end
+fn point_plan_field(wire:bytes, at:word) -> ordinal response rsize source ssize:word
+  id = wire.u16le[at]
+  pos = at +% 2
+  response, rsize, source, ssize = plan_names(wire, pos)?
+  ordinal = id
 
-proc point_plan_event in wire:bytes at:word first:word argument?:word kind?:word duplicate?:word next_ordinal?:word literal?:word length?:word ok = argument kind duplicate next_ordinal literal length err =
-surface frame {
-  let id:word, flags:word, ty:word, seq:word, pos:word;
-  id = wire.u8[at];
-  guard 1 <= id;
-  guard id <= 2;
-  pos = at +% 1;
-  flags = wire.u8[pos];
-  ty = flags & 127;
-  guard ty <= 3;
-  pos = at +% 2;
-  seq = wire.u16le[pos];
-  guard first <= seq;
-  pos = at +% 4;
-  invoke plan_string(wire, pos, literal, length) ?;
-  argument = id;
-  kind = ty;
-  duplicate = flags >> 7;
-  next_ordinal = seq +% 1;
-  return ok;
-}
-end
+fn point_plan_event(wire:bytes, at first:word) -> argument kind duplicate next_ordinal literal length:word
+  id = wire.u8[at]
+  guard 1 <= id
+  guard id <= 2
+  pos = at +% 1
+  flags = wire.u8[pos]
+  ty = flags & 127
+  guard ty <= 3
+  pos = at +% 2
+  seq = wire.u16le[pos]
+  guard first <= seq
+  pos = at +% 4
+  literal, length = plan_string(wire, pos)?
+  argument = id
+  kind = ty
+  duplicate = flags >> 7
+  next_ordinal = seq +% 1
 
 # Field records are grouped by response name in the emitted request.
-private proc field_name in wire:bytes positions:span index:word source:word at?:word size?:word ok = at size err =
-surface frame {
-  let record:word, pos:word, start:word, n:word;
-  record = positions[index];
-  pos = record +% 2;
-  invoke plan_string(wire, pos, start, n) ?;
-  if source == 0 {
-    at = start;
-    size = n;
-    return ok;
-  }
-  pos = start +% n;
-  invoke plan_string(wire, pos, at, size) ?;
-  return ok;
-}
-end
+private fn field_name(wire:bytes, positions:span, index source:word) -> at size:word
+  let start n:word
+  pos = positions[index] +% 2
+  start, n = plan_string(wire, pos)?
+  if source == 0
+    return start, n
+  pos = start +% n
+  at, size = plan_string(wire, pos)?
 
-private proc same_field_name in wire:bytes positions:span i:word j:word source:word yes?:word ok = yes err =
-surface frame {
-  let a:word, b:word, n:word, m:word;
-  invoke field_name(wire, positions, i, source, a, n) ?;
-  invoke field_name(wire, positions, j, source, b, m) ?;
-  invoke byte_equal(wire[a,n], wire[b,m], yes) ?;
-  return ok;
-}
-end
+private fn same_field_name(wire:bytes, edit positions:span, i j source:word) -> yes:word
+  let a b n m:word
+  a, n = field_name(wire, positions, i, source)?
+  b, m = field_name(wire, positions, j, source)?
+  invoke byte_equal(wire[a,n], wire[b,m], yes) ?
 
 # Only the first member visits a group. Its stop is exclusive.
-proc point_alias_group in wire:bytes positions:span index:word stop?:word ok = stop err =
-surface frame {
-  let n:word, j:word, same:word;
-  n = positions.len;
-  guard index < n;
-  if index != 0 {
-    j = index -% 1;
-    invoke same_field_name(wire, positions, j, index, 0, same) ?;
-    if same == 1 {
-      stop = index;
-      return ok;
-    }
-    drop(same);
-  }
-  j = index +% 1;
-next:
-  guard j < n -> compare, done;
-compare:
-  invoke same_field_name(wire, positions, index, j, 0, same) ?;
-  guard same == 0 -> done, advance;
-advance:
-  drop(same);
-  j = j +% 1;
-  goto next;
-done:
-  stop = j;
-  return ok;
-}
-end
+fn point_alias_group(wire:bytes, edit positions:span, index:word) -> stop:word
+  let same:word
+  n = positions.len
+  guard index < n
+  if index != 0
+    j = index -% 1
+    invoke same_field_name(wire, positions, j, index, 0, same) ?
+    if same == 1
+      return index
+    drop(same)
+  j = index +% 1
+  next:
+  guard j < n else done
+  invoke same_field_name(wire, positions, index, j, 0, same) ?
+  guard same != 0 else done
+  drop(same)
+  j +%= 1
+  goto next
+  done:
+  stop = j
 
 # Resume after a reported pair. A pair at stop marks the end of the group.
-proc point_conflict_pair in wire:bytes positions:span first:word second:word stop:word left?:word right?:word ok = left right err =
-surface frame {
-  let i:word, j:word, same:word;
-  i = first;
-  j = second;
-outer:
-  guard i < stop -> inner, done;
-inner:
-  if j < stop {
-    invoke same_field_name(wire, positions, i, j, 1, same) ?;
-    guard same == 0 -> conflict, next;
-  next:
-    drop(same);
-    j = j +% 1;
-    goto inner;
-  }
-  i = i +% 1;
-  j = i +% 1;
-  goto outer;
-conflict:
-  left = i;
-  right = j;
-  return ok;
-done:
-  left = stop;
-  right = stop;
-  return ok;
-}
-end
+fn point_conflict_pair(wire:bytes, edit positions:span, first second stop:word) -> left right:word
+  let same:word
+  i = first
+  j = second
+  outer:
+  guard i < stop else done
+  inner:
+  if j < stop
+    invoke same_field_name(wire, positions, i, j, 1, same) ?
+    guard same != 0 else conflict
+    drop(same)
+    j +%= 1
+    goto inner
+  i +%= 1
+  j = i +% 1
+  goto outer
+  conflict:
+  return i, j
+  done:
+  left = stop
+  right = stop

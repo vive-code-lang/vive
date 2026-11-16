@@ -5,48 +5,36 @@ import counter.vive
 import value.vive
 import ../genesis_identity/identity.vive
 
-private proc field_block in version:bytes name:bytes kind:word number:word text:bytes data:mutbytes body:mutbytes work:mutbytes frame:mutbytes written?:word ok = written err =
-surface frame {
-  let value_size:word, body_size:word;
-  if kind == 2 {
-    invoke cbor_int_at(data, 0, number, value_size) ?;
-    invoke counter_delta_block(1, name, version, data[0,value_size], 0, 1, body, body_size) ?;
-    goto hash;
-  }
-  invoke scalar_value(kind, number, text, data, value_size) ?;
-  invoke genesis_lww(name, version, data[0,value_size], 1, body, body_size) ?;
-hash:
-  invoke document_block_cid(body[0,body_size], work, frame) ?;
-  written = body_size;
-  return ok;
-}
-end
+private fn field_block(version name:bytes, kind number:word, text:bytes, edit data body work frame:mutbytes) -> written:word
+  let value_size body_size:word
+  if kind == 2
+    invoke cbor_int_at(data, 0, number, value_size) ?
+    invoke counter_delta_block(1, name, version, data[0,value_size], 0, 1, body, body_size) ?
+    goto hash
+  value_size = scalar_value(kind, number, text, edit data)?
+  invoke genesis_lww(name, version, data[0,value_size], 1, body, body_size) ?
+  hash:
+  invoke document_block_cid(body[0,body_size], work, frame) ?
+  written = body_size
 
 # Construct zero, one or two unsigned field blocks and their active genesis parent.
 # Scratch bytes 136..208 retain both child CID frames for the caller.
-proc document_genesis in version:bytes count:word name_a:bytes kind_a:word number_a:word text_a:bytes name_b:bytes kind_b:word number_b:word text_b:bytes data:mutbytes field_a:mutbytes field_b:mutbytes parent:mutbytes work:mutbytes identity:mutbytes a_size?:word b_size?:word parent_size?:word ok = a_size b_size parent_size err =
-surface frame {
-  let a:word, b:word, size:word;
-  if count == 0 {
-    a = 0;
-    b = 0;
-    goto parent_block;
-  }
-  if count != 1 {
-    guard count == 2;
-  }
-  invoke field_block(version, name_a, kind_a, number_a, text_a, data, field_a, work[0,136], work[136,36], a) ?;
-  if count == 2 {
-    invoke field_block(version, name_b, kind_b, number_b, text_b, data, field_b, work[0,136], work[172,36], b) ?;
-    goto parent_block;
-  }
-  b = 0;
-parent_block:
-  invoke genesis_composite(version, count, name_a, work[136,36], name_b, work[172,36], work[0,118], parent, size) ?;
-  invoke genesis_identity(parent[0,size], work[0,136], identity) ?;
-  a_size = a;
-  b_size = b;
-  parent_size = size;
-  return ok;
-}
-end
+fn document_genesis(version:bytes, count:word, name_a:bytes, kind_a number_a:word, text_a name_b:bytes, kind_b number_b:word, text_b:bytes, edit data field_a field_b parent work identity:mutbytes) -> a_size b_size parent_size:word
+  let size:word
+  if count == 0
+    a = 0
+    b = 0
+    goto parent_block
+  if count != 1
+    guard count == 2
+  invoke field_block(version, name_a, kind_a, number_a, text_a, data, field_a, work[0,136], work[136,36], a) ?
+  if count == 2
+    invoke field_block(version, name_b, kind_b, number_b, text_b, data, field_b, work[0,136], work[172,36], b) ?
+    goto parent_block
+  b = 0
+  parent_block:
+  invoke genesis_composite(version, count, name_a, work[136,36], name_b, work[172,36], work[0,118], parent, size) ?
+  invoke genesis_identity(parent[0,size], work[0,136], identity) ?
+  a_size = a
+  b_size = b
+  parent_size = size

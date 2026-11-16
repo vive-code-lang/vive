@@ -1,109 +1,87 @@
 import ../collections.vive
 import stdio.vive
 
-private proc write_fields in registry:Registry op:word col:word row:word a:word b:word ok = err =
-surface frame {
-  let input:owner;
-  owner.from(input, a, b) else failed;
-  if op == 2 {
-    invoke collection_insert(registry, col, row, input) -> accepted, refused;
-  }
-  invoke collection_update(registry, col, row, input) -> accepted, refused;
-accepted:
-  drop(input);
-  return ok;
-refused:
-  drop(input);
-failed:
-  return err;
-}
-end
-
-private proc step in registry:Registry more?:word ok registry more err registry
-surface frame {
-  let op:word, col:word, row:word, a:word, b:word, expected:word, code:word, value:word, present:word, projected:word, filtered:word, view:ref<Registry>;
-  invoke read_request(op, col, row, a, b, expected) else failed;
-  if op != 0 {
-    if op != 1 {
-      guard op == 2 -> fields, try_update;
-    try_update:
-      guard op == 3 -> fields, try_delete;
-    try_delete:
-      guard op == 4 -> remove, try_get;
-    try_get:
-      guard op == 5 -> get, try_scan;
-    try_scan:
-      guard op == 6 -> scan_all, try_equal;
-    try_equal:
-      guard op == 7 -> scan_equal, invalid;
-    }
-    invoke collection_create(registry, col) -> accepted, refused;
-  fields:
-    invoke write_fields(registry, op, col, row, a, b) -> accepted, refused;
-  remove:
-    invoke collection_delete(registry, col, row) -> accepted, refused;
-  get:
-    ref.local(view, registry);
-    invoke collection_get(view, col, row, a, value) else absent;
-    drop(view);
-    code = 1;
-    goto scalar;
-  scan_all:
-    filtered = 0;
-    goto scan;
-  scan_equal:
-    filtered = 1;
-  scan:
-    ref.local(view, registry);
-    invoke collection_next(view, col, row, a, filtered, b, expected, value, present, projected) else absent;
-    drop(view);
-    code = 4;
-    goto reply;
-  absent:
-    drop(view);
-  refused:
-    code = 2;
-    goto no_value;
-  invalid:
-    code = 3;
-    goto no_value;
+private fn write_fields(edit registry:Registry, op:word, edit col row a b:word)
+  let input:owner
+  owner.from(input, a, b) else failed
+  if op == 2
+    invoke collection_insert(registry, col, row, input) -> accepted, refused
+  invoke collection_update(registry, col, row, input) -> accepted, refused
   accepted:
-    code = 0;
-  no_value:
-    value = 0;
-  scalar:
-    present = 0;
-    projected = 0;
-  reply:
-    invoke write_answer(code, value, present, projected) else failed;
-    more = 1;
-    return ok;
-  }
-  more = 0;
-  return ok;
-failed:
-  return err;
-}
-end
+  drop(input)
+  return
+  refused:
+  drop(input)
+  failed:
+  fail
 
-proc session in result?:word ok result err -
-surface frame {
-  let registry:Registry, more:word, count:word;
-  invoke registry_create(registry) else failed;
-  count = 0;
-next:
-  invoke step(registry, more) else close;
-  if more != 0 {
-    drop(more);
-    count = count +% 1;
-    goto next;
-  }
-  result = count;
-  drop(registry);
-  return ok;
-close:
-  drop(registry);
-failed:
-  return err;
-}
-end
+private fn step(edit registry:Registry) -> more:word
+  let op col row a b expected:word, view:ref<Registry>
+  invoke read_request(op, col, row, a, b, expected) ?
+  if op != 0
+    if op != 1
+      guard op != 2 else fields
+      guard op != 3 else fields
+      guard op != 4 else remove
+      guard op != 5 else get
+      guard op != 6 else scan_all
+      guard op == 7 -> scan_equal, invalid
+    invoke collection_create(registry, col) -> accepted, refused
+    fields:
+    invoke write_fields(registry, op, col, row, a, b) -> accepted, refused
+    remove:
+    invoke collection_delete(registry, col, row) -> accepted, refused
+    get:
+    ref.local(view, registry)
+    invoke collection_get(view, col, row, a, value) else absent
+    drop(view)
+    code = 1
+    goto scalar
+    scan_all:
+    filtered = 0
+    goto scan
+    scan_equal:
+    filtered = 1
+    scan:
+    ref.local(view, registry)
+    invoke collection_next(view, col, row, a, filtered, b, expected, value, present, projected) else absent
+    drop(view)
+    code = 4
+    goto reply
+    absent:
+    drop(view)
+    refused:
+    code = 2
+    goto no_value
+    invalid:
+    code = 3
+    goto no_value
+    accepted:
+    code = 0
+    no_value:
+    value = 0
+    scalar:
+    present = 0
+    projected = 0
+    reply:
+    invoke write_answer(code, value, present, projected) ?
+    return 1
+  return 0
+
+fn session() -> result:word
+  let registry:Registry, more:word
+  invoke registry_create(registry) else failed
+  count = 0
+  next:
+  invoke step(registry, more) else close
+  if more != 0
+    drop(more)
+    count +%= 1
+    goto next
+  result = count
+  drop(registry)
+  return
+  close:
+  drop(registry)
+  failed:
+  fail

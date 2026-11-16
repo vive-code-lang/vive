@@ -1,20 +1,8 @@
 private foreign trusted nounwind proc read_line c bootstrap_read in op?:word col?:word row?:word a?:word b?:word expected?:word ok op col row a b expected err -
 private foreign trusted nounwind proc write_line c bootstrap_write in code:word value:word present:word projected:word ok = err =
 
-proc read_request in op?:word col?:word row?:word a?:word b?:word expected?:word ok op col row a b expected err -
-surface frame {
-  invoke read_line(op, col, row, a, b, expected) else failed;
-  return ok;
-failed:
-  return err;
-}
-end
+fn read_request() -> op col row a b expected:word
+  invoke read_line(op, col, row, a, b, expected) ?
 
-proc write_answer in code:word value:word present:word projected:word ok = err =
-surface frame {
-  invoke write_line(code, value, present, projected) else failed;
-  return ok;
-failed:
-  return err;
-}
-end
+fn write_answer(code value present projected:word)
+  invoke write_line(code, value, present, projected) ?
