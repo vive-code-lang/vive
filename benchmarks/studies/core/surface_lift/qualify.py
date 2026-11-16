@@ -156,6 +156,7 @@ def compare(rows, area, obj, rounds, calls):
     subprocess.run(['clang','-std=c11','-O3',Path(__file__).with_name('native.c'),'-o',host_runner,
                     *([] if sys.platform=='darwin' else ['-ldl'])],check=True)
     for i,row in enumerate(rows):
+        case_id=row.get('symbol_id',i)
         tape=tapes(row)
         buffers=byte_inputs() if row['borrowed'] else []
         if buffers:
@@ -164,11 +165,11 @@ def compare(rows, area, obj, rounds, calls):
         fs=[]
         witnesses=[]
         for arm in ('core','surface'):
-            fn=getattr(libs[arm],f'vive_case_{i}')
+            fn=getattr(libs[arm],f'vive_case_{case_id}')
             fn.argtypes=([ctypes.c_void_p,ctypes.c_size_t] if buffers else [])+[WORD]*row['arity']+[ctypes.POINTER(WORD)]
             fn.restype=ctypes.c_bool
             fs.append(fn)
-            witness=getattr(libs[arm],f'vive_witness_{i}')
+            witness=getattr(libs[arm],f'vive_witness_{case_id}')
             witness.argtypes,witness.restype=fn.argtypes,fn.restype
             witnesses.append(witness)
         hits=collections.Counter()
@@ -186,7 +187,7 @@ def compare(rows, area, obj, rounds, calls):
         native={}
         for shape in (() if mismatch else ('small','boundary')):
             # The timed tape is fixed for all trials; both arms consume the same ABI and data.
-            rng=random.Random(92+i)
+            rng=random.Random(92+case_id)
             choices=[v for v in INPUTS if v<=64] if shape=='small' else [*INPUTS, *[int(n,0) for n in CONSTANTS.findall(row['core_body'])]]
             data=area/'bytes.bin'
             if buffers:
@@ -196,14 +197,14 @@ def compare(rows, area, obj, rounds, calls):
             else:
                 words=[rng.choice(choices) for _ in range(256*max(1,row['arity']))]
             file=area/'tape.bin';file.write_bytes(struct.pack('='+str(len(words))+'Q',*words))
-            timed=subprocess.run([host_runner,area/'core.so',area/'surface.so',f'vive_case_{i}',
+            timed=subprocess.run([host_runner,area/'core.so',area/'surface.so',f'vive_case_{case_id}',
                 str(row['arity']+(8 if buffers else 0)),file,str(rounds),str(calls),data],text=True,capture_output=True)
             if timed.returncode:
                 mismatch=dict(timed_shape=shape,status=timed.returncode,stderr=timed.stderr)
                 break
             seq=timed.stdout
             native[shape]=[list(map(float,line.split())) for line in seq.splitlines()]
-        a,b=obj['core',i],obj['surface',i]
+        a,b=obj['core',case_id],obj['surface',case_id]
         report.append(dict(path=row['path'],name=row['name'],arity=row['arity'],borrowed=bool(buffers),text_bytes=[len(a),len(b)],
                            identical=a==b,observations=hits,mismatch=mismatch,runtime=native))
     return report
@@ -217,12 +218,26 @@ def main():
     p.add_argument('--rounds',type=int,default=15)
     p.add_argument('--calls',type=int,default=250000)
     p.add_argument('--paths',nargs='*')
+    p.add_argument('--repeat-built',help='time these comma-separated symbols again using the existing work directory')
     p.add_argument('--compiler',type=Path,default=ROOT/'core/.lake/build/bin/nativeC')
     a=p.parse_args()
     paths=a.paths or git('ls-files','core/std/*.vive','ports/**/*.vive').splitlines()
     rows=candidates(a.base,paths)
     a.work.mkdir(parents=True,exist_ok=True)
-    obj=build(rows,a.work,'clang',a.compiler)
+    if a.repeat_built:
+        names = set(a.repeat_built.split(','))
+        obj = {}
+        selected = []
+        for i,row in enumerate(rows):
+            if row['name'] in names:
+                row['symbol_id'] = i
+                selected.append(row)
+                for arm in ('core','surface'):
+                    path = a.work/arm/f'vive_case_{i}.o'
+                    obj[arm,i]=instructions(path,path.with_suffix('.text'))
+        rows=selected
+    else:
+        obj=build(rows,a.work,'clang',a.compiler)
     report=compare(rows,a.work,obj,a.rounds,a.calls)
     info=dict(revision=git('rev-parse','HEAD').strip(),base=git('rev-parse',a.base).strip(),
               clang=subprocess.check_output(['clang','--version'],text=True).splitlines()[0],
