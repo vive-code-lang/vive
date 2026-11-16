@@ -1,5 +1,6 @@
 (* Surface S0: a reviewable source candidate, not a frozen production grammar. *)
-program = "module", path, ";", { import-decl }, { declaration } ;
+program = value-program | frame-module ;
+value-program = "module", path, ";", { import-decl }, { declaration } ;
 (* Package interfaces and implementation files accept these additional declarations. *)
 package-definition = "implements", IDENT, "(", [ IDENT, { ",", IDENT } ], ")", block ;
 package-signature = [ "pub" ], IDENT, "(", [ arguments ], ")", "->", result-type, [ effects ], [ "exits", package-exit, ",", package-exit ], ";" ;
@@ -81,3 +82,33 @@ binary-op = "||" | "&&" | "==" | "!=" | "<" | "<=" | ">" | ">="
           | "+" | "-" | "*" | "+%" | "-%" | "*%" | "/" | "%" | "<<" | ">>" | "&" | "^" | "|" | ".." ;
 path = IDENT, { ".", IDENT } ;
 (* IDENT, INT, FLOAT and STRING are lexical classes defined by S-LEX-001. *)
+
+
+(* S-FRAME-001. CORE-NAME is a physical symbol. Backticks quote one symbol.
+   Core interprets the assembled operands, including type arguments, windows,
+   frame groups and grants, according to the receiving declaration or opcode. *)
+frame-module = "frame", "module", path, ";", { frame-declaration } ;
+frame-declaration = [ "private" | "policy" ], ( frame-procedure | frame-import | frame-directive ) ;
+frame-import = "import", ( STRING | frame-word ), [ "as", CORE-NAME ], ";" ;
+frame-procedure = "proc", frame-word, [ "cold" ], "(", [ frame-formal, { ",", frame-formal } ], ")",
+                  "ok", frame-arguments, "err", frame-arguments, frame-block ;
+frame-formal = [ "val" ], frame-word ;
+frame-directive = frame-word, frame-arguments, ( ";" | "{", { frame-word, frame-arguments, ";" }, "}" ) ;
+frame-arguments = "(", [ frame-argument, { ",", frame-argument } ], ")" ;
+frame-argument = frame-word | "group", frame-arguments ;
+frame-word = frame-part, { frame-part } ;
+frame-part = CORE-NAME | INT | STRING | FLOAT | ":" | "." | "?" | "=" | "@" | "%" | "|" | "-"
+           | "->" | "+" | "*" | "/" | ".."
+           | "<", frame-word, { ",", frame-word }, ">"
+           | "[", frame-word, { ",", frame-word }, "]" ;
+frame-block = "{", { frame-statement }, "}" ;
+frame-statement = frame-local | frame-exit | frame-conditional | "while", expression, frame-block
+                | "goto", CORE-NAME, ";" | CORE-NAME, ":" | frame-block | assignment
+                | CORE-NAME, ":=", expression, ";" | frame-operation ;
+frame-local = "let", frame-local-place, { ",", frame-local-place }, ";" ;
+frame-local-place = CORE-NAME, [ "?" ], [ ":", frame-word ], [ "=", expression ] ;
+frame-conditional = "if", expression, frame-block, [ "else", ( frame-block | frame-conditional ) ] ;
+frame-exit = "return", ( "ok" | "err" ), [ "(", [ frame-output, { ",", frame-output } ], ")" ], ";" ;
+frame-output = [ CORE-NAME, "=" ], ( expression | "move", "(", CORE-NAME, ")" ) ;
+frame-operation = [ "invoke" ], frame-word, frame-arguments, [ frame-successors ], ";" ;
+frame-successors = "?" | "else", CORE-NAME | "->", CORE-NAME, { ",", CORE-NAME } ;

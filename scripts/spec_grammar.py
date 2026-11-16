@@ -4,9 +4,9 @@ from collections import defaultdict, deque
 import ast
 import re
 
-EXTERNAL = {'IDENT', 'INT', 'FLOAT', 'STRING'}
+EXTERNAL = {'IDENT', 'INT', 'FLOAT', 'STRING', 'CORE-NAME'}
 META = re.compile(r'\s+|\(\*[\s\S]*?\*\)|"(?:[^"\\]|\\.)*"|[A-Za-z_][A-Za-z_0-9-]*|[=;,|{}\[\]()]')
-SOURCE = re.compile(r'\s+|//[^\n]*|/\*[\s\S]*?\*/|"(?:[^"\\\n]|\\(?:["\\nrt0]|u\{[0-9A-Fa-f]+\}))*"|(?:[0-9](?:_?[0-9])*\.[0-9](?:_?[0-9])*(?:[eE][+-]?[0-9](?:_?[0-9])*)?|[0-9](?:_?[0-9])*[eE][+-]?[0-9](?:_?[0-9])*)|0x[0-9A-Fa-f](?:_?[0-9A-Fa-f])*|[0-9](?:_?[0-9])*|[A-Za-z_][A-Za-z_0-9]*|\+%|-%|\*%|:=|->|=>|<<|>>|<=|>=|==|!=|&&|\|\||\.\.|[{}()\[\];:,.+*/%!=<>?&^|\-]')
+SOURCE = re.compile(r'\s+|#[^\n]*|`[^`\n]+`|@|//[^\n]*|/\*[\s\S]*?\*/|"(?:[^"\\\n]|\\(?:["\\nrt0]|u\{[0-9A-Fa-f]+\}))*"|(?:[0-9](?:_?[0-9])*\.[0-9](?:_?[0-9])*(?:[eE][+-]?[0-9](?:_?[0-9])*)?|[0-9](?:_?[0-9])*[eE][+-]?[0-9](?:_?[0-9])*)|0x[0-9A-Fa-f](?:_?[0-9A-Fa-f])*|[0-9](?:_?[0-9])*|[A-Za-z_][A-Za-z_0-9]*|\+%|-%|\*%|:=|->|=>|<<|>>|<=|>=|==|!=|&&|\|\||\.\.|[{}()\[\];:,.+*/%!=<>?&^|\-]')
 
 
 def scan(pattern, text, skip):
@@ -44,7 +44,18 @@ class Grammar:
             raise ValueError(f'undefined grammar productions: {sorted(missing)}')
         if 'program' not in self.rules:
             raise ValueError('grammar needs a program production')
-        self.keywords = {symbol[1] for alternatives in self.rules.values() for rhs in alternatives for symbol in rhs if isinstance(symbol, tuple) and re.fullmatch('[A-Za-z_]+', symbol[1])}
+        # Physical syntax has contextual keywords. Only productions reached
+        # from the ordinary value grammar reserve words in value programs.
+        value_rules = set()
+        pending = ['value-program']
+        while pending:
+            name = pending.pop()
+            if name in value_rules:
+                continue
+            value_rules.add(name)
+            pending.extend(part for rhs in self.rules[name] for part in rhs
+                           if isinstance(part, str) and part in self.rules)
+        self.keywords = {symbol[1] for name in value_rules for alternatives in [self.rules[name]] for rhs in alternatives for symbol in rhs if isinstance(symbol, tuple) and re.fullmatch('[A-Za-z_]+', symbol[1])}
         # Operation qualifiers/actions are contextual, not newly reserved names
         # in ordinary declarations, imports or scalar bodies.
         self.keywords -= {'core', 'drop', 'exchange', 'both', 'ok', 'err', 'keep', 'replace', 'host'}
@@ -100,7 +111,7 @@ class Grammar:
         return token
 
     def lex(self, source):
-        words = scan(SOURCE, source, lambda s: s.isspace() or s.startswith('//') or s.startswith('/*'))
+        words = scan(SOURCE, source, lambda s: s.isspace() or s.startswith('#') or s.startswith('//') or s.startswith('/*'))
         output = []
         for word in words:
             if word.startswith('"'):
@@ -153,7 +164,10 @@ class Grammar:
                         add((lhs, rhs, dot + 1, origin))
                 elif position < len(words):
                     kind, value = words[position]
-                    matches = kind == symbol if isinstance(symbol, str) else value == symbol[1]
+                    if symbol == 'CORE-NAME':
+                        matches = value.startswith('`') or re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*', value)
+                    else:
+                        matches = kind == symbol if isinstance(symbol, str) else value == symbol[1]
                     if matches:
                         charts[position + 1].add((lhs, rhs, dot + 1, origin))
         accepted = ('@start', ('program',), 1, 0) in charts[-1]

@@ -16,6 +16,8 @@ For runnable Surface commands, use the [build and export guide](BUILDING.md). Co
 
 The [package driver](../core/design/packages.md#mix-surface-and-core-procedures) admits ordinary calls in both directions. A shared declaration keeps the same logical name and native worker identity when its implementation moves between Surface and Core. The [design and UTF-8 control](../docs/research/surface-core-interop.md) explain how this relates to named exports and provider bindings.
 
+Use a [physical frame procedure](spec/SPEC.md#physical-frame-procedures) to preserve a hand-authored Core frame, including generic place types or values live only on failure. Declaring it in a `frame module` gives Surface callers the same named slots and continuations. Keeping the existing Core header and writing `surface frame {` changes the implementation language alone.
+
 ## Profile reviews and historical qualifications
 
 For a new connector, start with the boundary and entry paths, then consult the relevant profile and its qualification. The sections below retain narrower historical reviews; their pins apply only to the stated cohorts.

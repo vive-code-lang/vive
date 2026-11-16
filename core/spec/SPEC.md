@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.213 / contract 225.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `3ec7f7dd0bff91b0ae26b5ba3d0289639c60e6e7`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.214 / contract 226.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `d79b26b9d415d29d546028e7d6afbb6b292becbf`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -202,7 +202,7 @@ writebacks, faults and grants; native rendering and linking remain trusted.
 
 #### File-authored procedures
 
-The file loader supports ordinary Core declarations, complete Surface modules and Surface bodies within a Core declaration. File imports resolve relative to the declaring file. Packages resolve logical module imports through their shared interfaces. All three Surface entry paths use the Lean body parser, elaborator and procedure lowerer. [Source and Core entry points](../../surface/CORE_INTERFACE.md#boundary-and-entry-paths)
+The file loader supports ordinary Core declarations, complete Surface modules and Surface bodies within a Core declaration. File imports resolve relative to the declaring file. Packages resolve logical module imports through their shared interfaces. Value-oriented Surface bodies use the Lean expression parser and elaborator. Physical frame modules and bodies name places and exits explicitly. Both routes feed located declarations to ordinary Core admission. [Source and Core entry points](../../surface/CORE_INTERFACE.md#boundary-and-entry-paths)
 
 ```vive
 proc packet_word in src:bytes pos:word out?:word ok = out err =
@@ -211,6 +211,8 @@ surface {
 }
 end
 ```
+
+A `frame module` names the physical places and both continuation signatures in Surface source. In a mixed file, `surface frame {` introduces this body grammar inside an existing Core `proc`. The frame can declare type parameters, ownership transfers, borrows and several outputs on either exit. Its lowered slots and operations undergo the same specialization, control-flow checking and loan checks as handwritten Core. See [physical frame procedures](../../surface/spec/SPEC.md#physical-frame-procedures) for a success/failure example.
 
 The Core declaration owns the physical parameters, visibility, symbol and exits. The body can read words and views. `return expression;` initializes the fresh word on success. `return;` takes the refusal exit with the result vacant. A body marked `surface -> place {` instead returns into a writable word already live at entry. That word receives its new value on success and keeps its original value on refusal. Other incoming scalar parameters are copied into the Surface function's bindings. The implicit `Word` domain covers the unsigned 64-bit carrier. Complete Surface packages can declare additional nominal types and shared call contracts. Both body forms enter the normal Core checker, optimizer and native emitter. A Surface expression may call another value-returning procedure declared in the same file. The callee may appear later or be private. A refused call follows the caller's failure exit. Word arguments are evaluated into value temporaries, while borrowed reads retain their view and extent. The checker resolves only the referenced signatures. Calls involving multiple incoming views or other exit layouts continue to use their supported shared interfaces or authored Core bodies.
 
@@ -3030,6 +3032,13 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Surface/Lowering/Layout.lean](../Vive/Surface/Lowering/Layout.lean) |
 | [core/Vive/Surface/Body.lean](../Vive/Surface/Body.lean) |
 | [core/Vive/Surface/Framed.lean](../Vive/Surface/Framed.lean) |
+| [core/Vive/Surface/Driver/Frame.lean](../Vive/Surface/Driver/Frame.lean) |
+| [core/Vive/Surface/Frame/Declaration.lean](../Vive/Surface/Frame/Declaration.lean) |
+| [core/Vive/Surface/Frame/Expressions.lean](../Vive/Surface/Frame/Expressions.lean) |
+| [core/Vive/Surface/Frame/Module.lean](../Vive/Surface/Frame/Module.lean) |
+| [core/Vive/Surface/Frame/Operands.lean](../Vive/Surface/Frame/Operands.lean) |
+| [core/Vive/Surface/Frame/Parser.lean](../Vive/Surface/Frame/Parser.lean) |
+| [core/Vive/Surface/Frame/Statements.lean](../Vive/Surface/Frame/Statements.lean) |
 | [core/Vive/Surface/Operations.lean](../Vive/Surface/Operations.lean) |
 | [core/Vive/Surface/CallPlan.lean](../Vive/Surface/CallPlan.lean) |
 | [core/Vive/Surface/Export.lean](../Vive/Surface/Export.lean) |

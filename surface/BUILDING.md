@@ -19,10 +19,23 @@ Choose the entry point according to where the function gets its signature.
 | A Surface `module` | `./surface/vive check FILE` | The module declares its public members and can infer private types. |
 | A named package with Surface and Core implementations | `./vive package check DIRECTORY` | The package interface supplies the declared member; a typed public implementation can also supply its own signature. |
 | A `surface {` or `surface -> place {` body in a Core `proc` | `core/.lake/build/bin/vive check FILE` | The procedure's physical Core frame supplies parameter types and its fresh or retained result place. |
+| A Surface `frame module`, or a `surface frame {` body in a Core file | `core/.lake/build/bin/vive check FILE` | The authored physical signature lists each place and the two exits. |
 
-All three use the Lean expression and statement parser, type elaboration and procedure lowering. The Core file and package loaders consume the declarations in memory. Use `emit-core-export` to inspect a callable entry as Core text. [Source and Core entry points](CORE_INTERFACE.md#boundary-and-entry-paths)
+Value-oriented entries use the Lean expression parser and elaborator. Physical frame bodies lower named places and continuations directly to checked Core operations. The Core file and package loaders consume the declarations in memory. Use `emit-core-export` to inspect a callable entry as Core text. [Source and Core entry points](CORE_INTERFACE.md#boundary-and-entry-paths)
+
+To keep a caller's frame when implementing its callee, copy the success and failure place sets into the Surface signature. In the [physical frame example](../core/tests/integration/source_forms/frame_places.vive), `split` publishes two words on success and just `low` on failure. Its caller uses `invoke split(out, low, high) -> accepted, missing;` to branch on the actual exit. `take_payload<T>` demonstrates the same convention for a generic owning input. Check, run and inspect it from the repository root:
+
+```sh
+core/.lake/build/bin/vive check core/tests/integration/source_forms/frame_places.vive
+core/.lake/build/bin/vive run core/tests/integration/source_forms/frame_places.vive tagged 32
+core/.lake/build/bin/nativeC export core/tests/integration/source_forms/frame_places.vive tagged vive_tagged
+```
+
+The reference call returns 2. Use the [physical frame reference](spec/SPEC.md#physical-frame-procedures) for the return syntax and ownership rules.
 
 A successful guard can prove later arithmetic safe. In `count <= (capacity - start) / stride`, the subtraction and division can refuse. When the comparison succeeds, `start + count * stride` fits in `capacity`. Write the checked operations directly. The compiler carries that proof through immutable bindings and invalidates it when the count changes. Use `+%`, `-%` and `*%` for arithmetic whose intended result wraps. When comparing translations, inspect the emitted worker *and its callers* to see whether the branch ordering, fast exit or arithmetic changed after inlining. [File procedure reference](../core/spec/SPEC.md#file-authored-procedures) · [Production lift study](../benchmarks/studies/core/surface_lift/README.md)
+
+An ordinary value module can also declare a physical `proc` and call it in expressions when every input is a live word or view and the only output is one fresh word on success. The module can declare the full unsigned `Word` domain explicitly. General procedures with several outputs, type parameters, or returned loans belong in a frame module, where `invoke` binds physical places and both continuations. Both module forms work as Surface package inputs. [Mixed-call and package examples](../core/tests/integration/source_forms/frame_places.py)
 
 ## Call the frontend from a tool
 
