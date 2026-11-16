@@ -15,18 +15,12 @@ surface {
 end
 
 private proc span_digits in src:bytes at:word next?:word ok = next err =
-  locals pos:word ch:word digit:word
-  set pos at
-scan:
-  bytes.load ch src pos else done
-  sub digit ch 48
-  lt digit 10 else done
-  add pos pos 1
-  jump scan
-done:
-  lt at pos ?
-  set next pos
-  return ok
+surface {
+  pos := at;
+  while pos < Word(src.len) && Word(src[pos]) -% 48 < 10 { pos = pos +% 1; }
+  if at < pos { return pos; }
+  return;
+}
 end
 
 # Scan a number without converting it. integer_end precedes any fraction or exponent.

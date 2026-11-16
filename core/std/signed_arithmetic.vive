@@ -3,17 +3,12 @@
 # A sum of different signs always fits. With equal signs, the sum must keep
 # that sign. Leave the output vacant when the mathematical sum overflows i64.
 proc i64_checked_add in a:word b:word out?:word ok = out err =
-  locals sum:word sign:word other:word
-  add sum a b
-  shr sign a 63
-  shr other b 63
-  eq sign other -> same ready
-same:
-  shr other sum 63
-  eq sign other ?
-ready:
-  set out sum
-  return ok
+surface {
+  total := a +% b;
+  sign := a >> 63;
+  if sign == (b >> 63) && sign != (total >> 63) { return; }
+  return total;
+}
 end
 
 proc i64_saturating_add in a:word b:word out?:word ok = out err =

@@ -27,16 +27,11 @@ ready:
 end
 
 private proc rice_fold in value:word bits:word folded?:word ok = folded err =
-  locals sign:word mask:word
-  set sign 1
-  sub mask bits 1
-  shl sign sign mask
-  shl mask sign 1
-  sub mask mask 1
-  and folded value mask
-  xor folded folded sign
-  sub folded folded sign
-  return ok
+surface {
+  high := Word(1) << ((bits -% 1) & 63);
+  mask := (high +% high) -% 1;
+  return ((value & mask) ^ high) -% high;
+}
 end
 
 # FFV1 complements the signed code if twice the context drift plus its count

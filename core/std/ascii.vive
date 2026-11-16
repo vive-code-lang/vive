@@ -59,16 +59,15 @@ proc ascii_uint_exact in src:bytes at:word limit:word next?:word value?:word ok 
 end
 
 proc ascii_radix_digit in byte:word value:word ok = err =
-  locals digit:word folded:word
-  sub digit byte 48
-  lt digit 10 -> decimal letter
-letter: or folded byte 32
-  sub digit folded 97
-  lt digit 26 ?
-  add value digit 10
-  return ok
-decimal: set value digit
-  return ok
+surface -> value {
+  digit := byte -% 48;
+  if digit >= 10 {
+    digit = (byte | 32) -% 97;
+    if digit < 26 { return digit +% 10; }
+    return;
+  }
+  return digit;
+}
 end
 
 # Require exactly one unsigned decimal field within the supplied bound.

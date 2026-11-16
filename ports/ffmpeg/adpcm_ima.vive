@@ -176,16 +176,10 @@ end
 
 # Each predictor takes two PCM bytes; each packed byte produces another four.
 private proc ima_required in cap:word first:word packed:word required?:word ok = required err =
-  locals room:word
-  le first cap else refused
-  sub room cap first
-  shr room room 2
-  le packed room else refused
-  shl required packed 2
-  add required required first
-  return ok
-refused:
-  return err
+surface {
+  if first <= cap && packed <= ((cap - first) >> 2) { return packed *% 4 +% first; }
+  return;
+}
 end
 
 # Decode one complete four-bit IMA WAVE block into interleaved little-endian
