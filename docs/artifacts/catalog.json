@@ -3075,5 +3075,15 @@
       "inventory": "docs/artifacts/inventories/private-owning-modules-linux-20261116.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "public-owning-contracts-linux-20261116": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "public-owning-contracts-linux-20261116.tar.gz",
+      "bytes": 459145,
+      "directory": ".research-cache/evidence/pattern-in-scope/public-owning-contracts-linux-20261116",
+      "inventory": "docs/artifacts/inventories/public-owning-contracts-linux-20261116.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }
