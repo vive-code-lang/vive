@@ -310,11 +310,26 @@ def guardEdges : Compile Unit := do
   let refusal ← if ← accept "else" then pure ["else",(← name).text]
     else pure ["?"]
   expect ";"
-  if let .binary t lhs rhs := e then
+  let (predicate,negated) := match e with
+    | .unary op inner => if op.text == "!" then (inner,true) else (e,false)
+    | _ => (e,false)
+  if let .binary t lhs rhs := predicate then
     if let some cmp := comparison? t.text then
-      if !cmp.reversed then
-        let (op,x,y) := cmp.operands (← word lhs) (← word rhs)
-        return ← emit t.toSite ([op,x,y] ++ refusal)
+      let (op,x,y) := cmp.operands (← word lhs) (← word rhs)
+      if cmp.reversed == negated then return ← emit t.toSite ([op,x,y] ++ refusal)
+      if op == "lt" then return ← emit t.toSite (["le",y,x] ++ refusal)
+      if op == "le" then return ← emit t.toSite (["lt",y,x] ++ refusal)
+      let next ← freshLabel
+      let reject ← match refusal with
+        | ["else",label] => pure (some label)
+        | _ => pure none
+      if let some label := reject then emit t.toSite ["eq",x,y,"->",label,next]
+      else
+        let label ← freshLabel
+        emit t.toSite ["eq",x,y,"->",label,next]
+        mark t.toSite label; emitFailure t.toSite
+      mark t.toSite next
+      return
   emit start.toSite (["lt","0",(← word e)] ++ refusal)
 
 def fallsThrough : Compile Bool := do
