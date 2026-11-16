@@ -74,14 +74,6 @@ private def exported (p : Program) (api : Interface) (entry : String) (r : Json)
   let input ← IO.ofExcept <| p.exportInput fn.decl.name.text (← outputDir r)
   IO.ofExcept <| Export.produce input (← IO.ofExcept <| mode r) symbol
 
-private def relativeTo (path origin : FilePath) : String := Id.run do
-  let mut target := path.components
-  let mut fromPath := origin.components
-  while !target.isEmpty && !fromPath.isEmpty && target.head! == fromPath.head! do
-    target := target.tail!
-    fromPath := fromPath.tail!
-  return (mkFilePath (List.replicate fromPath.length ".." ++ target)).toString
-
 private def unitExport (p : Program) (entry : String) (r : Json) : IO Json := do
   let root := p.graph.modules[0]!
   let some file := p.providerFile | throw <| IO.userError s!"{root.label}:1:1: S_LIBRARY: typed-unit emission requires a checked Core library"
@@ -89,7 +81,7 @@ private def unitExport (p : Program) (entry : String) (r : Json) : IO Json := do
   let abs := current / file
   let abs ← if ← abs.pathExists then IO.FS.realPath abs else pure abs
   let to := (← outputDir r).getD current
-  let importPath := relativeTo abs to
+  let importPath := Program.relativeImport abs to
   let (text,mappings) ← IO.ofExcept <| match p.operations with
     | some ops => ops.emit entry importPath
     | none => do

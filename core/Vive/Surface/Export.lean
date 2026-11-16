@@ -141,15 +141,21 @@ private def emitPlan (input : Input) (g : Graph) (entry : String) (named : Bool)
   let mut required := ({} : Std.HashSet String).insert input.entry
   let mut pending := [input.entry]
   let mut bodies : Std.HashMap String Declaration := {}
+  let mut workers : Std.HashSet String := {}
+  let mut called : Std.HashSet String := {}
   while !pending.isEmpty do
     let name := pending.head!
     pending := pending.tail!
     let d ← rebuild (g.decls.get! name) {} g.decls selected (name != input.entry && named) input.entryChecks
     limits d
     bodies := bodies.insert name d
-    for child in callsOf d do
-      if g.decls.contains child && !required.contains child then
-        required := required.insert child; pending := child :: pending
+    for ln in d.body do
+      let (_,ins) := Source.statement ln.words
+      let dispatched := ["parallel","fork"].contains (ins.headD "")
+      for child in Source.Targets.names ins do
+        if dispatched then workers := workers.insert child else called := called.insert child
+        if g.decls.contains child && !required.contains child then
+          required := required.insert child; pending := child :: pending
   if required.size > CallPlan.expansions then throw "shared procedure budget exceeds 128"
   let order := order.filter required.contains
   let names := symbolMap input entry order
@@ -157,7 +163,9 @@ private def emitPlan (input : Input) (g : Graph) (entry : String) (named : Bool)
   let mut lines := 0
   for name in order do
     let d := bodies.get! name
-    ds := ds.push (← rebuild d names {} {} (name != input.entry && (named || input.authored.any (!·.contains name))))
+    let workerOnly := workers.contains name && !called.contains name
+    let hidden := name != input.entry && (named || workerOnly || input.authored.any (!·.contains name))
+    ds := ds.push (← rebuild d names {} {} hidden)
     lines := lines + d.body.size + 2
     if lines > CallPlan.instructions then throw "shared emitted program exceeds 8192 lines"
   return ds

@@ -111,8 +111,7 @@ def exportInputs (p : Program) (entries : Array String) (outputDir : Option File
       entryChecks := entryChecks.insert layout.name group.entryChecks
     for d in group.declarations do
       if let some proc := d.procedure then
-        -- An adapter belongs to its callee's physical ABI. Independent callers
-        -- of the same member share one generated declaration in this unit.
+        -- Different callers can request the same generated adapter.
         if !authored.contains proc.name then
           if helpers.contains proc.name then continue
           helpers := helpers.insert proc.name
