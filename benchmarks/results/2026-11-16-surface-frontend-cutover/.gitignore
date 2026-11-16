@@ -38,3 +38,18 @@
 /raw/xeon/native-compile.json
 /raw/xeon/native-scale.json
 # end
+
+# evidence-2026-11-05/surface-framed-recovery-20261116.tar.gz
+/recovery/LICENSE
+/recovery/NOTICE
+/recovery/README.md
+/recovery/clock.py
+/recovery/m5-callers.json
+/recovery/m5-clock.json
+/recovery/m5-compile.json
+/recovery/m5-entries.json
+/recovery/xeon-callers.json
+/recovery/xeon-clock.json
+/recovery/xeon-compile.json
+/recovery/xeon-entries.json
+# end

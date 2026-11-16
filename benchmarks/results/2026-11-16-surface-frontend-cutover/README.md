@@ -44,7 +44,24 @@ The timed section begins with the source files in memory and ends after parsing 
 | Stdlib byte ranges and its imports | 200 | 0.125 → 0.196 | 0.300 → 0.539 |
 | 129 production procedures | 1,803 → 1,746 | 2.283 → 4.542 | 4.765 → 9.189 |
 
-The framed frontend was already native before this change. It previously lowered each framed statement block directly. The common frontend now builds a typed module, checks contracts, effects and control flow, then lowers the checked functions. The isolated cost roughly doubled on both processors. The per-process check and export measurements above include tool startup and Core admission. A phase profile would determine how much extra cost belongs to each common pass.
+The framed frontend was already native before this change. It previously lowered each framed statement block directly. The common frontend now builds a typed module, checks contracts, effects and control flow, then lowers the checked functions. The isolated cost roughly doubled on both processors. The per-process check and export measurements above include tool startup and Core admission.
+
+### Framed frontend recovery
+
+At [`554c5cd7a`](https://github.com/vive-code-lang/vive/commit/554c5cd7a9a92f0033077e47ccb84f44a6b597c2), the frontend collects the physical signatures once. Each worker parses, checks and lowers its own group of procedures, then the compiler checks the shared call graph. Tokens and located instructions are built directly from the source. Private parameters that require inference across procedures still use the shared solver.
+
+Median warm parse-and-lower time in milliseconds, with 11 interleaved blocks of 19 samples per revision on each CPU. All three builds used the same files. The two unified builds produced the same 200 and 1,746 located lines.
+
+| CPU and input | Before unification | At cutover | After fix |
+|---|---:|---:|---:|
+| M5 Max, stdlib byte ranges | 0.120 | 0.185 | 0.119 |
+| M5 Max, 129 production bodies | 2.062 | 4.053 | 1.865 |
+| Xeon 8573C, stdlib byte ranges | 0.297 | 0.521 | 0.268 |
+| Xeon 8573C, 129 production bodies | 4.785 | 9.235 | 3.627 |
+
+On the small M5 input the median paired block ratio was 1.009 against the pre-unification frontend. That difference is within the variation between runs. Package rebuilds were measured separately with the same private-body edit as above. The before/fixed medians were 298.9/272.6 ms on M5 and 214.1/171.5 ms on Xeon. Each edit rechecked one procedure and rebuilt one object. The Xeon fresh framed CLI export, which includes startup and Core code generation, took 41.6/44.1 ms. The isolated improvement is too small to explain that whole-command difference.
+
+The independent native harness passed all 219,309 observations per CPU. All 134 procedures and all 85 buildable public callers produced identical machine text to the cutover on each target. Twelve caller roots still require external providers. [Raw clock samples, package measurements and native results](https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/surface-framed-recovery-20261116.tar.gz)
 
 ## Native execution
 

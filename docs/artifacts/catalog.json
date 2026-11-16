@@ -3026,5 +3026,14 @@
       "bytes": 132508,
       "source_revision": "2683810d20b751708e51167339f39c92450e88ea"
     }
+  ],
+  "surface-framed-recovery-20261116": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-framed-recovery-20261116.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-frontend-cutover",
+      "bytes": 85261,
+      "source_revision": "554c5cd7a9a92f0033077e47ccb84f44a6b597c2"
+    }
   ]
 }
