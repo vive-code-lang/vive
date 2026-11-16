@@ -8,6 +8,7 @@ import Vive.Surface.SyntaxJson
 import Vive.Surface.Authoring.Graph
 import Vive.Surface.Driver.Interface
 import Vive.Surface.Driver.Native
+import Vive.Surface.Driver.Frame
 
 namespace Vive.Surface.Driver
 open Lean _root_.System
@@ -142,26 +143,46 @@ private def measure (path : FilePath) (opts : Program.LoadOptions) (original : P
 def handle (r : Json) (authoring : String → Json → IO Json) : IO Json := do
   let op ← stringField r "operation"
   if op == "provider-inquiry" then return ← IO.ofExcept <| Provider.inquiry r
-  if op.startsWith "authoring-" then return ← authoring op r
+  if op.startsWith "authoring-" && op != "authoring-graph" then return ← authoring op r
   let path ← stringField r "path"
   if op == "parse" || op == "lex" then
     let text ← match string? r "source" with
       | some text => pure text
       | none => do
-        let bytes ← Source.readRegularFile path 65537
+        let bytes ← Source.readRegularFile path
         let some text := String.fromUTF8? bytes | throw <| IO.userError s!"{path}:1:1: S_PARSE: source is not UTF-8"
         pure text
+    if Frame.isModule text then
+      if op == "lex" then return .arr <| (← IO.ofExcept (lexFrame path text 1)).map SyntaxJson.token
+      let (name,m) ← IO.ofExcept (Frame.parseNamedModule path text (some path))
+      return json [("profile","frame"),("module",name),("declarations",.arr <| m.declarations.map fun d =>
+        json [("words",toJson d.header.words),("body",toJson (d.body.map (·.words)))])]
     return ← IO.ofExcept <| if op == "parse" then SyntaxJson.parseTree path text else SyntaxJson.lexed path text
   let opts ← loadOptions r
-  let p ← Program.loadWith path opts
+  let path' := FilePath.mk path
+  let supplied := opts.source <|> opts.files[path]? <|> (path'.fileName.bind (opts.files[·]?))
+  let entry ← match supplied with
+    | some text => pure (some text)
+    | none => try pure (String.fromUTF8? (← Source.readRegularFile path)) catch _ => pure none
+  if let some text := entry then
+    if Frame.isModule text then return ← FrameRequest.handle path text op r
+  if op == "authoring-graph" then return ← authoring op r
+  let p ← Program.loadWith path opts (if supplied.isNone then entry else none)
   let api := interface p opts
   let entry := (string? r "entry").getD "main"
   match op with
   | "check" =>
+    let physical := p.checked.functions.any fun f => f.decl.value matches .function {body := .framed ..,..}
+    if physical then
+      let unit ← IO.ofExcept p.toFrontend.lowerModule
+      let providers ← match p.providerFile with
+        | some file => do let docs ← Source.load file; IO.ofExcept docs.modules
+        | none => pure []
+      discard <| IO.ofExcept (Compiler.check (unit :: providers))
     let functions := p.operations.elim p.checked.functions.size (·.members.size)
     let privateProfile := p.operations.map (·.profile) |>.filter (· != "private-operation-forwarding")
     return json ([("status",toJson "checked"),("profile",toJson (profile p.checked.functions api.internalBytes)),
-      ("functions",toJson functions),("core_admission",toJson "not-run")] ++ privateProfile.toList.map fun s => ("private_unit_profile",toJson s))
+      ("functions",toJson functions),("core_admission",toJson (if physical then "checked" else "not-run"))] ++ privateProfile.toList.map fun s => ("private_unit_profile",toJson s))
   | "api" => return ← IO.ofExcept <| api.api (string? r "entry")
   | "inspect" =>
     let result ← IO.ofExcept <| api.inspect ((r.getObjValAs? Bool "observations").toOption.getD false)

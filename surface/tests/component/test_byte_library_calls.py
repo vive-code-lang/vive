@@ -82,7 +82,6 @@ class ByteLibraryCalls(unittest.TestCase):
             ('sum Header { Err, Ok(Span,Payload,Kind) }','sum Header { Err, Ok(Span,Payload,Bytes) }'),
             ('av1_sized_obu_header(view input:Bytes)->Header;','av1_sized_obu_header(view input:Bytes)->Bytes;'),
             ('return av1_sized_obu_header(input[first..last]);','return av1_sized_obu_header(first);'),
-            ('pub header(view input:Bytes)','pub header(view input:Bytes,view other:Bytes)'),
             ('domain Span=2..2147483647;','resource Handle; domain Span=2..2147483647;'),
         ]
         for before,after in replacements:

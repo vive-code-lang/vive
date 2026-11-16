@@ -84,7 +84,9 @@ class MutableBytes(unittest.TestCase):
   self.assertEqual(set(adopted),{'S03-mutable-window','S14-unused-readonly-root','S13-record-mixture','S09-import-graph'})
   for row in self.cases['source_refusals']:
    with self.subTest(case=row['id']):
-    if row['id'] in adopted:
+    if row['id'] in {'S04-two-mutable-roots','S05-mixed-roots','S11-unused-Words'}:
+     with self.checked(row['files']):pass
+    elif row['id'] in adopted:
      # The original whole-root-only packet is immutable. The separately
      # frozen contracts intentionally supersede these exact admissions.
      self.assertEqual(row['files']['source.vive'],adopted[row['id']]['source'])

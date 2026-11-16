@@ -117,6 +117,12 @@ def declaration (ns : Names) (s : Scope) (d : Decl) : Except String Decl := do
     | .function f => do
       let params ← f.params.mapM fun p => do return {p with type := ← p.type.mapM (typeRef ns s)}
       let body ← match f.body with
+        | .framed p lines => do
+          let ls ← lines.mapM fun ln => do
+            let words ← Source.Targets.mapM ln.words fun n => do
+              return (← functionName ns s ((Site.atPosition ln.number ln.column).token n)).text
+            return {ln with words}
+          pure (.framed p ls)
         | .statements b => do pure <| .statements (← b.mapM (rewrite ns s).stmt)
         | .forwarding t bs => do
           unless t.text.contains '.' do s.problem t "S_FORWARD" "forwarding requires an imported public function"

@@ -1,5 +1,12 @@
 # Specification changes
 
+## Draft 215 / contract 227 — combine independently reviewed profiles
+
+Integrate S-MODULE-014 direct stored owning returns and S-FRAME-001 physical
+frame procedures, each published or qualified independently as draft214/contract226.
+Both additive profiles retain their distinct admission and evidence boundaries.
+The integration preserves both teams’ implementation commits and rule text.
+
 ## Draft 214 / contract 226 — direct returned stored owning outcomes
 
 S-MODULE-014 admits an explicitly typed Source helper directly returning a
@@ -15,6 +22,10 @@ Earlier standalone authored-return refusals remain at their producing revisions;
 new bounded direct returns are additive. Incoming sums, inferred results, aliases,
 stored/constructor/nested returns and native owning entries stay excluded.
 Existing package controls and the new standalone gate are separate evidence.
+
+## Draft 214 / contract 226 — physical frame procedures
+
+S-FRAME-001 adds Surface source for Core place and exit signatures. Generic, owning, borrowed, multi-output and failure-payload procedures can use named places and explicit continuations. VC-001, VC-003, VC-004, VC-005, VC-006, VC-012 and VC-013 retain their existing Core meaning. A mixed file can keep its Core header and use the new body grammar. Existing value-returning Surface procedures keep their original source form.
 
 ## Draft 213 / contract 225 — public Source-only owning contracts
 
@@ -4168,3 +4179,5 @@ Interface review at `8007ffe2f56c44bb43abbdbfb56b1570ae351a63`: Reviewed S-MODUL
 Interface review at `3ec7f7dd0bff91b0ae26b5ba3d0289639c60e6e7`: Reviewed S-MODULE-013 at 3ec7f7dd0: named-outcome owner authority, matching public carrier visibility, resolved/forwarded carrier refusals and existing exact provider masks. Core operations, native ABI and grants remain unchanged.
 
 Interface review at `3acda360b20788cbe240f334b7fbf89a6de455a6`: Reviewed S-MODULE-014 at 3acda360b: shared direct-call syntax eligibility, exact typed result/formal origin, mapped stored carrier and copyable prework; ordinary type/custody checks remain authoritative. No Core instruction, layout, native ABI or grant change.
+
+Interface review at `d79b26b9d415d29d546028e7d6afbb6b292becbf`: Reviewed S-FRAME-001 physical Surface syntax, both outcome frames, generic place operations, and shared Core and package admission.

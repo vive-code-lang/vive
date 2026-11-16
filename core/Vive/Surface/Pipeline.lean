@@ -51,7 +51,7 @@ def lowerUnits (p : Pipeline) (layouts : Std.HashMap String ProcedureLayout) :
   let mut byPath : Std.HashMap String (Array Source.Declaration) := {}
   for f in p.checked.functions do
     let .function decl := f.decl.value | continue
-    unless decl.body matches .statements .. do continue
+    unless decl.body matches .statements .. | .framed .. do continue
     let name := f.decl.name.text
     let some layout := layouts[name]? | failAt f.path f.decl.name.toSite "S_SIGNATURE" s!"missing physical frame for {name}"
     let group ← lowerProcedureGroup f.path p.checked.types f layout layouts p.providers

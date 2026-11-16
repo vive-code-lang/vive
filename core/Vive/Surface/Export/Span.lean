@@ -4,13 +4,13 @@ import Vive.Surface.Lowering.Calls
 namespace Vive.Surface.Export.Span
 open Lowering
 
-/-- The adapter is shared by every call to the same physical callee. Its result
+/-- The adapter is shared by every call to the same physical callee and set of windowed formals. Its result
     words remain live on both exits; only a successful callee publishes new values.
     The caller commits these scratch results to its own destinations after success. -/
-private def frame (site : Site) (callee : ProcedureLayout) (spanIndex : Nat) :
+private def frame (site : Site) (callee : ProcedureLayout) (indices : Array Nat) :
     Emit (String × Array String) := do
   let context ← read
-  let base := "surface_span_frame_" ++ Identifier.component callee.name
+  let base := "surface_span_frame_" ++ Identifier.component callee.name ++ "_" ++ String.intercalate "_" (indices.toList.map toString)
   let mut name := base
   let mut attempt := 0
   let occupied := context.physicalNames
@@ -21,8 +21,8 @@ private def frame (site : Site) (callee : ProcedureLayout) (spanIndex : Nat) :
   if (← get).helpers.any (fun d => d.procedure.any (·.name == name)) then return (name,out)
   let formals := callee.frame.formals.filter fun f => !callee.outputs.contains f.name
   let input := formals.toArray.mapIdx fun i _ => s!"p{i}"
-  let root := input[spanIndex]!
-  let geometry := #["start","count"]
+  let geometry := indices.flatMap fun i => #[s!"start{i}",s!"count{i}"]
+  let children := indices.map fun i => s!"child{i}"
   let ws := (input.zip formals.toArray).map fun (n,f) => n ++ ":" ++ f.type.get!
   let retained := (input ++ geometry ++ out).toList
   let signature := ["in"] ++ ws.toList ++ ((geometry ++ out).map (· ++ ":word")).toList ++
@@ -32,14 +32,21 @@ private def frame (site : Site) (callee : ProcedureLayout) (spanIndex : Nat) :
   let destinations := out.mapIdx fun i _ => s!"next{i}"
   -- The callee writes its outputs into vacant places. Its successful edge transfers
   -- those words to live result carriers; refusal leaves the carriers untouched.
-  let mut body := #[siteLine ("locals" :: "child?:span" :: (destinations.map (· ++ "?:word")).toList),
-    siteLine ["span.open","child",root,"start","count","else","unopened"],
-    siteLine (["call",callee.name] ++ ((input.set! spanIndex "child") ++ destinations).toList ++ ["->","selected","trapped"]),
-    siteLine ["selected:"]]
+  let mut body := #[siteLine ("locals" :: (children.map (· ++ "?:span") ++ destinations.map (· ++ "?:word")).toList)]
+  let mut actuals := input
+  for (i,child) in indices.zip children do
+    body := body.push (siteLine ["span.open",child,input[i]!,s!"start{i}",s!"count{i}","else",s!"unopened{i}"])
+    actuals := actuals.set! i child
+  body := (body.push (siteLine (["call",callee.name] ++ (actuals ++ destinations).toList ++ ["->","selected","trapped"]))).push (siteLine ["selected:"])
   for (r,temporary) in out.zip destinations do
     body := (body.push (siteLine ["clear",r])).push (siteLine ["move",temporary,r])
-  body := body ++ #[siteLine ["drop","child"],siteLine ["return","ok"],siteLine ["trapped:"],
-    siteLine ["drop","child"],siteLine ["return","err"],siteLine ["unopened:"],siteLine ["return","err"]]
+  for child in children.reverse do body := body.push (siteLine ["drop",child])
+  body := (body.push (siteLine ["return","ok"])).push (siteLine ["trapped:"])
+  for (i,child) in (indices.zip children).reverse do
+    body := body.push (siteLine ["drop",child])
+    if i == indices[0]! then body := body.push (siteLine ["return","err"])
+    body := body.push (siteLine [s!"unopened{i}:"])
+  body := body.push (siteLine ["return","err"])
   addHelper {
     header := siteLine (["private","proc",name] ++ signature)
     body, procedure := some ⟨name,signature',false⟩
@@ -48,14 +55,17 @@ private def frame (site : Site) (callee : ProcedureLayout) (spanIndex : Nat) :
 
 /-- Geometry was checked at its original evaluation site, before any subsequent
     argument can fail. Only the adapter creates and ends the child borrow. -/
-def invoke (site : Site) (layout : ProcedureLayout) (actuals : Array String) (spanIndex : Nat)
-    (first count : String) (ty : Ty) (dest : Option (Array String) := none) : Emit Value := do
-  let (name,resultNames) ← frame site layout spanIndex
-  let start ← slot; emit site ["set",start,first]
-  let length ← slot; emit site ["set",length,count]
+def invoke (site : Site) (layout : ProcedureLayout) (actuals : Array String)
+    (windows : Array (Nat × String × String)) (ty : Ty) (dest : Option (Array String) := none) : Emit Value := do
+  let (name,resultNames) ← frame site layout (windows.map (·.1))
+  let mut geometry := #[]
+  for (_,first,count) in windows do
+    let start ← slot; emit site ["set",start,first]
+    let length ← slot; emit site ["set",length,count]
+    geometry := (geometry.push start).push length
   let results ← resultNames.mapM fun _ => do
     let n ← slot; emit site ["set",n,"0"]; return n
-  emit site (["call",name] ++ (actuals ++ #[start,length] ++ results).toList ++ ["else",← refusal])
+  emit site (["call",name] ++ (actuals ++ geometry ++ results).toList ++ ["else",← refusal])
   let outputs := dest.getD results
   if dest.isSome then
     for (target,result) in outputs.zip results do emit site ["set",target,result]

@@ -80,15 +80,8 @@ def hostValue? (eval : Expr → Emit Value) (e : Expr) : Emit (Option Value) := 
   clearHosts e.site holds
   return some {operand := carrier}
 
-private structure Window where
-  opcode : String
-  child : String
-  parent : String
-  first : String
-  count : String
-
 private def borrowArgument (eval : Expr → Emit Value) (e : Expr) (carrier : Core.Ty) :
-    Emit (String × Option Window) := do
+    Emit (String × Option CallWindow) := do
   let .window root s first stop := e | do
     let actual ← eval e
     if carrier == .bytes && (← typeOf? e) == some (.view .mutableBytes) then
@@ -125,18 +118,18 @@ private def emitCall (eval : Expr → Emit Value) (s : Site) (args : Array Expr)
     (plan : Provider.CallPlan) (result : Ty) : Emit Value := do
   let env := (← read).types
   let mut homes := Array.replicate plan.formals.size ""
-  let mut span : Option Window := none
+  let mut windows := #[]
   for (arg,i) in args.zip plan.inputs do
     let some f := plan.formals[i]? | problem s "S_LIBRARY" "invalid provider input position"
     if f.ty == .word then homes := homes.set! i (← snapshotWord eval arg)
     else if f.ty.isMemoryView then
       let (v,win) ← borrowArgument eval arg f.ty
-      span := span <|> win
+      if let some w := win then windows := windows.push w
       homes := homes.set! i v
     else homes := homes.set! i (← eval arg).operand
   for (f,i) in plan.formals.zipIdx do
     if !f.entry then homes := homes.set! i (← localSlot ("?:" ++ f.ty.spelling))
-  if let some win := span then emit s [win.opcode,win.child,win.parent,win.first,win.count,"else",← refusal]
+  openWindows s windows
   let yes ← fresh; let no ← fresh; let finish ← fresh
   emit s (["call",plan.callee] ++ homes.toList ++ ["->",yes,no])
   if let some stored := plan.stored then
@@ -163,7 +156,7 @@ private def emitCall (eval : Expr → Emit Value) (s : Site) (args : Array Expr)
     let ordinal ← logicalTag s arms tag
     let edge := plan.edge success
     mark s (if success then yes else no)
-    if let some win := span then emit s ["drop",win.child]
+    closeWindows s windows
     let words := if let some v := edge.singleton then #[toString v] else edge.outputs.map fun i => homes[i]!
     writeWords s logical (#[toString ordinal] ++ words)
     for (f,i) in plan.formals.zipIdx do

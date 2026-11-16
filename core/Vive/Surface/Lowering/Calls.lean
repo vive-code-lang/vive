@@ -10,7 +10,7 @@ private def put (site : Site) (dest : Array String) (src : Array String) : Emit 
 /-- Decode the physical result into its logical value. A split interface publishes
     only the output places initialized on the chosen edge. -/
 def invoke (site : Site) (layout : ProcedureLayout) (actuals : Array String)
-    (ty : Ty) (dest : Option (Array String) := none) (borrowed : Option String := none) : Emit Value := do
+    (ty : Ty) (dest : Option (Array String) := none) (windows : Array CallWindow := #[]) : Emit Value := do
   let outputs ← match dest with
     | some actual => pure actual
     | none =>
@@ -26,7 +26,7 @@ def invoke (site : Site) (layout : ProcedureLayout) (actuals : Array String)
     emit site (cmd ++ ["->",yes,no])
     for e in exits do
       mark site (if e.success then yes else no)
-      if let some child := borrowed then emit site ["drop",child]
+      closeWindows site windows
       put site logical (← Aggregate.fromExit ty e lanes).operands
       for name in e.payload do emit site ["clear",lanes.get! name]
       jump site join_

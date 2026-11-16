@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frontend
 import Vive.Surface.Framed
+import Vive.Surface.Frame.Module
 
 namespace Vive.Source
 
@@ -19,10 +20,11 @@ private def parseCore (source : String) (file : Option String := none) : Except 
     let slice : Substring := ⟨source,lineStart,stop⟩
     if let some decl := current then
       if decl.procedure.isSome && decl.body.isEmpty && (slice.trimLeft.dropPrefix? "surface ".toSubstring).isSome then
-        let dest ← match lineTokens slice with
-          | ["surface","{"] => pure none
-          | ["surface","->",n,"{"] => pure (some n)
-          | _ => decl.header.problem "expected surface { or surface -> place {"
+        let (physical,dest) ← match lineTokens slice with
+          | ["surface","{"] => pure (false,none)
+          | ["surface","->",n,"{"] => pure (false,some n)
+          | ["surface","frame","{"] => pure (true,none)
+          | _ => decl.header.problem "expected surface {, surface -> place {, or surface frame {"
         let firstLine := number
         let start := pos
         let mut bodyEnd := pos
@@ -38,8 +40,11 @@ private def parseCore (source : String) (file : Option String := none) : Except 
             break
         unless closed do decl.header.problem "unterminated Surface procedure"
         let body := "{\n" ++ source.extract start ⟨bodyEnd.byteIdx-1⟩
-        structured := structured.push (result.declarations.size,dest,firstLine,body)
-        result := { result with declarations := result.declarations.push decl }
+        let mut d := decl
+        if physical then
+          d := {d with body := ← Surface.Frame.lower path file d.procedure.get!.frame (← Surface.lexFrame path body firstLine)}
+        else structured := structured.push (result.declarations.size,dest,firstLine,body)
+        result := { result with declarations := result.declarations.push d }
         current := none
         continue
     let words := if current.any (fun d => d.words.head? == some "asm") && slice.trimLeft.front == '|' then
@@ -138,34 +143,7 @@ private def isSurface (text : String) := Id.run do
   return false
 
 private def lowerGraph (graph : Surface.ModuleGraph) : Except String Module := do
-  let entry := graph.modules[0]!
-  let p ← Surface.Frontend.admit graph
-  let linked := p.linked
-  let mut used : Std.HashSet String := {}
-  for (name,origin) in linked.origins do
-    if origin.moduleName == graph.root then used := used.insert name
-  let mut layouts := {}
-  let mut serial := 0
-  for f in p.checked.functions do
-    let name := f.decl.name.text
-    let some origin := linked.origins[name]? | throw s!"unknown source origin for '{name}'"
-    let mut symbol := name
-    let localMember := origin.moduleName == graph.root
-    if !localMember then
-      repeat
-        symbol := s!"surface_link_{serial}"
-        serial := serial+1
-        unless used.contains symbol do break
-      used := used.insert symbol
-    layouts := layouts.insert name (Surface.defaultLayout p.checked.types f symbol (!(localMember && origin.public)))
-  let groups ← p.lowerUnits layouts
-  let paths := Std.HashMap.ofList (graph.modules.toList.map fun m => (m.label,m.path))
-  let mut declarations := #[]
-  for (label,group) in groups do
-    let path := paths.getD label label
-    let locate := fun (line : Line) => {line with file := some path}
-    for d in group do declarations := declarations.push {d with header := locate d.header, body := d.body.map locate}
-  return {file := some entry.path, declarations}
+  (← Surface.Frontend.admit graph).lowerModule
 
 /-- The pure reader handles standalone text and replay snapshots. File loading also
     supplies all lexical imports captured by the filesystem reader. -/
@@ -174,6 +152,7 @@ def parse (source : String) (file : Option String := none) : Except String Modul
     let path := file.getD "<source>"
     let parsed ← Surface.parseModule path source
     return ← lowerGraph (Surface.ModuleGraph.single path source parsed)
+  if Surface.Frame.isModule source then return ← Surface.Frame.parseModule (file.getD "<source>") source file
   parseCore source file
 
 private partial def visit (path : System.FilePath) (input : Snapshot) (supplied : Std.HashMap String String) (choices : Implementations)
@@ -193,6 +172,20 @@ private partial def visit (path : System.FilePath) (input : Snapshot) (supplied 
     for u in graph.modules.extract 1 graph.modules.size do docs := docs.insert u.path u.source
     return {input with lexicalTexts := docs, surfaceModules := input.surfaceModules.insert path.toString m,
                        surfaceCaptures := input.surfaceCaptures.insert path.toString graph.capture}
+  let follow := fun (input : Snapshot) (line : Nat) (dep : String) => do
+    let target := (path.parent.getD ".") / dep
+    let atLine := some s!"{path}:{line}"
+    let physical ← readAt target atLine (Surface.ModuleGraph.overlayPath target)
+    let child := implementation choices physical
+    let deps := input.dependencies.alter path.toString (fun edges => some (child.toString :: edges.getD []))
+    visit child {input with dependencies := deps} supplied choices atLine
+  if Surface.Frame.isModule source then
+    let m ← IO.ofExcept <| Surface.Frame.parseModule path.toString source (some path.toString)
+    input := {input with surfaceModules := input.surfaceModules.insert path.toString m}
+    for d in m.declarations do
+      if let ["import", dep] := d.words then
+        if dep.endsWith ".vive" || dep.contains '/' then input ← follow input d.header.number dep
+    return input
   let mut start : String.Pos := 0
   let mut number := 1
   while !source.atEnd start do
@@ -201,12 +194,7 @@ private partial def visit (path : System.FilePath) (input : Snapshot) (supplied 
     if (line.trimLeft.dropPrefix? "import".toSubstring).isSome then
       if let ["import", dep] := lineTokens line then
         if dep.endsWith ".vive" || dep.contains '/' then
-          let target := (path.parent.getD ".") / dep
-          let atLine := some s!"{path}:{number}"
-          let child := implementation choices (← readAt target atLine (IO.FS.realPath target))
-          let deps := input.dependencies.alter path.toString (fun edges => some (child.toString :: edges.getD []))
-          input := {input with dependencies := deps}
-          input ← visit child input supplied choices atLine
+          input ← follow input number dep
     if source.atEnd stop then break
     start := source.next stop
     number := number + 1
@@ -217,7 +205,7 @@ def loadRoots (paths : List System.FilePath) (supplied : Texts := []) (choices :
   let overlay := Std.HashMap.ofList supplied.reverse
   let mut snapshot : Snapshot := {}
   for path in paths do
-    let path ← readAt path none (IO.FS.realPath path)
+    let path ← readAt path none (Surface.ModuleGraph.overlayPath ((← IO.currentDir) / path))
     snapshot ← visit (implementation choices path) snapshot overlay choices
   return {snapshot.toFiles with texts := snapshot.texts.reverse}
 

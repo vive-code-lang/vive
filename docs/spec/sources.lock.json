@@ -2521,6 +2521,27 @@
       "path": "core/Vive/Surface/Framed.lean"
     },
     {
+      "path": "core/Vive/Surface/Driver/Frame.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Frame/Declaration.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Frame/Expressions.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Frame/Module.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Frame/Operands.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Frame/Parser.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Frame/Statements.lean"
+    },
+    {
       "path": "core/Vive/Surface/Operations.lean"
     },
     {

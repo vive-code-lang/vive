@@ -17,16 +17,9 @@ private def physicalType (carrier : Option String) : Option (Ty × ParamMode) :=
 
 private def surfaceTypeRef (s : Site) (ty : Ty) := TypeRef.named (s.token ty.spelling)
 
-/-- This boundary passes all inputs through on both exits and initializes
-    one fresh word on success. Other return frames still need a shared interface. -/
-private def canCall (frame : Signature) (args : List Formal) := Id.run do
-  let some out := args.getLast? | return false
-  return !out.live && out.type == some "word" && frame.ok.inheritEntry && frame.ok.fields == [out.name] &&
-    frame.err.inheritEntry && frame.err.fields.isEmpty && args.length == frame.entry.length && args.dropLast.all (·.live)
-
 private def externalFrame (p : Source.Procedure) : Option (FunctionType × ProcedureLayout) := do
   let fs := p.frame.formals
-  guard (canCall p.frame fs)
+  guard (Frame.isValueFrame p.frame fs)
   let mut params := #[]
   let mut modes := #[]
   let mut inputs := #[]
@@ -95,7 +88,7 @@ def lowerFramedBodies (path : String) (file : Option String) (decls : Array Sour
         let (decl,sig,layout) ← adapt path p dest (Site.atPosition line 1)
         headers := headers.push decl
         pending := pending.push (i,decl,layout,line,source)
-        if !canCall p.frame p.frame.formals then uncallable := uncallable.insert p.name
+        if !Frame.isValueFrame p.frame p.frame.formals then uncallable := uncallable.insert p.name
         env := {env with signatures := env.signatures.insert p.name sig}
         layouts := layouts.insert p.name layout
         continue

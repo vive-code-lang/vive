@@ -50,8 +50,8 @@ private def memoryOrHostInputs (target : String) (formals : Array Formal) : Exce
       unless f.valueInput? == some true do throw s!"{target}: host root '{f.name}' must be val"
       hosts := hosts + 1
     | _ => throw s!"{target}: unsupported input carrier '{f.ty.spelling}'"
-  if views > 1 || (views > 0 && hosts > 0) then
-    throw s!"{target}: the view binding requires one exact byte or word-span root"
+  if views > 0 && hosts > 0 then
+    throw s!"{target}: a provider cannot mix memory and host views"
 
 private def edge (callee : String) (formals : Array Formal) (success : Bool) (arity : Nat)
     (constant : Option Nat) : Except String EdgePlan := do

@@ -35,9 +35,9 @@ def ofGraph (graph : ModuleGraph) (options : LoadOptions := {}) : IO Program := 
     return ← IO.ofExcept (failAt entry.label entry.parsed.name.toSite "S_STALE" "module source changed during checking")
   return {toFrontend := frontend, providerFile := options.provider}
 
-def loadWith (path : FilePath) (options : LoadOptions := {}) : IO Program := do
+def loadWith (path : FilePath) (options : LoadOptions := {}) (entryRead : Option String := none) : IO Program := do
   let standalone := (options.features.getObjValAs? Bool "isolated_failure_scopes").toOption.getD false
-  ofGraph (← ModuleGraph.load path options.source options.files standalone) options
+  ofGraph (← ModuleGraph.load path options.source options.files standalone entryRead) options
 
 def load (path : FilePath) (provider : Option FilePath := none) := loadWith path {provider}
 
@@ -90,7 +90,7 @@ def exportInputs (p : Program) (entries : Array String) (outputDir : Option File
     occupied := occupied.insert symbol
     symbols := symbols.insert name symbol
     layouts := layouts.insert name (defaultLayout p.checked.types f symbol true)
-    if f.decl.value matches .function {body := .statements _,..} then authored := authored.insert symbol
+    if f.decl.value matches .function {body := .statements _,..} | .function {body := .framed ..,..} then authored := authored.insert symbol
   let root := p.graph.modules[0]!
   let mut declarations := #[]
   let mut calls : CallPlan.Calls := {}

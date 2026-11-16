@@ -26,6 +26,7 @@ abbrev Calls := Std.HashMap String (Array String)
     a count for each occurrence in the authored body. -/
 def occurrences (f : CheckedFunction) : Array String :=
   match f.decl.value with
+  | .function {body := .framed _ lines,..} => lines.flatMap (fun l => (Source.Targets.names l.words).toArray)
   | .function {body := .forwarding target _,..} => #[target.text]
   | _ => f.exprs.fold (init := #[]) fun a _ info =>
     match info.call with | some (.procedure n) => a.push n | _ => a

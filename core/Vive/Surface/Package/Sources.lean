@@ -4,6 +4,7 @@ import Vive.Surface.Provider.Model
 import Vive.Surface.Elaboration.Environment
 import Vive.Surface.Resolve.Contracts
 import Vive.Surface.Pipeline
+import Vive.Surface.Frame.Module
 
 namespace Vive.Surface.Package
 open Lean
@@ -20,6 +21,7 @@ structure InputFile where
   module : String
   contents : String
   parsed : Option ParsedModule := none
+  framed : Option Source.Module := none
   deriving Inhabited
 
 structure Inputs where
@@ -69,13 +71,22 @@ def inputFiles (root : System.FilePath) (identity : String) (ordinary : List Str
         disks := disks.insert filename
         let (path,src) ← readFile root identity filename
         paths := paths.push (root / filename).toString |>.push path
-        if isSurface then
+        if isSurface && Frame.isModule src then
+          let (name,frame) ← IO.ofExcept (Frame.parseNamedModule filename src (some path))
+          unless name == spec.name do throw <| IO.userError s!"{filename}: expected module {spec.name}, found {name}"
+          for d in frame.declarations do
+            if let some p := d.procedure then
+              let name := Source.Targets.name p.name
+              unless d.isPrivate || m.members.contains name do
+                m := {m with core := m.core.insert name (memberName m.package m.name name)}
+          units := units.push ⟨filename,spec.name,src,none,frame⟩
+        else if isSurface then
           let unit ← IO.ofExcept (parseModule filename src .implementation)
           m ← IO.ofExcept (m.collect unit filename true)
-          units := units.push ⟨filename,spec.name,src,unit⟩
+          units := units.push ⟨filename,spec.name,src,unit,none⟩
         else
           m := coreNames m src
-          units := units.push ⟨filename,spec.name,src,none⟩
+          units := units.push ⟨filename,spec.name,src,none,none⟩
     let finalizers := Std.HashSet.ofList (m.types.toList.filterMap fun (_,d) =>
       match d.value with | .resource (some f) => if d.isPublic then some f.text else none | _ => none)
     if !finalizers.isEmpty then
@@ -97,6 +108,7 @@ structure Prepared where
   scope : Scope := {}
   infos : Array SourceInfo := #[]
   coreText : Array (String × String) := #[]
+  frames : Std.HashMap String Source.Module := {}
   compiled : Std.HashMap String Source.Module := {}
   logical : Json := Json.mkObj []
   uses : List String := []
@@ -183,7 +195,7 @@ def prepare (inputs : Inputs) (provider : Option Provider.Catalog) : Result Prep
     let mut hidden := #[]
     for d in parsed.declarations do
       let some signature := m.members[d.name.text]? | continue
-      if d.value matches .implements .. | .function {body := .statements ..,..} |
+      if d.value matches .implements .. | .function {body := .statements ..,..} | .function {body := .framed ..,..} |
           .function {body := .forwarding ..,..} | .function {body := .provider ..,..} then
         claims ← claim claims m d.name.text unit.disk d.name.line
         let id := memberName m.package m.name d.name.text
@@ -210,10 +222,18 @@ def prepare (inputs : Inputs) (provider : Option Provider.Catalog) : Result Prep
       let abi ← memberABI env m m.members[n]!
       layouts := layouts.insert abi.layout.name abi
   let mut coreText := #[]
+  let mut physicalSources : Std.HashMap String Source.Module := {}
   for unit in inputs.units do
     if unit.parsed.isSome then continue
     let m ← inputs.scope.module? unit.module
-    let (text,info,defs,imports) ← coreSource inputs.scope m layouts unit.disk unit.contents
+    let (text,info,defs,imports) ← match unit.framed with
+      | some unitFrame => do
+        let (frame,info,defs,imports) ← framedSource inputs.scope m layouts unit.disk unitFrame
+        physicalSources := physicalSources.insert unit.disk frame
+        -- The dependency reader only needs the file imports. Its located
+        -- module is already lowered and travels with the input snapshot.
+        pure (String.intercalate "\n" (frame.imports.map ("import " ++ ·)),info,defs,imports)
+      | none => coreSource inputs.scope m layouts unit.disk unit.contents
     for (n,line) in defs do claims ← claim claims m n unit.disk line
     for key in imports do used := used.insert key
     infos := infos.push info
@@ -269,7 +289,7 @@ def prepare (inputs : Inputs) (provider : Option Provider.Catalog) : Result Prep
         | _ => d
       lowered := lowered.push (path,⟨some path,ds,[]⟩)
   return {
-    scope := inputs.scope, infos, coreText, compiled := .ofList lowered.toList
+    scope := inputs.scope, infos, coreText, frames := physicalSources, compiled := .ofList lowered.toList
     logical := Json.mkObj exports.toList, rules := rules.toList, paths := inputs.paths, uses := imports.map ("module/" ++ ·)
   }
 

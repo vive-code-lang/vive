@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Syntax
+import Vive.Surface.Frame.Module
+import Vive.Source.Targets
 
 namespace Vive.Surface
 
@@ -31,6 +32,7 @@ structure ExitDecl where
 
 inductive FunctionBody where
   | statements (stmts : Array Stmt)
+  | framed (procedure : Source.Procedure) (lines : Array Source.Line)
   | signature
   | provider (target : Token) (args : Array Token)
   | forwarding (target : Token) (bindings : Array (Token × Expr))
@@ -280,6 +282,29 @@ private def functionDecl (isPublic : Bool) (start : Nat) (role : ModuleRole) : P
     f := {f with body := .statements statements,bodySpan := some (opening,c.tokens[c.pos-1]!)}
   return f
 
+/-- An ordinary expression can call a physical procedure when its exits
+    implement the single-result calling convention of the value frontend. -/
+private def framedFunction (path : String) : Parse (Token × DeclValue) := do
+  let at_ ← peek
+  let frame ← Frame.parseDeclaration path (some path)
+  let p := frame.procedure
+  let formals := p.frame.formals
+  let message := "a value-module proc needs live word/view parameters and one fresh Word result; use a frame module for other exits"
+  unless Frame.isValueFrame p.frame formals && Identifier.valid p.name do
+    parseError at_ "S_SIGNATURE" message
+  let mut params := #[]
+  for f in formals.dropLast do
+    unless f.live do parseError at_ "S_SIGNATURE" message
+    let (ty,mode) ← match f.type with
+      | some "word" => pure ("Word",ParamMode.value)
+      | some "bytes" => pure ("Bytes",ParamMode.view)
+      | some "mutbytes" => pure ("Bytes",ParamMode.edit)
+      | some "span" => pure ("Words",ParamMode.view)
+      | _ => parseError at_ "S_SIGNATURE" message
+    params := params.push {name := at_.toSite.token f.name, mode, type := some (.named (at_.toSite.token ty))}
+  let lowered ← liftM <| frame.lower path (some path)
+  return (at_.toSite.token p.name,.function {params,result := some (.named (at_.toSite.token "Word")),body := .framed p lowered.body})
+
 def parseModule (path source : String) (role : ModuleRole := .source) : Except String ParsedModule := do
   let parse : Parse ParsedModule := do
     expect "module"
@@ -298,6 +323,11 @@ def parseModule (path source : String) (role : ModuleRole := .source) : Except S
       if head.text == "import" then parseError head "S_IMPORT" "imports must precede declarations"
       let mut openBody : Option Token := none
       let (n,decl) ← match head.text, role with
+        | "proc", _ => do
+          if (← peekAt 1).text != "(" then framedFunction path
+          else
+            let n ← identifier
+            pure (n,.function (← functionDecl isPublic start role))
         | "domain", _ => do discard take; let n ← identifier; pure (n,← parseDomain n)
         | "record", _ => do discard take; let n ← identifier; pure (n,← parseRecord n)
         | "sum", _ => do discard take; let n ← identifier; pure (n,← parseSum n)
@@ -332,6 +362,12 @@ def parseModule (path source : String) (role : ModuleRole := .source) : Except S
         | _ => openBody.map (·,last)
       declarations := declarations.push {name := n,isPublic,value := decl,span := (c.tokens[start]!,last),bodySpan}
     return {name,imports,declarations,statementHeads := (← get).statementHeads}
-  return (← Pass.finish parse {path,tokens := ← lex path source 1 true,moduleLimits := true}).1
+  let tokens ← match lex path source 1 true with
+    | .ok ts => pure ts
+    | .error e => do
+      let ts ← lexMixed path source 1 true
+      unless ts.any (·.text == "proc") do throw e
+      pure ts
+  return (← Pass.finish parse {path,tokens,moduleLimits := true}).1
 
 end Vive.Surface

@@ -28,6 +28,14 @@ def environment (sources : Array (String × ParsedModule)) (imports : TypeEnv :=
       | _ => pure ()
   for (path,m) in sources do
     for d in m.declarations do
+      if d.value matches .function {body := .framed ..,..} then
+        if let some bound := env.domains["Word"]? then
+          unless bound.lower == 0 && bound.upper == UInt64.size-1 do
+            failAt path d.name.toSite "S_SIGNATURE" "a physical Word spans the full unsigned word domain"
+        else env := {env with domains := env.domains.insert "Word" ⟨0,UInt64.size-1⟩}
+        if env.declared "Bytes" || env.declared "Words" then
+          failAt path d.name.toSite "S_SIGNATURE" "physical view names must refer to built-in views"
+    for d in m.declarations do
       let n := d.name.text
       match d.value with
       | .record fs => env := {env with records := env.records.insert n (fs.map fun (f,r) => (f.text,env.resolve r))}

@@ -1,0 +1,51 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Syntax
+
+namespace Vive.Surface.Frame
+
+/-- Backticks quote one symbol, including punctuation in an external name.
+    Double quotes denote a byte literal and are retained for Core. -/
+def symbolText (t : Token) : String :=
+  if t.text.startsWith "`" then t.text.drop 1 |>.dropRight 1 else t.text
+
+/-- Collect one compound operand. Commas inside type arguments and windows
+    belong to that operand. The lexer can produce >> for two closing angles. -/
+def parseWord (stops : List String) : Parse String := do
+  let start ← Surface.peek
+  let mut parts := #[]
+  let mut closers : List String := []
+  repeat
+    let t ← Surface.peek
+    if (closers.isEmpty && stops.contains t.text) || t.text == "<eof>" then break
+    discard Surface.take
+    match t.text with
+    | "(" => closers := ")" :: closers
+    | "[" => closers := "]" :: closers
+    | "<" => closers := ">" :: closers
+    | ">>" => if closers.take 2 == [">",">"] then closers := closers.drop 2
+    | ")" | "]" | ">" =>
+      if closers.head? == some t.text then closers := closers.tail!
+      else if t.text != ">" then Surface.syntaxError t s!"unexpected {t.text} in operand"
+    | _ => pure ()
+    parts := parts.push (symbolText t)
+  if let expected :: _ := closers then Surface.syntaxError (← Surface.peek) s!"expected {expected}"
+  if parts.isEmpty then Surface.syntaxError start "expected an operand"
+  return String.join parts.toList
+
+/-- Parenthesized comma-separated operation operands. A group is one nested
+    operand sequence in the underlying operation grammar. -/
+partial def parseArguments : Parse (List String) := do
+  Surface.expect "("
+  let mut args := #[]
+  if ← Surface.accept ")" then return []
+  repeat
+    if (← Surface.peek).text == "group" && (← Surface.peekAt 1).text == "(" then
+      discard Surface.take
+      args := args.push "(" ++ (← parseArguments).toArray |>.push ")"
+    else
+      args := args.push (← parseWord [",",")"])
+    if ← Surface.accept ")" then break
+    Surface.expect ","
+  return args.toList
+
+end Vive.Surface.Frame

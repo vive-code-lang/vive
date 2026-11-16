@@ -76,5 +76,35 @@ def admit (graph : ModuleGraph) (provider : Option Provider.Catalog := none) (op
     some <$> Ownership.TerminalTails.plan pipeline.checked pipeline.ownership entry else pure none
   return {toPipeline := pipeline, graph, linked, provider, failureScopes, terminalTails}
 
+def lowerModule (p : Frontend) : Except String Source.Module := do
+  let graph := p.graph
+  let entry := graph.modules[0]!
+  let linked := p.linked
+  let mut used : Std.HashSet String := {}
+  for (name,origin) in linked.origins do
+    if origin.moduleName == graph.root then used := used.insert name
+  let mut layouts := {}
+  let mut serial := 0
+  for f in p.checked.functions do
+    let name := f.decl.name.text
+    let some origin := linked.origins[name]? | throw s!"unknown source origin for '{name}'"
+    let mut symbol := name
+    let localMember := origin.moduleName == graph.root
+    if !localMember then
+      repeat
+        symbol := s!"surface_link_{serial}"
+        serial := serial+1
+        unless used.contains symbol do break
+      used := used.insert symbol
+    layouts := layouts.insert name (defaultLayout p.checked.types f symbol (!(localMember && origin.public)))
+  let groups ← p.lowerUnits layouts
+  let paths := Std.HashMap.ofList (graph.modules.toList.map fun m => (m.label,m.path))
+  let mut declarations := #[]
+  for (label,group) in groups do
+    let path := paths.getD label label
+    let locate := fun (line : Source.Line) => {line with file := some path}
+    for d in group do declarations := declarations.push {d with header := locate d.header, body := d.body.map locate}
+  return {file := some entry.path, declarations}
+
 end Frontend
 end Vive.Surface

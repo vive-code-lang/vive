@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.104",
-  "contract_revision": 115,
+  "edition": "0.1-draft.214",
+  "contract_revision": 226,
   "passed": true,
-  "git_base": "48ee9ea173ce7321427f14081b182f074b37d02d",
-  "reviewed_core_revision": "48ee9ea173ce7321427f14081b182f074b37d02d",
+  "git_base": "d42f0b7c8804f7450edc87682c27323865b600e9",
+  "reviewed_core_revision": "d79b26b9d415d29d546028e7d6afbb6b292becbf",
   "fixture_paths": [
     "core/spec/examples/packed-word-window.vive",
     "core/bench/utf8-mutate/window-wrong-view.vive",
@@ -250,7 +250,9 @@
     "core/bench/utf8-mutate/indexed-scalar.vive",
     "core/bench/utf16/samples.vive",
     "core/bench/vector-dedup-by/shared-owners.vive",
-    "core/bench/vector-dedup-by/rejected-shared-resident.vive"
+    "core/bench/vector-dedup-by/rejected-shared-resident.vive",
+    "surface/tests/resources/buffered-writer/uncertainty/custody-provider.vive",
+    "core/tests/integration/source_forms/frame_places.vive"
   ],
   "fixtures": [
     {
@@ -1722,6 +1724,18 @@
       "profile": "storage",
       "outcome": "passed",
       "expected": "negative"
+    },
+    {
+      "id": "surface-consuming-variant-custody",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "surface-frame-places",
+      "profile": "surface-physical-frame",
+      "outcome": "passed",
+      "expected": "positive"
     }
   ],
   "bounded_sum_oracle_inputs": [

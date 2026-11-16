@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.214",
+  "edition": "0.1-draft.215",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 226,
+  "contract_revision": 227,
   "core_reviewed_commit": "3acda360b20788cbe240f334b7fbf89a6de455a6",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -1884,6 +1884,12 @@
       "entry": "vive package check/build/pack and checked native workers",
       "status": "implemented",
       "excludes": "Surface publishing, a network registry and a native equivalence theorem are outside this profile."
+    },
+    {
+      "id": "surface-physical-frame",
+      "entry": "Vive.Compiler.load / Vive.Compiler.check",
+      "status": "implemented",
+      "excludes": "Native calls use the target and provider contracts of the lowered Core operations. API-only models have no file procedure syntax."
     }
   ],
   "fixtures": [
@@ -4929,6 +4935,19 @@
       "contracts": [
         "VC-003",
         "VC-007"
+      ]
+    },
+    {
+      "id": "surface-frame-places",
+      "path": "core/tests/integration/source_forms/frame_places.vive",
+      "profile": "surface-physical-frame",
+      "kind": "positive",
+      "check": "check",
+      "contracts": [
+        "VC-003",
+        "VC-004",
+        "VC-005",
+        "VC-012"
       ]
     }
   ],

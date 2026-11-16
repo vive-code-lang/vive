@@ -72,6 +72,12 @@ def resolvedFn (ctx : Names) (f : FunctionDecl) : Result FunctionDecl := do
   let params ← f.params.mapM fun p => do return {p with type := ← p.type.mapM (ctx.scope.resolveRef ctx.owner · p.mode)}
   let result ← f.result.mapM (ctx.scope.resolveRef ctx.owner ·)
   let body ← match f.body with
+    | .framed p lines => do
+      let ls ← lines.mapM fun ln => do
+        let words ← Source.Targets.mapM ln.words fun n => do
+          return (← ctx.resolve ((Site.atPosition ln.number ln.column).token n)).text
+        return {ln with words}
+      pure (.framed p ls)
     | .statements b => do pure <| .statements (← b.mapM ctx.rewrite.stmt)
     | .forwarding n args => do
       let args ← args.mapM fun (t,e) => do return (t,← ctx.rewrite.expr e)

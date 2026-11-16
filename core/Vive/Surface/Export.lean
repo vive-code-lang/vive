@@ -236,6 +236,31 @@ def produce (input : Input) (mode : CallPlan.Mode := .inline) (symbol : Option S
         fail (inlineError.elim e fun original => s!"inline: {original}; shared: {e}") else e
   return render entry ds (decision .shared reason) input.sourceFiles
 
+/-- Build the scalar executable entry for an already-checked callable frame. -/
+def wordMain (target : String) (root : Declaration) (args : Array UInt64) : Except String Declaration := do
+  let site := root.header
+  let formals := root.procedure.get!.frame.formals
+  let incoming := formals.filter (·.live)
+  let outgoing := formals.filter (!·.live)
+  let error := fun code msg => failAt (site.file.getD "<source>") (Site.atPosition site.number site.column) code msg
+  unless incoming.all (·.type == some "word") && outgoing.length == 1 && outgoing.head!.type == some "word" do
+    error "S_UNSUPPORTED" "standalone execution requires scalar word boundaries"
+  unless incoming.length == args.size do error "S_INPUT" s!"entry needs {incoming.length} input values"
+  let frame ← Signature.parse ["in","result?:word","ok","=","result","err","="]
+  let names := args.mapIdx fun i _ => s!"a{i}"
+  let mut body : Array Line := #[]
+  if !names.isEmpty then body := body.push {site with words := "locals" :: names.toList.map (· ++ ":word")}
+  for (n,v) in names.zip args do body := body.push {site with words := ["set",n,toString v]}
+  let actuals := (incoming.zip names.toList).foldl (init := ({} : Std.HashMap String String)) fun a (f,n) => a.insert f.name n
+  let call := formals.map fun f => actuals.getD f.name "result"
+  body := body.push {site with words := ["call",target] ++ call ++ ["else","refused"]}
+  body := body.push {site with words := ["return","ok"]}
+  body := body.push {site with words := ["refused:","return","err"]}
+  return {
+    header := {site with words := ["proc","main","in","result?:word","ok","=","result","err","="]}
+    body
+    procedure := some ⟨"main",frame,false⟩ }
+
 /-- Bind scalar inputs once through the same exported ABI and refusal continuation
     as a native caller. The driver validates source-level JSON values and nominal types. -/
 def bindWords (input : Input) (args : Array UInt64) : Except String Product := do
@@ -243,27 +268,7 @@ def bindWords (input : Input) (args : Array UInt64) : Except String Product := d
   let mut internal := "_surface_bound"
   while input.reserved.contains internal do internal := internal ++ "_"
   let exported ← produce input .inline (some internal)
-  let formals := g.root.procedure.get!.frame.formals
-  let incoming := formals.filter (·.live)
-  let outgoing := formals.filter (!·.live)
-  unless incoming.all (·.type == some "word") && outgoing.length == 1 && outgoing.head!.type == some "word" do
-    throw (errorAt input g.root "S_UNSUPPORTED" "standalone execution requires scalar word boundaries")
-  unless incoming.length == args.size do throw (errorAt input g.root "S_INPUT" s!"entry needs {incoming.length} input values")
-  let frame ← Signature.parse ["in","result?:word","ok","=","result","err","="]
-  let site := g.root.header
-  let names := args.mapIdx fun i _ => s!"a{i}"
-  let mut body : Array Line := #[]
-  if !names.isEmpty then body := body.push {site with words := "locals" :: names.toList.map (· ++ ":word")}
-  for (n,v) in names.zip args do body := body.push {site with words := ["set",n,toString v]}
-  let actuals := (incoming.zip names.toList).foldl (init := ({} : Std.HashMap String String)) fun a (f,n) => a.insert f.name n
-  let call := formals.map fun f => actuals.getD f.name "result"
-  body := body.push {site with words := ["call",internal] ++ call ++ ["else","refused"]}
-  body := body.push {site with words := ["return","ok"]}
-  body := body.push {site with words := ["refused:","return","err"]}
-  let main : Declaration := {
-    header := {site with words := ["proc","main","in","result?:word","ok","=","result","err","="]}
-    body
-    procedure := some ⟨"main",frame,false⟩ }
+  let main ← wordMain internal g.root args
   let mut ds := #[]
   for d in exported.declarations do
     ds := ds.push (if d.procedure.any (·.name == internal) then {d with header := {d.header with words := "private"::d.words}} else d)

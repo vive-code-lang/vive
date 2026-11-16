@@ -109,7 +109,9 @@ class CountBytes(unittest.TestCase):
                 source = replace_once(source, **row['replace'])
             source += row.get('append', '')
             with self.subTest(refusal=row['id']):
-                if row['id']=='R04':
+                if row['id']=='R03':
+                    checked_bytes(source)
+                elif row['id']=='R04':
                     adoption=json.loads((ROOT/'surface/tests/libraries/byte-reborrows/ADOPTION.json').read_text())
                     adopted=next(r for r in adoption['cases'] if r['id']=='CountBytes-R04')
                     self.assertEqual(source,adopted['source']);self.assertEqual(row['proposed']['code'],adopted['historical_code'])

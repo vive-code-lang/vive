@@ -127,6 +127,7 @@ test-surface-exports: core-native-c
 test-core-source-forms:
 	cd core && lake build vive nativeC
 	$(PYTHON) core/tests/integration/source_forms/check.py
+	$(PYTHON) core/tests/integration/source_forms/frame_places.py
 	$(PYTHON) core/tests/integration/source_forms/hex.py
 	$(PYTHON) core/tests/integration/source_forms/propagate.py
 	$(PYTHON) core/tests/integration/source_forms/word_or.py

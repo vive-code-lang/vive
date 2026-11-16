@@ -119,30 +119,41 @@ private partial def numberEnd (s : String) (hex : Bool) (i : Nat) : Nat :=
     else i
   else i
 
-private partial def scanTokens (source path : String) (moduleLimits : Bool)
+private partial def scanTokens (source path : String) (moduleLimits physical : Bool)
     (pos line column : Nat) (out : Array Token) : Except String (Array Token) :=
   let site := Site.atPosition line column
   if h : pos < source.utf8ByteSize then
     let b := source.getUtf8Byte pos h
     let next := pos+1
-    if b == ascii '\n' then scanTokens source path moduleLimits next (line+1) 1 out
-    else if b == ascii ' ' || b == ascii '\t' || b == ascii '\r' then scanTokens source path moduleLimits next line (column+1) out
-    else if b == ascii '/' && byteAt source next == ascii '/' then
+    if b == ascii '\n' then scanTokens source path moduleLimits physical next (line+1) 1 out
+    else if b == ascii ' ' || b == ascii '\t' || b == ascii '\r' then scanTokens source path moduleLimits physical next line (column+1) out
+    else if (physical && b == ascii '#') || (b == ascii '/' && byteAt source next == ascii '/') then
       let rec skip (i col : Nat) : Nat × Nat :=
         if i < source.utf8ByteSize && byteAt source i != ascii '\n' then skip (source.next ⟨i⟩).byteIdx (col+1)
         else (i,col)
-      let (i,col) := skip (next+1) (column+2)
-      scanTokens source path moduleLimits i line col out
+      let (i,col) := skip next (column+1)
+      scanTokens source path moduleLimits physical i line col out
     else if b == ascii '/' && byteAt source next == ascii '*' then
       let rec skipBlock (i l col : Nat) : Except String (Array Token) :=
         if h : i < source.utf8ByteSize then
           let c := source.getUtf8Byte i h
           if c == ascii '*' && byteAt source (i+1) == ascii '/' then
-            scanTokens source path moduleLimits (i+2) l (col+2) out
+            scanTokens source path moduleLimits physical (i+2) l (col+2) out
           else if c == ascii '\n' then skipBlock (i+1) (l+1) 1
           else skipBlock (source.next ⟨i⟩).byteIdx l (col+1)
         else failAt path site "S_SYNTAX" "unterminated block comment"
       skipBlock (next+1) line (column+2)
+    else if physical && (b == ascii '"' || b == ascii '`') then
+      let rec quoted (i col : Nat) (escaped : Bool) : Except String (Array Token) := do
+        if i >= source.utf8ByteSize || byteAt source i == ascii '\n' then
+          failAt path site "S_SYNTAX" "unterminated quoted operand"
+        let c := byteAt source i
+        let after := (source.next ⟨i⟩).byteIdx
+        if c == b && !escaped then
+          let word := source.extract ⟨pos⟩ ⟨after⟩
+          scanTokens source path moduleLimits physical after line (col+1) (out.push (site.token word))
+        else quoted after (col+1) (!escaped && c == ascii '\\')
+      quoted next (column+1) false
     else
       let (stop,spelling) := if letter b then
         let stop := nameEnd source next
@@ -152,18 +163,27 @@ private partial def scanTokens (source path : String) (moduleLimits : Bool)
         let stop := numberEnd source hex (if hex then next+1 else next)
         (stop,source.extract ⟨pos⟩ ⟨stop⟩)
       else
-        let (one,more) := symbols[b.toNat]?.getD ("",[])
-        match more.find? (·.1 == byteAt source next) with
-        | some (_,two) => (next+1,two)
-        | none => (next,one)
+        if physical && (b == ascii '@' || b == ascii '$' || b == ascii '~') then
+          (next,source.extract ⟨pos⟩ ⟨next⟩)
+        else
+          let (one,more) := symbols[b.toNat]?.getD ("",[])
+          match more.find? (·.1 == byteAt source next) with
+          | some (_,two) => (next+1,two)
+          | none => (next,one)
       if spelling.isEmpty then failAt path site "S_SYNTAX" s!"unexpected character '{source.get ⟨pos⟩}'"
       else if moduleLimits && out.size == 8192 then failAt path site "S_LIMIT" "token budget exceeded"
-      else scanTokens source path moduleLimits stop line (column+(stop-pos)) (out.push (site.token spelling))
+      else scanTokens source path moduleLimits physical stop line (column+(stop-pos)) (out.push (site.token spelling))
   else .ok (out.push (site.token "<eof>"))
 
 def lex (path source : String) (firstLine : Nat) (moduleLimits : Bool := false) : Except String (Array Token) := do
   if moduleLimits && source.utf8ByteSize > 65536 then failAt path (Site.atPosition firstLine 1) "S_LIMIT" "source exceeds the 64 KiB development budget"
-  scanTokens source path moduleLimits 0 firstLine 1 #[]
+  scanTokens source path moduleLimits false 0 firstLine 1 #[]
+
+def lexMixed (path source : String) (firstLine : Nat) (moduleLimits := false) := do
+  if moduleLimits && source.utf8ByteSize > 65536 then failAt path (Site.atPosition firstLine 1) "S_LIMIT" "source exceeds the 64 KiB development budget"
+  scanTokens source path moduleLimits true 0 firstLine 1 #[]
+
+def lexFrame (path source : String) (firstLine : Nat) := lexMixed path source firstLine
 
 abbrev StatementHeads := Std.HashMap (Nat × Nat) Token
 
@@ -173,6 +193,7 @@ structure Cursor where
   pos : Nat := 0
   moduleLimits : Bool := false
   statementHeads : StatementHeads := {}
+  placeNames : Std.HashSet String := {}
   blockDepth : Nat := 0
   deriving Inhabited
 
@@ -208,7 +229,7 @@ def validName (name : String) : Bool := Identifier.valid name && !reserved name
 
 def identifier : Parse Token := do
   let t ← take
-  unless validName t.text do
+  unless validName t.text || (← get).placeNames.contains t.text do
     syntaxError t s!"expected an identifier, found '{t.text}'"
   return t
 
@@ -305,7 +326,8 @@ mutual
   partial def expression (minimum : Nat := 1) (depth : Nat := 0) : Parse Expr := do
     checkDepth depth 48 "expression"
     let t ← peek
-    let first : Expr ← match t.text with
+    let spelling := if (← get).placeNames.contains t.text then "" else t.text
+    let first : Expr ← match spelling with
       | "!" | "-" => do discard take; pure (.unary t (← expression 12 (depth+1)))
       | "await" => do discard take; pure (.awaitTask t (← expression 12 (depth+1)))
       | "spawn" => do discard take; let group ← identifier; pure (.spawn group (← block ((← get).blockDepth+1)))

@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.214 / contract 226.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `3acda360b20788cbe240f334b7fbf89a6de455a6`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.215 / contract 227.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `3acda360b20788cbe240f334b7fbf89a6de455a6`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -19,6 +19,29 @@ Start with [reading this specification](#reading-this-specification), the [imple
 Stable `VC-` identifiers are shared with Core. Layer-specific `S-` identifiers name source rules. A reference links to the rule, rather than relying on its section number. Grammar defines well-formed source; typing and admission impose additional conditions. A syntactically valid program can therefore be rejected.
 
 The language reference describes observable behavior and accepted contracts. Optimization techniques, implementation plans, research rationale and performance results live in their own documents. The [maintenance guide](../../docs/spec/README.md) defines how this pair is changed and checked.
+
+## Physical frame procedures
+
+**S-FRAME-001.** A physical frame describes named places and the live values a caller supplies or receives. A `frame module` declares these places directly. A `surface frame` body inside a Core procedure uses the surrounding declaration. Both forms lower to located Core declarations for the ordinary checker, interpreter and native backend. The [Core file procedure reference](../../core/spec/SPEC.md#file-authored-procedures) defines the shared frame and exit rules.
+
+```vive
+frame module digits;
+
+proc split(val x:word, low?:word, high?:word) ok(=, low, high) err(=, low) {
+  if x == 0 {
+    return err(low = 7);
+  }
+  return ok(low = x & 15, high = x >> 4);
+}
+```
+
+Here `val x:word` passes a word by value. The question marks declare `low` and `high` vacant on entry. Each exit lists the live places its caller will observe. The `=` includes the live entry places. For input zero, this procedure takes the failure continuation with `low` initialized to 7 and `high` still vacant. Word assignments on an exit evaluate their right-hand sides before writing any destinations. A procedure that has already initialized its outputs can finish with `return ok;` or `return err;`. Core checks the resulting places against that exit even when a branch or call has changed their state. [VC-003](#vc-003)
+
+A procedure can declare a type parameter, use it in the physical layout, and call another procedure with an explicit type argument. An invocation such as `invoke take_payload<word>(box, item) else clean;` binds the caller's places to the target's frame. Core checks the instantiated types, transfer of the owning `box`, and which places are live at `clean`. It also checks operation calls such as `ref.local(key, item);` and `drop(key);` against the ordinary loan and release rules. Use explicit place operations for moves, borrows and resource construction. Scalar expression assignment computes a value. [VC-004](#vc-004) · [VC-005](#vc-005) · [Worked generic owner and split-exit example](../../core/tests/integration/source_forms/frame_places.vive)
+
+Ordinary value modules may include a physical `proc` with live word or view inputs and one fresh word on success. It uses the ordinary expression call convention. Use a frame module for all other physical signatures. A frame module may import another physical file, including a file containing ordinary Surface source. A package can bind a frame module's definitions to its shared logical interface and checks the physical entry and exit sets against that interface.
+
+Physical declarations use Core's existing carrier types, ownership and requirement inference. Word expressions and structured control in a physical body lower to ordinary Core operations. The declared frame can carry several borrowed inputs, multiple results, or no value result. The caller still has to satisfy Core's aliasing, liveness and capability rules at each operation. Target-specific instructions and foreign calls retain their existing provider, target and trust boundaries. [VC-001](#vc-001) · [VC-006](#vc-006) · [VC-013](#vc-013)
 
 ## Implemented scalar development profile
 
@@ -113,7 +136,8 @@ The EBNF uses quoted terminals, comma for concatenation, `|` for alternatives, `
 <!-- grammar:start -->
 ```ebnf
 (* Surface S0: a reviewable source candidate, not a frozen production grammar. *)
-program = "module", path, ";", { import-decl }, { declaration } ;
+program = value-program | frame-module ;
+value-program = "module", path, ";", { import-decl }, { declaration } ;
 (* Package interfaces and implementation files accept these additional declarations. *)
 package-definition = "implements", IDENT, "(", [ IDENT, { ",", IDENT } ], ")", block ;
 package-signature = [ "pub" ], IDENT, "(", [ arguments ], ")", "->", result-type, [ effects ], [ "exits", package-exit, ",", package-exit ], ";" ;
@@ -195,6 +219,36 @@ binary-op = "||" | "&&" | "==" | "!=" | "<" | "<=" | ">" | ">="
           | "+" | "-" | "*" | "+%" | "-%" | "*%" | "/" | "%" | "<<" | ">>" | "&" | "^" | "|" | ".." ;
 path = IDENT, { ".", IDENT } ;
 (* IDENT, INT, FLOAT and STRING are lexical classes defined by S-LEX-001. *)
+
+
+(* S-FRAME-001. CORE-NAME is a physical symbol. Backticks quote one symbol.
+   Core interprets the assembled operands, including type arguments, windows,
+   frame groups and grants, according to the receiving declaration or opcode. *)
+frame-module = "frame", "module", path, ";", { frame-declaration } ;
+frame-declaration = [ "private" | "policy" ], ( frame-procedure | frame-import | frame-directive ) ;
+frame-import = "import", ( STRING | frame-word ), [ "as", CORE-NAME ], ";" ;
+frame-procedure = "proc", frame-word, [ "cold" ], "(", [ frame-formal, { ",", frame-formal } ], ")",
+                  "ok", frame-arguments, "err", frame-arguments, frame-block ;
+frame-formal = [ "val" ], frame-word ;
+frame-directive = frame-word, frame-arguments, ( ";" | "{", { frame-word, frame-arguments, ";" }, "}" ) ;
+frame-arguments = "(", [ frame-argument, { ",", frame-argument } ], ")" ;
+frame-argument = frame-word | "group", frame-arguments ;
+frame-word = frame-part, { frame-part } ;
+frame-part = CORE-NAME | INT | STRING | FLOAT | ":" | "." | "?" | "=" | "@" | "%" | "|" | "-"
+           | "->" | "+" | "*" | "/" | ".."
+           | "<", frame-word, { ",", frame-word }, ">"
+           | "[", frame-word, { ",", frame-word }, "]" ;
+frame-block = "{", { frame-statement }, "}" ;
+frame-statement = frame-local | frame-exit | frame-conditional | "while", expression, frame-block
+                | "goto", CORE-NAME, ";" | CORE-NAME, ":" | frame-block | assignment
+                | CORE-NAME, ":=", expression, ";" | frame-operation ;
+frame-local = "let", frame-local-place, { ",", frame-local-place }, ";" ;
+frame-local-place = CORE-NAME, [ "?" ], [ ":", frame-word ], [ "=", expression ] ;
+frame-conditional = "if", expression, frame-block, [ "else", ( frame-block | frame-conditional ) ] ;
+frame-exit = "return", ( "ok" | "err" ), [ "(", [ frame-output, { ",", frame-output } ], ")" ], ";" ;
+frame-output = [ CORE-NAME, "=" ], ( expression | "move", "(", CORE-NAME, ")" ) ;
+frame-operation = [ "invoke" ], frame-word, frame-arguments, [ frame-successors ], ";" ;
+frame-successors = "?" | "else", CORE-NAME | "->", CORE-NAME, { ",", CORE-NAME } ;
 ```
 <!-- grammar:end -->
 

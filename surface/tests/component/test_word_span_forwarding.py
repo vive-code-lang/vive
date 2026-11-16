@@ -140,6 +140,13 @@ class WordSpanForwarding(unittest.TestCase):
         self.assertEqual({row['policy_id'] for row in self.actors}, policy)
         self.assertEqual(len({row['id'] for row in self.actors}), len(self.actors))
         for actor in self.actors:
+            if actor['id'] == 'R13-two-roots':
+                with self.assertRaises(Diagnostic) as caught, self.checked(files=actor['files'], provider=actor['provider']): pass
+                self.assertEqual(caught.exception.code, 'S_ARITY')
+                continue
+            if actor['id'] == 'R12-unused-Bytes':
+                with self.checked(files=actor['files'], provider=actor['provider']): pass
+                continue
             if actor['id'] == 'R10-unused-window':
                 # S-MODULE-009 adopts this exact historical packet separately.
                 adoption = json.loads((HERE.parent / 'window-forwarding/ADOPTION.json').read_text())['additional_original']
