@@ -66,6 +66,11 @@ end
     source.write_text('module math; domain Digit=0..9; pub f(x:Digit)->Digit { return x +% 1; }')
     bad=subprocess.run([bin,'check',source],text=True,capture_output=True)
     assert bad.returncode and 'requires an unsigned full-word domain' in bad.stderr, bad
+    module=tmp/'names.vive'
+    module.write_text('proc names in v3:word _v3:word out?:word ok = out err =\n'
+                      'surface {\n  total := v3 +% _v3; return total & v3;\n}\nend\n')
+    result=subprocess.check_output([bin,'run',module,'names','7','3'],text=True)
+    assert json.loads(result)=={'status':'ok','result':2}
 
 
 def main():

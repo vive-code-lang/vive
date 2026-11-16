@@ -45,10 +45,13 @@ class Emitter:
         self.trap = self.label()
         self.returns = []
 
+    def slot_name(self, index):
+        return f'v{index}'
+
     def slot(self, kind='word'):
         if len(self.slots) >= 256:
             fail('S_LIMIT', 'generated slot budget exceeded', Token('', 1, 1))
-        name = f'v{len(self.slots)}'; self.slots.append(name)
+        name = self.slot_name(len(self.slots)); self.slots.append(name)
         self.slot_types[name] = self.checked.resource_core_names.get(kind, kind)
         return name
 

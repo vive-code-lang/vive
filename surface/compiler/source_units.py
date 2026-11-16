@@ -20,13 +20,10 @@ class ImportedEmitter(ProcedureEmitter):
         self.formals = set(formals)
         super().__init__(checked, names, temporary_outputs=True, lazy_locals=True)
 
-    def slot(self, kind='word'):
-        slot = super().slot(kind)
-        name = '_' + slot
+    def slot_name(self, index):
+        name = '_' + super().slot_name(index)
         while name in self.formals:
             name = '_' + name
-        self.slots[-1] = name
-        self.slot_types[name] = self.slot_types.pop(slot)
         return name
 
 
