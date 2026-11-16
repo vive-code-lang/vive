@@ -102,9 +102,10 @@ frame-part = CORE-NAME | INT | STRING | FLOAT | ":" | "." | "?" | "=" | "@" | "%
            | "<", frame-word, { ",", frame-word }, ">"
            | "[", frame-word, { ",", frame-word }, "]" ;
 frame-block = "{", { frame-statement }, "}" ;
-frame-statement = frame-local | frame-exit | frame-conditional | "while", expression, frame-block
+frame-statement = frame-local | frame-exit | frame-conditional | frame-guard | "while", expression, frame-block
                 | "goto", CORE-NAME, ";" | CORE-NAME, ":" | frame-block | assignment
                 | CORE-NAME, ":=", expression, ";" | frame-operation ;
+frame-guard = "guard", expression, [ "else", CORE-NAME | "->", CORE-NAME, ",", CORE-NAME ], ";" ;
 frame-local = "let", frame-local-place, { ",", frame-local-place }, ";" ;
 frame-local-place = CORE-NAME, [ "?" ], [ ":", frame-word ], [ "=", expression ] ;
 frame-conditional = "if", expression, frame-block, [ "else", ( frame-block | frame-conditional ) ] ;

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "d79b26b9d415d29d546028e7d6afbb6b292becbf",
+  "reviewed_commit": "5e67a6428f7607c389e6deba6d0ad418dfa256c9",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2578,5 +2578,5 @@
       "path": "core/Vive/Surface/Resolve/Contracts.lean"
     }
   ],
-  "review_reason": "Reviewed S-FRAME-001 physical Surface syntax, both outcome frames, generic place operations, and shared Core and package admission."
+  "review_reason": "Reviewed S-FRAME-001 guards, destination-passing expressions and checked addition on aliased word places. Core operation semantics and physical entry and exit obligations are preserved."
 }
