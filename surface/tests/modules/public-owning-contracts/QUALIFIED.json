@@ -1,0 +1,103 @@
+{
+  "status": "finite-source-reference-native-pass",
+  "implementation": "3ec7f7dd0",
+  "runtime_revision": "f8c9c80832251f094f959aaef39222265a1446f2",
+  "reviewed_interface": "3ec7f7dd0",
+  "contract": "S-MODULE-013 / VC-003 / VC-005 / VC-007 / VC-012",
+  "cohorts": {
+    "original_histories": 6,
+    "separate_cleanup_controls": 3,
+    "reused_original_Reference": 12,
+    "reused_cleanup_Reference": 6,
+    "reused_original_native": 24,
+    "reused_cleanup_native": 12,
+    "reused_replay_fault_observations": 6,
+    "later_CloseErr7_Reference_score_only": 2,
+    "later_CloseErr7_scripted_native_score_only": 4,
+    "independent_alternate_policy_on_reused_stimulus": 1,
+    "alternate_Reference": 2,
+    "alternate_native": 4
+  },
+  "runtime": {
+    "commands": 149,
+    "expected_exits": {
+      "0": 147,
+      "1": 2
+    },
+    "runner_exit": 0,
+    "supervisor_exit": 0,
+    "seconds": 41.790024510992225,
+    "foreign_grants_unchanged": true,
+    "scalar_client_API_closed": true
+  },
+  "components": {
+    "methods_per_mode": 49,
+    "normal_exit": 0,
+    "optimized_exit": 0,
+    "new_methods_per_mode": 13
+  },
+  "cleanup": {
+    "ELF_retired": 14,
+    "allocated_bytes_recovered": 405504,
+    "owned_Rust_outputs": 0
+  },
+  "full_regression": {
+    "status": "failed-environment-with-targeted-repair",
+    "revision": "f8c9c80832251f094f959aaef39222265a1446f2",
+    "methods": 2805,
+    "seconds": 399.772,
+    "supervisor_seconds": 403.68782514499617,
+    "actual_test_exit": 1,
+    "supervisor_exit": 1,
+    "HEAD_unchanged": true,
+    "errors": 25,
+    "assertion_failures": 0,
+    "cause": "Supervisor resolved .venv/bin/python symlink to /usr/bin/python3.12; system interpreter lacks tiktoken. All25 errors are missing-tiktoken observations in four retained-evidence modules.",
+    "targeted_repair": {
+      "methods": 16,
+      "seconds": 2.4,
+      "supervisor_seconds": 2.7744335859897546,
+      "exit": 0,
+      "interpreter": ".venv/bin/python without resolving symlink",
+      "scope": "All four error-producing modules rerun; full suite not rerun or relabeled passed. No compiler or test expectations changed."
+    }
+  },
+  "retained_evidence": "docs/research/results/public-owning-contracts-linux-20261116.json",
+  "limits": "Informed reuse, with one new client-policy history over a retained stimulus/adapter. Reference is scripted; original and alternate native observers inspect actual files/events. CloseErr7 is scripted score-only. Prebuilt tools, not clean-room/native refinement. Incoming owning-sum parameters and authored/inferred/forwarded carrier returns, nested/borrowed/pending payloads and native owning ABI remain excluded. No complete cost, minimum2x, performance or binary-size claim.",
+  "followups": {
+    "revision": "0d7b4ba6083bca22bb0b834914657ce5e3062996",
+    "authority": {
+      "exit": 0,
+      "commands": 4,
+      "scope": "Checked actual no-input Core factory; defining-module Source-only API accepted, importing binding rejected S_VISIBILITY"
+    },
+    "freshness": {
+      "exit": 0,
+      "commands": 8,
+      "observations": 3,
+      "scope": "Original/staged executable provider body edits preserve API, change revision and reject old snapshot with E_STALE; Source policy body edit keeps API and changes graph identity"
+    },
+    "ordinary_tools": {
+      "exit": 0,
+      "commands": 21,
+      "expected_exits": {
+        "0": 17,
+        "1": 2,
+        "2": 2
+      },
+      "stale_edits_refused": 2,
+      "native_edited_policy_observations": 2,
+      "scope": "Real provider-bound inspect/context/apply; same-API private helper and provider body edits refuse stale apply without changing clientbytes. Edited alternate policy passes checked Core and native O2 in both modes. Additional observations reuse the one alternate policy history."
+    },
+    "first_tools_attempt": {
+      "exit": 1,
+      "completed_commands": 2,
+      "failure": "tool changed after first ordinary inspection",
+      "scope": "Authority/freshness receivers passed separately. Prepare checked declarations before guarded normal-tool workflow; corrected attempt is separate."
+    },
+    "cleanup": {
+      "additional_ELF_retired": 2,
+      "allocated_bytes_recovered": 57344
+    }
+  }
+}

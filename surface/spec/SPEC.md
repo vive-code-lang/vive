@@ -1345,7 +1345,8 @@ On Core refusal, the provider has already settled the input: Source follows the
 outer modeled-trap continuation without settling it twice or manufacturing Err0.
 On success, selected-arm guards use the returned owner and its exact finalizer.
 S-MODULE-012 separately admits private module-local consuming variants behind
-a closed value API; public owning variants remain excluded.
+a closed value API. S-MODULE-013 admits bounded public Source-only contracts
+with same-module public owner payloads and explicit provider targets.
 This adds no public owning ABI or normal-exit implicit settlement.
 [Consuming-input contract and finite evidence](../tests/resources/buffered-writer/uncertainty/README.md)
 The [guarded runtime gate](../tests/resources/buffered-writer/uncertainty/QUALIFIED.json)
@@ -4289,10 +4290,13 @@ foreign execution authority, edit authority or automatic settlement.
 
 The [independent contract controls](../tests/modules/public-owning-contracts/CONTRACT.md)
 cover exact binding plans, closure, defining-module finalizers and authority
-refusals. Runtime histories, provider/body freshness and complete task costs are
-separate gates; admission tests alone establish none of them. S-MODULE-012's
-private/private contracts remain compatible. The former public-sum/private-owner
-refusal is now a public-closure `S_VISIBILITY` diagnostic.
+refusals. The [finite qualification](../tests/modules/public-owning-contracts/QUALIFIED.json)
+separates informed runtime reuse, one independently specified client policy over
+a retained stimulus, original/staged provider freshness and actual root-body
+edit/native observations. Complete task costs remain open; admission alone
+establishes no runtime or freshness guarantee. S-MODULE-012's private/private
+contracts remain compatible. The former public-sum/private-owner refusal is
+now a public-closure `S_VISIBILITY` diagnostic.
 
 <a id="s-module-006"></a>
 **S-MODULE-006 - Bounded read-only byte libraries.** The normal Bytes/count

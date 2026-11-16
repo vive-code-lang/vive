@@ -1205,7 +1205,8 @@ On Core refusal, the provider has already settled the input: Source follows the
 outer modeled-trap continuation without settling it twice or manufacturing Err0.
 On success, selected-arm guards use the returned owner and its exact finalizer.
 S-MODULE-012 separately admits private module-local consuming variants behind
-a closed value API; public owning variants remain excluded.
+a closed value API. S-MODULE-013 admits bounded public Source-only contracts
+with same-module public owner payloads and explicit provider targets.
 This adds no public owning ABI or normal-exit implicit settlement.
 <a href="../tests/resources/buffered-writer/uncertainty/README.md">Consuming-input contract and finite evidence</a>
 The <a href="../tests/resources/buffered-writer/uncertainty/QUALIFIED.json">guarded runtime gate</a>
@@ -3688,10 +3689,13 @@ cleanup and host transport. Public Source visibility grants no native layout,
 foreign execution authority, edit authority or automatic settlement.</p>
 <p>The <a href="../tests/modules/public-owning-contracts/CONTRACT.md">independent contract controls</a>
 cover exact binding plans, closure, defining-module finalizers and authority
-refusals. Runtime histories, provider/body freshness and complete task costs are
-separate gates; admission tests alone establish none of them. S-MODULE-012's
-private/private contracts remain compatible. The former public-sum/private-owner
-refusal is now a public-closure <code>S_VISIBILITY</code> diagnostic.</p>
+refusals. The <a href="../tests/modules/public-owning-contracts/QUALIFIED.json">finite qualification</a>
+separates informed runtime reuse, one independently specified client policy over
+a retained stimulus, original/staged provider freshness and actual root-body
+edit/native observations. Complete task costs remain open; admission alone
+establishes no runtime or freshness guarantee. S-MODULE-012's private/private
+contracts remain compatible. The former public-sum/private-owner refusal is
+now a public-closure <code>S_VISIBILITY</code> diagnostic.</p>
 <p><a id="s-module-006"></a>
 <strong>S-MODULE-006 - Bounded read-only byte libraries.</strong> The normal Bytes/count
 profile admits a two-module client-to-library graph through one supplied checked

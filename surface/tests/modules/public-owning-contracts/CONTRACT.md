@@ -32,12 +32,25 @@ private finalizer origin, closed scalar client API, Source-only public owning
 API, native owner-entry refusal, privacy, payload bounds and linear settlement.
 They do not grant native layouts, authoring authority or provider freshness.
 
-The first check against the preimplementation compiler is saved separately in
-`/tmp/vive-public-owning-contract-initial-20261116`. The 13 component cases pass
-in normal and optimized Python at the implementation checkpoint; their receipts
-are in `/tmp/vive-public-owning-contract-components-20261116`. The first record
-neighbor exposed private `Metadata` and correctly hit public-closure refusal;
-that receipt is retained, and the final public-record neighbor isolates the
-unsupported payload boundary. Later Core, Reference, native effects, distinct
-client policies, freshness mutation and complete cost
-gates require separate receipts. No whole-agent2x or native theorem follows.
+The implementation is `3ec7f7dd0`; paired draft213/contract225 reviews that
+source. The [qualification](QUALIFIED.json) distinguishes informed writer reuse,
+the independent alternate client policy over a retained stimulus, and actual
+normal edit/build observations. See [the policy packet](POLICY.md) for literal
+file/event expectations. Both call modes pass Source → checked Core → Reference
+and native execution; no public native owning entry follows.
+
+The actual no-input factory receiver accepts the defining module's Source-only
+API and rejects an importing module's binding. The freshness receiver checks
+same-API executable body changes in original/staged providers. The ordinary
+CLI receiver additionally refuses stale private-helper/provider edits, preserves
+client bytes on refusal and applies the selected root body before checking Core
+and native effects. These are finite transactions, not crash-durability or
+captured-worker guarantees.
+
+The first compiler/fixture failures, a guarded tool-change refusal, and the
+full-suite system-Python invocation failure remain separate from corrected
+attempts. All16 methods in the four error-producing evidence modules pass with
+the actual virtual-environment interpreter; that repair is not a relabeled full
+suite pass. Restore raw records through the [retained evidence guide](../../../../docs/research/results/public-owning-contracts-linux-20261116.json).
+Complete equal-factoring task costs and broader resource/native guarantees
+remain open; no whole-agent2x, binary-size or performance result follows.
