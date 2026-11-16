@@ -86,28 +86,36 @@ def packed_sample(scalars, buffers):
     return words + b''.join(views) + bytes(256 * (8 - len(views)))
 
 
-def packed_images(shape, rng):
-    # Small, valid images from all nine swscale pixel formats. Stride and extent
-    # must agree before the conversion or its row-size decisions can run.
+def packed_images(name, shape, rng):
+    # Valid strides and extents let the port reach its row-size, conversion and
+    # resize decisions. The boundary tape shortens alternate destinations by a byte.
+    def layout(fmt, width, height, padding):
+        row = (width + 7) // 8 if fmt < 2 else width * (1,2,3,6,4,2,4)[fmt - 2]
+        stride = row + padding
+        return stride, stride * (height - 1) + row
+
     for i in range(256):
-        src, dst = (6, i % 9) if (i // 9) % 2 else (i % 9, 6)
-        width, height = 1 + i % 13, 1 + i % 3
-        def stride(fmt):
-            packed = (width + 7) // 8 if fmt < 2 else width * (1,2,3,6,4,2,4)[fmt - 2]
-            return packed + i % 3, packed
-        ss, sr = stride(src)
-        ds, dr = stride(dst)
-        source = rng.randbytes(ss * (height - 1) + sr)
-        size = ds * (height - 1) + dr
+        w, h = 1 + i % 13, 1 + i % 3
+        if name == 'sws_image_lanes':
+            src, dst = (6, i % 9) if (i // 9) % 2 else (i % 9, 6)
+            ss, source = layout(src, w, h, i % 3)
+            ds, target = layout(dst, w, h, i % 3)
+            args = [src,dst,w,h,ss,ds,(1,4)[i % 2]]
+        else:
+            fmt = i % 9
+            dw, dh = (w,h) if i % 4 == 0 else (1 + (i * 7) % 13,1 + (i // 5) % 3)
+            ss, source = layout(fmt, w, h, i % 3)
+            ds, target = layout(fmt, dw, dh, i % 2)
+            args = [fmt,0,w,h,dw,dh,ss,ds]
         if shape == 'boundary' and i % 2:
-            size -= 1
-        yield packed_sample([len(source),size,src,dst,width,height,ss,ds,(1,4)[i % 2]], [source])
+            target -= 1
+        yield packed_sample([source,target,*args], [rng.randbytes(source)])
 
 
 def payloads(name, inputs, shape):
     rng=random.Random(319)
-    if name == 'sws_image_lanes':
-        yield from packed_images(shape, rng)
+    if name in ('sws_image_lanes','sws_resize'):
+        yield from packed_images(name, shape, rng)
         return
     for i in range(256):
         scalars=[];buffers=[]
