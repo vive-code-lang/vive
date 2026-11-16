@@ -1,97 +1,36 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std
 import Lean.Data.Json.FromToJson
 import Lean.Data.Json.Parser
-import Vive.Source.Signature
+import Vive.Surface.Body
 
 namespace Vive.Source
 
-structure Line where
-  number : Nat
-  words : List String
-  file : Option String := none
-  deriving Inhabited, Repr
-
-def Line.location (ln : Line) := (ln.file.map (· ++ ": ") |>.getD "") ++ s!"line {ln.number}"
-
-def Line.problem (ln : Line) (message : String) : Except String α :=
-  .error s!"{ln.location}: {message}"
-
-/-- Core's lexical delimiters are ASCII. Keep UTF-8 source between them
-    in place until a token ends. -/
-private def tokens (s : String) : List String := scan 0 0 0 false false []
-where
-  keep (start stop : Nat) (ws : List String) :=
-    if start == stop then ws else s.extract ⟨start⟩ ⟨stop⟩ :: ws
-
-  scan (start pos depth : Nat) (quoted escaped : Bool) (ws : List String) : List String :=
-    if h : pos < s.utf8ByteSize then
-      let c := s.getUtf8Byte pos h
-      let next := pos+1
-      if quoted then
-        scan start next depth (escaped || c != '"'.toNat.toUInt8) (!escaped && c == '\\'.toNat.toUInt8) ws
-      else if c == '"'.toNat.toUInt8 then scan start next depth true false ws
-      else if c == '#'.toNat.toUInt8 then (keep start pos ws).reverse
-      else if depth == 0 && (c == '('.toNat.toUInt8 || c == ')'.toNat.toUInt8) then
-        scan next next depth false false ((if c == '('.toNat.toUInt8 then "(" else ")") :: keep start pos ws)
-      else if depth == 0 && (c == 32 || c == 9 || c == 13 || c == 10) then
-        scan next next depth false false (keep start pos ws)
-      else
-        let depth := if c == '<'.toNat.toUInt8 then depth+1 else if c == '>'.toNat.toUInt8 then depth-1 else depth
-        scan start next depth false false ws
-    else (keep start pos ws).reverse
-  termination_by s.utf8ByteSize - pos
-
-private def lineEnd (s : String) (i : Nat) : Nat :=
-  if h : i < s.utf8ByteSize then
-    if s.getUtf8Byte i h == '\n'.toNat.toUInt8 then i else lineEnd s (i+1)
-  else i
-termination_by s.utf8ByteSize - i
-
-structure Procedure where
-  name : String
-  frame : Signature
-  cold : Bool
-  deriving Repr, Inhabited
-
-/-- Labels name the following instruction, including an instruction written
-    on the same line. PC assignment happens after the owning lowering expands it. -/
-def statement (words : List String) : Option String × List String :=
-  match words with
-  | head :: tail => if head.endsWith ":" then (some (head.dropRight 1),tail) else (none,words)
-  | [] => (none,[])
-
-/-- One complete top-level declaration. Block bodies retain their lexical
-    lines; interpretation of a table row, frame field or instruction belongs
-    to the declaration which owns it. -/
-structure Declaration where
-  header : Line
-  body : Array Line := #[]
-  procedure : Option Procedure := none
-  deriving Inhabited
-
-def Declaration.words (d : Declaration) : List String :=
-  match d.header.words with
-  | "private" :: rest | "policy" :: rest => rest
-  | words => words
-
-def Declaration.isPrivate (d : Declaration) := d.header.words.head? == some "private"
-
-structure Module where
-  file : Option String
-  declarations : Array Declaration := #[]
-  dependencies : List String := []
-  deriving Inhabited
-
-def Module.imports (m : Module) : List String :=
-  m.declarations.toList.filterMap fun d => match d.header.words with
-    | ["import", name] => some name
-    | _ => none
-
 def parse (source : String) (file : Option String := none) : Except String Module := do
+  let path := file.getD "<source>"
   let mut result : Module := { file }
   let mut current : Option Declaration := none
-  for (text, number) in (source.splitOn "\n").zipIdx 1 do
+  let input := (source.splitOn "\n").toArray
+  let mut index := 0
+  let mut structured : Array (Nat × Option String × Nat × String) := #[]
+  while index < input.size do
+    let text := input[index]!
+    let number := index+1
+    index := index+1
+    if let some decl := current then
+      if decl.procedure.isSome && decl.body.isEmpty && text.trimLeft.startsWith "surface " then
+        let dest ← match tokens text with
+          | ["surface","{"] => pure none
+          | ["surface","->",n,"{"] => pure (some n)
+          | _ => decl.header.problem "expected surface { or surface -> place {"
+        let start := index
+        while index < input.size && (input[index]!).trim != "end" do index := index+1
+        if index == input.size then decl.header.problem "unterminated Surface procedure"
+        let body := "{\n" ++ String.intercalate "\n" (input.extract start index).toList
+        structured := structured.push (result.declarations.size,dest,number,body)
+        result := { result with declarations := result.declarations.push decl }
+        current := none
+        index := index+1
+        continue
     let words := if current.any (fun d => d.words.head? == some "asm") && text.trimLeft.startsWith "|" then
       ["|", (text.trimLeft.drop 1).trimLeft]
     else tokens text
@@ -115,6 +54,15 @@ def parse (source : String) (file : Option String := none) : Except String Modul
   if let some d := current then
     let kind := if d.words.head? == some "proc" then "procedure" else d.words.head!
     d.header.problem s!"{kind} '{d.words[1]?.getD ""}' has no 'end'"
+  if !structured.isEmpty then
+    let peers := result.declarations.foldl (init := {}) fun (m : Std.HashMap String Signature) d =>
+      if let some p := d.procedure then m.insert p.name p.frame else m
+    for (i,dest,number,sourceBody) in structured do
+      let d := result.declarations[i]!
+      let proc := d.procedure.get!
+      let stmts ← Surface.parseBody path sourceBody number
+      let body ← Surface.lowerBody path proc peers dest stmts ⟨number,1⟩
+      result := {result with declarations := result.declarations.set! i {d with body := body.map ({· with file})}}
   return result
 
 private def readAt (path : System.FilePath) (site : Option String) (action : IO α) : IO α := do
@@ -189,8 +137,6 @@ private partial def visit (path : System.FilePath) (input : Snapshot) (supplied 
   while !source.atEnd start do
     let stop : String.Pos := ⟨lineEnd source start.byteIdx⟩
     let line : Substring := ⟨source, start, stop⟩
-    if (line.trimLeft.dropPrefix? "surface ".toSubstring).isSome then
-      input := {input with authored := input.authored.insert path.toString source}
     if (line.trimLeft.dropPrefix? "import".toSubstring).isSome then
       if let ["import", dep] := tokens line.toString then
         if dep.endsWith ".vive" || dep.contains '/' then

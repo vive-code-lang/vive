@@ -80,10 +80,59 @@ end
         assert json.loads(result)==expected
 
 
+def framed_windows(tmp):
+    """A window has its own extent. Its lifetime ends on either call exit."""
+    source = tmp/'windows.vive'
+    source.write_text('''proc inspect in src:mutbytes start:word stop:word out?:word ok = out err =
+surface {
+  return tail(src[start..stop]);
+}
+end
+private proc tail in part:bytes result?:word ok = result err =
+surface {
+  return Word(part[Word(part.len) - 1]);
+}
+end
+proc scan in n:word out?:word ok = out err =
+surface {
+  total := Word(0);
+  for i in 0..n {
+    if i == 3 { break; }
+    total = total + i;
+  }
+  if n < 2 { n = n + 3; }
+  return total + n;
+}
+end
+''')
+    executable = ROOT/'core/.lake/build/bin/vive'
+    for n, result in [(0,3), (1,4), (2,3), ((1<<64)-1,None)]:
+        got = json.loads(subprocess.check_output([executable,'run',source,'scan',str(n)]))
+        assert got == {'status':'err' if result is None else 'ok','result':result}, (n,got)
+    generated = subprocess.check_output([ROOT/'core/.lake/build/bin/nativeC','export',source,'inspect','vive_window'])
+    c = tmp/'window.c'
+    c.write_bytes(generated)
+    lib = tmp/'window.so'
+    subprocess.run(['clang','-std=c11','-shared','-fPIC','-I',ROOT/'core/runtime',c,'-o',lib],check=True)
+    fn = ctypes.CDLL(str(lib)).vive_window
+    word = ctypes.c_uint64
+    fn.argtypes = [ctypes.c_void_p,ctypes.c_size_t,word,word,ctypes.POINTER(word)]
+    fn.restype = ctypes.c_bool
+    for first, stop, expected in [(1,3,ord('c')), (0,4,ord('d')), (2,2,None), (3,2,None), (0,5,None)]:
+        value = word(909)
+        ok = fn(b'abcd',4,first,stop,ctypes.byref(value))
+        assert (ok,value.value) == (expected is not None,909 if expected is None else expected)
+    source.write_text('proc shift in n:word out?:word ok = out err =\nsurface {\n'
+                      '  count := 1; return n >> count;\n}\nend\n')
+    bad = subprocess.run([executable,'check',source],text=True,capture_output=True)
+    assert bad.returncode == 1 and ':3:' in bad.stderr and 'S_INFERENCE' in bad.stderr, bad
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix='vive-mixed-check-') as td:
         tmp=Path(td)
         framed_calls(tmp)
+        framed_windows(tmp)
         p=tmp/'lib'
         shutil.copytree(FIXTURE,p)
         cache=tmp/'cache'
