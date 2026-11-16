@@ -179,6 +179,6 @@ def parse (path : String) (tokens : Array Token) : Except String Syntax := do
     expect "<eof>"
     let form := if lexical then Form.lexical else if (yes.any (·.any nestedAction) || no.any (·.any nestedAction)) then .tree else .branch
     return ⟨name,target,lits,extra,yes,no,form⟩
-  return (← parser.run {path, tokens := tokens.push {end_ with text := "<eof>"}}).1
+  return (← Pass.finish parser {path, tokens := tokens.push {end_ with text := "<eof>"}}).1
 
 end Vive.Surface.Operations

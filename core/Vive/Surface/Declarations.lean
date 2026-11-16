@@ -332,6 +332,6 @@ def parseModule (path source : String) (role : ModuleRole := .source) : Except S
         | _ => openBody.map (·,last)
       declarations := declarations.push {name := n,isPublic,value := decl,span := (c.tokens[start]!,last),bodySpan}
     return {name,imports,declarations,statementHeads := (← get).statementHeads}
-  return (← parse.run {path,tokens := ← lex path source 1 true,moduleLimits := true}).1
+  return (← Pass.finish parse {path,tokens := ← lex path source 1 true,moduleLimits := true}).1
 
 end Vive.Surface

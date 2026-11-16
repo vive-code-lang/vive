@@ -93,7 +93,7 @@ private def taskWorker (call : Expr) (a : Arm) : Emit String := do
     if (← get).refusalUsed then
       mark site "_refused"
       emit site ["return","err"]
-  let (_, b) ← liftM ((build.run {c with failure := none}).run {})
+  let (_, b) ← liftM (Pass.finish (build.run {c with failure := none}) {})
   let instructions := (if b.locals.isEmpty then [] else [["locals"] ++ b.locals.toList]) ++ b.lines.toList.map (·.words)
   let symbol ← helperName "worker"
   helper site symbol formals.toList outputs.toList instructions

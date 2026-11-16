@@ -53,7 +53,7 @@ private def readHost (eval : Expr → Emit Value) (p : Host.Path) (previous : Ar
       current := next
   return (current,handles)
 
-private def hostValue? (eval : Expr → Emit Value) (e : Expr) : Emit (Option Value) := do
+def hostValue? (eval : Expr → Emit Value) (e : Expr) : Emit (Option Value) := do
   if let .binary op lhs rhs := e then
     if op.text == "==" || op.text == "!=" then
       let some left ← hostPath? lhs | return none
@@ -177,17 +177,12 @@ private def emitCall (eval : Expr → Emit Value) (s : Site) (args : Array Expr)
   mark s finish
   return Value.ofOperands logical
 
-def providerValue? (eval : Expr → Emit Value) (e : Expr) : Emit (Option Value) := do
-  if let .call name args := e then
-    let some p := (← read).providers[name.text]? | return none
-    let owns := p.formals.zipIdx.any fun (f,i) => f.ty != .word && !f.ty.isBorrowed && !p.stored.any (·.slot == i)
-    if owns then return none
-    let some ty ← typeOf? e | problem name.toSite "S_TYPE" "missing provider result type"
-    return some (← emitCall eval name.toSite args p ty)
-  hostValue? eval e
+def providerCall? (eval : Expr → Emit Value) (name : Token) (args : Array Expr) (p : Provider.CallPlan) (ty : Ty) : Emit (Option Value) := do
+  let owns := p.formals.zipIdx.any fun (f,i) => f.ty != .word && !f.ty.isBorrowed && !p.stored.any (·.slot == i)
+  if owns then return none
+  return some (← emitCall eval name.toSite args p ty)
 
-def hostCapture? (eval : Expr → Emit Value) (st : Stmt) : Emit Bool := do
-  let .capture n e := st | return false
+def hostCapture (eval : Expr → Emit Value) (n : Token) (e : Expr) : Emit Unit := do
   let some p ← hostPath? e | problem n.toSite "S_VIEW" "capture requires a host path"
   unless (p.type matches .host _ | .hostSlice _) && !p.steps.isEmpty do
     problem n.toSite "S_VIEW" "capture requires a record or slice field"
@@ -197,6 +192,5 @@ def hostCapture? (eval : Expr → Emit Value) (st : Stmt) : Emit Bool := do
   jump n.toSite go; mark n.toSite clean; emit n.toSite ["clear",handle]; jump n.toSite parent; mark n.toSite go
   modify fun b => {b with ownerFailure := some clean, hostCaptures := b.hostCaptures.push handle}
   bind n {name := handle,kind := .place,type := some p.type,immutable := true}
-  return true
 
 end Vive.Surface.Lowering

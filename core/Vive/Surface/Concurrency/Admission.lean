@@ -109,6 +109,7 @@ private partial def pureBlock (types : TypeEnv) (fn : CheckedFunction) (body : A
     continuation. External providers never become pure merely by omitting an
     effect annotation. -/
 def validate (m : CheckedModule) : Except String Unit := do
+  unless m.functions.any (·.effects.contains "spawn") do return
   let index := m.functions.foldl (fun (map : Std.HashMap String CheckedFunction) f => map.insert f.decl.name.text f) {}
   let mut todo : Array (String × Site × String) := #[]
   for fn in m.functions do

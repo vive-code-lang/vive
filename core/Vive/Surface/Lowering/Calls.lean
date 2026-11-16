@@ -66,18 +66,20 @@ def publish (site : Site) (v : Value) : Emit Unit := do
     mark site label; modify fun b => {b with returned := b.returned.insert n label}
   let outputs := c.layout.outputs
   let carrier := (c.fn.map fun f => coreKind c.types f.result).getD "word"
-  for (d,src) in outputs.zip v.operands do moveTo site d src carrier
+  for d in outputs, src in v.operands do moveTo site d src carrier
   emit site ["return","ok"]
 
 def bindResult (name : Token) (v : Value) : Emit Unit := do
   let mutableBinding := (← read).assigned.contains name.text
   let mutableHomes := (← get).mutableHomes
-  let homes ← v.operands.mapM fun operand => do
+  let homeOf := fun operand => do
     if !mutableBinding && !mutableHomes.contains operand then return operand
     let home ← slot
     moveTo name.toSite home operand
     return home
   let ty := (← read).fn.bind fun f => f.bindings[name.toSite.key]?
-  bind name {name := homes[0]!, tail := homes.extract 1 homes.size, kind := v.kind, type := ty, upper := if mutableBinding then limit else v.upper}
+  let home ← homeOf v.operand
+  let tail ← v.tail.mapM homeOf
+  bind name {name := home, tail, kind := v.kind, type := ty, upper := if mutableBinding then limit else v.upper}
 
 end Vive.Surface.Lowering

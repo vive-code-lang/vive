@@ -34,6 +34,7 @@ def guardResult (site : Site) (ty : Ty) (v : Value) : Emit Value := do
     return v
   let low := dom.lower.toNat
   let high := dom.upper.toNat
+  if low ≤ v.lower && v.upper ≤ high then return v
   if v.lower < low then emit site ["le",toString low,v.operand,"else",← refusal]
   if high < v.upper then emit site ["le",v.operand,toString high,"else",← refusal]
   return {v with lower := max low v.lower, upper := min high v.upper}

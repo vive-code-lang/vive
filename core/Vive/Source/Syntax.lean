@@ -16,30 +16,42 @@ def Line.location (ln : Line) := (ln.file.map (· ++ ": ") |>.getD "") ++ s!"lin
 def Line.problem (ln : Line) (message : String) : Except String α :=
   .error s!"{ln.location}: {message}"
 
-/-- Core's lexical delimiters are ASCII. Keep UTF-8 source between them
-    in place until a token ends. -/
-def tokens (s : String) : List String := scan 0 0 0 false false []
-where
-  keep (start stop : Nat) (ws : List String) :=
-    if start == stop then ws else s.extract ⟨start⟩ ⟨stop⟩ :: ws
+@[inline] private def ascii (c : Char) := c.toNat.toUInt8
 
-  scan (start pos depth : Nat) (quoted escaped : Bool) (ws : List String) : List String :=
-    if h : pos < s.utf8ByteSize then
-      let c := s.getUtf8Byte pos h
-      let next := pos+1
-      if quoted then
-        scan start next depth (escaped || c != '"'.toNat.toUInt8) (!escaped && c == '\\'.toNat.toUInt8) ws
-      else if c == '"'.toNat.toUInt8 then scan start next depth true false ws
-      else if c == '#'.toNat.toUInt8 then (keep start pos ws).reverse
-      else if depth == 0 && (c == '('.toNat.toUInt8 || c == ')'.toNat.toUInt8) then
-        scan next next depth false false ((if c == '('.toNat.toUInt8 then "(" else ")") :: keep start pos ws)
-      else if depth == 0 && (c == 32 || c == 9 || c == 13 || c == 10) then
-        scan next next depth false false (keep start pos ws)
+private def whitespace (b : UInt8) := b == ascii ' ' || b == ascii '\t' || b == ascii '\r' || b == ascii '\n'
+
+/-- Unquoted words end at whitespace, parentheses or a comment. A quoted string
+    or a nested type argument keeps its delimiters and spaces in the same word. -/
+private def scanLine (s : String) (first stop : Nat) (valid : stop ≤ s.utf8ByteSize) : List String :=
+  words first []
+where
+  byte (i : Nat) (h : i < stop) := s.getUtf8Byte i (Nat.lt_of_lt_of_le h valid)
+  tokenEnd (i depth : Nat) (quoted escaped : Bool) : Nat :=
+    if h : i < stop then
+      let c := byte i h
+      if quoted then tokenEnd (i+1) depth (escaped || c != ascii '"') (!escaped && c == ascii '\\')
+      else if c == ascii '"' then tokenEnd (i+1) depth true false
+      else if c == ascii '#' || (depth == 0 && (whitespace c || c == ascii '(' || c == ascii ')')) then i
+      else tokenEnd (i+1) (if c == ascii '<' then depth+1 else if c == ascii '>' then depth-1 else depth) false false
+    else i
+  termination_by stop - i
+  words (i : Nat) (out : List String) : List String :=
+    if h : i < stop then
+      let c := byte i h
+      if whitespace c then words (i+1) out
+      else if c == ascii '#' then out.reverse
+      else if c == ascii '(' || c == ascii ')' then words (i+1) ((if c == ascii '(' then "(" else ")") :: out)
       else
-        let depth := if c == '<'.toNat.toUInt8 then depth+1 else if c == '>'.toNat.toUInt8 then depth-1 else depth
-        scan start next depth false false ws
-    else (keep start pos ws).reverse
-  termination_by s.utf8ByteSize - pos
+        let end_ := max (i+1) (tokenEnd (i+1) (if c == ascii '<' then 1 else 0) (c == ascii '"') false)
+        words end_ (s.extract ⟨i⟩ ⟨end_⟩ :: out)
+    else out.reverse
+  termination_by stop - i
+  decreasing_by all_goals omega
+
+def lineTokens (line : Substring) : List String :=
+  scanLine line.str line.startPos.byteIdx (min line.stopPos.byteIdx line.str.utf8ByteSize) (Nat.min_le_right ..)
+
+def tokens (s : String) := lineTokens s.toSubstring
 
 def lineEnd (s : String) (i : Nat) : Nat :=
   if h : i < s.utf8ByteSize then

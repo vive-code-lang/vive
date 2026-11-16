@@ -63,45 +63,45 @@ private def arguments (eval : Expr → Emit Value) (args : Array Expr) : Emit (A
 /-- Simultaneous word assignment. Only writes that would destroy a later source
     need a saved value; most aggregate destinations are fresh and disjoint. -/
 def assignWords (s : Site) (dest src : Array String) : Emit Unit := do
+  if let #[d] := dest then return ← moveTo s d src[0]!
   let mut later : Std.HashSet String := {}
   let mut overlap := false
   for (d,v) in (dest.zip src).reverse do
     if d != v && later.contains d then overlap := true
     later := later.insert v
   let values ← if overlap then snapshot s src else pure src
-  for (d,v) in dest.zip values do moveTo s d v
+  for d in dest, v in values do moveTo s d v
 
 private def tagged (ty : Ty) (ordinal : Nat) (payload : Array String) : Emit Value := do
   let width := (← env).width ty
   return ← words ty (#[toString ordinal] ++ payload ++ Array.replicate (width-1-payload.size) "0")
 
-def value? (eval : Expr → Emit Value) (returnValues : Site → Value → Emit Unit) (e : Expr) : Emit (Option Value) := do
+def recordValue (eval : Expr → Emit Value) (ty : Ty) (args : Array Expr) : Emit Value := do
+  words ty (← arguments eval args)
+
+def alternativeValue (eval : Expr → Emit Value) (ty : Ty) (n : Nat) (args : Array Expr) : Emit Value := do
+  tagged ty n (← arguments eval args)
+
+def fieldValue? (eval : Expr → Emit Value) (base : Expr) (name : Token) : Emit (Option Value) := do
   let types ← env
-  match e with
-  | .call _ args =>
-    let some fn := (← read).fn | return none
-    match (fn.exprs[e.site.key]?).bind (·.call) with
-    | some (.record ty) => return some (← words ty (← arguments eval args))
-    | some (.alternative ty n) => return some (← tagged ty n (← arguments eval args))
-    | _ => return none
-  | .field base name =>
-    let some ty ← typeOf? base | return none
-    if !types.isRecord ty then return none
-    let some f := (recordFields types ty).find? (·.name == name.text)
-      | problem name.toSite "S_TYPE" s!"unknown record field {name.text}"
-    return some (← words f.type (f.select (← eval base).operands))
-  | .propagate tok arg =>
-    let .result ok err ← typeOf arg | return none
-    let some fn := (← read).fn | return none
-    let src := (← eval arg).operands
-    let yes ← fresh; let no ← fresh
-    emit tok.toSite ["eq",src[0]!,"0","->",yes,no]
-    mark tok.toSite no
-    let payload := src.extract 1 (1 + types.width err)
-    returnValues tok.toSite (← tagged fn.result 1 payload)
-    mark tok.toSite yes
-    return some (← words ok (src.extract 1 (1 + types.width ok)))
-  | _ => return none
+  let some ty ← typeOf? base | return none
+  if !types.isRecord ty then return none
+  let some f := (recordFields types ty).find? (·.name == name.text)
+    | problem name.toSite "S_TYPE" s!"unknown record field {name.text}"
+  return some (← words f.type (f.select (← eval base).operands))
+
+def propagate? (eval : Expr → Emit Value) (returnValues : Site → Value → Emit Unit) (tok : Token) (arg : Expr) : Emit (Option Value) := do
+  let types ← env
+  let .result ok err ← typeOf arg | return none
+  let some fn := (← read).fn | return none
+  let src := (← eval arg).operands
+  let yes ← fresh; let no ← fresh
+  emit tok.toSite ["eq",src[0]!,"0","->",yes,no]
+  mark tok.toSite no
+  let payload := src.extract 1 (1 + types.width err)
+  returnValues tok.toSite (← tagged fn.result 1 payload)
+  mark tok.toSite yes
+  return some (← words ok (src.extract 1 (1 + types.width ok)))
 
 private def dispatch (s : Site) (tag : String) (labels : Array String) : Emit Unit := do
   for i in [:labels.size-1] do

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Pass
 import Vive.Identifier
 import Std
 
@@ -83,66 +84,86 @@ def Stmt.site : Stmt → Site
 def failAt (path : String) (site : Site) (code message : String) : Except String α :=
   .error s!"{path}:{site.line}:{site.column}: {code}: {message}"
 
-private def isNameStart (c : Char) := c.isAlpha || c == '_'
-private def isNamePart (c : Char) := isNameStart c || c.isDigit
+/-- At end of input, zero cannot extend an ASCII token. Decode UTF-8 only for
+    comment columns and diagnostics, where source characters matter. -/
+@[inline] private def byteAt (s : String) (i : Nat) : UInt8 :=
+  if h : i < s.utf8ByteSize then s.getUtf8Byte i h else 0
 
-private def hexDigit (c : Char) : Bool := c.isDigit || ('a' ≤ c && c ≤ 'f') || ('A' ≤ c && c ≤ 'F')
+@[inline] private def ascii (c : Char) := c.toNat.toUInt8
+@[inline] private def letter (b : UInt8) := (ascii 'A' ≤ b && b ≤ ascii 'Z') || (ascii 'a' ≤ b && b ≤ ascii 'z') || b == ascii '_'
+@[inline] private def digit (b : UInt8) := ascii '0' ≤ b && b ≤ ascii '9'
+@[inline] private def hexDigit (b : UInt8) := digit b || (ascii 'A' ≤ b && b ≤ ascii 'F') || (ascii 'a' ≤ b && b ≤ ascii 'f')
 
-private def numeralEnd (source : String) (digit : Char → Bool) (start : String.Pos) : String.Pos := Id.run do
-  let mut pos := start
-  while !source.atEnd pos do
-    if digit (source.get pos) then pos := source.next pos
-    else if source.get pos == '_' && digit (source.get (source.next pos)) then pos := source.next (source.next pos)
-    else break
-  return pos
+/-- Single-character punctuation and its legal continuations, indexed by the
+    first ASCII byte. Every occurrence shares its punctuation spelling. -/
+private def symbols : Array (String × List (UInt8 × String)) := Id.run do
+  let mut table := Array.replicate 128 ("",[])
+  for c in "{}();,:.+*<>=!?/%&|^[]-".toList do
+    table := table.set! c.toNat (String.singleton c,[])
+  for s in ["+%","-%","*%","==",":=","!=","<=",">=","<<",">>","||","&&","..","->","=>"] do
+    table := table.modify s.front.toNat fun (one,more) => (one,(byteAt s 1,s)::more)
+  return table
 
-/-- One scan per body. Offsets address its UTF-8 buffer; locations refer to the authored file. -/
+private partial def nameEnd (s : String) (i : Nat) : Nat :=
+  let c := byteAt s i
+  if letter c || digit c then nameEnd s (i+1) else i
+
+private def numericDigit (c : Char) (hex : Bool) :=
+  c.isDigit || (hex && (('a' ≤ c && c ≤ 'f') || ('A' ≤ c && c ≤ 'F')))
+
+private partial def numberEnd (s : String) (hex : Bool) (i : Nat) : Nat :=
+  if h : i < s.utf8ByteSize then
+    let c := s.getUtf8Byte i h
+    if digit c || (hex && hexDigit c) then numberEnd s hex (i+1)
+    else if c == ascii '_' && numericDigit (s.get ⟨i+1⟩) hex then numberEnd s hex (i+2)
+    else i
+  else i
+
+private partial def scanTokens (source path : String) (moduleLimits : Bool)
+    (pos line column : Nat) (out : Array Token) : Except String (Array Token) :=
+  let site := Site.atPosition line column
+  if h : pos < source.utf8ByteSize then
+    let b := source.getUtf8Byte pos h
+    let next := pos+1
+    if b == ascii '\n' then scanTokens source path moduleLimits next (line+1) 1 out
+    else if b == ascii ' ' || b == ascii '\t' || b == ascii '\r' then scanTokens source path moduleLimits next line (column+1) out
+    else if b == ascii '/' && byteAt source next == ascii '/' then
+      let rec skip (i col : Nat) : Nat × Nat :=
+        if i < source.utf8ByteSize && byteAt source i != ascii '\n' then skip (source.next ⟨i⟩).byteIdx (col+1)
+        else (i,col)
+      let (i,col) := skip (next+1) (column+2)
+      scanTokens source path moduleLimits i line col out
+    else if b == ascii '/' && byteAt source next == ascii '*' then
+      let rec skipBlock (i l col : Nat) : Except String (Array Token) :=
+        if h : i < source.utf8ByteSize then
+          let c := source.getUtf8Byte i h
+          if c == ascii '*' && byteAt source (i+1) == ascii '/' then
+            scanTokens source path moduleLimits (i+2) l (col+2) out
+          else if c == ascii '\n' then skipBlock (i+1) (l+1) 1
+          else skipBlock (source.next ⟨i⟩).byteIdx l (col+1)
+        else failAt path site "S_SYNTAX" "unterminated block comment"
+      skipBlock (next+1) line (column+2)
+    else
+      let (stop,spelling) := if letter b then
+        let stop := nameEnd source next
+        (stop,source.extract ⟨pos⟩ ⟨stop⟩)
+      else if digit b then
+        let hex := b == ascii '0' && byteAt source next == ascii 'x' && numericDigit (source.get ⟨next+1⟩) true
+        let stop := numberEnd source hex (if hex then next+1 else next)
+        (stop,source.extract ⟨pos⟩ ⟨stop⟩)
+      else
+        let (one,more) := symbols[b.toNat]?.getD ("",[])
+        match more.find? (·.1 == byteAt source next) with
+        | some (_,two) => (next+1,two)
+        | none => (next,one)
+      if spelling.isEmpty then failAt path site "S_SYNTAX" s!"unexpected character '{source.get ⟨pos⟩}'"
+      else if moduleLimits && out.size == 8192 then failAt path site "S_LIMIT" "token budget exceeded"
+      else scanTokens source path moduleLimits stop line (column+(stop-pos)) (out.push (site.token spelling))
+  else .ok (out.push (site.token "<eof>"))
+
 def lex (path source : String) (firstLine : Nat) (moduleLimits : Bool := false) : Except String (Array Token) := do
   if moduleLimits && source.utf8ByteSize > 65536 then failAt path (Site.atPosition firstLine 1) "S_LIMIT" "source exceeds the 64 KiB development budget"
-  let mut pos : String.Pos := 0
-  let mut line := firstLine
-  let mut column := 1
-  let mut result := #[]
-  while !source.atEnd pos do
-    let start := pos
-    let site : Site := (Site.atPosition line column)
-    let c := source.get pos
-    pos := source.next pos
-    let d := source.get pos
-    if c.isWhitespace then
-      if c == '\n' then line := line+1; column := 1 else column := column+1
-      continue
-    if c == '/' && d == '/' then
-      while !source.atEnd pos && source.get pos != '\n' do pos := source.next pos
-      column := column + (source.extract start pos).length
-      continue
-    if c == '/' && d == '*' then
-      pos := source.next pos
-      column := column+2
-      let mut closed := false
-      while !source.atEnd pos do
-        let cc := source.get pos
-        pos := source.next pos
-        if cc == '*' && source.get pos == '/' then
-          pos := source.next pos; column := column+2; closed := true; break
-        if cc == '\n' then line := line+1; column := 1 else column := column+1
-      unless closed do failAt path site "S_SYNTAX" "unterminated block comment"
-      continue
-    if c.isDigit then
-      if c == '0' && d == 'x' && hexDigit (source.get (source.next pos)) then
-        pos := numeralEnd source hexDigit (source.next pos)
-      else pos := numeralEnd source Char.isDigit pos
-    else if isNameStart c then
-      while !source.atEnd pos && isNamePart (source.get pos) do pos := source.next pos
-    else if ("+-*".contains c && d == '%') || ("=:!<>".contains c && d == '=') ||
-         ("<>|&.".contains c && d == c) || (c == '-' && d == '>') || (c == '=' && d == '>') then
-      pos := source.next pos
-    else unless "{}();,:.+*<>=!?/%&|^[]-".contains c do
-      failAt path site "S_SYNTAX" s!"unexpected character '{c}'"
-    column := column+(pos.byteIdx-start.byteIdx)
-    result := result.push {site with text := source.extract start pos}
-    if moduleLimits && result.size > 8192 then failAt path site "S_LIMIT" "token budget exceeded"
-  return result.push ((Site.atPosition line column).token "<eof>")
+  scanTokens source path moduleLimits 0 firstLine 1 #[]
 
 abbrev StatementHeads := Std.HashMap (Nat × Nat) Token
 
@@ -155,17 +176,19 @@ structure Cursor where
   blockDepth : Nat := 0
   deriving Inhabited
 
-abbrev Parse := StateT Cursor (Except String)
+abbrev Parse := Pass Cursor
 
-def peekAt (n : Nat := 0) : Parse Token := do
+@[inline] def peekAt (n : Nat := 0) : Parse Token := do
   let c ← get
   return (c.tokens[c.pos+n]?).getD c.tokens.back!
 
-def peek : Parse Token := peekAt 0
-def take : Parse Token := do let t ← peek; modify fun s => {s with pos := s.pos+1}; return t
-def accept (spelling : String) : Parse Bool := do
+@[inline] def peek : Parse Token := do
+  let c ← get
+  if h : c.pos < c.tokens.size then return c.tokens[c.pos] else return c.tokens.back!
+@[inline] def take : Parse Token := do let t ← peek; modify fun s => {s with pos := s.pos+1}; return t
+@[inline] def accept (spelling : String) : Parse Bool := do
   if (← peek).text != spelling then return false
-  discard take; return true
+  modify fun c => {c with pos := c.pos+1}; return true
 
 def parseError (t : Token) (code msg : String) : Parse α := do
   liftM <| failAt (← get).path t.toSite code msg
@@ -175,10 +198,11 @@ def syntaxError (t : Token) (msg : String) : Parse α := parseError t "S_SYNTAX"
 def expect (spelling : String) : Parse Unit := do
   unless ← accept spelling do syntaxError (← peek) s!"expected {spelling}, found {(← peek).text}"
 
-def reserved (name : String) : Bool :=
-  ["module","import","pub","domain","sum","resource","type","record","interface",
+private def keywords : Std.HashSet String := .ofList ["module","import","pub","domain","sum","resource","type","record","interface",
       "impl","const","view","edit","take","using","return","if","else","while","for","parallel","in","match",
-      "scope","break","continue","unsafe","spawn","await","true","false"].contains name
+      "scope","break","continue","unsafe","spawn","await","true","false"]
+
+def reserved (name : String) := keywords.contains name
 
 def validName (name : String) : Bool := Identifier.valid name && !reserved name
 
@@ -211,18 +235,33 @@ def typeRef : Parse TypeRef := do
   expect "]"
   return .result ok err
 
-private def precedence : String → Nat
-  | "||" => 1 | "&&" => 2 | "==" | "!=" => 3 | "<" | "<=" | ">" | ">=" => 4
-  | "|" => 6 | "^" => 7 | "&" => 8 | "<<" | ">>" => 9
-  | "+" | "-" | "+%" | "-%" => 10 | "*" | "/" | "%" | "*%" => 11 | _ => 0
+private def precedence (s : String) : Nat :=
+  if s.utf8ByteSize > 2 then 0 else
+  match s.front with
+  | '|' => if s == "||" then 1 else 6
+  | '&' => if s == "&&" then 2 else 8
+  | '=' | '!' => if s == "==" || s == "!=" then 3 else 0
+  | '<' | '>' => if s == "<<" || s == ">>" then 9 else 4
+  | '^' => 7
+  | '+' | '-' => if s == "->" then 0 else 10
+  | '*' | '/' | '%' => 11
+  | _ => 0
 
+/-- Numeric tokens are ASCII. Accumulate directly while checking separators so
+    invalid tokens consumed by declarations still produce a located diagnostic. -/
 def number (t : Token) : Parse Nat := do
   let raw := t.text
   if (← get).moduleLimits && raw.length > 64 then parseError t "S_LIMIT" "integer literal exceeds the development parsing budget"
-  if raw.endsWith "_" || (raw.splitOn "__").length > 1 || raw.startsWith "0x_" then syntaxError t "invalid numeric literal"
-  let value := raw.replace "_" ""
-  let some n := (if value.startsWith "0x" then Lean.Syntax.decodeNatLitVal? value else value.toNat?)
-    | syntaxError t "invalid numeric literal"
+  let hex := raw.startsWith "0x"
+  let rec readDigits (i n : Nat) (needsDigit : Bool) : Option Nat :=
+    if h : i < raw.utf8ByteSize then
+      let c := raw.getUtf8Byte i h
+      if c == ascii '_' && !needsDigit then readDigits (i+1) n true
+      else if digit c then readDigits (i+1) (n*(if hex then 16 else 10) + (c-ascii '0').toNat) false
+      else if hex && hexDigit c then readDigits (i+1) (n*16 + ((c ||| 32).toNat - 'a'.toNat + 10)) false
+      else none
+    else if needsDigit then none else some n
+  let some n := readDigits (if hex then 2 else 0) 0 true | syntaxError t "invalid numeric literal"
   return n
 
 private def patternPayloads : Parse (Array Token) := do
@@ -291,8 +330,9 @@ mutual
     let mut lhs := first
     repeat
       let next ← peek
-      if ← accept "." then lhs := .field lhs (← identifier)
-      else if ← accept "[" then
+      if next.text == "." then discard take; lhs := .field lhs (← identifier)
+      else if next.text == "[" then
+        discard take
         let first ← expression 1 (depth+1)
         if ← accept ".." then
           lhs := .window lhs next.toSite first (← expression 1 (depth+1))
@@ -410,6 +450,6 @@ end
 
 def parseBody (path source : String) (line : Nat) : Except String (Array Stmt) := do
   let run : Parse (Array Stmt) := do let b ← block; expect "<eof>"; return b
-  return (← run.run {path,tokens := ← lex path source line}).1
+  return (← Pass.finish run {path,tokens := ← lex path source line}).1
 
 end Vive.Surface

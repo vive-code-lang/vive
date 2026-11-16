@@ -43,6 +43,6 @@ def ProcedureLayout.declaration (layout : ProcedureLayout) (path : String) (s : 
   let args := layout.frame.entry.flatMap fieldWords
   let header := (if layout.isPrivate then ["private"] else []) ++ ["proc",layout.name,"in"] ++
     (if args.isEmpty then ["-"] else args) ++ ["ok"] ++ exitWords layout.frame.ok ++ ["err"] ++ exitWords layout.frame.err
-  {header := ⟨s.line,header,some path,s.column⟩, body := body.map ({· with file := some path}), procedure := some ⟨layout.name,layout.frame,false⟩}
+  {header := ⟨s.line,header,some path,s.column⟩, body, procedure := some ⟨layout.name,layout.frame,false⟩}
 
 end Vive.Surface

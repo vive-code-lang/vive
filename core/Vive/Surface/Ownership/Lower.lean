@@ -198,41 +198,38 @@ private def sourceCall (s : Site) (sym : String) (values : Array Value) (ty : Ty
   let result ← invoke s l args ty
   return if (coreType? c.types ty).isSome then {result with kind := .place} else result
 
-def emitValue? (eval : Expr → Emit Value) (e : Expr) : Emit (Option Value) := do
+def emitCall? (eval : Expr → Emit Value) (n : Token) (args : Array Expr) (info : ExprInfo) : Emit (Option Value) := do
   let c ← read
-  let some ty ← typeOf? e | return none
-  match e with
-  | .call n args =>
-    let resolution := c.fn.bind fun f => (f.exprs[e.site.key]?).bind (·.call)
-    if let some (.procedure sym) := resolution then
-      if let some sig := c.types.signatures[sym]? then
-        if (coreType? c.types sig.result).isSome || sig.params.any (fun p => (coreType? c.types p.2).isSome) then
-          return some (← sourceCall n.toSite sym (← args.mapM eval) ty)
-    let some storage := coreType? c.types ty | return none
-    let dst ← vacant storage
-    match resolution with
-    | some (.record _) =>
-      let mut fields := #[]
-      let mut owners := #[]
-      for a in args, f in c.types.fields ty do
-        let v ← eval a
-        fields := fields ++ (← payload a.site f.2 v)
-        if (coreType? c.types f.2).isSome then owners := owners.push v.operand
-      emit n.toSite (["pack",dst] ++ fields.toList)
-      for owner in owners.reverse do removeDuty owner
-    | some (.alternative _ ordinal) =>
-      let (tag,fields) := (c.types.alternatives ty)[ordinal]!
-      let mut outputs := #[]
-      let mut owners := #[]
-      for arg in args, field in fields do
-        let v ← eval arg
-        outputs := outputs ++ (← payload arg.site field v)
-        if (coreType? c.types field).isSome then owners := owners.push v.operand
-      inject n.toSite tag outputs dst
-      for owner in owners.reverse do removeDuty owner
-    | _ => return none
-    return some (← operand dst ty)
+  let ty := info.type
+  let resolution := info.call
+  if let some (.procedure sym) := resolution then
+    if let some sig := c.types.signatures[sym]? then
+      if (coreType? c.types sig.result).isSome || sig.params.any (fun p => (coreType? c.types p.2).isSome) then
+        return some (← sourceCall n.toSite sym (← args.mapM eval) ty)
+  let some storage := coreType? c.types ty | return none
+  let dst ← vacant storage
+  match resolution with
+  | some (.record _) =>
+    let mut fields := #[]
+    let mut owners := #[]
+    for a in args, f in c.types.fields ty do
+      let v ← eval a
+      fields := fields ++ (← payload a.site f.2 v)
+      if (coreType? c.types f.2).isSome then owners := owners.push v.operand
+    emit n.toSite (["pack",dst] ++ fields.toList)
+    for owner in owners.reverse do removeDuty owner
+  | some (.alternative _ ordinal) =>
+    let (tag,fields) := (c.types.alternatives ty)[ordinal]!
+    let mut outputs := #[]
+    let mut owners := #[]
+    for arg in args, field in fields do
+      let v ← eval arg
+      outputs := outputs ++ (← payload arg.site field v)
+      if (coreType? c.types field).isSome then owners := owners.push v.operand
+    inject n.toSite tag outputs dst
+    for owner in owners.reverse do removeDuty owner
   | _ => return none
+  return some (← operand dst ty)
 
 private structure MatchPayload where
   tag : String

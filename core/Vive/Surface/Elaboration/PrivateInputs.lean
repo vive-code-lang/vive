@@ -181,7 +181,7 @@ private partial def scan (stmts : Array Stmt) (out : Var) : Discover Unit := do
 
 def privateInputs (decls : Array Decl) : Solve Unit := do
   let q ← get
-  if !q.signatures.toList.any (fun (_,f) => f.params.any (fun (_,v,_) => q.parents[v]!.type.isNone)) then return
+  unless q.parents.any (·.type.isNone) do return
   let run : Discover Unit := do
     while !(← get).todo.isEmpty do
       let n :: rest := (← get).todo | break

@@ -80,6 +80,22 @@ end
         assert json.loads(result)==expected
 
 
+def framed_call_graph(tmp):
+    """Forward references across body groups still form one acyclic graph."""
+    path = tmp/'chain.vive'
+    def definition(i, target):
+        return (f'proc f{i} in val x:word out?:word ok = out err =\n'
+                f'surface {{\n  return {target};\n}}\nend\n')
+    bodies = [definition(i, f'f{i+1}(x)') for i in range(6)]
+    path.write_text(''.join(bodies) + definition(6, 'x'))
+    compiler = ROOT/'core/.lake/build/bin/vive'
+    result = subprocess.check_output([compiler,'run',path,'f0','42'], text=True)
+    assert json.loads(result) == {'status':'ok','result':42}
+    path.write_text(''.join(bodies) + definition(6, 'f0(x)'))
+    result = subprocess.run([compiler,'check',path],capture_output=True,text=True)
+    assert result.returncode == 1 and 'recursive calls' in result.stderr, result
+
+
 def package_framed_peer(tmp):
     """Resolve a framed call in its local module before assigning package link names."""
     project = tmp / 'physical'
@@ -169,6 +185,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix='vive-mixed-check-') as td:
         tmp=Path(td)
         framed_calls(tmp)
+        framed_call_graph(tmp)
         package_framed_peer(tmp)
         framed_windows(tmp)
         checked_offsets(tmp)

@@ -8,31 +8,43 @@ private def parseCore (source : String) (file : Option String := none) : Except 
   let path := file.getD "<source>"
   let mut result : Module := { file }
   let mut current : Option Declaration := none
-  let input := (source.splitOn "\n").toArray
-  let mut index := 0
+  let mut pos : String.Pos := 0
+  let mut number := 0
   let mut structured : Array (Nat × Option String × Nat × String) := #[]
-  while index < input.size do
-    let text := input[index]!
-    let number := index+1
-    index := index+1
+  while !source.atEnd pos do
+    let lineStart := pos
+    let stop : String.Pos := ⟨lineEnd source pos.byteIdx⟩
+    pos := ⟨stop.byteIdx + 1⟩
+    number := number+1
+    let slice : Substring := ⟨source,lineStart,stop⟩
     if let some decl := current then
-      if decl.procedure.isSome && decl.body.isEmpty && text.trimLeft.startsWith "surface " then
-        let dest ← match tokens text with
+      if decl.procedure.isSome && decl.body.isEmpty && (slice.trimLeft.dropPrefix? "surface ".toSubstring).isSome then
+        let dest ← match lineTokens slice with
           | ["surface","{"] => pure none
           | ["surface","->",n,"{"] => pure (some n)
           | _ => decl.header.problem "expected surface { or surface -> place {"
-        let start := index
-        while index < input.size && (input[index]!).trim != "end" do index := index+1
-        if index == input.size then decl.header.problem "unterminated Surface procedure"
-        let body := "{\n" ++ String.intercalate "\n" (input.extract start index).toList
-        structured := structured.push (result.declarations.size,dest,number,body)
+        let firstLine := number
+        let start := pos
+        let mut bodyEnd := pos
+        let mut closed := false
+        while !source.atEnd pos do
+          bodyEnd := pos
+          let boundary : String.Pos := ⟨lineEnd source pos.byteIdx⟩
+          pos := ⟨boundary.byteIdx + 1⟩
+          number := number+1
+          let line : Substring := ⟨source,bodyEnd,boundary⟩
+          if line.trim == "end".toSubstring then
+            closed := true
+            break
+        unless closed do decl.header.problem "unterminated Surface procedure"
+        let body := "{\n" ++ source.extract start ⟨bodyEnd.byteIdx-1⟩
+        structured := structured.push (result.declarations.size,dest,firstLine,body)
         result := { result with declarations := result.declarations.push decl }
         current := none
-        index := index+1
         continue
-    let words := if current.any (fun d => d.words.head? == some "asm") && text.trimLeft.startsWith "|" then
-      ["|", (text.trimLeft.drop 1).trimLeft]
-    else tokens text
+    let words := if current.any (fun d => d.words.head? == some "asm") && slice.trimLeft.front == '|' then
+      ["|", ((slice.trimLeft.drop 1).trimLeft).toString]
+    else lineTokens slice
     if words.isEmpty then continue
     let line := { number, words, file : Line }
     if let some d := current then
@@ -187,7 +199,7 @@ private partial def visit (path : System.FilePath) (input : Snapshot) (supplied 
     let stop : String.Pos := ⟨lineEnd source start.byteIdx⟩
     let line : Substring := ⟨source, start, stop⟩
     if (line.trimLeft.dropPrefix? "import".toSubstring).isSome then
-      if let ["import", dep] := tokens line.toString then
+      if let ["import", dep] := lineTokens line then
         if dep.endsWith ".vive" || dep.contains '/' then
           let target := (path.parent.getD ".") / dep
           let atLine := some s!"{path}:{number}"
@@ -237,6 +249,11 @@ def Files.moduleAt (files : Files) (path text : String) (origin : Option String 
   return {m with dependencies := files.dependencies[path]?.getD []}
 
 def Files.modules (files : Files) : Except String (List Module) :=
-  files.texts.mapM fun (path,text) => files.moduleAt path text
+  match files.texts with
+  | [] => pure []
+  | [(path,text)] => return [← files.moduleAt path text]
+  | (path,text)::rest =>
+    let tasks := rest.map fun (p,t) => Task.spawn fun _ => files.moduleAt p t
+    return (← files.moduleAt path text) :: (← tasks.mapM (·.get))
 
 end Vive.Source

@@ -62,7 +62,7 @@ structure Problem where
   rhs : Option (Nat × Nat) := none
   deriving Inhabited
 
-abbrev Solve := StateT Problem (Except String)
+abbrev Solve := Pass Problem
 
 def atSite (s : Site) (code msg : String) : Solve α := do
   liftM <| failAt (← get).path s code msg

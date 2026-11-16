@@ -28,19 +28,18 @@ private def forwardFacts (dest source : String) : Emit Unit := do
 
 private def arithmetic (t : Token) (left right : Value) : Emit Value := do
   let s := t.toSite
-  if (comparison? t.text).isSome then
-    unless left.kind == right.kind && (left.kind == .word || (left.kind == .boolean && ["==","!="].contains t.text)) do
-      problem s "S_TYPE" "comparison requires compatible scalar operands"
-  else
-    discard <| typed s left .word; discard <| typed s right .word
   let x := left.operand
   let y := right.operand
-  let r ← slot
   if let some cmp := comparison? t.text then
+    unless left.kind == right.kind && (left.kind == .word || (left.kind == .boolean && (cmp.op matches .eq))) do
+      problem s "S_TYPE" "comparison requires compatible scalar operands"
+    let r ← slot
     let (op,a,b) := cmp.operands x y
     let inv := cmp.reversed
     emit s ["select."++op,r,a,b,if inv then "0" else "1",if inv then "1" else "0"]
     return {operand := r, kind := .boolean, upper := 1}
+  discard <| typed s left .word; discard <| typed s right .word
+  let r ← slot
   if t.text == "/" || t.text == "%" then
     let unused ← slot
     let (q,m) := if t.text == "/" then (r,unused) else (unused,r)
@@ -60,9 +59,8 @@ private def arithmetic (t : Token) (left right : Value) : Emit Value := do
       emit s ["le",x,bound,"else",← refusal]
   emit s [opName t.text,r,x,y]
   let b ← get
-  let cap := b.bounds.capacity? x y
-  if (t.text == "*" || t.text == "*%") && cap.isSome then
-    modify fun b => {b with products := b.products.insert r cap.get!}
+  let cap := if t.text == "*" || t.text == "*%" then b.bounds.capacity? x y else none
+  if let some known := cap then modify fun b => {b with products := b.products.insert r known}
   let fitsSum := fun prod base => (b.products[prod]?.bind (·.base)).any (·.1 == base)
   if t.text == "+" && left.upper+right.upper > limit && !fitsSum x y && !fitsSum y x then emit s ["le",x,r,"else",← refusal]
   if t.text == "*" && left.upper*right.upper > limit && cap.isNone then
@@ -109,15 +107,32 @@ mutual
 
   private partial def valueInto (e : Expr) (dest : Option (Array String)) : Emit Value := do
     let c ← read
-    let info := c.fn.bind fun f => f.exprs[e.site.key]?
+    -- Leaves carry their value in the syntax or its local binding. Only composed
+    -- expressions need a checked result, constant fold or call resolution.
+    let info := match e with
+      | .literal .. | .boolean .. | .name .. => none
+      | _ => c.fn.bind fun f => f.exprs[e.site.key]?
     let ty := info.map (·.type)
     if let some n := info.bind (·.constant) then
       return constant ((n % (2^64 : Int)).toNat) (if ty == some (.named "Bool") then .boolean else .word)
     match e with
-    | .call .. | .field .. | .index .. | .propagate .. | .binary .. =>
-      if let some v ← Ownership.emitValue? value e then return v
-      if let some v ← providerValue? value e then return v
-      if let some v ← Aggregate.value? value publish e then return v
+    | .call n args =>
+      if let some i := info then
+        if c.hasOwners then
+          if let some v ← Ownership.emitCall? value n args i then return v
+        if let some plan := c.providers[n.text]? then
+          if let some v ← providerCall? value n args plan i.type then return v
+        match i.call with
+        | some (.record t) => return ← Aggregate.recordValue value t args
+        | some (.alternative t tag) => return ← Aggregate.alternativeValue value t tag args
+        | _ => pure ()
+    | .field .. | .index .. | .binary .. =>
+      if c.hasHosts then
+        if let some v ← hostValue? value e then return v
+      if let .field base field := e then
+        if let some v ← Aggregate.fieldValue? value base field then return v
+    | .propagate tok arg =>
+      if let some v ← Aggregate.propagate? value publish tok arg then return v
     | _ => pure ()
     match e with
     | .literal s n => literalValue s n
@@ -154,7 +169,8 @@ mutual
             let count ← typed mask.toSite (← value base) .word
             let reduced := if let some n := count.literal then constant (n % 64) else {count with upper := min 63 count.upper}
             return ← constrain op.toSite ty (← arithmetic op left reduced)
-      let raw ← loweredArithmetic op (← typeOf? a) left (← value b)
+      let operandTy ← if (comparison? op.text).isSome then typeOf? a else pure ty
+      let raw ← loweredArithmetic op operandTy left (← value b)
       constrain op.toSite ty raw
     | .call n args =>
       let target := info.bind (·.call)
@@ -251,14 +267,15 @@ mutual
         modify fun b => {b with bounds := before}
         return if both then (byes,before) else (before,bno)
       if let some cmp := comparison? op.text then
-        if (← typeOf? a) == some .text then
+        let lhsType ← typeOf? a
+        if lhsType == some .text then
           let predicate ← value e
           emit op.toSite ["eq",predicate.operand,"1","->",yes,no]
           return (before,before)
         let x ← value a; let y ← value b
         unless x.kind == y.kind && (x.kind == .word || (x.kind == .boolean && ["==","!="].contains op.text)) do
           problem op.toSite "S_TYPE" "comparison requires compatible scalar operands"
-        let signedCompare := signed ((← typeOf? a).bind (← read).types.domain) && !(cmp.op matches .eq)
+        let signedCompare := signed (lhsType.bind (← read).types.domain) && !(cmp.op matches .eq)
         let lx ← if signedCompare then biased op.toSite x.operand else pure x.operand
         let ry ← if signedCompare then biased op.toSite y.operand else pure y.operand
         let (test,l,r) := cmp.operands lx ry
@@ -293,14 +310,15 @@ private partial def statements (xs : Array Stmt) : Emit Bool := do
   let mut falls := true
   for st in xs do
     unless falls do problem st.site "S_UNSUPPORTED" "unreachable statement"
-    if let some alive ← Ownership.emitStatement? value statements publish st then
-      falls := alive
-      continue
-    if let some alive ← Aggregate.statement? value statements st then
-      falls := alive
-      continue
-    if ← hostCapture? value st then continue
+    if (← read).hasOwners then
+      if let some alive ← Ownership.emitStatement? value statements publish st then
+        falls := alive
+        continue
     match st with
+    | .assignField .. | .unpack .. | .patternBind .. | .matchValue .. =>
+      let some alive ← Aggregate.statement? value statements st | problem st.site "S_UNSUPPORTED" "statement requires a declared aggregate, owner, provider or task"
+      falls := alive
+    | .capture name expr => hostCapture value name expr
     | .taskScope group block =>
       let resolve := fun (n : Token) => do
         let some layout := (← read).links[n.text]? | problem n.toSite "S_CALL" s!"unknown worker {n.text}"
@@ -387,12 +405,17 @@ structure ProcedureGroup where
   declarations : Array Source.Declaration
   entryChecks : Std.Range
 
+structure CompiledBody where
+  lines : Array Source.Line
+  helpers : Array Source.Declaration
+  entryChecks : Std.Range
+
 /-- A module declaration, or a package implementation of a shared declaration, supplies
     a typed body and its physical frame. Calls, refusals and publication use this layout. -/
-def compileProcedure (path : String) (types : TypeEnv) (fn : CheckedFunction) (layout : ProcedureLayout)
+def compileBody (path : String) (types : TypeEnv) (fn : CheckedFunction) (layout : ProcedureLayout)
     (links : Std.HashMap String ProcedureLayout) (providers : Std.HashMap String Provider.CallPlan := {})
     (procedureNames : Option (Std.HashSet String) := none) :
-    Except String ProcedureGroup := do
+    Except String CompiledBody := do
   let start := fn.decl.name.toSite
   let body ← match fn.decl.value with
     | .function {body := .statements body,..} | .implements _ body => pure body
@@ -400,7 +423,7 @@ def compileProcedure (path : String) (types : TypeEnv) (fn : CheckedFunction) (l
   let assigned := writes body
   let reserved := Std.HashSet.ofList (layout.frame.formals.map (·.name))
   let compile : Emit Std.Range := do
-    Ownership.enter start fn layout
+    if (← read).hasOwners then Ownership.enter start fn layout
     let first := (← get).lines.size
     unless layout.checkedInputs do
       for ((_,ty),places) in fn.params.zip layout.inputs do
@@ -427,10 +450,20 @@ def compileProcedure (path : String) (types : TypeEnv) (fn : CheckedFunction) (l
   let c : Context := {
     path, name := fn.decl.name.text, peers := {}, reserved, result := layout.outputs[0]?.getD ""
     assigned, types, fn := some fn, layout, links, providers, procedureNames
+    hasOwners := !types.resources.isEmpty || !types.ownerTypes.isEmpty || !types.privateCarriers.isEmpty
+    hasHosts := fn.params.any fun (_,t) => t matches .host _ | .hostSlice _
   }
-  let (entryChecks,b) ← (compile.run c).run {}
-  let locals := if b.locals.isEmpty then #[] else #[{number := start.line,column := start.column,words := "locals"::b.locals.toList : Line}]
-  return ⟨#[layout.declaration path start (locals ++ fallthrough b.lines)] ++ b.helpers,entryChecks⟩
+  let (entryChecks,b) ← Pass.finish (compile.run c) {}
+  let locals := if b.locals.isEmpty then #[] else #[{number := start.line,column := start.column,file := some path,words := "locals"::b.locals.toList : Line}]
+  return ⟨locals ++ fallthrough b.lines,b.helpers,entryChecks⟩
+
+def compileProcedure (path : String) (types : TypeEnv) (fn : CheckedFunction) (layout : ProcedureLayout)
+    (links : Std.HashMap String ProcedureLayout) (providers : Std.HashMap String Provider.CallPlan := {})
+    (procedureNames : Option (Std.HashSet String) := none) :
+    Except String ProcedureGroup := do
+  let body ← compileBody path types fn layout links providers procedureNames
+  let decl := layout.declaration path fn.decl.name.toSite body.lines
+  return ⟨#[decl] ++ body.helpers,body.entryChecks⟩
 
 def lowerProcedureGroup (path : String) (types : TypeEnv) (fn : CheckedFunction) (layout : ProcedureLayout)
     (links : Std.HashMap String ProcedureLayout) (providers : Std.HashMap String Provider.CallPlan := {}) :

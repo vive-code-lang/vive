@@ -71,6 +71,8 @@ structure Context where
   /-- Supplied for complete source modules; includes loaded provider symbols that
       have no standalone Surface binding. Other callers use their physical layouts. -/
   procedureNames : Option (Std.HashSet String) := none
+  hasOwners : Bool := false
+  hasHosts : Bool := false
   failure : Option String := none
   deriving Inhabited
 
@@ -118,21 +120,25 @@ def writes (xs : Array Stmt) : Std.HashSet String := Id.run do
     | _ => pure ()
   return found
 
-abbrev Emit := ReaderT Context (StateT Build (Except String))
+abbrev Emit := ReaderT Context (Pass Build)
 
 def problem (s : Site) (code message : String) : Emit α := do
   let c ← read
   throw s!"{c.path}:{s.line}:{s.column}: {code}: {message}"
 
-def emit (s : Site) (words : List String) : Emit Unit :=
-  modify fun b => {b with lines := b.lines.push ⟨s.line,words,none,s.column⟩}
+def emit (s : Site) (words : List String) : Emit Unit := do
+  let path := (← read).path
+  modify fun b => {b with lines := b.lines.push ⟨s.line,words,some path,s.column⟩}
 
 def fresh : Emit String := do
   let c ← read
   let mut n := (← get).serial
-  while c.reserved.contains s!"_s{n}" do n := n+1
+  let mut name := s!"_s{n}"
+  while c.reserved.contains name do
+    n := n+1
+    name := s!"_s{n}"
   modify fun b => {b with serial := n+1}
-  return s!"_s{n}"
+  return name
 
 def localSlot (suffix : String) : Emit String := do
   let n ← fresh

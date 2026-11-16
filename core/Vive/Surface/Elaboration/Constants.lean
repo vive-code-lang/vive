@@ -39,7 +39,7 @@ structure Constants where
   stored : Std.HashSet (Nat × Nat)
   exprs : SiteMap ExprInfo
 
-private abbrev Fold := StateT Constants (Except String)
+private abbrev Fold := Pass Constants
 
 private def finish (e : Expr) (value : Option Int) (checkRange := false) : Fold (Option Int) := do
   let c ← get
@@ -112,7 +112,7 @@ end
 
 def constants (path : String) (env : TypeEnv) (body : Array Stmt) (stored : Std.HashSet (Nat × Nat))
     (exprs : SiteMap ExprInfo) : Except String (SiteMap ExprInfo) := do
-  let (_,c) ← (foldBlock body).run ⟨path,env,stored,exprs⟩
+  let (_,c) ← Pass.finish (foldBlock body) ⟨path,env,stored,exprs⟩
   return c.exprs
 
 end Vive.Surface.Elaboration
