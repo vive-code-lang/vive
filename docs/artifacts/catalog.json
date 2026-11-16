@@ -3115,5 +3115,15 @@
       "inventory": "docs/artifacts/inventories/owning-returns-linux-20261116.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "owning-return-edits-linux-20261116": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "owning-return-edits-linux-20261116.tar.gz",
+      "bytes": 120988,
+      "directory": ".research-cache/evidence/pattern-in-scope/owning-return-edits-linux-20261116",
+      "inventory": "docs/artifacts/inventories/owning-return-edits-linux-20261116.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }
