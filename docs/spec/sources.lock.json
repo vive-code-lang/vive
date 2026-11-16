@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "8007ffe2f56c44bb43abbdbfb56b1570ae351a63",
+  "reviewed_commit": "3ec7f7dd0bff91b0ae26b5ba3d0289639c60e6e7",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2557,5 +2557,5 @@
       "path": "core/Vive/Surface/Resolve/Contracts.lean"
     }
   ],
-  "review_reason": "Reviewed S-MODULE-012 private owning alternatives in Resolve/Contracts and Provider/Prepare at 8007ffe2f; same-module private carriers, unchanged Core masks/variant ABI and closed-value host boundary. Added the resolver paths to the explicit source inventory."
+  "review_reason": "Reviewed S-MODULE-013 at 3ec7f7dd0: named-outcome owner authority, matching public carrier visibility, resolved/forwarded carrier refusals and existing exact provider masks. Core operations, native ABI and grants remain unchanged."
 }
