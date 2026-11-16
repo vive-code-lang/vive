@@ -36,6 +36,9 @@ These are deliberately requested one-byte writes followed by an adapter stop
 signal, **not** OS errno or evidence of a two-byte kernel request returning short.
 Unknown progress, arbitrary buffering, fsync/durability, async completion and
 native refinement remain outside the gate. Seven owned ELF products retired
-(217,088 allocated bytes); raw retention is pending. Keep original8,
-acquisition4 and prefix4 cohorts separately attributed. No performance/token
-claim follows.
+(217,088 allocated bytes); raw evidence is privately retained in the
+[retention summary](../../../../../docs/research/results/buffered-writer-prefix-linux.json).
+Restore with `python3 scripts/artifacts.py restore buffered-writer-prefix-linux --from release`;
+fresh download, exact inventory, isolated restore and optimized saved inspection
+all exit 0. Keep original8, acquisition4 and prefix4 cohorts separately attributed.
+No performance/token claim follows.

@@ -2959,5 +2959,15 @@
       "inventory": "docs/artifacts/inventories/buffered-writer-acquisition-linux.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "buffered-writer-prefix-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "buffered-writer-prefix-linux-20261116.tar.gz",
+      "bytes": 2141551,
+      "directory": ".research-cache/evidence/pattern-in-scope/buffered-writer-prefix-linux-20261116",
+      "inventory": "docs/artifacts/inventories/buffered-writer-prefix-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }
