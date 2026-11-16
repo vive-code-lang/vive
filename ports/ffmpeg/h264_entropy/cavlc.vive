@@ -93,8 +93,7 @@ private fn cavlc_positions(src, edit pos, limit maximum total:word) -> positions
   packed = 0
   place:
   shift = i <<% 2
-  nibble = index <<% shift
-  packed +%= nibble
+  packed +%= index <<% shift
   i +%= 1
   if i != total
     run = 0
@@ -126,13 +125,11 @@ private fn cavlc_levels(src, edit pos, limit maximum total ones i:word, edit suf
     descend:
     nexti = i +% 1
     packed = cavlc_levels(src, edit pos, limit, maximum, total, ones, nexti, edit suffix, edit block)?
-    shift = i <<% 2
-    offset = packed >>% shift
+    offset = packed >>% (i <<% 2)
     offset &= 15
     offset <<%= 2
     offset +%= 4
-    raw = level & 0xffffffff
-    block.u32le[offset] = raw
+    block.u32le[offset] = (level & 0xffffffff)
     return packed
   packed = cavlc_positions(src, edit pos, limit, maximum, total)?
   block.u32le[0] = total

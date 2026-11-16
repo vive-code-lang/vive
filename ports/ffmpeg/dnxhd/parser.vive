@@ -49,8 +49,7 @@ fn dnxhd_frame_end(input:bytes, edit rolling found cursor left width height:word
     sized:
     left = frame +% i -% 47
     guard left > n else complete
-    tail = n -% i
-    cursor = cursor +% tail & 0xffffffff
+    cursor = cursor +% (n -% i) & 0xffffffff
     rolling = 0 -% 1
     goto consume
   guard left > n else complete

@@ -96,8 +96,7 @@ fn ffv3_decoder_start(src, rc, start limit:word)
   guard limit <= n
   guard start <= limit
   guard limit <= 0xffffffff
-  rem = limit -% start
-  guard 2 <= rem
+  guard 2 <= (limit -% start)
   n = rc.len
   guard 28 <= n
   low = src.u16be[start]
@@ -137,8 +136,7 @@ private fn ffv3_emit(edit dst, rc, edit low range:word)
   needed +%= count
   guard needed <= left
   if deferred != 0xffffffff
-    octet = deferred +% carry & 255
-    dst[pos] = octet
+    dst[pos] = (deferred +% carry & 255)
     pos +%= 1
   ffv3_fill(dst, pos, count, fill)?
   pos +%= count

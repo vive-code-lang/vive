@@ -157,9 +157,8 @@ fn sws_yuv_rgb(kind, edit y u v:word, cy:word, edit rv bu gu gv:word, off:word) 
   rgb = rgb +% b
 
 fn sws_rgb_write(dst:mutbytes, layout pos:word, edit rgb:word)
-  let reverse:word, red:word, green:word, blue:word
-  reverse = layout & 1
-  if reverse != 0
+  let red:word, green:word, blue:word
+  if (layout & 1) != 0
     red = rgb >> 16
     green = rgb & 65280
     blue = rgb & 255

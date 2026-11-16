@@ -74,8 +74,7 @@ private fn deliver(take frame, raw ctx pts count once key_flag interlaced pictur
   invoke flags(raw, old) else cleanup
   value = old | key_flag
   drop(old)
-  clear = interlaced ^ 0xffffffff
-  value &= clear
+  value &= interlaced ^ 0xffffffff
   invoke stamp(ctx, raw, pts, 1, value, picture) else cleanup
   if once == 0
     invoke fill_frame(ctx, raw) else cleanup

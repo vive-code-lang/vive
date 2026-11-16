@@ -52,7 +52,7 @@ private fn planar_direct(yplane uplane vplane:bytes, edit dst:mutbytes, edit lay
   done:
 
 fn sws_planar_rgb(edit y u v:bytes, edit dst:mutbytes, edit sub layout matrix range location arithmetic w h ys us vs ds:word) -> written:word
-  let cw:word, ch:word, row:word, bpp:word, n:word, y0:word, u0:word, v0:word, d0:word, ye:word, ue:word, ve:word, de:word, kind:word, odd:word
+  let cw:word, ch:word, row:word, bpp:word, n:word, y0:word, u0:word, v0:word, d0:word, ye:word, ue:word, ve:word, de:word, kind:word
   invoke sws_planar_shape(..) ?
   guard sub <= 2
   guard layout <= 5
@@ -79,8 +79,7 @@ fn sws_planar_rgb(edit y u v:bytes, edit dst:mutbytes, edit sub layout matrix ra
   kind = 2
   goto direct
   select:
-  odd = h & 1
-  guard odd == 0 else filter
+  guard (h & 1) == 0 else filter
   n = w & 15
   select.eq(kind, n, 0, arithmetic, 0)
   direct:

@@ -14,8 +14,7 @@ fn av1_obu_payload_bits(input:bytes, kind:word) -> bits:word
   trailing:
   used = byte_trim_end(input, 0)?
   if used != 0
-    at = used -% 1
-    last = input[at]
+    last = input[used -% 1]
     ctz(trim, last)
     trim +%= 1
     bounded:

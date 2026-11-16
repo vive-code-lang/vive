@@ -69,9 +69,7 @@ private fn horizontal_u8(src, at) -> raw a b
 private fn half_u8(raw) -> out
   t = raw +% 0x0010001000100010 >> 5 & 0x07ff07ff07ff07ff
   low = (t +% 0x7f807f807f807f80 >> 15 & 0x0001000100010001) *% 255
-  high = (t +% 0x7e807e807e807e80 >> 15 & 0x0001000100010001) *% 255
-  middle = t +% 0x0080008000800080 & 0x00ff00ff00ff00ff & low
-  out = middle | high
+  out = (t +% 0x0080008000800080 & 0x00ff00ff00ff00ff & low) | ((t +% 0x7e807e807e807e80 >> 15 & 0x0001000100010001) *% 255)
 
 private fn read_u8x4(src, at) -> out
   v = src.u32le[at]
@@ -209,9 +207,7 @@ surface {
 end
 
 private fn join_pairs(a b) -> out
-  low = (a | (a >> 16)) & 0xffffffff
-  high = (b | (b >> 16)) & 0xffffffff
-  return low | (high << 32)
+  return ((a | (a >> 16)) & 0xffffffff) | (((b | (b >> 16)) & 0xffffffff) << 32)
 
 # The second six-tap sum carries 32 * 4096 from the first pass. Another
 # 262144 per lane keeps the negative taps from borrowing across 32-bit lanes.

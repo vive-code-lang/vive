@@ -104,8 +104,7 @@ private fn ffv1_gray_top(row:bytes, top, w)
   end = w +% 1
   end <<%= 1
   while off != end
-    at = off +% 2
-    v = row.u16le[at]
+    v = row.u16le[off +% 2]
     top.u16le[off] = v
     off +%= 2
 

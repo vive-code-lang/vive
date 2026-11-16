@@ -297,8 +297,7 @@ private fn edge4(primary secondary extra corner index bits mask:word) -> value:w
   lane = index -% 9
   select.lt(lane, 3, lane, 3, lane)
   extract:
-  shift = lane *% bits
-  value = packed >>% shift
+  value = packed >>% (lane *% bits)
   value &= mask
 
 private fn directional_pixel(edit primary secondary extra corner:word, recipe:word, edit bits mask:word) -> val
@@ -729,8 +728,7 @@ fn h264_pred_luma8(edit plane taps:mutbytes, origin stride depth mode tl tr:word
   if tmp != 0
     invoke pred_read(plane, top, unit, a) ?
     invoke pred_read(plane, left, unit, b) ?
-    ltval = corner *% 2 +% a +% b +% 2 >> 2
-    taps.u16le[16] = ltval
+    taps.u16le[16] = (corner *% 2 +% a +% b +% 2 >> 2)
   dc = st +% sl
   if mode == 6
     tmp = depth -% 1
@@ -844,8 +842,7 @@ private fn pred_add_offset(offsets plane:bytes, origin index count:word) -> star
   guard i >= 4 else coordinate
   i +%= 4
   coordinate:
-  at = i *% 4
-  delta = offsets.u32le[at]
+  delta = offsets.u32le[i *% 4]
   sext(delta, delta, 32)
   if delta >= 0x8000000000000000
     n = 0 -% delta

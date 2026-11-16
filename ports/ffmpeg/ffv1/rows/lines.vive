@@ -43,8 +43,7 @@ private fn ffv1_store_sample(dst, i cell big:word, edit v:word)
 private fn ffv1_quant(q, group a b big:word) -> v:word
   two = 2
   slot = a -% b & 255
-  n = group <<% 8
-  slot +%= n
+  slot +%= group <<% 8
   v = ffv1_sample(q, slot, two, big)?
 
 # Stable signed order via flipping the high bit, for native int16/int32 rows.
@@ -180,18 +179,15 @@ private fn ffv1_write_bits(dst, pos value n:word) -> end
 private fn ffv1_read_bits(src, pos stop n:word) -> value end
   left = n
   guard pos <= stop
-  avail = stop -% pos
-  guard left <= avail
+  guard left <= (stop -% pos)
   cursor = pos
   acc = 0
   while left != 0
-    off = cursor >> 3
-    octet = src[off]
+    octet = src[cursor >> 3]
     free = cursor & 7
     free = 8 -% free
     select.le(count, left, free, left, free)
-    shift = free -% count
-    octet >>%= shift
+    octet >>%= free -% count
     mask = 1
     mask <<%= count
     mask -%= 1

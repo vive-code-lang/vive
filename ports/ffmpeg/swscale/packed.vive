@@ -54,8 +54,7 @@ private fn sws_opaque_rgb(edit v)
   v +%= 255
 
 private fn sws_ya_pixel(edit v)
-  a = v & 255
-  v = (v >> 8) *% 0x01010100 +% a
+  v = (v >> 8) *% 0x01010100 +% (v & 255)
 
 private fn sws_ya16_pixel(edit v)
   a = v & 65535

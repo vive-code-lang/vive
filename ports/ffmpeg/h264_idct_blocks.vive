@@ -268,8 +268,7 @@ end
 
 # Read a signed FFmpeg byte offset into the currently admitted parent plane.
 private fn group_position(offsets:bytes, index low limit:word) -> at
-  pos = index *% 4
-  bits = offsets.u32le[pos]
+  bits = offsets.u32le[index *% 4]
   if bits < 0x80000000
     mag = limit -% low
     guard mag >= bits

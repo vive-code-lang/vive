@@ -77,7 +77,7 @@ private fn bgr_420(edit src, uplane vplane:mutbytes, w h s0 u0 v0 ss us vs:word,
   done:
 
 private fn inverse_horizontal(edit image mid plan:owner, iw cw h pitch taps:word, edit range:word)
-  let x:word, y:word, row:word, base:word, first:word, j:word, cell:word, pos:word, w:word, both:word, a:word, b:word, su:word, sv:word, ix:word, one:word
+  let x:word, y:word, row:word, base:word, first:word, j:word, cell:word, w:word, both:word, a:word, b:word, su:word, sv:word, ix:word, one:word
   one = 1
   ix = 0
   y = 0
@@ -98,8 +98,7 @@ private fn inverse_horizontal(edit image mid plan:owner, iw cw h pitch taps:word
   guard j < taps else publish
   w = plan[cell]?
   if w != 0
-    pos = first +% j
-    both = image[pos]?
+    both = image[first +% j]?
     sext(a, both, 16)
     b = both >> 16
     sext(b, b, 16)

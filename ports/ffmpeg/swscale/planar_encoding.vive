@@ -26,7 +26,7 @@ places src:bytes
 places value:word
 
 fn sws_read_rgb(src, layout pos:word) -> r g b:word
-  let rgb:word, swap:word, tmp:word
+  let rgb:word, tmp:word
   if layout <= 1
     rgb = src.u24be[pos]
     goto split
@@ -37,8 +37,7 @@ fn sws_read_rgb(src, layout pos:word) -> r g b:word
   g = rgb >> 8
   g = g & 255
   b = rgb & 255
-  swap = layout & 1
-  guard swap == 0 else reverse
+  guard (layout & 1) == 0 else reverse
   return
   reverse:
   tmp = r

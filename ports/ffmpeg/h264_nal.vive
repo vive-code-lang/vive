@@ -80,8 +80,7 @@ private fn nal_copy_run(src, from stop:word, edit dst:mutbytes, edit di:word)
   count = stop -% from
   n = dst.len
   guard di <= n
-  room = n -% di
-  guard count <= room
+  guard count <= (n -% di)
   i = 0
   next:
   guard i < count else done

@@ -11,8 +11,7 @@ fn vp8_alpha_info(src, w h:word) -> compression filter:word
   size = src.len
   guard 1 < size
   if mode == 0
-    wanted = w *% h +% 1
-    guard wanted == size
+    guard (w *% h +% 1) == size
   compression = mode
   v = header >> 2
   filter = v & 3

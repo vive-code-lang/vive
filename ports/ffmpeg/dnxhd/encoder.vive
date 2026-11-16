@@ -10,8 +10,7 @@ fn dnxhd_encoder_layout(cid width height rows:word) -> frame unit header:word
   let size:word
   size = dnxhd_frame_size(cid, width, height)?
   frame = size
-  index = cid -% 1241
-  guard index > 3 else fields
+  guard (cid -% 1241) > 3 else fields
   guard cid == 1260 else whole
   fields:
   unit = size >> 1

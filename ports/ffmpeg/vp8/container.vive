@@ -24,8 +24,7 @@ fn vp8_header(src:bytes) -> key version display width height control size:word
   h = 0
   at = 3
   extent:
-  n = at +% part
-  guard n < cap
+  guard (at +% part) < cap
   key = type ^ 1
   version = ver
   display = show

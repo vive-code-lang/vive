@@ -13,8 +13,7 @@ private fn resize_extent(length stride active h:word) -> stop:word
   stop = rows *% stride +% active
 
 private fn resize_index(i step n:word) -> pos:word
-  half = step >> 1
-  pos = (i *% step +% half) >> 16
+  pos = (i *% step +% (step >> 1)) >> 16
   if pos < n return pos
   return n -% 1
 

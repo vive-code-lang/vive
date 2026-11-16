@@ -129,8 +129,7 @@ private fn write_four_words: write_signature
 # the eight-byte and four-byte loads. The inverse split writes one complete row.
 private fn read_rgb4: read_signature
   lo = src.u64le[at]
-  tail = at +% 8
-  hi = src.u32le[tail]
+  hi = src.u32le[at +% 8]
   a = lo & 0xffffff
   b = lo >> 24 & 0xffffff
   c = lo >> 48
@@ -149,22 +148,19 @@ private fn write_rgb4: write_signature
   bits = d <<% 8
   hi ^= bits
   dst.u64le[at] = lo
-  tail = at +% 8
-  dst.u32le[tail] = hi
+  dst.u32le[at +% 8] = hi
   at +%= step
 
 # Four 32-bit pixels occupy two words per row.
 private fn read_pair(src, edit at, step) -> left right:word
   first = src.u64le[at]
-  next = at +% 8
-  right = src.u64le[next]
+  right = src.u64le[at +% 8]
   left = first
   at +%= step
 
 private fn write_pair(dst, edit at, step left right:word)
   dst.u64le[at] = left
-  next = at +% 8
-  dst.u64le[next] = right
+  dst.u64le[at +% 8] = right
   at +%= step
 
 # Word lanes transpose in three stages: adjacent bytes, pairs, then halves.

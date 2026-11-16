@@ -99,7 +99,7 @@ private fn sws_weight_shape(edit src dst step, mode) -> fs pitch:word
 # Build and trim one raw set of high-precision coefficients. Rows are prepared
 # from right to left because the next row limits how far a position may move.
 private fn weight_raw(edit table:owner, edit src, dst step, edit mode, fs pitch phase i:word, edit fone scale:word, cutoff:word) -> used:word
-  let base:word, first:word, center:word, last:word, j:word, cell:word, v:word, diff:word, coef:word, lo:word, tail:word, alt:word, accumulated:word, unused:word, maxpos:word
+  let base:word, first:word, center:word, last:word, j:word, cell:word, v:word, diff:word, coef:word, lo:word, tail:word, accumulated:word, unused:word, maxpos:word
   base = i *% pitch
   center = i *% step
   center <<%= 1
@@ -151,8 +151,7 @@ private fn weight_raw(edit table:owner, edit src, dst step, edit mode, fs pitch 
   # Signed comparison for the candidate and successor source positions.
   v = first +% lo
   v = v ^ 0x8000000000000000
-  alt = maxpos ^ 0x8000000000000000
-  guard v < alt else left_done
+  guard v < (maxpos ^ 0x8000000000000000) else left_done
   lo = lo +% 1
   goto trim_left
   left_done:

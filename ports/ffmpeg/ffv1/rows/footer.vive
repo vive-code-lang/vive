@@ -8,9 +8,7 @@ private fn ffv1_swap32(v:word) -> out
   a <<%= 24
   b = v & 0xff00
   b <<%= 8
-  c = v >> 8 & 0xff00
-  d = v >> 24
-  out = a +% b +% c +% d
+  out = a +% b +% (v >> 8 & 0xff00) +% (v >> 24)
 
 private fn ffv1_crc_entry(edit v:word)
   tabulate(u32, 256)
@@ -79,9 +77,7 @@ fn ffv1_slice_seal(edit dst:mutbytes, payload index version ec ref:word) -> used
   guard payload <= size
   guard ref <= 0xffffffff
   tag, checksum = ffv1_footer_words(index, version, ec)?
-  footer = tag +% checksum
-  left = size -% payload
-  guard footer <= left
+  guard (tag +% checksum) <= (size -% payload)
   at = payload
   if tag != 0
     guard payload <= 0xffffff

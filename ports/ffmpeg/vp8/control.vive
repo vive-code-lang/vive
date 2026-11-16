@@ -181,8 +181,7 @@ fn vp8_key_config(src:bytes, edit cfg:mutbytes) -> next parts:word
     goto write
   v = vp8_literal(src, edit state, width)?
   write:
-  at = i +% 128
-  cfg[at] = v
+  cfg[i +% 128] = v
   drop(v)
   drop(flag)
   i +%= 1

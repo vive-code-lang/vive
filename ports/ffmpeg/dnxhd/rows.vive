@@ -22,9 +22,8 @@ fn dnxhd_decode_rows(src:bytes, prefix width height interlaced capacity:word) ->
   start = 0
   goto bad_height
   check_height:
-  fields = count <<% interlaced
   mbh = pixels +% 15 >> 4
-  guard fields <= mbh else bad_height
+  guard (count <<% interlaced) <= mbh else bad_height
   if start <= n
     guard count <= capacity else too_many
     room = n -% start

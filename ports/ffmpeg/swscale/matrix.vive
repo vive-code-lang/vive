@@ -1,6 +1,5 @@
 private fn sws_clip_channel(edit value:word, shift maximum:word)
-  sign = value >> 63
-  guard sign == 0 else black
+  guard (value >> 63) == 0 else black
   value >>%= shift
   guard value <= maximum else white
   return

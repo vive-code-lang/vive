@@ -92,8 +92,7 @@ private fn ffv3_initial_io(src, edit dst rc, defs, edit state initial:mutbytes, 
     if slot < 32
       pred = 128
       goto difference
-    prev = at -% 32
-    pred = initial[prev]
+    pred = initial[at -% 32]
     difference:
     val = initial[at]
     diff = val -% pred

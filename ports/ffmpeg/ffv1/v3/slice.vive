@@ -107,8 +107,7 @@ fn ffv3_body_end(src, edit dst rc, cfg, write bits payload:word) -> size:word
     prob = 129
     invoke ffv3_get_prob(src, rc, prob, bit) ?
     at = rc.u32le[8]
-    expected = payload +% 1
-    guard at == expected
+    guard at == (payload +% 1)
     over = rc.u32le[20]
     guard over == 0
     return payload

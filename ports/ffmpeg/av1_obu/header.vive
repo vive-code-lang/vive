@@ -46,8 +46,7 @@ fn av1_obu_header(input) -> total start payload kind temporal spatial:word
     total = n
     goto fields
   size, after = av1_obu_payload_size(input, pos)?
-  room = n -% after
-  guard size <= room
+  guard size <= (n -% after)
   start = after
   payload = size
   total = after +% size

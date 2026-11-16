@@ -105,8 +105,7 @@ fn ffv3_quant_io(src:bytes, edit dst rc:mutbytes, table:bytes, edit state:mutbyt
       encoded = ix -% pos -% 1
       wire:
       ffv3_io(src, edit dst, edit rc, table, edit state, write, zero, bank, edit encoded)?
-      r = 128 -% pos
-      guard encoded < r
+      guard encoded < (128 -% pos)
       last = pos +% (encoded +% 1)
       value = scale *% groups
       guard value <= 32767

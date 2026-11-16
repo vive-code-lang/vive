@@ -91,8 +91,7 @@ fn vp8_residual_add(image:mutbytes, edit coeff:mutbytes, pos stride dc_only:word
     delta = coeff.u16le[at]
     sext(delta, delta, 16)
     coeff.u16le[at] = 0
-  xx = n & 3
-  at = (n >> 2) *% stride +% pos +% xx
+  at = (n >> 2) *% stride +% pos +% (n & 3)
   value = image[at]
   value +%= delta
   invoke vp8_clip(value, max) ?
@@ -189,8 +188,7 @@ fn vp8_intra_reconstruct(edit yplane uplane vplane coeff edge:mutbytes, mb:bytes
   by <<%= 2
   bx +%= x
   by +%= y
-  n = k +% 16
-  offset = n <<% 5
+  offset = (k +% 16) <<% 5
   invoke vp8_add_block(uplane, coeff[offset,count], stride, bx, by) ?
   offset +%= 128
   invoke vp8_add_block(vplane, coeff[offset,count], stride, bx, by) ?

@@ -129,8 +129,7 @@ private fn gray_vertical(dst:mutbytes, edit mid plan:owner, dw dh ds pitch taps 
     guard bytes == 2 else clip
     guard channel == 1 else clip
     guard taps == 1 else clip
-    bytes_out = value & 256
-    guard bytes_out == 0 else clip
+    guard (value & 256) == 0 else clip
     value &= 65535
     goto position
     clip:
@@ -146,8 +145,7 @@ private fn gray_vertical(dst:mutbytes, edit mid plan:owner, dw dh ds pitch taps 
   acc <<%= 1
   value = 234 <= value
   acc +%= value
-  col = x & 7
-  guard col == 7 else next
+  guard (x & 7) == 7 else next
   acc &= 255
   if fmt != 1
     acc ^= 255
@@ -216,8 +214,7 @@ private fn gray8_pack(edit plan:owner, dw pitch groups:word)
   guard k < 4 else store
   c = plan[i]?
   c &= 65535
-  shift = k <<% 4
-  c <<%= shift
+  c <<%= k <<% 4
   combined +%= c
   i +%= 1
   k +%= 1

@@ -38,8 +38,7 @@ private fn rice_flip(value drift count:word) -> out:word
 private fn rice_update(state value drift bias count:word) -> out:word
   error = state & 0xffffffff
   sar(sign, value, 63, 64)
-  abs = (value ^ sign) -% sign
-  error = error +% abs & 0xffffffff
+  error = error +% ((value ^ sign) -% sign) & 0xffffffff
   d = drift +% value
   n = count
   b = bias
@@ -113,13 +112,11 @@ private fn rice_suffix(src:bytes, start stop width:word) -> value:word
   left = width
   acc = 0
   while left != 0
-    off = pos >> 3
-    byte = src[off]
+    byte = src[pos >> 3]
     avail = pos & 7
     avail = 8 -% avail
     select.le(n, left, avail, left, avail)
-    shift = avail -% n
-    byte >>%= shift
+    byte >>%= avail -% n
     mask = 1
     mask <<%= n
     mask -%= 1
@@ -146,8 +143,7 @@ fn ffv1_rice_get(src:bytes, start stop bits state:word) -> value consumed next:w
   prefix:
   if zeros != 12
     guard pos < stop
-    off = pos >> 3
-    byte = src[off]
+    byte = src[pos >> 3]
     shift = pos & 7
     shift = 7 -% shift
     byte >>%= shift

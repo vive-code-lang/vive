@@ -65,8 +65,7 @@ private fn y4m_pair(src, edit pos, stop, edit num den:word)
 
 # Compare a short ASCII token as a big-endian word; reject a suffix.
 private fn y4m_token(src, edit pos, stop, edit code:word)
-  n = stop -% pos
-  guard n <= 8
+  guard (stop -% pos) <= 8
   code = 0
   while pos < stop
     bytes.load(byte, src, pos) ?
@@ -191,8 +190,7 @@ private fn y4m_marker(src, pos) -> payload:word
   let next prefix:word
   limit = 80
   invoke y4m_line(src, pos, ..) ?
-  span = next -% pos
-  guard 6 <= span
+  guard 6 <= (next -% pos)
   invoke read_le32(src, pos, prefix) ?
   guard prefix == 0x4d415246 # FRAM
   at = pos +% 4

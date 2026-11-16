@@ -193,8 +193,7 @@ fn vp8_filter_mb(cfg mb:bytes, edit yp up vp:mutbytes, mx my cols key:word) -> d
   sharp = cfg[5]
   interior = level
   if sharp != 0
-    shift = sharp +% 3 >> 2
-    interior >>%= shift
+    interior >>%= sharp +% 3 >> 2
     v = 9 -% sharp
     select.lt(interior, interior, v, interior, v)
   select.lt(interior, interior, 1, 1, interior)

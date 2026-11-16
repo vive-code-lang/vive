@@ -8,8 +8,7 @@ places fmt u v:word
 private fn rgb_source(src, fmt pos:word) -> pixel:word
   if fmt == 5
     v = src.u32be[pos]
-    i = pos +% 4
-    b = src.u16be[i]
+    b = src.u16be[pos +% 4]
     pixel = v <<% 32
     b <<%= 16
     pixel +%= b
@@ -28,8 +27,7 @@ private fn rgb_source(src, fmt pos:word) -> pixel:word
   r <<%= 48
   g <<%= 32
   b <<%= 16
-  w = r +% g +% b
-  pixel = w +% a
+  pixel = (r +% g +% b) +% a
 
 private fn rgb_chroma(r g b bias shift:word) -> u v
   u = b *% 14392
@@ -123,8 +121,7 @@ private fn rgb_input(src, edit image:owner, fmt sw sh stride half bpp:word)
   u <<%= 32
   v <<%= 16
   p = p +% u +% v +% a
-  index = y *% sw +% x
-  image[index] = p
+  image[y *% sw +% x] = p
   drop yy, a, u, v, p
   x +%= 1
   goto pixel
@@ -210,8 +207,7 @@ private fn rgb_store(dst, fmt, edit pos yy u v a:word, bias:word)
   r = v *% 13075 +% yy
   g = u *% 3209
   g = yy -% g
-  tmp = v *% 6660
-  g -%= tmp
+  g -%= v *% 6660
   b = u *% 16525 +% yy
   static for field in [r, g, b]
     rgb_clip(edit field, shift, limit)?
@@ -277,8 +273,7 @@ private fn rgb_point(src, edit dst, fmt sw sh dw dh ss ds xs ys cw cx half bpp:w
   static for field in [yy, u, v, a]
     field <<%= shift
   pos = y *% ds
-  tmp = x *% bpp
-  pos +%= tmp
+  pos +%= x *% bpp
   rgb_store(dst, fmt, edit pos, edit yy, edit u, edit v, edit a, zero)?
   drop p, c, d, yy, u, v, a
   xpos +%= xs
@@ -340,8 +335,7 @@ private fn rgb_vertical(edit dst, edit mid plan:owner, fmt dw dh stride pitch ta
   goto tap
   write:
   pos = y *% stride
-  tmp = x *% bpp
-  pos +%= tmp
+  pos +%= x *% bpp
   rgb_store(dst, fmt, edit pos, edit yy, edit u, edit v, edit a, bias)?
   x +%= 1
   goto pixel

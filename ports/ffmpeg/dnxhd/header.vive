@@ -5,13 +5,11 @@ places prefix:word
 
 # DNxHR stores a four-byte-aligned data offset before its format marker.
 fn dnxhd_hr_prefix(prefix)
-  marker = prefix & 0xffff0000ffff
-  guard marker == 0x0300
+  guard (prefix & 0xffff0000ffff) == 0x0300
   offset = prefix >> 16
   guard 0x0280 <= offset
   guard offset <= 0x2170
-  low = offset & 3
-  guard low == 0
+  guard (offset & 3) == 0
 
 fn dnxhd_prefix(prefix)
   guard prefix != 0x000002800100 else matched

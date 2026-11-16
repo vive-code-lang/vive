@@ -102,8 +102,7 @@ fn vp8_crop(src:bytes, dst:mutbytes, stride w h:word) -> written:word
   si = y *% stride
   x = 0
   copy:
-  left = w -% x
-  guard 8 <= left else tail
+  guard 8 <= (w -% x) else tail
   pixel = src.u64le[si]
   dst.u64le[di] = pixel
   static for field in [si, di, x]
