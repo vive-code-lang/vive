@@ -2979,5 +2979,14 @@
       "inventory": "docs/artifacts/inventories/fable-direction-review-20261116.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "surface-lift-20261116": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-production-lift-20261116.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-lift",
+      "bytes": 320616,
+      "source_revision": "0dc023abd6f841767a1416214ac1d9bb1b29810c"
+    }
   ]
 }

@@ -10,6 +10,7 @@ python3 "$study/consumers.py" --work "$work/callers" --output "$work/callers.jso
 python3 "$study/caller_runtime.py" --work "$work/callers" --callers "$work/callers.json" --output "$work/caller-times.json"
 python3 "$study/compile.py" --work "$work/compile" --output "$work/compile.json"
 python3 "$study/scaling.py" --work "$work/scaling" --output "$work/scaling.json"
+python3 "$study/scaling.py" --body-only --work "$work/inner" --output "$work/inner.json"
 python3 "$study/applications.py" --work "$work/apps" --output "$work/app-compile.json"
 ```
 
@@ -20,3 +21,10 @@ python3 "$study/applications.py" --work "$work/apps" --output "$work/app-compile
 `compile.py` times checked loading, complete C export of the fresh-result roots, separate Clang compilation, a cold package build, a no-op build and a one-helper edit. Its independent-body cohort keeps the real body text while qualifying local procedure names. `applications.py` times export of selected unchanged applications with their authored dependencies. `scaling.py` varies procedure count in a single file and in four-procedure imported files. Isolated Surface time measures parsing, checking and lowering in a warmed Python process. The end-to-end commands include process startup and Core admission.
 
 The archived screens include candidates that remained in Core. Restore `surface-lift-20261116` with `python3 scripts/artifacts.py restore surface-lift-20261116`. The raw reports retain individual samples, both outcomes, input counts and the original candidate patches. The checked-out Git revision supplies the landed source. `report.py` accepts repeated input files per host and compares matched cases on both machines. It accepts identical instructions or two qualifying native runs, and records any application regression attributed to a single candidate. Pass `--tokens` in an environment with tiktoken to recount landed source, including its full physical frame.
+
+To recount the published cohorts after restoring the release, run this from the repository root with tiktoken installed. The report records wider procedures individually as well as whole-file totals.
+
+```sh
+raw=benchmarks/results/2026-11-16-surface-lift/raw
+python3 benchmarks/studies/core/surface_lift/report.py --screen "$raw/m5-screen.json" "$raw/xeon-screen.json" "$raw/m5-forward.json" "$raw/xeon-forward.json" --repeat "$raw/m5-repeat.json" "$raw/xeon-repeat.json" --caller-attribution "$raw/caller-attribution.json" --tokens --output /tmp/vive-surface-lift.json
+```
