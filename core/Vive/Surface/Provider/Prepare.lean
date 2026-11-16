@@ -182,6 +182,18 @@ private def bindSignature (c : Catalog) (env : TypeEnv) (owners : Owners) (d : D
     else .words ok.size err.size
   bindCall c name types args shape
 
+/-- The linked-module extension keeps owning variant custody inside its defining
+    module. Public owning contracts and imported owner policies are not inferred. -/
+private def privateLocalVariant (m : ParsedModule) (env : TypeEnv) (d : Decl)
+    (sig : FunctionType) : Bool := Id.run do
+  if d.isPublic then return false
+  let some result := m.declarations.find? (·.name.text == sig.result.spelling) | return false
+  unless !result.isPublic && (result.value matches .sum _) do return false
+  let types := (sig.params.map (·.2)) ++ ((env.alternatives sig.result).flatMap (·.2))
+  return (types.filter env.isResource).all fun t =>
+    m.declarations.any fun decl => decl.name.text == t.spelling && !decl.isPublic &&
+      (decl.value matches .resource (some _))
+
 /-- Bind providers before checking bodies. Package imports and operation targets may
     supply ordinary signatures separately via the caller's exclusions. -/
 def prepare (c : Catalog) (sources : Array (String × ParsedModule)) (env : TypeEnv)
@@ -229,7 +241,8 @@ def prepare (c : Catalog) (sources : Array (String × ParsedModule)) (env : Type
       let plan ← (bindSignature c env owners d fn sig).mapError fun msg =>
         s!"{path}:{d.name.line}:{d.name.column}: S_LIBRARY: {msg}"
       if sources.size > 1 && plan.stored.isSome && plan.formals.any (fun f => f.entry && !f.ok && !f.err && !f.ty.isScalar) then
-        failAt path d.name.toSite "S_LIBRARY" "a consuming variant provider requires a standalone Source module"
+        unless privateLocalVariant m env d sig do
+          failAt path d.name.toSite "S_LIBRARY" "a consuming variant provider requires private module-local owner contracts"
       plans := plans.insert d.name.text plan
   let mut carriers := env.ownerTypes
   for (name,p) in plans do

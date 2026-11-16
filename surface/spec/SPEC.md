@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.211 / contract 223.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `a34778977225be66af033bbbda24b6907a4016da`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.212 / contract 224.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `a34778977225be66af033bbbda24b6907a4016da`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -1344,7 +1344,8 @@ Before the call, argument evaluation/narrowing retains the input's cleanup duty.
 On Core refusal, the provider has already settled the input: Source follows the
 outer modeled-trap continuation without settling it twice or manufacturing Err0.
 On success, selected-arm guards use the returned owner and its exact finalizer.
-Imported consuming variants require a separate module profile.
+S-MODULE-012 separately admits private module-local consuming variants behind
+a closed value API; public owning variants remain excluded.
 This adds no public owning ABI or normal-exit implicit settlement.
 [Consuming-input contract and finite evidence](../tests/resources/buffered-writer/uncertainty/README.md)
 The [guarded runtime gate](../tests/resources/buffered-writer/uncertainty/QUALIFIED.json)
@@ -4204,7 +4205,7 @@ live owners with strict LIFO consumption, at most one retained owner parameter
 in a private helper, and refusal of a transitive acquiring helper while any
 caller owner is live. Ordinary outcomes retain their explicit finalization
 policy; modeled Surface traps run the selected cleanup continuations. Imported
-owner-transition sums, public custody, borrowed or anchored owners, generic
+owner-transition sums outside S-MODULE-012, public custody, borrowed or anchored owners, generic
 providers and multiple Core providers remain unsupported. Arbitrary provider
 faults and cancellation acquire no new guarantee.
 
@@ -4222,6 +4223,35 @@ O0/O2/ASan+UBSan. It retains located refusals, missing/wrong foreign grants and 
 admitted wrong-physical-owner control. Existing Core operations, result transport
 and review pins are unchanged. This is finite connector evidence, not native
 refinement, general resource coverage or a measured token reduction.
+
+<a id="s-module-012"></a>
+**S-MODULE-012 - Private owning alternatives behind a value API.** An ordinary
+resource module MAY keep a private named owning outcome and its private checked
+provider bindings behind S-MODULE-003's closed scalar/copyable interface. Each
+resource payload MUST name a private ordinary resource defined in that same
+module, with its checked consuming finalizer. Each owning arm contains at most
+one owner and one numeric-domain or Bool scalar. Other arms contain only the
+existing bounded scalar payloads. Nested Result/sum payloads, record metadata,
+pending duties, imported resource payloads and public owning sums remain refused.
+
+A consuming stored-variant prototype MUST itself be private, with its named
+result and every resource carrier private to that defining module. Linking
+preserves qualified Source identities, exact Core carrier selection, per-exit
+consumption, selected-arm guards and lexical finalizers. An equal physical
+representation MUST NOT authorize another module's nominal policy. Unused
+declarations and complete dependency/provider authority are still checked.
+
+The public client API exposes only closed value contracts. It grants no native
+owning entry, implicit settlement, new capability, foreign trust or inferred
+error policy. Core refusal still bypasses cleanup of the consumed original;
+pre-call narrowing and selected-result narrowing keep their distinct duties.
+Both explicit call strategies use existing Core calls, variant storage and
+cleanup. Automatic resource planning remains excluded.
+
+[Independent module controls](../tests/modules/private-owning-variants/CONTRACT.md)
+adapt the retained writer policy. This is informed reuse, not a new independent
+resource-history cohort. Runtime, native effects, provider freshness and complete
+agent costs require their separately scoped evidence.
 
 <a id="s-module-006"></a>
 **S-MODULE-006 - Bounded read-only byte libraries.** The normal Bytes/count

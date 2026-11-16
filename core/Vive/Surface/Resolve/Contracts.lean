@@ -21,6 +21,11 @@ private def isOwnerRef (ds : Declarations) : TypeRef → Bool
   | .named n => isResource ds n.text
   | _ => false
 
+private def isScalarRef (ds : Declarations) : TypeRef → Bool
+  | .named n => (n.text == "Bool" && !ds.contains n.text) ||
+      ds[n.text]?.any (·.decl.value matches .domain ..)
+  | _ => false
+
 private def leaves : TypeRef → Array Token
   | .result a b => #[a,b]
   | .named t => #[t]
@@ -80,9 +85,18 @@ def checkContract (ds : Declarations) (s : Scope) (d : Decl) : Except String Uni
     let provided := ds[fin.text]?.any fun a => a.decl.value matches .function {body := .provider .., ..}
     if d.isPublic && !provided then s.problem fin "S_RESOURCE" "public resource requires an explicit checked finalizer"
   | .sum variants =>
+    let owning := variants.any (fun (_, fields) => (fields.flatMap leaves).any (isResource ds ·.text))
     for (_, fields) in variants do
+      let owners := (fields.flatMap leaves).filter (isResource ds ·.text)
+      if owning then
+        unless !d.isPublic && owners.size ≤ 1 && (owners.isEmpty || fields.size ≤ 2) &&
+            fields.all (fun field => isOwnerRef ds field || isScalarRef ds field) && owners.all (fun ref =>
+            (ds[ref.text]?).any fun a => !a.decl.isPublic &&
+              a.owner.unit.parsed.name.text == s.unit.parsed.name.text &&
+              (a.decl.value matches .resource (some _))) do
+          s.problem d.name "S_UNSUPPORTED" "module owning outcomes require one private local ordinary owner and at most one scalar"
       for field in fields do
-        if (field matches .result ..) || (leaves field).any (fun t => isSum ds t.text || isResource ds t.text) then
+        if (field matches .result ..) || (leaves field).any (fun t => isSum ds t.text) then
           s.problem d.name "S_UNSUPPORTED" "named module outcomes require scalar payloads"
         if d.isPublic then closed ds s d.name field
   | .function f => checkFunction ds s d f

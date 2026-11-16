@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.211",
+  "edition": "0.1-draft.212",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 223,
+  "contract_revision": 224,
   "core_reviewed_commit": "a34778977225be66af033bbbda24b6907a4016da",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -295,6 +295,15 @@
         "limits": "Standalone binding; imported consuming variants require a separate module profile. Six original histories, three post-packet cleanup controls and three reused native replay contexts across two modes; no arbitrary OS/async/durability, owning public ABI, theorem or whole-agent cost claim.",
         "evidence": "surface/tests/resources/buffered-writer/uncertainty/QUALIFIED.json",
         "retained_evidence": "docs/research/results/consuming-variant-linux.json"
+      },
+      "private_owning_modules": {
+        "status": "implemented-source-runtime-pending",
+        "rule": "S-MODULE-012",
+        "guide": "surface/tests/modules/private-owning-variants/CONTRACT.md",
+        "source_tests": "surface/tests/component/test_private_owning_modules.py",
+        "scope": "Private same-module ordinary resource alternatives and consumed-variant bindings behind closed value APIs; at most one owner plus one numeric/Bool scalar per owning arm, scalar-only other arms. No public owning sums, imported carriers, pending duties, nested outcomes, record metadata or native owning ABI.",
+        "core_compatibility": "Existing typed calls, formal masks, variant storage and explicit finalizers; unchanged Core instructions/ABI/grants and trusted-native boundary.",
+        "evidence_limits": "Informed reuse of writer policy; component admission is not Reference/native, provider mutation, general resources or complete agent cost evidence."
       }
     },
     {
@@ -1095,7 +1104,16 @@
           "validation": "Source b6e01: 322 admission actors; Source 43280 / Core b985: 1,358 actors, 39 histories, 156 Reference / 468 native observations, 144 exact grant denials and retirements. Source 8d9a: 90 tool actors; separate informed Source da740: 44 actors, two Reference / six native observations, six grant denials and retirements. Exact producing pins remain in compact summaries."
         }
       },
-      "private_resource_header_control": "core/tests/integration/private_resource_headers/EXPECTED.json"
+      "private_resource_header_control": "core/tests/integration/private_resource_headers/EXPECTED.json",
+      "private_owning_modules": {
+        "status": "implemented-source-runtime-pending",
+        "rule": "S-MODULE-012",
+        "guide": "surface/tests/modules/private-owning-variants/CONTRACT.md",
+        "source_tests": "surface/tests/component/test_private_owning_modules.py",
+        "scope": "Private same-module ordinary resource alternatives and consumed-variant bindings behind closed value APIs; at most one owner plus one numeric/Bool scalar per owning arm, scalar-only other arms. No public owning sums, imported carriers, pending duties, nested outcomes, record metadata or native owning ABI.",
+        "core_compatibility": "Existing typed calls, formal masks, variant storage and explicit finalizers; unchanged Core instructions/ABI/grants and trusted-native boundary.",
+        "evidence_limits": "Informed reuse of writer policy; component admission is not Reference/native, provider mutation, general resources or complete agent cost evidence."
+      }
     },
     {
       "id": "VC-013",
@@ -6695,6 +6713,15 @@
       "prefix_qualification": "surface/tests/resources/buffered-writer/prefix/QUALIFIED.json",
       "prefix_scope": "Four additive known-prefix histories; same Sourceprogram.8publicReference16native plus8private-model state observations on reusedfourcontexts. Explicitcount1+adapterstop, suffix-onlyretry/discard; no arbitrary/unknown progress or durability.",
       "prefix_controls": "Three native same-score faults (two reused), one symbolic same-score fault; duplicatedprefixactual[12,12,201] differsfrom[12,201] despiteequalreport. Fullcohortoriginal8/acq4/prefix4 retainedseparately."
+    },
+    "private_owning_modules": {
+      "status": "implemented-source-runtime-pending",
+      "rule": "S-MODULE-012",
+      "guide": "surface/tests/modules/private-owning-variants/CONTRACT.md",
+      "source_tests": "surface/tests/component/test_private_owning_modules.py",
+      "scope": "Private same-module ordinary resource alternatives and consumed-variant bindings behind closed value APIs; at most one owner plus one numeric/Bool scalar per owning arm, scalar-only other arms. No public owning sums, imported carriers, pending duties, nested outcomes, record metadata or native owning ABI.",
+      "core_compatibility": "Existing typed calls, formal masks, variant storage and explicit finalizers; unchanged Core instructions/ABI/grants and trusted-native boundary.",
+      "evidence_limits": "Informed reuse of writer policy; component admission is not Reference/native, provider mutation, general resources or complete agent cost evidence."
     }
   }
 }

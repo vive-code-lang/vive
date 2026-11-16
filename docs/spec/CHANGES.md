@@ -1,5 +1,20 @@
 # Specification changes
 
+## Draft 212 / contract 224 — private owning module alternatives
+
+S-MODULE-012 admits private owning sums and consuming-variant bindings only
+when all resource carriers are private ordinary declarations of the same module.
+Each owning arm has at most one owner and one numeric/Bool scalar; other arms
+remain scalar. Public owning sums, imported carriers, nested outcomes, record
+metadata and pending duties stay excluded. The public API remains closed values.
+Existing source/provider checks, snapshots, selected cleanup and Core custody
+remain mandatory. This is an additive Surface profile; no migration is required.
+
+Both references and VC-003/VC-012 mappings record the extension. Core's existing
+calls, formal masks and variants remain compatible without a new Core operation,
+ABI, host grant or proof claim. Original standalone refusals retain their
+historical evidence; new module controls separately test the bounded adoption.
+
 ## Contract 223 diagnostic presentation — inline budget recovery
 
 Automatic-profile refusals also expose the existing whole-program exclusion

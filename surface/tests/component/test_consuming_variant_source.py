@@ -63,7 +63,7 @@ class ConsumingVariantSource(unittest.TestCase):
             with self.subTest(case=case['id']), self.assertRaises(Diagnostic):
                 self.checked(changed)
 
-    def test_module_adapter_keeps_the_consumed_input_profile_closed(self):
+    def test_private_module_adapter_adopts_the_consumed_input_profile(self):
         library = Provider.for_source(HERE.parent / 'provider.vive', interface())
         # Put the same accepted declarations in an actual imported module. Keep the
         # root independent of its private resource/outcome types.
@@ -75,10 +75,12 @@ class ConsumingVariantSource(unittest.TestCase):
             (root / 'worker.vive').write_text(source)
             entry = root / 'client.vive'
             entry.write_text('module client; import worker; pub run(x:Bool)->Bool {return x;}')
-            with self.assertRaises(Diagnostic) as caught:
-                load(entry, library)
-            self.assertEqual(caught.exception.code, 'S_UNSUPPORTED')
-            self.assertIn('scalar payloads', caught.exception.message)
+            # The earlier scalar-payload refusal is retained at its original
+            # revision. S-MODULE-012 now adopts private module-local carriers;
+            # the public owning-contract neighbors remain separately refused.
+            checked = load(entry, library)
+            self.assertEqual(checked.api('run')['functions']['run']['result'], 'Bool')
+            self.assertIn('worker.flush_outcome', checked.observation['providers'])
 
     def test_immediate_selection_uses_same_consumed_frame(self):
         source = (HERE / 'source.vive').read_text().replace(
