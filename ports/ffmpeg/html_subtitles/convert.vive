@@ -11,411 +11,336 @@ private foreign trusted nounwind proc available c ff_vive_html_available in job:
 private foreign trusted nounwind proc out_byte c ff_vive_html_out_byte in job:word at:word value?:word ok = value err =
 private foreign trusted nounwind proc shorten c ff_vive_html_shorten in job:word at:word ok = err =
 
-private proc trim_spaces in job:word n:word ok = err =
-surface frame {
-  let i:word, c:word;
-loop:
-  guard 0 < n else done;
-  i = n -% 1;
-  invoke out_byte(job, i, c) ?;
-  guard c == 32 else done;
-  invoke shorten(job, i) ?;
-  n = i;
-  drop(c);
-  goto loop;
-done:
-  return ok;
-}
-end
+private fn trim_spaces(job:word, edit n:word)
+  let c:word
+  loop:
+  guard 0 < n else done
+  i = n -% 1
+  invoke out_byte(job, i, c) ?
+  guard c == 32 else done
+  invoke shorten(job, i) ?
+  n = i
+  drop(c)
+  goto loop
+  done:
 
-private proc finish in job:word ok = err =
-surface frame {
-  let n:word, at:word, c:word;
-  invoke available(job, n) ?;
-loop:
-  guard 2 <= n else trim;
-  at = n -% 1;
-  invoke out_byte(job, at, c) ?;
-  guard c == 78 else trim;
-  drop(c);
-  at = n -% 2;
-  invoke out_byte(job, at, c) ?;
-  guard c == 92 else trim;
-  n = at;
-  drop(c);
-  goto loop;
-trim:
-  invoke shorten(job, n) ?;
-  invoke trim_spaces(job, n) ?;
-  return ok;
-}
-end
+private fn finish(job:word)
+  let c:word
+  invoke available(job, n) ?
+  loop:
+  guard 2 <= n else trim
+  at = n -% 1
+  invoke out_byte(job, at, c) ?
+  guard c == 78 else trim
+  drop(c)
+  at = n -% 2
+  invoke out_byte(job, at, c) ?
+  guard c == 92 else trim
+  n = at
+  drop(c)
+  goto loop
+  trim:
+  invoke shorten(job, n) ?
+  trim_spaces(job, edit n)?
 
 # Stack entries hold the active face (128 bytes), size and RGB state. Only
 # a font push copies an entry. Formatting and logging borrow the live AVBPrint.
-private proc open_font in job:word stack:mutbytes depth:word params:bytes n:word max:word ok = err =
-surface frame {
-  let old:word, dst:word, i:word, at:word, off:word, j:word, c:word, next:word, kind:word, start:word, count:word, number:word, rgb:word;
-  old = depth *% 136;
-  dst = old +% 136;
-  invoke byte_move(stack, old, dst, 136) ?;
-  i = 0;
-loop:
-  guard i < n else done;
-  j = n -% i;
-  invoke html_attr(params[i,j], max, next, kind, start, count, number) ?;
-  off = i +% start;
-  if kind == 1 {
-    at = dst +% 128;
-    stack.u32le[at] = number;
-    invoke output(job, 2, number, 0) ?;
-    goto advance;
-  }
-  if kind == 2 {
-    at = n -% off;
-    at = at +% 1;
-    invoke color(job, params[off,at], count, rgb) -> set_color, advance;
-  set_color:
-    at = dst +% 132;
-    c = rgb | 0xff000000;
-    stack.u32le[at] = c;
-    invoke output(job, 4, rgb, 0) ?;
-    drop(rgb);
-    goto advance;
-  }
-  guard kind == 3 else advance;
-  j = 0;
-face:
-  guard j < count else end_face;
-  at = off +% j;
-  c = params[at];
-  at = dst +% j;
-  stack[at] = c;
-  j = j +% 1;
-  goto face;
-end_face:
-  at = dst +% count;
-  stack[at] = 0;
-  invoke output(job, 6, 0, dst) ?;
-advance:
-  i = i +% next;
-  drop(next);
-  drop(kind);
-  drop(start);
-  drop(count);
-  drop(number);
-  goto loop;
-done:
-  return ok;
-}
-end
+private fn open_font(job:word, edit stack:mutbytes, depth:word, params:bytes, n max:word)
+  let next kind start count number rgb:word
+  old = depth *% 136
+  dst = old +% 136
+  invoke byte_move(stack, old, dst, 136) ?
+  i = 0
+  loop:
+  guard i < n else done
+  j = n -% i
+  invoke html_attr(params[i,j], max, next, kind, start, count, number) ?
+  off = i +% start
+  if kind == 1
+    at = dst +% 128
+    stack.u32le[at] = number
+    invoke output(job, 2, number, 0) ?
+    goto advance
+  if kind == 2
+    at = n -% off +% 1
+    invoke color(job, params[off,at], count, rgb) -> set_color, advance
+    set_color:
+    at = dst +% 132
+    c = rgb | 0xff000000
+    stack.u32le[at] = c
+    invoke output(job, 4, rgb, 0) ?
+    drop(rgb)
+    goto advance
+  guard kind == 3 else advance
+  j = 0
+  face:
+  guard j < count else end_face
+  at = off +% j
+  c = params[at]
+  at = dst +% j
+  stack[at] = c
+  j +%= 1
+  goto face
+  end_face:
+  at = dst +% count
+  stack[at] = 0
+  invoke output(job, 6, 0, dst) ?
+  advance:
+  i +%= next
+  drop next, kind, start, count, number
+  goto loop
+  done:
 
-private proc close_font in job:word stack:bytes depth:word ok = err =
-surface frame {
-  let cur:word, last:word, at:word, n:word, m:word, size:word, prior:word, rgb:word, prior_rgb:word, flags:word, t:word;
-  cur = depth *% 136;
-  last = cur -% 136;
-  invoke byte_find(stack[cur,128], 0, 0, n) ?;
-  invoke byte_find(stack[last,128], 0, 0, m) ?;
-  at = cur +% 128;
-  size = stack.u32le[at];
-  at = last +% 128;
-  prior = stack.u32le[at];
-  at = cur +% 132;
-  rgb = stack.u32le[at];
-  at = last +% 132;
-  prior_rgb = stack.u32le[at];
-  invoke html_restore(stack[cur,n], stack[last,m], size, prior, rgb, prior_rgb, flags) ?;
-  t = flags & 1;
-  if t != 0 {
-    invoke output(job, 3, 0, 0) ?;
-  }
-  t = flags & 2;
-  if t != 0 {
-    invoke output(job, 8, prior, 0) ?;
-  }
-  t = flags & 4;
-  if t != 0 {
-    invoke output(job, 5, 0, 0) ?;
-  }
-  t = flags & 8;
-  if t != 0 {
-    t = prior_rgb & 0xffffff;
-    invoke output(job, 4, t, 0) ?;
-  }
-  t = flags & 16;
-  if t != 0 {
-    invoke output(job, 7, 0, 0) ?;
-  }
-  t = flags & 32;
-  guard t == 0 else restore_face;
-  return ok;
-restore_face:
-  invoke output(job, 6, 0, last) ?;
-  return ok;
-}
-end
+private fn close_font(job:word, stack:bytes, depth:word)
+  let n m flags:word
+  cur = depth *% 136
+  last = cur -% 136
+  invoke byte_find(stack[cur,128], 0, 0, n) ?
+  invoke byte_find(stack[last,128], 0, 0, m) ?
+  at = cur +% 128
+  size = stack.u32le[at]
+  at = last +% 128
+  prior = stack.u32le[at]
+  at = cur +% 132
+  rgb = stack.u32le[at]
+  at = last +% 132
+  prior_rgb = stack.u32le[at]
+  invoke html_restore(stack[cur,n], stack[last,m], size, prior, rgb, prior_rgb, flags) ?
+  t = flags & 1
+  if t != 0
+    invoke output(job, 3, 0, 0) ?
+  t = flags & 2
+  if t != 0
+    invoke output(job, 8, prior, 0) ?
+  t = flags & 4
+  if t != 0
+    invoke output(job, 5, 0, 0) ?
+  t = flags & 8
+  if t != 0
+    t = prior_rgb & 0xffffff
+    invoke output(job, 4, t, 0) ?
+  t = flags & 16
+  if t != 0
+    invoke output(job, 7, 0, 0) ?
+  t = flags & 32
+  guard t == 0 else restore_face
+  return
+  restore_face:
+  invoke output(job, 6, 0, last) ?
 
 # FFmpeg snapshots at most 127 tag bytes before invoking external callbacks.
 # The name is split at its first space so the public warning retains its %s.
-private proc tag in job:word pos:word buf:mutbytes stack:mutbytes depth:word max:word ok = err =
-surface frame {
-  let at:word, base:word, i:word, len:word, end:word, first:word, name:word, param:word, width:word, c:word, b:word, likely:word, closing:word, lower:word, word4:word, tmp:word;
-  likely = 1;
-less:
-  at = pos +% 1;
-  invoke peek(job, at, c) ?;
-  guard c == 60 else slash;
-  invoke character(job, 60) ?;
-  pos = at;
-  likely = 0;
-  drop(c);
-  goto less;
-slash:
-  closing = c == 47;
-  if closing != 0 {
-    likely = 1;
-  }
-  base = at +% closing;
-  i = 0;
-  drop(c);
-scan:
-  guard i < 128 else raw;
-  at = base +% i;
-  invoke peek(job, at, c) ?;
-  guard c == 0 -> raw, nested;
-nested:
-  guard c == 60 -> raw, terminator;
-terminator:
-  if c != 62 {
-    buf[i] = c;
-    i = i +% 1;
-    drop(c);
-    goto scan;
-  }
-  buf[i] = 0;
-  end = at;
-  len = i;
-  first = 0;
-blanks:
-  guard first < len else classify_empty;
-  b = buf[first];
-  guard b == 32 else name_begin;
-  likely = 0;
-  first = first +% 1;
-  goto blanks;
-classify_empty:
-  name = first;
-  param = first;
-  goto classify;
-name_begin:
-  name = first;
-name_loop:
-  guard name < len else no_param;
-  b = buf[name];
-  if b != 32 {
-    tmp = b -% 48;
-    guard tmp < 10 -> next_char, letters;
-  letters:
-    lower = b | 32;
-    tmp = lower -% 97;
-    guard tmp < 26 -> next_char, underscore;
-  underscore:
-    guard b == 95 -> next_char, opt_slash;
-  opt_slash:
-    guard b == 47 -> next_char, unlikely;
-  unlikely:
-    likely = 0;
-  next_char:
-    name = name +% 1;
-    goto name_loop;
-  }
-  buf[name] = 0;
-  param = name +% 1;
-  goto classify;
-no_param:
-  param = len;
-classify:
-  width = name -% first;
-  if width == 4 {
-    word4 = buf.u32be[first];
-    word4 = word4 | 0x20202020;
-    guard word4 == 0x666f6e74 else unknown;
-    if closing == 0 {
-      guard depth < 15 else eaten;
-      tmp = len -% param;
-      width = tmp +% 1;
-      invoke open_font(job, stack, depth, buf[param,width], tmp, max) ?;
-      depth = depth +% 1;
-      goto eaten;
-    }
-    guard 0 < depth else eaten;
-    invoke close_font(job, stack, depth) ?;
-    depth = depth -% 1;
-    goto eaten;
-  }
-  guard width == 1 else br;
-  lower = buf[first];
-  lower = lower | 32;
-  guard lower == 98 -> style, italic;
-italic:
-  guard lower == 105 -> style, strike;
-strike:
-  guard lower == 115 -> style, under;
-under:
-  guard lower == 117 else unknown;
-style:
-  shl(tmp, closing, 8);
-  tmp = lower | tmp;
-  invoke output(job, 9, tmp, 0) ?;
-  goto eaten;
-br:
-  if width != 2 {
-    guard width == 3 else unknown;
-    tmp = first +% 2;
-    tmp = buf[tmp];
-    guard tmp == 47 else unknown;
-  }
-  tmp = buf.u16be[first];
-  tmp = tmp | 0x2020;
-  guard tmp == 0x6272 else unknown;
-  invoke output(job, 1, 0, 0) ?;
-  goto eaten;
-unknown:
-  guard likely == 0 -> raw, warning;
-warning:
-  guard closing == 0 else eaten;
-  tmp = width +% 1;
-  invoke output(job, 10, 0, first) ?;
-eaten:
-  pos = end;
-  return ok;
-raw:
-  invoke character(job, 60) ?;
-  return ok;
-}
-end
-
-private proc brace in job:word pos:word align:word missing:word ok = err =
-surface frame {
-  let at:word, second:word, third:word, c:word, colon_byte:word, look:word, t:word;
-  at = pos +% 1;
-  invoke peek(job, at, second) ?;
-  guard second == 92 -> an, candidate;
-an:
-  at = pos +% 2;
-  invoke peek(job, at, third) ?;
-  guard third == 97 else candidate;
-  at = pos +% 3;
-  invoke peek(job, at, c) ?;
-  guard c == 110 else candidate;
-  drop(c);
-  at = pos +% 4;
-  invoke peek(job, at, c) ?;
-  t = c -% 48;
-  guard t < 10 else candidate;
-  drop(c);
-  at = pos +% 5;
-  invoke peek(job, at, c) ?;
-  guard c == 125 else candidate;
-  align = align +% 1;
-candidate:
-  guard missing == 0 else raw;
-  if second == 92 {
-    guard align == 1 -> raw, find;
-  }
-  t = second | 32;
-  guard t == 99 -> colon, font;
-font:
-  guard t == 102 -> colon, italic;
-italic:
-  guard t == 115 -> colon, y;
-y:
-  guard t == 121 -> colon, o;
-o:
-  guard second == 111 -> colon, p;
-p:
-  guard second == 80 else raw;
-colon:
-  at = pos +% 2;
-  invoke peek(job, at, colon_byte) ?;
-  guard colon_byte == 58 else raw;
-find:
-  at = pos +% 2;
-scan:
-  invoke peek(job, at, look) ?;
-  if look != 125 {
-    if look != 0 {
-      at = at +% 1;
-      drop(look);
-      goto scan;
-    }
-    missing = 1;
+private fn tag(job:word, edit pos:word, edit buf stack:mutbytes, edit depth:word, max:word)
+  let c:word
+  likely = 1
+  less:
+  at = pos +% 1
+  invoke peek(job, at, c) ?
+  guard c == 60 else slash
+  invoke character(job, 60) ?
+  pos = at
+  likely = 0
+  drop(c)
+  goto less
+  slash:
+  closing = c == 47
+  if closing != 0
+    likely = 1
+  base = at +% closing
+  i = 0
+  drop(c)
+  scan:
+  guard i < 128 else raw
+  at = base +% i
+  invoke peek(job, at, c) ?
+  guard c != 0 else raw
+  guard c != 60 else raw
+  if c != 62
+    buf[i] = c
+    i +%= 1
+    drop(c)
+    goto scan
+  buf[i] = 0
+  end = at
+  len = i
+  first = 0
+  blanks:
+  guard first < len else classify_empty
+  b = buf[first]
+  guard b == 32 else name_begin
+  likely = 0
+  first +%= 1
+  goto blanks
+  classify_empty:
+  name = first
+  param = first
+  goto classify
+  name_begin:
+  name = first
+  name_loop:
+  guard name < len else no_param
+  b = buf[name]
+  if b != 32
+    tmp = b -% 48
+    guard tmp >= 10 else next_char
+    lower = b | 32
+    tmp = lower -% 97
+    guard tmp >= 26 else next_char
+    guard b != 95 else next_char
+    guard b != 47 else next_char
+    likely = 0
+    next_char:
+    name +%= 1
+    goto name_loop
+  buf[name] = 0
+  param = name +% 1
+  goto classify
+  no_param:
+  param = len
+  classify:
+  width = name -% first
+  if width == 4
+    word4 = buf.u32be[first]
+    word4 |= 0x20202020
+    guard word4 == 0x666f6e74 else unknown
+    if closing == 0
+      guard depth < 15 else eaten
+      tmp = len -% param
+      width = tmp +% 1
+      invoke open_font(job, stack, depth, buf[param,width], tmp, max) ?
+      depth +%= 1
+      goto eaten
+    guard 0 < depth else eaten
+    close_font(job, stack, depth)?
+    depth -%= 1
+    goto eaten
+  guard width == 1 else br
+  lower = buf[first]
+  lower |= 32
+  guard lower != 98 else style
+  guard lower != 105 else style
+  guard lower != 115 else style
+  guard lower == 117 else unknown
+  style:
+  tmp = closing <<% 8
+  tmp = lower | tmp
+  invoke output(job, 9, tmp, 0) ?
+  goto eaten
+  br:
+  if width != 2
+    guard width == 3 else unknown
+    tmp = first +% 2
+    tmp = buf[tmp]
+    guard tmp == 47 else unknown
+  tmp = buf.u16be[first]
+  tmp |= 0x2020
+  guard tmp == 0x6272 else unknown
+  invoke output(job, 1, 0, 0) ?
+  goto eaten
+  unknown:
+  guard likely != 0 else raw
+  guard closing == 0 else eaten
+  tmp = width +% 1
+  invoke output(job, 10, 0, first) ?
+  eaten:
+  pos = end
+  return
   raw:
-    invoke character(job, 123) ?;
-    return ok;
-  }
-  pos = at;
-  return ok;
-}
-end
+  invoke character(job, 60) ?
 
-proc html_convert in job:word tagbuf:mutbytes fonts:mutbytes max:word ok = err =
-surface frame {
-  let pos:word, line:word, align:word, missing:word, depth:word, i:word, c:word, used:word;
-  invoke byte_fill(fonts, 0, 136, 0) ?;
-  pos = 0;
-  line = 1;
-  align = 0;
-  missing = 0;
-  depth = 0;
-loop:
-  invoke peek(job, pos, c) ?;
-  guard c == 0 -> done, cr;
-cr:
-  guard c == 13 -> step, lf;
-lf:
-  if c == 10 {
-    guard line == 1 -> done, trim;
-  trim:
-    invoke available(job, used) -> spaces, write_break;
-  spaces:
-    invoke trim_spaces(job, used) ?;
-    drop(used);
-  write_break:
-    invoke output(job, 1, 0, 0) ?;
-    line = 1;
-    goto step;
-  }
-  if c == 32 {
-    guard line == 1 -> step, literal;
-  }
-  if c == 123 {
-    invoke brace(job, pos, align, missing) ?;
-    goto observed;
-  }
-  guard c == 60 -> handle, literal;
-handle:
-  invoke tag(job, pos, tagbuf, fonts, depth, max) ?;
-  goto observed;
-literal:
-  invoke character(job, c) ?;
-observed:
-  drop(c);
-  invoke peek(job, pos, c) ?;
-  guard c == 32 -> step, after_cr;
-after_cr:
-  guard c == 13 -> step, after_lf;
-after_lf:
-  guard c == 10 -> step, written;
-written:
-  line = 0;
-step:
-  pos = pos +% 1;
-  drop(c);
-  goto loop;
-done:
-  invoke finish(job) ?;
-  return ok;
-}
-end
+private fn brace(job:word, edit pos align missing:word)
+  let second third c colon_byte look:word
+  at = pos +% 1
+  invoke peek(job, at, second) ?
+  guard second == 92 else candidate
+  at = pos +% 2
+  invoke peek(job, at, third) ?
+  guard third == 97 else candidate
+  at = pos +% 3
+  invoke peek(job, at, c) ?
+  guard c == 110 else candidate
+  drop(c)
+  at = pos +% 4
+  invoke peek(job, at, c) ?
+  t = c -% 48
+  guard t < 10 else candidate
+  drop(c)
+  at = pos +% 5
+  invoke peek(job, at, c) ?
+  guard c == 125 else candidate
+  align +%= 1
+  candidate:
+  guard missing == 0 else raw
+  if second == 92
+    guard align == 1 -> raw, find
+  t = second | 32
+  guard t != 99 else colon
+  guard t != 102 else colon
+  guard t != 115 else colon
+  guard t != 121 else colon
+  guard second != 111 else colon
+  guard second == 80 else raw
+  colon:
+  at = pos +% 2
+  invoke peek(job, at, colon_byte) ?
+  guard colon_byte == 58 else raw
+  find:
+  at = pos +% 2
+  scan:
+  invoke peek(job, at, look) ?
+  if look != 125
+    if look != 0
+      at +%= 1
+      drop(look)
+      goto scan
+    missing = 1
+    raw:
+    invoke character(job, 123) ?
+    return
+  pos = at
+
+fn html_convert(job:word, edit tagbuf fonts:mutbytes, max:word)
+  let i c used:word
+  invoke byte_fill(fonts, 0, 136, 0) ?
+  pos = 0
+  line = 1
+  align = 0
+  missing = 0
+  depth = 0
+  loop:
+  invoke peek(job, pos, c) ?
+  guard c != 0 else done
+  guard c != 13 else step
+  if c == 10
+    guard line != 1 else done
+    invoke available(job, used) -> spaces, write_break
+    spaces:
+    trim_spaces(job, edit used)?
+    drop(used)
+    write_break:
+    invoke output(job, 1, 0, 0) ?
+    line = 1
+    goto step
+  if c == 32
+    guard line == 1 -> step, literal
+  if c == 123
+    brace(job, edit pos, edit align, edit missing)?
+    goto observed
+  guard c == 60 else literal
+  tag(job, edit pos, edit tagbuf, edit fonts, edit depth, max)?
+  goto observed
+  literal:
+  invoke character(job, c) ?
+  observed:
+  drop(c)
+  invoke peek(job, pos, c) ?
+  guard c != 32 else step
+  guard c != 13 else step
+  guard c != 10 else step
+  line = 0
+  step:
+  pos +%= 1
+  drop(c)
+  goto loop
+  done:
+  finish(job)?

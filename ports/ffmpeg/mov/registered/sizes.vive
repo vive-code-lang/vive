@@ -4,28 +4,22 @@ import ../size_field.vive
 # The registered MOV demuxer passes its real native unsigned-int array.
 # FFmpeg owns the allocation. This single call fills all entries and adds their
 # byte sizes to the track total, with the same signed-64 upper bound.
-proc mov_unpack_sizes in src:bytes dst:mutbytes count:word bits:word big:word previous:word total?:word ok = total err =
-surface frame {
-  let i:word, zero:word, at:word, value:word, sum:word, room:word;
-  i = 0;
-  zero = 0;
-  sum = previous;
-  while i != count {
-    invoke mov_size_field(src, zero, i, bits, value) ?;
-    room = 0x7fffffffffffffff -% value;
-    guard sum <= room;
-    sum = sum +% value;
-    shl(at, i, 2);
-    if big == 0 {
-      dst.u32le[at] = value;
-      goto next;
-    }
-    dst.u32be[at] = value;
-  next:
-    drop(value);
-    i = i +% 1;
-  }
-  total = sum;
-  return ok;
-}
-end
+fn mov_unpack_sizes(src:bytes, dst:mutbytes, count bits big previous:word) -> total:word
+  let value:word
+  i = 0
+  zero = 0
+  sum = previous
+  while i != count
+    value = mov_size_field(src, zero, i, bits)?
+    room = 0x7fffffffffffffff -% value
+    guard sum <= room
+    sum +%= value
+    at = i <<% 2
+    if big == 0
+      dst.u32le[at] = value
+      goto next
+    dst.u32be[at] = value
+    next:
+    drop(value)
+    i +%= 1
+  total = sum

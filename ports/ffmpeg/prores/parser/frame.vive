@@ -4,72 +4,51 @@ import ../../../../core/std/word_align.vive
 
 # Zero preserves the existing format. Subtract one from a nonzero index
 # to obtain its alpha, 4:4:4 and 12-bit flags.
-private proc prores_pixel in tag:word flags:word alpha:word pixel?:word ok = pixel err =
-surface frame {
-  let chroma:word, depth:word;
-  chroma = flags >> 6;
-  guard 2 <= chroma -> check_alpha, unchanged;
-check_alpha:
-  alpha = alpha & 15;
-  guard alpha <= 2 -> apco, unchanged;
-apco:
-  guard tag == 0x6f637061 -> ten, apcs;
-apcs:
-  guard tag == 0x73637061 -> ten, apcn;
-apcn:
-  guard tag == 0x6e637061 -> ten, apch;
-apch:
-  guard tag == 0x68637061 -> ten, ap4h;
-ap4h:
-  guard tag == 0x68347061 -> twelve, ap4x;
-ap4x:
-  guard tag == 0x78347061 -> twelve, unchanged;
-ten:
-  depth = 0;
-  goto format;
-twelve:
-  depth = 4;
-format:
-  chroma = chroma -% 2;
-  shl(chroma, chroma, 1);
-  depth = depth +% chroma;
-  if alpha == 0 {
-    pixel = depth +% 1;
-    return ok;
-  }
-  pixel = depth +% 2;
-  return ok;
-unchanged:
-  pixel = 0;
-  return ok;
-}
-end
+private fn prores_pixel(tag flags:word, edit alpha:word) -> pixel:word
+  chroma = flags >> 6
+  guard 2 <= chroma else unchanged
+  alpha &= 15
+  guard alpha <= 2 else unchanged
+  guard tag != 0x6f637061 else ten
+  guard tag != 0x73637061 else ten
+  guard tag != 0x6e637061 else ten
+  guard tag != 0x68637061 else ten
+  guard tag != 0x68347061 else twelve
+  guard tag == 0x78347061 -> twelve, unchanged
+  ten:
+  depth = 0
+  goto format
+  twelve:
+  depth = 4
+  format:
+  chroma -%= 2
+  chroma <<%= 1
+  depth +%= chroma
+  if alpha == 0
+    return depth +% 1
+  return depth +% 2
+  unchanged:
+  pixel = 0
 
 # A recognized header always supplies geometry. An unrecognized pixel
 # format or interlace code preserves only that part of the previous frame.
-proc prores_frame_fields in packet:bytes tag:word width?:word height?:word coded_width?:word coded_height?:word interlace?:word pixel?:word ok = width height coded_width coded_height interlace pixel err =
-surface frame {
-  let n:word, field:word, dimensions:word, flags:word, alpha:word;
-  stage(results);
-  n = packet.len;
-  guard 28 <= n;
-  guard n <= 0x7fffffff;
-  field = packet.u32be[0];
-  guard field == n;
-  field = packet.u32be[4];
-  guard field == 0x69637066;
-  field = packet.u16be[8];
-  guard 20 <= field;
-  dimensions = packet.u32be[16];
-  flags = packet[20];
-  alpha = packet[25];
-  invoke prores_pixel(tag, flags, alpha, pixel) ?;
-  width = dimensions >> 16;
-  height = dimensions & 0xffff;
-  invoke word_round_mask(width, 15, coded_width) ?;
-  invoke word_round_mask(height, 15, coded_height) ?;
-  interlace = flags >> 2;
-  interlace = interlace & 3;
-  return ok;
-}
-end
+fn prores_frame_fields(packet:bytes, tag:word) -> width height coded_width coded_height interlace pixel:word
+  stage(results)
+  n = packet.len
+  guard 28 <= n
+  guard n <= 0x7fffffff
+  field = packet.u32be[0]
+  guard field == n
+  field = packet.u32be[4]
+  guard field == 0x69637066
+  field = packet.u16be[8]
+  guard 20 <= field
+  dimensions = packet.u32be[16]
+  flags = packet[20]
+  alpha = packet[25]
+  pixel = prores_pixel(tag, flags, edit alpha)?
+  width = dimensions >> 16
+  height = dimensions & 0xffff
+  coded_width = word_round_mask(width, 15)?
+  coded_height = word_round_mask(height, 15)?
+  interlace = flags >> 2 & 3

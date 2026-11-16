@@ -2,147 +2,119 @@
 import ../avutil/decimal.vive
 import ../../../core/std/signed_divmod.vive
 
-private proc scc_field in out:mutbytes pos:word val:word next:word ok = err =
-surface frame {
-  let sign:word, mag:word, p:word, end:word;
-  sign = val >> 63;
-  p = pos;
-  mag = val;
-  if sign != 0 {
-    mag = 0 -% val;
-    goto emit;
-  }
-  guard val < 10 else emit;
-  out.u8[p] = 48;
-  p = p +% 1;
-emit:
-  invoke ff_decimal(out, p, mag, sign, end) ?;
-  next = end;
-  return ok;
-}
-end
+private fn scc_field(edit out:mutbytes, pos val:word, edit next:word)
+  let sign:word, mag:word, p:word, end:word
+  sign = val >> 63
+  p = pos
+  mag = val
+  if sign != 0
+    mag = 0 -% val
+    goto emit
+  guard val < 10 else emit
+  out.u8[p] = 48
+  p = p +% 1
+  emit:
+  invoke ff_decimal(out, p, mag, sign, end) ?
+  next = end
 
 # C narrows minutes and seconds to an int before taking their signed remainder.
-proc scc_stamp in out:mutbytes pts:word oldh:word oldm:word olds:word oldf:word inside:word length?:word h?:word m?:word s?:word f?:word close?:word ok = length h m s f close err =
-surface frame {
-  let hd:word, md:word, sd:word, msec:word, q1:word, mm:word, q2:word, ss:word, fd:word, r1:word, r2:word, r3:word;
-  let hours:word, minutes:word, seconds:word, changed:word, cursor:word, p:word;
-  invoke signed_divmod(pts, 3600000, hd, r1) ?;
-  invoke signed_divmod(pts, 60000, md, r2) ?;
-  invoke signed_divmod(pts, 1000, sd, msec) ?;
-  sext(hours, hd, 32);
-  sext(minutes, md, 32);
-  sext(seconds, sd, 32);
-  invoke signed_divmod(minutes, 60, q1, mm) ?;
-  invoke signed_divmod(seconds, 60, q2, ss) ?;
-  invoke signed_divmod(msec, 33, fd, r3) ?;
-  changed = 1;
-  guard hours == oldh else publish;
-  guard mm == oldm else publish;
-  guard ss == olds else publish;
-  guard fd == oldf else publish;
-  changed = 0;
-publish:
-  guard inside == 0 else continuation;
-  out.u8[0] = 10;
-  cursor = 1;
-  p = 0;
-  invoke scc_field(out, cursor, hours, p) ?;
-  out.u8[p] = 58;
-  cursor = p +% 1;
-  invoke scc_field(out, cursor, mm, p) ?;
-  out.u8[p] = 58;
-  cursor = p +% 1;
-  invoke scc_field(out, cursor, ss, p) ?;
-  out.u8[p] = 58;
-  cursor = p +% 1;
-  invoke scc_field(out, cursor, fd, p) ?;
-  out.u8[p] = 9;
-  cursor = p +% 1;
-  goto finished;
-continuation:
-  cursor = 0;
-finished:
-  length = cursor;
-  h = hours;
-  m = mm;
-  s = ss;
-  f = fd;
-  close = changed;
-  return ok;
-}
-end
+fn scc_stamp(edit out:mutbytes, pts oldh oldm olds oldf inside:word) -> length h m s f close:word
+  let hd md sd msec q1 mm q2 ss fd r1 r2 r3:word
+  invoke signed_divmod(pts, 3600000, hd, r1) ?
+  invoke signed_divmod(pts, 60000, md, r2) ?
+  invoke signed_divmod(pts, 1000, sd, msec) ?
+  sext(hours, hd, 32)
+  sext(minutes, md, 32)
+  sext(seconds, sd, 32)
+  invoke signed_divmod(minutes, 60, q1, mm) ?
+  invoke signed_divmod(seconds, 60, q2, ss) ?
+  invoke signed_divmod(msec, 33, fd, r3) ?
+  changed = 1
+  guard hours == oldh else publish
+  guard mm == oldm else publish
+  guard ss == olds else publish
+  guard fd == oldf else publish
+  changed = 0
+  publish:
+  guard inside == 0 else continuation
+  out.u8[0] = 10
+  cursor = 1
+  p = 0
+  invoke scc_field(out, cursor, hours, p) ?
+  out.u8[p] = 58
+  cursor = p +% 1
+  invoke scc_field(out, cursor, mm, p) ?
+  out.u8[p] = 58
+  cursor = p +% 1
+  invoke scc_field(out, cursor, ss, p) ?
+  out.u8[p] = 58
+  cursor = p +% 1
+  invoke scc_field(out, cursor, fd, p) ?
+  out.u8[p] = 9
+  cursor = p +% 1
+  goto finished
+  continuation:
+  cursor = 0
+  finished:
+  length = cursor
+  h = hours
+  m = mm
+  s = ss
+  f = fd
+  close = changed
 
-private proc scc_hex in c:word digit:word ok = err =
-surface frame {
-  if c < 10 {
-    digit = c +% 48;
-    return ok;
-  }
-  digit = c +% 87;
-  return ok;
-}
-end
+private fn scc_hex(c:word, edit digit:word)
+  if c < 10
+    digit = c +% 48
+    return
+  digit = c +% 87
 
 # Scan complete 3-byte EIA-608 entries; paired padding and other types are ignored.
-proc scc_word in data:bytes start:word pts:word count:word out:mutbytes next?:word found?:word space?:word nextcount?:word ok = next found space nextcount err =
-surface frame {
-  let p:word, n:word, left:word, flags:word, i:word, a:word, b:word, hi:word, lo:word, ch:word;
-  if pts != 0x8000000000000000 {
-    n = data.len;
-    p = start;
-    ch = 0;
-  loop:
-    guard p <= n else done;
-    left = n -% p;
-    guard 3 <= left else done;
-    flags = data[p];
-    i = p +% 1;
-    a = data[i];
-    i = i +% 1;
-    b = data[i];
-    p = p +% 3;
-    guard flags == 252 else loop;
-    guard a == 128 -> padding, emit;
-  padding:
-    guard b == 128 -> loop, emit;
-  emit:
-    hi = a >> 4;
-    lo = a & 15;
-    invoke scc_hex(hi, ch) ?;
-    out.u8[0] = ch;
-    invoke scc_hex(lo, ch) ?;
-    out.u8[1] = ch;
-    hi = b >> 4;
-    lo = b & 15;
-    invoke scc_hex(hi, ch) ?;
-    out.u8[2] = ch;
-    invoke scc_hex(lo, ch) ?;
-    out.u8[3] = ch;
-    next = p;
-    found = 1;
-    i = count & 0xffffffff;
-    i = i -% 1;
-    if i < 0x7fffffff {
-      space = 1;
-      goto advance;
-    }
-    space = 0;
-  advance:
-    i = count +% 1;
-    sext(nextcount, i, 32);
-    return ok;
-  }
-  next = start;
-  found = 2;
-  space = 0;
-  nextcount = count;
-  return ok;
-done:
-  next = n;
-  found = 0;
-  space = 0;
-  nextcount = count;
-  return ok;
-}
-end
+fn scc_word(data:bytes, start pts count:word, out:mutbytes) -> next found space nextcount:word
+  if pts != 0x8000000000000000
+    n = data.len
+    p = start
+    ch = 0
+    loop:
+    guard p <= n else done
+    left = n -% p
+    guard 3 <= left else done
+    flags = data[p]
+    i = p +% 1
+    a = data[i]
+    i +%= 1
+    b = data[i]
+    p +%= 3
+    guard flags == 252 else loop
+    guard a == 128 else emit
+    guard b != 128 else loop
+    emit:
+    hi = a >> 4
+    lo = a & 15
+    scc_hex(hi, edit ch)?
+    out.u8[0] = ch
+    scc_hex(lo, edit ch)?
+    out.u8[1] = ch
+    hi = b >> 4
+    lo = b & 15
+    scc_hex(hi, edit ch)?
+    out.u8[2] = ch
+    scc_hex(lo, edit ch)?
+    out.u8[3] = ch
+    next = p
+    found = 1
+    i = (count & 0xffffffff) -% 1
+    if i < 0x7fffffff
+      space = 1
+      goto advance
+    space = 0
+    advance:
+    i = count +% 1
+    sext(nextcount, i, 32)
+    return
+  return start, 2, 0, count
+  done:
+  next = n
+  found = 0
+  space = 0
+  nextcount = count

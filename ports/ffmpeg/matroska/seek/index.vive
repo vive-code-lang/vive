@@ -8,59 +8,41 @@ private foreign trusted nounwind proc cue_entry c mkv_seek_entry in host:word i:
 # AVIndexEntry timestamps are signed. Bias both sides before the unsigned
 # comparison. A Matroska cue is a keyframe; use libavformat's general search
 # when a native index also contains discarded entries or a non-key selection.
-proc mkv_seek_index in host:word count:word target:word back:word any:word entry?:word native?:word ok = entry native err =
-surface frame {
-  let lo:word, hi:word, gap:word, m:word, time:word, key:word, discard:word, stamp:word, wanted:word, selected:word;
-  lo = 0;
-  hi = count;
-  wanted = target ^ 0x8000000000000000;
-next:
-  if lo < hi {
-    gap = hi -% lo;
-    gap = gap -% 1;
-    gap = gap >> 1;
-    m = lo +% gap;
-    invoke cue_entry(host, m, time, key, discard) ?;
-    guard discard == 0 -> ordered, fallback;
-  ordered:
-    stamp = time ^ 0x8000000000000000;
-    drop(time);
-    drop(key);
-    drop(discard);
-    if stamp != wanted {
-      if stamp < wanted {
-        lo = m +% 1;
-        goto next;
-      }
-      hi = m;
-      goto next;
-    }
-    selected = m;
-    goto candidate;
-  }
-  if back == 0 {
-    guard hi == count -> missing, upper_bound;
-  upper_bound:
-    selected = hi;
-    goto candidate;
-  }
-  guard lo == 0 -> missing, lower_bound;
-lower_bound:
-  selected = lo -% 1;
-candidate:
-  guard any == 0 -> candidate_key, found;
-candidate_key:
-  invoke cue_entry(host, selected, time, key, discard) ?;
-  guard key == 0 -> fallback, found;
-missing:
-  selected = 0xffffffffffffffff;
-found:
-  entry = selected;
-  native = 0;
-  return ok;
-fallback:
-  entry = 0;
-  native = 1;
-  return ok;
-}
-end
+fn mkv_seek_index(host count target back any:word) -> entry native:word
+  let time key discard:word
+  lo = 0
+  hi = count
+  wanted = target ^ 0x8000000000000000
+  next:
+  if lo < hi
+    gap = hi -% lo -% 1 >> 1
+    m = lo +% gap
+    invoke cue_entry(host, m, time, key, discard) ?
+    guard discard == 0 else fallback
+    stamp = time ^ 0x8000000000000000
+    drop time, key, discard
+    if stamp != wanted
+      if stamp < wanted
+        lo = m +% 1
+        goto next
+      hi = m
+      goto next
+    selected = m
+    goto candidate
+  if back == 0
+    guard hi != count else missing
+    selected = hi
+    goto candidate
+  guard lo != 0 else missing
+  selected = lo -% 1
+  candidate:
+  guard any == 0 else found
+  invoke cue_entry(host, selected, time, key, discard) ?
+  guard key == 0 -> fallback, found
+  missing:
+  selected = 0xffffffffffffffff
+  found:
+  return selected, 0
+  fallback:
+  entry = 0
+  native = 1

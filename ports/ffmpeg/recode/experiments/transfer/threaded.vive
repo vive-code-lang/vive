@@ -1,70 +1,59 @@
 import fixture.vive
 
-proc producer in mode:word sent?:word ok = sent err =
-surface frame {
-  let tx:TxFixture, first:RecodePicture, second:RecodePicture, id:word, wait:word, n:word;
-  invoke claim_tx(tx) ?;
-  id = 7;
-  wait = 0;
-  invoke fixture_picture(id, first) else fail_tx;
-  invoke send_t(tx, first, wait) else fail_first;
-  id = 18;
-  invoke fixture_picture(id, second) else fail_tx;
-  invoke send_t(tx, second, wait) -> unexpected, full;
-full:
-  wait = 1;
-  invoke send_t(tx, second, wait) -> both, cancelled;
-both:
-  n = 2;
-  goto finish;
-cancelled:
-  invoke fixture_cancel(second) else fail_tx;
-  n = 1;
-finish:
-  invoke close_t(tx) ?;
-  sent = n;
-  return ok;
-fail_first:
-  invoke fixture_cancel(first) -> fail_tx, fail_tx;
-unexpected:
-fail_tx:
-  invoke close_t(tx) -> failed, failed;
-failed:
-  return err;
-}
-end
+fn producer(mode:word) -> sent:word
+  let tx:TxFixture, first second:RecodePicture
+  invoke claim_tx(tx) ?
+  id = 7
+  wait = 0
+  invoke fixture_picture(id, first) else fail_tx
+  invoke send_t(tx, first, wait) else fail_first
+  id = 18
+  invoke fixture_picture(id, second) else fail_tx
+  invoke send_t(tx, second, wait) -> unexpected, full
+  full:
+  wait = 1
+  invoke send_t(tx, second, wait) -> both, cancelled
+  both:
+  n = 2
+  goto finish
+  cancelled:
+  invoke fixture_cancel(second) else fail_tx
+  n = 1
+  finish:
+  invoke close_t(tx) ?
+  return n
+  fail_first:
+  invoke fixture_cancel(first) -> fail_tx, fail_tx
+  unexpected:
+  fail_tx:
+  invoke close_t(tx) either
+  fail
 
-proc consumer in mode:word received?:word ok = received err =
-surface frame {
-  let rx:RxFixture, p:RecodePicture, n:word, sum:word;
-  invoke claim_rx(rx) ?;
-  if mode != 2 {
-    guard mode == 1 -> cancel, first;
-  }
-  invoke cancel_rx(rx, p) -> unexpected, empty;
-empty:
-  received = 0;
-  return ok;
-first:
-  invoke receive_t(rx, p) else bad;
-  invoke fixture_inspect_retire(p, n) else bad;
-  sum = n;
-  drop(n);
-  invoke receive_t(rx, p) else bad;
-  invoke fixture_inspect_retire(p, n) else bad;
-  sum = sum +% n;
-  invoke cancel_rx(rx, p) -> unexpected, ended;
-cancel:
-  invoke cancel_rx(rx, p) else failed;
-  invoke fixture_inspect_retire(p, sum) ?;
-ended:
-  received = sum;
-  return ok;
-bad:
-  invoke cancel_rx(rx, p) -> unexpected, failed;
-unexpected:
-  invoke fixture_cancel(p) -> failed, failed;
-failed:
-  return err;
-}
-end
+fn consumer(mode:word) -> received:word
+  let rx:RxFixture, p:RecodePicture, n:word
+  invoke claim_rx(rx) ?
+  if mode != 2
+    guard mode == 1 -> cancel, first
+  invoke cancel_rx(rx, p) -> unexpected, empty
+  empty:
+  return 0
+  first:
+  invoke receive_t(rx, p) else bad
+  invoke fixture_inspect_retire(p, n) else bad
+  sum = n
+  drop(n)
+  invoke receive_t(rx, p) else bad
+  invoke fixture_inspect_retire(p, n) else bad
+  sum +%= n
+  invoke cancel_rx(rx, p) -> unexpected, ended
+  cancel:
+  invoke cancel_rx(rx, p) else failed
+  invoke fixture_inspect_retire(p, sum) ?
+  ended:
+  return sum
+  bad:
+  invoke cancel_rx(rx, p) -> unexpected, failed
+  unexpected:
+  invoke fixture_cancel(p) -> failed, failed
+  failed:
+  fail

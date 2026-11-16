@@ -4,60 +4,48 @@ import m4v.vive
 
 # A BlockGroup has one Block. Each ReferenceBlock makes it a dependent
 # picture, independently of where the reference sits in the group.
-private proc mkv_group in src:bytes start:word end:word block:word stop:word key:word duration:word padding:word ok = err =
-surface frame {
-  let p:word, tag:word, a:word, b:word, open:word, width:word, havePadding:word;
-  p = start;
-  tag = 0;
-  a = 0;
-  b = 0;
-  open = 0;
-  block = 0;
-  key = 1;
-  havePadding = 0;
-  padding = 0;
-  duration = 0xffffffffffffffff;
-  while p != end {
-    invoke ebml_element(src, p, end, tag, a, b, open) ?;
-    guard open == 0;
-    if tag == 0xa1 {
-      guard block == 0;
-      block = a;
-      stop = b;
-      goto advance;
-    }
-    if tag == 0x9b {
-      guard duration == 0xffffffffffffffff;
-      invoke ebml_uint(src, a, b, duration) ?;
-      guard duration < 0xffffffffffffffff;
-      goto advance;
-    }
-    if tag == 0xfb {
-      width = b -% a;
-      guard 0 < width;
-      guard width <= 8;
-      key = 0;
-      goto advance;
-    }
-    guard tag == 0x75a1 -> unsupported, not_additions;
-  not_additions:
-    guard tag == 0xa4 -> unsupported, not_state;
-  not_state:
-    guard tag == 0x75a2 -> trim, advance;
-  trim:
-    guard havePadding == 0;
-    havePadding = 1;
-    invoke ebml_sint(src, a, b, padding) ?;
-    goto advance;
-  unsupported:
-    return err;
-  advance:
-    p = b;
-  }
-  guard 0 < block;
-  return ok;
-}
-end
+private fn mkv_group(src:bytes, start end:word, edit block stop key duration padding:word)
+  p = start
+  tag = 0
+  a = 0
+  b = 0
+  open = 0
+  block = 0
+  key = 1
+  havePadding = 0
+  padding = 0
+  duration = 0xffffffffffffffff
+  while p != end
+    invoke ebml_element(src, p, end, tag, a, b, open) ?
+    guard open == 0
+    if tag == 0xa1
+      guard block == 0
+      block = a
+      stop = b
+      goto advance
+    if tag == 0x9b
+      guard duration == 0xffffffffffffffff
+      invoke ebml_uint(src, a, b, duration) ?
+      guard duration < 0xffffffffffffffff
+      goto advance
+    if tag == 0xfb
+      width = b -% a
+      guard 0 < width
+      guard width <= 8
+      key = 0
+      goto advance
+    guard tag != 0x75a1 else unsupported
+    guard tag != 0xa4 else unsupported
+    guard tag == 0x75a2 else advance
+    guard havePadding == 0
+    havePadding = 1
+    invoke ebml_sint(src, a, b, padding) ?
+    goto advance
+    unsupported:
+    fail
+    advance:
+    p = b
+  guard 0 < block
 
 # Only a Cluster of unknown size is terminated by a new level-one element.
 proc mkv_level_one in tag:word out:word ok = err =
@@ -70,225 +58,158 @@ end
 
 # All returned offsets index this immutable element body. A missing Cluster
 # timestamp is checked after track selection, as in the full source reader.
-proc mkv_block_detail in src:bytes start:word end:word simple:word clusterTime:word track?:word pts?:word key?:word blockAt?:word payloadAt?:word payloadEnd?:word blockDuration?:word laceMode?:word discardNs?:word ok = track pts key blockAt payloadAt payloadEnd blockDuration laceMode discardNs err =
-surface frame {
-  let block:word, stop:word, tn:word, w:word, ones:word, max:word, at:word, room:word, raw:word, flags:word, ticks:word, size:word, keyval:word, dt:word, pad:word;
-  pad = 0;
-  block = start;
-  stop = end;
-  keyval = 0;
-  dt = 0xffffffffffffffff;
-  tn = 0;
-  w = 0;
-  ones = 0;
-  max = 8;
-  if simple != 1 {
-    guard simple == 0;
-    invoke mkv_group(src, start, end, block, stop, keyval, dt, pad) ?;
-  }
-  invoke ebml_vint(src, block, stop, max, tn, w, ones) ?;
-  guard 0 < tn;
-  at = block +% w;
-  room = stop -% at;
-  guard 3 <= room;
-  raw = src.u16be[at];
-  at = at +% 2;
-  flags = src[at];
-  at = at +% 1;
-  room = flags & 0x70;
-  guard room == 0;
-  if simple == 0 {
-    room = flags & 0x81;
-    guard room == 0;
-    goto time;
-  }
-  keyval = flags >> 7;
-time:
-  guard clusterTime == 0xffffffffffffffff -> no_time, signed;
-signed:
-  if raw < 0x8000 {
-    ticks = clusterTime +% raw;
-    goto packet;
-  }
-  raw = 0x10000 -% raw;
-  guard raw <= clusterTime -> subtract, no_time;
-subtract:
-  ticks = clusterTime -% raw;
-  goto packet;
-no_time:
+fn mkv_block_detail(src:bytes, start end simple clusterTime:word) -> track pts key blockAt payloadAt payloadEnd blockDuration laceMode discardNs:word
+  pad = 0
+  block = start
+  stop = end
+  keyval = 0
+  dt = 0xffffffffffffffff
+  tn = 0
+  w = 0
+  ones = 0
+  max = 8
+  if simple != 1
+    guard simple == 0
+    mkv_group(src, start, end, edit block, edit stop, edit keyval, edit dt, edit pad)?
+  invoke ebml_vint(src, block, stop, max, tn, w, ones) ?
+  guard 0 < tn
+  at = block +% w
+  room = stop -% at
+  guard 3 <= room
+  raw = src.u16be[at]
+  at +%= 2
+  flags = src[at]
+  at +%= 1
+  room = flags & 0x70
+  guard room == 0
+  if simple == 0
+    room = flags & 0x81
+    guard room == 0
+    goto time
+  keyval = flags >> 7
+  time:
+  guard clusterTime != 0xffffffffffffffff else no_time
+  if raw < 0x8000
+    ticks = clusterTime +% raw
+    goto packet
+  raw = 0x10000 -% raw
+  guard raw <= clusterTime else no_time
+  ticks = clusterTime -% raw
+  goto packet
+  no_time:
   # Pinned Matroska demux leaves negative absolute block times unclocked.
-  ticks = 0x8000000000000000;
-packet:
-  track = tn;
-  pts = ticks;
-  key = keyval;
-  blockAt = block;
-  payloadAt = at;
-  payloadEnd = stop;
-  blockDuration = dt;
-  size = flags >> 1;
-  laceMode = size & 3;
-  discardNs = pad;
-  return ok;
-}
-end
+  ticks = 0x8000000000000000
+  packet:
+  track = tn
+  pts = ticks
+  key = keyval
+  blockAt = block
+  payloadAt = at
+  payloadEnd = stop
+  blockDuration = dt
+  laceMode = (flags >> 1) & 3
+  discardNs = pad
 
 # Skip a valid unselected track; malformed track references always refuse.
-proc mkv_pick in src:bytes start:word end:word track:word video:word audio:word allTracks:word stamp:word emit?:word ok = emit err =
-surface frame {
-  let found:word;
-  guard track == video -> selected, not_video;
-not_video:
-  guard track == audio -> selected, other;
-other:
-  found = 0;
-  invoke mkv_known(src, start, end, track, found) ?;
-  guard found == 1;
-  guard allTracks == 1 -> selected, skip;
-selected:
-  guard stamp < 0xffffffffffffffff;
-  emit = 1;
-  return ok;
-skip:
-  emit = 0;
-  return ok;
-}
-end
+fn mkv_pick(src:bytes, start end track video audio allTracks stamp:word) -> emit:word
+  guard track != video else selected
+  guard track != audio else selected
+  found = 0
+  mkv_known(src, start, end, track, edit found)?
+  guard found == 1
+  guard allTracks == 1 else skip
+  selected:
+  guard stamp < 0xffffffffffffffff
+  return 1
+  skip:
+  emit = 0
 
 # State is (cursor, clusterEnd, clusterTime), starting at (mediaStart, 0, 0).
 # EOF succeeds with track zero. Ticks are in Segment.TimestampScale units.
-proc mkv_packet_detail in src:bytes segmentEnd:word cursor:word clusterEnd:word clusterTime:word video:word audio:word tracksStart:word tracksEnd:word allTracks:word next?:word bound?:word base?:word track?:word pts?:word key?:word blockAt?:word payloadAt?:word payloadEnd?:word blockDuration?:word laceMode?:word discardNs?:word ok = next bound base track pts key blockAt payloadAt payloadEnd blockDuration laceMode discardNs err =
-surface frame {
-  let n:word, tag:word, a:word, b:word, open:word, limit:word, top:word, simple:word;
-  let tn:word, stamp:word, keyval:word, blk:word, at:word, stop:word, dt:word, mode:word, selected:word, pad:word;
-  n = src.len;
-  guard segmentEnd <= n;
-  guard cursor <= segmentEnd;
-  guard allTracks <= 1;
-  guard video == audio -> bad, setup;
-setup:
-  tag = 0;
-  a = 0;
-  b = 0;
-  open = 0;
-  top = 0;
-loop:
-  if clusterEnd == 0 {
-    guard cursor == segmentEnd -> eof, root_element;
-  root_element:
-    invoke ebml_element(src, cursor, segmentEnd, tag, a, b, open) ?;
-    if tag != 0x1f43b675 {
-      guard open == 0;
-      guard tag == 0x1549a966 -> bad, not_info;
-    not_info:
-      guard tag == 0x1654ae6b -> bad, skip;
-    skip:
-      cursor = b;
-      goto loop;
-    }
-    cursor = a;
-    clusterTime = 0xffffffffffffffff;
-    if open == 0 {
-      clusterEnd = b;
-      goto loop;
-    }
-    clusterEnd = 0xffffffffffffffff;
-    goto loop;
-  }
-  if clusterEnd == 0xffffffffffffffff {
-    limit = segmentEnd;
-    goto child;
-  }
-  guard clusterEnd <= segmentEnd;
-  limit = clusterEnd;
-child:
-  if cursor != limit {
-    invoke ebml_element(src, cursor, limit, tag, a, b, open) ?;
-    invoke mkv_level_one(tag, top) ?;
-    guard top == 0 -> ordinary, sibling;
-  sibling:
-    guard clusterEnd == 0xffffffffffffffff;
-  }
-  guard clusterTime < 0xffffffffffffffff;
-  clusterEnd = 0;
-  goto loop;
-ordinary:
-  guard open == 0;
-  cursor = b;
-  guard tag == 0xe7 -> stamp, not_stamp;
-stamp:
-  guard clusterTime == 0xffffffffffffffff;
-  invoke ebml_uint(src, a, b, clusterTime) ?;
-  guard clusterTime <= 0x1fffffffffffff;
-  goto loop;
-not_stamp:
-  if tag == 0xa3 {
-    simple = 1;
-    goto parse;
-  }
-  guard tag == 0xa0 -> group, loop;
-group:
-  simple = 0;
-parse:
-  invoke mkv_block_detail(src, a, b, simple, clusterTime, tn, stamp, keyval, blk, at, stop, dt, mode, pad) ?;
-  invoke mkv_pick(src, tracksStart, tracksEnd, tn, video, audio, allTracks, clusterTime, selected) ?;
-  if selected != 1 {
-    drop(selected);
-    drop(tn);
-    drop(stamp);
-    drop(keyval);
-    drop(blk);
-    drop(at);
-    drop(stop);
-    drop(dt);
-    drop(mode);
-    drop(pad);
-    goto loop;
-  }
-  track = tn;
-  pts = stamp;
-  key = keyval;
-  blockAt = blk;
-  payloadAt = at;
-  payloadEnd = stop;
-  blockDuration = dt;
-  laceMode = mode;
-  discardNs = pad;
-  next = cursor;
-  bound = clusterEnd;
-  base = clusterTime;
-  return ok;
-eof:
-  next = segmentEnd;
-  bound = 0;
-  base = 0;
-  track = 0;
-  pts = 0;
-  key = 0;
-  blockAt = 0;
-  payloadAt = 0;
-  payloadEnd = 0;
-  blockDuration = 0xffffffffffffffff;
-  laceMode = 0;
-  discardNs = 0;
-  return ok;
-bad:
-  return err;
-}
-end
+fn mkv_packet_detail(src:bytes, segmentEnd:word, edit cursor clusterEnd clusterTime:word, video audio tracksStart tracksEnd allTracks:word) -> next bound base track pts key blockAt payloadAt payloadEnd blockDuration laceMode discardNs:word
+  let tn stamp keyval blk at stop dt mode selected pad:word
+  n = src.len
+  guard segmentEnd <= n
+  guard cursor <= segmentEnd
+  guard allTracks <= 1
+  guard video != audio
+  tag = 0
+  a = 0
+  b = 0
+  open = 0
+  top = 0
+  loop:
+  if clusterEnd == 0
+    guard cursor != segmentEnd else eof
+    invoke ebml_element(src, cursor, segmentEnd, tag, a, b, open) ?
+    if tag != 0x1f43b675
+      guard open == 0
+      guard tag != 0x1549a966
+      guard tag != 0x1654ae6b
+      cursor = b
+      goto loop
+    cursor = a
+    clusterTime = 0xffffffffffffffff
+    if open == 0
+      clusterEnd = b
+      goto loop
+    clusterEnd = 0xffffffffffffffff
+    goto loop
+  if clusterEnd == 0xffffffffffffffff
+    limit = segmentEnd
+    goto child
+  guard clusterEnd <= segmentEnd
+  limit = clusterEnd
+  child:
+  if cursor != limit
+    invoke ebml_element(src, cursor, limit, tag, a, b, open) ?
+    invoke mkv_level_one(tag, top) ?
+    guard top != 0 else ordinary
+    guard clusterEnd == 0xffffffffffffffff
+  guard clusterTime < 0xffffffffffffffff
+  clusterEnd = 0
+  goto loop
+  ordinary:
+  guard open == 0
+  cursor = b
+  guard tag == 0xe7 else not_stamp
+  stamp:
+  guard clusterTime == 0xffffffffffffffff
+  invoke ebml_uint(src, a, b, clusterTime) ?
+  guard clusterTime <= 0x1fffffffffffff
+  goto loop
+  not_stamp:
+  if tag == 0xa3
+    simple = 1
+    goto parse
+  guard tag == 0xa0 else loop
+  simple = 0
+  parse:
+  tn, stamp, keyval, blk, at, stop, dt, mode, pad = mkv_block_detail(src, a, b, simple, clusterTime)?
+  selected = mkv_pick(src, tracksStart, tracksEnd, tn, video, audio, allTracks, clusterTime)?
+  if selected != 1
+    drop selected, tn, stamp, keyval, blk, at, stop, dt, mode, pad
+    goto loop
+  track = tn
+  pts = stamp
+  key = keyval
+  blockAt = blk
+  payloadAt = at
+  payloadEnd = stop
+  blockDuration = dt
+  laceMode = mode
+  discardNs = pad
+  next = cursor
+  bound = clusterEnd
+  base = clusterTime
+  return
+  eof:
+  return segmentEnd, 0, 0, 0, 0, 0, 0, 0, 0, 0xffffffffffffffff, 0, 0
 
-proc mkv_block in src:bytes start:word end:word simple:word clusterTime:word track?:word pts?:word key?:word blockAt?:word payloadAt?:word payloadEnd?:word blockDuration?:word laceMode?:word ok = track pts key blockAt payloadAt payloadEnd blockDuration laceMode err =
-surface frame {
-  let pad:word;
-  invoke mkv_block_detail(src, start, end, simple, clusterTime, track, pts, key, blockAt, payloadAt, payloadEnd, blockDuration, laceMode, pad) ?;
-  return ok;
-}
-end
+fn mkv_block(src:bytes, start end simple clusterTime:word) -> track pts key blockAt payloadAt payloadEnd blockDuration laceMode:word
+  let pad:word
+  track, pts, key, blockAt, payloadAt, payloadEnd, blockDuration, laceMode, pad = mkv_block_detail(src, start, end, simple, clusterTime)?
 
-proc mkv_packet in src:bytes segmentEnd:word cursor:word clusterEnd:word clusterTime:word video:word audio:word tracksStart:word tracksEnd:word allTracks:word next?:word bound?:word base?:word track?:word pts?:word key?:word blockAt?:word payloadAt?:word payloadEnd?:word blockDuration?:word laceMode?:word ok = next bound base track pts key blockAt payloadAt payloadEnd blockDuration laceMode err =
-surface frame {
-  let pad:word;
-  invoke mkv_packet_detail(src, segmentEnd, cursor, clusterEnd, clusterTime, video, audio, tracksStart, tracksEnd, allTracks, next, bound, base, track, pts, key, blockAt, payloadAt, payloadEnd, blockDuration, laceMode, pad) ?;
-  return ok;
-}
-end
+fn mkv_packet(src:bytes, segmentEnd:word, edit cursor clusterEnd clusterTime:word, video audio tracksStart tracksEnd allTracks:word) -> next bound base track pts key blockAt payloadAt payloadEnd blockDuration laceMode:word
+  let pad:word
+  next, bound, base, track, pts, key, blockAt, payloadAt, payloadEnd, blockDuration, laceMode, pad = mkv_packet_detail(src, segmentEnd, edit cursor, edit clusterEnd, edit clusterTime, video, audio, tracksStart, tracksEnd, allTracks)?

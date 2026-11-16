@@ -10,54 +10,38 @@ private foreign trusted nounwind proc text c ff_vive_scc_text in job:word ok = e
 private foreign trusted nounwind proc count_field c ff_vive_scc_count in job:word value:word ok = err =
 private foreign trusted nounwind proc previous c ff_vive_scc_previous in job:word h:word m:word s:word f:word ok = err =
 
-proc scc_writer_begin in job:word ok = err =
-surface frame {
-  invoke clock(job, 1000) ?;
-  invoke signature(job) ?;
-  invoke previous(job, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff) ?;
-  invoke inside_field(job, 0) ?;
-  return ok;
-}
-end
+fn scc_writer_begin(job:word)
+  invoke clock(job, 1000) ?
+  invoke signature(job) ?
+  invoke previous(job, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff) ?
+  invoke inside_field(job, 0) ?
 
 # FFmpeg's write callback may inspect its muxer while a stamp or word is sent.
-proc scc_writer_packet in job:word src:bytes stamp:mutbytes word:mutbytes pts:word oldh:word oldm:word olds:word oldf:word inside:word oldcount:word ok = err =
-surface frame {
-  let pos:word, count:word, next:word, found:word, space:word, newcount:word, size:word, h:word, m:word, s:word, f:word, close:word;
-  pos = 0;
-  count = oldcount;
-  invoke scc_word(src, pos, pts, count, word, next, found, space, newcount) ?;
-  if found == 2 {
-    invoke missing(job) ?;
-    return ok;
-  }
-  if found != 0 {
-    invoke scc_stamp(stamp, pts, oldh, oldm, olds, oldf, inside, size, h, m, s, f, close) ?;
-    guard size == 0 -> emit, open;
-  open:
-    invoke timestamp(job, size) ?;
-    invoke inside_field(job, 1) ?;
-  emit:
-    if space != 0 {
-      invoke byte(job, 32) ?;
-    }
-    invoke text(job) ?;
-    count = newcount;
-    invoke count_field(job, count) ?;
-    pos = next;
-    drop(next);
-    drop(found);
-    drop(space);
-    drop(newcount);
-    invoke scc_word(src, pos, pts, count, word, next, found, space, newcount) ?;
-    guard found == 0 else emit;
-    if close != 0 {
-      invoke byte(job, 10) ?;
-      invoke count_field(job, 0) ?;
-      invoke inside_field(job, 0) ?;
-    }
-    invoke previous(job, h, m, s, f) ?;
-  }
-  return ok;
-}
-end
+fn scc_writer_packet(job:word, src:bytes, edit stamp word:mutbytes, pts oldh oldm olds oldf inside oldcount:word)
+  let next found space newcount size h m s f close:word
+  pos = 0
+  count = oldcount
+  next, found, space, newcount = scc_word(src, pos, pts, count, word)?
+  if found == 2
+    invoke missing(job) ?
+    return
+  if found != 0
+    size, h, m, s, f, close = scc_stamp(edit stamp, pts, oldh, oldm, olds, oldf, inside)?
+    guard size != 0 else emit
+    invoke timestamp(job, size) ?
+    invoke inside_field(job, 1) ?
+    emit:
+    if space != 0
+      invoke byte(job, 32) ?
+    invoke text(job) ?
+    count = newcount
+    invoke count_field(job, count) ?
+    pos = next
+    drop next, found, space, newcount
+    next, found, space, newcount = scc_word(src, pos, pts, count, word)?
+    guard found == 0 else emit
+    if close != 0
+      invoke byte(job, 10) ?
+      invoke count_field(job, 0) ?
+      invoke inside_field(job, 0) ?
+    invoke previous(job, h, m, s, f) ?

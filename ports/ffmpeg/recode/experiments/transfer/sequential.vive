@@ -3,66 +3,56 @@ import fixture.vive
 
 # Drain the outstanding item explicitly on cancellation. Final close is legal
 # only when the mailbox is empty. A kept second sender still owns its picture.
-proc cancel in box:Mailbox<Picture> ok - err box
-surface frame {
-  let picture:Picture;
-again:
-  invoke try_receive<Picture>(box, picture) else empty;
-  invoke fixture_cancel(picture) -> again, bad;
-bad:
-  return err;
-empty:
-  invoke close_empty<Picture>(box) ?;
-  return ok;
-}
-end
+fn cancel(take box:Mailbox<Picture>) ! box
+  let picture:Picture
+  again:
+  invoke try_receive<Picture>(box, picture) else empty
+  invoke fixture_cancel(picture) -> again, bad
+  bad:
+  fail
+  empty:
+  invoke close_empty<Picture>(box) ?
 
-proc exercise in cancel_flag:word out?:word ok = out err =
-surface frame {
-  let box:Mailbox<Picture>, first:Picture, second:Picture, recv:Picture, x:word, y:word, val:word, got:word;
-  invoke mailbox_new<Picture>(box) else failed;
-  x = 7;
-  invoke fixture_picture(x, first) else clear;
-  y = 18;
-  invoke fixture_picture(y, second) else clear_first;
-  invoke try_send<Picture>(box, first) else clear_both;
-  invoke try_send<Picture>(box, second) -> unexpected, retained;
-retained:
-  invoke close_empty<Picture>(box) -> lost_queue, held;
-held:
-  if cancel_flag != 2 {
-    guard cancel_flag == 1 -> cancelled, take;
-  }
-  invoke fixture_inspect_retire(second, val) else clear;
-  invoke cancel(box) else clear;
-  out = val;
-  return ok;
-cancelled:
-  invoke cancel(box) else cancel_error;
-  invoke fixture_inspect_retire(second, out) ?;
-  return ok;
-take:
-  invoke try_receive<Picture>(box, recv) else cancel_error;
-  invoke fixture_inspect_retire(recv, got) else cancel_error;
-  invoke try_send<Picture>(box, second) else cancel_error;
-  invoke try_receive<Picture>(box, recv) else clear;
-  invoke fixture_inspect_retire(recv, val) else clear;
-  invoke close_empty<Picture>(box) else clear;
-  out = got +% val;
-  return ok;
-unexpected:
-  invoke cancel(box) -> failed, clear;
-lost_queue:
-  invoke fixture_cancel(second) -> failed, failed;
-cancel_error:
-  invoke fixture_cancel(second) -> clear, clear;
-clear_both:
-  invoke fixture_cancel(second) -> clear_first, clear_first;
-clear_first:
-  invoke fixture_cancel(first) -> clear, clear;
-clear:
-  invoke cancel(box) -> failed, clear;
-failed:
-  return err;
-}
-end
+fn exercise(cancel_flag:word) -> out:word
+  let box:Mailbox<Picture>, first second recv:Picture, val got:word
+  invoke mailbox_new<Picture>(box) else failed
+  x = 7
+  invoke fixture_picture(x, first) else clear
+  y = 18
+  invoke fixture_picture(y, second) else clear_first
+  invoke try_send<Picture>(box, first) else clear_both
+  invoke try_send<Picture>(box, second) -> unexpected, retained
+  retained:
+  invoke close_empty<Picture>(box) -> lost_queue, held
+  held:
+  if cancel_flag != 2
+    guard cancel_flag == 1 -> cancelled, take
+  invoke fixture_inspect_retire(second, val) else clear
+  invoke cancel(box) else clear
+  return val
+  cancelled:
+  invoke cancel(box) else cancel_error
+  invoke fixture_inspect_retire(second, out) ?
+  return
+  take:
+  invoke try_receive<Picture>(box, recv) else cancel_error
+  invoke fixture_inspect_retire(recv, got) else cancel_error
+  invoke try_send<Picture>(box, second) else cancel_error
+  invoke try_receive<Picture>(box, recv) else clear
+  invoke fixture_inspect_retire(recv, val) else clear
+  invoke close_empty<Picture>(box) else clear
+  return got +% val
+  unexpected:
+  invoke cancel(box) -> failed, clear
+  lost_queue:
+  invoke fixture_cancel(second) -> failed, failed
+  cancel_error:
+  invoke fixture_cancel(second) -> clear, clear
+  clear_both:
+  invoke fixture_cancel(second) -> clear_first, clear_first
+  clear_first:
+  invoke fixture_cancel(first) -> clear, clear
+  clear:
+  invoke cancel(box) -> failed, clear
+  failed:
+  fail

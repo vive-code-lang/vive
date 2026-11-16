@@ -4,168 +4,126 @@ import ../../../core/std/bit_writer.vive
 
 # The three mixdown fields of an AAC program configuration element each
 # start with a presence bit. Their optional values have widths 4, 4 and 3.
-private proc pce_mix in packet:bytes pos:word width:word ok = err =
-surface frame {
-  let one:word, flag:word;
-  one = 1;
-  invoke bits_read(packet, pos, one, flag) ?;
-  if flag != 0 {
-    pos = pos +% width;
-  }
-  return ok;
-}
-end
+private fn pce_mix(packet:bytes, edit pos:word, width:word)
+  let flag:word
+  one = 1
+  flag = bits_read(packet, edit pos, one)?
+  if flag != 0
+    pos +%= width
 
-private proc pce_copy in packet:bytes pos:word dst:mutbytes out:word width:word ok = err =
-surface frame {
-  let value:word;
-  invoke bits_read(packet, pos, width, value) ?;
-  invoke bits_write(dst, out, width, value) ?;
-  return ok;
-}
-end
+private fn pce_copy(packet:bytes, edit pos:word, edit dst:mutbytes, edit out:word, width:word)
+  let value:word
+  value = bits_read(packet, edit pos, width)?
+  bits_write(edit dst, edit out, width, value)?
 
 # Copy the PCE without its 3-bit syntax-element ID. The original and the
 # AudioSpecificConfig align independently before the byte-counted comment.
-private proc adts_pce in packet:bytes start:word dst:mutbytes consumed?:word side?:word ok = consumed side err =
-surface frame {
-  let pos:word, body:word, width:word, counts:word, k:word, five:word, four:word, endpos:word, out:word, left:word, padding:word, comment:word, zero:word;
-  shl(pos, start, 3);
-  body = pos +% 3;
-  pos = body +% 10;
-  width = 21;
-  invoke bits_read(packet, pos, width, counts) ?;
-  five = counts >> 17;
-  k = counts >> 13;
-  k = k & 15;
-  five = five +% k;
-  k = counts >> 9;
-  k = k & 15;
-  five = five +% k;
-  k = counts & 15;
-  five = five +% k;
-  four = counts >> 7;
-  four = four & 3;
-  k = counts >> 4;
-  k = k & 7;
-  four = four +% k;
-  width = 4;
-  invoke pce_mix(packet, pos, width) ?;
-  invoke pce_mix(packet, pos, width) ?;
-  width = 3;
-  invoke pce_mix(packet, pos, width) ?;
-  five = five *% 5;
-  four = four *% 4;
-  endpos = pos +% five;
-  endpos = endpos +% four;
-  pos = body;
-  out = 16;
-body_bits:
-  left = endpos -% pos;
-  if left != 0 {
-    select.lt(width, left, 32, left, 32);
-    invoke pce_copy(packet, pos, dst, out, width) ?;
-    goto body_bits;
-  }
-  pos = pos +% 7;
-  pos = pos & 0xfffffffffffffff8;
-  padding = 0 -% out;
-  padding = padding & 7;
-  zero = 0;
-  invoke bits_write(dst, out, padding, zero) ?;
-  width = 8;
-  invoke bits_read(packet, pos, width, comment) ?;
-  invoke bits_write(dst, out, width, comment) ?;
-  while comment != 0 {
-    invoke pce_copy(packet, pos, dst, out, width) ?;
-    comment = comment -% 1;
-  }
-  consumed = pos >> 3;
-  side = out >> 3;
-  return ok;
-}
-end
+private fn adts_pce(packet:bytes, start:word, edit dst:mutbytes) -> consumed side:word
+  let counts comment:word
+  pos = start <<% 3
+  body = pos +% 3
+  pos = body +% 10
+  width = 21
+  counts = bits_read(packet, edit pos, width)?
+  five = counts >> 17
+  k = counts >> 13 & 15
+  five +%= k
+  k = counts >> 9 & 15
+  five +%= k
+  k = counts & 15
+  five +%= k
+  four = counts >> 7 & 3
+  k = counts >> 4 & 7
+  four +%= k
+  width = 4
+  pce_mix(packet, edit pos, width)?
+  pce_mix(packet, edit pos, width)?
+  width = 3
+  pce_mix(packet, edit pos, width)?
+  five *%= 5
+  four *%= 4
+  endpos = pos +% five +% four
+  pos = body
+  out = 16
+  body_bits:
+  left = endpos -% pos
+  if left != 0
+    select.lt(width, left, 32, left, 32)
+    pce_copy(packet, edit pos, edit dst, edit out, width)?
+    goto body_bits
+  pos = pos +% 7 & 0xfffffffffffffff8
+  padding = 0 -% out & 7
+  zero = 0
+  bits_write(edit dst, edit out, padding, zero)?
+  width = 8
+  comment = bits_read(packet, edit pos, width)?
+  bits_write(edit dst, edit out, width, comment)?
+  while comment != 0
+    pce_copy(packet, edit pos, edit dst, edit out, width)?
+    comment -%= 1
+  consumed = pos >> 3
+  side = out >> 3
 
 # Return the offset of the raw access unit and the side-data prefix to attach.
 # reason is 1 for a short packet, 2 for a malformed header, 3 for CRC across
 # multiple blocks, and 4 when a first PCE is required but absent.
-proc bsf_adts_plan in packet:bytes has_asc:word initialized:word dst:mutbytes skip?:word side?:word reason?:word ok = skip side reason err =
-surface frame {
-  let size:word, prefix:word, config:word, declared:word, chan:word, rate:word, object:word, bits:word, header:word, tag:word, consumed:word, extra:word, used:word, offered:word, cause:word;
-  used = 0;
-  offered = 0;
-  cause = 0;
-  size = packet.len;
-  guard size < 2 -> short, prefix_check;
-prefix_check:
-  prefix = packet.u16be[0];
-  bits = prefix >> 4;
-  if bits != 0xfff {
-    guard has_asc == 0 -> ordinary, done;
-  ordinary:
-    guard size < 7 -> short, bad_header;
-  }
-  guard size < 7 -> short, fields;
-fields:
-  config = packet.u16be[2];
-  rate = config >> 10;
-  rate = rate & 15;
-  guard rate < 13 -> frame_length, bad_header;
-frame_length:
-  declared = packet.u24be[3];
-  declared = declared >> 5;
-  declared = declared & 0x1fff;
-  guard declared < 7 -> bad_header, protection;
-protection:
-  bits = prefix & 1;
-  header = 7;
-  if bits != 1 {
-    bits = packet[6];
-    bits = bits & 3;
-    guard bits == 0 -> crc_length, unsupported_crc;
-  crc_length:
-    header = 9;
-  }
-  guard size <= header -> short, trimmed;
-trimmed:
-  used = header;
-  guard initialized == 0 -> first, done;
-first:
-  object = config >> 14;
-  object = object +% 1;
-  chan = config >> 6;
-  chan = chan & 7;
-  shl(bits, object, 11);
-  shl(rate, rate, 7);
-  bits = bits +% rate;
-  shl(tag, chan, 3);
-  bits = bits +% tag;
-  dst.u16be[0] = bits;
-  offered = 2;
-  guard chan == 0 -> pce, done;
-pce:
-  tag = packet[header];
-  tag = tag >> 5;
-  if tag == 5 {
-    invoke adts_pce(packet, header, dst, consumed, extra) ?;
-    used = consumed;
-    offered = extra;
-    goto done;
-  short:
-    cause = 1;
-    goto done;
-  bad_header:
-    cause = 2;
-    goto done;
-  unsupported_crc:
-    cause = 3;
-    goto done;
-  }
-  cause = 4;
-done:
-  skip = used;
-  side = offered;
-  reason = cause;
-  return ok;
-}
-end
+fn bsf_adts_plan(packet:bytes, has_asc initialized:word, edit dst:mutbytes) -> skip side reason:word
+  let consumed extra:word
+  used = 0
+  offered = 0
+  cause = 0
+  size = packet.len
+  guard size >= 2 else short
+  prefix = packet.u16be[0]
+  bits = prefix >> 4
+  if bits != 0xfff
+    guard has_asc == 0 else done
+    guard size < 7 -> short, bad_header
+  guard size >= 7 else short
+  config = packet.u16be[2]
+  rate = config >> 10 & 15
+  guard rate < 13 else bad_header
+  declared = packet.u24be[3]
+  declared = declared >> 5 & 0x1fff
+  guard declared >= 7 else bad_header
+  bits = prefix & 1
+  header = 7
+  if bits != 1
+    bits = packet[6]
+    bits &= 3
+    guard bits == 0 else unsupported_crc
+    header = 9
+  guard size > header else short
+  used = header
+  guard initialized == 0 else done
+  object = (config >> 14) +% 1
+  chan = config >> 6 & 7
+  bits = object <<% 11
+  rate <<%= 7
+  bits +%= rate
+  tag = chan <<% 3
+  bits +%= tag
+  dst.u16be[0] = bits
+  offered = 2
+  guard chan == 0 else done
+  tag = packet[header]
+  tag >>= 5
+  if tag == 5
+    consumed, extra = adts_pce(packet, header, edit dst)?
+    used = consumed
+    offered = extra
+    goto done
+    short:
+    cause = 1
+    goto done
+    bad_header:
+    cause = 2
+    goto done
+    unsupported_crc:
+    cause = 3
+    goto done
+  cause = 4
+  done:
+  skip = used
+  side = offered
+  reason = cause

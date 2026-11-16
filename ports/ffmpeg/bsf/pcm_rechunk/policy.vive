@@ -3,105 +3,70 @@
 import ../../avutil/time/time.vive
 
 # Validate the minimum chunk before allocating either packet shell.
-proc rechunk_setup in channels:word rate:word bits:word fixed:word num:word den:word width?:word ok = width err =
-surface frame {
-  let sample:word, minimum:word, product:word, limit:word, rest:word, frame:word, one:word, round:word;
-  guard 0 < channels;
-  guard channels <= 0x7fffffff;
-  guard 0 < rate;
-  guard rate <= 0x7fffffff;
-  product = channels *% bits;
-  guard product <= 0x7fffffff;
-  sample = product >> 3;
-  guard 0 < sample;
-  if num == 0 {
-    minimum = fixed;
-    goto validate;
-  }
-  frame = 1;
-  one = 1;
-  round = 2;
-  invoke av_rescale_q_rnd(frame, rate, one, num, den, round, minimum) ?;
-validate:
-  guard 0 < minimum;
-  divmod(limit, rest, 0x7fffffff, sample) ?;
-  guard minimum < limit;
-  width = sample;
-  return ok;
-}
-end
+fn rechunk_setup(channels rate bits fixed num den:word) -> width:word
+  guard 0 < channels
+  guard channels <= 0x7fffffff
+  guard 0 < rate
+  guard rate <= 0x7fffffff
+  product = channels *% bits
+  guard product <= 0x7fffffff
+  sample = product >> 3
+  guard 0 < sample
+  if num == 0
+    minimum = fixed
+    goto validate
+  frame = 1
+  one = 1
+  round = 2
+  minimum = av_rescale_q_rnd(frame, rate, one, num, den, round)?
+  validate:
+  guard 0 < minimum
+  divmod(limit, rest, 0x7fffffff, sample) ?
+  guard minimum < limit
+  width = sample
 
 # Variable-duration chunks use two independently rounded endpoints.
-proc rechunk_clock in n:word rate:word fixed:word num:word den:word samples?:word ok = samples err =
-surface frame {
-  let next:word, a:word, b:word, scale:word, near:word;
-  if num == 0 {
-    samples = fixed;
-    return ok;
-  }
-  next = n +% 1;
-  scale = 1;
-  near = 5;
-  invoke av_rescale_q_rnd(next, rate, scale, num, den, near, a) ?;
-  invoke av_rescale_q_rnd(n, rate, scale, num, den, near, b) ?;
-  samples = a -% b;
-  return ok;
-}
-end
+fn rechunk_clock(n rate fixed num den:word) -> samples:word
+  let a b:word
+  if num == 0
+    return fixed
+  next = n +% 1
+  scale = 1
+  near = 5
+  a = av_rescale_q_rnd(next, rate, scale, num, den, near)?
+  b = av_rescale_q_rnd(n, rate, scale, num, den, near)?
+  samples = a -% b
 
 # Actions are fetch, allocate-and-append, append, split a reference, move whole.
-proc rechunk_plan in incoming:word staged:word target:word action?:word bytes?:word ok = action bytes err =
-surface frame {
-  let space:word;
-  if incoming != 0 {
-    if staged == 0 {
-      if !(incoming < target) {
-        guard incoming == target -> whole, split;
-      }
-      action = 1;
-      bytes = incoming;
-      return ok;
-    }
-    space = target -% staged;
-    select.lt(bytes, incoming, space, incoming, space);
-    action = 2;
-    return ok;
-  split:
-    action = 3;
-    bytes = target;
-    return ok;
-  whole:
-    action = 4;
-    bytes = incoming;
-    return ok;
-  }
-  action = 0;
-  bytes = 0;
-  return ok;
-}
-end
+fn rechunk_plan(incoming staged target:word) -> action bytes:word
+  if incoming != 0
+    if staged == 0
+      if incoming >= target
+        guard incoming == target -> whole, split
+      return 1, incoming
+    space = target -% staged
+    select.lt(bytes, incoming, space, incoming, space)
+    action = 2
+    return
+    split:
+    return 3, target
+    whole:
+    return 4, incoming
+  action = 0
+  bytes = 0
 
 # Adjust known timestamps, including negative values represented in a word.
-proc rechunk_advance in pts:word dts:word count:word next_pts?:word next_dts?:word ok = next_pts next_dts err =
-surface frame {
-  next_pts = pts;
-  next_dts = dts;
-  if pts != 0x8000000000000000 {
-    next_pts = pts +% count;
-  }
-  if dts != 0x8000000000000000 {
-    next_dts = dts +% count;
-  }
-  return ok;
-}
-end
+fn rechunk_advance(pts dts count:word) -> next_pts next_dts:word
+  next_pts = pts
+  next_dts = dts
+  if pts != 0x8000000000000000
+    next_pts = pts +% count
+  if dts != 0x8000000000000000
+    next_dts = dts +% count
 
 # Map the libavcodec format class to its silence byte: linear, A-law, mu-law/VIDC or unsigned 8-bit.
-proc rechunk_silence in kind:word value?:word ok = value err =
-surface {
-  if kind == 1 { return 0xd5; }
-  if kind == 2 { return 0xff; }
-  if kind == 3 { return 0x80; }
-  return 0;
-}
-end
+fn rechunk_silence(kind:word) -> value:word
+  if kind == 1 return 0xd5
+  if kind == 2 return 0xff
+  if kind == 3 return 0x80
+  return 0

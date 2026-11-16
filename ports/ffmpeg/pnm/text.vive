@@ -7,107 +7,76 @@ surface -> space {
 end
 
 # The CR or LF ending a comment supplies one separator, including at raster start.
-private proc pnm_comment in src:bytes at:word n:word next:word ok = err =
-surface frame {
-  let byte:word;
-  next = at;
-scan:
-  next = next +% 1;
-  if next < n {
-    byte = src[next];
-    guard byte == 13 -> terminator, lf;
-  lf:
-    guard byte == 10 -> terminator, scan;
-  terminator:
-    next = next +% 1;
-  }
-  return ok;
-}
-end
+private fn pnm_comment(src:bytes, at n:word, edit next:word)
+  next = at
+  scan:
+  next +%= 1
+  if next < n
+    byte = src[next]
+    guard byte != 13 else terminator
+    guard byte == 10 else scan
+    terminator:
+    next +%= 1
 
 # Return [start, stop). Consume at most the *one* separator after this token.
 # After the last header field, a space, newline or '#' may be an image sample.
-proc pnm_token in src:bytes at:word start:word stop:word next:word ok = err =
-surface frame {
-  let n:word, byte:word, space:word;
-  n = src.len;
-  start = at;
-  space = 0;
-skip:
-  guard start < n;
-  byte = src[start];
-  if byte != 35 {
-    invoke pnm_space(byte, space) ?;
-    guard space == 1 -> advance, begin;
-  advance:
-    start = start +% 1;
-    goto skip;
-  }
-  invoke pnm_comment(src, start, n, next) ?;
-  start = next;
-  goto skip;
-begin:
-  stop = start;
-scan:
-  stop = stop +% 1;
-  if stop < n {
-    byte = src[stop];
-    if byte == 35 {
-      invoke pnm_comment(src, stop, n, next) ?;
-      return ok;
-    }
-    invoke pnm_space(byte, space) ?;
-    guard space == 1 -> delimiter, scan;
-  delimiter:
-    next = stop +% 1;
-    return ok;
-  }
-  next = stop;
-  return ok;
-}
-end
+fn pnm_token(src:bytes, at:word, edit start stop next:word)
+  n = src.len
+  start = at
+  space = 0
+  skip:
+  guard start < n
+  byte = src[start]
+  if byte != 35
+    invoke pnm_space(byte, space) ?
+    guard space == 1 else begin
+    start +%= 1
+    goto skip
+  pnm_comment(src, start, n, edit next)?
+  start = next
+  goto skip
+  begin:
+  stop = start
+  scan:
+  stop +%= 1
+  if stop < n
+    byte = src[stop]
+    if byte == 35
+      pnm_comment(src, stop, n, edit next)?
+      return
+    invoke pnm_space(byte, space) ?
+    guard space == 1 else scan
+    next = stop +% 1
+    return
+  next = stop
 
 # Write the decimal digits back to front and leave at immediately after them.
-proc pnm_put_uint in dst:mutbytes at:word value:word ok = err =
-surface frame {
-  let n:word, digit:word, pos:word, cursor:word;
-  n = value;
-  pos = at;
-count:
-  at = at +% 1;
-  divmod(n, digit, n, 10) ?;
-  guard n == 0 -> write, count;
-write:
-  cursor = at;
-  n = value;
-digit:
-  divmod(n, digit, n, 10) ?;
-  digit = digit +% 48;
-  cursor = cursor -% 1;
-  dst[cursor] = digit;
-  guard pos < cursor -> digit, done;
-done:
-  return ok;
-}
-end
+fn pnm_put_uint(dst:mutbytes, edit at:word, value:word)
+  n = value
+  pos = at
+  count:
+  at +%= 1
+  divmod(n, digit, n, 10) ?
+  guard n == 0 else count
+  cursor = at
+  n = value
+  digit:
+  divmod(n, digit, n, 10) ?
+  digit +%= 48
+  cursor -%= 1
+  dst[cursor] = digit
+  guard pos >= cursor else digit
 
-proc pnm_uint in src:bytes start:word stop:word value:word ok = err =
-surface frame {
-  let pos:word, digit:word;
-  guard start < stop;
-  pos = start;
-  value = 0;
-digit:
-  digit = src[pos];
-  guard 48 <= digit;
-  guard digit <= 57;
-  digit = digit -% 48;
-  value = value *% 10;
-  value = value +% digit;
-  guard value <= 2147483647;
-  pos = pos +% 1;
-  guard pos < stop -> digit, done;
-done:
-  return ok;
-}
-end
+fn pnm_uint(src:bytes, start stop:word, edit value:word)
+  guard start < stop
+  pos = start
+  value = 0
+  digit:
+  digit = src[pos]
+  guard 48 <= digit
+  guard digit <= 57
+  digit -%= 48
+  value = value *% 10 +% digit
+  guard value <= 2147483647
+  pos +%= 1
+  guard pos >= stop else digit

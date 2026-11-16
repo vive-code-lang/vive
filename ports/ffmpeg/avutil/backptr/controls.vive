@@ -1,49 +1,36 @@
 # Direct single-view control accepted by the parent compiler.
-proc av_backptr in buf:mutbytes back:word count:word written?:word ok = written err =
-surface frame {
-  let size:word, room:word, from:word, to:word, left:word, octet:word;
-  if back != 0 {
-    size = buf.len;
-    guard back <= size;
-    room = size -% back;
-    guard count <= room;
-    from = 0;
-    to = back;
-    left = count;
-    while left != 0 {
-      octet = buf[from];
-      buf[to] = octet;
-      from = from +% 1;
-      to = to +% 1;
-      left = left -% 1;
-    }
-    written = count;
-    return ok;
-  }
-  written = 0;
-  return ok;
-}
-end
+fn av_backptr(buf:mutbytes, back count:word) -> written:word
+  if back != 0
+    size = buf.len
+    guard back <= size
+    room = size -% back
+    guard count <= room
+    from = 0
+    to = back
+    left = count
+    while left != 0
+      octet = buf[from]
+      buf[to] = octet
+      from +%= 1
+      to +%= 1
+      left -%= 1
+    return count
+  written = 0
 
-proc swap_adjacent in buf:mutbytes width:word exchanged?:word ok = exchanged err =
-surface frame {
-  let size:word, room:word, i:word, j:word, a:word, b:word;
-  size = buf.len;
-  guard width <= size;
-  room = size -% width;
-  guard width <= room;
-  i = 0;
-loop:
-  guard i < width else done;
-  j = width +% i;
-  a = buf[i];
-  b = buf[j];
-  buf[i] = b;
-  buf[j] = a;
-  i = i +% 1;
-  goto loop;
-done:
-  exchanged = width;
-  return ok;
-}
-end
+fn swap_adjacent(buf:mutbytes, width:word) -> exchanged:word
+  size = buf.len
+  guard width <= size
+  room = size -% width
+  guard width <= room
+  i = 0
+  loop:
+  guard i < width else done
+  j = width +% i
+  a = buf[i]
+  b = buf[j]
+  buf[i] = b
+  buf[j] = a
+  i +%= 1
+  goto loop
+  done:
+  exchanged = width

@@ -10,195 +10,150 @@ private foreign trusted nounwind proc live_index c ff_vive_srt_live_index in ctx
 private foreign trusted nounwind proc publish_index c ff_vive_srt_publish_index in ctx:word ordinal:word ok = err =
 
 # The ordinal belongs to this AVFormatContext and begins at one on each header.
-proc srt_header in ctx:word codec:word text:word subrip:word ok = err =
-surface frame {
-  let ordinal:word, scale:word;
-  guard codec == text -> accepted, sub;
-sub:
-  guard codec == subrip -> accepted, unsupported;
-unsupported:
-  invoke invalid_codec(ctx, codec) ?;
-  return err;
-accepted:
-  ordinal = 1;
-  scale = 1000;
-  invoke set_scale(ctx, scale) ?;
-  invoke publish_index(ctx, ordinal) ?;
-  return ok;
-}
-end
+fn srt_header(ctx codec text subrip:word)
+  guard codec != text else accepted
+  guard codec != subrip else accepted
+  invoke invalid_codec(ctx, codec) ?
+  fail
+  accepted:
+  ordinal = 1
+  scale = 1000
+  invoke set_scale(ctx, scale) ?
+  invoke publish_index(ctx, ordinal) ?
 
 # Signed division truncates toward zero. The remainder has the numerator's sign.
-private proc srt_div in value:word divisor:word rem:word ok = err =
-surface frame {
-  let sign:word;
-  sign = value >> 63;
-  if sign != 0 {
-    value = 0 -% value;
-  }
-  divmod(value, rem, value, divisor) ?;
-  if sign != 0 {
-    value = 0 -% value;
-    rem = 0 -% rem;
-  }
-  return ok;
-}
-end
+private fn srt_div(edit value:word, divisor:word, edit rem:word)
+  sign = value >> 63
+  if sign != 0
+    value = 0 -% value
+  divmod(value, rem, value, divisor) ?
+  if sign != 0
+    value = 0 -% value
+    rem = 0 -% rem
 
 # The registered format uses printf's signed int and widths 1, 2 and 3.
 # Width includes a negative sign and never truncates larger numbers.
-private proc srt_int in dst:mutbytes pos:word value:word width:word ok = err =
-surface frame {
-  let sign:word, pad:word;
-  sar(value, value, 0, 32);
-  sign = value >> 63;
-  pad = width;
-  if sign != 0 {
-    dst[pos] = 45;
-    pos = pos +% 1;
-    value = 0 -% value;
-    pad = pad -% 1;
-  }
-  guard 3 <= pad else tens;
-  guard value < 100 else tens;
-  dst[pos] = 48;
-  pos = pos +% 1;
-tens:
-  guard 2 <= pad else digits;
-  guard value < 10 else digits;
-  dst[pos] = 48;
-  pos = pos +% 1;
-digits:
-  invoke pnm_put_uint(dst, pos, value) ?;
-  return ok;
-}
-end
+private fn srt_int(edit dst:mutbytes, edit pos value:word, width:word)
+  sar(value, value, 0, 32)
+  sign = value >> 63
+  pad = width
+  if sign != 0
+    dst[pos] = 45
+    pos +%= 1
+    value = 0 -% value
+    pad -%= 1
+  guard 3 <= pad else tens
+  guard value < 100 else tens
+  dst[pos] = 48
+  pos +%= 1
+  tens:
+  guard 2 <= pad else digits
+  guard value < 10 else digits
+  dst[pos] = 48
+  pos +%= 1
+  digits:
+  pnm_put_uint(dst, edit pos, value)?
 
 # Minutes and seconds undergo the pinned muxer's int32 narrowing before % 60.
-private proc srt_minsec in dst:mutbytes pos:word stamp:word divisor:word ok = err =
-surface frame {
-  let rem:word, modulus:word, width:word, part:word;
-  part = stamp;
-  rem = 0;
-  invoke srt_div(part, divisor, rem) ?;
-  sar(part, part, 0, 32);
-  modulus = 60;
-  invoke srt_div(part, modulus, rem) ?;
-  width = 2;
-  invoke srt_int(dst, pos, rem, width) ?;
-  return ok;
-}
-end
+private fn srt_minsec(edit dst:mutbytes, edit pos:word, stamp divisor:word)
+  part = stamp
+  rem = 0
+  srt_div(edit part, divisor, edit rem)?
+  sar(part, part, 0, 32)
+  modulus = 60
+  srt_div(edit part, modulus, edit rem)?
+  width = 2
+  srt_int(edit dst, edit pos, edit rem, width)?
 
-private proc srt_time in dst:mutbytes pos:word stamp:word ok = err =
-surface frame {
-  let part:word, rem:word, divisor:word, width:word;
-  part = stamp;
-  rem = 0;
-  divisor = 3600000;
-  invoke srt_div(part, divisor, rem) ?;
-  width = 2;
-  invoke srt_int(dst, pos, part, width) ?;
-  dst[pos] = 58;
-  pos = pos +% 1;
-  divisor = 60000;
-  invoke srt_minsec(dst, pos, stamp, divisor) ?;
-  dst[pos] = 58;
-  pos = pos +% 1;
-  divisor = 1000;
-  invoke srt_minsec(dst, pos, stamp, divisor) ?;
-  dst[pos] = 44;
-  pos = pos +% 1;
-  part = stamp;
-  invoke srt_div(part, divisor, rem) ?;
-  width = 3;
-  invoke srt_int(dst, pos, rem, width) ?;
-  return ok;
-}
-end
+private fn srt_time(edit dst:mutbytes, edit pos:word, stamp:word)
+  part = stamp
+  rem = 0
+  divisor = 3600000
+  srt_div(edit part, divisor, edit rem)?
+  width = 2
+  srt_int(edit dst, edit pos, edit part, width)?
+  dst[pos] = 58
+  pos +%= 1
+  divisor = 60000
+  srt_minsec(edit dst, edit pos, stamp, divisor)?
+  dst[pos] = 58
+  pos +%= 1
+  divisor = 1000
+  srt_minsec(edit dst, edit pos, stamp, divisor)?
+  dst[pos] = 44
+  pos +%= 1
+  part = stamp
+  srt_div(edit part, divisor, edit rem)?
+  width = 3
+  srt_int(edit dst, edit pos, edit rem, width)?
 
 private table srt_axis u32
   0x2058313a 0x2058323a 0x2059313a 0x2059323a # " X1:", " X2:", " Y1:", " Y2:"
 end
 
-private proc srt_position in dst:mutbytes pos:word side:bytes ok = err =
-surface frame {
-  let n:word, i:word, at:word, axis:word, lo:word, hi:word, value:word, width:word;
-  n = side.len;
-  dst[pos] = 32;
-  pos = pos +% 1;
-  i = 0;
-  width = 3;
-axes:
-  axis = i;
-  invoke srt_axis(axis) else done;
-  dst.u32be[pos] = axis;
-  pos = pos +% 4;
-  if n == 16 {
-    lo = i & 1;
-    shl(lo, lo, 3);
-    hi = i >> 1;
-    shl(hi, hi, 2);
-    at = lo +% hi;
-    value = side.u32le[at];
-    goto write;
-  }
-  value = 0xffffffff;
-write:
-  invoke srt_int(dst, pos, value, width) ?;
-  i = i +% 1;
-  goto axes;
-done:
-  return ok;
-}
-end
+private fn srt_position(edit dst:mutbytes, edit pos:word, side:bytes)
+  n = side.len
+  dst[pos] = 32
+  pos +%= 1
+  i = 0
+  width = 3
+  axes:
+  axis = i
+  invoke srt_axis(axis) else done
+  dst.u32be[pos] = axis
+  pos +%= 4
+  if n == 16
+    lo = i & 1
+    lo <<%= 3
+    hi = i >> 1
+    hi <<%= 2
+    at = lo +% hi
+    value = side.u32le[at]
+    goto write
+  value = 0xffffffff
+  write:
+  srt_int(edit dst, edit pos, edit value, width)?
+  i +%= 1
+  goto axes
+  done:
 
 # Leave the arbitrary packet payload in its existing AVPacket. The host writes
 # the checked prefix, the borrowed bytes verbatim, and the checked blank line.
-proc srt_packet in event:word ctx:word dst:mutbytes side:bytes present:word ordinal:word stamp:word duration:word ok = err =
-surface frame {
-  let pos:word, width:word, end:word, at:word, split:word, n:word, current:word, next:word;
-  guard stamp == 0x8000000000000000 -> skip, duration_ok;
-duration_ok:
-  guard 0x7fffffffffffffff < duration -> skip, emit;
-emit:
-  pos = 0;
-  width = 1;
-  at = ordinal;
-  invoke srt_int(dst, pos, at, width) ?;
-  dst[pos] = 10;
-  pos = pos +% 1;
-  invoke srt_time(dst, pos, stamp) ?;
-  dst.u32be[pos] = 0x202d2d3e;
-  pos = pos +% 4;
-  dst[pos] = 32;
-  pos = pos +% 1;
-  end = stamp +% duration;
-  invoke srt_time(dst, pos, end) ?;
-  split = pos;
-  if present != 0 {
-    invoke srt_position(dst, pos, side) ?;
-  }
-  dst[pos] = 10;
-  pos = pos +% 1;
-  dst.u16be[pos] = 0x0a0a;
-  invoke write_piece(event, 0, split) ?;
-  at = pos -% 1;
-  n = at -% split;
-  if n != 0 {
-    invoke write_piece(event, split, n) ?;
-  }
-  invoke write_piece(event, at, 1) ?;
-  invoke write_data(event) ?;
-  invoke write_piece(event, pos, 2) ?;
+fn srt_packet(event ctx:word, edit dst:mutbytes, side:bytes, present ordinal stamp duration:word)
+  let current:word
+  guard stamp != 0x8000000000000000 else skip
+  guard 0x7fffffffffffffff >= duration else skip
+  pos = 0
+  width = 1
+  at = ordinal
+  srt_int(edit dst, edit pos, edit at, width)?
+  dst[pos] = 10
+  pos +%= 1
+  srt_time(edit dst, edit pos, stamp)?
+  dst.u32be[pos] = 0x202d2d3e
+  pos +%= 4
+  dst[pos] = 32
+  pos +%= 1
+  end = stamp +% duration
+  srt_time(edit dst, edit pos, end)?
+  split = pos
+  if present != 0
+    srt_position(edit dst, edit pos, side)?
+  dst[pos] = 10
+  pos +%= 1
+  dst.u16be[pos] = 0x0a0a
+  invoke write_piece(event, 0, split) ?
+  at = pos -% 1
+  n = at -% split
+  if n != 0
+    invoke write_piece(event, split, n) ?
+  invoke write_piece(event, at, 1) ?
+  invoke write_data(event) ?
+  invoke write_piece(event, pos, 2) ?
   # An AVIO callback can write another packet before this outer cue finishes.
-  invoke live_index(ctx, current) ?;
-  next = current +% 1;
-  next = next & 0xffffffff;
-  invoke publish_index(ctx, next) ?;
-  return ok;
-skip:
-  invoke warn_time(ctx, ordinal) ?;
-  return ok;
-}
-end
+  invoke live_index(ctx, current) ?
+  next = current +% 1 & 0xffffffff
+  invoke publish_index(ctx, next) ?
+  return
+  skip:
+  invoke warn_time(ctx, ordinal) ?

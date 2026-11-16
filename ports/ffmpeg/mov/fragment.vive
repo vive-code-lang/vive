@@ -1,64 +1,53 @@
 import tables.vive
 
-proc mov_tfhd in src:bytes default_duration:word default_size:word default_flags:word track?:word base_kind?:word base?:word duration?:word size?:word flags?:word ok = track base_kind base duration size flags err =
-surface frame {
-  let mask:word, id:word, pos:word, mode:word, off:word, d:word, n:word, f:word, bit:word, v:word, bytes:word;
-  mask = src.u32be[0];
-  bit = mask & 0xfffcffc4;
-  guard bit == 0;
-  id = src.u32be[4];
-  guard 0 < id;
-  pos = 8;
-  mode = 0;
-  off = 0;
-  d = default_duration;
-  n = default_size;
-  f = default_flags;
-  bit = mask & 1;
-  if bit != 0 {
-    off = src.u64be[pos];
-    guard off <= 0x7fffffffffffffff;
-    pos = pos +% 8;
-    mode = 1;
-    goto description;
-  }
-  bit = mask & 0x20000;
-  guard bit == 0 -> description, relative;
-relative:
-  mode = 2;
-description:
-  bit = mask & 2;
-  if bit != 0 {
-    v = src.u32be[pos];
-    guard v == 1;
-    pos = pos +% 4;
-  }
-  bit = mask & 8;
-  if bit != 0 {
-    d = src.u32be[pos];
-    pos = pos +% 4;
-  }
-  bit = mask & 16;
-  if bit != 0 {
-    n = src.u32be[pos];
-    pos = pos +% 4;
-  }
-  bit = mask & 32;
-  if bit != 0 {
-    f = src.u32be[pos];
-    pos = pos +% 4;
-  }
-  bytes = src.len;
-  guard pos == bytes;
-  track = id;
-  base_kind = mode;
-  base = off;
-  duration = d;
-  size = n;
-  flags = f;
-  return ok;
-}
-end
+fn mov_tfhd(src:bytes, default_duration default_size default_flags:word) -> track base_kind base duration size flags:word
+  mask = src.u32be[0]
+  bit = mask & 0xfffcffc4
+  guard bit == 0
+  id = src.u32be[4]
+  guard 0 < id
+  pos = 8
+  mode = 0
+  off = 0
+  d = default_duration
+  n = default_size
+  f = default_flags
+  bit = mask & 1
+  if bit != 0
+    off = src.u64be[pos]
+    guard off <= 0x7fffffffffffffff
+    pos +%= 8
+    mode = 1
+    goto description
+  bit = mask & 0x20000
+  guard bit != 0 else description
+  mode = 2
+  description:
+  bit = mask & 2
+  if bit != 0
+    v = src.u32be[pos]
+    guard v == 1
+    pos +%= 4
+  bit = mask & 8
+  if bit != 0
+    d = src.u32be[pos]
+    pos +%= 4
+  bit = mask & 16
+  if bit != 0
+    n = src.u32be[pos]
+    pos +%= 4
+  bit = mask & 32
+  if bit != 0
+    f = src.u32be[pos]
+    pos +%= 4
+  bytes = src.len
+  guard pos == bytes
+  track = id
+  base_kind = mode
+  base = off
+  duration = d
+  size = n
+  flags = f
 
 proc mov_tfdt in src:bytes base?:word ok = base err =
 surface {
@@ -71,127 +60,101 @@ surface {
 }
 end
 
-proc mov_trun in src:bytes mask?:word count?:word offset?:word first_flags?:word start?:word width?:word ok = mask count offset first_flags start width err =
-surface frame {
-  let f:word, n:word, delta:word, first:word, pos:word, stride:word, b:word, num:word, need:word, available:word;
-  f = src.u32be[0];
-  b = f & 0xfefff0fa;
-  guard b == 0;
-  n = src.u32be[4];
-  pos = 8;
-  delta = 0;
-  first = 0;
-  b = f & 1;
-  if b != 0 {
-    delta = src.u32be[pos];
-    shl(delta, delta, 32);
-    sar(delta, delta, 32, 64);
-    pos = pos +% 4;
-  }
-  b = f & 4;
-  if b != 0 {
-    b = f & 0x400;
-    guard b == 0;
-    first = src.u32be[pos];
-    pos = pos +% 4;
-  }
-  num = f >> 8;
-  num = num & 15;
-  stride = 0;
-  while num != 0 {
-    b = num & 1;
-    shl(b, b, 2);
-    stride = stride +% b;
-    num = num >> 1;
-  }
-  need = stride *% n;
-  need = need +% pos;
-  available = src.len;
-  guard need == available;
-  mask = f;
-  count = n;
-  offset = delta;
-  first_flags = first;
-  start = pos;
-  width = stride;
-  return ok;
-}
-end
+fn mov_trun(src:bytes) -> mask count offset first_flags start width:word
+  f = src.u32be[0]
+  b = f & 0xfefff0fa
+  guard b == 0
+  n = src.u32be[4]
+  pos = 8
+  delta = 0
+  first = 0
+  b = f & 1
+  if b != 0
+    delta = src.u32be[pos]
+    delta <<%= 32
+    sar(delta, delta, 32, 64)
+    pos +%= 4
+  b = f & 4
+  if b != 0
+    b = f & 0x400
+    guard b == 0
+    first = src.u32be[pos]
+    pos +%= 4
+  num = f >> 8 & 15
+  stride = 0
+  while num != 0
+    b = num & 1
+    b <<%= 2
+    stride +%= b
+    num >>= 1
+  need = stride *% n +% pos
+  available = src.len
+  guard need == available
+  mask = f
+  count = n
+  offset = delta
+  first_flags = first
+  start = pos
+  width = stride
 
-proc mov_fragment_sample in src:bytes mask:word pos:word default_duration:word default_size:word default_flags:word duration?:word size?:word flags?:word cts?:word ok = duration size flags cts err =
-surface frame {
-  let at:word, d:word, n:word, f:word, t:word, b:word;
-  at = pos;
-  d = default_duration;
-  n = default_size;
-  f = default_flags;
-  t = 0;
-  b = mask & 0x100;
-  if b != 0 {
-    d = src.u32be[at];
-    at = at +% 4;
-  }
-  b = mask & 0x200;
-  if b != 0 {
-    n = src.u32be[at];
-    at = at +% 4;
-  }
-  b = mask & 0x400;
-  if b != 0 {
-    f = src.u32be[at];
-    at = at +% 4;
-  }
-  b = mask & 0x800;
-  guard b == 0 -> done, ct;
-ct:
-  t = src.u32be[at];
-  b = mask & 0x01000000;
-  guard b == 0 -> done, signed;
-signed:
-  shl(t, t, 32);
-  sar(t, t, 32, 64);
-done:
-  duration = d;
-  size = n;
-  flags = f;
-  cts = t;
-  return ok;
-}
-end
+fn mov_fragment_sample(src:bytes, mask pos default_duration default_size default_flags:word) -> duration size flags cts:word
+  at = pos
+  d = default_duration
+  n = default_size
+  f = default_flags
+  t = 0
+  b = mask & 0x100
+  if b != 0
+    d = src.u32be[at]
+    at +%= 4
+  b = mask & 0x200
+  if b != 0
+    n = src.u32be[at]
+    at +%= 4
+  b = mask & 0x400
+  if b != 0
+    f = src.u32be[at]
+    at +%= 4
+  b = mask & 0x800
+  guard b != 0 else done
+  t = src.u32be[at]
+  b = mask & 0x01000000
+  guard b != 0 else done
+  t <<%= 32
+  sar(t, t, 32, 64)
+  done:
+  duration = d
+  size = n
+  flags = f
+  cts = t
 
-proc mov_adts in dst:mutbytes hz_index:word channels:word payload:word written?:word ok = written err =
-surface frame {
-  let cap:word, len:word, b:word, c:word;
-  cap = dst.len;
-  guard 7 <= cap;
-  guard hz_index <= 12;
-  guard 0 < channels;
-  guard channels <= 7;
-  guard payload <= 8184;
-  len = payload +% 7;
-  dst.u16be[0] = 0xfff1;
-  shl(b, hz_index, 2);
-  b = b +% 0x40;
-  c = channels >> 2;
-  b = b +% c;
-  dst[2] = b;
-  b = channels & 3;
-  shl(b, b, 6);
-  c = len >> 11;
-  b = b +% c;
-  dst[3] = b;
-  b = len >> 3;
-  b = b & 255;
-  dst[4] = b;
-  b = len & 7;
-  shl(b, b, 5);
-  b = b +% 31;
-  dst[5] = b;
-  dst[6] = 0xfc;
-  written = 7;
-  return ok;
-}
-end
+fn mov_adts(dst:mutbytes, hz_index channels payload:word) -> written:word
+  cap = dst.len
+  guard 7 <= cap
+  guard hz_index <= 12
+  guard 0 < channels
+  guard channels <= 7
+  guard payload <= 8184
+  len = payload +% 7
+  dst.u16be[0] = 0xfff1
+  b = hz_index <<% 2
+  b +%= 0x40
+  c = channels >> 2
+  b +%= c
+  dst[2] = b
+  b = channels & 3
+  b <<%= 6
+  c = len >> 11
+  b +%= c
+  dst[3] = b
+  b = len >> 3 & 255
+  dst[4] = b
+  b = len & 7
+  b <<%= 5
+  b +%= 31
+  dst[5] = b
+  dst[6] = 0xfc
+  written = 7
 
 # trun data_offset is signed relative to a nonnegative file position.
 proc mov_data_offset in base:word delta:word result?:word ok = result err =
@@ -205,28 +168,21 @@ end
 
 # The next sample inherits these clocks and the position immediately after the
 # current compressed packet. A negative composition offset may precede tick 0.
-proc mov_fragment_step in position:word size:word dts:word duration:word cts:word flags:word next_pos?:word next_dts?:word pts?:word key?:word ok = next_pos next_dts pts key err =
-surface frame {
-  let room:word, depend:word;
-  guard 0 < size;
-  guard size <= 0x7fffffff;
-  room = 0x7fffffffffffffff -% size;
-  guard position <= room;
-  room = 0x7fffffffffffffff -% duration;
-  guard dts <= room;
-  if cts < 0x8000000000000000 {
-    room = 0x7fffffffffffffff -% cts;
-    guard dts <= room;
-  }
-  next_pos = position +% size;
-  next_dts = dts +% duration;
-  pts = dts +% cts;
-  depend = flags & 0x1010000;
-  if depend == 0 {
-    key = 1;
-    return ok;
-  }
-  key = 0;
-  return ok;
-}
-end
+fn mov_fragment_step(position size dts duration cts flags:word) -> next_pos next_dts pts key:word
+  guard 0 < size
+  guard size <= 0x7fffffff
+  room = 0x7fffffffffffffff -% size
+  guard position <= room
+  room = 0x7fffffffffffffff -% duration
+  guard dts <= room
+  if cts < 0x8000000000000000
+    room = 0x7fffffffffffffff -% cts
+    guard dts <= room
+  next_pos = position +% size
+  next_dts = dts +% duration
+  pts = dts +% cts
+  depend = flags & 0x1010000
+  if depend == 0
+    key = 1
+    return
+  key = 0

@@ -2,146 +2,121 @@ import codec.vive
 
 # Fill the encoder until send is refused. Each retry must first receive and
 # write one packet; the checked retry ticket preserves the identical AVFrame.
-private proc encode_pump in input:Y4MInput encoder:Mpeg4Encoder writer:EncodeWriter empty:FrameShell slot:PacketShell limit:word frames?:word packets?:word ok input writer empty slot limit frames packets err input writer empty slot limit
-surface frame {
-  let frame:EncodeFrame, sent:SentFrame, retry:RetryFrame, packet:EncodedPacket, draining:DrainingMpeg4, why:word, accepted:word, written:word, input_ok:word;
-  accepted = 0;
-  written = 0;
-  input_ok = 1;
-next:
-  guard accepted == limit -> flush, read;
-read:
-  invoke enc_read(input, empty, frame, why) else input_stopped;
-submit:
-  invoke enc_send(encoder, frame, sent, retry, why) else not_sent;
-  invoke enc_release_sent(sent, empty) else active_error;
-  accepted = accepted +% 1;
-  goto next;
-not_sent:
-  guard why == 1 -> make_room, cancel;
-make_room:
-  drop(why);
-  invoke enc_retry_receive(retry, slot, encoder, frame, packet, why) else cancel;
-  invoke enc_write(writer, packet, slot) else discard_frame;
-  written = written +% 1;
-  goto submit;
-cancel:
-  invoke enc_cancel_send(retry, encoder, empty) -> active_error, active_error;
-discard_frame:
-  invoke enc_drop_frame(frame, empty) -> active_error, active_error;
-input_stopped:
-  if why == 1 {
-    drop(why);
-    goto read;
-  }
-  if why != 0 {
+private fn encode_pump(edit input:Y4MInput, take encoder:Mpeg4Encoder, edit writer:EncodeWriter, edit empty:FrameShell, edit slot:PacketShell, limit:word) -> frames packets:word
+  let frame:EncodeFrame, sent:SentFrame, retry:RetryFrame, packet:EncodedPacket, draining:DrainingMpeg4, why:word
+  accepted = 0
+  written = 0
+  input_ok = 1
+  next:
+  guard accepted != limit else flush
+  read:
+  invoke enc_read(input, empty, frame, why) else input_stopped
+  submit:
+  invoke enc_send(encoder, frame, sent, retry, why) else not_sent
+  invoke enc_release_sent(sent, empty) else active_error
+  accepted +%= 1
+  goto next
+  not_sent:
+  guard why == 1 else cancel
+  drop(why)
+  invoke enc_retry_receive(retry, slot, encoder, frame, packet, why) else cancel
+  invoke enc_write(writer, packet, slot) else discard_frame
+  written +%= 1
+  goto submit
+  cancel:
+  invoke enc_cancel_send(retry, encoder, empty) -> active_error, active_error
+  discard_frame:
+  invoke enc_drop_frame(frame, empty) -> active_error, active_error
+  input_stopped:
+  if why == 1
+    drop(why)
+    goto read
+  if why != 0
     # A bad next frame does not revoke frames the encoder already accepted.
-    input_ok = 0;
-  }
-  drop(why);
-flush:
-  invoke enc_flush(encoder, draining, why) -> drain, flush_refused;
-flush_refused:
-  guard why == 1 else active_error;
-  drop(why);
-  invoke enc_receive(encoder, slot, packet, why) else active_error;
-  invoke enc_write(writer, packet, slot) else active_error;
-  written = written +% 1;
-  goto flush;
-drain:
-  invoke enc_drain(draining, slot, packet, why) else drain_stopped;
-  invoke enc_write(writer, packet, slot) else draining_error;
-  written = written +% 1;
-  goto drain;
-drain_stopped:
-  guard why == 0 else draining_error;
-  invoke enc_close_draining(draining) ?;
-  guard input_ok == 1;
-  frames = accepted;
-  packets = written;
-  return ok;
-draining_error:
-  invoke enc_close_draining(draining) -> refused, refused;
-active_error:
-  invoke enc_close_encoder(encoder) -> refused, refused;
-refused:
-  return err;
-}
-end
+    input_ok = 0
+  drop(why)
+  flush:
+  invoke enc_flush(encoder, draining, why) -> drain, flush_refused
+  flush_refused:
+  guard why == 1 else active_error
+  drop(why)
+  invoke enc_receive(encoder, slot, packet, why) else active_error
+  invoke enc_write(writer, packet, slot) else active_error
+  written +%= 1
+  goto flush
+  drain:
+  invoke enc_drain(draining, slot, packet, why) else drain_stopped
+  invoke enc_write(writer, packet, slot) else draining_error
+  written +%= 1
+  goto drain
+  drain_stopped:
+  guard why == 0 else draining_error
+  invoke enc_close_draining(draining) ?
+  guard input_ok == 1
+  return accepted, written
+  draining_error:
+  invoke enc_close_draining(draining) -> refused, refused
+  active_error:
+  invoke enc_close_encoder(encoder) -> refused, refused
+  refused:
+  fail
 
-private proc encode_frames in input:Y4MInput encoder:Mpeg4Encoder writer:EncodeWriter limit:word frames?:word packets?:word ok input writer limit frames packets err input writer limit
-surface frame {
-  let frame:FrameShell, slot:PacketShell, n:word, m:word;
-  invoke enc_frame(frame) else close_encoder;
-  invoke enc_packet(slot) else close_frame_encoder;
-  invoke encode_pump(input, encoder, writer, frame, slot, limit, n, m) else free_both;
-  invoke enc_free_frame(frame) else free_packet;
-  invoke enc_free_packet(slot) ?;
-  frames = n;
-  packets = m;
-  return ok;
-free_both:
-  invoke enc_free_frame(frame) -> free_packet, free_packet;
-free_packet:
-  invoke enc_free_packet(slot) -> refused, refused;
-close_frame_encoder:
-  invoke enc_free_frame(frame) -> close_encoder, close_encoder;
-close_encoder:
-  invoke enc_close_encoder(encoder) -> refused, refused;
-refused:
-  return err;
-}
-end
+private fn encode_frames(edit input:Y4MInput, take encoder:Mpeg4Encoder, edit writer:EncodeWriter, limit:word) -> frames packets:word
+  let frame:FrameShell, slot:PacketShell, n m:word
+  invoke enc_frame(frame) else close_encoder
+  invoke enc_packet(slot) else close_frame_encoder
+  invoke encode_pump(input, encoder, writer, frame, slot, limit, n, m) else free_both
+  invoke enc_free_frame(frame) else free_packet
+  invoke enc_free_packet(slot) ?
+  return n, m
+  free_both:
+  invoke enc_free_frame(frame) -> free_packet, free_packet
+  free_packet:
+  invoke enc_free_packet(slot) -> refused, refused
+  close_frame_encoder:
+  invoke enc_free_frame(frame) -> close_encoder, close_encoder
+  close_encoder:
+  invoke enc_close_encoder(encoder) -> refused, refused
+  refused:
+  fail
 
 # Once a header has succeeded, every result attempts one trailer and closes
 # the writer. Publish counts only after frames, packets and handles are clear.
-private proc encode_to_file in input:Y4MInput encoder:Mpeg4Encoder limit:word frames?:word packets?:word ok input limit frames packets err input limit
-surface frame {
-  let setup:EncodeSetup, writer:EncodeWriter, ended:EncodeEnded, n:word, m:word, success:word;
-  invoke enc_output(setup) else close_encoder;
-  invoke enc_header(encoder, setup, writer) else close_setup;
-  invoke encode_frames(input, encoder, writer, limit, n, m) -> encoded, interrupted;
-encoded:
-  success = 1;
-  goto trailer;
-interrupted:
-  success = 0;
-  n = 0;
-  m = 0;
-trailer:
-  invoke enc_trailer(writer, ended) else trailer_failed;
-  goto finish;
-trailer_failed:
-  success = 0;
-finish:
-  invoke enc_close_output(ended) ?;
-  guard success == 1;
-  frames = n;
-  packets = m;
-  return ok;
-close_setup:
-  invoke enc_abort_setup(setup) -> close_encoder, close_encoder;
-close_encoder:
-  invoke enc_close_encoder(encoder) -> refused, refused;
-refused:
-  return err;
-}
-end
+private fn encode_to_file(edit input:Y4MInput, take encoder:Mpeg4Encoder, limit:word) -> frames packets:word
+  let setup:EncodeSetup, writer:EncodeWriter, ended:EncodeEnded
+  invoke enc_output(setup) else close_encoder
+  invoke enc_header(encoder, setup, writer) else close_setup
+  invoke encode_frames(input, encoder, writer, limit, n, m) -> encoded, interrupted
+  encoded:
+  success = 1
+  goto trailer
+  interrupted:
+  success = 0
+  n = 0
+  m = 0
+  trailer:
+  invoke enc_trailer(writer, ended) else trailer_failed
+  goto finish
+  trailer_failed:
+  success = 0
+  finish:
+  invoke enc_close_output(ended) ?
+  guard success == 1
+  return n, m
+  close_setup:
+  invoke enc_abort_setup(setup) -> close_encoder, close_encoder
+  close_encoder:
+  invoke enc_close_encoder(encoder) either
+  fail
 
 # UINT64_MAX means all frames. Limit zero still writes a header and trailer.
-proc encode_mpeg4 in limit:word frames?:word packets?:word ok = frames packets err =
-surface frame {
-  let input:Y4MInput, encoder:Mpeg4Encoder, n:word, m:word;
-  invoke enc_input(input) ?;
-  invoke enc_open(input, encoder) else close_input;
-  invoke encode_to_file(input, encoder, limit, n, m) else close_input;
-  invoke enc_close_input(input) ?;
-  frames = n;
-  packets = m;
-  return ok;
-close_input:
-  invoke enc_close_input(input) -> refused, refused;
-refused:
-  return err;
-}
-end
+fn encode_mpeg4(limit:word) -> frames packets:word
+  let input:Y4MInput, encoder:Mpeg4Encoder, n m:word
+  invoke enc_input(input) ?
+  invoke enc_open(input, encoder) else close_input
+  invoke encode_to_file(input, encoder, limit, n, m) else close_input
+  invoke enc_close_input(input) ?
+  return n, m
+  close_input:
+  invoke enc_close_input(input) either
+  fail

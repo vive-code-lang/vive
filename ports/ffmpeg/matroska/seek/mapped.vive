@@ -1,102 +1,75 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import ../seek.vive
 
-private proc mkv_seek_pcm in src:bytes tracks:word limit:word track:word ok = err =
-surface frame {
-  let cursor:word, id:word, next:word, a:word, b:word, pos:word, start:word, stop:word, number:word, delay:word, zero:word, audio:word, codec:word;
-  cursor = tracks;
-  zero = 0;
-  audio = 2;
-  codec = 0;
-  number = 0;
-  delay = 0;
-next_track:
-  id = 0xae;
-  invoke mkv_child(src, cursor, limit, id, next, a, b) ?;
-  guard 0 < a;
-  id = 0xd7;
-  invoke ebml_field(src, a, b, id, zero, number) ?;
-  if number != track {
-    cursor = next;
-    drop(next);
-    drop(a);
-    drop(b);
-    goto next_track;
-  }
-  id = 0x56aa;
-  invoke ebml_field(src, a, b, id, zero, delay) ?;
-  guard delay == 0;
-  id = 0x86;
-  invoke mkv_child(src, a, b, id, pos, start, stop) ?;
-  invoke mkv_codec(src, start, stop, audio, codec) ?;
-  guard codec == 2;
-  return ok;
-}
-end
+private fn mkv_seek_pcm(src:bytes, tracks limit track:word)
+  let next a b pos start stop:word
+  cursor = tracks
+  zero = 0
+  audio = 2
+  codec = 0
+  number = 0
+  delay = 0
+  next_track:
+  id = 0xae
+  invoke mkv_child(src, cursor, limit, id, next, a, b) ?
+  guard 0 < a
+  id = 0xd7
+  invoke ebml_field(src, a, b, id, zero, number) ?
+  if number != track
+    cursor = next
+    drop next, a, b
+    goto next_track
+  id = 0x56aa
+  invoke ebml_field(src, a, b, id, zero, delay) ?
+  guard delay == 0
+  id = 0x86
+  invoke mkv_child(src, a, b, id, pos, start, stop) ?
+  invoke mkv_codec(src, start, stop, audio, codec) ?
+  guard codec == 2
 
 # Return the first complete, unlaced packet of an indexed PCM track from
 # its cue. The caller lends the source bytes and receives a payload window.
 # Dynamic indexing and codec-delay adjustment belong to the registered path.
-proc mkv_seek_packet in src:bytes seconds:bytes track:word position?:word payload?:word length?:word timestamp?:word ok = position payload length timestamp err =
-surface frame {
-  let us:word, limit:word, tracks:word, trackEnd:word, scale:word, media:word, width:word, bits:word;
-  let nanos:word, ticks:word, remainder:word, half:word, odd:word, anchor:word, floor:word, dynamic:word;
-  let cursor:word, bound:word, base:word, video:word, all:word, next:word, stop:word, clock:word, tn:word, pts:word, key:word, pos:word, a:word, b:word, duration:word, lace:word, pad:word;
-  invoke mkv_time_us(seconds, us) ?;
-  invoke mkv_open(src, limit, tracks, trackEnd, scale, media, width, bits) ?;
-  invoke mkv_seek_pcm(src, tracks, trackEnd, track) ?;
-  guard us <= 9223372036854775;
-  nanos = us *% 1000;
-  divmod(ticks, remainder, nanos, scale) ?;
-  half = scale >> 1;
-  odd = scale & 1;
-  half = half +% odd;
-  if !(remainder < half) {
-    ticks = ticks +% 1;
-  }
-  invoke mkv_seek_cue(src, media, track, ticks, anchor, floor, dynamic) ?;
-  if dynamic != 0 {
-    guard 0 < floor;
-    guard ticks == floor;
-  }
-  cursor = anchor;
-  bound = 0;
-  base = 0;
-  video = 0;
-  all = 0;
-packet:
-  invoke mkv_packet_detail(src, limit, cursor, bound, base, video, track, tracks, trackEnd, all, next, stop, clock, tn, pts, key, pos, a, b, duration, lace, pad) ?;
-  if tn != 0 {
-    guard pts == 0x8000000000000000 -> advance, present;
-  present:
-    guard pts < floor -> advance, keyframe;
-  keyframe:
-    guard key == 0 -> advance, found;
-  found:
-    guard lace == 0;
-    position = pos;
-    payload = a;
-    length = b -% a;
-    timestamp = pts;
-    return ok;
-  advance:
-    cursor = next;
-    bound = stop;
-    base = clock;
-    drop(next);
-    drop(stop);
-    drop(clock);
-    drop(tn);
-    drop(pts);
-    drop(key);
-    drop(pos);
-    drop(a);
-    drop(b);
-    drop(duration);
-    drop(lace);
-    drop(pad);
-    goto packet;
-  }
-  return err;
-}
-end
+fn mkv_seek_packet(src seconds:bytes, track:word) -> position payload length timestamp:word
+  let us limit tracks trackEnd scale media width bits:word
+  let anchor floor dynamic:word
+  let next stop clock tn pts key pos a b duration lace pad:word
+  us = mkv_time_us(seconds)?
+  invoke mkv_open(src, limit, tracks, trackEnd, scale, media, width, bits) ?
+  mkv_seek_pcm(src, tracks, trackEnd, track)?
+  guard us <= 9223372036854775
+  nanos = us *% 1000
+  divmod(ticks, remainder, nanos, scale) ?
+  half = scale >> 1
+  odd = scale & 1
+  half +%= odd
+  if remainder >= half
+    ticks +%= 1
+  anchor, floor, dynamic = mkv_seek_cue(src, media, track, ticks)?
+  if dynamic != 0
+    guard 0 < floor
+    guard ticks == floor
+  cursor = anchor
+  bound = 0
+  base = 0
+  video = 0
+  all = 0
+  packet:
+  invoke mkv_packet_detail(src, limit, cursor, bound, base, video, track, tracks, trackEnd, all, next, stop, clock, tn, pts, key, pos, a, b, duration, lace, pad) ?
+  if tn != 0
+    guard pts != 0x8000000000000000 else advance
+    guard pts >= floor else advance
+    guard key != 0 else advance
+    guard lace == 0
+    position = pos
+    payload = a
+    length = b -% a
+    timestamp = pts
+    return
+    advance:
+    cursor = next
+    bound = stop
+    base = clock
+    drop next, stop, clock, tn, pts, key, pos, a, b, duration, lace, pad
+    goto packet
+  fail

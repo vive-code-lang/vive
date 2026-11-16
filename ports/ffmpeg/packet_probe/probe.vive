@@ -1,50 +1,37 @@
 import demux.vive
 
-private proc select_row in selected:word count:word row:PacketRow next?:word ok selected count next err selected count
-surface frame {
-  let stream:word, pts:word, dts:word, duration:word, size:word, flags:word;
-  unpack(row, stream, pts, dts, duration, size, flags);
-  if selected != 0xffffffffffffffff {
-    guard selected == stream else skipped;
-  }
-  invoke write_row(count, stream, pts, dts, duration, size, flags) else refused;
-  next = count +% 1;
-  return ok;
-skipped:
-  next = count;
-  return ok;
-refused:
-  return err;
-}
-end
+private fn select_row(selected count:word, take row:PacketRow) -> next:word
+  let stream pts dts duration size flags:word
+  unpack(row, stream, pts, dts, duration, size, flags)
+  if selected != 0xffffffffffffffff
+    guard selected == stream else skipped
+  invoke write_row(count, stream, pts, dts, duration, size, flags) ?
+  return count +% 1
+  skipped:
+  return count
 
-proc show_packets in selected:word limit:word count?:word ok = count err =
-surface frame {
-  let demux:Demux, empty:EmptyPacket, packet:Packet, row:PacketRow, error:word, total:word, next:word;
-  invoke demux_open(demux) else refused;
-  invoke demux_info(demux) else close_error;
-  total = 0;
-  if total != limit {
-    invoke packet_new(empty) else close_error;
-  read:
-    invoke demux_read(demux, empty, packet, error) else ended;
-    invoke packet_row(packet, empty, row) else release_error;
-    invoke select_row(selected, total, row, next) else release_error;
-    move(next, total);
-    guard total == limit -> finish, read;
-  ended:
-    guard error == 0 -> finish, release_error;
-  finish:
-    invoke empty_free(empty) else close_error;
-  }
-  invoke demux_close(demux) else refused;
-  count = total;
-  return ok;
-release_error:
-  invoke empty_free(empty) -> close_error, close_error;
-close_error:
-  invoke demux_close(demux) -> refused, refused;
-refused:
-  return err;
-}
-end
+fn show_packets(selected limit:word) -> count:word
+  let demux:Demux, empty:EmptyPacket, packet:Packet, row:PacketRow, error next:word
+  invoke demux_open(demux) else refused
+  invoke demux_info(demux) else close_error
+  total = 0
+  if total != limit
+    invoke packet_new(empty) else close_error
+    read:
+    invoke demux_read(demux, empty, packet, error) else ended
+    invoke packet_row(packet, empty, row) else release_error
+    invoke select_row(selected, total, row, next) else release_error
+    move(next, total)
+    guard total == limit -> finish, read
+    ended:
+    guard error == 0 else release_error
+    finish:
+    invoke empty_free(empty) else close_error
+  invoke demux_close(demux) else refused
+  return total
+  release_error:
+  invoke empty_free(empty) -> close_error, close_error
+  close_error:
+  invoke demux_close(demux) -> refused, refused
+  refused:
+  fail

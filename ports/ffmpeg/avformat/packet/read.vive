@@ -7,41 +7,25 @@ resource PacketRead packet:word status:word flags:word
 private foreign trusted nounwind proc read_packet c ff_vive_packet_read in io:word packet:word size:word status?:word flags?:word ok = status flags err =
 private foreign trusted nounwind proc publish c ff_vive_packet_publish in packet:word flags:word stream:word ok = err =
 
-proc ff_packet_receive in io:word packet:word size:word item?:PacketRead ok = item err =
-surface frame {
-  let handle:word, status:word, flags:word;
-  invoke read_packet(io, packet, size, status, flags) ?;
-  handle = packet;
-  pack(item, handle, status, flags);
-  return ok;
-}
-end
+fn ff_packet_receive(io packet size:word) -> item:PacketRead
+  let status flags:word
+  invoke read_packet(io, packet, size, status, flags) ?
+  handle = packet
+  pack(item, handle, status, flags)
 
-proc ff_packet_take in item:PacketRead packet?:word status?:word flags?:word ok packet status flags err -
-surface frame {
-  unpack(item, packet, status, flags);
-  return ok;
-}
-end
+fn ff_packet_take(take item:PacketRead) -> packet status flags:word
+  unpack(item, packet, status, flags)
 
-private proc finish in item:PacketRead corrupt:word result?:word ok corrupt result err corrupt
-surface frame {
-  let packet:word, status:word, flags:word, mask:word, stream:word;
-  invoke ff_packet_take(item, packet, status, flags) ?;
-  mask = corrupt ^ 0xffffffffffffffff;
-  flags = flags & mask;
-  stream = 0;
-  invoke publish(packet, flags, stream) ?;
-  result = status;
-  return ok;
-}
-end
+private fn finish(take item:PacketRead, corrupt:word) -> result:word
+  let packet status flags:word
+  invoke ff_packet_take(item, packet, status, flags) ?
+  mask = corrupt ^ 0xffffffffffffffff
+  flags &= mask
+  stream = 0
+  invoke publish(packet, flags, stream) ?
+  result = status
 
-proc ff_packet_read in io:word packet:word size:word corrupt:word result?:word ok = result err =
-surface frame {
-  let pending:PacketRead;
-  invoke ff_packet_receive(io, packet, size, pending) ?;
-  invoke finish(pending, corrupt, result) ?;
-  return ok;
-}
-end
+fn ff_packet_read(io packet size corrupt:word) -> result:word
+  let pending:PacketRead
+  invoke ff_packet_receive(io, packet, size, pending) ?
+  invoke finish(pending, corrupt, result) ?

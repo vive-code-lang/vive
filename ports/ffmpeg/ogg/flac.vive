@@ -3,197 +3,152 @@ import ../flac_stream.vive
 
 # Ogg FLAC 1.0 maps its first packet to a 9-byte prefix and the ordinary
 # native fLaC/STREAMINFO. A zero count means the metadata count is unknown.
-proc ogg_flac_ident in src:bytes strict:word channels?:word rate?:word bits?:word bound?:word following?:word ok = channels rate bits bound following err =
-surface frame {
-  let n:word, m:word, v:word, rem:word, ch:word, hz:word, bps:word, block:word, header:word;
-  n = src.len;
-  guard 51 <= n;
-  m = src.u32be[0];
-  guard m == 0x7f464c41;
-  v = src[4];
-  guard v == 0x43;
-  v = src[5];
-  guard v == 1;
-  if strict != 0 {
-    guard n == 51;
-    v = src[6];
-    guard v == 0;
-  }
-  rem = src.u16be[7];
-  invoke flac_stream_fields(src[9,42], ch, hz, bps, block, header) ?;
-  guard header == 0;
-  channels = ch;
-  rate = hz;
-  bits = bps;
-  bound = block;
-  following = rem;
-  return ok;
-}
-end
+fn ogg_flac_ident(src:bytes, strict:word) -> channels rate bits bound following:word
+  let ch hz bps block header:word
+  n = src.len
+  guard 51 <= n
+  m = src.u32be[0]
+  guard m == 0x7f464c41
+  v = src[4]
+  guard v == 0x43
+  v = src[5]
+  guard v == 1
+  if strict != 0
+    guard n == 51
+    v = src[6]
+    guard v == 0
+  rem = src.u16be[7]
+  invoke flac_stream_fields(src[9,42], ch, hz, bps, block, header) ?
+  guard header == 0
+  channels = ch
+  rate = hz
+  bits = bps
+  bound = block
+  following = rem
 
 # Count supported logical streams by their BOS identification packet. Other
 # serials can be interleaved without disturbing the selected partial packet.
-proc ogg_flac_select in page:bytes serial:word flags:word ordinal:word wanted:word selected:word take?:word new_ordinal?:word new_serial?:word ok = take new_ordinal new_serial err =
-surface frame {
-  let bos:word, n:word, start:word, next:word, len:word, done:word, gp:word, magic:word, at:word, choice:word, count:word, pick:word, index:word, last:word, stamp:word;
-  choice = 0;
-  count = ordinal;
-  pick = selected;
-  if selected != 0xffffffffffffffff {
-    guard selected == serial -> select, output;
-  }
-  bos = flags & 2;
-  guard bos == 2 -> first, output;
-first:
-  n = page[26];
-  guard n == 0 -> output, packet;
-packet:
-  start = n +% 27;
-  index = 0;
-  last = 0;
-  stamp = 0;
-  invoke ogg_piece(page, index, start, last, stamp, next, len, done, gp) ?;
-  guard done == 1 -> size, output;
-size:
-  guard 5 <= len -> signature, output;
-signature:
-  magic = page.u32be[start];
-  guard magic == 0x7f464c41 -> tail, output;
-tail:
-  at = start +% 4;
-  magic = page[at];
-  guard magic == 0x43 -> match, output;
-match:
-  count = ordinal +% 1;
-  guard ordinal == wanted -> choose, output;
-choose:
-  pick = serial;
-select:
-  choice = 1;
-output:
-  take = choice;
-  new_ordinal = count;
-  new_serial = pick;
-  return ok;
-}
-end
+fn ogg_flac_select(edit page:bytes, serial flags ordinal wanted selected:word) -> take new_ordinal new_serial:word
+  let bos:word, n:word, start:word, next:word, len:word, done:word, gp:word, magic:word, at:word, choice:word, count:word, pick:word, index:word, last:word, stamp:word
+  choice = 0
+  count = ordinal
+  pick = selected
+  if selected != 0xffffffffffffffff
+    guard selected == serial -> select, output
+  bos = flags & 2
+  guard bos == 2 -> first, output
+  first:
+  n = page[26]
+  guard n == 0 -> output, packet
+  packet:
+  start = n +% 27
+  index = 0
+  last = 0
+  stamp = 0
+  invoke ogg_piece(page, index, start, last, stamp, next, len, done, gp) ?
+  guard done == 1 -> size, output
+  size:
+  guard 5 <= len -> signature, output
+  signature:
+  magic = page.u32be[start]
+  guard magic == 0x7f464c41 -> tail, output
+  tail:
+  at = start +% 4
+  magic = page[at]
+  guard magic == 0x43 -> match, output
+  match:
+  count = ordinal +% 1
+  guard ordinal == wanted -> choose, output
+  choose:
+  pick = serial
+  select:
+  choice = 1
+  output:
+  take = choice
+  new_ordinal = count
+  new_serial = pick
 
 # An Ogg group opens all logical streams with BOS pages before any other
 # page. Stock treats a later one-stream/same-codec group as a replacement
 # AVStream; strict selection continues to identify each serial separately.
-proc ogg_flac_chain in page:bytes state:mutbytes strict:word selected:word serial:word flags:word group:word started:word base:word count?:word begun?:word offset?:word action?:word ok = count begun offset action err =
-surface frame {
-  let bos:word, ns:word, head:word, ix:word, last:word, stamp:word, next:word, len:word, complete:word, gp:word, ch:word, rate:word, bits:word, block:word, headers:word, old:word, previous:word, room:word, sum:word;
-  bos = flags & 2;
-  if bos == 0 {
-    count = group;
-    begun = 1;
-    offset = base;
-    action = 0;
-    return ok;
-  }
-  if started == 0 {
-    count = group +% 1;
-    begun = 0;
-    offset = base;
-    action = 0;
-    return ok;
-  }
-  guard strict == 0 -> replacement, independent;
-independent:
-  count = group;
-  begun = started;
-  offset = base;
-  action = 0;
-  return ok;
-replacement:
-  guard group == 1;
-  if selected == 0xffffffffffffffff {
-    count = group;
-    begun = started;
-    offset = base;
-    action = 2;
-    return ok;
-  }
-  guard selected == serial -> independent, verify;
-verify:
-  ns = page[26];
-  head = ns +% 27;
-  ix = 0;
-  last = 0;
-  stamp = 0;
-  invoke ogg_piece(page, ix, head, last, stamp, next, len, complete, gp) ?;
-  guard complete == 1;
-  invoke ogg_flac_ident(page[head,len], strict, ch, rate, bits, block, headers) ?;
-  old = state.u64le[0];
-  guard old == 2;
-  old = state.u64le[8];
-  guard old == ch;
-  old = state.u64le[16];
-  guard old == rate;
-  old = state.u64le[24];
-  guard old == bits;
-  previous = state.u64le[48];
-  guard 0 < previous;
-  room = 0x7fffffffffffffff -% previous;
-  guard base <= room;
-  sum = base +% previous;
-  state.u64le[0] = 0;
-  count = group;
-  begun = started;
-  offset = sum;
-  action = 1;
-  return ok;
-}
-end
+fn ogg_flac_chain(page:bytes, state:mutbytes, strict selected serial flags group started base:word) -> count begun offset action:word
+  let next len complete gp ch rate bits block headers:word
+  bos = flags & 2
+  if bos == 0
+    return group, 1, base, 0
+  if started == 0
+    count = group +% 1
+    begun = 0
+    offset = base
+    action = 0
+    return
+  guard strict != 0 else replacement
+  independent:
+  return group, started, base, 0
+  replacement:
+  guard group == 1
+  if selected == 0xffffffffffffffff
+    return group, started, base, 2
+  guard selected != serial else independent
+  head = page[26] +% 27
+  ix = 0
+  last = 0
+  stamp = 0
+  invoke ogg_piece(page, ix, head, last, stamp, next, len, complete, gp) ?
+  guard complete == 1
+  invoke ogg_flac_ident(page[head,len], strict, ch, rate, bits, block, headers) ?
+  old = state.u64le[0]
+  guard old == 2
+  old = state.u64le[8]
+  guard old == ch
+  old = state.u64le[16]
+  guard old == rate
+  old = state.u64le[24]
+  guard old == bits
+  previous = state.u64le[48]
+  guard 0 < previous
+  room = 0x7fffffffffffffff -% previous
+  guard base <= room
+  sum = base +% previous
+  state.u64le[0] = 0
+  count = group
+  begun = started
+  offset = sum
+  action = 1
 
 # Validate a native encoded FLAC frame, then derive its PCM sample interval
 # from the frame header. This is also the granule of a page ending here.
-proc ogg_flac_range in packet:bytes channels:word rate:word bits:word bound:word verify:word pts?:word duration?:word end?:word ok = pts duration end err =
-surface frame {
-  let n:word, footer:word, stop:word, samples:word, assignment:word, strategy:word, number:word, first:word, start:word, zero:word;
-  n = packet.len;
-  guard 2 <= n;
-  footer = n -% 2;
-  zero = 0;
-  invoke flac_parse_frame_header(packet, zero, channels, rate, bits, bound, samples, assignment, strategy, number, first) ?;
-  guard first <= footer;
-  if verify != 0 {
-    invoke flac_frame_footer(packet, zero, footer, stop) ?;
-  }
-  if strategy == 0 {
-    start = number *% bound;
-    goto output;
-  }
-  start = number;
-output:
-  pts = start;
-  duration = samples;
-  end = start +% samples;
-  return ok;
-}
-end
+fn ogg_flac_range(packet:bytes, channels rate bits bound verify:word) -> pts duration end:word
+  let stop samples assignment strategy number first:word
+  n = packet.len
+  guard 2 <= n
+  footer = n -% 2
+  zero = 0
+  invoke flac_parse_frame_header(packet, zero, channels, rate, bits, bound, samples, assignment, strategy, number, first) ?
+  guard first <= footer
+  if verify != 0
+    invoke flac_frame_footer(packet, zero, footer, stop) ?
+  if strategy == 0
+    start = number *% bound
+    goto output
+  start = number
+  output:
+  pts = start
+  duration = samples
+  end = start +% samples
 
 # Compare independently rounded page endpoint times as the registered muxer
 # does. Two equal times and an unfinished page preserve insertion order.
-proc ogg_flac_earlier in a:word rate_a:word b:word rate_b:word earlier?:word ok = earlier err =
-surface frame {
-  let left:word, right:word;
-  guard a == 0xffffffffffffffff -> no, valid_a;
-valid_a:
-  guard b == 0xffffffffffffffff -> no, compare;
-compare:
-  invoke ogg_sample_time(a, rate_a, left) ?;
-  invoke ogg_sample_time(b, rate_b, right) ?;
-  guard left < right -> yes, no;
-yes:
-  earlier = 1;
-  return ok;
-no:
-  earlier = 0;
-  return ok;
-}
-end
+fn ogg_flac_earlier(a rate_a b rate_b:word) -> earlier:word
+  let left right:word
+  guard a != 0xffffffffffffffff else no
+  guard b != 0xffffffffffffffff else no
+  invoke ogg_sample_time(a, rate_a, left) ?
+  invoke ogg_sample_time(b, rate_b, right) ?
+  guard left < right else no
+  return 1
+  no:
+  earlier = 0
 
 proc ogg_stream_serial in first:word index:word serial?:word ok = serial err =
 surface {
@@ -208,436 +163,332 @@ end
 # remaining header count, sample endpoint, and first-metadata-seen.
 # A complete packet changes that state only after validation. Native output
 # spans are offsets into packet. Audio receives kind 1 and metadata kind 0.
-proc ogg_flac_packet in packet:bytes state:mutbytes strict:word gp:word base:word kind?:word start?:word size?:word pts?:word duration?:word ok = kind start size pts duration err =
-surface frame {
-  let n:word, cap:word, phase:word, ch:word, hz:word, bps:word, block:word, rem:word, previous:word, first:word, value:word, len:word, last:word, next:word, at:word, samples:word, end:word, room:word, entry:word, entries:word, layout:word, kept:word, metadata_size:word;
-  cap = state.len;
-  guard 64 <= cap;
-  n = packet.len;
-  phase = state.u64le[0];
-  if phase == 0 {
-    invoke ogg_flac_ident(packet, strict, ch, hz, bps, block, rem) ?;
-    if strict != 0 {
-      guard gp == 0;
-    }
-    if rem == 0 {
-      rem = 0xffffffffffffffff;
-    }
-    state.u64le[0] = 1;
-    state.u64le[8] = ch;
-    state.u64le[16] = hz;
-    state.u64le[24] = bps;
-    state.u64le[32] = block;
-    state.u64le[40] = rem;
-    state.u64le[48] = 0;
-    state.u64le[56] = 0;
-    kind = 0;
-    start = 9;
-    guard base == 0 -> first_ident, replacement_metadata;
-  first_ident:
-    size = 42;
-    pts = 0;
-    duration = 0;
-    return ok;
-  replacement_metadata:
-    size = 0;
-    pts = base;
-    duration = 0;
-    return ok;
-  }
-  if phase == 1 {
-    invoke flac_stream_block(packet, value, len, last) ?;
-    at = len +% 4;
-    guard at == n;
-    rem = state.u64le[40];
-    guard strict == 0 -> header_progress, first_check;
-  first_check:
-    first = state.u64le[56];
-    if first == 0 {
-      guard value == 4;
-    }
-    if value == 4 {
-      ch = state.u64le[8];
-      invoke ogg_flac_comment_plan(packet, ch, entry, entries, layout, kept, metadata_size) ?;
-    }
-    guard gp == 0xffffffffffffffff -> header_progress, stamp;
-  stamp:
-    guard gp == 0;
-  header_progress:
-    guard rem == 0xffffffffffffffff -> phase_update, count;
-  count:
-    if strict != 0 {
-      guard 0 < rem;
-    }
-    rem = rem -% 1;
-    guard strict == 0 -> phase_update, check_last;
-  check_last:
-    if last == 0 {
-      guard 0 < rem;
-      goto phase_update;
-    }
-    guard rem == 0;
-  phase_update:
-    next = last +% 1;
-    state.u64le[0] = next;
-    state.u64le[40] = rem;
-    state.u64le[56] = 1;
-    kind = 0;
-    start = 0;
-    guard base == 0 -> first_metadata, replacement_metadata;
-  first_metadata:
-    size = n;
-    pts = 0;
-    duration = 0;
-    return ok;
-  }
-  guard phase == 2;
-  ch = state.u64le[8];
-  hz = state.u64le[16];
-  bps = state.u64le[24];
-  block = state.u64le[32];
-  invoke ogg_flac_range(packet, ch, hz, bps, block, strict, at, samples, end) ?;
-  guard strict == 0 -> put_audio, continuity;
-continuity:
-  previous = state.u64le[48];
-  guard previous == at;
-  guard gp == 0xffffffffffffffff -> put_audio, granule;
-granule:
-  guard gp == end;
-put_audio:
-  room = 0x7fffffffffffffff -% end;
-  guard base <= room;
-  state.u64le[48] = end;
-  kind = 1;
-  start = 0;
-  size = n;
-  pts = base +% at;
-  duration = samples;
-  return ok;
-}
-end
+fn ogg_flac_packet(packet:bytes, state:mutbytes, strict gp base:word) -> kind start size pts duration:word
+  let value len last samples end entry entries layout kept metadata_size:word
+  cap = state.len
+  guard 64 <= cap
+  n = packet.len
+  phase = state.u64le[0]
+  if phase == 0
+    ch, hz, bps, block, rem = ogg_flac_ident(packet, strict)?
+    if strict != 0
+      guard gp == 0
+    if rem == 0
+      rem = 0xffffffffffffffff
+    state.u64le[0] = 1
+    state.u64le[8] = ch
+    state.u64le[16] = hz
+    state.u64le[24] = bps
+    state.u64le[32] = block
+    state.u64le[40] = rem
+    state.u64le[48] = 0
+    state.u64le[56] = 0
+    kind = 0
+    start = 9
+    guard base == 0 else replacement_metadata
+    size = 42
+    pts = 0
+    duration = 0
+    return
+    replacement_metadata:
+    size = 0
+    pts = base
+    duration = 0
+    return
+  if phase == 1
+    value, len, last = flac_stream_block(packet)?
+    at = len +% 4
+    guard at == n
+    rem = state.u64le[40]
+    guard strict != 0 else header_progress
+    first = state.u64le[56]
+    if first == 0
+      guard value == 4
+    if value == 4
+      ch = state.u64le[8]
+      entry, entries, layout, kept, metadata_size = ogg_flac_comment_plan(packet, ch)?
+    guard gp != 0xffffffffffffffff else header_progress
+    guard gp == 0
+    header_progress:
+    guard rem != 0xffffffffffffffff else phase_update
+    if strict != 0
+      guard 0 < rem
+    rem -%= 1
+    guard strict != 0 else phase_update
+    if last == 0
+      guard 0 < rem
+      goto phase_update
+    guard rem == 0
+    phase_update:
+    next = last +% 1
+    state.u64le[0] = next
+    state.u64le[40] = rem
+    state.u64le[56] = 1
+    kind = 0
+    start = 0
+    guard base == 0 else replacement_metadata
+    size = n
+    pts = 0
+    duration = 0
+    return
+  guard phase == 2
+  ch = state.u64le[8]
+  hz = state.u64le[16]
+  bps = state.u64le[24]
+  block = state.u64le[32]
+  at, samples, end = ogg_flac_range(packet, ch, hz, bps, block, strict)?
+  guard strict != 0 else put_audio
+  previous = state.u64le[48]
+  guard previous == at
+  guard gp != 0xffffffffffffffff else put_audio
+  guard gp == end
+  put_audio:
+  room = 0x7fffffffffffffff -% end
+  guard base <= room
+  state.u64le[48] = end
+  kind = 1
+  start = 0
+  size = n
+  pts = base +% at
+  duration = samples
 
 # Stock's default FLAC decoder does not consult the frame CRC16. The shared
 # checked decoder always does. Only its private PCM input may be normalized,
 # after callbacks consumed the original frame. Transmuxed bytes never change.
-proc ogg_flac_pcm_footer in packet:mutbytes strict:word changed?:word ok = changed err =
-surface frame {
-  let n:word, at:word, start:word, seed:word, crc:word, stored:word;
-  guard strict == 0 -> inspect, unchanged;
-inspect:
-  n = packet.len;
-  guard 2 <= n;
-  at = n -% 2;
-  start = 0;
-  seed = 0;
-  invoke flac_crc16(packet, start, at, seed, crc) ?;
-  stored = packet.u16be[at];
-  guard crc == stored -> unchanged, correct;
-correct:
-  packet.u16be[at] = crc;
-  changed = 1;
-  return ok;
-unchanged:
-  changed = 0;
-  return ok;
-}
-end
+fn ogg_flac_pcm_footer(edit packet:mutbytes, strict:word) -> changed:word
+  let crc:word
+  guard strict == 0 else unchanged
+  n = packet.len
+  guard 2 <= n
+  at = n -% 2
+  start = 0
+  seed = 0
+  invoke flac_crc16(packet, start, at, seed, crc) ?
+  stored = packet.u16be[at]
+  guard crc != stored else unchanged
+  packet.u16be[at] = crc
+  return 1
+  unchanged:
+  changed = 0
 
-proc ogg_flac_finish in state:bytes strict:word pending:word eos:word samples?:word ok = samples err =
-surface frame {
-  let phase:word, end:word;
-  phase = state.u64le[0];
-  guard phase == 2;
-  end = state.u64le[48];
-  if strict == 0 {
+fn ogg_flac_finish(state:bytes, strict pending eos:word) -> samples:word
+  phase = state.u64le[0]
+  guard phase == 2
+  end = state.u64le[48]
+  if strict == 0
     # The registered Ogg demuxer requires the first non-header packet.
-    guard 0 < end;
-    goto done;
-  }
-  guard eos == 1;
-  guard pending == 0;
-done:
-  samples = end;
-  return ok;
-}
-end
+    guard 0 < end
+    goto done
+  guard eos == 1
+  guard pending == 0
+  done:
+  samples = end
 
-proc ogg_flac_shape in state:bytes channels?:word rate?:word bits?:word block?:word capacity?:word ok = channels rate bits block capacity err =
-surface frame {
-  let phase:word, ch:word, hz:word, bps:word, max:word, width:word, stride:word;
-  phase = state.u64le[0];
-  guard phase == 2;
-  ch = state.u64le[8];
-  hz = state.u64le[16];
-  bps = state.u64le[24];
-  max = state.u64le[32];
-  if bps <= 16 {
-    width = 2;
-    goto output;
-  }
-  width = 4;
-output:
-  stride = width *% ch;
-  capacity = stride *% max;
-  channels = ch;
-  rate = hz;
-  bits = bps;
-  block = max;
-  return ok;
-}
-end
+fn ogg_flac_shape(state:bytes) -> channels rate bits block capacity:word
+  phase = state.u64le[0]
+  guard phase == 2
+  ch = state.u64le[8]
+  hz = state.u64le[16]
+  bps = state.u64le[24]
+  max = state.u64le[32]
+  if bps <= 16
+    width = 2
+    goto output
+  width = 4
+  output:
+  capacity = (width *% ch) *% max
+  channels = ch
+  rate = hz
+  bits = bps
+  block = max
 
 # Native STREAMINFO and audio frames keep their original bytes while the
 # Ogg identification prefix declares the required Vorbis-comment packet.
-proc ogg_flac_write_ident in native:bytes dst:mutbytes written?:word ok = written err =
-surface frame {
-  let ch:word, hz:word, bits:word, bound:word, h:word, cap:word, i:word, at:word, v:word;
-  invoke flac_stream_fields(native, ch, hz, bits, bound, h) ?;
-  cap = dst.len;
-  guard 51 <= cap;
-  dst.u32be[0] = 0x7f464c41;
-  dst.u32be[4] = 0x43010000;
-  dst[8] = 1;
-  i = 0;
-  while i != 42 {
-    v = native[i];
-    at = i +% 9;
-    dst[at] = v;
-    i = i +% 1;
-  }
-  dst[13] = 0;
-  written = 51;
-  return ok;
-}
-end
+fn ogg_flac_write_ident(native:bytes, dst:mutbytes) -> written:word
+  let ch hz bits bound h:word
+  invoke flac_stream_fields(native, ch, hz, bits, bound, h) ?
+  cap = dst.len
+  guard 51 <= cap
+  dst.u32be[0] = 0x7f464c41
+  dst.u32be[4] = 0x43010000
+  dst[8] = 1
+  i = 0
+  while i != 42
+    v = native[i]
+    at = i +% 9
+    dst[at] = v
+    i +%= 1
+  dst[13] = 0
+  written = 51
 
 # A Vorbis comment is a little-endian count followed by un-terminated UTF-8.
-private proc ogg_string in src:bytes pos:word at?:word end?:word ok = at end err =
-surface frame {
-  let n:word, cap:word, first:word, room:word;
-  n = src.u32le[pos];
-  first = pos +% 4;
-  cap = src.len;
-  room = cap -% first;
-  guard n <= room;
-  at = first;
-  end = first +% n;
-  return ok;
-}
-end
+private fn ogg_string(src:bytes, pos:word) -> at end:word
+  n = src.u32le[pos]
+  first = pos +% 4
+  room = src.len -% first
+  guard n <= room
+  at = first
+  end = first +% n
 
-private proc ogg_layout_key in src:bytes at:word end:word yes?:word ok = yes err =
-surface frame {
-  let n:word, i:word, p:word, char:word, want:word;
-  n = end -% at;
-  guard 34 <= n -> start, no;
-start:
-  i = 0;
-next:
-  p = at +% i;
-  char = src[p];
-  guard char < 65 -> match, uppercase;
-uppercase:
-  guard char <= 90 -> lower, match;
-lower:
-  char = char +% 32;
-match:
-  want = i;
-  invoke flac_mask_tag(want) ?;
-  guard want == char -> again, no;
-again:
-  i = i +% 1;
-  guard i < 34 -> next, found;
-found:
-  yes = 1;
-  return ok;
-no:
-  yes = 0;
-  return ok;
-}
-end
+private fn ogg_layout_key(src:bytes, at end:word) -> yes:word
+  n = end -% at
+  guard 34 <= n else no
+  i = 0
+  next:
+  p = at +% i
+  char = src[p]
+  guard char >= 65 else match
+  guard char <= 90 else match
+  char +%= 32
+  match:
+  want = i
+  invoke flac_mask_tag(want) ?
+  guard want == char else no
+  i +%= 1
+  guard i >= 34 else next
+  return 1
+  no:
+  yes = 0
 
-private proc ogg_omit_tag in src:bytes at:word end:word mask:word yes?:word ok = yes err =
-surface frame {
-  let len:word, name:word;
-  len = end -% at;
-  guard 8 <= len -> encoder, layout;
-encoder:
-  name = src.u64be[at];
-  name = name & 0xdfdfdfdfdfdfdfff;
-  guard name == 0x454e434f4445523d -> omit, layout;
-layout:
-  if mask != 0 {
-    invoke ogg_layout_key(src, at, end, yes) ?;
-    return ok;
-  omit:
-    yes = 1;
-    return ok;
-  }
-  yes = 0;
-  return ok;
-}
-end
+private fn ogg_omit_tag(src:bytes, at end mask:word) -> yes:word
+  len = end -% at
+  guard 8 <= len else layout
+  name = src.u64be[at]
+  name &= 0xdfdfdfdfdfdfdfff
+  guard name != 0x454e434f4445523d else omit
+  layout:
+  if mask != 0
+    return ogg_layout_key(src, at, end)?
+    omit:
+    return 1
+  yes = 0
 
 # FFmpeg's bitexact vendor is the six literal bytes 'ffmpeg'. The native
 # FLAC reader consumes its recognized speaker-mask tag into the stream layout.
 # Other user comments retain their order and payload.
-proc ogg_flac_comment_plan in src:bytes channels:word first?:word entries?:word layout?:word kept?:word size?:word ok = first entries layout kept size err =
-surface frame {
-  let n:word, tag:word, len:word, last:word, header:word, items:word, at:word, end:word, count:word, total:word, saved:word, pos:word, mask:word, remove:word, bytes:word, zero:word;
-  n = src.len;
-  saved = 0;
-  total = 18;
-  mask = 0;
-  count = 0;
-  items = 0;
-  if n != 0 {
-    invoke flac_stream_block(src, tag, len, last) ?;
-    guard tag == 4;
-    header = len +% 4;
-    guard n == header;
-    zero = 0;
-    drop(mask);
-    invoke flac_stream_layout(src[4,len], channels, zero, mask) ?;
-    pos = 4;
-    invoke ogg_string(src, pos, at, end) ?;
-    count = src.u32le[end];
-    items = end +% 4;
-    pos = items;
-    saved = count;
-    while saved != 0 {
-      drop(at);
-      drop(end);
-      invoke ogg_string(src, pos, at, end) ?;
-      invoke ogg_omit_tag(src, at, end, mask, remove) ?;
-      if remove == 0 {
-        drop(remove);
-        goto keep;
-      }
-      drop(remove);
-      goto advance;
-    keep:
-      bytes = end -% pos;
-      total = total +% bytes;
-      zero = zero +% 1;
-    advance:
-      pos = end;
-      saved = saved -% 1;
-    }
-    guard pos == n;
-    saved = zero;
-  }
-  first = items;
-  entries = count;
-  layout = mask;
-  kept = saved;
-  size = total;
-  return ok;
-}
-end
+fn ogg_flac_comment_plan(src:bytes, channels:word) -> first entries layout kept size:word
+  let tag len last at end remove:word
+  n = src.len
+  saved = 0
+  total = 18
+  mask = 0
+  count = 0
+  items = 0
+  if n != 0
+    tag, len, last = flac_stream_block(src)?
+    guard tag == 4
+    header = len +% 4
+    guard n == header
+    zero = 0
+    drop(mask)
+    invoke flac_stream_layout(src[4,len], channels, zero, mask) ?
+    pos = 4
+    at, end = ogg_string(src, pos)?
+    count = src.u32le[end]
+    items = end +% 4
+    pos = items
+    saved = count
+    while saved != 0
+      drop(at)
+      drop(end)
+      at, end = ogg_string(src, pos)?
+      remove = ogg_omit_tag(src, at, end, mask)?
+      if remove == 0
+        drop(remove)
+        goto keep
+      drop(remove)
+      goto advance
+      keep:
+      bytes = end -% pos
+      total +%= bytes
+      zero +%= 1
+      advance:
+      pos = end
+      saved -%= 1
+    guard pos == n
+    saved = zero
+  first = items
+  entries = count
+  layout = mask
+  kept = saved
+  size = total
 
 # The registered muxer writes LIBAVFORMAT_IDENT in both vendor locations.
 # The pinned FFmpeg 8.1.1 libavformat identifier is "Lavf62.12.101".
-private proc ogg_vendor in dst:mutbytes at:word ok = err =
-surface frame {
-  let pos:word;
-  dst.u64be[at] = 0x4c61766636322e31;
-  pos = at +% 8;
-  dst.u32be[pos] = 0x322e3130;
-  pos = pos +% 4;
-  dst[pos] = 0x31;
-  return ok;
-}
-end
+private fn ogg_vendor(dst:mutbytes, at:word)
+  dst.u64be[at] = 0x4c61766636322e31
+  pos = at +% 8
+  dst.u32be[pos] = 0x322e3130
+  pos +%= 4
+  dst[pos] = 0x31
 
-proc ogg_flac_comment_mode in native:bytes dst:mutbytes channels:word exact:word written?:word ok = written err =
-surface frame {
-  let pos:word, entries:word, mask:word, kept:word, size:word, cap:word, length:word, at:word, end:word, remove:word, out:word, from:word, v:word;
-  invoke ogg_flac_comment_plan(native, channels, pos, entries, mask, kept, size) ?;
-  if exact == 0 {
-    size = size +% 32;
-    kept = kept +% 1;
-  }
-  guard size <= 0x1000003;
-  cap = dst.len;
-  guard size <= cap;
-  length = size -% 4;
-  dst[0] = 0x84;
-  dst.u24be[1] = length;
-  if exact == 0 {
-    dst.u32le[4] = 13;
-    out = 8;
-    invoke ogg_vendor(dst, out) ?;
-    dst.u32le[21] = kept;
-    out = 25;
-    goto entry;
-  }
-  dst.u32le[4] = 6;
-  dst.u32be[8] = 0x66666d70;
-  dst.u16be[12] = 0x6567;
-  dst.u32le[14] = kept;
-  out = 18;
-entry:
-  if entries != 0 {
-    invoke ogg_string(native, pos, at, end) ?;
-    invoke ogg_omit_tag(native, at, end, mask, remove) ?;
-    if remove == 0 {
-      drop(remove);
-      goto keep;
-    }
-    drop(remove);
-    goto next;
-  keep:
-    from = pos;
-  copy:
-    guard from == end -> next, byte;
-  byte:
-    v = native[from];
-    dst[out] = v;
-    from = from +% 1;
-    out = out +% 1;
-    goto copy;
-  next:
-    pos = end;
-    drop(at);
-    drop(end);
-    entries = entries -% 1;
-    goto entry;
-  }
-  if exact == 0 {
-    dst.u32le[out] = 21;
-    out = out +% 4;
-    dst.u64be[out] = 0x656e636f6465723d;
-    out = out +% 8;
-    invoke ogg_vendor(dst, out) ?;
-    out = out +% 13;
-  }
-  written = out;
-  return ok;
-}
-end
+fn ogg_flac_comment_mode(native:bytes, edit dst:mutbytes, channels exact:word) -> written:word
+  let entries mask kept size at end remove:word
+  pos, entries, mask, kept, size = ogg_flac_comment_plan(native, channels)?
+  if exact == 0
+    size +%= 32
+    kept +%= 1
+  guard size <= 0x1000003
+  cap = dst.len
+  guard size <= cap
+  length = size -% 4
+  dst[0] = 0x84
+  dst.u24be[1] = length
+  if exact == 0
+    dst.u32le[4] = 13
+    out = 8
+    ogg_vendor(dst, out)?
+    dst.u32le[21] = kept
+    out = 25
+    goto entry
+  dst.u32le[4] = 6
+  dst.u32be[8] = 0x66666d70
+  dst.u16be[12] = 0x6567
+  dst.u32le[14] = kept
+  out = 18
+  entry:
+  if entries != 0
+    at, end = ogg_string(native, pos)?
+    remove = ogg_omit_tag(native, at, end, mask)?
+    if remove == 0
+      drop(remove)
+      goto keep
+    drop(remove)
+    goto next
+    keep:
+    from = pos
+    copy:
+    guard from != end else next
+    v = native[from]
+    dst[out] = v
+    from +%= 1
+    out +%= 1
+    goto copy
+    next:
+    pos = end
+    drop(at)
+    drop(end)
+    entries -%= 1
+    goto entry
+  if exact == 0
+    dst.u32le[out] = 21
+    out +%= 4
+    dst.u64be[out] = 0x656e636f6465723d
+    out +%= 8
+    ogg_vendor(dst, out)?
+    out +%= 13
+  written = out
 
-proc ogg_flac_comment in native:bytes dst:mutbytes channels:word written?:word ok = written err =
-surface frame {
-  let exact:word;
-  exact = 1;
-  invoke ogg_flac_comment_mode(native, dst, channels, exact, written) ?;
-  return ok;
-}
-end
+fn ogg_flac_comment(native:bytes, edit dst:mutbytes, channels:word) -> written:word
+  exact = 1
+  written = ogg_flac_comment_mode(native, edit dst, channels, exact)?
 
-proc ogg_flac_native_metadata in header:bytes saved:word length?:word last?:word keep?:word ok = length last keep err =
-surface frame {
-  let kind:word;
-  invoke flac_stream_block(header, kind, length, last) ?;
-  guard saved == 0 -> first, discard;
-first:
-  guard kind == 4 -> comment, discard;
-comment:
-  keep = 1;
-  return ok;
-discard:
-  keep = 0;
-  return ok;
-}
-end
+fn ogg_flac_native_metadata(header:bytes, saved:word) -> length last keep:word
+  let kind:word
+  kind, length, last = flac_stream_block(header)?
+  guard saved == 0 else discard
+  guard kind == 4 else discard
+  keep = 1
+  return
+  discard:
+  keep = 0

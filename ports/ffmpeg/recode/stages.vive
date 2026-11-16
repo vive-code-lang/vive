@@ -17,75 +17,45 @@ held:
 }
 end
 
-proc rec_pending_frame in pending:RecodePending shell:FrameShell retry?:RecodeRetry decoded?:RecodePicture why?:word ok retry decoded err pending shell why
-surface frame {
-  let d:Decoder, p:Packet;
-  unpack(pending, d, p);
-  invoke rec_decode_frame(d, shell, decoded, why) else failed;
-  pack(retry, d, p);
-  return ok;
-failed:
-  pack(pending, d, p);
-  return err;
-}
-end
+fn rec_pending_frame(take pending:RecodePending, take shell:FrameShell) -> retry:RecodeRetry, decoded:RecodePicture ! pending, shell, why:word
+  let d:Decoder, p:Packet
+  unpack(pending, d, p)
+  invoke rec_decode_frame(d, shell, decoded, why) else failed
+  pack(retry, d, p)
+  return
+  failed:
+  pack(pending, d, p)
+  fail
 
-proc rec_retry_packet in retry:RecodeRetry d?:Decoder sent?:SentPacket pending?:RecodePending why?:word ok d sent err pending why
-surface frame {
-  let p:Packet;
-  unpack(retry, d, p);
-  invoke rec_submit_packet(d, p, sent, pending, why) ?;
-  return ok;
-}
-end
+fn rec_retry_packet(take retry:RecodeRetry) -> d:Decoder, sent:SentPacket ! pending:RecodePending, why:word
+  let p:Packet
+  unpack(retry, d, p)
+  invoke rec_submit_packet(d, p, sent, pending, why) ?
 
-proc rec_drop_pending in pending:RecodePending d?:Decoder empty?:EmptyPacket ok d empty err d empty
-surface frame {
-  let p:Packet;
-  unpack(pending, d, p);
-  invoke discard_packet(p, empty) ?;
-  return ok;
-}
-end
+static for (kind, typeName) in [(pending, Pending), (retry, Retry)]
+  fn rec_drop_{kind}(take kind:Recode{typeName}) -> d:Decoder, empty:EmptyPacket ! d empty
+    let p:Packet
+    unpack(kind, d, p)
+    invoke discard_packet(p, empty) ?
 
-proc rec_drop_retry in retry:RecodeRetry d?:Decoder empty?:EmptyPacket ok d empty err d empty
-surface frame {
-  let p:Packet;
-  unpack(retry, d, p);
-  invoke discard_packet(p, empty) ?;
-  return ok;
-}
-end
+fn rec_decoder_flush(take d:Decoder) -> drain:RecodeDraining ! d, why:word
+  invoke decoder_flush(d, why) ?
+  pack(drain, d)
 
-proc rec_decoder_flush in d:Decoder drain?:RecodeDraining why?:word ok drain err d why
-surface frame {
-  invoke decoder_flush(d, why) ?;
-  pack(drain, d);
-  return ok;
-}
-end
+fn rec_draining_frame(edit drain:RecodeDraining, take shell:FrameShell) -> decoded:RecodePicture ! shell, why:word
+  let d:Decoder
+  unpack(drain, d)
+  invoke rec_decode_frame(d, shell, decoded, why) else failed
+  pack(drain, d)
+  return
+  failed:
+  pack(drain, d)
+  fail
 
-proc rec_draining_frame in drain:RecodeDraining shell:FrameShell decoded?:RecodePicture why?:word ok drain decoded err drain shell why
-surface frame {
-  let d:Decoder;
-  unpack(drain, d);
-  invoke rec_decode_frame(d, shell, decoded, why) else failed;
-  pack(drain, d);
-  return ok;
-failed:
-  pack(drain, d);
-  return err;
-}
-end
-
-proc rec_close_draining in drain:RecodeDraining ok - err -
-surface frame {
-  let d:Decoder;
-  unpack(drain, d);
-  invoke decoder_close(d) ?;
-  return ok;
-}
-end
+fn rec_close_draining(take drain:RecodeDraining)
+  let d:Decoder
+  unpack(drain, d)
+  invoke decoder_close(d) ?
 
 # Always return the decoder frame shell. Error 0 is a refused source picture;
 # error 1 means the encoder or sink failed and must not be flushed further.
@@ -120,32 +90,29 @@ end
 
 # Submit NULL to the still-active encoder, receive and write if it refuses
 # for space, then drain all delayed packets through EOF. Consume the encoder.
-proc rec_finish_encoder in e:Mpeg4Encoder w:EncodeWriter slot:PacketShell written:word ok w slot written err w slot written
-surface frame {
-  let drain:DrainingMpeg4, packet:EncodedPacket, why:word;
-flush:
-  invoke enc_flush(e, drain, why) -> drain_packets, flush_refused;
-flush_refused:
-  guard why == 1 else active_error;
-  drop(why);
-  invoke enc_receive(e, slot, packet, why) else active_error;
-  invoke enc_write(w, packet, slot) else active_error;
-  written = written +% 1;
-  goto flush;
-drain_packets:
-  invoke enc_drain(drain, slot, packet, why) else terminal;
-  invoke enc_write(w, packet, slot) else draining_error;
-  written = written +% 1;
-  goto drain_packets;
-terminal:
-  guard why == 0 else draining_error;
-  invoke enc_close_draining(drain) ?;
-  return ok;
-draining_error:
-  invoke enc_close_draining(drain) -> failed, failed;
-active_error:
-  invoke enc_close_encoder(e) -> failed, failed;
-failed:
-  return err;
-}
-end
+fn rec_finish_encoder(take e:Mpeg4Encoder, edit w:EncodeWriter, edit slot:PacketShell, edit written:word)
+  let drain:DrainingMpeg4, packet:EncodedPacket, why:word
+  flush:
+  invoke enc_flush(e, drain, why) -> drain_packets, flush_refused
+  flush_refused:
+  guard why == 1 else active_error
+  drop(why)
+  invoke enc_receive(e, slot, packet, why) else active_error
+  invoke enc_write(w, packet, slot) else active_error
+  written +%= 1
+  goto flush
+  drain_packets:
+  invoke enc_drain(drain, slot, packet, why) else terminal
+  invoke enc_write(w, packet, slot) else draining_error
+  written +%= 1
+  goto drain_packets
+  terminal:
+  guard why == 0 else draining_error
+  invoke enc_close_draining(drain) ?
+  return
+  draining_error:
+  invoke enc_close_draining(drain) -> failed, failed
+  active_error:
+  invoke enc_close_encoder(e) -> failed, failed
+  failed:
+  fail

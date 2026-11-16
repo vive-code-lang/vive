@@ -2,44 +2,28 @@
 # FFmpeg libavutil/rational.c, Copyright (c) 2003 Michael Niedermayer.
 import reduce.vive
 
-proc av_mul_q in a:word b:word c:word d:word n?:word den?:word ok = n den err =
-surface frame {
-  let num:word, prod:word, exact:word, max:word;
-  num = a *% c;
-  prod = b *% d;
-  max = 2147483647;
-  invoke av_reduce(num, prod, max, n, den, exact) ?;
-  return ok;
-}
-end
+signature av_signature(a b c d:word) -> n den:word
+fn av_mul_q: av_signature
+  let exact:word
+  num = a *% c
+  prod = b *% d
+  max = 2147483647
+  n, den, exact = av_reduce(num, prod, max)?
 
-proc av_div_q in a:word b:word c:word d:word n?:word den?:word ok = n den err =
-surface frame {
-  invoke av_mul_q(a, b, d, c, n, den) ?;
-  return ok;
-}
-end
+fn av_div_q(a b c d:word) -> n den:word
+  n, den = av_mul_q(a, b, d, c)?
 
-proc av_add_q in a:word b:word c:word d:word n?:word den?:word ok = n den err =
-surface frame {
-  let num:word, tmp:word, prod:word, exact:word, max:word;
-  num = a *% d;
-  tmp = c *% b;
-  num = num +% tmp;
-  prod = b *% d;
-  max = 2147483647;
-  invoke av_reduce(num, prod, max, n, den, exact) ?;
-  return ok;
-}
-end
+fn av_add_q: av_signature
+  let exact:word
+  num = a *% d
+  tmp = c *% b
+  num +%= tmp
+  prod = b *% d
+  max = 2147483647
+  n, den, exact = av_reduce(num, prod, max)?
 
-proc av_sub_q in a:word b:word c:word d:word n?:word den?:word ok = n den err =
-surface frame {
-  let neg:word;
-  neg = 0 -% c;
-  shl(neg, neg, 32);
-  sar(neg, neg, 32, 64);
-  invoke av_add_q(a, b, neg, d, n, den) ?;
-  return ok;
-}
-end
+fn av_sub_q(a b c d:word) -> n den:word
+  neg = 0 -% c
+  neg <<%= 32
+  sar(neg, neg, 32, 64)
+  n, den = av_add_q(a, b, neg, d)?

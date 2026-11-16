@@ -5,173 +5,143 @@ import packet.vive
 
 # FFmpeg takes decimal seconds here. Keep the public CLI profile unambiguous
 # at its microsecond precision, including .125, 1. and whole seconds.
-proc mkv_time_us in text:bytes us?:word ok = us err =
-surface frame {
-  let n:word, p:word, digit:word, value:word, part:word, scale:word, seen:word;
-  n = text.len;
-  p = 0;
-  value = 0;
-  seen = 0;
-whole:
-  if p != n {
-    digit = text[p];
-    p = p +% 1;
-    if digit != 46 {
-      guard 48 <= digit;
-      guard digit <= 57;
-      guard value <= 922337203684;
-      value = value *% 10;
-      digit = digit -% 48;
-      value = value +% digit;
-      seen = 1;
-      goto whole;
-    }
-    scale = 100000;
-    part = 0;
-  fraction_digit:
-    guard p == n -> combine, next_digit;
-  next_digit:
-    guard 0 < scale;
-    digit = text[p];
-    guard 48 <= digit;
-    guard digit <= 57;
-    digit = digit -% 48;
-    digit = digit *% scale;
-    part = part +% digit;
-    divmod(scale, digit, scale, 10) ?;
-    p = p +% 1;
-    seen = 1;
-    goto fraction_digit;
-  }
-  part = 0;
-combine:
-  guard seen == 1;
-  value = value *% 1000000;
-  value = value +% part;
-  guard value <= 0x7fffffffffffffff;
-  us = value;
-  return ok;
-}
-end
+fn mkv_time_us(text:bytes) -> us:word
+  n = text.len
+  p = 0
+  value = 0
+  seen = 0
+  whole:
+  if p != n
+    digit = text[p]
+    p +%= 1
+    if digit != 46
+      guard 48 <= digit
+      guard digit <= 57
+      guard value <= 922337203684
+      value *%= 10
+      digit -%= 48
+      value +%= digit
+      seen = 1
+      goto whole
+    scale = 100000
+    part = 0
+    fraction_digit:
+    guard p != n else combine
+    guard 0 < scale
+    digit = text[p]
+    guard 48 <= digit
+    guard digit <= 57
+    digit -%= 48
+    digit *%= scale
+    part +%= digit
+    divmod(scale, digit, scale, 10) ?
+    p +%= 1
+    seen = 1
+    goto fraction_digit
+  part = 0
+  combine:
+  guard seen == 1
+  value *%= 1000000
+  value +%= part
+  guard value <= 0x7fffffffffffffff
+  us = value
 
 # One CuePoint can carry separate positions for several tracks. Validate the
 # claimed relative offset against the actual Cluster ID before borrowing it.
-private proc mkv_cue_position in src:bytes p:word end:word track:word base:word limit:word found:word offset:word ok = err =
-surface frame {
-  let next:word, a:word, b:word, wanted:word, id:word, none:word, num:word, pos:word, tag:word, body:word, stop:word, open:word, room:word;
-  wanted = 0xb7;
-  none = 0xffffffffffffffff;
-  num = 0;
-  pos = 0;
-  tag = 0;
-  body = 0;
-  stop = 0;
-  open = 0;
-  found = 0;
-scan:
-  invoke mkv_child(src, p, end, wanted, next, a, b) ?;
-  guard a == 0 -> done, read;
-read:
-  p = next;
-  id = 0xf7;
-  invoke ebml_field(src, a, b, id, none, num) ?;
-  guard num == track -> position, advance;
-position:
-  id = 0xf1;
-  invoke ebml_field(src, a, b, id, none, pos) ?;
-  room = limit -% base;
-  guard pos < room -> validate, advance;
-validate:
-  pos = pos +% base;
-  invoke ebml_element(src, pos, limit, tag, body, stop, open) else advance;
-  guard tag == 0x1f43b675 -> use, advance;
-use:
-  offset = pos;
-  found = 1;
-  goto done;
-advance:
-  drop(next);
-  drop(a);
-  drop(b);
-  goto scan;
-done:
-  return ok;
-}
-end
+private fn mkv_cue_position(src:bytes, edit p:word, end track base limit:word, edit found offset:word)
+  let next a b:word
+  wanted = 0xb7
+  none = 0xffffffffffffffff
+  num = 0
+  pos = 0
+  tag = 0
+  body = 0
+  stop = 0
+  open = 0
+  found = 0
+  scan:
+  next, a, b = mkv_child(src, edit p, end, wanted)?
+  guard a != 0 else done
+  p = next
+  id = 0xf7
+  invoke ebml_field(src, a, b, id, none, num) ?
+  guard num == track else advance
+  id = 0xf1
+  invoke ebml_field(src, a, b, id, none, pos) ?
+  room = limit -% base
+  guard pos < room else advance
+  pos +%= base
+  invoke ebml_element(src, pos, limit, tag, body, stop, open) else advance
+  guard tag == 0x1f43b675 else advance
+  offset = pos
+  found = 1
+  goto done
+  advance:
+  drop next, a, b
+  goto scan
+  done:
 
 # Return the eligible CuePoint and whether the remaining physical packets
 # must extend the index (a missing or last cue). FFmpeg indexes clusters by
 # CueTime, even when the first delay-adjusted packet falls before that time.
-proc mkv_seek_cue in src:bytes media:word track:word target:word anchor?:word floor?:word dynamic?:word ok = anchor floor dynamic err =
-surface frame {
-  let n:word, at:word, tag:word, base:word, limit:word, open:word, zero:word, one:word, wanted:word, next:word, p:word, end:word, after:word, a:word, b:word, id:word, none:word, tick:word, found:word, offset:word, chosen:word, cut:word, seen:word, later:word, total:word;
-  n = src.len;
-  at = 0;
-  tag = 0;
-  base = 0;
-  limit = 0;
-  open = 0;
-  invoke ebml_element(src, at, n, tag, base, limit, open) ?;
-  guard tag == 0x1a45dfa3;
-  at = limit;
-  invoke ebml_element(src, at, n, tag, base, limit, open) ?;
-  guard tag == 0x18538067;
-  zero = 0;
-  one = 1;
-  wanted = 0x1c53bb6b;
-  invoke mkv_segment_section(src, zero, media, one, wanted, next, p, end) ?;
-  chosen = media;
-  cut = 0;
-  seen = 0;
-  later = 0;
-  total = 0;
-  none = 0xffffffffffffffff;
-  tick = 0;
-  found = 0;
-  offset = 0;
-  guard p == 0 -> finish, scan;
-scan:
-  wanted = 0xbb;
-  invoke mkv_child(src, p, end, wanted, after, a, b) ?;
-  guard a == 0 -> finish, read;
-read:
-  p = after;
-  total = total +% 1;
-  id = 0xb3;
-  invoke ebml_field(src, a, b, id, none, tick) ?;
-  guard tick <= 0x7fffffffffffffff;
-  invoke mkv_cue_position(src, a, b, track, base, limit, found, offset) ?;
-  guard found == 0 -> advance, check;
-check:
-  if tick <= target {
-    guard seen == 0 -> choose, nearer;
-  nearer:
-    guard cut <= tick -> choose, advance;
-  choose:
-    chosen = offset;
-    cut = tick;
-    seen = 1;
-    goto advance;
-  }
-  later = 1;
-advance:
-  drop(after);
-  drop(a);
-  drop(b);
-  goto scan;
-finish:
+fn mkv_seek_cue(src:bytes, media track target:word) -> anchor floor dynamic:word
+  let next end after a b:word
+  n = src.len
+  at = 0
+  tag = 0
+  base = 0
+  limit = 0
+  open = 0
+  invoke ebml_element(src, at, n, tag, base, limit, open) ?
+  guard tag == 0x1a45dfa3
+  at = limit
+  invoke ebml_element(src, at, n, tag, base, limit, open) ?
+  guard tag == 0x18538067
+  zero = 0
+  one = 1
+  wanted = 0x1c53bb6b
+  next, p, end = mkv_segment_section(src, edit zero, media, one, wanted)?
+  chosen = media
+  cut = 0
+  seen = 0
+  later = 0
+  total = 0
+  none = 0xffffffffffffffff
+  tick = 0
+  found = 0
+  offset = 0
+  guard p != 0 else finish
+  scan:
+  wanted = 0xbb
+  after, a, b = mkv_child(src, edit p, end, wanted)?
+  guard a != 0 else finish
+  p = after
+  total +%= 1
+  id = 0xb3
+  invoke ebml_field(src, a, b, id, none, tick) ?
+  guard tick <= 0x7fffffffffffffff
+  mkv_cue_position(src, edit a, b, track, base, limit, edit found, edit offset)?
+  guard found != 0 else advance
+  if tick <= target
+    guard seen != 0 else choose
+    guard cut <= tick else advance
+    choose:
+    chosen = offset
+    cut = tick
+    seen = 1
+    goto advance
+  later = 1
+  advance:
+  drop after, a, b
+  goto scan
+  finish:
   # Pinned matroskadec ignores a solitary CuePoint and builds its packet index.
-  if !(1 < total) {
-    seen = 0;
-  }
-  if seen == 0 {
-    chosen = media;
-    cut = 0;
-    later = 0;
-  }
-  anchor = chosen;
-  floor = cut;
-  dynamic = later ^ 1;
-  return ok;
-}
-end
+  if 1 >= total
+    seen = 0
+  if seen == 0
+    chosen = media
+    cut = 0
+    later = 0
+  anchor = chosen
+  floor = cut
+  dynamic = later ^ 1

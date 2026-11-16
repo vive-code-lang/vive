@@ -4,194 +4,148 @@ import ../../../core/std/strided_disjoint.vive
 import ../../../core/std/strided_range.vive
 
 # Both original registrations require a multiple of four.
-proc cyuv_width in width:word ok = err =
-surface frame {
-  let rest:word;
-  rest = width & 3;
-  guard rest == 0;
-  return ok;
-}
-end
+fn cyuv_width(width:word)
+  rest = width & 3
+  guard rest == 0
 
 # Mode 0 is planar prediction, mode 1 is packed bottom-up UYVY, and mode 2
 # reports the original compressed-size diagnostic. The AVPacket size is
 # signed, while its backing AVBufferRef supplies an independent byte extent.
-proc cyuv_layout in width:word height:word size:word available:word mode?:word expected?:word luma?:word chroma?:word ok = mode expected luma chroma err =
-surface frame {
-  let groups:word, row:word, packed:word;
-  guard width <= 0x7fffffff;
-  guard height <= 0x7fffffff;
-  guard 0 < width;
-  guard 0 < height;
-  invoke cyuv_width(width) ?;
-  groups = width >> 2;
-  row = groups *% 3;
-  expected = row *% height;
-  expected = expected +% 48;
-  guard size <= 0x7fffffff else invalid;
-  guard size <= available else invalid;
-  if size != expected {
-    packed = width *% height;
-    shl(packed, packed, 1);
-    guard size == packed -> raw, invalid;
-  }
-  mode = 0;
-  luma = width;
-  chroma = groups;
-  return ok;
-raw:
-  mode = 1;
-  shl(luma, width, 1);
-  chroma = 0;
-  return ok;
-invalid:
-  mode = 2;
-  luma = 0;
-  chroma = 0;
-  return ok;
-}
-end
+fn cyuv_layout(width height size available:word) -> mode expected luma chroma:word
+  guard width <= 0x7fffffff
+  guard height <= 0x7fffffff
+  guard 0 < width
+  guard 0 < height
+  cyuv_width(width)?
+  groups = width >> 2
+  expected = (groups *% 3) *% height +% 48
+  guard size <= 0x7fffffff else invalid
+  guard size <= available else invalid
+  if size != expected
+    packed = width *% height
+    packed <<%= 1
+    guard size == packed -> raw, invalid
+  mode = 0
+  luma = width
+  chroma = groups
+  return
+  raw:
+  mode = 1
+  luma = width <<% 1
+  chroma = 0
+  return
+  invalid:
+  mode = 2
+  luma = 0
+  chroma = 0
 
 # Prove a complete writable row grid in one original AVBufferRef. The
 # packet may use inactive padding between rows in a shared allocation.
-proc cyuv_plane in extent:word first:word pitch:word width:word rows:word base:word packet:word readable:word low?:word step?:word ok = low step err =
-surface frame {
-  let fits:word, travel:word, relation:word, first_byte:word, stride:word;
-  guard 0 < rows;
-  guard 0 < width;
-  invoke byte_rows_within(first, extent, width, rows, pitch, fits) ?;
-  guard fits == 1;
-  first_byte = base +% first;
-  guard base <= first_byte;
-  stride = pitch;
-  if !(pitch < 0x8000000000000000) {
-    stride = 0 -% pitch;
-    travel = rows -% 1;
-    travel = travel *% stride;
-    first_byte = first_byte -% travel;
-  }
-  invoke byte_rows_relation(first_byte, width, rows, stride, packet, readable, 1, 0, relation) ?;
-  guard relation < 2;
-  low = first_byte;
-  step = stride;
-  return ok;
-}
-end
+fn cyuv_plane(extent first pitch width rows base packet readable:word) -> low step:word
+  let fits relation:word
+  guard 0 < rows
+  guard 0 < width
+  fits = byte_rows_within(first, extent, width, rows, pitch)?
+  guard fits == 1
+  first_byte = base +% first
+  guard base <= first_byte
+  stride = pitch
+  if pitch >= 0x8000000000000000
+    stride = 0 -% pitch
+    travel = (rows -% 1) *% stride
+    first_byte -%= travel
+  invoke byte_rows_relation(first_byte, width, rows, stride, packet, readable, 1, 0, relation) ?
+  guard relation < 2
+  low = first_byte
+  step = stride
 
-proc cyuv_disjoint in left:word lwidth:word lpitch:word right:word rwidth:word rpitch:word rows:word ok = err =
-surface frame {
-  let relation:word;
-  invoke byte_rows_relation(left, lwidth, rows, lpitch, right, rwidth, rows, rpitch, relation) ?;
-  guard relation < 2;
-  return ok;
-}
-end
+fn cyuv_disjoint(left lwidth lpitch right rwidth rpitch rows:word)
+  let relation:word
+  relation = byte_rows_relation(left, lwidth, rows, lpitch, right, rwidth, rows, rpitch)?
+  guard relation < 2
 
 # The tables contain signed deltas. Addition followed by truncation to
 # eight bits gives the same byte for each original signed representation.
-private proc cyuv_delta in table:bytes index:word pred:word ok = err =
-surface frame {
-  let delta:word;
-  delta = table.u8[index];
-  pred = pred +% delta;
-  pred = pred & 255;
-  return ok;
-}
-end
+private fn cyuv_delta(table:bytes, index:word, edit pred:word)
+  delta = table.u8[index]
+  pred = pred +% delta & 255
 
-private proc cyuv_planar in packed:bytes yt:bytes ut:bytes vt:bytes y:mutbytes u:mutbytes v:mutbytes groups:word ok = err =
-surface frame {
-  let group:word, at:word, ly:word, triple:word, first:word, second:word, third:word, ypred:word, upred:word, vpred:word, nibble:word, pixels:word, shifted:word;
-  at = 0;
-  ly = 0;
-  group = 0;
-  ypred = 0;
-  upred = 0;
-  vpred = 0;
-read_group:
-  triple = packed.u24le[at];
-  at = at +% 3;
-  first = triple & 255;
-  second = triple >> 8;
-  second = second & 255;
-  third = triple >> 16;
-  if group == 0 {
-    upred = first & 240;
-    vpred = second & 240;
-    ypred = first & 15;
-    shl(ypred, ypred, 4);
-    goto write_first;
-  }
-  nibble = first >> 4;
-  invoke cyuv_delta(ut, nibble, upred) ?;
-  nibble = second >> 4;
-  invoke cyuv_delta(vt, nibble, vpred) ?;
-  nibble = first & 15;
-  invoke cyuv_delta(yt, nibble, ypred) ?;
-write_first:
-  u.u8[group] = upred;
-  v.u8[group] = vpred;
-  pixels = ypred;
-  nibble = second & 15;
-  invoke cyuv_delta(yt, nibble, ypred) ?;
-  shl(shifted, ypred, 8);
-  pixels = pixels | shifted;
-  nibble = third & 15;
-  invoke cyuv_delta(yt, nibble, ypred) ?;
-  shl(shifted, ypred, 16);
-  pixels = pixels | shifted;
-  nibble = third >> 4;
-  invoke cyuv_delta(yt, nibble, ypred) ?;
-  shl(shifted, ypred, 24);
-  pixels = pixels | shifted;
-  y.u32le[ly] = pixels;
-  ly = ly +% 4;
-  group = group +% 1;
-  guard group < groups -> read_group, done;
-done:
-  return ok;
-}
-end
+private fn cyuv_planar(packed yt ut vt:bytes, y u v:mutbytes, groups:word)
+  at = 0
+  ly = 0
+  group = 0
+  ypred = 0
+  upred = 0
+  vpred = 0
+  read_group:
+  triple = packed.u24le[at]
+  at +%= 3
+  first = triple & 255
+  second = triple >> 8 & 255
+  third = triple >> 16
+  if group == 0
+    upred = first & 240
+    vpred = second & 240
+    ypred = first & 15
+    ypred <<%= 4
+    goto write_first
+  nibble = first >> 4
+  cyuv_delta(ut, nibble, edit upred)?
+  nibble = second >> 4
+  cyuv_delta(vt, nibble, edit vpred)?
+  nibble = first & 15
+  cyuv_delta(yt, nibble, edit ypred)?
+  write_first:
+  u.u8[group] = upred
+  v.u8[group] = vpred
+  pixels = ypred
+  nibble = second & 15
+  cyuv_delta(yt, nibble, edit ypred)?
+  shifted = ypred <<% 8
+  pixels |= shifted
+  nibble = third & 15
+  cyuv_delta(yt, nibble, edit ypred)?
+  shifted = ypred <<% 16
+  pixels |= shifted
+  nibble = third >> 4
+  cyuv_delta(yt, nibble, edit ypred)?
+  shifted = ypred <<% 24
+  pixels |= shifted
+  y.u32le[ly] = pixels
+  ly +%= 4
+  group +%= 1
+  guard group >= groups else read_group
 
-proc cyuv_row in packet:bytes y:mutbytes u:mutbytes v:mutbytes width:word height:word line:word mode:word aura:word ok = err =
-surface frame {
-  let groups:word, row:word, at:word, ytable:word, utable:word, len:word, copied:word;
-  guard 0 < width;
-  guard width <= 0x7fffffff;
-  invoke cyuv_width(width) ?;
-  guard height <= 0x7fffffff;
-  guard line < height;
-  if mode == 1 {
-    shl(row, width, 1);
-    len = y.len;
-    guard len == row;
-    at = height -% 1;
-    at = at -% line;
-    at = at *% row;
-    invoke byte_copy_bulk(packet[at,row], y, copied) ?;
-    return ok;
-  }
-  guard mode == 0;
-  len = y.len;
-  guard len == width;
-  groups = width >> 2;
-  len = u.len;
-  guard len == groups;
-  len = v.len;
-  guard len == groups;
-  row = groups *% 3;
-  at = line *% row;
-  at = at +% 48;
-  if aura == 0 {
-    ytable = 0;
-    utable = 16;
-    goto expand;
-  }
-  guard aura == 1;
-  ytable = 16;
-  utable = 32;
-expand:
-  invoke cyuv_planar(packet[at,row], packet[ytable,16], packet[utable,16], packet[32,16], y, u, v, groups) ?;
-  return ok;
-}
-end
+fn cyuv_row(packet:bytes, edit y u v:mutbytes, width height line mode aura:word)
+  let copied:word
+  guard 0 < width
+  guard width <= 0x7fffffff
+  cyuv_width(width)?
+  guard height <= 0x7fffffff
+  guard line < height
+  if mode == 1
+    row = width <<% 1
+    len = y.len
+    guard len == row
+    at = (height -% 1 -% line) *% row
+    invoke byte_copy_bulk(packet[at,row], y, copied) ?
+    return
+  guard mode == 0
+  len = y.len
+  guard len == width
+  groups = width >> 2
+  len = u.len
+  guard len == groups
+  len = v.len
+  guard len == groups
+  row = groups *% 3
+  at = line *% row +% 48
+  if aura == 0
+    ytable = 0
+    utable = 16
+    goto expand
+  guard aura == 1
+  ytable = 16
+  utable = 32
+  expand:
+  invoke cyuv_planar(packet[at,row], packet[ytable,16], packet[utable,16], packet[32,16], y, u, v, groups) ?

@@ -4,186 +4,142 @@
 import ../matroska/sections.vive
 import ../../../core/std/bit_reader.vive
 
-proc probe_mkv_child in src:bytes cursor:word limit:word wanted:word next?:word body?:word stop?:word ok = next body stop err =
-surface frame {
-  invoke mkv_child(src, cursor, limit, wanted, next, body, stop) ?;
-  return ok;
-}
-end
+fn probe_mkv_child(src:bytes, edit cursor:word, limit wanted:word) -> next body stop:word
+  next, body, stop = mkv_child(src, edit cursor, limit, wanted)?
 
-proc probe_mkv_metadata in src:bytes media:word infoStart?:word infoEnd?:word ok = infoStart infoEnd err =
-surface frame {
-  let n:word, cursor:word, id:word, a:word, b:word, open:word, section:word, start:word, end:word;
-  n = src.len;
-  cursor = 0;
-  id = 0;
-  a = 0;
-  b = 0;
-  open = 0;
-  invoke ebml_element(src, cursor, n, id, a, b, open) ?;
-  guard id == 0x1a45dfa3;
-  cursor = b;
-  invoke ebml_element(src, cursor, n, id, a, b, open) ?;
-  guard id == 0x18538067;
-  guard a <= media;
-  guard media <= b;
-  section = 0x1549a966;
-  start = 0;
-  end = 0;
-  invoke ebml_find(src, a, media, section, start, end) ?;
-  infoStart = start;
-  infoEnd = end;
-  return ok;
-}
-end
+fn probe_mkv_metadata(src:bytes, media:word) -> infoStart infoEnd:word
+  n = src.len
+  cursor = 0
+  id = 0
+  a = 0
+  b = 0
+  open = 0
+  invoke ebml_element(src, cursor, n, id, a, b, open) ?
+  guard id == 0x1a45dfa3
+  cursor = b
+  invoke ebml_element(src, cursor, n, id, a, b, open) ?
+  guard id == 0x18538067
+  guard a <= media
+  guard media <= b
+  section = 0x1549a966
+  start = 0
+  end = 0
+  invoke ebml_find(src, a, media, section, start, end) ?
+  infoStart = start
+  infoEnd = end
 
 # Matroska textual fields are C strings when exposed by ffprobe. An absent
 # field is distinguished from a present empty value by its nonzero offset.
-proc probe_mkv_text in src:bytes start:word stop:word id:word at?:word length?:word ok = at length err =
-surface frame {
-  let a:word, b:word, cur:word, byte:word;
-  a = 0;
-  b = 0;
-  invoke ebml_find(src, start, stop, id, a, b) ?;
-  cur = a;
-next:
-  guard cur == b -> finish, inspect;
-inspect:
-  byte = src[cur];
-  guard byte == 0 -> finish, advance;
-advance:
-  cur = cur +% 1;
-  goto next;
-finish:
-  at = a;
-  length = cur -% a;
-  return ok;
-}
-end
+fn probe_mkv_text(src:bytes, start stop id:word) -> at length:word
+  a = 0
+  b = 0
+  invoke ebml_find(src, start, stop, id, a, b) ?
+  cur = a
+  next:
+  guard cur != b else finish
+  byte = src[cur]
+  guard byte != 0 else finish
+  cur +%= 1
+  goto next
+  finish:
+  at = a
+  length = cur -% a
 
 # Resolve each metadata target with the Matroska demuxer's precedence.
 # Scope 0 is global, 1 a stream, 2 a chapter, 3 an unreported attachment.
-proc probe_mkv_target in src:bytes start:word stop:word scope?:word uid?:word ok = scope uid err =
-surface frame {
-  let id:word, a:word, b:word, zero:word, value:word, kind:word;
-  id = 0x63c0;
-  a = 0;
-  b = 0;
-  invoke ebml_find(src, start, stop, id, a, b) ?;
-  zero = 0;
-  value = 0;
-  id = 0x63c6;
-  invoke ebml_field(src, a, b, id, zero, value) ?;
-  if value != 0 {
-    kind = 3;
-    goto done;
-  }
-  id = 0x63c4;
-  invoke ebml_field(src, a, b, id, zero, value) ?;
-  if value != 0 {
-    kind = 2;
-    goto done;
-  }
-  id = 0x63c5;
-  invoke ebml_field(src, a, b, id, zero, value) ?;
-  select.eq(kind, value, 0, 0, 1);
-done:
-  scope = kind;
-  uid = value;
-  return ok;
-}
-end
+fn probe_mkv_target(src:bytes, start stop:word) -> scope uid:word
+  id = 0x63c0
+  a = 0
+  b = 0
+  invoke ebml_find(src, start, stop, id, a, b) ?
+  zero = 0
+  value = 0
+  id = 0x63c6
+  invoke ebml_field(src, a, b, id, zero, value) ?
+  if value != 0
+    kind = 3
+    goto done
+  id = 0x63c4
+  invoke ebml_field(src, a, b, id, zero, value) ?
+  if value != 0
+    kind = 2
+    goto done
+  id = 0x63c5
+  invoke ebml_field(src, a, b, id, zero, value) ?
+  select.eq(kind, value, 0, 0, 1)
+  done:
+  scope = kind
+  uid = value
 
-private proc probe_flag in src:bytes start:word stop:word id:word fallback:word bit:word flags:word ok = err =
-surface frame {
-  let value:word;
-  value = 0;
-  invoke ebml_field(src, start, stop, id, fallback, value) ?;
-  if value != 0 {
-    flags = flags +% bit;
-  }
-  return ok;
-}
-end
+private fn probe_flag(src:bytes, start stop id fallback bit:word, edit flags:word)
+  value = 0
+  invoke ebml_field(src, start, stop, id, fallback, value) ?
+  if value != 0
+    flags +%= bit
 
-proc probe_mkv_track_info in src:bytes start:word stop:word uid?:word flags?:word ok = uid flags err =
-surface frame {
-  let id:word, a:word, b:word, zero:word, value:word, out:word, bit:word, fallback:word;
-  zero = 0;
-  value = 0;
-  id = 0x73c5;
-  invoke ebml_field(src, start, stop, id, zero, value) ?;
-  out = 0;
-  id = 0x88;
-  bit = 1;
-  fallback = 1;
-  invoke probe_flag(src, start, stop, id, fallback, bit, out) ?;
-  id = 0x55aa;
-  bit = 64;
-  invoke probe_flag(src, start, stop, id, zero, bit, out) ?;
-  id = 0x55af;
-  bit = 8;
-  invoke probe_flag(src, start, stop, id, zero, bit, out) ?;
-  id = 0x55ab;
-  bit = 128;
-  invoke probe_flag(src, start, stop, id, zero, bit, out) ?;
-  id = 0x55ac;
-  bit = 256;
-  invoke probe_flag(src, start, stop, id, zero, bit, out) ?;
-  id = 0x55ae;
-  a = 0;
-  b = 0;
-  invoke ebml_find(src, start, stop, id, a, b) ?;
-  guard a == 0 -> done, original;
-original:
-  bit = 0;
-  invoke ebml_uint(src, a, b, bit) ?;
-  if bit != 0 {
-    out = out +% 4;
-    goto done;
-  }
-  out = out +% 2;
-done:
-  flags = out;
-  uid = value;
-  return ok;
-}
-end
+fn probe_mkv_track_info(src:bytes, start stop:word) -> uid flags:word
+  zero = 0
+  value = 0
+  id = 0x73c5
+  invoke ebml_field(src, start, stop, id, zero, value) ?
+  out = 0
+  id = 0x88
+  bit = 1
+  fallback = 1
+  probe_flag(src, start, stop, id, fallback, bit, edit out)?
+  id = 0x55aa
+  bit = 64
+  probe_flag(src, start, stop, id, zero, bit, edit out)?
+  id = 0x55af
+  bit = 8
+  probe_flag(src, start, stop, id, zero, bit, edit out)?
+  id = 0x55ab
+  bit = 128
+  probe_flag(src, start, stop, id, zero, bit, edit out)?
+  id = 0x55ac
+  bit = 256
+  probe_flag(src, start, stop, id, zero, bit, edit out)?
+  id = 0x55ae
+  a = 0
+  b = 0
+  invoke ebml_find(src, start, stop, id, a, b) ?
+  guard a != 0 else done
+  bit = 0
+  invoke ebml_uint(src, a, b, bit) ?
+  if bit != 0
+    out +%= 4
+    goto done
+  out +%= 2
+  done:
+  flags = out
+  uid = value
 
 # Read the MPEG-4 Visual sequence profile/level indication from CodecPrivate.
-proc probe_m4v_profile in src:bytes start:word length:word profile?:word level?:word ok = profile level err =
-surface frame {
-  let n:word, left:word, stop:word, tag:word, code:word, p:word, l:word;
-  n = src.len;
-  guard start <= n;
-  left = n -% start;
-  guard length <= left;
-  stop = start +% length;
-seek:
-  left = stop -% start;
-  if !(left < 5) {
-    tag = src.u32be[start];
-    if tag != 0x000001b0 {
-      start = start +% 1;
-      goto seek;
-    }
-    start = start +% 4;
-    code = src[start];
-    p = code >> 4;
-    l = code & 15;
-    guard code == 8 -> simple, done;
-  simple:
-    l = 0;
-    goto done;
-  }
-  p = 16;
-  l = 0;
-done:
-  profile = p;
-  level = l;
-  return ok;
-}
-end
+fn probe_m4v_profile(src:bytes, edit start:word, length:word) -> profile level:word
+  n = src.len
+  guard start <= n
+  left = n -% start
+  guard length <= left
+  stop = start +% length
+  seek:
+  left = stop -% start
+  if left >= 5
+    tag = src.u32be[start]
+    if tag != 0x000001b0
+      start +%= 1
+      goto seek
+    start +%= 4
+    code = src[start]
+    p = code >> 4
+    l = code & 15
+    guard code == 8 else done
+    l = 0
+    goto done
+  p = 16
+  l = 0
+  done:
+  profile = p
+  level = l
 
 private table probe_aspect_num u8
   0 1 12 10 16 40 0 0 0 0 0 0 0 0 0
@@ -192,99 +148,79 @@ private table probe_aspect_den u8
   1 1 11 11 11 33 1 1 1 1 1 1 1 1 1
 end
 
-private proc probe_bits in src:bytes pos:word width:word dst:word ok = err =
-surface frame {
-  let value:word;
-  invoke bits_read(src, pos, width, value) ?;
-  dst = value;
-  return ok;
-}
-end
+private fn probe_bits(src:bytes, edit pos:word, width:word, edit dst:word)
+  let value:word
+  value = bits_read(src, edit pos, width)?
+  dst = value
 
-private proc probe_vol_header in src:bytes reorder?:word aspectNum?:word aspectDen?:word ok = reorder aspectNum aspectDen err =
-surface frame {
-  let pos:word, width:word, vo:word, flag:word, aspect:word, x:word, y:word, delay:word;
-  pos = 1;
-  vo = 0;
-  flag = 0;
-  width = 8;
-  invoke probe_bits(src, pos, width, vo) ?;
-  width = 1;
-  invoke probe_bits(src, pos, width, flag) ?;
-  if flag != 0 {
-    pos = pos +% 7;
-  }
-  width = 4;
-  aspect = 0;
-  invoke probe_bits(src, pos, width, aspect) ?;
-  if aspect == 15 {
-    width = 8;
-    x = 0;
-    y = 0;
-    invoke probe_bits(src, pos, width, x) ?;
-    invoke probe_bits(src, pos, width, y) ?;
-    goto control;
-  }
-  x = aspect;
-  y = aspect;
-  invoke probe_aspect_num(x) ?;
-  invoke probe_aspect_den(y) ?;
-control:
-  width = 1;
-  invoke probe_bits(src, pos, width, flag) ?;
-  if flag == 0 {
-    guard vo == 1 -> simple, advanced;
-  advanced:
-    guard vo == 17 -> simple, delayed;
-  simple:
-    delay = 1;
-    goto done;
-  delayed:
-    delay = 0;
-    goto done;
-  }
-  pos = pos +% 2;
-  delay = 0;
-  invoke probe_bits(src, pos, width, delay) ?;
-done:
-  reorder = delay ^ 1;
-  aspectNum = x;
-  aspectDen = y;
-  return ok;
-}
-end
+private fn probe_vol_header(src:bytes) -> reorder aspectNum aspectDen:word
+  pos = 1
+  vo = 0
+  flag = 0
+  width = 8
+  probe_bits(src, edit pos, width, edit vo)?
+  width = 1
+  probe_bits(src, edit pos, width, edit flag)?
+  if flag != 0
+    pos +%= 7
+  width = 4
+  aspect = 0
+  probe_bits(src, edit pos, width, edit aspect)?
+  if aspect == 15
+    width = 8
+    x = 0
+    y = 0
+    probe_bits(src, edit pos, width, edit x)?
+    probe_bits(src, edit pos, width, edit y)?
+    goto control
+  x = aspect
+  y = aspect
+  invoke probe_aspect_num(x) ?
+  invoke probe_aspect_den(y) ?
+  control:
+  width = 1
+  probe_bits(src, edit pos, width, edit flag)?
+  if flag == 0
+    guard vo != 1 else simple
+    guard vo == 17 else delayed
+    simple:
+    delay = 1
+    goto done
+    delayed:
+    delay = 0
+    goto done
+  pos +%= 2
+  delay = 0
+  probe_bits(src, edit pos, width, edit delay)?
+  done:
+  reorder = delay ^ 1
+  aspectNum = x
+  aspectDen = y
 
 # Vol control parameters declare picture reordering even if this file has
 # only one coded reference picture. Reading them never crosses CodecPrivate.
-proc probe_m4v_vol in src:bytes start:word length:word reorder?:word aspectNum?:word aspectDen?:word ok = reorder aspectNum aspectDen err =
-surface frame {
-  let n:word, left:word, end:word, tag:word, delay:word, x:word, y:word;
-  n = src.len;
-  guard start <= n;
-  left = n -% start;
-  guard length <= left;
-  end = start +% length;
-seek:
-  left = end -% start;
-  if !(left < 5) {
-    tag = src.u32be[start];
-    tag = tag >> 4;
-    if tag != 0x12 {
-      start = start +% 1;
-      goto seek;
-    }
-    start = start +% 4;
-    left = end -% start;
-    invoke probe_vol_header(src[start,left], delay, x, y) ?;
-    goto done;
-  }
-  delay = 0;
-  x = 0;
-  y = 1;
-done:
-  reorder = delay;
-  aspectNum = x;
-  aspectDen = y;
-  return ok;
-}
-end
+fn probe_m4v_vol(src:bytes, edit start:word, length:word) -> reorder aspectNum aspectDen:word
+  n = src.len
+  guard start <= n
+  left = n -% start
+  guard length <= left
+  end = start +% length
+  seek:
+  left = end -% start
+  if left >= 5
+    tag = src.u32be[start]
+    tag >>= 4
+    if tag != 0x12
+      start +%= 1
+      goto seek
+    start +%= 4
+    left = end -% start
+    invoke probe_vol_header(src[start,left], delay, x, y) ?
+    goto done
+  delay = 0
+  x = 0
+  y = 1
+  done:
+  reorder = delay
+  aspectNum = x
+  aspectDen = y

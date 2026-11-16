@@ -4,271 +4,213 @@ import ../../../core/std/byte_search.vive
 import ../../../core/std/byte_difference.vive
 
 # A palettized 1/4-bit row expands only to its declared pixel width.
-proc sun_index_byte in dst:mutbytes index:word value:word depth:word ok = err =
-surface frame {
-  let bits:word, pixel:word, stop:word, mask:word, shift:word, v:word, w:word;
-  select.eq(bits, depth, 1, 8, 2);
-  select.eq(mask, depth, 1, 1, 15);
-  pixel = index *% bits;
-  w = dst.len;
-  stop = pixel +% bits;
-  select.lt(stop, stop, w, stop, w);
-  shift = 8;
-  while pixel != stop {
-    shift = shift -% depth;
-    shr(v, value, shift);
-    v = v & mask;
-    dst[pixel] = v;
-    pixel = pixel +% 1;
-  }
-  return ok;
-}
-end
+fn sun_index_byte(dst:mutbytes, index value depth:word)
+  select.eq(bits, depth, 1, 8, 2)
+  select.eq(mask, depth, 1, 1, 15)
+  pixel = index *% bits
+  w = dst.len
+  stop = pixel +% bits
+  select.lt(stop, stop, w, stop, w)
+  shift = 8
+  while pixel != stop
+    shift -%= depth
+    v = value >>% shift
+    v &= mask
+    dst[pixel] = v
+    pixel +%= 1
 
-proc sun_literals in src:bytes dst:mutbytes col:word len:word expand:word ok = err =
-surface frame {
-  let n:word, room:word, i:word, index:word, value:word, copied:word;
-  guard col < len else done;
-  n = src.len;
-  room = len -% col;
-  select.lt(n, n, room, n, room);
-  if expand == 0 {
-    invoke byte_copy_bulk(src[0,n], dst[col,n], copied) ?;
-    return ok;
-  }
-  i = 0;
-next:
-  guard i == n -> done, extract;
-extract:
-  value = src[i];
-  index = col +% i;
-  invoke sun_index_byte(dst, index, value, expand) ?;
-  i = i +% 1;
-  goto next;
-done:
-  return ok;
-}
-end
+fn sun_literals(src:bytes, edit dst:mutbytes, col len expand:word)
+  let copied:word
+  guard col < len else done
+  n = src.len
+  room = len -% col
+  select.lt(n, n, room, n, room)
+  if expand == 0
+    invoke byte_copy_bulk(src[0,n], dst[col,n], copied) ?
+    return
+  i = 0
+  next:
+  guard i != n else done
+  value = src[i]
+  index = col +% i
+  sun_index_byte(dst, index, value, expand)?
+  i +%= 1
+  goto next
+  done:
 
-proc sun_repeats in dst:mutbytes col:word len:word expand:word n:word value:word ok = err =
-surface frame {
-  let room:word, stop:word, count:word, at:word;
-  guard col < len else done;
-  room = len -% col;
-  select.lt(count, n, room, n, room);
-  if expand == 0 {
-    invoke byte_fill(dst, col, count, value) ?;
-    return ok;
-  }
-  stop = col +% count;
-  at = col;
-next:
-  guard at == stop -> done, one;
-one:
-  invoke sun_index_byte(dst, at, value, expand) ?;
-  at = at +% 1;
-  goto next;
-done:
-  return ok;
-}
-end
+fn sun_repeats(edit dst:mutbytes, col len expand n value:word)
+  guard col < len else done
+  room = len -% col
+  select.lt(count, n, room, n, room)
+  if expand == 0
+    byte_fill(edit dst, col, count, value)?
+    return
+  stop = col +% count
+  at = col
+  next:
+  guard at != stop else done
+  sun_index_byte(dst, at, value, expand)?
+  at +%= 1
+  goto next
+  done:
 
 # Counts include the odd-byte file pad; that byte never becomes an image pixel.
-proc sun_decode_row in src:bytes dst:mutbytes at:word held:word seed:word len:word pitch:word expand:word rle:word next?:word left?:word value?:word ok = next left value err =
-surface frame {
-  let size:word, col:word, limit:word, other:word, n:word, take:word, tag:word;
-  stage(results);
-  size = src.len;
-  next = at;
-  left = held;
-  value = seed;
-  if rle == 0 {
-    invoke sun_literals(src[at,pitch], dst, 0, len, expand) ?;
-    next = at +% pitch;
-    return ok;
-  }
-  col = 0;
-loop:
-  if col != pitch {
-    limit = pitch -% col;
-    if left == 0 {
-      guard next < size;
-      other = size -% next;
-      select.lt(limit, limit, other, limit, other);
-      invoke byte_find(src[next,limit], 0, 128, n) ?;
-      if n != 0 {
-        invoke sun_literals(src[next,n], dst, col, len, expand) ?;
-        col = col +% n;
-        next = next +% n;
-        drop(n);
-        goto loop;
-      }
-      drop(n);
-      next = next +% 1;
-      tag = src[next];
-      next = next +% 1;
-      value = 128;
-      left = tag +% 1;
-      guard tag == 0 -> loop, seed_byte;
-    seed_byte:
-      value = src[next];
-      next = next +% 1;
-      goto loop;
-    }
-    select.lt(take, left, limit, left, limit);
-    invoke sun_repeats(dst, col, len, expand, take, value) ?;
-    left = left -% take;
-    col = col +% take;
-    goto loop;
-  }
-  return ok;
-}
-end
+fn sun_decode_row(src:bytes, edit dst:mutbytes, at held seed len pitch expand rle:word) -> next left value:word
+  let n:word
+  stage(results)
+  size = src.len
+  next = at
+  left = held
+  value = seed
+  if rle == 0
+    invoke sun_literals(src[at,pitch], dst, 0, len, expand) ?
+    next = at +% pitch
+    return
+  col = 0
+  loop:
+  if col != pitch
+    limit = pitch -% col
+    if left == 0
+      guard next < size
+      other = size -% next
+      select.lt(limit, limit, other, limit, other)
+      invoke byte_find(src[next,limit], 0, 128, n) ?
+      if n != 0
+        invoke sun_literals(src[next,n], dst, col, len, expand) ?
+        col +%= n
+        next +%= n
+        drop(n)
+        goto loop
+      drop(n)
+      next +%= 1
+      tag = src[next]
+      next +%= 1
+      value = 128
+      left = tag +% 1
+      guard tag != 0 else loop
+      value = src[next]
+      next +%= 1
+      goto loop
+    select.lt(take, left, limit, left, limit)
+    sun_repeats(edit dst, col, len, expand, take, value)?
+    left -%= take
+    col +%= take
+    goto loop
 
-proc sun_token in dst:mutbytes at:word value:word run:word next?:word ok = next err =
-surface frame {
-  let tag:word;
-  stage(results);
-  next = at;
-  guard 2 < run -> encoded, check;
-check:
-  guard value == 128 -> encoded, duplicate;
-duplicate:
-  dst[next] = value;
-  next = next +% 1;
-  guard run == 1 -> done, twice;
-twice:
-  dst[next] = value;
-  next = next +% 1;
-  return ok;
-encoded:
-  dst[next] = 128;
-  next = next +% 1;
-  tag = run -% 1;
-  dst[next] = tag;
-  next = next +% 1;
-  guard tag == 0 -> done, payload;
-payload:
-  dst[next] = value;
-  next = next +% 1;
-done:
-  return ok;
-}
-end
+fn sun_token(dst:mutbytes, at value run:word) -> next:word
+  stage(results)
+  next = at
+  guard 2 >= run else encoded
+  guard value != 128 else encoded
+  dst[next] = value
+  next +%= 1
+  guard run != 1 else done
+  dst[next] = value
+  next +%= 1
+  return
+  encoded:
+  dst[next] = 128
+  next +%= 1
+  tag = run -% 1
+  dst[next] = tag
+  next +%= 1
+  guard tag != 0 else done
+  dst[next] = value
+  next +%= 1
+  done:
 
 # Every lane in a literal block must differ from the escape byte and must
 # not start a run of three equal bytes. Two trailing bytes stay with the
 # scalar writer so runs can extend into row padding or the next scanline.
-private proc sun_literal_prefix in src:bytes first:word count?:word ok = count err =
-surface frame {
-  let len:word, at:word, room:word, pos:word, a:word, b:word, c:word, mask:word, lanes:word, escapes:word, lane:word;
-  stage(results);
-  len = src.len;
-  at = first;
-next:
-  room = len -% at;
-  if !(room < 10) {
-    a = src.u64le[at];
-    pos = at +% 1;
-    b = src.u64le[pos];
-    pos = pos +% 1;
-    c = src.u64le[pos];
-    b = b ^ a;
-    c = c ^ a;
-    b = b | c;
-    mask = b -% 0x0101010101010101;
-    b = b ^ 0xffffffffffffffff;
-    lanes = mask & b;
-    a = a ^ 0x8080808080808080;
-    mask = a -% 0x0101010101010101;
-    a = a ^ 0xffffffffffffffff;
-    escapes = mask & a;
-    lanes = lanes | escapes;
-    lanes = lanes & 0x8080808080808080;
-    if lanes == 0 {
-      at = at +% 8;
-      goto next;
-    }
-    ctz(lane, lanes);
-    lane = lane >> 3;
-    at = at +% lane;
-  }
-  count = at -% first;
-  return ok;
-}
-end
+private fn sun_literal_prefix(src:bytes, first:word) -> count:word
+  stage(results)
+  len = src.len
+  at = first
+  next:
+  room = len -% at
+  if room >= 10
+    a = src.u64le[at]
+    pos = at +% 1
+    b = src.u64le[pos]
+    pos +%= 1
+    c = src.u64le[pos]
+    b ^= a
+    c ^= a
+    b |= c
+    mask = b -% 0x0101010101010101
+    b ^= 0xffffffffffffffff
+    lanes = mask & b
+    a ^= 0x8080808080808080
+    mask = a -% 0x0101010101010101
+    a ^= 0xffffffffffffffff
+    escapes = mask & a
+    lanes |= escapes
+    lanes &= 0x8080808080808080
+    if lanes == 0
+      at +%= 8
+      goto next
+    ctz(lane, lanes)
+    lane >>= 3
+    at +%= lane
+  count = at -% first
 
 # Keep the pending run between rows. The RLE writer repeats the last byte
 # into the file pad, whereas the raw writer emits a zero.
-proc sun_encode_row in src:bytes dst:mutbytes at:word value:word run:word rle:word next?:word saved?:word held?:word ok = next saved held err =
-surface frame {
-  let len:word, pad:word, pitch:word, i:word, byte:word, k:word, last:word, copied:word, span:word, cap:word, room:word, equal:word, after:word;
-  stage(results);
-  len = src.len;
-  pad = len & 1;
-  pitch = len +% pad;
-  next = at;
-  held = run;
-  saved = value;
-  if rle == 0 {
-    invoke byte_copy_bulk(src, dst[next,len], copied) ?;
-    next = next +% len;
-    guard pad == 0 -> done, zero;
-  zero:
-    dst[next] = 0;
-    next = next +% 1;
-    return ok;
-  }
-  i = 0;
-  last = len -% 1;
-loop:
-  guard i == pitch -> done, read;
-read:
-  select.lt(byte, i, len, i, last);
-  byte = src[byte];
-  if held != 0 {
-    guard saved == byte -> length, emit;
-  length:
-    guard held < 256 -> equal_byte, emit;
-  equal_byte:
-    guard i < len -> window, count;
-  window:
-    room = len -% i;
-    cap = 256 -% held;
-    select.lt(cap, cap, room, cap, room);
-    guard cap < 8 -> count, repeated;
-  repeated:
-    invoke byte_unequal_bounds(src[i,cap], saved, equal, after) ?;
-    held = held +% equal;
-    i = i +% equal;
-    drop(equal);
-    drop(after);
-    goto loop;
-  emit:
-    invoke sun_token(dst, next, saved, held, k) ?;
-    next = k;
-    drop(k);
-    held = 0;
-  }
-  if i < len {
-    invoke sun_literal_prefix(src, i, span) ?;
-    if span != 0 {
-      invoke byte_copy_bulk(src[i,span], dst[next,span], copied) ?;
-      next = next +% span;
-      i = i +% span;
-      drop(copied);
-      drop(span);
-      goto loop;
-    }
-    drop(span);
-  }
-  saved = byte;
-  held = 0;
-count:
-  held = held +% 1;
-  i = i +% 1;
-  goto loop;
-done:
-  return ok;
-}
-end
+fn sun_encode_row(src:bytes, edit dst:mutbytes, at value run rle:word) -> next saved held:word
+  let k copied span equal after:word
+  stage(results)
+  len = src.len
+  pad = len & 1
+  pitch = len +% pad
+  next = at
+  held = run
+  saved = value
+  if rle == 0
+    invoke byte_copy_bulk(src, dst[next,len], copied) ?
+    next +%= len
+    guard pad != 0 else done
+    dst[next] = 0
+    next +%= 1
+    return
+  i = 0
+  last = len -% 1
+  loop:
+  guard i != pitch else done
+  select.lt(byte, i, len, i, last)
+  byte = src[byte]
+  if held != 0
+    guard saved == byte else emit
+    guard held < 256 else emit
+    guard i < len else count
+    room = len -% i
+    cap = 256 -% held
+    select.lt(cap, cap, room, cap, room)
+    guard cap >= 8 else count
+    invoke byte_unequal_bounds(src[i,cap], saved, equal, after) ?
+    held +%= equal
+    i +%= equal
+    drop(equal)
+    drop(after)
+    goto loop
+    emit:
+    k = sun_token(dst, next, saved, held)?
+    next = k
+    drop(k)
+    held = 0
+  if i < len
+    span = sun_literal_prefix(src, i)?
+    if span != 0
+      invoke byte_copy_bulk(src[i,span], dst[next,span], copied) ?
+      next +%= span
+      i +%= span
+      drop(copied)
+      drop(span)
+      goto loop
+    drop(span)
+  saved = byte
+  held = 0
+  count:
+  held +%= 1
+  i +%= 1
+  goto loop
+  done:

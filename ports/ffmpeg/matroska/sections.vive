@@ -5,143 +5,106 @@ import ebml.vive
 
 # Return a requested child and next cursor. An absent child returns a zero
 # body/end. All borrowed regions have already been bounded by their parent.
-proc mkv_child in src:bytes cursor:word limit:word wanted:word next?:word body?:word stop?:word ok = next body stop err =
-surface frame {
-  let id:word, a:word, b:word, open:word;
-  id = 0;
-  a = 0;
-  b = 0;
-  open = 0;
-scan:
-  if cursor != limit {
-    invoke ebml_element(src, cursor, limit, id, a, b, open) ?;
-    guard open == 0;
-    cursor = b;
-    guard id == wanted -> found, scan;
-  found:
-    next = b;
-    body = a;
-    stop = b;
-    return ok;
-  }
-  next = limit;
-  body = 0;
-  stop = 0;
-  return ok;
-}
-end
+fn mkv_child(src:bytes, edit cursor:word, limit wanted:word) -> next body stop:word
+  id = 0
+  a = 0
+  b = 0
+  open = 0
+  scan:
+  if cursor != limit
+    ebml_element(src, cursor, limit, edit id, edit a, edit b, edit open)?
+    guard open == 0
+    cursor = b
+    guard id == wanted else scan
+    return b, a, b
+  next = limit
+  body = 0
+  stop = 0
 
 # Find the next indexed section at or beyond the cursor. Validate both the
 # segment-relative seek position and the actual element ID there. No packet
 # body is scanned while discovering header metadata.
-private proc mkv_indexed_section in src:bytes base:word limit:word media:word cursor:word wanted:word body?:word stop?:word ok = body stop err =
-surface frame {
-  let heads:word, item:word, end:word, after:word, a:word, b:word, zero:word, field:word, id:word, position:word, room:word, best:word, saved:word, bound:word, open:word, tag:word;
-  heads = base;
-  zero = 0;
-  best = limit;
-  saved = 0;
-  bound = 0;
-  id = 0;
-  position = 0;
-  open = 0;
-  tag = 0x114d9b74;
-next_head:
-  invoke mkv_child(src, heads, media, tag, after, item, end) ?;
-  if item != 0 {
-    heads = after;
-    drop(after);
-    field = 0x4dbb;
-  next_item:
-    invoke mkv_child(src, item, end, field, after, a, b) ?;
-    if a != 0 {
-      item = after;
-      drop(after);
-      field = 0x53ab;
-      invoke ebml_field(src, a, b, field, zero, id) ?;
-      guard id == wanted -> read_position, skip;
-    read_position:
-      field = 0x53ac;
-      zero = 0xffffffffffffffff;
-      invoke ebml_field(src, a, b, field, zero, position) ?;
-      zero = 0;
-      room = limit -% base;
-      guard position < room -> in_segment, skip;
-    in_segment:
-      position = position +% base;
-      guard media <= position -> later, skip;
-    later:
-      guard cursor <= position -> nearer, skip;
-    nearer:
-      guard position < best -> validate, skip;
-    validate:
-      field = 0;
-      room = 0;
-      zero = 0;
-      invoke ebml_element(src, position, limit, field, room, zero, open) else skip;
-      guard field == wanted -> check_open, skip;
-    check_open:
-      guard open == 0 -> use, skip;
-    use:
-      best = position;
-      saved = room;
-      bound = zero;
-    skip:
-      zero = 0;
-      field = 0x4dbb;
-      drop(a);
-      drop(b);
-      goto next_item;
-    }
-    drop(after);
-    drop(a);
-    drop(b);
-    drop(item);
-    drop(end);
-    goto next_head;
-  }
-  body = saved;
-  stop = bound;
-  return ok;
-}
-end
+private fn mkv_indexed_section(src:bytes, base limit media cursor wanted:word) -> body stop:word
+  let end after a b:word
+  heads = base
+  zero = 0
+  best = limit
+  saved = 0
+  bound = 0
+  id = 0
+  position = 0
+  open = 0
+  tag = 0x114d9b74
+  next_head:
+  after, item, end = mkv_child(src, edit heads, media, tag)?
+  if item != 0
+    heads = after
+    drop(after)
+    field = 0x4dbb
+    next_item:
+    after, a, b = mkv_child(src, edit item, end, field)?
+    if a != 0
+      item = after
+      drop(after)
+      field = 0x53ab
+      ebml_field(src, a, b, field, zero, edit id)?
+      guard id == wanted else skip
+      field = 0x53ac
+      zero = 0xffffffffffffffff
+      ebml_field(src, a, b, field, zero, edit position)?
+      zero = 0
+      room = limit -% base
+      guard position < room else skip
+      position +%= base
+      guard media <= position else skip
+      guard cursor <= position else skip
+      guard position < best else skip
+      field = 0
+      room = 0
+      zero = 0
+      invoke ebml_element(src, position, limit, field, room, zero, open) else skip
+      guard field == wanted else skip
+      guard open == 0 else skip
+      best = position
+      saved = room
+      bound = zero
+      skip:
+      zero = 0
+      field = 0x4dbb
+      drop(a)
+      drop(b)
+      goto next_item
+    drop after, a, b, item, end
+    goto next_head
+  body = saved
+  stop = bound
 
 # Matroska takes ordinary metadata before the first Cluster. A file may also
 # name a later section in SeekHead. A pipe cannot seek to that section.
-proc mkv_segment_section in src:bytes cursor:word media:word seekable:word wanted:word next?:word body?:word end?:word ok = next body end err =
-surface frame {
-  let n:word, tag:word, base:word, limit:word, at:word, open:word;
-  n = src.len;
-  at = 0;
-  tag = 0;
-  base = 0;
-  limit = 0;
-  open = 0;
-  invoke ebml_element(src, at, n, tag, base, limit, open) ?;
-  guard tag == 0x1a45dfa3;
-  at = limit;
-  invoke ebml_element(src, at, n, tag, base, limit, open) ?;
-  guard tag == 0x18538067;
-  guard base <= media;
-  guard media <= limit;
-  select.eq(cursor, cursor, 0, base, cursor);
-  if cursor < media {
-    invoke mkv_child(src, cursor, media, wanted, next, body, end) ?;
-    guard body == 0 -> exhausted, done;
-  exhausted:
-    drop(next);
-    drop(body);
-    drop(end);
-  }
-  if seekable != 0 {
-    invoke mkv_indexed_section(src, base, limit, media, cursor, wanted, body, end) ?;
-    next = end;
-    return ok;
-  }
-  next = limit;
-  body = 0;
-  end = 0;
-done:
-  return ok;
-}
-end
+fn mkv_segment_section(src:bytes, edit cursor:word, media seekable wanted:word) -> next body end:word
+  n = src.len
+  at = 0
+  tag = 0
+  base = 0
+  limit = 0
+  open = 0
+  ebml_element(src, at, n, edit tag, edit base, edit limit, edit open)?
+  guard tag == 0x1a45dfa3
+  at = limit
+  ebml_element(src, at, n, edit tag, edit base, edit limit, edit open)?
+  guard tag == 0x18538067
+  guard base <= media
+  guard media <= limit
+  select.eq(cursor, cursor, 0, base, cursor)
+  if cursor < media
+    next, body, end = mkv_child(src, edit cursor, media, wanted)?
+    guard body == 0 else done
+    drop next, body, end
+  if seekable != 0
+    body, end = mkv_indexed_section(src, base, limit, media, cursor, wanted)?
+    next = end
+    return
+  next = limit
+  body = 0
+  end = 0
+  done:

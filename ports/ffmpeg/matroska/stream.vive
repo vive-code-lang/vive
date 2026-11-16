@@ -5,128 +5,94 @@ import packet.vive
 # media. Zero clusterEnd is outside a Cluster; all ones is an unknown size.
 # Actions: retain element (1), retain Segment header (2), enter Cluster (3),
 # drain body (4), read time (5), borrow SimpleBlock (6), borrow BlockGroup (7).
-proc mkv_stream_plan in phase:word pos:word segmentEnd:word clusterEnd:word stamp:word tag:word width:word size:word unknown:word op?:word nextPhase?:word nextSegment?:word nextCluster?:word nextStamp?:word ok = op nextPhase nextSegment nextCluster nextStamp err =
-surface frame {
-  let data:word, stop:word, room:word, level:word, action:word;
-  guard pos <= 0x7fffffffffffffff;
-  room = 0x7fffffffffffffff -% pos;
-  guard width <= room;
-  data = pos +% width;
-  if unknown == 1 {
-    stop = 0xffffffffffffffff;
-    goto state;
-  }
-  guard unknown == 0;
-  room = 0x7fffffffffffffff -% data;
-  guard size <= room;
-  stop = data +% size;
-state:
-  if phase == 0 {
-    guard tag == 0x1a45dfa3;
-    guard unknown == 0;
-    phase = 1;
-    action = 1;
-    goto publish;
-  }
-  if phase == 1 {
-    guard tag == 0x18538067;
-    segmentEnd = stop;
-    phase = 2;
-    action = 2;
-    goto publish;
-  }
-  guard phase <= 3;
-  guard data <= segmentEnd;
-  if unknown != 1 {
-    guard stop <= segmentEnd;
-  }
-  if clusterEnd != 0 {
-    guard pos <= clusterEnd;
-    if pos != clusterEnd {
-      level = 0;
-      invoke mkv_level_one(tag, level) ?;
-      guard level == 0 -> inside, sibling;
-    sibling:
-      guard clusterEnd == 0xffffffffffffffff;
-    }
-    guard stamp < 0xffffffffffffffff;
-    clusterEnd = 0;
-  }
-  if tag == 0x1f43b675 {
-    phase = 3;
-    clusterEnd = stop;
-    stamp = 0xffffffffffffffff;
-    action = 3;
-    goto publish;
-  }
-  guard unknown == 0;
-  if phase == 2 {
-    action = 1;
-    goto publish;
-  }
-  guard tag == 0x1549a966 -> invalid, tracks;
-tracks:
-  guard tag == 0x1654ae6b -> invalid, skip;
-inside:
-  guard unknown == 0;
-  guard stop <= clusterEnd;
-  if tag == 0xe7 {
-    guard stamp == 0xffffffffffffffff;
-    guard size <= 8;
-    action = 5;
-    goto publish;
-  }
-  if tag == 0xa3 {
-    action = 6;
-    goto publish;
-  }
-  guard tag == 0xa0 -> group, skip;
-group:
-  action = 7;
-  goto publish;
-skip:
-  action = 4;
-publish:
-  op = action;
-  nextPhase = phase;
-  nextSegment = segmentEnd;
-  nextCluster = clusterEnd;
-  nextStamp = stamp;
-  return ok;
-invalid:
-  return err;
-}
-end
+fn mkv_stream_plan(edit phase:word, pos:word, edit segmentEnd clusterEnd stamp:word, tag width size unknown:word) -> op nextPhase nextSegment nextCluster nextStamp:word
+  guard pos <= 0x7fffffffffffffff
+  room = 0x7fffffffffffffff -% pos
+  guard width <= room
+  data = pos +% width
+  if unknown == 1
+    stop = 0xffffffffffffffff
+    goto state
+  guard unknown == 0
+  room = 0x7fffffffffffffff -% data
+  guard size <= room
+  stop = data +% size
+  state:
+  if phase == 0
+    guard tag == 0x1a45dfa3
+    guard unknown == 0
+    phase = 1
+    action = 1
+    goto publish
+  if phase == 1
+    guard tag == 0x18538067
+    segmentEnd = stop
+    phase = 2
+    action = 2
+    goto publish
+  guard phase <= 3
+  guard data <= segmentEnd
+  if unknown != 1
+    guard stop <= segmentEnd
+  if clusterEnd != 0
+    guard pos <= clusterEnd
+    if pos != clusterEnd
+      level = 0
+      invoke mkv_level_one(tag, level) ?
+      guard level != 0 else inside
+      guard clusterEnd == 0xffffffffffffffff
+    guard stamp < 0xffffffffffffffff
+    clusterEnd = 0
+  if tag == 0x1f43b675
+    phase = 3
+    clusterEnd = stop
+    stamp = 0xffffffffffffffff
+    action = 3
+    goto publish
+  guard unknown == 0
+  if phase == 2
+    action = 1
+    goto publish
+  guard tag != 0x1549a966 else invalid
+  guard tag == 0x1654ae6b -> invalid, skip
+  inside:
+  guard unknown == 0
+  guard stop <= clusterEnd
+  if tag == 0xe7
+    guard stamp == 0xffffffffffffffff
+    guard size <= 8
+    action = 5
+    goto publish
+  if tag == 0xa3
+    action = 6
+    goto publish
+  guard tag == 0xa0 else skip
+  action = 7
+  goto publish
+  skip:
+  action = 4
+  publish:
+  return action, phase, segmentEnd, clusterEnd, stamp
+  invalid:
+  fail
 
-proc mkv_stream_time in src:bytes value?:word ok = value err =
-surface frame {
-  let n:word, zero:word, stamp:word;
-  n = src.len;
-  zero = 0;
-  stamp = 0;
-  invoke ebml_uint(src, zero, n, stamp) ?;
-  guard stamp <= 0x1fffffffffffff;
-  value = stamp;
-  return ok;
-}
-end
+fn mkv_stream_time(src:bytes) -> value:word
+  n = src.len
+  zero = 0
+  stamp = 0
+  invoke ebml_uint(src, zero, n, stamp) ?
+  guard stamp <= 0x1fffffffffffff
+  value = stamp
 
 # An exact EOF, after complete initialized metadata and fully closed parents.
-proc mkv_stream_end in phase:word pos:word segmentEnd:word clusterEnd:word stamp:word complete?:word ok = complete err =
-surface frame {
-  guard 2 <= phase;
-  guard phase <= 3;
-  if segmentEnd != 0xffffffffffffffff {
-    guard pos == segmentEnd;
-  }
-  guard clusterEnd == 0 -> done, has_time;
-has_time:
-  guard stamp < 0xffffffffffffffff;
-  guard clusterEnd == 0xffffffffffffffff -> done, known_cluster;
-known_cluster:
-  guard pos == clusterEnd;
-done:
-  complete = 1;
-  return ok;
-}
-end
+fn mkv_stream_end(phase pos segmentEnd clusterEnd stamp:word) -> complete:word
+  guard 2 <= phase
+  guard phase <= 3
+  if segmentEnd != 0xffffffffffffffff
+    guard pos == segmentEnd
+  guard clusterEnd != 0 else done
+  guard stamp < 0xffffffffffffffff
+  guard clusterEnd != 0xffffffffffffffff else done
+  guard pos == clusterEnd
+  done:
+  complete = 1

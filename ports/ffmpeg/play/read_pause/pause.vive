@@ -3,23 +3,16 @@
 import ../../../../core/std/ascii_prefix.vive
 
 # The demuxer name must equal "rtsp". A URL may continue after "mmsh:".
-proc play_pause_match in text:bytes url:word matched?:word ok = matched err =
-surface frame {
-  let size:word, hit:word;
-  hit = 0;
-  if url == 0 {
-    size = text.len;
-    guard size == 4 -> name, done;
-  name:
-    invoke ascii_prefix(text, 0, "rtsp", 0, hit) ?;
-    goto done;
-  }
-  invoke ascii_prefix(text, 0, "mmsh:", 0, hit) ?;
-done:
-  matched = hit;
-  return ok;
-}
-end
+fn play_pause_match(text:bytes, url:word) -> matched:word
+  hit = 0
+  if url == 0
+    size = text.len
+    guard size == 4 else done
+    invoke ascii_prefix(text, 0, "rtsp", 0, hit) ?
+    goto done
+  invoke ascii_prefix(text, 0, "mmsh:", 0, hit) ?
+  done:
+  matched = hit
 
 private foreign trusted nounwind proc remember c vive_ffplay_pause_remember in frame:word ok = err =
 private foreign trusted nounwind proc paused c vive_ffplay_pause_paused in frame:word ok = err =
@@ -32,30 +25,22 @@ private foreign trusted nounwind proc delay c vive_ffplay_pause_delay in frame:w
 
 # Re-read the shared pause state after the AVFormat callback. An SDL key can
 # change it while av_read_pause waits for a response from the remote server.
-proc play_read_pause in frame:word current:word previous:word defer?:word ok = defer err =
-surface frame {
-  guard current == previous -> wait_policy, record;
-record:
-  invoke remember(frame) -> choose, choose;
-choose:
-  invoke paused(frame) -> stop, resume;
-stop:
-  invoke pause(frame) -> wait_policy, wait_policy;
-resume:
-  invoke play(frame) -> wait_policy, wait_policy;
-wait_policy:
-  invoke can_wait(frame) -> demuxer, read;
-demuxer:
-  invoke rtsp(frame) -> sleep, url;
-url:
-  invoke mmsh(frame) -> sleep, read;
-sleep:
-  invoke delay(frame) -> deferred, deferred;
-deferred:
-  defer = 1;
-  return ok;
-read:
-  defer = 0;
-  return ok;
-}
-end
+fn play_read_pause(frame current previous:word) -> defer:word
+  guard current != previous else wait_policy
+  invoke remember(frame) either
+  invoke paused(frame) -> stop, resume
+  stop:
+  invoke pause(frame) -> wait_policy, wait_policy
+  resume:
+  invoke play(frame) -> wait_policy, wait_policy
+  wait_policy:
+  invoke can_wait(frame) -> demuxer, read
+  demuxer:
+  invoke rtsp(frame) -> sleep, url
+  url:
+  invoke mmsh(frame) -> sleep, read
+  sleep:
+  invoke delay(frame) either
+  return 1
+  read:
+  defer = 0

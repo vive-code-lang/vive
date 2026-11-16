@@ -31,237 +31,137 @@ private foreign trusted nounwind proc raw_output_close c vt_output_close in h:wo
 private foreign trusted nounwind proc raw_decoder_close c vt_decoder_close in h:word ok - err -
 private foreign trusted nounwind proc raw_input_close c vt_input_close in h:word ok - err -
 
-proc input_open in input?:Input ok input err -
-surface frame {
-  let h:word;
-  invoke raw_input(h) ?;
-  pack(input, h);
-  return ok;
-}
-end
+fn input_open() -> input:Input
+  let h:word
+  invoke raw_input(h) ?
+  pack(input, h)
 
-proc stream_count in input:Input count?:word ok = count err =
-surface frame {
-  let h:word;
-  unpack(input, h);
-  invoke raw_streams(h, count) else failed;
-  pack(input, h);
-  return ok;
-failed:
-  pack(input, h);
-  return err;
-}
-end
+fn stream_count(edit input:Input) -> count:word
+  with edit input as h
+    invoke raw_streams(h, count) ?
 
-proc stream_video in input:Input index:word video?:word ok = video err =
-surface frame {
-  let h:word;
-  unpack(input, h);
-  invoke raw_video(h, index, video) else failed;
-  pack(input, h);
-  return ok;
-failed:
-  pack(input, h);
-  return err;
-}
-end
+fn stream_video(edit input:Input, index:word) -> video:word
+  with edit input as h
+    invoke raw_video(h, index, video) ?
 
-proc decoder_open in input:Input index:word decoder?:Decoder ok = decoder err =
-surface frame {
-  let i:word, d:word;
-  unpack(input, i);
-  invoke raw_decoder(i, index, d) else failed;
-  pack(input, i);
-  pack(decoder, d);
-  return ok;
-failed:
-  pack(input, i);
-  return err;
-}
-end
+fn decoder_open(edit input:Input, index:word) -> decoder:Decoder
+  let i d:word
+  unpack(input, i)
+  invoke raw_decoder(i, index, d) else failed
+  pack(input, i)
+  pack(decoder, d)
+  return
+  failed:
+  pack(input, i)
+  fail
 
-proc output_open in output?:Output ok output err -
-surface frame {
-  let h:word;
-  invoke raw_output(h) ?;
-  pack(output, h);
-  return ok;
-}
-end
+fn output_open() -> output:Output
+  let h:word
+  invoke raw_output(h) ?
+  pack(output, h)
 
-proc packet_new in empty?:EmptyPacket ok empty err -
-surface frame {
-  let h:word;
-  invoke raw_packet(h) ?;
-  pack(empty, h);
-  return ok;
-}
-end
+static for (kind, typeName) in [(packet, Packet), (frame, Frame)]
+  fn {kind}_new() -> empty:Empty{typeName}
+    let h:word
+    invoke raw_{kind}(h) ?
+    pack(empty, h)
 
-proc frame_new in empty?:EmptyFrame ok empty err -
-surface frame {
-  let h:word;
-  invoke raw_frame(h) ?;
-  pack(empty, h);
-  return ok;
-}
-end
-
-proc packet_read in input:Input empty:EmptyPacket packet?:Packet index?:word why?:word ok input packet index err = why
-surface frame {
-  let i:word, p:word;
-  unpack(input, i);
-  unpack(empty, p);
-  invoke raw_read(i, p, index, why) else failed;
-  pack(input, i);
-  pack(packet, p);
-  return ok;
-failed:
-  pack(input, i);
-  pack(empty, p);
-  return err;
-}
-end
+fn packet_read(edit input:Input, take empty:EmptyPacket) -> packet:Packet, index:word ! empty, why:word
+  let i:word, p:word
+  unpack(input, i)
+  unpack(empty, p)
+  invoke raw_read(i, p, index, why) else failed
+  pack(input, i)
+  pack(packet, p)
+  return
+  failed:
+  pack(input, i)
+  pack(empty, p)
+  fail
 
 # A refused send retains the pending packet, an accepted send cannot be retried.
-proc packet_send in decoder:Decoder packet:Packet sent?:SentPacket why?:word ok decoder sent err = why
-surface frame {
-  let d:word, p:word;
-  unpack(decoder, d);
-  unpack(packet, p);
-  invoke raw_send(d, p, why) else retained;
-  pack(decoder, d);
-  pack(sent, p);
-  return ok;
-retained:
-  pack(decoder, d);
-  pack(packet, p);
-  return err;
-}
-end
+fn packet_send(edit decoder:Decoder, take packet:Packet) -> sent:SentPacket ! packet, why:word
+  let d:word, p:word
+  unpack(decoder, d)
+  unpack(packet, p)
+  invoke raw_send(d, p, why) else retained
+  pack(decoder, d)
+  pack(sent, p)
+  return
+  retained:
+  pack(decoder, d)
+  pack(packet, p)
+  fail
 
-private proc unref_handle in h:word empty?:EmptyPacket ok empty err empty
-surface frame {
-  invoke raw_packet_unref(h) else failed;
-  pack(empty, h);
-  return ok;
-failed:
-  pack(empty, h);
-  return err;
-}
-end
+private fn unref_handle(take h:word) -> empty:EmptyPacket ! empty
+  invoke raw_packet_unref(h) else failed
+  pack(empty, h)
+  return
+  failed:
+  pack(empty, h)
+  fail
 
-proc discard_packet in packet:Packet empty?:EmptyPacket ok empty err empty
-surface frame {
-  let h:word;
-  unpack(packet, h);
-  invoke unref_handle(h, empty) ?;
-  return ok;
-}
-end
+fn discard_packet(take packet:Packet) -> empty:EmptyPacket ! empty
+  let h:word
+  unpack(packet, h)
+  invoke unref_handle(h, empty) ?
 
-proc release_sent in sent:SentPacket empty?:EmptyPacket ok empty err empty
-surface frame {
-  let h:word;
-  unpack(sent, h);
-  invoke unref_handle(h, empty) ?;
-  return ok;
-}
-end
+fn release_sent(take sent:SentPacket) -> empty:EmptyPacket ! empty
+  let h:word
+  unpack(sent, h)
+  invoke unref_handle(h, empty) ?
 
-proc decoder_flush in decoder:Decoder why?:word ok = err = why
-surface frame {
-  let h:word;
-  unpack(decoder, h);
-  invoke raw_flush(h, why) else failed;
-  pack(decoder, h);
-  return ok;
-failed:
-  pack(decoder, h);
-  return err;
-}
-end
+fn decoder_flush(edit decoder:Decoder) ! why:word
+  let h:word
+  unpack(decoder, h)
+  invoke raw_flush(h, why) else failed
+  pack(decoder, h)
+  return
+  failed:
+  pack(decoder, h)
+  fail
 
-proc frame_receive in decoder:Decoder empty:EmptyFrame frame?:Frame why?:word ok decoder frame err = why
-surface frame {
-  let d:word, f:word;
-  unpack(decoder, d);
-  unpack(empty, f);
-  invoke raw_receive(d, f, why) else failed;
-  pack(decoder, d);
-  pack(frame, f);
-  return ok;
-failed:
-  pack(decoder, d);
-  pack(empty, f);
-  return err;
-}
-end
+fn frame_receive(edit decoder:Decoder, take empty:EmptyFrame) -> frame:Frame ! empty, why:word
+  let d:word, f:word
+  unpack(decoder, d)
+  unpack(empty, f)
+  invoke raw_receive(d, f, why) else failed
+  pack(decoder, d)
+  pack(frame, f)
+  return
+  failed:
+  pack(decoder, d)
+  pack(empty, f)
+  fail
 
 # A write failure may leave a visible prefix. Always unref the frame before returning.
-proc frame_output in output:Output frame:Frame fmt:word empty?:EmptyFrame ok output fmt empty err output fmt empty
-surface frame {
-  let o:word, f:word;
-  unpack(output, o);
-  unpack(frame, f);
-  invoke raw_write(o, f, fmt) else write_failed;
-  pack(output, o);
-  invoke raw_frame_unref(f) else unref_failed;
-  pack(empty, f);
-  return ok;
-write_failed:
-  pack(output, o);
-  invoke raw_frame_unref(f) -> unref_failed, unref_failed;
-unref_failed:
-  pack(empty, f);
-  return err;
-}
-end
+fn frame_output(edit output:Output, take frame:Frame, fmt:word) -> empty:EmptyFrame ! empty
+  let o f:word
+  unpack(output, o)
+  unpack(frame, f)
+  invoke raw_write(o, f, fmt) else write_failed
+  pack(output, o)
+  invoke raw_frame_unref(f) else unref_failed
+  pack(empty, f)
+  return
+  write_failed:
+  pack(output, o)
+  invoke raw_frame_unref(f) -> unref_failed, unref_failed
+  unref_failed:
+  pack(empty, f)
+  fail
 
-proc packet_free in empty:EmptyPacket ok - err -
-surface frame {
-  let h:word;
-  unpack(empty, h);
-  invoke raw_packet_free(h) ?;
-  return ok;
-}
-end
+static for (kind, typeName) in [(packet, Packet), (frame, Frame)]
+  fn {kind}_free(take empty:Empty{typeName})
+    let h:word
+    unpack(empty, h)
+    invoke raw_{kind}_free(h) ?
 
-proc frame_free in empty:EmptyFrame ok - err -
-surface frame {
-  let h:word;
-  unpack(empty, h);
-  invoke raw_frame_free(h) ?;
-  return ok;
-}
-end
-
-proc output_close in output:Output ok - err -
-surface frame {
-  let h:word;
-  unpack(output, h);
-  invoke raw_output_close(h) ?;
-  return ok;
-}
-end
-
-proc decoder_close in decoder:Decoder ok - err -
-surface frame {
-  let h:word;
-  unpack(decoder, h);
-  invoke raw_decoder_close(h) ?;
-  return ok;
-}
-end
-
-proc input_close in input:Input ok - err -
-surface frame {
-  let h:word;
-  unpack(input, h);
-  invoke raw_input_close(h) ?;
-  return ok;
-}
-end
+static for (kind, typeName) in [(output, Output), (decoder, Decoder), (input, Input)]
+  fn {kind}_close(take kind:typeName)
+    let h:word
+    unpack(kind, h)
+    invoke raw_{kind}_close(h) ?
 
 # Only this origin can mint the zero-field permission. No public entry creates
 # one for its caller; the locally scoped gate lends a live decoder/input only.
@@ -272,97 +172,69 @@ resource RecodeInput inner:Input
 private foreign trusted nounwind proc rec_raw_input c vr_input_open in i?:word ok i err -
 private foreign trusted nounwind proc rec_raw_close c vr_input_close in i:word ok - err -
 
-proc rec_input in input?:RecodeInput ok input err -
-surface frame {
-  let handle:word, inner:Input;
-  invoke rec_raw_input(handle) ?;
-  pack(inner, handle);
-  pack(input, inner);
-  return ok;
-}
-end
+fn rec_input() -> input:RecodeInput
+  let handle:word, inner:Input
+  invoke rec_raw_input(handle) ?
+  pack(inner, handle)
+  pack(input, inner)
 
-proc rec_close_input in input:RecodeInput ok - err -
-surface frame {
-  let handle:word, inner:Input;
-  unpack(input, inner);
-  unpack(inner, handle);
-  invoke rec_raw_close(handle) ?;
-  return ok;
-}
-end
+fn rec_close_input(take input:RecodeInput)
+  let handle:word, inner:Input
+  unpack(input, inner)
+  unpack(inner, handle)
+  invoke rec_raw_close(handle) ?
 
-proc rec_select_decoder in input:RecodeInput stream?:word decoder?:Decoder ok input stream decoder err input
-surface frame {
-  let inner:Input, count:word, i:word, video:word;
-  unpack(input, inner);
-  invoke stream_count(inner, count) else failed;
-  i = 0;
-next:
-  guard i < count else failed;
-  invoke stream_video(inner, i, video) else failed;
-  if video != 1 {
-    drop(video);
-    i = i +% 1;
-    goto next;
-  }
-  invoke decoder_open(inner, i, decoder) else failed;
-  stream = i;
-  pack(input, inner);
-  return ok;
-failed:
-  pack(input, inner);
-  return err;
-}
-end
+fn rec_select_decoder(edit input:RecodeInput) -> stream:word, decoder:Decoder
+  let count video:word
+  with edit input as inner
+    invoke stream_count(inner, count) ?
+    i = 0
+    next:
+    guard i < count
+    invoke stream_video(inner, i, video) ?
+    if video != 1
+      drop(video)
+      i +%= 1
+      goto next
+    invoke decoder_open(inner, i, decoder) ?
+    stream = i
 
-proc rec_read_packet in input:RecodeInput empty:EmptyPacket packet?:Packet index?:word why?:word ok input packet index err = why
-surface frame {
-  let inner:Input;
-  unpack(input, inner);
-  invoke packet_read(inner, empty, packet, index, why) else failed;
-  pack(input, inner);
-  return ok;
-failed:
-  pack(input, inner);
-  return err;
-}
-end
+fn rec_read_packet(edit input:RecodeInput, take empty:EmptyPacket) -> packet:Packet, index:word ! empty, why:word
+  let inner:Input
+  unpack(input, inner)
+  invoke packet_read(inner, empty, packet, index, why) else failed
+  pack(input, inner)
+  return
+  failed:
+  pack(input, inner)
+  fail
 
-proc rec_encoder in input:RecodeInput stream:word encoder?:Mpeg4Encoder ok = encoder err =
-surface frame {
-  let inner:Input, handle:word, access:RecodeAccess;
-  unpack(input, inner);
-  unpack(inner, handle);
-  pack(access);
-  invoke rec_gate_open(access, handle, stream, encoder) else failed;
-  unpack(access);
-  pack(inner, handle);
-  pack(input, inner);
-  return ok;
-failed:
-  unpack(access);
-  pack(inner, handle);
-  pack(input, inner);
-  return err;
-}
-end
+fn rec_encoder(edit input:RecodeInput, stream:word) -> encoder:Mpeg4Encoder
+  let handle:word, access:RecodeAccess
+  with edit input as inner
+    unpack(inner, handle)
+    pack(access)
+    invoke rec_gate_open(access, handle, stream, encoder) else failed
+    unpack(access)
+    pack(inner, handle)
+    return
+    failed:
+    unpack(access)
+    pack(inner, handle)
+    fail
 
-proc rec_decode_frame in decoder:Decoder shell:FrameShell picture?:RecodePicture why?:word ok decoder picture err decoder shell why
-surface frame {
-  let d:word, access:RecodeAccess;
-  unpack(decoder, d);
-  pack(access);
-  invoke rec_gate_receive(access, d, shell, picture, why) else failed;
-  unpack(access);
-  pack(decoder, d);
-  return ok;
-failed:
-  unpack(access);
-  pack(decoder, d);
-  return err;
-}
-end
+fn rec_decode_frame(edit decoder:Decoder, take shell:FrameShell) -> picture:RecodePicture ! shell, why:word
+  let d:word, access:RecodeAccess
+  unpack(decoder, d)
+  pack(access)
+  invoke rec_gate_receive(access, d, shell, picture, why) else failed
+  unpack(access)
+  pack(decoder, d)
+  return
+  failed:
+  unpack(access)
+  pack(decoder, d)
+  fail
 
 private foreign trusted nounwind proc par_raw_ready c vp_dec_ready in job:word input:word stream:word ok = err =
 private foreign trusted nounwind proc par_raw_source c vp_enc_source in job:word input?:word stream?:word ok = input stream err =
@@ -371,55 +243,42 @@ private foreign trusted nounwind proc par_raw_offer_audio c vp_offer_audio in jo
 
 # A successful offer moves the audio reference out of the producer's shell.
 # If the receiver closed, the still-full packet must be released here.
-proc par_gate_route in access:ParallelAccess job:word index:word packet:Packet empty?:EmptyPacket ok access job index empty err access job index empty
-surface frame {
-  let selected:word, h:word;
-  invoke par_raw_audio(job, index, selected) else refused;
-  if selected == 0 {
-    invoke discard_packet(packet, empty) ?;
-    return ok;
-  }
-  unpack(packet, h);
-  invoke par_raw_offer_audio(job, h) else retained;
-  pack(empty, h);
-  return ok;
-retained:
-  pack(packet, h);
-refused:
-  invoke discard_packet(packet, empty) -> failed, failed;
-failed:
-  return err;
-}
-end
+fn par_gate_route(access:ParallelAccess, job index:word, take packet:Packet) -> empty:EmptyPacket ! empty
+  let selected h:word
+  invoke par_raw_audio(job, index, selected) else refused
+  if selected == 0
+    invoke discard_packet(packet, empty) ?
+    return
+  unpack(packet, h)
+  invoke par_raw_offer_audio(job, h) else retained
+  pack(empty, h)
+  return
+  retained:
+  pack(packet, h)
+  refused:
+  invoke discard_packet(packet, empty) either
+  fail
 
 # The native rendezvous holds the decoder before its first read. The encoder
 # can inspect this same opened stream only until it releases the producer.
-proc par_gate_ready in access:ParallelAccess job:word input:RecodeInput stream:word ok = err =
-surface frame {
-  let inner:Input, h:word;
-  unpack(input, inner);
-  unpack(inner, h);
-  invoke par_raw_ready(job, h, stream) else failed;
-  pack(inner, h);
-  pack(input, inner);
-  return ok;
-failed:
-  pack(inner, h);
-  pack(input, inner);
-  return err;
-}
-end
+fn par_gate_ready(access:ParallelAccess, job:word, edit input:RecodeInput, stream:word)
+  let h:word
+  with edit input as inner
+    unpack(inner, h)
+    invoke par_raw_ready(job, h, stream) else failed
+    pack(inner, h)
+    return
+    failed:
+    pack(inner, h)
+    fail
 
-proc par_gate_encoder in access:ParallelAccess job:word encoder?:Mpeg4Encoder ok = encoder err =
-surface frame {
-  let h:word, stream:word, selected:RecodeAccess;
-  invoke par_raw_source(job, h, stream) ?;
-  pack(selected);
-  invoke rec_gate_open(selected, h, stream, encoder) else failed;
-  unpack(selected);
-  return ok;
-failed:
-  unpack(selected);
-  return err;
-}
-end
+fn par_gate_encoder(access:ParallelAccess, job:word) -> encoder:Mpeg4Encoder
+  let h stream:word, selected:RecodeAccess
+  invoke par_raw_source(job, h, stream) ?
+  pack(selected)
+  invoke rec_gate_open(selected, h, stream, encoder) else failed
+  unpack(selected)
+  return
+  failed:
+  unpack(selected)
+  fail

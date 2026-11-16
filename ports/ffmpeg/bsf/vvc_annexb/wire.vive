@@ -2,271 +2,195 @@
 # FFmpeg libavcodec/bsf/vvc_mp4toannexb.c, Copyright (c) 2022 Thomas Siedel.
 import ../nal_framing.vive
 
-proc vvc_annexb_existing in src:bytes pass?:word ok = pass err =
-surface frame {
-  let n:word;
-  n = src.len;
-  if n < 23 {
-    pass = 1;
-    return ok;
-  }
-  invoke nal_start_coded(src, pass) ?;
-  return ok;
-}
-end
+fn vvc_annexb_existing(src:bytes) -> pass:word
+  n = src.len
+  if n < 23
+    return 1
+  pass = nal_start_coded(src)?
 
 # FFmpeg's bytestream2 integer reads return zero and consume a short tail.
-private proc octet in src:bytes pos:word value:word ok = err =
-surface frame {
-  bytes.load(value, src, pos) -> have, short;
-have:
-  pos = pos +% 1;
-  return ok;
-short:
-  pos = src.len;
-  value = 0;
-  return ok;
-}
-end
+private fn octet(src:bytes, edit pos value:word)
+  bytes.load(value, src, pos) -> have, short
+  have:
+  pos +%= 1
+  return
+  short:
+  pos = src.len
+  value = 0
 
-private proc u16 in src:bytes pos:word value:word ok = err =
-surface frame {
-  bytes.read(value, src, pos, u16be) -> have, short;
-have:
-  pos = pos +% 2;
-  return ok;
-short:
-  pos = src.len;
-  value = 0;
-  return ok;
-}
-end
+private fn u16(src:bytes, edit pos value:word)
+  bytes.read(value, src, pos, u16be) -> have, short
+  have:
+  pos +%= 2
+  return
+  short:
+  pos = src.len
+  value = 0
 
-private proc skip in src:bytes pos:word size:word ok = err =
-surface frame {
-  let n:word;
-  n = src.len;
-  pos = pos +% size;
-  if !(pos <= n) {
-    pos = n;
-  }
-  return ok;
-}
-end
+private fn skip(src:bytes, edit pos:word, size:word)
+  n = src.len
+  pos +%= size
+  if pos > n
+    pos = n
 
 private foreign trusted nounwind proc log_ptl c ff_vive_vvc_ptl in job:word format:word depth:word constraints:word profile:word level:word flags:word width:word height:word rate:word ok = err =
 private foreign trusted nounwind proc log_array c ff_vive_vvc_array in job:word kind:word count:word ok = err =
 private foreign trusted nounwind proc bad_type c ff_vive_vvc_bad_type in job:word kind:word ok = err =
 private foreign trusted nounwind proc grow_header c ff_vive_vvc_grow_header in job:word at:word size:word used:word failure?:word ok = err = failure
 
-private proc vvc_ptl in src:bytes pos:word job:word ok = err =
-surface frame {
-  let format:word, depth:word, constraints:word, profile:word, level:word, flags:word, width:word, height:word, rate:word;
-  let layers:word, size:word, profiles:word;
-  format = 0;
-  depth = 0;
-  constraints = 0;
-  profile = 0;
-  level = 0;
-  flags = 0;
-  width = 0;
-  height = 0;
-  rate = 0;
-  profiles = 0;
-  invoke u16(src, pos, format) ?;
-  invoke octet(src, pos, depth) ?;
-  invoke octet(src, pos, constraints) ?;
-  constraints = constraints & 63;
-  invoke octet(src, pos, profile) ?;
-  invoke octet(src, pos, level) ?;
-  invoke octet(src, pos, flags) ?;
-  guard constraints <= 1 -> layers, extra;
-extra:
-  size = constraints -% 1;
-  invoke skip(src, pos, size) ?;
-layers:
-  layers = format >> 4;
-  layers = layers & 7;
-  if !(layers <= 1) {
-# The original consumes the presence byte, but no sublayer level bytes.
-    invoke skip(src, pos, 1) ?;
-  }
-  invoke octet(src, pos, profiles) ?;
-  shl(size, profiles, 2);
-  invoke skip(src, pos, size) ?;
-  invoke u16(src, pos, width) ?;
-  invoke u16(src, pos, height) ?;
-  invoke u16(src, pos, rate) ?;
-  invoke log_ptl(job, format, depth, constraints, profile, level, flags, width, height, rate) ?;
-  return ok;
-}
-end
+private fn vvc_ptl(src:bytes, edit pos:word, job:word)
+  format = 0
+  depth = 0
+  constraints = 0
+  profile = 0
+  level = 0
+  flags = 0
+  width = 0
+  height = 0
+  rate = 0
+  profiles = 0
+  u16(src, edit pos, edit format)?
+  octet(src, edit pos, edit depth)?
+  octet(src, edit pos, edit constraints)?
+  constraints &= 63
+  octet(src, edit pos, edit profile)?
+  octet(src, edit pos, edit level)?
+  octet(src, edit pos, edit flags)?
+  guard constraints > 1 else layers
+  size = constraints -% 1
+  skip(src, edit pos, size)?
+  layers:
+  layers = format >> 4 & 7
+  if layers > 1
+    # The original consumes the presence byte, but no sublayer level bytes.
+    skip(src, edit pos, 1)?
+  octet(src, edit pos, edit profiles)?
+  size = profiles <<% 2
+  skip(src, edit pos, size)?
+  u16(src, edit pos, edit width)?
+  u16(src, edit pos, edit height)?
+  u16(src, edit pos, edit rate)?
+  invoke log_ptl(job, format, depth, constraints, profile, level, flags, width, height, rate) ?
 
-private proc allowed in kind:word ok = err =
-surface frame {
-  if !(kind < 12) {
-    if !(kind <= 16) {
-      guard 23 <= kind;
-      guard kind <= 24;
-    }
-    return ok;
-  }
-  return err;
-}
-end
+private fn allowed(kind:word)
+  if kind >= 12
+    if kind > 16
+      guard 23 <= kind
+      guard kind <= 24
+    return
+  fail
 
-proc vvc_annexb_config in src:bytes job:word width?:word total?:word status?:word ok = width total status err =
-surface frame {
-  let n:word, pos:word, header:word, length:word, has_ptl:word, arrays:word, kind:word, count:word, size:word, used:word, space:word, room:word, rc:word;
-  n = src.len;
-  header = src[0];
-  length = header >> 1;
-  length = length & 3;
-  length = length +% 1;
-  has_ptl = header & 1;
-  pos = 1;
-  used = 0;
-  arrays = 0;
-  kind = 0;
-  count = 0;
-  size = 0;
-  if has_ptl != 0 {
-    invoke vvc_ptl(src, pos, job) ?;
-  }
-  invoke octet(src, pos, arrays) ?;
-  while arrays != 0 {
-    invoke octet(src, pos, kind) ?;
-    kind = kind & 31;
-    guard kind == 12 -> one, dci;
-  dci:
-    guard kind == 13 -> one, normal;
-  one:
-    count = 1;
-    goto validate;
-  normal:
-    invoke u16(src, pos, count) ?;
-  validate:
-    invoke log_array(job, kind, count) ?;
-    invoke allowed(kind) -> unit, invalid;
-  invalid:
-    invoke bad_type(job, kind) ?;
-    return err;
+fn vvc_annexb_config(src:bytes, job:word) -> width total status:word
+  let rc:word
+  n = src.len
+  header = src[0]
+  length = (header >> 1 & 3) +% 1
+  has_ptl = header & 1
+  pos = 1
+  used = 0
+  arrays = 0
+  kind = 0
+  count = 0
+  size = 0
+  if has_ptl != 0
+    vvc_ptl(src, edit pos, job)?
+  octet(src, edit pos, edit arrays)?
+  while arrays != 0
+    octet(src, edit pos, edit kind)?
+    kind &= 31
+    guard kind != 12 else one
+    guard kind == 13 else normal
+    one:
+    count = 1
+    goto validate
+    normal:
+    u16(src, edit pos, edit count)?
+    validate:
+    invoke log_array(job, kind, count) ?
+    invoke allowed(kind) -> unit, invalid
+    invalid:
+    invoke bad_type(job, kind) ?
+    fail
+    unit:
+    if count != 0
+      u16(src, edit pos, edit size)?
+      guard 0 < size
+      room = n -% pos
+      guard size <= room
+      space = size +% 68
+      room = 0xffffffffffffffff -% used
+      guard space <= room
+      invoke grow_header(job, pos, size, used, rc) -> append, failed
+      append:
+      pos +%= size
+      used = used +% size +% 4
+      count -%= 1
+      goto unit
+    arrays -%= 1
+  return length, used, 0
+  failed:
+  width = 0
+  total = 0
+  status = rc
+
+private fn vvc_span(src:bytes, pos width:word, edit body size kind:word)
+  nal_length_span(src, pos, width, edit body, edit size)?
+  guard 2 <= size
+  second = body +% 1
+  kind = src[second]
+  kind >>= 3
+
+private fn has_irap(src:bytes, width:word) -> found:word
+  n = src.len
+  pos = 0
+  body = 0
+  size = 0
+  kind = 0
   unit:
-    if count != 0 {
-      invoke u16(src, pos, size) ?;
-      guard 0 < size;
-      room = n -% pos;
-      guard size <= room;
-      space = size +% 68;
-      room = 0xffffffffffffffff -% used;
-      guard space <= room;
-      invoke grow_header(job, pos, size, used, rc) -> append, failed;
-    append:
-      pos = pos +% size;
-      used = used +% size;
-      used = used +% 4;
-      count = count -% 1;
-      goto unit;
-    }
-    arrays = arrays -% 1;
-  }
-  width = length;
-  total = used;
-  status = 0;
-  return ok;
-failed:
-  width = 0;
-  total = 0;
-  status = rc;
-  return ok;
-}
-end
-
-private proc vvc_span in src:bytes pos:word width:word body:word size:word kind:word ok = err =
-surface frame {
-  let second:word;
-  invoke nal_length_span(src, pos, width, body, size) ?;
-  guard 2 <= size;
-  second = body +% 1;
-  kind = src[second];
-  kind = kind >> 3;
-  return ok;
-}
-end
-
-private proc has_irap in src:bytes width:word found?:word ok = found err =
-surface frame {
-  let n:word, pos:word, body:word, size:word, kind:word;
-  n = src.len;
-  pos = 0;
-  body = 0;
-  size = 0;
-  kind = 0;
-unit:
-  if pos < n {
-    invoke vvc_span(src, pos, width, body, size, kind) ?;
-    guard kind < 7 -> next, upper;
-  upper:
-    guard kind <= 11 -> present, next;
-  next:
-    pos = body +% size;
-    goto unit;
-  present:
-    found = 1;
-    return ok;
-  }
-  found = 0;
-  return ok;
-}
-end
+  if pos < n
+    vvc_span(src, pos, width, edit body, edit size, edit kind)?
+    guard kind >= 7 else next
+    guard kind > 11 else present
+    next:
+    pos = body +% size
+    goto unit
+    present:
+    return 1
+  found = 0
 
 private foreign trusted nounwind proc grow_packet c ff_vive_vvc_grow_packet in job:word at:word size:word extra:word failure?:word ok = err = failure
 
 # When any IRAP occurs, insert before the first non-AUD, including a picture
 # header or SEI that precedes the IRAP itself. Leave all leading AUDs in place.
-proc vvc_annexb_packet in src:bytes width:word extra_size:word job:word status?:word ok = status err =
-surface frame {
-  let n:word, pos:word, body:word, size:word, kind:word, inject:word, extra:word, add_size:word, rc:word;
-  invoke has_irap(src, width, inject) ?;
-  n = src.len;
-  pos = 0;
-  body = 0;
-  size = 0;
-  kind = 0;
-  while pos < n {
-    invoke vvc_span(src, pos, width, body, size, kind) ?;
-    extra = 0;
-    guard inject == 0 -> grow, check;
-  check:
-    guard kind == 20 -> grow, insert;
-  insert:
-    extra = extra_size;
-    inject = 0;
-  grow:
-    add_size = size +% 4;
-    add_size = add_size +% extra;
-    guard add_size <= 0x7fffffff;
-    invoke grow_packet(job, body, size, extra, rc) -> next, failed;
-  next:
-    pos = body +% size;
-  }
-  status = 0;
-  return ok;
-failed:
-  status = rc;
-  return ok;
-}
-end
+fn vvc_annexb_packet(src:bytes, width extra_size job:word) -> status:word
+  let rc:word
+  inject = has_irap(src, width)?
+  n = src.len
+  pos = 0
+  body = 0
+  size = 0
+  kind = 0
+  while pos < n
+    vvc_span(src, pos, width, edit body, edit size, edit kind)?
+    extra = 0
+    guard inject != 0 else grow
+    guard kind != 20 else grow
+    extra = extra_size
+    inject = 0
+    grow:
+    add_size = size +% 4 +% extra
+    guard add_size <= 0x7fffffff
+    invoke grow_packet(job, body, size, extra, rc) -> next, failed
+    next:
+    pos = body +% size
+  return 0
+  failed:
+  status = rc
 
-proc vvc_annexb_emit in src:bytes extra:bytes dst:mutbytes used?:word ok = used err =
-surface frame {
-  let prefix:word, size:word, n:word, copied:word, written:word;
-  prefix = extra.len;
-  size = src.len;
-  n = size +% 4;
-  invoke byte_copy(extra, dst[0,prefix], copied) ?;
-  invoke nal_copy_start4(src, dst[prefix,n], written) ?;
-  used = prefix +% written;
-  return ok;
-}
-end
+fn vvc_annexb_emit(src extra:bytes, edit dst:mutbytes) -> used:word
+  let copied written:word
+  prefix = extra.len
+  n = src.len +% 4
+  invoke byte_copy(extra, dst[0,prefix], copied) ?
+  invoke nal_copy_start4(src, dst[prefix,n], written) ?
+  used = prefix +% written

@@ -2,63 +2,48 @@ import ../avutil/time/time.vive
 
 # A progressive raw picture carries one tick of the stream's rational time base.
 # Anchor each SDL presentation to an absolute PTS to avoid interval rounding drift.
-proc play_video_stamp in frame:word fn:word fd:word micros?:word ok = micros err =
-surface frame {
-  let million:word, one:word, rounding:word, value:word;
-  guard 0 < fn;
-  guard 0 < fd;
-  guard frame <= 0x7fffffffffffffff;
-  million = 1000000;
-  one = 1;
-  rounding = 5;
-  invoke av_rescale_q_rnd(frame, fd, fn, one, million, rounding, value) ?;
-  guard value <= 0x7fffffffffffffff;
-  micros = value;
-  return ok;
-}
-end
+fn play_video_stamp(edit frame fn fd:word) -> micros:word
+  let million:word, one:word, rounding:word, value:word
+  guard 0 < fn
+  guard 0 < fd
+  guard frame <= 0x7fffffffffffffff
+  million = 1000000
+  one = 1
+  rounding = 5
+  invoke av_rescale_q_rnd(frame, fd, fn, one, million, rounding, value) ?
+  guard value <= 0x7fffffffffffffff
+  micros = value
 
-proc play_video_seek_tick in micros:word fn:word fd:word frame?:word ok = frame err =
-surface frame {
-  let million:word, one:word, rounding:word, value:word;
-  guard 0 < fn;
-  guard 0 < fd;
-  guard micros <= 0x7fffffffffffffff;
-  million = 1000000;
-  one = 1;
-  rounding = 5;
-  invoke av_rescale_q_rnd(micros, one, million, fd, fn, rounding, value) ?;
-  guard value <= 0x7fffffffffffffff;
-  frame = value;
-  return ok;
-}
-end
+fn play_video_seek_tick(edit micros fn fd:word) -> frame:word
+  let million:word, one:word, rounding:word, value:word
+  guard 0 < fn
+  guard 0 < fd
+  guard micros <= 0x7fffffffffffffff
+  million = 1000000
+  one = 1
+  rounding = 5
+  invoke av_rescale_q_rnd(micros, one, million, fd, fn, rounding, value) ?
+  guard value <= 0x7fffffffffffffff
+  frame = value
 
 # FFplay keeps the original frame height when no window size was requested.
 # The display rectangle includes the sample aspect ratio and rounds width
 # down to an even pixel, with a minimum of one, just like its default window.
-proc play_video_window in width:word aspect_n:word aspect_d:word display?:word ok = display err =
-surface frame {
-  let n:word, d:word, rnd:word, result:word;
-  guard 0 < width;
-  guard width <= 2147483647;
-  n = aspect_n;
-  d = aspect_d;
-  guard n == 0 -> square, denominator;
-denominator:
-  guard d == 0 -> square, scaled;
-square:
-  n = 1;
-  d = 1;
-scaled:
-  rnd = 5;
-  invoke av_rescale_rnd(width, n, d, rnd, result) ?;
-  guard result <= 2147483647;
-  result = result & 0xfffffffffffffffe;
-  if result == 0 {
-    result = 1;
-  }
-  display = result;
-  return ok;
-}
-end
+fn play_video_window(width aspect_n aspect_d:word) -> display:word
+  guard 0 < width
+  guard width <= 2147483647
+  n = aspect_n
+  d = aspect_d
+  guard n != 0 else square
+  guard d == 0 else scaled
+  square:
+  n = 1
+  d = 1
+  scaled:
+  rnd = 5
+  result = av_rescale_rnd(width, n, d, rnd)?
+  guard result <= 2147483647
+  result &= 0xfffffffffffffffe
+  if result == 0
+    result = 1
+  display = result

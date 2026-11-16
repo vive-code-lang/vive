@@ -1,91 +1,72 @@
 import ebml.vive
 import position.vive
 
-proc mkv_cue_point in dst:mutbytes track:word ticks:word segment_size:word cluster_start:word cluster_size:word block_start:word written?:word ok = written err =
-surface frame {
-  let cursor:word, id:word, point:word, positions:word, width:word, cluster:word, relative:word;
-  guard 0 < track;
-  guard ticks <= 0x7fffffffffffffff;
-  invoke ebml_payload_offset(segment_size, cluster_start, cluster) ?;
-  guard cluster_start <= cluster_size;
-  invoke ebml_payload_offset(cluster_size, block_start, relative) ?;
-  cursor = 0;
-  id = 0xbb;                # CuePoint
-  width = 1;
-  point = 0;
-  invoke ebml_begin(dst, cursor, id, width, point) ?;
-  id = 0xb3;                # CueTime
-  invoke ebml_put_uint(dst, cursor, id, ticks) ?;
-  id = 0xb7;                # CueTrackPositions
-  positions = 0;
-  invoke ebml_begin(dst, cursor, id, width, positions) ?;
-  id = 0xf7;                # CueTrack
-  invoke ebml_put_uint(dst, cursor, id, track) ?;
-  id = 0xf1;                # CueClusterPosition
-  invoke ebml_put_uint(dst, cursor, id, cluster) ?;
-  id = 0xf0;                # CueRelativePosition
-  invoke ebml_put_uint(dst, cursor, id, relative) ?;
-  invoke ebml_end(dst, cursor, width, positions) ?;
-  invoke ebml_end(dst, cursor, width, point) ?;
-  written = cursor;
-  return ok;
-}
-end
+fn mkv_cue_point(edit dst:mutbytes, track ticks segment_size cluster_start cluster_size block_start:word) -> written:word
+  let cluster relative:word
+  guard 0 < track
+  guard ticks <= 0x7fffffffffffffff
+  invoke ebml_payload_offset(segment_size, cluster_start, cluster) ?
+  guard cluster_start <= cluster_size
+  invoke ebml_payload_offset(cluster_size, block_start, relative) ?
+  cursor = 0
+  id = 0xbb # CuePoint
+  width = 1
+  point = 0
+  ebml_begin(edit dst, edit cursor, id, width, edit point)?
+  id = 0xb3 # CueTime
+  ebml_put_uint(edit dst, edit cursor, id, ticks)?
+  id = 0xb7 # CueTrackPositions
+  positions = 0
+  ebml_begin(edit dst, edit cursor, id, width, edit positions)?
+  id = 0xf7 # CueTrack
+  ebml_put_uint(edit dst, edit cursor, id, track)?
+  id = 0xf1 # CueClusterPosition
+  ebml_put_uint(edit dst, edit cursor, id, cluster)?
+  id = 0xf0 # CueRelativePosition
+  ebml_put_uint(edit dst, edit cursor, id, relative)?
+  ebml_end(edit dst, cursor, width, positions)?
+  ebml_end(edit dst, cursor, width, point)?
+  written = cursor
 
-proc mkv_cues_prefix in dst:mutbytes size:word written?:word ok = written err =
-surface frame {
-  let id:word, cursor:word;
-  guard 0 < size;
-  cursor = 0;
-  id = 0x1c53bb6b;          # Cues
-  invoke ebml_put_header(dst, cursor, id, size) ?;
-  written = cursor;
-  return ok;
-}
-end
+fn mkv_cues_prefix(edit dst:mutbytes, size:word) -> written:word
+  guard 0 < size
+  cursor = 0
+  id = 0x1c53bb6b # Cues
+  ebml_put_header(edit dst, edit cursor, id, size)?
+  written = cursor
 
-private proc mkv_seek_entry in dst:mutbytes cursor:word target_id:word segment_size:word target_at:word ok = err =
-surface frame {
-  let id:word, mark:word, width:word, pos:word, n:word;
-  invoke ebml_payload_offset(segment_size, target_at, pos) ?;
-  id = 0x4dbb;              # Seek
-  width = 1;
-  mark = 0;
-  invoke ebml_begin(dst, cursor, id, width, mark) ?;
-  id = 0x53ab;              # SeekID contains the four raw ID bytes
-  n = 4;
-  invoke ebml_put_header(dst, cursor, id, n) ?;
-  invoke ebml_put_id(dst, cursor, target_id) ?;
-  id = 0x53ac;              # SeekPosition
-  invoke ebml_put_uint(dst, cursor, id, pos) ?;
-  invoke ebml_end(dst, cursor, width, mark) ?;
-  return ok;
-}
-end
+private fn mkv_seek_entry(edit dst:mutbytes, edit cursor:word, target_id segment_size target_at:word)
+  let pos:word
+  invoke ebml_payload_offset(segment_size, target_at, pos) ?
+  id = 0x4dbb # Seek
+  width = 1
+  mark = 0
+  ebml_begin(edit dst, edit cursor, id, width, edit mark)?
+  id = 0x53ab # SeekID contains the four raw ID bytes
+  n = 4
+  ebml_put_header(edit dst, edit cursor, id, n)?
+  ebml_put_id(edit dst, edit cursor, target_id)?
+  id = 0x53ac # SeekPosition
+  ebml_put_uint(edit dst, edit cursor, id, pos)?
+  ebml_end(edit dst, cursor, width, mark)?
 
-proc mkv_seekhead in dst:mutbytes segment_size:word info:word tracks:word tags:word cues:word written?:word ok = written err =
-surface frame {
-  let id:word, cursor:word, width:word, mark:word, left:word;
-  cursor = 0;
-  id = 0x114d9b74;          # SeekHead
-  width = 1;
-  mark = 0;
-  invoke ebml_begin(dst, cursor, id, width, mark) ?;
-  id = 0x1549a966;
-  invoke mkv_seek_entry(dst, cursor, id, segment_size, info) ?;
-  id = 0x1654ae6b;
-  invoke mkv_seek_entry(dst, cursor, id, segment_size, tracks) ?;
-  id = 0x1254c367;
-  invoke mkv_seek_entry(dst, cursor, id, segment_size, tags) ?;
-  if cues != 0 {
-    id = 0x1c53bb6b;
-    invoke mkv_seek_entry(dst, cursor, id, segment_size, cues) ?;
-  }
-  invoke ebml_end(dst, cursor, width, mark) ?;
-  guard cursor <= 126;
-  left = 128 -% cursor;
-  invoke ebml_put_void(dst, cursor, left) ?;
-  written = cursor;
-  return ok;
-}
-end
+fn mkv_seekhead(edit dst:mutbytes, segment_size info tracks tags cues:word) -> written:word
+  cursor = 0
+  id = 0x114d9b74 # SeekHead
+  width = 1
+  mark = 0
+  ebml_begin(edit dst, edit cursor, id, width, edit mark)?
+  id = 0x1549a966
+  mkv_seek_entry(edit dst, edit cursor, id, segment_size, info)?
+  id = 0x1654ae6b
+  mkv_seek_entry(edit dst, edit cursor, id, segment_size, tracks)?
+  id = 0x1254c367
+  mkv_seek_entry(edit dst, edit cursor, id, segment_size, tags)?
+  if cues != 0
+    id = 0x1c53bb6b
+    mkv_seek_entry(edit dst, edit cursor, id, segment_size, cues)?
+  ebml_end(edit dst, cursor, width, mark)?
+  guard cursor <= 126
+  left = 128 -% cursor
+  ebml_put_void(edit dst, edit cursor, left)?
+  written = cursor

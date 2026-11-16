@@ -2,41 +2,31 @@
 # custody check. The real media resource is separately instantiated unchanged.
 resource Picture y:owner u:owner
 
-proc fixture_picture in id:word picture?:Picture ok id picture err id
-surface frame {
-  let y:owner, u:owner, v:word;
-  v = id +% 100;
-  owner.from(y, id) ?;
-  owner.from(u, v) else release_y;
-  pack(picture, y, u);
-  return ok;
-release_y:
-  drop(y);
-  return err;
-}
-end
+fn fixture_picture(edit id:word) -> picture:Picture
+  let y u:owner
+  v = id +% 100
+  owner.from(y, id) ?
+  owner.from(u, v) else release_y
+  pack(picture, y, u)
+  return
+  release_y:
+  drop(y)
+  fail
 
-proc fixture_inspect_retire in picture:Picture out?:word ok out err -
-surface frame {
-  let y:owner, u:owner, id:word, buffered:word;
-  unpack(picture, y, u);
-  owner.load(id, y, 0) else failed;
-  owner.load(buffered, u, 0) else failed;
-  out = id +% buffered;
-  drop(y);
-  drop(u);
-  return ok;
-failed:
-  drop(y);
-  drop(u);
-  return err;
-}
-end
+fn fixture_inspect_retire(take picture:Picture) -> out:word
+  let y u:owner, id buffered:word
+  unpack(picture, y, u)
+  owner.load(id, y, 0) else failed
+  owner.load(buffered, u, 0) else failed
+  out = id +% buffered
+  drop(y)
+  drop(u)
+  return
+  failed:
+  drop(y)
+  drop(u)
+  fail
 
-proc fixture_cancel in picture:Picture ok - err -
-surface frame {
-  let ignored:word;
-  invoke fixture_inspect_retire(picture, ignored) ?;
-  return ok;
-}
-end
+fn fixture_cancel(take picture:Picture)
+  let ignored:word
+  invoke fixture_inspect_retire(picture, ignored) ?

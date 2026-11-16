@@ -12,40 +12,26 @@ private foreign trusted nounwind proc parse c ff_vive_vvc_parse in job:word widt
 private foreign trusted nounwind proc install c ff_vive_vvc_install in job:word width:word size:word ok = err =
 private foreign trusted nounwind proc free_header c ff_vive_vvc_free_header in job:word ok = err =
 
-private proc accept_header in header:Header width:word size:word ok width size err width size
-surface frame {
-  let h:word;
-  unpack(header, h);
-  invoke install(h, width, size) ?;
-  return ok;
-}
-end
+private fn accept_header(take header:Header, width size:word)
+  let h:word
+  unpack(header, h)
+  invoke install(h, width, size) ?
 
-private proc discard_header in header:Header ok - err -
-surface frame {
-  let h:word;
-  unpack(header, h);
-  invoke free_header(h) ?;
-  return ok;
-}
-end
+private fn discard_header(take header:Header)
+  let h:word
+  unpack(header, h)
+  invoke free_header(h) ?
 
-proc vvc_annexb_install in job:word status?:word ok = status err =
-surface frame {
-  let h:word, header:Header, width:word, size:word;
-  h = job;
-  pack(header, h);
-  invoke parse(job, width, size, status) -> accept, refuse;
-accept:
-  invoke accept_header(header, width, size) ?;
-  status = 0;
-  return ok;
-refuse:
-  invoke discard_header(header) -> failed, failed;
-failed:
-  return ok;
-}
-end
+fn vvc_annexb_install(job:word) -> status:word
+  let header:Header, width size:word
+  h = job
+  pack(header, h)
+  invoke parse(job, width, size, status) -> accept, refuse
+  accept:
+  invoke accept_header(header, width, size) ?
+  return 0
+  refuse:
+  invoke discard_header(header) either
 
 private foreign trusted nounwind proc receive c ff_vive_vvc_receive in job:word failure?:word ok = err = failure
 private foreign trusted nounwind proc forward c ff_vive_vvc_forward in job:word ok = err =
@@ -54,75 +40,52 @@ private foreign trusted nounwind proc properties c ff_vive_vvc_props in job:word
 private foreign trusted nounwind proc free_input c ff_vive_vvc_free_input in job:word ok = err =
 private foreign trusted nounwind proc discard c ff_vive_vvc_discard in job:word ok = err =
 
-private proc release_input in input:Detached ok - err -
-surface frame {
-  let h:word;
-  unpack(input, h);
-  invoke free_input(h) ?;
-  return ok;
-}
-end
+private fn release_input(take input:Detached)
+  let h:word
+  unpack(input, h)
+  invoke free_input(h) ?
 
-private proc pass_input in input:Detached ok - err -
-surface frame {
-  let h:word;
-  unpack(input, h);
-  invoke forward(h) ?;
-  invoke free_input(h) ?;
-  return ok;
-}
-end
+private fn pass_input(take input:Detached)
+  let h:word
+  unpack(input, h)
+  invoke forward(h) ?
+  invoke free_input(h) ?
 
-private proc release_output in out:Staged ok - err -
-surface frame {
-  let h:word;
-  unpack(out, h);
-  invoke discard(h) ?;
-  return ok;
-}
-end
+private fn release_output(take out:Staged)
+  let h:word
+  unpack(out, h)
+  invoke discard(h) ?
 
 # The output can own several grown NALs before a later length or allocation is
 # refused. Publication consumes the staged reference only after property copy.
-private proc finish in out:Staged rc?:word ok - err out rc
-surface frame {
-  let h:word;
-  unpack(out, h);
-  invoke rewrite(h, rc) -> props, retained;
-props:
-  invoke properties(h, rc) -> done, retained;
-done:
-  return ok;
-retained:
-  pack(out, h);
-  return err;
-}
-end
+private fn finish(take out:Staged) ! out, rc:word
+  let h:word
+  unpack(out, h)
+  invoke rewrite(h, rc) -> props, retained
+  props:
+  invoke properties(h, rc) -> done, retained
+  done:
+  return
+  retained:
+  pack(out, h)
+  fail
 
-proc vvc_annexb_filter in job:word parsed:word status?:word ok = status err =
-surface frame {
-  let h:word, input:Detached, out:Staged;
-  invoke receive(job, status) -> owner, refused;
-owner:
-  h = job;
-  pack(input, h);
-  if parsed == 0 {
-    invoke pass_input(input) ?;
-    status = 0;
-    return ok;
-  }
-  h = job;
-  pack(out, h);
-  invoke finish(out, status) -> publish, failed;
-publish:
-  invoke release_input(input) ?;
-  status = 0;
-  return ok;
-failed:
-  invoke release_output(out) -> discard_in, discard_in;
-discard_in:
-  invoke release_input(input) -> refused, refused;
-refused:
-  return ok;
-}
-end
+fn vvc_annexb_filter(job parsed:word) -> status:word
+  let input:Detached, out:Staged
+  invoke receive(job, status) -> owner, refused
+  owner:
+  h = job
+  pack(input, h)
+  if parsed == 0
+    invoke pass_input(input) ?
+    return 0
+  h = job
+  pack(out, h)
+  invoke finish(out, status) -> publish, failed
+  publish:
+  invoke release_input(input) ?
+  return 0
+  failed:
+  invoke release_output(out) either
+  invoke release_input(input) -> refused, refused
+  refused:

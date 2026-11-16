@@ -2,63 +2,42 @@
 
 # AAC needs delay samples before the cut. The previous key packet at or before
 # the one-second preroll point remains in the index for decoding.
-proc mov_aac_edit_bounds in start:word duration:word scale:word preroll?:word limit?:word ok = preroll limit err =
-surface frame {
-  let room:word;
-  room = 0x7fffffffffffffff -% start;
-  guard duration <= room;
-  limit = start +% duration;
-  if scale < start {
-    preroll = start -% scale;
-    return ok;
-  }
-  preroll = 0;
-  return ok;
-}
-end
+fn mov_aac_edit_bounds(start duration scale:word) -> preroll limit:word
+  room = 0x7fffffffffffffff -% start
+  guard duration <= room
+  limit = start +% duration
+  if scale < start
+    preroll = start -% scale
+    return
+  preroll = 0
 
 # Preserve priming packets, including a packet partially covered by the edit.
 # After the first packet reaching the end of the interval there is no audio
 # decoder dependency on a later compressed packet.
-proc mov_aac_edit_sample in at:word duration:word start:word limit:word preroll:word final:word keep?:word discard?:word leading?:word last?:word ok = keep discard leading last err =
-surface frame {
-  let end:word, room:word, skip:word, mark:word;
-  room = 0x7fffffffffffffff -% at;
-  guard duration <= room;
-  end = at +% duration;
-  guard at < preroll -> before, include;
-before:
-  guard final == 1 -> include, search;
-search:
-  guard end <= preroll -> omit, include;
-omit:
-  keep = 0;
-  discard = 0;
-  leading = 0;
-  last = 0;
-  return ok;
-include:
-  skip = 0;
-  mark = 0;
-  if at < start {
-    guard end <= start -> drop_frame, partial;
-  partial:
-    skip = start -% at;
-    goto selected;
-  }
-  guard limit <= at -> drop_frame, selected;
-drop_frame:
-  mark = 1;
-  skip = duration;
-selected:
-  keep = 1;
-  discard = mark;
-  leading = skip;
-  if limit <= end {
-    last = 1;
-    return ok;
-  }
-  last = 0;
-  return ok;
-}
-end
+fn mov_aac_edit_sample(at duration start limit preroll final:word) -> keep discard leading last:word
+  room = 0x7fffffffffffffff -% at
+  guard duration <= room
+  end = at +% duration
+  guard at < preroll else include
+  guard final != 1 else include
+  guard end <= preroll else include
+  return 0, 0, 0, 0
+  include:
+  skip = 0
+  mark = 0
+  if at < start
+    guard end > start else drop_frame
+    skip = start -% at
+    goto selected
+  guard limit <= at else selected
+  drop_frame:
+  mark = 1
+  skip = duration
+  selected:
+  keep = 1
+  discard = mark
+  leading = skip
+  if limit <= end
+    last = 1
+    return
+  last = 0

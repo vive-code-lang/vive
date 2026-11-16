@@ -4,22 +4,15 @@ import ../../../core/std/byte_io.vive
 private map bsf_copy_text u8 u8 word_identity
 
 # A timed-text sample can have trailing style boxes. The declared text may also be truncated.
-proc bsf_movtext_slice in packet:bytes skip?:word used?:word ok = skip used err =
-surface frame {
-  let zero:word, size:word, count:word, room:word;
-  zero = 0;
-  count = packet.u16be[zero];
-  size = packet.len;
-  room = size -% 2;
-  skip = 2;
-  if count <= room {
-    used = count;
-    return ok;
-  }
-  used = room;
-  return ok;
-}
-end
+fn bsf_movtext_slice(packet:bytes) -> skip used:word
+  zero = 0
+  count = packet.u16be[zero]
+  room = packet.len -% 2
+  skip = 2
+  if count <= room
+    used = count
+    return
+  used = room
 
 proc bsf_textmov_size in size:word total?:word ok = total err =
 surface {
@@ -28,17 +21,13 @@ surface {
 }
 end
 
-proc bsf_textmov_write in packet:bytes dst:mutbytes written?:word ok = written err =
-surface frame {
-  let size:word, cap:word, total:word, zero:word, copied:word;
-  size = packet.len;
-  invoke bsf_textmov_size(size, total) ?;
-  cap = dst.len;
-  guard total <= cap;
-  zero = 0;
-  invoke bsf_copy_text(packet, dst[2,size], copied) ?;
-  dst.u16be[zero] = size;
-  written = total;
-  return ok;
-}
-end
+fn bsf_textmov_write(packet:bytes, edit dst:mutbytes) -> written:word
+  let total copied:word
+  size = packet.len
+  invoke bsf_textmov_size(size, total) ?
+  cap = dst.len
+  guard total <= cap
+  zero = 0
+  invoke bsf_copy_text(packet, dst[2,size], copied) ?
+  dst.u16be[zero] = size
+  written = total

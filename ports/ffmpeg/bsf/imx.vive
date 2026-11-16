@@ -2,20 +2,15 @@
 import ../../../core/std/byte_copy.vive
 
 # MXF essence element key followed by the three-byte BER length and MPEG-2 payload.
-proc bsf_imx_write in packet:bytes dst:mutbytes ok = err =
-surface frame {
-  let size:word, room:word, length:word, copied:word;
-  size = packet.len;
-  room = dst.len;
-  guard 20 <= room;
-  room = room -% 20;
-  guard size <= room;
-  dst.u64be[0] = 0x060e2b3401020101;
-  dst.u64be[8] = 0x0d01030105010100;
-  length = size & 0xffffff;
-  length = length | 0x83000000;
-  dst.u32be[16] = length;
-  invoke byte_copy(packet, dst[20,size], copied) ?;
-  return ok;
-}
-end
+fn bsf_imx_write(packet:bytes, edit dst:mutbytes)
+  let copied:word
+  size = packet.len
+  room = dst.len
+  guard 20 <= room
+  room -%= 20
+  guard size <= room
+  dst.u64be[0] = 0x060e2b3401020101
+  dst.u64be[8] = 0x0d01030105010100
+  length = size & 0xffffff | 0x83000000
+  dst.u32be[16] = length
+  invoke byte_copy(packet, dst[20,size], copied) ?

@@ -1,381 +1,304 @@
 import codecs.vive
 
-private proc mkv_document in src:bytes start:word end:word ok = err =
-surface frame {
-  let id:word, a:word, b:word, word:word, fallback:word;
-  id = 0x4282;
-  a = 0;
-  b = 0;
-  word = 0;
-  invoke ebml_find(src, start, end, id, a, b) ?;
-  word = b -% a;
-  guard word == 8;
-  word = src.u64be[a];
-  guard word == 0x6d6174726f736b61;
-  id = 0x42f7;
-  fallback = 1;
-  invoke ebml_field(src, start, end, id, fallback, word) ?;
-  guard word == 1;
-  id = 0x4285;
-  invoke ebml_field(src, start, end, id, fallback, word) ?;
-  guard 0 < word;
-  guard word <= 4;
-  id = 0x42f2;
-  fallback = 4;
-  invoke ebml_field(src, start, end, id, fallback, word) ?;
-  guard word == 4;
-  id = 0x42f3;
-  fallback = 8;
-  invoke ebml_field(src, start, end, id, fallback, word) ?;
-  guard word == 8;
-  return ok;
-}
-end
+private fn mkv_document(src:bytes, start end:word)
+  id = 0x4282
+  a = 0
+  b = 0
+  word = 0
+  invoke ebml_find(src, start, end, id, a, b) ?
+  word = b -% a
+  guard word == 8
+  word = src.u64be[a]
+  guard word == 0x6d6174726f736b61
+  id = 0x42f7
+  fallback = 1
+  invoke ebml_field(src, start, end, id, fallback, word) ?
+  guard word == 1
+  id = 0x4285
+  invoke ebml_field(src, start, end, id, fallback, word) ?
+  guard 0 < word
+  guard word <= 4
+  id = 0x42f2
+  fallback = 4
+  invoke ebml_field(src, start, end, id, fallback, word) ?
+  guard word == 4
+  id = 0x42f3
+  fallback = 8
+  invoke ebml_field(src, start, end, id, fallback, word) ?
+  guard word == 8
 
 # DURATION is the optional physical Segment Info float, returned as width and
 # raw big-endian IEEE bits. The time base for every packet is scale nanoseconds.
-private proc mkv_header in src:bytes prefix:word segmentEnd?:word tracksStart?:word tracksEnd?:word scale?:word mediaStart?:word durationWidth?:word durationBits?:word ok = segmentEnd tracksStart tracksEnd scale mediaStart durationWidth durationBits err =
-surface frame {
-  let n:word, cursor:word, tag:word, a:word, b:word, open:word, limit:word, ta:word, tb:word, tick:word, width:word, bits:word;
-  let id:word, fallback:word, x:word, y:word, amount:word, publishedEnd:word;
-  n = src.len;
-  cursor = 0;
-  tag = 0;
-  a = 0;
-  b = 0;
-  open = 0;
-  invoke ebml_element(src, cursor, n, tag, a, b, open) ?;
-  guard tag == 0x1a45dfa3;
-  guard open == 0;
-  invoke mkv_document(src, a, b) ?;
-  cursor = b;
-  amount = 0;
-  invoke ebml_head(src, cursor, n, tag, a, amount, open) ?;
-  guard tag == 0x18538067;
-  limit = n;
-  if open == 0 {
-    publishedEnd = a +% amount;
-    if prefix == 0 {
-      guard publishedEnd == n;
-      goto metadata;
-    }
-    guard n <= publishedEnd;
-    goto metadata;
-  }
-  if prefix == 0 {
-    publishedEnd = n;
-    goto metadata;
-  }
-  publishedEnd = 0xffffffffffffffff;
-metadata:
-  cursor = a;
-  ta = 0;
-  tb = 0;
-  tick = 0;
-  width = 0;
-  bits = 0;
-  x = 0;
-  y = 0;
-next:
-  guard cursor == limit -> publish, read;
-read:
-  invoke ebml_element(src, cursor, limit, tag, a, b, open) ?;
-  guard tag == 0x1f43b675 -> publish, known;
-known:
-  guard open == 0;
-  if tag != 0x1549a966 {
-    guard tag == 0x1654ae6b -> tracks, advance;
-  tracks:
-    guard ta == 0;
-    guard a < b;
-    ta = a;
-    tb = b;
-    goto advance;
-  }
-  guard tick == 0;
-  id = 0x2ad7b1;
-  fallback = 1000000;
-  invoke ebml_field(src, a, b, id, fallback, tick) ?;
-  guard 0 < tick;
-  guard tick <= 0x7fffffffffffffff;
-  id = 0x4489;
-  invoke ebml_find(src, a, b, id, x, y) ?;
-  guard x == 0 -> advance, duration;
-duration:
-  width = y -% x;
-  if width != 4 {
-    guard width == 8;
-  }
-  invoke ebml_uint(src, x, y, bits) ?;
-  guard 0 < bits;
-  if width == 4 {
-    guard bits < 0x7f800000;
-    goto advance;
-  }
-  guard bits < 0x7ff0000000000000;
-advance:
-  cursor = b;
-  goto next;
-publish:
-  guard 0 < ta;
-  guard 0 < tick;
-  segmentEnd = publishedEnd;
-  tracksStart = ta;
-  tracksEnd = tb;
-  scale = tick;
-  mediaStart = cursor;
-  durationWidth = width;
-  durationBits = bits;
-  return ok;
-}
-end
+private fn mkv_header(src:bytes, prefix:word) -> segmentEnd tracksStart tracksEnd scale mediaStart durationWidth durationBits:word
+  n = src.len
+  cursor = 0
+  tag = 0
+  a = 0
+  b = 0
+  open = 0
+  invoke ebml_element(src, cursor, n, tag, a, b, open) ?
+  guard tag == 0x1a45dfa3
+  guard open == 0
+  mkv_document(src, a, b)?
+  cursor = b
+  amount = 0
+  invoke ebml_head(src, cursor, n, tag, a, amount, open) ?
+  guard tag == 0x18538067
+  limit = n
+  if open == 0
+    publishedEnd = a +% amount
+    if prefix == 0
+      guard publishedEnd == n
+      goto metadata
+    guard n <= publishedEnd
+    goto metadata
+  if prefix == 0
+    publishedEnd = n
+    goto metadata
+  publishedEnd = 0xffffffffffffffff
+  metadata:
+  cursor = a
+  ta = 0
+  tb = 0
+  tick = 0
+  width = 0
+  bits = 0
+  x = 0
+  y = 0
+  next:
+  guard cursor != limit else publish
+  invoke ebml_element(src, cursor, limit, tag, a, b, open) ?
+  guard tag != 0x1f43b675 else publish
+  guard open == 0
+  if tag != 0x1549a966
+    guard tag == 0x1654ae6b else advance
+    guard ta == 0
+    guard a < b
+    ta = a
+    tb = b
+    goto advance
+  guard tick == 0
+  id = 0x2ad7b1
+  fallback = 1000000
+  invoke ebml_field(src, a, b, id, fallback, tick) ?
+  guard 0 < tick
+  guard tick <= 0x7fffffffffffffff
+  id = 0x4489
+  invoke ebml_find(src, a, b, id, x, y) ?
+  guard x != 0 else advance
+  width = y -% x
+  if width != 4
+    guard width == 8
+  invoke ebml_uint(src, x, y, bits) ?
+  guard 0 < bits
+  if width == 4
+    guard bits < 0x7f800000
+    goto advance
+  guard bits < 0x7ff0000000000000
+  advance:
+  cursor = b
+  goto next
+  publish:
+  guard 0 < ta
+  guard 0 < tick
+  segmentEnd = publishedEnd
+  tracksStart = ta
+  tracksEnd = tb
+  scale = tick
+  mediaStart = cursor
+  durationWidth = width
+  durationBits = bits
 
-proc mkv_open in src:bytes segmentEnd?:word tracksStart?:word tracksEnd?:word scale?:word mediaStart?:word durationWidth?:word durationBits?:word ok = segmentEnd tracksStart tracksEnd scale mediaStart durationWidth durationBits err =
-surface frame {
-  let prefix:word;
-  prefix = 0;
-  invoke mkv_header(src, prefix, segmentEnd, tracksStart, tracksEnd, scale, mediaStart, durationWidth, durationBits) ?;
-  return ok;
-}
-end
+signature open_signature(src:bytes) -> segmentEnd tracksStart tracksEnd scale mediaStart durationWidth durationBits:word
+fn mkv_open: open_signature
+  prefix = 0
+  segmentEnd, tracksStart, tracksEnd, scale, mediaStart, durationWidth, durationBits = mkv_header(src, prefix)?
 
 # The reader retains complete metadata up to (but excluding) the first Cluster.
-proc mkv_open_prefix in src:bytes segmentEnd?:word tracksStart?:word tracksEnd?:word scale?:word mediaStart?:word durationWidth?:word durationBits?:word ok = segmentEnd tracksStart tracksEnd scale mediaStart durationWidth durationBits err =
-surface frame {
-  let prefix:word;
-  prefix = 1;
-  invoke mkv_header(src, prefix, segmentEnd, tracksStart, tracksEnd, scale, mediaStart, durationWidth, durationBits) ?;
-  return ok;
-}
-end
+fn mkv_open_prefix: open_signature
+  prefix = 1
+  segmentEnd, tracksStart, tracksEnd, scale, mediaStart, durationWidth, durationBits = mkv_header(src, prefix)?
 
 # Physical TrackType is 1 for video and 2 for audio. Report both original
 # CodecPrivate and the initialization span passed to the decoder.
-proc mkv_track in src:bytes cursor:word limit:word next?:word number?:word kind?:word first?:word second?:word privateAt?:word privateLen?:word defaultNs?:word allowLacing?:word codecId?:word bitDepth?:word initAt?:word initLen?:word ok = next number kind first second privateAt privateLen defaultNs allowLacing codecId bitDepth initAt initLen err =
-surface frame {
-  let n:word, tag:word, a:word, b:word, open:word, id:word, zero:word, num:word, type:word, x:word, y:word, value:word;
-  let width:word, height:word, private:word, length:word, ns:word, subA:word, subB:word, allowed:word, codec:word, bits:word, init:word, initSize:word, delay:word;
-  n = src.len;
-  guard cursor <= limit;
-  guard limit <= n;
-  tag = 0;
-  a = 0;
-  b = 0;
-  open = 0;
-  zero = 0;
-  num = 0;
-  type = 0;
-  x = 0;
-  y = 0;
-  ns = 0;
-  width = 0;
-  height = 0;
-  subA = 0;
-  subB = 0;
-  private = 0;
-  length = 0;
-  allowed = 0;
-  codec = 0;
-  bits = 0;
-  init = 0;
-  initSize = 0;
-scan:
-  guard cursor == limit -> finish, read;
-read:
-  invoke ebml_element(src, cursor, limit, tag, a, b, open) ?;
-  guard open == 0;
-  cursor = b;
-  guard tag == 0xae -> entry, scan;
-entry:
-  id = 0xd7;
-  invoke ebml_field(src, a, b, id, zero, num) ?;
-  guard 0 < num;
-  id = 0x83;
-  invoke ebml_field(src, a, b, id, zero, type) ?;
-  id = 0x9c;
-  value = 1;
-  invoke ebml_field(src, a, b, id, value, allowed) ?;
-  guard allowed <= 1;
-  id = 0x23e383;
-  invoke ebml_field(src, a, b, id, zero, ns) ?;
-  id = 0x6d80;
-  invoke ebml_find(src, a, b, id, x, y) ?;
-  guard x == 0;
-  id = 0x23314f;
-  invoke ebml_find(src, a, b, id, x, y) ?;
-  guard x == 0;
-  id = 0x56aa;
-  delay = 0;
-  invoke ebml_field(src, a, b, id, zero, delay) ?;
-  guard delay <= 0x7fffffffffffffff;
-  id = 0x537f;
-  invoke ebml_field(src, a, b, id, zero, height) ?;
-  guard height == 0;
-  id = 0x63a2;
-  invoke ebml_find(src, a, b, id, x, y) ?;
-  length = y -% x;
-  private = x;
-  id = 0x86;
-  invoke ebml_find(src, a, b, id, x, y) ?;
-  invoke mkv_codec(src, x, y, type, codec) ?;
-  guard codec == 6 -> codec_fields, other_delay;
-other_delay:
-  guard codec == 7 -> codec_fields, unshifted;
-unshifted:
-  guard delay == 0;
-codec_fields:
-  init = private;
-  initSize = length;
-  if type == 1 {
-    if codec == 3 {
-      invoke mkv_avc_private(src, private, length) ?;
-      goto video_fields;
-    }
-    guard codec == 5 -> ffv1, video_fields;
-  ffv1:
-    invoke mkv_ffv1_private(src, private, length) ?;
-  video_fields:
-    id = 0xe0;
-    invoke ebml_find(src, a, b, id, subA, subB) ?;
-    id = 0xb0;
-    invoke ebml_field(src, subA, subB, id, zero, width) ?;
-    id = 0xba;
-    invoke ebml_field(src, subA, subB, id, zero, height) ?;
-    guard 0 < width;
-    guard 0 < height;
-    goto finish;
-  }
-  id = 0xe1;
-  invoke ebml_find(src, a, b, id, subA, subB) ?;
-  id = 0x6264;
-  invoke ebml_field(src, subA, subB, id, zero, bits) ?;
-  if codec == 2 {
-    guard bits == 16;
-  }
-  id = 0x9f;
-  value = 1;
-  invoke ebml_field(src, subA, subB, id, value, height) ?;
-  guard 0 < height;
-  guard height <= 8;
-  id = 0xb5;
-  invoke ebml_find(src, subA, subB, id, x, y) ?;
-  if x == 0 {
-    width = 8000;
-    goto audio_private;
-  }
-  invoke mkv_rate(src, x, y, width) ?;
-audio_private:
-  if codec != 2 {
-    if codec != 6 {
-      guard codec == 7 -> opus, flac;
-    opus:
-      invoke mkv_opus_private(src, private, length, width, height, a, b, delay) ?;
-      width = 48000;
-      goto finish;
-    }
-    invoke mkv_aac_private(src, private, length, width, height) ?;
-    goto finish;
-  }
-  guard height <= 2;
-  goto finish;
-flac:
-  invoke mkv_flac_private(src, private, length, width, height, bits) ?;
-  init = private +% 8;
-  initSize = 34;
-finish:
-  next = cursor;
-  number = num;
-  kind = type;
-  first = width;
-  second = height;
-  privateAt = private;
-  privateLen = length;
-  defaultNs = ns;
-  allowLacing = allowed;
-  codecId = codec;
-  bitDepth = bits;
-  initAt = init;
-  initLen = initSize;
-  return ok;
-}
-end
+fn mkv_track(src:bytes, edit cursor:word, limit:word) -> next number kind first second privateAt privateLen defaultNs allowLacing codecId bitDepth initAt initLen:word
+  n = src.len
+  guard cursor <= limit
+  guard limit <= n
+  tag = 0
+  a = 0
+  b = 0
+  open = 0
+  zero = 0
+  num = 0
+  type = 0
+  x = 0
+  y = 0
+  ns = 0
+  width = 0
+  height = 0
+  subA = 0
+  subB = 0
+  private = 0
+  length = 0
+  allowed = 0
+  codec = 0
+  bits = 0
+  init = 0
+  initSize = 0
+  scan:
+  guard cursor != limit else finish
+  invoke ebml_element(src, cursor, limit, tag, a, b, open) ?
+  guard open == 0
+  cursor = b
+  guard tag == 0xae else scan
+  id = 0xd7
+  invoke ebml_field(src, a, b, id, zero, num) ?
+  guard 0 < num
+  id = 0x83
+  invoke ebml_field(src, a, b, id, zero, type) ?
+  id = 0x9c
+  value = 1
+  invoke ebml_field(src, a, b, id, value, allowed) ?
+  guard allowed <= 1
+  id = 0x23e383
+  invoke ebml_field(src, a, b, id, zero, ns) ?
+  id = 0x6d80
+  invoke ebml_find(src, a, b, id, x, y) ?
+  guard x == 0
+  id = 0x23314f
+  invoke ebml_find(src, a, b, id, x, y) ?
+  guard x == 0
+  id = 0x56aa
+  delay = 0
+  invoke ebml_field(src, a, b, id, zero, delay) ?
+  guard delay <= 0x7fffffffffffffff
+  id = 0x537f
+  invoke ebml_field(src, a, b, id, zero, height) ?
+  guard height == 0
+  id = 0x63a2
+  invoke ebml_find(src, a, b, id, x, y) ?
+  length = y -% x
+  private = x
+  id = 0x86
+  invoke ebml_find(src, a, b, id, x, y) ?
+  mkv_codec(src, x, y, type, edit codec)?
+  guard codec != 6 else codec_fields
+  guard codec != 7 else codec_fields
+  guard delay == 0
+  codec_fields:
+  init = private
+  initSize = length
+  if type == 1
+    if codec == 3
+      mkv_avc_private(src, private, length)?
+      goto video_fields
+    guard codec == 5 else video_fields
+    invoke mkv_ffv1_private(src, private, length) ?
+    video_fields:
+    id = 0xe0
+    invoke ebml_find(src, a, b, id, subA, subB) ?
+    id = 0xb0
+    invoke ebml_field(src, subA, subB, id, zero, width) ?
+    id = 0xba
+    invoke ebml_field(src, subA, subB, id, zero, height) ?
+    guard 0 < width
+    guard 0 < height
+    goto finish
+  id = 0xe1
+  invoke ebml_find(src, a, b, id, subA, subB) ?
+  id = 0x6264
+  invoke ebml_field(src, subA, subB, id, zero, bits) ?
+  if codec == 2
+    guard bits == 16
+  id = 0x9f
+  value = 1
+  invoke ebml_field(src, subA, subB, id, value, height) ?
+  guard 0 < height
+  guard height <= 8
+  id = 0xb5
+  invoke ebml_find(src, subA, subB, id, x, y) ?
+  if x == 0
+    width = 8000
+    goto audio_private
+  invoke mkv_rate(src, x, y, width) ?
+  audio_private:
+  if codec != 2
+    if codec != 6
+      guard codec == 7 else flac
+      mkv_opus_private(src, private, length, width, height, a, b, delay)?
+      width = 48000
+      goto finish
+    invoke mkv_aac_private(src, private, length, width, height) ?
+    goto finish
+  guard height <= 2
+  goto finish
+  flac:
+  mkv_flac_private(src, private, length, width, height, edit bits)?
+  init = private +% 8
+  initSize = 34
+  finish:
+  next = cursor
+  number = num
+  kind = type
+  first = width
+  second = height
+  privateAt = private
+  privateLen = length
+  defaultNs = ns
+  allowLacing = allowed
+  codecId = codec
+  bitDepth = bits
+  initAt = init
+  initLen = initSize
 
 # Match a physical TrackNumber, including non-selected tracks. Header admission
 # uses the same scan over each preceding prefix to reject duplicate numbers.
-proc mkv_known in src:bytes start:word limit:word number:word found:word ok = err =
-surface frame {
-  let p:word, tag:word, a:word, b:word, open:word, id:word, zero:word, num:word;
-  p = start;
-  tag = 0;
-  a = 0;
-  b = 0;
-  open = 0;
-  id = 0xd7;
-  zero = 0;
-  num = 0;
-  found = 0;
-next:
-  if p != limit {
-    invoke ebml_element(src, p, limit, tag, a, b, open) ?;
-    guard open == 0;
-    p = b;
-    guard tag == 0xae -> entry, next;
-  entry:
-    invoke ebml_field(src, a, b, id, zero, num) ?;
-    guard num == number -> match, next;
-  match:
-    found = 1;
-  }
-  return ok;
-}
-end
+fn mkv_known(src:bytes, start limit number:word, edit found:word)
+  p = start
+  tag = 0
+  a = 0
+  b = 0
+  open = 0
+  id = 0xd7
+  zero = 0
+  num = 0
+  found = 0
+  next:
+  if p != limit
+    invoke ebml_element(src, p, limit, tag, a, b, open) ?
+    guard open == 0
+    p = b
+    guard tag == 0xae else next
+    invoke ebml_field(src, a, b, id, zero, num) ?
+    guard num == number else next
+    found = 1
 
-proc mkv_select in src:bytes start:word end:word video?:word audio?:word ok = video audio err =
-surface frame {
-  let cur:word, nx:word, num:word, kind:word, first:word, second:word, private:word, size:word, ns:word, allowed:word, codec:word, bits:word, init:word, initSize:word;
-  let v:word, a:word, known:word, count:word, old:word;
-  cur = start;
-  v = 0;
-  a = 0;
-  count = 0;
-  known = 0;
-next:
-  old = cur;
-  invoke mkv_track(src, cur, end, nx, num, kind, first, second, private, size, ns, allowed, codec, bits, init, initSize) ?;
-  if num != 0 {
-    guard count < 64;
-    count = count +% 1;
-    invoke mkv_known(src, start, old, num, known) ?;
-    guard known == 0;
-    if kind == 1 {
-      guard v == 0 -> first_video, advance;
-    first_video:
-      v = num;
-      goto advance;
-    }
-    guard a == 0 -> first_audio, advance;
-  first_audio:
-    a = num;
-  advance:
-    cur = nx;
-    drop(nx);
-    drop(num);
-    drop(kind);
-    drop(first);
-    drop(second);
-    drop(private);
-    drop(size);
-    drop(ns);
-    drop(allowed);
-    drop(codec);
-    drop(bits);
-    drop(init);
-    drop(initSize);
-    goto next;
-  }
-  guard 0 < count;
-  video = v;
-  audio = a;
-  return ok;
-}
-end
+fn mkv_select(src:bytes, start end:word) -> video audio:word
+  let nx num kind first second private size ns allowed codec bits init initSize:word
+  cur = start
+  v = 0
+  a = 0
+  count = 0
+  known = 0
+  next:
+  old = cur
+  nx, num, kind, first, second, private, size, ns, allowed, codec, bits, init, initSize = mkv_track(src, edit cur, end)?
+  if num != 0
+    guard count < 64
+    count +%= 1
+    mkv_known(src, start, old, num, edit known)?
+    guard known == 0
+    if kind == 1
+      guard v == 0 else advance
+      v = num
+      goto advance
+    guard a == 0 else advance
+    a = num
+    advance:
+    cur = nx
+    drop nx, num, kind, first, second, private, size, ns, allowed, codec, bits, init, initSize
+    goto next
+  guard 0 < count
+  video = v
+  audio = a

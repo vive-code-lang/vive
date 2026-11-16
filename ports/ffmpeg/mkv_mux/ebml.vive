@@ -1,33 +1,26 @@
 # Writers advance cursor only after their complete scalar field fits.
-proc ebml_put_be in dst:mutbytes cursor:word width:word value:word ok = err =
-surface frame {
-  let size:word, room:word, n:word, pos:word, bits:word, octet:word;
-  guard 1 <= width;
-  guard width <= 8;
-  size = dst.len;
-  guard cursor <= size;
-  room = size -% cursor;
-  guard width <= room;
-  bits = width *% 8;
-  if width != 8 {
-    shr(n, value, bits);
-    guard n == 0;
-  }
-  n = width;
-  bits = value;
-  pos = cursor +% width;
-store:
-  pos = pos -% 1;
-  octet = bits & 255;
-  dst[pos] = octet;
-  bits = bits >> 8;
-  n = n -% 1;
-  guard n == 0 -> done, store;
-done:
-  cursor = cursor +% width;
-  return ok;
-}
-end
+fn ebml_put_be(dst:mutbytes, edit cursor:word, width value:word)
+  guard 1 <= width
+  guard width <= 8
+  size = dst.len
+  guard cursor <= size
+  room = size -% cursor
+  guard width <= room
+  bits = width *% 8
+  if width != 8
+    n = value >>% bits
+    guard n == 0
+  n = width
+  bits = value
+  pos = cursor +% width
+  store:
+  pos -%= 1
+  octet = bits & 255
+  dst[pos] = octet
+  bits >>= 8
+  n -%= 1
+  guard n == 0 else store
+  cursor +%= width
 
 # size VINTs reserve the all-ones payload for unknown length.
 proc ebml_size_width in value:word width?:word ok = width err =
@@ -44,107 +37,76 @@ surface {
 end
 
 # Numeric VINT payloads (e.g. lace differences) can use all data bits.
-proc ebml_put_vint in dst:mutbytes cursor:word width:word value:word ok = err =
-surface frame {
-  let bits:word, marker:word, encoded:word;
-  guard 1 <= width;
-  guard width <= 8;
-  bits = width *% 7;
-  shl(marker, 1, bits);
-  guard value < marker;
-  encoded = value ^ marker;
-  invoke ebml_put_be(dst, cursor, width, encoded) ?;
-  return ok;
-}
-end
+fn ebml_put_vint(edit dst:mutbytes, edit cursor:word, width value:word)
+  guard 1 <= width
+  guard width <= 8
+  bits = width *% 7
+  marker = 1 <<% bits
+  guard value < marker
+  encoded = value ^ marker
+  ebml_put_be(dst, edit cursor, width, encoded)?
 
-proc ebml_put_size in dst:mutbytes cursor:word value:word ok = err =
-surface frame {
-  let width:word;
-  invoke ebml_size_width(value, width) ?;
-  invoke ebml_put_vint(dst, cursor, width, value) ?;
-  return ok;
-}
-end
+fn ebml_put_size(edit dst:mutbytes, edit cursor:word, value:word)
+  let width:word
+  invoke ebml_size_width(value, width) ?
+  ebml_put_vint(edit dst, edit cursor, width, value)?
 
-proc ebml_put_unknown in dst:mutbytes cursor:word width:word ok = err =
-surface frame {
-  let bits:word, ones:word;
-  guard 1 <= width;
-  guard width <= 8;
-  bits = width *% 7;
-  shl(ones, 1, bits);
-  ones = ones -% 1;
-  invoke ebml_put_vint(dst, cursor, width, ones) ?;
-  return ok;
-}
-end
+fn ebml_put_unknown(edit dst:mutbytes, edit cursor:word, width:word)
+  guard 1 <= width
+  guard width <= 8
+  bits = width *% 7
+  ones = 1 <<% bits
+  ones -%= 1
+  ebml_put_vint(edit dst, edit cursor, width, ones)?
 
 # An element ID already includes its VINT marker. Reject the reserved
 # all-ones identifier as well as wider encodings of a shorter identifier.
-proc ebml_put_id in dst:mutbytes cursor:word id:word ok = err =
-surface frame {
-  let width:word, marker:word, past:word, low:word;
-  width = 1;
-  marker = 128;
-  low = 0;
-select:
-  shl(past, marker, 1);
-  if !(id < past) {
-    guard width < 4;
-    low = marker -% 1;
-    width = width +% 1;
-    shl(marker, marker, 7);
-    goto select;
-  }
-  low = marker +% low;
-  guard low <= id;
-  past = past -% 1;
-  guard id < past;
-  invoke ebml_put_be(dst, cursor, width, id) ?;
-  return ok;
-}
-end
+fn ebml_put_id(edit dst:mutbytes, edit cursor:word, id:word)
+  width = 1
+  marker = 128
+  low = 0
+  select:
+  past = marker <<% 1
+  if id >= past
+    guard width < 4
+    low = marker -% 1
+    width +%= 1
+    marker <<%= 7
+    goto select
+  low = marker +% low
+  guard low <= id
+  past -%= 1
+  guard id < past
+  ebml_put_be(dst, edit cursor, width, id)?
 
-proc ebml_put_header in dst:mutbytes cursor:word id:word size:word ok = err =
-surface frame {
-  invoke ebml_put_id(dst, cursor, id) ?;
-  invoke ebml_put_size(dst, cursor, size) ?;
-  return ok;
-}
-end
+fn ebml_put_header(edit dst:mutbytes, edit cursor:word, id size:word)
+  ebml_put_id(edit dst, edit cursor, id)?
+  ebml_put_size(edit dst, edit cursor, size)?
 
 # Fill an exact number of bytes with one Void. The size field itself can
 # grow by a byte at a VINT boundary, including when it is not minimal.
-proc ebml_put_void in dst:mutbytes cursor:word total:word ok = err =
-surface frame {
-  let width:word, rest:word, size:word, cap:word, bits:word, id:word, zero:word;
-  guard 2 <= total;
-  rest = total -% 1;
-  width = 1;
-choose:
-  guard width <= rest;
-  size = rest -% width;
-  bits = width *% 7;
-  shl(cap, 1, bits);
-  cap = cap -% 1;
-  if !(size < cap) {
-    guard width < 8;
-    width = width +% 1;
-    goto choose;
-  }
-  id = 0xec;
-  invoke ebml_put_id(dst, cursor, id) ?;
-  invoke ebml_put_vint(dst, cursor, width, size) ?;
-  zero = 0;
-  while size != 0 {
-    dst[cursor] = zero;
-    cursor = cursor +% 1;
-    size = size -% 1;
-  }
-  return ok;
-}
-end
+fn ebml_put_void(edit dst:mutbytes, edit cursor:word, total:word)
+  guard 2 <= total
+  rest = total -% 1
+  width = 1
+  choose:
+  guard width <= rest
+  size = rest -% width
+  bits = width *% 7
+  cap = 1 <<% bits
+  cap -%= 1
+  if size >= cap
+    guard width < 8
+    width +%= 1
+    goto choose
+  id = 0xec
+  ebml_put_id(edit dst, edit cursor, id)?
+  ebml_put_vint(edit dst, edit cursor, width, size)?
+  zero = 0
+  while size != 0
+    dst[cursor] = zero
+    cursor +%= 1
+    size -%= 1
 
 proc ebml_uint_width in value:word width?:word ok = width err =
 surface {
@@ -158,142 +120,100 @@ surface {
 }
 end
 
-proc ebml_put_uint in dst:mutbytes cursor:word id:word value:word ok = err =
-surface frame {
-  let width:word;
-  invoke ebml_uint_width(value, width) ?;
-  invoke ebml_put_header(dst, cursor, id, width) ?;
-  invoke ebml_put_be(dst, cursor, width, value) ?;
-  return ok;
-}
-end
+signature put_signature(edit dst:mutbytes, edit cursor:word, id value:word)
+fn ebml_put_uint: put_signature
+  let width:word
+  invoke ebml_uint_width(value, width) ?
+  ebml_put_header(edit dst, edit cursor, id, width)?
+  ebml_put_be(dst, edit cursor, width, value)?
 
 # Known-size masters are assembled once in a caller-owned staging span.
 # Keep the reserved size width when closing, which EBML explicitly permits.
-proc ebml_begin in dst:mutbytes cursor:word id:word width:word mark:word ok = err =
-surface frame {
-  let zero:word;
-  zero = 0;
-  invoke ebml_put_id(dst, cursor, id) ?;
-  mark = cursor;
-  invoke ebml_put_vint(dst, cursor, width, zero) ?;
-  return ok;
-}
-end
+fn ebml_begin(edit dst:mutbytes, edit cursor:word, id width:word, edit mark:word)
+  zero = 0
+  ebml_put_id(edit dst, edit cursor, id)?
+  mark = cursor
+  ebml_put_vint(edit dst, edit cursor, width, zero)?
 
-proc ebml_end in dst:mutbytes cursor:word width:word mark:word ok = err =
-surface frame {
-  let size:word, at:word, bits:word, limit:word;
-  guard 1 <= width;
-  guard width <= 8;
-  guard mark <= cursor;
-  size = cursor -% mark;
-  guard width <= size;
-  size = size -% width;
-  bits = width *% 7;
-  shl(limit, 1, bits);
-  limit = limit -% 1;
-  guard size < limit;
-  at = mark;
-  invoke ebml_put_vint(dst, at, width, size) ?;
-  return ok;
-}
-end
+fn ebml_end(edit dst:mutbytes, cursor width mark:word)
+  guard 1 <= width
+  guard width <= 8
+  guard mark <= cursor
+  size = cursor -% mark
+  guard width <= size
+  size -%= width
+  bits = width *% 7
+  limit = 1 <<% bits
+  limit -%= 1
+  guard size < limit
+  at = mark
+  ebml_put_vint(edit dst, edit at, width, size)?
 
 # A fixed ASCII string of up to sixteen octets, stored most significant first.
-proc ebml_put_text in dst:mutbytes cursor:word id:word n:word first:word m:word second:word ok = err =
-surface frame {
-  let size:word;
-  guard n <= 8;
-  guard m <= 8;
-  size = n +% m;
-  invoke ebml_put_header(dst, cursor, id, size) ?;
-  if n != 0 {
-    invoke ebml_put_be(dst, cursor, n, first) ?;
-  }
-  if m != 0 {
-    invoke ebml_put_be(dst, cursor, m, second) ?;
-  }
-  return ok;
-}
-end
+fn ebml_put_text(edit dst:mutbytes, edit cursor:word, id n first m second:word)
+  guard n <= 8
+  guard m <= 8
+  size = n +% m
+  ebml_put_header(edit dst, edit cursor, id, size)?
+  if n != 0
+    ebml_put_be(dst, edit cursor, n, first)?
+  if m != 0
+    ebml_put_be(dst, edit cursor, m, second)?
 
-proc ebml_put_blob in dst:mutbytes cursor:word id:word data:bytes ok = err =
-surface frame {
-  let size:word, room:word, pos:word, octet:word;
-  size = data.len;
-  invoke ebml_put_header(dst, cursor, id, size) ?;
-  room = dst.len;
-  guard cursor <= room;
-  room = room -% cursor;
-  guard size <= room;
-  pos = 0;
-  while pos < size {
-    octet = data[pos];
-    dst[cursor] = octet;
-    pos = pos +% 1;
-    cursor = cursor +% 1;
-  }
-  return ok;
-}
-end
+fn ebml_put_blob(edit dst:mutbytes, edit cursor:word, id:word, data:bytes)
+  size = data.len
+  ebml_put_header(edit dst, edit cursor, id, size)?
+  room = dst.len
+  guard cursor <= room
+  room -%= cursor
+  guard size <= room
+  pos = 0
+  while pos < size
+    octet = data[pos]
+    dst[cursor] = octet
+    pos +%= 1
+    cursor +%= 1
 
 # Convert an unsigned integer to IEEE binary64 bits. Duration ticks and PCM
 # sampling frequency use the same conversion. Ties round to even.
-proc ebml_float_bits in value:word bits?:word ok = bits err =
-surface frame {
-  let e:word, scan:word, shift:word, mantissa:word, unit:word, rem:word, half:word, odd:word, biased:word;
-  if value == 0 {
-    bits = 0;
-    return ok;
-  }
-  e = 0;
-  scan = value;
-log:
-  scan = scan >> 1;
-  if scan != 0 {
-    e = e +% 1;
-    goto log;
-  }
-  if e <= 52 {
-    shift = 52 -% e;
-    shl(mantissa, value, shift);
-    goto pack;
-  }
-  shift = e -% 52;
-  shr(mantissa, value, shift);
-  shl(unit, 1, shift);
-  rem = unit -% 1;
-  rem = value & rem;
-  half = unit >> 1;
-  guard half < rem -> round, tie;
-tie:
-  guard rem == half -> tie_even, pack;
-tie_even:
-  odd = mantissa & 1;
-  guard odd == 1 -> round, pack;
-round:
-  mantissa = mantissa +% 1;
-  guard mantissa == 0x20000000000000 -> overflow, pack;
-overflow:
-  mantissa = mantissa >> 1;
-  e = e +% 1;
-pack:
-  mantissa = mantissa & 0xfffffffffffff;
-  biased = e +% 1023;
-  shl(biased, biased, 52);
-  bits = biased ^ mantissa;
-  return ok;
-}
-end
+fn ebml_float_bits(value:word) -> bits:word
+  if value == 0
+    return 0
+  e = 0
+  scan = value
+  log:
+  scan >>= 1
+  if scan != 0
+    e +%= 1
+    goto log
+  if e <= 52
+    shift = 52 -% e
+    mantissa = value <<% shift
+    goto pack
+  shift = e -% 52
+  mantissa = value >>% shift
+  unit = 1 <<% shift
+  rem = unit -% 1
+  rem = value & rem
+  half = unit >> 1
+  guard half >= rem else round
+  guard rem == half else pack
+  odd = mantissa & 1
+  guard odd == 1 else pack
+  round:
+  mantissa +%= 1
+  guard mantissa == 0x20000000000000 else pack
+  mantissa >>= 1
+  e +%= 1
+  pack:
+  mantissa &= 0xfffffffffffff
+  biased = e +% 1023
+  biased <<%= 52
+  bits = biased ^ mantissa
 
-proc ebml_put_float in dst:mutbytes cursor:word id:word value:word ok = err =
-surface frame {
-  let width:word, bits:word;
-  width = 8;
-  invoke ebml_float_bits(value, bits) ?;
-  invoke ebml_put_header(dst, cursor, id, width) ?;
-  invoke ebml_put_be(dst, cursor, width, bits) ?;
-  return ok;
-}
-end
+fn ebml_put_float: put_signature
+  let bits:word
+  width = 8
+  bits = ebml_float_bits(value)?
+  ebml_put_header(edit dst, edit cursor, id, width)?
+  ebml_put_be(dst, edit cursor, width, bits)?

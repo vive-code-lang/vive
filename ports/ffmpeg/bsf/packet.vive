@@ -2,86 +2,56 @@
 # FFmpeg 8.1.1 chomp and dump_extra bitstream filter semantics.
 import ../../../core/std/byte_search.vive
 
-proc bsf_chomp in packet:bytes used?:word ok = used err =
-surface frame {
-  invoke byte_trim_end(packet, 0, used) ?;
-  return ok;
-}
-end
+fn bsf_chomp(packet:bytes) -> used:word = byte_trim_end(packet, 0)?
 
 # Decide whether extradata needs to precede a packet. Slice offsets also
 # allow the Matroska reader to use this policy without copying either input.
-private proc bsf_prefix_views in packet:bytes extra:bytes frequency:word flags:word prefix?:word ok = prefix err =
-surface frame {
-  let size:word, length:word, room:word, i:word, a:word, b:word, key:word;
-  guard frequency == 1 -> active, keyframe_mode;
-keyframe_mode:
-  guard frequency == 0 -> check_key, unchanged;
-check_key:
-  key = flags & 1;
-  guard key == 0 -> unchanged, active;
-active:
-  length = extra.len;
-  guard length == 0 -> unchanged, compare_size;
-compare_size:
-  size = packet.len;
-  guard size < length -> prepend, compare;
-compare:
-  i = 0;
-next:
-  a = packet[i];
-  b = extra[i];
-  guard a == b -> advance, prepend;
-advance:
-  i = i +% 1;
-  guard i < length -> next, unchanged;
-prepend:
-  guard length < 0x7fffffff;
-  room = 0x7fffffff -% length;
-  guard size < room;
-  prefix = length;
-  return ok;
-unchanged:
-  prefix = 0;
-  return ok;
-}
-end
+private fn bsf_prefix_views(packet extra:bytes, frequency flags:word) -> prefix:word
+  guard frequency != 1 else active
+  guard frequency == 0 else unchanged
+  key = flags & 1
+  guard key != 0 else unchanged
+  active:
+  length = extra.len
+  guard length != 0 else unchanged
+  size = packet.len
+  guard size >= length else prepend
+  i = 0
+  next:
+  a = packet[i]
+  b = extra[i]
+  guard a == b else prepend
+  i +%= 1
+  guard i < length -> next, unchanged
+  prepend:
+  guard length < 0x7fffffff
+  room = 0x7fffffff -% length
+  guard size < room
+  return length
+  unchanged:
+  prefix = 0
 
-proc bsf_prefix in packet:bytes at:word size:word extra:bytes start:word length:word frequency:word flags:word prefix?:word ok = prefix err =
-surface frame {
-  invoke bsf_prefix_views(packet[at,size], extra[start,length], frequency, flags, prefix) ?;
-  return ok;
-}
-end
+fn bsf_prefix(packet:bytes, at size:word, extra:bytes, start length frequency flags:word) -> prefix:word
+  invoke bsf_prefix_views(packet[at,size], extra[start,length], frequency, flags, prefix) ?
 
-private proc bsf_copy in src:bytes dst:mutbytes ok = err =
-surface frame {
-  let size:word, i:word, value:word;
-  size = src.len;
-  i = 0;
-  guard size == 0 -> done, copy;
-copy:
-  value = src[i];
-  dst[i] = value;
-  i = i +% 1;
-  guard i < size -> copy, done;
-done:
-  return ok;
-}
-end
+private fn bsf_copy(src:bytes, dst:mutbytes)
+  size = src.len
+  i = 0
+  guard size != 0 else done
+  copy:
+  value = src[i]
+  dst[i] = value
+  i +%= 1
+  guard i >= size else copy
+  done:
 
-proc bsf_prepend in extra:bytes packet:bytes dst:mutbytes used?:word ok = used err =
-surface frame {
-  let cap:word, length:word, size:word, room:word;
-  cap = dst.len;
-  length = extra.len;
-  size = packet.len;
-  guard length <= cap;
-  room = cap -% length;
-  guard size <= room;
-  invoke bsf_copy(extra, dst[0,length]) ?;
-  invoke bsf_copy(packet, dst[length,size]) ?;
-  used = length +% size;
-  return ok;
-}
-end
+fn bsf_prepend(extra packet:bytes, edit dst:mutbytes) -> used:word
+  cap = dst.len
+  length = extra.len
+  size = packet.len
+  guard length <= cap
+  room = cap -% length
+  guard size <= room
+  invoke bsf_copy(extra, dst[0,length]) ?
+  invoke bsf_copy(packet, dst[length,size]) ?
+  used = length +% size

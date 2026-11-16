@@ -28,249 +28,167 @@ private foreign trusted nounwind proc io_seekhead c vive_mkv_io_seekhead in job:
 private foreign trusted nounwind proc io_tell c vive_mkv_io_tell in job:word endpos?:word ok = endpos err =
 
 
-private proc mkv_claim in ticket:word writer?:MkvWriter ok ticket writer err ticket
-surface frame {
-  let h:word;
-  invoke io_claim(ticket, h) ?;
-  pack(writer, h);
-  return ok;
-}
-end
+private fn mkv_claim(ticket:word) -> writer:MkvWriter
+  let h:word
+  invoke io_claim(ticket, h) ?
+  pack(writer, h)
 
-private proc mkv_release in writer:MkvWriter terminal:word ok terminal err terminal
-surface frame {
-  let h:word;
-  unpack(writer, h);
-  invoke io_release(h, terminal) ?;
-  return ok;
-}
-end
+private fn mkv_release(take writer:MkvWriter, terminal:word)
+  let h:word
+  unpack(writer, h)
+  invoke io_release(h, terminal) ?
 
-private proc mkv_heads in writer:MkvWriter hv?:word ha?:word vd?:word ad?:word vlast?:word alast?:word ok = hv ha vd ad vlast alast err =
-surface frame {
-  let job:word;
-  unpack(writer, job);
-  invoke io_heads(job, hv, ha, vd, ad, vlast, alast) else refused;
-  pack(writer, job);
-  return ok;
-refused:
-  pack(writer, job);
-  return err;
-}
-end
+private fn mkv_heads(edit writer:MkvWriter) -> hv ha vd ad vlast alast:word
+  with edit writer as job
+    invoke io_heads(job, hv, ha, vd, ad, vlast, alast) ?
 
-private proc mkv_discard in packet:MkvQueuedPacket writer?:MkvWriter ok writer err writer
-surface frame {
-  let h:word;
-  unpack(packet, writer, h);
-  invoke io_drop(h) ?;
-  return ok;
-}
-end
+private fn mkv_discard(take packet:MkvQueuedPacket) -> writer:MkvWriter ! writer
+  let h:word
+  unpack(packet, writer, h)
+  invoke io_drop(h) ?
 
-private proc mkv_patch_extent in job:word pos:word endpos:word ok = err =
-surface frame {
-  let size:word;
-  invoke ebml_payload_offset(pos, endpos, size) ?;
-  invoke io_patch_size(job, pos, size) ?;
-  return ok;
-}
-end
+private fn mkv_patch_extent(job pos endpos:word)
+  let size:word
+  invoke ebml_payload_offset(pos, endpos, size) ?
+  invoke io_patch_size(job, pos, size) ?
 
-private proc mkv_close_cluster in job:word ok = err =
-surface frame {
-  let seek:word, endpos:word, segment:word, duration:word, ticks:word, cluster:word;
-  invoke io_extent(job, seek, endpos, segment, duration, ticks, cluster) ?;
-  guard seek == 0 -> done, opened;
-opened:
-  guard cluster == 0 -> done, patch;
-patch:
-  invoke mkv_patch_extent(job, cluster, endpos) ?;
-  invoke io_position(job, endpos) ?;
-done:
-  return ok;
-}
-end
+private fn mkv_close_cluster(job:word)
+  let seek endpos segment duration ticks cluster:word
+  invoke io_extent(job, seek, endpos, segment, duration, ticks, cluster) ?
+  guard seek != 0 else done
+  guard cluster != 0 else done
+  mkv_patch_extent(job, cluster, endpos)?
+  invoke io_position(job, endpos) ?
+  done:
 
-private proc mkv_emit in packet:MkvQueuedPacket track:word pts:word base:word key:word size:word fresh:word seek:word track_ticks:word ticks:word writer?:MkvWriter ok track pts base key size fresh seek track_ticks ticks writer err track pts base key size fresh seek track_ticks ticks writer
-surface frame {
-  let job:word, h:word, block_at:word;
-  unpack(packet, writer, h);
-  unpack(writer, job);
-  if fresh != 0 {
-    invoke mkv_close_cluster(job) else discard;
-    invoke io_cluster(job, base) else discard;
-  }
+private fn mkv_emit(take packet:MkvQueuedPacket, track pts base key size fresh seek track_ticks ticks:word) -> writer:MkvWriter ! writer
+  let job h block_at:word
+  unpack(packet, writer, h)
+  unpack(writer, job)
+  if fresh != 0
+    invoke mkv_close_cluster(job) else discard
+    invoke io_cluster(job, base) else discard
   # The transport consumes the native reference on both exits.
-  invoke io_block(job, h, track, pts, base, key, size, block_at) else refused;
-  guard seek == 1 -> maybe_video, duration;
-maybe_video:
-  guard track == 1 -> maybe_key, duration;
-maybe_key:
-  guard key == 1 -> maybe_time, duration;
-maybe_time:
-  guard pts <= 0x7fffffffffffffff -> cue, duration;
-cue:
-  invoke io_append_cue(job, track, pts, block_at) else refused;
-duration:
-  invoke io_duration(job, track, track_ticks, ticks) else refused;
-  pack(writer, job);
-  return ok;
-discard:
-  invoke io_drop(h) -> refused, refused;
-refused:
-  pack(writer, job);
-  return err;
-}
-end
+  invoke io_block(job, h, track, pts, base, key, size, block_at) else refused
+  guard seek == 1 else duration
+  guard track == 1 else duration
+  guard key == 1 else duration
+  guard pts <= 0x7fffffffffffffff else duration
+  invoke io_append_cue(job, track, pts, block_at) else refused
+  duration:
+  invoke io_duration(job, track, track_ticks, ticks) else refused
+  pack(writer, job)
+  return
+  discard:
+  invoke io_drop(h) -> refused, refused
+  refused:
+  pack(writer, job)
+  fail
 
-private proc mkv_one in writer:MkvWriter track:word ok = err =
-surface frame {
-  let job:word, h:word, packet:MkvQueuedPacket, pts:word, size:word, key:word, duration:word, active:word, base:word, bytes:word, seekable:word, prior:word, prior_track:word, ticks:word, track_ticks:word, video_key:word, fresh:word, next_base:word;
-  unpack(writer, job);
-  invoke io_state(job, track, active, base, bytes, seekable, prior, prior_track) else restore;
-  invoke io_take(job, track, h, pts, size, key, duration) else restore;
-  pack(writer, job);
-  pack(packet, writer, h);
-  guard track == 2 -> audio_size, timestamp;
-audio_size:
-  guard size == 0 -> empty_audio, timestamp;
-empty_audio:
-  invoke mkv_discard(packet, writer) ?;
-  return ok;
-timestamp:
-  invoke mkv_end_tick(prior_track, pts, duration, track_ticks) else discard;
-  if prior < track_ticks {
-    ticks = track_ticks;
-    goto kind;
-  }
-  ticks = prior;
-kind:
-  if track == 1 {
-    video_key = key;
-    goto choose;
-  }
-  video_key = 0;
-choose:
-  invoke mkv_cluster_plan(active, base, bytes, pts, video_key, seekable, fresh, next_base) else discard;
-  invoke mkv_emit(packet, track, pts, next_base, key, size, fresh, seekable, track_ticks, ticks, writer) ?;
-  return ok;
-discard:
-  invoke mkv_discard(packet, writer) -> failed, failed;
-restore:
-  pack(writer, job);
-failed:
-  return err;
-}
-end
+private fn mkv_one(edit writer:MkvWriter, track:word)
+  let job h pts size key duration active base bytes seekable prior prior_track track_ticks fresh next_base:word, packet:MkvQueuedPacket
+  unpack(writer, job)
+  invoke io_state(job, track, active, base, bytes, seekable, prior, prior_track) else restore
+  invoke io_take(job, track, h, pts, size, key, duration) else restore
+  pack(writer, job)
+  pack(packet, writer, h)
+  guard track == 2 else timestamp
+  guard size == 0 else timestamp
+  invoke mkv_discard(packet, writer) ?
+  return
+  timestamp:
+  invoke mkv_end_tick(prior_track, pts, duration, track_ticks) else discard
+  if prior < track_ticks
+    ticks = track_ticks
+    goto kind
+  ticks = prior
+  kind:
+  if track == 1
+    video_key = key
+    goto choose
+  video_key = 0
+  choose:
+  invoke mkv_cluster_plan(active, base, bytes, pts, video_key, seekable, fresh, next_base) else discard
+  invoke mkv_emit(packet, track, pts, next_base, key, size, fresh, seekable, track_ticks, ticks, writer) ?
+  return
+  discard:
+  invoke mkv_discard(packet, writer) -> failed, failed
+  restore:
+  pack(writer, job)
+  failed:
+  fail
 
-private proc mkv_drain_held in writer:MkvWriter video_done:word audio_done:word completed?:word ok = completed err =
-surface frame {
-  let hv:word, ha:word, vd:word, ad:word, vlast:word, alast:word, newest:word, v:word, a:word, action:word;
-loop:
-  invoke mkv_heads(writer, hv, ha, vd, ad, vlast, alast) ?;
-  guard hv == 0 -> newest_audio, have_video;
-have_video:
-  guard ha == 0 -> newest_video, compare;
-compare:
-  v = vlast ^ 0x8000000000000000;
-  a = alast ^ 0x8000000000000000;
-  guard v <= a -> newest_audio, newest_video;
-newest_audio:
-  newest = alast;
-  goto choose;
-newest_video:
-  newest = vlast;
-choose:
-  invoke mkv_next(hv, ha, video_done, audio_done, vd, ad, newest, action) ?;
-  if action != 0 {
-    guard action == 3 -> done, write;
-  write:
-    invoke mkv_one(writer, action) ?;
-    drop(hv);
-    drop(ha);
-    drop(vd);
-    drop(ad);
-    drop(vlast);
-    drop(alast);
-    drop(action);
-    goto loop;
-  }
-  completed = 0;
-  return ok;
-done:
-  completed = 1;
-  return ok;
-}
-end
+private fn mkv_drain_held(edit writer:MkvWriter, video_done audio_done:word) -> completed:word
+  let hv ha vd ad vlast alast action:word
+  loop:
+  hv, ha, vd, ad, vlast, alast = mkv_heads(edit writer)?
+  guard hv != 0 else newest_audio
+  guard ha != 0 else newest_video
+  v = vlast ^ 0x8000000000000000
+  a = alast ^ 0x8000000000000000
+  guard v <= a else newest_video
+  newest_audio:
+  newest = alast
+  goto choose
+  newest_video:
+  newest = vlast
+  choose:
+  action = mkv_next(hv, ha, video_done, audio_done, vd, ad, newest)?
+  if action != 0
+    guard action != 3 else done
+    mkv_one(edit writer, action)?
+    drop hv, ha, vd, ad, vlast, alast, action
+    goto loop
+  return 0
+  done:
+  completed = 1
 
 
 # Synchronous native entry. An integer from a different call cannot acquire
 # the writer, even if the underlying allocator has reused its old address.
-proc mkv_drain in ticket:word video_done:word audio_done:word completed?:word ok = completed err =
-surface frame {
-  let writer:MkvWriter, terminal:word, done:word;
-  terminal = 0;
-  invoke mkv_claim(ticket, writer) ?;
-  invoke mkv_drain_held(writer, video_done, audio_done, done) else leave;
-  invoke mkv_release(writer, terminal) ?;
-  completed = done;
-  return ok;
-leave:
-  invoke mkv_release(writer, terminal) -> failed, failed;
-failed:
-  return err;
-}
-end
+fn mkv_drain(ticket video_done audio_done:word) -> completed:word
+  let writer:MkvWriter, done:word
+  terminal = 0
+  invoke mkv_claim(ticket, writer) ?
+  invoke mkv_drain_held(writer, video_done, audio_done, done) else leave
+  invoke mkv_release(writer, terminal) ?
+  return done
+  leave:
+  invoke mkv_release(writer, terminal) either
+  fail
 
-private proc mkv_patch in writer:MkvWriter ok = err =
-surface frame {
-  let job:word, seek:word, endpos:word, segment:word, duration:word, ticks:word, cluster:word, track:word, cue_bytes:word, final:word;
-  unpack(writer, job);
-  invoke io_extent(job, seek, endpos, segment, duration, ticks, cluster) else refused;
-  if seek != 0 {
-    if cluster != 0 {
-      invoke mkv_patch_extent(job, cluster, endpos) else refused;
-      invoke io_position(job, endpos) else refused;
-    }
-    invoke io_cue_size(job, cue_bytes) else refused;
-    if cue_bytes != 0 {
-      invoke io_write_cues(job, cue_bytes) else refused;
-    }
-    invoke io_tell(job, final) else refused;
-    invoke mkv_patch_extent(job, segment, final) else refused;
-    invoke io_patch_duration(job, duration, ticks) else refused;
-    track = 1;
-    invoke io_track_duration(job, track) else refused;
-    track = 2;
-    invoke io_track_duration(job, track) else refused;
-    invoke io_seekhead(job) else refused;
-    invoke io_position(job, final) else refused;
-  }
-  pack(writer, job);
-  return ok;
-refused:
-  pack(writer, job);
-  return err;
-}
-end
+private fn mkv_patch(edit writer:MkvWriter)
+  let seek endpos segment duration ticks cluster cue_bytes final:word
+  with edit writer as job
+    invoke io_extent(job, seek, endpos, segment, duration, ticks, cluster) ?
+    if seek != 0
+      if cluster != 0
+        invoke mkv_patch_extent(job, cluster, endpos) ?
+        invoke io_position(job, endpos) ?
+      invoke io_cue_size(job, cue_bytes) ?
+      if cue_bytes != 0
+        invoke io_write_cues(job, cue_bytes) ?
+      invoke io_tell(job, final) ?
+      invoke mkv_patch_extent(job, segment, final) ?
+      invoke io_patch_duration(job, duration, ticks) ?
+      track = 1
+      invoke io_track_duration(job, track) ?
+      track = 2
+      invoke io_track_duration(job, track) ?
+      invoke io_seekhead(job) ?
+      invoke io_position(job, final) ?
 
-proc mkv_finish in ticket:word complete?:word ok = complete err =
-surface frame {
-  let writer:MkvWriter, v_end:word, a_end:word, done:word, terminal:word;
-  v_end = 1;
-  a_end = 1;
-  terminal = 1;
-  invoke mkv_claim(ticket, writer) ?;
-  invoke mkv_drain_held(writer, v_end, a_end, done) else leave;
-  guard done == 1 else leave;
-  invoke mkv_patch(writer) else leave;
-  invoke mkv_release(writer, terminal) ?;
-  complete = 1;
-  return ok;
-leave:
-  invoke mkv_release(writer, terminal) -> failed, failed;
-failed:
-  return err;
-}
-end
+fn mkv_finish(ticket:word) -> complete:word
+  let writer:MkvWriter, done:word
+  v_end = 1
+  a_end = 1
+  terminal = 1
+  invoke mkv_claim(ticket, writer) ?
+  invoke mkv_drain_held(writer, v_end, a_end, done) else leave
+  guard done == 1 else leave
+  invoke mkv_patch(writer) else leave
+  invoke mkv_release(writer, terminal) ?
+  return 1
+  leave:
+  invoke mkv_release(writer, terminal) either
+  fail

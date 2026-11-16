@@ -2,237 +2,177 @@ import ../wav.vive
 import ../matroska/aac_ffv1.vive
 
 # Tags are written here as wire-order ASCII and little-endian lengths as words.
-proc avi_chunk in src:bytes left:word tag?:word size?:word span?:word ok = tag size span err =
-surface frame {
-  let id:word, n:word, extent:word, pad:word;
-  id = src.u32be[0];
-  n = src.u32le[4];
-  guard 8 <= left;
-  if n == 0xffffffff {
-    if id != 0x52494646 {
-      guard id == 0x4c495354;
-    }
-    guard left == 0xffffffffffffffff;
-    extent = left;
-    goto done;
-  }
-  pad = n & 1;
-  extent = n +% pad;
-  extent = extent +% 8;
-  guard extent <= left;
-done:
-  tag = id;
-  size = n;
-  span = extent;
-  return ok;
-}
-end
+fn avi_chunk(src:bytes, left:word) -> tag size span:word
+  id = src.u32be[0]
+  n = src.u32le[4]
+  guard 8 <= left
+  if n == 0xffffffff
+    if id != 0x52494646
+      guard id == 0x4c495354
+    guard left == 0xffffffffffffffff
+    extent = left
+    goto done
+  extent = n +% (n & 1) +% 8
+  guard extent <= left
+  done:
+  tag = id
+  size = n
+  span = extent
 
-proc avi_track in src:bytes kind?:word scale?:word rate?:word start?:word unit?:word ok = kind scale rate start unit err =
-surface frame {
-  let id:word, a:word, b:word, c:word, u:word, n:word, k:word;
-  n = src.len;
-  guard 56 <= n;
-  id = src.u32be[0];
-  a = src.u32le[20];
-  b = src.u32le[24];
-  c = src.u32le[28];
-  u = src.u32le[44];
-  guard 0 < a;
-  guard 0 < b;
-  if id == 0x76696473 {
-    guard u == 0;
-    k = 1;
-    goto done;
-  }
-  guard id == 0x61756473;
-  guard 0 < u;
-  k = 2;
-done:
-  kind = k;
-  scale = a;
-  rate = b;
-  start = c;
-  unit = u;
-  return ok;
-}
-end
+fn avi_track(src:bytes) -> kind scale rate start unit:word
+  n = src.len
+  guard 56 <= n
+  id = src.u32be[0]
+  a = src.u32le[20]
+  b = src.u32le[24]
+  c = src.u32le[28]
+  u = src.u32le[44]
+  guard 0 < a
+  guard 0 < b
+  if id == 0x76696473
+    guard u == 0
+    k = 1
+    goto done
+  guard id == 0x61756473
+  guard 0 < u
+  k = 2
+  done:
+  kind = k
+  scale = a
+  rate = b
+  start = c
+  unit = u
 
-proc avi_video in src:bytes codec_out?:word width?:word height?:word private_len?:word ok = codec_out width height private_len err =
-surface frame {
-  let n:word, declared:word, w:word, h:word, planes:word, codec:word, extra:word, at:word;
-  n = src.len;
-  declared = src.u32le[0];
-  guard 40 <= declared;
-  guard declared <= n;
-  w = src.u32le[4];
-  h = src.u32le[8];
-  guard 0 < w;
-  guard 0 < h;
-  guard w <= 0x7fffffff;
-  guard h <= 0x7fffffff;
-  planes = src.u16le[12];
-  guard planes == 1;
-  codec = src.u32be[16];
-  extra = n -% 40;
-  if codec == 0x46465631 {
-    at = 40;
-    invoke mkv_ffv1_private(src, at, extra) ?;
-    goto publish;
-  }
-  guard codec == 0x4d4a5047 -> publish, planar;
-planar:
-  guard codec == 0x49343230;
-  guard extra == 0;
-publish:
-  codec_out = codec;
-  width = w;
-  height = h;
-  private_len = extra;
-  return ok;
-}
-end
+fn avi_video(src:bytes) -> codec_out width height private_len:word
+  n = src.len
+  declared = src.u32le[0]
+  guard 40 <= declared
+  guard declared <= n
+  w = src.u32le[4]
+  h = src.u32le[8]
+  guard 0 < w
+  guard 0 < h
+  guard w <= 0x7fffffff
+  guard h <= 0x7fffffff
+  planes = src.u16le[12]
+  guard planes == 1
+  codec = src.u32be[16]
+  extra = n -% 40
+  if codec == 0x46465631
+    at = 40
+    mkv_ffv1_private(src, at, extra)?
+    goto publish
+  guard codec != 0x4d4a5047 else publish
+  guard codec == 0x49343230
+  guard extra == 0
+  publish:
+  codec_out = codec
+  width = w
+  height = h
+  private_len = extra
 
-proc avi_pcm in src:bytes unit:word channels?:word rate?:word depth?:word ok = channels rate depth err =
-surface frame {
-  let n:word, at:word, tag:word, ch:word, hz:word, align:word, bits:word;
-  n = src.len;
-  at = 0;
-  invoke wav_format(src, at, n, tag, ch, hz, align) ?;
-  guard tag == 1;
-  guard unit == align;
-  bits = src.u16le[14];
-  channels = ch;
-  rate = hz;
-  depth = bits;
-  return ok;
-}
-end
+fn avi_pcm(src:bytes, unit:word) -> channels rate depth:word
+  let tag ch hz align:word
+  n = src.len
+  at = 0
+  tag, ch, hz, align = wav_format(src, at, n)?
+  guard tag == 1
+  guard unit == align
+  bits = src.u16le[14]
+  channels = ch
+  rate = hz
+  depth = bits
 
-proc avi_stream_tag in tag:word track?:word kind?:word ok = track kind err =
-surface frame {
-  let a:word, b:word, id:word, suffix:word, k:word;
-  a = tag >> 24;
-  b = tag >> 16;
-  b = b & 255;
-  guard 48 <= a;
-  guard a <= 57;
-  guard 48 <= b;
-  guard b <= 57;
-  a = a -% 48;
-  b = b -% 48;
-  id = a *% 10;
-  id = id +% b;
-  suffix = tag & 0xffff;
-  guard suffix == 0x6463 -> video, db;
-db:
-  guard suffix == 0x6462 -> video, audio;
-video:
-  k = 1;
-  goto done;
-audio:
-  guard suffix == 0x7762;
-  k = 2;
-done:
-  track = id;
-  kind = k;
-  return ok;
-}
-end
+fn avi_stream_tag(tag:word) -> track kind:word
+  a = tag >> 24
+  b = tag >> 16 & 255
+  guard 48 <= a
+  guard a <= 57
+  guard 48 <= b
+  guard b <= 57
+  a -%= 48
+  b -%= 48
+  id = a *% 10 +% b
+  suffix = tag & 0xffff
+  guard suffix != 0x6463 else video
+  guard suffix == 0x6462 else audio
+  video:
+  k = 1
+  goto done
+  audio:
+  guard suffix == 0x7762
+  k = 2
+  done:
+  track = id
+  kind = k
 
 # Match avidec's PCM splitting. A zero-byte video chunk advances one frame.
-proc avi_packet in unit:word remaining:word clock:word len?:word duration?:word next?:word ok = len duration next err =
-surface frame {
-  let n:word, cap:word, step:word, rem:word, end:word;
-  n = remaining;
-  guard unit <= 1 -> length, limit;
-limit:
-  if unit < 32 {
-    cap = unit *% 1024;
-    goto clamp;
-  }
-  cap = unit;
-clamp:
-  guard n <= cap -> length, cut;
-cut:
-  n = cap;
-length:
-  if unit == 0 {
-    step = 1;
-    goto done;
-  }
-  divmod(step, rem, n, unit) ?;
-  guard rem == 0;
-done:
-  end = clock +% step;
-  guard clock <= end;
-  len = n;
-  duration = step;
-  next = end;
-  return ok;
-}
-end
+fn avi_packet(unit remaining clock:word) -> len duration next:word
+  n = remaining
+  guard unit > 1 else length
+  if unit < 32
+    cap = unit *% 1024
+    goto clamp
+  cap = unit
+  clamp:
+  guard n > cap else length
+  n = cap
+  length:
+  if unit == 0
+    step = 1
+    goto done
+  divmod(step, rem, n, unit) ?
+  guard rem == 0
+  done:
+  end = clock +% step
+  guard clock <= end
+  len = n
+  duration = step
+  next = end
 
 # The first FFV1 range-coded bit starts in state 128 with range 0xff00.
-private proc avi_ffv1_key in src:bytes key?:word ok = key err =
-surface {
-  if Word(src.u16be[0]) < 0x7f80 { return 0; }
-  return 1;
-}
-end
+private fn avi_ffv1_key(src:bytes) -> key:word
+  if Word(src.u16be[0]) < 0x7f80 return 0
+  return 1
 
 # Convert clocks across streams using libavutil's near-inf rounding rule.
-proc avi_rescale in stamp:word source_scale:word source_rate:word dest_scale:word dest_rate:word value?:word ok = value err =
-surface frame {
-  let num:word, den:word, near:word, result:word;
-  guard stamp <= 0x7fffffffffffffff;
-  guard 0 < source_scale;
-  guard 0 < source_rate;
-  guard 0 < dest_scale;
-  guard 0 < dest_rate;
-  guard source_scale <= 0x7fffffff;
-  guard source_rate <= 0x7fffffff;
-  guard dest_scale <= 0x7fffffff;
-  guard dest_rate <= 0x7fffffff;
-  num = source_scale *% dest_rate;
-  den = source_rate *% dest_scale;
-  guard num <= 0x7fffffffffffffff;
-  guard den <= 0x7fffffffffffffff;
-  near = 5;
-  invoke av_rescale_rnd(stamp, num, den, near, result) ?;
-  guard result <= 0x7fffffffffffffff;
-  value = result;
-  return ok;
-}
-end
+fn avi_rescale(stamp source_scale source_rate dest_scale dest_rate:word) -> value:word
+  let result:word
+  guard stamp <= 0x7fffffffffffffff
+  guard 0 < source_scale
+  guard 0 < source_rate
+  guard 0 < dest_scale
+  guard 0 < dest_rate
+  guard source_scale <= 0x7fffffff
+  guard source_rate <= 0x7fffffff
+  guard dest_scale <= 0x7fffffff
+  guard dest_rate <= 0x7fffffff
+  num = source_scale *% dest_rate
+  den = source_rate *% dest_scale
+  guard num <= 0x7fffffffffffffff
+  guard den <= 0x7fffffffffffffff
+  near = 5
+  invoke av_rescale_rnd(stamp, num, den, near, result) ?
+  guard result <= 0x7fffffffffffffff
+  value = result
 
 # MJPEG and I420 are intra-only. AVI carries complete raw planar pictures.
-proc avi_video_packet in src:bytes codec:word width:word height:word key?:word ok = key err =
-surface frame {
-  let n:word, marker:word, y:word, u:word, v:word, result:word;
-  if codec == 0x46465631 {
-    invoke avi_ffv1_key(src, result) ?;
-    key = result;
-    return ok;
-  }
-  if codec == 0x4d4a5047 {
-    marker = src.u16be[0];
-    guard marker == 0xffd8;
-    goto intra;
-  }
-  guard codec == 0x49343230;
-  y = width *% height;
-  u = width +% 1;
-  u = u >> 1;
-  v = height +% 1;
-  v = v >> 1;
-  u = u *% v;
-  y = y +% u;
-  y = y +% u;
-  n = src.len;
-  guard n == y;
-intra:
-  key = 1;
-  return ok;
-}
-end
+fn avi_video_packet(src:bytes, codec width height:word) -> key:word
+  let result:word
+  if codec == 0x46465631
+    invoke avi_ffv1_key(src, result) ?
+    return result
+  if codec == 0x4d4a5047
+    marker = src.u16be[0]
+    guard marker == 0xffd8
+    goto intra
+  guard codec == 0x49343230
+  y = width *% height
+  u = width +% 1 >> 1
+  v = height +% 1 >> 1
+  u *%= v
+  y = y +% u +% u
+  n = src.len
+  guard n == y
+  intra:
+  key = 1

@@ -11,223 +11,165 @@ surface -> key {
 }
 end
 
-proc play_clock_read in serial:word queued:word paused:word pts:word drift:word last:word speed:word now:word out?:word ok = out err =
-surface frame {
-  let mag:word, d:f64, t:f64, updated:f64, rate:f64, one:f64, base:f64, elapsed:f64, adjust:f64, product:f64, result:f64;
-  if serial != queued {
-    out = 0x7ff8000000000000;
-    return ok;
-  }
-  if paused != 0 {
-    out = pts;
-    return ok;
-  }
-  mag = last & 0x7fffffffffffffff;
-  guard mag < 0x7ff0000000000000;
-  mag = speed & 0x7fffffffffffffff;
-  guard mag < 0x7ff0000000000000;
-  fp.from_bits(d, drift);
-  fp.from_bits(t, now);
-  fp.from_bits(updated, last);
-  fp.from_bits(rate, speed);
-  fp.from_bits(one, 0x3ff0000000000000);
-  fp.add(base, d, t);
-  fp.sub(elapsed, t, updated);
-  fp.sub(adjust, one, rate);
-  fp.mul(product, elapsed, adjust);
-  fp.sub(result, base, product);
-  fp.bits(out, result);
-  return ok;
-}
-end
+fn play_clock_read(serial queued paused pts drift last speed now:word) -> out:word
+  let d t updated rate one base elapsed adjust product result:f64
+  if serial != queued
+    return 0x7ff8000000000000
+  if paused != 0
+    return pts
+  mag = last & 0x7fffffffffffffff
+  guard mag < 0x7ff0000000000000
+  mag = speed & 0x7fffffffffffffff
+  guard mag < 0x7ff0000000000000
+  fp.from_bits(d, drift)
+  fp.from_bits(t, now)
+  fp.from_bits(updated, last)
+  fp.from_bits(rate, speed)
+  fp.from_bits(one, 0x3ff0000000000000)
+  fp.add(base, d, t)
+  fp.sub(elapsed, t, updated)
+  fp.sub(adjust, one, rate)
+  fp.mul(product, elapsed, adjust)
+  fp.sub(result, base, product)
+  fp.bits(out, result)
 
-proc play_clock_set in pts:word serial:word now:word base?:word last?:word drift?:word new_serial?:word ok = base last drift new_serial err =
-surface frame {
-  let value:f64, t:f64, delta:f64;
-  fp.from_bits(value, pts);
-  fp.from_bits(t, now);
-  fp.sub(delta, value, t);
-  fp.bits(drift, delta);
-  base = pts;
-  last = now;
-  new_serial = serial;
-  return ok;
-}
-end
+fn play_clock_set(pts serial now:word) -> base last drift new_serial:word
+  let value t delta:f64
+  fp.from_bits(value, pts)
+  fp.from_bits(t, now)
+  fp.sub(delta, value, t)
+  fp.bits(drift, delta)
+  base = pts
+  last = now
+  new_serial = serial
 
 # Testing a signaling NaN in FFplay's isnan raises FE_INVALID, including when
 # the decision short-circuits before subtraction. Quiet the operand in this
 # branch only, then inspect its resulting binary64 classification.
-private proc play_nan in bits:word answer:word ok = err =
-surface frame {
-  let mag:word, input:f64, zero:f64, quiet:f64;
-  mag = bits & 0x7fffffffffffffff;
-  if 0x7ff0000000000000 < mag {
-    fp.from_bits(input, bits);
-    fp.from_bits(zero, 0);
-    fp.add(quiet, input, zero);
-    fp.bits(mag, quiet);
-    mag = mag & 0x7fffffffffffffff;
-    answer = 0x7ff0000000000000 < mag;
-    return ok;
-  }
-  answer = 0;
-  return ok;
-}
-end
+private fn play_nan(bits:word, edit answer:word)
+  let input zero quiet:f64
+  mag = bits & 0x7fffffffffffffff
+  if 0x7ff0000000000000 < mag
+    fp.from_bits(input, bits)
+    fp.from_bits(zero, 0)
+    fp.add(quiet, input, zero)
+    fp.bits(mag, quiet)
+    mag &= 0x7fffffffffffffff
+    answer = 0x7ff0000000000000 < mag
+    return
+  answer = 0
 
-proc play_clock_sync in clock:word slave:word copy?:word ok = copy err =
-surface frame {
-  let mag:word, invalid:word, c:f64, s:f64, difference:f64, bits:word;
-  invalid = 0;
-  invoke play_nan(slave, invalid) ?;
-  guard invalid == 0 -> master, no;
-master:
-  invoke play_nan(clock, invalid) ?;
-  guard invalid == 0 -> difference, yes;
-difference:
-  fp.from_bits(c, clock);
-  fp.from_bits(s, slave);
-  fp.sub(difference, c, s);
-  fp.bits(bits, difference);
-  mag = bits & 0x7fffffffffffffff;
-  guard mag <= 0x7ff0000000000000 -> threshold, no;
-threshold:
-  guard 0x4024000000000000 < mag -> yes, no;
-yes:
-  copy = 1;
-  return ok;
-no:
-  copy = 0;
-  return ok;
-}
-end
+fn play_clock_sync(clock slave:word) -> copy:word
+  let c s difference:f64, bits:word
+  invalid = 0
+  play_nan(slave, edit invalid)?
+  guard invalid == 0 else no
+  play_nan(clock, edit invalid)?
+  guard invalid == 0 else yes
+  difference:
+  fp.from_bits(c, clock)
+  fp.from_bits(s, slave)
+  fp.sub(difference, c, s)
+  fp.bits(bits, difference)
+  mag = bits & 0x7fffffffffffffff
+  guard mag <= 0x7ff0000000000000 else no
+  guard 0x4024000000000000 < mag else no
+  yes:
+  return 1
+  no:
+  copy = 0
 
 # FFplay's audio (0), video (1) and external (2) master selection.
-proc play_clock_master in wanted:word video:word audio:word result?:word ok = result err =
-surface frame {
-  if wanted == 1 {
-    select.eq(result, video, 0, 0, 1);
-    return ok;
-  }
-  if wanted == 0 {
-    select.eq(result, audio, 0, 2, 0);
-    return ok;
-  }
-  result = 2;
-  return ok;
-}
-end
+fn play_clock_master(wanted video audio:word) -> result:word
+  if wanted == 1
+    select.eq(result, video, 0, 0, 1)
+    return
+  if wanted == 0
+    select.eq(result, audio, 0, 2, 0)
+    return
+  result = 2
 
 # When video is master the original code does not sample either clock.
-proc play_target_delay in delay:word slave:word video:word master:word maximum:word out?:word diff?:word ok = out diff err =
-surface frame {
-  let d:f64, a:f64, b:f64, delta:f64, sum:f64, two:f64, result:f64, bits:word, mag:word, k:word, maxkey:word, threshold:word, key:word, neg:word, delaykey:word;
-  if slave == 0 {
-    out = delay;
-    diff = 0;
-    return ok;
-  }
-  mag = delay & 0x7fffffffffffffff;
-  guard mag <= 0x7ff0000000000000;
-  mag = maximum & 0x7fffffffffffffff;
-  guard mag <= 0x7ff0000000000000;
-  fp.from_bits(a, video);
-  fp.from_bits(b, master);
-  fp.sub(delta, a, b);
-  fp.bits(bits, delta);
-  mag = bits & 0x7fffffffffffffff;
-  guard mag <= 0x7ff0000000000000 -> distance, unchanged;
-distance:
-  k = 0;
-  maxkey = 0;
-  invoke play_key(mag, k) ?;
-  invoke play_key(maximum, maxkey) ?;
-  guard k < maxkey -> limits, unchanged;
-limits:
-  delaykey = 0;
-  invoke play_key(delay, delaykey) ?;
-  threshold = 0x3fb999999999999a;
-  key = 0;
-  invoke play_key(threshold, key) ?;
-  if delaykey < key {
-    threshold = delay;
-  }
-  invoke play_key(threshold, key) ?;
-  neg = 0x3fa47ae147ae147b;
-  invoke play_key(neg, k) ?;
-  if key < k {
-    threshold = neg;
-  }
-  neg = threshold ^ 0x8000000000000000;
-  invoke play_key(neg, k) ?;
-  invoke play_key(bits, key) ?;
-  if key <= k {
-    fp.from_bits(d, delay);
-    fp.add(sum, d, delta);
-    fp.bits(mag, sum);
-    invoke play_key(mag, k) ?;
-    if k < 0x8000000000000000 {
-      out = 0;
-      goto finished;
-    }
-    out = mag;
-    goto finished;
-  }
-  invoke play_key(threshold, k) ?;
-  guard k <= key -> extend, unchanged;
-extend:
-  neg = 0x3fb999999999999a;
-  invoke play_key(neg, k) ?;
-  fp.from_bits(d, delay);
-  guard k < delaykey -> add, difference_twice;
-add:
-  fp.add(result, d, delta);
-  goto scaled;
-difference_twice:
-  fp.from_bits(two, 0x4000000000000000);
-  fp.mul(result, two, d);
-scaled:
-  fp.bits(out, result);
-  goto finished;
-unchanged:
-  out = delay;
-finished:
-  diff = bits;
-  return ok;
-}
-end
+fn play_target_delay(delay slave video master maximum:word) -> out diff:word
+  let d a b delta sum two result:f64, bits:word
+  if slave == 0
+    return delay, 0
+  mag = delay & 0x7fffffffffffffff
+  guard mag <= 0x7ff0000000000000
+  mag = maximum & 0x7fffffffffffffff
+  guard mag <= 0x7ff0000000000000
+  fp.from_bits(a, video)
+  fp.from_bits(b, master)
+  fp.sub(delta, a, b)
+  fp.bits(bits, delta)
+  mag = bits & 0x7fffffffffffffff
+  guard mag <= 0x7ff0000000000000 else unchanged
+  k = 0
+  maxkey = 0
+  invoke play_key(mag, k) ?
+  invoke play_key(maximum, maxkey) ?
+  guard k < maxkey else unchanged
+  delaykey = 0
+  invoke play_key(delay, delaykey) ?
+  threshold = 0x3fb999999999999a
+  key = 0
+  invoke play_key(threshold, key) ?
+  if delaykey < key
+    threshold = delay
+  invoke play_key(threshold, key) ?
+  neg = 0x3fa47ae147ae147b
+  invoke play_key(neg, k) ?
+  if key < k
+    threshold = neg
+  neg = threshold ^ 0x8000000000000000
+  invoke play_key(neg, k) ?
+  invoke play_key(bits, key) ?
+  if key <= k
+    fp.from_bits(d, delay)
+    fp.add(sum, d, delta)
+    fp.bits(mag, sum)
+    invoke play_key(mag, k) ?
+    if k < 0x8000000000000000
+      out = 0
+      goto finished
+    out = mag
+    goto finished
+  invoke play_key(threshold, k) ?
+  guard k <= key else unchanged
+  neg = 0x3fb999999999999a
+  invoke play_key(neg, k) ?
+  fp.from_bits(d, delay)
+  if k < delaykey
+    fp.add(result, d, delta)
+  else
+    fp.from_bits(two, 0x4000000000000000)
+    fp.mul(result, two, d)
+  fp.bits(out, result)
+  goto finished
+  unchanged:
+  out = delay
+  finished:
+  diff = bits
 
-proc play_frame_duration in serial:word next_serial:word pts:word next_pts:word fallback:word maximum:word out?:word ok = out err =
-surface frame {
-  let current:f64, next:f64, duration:f64, bits:word, mag:word, limit:word, key:word;
-  if serial != next_serial {
-    out = 0;
-    return ok;
-  }
-  fp.from_bits(current, pts);
-  fp.from_bits(next, next_pts);
-  fp.sub(duration, next, current);
-  fp.bits(bits, duration);
-  mag = bits & 0x7fffffffffffffff;
-  guard mag <= 0x7ff0000000000000 -> positive, use_fallback;
-positive:
-  guard mag == 0 -> use_fallback, sign;
-sign:
-  guard bits < 0x8000000000000000 -> bound, use_fallback;
-bound:
-  mag = maximum & 0x7fffffffffffffff;
-  guard mag <= 0x7ff0000000000000;
-  key = 0;
-  limit = 0;
-  invoke play_key(bits, key) ?;
-  invoke play_key(maximum, limit) ?;
-  guard key <= limit -> valid, use_fallback;
-valid:
-  out = bits;
-  return ok;
-use_fallback:
-  out = fallback;
-  return ok;
-}
-end
+fn play_frame_duration(serial next_serial pts next_pts fallback maximum:word) -> out:word
+  let current next duration:f64, bits:word
+  if serial != next_serial
+    return 0
+  fp.from_bits(current, pts)
+  fp.from_bits(next, next_pts)
+  fp.sub(duration, next, current)
+  fp.bits(bits, duration)
+  mag = bits & 0x7fffffffffffffff
+  guard mag <= 0x7ff0000000000000 else use_fallback
+  guard mag != 0 else use_fallback
+  guard bits < 0x8000000000000000 else use_fallback
+  mag = maximum & 0x7fffffffffffffff
+  guard mag <= 0x7ff0000000000000
+  key = 0
+  limit = 0
+  invoke play_key(bits, key) ?
+  invoke play_key(maximum, limit) ?
+  guard key <= limit else use_fallback
+  return bits
+  use_fallback:
+  out = fallback

@@ -13,64 +13,46 @@ private foreign trusted nounwind proc config_set c ff_vive_annexb_config_set in 
 private foreign trusted nounwind proc config_drop c ff_vive_annexb_config_drop in job:word ok = err =
 private foreign trusted nounwind proc config_publish c ff_vive_annexb_config_publish in job:word size:word width:word ok = err =
 
-private proc drop_config in item:AnnexConfig ok - err -
-surface frame {
-  let h:word;
-  unpack(item, h);
-  invoke config_drop(h) ?;
-  return ok;
-}
-end
+private fn drop_config(take item:AnnexConfig)
+  let h:word
+  unpack(item, h)
+  invoke config_drop(h) ?
 
-private proc publish_config in item:AnnexConfig size:word width:word ok size width err size width
-surface frame {
-  let h:word;
-  unpack(item, h);
-  invoke config_publish(h, size, width) ?;
-  return ok;
-}
-end
+private fn publish_config(take item:AnnexConfig, size width:word)
+  let h:word
+  unpack(item, h)
+  invoke config_publish(h, size, width) ?
 
 # The published header and both old caches stay valid until both replacements
 # have been reserved. A refused update discards all staged allocations.
-proc annexb_install in job:word status?:word ok = status err =
-surface frame {
-  let width:word, split:word, size:word, raw:word, rc:word, item:AnnexConfig;
-  let tail:word, part:word, zero:word;
-  raw = job;
-  pack(item, raw);
-  invoke parse_config(job, width, split, size, rc) -> parsed, broken;
-parsed:
-  guard rc < 0x8000000000000000 -> sps, abandon;
-sps:
-  part = 0;
-  zero = 0;
-  drop(rc);
-  invoke config_set(job, part, zero, split, rc) -> sps_copied, broken;
-sps_copied:
-  guard rc < 0x8000000000000000 -> pps, abandon;
-pps:
-  part = 1;
-  tail = size -% split;
-  drop(rc);
-  invoke config_set(job, part, split, tail, rc) -> pps_copied, broken;
-pps_copied:
-  guard rc < 0x8000000000000000 -> accept, abandon;
-accept:
-  invoke publish_config(item, size, width) ?;
-  status = 0;
-  return ok;
-abandon:
-  invoke drop_config(item) -> failed, failed;
-broken:
-  invoke drop_config(item) -> refuse, refuse;
-refuse:
-  return err;
-failed:
-  status = rc;
-  return ok;
-}
-end
+fn annexb_install(job:word) -> status:word
+  let width split size rc:word, item:AnnexConfig
+  raw = job
+  pack(item, raw)
+  invoke parse_config(job, width, split, size, rc) -> parsed, broken
+  parsed:
+  guard rc < 0x8000000000000000 else abandon
+  part = 0
+  zero = 0
+  drop(rc)
+  invoke config_set(job, part, zero, split, rc) -> sps_copied, broken
+  sps_copied:
+  guard rc < 0x8000000000000000 else abandon
+  part = 1
+  tail = size -% split
+  drop(rc)
+  invoke config_set(job, part, split, tail, rc) -> pps_copied, broken
+  pps_copied:
+  guard rc < 0x8000000000000000 else abandon
+  invoke publish_config(item, size, width) ?
+  return 0
+  abandon:
+  invoke drop_config(item) -> failed, failed
+  broken:
+  invoke drop_config(item) either
+  fail
+  failed:
+  status = rc
 
 private foreign trusted nounwind proc receive c ff_vive_annexb_receive in job:word rc?:word ok = rc err =
 private foreign trusted nounwind proc prepare c ff_vive_annexb_prepare in job:word parsed?:word rc?:word ok = parsed rc err =
@@ -82,146 +64,104 @@ private foreign trusted nounwind proc copy_props c ff_vive_annexb_props in job:w
 private foreign trusted nounwind proc free_packet c ff_vive_annexb_free in job:word ok = err =
 private foreign trusted nounwind proc unref_out c ff_vive_annexb_unref in job:word ok = err =
 
-private proc release_input in input:AnnexInput ok - err -
-surface frame {
-  let h:word;
-  unpack(input, h);
-  invoke free_packet(h) ?;
-  return ok;
-}
-end
+private fn release_input(take input:AnnexInput)
+  let h:word
+  unpack(input, h)
+  invoke free_packet(h) ?
 
-private proc move_input in input:AnnexInput ok - err -
-surface frame {
-  let h:word;
-  unpack(input, h);
-  invoke forward(h) ?;
-  invoke free_packet(h) ?;
-  return ok;
-}
-end
+private fn move_input(take input:AnnexInput)
+  let h:word
+  unpack(input, h)
+  invoke forward(h) ?
+  invoke free_packet(h) ?
 
-private proc release_output in out:AnnexOutput ok - err -
-surface frame {
-  let h:word;
-  unpack(out, h);
-  invoke unref_out(h) ?;
-  return ok;
-}
-end
+private fn release_output(take out:AnnexOutput)
+  let h:word
+  unpack(out, h)
+  invoke unref_out(h) ?
 
 # A newly allocated output may become publishable only after its bytes and
 # properties both succeed. Refusals retain the output for the unref edge.
-private proc finish_output in out:AnnexOutput rc?:word ok rc err out rc
-surface frame {
-  let h:word, wire:word;
-  unpack(out, h);
-  invoke render(h, wire) -> test_render, broken;
-test_render:
-  guard wire < 0x8000000000000000 -> props, retained;
-props:
-  drop(wire);
-  invoke copy_props(h, wire) -> test_props, broken;
-test_props:
-  guard wire < 0x8000000000000000 -> done, retained;
-done:
-  rc = 0;
-  return ok;
-retained:
-  pack(out, h);
-  rc = wire;
-  return err;
-broken:
-  pack(out, h);
-  rc = 0x8000000000000000;
-  return err;
-}
-end
+private fn finish_output(take out:AnnexOutput) -> rc:word ! out rc
+  let h wire:word
+  unpack(out, h)
+  invoke render(h, wire) -> test_render, broken
+  test_render:
+  guard wire < 0x8000000000000000 else retained
+  drop(wire)
+  invoke copy_props(h, wire) -> test_props, broken
+  test_props:
+  guard wire < 0x8000000000000000 else retained
+  return 0
+  retained:
+  pack(out, h)
+  rc = wire
+  fail
+  broken:
+  pack(out, h)
+  rc = 0x8000000000000000
+  fail
 
-proc annexb_filter in job:word status?:word ok = status err =
-surface frame {
-  let input:AnnexInput, out:AnnexOutput, h:word, size:word, parsed:word, rc:word;
-  invoke receive(job, rc) ?;
-  guard rc < 0x8000000000000000 -> acquired, error;
-acquired:
-  h = job;
-  pack(input, h);
-  drop(rc);
-  invoke prepare(job, parsed, rc) -> prepared, broken;
-prepared:
-  guard rc < 0x8000000000000000 -> dispatch, discard;
-dispatch:
-  if parsed == 0 {
-    invoke move_input(input) ?;
-    status = 0;
-    return ok;
-  }
-  drop(rc);
-  invoke measure(job, size, rc) -> planned, broken;
-planned:
-  guard rc < 0x8000000000000000 -> reserve, discard;
-reserve:
-  drop(rc);
-  invoke allocate(job, size, rc) -> allocated, broken;
-allocated:
-  guard rc < 0x8000000000000000 -> own_output, discard;
-own_output:
-  h = job;
-  pack(out, h);
-  drop(rc);
-  invoke finish_output(out, rc) -> publish, release;
-publish:
-  invoke release_input(input) ?;
-  status = 0;
-  return ok;
-release:
-  invoke release_output(out) -> discard, discard;
-discard:
-  invoke release_input(input) -> error, error;
-broken:
-  invoke release_input(input) -> refused, refused;
-refused:
-  return err;
-error:
-  status = rc;
-  return ok;
-}
-end
+fn annexb_filter(job:word) -> status:word
+  let input:AnnexInput, out:AnnexOutput, size parsed rc:word
+  invoke receive(job, rc) ?
+  guard rc < 0x8000000000000000 else error
+  h = job
+  pack(input, h)
+  drop(rc)
+  invoke prepare(job, parsed, rc) -> prepared, broken
+  prepared:
+  guard rc < 0x8000000000000000 else discard
+  if parsed == 0
+    invoke move_input(input) ?
+    return 0
+  drop(rc)
+  invoke measure(job, size, rc) -> planned, broken
+  planned:
+  guard rc < 0x8000000000000000 else discard
+  drop(rc)
+  invoke allocate(job, size, rc) -> allocated, broken
+  allocated:
+  guard rc < 0x8000000000000000 else discard
+  h = job
+  pack(out, h)
+  drop(rc)
+  invoke finish_output(out, rc) -> publish, release
+  publish:
+  invoke release_input(input) ?
+  return 0
+  release:
+  invoke release_output(out) -> discard, discard
+  discard:
+  invoke release_input(input) -> error, error
+  broken:
+  invoke release_input(input) either
+  fail
+  error:
+  status = rc
 
 # The two cached groups are independently owned, including partially initialized
 # filter contexts. Flush only resets the IDR flags and retains both buffers.
 resource AnnexCache owner:word part:word
 private foreign trusted nounwind proc release_set c ff_vive_annexb_release_set in job:word part:word ok = err =
 
-private proc release_cache in entry:AnnexCache ok - err -
-surface frame {
-  let h:word, part:word;
-  unpack(entry, h, part);
-  invoke release_set(h, part) ?;
-  return ok;
-}
-end
+private fn release_cache(take entry:AnnexCache)
+  let h part:word
+  unpack(entry, h, part)
+  invoke release_set(h, part) ?
 
-proc annexb_close in job:word done?:word ok = done err =
-surface frame {
-  let h:word, part:word, sps:AnnexCache, pps:AnnexCache;
-  h = job;
-  part = 0;
-  pack(sps, h, part);
-  h = job;
-  part = 1;
-  pack(pps, h, part);
-  invoke release_cache(sps) -> release, release;
-release:
-  invoke release_cache(pps) ?;
-  done = 1;
-  return ok;
-}
-end
+fn annexb_close(job:word) -> done:word
+  let sps pps:AnnexCache
+  h = job
+  part = 0
+  pack(sps, h, part)
+  h = job
+  part = 1
+  pack(pps, h, part)
+  invoke release_cache(sps) either
+  invoke release_cache(pps) ?
+  done = 1
 
-proc annexb_reset in parsed:word state?:word ok = state err =
-surface {
-  if parsed == 0 { return 0; }
-  return 1;
-}
-end
+fn annexb_reset(parsed:word) -> state:word
+  if parsed == 0 return 0
+  return 1

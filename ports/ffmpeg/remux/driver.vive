@@ -1,177 +1,144 @@
 import mux.vive
 
 # Audio mode: 0 omit, 1 optional, 2 required. Keep the first input index of each type.
-private proc select_streams in input:RemuxInput mode:word video?:word audio?:word ok = video audio err =
-surface frame {
-  let count:word, position:word, kind:word, v:word, a:word;
-  guard mode <= 2;
-  invoke remux_count(input, count) ?;
-  position = 0;
-  v = 0xffffffffffffffff;
-  a = 0xffffffffffffffff;
-  while position < count {
-    invoke remux_kind(input, position, kind) ?;
-    if kind == 1 {
-      guard v == 0xffffffffffffffff -> keep_video, advance;
-    keep_video:
-      v = position;
-      goto advance;
-    }
-    guard kind == 2 -> is_audio, advance;
-  is_audio:
-    guard mode == 0 -> advance, first_audio;
-  first_audio:
-    guard a == 0xffffffffffffffff -> keep_audio, advance;
-  keep_audio:
-    a = position;
-  advance:
-    drop(kind);
-    position = position +% 1;
-  }
-  guard v < count;
-  if mode == 2 {
-    guard a < count;
-  }
-  video = v;
-  audio = a;
-  return ok;
-}
-end
+private fn select_streams(edit input:RemuxInput, mode:word) -> video audio:word
+  let count kind:word
+  guard mode <= 2
+  count = remux_count(edit input)?
+  position = 0
+  v = 0xffffffffffffffff
+  a = 0xffffffffffffffff
+  while position < count
+    kind = remux_kind(edit input, position)?
+    if kind == 1
+      guard v == 0xffffffffffffffff else advance
+      v = position
+      goto advance
+    guard kind == 2 else advance
+    guard mode != 0 else advance
+    guard a == 0xffffffffffffffff else advance
+    a = position
+    advance:
+    drop(kind)
+    position +%= 1
+  guard v < count
+  if mode == 2
+    guard a < count
+  video = v
+  audio = a
 
 # Output stream order follows the mapping request, even if audio appears first in the input.
-private proc configure in input:RemuxInput video:word audio:word config?:RemuxConfig video_out?:word audio_out?:word ok = config video_out audio_out err =
-surface frame {
-  let setup:RemuxConfig, v:word, a:word;
-  invoke remux_new(setup) ?;
-  invoke remux_add(input, setup, video, v) else cleanup;
-  if audio == 0xffffffffffffffff {
-    a = 0xffffffffffffffff;
-    goto done;
-  }
-  invoke remux_add(input, setup, audio, a) else cleanup;
-done:
-  move(setup, config);
-  video_out = v;
-  audio_out = a;
-  return ok;
-cleanup:
-  invoke remux_abort_setup(setup) -> failed, failed;
-failed:
-  return err;
-}
-end
+private fn configure(edit input:RemuxInput, video audio:word) -> config:RemuxConfig, video_out audio_out:word
+  let setup:RemuxConfig, v:word
+  invoke remux_new(setup) ?
+  invoke remux_add(input, setup, video, v) else cleanup
+  if audio == 0xffffffffffffffff
+    a = 0xffffffffffffffff
+    goto done
+  invoke remux_add(input, setup, audio, a) else cleanup
+  done:
+  move(setup, config)
+  video_out = v
+  audio_out = a
+  return
+  cleanup:
+  invoke remux_abort_setup(setup) either
+  fail
 
-private proc copy_packets in input:RemuxInput writer:RemuxWriter video:word audio:word video_out:word audio_out:word copyinkf:word count?:word ok = count err =
-surface frame {
-  let shell:RemuxShell, pending:RemuxPending, mapped:RemuxMapped, index:word, key:word, why:word, dest:word, n:word, video_started:word, audio_started:word, video_next:word, audio_next:word, video_last:word, audio_last:word;
-  invoke remux_packet(shell) ?;
-  n = 0;
+private fn copy_packets(edit input:RemuxInput, edit writer:RemuxWriter, video audio video_out audio_out copyinkf:word) -> count:word
+  let shell:RemuxShell, pending:RemuxPending, mapped:RemuxMapped, index key why:word
+  invoke remux_packet(shell) ?
+  n = 0
   # Each output stream independently waits for a key packet unless -copyinkf allows startup.
-  video_started = copyinkf;
-  audio_started = copyinkf;
-  video_next = 0x8000000000000000;
-  audio_next = 0x8000000000000000;
-  video_last = 0x8000000000000000;
-  audio_last = 0x8000000000000000;
-read:
-  invoke remux_read(input, shell, pending, index, key, why) -> packet, stopped;
-packet:
-  if index != video {
-    guard audio == 0xffffffffffffffff -> skip, choose_audio;
-  choose_audio:
-    guard index == audio -> audio_packet, skip;
-  }
+  video_started = copyinkf
+  audio_started = copyinkf
+  video_next = 0x8000000000000000
+  audio_next = 0x8000000000000000
+  video_last = 0x8000000000000000
+  audio_last = 0x8000000000000000
+  read:
+  invoke remux_read(input, shell, pending, index, key, why) -> packet, stopped
+  packet:
+  if index != video
+    guard audio != 0xffffffffffffffff else skip
+    guard index == audio -> audio_packet, skip
   # Demux clocks advance even for leading packets that stream-copy discards.
-  invoke remux_clock_packet(pending, video_next) else timing_failed;
-  guard video_started == 1 -> map_video, first_video;
-first_video:
-  video_started = key;
-  guard key == 0 -> skip, map_video;
-map_video:
-  dest = video_out;
-  goto map;
-audio_packet:
-  invoke remux_clock_packet(pending, audio_next) else timing_failed;
-  guard audio_started == 1 -> map_audio, first_audio;
-first_audio:
-  audio_started = key;
-  guard key == 0 -> skip, map_audio;
-map_audio:
-  dest = audio_out;
-map:
-  drop(key);
-  invoke remux_map(pending, writer, dest, mapped) else abandon;
-  if index == video {
-    invoke remux_write(mapped, input, writer, shell, video_last) else failed;
-    goto written;
-  }
-  invoke remux_write(mapped, input, writer, shell, audio_last) else failed;
-written:
-  drop(index);
-  n = n +% 1;
-  goto read;
-skip:
-  drop(index);
-  drop(key);
-  invoke remux_discard(pending, input, shell) -> read, failed;
-timing_failed:
-  drop(key);
-abandon:
-  drop(index);
-  invoke remux_discard(pending, input, shell) -> failed, failed;
-stopped:
-  if why == 1 {
-    drop(why);
-    goto read;
-  }
-  guard why == 0 -> eof, failed;
-eof:
-  invoke remux_free(shell) ?;
-  count = n;
-  return ok;
-failed:
-  invoke remux_free(shell) -> refused, refused;
-refused:
-  return err;
-}
-end
+  invoke remux_clock_packet(pending, video_next) else timing_failed
+  guard video_started != 1 else map_video
+  video_started = key
+  guard key != 0 else skip
+  map_video:
+  dest = video_out
+  goto map
+  audio_packet:
+  invoke remux_clock_packet(pending, audio_next) else timing_failed
+  guard audio_started != 1 else map_audio
+  audio_started = key
+  guard key != 0 else skip
+  map_audio:
+  dest = audio_out
+  map:
+  drop(key)
+  invoke remux_map(pending, writer, dest, mapped) else abandon
+  if index == video
+    invoke remux_write(mapped, input, writer, shell, video_last) else failed
+    goto written
+  invoke remux_write(mapped, input, writer, shell, audio_last) else failed
+  written:
+  drop(index)
+  n +%= 1
+  goto read
+  skip:
+  drop(index)
+  drop(key)
+  invoke remux_discard(pending, input, shell) -> read, failed
+  timing_failed:
+  drop(key)
+  abandon:
+  drop(index)
+  invoke remux_discard(pending, input, shell) -> failed, failed
+  stopped:
+  if why == 1
+    drop(why)
+    goto read
+  guard why == 0 else failed
+  invoke remux_free(shell) ?
+  return n
+  failed:
+  invoke remux_free(shell) either
+  fail
 
 # Try the trailer once after a successful header, including read/write errors,
 # then close both owners. Publish the count only if all stages succeeded.
-proc remux in audio_mode:word copyinkf:word packets?:word ok = packets err =
-surface frame {
-  let input:RemuxInput, config:RemuxConfig, writer:RemuxWriter, ended:RemuxEnded, video:word, audio:word, video_out:word, audio_out:word, n:word, success:word;
-  guard audio_mode <= 2;
-  guard copyinkf <= 1;
-  invoke remux_open(input) ?;
-  invoke select_streams(input, audio_mode, video, audio) else close_input;
-  invoke configure(input, video, audio, config, video_out, audio_out) else close_input;
-  invoke remux_header(config, writer) else close_config;
-  invoke copy_packets(input, writer, video, audio, video_out, audio_out, copyinkf, n) -> copied, interrupted;
-copied:
-  success = 1;
-  goto trailer;
-interrupted:
-  n = 0;
-  success = 0;
-trailer:
-  invoke remux_trailer(writer, ended) -> close_ended, trailer_failed;
-trailer_failed:
-  success = 0;
-close_ended:
-  invoke remux_close_output(ended) -> finish, output_failed;
-output_failed:
-  success = 0;
-finish:
-  invoke remux_close_input(input) ?;
-  guard success == 1;
-  packets = n;
-  return ok;
-close_config:
-  invoke remux_abort_setup(config) -> close_input, close_input;
-close_input:
-  invoke remux_close_input(input) -> refused, refused;
-refused:
-  return err;
-}
-end
+fn remux(audio_mode copyinkf:word) -> packets:word
+  let input:RemuxInput, config:RemuxConfig, writer:RemuxWriter, ended:RemuxEnded, video audio video_out audio_out:word
+  guard audio_mode <= 2
+  guard copyinkf <= 1
+  invoke remux_open(input) ?
+  invoke select_streams(input, audio_mode, video, audio) else close_input
+  invoke configure(input, video, audio, config, video_out, audio_out) else close_input
+  invoke remux_header(config, writer) else close_config
+  invoke copy_packets(input, writer, video, audio, video_out, audio_out, copyinkf, n) -> copied, interrupted
+  copied:
+  success = 1
+  goto trailer
+  interrupted:
+  n = 0
+  success = 0
+  trailer:
+  invoke remux_trailer(writer, ended) -> close_ended, trailer_failed
+  trailer_failed:
+  success = 0
+  close_ended:
+  invoke remux_close_output(ended) -> finish, output_failed
+  output_failed:
+  success = 0
+  finish:
+  invoke remux_close_input(input) ?
+  guard success == 1
+  return n
+  close_config:
+  invoke remux_abort_setup(config) -> close_input, close_input
+  close_input:
+  invoke remux_close_input(input) either
+  fail

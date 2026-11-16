@@ -3,169 +3,119 @@ import ../opus/packet.vive
 
 # The registered reader accepts all 0.x headers with at least 19 bytes.
 # The Opus decoder interprets any multichannel mapping in the extradata.
-proc ogg_opus_ident in packet:bytes channels?:word pre?:word ok = channels pre err =
-surface frame {
-  let size:word, version:word, ch:word, skip:word;
-  size = packet.len;
-  guard 19 <= size;
-  version = packet[8];
-  guard version < 16;
-  ch = packet[9];
-  skip = packet.u16le[10];
-  channels = ch;
-  pre = skip;
-  return ok;
-}
-end
+fn ogg_opus_ident(packet:bytes) -> channels pre:word
+  size = packet.len
+  guard 19 <= size
+  version = packet[8]
+  guard version < 16
+  ch = packet[9]
+  skip = packet.u16le[10]
+  channels = ch
+  pre = skip
 
 # BOS carries the identification header. Exactly one comment header follows
 # it, including an eight-byte empty OpusTags marker accepted by libavformat.
-proc ogg_opus_header in packet:bytes bos:word pending:word kind?:word ok = kind err =
-surface frame {
-  let magic:word;
-  if bos == 0 {
-    guard pending == 0 -> audio, tag;
-  tag:
-    magic = packet.u64be[0];
-    guard magic == 0x4f70757354616773;
-    kind = 2;
-    return ok;
-  }
-  kind = 1;
-  return ok;
-audio:
-  kind = 0;
-  return ok;
-}
-end
+fn ogg_opus_header(packet:bytes, bos pending:word) -> kind:word
+  if bos == 0
+    guard pending != 0 else audio
+    magic = packet.u64be[0]
+    guard magic == 0x4f70757354616773
+    return 2
+  return 1
+  audio:
+  kind = 0
 
 # 0 audio, 1 new identification, 2 new comments, 3 empty, 4 bad granule.
-proc ogg_opus_kind in packet:bytes granule:word kind?:word ok = kind err =
-surface frame {
-  let size:word, magic:word;
-  size = packet.len;
-  if size != 0 {
-    guard granule <= 0x4000000000000000 -> inspect, huge;
-  inspect:
-    guard 8 < size -> tag, audio;
-  tag:
-    magic = packet.u64be[0];
-    if magic != 0x4f70757348656164 {
-      guard magic == 0x4f70757354616773 -> comments, audio;
-    audio:
-      kind = 0;
-      return ok;
-    }
-    kind = 1;
-    return ok;
-  comments:
-    kind = 2;
-    return ok;
-  }
-  kind = 3;
-  return ok;
-huge:
-  kind = 4;
-  return ok;
-}
-end
+fn ogg_opus_kind(packet:bytes, granule:word) -> kind:word
+  size = packet.len
+  if size != 0
+    guard granule <= 0x4000000000000000 else huge
+    guard 8 < size else audio
+    magic = packet.u64be[0]
+    if magic != 0x4f70757348656164
+      guard magic != 0x4f70757354616773 else comments
+      audio:
+      return 0
+    return 1
+    comments:
+    return 2
+  return 3
+  huge:
+  kind = 4
 
 # FFmpeg reads ahead over complete laced packets to recover the first PTS.
 # A bad current TOC marks the packet corrupt on that path. Bad later TOCs
 # make no contribution to the page duration. A partial packet belongs to
 # the page on which it finishes.
-proc ogg_opus_anchor in data:bytes size:word laces:bytes granule:word last:word eos:word coded?:word anchor?:word corrupt?:word ok = coded anchor corrupt err =
-surface frame {
-  let scan:word, samples:word, extra:word, lace:word, i:word, n:word, start:word, pos:word, len:word, total:word;
-  start = 0;
-  scan = 0;
-  guard eos == 0 -> unstamped, duration;
-unstamped:
-  guard last == 0 -> initial, unknown;
-unknown:
-  guard last == 0x8000000000000000 -> initial, duration;
-initial:
-  scan = 1;
-duration:
-  invoke opus_toc(data, start, size, samples) else invalid;
-  if scan == 0 {
-    anchor = last;
-  publish:
-    coded = samples;
-    corrupt = 0;
-    return ok;
-  }
-  total = samples;
-  pos = size;
-  start = size;
-  i = 0;
-  n = laces.len;
-next:
-  if i != n {
-    lace = laces[i];
-    i = i +% 1;
-    pos = pos +% lace;
-    guard lace == 255 -> next, packet;
-  packet:
-    guard start == pos -> next, toc;
-  toc:
-    len = pos -% start;
-    invoke opus_toc(data, start, len, extra) else advance;
-    total = total +% extra;
-    drop(extra);
-  advance:
-    start = pos;
-    goto next;
-  }
-  anchor = granule -% total;
-  goto publish;
-invalid:
-  guard scan == 1;
-  coded = 0;
-  anchor = last;
-  corrupt = 1;
-  return ok;
-}
-end
+fn ogg_opus_anchor(data:bytes, size:word, laces:bytes, granule last eos:word) -> coded anchor corrupt:word
+  let samples extra:word
+  start = 0
+  scan = 0
+  guard eos == 0 else duration
+  guard last != 0 else initial
+  guard last == 0x8000000000000000 else duration
+  initial:
+  scan = 1
+  duration:
+  invoke opus_toc(data, start, size, samples) else invalid
+  if scan == 0
+    anchor = last
+    publish:
+    coded = samples
+    corrupt = 0
+    return
+  total = samples
+  pos = size
+  start = size
+  i = 0
+  n = laces.len
+  next:
+  if i != n
+    lace = laces[i]
+    i +%= 1
+    pos +%= lace
+    guard lace != 255 else next
+    guard start != pos else next
+    len = pos -% start
+    invoke opus_toc(data, start, len, extra) else advance
+    total +%= extra
+    drop(extra)
+    advance:
+    start = pos
+    goto next
+  anchor = granule -% total
+  goto publish
+  invalid:
+  guard scan == 1
+  coded = 0
+  anchor = last
+  corrupt = 1
 
 # All clocks are signed 64-bit sample counts carried in words. START and
 # LAST can each be AV_NOPTS_VALUE. The demuxer keeps the coded cursor even
 # when the last published packet is shortened.
-proc ogg_opus_clock in anchor:word current:word coded:word granule:word eos:word pre:word start:word pts?:word next?:word visible?:word trim?:word origin?:word ok = pts next visible trim origin err =
-surface frame {
-  let skip:word, cursor:word;
-  origin = start;
-  pts = anchor;
-  cursor = current;
-  if anchor != 0x8000000000000000 {
-    if start == 0x8000000000000000 {
-      origin = anchor;
-    }
-    cursor = anchor -% pre;
-    pts = cursor;
-  }
-  cursor = cursor +% coded;
-  next = cursor;
-  visible = coded;
-  trim = 0;
-  guard eos == 0 -> done, ending;
-ending:
-  skip = cursor -% granule;
-  skip = skip +% pre;
-  guard skip == 0 -> done, positive;
-positive:
-  guard skip < 0x8000000000000000 -> clamp, done;
-clamp:
-  if skip < coded {
-    trim = skip;
-    visible = coded -% skip;
-    return ok;
-  }
-  guard coded == 0 -> done, discarded;
-discarded:
-  trim = coded;
-  visible = 1;
-done:
-  return ok;
-}
-end
+fn ogg_opus_clock(anchor current coded granule eos pre start:word) -> pts next visible trim origin:word
+  origin = start
+  pts = anchor
+  cursor = current
+  if anchor != 0x8000000000000000
+    if start == 0x8000000000000000
+      origin = anchor
+    cursor = anchor -% pre
+    pts = cursor
+  cursor +%= coded
+  next = cursor
+  visible = coded
+  trim = 0
+  guard eos != 0 else done
+  skip = cursor -% granule +% pre
+  guard skip != 0 else done
+  guard skip < 0x8000000000000000 else done
+  if skip < coded
+    trim = skip
+    visible = coded -% skip
+    return
+  guard coded != 0 else done
+  trim = coded
+  visible = 1
+  done:

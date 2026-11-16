@@ -5,36 +5,29 @@ import ../../../core/std/strided_range.vive
 # Referenced input must fit its AVBufferRef. A bare AVFrame supplies its
 # own readable rows. Either form can repeat or overlap input rows, but the
 # packet and its required padding may not occupy any of those bytes.
-proc encoder_readable_plane in address:word base:word capacity:word borrowed:word pitch:word width:word rows:word packet:word length:word ok = err =
-surface frame {
-  let address_ok:word, owner_ok:word, relation:word, offset:word, stride:word, low:word, steps:word, travel:word;
-  guard 0 < address;
-  guard 0 < width;
-  guard 0 < rows;
-  invoke byte_rows_within(address, 0xffffffffffffffff, width, rows, pitch, address_ok) ?;
-  guard address_ok == 1;
-  if borrowed == 0 {
-    guard base <= address;
-    offset = address -% base;
-    invoke byte_rows_within(offset, capacity, width, rows, pitch, owner_ok) ?;
-    guard owner_ok == 1;
-  }
-  low = address;
-  stride = pitch;
-  steps = rows -% 1;
-  if !(pitch < 0x8000000000000000) {
-    stride = 0 -% pitch;
-    travel = steps *% stride;
-    low = address -% travel;
-  }
-  if !(width <= stride) {
-    travel = steps *% stride;
-    width = width +% travel;
-    rows = 1;
-    stride = 0;
-  }
-  invoke byte_rows_relation(low, width, rows, stride, packet, length, 1, 0, relation) ?;
-  guard relation < 2;
-  return ok;
-}
-end
+fn encoder_readable_plane(address base capacity borrowed pitch:word, edit width rows:word, packet length:word)
+  let address_ok owner_ok relation:word
+  guard 0 < address
+  guard 0 < width
+  guard 0 < rows
+  address_ok = byte_rows_within(address, 0xffffffffffffffff, width, rows, pitch)?
+  guard address_ok == 1
+  if borrowed == 0
+    guard base <= address
+    offset = address -% base
+    owner_ok = byte_rows_within(offset, capacity, width, rows, pitch)?
+    guard owner_ok == 1
+  low = address
+  stride = pitch
+  steps = rows -% 1
+  if pitch >= 0x8000000000000000
+    stride = 0 -% pitch
+    travel = steps *% stride
+    low = address -% travel
+  if width > stride
+    travel = steps *% stride
+    width +%= travel
+    rows = 1
+    stride = 0
+  invoke byte_rows_relation(low, width, rows, stride, packet, length, 1, 0, relation) ?
+  guard relation < 2

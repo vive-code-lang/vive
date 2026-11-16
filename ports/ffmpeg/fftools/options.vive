@@ -2,33 +2,24 @@
 
 # OptionDef names match whole keys or the part preceding the first stream
 # specifier. A leading slash reads the value from a file when options are applied.
-proc ff_cli_key in key:bytes start?:word length?:word ok = start length err =
-surface frame {
-  let size:word, pos:word, byte:word, from:word;
-  size = key.len;
-  from = 0;
-  guard size == 0 -> scan, first;
-first:
-  byte = key[0];
-  guard byte == 47 -> slash, scan;
-slash:
-  from = 1;
-scan:
-  pos = from;
-next:
-  guard pos == size -> done, read;
-read:
-  byte = key[pos];
-  guard byte == 58 -> done, advance;
-advance:
-  pos = pos +% 1;
-  goto next;
-done:
-  start = from;
-  length = pos -% from;
-  return ok;
-}
-end
+fn ff_cli_key(key:bytes) -> start length:word
+  size = key.len
+  from = 0
+  guard size != 0 else scan
+  byte = key[0]
+  guard byte == 47 else scan
+  from = 1
+  scan:
+  pos = from
+  next:
+  guard pos != size else done
+  byte = key[pos]
+  guard byte != 58 else done
+  pos +%= 1
+  goto next
+  done:
+  start = from
+  length = pos -% from
 
 # The caller owns argv and its option registry. A lookup caches one OptionDef
 # or group index until the next token. Native leaves also retain libav's errors.
@@ -42,108 +33,95 @@ private foreign trusted nounwind proc diagnostic c ffcli_error in host:word i:wo
 
 # Roles: unknown, named group, flag, required argument, optional exit argument.
 # add_option's value selects the next argv entry (2), true (1) or false (0).
-private proc split_token in host:word argc:word i:word escaped:word out?:word literal?:word status?:word ok = out literal err = status
-surface frame {
-  let next:word, a:word, b:word, c:word, role:word, flag:word, matched:word, neg:word;
-  invoke read_token(host, i, a, b, c) else invalid;
-  next = i +% 1;
-  guard a == 45 -> dash, output;
-dash:
-  guard b == 45 -> double, ordinary;
-double:
-  guard c == 0 -> marker, ordinary;
-marker:
-  literal = 1;
-  out = next;
-  return ok;
-ordinary:
-  guard escaped == 1 -> output, single;
-single:
-  guard b == 0 -> output, option;
-output:
-  flag = 0;
-  invoke close_group(host, i, flag, status) else failed;
-  goto one;
-option:
-  invoke lookup(host, i, role) else invalid;
-  if role != 0 {
-    if role == 1 {
-      guard next < argc -> group, missing;
-    group:
-      flag = 1;
-      invoke close_group(host, next, flag, status) else failed;
-      goto two;
-    }
-    if role == 2 {
-      flag = 1;
-      invoke add_option(host, i, flag, status) else failed;
-      goto one;
-    }
-    guard role == 3 -> need_arg, arg;
-  need_arg:
-    guard next < argc -> arg, missing;
-  arg:
-    flag = 2;
-    invoke add_option(host, i, flag, status) else failed;
-    goto two;
-  }
-  guard next < argc -> av, negative;
-av:
-  invoke av_option(host, i, matched, status) else failed;
-  guard matched == 1 -> two, negative;
-negative:
-  guard b == 110 -> maybe_no, unknown;
-maybe_no:
-  guard c == 111 -> negated, unknown;
-negated:
-  invoke lookup_negative(host, i, neg) else invalid;
-  guard neg == 0 -> unknown, disable;
-disable:
-  flag = 0;
-  invoke add_option(host, i, flag, status) else failed;
-  goto one;
-missing:
-  flag = 1;
-  goto report;
-unknown:
-  flag = 0;
-report:
-  invoke diagnostic(host, i, flag, status) else invalid;
-failed:
-  return err;
-invalid:
-  status = 22;
-  return err;
-two:
-  next = next +% 1;
-one:
-  out = next;
-  literal = 0;
-  return ok;
-}
-end
-
-proc ff_cli_split in host:word argc:word status?:word ok = status err =
-surface frame {
-  let i:word, escaped:word, out:word, literal:word, why:word;
-  i = 1;
-  escaped = 0;
-token:
-  if i < argc {
-    invoke split_token(host, argc, i, escaped, out, literal, why) else failed;
-    i = out;
-    escaped = literal;
-    drop(out);
-    drop(literal);
-    goto token;
+private fn split_token(edit host:word, argc:word, edit i:word, escaped:word) -> out literal:word ! status:word
+  let next:word, a:word, b:word, c:word, role:word, flag:word, matched:word, neg:word
+  invoke read_token(host, i, a, b, c) else invalid
+  next = i +% 1
+  guard a == 45 -> dash, output
+  dash:
+  guard b == 45 -> double, ordinary
+  double:
+  guard c == 0 -> marker, ordinary
+  marker:
+  literal = 1
+  out = next
+  return
+  ordinary:
+  guard escaped == 1 -> output, single
+  single:
+  guard b == 0 -> output, option
+  output:
+  flag = 0
+  invoke close_group(host, i, flag, status) else failed
+  goto one
+  option:
+  invoke lookup(host, i, role) else invalid
+  if role != 0
+    if role == 1
+      guard next < argc -> group, missing
+      group:
+      flag = 1
+      invoke close_group(host, next, flag, status) else failed
+      goto two
+    if role == 2
+      flag = 1
+      invoke add_option(host, i, flag, status) else failed
+      goto one
+    guard role == 3 -> need_arg, arg
+    need_arg:
+    guard next < argc -> arg, missing
+    arg:
+    flag = 2
+    invoke add_option(host, i, flag, status) else failed
+    goto two
+  guard next < argc -> av, negative
+  av:
+  invoke av_option(host, i, matched, status) else failed
+  guard matched == 1 -> two, negative
+  negative:
+  guard b == 110 -> maybe_no, unknown
+  maybe_no:
+  guard c == 111 -> negated, unknown
+  negated:
+  invoke lookup_negative(host, i, neg) else invalid
+  guard neg == 0 -> unknown, disable
+  disable:
+  flag = 0
+  invoke add_option(host, i, flag, status) else failed
+  goto one
+  missing:
+  flag = 1
+  goto report
+  unknown:
+  flag = 0
+  report:
+  invoke diagnostic(host, i, flag, status) else invalid
   failed:
-    status = why;
-    return ok;
-  }
-  status = 0;
-  return ok;
-}
-end
+  fail
+  invalid:
+  status = 22
+  fail
+  two:
+  next = next +% 1
+  one:
+  out = next
+  literal = 0
+
+fn ff_cli_split(host argc:word) -> status:word
+  let out literal why:word
+  i = 1
+  escaped = 0
+  token:
+  if i < argc
+    invoke split_token(host, argc, i, escaped, out, literal, why) else failed
+    i = out
+    escaped = literal
+    drop(out)
+    drop(literal)
+    goto token
+    failed:
+    return why
+  status = 0
 
 # Apply each group in argument order. The option registry provides its flags
 # and primitive setter. A failed setter ends the group before the next write.
@@ -151,77 +129,57 @@ private foreign trusted nounwind proc option_flags c ffcli_flags in host:word i:
 private foreign trusted nounwind proc write_option c ffcli_write in host:word i:word why?:word ok = err = why
 private foreign trusted nounwind proc wrong_group c ffcli_wrong_group in host:word i:word why?:word ok = why err =
 
-proc ff_cli_apply in host:word count:word group:word status?:word ok = status err =
-surface frame {
-  let i:word, flags:word, shared:word, why:word;
-  i = 0;
-next:
-  if i != count {
-    guard group == 0 -> write, scope;
-  scope:
-    invoke option_flags(host, i, flags) ?;
-    shared = group & flags;
-    drop(flags);
-    guard shared == 0 -> refuse, write;
-  write:
-    invoke write_option(host, i, why) else failed;
-    i = i +% 1;
-    goto next;
-  refuse:
-    invoke wrong_group(host, i, status) ?;
-    return ok;
-  failed:
-    status = why;
-    return ok;
-  }
-  status = 0;
-  return ok;
-}
-end
+fn ff_cli_apply(host count group:word) -> status:word
+  let flags why:word
+  i = 0
+  next:
+  if i != count
+    guard group != 0 else write
+    invoke option_flags(host, i, flags) ?
+    shared = group & flags
+    drop(flags)
+    guard shared != 0 else refuse
+    write:
+    invoke write_option(host, i, why) else failed
+    i +%= 1
+    goto next
+    refuse:
+    invoke wrong_group(host, i, status) ?
+    return
+    failed:
+    return why
+  status = 0
 
 # ffprobe and ffplay share a flat argv list. Their -- is permanent.
 private foreign trusted nounwind proc flat_head c ffcli_flat_head in host:word i:word a?:word b?:word c?:word ok = a b c err =
 private foreign trusted nounwind proc flat_option c ffcli_flat_option in host:word i:word used?:word why?:word ok = used err = why
 private foreign trusted nounwind proc flat_operand c ffcli_flat_operand in host:word i:word why?:word ok = err = why
 
-proc ff_cli_flat in host:word argc:word status?:word ok = status err =
-surface frame {
-  let i:word, literal:word, a:word, b:word, c:word, used:word, why:word;
-  i = 1;
-  literal = 0;
-next:
-  if i < argc {
-    invoke flat_head(host, i, a, b, c) ?;
-    guard literal == 1 -> operand, classify;
-  classify:
-    guard a == 45 -> dash, operand;
-  dash:
-    guard b == 0 -> operand, double;
-  double:
-    guard b == 45 -> marker, option;
-  marker:
-    guard c == 0 -> end_options, option;
-  end_options:
-    literal = 1;
-    goto advance;
-  option:
-    invoke flat_option(host, i, used, why) else failed;
-    i = i +% used;
-    drop(used);
-    goto advance;
-  operand:
-    invoke flat_operand(host, i, why) else failed;
-  advance:
-    drop(a);
-    drop(b);
-    drop(c);
-    i = i +% 1;
-    goto next;
-  failed:
-    status = why;
-    return ok;
-  }
-  status = 0;
-  return ok;
-}
-end
+fn ff_cli_flat(host argc:word) -> status:word
+  let a b c used why:word
+  i = 1
+  literal = 0
+  next:
+  if i < argc
+    invoke flat_head(host, i, a, b, c) ?
+    guard literal != 1 else operand
+    guard a == 45 else operand
+    guard b != 0 else operand
+    guard b == 45 else option
+    guard c == 0 else option
+    literal = 1
+    goto advance
+    option:
+    invoke flat_option(host, i, used, why) else failed
+    i +%= used
+    drop(used)
+    goto advance
+    operand:
+    invoke flat_operand(host, i, why) else failed
+    advance:
+    drop a, b, c
+    i +%= 1
+    goto next
+    failed:
+    return why
+  status = 0

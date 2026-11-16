@@ -1,26 +1,19 @@
 # Distances from the Paeth target to left, up and corner, in tie order.
-proc paeth in a:word b:word c:word prediction?:word ok = prediction err =
-surface frame {
-  let pa:word, pb:word, pc:word, ab:word, cc:word, positive:word, negative:word, nearest:word;
-  guard a <= 255 else invalid;
-  guard b <= 255 else invalid;
-  guard c <= 255 else invalid;
-  positive = b -% c;
-  negative = c -% b;
-  select.le(pa, c, b, positive, negative);
-  positive = a -% c;
-  negative = c -% a;
-  select.le(pb, c, a, positive, negative);
-  ab = a +% b;
-  cc = c +% c;
-  positive = ab -% cc;
-  negative = cc -% ab;
-  select.le(pc, cc, ab, positive, negative);
-  select.le(nearest, pb, pc, pb, pc);
-  select.le(prediction, pb, pc, b, c);
-  select.le(prediction, pa, nearest, a, prediction);
-  return ok;
-invalid:
-  return err;
-}
-end
+fn paeth(a b c:word) -> prediction:word
+  guard a <= 255
+  guard b <= 255
+  guard c <= 255
+  positive = b -% c
+  negative = c -% b
+  select.le(pa, c, b, positive, negative)
+  positive = a -% c
+  negative = c -% a
+  select.le(pb, c, a, positive, negative)
+  ab = a +% b
+  cc = c +% c
+  positive = ab -% cc
+  negative = cc -% ab
+  select.le(pc, cc, ab, positive, negative)
+  select.le(nearest, pb, pc, pb, pc)
+  select.le(prediction, pb, pc, b, c)
+  select.le(prediction, pa, nearest, a, prediction)

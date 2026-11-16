@@ -2,21 +2,14 @@
 
 # ff_get_line consumes through CR, LF or NUL, and retains at most one final
 # line delimiter in its bounded destination. Keep all other whitespace.
-proc subtitle_line_length in text:bytes length:word ok = err =
-surface frame {
-  let n:word, c:word, last:word;
-  n = text.len;
-  length = n;
-  guard n == 0 -> done, tail;
-tail:
-  last = n -% 1;
-  c = text[last];
-  guard c == 13 -> trim, newline;
-newline:
-  guard c == 10 -> trim, done;
-trim:
-  length = last;
-done:
-  return ok;
-}
-end
+fn subtitle_line_length(text:bytes, edit length:word)
+  n = text.len
+  length = n
+  guard n != 0 else done
+  last = n -% 1
+  c = text[last]
+  guard c != 13 else trim
+  guard c == 10 else done
+  trim:
+  length = last
+  done:
