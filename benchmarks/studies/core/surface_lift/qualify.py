@@ -34,25 +34,55 @@ def candidates(base, paths):
     rows=[]
     for path in paths:
         text=(ROOT/path).read_text()
-        if 'surface {' not in text:
+        if '\nsurface ' not in text:
             continue
         old=git('show',f'{base}:{path}')
         originals={m[2]:m for m in PROC.finditer(old)}
         for m in PROC.finditer(text):
-            if not m[3].startswith('surface {\n'):
+            if not m[3].startswith('surface '):
                 continue
             name=m[2]
             original=originals[name]
             if original[1]!=m[1]:
                 raise ValueError(f'{path}: changed frame for {name}')
-            def public(fragment):
-                return fragment.removeprefix('private ')
             args=[x for x in m[1].split(' in ',1)[1].split(' ok ',1)[0].split() if x != 'val' and '?' not in x]
             borrowed=bool(args and args[0].endswith(':bytes'))
             arity=sum(x.endswith(':word') for x in args)
             if arity + borrowed != len(args):
                 raise ValueError(f'unhandled native signature: {m[1]}')
-            rows.append(dict(path=path,name=name,arity=arity,borrowed=borrowed,core=public(original[0]),surface=public(m[0]),
+            # A real Core caller observes retained argument writes on both exits.
+            # The external C scalar ABI alone only exposes fresh results.
+            marker = m[3].splitlines()[0].split()
+            destination = marker[2] if marker[1]=='->' else None
+            def observed(fragment):
+                tag = 'candidate_' + str(len(rows))
+                definition = re.sub(r'^(?:private )?proc \w+', 'private proc '+tag, fragment, count=1)
+                formals = [x.partition(':')[0] for x in args]
+                parameters = ' '.join('val '+x if x.endswith(':word') else x for x in args)
+                fresh = '' if destination else ' fresh:word'
+                initialize = '' if destination else '  set fresh 0\n  drop fresh\n'
+                result = destination or 'fresh'
+                actuals = ' '.join([*formals, *([] if destination else ['fresh'])])
+                def witness(edge):
+                    out = [f'{edge}: set observed {1 if edge=="ok" else 0}']
+                    received = [w.partition(':')[0] for w in args if w.endswith(':word')]
+                    if not destination and edge=='ok':
+                        received.append(result)
+                    for x in received:
+                        out.extend(['  mul observed observed 0x9e3779b185ebca87',f'  xor observed observed {x}'])
+                    out.append('  return ok')
+                    return '\n'.join(out)
+                def caller(label, edges):
+                    return (f'proc {label}_{len(rows)} in {parameters} observed?:word ok = observed err =\n'
+                            + (f'  locals{fresh}\n{initialize}' if fresh else '')
+                            + f'  call {tag} {actuals} -> ok err\n'+edges+'\nend')
+                traced = caller('observe',witness('ok')+'\n'+witness('err'))
+                if destination:
+                    direct = caller('direct',f'ok: set observed {result}\n  return ok\nerr: return err')
+                    return '\n'.join([definition,direct,traced])
+                return fragment.removeprefix('private ')+'\n'+traced.replace('call '+tag+' ', 'call '+name+' ')
+            rows.append(dict(path=path,name=name,arity=arity,borrowed=borrowed,destination=destination,
+                             core=observed(original[0]),surface=observed(m[0]),
                              frame=m[1],core_body=original[3],surface_body=m[3]))
     return rows
 
@@ -62,18 +92,22 @@ def build(rows, area, host, compiler):
         file=area/(arm+'.vive')
         file.write_text('\n'.join(r[arm] for r in rows)+'\n')
         out=area/arm
-        flags=[arg for i,r in enumerate(rows) for arg in (r['name'],f'vive_case_{i}')]
+        flags=[arg for i,r in enumerate(rows) for arg in
+               (f'direct_{i}' if r['destination'] else r['name'],f'vive_case_{i}',f'observe_{i}',f'vive_witness_{i}')]
         subprocess.run([compiler,'export-many',file,out,*flags],check=True,stdout=subprocess.DEVNULL)
     def compile_one(key):
         arm,i=key
         generated=area/arm/f'vive_case_{i}.c'
         obj=generated.with_suffix('.o')
         subprocess.run([host,'-std=c11','-O3','-fPIC','-I',ROOT/'core/runtime','-c',generated,'-o',obj],check=True)
+        witness=generated.with_name(f'vive_witness_{i}.c')
+        subprocess.run([host,'-std=c11','-O3','-fPIC','-I',ROOT/'core/runtime','-c',witness,'-o',witness.with_suffix('.o')],check=True)
         return key,instructions(obj,obj.with_suffix('.text'))
     with concurrent.futures.ThreadPoolExecutor() as pool:
         obj=dict(pool.map(compile_one,[(arm,i) for arm in ('core','surface') for i in range(len(rows))]))
     for arm in ('core','surface'):
         subprocess.run([host,'-shared',*(area/arm/f'vive_case_{i}.o' for i in range(len(rows))),
+                        *(area/arm/f'vive_witness_{i}.o' for i in range(len(rows))),
                         '-o',area/(arm+'.so')],check=True)
     return obj
 
@@ -128,11 +162,15 @@ def compare(rows, area, obj, rounds, calls):
             tape=[(buffers[i % len(buffers)],*words) for i,words in enumerate(tape)] + [
                 (buf,*([offset]*row['arity'])) for buf in buffers for offset in (0,1,2,3,4,7,len(buf),MAX)]
         fs=[]
+        witnesses=[]
         for arm in ('core','surface'):
             fn=getattr(libs[arm],f'vive_case_{i}')
             fn.argtypes=([ctypes.c_void_p,ctypes.c_size_t] if buffers else [])+[WORD]*row['arity']+[ctypes.POINTER(WORD)]
             fn.restype=ctypes.c_bool
             fs.append(fn)
+            witness=getattr(libs[arm],f'vive_witness_{i}')
+            witness.argtypes,witness.restype=fn.argtypes,fn.restype
+            witnesses.append(witness)
         hits=collections.Counter()
         mismatch=None
         for inputs in tape:
@@ -141,6 +179,9 @@ def compare(rows, area, obj, rounds, calls):
             result=[(f(*args,ctypes.byref(out)),out.value) for f,out in zip(fs,outs)]
             if result[0]!=result[1]:
                 mismatch=dict(inputs=[v.hex() if isinstance(v,bytes) else v for v in inputs],core=result[0],surface=result[1]);break
+            observed=[(f(*args,ctypes.byref(out)),out.value) for f,out in zip(witnesses,outs)]
+            if observed[0]!=observed[1]:
+                mismatch=dict(caller_words=[v.hex() if isinstance(v,bytes) else v for v in inputs],core=observed[0],surface=observed[1]);break
             hits[str(result[0][0])]+=1
         native={}
         for shape in (() if mismatch else ('small','boundary')):
