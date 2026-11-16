@@ -183,6 +183,14 @@ recorded revision and scope.
 Latest intake preserves Jeff's queried-plan module boundary: non-variant provider
 plans continue unchanged; only actual consumed variants reject in linked modules.
 The stronger canonical Bool check remains, with independent truth-table replay.
-Catalog257groups includes peer production-lift and our combined native/full
+Catalog258groups includes peer production-lift and our combined native/full
 receipts. No source/default/ABI, speed/size or whole-agent gain follows from an
 artifact-retention or integration update.
+
+
+The [authoring controls](authoring/consuming-variants/README.md) and their
+[raw retention](../docs/research/results/consuming-variant-authoring-controls.json)
+are verified. Fused shared Source865/866 versus maintained correctedCore1055/1061
+remains below2x; sharedprovider847/850 is separate. Keep inline S_LIMIT and the
+post-model close-error counterexample. Numeric score tags trade away private
+Report structure; no whole-agent or all-policy equivalence follows.

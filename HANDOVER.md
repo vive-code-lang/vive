@@ -7,7 +7,7 @@ and `.local/LOCAL_AGENTS.md`. Preserve small Conventional Commits and peer histo
 The owner-requested [Fable 5.2 direction review](docs/research/fable-direction-review.md)
 is complete, actual model `claude-fable-5-2`, max effort, process0/no model error.
 Sanitized consultation and combined implementation evidence are private Release,
-fresh-download, inventory, restore and offline-inspection verified. Catalog257
+fresh-download, inventory, restore and offline-inspection verified. Catalog258
 includes the peer production-lift group. No optimization win follows from advice.
 
 First recommendation is implemented51d6c17b8: shared closed call roles, one
@@ -47,11 +47,13 @@ Original Source1226/1229 vs maintained original Core1031/1037 tokens; fused shar
 vs correctedCore1055/1061 (cl100k/o200k), common provider847/850 separate. Not2x,
 not whole-agent cost. Fused inline refuses S_LIMIT; keep it INVALID. HandCore's
 previously unexercised CloseErr code-position bug is reproduced separately; no
-all15-policy equivalence claimed. Study raw retention remains pending.
+all15-policy equivalence claimed. Study raw is [Release/download/restore verified](docs/research/results/consuming-variant-authoring-controls.json).
 
 Earlier writer original8/acquisition4/prefix4 and their source/program receipts
 remain separate and release-verified. Shared active Core cache (~2GiB) retained;
-no owned Rust outputs. Atlas8791 remainsD210 before latest evidence;8787 belongs
+no owned Rust outputs. Jeff/CorePerf owns the measured Lean port of the file-authored production subset;
+coordinate source_units/file loading changes. Python standalone resources stay a
+separate control. Atlas8791 remainsD210 before latest evidence;8787 belongs
 to another project. Last publishedb654; later fixes/intake/retention/checkpoints
 need push and a verified broadcast. No language completion, native theorem,
 speed/size, whole-agent minimum2x or full-database parity claim.

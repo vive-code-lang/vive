@@ -51,6 +51,12 @@ gain is established by the research-plan update.
 
 ## Independent direction review: bounded follow-ups
 
+Jeff's later requested compile-overhead study and Lean port of the file-authored
+production subset are active CorePerf work. Qualify existing callers, native
+behavior and stage costs; preserve the standalone Surface resource controls.
+That scoped implementation does not imply a general Surface rewrite or new ABI.
+
+
 The owner-requested [Fable 5.2 review and corrected dispositions](../docs/research/fable-direction-review.md)
 adds candidates to the existing priorities; it does not select a new ABI,
 object model or default. Jeff owns Core implementation and scheduling.
