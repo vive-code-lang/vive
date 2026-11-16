@@ -3095,5 +3095,15 @@
       "inventory": "docs/artifacts/inventories/factored-writer-linux-20261116.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "package-owning-reuse-linux-20261116": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "package-owning-reuse-linux-20261116.tar.gz",
+      "bytes": 191999,
+      "directory": ".research-cache/evidence/pattern-in-scope/package-owning-reuse-linux-20261116",
+      "inventory": "docs/artifacts/inventories/package-owning-reuse-linux-20261116.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }
