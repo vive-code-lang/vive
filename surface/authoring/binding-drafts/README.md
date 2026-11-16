@@ -20,3 +20,30 @@ Run the [independent component controls](../../tests/component/test_binding_draf
 This is neither a public command nor new grammar. Generated prototypes and
 mapping/query/recheck costs must all be counted before claiming agent savings.
 See the [research and next gates](../../../docs/research/lean-surface-contract-derivation.md).
+
+## First behavior and cost controls
+
+Implementation `38dddf73b`; independent packet `034e3dce7`. The
+[seven-context replay](../../tests/authoring/binding-drafts/README.md) passes
+28 Reference and56 native observations, explicit/draft × inline/shared, native
+O0/O2. All82 commands and runner/supervisor exit0. This is finite development
+evidence with prebuilt tools, not clean-room qualification or a fresh full suite.
+
+The first mapping presentation **loses tokens** on exact recorded inputs:
+
+| Input | cl100k | o200k |
+| --- | ---: | ---: |
+| Complete explicit Source | 103 | 105 |
+| Draft template | 95 | 97 |
+| Experimental mapping sidecar | 35 | 36 |
+| Template + mapping | 130 | 133 |
+| Generated prototype alone | 14 | 15 |
+| Common provider, separate | 126 | 126 |
+| Generator implementation, separate | 790 | 803 |
+
+[Counts](counts.json) use tiktoken0.12.0. The mapping is an experimental input,
+not shipped syntax. Provider lookup, teaching, rechecks, repairs and whole-agent
+totals remain unmeasured; hiding those costs cannot turn this into a gain.
+Retain drafting as a correctness/tooling experiment. Do not adopt a per-binding
+sidecar as a compression strategy on this evidence. Next compare reuse of an
+already checked Source contract before proposing dedicated syntax.

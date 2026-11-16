@@ -66,6 +66,12 @@ retained-root attribution before carrier/sharing trials; no new backend or
 optimization default follows. The second Fable run ended on quota without a
 final report; these updates are inspected-source follow-through.
 
+The scalar drafting replay now passes, but its first template+mapping input loses
+to an explicit prototype-bearing Source file (130/133 versus103/105 tokens).
+This does not motivate a new Core interface. Existing full-module `inspect`
+already returns actual owning plans; reuse it before extracting another inquiry.
+Source-contract reuse and complete task cost remain the next authoring questions.
+
 
 The owner-requested [Fable 5.2 review and corrected dispositions](../docs/research/fable-direction-review.md)
 adds candidates to the existing priorities; it does not select a new ABI,

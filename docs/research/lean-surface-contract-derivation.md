@@ -69,6 +69,21 @@ bindings, general OS uncertainty, durability or native refinement.
 
 ## Cost and syntax gates
 
+The first bounded [drafting experiment](../../surface/authoring/binding-drafts/README.md)
+is implemented. Its seven-context explicit/draft replay passes28 Reference and56
+native observations at `034e3dce7`, including a provider that writes retained
+inputs, Err0, invalid error64 and unchanged failure sentinels. The candidate
+template plus mapping costs130/133 tokens versus explicit Source103/105;
+provider126/126 and generator790/803 remain separate. This mapping presentation
+loses before unmeasured teaching/query/repair costs. Keep it internal; prioritize
+reuse of already checked contracts instead of a new per-binding sidecar syntax.
+
+Current `inspect` already exposes the actual ownership-aware plans for a fully
+checked module. Reuse it where sufficient. Extract another inquiry only for a
+demonstrated missing use case; partial signatures lack the module's resource and
+finalizer context. The earlier proposal to unify inquiry is conditional, not a
+reason to create a redundant entry point.
+
 Compare ordinary explicit prototypes, generated ordinary prototypes and only
 then dedicated binding syntax. Count mapping inputs, provider lookup, teaching,
 repairs and generated text. Reuse existing modules when sharing a contract

@@ -13,12 +13,14 @@ Multiple owners and owning nesting still need explicit aggregate cleanup policy.
 ## Shared lowering mechanisms: next implementation
 
 The [post-Lean review](../docs/research/lean-surface-contract-derivation.md)
-updates the implementation sequence: first an internal scalar binding-draft
-experiment using the existing checked inquiry, explicit Source refinements and
-ordinary prototype syntax; then reuse the actual ownership binder for one
-owning-result shape if the experiment proves useful. Count mapping, provider,
-generated-text and repair costs. Explain auto exclusions before widening its
-profile. Inline-budget retry advice is implemented without changing admission.
+now has an internal scalar binding-draft experiment with existing syntax and
+explicit refinements. Its seven-context behavior replay passes, but template+
+mapping130/133 tokens loses to explicit Source103/105. Keep that negative result;
+do not adopt a new sidecar or binding syntax from it. Next compare reuse of
+already checked Source contracts and existing module `inspect` plans before
+extracting another inquiry. Count provider, teaching, generated-text and repair
+costs. Inline-budget and auto-exclusion explanations are implemented without
+changing admission; wider auto profiles remain a separate gate.
 The second requested Fable review reached quota without a report; this sequence
 is current-source/Codex analysis, not a completed second Fable recommendation.
 

@@ -1,0 +1,43 @@
+{
+  "status": "finite exact-byte presentation control; no agent task measurement",
+  "source_revision": "034e3dce7",
+  "tokenizer": "tiktoken 0.12.0",
+  "files": {
+    "explicit-source.vive": {
+      "utf8_bytes": 328,
+      "cl100k_base": 103,
+      "o200k_base": 105
+    },
+    "draft-template.vive": {
+      "utf8_bytes": 304,
+      "cl100k_base": 95,
+      "o200k_base": 97
+    },
+    "mapping.json": {
+      "utf8_bytes": 148,
+      "cl100k_base": 35,
+      "o200k_base": 36
+    },
+    "generated-prototype.vive": {
+      "utf8_bytes": 44,
+      "cl100k_base": 14,
+      "o200k_base": 15
+    },
+    "common-provider.vive": {
+      "utf8_bytes": 388,
+      "cl100k_base": 126,
+      "o200k_base": 126
+    },
+    "generator.py": {
+      "utf8_bytes": 3852,
+      "cl100k_base": 790,
+      "o200k_base": 803
+    }
+  },
+  "limits": "Mapping is an experimental declarative sidecar, not public Vive syntax or a shipped command. Count template+mapping together and report provider/generator separately. Provider retrieval/recheck/teaching/repairs and agent input/output totals are unmeasured; no whole-agent or minimum2x claim.",
+  "template_plus_mapping_tokens": {
+    "cl100k_base": 130,
+    "o200k_base": 133
+  },
+  "disposition": "Retain internal correctness/tooling experiment; do not select this per-binding mapping presentation as a token-compression strategy."
+}
