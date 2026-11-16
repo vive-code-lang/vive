@@ -67,7 +67,7 @@ def instrument(sources, kind):
     # A retained host effect precedes even the helper's first scalar guard.
     marked = sources.contracts.replace_once(helper, '{\n', '{\n  entered := mark_entry();\n')
     return sources.contracts.replace_once(original, helper, marked)+\
-        '\nmark_entry()->w.DoneValue = helper_enter;\n'
+        '\nmark_entry()->Result[w.DoneValue,w.DoneValue] = helper_enter;\n'
 
 
 def compare_cleanup(observed, expected):
