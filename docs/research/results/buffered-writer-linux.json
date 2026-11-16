@@ -1,0 +1,67 @@
+{
+  "schema": "buffered-writer-linux-retained/1",
+  "status": "passed-finite-existing-transition-profile",
+  "artifact_conventions": "docs/artifacts/README.md",
+  "qualification_snapshot": "348454568",
+  "qualification": "surface/tests/resources/buffered-writer/QUALIFIED.json",
+  "producer": "c56e4e0ab51ff5af2a43810fa1911743b068f7eb",
+  "first_producer": "8522ca7727822c281a32c5e68b20b21db031bd37",
+  "source_freeze": "b8d0febd3",
+  "logical_freeze": "e35357b31",
+  "wire_freeze": "469980c2b",
+  "native_actor": "b948211e1",
+  "cross_layer_research": "58de46e43:docs/research/write-progress-and-terminal-custody.md",
+  "producing_command": "Exact first/fixed supervisor.json argv/stdout/stderr/exits, generated Core/C and all command streams retained.",
+  "receipts": {"manual_histories":8,"scripted_Reference":16,"pointer_native":32,"commands":107,"command_exits":{"0":100,"1":2,"2":5},"Source_refusals":5,"deliberate_missing_foreign_authority_refusals":2,"same_score_semantic_faults":2,"runner_exit":0,"saved_supervisor_exit":0},
+  "conditions": {"call_modes":["inline","shared"],"native_optimizations":["O0","O2"],"native_ABI":"pointer-only","public_scalar_inputs":4,"public_score_words":1,"Reference_elements_held":0,"foreign_authority":"Explicit nativeC --trust-foreign-module exact provider; no Source build-lib grant"},
+  "cohort_classification": "Eight original logical histories repeated across modes/optimizations; five static actors, two authority controls and two admitted same-score faults remain separate. No preimplementation chronology claim.",
+  "literal_wire_rows": [
+    {"id":"write-and-close","inputs":[17,33,0,0],"ok":true,"words":[0]},
+    {"id":"refusal-zero-abort","inputs":[41,9,0,0],"ok":true,"words":[786432]},
+    {"id":"refusal-seven-explicit-retry","inputs":[5,200,1,0],"ok":true,"words":[290816]},
+    {"id":"two-refusals-abort-error","inputs":[255,0,1,0],"ok":true,"words":[1573445]},
+    {"id":"explicit-discard-without-flush","inputs":[19,23,2,0],"ok":true,"words":[524288]},
+    {"id":"dirty-modeled-trap-discard-error-zero","inputs":[61,62,3,1],"ok":false,"words":[]},
+    {"id":"close-error-zero-is-consumed","inputs":[3,127,0,0],"ok":true,"words":[1835008]},
+    {"id":"refusal-zero-plus-discard-error","inputs":[8,144,0,0],"ok":true,"words":[1049024]}
+  ],
+  "logical_data_oracles": [
+    {"id":"write-and-close","bytes":[17,33],"policy":"flush-once","flush_results":["Ok"],"terminal":"close:Ok","expected":{"report":{"Done":[]},"events":["open:W17","queue:W17:17,33","write:W17:17,33","close:W17:ok"],"states":[["Clean",[]],["Dirty",[17,33]],["Clean",[]],["Dead",[]]],"sink":[17,33],"discarded":[]}},
+    {"id":"refusal-zero-abort","bytes":[41,9],"policy":"flush-once","flush_results":[{"Err":0}],"terminal":"discard:Ok","expected":{"report":{"Flush":[0]},"events":["open:W17","queue:W17:41,9","refuse:W17:0","discard:W17:41,9:ok"],"states":[["Clean",[]],["Dirty",[41,9]],["Dirty",[41,9]],["Dead",[]]],"sink":[],"discarded":[41,9]}},
+    {"id":"refusal-seven-explicit-retry","bytes":[5,200],"policy":"retry-once","flush_results":[{"Err":7},"Ok"],"terminal":"close:Ok","expected":{"report":{"Retried":[7]},"events":["open:W17","queue:W17:5,200","refuse:W17:7","write:W17:5,200","close:W17:ok"],"states":[["Clean",[]],["Dirty",[5,200]],["Dirty",[5,200]],["Clean",[]],["Dead",[]]],"sink":[5,200],"discarded":[]}},
+    {"id":"two-refusals-abort-error","bytes":[255,0],"policy":"retry-once","flush_results":[{"Err":0},{"Err":9}],"terminal":{"discard:Err":5},"expected":{"report":{"RetriesAbort":[0,9,5]},"events":["open:W17","queue:W17:255,0","refuse:W17:0","refuse:W17:9","discard:W17:255,0:err5"],"states":[["Clean",[]],["Dirty",[255,0]],["Dirty",[255,0]],["Dirty",[255,0]],["Dead",[]]],"sink":[],"discarded":[255,0]}},
+    {"id":"explicit-discard-without-flush","bytes":[19,23],"policy":"discard-now","flush_results":[],"terminal":"discard:Ok","expected":{"report":{"Discarded":[]},"events":["open:W17","queue:W17:19,23","discard:W17:19,23:ok"],"states":[["Clean",[]],["Dirty",[19,23]],["Dead",[]]],"sink":[],"discarded":[19,23]}},
+    {"id":"dirty-modeled-trap-discard-error-zero","bytes":[61,62],"policy":"modeled-guard-trap-after-queue","flush_results":[],"terminal":{"discard:Err":0},"expected":{"trap":true,"ordinary_output":null,"events":["open:W17","queue:W17:61,62","discard:W17:61,62:err0"],"states":[["Clean",[]],["Dirty",[61,62]],["Dead",[]]],"sink":[],"discarded":[61,62]}},
+    {"id":"close-error-zero-is-consumed","bytes":[3,127],"policy":"flush-once","flush_results":["Ok"],"terminal":{"close:Err":0},"expected":{"report":{"Close":[0]},"events":["open:W17","queue:W17:3,127","write:W17:3,127","close:W17:err0"],"states":[["Clean",[]],["Dirty",[3,127]],["Clean",[]],["Dead",[]]],"sink":[3,127],"discarded":[]}},
+    {"id":"refusal-zero-plus-discard-error","bytes":[8,144],"policy":"flush-once","flush_results":[{"Err":0}],"terminal":{"discard:Err":7},"expected":{"report":{"FlushAbort":[0,7]},"events":["open:W17","queue:W17:8,144","refuse:W17:0","discard:W17:8,144:err7"],"states":[["Clean",[]],["Dirty",[8,144]],["Dirty",[8,144]],["Dead",[]]],"sink":[],"discarded":[8,144]}}
+  ],
+  "observed_semantics": "Pre-write refusal preserves exact Dirty identity and both pending bytes; retry is explicit. Discard closes without flushing. Terminal Err0 consumes; modeled trap publishes no ordinary output after discard. Native data/event oracle distinguishes retained error zero from absence, and detects same-score policy/data faults.",
+  "observation_boundary": {"native":"Actual whole-file bytes, queue/state snapshots, W17 identity, ordered events, liveness, terminal count and separate writer/observer counters.","Reference":"Scripted provider: public wire score and zero held elements only. No file/queue/event observations or native terminal counts.","private_Report_words_padding":"UNOBSERVED","native_file_lifetime":"Actor reads complete file before report and unlinks its owned path; original transient OS file is not retained."},
+  "failure_publication": {"pointer_false_raw_word":987654321,"trap_public_words":[],"ordinary_error_zero":"Encoded by distinct Report wire tag, not a Corefalse trap."},
+  "same_score_faults": [
+    {"id":"discard-but-report-Done","same_public_words":true,"classification":"Source/Core-admitted discard instead of write"},
+    {"id":"corrupt-retained-queue","same_public_words":true,"classification":"Trusted foreign queue corruption after refusal selection"}
+  ],
+  "first_failed_receiver": {"revision":"8522ca7727822c281a32c5e68b20b21db031bd37","status":"failed","runner_exit":1,"saved_supervisor_exit":1,"commands":32,"command_exits":{"0":30,"1":2},"Reference":8,"native":0,"failure":"inline-cc-O0: unexpected exit1; mkstemp declaration hidden after forced header","correction":"Receiver-only compile argv places -D_POSIX_C_SOURCE=200809L before forced header; frozen Source/provider/actor/logical/wire bytes unchanged."},
+  "development": {"public_scratch_members":65,"archive":"development-scratch.tar.gz","first_source_inline":{"exit":2,"code":"S_LIBRARY","reason":"Queue success data required explicit scalar payload; provider suppresses unused success data"},"later_Source_native_scripted_Core_receipts":"Ten saved command exits0, separate admission/emission controls; not additional runtime histories.","docs_checks":"Saved static/build exits0; not compiler/native qualification.","classification":"Original implementation/native/profile working scratch preserved; not qualified Git or claimed preimplementation chronology."},
+  "guards": {"first_partial_inputs":311,"fixed_source_generated_inputs":345,"tools":7,"compiled_Lean_imports":163,"fixed_identities_unchanged":true,"first":"No after-guard capture fabricated for the failed run."},
+  "build_provenance": "UNKNOWN prebuilt tool association; receiver performs no rebuild/repair",
+  "API_fingerprint": "7c2c11dc16c6f53f4be3f64668465fa36843b26726f89623f800bfdbbdc43b8c",
+  "source_packaging": {"archive":"source-snapshot.tar.gz","first_producing_Git_records":285,"fixed_producing_Git_records":285,"pinned_Git_records":13,"classification":"Exact first/fixed producing Git reconstruction matched every source guard; separately pinned original Source/provider/actor/manual packets/Q/research. Current acquisition additions excluded."},
+  "historical_full": {"group":"prelude-matching-linux","revision":"f4bed83fe","methods":2856,"classification":"Predates writer; raw not duplicated, no fresh full claim."},
+  "raw_gaps": [
+    "Exact first/fixed source reconstructed from producing Git against every saved guard; not during-run source-copy directories.",
+    "Actual native JSON observers retain complete file/queue/event observations; original transient OS files unlinked by actor and ELF retired.",
+    "Reference sees score/custody only, never native file/queue/events. Private Report words/padding UNOBSERVED.",
+    "Development working files/commands retained as isolated scratch, not qualification source or a chronology claim.",
+    "Only original8 logical/wire histories retained here; later acquisition gate/additions excluded."
+  ],
+  "cleanup": {"owned_ELF_retired":6,"logical_bytes":157576,"allocated_bytes":163840,"retention_builds":0,"target_reruns":0,"owned_Rust_outputs":0,"original_raw_retained":true,"shared_Core_cache_untouched":true},
+  "limits": [
+    "Eight logical writer histories, repeated across inline/shared and pointer-native O0/O2. Scripted Reference observes public score/custody only, not file data/events. Native separately observes actual files, queue, identity, events and close counts. Refusal is injected before write; terminal errors after actual close. Real short/zero/error write and actual close failure are unsupported fatal adapter outcomes. Open/queue refusal and additive Report arms are unrun. No SDK, general writer/partial-progress/durability/async/native theorem or performance/token claim.",
+    "No SDK, value-root native ABI or private Report padding observation. No extra ordinary acquisition/queue cases in this archive.",
+    "No fresh full-suite run/copy; historical2856 full predates the feature and is retained only in prelude-matching-linux.",
+    "No generic writer, partial progress, real OS write-error recovery, durability/fsync, async, native theorem, performance/token, binary-size or deployment claim."
+  ],
+  "retention": {"group":"buffered-writer-linux","tag":"evidence-2026-11-05","asset":"buffered-writer-linux-20261115.tar.gz","release_url":"https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/buffered-writer-linux-20261115.tar.gz","inventory":"docs/artifacts/inventories/buffered-writer-linux.json","restore_directory":".research-cache/evidence/pattern-in-scope/buffered-writer-linux-20261115","files":100,"bytes":2724142,"compressed_bytes":1421323,"sha256":"89446efb65a490c3018ebb5963adf707a5453a265a0841fa99a4f377dc437e69","restore_command":"python3 scripts/artifacts.py restore buffered-writer-linux --from release","saved_reader_command":"python3 -O RESTORED_ROOT/review_saved.py RESTORED_ROOT VIVE_GIT_ROOT","verification_exits":{"upload":0,"fresh_download":0,"download_inventory":0,"standard_isolated_restore":0,"restored_inventory":0,"original_optimized_saved_inspection":0,"restored_optimized_saved_inspection":0},"prior_catalog_groups_preserved":251}
+}

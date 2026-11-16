@@ -50,8 +50,11 @@ python3 surface/tests/resources/buffered-writer/check.py \
 
 Use a fresh output directory. The receiver guards HEAD, maintained inputs, tools
 and the compiled Lean imports, and retires its own six ELF products after use
-(163,840 allocated bytes). It does not rebuild tools. Raw release retention is
-pending; runtime receipts remain under the qualification's recorded scratch path.
+(163,840 allocated bytes). It does not rebuild tools. The original eight-case raw evidence, including the failed first receiver, is
+privately retained: [retention summary](../../../../docs/research/results/buffered-writer-linux.json).
+Restore with `python3 scripts/artifacts.py restore buffered-writer-linux --from release`;
+fresh download, exact inventory, isolated restore and optimized saved inspection
+all exit 0. Later acquisition additions remain separate.
 
 ## Boundaries
 
