@@ -314,7 +314,7 @@ private def inferredWords (tokens : Array Token) (inputs outputs : List Paramete
           words := words.push n
     else if t.text == "for" then known := known.insert tokens[start+1]!.text
     else if t.text == "static" then known := known.insert tokens[start+2]!.text
-    else if Identifier.valid t.text && !known.contains t.text &&
+    else if Identifier.valid t.text && !known.contains t.text && !tokens[start+2]?.any (·.text == "&") &&
         (tokens[start+1]?.any (·.text == "=") ||
          tokens[start+2]?.any (·.text == "=") ||
          (tokens[start+2]?.any (·.text == "%") && tokens[start+3]?.any (·.text == "="))) then

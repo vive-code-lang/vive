@@ -146,6 +146,43 @@ private def placePath : Expr → Option (Token × List String)
     return (root,fields ++ [n.text])
   | _ => none
 
+private structure Place where
+  root : String
+  fields : List String
+
+private def resolvePlace (t : Token) (arg : Expr) : Compile Place := do
+  let some (base,fields) := placePath arg | problem t "expected an addressable place"
+  if let some opened := (← get).projections[String.intercalate "." (base.text :: fields)]? then
+    return ⟨opened,[]⟩
+  return ⟨← resolve base.text,fields⟩
+
+private def Place.borrowType (place : Place) (t : Token) : Compile String := do
+  let some ty ← placeType place.root | problem t "expected a typed place"
+  let element ← if place.fields.isEmpty then pure ty else do
+    let (kind,args) ← liftM <| Core.typeApplication ((ty.splitOn "@").head!)
+    let record := if kind == "ref" then args.head! else ty
+    place.fields.foldlM (init := record) fun record field => do
+      let fs ← liftM <| (← get).shapes.fields record
+      let some child := fs.lookup field | problem t s!"unknown field '{field}'"
+      pure child
+  return "ref<" ++ element ++ ">"
+
+def bindingType (e : Expr) : Compile String := do
+  if let .unary op arg := e then
+    if op.text == "&" then return ← (← resolvePlace op arg).borrowType op
+  return "word"
+
+/-- A declared destination supplies the result type even when the record's
+    definition lives in another module. Core checks access and loan origin. -/
+private def borrowValue (t : Token) (arg : Expr) (dest : Option String) : Compile String := do
+  let p ← resolvePlace t arg
+  let out ← match dest with
+    | some dst => pure dst
+    | none => freshSlot (← p.borrowType t)
+  if p.fields.isEmpty then emit t.toSite ["ref.local",out,p.root]
+  else emit t.toSite (["borrow place",out,p.root] ++ p.fields)
+  return out
+
 mutual
   private partial def word (e : Expr) (dest : Option String := none) : Compile String := do
     match e with
@@ -156,6 +193,7 @@ mutual
     | .boolean s b => assignWord s dest (if b then "1" else "0")
     | .name t => assignWord t.toSite dest (← resolve t.text)
     | .unary op arg =>
+      if op.text == "&" then return ← borrowValue op arg dest
       let x ← word arg
       match op.text with
       | "!" =>
@@ -201,6 +239,15 @@ mutual
     | .field (.name t) field =>
       if let some projected := (← get).projections[t.text ++ "." ++ field.text]? then
         return ← assignWord field.toSite dest projected
+      let root ← resolve t.text
+      if let some ty ← placeType root then
+        let (kind,args) ← liftM <| Core.typeApplication ((ty.splitOn "@").head!)
+        let base := if kind == "ref" then args.head! else ty
+        let (record,_) ← liftM <| Core.typeApplication base
+        if (← get).shapes.contains record || field.text != "len" then
+          let r ← resultPlace dest
+          emit field.toSite ["read place",r,root,field.text]
+          return r
       unless field.text == "len" do problem field "expected a view length"
       let (root,carrier) ← viewRoot t
       let r ← resultPlace dest
@@ -325,8 +372,7 @@ mutual
         if mode != "&" && c.logical.any (fun l => l.readOnly.contains n.text) then problem n "read-only input passed by edit"
         if mode == "&" && fields.isEmpty then
           let tmp ← freshSlot (f.type.getD "")
-          emit n.toSite ["ref.local",tmp,← resolve n.text]
-          pure tmp
+          borrowValue n arg (some tmp)
         else
           let path := String.intercalate "." (n.text :: fields)
           pure (c.projections[path]?.getD (String.intercalate "." ((← resolve n.text) :: fields)))

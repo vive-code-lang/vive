@@ -18,11 +18,17 @@ fn bump(edit pair:WordPair) -> marker:word
     guard pair.a < 4
   return 3
 
+fn first_field(pair:ref<WordPair>) -> value:ref<word>@pair = &pair.a
+
 fn recover_owned(val x:word) -> result:word
-  let pair:WordPair, a:word, b:word, marker:word
+  let pair:WordPair, a:word, marker:word
   left = x
   right = 1
   pack(pair, left, right)
   invoke bump(..) ?
-  unpack(pair, a, b)
+  view = &pair
+  let field:ref<word>
+  field = first_field(view)?
+  ref.word(a, field)
+  drop field, view, pair
   return (a <<% 4) | marker
