@@ -1,0 +1,12 @@
+{
+  "schema":"writer-close-error-post-model-counterexample-1",
+  "status":"independently literal post-model counterexample, authored before its runtime; not an original history",
+  "id":"cleaned-close-error-seven",
+  "scenario":9,
+  "inputs":[17,33,false,0],
+  "wire":{"id":"cleaned-close-error-seven","inputs":[17,33,0,0],"ok":true,"words":[2125824]},
+  "actions":{"flush_outcome":{"arm":"Cleaned","write_prefix":2},"close":{"err":7}},
+  "expected":{"report":{"Close":[7]},"events":["open:W17","queue:W17:17,33","write:W17:17,33","cleaned:W17","close:W17:err7"],"custody_path":["Clean","Dirty","Dirty","Clean","Dead"],"sink":[17,33],"actual_write_requests":[[17,33]],"actual_write_results":[2],"released_tracking_bytes":[],"counts":{"flush_outcome_calls":1,"retry_calls":0,"resolve_calls":0,"release_calls":0,"clean_close_calls":1,"write_attempts":1,"writes":1,"close_attempts":1,"closes":1}},
+  "derivation":"Existing Report tag8 with first Code7: 8*262144 + 7*4096 = 2125824. Clean close consumes after actual successful descriptor close even when injected Code7 is ordinary error. Retry is forbidden.",
+  "limits":"Only an adapter error injected after real close, not a claim about recovering/retrying OS close failure. Original six plus cleanup three and their exact control/count receipts remain unchanged. No target output authored this expected score or event table."
+}

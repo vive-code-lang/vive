@@ -1,0 +1,115 @@
+{
+  "schema": "consuming-variants-authored-counts-1",
+  "status": "finite development comparison; shared Source only; inline S_LIMIT retained",
+  "tokenizer": {
+    "package": "tiktoken",
+    "version": "0.12.0",
+    "encodings": [
+      "cl100k_base",
+      "o200k_base"
+    ],
+    "fetch_policy": "cached data only; external fetch refused"
+  },
+  "count_policy": "Complete UTF-8 file text including module/import declarations, comments and formatting; generated lowering excluded. Native provider is shared setup on both sides, never charged to Core alone.",
+  "maintained_files": {
+    "original_named_Report_Source": {
+      "path": "surface/tests/resources/buffered-writer/uncertainty/source.vive",
+      "sha256": "e4bf2bf6dd1b53c43a3f09d2a33d613ba0fd5109f75c99cb2d6783045ae9e1d5",
+      "bytes": 4717,
+      "lines": 116,
+      "tokens": {
+        "cl100k_base": 1226,
+        "o200k_base": 1229
+      }
+    },
+    "fused_shared_Source": {
+      "path": "surface/authoring/consuming-variants/fused-source.vive",
+      "sha256": "275e0dfb0cccf20c9417d5c1769e6a4f31ec3ca898d2ffa153faa72c61187ad8",
+      "bytes": 3239,
+      "lines": 93,
+      "tokens": {
+        "cl100k_base": 865,
+        "o200k_base": 866
+      }
+    },
+    "original_Core_original_cohort_only": {
+      "path": "surface/authoring/consuming-variants/core-original.vive",
+      "sha256": "50df53ab14ae31debd78d4b077178304c026efebd1625fe3f7138fe769b24640",
+      "bytes": 4119,
+      "lines": 130,
+      "tokens": {
+        "cl100k_base": 1031,
+        "o200k_base": 1037
+      }
+    },
+    "corrected_Core": {
+      "path": "surface/authoring/consuming-variants/core-corrected.vive",
+      "sha256": "6c41729c7f87ca8fe19e5194be0ffe7c8f2e58bdfe60355677110e5d149306b9",
+      "bytes": 4203,
+      "lines": 132,
+      "tokens": {
+        "cl100k_base": 1055,
+        "o200k_base": 1061
+      }
+    },
+    "shared_native_provider": {
+      "path": "surface/tests/resources/buffered-writer/uncertainty/provider.vive",
+      "sha256": "282544aff1c7c5ba7896c38f33a8be76e41bba72206e833d6482a00f6a56895c",
+      "bytes": 3412,
+      "lines": 109,
+      "tokens": {
+        "cl100k_base": 847,
+        "o200k_base": 850
+      }
+    }
+  },
+  "before_relocation": {
+    "original_named_Report_Source": {
+      "sha256": "e4bf2bf6dd1b53c43a3f09d2a33d613ba0fd5109f75c99cb2d6783045ae9e1d5",
+      "bytes": 4717,
+      "lines": 116,
+      "tokens": {
+        "cl100k_base": 1226,
+        "o200k_base": 1229
+      }
+    },
+    "fused_shared_Source": {
+      "sha256": "275e0dfb0cccf20c9417d5c1769e6a4f31ec3ca898d2ffa153faa72c61187ad8",
+      "bytes": 3239,
+      "lines": 93,
+      "tokens": {
+        "cl100k_base": 865,
+        "o200k_base": 866
+      }
+    },
+    "original_Core_original_cohort_only": {
+      "sha256": "767cf8648596c5bdb16e28d78f165e0703329a764d562e402d2d004c76916008",
+      "bytes": 4148,
+      "lines": 130,
+      "tokens": {
+        "cl100k_base": 1043,
+        "o200k_base": 1047
+      }
+    },
+    "corrected_Core": {
+      "sha256": "f28834de0bd1ca9384de25f9105d1153fe3e8c2e7bfae40478cde00327fbc121",
+      "bytes": 4232,
+      "lines": 132,
+      "tokens": {
+        "cl100k_base": 1067,
+        "o200k_base": 1071
+      }
+    },
+    "shared_native_provider": {
+      "sha256": "282544aff1c7c5ba7896c38f33a8be76e41bba72206e833d6482a00f6a56895c",
+      "bytes": 3412,
+      "lines": 109,
+      "tokens": {
+        "cl100k_base": 847,
+        "o200k_base": 850
+      }
+    }
+  },
+  "relocation": "Only the two handCore import lines changed, from the scratch-relative machine path to ../../tests/resources/buffered-writer/uncertainty/provider.vive. Fused Source is byte-identical. Counts below remeasure exact maintained bytes.",
+  "limits": "Six original contexts, three separately frozen cleanup controls and one post-model closeErr7 counterexample; not all15 policies runtime-qualified. Original Core fails the counterexample while preserving original-cohort receipts. These are authored-source counts, not complete edits/retrieval/tooling/whole-agent cost; minimum2x remains open."
+}

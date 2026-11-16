@@ -1,0 +1,130 @@
+# Hand-authored direct Core control; unrun candidate.
+# Replace only this import when selecting an independent scripted provider.
+import ../../tests/resources/buffered-writer/uncertainty/provider.vive
+
+# All callers establish tag<=14 and codes<=63; every partial sum fits Score.
+private proc writer_score in tag:word first:word second:word third:word score?:word ok = score err =
+  locals part:word
+  mul score tag 262144
+  mul part first 4096
+  add score score part
+  mul part second 64
+  add score score part
+  add score score third
+  return ok
+end
+
+# mode0 Done/Close, mode1 Retried/RetryClose, mode2 Resolved/ResolveClose.
+# The exact Clean owner is consumed on either terminal outcome. A bad returned
+# payload traps after consumption and cannot cause a second close.
+private proc writer_finish in owner:Clean first:word mode:word score?:word ok first mode score err first mode
+  locals data:word tag:word
+  call close_clean owner data -> closed failed
+closed:
+  eq data 0 else trapped
+  select.eq tag mode 0 0 4
+  select.eq tag mode 1 1 tag
+  call writer_score tag first 0 0 score ?
+  return ok
+failed:
+  le data 63 else trapped
+  select.eq tag mode 0 8 14
+  select.eq tag mode 1 9 tag
+  call writer_score tag first data 0 score ?
+  return ok
+trapped:
+  return err
+end
+
+proc run in a:word b:word should_resolve:word guard:word score?:word ok = score err =
+  locals clean:Clean dirty:Dirty uncertain:Uncertain first:word second:word data:word
+  le a 255 else trapped
+  le b 255 else trapped
+  le should_resolve 1 else trapped
+  le guard 1 else trapped
+  call open_writer clean data -> opened open_failed
+open_failed:
+  le data 63 else trapped
+  call writer_score 5 data 0 0 score ?
+  return ok
+opened:
+  drop data
+  call queue clean a b dirty data -> queued queue_failed
+queue_failed:
+  le data 63 else cleanup_clean
+  set first data
+  drop data
+  call close_clean clean data -> queue_closed queue_close_failed
+queue_closed:
+  eq data 0 else trapped
+  call writer_score 6 first 0 0 score ?
+  return ok
+queue_close_failed:
+  le data 63 else trapped
+  call writer_score 7 first data 0 score ?
+  return ok
+queued:
+  eq guard 0 else cleanup_dirty
+  match call flush_outcome dirty else trapped with Cleaned clean -> cleaned | DirtyLeft dirty first -> pending | NoReceipt uncertain first -> unknown
+cleaned:
+  call writer_finish clean 0 0 score ?
+  return ok
+pending:
+  le first 63 else cleanup_dirty
+  call retry_known dirty clean second -> retried retry_failed
+retried:
+  call writer_finish clean first 1 score ?
+  return ok
+retry_failed:
+  le second 63 else cleanup_dirty
+  call discard_dirty dirty data -> retry_discarded retry_discard_failed
+retry_discarded:
+  eq data 0 else trapped
+  call writer_score 10 first second 0 score ?
+  return ok
+retry_discard_failed:
+  le data 63 else trapped
+  call writer_score 11 first second data score ?
+  return ok
+unknown:
+  le first 63 else cleanup_unknown
+  eq should_resolve 0 -> release_unknown_path resolve_unknown
+release_unknown_path:
+  call release_unknown uncertain data -> released release_failed
+released:
+  eq data 0 else trapped
+  call writer_score 2 first 0 0 score ?
+  return ok
+release_failed:
+  le data 63 else trapped
+  call writer_score 3 first data 0 score ?
+  return ok
+resolve_unknown:
+  call resolve uncertain clean second -> resolved resolve_failed
+resolved:
+  call writer_finish clean first 2 score ?
+  return ok
+resolve_failed:
+  le second 63 else cleanup_unknown
+  call release_unknown uncertain data -> resolve_released resolve_release_failed
+resolve_released:
+  eq data 0 else trapped
+  call writer_score 12 first second 0 score ?
+  return ok
+resolve_release_failed:
+  le data 63 else trapped
+  call writer_score 13 first second data score ?
+  return ok
+
+# Trap cleanup ignores ordinary terminal codes; it never publishes a report.
+# The consumed-Core-refusal edge above deliberately reaches none of these.
+cleanup_clean:
+  drop data
+  call close_clean clean data -> trapped trapped
+cleanup_dirty:
+  call discard_dirty dirty data -> trapped trapped
+cleanup_unknown:
+  call release_unknown uncertain data -> trapped trapped
+trapped:
+  return err
+end

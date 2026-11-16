@@ -1,0 +1,93 @@
+module writer_uncertainty_fused_control;
+domain Byte = 0..255;
+domain Code = 0..63;
+domain Guard = 0..1;
+domain Tiny = 0..0;
+domain DoneValue = 0..0;
+domain FinishMode = 0..2;
+domain Tag = 0..14;
+domain Score = 0..4194303;
+resource Clean using close_clean;
+resource Dirty using discard_dirty;
+resource Uncertain using release_unknown;
+sum Queued { Ok(Dirty), Err(Clean,Code) }
+sum WriteState { Cleaned(Clean), DirtyLeft(Dirty,Code), NoReceipt(Uncertain,Code) }
+sum Retry { Ok(Clean), Err(Dirty,Code) }
+sum ResolvedState { Ok(Clean), Err(Uncertain,Code) }
+open_writer() -> Result[Clean,Code];
+queue(take owner:Clean,a:Byte,b:Byte) -> Queued;
+flush_outcome(take owner:Dirty) -> WriteState;
+retry_known(take owner:Dirty) -> Retry;
+resolve(take owner:Uncertain) -> ResolvedState;
+close_clean(take owner:Clean) -> Result[DoneValue,Code];
+discard_dirty(take owner:Dirty) -> Result[DoneValue,Code];
+release_unknown(take owner:Uncertain) -> Result[DoneValue,Code];
+
+score(tag:Tag,first:Code,second:Code,third:Code) -> Score {
+  return Score(tag)*262144 + Score(first)*4096 + Score(second)*64 + Score(third);
+}
+
+finished(final:Result[DoneValue,Code],first:Code,mode:FinishMode) -> Score {
+  match final {
+    Ok(_) => {
+      if mode == 0 { return score(0,0,0,0); }
+      if mode == 1 { return score(1,first,0,0); }
+      return score(4,first,0,0);
+    }
+    Err(c) => {
+      if mode == 0 { return score(8,c,0,0); }
+      if mode == 1 { return score(9,first,c,0); }
+      return score(14,first,c,0);
+    }
+  }
+}
+
+pub run(a:Byte,b:Byte,should_resolve:Bool,guard:Guard) -> Score {
+  match open_writer() {
+    Err(e) => { return score(5,e,0,0); }
+    Ok(clean) => {
+      match queue(clean,a,b) {
+        Err(retained,e) => {
+          match close_clean(retained) {
+            Ok(_) => { return score(6,e,0,0); }
+            Err(c) => { return score(7,e,c,0); }
+          }
+        }
+        Ok(dirty) => {
+          checked := Tiny(guard);
+          match flush_outcome(dirty) {
+            Cleaned(empty) => { return finished(close_clean(empty),0,0); }
+            DirtyLeft(pending,first) => {
+              match retry_known(pending) {
+                Ok(empty) => { return finished(close_clean(empty),first,1); }
+                Err(last,second) => {
+                  match discard_dirty(last) {
+                    Ok(_) => { return score(10,first,second,0); }
+                    Err(c) => { return score(11,first,second,c); }
+                  }
+                }
+              }
+            }
+            NoReceipt(uncertain,first) => {
+              if should_resolve {
+                match resolve(uncertain) {
+                  Ok(empty) => { return finished(close_clean(empty),first,2); }
+                  Err(retained,second) => {
+                    match release_unknown(retained) {
+                      Ok(_) => { return score(12,first,second,0); }
+                      Err(c) => { return score(13,first,second,c); }
+                    }
+                  }
+                }
+              }
+              match release_unknown(uncertain) {
+                Ok(_) => { return score(2,first,0,0); }
+                Err(c) => { return score(3,first,c,0); }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
