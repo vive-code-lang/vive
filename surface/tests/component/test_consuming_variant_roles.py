@@ -86,6 +86,15 @@ class ConsumingVariantRoles(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'incompatible payload'):
             bind(data)
 
+    def test_consumed_input_cannot_silently_widen_to_scalar_result_profile(self):
+        data = interface()
+        data['nominals'][-1]['alternatives'] = [dict(name='Done', payload=[WORD])]
+        outcome = SumType('ScalarState', (('Done', ('Code',)),))
+        with self.assertRaisesRegex(ValueError, 'owner-bearing variant'):
+            CoreLibrary(PROVIDER, data).variant_call('flush_outcome',
+                ['left', 'ticket', 'right'], outcome, RESOURCES,
+                (('ticket', 'Dirty', 'take'),))
+
     def test_result_must_be_success_only(self):
         for key, value in (('ok', False), ('err', True)):
             data = interface(); data['procedures'][0]['formals'][2][key] = value

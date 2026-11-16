@@ -3,7 +3,7 @@
   "edition": "0.1-draft.210",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 221,
+  "contract_revision": 222,
   "core_reviewed_commit": "87c38d5e3d260e647c776502ad434c116b2c1989",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -283,6 +283,16 @@
         "fixture": "core/tests/integration/packages/mixed/vive.toml",
         "independent_cases": "surface/tests/package-interop/independent/CASES.json",
         "receiver": "core/tests/integration/packages/mixed_oracle.py"
+      },
+      "consuming_variant_inputs": {
+        "status": "bounded-development-connector",
+        "guide": "surface/tests/resources/buffered-writer/uncertainty/README.md",
+        "contract": "surface/tests/resources/buffered-writer/uncertainty/CALL-CONTRACT.md",
+        "cases": "surface/tests/resources/buffered-writer/uncertainty/CASES.json",
+        "controls": "surface/tests/resources/buffered-writer/uncertainty/CLEANUP-CONTROLS.json",
+        "source_tests": "surface/tests/component/test_consuming_variant_source.py",
+        "core_compatibility": "Existing consumed formal masks, typed calls and variant storage/match; unchanged Core source, ABI, grants and reviewed lock.",
+        "limits": "Scripted six-history values and separate cleanup refusal controls; actual file/events qualification and all progress/native correctness generalizations remain separate."
       }
     },
     {
@@ -4848,6 +4858,17 @@
       "contracts": [
         "VC-004",
         "VC-005"
+      ]
+    },
+    {
+      "id": "surface-consuming-variant-custody",
+      "path": "surface/tests/resources/buffered-writer/uncertainty/custody-provider.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check",
+      "contracts": [
+        "VC-003",
+        "VC-007"
       ]
     }
   ],

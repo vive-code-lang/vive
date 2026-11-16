@@ -1,9 +1,23 @@
 # Candidate consuming write outcomes
 
-Six independent manual histories for a proposed Source binding from consumed
-Dirty to a checked Core-owned three-arm variant. **Prospective and unrun**: these
-files do not claim the current binder admits `source.vive`. No compiler, Core,
-Reference, native, build, Git/index or commit operation authored these values.
+Six independent manual histories frozen at `ad72cdb1a` before compiler edits.
+The bounded development binder now admits `source.vive` with a checked provider
+that consumes Dirty on both ordinary Core exits. Development checks pass 47
+focused methods per Python mode, actual Core admission through both emitters,
+and twelve scripted Reference observations of these six histories. Three separate
+post-packet cleanup controls pass six more Reference refusal observations. These
+are development runs against working code, not a frozen native qualification.
+
+One default-Cleaned custody provider also passes two Reference and four native
+O0/O2 public-value observations; no file/lifecycle counts are observed there.
+Four owned ELF outputs were retired (81,920 allocated bytes). The retained scalar
+variant library replay still passes Reference/native. A separate working-source native development run now matches all six histories
+and three cleanup controls through both emitters at O0/O2:36 observations, with
+six same-public-report replay faults caught and all53commands exit0. Actual
+file bytes/events and exact selected-phase terminal counts are compared. Its six
+ELF products were retired (204,800 allocated bytes). Stable-revision guarded
+qualification and raw retention remain separate pending steps.
+No compiler output or target run authored the independent expected values.
 
 The complete candidate Source keeps the lifecycle in Source: acquire Clean,
 queue actual bytes, consume Dirty into WriteState, store/select the active arm,
@@ -48,10 +62,9 @@ has ended. The observer must never report a guessed replayable suffix for that
 state. The model may retain private progress state without publishing it. Native
 file observation is separate from public score, symbolic custody and Reference.
 
-Before executable admission, Root must freeze a checked provider and choose its
-ordinary Core error occupancy explicitly: is Dirty consumed/settled on that
-exit, or retained for caller cleanup? Source lowering must follow the actual
-checked masks and never double-settle or lose the owner. All six current actions
+The selected [call contract](CALL-CONTRACT.md) requires Dirty consumed/settled
+on both ordinary Core exits and a success-only result. Source lowering follows
+those checked masks and must never double-settle or lose the owner. All six current actions
 return an ordinary typed variant; they do not exercise that Core-error edge.
 Exact active-arm nominal origins, output occupancy and noncopy stored-carrier
 selection are required; scalar words cannot stand in for owners. No public

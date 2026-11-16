@@ -22,6 +22,10 @@ class CallPlan:
     def owned_formals(self):
         return ()
 
+    @property
+    def consumed_inputs(self):
+        return ()
+
 
 @dataclass(frozen=True)
 class WordCall(CallPlan):
@@ -74,6 +78,10 @@ class OwnerCall(WordCall):
     @property
     def owned_formals(self):
         return (self.owner,)
+
+    @property
+    def consumed_inputs(self):
+        return (self.owner,) if self.mode in ('take', 'transition') else ()
 
 
 @dataclass(frozen=True)
@@ -212,6 +220,8 @@ class CoreLibrary:
             if [spelling(t) for t in fields] != expected:
                 raise ValueError(f"{name}: incompatible payload for case {arm['name']}")
         owners = any(kind in resources for fields in schema.values() for kind in fields)
+        if owner is not None and not owners:
+            raise ValueError(f'{name}: consumed case inputs require an owner-bearing variant result')
         copyable = not owners and {'copy','forget'} <= set(nominal.get('derives', ()))
         return VariantCall(name, tuple(parameters), tuple(f['name'] for f in formals), result['name'],
                            spelling(ty), copyable, tuple(schema.items()), owner, signature)

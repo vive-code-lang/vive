@@ -1,5 +1,18 @@
 # Specification changes
 
+## Draft 210 / contract 222 — consuming variant input
+
+Surface VC-003 adds one explicit private opaque `take` input to an owner-bearing
+checked variant provider. The input is consumed on both ordinary Core exits;
+only success carries the variant. Both immediate and stored destructive selection
+preserve exact selected-owner cleanup. Core refusal bypasses the consumed input
+finalizer; pre-call narrowing retains it. Existing retained scalar variants and
+public ABI are unchanged. Core VC-003 records compatibility with existing masks,
+calls and variants; no Core implementation or reviewed-lock change. The six
+manual histories and three later cleanup controls remain separate; development
+Reference values are not actual file/event or general uncertainty evidence.
+No source migration is required for previously admitted programs.
+
 ## Draft 210 evidence update — known writer-prefix progress
 
 Four separately frozen histories at `f3e620676` qualify at `7b5ad55b2`. The

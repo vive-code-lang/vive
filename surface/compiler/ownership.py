@@ -109,15 +109,17 @@ def check_ownership(checked, *, failure_site=None, entry_observer=None, single_o
                 limit = getattr(checked, 'count_resource_owner_limit', 1) if count_resources else 4
                 if len(live) >= limit:
                     error(f'at most {limit} simultaneous Source owners are admitted', node)
-            elif mode in ('edit', 'take', 'transition'):
-                arg = node.children[plan.inputs.index(plan.owner)]
-                if arg.binding not in live:
-                    error('owner is unavailable or already consumed', arg)
-                if mode in ('take', 'transition'):
-                    if arg.binding != live[-1]:
-                        error('consume the innermost live owner first', arg)
-                    live = live[:-1]
-                if isinstance(plan, TransitionCall):
+            elif mode == 'edit' or (plan is not None and plan.consumed_inputs):
+                inputs = plan.consumed_inputs or (plan.owner,)
+                for name in inputs:
+                    arg = node.children[plan.inputs.index(name)]
+                    if arg.binding not in live:
+                        error('owner is unavailable or already consumed', arg)
+                    if name in plan.consumed_inputs:
+                        if arg.binding != live[-1]:
+                            error('consume the innermost live owner first', arg)
+                        live = live[:-1]
+                if isinstance(plan, (TransitionCall, VariantCall)):
                     profile(live, node, produced=owner_duties(node.type.root().name))
             elif live and node.value in owning:
                 error('a helper acquiring another owner requires a nested-owner profile', node)

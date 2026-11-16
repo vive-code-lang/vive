@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.210 / contract 221.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `87c38d5e3d260e647c776502ad434c116b2c1989`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.210 / contract 222.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `87c38d5e3d260e647c776502ad434c116b2c1989`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -220,6 +220,17 @@ In a mixed package, `implements NAME in FORMALS` inherits the shared declaration
 A nominal variant declares named alternatives with zero or more typed fields. For example, `sealed variant Replacement<K> = Inserted | Displaced key:K | Refused key:K` lets the declaring module introduce cases and lets client modules match them. A public `variant` also exposes its constructors. A `private variant` restricts introduction and matching to its module.
 
 `inject result Displaced old` moves the payload into the result. `return result Displaced old` also takes the procedure's ordinary success exit. `case result Displaced old -> hit other` consumes the result and initializes the selected fields on a hit. A miss retains the result. `match result Inserted -> fresh | Displaced old -> replaced | Refused key -> declined` must name every alternative exactly once. `match call replace set key with …` supplies the fresh variant result and dispatches its cases directly. An optional `else label` before `with` handles ordinary call refusal. Without it, ordinary refusal propagates through `?`. Both spellings use the same checked type and payload duties.
+
+Surface's bounded consumed-input variant connector uses these existing checked
+call and variant rules. Its one ordinary opaque input is occupied on entry and
+vacant on both ordinary exits; its owning variant result is vacant on entry and
+refusal and occupied only on success. The provider settles any consumed input
+before ordinary refusal. Surface must bypass that input's old cleanup on refusal
+and install the selected returned owner's cleanup before payload refinement.
+This is a Surface admission extension, not a new Core instruction, ownership rule,
+foreign grant, native ABI or proof. The [Surface VC-003 contract](../../surface/spec/SPEC.md#vc-003)
+and [independent histories](../../surface/tests/resources/buffered-writer/uncertainty/README.md)
+keep scripted values separate from actual adapter/lifecycle evidence.
 
 A shared `ref<Replacement<K>>` can be the subject of the same `case` or
 exhaustive `match`. A hit binds a shared `ref<T>` to each active payload of

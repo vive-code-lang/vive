@@ -186,7 +186,10 @@ class Checked:
                 if outcome is None:
                     continue
                 try:
-                    plan = library.variant_call(fn.name, [arg.text for arg, _ in fn.params], outcome, resources)
+                    owner_inputs = tuple((arg.text, resources[kind.text], fn.modes.get(arg.text))
+                                         for arg, kind in fn.params if kind is not None and kind.text in resources)
+                    plan = library.variant_call(fn.name, [arg.text for arg, _ in fn.params],
+                                                outcome, resources, owner_inputs)
                 except ValueError as error:
                     fail('S_LIBRARY', str(error), fn.token)
                 if plan is not None:
@@ -318,8 +321,10 @@ class Checked:
                             fn.name, parameters, mutable_inputs[0], *counts)
                         continue
                     if fn.name in self.variant_providers:
-                        if owners or any(is_readonly_type(self,k.root().name) for k in fn.parameter_types):
-                            fail('S_LIBRARY', 'nominal variant calls take retained scalar inputs', fn.token)
+                        plan = self.variant_providers[fn.name]
+                        if ((owners and not plan.consumed_inputs) or
+                                any(is_readonly_type(self,k.root().name) for k in fn.parameter_types)):
+                            fail('S_LIBRARY', 'nominal variant calls require retained scalars or one checked take owner', fn.token)
                         self.externals[fn.name] = self.variant_providers[fn.name]
                         continue
                     if structured:

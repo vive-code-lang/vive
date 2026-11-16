@@ -15,12 +15,24 @@ def arguments(e, call, env, plan):
     actuals = {}
     for name, child in zip(plan.inputs, call.children):
         value = e.expression(child, env)
-        saved = e.slot()
-        e.emit(f'set {saved} {value}', child.token)
-        actuals[name] = saved
+        if name in plan.consumed_inputs:
+            actuals[name] = value
+        else:
+            saved = e.slot()
+            e.emit(f'set {saved} {value}', child.token)
+            actuals[name] = saved
     for name, child, kind in zip(plan.inputs, call.children, fn.parameter_types):
-        e.guard(actuals[name], kind.root().name, child.token)
+        if name not in plan.consumed_inputs:
+            e.guard(actuals[name], kind.root().name, child.token)
     return actuals
+
+
+def call_continuation(e, plan, actuals):
+    """The checked refusal edge has already consumed these input duties."""
+    outer = e.trap
+    for name in plan.consumed_inputs:
+        outer = e.owner_traps[actuals[name]][1]
+    return outer
 
 
 def cases(plan, payloads, labels):
@@ -75,7 +87,9 @@ def bind(e, target, source, env):
         if target.plan.copyable:
             e.emit(f'clear {target.slot}', source.token)
         args[target.plan.result] = target.slot
-        e.emit(f'call {target.plan.procedure} {" ".join(args[n] for n in target.plan.formals)} else {e.trap}', source.token)
+        outer = call_continuation(e, target.plan, args)
+        e.emit(f'call {target.plan.procedure} {" ".join(args[n] for n in target.plan.formals)} else {outer}', source.token)
+        e.trap = outer
     if not target.plan.copyable:
         cleanup(e, target, e.trap, source.token)
 
@@ -123,6 +137,7 @@ def match(e, node, env, result, returned, loop):
         e.emit(f'match {held} {patterns}', source.token)
     else:
         actuals = arguments(e,source,env,plan)
+        outer = call_continuation(e, plan, actuals)
         args = ' '.join(actuals[n] for n in plan.formals if n != plan.result)
         e.emit(f'match call {plan.procedure} {args} else {outer} with {patterns}', source.token)
     done, after, falls = e.label(), outer, False

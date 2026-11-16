@@ -249,7 +249,7 @@
   },
   "specifications": {
     "edition": "0.1-draft.210",
-    "contract_revision": 221,
+    "contract_revision": 222,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
