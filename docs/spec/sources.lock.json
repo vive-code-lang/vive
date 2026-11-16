@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "a34778977225be66af033bbbda24b6907a4016da",
+  "reviewed_commit": "8007ffe2f56c44bb43abbdbfb56b1570ae351a63",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2552,7 +2552,10 @@
     },
     {
       "path": "core/Vive/Surface/Driver/Protocol.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Resolve/Contracts.lean"
     }
   ],
-  "review_reason": "Reviewed the shared Lean Surface syntax, elaboration, admission and lowering, package ABI preparation, framed bodies, Core imports and replay, and the standalone command and machine protocol. Updated four retired paths to their current optimizer or typed-call implementation."
+  "review_reason": "Reviewed S-MODULE-012 private owning alternatives in Resolve/Contracts and Provider/Prepare at 8007ffe2f; same-module private carriers, unchanged Core masks/variant ABI and closed-value host boundary. Added the resolver paths to the explicit source inventory."
 }

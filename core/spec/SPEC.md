@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.212 / contract 224.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `a34778977225be66af033bbbda24b6907a4016da`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.212 / contract 224.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `8007ffe2f56c44bb43abbdbfb56b1570ae351a63`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -3029,6 +3029,7 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Surface/Authoring.lean](../Vive/Surface/Authoring.lean) |
 | [core/Vive/Surface/Driver.lean](../Vive/Surface/Driver.lean) |
 | [core/Vive/Surface/Driver/Protocol.lean](../Vive/Surface/Driver/Protocol.lean) |
+| [core/Vive/Surface/Resolve/Contracts.lean](../Vive/Surface/Resolve/Contracts.lean) |
 <!-- sources:end -->
 
 ## Qualification notes

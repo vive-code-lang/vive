@@ -4129,3 +4129,5 @@ Interface review at `87c38d5e3d260e647c776502ad434c116b2c1989`: Reviewed native 
 Interface review at `f39b59aa57ad648df236d6fafdfb1ee21c5bf40d`: Review file-imported Surface bodies, both word return conventions, ordinary refusal, modular word arithmetic and packed byte projections through shared Core admission.
 
 Interface review at `edc9eaf02317d6e3f0d37aa439b8b84bcb335e98`: Review same-file typed calls, retained results, and packed byte projections through shared Core admission and the production callers.
+
+Interface review at `8007ffe2f56c44bb43abbdbfb56b1570ae351a63`: Reviewed S-MODULE-012 private owning alternatives in Resolve/Contracts and Provider/Prepare at 8007ffe2f; same-module private carriers, unchanged Core masks/variant ABI and closed-value host boundary. Added the resolver paths to the explicit source inventory.
