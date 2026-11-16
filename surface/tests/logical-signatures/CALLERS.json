@@ -1,0 +1,122 @@
+{
+  "version": 1,
+  "status": "planned; no checker, Reference, C renderer, compiler or native caller invoked",
+  "combined_baseline": {
+    "path": "<fresh-owned-/tmp>/baseline.vive",
+    "source_order": [
+      "controls/backward_next.vive",
+      "callers/backward_next.vive",
+      "controls/read_uvarint.vive",
+      "callers/read_uvarint.vive"
+    ],
+    "separator": "one additional newline between unchanged source files",
+    "classification": "derived materialization of two imported explicit Core controls and two authored caller files; not a newly authored baseline implementation",
+    "reason": "NativeC export-many accepts one source root; all five distinct accessor names can be exported from this one program and observed by the two maintained Reference readers."
+  },
+  "materialization": [
+    {
+      "group": "cursor",
+      "program": "controls/backward_next.vive + newline + callers/backward_next.vive",
+      "accessors": {
+        "status": "cursor_status",
+        "action": "cursor_action"
+      },
+      "root_expected_ok": true,
+      "accessor_observations_per_history": 2
+    },
+    {
+      "group": "uvarint",
+      "program": "controls/read_uvarint.vive + newline + callers/read_uvarint.vive",
+      "accessors": {
+        "status": "uvarint_status",
+        "width": "uvarint_width",
+        "value": "uvarint_value"
+      },
+      "root_expected_ok": true,
+      "accessor_observations_per_history": 3
+    }
+  ],
+  "status_encoding": {
+    "callee_OK": 1,
+    "callee_ERR": 0
+  },
+  "word_bits": 64,
+  "baseline_gate": {
+    "source": "exact imported control bytes plus these authored adapters; retain the concatenated input under fresh /tmp",
+    "check": [
+      "<prebuilt-Core-vive>",
+      "check",
+      "<concatenated-program.vive>"
+    ],
+    "cursor_reference": {
+      "cwd": "core",
+      "argv": [
+        "<absolute-lake>",
+        "env",
+        "lean",
+        "--run",
+        "<repo>/surface/tests/host-ordering/HostReference.lean",
+        "<program>",
+        "<input-tape.json>"
+      ],
+      "row": {
+        "id": "<case.id>/<accessor>",
+        "procedure": "cursor_status or cursor_action",
+        "inputs": "four objects {kind:word,value:exact input integer}; no oracle fields"
+      }
+    },
+    "uvarint_reference": {
+      "cwd": "core",
+      "argv": [
+        "<absolute-lake>",
+        "env",
+        "lean",
+        "--run",
+        "<repo>/surface/tests/stdlib/bytes/Reference.lean",
+        "<program>",
+        "<accessor>",
+        "<input-tape.json>"
+      ],
+      "row": {
+        "id": "<case.id>/<accessor>",
+        "bytes": "exact CASES octet array",
+        "inputs": [],
+        "mutable": false
+      }
+    },
+    "reference_expected": {
+      "ok": true,
+      "words": "one exact status/action/width/value integer from CASES",
+      "fault": null,
+      "allocations": 0,
+      "elements_held": 0,
+      "byte_memory": "uvarint bytes unchanged; exact original octets"
+    },
+    "native_render": [
+      "<prebuilt-nativeC>",
+      "export",
+      "<program>",
+      "<accessor>",
+      "<unique-C-symbol>"
+    ],
+    "native_profiles": [
+      "-O0",
+      "-O2"
+    ],
+    "native_call": "Inspect actual generated C prototype/header for each one-word accessor; configure ctypes exact unsigned64/pointer/length types from that prototype, never guess a multiword ABI. Each accessor must return host OK and publish one exact word, even when its inner decoder takes ERR.",
+    "no_grants": "Pure checked Core only; no foreign/module trust grants, provider object or OS adapter.",
+    "retention": "Record actual statuses/stdout/stderr, source/control blobs, tool identity and required generated Core/C evidence. Use fresh owned /tmp outputs and retire own ELF/object outputs after their final consumer; preserve first failures."
+  },
+  "native_memory": {
+    "prefix_canary_hex": "a55a3c",
+    "suffix_canary_hex": "c35aa6",
+    "view": "interior pointer after prefix; length exactly case.bytes length",
+    "before_after": "entire backing must remain byte-identical after each of three accessor calls, including both canaries and every suffix octet inside the input",
+    "output_before_guard_hex": "1122334455667788",
+    "output_after_guard_hex": "8877665544332211",
+    "output_initial_hex": "deadbeefcafebabe",
+    "output_expected": "sentinel replaced by exact one-word result; both adjacent guards unchanged"
+  },
+  "candidate_lane": "After a separately qualified implementation exists, elaborate exact proposal sources with recorded new compiler/build/source pins, link the same authored caller adapters against actual generated callees, and rerun the unchanged literals. Do not treat generated Core as authored control or require forever-unsupported syntax.",
+  "counting": "16 cursor +63 uvarint histories. Two/three pure accessor observations per history are not new independent histories; optimization profiles and baseline/candidate repetitions also retain their attribution."
+}

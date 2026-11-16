@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# Independently authored observation adapters. Concatenate after read_uvarint.
+# Each root catches its ordinary refusal and publishes one exact scalar word.
+# The bytes view is retained unchanged on every exit.
+proc uvarint_status in input:bytes result?:word ok = result err =
+  locals width:word value:word
+  call read_uvarint input width value else incomplete
+  drop width
+  drop value
+  set result 1
+  return ok
+incomplete:
+  drop width
+  drop value
+  set result 0
+  return ok
+end
+
+proc uvarint_width in input:bytes result?:word ok = result err =
+  locals value:word
+  call read_uvarint input result value -> observed observed
+observed:
+  drop value
+  return ok
+end
+
+proc uvarint_value in input:bytes result?:word ok = result err =
+  locals width:word
+  call read_uvarint input width result -> observed observed
+observed:
+  drop width
+  return ok
+end

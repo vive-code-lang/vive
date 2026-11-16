@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# Independently authored observation adapters. Concatenate after the selected
+# backward_next implementation. Both roots return one word on ordinary success.
+proc cursor_status in populated:word state:word indexed:word count:word result?:word ok result err -
+  locals action:word
+  call backward_next populated state indexed count action else refused
+  drop action
+  set result 1
+  return ok
+refused:
+  drop action
+  set result 0
+  return ok
+end
+
+proc cursor_action in populated:word state:word indexed:word count:word result?:word ok result err -
+  call backward_next populated state indexed count result -> observed observed
+observed:
+  return ok
+end
