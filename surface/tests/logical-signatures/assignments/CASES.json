@@ -1,0 +1,247 @@
+{
+  "version": 1,
+  "status": "Independent literal cases frozen before any control/candidate admission or execution",
+  "word_control": {
+    "bits": 64,
+    "interpretation": "unsigned Core word control only; no final Surface numeric default",
+    "exact_integer_transport": "Parse literal integers exactly; never round-trip through floating point."
+  },
+  "input_order": {
+    "checked_add": [
+      "initial",
+      "amount"
+    ],
+    "maybe_value": [
+      "initial",
+      "fail",
+      "offered"
+    ],
+    "editing_producer": [
+      "initial",
+      "fail",
+      "offered"
+    ]
+  },
+  "checked_add": [
+    {
+      "id": "A01-zero-zero",
+      "inputs": [
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "value": 0
+      }
+    },
+    {
+      "id": "A02-zero-max",
+      "inputs": [
+        0,
+        18446744073709551615
+      ],
+      "expected": {
+        "ok": true,
+        "value": 18446744073709551615
+      }
+    },
+    {
+      "id": "A03-high-high-overflow",
+      "inputs": [
+        9223372036854775808,
+        9223372036854775808
+      ],
+      "expected": {
+        "ok": false,
+        "value": 9223372036854775808
+      }
+    },
+    {
+      "id": "A04-max-plus-one",
+      "inputs": [
+        18446744073709551615,
+        1
+      ],
+      "expected": {
+        "ok": false,
+        "value": 18446744073709551615
+      }
+    },
+    {
+      "id": "A05-high-boundary",
+      "inputs": [
+        9223372036854775808,
+        9223372036854775807
+      ],
+      "expected": {
+        "ok": true,
+        "value": 18446744073709551615
+      }
+    },
+    {
+      "id": "A06-max-plus-zero",
+      "inputs": [
+        18446744073709551615,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "value": 18446744073709551615
+      }
+    }
+  ],
+  "maybe_value": [
+    {
+      "id": "B01-offer-max",
+      "inputs": [
+        0,
+        0,
+        18446744073709551615
+      ],
+      "expected": {
+        "ok": true,
+        "value": 18446744073709551615
+      }
+    },
+    {
+      "id": "B02-replace-max-with-zero",
+      "inputs": [
+        18446744073709551615,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "value": 0
+      }
+    },
+    {
+      "id": "B03-offer-high-plus-one",
+      "inputs": [
+        9223372036854775808,
+        0,
+        9223372036854775809
+      ],
+      "expected": {
+        "ok": true,
+        "value": 9223372036854775809
+      }
+    },
+    {
+      "id": "B04-failure-one",
+      "inputs": [
+        17,
+        1,
+        33
+      ],
+      "expected": {
+        "ok": false,
+        "value": 17
+      }
+    },
+    {
+      "id": "B05-failure-two",
+      "inputs": [
+        9223372036854775808,
+        2,
+        18446744073709551615
+      ],
+      "expected": {
+        "ok": false,
+        "value": 9223372036854775808
+      }
+    },
+    {
+      "id": "B06-failure-max",
+      "inputs": [
+        18446744073709551615,
+        18446744073709551615,
+        0
+      ],
+      "expected": {
+        "ok": false,
+        "value": 18446744073709551615
+      }
+    }
+  ],
+  "editing_producer": [
+    {
+      "id": "C01-increment-then-offer-max",
+      "inputs": [
+        0,
+        0,
+        18446744073709551615
+      ],
+      "expected": {
+        "ok": true,
+        "value": 18446744073709551615
+      }
+    },
+    {
+      "id": "C02-wrap-then-offer-high",
+      "inputs": [
+        18446744073709551615,
+        0,
+        9223372036854775808
+      ],
+      "expected": {
+        "ok": true,
+        "value": 9223372036854775808
+      }
+    },
+    {
+      "id": "C03-increment-then-offer-zero",
+      "inputs": [
+        9223372036854775808,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "value": 0
+      }
+    },
+    {
+      "id": "C04-published-one-on-error",
+      "inputs": [
+        0,
+        1,
+        33
+      ],
+      "expected": {
+        "ok": false,
+        "value": 1
+      }
+    },
+    {
+      "id": "C05-published-high-plus-one-on-error",
+      "inputs": [
+        9223372036854775808,
+        2,
+        18446744073709551615
+      ],
+      "expected": {
+        "ok": false,
+        "value": 9223372036854775809
+      }
+    },
+    {
+      "id": "C06-published-wrap-on-error",
+      "inputs": [
+        18446744073709551615,
+        18446744073709551615,
+        18446744073709551615
+      ],
+      "expected": {
+        "ok": false,
+        "value": 0
+      }
+    }
+  ],
+  "provenance": "Manual reasoning from the three explicit typed-destination contracts; no compiler output or production implementation defines these values. New Core controls/callers are independently hand-authored, not imported or generated.",
+  "limits": [
+    "18 independent histories; status/value accessor repetitions are separate observations of those histories.",
+    "Outer native scalar input arguments are passed by value. This packet observes an internal Core word place after the ordinary return, not host caller input-region mutation.",
+    "Core control/caller admission, proposed fn grammar, Reference/native results and fault detection are all UNRUN."
+  ]
+}
