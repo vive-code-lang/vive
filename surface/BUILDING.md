@@ -12,6 +12,10 @@ Use the [Core toolchain setup](../core/README.md#try-it) for the pinned Lean ver
 
 Use the [quick start](README.md#start-here) to check and run a program with fixed inputs. `build` binds the selected inputs during emission. For inputs supplied on each call, export the procedure below or build a shared library. Use `./surface/vive api FILE --entry NAME` to inspect one entry's declared interface and the [editing guide](EDITING.md) to change a checked body.
 
+Within a Core file, `surface {` and `surface -> place {` keep the declared physical frame. Run `core/.lake/build/bin/vive check FILE` directly. The Lean frontend parses the body, resolves its numeric expressions and call scopes, and hands located instructions to Core. A self-contained Surface `module`, the Surface CLI and shared package definitions use the Python frontend.
+
+A successful guard can prove later arithmetic safe. In `count <= (capacity - start) / stride`, the subtraction and division can refuse. When the comparison succeeds, `start + count * stride` fits in `capacity`. Write the checked operations directly. The compiler carries that proof through immutable bindings and invalidates it when the count changes. Use `+%`, `-%` and `*%` for arithmetic whose intended result wraps. When comparing translations, inspect the emitted worker *and its callers* to see whether the branch ordering, fast exit or arithmetic changed after inlining. [File procedure reference](../core/spec/SPEC.md#file-authored-procedures) · [Production lift study](../benchmarks/studies/core/surface_lift/README.md)
+
 ## Export runtime inputs
 
 Use the [package driver](../core/design/packages.md#mix-surface-and-core-procedures) when your application mixes Surface and Core. It resolves the imports, admits the linked workers and builds one native library. You can also run the same package in Core Reference and inspect a procedure’s checked SSA by its logical name.
