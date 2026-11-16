@@ -10,148 +10,152 @@ end
 
 # Admit the entire active rectangle without first multiplying a signed stride.
 private proc mc_span in plane:bytes origin:word stride:word rows:word cols:word unit:word ok = err =
-  locals len:word width:word limit:word last:word pitch:word room:word q:word rem:word
-  bytes.len len plane
-  lt len origin -> failed nonempty
+surface frame {
+  let len:word, width:word, limit:word, last:word, pitch:word, room:word, q:word, rem:word;
+  len = plane.len;
+  guard len < origin -> failed, nonempty;
 nonempty:
-  eq rows 0 -> done first
+  guard rows == 0 -> done, first;
 first:
-  mul width cols unit
-  sub room len origin
-  lt room width -> failed rest
+  width = cols *% unit;
+  room = len -% origin;
+  guard room < width -> failed, rest;
 rest:
-  eq rows 1 -> done direction
+  guard rows == 1 -> done, direction;
 direction:
-  sub room room width
-  sub last rows 1
-  sub pitch 0 stride
-  select.lt room stride 0x8000000000000000 room origin
-  select.lt pitch stride 0x8000000000000000 stride pitch
-  divmod q rem room last ?
-  lt q pitch -> failed done
+  room = room -% width;
+  last = rows -% 1;
+  pitch = 0 -% stride;
+  select.lt(room, stride, 0x8000000000000000, room, origin);
+  select.lt(pitch, stride, 0x8000000000000000, stride, pitch);
+  divmod(q, rem, room, last) ?;
+  guard q < pitch -> failed, done;
 done:
-  return ok
+  return ok;
 failed:
-  return err
+  return err;
+}
 end
 
 # Source support grows by one column/row only for a nonzero phase on that axis.
 private proc mc_geometry in stride:word depth:word width:word height:word x:word y:word avg:word unit?:word cols?:word rows?:word sx?:word sy?:word ok = unit cols rows sx sy err =
-  locals pitch:word min_pitch:word bit:word nx:word ny:word u:word
-  lt 7 x -> failed phase_y
+surface frame {
+  let pitch:word, min_pitch:word, bit:word, nx:word, ny:word, u:word;
+  guard 7 < x -> failed, phase_y;
 phase_y:
-  lt 7 y -> failed role
+  guard 7 < y -> failed, role;
 role:
-  lt 1 avg -> failed depth_check
+  guard 1 < avg -> failed, depth_check;
 depth_check:
-  lt 14 depth -> failed allowed
+  guard 14 < depth -> failed, allowed;
 allowed:
-  shl bit 1 depth
-  and bit bit 0x5700
-  eq bit 0 -> failed shape2
+  shl(bit, 1, depth);
+  bit = bit & 0x5700;
+  guard bit == 0 -> failed, shape2;
 shape2:
-  eq width 2 -> sample_unit shape4
+  guard width == 2 -> sample_unit, shape4;
 shape4:
-  eq width 4 -> sample_unit shape8
+  guard width == 4 -> sample_unit, shape8;
 shape8:
-  eq width 8 -> sample_unit failed
+  guard width == 8 -> sample_unit, failed;
 sample_unit:
-  select.eq u depth 8 1 2
-  eq height 0 -> empty nonempty
-empty:
-  set unit u
-  set cols width
-  set rows 0
-  set sx 0
-  set sy 0
-  return ok
-nonempty:
-  sub pitch 0 stride
-  select.lt pitch stride 0x8000000000000000 stride pitch
-  sub bit u 1
-  and bit bit pitch
-  eq bit 0 -> full_width failed
+  select.eq(u, depth, 8, 1, 2);
+  if height == 0 {
+    unit = u;
+    cols = width;
+    rows = 0;
+    sx = 0;
+    sy = 0;
+    return ok;
+  }
+  pitch = 0 -% stride;
+  select.lt(pitch, stride, 0x8000000000000000, stride, pitch);
+  bit = u -% 1;
+  bit = bit & pitch;
+  guard bit == 0 -> full_width, failed;
 full_width:
-  mul min_pitch width u
-  lt pitch min_pitch -> failed extra
+  min_pitch = width *% u;
+  guard pitch < min_pitch -> failed, extra;
 extra:
-  select.eq nx x 0 0 1
-  select.eq ny y 0 0 1
-  eq height 0xffffffffffffffff -> max_height ready
+  select.eq(nx, x, 0, 0, 1);
+  select.eq(ny, y, 0, 0, 1);
+  guard height == 0xffffffffffffffff -> max_height, ready;
 max_height:
-  eq ny 0 -> ready failed
+  guard ny == 0 -> ready, failed;
 ready:
-  set unit u
-  add cols width nx
-  add rows height ny
-  select.eq sx nx 0 0 u
-  select.eq sy ny 0 0 stride
-  return ok
+  unit = u;
+  cols = width +% nx;
+  rows = height +% ny;
+  select.eq(sx, nx, 0, 0, u);
+  select.eq(sy, ny, 0, 0, stride);
+  return ok;
 failed:
-  return err
+  return err;
+}
 end
 
 private proc mc_weights in x:word y:word a?:word b?:word c?:word d?:word ok = a b c d err =
-  locals wx:word wy:word
-  sub wx 8 x
-  sub wy 8 y
-  mul a wx wy
-  mul b x wy
-  mul c wx y
-  mul d x y
-  return ok
+surface frame {
+  let wx:word, wy:word;
+  wx = 8 -% x;
+  wy = 8 -% y;
+  a = wx *% wy;
+  b = x *% wy;
+  c = wx *% y;
+  d = x *% y;
+  return ok;
+}
 end
 
 private proc mc_filter in source:bytes at:word sx:word sy:word unit:word a:word b:word c:word d:word value?:word ok = value err =
-  locals pos:word sample:word total:word
-  call mc_load source at unit sample ?
-  mul total a sample
-  drop sample
-  eq b 0 -> vertical horizontal
-horizontal:
-  add pos at sx
-  call mc_load source pos unit sample ?
-  mul sample b sample
-  add total total sample
-  drop sample
-vertical:
-  eq c 0 -> corner below
-below:
-  add pos at sy
-  call mc_load source pos unit sample ?
-  mul sample c sample
-  add total total sample
-  drop sample
-corner:
-  eq d 0 -> round diagonal
-diagonal:
-  add pos at sy
-  add pos pos sx
-  call mc_load source pos unit sample ?
-  mul sample d sample
-  add total total sample
-round:
-  add total total 32
-  shr value total 6
-  return ok
+surface frame {
+  let pos:word, sample:word, total:word;
+  invoke mc_load(source, at, unit, sample) ?;
+  total = a *% sample;
+  drop(sample);
+  if b != 0 {
+    pos = at +% sx;
+    invoke mc_load(source, pos, unit, sample) ?;
+    sample = b *% sample;
+    total = total +% sample;
+    drop(sample);
+  }
+  if c != 0 {
+    pos = at +% sy;
+    invoke mc_load(source, pos, unit, sample) ?;
+    sample = c *% sample;
+    total = total +% sample;
+    drop(sample);
+  }
+  if d != 0 {
+    pos = at +% sy;
+    pos = pos +% sx;
+    invoke mc_load(source, pos, unit, sample) ?;
+    sample = d *% sample;
+    total = total +% sample;
+  }
+  total = total +% 32;
+  value = total >> 6;
+  return ok;
+}
 end
 
 private proc mc_write in target:mutbytes at:word unit:word avg:word value:word ok = err =
-  locals old:word
-  eq avg 0 -> store blend
-blend:
-  call mc_load target at unit old ?
-  add value value old
-  add value value 1
-  shr value value 1
-store:
-  eq unit 1 -> byte half
-byte:
-  bytes.store target at value ?
-  return ok
-half:
-  bytes.write target at u16le value ?
-  return ok
+surface frame {
+  let old:word;
+  if avg != 0 {
+    invoke mc_load(target, at, unit, old) ?;
+    value = value +% old;
+    value = value +% 1;
+    value = value >> 1;
+  }
+  if unit == 1 {
+    target[at] = value;
+    return ok;
+  }
+  target.u16le[at] = value;
+  return ok;
+}
 end
 
 
@@ -164,131 +168,135 @@ surface {
 end
 
 private proc mc_pack_store in plane:mutbytes at:word length:word value:word ok = err =
-  eq length 2 -> two other
-two:
-  bytes.write plane at u16le value ?
-  return ok
-other:
-  eq length 4 -> four eight
-four:
-  bytes.write plane at u32le value ?
-  return ok
-eight:
-  bytes.write plane at u64le value ?
-  return ok
+surface frame {
+  if length == 2 {
+    plane.u16le[at] = value;
+    return ok;
+  }
+  if length == 4 {
+    plane.u32le[at] = value;
+    return ok;
+  }
+  plane.u64le[at] = value;
+  return ok;
+}
 end
 
 # For integer motion, copy or rounded-average whole native samples in a word.
 # The lane mask blocks bits from crossing a pixel boundary during the shift.
 private proc mc_integer in source:bytes target:mutbytes so:word doff:word stride:word width:word height:word unit:word avg:word ok = err =
-  locals bytes:word length:word mask:word y:word x:word si:word di:word a:word b:word mix:word
-  mul bytes width unit
-  select.lt length bytes 8 bytes 8
-  select.eq mask unit 1 0x7f7f7f7f7f7f7f7f 0x7fff7fff7fff7fff
-  set y 0
+surface frame {
+  let bytes:word, length:word, mask:word, y:word, x:word, si:word, di:word, a:word, b:word, mix:word;
+  bytes = width *% unit;
+  select.lt(length, bytes, 8, bytes, 8);
+  select.eq(mask, unit, 1, 0x7f7f7f7f7f7f7f7f, 0x7fff7fff7fff7fff);
+  y = 0;
 row:
-  set x 0
-  set si so
-  set di doff
+  x = 0;
+  si = so;
+  di = doff;
 chunk:
-  call mc_pack_load source si length a ?
-  eq avg 0 -> store blend
-blend:
-  call mc_pack_load target di length b ?
-  xor mix a b
-  and a a b
-  add a a mix
-  shr mix mix 1
-  and mix mix mask
-  sub a a mix
-  drop b
-store:
-  call mc_pack_store target di length a ?
-  drop a
-  add si si length
-  add di di length
-  add x x length
-  lt x bytes -> chunk next
+  invoke mc_pack_load(source, si, length, a) ?;
+  if avg != 0 {
+    invoke mc_pack_load(target, di, length, b) ?;
+    mix = a ^ b;
+    a = a & b;
+    a = a +% mix;
+    mix = mix >> 1;
+    mix = mix & mask;
+    a = a -% mix;
+    drop(b);
+  }
+  invoke mc_pack_store(target, di, length, a) ?;
+  drop(a);
+  si = si +% length;
+  di = di +% length;
+  x = x +% length;
+  guard x < bytes -> chunk, next;
 next:
-  add so so stride
-  add doff doff stride
-  add y y 1
-  lt y height -> row finished
+  so = so +% stride;
+  doff = doff +% stride;
+  y = y +% 1;
+  guard y < height -> row, finished;
 finished:
-  return ok
+  return ok;
+}
 end
 
 # Distinct reference and output planes keep their original borrow modes.
 proc h264_mc_chroma in source:bytes target:mutbytes so:word doff:word stride:word depth:word width:word height:word x:word y:word avg:word out?:word ok = out err =
-  locals unit:word cols:word rows:word sx:word sy:word a:word b:word c:word d:word i:word j:word sr:word dr:word si:word di:word value:word
-  call mc_geometry stride depth width height x y avg unit cols rows sx sy ?
-  call mc_span source so stride rows cols unit ?
-  call mc_span target doff stride height width unit ?
-  eq height 0 -> done integer_phase
+surface frame {
+  let unit:word, cols:word, rows:word, sx:word, sy:word, a:word, b:word, c:word, d:word, i:word, j:word, sr:word, dr:word, si:word, di:word, value:word;
+  invoke mc_geometry(stride, depth, width, height, x, y, avg, unit, cols, rows, sx, sy) ?;
+  invoke mc_span(source, so, stride, rows, cols, unit) ?;
+  invoke mc_span(target, doff, stride, height, width, unit) ?;
+  guard height == 0 -> done, integer_phase;
 integer_phase:
-  add i x y
-  eq i 0 -> fast prepare
-fast:
-  call mc_integer source target so doff stride width height unit avg ?
-  jump done
-prepare:
-  call mc_weights x y a b c d ?
-  set sr so
-  set dr doff
-  set i 0
+  i = x +% y;
+  if i == 0 {
+    invoke mc_integer(source, target, so, doff, stride, width, height, unit, avg) ?;
+    goto done;
+  }
+  invoke mc_weights(x, y, a, b, c, d) ?;
+  sr = so;
+  dr = doff;
+  i = 0;
 row:
-  set si sr
-  set di dr
-  set j 0
+  si = sr;
+  di = dr;
+  j = 0;
 pixel:
-  call mc_filter source si sx sy unit a b c d value ?
-  call mc_write target di unit avg value ?
-  drop value
-  add si si unit
-  add di di unit
-  add j j 1
-  lt j width -> pixel next
+  invoke mc_filter(source, si, sx, sy, unit, a, b, c, d, value) ?;
+  invoke mc_write(target, di, unit, avg, value) ?;
+  drop(value);
+  si = si +% unit;
+  di = di +% unit;
+  j = j +% 1;
+  guard j < width -> pixel, next;
 next:
-  add sr sr stride
-  add dr dr stride
-  add i i 1
-  lt i height -> row done
+  sr = sr +% stride;
+  dr = dr +% stride;
+  i = i +% 1;
+  guard i < height -> row, done;
 done:
-  mul out width height
-  return ok
+  out = width *% height;
+  return ok;
+}
 end
 
 # Interleaved field views can share an allocation. A single exclusive plane
 # preserves per-pixel read/write order even when their physical extents intersect.
 proc h264_mc_chroma_shared in plane:mutbytes so:word doff:word stride:word depth:word width:word height:word x:word y:word avg:word out?:word ok = out err =
-  locals unit:word cols:word rows:word sx:word sy:word a:word b:word c:word d:word i:word j:word sr:word dr:word si:word di:word value:word
-  call mc_geometry stride depth width height x y avg unit cols rows sx sy ?
-  call mc_span plane so stride rows cols unit ?
-  call mc_span plane doff stride height width unit ?
-  eq height 0 -> done prepare
+surface frame {
+  let unit:word, cols:word, rows:word, sx:word, sy:word, a:word, b:word, c:word, d:word, i:word, j:word, sr:word, dr:word, si:word, di:word, value:word;
+  invoke mc_geometry(stride, depth, width, height, x, y, avg, unit, cols, rows, sx, sy) ?;
+  invoke mc_span(plane, so, stride, rows, cols, unit) ?;
+  invoke mc_span(plane, doff, stride, height, width, unit) ?;
+  guard height == 0 -> done, prepare;
 prepare:
-  call mc_weights x y a b c d ?
-  set sr so
-  set dr doff
-  set i 0
+  invoke mc_weights(x, y, a, b, c, d) ?;
+  sr = so;
+  dr = doff;
+  i = 0;
 row:
-  set si sr
-  set di dr
-  set j 0
+  si = sr;
+  di = dr;
+  j = 0;
 pixel:
-  call mc_filter plane si sx sy unit a b c d value ?
-  call mc_write plane di unit avg value ?
-  drop value
-  add si si unit
-  add di di unit
-  add j j 1
-  lt j width -> pixel next
+  invoke mc_filter(plane, si, sx, sy, unit, a, b, c, d, value) ?;
+  invoke mc_write(plane, di, unit, avg, value) ?;
+  drop(value);
+  si = si +% unit;
+  di = di +% unit;
+  j = j +% 1;
+  guard j < width -> pixel, next;
 next:
-  add sr sr stride
-  add dr dr stride
-  add i i 1
-  lt i height -> row done
+  sr = sr +% stride;
+  dr = dr +% stride;
+  i = i +% 1;
+  guard i < height -> row, done;
 done:
-  mul out width height
-  return ok
+  out = width *% height;
+  return ok;
+}
 end

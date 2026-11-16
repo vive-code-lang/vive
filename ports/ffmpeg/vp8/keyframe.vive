@@ -7,79 +7,81 @@ import filter.vive
 # Decode all macroblocks to padded 4:2:0 planes. Partition range
 # states continue between rows assigned to the same token partition.
 proc vp8_key_raster in src:bytes cfg:mutbytes modes:mutbytes context:mutbytes coeff:mutbytes edge:mutbytes parts:mutbytes states:mutbytes yp:mutbytes up:mutbytes vp:mutbytes written?:word ok = written err =
-  locals key:word ver:word show:word w:word h:word control:word len:word start:word pos:word count:word cols:word rows:word next:word n:word x:word y:word at:word group:word state:word body:word bytes:word mb:word offset:word inner:word done:word ctxsize:word
-  call vp8_header src key ver show w h control len ?
-  eq key 1 ?
-  add cols w 15
-  shr cols cols 4
-  add rows h 15
-  shr rows rows 4
-  call vp8_key_config src[control,len] cfg pos count ?
-  call vp8_key_modes src[control,len] cfg modes pos cols rows next ?
-  add start control len
-  call vp8_partitions src parts start count n ?
-  set at 0
+surface frame {
+  let key:word, ver:word, show:word, w:word, h:word, control:word, len:word, start:word, pos:word, count:word, cols:word, rows:word, next:word, n:word, x:word, y:word, at:word, group:word, state:word, body:word, bytes:word, mb:word, offset:word, inner:word, done:word, ctxsize:word;
+  invoke vp8_header(src, key, ver, show, w, h, control, len) ?;
+  guard key == 1;
+  cols = w +% 15;
+  cols = cols >> 4;
+  rows = h +% 15;
+  rows = rows >> 4;
+  invoke vp8_key_config(src[control,len], cfg, pos, count) ?;
+  invoke vp8_key_modes(src[control,len], cfg, modes, pos, cols, rows, next) ?;
+  start = control +% len;
+  invoke vp8_partitions(src, parts, start, count, n) ?;
+  at = 0;
 token_states:
-  bytes.write states at u64le 0 ?
-  add at at 8
-  lt at n -> token_states contexts
+  states.u64le[at] = 0;
+  at = at +% 8;
+  guard at < n -> token_states, contexts;
 contexts:
-  add ctxsize cols 1
-  mul ctxsize ctxsize 9
-  set at 0
+  ctxsize = cols +% 1;
+  ctxsize = ctxsize *% 9;
+  at = 0;
 clear:
-  bytes.store context at 0 ?
-  add at at 1
-  lt at ctxsize -> clear frame
+  context[at] = 0;
+  at = at +% 1;
+  guard at < ctxsize -> clear, frame;
 frame:
-  set y 0
-  set mb 0
+  y = 0;
+  mb = 0;
 row:
-  set x 0
-  sub group count 1
-  and group group y
-  shl group group 3
-  bytes.read body parts group u32le ?
-  add at group 4
-  bytes.read bytes parts at u32le ?
-  bytes.read state states group u64le ?
+  x = 0;
+  group = count -% 1;
+  group = group & y;
+  shl(group, group, 3);
+  body = parts.u32le[group];
+  at = group +% 4;
+  bytes = parts.u32le[at];
+  state = states.u64le[group];
 block:
-  shl offset mb 5
-  drop next
-  call vp8_residual src[body,bytes] cfg modes[offset,32] context coeff state x cols next inner ?
-  set state next
-  add at offset 20
-  bytes.store modes at inner ?
-  drop inner
-  call vp8_intra_reconstruct yp up vp coeff edge modes[offset,32] x y cols done ?
-  drop done
-  add x x 1
-  add mb mb 1
-  lt x cols -> block advance
+  shl(offset, mb, 5);
+  drop(next);
+  invoke vp8_residual(src[body,bytes], cfg, modes[offset,32], context, coeff, state, x, cols, next, inner) ?;
+  state = next;
+  at = offset +% 20;
+  modes[at] = inner;
+  drop(inner);
+  invoke vp8_intra_reconstruct(yp, up, vp, coeff, edge, modes[offset,32], x, y, cols, done) ?;
+  drop(done);
+  x = x +% 1;
+  mb = mb +% 1;
+  guard x < cols -> block, advance;
 advance:
-  bytes.write states group u64le state ?
-  add y y 1
-  lt y rows -> row filter_enabled
+  states.u64le[group] = state;
+  y = y +% 1;
+  guard y < rows -> row, filter_enabled;
 filter_enabled:
-  bytes.load at cfg 4 ?
-  eq at 0 -> finish filter_start
+  at = cfg[4];
+  guard at == 0 -> finish, filter_start;
 filter_start:
-  set y 0
-  set mb 0
+  y = 0;
+  mb = 0;
 filter_row:
-  set x 0
+  x = 0;
 filter_block:
-  shl offset mb 5
-  call vp8_filter_mb cfg modes[offset,32] yp up vp x y cols key done ?
-  drop done
-  add x x 1
-  add mb mb 1
-  lt x cols -> filter_block filter_next
+  shl(offset, mb, 5);
+  invoke vp8_filter_mb(cfg, modes[offset,32], yp, up, vp, x, y, cols, key, done) ?;
+  drop(done);
+  x = x +% 1;
+  mb = mb +% 1;
+  guard x < cols -> filter_block, filter_next;
 filter_next:
-  add y y 1
-  lt y rows -> filter_row finish
+  y = y +% 1;
+  guard y < rows -> filter_row, finish;
 finish:
-  mul written cols rows
-  mul written written 384
-  return ok
+  written = cols *% rows;
+  written = written *% 384;
+  return ok;
+}
 end

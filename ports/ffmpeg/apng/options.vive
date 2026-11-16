@@ -3,55 +3,58 @@ import ../../../core/std/ascii.vive
 import ../../../core/std/rational.vive
 
 proc apng_dimensions in text:bytes width?:word height?:word ok = width height err =
-  locals n:word at?:word end?:word w?:word h?:word c:word
-  bytes.len n text
-  call ascii_uint_exact text 0 0xffffffffffffffff at w ?
-  lt 0 w ?
-  bytes.read c text at u8 ?
-  eq c 120 ?
-  add at at 1
-  call ascii_uint_exact text at 0xffffffffffffffff end h ?
-  eq end n ?
-  lt 0 h ?
-  set width w
-  set height h
-  return ok
+surface frame {
+  let n:word, at:word, end:word, w:word, h:word, c:word;
+  n = text.len;
+  invoke ascii_uint_exact(text, 0, 0xffffffffffffffff, at, w) ?;
+  guard 0 < w;
+  c = text.u8[at];
+  guard c == 120;
+  at = at +% 1;
+  invoke ascii_uint_exact(text, at, 0xffffffffffffffff, end, h) ?;
+  guard end == n;
+  guard 0 < h;
+  width = w;
+  height = h;
+  return ok;
+}
 end
 
 # FFmpeg command options accept N, N/D, N:D and a bounded decimal N.F.
 proc apng_ratio in text:bytes num?:word den?:word ok = num den err =
-  locals n:word at?:word whole?:word end?:word divisor?:word d:word c:word digit:word
-  bytes.len n text
-  call ascii_uint_exact text 0 2147483647 at whole ?
-  set d 1
-  eq at n -> reduced separator
+surface frame {
+  let n:word, at:word, whole:word, end:word, divisor:word, d:word, c:word, digit:word;
+  n = text.len;
+  invoke ascii_uint_exact(text, 0, 2147483647, at, whole) ?;
+  d = 1;
+  guard at == n -> reduced, separator;
 separator:
-  bytes.read c text at u8 ?
-  add at at 1
-  eq c 46 -> decimal slash
+  c = text.u8[at];
+  at = at +% 1;
+  guard c == 46 -> decimal, slash;
 slash:
-  eq c 47 -> denominator colon
-colon:
-  eq c 58 ?
-denominator:
-  call ascii_uint_exact text at 2147483647 end divisor ?
-  eq end n ?
-  set d divisor
-  jump reduced
+  if c != 47 {
+    guard c == 58;
+  }
+  invoke ascii_uint_exact(text, at, 2147483647, end, divisor) ?;
+  guard end == n;
+  d = divisor;
+  goto reduced;
 decimal:
-  eq at n -> reduced next
+  guard at == n -> reduced, next;
 next:
-  bytes.read c text at u8 ?
-  sub digit c 48
-  lt digit 10 ?
-  le whole 214748363 ?
-  le d 214748364 ?
-  mul whole whole 10
-  add whole whole digit
-  mul d d 10
-  add at at 1
-  jump decimal
+  c = text.u8[at];
+  digit = c -% 48;
+  guard digit < 10;
+  guard whole <= 214748363;
+  guard d <= 214748364;
+  whole = whole *% 10;
+  whole = whole +% digit;
+  d = d *% 10;
+  at = at +% 1;
+  goto decimal;
 reduced:
-  call word_fraction whole d num den ?
-  return ok
+  invoke word_fraction(whole, d, num, den) ?;
+  return ok;
+}
 end

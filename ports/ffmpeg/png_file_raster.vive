@@ -8,30 +8,32 @@ private table png_file_grid u16
 end
 
 private proc png_file_pass in w:word h:word pass:word x?:word y?:word dx?:word dy?:word cols?:word rows?:word ok = x y dx dy cols rows err =
-  locals grid:word span:word sx:word sy:word
-  set grid pass
-  call png_file_grid grid else refused
-  shr x grid 12
-  shr y grid 8
-  and y y 15
-  shr sx grid 4
-  and sx sx 15
-  and sy grid 15
-  shl dx 1 sx
-  shl dy 1 sy
+surface frame {
+  let grid:word, span:word, sx:word, sy:word;
+  grid = pass;
+  invoke png_file_grid(grid) else refused;
+  x = grid >> 12;
+  y = grid >> 8;
+  y = y & 15;
+  sx = grid >> 4;
+  sx = sx & 15;
+  sy = grid & 15;
+  shl(dx, 1, sx);
+  shl(dy, 1, sy);
   # The grid always has origin < stride. Ceiling division therefore also
   # gives zero when a narrow image has no samples along this pass axis.
-  add span w dx
-  sub span span 1
-  sub span span x
-  shr cols span sx
-  add span h dy
-  sub span span 1
-  sub span span y
-  shr rows span sy
-  return ok
+  span = w +% dx;
+  span = span -% 1;
+  span = span -% x;
+  shr(cols, span, sx);
+  span = h +% dy;
+  span = span -% 1;
+  span = span -% y;
+  shr(rows, span, sy);
+  return ok;
 refused:
-  return err
+  return err;
+}
 end
 
 # Each pass row is packed and padded separately, including a partial byte
@@ -43,127 +45,137 @@ surface {
 end
 
 private proc png_file_pass_size in w:word h:word bits:word pass:word size:word ok = err =
-  locals x:word y:word dx:word dy:word cols:word rows:word n:word
-  call png_file_pass w h pass x y dx dy cols rows ?
-  eq cols 0 -> done nonempty
-nonempty:
-  call png_file_row_bytes cols bits n ?
-  add n n 1
-  mul n n rows
-  add size size n
-done:
-  return ok
+surface frame {
+  let x:word, y:word, dx:word, dy:word, cols:word, rows:word, n:word;
+  invoke png_file_pass(w, h, pass, x, y, dx, dy, cols, rows) ?;
+  if cols != 0 {
+    invoke png_file_row_bytes(cols, bits, n) ?;
+    n = n +% 1;
+    n = n *% rows;
+    size = size +% n;
+  }
+  return ok;
+}
 end
 
 proc png_file_extent in w:word h:word bits:word interlace:word filtered?:word ok = filtered err =
-  locals size:word pass:word last:word
-  lt 0 w ?
-  lt 0 h ?
-  le w 0x4000000 ?
-  le h 0x4000000 ?
-  mul size w h
-  le size 0x4000000 ?
-  le interlace 1 ?
-  set size 0
-  set pass interlace
-  mul last interlace 7
+surface frame {
+  let size:word, pass:word, last:word;
+  guard 0 < w;
+  guard 0 < h;
+  guard w <= 0x4000000;
+  guard h <= 0x4000000;
+  size = w *% h;
+  guard size <= 0x4000000;
+  guard interlace <= 1;
+  size = 0;
+  pass = interlace;
+  last = interlace *% 7;
 next_pass:
-  call png_file_pass_size w h bits pass size ?
-  add pass pass 1
-  le pass last -> next_pass done
+  invoke png_file_pass_size(w, h, bits, pass, size) ?;
+  pass = pass +% 1;
+  guard pass <= last -> next_pass, done;
 done:
-  set filtered size
-  return ok
+  filtered = size;
+  return ok;
+}
 end
 
 private proc png_file_scatter in row:bytes out:mutbytes pal:bytes trans:bytes cols:word layout:word bits:word key:word at:word stride:word ok = err =
-  locals bit:word pixel:word remaining:word
-  set remaining cols
-  set bit 0
+surface frame {
+  let bit:word, pixel:word, remaining:word;
+  remaining = cols;
+  bit = 0;
 next:
-  call png_file_pixel row pal trans bit layout key pixel ?
-  bytes.write out at u32be pixel ?
-  drop pixel
-  add bit bit bits
-  add at at stride
-  sub remaining remaining 1
-  lt 0 remaining -> next done
+  invoke png_file_pixel(row, pal, trans, bit, layout, key, pixel) ?;
+  out.u32be[at] = pixel;
+  drop(pixel);
+  bit = bit +% bits;
+  at = at +% stride;
+  remaining = remaining -% 1;
+  guard 0 < remaining -> next, done;
 done:
-  return ok
+  return ok;
+}
 end
 
 private proc png_file_render_pass in filtered:bytes row:mutbytes out:mutbytes pal:bytes trans:bytes w:word h:word layout:word bits:word key:word pass:word pos:word ok = err =
-  locals x:word y:word dx:word dy:word cols:word rows:word n:word bpp:word i:word kind:word count:word at:word stride:word
-  call png_file_pass w h pass x y dx dy cols rows ?
-  eq cols 0 -> done height
+surface frame {
+  let x:word, y:word, dx:word, dy:word, cols:word, rows:word, n:word, bpp:word, i:word, kind:word, count:word, at:word, stride:word;
+  invoke png_file_pass(w, h, pass, x, y, dx, dy, cols, rows) ?;
+  guard cols == 0 -> done, height;
 height:
-  eq rows 0 -> done start
+  guard rows == 0 -> done, start;
 start:
-  call png_file_row_bytes cols bits n ?
-  add bpp bits 7
-  shr bpp bpp 3
-  shl stride dx 2
-  set i 0
+  invoke png_file_row_bytes(cols, bits, n) ?;
+  bpp = bits +% 7;
+  bpp = bpp >> 3;
+  shl(stride, dx, 2);
+  i = 0;
 clear_prior:
-  bytes.store row i 0 ?
-  add i i 1
-  lt i n -> clear_prior scanline
+  row[i] = 0;
+  i = i +% 1;
+  guard i < n -> clear_prior, scanline;
 scanline:
-  bytes.load kind filtered pos ?
-  add pos pos 1
-  call png_unfilter_inplace filtered[pos,n] row[0,n] kind bpp count ?
-  add pos pos n
-  drop count
-  mul at y w
-  add at at x
-  shl at at 2
-  call png_file_scatter row out pal trans cols layout bits key at stride ?
-  add y y dy
-  sub rows rows 1
-  lt 0 rows -> scanline done
+  kind = filtered[pos];
+  pos = pos +% 1;
+  invoke png_unfilter_inplace(filtered[pos,n], row[0,n], kind, bpp, count) ?;
+  pos = pos +% n;
+  drop(count);
+  at = y *% w;
+  at = at +% x;
+  shl(at, at, 2);
+  invoke png_file_scatter(row, out, pal, trans, cols, layout, bits, key, at, stride) ?;
+  y = y +% dy;
+  rows = rows -% 1;
+  guard 0 < rows -> scanline, done;
 done:
-  return ok
+  return ok;
+}
 end
 
 # A zero offset denotes an absent optional chunk. Otherwise the checked
 # plan supplies its payload offset in the same immutable file.
 private proc png_file_chunk_size in src:bytes data:word size?:word ok = size err =
-  locals length:word
-  eq data 0 -> absent present
-present:
-  sub length data 8
-  bytes.read size src length u32be ?
-  return ok
-absent:
-  set size 0
-  return ok
+surface frame {
+  let length:word;
+  if data != 0 {
+    length = data -% 8;
+    size = src.u32be[length];
+    return ok;
+  }
+  size = 0;
+  return ok;
+}
 end
 
 proc png_file_render in src:bytes filtered:bytes row:mutbytes out:mutbytes w:word h:word layout:word interlace:word pal:word trns:word ffmpeg:word written?:word ok = written err =
-  locals size:word bits:word bytes:word scratch:word total:word pass:word last:word pos:word pal_size:word trns_size:word key:word
-  call png_file_bits layout bits ?
-  call png_file_extent w h bits interlace size ?
-  bytes.len bytes filtered
-  eq bytes size ?
-  call png_file_row_bytes w bits scratch ?
-  bytes.len bytes row
-  eq bytes scratch ?
-  mul total w h
-  shl total total 2
-  bytes.len bytes out
-  le total bytes ?
-  call png_file_chunk_size src pal pal_size ?
-  call png_file_chunk_size src trns trns_size ?
-  call png_file_key src[trns,trns_size] layout ffmpeg key ?
-  set pos 0
-  set pass interlace
-  mul last interlace 7
+surface frame {
+  let size:word, bits:word, bytes:word, scratch:word, total:word, pass:word, last:word, pos:word, pal_size:word, trns_size:word, key:word;
+  invoke png_file_bits(layout, bits) ?;
+  invoke png_file_extent(w, h, bits, interlace, size) ?;
+  bytes = filtered.len;
+  guard bytes == size;
+  invoke png_file_row_bytes(w, bits, scratch) ?;
+  bytes = row.len;
+  guard bytes == scratch;
+  total = w *% h;
+  shl(total, total, 2);
+  bytes = out.len;
+  guard total <= bytes;
+  invoke png_file_chunk_size(src, pal, pal_size) ?;
+  invoke png_file_chunk_size(src, trns, trns_size) ?;
+  invoke png_file_key(src[trns,trns_size], layout, ffmpeg, key) ?;
+  pos = 0;
+  pass = interlace;
+  last = interlace *% 7;
 next_pass:
-  call png_file_render_pass filtered row out src[pal,pal_size] src[trns,trns_size] w h layout bits key pass pos ?
-  add pass pass 1
-  le pass last -> next_pass done
+  invoke png_file_render_pass(filtered, row, out, src[pal,pal_size], src[trns,trns_size], w, h, layout, bits, key, pass, pos) ?;
+  pass = pass +% 1;
+  guard pass <= last -> next_pass, done;
 done:
-  eq pos size ?
-  set written total
-  return ok
+  guard pos == size;
+  written = total;
+  return ok;
+}
 end

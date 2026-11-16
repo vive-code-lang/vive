@@ -6,161 +6,161 @@ import ../../../core/std/strided_range.vive
 bytefields GifPrevious 16 method:u8@0 x:u16le@2 y:u16le@4 width:u16le@6 height:u16le@8 color:u32le@12
 
 proc gif_prepare_canvas in state:mutbytes canvas:mutbytes first:word pitch:word width:word height:word saved:mutbytes left:word top:word w:word h:word colors:bytes alpha:word global:word key:word method:word ok = err =
-  locals n:word previous:word x:word y:word columns:word rows:word at?:word row:word dx:word color:word cell:word
-  bytes.len n canvas
-  eq key 0 -> previous_frame clear_key
-clear_key:
-  set cell 4
-  eq global 0 -> init alpha_key
-alpha_key:
-  lt alpha 256 -> init use_background
-use_background:
-  set cell 0
-init:
-  shl row width 2
-  call byte_fill_rows colors[cell,4] canvas first pitch row height ?
-  jump remember
-previous_frame:
-  bytes.read previous state GifPrevious.method ?
-  eq previous 2 -> old_box restore
-restore:
-  eq previous 3 else remember
-old_box:
-  bytes.read x state GifPrevious.x ?
-  bytes.read y state GifPrevious.y ?
-  bytes.read columns state GifPrevious.width ?
-  bytes.read rows state GifPrevious.height ?
-  shl row columns 2
-  shl dx x 2
-  call byte_row_offset first n pitch y dx row at ?
-  eq previous 2 -> clear_old restore_old
-clear_old:
-  call byte_fill_rows state[12,4] canvas at pitch row rows ?
-  drop at
-  jump remember
-restore_old:
-  call byte_blit_rows saved canvas 0 row at pitch row rows ?
-  drop at
+surface frame {
+  let n:word, previous:word, x:word, y:word, columns:word, rows:word, at:word, row:word, dx:word, color:word, cell:word;
+  n = canvas.len;
+  if key != 0 {
+    cell = 4;
+    guard global == 0 -> init, alpha_key;
+  alpha_key:
+    guard alpha < 256 -> init, use_background;
+  use_background:
+    cell = 0;
+  init:
+    shl(row, width, 2);
+    invoke byte_fill_rows(colors[cell,4], canvas, first, pitch, row, height) ?;
+    goto remember;
+  }
+  bytes.read(previous, state, GifPrevious.method) ?;
+  if previous != 2 {
+    guard previous == 3 else remember;
+  }
+  bytes.read(x, state, GifPrevious.x) ?;
+  bytes.read(y, state, GifPrevious.y) ?;
+  bytes.read(columns, state, GifPrevious.width) ?;
+  bytes.read(rows, state, GifPrevious.height) ?;
+  shl(row, columns, 2);
+  shl(dx, x, 2);
+  invoke byte_row_offset(first, n, pitch, y, dx, row, at) ?;
+  if previous == 2 {
+    invoke byte_fill_rows(state[12,4], canvas, at, pitch, row, rows) ?;
+    drop(at);
+    goto remember;
+  }
+  invoke byte_blit_rows(saved, canvas, 0, row, at, pitch, row, rows) ?;
+  drop(at);
 remember:
-  eq method 3 -> snapshot background
-snapshot:
-  shl row w 2
-  shl dx left 2
-  call byte_row_offset first n pitch top dx row at ?
-  call byte_blit_rows canvas saved at pitch 0 row row h ?
-  drop at
-  jump save
-background:
-  eq method 2 else save
-  set cell 0
-  lt alpha 256 -> transparent fill
-transparent:
-  set cell 4
-fill:
-  bytes.read color colors cell u32le ?
-  bytes.write state GifPrevious.color color ?
+  if method == 3 {
+    shl(row, w, 2);
+    shl(dx, left, 2);
+    invoke byte_row_offset(first, n, pitch, top, dx, row, at) ?;
+    invoke byte_blit_rows(canvas, saved, at, pitch, 0, row, row, h) ?;
+    drop(at);
+    goto save;
+  }
+  guard method == 2 else save;
+  cell = 0;
+  if alpha < 256 {
+    cell = 4;
+  }
+  color = colors.u32le[cell];
+  bytes.write(state, GifPrevious.color, color) ?;
 save:
-  bytes.write state GifPrevious.method method ?
-  bytes.write state GifPrevious.x left ?
-  bytes.write state GifPrevious.y top ?
-  bytes.write state GifPrevious.width w ?
-  bytes.write state GifPrevious.height h ?
-  return ok
+  bytes.write(state, GifPrevious.method, method) ?;
+  bytes.write(state, GifPrevious.x, left) ?;
+  bytes.write(state, GifPrevious.y, top) ?;
+  bytes.write(state, GifPrevious.width, w) ?;
+  bytes.write(state, GifPrevious.height, h) ?;
+  return ok;
+}
 end
 
 # GIF interlace transmits the rows in four passes, even on very short images.
 private proc gif_display_y in ordinal:word height:word interlace:word row?:word ok = row err =
-  locals at:word count:word
-  lt ordinal height ?
-  eq interlace 0 -> linear interleaved
-linear:
-  set row ordinal
-  return ok
-interleaved:
-  add count height 7
-  shr count count 3
-  lt ordinal count -> eight pass_two
-eight:
-  shl row ordinal 3
-  return ok
-pass_two:
-  sub at ordinal count
-  add count height 3
-  shr count count 3
-  lt at count -> four pass_three
-four:
-  shl at at 3
-  add row at 4
-  return ok
-pass_three:
-  sub at at count
-  add count height 1
-  shr count count 2
-  lt at count -> two pass_four
-two:
-  shl at at 2
-  add row at 2
-  return ok
-pass_four:
-  sub at at count
-  shl at at 1
-  add row at 1
-  return ok
+surface frame {
+  let at:word, count:word;
+  guard ordinal < height;
+  if interlace == 0 {
+    row = ordinal;
+    return ok;
+  }
+  count = height +% 7;
+  count = count >> 3;
+  if ordinal < count {
+    shl(row, ordinal, 3);
+    return ok;
+  }
+  at = ordinal -% count;
+  count = height +% 3;
+  count = count >> 3;
+  if at < count {
+    shl(at, at, 3);
+    row = at +% 4;
+    return ok;
+  }
+  at = at -% count;
+  count = height +% 1;
+  count = count >> 2;
+  if at < count {
+    shl(at, at, 2);
+    row = at +% 2;
+    return ok;
+  }
+  at = at -% count;
+  shl(at, at, 1);
+  row = at +% 1;
+  return ok;
+}
 end
 
 private proc gif_expand_row in indices:bytes palette:bytes alpha:word dst:mutbytes ok = err =
-  locals size:word n:word x:word at:word pos:word index:word color:word
-  bytes.len n indices
-  bytes.len size palette
-  eq size 1024 ?
-  bytes.len size dst
-  shl at n 2
-  le at size ?
-  set x 0
-  set at 0
-  lt alpha 256 -> overlay opaque
+surface frame {
+  let size:word, n:word, x:word, at:word, pos:word, index:word, color:word;
+  n = indices.len;
+  size = palette.len;
+  guard size == 1024;
+  size = dst.len;
+  shl(at, n, 2);
+  guard at <= size;
+  x = 0;
+  at = 0;
+  guard alpha < 256 -> overlay, opaque;
 opaque:
-  lt x n else done
-  bytes.load index indices x ?
-  shl pos index 2
-  bytes.read color palette pos u32le ?
-  bytes.write dst at u32le color ?
-  add x x 1
-  add at at 4
-  jump opaque
+  guard x < n else done;
+  index = indices[x];
+  shl(pos, index, 2);
+  color = palette.u32le[pos];
+  dst.u32le[at] = color;
+  x = x +% 1;
+  at = at +% 4;
+  goto opaque;
 overlay:
-  lt x n else done
-  bytes.load index indices x ?
-  eq index alpha -> advance visible
-visible:
-  shl pos index 2
-  bytes.read color palette pos u32le ?
-  bytes.write dst at u32le color ?
-advance:
-  add x x 1
-  add at at 4
-  jump overlay
+  guard x < n else done;
+  index = indices[x];
+  if index != alpha {
+    shl(pos, index, 2);
+    color = palette.u32le[pos];
+    dst.u32le[at] = color;
+  }
+  x = x +% 1;
+  at = at +% 4;
+  goto overlay;
 done:
-  return ok
+  return ok;
+}
 end
 
 proc gif_paint_row in canvas:mutbytes first:word pitch:word left:word top:word width:word height:word ordinal:word interlace:word indices:bytes palette:bytes alpha:word ok = err =
-  locals y?:word absolute:word n:word dx:word bytes:word at?:word
-  call gif_display_y ordinal height interlace y ?
-  add absolute top y
-  bytes.len n canvas
-  shl dx left 2
-  shl bytes width 2
-  call byte_row_offset first n pitch absolute dx bytes at ?
-  call gif_expand_row indices[0,width] palette alpha canvas[at,bytes] ?
-  return ok
+surface frame {
+  let y:word, absolute:word, n:word, dx:word, bytes:word, at:word;
+  invoke gif_display_y(ordinal, height, interlace, y) ?;
+  absolute = top +% y;
+  n = canvas.len;
+  shl(dx, left, 2);
+  shl(bytes, width, 2);
+  invoke byte_row_offset(first, n, pitch, absolute, dx, bytes, at) ?;
+  invoke gif_expand_row(indices[0,width], palette, alpha, canvas[at,bytes]) ?;
+  return ok;
+}
 end
 
 # Frames returned by a custom allocator may share a storage object. Their
 # active rows must remain separate while the consumer retains the old frame.
 proc gif_canvases_disjoint in left:word lwidth:word lrows:word lpitch:word right:word rwidth:word rrows:word rpitch:word ok = err =
-  locals relation?:word
-  call byte_rows_relation left lwidth lrows lpitch right rwidth rrows rpitch relation ?
-  lt relation 2 ?
-  return ok
+surface frame {
+  let relation:word;
+  invoke byte_rows_relation(left, lwidth, lrows, lpitch, right, rwidth, rrows, rpitch, relation) ?;
+  guard relation < 2;
+  return ok;
+}
 end

@@ -3,257 +3,262 @@ import ../../core/std/crc32.vive
 
 # PNG CRC32 is reflected, including the four-byte type and all chunk data.
 proc png_file_crc in src:bytes start:word end:word ok = err =
-  locals crc:word size:word stored:word
-  set crc 0xffffffff
-  lt start end else done
-  sub size end start
-  call crc32_ieee_update src[start,size] crc ?
+surface frame {
+  let crc:word, size:word, stored:word;
+  crc = 0xffffffff;
+  guard start < end else done;
+  size = end -% start;
+  invoke crc32_ieee_update(src[start,size], crc) ?;
 done:
-  xor crc crc 0xffffffff
-  bytes.read stored src end u32be ?
-  eq stored crc ?
-  return ok
+  crc = crc ^ 0xffffffff;
+  stored = src.u32be[end];
+  guard stored == crc;
+  return ok;
+}
 end
 
 private proc png_file_ihdr in src:bytes width?:word height?:word layout?:word interlace?:word ok = width height layout interlace err =
-  locals x:word w:word h:word format:word bits:word inter:word start:word stop:word
-  bytes.read x src 0 u64be ?
-  eq x 0x89504e470d0a1a0a ?
-  bytes.read x src 8 u32be ?
-  eq x 13 ?
-  bytes.read x src 12 u32be ?
-  eq x 0x49484452 ?
-  set start 12
-  set stop 29
-  call png_file_crc src start stop ?
-  bytes.read w src 16 u32be ?
-  bytes.read h src 20 u32be ?
-  lt 0 w ?
-  lt 0 h ?
-  le w 0x7fffffff ?
-  le h 0x7fffffff ?
-  mul x w h
-  le x 0x4000000 ?
-  bytes.read format src 24 u16be ?
-  call png_file_bits format bits ?
-  bytes.read x src 26 u16be ?
-  eq x 0 ?
-  bytes.load inter src 28 ?
-  le inter 1 ?
-  set width w
-  set height h
-  set layout format
-  set interlace inter
-  return ok
+surface frame {
+  let x:word, w:word, h:word, format:word, bits:word, inter:word, start:word, stop:word;
+  x = src.u64be[0];
+  guard x == 0x89504e470d0a1a0a;
+  x = src.u32be[8];
+  guard x == 13;
+  x = src.u32be[12];
+  guard x == 0x49484452;
+  start = 12;
+  stop = 29;
+  invoke png_file_crc(src, start, stop) ?;
+  w = src.u32be[16];
+  h = src.u32be[20];
+  guard 0 < w;
+  guard 0 < h;
+  guard w <= 0x7fffffff;
+  guard h <= 0x7fffffff;
+  x = w *% h;
+  guard x <= 0x4000000;
+  format = src.u16be[24];
+  invoke png_file_bits(format, bits) ?;
+  x = src.u16be[26];
+  guard x == 0;
+  inter = src[28];
+  guard inter <= 1;
+  width = w;
+  height = h;
+  layout = format;
+  interlace = inter;
+  return ok;
+}
 end
 
 # Read just the first IHDR, so a caller may determine allocation size.
 proc png_file_header in src:bytes width?:word height?:word ok = width height err =
-  locals layout:word inter:word
-  call png_file_ihdr src width height layout inter ?
-  return ok
+surface frame {
+  let layout:word, inter:word;
+  invoke png_file_ihdr(src, width, height, layout, inter) ?;
+  return ok;
+}
 end
 
 # Chunk lengths are at most 2^31-1; subtraction avoids wrapping at the end
 # of a byte view. Both the data and the four-byte CRC must fit.
 proc png_file_chunk in src:bytes pos:word kind?:word count?:word data?:word next?:word ok = kind count data next err =
-  locals size:word avail:word n:word t:word p:word end:word
-  bytes.len size src
-  le pos size ?
-  sub avail size pos
-  le 12 avail ?
-  sub avail avail 12
-  bytes.read n src pos u32be ?
-  le n 0x7fffffff ?
-  le n avail ?
-  add p pos 4
-  bytes.read t src p u32be ?
-  add p p 4
-  add end p n
-  set kind t
-  set count n
-  set data p
-  add next end 4
-  return ok
+surface frame {
+  let size:word, avail:word, n:word, t:word, p:word, end:word;
+  size = src.len;
+  guard pos <= size;
+  avail = size -% pos;
+  guard 12 <= avail;
+  avail = avail -% 12;
+  n = src.u32be[pos];
+  guard n <= 0x7fffffff;
+  guard n <= avail;
+  p = pos +% 4;
+  t = src.u32be[p];
+  p = p +% 4;
+  end = p +% n;
+  kind = t;
+  count = n;
+  data = p;
+  next = end +% 4;
+  return ok;
+}
 end
 
 proc png_file_name in kind:word ok = err =
-  locals t:word letter:word i:word
-  set t kind
-  set i 4
+surface frame {
+  let t:word, letter:word, i:word;
+  t = kind;
+  i = 4;
 next:
-  and letter t 0xdf
-  le 65 letter ?
-  le letter 90 ?
-  shr t t 8
-  sub i i 1
-  eq i 0 -> done next
+  letter = t & 0xdf;
+  guard 65 <= letter;
+  guard letter <= 90;
+  t = t >> 8;
+  i = i -% 1;
+  guard i == 0 -> done, next;
 done:
-  return ok
+  return ok;
+}
 end
 
 # Validate every chunk before granting sizes for compression or a result.
 # phase is 0 before IDAT, 1 inside its contiguous run, and 2 after it.
 proc png_file_plan in src:bytes width?:word height?:word layout?:word interlace?:word palette?:word trans?:word compressed?:word filtered?:word rowBytes?:word lastIDAT?:word ok = width height layout interlace palette trans compressed filtered rowBytes lastIDAT err =
-  locals w:word h:word format:word inter:word bits:word depth:word color:word limit:word stride:word total:word last:word
-  locals pal:word entries:word trns:word phase:word pos:word kind:word n:word data:word next:word p:word end:word v:word remainder:word size:word
-  call png_file_ihdr src w h format inter ?
-  call png_file_bits format bits ?
-  call png_file_extent w h bits inter limit ?
-  call png_file_row_bytes w bits stride ?
-  shr depth format 8
-  and color format 255
-  bytes.len size src
-  set trns 0
-  set total 0
-  set last 0
-  set pal 0
-  set entries 0
-  set phase 0
-  set pos 33
+surface frame {
+  let w:word, h:word, format:word, inter:word, bits:word, depth:word, color:word, limit:word, stride:word, total:word, last:word;
+  let pal:word, entries:word, trns:word, phase:word, pos:word, kind:word, n:word, data:word, next:word, p:word, end:word, v:word, remainder:word, size:word;
+  invoke png_file_ihdr(src, w, h, format, inter) ?;
+  invoke png_file_bits(format, bits) ?;
+  invoke png_file_extent(w, h, bits, inter, limit) ?;
+  invoke png_file_row_bytes(w, bits, stride) ?;
+  depth = format >> 8;
+  color = format & 255;
+  size = src.len;
+  trns = 0;
+  total = 0;
+  last = 0;
+  pal = 0;
+  entries = 0;
+  phase = 0;
+  pos = 33;
 chunk:
-  call png_file_chunk src pos kind n data next ?
-  call png_file_name kind ?
-  add p pos 4
-  sub end next 4
-  call png_file_crc src p end ?
-  eq kind 0x49444154 -> idat other
-idat:
-  le phase 1 ?
-  set phase 1
-  set last total
-  add total total n
-  le total 0x20000000 ?
-  jump advance
-other:
-  eq phase 1 -> close dispatch
-close:
-  set phase 2
-dispatch:
-  eq kind 0x49454e44 -> iend nonend
-nonend:
-  eq kind 0x504c5445 -> plte nonpalette
-nonpalette:
-  eq kind 0x74524e53 -> trns ancillary
-plte:
-  eq phase 0 ?
-  eq pal 0 ?
-  eq trns 0 ?
-  eq color 0 -> invalid check_gray_alpha
-check_gray_alpha:
-  eq color 4 -> invalid palette_size
-palette_size:
-  lt 0 n ?
-  le n 768 ?
-  divmod entries remainder n 3 ?
-  eq remainder 0 ?
-  eq color 3 -> indexed_limit keep_palette
-indexed_limit:
-  shl v 1 depth
-  le entries v ?
-keep_palette:
-  set pal data
-  jump advance
-trns:
-  eq phase 0 ?
-  eq trns 0 ?
-  eq color 3 -> palette_alpha not_palette_alpha
-palette_alpha:
-  lt 0 entries ?
-  le n entries ?
-  jump keep_trns
-not_palette_alpha:
-  eq color 0 -> gray_key rgb_key
-gray_key:
-  eq n 2 ?
-  jump keep_trns
-rgb_key:
-  eq color 2 ?
-  eq n 6 ?
-keep_trns:
-  set trns data
-  jump advance
-ancillary:
-  # Unknown critical chunks and APNG controls are outside this static profile.
-  and v kind 0x20000000
-  eq v 0x20000000 ?
-  eq kind 0x6163544c -> invalid ac_ok
-ac_ok:
-  eq kind 0x6663544c -> invalid fc_ok
-fc_ok:
-  eq kind 0x66644154 -> invalid advance
-advance:
-  set pos next
-  drop kind
-  drop n
-  drop data
-  drop next
-  jump chunk
-iend:
-  eq n 0 ?
-  eq next size ?
-  lt 0 total ?
-  eq color 3 -> require_palette publish
-require_palette:
-  lt 0 entries ?
-publish:
-  set width w
-  set height h
-  set layout format
-  set interlace inter
-  set palette pal
-  set trans trns
-  set rowBytes stride
-  set compressed total
-  set filtered limit
-  set lastIDAT last
-  return ok
+  invoke png_file_chunk(src, pos, kind, n, data, next) ?;
+  invoke png_file_name(kind) ?;
+  p = pos +% 4;
+  end = next -% 4;
+  invoke png_file_crc(src, p, end) ?;
+  if kind == 0x49444154 {
+    guard phase <= 1;
+    phase = 1;
+    last = total;
+    total = total +% n;
+    guard total <= 0x20000000;
+    goto advance;
+  }
+  if phase == 1 {
+    phase = 2;
+  }
+  if kind != 0x49454e44 {
+    if kind != 0x504c5445 {
+      guard kind == 0x74524e53 -> trns, ancillary;
+    }
+    guard phase == 0;
+    guard pal == 0;
+    guard trns == 0;
+    guard color == 0 -> invalid, check_gray_alpha;
+  check_gray_alpha:
+    guard color == 4 -> invalid, palette_size;
+  palette_size:
+    guard 0 < n;
+    guard n <= 768;
+    divmod(entries, remainder, n, 3) ?;
+    guard remainder == 0;
+    if color == 3 {
+      shl(v, 1, depth);
+      guard entries <= v;
+    }
+    pal = data;
+    goto advance;
+  trns:
+    guard phase == 0;
+    guard trns == 0;
+    if color == 3 {
+      guard 0 < entries;
+      guard n <= entries;
+      goto keep_trns;
+    }
+    if color == 0 {
+      guard n == 2;
+      goto keep_trns;
+    }
+    guard color == 2;
+    guard n == 6;
+  keep_trns:
+    trns = data;
+    goto advance;
+  ancillary:
+    # Unknown critical chunks and APNG controls are outside this static profile.
+    v = kind & 0x20000000;
+    guard v == 0x20000000;
+    guard kind == 0x6163544c -> invalid, ac_ok;
+  ac_ok:
+    guard kind == 0x6663544c -> invalid, fc_ok;
+  fc_ok:
+    guard kind == 0x66644154 -> invalid, advance;
+  advance:
+    pos = next;
+    drop(kind);
+    drop(n);
+    drop(data);
+    drop(next);
+    goto chunk;
+  }
+  guard n == 0;
+  guard next == size;
+  guard 0 < total;
+  if color == 3 {
+    guard 0 < entries;
+  }
+  width = w;
+  height = h;
+  layout = format;
+  interlace = inter;
+  palette = pal;
+  trans = trns;
+  rowBytes = stride;
+  compressed = total;
+  filtered = limit;
+  lastIDAT = last;
+  return ok;
 invalid:
-  return err
+  return err;
+}
 end
 
 # Collect the consecutive IDAT ranges after plan accepted this same immutable
 # file. The destination is private scratch and has exactly the granted length.
 proc png_file_collect in src:bytes dst:mutbytes written?:word ok = written err =
-  locals pos:word kind:word n:word data:word next:word offset:word at:word left:word v:word cap:word
-  bytes.len cap dst
-  set pos 33
-  set offset 0
+surface frame {
+  let pos:word, kind:word, n:word, data:word, next:word, offset:word, at:word, left:word, v:word, cap:word;
+  cap = dst.len;
+  pos = 33;
+  offset = 0;
 chunk:
-  call png_file_chunk src pos kind n data next ?
-  eq kind 0x49454e44 -> done not_end
-not_end:
-  eq kind 0x49444154 -> copy advance
-copy:
-  set at data
-  set left n
-group:
-  le 8 left -> wide tail
-wide:
-  bytes.read v src at u64le ?
-  bytes.write dst offset u64le v ?
-  add at at 8
-  add offset offset 8
-  sub left left 8
-  jump group
-tail:
-  eq left 0 -> advance byte
-byte:
-  bytes.load v src at ?
-  bytes.store dst offset v ?
-  add at at 1
-  add offset offset 1
-  sub left left 1
-  jump tail
-advance:
-  set pos next
-  drop kind
-  drop n
-  drop data
-  drop next
-  jump chunk
-done:
-  eq offset cap ?
-  set written offset
-  return ok
+  invoke png_file_chunk(src, pos, kind, n, data, next) ?;
+  if kind != 0x49454e44 {
+    guard kind == 0x49444154 -> copy, advance;
+  copy:
+    at = data;
+    left = n;
+  group:
+    guard 8 <= left -> wide, tail;
+  wide:
+    v = src.u64le[at];
+    dst.u64le[offset] = v;
+    at = at +% 8;
+    offset = offset +% 8;
+    left = left -% 8;
+    goto group;
+  tail:
+    guard left == 0 -> advance, byte;
+  byte:
+    v = src[at];
+    dst[offset] = v;
+    at = at +% 1;
+    offset = offset +% 1;
+    left = left -% 1;
+    goto tail;
+  advance:
+    pos = next;
+    drop(kind);
+    drop(n);
+    drop(data);
+    drop(next);
+    goto chunk;
+  }
+  guard offset == cap;
+  written = offset;
+  return ok;
+}
 end

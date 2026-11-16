@@ -11,52 +11,60 @@ private foreign trusted nounwind proc shrink c ff_vive_gifd_shrink in job:word s
 private foreign trusted nounwind proc release c ff_vive_gifd_release in job:word ok = err =
 
 private proc drop_packet in item:GifPacket ok - err -
-  locals job:word
-  unpack item job
-  call release job ?
-  return ok
+surface frame {
+  let job:word;
+  unpack(item, job);
+  invoke release(job) ?;
+  return ok;
+}
 end
 private proc return_packet in item:GifPacket size:word ok size err size
-  locals job:word
-  unpack item job
-  call shrink job size else discard
-  return ok
+surface frame {
+  let job:word;
+  unpack(item, job);
+  invoke shrink(job, size) else discard;
+  return ok;
 discard:
-  call release job -> failed failed
+  invoke release(job) -> failed, failed;
 failed:
-  return err
+  return err;
+}
 end
 private proc read_owned in job:word item:GifPacket ok job err job
-  locals size?:word
-  call fill job size else discard
-  call return_packet item size ?
-  return ok
+surface frame {
+  let size:word;
+  invoke fill(job, size) else discard;
+  invoke return_packet(item, size) ?;
+  return ok;
 discard:
-  call drop_packet item -> failed failed
+  invoke drop_packet(item) -> failed, failed;
 failed:
-  return err
+  return err;
+}
 end
 
 proc gif_demux_packet in job:word seekable:word ignore:word ended:word total:word iter:word ok = err =
-  locals next:word token?:GifPacket owner:word
-  eq seekable 0 -> packet enabled
+surface frame {
+  let next:word, token:GifPacket, owner:word;
+  guard seekable == 0 -> packet, enabled;
 enabled:
-  eq ignore 0 -> eof packet
+  guard ignore == 0 -> eof, packet;
 eof:
-  eq ended 0 -> packet count
+  guard ended == 0 -> packet, count;
 count:
-  eq total 0xffffffffffffffff -> replay increment
+  guard total == 0xffffffffffffffff -> replay, increment;
 increment:
-  add next iter 1
-  select.lt next iter 0x7fffffff next iter
-  call advance job next ?
-  lt next total -> replay packet
+  next = iter +% 1;
+  select.lt(next, iter, 0x7fffffff, next, iter);
+  invoke advance(job, next) ?;
+  guard next < total -> replay, packet;
 replay:
-  call rewind job -> packet packet
+  invoke rewind(job) -> packet, packet;
 packet:
-  call allocate job 1024 ?
-  set owner job
-  pack token owner
-  call read_owned job token ?
-  return ok
+  invoke allocate(job, 1024) ?;
+  owner = job;
+  pack(token, owner);
+  invoke read_owned(job, token) ?;
+  return ok;
+}
 end

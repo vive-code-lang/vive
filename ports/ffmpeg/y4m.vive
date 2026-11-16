@@ -3,471 +3,481 @@ import ../../core/std/byte_io.vive
 # The padded image limit is the one used by FFmpeg's av_image_get_buffer_size.
 # For odd dimensions, each chroma plane rounds both axes up independently.
 proc y4m_size in width:word height:word size?:word ok = size err =
-  locals w:word h:word plane:word y:word
-  lt 0 width else refused
-  lt 0 height else refused
-  le width 2147483647 else refused
-  le height 2147483647 else refused
-  add w width 128
-  add h height 128
-  mul plane w h
-  le plane 268435455 else refused
-  mul y width height
-  add w width 1
-  shr w w 1
-  add h height 1
-  shr h h 1
-  mul plane w h
-  add y y plane
-  add size y plane
-  return ok
+surface frame {
+  let w:word, h:word, plane:word, y:word;
+  guard 0 < width else refused;
+  guard 0 < height else refused;
+  guard width <= 2147483647 else refused;
+  guard height <= 2147483647 else refused;
+  w = width +% 128;
+  h = height +% 128;
+  plane = w *% h;
+  guard plane <= 268435455 else refused;
+  y = width *% height;
+  w = width +% 1;
+  w = w >> 1;
+  h = height +% 1;
+  h = h >> 1;
+  plane = w *% h;
+  y = y +% plane;
+  size = y +% plane;
+  return ok;
 refused:
-  return err
+  return err;
+}
 end
 
 # The stream line may occupy at most 128 bytes including LF; a frame line 80.
 private proc y4m_line in src:bytes start:word limit:word next?:word ok = next err =
-  locals pos:word count:word byte:word
-  set pos start
-  set count 0
+surface frame {
+  let pos:word, count:word, byte:word;
+  pos = start;
+  count = 0;
 read:
-  lt count limit else refused
-  bytes.load byte src pos else refused
-  add pos pos 1
-  add count count 1
-  eq byte 10 -> done printable
-printable:
-  le 32 byte else refused
-  le byte 126 else refused
-  jump read
-done:
-  set next pos
-  return ok
+  guard count < limit else refused;
+  bytes.load(byte, src, pos) else refused;
+  pos = pos +% 1;
+  count = count +% 1;
+  if byte != 10 {
+    guard 32 <= byte else refused;
+    guard byte <= 126 else refused;
+    goto read;
+  }
+  next = pos;
+  return ok;
 refused:
-  return err
+  return err;
+}
 end
 
 private proc y4m_number in src:bytes pos:word stop:word value:word ok = err =
-  locals start:word digit:word
-  set start pos
-  set value 0
+surface frame {
+  let start:word, digit:word;
+  start = pos;
+  value = 0;
 scan:
-  lt pos stop -> read done
+  guard pos < stop -> read, done;
 read:
-  bytes.load digit src pos else refused
-  le 48 digit -> digit_high done
+  bytes.load(digit, src, pos) else refused;
+  guard 48 <= digit -> digit_high, done;
 digit_high:
-  le digit 57 -> add_digit done
+  guard digit <= 57 -> add_digit, done;
 add_digit:
-  sub digit digit 48
-  mul value value 10
-  add value value digit
-  le value 2147483647 else refused
-  add pos pos 1
-  jump scan
+  digit = digit -% 48;
+  value = value *% 10;
+  value = value +% digit;
+  guard value <= 2147483647 else refused;
+  pos = pos +% 1;
+  goto scan;
 done:
-  lt start pos else refused
-  return ok
+  guard start < pos else refused;
+  return ok;
 refused:
-  return err
+  return err;
+}
 end
 
 private proc y4m_pair in src:bytes pos:word stop:word num:word den:word ok = err =
-  locals byte:word
-  call y4m_number src pos stop num else refused
-  lt pos stop else refused
-  bytes.load byte src pos else refused
-  eq byte 58 else refused
-  add pos pos 1
-  call y4m_number src pos stop den else refused
-  eq pos stop else refused
-  return ok
+surface frame {
+  let byte:word;
+  invoke y4m_number(src, pos, stop, num) else refused;
+  guard pos < stop else refused;
+  bytes.load(byte, src, pos) else refused;
+  guard byte == 58 else refused;
+  pos = pos +% 1;
+  invoke y4m_number(src, pos, stop, den) else refused;
+  guard pos == stop else refused;
+  return ok;
 refused:
-  return err
+  return err;
+}
 end
 
 # Compare a short ASCII token as a big-endian word; reject a suffix.
 private proc y4m_token in src:bytes pos:word stop:word code:word ok = err =
-  locals n:word byte:word
-  sub n stop pos
-  le n 8 else refused
-  set code 0
-scan:
-  lt pos stop -> read done
-read:
-  bytes.load byte src pos else refused
-  shl code code 8
-  add code code byte
-  add pos pos 1
-  jump scan
-done:
-  return ok
+surface frame {
+  let n:word, byte:word;
+  n = stop -% pos;
+  guard n <= 8 else refused;
+  code = 0;
+  while pos < stop {
+    bytes.load(byte, src, pos) else refused;
+    shl(code, code, 8);
+    code = code +% byte;
+    pos = pos +% 1;
+  }
+  return ok;
 refused:
-  return err
+  return err;
+}
 end
 
 # Seven LE32 fields: width, height, FPS numerator/denominator, sample aspect
 # numerator/denominator (0:0 is unknown), chroma siting (0 center, 1 left).
 # The scalar result is the offset of the first FRAME marker, possibly EOF.
 proc y4m_header in src:bytes info:mutbytes first?:word ok = first err =
-  locals cap:word pos:word limit:word next:word endpos:word start:word stop:word key:word byte:word code:word
-  locals width:word height:word fn:word fd:word an:word ad:word progressive:word chroma:word size:word
-  bytes.len cap info
-  le 28 cap else refused
-  set pos 0
-  set limit 128
-  call y4m_line src pos limit next else refused
-  sub endpos next 1
-  lt 9 endpos else refused
-  set stop 8
-  set code 0
-  call y4m_token src pos stop code else refused
-  eq code 0x595556344d504547 else refused  # YUV4MPEG
-  bytes.load byte src pos else refused
-  eq byte 50 else refused  # 2
-  set pos 9
-  bytes.load byte src pos else refused
-  eq byte 32 else refused
-  set width 0
-  set height 0
-  set fn 0
-  set fd 0
-  set an 0
-  set ad 2147483648
-  set progressive 0
-  set chroma 2
+surface frame {
+  let cap:word, pos:word, limit:word, next:word, endpos:word, start:word, stop:word, key:word, byte:word, code:word;
+  let width:word, height:word, fn:word, fd:word, an:word, ad:word, progressive:word, chroma:word, size:word;
+  cap = info.len;
+  guard 28 <= cap else refused;
+  pos = 0;
+  limit = 128;
+  invoke y4m_line(src, pos, limit, next) else refused;
+  endpos = next -% 1;
+  guard 9 < endpos else refused;
+  stop = 8;
+  code = 0;
+  invoke y4m_token(src, pos, stop, code) else refused;
+  guard code == 0x595556344d504547 else refused;  # YUV4MPEG
+  bytes.load(byte, src, pos) else refused;
+  guard byte == 50 else refused;  # 2
+  pos = 9;
+  bytes.load(byte, src, pos) else refused;
+  guard byte == 32 else refused;
+  width = 0;
+  height = 0;
+  fn = 0;
+  fd = 0;
+  an = 0;
+  ad = 2147483648;
+  progressive = 0;
+  chroma = 2;
 skip:
-  lt pos endpos -> tag done
-tag:
-  bytes.load key src pos else refused
-  add pos pos 1
-  eq key 32 -> skip span
-span:
-  set start pos
-  set stop pos
-find_end:
-  lt stop endpos -> test_end dispatch
-test_end:
-  bytes.load byte src stop else refused
-  eq byte 32 -> dispatch advance
-advance:
-  add stop stop 1
-  jump find_end
-dispatch:
-  eq key 87 -> w maybe_h
-w:
-  eq width 0 else refused
-  call y4m_number src pos stop width else refused
-  lt 0 width else refused
-  jump complete
-maybe_h:
-  eq key 72 -> h maybe_f
-h:
-  eq height 0 else refused
-  call y4m_number src pos stop height else refused
-  lt 0 height else refused
-  jump complete
-maybe_f:
-  eq key 70 -> fps maybe_i
-fps:
-  eq fn 0 else refused
-  call y4m_pair src pos stop fn fd else refused
-  lt 0 fn else refused
-  lt 0 fd else refused
-  jump complete
-maybe_i:
-  eq key 73 -> interlace maybe_a
-interlace:
-  eq progressive 0 else refused
-  call y4m_token src pos stop code else refused
-  eq code 112 else refused  # p
-  set progressive 1
-  jump complete
-maybe_a:
-  eq key 65 -> aspect maybe_c
-aspect:
-  eq ad 2147483648 else refused
-  call y4m_pair src pos stop an ad else refused
-  eq an 0 -> unknown_aspect known_aspect
-unknown_aspect:
-  le ad 1 else refused
-  set ad 0
-  jump complete
-known_aspect:
-  lt 0 ad else refused
-  jump complete
-maybe_c:
-  eq key 67 -> color extension
-color:
-  eq chroma 2 else refused
-  call y4m_token src pos stop code else refused
-  eq code 0x343230 -> center jpeg  # 420
-jpeg:
-  eq code 0x3432306a706567 -> center mpeg2  # 420jpeg
-center:
-  set chroma 0
-  jump complete
-mpeg2:
-  eq code 0x3432306d70656732 else refused  # 420mpeg2
-  set chroma 1
-  jump complete
-extension:
-  eq key 88 else refused  # vendor extension; explicit C determines the layout
-  lt start stop else refused
-  set pos stop
-complete:
-  eq pos stop else refused
-  jump skip
-done:
-  lt 0 fn else refused
-  eq progressive 1 else refused
-  le chroma 1 else refused
-  call y4m_size width height size else refused
-  eq ad 2147483648 -> missing_aspect publish
-missing_aspect:
-  set ad 0
-publish:
-  set pos 0
-  call write_le32 info pos width else refused
-  set pos 4
-  call write_le32 info pos height else refused
-  set pos 8
-  call write_le32 info pos fn else refused
-  set pos 12
-  call write_le32 info pos fd else refused
-  set pos 16
-  call write_le32 info pos an else refused
-  set pos 20
-  call write_le32 info pos ad else refused
-  set pos 24
-  call write_le32 info pos chroma else refused
-  set first next
-  return ok
+  if pos < endpos {
+    bytes.load(key, src, pos) else refused;
+    pos = pos +% 1;
+    guard key == 32 -> skip, span;
+  span:
+    start = pos;
+    stop = pos;
+  find_end:
+    guard stop < endpos -> test_end, dispatch;
+  test_end:
+    bytes.load(byte, src, stop) else refused;
+    guard byte == 32 -> dispatch, advance;
+  advance:
+    stop = stop +% 1;
+    goto find_end;
+  dispatch:
+    if key == 87 {
+      guard width == 0 else refused;
+      invoke y4m_number(src, pos, stop, width) else refused;
+      guard 0 < width else refused;
+      goto complete;
+    }
+    if key == 72 {
+      guard height == 0 else refused;
+      invoke y4m_number(src, pos, stop, height) else refused;
+      guard 0 < height else refused;
+      goto complete;
+    }
+    if key == 70 {
+      guard fn == 0 else refused;
+      invoke y4m_pair(src, pos, stop, fn, fd) else refused;
+      guard 0 < fn else refused;
+      guard 0 < fd else refused;
+      goto complete;
+    }
+    if key == 73 {
+      guard progressive == 0 else refused;
+      invoke y4m_token(src, pos, stop, code) else refused;
+      guard code == 112 else refused;  # p
+      progressive = 1;
+      goto complete;
+    }
+    if key == 65 {
+      guard ad == 2147483648 else refused;
+      invoke y4m_pair(src, pos, stop, an, ad) else refused;
+      if an == 0 {
+        guard ad <= 1 else refused;
+        ad = 0;
+        goto complete;
+      }
+      guard 0 < ad else refused;
+      goto complete;
+    }
+    if key == 67 {
+      guard chroma == 2 else refused;
+      invoke y4m_token(src, pos, stop, code) else refused;
+      guard code == 0x343230 -> center, jpeg;  # 420
+    jpeg:
+      guard code == 0x3432306a706567 -> center, mpeg2;  # 420jpeg
+    center:
+      chroma = 0;
+      goto complete;
+    mpeg2:
+      guard code == 0x3432306d70656732 else refused;  # 420mpeg2
+      chroma = 1;
+      goto complete;
+    }
+    guard key == 88 else refused;  # vendor extension; explicit C determines the layout
+    guard start < stop else refused;
+    pos = stop;
+  complete:
+    guard pos == stop else refused;
+    goto skip;
+  }
+  guard 0 < fn else refused;
+  guard progressive == 1 else refused;
+  guard chroma <= 1 else refused;
+  invoke y4m_size(width, height, size) else refused;
+  if ad == 2147483648 {
+    ad = 0;
+  }
+  pos = 0;
+  invoke write_le32(info, pos, width) else refused;
+  pos = 4;
+  invoke write_le32(info, pos, height) else refused;
+  pos = 8;
+  invoke write_le32(info, pos, fn) else refused;
+  pos = 12;
+  invoke write_le32(info, pos, fd) else refused;
+  pos = 16;
+  invoke write_le32(info, pos, an) else refused;
+  pos = 20;
+  invoke write_le32(info, pos, ad) else refused;
+  pos = 24;
+  invoke write_le32(info, pos, chroma) else refused;
+  first = next;
+  return ok;
 refused:
-  return err
+  return err;
+}
 end
 
 private proc y4m_marker in src:bytes pos:word payload?:word ok = payload err =
-  locals limit:word next:word span:word prefix:word at:word byte:word
-  set limit 80
-  call y4m_line src pos limit next else refused
-  sub span next pos
-  le 6 span else refused
-  call read_le32 src pos prefix else refused
-  eq prefix 0x4d415246 else refused  # FRAM
-  add at pos 4
-  bytes.load byte src at else refused
-  eq byte 69 else refused  # E
-  add at at 1
-  bytes.load byte src at else refused
-  eq byte 10 -> done tags
-tags:
-  eq byte 32 else refused  # optional frame tags follow a space
-done:
-  set payload next
-  return ok
+surface frame {
+  let limit:word, next:word, span:word, prefix:word, at:word, byte:word;
+  limit = 80;
+  invoke y4m_line(src, pos, limit, next) else refused;
+  span = next -% pos;
+  guard 6 <= span else refused;
+  invoke read_le32(src, pos, prefix) else refused;
+  guard prefix == 0x4d415246 else refused;  # FRAM
+  at = pos +% 4;
+  bytes.load(byte, src, at) else refused;
+  guard byte == 69 else refused;  # E
+  at = at +% 1;
+  bytes.load(byte, src, at) else refused;
+  if byte != 10 {
+    guard byte == 32 else refused;  # optional frame tags follow a space
+  }
+  payload = next;
+  return ok;
 refused:
-  return err
+  return err;
+}
 end
 
 proc y4m_frame in src:bytes pos:word size:word payload?:word ok = payload err =
-  locals cap:word next:word
-  lt 0 size else refused
-  call y4m_marker src pos next else refused
-  bytes.len cap src
-  sub cap cap next
-  le size cap else refused
-  set payload next
-  return ok
+surface frame {
+  let cap:word, next:word;
+  guard 0 < size else refused;
+  invoke y4m_marker(src, pos, next) else refused;
+  cap = src.len;
+  cap = cap -% next;
+  guard size <= cap else refused;
+  payload = next;
+  return ok;
 refused:
-  return err
+  return err;
+}
 end
 
 private proc y4m_count_digits in value:word total:word ok = err =
-  locals n:word digit:word
-  set n value
+surface frame {
+  let n:word, digit:word;
+  n = value;
 digit:
-  add total total 1
-  divmod n digit n 10 else refused
-  lt 0 n -> digit done
+  total = total +% 1;
+  divmod(n, digit, n, 10) else refused;
+  guard 0 < n -> digit, done;
 done:
-  return ok
+  return ok;
 refused:
-  return err
+  return err;
+}
 end
 
 private proc y4m_put_number in dst:mutbytes pos:word value:word ok = err =
-  locals i:word n:word q:word byte:word
-  set i pos
-  call y4m_count_digits value i else refused
-  set pos i
-  set n value
+surface frame {
+  let i:word, n:word, q:word, byte:word;
+  i = pos;
+  invoke y4m_count_digits(value, i) else refused;
+  pos = i;
+  n = value;
 digit:
-  divmod q byte n 10 else refused
-  add byte byte 48
-  sub i i 1
-  bytes.store dst i byte else refused
-  set n q
-  lt 0 n -> digit done
+  divmod(q, byte, n, 10) else refused;
+  byte = byte +% 48;
+  i = i -% 1;
+  bytes.store(dst, i, byte) else refused;
+  n = q;
+  guard 0 < n -> digit, done;
 done:
-  return ok
+  return ok;
 refused:
-  return err
+  return err;
+}
 end
 
 private proc y4m_put_text in dst:mutbytes pos:word text:word count:word ok = err =
-  locals n:word value:word byte:word
-  set n count
-  set value text
+surface frame {
+  let n:word, value:word, byte:word;
+  n = count;
+  value = text;
 write:
-  and byte value 255
-  bytes.store dst pos byte else refused
-  add pos pos 1
-  shr value value 8
-  sub n n 1
-  lt 0 n -> write done
+  byte = value & 255;
+  bytes.store(dst, pos, byte) else refused;
+  pos = pos +% 1;
+  value = value >> 8;
+  n = n -% 1;
+  guard 0 < n -> write, done;
 done:
-  return ok
+  return ok;
 refused:
-  return err
+  return err;
+}
 end
 
 # Reduce the frame rate before writing, as FFmpeg's YUV4MPEG2 muxer does.
 private proc y4m_reduce in num:word den:word ok = err =
-  locals a:word b:word q:word r:word
-  eq den 1 -> done setup
+surface frame {
+  let a:word, b:word, q:word, r:word;
+  guard den == 1 -> done, setup;
 setup:
-  set a num
-  set b den
-  set q 0
-  set r 0
+  a = num;
+  b = den;
+  q = 0;
+  r = 0;
 gcd:
-  divmod q r a b else refused
-  set a b
-  set b r
-  lt 0 b -> gcd reduce
+  divmod(q, r, a, b) else refused;
+  a = b;
+  b = r;
+  guard 0 < b -> gcd, reduce;
 reduce:
-  eq a 1 -> done divide
+  guard a == 1 -> done, divide;
 divide:
-  divmod num r num a else refused
-  divmod den r den a else refused
+  divmod(num, r, num, a) else refused;
+  divmod(den, r, den, a) else refused;
 done:
-  return ok
+  return ok;
 refused:
-  return err
+  return err;
+}
 end
 
 # Emit FFmpeg's progressive C420jpeg / C420mpeg2 spelling, including its
 # redundant XYSCSS extension. Validate the dimensions, ratios and the entire
 # destination capacity before the first write.
 proc y4m_write_header in dst:mutbytes width:word height:word fn:word fd:word an:word ad:word chroma:word written?:word ok = written err =
-  locals pos:word need:word cap:word size:word aspect_den:word text:word n:word
-  call y4m_size width height size else refused
-  lt 0 fn else refused
-  le fn 2147483647 else refused
-  lt 0 fd else refused
-  le fd 2147483647 else refused
-  call y4m_reduce fn fd else refused
-  le an 2147483647 else refused
-  le ad 2147483647 else refused
-  set aspect_den ad
-  eq an 0 -> unknown_aspect known_aspect
-unknown_aspect:
-  le ad 1 else refused
-  set aspect_den 0
-  jump color
-known_aspect:
-  lt 0 ad else refused
+surface frame {
+  let pos:word, need:word, cap:word, size:word, aspect_den:word, text:word, n:word;
+  invoke y4m_size(width, height, size) else refused;
+  guard 0 < fn else refused;
+  guard fn <= 2147483647 else refused;
+  guard 0 < fd else refused;
+  guard fd <= 2147483647 else refused;
+  invoke y4m_reduce(fn, fd) else refused;
+  guard an <= 2147483647 else refused;
+  guard ad <= 2147483647 else refused;
+  aspect_den = ad;
+  if an == 0 {
+    guard ad <= 1 else refused;
+    aspect_den = 0;
+    goto color;
+  }
+  guard 0 < ad else refused;
 color:
-  eq chroma 0 -> jpeg_size mpeg_size
-jpeg_size:
-  set need 47
-  jump measure
-mpeg_size:
-  eq chroma 1 else refused
-  set need 49
+  if chroma == 0 {
+    need = 47;
+    goto measure;
+  }
+  guard chroma == 1 else refused;
+  need = 49;
 measure:
-  call y4m_count_digits width need else refused
-  call y4m_count_digits height need else refused
-  call y4m_count_digits fn need else refused
-  call y4m_count_digits fd need else refused
-  call y4m_count_digits an need else refused
-  call y4m_count_digits aspect_den need else refused
-  bytes.len cap dst
-  le need cap else refused
-  set pos 0
-  set text 0x4745504d34565559  # YUV4MPEG
-  set n 8
-  call y4m_put_text dst pos text n else refused
-  set text 0x572032  # 2 W
-  set n 3
-  call y4m_put_text dst pos text n else refused
-  call y4m_put_number dst pos width else refused
-  set text 0x4820  # H
-  set n 2
-  call y4m_put_text dst pos text n else refused
-  call y4m_put_number dst pos height else refused
-  set text 0x4620  # F
-  call y4m_put_text dst pos text n else refused
-  call y4m_put_number dst pos fn else refused
-  set text 58
-  set n 1
-  call y4m_put_text dst pos text n else refused
-  call y4m_put_number dst pos fd else refused
-  set text 0x4120704920  # Ip A
-  set n 5
-  call y4m_put_text dst pos text n else refused
-  call y4m_put_number dst pos an else refused
-  set text 58
-  set n 1
-  call y4m_put_text dst pos text n else refused
-  call y4m_put_number dst pos aspect_den else refused
-  set text 0x3032344320  # C420
-  set n 5
-  call y4m_put_text dst pos text n else refused
-  eq chroma 0 -> jpeg mpeg
-jpeg:
-  set text 0x6765706a  # jpeg
-  set n 4
-  jump extension
-mpeg:
-  set text 0x326765706d  # mpeg2
-  set n 5
+  invoke y4m_count_digits(width, need) else refused;
+  invoke y4m_count_digits(height, need) else refused;
+  invoke y4m_count_digits(fn, need) else refused;
+  invoke y4m_count_digits(fd, need) else refused;
+  invoke y4m_count_digits(an, need) else refused;
+  invoke y4m_count_digits(aspect_den, need) else refused;
+  cap = dst.len;
+  guard need <= cap else refused;
+  pos = 0;
+  text = 0x4745504d34565559;  # YUV4MPEG
+  n = 8;
+  invoke y4m_put_text(dst, pos, text, n) else refused;
+  text = 0x572032;  # 2 W
+  n = 3;
+  invoke y4m_put_text(dst, pos, text, n) else refused;
+  invoke y4m_put_number(dst, pos, width) else refused;
+  text = 0x4820;  # H
+  n = 2;
+  invoke y4m_put_text(dst, pos, text, n) else refused;
+  invoke y4m_put_number(dst, pos, height) else refused;
+  text = 0x4620;  # F
+  invoke y4m_put_text(dst, pos, text, n) else refused;
+  invoke y4m_put_number(dst, pos, fn) else refused;
+  text = 58;
+  n = 1;
+  invoke y4m_put_text(dst, pos, text, n) else refused;
+  invoke y4m_put_number(dst, pos, fd) else refused;
+  text = 0x4120704920;  # Ip A
+  n = 5;
+  invoke y4m_put_text(dst, pos, text, n) else refused;
+  invoke y4m_put_number(dst, pos, an) else refused;
+  text = 58;
+  n = 1;
+  invoke y4m_put_text(dst, pos, text, n) else refused;
+  invoke y4m_put_number(dst, pos, aspect_den) else refused;
+  text = 0x3032344320;  # C420
+  n = 5;
+  invoke y4m_put_text(dst, pos, text, n) else refused;
+  if chroma == 0 {
+    text = 0x6765706a;  # jpeg
+    n = 4;
+    goto extension;
+  }
+  text = 0x326765706d;  # mpeg2
+  n = 5;
 extension:
-  call y4m_put_text dst pos text n else refused
-  set text 0x3d53534353595820  # XYSCSS=
-  set n 8
-  call y4m_put_text dst pos text n else refused
-  eq chroma 0 -> jpeg_end mpeg_end
-jpeg_end:
-  set text 0x0a4745504a303234  # 420JPEG and LF
-  call y4m_put_text dst pos text n else refused
-  jump done
-mpeg_end:
-  set text 0x324745504d303234  # 420MPEG2
-  call y4m_put_text dst pos text n else refused
-  set text 10
-  set n 1
-  call y4m_put_text dst pos text n else refused
+  invoke y4m_put_text(dst, pos, text, n) else refused;
+  text = 0x3d53534353595820;  # XYSCSS=
+  n = 8;
+  invoke y4m_put_text(dst, pos, text, n) else refused;
+  if chroma == 0 {
+    text = 0x0a4745504a303234;  # 420JPEG and LF
+    invoke y4m_put_text(dst, pos, text, n) else refused;
+    goto done;
+  }
+  text = 0x324745504d303234;  # 420MPEG2
+  invoke y4m_put_text(dst, pos, text, n) else refused;
+  text = 10;
+  n = 1;
+  invoke y4m_put_text(dst, pos, text, n) else refused;
 done:
-  set written pos
-  return ok
+  written = pos;
+  return ok;
 refused:
-  return err
+  return err;
+}
 end
 
 proc y4m_write_frame in dst:mutbytes written?:word ok = written err =
-  locals cap:word pos:word text:word n:word
-  bytes.len cap dst
-  le 6 cap else refused
-  set pos 0
-  set text 0x0a454d415246  # FRAME and LF
-  set n 6
-  call y4m_put_text dst pos text n else refused
-  set written pos
-  return ok
+surface frame {
+  let cap:word, pos:word, text:word, n:word;
+  cap = dst.len;
+  guard 6 <= cap else refused;
+  pos = 0;
+  text = 0x0a454d415246;  # FRAME and LF
+  n = 6;
+  invoke y4m_put_text(dst, pos, text, n) else refused;
+  written = pos;
+  return ok;
 refused:
-  return err
+  return err;
+}
 end
 
 # AVFormat keeps its stock parser for layouts, interlacing and semantic
@@ -475,173 +485,171 @@ end
 # propagate checked failure and publish an eighth LE32 field for AVFormat's
 # color range (0 unspecified, 1 limited, 2 full). The standalone ABI has seven.
 proc y4m_select in src:bytes info:mutbytes chosen?:word ok = chosen err =
-  locals pos:word cap:word endpos:word start:word stop:word key:word byte:word span:word prefix:word code:word
-  locals progressive:word chroma:word fps:word first:word range:word at:word
-  bytes.len cap src
-  le 10 cap else other
-  sub endpos cap 1
-  set pos 9
-  set progressive 0
-  set chroma 0
-  set fps 0
-  set range 0
-  set code 0
+surface frame {
+  let pos:word, cap:word, endpos:word, start:word, stop:word, key:word, byte:word, span:word, prefix:word, code:word;
+  let progressive:word, chroma:word, fps:word, first:word, range:word, at:word;
+  cap = src.len;
+  guard 10 <= cap else other;
+  endpos = cap -% 1;
+  pos = 9;
+  progressive = 0;
+  chroma = 0;
+  fps = 0;
+  range = 0;
+  code = 0;
 tag:
-  lt pos endpos -> key done
+  guard pos < endpos -> key, done;
 key:
-  bytes.load key src pos else refused
-  add pos pos 1
-  eq key 32 -> tag span
+  bytes.load(key, src, pos) else refused;
+  pos = pos +% 1;
+  guard key == 32 -> tag, span;
 span:
-  set start pos
-  set stop pos
+  start = pos;
+  stop = pos;
 scan:
-  lt stop endpos -> read dispatch
+  guard stop < endpos -> read, dispatch;
 read:
-  bytes.load byte src stop else refused
-  eq byte 32 -> dispatch next
+  bytes.load(byte, src, stop) else refused;
+  guard byte == 32 -> dispatch, next;
 next:
-  add stop stop 1
-  jump scan
+  stop = stop +% 1;
+  goto scan;
 dispatch:
-  eq key 73 -> interlace maybe_chroma
-interlace:
-  call y4m_token src pos stop code else other
-  eq code 112 else other  # Ip
-  set progressive 1
-  jump advance
-maybe_chroma:
-  eq key 67 -> color maybe_fps
-color:
-  call y4m_token src pos stop code else other
-  eq code 0x343230 -> selected_color jpeg
-jpeg:
-  eq code 0x3432306a706567 -> selected_color mpeg2
-mpeg2:
-  eq code 0x3432306d70656732 else other
-selected_color:
-  set chroma 1
-  jump advance
-maybe_fps:
-  eq key 70 -> rate maybe_ext
-rate:
-  set fps 1
-  jump advance
-maybe_ext:
-  eq key 88 -> extension dimension
-dimension:
-  eq key 87 -> advance height
-height:
-  eq key 72 -> advance aspect
-aspect:
-  eq key 65 else other
-  jump advance
-extension:
+  if key == 73 {
+    invoke y4m_token(src, pos, stop, code) else other;
+    guard code == 112 else other;  # Ip
+    progressive = 1;
+    goto advance;
+  }
+  if key == 67 {
+    invoke y4m_token(src, pos, stop, code) else other;
+    guard code == 0x343230 -> selected_color, jpeg;
+  jpeg:
+    guard code == 0x3432306a706567 -> selected_color, mpeg2;
+  mpeg2:
+    guard code == 0x3432306d70656732 else other;
+  selected_color:
+    chroma = 1;
+    goto advance;
+  }
+  if key == 70 {
+    fps = 1;
+    goto advance;
+  }
+  if key != 88 {
+    guard key == 87 -> advance, height;
+  height:
+    guard key == 72 -> advance, aspect;
+  aspect:
+    guard key == 65 else other;
+    goto advance;
+  }
   # Other vendor tags have no effect on a stream's explicit C420 layout.
-  sub span stop start
-  le 11 span -> color_prefix advance
+  span = stop -% start;
+  guard 11 <= span -> color_prefix, advance;
 color_prefix:
-  add prefix start 8
-  call y4m_token src pos prefix code else refused
-  eq code 0x434f4c4f5252414e -> color_tail advance  # COLORRAN
+  prefix = start +% 8;
+  invoke y4m_token(src, pos, prefix, code) else refused;
+  guard code == 0x434f4c4f5252414e -> color_tail, advance;  # COLORRAN
 color_tail:
-  add prefix start 11
-  call y4m_token src pos prefix code else refused
-  eq code 0x47453d -> range_value advance  # GE=
+  prefix = start +% 11;
+  invoke y4m_token(src, pos, prefix, code) else refused;
+  guard code == 0x47453d -> range_value, advance;  # GE=
 range_value:
-  call y4m_token src pos stop code else other
-  eq code 0x46554c4c -> full maybe_limited  # FULL
-full:
-  set range 2
-  jump advance
-maybe_limited:
-  eq code 0x4c494d49544544 else other  # LIMITED
-  set range 1
+  invoke y4m_token(src, pos, stop, code) else other;
+  if code == 0x46554c4c { # FULL
+    range = 2;
+    goto advance;
+  }
+  guard code == 0x4c494d49544544 else other;  # LIMITED
+  range = 1;
 advance:
-  set pos stop
-  jump tag
+  pos = stop;
+  goto tag;
 done:
-  eq progressive 1 else other
-  eq chroma 1 else other
-  eq fps 1 else other
-  bytes.len cap info
-  le 32 cap else refused
-  call y4m_header src info first else refused
-  set at 28
-  call write_le32 info at range else refused
-  set chosen first
-  return ok
+  guard progressive == 1 else other;
+  guard chroma == 1 else other;
+  guard fps == 1 else other;
+  cap = info.len;
+  guard 32 <= cap else refused;
+  invoke y4m_header(src, info, first) else refused;
+  at = 28;
+  invoke write_le32(info, at, range) else refused;
+  chosen = first;
+  return ok;
 other:
-  set chosen 0
-  return ok
+  chosen = 0;
+  return ok;
 refused:
-  return err
+  return err;
+}
 end
 
 # Append FFmpeg's color range extension to a completed stream header.
 proc y4m_range in dst:mutbytes length:word range:word written?:word ok = written err =
-  locals cap:word pos:word room:word need:word text:word n:word byte:word
-  bytes.len cap dst
-  lt 0 length else refused
-  le length cap else refused
-  sub pos length 1
-  bytes.load byte dst pos else refused
-  eq byte 10 else refused
-  eq range 0 -> unchanged tagged
-unchanged:
-  set written length
-  return ok
-tagged:
-  eq range 1 -> limited full
-limited:
-  set need 20
-  jump prefix
-full:
-  eq range 2 else refused
-  set need 17
+surface frame {
+  let cap:word, pos:word, room:word, need:word, text:word, n:word, byte:word;
+  cap = dst.len;
+  guard 0 < length else refused;
+  guard length <= cap else refused;
+  pos = length -% 1;
+  bytes.load(byte, dst, pos) else refused;
+  guard byte == 10 else refused;
+  if range == 0 {
+    written = length;
+    return ok;
+  }
+  if range == 1 {
+    need = 20;
+    goto prefix;
+  }
+  guard range == 2 else refused;
+  need = 17;
 prefix:
-  sub room cap length
-  le need room else refused
-  set text 0x52524f4c4f435820  # XCOLORR
-  set n 8
-  call y4m_put_text dst pos text n else refused
-  set text 0x3d45474e41  # ANGE=
-  set n 5
-  call y4m_put_text dst pos text n else refused
-  eq range 1 -> limited_tag full_tag
-limited_tag:
-  set text 0x0a444554494d494c  # LIMITED and LF
-  set n 8
-  jump emit
-full_tag:
-  set text 0x0a4c4c5546  # FULL and LF
-  set n 5
+  room = cap -% length;
+  guard need <= room else refused;
+  text = 0x52524f4c4f435820;  # XCOLORR
+  n = 8;
+  invoke y4m_put_text(dst, pos, text, n) else refused;
+  text = 0x3d45474e41;  # ANGE=
+  n = 5;
+  invoke y4m_put_text(dst, pos, text, n) else refused;
+  if range == 1 {
+    text = 0x0a444554494d494c;  # LIMITED and LF
+    n = 8;
+    goto emit;
+  }
+  text = 0x0a4c4c5546;  # FULL and LF
+  n = 5;
 emit:
-  call y4m_put_text dst pos text n else refused
-  set written pos
-  return ok
+  invoke y4m_put_text(dst, pos, text, n) else refused;
+  written = pos;
+  return ok;
 refused:
-  return err
+  return err;
+}
 end
 
 # FFmpeg's timestamp uses the physical file offset and the size of an
 # *untagged* packet. Tagged frames can therefore skip ticks in tiny images.
 proc y4m_packet in header:bytes base:word pos:word size:word pts?:word ok = pts err =
-  locals zero:word next:word n:word stride:word delta:word rest:word
-  set zero 0
-  call y4m_marker header zero next else refused
-  bytes.len n header
-  eq n next else refused
-  lt 0 size else refused
-  le size 2147483641 else refused
-  le base pos else refused
-  le pos 0x7fffffffffffffff else refused
-  add stride size 6
-  sub delta pos base
-  divmod pts rest delta stride else refused
-  return ok
+surface frame {
+  let zero:word, next:word, n:word, stride:word, delta:word, rest:word;
+  zero = 0;
+  invoke y4m_marker(header, zero, next) else refused;
+  n = header.len;
+  guard n == next else refused;
+  guard 0 < size else refused;
+  guard size <= 2147483641 else refused;
+  guard base <= pos else refused;
+  guard pos <= 0x7fffffffffffffff else refused;
+  stride = size +% 6;
+  delta = pos -% base;
+  divmod(pts, rest, delta, stride) else refused;
+  return ok;
 refused:
-  return err
+  return err;
+}
 end
 
 # Seek uses the same nominal packet size even for tagged inputs, as upstream
@@ -660,21 +668,22 @@ end
 # Return rows in the high word and bytes per row in the low word, so native
 # AVFrame strides may be positive, padded or negative without repacking.
 proc y4m_plane in width:word height:word index:word dimensions?:word ok = dimensions err =
-  locals size:word w:word h:word
-  call y4m_size width height size else refused
-  le index 2 else refused
-  set w width
-  set h height
-  eq index 0 -> done chroma
-chroma:
-  add w w 1
-  shr w w 1
-  add h h 1
-  shr h h 1
-done:
-  shl h h 32
-  add dimensions h w
-  return ok
+surface frame {
+  let size:word, w:word, h:word;
+  invoke y4m_size(width, height, size) else refused;
+  guard index <= 2 else refused;
+  w = width;
+  h = height;
+  if index != 0 {
+    w = w +% 1;
+    w = w >> 1;
+    h = h +% 1;
+    h = h >> 1;
+  }
+  shl(h, h, 32);
+  dimensions = h +% w;
+  return ok;
 refused:
-  return err
+  return err;
+}
 end

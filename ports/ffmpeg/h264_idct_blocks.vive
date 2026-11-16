@@ -10,359 +10,368 @@ surface {
 end
 
 private proc coeff in data:bytes pos:word unit:word val?:word ok = val err =
-  eq unit 1 -> narrow wide
-narrow:
-  bytes.read val data pos u16le ?
-  sext val val 16
-  return ok
-wide:
-  bytes.read val data pos u32le ?
-  sext val val 32
-  return ok
+surface frame {
+  if unit == 1 {
+    val = data.u16le[pos];
+    sext(val, val, 16);
+    return ok;
+  }
+  val = data.u32le[pos];
+  sext(val, val, 32);
+  return ok;
+}
 end
 
 private proc put_coeff in data:mutbytes pos:word unit:word val:word ok = err =
-  eq unit 1 -> narrow wide
-narrow:
-  and val val 0xffff
-  bytes.write data pos u16le val ?
-  return ok
-wide:
-  and val val 0xffffffff
-  bytes.write data pos u32le val ?
-  return ok
+surface frame {
+  if unit == 1 {
+    val = val & 0xffff;
+    data.u16le[pos] = val;
+    return ok;
+  }
+  val = val & 0xffffffff;
+  data.u32le[pos] = val;
+  return ok;
+}
 end
 
 private proc add_sample in pixels:mutbytes pos:word unit:word maxval:word delta:word ok = err =
-  locals sample:word clipped:word
-  eq unit 1 -> narrow wide
-narrow:
-  bytes.load sample pixels pos ?
-  jump clip
-wide:
-  bytes.read sample pixels pos u16le ?
+surface frame {
+  let sample:word, clipped:word;
+  if unit == 1 {
+    sample = pixels[pos];
+    goto clip;
+  }
+  sample = pixels.u16le[pos];
 clip:
-  sar clipped delta 6 32
-  add sample sample clipped
-  select.lt clipped maxval sample maxval sample
-  select.lt sample sample 0x8000000000000000 clipped 0
-  eq unit 1 -> byte half
-byte:
-  bytes.store pixels pos sample ?
-  return ok
-half:
-  bytes.write pixels pos u16le sample ?
-  return ok
+  sar(clipped, delta, 6, 32);
+  sample = sample +% clipped;
+  select.lt(clipped, maxval, sample, maxval, sample);
+  select.lt(sample, sample, 0x8000000000000000, clipped, 0);
+  if unit == 1 {
+    pixels[pos] = sample;
+    return ok;
+  }
+  pixels.u16le[pos] = sample;
+  return ok;
+}
 end
 
 # Transform bypass adds residuals directly, wrapping to pixel storage width
 # (8 or 16 bits), as FFmpeg's h264addpx_template.c does.
 private proc add_bypass in pixels:mutbytes pos:word unit:word residual:word ok = err =
-  locals sample:word
-  eq unit 1 -> byte wide
-byte:
-  bytes.load sample pixels pos ?
-  add sample sample residual
-  and sample sample 0xff
-  bytes.store pixels pos sample ?
-  return ok
-wide:
-  bytes.read sample pixels pos u16le ?
-  add sample sample residual
-  and sample sample 0xffff
-  bytes.write pixels pos u16le sample ?
-  return ok
+surface frame {
+  let sample:word;
+  if unit == 1 {
+    sample = pixels[pos];
+    sample = sample +% residual;
+    sample = sample & 0xff;
+    pixels[pos] = sample;
+    return ok;
+  }
+  sample = pixels.u16le[pos];
+  sample = sample +% residual;
+  sample = sample & 0xffff;
+  pixels.u16le[pos] = sample;
+  return ok;
+}
 end
 
 private proc transform4 in data:bytes pos:word step:word unit:word y0?:word y1?:word y2?:word y3?:word ok = y0 y1 y2 y3 err =
-  locals x0:word x1:word x2:word x3:word a0:word a1:word a2:word a3:word at:word
-  set at pos
-  call coeff data at unit x0 ?
-  add at at step
-  call coeff data at unit x1 ?
-  add at at step
-  call coeff data at unit x2 ?
-  add at at step
-  call coeff data at unit x3 ?
-  add a0 x0 x2
-  sub a1 x0 x2
-  sar a2 x1 1 32
-  sub a2 a2 x3
-  sar a3 x3 1 32
-  add a3 x1 a3
-  add y0 a0 a3
-  add y1 a1 a2
-  sub y2 a1 a2
-  sub y3 a0 a3
-  return ok
+surface frame {
+  let x0:word, x1:word, x2:word, x3:word, a0:word, a1:word, a2:word, a3:word, at:word;
+  at = pos;
+  invoke coeff(data, at, unit, x0) ?;
+  at = at +% step;
+  invoke coeff(data, at, unit, x1) ?;
+  at = at +% step;
+  invoke coeff(data, at, unit, x2) ?;
+  at = at +% step;
+  invoke coeff(data, at, unit, x3) ?;
+  a0 = x0 +% x2;
+  a1 = x0 -% x2;
+  sar(a2, x1, 1, 32);
+  a2 = a2 -% x3;
+  sar(a3, x3, 1, 32);
+  a3 = x1 +% a3;
+  y0 = a0 +% a3;
+  y1 = a1 +% a2;
+  y2 = a1 -% a2;
+  y3 = a0 -% a3;
+  return ok;
+}
 end
 
 private proc line4 in block:mutbytes pixels:mutbytes pos:word instep:word dst:word outstep:word unit:word maxval:word pass:word ok = err =
-  locals y0:word y1:word y2:word y3:word
-  call transform4 block pos instep unit y0 y1 y2 y3 ?
-  eq pass 0 -> first pixel_width
-pixel_width:
-  eq pass 2 -> word_pixels second
-word_pixels:
-  sext y0 y0 16
-  sext y1 y1 16
-  sext y2 y2 16
-  sext y3 y3 16
-  jump second
-first:
-  call put_coeff block dst unit y0 ?
-  add dst dst outstep
-  call put_coeff block dst unit y1 ?
-  add dst dst outstep
-  call put_coeff block dst unit y2 ?
-  add dst dst outstep
-  call put_coeff block dst unit y3 ?
-  return ok
+surface frame {
+  let y0:word, y1:word, y2:word, y3:word;
+  invoke transform4(block, pos, instep, unit, y0, y1, y2, y3) ?;
+  if pass != 0 {
+    guard pass == 2 -> word_pixels, second;
+  word_pixels:
+    sext(y0, y0, 16);
+    sext(y1, y1, 16);
+    sext(y2, y2, 16);
+    sext(y3, y3, 16);
+    goto second;
+  }
+  invoke put_coeff(block, dst, unit, y0) ?;
+  dst = dst +% outstep;
+  invoke put_coeff(block, dst, unit, y1) ?;
+  dst = dst +% outstep;
+  invoke put_coeff(block, dst, unit, y2) ?;
+  dst = dst +% outstep;
+  invoke put_coeff(block, dst, unit, y3) ?;
+  return ok;
 second:
-  call add_sample pixels dst unit maxval y0 ?
-  add dst dst outstep
-  call add_sample pixels dst unit maxval y1 ?
-  add dst dst outstep
-  call add_sample pixels dst unit maxval y2 ?
-  add dst dst outstep
-  call add_sample pixels dst unit maxval y3 ?
-  return ok
+  invoke add_sample(pixels, dst, unit, maxval, y0) ?;
+  dst = dst +% outstep;
+  invoke add_sample(pixels, dst, unit, maxval, y1) ?;
+  dst = dst +% outstep;
+  invoke add_sample(pixels, dst, unit, maxval, y2) ?;
+  dst = dst +% outstep;
+  invoke add_sample(pixels, dst, unit, maxval, y3) ?;
+  return ok;
+}
 end
 
 private proc transform8 in data:bytes pos:word step:word unit:word y0?:word y1?:word y2?:word y3?:word y4?:word y5?:word y6?:word y7?:word ok = y0 y1 y2 y3 y4 y5 y6 y7 err =
-  locals x0:word x1:word x2:word x3:word x4:word x5:word x6:word x7:word a0:word a1:word a2:word a3:word a4:word a5:word a6:word a7:word b0:word b1:word b2:word b3:word b4:word b5:word b6:word b7:word half:word at:word
-  set at pos
-  call coeff data at unit x0 ?
-  add at at step
-  call coeff data at unit x1 ?
-  add at at step
-  call coeff data at unit x2 ?
-  add at at step
-  call coeff data at unit x3 ?
-  add at at step
-  call coeff data at unit x4 ?
-  add at at step
-  call coeff data at unit x5 ?
-  add at at step
-  call coeff data at unit x6 ?
-  add at at step
-  call coeff data at unit x7 ?
-  add a0 x0 x4
-  sub a2 x0 x4
-  sar a4 x2 1 32
-  sub a4 a4 x6
-  sar a6 x6 1 32
-  add a6 a6 x2
-  add b0 a0 a6
-  add b2 a2 a4
-  sub b4 a2 a4
-  sub b6 a0 a6
-  sub a1 x5 x3
-  sub a1 a1 x7
-  sar half x7 1 32
-  sub a1 a1 half
-  add a3 x1 x7
-  sub a3 a3 x3
-  sar half x3 1 32
-  sub a3 a3 half
-  sub a5 x7 x1
-  add a5 a5 x5
-  sar half x5 1 32
-  add a5 a5 half
-  add a7 x3 x5
-  add a7 a7 x1
-  sar half x1 1 32
-  add a7 a7 half
-  sar b1 a7 2 32
-  add b1 b1 a1
-  sar b3 a5 2 32
-  add b3 a3 b3
-  sar b5 a3 2 32
-  sub b5 b5 a5
-  sar half a1 2 32
-  sub b7 a7 half
-  add y0 b0 b7
-  add y1 b2 b5
-  add y2 b4 b3
-  add y3 b6 b1
-  sub y4 b6 b1
-  sub y5 b4 b3
-  sub y6 b2 b5
-  sub y7 b0 b7
-  return ok
+surface frame {
+  let x0:word, x1:word, x2:word, x3:word, x4:word, x5:word, x6:word, x7:word, a0:word, a1:word, a2:word, a3:word, a4:word, a5:word, a6:word, a7:word, b0:word, b1:word, b2:word, b3:word, b4:word, b5:word, b6:word, b7:word, half:word, at:word;
+  at = pos;
+  invoke coeff(data, at, unit, x0) ?;
+  at = at +% step;
+  invoke coeff(data, at, unit, x1) ?;
+  at = at +% step;
+  invoke coeff(data, at, unit, x2) ?;
+  at = at +% step;
+  invoke coeff(data, at, unit, x3) ?;
+  at = at +% step;
+  invoke coeff(data, at, unit, x4) ?;
+  at = at +% step;
+  invoke coeff(data, at, unit, x5) ?;
+  at = at +% step;
+  invoke coeff(data, at, unit, x6) ?;
+  at = at +% step;
+  invoke coeff(data, at, unit, x7) ?;
+  a0 = x0 +% x4;
+  a2 = x0 -% x4;
+  sar(a4, x2, 1, 32);
+  a4 = a4 -% x6;
+  sar(a6, x6, 1, 32);
+  a6 = a6 +% x2;
+  b0 = a0 +% a6;
+  b2 = a2 +% a4;
+  b4 = a2 -% a4;
+  b6 = a0 -% a6;
+  a1 = x5 -% x3;
+  a1 = a1 -% x7;
+  sar(half, x7, 1, 32);
+  a1 = a1 -% half;
+  a3 = x1 +% x7;
+  a3 = a3 -% x3;
+  sar(half, x3, 1, 32);
+  a3 = a3 -% half;
+  a5 = x7 -% x1;
+  a5 = a5 +% x5;
+  sar(half, x5, 1, 32);
+  a5 = a5 +% half;
+  a7 = x3 +% x5;
+  a7 = a7 +% x1;
+  sar(half, x1, 1, 32);
+  a7 = a7 +% half;
+  sar(b1, a7, 2, 32);
+  b1 = b1 +% a1;
+  sar(b3, a5, 2, 32);
+  b3 = a3 +% b3;
+  sar(b5, a3, 2, 32);
+  b5 = b5 -% a5;
+  sar(half, a1, 2, 32);
+  b7 = a7 -% half;
+  y0 = b0 +% b7;
+  y1 = b2 +% b5;
+  y2 = b4 +% b3;
+  y3 = b6 +% b1;
+  y4 = b6 -% b1;
+  y5 = b4 -% b3;
+  y6 = b2 -% b5;
+  y7 = b0 -% b7;
+  return ok;
+}
 end
 
 private proc line8 in block:mutbytes pixels:mutbytes pos:word instep:word dst:word outstep:word unit:word maxval:word pass:word ok = err =
-  locals y0:word y1:word y2:word y3:word y4:word y5:word y6:word y7:word
-  call transform8 block pos instep unit y0 y1 y2 y3 y4 y5 y6 y7 ?
-  eq pass 0 -> first second
-first:
-  call put_coeff block dst unit y0 ?
-  add dst dst outstep
-  call put_coeff block dst unit y1 ?
-  add dst dst outstep
-  call put_coeff block dst unit y2 ?
-  add dst dst outstep
-  call put_coeff block dst unit y3 ?
-  add dst dst outstep
-  call put_coeff block dst unit y4 ?
-  add dst dst outstep
-  call put_coeff block dst unit y5 ?
-  add dst dst outstep
-  call put_coeff block dst unit y6 ?
-  add dst dst outstep
-  call put_coeff block dst unit y7 ?
-  return ok
-second:
-  call add_sample pixels dst unit maxval y0 ?
-  add dst dst outstep
-  call add_sample pixels dst unit maxval y1 ?
-  add dst dst outstep
-  call add_sample pixels dst unit maxval y2 ?
-  add dst dst outstep
-  call add_sample pixels dst unit maxval y3 ?
-  add dst dst outstep
-  call add_sample pixels dst unit maxval y4 ?
-  add dst dst outstep
-  call add_sample pixels dst unit maxval y5 ?
-  add dst dst outstep
-  call add_sample pixels dst unit maxval y6 ?
-  add dst dst outstep
-  call add_sample pixels dst unit maxval y7 ?
-  return ok
+surface frame {
+  let y0:word, y1:word, y2:word, y3:word, y4:word, y5:word, y6:word, y7:word;
+  invoke transform8(block, pos, instep, unit, y0, y1, y2, y3, y4, y5, y6, y7) ?;
+  if pass == 0 {
+    invoke put_coeff(block, dst, unit, y0) ?;
+    dst = dst +% outstep;
+    invoke put_coeff(block, dst, unit, y1) ?;
+    dst = dst +% outstep;
+    invoke put_coeff(block, dst, unit, y2) ?;
+    dst = dst +% outstep;
+    invoke put_coeff(block, dst, unit, y3) ?;
+    dst = dst +% outstep;
+    invoke put_coeff(block, dst, unit, y4) ?;
+    dst = dst +% outstep;
+    invoke put_coeff(block, dst, unit, y5) ?;
+    dst = dst +% outstep;
+    invoke put_coeff(block, dst, unit, y6) ?;
+    dst = dst +% outstep;
+    invoke put_coeff(block, dst, unit, y7) ?;
+    return ok;
+  }
+  invoke add_sample(pixels, dst, unit, maxval, y0) ?;
+  dst = dst +% outstep;
+  invoke add_sample(pixels, dst, unit, maxval, y1) ?;
+  dst = dst +% outstep;
+  invoke add_sample(pixels, dst, unit, maxval, y2) ?;
+  dst = dst +% outstep;
+  invoke add_sample(pixels, dst, unit, maxval, y3) ?;
+  dst = dst +% outstep;
+  invoke add_sample(pixels, dst, unit, maxval, y4) ?;
+  dst = dst +% outstep;
+  invoke add_sample(pixels, dst, unit, maxval, y5) ?;
+  dst = dst +% outstep;
+  invoke add_sample(pixels, dst, unit, maxval, y6) ?;
+  dst = dst +% outstep;
+  invoke add_sample(pixels, dst, unit, maxval, y7) ?;
+  return ok;
+}
 end
 
 # Stride is a signed byte displacement. pixels starts at the lowest address;
 # output is the number of reconstructed samples. A rejected layout writes nothing.
 private proc reconstruct_block in pixels:mutbytes block:mutbytes stride:word depth:word side:word mode:word paired:word out?:word ok = out err =
-  locals unit:word mask:word coefsize:word rowbytes:word coefficient_row:word count:word blocklen:word dim:word n:word pitch:word avail:word quo:word rem:word origin:word val:word row:word col:word at:word pos:word instep:word dst:word outstep:word pass:word
-  call pixel_size depth unit ?
-  eq side 4 -> shape check8
+surface frame {
+  let unit:word, mask:word, coefsize:word, rowbytes:word, coefficient_row:word, count:word, blocklen:word, dim:word, n:word, pitch:word, avail:word, quo:word, rem:word, origin:word, val:word, row:word, col:word, at:word, pos:word, instep:word, dst:word, outstep:word, pass:word;
+  invoke pixel_size(depth, unit) ?;
+  guard side == 4 -> shape, check8;
 check8:
-  eq side 8 -> shape failed
+  guard side == 8 -> shape, failed;
 shape:
-  lt 2 mode -> failed layout
+  guard 2 < mode -> failed, layout;
 layout:
-  sub dim side 1
-  mul rowbytes side unit
-  mul coefsize unit 2
-  mul coefficient_row side coefsize
-  mul count side side
-  mul blocklen count coefsize
-  bytes.len n block
-  lt n blocklen -> failed plane
+  dim = side -% 1;
+  rowbytes = side *% unit;
+  coefsize = unit *% 2;
+  coefficient_row = side *% coefsize;
+  count = side *% side;
+  blocklen = count *% coefsize;
+  n = block.len;
+  guard n < blocklen -> failed, plane;
 plane:
-  bytes.len n pixels
-  lt n rowbytes -> failed pitch_check
+  n = pixels.len;
+  guard n < rowbytes -> failed, pitch_check;
 pitch_check:
-  sub pitch 0 stride
-  select.lt pitch stride 0x8000000000000000 stride pitch
-  sub avail n rowbytes
-  divmod quo rem avail dim ?
-  lt quo pitch -> failed pixel_alignment
+  pitch = 0 -% stride;
+  select.lt(pitch, stride, 0x8000000000000000, stride, pitch);
+  avail = n -% rowbytes;
+  divmod(quo, rem, avail, dim) ?;
+  guard quo < pitch -> failed, pixel_alignment;
 pixel_alignment:
-  sub mask unit 1
-  and rem pitch mask
-  eq rem 0 -> ready failed
+  mask = unit -% 1;
+  rem = pitch & mask;
+  guard rem == 0 -> ready, failed;
 ready:
-  mul origin pitch dim
-  select.lt origin stride 0x8000000000000000 0 origin
-  shl mask 1 depth
-  sub mask mask 1
-  eq mode 2 -> bypass transform
-bypass:
-  set row 0
-  set pos 0
-bypass_row:
-  set col 0
-  set at origin
-bypass_pixel:
-  call coeff block pos unit val ?
-  call add_bypass pixels at unit val ?
-  drop val
-  add pos pos coefsize
-  add at at unit
-  add col col 1
-  lt col side -> bypass_pixel bypass_advance
-bypass_advance:
-  add origin origin stride
-  add row row 1
-  lt row side -> bypass_row clear
-transform:
-  set at 0
-  call coeff block at unit val ?
-  add val val 32
-  eq mode 1 -> dc_only full
-dc_only:
-  set rem 0
-  call put_coeff block at unit rem ?
-  set row 0
-dc_row:
-  set col 0
-  set at origin
-dc_pixel:
-  call add_sample pixels at unit mask val ?
-  add at at unit
-  add col col 1
-  lt col side -> dc_pixel dc_next
-dc_next:
-  add origin origin stride
-  add row row 1
-  lt row side -> dc_row done
-full:
-  call put_coeff block at unit val ?
-  set pass 0
-  set col 0
-  set instep coefficient_row
-  set outstep coefficient_row
+  origin = pitch *% dim;
+  select.lt(origin, stride, 0x8000000000000000, 0, origin);
+  shl(mask, 1, depth);
+  mask = mask -% 1;
+  if mode == 2 {
+    row = 0;
+    pos = 0;
+  bypass_row:
+    col = 0;
+    at = origin;
+  bypass_pixel:
+    invoke coeff(block, pos, unit, val) ?;
+    invoke add_bypass(pixels, at, unit, val) ?;
+    drop(val);
+    pos = pos +% coefsize;
+    at = at +% unit;
+    col = col +% 1;
+    guard col < side -> bypass_pixel, bypass_advance;
+  bypass_advance:
+    origin = origin +% stride;
+    row = row +% 1;
+    guard row < side -> bypass_row, clear;
+  }
+  at = 0;
+  invoke coeff(block, at, unit, val) ?;
+  val = val +% 32;
+  if mode == 1 {
+    rem = 0;
+    invoke put_coeff(block, at, unit, rem) ?;
+    row = 0;
+  dc_row:
+    col = 0;
+    at = origin;
+  dc_pixel:
+    invoke add_sample(pixels, at, unit, mask, val) ?;
+    at = at +% unit;
+    col = col +% 1;
+    guard col < side -> dc_pixel, dc_next;
+  dc_next:
+    origin = origin +% stride;
+    row = row +% 1;
+    guard row < side -> dc_row, done;
+  }
+  invoke put_coeff(block, at, unit, val) ?;
+  pass = 0;
+  col = 0;
+  instep = coefficient_row;
+  outstep = coefficient_row;
 line:
-  eq pass 0 -> column column_out
-column:
-  mul pos col coefsize
-  set dst pos
-  jump choose_line
-column_out:
-  mul pos col coefficient_row
-  mul dst col unit
-  add dst dst origin
+  if pass == 0 {
+    pos = col *% coefsize;
+    dst = pos;
+    goto choose_line;
+  }
+  pos = col *% coefficient_row;
+  dst = col *% unit;
+  dst = dst +% origin;
 choose_line:
-  eq side 4 -> four eight
-four:
-  call line4 block pixels pos instep dst outstep unit mask pass ?
-  jump advance
-eight:
-  call line8 block pixels pos instep dst outstep unit mask pass ?
+  if side == 4 {
+    invoke line4(block, pixels, pos, instep, dst, outstep, unit, mask, pass) ?;
+    goto advance;
+  }
+  invoke line8(block, pixels, pos, instep, dst, outstep, unit, mask, pass) ?;
 advance:
-  add col col 1
-  lt col side -> line pass_done
+  col = col +% 1;
+  guard col < side -> line, pass_done;
 pass_done:
-  eq pass 0 -> second clear
+  guard pass == 0 -> second, clear;
 second:
   # The paired 8-bit transform shifts signed 16-bit results. Rounding at the
   # DC input is equivalent modulo 2^16 since the second pass never halves x0.
-  add pass paired 1
-  set instep coefsize
-  set outstep stride
-  set col 0
-  jump line
+  pass = paired +% 1;
+  instep = coefsize;
+  outstep = stride;
+  col = 0;
+  goto line;
 clear:
-  set at 0
+  at = 0;
 clear_word:
-  bytes.write block at u64le 0 ?
-  add at at 8
-  lt at blocklen -> clear_word done
+  block.u64le[at] = 0;
+  at = at +% 8;
+  guard at < blocklen -> clear_word, done;
 done:
-  set out count
-  return ok
+  out = count;
+  return ok;
 failed:
-  return err
+  return err;
+}
 end
 
 proc h264_idct_block in pixels:mutbytes block:mutbytes stride:word depth:word side:word mode:word out?:word ok = out err =
-  locals paired:word
-  set paired 0
-  call reconstruct_block pixels block stride depth side mode paired out ?
-  return ok
+surface frame {
+  let paired:word;
+  paired = 0;
+  invoke reconstruct_block(pixels, block, stride, depth, side, mode, paired, out) ?;
+  return ok;
+}
 end
 
 # FFmpeg's scan8 indices within one luma or chroma nonzero-count cache.
@@ -372,24 +381,25 @@ end
 
 # Read a signed FFmpeg byte offset into the currently admitted parent plane.
 private proc group_position in offsets:bytes index:word low:word limit:word at?:word ok = at err =
-  locals bits:word mag:word pos:word
-  mul pos index 4
-  bytes.read bits offsets pos u32le ?
-  lt bits 0x80000000 -> positive negative
-positive:
-  sub mag limit low
-  lt mag bits -> failed add_offset
-add_offset:
-  add at low bits
-  return ok
-negative:
-  sub mag 0x100000000 bits
-  lt low mag -> failed sub_offset
+surface frame {
+  let bits:word, mag:word, pos:word;
+  pos = index *% 4;
+  bits = offsets.u32le[pos];
+  if bits < 0x80000000 {
+    mag = limit -% low;
+    guard mag < bits -> failed, add_offset;
+  add_offset:
+    at = low +% bits;
+    return ok;
+  }
+  mag = 0x100000000 -% bits;
+  guard low < mag -> failed, sub_offset;
 sub_offset:
-  sub at low mag
-  return ok
+  at = low -% mag;
+  return ok;
 failed:
-  return err
+  return err;
+}
 end
 
 # kind 0 = luma inter 4x4, 1 = luma intra 4x4, 2 = luma 8x8,
@@ -397,276 +407,286 @@ end
 # The adapter passes one native plane, its coefficient bank, signed offsets,
 # and that plane's forty-byte section of FFmpeg's nonzero cache.
 proc h264_idct_group in pixels:mutbytes block:mutbytes offsets:bytes nnz:bytes stride:word depth:word kind:word out?:word ok = out err =
-  locals unit:word side:word width:word height:word slots:word inc:word n:word rowbytes:word pitch:word quo:word rem:word low:word span:word limit:word coeffslot:word coeffspan:word offsize:word pass:word i:word index:word at:word pos:word scan:word hits:word first:word dc:word count:word total:word paired:word neighbor:word
-  call pixel_size depth unit ?
-  select.eq paired kind 5 1 0
-  eq paired 1 -> paired_depth kind_check
-paired_depth:
-  eq depth 8 -> paired_shape failed
-paired_shape:
-  set kind 3
-kind_check:
-  lt 4 kind -> failed init
+surface frame {
+  let unit:word, side:word, width:word, height:word, slots:word, inc:word, n:word, rowbytes:word, pitch:word, quo:word, rem:word, low:word, span:word, limit:word, coeffslot:word, coeffspan:word, offsize:word, pass:word, i:word, index:word, at:word, pos:word, scan:word, hits:word, first:word, dc:word, count:word, total:word, paired:word, neighbor:word;
+  invoke pixel_size(depth, unit) ?;
+  paired = kind == 5;
+  if paired == 1 {
+    guard depth == 8 -> paired_shape, failed;
+  paired_shape:
+    kind = 3;
+  }
+  guard 4 < kind -> failed, init;
 init:
-  select.lt width kind 3 16 8
-  select.eq height kind 3 8 16
-  select.eq side kind 2 8 4
-  select.eq inc kind 2 4 1
-  select.lt slots kind 3 16 8
-  select.eq slots kind 3 4 slots
-  select.eq offsize kind 4 12 slots
-  mul offsize offsize 4
-  bytes.len n offsets
-  lt n offsize -> failed cache
+  select.lt(width, kind, 3, 16, 8);
+  select.eq(height, kind, 3, 8, 16);
+  select.eq(side, kind, 2, 8, 4);
+  select.eq(inc, kind, 2, 4, 1);
+  select.lt(slots, kind, 3, 16, 8);
+  select.eq(slots, kind, 3, 4, slots);
+  select.eq(offsize, kind, 4, 12, slots);
+  offsize = offsize *% 4;
+  n = offsets.len;
+  guard n < offsize -> failed, cache;
 cache:
-  bytes.len n nnz
-  lt n 40 -> failed coefficients
+  n = nnz.len;
+  guard n < 40 -> failed, coefficients;
 coefficients:
-  mul coeffslot unit 32
-  mul coeffspan inc coeffslot
-  mul n slots coeffslot
-  bytes.len rem block
-  lt rem n -> failed plane
+  coeffslot = unit *% 32;
+  coeffspan = inc *% coeffslot;
+  n = slots *% coeffslot;
+  rem = block.len;
+  guard rem < n -> failed, plane;
 plane:
-  mul rowbytes width unit
-  bytes.len n pixels
-  lt n rowbytes -> failed footprint
+  rowbytes = width *% unit;
+  n = pixels.len;
+  guard n < rowbytes -> failed, footprint;
 footprint:
-  sub pitch 0 stride
-  select.lt pitch stride 0x8000000000000000 stride pitch
-  sub rem unit 1
-  and rem rem pitch
-  eq rem 0 -> plane_rows failed
+  pitch = 0 -% stride;
+  select.lt(pitch, stride, 0x8000000000000000, stride, pitch);
+  rem = unit -% 1;
+  rem = rem & pitch;
+  guard rem == 0 -> plane_rows, failed;
 plane_rows:
-  sub rem n rowbytes
-  sub height height 1
-  divmod quo rem rem height ?
-  lt quo pitch -> failed span_ready
+  rem = n -% rowbytes;
+  height = height -% 1;
+  divmod(quo, rem, rem, height) ?;
+  guard quo < pitch -> failed, span_ready;
 span_ready:
-  add height height 1
-  sub low height side
-  mul low low pitch
-  select.lt low stride 0x8000000000000000 0 low
-  sub span side 1
-  mul span span pitch
-  mul rowbytes side unit
-  add span span rowbytes
-  sub limit n span
-  set total 0
-  set pass 0
-  set i 0
+  height = height +% 1;
+  low = height -% side;
+  low = low *% pitch;
+  select.lt(low, stride, 0x8000000000000000, 0, low);
+  span = side -% 1;
+  span = span *% pitch;
+  rowbytes = side *% unit;
+  span = span +% rowbytes;
+  limit = n -% span;
+  total = 0;
+  pass = 0;
+  i = 0;
 scan_slot:
-  set index i
-  eq kind 4 -> chroma422 positioned
+  index = i;
+  guard kind == 4 -> chroma422, positioned;
 chroma422:
-  lt i 4 -> positioned second_row
+  guard i < 4 -> positioned, second_row;
 second_row:
-  add index i 4
+  index = i +% 4;
 positioned:
-  call group_position offsets index low limit at ?
-  eq pass 0 -> advance select
+  invoke group_position(offsets, index, low, limit, at) ?;
+  guard pass == 0 -> advance, select;
 select:
-  set scan index
-  call local_scan8 scan ?
-  bytes.load hits nnz scan ?
-  mul pos i coeffslot
-  call coeff block pos unit first ?
-  eq paired 1 -> pair_hits normal_hits
-pair_hits:
-  xor scan scan 1
-  bytes.load neighbor nnz scan ?
-  add hits hits neighbor
-  eq hits 0 -> intra_dc full
-normal_hits:
-  eq kind 0 -> inter_luma mode
+  scan = index;
+  invoke local_scan8(scan) ?;
+  hits = nnz[scan];
+  pos = i *% coeffslot;
+  invoke coeff(block, pos, unit, first) ?;
+  if paired == 1 {
+    scan = scan ^ 1;
+    neighbor = nnz[scan];
+    hits = hits +% neighbor;
+    guard hits == 0 -> intra_dc, full;
+  }
+  guard kind == 0 -> inter_luma, mode;
 mode:
-  eq kind 2 -> inter_luma intra
+  guard kind == 2 -> inter_luma, intra;
 inter_luma:
-  eq hits 0 -> advance_one check_single
+  guard hits == 0 -> advance_one, check_single;
 check_single:
-  eq hits 1 -> check_dc full
+  guard hits == 1 -> check_dc, full;
 check_dc:
-  eq first 0 -> full dc_only
+  guard first == 0 -> full, dc_only;
 intra:
-  eq hits 0 -> intra_dc full
+  guard hits == 0 -> intra_dc, full;
 intra_dc:
-  eq first 0 -> advance_one dc_only
+  guard first == 0 -> advance_one, dc_only;
 dc_only:
-  set dc 1
-  jump apply
+  dc = 1;
+  goto apply;
 full:
-  set dc 0
+  dc = 0;
 apply:
-  call reconstruct_block pixels[at,span] block[pos,coeffspan] stride depth side dc paired count ?
-  add total total count
-  drop count
+  invoke reconstruct_block(pixels[at,span], block[pos,coeffspan], stride, depth, side, dc, paired, count) ?;
+  total = total +% count;
+  drop(count);
 advance_one:
-  drop first
+  drop(first);
 advance:
-  drop at
-  add i i inc
-  lt i slots -> scan_slot pass_done
+  drop(at);
+  i = i +% inc;
+  guard i < slots -> scan_slot, pass_done;
 pass_done:
-  eq pass 0 -> next done
-next:
-  set pass 1
-  set i 0
-  jump scan_slot
-done:
-  set out total
-  return ok
+  if pass == 0 {
+    pass = 1;
+    i = 0;
+    goto scan_slot;
+  }
+  out = total;
+  return ok;
 failed:
-  return err
+  return err;
+}
 end
 
 # Luma and chroma DC dequantization from the same FFmpeg template. Each
 # butterfly stays in 32-bit arithmetic through the final signed shift.
 private proc dc_row4 in data:bytes at:word unit:word step:word v0?:word v1?:word v2?:word v3?:word ok = v0 v1 v2 v3 err =
-  locals a:word b:word c:word d:word ab:word cd:word diffab:word diffcd:word pos:word
-  set pos at
-  call coeff data pos unit a ?
-  add pos pos step
-  call coeff data pos unit b ?
-  add pos pos step
-  call coeff data pos unit c ?
-  add pos pos step
-  call coeff data pos unit d ?
-  add ab a b
-  sub diffab a b
-  add cd c d
-  sub diffcd c d
-  add v0 ab cd
-  sub v1 ab cd
-  sub v2 diffab diffcd
-  add v3 diffab diffcd
-  return ok
+surface frame {
+  let a:word, b:word, c:word, d:word, ab:word, cd:word, diffab:word, diffcd:word, pos:word;
+  pos = at;
+  invoke coeff(data, pos, unit, a) ?;
+  pos = pos +% step;
+  invoke coeff(data, pos, unit, b) ?;
+  pos = pos +% step;
+  invoke coeff(data, pos, unit, c) ?;
+  pos = pos +% step;
+  invoke coeff(data, pos, unit, d) ?;
+  ab = a +% b;
+  diffab = a -% b;
+  cd = c +% d;
+  diffcd = c -% d;
+  v0 = ab +% cd;
+  v1 = ab -% cd;
+  v2 = diffab -% diffcd;
+  v3 = diffab +% diffcd;
+  return ok;
+}
 end
 
 private proc quantized_dc in dst:mutbytes at:word unit:word qmul:word val:word bias:word shift:word ok = err =
-  locals result:word
-  mul result val qmul
-  add result result bias
-  sar result result shift 32
-  call put_coeff dst at unit result ?
-  return ok
+surface frame {
+  let result:word;
+  result = val *% qmul;
+  result = result +% bias;
+  sar(result, result, shift, 32);
+  invoke put_coeff(dst, at, unit, result) ?;
+  return ok;
+}
 end
 
 private proc dc_column in dst:mutbytes base:word step:word half:word unit:word qmul:word a:word b:word c:word d:word ok = err =
-  locals z0:word z1:word z2:word z3:word val:word at:word bias:word shift:word
-  add z0 a c
-  sub z1 a c
-  sub z2 b d
-  add z3 b d
-  set bias 128
-  set shift 8
-  add val z0 z3
-  call quantized_dc dst base unit qmul val bias shift ?
-  add at base step
-  add val z1 z2
-  call quantized_dc dst at unit qmul val bias shift ?
-  add at base half
-  sub val z1 z2
-  call quantized_dc dst at unit qmul val bias shift ?
-  add at at step
-  sub val z0 z3
-  call quantized_dc dst at unit qmul val bias shift ?
-  return ok
+surface frame {
+  let z0:word, z1:word, z2:word, z3:word, val:word, at:word, bias:word, shift:word;
+  z0 = a +% c;
+  z1 = a -% c;
+  z2 = b -% d;
+  z3 = b +% d;
+  bias = 128;
+  shift = 8;
+  val = z0 +% z3;
+  invoke quantized_dc(dst, base, unit, qmul, val, bias, shift) ?;
+  at = base +% step;
+  val = z1 +% z2;
+  invoke quantized_dc(dst, at, unit, qmul, val, bias, shift) ?;
+  at = base +% half;
+  val = z1 -% z2;
+  invoke quantized_dc(dst, at, unit, qmul, val, bias, shift) ?;
+  at = at +% step;
+  val = z0 -% z3;
+  invoke quantized_dc(dst, at, unit, qmul, val, bias, shift) ?;
+  return ok;
+}
 end
 
 # The 4x4 input is separate. Only the DC slot of each 4x4 output block changes.
 proc h264_idct_luma_dc in dst:mutbytes src:bytes depth:word qmul:word out?:word ok = out err =
-  locals unit:word step:word row:word at:word n:word need:word base:word near:word far:word
-  locals a0:word a1:word a2:word a3:word b0:word b1:word b2:word b3:word c0:word c1:word c2:word c3:word d0:word d1:word d2:word d3:word
-  call pixel_size depth unit ?
-  mul step unit 2
-  mul need step 16
-  bytes.len n src
-  lt n need -> failed output
+surface frame {
+  let unit:word, step:word, row:word, at:word, n:word, need:word, base:word, near:word, far:word;
+  let a0:word, a1:word, a2:word, a3:word, b0:word, b1:word, b2:word, b3:word, c0:word, c1:word, c2:word, c3:word, d0:word, d1:word, d2:word, d3:word;
+  invoke pixel_size(depth, unit) ?;
+  step = unit *% 2;
+  need = step *% 16;
+  n = src.len;
+  guard n < need -> failed, output;
 output:
-  mul need step 241
-  bytes.len n dst
-  lt n need -> failed rows
+  need = step *% 241;
+  n = dst.len;
+  guard n < need -> failed, rows;
 rows:
-  mul row step 4
-  set at 0
-  call dc_row4 src at unit step a0 a1 a2 a3 ?
-  add at at row
-  call dc_row4 src at unit step b0 b1 b2 b3 ?
-  add at at row
-  call dc_row4 src at unit step c0 c1 c2 c3 ?
-  add at at row
-  call dc_row4 src at unit step d0 d1 d2 d3 ?
-  mul near step 16
-  mul far step 64
-  set base 0
-  call dc_column dst base near far unit qmul a0 b0 c0 d0 ?
-  mul base step 32
-  call dc_column dst base near far unit qmul a1 b1 c1 d1 ?
-  mul base step 128
-  call dc_column dst base near far unit qmul a2 b2 c2 d2 ?
-  mul base step 160
-  call dc_column dst base near far unit qmul a3 b3 c3 d3 ?
-  set out 16
-  return ok
+  row = step *% 4;
+  at = 0;
+  invoke dc_row4(src, at, unit, step, a0, a1, a2, a3) ?;
+  at = at +% row;
+  invoke dc_row4(src, at, unit, step, b0, b1, b2, b3) ?;
+  at = at +% row;
+  invoke dc_row4(src, at, unit, step, c0, c1, c2, c3) ?;
+  at = at +% row;
+  invoke dc_row4(src, at, unit, step, d0, d1, d2, d3) ?;
+  near = step *% 16;
+  far = step *% 64;
+  base = 0;
+  invoke dc_column(dst, base, near, far, unit, qmul, a0, b0, c0, d0) ?;
+  base = step *% 32;
+  invoke dc_column(dst, base, near, far, unit, qmul, a1, b1, c1, d1) ?;
+  base = step *% 128;
+  invoke dc_column(dst, base, near, far, unit, qmul, a2, b2, c2, d2) ?;
+  base = step *% 160;
+  invoke dc_column(dst, base, near, far, unit, qmul, a3, b3, c3, d3) ?;
+  out = 16;
+  return ok;
 failed:
-  return err
+  return err;
+}
 end
 
 private proc dc_pair in block:bytes at:word step:word unit:word sum?:word diff?:word ok = sum diff err =
-  locals a:word b:word next:word
-  call coeff block at unit a ?
-  add next at step
-  call coeff block next unit b ?
-  add sum a b
-  sub diff a b
-  return ok
+surface frame {
+  let a:word, b:word, next:word;
+  invoke coeff(block, at, unit, a) ?;
+  next = at +% step;
+  invoke coeff(block, next, unit, b) ?;
+  sum = a +% b;
+  diff = a -% b;
+  return ok;
+}
 end
 
 # Chroma DC blocks are spaced 16 coefficients apart. Load all input DCs
 # before reuse of their slots; the remaining AC coefficients stay untouched.
 proc h264_idct_chroma_dc in block:mutbytes depth:word rows:word qmul:word out?:word ok = out err =
-  locals unit:word step:word pitch:word half:word n:word at:word u0:word v0:word u1:word v1:word u2:word v2:word u3:word v3:word bias:word shift:word val:word zero:word
-  call pixel_size depth unit ?
-  eq rows 2 -> geometry four
+surface frame {
+  let unit:word, step:word, pitch:word, half:word, n:word, at:word, u0:word, v0:word, u1:word, v1:word, u2:word, v2:word, u3:word, v3:word, bias:word, shift:word, val:word, zero:word;
+  invoke pixel_size(depth, unit) ?;
+  guard rows == 2 -> geometry, four;
 four:
-  eq rows 4 -> geometry failed
+  guard rows == 4 -> geometry, failed;
 geometry:
-  mul step unit 32
-  mul pitch step 2
-  mul half pitch 2
-  mul n rows pitch
-  sub n n step
-  mul at unit 2
-  add n n at
-  bytes.len at block
-  lt at n -> failed begin
+  step = unit *% 32;
+  pitch = step *% 2;
+  half = pitch *% 2;
+  n = rows *% pitch;
+  n = n -% step;
+  at = unit *% 2;
+  n = n +% at;
+  at = block.len;
+  guard at < n -> failed, begin;
 begin:
-  set zero 0
-  call dc_pair block zero step unit u0 v0 ?
-  call dc_pair block pitch step unit u1 v1 ?
-  eq rows 2 -> small wide
-small:
-  set bias 0
-  set shift 7
-  add val u0 u1
-  call quantized_dc block zero unit qmul val bias shift ?
-  add val v0 v1
-  call quantized_dc block step unit qmul val bias shift ?
-  sub val u0 u1
-  call quantized_dc block pitch unit qmul val bias shift ?
-  add at pitch step
-  sub val v0 v1
-  call quantized_dc block at unit qmul val bias shift ?
-  set out 4
-  return ok
-wide:
-  call dc_pair block half step unit u2 v2 ?
-  add at half pitch
-  call dc_pair block at step unit u3 v3 ?
-  call dc_column block zero pitch half unit qmul u0 u1 u2 u3 ?
-  call dc_column block step pitch half unit qmul v0 v1 v2 v3 ?
-  set out 8
-  return ok
+  zero = 0;
+  invoke dc_pair(block, zero, step, unit, u0, v0) ?;
+  invoke dc_pair(block, pitch, step, unit, u1, v1) ?;
+  if rows == 2 {
+    bias = 0;
+    shift = 7;
+    val = u0 +% u1;
+    invoke quantized_dc(block, zero, unit, qmul, val, bias, shift) ?;
+    val = v0 +% v1;
+    invoke quantized_dc(block, step, unit, qmul, val, bias, shift) ?;
+    val = u0 -% u1;
+    invoke quantized_dc(block, pitch, unit, qmul, val, bias, shift) ?;
+    at = pitch +% step;
+    val = v0 -% v1;
+    invoke quantized_dc(block, at, unit, qmul, val, bias, shift) ?;
+    out = 4;
+    return ok;
+  }
+  invoke dc_pair(block, half, step, unit, u2, v2) ?;
+  at = half +% pitch;
+  invoke dc_pair(block, at, step, unit, u3, v3) ?;
+  invoke dc_column(block, zero, pitch, half, unit, qmul, u0, u1, u2, u3) ?;
+  invoke dc_column(block, step, pitch, half, unit, qmul, v0, v1, v2, v3) ?;
+  out = 8;
+  return ok;
 failed:
-  return err
+  return err;
+}
 end

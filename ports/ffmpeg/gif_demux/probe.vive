@@ -3,59 +3,62 @@
 import ../gif_wire/fields.vive
 
 proc gif_demux_probe in data:bytes ok = err =
-  locals width:word height:word size:word
-  call gif_signature data ?
-  bytes.read width data GifScreen.width ?
-  bytes.len size data
-  eq size 9 -> partial full
-partial:
-  # The registered AVProbeData convention pads the missing high byte with zero.
-  bytes.load height data 8 ?
-  jump check
-full:
-  bytes.read height data GifScreen.height ?
+surface frame {
+  let width:word, height:word, size:word;
+  invoke gif_signature(data) ?;
+  bytes.read(width, data, GifScreen.width) ?;
+  size = data.len;
+  if size == 9 {
+    # The registered AVProbeData convention pads the missing high byte with zero.
+    height = data[8];
+    goto check;
+  }
+  bytes.read(height, data, GifScreen.height) ?;
 check:
-  lt 0 width ?
-  lt 0 height ?
-  return ok
+  guard 0 < width;
+  guard 0 < height;
+  return ok;
+}
 end
 
 proc gif_demux_application_id in data:bytes ok = err =
-  call gif_loop_application_id data ?
-  return ok
+surface frame {
+  invoke gif_loop_application_id(data) ?;
+  return ok;
+}
 end
 
 # Describe one available AVIO window without consuming part of a split payload.
 # The caller can issue the original seek from the byte following its length.
 proc gif_demux_block_window in data:bytes used?:word pending?:word ended?:word ok = used pending ended err =
-  locals size:word pos:word n:word left:word
-  bytes.len size data
-  set pos 0
+surface frame {
+  let size:word, pos:word, n:word, left:word;
+  size = data.len;
+  pos = 0;
 record:
-  eq pos size -> boundary length
-length:
-  bytes.load n data pos ?
-  add pos pos 1
-  eq n 0 -> end_block payload
-payload:
-  sub left size pos
-  lt left n -> split complete
-complete:
-  add pos pos n
-  jump record
-split:
-  set used pos
-  set pending n
-  set ended 0
-  return ok
-boundary:
-  set used pos
-  set pending 0
-  set ended 0
-  return ok
+  if pos != size {
+    n = data[pos];
+    pos = pos +% 1;
+    guard n == 0 -> end_block, payload;
+  payload:
+    left = size -% pos;
+    if !(left < n) {
+      pos = pos +% n;
+      goto record;
+    }
+    used = pos;
+    pending = n;
+    ended = 0;
+    return ok;
+  }
+  used = pos;
+  pending = 0;
+  ended = 0;
+  return ok;
 end_block:
-  set used pos
-  set pending 0
-  set ended 1
-  return ok
+  used = pos;
+  pending = 0;
+  ended = 1;
+  return ok;
+}
 end

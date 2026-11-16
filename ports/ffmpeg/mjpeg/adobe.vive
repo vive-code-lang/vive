@@ -8,262 +8,263 @@ import header.vive
 # interpolation averages horizontal neighbors first, then vertical neighbors.
 # Write backwards so the tightly packed coded plane remains available in place.
 private proc jpeg_adobe_widen in state:owner dst:mutbytes index:word w:word h:word ok = err =
-  locals base:word at:word cw:word ch:word offset:word x:word y:word x0:word x1:word y0:word y1:word a:word b:word p:word q:word v:word
-  set base 0
-  call jpeg_component index base ?
-  add at base 8
-  owner.load cw state at ?
-  add at base 9
-  owner.load ch state at ?
-  eq cw w -> same_width expand
+surface frame {
+  let base:word, at:word, cw:word, ch:word, offset:word, x:word, y:word, x0:word, x1:word, y0:word, y1:word, a:word, b:word, p:word, q:word, v:word;
+  base = 0;
+  invoke jpeg_component(index, base) ?;
+  at = base +% 8;
+  owner.load(cw, state, at) ?;
+  at = base +% 9;
+  owner.load(ch, state, at) ?;
+  guard cw == w -> same_width, expand;
 same_width:
-  eq ch h -> done expand
+  guard ch == h -> done, expand;
 expand:
-  add at base 7
-  owner.load offset state at ?
-  set y h
+  at = base +% 7;
+  owner.load(offset, state, at) ?;
+  y = h;
 row:
-  sub y y 1
-  eq h ch -> full_y half_y
-full_y:
-  set y0 y
-  set y1 y
-  jump start_row
-half_y:
-  shr y0 y 1
-  add y1 y 1
-  shr y1 y1 1
-  lt y1 ch -> start_row end_y
+  y = y -% 1;
+  if h == ch {
+    y0 = y;
+    y1 = y;
+    goto start_row;
+  }
+  y0 = y >> 1;
+  y1 = y +% 1;
+  y1 = y1 >> 1;
+  guard y1 < ch -> start_row, end_y;
 end_y:
-  set y1 y0
+  y1 = y0;
 start_row:
-  set x w
+  x = w;
 column:
-  sub x x 1
-  eq w cw -> full_x half_x
-full_x:
-  set x0 x
-  set x1 x
-  jump sample
-half_x:
-  shr x0 x 1
-  add x1 x 1
-  shr x1 x1 1
-  lt x1 cw -> sample end_x
+  x = x -% 1;
+  if w == cw {
+    x0 = x;
+    x1 = x;
+    goto sample;
+  }
+  x0 = x >> 1;
+  x1 = x +% 1;
+  x1 = x1 >> 1;
+  guard x1 < cw -> sample, end_x;
 end_x:
-  set x1 x0
+  x1 = x0;
 sample:
-  mul p y0 cw
-  add p p offset
-  add at p x0
-  bytes.load a dst at ?
-  add at p x1
-  bytes.load v dst at ?
-  add a a v
-  shr a a 1
-  mul q y1 cw
-  add q q offset
-  add at q x0
-  bytes.load b dst at ?
-  add at q x1
-  bytes.load v dst at ?
-  add b b v
-  shr b b 1
-  add v a b
-  shr v v 1
-  mul at y w
-  add at at x
-  add at at offset
-  bytes.store dst at v ?
-  lt 0 x -> column next_row
+  p = y0 *% cw;
+  p = p +% offset;
+  at = p +% x0;
+  a = dst[at];
+  at = p +% x1;
+  v = dst[at];
+  a = a +% v;
+  a = a >> 1;
+  q = y1 *% cw;
+  q = q +% offset;
+  at = q +% x0;
+  b = dst[at];
+  at = q +% x1;
+  v = dst[at];
+  b = b +% v;
+  b = b >> 1;
+  v = a +% b;
+  v = v >> 1;
+  at = y *% w;
+  at = at +% x;
+  at = at +% offset;
+  dst[at] = v;
+  guard 0 < x -> column, next_row;
 next_row:
-  lt 0 y -> row done
+  guard 0 < y -> row, done;
 done:
-  return ok
+  return ok;
+}
 end
 
 # A standalone FFmpeg frame starts zeroed. Keep padded DCT samples where
 # the stock 16-bit fourth-plane resizer can expose bytes from the coded block.
 proc jpeg_prepare_alpha in state:owner dst:mutbytes ok = err =
-  locals flag:word at:word end:word
-  owner.load flag state 13 ?
-  eq flag 0 -> done clear
+surface frame {
+  let flag:word, at:word, end:word;
+  owner.load(flag, state, 13) ?;
+  guard flag == 0 -> done, clear;
 clear:
-  owner.load at state 387 ?
-  shl at at 1
-  owner.load end state 4 ?
+  owner.load(at, state, 387) ?;
+  shl(at, at, 1);
+  owner.load(end, state, 4) ?;
 word:
-  bytes.write dst at u16le 0 ?
-  add at at 2
-  lt at end -> word done
+  dst.u16le[at] = 0;
+  at = at +% 2;
+  guard at < end -> word, done;
 done:
-  return ok
+  return ok;
+}
 end
 
 # FFmpeg 8.1.1 widens horizontal uint16 samples but vertically copies or
 # averages only width bytes of each 2*width-byte row. Preserve that exact view.
 private proc jpeg_stock_wide_alpha in state:owner dst:mutbytes ok = err =
-  locals w:word h:word cw:word ch:word offset:word stride:word y:word x:word row:word left:word right:word at:word other:word value:word a:word b:word bottom:word
-  owner.load w state 0 ?
-  owner.load h state 1 ?
-  owner.load cw state 388 ?
-  owner.load ch state 389 ?
-  owner.load offset state 387 ?
-  shl offset offset 1
-  shl stride w 1
-  set y 0
+surface frame {
+  let w:word, h:word, cw:word, ch:word, offset:word, stride:word, y:word, x:word, row:word, left:word, right:word, at:word, other:word, value:word, a:word, b:word, bottom:word;
+  owner.load(w, state, 0) ?;
+  owner.load(h, state, 1) ?;
+  owner.load(cw, state, 388) ?;
+  owner.load(ch, state, 389) ?;
+  owner.load(offset, state, 387) ?;
+  shl(offset, offset, 1);
+  shl(stride, w, 1);
+  y = 0;
 horizontal_row:
-  mul row y stride
-  add row row offset
-  set x w
+  row = y *% stride;
+  row = row +% offset;
+  x = w;
 horizontal:
-  sub x x 1
-  shr left x 1
-  add right x 1
-  shr right right 1
-  lt right cw -> neighbors last
-last:
-  set right left
-neighbors:
-  shl at left 1
-  add at row at
-  bytes.read a dst at u16le ?
-  shl at right 1
-  add at row at
-  bytes.read b dst at u16le ?
-  add value a b
-  shr value value 1
-  shl at x 1
-  add at row at
-  bytes.write dst at u16le value ?
-  lt 0 x -> horizontal next_row
+  x = x -% 1;
+  left = x >> 1;
+  right = x +% 1;
+  right = right >> 1;
+  if !(right < cw) {
+    right = left;
+  }
+  shl(at, left, 1);
+  at = row +% at;
+  a = dst.u16le[at];
+  shl(at, right, 1);
+  at = row +% at;
+  b = dst.u16le[at];
+  value = a +% b;
+  value = value >> 1;
+  shl(at, x, 1);
+  at = row +% at;
+  dst.u16le[at] = value;
+  guard 0 < x -> horizontal, next_row;
 next_row:
-  add y y 1
-  lt y ch -> horizontal_row vertical
+  y = y +% 1;
+  guard y < ch -> horizontal_row, vertical;
 vertical:
-  sub bottom h 1
-  set y bottom
-  eq y 0 -> done vertical_row
+  bottom = h -% 1;
+  y = bottom;
+  guard y == 0 -> done, vertical_row;
 vertical_row:
-  shr left y 1
-  add right y 1
-  shr right right 1
-  eq y bottom -> bottom_row sources
-bottom_row:
-  set right left
-sources:
-  mul left left stride
-  add left left offset
-  mul right right stride
-  add right right offset
-  mul row y stride
-  add row row offset
-  set x 0
+  left = y >> 1;
+  right = y +% 1;
+  right = right >> 1;
+  if y == bottom {
+    right = left;
+  }
+  left = left *% stride;
+  left = left +% offset;
+  right = right *% stride;
+  right = right +% offset;
+  row = y *% stride;
+  row = row +% offset;
+  x = 0;
 octet:
-  add at left x
-  bytes.load a dst at ?
-  add other right x
-  bytes.load b dst other ?
-  add value a b
-  shr value value 1
-  add at row x
-  bytes.store dst at value ?
-  add x x 1
-  lt x w -> octet up
+  at = left +% x;
+  a = dst[at];
+  other = right +% x;
+  b = dst[other];
+  value = a +% b;
+  value = value >> 1;
+  at = row +% x;
+  dst[at] = value;
+  x = x +% 1;
+  guard x < w -> octet, up;
 up:
-  sub y y 1
-  lt 0 y -> vertical_row done
+  y = y -% 1;
+  guard 0 < y -> vertical_row, done;
 done:
-  return ok
+  return ok;
+}
 end
 
 # The 8-bit FFmpeg Adobe output folds inverted K into three color planes
 # with its integer multiply-by-257 rule; output alpha is fully opaque.
 proc jpeg_adobe_output in state:owner dst:mutbytes ok = err =
-  locals layout:word w:word h:word area:word i:word n:word at:word p:word q:word r:word g:word b:word k:word
-  owner.load at state 13 ?
-  eq at 1 -> wide_alpha layout
+surface frame {
+  let layout:word, w:word, h:word, area:word, i:word, n:word, at:word, p:word, q:word, r:word, g:word, b:word, k:word;
+  owner.load(at, state, 13) ?;
+  guard at == 1 -> wide_alpha, layout;
 wide_alpha:
-  call jpeg_stock_wide_alpha state dst ?
-  return ok
+  invoke jpeg_stock_wide_alpha(state, dst) ?;
+  return ok;
 layout:
-  owner.load layout state 3 ?
-  eq layout 12 -> rgb need_four
-rgb:
-  set n 3
-  jump shape
-need_four:
-  eq layout 23 -> alpha_only adobe_kind
-alpha_only:
-  owner.load w state 0 ?
-  owner.load h state 1 ?
-  set i 3
-  call jpeg_adobe_widen state dst i w h ?
-  return ok
-adobe_kind:
-  eq layout 14 -> four maybe_ycck
+  owner.load(layout, state, 3) ?;
+  if layout == 12 {
+    n = 3;
+    goto shape;
+  }
+  if layout == 23 {
+    owner.load(w, state, 0) ?;
+    owner.load(h, state, 1) ?;
+    i = 3;
+    invoke jpeg_adobe_widen(state, dst, i, w, h) ?;
+    return ok;
+  }
+  guard layout == 14 -> four, maybe_ycck;
 maybe_ycck:
-  eq layout 15 -> four_color done
+  guard layout == 15 -> four_color, done;
 four_color:
-  owner.load at state 9 ?
-  eq at 3 -> four done
+  owner.load(at, state, 9) ?;
+  guard at == 3 -> four, done;
 four:
-  set n 4
+  n = 4;
 shape:
-  owner.load w state 0 ?
-  owner.load h state 1 ?
-  mul area w h
-  set i 0
+  owner.load(w, state, 0) ?;
+  owner.load(h, state, 1) ?;
+  area = w *% h;
+  i = 0;
 planes:
-  call jpeg_adobe_widen state dst i w h ?
-  add i i 1
-  lt i n -> planes project
+  invoke jpeg_adobe_widen(state, dst, i, w, h) ?;
+  i = i +% 1;
+  guard i < n -> planes, project;
 project:
-  eq layout 12 -> done start
+  guard layout == 12 -> done, start;
 start:
-  set i 0
+  i = 0;
 pixel:
-  set at i
-  bytes.load r dst at ?
-  add p at area
-  bytes.load g dst p ?
-  add q p area
-  bytes.load b dst q ?
-  add at q area
-  bytes.load k dst at ?
-  bytes.store dst at 255 ?
-  eq layout 14 -> cmyk ycck
-cmyk:
-  mul k k 257
-  mul r r k
-  shr r r 16
-  mul g g k
-  shr g g 16
-  mul b b k
-  shr b b 16
-  bytes.store dst i g ?
-  bytes.store dst p b ?
-  bytes.store dst q r ?
-  jump next
-ycck:
-  mul k k 257
-  sub r 255 r
-  mul r r k
-  shr r r 16
-  sub g 128 g
-  mul g g k
-  sar g g 16 64
-  add g g 128
-  sub b 128 b
-  mul b b k
-  sar b b 16 64
-  add b b 128
-  bytes.store dst i r ?
-  bytes.store dst p g ?
-  bytes.store dst q b ?
+  at = i;
+  r = dst[at];
+  p = at +% area;
+  g = dst[p];
+  q = p +% area;
+  b = dst[q];
+  at = q +% area;
+  k = dst[at];
+  dst[at] = 255;
+  if layout == 14 {
+    k = k *% 257;
+    r = r *% k;
+    r = r >> 16;
+    g = g *% k;
+    g = g >> 16;
+    b = b *% k;
+    b = b >> 16;
+    dst[i] = g;
+    dst[p] = b;
+    dst[q] = r;
+    goto next;
+  }
+  k = k *% 257;
+  r = 255 -% r;
+  r = r *% k;
+  r = r >> 16;
+  g = 128 -% g;
+  g = g *% k;
+  sar(g, g, 16, 64);
+  g = g +% 128;
+  b = 128 -% b;
+  b = b *% k;
+  sar(b, b, 16, 64);
+  b = b +% 128;
+  dst[i] = r;
+  dst[p] = g;
+  dst[q] = b;
 next:
-  add i i 1
-  lt i area -> pixel done
+  i = i +% 1;
+  guard i < area -> pixel, done;
 done:
-  return ok
+  return ok;
+}
 end

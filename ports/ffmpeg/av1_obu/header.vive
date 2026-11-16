@@ -3,96 +3,98 @@
 # The AV1 size field contains at most eight seven-bit groups. The eighth
 # contributes its payload bits even when its continuation bit is set.
 proc av1_obu_payload_size in input:bytes at:word value?:word next?:word ok = value next err =
-  locals pos:word shift:word octet?:word digit:word acc:word
-  bytes.load octet input at ?
-  add pos at 1
-  lt octet 0x80 -> single continued_first
-single:
-  set value octet
-  set next pos
-  return ok
-continued_first:
-  and acc octet 0x7f
-  set shift 7
+surface frame {
+  let pos:word, shift:word, octet:word, digit:word, acc:word;
+  octet = input[at];
+  pos = at +% 1;
+  if octet < 0x80 {
+    value = octet;
+    next = pos;
+    return ok;
+  }
+  acc = octet & 0x7f;
+  shift = 7;
 group:
-  bytes.load octet input pos ?
-  and digit octet 0x7f
-  shl digit digit shift
-  or acc acc digit
-  add pos pos 1
-  lt octet 0x80 -> done continued
+  octet = input[pos];
+  digit = octet & 0x7f;
+  shl(digit, digit, shift);
+  acc = acc | digit;
+  pos = pos +% 1;
+  guard octet < 0x80 -> done, continued;
 continued:
-  eq shift 49 -> done advance
+  guard shift == 49 -> done, advance;
 advance:
-  add shift shift 7
-  jump group
+  shift = shift +% 7;
+  goto group;
 done:
-  set value acc
-  set next pos
-  return ok
+  value = acc;
+  next = pos;
+  return ok;
+}
 end
 
 # The returned interval is one AV1 OBU in the input, including its header.
 proc av1_obu_header in input:bytes total?:word start?:word payload?:word kind?:word temporal?:word spatial?:word ok = total start payload kind temporal spatial err =
-  locals n:word header?:word extension?:word flag:word pos:word size?:word after?:word room:word
-  bytes.len n input
-  bytes.load header input 0 ?
-  lt header 0x80 ?
-  and flag header 4
-  eq flag 0 -> ordinary extended
-ordinary:
-  set extension 0
-  set pos 1
-  jump length
-extended:
-  bytes.load extension input 1 ?
-  set pos 2
+surface frame {
+  let n:word, header:word, extension:word, flag:word, pos:word, size:word, after:word, room:word;
+  n = input.len;
+  header = input[0];
+  guard header < 0x80;
+  flag = header & 4;
+  if flag == 0 {
+    extension = 0;
+    pos = 1;
+    goto length;
+  }
+  extension = input[1];
+  pos = 2;
 length:
-  and flag header 2
-  eq flag 0 -> remainder sized
-remainder:
-  set start pos
-  sub payload n pos
-  set total n
-  jump fields
-sized:
-  call av1_obu_payload_size input pos size after ?
-  sub room n after
-  le size room ?
-  set start after
-  set payload size
-  add total after size
+  flag = header & 2;
+  if flag == 0 {
+    start = pos;
+    payload = n -% pos;
+    total = n;
+    goto fields;
+  }
+  invoke av1_obu_payload_size(input, pos, size, after) ?;
+  room = n -% after;
+  guard size <= room;
+  start = after;
+  payload = size;
+  total = after +% size;
 fields:
-  shr kind header 3
-  and kind kind 0x0f
-  shr temporal extension 5
-  shr spatial extension 3
-  and spatial spatial 3
-  return ok
+  kind = header >> 3;
+  kind = kind & 0x0f;
+  temporal = extension >> 5;
+  spatial = extension >> 3;
+  spatial = spatial & 3;
+  return ok;
+}
 end
 
 
 # A raw packet or probe may contain only the header. Its declared span
 # includes the payload even when that payload has yet to arrive.
 proc av1_sized_obu_header in input:bytes span?:word payload?:word kind?:word ok = span payload kind err =
-  locals header?:word flags:word pos:word start?:word size?:word total:word
-  bytes.load header input 0 ?
-  and flags header 0x82
-  eq flags 2 ?
-  and flags header 4
-  eq flags 0 -> ordinary extended
-ordinary:
-  set pos 1
-  jump length
-extended:
-  set pos 2
+surface frame {
+  let header:word, flags:word, pos:word, start:word, size:word, total:word;
+  header = input[0];
+  flags = header & 0x82;
+  guard flags == 2;
+  flags = header & 4;
+  if flags == 0 {
+    pos = 1;
+    goto length;
+  }
+  pos = 2;
 length:
-  call av1_obu_payload_size input pos size start ?
-  add total start size
-  le total 0x7fffffff ?
-  set span total
-  set payload size
-  shr kind header 3
-  and kind kind 15
-  return ok
+  invoke av1_obu_payload_size(input, pos, size, start) ?;
+  total = start +% size;
+  guard total <= 0x7fffffff;
+  span = total;
+  payload = size;
+  kind = header >> 3;
+  kind = kind & 15;
+  return ok;
+}
 end

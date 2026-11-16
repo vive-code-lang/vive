@@ -44,37 +44,37 @@ end
 # The first DHT count byte can occur no earlier than file offset seven
 # (SOI, marker, length, selector). Values 1..4 denote the Annex K tables.
 proc jpeg_defaults in state:owner ok = err =
-  owner.store state 20 1 ?
-  owner.store state 21 2 ?
-  owner.store state 24 3 ?
-  owner.store state 25 4 ?
-  return ok
+surface frame {
+  owner.store(state, 20, 1) ?;
+  owner.store(state, 21, 2) ?;
+  owner.store(state, 24, 3) ?;
+  owner.store(state, 25, 4) ?;
+  return ok;
+}
 end
 
 proc jpeg_table_byte in src:bytes table:word index:word value:word ok = err =
-  locals at:word
-  le table 4 -> standard input
-input:
-  add at table index
-  bytes.load value src at ?
-  return ok
-standard:
-  set value index
-  eq table 1 -> dc_luma next
-dc_luma:
-  call jpeg_std_dc_luma value ?
-  return ok
-next:
-  eq table 2 -> dc_chroma ac
-dc_chroma:
-  call jpeg_std_dc_chroma value ?
-  return ok
-ac:
-  eq table 3 -> ac_luma ac_chroma
-ac_luma:
-  call jpeg_std_ac_luma value ?
-  return ok
-ac_chroma:
-  call jpeg_std_ac_chroma value ?
-  return ok
+surface frame {
+  let at:word;
+  if !(table <= 4) {
+    at = table +% index;
+    value = src[at];
+    return ok;
+  }
+  value = index;
+  if table == 1 {
+    invoke jpeg_std_dc_luma(value) ?;
+    return ok;
+  }
+  if table == 2 {
+    invoke jpeg_std_dc_chroma(value) ?;
+    return ok;
+  }
+  if table == 3 {
+    invoke jpeg_std_ac_luma(value) ?;
+    return ok;
+  }
+  invoke jpeg_std_ac_chroma(value) ?;
+  return ok;
+}
 end

@@ -1,22 +1,24 @@
 # QOI v1 (https://qoiformat.org/qoi-specification.pdf). Color words are
 # RGBA in big-endian channel order; byte views need no alignment or padding.
 private proc qoi_be32 in src:bytes pos:word value?:word ok = value err =
-  locals i:word count:word byte:word acc:word
-  set i pos
-  set count 0
-  set acc 0
+surface frame {
+  let i:word, count:word, byte:word, acc:word;
+  i = pos;
+  count = 0;
+  acc = 0;
 read:
-  bytes.load byte src i else failed
-  shl acc acc 8
-  add acc acc byte
-  add i i 1
-  add count count 1
-  lt count 4 -> read done
+  bytes.load(byte, src, i) else failed;
+  shl(acc, acc, 8);
+  acc = acc +% byte;
+  i = i +% 1;
+  count = count +% 1;
+  guard count < 4 -> read, done;
 done:
-  set value acc
-  return ok
+  value = acc;
+  return ok;
 failed:
-  return err
+  return err;
+}
 end
 
 # Match FFmpeg's default image-size admission for an unknown pixel format:
@@ -31,77 +33,82 @@ surface {
 end
 
 private proc qoi_parse in src:bytes width?:word height?:word channels?:word colorspace?:word ok = width height channels colorspace err =
-  locals pos:word magic:word w:word h:word ch:word space:word n:word
-  set pos 0
-  call qoi_be32 src pos magic else failed
-  eq magic 0x716f6966 else failed # "qoif"
-  set pos 4
-  call qoi_be32 src pos w else failed
-  set pos 8
-  call qoi_be32 src pos h else failed
-  bytes.load ch src 12 else failed
-  bytes.load space src 13 else failed
-  le space 1 else failed
-  eq ch 3 -> dims rgba
-rgba:
-  eq ch 4 else failed
-dims:
-  call qoi_extent w h n else failed
-  set width w
-  set height h
-  set channels ch
-  set colorspace space
-  return ok
+surface frame {
+  let pos:word, magic:word, w:word, h:word, ch:word, space:word, n:word;
+  pos = 0;
+  invoke qoi_be32(src, pos, magic) else failed;
+  guard magic == 0x716f6966 else failed; # "qoif"
+  pos = 4;
+  invoke qoi_be32(src, pos, w) else failed;
+  pos = 8;
+  invoke qoi_be32(src, pos, h) else failed;
+  bytes.load(ch, src, 12) else failed;
+  bytes.load(space, src, 13) else failed;
+  guard space <= 1 else failed;
+  if ch != 3 {
+    guard ch == 4 else failed;
+  }
+  invoke qoi_extent(w, h, n) else failed;
+  width = w;
+  height = h;
+  channels = ch;
+  colorspace = space;
+  return ok;
 failed:
-  return err
+  return err;
+}
 end
 
 # A header-only call needs 14 bytes; the decoder validates the complete packet.
 proc qoi_header in src:bytes out?:word ok = out err =
-  locals w:word h:word ch:word space:word
-  call qoi_parse src w h ch space else failed
-  shl out w 32
-  add out out h
-  return ok
+surface frame {
+  let w:word, h:word, ch:word, space:word;
+  invoke qoi_parse(src, w, h, ch, space) else failed;
+  shl(out, w, 32);
+  out = out +% h;
+  return ok;
 failed:
-  return err
+  return err;
+}
 end
 
 proc qoi_info in src:bytes out?:word ok = out err =
-  locals w:word h:word channels:word space:word
-  call qoi_parse src w h channels space else failed
-  shl out channels 8
-  add out out space
-  return ok
+surface frame {
+  let w:word, h:word, channels:word, space:word;
+  invoke qoi_parse(src, w, h, channels, space) else failed;
+  shl(out, channels, 8);
+  out = out +% space;
+  return ok;
 failed:
-  return err
+  return err;
+}
 end
 
 # A plane is exposed as its lowest-addressed byte and a positive stride.
 # The reverse flag puts logical row zero at the high end for negative linesizes.
 private proc qoi_layout in w:word h:word components:word stride:word reverse:word cap:word first?:word ok = first err =
-  locals row:word span:word offset:word
-  eq components 3 -> check four
-four:
-  eq components 4 else failed
-check:
-  le reverse 1 else failed
-  le stride 0x80000000 else failed
-  mul row w components
-  le row stride else failed
-  sub offset h 1
-  mul offset offset stride
-  add span offset row
-  le span cap else failed
-  eq reverse 0 -> top bottom
-top:
-  set first 0
-  return ok
-bottom:
-  set first offset
-  return ok
+surface frame {
+  let row:word, span:word, offset:word;
+  if components != 3 {
+    guard components == 4 else failed;
+  }
+  guard reverse <= 1 else failed;
+  guard stride <= 0x80000000 else failed;
+  row = w *% components;
+  guard row <= stride else failed;
+  offset = h -% 1;
+  offset = offset *% stride;
+  span = offset +% row;
+  guard span <= cap else failed;
+  if reverse == 0 {
+    first = 0;
+    return ok;
+  }
+  first = offset;
+  return ok;
 failed:
-  return err
+  return err;
+}
 end
 
 private proc qoi_pack in r:word g:word b:word a:word px?:word ok = px err =
@@ -118,414 +125,424 @@ end
 
 # The marker is never an operand. Advance the cursor only after a checked read.
 private proc qoi_next in src:bytes pos:word end:word byte:word ok = err =
-  lt pos end else failed
-  bytes.load byte src pos else failed
-  add pos pos 1
-  return ok
+surface frame {
+  guard pos < end else failed;
+  bytes.load(byte, src, pos) else failed;
+  pos = pos +% 1;
+  return ok;
 failed:
-  return err
+  return err;
+}
 end
 
 private proc qoi_put in dst:mutbytes pos:word byte:word ok = err =
-  bytes.store dst pos byte else failed
-  add pos pos 1
-  return ok
+surface frame {
+  bytes.store(dst, pos, byte) else failed;
+  pos = pos +% 1;
+  return ok;
 failed:
-  return err
+  return err;
+}
 end
 
 private proc qoi_marker in src:bytes end:word ok = err =
-  locals i:word stop:word byte:word
-  set i end
-  add stop i 7
+surface frame {
+  let i:word, stop:word, byte:word;
+  i = end;
+  stop = i +% 7;
 zeros:
-  bytes.load byte src i else failed
-  eq byte 0 else failed
-  add i i 1
-  lt i stop -> zeros last
+  bytes.load(byte, src, i) else failed;
+  guard byte == 0 else failed;
+  i = i +% 1;
+  guard i < stop -> zeros, last;
 last:
-  bytes.load byte src i else failed
-  eq byte 1 else failed
-  return ok
+  bytes.load(byte, src, i) else failed;
+  guard byte == 1 else failed;
+  return ok;
 failed:
-  return err
+  return err;
+}
 end
 
 # Decode directly into the caller's scanlines. RGB-declared frames expand
 # to opaque RGBA; internal alpha always participates in decoding and hashing.
 private proc qoi_decode_rows in src:bytes dst:mutbytes width:word height:word ch:word stride:word components:word reverse:word out?:word ok = out err =
-  locals pixels:word limit:word size:word end:word cap:word pos:word written:word offset:word row:word left:word
-  locals r:word g:word b:word a:word alpha:word op:word byte:word run:word dg:word tmp:word slot:word px:word table:owner
-  bytes.len size src
-  le 23 size else failed
-  sub end size 8
-  call qoi_marker src end else failed
-  mul pixels width height
-  mul limit pixels components
-  bytes.len cap dst
-  call qoi_layout width height components stride reverse cap row else failed
-  set offset row
-  set left width
-  owner.new table 64 else failed
-  set r 0
-  set g 0
-  set b 0
-  set a 0xff
-  set op 0
-  set byte 0
-  set written 0
-  set pos 14
+surface frame {
+  let pixels:word, limit:word, size:word, end:word, cap:word, pos:word, written:word, offset:word, row:word, left:word;
+  let r:word, g:word, b:word, a:word, alpha:word, op:word, byte:word, run:word, dg:word, tmp:word, slot:word, px:word, table:owner;
+  size = src.len;
+  guard 23 <= size else failed;
+  end = size -% 8;
+  invoke qoi_marker(src, end) else failed;
+  pixels = width *% height;
+  limit = pixels *% components;
+  cap = dst.len;
+  invoke qoi_layout(width, height, components, stride, reverse, cap, row) else failed;
+  offset = row;
+  left = width;
+  owner.new(table, 64) else failed;
+  r = 0;
+  g = 0;
+  b = 0;
+  a = 0xff;
+  op = 0;
+  byte = 0;
+  written = 0;
+  pos = 14;
 chunk:
-  lt written limit -> read complete
-read:
-  call qoi_next src pos end op else discard
-  set run 1
-  eq op 0xfe -> rgb test_rgba
-test_rgba:
-  eq op 0xff -> rgba tag
-tag:
-  lt op 0x40 -> index test_diff
-test_diff:
-  lt op 0x80 -> diff test_luma
-test_luma:
-  lt op 0xc0 -> luma repeated
-rgb:
-  call qoi_next src pos end r else discard
-  call qoi_next src pos end g else discard
-  call qoi_next src pos end b else discard
-  jump ready
-rgba:
-  call qoi_next src pos end r else discard
-  call qoi_next src pos end g else discard
-  call qoi_next src pos end b else discard
-  call qoi_next src pos end a else discard
-  jump ready
-index:
-  owner.load tmp table op else discard
-  shr r tmp 24
-  shr g tmp 16
-  and g g 0xff
-  shr b tmp 8
-  and b b 0xff
-  and a tmp 0xff
-  jump ready
-diff:
-  shr tmp op 4
-  and tmp tmp 0x03
-  add r r tmp
-  sub r r 2
-  and r r 0xff
-  shr tmp op 2
-  and tmp tmp 0x03
-  add g g tmp
-  sub g g 2
-  and g g 0xff
-  and tmp op 0x03
-  add b b tmp
-  sub b b 2
-  and b b 0xff
-  jump ready
-luma:
-  call qoi_next src pos end byte else discard
-  and dg op 0x3f
-  sub dg dg 32
-  shr tmp byte 4
-  add r r dg
-  add r r tmp
-  sub r r 8
-  and r r 0xff
-  add g g dg
-  and g g 0xff
-  and tmp byte 0x0f
-  add b b dg
-  add b b tmp
-  sub b b 8
-  and b b 0xff
-  jump ready
-repeated:
-  sub run op 0xbf
-ready:
-  mul tmp run components
-  add tmp tmp written
-  le tmp limit else discard
-  call qoi_pack r g b a px else discard
-  call qoi_hash r g b a slot else discard
-  owner.store table slot px else discard
-  drop slot
-  drop px
-  set alpha a
-  eq ch 3 -> opaque emit
-opaque:
-  set alpha 0xff
-emit:
-  call qoi_put dst offset r else discard
-  call qoi_put dst offset g else discard
-  call qoi_put dst offset b else discard
-  eq components 3 -> advance write_alpha
-write_alpha:
-  call qoi_put dst offset alpha else discard
-advance:
-  add written written components
-  sub left left 1
-  eq left 0 -> row_end continued
-row_end:
-  eq written limit -> continued next_row
-next_row:
-  eq reverse 0 -> forward backward
-forward:
-  add row row stride
-  jump start_row
-backward:
-  sub row row stride
-start_row:
-  set offset row
-  set left width
-continued:
-  sub run run 1
-  eq run 0 -> chunk emit
-complete:
-  eq pos end else discard
-  drop table
-  set out written
-  return ok
+  if written < limit {
+    invoke qoi_next(src, pos, end, op) else discard;
+    run = 1;
+    if op != 0xfe {
+      guard op == 0xff -> rgba, tag;
+    tag:
+      guard op < 0x40 -> index, test_diff;
+    test_diff:
+      guard op < 0x80 -> diff, test_luma;
+    test_luma:
+      guard op < 0xc0 -> luma, repeated;
+    }
+    invoke qoi_next(src, pos, end, r) else discard;
+    invoke qoi_next(src, pos, end, g) else discard;
+    invoke qoi_next(src, pos, end, b) else discard;
+    goto ready;
+  rgba:
+    invoke qoi_next(src, pos, end, r) else discard;
+    invoke qoi_next(src, pos, end, g) else discard;
+    invoke qoi_next(src, pos, end, b) else discard;
+    invoke qoi_next(src, pos, end, a) else discard;
+    goto ready;
+  index:
+    owner.load(tmp, table, op) else discard;
+    r = tmp >> 24;
+    g = tmp >> 16;
+    g = g & 0xff;
+    b = tmp >> 8;
+    b = b & 0xff;
+    a = tmp & 0xff;
+    goto ready;
+  diff:
+    tmp = op >> 4;
+    tmp = tmp & 0x03;
+    r = r +% tmp;
+    r = r -% 2;
+    r = r & 0xff;
+    tmp = op >> 2;
+    tmp = tmp & 0x03;
+    g = g +% tmp;
+    g = g -% 2;
+    g = g & 0xff;
+    tmp = op & 0x03;
+    b = b +% tmp;
+    b = b -% 2;
+    b = b & 0xff;
+    goto ready;
+  luma:
+    invoke qoi_next(src, pos, end, byte) else discard;
+    dg = op & 0x3f;
+    dg = dg -% 32;
+    tmp = byte >> 4;
+    r = r +% dg;
+    r = r +% tmp;
+    r = r -% 8;
+    r = r & 0xff;
+    g = g +% dg;
+    g = g & 0xff;
+    tmp = byte & 0x0f;
+    b = b +% dg;
+    b = b +% tmp;
+    b = b -% 8;
+    b = b & 0xff;
+    goto ready;
+  repeated:
+    run = op -% 0xbf;
+  ready:
+    tmp = run *% components;
+    tmp = tmp +% written;
+    guard tmp <= limit else discard;
+    invoke qoi_pack(r, g, b, a, px) else discard;
+    invoke qoi_hash(r, g, b, a, slot) else discard;
+    owner.store(table, slot, px) else discard;
+    drop(slot);
+    drop(px);
+    alpha = a;
+    guard ch == 3 -> opaque, emit;
+  opaque:
+    alpha = 0xff;
+  emit:
+    invoke qoi_put(dst, offset, r) else discard;
+    invoke qoi_put(dst, offset, g) else discard;
+    invoke qoi_put(dst, offset, b) else discard;
+    if components != 3 {
+      invoke qoi_put(dst, offset, alpha) else discard;
+    }
+    written = written +% components;
+    left = left -% 1;
+    guard left == 0 -> row_end, continued;
+  row_end:
+    guard written == limit -> continued, next_row;
+  next_row:
+    if reverse == 0 {
+      row = row +% stride;
+      goto start_row;
+    }
+    row = row -% stride;
+  start_row:
+    offset = row;
+    left = width;
+  continued:
+    run = run -% 1;
+    guard run == 0 -> chunk, emit;
+  }
+  guard pos == end else discard;
+  drop(table);
+  out = written;
+  return ok;
 discard:
-  drop table
+  drop(table);
 failed:
-  return err
+  return err;
+}
 end
 
 proc qoi_decode_frame in src:bytes dst:mutbytes stride:word components:word reverse:word out?:word ok = out err =
-  locals w:word h:word channels:word space:word
-  call qoi_parse src w h channels space else failed
-  call qoi_decode_rows src dst w h channels stride components reverse out else failed
-  return ok
+surface frame {
+  let w:word, h:word, channels:word, space:word;
+  invoke qoi_parse(src, w, h, channels, space) else failed;
+  invoke qoi_decode_rows(src, dst, w, h, channels, stride, components, reverse, out) else failed;
+  return ok;
 failed:
-  return err
+  return err;
+}
 end
 
 proc qoi_decode in src:bytes dst:mutbytes out?:word ok = out err =
-  locals w:word h:word channels:word space:word stride:word components:word reverse:word
-  call qoi_parse src w h channels space else failed
-  set components 4
-  set reverse 0
-  mul stride w components
-  call qoi_decode_rows src dst w h channels stride components reverse out else failed
-  return ok
+surface frame {
+  let w:word, h:word, channels:word, space:word, stride:word, components:word, reverse:word;
+  invoke qoi_parse(src, w, h, channels, space) else failed;
+  components = 4;
+  reverse = 0;
+  stride = w *% components;
+  invoke qoi_decode_rows(src, dst, w, h, channels, stride, components, reverse, out) else failed;
+  return ok;
 failed:
-  return err
+  return err;
+}
 end
 
 private proc qoi_write_be32 in dst:mutbytes pos:word value:word ok = err =
-  locals shift:word byte:word
-  set shift 24
+surface frame {
+  let shift:word, byte:word;
+  shift = 24;
 write:
-  shr byte value shift
-  and byte byte 0xff
-  call qoi_put dst pos byte else failed
-  eq shift 0 -> done more
-more:
-  sub shift shift 8
-  jump write
-done:
-  return ok
+  shr(byte, value, shift);
+  byte = byte & 0xff;
+  invoke qoi_put(dst, pos, byte) else failed;
+  if shift != 0 {
+    shift = shift -% 8;
+    goto write;
+  }
+  return ok;
 failed:
-  return err
+  return err;
+}
 end
 
 private proc qoi_flush in dst:mutbytes pos:word run:word ok = err =
-  locals tag:word
-  eq run 0 -> done flush
-flush:
-  add tag run 0xbf
-  call qoi_put dst pos tag else failed
-  set run 0
-done:
-  return ok
+surface frame {
+  let tag:word;
+  if run != 0 {
+    tag = run +% 0xbf;
+    invoke qoi_put(dst, pos, tag) else failed;
+    run = 0;
+  }
+  return ok;
 failed:
-  return err
+  return err;
+}
 end
 
 # For a changed pixel choose INDEX, then a one- or two-byte difference,
 # then RGB(A). Adding the bias modulo 256 covers wraparound differences.
 private proc qoi_changed in dst:mutbytes pos:word table:owner px:word r:word g:word b:word a:word pr:word pg:word pb:word pa:word ok = err =
-  locals slot:word old:word dr:word dg:word db:word red:word green:word blue:word tag:word
-  call qoi_hash r g b a slot else failed
-  owner.load old table slot else failed
-  eq old px -> index remember
-index:
-  call qoi_put dst pos slot else failed
-  return ok
-remember:
-  owner.store table slot px else failed
-  eq a pa -> delta rgba
-delta:
-  sub dr r pr
-  sub dg g pg
-  sub db b pb
-  add red dr 2
-  and red red 0xff
-  add green dg 2
-  and green green 0xff
-  add blue db 2
-  and blue blue 0xff
-  lt red 4 else try_luma
-  lt green 4 else try_luma
-  lt blue 4 else try_luma
-  shl tag red 4
-  add tag tag 0x40
-  shl green green 2
-  add tag tag green
-  add tag tag blue
-  call qoi_put dst pos tag else failed
-  return ok
-try_luma:
-  add green dg 32
-  and green green 0xff
-  lt green 64 else rgb
-  sub red dr dg
-  add red red 8
-  and red red 0xff
-  lt red 16 else rgb
-  sub blue db dg
-  add blue blue 8
-  and blue blue 0xff
-  lt blue 16 else rgb
-  add tag green 0x80
-  call qoi_put dst pos tag else failed
-  shl tag red 4
-  add tag tag blue
-  call qoi_put dst pos tag else failed
-  return ok
-rgb:
-  set tag 0xfe
-  call qoi_put dst pos tag else failed
-  jump color
-rgba:
-  set tag 0xff
-  call qoi_put dst pos tag else failed
+surface frame {
+  let slot:word, old:word, dr:word, dg:word, db:word, red:word, green:word, blue:word, tag:word;
+  invoke qoi_hash(r, g, b, a, slot) else failed;
+  owner.load(old, table, slot) else failed;
+  if old == px {
+    invoke qoi_put(dst, pos, slot) else failed;
+    return ok;
+  }
+  owner.store(table, slot, px) else failed;
+  if a == pa {
+    dr = r -% pr;
+    dg = g -% pg;
+    db = b -% pb;
+    red = dr +% 2;
+    red = red & 0xff;
+    green = dg +% 2;
+    green = green & 0xff;
+    blue = db +% 2;
+    blue = blue & 0xff;
+    guard red < 4 else try_luma;
+    guard green < 4 else try_luma;
+    guard blue < 4 else try_luma;
+    shl(tag, red, 4);
+    tag = tag +% 0x40;
+    shl(green, green, 2);
+    tag = tag +% green;
+    tag = tag +% blue;
+    invoke qoi_put(dst, pos, tag) else failed;
+    return ok;
+  try_luma:
+    green = dg +% 32;
+    green = green & 0xff;
+    guard green < 64 else rgb;
+    red = dr -% dg;
+    red = red +% 8;
+    red = red & 0xff;
+    guard red < 16 else rgb;
+    blue = db -% dg;
+    blue = blue +% 8;
+    blue = blue & 0xff;
+    guard blue < 16 else rgb;
+    tag = green +% 0x80;
+    invoke qoi_put(dst, pos, tag) else failed;
+    shl(tag, red, 4);
+    tag = tag +% blue;
+    invoke qoi_put(dst, pos, tag) else failed;
+    return ok;
+  rgb:
+    tag = 0xfe;
+    invoke qoi_put(dst, pos, tag) else failed;
+    goto color;
+  }
+  tag = 0xff;
+  invoke qoi_put(dst, pos, tag) else failed;
 color:
-  call qoi_put dst pos r else failed
-  call qoi_put dst pos g else failed
-  call qoi_put dst pos b else failed
-  eq tag 0xfe -> done alpha
-alpha:
-  call qoi_put dst pos a else failed
-done:
-  return ok
+  invoke qoi_put(dst, pos, r) else failed;
+  invoke qoi_put(dst, pos, g) else failed;
+  invoke qoi_put(dst, pos, b) else failed;
+  if tag != 0xfe {
+    invoke qoi_put(dst, pos, a) else failed;
+  }
+  return ok;
 failed:
-  return err
+  return err;
+}
 end
 
 # Encode RGB24 or RGBA, keeping FFmpeg's row padding outside the stream.
 proc qoi_encode_frame in src:bytes dst:mutbytes width:word height:word stride:word components:word reverse:word space:word out?:word ok = out err =
-  locals pixels:word size:word cap:word pos:word done:word cursor:word row:word left:word tag:word prev:word run:word r:word g:word b:word a:word
-  locals pr:word pg:word pb:word pa:word px:word table:owner i:word
-  call qoi_extent width height pixels else failed
-  bytes.len size src
-  le space 1 else failed
-  call qoi_layout width height components stride reverse size row else failed
-  bytes.len cap dst
-  le 23 cap else failed
-  owner.new table 64 else failed
-  set pos 0
-  set tag 0x716f6966
-  call qoi_write_be32 dst pos tag else discard
-  call qoi_write_be32 dst pos width else discard
-  call qoi_write_be32 dst pos height else discard
-  call qoi_put dst pos components else discard
-  call qoi_put dst pos space else discard
-  set r 0
-  set g 0
-  set b 0
-  set a 0xff
-  set pr 0
-  set pg 0
-  set pb 0
-  set pa 0xff
-  set prev 0x000000ff
-  set run 0
-  set done 0
-  set cursor row
-  set left width
+surface frame {
+  let pixels:word, size:word, cap:word, pos:word, done:word, cursor:word, row:word, left:word, tag:word, prev:word, run:word, r:word, g:word, b:word, a:word;
+  let pr:word, pg:word, pb:word, pa:word, px:word, table:owner, i:word;
+  invoke qoi_extent(width, height, pixels) else failed;
+  size = src.len;
+  guard space <= 1 else failed;
+  invoke qoi_layout(width, height, components, stride, reverse, size, row) else failed;
+  cap = dst.len;
+  guard 23 <= cap else failed;
+  owner.new(table, 64) else failed;
+  pos = 0;
+  tag = 0x716f6966;
+  invoke qoi_write_be32(dst, pos, tag) else discard;
+  invoke qoi_write_be32(dst, pos, width) else discard;
+  invoke qoi_write_be32(dst, pos, height) else discard;
+  invoke qoi_put(dst, pos, components) else discard;
+  invoke qoi_put(dst, pos, space) else discard;
+  r = 0;
+  g = 0;
+  b = 0;
+  a = 0xff;
+  pr = 0;
+  pg = 0;
+  pb = 0;
+  pa = 0xff;
+  prev = 0x000000ff;
+  run = 0;
+  done = 0;
+  cursor = row;
+  left = width;
 next:
-  lt done pixels -> pixel last_run
+  guard done < pixels -> pixel, last_run;
 pixel:
-  call qoi_next src cursor size r else discard
-  call qoi_next src cursor size g else discard
-  call qoi_next src cursor size b else discard
-  eq components 3 -> packed alpha
-alpha:
-  call qoi_next src cursor size a else discard
-packed:
-  call qoi_pack r g b a px else discard
-  eq prev px -> repeat changed
-repeat:
-  drop px
-  add run run 1
-  eq run 62 -> full advance
-full:
-  call qoi_flush dst pos run else discard
-  jump advance
-changed:
-  call qoi_flush dst pos run else discard
-  call qoi_changed dst pos table px r g b a pr pg pb pa else discard
-  set prev px
-  drop px
-  set pr r
-  set pg g
-  set pb b
-  set pa a
+  invoke qoi_next(src, cursor, size, r) else discard;
+  invoke qoi_next(src, cursor, size, g) else discard;
+  invoke qoi_next(src, cursor, size, b) else discard;
+  if components != 3 {
+    invoke qoi_next(src, cursor, size, a) else discard;
+  }
+  invoke qoi_pack(r, g, b, a, px) else discard;
+  if prev == px {
+    drop(px);
+    run = run +% 1;
+    guard run == 62 -> full, advance;
+  full:
+    invoke qoi_flush(dst, pos, run) else discard;
+    goto advance;
+  }
+  invoke qoi_flush(dst, pos, run) else discard;
+  invoke qoi_changed(dst, pos, table, px, r, g, b, a, pr, pg, pb, pa) else discard;
+  prev = px;
+  drop(px);
+  pr = r;
+  pg = g;
+  pb = b;
+  pa = a;
 advance:
-  add done done 1
-  sub left left 1
-  eq left 0 -> row_end next
+  done = done +% 1;
+  left = left -% 1;
+  guard left == 0 -> row_end, next;
 row_end:
-  eq done pixels -> last_run next_row
+  guard done == pixels -> last_run, next_row;
 next_row:
-  eq reverse 0 -> forward backward
-forward:
-  add row row stride
-  jump start_row
-backward:
-  sub row row stride
+  if reverse == 0 {
+    row = row +% stride;
+    goto start_row;
+  }
+  row = row -% stride;
 start_row:
-  set cursor row
-  set left width
-  jump next
+  cursor = row;
+  left = width;
+  goto next;
 last_run:
-  call qoi_flush dst pos run else discard
-  set tag 0
-  set i 0
+  invoke qoi_flush(dst, pos, run) else discard;
+  tag = 0;
+  i = 0;
 zeros:
-  call qoi_put dst pos tag else discard
-  add i i 1
-  lt i 7 -> zeros last
+  invoke qoi_put(dst, pos, tag) else discard;
+  i = i +% 1;
+  guard i < 7 -> zeros, last;
 last:
-  set tag 1
-  call qoi_put dst pos tag else discard
-  drop table
-  set out pos
-  return ok
+  tag = 1;
+  invoke qoi_put(dst, pos, tag) else discard;
+  drop(table);
+  out = pos;
+  return ok;
 discard:
-  drop table
+  drop(table);
 failed:
-  return err
+  return err;
+}
 end
 
 
 # Convenience entry for one exactly sized, tightly packed RGBA frame.
 proc qoi_encode in src:bytes dst:mutbytes width:word height:word out?:word ok = out err =
-  locals px:word n:word raw:word stride:word components:word reverse:word space:word
-  call qoi_extent width height px else failed
-  bytes.len n src
-  set components 4
-  mul raw px components
-  eq n raw else failed
-  mul stride width components
-  set reverse 0
-  set space 0
-  call qoi_encode_frame src dst width height stride components reverse space out else failed
-  return ok
+surface frame {
+  let px:word, n:word, raw:word, stride:word, components:word, reverse:word, space:word;
+  invoke qoi_extent(width, height, px) else failed;
+  n = src.len;
+  components = 4;
+  raw = px *% components;
+  guard n == raw else failed;
+  stride = width *% components;
+  reverse = 0;
+  space = 0;
+  invoke qoi_encode_frame(src, dst, width, height, stride, components, reverse, space, out) else failed;
+  return ok;
 failed:
-  return err
+  return err;
+}
 end

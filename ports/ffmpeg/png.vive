@@ -3,111 +3,112 @@ import ../../core/std/channel_scan.vive
 # W3C PNG §9. Byte lanes are independent within each scanline. A lane starts
 # with a zero left byte and a zero upper-left byte. Arithmetic wraps at 8 bits.
 private proc png_row_shape in n:word capacity:word kind:word bpp:word ok = err =
-  le kind 4 else invalid
-  le bpp n else invalid
-  le n capacity else invalid
-  eq bpp 6 -> valid other
+surface frame {
+  guard kind <= 4 else invalid;
+  guard bpp <= n else invalid;
+  guard n <= capacity else invalid;
+  guard bpp == 6 -> valid, other;
 other:
-  eq bpp 8 -> valid small
+  guard bpp == 8 -> valid, small;
 small:
-  le 1 bpp else invalid
-  le bpp 4 else invalid
+  guard 1 <= bpp else invalid;
+  guard bpp <= 4 else invalid;
 valid:
-  return ok
+  return ok;
 invalid:
-  return err
+  return err;
+}
 end
 
 # Paeth chooses the closer neighbour on either side of the upper-left
 # value. Comparing 3*c with a+b+min or a+b+max avoids signed subtraction.
 private proc png_paeth in a:word b:word c:word prediction?:word ok = prediction err =
-  locals lo:word hi:word sum:word triple:word near_hi:word near_lo:word
-  select.lt lo a b a b
-  select.lt hi a b b a
-  add sum a b
-  mul triple c 3
-  add near_hi sum lo
-  add near_lo sum hi
-  select.le prediction near_lo triple lo c
-  select.le prediction triple near_hi hi prediction
-  return ok
+surface frame {
+  let lo:word, hi:word, sum:word, triple:word, near_hi:word, near_lo:word;
+  select.lt(lo, a, b, a, b);
+  select.lt(hi, a, b, b, a);
+  sum = a +% b;
+  triple = c *% 3;
+  near_hi = sum +% lo;
+  near_lo = sum +% hi;
+  select.le(prediction, near_lo, triple, lo, c);
+  select.le(prediction, triple, near_hi, hi, prediction);
+  return ok;
+}
 end
 
 private proc png_pixel in kind:word left:word above:word corner:word value:word ok = err =
-  locals prediction:word
-  eq kind 0 -> done sub_filter
-sub_filter:
-  eq kind 1 -> sub_filter_value up_filter
-sub_filter_value:
-  set prediction left
-  jump reconstruct
-up_filter:
-  eq kind 2 -> up_filter_value other_filter
-up_filter_value:
-  set prediction above
-  jump reconstruct
-other_filter:
-  eq kind 3 -> average paeth
-average:
-  add prediction left above
-  shr prediction prediction 1
-  jump reconstruct
-paeth:
-  call png_paeth left above corner prediction else invalid
-reconstruct:
-  add value value prediction
-  and value value 255
-done:
-  return ok
+surface frame {
+  let prediction:word;
+  if kind != 0 {
+    if kind == 1 {
+      prediction = left;
+      goto reconstruct;
+    }
+    if kind == 2 {
+      prediction = above;
+      goto reconstruct;
+    }
+    if kind == 3 {
+      prediction = left +% above;
+      prediction = prediction >> 1;
+      goto reconstruct;
+    }
+    invoke png_paeth(left, above, corner, prediction) else invalid;
+  reconstruct:
+    value = value +% prediction;
+    value = value & 255;
+  }
+  return ok;
 invalid:
-  return err
+  return err;
+}
 end
 
 # An empty previous view denotes the first row. For all other rows the
 # filtered source, prior reconstructed row and output are disjoint loans.
 private proc png_general in src:bytes previous:bytes dst:mutbytes kind:word bpp:word written?:word ok = written err =
-  locals n:word cap:word previous_n:word limit:word lane:word i:word left:word above:word corner:word value:word
-  bytes.len n src
-  bytes.len cap dst
-  call png_row_shape n cap kind bpp else invalid
-  bytes.len previous_n previous
-  eq previous_n 0 -> start has_previous
-has_previous:
-  le n previous_n else invalid
-start:
-  sub limit n bpp
-  set lane 0
+surface frame {
+  let n:word, cap:word, previous_n:word, limit:word, lane:word, i:word, left:word, above:word, corner:word, value:word;
+  n = src.len;
+  cap = dst.len;
+  invoke png_row_shape(n, cap, kind, bpp) else invalid;
+  previous_n = previous.len;
+  if previous_n != 0 {
+    guard n <= previous_n else invalid;
+  }
+  limit = n -% bpp;
+  lane = 0;
 lane_start:
-  set i lane
-  set left 0
-  set corner 0
+  i = lane;
+  left = 0;
+  corner = 0;
 pixel:
-  eq previous_n 0 -> first_row prior
-first_row:
-  set above 0
-  jump residual
-prior:
-  bytes.load above previous i else invalid
+  if previous_n == 0 {
+    above = 0;
+    goto residual;
+  }
+  bytes.load(above, previous, i) else invalid;
 residual:
-  bytes.load value src i else invalid
-  call png_pixel kind left above corner value else invalid
-  bytes.store dst i value else invalid
-  set left value
-  set corner above
-  drop value
-  drop above
-  lt i limit -> step next_lane
-step:
-  add i i bpp
-  jump pixel
-next_lane:
-  add lane lane 1
-  lt lane bpp -> lane_start done
+  bytes.load(value, src, i) else invalid;
+  invoke png_pixel(kind, left, above, corner, value) else invalid;
+  bytes.store(dst, i, value) else invalid;
+  left = value;
+  corner = above;
+  drop(value);
+  drop(above);
+  if i < limit {
+    i = i +% bpp;
+    goto pixel;
+  }
+  lane = lane +% 1;
+  guard lane < bpp -> lane_start, done;
 done:
-  set written n
-  return ok
+  written = n;
+  return ok;
 invalid:
-  return err
+  return err;
+}
 end
 
 private record PngAverage
@@ -120,24 +121,27 @@ surface -> sample {
 end
 
 private proc reconstruct_paeth in val left:word val above:word val corner:word sample:word ok = err =
-  locals prediction:word
-  call png_paeth left above corner prediction ?
-  add sample sample prediction
-  and sample sample 255
-  return ok
+surface frame {
+  let prediction:word;
+  invoke png_paeth(left, above, corner, prediction) ?;
+  sample = sample +% prediction;
+  sample = sample & 255;
+  return ok;
+}
 end
 
 bind channel_step<PngAverage> reconstruct_average
 bind channel_step<PngPaeth> reconstruct_paeth
 
 private proc png_predict_inplace in src:bytes row:mutbytes n:word bpp:word kind:word ok = err =
-  eq kind 3 -> average paeth
-average:
-  call channel_scan<PngAverage> src row n bpp ?
-  return ok
-paeth:
-  call channel_scan<PngPaeth> src row n bpp ?
-  return ok
+surface frame {
+  if kind == 3 {
+    invoke channel_scan<PngAverage>(src, row, n, bpp) ?;
+    return ok;
+  }
+  invoke channel_scan<PngPaeth>(src, row, n, bpp) ?;
+  return ok;
+}
 end
 
 # Independent bytes share one modular addition inside every native word.
@@ -149,173 +153,175 @@ surface {
 end
 
 private proc png_identity in sample:word ok = err =
-  return ok
+surface frame {
+  return ok;
+}
 end
 
 private map png_copy u8 u8 png_identity
 
 # Add the first n residual bytes into an initialized plane.
 private proc png_add_plane in src:bytes dst:mutbytes n:word ok = err =
-  locals i:word limit:word tail:word a:word b:word out:word
-  and tail n 7
-  sub limit n tail
-  set i 0
+surface frame {
+  let i:word, limit:word, tail:word, a:word, b:word, out:word;
+  tail = n & 7;
+  limit = n -% tail;
+  i = 0;
 group:
-  lt i limit -> full tail_test
+  guard i < limit -> full, tail_test;
 full:
-  bytes.read a src i u64le else invalid
-  bytes.read b dst i u64le else invalid
-  call png_add8 a b out else invalid
-  bytes.write dst i u64le out else invalid
-  drop a
-  drop b
-  drop out
-  add i i 8
-  jump group
+  bytes.read(a, src, i, u64le) else invalid;
+  bytes.read(b, dst, i, u64le) else invalid;
+  invoke png_add8(a, b, out) else invalid;
+  bytes.write(dst, i, u64le, out) else invalid;
+  drop(a);
+  drop(b);
+  drop(out);
+  i = i +% 8;
+  goto group;
 tail_test:
-  lt i n -> byte done
-byte:
-  bytes.load a src i else invalid
-  bytes.load b dst i else invalid
-  add out a b
-  and out out 255
-  bytes.store dst i out else invalid
-  drop a
-  drop b
-  drop out
-  add i i 1
-  jump tail_test
-done:
-  return ok
+  if i < n {
+    bytes.load(a, src, i) else invalid;
+    bytes.load(b, dst, i) else invalid;
+    out = a +% b;
+    out = out & 255;
+    bytes.store(dst, i, out) else invalid;
+    drop(a);
+    drop(b);
+    drop(out);
+    i = i +% 1;
+    goto tail_test;
+  }
+  return ok;
 invalid:
-  return err
+  return err;
+}
 end
 
 # Reconstruct eight adjacent bytes using a parallel prefix sum. The carry
 # contains the last bpp reconstructed bytes, oldest at its low end.
 private proc png_sub in src:bytes dst:mutbytes n:word bpp:word ok = err =
-  locals i:word limit:word tail:word carry:word shift:word back:word last:word a:word b:word x:word y:word distance:word
-  and tail n 7
-  sub limit n tail
-  shl shift bpp 3
-  sub back 64 shift
-  sub last shift 8
-  set carry 0
-  set i 0
+surface frame {
+  let i:word, limit:word, tail:word, carry:word, shift:word, back:word, last:word, a:word, b:word, x:word, y:word, distance:word;
+  tail = n & 7;
+  limit = n -% tail;
+  shl(shift, bpp, 3);
+  back = 64 -% shift;
+  last = shift -% 8;
+  carry = 0;
+  i = 0;
 group:
-  lt i limit -> full tail_test
+  guard i < limit -> full, tail_test;
 full:
-  bytes.read a src i u64le else invalid
-  call png_add8 a carry x else invalid
-  drop a
-  set distance shift
-prefix:
-  lt distance 64 -> step store_group
-step:
-  shl b x distance
-  call png_add8 x b y else invalid
-  set x y
-  drop b
-  drop y
-  add distance distance distance
-  jump prefix
-store_group:
-  bytes.write dst i u64le x else invalid
-  shr carry x back
-  drop x
-  add i i 8
-  jump group
+  bytes.read(a, src, i, u64le) else invalid;
+  invoke png_add8(a, carry, x) else invalid;
+  drop(a);
+  distance = shift;
+  while distance < 64 {
+    shl(b, x, distance);
+    invoke png_add8(x, b, y) else invalid;
+    x = y;
+    drop(b);
+    drop(y);
+    distance = distance +% distance;
+  }
+  bytes.write(dst, i, u64le, x) else invalid;
+  shr(carry, x, back);
+  drop(x);
+  i = i +% 8;
+  goto group;
 tail_test:
-  lt i n -> byte done
-byte:
-  bytes.load a src i else invalid
-  and b carry 255
-  add x a b
-  and x x 255
-  bytes.store dst i x else invalid
-  shr carry carry 8
-  shl b x last
-  xor carry carry b
-  drop a
-  drop b
-  drop x
-  add i i 1
-  jump tail_test
-done:
-  return ok
+  if i < n {
+    bytes.load(a, src, i) else invalid;
+    b = carry & 255;
+    x = a +% b;
+    x = x & 255;
+    bytes.store(dst, i, x) else invalid;
+    carry = carry >> 8;
+    shl(b, x, last);
+    carry = carry ^ b;
+    drop(a);
+    drop(b);
+    drop(x);
+    i = i +% 1;
+    goto tail_test;
+  }
+  return ok;
 invalid:
-  return err
+  return err;
+}
 end
 
 proc png_unfilter in src:bytes previous:bytes dst:mutbytes kind:word bpp:word written?:word ok = written err =
-  locals n:word cap:word prev:word scratch:word
-  bytes.len n src
-  bytes.len cap dst
-  call png_row_shape n cap kind bpp else invalid
-  bytes.len prev previous
-  eq prev 0 -> dispatch validate_prior
-validate_prior:
-  le n prev else invalid
-dispatch:
-  eq kind 0 -> copy other
+surface frame {
+  let n:word, cap:word, prev:word, scratch:word;
+  n = src.len;
+  cap = dst.len;
+  invoke png_row_shape(n, cap, kind, bpp) else invalid;
+  prev = previous.len;
+  if prev != 0 {
+    guard n <= prev else invalid;
+  }
+  guard kind == 0 -> copy, other;
 other:
-  eq kind 1 -> sub other_prior
+  guard kind == 1 -> sub, other_prior;
 other_prior:
-  eq kind 2 -> up test_first_paeth
-test_first_paeth:
-  eq kind 4 -> paeth predict
-paeth:
-  eq prev 0 -> sub predict
-predict:
-  eq prev n else fallback
-  call png_copy previous dst scratch else invalid
-  call png_predict_inplace src dst n bpp kind else invalid
-  jump done
-up:
-  eq prev 0 -> copy add_prior
+  if kind != 2 {
+    guard kind == 4 -> paeth, predict;
+  paeth:
+    guard prev == 0 -> sub, predict;
+  predict:
+    guard prev == n else fallback;
+    invoke png_copy(previous, dst, scratch) else invalid;
+    invoke png_predict_inplace(src, dst, n, bpp, kind) else invalid;
+    goto done;
+  }
+  guard prev == 0 -> copy, add_prior;
 add_prior:
-  call png_copy src dst scratch else invalid
-  call png_add_plane previous dst n else invalid
-  jump done
+  invoke png_copy(src, dst, scratch) else invalid;
+  invoke png_add_plane(previous, dst, n) else invalid;
+  goto done;
 copy:
-  call png_copy src dst written else invalid
-  return ok
+  invoke png_copy(src, dst, written) else invalid;
+  return ok;
 sub:
-  call png_sub src dst n bpp else invalid
+  invoke png_sub(src, dst, n, bpp) else invalid;
 done:
-  set written n
-  return ok
+  written = n;
+  return ok;
 fallback:
-  call png_general src previous dst kind bpp written else invalid
-  return ok
+  invoke png_general(src, previous, dst, kind, bpp, written) else invalid;
+  return ok;
 invalid:
-  return err
+  return err;
+}
 end
 
 proc png_unfilter_inplace in src:bytes row:mutbytes kind:word bpp:word written?:word ok = written err =
-  locals n:word cap:word
-  bytes.len n src
-  bytes.len cap row
-  call png_row_shape n cap kind bpp else invalid
-  eq kind 0 -> copy other
-other:
-  eq kind 1 -> sub more
-more:
-  eq kind 2 -> up predict
-predict:
-  call png_predict_inplace src row n bpp kind else invalid
-  jump done
-copy:
-  call png_copy src row written else invalid
-  return ok
+surface frame {
+  let n:word, cap:word;
+  n = src.len;
+  cap = row.len;
+  invoke png_row_shape(n, cap, kind, bpp) else invalid;
+  if kind != 0 {
+    guard kind == 1 -> sub, more;
+  more:
+    guard kind == 2 -> up, predict;
+  predict:
+    invoke png_predict_inplace(src, row, n, bpp, kind) else invalid;
+    goto done;
+  }
+  invoke png_copy(src, row, written) else invalid;
+  return ok;
 sub:
-  call png_sub src row n bpp else invalid
-  jump done
+  invoke png_sub(src, row, n, bpp) else invalid;
+  goto done;
 up:
-  call png_add_plane src row n else invalid
+  invoke png_add_plane(src, row, n) else invalid;
 done:
-  set written n
-  return ok
+  written = n;
+  return ok;
 invalid:
-  return err
+  return err;
+}
 end

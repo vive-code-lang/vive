@@ -9,15 +9,16 @@ bytefields GifControlBody 4 packed:u8@0 delay:u16le@1 transparent:u8@3
 bytefields GifAppId 11 first:u64be@0 last:u24be@8
 
 proc gif_signature in data:bytes ok = err =
-  locals prefix:word edition:word
-  bytes.read prefix data GifSignature.prefix ?
-  eq prefix 0x47494638 ?
-  bytes.read edition data GifSignature.edition ?
-  eq edition 0x3761 -> valid newer
-newer:
-  eq edition 0x3961 ?
-valid:
-  return ok
+surface frame {
+  let prefix:word, edition:word;
+  bytes.read(prefix, data, GifSignature.prefix) ?;
+  guard prefix == 0x47494638;
+  bytes.read(edition, data, GifSignature.edition) ?;
+  if edition != 0x3761 {
+    guard edition == 0x3961;
+  }
+  return ok;
+}
 end
 
 proc gif_color_table_bytes in packed:word length?:word ok = length err =
@@ -28,46 +29,51 @@ surface {
 end
 
 proc gif_netscape_id in data:bytes ok = err =
-  locals length:word word8:word word3:word
-  bytes.len length data
-  eq length GifAppId.extent ?
-  bytes.read word8 data GifAppId.first ?
-  eq word8 0x4e45545343415045 ?
-  bytes.read word3 data GifAppId.last ?
-  eq word3 0x322e30 ?
-  return ok
+surface frame {
+  let length:word, word8:word, word3:word;
+  length = data.len;
+  eq(length, GifAppId.extent) ?;
+  bytes.read(word8, data, GifAppId.first) ?;
+  guard word8 == 0x4e45545343415045;
+  bytes.read(word3, data, GifAppId.last) ?;
+  guard word3 == 0x322e30;
+  return ok;
+}
 end
 
 # Return the first byte after a complete length-prefixed sub-block chain.
 proc gif_subblocks_end in data:bytes start:word after?:word ok = after err =
-  locals n:word at:word left:word count:word
-  bytes.len n data
-  set at start
+surface frame {
+  let n:word, at:word, left:word, count:word;
+  n = data.len;
+  at = start;
 next:
-  bytes.load count data at ?
-  add at at 1
-  eq count 0 -> done block
-block:
-  sub left n at
-  le count left ?
-  add at at count
-  jump next
-done:
-  set after at
-  return ok
+  count = data[at];
+  at = at +% 1;
+  if count != 0 {
+    left = n -% at;
+    guard count <= left;
+    at = at +% count;
+    goto next;
+  }
+  after = at;
+  return ok;
+}
 end
 
 # Both identifiers carry the two-byte animation repeat count.
 proc gif_loop_application_id in data:bytes ok = err =
-  locals length:word word8:word word3:word
-  call gif_netscape_id data -> valid animexts
+surface frame {
+  let length:word, word8:word, word3:word;
+  invoke gif_netscape_id(data) -> valid, animexts;
 animexts:
-  bytes.len length data
-  eq length GifAppId.extent ?
-  bytes.read word8 data GifAppId.first ?
-  eq word8 0x414e494d45585453 ?
-  bytes.read word3 data GifAppId.last ?
-  eq word3 0x312e30 ?
+  length = data.len;
+  eq(length, GifAppId.extent) ?;
+  bytes.read(word8, data, GifAppId.first) ?;
+  guard word8 == 0x414e494d45585453;
+  bytes.read(word3, data, GifAppId.last) ?;
+  guard word3 == 0x312e30;
 valid:
-  return ok
+  return ok;
+}
 end

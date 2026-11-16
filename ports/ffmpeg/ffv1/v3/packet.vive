@@ -5,55 +5,57 @@ import slice.vive
 # A call uses either a physical input slice (including its trailer) or an
 # output buffer. Its first byte belongs to one range coder throughout.
 proc ffv3_model in q:mutbytes depth:word model:word used?:word ok = used err =
-  call ffv3_quant_defaults q depth model ?
-  set used 2560
-  return ok
+surface frame {
+  invoke ffv3_quant_defaults(q, depth, model) ?;
+  used = 2560;
+  return ok;
+}
 end
 
 proc ffv3_tables in defs:mutbytes trans:mutbytes custom:word ready?:word ok = ready err =
-  call ffv3_default_table defs ?
-  eq custom 1 -> stock ordinary
-stock:
-  call ffv3_stock_transitions trans ?
-  jump done
-ordinary:
-  call ffv3_default_table trans ?
+surface frame {
+  invoke ffv3_default_table(defs) ?;
+  if custom == 1 {
+    invoke ffv3_stock_transitions(trans) ?;
+    goto done;
+  }
+  invoke ffv3_default_table(trans) ?;
 done:
-  set ready 1
-  return ok
+  ready = 1;
+  return ok;
+}
 end
 
 proc ffv3_open in src:bytes dst:mutbytes rc:mutbytes table:bytes state:mutbytes cfg:bytes header:mutbytes write:word first:word key:word width:word height:word payload:word actual?:word pos?:word ok = actual pos err =
-  locals zero:word n:word ec:word crc:word ref:word error:word frame_key?:word
-  set zero 0
-  eq write 0 -> reading writing
-reading:
-  bytes.len n src
-  bytes.read ec cfg 80 u32le ?
-  eq ec 0 -> decoder crc_check
-crc_check:
-  add error payload 3
-  bytes.load error src error ?
-  eq error 0 ?
-  set ref 0
-  call ffv1_slice_crc src n ref crc ?
-  eq crc ref ?
-decoder:
-  call ffv3_decoder_start src rc zero n ?
-  jump keyflag
-writing:
-  bytes.len n dst
-  call ffv3_encoder_start dst rc zero n ?
+surface frame {
+  let zero:word, n:word, ec:word, crc:word, ref:word, error:word, frame_key:word;
+  zero = 0;
+  if write == 0 {
+    n = src.len;
+    ec = cfg.u32le[80];
+    if ec != 0 {
+      error = payload +% 3;
+      error = src[error];
+      guard error == 0;
+      ref = 0;
+      invoke ffv1_slice_crc(src, n, ref, crc) ?;
+      guard crc == ref;
+    }
+    invoke ffv3_decoder_start(src, rc, zero, n) ?;
+    goto keyflag;
+  }
+  n = dst.len;
+  invoke ffv3_encoder_start(dst, rc, zero, n) ?;
 keyflag:
-  eq first 1 -> read_key carried
-read_key:
-  call ffv3_key src dst rc write key frame_key ?
-  jump header_fields
-carried:
-  set frame_key key
+  if first == 1 {
+    invoke ffv3_key(src, dst, rc, write, key, frame_key) ?;
+    goto header_fields;
+  }
+  frame_key = key;
 header_fields:
-  call ffv3_header src dst rc table state cfg header write width height ?
-  call ffv3_body_start src dst rc cfg write pos ?
-  set actual frame_key
-  return ok
+  invoke ffv3_header(src, dst, rc, table, state, cfg, header, write, width, height) ?;
+  invoke ffv3_body_start(src, dst, rc, cfg, write, pos) ?;
+  actual = frame_key;
+  return ok;
+}
 end

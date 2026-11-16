@@ -25,88 +25,89 @@ end
 # transform retains the full signed horizontal sums in 64..127 until the
 # vertical pass. Both Q15 factors and the normalization divide by 2^32.
 proc jpeg_idct_equation in block:owner ac:word precision:word ok = err =
-  locals row:word x:word k:word i:word at:word basis:word sum:word term:word round:word shift:word
-  set round 2147483648
-  set shift 32
-  eq ac 0 -> dc horizontal
-dc:
-  owner.load sum block 0 ?
-  add sum sum 4
-  sar sum sum 3 64
-  call jpeg_pixel sum precision ?
-  set i 0
-fill:
-  owner.store block i sum ?
-  add i i 1
-  lt i 64 -> fill done
-horizontal:
-  set row 0
+surface frame {
+  let row:word, x:word, k:word, i:word, at:word, basis:word, sum:word, term:word, round:word, shift:word;
+  round = 2147483648;
+  shift = 32;
+  if ac == 0 {
+    owner.load(sum, block, 0) ?;
+    sum = sum +% 4;
+    sar(sum, sum, 3, 64);
+    invoke jpeg_pixel(sum, precision) ?;
+    i = 0;
+  fill:
+    owner.store(block, i, sum) ?;
+    i = i +% 1;
+    guard i < 64 -> fill, done;
+  }
+  row = 0;
 hrow:
-  set x 0
+  x = 0;
 hcol:
-  set k 0
-  set sum 0
+  k = 0;
+  sum = 0;
 hdot:
-  shl at row 3
-  add at at k
-  owner.load term block at ?
-  shl basis x 3
-  add basis basis k
-  call jpeg_basis basis ?
-  sext basis basis 16
-  mul term term basis
-  add sum sum term
-  add k k 1
-  lt k 8 -> hdot hstore
+  shl(at, row, 3);
+  at = at +% k;
+  owner.load(term, block, at) ?;
+  shl(basis, x, 3);
+  basis = basis +% k;
+  invoke jpeg_basis(basis) ?;
+  sext(basis, basis, 16);
+  term = term *% basis;
+  sum = sum +% term;
+  k = k +% 1;
+  guard k < 8 -> hdot, hstore;
 hstore:
-  eq precision 8 -> store highdepth
+  guard precision == 8 -> store, highdepth;
 highdepth:
   # Bound the second pass even for maximal legal 12-bit code sizes and DQT16.
-  add sum sum 16
-  sar sum sum 5 64
-  set round 67108864
-  set shift 27
+  sum = sum +% 16;
+  sar(sum, sum, 5, 64);
+  round = 67108864;
+  shift = 27;
 store:
-  shl at row 3
-  add at at x
-  add at at 64
-  owner.store block at sum ?
-  add x x 1
-  lt x 8 -> hcol hnext
+  shl(at, row, 3);
+  at = at +% x;
+  at = at +% 64;
+  owner.store(block, at, sum) ?;
+  x = x +% 1;
+  guard x < 8 -> hcol, hnext;
 hnext:
-  add row row 1
-  lt row 8 -> hrow vertical
+  row = row +% 1;
+  guard row < 8 -> hrow, vertical;
 vertical:
-  set row 0
+  row = 0;
 vrow:
-  set x 0
+  x = 0;
 vcol:
-  set k 0
-  set sum round
+  k = 0;
+  sum = round;
 vdot:
-  shl at k 3
-  add at at x
-  add at at 64
-  owner.load term block at ?
-  shl basis row 3
-  add basis basis k
-  call jpeg_basis basis ?
-  sext basis basis 16
-  mul term term basis
-  add sum sum term
-  add k k 1
-  lt k 8 -> vdot vstore
+  shl(at, k, 3);
+  at = at +% x;
+  at = at +% 64;
+  owner.load(term, block, at) ?;
+  shl(basis, row, 3);
+  basis = basis +% k;
+  invoke jpeg_basis(basis) ?;
+  sext(basis, basis, 16);
+  term = term *% basis;
+  sum = sum +% term;
+  k = k +% 1;
+  guard k < 8 -> vdot, vstore;
 vstore:
-  sar sum sum shift 64
-  call jpeg_pixel sum precision ?
-  shl at row 3
-  add at at x
-  owner.store block at sum ?
-  add x x 1
-  lt x 8 -> vcol vnext
+  sar(sum, sum, shift, 64);
+  invoke jpeg_pixel(sum, precision) ?;
+  shl(at, row, 3);
+  at = at +% x;
+  owner.store(block, at, sum) ?;
+  x = x +% 1;
+  guard x < 8 -> vcol, vnext;
 vnext:
-  add row row 1
-  lt row 8 -> vrow done
+  row = row +% 1;
+  guard row < 8 -> vrow, done;
 done:
-  return ok
+  return ok;
+}
 end

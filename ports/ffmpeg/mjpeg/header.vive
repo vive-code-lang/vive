@@ -30,999 +30,992 @@ surface -> base {
 end
 
 private proc jpeg_dqt in src:bytes state:owner pos:word end:word ok = err =
-  locals spec:word id:word wide:word n:word i:word value:word slot:word
+surface frame {
+  let spec:word, id:word, wide:word, n:word, i:word, value:word, slot:word;
 table:
-  lt pos end ?
-  bytes.load spec src pos ?
-  add pos pos 1
-  and id spec 15
-  le id 3 ?
-  shr wide spec 4
-  le wide 1 ?
-  set n 64
-  shl n n wide
-  add n pos n
-  le n end ?
-  add slot id 16
-  owner.store state slot pos ?
-  set i 0
+  guard pos < end;
+  spec = src[pos];
+  pos = pos +% 1;
+  id = spec & 15;
+  guard id <= 3;
+  wide = spec >> 4;
+  guard wide <= 1;
+  n = 64;
+  shl(n, n, wide);
+  n = pos +% n;
+  guard n <= end;
+  slot = id +% 16;
+  owner.store(state, slot, pos) ?;
+  i = 0;
 read:
-  eq wide 0 -> byte word
+  guard wide == 0 -> byte, word;
 byte:
-  bytes.load value src pos ?
-  add pos pos 1
-  jump valid
+  value = src[pos];
+  pos = pos +% 1;
+  goto valid;
 word:
-  bytes.read value src pos u16be ?
-  add pos pos 2
+  value = src.u16be[pos];
+  pos = pos +% 2;
 valid:
-  lt 0 value ?
-  add i i 1
-  lt i 64 -> read more
+  guard 0 < value;
+  i = i +% 1;
+  guard i < 64 -> read, more;
 more:
-  lt pos end -> table done
+  guard pos < end -> table, done;
 done:
-  return ok
+  return ok;
+}
 end
 
 private proc jpeg_dht in src:bytes state:owner pos:word end:word ok = err =
-  locals spec:word id:word kind:word slot:word at:word left:word symbols:word count:word last:word
+surface frame {
+  let spec:word, id:word, kind:word, slot:word, at:word, left:word, symbols:word, count:word, last:word;
 table:
-  lt pos end ?
-  bytes.load spec src pos ?
-  add pos pos 1
-  and id spec 15
-  le id 3 ?
-  shr kind spec 4
-  le kind 1 ?
-  shl slot kind 2
-  add slot slot id
-  add slot slot 20
-  owner.store state slot pos ?
-  add last pos 16
-  le last end ?
-  set at pos
-  set left 1
-  set symbols 0
+  guard pos < end;
+  spec = src[pos];
+  pos = pos +% 1;
+  id = spec & 15;
+  guard id <= 3;
+  kind = spec >> 4;
+  guard kind <= 1;
+  shl(slot, kind, 2);
+  slot = slot +% id;
+  slot = slot +% 20;
+  owner.store(state, slot, pos) ?;
+  last = pos +% 16;
+  guard last <= end;
+  at = pos;
+  left = 1;
+  symbols = 0;
 counts:
-  bytes.load count src at ?
-  shl left left 1
+  count = src[at];
+  shl(left, left, 1);
   # JPEG reserves the all-ones code for entropy padding.
-  lt count left ?
-  sub left left count
-  add symbols symbols count
-  add at at 1
-  lt at last -> counts values
+  guard count < left;
+  left = left -% count;
+  symbols = symbols +% count;
+  at = at +% 1;
+  guard at < last -> counts, values;
 values:
-  lt 0 symbols ?
-  le symbols 256 ?
-  add pos last symbols
-  le pos end ?
-  lt pos end -> table done
+  guard 0 < symbols;
+  guard symbols <= 256;
+  pos = last +% symbols;
+  guard pos <= end;
+  guard pos < end -> table, done;
 done:
-  return ok
+  return ok;
+}
 end
 
 private proc jpeg_geometry in state:owner ok = err =
-  locals w:word h:word n:word mh:word mv:word ch:word cv:word check:word layout:word
-  locals i:word base:word at:word ph:word pv:word pw:word ht:word offset:word size:word tmp:word rem:word
-  owner.load w state 0 ?
-  owner.load h state 1 ?
-  owner.load n state 2 ?
-  owner.load mh state 33 ?
-  owner.load mv state 34 ?
-  set layout 0
-  eq n 1 -> planes process
+surface frame {
+  let w:word, h:word, n:word, mh:word, mv:word, ch:word, cv:word, check:word, layout:word;
+  let i:word, base:word, at:word, ph:word, pv:word, pw:word, ht:word, offset:word, size:word, tmp:word, rem:word;
+  owner.load(w, state, 0) ?;
+  owner.load(h, state, 1) ?;
+  owner.load(n, state, 2) ?;
+  owner.load(mh, state, 33) ?;
+  owner.load(mv, state, 34) ?;
+  layout = 0;
+  guard n == 1 -> planes, process;
 process:
-  owner.load check state 8 ?
-  eq check 195 -> lossless_shape color
+  owner.load(check, state, 8) ?;
+  guard check == 195 -> lossless_shape, color;
 lossless_shape:
-  eq mh 1 -> lossless_vertical planar_check
+  guard mh == 1 -> lossless_vertical, planar_check;
 lossless_vertical:
-  eq mv 1 -> packed planar_check
+  guard mv == 1 -> packed, planar_check;
 planar_check:
-  eq n 3 ?
-  jump color
+  guard n == 3;
+  goto color;
 packed:
-  owner.load check state 11 ?
-  sub layout n 3
-  add layout layout 8
-  le check 9 -> mode wide_packed
+  owner.load(check, state, 11) ?;
+  layout = n -% 3;
+  layout = layout +% 8;
+  guard check <= 9 -> mode, wide_packed;
 wide_packed:
-  add layout layout 2
-  jump mode
+  layout = layout +% 2;
+  goto mode;
 color:
-  owner.load ch state 43 ?
-  owner.load cv state 44 ?
-  owner.load check state 53 ?
-  eq ch check ?
-  owner.load check state 54 ?
-  eq cv check ?
-  eq mh ch -> full_h half_h
-full_h:
-  eq mv cv -> format444 format440
-format444:
-  set layout 1
-  jump planes
-format440:
-  shl check cv 1
-  eq mv check ?
-  set layout 16
-  jump narrow_extra
-half_h:
-  shl check ch 1
-  eq mh check -> half_width quarter_width
-quarter_width:
-  shl check ch 2
-  eq mh check ?
-  eq mv cv ?
-  set layout 17
-narrow_extra:
-  owner.load check state 11 ?
-  le check 8 ?
-  jump mode
-half_width:
-  eq mv cv -> format422 format420
-format422:
-  set layout 2
-  jump planes
-format420:
-  mul check cv 2
-  eq mv check ?
-  set layout 3
+  owner.load(ch, state, 43) ?;
+  owner.load(cv, state, 44) ?;
+  owner.load(check, state, 53) ?;
+  guard ch == check;
+  owner.load(check, state, 54) ?;
+  guard cv == check;
+  if mh == ch {
+    if mv == cv {
+      layout = 1;
+      goto planes;
+    }
+    shl(check, cv, 1);
+    guard mv == check;
+    layout = 16;
+    goto narrow_extra;
+  }
+  shl(check, ch, 1);
+  if mh != check {
+    shl(check, ch, 2);
+    guard mh == check;
+    guard mv == cv;
+    layout = 17;
+  narrow_extra:
+    owner.load(check, state, 11) ?;
+    guard check <= 8;
+    goto mode;
+  }
+  if mv == cv {
+    layout = 2;
+    goto planes;
+  }
+  check = cv *% 2;
+  guard mv == check;
+  layout = 3;
 planes:
-  owner.load check state 11 ?
-  le check 8 -> mode wide_mode
+  owner.load(check, state, 11) ?;
+  guard check <= 8 -> mode, wide_mode;
 wide_mode:
-  add layout layout 4
+  layout = layout +% 4;
 mode:
-  owner.store state 3 layout ?
-  owner.store state 5 mh ?
-  owner.store state 6 mv ?
-  set i 0
-  set offset 0
-  set base 0
+  owner.store(state, 3, layout) ?;
+  owner.store(state, 5, mh) ?;
+  owner.store(state, 6, mv) ?;
+  i = 0;
+  offset = 0;
+  base = 0;
 plane:
-  call jpeg_component i base ?
-  add at base 1
-  owner.load ph state at ?
-  add at base 2
-  owner.load pv state at ?
-  lt layout 8 -> dimensions check_packed
+  invoke jpeg_component(i, base) ?;
+  at = base +% 1;
+  owner.load(ph, state, at) ?;
+  at = base +% 2;
+  owner.load(pv, state, at) ?;
+  guard layout < 8 -> dimensions, check_packed;
 check_packed:
-  le layout 11 -> packed_factors dimensions
+  guard layout <= 11 -> packed_factors, dimensions;
 packed_factors:
-  eq ph 1 ?
-  eq pv 1 ?
+  guard ph == 1;
+  guard pv == 1;
 dimensions:
-  mul tmp w ph
-  add tmp tmp mh
-  sub tmp tmp 1
-  divmod pw rem tmp mh ?
-  mul tmp h pv
-  add tmp tmp mv
-  sub tmp tmp 1
-  divmod ht rem tmp mv ?
-  add at base 7
-  owner.store state at offset ?
-  add at base 8
-  owner.store state at pw ?
-  add at base 9
-  owner.store state at ht ?
-  mul size pw ht
-  add offset offset size
-  add i i 1
-  lt i n -> plane done
+  tmp = w *% ph;
+  tmp = tmp +% mh;
+  tmp = tmp -% 1;
+  divmod(pw, rem, tmp, mh) ?;
+  tmp = h *% pv;
+  tmp = tmp +% mv;
+  tmp = tmp -% 1;
+  divmod(ht, rem, tmp, mv) ?;
+  at = base +% 7;
+  owner.store(state, at, offset) ?;
+  at = base +% 8;
+  owner.store(state, at, pw) ?;
+  at = base +% 9;
+  owner.store(state, at, ht) ?;
+  size = pw *% ht;
+  offset = offset +% size;
+  i = i +% 1;
+  guard i < n -> plane, done;
 done:
-  owner.load check state 11 ?
-  le 16 layout -> publish storage
+  owner.load(check, state, 11) ?;
+  guard 16 <= layout -> publish, storage;
 storage:
-  le 10 layout -> wide_size packed_storage
+  guard 10 <= layout -> wide_size, packed_storage;
 packed_storage:
-  le 8 layout -> publish planar_storage
+  guard 8 <= layout -> publish, planar_storage;
 planar_storage:
-  le check 8 -> publish wide_size
+  guard check <= 8 -> publish, wide_size;
 wide_size:
-  shl offset offset 1
+  shl(offset, offset, 1);
 publish:
-  owner.store state 4 offset ?
-  return ok
+  owner.store(state, 4, offset) ?;
+  return ok;
+}
 end
 
 # A lossless data unit is one sample. Preserve only the MCU's component
 # rows and their previous row, including right-edge coded padding.
 private proc jpeg_lossless_sizes in state:owner ok = err =
-  locals w:word mh:word nx:word rem:word i:word n:word base:word at:word hf:word vf:word cols:word ring_rows:word total:word amount:word
-  owner.load w state 0 ?
-  owner.load mh state 5 ?
-  add w w mh
-  sub w w 1
-  divmod nx rem w mh ?
-  owner.load n state 2 ?
-  set total 0
-  set base 0
-  set i 0
+surface frame {
+  let w:word, mh:word, nx:word, rem:word, i:word, n:word, base:word, at:word, hf:word, vf:word, cols:word, ring_rows:word, total:word, amount:word;
+  owner.load(w, state, 0) ?;
+  owner.load(mh, state, 5) ?;
+  w = w +% mh;
+  w = w -% 1;
+  divmod(nx, rem, w, mh) ?;
+  owner.load(n, state, 2) ?;
+  total = 0;
+  base = 0;
+  i = 0;
 plane:
-  call jpeg_component i base ?
-  add at base 1
-  owner.load hf state at ?
-  add at base 2
-  owner.load vf state at ?
-  mul cols nx hf
-  add ring_rows vf 1
-  add at i 360
-  owner.store state at total ?
-  add at i 364
-  owner.store state at cols ?
-  add at i 368
-  owner.store state at ring_rows ?
-  mul amount ring_rows cols
-  add total total amount
-  add i i 1
-  lt i n -> plane done
+  invoke jpeg_component(i, base) ?;
+  at = base +% 1;
+  owner.load(hf, state, at) ?;
+  at = base +% 2;
+  owner.load(vf, state, at) ?;
+  cols = nx *% hf;
+  ring_rows = vf +% 1;
+  at = i +% 360;
+  owner.store(state, at, total) ?;
+  at = i +% 364;
+  owner.store(state, at, cols) ?;
+  at = i +% 368;
+  owner.store(state, at, ring_rows) ?;
+  amount = ring_rows *% cols;
+  total = total +% amount;
+  i = i +% 1;
+  guard i < n -> plane, done;
 done:
-  owner.store state 76 total ?
-  return ok
+  owner.store(state, 76, total) ?;
+  return ok;
+}
 end
 
 private proc jpeg_progressive_sizes in state:owner ok = err =
-  locals w:word h:word mh:word mv:word nx:word ny:word rem:word i:word n:word base:word at:word hf:word vf:word cols:word amount:word total:word
-  owner.load w state 0 ?
-  owner.load h state 1 ?
-  owner.load mh state 5 ?
-  owner.load mv state 6 ?
-  shl mh mh 3
-  shl mv mv 3
-  add w w mh
-  sub w w 1
-  add h h mv
-  sub h h 1
-  divmod nx rem w mh ?
-  divmod ny rem h mv ?
-  owner.load n state 2 ?
-  set base 0
-  set i 0
-  set total 0
+surface frame {
+  let w:word, h:word, mh:word, mv:word, nx:word, ny:word, rem:word, i:word, n:word, base:word, at:word, hf:word, vf:word, cols:word, amount:word, total:word;
+  owner.load(w, state, 0) ?;
+  owner.load(h, state, 1) ?;
+  owner.load(mh, state, 5) ?;
+  owner.load(mv, state, 6) ?;
+  shl(mh, mh, 3);
+  shl(mv, mv, 3);
+  w = w +% mh;
+  w = w -% 1;
+  h = h +% mv;
+  h = h -% 1;
+  divmod(nx, rem, w, mh) ?;
+  divmod(ny, rem, h, mv) ?;
+  owner.load(n, state, 2) ?;
+  base = 0;
+  i = 0;
+  total = 0;
 plane:
-  call jpeg_component i base ?
-  add at base 1
-  owner.load hf state at ?
-  add at base 2
-  owner.load vf state at ?
-  mul cols nx hf
-  add at i 348
-  owner.store state at cols ?
-  add at i 344
-  owner.store state at total ?
-  mul amount ny vf
-  mul amount amount cols
-  shl amount amount 6
-  add total total amount
-  add i i 1
-  lt i n -> plane done
+  invoke jpeg_component(i, base) ?;
+  at = base +% 1;
+  owner.load(hf, state, at) ?;
+  at = base +% 2;
+  owner.load(vf, state, at) ?;
+  cols = nx *% hf;
+  at = i +% 348;
+  owner.store(state, at, cols) ?;
+  at = i +% 344;
+  owner.store(state, at, total) ?;
+  amount = ny *% vf;
+  amount = amount *% cols;
+  shl(amount, amount, 6);
+  total = total +% amount;
+  i = i +% 1;
+  guard i < n -> plane, done;
 done:
-  owner.store state 76 total ?
-  return ok
+  owner.store(state, 76, total) ?;
+  return ok;
+}
 end
 
 # Frame component identifiers are arbitrary distinct bytes. Apply a color
 # interpretation to a named tuple only when every identifier matches.
 private proc jpeg_unique_component in state:owner count:word id:word ok = err =
-  locals i:word base:word other:word
-  set i 0
-  set base 0
+surface frame {
+  let i:word, base:word, other:word;
+  i = 0;
+  base = 0;
 search:
-  eq i count -> done previous
-previous:
-  call jpeg_component i base ?
-  owner.load other state base ?
-  eq id other -> duplicate next
-next:
-  add i i 1
-  jump search
-duplicate:
-  return err
-done:
-  return ok
+  if i != count {
+    invoke jpeg_component(i, base) ?;
+    owner.load(other, state, base) ?;
+    if id != other {
+      i = i +% 1;
+      goto search;
+    }
+    return err;
+  }
+  return ok;
+}
 end
 
 private proc jpeg_color_names in state:owner count:word profile:word ok = err =
-  locals i:word base:word id:word expected:word
-  eq count 1 -> done start
+surface frame {
+  let i:word, base:word, id:word, expected:word;
+  guard count == 1 -> done, start;
 start:
-  set i 0
-  set base 0
+  i = 0;
+  base = 0;
 component:
-  call jpeg_component i base ?
-  owner.load id state base ?
-  set expected i
-  eq count 3 -> rgb ink
-rgb:
-  call jpeg_rgb_ids expected ?
-  jump compare
-ink:
-  call jpeg_cmyk_ids expected ?
+  invoke jpeg_component(i, base) ?;
+  owner.load(id, state, base) ?;
+  expected = i;
+  if count == 3 {
+    invoke jpeg_rgb_ids(expected) ?;
+    goto compare;
+  }
+  invoke jpeg_cmyk_ids(expected) ?;
 compare:
-  eq id expected -> next done
+  guard id == expected -> next, done;
 next:
-  add i i 1
-  lt i count -> component named
+  i = i +% 1;
+  guard i < count -> component, named;
 named:
-  eq count 3 -> rgb_tuple cmyk_tuple
-rgb_tuple:
-  owner.store state 12 1 ?
-  return ok
-cmyk_tuple:
-  eq profile 195 -> done ink_tag
+  if count == 3 {
+    owner.store(state, 12, 1) ?;
+    return ok;
+  }
+  guard profile == 195 -> done, ink_tag;
 ink_tag:
-  owner.store state 9 1 ?
+  owner.store(state, 9, 1) ?;
 done:
-  return ok
+  return ok;
+}
 end
 
 private proc jpeg_sof in src:bytes state:owner pos:word end:word tag:word ok = err =
-  locals w:word h:word n:word spec:word id:word expected:word i:word base:word at:word x:word y:word units:word value:word
-  owner.load value state 8 ?
-  eq value 0 ?
-  bytes.load value src pos ?
-  eq tag 195 -> lossless_precision dct_precision
-lossless_precision:
-  le 2 value ?
-  le value 16 ?
-  jump precision
-dct_precision:
-  eq value 8 -> precision extended
+surface frame {
+  let w:word, h:word, n:word, spec:word, id:word, expected:word, i:word, base:word, at:word, x:word, y:word, units:word, value:word;
+  owner.load(value, state, 8) ?;
+  guard value == 0;
+  value = src[pos];
+  if tag == 195 {
+    guard 2 <= value;
+    guard value <= 16;
+    goto precision;
+  }
+  guard value == 8 -> precision, extended;
 extended:
-  eq value 12 ?
-  eq tag 192 -> invalid precision
+  guard value == 12;
+  guard tag == 192 -> invalid, precision;
 precision:
-  owner.store state 11 value ?
-  add pos pos 1
-  bytes.read h src pos u16be ?
-  add pos pos 2
-  bytes.read w src pos u16be ?
-  add pos pos 2
-  lt 0 w ?
-  lt 0 h ?
-  add x w 128
-  add y h 128
-  mul value x y
-  le value 268435455 ?
+  owner.store(state, 11, value) ?;
+  pos = pos +% 1;
+  h = src.u16be[pos];
+  pos = pos +% 2;
+  w = src.u16be[pos];
+  pos = pos +% 2;
+  guard 0 < w;
+  guard 0 < h;
+  x = w +% 128;
+  y = h +% 128;
+  value = x *% y;
+  guard value <= 268435455;
   # Each luma block needs at least one entropy bit in a progressive DC scan,
   # or two in sequential DC+AC. Reject impossible large shapes before allocation.
-  eq tag 195 -> lossless_minimum block_minimum
-lossless_minimum:
-  mul value w h
-  jump dc_minimum
-block_minimum:
-  add x w 7
-  shr x x 3
-  add y h 7
-  shr y y 3
-  mul value x y
-  eq tag 194 -> dc_minimum sequential_minimum
+  if tag == 195 {
+    value = w *% h;
+    goto dc_minimum;
+  }
+  x = w +% 7;
+  x = x >> 3;
+  y = h +% 7;
+  y = y >> 3;
+  value = x *% y;
+  guard tag == 194 -> dc_minimum, sequential_minimum;
 dc_minimum:
-  add value value 7
-  shr value value 3
-  jump packet_extent
+  value = value +% 7;
+  value = value >> 3;
+  goto packet_extent;
 sequential_minimum:
-  add value value 3
-  shr value value 2
+  value = value +% 3;
+  value = value >> 2;
 packet_extent:
-  bytes.len x src
-  le value x ?
-  bytes.load n src pos ?
-  add pos pos 1
-  eq n 1 -> shape color
+  x = src.len;
+  guard value <= x;
+  n = src[pos];
+  pos = pos +% 1;
+  guard n == 1 -> shape, color;
 color:
-  eq n 3 -> shape fourth
+  guard n == 3 -> shape, fourth;
 fourth:
-  eq n 4 ?
+  guard n == 4;
 shape:
-  mul expected n 3
-  add expected expected pos
-  eq expected end ?
-  owner.store state 0 w ?
-  owner.store state 1 h ?
-  owner.store state 2 n ?
-  owner.store state 8 tag ?
-  set i 0
-  set units 0
-  set base 0
+  expected = n *% 3;
+  expected = expected +% pos;
+  guard expected == end;
+  owner.store(state, 0, w) ?;
+  owner.store(state, 1, h) ?;
+  owner.store(state, 2, n) ?;
+  owner.store(state, 8, tag) ?;
+  i = 0;
+  units = 0;
+  base = 0;
 component:
-  call jpeg_component i base ?
-  bytes.load id src pos ?
-  call jpeg_unique_component state i id ?
-  owner.store state base id ?
-  add pos pos 1
-  bytes.load spec src pos ?
-  add pos pos 1
-  shr x spec 4
-  and y spec 15
-  lt 0 x ?
-  le x 4 ?
-  lt 0 y ?
-  le y 4 ?
-  eq n 1 -> grayscale store
+  invoke jpeg_component(i, base) ?;
+  id = src[pos];
+  invoke jpeg_unique_component(state, i, id) ?;
+  owner.store(state, base, id) ?;
+  pos = pos +% 1;
+  spec = src[pos];
+  pos = pos +% 1;
+  x = spec >> 4;
+  y = spec & 15;
+  guard 0 < x;
+  guard x <= 4;
+  guard 0 < y;
+  guard y <= 4;
+  guard n == 1 -> grayscale, store;
 grayscale:
   # A noninterleaved grayscale MCU is one data unit regardless of its factors.
-  set x 1
-  set y 1
+  x = 1;
+  y = 1;
 store:
-  add at base 1
-  owner.store state at x ?
-  add at base 2
-  owner.store state at y ?
-  mul value x y
-  add units units value
-  bytes.load value src pos ?
-  le value 3 ?
-  eq tag 195 -> lossless_quant quant_ok
-lossless_quant:
-  eq value 0 ?
-quant_ok:
-  add at base 3
-  owner.store state at value ?
-  add pos pos 1
-  add i i 1
-  lt i n -> component geometry
+  at = base +% 1;
+  owner.store(state, at, x) ?;
+  at = base +% 2;
+  owner.store(state, at, y) ?;
+  value = x *% y;
+  units = units +% value;
+  value = src[pos];
+  guard value <= 3;
+  if tag == 195 {
+    guard value == 0;
+  }
+  at = base +% 3;
+  owner.store(state, at, value) ?;
+  pos = pos +% 1;
+  i = i +% 1;
+  guard i < n -> component, geometry;
 geometry:
-  le units 10 ?
-  call jpeg_color_names state n tag ?
-  call jpeg_geometry state ?
-  eq tag 194 -> progressive is_lossless
-is_lossless:
-  eq tag 195 -> lossless done
-lossless:
-  call jpeg_lossless_sizes state ?
-  return ok
-progressive:
-  call jpeg_progressive_sizes state ?
+  guard units <= 10;
+  invoke jpeg_color_names(state, n, tag) ?;
+  invoke jpeg_geometry(state) ?;
+  if tag != 194 {
+    guard tag == 195 -> lossless, done;
+  lossless:
+    invoke jpeg_lossless_sizes(state) ?;
+    return ok;
+  }
+  invoke jpeg_progressive_sizes(state) ?;
 done:
-  return ok
+  return ok;
 invalid:
-  return err
+  return err;
+}
 end
 
 # A progressive band is introduced once, after its component DC scan. Each
 # refinement advances the same band's prior approximation by exactly one bit.
 private proc jpeg_progression in state:owner index:word ss:word se:word ah:word al:word ok = err =
-  locals start:word at:word k:word old:word want:word new:word
-  shl start index 6
-  add start start 88
-  eq ss 0 -> band dc_first
-dc_first:
-  owner.load old state start ?
-  lt 0 old ?
-band:
-  set want 0
-  eq ah 0 -> first refine
-refine:
-  add want ah 1
-first:
-  set k ss
-  add new al 1
+surface frame {
+  let start:word, at:word, k:word, old:word, want:word, new:word;
+  shl(start, index, 6);
+  start = start +% 88;
+  if ss != 0 {
+    owner.load(old, state, start) ?;
+    guard 0 < old;
+  }
+  want = 0;
+  if ah != 0 {
+    want = ah +% 1;
+  }
+  k = ss;
+  new = al +% 1;
 check:
-  add at start k
-  owner.load old state at ?
-  eq old want ?
-  owner.store state at new ?
-  add k k 1
-  le k se -> check done
+  at = start +% k;
+  owner.load(old, state, at) ?;
+  guard old == want;
+  owner.store(state, at, new) ?;
+  k = k +% 1;
+  guard k <= se -> check, done;
 done:
-  return ok
+  return ok;
+}
 end
 
 private proc jpeg_huffman_offset in state:owner slot:word offset:word ok = err =
-  locals precision:word
-  owner.load offset state slot ?
-  lt 0 offset ?
-  le offset 4 -> standard done
-standard:
-  owner.load precision state 11 ?
-  eq precision 8 ?  # Annex K only defines defaults for eight-bit samples.
-done:
-  return ok
+surface frame {
+  let precision:word;
+  owner.load(offset, state, slot) ?;
+  guard 0 < offset;
+  if offset <= 4 {
+    owner.load(precision, state, 11) ?;
+    guard precision == 8;  # Annex K only defines defaults for eight-bit samples.
+  }
+  return ok;
+}
 end
 
 private proc jpeg_select in src:bytes state:owner profile:word index:word base:word spec:word ss:word ah:word ok = err =
-  locals at:word id:word quant:word byte:word offset:word dc:word ac:word
-  set offset 0
-  eq profile 195 -> selectors quantizers
+surface frame {
+  let at:word, id:word, quant:word, byte:word, offset:word, dc:word, ac:word;
+  offset = 0;
+  guard profile == 195 -> selectors, quantizers;
 quantizers:
-  add at base 3
-  owner.load id state at ?
-  add at id 16
-  owner.load quant state at ?
-  lt 0 quant ?
-  eq profile 192 -> baseline latch
-baseline:
-  sub at quant 1
-  bytes.load byte src at ?
-  lt byte 16 ?
-latch:
-  add at index 352
-  owner.load offset state at ?
-  eq offset 0 -> store_q selectors
+  at = base +% 3;
+  owner.load(id, state, at) ?;
+  at = id +% 16;
+  owner.load(quant, state, at) ?;
+  guard 0 < quant;
+  if profile == 192 {
+    at = quant -% 1;
+    byte = src[at];
+    guard byte < 16;
+  }
+  at = index +% 352;
+  owner.load(offset, state, at) ?;
+  guard offset == 0 -> store_q, selectors;
 store_q:
-  owner.store state at quant ?
+  owner.store(state, at, quant) ?;
 selectors:
-  shr dc spec 4
-  and ac spec 15
-  le dc 3 ?
-  le ac 3 ?
-  eq profile 195 -> lossless dct_tables
-lossless:
-  eq ac 0 ?
-  jump dc_table
-dct_tables:
-  eq profile 194 -> progressive dc_table
+  dc = spec >> 4;
+  ac = spec & 15;
+  guard dc <= 3;
+  guard ac <= 3;
+  if profile == 195 {
+    guard ac == 0;
+    goto dc_table;
+  }
+  guard profile == 194 -> progressive, dc_table;
 progressive:
-  eq ss 0 -> dc_scan ac_scan
-dc_scan:
-  eq ac 0 ?
-  eq ah 0 -> dc_table done
-ac_scan:
-  eq dc 0 ?
-  jump ac_table
+  if ss == 0 {
+    guard ac == 0;
+    guard ah == 0 -> dc_table, done;
+  }
+  guard dc == 0;
+  goto ac_table;
 dc_table:
-  add at dc 20
-  call jpeg_huffman_offset state at offset ?
-  add at base 4
-  owner.store state at offset ?
-  eq profile 195 -> done next_table
+  at = dc +% 20;
+  invoke jpeg_huffman_offset(state, at, offset) ?;
+  at = base +% 4;
+  owner.store(state, at, offset) ?;
+  guard profile == 195 -> done, next_table;
 next_table:
-  eq profile 194 -> done ac_table
+  guard profile == 194 -> done, ac_table;
 ac_table:
-  add at ac 24
-  call jpeg_huffman_offset state at offset ?
-  add at base 5
-  owner.store state at offset ?
+  at = ac +% 24;
+  invoke jpeg_huffman_offset(state, at, offset) ?;
+  at = base +% 5;
+  owner.store(state, at, offset) ?;
 done:
-  return ok
+  return ok;
+}
 end
 
 # Admit the pinned stock native DCT views. Layout is finalized at SOS because
 # APP14 can follow SOF. Four-component Adobe outputs use four full-sized planes.
 private proc jpeg_dct_color_layout in state:owner n:word ok = err =
-  locals mode:word adobe:word id:word precision:word w:word h:word size:word base:word i:word at:word hf:word vf:word mh:word mv:word t:word
-  owner.load at state 86 ?
-  eq at 0 -> latch done
+surface frame {
+  let mode:word, adobe:word, id:word, precision:word, w:word, h:word, size:word, base:word, i:word, at:word, hf:word, vf:word, mh:word, mv:word, t:word;
+  owner.load(at, state, 86) ?;
+  guard at == 0 -> latch, done;
 latch:
-  owner.store state 86 1 ?
-  eq n 1 -> done color
+  owner.store(state, 86, 1) ?;
+  guard n == 1 -> done, color;
 color:
-  owner.load mode state 3 ?
-  owner.load adobe state 9 ?
-  owner.load precision state 11 ?
-  owner.load id state 12 ?
-  eq n 4 -> four three
-three:
-  le adobe 2 ?
-  eq id 1 -> rgb adobe_rgb
-adobe_rgb:
-  eq adobe 1 -> rgb done
-rgb:
-  eq mode 1 -> rgb8 high
-high:
-  eq mode 5 -> rgb12 subsampled
-subsampled:
-  # Explicit RGB with 4:2:2 sampling is interpolated to full GBR. The
-  # 4:2:0 stream retains its native YUV layout in pinned FFmpeg.
-  eq id 1 -> named_sub done
-named_sub:
-  eq mode 2 -> rgb8 check_440
-check_440:
-  eq mode 16 -> rgb8 unsupported_wide
-unsupported_wide:
-  eq mode 6 -> invalid_rgb done
-invalid_rgb:
-  return err
-rgb12:
-  set mode 13
-  owner.store state 3 mode ?
-  return ok
-rgb8:
-  owner.store state 3 12 ?
-  owner.load w state 0 ?
-  owner.load h state 1 ?
-  mul size w h
-  shl t size 1
-  owner.store state 39 t ?  # source R -> GBR plane 2
-  owner.store state 49 0 ?  # source G -> GBR plane 0
-  owner.store state 59 size ?
-  mul size size 3
-  owner.store state 4 size ?
-  return ok
-four:
-  le adobe 3 ?
+  owner.load(mode, state, 3) ?;
+  owner.load(adobe, state, 9) ?;
+  owner.load(precision, state, 11) ?;
+  owner.load(id, state, 12) ?;
+  if n != 4 {
+    guard adobe <= 2;
+    guard id == 1 -> rgb, adobe_rgb;
+  adobe_rgb:
+    guard adobe == 1 -> rgb, done;
+  rgb:
+    guard mode == 1 -> rgb8, high;
+  high:
+    if mode != 5 {
+      # Explicit RGB with 4:2:2 sampling is interpolated to full GBR. The
+      # 4:2:0 stream retains its native YUV layout in pinned FFmpeg.
+      guard id == 1 -> named_sub, done;
+    named_sub:
+      guard mode == 2 -> rgb8, check_440;
+    check_440:
+      guard mode == 16 -> rgb8, unsupported_wide;
+    unsupported_wide:
+      guard mode == 6 -> invalid_rgb, done;
+    invalid_rgb:
+      return err;
+    }
+    mode = 13;
+    owner.store(state, 3, mode) ?;
+    return ok;
+  rgb8:
+    owner.store(state, 3, 12) ?;
+    owner.load(w, state, 0) ?;
+    owner.load(h, state, 1) ?;
+    size = w *% h;
+    shl(t, size, 1);
+    owner.store(state, 39, t) ?;  # source R -> GBR plane 2
+    owner.store(state, 49, 0) ?;  # source G -> GBR plane 0
+    owner.store(state, 59, size) ?;
+    size = size *% 3;
+    owner.store(state, 4, size) ?;
+    return ok;
+  }
+  guard adobe <= 3;
   # Four-component input is full sampling, or 4:2:0 with alpha/black
   # sampled like luma or chroma. The native alpha plane is always full-size.
-  owner.load mh state 5 ?
-  owner.load mv state 6 ?
-  owner.load hf state 381 ?
-  owner.load vf state 382 ?
-  eq hf mh -> full_k sampled_k
-full_k:
-  eq vf mv ?
-  eq mode 1 -> color_four check_high_full
-check_high_full:
-  eq mode 5 -> color_four sampled
-sampled_k:
-  owner.load t state 43 ?
-  eq hf t ?
-  owner.load t state 44 ?
-  eq vf t ?
-  eq precision 8 -> sampled padded_alpha
+  owner.load(mh, state, 5) ?;
+  owner.load(mv, state, 6) ?;
+  owner.load(hf, state, 381) ?;
+  owner.load(vf, state, 382) ?;
+  if hf == mh {
+    guard vf == mv;
+    guard mode == 1 -> color_four, check_high_full;
+  check_high_full:
+    guard mode == 5 -> color_four, sampled;
+  }
+  owner.load(t, state, 43) ?;
+  guard hf == t;
+  owner.load(t, state, 44) ?;
+  guard vf == t;
+  guard precision == 8 -> sampled, padded_alpha;
 padded_alpha:
-  owner.store state 13 1 ?  # Stock's high-depth subsampled fourth component.
+  owner.store(state, 13, 1) ?;  # Stock's high-depth subsampled fourth component.
 
 sampled:
-  eq mode 3 -> color_four high420
+  guard mode == 3 -> color_four, high420;
 high420:
-  eq mode 7 ?
+  guard mode == 7;
 color_four:
-  eq precision 8 -> byte_color native_high
-byte_color:
-  eq adobe 1 -> cmyk maybe_ycck
-maybe_ycck:
-  eq adobe 3 -> ycck plain_small
-plain_small:
-  eq mode 1 -> alpha444 alpha420
-alpha444:
-  set mode 15
-  jump native_alpha
-alpha420:
-  set mode 23
-  jump native_alpha
-native_high:
-  eq mode 5 -> alpha444wide alpha420wide
-alpha444wide:
-  set mode 24
-  jump native_alpha
-alpha420wide:
-  set mode 25
+  if precision == 8 {
+    guard adobe == 1 -> cmyk, maybe_ycck;
+  maybe_ycck:
+    guard adobe == 3 -> ycck, plain_small;
+  plain_small:
+    if mode == 1 {
+      mode = 15;
+      goto native_alpha;
+    }
+    mode = 23;
+    goto native_alpha;
+  }
+  if mode == 5 {
+    mode = 24;
+    goto native_alpha;
+  }
+  mode = 25;
 native_alpha:
-  owner.store state 3 mode ?
-  owner.load w state 0 ?
-  owner.load h state 1 ?
-  mul size w h
-  owner.load t state 387 ?  # fourth component's offset in samples
-  add size t size
-  eq precision 8 -> native_size wide_size
-wide_size:
-  shl size size 1
-native_size:
-  owner.store state 4 size ?
-  return ok
+  owner.store(state, 3, mode) ?;
+  owner.load(w, state, 0) ?;
+  owner.load(h, state, 1) ?;
+  size = w *% h;
+  owner.load(t, state, 387) ?;  # fourth component's offset in samples
+  size = t +% size;
+  if precision != 8 {
+    shl(size, size, 1);
+  }
+  owner.store(state, 4, size) ?;
+  return ok;
 cmyk:
-  set mode 14
-  jump four_planes
+  mode = 14;
+  goto four_planes;
 ycck:
-  eq adobe 3 ?
-  set mode 15
+  guard adobe == 3;
+  mode = 15;
 four_planes:
-  owner.store state 3 mode ?
-  owner.load w state 0 ?
-  owner.load h state 1 ?
-  mul size w h
-  set base 0
-  set i 0
+  owner.store(state, 3, mode) ?;
+  owner.load(w, state, 0) ?;
+  owner.load(h, state, 1) ?;
+  size = w *% h;
+  base = 0;
+  i = 0;
 plane:
-  call jpeg_component i base ?
-  add at base 1
-  owner.load hf state at ?
-  add at base 2
-  owner.load vf state at ?
-  eq hf mh -> vertical double_h
-double_h:
-  shl t hf 1
-  eq t mh ?
-vertical:
-  eq vf mv -> offset double_v
-double_v:
-  shl t vf 1
-  eq t mv ?
-offset:
-  mul t size i
-  add at base 7
-  owner.store state at t ?
-  add i i 1
-  lt i n -> plane total
+  invoke jpeg_component(i, base) ?;
+  at = base +% 1;
+  owner.load(hf, state, at) ?;
+  at = base +% 2;
+  owner.load(vf, state, at) ?;
+  if hf != mh {
+    shl(t, hf, 1);
+    guard t == mh;
+  }
+  if vf != mv {
+    shl(t, vf, 1);
+    guard t == mv;
+  }
+  t = size *% i;
+  at = base +% 7;
+  owner.store(state, at, t) ?;
+  i = i +% 1;
+  guard i < n -> plane, total;
 total:
-  shl size size 2
-  owner.store state 4 size ?
+  shl(size, size, 2);
+  owner.store(state, 4, size) ?;
 done:
-  return ok
+  return ok;
+}
 end
 
 # Scan IDs are labels. RGB and CMYK use ASCII component names in many files.
 private proc jpeg_scan_component in state:owner n:word id:word index:word base:word ok = err =
-  locals named:word
-  set index 0
+surface frame {
+  let named:word;
+  index = 0;
 search:
-  call jpeg_component index base ?
-  owner.load named state base ?
-  eq named id -> done next
-next:
-  add index index 1
-  lt index n ?
-  jump search
-done:
-  return ok
+  invoke jpeg_component(index, base) ?;
+  owner.load(named, state, base) ?;
+  if named != id {
+    index = index +% 1;
+    guard index < n;
+    goto search;
+  }
+  return ok;
+}
 end
 
 # The FFmpeg encoder's CS=ITU601 comment marks limited-range component codes.
 # It does not rescale the samples. Above eight bits the native storage already
 # has one shared YUV format name, independent of color range.
 private proc jpeg_range_layout in state:owner ok = err =
-  locals flag:word mode:word
-  owner.load flag state 87 ?
-  eq flag 0 -> done color
+surface frame {
+  let flag:word, mode:word;
+  owner.load(flag, state, 87) ?;
+  guard flag == 0 -> done, color;
 color:
-  owner.load mode state 3 ?
-  le 1 mode -> yuv done
+  owner.load(mode, state, 3) ?;
+  guard 1 <= mode -> yuv, done;
 yuv:
-  le mode 3 -> common other
-common:
-  add mode mode 17
-  jump publish
-other:
-  eq mode 16 -> rare maybe_411
+  if mode <= 3 {
+    mode = mode +% 17;
+    goto publish;
+  }
+  guard mode == 16 -> rare, maybe_411;
 maybe_411:
-  eq mode 17 -> rare done
+  guard mode == 17 -> rare, done;
 rare:
-  add mode mode 5
+  mode = mode +% 5;
 publish:
-  owner.store state 3 mode ?
+  owner.store(state, 3, mode) ?;
 done:
-  return ok
+  return ok;
+}
 end
 
 private proc jpeg_sos in src:bytes state:owner pos:word end:word ok = err =
-  locals n:word ns:word i:word id:word index:word base:word at:word byte:word spec:word
-  locals mask:word used:word bit:word tag:word ss:word se:word ah:word al:word
-  owner.load n state 2 ?
-  owner.load tag state 8 ?
-  bytes.load ns src pos ?
-  lt 0 ns ?
-  le ns n ?
-  add pos pos 1
-  mul at ns 2
-  add at pos at
-  add byte at 3
-  eq byte end ?
-  bytes.load ss src at ?
-  add at at 1
-  bytes.load se src at ?
-  add at at 1
-  bytes.load byte src at ?
-  shr ah byte 4
-  and al byte 15
-  eq tag 195 -> lossless dct
-lossless:
-  le 1 ss ?
-  le ss 7 ?
-  eq se 0 ?
-  eq ah 0 ?
-  owner.load byte state 3 ?
-  lt byte 8 -> lossless_point packed_kind
-packed_kind:
-  le byte 11 -> packed_scan lossless_point
-packed_scan:
-  eq ns n ?
-lossless_point:
-  owner.load byte state 11 ?
-  lt al byte ?
-  jump fields
-dct:
-  eq tag 194 -> progressive sequential
-sequential:
-  eq ss 0 ?
-  eq se 63 ?
-  eq byte 0 ?
-  jump fields
-progressive:
-  le ss se ?
-  le se 63 ?
-  le al 13 ?
-  le ah 13 ?
-  eq ah 0 -> band step
-step:
-  add byte al 1
-  eq ah byte ?
-band:
-  eq ss 0 -> dc ac
-dc:
-  eq se 0 ?
-  jump fields
-ac:
-  eq ns 1 ?
+surface frame {
+  let n:word, ns:word, i:word, id:word, index:word, base:word, at:word, byte:word, spec:word;
+  let mask:word, used:word, bit:word, tag:word, ss:word, se:word, ah:word, al:word;
+  owner.load(n, state, 2) ?;
+  owner.load(tag, state, 8) ?;
+  ns = src[pos];
+  guard 0 < ns;
+  guard ns <= n;
+  pos = pos +% 1;
+  at = ns *% 2;
+  at = pos +% at;
+  byte = at +% 3;
+  guard byte == end;
+  ss = src[at];
+  at = at +% 1;
+  se = src[at];
+  at = at +% 1;
+  byte = src[at];
+  ah = byte >> 4;
+  al = byte & 15;
+  if tag == 195 {
+    guard 1 <= ss;
+    guard ss <= 7;
+    guard se == 0;
+    guard ah == 0;
+    owner.load(byte, state, 3) ?;
+    guard byte < 8 -> lossless_point, packed_kind;
+  packed_kind:
+    guard byte <= 11 -> packed_scan, lossless_point;
+  packed_scan:
+    guard ns == n;
+  lossless_point:
+    owner.load(byte, state, 11) ?;
+    guard al < byte;
+    goto fields;
+  }
+  if tag != 194 {
+    guard ss == 0;
+    guard se == 63;
+    guard byte == 0;
+    goto fields;
+  }
+  guard ss <= se;
+  guard se <= 63;
+  guard al <= 13;
+  guard ah <= 13;
+  if ah != 0 {
+    byte = al +% 1;
+    guard ah == byte;
+  }
+  if ss == 0 {
+    guard se == 0;
+    goto fields;
+  }
+  guard ns == 1;
 fields:
-  owner.store state 77 ss ?
-  owner.store state 78 se ?
-  owner.store state 79 ah ?
-  owner.store state 80 al ?
-  owner.store state 81 0 ?
-  owner.load used state 69 ?
-  set mask 0
-  set base 0
-  set i 0
+  owner.store(state, 77, ss) ?;
+  owner.store(state, 78, se) ?;
+  owner.store(state, 79, ah) ?;
+  owner.store(state, 80, al) ?;
+  owner.store(state, 81, 0) ?;
+  owner.load(used, state, 69) ?;
+  mask = 0;
+  base = 0;
+  i = 0;
 component:
-  bytes.load id src pos ?
-  set index 0
-  call jpeg_scan_component state n id index base ?
-  shl bit 1 index
-  and at mask bit
-  eq at 0 ?
-  eq tag 194 -> progression unique
-unique:
-  and at used bit
-  eq at 0 ?
-  jump select
-progression:
-  call jpeg_progression state index ss se ah al ?
+  id = src[pos];
+  index = 0;
+  invoke jpeg_scan_component(state, n, id, index, base) ?;
+  shl(bit, 1, index);
+  at = mask & bit;
+  guard at == 0;
+  if tag != 194 {
+    at = used & bit;
+    guard at == 0;
+    goto select;
+  }
+  invoke jpeg_progression(state, index, ss, se, ah, al) ?;
 select:
-  add mask mask bit
-  add at i 356
-  owner.store state at index ?
-  add at base 6
-  owner.store state at 0 ?
-  add pos pos 1
-  bytes.load spec src pos ?
-  add pos pos 1
-  call jpeg_select src state tag index base spec ss ah ?
-  add i i 1
-  lt i ns -> component finish
+  mask = mask +% bit;
+  at = i +% 356;
+  owner.store(state, at, index) ?;
+  at = base +% 6;
+  owner.store(state, at, 0) ?;
+  pos = pos +% 1;
+  spec = src[pos];
+  pos = pos +% 1;
+  invoke jpeg_select(src, state, tag, index, base, spec, ss, ah) ?;
+  i = i +% 1;
+  guard i < ns -> component, finish;
 finish:
-  owner.store state 67 ns ?
-  owner.store state 68 mask ?
-  eq tag 195 -> lossless_color dct_color
-lossless_color:
-  owner.load byte state 9 ?
-  eq n 1 -> done lossless_adobe
-lossless_adobe:
-  eq byte 0 -> done lossless_transform
-lossless_transform:
-  owner.load at state 3 ?
-  lt at 8 -> lossless_yuv lossless_kind
-lossless_kind:
-  le at 11 -> lossless_rgb lossless_yuv
-lossless_rgb:
-  eq byte 1 ?
-  jump done
-lossless_yuv:
-  eq byte 2 ?
-  jump done
-dct_color:
-  call jpeg_dct_color_layout state n ?
+  owner.store(state, 67, ns) ?;
+  owner.store(state, 68, mask) ?;
+  if tag == 195 {
+    owner.load(byte, state, 9) ?;
+    guard n == 1 -> done, lossless_adobe;
+  lossless_adobe:
+    guard byte == 0 -> done, lossless_transform;
+  lossless_transform:
+    owner.load(at, state, 3) ?;
+    guard at < 8 -> lossless_yuv, lossless_kind;
+  lossless_kind:
+    guard at <= 11 -> lossless_rgb, lossless_yuv;
+  lossless_rgb:
+    guard byte == 1;
+    goto done;
+  lossless_yuv:
+    guard byte == 2;
+    goto done;
+  }
+  invoke jpeg_dct_color_layout(state, n) ?;
 done:
-  call jpeg_range_layout state ?
-  return ok
+  invoke jpeg_range_layout(state) ?;
+  return ok;
+}
 end
 
 private proc jpeg_adobe in src:bytes state:owner pos:word end:word ok = err =
-  locals n:word value:word at:word
-  sub n end pos
-  lt n 5 -> done name
+surface frame {
+  let n:word, value:word, at:word;
+  n = end -% pos;
+  guard n < 5 -> done, name;
 name:
-  bytes.read value src pos u32be ?
-  eq value 0x41646f62 -> fifth done
+  value = src.u32be[pos];
+  guard value == 0x41646f62 -> fifth, done;
 fifth:
-  add at pos 4
-  bytes.load value src at ?
-  eq value 101 -> adobe done
+  at = pos +% 4;
+  value = src[at];
+  guard value == 101 -> adobe, done;
 adobe:
-  le 12 n ?
-  add at pos 11
-  bytes.load value src at ?
-  add value value 1
-  owner.load at state 86 ?
-  eq at 0 -> record consistent
-consistent:
-  owner.load at state 9 ?
-  eq at value ?
-  jump done
-record:
-  owner.store state 9 value ?
+  guard 12 <= n;
+  at = pos +% 11;
+  value = src[at];
+  value = value +% 1;
+  owner.load(at, state, 86) ?;
+  if at != 0 {
+    owner.load(at, state, 9) ?;
+    guard at == value;
+    goto done;
+  }
+  owner.store(state, 9, value) ?;
 done:
-  return ok
+  return ok;
+}
 end
 
 private proc jpeg_comment in src:bytes state:owner pos:word end:word ok = err =
-  locals frame:word n:word at:word word:word byte:word
-  owner.load frame state 8 ?
-  eq frame 0 -> read done  # Stock chooses native color range at SOF.
+surface frame {
+  let frame:word, n:word, at:word, word:word, byte:word;
+  owner.load(frame, state, 8) ?;
+  guard frame == 0 -> read, done;  # Stock chooses native color range at SOF.
 read:
-  sub n end pos
-  lt n 9 -> done prefix
+  n = end -% pos;
+  guard n < 9 -> done, prefix;
 prefix:
-  bytes.read word src pos u64be ?
-  eq word 0x43533d4954553630 -> suffix done
+  word = src.u64be[pos];
+  guard word == 0x43533d4954553630 -> suffix, done;
 suffix:
-  add at pos 8
-  bytes.load byte src at ?
-  eq byte 49 -> tail done
+  at = pos +% 8;
+  byte = src[at];
+  guard byte == 49 -> tail, done;
 tail:
-  eq n 9 -> limited terminated
+  guard n == 9 -> limited, terminated;
 terminated:
-  add at at 1
-  bytes.load byte src at ?
-  eq byte 0 -> limited newline
+  at = at +% 1;
+  byte = src[at];
+  guard byte == 0 -> limited, newline;
 newline:
-  eq n 10 -> last done
+  guard n == 10 -> last, done;
 last:
-  eq byte 10 -> limited done
+  guard byte == 10 -> limited, done;
 limited:
-  owner.store state 87 1 ?
+  owner.store(state, 87, 1) ?;
 done:
-  return ok
+  return ok;
+}
 end
 
 # Enter at the next marker prefix. On SOS pos points to the entropy payload;
 # on EOI it points to the first byte of the next concatenated image.
 proc jpeg_headers in src:bytes state:owner pos:word tag:word ok = err =
-  locals n:word length:word end:word data:word value:word
-  bytes.len n src
+surface frame {
+  let n:word, length:word, end:word, data:word, value:word;
+  n = src.len;
 marker:
-  call jpeg_marker src pos tag ?
-  eq tag 217 -> done segment
-segment:
-  bytes.read length src pos u16be ?
-  le 2 length ?
-  sub value n pos
-  le length value ?
-  add end pos length
-  add data pos 2
-  eq tag 219 -> dqt check_dht
-dqt:
-  call jpeg_dqt src state data end ?
-  jump next
-check_dht:
-  eq tag 196 -> dht check_sof0
-dht:
-  call jpeg_dht src state data end ?
-  jump next
-check_sof0:
-  eq tag 192 -> sof check_sof1
-check_sof1:
-  eq tag 193 -> sof check_sof2
-check_sof2:
-  eq tag 194 -> sof check_sof3
-check_sof3:
-  eq tag 195 -> sof check_dri
-sof:
-  call jpeg_sof src state data end tag ?
-  jump next
-check_dri:
-  eq tag 221 -> dri check_sos
-dri:
-  eq length 4 ?
-  bytes.read value src data u16be ?
-  owner.store state 7 value ?
-  jump next
-check_sos:
-  eq tag 218 -> sos check_adobe
-sos:
-  call jpeg_sos src state data end ?
-  set pos end
-  return ok
-check_adobe:
-  eq tag 238 -> adobe comments
-adobe:
-  call jpeg_adobe src state data end ?
-  jump next
-comments:
-  eq tag 254 -> comment application
-comment:
-  call jpeg_comment src state data end ?
-  jump next
-application:
-  le 224 tag ?
-  le tag 239 ?
-next:
-  set pos end
-  jump marker
-done:
-  return ok
+  invoke jpeg_marker(src, pos, tag) ?;
+  if tag != 217 {
+    length = src.u16be[pos];
+    guard 2 <= length;
+    value = n -% pos;
+    guard length <= value;
+    end = pos +% length;
+    data = pos +% 2;
+    if tag == 219 {
+      invoke jpeg_dqt(src, state, data, end) ?;
+      goto next;
+    }
+    if tag == 196 {
+      invoke jpeg_dht(src, state, data, end) ?;
+      goto next;
+    }
+    guard tag == 192 -> sof, check_sof1;
+  check_sof1:
+    guard tag == 193 -> sof, check_sof2;
+  check_sof2:
+    guard tag == 194 -> sof, check_sof3;
+  check_sof3:
+    guard tag == 195 -> sof, check_dri;
+  sof:
+    invoke jpeg_sof(src, state, data, end, tag) ?;
+    goto next;
+  check_dri:
+    if tag == 221 {
+      guard length == 4;
+      value = src.u16be[data];
+      owner.store(state, 7, value) ?;
+      goto next;
+    }
+    if tag == 218 {
+      invoke jpeg_sos(src, state, data, end) ?;
+      pos = end;
+      return ok;
+    }
+    if tag == 238 {
+      invoke jpeg_adobe(src, state, data, end) ?;
+      goto next;
+    }
+    if tag == 254 {
+      invoke jpeg_comment(src, state, data, end) ?;
+      goto next;
+    }
+    guard 224 <= tag;
+    guard tag <= 239;
+  next:
+    pos = end;
+    goto marker;
+  }
+  return ok;
+}
 end

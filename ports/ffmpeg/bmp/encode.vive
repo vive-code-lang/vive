@@ -13,110 +13,127 @@ table bmp_entries u16
 end
 
 proc bmp_encode_depth in fmt:word depth?:word ok = depth err =
-  call bmp_bit_depth fmt ?
-  set depth fmt
-  return ok
+surface frame {
+  invoke bmp_bit_depth(fmt) ?;
+  depth = fmt;
+  return ok;
+}
 end
 
 proc bmp_encode_layout in fmt:word width:word height:word row?:word stride?:word header?:word packet?:word ok = row stride header packet err =
-  locals bits:word entries:word bytes:word padded:word start:word size:word remainder:word
-  lt 0 width ?
-  le width 0x7fffffff ?
-  lt 0 height ?
-  le height 0x7fffffff ?
-  set bits fmt
-  call bmp_bit_depth bits ?
-  set entries fmt
-  call bmp_entries entries ?
-  mul bytes width bits
-  add bytes bytes 7
-  shr bytes bytes 3
-  add padded bytes 3
-  and padded padded 0xfffffffffffffffc
-  shl start entries 2
-  add start start 54
+surface frame {
+  let bits:word, entries:word, bytes:word, padded:word, start:word, size:word, remainder:word;
+  guard 0 < width;
+  guard width <= 0x7fffffff;
+  guard 0 < height;
+  guard height <= 0x7fffffff;
+  bits = fmt;
+  invoke bmp_bit_depth(bits) ?;
+  entries = fmt;
+  invoke bmp_entries(entries) ?;
+  bytes = width *% bits;
+  bytes = bytes +% 7;
+  bytes = bytes >> 3;
+  padded = bytes +% 3;
+  padded = padded & 0xfffffffffffffffc;
+  shl(start, entries, 2);
+  start = start +% 54;
   # The original FFmpeg allocation API reserves its own packet padding.
-  sub size 0x7fffffbf start
-  divmod size remainder size height ?
-  le padded size ?
-  mul size padded height
-  add size size start
-  set row bytes
-  set stride padded
-  set header start
-  set packet size
-  return ok
+  size = 0x7fffffbf -% start;
+  divmod(size, remainder, size, height) ?;
+  guard padded <= size;
+  size = padded *% height;
+  size = size +% start;
+  row = bytes;
+  stride = padded;
+  header = start;
+  packet = size;
+  return ok;
+}
 end
 
 proc bmp_encode_header in dst:mutbytes fmt:word width:word height:word header:word total:word ok = err =
-  locals bits:word compression:word image:word
-  set bits fmt
-  call bmp_bit_depth bits ?
-  select.eq compression fmt 2 3 0
-  select.eq compression fmt 4 3 compression
-  sub image total header
-  bytes.write dst 0 u16le 0x4d42 ?
-  bytes.write dst 2 u32le total ?
-  bytes.write dst 6 u32le 0 ?
-  bytes.write dst 10 u32le header ?
-  bytes.write dst 14 u32le 40 ?
-  bytes.write dst 18 u32le width ?
-  bytes.write dst 22 u32le height ?
-  bytes.write dst 26 u16le 1 ?
-  bytes.write dst 28 u16le bits ?
-  bytes.write dst 30 u32le compression ?
-  bytes.write dst 34 u32le image ?
-  bytes.write dst 38 u64le 0 ?
-  bytes.write dst 46 u64le 0 ?
-  return ok
+surface frame {
+  let bits:word, compression:word, image:word;
+  bits = fmt;
+  invoke bmp_bit_depth(bits) ?;
+  select.eq(compression, fmt, 2, 3, 0);
+  select.eq(compression, fmt, 4, 3, compression);
+  image = total -% header;
+  dst.u16le[0] = 0x4d42;
+  dst.u32le[2] = total;
+  dst.u32le[6] = 0;
+  dst.u32le[10] = header;
+  dst.u32le[14] = 40;
+  dst.u32le[18] = width;
+  dst.u32le[22] = height;
+  dst.u16le[26] = 1;
+  dst.u16le[28] = bits;
+  dst.u32le[30] = compression;
+  dst.u32le[34] = image;
+  dst.u64le[38] = 0;
+  dst.u64le[46] = 0;
+  return ok;
+}
 end
 
 # Generate FFmpeg's systematic RGB/BGR/gray tables directly in wire order.
 # RGB4_BYTE and BGR4_BYTE deliberately preserve its arithmetic above index 15.
 private proc bmp_systematic in fmt:word index:word color?:word ok = color err =
-  locals red:word green:word blue:word
-  eq fmt 5 -> rgb8 isbgr8
-isbgr8: eq fmt 6 -> bgr8 isrgb4
-isrgb4: eq fmt 7 -> rgb4 isbgr4
-isbgr4: eq fmt 8 -> bgr4 gray
-rgb8: shr red index 5
-  mul red red 36
-  shr green index 2
-  and green green 7
-  mul green green 36
-  and blue index 3
-  mul blue blue 85
-  jump pack
-bgr8: shr blue index 6
-  mul blue blue 85
-  shr green index 3
-  and green green 7
-  mul green green 36
-  and red index 7
-  mul red red 36
-  jump pack
-rgb4: shr red index 3
-  mul red red 255
-  and blue index 1
-  mul blue blue 255
-  jump green4
-bgr4: shr blue index 3
-  mul blue blue 255
-  and red index 1
-  mul red red 255
-green4: shr green index 1
-  and green green 3
-  mul green green 85
-  jump pack
-gray: set red index
-  set green index
-  set blue index
-pack: shl red red 16
-  shl green green 8
-  add red red green
-  add red red blue
-  and color red 0xffffff
-  return ok
+surface frame {
+  let red:word, green:word, blue:word;
+  if fmt != 5 {
+    guard fmt == 6 -> bgr8, isrgb4;
+  isrgb4:
+    guard fmt == 7 -> rgb4, isbgr4;
+  isbgr4:
+    guard fmt == 8 -> bgr4, gray;
+  }
+  red = index >> 5;
+  red = red *% 36;
+  green = index >> 2;
+  green = green & 7;
+  green = green *% 36;
+  blue = index & 3;
+  blue = blue *% 85;
+  goto pack;
+bgr8:
+  blue = index >> 6;
+  blue = blue *% 85;
+  green = index >> 3;
+  green = green & 7;
+  green = green *% 36;
+  red = index & 7;
+  red = red *% 36;
+  goto pack;
+rgb4:
+  red = index >> 3;
+  red = red *% 255;
+  blue = index & 1;
+  blue = blue *% 255;
+  goto green4;
+bgr4:
+  blue = index >> 3;
+  blue = blue *% 255;
+  red = index & 1;
+  red = red *% 255;
+green4:
+  green = index >> 1;
+  green = green & 3;
+  green = green *% 85;
+  goto pack;
+gray:
+  red = index;
+  green = index;
+  blue = index;
+pack:
+  shl(red, red, 16);
+  shl(green, green, 8);
+  red = red +% green;
+  red = red +% blue;
+  color = red & 0xffffff;
+  return ok;
+}
 end
 
 # Stored palette words are always little-endian BGR0, regardless of host order.
@@ -132,106 +149,126 @@ map bmp_palette_be u32be u32le bmp_palette_color
 # Caller palettes contain native uint32_t. Alpha is stripped from every entry.
 # The mono palette and 16-bit masks are format data.
 proc bmp_encode_palette in src:bytes dst:mutbytes fmt:word big:word ok = err =
-  locals n:word i:word offset:word color:word count:word avail:word available_src:word
-  eq fmt 10 -> native entries
-native:
-  # Write every complete available entry before reporting a short palette.
-  bytes.len avail dst
-  le 54 avail ?
-  sub avail avail 54
-  bytes.len available_src src
-  select.lt avail available_src avail available_src avail
-  select.lt avail avail 1024 avail 1024
-  and avail avail 0xfffffffffffffffc
-  eq big 0 -> little other
-little: call bmp_palette_le src[0,avail] dst[54,avail] count ?
-  jump complete
-other: call bmp_palette_be src[0,avail] dst[54,avail] count ?
-complete:
-  eq avail 1024 ?
-  return ok
-entries: set n fmt
-  call bmp_entries n ?
-  set i 0
-  set offset 54
-loop: lt i n else done
-  eq fmt 2 -> rgb565 is444
-is444: eq fmt 4 -> rgb444 ismono
-ismono: eq fmt 11 -> mono systematic
-systematic: call bmp_systematic fmt i color ?
-  jump store
-rgb565: select.eq color i 0 0xf800 0x001f
-  select.eq color i 1 0x07e0 color
-  jump store
-rgb444: select.eq color i 0 0x0f00 0x000f
-  select.eq color i 1 0x00f0 color
-  jump store
-mono: select.eq color i 0 0 0xffffff
-  jump store
-store: bytes.write dst offset u32le color ?
-  drop color
-  add i i 1
-  add offset offset 4
-  jump loop
-done: return ok
+surface frame {
+  let n:word, i:word, offset:word, color:word, count:word, avail:word, available_src:word;
+  if fmt == 10 {
+    # Write every complete available entry before reporting a short palette.
+    avail = dst.len;
+    guard 54 <= avail;
+    avail = avail -% 54;
+    available_src = src.len;
+    select.lt(avail, available_src, avail, available_src, avail);
+    select.lt(avail, avail, 1024, avail, 1024);
+    avail = avail & 0xfffffffffffffffc;
+    if big == 0 {
+      invoke bmp_palette_le(src[0,avail], dst[54,avail], count) ?;
+      goto complete;
+    }
+    invoke bmp_palette_be(src[0,avail], dst[54,avail], count) ?;
+  complete:
+    guard avail == 1024;
+    return ok;
+  }
+  n = fmt;
+  invoke bmp_entries(n) ?;
+  i = 0;
+  offset = 54;
+loop:
+  guard i < n else done;
+  if fmt != 2 {
+    guard fmt == 4 -> rgb444, ismono;
+  ismono:
+    guard fmt == 11 -> mono, systematic;
+  systematic:
+    invoke bmp_systematic(fmt, i, color) ?;
+    goto store;
+  }
+  select.eq(color, i, 0, 0xf800, 0x001f);
+  select.eq(color, i, 1, 0x07e0, color);
+  goto store;
+rgb444:
+  select.eq(color, i, 0, 0x0f00, 0x000f);
+  select.eq(color, i, 1, 0x00f0, color);
+  goto store;
+mono:
+  select.eq(color, i, 0, 0, 0xffffff);
+  goto store;
+store:
+  dst.u32le[offset] = color;
+  drop(color);
+  i = i +% 1;
+  offset = offset +% 4;
+  goto loop;
+done:
+  return ok;
+}
 end
 
 # Both views name the same input plane with the output packet excluded. A
 # codec allocator can put that packet in a stride gap between the input rows.
 proc bmp_encode_rows in prefix:bytes suffix:bytes dst:mutbytes origin:word pitch:word suffix_at:word row:word stride:word height:word big16:word ok = err =
-  locals first:word travel:word left:word right:word cap:word rows:word rest:word pos:word y:word count:word pad:word end:word at:word value:word
-  sub travel height 1
-  mul travel travel pitch
-  add first origin travel
-  sub pitch 0 pitch
-  bytes.len left prefix
-  bytes.len right suffix
-  call byte_rows_readable first left suffix_at right row height pitch ?
-  le row stride ?
-  bytes.len cap dst
-  divmod rows rest cap stride ?
-  le height rows ?
-  sub pad stride row
-  eq pad 0 -> no_padding init
-no_padding: eq big16 0 else init
-  call byte_copy_rows prefix suffix dst first pitch row height suffix_at count ?
-  return ok
-init: set y 0
-  set pos 0
-line: lt y height else done
-  lt first left -> from_prefix from_suffix
-from_prefix: call byte_copy_bulk prefix[first,row] dst[pos,row] count ?
-  jump copied
-from_suffix: sub at first suffix_at
-  call byte_copy_bulk suffix[at,row] dst[pos,row] count ?
-copied: drop count
-  add end pos row
-  eq big16 0 -> padding swap
-swap: set at pos
-pair: lt at end else padding
-  bytes.read value dst at u16be ?
-  bytes.write dst at u16le value ?
-  add at at 2
-  jump pair
+surface frame {
+  let first:word, travel:word, left:word, right:word, cap:word, rows:word, rest:word, pos:word, y:word, count:word, pad:word, end:word, at:word, value:word;
+  travel = height -% 1;
+  travel = travel *% pitch;
+  first = origin +% travel;
+  pitch = 0 -% pitch;
+  left = prefix.len;
+  right = suffix.len;
+  invoke byte_rows_readable(first, left, suffix_at, right, row, height, pitch) ?;
+  guard row <= stride;
+  cap = dst.len;
+  divmod(rows, rest, cap, stride) ?;
+  guard height <= rows;
+  pad = stride -% row;
+  guard pad == 0 -> no_padding, init;
+no_padding:
+  guard big16 == 0 else init;
+  invoke byte_copy_rows(prefix, suffix, dst, first, pitch, row, height, suffix_at, count) ?;
+  return ok;
+init:
+  y = 0;
+  pos = 0;
+line:
+  guard y < height else done;
+  if first < left {
+    invoke byte_copy_bulk(prefix[first,row], dst[pos,row], count) ?;
+    goto copied;
+  }
+  at = first -% suffix_at;
+  invoke byte_copy_bulk(suffix[at,row], dst[pos,row], count) ?;
+copied:
+  drop(count);
+  end = pos +% row;
+  guard big16 == 0 -> padding, swap;
+swap:
+  at = pos;
+pair:
+  guard at < end else padding;
+  value = dst.u16be[at];
+  dst.u16le[at] = value;
+  at = at +% 2;
+  goto pair;
 # BMP alignment leaves at most three trailing bytes. Fill just that suffix.
 padding:
-  eq pad 0 -> next nonempty
+  guard pad == 0 -> next, nonempty;
 nonempty:
-  le pad 3 else wider
-  eq pad 1 -> last first_pair
-first_pair:
-  bytes.write dst end u16le 0 ?
-last:
-  add at pos stride
-  sub at at 1
-  bytes.store dst at 0 ?
-  jump next
+  guard pad <= 3 else wider;
+  if pad != 1 {
+    dst.u16le[end] = 0;
+  }
+  at = pos +% stride;
+  at = at -% 1;
+  dst[at] = 0;
+  goto next;
 wider:
-  call byte_fill dst end pad 0 ?
+  invoke byte_fill(dst, end, pad, 0) ?;
 next:
-  add first first pitch
-  add pos pos stride
-  add y y 1
-  jump line
-done: return ok
+  first = first +% pitch;
+  pos = pos +% stride;
+  y = y +% 1;
+  goto line;
+done:
+  return ok;
+}
 end

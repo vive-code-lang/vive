@@ -20,237 +20,247 @@ private foreign trusted nounwind proc comment_read c ff_vive_gifd_comment_read i
 private foreign trusted nounwind proc comment_end c ff_vive_gifd_comment_end in job:word keep:word ok = err =
 
 private proc signature in job:word begin?:word ok = begin err =
-  locals window:word b?:word pos?:word
-  call seekback job GifScreen.extent ?
-  set window 0
+surface frame {
+  let window:word, b:word, pos:word;
+  invoke seekback(job, GifScreen.extent) ?;
+  window = 0;
 scan:
-  call next job b ?
-  shl window window 8
-  or window window b
-  and window window 0xffffffffffff
-  drop b
-  eq window 0x474946383761 -> found check89
+  invoke next(job, b) ?;
+  shl(window, window, 8);
+  window = window | b;
+  window = window & 0xffffffffffff;
+  drop(b);
+  guard window == 0x474946383761 -> found, check89;
 check89:
-  eq window 0x474946383961 -> found scan
+  guard window == 0x474946383961 -> found, scan;
 found:
-  call position job pos ?
-  sub begin pos GifSignature.extent
-  return ok
+  invoke position(job, pos) ?;
+  sub(begin, pos, GifSignature.extent);
+  return ok;
+}
 end
 
 private proc palette in job:word flags:word ok = err =
-  locals size?:word
-  call gif_color_table_bytes flags size ?
-  eq size 0 -> done colors
-colors:
-  call skip job size _ ?
-done:
-  return ok
+surface frame {
+  let size:word;
+  invoke gif_color_table_bytes(flags, size) ?;
+  if size != 0 {
+    invoke skip(job, size, _) ?;
+  }
+  return ok;
+}
 end
 
 private proc blocks in job:word ok = err =
-  locals pending?:word ended?:word reached?:word
+surface frame {
+  let pending:word, ended:word, reached:word;
 again:
-  call block_window job pending ended ?
-  eq ended 1 -> done boundary
+  invoke block_window(job, pending, ended) ?;
+  guard ended == 1 -> done, boundary;
 boundary:
-  drop ended
-  eq pending 0 -> next_window straddles
-straddles:
-  call skip job pending reached ?
-  eq reached 0 -> done skipped
-skipped:
-  drop reached
-next_window:
-  drop pending
-  jump again
+  drop(ended);
+  if pending != 0 {
+    invoke skip(job, pending, reached) ?;
+    guard reached == 0 -> done, skipped;
+  skipped:
+    drop(reached);
+  }
+  drop(pending);
+  goto again;
 done:
-  return ok
+  return ok;
+}
 end
 
 resource Comment owner:word
 private proc close_comment in token:Comment keep:word ok keep err keep
-  locals job:word
-  unpack token job
-  call comment_end job keep ?
-  return ok
+surface frame {
+  let job:word;
+  unpack(token, job);
+  invoke comment_end(job, keep) ?;
+  return ok;
+}
 end
 private proc finish_comment in job:word token:Comment ok job err job
-  locals size?:word
+surface frame {
+  let size:word;
 block:
-  call read job 1 size _ else stop
-  eq size 0 -> publish contents
-contents:
-  call comment_read job size else stop
-  drop size
-  jump block
-publish:
-  call close_comment token 1 ?
-  return ok
+  invoke read(job, 1, size, _) else stop;
+  if size != 0 {
+    invoke comment_read(job, size) else stop;
+    drop(size);
+    goto block;
+  }
+  invoke close_comment(token, 1) ?;
+  return ok;
 stop:
-  call close_comment token 0 -> failed failed
+  invoke close_comment(token, 0) -> failed, failed;
 failed:
-  return err
+  return err;
+}
 end
 private proc comment in job:word ok = err =
-  locals token?:Comment owner:word
-  call comment_start job ?
-  set owner job
-  pack token owner
-  call finish_comment job token ?
-  return ok
+surface frame {
+  let token:Comment, owner:word;
+  invoke comment_start(job) ?;
+  owner = job;
+  pack(token, owner);
+  invoke finish_comment(job, token) ?;
+  return ok;
+}
 end
 
 private proc graphic_control in job:word default_delay:word elapsed?:word ok = elapsed err =
-  locals n?:word data?:word delay:word
-  call read job 1 n _ ?
-  eq n GifControlBody.extent -> control other
+surface frame {
+  let n:word, data:word, delay:word;
+  invoke read(job, 1, n, _) ?;
+  eq(n, GifControlBody.extent) -> control, other;
 control:
-  call read job 4 data _ ?
-  shr delay data 8
-  and delay delay 65535
-  select.eq delay delay 0 default_delay delay
-  jump tail
+  invoke read(job, 4, data, _) ?;
+  delay = data >> 8;
+  delay = delay & 65535;
+  select.eq(delay, delay, 0, default_delay, delay);
+  goto tail;
 other:
-  call skip job n _ ?
-  set delay 0
+  invoke skip(job, n, _) ?;
+  delay = 0;
 tail:
-  call blocks job ?
-  set elapsed delay
-  return ok
+  invoke blocks(job) ?;
+  elapsed = delay;
+  return ok;
+}
 end
 
 # NETSCAPE2.0 and ANIMEXTS1.0 carry the same repetition record.
 # A short positive AVIO read cannot supply bytes missing from a loop record.
 private proc application in job:word stop?:word ok = stop err =
-  locals n?:word recognized?:word got?:word payload?:word size?:word count:word iters:word tag:word
-  call read job 1 n _ ?
-  eq n 0 -> end_record size_check
+surface frame {
+  let n:word, recognized:word, got:word, payload:word, size:word, count:word, iters:word, tag:word;
+  invoke read(job, 1, n, _) ?;
+  guard n == 0 -> end_record, size_check;
 size_check:
-  eq n GifAppId.extent -> identifier discard
+  eq(n, GifAppId.extent) -> identifier, discard;
 discard:
-  call skip job n _ ?
-  jump tail
+  invoke skip(job, n, _) ?;
+  goto tail;
 identifier:
-  call app_id job recognized got ?
-  eq got GifAppId.extent -> known end_record
+  invoke app_id(job, recognized, got) ?;
+  eq(got, GifAppId.extent) -> known, end_record;
 known:
-  eq recognized 1 -> loop_data tail
+  guard recognized == 1 -> loop_data, tail;
 loop_data:
-  drop n
-  call read job 1 n _ ?
-  eq n 0 -> end_record check_loop
+  drop(n);
+  invoke read(job, 1, n, _) ?;
+  guard n == 0 -> end_record, check_loop;
 check_loop:
-  eq n 3 -> payload3 discard
+  guard n == 3 -> payload3, discard;
 payload3:
-  call read job 3 payload size ?
-  eq size 3 -> check_tag end_record
+  invoke read(job, 3, payload, size) ?;
+  guard size == 3 -> check_tag, end_record;
 check_tag:
-  and tag payload 255
-  eq tag 1 -> save tail
+  tag = payload & 255;
+  guard tag == 1 -> save, tail;
 save:
-  shr count payload 8
-  select.eq iters count 0 0xffffffffffffffff count
-  call loop_count job count iters ?
+  count = payload >> 8;
+  select.eq(iters, count, 0, 0xffffffffffffffff, count);
+  invoke loop_count(job, count, iters) ?;
 tail:
-  call blocks job ?
-  set stop 0
-  return ok
+  invoke blocks(job) ?;
+  stop = 0;
+  return ok;
 end_record:
-  set stop 1
-  return ok
+  stop = 1;
+  return ok;
+}
 end
 
 private proc scan in job:word default_delay:word gflags:word frames?:word ticks?:word ok = frames ticks err =
-  locals images:word duration:word type?:word subtype?:word elapsed?:word stop?:word flags?:word
-  set images 0
-  set duration 0
-  call palette job gflags ?
+surface frame {
+  let images:word, duration:word, type:word, subtype:word, elapsed:word, stop:word, flags:word;
+  images = 0;
+  duration = 0;
+  invoke palette(job, gflags) ?;
 record:
-  call read job 1 type _ ?
-  eq type 0x21 -> extension image_test
-image_test:
-  eq type 0x2c -> image done
-image:
-  call skip job 8 _ ?
-  call read job 1 flags _ ?
-  call palette job flags ?
-  call skip job 1 _ ?
-  call blocks job ?
-  add images images 1
-  drop flags
-  jump again
-extension:
-  call read job 1 subtype _ ?
-  eq subtype 0xfe -> text graphic_test
-text:
-  call comment job ?
-  jump ext_done
-graphic_test:
-  eq subtype 0xf9 -> graphic app_test
-graphic:
-  call graphic_control job default_delay elapsed ?
-  add duration duration elapsed
-  drop elapsed
-  jump ext_done
-app_test:
-  eq subtype 0xff -> app unknown
-app:
-  call application job stop ?
-  eq stop 1 -> done app_done
-app_done:
-  drop stop
-  jump ext_done
-unknown:
-  call blocks job ?
+  invoke read(job, 1, type, _) ?;
+  if type != 0x21 {
+    guard type == 0x2c -> image, done;
+  image:
+    invoke skip(job, 8, _) ?;
+    invoke read(job, 1, flags, _) ?;
+    invoke palette(job, flags) ?;
+    invoke skip(job, 1, _) ?;
+    invoke blocks(job) ?;
+    images = images +% 1;
+    drop(flags);
+    goto again;
+  }
+  invoke read(job, 1, subtype, _) ?;
+  if subtype == 0xfe {
+    invoke comment(job) ?;
+    goto ext_done;
+  }
+  if subtype == 0xf9 {
+    invoke graphic_control(job, default_delay, elapsed) ?;
+    duration = duration +% elapsed;
+    drop(elapsed);
+    goto ext_done;
+  }
+  if subtype == 0xff {
+    invoke application(job, stop) ?;
+    guard stop == 1 -> done, app_done;
+  app_done:
+    drop(stop);
+    goto ext_done;
+  }
+  invoke blocks(job) ?;
 ext_done:
-  drop subtype
+  drop(subtype);
 again:
-  drop type
-  jump record
+  drop(type);
+  goto record;
 done:
-  set frames images
-  set ticks duration
-  return ok
+  frames = images;
+  ticks = duration;
+  return ok;
+}
 end
 
 proc gif_demux_header in job:word seekable:word default_delay:word ok = err =
-  locals begin?:word screen?:word width:word height:word flags:word aspect:word frames?:word duration?:word num:word den:word rem:word reduce:word
-  call signature job begin ?
-  call read job 7 screen _ ?
-  and width screen 65535
-  shr height screen 16
-  and height height 65535
-  lt 0 width ?
-  lt 0 height ?
-  shr flags screen 32
-  and flags flags 255
-  shr aspect screen 48
-  call open_stream job ?
-  eq seekable 0 -> stream scan_file
-stream:
-  set frames 0
-  set duration 0
-  jump describe
-scan_file:
-  call scan job default_delay flags frames duration ?
+surface frame {
+  let begin:word, screen:word, width:word, height:word, flags:word, aspect:word, frames:word, duration:word, num:word, den:word, rem:word, reduce:word;
+  invoke signature(job, begin) ?;
+  invoke read(job, 7, screen, _) ?;
+  width = screen & 65535;
+  height = screen >> 16;
+  height = height & 65535;
+  guard 0 < width;
+  guard 0 < height;
+  flags = screen >> 32;
+  flags = flags & 255;
+  aspect = screen >> 48;
+  invoke open_stream(job) ?;
+  if seekable == 0 {
+    frames = 0;
+    duration = 0;
+    goto describe;
+  }
+  invoke scan(job, default_delay, flags, frames, duration) ?;
 describe:
-  call seek job begin ?
-  eq aspect 0 -> rate sar
-sar:
-  add aspect aspect 15
-rate:
-  lt 1 frames -> many single
-many:
-  divmod den rem duration frames ?
-  set num 100
-  set reduce 1
-  jump store
-single:
-  set den duration
-  select.eq num duration 0 0 100
-  set reduce 0
+  invoke seek(job, begin) ?;
+  if aspect != 0 {
+    aspect = aspect +% 15;
+  }
+  if 1 < frames {
+    divmod(den, rem, duration, frames) ?;
+    num = 100;
+    reduce = 1;
+    goto store;
+  }
+  den = duration;
+  select.eq(num, duration, 0, 0, 100);
+  reduce = 0;
 store:
-  call publish job width height aspect frames duration num den reduce ?
-  return ok
+  invoke publish(job, width, height, aspect, frames, duration, num, den, reduce) ?;
+  return ok;
+}
 end
