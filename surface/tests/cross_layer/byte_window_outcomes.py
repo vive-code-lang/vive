@@ -29,7 +29,7 @@ def main():
     lake, out = args.lake.absolute(), args.artifacts.resolve()
     out.mkdir(parents=True, exist_ok=False)
     core = ROOT / 'core/.lake/build/bin'
-    paths = ['core', 'surface/compiler', 'surface/tests/cross_layer', str(FAMILY.relative_to(ROOT)),
+    paths = ['core', 'surface/tests/native.py', 'surface/tests/cross_layer', str(FAMILY.relative_to(ROOT)),
              str(REFERENCE.relative_to(ROOT))]
 
     def git(*options):
@@ -55,7 +55,7 @@ def main():
     corpus = json.loads((FAMILY / 'cases.json').read_text())
     guards = json.loads((FAMILY / 'guards.json').read_text())
     source = (FAMILY / 'source.vive').read_text()
-    data = dict(status='running', route='internal-byte-window-outcomes-v1', source_revision=pin,
+    data = dict(status='running', route='native-internal-byte-window-outcomes', source_revision=pin,
                 core_tools_built_from=built, source_dirty=False, freezes=freezes,
                 normal_byte_admission=False, core_implementation_changes=False,
                 source=source, cases=corpus, guards=guards, commands=[], providers=[], artifacts=[],
@@ -145,30 +145,28 @@ def main():
             interface = json.loads(run(provider_name + '-query', [core / 'declarations', provider]))
             data['providers'].append(dict(name=provider_name, source=provider.read_text(), interface=interface))
             for strategy in corpus['strategies']:
-                for storage in corpus['storage']:
-                    for entry in corpus['source_entries']:
-                        label = ('guard-' if guard else '') + strategy + '-' + storage + '-' + entry
-                        directory = out / label
-                        directory.mkdir()
-                        library = Provider(provider, interface, directory,
-                            experimental_word_outcomes=True, experimental_byte_views=True)
-                        checked = check(source, library)
-                        assert checked.api()['profile'] == 'scalar-0-internal-byte-views'
-                        options = dict(temporary_outputs=storage != 'ordinary', lazy_locals=storage == 'lazy')
-                        text, mapping = (export(checked, entry, **options) if strategy == 'inline'
-                                         else export(checked, entry, **options, calls="shared"))
-                        assert text.count('private proc surface_byte_outcome_') == 1
-                        assert all(1 <= m['core_line'] <= len(text.splitlines()) for m in mapping)
-                        program = directory / 'program.vive'
-                        program.write_text(text)
-                        data['artifacts'].append(dict(subject=label, entry=entry, strategy=strategy, storage=storage,
-                            provider=provider_name, core=norm(text), mapping=mapping, api=checked.api()))
-                        rows = []
-                        for row in corpus['cases']:
-                            outcome = next(c for c in guards['cases'] if c['id'] == row['id']) if guard else row
-                            words = outcome['words'] if entry == 'run' or not outcome['ok'] else [1]
-                            rows.append({**row, 'ok': outcome['ok'], 'words': words})
-                        execute(label, program, 'surface_export', rows, 4 if entry == 'run' else 1)
+                for entry in corpus['source_entries']:
+                    label = ('guard-' if guard else '') + strategy + '-' + entry
+                    directory = out / label
+                    directory.mkdir()
+                    library = Provider(provider, interface, directory,
+                        experimental_word_outcomes=True, experimental_byte_views=True)
+                    checked = check(source, library)
+                    assert checked.api()['profile'] == 'scalar-0-internal-byte-views'
+                    text, mapping = export(checked, entry, calls=strategy)
+                    assert mapping and all(1 <= m['core_line'] <= len(text.splitlines()) for m in mapping)
+                    assert text.count('call probe ') == 1
+                    assert 'bytes.window ' in text
+                    program = directory / 'program.vive'
+                    program.write_text(text)
+                    data['artifacts'].append(dict(subject=label, entry=entry, strategy=strategy,
+                        provider=provider_name, core=norm(text), mapping=mapping, api=checked.api()))
+                    rows = []
+                    for row in corpus['cases']:
+                        outcome = next(c for c in guards['cases'] if c['id'] == row['id']) if guard else row
+                        words = outcome['words'] if entry == 'run' or not outcome['ok'] else [1]
+                        rows.append({**row, 'ok': outcome['ok'], 'words': words})
+                    execute(label, program, 'surface_export', rows, 4 if entry == 'run' else 1)
         for mutation in (None, *corpus['mutations']):
             label = 'manual' if mutation is None else mutation['id']
             directory = out / label
@@ -184,12 +182,12 @@ def main():
             execute(label, program, corpus['manual_entry'], corpus['cases'], 4,
                     () if mutation is None else mutation['detections'])
         unchanged()
-        assert len(data['artifacts']) == 27
-        assert (data['reference_observations'], data['native_observations']) == (225, 1350)
+        assert len(data['artifacts']) == 11
+        assert (data['reference_observations'], data['native_observations']) == (81, 486)
         assert (data['wrong_reference_observations'], data['wrong_native_observations']) == (18, 108)
         data['status'] = 'passed'
         save()
-        print('PASS: 24 Source artifacts + manual control;225 Reference/1350 native;18/108 wrong-control observations')
+        print('PASS: 8 Source artifacts + manual control;81 Reference/486 native;18/108 wrong-control observations')
     except BaseException:
         data['status'] = 'failed'
         save()

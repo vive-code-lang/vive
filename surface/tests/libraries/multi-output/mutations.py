@@ -65,10 +65,10 @@ def main():
     pin=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
     built=subprocess.check_output(['git','rev-parse',args.core_tools_built_from],cwd=ROOT,text=True).strip()
     assert not subprocess.check_output(['git','diff',built,pin,'--','core'],cwd=ROOT,text=True).strip()
-    assert not subprocess.check_output(['git','status','--porcelain','--','core','surface/compiler',str(HERE.relative_to(ROOT))],cwd=ROOT,text=True).strip()
+    assert not subprocess.check_output(['git','status','--porcelain','--','core','surface/tests/native.py',str(HERE.relative_to(ROOT))],cwd=ROOT,text=True).strip()
     source=(HERE/'program.vive').read_text()
     cases=json.loads((HERE/'cases.json').read_text())['cases']
-    data=dict(status='running',route='admitted-structured-word-mutations-v1',source_revision=pin,
+    data=dict(status='running',route='native-structured-word-mutations',source_revision=pin,
         core_tools_built_from=built,source_dirty=False,oracle_freeze='58534d0b',commands=[],programs=[],runs=[],
         reference_observations=0,native_observations=0,public_admission=False)
     def norm(s):return str(s).replace(str(out),'$RUNS').replace(str(lake),'$LAKE').replace(str(ROOT),'$VIVE_ROOT')
@@ -85,40 +85,38 @@ def main():
     save()
     try:
         interface=json.loads(run('declarations',[core/'.lake/build/bin/declarations',HERE/'provider.vive']))
-        for storage in ('ordinary','temporary','lazy'):
-            for strategy in ('inline','shared'):
-                for kind,(entry,inputs) in MUTANTS.items():
-                    label=storage+'-'+strategy+'-'+kind
-                    directory=out/label;directory.mkdir()
-                    provider=Provider(HERE/'provider.vive',interface,directory,experimental_word_outcomes=True)
-                    checked=check(source,provider)
-                    options=dict(temporary_outputs=storage!='ordinary',lazy_locals=storage=='lazy')
-                    text,mappings=export(checked, entry, calls=strategy, **options)
-                    changed=mutate(text,kind)
-                    program=directory/'program.vive';program.write_text(changed)
-                    data['programs'].append(dict(subject=label,mutation=kind,entry=entry,storage=storage,
-                        strategy=strategy,source=source,ordinary_core=text,mutated_core=changed,mappings=mappings))
-                    case=next(c for c in cases if c['entry']==entry and c['inputs']==inputs)
-                    intended=gate.expected(case)
-                    run(label+'-check',[core/'.lake/build/bin/vive','check',program])
-                    observed=json.loads(run(label+'-reference',[lake,'env','lean','--run',
-                        ROOT/'surface/tests/results/Reference.lean',program,'surface_export',','.join(map(str,inputs))],cwd=core))
-                    assert observed!=intended,(label,'mutant escaped oracle')
-                    data['runs'].append(dict(subject=label,receiver='reference',case=case,intended=intended,observed=observed,detected=True))
-                    data['reference_observations']+=1
-                    c=directory/'generated.c'
-                    c.write_text(run(label+'-export',[core/'.lake/build/bin/nativeC','export',program,'surface_export','vive_outcome'],emission=True))
-                    for mode,flags in gate.MODES.items():
-                        binary=directory/mode
-                        run(label+'-'+mode+'-build',['clang-18','-std=c11',*flags,'-DINPUTS='+str(len(inputs)),
-                            '-DOUTPUTS='+str(checked.functions[entry]['result_width']),'-I',core/'runtime',c,HERE/'observer.c','-o',binary])
-                        actual=json.loads(run(label+'-'+mode,[binary,*inputs]))
-                        assert actual==observed and actual!=intended
-                        data['runs'].append(dict(subject=label,receiver='native',mode=mode,case=case,intended=intended,observed=actual,detected=True))
-                        data['native_observations']+=1
-        assert data['reference_observations']==24 and data['native_observations']==72
+        for strategy in ('inline','shared'):
+            for kind,(entry,inputs) in MUTANTS.items():
+                label=strategy+'-'+kind
+                directory=out/label;directory.mkdir()
+                provider=Provider(HERE/'provider.vive',interface,directory,experimental_word_outcomes=True)
+                checked=check(source,provider)
+                text,mappings=export(checked, entry, calls=strategy)
+                changed=mutate(text,kind)
+                program=directory/'program.vive';program.write_text(changed)
+                data['programs'].append(dict(subject=label,mutation=kind,entry=entry,
+                    strategy=strategy,source=source,ordinary_core=text,mutated_core=changed,mappings=mappings))
+                case=next(c for c in cases if c['entry']==entry and c['inputs']==inputs)
+                intended=gate.expected(case)
+                run(label+'-check',[core/'.lake/build/bin/vive','check',program])
+                observed=json.loads(run(label+'-reference',[lake,'env','lean','--run',
+                    ROOT/'surface/tests/results/Reference.lean',program,'surface_export',','.join(map(str,inputs))],cwd=core))
+                assert observed!=intended,(label,'mutant escaped oracle')
+                data['runs'].append(dict(subject=label,receiver='reference',case=case,intended=intended,observed=observed,detected=True))
+                data['reference_observations']+=1
+                c=directory/'generated.c'
+                c.write_text(run(label+'-export',[core/'.lake/build/bin/nativeC','export',program,'surface_export','vive_outcome'],emission=True))
+                for mode,flags in gate.MODES.items():
+                    binary=directory/mode
+                    run(label+'-'+mode+'-build',['clang-18','-std=c11',*flags,'-DINPUTS='+str(len(inputs)),
+                        '-DOUTPUTS='+str(checked.functions[entry]['result_width']),'-I',core/'runtime',c,HERE/'observer.c','-o',binary])
+                    actual=json.loads(run(label+'-'+mode,[binary,*inputs]))
+                    assert actual==observed and actual!=intended
+                    data['runs'].append(dict(subject=label,receiver='native',mode=mode,case=case,intended=intended,observed=actual,detected=True))
+                    data['native_observations']+=1
+        assert data['reference_observations']==8 and data['native_observations']==24
         data['status']='passed';save()
-        print('PASS:24 Reference/72 native admitted mutations detected')
+        print('PASS:8 Reference/24 native admitted mutations detected')
     except BaseException:
         data['status']='failed';save();raise
 

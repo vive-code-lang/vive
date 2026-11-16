@@ -15,6 +15,7 @@ ROOT = HERE.parents[3]
 CORE = ROOT / 'core'
 BASE = HERE.parent / 'stored-choice/lossless'
 sys.path.insert(0, str(ROOT))
+from surface.tests.fixtures.storage_replay import LAST_PYTHON
 native = importlib.import_module('surface.tests.resources.stored-choice.lossless.check')
 reference = importlib.import_module('surface.tests.resources.stored-choice.lossless.reference_check')
 BAD = 'second-finalizer-error-5'
@@ -130,9 +131,11 @@ def main():
     if args.normal:
         report['qualification_route'] = 'terminal-scalar-v1' if args.omit_scratch_drops else 'lazy-scalar-v1' if args.lazy_locals else 'temporary-words-v1' if args.temporary_outputs else 'normal-cli-v1'
     if args.temporary_outputs:
+        report['storage_compiler_revision'] = LAST_PYTHON
         report['experimental_emission'] = True
         report['lazy_locals'] = args.lazy_locals
         report['omit_scratch_drops'] = args.omit_scratch_drops
+        report['surface_frontend'] = 'pinned Python storage emitter'
         report['scope'] = 'Experimental temporary-word emitter with normal source admission; unchanged independent resource histories; no default-emitter or deployment claim.'
     if args.source_suite != 'original':
         report['source_suite'] = args.source_suite

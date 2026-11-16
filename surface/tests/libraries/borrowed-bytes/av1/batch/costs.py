@@ -13,6 +13,7 @@ HERE=Path(__file__).resolve().parent
 AV1=HERE.parent
 ROOT=HERE.parents[5]
 sys.path.insert(0,str(ROOT))
+from surface.tests.fixtures.storage_replay import LAST_PYTHON, compiler_snapshot
 measurement=importlib.import_module('surface.tests.libraries.borrowed-bytes.av1.costs.measurement')
 evidence=importlib.import_module('surface.tests.libraries.borrowed-bytes.av1.batch.evidence')
 from importlib import import_module
@@ -33,7 +34,7 @@ def main():
     assert not subprocess.check_output(['git','diff',built,pin,'--','core'],cwd=ROOT,text=True).strip()
     assert not subprocess.check_output(['git','status','--porcelain','--','core','surface/compiler',
         str(AV1.relative_to(ROOT)),'ports/ffmpeg/av1_obu'],cwd=ROOT,text=True).strip()
-    data=dict(status='running',route='internal-export-group-costs-v1',source_revision=pin,
+    data=dict(status='running',route='internal-export-group-costs-v1',source_revision=pin, storage_compiler_revision=LAST_PYTHON,
         core_tools_built_from=built,source_dirty=False,normal_admission=False,whole_agent_gate=False,
         format='export-group-cost-stdout-refs-v1',receipt_base='export-batch-qualification.json',
         qualification_source=prior['source_revision'],freeze='d89d1579',commands=[],groups=[],summary={},
@@ -54,46 +55,47 @@ def main():
         return stdout
     save()
     try:
-        for iteration in range(3):
-            for storage in ('ordinary','temporary','lazy'):
-                for calls in ('inline','shared'):
-                    form=storage+'-'+calls
-                    for treatment in (('separate','group') if iteration%2==0 else ('group','separate')):
-                        label=str(iteration)+'-'+form+'-'+treatment;directory=out/label;directory.mkdir()
-                        before=len(data['commands']);started=time.perf_counter();interface=directory/'interface.json'
-                        interface.write_text(run(label+'-query',[core/'.lake/build/bin/declarations',provider],reply='declarations'))
-                        products=directory/'products'
-                        if treatment=='group':
-                            run(label+'-emit',[sys.executable,HERE/'emit.py',AV1/'program.vive',
-                                '--provider',provider,'--interface',interface,'--storage',storage,'--calls',calls,
-                                '--output-dir',products,*(v for e in ENTRIES for v in ('--entry',e))],reply=form+'-group')
-                        else:
-                            products.mkdir()
+        with compiler_snapshot(HERE / 'emit.py') as group_emitter, compiler_snapshot(AV1 / 'emit.py') as separate_emitter:
+            for iteration in range(3):
+                for storage in ('ordinary','temporary','lazy'):
+                    for calls in ('inline','shared'):
+                        form=storage+'-'+calls
+                        for treatment in (('separate','group') if iteration%2==0 else ('group','separate')):
+                            label=str(iteration)+'-'+form+'-'+treatment;directory=out/label;directory.mkdir()
+                            before=len(data['commands']);started=time.perf_counter();interface=directory/'interface.json'
+                            interface.write_text(run(label+'-query',[core/'.lake/build/bin/declarations',provider],reply='declarations'))
+                            products=directory/'products'
+                            if treatment=='group':
+                                run(label+'-emit',[sys.executable, group_emitter,AV1/'program.vive',
+                                    '--provider',provider,'--interface',interface,'--storage',storage,'--calls',calls,
+                                    '--output-dir',products,*(v for e in ENTRIES for v in ('--entry',e))],reply=form+'-group')
+                            else:
+                                products.mkdir()
+                                for entry in ENTRIES:
+                                    run(label+'-'+entry+'-emit',[sys.executable, separate_emitter,AV1/'program.vive',
+                                        '--provider',provider,'--interface',interface,'--entry',entry,'--storage',storage,
+                                        '--calls',calls,'--output',products/(entry+'.vive')],reply=form+'-'+entry+'-separate')
+                            artifacts=[]
                             for entry in ENTRIES:
-                                run(label+'-'+entry+'-emit',[sys.executable,AV1/'emit.py',AV1/'program.vive',
-                                    '--provider',provider,'--interface',interface,'--entry',entry,'--storage',storage,
-                                    '--calls',calls,'--output',products/(entry+'.vive')],reply=form+'-'+entry+'-separate')
-                        artifacts=[]
-                        for entry in ENTRIES:
-                            prefix=label+'-'+entry;program=products/(entry+'.vive')
-                            run(prefix+'-admit',[core/'.lake/build/bin/vive','check',program])
-                            symbol='vive_window' if entry=='window' else 'vive_source'
-                            c=products/(entry+'.c');text=run(prefix+'-export',[core/'.lake/build/bin/nativeC','export',
-                                program,'surface_export',symbol],emission=True)
-                            assert text.encode()==(qualified/form/'group'/(entry+'.c')).read_bytes();c.write_text(text)
-                            data['commands'][-1]['exact_qualified_c']=True
-                            obj=products/(entry+'.o');shared=products/(entry+'.so')
-                            flags=['clang-18','-std=c11','-O2','-fPIC','-I',core/'runtime']
-                            run(prefix+'-clang',[*flags,'-c',c,'-o',obj])
-                            run(prefix+'-link',[*flags,'-shared',obj,'-o',shared])
-                            artifacts.append(dict(entry=entry,object_bytes=obj.stat().st_size,shared_bytes=shared.stat().st_size))
-                        wall=time.perf_counter()-started;commands=data['commands'][before:]
-                        data['groups'].append(dict(form=form,treatment=treatment,iteration=iteration,
-                            commands=[r['label'] for r in commands],artifacts=artifacts,group_wall_seconds=wall,
-                            command_elapsed_sum=sum(r['elapsed_seconds'] for r in commands),
-                            user_seconds=sum(r['user_seconds'] for r in commands),system_seconds=sum(r['system_seconds'] for r in commands),
-                            peak_rss_kib=max(r['max_rss_kib'] for r in commands)))
-                        save()
+                                prefix=label+'-'+entry;program=products/(entry+'.vive')
+                                run(prefix+'-admit',[core/'.lake/build/bin/vive','check',program])
+                                symbol='vive_window' if entry=='window' else 'vive_source'
+                                c=products/(entry+'.c');text=run(prefix+'-export',[core/'.lake/build/bin/nativeC','export',
+                                    program,'surface_export',symbol],emission=True)
+                                assert text.encode()==(qualified/form/'group'/(entry+'.c')).read_bytes();c.write_text(text)
+                                data['commands'][-1]['exact_qualified_c']=True
+                                obj=products/(entry+'.o');shared=products/(entry+'.so')
+                                flags=['clang-18','-std=c11','-O2','-fPIC','-I',core/'runtime']
+                                run(prefix+'-clang',[*flags,'-c',c,'-o',obj])
+                                run(prefix+'-link',[*flags,'-shared',obj,'-o',shared])
+                                artifacts.append(dict(entry=entry,object_bytes=obj.stat().st_size,shared_bytes=shared.stat().st_size))
+                            wall=time.perf_counter()-started;commands=data['commands'][before:]
+                            data['groups'].append(dict(form=form,treatment=treatment,iteration=iteration,
+                                commands=[r['label'] for r in commands],artifacts=artifacts,group_wall_seconds=wall,
+                                command_elapsed_sum=sum(r['elapsed_seconds'] for r in commands),
+                                user_seconds=sum(r['user_seconds'] for r in commands),system_seconds=sum(r['system_seconds'] for r in commands),
+                                peak_rss_kib=max(r['max_rss_kib'] for r in commands)))
+                            save()
         for form in (s+'-'+c for s in ('ordinary','temporary','lazy') for c in ('inline','shared')):
             rows=[r for r in data['groups'] if r['form']==form]
             for iteration in range(3):

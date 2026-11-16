@@ -29,7 +29,7 @@ def main():
     assert not subprocess.check_output(['git','diff',prior['source_revision'],pin,'--','core','surface/compiler',
         'ports/ffmpeg/av1_obu/header.vive',str((HERE/'program.vive').relative_to(ROOT))],cwd=ROOT,text=True).strip()
     assert not subprocess.check_output(['git','status','--porcelain','--','core','surface/compiler',str(HERE.relative_to(ROOT))],cwd=ROOT,text=True).strip()
-    data=dict(status='running',route='surface-byte-host-publication-v1',source_revision=pin,
+    data=dict(status='running',route='surface-byte-host-publication-v1',source_revision=pin, storage_compiler_revision=prior.get('storage_compiler_revision', prior['source_revision']),
         core_tools_built_from=prior['core_tools_built_from'],source_dirty=False,normal_admission=False,
         qualified_source=prior['source_revision'],controls=CONTROLS,commands=[],runs=[],native_observations=0)
     def save():

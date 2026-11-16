@@ -17,37 +17,35 @@ class ByteExportBatch(unittest.TestCase):
     def test_one_check_retains_every_fresh_emitter_source_api_and_map(self):
         with tempfile.TemporaryDirectory() as path:
             destination=Path(path)/'exports'
-            for storage in ('ordinary','temporary','lazy'):
-                for calls in ('inline','shared'):
-                    with self.subTest(storage=storage,calls=calls),patch.object(batch,'request',wraps=request) as group_request:
-                        products=batch.products(source(),PROVIDER,interface(),destination,ENTRIES,storage,calls)
-                        self.assertEqual([call.args[0] for call in group_request.call_args_list], ['export-group'])
-                    for item in products:
-                        checked=check(source(),Provider(PROVIDER,interface(),destination,
-                            experimental_word_outcomes=True,experimental_byte_views=True))
-                        options=dict(temporary_outputs=storage!='ordinary',lazy_locals=storage=='lazy')
-                        text,mapping=export(checked, item['entry'], calls=calls, **options)
-                        self.assertEqual(item['core'],text)
-                        self.assertEqual(item['receipt']['mappings'],mapping)
-                        self.assertEqual(item['receipt']['api'],checked.api(item['entry']))
-                        self.assertFalse(destination.exists())
+            for calls in ('inline','shared'):
+                with self.subTest(calls=calls),patch.object(batch,'request',wraps=request) as group_request:
+                    products=batch.products(source(),PROVIDER,interface(),destination,ENTRIES,calls)
+                    self.assertEqual([call.args[0] for call in group_request.call_args_list], ['export-group'])
+                for item in products:
+                    checked=check(source(),Provider(PROVIDER,interface(),destination,
+                        experimental_word_outcomes=True,experimental_byte_views=True))
+                    text,mapping=export(checked, item['entry'], calls=calls)
+                    self.assertEqual(item['core'],text)
+                    self.assertEqual(item['receipt']['mappings'],mapping)
+                    self.assertEqual(item['receipt']['api'],checked.api(item['entry']))
+                    self.assertFalse(destination.exists())
 
     def test_invalid_last_entry_budget_source_and_provider_cannot_publish(self):
         with tempfile.TemporaryDirectory() as path:
             destination=Path(path)/'exports'
             for entries in ([],['header','header'],['header','missing'],['../header'],[f'entry{i}' for i in range(9)]):
                 with self.subTest(entries=entries),self.assertRaises((ValueError, Diagnostic)):
-                    batch.products(source(),PROVIDER,interface(),destination,entries,'ordinary','inline')
+                    batch.products(source(),PROVIDER,interface(),destination,entries,'inline')
                 self.assertFalse(destination.exists())
             bad=interface();bad['procedures'][0]['formals'][0]['ok']=False
-            with self.assertRaises(Diagnostic):batch.products(source(),PROVIDER,bad,destination,ENTRIES,'ordinary','inline')
-            with self.assertRaises(Diagnostic):batch.products(source().replace('view input','edit input'),PROVIDER,interface(),destination,ENTRIES,'ordinary','inline')
+            with self.assertRaises(Diagnostic):batch.products(source(),PROVIDER,bad,destination,ENTRIES,'inline')
+            with self.assertRaises(Diagnostic):batch.products(source().replace('view input','edit input'),PROVIDER,interface(),destination,ENTRIES,'inline')
             self.assertFalse(destination.exists())
 
     def test_complete_manifest_existing_targets_and_io_failure_preserve_outputs(self):
         with tempfile.TemporaryDirectory() as path:
             destination=Path(path)/'exports'
-            planned=batch.products(source(),PROVIDER,interface(),destination,ENTRIES,'ordinary','inline')
+            planned=batch.products(source(),PROVIDER,interface(),destination,ENTRIES,'inline')
             original=Path.open
             def refuse_map(file,*args,**kwargs):
                 if file.name.endswith('.map.json'):raise OSError('independent publication failure')

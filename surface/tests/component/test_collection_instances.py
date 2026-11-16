@@ -158,7 +158,7 @@ class CollectionInstances(unittest.TestCase):
         broken['procedures'][0]['formals'][0]['ty'] = dict(kind='nominal',name='Other',arguments=[])
         broken['nominals'].append(dict(name='Other', params=[], resource=True, hostOwned=False, constructible=False, fields=[]))
         with self.assertRaisesRegex(Diagnostic, 'incorrect returned owner carrier|differs from the selected resource finalizer'):
-            check((HERE/'identities.surface.vive').read_text(), Provider(data.path, broken))
+            check((HERE/'identities.surface.vive').read_text(), Provider(data.entry, broken))
 
 
 if __name__ == '__main__':

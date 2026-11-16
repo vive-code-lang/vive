@@ -38,36 +38,34 @@ class ByteLibraryCalls(unittest.TestCase):
         self.assertIn("Core byte formal 'input'", caught.exception.message)
         self.assertNotIn('retain', caught.exception.message)
 
-    def test_all_storage_and_call_forms_keep_one_typed_root_and_ordered_windows(self):
+    def test_both_call_forms_keep_one_typed_root_and_ordered_windows(self):
         checked=check(source(),library())
-        for storage in ('ordinary','temporary','lazy'):
-            for strategy in ('inline','shared'):
-                for entry in ('header','via','window','ignore','repeated'):
-                    with self.subTest(storage=storage,strategy=strategy,entry=entry):
-                        opts=dict(temporary_outputs=storage!='ordinary',lazy_locals=storage=='lazy')
-                        text,mapping=export(checked, entry, calls=strategy, **opts)
-                        self.assertTrue(mapping)
-                        roots=[part.split(':')[0] for row in text.splitlines() if 'proc ' in row
-                               for part in row.split() if part.endswith(':bytes')]
-                        self.assertTrue(roots)
-                        for row in text.splitlines():
-                            if row.strip().startswith(('set ','drop ','move ')):
-                                self.assertNotIn(row.split()[1],roots)
-                        if entry=='window':
-                            rows=text.splitlines()
-                            sub=next(i for i,r in enumerate(rows) if r.strip().startswith('sub '))
-                            call=next(i for i,r in enumerate(rows) if 'call av1_sized_obu_header ' in r)
-                            self.assertTrue(any('bytes.len ' in r for r in rows[:sub]))
-                            self.assertTrue(any(r.strip().startswith('le ') for r in rows[:sub]))
-                            self.assertLess(sub,call)
-                            actual=rows[call].split()[2]
-                            child=[row.split() for row in rows[sub+1:call] if row.strip().startswith('bytes.window ')]
-                            if child:
-                                self.assertEqual(len(child),1)
-                                self.assertEqual(child[0][1],actual)
-                                self.assertEqual(child[0][4],rows[sub].split()[1])
-                            else:
-                                self.assertIn('[',actual)
+        for strategy in ('inline','shared'):
+            for entry in ('header','via','window','ignore','repeated'):
+                with self.subTest(strategy=strategy,entry=entry):
+                    text,mapping=export(checked, entry, calls=strategy)
+                    self.assertTrue(mapping)
+                    roots=[part.split(':')[0] for row in text.splitlines() if 'proc ' in row
+                           for part in row.split() if part.endswith(':bytes')]
+                    self.assertTrue(roots)
+                    for row in text.splitlines():
+                        if row.strip().startswith(('set ','drop ','move ')):
+                            self.assertNotIn(row.split()[1],roots)
+                    if entry=='window':
+                        rows=text.splitlines()
+                        sub=next(i for i,r in enumerate(rows) if r.strip().startswith('sub '))
+                        call=next(i for i,r in enumerate(rows) if 'call av1_sized_obu_header ' in r)
+                        self.assertTrue(any('bytes.len ' in r for r in rows[:sub]))
+                        self.assertTrue(any(r.strip().startswith('le ') for r in rows[:sub]))
+                        self.assertLess(sub,call)
+                        actual=rows[call].split()[2]
+                        child=[row.split() for row in rows[sub+1:call] if row.strip().startswith('bytes.window ')]
+                        if child:
+                            self.assertEqual(len(child),1)
+                            self.assertEqual(child[0][1],actual)
+                            self.assertEqual(child[0][4],rows[sub].split()[1])
+                        else:
+                            self.assertIn('[',actual)
 
     def test_source_cannot_rebind_store_convert_return_or_escalate_the_view(self):
         replacements=[

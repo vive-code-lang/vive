@@ -8,27 +8,27 @@ import sys
 
 ROOT=Path(__file__).resolve().parents[6]
 sys.path.insert(0,str(ROOT))
+from surface.tests.fixtures.storage_replay import replay
 from surface.tests.native import Diagnostic, request
 
 MAX_ENTRIES=8
 
 
-def products(source,provider,interface,destination,entries,storage,calls):
+def products(source,provider,interface,destination,entries,calls):
     if not 1<=len(entries)<=MAX_ENTRIES or len(set(entries))!=len(entries):
         raise ValueError('select one to eight distinct entries')
     if any(not re.fullmatch('[A-Za-z_][A-Za-z_0-9]*',entry) for entry in entries):
         raise ValueError('select explicit simple entry names')
-    if storage not in ('ordinary','temporary','lazy') or calls not in ('inline','shared'):
+    if calls not in ('inline','shared'):
         raise ValueError('unknown emission strategy')
     options=dict(experimentalWordOutcomes=True,experimentalByteViews=True)
     group=request('export-group',path='<source>',source=source,profile='scalar-0/internal-byte-views',
         provider=str(provider),providerInterface=interface,providerOptions=options,outputDir=str(destination),
-        allowProvider=True,entries=entries,calls=calls,
-        storage=dict(temporary_outputs=storage!='ordinary',lazy_locals=storage=='lazy'))
+        allowProvider=True,entries=entries,calls=calls)
     result=[]
     for item in group['entries']:
         receipt=dict(status='experimental-byte-view-emission',normal_admission=False,
-            source=source,api=item['api'],entry=item['entry'],storage=storage,calls=calls,
+            source=source,api=item['api'],entry=item['entry'],calls=calls,
             outputs=item['result_width'],mappings=item['mappings'])
         result.append(dict(entry=item['entry'],core=item['core'],receipt=receipt))
     return result
@@ -59,23 +59,24 @@ def publish(destination,planned):
 
 
 def main():
+    if '--storage' in sys.argv[1:]:
+        return replay(__file__, sys.argv[1:])
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('source',type=Path)
     parser.add_argument('--provider',type=Path,required=True)
     parser.add_argument('--interface',type=Path,required=True)
     parser.add_argument('--entry',action='append',required=True)
-    parser.add_argument('--storage',choices=('ordinary','temporary','lazy'),required=True)
     parser.add_argument('--calls',choices=('inline','shared'),required=True)
     parser.add_argument('--output-dir',type=Path,required=True)
     args=parser.parse_args();destination=args.output_dir.absolute()
     if destination.exists() or destination.is_symlink():raise FileExistsError(destination)
     planned=products(args.source.read_text(),args.provider,json.loads(args.interface.read_text()),
-        destination,args.entry,args.storage,args.calls)
+        destination,args.entry,args.calls)
     print(json.dumps(publish(destination,planned)))
 
 
 if __name__=='__main__':
-    try:main()
+    try:raise SystemExit(main())
     except Diagnostic as error:
         print(json.dumps(dict(status='rejected-export-batch',normal_admission=False,diagnostic=error.record())),file=sys.stderr)
         raise SystemExit(2)

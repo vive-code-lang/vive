@@ -9,6 +9,8 @@ import sys
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parents[2]
 sys.path.insert(0,str(HERE.parent))
+sys.path.insert(0, str(ROOT))
+from surface.tests.fixtures.storage_replay import LAST_PYTHON, compiler_snapshot
 from propagation.transport import caller
 
 
@@ -24,7 +26,7 @@ def main():
     assert pin==subprocess.check_output(['git','rev-parse',args.core_tools_built_from],cwd=ROOT,text=True).strip()
     assert not subprocess.check_output(['git','status','--porcelain','--','core','surface/compiler',str(HERE.relative_to(ROOT))],cwd=ROOT,text=True).strip()
     lake=args.lake.absolute();tools=ROOT/'core/.lake/build/bin'
-    report=dict(suite=args.suite,status='running',source_revision=pin,core_tools_built_from=pin,working_changes=[],emitter=args.emitter,
+    report=dict(suite=args.suite,status='running',source_revision=pin, storage_compiler_revision=LAST_PYTHON,core_tools_built_from=pin,working_changes=[],emitter=args.emitter,
                 oracle_freeze='e80a1b94',commands=[],runs=[],reference_observations=0,native_observations=0)
     def save():(out/'report.json').write_text(json.dumps(report,indent=2)+'\n')
     def norm(text):return text.replace(str(out),'$RUNS').replace(str(lake),'$LAKE').replace(str(ROOT),'$VIVE_ROOT')
@@ -67,35 +69,36 @@ def main():
         run('provider-check',[tools/'vive','check',provider])
         interface=out/'provider.json';interface.write_text(run('declarations',[tools/'declarations',provider]))
         run('clang-version',['clang-18','--version'])
-        for strategy in ('inline','shared'):
-            for entry,(arity,width) in corpus['dimensions'].items():
-                label=strategy+'-'+entry;directory=out/label;directory.mkdir();source=directory/'emitted.vive'
-                selected=[c for c in corpus['cases'] if c['entry']==entry]
-                if args.emitter=='baseline':
-                    run(label+'-emit',[ROOT/'surface/vive','emit-core-export',source_program,'--entry',entry,
-                        '--calls',strategy,'--output',source,'--core-library',provider,'--core-query','compiled','--lake',lake])
-                else:
-                    run(label+'-emit',[sys.executable,HERE/'emit.py',source_program,'--entry',entry,'--calls',strategy,
-                        '--output',source,'--provider',provider,'--interface',interface,
-                        *(['--lazy-locals'] if args.emitter=='lazy' else ['--omit-scratch-drops'] if args.emitter=='terminal' else [])])
-                run(label+'-admit',[tools/'vive','check',source])
-                inputs=[','.join(map(str,c['inputs'])) for c in selected]
-                rows=[json.loads(line) for line in run(label+'-reference',[lake,'env','lean','--run',HERE.parent/'results/Reference.lean',source,'surface_export',*inputs]).splitlines()]
-                actual=[dict(**{k:r[k] for k in ('inputs','ok','words')},fault=r['fault'] is not None) for r in rows]
-                wanted=[{k:c[k] for k in ('inputs','ok','words','fault')} for c in selected]
-                assert actual==wanted,(label,actual,wanted);report['reference_observations']+=len(rows)
-                c=directory/'generated.c';c.write_text(run(label+'-export',[tools/'nativeC','export',source,'surface_export','vive_outcome'],emission=True))
-                host=directory/'host.c';host.write_text(caller(arity,width));sizes={}
-                for mode,flags in {'O0':['-O0'],'O2':['-O2'],'sanitized':['-O1','-g','-fsanitize=address,undefined','-fno-sanitize-recover=all']}.items():
-                    binary=directory/mode
-                    run(label+'-'+mode+'-build',['clang-18','-std=c11',*flags,'-I',ROOT/'core/runtime',c,host,'-o',binary])
-                    actual=[json.loads(line) for line in run(label+'-'+mode+'-run',[binary,*inputs]).splitlines()]
-                    assert actual==[{**row,'fault':None} for row in wanted],(label,mode,actual,wanted)
-                    report['native_observations']+=len(actual)
-                    sections=run(label+'-'+mode+'-size',['size','-A',binary])
-                    sizes[mode]=dict(file_bytes=binary.stat().st_size,text_bytes=next(int(s.split()[1]) for s in sections.splitlines() if s.startswith('.text ')))
-                report['runs'].append(dict(entry=entry,strategy=strategy,core_bytes=source.stat().st_size,c_bytes=c.stat().st_size,sizes=sizes))
-                save()
+        with compiler_snapshot(HERE / 'emit.py', LAST_PYTHON) as emitter:
+            for strategy in ('inline','shared'):
+                for entry,(arity,width) in corpus['dimensions'].items():
+                    label=strategy+'-'+entry;directory=out/label;directory.mkdir();source=directory/'emitted.vive'
+                    selected=[c for c in corpus['cases'] if c['entry']==entry]
+                    if args.emitter=='baseline':
+                        run(label+'-emit',[sys.executable, '-E', emitter.parents[2]/'vive', 'emit-core-export',source_program,'--entry',entry,
+                            '--calls',strategy,'--output',source,'--core-library',provider,'--core-query','compiled','--lake',lake])
+                    else:
+                        run(label+'-emit',[sys.executable, '-E', emitter, source_program,'--entry',entry,'--calls',strategy,
+                            '--output',source,'--provider',provider,'--interface',interface,
+                            *(['--lazy-locals'] if args.emitter=='lazy' else ['--omit-scratch-drops'] if args.emitter=='terminal' else [])])
+                    run(label+'-admit',[tools/'vive','check',source])
+                    inputs=[','.join(map(str,c['inputs'])) for c in selected]
+                    rows=[json.loads(line) for line in run(label+'-reference',[lake,'env','lean','--run',HERE.parent/'results/Reference.lean',source,'surface_export',*inputs]).splitlines()]
+                    actual=[dict(**{k:r[k] for k in ('inputs','ok','words')},fault=r['fault'] is not None) for r in rows]
+                    wanted=[{k:c[k] for k in ('inputs','ok','words','fault')} for c in selected]
+                    assert actual==wanted,(label,actual,wanted);report['reference_observations']+=len(rows)
+                    c=directory/'generated.c';c.write_text(run(label+'-export',[tools/'nativeC','export',source,'surface_export','vive_outcome'],emission=True))
+                    host=directory/'host.c';host.write_text(caller(arity,width));sizes={}
+                    for mode,flags in {'O0':['-O0'],'O2':['-O2'],'sanitized':['-O1','-g','-fsanitize=address,undefined','-fno-sanitize-recover=all']}.items():
+                        binary=directory/mode
+                        run(label+'-'+mode+'-build',['clang-18','-std=c11',*flags,'-I',ROOT/'core/runtime',c,host,'-o',binary])
+                        actual=[json.loads(line) for line in run(label+'-'+mode+'-run',[binary,*inputs]).splitlines()]
+                        assert actual==[{**row,'fault':None} for row in wanted],(label,mode,actual,wanted)
+                        report['native_observations']+=len(actual)
+                        sections=run(label+'-'+mode+'-size',['size','-A',binary])
+                        sizes[mode]=dict(file_bytes=binary.stat().st_size,text_bytes=next(int(s.split()[1]) for s in sections.splitlines() if s.startswith('.text ')))
+                    report['runs'].append(dict(entry=entry,strategy=strategy,core_bytes=source.stat().st_size,c_bytes=c.stat().st_size,sizes=sizes))
+                    save()
         assert report['reference_observations']==count*2 and report['native_observations']==count*6
         report['status']='passed';save();print(f'PASS {args.suite}: {count*2} Reference and {count*6} native observations')
     except BaseException:

@@ -10,6 +10,7 @@ import sys
 
 ROOT=Path(__file__).resolve().parents[3]
 sys.path.insert(0,str(ROOT))
+from surface.tests.fixtures.storage_replay import LAST_PYTHON
 from surface.tests.cross_layer.processes import run_process
 HERE=ROOT/'surface/tests/libraries/multi-output/admission'
 CORE=ROOT/'core'
@@ -48,7 +49,7 @@ def main():
     assert not git('diff',built,pin,'--','core')
     corpus=json.loads((HERE/'arguments.json').read_text())
     assert len(corpus['families'])==30
-    data=dict(status='running',route='internal-word-argument-acceptance-v1',source_revision=pin,
+    data=dict(status='running',route='internal-word-argument-acceptance-v1',source_revision=pin, storage_compiler_revision=LAST_PYTHON,
         core_tools_built_from=built,source_dirty=False,oracle_freeze='cc6a9b0a',normal_admission=False,
         reference_mode='prepared-entry-bytecode',reference_chunk_subjects=8,
         commands=[],providers=[],surface=[],subjects=[],runs=[],reference_observations=0,native_observations=0,

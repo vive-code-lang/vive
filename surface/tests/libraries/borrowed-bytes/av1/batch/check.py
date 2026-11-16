@@ -12,6 +12,7 @@ HERE=Path(__file__).resolve().parent
 AV1=HERE.parent
 ROOT=HERE.parents[5]
 sys.path.insert(0,str(ROOT))
+from surface.tests.fixtures.storage_replay import LAST_PYTHON
 source_evidence=importlib.import_module('surface.tests.libraries.borrowed-bytes.av1.source_evidence')
 ENTRIES=['header','via','window','ignore','repeated']
 MODES={'O0':['-O0'],'O2':['-O2'],'sanitized':['-O1','-g','-fsanitize=address,undefined','-fno-sanitize-recover=all']}
@@ -41,7 +42,7 @@ def main():
         str(AV1.relative_to(ROOT)),'ports/ffmpeg/av1_obu'],cwd=ROOT,text=True).strip()
     prior=source_evidence.expand(json.loads((old/'report.json').read_text()));source_evidence.validate(prior)
     previous={r['subject']:r for r in prior['surface']}
-    data=dict(status='running',route='internal-bounded-export-groups-v1',source_revision=pin,
+    data=dict(status='running',route='internal-bounded-export-groups-v1',source_revision=pin, storage_compiler_revision=LAST_PYTHON,
         core_tools_built_from=built,source_dirty=False,normal_admission=False,whole_agent_gate=False,
         freeze='d89d1579',previous_source=prior['source_revision'],commands=[],subjects=[],
         exact_source_api_maps=0,exact_core=0,admissions=0,exact_c=0,native_observations=0,

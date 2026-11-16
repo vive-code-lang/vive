@@ -32,23 +32,21 @@ class ByteWindowOutcomes(unittest.TestCase):
         source = checked()
         for entry in ('run', 'ignore'):
             for shared in (False, True):
-                for storage in ('ordinary', 'temporary', 'lazy'):
-                    with self.subTest(entry=entry, shared=shared, storage=storage):
-                        options = dict(temporary_outputs=storage != 'ordinary', lazy_locals=storage == 'lazy')
-                        text, mapping = export(source, entry, calls='shared' if shared else 'inline', **options)
-                        lines = [line.split() for line in text.splitlines()]
-                        window, = [row for row in lines if row and row[0] == 'bytes.window']
-                        call, = [row for row in lines if row[:2] == ['call', 'probe']]
-                        child, parent = window[1:3]
-                        self.assertEqual(call[2], child)
-                        self.assertNotEqual(child, parent)
-                        self.assertLess(lines.index(window), lines.index(call))
-                        self.assertNotIn(window[-1], call[-2:])
-                        self.assertEqual(lines.count(['drop', child]), 2)
-                        self.assertNotIn(['drop', parent], lines)
-                        self.assertTrue(mapping)
-                        self.assertTrue(all(1 <= row['core_line'] <= len(text.splitlines()) for row in mapping))
-                        self.assertEqual(source.api()['profile'], 'scalar-0-internal-byte-views')
+                with self.subTest(entry=entry, shared=shared):
+                    text, mapping = export(source, entry, calls='shared' if shared else 'inline')
+                    lines = [line.split() for line in text.splitlines()]
+                    window, = [row for row in lines if row and row[0] == 'bytes.window']
+                    call, = [row for row in lines if row[:2] == ['call', 'probe']]
+                    child, parent = window[1:3]
+                    self.assertEqual(call[2], child)
+                    self.assertNotEqual(child, parent)
+                    self.assertLess(lines.index(window), lines.index(call))
+                    self.assertNotIn(window[-1], call[-2:])
+                    self.assertEqual(lines.count(['drop', child]), 2)
+                    self.assertNotIn(['drop', parent], lines)
+                    self.assertTrue(mapping)
+                    self.assertTrue(all(1 <= row['core_line'] <= len(text.splitlines()) for row in mapping))
+                    self.assertEqual(source.api()['profile'], 'scalar-0-internal-byte-views')
 
     def test_window_refusal_does_not_read_an_uninitialized_provider_payload(self):
         program = checked()

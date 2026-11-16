@@ -11,6 +11,7 @@ import sys
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parents[4]
 sys.path.insert(0,str(ROOT))
+from surface.tests.fixtures.storage_replay import LAST_PYTHON
 from surface.tests.cross_layer.word_arities import MODES
 from importlib import import_module
 factory=import_module('surface.tests.libraries.multi-output.arities.sources')
@@ -62,7 +63,7 @@ def main():
     assert not git('status','--porcelain','--',*guarded) and not git('diff',built,pin,'--','core')
     corpus=json.loads((HERE/'cases.json').read_text());manifest=json.loads((HERE/'mutants.json').read_text())
     families={f['id']:f for f in corpus['families']}
-    data=dict(status='running',route='admitted-word-arity-mutations-v1',source_revision=pin,
+    data=dict(status='running',route='admitted-word-arity-mutations-v1',source_revision=pin, storage_compiler_revision=LAST_PYTHON,
         core_tools_built_from=built,source_dirty=False,normal_admission=False,oracle_freeze='fc514362',
         mutation_freeze='08788874',commands=[],programs=[],runs=[],reference_observations=0,native_observations=0,
         scope='Deliberately wrong Core programs, not valid Surface outputs or updated source maps. Every changed program must pass actual Core and differ from the unchanged source oracle; no normal admission or proof claim.')

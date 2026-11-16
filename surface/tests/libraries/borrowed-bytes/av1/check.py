@@ -12,6 +12,7 @@ import sys
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parents[4]
 sys.path.insert(0,str(ROOT))
+from surface.tests.fixtures.storage_replay import LAST_PYTHON
 base=importlib.import_module('surface.tests.libraries.borrowed-bytes.av1.baseline')
 tape=importlib.import_module('surface.tests.libraries.borrowed-bytes.av1.tape')
 
@@ -41,7 +42,7 @@ def main():
     literals=[dict(bytes=list(bytes.fromhex(c['hex'])),ok=c['ok'],words=c.get('words',[])) for c in frozen['headers']]
     windows=[dict(bytes=list(bytes.fromhex(c['hex'])),inputs=[c['first'],c['end']],ok=not c.get('trap',False),words=c.get('words',[])) for c in frozen['windows']]
     source=(HERE/'program.vive').read_text()
-    data=dict(status='running',route='internal-surface-byte-calls-v1',source_revision=pin,core_tools_built_from=built,
+    data=dict(status='running',route='internal-surface-byte-calls-v1',source_revision=pin, storage_compiler_revision=LAST_PYTHON,core_tools_built_from=built,
         source_dirty=False,oracle_freeze='65255482',normal_admission=False,commands=[],surface=[],runs=[],
         reference_observations=0,native_observations=0,
         scope='Internal synchronous read-only bytes and named scalar outcomes only. Original frozen oracle, actual Core admission and independent Reference/native observers. Normal loader remains closed; no packet-loop, native-proof, whole-agent-token or deployment claim.')

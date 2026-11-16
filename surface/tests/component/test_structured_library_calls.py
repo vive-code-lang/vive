@@ -37,11 +37,9 @@ class StructuredLibraryCalls(unittest.TestCase):
         self.assertEqual(plan['inputs'], [])
         self.assertEqual(plan['formals'], [])
         self.assertEqual(checked.api('run')['functions']['run']['parameters'], [])
-        for storage in ('ordinary', 'temporary', 'lazy'):
-            options = dict(temporary_outputs=storage != 'ordinary', lazy_locals=storage == 'lazy')
-            for calls in ('inline', 'shared'):
-                emitted, _ = export(checked, 'run', calls=calls, **options)
-                self.assertRegex(emitted, r'call triple +-> \w+ \w+')
+        for calls in ('inline', 'shared'):
+            emitted, _ = export(checked, 'run', calls=calls)
+            self.assertRegex(emitted, r'call triple +-> \w+ \w+')
         with self.assertRaises(Diagnostic) as caught:
             check(text, library(data, enabled=False))
         self.assertEqual(caught.exception.code, 'S_LIBRARY')
@@ -68,19 +66,19 @@ class StructuredLibraryCalls(unittest.TestCase):
             self.assertEqual(text.count('call triple '), 1)
             self.assertTrue(mapping)
 
-    def test_temporary_outputs_are_all_snapshotted_before_any_drop(self):
+    def test_provider_outputs_are_snapshotted_before_any_drop(self):
         checked = check(source(), library())
-        text, _ = export(checked, 'direct', temporary_outputs=True)
-        rows = text.splitlines()
-        call = next(line for line in rows if line.strip().startswith('call triple '))
-        good = call.split(' -> ', 1)[1].split()[0]
-        start = rows.index(good + ':') + 1
-        first_drop = next(i for i in range(start, len(rows)) if rows[i].strip().startswith('drop '))
-        output_slots = call.split(' -> ', 1)[0].split()[-3:]
-        snapshots = [parts[2] for line in rows[start:first_drop]
-                     if (parts := line.split()) and parts[0] == 'set' and parts[2] in output_slots]
-        self.assertEqual(snapshots, output_slots)
-        export(checked, 'direct', calls='shared', temporary_outputs=True)
+        for strategy in ('inline', 'shared'):
+            text, _ = export(checked, 'direct', calls=strategy)
+            rows = text.splitlines()
+            call = next(line for line in rows if line.strip().startswith('call triple '))
+            good = call.split(' -> ', 1)[1].split()[0]
+            start = rows.index(good + ':') + 1
+            first_drop = next(i for i in range(start, len(rows)) if rows[i].strip().startswith('drop '))
+            output_slots = call.split(' -> ', 1)[0].split()[-3:]
+            snapshots = [parts[2] for line in rows[start:first_drop]
+                         if (parts := line.split()) and parts[0] == 'set' and parts[2] in output_slots]
+            self.assertEqual(snapshots, output_slots)
 
     def test_malformed_declared_shapes_cannot_hide_arity_or_authority(self):
         for change in ('extra', 'missing', 'dead', 'error', 'generic', 'loan', 'bytes', 'owner', 'input'):

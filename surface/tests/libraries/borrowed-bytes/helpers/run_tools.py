@@ -36,7 +36,7 @@ def main():
     revision, build = git('rev-parse', 'HEAD'), git('rev-parse', args.core_tools_built_from)
     report = dict(status='running', source_revision=revision, core_tools_built_from=build,
         freeze=FREEZE, commands=[], cases=[], artifacts=[], reference_observations=0,
-        native_observations=0, core_admissions=0, storage_admissions=0,
+        native_observations=0, core_admissions=0,
         stale_refusals=0, invalid_edit_refusals=0, collision_refusals=0,
         limits='Informed post-prototype normal-tool/import/editor controls. Storage/custom-name '
                'additions are admission-only; no performance, general borrow or native theorem claim.')
@@ -179,20 +179,6 @@ def main():
                 for strategy in ('inline', 'shared'):
                     execute(label+'-'+strategy, directory/(state+'-'+strategy), source, provider,
                             strategy, case[state], case['outputs'])
-                # Physical storage options are internal APIs, not new public CLI flags.
-                sys.path.insert(0, str(ROOT))
-                from surface.tests.native import Provider, export, load
-                interface = json.loads(run(label+'-declarations', [CORE/'.lake/build/bin/declarations', provider])) if provider else None
-                library = Provider.for_source(provider, interface, directory) if provider else None
-                value = load(source, library=library)
-                for storage in ('temporary', 'lazy'):
-                    for strategy in ('inline', 'shared'):
-                        options = dict(temporary_outputs=True, lazy_locals=storage == 'lazy')
-                        text, _ = (export(value, 'run', **options, export_name='custom_entry') if strategy == 'inline'
-                                   else export(value, 'run', export_name='custom_entry', **options, calls="shared"))
-                        product = directory/(state+'-'+storage+'-'+strategy+'.vive'); product.write_text(text)
-                        run(label+'-'+storage+'-'+strategy+'-admit', [CORE/'.lake/build/bin/vive', 'check', product])
-                        report['storage_admissions'] += 1
             if provider:
                 current = cli(case['id']+'-current', ['edit', 'inspect'], source, provider, ['--entry', 'run'])
                 duplicate = directory/'retarget.vive'; duplicate.write_bytes(provider.read_bytes())

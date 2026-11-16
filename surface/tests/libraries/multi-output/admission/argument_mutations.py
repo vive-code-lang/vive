@@ -12,6 +12,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[4]
 sys.path.insert(0, str(ROOT))
+from surface.tests.fixtures.storage_replay import LAST_PYTHON
 from surface.tests.cross_layer.processes import run_process
 from surface.tests.cross_layer.word_arities import MODES
 factory = import_module('surface.tests.libraries.multi-output.admission.argument_sources')
@@ -72,7 +73,7 @@ def main():
     assert not git('status', '--porcelain', '--', *guarded) and not git('diff', built, pin, '--', 'core')
     families = {f['id']: f for f in json.loads((HERE / 'arguments.json').read_text())['families']}
     manifest = json.loads((HERE / 'argument-mutants.json').read_text())
-    data = dict(status='running', route='admitted-word-argument-mutations-v1', source_revision=pin,
+    data = dict(status='running', route='admitted-word-argument-mutations-v1', source_revision=pin, storage_compiler_revision=LAST_PYTHON,
                 core_tools_built_from=built, source_dirty=False, normal_admission=False,
                 oracle_freeze='cc6a9b0a', mutation_freeze='fa551ea1', commands=[], programs=[], runs=[],
                 reference_observations=0, native_observations=0,

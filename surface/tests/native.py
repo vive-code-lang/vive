@@ -92,12 +92,10 @@ def load(path, library=None, *, source=None, source_profile='readonly-bytes', **
     return _program(Path(path).resolve(), source, library, source_profile, features)
 
 
-def export(program, entry, *, calls='inline', export_name=None, **options):
+def export(program, entry, *, calls='inline', export_name=None):
     fields = {'entry': entry, 'calls': calls}
     if export_name is not None:
         fields['exportName'] = export_name
-    if options:
-        fields['storage'] = options
     return program.generate('emit-core-export', **fields)
 
 

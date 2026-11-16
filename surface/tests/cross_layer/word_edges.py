@@ -10,6 +10,7 @@ import sys
 
 ROOT=Path(__file__).resolve().parents[3]
 sys.path.insert(0,str(ROOT))
+from surface.tests.fixtures.storage_replay import LAST_PYTHON
 HERE=ROOT/'surface/tests/libraries/multi-output/edge-values'
 CORE=ROOT/'core'
 factory=importlib.import_module('surface.tests.libraries.multi-output.edge-values.sources')
@@ -51,7 +52,7 @@ def main():
         selection=selections[family['id']]
         original={case['id']:case for case in family['cases']}
         family['cases']=[original[key] for key in selection['selected_case_ids']]+selection['additional_literals']
-    data=dict(status='running',route='internal-word-edge-bounded32-v1',source_revision=pin,
+    data=dict(status='running',route='internal-word-edge-bounded32-v1',source_revision=pin, storage_compiler_revision=LAST_PYTHON,
         core_tools_built_from=built,source_dirty=False,oracle_freeze='04cf8ada',profile_freeze='a34cc032',normal_admission=False,
         commands=[],providers=[],surface=[],subjects=[],runs=[],reference_observations=0,native_observations=0,
         normal_refusals=0,core_admissions=0,reference_compatibility_observations=0,

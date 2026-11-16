@@ -50,7 +50,7 @@ def main():
         generated=out/'generated';generated.mkdir()
         program=generated/'program.vive'
         data['surface']=json.loads(run('emit-source',[sys.executable,AV1/'emit.py',AV1/'program.vive','--provider',provider,
-            '--interface',interface,'--entry','header','--storage','ordinary','--calls','inline','--output',program]))
+            '--interface',interface,'--entry','header','--calls','inline','--output',program]))
         assert data['surface']['normal_admission'] is False and data['surface']['api']['profile']=='scalar-0-internal-byte-views'
         run('source-admission',[core/'.lake/build/bin/vive','check',program])
         c=generated/'surface.c';c.write_text(run('export-source',[core/'.lake/build/bin/nativeC','export',program,

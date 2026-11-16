@@ -11,6 +11,8 @@ import sys
 
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parents[3]; CORE=ROOT/'core'
+sys.path.insert(0, str(ROOT))
+from surface.tests.fixtures.storage_replay import LAST_PYTHON
 PROVIDER=CORE/'design/protocol-obligations/regolith/cursor.vive'
 
 
@@ -97,6 +99,7 @@ end
     report['source_variant']=args.variant
     report['postimplementation_variant']=args.variant != 'base'
     if args.temporary_outputs:
+        report['storage_compiler_revision'] = LAST_PYTHON
         report['experimental_emission']='lazy-scalar-v1' if args.lazy_locals else 'temporary-words-v1'
     def save():
         args.report.parent.mkdir(parents=True,exist_ok=True)

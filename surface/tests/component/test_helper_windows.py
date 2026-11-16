@@ -48,13 +48,10 @@ class HelperWindows(unittest.TestCase):
                     continue
                 value = checked(case['source'], ordering=ordering)
                 self.assertEqual(value.api('run')['profile'], 'scalar-0-readonly-bytes')
-                for storage in ('ordinary', 'temporary', 'lazy'):
-                    options = dict(temporary_outputs=storage!='ordinary', lazy_locals=storage=='lazy')
-                    for strategy in ('inline', 'shared'):
-                        with self.subTest(storage=storage, strategy=strategy):
-                            core, mapping = (export(value, 'run', **options) if strategy=='inline'
-                                             else export(value, 'run', **options, calls="shared"))
-                            self.assertTrue(core); self.assertTrue(mapping)
+                for strategy in ('inline', 'shared'):
+                    with self.subTest(strategy=strategy):
+                        core, mapping = export(value, 'run', calls=strategy)
+                        self.assertTrue(core); self.assertTrue(mapping)
 
     def test_raw_internal_refusals_remain_exact(self):
         for case in self.cases():

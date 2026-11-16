@@ -10,6 +10,7 @@ import sys
 
 ROOT=Path(__file__).resolve().parents[3]
 sys.path.insert(0,str(ROOT))
+from surface.tests.fixtures.storage_replay import LAST_PYTHON
 HERE=ROOT/'surface/tests/libraries/multi-output/arities'
 CORE=ROOT/'core'
 factory=importlib.import_module('surface.tests.libraries.multi-output.arities.sources')
@@ -44,7 +45,7 @@ def main():
     assert not git('diff',built,pin,'--','core')
     corpus=json.loads((HERE/'cases.json').read_text())
     assert len(corpus['families'])==50 and {k:tuple(v) for k,v in corpus['domains'].items()}==factory.DOMAINS
-    data=dict(status='running',route='internal-word-arity-matrix-v1',source_revision=pin,
+    data=dict(status='running',route='internal-word-arity-matrix-v1',source_revision=pin, storage_compiler_revision=LAST_PYTHON,
         core_tools_built_from=built,source_dirty=False,oracle_freeze='fc514362',normal_admission=False,
         commands=[],surface=[],subjects=[],runs=[],reference_observations=0,native_observations=0,
         normal_refusals=0,core_admissions=0,reference_compatibility_observations=0,

@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Replay independent transition limits and older-owner histories through Core."""
 import argparse
-import importlib
 import json
 import os
 from pathlib import Path
@@ -11,7 +10,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[4]
 sys.path.insert(0, str(ROOT))
-from surface.tests.native import Diagnostic, Provider, export, load
+from surface.tests.fixtures.storage_replay import PEER_BUDGET, compiler_snapshot, emitter_command, replay_core
 
 
 def literal_cases():
@@ -46,7 +45,7 @@ def main():
     assert not subprocess.check_output(['git', 'status', '--porcelain', '--', 'core',
         'surface/compiler', str(HERE.relative_to(ROOT))], cwd=ROOT, text=True).strip()
     modes = (args.mode,) if args.mode else ('normal', 'temporary', 'lazy')
-    report = dict(status='running', modes=list(modes), source_revision=pin, core_tools_built_from=built,
+    report = dict(status='running', storage_compiler_revision=PEER_BUDGET, modes=list(modes), source_revision=pin, core_tools_built_from=built,
                   holdout_commit='1d750856', commands=[], emissions=[],
                   reference_observations=0, native_observations=0)
 
@@ -71,81 +70,82 @@ def main():
         return result.stdout if code == 0 else result.stderr
 
     try:
-        provider = HERE / 'provider.vive'
-        interface = json.loads(run('declarations', [tools / 'declarations', provider]))
-        ordinary, owners = literal_cases()
-        for case_name in ('retained-14', 'retained-15', 'retained-16', 'client', 'discarded'):
-            sequential = case_name.startswith('retained-')
-            source = HERE / (case_name + '.vive') if sequential else HERE / 'two-owner' / (case_name + '.vive')
-            for strategy in ('inline', 'shared'):
-                for mode in modes:
-                    label = f'{case_name}-{strategy}-{mode}'
-                    directory = out / label; directory.mkdir()
-                    target = directory / 'emitted.vive'; diagnostic = None
-                    admitted = case_name != 'retained-16'
-                    if mode == 'normal':
-                        output = run(label + '-emit', [ROOT / 'surface/vive', 'emit-core-export', source,
-                            '--core-library', provider, '--core-query', 'compiled', '--lake', lake,
-                            '--entry', 'run', '--calls', strategy, '--output', target], code=0 if admitted else 2)
-                        if not admitted: diagnostic = json.loads(output)['diagnostic']
-                    else:
-                        try:
-                            checked = load(source, Provider(provider, interface, directory))
-                            options = dict(temporary_outputs=True, lazy_locals=mode == 'lazy')
-                            text, mapping = (export(checked, 'run', **options) if strategy == 'inline'
-                                             else export(checked, 'run', **options, calls="shared"))
+        with compiler_snapshot(HERE.parents[1] / 'emit.py', PEER_BUDGET) as historical:
+            provider = HERE / 'provider.vive'
+            interface = out / 'interface.json'
+            interface.write_text(run('declarations', [tools / 'declarations', provider]))
+            ordinary, owners = literal_cases()
+            for case_name in ('retained-14', 'retained-15', 'retained-16', 'client', 'discarded'):
+                sequential = case_name.startswith('retained-')
+                source = HERE / (case_name + '.vive') if sequential else HERE / 'two-owner' / (case_name + '.vive')
+                for strategy in ('inline', 'shared'):
+                    for mode in modes:
+                        label = f'{case_name}-{strategy}-{mode}'
+                        directory = out / label; directory.mkdir()
+                        target = directory / 'emitted.vive'; diagnostic = None
+                        admitted = case_name != 'retained-16'
+                        if mode == 'normal':
+                            output = run(label + '-emit', [sys.executable, '-E', historical.parents[2] / 'vive', 'emit-core-export', source,
+                                '--core-library', provider, '--core-query', 'compiled', '--lake', lake,
+                                '--entry', 'run', '--calls', strategy, '--output', target], code=0 if admitted else 2)
+                            if not admitted: diagnostic = json.loads(output)['diagnostic']
+                        else:
+                            argv = [source, '--provider', provider, '--interface', interface, '--output',
+                                    target, '--entry', 'run', '--calls', strategy]
+                            if mode == 'lazy':
+                                argv.append('--lazy-locals')
                             if mode == 'terminal':
-                                transform = importlib.import_module('surface.tests.temporary-words.terminal-drops.transform')
-                                text, mapping, removed = transform.omit_terminal_word_drops(text, mapping)
-                                assert removed > 0
-                            target.write_text(text); target.with_suffix('.map.json').write_text(json.dumps(mapping))
-                        except Diagnostic as error: diagnostic = error.record()
-                    row = dict(case=case_name, strategy=strategy, mode=mode, admitted=diagnostic is None)
-                    assert row['admitted'] == admitted, (label, diagnostic)
-                    if not admitted:
-                        assert diagnostic['code'] == 'S_LIMIT' and diagnostic['message'] == 'generated slot budget exceeded'
-                        row['diagnostic'] = diagnostic; report['emissions'].append(row); save(); continue
-                    row['locals'] = len(next(s for s in target.read_text().splitlines()
-                                              if s.strip().startswith('locals ')).split()) - 1
-                    if sequential: assert row['locals'] == {'retained-14':226, 'retained-15':242}[case_name]
-                    report['emissions'].append(row); save()
-                    run(label + '-admit', [tools / 'vive', 'check', target])
-                    if sequential:
-                        inputs = [','.join(map(str, c['inputs'])) for c in ordinary]
-                        reference = run(label + '-reference', [lake, 'env', 'lean', '--run',
-                            ROOT / 'surface/tests/results/Reference.lean', target, 'surface_export', *inputs])
-                        assert [json.loads(s) for s in reference.splitlines()] == ordinary
-                        report['reference_observations'] += len(ordinary)
-                        symbol = 'vive_outcome'; host = HERE / 'ordinary/host.c'; stdin = None
-                    else:
-                        stdin = ''.join(' '.join(map(str, c['inputs'])) + '\n' for c in owners)
-                        words = [list(c['words']) for c in owners]
-                        if case_name == 'discarded':
-                            for w in words:
-                                if w[:2] == [1, 1]: w[2] = 3
-                        expected = [' '.join(map(str, w)) for w in words]
-                        reference = run(label + '-reference', [lake, 'env', 'lean', '--run',
-                            HERE / 'two-owner/Trace.lean', target], input=stdin)
-                        assert reference.splitlines() == [w + ' 0 ' + c['events'] for w, c in zip(expected, owners)]
-                        report['reference_observations'] += len(owners)
-                        symbol = 'vive_result'; host = HERE / 'two-owner/host.c'; inputs = []
-                    c = directory / 'generated.c'
-                    c.write_text(run(label + '-export', [tools / 'nativeC', 'export', target,
-                                                        'surface_export', symbol], export=True))
-                    for profile, flags in {'O0':['-O0'], 'O2':['-O2'], 'sanitized':[
-                        '-O1', '-g', '-fsanitize=address,undefined', '-fno-sanitize-recover=all']}.items():
-                        binary = directory / profile
-                        run(label + '-' + profile + '-build', ['clang-18', '-std=c11', *flags,
-                            '-I', ROOT / 'core/runtime', c, host, '-o', binary])
-                        actual = run(label + '-' + profile + '-run', [binary, *inputs], input=stdin)
-                        if sequential: assert [json.loads(s) for s in actual.splitlines()] == ordinary
-                        else: assert actual.splitlines() == expected
-                        report['native_observations'] += len(ordinary if sequential else owners)
-                    save()
-        assert len(report['emissions']) == 10 * len(modes)
-        assert report['reference_observations'] == 100 * len(modes) and report['native_observations'] == 300 * len(modes)
-        report['status'] = 'passed'; save()
-        print('PASS independent peer holdouts:', report['reference_observations'], 'Reference,', report['native_observations'], 'native')
+                                argv.append('--omit-scratch-drops')
+                            output = run(label+'-emit', emitter_command(historical, argv), code=0 if admitted else 2)
+                            if not admitted:
+                                diagnostic = json.loads(output)['diagnostic']
+                        row = dict(case=case_name, strategy=strategy, mode=mode, admitted=diagnostic is None)
+                        assert row['admitted'] == admitted, (label, diagnostic)
+                        if not admitted:
+                            assert diagnostic['code'] == 'S_LIMIT' and diagnostic['message'] == 'generated slot budget exceeded'
+                            row['diagnostic'] = diagnostic; report['emissions'].append(row); save(); continue
+                        row['locals'] = len(next(s for s in target.read_text().splitlines()
+                                                  if s.strip().startswith('locals ')).split()) - 1
+                        if sequential: assert row['locals'] == {'retained-14':226, 'retained-15':242}[case_name]
+                        report['emissions'].append(row); save()
+                        target = replay_core(target)
+                        run(label + '-admit', [tools / 'vive', 'check', target])
+                        if sequential:
+                            inputs = [','.join(map(str, c['inputs'])) for c in ordinary]
+                            reference = run(label + '-reference', [lake, 'env', 'lean', '--run',
+                                ROOT / 'surface/tests/results/Reference.lean', target, 'surface_export', *inputs])
+                            assert [json.loads(s) for s in reference.splitlines()] == ordinary
+                            report['reference_observations'] += len(ordinary)
+                            symbol = 'vive_outcome'; host = HERE / 'ordinary/host.c'; stdin = None
+                        else:
+                            stdin = ''.join(' '.join(map(str, c['inputs'])) + '\n' for c in owners)
+                            words = [list(c['words']) for c in owners]
+                            if case_name == 'discarded':
+                                for w in words:
+                                    if w[:2] == [1, 1]: w[2] = 3
+                            expected = [' '.join(map(str, w)) for w in words]
+                            reference = run(label + '-reference', [lake, 'env', 'lean', '--run',
+                                HERE / 'two-owner/Trace.lean', target], input=stdin)
+                            assert reference.splitlines() == [w + ' 0 ' + c['events'] for w, c in zip(expected, owners)]
+                            report['reference_observations'] += len(owners)
+                            symbol = 'vive_result'; host = HERE / 'two-owner/host.c'; inputs = []
+                        c = directory / 'generated.c'
+                        c.write_text(run(label + '-export', [tools / 'nativeC', 'export', target,
+                                                            'surface_export', symbol], export=True))
+                        for profile, flags in {'O0':['-O0'], 'O2':['-O2'], 'sanitized':[
+                            '-O1', '-g', '-fsanitize=address,undefined', '-fno-sanitize-recover=all']}.items():
+                            binary = directory / profile
+                            run(label + '-' + profile + '-build', ['clang-18', '-std=c11', *flags,
+                                '-I', ROOT / 'core/runtime', c, host, '-o', binary])
+                            actual = run(label + '-' + profile + '-run', [binary, *inputs], input=stdin)
+                            if sequential: assert [json.loads(s) for s in actual.splitlines()] == ordinary
+                            else: assert actual.splitlines() == expected
+                            report['native_observations'] += len(ordinary if sequential else owners)
+                        save()
+            assert len(report['emissions']) == 10 * len(modes)
+            assert report['reference_observations'] == 100 * len(modes) and report['native_observations'] == 300 * len(modes)
+            report['status'] = 'passed'; save()
+            print('PASS independent peer holdouts:', report['reference_observations'], 'Reference,', report['native_observations'], 'native')
     except BaseException:
         report['status'] = 'failed'; save(); raise
 

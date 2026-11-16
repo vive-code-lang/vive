@@ -10,6 +10,7 @@ import sys
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parents[3]
 sys.path.insert(0,str(ROOT/'surface/tests'))
+from surface.tests.fixtures.storage_replay import LAST_PYTHON
 from propagation.transport import caller
 
 
@@ -24,7 +25,7 @@ def main():
     built=subprocess.check_output(['git','rev-parse',args.core_tools_built_from],cwd=ROOT,text=True).strip()
     assert not subprocess.check_output(['git','diff',built,'HEAD','--','core'],cwd=ROOT,text=True)
     assert not subprocess.check_output(['git','status','--porcelain','--','surface/compiler',str(HERE.relative_to(ROOT))],cwd=ROOT,text=True).strip()
-    report=dict(format='lazy-local-mutations-v1',status='running',source_revision=pin,core_tools_built_from=built,
+    report=dict(format='lazy-local-mutations-v1',status='running',source_revision=pin, storage_compiler_revision=LAST_PYTHON,core_tools_built_from=built,
                 oracle_freeze='2a430402',commands=[],controls=[])
     def save():(out/'report.json').write_text(json.dumps(report,indent=2)+'\n')
     def norm(s):return s.replace(str(out),'$RUNS').replace(str(lake),'$LAKE').replace(str(ROOT),'$VIVE_ROOT')

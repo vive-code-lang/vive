@@ -11,6 +11,7 @@ import sys
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parents[4]
 sys.path.insert(0,str(ROOT))
+from surface.tests.fixtures.storage_replay import LAST_PYTHON
 MODES=importlib.import_module('surface.tests.libraries.borrowed-bytes.av1.baseline').MODES
 mutate=importlib.import_module('surface.tests.libraries.borrowed-bytes.av1.mutations').mutate
 
@@ -43,7 +44,7 @@ def main():
     built=subprocess.check_output(['git','rev-parse',args.core_tools_built_from],cwd=ROOT,text=True).strip()
     assert not subprocess.check_output(['git','diff',built,pin,'--','core'],cwd=ROOT,text=True).strip()
     assert not subprocess.check_output(['git','status','--porcelain','--','core','surface/compiler',str(HERE.relative_to(ROOT))],cwd=ROOT,text=True).strip()
-    data=dict(status='running',route='admitted-surface-byte-mutations-v1',source_revision=pin,
+    data=dict(status='running',route='admitted-surface-byte-mutations-v1',source_revision=pin, storage_compiler_revision=LAST_PYTHON,
         core_tools_built_from=built,source_dirty=False,normal_admission=False,oracle_freeze='65255482',
         mutation_freeze='4edda195',commands=[],surface=[],programs=[],runs=[],
         reference_observations=0,native_observations=0,admissions=0,

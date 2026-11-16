@@ -1,9 +1,13 @@
 # Call-local output words
 
-The opt-in emitter avoids initializing fresh scalar Core-call outputs at function
+These experiments compare the retired Python emitter’s ordinary, temporary-output and lazy-local storage policies. The replay tools load that compiler and its caller from Git. New reports identify the Python revision in `storage_compiler_revision` and record the Core tool revision separately. The slot-budget receiver selects the original regression or repair revision with `--expect`. It retains the original emitted Core and writes a separate `.replay.vive` for the current Core loader, preserving mapped line numbers when removing the retired storage import.
+
+Current Lean Surface has one storage policy for each call strategy. Its provider and byte-window tests exercise inline and shared calls directly.
+
+The Python experiment avoids initializing fresh scalar Core-call outputs at function
 entry. A selected payload is copied before the temporary is dropped; existing
 payload guards, consumed-input restoration and owner custody remain intact.
-The normal CLI emitter is unchanged. Read the [lifetime contract](CONTRACT.md).
+Its baseline uses ordinary Python emission. Read the [lifetime contract](CONTRACT.md).
 
 Independent Core review subsequently found an accepted-source slot-budget
 regression at `5dcdcdfe`: ignored payload snapshots add one scratch per acquisition.

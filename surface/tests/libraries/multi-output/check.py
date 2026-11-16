@@ -9,6 +9,8 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
+sys.path.insert(0, str(ROOT))
+from surface.tests.fixtures.storage_replay import LAST_PYTHON
 CORE = ROOT / 'core'
 MODES = {'O0':['-O0'], 'O2':['-O2'], 'sanitized':[
     '-O1', '-g', '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-fno-omit-frame-pointer']}
@@ -34,7 +36,7 @@ def main():
         'surface/tools',str(HERE.relative_to(ROOT))], cwd=ROOT, text=True).strip()
     cases = json.loads((HERE/'cases.json').read_text())['cases']
     assert len(cases) == 25
-    data = dict(status='running', source_revision=pin, core_tools_built_from=built, source_dirty=False,
+    data = dict(status='running', source_revision=pin, storage_compiler_revision=LAST_PYTHON, core_tools_built_from=built, source_dirty=False,
         route='internal-structured-word-calls-v1', oracle_freeze='58534d0b', commands=[], surface=[], runs=[],
         reference_observations=0, native_observations=0,
         scope='Internal word-only named outcomes; actual Core and separate Reference/native execution. Normal admission remains closed. No byte views, new foreign authority, general proof, task-token or deployment result.')

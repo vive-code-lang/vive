@@ -10,6 +10,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
+from surface.tests.fixtures.storage_replay import LAST_PYTHON
 from surface.tests.retained_evidence.core_source import for_replay
 from surface.tests.cross_layer.processes import run_process
 
@@ -42,7 +43,7 @@ def main():
                'surface/tests/cross_layer/processes.py']
     assert not git('status', '--porcelain', '--', *guarded) and not git('diff', built, pin, '--', 'core')
     corpus = json.loads((HERE / 'faults.json').read_text())
-    data = dict(status='running', route='internal-word-fault-publication-v1', source_revision=pin,
+    data = dict(status='running', route='internal-word-fault-publication-v1', source_revision=pin, storage_compiler_revision=LAST_PYTHON,
         core_tools_built_from=built, source_dirty=False, oracle_freeze='3ee094f8', normal_admission=False,
         native_projection=['inputs', 'ok', 'words'], reference_chunk_subjects=8,
         reference_route='source-anchored-specialized-fault-symbols', commands=[], providers=[],

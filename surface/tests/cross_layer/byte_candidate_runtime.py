@@ -67,7 +67,7 @@ def main():
     correction = json.loads((HERE / 'candidate-corrections.json').read_text())
     runtime = json.loads((HERE / 'candidate-runtime.json').read_text())
     identity = json.loads((HERE / 'resource-identity.json').read_text())
-    data = dict(status='running', route='private-source-byte-profile-v1', source_revision=pin,
+    data = dict(status='running', route='native-private-source-byte-profile', source_revision=pin,
         core_tools_built_from=built, freezes=freezes, source_dirty=False, control_profile='control', candidate_profile='readonly-bytes',
         commands=[], providers=[], artifacts=[], refusals=[], legacy=[], observations=[],
         core_admissions=0, reference_observations=0, native_observations=0)
@@ -158,25 +158,23 @@ def main():
             api = checked.api(row['entry'])
             assert api['profile'] == row['profile']
             for strategy in ('inline', 'shared'):
-                for storage in ('ordinary', 'temporary', 'lazy'):
-                    label = row['id'] + '-' + strategy + '-' + storage
-                    product_dir = directory / (strategy + '-' + storage)
-                    product_dir.mkdir()
-                    # Anchor the actual emitter at its final output directory.
-                    # Never repair or rewrite generated Core after emission.
-                    emission_provider = library(row['provider'], product_dir) if row['provider'] else None
-                    emission = load(directory / candidate['entry_file'], emission_provider,
-                                    source_profile='readonly-bytes')
-                    assert emission.api(row['entry']) == api
-                    options = dict(temporary_outputs=storage != 'ordinary', lazy_locals=storage == 'lazy')
-                    text, mapping = export(emission, row['entry'], calls=strategy, **options)
-                    program = product_dir / 'program.vive'
-                    program.write_text(text)
-                    data['artifacts'].append(dict(subject=label, files=files, api=api, core=norm(text), mapping=mapping))
-                    admit(label, program)
-                    if row['runtime']:
-                        rows = candidate['unused_root_cases'] if row['runtime'] == 'unused-root' else runtime['cases'][row['runtime']]
-                        execute(label, program, rows, 1 if row['runtime'] == 'unused-root' else 2)
+                label = row['id'] + '-' + strategy
+                product_dir = directory / strategy
+                product_dir.mkdir()
+                # Anchor the actual emitter at its final output directory.
+                # Never repair or rewrite generated Core after emission.
+                emission_provider = library(row['provider'], product_dir) if row['provider'] else None
+                emission = load(directory / candidate['entry_file'], emission_provider,
+                                source_profile='readonly-bytes')
+                assert emission.api(row['entry']) == api
+                text, mapping = export(emission, row['entry'], calls=strategy)
+                program = product_dir / 'program.vive'
+                program.write_text(text)
+                data['artifacts'].append(dict(subject=label, files=files, api=api, core=norm(text), mapping=mapping))
+                admit(label, program)
+                if row['runtime']:
+                    rows = candidate['unused_root_cases'] if row['runtime'] == 'unused-root' else runtime['cases'][row['runtime']]
+                    execute(label, program, rows, 1 if row['runtime'] == 'unused-root' else 2)
         for row in candidate['rejected']:
             directory = out / ('refused-' + row['id'])
             directory.mkdir()
@@ -203,26 +201,22 @@ def main():
                 assert selected.api() == legacy.api() and selected.api()['fingerprint'] == identity['expected_fingerprint']
             for entry in entries:
                 for strategy in ('inline', 'shared'):
-                    for storage in ('ordinary', 'temporary', 'lazy'):
-                        options = dict(temporary_outputs=storage != 'ordinary', lazy_locals=storage == 'lazy')
-                        def emit(checked):
-                            return export(checked, entry, calls=strategy, **options)
-                        text, mapping = emit(selected)
-                        assert (text, mapping) == emit(legacy)
-                        label = name + '-' + entry + '-' + strategy + '-' + storage
-                        program = directory / (entry + '-' + strategy + '-' + storage + '.vive')
-                        program.write_text(text)
-                        admit('legacy-' + label, program)
-                        data['legacy'].append(dict(subject=label, source=source_path.read_text(), core=norm(text),
-                            mapping=mapping, candidate_api=selected.api(entry), control_api=legacy.api(entry)))
+                    text, mapping = export(selected, entry, calls=strategy)
+                    assert (text, mapping) == export(legacy, entry, calls=strategy)
+                    label = name + '-' + entry + '-' + strategy
+                    program = directory / (entry + '-' + strategy + '.vive')
+                    program.write_text(text)
+                    admit('legacy-' + label, program)
+                    data['legacy'].append(dict(subject=label, source=source_path.read_text(), core=norm(text),
+                        mapping=mapping, candidate_api=selected.api(entry), control_api=legacy.api(entry)))
         unchanged()
-        assert len(data['artifacts']) == 48 and len(data['refusals']) == 15 and len(data['legacy']) == 48
-        assert data['core_admissions'] == 99
-        assert data['reference_observations'] == runtime['expected_reference_observations'] == 216
-        assert data['native_observations'] == runtime['expected_native_observations'] == 1296
+        assert len(data['artifacts']) == 16 and len(data['refusals']) == 15 and len(data['legacy']) == 16
+        assert data['core_admissions'] == 35
+        assert data['reference_observations'] == 72
+        assert data['native_observations'] == 432
         data['status'] = 'passed'
         save()
-        print('PASS: private candidate;48 new artifacts/48 exact legacy products;216 Reference/1296 native;raw control closed')
+        print('PASS: private candidate;16 new artifacts/16 exact legacy products;72 Reference/432 native;raw control closed')
     except BaseException:
         data['status'] = 'failed'
         save()

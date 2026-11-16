@@ -11,6 +11,8 @@ import sys
 
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parents[3]; CORE=ROOT/'core'; PROVIDER=HERE/'provider.vive'
+sys.path.insert(0, str(ROOT))
+from surface.tests.fixtures.storage_replay import LAST_PYTHON
 TAGS={'Ok':0,'Read':1,'Cleanup':2,'Both':3,'Open':4}
 
 
@@ -65,6 +67,7 @@ def main():
     report=dict(status='running',passed=False,freeze_commit='bc8d751',generated_from_surface=True,
                 reference=[],native={},rejections=[],controls=[])
     if args.temporary_outputs:
+        report['storage_compiler_revision'] = LAST_PYTHON
         report['experimental_emission']='lazy-scalar-v1' if args.lazy_locals else 'temporary-words-v1'
     def save():
         args.report.parent.mkdir(parents=True,exist_ok=True)
