@@ -39,7 +39,6 @@ class ByteModuleDAG(unittest.TestCase):
     def test_all_unselected_excluded_declarations_are_checked(self):
         additions=[
             'unused()->Byte;',
-            'unused(view input:Words)->Byte {return Byte(0);}',
             'unused(view input:host Order)->Byte {return Byte(0);}',
         ]
         for addition in additions:

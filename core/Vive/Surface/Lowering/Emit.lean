@@ -155,6 +155,34 @@ def refusal : Emit String := do
   modify fun b => {b with refusalUsed := true}
   return "_refused"
 
+structure CallWindow where
+  opcode : String
+  child : String
+  parent : String
+  first : String
+  count : String
+
+/-- A failed open owns only the preceding windows. Chain their cleanup in
+    reverse acquisition order. The callee's two exits release the whole set. -/
+def openWindows (s : Site) (windows : Array CallWindow) : Emit Unit := do
+  if windows.isEmpty then return
+  let parent ← refusal
+  let mut failure := parent
+  for (w,i) in windows.zipIdx do
+    emit s [w.opcode,w.child,w.parent,w.first,w.count,"else",failure]
+    if i+1 < windows.size then
+      let cleanup ← fresh
+      let opened ← fresh
+      jump s opened
+      mark s cleanup
+      emit s ["drop",w.child]
+      jump s failure
+      mark s opened
+      failure := cleanup
+
+def closeWindows (s : Site) (windows : Array CallWindow) : Emit Unit := do
+  for w in windows.reverse do emit s ["drop",w.child]
+
 def findVar (t : Token) : Emit Binding := do
   let some v := (← get).vars[t.text]? | problem t.toSite "S_NAME" s!"unknown binding '{t.text}'"
   return v

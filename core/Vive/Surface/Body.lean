@@ -212,7 +212,7 @@ mutual
         let some layout := c.links[callee]? | problem n.toSite "S_CALL" s!"no physical signature for {callee}"
         let params := c.types.signatures.get! callee
         let mut actuals := #[]
-        let mut window : Option (Nat × String × String) := none
+        let mut windows := #[]
         for ((_,t),arg) in params.params.zip args do
           let k := kindOf c.types t
           if k == .word || k == .boolean || k == .composite then
@@ -236,17 +236,21 @@ mutual
               emit site ["le",high.operand,extent,"else",← refusal]
               emit site ["sub",count,high.operand,low.operand]
               if k == .words then
-                window := some (actuals.size,low.operand,count)
+                windows := windows.push (actuals.size,low.operand,count)
                 actuals := actuals.push v.name
               else actuals := actuals.push s!"{v.name}[{low.operand},{count}]"
             else actuals := actuals.push v.name
         let resultTy := ty.getD (.named "Word")
-        if let some (index,first,count) := window then
+        unless windows.isEmpty do
           if layout.exits.isSome then
-            let child ← localSlot "?:span"
-            emit n.toSite ["span.open",child,actuals[index]!,first,count,"else",← refusal]
-            return ← Lowering.invoke n.toSite layout (actuals.set! index child) resultTy none (some child)
-          return ← Export.Span.invoke n.toSite layout actuals index first count resultTy dest
+            let mut borrows := #[]
+            for (index,first,count) in windows do
+              let child ← localSlot "?:span"
+              borrows := borrows.push ⟨"span.open",child,actuals[index]!,first,count⟩
+              actuals := actuals.set! index child
+            openWindows n.toSite borrows
+            return ← Lowering.invoke n.toSite layout actuals resultTy dest borrows
+          return ← Export.Span.invoke n.toSite layout actuals windows resultTy dest
         return ← Lowering.invoke n.toSite layout actuals resultTy dest
     | .field .. | .index .. | .window .. =>
       problem e.site "S_TYPE" "a view projection requires an explicit result domain"

@@ -30,7 +30,6 @@ private def formals (w : Work) : Solve Signature := do
   let nativeProvider := (fn.body matches .signature | .provider ..) && !(← get).externalNames.contains w.decl.name.text
   let mut params := #[]
   let mut seen : Std.HashSet String := {}
-  let mut views := #[]
   for p in fn.params do
     if seen.contains p.name.text then atSite p.name.toSite "S_DUPLICATE" "duplicate parameter"
     seen := seen.insert p.name.text
@@ -39,8 +38,7 @@ private def formals (w : Work) : Solve Signature := do
       match t with
       | .view .bytes | .view .words =>
         if p.mode != .view then atSite p.name.toSite "S_VIEW" "read-only roots require explicit view access"
-        views := views.push t
-      | .view .mutableBytes => views := views.push t
+      | .view .mutableBytes => pure ()
       | .host _ => if p.mode != .view then atSite p.name.toSite "S_VIEW" "host inputs require explicit view access"
       | _ =>
         let ownedProductResult := match t with
@@ -61,7 +59,6 @@ private def formals (w : Work) : Solve Signature := do
         atSite p.name.toSite "S_VIEW" "incoming views require an explicit contract"
       if p.mode != .value then atSite p.name.toSite "S_RESOURCE" "access modes require an explicit owner or view type"
     params := params.push (p.name,← fresh ty,p.mode)
-  if views.size > 1 then atSite w.decl.name.toSite "S_VIEW" "word and byte procedures admit one incoming view root"
   let some res := fn.result | do
     if let some f := env.signatures[w.decl.name.text]? then return ⟨params,f.result⟩
     atSite w.decl.name.toSite "S_SIGNATURE" "an explicit return contract is required"

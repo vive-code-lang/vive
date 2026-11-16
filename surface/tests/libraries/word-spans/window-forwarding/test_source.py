@@ -119,9 +119,8 @@ class WordWindowAliases(unittest.TestCase):
             files = dict(base); files[name] = files[name].replace(old, new, 1)
             with self.subTest(defect=label), self.assertRaises(Diagnostic), self.checked(files):
                 pass
-        for suffix in ['unused(view bytes:Bytes)->Bool{return true;}', 'unused(view row:host Row)->Bool{return true;}',
-                       'resource Handle;', 'unused()->Bool{for i in 0..1 {} return true;}',
-                       'unused(view words:Words,view other:Words)->Bool{return true;}']:
+        for suffix in ['unused(view row:host Row)->Bool{return true;}',
+                       'resource Handle;', 'unused()->Bool{for i in 0..1 {} return true;}']:
             files = dict(base); files[lib] += '\n' + suffix + '\n'
             with self.subTest(unused=suffix), self.assertRaises(Diagnostic), self.checked(files):
                 pass

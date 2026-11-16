@@ -39,14 +39,12 @@ class CountWords(unittest.TestCase):
 
     def test_unused_mixed_carriers_records_and_prototypes_remain_excluded(self):
         additions = [
-            'unused(view input:Bytes)->Bool{return true;}',
             'record Box { value:N; }',
             'unused(view input:Words)->Words{return input;}',
             'sum Box { Saved(Words) }',
             'unused(view input:Words)->Bool{saved:Words:=input;return true;}',
             'unused(view input:Words)->Bool;',
             'unused(edit input:Words)->Bool{return true;}',
-            'unused(view a:Words,view b:Words)->Bool{return true;}',
         ]
         for addition in additions:
             with self.subTest(addition=addition), self.assertRaises(Diagnostic):

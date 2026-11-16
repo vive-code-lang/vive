@@ -193,15 +193,17 @@ mutual
         if ty?.any q.env.isOutcome then atSite t.toSite "S_TYPE" s!"{t.tagName} is not an alternative of the expected outcome"
       atSite t.toSite "S_NAME" s!"unknown function {t.text}"
     if f.params.size != args.size then atSite t.toSite "S_ARITY" s!"{t.text} expects {f.params.size} arguments"
-    let mut roots : Std.HashSet String := {}
+    let mut roots : Std.HashMap String Ty := {}
     for (a,(_,p,mode)) in args.zip f.params do
       argument a p mode
       if let some provided ← typeOf p then
         if provided matches .view _ | .host _ then
           let token? := match a with | .name n | .window (.name n) .. => some n | _ => none
           if let some n := token? then
-            if roots.contains n.text then atSite t.toSite "S_VIEW" "view arguments require distinct incoming roots"
-            roots := roots.insert n.text
+            if let some previous := roots[n.text]? then
+              unless provided == .view .bytes && previous == .view .bytes do
+                atSite t.toSite "S_VIEW" "exclusive or word-span arguments require distinct incoming roots"
+            roots := roots.insert n.text provided
     modify fun st => {st with calls := st.calls.insert t.text}
     note t.toSite (← fresh (some f.result)) (some (.procedure t.text))
 
