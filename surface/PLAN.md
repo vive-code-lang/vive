@@ -70,7 +70,7 @@ The [maintained direct-Core/fused-Source comparison](authoring/consuming-variant
 keeps the original Source loss and every failed attempt. On maintained bytes,
 shared Source is865/866 tokens versus corrected Core1055/1061 (cl100k/o200k);
 provider847/850 is shared setup. Ten finite contexts match per treatment; this
-is neither minimum2x nor whole-agent evidence. Numeric tags remove private
+is neither minimum 2x nor whole-agent evidence. Numeric tags remove private
 Report structure, so do not present the saving as free preservation of every
 internal guarantee. An unexercised Core close-error policy bug needed a separate
 literal counterexample despite the earlier six-history pass.
@@ -91,6 +91,25 @@ both explicit modes. Keep earlier receipts and the stored-carrier control;
 do not promote either development comparison into the whole-agent gate. Broader
 failure-policy parity, expression arms and ordinary inferred settlement remain
 separate candidates.
+
+## Equal-factoring result and next mechanism
+
+The [matched writer study](authoring/public-owning-contracts/FINDINGS.md) now
+passes 465 expected command statuses across Source inline/shared and manual Core,
+with independent or explicitly reused cohorts. It does not close static-contract
+or ordinary-edit parity. Authored Source 1144/1147 versus Core 1259/1271 is only
+about 9–10% smaller; the comment-line removal view is essentially equal. Common
+provider costs reduce the apparent saving further. The minimum 2x whole-agent
+gate remains open; keep the negative result visible.
+
+Inspect existing mixed-package shared declarations first. Reuse only physical
+binding facts that Core already checks, while retaining authored Source domains,
+nominal authority, exact finalizers and settlement/error policy. Do not infer
+these from a matching layout or introduce another sidecar by default. Removing
+all contract text alone would still miss 2x on this family. Follow with bounded
+expression/propagation and compact tool-view controls, charging teaching,
+context, queries, failures and repairs against equally factored Core. Adopt
+only separately qualified changes; no new grammar or numeric default is selected.
 
 ## Current concurrency and traversal work
 
