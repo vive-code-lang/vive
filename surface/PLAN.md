@@ -111,6 +111,15 @@ expression/propagation and compact tool-view controls, charging teaching,
 context, queries, failures and repairs against equally factored Core. Adopt
 only separately qualified changes; no new grammar or numeric default is selected.
 
+The [package intake](authoring/public-owning-contracts/PACKAGE-INTAKE.md) confirms
+that existing package admission already accepts the writer contract and an
+unchanged external Source client. Reuse that path first; no new binding DSL or
+admission relaxation is justified. Qualify actual external execution, selected
+Code64 payload cleanup and same-interface cache invalidation next. Imported
+rebinding probes currently stop at unsupported provider types, so the intended
+origin-authority path is not qualified. A split shared-interface owning adapter
+is a separate step from the working Source-module package facade.
+
 ## Current concurrency and traversal work
 
 The bounded one-child plus foreground connector under [#432](https://github.com/vive-code-lang/vive/issues/432)
