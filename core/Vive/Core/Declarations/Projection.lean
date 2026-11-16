@@ -248,7 +248,7 @@ def withinFile (path : System.FilePath) : IO Interface := do
 private def sourceEnvelope (path : System.FilePath) (withInterface : Bool) : IO (Result String) := do
   let origin ← IO.FS.realPath path
   let input ← Vive.Source.load origin
-  let fields := [("version", encode (1 : Nat)), ("entry", encode origin.toString), ("sources", encode input.texts)]
+  let fields := [("version", encode (1 : Nat)), ("entry", encode origin.toString), ("sources", encode input.sourceTexts)]
   return do
     let fields ← if withInterface then do
       let interface ← ofFiles input

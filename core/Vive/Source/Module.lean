@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Std
+import Lean.Data.Json.FromToJson
+import Lean.Data.Json.Parser
 import Vive.Source.Signature
 
 namespace Vive.Source
@@ -124,6 +126,11 @@ abbrev Texts := List (String × String)
 structure Files where
   texts : Texts := []
   dependencies : Std.HashMap String (List String) := {}
+  authored : Std.HashMap String String := {}
+  locations : Std.HashMap String (Array Nat) := {}
+
+def Files.sourceTexts (files : Files) : Texts :=
+  files.texts.map fun (path, text) => (path, files.authored.getD path text)
 
 /-- Build-selected implementations retain their own canonical origin and import directory. -/
 abbrev Implementations := Std.HashMap String String
@@ -134,6 +141,40 @@ private def implementation (choices : Implementations) (path : System.FilePath) 
 private structure Snapshot extends Files where
   seen : Std.HashSet String := {}
 
+private def isSurface (text : String) := Id.run do
+  let mut pos : String.Pos := 0
+  while !text.atEnd pos do
+    let stop : String.Pos := ⟨lineEnd text pos.byteIdx⟩
+    let line := (text.extract pos stop).trimLeft
+    if !line.isEmpty && !line.startsWith "#" && !line.startsWith "//" then
+      return line.startsWith "module " || line.startsWith "module\t"
+    if text.atEnd stop then break
+    pos := text.next stop
+  return false
+
+private def lowerSurface (snapshot : Snapshot) : IO Files := do
+  let ordered := snapshot.texts.reverse
+  if snapshot.authored.isEmpty then return {snapshot.toFiles with texts := ordered}
+  let relative := System.FilePath.mk "surface/compiler/source_units.py"
+  let installed := (← IO.appDir) / "../../../.." / relative
+  let fromCore := (← IO.currentDir) / ".." / relative
+  let script ← if ← installed.pathExists then pure installed else
+    if ← fromCore.pathExists then pure fromCore else pure ((← IO.currentDir) / relative)
+  let p ← IO.Process.spawn {cmd := "python3", args := #[script.toString], stdin := .piped, stdout := .piped, stderr := .piped}
+  let (input, p) ← p.takeStdin
+  let stdout ← IO.asTask p.stdout.readToEnd .dedicated
+  let stderr ← IO.asTask p.stderr.readToEnd .dedicated
+  input.putStr (Lean.toJson snapshot.authored.toList).compress
+  input.flush
+  let status ← p.wait
+  let message ← IO.ofExcept stderr.get
+  if status != 0 then throw (IO.userError message.trim)
+  let data ← IO.ofExcept (Lean.Json.parse (← IO.ofExcept stdout.get))
+  let rows : List (String × String × Array Nat) ← IO.ofExcept (Lean.fromJson? data)
+  let generated := Std.HashMap.ofList (rows.map fun (path, text, _) => (path,text))
+  let locations := Std.HashMap.ofList (rows.map fun (p,_,lines) => (p,lines))
+  return {snapshot.toFiles with texts := ordered.map (fun (p,t) => (p,generated.getD p t)), locations}
+
 private partial def visit (path : System.FilePath) (input : Snapshot) (supplied : Std.HashMap String String) (choices : Implementations)
     (site : Option String := none) : IO Snapshot := do
   if input.seen.contains path.toString then return input
@@ -141,11 +182,15 @@ private partial def visit (path : System.FilePath) (input : Snapshot) (supplied 
     | some text => pure text
     | none => readAt path site (IO.FS.readFile path)
   let mut input := { input with seen := input.seen.insert path.toString, texts := (path.toString, source) :: input.texts }
+  if isSurface source then
+    return {input with authored := input.authored.insert path.toString source}
   let mut start : String.Pos := 0
   let mut number := 1
   while !source.atEnd start do
     let stop : String.Pos := ⟨lineEnd source start.byteIdx⟩
     let line : Substring := ⟨source, start, stop⟩
+    if line.trim.toString == "surface {" then
+      input := {input with authored := input.authored.insert path.toString source}
     if (line.trimLeft.dropPrefix? "import".toSubstring).isSome then
       if let ["import", dep] := tokens line.toString then
         if dep.endsWith ".vive" || dep.contains '/' then
@@ -167,13 +212,19 @@ def loadRoots (paths : List System.FilePath) (supplied : Texts := []) (choices :
   for path in paths do
     let path ← readAt path none (IO.FS.realPath path)
     snapshot ← visit (implementation choices path) snapshot overlay choices
-  return {snapshot.toFiles with texts := snapshot.texts.reverse}
+  lowerSurface snapshot
 
 def load (path : System.FilePath) (supplied : Texts := []) (choices : Implementations := {}) :=
   loadRoots [path] supplied choices
 
+def Files.atSource (files : Files) (path : String) (m : Module) : Module := Id.run do
+  let some lines := files.locations[path]? | return m
+  let source := fun (ln : Line) => {ln with number := (lines[ln.number-1]?).getD ln.number}
+  return {m with declarations := m.declarations.map fun d =>
+    {d with header := source d.header, body := d.body.map source}}
+
 def Files.modules (files : Files) : Except String (List Module) :=
   files.texts.mapM fun (path, text) => do
-    return { (← parse text (some path)) with dependencies := files.dependencies[path]?.getD [] }
+    return { files.atSource path (← parse text (some path)) with dependencies := files.dependencies[path]?.getD [] }
 
 end Vive.Source

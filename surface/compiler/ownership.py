@@ -156,6 +156,11 @@ def check_ownership(checked, *, failure_site=None, entry_observer=None, single_o
         for node in nodes:
             if entry_observer is not None:
                 entry_observer(fn, node, live, expected_exit, loop_node, loop_entry)
+            if node.kind == 'refuse':
+                if live != expected_exit:
+                    if failure_site is None or not failure_site(fn, node, live, expected_exit):
+                        error('refusal must settle outstanding owner duties', node)
+                return None
             if node.kind == 'scalar_task':
                 if live:
                     error('scalar task scope cannot retain a live owner', node)

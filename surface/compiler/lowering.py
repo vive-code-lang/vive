@@ -847,6 +847,9 @@ class Emitter:
                 value = self.expression(node.children[0], env)
                 self.guard(value, node.binding.type.root().name, token)
                 self.emit(f'set {env[node.binding]} {value}', token)
+            elif node.kind == 'refuse':
+                self.emit(f'jump {self.trap}', token)
+                return False
             elif node.kind == 'return':
                 if isinstance(result, tuple):
                     # Calls and constructors write directly into output slots.

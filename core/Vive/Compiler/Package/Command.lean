@@ -65,7 +65,7 @@ private def loadSources (r : SourceRequest) : IO (List Source.Module × List Str
     unless path.startsWith dir do
       throw (IO.userError s!"{path}: source lies outside package '{r.identity}'; declare the dependency in vive.toml")
     paths := paths.push path
-    let m ← IO.ofExcept (Source.parse src (some (origin path)))
+    let m := files.atSource path (← IO.ofExcept (Source.parse src (some (origin path))))
     let m : Source.Module := match overlays[path]? with
       | none => m
       | some input =>

@@ -500,6 +500,8 @@ class Parser:
             value = self.expression(); self.take(';')
             return Node('record_bind', token, value=names, children=[value])
         if self.accept('return'):
+            if self.accept(';'):
+                return Node('refuse', token)
             value = self.expression(); self.take(';')
             return Node('return', token, children=[value])
         if self.accept('match'):

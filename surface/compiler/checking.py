@@ -1010,6 +1010,8 @@ class Checked:
             elif node.kind == 'pattern_bind':
                 from .pattern_bindings import check
                 check(self, node, scopes, loop_depth)
+            elif node.kind == 'refuse':
+                terminal = True
             elif node.kind == 'return':
                 from .owned_result_checking import return_value as return_owned_result
                 if return_owned_result(self, node, scopes):
