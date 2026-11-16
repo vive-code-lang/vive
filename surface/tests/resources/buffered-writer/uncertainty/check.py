@@ -84,11 +84,13 @@ def main():
         require(len(cases) == 6 and len(controls) == 3 and
                 [x['id'] for x in cases] == [x['id'] for x in wires['rows']], 'cohort changed')
         _, modules, sdk = h.lean_project_closure(reader=REFERENCE, core=CORE)
+        native_dependencies = h.lean_native_dependencies(modules, core=CORE)
         paths = [ROOT/p for p in git('ls-files', 'surface/compiler', 'surface/tools').splitlines() if p.endswith('.py')]
         paths += [p for p in HERE.iterdir() if p.is_file() and p.name != 'README.md']
         paths += [REFERENCE, ROOT/'surface/vive', CORE/'lean-toolchain',
                   ROOT/'surface/tests/resources/stack-four/check.py']
         paths += [v['source'] for v in modules.values()] + list((CORE/'runtime').glob('*.h'))
+        paths += native_dependencies
         require(not git('status', '--porcelain', '--untracked-files=no', '--', 'core', *paths), 'guarded sources must be clean')
         inputs = {str(p): h.guarded_identity(p) for p in sorted(set(paths))}
         tools = {n: CORE/'.lake/build/bin'/n for n in ('vive', 'nativeC', 'declarations')}
@@ -98,7 +100,7 @@ def main():
         report.update(revision=head, packet_revision='ad72cdb1a', cleanup_revision='58f0c8d1d',
             inputs=inputs, tools_before=before, lean_artifacts_before=artifacts,
             lean_imports={n: dict(source=str(v['source']), artifact=str(v['artifact']), imports=v['imports']) for n,v in modules.items()},
-            SDK_import_boundaries=sdk, cohort_scope=dict(original_histories=6, post_packet_cleanup_controls=3),
+            SDK_import_boundaries=sdk, native_runtime_inputs=list(map(str, native_dependencies)), cohort_scope=dict(original_histories=6, post_packet_cleanup_controls=3),
             build_provenance='UNKNOWN prebuilt tool association; no explicit build/repair. Standard CLI declaration refresh is guarded.',
             limits='Scripted Reference observes public scores and elements_held only. Native separately observes actual file data/events and custody. Six histories repeated across modes/O0/O2; three cleanup controls separate. Six replay fault observations reuse Unknown contexts. Minimal default custody witness and two signature neighbors are outside this runtime gate. No SDK/async/durability/OS-generated uncertainty, terminal proof, new resource family or performance claim.')
         env = dict(os.environ, LC_ALL='C', PATH=str(args.lake.parent)+os.pathsep+os.environ.get('PATH', ''))

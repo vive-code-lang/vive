@@ -10,6 +10,7 @@ import shutil
 import stat
 import subprocess
 import sys
+import tomllib
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
@@ -63,6 +64,35 @@ def lean_imports(text):
         yield from names
 
 
+def source_io_package(core):
+    """Resolve the one explicitly supported local native Lake dependency."""
+    config = core / 'lakefile.toml'
+    dependencies = tomllib.loads(config.read_text()).get('require', [])
+    matches = [d for d in dependencies if d.get('name') == 'viveSourceIO']
+    require(len(matches) == 1 and matches[0].get('path') == 'runtime/source_io',
+            'unsupported or missing local viveSourceIO package declaration')
+    return core / 'runtime/source_io'
+
+
+def lean_native_dependencies(modules, core=CORE):
+    """Additional native inputs to hash/guard; these are not Lean artifacts.
+
+    Callers must explicitly include these paths in their before/after identities
+    and per-command stat guards. The closure inventory alone does not do so.
+    """
+    if 'ViveSourceIO' not in modules:
+        return []
+    package = source_io_package(core)
+    require(modules['ViveSourceIO']['source'] == package / 'ViveSourceIO.lean',
+            'unexpected ViveSourceIO module source')
+    library = 'libViveSourceIO.dylib' if sys.platform == 'darwin' else 'libViveSourceIO.so'
+    paths = [core / 'lakefile.toml', package / 'lakefile.lean', package / 'regular.c',
+             package / '.lake/build/lib' / library]
+    for path in paths:
+        require(path.is_file(), f'missing required Lean native dependency: {path}; refresh tools separately')
+    return paths
+
+
 def lean_project_closure(reader=REFERENCE, core=CORE):
     """Inventory source-declared imports, not an attestation of compiled freshness."""
     roots = list(lean_imports(reader.read_text()))
@@ -71,12 +101,13 @@ def lean_project_closure(reader=REFERENCE, core=CORE):
         name = pending.pop()
         if name in modules or name in sdk: continue
         relative = Path(*name.split('.'))
-        source = (core / relative).with_suffix('.lean')
+        package = source_io_package(core) if name == 'ViveSourceIO' else core
+        source = (package / relative).with_suffix('.lean')
         if not source.is_file():
             require(any(name == prefix or name.startswith(prefix + '.') for prefix in ('Init', 'Lean', 'Std')),
                     f'missing project Lean import source or unsupported SDK boundary: {name}')
             sdk.add(name); continue
-        artifact = (core / '.lake/build/lib/lean' / relative).with_suffix('.olean')
+        artifact = (package / '.lake/build/lib/lean' / relative).with_suffix('.olean')
         require(artifact.is_file(), f'missing project Lean import artifact: {artifact}; refresh tools separately')
         imports = list(lean_imports(source.read_text()))
         modules[name] = dict(source=source, artifact=artifact, imports=imports)
