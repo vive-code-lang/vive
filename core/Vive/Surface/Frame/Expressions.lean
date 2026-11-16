@@ -2,6 +2,7 @@
 import Vive.Surface.Frame.Parser
 import Vive.Surface.Bounds
 import Vive.Core.ByteLayout
+import Vive.Core.ByteLiterals
 
 namespace Vive.Surface.Frame
 
@@ -87,6 +88,56 @@ private def endianAccess (site : Site) (width endian : String)
   mark site other
   access big
   mark site done_
+
+/-- Copy in source order and retain the written prefix on refusal. For
+    static bytes, a full destination window admits packed constant stores.
+    The short path shares the dynamic copy loop. -/
+private def writeBytes (t : Token) (dst at_ src : String) (dest : Option String) : Compile String := do
+  let s := t.toSite
+  let out ← resultPlace dest
+  let slow ← freshLabel
+  let done_ ← freshLabel
+  let length ← freshWord
+  emit s ["bytes.len",length,dst]
+  emit s ["le",at_,length,"?"]
+  let count ← if src.startsWith "\"" then do
+    let data ← liftM <| Core.ByteLiterals.decode src
+    let window ← freshSlot "mutbytes"
+    emit s ["bytes.window",window,dst,at_,toString data.size,"else",slow]
+    let mut i := 0
+    while i < data.size do
+      let (width,layout) := if data.size-i ≥ 8 then (8,"u64le")
+        else if data.size-i ≥ 4 then (4,"u32le") else if data.size-i ≥ 2 then (2,"u16le") else (1,"u8")
+      let mut value := 0
+      for j in [:width] do value := value + data[i+j]!.toNat * 256^j
+      emit s ["bytes.write",window,toString i,layout,toString value,"?"]
+      i := i+width
+    emit s ["drop",window]
+    emit s ["add",out,at_,toString data.size]
+    jump s done_
+    mark s slow
+    pure (toString data.size)
+    else do
+      let len ← freshWord
+      emit s ["bytes.len",len,src]
+      pure len
+  let head ← freshLabel
+  let finish ← freshLabel
+  let i ← freshWord
+  let pos ← freshWord
+  let byte ← freshWord
+  emit s ["set",i,"0"]
+  mark s head
+  emit s ["lt",i,count,"else",finish]
+  emit s ["add",pos,at_,i]
+  emit s ["bytes.load",byte,src,i,"?"]
+  emit s ["bytes.store",dst,pos,byte,"?"]
+  emit s ["add",i,i,"1"]
+  jump s head
+  mark s finish
+  emit s ["add",out,at_,count]
+  mark s done_
+  return out
 
 private def placePath : Expr → Option (Token × List String)
   | .name n => some (n,[])
@@ -189,6 +240,9 @@ mutual
         if let [receiver,method] := t.text.splitOn "." then
           let root ← resolve receiver
           if let some ty ← placeType root then
+            if ty == "mutbytes" && method == "write" then
+              let #[offset,source] := args | problem t "write expects an offset and a byte view"
+              return ← writeBytes t root (← word offset) (← word source) dest
             let (carrier,params) ← liftM <| Core.typeApplication ty
             let target := carrier ++ "_" ++ method
             if (← get).calls.contains target then
