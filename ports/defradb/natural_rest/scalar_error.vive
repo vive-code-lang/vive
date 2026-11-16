@@ -60,93 +60,92 @@ private table error_actual_token u8
 end
 
 private proc error_literal in token:word out:mutbytes at:word next?:word ok = next err =
-  locals first:word stop:word pos:word ch:word
-  set first token
-  call error_offsets first ?
-  add stop token 1
-  call error_offsets stop ?
-  set pos at
+surface frame {
+  let first:word, stop:word, pos:word, ch:word;
+  first = token;
+  invoke error_offsets(first) ?;
+  stop = token +% 1;
+  invoke error_offsets(stop) ?;
+  pos = at;
 copy:
-  lt first stop else done
-  set ch first
-  call error_octets ch ?
-  bytes.store out pos ch ?
-  add first first 1
-  add pos pos 1
-  jump copy
+  guard first < stop else done;
+  ch = first;
+  invoke error_octets(ch) ?;
+  out[pos] = ch;
+  first = first +% 1;
+  pos = pos +% 1;
+  goto copy;
 done:
-  set next pos
-  return ok
+  next = pos;
+  return ok;
+}
 end
 
 # Escape the complete Go message, including any field name supplied in JSON.
 proc rest_scalar_error in expected:word actual:word field:bytes work:mutbytes out:mutbytes written?:word ok = written err =
-  locals at:word end:word size:word copied:word token:word encoded:word
-  eq expected 0 -> unknown special
-unknown:
-  call error_literal 10 work 0 at ?
-  bytes.len size field
-  call byte_copy field work[at,size] copied ?
-  add end at copied
-  jump encode
-special:
-  eq expected 8 -> batch_object other_special
+surface frame {
+  let at:word, end:word, size:word, copied:word, token:word, encoded:word;
+  if expected == 0 {
+    invoke error_literal(10, work, 0, at) ?;
+    size = field.len;
+    invoke byte_copy(field, work[at,size], copied) ?;
+    end = at +% copied;
+    goto encode;
+  }
+  if expected == 8 {
   # Array members use the original unwrapped object-type error.
-batch_object:
-  call error_literal 0 work 0 at ?
-  call error_literal 8 work at end ?
-  drop at
-  call error_literal 4 work end at ?
-  drop end
-  jump type_name
-other_special:
-  le 5 expected -> integer root_check
-integer:
-  bytes.len size field
-  eq expected 5 -> suffix strconv
-suffix:
-  call error_literal 12 work 0 at ?
-  call byte_copy field work[at,size] copied ?
-  add at at copied
-  call error_literal 13 work at end ?
-  le actual size ?
-  sub size size actual
-  drop copied
-  call byte_copy field[actual,size] work[end,size] copied ?
-  add at end copied
-  drop end
-  call error_literal 14 work at end ?
-  jump encode
-strconv:
-  le expected 7 ?
-  call error_literal 15 work 0 at ?
-  call byte_copy field work[at,size] copied ?
-  add at at copied
-  add token expected 10
-  call error_literal token work at end ?
-  jump encode
-root_check:
-  eq expected 4 -> root scalar
-root:
-  call error_literal 11 work 0 at ?
-  jump type_name
-scalar:
-  le expected 3 ?
-  call error_literal 0 work 0 at ?
-  call error_literal expected work at end ?
-  drop at
-  call error_literal 4 work end at ?
-  drop end
+    invoke error_literal(0, work, 0, at) ?;
+    invoke error_literal(8, work, at, end) ?;
+    drop(at);
+    invoke error_literal(4, work, end, at) ?;
+    drop(end);
+    goto type_name;
+  }
+  if 5 <= expected {
+    size = field.len;
+    if expected == 5 {
+      invoke error_literal(12, work, 0, at) ?;
+      invoke byte_copy(field, work[at,size], copied) ?;
+      at = at +% copied;
+      invoke error_literal(13, work, at, end) ?;
+      guard actual <= size;
+      size = size -% actual;
+      drop(copied);
+      invoke byte_copy(field[actual,size], work[end,size], copied) ?;
+      at = end +% copied;
+      drop(end);
+      invoke error_literal(14, work, at, end) ?;
+      goto encode;
+    }
+    guard expected <= 7;
+    invoke error_literal(15, work, 0, at) ?;
+    invoke byte_copy(field, work[at,size], copied) ?;
+    at = at +% copied;
+    token = expected +% 10;
+    invoke error_literal(token, work, at, end) ?;
+    goto encode;
+  }
+  if expected == 4 {
+    invoke error_literal(11, work, 0, at) ?;
+    goto type_name;
+  }
+  guard expected <= 3;
+  invoke error_literal(0, work, 0, at) ?;
+  invoke error_literal(expected, work, at, end) ?;
+  drop(at);
+  invoke error_literal(4, work, end, at) ?;
+  drop(end);
 type_name:
-  lt 0 actual ?
-  set token actual
-  call error_actual_token token ?
-  call error_literal token work at end ?
+  guard 0 < actual;
+  token = actual;
+  invoke error_actual_token(token) ?;
+  invoke error_literal(token, work, at, end) ?;
 encode:
-  bytes.write out 0 u64be 0x7b226572726f7222 ?
-  bytes.store out 8 58 ?
-  call json_string work[0,end] out 9 encoded ?
-  bytes.write out encoded u16be 0x7d0a ?
-  add written encoded 2
-  return ok
+  out.u64be[0] = 0x7b226572726f7222;
+  out[8] = 58;
+  invoke json_string(work[0,end], out, 9, encoded) ?;
+  out.u16be[encoded] = 0x7d0a;
+  written = encoded +% 2;
+  return ok;
+}
 end

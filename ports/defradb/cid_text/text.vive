@@ -1,47 +1,46 @@
 # CIDv1's bounded binary frame becomes 'b' and unpadded lowercase base32.
 proc cid_text in frame:bytes text:mutbytes written?:word ok = written err =
-  locals n:word cap:word bits:word usable:word bit:word at:word index:word pair:word next:word offset:word shift:word digit:word
-  bytes.len n frame
-  le n 86 ?
-  bytes.len cap text
-  shl bits n 3
-  lt cap 139 -> capacity begin
-capacity:
-  lt 0 cap ?
-  sub usable cap 1
-  mul usable usable 5
-  le bits usable ?
-begin:
-  bytes.store text 0 98 ?
-  set at 1
-  set bit 0
+surface frame {
+  let n:word, cap:word, bits:word, usable:word, bit:word, at:word, index:word, pair:word, next:word, offset:word, shift:word, digit:word;
+  n = frame.len;
+  guard n <= 86;
+  cap = text.len;
+  shl(bits, n, 3);
+  if cap < 139 {
+    guard 0 < cap;
+    usable = cap -% 1;
+    usable = usable *% 5;
+    guard bits <= usable;
+  }
+  text[0] = 98;
+  at = 1;
+  bit = 0;
 group:
-  lt bit bits else done
-  shr index bit 3
-  bytes.load pair frame index ?
-  shl pair pair 8
-  add index index 1
-  lt index n -> adjacent extract
-adjacent:
-  bytes.load next frame index ?
-  or pair pair next
-extract:
-  and offset bit 7
-  sub shift 11 offset
-  shr digit pair shift
-  and digit digit 31
-  lt digit 26 -> letter number
-letter:
-  add digit digit 97
-  jump emit
-number:
-  add digit digit 24
+  guard bit < bits else done;
+  index = bit >> 3;
+  pair = frame[index];
+  shl(pair, pair, 8);
+  index = index +% 1;
+  if index < n {
+    next = frame[index];
+    pair = pair | next;
+  }
+  offset = bit & 7;
+  shift = 11 -% offset;
+  shr(digit, pair, shift);
+  digit = digit & 31;
+  if digit < 26 {
+    digit = digit +% 97;
+    goto emit;
+  }
+  digit = digit +% 24;
 emit:
-  bytes.store text at digit ?
-  add at at 1
-  add bit bit 5
-  jump group
+  text[at] = digit;
+  at = at +% 1;
+  bit = bit +% 5;
+  goto group;
 done:
-  set written at
-  return ok
+  written = at;
+  return ok;
+}
 end

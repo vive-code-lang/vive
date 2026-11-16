@@ -1,22 +1,22 @@
 # Wire images are keep (0), absent (1), ahead (2) and live at the add priority (3).
 proc head_set_operand in val kind:word absent?:word ahead?:word live?:word ok = absent ahead live err = absent ahead live
-  set absent 0
-  set ahead 0
-  set live 1
-  eq kind 0 -> add check_supersede
-add:
-  set absent 3
-  set ahead 1
-  set live 0
-  return ok
-check_supersede:
-  eq kind 1 -> done check_ahead
-check_ahead:
-  eq kind 2 -> supersede_ahead invalid
-supersede_ahead:
-  set absent 2
-done:
-  return ok
+surface frame {
+  absent = 0;
+  ahead = 0;
+  live = 1;
+  if kind == 0 {
+    absent = 3;
+    ahead = 1;
+    live = 0;
+    return ok;
+  }
+  if kind != 1 {
+    guard kind == 2 -> supersede_ahead, invalid;
+  supersede_ahead:
+    absent = 2;
+  }
+  return ok;
 invalid:
-  return err
+  return err;
+}
 end

@@ -7,173 +7,177 @@ import ../../../core/std/byte_ranges.vive
 # (137), DocID (173), sorted applied field CIDs (213) and sorted root CIDs (285).
 # With one genesis and at most two sibling updates, applied fields are also tips.
 proc pn_seed in version:bytes name:bytes root_cid:bytes root:bytes field_cid:bytes field:bytes scratch:mutbytes output:mutbytes verdict?:word ok = verdict err =
-  locals n:word name_width:word linked:word link_width:word claimed:word present:word amount:word nonce:word data_size:word field_size:word copied:word
-  bytes.len n output
-  eq n 357 ?
-  bytes.len n scratch
-  le 1590 n ?
-  bytes.len n version
-  eq n 59 else invalid
-  bytes.len name_width name
-  lt 0 name_width else invalid
-  le name_width 31 else invalid
-  call pn_keys scratch[0,34] ?
-  call genesis_identity root scratch[34,136] scratch[170,151] else bad_root
-  call pn_equal root_cid scratch[170,36] else bad_root
-  call pn_genesis_link root version name scratch[0,34] scratch[1025,208] scratch[641,384] linked link_width else invalid
-  bytes.len claimed field_cid
-  eq claimed link_width else bad_link
-  eq link_width 0 -> absent child
-absent:
-  bytes.len n field
-  eq n 0 else bad_link
-  set present 0
-  set amount 0
-  jump prepare
-child:
-  call pn_equal root[linked,36] field_cid else bad_link
-  call pn_claim field_cid field scratch[34,136] scratch[170,36] else bad_field_cid
-  call pn_operands field scratch[0,34] amount nonce else bad_field
-  eq nonce 0 else bad_field
-  call cbor_int_at scratch[1025,16] 0 amount data_size else bad_field
-  call counter_delta_block 1 name version scratch[1025,data_size] 0 1 scratch[321,320] field_size else bad_field
-  call pn_equal field scratch[321,field_size] else bad_field
-  set present 1
+surface frame {
+  let n:word, name_width:word, linked:word, link_width:word, claimed:word, present:word, amount:word, nonce:word, data_size:word, field_size:word, copied:word;
+  n = output.len;
+  guard n == 357;
+  n = scratch.len;
+  guard 1590 <= n;
+  n = version.len;
+  guard n == 59 else invalid;
+  name_width = name.len;
+  guard 0 < name_width else invalid;
+  guard name_width <= 31 else invalid;
+  invoke pn_keys(scratch[0,34]) ?;
+  invoke genesis_identity(root, scratch[34,136], scratch[170,151]) else bad_root;
+  invoke pn_equal(root_cid, scratch[170,36]) else bad_root;
+  invoke pn_genesis_link(root, version, name, scratch[0,34], scratch[1025,208], scratch[641,384], linked, link_width) else invalid;
+  claimed = field_cid.len;
+  guard claimed == link_width else bad_link;
+  if link_width == 0 {
+    n = field.len;
+    guard n == 0 else bad_link;
+    present = 0;
+    amount = 0;
+    goto prepare;
+  }
+  invoke pn_equal(root[linked,36], field_cid) else bad_link;
+  invoke pn_claim(field_cid, field, scratch[34,136], scratch[170,36]) else bad_field_cid;
+  invoke pn_operands(field, scratch[0,34], amount, nonce) else bad_field;
+  guard nonce == 0 else bad_field;
+  invoke cbor_int_at(scratch[1025,16], 0, amount, data_size) else bad_field;
+  invoke counter_delta_block(1, name, version, scratch[1025,data_size], 0, 1, scratch[321,320], field_size) else bad_field;
+  invoke pn_equal(field, scratch[321,field_size]) else bad_field;
+  present = 1;
 prepare:
-  call byte_fill scratch[1233,357] 0 357 0 ?
-  bytes.write scratch 1233 u64be amount ?
-  bytes.store scratch 1242 name_width ?
-  bytes.store scratch 1243 present ?
-  call byte_copy version scratch[1244,59] copied ?
-  drop copied
-  call byte_copy name scratch[1303,name_width] copied ?
-  drop copied
-  call byte_copy root_cid scratch[1334,36] copied ?
-  drop copied
-  call byte_copy field_cid scratch[1370,link_width] copied ?
-  drop copied
-  call byte_copy scratch[281,40] scratch[1406,40] copied ?
-  drop copied
-  call byte_copy scratch[1233,357] output copied ?
-  set verdict 0
-  return ok
+  invoke byte_fill(scratch[1233,357], 0, 357, 0) ?;
+  scratch.u64be[1233] = amount;
+  scratch[1242] = name_width;
+  scratch[1243] = present;
+  invoke byte_copy(version, scratch[1244,59], copied) ?;
+  drop(copied);
+  invoke byte_copy(name, scratch[1303,name_width], copied) ?;
+  drop(copied);
+  invoke byte_copy(root_cid, scratch[1334,36], copied) ?;
+  drop(copied);
+  invoke byte_copy(field_cid, scratch[1370,link_width], copied) ?;
+  drop(copied);
+  invoke byte_copy(scratch[281,40], scratch[1406,40], copied) ?;
+  drop(copied);
+  invoke byte_copy(scratch[1233,357], output, copied) ?;
+  verdict = 0;
+  return ok;
 invalid:
-  set verdict 2
-  return ok
+  verdict = 2;
+  return ok;
 bad_field_cid:
-  set verdict 3
-  return ok
+  verdict = 3;
+  return ok;
 bad_root:
-  set verdict 4
-  return ok
+  verdict = 4;
+  return ok;
 bad_field:
-  set verdict 5
-  return ok
+  verdict = 5;
+  return ok;
 bad_link:
-  set verdict 6
-  return ok
+  verdict = 6;
+  return ok;
+}
 end
 
 private proc pn_seen in tips:bytes count:word cid:bytes found?:word ok = found err =
-  locals same:word
-  eq count 0 -> absent first
+surface frame {
+  let same:word;
+  guard count == 0 -> absent, first;
 first:
-  call byte_equal tips[0,36] cid same ?
-  eq same 1 -> present second
+  invoke byte_equal(tips[0,36], cid, same) ?;
+  guard same == 1 -> present, second;
 second:
-  eq count 2 else absent
-  drop same
-  call byte_equal tips[36,36] cid same ?
-  eq same 1 -> present absent
+  guard count == 2 else absent;
+  drop(same);
+  invoke byte_equal(tips[36,36], cid, same) ?;
+  guard same == 1 -> present, absent;
 present:
-  set found 1
-  return ok
+  found = 1;
+  return ok;
 absent:
-  set found 0
-  return ok
+  found = 0;
+  return ok;
+}
 end
 
 private proc pn_add_tip in old:bytes count:word cid:bytes work:mutbytes next:mutbytes ok = err =
-  locals order:word copied:word
-  eq count 0 -> first pair
-first:
-  call byte_copy cid next[0,36] copied ?
-  return ok
-pair:
-  call document_cid_order old[0,36] cid work order ?
-  eq order 2 -> before after
-before:
-  call byte_copy old[0,36] next[36,36] copied ?
-  drop copied
-  call byte_copy cid next[0,36] copied ?
-  return ok
-after:
+surface frame {
+  let order:word, copied:word;
+  if count == 0 {
+    invoke byte_copy(cid, next[0,36], copied) ?;
+    return ok;
+  }
+  invoke document_cid_order(old[0,36], cid, work, order) ?;
+  if order == 2 {
+    invoke byte_copy(old[0,36], next[36,36], copied) ?;
+    drop(copied);
+    invoke byte_copy(cid, next[0,36], copied) ?;
+    return ok;
+  }
   # The staged image already contains the old first tip.
-  call byte_copy cid next[36,36] copied ?
-  return ok
+  invoke byte_copy(cid, next[36,36], copied) ?;
+  return ok;
+}
 end
 
 # Both claims and the full canonical field/root relationship are checked before
 # idempotence or capacity. Refusals never publish a new output image.
 proc pn_receive in old:bytes field_cid:bytes field:bytes root_cid:bytes root:bytes scratch:mutbytes output:mutbytes verdict?:word ok = verdict err =
-  locals n:word count:word name_width:word base:word field_width:word delta:word nonce:word f:word r:word known:word total:word next:word copied:word
-  bytes.len n output
-  eq n 357 ?
-  bytes.len n scratch
-  le 1590 n ?
-  bytes.len n old
-  eq n 357 else invalid
-  bytes.load count old 8 else invalid
-  le count 2 else invalid
-  bytes.load name_width old 9 else invalid
-  lt 0 name_width else invalid
-  le name_width 31 else invalid
-  bytes.load base old 10 else invalid
-  le base 1 else invalid
-  mul field_width base 36
-  call pn_claim field_cid field scratch[34,136] scratch[170,36] else bad_field_cid
-  call pn_claim root_cid root scratch[34,136] scratch[170,36] else bad_root_cid
-  call pn_keys scratch[0,34] ?
-  call pn_operands field scratch[0,34] delta nonce else bad_field
-  call document_counter_increment old[11,59] old[70,name_width] delta nonce old[137,field_width] base old[101,36] 1 scratch[321,320] scratch[641,384] scratch[1025,208] f r else bad_field
-  call pn_equal field scratch[321,f] else bad_field
-  call pn_equal root scratch[641,r] else bad_link
-  call pn_seen old[213,72] count field_cid known ?
-  eq known 1 -> duplicate room
-room:
-  lt count 2 else full
-  call byte_copy old scratch[1233,357] copied ?
-  drop copied
-  call pn_add_tip old[213,72] count field_cid scratch[1025,208] scratch[1446,72] ?
-  call pn_add_tip old[285,72] count root_cid scratch[1025,208] scratch[1518,72] ?
-  bytes.read total old 0 u64be ?
-  add total total delta
-  bytes.write scratch 1233 u64be total ?
-  add next count 1
-  bytes.store scratch 1241 next ?
-  call byte_copy scratch[1233,357] output copied ?
-  set verdict 0
-  return ok
-duplicate:
-  call byte_copy old output copied ?
-  set verdict 1
-  return ok
+surface frame {
+  let n:word, count:word, name_width:word, base:word, field_width:word, delta:word, nonce:word, f:word, r:word, known:word, total:word, next:word, copied:word;
+  n = output.len;
+  guard n == 357;
+  n = scratch.len;
+  guard 1590 <= n;
+  n = old.len;
+  guard n == 357 else invalid;
+  bytes.load(count, old, 8) else invalid;
+  guard count <= 2 else invalid;
+  bytes.load(name_width, old, 9) else invalid;
+  guard 0 < name_width else invalid;
+  guard name_width <= 31 else invalid;
+  bytes.load(base, old, 10) else invalid;
+  guard base <= 1 else invalid;
+  field_width = base *% 36;
+  invoke pn_claim(field_cid, field, scratch[34,136], scratch[170,36]) else bad_field_cid;
+  invoke pn_claim(root_cid, root, scratch[34,136], scratch[170,36]) else bad_root_cid;
+  invoke pn_keys(scratch[0,34]) ?;
+  invoke pn_operands(field, scratch[0,34], delta, nonce) else bad_field;
+  invoke document_counter_increment(old[11,59], old[70,name_width], delta, nonce, old[137,field_width], base, old[101,36], 1, scratch[321,320], scratch[641,384], scratch[1025,208], f, r) else bad_field;
+  invoke pn_equal(field, scratch[321,f]) else bad_field;
+  invoke pn_equal(root, scratch[641,r]) else bad_link;
+  invoke pn_seen(old[213,72], count, field_cid, known) ?;
+  if known != 1 {
+    guard count < 2 else full;
+    invoke byte_copy(old, scratch[1233,357], copied) ?;
+    drop(copied);
+    invoke pn_add_tip(old[213,72], count, field_cid, scratch[1025,208], scratch[1446,72]) ?;
+    invoke pn_add_tip(old[285,72], count, root_cid, scratch[1025,208], scratch[1518,72]) ?;
+    total = old.u64be[0];
+    total = total +% delta;
+    scratch.u64be[1233] = total;
+    next = count +% 1;
+    scratch[1241] = next;
+    invoke byte_copy(scratch[1233,357], output, copied) ?;
+    verdict = 0;
+    return ok;
+  }
+  invoke byte_copy(old, output, copied) ?;
+  verdict = 1;
+  return ok;
 invalid:
-  set verdict 2
-  return ok
+  verdict = 2;
+  return ok;
 bad_field_cid:
-  set verdict 3
-  return ok
+  verdict = 3;
+  return ok;
 bad_root_cid:
-  set verdict 4
-  return ok
+  verdict = 4;
+  return ok;
 bad_field:
-  set verdict 5
-  return ok
+  verdict = 5;
+  return ok;
 bad_link:
-  set verdict 6
-  return ok
+  verdict = 6;
+  return ok;
 full:
-  set verdict 7
-  return ok
+  verdict = 7;
+  return ok;
+}
 end

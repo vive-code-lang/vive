@@ -192,23 +192,29 @@ private asm proc finish_wide_vectors in - ok - err -
 end
 
 private proc sha256_instruction_blocks in context:mutbytes data:bytes ok = err =
-  call finish_wide_vectors -> rounds rounds
+surface frame {
+  invoke finish_wide_vectors() -> rounds, rounds;
 rounds:
-  call sha256_rounds_isa context data ?
-  return ok
+  invoke sha256_rounds_isa(context, data) ?;
+  return ok;
+}
 end
 
 proc sha256_resident in context:mutbytes ok = err =
-  call sha256_instruction_blocks context[0,104] context[104,0] ?
-  return ok
+surface frame {
+  invoke sha256_instruction_blocks(context[0,104], context[104,0]) ?;
+  return ok;
+}
 end
 
 proc sha256_blocks in context:mutbytes data:bytes ok = err =
-  locals n:word rem:word
-  bytes.len n data
-  lt 0 n ?
-  and rem n 63
-  eq rem 0 ?
-  call sha256_instruction_blocks context[0,104] data ?
-  return ok
+surface frame {
+  let n:word, rem:word;
+  n = data.len;
+  guard 0 < n;
+  rem = n & 63;
+  guard rem == 0;
+  invoke sha256_instruction_blocks(context[0,104], data) ?;
+  return ok;
+}
 end

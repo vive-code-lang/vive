@@ -3,10 +3,12 @@ import field.vive
 
 # Scalar and scalar-array kinds supply their already assigned wire IDs.
 proc scalar_field_definition in name:bytes crdt:word scalar:word priority:word governed:word immutable:word previous:bytes output:mutbytes work:mutbytes identity:mutbytes written?:word ok = written err =
-  locals key:word after_kind:word
-  le scalar 255 ?
-  call field_prefix name crdt priority governed immutable previous 1 output key ?
-  call field_scalar_at output key scalar after_kind ?
-  call finish_field output after_kind previous work identity written ?
-  return ok
+surface frame {
+  let key:word, after_kind:word;
+  guard scalar <= 255;
+  invoke field_prefix(name, crdt, priority, governed, immutable, previous, 1, output, key) ?;
+  invoke field_scalar_at(output, key, scalar, after_kind) ?;
+  invoke finish_field(output, after_kind, previous, work, identity, written) ?;
+  return ok;
+}
 end

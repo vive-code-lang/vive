@@ -15,111 +15,117 @@ private table http_response_text u8
 end
 
 private proc http_put_text in dst:mutbytes at:word first:word width:word next?:word ok = next err =
-  locals i:word pos:word ch:word
-  set i 0
+surface frame {
+  let i:word, pos:word, ch:word;
+  i = 0;
 copy:
-  lt i width else done
-  add ch first i
-  call http_response_text ch ?
-  add pos at i
-  bytes.store dst pos ch ?
-  add i i 1
-  jump copy
+  guard i < width else done;
+  ch = first +% i;
+  invoke http_response_text(ch) ?;
+  pos = at +% i;
+  dst[pos] = ch;
+  i = i +% 1;
+  goto copy;
 done:
-  add next at width
-  return ok
+  next = at +% width;
+  return ok;
+}
 end
 
 private proc http_status_text in status:word first?:word width?:word ok = first width err =
-  eq status 200 -> ok200 check204
-check204: eq status 204 -> ok204 check400
-check400: eq status 400 -> bad check404
-check404: eq status 404 -> missing check409
-check409: eq status 409 -> conflict internal
-ok200:
-  set first 9
-  set width 6
-  return ok
+surface frame {
+  if status != 200 {
+    guard status == 204 -> ok204, check400;
+  check400:
+    guard status == 400 -> bad, check404;
+  check404:
+    guard status == 404 -> missing, check409;
+  check409:
+    guard status == 409 -> conflict, internal;
+  }
+  first = 9;
+  width = 6;
+  return ok;
 ok204:
-  set first 15
-  set width 14
-  return ok
+  first = 15;
+  width = 14;
+  return ok;
 bad:
-  set first 29
-  set width 15
-  return ok
+  first = 29;
+  width = 15;
+  return ok;
 missing:
-  set first 44
-  set width 13
-  return ok
+  first = 44;
+  width = 13;
+  return ok;
 conflict:
-  set first 57
-  set width 12
-  return ok
+  first = 57;
+  width = 12;
+  return ok;
 internal:
-  eq status 500 ?
-  set first 69
-  set width 25
-  return ok
+  guard status == 500;
+  first = 69;
+  width = 25;
+  return ok;
+}
 end
 
 # The application supplies the status and exact JSON entity. Empty entities
 # omit the media type. A 204 response carries neither content nor a length.
 proc natural_http_response_header in status:word size:word wire:mutbytes written?:word ok = written err =
-  locals first:word width:word at:word next:word pos:word digits:word value:word quotient:word digit:word
-  call http_status_text status first width ?
-  call http_put_text wire 0 0 9 at ?
-  call http_put_text wire at first width next ?
-  set at next
-  drop next
-  eq status 204 -> empty normal
-empty:
-  eq size 0 ?
-  jump end_header
-normal:
-  eq size 0 -> length media
-media:
-  call http_put_text wire at 94 32 next ?
-  set at next
-  drop next
-length:
-  call http_put_text wire at 126 18 next ?
-  set at next
-  drop next
-  set digits 1
-  set value size
-count:
-  lt value 10 -> decimal divide
-divide:
-  divmod quotient digit value 10 ?
-  set value quotient
-  add digits digits 1
-  jump count
-decimal:
-  add pos at digits
-  set next pos
-  set value size
+surface frame {
+  let first:word, width:word, at:word, next:word, pos:word, digits:word, value:word, quotient:word, digit:word;
+  invoke http_status_text(status, first, width) ?;
+  invoke http_put_text(wire, 0, 0, 9, at) ?;
+  invoke http_put_text(wire, at, first, width, next) ?;
+  at = next;
+  drop(next);
+  if status == 204 {
+    guard size == 0;
+    goto end_header;
+  }
+  if size != 0 {
+    invoke http_put_text(wire, at, 94, 32, next) ?;
+    at = next;
+    drop(next);
+  }
+  invoke http_put_text(wire, at, 126, 18, next) ?;
+  at = next;
+  drop(next);
+  digits = 1;
+  value = size;
+  while !(value < 10) {
+    divmod(quotient, digit, value, 10) ?;
+    value = quotient;
+    digits = digits +% 1;
+  }
+  pos = at +% digits;
+  next = pos;
+  value = size;
 encode:
-  divmod quotient digit value 10 ?
-  add digit digit 48
-  sub pos pos 1
-  bytes.store wire pos digit ?
-  set value quotient
-  lt at pos -> encode encoded
+  divmod(quotient, digit, value, 10) ?;
+  digit = digit +% 48;
+  pos = pos -% 1;
+  wire[pos] = digit;
+  value = quotient;
+  guard at < pos -> encode, encoded;
 encoded:
-  set at next
-  drop next
+  at = next;
+  drop(next);
 end_header:
-  call http_put_text wire at 144 23 written ?
-  return ok
+  invoke http_put_text(wire, at, 144, 23, written) ?;
+  return ok;
+}
 end
 
 proc natural_http_response in status:word body:bytes wire:mutbytes written?:word ok = written err =
-  locals size:word head:word copied:word
-  bytes.len size body
-  le size 8192 ?
-  call natural_http_response_header status size wire head ?
-  call byte_copy body wire[head,size] copied ?
-  add written head copied
-  return ok
+surface frame {
+  let size:word, head:word, copied:word;
+  size = body.len;
+  guard size <= 8192;
+  invoke natural_http_response_header(status, size, wire, head) ?;
+  invoke byte_copy(body, wire[head,size], copied) ?;
+  written = head +% copied;
+  return ok;
+}
 end

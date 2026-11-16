@@ -1,38 +1,38 @@
 proc read_uvarint in input:bytes width?:word value?:word ok = width value err = width value
-  locals first:word bias:word i:word octet:word
-  set width 0
-  set value 0
-  bytes.load first input 0 else empty
-  lt first 240 -> single prefixed
-single:
-  set width 1
-  set value first
-  return ok
-prefixed:
-  le first 247 -> compact long
-compact:
-  set width 2
-  sub value first 240
-  set bias 240
-  jump start
-long:
+surface frame {
+  let first:word, bias:word, i:word, octet:word;
+  width = 0;
+  value = 0;
+  bytes.load(first, input, 0) else empty;
+  if first < 240 {
+    width = 1;
+    value = first;
+    return ok;
+  }
+  if first <= 247 {
+    width = 2;
+    value = first -% 240;
+    bias = 240;
+    goto start;
+  }
   # F8 through FF accept one through eight payload bytes, including leading zeros.
-  sub width first 246
-  set bias 0
+  width = first -% 246;
+  bias = 0;
 start:
-  set i 1
-  set octet 0
+  i = 1;
+  octet = 0;
 next:
-  bytes.load octet input i else incomplete
-  shl value value 8
-  add value value octet
-  add i i 1
-  lt i width -> next done
+  bytes.load(octet, input, i) else incomplete;
+  shl(value, value, 8);
+  value = value +% octet;
+  i = i +% 1;
+  guard i < width -> next, done;
 done:
-  add value value bias
-  return ok
+  value = value +% bias;
+  return ok;
 empty:
-  return err
+  return err;
 incomplete:
-  return err
+  return err;
+}
 end

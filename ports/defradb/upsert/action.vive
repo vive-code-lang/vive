@@ -1,35 +1,36 @@
 # No split input selects the legacy caller. Otherwise choose the write from permitted matches.
 proc upsert_action in val matched:word val has_create:bool val has_update:bool action?:word ok = action err = action
-  locals create:word update:word
-  bool-word create has_create
-  bool-word update has_update
-  eq create 0 -> check_split count
+surface frame {
+  let create:word, update:word;
+  bool-word(create, has_create);
+  bool-word(update, has_update);
+  guard create == 0 -> check_split, count;
 check_split:
-  eq update 0 -> legacy count
+  guard update == 0 -> legacy, count;
 count:
-  eq matched 0 -> choose_create positive
-positive:
-  eq matched 1 -> choose_update too_many
-too_many:
-  set action 5
-  return ok
-choose_create:
-  eq create 0 -> missing_create add
+  if matched != 0 {
+    guard matched == 1 -> choose_update, too_many;
+  too_many:
+    action = 5;
+    return ok;
+  }
+  guard create == 0 -> missing_create, add;
 choose_update:
-  eq update 0 -> missing_update change
+  guard update == 0 -> missing_update, change;
 legacy:
-  set action 0
-  return ok
+  action = 0;
+  return ok;
 add:
-  set action 1
-  return ok
+  action = 1;
+  return ok;
 change:
-  set action 2
-  return ok
+  action = 2;
+  return ok;
 missing_create:
-  set action 3
-  return ok
+  action = 3;
+  return ok;
 missing_update:
-  set action 4
-  return ok
+  action = 4;
+  return ok;
+}
 end

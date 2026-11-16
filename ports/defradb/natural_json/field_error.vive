@@ -4,64 +4,63 @@ import string.vive
 import value_span.vive
 
 private proc json_type_matches in tag:word actual:word ok = err =
-  eq actual 1 -> match nonnull
+surface frame {
+  guard actual == 1 -> match, nonnull;
 nonnull:
-  eq tag 1 -> number other
-number:
-  eq actual 4 -> match no
-other:
-  eq tag 2 -> boolean string
-boolean:
-  eq actual 2 -> match false
-false:
-  eq actual 3 -> match no
-string:
-  eq actual 5 -> match no
+  if tag == 1 {
+    guard actual == 4 -> match, no;
+  }
+  if tag == 2 {
+    guard actual == 2 -> match, false;
+  false:
+    guard actual == 3 -> match, no;
+  }
+  guard actual == 5 -> match, no;
 match:
-  return ok
+  return ok;
 no:
-  return err
+  return err;
+}
 end
 
 # fastjson uses its short digit loop up to position 18 and strconv thereafter.
 private proc int_issue in src:bytes start:word end:word code?:word tail?:word ok = code tail err =
-  locals ch:word pos:word digits:word width:word value:word stop:word
-  bytes.load ch src start ?
-  set digits start
-  eq ch 45 -> minus scan_start
-minus:
-  add digits start 1
-scan_start:
-  set pos digits
+surface frame {
+  let ch:word, pos:word, digits:word, width:word, value:word, stop:word;
+  ch = src[start];
+  digits = start;
+  if ch == 45 {
+    digits = start +% 1;
+  }
+  pos = digits;
 scan:
-  lt pos end else whole
-  bytes.load ch src pos ?
-  sub ch ch 48
-  lt ch 10 -> advance suffix
-advance:
-  add pos pos 1
-  jump scan
-whole:
-  call json_integer src start stop value -> valid range
-valid:
-  return err
-suffix:
-  sub width pos start
-  le width 18 -> short long
-short:
-  set code 5
-  set tail width
-  return ok
-long:
-  call ascii_uint_exact src digits 0xffffffffffffffff stop value -> syntax range
+  guard pos < end else whole;
+  ch = src[pos];
+  ch = ch -% 48;
+  if ch < 10 {
+    pos = pos +% 1;
+    goto scan;
+  whole:
+    invoke json_integer(src, start, stop, value) -> valid, range;
+  valid:
+    return err;
+  }
+  width = pos -% start;
+  if width <= 18 {
+    code = 5;
+    tail = width;
+    return ok;
+  }
+  invoke ascii_uint_exact(src, digits, 0xffffffffffffffff, stop, value) -> syntax, range;
 syntax:
-  set code 7
-  set tail 0
-  return ok
+  code = 7;
+  tail = 0;
+  return ok;
 range:
-  set code 6
-  set tail 0
-  return ok
+  code = 6;
+  tail = 0;
+  return ok;
+}
 end
 
 # The Go document visitor retains the last invalid member. A later valid
@@ -70,113 +69,113 @@ end
 # document. Codes 5–7 preserve the numeric token for int64 suffix, range
 # and syntax diagnostics.
 proc natural_json_field_error in layout:bytes src:bytes batch_root:word work:mutbytes field:mutbytes expected?:word actual?:word field_width?:word ok = expected actual field_width err =
-  locals n:word at:word pos:word ch:word end:word width:word slot:word tag:word kind:word last:word got:word key_at:word member_at:word detail_len:word numeric:word suffix:word copied:word
-  call natural_mapping_valid layout ?
-  bytes.len n src
-  call json_space src 0 pos ?
-  bytes.load ch src pos ?
-  eq ch 123 -> object root
-root:
-  call json_value_span src pos work end kind ?
-  drop pos
-  call json_space src end pos ?
-  eq pos n ?
-  eq batch_root 0 -> root_error bulk_check
-bulk_check:
-  eq kind 7 -> no_issue root_error
-no_issue:
-  return err
-root_error:
-  set expected 4
-  set actual kind
-  set field_width 0
-  return ok
-object:
-  set last 8
-  set got 0
-  set key_at 0
-  set detail_len 0
-  add at pos 1
-  drop pos
-  call json_space src at pos ?
-  bytes.load ch src pos ?
-  eq ch 125 -> close member
+surface frame {
+  let n:word, at:word, pos:word, ch:word, end:word, width:word, slot:word, tag:word, kind:word, last:word, got:word, key_at:word, member_at:word, detail_len:word, numeric:word, suffix:word, copied:word;
+  invoke natural_mapping_valid(layout) ?;
+  n = src.len;
+  invoke json_space(src, 0, pos) ?;
+  ch = src[pos];
+  if ch != 123 {
+    invoke json_value_span(src, pos, work, end, kind) ?;
+    drop(pos);
+    invoke json_space(src, end, pos) ?;
+    guard pos == n;
+    guard batch_root == 0 -> root_error, bulk_check;
+  bulk_check:
+    guard kind == 7 -> no_issue, root_error;
+  no_issue:
+    return err;
+  root_error:
+    expected = 4;
+    actual = kind;
+    field_width = 0;
+    return ok;
+  }
+  last = 8;
+  got = 0;
+  key_at = 0;
+  detail_len = 0;
+  at = pos +% 1;
+  drop(pos);
+  invoke json_space(src, at, pos) ?;
+  ch = src[pos];
+  guard ch == 125 -> close, member;
 member:
-  set member_at pos
-  call json_string src pos work end width ?
-  call json_field_slot layout work[0,width] slot tag -> known unknown
+  member_at = pos;
+  invoke json_string(src, pos, work, end, width) ?;
+  invoke json_field_slot(layout, work[0,width], slot, tag) -> known, unknown;
 unknown:
-  set tag 0
-  jump colon
+  tag = 0;
+  goto colon;
 known:
-  drop slot
+  drop(slot);
 colon:
-  drop pos
-  call json_space src end pos ?
-  bytes.load ch src pos ?
-  eq ch 58 ?
-  add at pos 1
-  drop pos
-  call json_space src at pos ?
-  drop end
-  call json_value_span src pos work end kind ?
-  eq tag 0 -> remember check_number
+  drop(pos);
+  invoke json_space(src, end, pos) ?;
+  ch = src[pos];
+  guard ch == 58;
+  at = pos +% 1;
+  drop(pos);
+  invoke json_space(src, at, pos) ?;
+  drop(end);
+  invoke json_value_span(src, pos, work, end, kind) ?;
+  guard tag == 0 -> remember, check_number;
 check_number:
-  eq tag 1 -> number typed
+  guard tag == 1 -> number, typed;
 number:
-  eq kind 4 -> integer typed
+  guard kind == 4 -> integer, typed;
 integer:
-  call int_issue src pos end numeric suffix -> number_error delimiter
+  invoke int_issue(src, pos, end, numeric, suffix) -> number_error, delimiter;
 number_error:
-  set last numeric
-  set got suffix
-  set key_at pos
-  sub detail_len end pos
-  drop numeric
-  drop suffix
-  jump delimiter
+  last = numeric;
+  got = suffix;
+  key_at = pos;
+  detail_len = end -% pos;
+  drop(numeric);
+  drop(suffix);
+  goto delimiter;
 typed:
-  call json_type_matches tag kind -> delimiter remember
+  invoke json_type_matches(tag, kind) -> delimiter, remember;
 remember:
-  set last tag
-  set got kind
-  set key_at member_at
+  last = tag;
+  got = kind;
+  key_at = member_at;
 delimiter:
-  drop pos
-  call json_space src end pos ?
-  drop end
-  bytes.load ch src pos ?
-  eq ch 125 -> close more
+  drop(pos);
+  invoke json_space(src, end, pos) ?;
+  drop(end);
+  ch = src[pos];
+  guard ch == 125 -> close, more;
 more:
-  eq ch 44 ?
-  add at pos 1
-  drop pos
-  drop width
-  drop tag
-  drop kind
-  drop member_at
-  call json_space src at pos ?
-  jump member
+  guard ch == 44;
+  at = pos +% 1;
+  drop(pos);
+  drop(width);
+  drop(tag);
+  drop(kind);
+  drop(member_at);
+  invoke json_space(src, at, pos) ?;
+  goto member;
 close:
-  add at pos 1
-  drop pos
-  call json_space src at pos ?
-  eq pos n ?
-  lt last 8 ?
-  eq last 0 -> field_name detail
-detail:
-  le 5 last -> number_text reason
-number_text:
-  call byte_copy src[key_at,detail_len] field copied ?
-  set field_width copied
-  jump done
-field_name:
-  call json_string src key_at field end field_width ?
-  jump done
+  at = pos +% 1;
+  drop(pos);
+  invoke json_space(src, at, pos) ?;
+  guard pos == n;
+  guard last < 8;
+  if last != 0 {
+    guard 5 <= last -> number_text, reason;
+  number_text:
+    invoke byte_copy(src[key_at,detail_len], field, copied) ?;
+    field_width = copied;
+    goto done;
+  }
+  invoke json_string(src, key_at, field, end, field_width) ?;
+  goto done;
 reason:
-  set field_width 0
+  field_width = 0;
 done:
-  set expected last
-  set actual got
-  return ok
+  expected = last;
+  actual = got;
+  return ok;
+}
 end

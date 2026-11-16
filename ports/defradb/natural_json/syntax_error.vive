@@ -60,143 +60,147 @@ private table syntax_offsets u16
 end
 
 private proc syntax_atom in token:word out:mutbytes at:word next?:word ok = next err =
-  locals first:word stop:word pos:word octet:word
-  set first token
-  call syntax_offsets first ?
-  add stop token 1
-  call syntax_offsets stop ?
-  set pos at
+surface frame {
+  let first:word, stop:word, pos:word, octet:word;
+  first = token;
+  invoke syntax_offsets(first) ?;
+  stop = token +% 1;
+  invoke syntax_offsets(stop) ?;
+  pos = at;
 copy:
-  lt first stop else done
-  set octet first
-  call syntax_octets octet ?
-  bytes.store out pos octet ?
-  add first first 1
-  add pos pos 1
-  jump copy
+  guard first < stop else done;
+  octet = first;
+  invoke syntax_octets(octet) ?;
+  out[pos] = octet;
+  first = first +% 1;
+  pos = pos +% 1;
+  goto copy;
 done:
-  set next pos
-  return ok
+  next = pos;
+  return ok;
+}
 end
 
 # Each ancestor wraps its parseObject/parseArray failure and the failed child.
 # A missing delimiter in the innermost container has no child-value wrapper.
 private proc syntax_context in stack:bytes depth:word issue:word out:mutbytes at:word next?:word ok = next err =
-  locals i:word pos:word frame:word token:word end:word
-  set i 0
-  set pos at
+surface frame {
+  let i:word, pos:word, frame:word, token:word, end:word;
+  i = 0;
+  pos = at;
 again:
-  lt i depth else done
-  bytes.load frame stack i ?
-  select.eq token frame 6 3 4
-  call syntax_atom token out pos end ?
-  set pos end
-  drop end
-  add i i 1
-  lt i depth -> child leaf
-leaf:
-  le issue 2 else done
-child:
-  add token token 2
-  call syntax_atom token out pos end ?
-  set pos end
-  drop end
-  jump again
+  guard i < depth else done;
+  frame = stack[i];
+  select.eq(token, frame, 6, 3, 4);
+  invoke syntax_atom(token, out, pos, end) ?;
+  pos = end;
+  drop(end);
+  i = i +% 1;
+  if !(i < depth) {
+    guard issue <= 2 else done;
+  }
+  token = token +% 2;
+  invoke syntax_atom(token, out, pos, end) ?;
+  pos = end;
+  drop(end);
+  goto again;
 done:
-  set next pos
-  return ok
+  next = pos;
+  return ok;
+}
 end
 
 private proc syntax_reason in src:bytes tail:word stack:bytes depth:word issue:word out:mutbytes at:word next?:word ok = next err =
-  locals top:word frame:word token:word pos:word
-  eq issue 1 -> empty check_char
-empty:
-  set token 7
-  jump write
-check_char:
-  eq issue 2 -> char structural
-char:
-  call syntax_atom 8 out at pos ?
-  call syntax_quote src[tail,1] out pos next ?
-  return ok
-structural:
-  le issue 5 -> container key
-container:
-  sub top depth 1
-  bytes.load frame stack top ?
-  sub token issue 3
-  shl token token 1
-  add token token 9
-  eq frame 6 -> write array
-array:
-  add token token 1
-  jump write
-key:
-  add token issue 9
+surface frame {
+  let top:word, frame:word, token:word, pos:word;
+  if issue == 1 {
+    token = 7;
+    goto write;
+  }
+  if issue == 2 {
+    invoke syntax_atom(8, out, at, pos) ?;
+    invoke syntax_quote(src[tail,1], out, pos, next) ?;
+    return ok;
+  }
+  if issue <= 5 {
+    top = depth -% 1;
+    frame = stack[top];
+    token = issue -% 3;
+    shl(token, token, 1);
+    token = token +% 9;
+    guard frame == 6 -> write, array;
+  array:
+    token = token +% 1;
+    goto write;
+  }
+  token = issue +% 9;
 write:
-  call syntax_atom token out at next ?
-  return ok
+  invoke syntax_atom(token, out, at, next) ?;
+  return ok;
+}
 end
 
 # startEndString clips byte positions before Go quotes the tail. This can cut
 # a multibyte rune, so the joined bytes pass through the same quote procedure.
 private proc syntax_tail in src:bytes start:word work:mutbytes out:mutbytes at:word next?:word ok = next err =
-  locals size:word width:word final:word copied:word
-  bytes.len size src
-  sub width size start
-  le width 80 -> direct clipped
-direct:
-  call syntax_quote src[start,width] out at next ?
-  return ok
-clipped:
-  call byte_copy src[start,40] work[0,40] copied ?
-  eq copied 40 ?
-  drop copied
-  bytes.write work 40 u16be 0x2e2e ?
-  bytes.store work 42 46 ?
-  sub final size 40
-  call byte_copy src[final,40] work[43,40] copied ?
-  eq copied 40 ?
-  call syntax_quote work[0,83] out at next ?
-  return ok
+surface frame {
+  let size:word, width:word, final:word, copied:word;
+  size = src.len;
+  width = size -% start;
+  if width <= 80 {
+    invoke syntax_quote(src[start,width], out, at, next) ?;
+    return ok;
+  }
+  invoke byte_copy(src[start,40], work[0,40], copied) ?;
+  guard copied == 40;
+  drop(copied);
+  work.u16be[40] = 0x2e2e;
+  work[42] = 46;
+  final = size -% 40;
+  invoke byte_copy(src[final,40], work[43,40], copied) ?;
+  guard copied == 40;
+  invoke syntax_quote(work[0,83], out, at, next) ?;
+  return ok;
+}
 end
 
 # Return a complete ordinary REST JSON error entity, including the final LF.
 # A valid document, unsupported token error, or short output returns err.
 proc natural_json_syntax_error in src:bytes work:mutbytes out:mutbytes written?:word ok = written err =
-  locals size:word first:word tail:word kind:word depth:word issue:word pos:word end:word start:word
-  bytes.len size src
-  le size 4096 ?
-  call span_space src 0 first ?
-  call json_span_walk src first work 1 tail kind depth issue ?
-  eq issue 0 -> suffix malformed
-suffix:
-  call span_space src tail start ?
-  lt start size ?
-  call syntax_atom 0 out 0 pos ?
-  call syntax_atom 2 out pos end ?
-  set pos end
-  drop end
-  jump quote_tail
-malformed:
-  set start tail
-  call syntax_atom 0 out 0 pos ?
-  call syntax_atom 1 out pos end ?
-  set pos end
-  drop end
-  call syntax_context work depth issue out pos end ?
-  set pos end
-  drop end
-  call syntax_reason src tail work depth issue out pos end ?
-  set pos end
-  drop end
-  call syntax_atom 17 out pos end ?
-  set pos end
-  drop end
+surface frame {
+  let size:word, first:word, tail:word, kind:word, depth:word, issue:word, pos:word, end:word, start:word;
+  size = src.len;
+  guard size <= 4096;
+  invoke span_space(src, 0, first) ?;
+  invoke json_span_walk(src, first, work, 1, tail, kind, depth, issue) ?;
+  if issue == 0 {
+    invoke span_space(src, tail, start) ?;
+    guard start < size;
+    invoke syntax_atom(0, out, 0, pos) ?;
+    invoke syntax_atom(2, out, pos, end) ?;
+    pos = end;
+    drop(end);
+    goto quote_tail;
+  }
+  start = tail;
+  invoke syntax_atom(0, out, 0, pos) ?;
+  invoke syntax_atom(1, out, pos, end) ?;
+  pos = end;
+  drop(end);
+  invoke syntax_context(work, depth, issue, out, pos, end) ?;
+  pos = end;
+  drop(end);
+  invoke syntax_reason(src, tail, work, depth, issue, out, pos, end) ?;
+  pos = end;
+  drop(end);
+  invoke syntax_atom(17, out, pos, end) ?;
+  pos = end;
+  drop(end);
 quote_tail:
-  call syntax_tail src start work out pos end ?
-  set pos end
-  drop end
-  call syntax_atom 18 out pos written ?
-  return ok
+  invoke syntax_tail(src, start, work, out, pos, end) ?;
+  pos = end;
+  drop(end);
+  invoke syntax_atom(18, out, pos, written) ?;
+  return ok;
+}
 end

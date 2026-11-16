@@ -1,62 +1,60 @@
 # Reflected IEEE CRC-32 over the complete supplied byte slice.
 proc crc32 in data:bytes value?:word ok = value err =
-  locals length:word pos:word octet:word bits:word low:word crc:word
-  bytes.len length data
-  set crc 0xffffffff
-  set pos 0
-next_byte:
-  lt pos length -> read done
-read:
-  bytes.load octet data pos ?
-  xor crc crc octet
-  set bits 8
-next_bit:
-  and low crc 1
-  shr crc crc 1
-  eq low 0 -> shifted mix
-mix:
-  xor crc crc 0xedb88320
-shifted:
-  sub bits bits 1
-  eq bits 0 -> advance next_bit
-advance:
-  add pos pos 1
-  jump next_byte
-done:
-  xor value crc 0xffffffff
-  return ok
+surface frame {
+  let length:word, pos:word, octet:word, bits:word, low:word, crc:word;
+  length = data.len;
+  crc = 0xffffffff;
+  pos = 0;
+  while pos < length {
+    octet = data[pos];
+    crc = crc ^ octet;
+    bits = 8;
+  next_bit:
+    low = crc & 1;
+    crc = crc >> 1;
+    if low != 0 {
+      crc = crc ^ 0xedb88320;
+    }
+    bits = bits -% 1;
+    guard bits == 0 -> advance, next_bit;
+  advance:
+    pos = pos +% 1;
+  }
+  value = crc ^ 0xffffffff;
+  return ok;
+}
 end
 
 # V2 stores the position, the complete V1 payload, then its big-endian checksum.
 # Status 1 means a misplaced record. Status 2 means its checksum does not match.
 proc typed_record in data:mutbytes position:word writing:word status?:word ok = status err =
-  locals length:word stored:word checksum:word
-  bytes.len length data
-  eq length 262 ?
-  le position 65535 ?
-  eq writing 0 -> read_position put_position
-put_position:
-  bytes.write data 0 u16be position ?
-  jump calculate
-read_position:
-  bytes.read stored data 0 u16be ?
-  eq stored position -> calculate misplaced
+surface frame {
+  let length:word, stored:word, checksum:word;
+  length = data.len;
+  guard length == 262;
+  guard position <= 65535;
+  if writing != 0 {
+    data.u16be[0] = position;
+    goto calculate;
+  }
+  stored = data.u16be[0];
+  guard stored == position -> calculate, misplaced;
 calculate:
-  call crc32 data[0,258] checksum ?
-  eq writing 0 -> read_checksum put_checksum
-put_checksum:
-  bytes.write data 258 u32be checksum ?
-  jump valid
-read_checksum:
-  bytes.read stored data 258 u32be ?
-  eq stored checksum -> valid damaged
+  invoke crc32(data[0,258], checksum) ?;
+  if writing != 0 {
+    data.u32be[258] = checksum;
+    goto valid;
+  }
+  stored = data.u32be[258];
+  guard stored == checksum -> valid, damaged;
 valid:
-  set status 0
-  return ok
+  status = 0;
+  return ok;
 misplaced:
-  set status 1
-  return ok
+  status = 1;
+  return ok;
 damaged:
-  set status 2
-  return ok
+  status = 2;
+  return ok;
+}
 end

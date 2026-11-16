@@ -1,62 +1,60 @@
 # A zero short ID omits the numeric segment. Alias prefixes end in a slash.
 proc doc_index_key in dst:mutbytes val id:word alias:word used?:word ok = used err =
-  locals header:word tag:word wire:word size:word cap:word pos:word octet:word
-  le alias 1 else refused
+surface frame {
+  let header:word, tag:word, wire:word, size:word, cap:word, pos:word, octet:word;
+  guard alias <= 1 else refused;
   # Big-endian "/d/s" for the primary key and "/d/r" for aliases.
-  select.eq header alias 0 0x2f642f73 0x2f642f72
-  eq id 0 -> empty nonempty
-empty:
-  set tag 0
-  set wire 0
-  set size 4
-  jump capacity
-nonempty:
-  lt id 240 -> single larger
-single:
-  set tag id
-  set wire 1
-  jump numbered
-larger:
-  le id 2287 -> compact wide
-compact:
-  sub id id 240
-  shr tag id 8
-  add tag tag 240
-  set wire 2
-  jump numbered
-wide:
-  clz wire id
-  shr wire wire 3
-  sub wire 9 wire
-  add tag wire 246
+  select.eq(header, alias, 0, 0x2f642f73, 0x2f642f72);
+  if id == 0 {
+    tag = 0;
+    wire = 0;
+    size = 4;
+    goto capacity;
+  }
+  if id < 240 {
+    tag = id;
+    wire = 1;
+    goto numbered;
+  }
+  if id <= 2287 {
+    id = id -% 240;
+    tag = id >> 8;
+    tag = tag +% 240;
+    wire = 2;
+    goto numbered;
+  }
+  clz(wire, id);
+  wire = wire >> 3;
+  wire = 9 -% wire;
+  tag = wire +% 246;
 numbered:
-  add size 5 wire
+  size = 5 +% wire;
 capacity:
-  add size size alias
-  bytes.len cap dst
-  le size cap else refused
-  bytes.write dst 0 u32be header ?
-  eq wire 0 -> tail marker
+  size = size +% alias;
+  cap = dst.len;
+  guard size <= cap else refused;
+  dst.u32be[0] = header;
+  guard wire == 0 -> tail, marker;
 marker:
-  bytes.store dst 4 47 ?
-  bytes.store dst 5 tag ?
-  add pos 4 wire
+  dst[4] = 47;
+  dst[5] = tag;
+  pos = 4 +% wire;
 payload:
-  eq pos 5 -> tail byte
+  guard pos == 5 -> tail, byte;
 byte:
-  and octet id 255
-  bytes.store dst pos octet ?
-  shr id id 8
-  sub pos pos 1
-  jump payload
+  octet = id & 255;
+  dst[pos] = octet;
+  id = id >> 8;
+  pos = pos -% 1;
+  goto payload;
 tail:
-  eq alias 0 -> done slash
-slash:
-  sub pos size 1
-  bytes.store dst pos 47 ?
-done:
-  set used size
-  return ok
+  if alias != 0 {
+    pos = size -% 1;
+    dst[pos] = 47;
+  }
+  used = size;
+  return ok;
 refused:
-  return err
+  return err;
+}
 end

@@ -3,20 +3,22 @@ import items.vive
 
 # The enclosing block has one entry without a head, two with one linear head.
 proc counter_delta_block in entries:word field:bytes version:bytes data:bytes nonce:word priority:word output:mutbytes written?:word ok = written err =
-  locals cursor:word delta:word at:word data_end:word nonce_end:word priority_end:word name_end:word
-  call cbor_head_at output 0 5 entries cursor ?
-  call cbor_delta_key_at output cursor delta ?
+surface frame {
+  let cursor:word, delta:word, at:word, data_end:word, nonce_end:word, priority_end:word, name_end:word;
+  invoke cbor_head_at(output, 0, 5, entries, cursor) ?;
+  invoke cbor_delta_key_at(output, cursor, delta) ?;
   # The one-entry variant map contains "counter" and its five-entry payload.
-  bytes.write output delta u32be 0xa167636f ?
-  add at delta 4
-  bytes.write output at u32be 0x756e7465 ?
-  add at at 4
-  bytes.write output at u16be 0x72a5 ?
-  add at at 2
-  call cbor_data_at output at data data_end ?
-  call cbor_nonce_at output data_end nonce nonce_end ?
-  call cbor_priority_at output nonce_end priority priority_end ?
-  call cbor_field_name_at output priority_end field name_end ?
-  call cbor_version_at output name_end version written ?
-  return ok
+  output.u32be[delta] = 0xa167636f;
+  at = delta +% 4;
+  output.u32be[at] = 0x756e7465;
+  at = at +% 4;
+  output.u16be[at] = 0x72a5;
+  at = at +% 2;
+  invoke cbor_data_at(output, at, data, data_end) ?;
+  invoke cbor_nonce_at(output, data_end, nonce, nonce_end) ?;
+  invoke cbor_priority_at(output, nonce_end, priority, priority_end) ?;
+  invoke cbor_field_name_at(output, priority_end, field, name_end) ?;
+  invoke cbor_version_at(output, name_end, version, written) ?;
+  return ok;
+}
 end

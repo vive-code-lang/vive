@@ -13,149 +13,158 @@ private table error_octet u8
 end
 
 private proc not_found in out:mutbytes size?:word ok = size err =
-  locals i:word value:word
-  set i 0
+surface frame {
+  let i:word, value:word;
+  i = 0;
 again:
-  set value i
-  call error_octet value ?
-  bytes.store out i value ?
-  add i i 1
-  lt i 59 -> again done
+  value = i;
+  invoke error_octet(value) ?;
+  out[i] = value;
+  i = i +% 1;
+  guard i < 59 -> again, done;
 done:
-  set size i
-  return ok
+  size = i;
+  return ok;
+}
 end
 
 private proc delimiter in out:mutbytes at:word start?:word ok = start err =
-  eq at 1 -> first another
-first:
-  set start at
-  return ok
-another:
-  bytes.store out at 44 ?
-  add start at 1
-  return ok
+surface frame {
+  if at == 1 {
+    start = at;
+    return ok;
+  }
+  out[at] = 44;
+  start = at +% 1;
+  return ok;
+}
 end
 
 private proc emit_field in name:bytes declared:word data:bytes out:mutbytes at:word next?:word ok = next err =
-  locals present:word pos:word key:word key_size:word copied:word value:word
-  call json_scalar_present data present ?
-  eq present 0 -> omitted member
-omitted:
-  set next at
-  return ok
-member:
-  call delimiter out at pos ?
-  bytes.store out pos 34 ?
-  add key pos 1
-  bytes.len key_size name
-  call byte_copy name out[key,key_size] copied ?
-  add pos key copied
-  bytes.write out pos u16be 0x223a ?
-  add value pos 2
-  call json_scalar_value declared data out value next ?
-  return ok
+surface frame {
+  let present:word, pos:word, key:word, key_size:word, copied:word, value:word;
+  invoke json_scalar_present(data, present) ?;
+  if present == 0 {
+    next = at;
+    return ok;
+  }
+  invoke delimiter(out, at, pos) ?;
+  out[pos] = 34;
+  key = pos +% 1;
+  key_size = name.len;
+  invoke byte_copy(name, out[key,key_size], copied) ?;
+  pos = key +% copied;
+  out.u16be[pos] = 0x223a;
+  value = pos +% 2;
+  invoke json_scalar_value(declared, data, out, value, next) ?;
+  return ok;
+}
 end
 
 private proc first_slot in layout:bytes count:word first?:word ok = first err =
-  locals a:word aw:word b:word bw:word tag:word order:word
-  eq count 1 -> single two
-single:
-  set first 0
-  return ok
-two:
-  call natural_mapping_field layout 0 tag a aw ?
-  drop tag
-  call natural_mapping_field layout 1 tag b bw ?
-  call byte_compare layout[a,aw] layout[b,bw] order ?
-  select.eq first order 2 1 0
-  return ok
+surface frame {
+  let a:word, aw:word, b:word, bw:word, tag:word, order:word;
+  if count == 1 {
+    first = 0;
+    return ok;
+  }
+  invoke natural_mapping_field(layout, 0, tag, a, aw) ?;
+  drop(tag);
+  invoke natural_mapping_field(layout, 1, tag, b, bw) ?;
+  invoke byte_compare(layout[a,aw], layout[b,bw], order) ?;
+  first = order == 2;
+  return ok;
+}
 end
 
 # Binding names begin with an ASCII letter. Uppercase names sort before
 # the implicit _docID key, and lowercase names sort after it.
 private proc fields in layout:bytes count:word first:word upper:word row:bytes aw:word b:word bw:word out:mutbytes at:word next?:word ok = next err =
-  locals i:word slot:word kind:word name:word n:word ch:word pos:word width:word start:word end:word
-  set i 0
-  set slot first
-  set start at
+surface frame {
+  let i:word, slot:word, kind:word, name:word, n:word, ch:word, pos:word, width:word, start:word, end:word;
+  i = 0;
+  slot = first;
+  start = at;
 again:
-  call natural_mapping_field layout slot kind name n ?
-  bytes.load ch layout name ?
-  lt ch 95 -> capital lower
-capital:
-  eq upper 1 -> include advance
-lower:
-  eq upper 0 -> include advance
+  invoke natural_mapping_field(layout, slot, kind, name, n) ?;
+  ch = layout[name];
+  if ch < 95 {
+    guard upper == 1 -> include, advance;
+  }
+  guard upper == 0 -> include, advance;
 include:
-  select.eq pos slot 0 10 b
-  select.eq width slot 0 aw bw
-  call emit_field layout[name,n] kind row[pos,width] out start end ?
-  set start end
-  drop end
+  select.eq(pos, slot, 0, 10, b);
+  select.eq(width, slot, 0, aw, bw);
+  invoke emit_field(layout[name,n], kind, row[pos,width], out, start, end) ?;
+  start = end;
+  drop(end);
 advance:
-  drop kind
-  drop name
-  drop n
-  add i i 1
-  xor slot slot 1
-  lt i count -> again done
+  drop(kind);
+  drop(name);
+  drop(n);
+  i = i +% 1;
+  slot = slot ^ 1;
+  guard i < count -> again, done;
 done:
-  set next start
-  return ok
+  next = start;
+  return ok;
+}
 end
 
 # A visible op29 payload is deleted | ordinal:u64be | lenA | cborA | lenB | cborB.
 # Empty selections are always missing. A retained row is visible only when requested.
 proc rest_document_with_visibility in layout:bytes doc:bytes row:bytes show_deleted:word out:mutbytes status?:word size?:word ok = status size err =
-  locals n:word count:word deleted:word aw:word bw:word b:word end:word first:word pos:word start:word key:word value:word
-  le show_deleted 1 ?
-  bytes.len n doc
-  eq n 40 ?
-  call natural_mapping_valid layout ?
-  bytes.load count layout 0 ?
-  bytes.len n row
-  eq n 0 -> missing visible
+surface frame {
+  let n:word, count:word, deleted:word, aw:word, bw:word, b:word, end:word, first:word, pos:word, start:word, key:word, value:word;
+  guard show_deleted <= 1;
+  n = doc.len;
+  guard n == 40;
+  invoke natural_mapping_valid(layout) ?;
+  count = layout[0];
+  n = row.len;
+  guard n == 0 -> missing, visible;
 visible:
-  bytes.load deleted row 0 ?
-  le deleted 1 ?
-  bytes.load aw row 9 ?
-  le aw 66 ?
-  add b 10 aw
-  bytes.load bw row b ?
-  le bw 66 ?
-  add b b 1
-  add end b bw
-  eq n end ?
-  eq count 2 -> visibility only_one
-only_one:
-  eq bw 0 ?
-visibility:
-  le deleted show_deleted -> document missing
+  deleted = row[0];
+  guard deleted <= 1;
+  aw = row[9];
+  guard aw <= 66;
+  b = 10 +% aw;
+  bw = row[b];
+  guard bw <= 66;
+  b = b +% 1;
+  end = b +% bw;
+  guard n == end;
+  if count != 2 {
+    guard bw == 0;
+  }
+  guard deleted <= show_deleted -> document, missing;
 missing:
-  call not_found out size ?
-  set status 404
-  return ok
+  invoke not_found(out, size) ?;
+  status = 404;
+  return ok;
 document:
-  call first_slot layout count first ?
-  bytes.store out 0 123 ?
-  call fields layout count first 1 row aw b bw out 1 pos ?
-  call delimiter out pos key ?
-  drop pos
-  bytes.write out key u64be 0x225f646f63494422 ?
-  add start key 8
-  bytes.store out start 58 ?
-  add start start 1
-  call json_string doc out start value ?
-  call fields layout count first 0 row aw b bw out value pos ?
-  bytes.write out pos u16be 0x7d0a ?
-  add size pos 2
-  set status 200
-  return ok
+  invoke first_slot(layout, count, first) ?;
+  out[0] = 123;
+  invoke fields(layout, count, first, 1, row, aw, b, bw, out, 1, pos) ?;
+  invoke delimiter(out, pos, key) ?;
+  drop(pos);
+  out.u64be[key] = 0x225f646f63494422;
+  start = key +% 8;
+  out[start] = 58;
+  start = start +% 1;
+  invoke json_string(doc, out, start, value) ?;
+  invoke fields(layout, count, first, 0, row, aw, b, bw, out, value, pos) ?;
+  out.u16be[pos] = 0x7d0a;
+  size = pos +% 2;
+  status = 200;
+  return ok;
+}
 end
 
 # Preserve the original ordinary GET entry for static and direct Vive callers.
 proc rest_document in layout:bytes doc:bytes row:bytes out:mutbytes status?:word size?:word ok = status size err =
-  call rest_document_with_visibility layout doc row 0 out status size ?
-  return ok
+surface frame {
+  invoke rest_document_with_visibility(layout, doc, row, 0, out, status, size) ?;
+  return ok;
+}
 end

@@ -18,217 +18,219 @@ surface {
 end
 
 proc json_integer in src:bytes at:word next?:word bits?:word ok = next bits err =
-  locals pos:word ch:word negative:word limit:word end:word magnitude:word
-  bytes.load ch src at ?
-  set pos at
-  eq ch 45 -> minus plus
-minus:
-  add pos pos 1
-  set negative 1
-  set limit 0x8000000000000000
-  jump number
-plus:
-  set negative 0
-  set limit 0x7fffffffffffffff
+surface frame {
+  let pos:word, ch:word, negative:word, limit:word, end:word, magnitude:word;
+  ch = src[at];
+  pos = at;
+  if ch == 45 {
+    pos = pos +% 1;
+    negative = 1;
+    limit = 0x8000000000000000;
+    goto number;
+  }
+  negative = 0;
+  limit = 0x7fffffffffffffff;
 number:
-  bytes.load ch src pos ?
-  eq ch 48 -> zero nonzero
-zero:
-  add next pos 1
-  set bits 0
-  return ok
-nonzero:
-  call ascii_uint_exact src pos limit end magnitude ?
-  set next end
-  eq negative 1 -> negate positive
-negate:
-  sub bits 0 magnitude
-  return ok
-positive:
-  set bits magnitude
-  return ok
+  ch = src[pos];
+  if ch == 48 {
+    next = pos +% 1;
+    bits = 0;
+    return ok;
+  }
+  invoke ascii_uint_exact(src, pos, limit, end, magnitude) ?;
+  next = end;
+  if negative == 1 {
+    bits = 0 -% magnitude;
+    return ok;
+  }
+  bits = magnitude;
+  return ok;
+}
 end
 
 proc json_field_slot in layout:bytes key:bytes slot?:word kind?:word ok = slot kind err =
-  locals count:word i:word tag:word start:word width:word same:word
-  bytes.load count layout 0 ?
-  set i 0
+surface frame {
+  let count:word, i:word, tag:word, start:word, width:word, same:word;
+  count = layout[0];
+  i = 0;
 find:
-  lt i count ?
-  call natural_mapping_field layout i tag start width ?
-  call byte_equal key layout[start,width] same ?
-  eq same 1 -> found again
-again:
-  drop tag
-  drop start
-  drop width
-  drop same
-  add i i 1
-  jump find
-found:
-  set slot i
-  set kind tag
-  return ok
+  guard i < count;
+  invoke natural_mapping_field(layout, i, tag, start, width) ?;
+  invoke byte_equal(key, layout[start,width], same) ?;
+  if same != 1 {
+    drop(tag);
+    drop(start);
+    drop(width);
+    drop(same);
+    i = i +% 1;
+    goto find;
+  }
+  slot = i;
+  kind = tag;
+  return ok;
+}
 end
 
 private proc json_scalar in src:bytes at:word kind:word dst:mutbytes next?:word width?:word ok = next width err =
-  locals ch:word marker:word end:word length:word bits:word
-  bytes.load ch src at ?
-  eq ch 110 -> nullable declared
-nullable:
-  bytes.read marker src at u32be ?
-  eq marker 0x6e756c6c ?
-  bytes.store dst 0 0 ?
-  add next at 4
-  set width 1
-  return ok
-declared:
-  bytes.store dst 0 kind ?
-  eq kind 3 -> text number_or_boolean
-number_or_boolean:
-  eq kind 2 -> boolean integer
-boolean:
-  bytes.read marker src at u32be ?
-  eq marker 0x74727565 -> true false
-true:
-  bytes.store dst 1 1 ?
-  add end at 4
-  jump boolean_done
-false:
-  eq marker 0x66616c73 ?
-  add end at 4
-  bytes.load length src end ?
-  eq length 101 ?
-  bytes.store dst 1 0 ?
-  add end end 1
-boolean_done:
-  set width 2
-  jump done
-text:
-  call json_string src at dst[1,64] end length ?
-  add width length 1
-  jump done
+surface frame {
+  let ch:word, marker:word, end:word, length:word, bits:word;
+  ch = src[at];
+  if ch == 110 {
+    marker = src.u32be[at];
+    guard marker == 0x6e756c6c;
+    dst[0] = 0;
+    next = at +% 4;
+    width = 1;
+    return ok;
+  }
+  dst[0] = kind;
+  if kind != 3 {
+    guard kind == 2 -> boolean, integer;
+  boolean:
+    marker = src.u32be[at];
+    if marker == 0x74727565 {
+      dst[1] = 1;
+      end = at +% 4;
+      goto boolean_done;
+    }
+    guard marker == 0x66616c73;
+    end = at +% 4;
+    length = src[end];
+    guard length == 101;
+    dst[1] = 0;
+    end = end +% 1;
+  boolean_done:
+    width = 2;
+    goto done;
+  }
+  invoke json_string(src, at, dst[1,64], end, length) ?;
+  width = length +% 1;
+  goto done;
 integer:
-  call json_integer src at end bits ?
-  bytes.write dst 1 u64be bits ?
-  set width 9
+  invoke json_integer(src, at, end, bits) ?;
+  dst.u64be[1] = bits;
+  width = 9;
 done:
-  set next end
-  return ok
+  next = end;
+  return ok;
+}
 end
 
 # Validate every occurrence, retaining the last scalar for each declared key.
 private proc json_members in src:bytes layout:bytes work:mutbytes first?:word second?:word ok = first second err =
-  locals at:word pos:word end:word ch:word n:word slot:word kind:word key_width:word width:word offset:word a:word b:word
-  call json_space src 0 pos ?
-  bytes.load ch src pos ?
-  eq ch 123 ?
-  add at pos 1
-  drop pos
-  call json_space src at pos ?
-  set a 0
-  set b 0
-  bytes.load ch src pos ?
-  eq ch 125 -> close member
+surface frame {
+  let at:word, pos:word, end:word, ch:word, n:word, slot:word, kind:word, key_width:word, width:word, offset:word, a:word, b:word;
+  invoke json_space(src, 0, pos) ?;
+  ch = src[pos];
+  guard ch == 123;
+  at = pos +% 1;
+  drop(pos);
+  invoke json_space(src, at, pos) ?;
+  a = 0;
+  b = 0;
+  ch = src[pos];
+  guard ch == 125 -> close, member;
 member:
-  call json_string src pos work[130,31] end key_width ?
-  call json_field_slot layout work[130,key_width] slot kind ?
-  drop key_width
-  drop pos
-  call json_space src end pos ?
-  bytes.load ch src pos ?
-  eq ch 58 ?
-  add at pos 1
-  drop pos
-  call json_space src at pos ?
-  mul offset slot 65
-  drop end
-  call json_scalar src pos kind work[offset,65] end width ?
-  eq slot 0 -> first_slot second_slot
-first_slot:
-  set a width
-  jump delimiter
-second_slot:
-  set b width
+  invoke json_string(src, pos, work[130,31], end, key_width) ?;
+  invoke json_field_slot(layout, work[130,key_width], slot, kind) ?;
+  drop(key_width);
+  drop(pos);
+  invoke json_space(src, end, pos) ?;
+  ch = src[pos];
+  guard ch == 58;
+  at = pos +% 1;
+  drop(pos);
+  invoke json_space(src, at, pos) ?;
+  offset = slot *% 65;
+  drop(end);
+  invoke json_scalar(src, pos, kind, work[offset,65], end, width) ?;
+  if slot == 0 {
+    a = width;
+    goto delimiter;
+  }
+  b = width;
 delimiter:
-  drop slot
-  drop kind
-  drop width
-  drop pos
-  call json_space src end pos ?
-  drop end
-  bytes.load ch src pos ?
-  eq ch 125 -> close more
+  drop(slot);
+  drop(kind);
+  drop(width);
+  drop(pos);
+  invoke json_space(src, end, pos) ?;
+  drop(end);
+  ch = src[pos];
+  guard ch == 125 -> close, more;
 more:
-  eq ch 44 ?
-  add at pos 1
-  drop pos
-  call json_space src at pos ?
-  jump member
+  guard ch == 44;
+  at = pos +% 1;
+  drop(pos);
+  invoke json_space(src, at, pos) ?;
+  goto member;
 close:
-  add at pos 1
-  drop pos
-  call json_space src at pos ?
-  bytes.len n src
-  eq pos n ?
-  set first a
-  set second b
-  return ok
+  at = pos +% 1;
+  drop(pos);
+  invoke json_space(src, at, pos) ?;
+  n = src.len;
+  guard pos == n;
+  first = a;
+  second = b;
+  return ok;
+}
 end
 
 private proc json_emit_field in work:bytes slot:word width:word out:mutbytes at:word next?:word ok = next err =
-  locals start:word pos:word copied:word
-  eq width 0 -> omitted present
-omitted:
-  set next at
-  return ok
-present:
-  bytes.store out at slot ?
-  add pos at 1
-  bytes.store out pos width ?
-  add pos pos 1
-  mul start slot 65
-  call byte_copy work[start,width] out[pos,width] copied ?
-  add next pos copied
-  return ok
+surface frame {
+  let start:word, pos:word, copied:word;
+  if width == 0 {
+    next = at;
+    return ok;
+  }
+  out[at] = slot;
+  pos = at +% 1;
+  out[pos] = width;
+  pos = pos +% 1;
+  start = slot *% 65;
+  invoke byte_copy(work[start,width], out[pos,width], copied) ?;
+  next = pos +% copied;
+  return ok;
+}
 end
 
 # Consume the SDL binder's framed request and emit one framed natural mutation.
 # An empty DocID selects create. A 40-byte DocID selects a multi-field patch.
 proc natural_json_command in bind:bytes doc:bytes src:bytes work:mutbytes out:mutbytes used?:word ok = used err =
-  locals bind_len:word n:word prefix:word opcode:word doc_len:word a:word b:word count:word flag:word at:word after:word end:word copied:word
-  bytes.len n src
-  le n 4096 ?
-  call valid_utf8 src ?
-  bytes.len bind_len bind
-  bytes.load prefix bind 0 ?
-  add n prefix 1
-  eq n bind_len ?
-  bytes.read opcode bind 1 u16be ?
-  eq opcode 0x0111 ?
-  sub n bind_len 3
-  call natural_mapping_valid bind[3,n] ?
-  call json_members src bind[3,n] work a b ?
-  select.eq count a 0 0 1
-  select.eq flag b 0 0 1
-  add count count flag
-  bytes.store out 3 count ?
-  bytes.len doc_len doc
-  eq doc_len 0 -> create patch
-create:
-  bytes.write out 1 u16be 0x0112 ?
-  set at 4
-  jump emit
-patch:
-  eq doc_len 40 ?
-  bytes.write out 1 u16be 0x0118 ?
-  call byte_copy doc out[4,40] copied ?
-  set at 44
+surface frame {
+  let bind_len:word, n:word, prefix:word, opcode:word, doc_len:word, a:word, b:word, count:word, flag:word, at:word, after:word, end:word, copied:word;
+  n = src.len;
+  guard n <= 4096;
+  invoke valid_utf8(src) ?;
+  bind_len = bind.len;
+  prefix = bind[0];
+  n = prefix +% 1;
+  guard n == bind_len;
+  opcode = bind.u16be[1];
+  guard opcode == 0x0111;
+  n = bind_len -% 3;
+  invoke natural_mapping_valid(bind[3,n]) ?;
+  invoke json_members(src, bind[3,n], work, a, b) ?;
+  select.eq(count, a, 0, 0, 1);
+  select.eq(flag, b, 0, 0, 1);
+  count = count +% flag;
+  out[3] = count;
+  doc_len = doc.len;
+  if doc_len == 0 {
+    out.u16be[1] = 0x0112;
+    at = 4;
+    goto emit;
+  }
+  guard doc_len == 40;
+  out.u16be[1] = 0x0118;
+  invoke byte_copy(doc, out[4,40], copied) ?;
+  at = 44;
 emit:
-  call json_emit_field work 0 a out at after ?
-  call json_emit_field work 1 b out after end ?
-  sub prefix end 1
-  bytes.store out 0 prefix ?
-  set used end
-  return ok
+  invoke json_emit_field(work, 0, a, out, at, after) ?;
+  invoke json_emit_field(work, 1, b, out, after, end) ?;
+  prefix = end -% 1;
+  out[0] = prefix;
+  used = end;
+  return ok;
+}
 end

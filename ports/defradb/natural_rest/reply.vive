@@ -30,174 +30,178 @@ private table rest_text u8
 end
 
 private proc reply_text in first:word stop:word out:mutbytes at:word next?:word ok = next err =
-  locals i:word pos:word octet:word
-  set i first
-  set pos at
+surface frame {
+  let i:word, pos:word, octet:word;
+  i = first;
+  pos = at;
 copy:
-  lt i stop else done
-  set octet i
-  call rest_text octet ?
-  bytes.store out pos octet ?
-  add pos pos 1
-  add i i 1
-  jump copy
+  guard i < stop else done;
+  octet = i;
+  invoke rest_text(octet) ?;
+  out[pos] = octet;
+  pos = pos +% 1;
+  i = i +% 1;
+  goto copy;
 done:
-  set next pos
-  return ok
+  next = pos;
+  return ok;
+}
 end
 
 private proc id_entity in first:word stop:word tail:word tail_end:word id:bytes out:mutbytes written?:word ok = written err =
-  locals n:word at:word copied:word end:word
-  bytes.len n id
-  eq n 40 ?
-  call reply_text first stop out 0 at ?
-  call byte_copy id out[at,40] copied ?
-  add end at copied
-  call reply_text tail tail_end out end written ?
-  return ok
+surface frame {
+  let n:word, at:word, copied:word, end:word;
+  n = id.len;
+  guard n == 40;
+  invoke reply_text(first, stop, out, 0, at) ?;
+  invoke byte_copy(id, out[at,40], copied) ?;
+  end = at +% copied;
+  invoke reply_text(tail, tail_end, out, end, written) ?;
+  return ok;
+}
 end
 
 private proc json_space in c:word ok = err =
-  eq c 32 -> done tab
+surface frame {
+  guard c == 32 -> done, tab;
 tab:
-  eq c 9 -> done lf
+  guard c == 9 -> done, lf;
 lf:
-  eq c 10 -> done cr
+  guard c == 10 -> done, cr;
 cr:
-  eq c 13 ?
+  guard c == 13;
 done:
-  return ok
+  return ok;
+}
 end
 
 # Distinguish the two parse failures for which the stock API has distinct
 # entities. Other out-of-scope JSON and HTTP errors use a bounded generic body.
 proc rest_reject in kind:word body:bytes out:mutbytes status?:word written?:word ok = status written err =
-  locals n:word start:word end:word at:word c:word width:word bits:word
-  eq kind 2 -> collection other
-collection:
-  call reply_text 193 226 out 0 written ?
-  set status 404
-  return ok
-other:
-  eq kind 4 -> internal bad
-internal:
-  call reply_text 492 530 out 0 written ?
-  set status 500
-  return ok
-bad:
-  eq kind 3 -> request json
-request:
-  call reply_text 459 492 out 0 written ?
-  set status 400
-  return ok
-json:
-  eq kind 1 ?
-  bytes.len n body
-  set start 0
+surface frame {
+  let n:word, start:word, end:word, at:word, c:word, width:word, bits:word;
+  if kind == 2 {
+    invoke reply_text(193, 226, out, 0, written) ?;
+    status = 404;
+    return ok;
+  }
+  if kind == 4 {
+    invoke reply_text(492, 530, out, 0, written) ?;
+    status = 500;
+    return ok;
+  }
+  if kind == 3 {
+    invoke reply_text(459, 492, out, 0, written) ?;
+    status = 400;
+    return ok;
+  }
+  guard kind == 1;
+  n = body.len;
+  start = 0;
 leading:
-  lt start n else empty
-  bytes.load c body start ?
-  call json_space c else found
-  add start start 1
-  jump leading
+  guard start < n else empty;
+  c = body[start];
+  invoke json_space(c) else found;
+  start = start +% 1;
+  goto leading;
 found:
-  set end n
+  end = n;
 trailing:
-  sub at end 1
-  bytes.load c body at ?
-  call json_space c else check
-  set end at
-  jump trailing
+  at = end -% 1;
+  c = body[at];
+  invoke json_space(c) else check;
+  end = at;
+  goto trailing;
 check:
-  sub width end start
-  eq width 4 else generic
-  bytes.read bits body start u32be ?
-  eq bits 0x6e756c6c else generic
-  call reply_text 335 425 out 0 written ?
-  set status 400
-  return ok
+  width = end -% start;
+  guard width == 4 else generic;
+  bits = body.u32be[start];
+  guard bits == 0x6e756c6c else generic;
+  invoke reply_text(335, 425, out, 0, written) ?;
+  status = 400;
+  return ok;
 empty:
-  call reply_text 226 335 out 0 written ?
-  set status 400
-  return ok
+  invoke reply_text(226, 335, out, 0, written) ?;
+  status = 400;
+  return ok;
 generic:
-  call reply_text 425 459 out 0 written ?
-  set status 400
-  return ok
+  invoke reply_text(425, 459, out, 0, written) ?;
+  status = 400;
+  return ok;
+}
 end
 
 # Render a conflict using the staged or reconstructed natural DocID.
 proc rest_create_conflict in reason:word doc:bytes out:mutbytes status?:word written?:word ok = status written err =
-  eq reason 8 -> duplicate tombstone
-duplicate:
-  call id_entity 5 67 131 134 doc out written ?
-  set status 409
-  return ok
-tombstone:
-  eq reason 20 ?
-  call id_entity 67 131 131 134 doc out written ?
-  set status 400
-  return ok
+surface frame {
+  if reason == 8 {
+    invoke id_entity(5, 67, 131, 134, doc, out, written) ?;
+    status = 409;
+    return ok;
+  }
+  guard reason == 20;
+  invoke id_entity(67, 131, 131, 134, doc, out, written) ?;
+  status = 400;
+  return ok;
+}
 end
 
 # Duplicate errors include the attempted DocID. Reconstruct it using the
 # writer's binding and checked creation command when the ACK has no ID.
 private proc duplicate_entity in reason:word binding:bytes command:bytes work:mutbytes out:mutbytes status?:word written?:word ok = status written err =
-  locals bn:word cn:word layout:word size:word slot:word a:word b:word root:word failure:word
-  bytes.len bn binding
-  bytes.len cn command
-  sub layout bn 3
-  sub size cn 1
-  call natural_genesis binding[3,layout] command[1,size] work slot a b root failure -> built rejected
+surface frame {
+  let bn:word, cn:word, layout:word, size:word, slot:word, a:word, b:word, root:word, failure:word;
+  bn = binding.len;
+  cn = command.len;
+  layout = bn -% 3;
+  size = cn -% 1;
+  invoke natural_genesis(binding[3,layout], command[1,size], work, slot, a, b, root, failure) -> built, rejected;
 built:
-  call rest_create_conflict reason work[1423,40] out status written ?
-  return ok
+  invoke rest_create_conflict(reason, work[1423,40], out, status, written) ?;
+  return ok;
 rejected:
-  return err
+  return err;
+}
 end
 
 proc rest_mutation_reply in method:word binding:bytes command:bytes ack:bytes doc:bytes work:mutbytes out:mutbytes status?:word written?:word ok = status written err =
-  locals reason:word n:word
-  bytes.read reason ack 0 u16be ?
-  eq method 1 -> create point
-create:
-  eq reason 0 -> created known_create
-created:
-  bytes.len n ack
-  eq n 109 ?
-  call id_entity 0 2 2 5 ack[2,40] out written ?
-  set status 200
-  return ok
-known_create:
-  eq reason 8 -> duplicate maybe_retired
-maybe_retired:
-  eq reason 20 else internal
-duplicate:
-  call duplicate_entity reason binding command work out status written ?
-  return ok
-point:
-  eq method 3 -> result delete
-delete:
-  eq method 4 ?
-result:
-  eq reason 0 -> saved missing_or_retired
-saved:
-  set status 200
-  set written 0
-  return ok
-missing_or_retired:
-  eq reason 7 -> missing retired
-retired:
-  eq reason 20 else internal
-  call id_entity 67 131 131 134 doc out written ?
-  set status 400
-  return ok
-missing:
-  call reply_text 134 193 out 0 written ?
-  set status 404
-  return ok
+surface frame {
+  let reason:word, n:word;
+  reason = ack.u16be[0];
+  if method == 1 {
+    if reason == 0 {
+      n = ack.len;
+      guard n == 109;
+      invoke id_entity(0, 2, 2, 5, ack[2,40], out, written) ?;
+      status = 200;
+      return ok;
+    }
+    if reason != 8 {
+      guard reason == 20 else internal;
+    }
+    invoke duplicate_entity(reason, binding, command, work, out, status, written) ?;
+    return ok;
+  }
+  if method != 3 {
+    guard method == 4;
+  }
+  if reason == 0 {
+    status = 200;
+    written = 0;
+    return ok;
+  }
+  if reason != 7 {
+    guard reason == 20 else internal;
+    invoke id_entity(67, 131, 131, 134, doc, out, written) ?;
+    status = 400;
+    return ok;
+  }
+  invoke reply_text(134, 193, out, 0, written) ?;
+  status = 404;
+  return ok;
 internal:
-  call reply_text 492 530 out 0 written ?
-  set status 500
-  return ok
+  invoke reply_text(492, 530, out, 0, written) ?;
+  status = 500;
+  return ok;
+}
 end

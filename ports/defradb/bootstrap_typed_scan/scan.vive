@@ -5,113 +5,122 @@ private record TypedScan next:word remaining:word mode:word slot:word operand:Fi
 # Mode 0 lists all rows; 1 compares an operand with the declared field type.
 # Zero is the public unlimited limit. The cursor takes ownership of the operand.
 proc typed_scan_open in start:word limit:word operation:word slot:word declared:ref<Field> operand:Field cursor?:TypedScan ok start limit operation slot declared cursor err start limit operation slot declared operand
-  locals next:word remaining:word mode:word key:word view:ref<Field>
-  le operation 1 else unsupported
-  set mode operation
-  eq operation 0 -> ready check
+surface frame {
+  let next:word, remaining:word, mode:word, key:word, view:ref<Field>;
+  guard operation <= 1 else unsupported;
+  mode = operation;
+  guard operation == 0 -> ready, check;
 check:
-  ref.local view operand
-  call read_null view -> null compare
+  ref.local(view, operand);
+  invoke read_null(view) -> null, compare;
 compare:
-  call field_same_kind declared view else wrong_kind
-  drop view
-  jump ready
+  invoke field_same_kind(declared, view) else wrong_kind;
+  drop(view);
+  goto ready;
 null:
-  drop view
-  set mode 2
+  drop(view);
+  mode = 2;
 ready:
-  set next start
-  select.eq remaining limit 0 18446744073709551615 limit
-  set key slot
-  pack cursor next remaining mode key operand
-  return ok
+  next = start;
+  select.eq(remaining, limit, 0, 18446744073709551615, limit);
+  key = slot;
+  pack(cursor, next, remaining, mode, key, operand);
+  return ok;
 wrong_kind:
-  drop view
+  drop(view);
 unsupported:
-  return err
+  return err;
+}
 end
 
 # A successful exhaustion returns found=0. A wrong stored kind takes err.
 proc typed_scan_next_visible in collection:ref<TypedCollection> cursor:TypedScan inclusive:word found?:word handle?:word ok = found handle err =
-  locals next:word remaining:word mode:word key:word operand:Field needle:ref<Field> doc:ref<TypedDocument> resident:ref<Field> equal:word
-  unpack cursor next remaining mode key operand
-  ref.local needle operand
-  eq remaining 0 -> exhausted seek
+surface frame {
+  let next:word, remaining:word, mode:word, key:word, operand:Field, needle:ref<Field>, doc:ref<TypedDocument>, resident:ref<Field>, equal:word;
+  unpack(cursor, next, remaining, mode, key, operand);
+  ref.local(needle, operand);
+  guard remaining == 0 -> exhausted, seek;
 seek:
-  call typed_collection_next_visible collection next inclusive handle doc else exhausted
-  eq mode 0 -> accept predicate
+  invoke typed_collection_next_visible(collection, next, inclusive, handle, doc) else exhausted;
+  guard mode == 0 -> accept, predicate;
 predicate:
-  call document_get doc key resident else missing
-  eq mode 2 -> match_null compare
-match_null:
-  call read_null resident -> accept_field skip_field
-compare:
-  call read_null resident -> skip_field nonnull
+  invoke document_get(doc, key, resident) else missing;
+  if mode == 2 {
+    invoke read_null(resident) -> accept_field, skip_field;
+  }
+  invoke read_null(resident) -> skip_field, nonnull;
 nonnull:
-  call field_equal resident needle equal else wrong_kind
-  eq equal 1 else unequal
-  drop equal
-  jump accept_field
+  invoke field_equal(resident, needle, equal) else wrong_kind;
+  guard equal == 1 else unequal;
+  drop(equal);
+  goto accept_field;
 unequal:
-  drop equal
+  drop(equal);
 skip_field:
-  drop resident
+  drop(resident);
 skip:
-  add next handle 1
-  drop doc
-  drop handle
-  jump seek
+  next = handle +% 1;
+  drop(doc);
+  drop(handle);
+  goto seek;
 missing:
-  eq mode 2 -> accept skip
+  guard mode == 2 -> accept, skip;
 accept_field:
-  drop resident
+  drop(resident);
 accept:
-  drop doc
-  add next handle 1
-  sub remaining remaining 1
-  set found 1
-  jump finish
+  drop(doc);
+  next = handle +% 1;
+  remaining = remaining -% 1;
+  found = 1;
+  goto finish;
 exhausted:
-  set remaining 0
-  set found 0
-  set handle 0
+  remaining = 0;
+  found = 0;
+  handle = 0;
 finish:
-  drop needle
-  pack cursor next remaining mode key operand
-  return ok
+  drop(needle);
+  pack(cursor, next, remaining, mode, key, operand);
+  return ok;
 wrong_kind:
-  drop resident
-  drop doc
-  set next handle
-  drop handle
-  drop needle
-  pack cursor next remaining mode key operand
-  return err
+  drop(resident);
+  drop(doc);
+  next = handle;
+  drop(handle);
+  drop(needle);
+  pack(cursor, next, remaining, mode, key, operand);
+  return err;
+}
 end
 
 proc typed_scan_next in collection:ref<TypedCollection> cursor:TypedScan found?:word handle?:word ok = found handle err =
-  locals inclusive:word
-  set inclusive 0
-  call typed_scan_next_visible collection cursor inclusive found handle ?
-  return ok
+surface frame {
+  let inclusive:word;
+  inclusive = 0;
+  invoke typed_scan_next_visible(collection, cursor, inclusive, found, handle) ?;
+  return ok;
+}
 end
 
 # A matched row may have an absent projected slot or an occupied null Field.
 proc typed_scan_project_visible in collection:ref<TypedCollection> handle:word slot:word inclusive:word projected?:ref<Field>@collection ok = projected err =
-  locals doc:ref<TypedDocument>
-  call typed_collection_get_visible collection handle inclusive doc else absent
-  call document_get doc slot projected else missing
-  drop doc
-  return ok
+surface frame {
+  let doc:ref<TypedDocument>;
+  invoke typed_collection_get_visible(collection, handle, inclusive, doc) else absent;
+  invoke document_get(doc, slot, projected) else missing;
+  drop(doc);
+  return ok;
 missing:
-  drop doc
+  drop(doc);
 absent:
-  return err
+  return err;
+}
 end
 
 proc typed_scan_project in collection:ref<TypedCollection> handle:word slot:word projected?:ref<Field>@collection ok = projected err =
-  locals inclusive:word
-  set inclusive 0
-  call typed_scan_project_visible collection handle slot inclusive projected ?
-  return ok
+surface frame {
+  let inclusive:word;
+  inclusive = 0;
+  invoke typed_scan_project_visible(collection, handle, slot, inclusive, projected) ?;
+  return ok;
+}
 end

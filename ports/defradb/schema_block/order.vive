@@ -5,107 +5,111 @@ import ../../../core/std/byte_order.vive
 # Merge two sorted runs of input indices. Choosing the left index on equality
 # preserves the order of equal CIDs even when they meet in different runs.
 private proc field_merge in work:mutbytes source:word target:word first:word middle:word stop:word ok = err =
-  locals left:word split:word right:word endpos:word out:word limit:word a:word b:word key_a:word key_b:word ordering:word chosen:word
-  shl left first 3
-  add out target left
-  add left source left
-  shl split middle 3
-  add split source split
-  set right split
-  shl endpos stop 3
-  add limit target endpos
-  add endpos source endpos
+surface frame {
+  let left:word, split:word, right:word, endpos:word, out:word, limit:word, a:word, b:word, key_a:word, key_b:word, ordering:word, chosen:word;
+  shl(left, first, 3);
+  out = target +% left;
+  left = source +% left;
+  shl(split, middle, 3);
+  split = source +% split;
+  right = split;
+  shl(endpos, stop, 3);
+  limit = target +% endpos;
+  endpos = source +% endpos;
 merge:
-  lt out limit else done
-  lt left split else only_right
-  bytes.read a work left u64le ?
-  lt right endpos else take_left
-  bytes.read b work right u64le ?
-  mul key_a a 59
-  mul key_b b 59
-  call byte_compare work[key_a,59] work[key_b,59] ordering ?
-  set chosen ordering
-  drop ordering
-  lt chosen 2 -> take_left take_right
+  guard out < limit else done;
+  guard left < split else only_right;
+  a = work.u64le[left];
+  guard right < endpos else take_left;
+  b = work.u64le[right];
+  key_a = a *% 59;
+  key_b = b *% 59;
+  invoke byte_compare(work[key_a,59], work[key_b,59], ordering) ?;
+  chosen = ordering;
+  drop(ordering);
+  guard chosen < 2 -> take_left, take_right;
 only_right:
-  bytes.read b work right u64le ?
+  b = work.u64le[right];
 take_right:
-  set chosen b
-  add right right 8
-  jump emit
+  chosen = b;
+  right = right +% 8;
+  goto emit;
 take_left:
-  set chosen a
-  add left left 8
+  chosen = a;
+  left = left +% 8;
 emit:
-  bytes.write work out u64le chosen ?
-  add out out 8
-  jump merge
+  work.u64le[out] = chosen;
+  out = out +% 8;
+  goto merge;
 done:
-  return ok
+  return ok;
+}
 end
 
 # Store each canonical 59-byte CID text once. Its offsets stay fixed while
 # the two index vectors alternate as the source and target of each pass.
 proc field_cid_order in frames:bytes work:mutbytes count?:word index_at?:word ok = count index_at err =
-  locals size:word n:word rem:word cap:word available:word i:word at:word prefix:word text_at:word written:word source:word target:word index:word width:word first:word middle:word stop:word swap:word
-  bytes.len size frames
-  divmod n rem size 36 ?
-  eq rem 0 ?
-  bytes.len cap work
-  divmod available rem cap 75 ?
-  le n available ?
-  set at 0
+surface frame {
+  let size:word, n:word, rem:word, cap:word, available:word, i:word, at:word, prefix:word, text_at:word, written:word, source:word, target:word, index:word, width:word, first:word, middle:word, stop:word, swap:word;
+  size = frames.len;
+  divmod(n, rem, size, 36) ?;
+  guard rem == 0;
+  cap = work.len;
+  divmod(available, rem, cap, 75) ?;
+  guard n <= available;
+  at = 0;
 validate:
-  lt at size else fill
-  bytes.read prefix frames at u32be ?
-  eq prefix 0x01711220 ?
-  add at at 36
-  jump validate
+  guard at < size else fill;
+  prefix = frames.u32be[at];
+  guard prefix == 0x01711220;
+  at = at +% 36;
+  goto validate;
 fill:
-  mul source n 59
-  mul target n 67
-  set index source
-  set i 0
-  set at 0
-  set text_at 0
+  source = n *% 59;
+  target = n *% 67;
+  index = source;
+  i = 0;
+  at = 0;
+  text_at = 0;
 key:
-  lt i n else sort
-  call cid_text frames[at,36] work[text_at,59] written ?
-  drop written
-  bytes.write work index u64le i ?
-  add at at 36
-  add text_at text_at 59
-  add index index 8
-  add i i 1
-  jump key
+  guard i < n else sort;
+  invoke cid_text(frames[at,36], work[text_at,59], written) ?;
+  drop(written);
+  work.u64le[index] = i;
+  at = at +% 36;
+  text_at = text_at +% 59;
+  index = index +% 8;
+  i = i +% 1;
+  goto key;
 sort:
-  set width 1
+  width = 1;
 pass:
-  lt width n else done
-  set first 0
+  guard width < n else done;
+  first = 0;
 run:
-  lt first n else next_pass
-  add middle first width
-  le middle n else short_left
-  add stop middle width
-  le stop n else short_right
-  jump merge_runs
+  guard first < n else next_pass;
+  middle = first +% width;
+  guard middle <= n else short_left;
+  stop = middle +% width;
+  guard stop <= n else short_right;
+  goto merge_runs;
 short_left:
-  set middle n
+  middle = n;
 short_right:
-  set stop n
+  stop = n;
 merge_runs:
-  call field_merge work source target first middle stop ?
-  set first stop
-  jump run
+  invoke field_merge(work, source, target, first, middle, stop) ?;
+  first = stop;
+  goto run;
 next_pass:
-  set swap source
-  set source target
-  set target swap
-  shl width width 1
-  jump pass
+  swap = source;
+  source = target;
+  target = swap;
+  shl(width, width, 1);
+  goto pass;
 done:
-  set count n
-  set index_at source
-  return ok
+  count = n;
+  index_at = source;
+  return ok;
+}
 end

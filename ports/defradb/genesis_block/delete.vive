@@ -3,55 +3,54 @@ import composite.vive
 import value.vive
 
 private proc delete_heads in output:mutbytes cursor:word first:bytes second:bytes next?:word ok = next err =
-  locals item:word middle:word
-  call cbor_heads_at output cursor 2 item ?
-  call cbor_cid_at output item first middle ?
-  call cbor_cid_at output middle second next ?
-  return ok
+surface frame {
+  let item:word, middle:word;
+  invoke cbor_heads_at(output, cursor, 2, item) ?;
+  invoke cbor_cid_at(output, item, first, middle) ?;
+  invoke cbor_cid_at(output, middle, second, next) ?;
+  return ok;
+}
 end
 
 # A delete adds one composite and no field delta. The caller supplies its
 # snapshot maximum. Rust includes non-composite fields in that maximum.
 proc document_delete in version:bytes heads:bytes max_priority:word parent:mutbytes work:mutbytes frame:mutbytes written?:word ok = written err =
-  locals length:word priority:word entries:word at:word size:word prefix:word order:word
-  lt max_priority 0xffffffffffffffff ?
-  add priority max_priority 1
-  bytes.len length heads
-  eq length 0 -> headless present
-headless:
-  set entries 1
-  jump delta
-present:
-  eq length 36 -> first two
-two:
-  eq length 72 ?
-  bytes.read prefix heads 36 u32be ?
-  eq prefix 0x01711220 ?
-first:
-  bytes.read prefix heads 0 u32be ?
-  eq prefix 0x01711220 ?
-  set entries 2
+surface frame {
+  let length:word, priority:word, entries:word, at:word, size:word, prefix:word, order:word;
+  guard max_priority < 0xffffffffffffffff;
+  priority = max_priority +% 1;
+  length = heads.len;
+  if length == 0 {
+    entries = 1;
+    goto delta;
+  }
+  if length != 36 {
+    guard length == 72;
+    prefix = heads.u32be[36];
+    guard prefix == 0x01711220;
+  }
+  prefix = heads.u32be[0];
+  guard prefix == 0x01711220;
+  entries = 2;
 delta:
-  call composite_delta_block entries version priority 2 parent at ?
-  eq length 0 -> no_heads inspect
-no_heads:
-  set size at
-  jump finish
-inspect:
-  eq length 36 -> single sort
-single:
-  call cbor_single_head_at parent at heads size ?
-  jump finish
-sort:
-  call document_cid_order heads[0,36] heads[36,36] work order ?
-  eq order 2 -> flip keep
-flip:
-  call delete_heads parent at heads[36,36] heads[0,36] size ?
-  jump finish
-keep:
-  call delete_heads parent at heads[0,36] heads[36,36] size ?
+  invoke composite_delta_block(entries, version, priority, 2, parent, at) ?;
+  if length == 0 {
+    size = at;
+    goto finish;
+  }
+  if length == 36 {
+    invoke cbor_single_head_at(parent, at, heads, size) ?;
+    goto finish;
+  }
+  invoke document_cid_order(heads[0,36], heads[36,36], work, order) ?;
+  if order == 2 {
+    invoke delete_heads(parent, at, heads[36,36], heads[0,36], size) ?;
+    goto finish;
+  }
+  invoke delete_heads(parent, at, heads[0,36], heads[36,36], size) ?;
 finish:
-  call document_block_cid parent[0,size] work frame ?
-  set written size
-  return ok
+  invoke document_block_cid(parent[0,size], work, frame) ?;
+  written = size;
+  return ok;
+}
 end

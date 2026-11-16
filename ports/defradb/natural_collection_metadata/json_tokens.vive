@@ -51,19 +51,21 @@ private table metadata_offsets u16
 end
 
 proc metadata_literal in token:word out:mutbytes at:word next?:word ok = next err =
-  locals first:word stop:word pos:word octet:word
-  call metadata_offsets token => first ?
-  add stop token 1
-  call metadata_offsets stop ?
-  set pos at
+surface frame {
+  let first:word, stop:word, pos:word, octet:word;
+  invoke metadata_offsets(token, =>, first) ?;
+  stop = token +% 1;
+  invoke metadata_offsets(stop) ?;
+  pos = at;
 copy:
-  lt first stop else finish
-  call metadata_octets first => octet ?
-  bytes.store out pos octet ?
-  add pos pos 1
-  add first first 1
-  jump copy
+  guard first < stop else finish;
+  invoke metadata_octets(first, =>, octet) ?;
+  out[pos] = octet;
+  pos = pos +% 1;
+  first = first +% 1;
+  goto copy;
 finish:
-  set next pos
-  return ok
+  next = pos;
+  return ok;
+}
 end

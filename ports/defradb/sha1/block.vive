@@ -2,6 +2,8 @@
 import rounds.vive
 
 proc sha1_compress in context:mutbytes ok = err =
-  call sha1_compress_portable context ?
-  return ok
+surface frame {
+  invoke sha1_compress_portable(context) ?;
+  return ok;
+}
 end

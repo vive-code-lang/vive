@@ -2,6 +2,8 @@
 import head.vive
 
 proc encode in major:word value:word output:mutbytes written?:word ok = written err =
-  call cbor_head major value output written ?
-  return ok
+surface frame {
+  invoke cbor_head(major, value, output, written) ?;
+  return ok;
+}
 end

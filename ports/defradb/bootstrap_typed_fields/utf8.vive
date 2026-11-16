@@ -1,53 +1,53 @@
 # Validate complete UTF-8 scalars before accepting bytes as text.
 proc valid_utf8 in src:bytes ok = err =
-  locals size:word i:word byte:word point:word minimum:word remaining:word
-  bytes.len size src
-  set i 0
+surface frame {
+  let size:word, i:word, byte:word, point:word, minimum:word, remaining:word;
+  size = src.len;
+  i = 0;
 next:
-  lt i size else done
-  bytes.load byte src i else invalid
-  add i i 1
-  lt byte 128 -> next multibyte
+  guard i < size else done;
+  bytes.load(byte, src, i) else invalid;
+  i = i +% 1;
+  guard byte < 128 -> next, multibyte;
 multibyte:
-  lt byte 194 -> invalid length
+  guard byte < 194 -> invalid, length;
 length:
-  lt byte 224 -> two larger
-two:
-  and point byte 31
-  set minimum 128
-  set remaining 1
-  jump tail
-larger:
-  lt byte 240 -> three four
-three:
-  and point byte 15
-  set minimum 2048
-  set remaining 2
-  jump tail
-four:
-  lt byte 245 else invalid
-  and point byte 7
-  set minimum 65536
-  set remaining 3
+  if byte < 224 {
+    point = byte & 31;
+    minimum = 128;
+    remaining = 1;
+    goto tail;
+  }
+  if byte < 240 {
+    point = byte & 15;
+    minimum = 2048;
+    remaining = 2;
+    goto tail;
+  }
+  guard byte < 245 else invalid;
+  point = byte & 7;
+  minimum = 65536;
+  remaining = 3;
 tail:
-  bytes.load byte src i else invalid
-  lt byte 128 -> invalid upper
+  bytes.load(byte, src, i) else invalid;
+  guard byte < 128 -> invalid, upper;
 upper:
-  lt byte 192 else invalid
-  shl point point 6
-  and byte byte 63
-  add point point byte
-  add i i 1
-  sub remaining remaining 1
-  eq remaining 0 -> scalar tail
+  guard byte < 192 else invalid;
+  shl(point, point, 6);
+  byte = byte & 63;
+  point = point +% byte;
+  i = i +% 1;
+  remaining = remaining -% 1;
+  guard remaining == 0 -> scalar, tail;
 scalar:
-  le minimum point else invalid
-  le point 0x10ffff else invalid
-  lt point 0xd800 -> next surrogate
+  guard minimum <= point else invalid;
+  guard point <= 0x10ffff else invalid;
+  guard point < 0xd800 -> next, surrogate;
 surrogate:
-  lt point 0xe000 -> invalid next
+  guard point < 0xe000 -> invalid, next;
 done:
-  return ok
+  return ok;
 invalid:
-  return err
+  return err;
+}
 end

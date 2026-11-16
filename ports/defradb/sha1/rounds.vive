@@ -1,125 +1,135 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 private proc sha1_rotate in value:word count:word ok = err =
-  locals left:word right:word shift:word
-  shl left value count
-  sub shift 32 count
-  shr right value shift
-  or value left right
-  and value value 0xffffffff
-  return ok
+surface frame {
+  let left:word, right:word, shift:word;
+  shl(left, value, count);
+  shift = 32 -% count;
+  shr(right, value, shift);
+  value = left | right;
+  value = value & 0xffffffff;
+  return ok;
+}
 end
 
 private proc sha1_schedule_at in ring:bytes round:word value:word ok = err =
-  locals offset:word
-  and offset round 15
-  shl offset offset 2
-  bytes.read value ring offset u32be ?
-  return ok
+surface frame {
+  let offset:word;
+  offset = round & 15;
+  shl(offset, offset, 2);
+  value = ring.u32be[offset];
+  return ok;
+}
 end
 
 private proc sha1_schedule in ring:mutbytes round:word value:word ok = err =
-  locals index:word part:word offset:word w:word
-  set w 0
-  set part 0
-  call sha1_schedule_at ring round w ?
-  lt round 16 -> done expand
-expand:
-  sub index round 3
-  call sha1_schedule_at ring index part ?
-  xor w w part
-  sub index round 8
-  call sha1_schedule_at ring index part ?
-  xor w w part
-  sub index round 14
-  call sha1_schedule_at ring index part ?
-  xor w w part
-  call sha1_rotate w 1 ?
-  and offset round 15
-  shl offset offset 2
-  bytes.write ring offset u32be w ?
-done:
-  set value w
-  return ok
+surface frame {
+  let index:word, part:word, offset:word, w:word;
+  w = 0;
+  part = 0;
+  invoke sha1_schedule_at(ring, round, w) ?;
+  if !(round < 16) {
+    index = round -% 3;
+    invoke sha1_schedule_at(ring, index, part) ?;
+    w = w ^ part;
+    index = round -% 8;
+    invoke sha1_schedule_at(ring, index, part) ?;
+    w = w ^ part;
+    index = round -% 14;
+    invoke sha1_schedule_at(ring, index, part) ?;
+    w = w ^ part;
+    invoke sha1_rotate(w, 1) ?;
+    offset = round & 15;
+    shl(offset, offset, 2);
+    ring.u32be[offset] = w;
+  }
+  value = w;
+  return ok;
+}
 end
 
 private proc sha1_accumulate in context:mutbytes offset:word value:word ok = err =
-  locals old:word
-  bytes.read old context offset u32be ?
-  add value value old
-  and value value 0xffffffff
-  bytes.write context offset u32be value ?
-  return ok
+surface frame {
+  let old:word;
+  old = context.u32be[offset];
+  value = value +% old;
+  value = value & 0xffffffff;
+  context.u32be[offset] = value;
+  return ok;
+}
 end
 
 private proc sha1_round in ring:mutbytes round:word a:word b:word c:word d:word e:word ok = err =
-  locals w:word f:word k:word temp:word
-  set w 0
-  call sha1_schedule ring round w ?
-  lt round 20 -> choose middle
-middle:
-  lt round 40 -> parity1 late
-late:
-  lt round 60 -> majority parity2
-choose:
-  xor f c d
-  and f f b
-  xor f f d
-  set k 0x5a827999
-  jump rotate
+surface frame {
+  let w:word, f:word, k:word, temp:word;
+  w = 0;
+  invoke sha1_schedule(ring, round, w) ?;
+  if !(round < 20) {
+    guard round < 40 -> parity1, late;
+  late:
+    guard round < 60 -> majority, parity2;
+  }
+  f = c ^ d;
+  f = f & b;
+  f = f ^ d;
+  k = 0x5a827999;
+  goto rotate;
 parity1:
-  set k 0x6ed9eba1
-  jump parity
+  k = 0x6ed9eba1;
+  goto parity;
 majority:
-  or f b c
-  and f f d
-  and temp b c
-  or f f temp
-  set k 0x8f1bbcdc
-  jump rotate
+  f = b | c;
+  f = f & d;
+  temp = b & c;
+  f = f | temp;
+  k = 0x8f1bbcdc;
+  goto rotate;
 parity2:
-  set k 0xca62c1d6
+  k = 0xca62c1d6;
 parity:
-  xor f b c
-  xor f f d
+  f = b ^ c;
+  f = f ^ d;
 rotate:
-  set temp a
-  call sha1_rotate temp 5 ?
-  add temp temp f
-  add temp temp e
-  add temp temp k
-  add temp temp w
-  call sha1_rotate b 30 ?
-  and e temp 0xffffffff
-  return ok
+  temp = a;
+  invoke sha1_rotate(temp, 5) ?;
+  temp = temp +% f;
+  temp = temp +% e;
+  temp = temp +% k;
+  temp = temp +% w;
+  invoke sha1_rotate(b, 30) ?;
+  e = temp & 0xffffffff;
+  return ok;
+}
 end
 
 proc sha1_compress_portable in context:mutbytes ok = err =
-  locals a:word b:word c:word d:word e:word round:word
-  bytes.read a context 0 u32be ?
-  bytes.read b context 4 u32be ?
-  bytes.read c context 8 u32be ?
-  bytes.read d context 12 u32be ?
-  bytes.read e context 16 u32be ?
+surface frame {
+  let a:word, b:word, c:word, d:word, e:word, round:word;
+  a = context.u32be[0];
+  b = context.u32be[4];
+  c = context.u32be[8];
+  d = context.u32be[12];
+  e = context.u32be[16];
   # Five rounds rotate the working words back to their original positions.
-  set round 0
+  round = 0;
 next:
-  lt round 80 else finish
-  call sha1_round context[28,64] round a b c d e ?
-  add round round 1
-  call sha1_round context[28,64] round e a b c d ?
-  add round round 1
-  call sha1_round context[28,64] round d e a b c ?
-  add round round 1
-  call sha1_round context[28,64] round c d e a b ?
-  add round round 1
-  call sha1_round context[28,64] round b c d e a ?
-  add round round 1
-  jump next
+  guard round < 80 else finish;
+  invoke sha1_round(context[28,64], round, a, b, c, d, e) ?;
+  round = round +% 1;
+  invoke sha1_round(context[28,64], round, e, a, b, c, d) ?;
+  round = round +% 1;
+  invoke sha1_round(context[28,64], round, d, e, a, b, c) ?;
+  round = round +% 1;
+  invoke sha1_round(context[28,64], round, c, d, e, a, b) ?;
+  round = round +% 1;
+  invoke sha1_round(context[28,64], round, b, c, d, e, a) ?;
+  round = round +% 1;
+  goto next;
 finish:
-  call sha1_accumulate context 0 a ?
-  call sha1_accumulate context 4 b ?
-  call sha1_accumulate context 8 c ?
-  call sha1_accumulate context 12 d ?
-  call sha1_accumulate context 16 e ?
-  return ok
+  invoke sha1_accumulate(context, 0, a) ?;
+  invoke sha1_accumulate(context, 4, b) ?;
+  invoke sha1_accumulate(context, 8, c) ?;
+  invoke sha1_accumulate(context, 12, d) ?;
+  invoke sha1_accumulate(context, 16, e) ?;
+  return ok;
+}
 end

@@ -5,284 +5,294 @@ import ../genesis_block/delete.vive
 import ../dag_history/edges.vive
 
 private proc same_bytes in a:bytes b:bytes ok = err =
-  locals same:word
-  call byte_equal a b same ?
-  eq same 1 ?
-  return ok
+surface frame {
+  let same:word;
+  invoke byte_equal(a, b, same) ?;
+  guard same == 1;
+  return ok;
+}
 end
 
 private proc match_body in row:bytes slot:word expected:bytes ok = err =
-  locals cid:word start:word size:word
-  call block_slot row slot cid start size ?
-  call same_bytes row[start,size] expected ?
-  return ok
+surface frame {
+  let cid:word, start:word, size:word;
+  invoke block_slot(row, slot, cid, start, size) ?;
+  invoke same_bytes(row[start,size], expected) ?;
+  return ok;
+}
 end
 
 # Every claimed CID must digest the complete submitted body. The checked edge
 # decoder rejects malformed or trailing CBOR, including malformed later links.
 private proc check_block in row:bytes slot:word work:mutbytes ok = err =
-  locals cid:word start:word n:word cap:word pad:word rest:word count:word
-  call block_slot row slot cid start n ?
-  select.eq cap slot 2 384 320
-  add pad start n
-  sub rest cap n
-  call store_zero row[pad,rest] ?
-  eq n 0 -> empty verify
-empty:
-  call store_zero row[cid,36] ?
-  return ok
-verify:
-  call document_block_cid row[start,n] work[0,136] work[136,36] ?
-  call same_bytes work[136,36] row[cid,36] ?
-  call dependency_offsets row[start,n] work[172,24] count ?
-  return ok
+surface frame {
+  let cid:word, start:word, n:word, cap:word, pad:word, rest:word, count:word;
+  invoke block_slot(row, slot, cid, start, n) ?;
+  select.eq(cap, slot, 2, 384, 320);
+  pad = start +% n;
+  rest = cap -% n;
+  invoke store_zero(row[pad,rest]) ?;
+  if n == 0 {
+    invoke store_zero(row[cid,36]) ?;
+    return ok;
+  }
+  invoke document_block_cid(row[start,n], work[0,136], work[136,36]) ?;
+  invoke same_bytes(work[136,36], row[cid,36]) ?;
+  invoke dependency_offsets(row[start,n], work[172,24], count) ?;
+  return ok;
+}
 end
 
 # Rebuild the old complete generation from the last write to each slot.
 # Its 30-byte header is the native producer's existing generation_at layout.
 private proc prior_generation in past:bytes count:word doc:bytes old:mutbytes ok = err =
-  locals slot:word base:word start:word width:word height:word pos:word h:word w:word copied:word
-  set slot 0
-  set pos 30
+surface frame {
+  let slot:word, base:word, start:word, width:word, height:word, pos:word, h:word, w:word, copied:word;
+  slot = 0;
+  pos = 30;
 next:
-  call store_latest past count doc slot base start width height ?
-  mul h slot 8
-  bytes.write old h u64be height ?
-  mul w slot 2
-  add w w 24
-  bytes.write old w u16be width ?
-  call byte_copy past[start,width] old[pos,width] copied ?
-  add pos pos width
-  drop base
-  drop start
-  drop width
-  drop height
-  drop copied
-  add slot slot 1
-  lt slot 3 -> next done
+  invoke store_latest(past, count, doc, slot, base, start, width, height) ?;
+  h = slot *% 8;
+  old.u64be[h] = height;
+  w = slot *% 2;
+  w = w +% 24;
+  old.u16be[w] = width;
+  invoke byte_copy(past[start,width], old[pos,width], copied) ?;
+  pos = pos +% width;
+  drop(base);
+  drop(start);
+  drop(width);
+  drop(height);
+  drop(copied);
+  slot = slot +% 1;
+  guard slot < 3 -> next, done;
 done:
-  return ok
+  return ok;
+}
 end
 
 private proc matches_create in layout:bytes cmd:bytes row:bytes work:mutbytes ok = err =
-  locals first:word other:word a:word b:word p:word reason:word
-  call natural_genesis layout cmd work first a b p reason -> compare invalid
+surface frame {
+  let first:word, other:word, a:word, b:word, p:word, reason:word;
+  invoke natural_genesis(layout, cmd, work, first, a, b, p, reason) -> compare, invalid;
 compare:
-  xor other first 1
-  call match_body row first work[80,a] ?
-  call match_body row other work[400,b] ?
-  call match_body row 2 work[720,p] ?
-  call same_bytes row[258,40] work[1423,40] ?
-  return ok
+  other = first ^ 1;
+  invoke match_body(row, first, work[80,a]) ?;
+  invoke match_body(row, other, work[400,b]) ?;
+  invoke match_body(row, 2, work[720,p]) ?;
+  invoke same_bytes(row[258,40], work[1423,40]) ?;
+  return ok;
 invalid:
-  return err
+  return err;
+}
 end
 
 private proc match_changed_field in row:bytes slot:word old:bytes new:bytes ok = err =
-  locals prev:word pos:word n:word height:word start:word width:word
-  call generation_at old slot prev pos n ?
-  call generation_at new slot height start width ?
-  eq prev height -> unchanged changed
-unchanged:
-  call match_body row slot new[0,0] ?
-  return ok
-changed:
-  call match_body row slot new[start,width] ?
-  return ok
+surface frame {
+  let prev:word, pos:word, n:word, height:word, start:word, width:word;
+  invoke generation_at(old, slot, prev, pos, n) ?;
+  invoke generation_at(new, slot, height, start, width) ?;
+  if prev == height {
+    invoke match_body(row, slot, new[0,0]) ?;
+    return ok;
+  }
+  invoke match_body(row, slot, new[start,width]) ?;
+  return ok;
+}
 end
 
 private proc matches_patch in layout:bytes cmd:bytes row:bytes old:bytes work:mutbytes image:mutbytes command:mutbytes ok = err =
-  locals n:word op:word selector:word width:word end:word count:word copied:word reason:word generation:PackedBytes h:word pos:word size:word
-  bytes.len n cmd
-  le 43 n ?
-  call same_bytes cmd[3,40] row[258,40] ?
-  bytes.load op cmd 1 ?
-  bytes.load selector cmd 2 ?
-  bytes.write command 0 u16be 0x0107 ?
-  bytes.store command 2 0 ?
-  eq op 20 -> single multi
-single:
-  bytes.load width cmd 43 ?
-  add end width 44
-  eq n end ?
-  bytes.store command 3 selector ?
-  bytes.store command 4 width ?
-  call byte_copy cmd[44,width] command[5,width] copied ?
-  add end width 5
-  set count 1
-  jump generate
-multi:
-  eq op 24 ?
-  le selector 2 ?
-  sub width n 43
-  call byte_copy cmd[43,width] command[3,width] copied ?
-  add end width 3
-  set count selector
+surface frame {
+  let n:word, op:word, selector:word, width:word, end:word, count:word, copied:word, reason:word, generation:PackedBytes, h:word, pos:word, size:word;
+  n = cmd.len;
+  guard 43 <= n;
+  invoke same_bytes(cmd[3,40], row[258,40]) ?;
+  op = cmd[1];
+  selector = cmd[2];
+  command.u16be[0] = 0x0107;
+  command[2] = 0;
+  if op == 20 {
+    width = cmd[43];
+    end = width +% 44;
+    guard n == end;
+    command[3] = selector;
+    command[4] = width;
+    invoke byte_copy(cmd[44,width], command[5,width], copied) ?;
+    end = width +% 5;
+    count = 1;
+    goto generate;
+  }
+  guard op == 24;
+  guard selector <= 2;
+  width = n -% 43;
+  invoke byte_copy(cmd[43,width], command[3,width], copied) ?;
+  end = width +% 3;
+  count = selector;
 generate:
-  call natural_successor layout command end count old work image generation reason -> compare invalid
+  invoke natural_successor(layout, command, end, count, old, work, image, generation, reason) -> compare, invalid;
 compare:
-  drop generation
-  call match_changed_field row 0 old image ?
-  call match_changed_field row 1 old image ?
-  call generation_at image 2 h pos size ?
-  call match_body row 2 image[pos,size] ?
-  return ok
+  drop(generation);
+  invoke match_changed_field(row, 0, old, image) ?;
+  invoke match_changed_field(row, 1, old, image) ?;
+  invoke generation_at(image, 2, h, pos, size) ?;
+  invoke match_body(row, 2, image[pos,size]) ?;
+  return ok;
 invalid:
-  return err
+  return err;
+}
 end
 
 private proc matches_delete in layout:bytes cmd:bytes row:bytes old:bytes work:mutbytes ok = err =
-  locals n:word h:word pos:word width:word size:word
-  bytes.len n cmd
-  eq n 42 ?
-  call same_bytes cmd[2,40] row[258,40] ?
-  call match_body row 0 cmd[0,0] ?
-  call match_body row 1 cmd[0,0] ?
-  call generation_at old 2 h pos width ?
-  call document_delete layout[1,59] row[298,36] h work[720,384] work[1104,136] work[1240,36] size ?
-  call match_body row 2 work[720,size] ?
-  return ok
+surface frame {
+  let n:word, h:word, pos:word, width:word, size:word;
+  n = cmd.len;
+  guard n == 42;
+  invoke same_bytes(cmd[2,40], row[258,40]) ?;
+  invoke match_body(row, 0, cmd[0,0]) ?;
+  invoke match_body(row, 1, cmd[0,0]) ?;
+  invoke generation_at(old, 2, h, pos, width) ?;
+  invoke document_delete(layout[1,59], row[298,36], h, work[720,384], work[1104,136], work[1240,36], size) ?;
+  invoke match_body(row, 2, work[720,size]) ?;
+  return ok;
+}
 end
 
 # An absent dependency must not be hidden by another submitted field. The
 # subsequent canonical reconstruction binds every dependency to its own role.
 private proc known_edges in past:bytes count:word row:bytes slot:word work:mutbytes ok = err =
-  locals c:word start:word n:word total:word i:word a:word at:word pos:word width:word f:word same:word size:word begin:word cid:word
-  call block_slot row slot c start n ?
-  eq n 0 -> done decode
+surface frame {
+  let c:word, start:word, n:word, total:word, i:word, a:word, at:word, pos:word, width:word, f:word, same:word, size:word, begin:word, cid:word;
+  invoke block_slot(row, slot, c, start, n) ?;
+  guard n == 0 -> done, decode;
 decode:
-  call dependency_offsets row[start,n] work total ?
-  set i 0
+  invoke dependency_offsets(row[start,n], work, total) ?;
+  i = 0;
 next:
-  eq i total -> done load
+  guard i == total -> done, load;
 load:
-  mul a i 8
-  bytes.read at work a u64le ?
-  add at start at
-  call store_body past count row[at,36] pos width ?
-  eq width 0 -> new found
-new:
-  set f 0
-field:
-  lt f 2 ?
-  call block_slot row f cid begin size ?
-  call byte_equal row[cid,36] row[at,36] same ?
-  drop cid
-  drop begin
-  drop size
-  eq same 1 -> in_batch another
-another:
-  drop same
-  add f f 1
-  jump field
-in_batch:
-  drop same
-found:
-  drop pos
-  drop width
-  add i i 1
-  jump next
+  a = i *% 8;
+  at = work.u64le[a];
+  at = start +% at;
+  invoke store_body(past, count, row[at,36], pos, width) ?;
+  if width == 0 {
+    f = 0;
+  field:
+    guard f < 2;
+    invoke block_slot(row, f, cid, begin, size) ?;
+    invoke byte_equal(row[cid,36], row[at,36], same) ?;
+    drop(cid);
+    drop(begin);
+    drop(size);
+    if same != 1 {
+      drop(same);
+      f = f +% 1;
+      goto field;
+    }
+    drop(same);
+  }
+  drop(pos);
+  drop(width);
+  i = i +% 1;
+  goto next;
 done:
-  return ok
+  return ok;
+}
 end
 
 # 0 append, 1 exact retry, 2 invalid batch, 3 bad block, 4 missing predecessor,
 # 5 conflicting head/binding, 6 capacity. Only append can publish a new row.
 proc store_admit in past:bytes count:word row:mutbytes scratch:mutbytes replay:word decision?:word position?:word ok = decision position err =
-  locals n:word cmdlen:word version:word op:word pad:word tail:word repeat:word bindlen:word layoutlen:word binding:word last_bind:word layout:word pn:word last_pn:word base:word at:word width:word height:word previous:word same:word known:word known_width:word oldop:word code:word ticket:word
-  bytes.len n scratch
-  le 3855 n ?
-  le count 4096 ?
-  set ticket count
-  call record_envelope row count replay else invalid
-  bytes.load cmdlen row 2 else invalid
-  le 2 cmdlen else invalid
-  add pad 3 cmdlen
-  sub tail 255 cmdlen
-  call store_zero row[pad,tail] else invalid
-  bytes.load version row 3 else invalid
-  eq version 1 else invalid
-  bytes.load op row 4 else invalid
-  call store_retry past count row repeat else invalid
-  eq repeat count -> unseen seen
-seen:
-  eq replay 0 else invalid
-  set ticket repeat
-  set code 1
-  jump finish
-unseen:
-  call store_find_record past count 1 17 row[0,0] binding last_bind else invalid
-  eq op 17 -> bind document
-bind:
-  eq binding count else conflict
-  sub layoutlen cmdlen 2
-  call natural_mapping_valid row[5,layoutlen] else invalid
-  call store_zero row[258,1214] else invalid
-  jump accepted
-document:
-  lt binding count else missing
-  mul layout binding 1476
-  add layout layout 2
-  bytes.load bindlen past layout else invalid
-  add layout layout 3
-  sub layoutlen bindlen 2
-  call check_block row 0 scratch[0,196] else bad_block
-  call check_block row 1 scratch[0,196] else bad_block
-  call check_block row 2 scratch[0,196] else bad_block
-  call store_latest past count row[258,40] 2 base at width height else invalid
-  eq width 0 -> create current
-create:
-  eq op 18 else missing
-  call store_find_record past count 2 1 row[258,40] pn last_pn else invalid
-  eq pn count else conflict
-  call store_zero row[298,36] else missing
-  call matches_create past[layout,layoutlen] row[3,cmdlen] row scratch[0,1463] else invalid
-  jump edges
-current:
-  eq op 18 -> conflict predecessor
+surface frame {
+  let n:word, cmdlen:word, version:word, op:word, pad:word, tail:word, repeat:word, bindlen:word, layoutlen:word, binding:word, last_bind:word, layout:word, pn:word, last_pn:word, base:word, at:word, width:word, height:word, previous:word, same:word, known:word, known_width:word, oldop:word, code:word, ticket:word;
+  n = scratch.len;
+  guard 3855 <= n;
+  guard count <= 4096;
+  ticket = count;
+  invoke record_envelope(row, count, replay) else invalid;
+  bytes.load(cmdlen, row, 2) else invalid;
+  guard 2 <= cmdlen else invalid;
+  pad = 3 +% cmdlen;
+  tail = 255 -% cmdlen;
+  invoke store_zero(row[pad,tail]) else invalid;
+  bytes.load(version, row, 3) else invalid;
+  guard version == 1 else invalid;
+  bytes.load(op, row, 4) else invalid;
+  invoke store_retry(past, count, row, repeat) else invalid;
+  if repeat != count {
+    guard replay == 0 else invalid;
+    ticket = repeat;
+    code = 1;
+    goto finish;
+  }
+  invoke store_find_record(past, count, 1, 17, row[0,0], binding, last_bind) else invalid;
+  if op == 17 {
+    guard binding == count else conflict;
+    layoutlen = cmdlen -% 2;
+    invoke natural_mapping_valid(row[5,layoutlen]) else invalid;
+    invoke store_zero(row[258,1214]) else invalid;
+    goto accepted;
+  }
+  guard binding < count else missing;
+  layout = binding *% 1476;
+  layout = layout +% 2;
+  bytes.load(bindlen, past, layout) else invalid;
+  layout = layout +% 3;
+  layoutlen = bindlen -% 2;
+  invoke check_block(row, 0, scratch[0,196]) else bad_block;
+  invoke check_block(row, 1, scratch[0,196]) else bad_block;
+  invoke check_block(row, 2, scratch[0,196]) else bad_block;
+  invoke store_latest(past, count, row[258,40], 2, base, at, width, height) else invalid;
+  if width == 0 {
+    guard op == 18 else missing;
+    invoke store_find_record(past, count, 2, 1, row[258,40], pn, last_pn) else invalid;
+    guard pn == count else conflict;
+    invoke store_zero(row[298,36]) else missing;
+    invoke matches_create(past[layout,layoutlen], row[3,cmdlen], row, scratch[0,1463]) else invalid;
+    goto edges;
+  }
+  guard op == 18 -> conflict, predecessor;
 predecessor:
-  add previous base 1050
-  call byte_equal past[previous,36] row[298,36] same else invalid
-  eq same 1 -> live stale
-stale:
-  call store_body past count row[298,36] known known_width else invalid
-  eq known_width 0 -> missing conflict
-live:
-  add oldop base 4
-  bytes.load oldop past oldop else invalid
-  eq oldop 25 -> conflict update
+  previous = base +% 1050;
+  invoke byte_equal(past[previous,36], row[298,36], same) else invalid;
+  if same != 1 {
+    invoke store_body(past, count, row[298,36], known, known_width) else invalid;
+    guard known_width == 0 -> missing, conflict;
+  }
+  oldop = base +% 4;
+  bytes.load(oldop, past, oldop) else invalid;
+  guard oldop == 25 -> conflict, update;
 update:
-  call prior_generation past count row[258,40] scratch[1463,1060] else invalid
-  eq op 25 -> deleted edited
-deleted:
-  call matches_delete past[layout,layoutlen] row[3,cmdlen] row scratch[1463,1060] scratch[0,1463] else invalid
-  jump edges
-edited:
-  call known_edges past count row 0 scratch[0,24] else missing
-  call known_edges past count row 1 scratch[0,24] else missing
-  call matches_patch past[layout,layoutlen] row[3,cmdlen] row scratch[1463,1060] scratch[0,1463] scratch[2523,1060] scratch[3583,272] else invalid
+  invoke prior_generation(past, count, row[258,40], scratch[1463,1060]) else invalid;
+  if op == 25 {
+    invoke matches_delete(past[layout,layoutlen], row[3,cmdlen], row, scratch[1463,1060], scratch[0,1463]) else invalid;
+    goto edges;
+  }
+  invoke known_edges(past, count, row, 0, scratch[0,24]) else missing;
+  invoke known_edges(past, count, row, 1, scratch[0,24]) else missing;
+  invoke matches_patch(past[layout,layoutlen], row[3,cmdlen], row, scratch[1463,1060], scratch[0,1463], scratch[2523,1060], scratch[3583,272]) else invalid;
 edges:
-  call known_edges past count row 2 scratch[0,24] else missing
+  invoke known_edges(past, count, row, 2, scratch[0,24]) else missing;
 accepted:
-  lt count 4096 else full
-  set code 0
-  jump finish
+  guard count < 4096 else full;
+  code = 0;
+  goto finish;
 invalid:
-  set code 2
-  jump finish
+  code = 2;
+  goto finish;
 bad_block:
-  set code 3
-  jump finish
+  code = 3;
+  goto finish;
 missing:
-  set code 4
-  jump finish
+  code = 4;
+  goto finish;
 conflict:
-  set code 5
-  jump finish
+  code = 5;
+  goto finish;
 full:
-  set code 6
+  code = 6;
 finish:
-  set decision code
-  set position ticket
-  return ok
+  decision = code;
+  position = ticket;
+  return ok;
+}
 end

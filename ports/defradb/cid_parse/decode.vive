@@ -1,101 +1,102 @@
 # Match unsigned-varint 0.8's read_u64: a nonzero terminating tenth byte is
 # shifted at bit 63 with u64 arithmetic. A continued tenth byte refuses.
 private proc read_varint in input:bytes pos:word value:word reason:word ok = err =
-  locals size:word shift:word octet:word part:word
-  bytes.len size input
-  set value 0
-  set shift 0
-  set reason 0
+surface frame {
+  let size:word, shift:word, octet:word, part:word;
+  size = input.len;
+  value = 0;
+  shift = 0;
+  reason = 0;
 next:
-  lt pos size else eof
-  bytes.load octet input pos ?
-  add pos pos 1
-  and part octet 127
-  shl part part shift
-  or value value part
-  lt octet 128 -> last continued
-continued:
-  eq shift 63 -> invalid advance
-advance:
-  add shift shift 7
-  jump next
-last:
-  eq octet 0 -> zero done
+  guard pos < size else eof;
+  octet = input[pos];
+  pos = pos +% 1;
+  part = octet & 127;
+  shl(part, part, shift);
+  value = value | part;
+  if !(octet < 128) {
+    guard shift == 63 -> invalid, advance;
+  advance:
+    shift = shift +% 7;
+    goto next;
+  }
+  guard octet == 0 -> zero, done;
 zero:
-  eq shift 0 -> done invalid
+  guard shift == 0 -> done, invalid;
 eof:
-  set reason 1
-  return ok
+  reason = 1;
+  return ok;
 invalid:
-  set reason 2
+  reason = 2;
 done:
-  return ok
+  return ok;
+}
 end
 
 # Return a borrowed digest range inside the first complete CID.
 proc decode in input:bytes status?:word version?:word codec?:word hash?:word offset?:word length?:word consumed?:word ok = status version codec hash offset length consumed err =
-  locals pos:word v:word c:word h:word size:word why:word remaining:word endpos:word
-  set pos 0
-  set v 0
-  set c 0
-  set h 0
-  set size 0
-  set why 0
-  call read_varint input pos v why ?
-  eq why 0 else failed
-  call read_varint input pos c why ?
-  eq why 0 else failed
-  eq v 0x12 -> maybe_classic versioned
+surface frame {
+  let pos:word, v:word, c:word, h:word, size:word, why:word, remaining:word, endpos:word;
+  pos = 0;
+  v = 0;
+  c = 0;
+  h = 0;
+  size = 0;
+  why = 0;
+  invoke read_varint(input, pos, v, why) ?;
+  guard why == 0 else failed;
+  invoke read_varint(input, pos, c, why) ?;
+  guard why == 0 else failed;
+  guard v == 0x12 -> maybe_classic, versioned;
 maybe_classic:
-  eq c 0x20 -> classic versioned
+  guard c == 0x20 -> classic, versioned;
 classic:
-  set v 0
-  set c 0x70
-  set h 0x12
-  set size 32
-  set why 6
-  jump extent
+  v = 0;
+  c = 0x70;
+  h = 0x12;
+  size = 32;
+  why = 6;
+  goto extent;
 versioned:
-  eq v 1 -> multihash other_version
-other_version:
-  eq v 0 -> explicit_zero unknown_version
-explicit_zero:
-  set why 4
-  jump failed
-unknown_version:
-  set why 3
-  jump failed
-multihash:
-  call read_varint input pos h why ?
-  eq why 0 else invalid_multihash
-  call read_varint input pos size why ?
-  eq why 0 else invalid_multihash
-  le size 64 else invalid_multihash
-  set why 5
+  if v != 1 {
+    if v == 0 {
+      why = 4;
+      goto failed;
+    }
+    why = 3;
+    goto failed;
+  }
+  invoke read_varint(input, pos, h, why) ?;
+  guard why == 0 else invalid_multihash;
+  invoke read_varint(input, pos, size, why) ?;
+  guard why == 0 else invalid_multihash;
+  guard size <= 64 else invalid_multihash;
+  why = 5;
 extent:
-  bytes.len remaining input
-  sub remaining remaining pos
-  le size remaining -> complete failed
+  remaining = input.len;
+  remaining = remaining -% pos;
+  guard size <= remaining -> complete, failed;
 invalid_multihash:
-  set why 5
+  why = 5;
 failed:
-  set v 0
-  set c 0
-  set h 0
-  set pos 0
-  set size 0
-  set endpos 0
-  jump result
+  v = 0;
+  c = 0;
+  h = 0;
+  pos = 0;
+  size = 0;
+  endpos = 0;
+  goto result;
 complete:
-  set why 0
-  add endpos pos size
+  why = 0;
+  endpos = pos +% size;
 result:
-  set status why
-  set version v
-  set codec c
-  set hash h
-  set offset pos
-  set length size
-  set consumed endpos
-  return ok
+  status = why;
+  version = v;
+  codec = c;
+  hash = h;
+  offset = pos;
+  length = size;
+  consumed = endpos;
+  return ok;
+}
 end

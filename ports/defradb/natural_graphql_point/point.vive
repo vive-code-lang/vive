@@ -6,134 +6,133 @@ import ../../../core/std/byte_order.vive
 # Go's inclusive fetcher compares only the current DocID of each status stream.
 # Keep the live stream first on ties. An empty span is an exhausted stream.
 proc point_scan_stream in live:bytes retired:bytes stream?:word ok = stream err =
-  locals live_size:word retired_size:word order:word
-  bytes.len live_size live
-  bytes.len retired_size retired
-  eq live_size 0 -> only_retired have_live
-only_retired:
-  lt 0 retired_size ?
-  jump take_retired
-have_live:
-  eq retired_size 0 -> take_live compare
+surface frame {
+  let live_size:word, retired_size:word, order:word;
+  live_size = live.len;
+  retired_size = retired.len;
+  if live_size == 0 {
+    guard 0 < retired_size;
+    goto take_retired;
+  }
+  guard retired_size == 0 -> take_live, compare;
 compare:
-  call byte_compare live retired order ?
-  eq order 2 -> take_retired take_live
+  invoke byte_compare(live, retired, order) ?;
+  guard order == 2 -> take_retired, take_live;
 take_live:
-  set stream 0
-  return ok
+  stream = 0;
+  return ok;
 take_retired:
-  set stream 1
-  return ok
+  stream = 1;
+  return ok;
+}
 end
 
 # Resolve before document lookup. A valid layout returns 3 for an unknown name.
 proc point_field in layout:bytes name:bytes selection?:word ok = selection err =
-  locals n:word first:word last:word count:word slot:word tag:word start:word width:word same:word
-  call natural_mapping_valid layout ?
-  bytes.len n name
-  eq n 6 -> implicit try_deleted
-implicit:
-  bytes.read first name 0 u32be ?
-  eq first 0x5f646f63 -> suffix fields
-suffix:
-  bytes.read last name 4 u16be ?
-  eq last 0x4944 -> doc_id fields
-doc_id:
-  set selection 0
-  return ok
-try_deleted:
-  eq n 8 -> deleted_name try_type
-deleted_name:
-  bytes.read first name 0 u64be ?
-  eq first 0x5f64656c65746564 -> deleted fields
-deleted:
-  set selection 4
-  return ok
-try_type:
-  eq n 10 -> type_name fields
+surface frame {
+  let n:word, first:word, last:word, count:word, slot:word, tag:word, start:word, width:word, same:word;
+  invoke natural_mapping_valid(layout) ?;
+  n = name.len;
+  if n == 6 {
+    first = name.u32be[0];
+    guard first == 0x5f646f63 -> suffix, fields;
+  suffix:
+    last = name.u16be[4];
+    guard last == 0x4944 -> doc_id, fields;
+  doc_id:
+    selection = 0;
+    return ok;
+  }
+  if n == 8 {
+    first = name.u64be[0];
+    guard first == 0x5f64656c65746564 -> deleted, fields;
+  deleted:
+    selection = 4;
+    return ok;
+  }
+  guard n == 10 -> type_name, fields;
 type_name:
-  bytes.read first name 0 u64be ?
-  eq first 0x5f5f747970656e61 -> type_suffix fields
+  first = name.u64be[0];
+  guard first == 0x5f5f747970656e61 -> type_suffix, fields;
 type_suffix:
-  bytes.read last name 8 u16be ?
-  eq last 0x6d65 -> typename fields
+  last = name.u16be[8];
+  guard last == 0x6d65 -> typename, fields;
 typename:
-  set selection 5
-  return ok
+  selection = 5;
+  return ok;
 fields:
-  bytes.load count layout 0 ?
-  set slot 0
+  count = layout[0];
+  slot = 0;
 again:
-  call natural_mapping_field layout slot tag start width ?
-  call byte_equal layout[start,width] name same ?
-  eq same 1 -> found advance
-advance:
-  drop tag
-  drop start
-  drop width
-  drop same
-  add slot slot 1
-  lt slot count -> again missing
-missing:
-  set selection 3
-  return ok
-found:
-  add selection slot 1
-  return ok
+  invoke natural_mapping_field(layout, slot, tag, start, width) ?;
+  invoke byte_equal(layout[start,width], name, same) ?;
+  if same != 1 {
+    drop(tag);
+    drop(start);
+    drop(width);
+    drop(same);
+    slot = slot +% 1;
+    guard slot < count -> again, missing;
+  missing:
+    selection = 3;
+    return ok;
+  }
+  selection = slot +% 1;
+  return ok;
+}
 end
 
 # The host selects a row using its visibility policy. The unframed op29
 # payload is deleted | ordinal:u64be | lenA | cborA | lenB | cborB.
 proc point_value in layout:bytes collection:bytes doc:bytes row:bytes selection:word out:mutbytes at:word next?:word ok = next err =
-  locals n:word count:word deleted:word a_width:word b_width:word b:word endpos:word slot:word declared:word name:word name_width:word start:word width:word present:word
-  call natural_mapping_valid layout ?
-  bytes.load count layout 0 ?
-  bytes.len n doc
-  eq n 40 ?
-  bytes.len n row
-  bytes.load deleted row 0 ?
-  le deleted 1 ?
-  bytes.load a_width row 9 ?
-  le a_width 66 ?
-  add b 10 a_width
-  bytes.load b_width row b ?
-  le b_width 66 ?
-  add b b 1
-  add endpos b b_width
-  eq n endpos ?
-  eq count 1 -> only_one select
+surface frame {
+  let n:word, count:word, deleted:word, a_width:word, b_width:word, b:word, endpos:word, slot:word, declared:word, name:word, name_width:word, start:word, width:word, present:word;
+  invoke natural_mapping_valid(layout) ?;
+  count = layout[0];
+  n = doc.len;
+  guard n == 40;
+  n = row.len;
+  deleted = row[0];
+  guard deleted <= 1;
+  a_width = row[9];
+  guard a_width <= 66;
+  b = 10 +% a_width;
+  b_width = row[b];
+  guard b_width <= 66;
+  b = b +% 1;
+  endpos = b +% b_width;
+  guard n == endpos;
+  guard count == 1 -> only_one, select;
 only_one:
-  eq b_width 0 ?
+  guard b_width == 0;
 select:
-  eq selection 0 -> doc_id try_deleted
-try_deleted:
-  eq selection 4 -> deleted_value try_type
-deleted_value:
-  call json_boolean deleted out at next ?
-  return ok
-try_type:
-  eq selection 5 -> typename scalar
-typename:
-  bytes.len n collection
-  lt 0 n ?
-  call json_string collection out at next ?
-  return ok
-doc_id:
-  call json_string doc out at next ?
-  return ok
+  if selection != 0 {
+    if selection == 4 {
+      invoke json_boolean(deleted, out, at, next) ?;
+      return ok;
+    }
+    guard selection == 5 -> typename, scalar;
+  typename:
+    n = collection.len;
+    guard 0 < n;
+    invoke json_string(collection, out, at, next) ?;
+    return ok;
+  }
+  invoke json_string(doc, out, at, next) ?;
+  return ok;
 scalar:
-  le selection count ?
-  sub slot selection 1
-  call natural_mapping_field layout slot declared name name_width ?
-  select.eq start slot 0 10 b
-  select.eq width slot 0 a_width b_width
-  call json_scalar_present row[start,width] present ?
-  eq present 0 -> null value
-null:
-  bytes.write out at u32be 0x6e756c6c ?
-  add next at 4
-  return ok
-value:
-  call json_scalar_value declared row[start,width] out at next ?
-  return ok
+  guard selection <= count;
+  slot = selection -% 1;
+  invoke natural_mapping_field(layout, slot, declared, name, name_width) ?;
+  select.eq(start, slot, 0, 10, b);
+  select.eq(width, slot, 0, a_width, b_width);
+  invoke json_scalar_present(row[start,width], present) ?;
+  if present == 0 {
+    out.u32be[at] = 0x6e756c6c;
+    next = at +% 4;
+    return ok;
+  }
+  invoke json_scalar_value(declared, row[start,width], out, at, next) ?;
+  return ok;
+}
 end

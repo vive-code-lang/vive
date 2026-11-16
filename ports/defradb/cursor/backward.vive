@@ -2,49 +2,52 @@
 # append and evict the oldest scanned row (2), or exclude the boundary (3).
 # window is the host usize limit + 1, evaluated under the Rust build profile.
 proc backward_row in val indexed:word val bounded:word val window:word val count:word val has_before:word val before:str val has_id:word val id:str action?:word ok = action err = action
-  locals size:word
-  add size count 1
-  eq indexed 0 -> scan indexed_row
-indexed_row:
-  eq bounded 0 -> append indexed_window
-indexed_window:
-  lt size window -> append last_row
-scan:
-  eq has_before 0 -> scan_window check_id
+surface frame {
+  let size:word;
+  size = count +% 1;
+  if indexed != 0 {
+    guard bounded == 0 -> append, indexed_window;
+  indexed_window:
+    guard size < window -> append, last_row;
+  }
+  guard has_before == 0 -> scan_window, check_id;
 check_id:
-  eq has_id 0 -> scan_window check_boundary
+  guard has_id == 0 -> scan_window, check_boundary;
 check_boundary:
-  str-eq before id -> exclude scan_window
+  str-eq(before, id) -> exclude, scan_window;
 scan_window:
-  eq bounded 0 -> append check_window
+  guard bounded == 0 -> append, check_window;
 check_window:
-  lt window size -> evict append
+  guard window < size -> evict, append;
 append:
-  set action 0
-  return ok
+  action = 0;
+  return ok;
 last_row:
-  set action 1
-  return ok
+  action = 1;
+  return ok;
 evict:
-  set action 2
-  return ok
+  action = 2;
+  return ok;
 exclude:
-  set action 3
-  return ok
+  action = 3;
+  return ok;
+}
 end
 
 # The extra row detects hasPrev and is removed from the front of the page
 # in logical order. A before token implies a subsequent page.
 proc backward_finish in val bounded:word val limit:word val count:word val before:word val previous:word trim?:word has_prev?:word has_next?:word ok = trim has_prev has_next err = trim has_prev has_next
-  set trim 0
-  set has_prev previous
-  set has_next before
-  eq bounded 0 -> done check_limit
+surface frame {
+  trim = 0;
+  has_prev = previous;
+  has_next = before;
+  guard bounded == 0 -> done, check_limit;
 check_limit:
-  lt limit count -> extra done
+  guard limit < count -> extra, done;
 extra:
-  set trim 1
-  set has_prev 1
+  trim = 1;
+  has_prev = 1;
 done:
-  return ok
+  return ok;
+}
 end

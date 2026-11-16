@@ -7,118 +7,119 @@ import natural.vive
 # Only the checked program decides whether a response represents an accepted
 # mutation. A replayed read or refused operation invalidates the journal.
 private proc record_action in mode:word op:word response:bytes action?:word ok = action err =
-  locals reason:word
-  eq mode 0 -> answer canonical_live
+surface frame {
+  let reason:word;
+  guard mode == 0 -> answer, canonical_live;
 canonical_live:
-  eq mode 4 -> answer inspect
+  guard mode == 4 -> answer, inspect;
 inspect:
-  bytes.read reason response 0 u16be else failed
-  eq reason 0 else not_mutation
-  eq op 1 -> mutation maybe_update
+  bytes.read(reason, response, 0, u16be) else failed;
+  guard reason == 0 else not_mutation;
+  guard op == 1 -> mutation, maybe_update;
 maybe_update:
-  eq op 3 -> mutation maybe_delete
+  guard op == 3 -> mutation, maybe_delete;
 maybe_delete:
-  eq op 4 -> mutation maybe_batch
+  guard op == 4 -> mutation, maybe_batch;
 maybe_batch:
-  eq op 6 -> mutation maybe_patch
+  guard op == 6 -> mutation, maybe_patch;
 maybe_patch:
-  eq op 7 -> mutation maybe_schema
+  guard op == 7 -> mutation, maybe_schema;
 maybe_schema:
-  eq op 8 -> mutation maybe_create
+  guard op == 8 -> mutation, maybe_create;
 maybe_create:
-  eq op 9 -> mutation maybe_drop
+  guard op == 9 -> mutation, maybe_drop;
 maybe_drop:
-  eq op 11 -> mutation maybe_cross_batch
+  guard op == 11 -> mutation, maybe_cross_batch;
 maybe_cross_batch:
-  eq op 12 -> mutation maybe_retain
+  guard op == 12 -> mutation, maybe_retain;
 maybe_retain:
-  eq op 14 -> mutation maybe_receipt
+  guard op == 14 -> mutation, maybe_receipt;
 maybe_receipt:
-  eq op 15 -> mutation natural_bind
+  guard op == 15 -> mutation, natural_bind;
 natural_bind:
-  eq op 17 -> mutation natural_create
+  guard op == 17 -> mutation, natural_create;
 natural_create:
-  eq op 18 -> mutation natural_patch
+  guard op == 18 -> mutation, natural_patch;
 natural_patch:
-  eq op 20 -> mutation natural_multi_patch
+  guard op == 20 -> mutation, natural_multi_patch;
 natural_multi_patch:
-  eq op 24 -> mutation natural_delete
+  guard op == 24 -> mutation, natural_delete;
 natural_delete:
-  eq op 25 -> mutation not_mutation
+  guard op == 25 -> mutation, not_mutation;
 mutation:
-  eq mode 1 -> replayed canonical_replay
+  guard mode == 1 -> replayed, canonical_replay;
 canonical_replay:
-  eq mode 3 -> replayed append
+  guard mode == 3 -> replayed, append;
 append:
-  set action 2
-  return ok
+  action = 2;
+  return ok;
 not_mutation:
-  eq mode 1 -> bad reject_canonical
+  guard mode == 1 -> bad, reject_canonical;
 reject_canonical:
-  eq mode 3 -> bad answer
+  guard mode == 3 -> bad, answer;
 bad:
-  call invalid_record else failed
+  invoke invalid_record() else failed;
 failed:
-  return err
+  return err;
 replayed:
-  set action 0
-  return ok
+  action = 0;
+  return ok;
 answer:
-  set action 1
-  return ok
+  action = 1;
+  return ok;
+}
 end
 
 private proc dispatch in mode:word registry:TypedRegistry receipts:slots<PackedBytes> natural:slots<NaturalCollection> body:bytes scratch:mutbytes out:mutbytes size?:word effective?:word ok = size effective err =
-  locals version:word op:word reason:word ignored:word reply:word
-  bytes.load version body 0 else other
-  eq version 1 else other
-  bytes.load op body 1 else other
-  le 17 op else other
-  le op 26 -> natural maybe_store
+surface frame {
+  let version:word, op:word, reason:word, ignored:word, reply:word;
+  bytes.load(version, body, 0) else other;
+  guard version == 1 else other;
+  bytes.load(op, body, 1) else other;
+  guard 17 <= op else other;
+  guard op <= 26 -> natural, maybe_store;
 natural:
-  call apply_natural mode natural op body scratch out size ?
-  set effective op
-  return ok
+  invoke apply_natural(mode, natural, op, body, scratch, out, size) ?;
+  effective = op;
+  return ok;
 maybe_store:
-  le 3 mode else ordinary
-  le op 30 -> query canonical
-canonical:
-  eq mode 4 else unavailable
-  eq op 36 -> page group
-page:
-  call canonical_scan_ids body scratch[4224,1208] out size ?
-  jump store_reply
-group:
-  le op 34 else unavailable
-  eq op 32 -> stage control
-stage:
-  call apply_natural mode natural op body scratch out reply ?
-  bytes.read reason out 0 u16be ?
-  eq reason 0 -> group_done reject
-reject:
-  call store_group_control 35 0 ignored ?
-  jump group_done
-control:
-  call canonical_group_request op body out reply ?
-group_done:
-  set size reply
-  set effective op
-  return ok
-query:
-  call canonical_query op body scratch[4224,1208] out size ?
+  guard 3 <= mode else ordinary;
+  if !(op <= 30) {
+    guard mode == 4 else unavailable;
+    if op == 36 {
+      invoke canonical_scan_ids(body, scratch[4224,1208], out, size) ?;
+      goto store_reply;
+    }
+    guard op <= 34 else unavailable;
+    if op == 32 {
+      invoke apply_natural(mode, natural, op, body, scratch, out, reply) ?;
+      reason = out.u16be[0];
+      guard reason == 0 -> group_done, reject;
+    reject:
+      invoke store_group_control(35, 0, ignored) ?;
+      goto group_done;
+    }
+    invoke canonical_group_request(op, body, out, reply) ?;
+  group_done:
+    size = reply;
+    effective = op;
+    return ok;
+  }
+  invoke canonical_query(op, body, scratch[4224,1208], out, size) ?;
 store_reply:
-  set effective op
-  return ok
+  effective = op;
+  return ok;
 other:
-  le 3 mode -> unavailable ordinary
+  guard 3 <= mode -> unavailable, ordinary;
 unavailable:
-  bytes.write out 0 u16be 6 ?
-  set size 2
-  set effective 0
-  return ok
+  out.u16be[0] = 6;
+  size = 2;
+  effective = 0;
+  return ok;
 ordinary:
-  call apply_client registry receipts body scratch[0,64] out size effective ?
-  return ok
+  invoke apply_client(registry, receipts, body, scratch[0,64], out, size, effective) ?;
+  return ok;
+}
 end
 
 # The store is empty on first use. Its single resident owns the state across
@@ -126,98 +127,102 @@ end
 private record ClientState registry:TypedRegistry receipts:slots<PackedBytes> natural:slots<NaturalCollection>
 
 proc session_apply in state:slots<ClientState> mode:word body:bytes scratch:mutbytes out:mutbytes size?:word action?:word ok = size action err =
-  locals client:ClientState registry:TypedRegistry receipts:slots<PackedBytes> natural:slots<NaturalCollection> effective:word
-  slots.take state 0 client else initialize
-  unpack client registry receipts natural
-  jump apply
+surface frame {
+  let client:ClientState, registry:TypedRegistry, receipts:slots<PackedBytes>, natural:slots<NaturalCollection>, effective:word;
+  slots.take(state, 0, client) else initialize;
+  unpack(client, registry, receipts, natural);
+  goto apply;
 initialize:
-  slots.reserve state 1 else failed
-  call typed_registry_new registry else failed
-  slots.init receipts 0 else release_registry
-  slots.init natural 0 else release_receipts
+  slots.reserve(state, 1) else failed;
+  invoke typed_registry_new(registry) else failed;
+  slots.init(receipts, 0) else release_registry;
+  slots.init(natural, 0) else release_receipts;
 apply:
-  call dispatch mode registry receipts natural body scratch out size effective else release
-  call record_action mode effective out action else release_result
-  pack client registry receipts natural
-  slots.put state 0 client else impossible
-  return ok
+  invoke dispatch(mode, registry, receipts, natural, body, scratch, out, size, effective) else release;
+  invoke record_action(mode, effective, out, action) else release_result;
+  pack(client, registry, receipts, natural);
+  slots.put(state, 0, client) else impossible;
+  return ok;
 release_result:
-  drop size
+  drop(size);
 release:
-  drop natural
+  drop(natural);
 release_receipts:
-  drop receipts
+  drop(receipts);
 release_registry:
-  drop registry
+  drop(registry);
 failed:
-  return err
+  return err;
 impossible:
-  fault
+  fault();
+}
 end
 
 # Framed clients use reason 7 for both absent and deleted point mutations.
 private proc frame_point_status in body:bytes out:mutbytes ok = err =
-  locals reason:word command:word
-  bytes.read command body 0 u16be else done
-  eq command 0x0114 -> retired multi
+surface frame {
+  let reason:word, command:word;
+  bytes.read(command, body, 0, u16be) else done;
+  guard command == 0x0114 -> retired, multi;
 multi:
-  eq command 0x0118 -> retired delete
+  guard command == 0x0118 -> retired, delete;
 delete:
-  eq command 0x0119 else done
+  guard command == 0x0119 else done;
 retired:
-  bytes.read reason out 0 u16be ?
-  eq reason 20 else done
-  bytes.write out 0 u16be 7 ?
+  reason = out.u16be[0];
+  guard reason == 20 else done;
+  out.u16be[0] = 7;
 done:
-  return ok
+  return ok;
+}
 end
 
 proc session in input:mutbytes scratch:mutbytes out:mutbytes replies?:word ok = replies err =
-  locals state:slots<ClientState> length:word at:word byte:word size:word count:word mode:word action:word
-  set count 0
-  slots.init state 0 else failed
+surface frame {
+  let state:slots<ClientState>, length:word, at:word, byte:word, size:word, count:word, mode:word, action:word;
+  count = 0;
+  slots.init(state, 0) else failed;
 next:
-  call record_source mode else release
-  call next_octet length else release
-  eq length 256 -> done read
-read:
-  set at 0
-fill:
-  lt at length else apply
-  call next_octet byte else release
-  eq byte 256 -> truncated store
-store:
-  bytes.store input at byte else release
-  drop byte
-  add at at 1
-  jump fill
-apply:
-  call session_apply state mode input[0,length] scratch out size action else release
-  eq action 0 -> advance settle
-settle:
-  eq action 2 else answer
-  call save_record else release
-answer:
-  call frame_point_status input[0,length] out[0,size] else release
-  call send_reply out[0,size] else release
-  add count count 1
-advance:
-  drop action
-  drop mode
-  drop size
-  drop length
-  jump next
-truncated:
-  bytes.write out 0 u16be 1 else release
-  set size 2
-  call send_reply out[0,size] else release
-  add count count 1
-done:
-  set replies count
-  drop state
-  return ok
+  invoke record_source(mode) else release;
+  invoke next_octet(length) else release;
+  if length != 256 {
+    at = 0;
+  fill:
+    guard at < length else apply;
+    invoke next_octet(byte) else release;
+    guard byte == 256 -> truncated, store;
+  store:
+    bytes.store(input, at, byte) else release;
+    drop(byte);
+    at = at +% 1;
+    goto fill;
+  apply:
+    invoke session_apply(state, mode, input[0,length], scratch, out, size, action) else release;
+    if action != 0 {
+      guard action == 2 else answer;
+      invoke save_record() else release;
+    answer:
+      invoke frame_point_status(input[0,length], out[0,size]) else release;
+      invoke send_reply(out[0,size]) else release;
+      count = count +% 1;
+    }
+    drop(action);
+    drop(mode);
+    drop(size);
+    drop(length);
+    goto next;
+  truncated:
+    bytes.write(out, 0, u16be, 1) else release;
+    size = 2;
+    invoke send_reply(out[0,size]) else release;
+    count = count +% 1;
+  }
+  replies = count;
+  drop(state);
+  return ok;
 release:
-  drop state
+  drop(state);
 failed:
-  return err
+  return err;
+}
 end

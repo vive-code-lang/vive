@@ -4,58 +4,57 @@ import ../../../core/std/byte_copy.vive
 
 # Decode one scalar. Go quotes each bad input byte separately.
 proc quote_rune in text:bytes at:word point?:word width?:word ok = point width err =
-  locals first:word pos:word scalar:word remaining:word minimum:word ch:word
-  bytes.load first text at ?
-  lt first 128 -> ascii multibyte
-ascii:
-  set point first
-  set width 1
-  return ok
-multibyte:
-  lt first 194 -> invalid size
+surface frame {
+  let first:word, pos:word, scalar:word, remaining:word, minimum:word, ch:word;
+  first = text[at];
+  if first < 128 {
+    point = first;
+    width = 1;
+    return ok;
+  }
+  guard first < 194 -> invalid, size;
 size:
-  lt first 224 -> two larger
-two:
-  and scalar first 31
-  set minimum 128
-  set remaining 1
-  jump read
-larger:
-  lt first 240 -> three four
-three:
-  and scalar first 15
-  set minimum 2048
-  set remaining 2
-  jump read
-four:
-  lt first 245 else invalid
-  and scalar first 7
-  set minimum 65536
-  set remaining 3
+  if first < 224 {
+    scalar = first & 31;
+    minimum = 128;
+    remaining = 1;
+    goto read;
+  }
+  if first < 240 {
+    scalar = first & 15;
+    minimum = 2048;
+    remaining = 2;
+    goto read;
+  }
+  guard first < 245 else invalid;
+  scalar = first & 7;
+  minimum = 65536;
+  remaining = 3;
 read:
-  add pos at 1
+  pos = at +% 1;
 tail:
-  bytes.load ch text pos else invalid
-  sub ch ch 128
-  lt ch 64 else invalid
-  shl scalar scalar 6
-  or scalar scalar ch
-  add pos pos 1
-  sub remaining remaining 1
-  lt 0 remaining -> tail range
+  bytes.load(ch, text, pos) else invalid;
+  ch = ch -% 128;
+  guard ch < 64 else invalid;
+  shl(scalar, scalar, 6);
+  scalar = scalar | ch;
+  pos = pos +% 1;
+  remaining = remaining -% 1;
+  guard 0 < remaining -> tail, range;
 range:
-  le minimum scalar else invalid
-  le scalar 0x10ffff else invalid
-  sub ch scalar 0xd800
-  lt ch 0x800 -> invalid decoded
+  guard minimum <= scalar else invalid;
+  guard scalar <= 0x10ffff else invalid;
+  ch = scalar -% 0xd800;
+  guard ch < 0x800 -> invalid, decoded;
 decoded:
-  set point scalar
-  sub width pos at
-  return ok
+  point = scalar;
+  width = pos -% at;
+  return ok;
 invalid:
-  set point first
-  set width 0
-  return ok
+  point = first;
+  width = 0;
+  return ok;
+}
 end
 
 private table quote_control u8
@@ -64,115 +63,114 @@ end
 
 # Use two backslashes for a Go escape inside JSON, one for an outer HTML escape.
 private proc quote_hex in out:mutbytes at:word slashes:word letter:word value:word count:word next?:word ok = next err =
-  locals pos:word stop:word n:word digit:word i:word
-  bytes.store out at 92 ?
-  add pos at 1
-  eq slashes 2 -> twice prefix
-twice:
-  bytes.store out pos 92 ?
-  add pos pos 1
-prefix:
-  bytes.store out pos letter ?
-  add pos pos 1
-  add stop pos count
-  set i stop
-  set n value
+surface frame {
+  let pos:word, stop:word, n:word, digit:word, i:word;
+  out[at] = 92;
+  pos = at +% 1;
+  if slashes == 2 {
+    out[pos] = 92;
+    pos = pos +% 1;
+  }
+  out[pos] = letter;
+  pos = pos +% 1;
+  stop = pos +% count;
+  i = stop;
+  n = value;
 digits:
-  sub i i 1
-  and digit n 15
-  lt digit 10 -> decimal alpha
-decimal:
-  add digit digit 48
-  jump store
-alpha:
-  add digit digit 87
+  i = i -% 1;
+  digit = n & 15;
+  if digit < 10 {
+    digit = digit +% 48;
+    goto store;
+  }
+  digit = digit +% 87;
 store:
-  bytes.store out i digit ?
-  shr n n 4
-  lt pos i -> digits done
+  out[i] = digit;
+  n = n >> 4;
+  guard pos < i -> digits, done;
 done:
-  set next stop
-  return ok
+  next = stop;
+  return ok;
+}
 end
 
 # Append fmt.Sprintf("%q", text) inside an already-open Go JSON string.
 # The Go quotes around the fragment are included and escaped for JSON.
 proc syntax_quote in text:bytes out:mutbytes at:word next?:word ok = next err =
-  locals size:word i:word pos:word scalar:word width:word delta:word value:word after:word printable:word copied:word
-  bytes.len size text
-  bytes.write out at u16be 0x5c22 ?
-  add pos at 2
-  set i 0
+surface frame {
+  let size:word, i:word, pos:word, scalar:word, width:word, delta:word, value:word, after:word, printable:word, copied:word;
+  size = text.len;
+  out.u16be[at] = 0x5c22;
+  pos = at +% 2;
+  i = 0;
 again:
-  lt i size else finish
-  call quote_rune text i scalar width ?
-  eq width 0 -> invalid ascii
-invalid:
-  set width 1
-  jump byte_escape
-ascii:
-  eq width 1 else unicode
-  sub delta scalar 7
-  lt delta 7 -> control below_space
-control:
-  call quote_control delta ?
-  bytes.write out pos u16be 0x5c5c ?
-  add pos pos 2
-  bytes.store out pos delta ?
-  add pos pos 1
-  jump advance
-below_space:
-  lt scalar 32 -> byte_escape delete
+  guard i < size else finish;
+  invoke quote_rune(text, i, scalar, width) ?;
+  if width == 0 {
+    width = 1;
+    goto byte_escape;
+  }
+  guard width == 1 else unicode;
+  delta = scalar -% 7;
+  if delta < 7 {
+    invoke quote_control(delta) ?;
+    out.u16be[pos] = 0x5c5c;
+    pos = pos +% 2;
+    out[pos] = delta;
+    pos = pos +% 1;
+    goto advance;
+  }
+  guard scalar < 32 -> byte_escape, delete;
 delete:
-  eq scalar 127 -> byte_escape quotation
+  guard scalar == 127 -> byte_escape, quotation;
 byte_escape:
-  call quote_hex out pos 2 120 scalar 2 after ?
-  jump wrote
+  invoke quote_hex(out, pos, 2, 120, scalar, 2, after) ?;
+  goto wrote;
 quotation:
-  eq scalar 34 -> slash backslash
+  guard scalar == 34 -> slash, backslash;
 backslash:
-  eq scalar 92 -> slash html
+  guard scalar == 92 -> slash, html;
 slash:
-  or value scalar 0x5c5c5c00
-  bytes.write out pos u32be value ?
-  add pos pos 4
-  jump advance
+  value = scalar | 0x5c5c5c00;
+  out.u32be[pos] = value;
+  pos = pos +% 4;
+  goto advance;
 html:
-  eq scalar 38 -> html_escape less
+  guard scalar == 38 -> html_escape, less;
 less:
-  eq scalar 60 -> html_escape greater
+  guard scalar == 60 -> html_escape, greater;
 greater:
-  eq scalar 62 -> html_escape copy
+  guard scalar == 62 -> html_escape, copy;
 html_escape:
-  call quote_hex out pos 1 117 scalar 4 after ?
-  jump wrote
+  invoke quote_hex(out, pos, 1, 117, scalar, 4, after) ?;
+  goto wrote;
 unicode:
-  call syntax_printable scalar printable ?
-  set delta printable
-  drop printable
-  eq delta 1 -> copy nonprint
+  invoke syntax_printable(scalar, printable) ?;
+  delta = printable;
+  drop(printable);
+  guard delta == 1 -> copy, nonprint;
 nonprint:
-  lt scalar 0x10000 -> short wide
-short:
-  call quote_hex out pos 2 117 scalar 4 after ?
-  jump wrote
-wide:
-  call quote_hex out pos 2 85 scalar 8 after ?
+  if scalar < 0x10000 {
+    invoke quote_hex(out, pos, 2, 117, scalar, 4, after) ?;
+    goto wrote;
+  }
+  invoke quote_hex(out, pos, 2, 85, scalar, 8, after) ?;
 wrote:
-  set pos after
-  drop after
-  jump advance
+  pos = after;
+  drop(after);
+  goto advance;
 copy:
-  call byte_copy text[i,width] out[pos,width] copied ?
-  add pos pos copied
-  drop copied
+  invoke byte_copy(text[i,width], out[pos,width], copied) ?;
+  pos = pos +% copied;
+  drop(copied);
 advance:
-  add i i width
-  drop width
-  drop scalar
-  jump again
+  i = i +% width;
+  drop(width);
+  drop(scalar);
+  goto again;
 finish:
-  bytes.write out pos u16be 0x5c22 ?
-  add next pos 2
-  return ok
+  out.u16be[pos] = 0x5c22;
+  next = pos +% 2;
+  return ok;
+}
 end

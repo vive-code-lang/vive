@@ -19,233 +19,233 @@ end
 
 # Return zero for an unknown text key. The complete outer item has been checked.
 private proc history_key in input:bytes at:word token?:word value_at?:word ok = token value_at err =
-  locals major:word size:word text:word entry:word code:word width:word base:word i:word offset:word actual:word expected:word value_pos:word
-  call read_head input at major size text ?
-  eq major 3 ?
-  add value_pos text size
-  set entry 0
-  set code 1
+surface frame {
+  let major:word, size:word, text:word, entry:word, code:word, width:word, base:word, i:word, offset:word, actual:word, expected:word, value_pos:word;
+  invoke read_head(input, at, major, size, text) ?;
+  guard major == 3;
+  value_pos = text +% size;
+  entry = 0;
+  code = 1;
 candidate:
-  le code 10 else unknown
-  set width entry
-  call history_key_octet width ?
-  add base entry 1
-  eq width size -> compare advance
+  guard code <= 10 else unknown;
+  width = entry;
+  invoke history_key_octet(width) ?;
+  base = entry +% 1;
+  guard width == size -> compare, advance;
 compare:
-  set i 0
+  i = 0;
 octet:
-  eq i width -> found load
-load:
-  add offset text i
-  bytes.load actual input offset ?
-  add expected base i
-  call history_key_octet expected ?
-  eq actual expected -> matched advance
-matched:
-  add i i 1
-  jump octet
-advance:
-  add entry base width
-  add code code 1
-  jump candidate
-found:
-  set token code
-  set value_at value_pos
-  return ok
+  if i != width {
+    offset = text +% i;
+    actual = input[offset];
+    expected = base +% i;
+    invoke history_key_octet(expected) ?;
+    guard actual == expected -> matched, advance;
+  matched:
+    i = i +% 1;
+    goto octet;
+  advance:
+    entry = base +% width;
+    code = code +% 1;
+    goto candidate;
+  }
+  token = code;
+  value_at = value_pos;
+  return ok;
 unknown:
-  set token 0
-  set value_at value_pos
-  return ok
+  token = 0;
+  value_at = value_pos;
+  return ok;
+}
 end
 
 private proc history_major in input:bytes at:word wanted:word ok = err =
-  locals major:word arg:word next:word
-  call read_head input at major arg next ?
-  eq major wanted ?
-  return ok
+surface frame {
+  let major:word, arg:word, next:word;
+  invoke read_head(input, at, major, arg, next) ?;
+  guard major == wanted;
+  return ok;
+}
 end
 
 # The existing typed caller owns schema and UTF-8 admission. This projection
 # needs the delta variant and its unsigned priority; data items stay opaque.
 private proc history_delta in input:bytes at:word ok = err =
-  locals major:word count:word pos:word variant:word payload:word cursor:word seen:word token:word value:word endpos:word
-  call read_head input at major count pos ?
-  eq major 5 ?
-  eq count 1 ?
-  call history_key input pos variant payload ?
-  le 4 variant ?
-  le variant 6 ?
-  drop major
-  drop count
-  call read_head input payload major count cursor ?
-  eq major 5 ?
-  set seen 0
-entry:
-  eq count 0 -> finish key
-key:
-  call history_key input cursor token value ?
-  eq token 7 -> priority try_data
-priority:
-  eq seen 0 ?
-  call history_major input value 0 ?
-  set seen 1
-  jump next
-try_data:
-  eq token 10 -> data next
-data:
-  call history_major input value 2 ?
-next:
-  call item_end input value endpos ?
-  set cursor endpos
-  drop endpos
-  drop token
-  drop value
-  sub count count 1
-  jump entry
-finish:
-  eq seen 1 ?
-  return ok
+surface frame {
+  let major:word, count:word, pos:word, variant:word, payload:word, cursor:word, seen:word, token:word, value:word, endpos:word;
+  invoke read_head(input, at, major, count, pos) ?;
+  guard major == 5;
+  guard count == 1;
+  invoke history_key(input, pos, variant, payload) ?;
+  guard 4 <= variant;
+  guard variant <= 6;
+  drop(major);
+  drop(count);
+  invoke read_head(input, payload, major, count, cursor) ?;
+  guard major == 5;
+  seen = 0;
+  while count != 0 {
+    invoke history_key(input, cursor, token, value) ?;
+    if token == 7 {
+      guard seen == 0;
+      invoke history_major(input, value, 0) ?;
+      seen = 1;
+      goto next;
+    }
+    guard token == 10 -> data, next;
+  data:
+    invoke history_major(input, value, 2) ?;
+  next:
+    invoke item_end(input, value, endpos) ?;
+    cursor = endpos;
+    drop(endpos);
+    drop(token);
+    drop(value);
+    count = count -% 1;
+  }
+  guard seen == 1;
+  return ok;
+}
 end
 
 # Retain the two array positions independently of the physical map key order.
 # Zero marks absence: a map value always starts after its key.
 private proc history_groups in input:bytes heads?:word links?:word ok = heads links err =
-  locals major:word count:word pos:word token:word val:word endpos:word seen_delta:word head_pos:word link_pos:word
-  call read_head input 0 major count pos ?
-  eq major 5 ?
-  le 1 count ?
-  le count 3 ?
-  set seen_delta 0
-  set head_pos 0
-  set link_pos 0
-entry:
-  eq count 0 -> finish key
-key:
-  call history_key input pos token val ?
-  eq token 1 -> delta try_heads
-delta:
-  eq seen_delta 0 ?
-  call history_delta input val ?
-  set seen_delta 1
-  jump next
-try_heads:
-  eq token 2 -> set_heads set_links
-set_heads:
-  eq head_pos 0 ?
-  set head_pos val
-  jump next
-set_links:
-  eq token 3 ?
-  eq link_pos 0 ?
-  set link_pos val
-next:
-  call item_end input val endpos ?
-  set pos endpos
-  drop endpos
-  drop token
-  drop val
-  sub count count 1
-  jump entry
-finish:
-  eq seen_delta 1 ?
-  set heads head_pos
-  set links link_pos
-  return ok
+surface frame {
+  let major:word, count:word, pos:word, token:word, val:word, endpos:word, seen_delta:word, head_pos:word, link_pos:word;
+  invoke read_head(input, 0, major, count, pos) ?;
+  guard major == 5;
+  guard 1 <= count;
+  guard count <= 3;
+  seen_delta = 0;
+  head_pos = 0;
+  link_pos = 0;
+  while count != 0 {
+    invoke history_key(input, pos, token, val) ?;
+    if token == 1 {
+      guard seen_delta == 0;
+      invoke history_delta(input, val) ?;
+      seen_delta = 1;
+      goto next;
+    }
+    if token == 2 {
+      guard head_pos == 0;
+      head_pos = val;
+      goto next;
+    }
+    guard token == 3;
+    guard link_pos == 0;
+    link_pos = val;
+  next:
+    invoke item_end(input, val, endpos) ?;
+    pos = endpos;
+    drop(endpos);
+    drop(token);
+    drop(val);
+    count = count -% 1;
+  }
+  guard seen_delta == 1;
+  heads = head_pos;
+  links = link_pos;
+  return ok;
+}
 end
 
 private proc history_frame in input:bytes at:word frame?:word endpos?:word ok = frame endpos err =
-  locals length:word prefix:word start:word
-  call link_frame input at start length ?
-  eq length 36 ?
-  bytes.read prefix input start u32be ?
-  eq prefix 0x01711220 ?
-  set frame start
-  add endpos start length
-  return ok
+surface frame {
+  let length:word, prefix:word, start:word;
+  invoke link_frame(input, at, start, length) ?;
+  guard length == 36;
+  prefix = input.u32be[start];
+  guard prefix == 0x01711220;
+  frame = start;
+  endpos = start +% length;
+  return ok;
+}
 end
 
 private proc named_history_frame in input:bytes at:word frame?:word endpos?:word ok = frame endpos err =
-  locals major:word count:word pos:word token:word val:word nextpos:word start:word found:word
-  call read_head input at major count pos ?
-  eq major 5 ?
-  eq count 2 ?
-  set found 0
-entry:
-  eq count 0 -> finish key
-key:
-  call history_key input pos token val ?
-  eq token 8 -> link name
-link:
-  eq found 0 ?
-  call history_frame input val start nextpos ?
-  set found start
-  drop start
-  jump next
-name:
-  eq token 9 ?
-  call history_major input val 3 ?
-  call item_end input val nextpos ?
-next:
-  set pos nextpos
-  drop nextpos
-  drop token
-  drop val
-  sub count count 1
-  jump entry
-finish:
-  lt 0 found ?
-  set frame found
-  set endpos pos
-  return ok
+surface frame {
+  let major:word, count:word, pos:word, token:word, val:word, nextpos:word, start:word, found:word;
+  invoke read_head(input, at, major, count, pos) ?;
+  guard major == 5;
+  guard count == 2;
+  found = 0;
+  while count != 0 {
+    invoke history_key(input, pos, token, val) ?;
+    if token == 8 {
+      guard found == 0;
+      invoke history_frame(input, val, start, nextpos) ?;
+      found = start;
+      drop(start);
+      goto next;
+    }
+    guard token == 9;
+    invoke history_major(input, val, 3) ?;
+    invoke item_end(input, val, nextpos) ?;
+  next:
+    pos = nextpos;
+    drop(nextpos);
+    drop(token);
+    drop(val);
+    count = count -% 1;
+  }
+  guard 0 < found;
+  frame = found;
+  endpos = pos;
+  return ok;
+}
 end
 
 private proc history_array in input:bytes at:word named:word output:mutbytes writing:word cursor:word next?:word ok = next err =
-  locals major:word count:word pos:word frame:word after:word written:word
-  set written cursor
-  eq at 0 -> done array
+surface frame {
+  let major:word, count:word, pos:word, frame:word, after:word, written:word;
+  written = cursor;
+  guard at == 0 -> done, array;
 array:
-  call read_head input at major count pos ?
-  eq major 4 ?
+  invoke read_head(input, at, major, count, pos) ?;
+  guard major == 4;
 entry:
-  eq count 0 -> done select
+  guard count == 0 -> done, select;
 select:
-  eq named 0 -> head link
-head:
-  call history_frame input pos frame after ?
-  jump emit
-link:
-  call named_history_frame input pos frame after ?
+  if named == 0 {
+    invoke history_frame(input, pos, frame, after) ?;
+    goto emit;
+  }
+  invoke named_history_frame(input, pos, frame, after) ?;
 emit:
-  eq writing 0 -> advance write
-write:
-  bytes.write output written u64le frame ?
-advance:
-  add written written 8
-  set pos after
-  drop after
-  drop frame
-  sub count count 1
-  jump entry
+  if writing != 0 {
+    output.u64le[written] = frame;
+  }
+  written = written +% 8;
+  pos = after;
+  drop(after);
+  drop(frame);
+  count = count -% 1;
+  goto entry;
 done:
-  set next written
-  return ok
+  next = written;
+  return ok;
+}
 end
 
 # Validate and size every dependency before the first output write. Offsets are
 # little-endian u64 words into input. Preserve head order, then named-link order.
 proc dependency_offsets in input:bytes output:mutbytes count?:word ok = count err =
-  locals size:word endpos:word heads:word links:word head_bytes:word total:word capacity:word final:word
-  bytes.len size input
-  call item_end input 0 endpos ?
-  eq endpos size ?
-  call history_groups input heads links ?
-  call history_array input heads 0 output 0 0 head_bytes ?
-  call history_array input links 1 output 0 head_bytes total ?
-  bytes.len capacity output
-  le total capacity ?
-  drop head_bytes
-  call history_array input heads 0 output 1 0 head_bytes ?
-  call history_array input links 1 output 1 head_bytes final ?
-  shr count final 3
-  return ok
+surface frame {
+  let size:word, endpos:word, heads:word, links:word, head_bytes:word, total:word, capacity:word, final:word;
+  size = input.len;
+  invoke item_end(input, 0, endpos) ?;
+  guard endpos == size;
+  invoke history_groups(input, heads, links) ?;
+  invoke history_array(input, heads, 0, output, 0, 0, head_bytes) ?;
+  invoke history_array(input, links, 1, output, 0, head_bytes, total) ?;
+  capacity = output.len;
+  guard total <= capacity;
+  drop(head_bytes);
+  invoke history_array(input, heads, 0, output, 1, 0, head_bytes) ?;
+  invoke history_array(input, links, 1, output, 1, head_bytes, final) ?;
+  count = final >> 3;
+  return ok;
+}
 end

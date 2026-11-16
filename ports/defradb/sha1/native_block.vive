@@ -139,8 +139,11 @@ private asm proc sha1_resident in block:mutbytes ok = err =
 end
 
 proc sha1_compress in context:mutbytes ok = err =
-  call sha1_resident context[0,92] -> done portable
+surface frame {
+  invoke sha1_resident(context[0,92]) -> done, portable;
 portable:
-  call sha1_compress_portable context ?
-done: return ok
+  invoke sha1_compress_portable(context) ?;
+done:
+  return ok;
+}
 end

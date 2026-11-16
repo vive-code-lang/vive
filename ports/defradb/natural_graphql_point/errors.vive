@@ -63,295 +63,300 @@ private table point_message_offsets u16
 end
 
 private proc point_literal in part:word out:mutbytes at:word next?:word ok = next err =
-  locals first:word stop:word pos:word ch:word
-  set first part
-  call point_message_offsets first ?
-  add stop part 1
-  call point_message_offsets stop ?
-  set pos at
+surface frame {
+  let first:word, stop:word, pos:word, ch:word;
+  first = part;
+  invoke point_message_offsets(first) ?;
+  stop = part +% 1;
+  invoke point_message_offsets(stop) ?;
+  pos = at;
 copy:
-  lt first stop else done
-  set ch first
-  call point_message_bytes ch ?
-  bytes.store out pos ch ?
-  add first first 1
-  add pos pos 1
-  jump copy
+  guard first < stop else done;
+  ch = first;
+  invoke point_message_bytes(ch) ?;
+  out[pos] = ch;
+  first = first +% 1;
+  pos = pos +% 1;
+  goto copy;
 done:
-  set next pos
-  return ok
+  next = pos;
+  return ok;
+}
 end
 
 private proc point_name in name:bytes quoted:word out:mutbytes at:word next?:word ok = next err =
-  locals n:word pos:word copied:word
-  bytes.len n name
-  set pos at
-  eq quoted 0 -> copy open
-open:
-  bytes.store out pos 34 ?
-  add pos pos 1
-copy:
-  call byte_copy name out[pos,n] copied ?
-  add pos pos copied
-  eq quoted 0 -> done close
-close:
-  bytes.store out pos 34 ?
-  add pos pos 1
-done:
-  set next pos
-  return ok
+surface frame {
+  let n:word, pos:word, copied:word;
+  n = name.len;
+  pos = at;
+  if quoted != 0 {
+    out[pos] = 34;
+    pos = pos +% 1;
+  }
+  invoke byte_copy(name, out[pos,n], copied) ?;
+  pos = pos +% copied;
+  if quoted != 0 {
+    out[pos] = 34;
+    pos = pos +% 1;
+  }
+  next = pos;
+  return ok;
+}
 end
 
 private proc point_message_object in raw:bytes out:mutbytes written?:word ok = written err =
-  locals end:word
-  bytes.write out 0 u64be 0x7b226d6573736167 ?
-  bytes.write out 8 u16be 0x6522 ?
-  bytes.store out 10 58 ?
-  call json_string raw out 11 end ?
-  bytes.store out end 125 ?
-  add written end 1
-  return ok
+surface frame {
+  let end:word;
+  out.u64be[0] = 0x7b226d6573736167;
+  out.u16be[8] = 0x6522;
+  out[10] = 58;
+  invoke json_string(raw, out, 11, end) ?;
+  out[end] = 125;
+  written = end +% 1;
+  return ok;
+}
 end
 
 # The pinned Go validator compares bytes. Its transposition condition is
 # unreachable. Keep one DP row and the previous diagonal for ordinary edits.
 private proc point_distance in field:bytes candidate:bytes row:mutbytes distance?:word ok = distance err =
-  locals n:word m:word i:word j:word slot:word left:word above:word diagonal:word field_byte:word candidate_byte:word change:word cell:word next:word
-  bytes.len n field
-  bytes.len m candidate
-  set j 0
+surface frame {
+  let n:word, m:word, i:word, j:word, slot:word, left:word, above:word, diagonal:word, field_byte:word, candidate_byte:word, change:word, cell:word, next:word;
+  n = field.len;
+  m = candidate.len;
+  j = 0;
 initialize:
-  le j m else initialized
-  mul slot j 8
-  bytes.write row slot u64le j ?
-  add j j 1
-  jump initialize
+  guard j <= m else initialized;
+  slot = j *% 8;
+  row.u64le[slot] = j;
+  j = j +% 1;
+  goto initialize;
 initialized:
-  set i 0
+  i = 0;
 input:
-  lt i n else done
-  bytes.load field_byte field i ?
-  set diagonal i
-  add i i 1
-  set left i
-  bytes.write row 0 u64le left ?
-  set j 0
+  guard i < n else done;
+  field_byte = field[i];
+  diagonal = i;
+  i = i +% 1;
+  left = i;
+  row.u64le[0] = left;
+  j = 0;
 option:
-  lt j m else input
-  bytes.load candidate_byte candidate j ?
-  add j j 1
-  mul slot j 8
-  bytes.read above row slot u64le ?
-  select.eq change field_byte candidate_byte 0 1
-  add cell diagonal change
-  add next left 1
-  lt next cell else delete
-  set cell next
+  guard j < m else input;
+  candidate_byte = candidate[j];
+  j = j +% 1;
+  slot = j *% 8;
+  above = row.u64le[slot];
+  select.eq(change, field_byte, candidate_byte, 0, 1);
+  cell = diagonal +% change;
+  next = left +% 1;
+  guard next < cell else delete;
+  cell = next;
 delete:
-  add next above 1
-  lt next cell else save
-  set cell next
+  next = above +% 1;
+  guard next < cell else save;
+  cell = next;
 save:
-  bytes.write row slot u64le cell ?
-  set left cell
-  set diagonal above
-  jump option
+  row.u64le[slot] = cell;
+  left = cell;
+  diagonal = above;
+  goto option;
 done:
-  mul slot m 8
-  bytes.read distance row slot u64le ?
-  return ok
+  slot = m *% 8;
+  distance = row.u64le[slot];
+  return ok;
+}
 end
 
 # Go's suggestionListResult.Swap exchanges names, leaving distances at their
 # original positions. For up to twelve eligible names sort.Sort uses insertion.
 # The first 192 bytes hold twelve pairs of (name offset, original distance).
 private proc point_suggestions in field:bytes names:bytes work:mutbytes count?:word ok = count err =
-  locals n:word size:word room:word cursor:word start:word width:word next:word threshold:word gap:word distance:word used:word here:word previous:word cur_distance:word prev_distance:word old:word
-  bytes.len n field
-  bytes.len size names
-  bytes.len room work
-  le 192 room ?
-  sub room room 192
-  set used 0
-  set cursor 0
+surface frame {
+  let n:word, size:word, room:word, cursor:word, start:word, width:word, next:word, threshold:word, gap:word, distance:word, used:word, here:word, previous:word, cur_distance:word, prev_distance:word, old:word;
+  n = field.len;
+  size = names.len;
+  room = work.len;
+  guard 192 <= room;
+  room = room -% 192;
+  used = 0;
+  cursor = 0;
 candidate:
-  lt cursor size else done
-  bytes.read width names cursor u16le ?
-  lt 0 width ?
-  add start cursor 2
-  add next start width
-  le next size ?
-  lt n width -> longer shorter
-longer:
-  shr threshold width 1
-  sub gap width n
-  jump threshold_ready
-shorter:
-  shr threshold n 1
-  sub gap n width
+  guard cursor < size else done;
+  width = names.u16le[cursor];
+  guard 0 < width;
+  start = cursor +% 2;
+  next = start +% width;
+  guard next <= size;
+  if n < width {
+    threshold = width >> 1;
+    gap = width -% n;
+    goto threshold_ready;
+  }
+  threshold = n >> 1;
+  gap = n -% width;
 threshold_ready:
-  select.eq threshold threshold 0 1 threshold
-  lt threshold gap -> advance compare
-compare:
-  call point_distance field names[start,width] work[192,room] distance ?
-  lt threshold distance -> discard keep
-keep:
-  lt used 12 ?
-  mul here used 16
-  bytes.write work here u64le cursor ?
-  add here here 8
-  bytes.write work here u64le distance ?
-  add used used 1
-insert:
-  lt 8 here else discard
-  sub previous here 16
-  bytes.read cur_distance work here u64le ?
-  bytes.read prev_distance work previous u64le ?
-  lt cur_distance prev_distance else discard
-  sub here here 8
-  sub previous previous 8
-  bytes.read old work previous u64le ?
-  bytes.write work here u64le old ?
-  bytes.write work previous u64le cursor ?
-  add here previous 8
-  jump insert
-discard:
-  drop distance
-advance:
-  set cursor next
-  jump candidate
+  select.eq(threshold, threshold, 0, 1, threshold);
+  if !(threshold < gap) {
+    invoke point_distance(field, names[start,width], work[192,room], distance) ?;
+    guard threshold < distance -> discard, keep;
+  keep:
+    guard used < 12;
+    here = used *% 16;
+    work.u64le[here] = cursor;
+    here = here +% 8;
+    work.u64le[here] = distance;
+    used = used +% 1;
+  insert:
+    guard 8 < here else discard;
+    previous = here -% 16;
+    cur_distance = work.u64le[here];
+    prev_distance = work.u64le[previous];
+    guard cur_distance < prev_distance else discard;
+    here = here -% 8;
+    previous = previous -% 8;
+    old = work.u64le[previous];
+    work.u64le[here] = old;
+    work.u64le[previous] = cursor;
+    here = previous +% 8;
+    goto insert;
+  discard:
+    drop(distance);
+  }
+  cursor = next;
+  goto candidate;
 done:
-  set count used
-  return ok
+  count = used;
+  return ok;
+}
 end
 
 # names contains consecutive u16le byte lengths and registered GraphQL names.
 # Preserve the caller's candidate iteration order for tied or irregular sorts.
 proc point_unknown in field:bytes parent:bytes names:bytes work:mutbytes out:mutbytes written?:word ok = written err =
-  locals count:word pos:word after:word i:word last:word slot:word name_at:word width:word raw_size:word
-  call point_suggestions field names work count ?
-  call point_literal 0 work 192 pos ?
-  call point_name field 1 work pos after ?
-  drop pos
-  call point_literal 1 work after pos ?
-  drop after
-  call point_name parent 1 work pos after ?
-  drop pos
-  call point_literal 2 work after pos ?
-  drop after
-  eq count 0 -> encode suggestions
-suggestions:
-  call point_literal 3 work pos after ?
-  set pos after
-  drop after
-  le count 5 else limit
-  jump ready
-limit:
-  set count 5
-ready:
-  sub last count 1
-  set i 0
-entry:
-  eq i 0 -> name separator
-separator:
-  eq i last -> conjunction comma
-conjunction:
-  eq count 2 -> two oxford
-two:
-  call point_literal 5 work pos after ?
-  jump separated
-oxford:
-  call point_literal 6 work pos after ?
-  jump separated
-comma:
-  call point_literal 4 work pos after ?
-separated:
-  set pos after
-  drop after
-name:
-  mul slot i 16
-  bytes.read name_at work slot u64le ?
-  bytes.read width names name_at u16le ?
-  add name_at name_at 2
-  call point_name names[name_at,width] 1 work pos after ?
-  set pos after
-  drop after
-  add i i 1
-  lt i count -> entry question
-question:
-  call point_literal 7 work pos after ?
-  set pos after
-encode:
-  sub raw_size pos 192
-  call point_message_object work[192,raw_size] out written ?
-  return ok
+surface frame {
+  let count:word, pos:word, after:word, i:word, last:word, slot:word, name_at:word, width:word, raw_size:word;
+  invoke point_suggestions(field, names, work, count) ?;
+  invoke point_literal(0, work, 192, pos) ?;
+  invoke point_name(field, 1, work, pos, after) ?;
+  drop(pos);
+  invoke point_literal(1, work, after, pos) ?;
+  drop(after);
+  invoke point_name(parent, 1, work, pos, after) ?;
+  drop(pos);
+  invoke point_literal(2, work, after, pos) ?;
+  drop(after);
+  if count != 0 {
+    invoke point_literal(3, work, pos, after) ?;
+    pos = after;
+    drop(after);
+    guard count <= 5 else limit;
+    goto ready;
+  limit:
+    count = 5;
+  ready:
+    last = count -% 1;
+    i = 0;
+  entry:
+    if i != 0 {
+      if i == last {
+        if count == 2 {
+          invoke point_literal(5, work, pos, after) ?;
+          goto separated;
+        }
+        invoke point_literal(6, work, pos, after) ?;
+        goto separated;
+      }
+      invoke point_literal(4, work, pos, after) ?;
+    separated:
+      pos = after;
+      drop(after);
+    }
+    slot = i *% 16;
+    name_at = work.u64le[slot];
+    width = names.u16le[name_at];
+    name_at = name_at +% 2;
+    invoke point_name(names[name_at,width], 1, work, pos, after) ?;
+    pos = after;
+    drop(after);
+    i = i +% 1;
+    guard i < count -> entry, question;
+  question:
+    invoke point_literal(7, work, pos, after) ?;
+    pos = after;
+  }
+  raw_size = pos -% 192;
+  invoke point_message_object(work[192,raw_size], out, written) ?;
+  return ok;
+}
 end
 
 # The host has already found a shared response key with different source fields
 # or differing arguments on the same source field.
 proc point_conflict in alias:bytes left:bytes right:bytes work:mutbytes out:mutbytes written?:word ok = written err =
-  locals pos:word after:word same:word
-  call point_literal 8 work 0 pos ?
-  call point_name alias 1 work pos after ?
-  drop pos
-  call point_literal 9 work after pos ?
-  drop after
-  call byte_equal left right same ?
-  eq same 1 -> arguments fields
-arguments:
-  call point_literal 12 work pos after ?
-  jump finish
-fields:
-  call point_name left 0 work pos after ?
-  drop pos
-  call point_literal 10 work after pos ?
-  drop after
-  call point_name right 0 work pos after ?
-  drop pos
-  call point_literal 11 work after pos ?
-  set after pos
+surface frame {
+  let pos:word, after:word, same:word;
+  invoke point_literal(8, work, 0, pos) ?;
+  invoke point_name(alias, 1, work, pos, after) ?;
+  drop(pos);
+  invoke point_literal(9, work, after, pos) ?;
+  drop(after);
+  invoke byte_equal(left, right, same) ?;
+  if same == 1 {
+    invoke point_literal(12, work, pos, after) ?;
+    goto finish;
+  }
+  invoke point_name(left, 0, work, pos, after) ?;
+  drop(pos);
+  invoke point_literal(10, work, after, pos) ?;
+  drop(after);
+  invoke point_name(right, 0, work, pos, after) ?;
+  drop(pos);
+  invoke point_literal(11, work, after, pos) ?;
+  after = pos;
 finish:
-  drop pos
-  call point_literal 13 work after pos ?
-  call point_message_object work[0,pos] out written ?
-  return ok
+  drop(pos);
+  invoke point_literal(13, work, after, pos) ?;
+  invoke point_message_object(work[0,pos], out, written) ?;
+  return ok;
+}
 end
 
 # Argument 1 selects limit and 2 selects offset. A string token is decoded;
 # syntax_quote supplies the GraphQL printer's Go quotes inside the JSON message.
 proc point_int_error in literal:bytes argument:word kind:word work:mutbytes out:mutbytes written?:word ok = written err =
-  locals width:word size:word pos:word after:word copied:word name:word
-  lt 0 argument ?
-  le argument 2 ?
-  add name argument 19
-  eq kind 2 -> duplicate scalar
-duplicate:
-  call point_literal 18 work 0 pos ?
-  call point_literal name work pos after ?
-  call point_literal 19 work after size ?
-  call point_message_object work[0,size] out written ?
-  return ok
-scalar:
-  eq kind 1 -> text token
-text:
-  call syntax_quote literal work 0 width ?
-  jump message
-token:
-  eq kind 0 ?
-  bytes.len size literal
-  call byte_copy literal work[0,size] width ?
+surface frame {
+  let width:word, size:word, pos:word, after:word, copied:word, name:word;
+  guard 0 < argument;
+  guard argument <= 2;
+  name = argument +% 19;
+  if kind == 2 {
+    invoke point_literal(18, work, 0, pos) ?;
+    invoke point_literal(name, work, pos, after) ?;
+    invoke point_literal(19, work, after, size) ?;
+    invoke point_message_object(work[0,size], out, written) ?;
+    return ok;
+  }
+  if kind == 1 {
+    invoke syntax_quote(literal, work, 0, width) ?;
+    goto message;
+  }
+  guard kind == 0;
+  size = literal.len;
+  invoke byte_copy(literal, work[0,size], width) ?;
 message:
-  call point_literal 14 out 0 pos ?
-  call point_literal name out pos after ?
-  drop pos
-  call point_literal 15 out after pos ?
-  call byte_copy work[0,width] out[pos,width] copied ?
-  add pos pos copied
-  drop after
-  call point_literal 16 out pos after ?
-  drop copied
-  call byte_copy work[0,width] out[after,width] copied ?
-  add pos after copied
-  call point_literal 17 out pos written ?
-  return ok
+  invoke point_literal(14, out, 0, pos) ?;
+  invoke point_literal(name, out, pos, after) ?;
+  drop(pos);
+  invoke point_literal(15, out, after, pos) ?;
+  invoke byte_copy(work[0,width], out[pos,width], copied) ?;
+  pos = pos +% copied;
+  drop(after);
+  invoke point_literal(16, out, pos, after) ?;
+  drop(copied);
+  invoke byte_copy(work[0,width], out[after,width], copied) ?;
+  pos = after +% copied;
+  invoke point_literal(17, out, pos, written) ?;
+  return ok;
+}
 end

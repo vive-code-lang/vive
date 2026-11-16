@@ -16,111 +16,125 @@ private table composite_octet u8
 end
 
 private proc composite_token in output:mutbytes at:word start:word size:word next?:word ok = next err =
-  locals i:word value:word pos:word
-  set i 0
-  set pos at
+surface frame {
+  let i:word, value:word, pos:word;
+  i = 0;
+  pos = at;
 copy:
-  lt i size else done
-  add value start i
-  call composite_octet value ?
-  bytes.store output pos value ?
-  add pos pos 1
-  add i i 1
-  jump copy
+  guard i < size else done;
+  value = start +% i;
+  invoke composite_octet(value) ?;
+  output[pos] = value;
+  pos = pos +% 1;
+  i = i +% 1;
+  goto copy;
 done:
-  set next pos
-  return ok
+  next = pos;
+  return ok;
+}
 end
 
 # Child frames come from CIDv1(DAG-CBOR, SHA2-256) of a field block.
 proc cbor_named_link_at in output:mutbytes at:word name:bytes frame:bytes next?:word ok = next err =
-  locals item:word frame_end:word name_at:word
-  call composite_token output at 25 6 item ?
-  call cbor_cid_at output item frame frame_end ?
-  call composite_token output frame_end 31 5 name_at ?
-  call cbor_text_at output name_at name next ?
-  return ok
+surface frame {
+  let item:word, frame_end:word, name_at:word;
+  invoke composite_token(output, at, 25, 6, item) ?;
+  invoke cbor_cid_at(output, item, frame, frame_end) ?;
+  invoke composite_token(output, frame_end, 31, 5, name_at) ?;
+  invoke cbor_text_at(output, name_at, name, next) ?;
+  return ok;
+}
 end
 
 proc cbor_links_at in output:mutbytes cursor:word count:word item?:word ok = item err =
-  locals array:word
-  call composite_token output cursor 19 6 array ?
-  call cbor_head_at output array 4 count item ?
-  return ok
+surface frame {
+  let array:word;
+  invoke composite_token(output, cursor, 19, 6, array) ?;
+  invoke cbor_head_at(output, array, 4, count, item) ?;
+  return ok;
+}
 end
 
 private proc two_links in output:mutbytes at:word name_a:bytes frame_a:bytes name_b:bytes frame_b:bytes next?:word ok = next err =
-  locals middle:word
-  call cbor_named_link_at output at name_a frame_a middle ?
-  call cbor_named_link_at output middle name_b frame_b next ?
-  return ok
+surface frame {
+  let middle:word;
+  invoke cbor_named_link_at(output, at, name_a, frame_a, middle) ?;
+  invoke cbor_named_link_at(output, middle, name_b, frame_b, next) ?;
+  return ok;
+}
 end
 
 proc composite_delta_block in entries:word version:bytes priority:word status:word output:mutbytes written?:word ok = written err =
-  locals start:word delta:word status_at:word after_status:word after_priority:word
-  call cbor_head_at output 0 5 entries start ?
-  call cbor_delta_key_at output start delta ?
-  call composite_token output delta 0 19 status_at ?
-  call cbor_head_at output status_at 0 status after_status ?
-  call cbor_priority_at output after_status priority after_priority ?
-  call cbor_version_at output after_priority version written ?
-  return ok
+surface frame {
+  let start:word, delta:word, status_at:word, after_status:word, after_priority:word;
+  invoke cbor_head_at(output, 0, 5, entries, start) ?;
+  invoke cbor_delta_key_at(output, start, delta) ?;
+  invoke composite_token(output, delta, 0, 19, status_at) ?;
+  invoke cbor_head_at(output, status_at, 0, status, after_status) ?;
+  invoke cbor_priority_at(output, after_status, priority, after_priority) ?;
+  invoke cbor_version_at(output, after_priority, version, written) ?;
+  return ok;
+}
 end
 
 proc composite_one_link in output:mutbytes cursor:word name:bytes frame:bytes written?:word ok = written err =
-  locals item:word
-  call cbor_links_at output cursor 1 item ?
-  call cbor_named_link_at output item name frame written ?
-  return ok
+surface frame {
+  let item:word;
+  invoke cbor_links_at(output, cursor, 1, item) ?;
+  invoke cbor_named_link_at(output, item, name, frame, written) ?;
+  return ok;
+}
 end
 
 # Compare the canonical base32 spellings of two document block CIDs.
 proc document_cid_order in a:bytes b:bytes work:mutbytes order?:word ok = order err =
-  locals size_a:word size_b:word
-  call cid_text a work[0,59] size_a ?
-  call cid_text b work[59,59] size_b ?
-  call byte_compare work[0,size_a] work[59,size_b] order ?
-  return ok
+surface frame {
+  let size_a:word, size_b:word;
+  invoke cid_text(a, work[0,59], size_a) ?;
+  invoke cid_text(b, work[59,59], size_b) ?;
+  invoke byte_compare(work[0,size_a], work[59,size_b], order) ?;
+  return ok;
+}
 end
 
 # Lexical CID text is the primary block-link order in both original databases.
 # Rust orders equal CIDs by name. Distinct LWW fields have distinct child CIDs.
 proc composite_links in output:mutbytes cursor:word count:word name_a:bytes frame_a:bytes name_b:bytes frame_b:bytes order_work:mutbytes written?:word ok = written err =
-  locals at:word order:word name_order:word
-  eq count 1 -> one compare
-one:
-  call composite_one_link output cursor name_a frame_a written ?
-  return ok
-compare:
-  eq count 2 ?
-  call cbor_links_at output cursor count at ?
-  call document_cid_order frame_a frame_b order_work order ?
-  eq order 1 -> tied decide
-tied:
-  call byte_compare name_a name_b name_order ?
-  eq name_order 2 -> flip keep
-decide:
-  eq order 2 -> flip keep
+surface frame {
+  let at:word, order:word, name_order:word;
+  if count == 1 {
+    invoke composite_one_link(output, cursor, name_a, frame_a, written) ?;
+    return ok;
+  }
+  guard count == 2;
+  invoke cbor_links_at(output, cursor, count, at) ?;
+  invoke document_cid_order(frame_a, frame_b, order_work, order) ?;
+  if order == 1 {
+    invoke byte_compare(name_a, name_b, name_order) ?;
+    guard name_order == 2 -> flip, keep;
+  }
+  guard order == 2 -> flip, keep;
 flip:
-  call two_links output at name_b frame_b name_a frame_a written ?
-  return ok
+  invoke two_links(output, at, name_b, frame_b, name_a, frame_a, written) ?;
+  return ok;
 keep:
-  call two_links output at name_a frame_a name_b frame_b written ?
-  return ok
+  invoke two_links(output, at, name_a, frame_a, name_b, frame_b, written) ?;
+  return ok;
+}
 end
 
 proc genesis_composite in version:bytes count:word name_a:bytes frame_a:bytes name_b:bytes frame_b:bytes order_work:mutbytes output:mutbytes written?:word ok = written err =
-  locals links:word
-  eq count 0 -> empty fields
-empty:
-  call composite_delta_block 1 version 1 1 output written ?
-  return ok
-fields:
-  eq count 1 -> build require_two
-require_two:
-  eq count 2 ?
-build:
-  call composite_delta_block 2 version 1 1 output links ?
-  call composite_links output links count name_a frame_a name_b frame_b order_work written ?
-  return ok
+surface frame {
+  let links:word;
+  if count == 0 {
+    invoke composite_delta_block(1, version, 1, 1, output, written) ?;
+    return ok;
+  }
+  if count != 1 {
+    guard count == 2;
+  }
+  invoke composite_delta_block(2, version, 1, 1, output, links) ?;
+  invoke composite_links(output, links, count, name_a, frame_a, name_b, frame_b, order_work, written) ?;
+  return ok;
+}
 end

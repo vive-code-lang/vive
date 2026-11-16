@@ -13,39 +13,40 @@ end
 
 # Emit a CBOR data-item head for major types 0..6. No write on refusal.
 proc cbor_head in major:word value:word output:mutbytes written?:word ok = written err =
-  locals initial:word capacity:word size:word
-  lt major 7 ?
-  bytes.len capacity output
-  call cbor_head_size value size ?
-  le size capacity ?
-  shl initial major 5
-  eq size 1 -> inline test_u8
-test_u8:
-  eq size 2 -> u8 test_u16
-test_u16:
-  eq size 3 -> u16 test_u32
-test_u32:
-  eq size 5 -> u32 u64
-inline:
-  or initial initial value
-  jump finish
+surface frame {
+  let initial:word, capacity:word, size:word;
+  guard major < 7;
+  capacity = output.len;
+  invoke cbor_head_size(value, size) ?;
+  guard size <= capacity;
+  shl(initial, major, 5);
+  if size != 1 {
+    guard size == 2 -> u8, test_u16;
+  test_u16:
+    guard size == 3 -> u16, test_u32;
+  test_u32:
+    guard size == 5 -> u32, u64;
+  }
+  initial = initial | value;
+  goto finish;
 u8:
-  or initial initial 24
-  bytes.store output 1 value ?
-  jump finish
+  initial = initial | 24;
+  output[1] = value;
+  goto finish;
 u16:
-  or initial initial 25
-  bytes.write output 1 u16be value ?
-  jump finish
+  initial = initial | 25;
+  output.u16be[1] = value;
+  goto finish;
 u32:
-  or initial initial 26
-  bytes.write output 1 u32be value ?
-  jump finish
+  initial = initial | 26;
+  output.u32be[1] = value;
+  goto finish;
 u64:
-  or initial initial 27
-  bytes.write output 1 u64be value ?
+  initial = initial | 27;
+  output.u64be[1] = value;
 finish:
-  bytes.store output 0 initial ?
-  set written size
-  return ok
+  output[0] = initial;
+  written = size;
+  return ok;
+}
 end

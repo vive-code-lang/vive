@@ -3,92 +3,104 @@ import fields.vive
 private record TypedDocument fields:slots<Field>
 
 proc document_new in capacity:word doc?:TypedDocument ok = doc err =
-  locals fields:slots<Field>
-  slots.init fields capacity else refused
-  pack doc fields
-  return ok
+surface frame {
+  let fields:slots<Field>;
+  slots.init(fields, capacity) else refused;
+  pack(doc, fields);
+  return ok;
 refused:
-  return err
+  return err;
+}
 end
 
 proc document_put in doc:TypedDocument index:word field:Field ok doc index err doc index field
-  locals fields:slots<Field>
-  unpack doc fields
-  slots.put fields index field else occupied
-  pack doc fields
-  return ok
+surface frame {
+  let fields:slots<Field>;
+  unpack(doc, fields);
+  slots.put(fields, index, field) else occupied;
+  pack(doc, fields);
+  return ok;
 occupied:
-  pack doc fields
-  return err
+  pack(doc, fields);
+  return err;
+}
 end
 
 proc document_get in doc:ref<TypedDocument> index:word field?:ref<Field>@doc ok = field err =
-  locals fields:ref<slots<Field>>
-  ref.field fields doc fields
-  slots.borrow field fields index else absent
-  drop fields
-  return ok
+surface frame {
+  let fields:ref<slots<Field>>;
+  ref.field(fields, doc, fields);
+  slots.borrow(field, fields, index) else absent;
+  drop(fields);
+  return ok;
 absent:
-  drop fields
-  return err
+  drop(fields);
+  return err;
+}
 end
 
 proc document_clear in doc:TypedDocument index:word ok = err =
-  locals fields:slots<Field> old:Field
-  unpack doc fields
-  slots.take fields index old else absent
-  drop old
-  pack doc fields
-  return ok
+surface frame {
+  let fields:slots<Field>, old:Field;
+  unpack(doc, fields);
+  slots.take(fields, index, old) else absent;
+  drop(old);
+  pack(doc, fields);
+  return ok;
 absent:
-  pack doc fields
-  return err
+  pack(doc, fields);
+  return err;
+}
 end
 
 # Fill only the draft's omitted fields. A refused copy discards the whole draft.
 proc document_inherit in source:ref<TypedDocument> scratch:mutbytes draft:TypedDocument ok = err source scratch
-  locals fields:ref<slots<Field>> owned:slots<Field> original:ref<Field> cloned:Field capacity:word next:word pos:word
-  ref.field fields source fields
-  slots.capacity capacity fields
-  unpack draft owned
-  set next 0
+surface frame {
+  let fields:ref<slots<Field>>, owned:slots<Field>, original:ref<Field>, cloned:Field, capacity:word, next:word, pos:word;
+  ref.field(fields, source, fields);
+  slots.capacity(capacity, fields);
+  unpack(draft, owned);
+  next = 0;
 scan:
-  lt next capacity else complete
-  slots.find pos fields next capacity
-  lt pos capacity else complete
-  slots.has owned pos -> advance copy_field
+  guard next < capacity else complete;
+  slots.find(pos, fields, next, capacity);
+  guard pos < capacity else complete;
+  slots.has(owned, pos) -> advance, copy_field;
 copy_field:
-  slots.borrow original fields pos else discard
-  call field_copy original scratch cloned else copy_failed
-  drop original
-  slots.put owned pos cloned else put_failed
+  slots.borrow(original, fields, pos) else discard;
+  invoke field_copy(original, scratch, cloned) else copy_failed;
+  drop(original);
+  slots.put(owned, pos, cloned) else put_failed;
 advance:
-  add next pos 1
-  jump scan
+  next = pos +% 1;
+  goto scan;
 complete:
-  drop fields
-  pack draft owned
-  return ok
+  drop(fields);
+  pack(draft, owned);
+  return ok;
 copy_failed:
-  drop original
-  jump discard
+  drop(original);
+  goto discard;
 put_failed:
-  drop cloned
+  drop(cloned);
 discard:
-  drop owned
-  drop fields
-  return err
+  drop(owned);
+  drop(fields);
+  return err;
+}
 end
 
 # An empty draft inherits every occupied field and retains the source capacity.
 proc document_copy in source:ref<TypedDocument> scratch:mutbytes copy?:TypedDocument ok = copy err =
-  locals fields:ref<slots<Field>> capacity:word
-  ref.field fields source fields
-  slots.capacity capacity fields
-  drop fields
-  call document_new capacity copy else refused
-  call document_inherit source scratch copy else refused
-  return ok
+surface frame {
+  let fields:ref<slots<Field>>, capacity:word;
+  ref.field(fields, source, fields);
+  slots.capacity(capacity, fields);
+  drop(fields);
+  invoke document_new(capacity, copy) else refused;
+  invoke document_inherit(source, scratch, copy) else refused;
+  return ok;
 refused:
-  return err
+  return err;
+}
 end

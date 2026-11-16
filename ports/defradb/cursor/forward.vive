@@ -1,50 +1,48 @@
 # A pull reports Row or End. Seeking reads only the row ID; collecting reads
 # the document only for Emit. A full page still pulls once for has_next.
 proc cursor_forward in val state:word val indexed:word val after:word val bounded:word val limit:word val emitted:word val event:word val has_id:word val row:str val boundary:str action?:word next?:word prev?:word ok = action next prev err = action next prev
-  set next 0
-  set prev 0
-  eq state 2 -> drained active
-active:
-  eq state 3 -> initial established
-initial:
-  eq indexed 0 -> check_after collecting
-check_after:
-  eq after 0 -> collecting seeking
-established:
-  eq state 1 -> seeking collecting
-seeking:
-  eq event 0 -> seek seek_result
-seek_result:
-  eq event 2 -> finish has_row_id
-has_row_id:
-  eq has_id 0 -> seek match_boundary
-match_boundary:
-  str-eq row boundary -> pull seek
-collecting:
-  eq event 0 -> pull result
-result:
-  eq event 2 -> end_of_rows check_limit
-check_limit:
-  eq bounded 0 -> emit bounded_page
-bounded_page:
-  lt emitted limit -> emit overfetch
-overfetch:
-  set next 1
-end_of_rows:
-  set prev after
-finish:
-  set action 3
-  return ok
-pull:
-  set action 0
-  return ok
-seek:
-  set action 1
-  return ok
-emit:
-  set action 2
-  return ok
-drained:
-  set action 4
-  return ok
+surface frame {
+  next = 0;
+  prev = 0;
+  if state != 2 {
+    if state == 3 {
+      guard indexed == 0 -> check_after, collecting;
+    check_after:
+      guard after == 0 -> collecting, seeking;
+    }
+    guard state == 1 -> seeking, collecting;
+  seeking:
+    guard event == 0 -> seek, seek_result;
+  seek_result:
+    if event != 2 {
+      guard has_id == 0 -> seek, match_boundary;
+    match_boundary:
+      str-eq(row, boundary) -> pull, seek;
+    collecting:
+      guard event == 0 -> pull, result;
+    result:
+      if event != 2 {
+        guard bounded == 0 -> emit, bounded_page;
+      bounded_page:
+        guard emitted < limit -> emit, overfetch;
+      overfetch:
+        next = 1;
+      }
+      prev = after;
+    }
+    action = 3;
+    return ok;
+  pull:
+    action = 0;
+    return ok;
+  seek:
+    action = 1;
+    return ok;
+  emit:
+    action = 2;
+    return ok;
+  }
+  action = 4;
+  return ok;
+}
 end

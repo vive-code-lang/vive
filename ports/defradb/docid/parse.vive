@@ -1,80 +1,78 @@
 # Only the first ASCII hyphen ends the multibase version. UUID hyphens remain
 # in the second slice that Rust passes to its UUID parser.
 proc split_doc_id in text:bytes offset?:word ok = offset err = offset
-  locals value:word
-  set offset 0
-  set value 0
+surface frame {
+  let value:word;
+  offset = 0;
+  value = 0;
 scan:
-  bytes.load value text offset else missing
-  eq value 45 -> found advance
-advance:
-  add offset offset 1
-  jump scan
-found:
-  return ok
+  bytes.load(value, text, offset) else missing;
+  if value != 45 {
+    offset = offset +% 1;
+    goto scan;
+  }
+  return ok;
 missing:
-  return err
+  return err;
+}
 end
 
 # Both formats read one unsigned LEB128 version. Binary IDs reject short input
 # before reporting a bad version and locate the UUID by canonical version size.
 proc doc_id_version in input:bytes val binary:bool val expected:word version?:word uuid_start?:word unsupported?:bool ok = version uuid_start unsupported err = version uuid_start unsupported
-  locals mode:word length:word i:word shift:word b:word chunk:word high:word uuid_end:word
-  set version 0
-  set uuid_start 0
-  bool-set unsupported false
-  bool-word mode binary
-  bytes.len length input
-  set i 0
-  set shift 0
-  set b 0
-  set chunk 0
-  set high 0
-  set uuid_end 0
-  eq mode 0 -> scan minimum
+surface frame {
+  let mode:word, length:word, i:word, shift:word, b:word, chunk:word, high:word, uuid_end:word;
+  version = 0;
+  uuid_start = 0;
+  bool-set(unsupported, false);
+  bool-word(mode, binary);
+  length = input.len;
+  i = 0;
+  shift = 0;
+  b = 0;
+  chunk = 0;
+  high = 0;
+  uuid_end = 0;
+  guard mode == 0 -> scan, minimum;
 minimum:
-  lt length 17 -> malformed scan
+  guard length < 17 -> malformed, scan;
 scan:
-  lt i 10 -> read malformed
+  guard i < 10 -> read, malformed;
 read:
-  bytes.load b input i else malformed
-  lt b 128 -> last continuation
-continuation:
-  and chunk b 127
-  shl chunk chunk shift
-  add version version chunk
-  add i i 1
-  add shift shift 7
-  jump scan
-last:
-  eq i 9 -> tenth finish
+  bytes.load(b, input, i) else malformed;
+  if !(b < 128) {
+    chunk = b & 127;
+    shl(chunk, chunk, shift);
+    version = version +% chunk;
+    i = i +% 1;
+    shift = shift +% 7;
+    goto scan;
+  }
+  guard i == 9 -> tenth, finish;
 tenth:
-  le b 1 -> finish malformed
+  guard b <= 1 -> finish, malformed;
 finish:
-  shl chunk b shift
-  add version version chunk
-  eq version expected -> accepted wrong_version
-wrong_version:
-  bool-set unsupported true
-  return err
-accepted:
-  eq mode 0 -> done binary_frame
+  shl(chunk, b, shift);
+  version = version +% chunk;
+  if version != expected {
+    bool-set(unsupported, true);
+    return err;
+  }
+  guard mode == 0 -> done, binary_frame;
 binary_frame:
   # The offset is the size of the decoded version, even when its wire form
   # contained redundant continuation bytes.
-  set uuid_start 1
-  shr high version 7
-size:
-  eq high 0 -> extent wider
-wider:
-  add uuid_start uuid_start 1
-  shr high high 7
-  jump size
-extent:
-  add uuid_end uuid_start 16
-  le uuid_end length -> done malformed
+  uuid_start = 1;
+  high = version >> 7;
+  while high != 0 {
+    uuid_start = uuid_start +% 1;
+    high = high >> 7;
+  }
+  uuid_end = uuid_start +% 16;
+  guard uuid_end <= length -> done, malformed;
 done:
-  return ok
+  return ok;
 malformed:
-  return err
+  return err;
+}
 end

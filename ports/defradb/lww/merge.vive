@@ -1,47 +1,48 @@
 # Stage 0 begins an update, 1 supplies its priority, 2 supplies the tied
 # value, and 3 begins a create. Only a tied update needs to read its value.
 proc merge_action in val stage:word val priority:word val incoming_priority:word current:bytes incoming:bytes action?:word ok = action err = action
-  locals i:word a:word b:word size:word
-  set i 0
-  set a 0
-  set b 0
-  eq stage 3 -> apply update
+surface frame {
+  let i:word, a:word, b:word, size:word;
+  i = 0;
+  a = 0;
+  b = 0;
+  guard stage == 3 -> apply, update;
 update:
-  eq stage 0 -> read_priority ranked
-ranked:
-  lt incoming_priority priority -> reject_lower higher
-higher:
-  lt priority incoming_priority -> apply tied
-tied:
-  eq stage 1 -> read_value next
-next:
-  bytes.load a incoming i else reject_tie
-  bytes.load b current i else apply
-  lt a b -> reject_tie greater
-greater:
-  lt b a -> apply advance
-advance:
-  add i i 1
-  jump next
-apply:
-  bytes.len size incoming
-  eq size 0 -> delete_value write_value
-read_priority:
-  set action 0
-  return ok
+  if stage != 0 {
+    guard incoming_priority < priority -> reject_lower, higher;
+  higher:
+    guard priority < incoming_priority -> apply, tied;
+  tied:
+    guard stage == 1 -> read_value, next;
+  next:
+    bytes.load(a, incoming, i) else reject_tie;
+    bytes.load(b, current, i) else apply;
+    guard a < b -> reject_tie, greater;
+  greater:
+    guard b < a -> apply, advance;
+  advance:
+    i = i +% 1;
+    goto next;
+  apply:
+    size = incoming.len;
+    guard size == 0 -> delete_value, write_value;
+  }
+  action = 0;
+  return ok;
 read_value:
-  set action 1
-  return ok
+  action = 1;
+  return ok;
 reject_lower:
-  set action 2
-  return ok
+  action = 2;
+  return ok;
 reject_tie:
-  set action 3
-  return ok
+  action = 3;
+  return ok;
 delete_value:
-  set action 4
-  return ok
+  action = 4;
+  return ok;
 write_value:
-  set action 5
-  return ok
+  action = 5;
+  return ok;
+}
 end

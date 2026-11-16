@@ -1,25 +1,26 @@
 # Legacy head values retain the partial priority at EOF. An eleventh byte clears it.
 proc head_priority in input:bytes value?:word ok = value err = value
-  locals i:word shift:word octet:word chunk:word
-  set value 0
-  set i 0
-  set shift 0
-  set octet 0
-  set chunk 0
+surface frame {
+  let i:word, shift:word, octet:word, chunk:word;
+  value = 0;
+  i = 0;
+  shift = 0;
+  octet = 0;
+  chunk = 0;
 next:
-  bytes.load octet input i else done
-  lt i 10 -> accumulate overflow
-accumulate:
-  and chunk octet 127
-  shl chunk chunk shift
-  add value value chunk
-  lt octet 128 -> done continuation
-continuation:
-  add i i 1
-  add shift shift 7
-  jump next
-overflow:
-  set value 0
+  bytes.load(octet, input, i) else done;
+  if i < 10 {
+    chunk = octet & 127;
+    shl(chunk, chunk, shift);
+    value = value +% chunk;
+    guard octet < 128 -> done, continuation;
+  continuation:
+    i = i +% 1;
+    shift = shift +% 7;
+    goto next;
+  }
+  value = 0;
 done:
-  return ok
+  return ok;
+}
 end

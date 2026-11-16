@@ -4,121 +4,128 @@ import ../bootstrap_typed_fields/utf8.vive
 
 # Ignore GraphQL separators, the UTF-8 byte order mark and line comments.
 proc sdl_skip in text:bytes at:word next?:word ok = next err =
-  locals size:word pos:word ch:word tail:word pair:word
-  bytes.len size text
-  set pos at
+surface frame {
+  let size:word, pos:word, ch:word, tail:word, pair:word;
+  size = text.len;
+  pos = at;
 scan:
-  lt pos size else finish
-  bytes.load ch text pos ?
-  eq ch 32 -> advance tab
+  guard pos < size else finish;
+  ch = text[pos];
+  guard ch == 32 -> advance, tab;
 tab:
-  eq ch 9 -> advance lf
+  guard ch == 9 -> advance, lf;
 lf:
-  eq ch 10 -> advance cr
+  guard ch == 10 -> advance, cr;
 cr:
-  eq ch 13 -> advance comma
+  guard ch == 13 -> advance, comma;
 comma:
-  eq ch 44 -> advance hash
+  guard ch == 44 -> advance, hash;
 hash:
-  eq ch 35 -> comment bom
+  guard ch == 35 -> comment, bom;
 bom:
-  eq ch 239 else finish
-  add tail pos 1
-  bytes.read pair text tail u16be ?
-  eq pair 0xbbbf else finish
-  add pos pos 3
-  jump scan
+  guard ch == 239 else finish;
+  tail = pos +% 1;
+  pair = text.u16be[tail];
+  guard pair == 0xbbbf else finish;
+  pos = pos +% 3;
+  goto scan;
 comment:
-  add pos pos 1
-  lt pos size else finish
-  bytes.load ch text pos ?
-  eq ch 10 -> advance comment_cr
+  pos = pos +% 1;
+  guard pos < size else finish;
+  ch = text[pos];
+  guard ch == 10 -> advance, comment_cr;
 comment_cr:
-  eq ch 13 -> advance comment
+  guard ch == 13 -> advance, comment;
 advance:
-  add pos pos 1
-  jump scan
+  pos = pos +% 1;
+  goto scan;
 finish:
-  set next pos
-  return ok
+  next = pos;
+  return ok;
+}
 end
 
 # Natural slot names start with a letter and have at most 31 ASCII characters.
 proc sdl_name in text:bytes at:word start?:word width?:word ok = start width err =
-  locals first:word size:word pos:word ch:word lower:word count:word
-  call sdl_skip text at first ?
-  bytes.load ch text first ?
-  or lower ch 32
-  le 97 lower ?
-  le lower 122 ?
-  bytes.len size text
-  add pos first 1
+surface frame {
+  let first:word, size:word, pos:word, ch:word, lower:word, count:word;
+  invoke sdl_skip(text, at, first) ?;
+  ch = text[first];
+  lower = ch | 32;
+  guard 97 <= lower;
+  guard lower <= 122;
+  size = text.len;
+  pos = first +% 1;
 scan:
-  lt pos size else finish
-  bytes.load ch text pos ?
-  or lower ch 32
-  le 97 lower -> letter underscore
+  guard pos < size else finish;
+  ch = text[pos];
+  lower = ch | 32;
+  guard 97 <= lower -> letter, underscore;
 letter:
-  le lower 122 -> advance underscore
+  guard lower <= 122 -> advance, underscore;
 underscore:
-  eq ch 95 -> advance digit
+  guard ch == 95 -> advance, digit;
 digit:
-  le 48 ch else finish
-  le ch 57 else finish
+  guard 48 <= ch else finish;
+  guard ch <= 57 else finish;
 advance:
-  add pos pos 1
-  jump scan
+  pos = pos +% 1;
+  goto scan;
 finish:
-  sub count pos first
-  le count 31 ?
-  set start first
-  set width count
-  return ok
+  count = pos -% first;
+  guard count <= 31;
+  start = first;
+  width = count;
+  return ok;
+}
 end
 
 proc sdl_punct in text:bytes at:word expected:word next?:word ok = next err =
-  locals pos:word ch:word
-  call sdl_skip text at pos ?
-  bytes.load ch text pos ?
-  eq ch expected ?
-  add next pos 1
-  return ok
+surface frame {
+  let pos:word, ch:word;
+  invoke sdl_skip(text, at, pos) ?;
+  ch = text[pos];
+  guard ch == expected;
+  next = pos +% 1;
+  return ok;
+}
 end
 
 # Schema scalar-kind IDs and natural client value tags have separate encodings.
 proc sdl_scalar in name:bytes scalar?:word tag?:word ok = scalar tag err =
-  locals size:word part:word
-  bytes.len size name
-  eq size 3 -> integer other
-other:
-  eq size 7 -> boolean string
-integer:
-  bytes.read part name 0 u16be ?
-  eq part 0x496e ?
-  bytes.load part name 2 ?
-  eq part 0x74 ?
-  set scalar 4
-  set tag 1
-  return ok
+surface frame {
+  let size:word, part:word;
+  size = name.len;
+  if size != 3 {
+    guard size == 7 -> boolean, string;
+  }
+  part = name.u16be[0];
+  guard part == 0x496e;
+  part = name[2];
+  guard part == 0x74;
+  scalar = 4;
+  tag = 1;
+  return ok;
 string:
-  eq size 6 ?
-  bytes.read part name 0 u32be ?
-  eq part 0x53747269 ?
-  bytes.read part name 4 u16be ?
-  eq part 0x6e67 ?
-  set scalar 11
-  set tag 3
-  return ok
+  guard size == 6;
+  part = name.u32be[0];
+  guard part == 0x53747269;
+  part = name.u16be[4];
+  guard part == 0x6e67;
+  scalar = 11;
+  tag = 3;
+  return ok;
 boolean:
-  bytes.read part name 0 u32be ?
-  eq part 0x426f6f6c ?
-  bytes.read part name 4 u16be ?
-  eq part 0x6561 ?
-  bytes.load part name 6 ?
-  eq part 0x6e ?
-  set scalar 2
-  set tag 2
-  return ok
+  part = name.u32be[0];
+  guard part == 0x426f6f6c;
+  part = name.u16be[4];
+  guard part == 0x6561;
+  part = name[6];
+  guard part == 0x6e;
+  scalar = 2;
+  tag = 2;
+  return ok;
+}
 end
 
 # Scalar and root collection names in the original schema registry, and its
@@ -150,120 +157,132 @@ private table sdl_predefined u8
 end
 
 private proc sdl_not_listed in name:bytes mask:word group:word ok = err =
-  locals width:word at:word header:word class:word length:word i:word index:word expected:word ch:word
-  bytes.len width name
-  set at 0
+surface frame {
+  let width:word, at:word, header:word, class:word, length:word, i:word, index:word, expected:word, ch:word;
+  width = name.len;
+  at = 0;
 entry:
-  set header at
-  call sdl_predefined header ?
-  eq header 0 -> allowed select
-select:
-  and class header mask
-  and length header 63
-  add at at 1
-  eq class group else skip
-  eq width length else skip
-  set i 0
-compare:
-  lt i length else reserved
-  add index at i
-  set expected index
-  call sdl_predefined expected ?
-  bytes.load ch name i ?
-  eq ch expected else skip
-  add i i 1
-  jump compare
-skip:
-  add at at length
-  jump entry
-allowed:
-  return ok
+  header = at;
+  invoke sdl_predefined(header) ?;
+  if header != 0 {
+    class = header & mask;
+    length = header & 63;
+    at = at +% 1;
+    guard class == group else skip;
+    guard width == length else skip;
+    i = 0;
+  compare:
+    guard i < length else reserved;
+    index = at +% i;
+    expected = index;
+    invoke sdl_predefined(expected) ?;
+    ch = name[i];
+    guard ch == expected else skip;
+    i = i +% 1;
+    goto compare;
+  skip:
+    at = at +% length;
+    goto entry;
+  }
+  return ok;
 reserved:
-  return err
+  return err;
+}
 end
 
 proc sdl_available in name:bytes group:word ok = err =
-  call sdl_not_listed name 128 group ?
-  return ok
+surface frame {
+  invoke sdl_not_listed(name, 128, group) ?;
+  return ok;
+}
 end
 
 # The two original databases accept ten bare scalar field kinds. Other
 # identifiers need collection resolution, even when reserved in type position.
 proc sdl_unresolved_kind in name:bytes ok = err =
-  call sdl_not_listed name 192 0 ?
-  return ok
+surface frame {
+  invoke sdl_not_listed(name, 192, 0) ?;
+  return ok;
+}
 end
 
 # Read the common type keyword, available collection name and opening brace.
 proc sdl_collection_header in text:bytes at:word name_at?:word name_len?:word next?:word ok = name_at name_len next err =
-  locals keyword:word width:word key:word pos:word name:word length:word body:word
-  call sdl_name text at keyword width ?
-  eq width 4 ?
-  bytes.read key text keyword u32be ?
-  eq key 0x74797065 ?
-  add pos keyword width
-  call sdl_name text pos name length ?
-  call sdl_available text[name,length] 0 ?
-  add pos name length
-  call sdl_punct text pos 123 body ?
-  set name_at name
-  set name_len length
-  set next body
-  return ok
+surface frame {
+  let keyword:word, width:word, key:word, pos:word, name:word, length:word, body:word;
+  invoke sdl_name(text, at, keyword, width) ?;
+  guard width == 4;
+  key = text.u32be[keyword];
+  guard key == 0x74797065;
+  pos = keyword +% width;
+  invoke sdl_name(text, pos, name, length) ?;
+  invoke sdl_available(text[name,length], 0) ?;
+  pos = name +% length;
+  invoke sdl_punct(text, pos, 123, body) ?;
+  name_at = name;
+  name_len = length;
+  next = body;
+  return ok;
+}
 end
 
 # Read field and kind names without resolving the kind in a collection registry.
 proc sdl_field_tokens in text:bytes at:word field_at?:word field_len?:word kind_at?:word kind_len?:word ok = field_at field_len kind_at kind_len err =
-  locals pos:word colon:word name:word length:word kind:word width:word
-  call sdl_name text at name length ?
-  call sdl_available text[name,length] 128 ?
-  add pos name length
-  call sdl_punct text pos 58 colon ?
-  call sdl_name text colon kind width ?
-  set field_at name
-  set field_len length
-  set kind_at kind
-  set kind_len width
-  return ok
+surface frame {
+  let pos:word, colon:word, name:word, length:word, kind:word, width:word;
+  invoke sdl_name(text, at, name, length) ?;
+  invoke sdl_available(text[name,length], 128) ?;
+  pos = name +% length;
+  invoke sdl_punct(text, pos, 58, colon) ?;
+  invoke sdl_name(text, colon, kind, width) ?;
+  field_at = name;
+  field_len = length;
+  kind_at = kind;
+  kind_len = width;
+  return ok;
+}
 end
 
 # The end of the input marks an absent second field. Retaining field starts
 # lets the error renderer inspect a single slot after validating the declaration.
 proc sdl_declaration_layout in text:bytes at:word next?:word name_at?:word name_len?:word first?:word second?:word ok = next name_at name_len first second err =
-  locals size:word pos:word fa:word fw:word ka:word kw:word after:word ch:word fb:word bw:word kb:word tw:word same:word closing:word width:word name:word length:word second_field:word stop:word
-  bytes.len size text
-  le size 4096 ?
-  call sdl_collection_header text at name length pos ?
-  call sdl_field_tokens text pos fa fw ka kw ?
-  add pos ka kw
-  call sdl_skip text pos after ?
-  bytes.load ch text after ?
-  eq ch 125 -> single pair
-single:
-  set second_field size
-  add closing after 1
-  jump trailing
-pair:
-  call sdl_field_tokens text after fb bw kb tw ?
-  call byte_equal text[fa,fw] text[fb,bw] same ?
-  eq same 0 ?
-  set second_field fb
-  add pos kb tw
-  call sdl_punct text pos 125 closing ?
+surface frame {
+  let size:word, pos:word, fa:word, fw:word, ka:word, kw:word, after:word, ch:word, fb:word, bw:word, kb:word, tw:word, same:word, closing:word, width:word, name:word, length:word, second_field:word, stop:word;
+  size = text.len;
+  guard size <= 4096;
+  invoke sdl_collection_header(text, at, name, length, pos) ?;
+  invoke sdl_field_tokens(text, pos, fa, fw, ka, kw) ?;
+  pos = ka +% kw;
+  invoke sdl_skip(text, pos, after) ?;
+  ch = text[after];
+  if ch == 125 {
+    second_field = size;
+    closing = after +% 1;
+    goto trailing;
+  }
+  invoke sdl_field_tokens(text, after, fb, bw, kb, tw) ?;
+  invoke byte_equal(text[fa,fw], text[fb,bw], same) ?;
+  guard same == 0;
+  second_field = fb;
+  pos = kb +% tw;
+  invoke sdl_punct(text, pos, 125, closing) ?;
 trailing:
-  call sdl_skip text closing stop ?
-  sub width stop at
-  call valid_utf8 text[at,width] ?
-  set next stop
-  set name_at name
-  set name_len length
-  set first fa
-  set second second_field
-  return ok
+  invoke sdl_skip(text, closing, stop) ?;
+  width = stop -% at;
+  invoke valid_utf8(text[at,width]) ?;
+  next = stop;
+  name_at = name;
+  name_len = length;
+  first = fa;
+  second = second_field;
+  return ok;
+}
 end
 
 proc natural_sdl_declaration in text:bytes start:word next?:word name_at?:word name_len?:word ok = next name_at name_len err =
-  locals first:word second:word
-  call sdl_declaration_layout text start next name_at name_len first second ?
-  return ok
+surface frame {
+  let first:word, second:word;
+  invoke sdl_declaration_layout(text, start, next, name_at, name_len, first, second) ?;
+  return ok;
+}
 end

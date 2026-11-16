@@ -1,23 +1,24 @@
 proc limit_action in bounded:word limit:word offset:word row:word returned:word action ok action:word err action:word
-  eq bounded 0 -> offset_check limit_check
+surface frame {
+  guard bounded == 0 -> offset_check, limit_check;
 limit_check:
-  lt returned limit -> offset_check stop
+  guard returned < limit -> offset_check, stop;
 stop:
-  set action 0
-  jump finish
+  action = 0;
+  goto finish;
 offset_check:
-  add row row 1
-  le row offset -> skip emit
-skip:
-  set action 1
-  jump finish
-emit:
-  set action 2
+  row = row +% 1;
+  if row <= offset {
+    action = 1;
+    goto finish;
+  }
+  action = 2;
 finish:
-  clear bounded
-  clear limit
-  clear offset
-  clear row
-  clear returned
-  return ok
+  clear(bounded);
+  clear(limit);
+  clear(offset);
+  clear(row);
+  clear(returned);
+  return ok;
+}
 end

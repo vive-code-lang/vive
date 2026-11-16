@@ -1,44 +1,46 @@
 # The query crate passes five words in the same order as the scalar limit policy.
 proc limit_action in frame:span action?:word ok = action err =
-  locals bounded:word limit:word offset:word row:word returned:word
-  span.load bounded frame 0 ?
-  span.load limit frame 1 ?
-  span.load offset frame 2 ?
-  span.load row frame 3 ?
-  span.load returned frame 4 ?
-  eq bounded 0 -> offset_check limit_check
+surface frame {
+  let bounded:word, limit:word, offset:word, row:word, returned:word;
+  bounded = frame[0];
+  limit = frame[1];
+  offset = frame[2];
+  row = frame[3];
+  returned = frame[4];
+  guard bounded == 0 -> offset_check, limit_check;
 limit_check:
-  lt returned limit -> offset_check stop
+  guard returned < limit -> offset_check, stop;
 stop:
-  set action 0
-  return ok
+  action = 0;
+  return ok;
 offset_check:
-  add row row 1
-  select.le action row offset 1 2
-  return ok
+  row = row +% 1;
+  select.le(action, row, offset, 1, 2);
+  return ok;
+}
 end
 
 # Rust retains the deque. The generated entry returns its next action.
 proc backward_next in frame:span action?:word ok = action err =
-  locals populated:word state:word indexed:word count:word
-  span.load populated frame 0 ?
-  span.load state frame 1 ?
-  span.load indexed frame 2 ?
-  span.load count frame 3 ?
-  eq populated 0 -> fill filled
-fill:
-  select.eq action indexed 0 1 0
-  return ok
-filled:
-  eq state 1 -> drained collecting
-collecting:
-  eq state 0 -> check_buffer invalid
-check_buffer:
-  select.eq action count 0 3 2
-  return ok
-drained:
-  set action 3
-  return ok
+surface frame {
+  let populated:word, state:word, indexed:word, count:word;
+  populated = frame[0];
+  state = frame[1];
+  indexed = frame[2];
+  count = frame[3];
+  if populated == 0 {
+    action = indexed == 0;
+    return ok;
+  }
+  if state != 1 {
+    guard state == 0 -> check_buffer, invalid;
+  check_buffer:
+    select.eq(action, count, 0, 3, 2);
+    return ok;
+  }
+  action = 3;
+  return ok;
 invalid:
-  return err
+  return err;
+}
 end

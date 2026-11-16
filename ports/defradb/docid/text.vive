@@ -1,34 +1,36 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 proc docid_text_valid in id:bytes ok = err =
-  locals size:word prefix:word i:word ch:word digit:word
-  bytes.len size id
-  eq size 40 ?
-  bytes.read prefix id 0 u32be ?
-  eq prefix 0x6261652d ?
-  set i 4
+surface frame {
+  let size:word, prefix:word, i:word, ch:word, digit:word;
+  size = id.len;
+  guard size == 40;
+  prefix = id.u32be[0];
+  guard prefix == 0x6261652d;
+  i = 4;
 next:
-  lt i size else done
-  bytes.load ch id i ?
-  eq i 12 -> dash dash2
+  guard i < size else done;
+  ch = id[i];
+  guard i == 12 -> dash, dash2;
 dash2:
-  eq i 17 -> dash dash3
+  guard i == 17 -> dash, dash3;
 dash3:
-  eq i 22 -> dash dash4
+  guard i == 22 -> dash, dash4;
 dash4:
-  eq i 27 -> dash hex
+  guard i == 27 -> dash, hex;
 dash:
-  eq ch 45 ?
-  jump advance
+  guard ch == 45;
+  goto advance;
 hex:
-  sub digit ch 48
-  lt digit 10 -> advance letter
+  digit = ch -% 48;
+  guard digit < 10 -> advance, letter;
 letter:
-  sub digit ch 97
-  lt digit 6 ?
+  digit = ch -% 97;
+  guard digit < 6;
 advance:
-  add i i 1
-  jump next
+  i = i +% 1;
+  goto next;
 done:
-  return ok
+  return ok;
+}
 end

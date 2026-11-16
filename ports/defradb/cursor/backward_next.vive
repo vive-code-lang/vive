@@ -2,38 +2,37 @@
 # in a temporary buffer (0) or scan into the persistent window (1). After
 # filling, emit the front document (2) or mark the node drained (3).
 proc backward_next in populated:word state:word indexed:word count:word action ok action:word err action:word
-  eq populated 0 -> fill filled
-fill:
-  eq indexed 0 -> scan reverse_scan
-reverse_scan:
-  set action 0
-  jump success
-scan:
-  set action 1
-  jump success
-filled:
-  eq state 1 -> done collecting
+surface frame {
+  if populated == 0 {
+    if indexed != 0 {
+      action = 0;
+      goto success;
+    }
+    action = 1;
+    goto success;
+  }
+  guard state == 1 -> done, collecting;
 collecting:
-  eq state 0 -> check_buffer invalid
-check_buffer:
-  eq count 0 -> done emit
-emit:
-  set action 2
-  jump success
-done:
-  set action 3
-  jump success
-invalid:
-  set action 4
-  clear populated
-  clear state
-  clear indexed
-  clear count
-  return err
+  if state == 0 {
+    guard count == 0 -> done, emit;
+  emit:
+    action = 2;
+    goto success;
+  done:
+    action = 3;
+    goto success;
+  }
+  action = 4;
+  clear(populated);
+  clear(state);
+  clear(indexed);
+  clear(count);
+  return err;
 success:
-  clear populated
-  clear state
-  clear indexed
-  clear count
-  return ok
+  clear(populated);
+  clear(state);
+  clear(indexed);
+  clear(count);
+  return ok;
+}
 end

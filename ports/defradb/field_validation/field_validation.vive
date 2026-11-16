@@ -3,45 +3,45 @@ host Field presence:word nillable:word compatible:word array:word size:word leng
 # Field.presence is missing (0), null (1), or present (2). Ask for compatibility
 # only after the name and presence checks. A length of u64::MAX means uncounted.
 proc field_validation in val name:str val doc_id:str val field:Field action?:word ok action:word err action:word
-  locals fact:word rule:word
-  set fact 0
-  set rule 0
-  str-eq name doc_id -> accept lookup
+surface frame {
+  let fact:word, rule:word;
+  fact = 0;
+  rule = 0;
+  str-eq(name, doc_id) -> accept, lookup;
 lookup:
-  field fact field Field.presence
-  eq fact 2 -> typed absent_or_null
-absent_or_null:
-  field rule field Field.nillable
-  eq rule 1 -> accept required
-required:
-  eq fact 0 -> missing null
-typed:
-  field fact field Field.compatible
-  eq fact 1 -> shape incompatible
-shape:
-  field fact field Field.array
-  eq fact 1 -> constraint accept
-constraint:
-  field rule field Field.size
-  eq rule 0 -> accept count
-count:
-  field fact field Field.length
-  eq fact 18446744073709551615 -> accept compare
-compare:
-  eq fact rule -> accept wrong_size
-accept:
-  set action 0
-  return ok
-missing:
-  set action 1
-  return err
-null:
-  set action 2
-  return err
-incompatible:
-  set action 3
-  return err
+  field(fact, field, Field.presence);
+  if fact != 2 {
+    field(rule, field, Field.nillable);
+    guard rule == 1 -> accept, required;
+  required:
+    guard fact == 0 -> missing, null;
+  }
+  field(fact, field, Field.compatible);
+  if fact == 1 {
+    field(fact, field, Field.array);
+    guard fact == 1 -> constraint, accept;
+  constraint:
+    field(rule, field, Field.size);
+    guard rule == 0 -> accept, count;
+  count:
+    field(fact, field, Field.length);
+    guard fact == 18446744073709551615 -> accept, compare;
+  compare:
+    guard fact == rule -> accept, wrong_size;
+  accept:
+    action = 0;
+    return ok;
+  missing:
+    action = 1;
+    return err;
+  null:
+    action = 2;
+    return err;
+  }
+  action = 3;
+  return err;
 wrong_size:
-  set action 4
-  return err
+  action = 4;
+  return err;
+}
 end

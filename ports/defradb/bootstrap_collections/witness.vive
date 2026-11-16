@@ -2,114 +2,126 @@ import collections.vive
 
 # Reuse one caller-owned buffer in both tables, then drop it before any get.
 private proc populated in a:word b:word c:word d:word registry?:Registry ok = registry err =
-  locals input:owner left:word right:word row:word extra:word
-  set left 0
-  set right 1
-  set row 0
-  set extra 1
-  call registry_create registry else failed
-  call collection_create registry left else drop_registry
-  call collection_create registry right else drop_registry
-  owner.from input a b else drop_registry
-  call collection_insert registry left row input else drop_both
-  owner.store input 0 c else drop_both
-  owner.store input 1 d else drop_both
-  call collection_insert registry right row input else drop_both
-  owner.store input 0 97 else drop_both
-  owner.store input 1 101 else drop_both
-  call collection_insert registry left extra input else drop_both
-  owner.store input 0 253 else drop_both
-  owner.store input 1 254 else drop_both
-  call collection_insert registry left row input -> drop_both occupied_row
+surface frame {
+  let input:owner, left:word, right:word, row:word, extra:word;
+  left = 0;
+  right = 1;
+  row = 0;
+  extra = 1;
+  invoke registry_create(registry) else failed;
+  invoke collection_create(registry, left) else drop_registry;
+  invoke collection_create(registry, right) else drop_registry;
+  owner.from(input, a, b) else drop_registry;
+  invoke collection_insert(registry, left, row, input) else drop_both;
+  owner.store(input, 0, c) else drop_both;
+  owner.store(input, 1, d) else drop_both;
+  invoke collection_insert(registry, right, row, input) else drop_both;
+  owner.store(input, 0, 97) else drop_both;
+  owner.store(input, 1, 101) else drop_both;
+  invoke collection_insert(registry, left, extra, input) else drop_both;
+  owner.store(input, 0, 253) else drop_both;
+  owner.store(input, 1, 254) else drop_both;
+  invoke collection_insert(registry, left, row, input) -> drop_both, occupied_row;
 occupied_row:
-  drop input
-  call collection_create registry left -> drop_registry duplicate_left
+  drop(input);
+  invoke collection_create(registry, left) -> drop_registry, duplicate_left;
 duplicate_left:
-  call collection_create registry right -> drop_registry ready
+  invoke collection_create(registry, right) -> drop_registry, ready;
 ready:
-  return ok
+  return ok;
 drop_both:
-  drop input
+  drop(input);
 drop_registry:
-  drop registry
+  drop(registry);
 failed:
-  return err
+  return err;
+}
 end
 
 proc observe in a:word b:word c:word d:word selector:word handle:word field:word result?:word ok = result err =
-  locals registry:Registry view:ref<Registry>
-  call populated a b c d registry else failed
-  ref.local view registry
-  call collection_get view selector handle field result else absent
-  drop view
-  drop registry
-  return ok
+surface frame {
+  let registry:Registry, view:ref<Registry>;
+  invoke populated(a, b, c, d, registry) else failed;
+  ref.local(view, registry);
+  invoke collection_get(view, selector, handle, field, result) else absent;
+  drop(view);
+  drop(registry);
+  return ok;
 absent:
-  drop view
-  drop registry
+  drop(view);
+  drop(registry);
 failed:
-  return err
+  return err;
+}
 end
 
 private proc match_field in view:ref<Registry> selector:word row:word field:word expected:word mask:word ok = err =
-  locals value:word
-  shl mask mask 1
-  call collection_get view selector row field value else done
-  eq value expected else done
-  add mask mask 1
+surface frame {
+  let value:word;
+  shl(mask, mask, 1);
+  invoke collection_get(view, selector, row, field, value) else done;
+  guard value == expected else done;
+  mask = mask +% 1;
 done:
-  return ok
+  return ok;
+}
 end
 
 private proc match_absent in view:ref<Registry> selector:word row:word field:word mask:word ok = err =
-  locals value:word
-  shl mask mask 1
-  call collection_get view selector row field value else absent
-  return ok
+surface frame {
+  let value:word;
+  shl(mask, mask, 1);
+  invoke collection_get(view, selector, row, field, value) else absent;
+  return ok;
 absent:
-  add mask mask 1
-  return ok
+  mask = mask +% 1;
+  return ok;
+}
 end
 
 proc observe_all in a:word b:word c:word d:word result?:word ok = result err =
-  locals registry:Registry view:ref<Registry> left:word right:word invalid:word row:word extra:word x:word y:word marker:word mask:word
-  set left 0
-  set right 1
-  set invalid 2
-  set row 0
-  set extra 1
-  set x 0
-  set y 1
-  set marker 97
-  set mask 0
-  call populated a b c d registry else failed
-  ref.local view registry
-  call match_field view left row x a mask else close
-  call match_field view left row y b mask else close
-  call match_field view right row x c mask else close
-  call match_field view right row y d mask else close
-  call match_field view left extra x marker mask else close
-  call match_absent view right extra x mask else close
-  call match_absent view invalid row x mask else close
-  set result mask
-  drop view
-  drop registry
-  return ok
+surface frame {
+  let registry:Registry, view:ref<Registry>, left:word, right:word, invalid:word, row:word, extra:word, x:word, y:word, marker:word, mask:word;
+  left = 0;
+  right = 1;
+  invalid = 2;
+  row = 0;
+  extra = 1;
+  x = 0;
+  y = 1;
+  marker = 97;
+  mask = 0;
+  invoke populated(a, b, c, d, registry) else failed;
+  ref.local(view, registry);
+  invoke match_field(view, left, row, x, a, mask) else close;
+  invoke match_field(view, left, row, y, b, mask) else close;
+  invoke match_field(view, right, row, x, c, mask) else close;
+  invoke match_field(view, right, row, y, d, mask) else close;
+  invoke match_field(view, left, extra, x, marker, mask) else close;
+  invoke match_absent(view, right, extra, x, mask) else close;
+  invoke match_absent(view, invalid, row, x, mask) else close;
+  result = mask;
+  drop(view);
+  drop(registry);
+  return ok;
 close:
-  drop view
-  drop registry
+  drop(view);
+  drop(registry);
 failed:
-  return err
+  return err;
+}
 end
 
 proc main in result?:word ok result err -
-  locals a:word b:word c:word d:word
-  set a 11
-  set b 13
-  set c 29
-  set d 31
-  call observe_all a b c d result else failed
-  return ok
+surface frame {
+  let a:word, b:word, c:word, d:word;
+  a = 11;
+  b = 13;
+  c = 29;
+  d = 31;
+  invoke observe_all(a, b, c, d, result) else failed;
+  return ok;
 failed:
-  return err
+  return err;
+}
 end

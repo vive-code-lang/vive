@@ -3,183 +3,203 @@ import ../bootstrap_typed_fields/document.vive
 private record TypedCollection rows:slots<TypedDocument> retired:word
 
 proc typed_collection_new in collection?:TypedCollection ok collection err -
-  locals rows:slots<TypedDocument> retired:word
-  slots.init rows 2 else refused
-  set retired 0
-  pack collection rows retired
-  return ok
+surface frame {
+  let rows:slots<TypedDocument>, retired:word;
+  slots.init(rows, 2) else refused;
+  retired = 0;
+  pack(collection, rows, retired);
+  return ok;
 refused:
-  return err
+  return err;
+}
 end
 
 # An independent collection copy owns every row and its variable-width fields.
 proc typed_collection_copy in source:ref<TypedCollection> scratch:mutbytes staged?:TypedCollection ok = staged err =
-  locals start:word handle:word doc:ref<TypedDocument> inclusive:word rows:slots<TypedDocument> mask:ref<word> retired:word
-  call typed_collection_new staged else failed
-  set start 0
-  set inclusive 1
+surface frame {
+  let start:word, handle:word, doc:ref<TypedDocument>, inclusive:word, rows:slots<TypedDocument>, mask:ref<word>, retired:word;
+  invoke typed_collection_new(staged) else failed;
+  start = 0;
+  inclusive = 1;
 next:
-  call typed_collection_next_visible source start inclusive handle doc -> copy done
+  invoke typed_collection_next_visible(source, start, inclusive, handle, doc) -> copy, done;
 copy:
-  call typed_collection_insert staged handle doc scratch else refused
-  drop doc
-  add start handle 1
-  drop handle
-  jump next
+  invoke typed_collection_insert(staged, handle, doc, scratch) else refused;
+  drop(doc);
+  start = handle +% 1;
+  drop(handle);
+  goto next;
 done:
-  unpack staged rows retired
-  drop retired
-  ref.field mask source retired
-  ref.word retired mask
-  drop mask
-  pack staged rows retired
-  return ok
+  unpack(staged, rows, retired);
+  drop(retired);
+  ref.field(mask, source, retired);
+  ref.word(retired, mask);
+  drop(mask);
+  pack(staged, rows, retired);
+  return ok;
 refused:
-  drop doc
-  drop staged
+  drop(doc);
+  drop(staged);
 failed:
-  return err
+  return err;
+}
 end
 
 proc typed_collection_insert in collection:TypedCollection handle:word input:ref<TypedDocument> scratch:mutbytes ok = err =
-  locals rows:slots<TypedDocument> copy:TypedDocument retired:word
-  call document_copy input scratch copy else refused
-  unpack collection rows retired
-  slots.put rows handle copy else occupied
-  pack collection rows retired
-  return ok
+surface frame {
+  let rows:slots<TypedDocument>, copy:TypedDocument, retired:word;
+  invoke document_copy(input, scratch, copy) else refused;
+  unpack(collection, rows, retired);
+  slots.put(rows, handle, copy) else occupied;
+  pack(collection, rows, retired);
+  return ok;
 occupied:
-  pack collection rows retired
-  drop copy
+  pack(collection, rows, retired);
+  drop(copy);
 refused:
-  return err
+  return err;
+}
 end
 
 proc typed_collection_update in collection:TypedCollection handle:word input:ref<TypedDocument> scratch:mutbytes ok = err =
-  locals rows:slots<TypedDocument> old:TypedDocument copy:TypedDocument retired:word deleted:word
-  unpack collection rows retired
-  slots.has rows handle else refused
-  shr deleted retired handle
-  and deleted deleted 1
-  eq deleted 0 else refused
-  call document_copy input scratch copy else refused
-  slots.take rows handle old else discard
-  slots.put rows handle copy else restore
-  drop old
-  pack collection rows retired
-  return ok
+surface frame {
+  let rows:slots<TypedDocument>, old:TypedDocument, copy:TypedDocument, retired:word, deleted:word;
+  unpack(collection, rows, retired);
+  slots.has(rows, handle) else refused;
+  shr(deleted, retired, handle);
+  deleted = deleted & 1;
+  guard deleted == 0 else refused;
+  invoke document_copy(input, scratch, copy) else refused;
+  slots.take(rows, handle, old) else discard;
+  slots.put(rows, handle, copy) else restore;
+  drop(old);
+  pack(collection, rows, retired);
+  return ok;
 restore:
-  slots.put rows handle old else release_old
-  jump discard
+  slots.put(rows, handle, old) else release_old;
+  goto discard;
 release_old:
-  drop old
+  drop(old);
 discard:
-  drop copy
+  drop(copy);
 refused:
-  pack collection rows retired
-  return err
+  pack(collection, rows, retired);
+  return err;
+}
 end
 
 # Physical removal releases the row. Retained removal marks the same owned slot.
 proc typed_collection_remove in collection:TypedCollection handle:word retain:word ok = err =
-  locals rows:slots<TypedDocument> old:TypedDocument retired:word deleted:word bit:word
-  unpack collection rows retired
-  slots.has rows handle else refused
-  set bit 1
-  shl bit bit handle
-  and deleted retired bit
-  eq deleted 0 else refused
-  eq retain 0 -> release mark
-release:
-  slots.take rows handle old else refused
-  drop old
-  jump done
-mark:
-  or retired retired bit
+surface frame {
+  let rows:slots<TypedDocument>, old:TypedDocument, retired:word, deleted:word, bit:word;
+  unpack(collection, rows, retired);
+  slots.has(rows, handle) else refused;
+  bit = 1;
+  shl(bit, bit, handle);
+  deleted = retired & bit;
+  guard deleted == 0 else refused;
+  if retain == 0 {
+    slots.take(rows, handle, old) else refused;
+    drop(old);
+    goto done;
+  }
+  retired = retired | bit;
 done:
-  pack collection rows retired
-  return ok
+  pack(collection, rows, retired);
+  return ok;
 refused:
-  pack collection rows retired
-  return err
+  pack(collection, rows, retired);
+  return err;
+}
 end
 
 proc typed_collection_delete in collection:TypedCollection handle:word ok = err =
-  locals retain:word
-  set retain 0
-  call typed_collection_remove collection handle retain ?
-  return ok
+surface frame {
+  let retain:word;
+  retain = 0;
+  invoke typed_collection_remove(collection, handle, retain) ?;
+  return ok;
+}
 end
 
 # Status exists only for an occupied slot.
 proc typed_collection_deleted in collection:ref<TypedCollection> handle:word deleted?:word ok = deleted err =
-  locals rows:ref<slots<TypedDocument>> mask:ref<word> value:word
-  ref.field rows collection rows
-  slots.has rows handle else outside
-  drop rows
-  ref.field mask collection retired
-  ref.word value mask
-  drop mask
-  shr deleted value handle
-  and deleted deleted 1
-  return ok
+surface frame {
+  let rows:ref<slots<TypedDocument>>, mask:ref<word>, value:word;
+  ref.field(rows, collection, rows);
+  slots.has(rows, handle) else outside;
+  drop(rows);
+  ref.field(mask, collection, retired);
+  ref.word(value, mask);
+  drop(mask);
+  shr(deleted, value, handle);
+  deleted = deleted & 1;
+  return ok;
 outside:
-  drop rows
-  return err
+  drop(rows);
+  return err;
+}
 end
 
 proc typed_collection_get_visible in collection:ref<TypedCollection> handle:word inclusive:word doc?:ref<TypedDocument>@collection ok = doc err =
-  locals rows:ref<slots<TypedDocument>> deleted:word
-  eq inclusive 0 -> live borrow_row
-live:
-  call typed_collection_deleted collection handle deleted else absent
-  eq deleted 0 else absent
-borrow_row:
-  ref.field rows collection rows
-  slots.borrow doc rows handle else missing
-  drop rows
-  return ok
+surface frame {
+  let rows:ref<slots<TypedDocument>>, deleted:word;
+  if inclusive == 0 {
+    invoke typed_collection_deleted(collection, handle, deleted) else absent;
+    guard deleted == 0 else absent;
+  }
+  ref.field(rows, collection, rows);
+  slots.borrow(doc, rows, handle) else missing;
+  drop(rows);
+  return ok;
 missing:
-  drop rows
+  drop(rows);
 absent:
-  return err
+  return err;
+}
 end
 
 proc typed_collection_get in collection:ref<TypedCollection> handle:word doc?:ref<TypedDocument>@collection ok = doc err =
-  locals inclusive:word
-  set inclusive 0
-  call typed_collection_get_visible collection handle inclusive doc ?
-  return ok
+surface frame {
+  let inclusive:word;
+  inclusive = 0;
+  invoke typed_collection_get_visible(collection, handle, inclusive, doc) ?;
+  return ok;
+}
 end
 
 # Borrow the first visible row in physical handle order at or after start.
 proc typed_collection_next_visible in collection:ref<TypedCollection> start:word inclusive:word handle?:word doc?:ref<TypedDocument>@collection ok = handle doc err =
-  locals rows:ref<slots<TypedDocument>> capacity:word at:word
-  ref.field rows collection rows
-  slots.capacity capacity rows
-  set at start
+surface frame {
+  let rows:ref<slots<TypedDocument>>, capacity:word, at:word;
+  ref.field(rows, collection, rows);
+  slots.capacity(capacity, rows);
+  at = start;
 seek:
-  lt at capacity else empty
-  slots.find handle rows at capacity
-  lt handle capacity else missing
-  call typed_collection_get_visible collection handle inclusive doc -> found skip
+  guard at < capacity else empty;
+  slots.find(handle, rows, at, capacity);
+  guard handle < capacity else missing;
+  invoke typed_collection_get_visible(collection, handle, inclusive, doc) -> found, skip;
 skip:
-  add at handle 1
-  drop handle
-  jump seek
+  at = handle +% 1;
+  drop(handle);
+  goto seek;
 found:
-  drop rows
-  return ok
+  drop(rows);
+  return ok;
 missing:
-  drop handle
+  drop(handle);
 empty:
-  drop rows
-  return err
+  drop(rows);
+  return err;
+}
 end
 
 proc typed_collection_next in collection:ref<TypedCollection> start:word handle?:word doc?:ref<TypedDocument>@collection ok = handle doc err =
-  locals inclusive:word
-  set inclusive 0
-  call typed_collection_next_visible collection start inclusive handle doc ?
-  return ok
+surface frame {
+  let inclusive:word;
+  inclusive = 0;
+  invoke typed_collection_next_visible(collection, start, inclusive, handle, doc) ?;
+  return ok;
+}
 end

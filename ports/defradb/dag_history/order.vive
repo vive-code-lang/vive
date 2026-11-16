@@ -3,138 +3,141 @@
 # Offsets count edge entries, not bytes. Validate the whole CSR, including
 # disconnected rows, before using the caller's mutable workspace.
 private proc causal_shape in availability:bytes offsets:bytes edges:bytes ok = err =
-  locals nodes:word size:word rem:word words:word entries:word i:word at:word before:word after:word value:word
-  bytes.len nodes availability
-  bytes.len size offsets
-  and rem size 7
-  eq rem 0 ?
-  shr words size 3
-  lt 0 words ?
-  sub words words 1
-  eq words nodes ?
-  bytes.len size edges
-  and rem size 7
-  eq rem 0 ?
-  shr entries size 3
-  bytes.read before offsets 0 u64le ?
-  eq before 0 ?
-  set i 0
+surface frame {
+  let nodes:word, size:word, rem:word, words:word, entries:word, i:word, at:word, before:word, after:word, value:word;
+  nodes = availability.len;
+  size = offsets.len;
+  rem = size & 7;
+  guard rem == 0;
+  words = size >> 3;
+  guard 0 < words;
+  words = words -% 1;
+  guard words == nodes;
+  size = edges.len;
+  rem = size & 7;
+  guard rem == 0;
+  entries = size >> 3;
+  before = offsets.u64le[0];
+  guard before == 0;
+  i = 0;
 offset:
-  lt i nodes else last
-  bytes.load value availability i ?
-  le value 2 ?
-  add i i 1
-  shl at i 3
-  bytes.read after offsets at u64le ?
-  le before after ?
-  set before after
-  jump offset
+  guard i < nodes else last;
+  value = availability[i];
+  guard value <= 2;
+  i = i +% 1;
+  shl(at, i, 3);
+  after = offsets.u64le[at];
+  guard before <= after;
+  before = after;
+  goto offset;
 last:
-  eq before entries ?
-  set i 0
+  guard before == entries;
+  i = 0;
 edge:
-  lt i entries else done
-  shl at i 3
-  bytes.read value edges at u64le ?
-  lt value nodes ?
-  add i i 1
-  jump edge
+  guard i < entries else done;
+  shl(at, i, 3);
+  value = edges.u64le[at];
+  guard value < nodes;
+  i = i +% 1;
+  goto edge;
 done:
-  return ok
+  return ok;
+}
 end
 
 # DFS follows heads then named links in the order supplied by the caller.
 # Each stack row holds (node, next edge). Black nodes were already emitted.
 proc causal_order in availability:bytes offsets:bytes edges:bytes root:word max_depth:word fuel:word marks:mutbytes stack:mutbytes order:mutbytes status?:word count?:word problem?:word ok = status count problem err =
-  locals nodes:word cap:word i:word depth:word used:word node:word state:word slot:word cursor:word edge:word limit:word at:word code:word
-  bytes.len nodes availability
-  lt root nodes ?
-  bytes.len cap marks
-  le nodes cap ?
-  bytes.len cap stack
-  shr cap cap 4
-  le nodes cap ?
-  bytes.len cap order
-  shr cap cap 3
-  le nodes cap ?
-  call causal_shape availability offsets edges ?
-  set i 0
+surface frame {
+  let nodes:word, cap:word, i:word, depth:word, used:word, node:word, state:word, slot:word, cursor:word, edge:word, limit:word, at:word, code:word;
+  nodes = availability.len;
+  guard root < nodes;
+  cap = marks.len;
+  guard nodes <= cap;
+  cap = stack.len;
+  cap = cap >> 4;
+  guard nodes <= cap;
+  cap = order.len;
+  cap = cap >> 3;
+  guard nodes <= cap;
+  invoke causal_shape(availability, offsets, edges) ?;
+  i = 0;
 clear:
-  lt i nodes else start
-  bytes.store marks i 0 ?
-  add i i 1
-  jump clear
+  guard i < nodes else start;
+  marks[i] = 0;
+  i = i +% 1;
+  goto clear;
 start:
-  set depth 0
-  set used 0
-  set node root
+  depth = 0;
+  used = 0;
+  node = root;
 visit:
-  lt 0 fuel else out_of_fuel
-  sub fuel fuel 1
-  lt depth max_depth else too_deep
-  bytes.load state availability node ?
-  eq state 1 -> push unavailable
-unavailable:
-  eq state 0 -> missing invalid
-push:
-  shl slot depth 4
-  bytes.write stack slot u64le node ?
-  add cursor slot 8
-  shl at node 3
-  bytes.read edge offsets at u64le ?
-  bytes.write stack cursor u64le edge ?
-  bytes.store marks node 1 ?
-  add depth depth 1
+  guard 0 < fuel else out_of_fuel;
+  fuel = fuel -% 1;
+  guard depth < max_depth else too_deep;
+  state = availability[node];
+  if state != 1 {
+    guard state == 0 -> missing, invalid;
+  }
+  shl(slot, depth, 4);
+  stack.u64le[slot] = node;
+  cursor = slot +% 8;
+  shl(at, node, 3);
+  edge = offsets.u64le[at];
+  stack.u64le[cursor] = edge;
+  marks[node] = 1;
+  depth = depth +% 1;
 top:
-  lt 0 depth else ready
-  sub slot depth 1
-  shl slot slot 4
-  bytes.read node stack slot u64le ?
-  add cursor slot 8
-  bytes.read edge stack cursor u64le ?
-  shl at node 3
-  add at at 8
-  bytes.read limit offsets at u64le ?
-  lt edge limit else finish_node
-  shl at edge 3
-  bytes.read node edges at u64le ?
-  lt 0 fuel else out_of_fuel
-  sub fuel fuel 1
-  add edge edge 1
-  bytes.write stack cursor u64le edge ?
-  bytes.load state marks node ?
-  eq state 0 -> visit seen
+  guard 0 < depth else ready;
+  slot = depth -% 1;
+  shl(slot, slot, 4);
+  node = stack.u64le[slot];
+  cursor = slot +% 8;
+  edge = stack.u64le[cursor];
+  shl(at, node, 3);
+  at = at +% 8;
+  limit = offsets.u64le[at];
+  guard edge < limit else finish_node;
+  shl(at, edge, 3);
+  node = edges.u64le[at];
+  guard 0 < fuel else out_of_fuel;
+  fuel = fuel -% 1;
+  edge = edge +% 1;
+  stack.u64le[cursor] = edge;
+  state = marks[node];
+  guard state == 0 -> visit, seen;
 seen:
-  eq state 1 -> cycle top
+  guard state == 1 -> cycle, top;
 finish_node:
-  bytes.store marks node 2 ?
-  shl at used 3
-  bytes.write order at u64le node ?
-  add used used 1
-  sub depth depth 1
-  jump top
+  marks[node] = 2;
+  shl(at, used, 3);
+  order.u64le[at] = node;
+  used = used +% 1;
+  depth = depth -% 1;
+  goto top;
 ready:
-  set status 0
-  set count used
-  set problem root
-  return ok
+  status = 0;
+  count = used;
+  problem = root;
+  return ok;
 missing:
-  set code 1
-  jump failed
+  code = 1;
+  goto failed;
 invalid:
-  set code 2
-  jump failed
+  code = 2;
+  goto failed;
 cycle:
-  set code 3
-  jump failed
+  code = 3;
+  goto failed;
 too_deep:
-  set code 4
-  jump failed
+  code = 4;
+  goto failed;
 out_of_fuel:
-  set code 5
+  code = 5;
 failed:
-  set status code
-  set count 0
-  set problem node
-  return ok
+  status = code;
+  count = 0;
+  problem = node;
+  return ok;
+}
 end

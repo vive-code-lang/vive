@@ -3,86 +3,93 @@ import block.vive
 # Five chaining words occupy bytes 0..19, the byte count occupies 20..27,
 # and the pending 64-byte block also serves as the sixteen-word schedule.
 proc sha1_start in context:mutbytes ok = err =
-  locals capacity:word
-  bytes.len capacity context
-  le 92 capacity ?
-  bytes.write context 0 u32be 0x67452301 ?
-  bytes.write context 4 u32be 0xefcdab89 ?
-  bytes.write context 8 u32be 0x98badcfe ?
-  bytes.write context 12 u32be 0x10325476 ?
-  bytes.write context 16 u32be 0xc3d2e1f0 ?
-  bytes.write context 20 u64be 0 ?
-  return ok
+surface frame {
+  let capacity:word;
+  capacity = context.len;
+  guard 92 <= capacity;
+  context.u32be[0] = 0x67452301;
+  context.u32be[4] = 0xefcdab89;
+  context.u32be[8] = 0x98badcfe;
+  context.u32be[12] = 0x10325476;
+  context.u32be[16] = 0xc3d2e1f0;
+  context.u64be[20] = 0;
+  return ok;
+}
 end
 
 proc sha1_update in context:mutbytes input:bytes ok = err =
-  locals capacity:word size:word count:word room:word pos:word at:word octet:word
-  bytes.len capacity context
-  le 92 capacity ?
-  bytes.len size input
-  bytes.read count context 20 u64be ?
-  le count 0x1fffffffffffffff ?
-  sub room 0x1fffffffffffffff count
-  le size room ?
-  and pos count 63
-  add pos pos 28
-  add count count size
-  bytes.write context 20 u64be count ?
-  set at 0
+surface frame {
+  let capacity:word, size:word, count:word, room:word, pos:word, at:word, octet:word;
+  capacity = context.len;
+  guard 92 <= capacity;
+  size = input.len;
+  count = context.u64be[20];
+  guard count <= 0x1fffffffffffffff;
+  room = 0x1fffffffffffffff -% count;
+  guard size <= room;
+  pos = count & 63;
+  pos = pos +% 28;
+  count = count +% size;
+  context.u64be[20] = count;
+  at = 0;
 next:
-  lt at size else done
-  bytes.load octet input at ?
-  bytes.store context pos octet ?
-  add at at 1
-  add pos pos 1
-  lt pos 92 -> next full
+  guard at < size else done;
+  octet = input[at];
+  context[pos] = octet;
+  at = at +% 1;
+  pos = pos +% 1;
+  guard pos < 92 -> next, full;
 full:
-  call sha1_compress context ?
-  set pos 28
-  jump next
+  invoke sha1_compress(context) ?;
+  pos = 28;
+  goto next;
 done:
-  return ok
+  return ok;
+}
 end
 
 private proc sha1_zero in context:mutbytes pos:word limit:word ok = err =
+surface frame {
 next:
-  lt pos limit else done
-  bytes.store context pos 0 ?
-  add pos pos 1
-  jump next
+  guard pos < limit else done;
+  context[pos] = 0;
+  pos = pos +% 1;
+  goto next;
 done:
-  return ok
+  return ok;
+}
 end
 
 proc sha1_final in context:mutbytes digest:mutbytes ok = err =
-  locals capacity:word count:word pos:word bits:word value:word
-  bytes.len capacity context
-  le 92 capacity ?
-  bytes.len capacity digest
-  le 20 capacity ?
-  bytes.read count context 20 u64be ?
-  le count 0x1fffffffffffffff ?
-  and pos count 63
-  add pos pos 28
-  bytes.store context pos 0x80 ?
-  add pos pos 1
-  le pos 84 -> last extra
-extra:
-  call sha1_zero context pos 92 ?
-  call sha1_compress context ?
-  set pos 28
-last:
-  call sha1_zero context pos 84 ?
-  shl bits count 3
-  bytes.write context 84 u64be bits ?
-  call sha1_compress context ?
-  set pos 0
+surface frame {
+  let capacity:word, count:word, pos:word, bits:word, value:word;
+  capacity = context.len;
+  guard 92 <= capacity;
+  capacity = digest.len;
+  guard 20 <= capacity;
+  count = context.u64be[20];
+  guard count <= 0x1fffffffffffffff;
+  pos = count & 63;
+  pos = pos +% 28;
+  context[pos] = 0x80;
+  pos = pos +% 1;
+  if !(pos <= 84) {
+    invoke sha1_zero(context, pos, 92) ?;
+    invoke sha1_compress(context) ?;
+    pos = 28;
+  }
+  invoke sha1_zero(context, pos, 84) ?;
+  shl(bits, count, 3);
+  context.u64be[84] = bits;
+  invoke sha1_compress(context) ?;
+  pos = 0;
 copy:
-  lt pos 20 else done
-  bytes.read value context pos u32be ?
-  bytes.write digest pos u32be value ?
-  add pos pos 4
-  jump copy
+  guard pos < 20 else done;
+  value = context.u32be[pos];
+  digest.u32be[pos] = value;
+  pos = pos +% 4;
+  goto copy;
 done:
-  return ok
+  return ok;
+}
 end

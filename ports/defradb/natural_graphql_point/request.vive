@@ -3,280 +3,287 @@ import row_window.vive
 import ../../../core/std/byte_ranges.vive
 
 private proc point_argument in name:bytes kind?:word ok = kind err =
-  locals size:word token:word tail:word
-  bytes.len size name
-  bytes.read token name 0 u32be ?
-  eq size 5 -> five longer
-five:
-  bytes.load tail name 4 ?
-  eq token 0x646f6349 -> id limit  # docI
-id:
-  eq tail 68 ?
-  set kind 1
-  return ok
-limit:
-  eq token 0x6c696d69 ?  # limi
-  eq tail 116 ?
-  set kind 4
-  return ok
-longer:
-  eq size 6 -> offset deleted
-offset:
-  eq token 0x6f666673 ?  # offs
-  bytes.read tail name 4 u16be ?
-  eq tail 0x6574 ?
-  set kind 8
-  return ok
-deleted:
-  eq size 11 ?
-  bytes.read token name 0 u64be ?
-  eq token 0x73686f7744656c65 ?  # showDele
-  bytes.read tail name 8 u16be ?
-  eq tail 0x7465 ?
-  bytes.load tail name 10 ?
-  eq tail 100 ?
-  set kind 2
-  return ok
+surface frame {
+  let size:word, token:word, tail:word;
+  size = name.len;
+  token = name.u32be[0];
+  if size == 5 {
+    tail = name[4];
+    if token == 0x646f6349 { # docI
+      guard tail == 68;
+      kind = 1;
+      return ok;
+    }
+    guard token == 0x6c696d69;  # limi
+    guard tail == 116;
+    kind = 4;
+    return ok;
+  }
+  if size == 6 {
+    guard token == 0x6f666673;  # offs
+    tail = name.u16be[4];
+    guard tail == 0x6574;
+    kind = 8;
+    return ok;
+  }
+  guard size == 11;
+  token = name.u64be[0];
+  guard token == 0x73686f7744656c65;  # showDele
+  tail = name.u16be[8];
+  guard tail == 0x7465;
+  tail = name[10];
+  guard tail == 100;
+  kind = 2;
+  return ok;
+}
 end
 
 private proc point_boolean in src:bytes at:word next?:word value?:word ok = next value err =
-  locals first:word size:word word:word tail:word
-  call graphql_name src at first size ?
-  bytes.read word src first u32be ?
-  eq size 4 -> truth falsity
-truth:
-  eq word 0x74727565 ?
-  set value 1
-  jump done
-falsity:
-  eq size 5 ?
-  eq word 0x66616c73 ?
-  add tail first 4
-  bytes.load word src tail ?
-  eq word 101 ?
-  set value 0
+surface frame {
+  let first:word, size:word, word:word, tail:word;
+  invoke graphql_name(src, at, first, size) ?;
+  word = src.u32be[first];
+  if size == 4 {
+    guard word == 0x74727565;
+    value = 1;
+    goto done;
+  }
+  guard size == 5;
+  guard word == 0x66616c73;
+  tail = first +% 4;
+  word = src[tail];
+  guard word == 101;
+  value = 0;
 done:
-  add next first size
-  return ok
+  next = first +% size;
+  return ok;
+}
 end
 
 # A zero window needs no bytes. Argument diagnostics precede the field records.
 private proc point_arguments in src:bytes at:word out:mutbytes first:word next?:word flags?:word field_at?:word ok = next flags field_at err =
-  locals pos:word current:word ch:word key:word width:word kind:word end:word colon:word seen:word duplicate:word selected:word value:word after:word offset:word limit:word ordinal:word events:word event_start:word cap:word room:word updated:word tag:word cursor:word
-  call sdl_skip src at current ?
-  bytes.load ch src current ?
-  bytes.len cap out
-  add event_start first 18
-  le event_start cap ?
-  set events event_start
-  set seen 0
-  set selected 0
-  set offset 0
-  set limit 0
-  set ordinal 0
-  eq ch 123 -> collection arguments
+surface frame {
+  let pos:word, current:word, ch:word, key:word, width:word, kind:word, end:word, colon:word, seen:word, duplicate:word, selected:word, value:word, after:word, offset:word, limit:word, ordinal:word, events:word, event_start:word, cap:word, room:word, updated:word, tag:word, cursor:word;
+  invoke sdl_skip(src, at, current) ?;
+  ch = src[current];
+  cap = out.len;
+  event_start = first +% 18;
+  guard event_start <= cap;
+  events = event_start;
+  seen = 0;
+  selected = 0;
+  offset = 0;
+  limit = 0;
+  ordinal = 0;
+  guard ch == 123 -> collection, arguments;
 arguments:
-  eq ch 40 ?
-  add current current 1
+  guard ch == 40;
+  current = current +% 1;
 scan:
-  call sdl_skip src current pos ?
-  bytes.load ch src pos ?
-  eq ch 41 -> done argument
-argument:
-  call graphql_name src pos key width ?
-  call point_argument src[key,width] kind ?
-  and duplicate seen kind
-  or seen seen kind
-  add end key width
-  call sdl_punct src end 58 colon ?
-  le 4 kind -> window point
-point:
-  eq duplicate 0 ?
-  eq kind 1 -> id visible
-id:
-  sub room cap events
-  call graphql_document_id src colon out[events,room] after value else null
-  call byte_move out events 0 40 ?
-  or selected selected value
-  jump more
-null:
-  call graphql_name src colon after value ?
-  eq value 4 ?
-  bytes.read value src after u32be ?
-  eq value 0x6e756c6c ?  # null
-  add after after 4
-  call byte_fill out 0 40 0 ?
-  or selected selected 8
-  jump more
-visible:
-  call point_boolean src colon after value ?
-  shl value value 1
-  or selected selected value
-  jump more
-window:
-  select.eq tag kind 4 1 2
-  call row_window_argument src colon tag ordinal duplicate out events after value updated ?
-  set events updated
-  drop updated
-  eq kind 4 -> set_limit set_offset
-set_limit:
-  set limit value
-  jump more
-set_offset:
-  set offset value
-more:
-  set current after
-  add ordinal ordinal 1
-  drop pos
-  drop key
-  drop width
-  drop kind
-  drop colon
-  drop after
-  drop value
-  jump scan
-done:
-  lt 0 seen ?
-  add current pos 1
-  and duplicate seen 1
-  eq duplicate 1 -> ready collection
+  invoke sdl_skip(src, current, pos) ?;
+  ch = src[pos];
+  if ch != 41 {
+    invoke graphql_name(src, pos, key, width) ?;
+    invoke point_argument(src[key,width], kind) ?;
+    duplicate = seen & kind;
+    seen = seen | kind;
+    end = key +% width;
+    invoke sdl_punct(src, end, 58, colon) ?;
+    if !(4 <= kind) {
+      guard duplicate == 0;
+      if kind == 1 {
+        room = cap -% events;
+        invoke graphql_document_id(src, colon, out[events,room], after, value) else null;
+        invoke byte_move(out, events, 0, 40) ?;
+        selected = selected | value;
+        goto more;
+      null:
+        invoke graphql_name(src, colon, after, value) ?;
+        guard value == 4;
+        value = src.u32be[after];
+        guard value == 0x6e756c6c;  # null
+        after = after +% 4;
+        invoke byte_fill(out, 0, 40, 0) ?;
+        selected = selected | 8;
+        goto more;
+      }
+      invoke point_boolean(src, colon, after, value) ?;
+      shl(value, value, 1);
+      selected = selected | value;
+      goto more;
+    }
+    select.eq(tag, kind, 4, 1, 2);
+    invoke row_window_argument(src, colon, tag, ordinal, duplicate, out, events, after, value, updated) ?;
+    events = updated;
+    drop(updated);
+    if kind == 4 {
+      limit = value;
+      goto more;
+    }
+    offset = value;
+  more:
+    current = after;
+    ordinal = ordinal +% 1;
+    drop(pos);
+    drop(key);
+    drop(width);
+    drop(kind);
+    drop(colon);
+    drop(after);
+    drop(value);
+    goto scan;
+  }
+  guard 0 < seen;
+  current = pos +% 1;
+  duplicate = seen & 1;
+  guard duplicate == 1 -> ready, collection;
 collection:
-  call byte_fill out 0 40 0 ?
-  or selected selected 8
+  invoke byte_fill(out, 0, 40, 0) ?;
+  selected = selected | 8;
 ready:
-  or value offset limit
-  eq value 0 -> errors window_data
+  value = offset | limit;
+  guard value == 0 -> errors, window_data;
 errors:
-  eq events event_start -> unchanged window_data
+  guard events == event_start -> unchanged, window_data;
 unchanged:
-  set next current
-  set field_at first
-  set flags selected
-  return ok
+  next = current;
+  field_at = first;
+  flags = selected;
+  return ok;
 window_data:
-  sub width events event_start
-  bytes.write out first u16le width ?
-  add cursor first 2
-  bytes.write out cursor u64le offset ?
-  add cursor cursor 8
-  bytes.write out cursor u64le limit ?
-  set next current
-  set field_at events
-  or flags selected 128
-  return ok
+  width = events -% event_start;
+  out.u16le[first] = width;
+  cursor = first +% 2;
+  out.u64le[cursor] = offset;
+  cursor = cursor +% 8;
+  out.u64le[cursor] = limit;
+  next = current;
+  field_at = events;
+  flags = selected | 128;
+  return ok;
+}
 end
 
 # Entries retain every source occurrence for validation, including ties. Order
 # by response key for JSON and preserve source order among identical keys.
 private proc point_insert in key:bytes field:bytes ordinal:word out:mutbytes first:word end:word next?:word ok = next err =
-  locals key_size:word field_size:word extent:word pos:word at:word count:word order:word after_key:word after_field:word
-  bytes.len key_size key
-  bytes.len field_size field
-  add extent key_size field_size
-  add extent extent 6
-  set pos first
+surface frame {
+  let key_size:word, field_size:word, extent:word, pos:word, at:word, count:word, order:word, after_key:word, after_field:word;
+  key_size = key.len;
+  field_size = field.len;
+  extent = key_size +% field_size;
+  extent = extent +% 6;
+  pos = first;
 scan:
-  lt pos end else insert
-  add at pos 2
-  bytes.read count out at u16le ?
-  add at at 2
-  call byte_compare key out[at,count] order ?
-  eq order 0 -> insert advance
+  guard pos < end else insert;
+  at = pos +% 2;
+  count = out.u16le[at];
+  at = at +% 2;
+  invoke byte_compare(key, out[at,count], order) ?;
+  guard order == 0 -> insert, advance;
 advance:
-  add at at count
-  bytes.read count out at u16le ?
-  add at at 2
-  add pos at count
-  drop order
-  jump scan
+  at = at +% count;
+  count = out.u16le[at];
+  at = at +% 2;
+  pos = at +% count;
+  drop(order);
+  goto scan;
 insert:
-  call graphql_open_gap out pos end extent ?
-  bytes.write out pos u16le ordinal ?
-  add at pos 2
-  call graphql_put_name key out at after_key ?
-  call graphql_put_name field out after_key after_field ?
-  add next end extent
-  return ok
+  invoke graphql_open_gap(out, pos, end, extent) ?;
+  out.u16le[pos] = ordinal;
+  at = pos +% 2;
+  invoke graphql_put_name(key, out, at, after_key) ?;
+  invoke graphql_put_name(field, out, after_key, after_field) ?;
+  next = end +% extent;
+  return ok;
+}
 end
 
 private proc point_fields in src:bytes at:word out:mutbytes first:word next?:word written?:word ok = next written err =
-  locals pos:word current:word ch:word key:word width:word field:word size:word after:word end:word used:word ordinal:word
-  set current at
-  set used first
-  set ordinal 0
+surface frame {
+  let pos:word, current:word, ch:word, key:word, width:word, field:word, size:word, after:word, end:word, used:word, ordinal:word;
+  current = at;
+  used = first;
+  ordinal = 0;
 scan:
-  call sdl_skip src current pos ?
-  bytes.load ch src pos ?
-  eq ch 125 -> done field
+  invoke sdl_skip(src, current, pos) ?;
+  ch = src[pos];
+  guard ch == 125 -> done, field;
 field:
-  call graphql_selection src pos key width field size after ?
-  call point_insert src[key,width] src[field,size] ordinal out first used end ?
-  set current after
-  set used end
-  add ordinal ordinal 1
-  drop pos
-  drop key
-  drop width
-  drop field
-  drop size
-  drop after
-  drop end
-  jump scan
+  invoke graphql_selection(src, pos, key, width, field, size, after) ?;
+  invoke point_insert(src[key,width], src[field,size], ordinal, out, first, used, end) ?;
+  current = after;
+  used = end;
+  ordinal = ordinal +% 1;
+  drop(pos);
+  drop(key);
+  drop(width);
+  drop(field);
+  drop(size);
+  drop(after);
+  drop(end);
+  goto scan;
 done:
-  lt 0 ordinal ?
-  add next pos 1
-  set written used
-  return ok
+  guard 0 < ordinal;
+  next = pos +% 1;
+  written = used;
+  return ok;
+}
 end
 
 private proc point_root in src:bytes key:word width:word name:word size:word at:word out:mutbytes next?:word written?:word flags?:word ok = next written flags err =
-  locals paren:word selected:word open:word name_at:word first:word fields:word
-  call graphql_put_name src[key,width] out 40 name_at ?
-  call graphql_put_name src[name,size] out name_at first ?
-  call point_arguments src at out first paren selected fields ?
-  call sdl_punct src paren 123 open ?
-  call point_fields src open out fields next written ?
-  set flags selected
-  return ok
+surface frame {
+  let paren:word, selected:word, open:word, name_at:word, first:word, fields:word;
+  invoke graphql_put_name(src[key,width], out, 40, name_at) ?;
+  invoke graphql_put_name(src[name,size], out, name_at, first) ?;
+  invoke point_arguments(src, at, out, first, paren, selected, fields) ?;
+  invoke sdl_punct(src, paren, 123, open) ?;
+  invoke point_fields(src, open, out, fields, next, written) ?;
+  flags = selected;
+  return ok;
+}
 end
 
 private proc point_graphql in src:bytes selector_width:word out:mutbytes written?:word ok = written err =
-  locals open:word key:word width:word field:word size:word after:word capacity:word room:word following:word used:word flags:word
-  call graphql_operation src out[0,selector_width] open ?
-  call graphql_selection src open key width field size after ?
-  bytes.len capacity out
-  lt 0 capacity ?
-  sub room capacity 1
-  call point_root src key width field size after out[1,room] following used flags ?
-  call graphql_operation_end src following ?
-  bytes.store out 0 flags ?
-  add written used 1
-  return ok
+surface frame {
+  let open:word, key:word, width:word, field:word, size:word, after:word, capacity:word, room:word, following:word, used:word, flags:word;
+  invoke graphql_operation(src, out[0,selector_width], open) ?;
+  invoke graphql_selection(src, open, key, width, field, size, after) ?;
+  capacity = out.len;
+  guard 0 < capacity;
+  room = capacity -% 1;
+  invoke point_root(src, key, width, field, size, after, out[1,room], following, used, flags) ?;
+  invoke graphql_operation_end(src, following) ?;
+  out[0] = flags;
+  written = used +% 1;
+  return ok;
+}
 end
 
 proc natural_graphql_point_request in json:bytes work:mutbytes plan:mutbytes written?:word status?:word ok = written status err =
-  locals n:word cap:word required:word width:word selector_width:word parsed:word result:word
-  bytes.len n json
-  le n 4096 ?
-  bytes.len cap work
-  le n cap ?
-  shl required n 2
-  add required required 160
-  bytes.len cap plan
-  le required cap ?
-  call graphql_request_query json work plan width selector_width parsed ?
-  eq parsed 0 -> graphql rejected
-rejected:
-  set written 0
-  set status parsed
-  return ok
-graphql:
-  call point_graphql work[0,width] selector_width plan result else unsupported
-  set written result
-  set status 0
-  return ok
+surface frame {
+  let n:word, cap:word, required:word, width:word, selector_width:word, parsed:word, result:word;
+  n = json.len;
+  guard n <= 4096;
+  cap = work.len;
+  guard n <= cap;
+  shl(required, n, 2);
+  required = required +% 160;
+  cap = plan.len;
+  guard required <= cap;
+  invoke graphql_request_query(json, work, plan, width, selector_width, parsed) ?;
+  if parsed != 0 {
+    written = 0;
+    status = parsed;
+    return ok;
+  }
+  invoke point_graphql(work[0,width], selector_width, plan, result) else unsupported;
+  written = result;
+  status = 0;
+  return ok;
 unsupported:
-  set written 0
-  set status 1
-  return ok
+  written = 0;
+  status = 1;
+  return ok;
+}
 end

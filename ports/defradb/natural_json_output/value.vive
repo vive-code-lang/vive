@@ -13,136 +13,142 @@ end
 
 # Go's JSON encoder uses lowercase hex for controls, HTML and line separators.
 private proc escaped_code in value:word out:mutbytes at:word next?:word ok = next err =
-  locals pos:word digits:word digit:word n:word
-  bytes.write out at u16be 0x5c75 ?
-  add pos at 6
-  set n value
-  set digits 4
+surface frame {
+  let pos:word, digits:word, digit:word, n:word;
+  out.u16be[at] = 0x5c75;
+  pos = at +% 6;
+  n = value;
+  digits = 4;
 again:
-  and digit n 15
-  call hex_digit digit ?
-  sub pos pos 1
-  bytes.store out pos digit ?
-  shr n n 4
-  sub digits digits 1
-  lt 0 digits -> again done
+  digit = n & 15;
+  invoke hex_digit(digit) ?;
+  pos = pos -% 1;
+  out[pos] = digit;
+  n = n >> 4;
+  digits = digits -% 1;
+  guard 0 < digits -> again, done;
 done:
-  add next at 6
-  return ok
+  next = at +% 6;
+  return ok;
+}
 end
 
 # Append a previously validated UTF-8 slice inside an open JSON string.
 proc json_string_content in text:bytes out:mutbytes at:word next?:word ok = next err =
-  locals n:word i:word pos:word ch:word short:word after:word two:word scalar:word
-  bytes.len n text
-  set pos at
-  set i 0
+surface frame {
+  let n:word, i:word, pos:word, ch:word, short:word, after:word, two:word, scalar:word;
+  n = text.len;
+  pos = at;
+  i = 0;
 again:
-  lt i n else finish
-  bytes.load ch text i ?
-  add i i 1
-  lt ch 32 -> control quote
-control:
-  set short ch
-  call control_escape short ?
-  eq short 0 -> hex pair
-quote:
-  eq ch 34 -> slash backslash
+  guard i < n else finish;
+  ch = text[i];
+  i = i +% 1;
+  if ch < 32 {
+    short = ch;
+    invoke control_escape(short) ?;
+    guard short == 0 -> hex, pair;
+  }
+  guard ch == 34 -> slash, backslash;
 backslash:
-  eq ch 92 -> slash html
+  guard ch == 92 -> slash, html;
 slash:
-  set short ch
+  short = ch;
 pair:
-  or short short 0x5c00
-  bytes.write out pos u16be short ?
-  add pos pos 2
-  jump again
+  short = short | 0x5c00;
+  out.u16be[pos] = short;
+  pos = pos +% 2;
+  goto again;
 html:
-  eq ch 38 -> hex less
+  guard ch == 38 -> hex, less;
 less:
-  eq ch 60 -> hex greater
+  guard ch == 60 -> hex, greater;
 greater:
-  eq ch 62 -> hex separator
+  guard ch == 62 -> hex, separator;
 hex:
-  call escaped_code ch out pos after ?
-  set pos after
-  drop after
-  jump again
+  invoke escaped_code(ch, out, pos, after) ?;
+  pos = after;
+  drop(after);
+  goto again;
 separator:
-  eq ch 0xe2 -> unicode copy
+  guard ch == 0xe2 -> unicode, copy;
 unicode:
   # UTF-8 was validated, so an E2 lead byte has two following bytes.
-  bytes.read two text i u16be ?
-  eq two 0x80a8 -> line paragraph
+  two = text.u16be[i];
+  guard two == 0x80a8 -> line, paragraph;
 paragraph:
-  eq two 0x80a9 -> line copy
+  guard two == 0x80a9 -> line, copy;
 line:
-  and scalar two 1
-  add scalar scalar 0x2028
-  call escaped_code scalar out pos after ?
-  set pos after
-  drop after
-  add i i 2
-  jump again
+  scalar = two & 1;
+  scalar = scalar +% 0x2028;
+  invoke escaped_code(scalar, out, pos, after) ?;
+  pos = after;
+  drop(after);
+  i = i +% 2;
+  goto again;
 copy:
-  bytes.store out pos ch ?
-  add pos pos 1
-  jump again
+  out[pos] = ch;
+  pos = pos +% 1;
+  goto again;
 finish:
-  set next pos
-  return ok
+  next = pos;
+  return ok;
+}
 end
 
 proc json_string in text:bytes out:mutbytes at:word next?:word ok = next err =
-  locals start:word endpos:word
-  call valid_utf8 text ?
-  bytes.store out at 34 ?
-  add start at 1
-  call json_string_content text out start endpos ?
-  bytes.store out endpos 34 ?
-  add next endpos 1
-  return ok
+surface frame {
+  let start:word, endpos:word;
+  invoke valid_utf8(text) ?;
+  out[at] = 34;
+  start = at +% 1;
+  invoke json_string_content(text, out, start, endpos) ?;
+  out[endpos] = 34;
+  next = endpos +% 1;
+  return ok;
+}
 end
 
 # The CBOR argument of a negative integer is -(value + 1). Its magnitude
 # fits an unsigned word even for the signed minimum.
 proc json_integer in major:word argument:word out:mutbytes at:word next?:word ok = next err =
-  locals magnitude:word start:word pos:word quotient:word digit:word left:word right:word a:word b:word
-  le argument 0x7fffffffffffffff ?
-  eq major 0 -> positive negative
-negative:
-  eq major 1 ?
-  bytes.store out at 45 ?
-  add start at 1
-  add magnitude argument 1
-  jump begin
-positive:
-  set start at
-  set magnitude argument
+surface frame {
+  let magnitude:word, start:word, pos:word, quotient:word, digit:word, left:word, right:word, a:word, b:word;
+  guard argument <= 0x7fffffffffffffff;
+  if major != 0 {
+    guard major == 1;
+    out[at] = 45;
+    start = at +% 1;
+    magnitude = argument +% 1;
+    goto begin;
+  }
+  start = at;
+  magnitude = argument;
 begin:
-  set pos start
+  pos = start;
 digit_loop:
-  divmod quotient digit magnitude 10 ?
-  add digit digit 48
-  bytes.store out pos digit ?
-  add pos pos 1
-  set magnitude quotient
-  lt 0 magnitude -> digit_loop reverse
+  divmod(quotient, digit, magnitude, 10) ?;
+  digit = digit +% 48;
+  out[pos] = digit;
+  pos = pos +% 1;
+  magnitude = quotient;
+  guard 0 < magnitude -> digit_loop, reverse;
 reverse:
-  set left start
-  sub right pos 1
+  left = start;
+  right = pos -% 1;
 swap:
-  lt left right else done
-  bytes.load a out left ?
-  bytes.load b out right ?
-  bytes.store out left b ?
-  bytes.store out right a ?
-  add left left 1
-  sub right right 1
-  jump swap
+  guard left < right else done;
+  a = out[left];
+  b = out[right];
+  out[left] = b;
+  out[right] = a;
+  left = left +% 1;
+  right = right -% 1;
+  goto swap;
 done:
-  set next pos
-  return ok
+  next = pos;
+  return ok;
+}
 end
 
 proc json_scalar_present in data:bytes present?:word ok = present err =
@@ -153,44 +159,46 @@ surface {
 end
 
 proc json_boolean in flag:word out:mutbytes at:word next?:word ok = next err =
-  locals endpos:word
-  eq flag 1 -> true false
-true:
-  bytes.write out at u32be 0x74727565 ?
-  add next at 4
-  return ok
-false:
-  eq flag 0 ?
-  bytes.write out at u32be 0x66616c73 ?
-  add endpos at 4
-  bytes.store out endpos 101 ?
-  add next endpos 1
-  return ok
+surface frame {
+  let endpos:word;
+  if flag == 1 {
+    out.u32be[at] = 0x74727565;
+    next = at +% 4;
+    return ok;
+  }
+  guard flag == 0;
+  out.u32be[at] = 0x66616c73;
+  endpos = at +% 4;
+  out[endpos] = 101;
+  next = endpos +% 1;
+  return ok;
+}
 end
 
 proc json_scalar_value in declared:word data:bytes out:mutbytes at:word next?:word ok = next err =
-  locals width:word major:word argument:word payload:word endpos:word
-  bytes.len width data
-  call read_head data 0 major argument payload ?
-  eq declared 3 -> text number_or_boolean
-number_or_boolean:
-  eq payload width ?
-  eq declared 2 -> boolean integer
-boolean:
-  eq major 7 ?
-  le 20 argument ?
-  sub argument argument 20
-  call json_boolean argument out at next ?
-  return ok
-text:
-  eq major 3 ?
-  le argument 64 ?
-  add endpos payload argument
-  eq endpos width ?
-  call json_string data[payload,argument] out at next ?
-  return ok
+surface frame {
+  let width:word, major:word, argument:word, payload:word, endpos:word;
+  width = data.len;
+  invoke read_head(data, 0, major, argument, payload) ?;
+  if declared != 3 {
+    guard payload == width;
+    guard declared == 2 -> boolean, integer;
+  boolean:
+    guard major == 7;
+    guard 20 <= argument;
+    argument = argument -% 20;
+    invoke json_boolean(argument, out, at, next) ?;
+    return ok;
+  }
+  guard major == 3;
+  guard argument <= 64;
+  endpos = payload +% argument;
+  guard endpos == width;
+  invoke json_string(data[payload,argument], out, at, next) ?;
+  return ok;
 integer:
-  eq declared 1 ?
-  call json_integer major argument out at next ?
-  return ok
+  guard declared == 1;
+  invoke json_integer(major, argument, out, at, next) ?;
+  return ok;
+}
 end

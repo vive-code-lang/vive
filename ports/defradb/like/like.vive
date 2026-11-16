@@ -1,45 +1,46 @@
 # A percent first consumes zero bytes. On mismatch, extend the most recent
 # percent by one byte and retry the pattern that follows it.
 proc like_pattern in text:bytes pattern:bytes matched?:bool ok = matched err = matched
-  locals text_len:word i:word j:word after_percent:word retry_at:word literal:word actual:word
-  bool-set matched false
-  bytes.len text_len text
-  set i 0
-  set j 0
-  set after_percent 0
-  set retry_at 0
-  set literal 0
-  set actual 0
+surface frame {
+  let text_len:word, i:word, j:word, after_percent:word, retry_at:word, literal:word, actual:word;
+  bool-set(matched, false);
+  text_len = text.len;
+  i = 0;
+  j = 0;
+  after_percent = 0;
+  retry_at = 0;
+  literal = 0;
+  actual = 0;
 scan:
-  bytes.load literal pattern j else pattern_end
+  bytes.load(literal, pattern, j) else pattern_end;
   # ASCII 37 is percent. Every other byte, including underscore, is literal.
-  eq literal 37 -> percent compare
-percent:
-  add j j 1
-  set after_percent j
-  set retry_at i
-  jump scan
-compare:
-  bytes.load actual text i else retry
-  eq actual literal -> advance retry
+  if literal == 37 {
+    j = j +% 1;
+    after_percent = j;
+    retry_at = i;
+    goto scan;
+  }
+  bytes.load(actual, text, i) else retry;
+  guard actual == literal -> advance, retry;
 advance:
-  add i i 1
-  add j j 1
-  jump scan
+  i = i +% 1;
+  j = j +% 1;
+  goto scan;
 pattern_end:
-  eq i text_len -> accept retry
+  guard i == text_len -> accept, retry;
 retry:
-  eq after_percent 0 -> reject remaining
+  guard after_percent == 0 -> reject, remaining;
 remaining:
-  eq retry_at text_len -> reject extend
+  guard retry_at == text_len -> reject, extend;
 extend:
-  add retry_at retry_at 1
-  set i retry_at
-  set j after_percent
-  jump scan
+  retry_at = retry_at +% 1;
+  i = retry_at;
+  j = after_percent;
+  goto scan;
 accept:
-  bool-set matched true
-  return ok
+  bool-set(matched, true);
+  return ok;
 reject:
-  return ok
+  return ok;
+}
 end

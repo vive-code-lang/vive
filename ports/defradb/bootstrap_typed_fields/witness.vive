@@ -3,150 +3,157 @@ import document.vive
 private record Stored first:TypedDocument second:TypedDocument
 
 private proc put_integer in doc:TypedDocument slot:word n:word ok = err =
-  locals field:Field
-  call field_integer n field ?
-  call document_put doc slot field else release
-  return ok
+surface frame {
+  let field:Field;
+  invoke field_integer(n, field) ?;
+  invoke document_put(doc, slot, field) else release;
+  return ok;
 release:
-  drop field
-  return err
+  drop(field);
+  return err;
+}
 end
 
 private proc put_text in doc:TypedDocument slot:word src:bytes limit:word ok = err =
-  locals field:Field
-  call field_text src limit field ?
-  call document_put doc slot field else release
-  return ok
+surface frame {
+  let field:Field;
+  invoke field_text(src, limit, field) ?;
+  invoke document_put(doc, slot, field) else release;
+  return ok;
 release:
-  drop field
-  return err
+  drop(field);
+  return err;
+}
 end
 
 private proc overwrite in dst:mutbytes byte:word ok = err =
-  locals n:word i:word
-  bytes.len n dst
-  set i 0
+surface frame {
+  let n:word, i:word;
+  n = dst.len;
+  i = 0;
 next:
-  lt i n else done
-  bytes.store dst i byte ?
-  add i i 1
-  jump next
+  guard i < n else done;
+  dst[i] = byte;
+  i = i +% 1;
+  goto next;
 done:
-  return ok
+  return ok;
+}
 end
 
 # Copy the source field into the second document, then clear the original.
 private proc copy_and_clear in first:TypedDocument second:TypedDocument at:word scratch:mutbytes ok = err =
-  locals doc:ref<TypedDocument> original:ref<Field> copy:Field
-  ref.local doc first
-  call document_get doc at original else drop_doc
-  call field_copy original scratch copy else drop_original
-  drop original
-  drop doc
-  call document_put second at copy else drop_copy
-  call document_clear first at ?
-  return ok
+surface frame {
+  let doc:ref<TypedDocument>, original:ref<Field>, copy:Field;
+  ref.local(doc, first);
+  invoke document_get(doc, at, original) else drop_doc;
+  invoke field_copy(original, scratch, copy) else drop_original;
+  drop(original);
+  drop(doc);
+  invoke document_put(second, at, copy) else drop_copy;
+  invoke document_clear(first, at) ?;
+  return ok;
 drop_copy:
-  drop copy
-  return err
+  drop(copy);
+  return err;
 drop_original:
-  drop original
+  drop(original);
 drop_doc:
-  drop doc
-  return err
+  drop(doc);
+  return err;
+}
 end
 
 private proc populate in src:mutbytes scratch:mutbytes bits:word limit:word rows?:Stored ok = rows err =
-  locals first:TypedDocument second:TypedDocument field:Field cap:word zero:word one:word two:word three:word size:word suffix:word flag:word poison:word
-  set cap 5
-  set zero 0
-  set one 1
-  set two 2
-  set three 3
-  set flag 0
-  bytes.len size src
-  lt zero size else refused
-  sub suffix size 1
-  call document_new cap first else refused
-  call document_new cap second else drop_first
-  call put_integer first zero bits else drop_both
-  call field_boolean flag field else drop_both
-  call document_put first one field else drop_field
-  call put_text first two src[1,suffix] limit else drop_both
-  call field_null field else drop_both
-  call document_put first three field else drop_field
-  call put_text second zero src[0,one] limit else drop_both
-  call put_integer second one flag else drop_both
-  call copy_and_clear first second two scratch else drop_both
-  call put_text second three src[0,zero] limit else drop_both
-  set poison 42
-  call overwrite src poison else drop_both
-  call overwrite scratch poison else drop_both
-  pack rows first second
-  return ok
+surface frame {
+  let first:TypedDocument, second:TypedDocument, field:Field, cap:word, zero:word, one:word, two:word, three:word, size:word, suffix:word, flag:word, poison:word;
+  cap = 5;
+  zero = 0;
+  one = 1;
+  two = 2;
+  three = 3;
+  flag = 0;
+  size = src.len;
+  guard zero < size else refused;
+  suffix = size -% 1;
+  invoke document_new(cap, first) else refused;
+  invoke document_new(cap, second) else drop_first;
+  invoke put_integer(first, zero, bits) else drop_both;
+  invoke field_boolean(flag, field) else drop_both;
+  invoke document_put(first, one, field) else drop_field;
+  invoke put_text(first, two, src[1,suffix], limit) else drop_both;
+  invoke field_null(field) else drop_both;
+  invoke document_put(first, three, field) else drop_field;
+  invoke put_text(second, zero, src[0,one], limit) else drop_both;
+  invoke put_integer(second, one, flag) else drop_both;
+  invoke copy_and_clear(first, second, two, scratch) else drop_both;
+  invoke put_text(second, three, src[0,zero], limit) else drop_both;
+  poison = 42;
+  invoke overwrite(src, poison) else drop_both;
+  invoke overwrite(scratch, poison) else drop_both;
+  pack(rows, first, second);
+  return ok;
 drop_field:
-  drop field
+  drop(field);
 drop_both:
-  drop second
+  drop(second);
 drop_first:
-  drop first
+  drop(first);
 refused:
-  return err
+  return err;
+}
 end
 
 # Modes select a projection for this finite witness only. The stored fields use
 # the library's named operations, independent of these observation numbers.
 proc inspect in src:mutbytes scratch:mutbytes bits:word limit:word row:word slot:word mode:word index:word result?:word ok = result err =
-  locals rows:Stored view:ref<Stored> doc:ref<TypedDocument> field:ref<Field> number:word
-  call populate src scratch bits limit rows else refused
-  ref.local view rows
-  eq row 0 -> first other
+surface frame {
+  let rows:Stored, view:ref<Stored>, doc:ref<TypedDocument>, field:ref<Field>, number:word;
+  invoke populate(src, scratch, bits, limit, rows) else refused;
+  ref.local(view, rows);
+  guard row == 0 -> first, other;
 other:
-  eq row 1 else drop_view
-  ref.field doc view second
-  jump find
+  guard row == 1 else drop_view;
+  ref.field(doc, view, second);
+  goto find;
 first:
-  ref.field doc view first
+  ref.field(doc, view, first);
 find:
-  call document_get doc slot field else drop_doc
-  eq mode 0 -> integer not_int
-integer:
-  call read_integer field result -> success close
-not_int:
-  eq mode 1 -> boolean not_bool
-boolean:
-  call read_boolean field result -> success close
-not_bool:
-  eq mode 2 -> null not_null
-null:
-  call read_null field else close
-  set result 1
-  jump success
-not_null:
-  eq mode 3 -> length not_length
-length:
-  call text_length field result -> success close
-not_length:
-  eq mode 4 -> byte sign
-byte:
-  call text_byte field index result -> success close
-sign:
-  eq mode 5 else close
-  call read_integer field number else close
-  shr result number 63
+  invoke document_get(doc, slot, field) else drop_doc;
+  if mode == 0 {
+    invoke read_integer(field, result) -> success, close;
+  }
+  if mode == 1 {
+    invoke read_boolean(field, result) -> success, close;
+  }
+  if mode == 2 {
+    invoke read_null(field) else close;
+    result = 1;
+    goto success;
+  }
+  if mode == 3 {
+    invoke text_length(field, result) -> success, close;
+  }
+  if mode == 4 {
+    invoke text_byte(field, index, result) -> success, close;
+  }
+  guard mode == 5 else close;
+  invoke read_integer(field, number) else close;
+  result = number >> 63;
 success:
-  drop field
-  drop doc
-  drop view
-  drop rows
-  return ok
+  drop(field);
+  drop(doc);
+  drop(view);
+  drop(rows);
+  return ok;
 close:
-  drop field
+  drop(field);
 drop_doc:
-  drop doc
+  drop(doc);
 drop_view:
-  drop view
-  drop rows
+  drop(view);
+  drop(rows);
 refused:
-  return err
+  return err;
+}
 end

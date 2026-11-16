@@ -1,18 +1,20 @@
 import backward_next.vive
 
 proc backward_next_export in data:owner result?:word ok = result err = result
-  locals bounded:word indexed:word count:word action:word
-  set result 0
-  load bounded data 0 else refused
-  load result data 1 else refused
-  load indexed data 2 else refused
-  load count data 3 else refused
-  call backward_next with bounded result indexed count action -> done failed
+surface frame {
+  let bounded:word, indexed:word, count:word, action:word;
+  result = 0;
+  load(bounded, data, 0) else refused;
+  load(result, data, 1) else refused;
+  load(indexed, data, 2) else refused;
+  load(count, data, 3) else refused;
+  invoke backward_next(with, bounded, result, indexed, count, action) -> done, failed;
 done:
-  move action result
-  return ok
+  move(action, result);
+  return ok;
 failed:
-  move action result
+  move(action, result);
 refused:
-  return err
+  return err;
+}
 end
