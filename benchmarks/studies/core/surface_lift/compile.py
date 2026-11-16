@@ -19,10 +19,10 @@ def timed(argv, *, output=subprocess.PIPE):
     return (time.perf_counter_ns()-start)/1e6,proc.stdout
 
 
-def procedures(paths, base):
+def procedures(paths, base, authored=None):
     rows=[]
     for p in paths:
-        text=(ROOT/p).read_text()
+        text=git('show',f'{authored}:{p}') if authored else (ROOT/p).read_text()
         if '\nsurface ' not in text:
             continue
         old={m[2]:m for m in PROC.finditer(git('show',f'{base}:{p}'))}
@@ -40,9 +40,10 @@ def main():
     p.add_argument('--output',type=Path,required=True)
     p.add_argument('--rounds',type=int,default=5)
     p.add_argument('--base',default=BASE)
+    p.add_argument('--authored',help='hold the authored Surface cohort fixed when comparing compiler revisions')
     a=p.parse_args()
     paths=git('ls-files','core/std/*.vive','ports/**/*.vive').splitlines()
-    rows=procedures(paths,a.base)
+    rows=procedures(paths,a.base,a.authored)
     # Public names from different real modules can coincide. Here every body has
     # no procedure dependencies, so qualifying its local name preserves the graph.
     independent=[row for row in rows if not any(line.strip().startswith('call ') for line in row[2].splitlines())]
@@ -109,7 +110,7 @@ def main():
         outputs[arm]=dict(trials_ms=trials,package_stats=rows_stats)
         print(arm,{k:round(statistics.median(v),2) for k,v in trials.items()},flush=True)
     a.output.write_text(json.dumps(dict(revision=git('rev-parse','HEAD').strip(),base=git('rev-parse',a.base).strip(),
-        procedures=len(independent),linked_procedures=len(rows)-len(independent),
+        authored=git('rev-parse',a.authored or 'HEAD').strip(),procedures=len(independent),linked_procedures=len(rows)-len(independent),
         fresh_exports=len(args)//2,results=outputs),indent=2)+'\n')
 
 

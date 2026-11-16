@@ -80,8 +80,35 @@ int main(int argc,char **argv){
     return inputs
 
 
+def packed_sample(scalars, buffers):
+    words = struct.pack('=24Q', *scalars, *([0] * (24 - len(scalars))))
+    views = [data.ljust(256, b'\0') for data in buffers]
+    return words + b''.join(views) + bytes(256 * (8 - len(views)))
+
+
+def packed_images(shape, rng):
+    # Small, valid images from all nine swscale pixel formats. Stride and extent
+    # must agree before the conversion or its row-size decisions can run.
+    for i in range(256):
+        src, dst = (6, i % 9) if (i // 9) % 2 else (i % 9, 6)
+        width, height = 1 + i % 13, 1 + i % 3
+        def stride(fmt):
+            packed = (width + 7) // 8 if fmt < 2 else width * (1,2,3,6,4,2,4)[fmt - 2]
+            return packed + i % 3, packed
+        ss, sr = stride(src)
+        ds, dr = stride(dst)
+        source = rng.randbytes(ss * (height - 1) + sr)
+        size = ds * (height - 1) + dr
+        if shape == 'boundary' and i % 2:
+            size -= 1
+        yield packed_sample([len(source),size,src,dst,width,height,ss,ds,(1,4)[i % 2]], [source])
+
+
 def payloads(name, inputs, shape):
     rng=random.Random(319)
+    if name == 'sws_image_lanes':
+        yield from packed_images(shape, rng)
+        return
     for i in range(256):
         scalars=[];buffers=[]
         for k,(param,ty) in enumerate(inputs):
@@ -107,7 +134,7 @@ def payloads(name, inputs, shape):
                 scalars.append(rng.choice([1,2,4,8,16,32,64]))
             else:
                 scalars.append(rng.choice([0,1,2,7,13,25,64,999,1771,(1<<63)-1,MAX]))
-        yield struct.pack('=24Q',*scalars,*([0]*(24-len(scalars))))+b''.join(b.ljust(256,b'\0') for b in (buffers+[b'']*(8-len(buffers))))
+        yield packed_sample(scalars, buffers)
 
 
 def main():

@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT))
-from surface.compiler.source_units import lower
+
 
 HEADER = 'proc item_{i} in x:word out?:word ok = out err ='
 CORE = '''  locals mixed:word
@@ -48,6 +48,14 @@ def measure(action):
     return (time.perf_counter_ns() - start) / 1e6
 
 
+def frontend_clock(file, rounds, compiler):
+    clock = compiler.with_name('surfaceFrontendClock')
+    report = json.loads(subprocess.check_output([clock, file, str(rounds)]))
+    if not report['lines']:
+        raise ValueError(f'no instructions lowered from {file}')
+    return [ns / 1e6 for ns in report['samples_ns']]
+
+
 def exponent(points):
     x, y = zip(*[(math.log(n), math.log(ms)) for n, ms in points])
     return statistics.covariance(x, y) / statistics.variance(x)
@@ -67,12 +75,11 @@ def growing_body(area, n, rounds, compiler, native):
         def invoke(argv):
             subprocess.run(argv,check=True,stdout=subprocess.DEVNULL)
         actions={'check':lambda:invoke([compiler,'check',file]),'native_export':lambda:invoke([native,'export',file,'roll','vive_entry'])}
-        if arm=='surface':
-            actions['frontend']=lambda:lower(str(file),text)
         outputs[arm]={}
         for mode,action in actions.items():
             action()
             outputs[arm][mode]=[measure(action) for _ in range(rounds)]
+        outputs[arm]['frontend'] = frontend_clock(file, rounds, compiler)
     return dict(operations=n,**outputs)
 
 
@@ -105,12 +112,7 @@ def main():
                         raise ValueError(result)
                 def export():
                     subprocess.run([native, 'export', root, 'item_0', 'vive_entry'], stdout=subprocess.DEVNULL, check=True)
-                def frontend():
-                    for name, text in units.items():
-                        lower(name, text)
                 actions = {'check': check, 'native_export': export}
-                if arm == 'surface':
-                    actions['frontend'] = frontend
                 trials = {}
                 for key, action in actions.items():
                     action()  # Separate filesystem and import warmup from recorded trials.
@@ -118,6 +120,7 @@ def main():
                     for _ in range(a.rounds):
                         gc.collect()
                         trials[key].append(measure(action))
+                trials['frontend'] = frontend_clock(root, a.rounds, compiler)
                 row[arm] = trials
             rows.append(row)
             print(files, n, {arm:{key:round(statistics.median(v),2) for key,v in row[arm].items()} for arm in ('core','surface')},flush=True)
