@@ -4,31 +4,31 @@ Continue autonomously on main; no owner pause. Root integrates focused Conventio
 Commits, preserves teammate history and verifies every push notice. Read
 [PLAN](PLAN.md), [PROGRESS](PROGRESS.json) and local instructions for active holds.
 
-## Active checkpoint — November 16 follow-up
+## Active checkpoint — private owning modules
 
-No active hold. The [post-Lean review](../docs/research/lean-surface-contract-derivation.md)
-is current-source/Codex analysis: the second Fable 5.2 max attempt hit quota
-without a final report. Its error is preserved separately from the successful
-first consultation. Continue implementation; retry Fable when capacity returns.
+Continue on main; no active hold. S-MODULE-012 is implemented at8007ffe2f with
+paired draft 212/contract 224 and reviewed boundary 8007. The [qualified private
+module](tests/modules/private-owning-variants/QUALIFIED.json) passes a separate
+20 Reference / 40 native matrix, including the later scripted CloseErr7 score-only
+holdout. Six original histories, three cleanup controls and reused same-score
+faults remain separately attributed; this is not a new independent cohort.
 
-Inline budget advice and whole-program auto exclusions are implemented without
-new admission or default changes. The latest focused checks pass 33 methods per
-Python mode, plus 26 separate eligibility methods per mode. The compiler build
-exits 0 and the shared deep8 Core control stays byte-identical.
+Current Lean full 380ec391e passes 2,792 tests, actual/supervisor 0 and stable HEAD.
+Its first full 8b44 failed only query-fixture setup when PATH selected bundled
+Clang without stddef.h; the system-compiler correction and both runs are retained.
+No test expectations were weakened. Earlier dated checkpoints below retain
+their own original compiler/evidence scope.
 
-[Binding drafts](authoring/binding-drafts/README.md) remain internal and preserve
-explicit refinements/options. At `034e3dce7`, seven contexts pass 28 Reference /
-56 native observations: 82 commands, runner and supervisor all exit 0. Template
-plus mapping costs 130/133 tokens versus explicit Source 103/105. Do not select
-new per-binding sidecar syntax from that loss. Next compare reusable checked
-Source contracts; full-module inspect already exposes actual owning plans.
+The [resumed Fable review](../docs/research/fable-second-review.md) completed with exit 0,
+only Fable 5.2, 17 turns, with explicit unread/estimated limits and independent Core
+corrections. No retry is pending. User authorizes future quota-stopped pending
+reviews to retry after the reported reset while implementation continues.
 
-Fresh writer intake at `ea5b0d87a` replays the original packet through Lean:
-18 Reference / 36 native observations plus reused faults and five refusals,
-137 expected statuses. Its first zero-command ViveSourceIO preflight failure
-and corrected run remain separate. This is not a fresh full language suite.
-See [HANDOVER](../HANDOVER.md) and PROGRESS for pins and limits; dated checkpoints
-below retain their original compiler/evidence scope.
+Next freeze the separate [public owning-contract candidate](design/owning-module-contracts.md),
+including owner-origin authority through named outcome payloads before any
+public-sum promotion. Current public owning/native boundaries remain unchanged.
+Whole-agent minimum 2x and broader resource/concurrency/native guarantees stay open.
+See [HANDOVER](../HANDOVER.md) for source pins, recovery and failure distinctions.
 
 ## Frontend qualification
 

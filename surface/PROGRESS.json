@@ -98,7 +98,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "8007ffe2f56c44bb43abbdbfb56b1570ae351a63",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Evaluate reusable checked Source contracts and focused provider queries; retain binding drafts as an internal experiment after their finite mapping-cost loss.",
+  "next_milestone": "Freeze the separate public Source-only owning-contract candidate: outcome-payload owner authority, visibility and API closure, with equal Core factoring and independent behavior.",
   "milestones": [
     {
       "id": "S0",
@@ -600,13 +600,12 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "Lean frontend intake and scalar binding-draft behavior pass; inline planning recovery is published. Second Fable review ended on usage quota without a final report.",
-    "published_checkpoint": "bb2616391",
+    "status": "S-MODULE-012 private owning module alternatives implemented8007, runtime8b44 and corrected full380ec pass. Resumed Fable5.2 max review completed; next public owning-contract scope remains a candidate.",
     "current_Core": {
-      "source_revision": "7154a61e457bfc4fc10f23fcc0d30475135f577c",
-      "build": "Required developer tools built locally at7154, exit0; declarations separately exit0. Later Surface-only diagnostic build/check receipts are separate.",
-      "reviewed_boundary": "a34778977225be66af033bbbda24b6907a4016da",
-      "limits": "Lean cutover is delivered; old Python full662c remains historical. Prebuilt downstream tools and finite native tests are not a clean-room/native proof."
+      "source_revision": "8007ffe2f",
+      "build": "Developer tools build actual0/42.365538s before the feature Git commit; captured uncommitted inputs, not clean-room build association. Runtime8b44; reviewed boundary8007.",
+      "reviewed_boundary": "8007ffe2f56c44bb43abbdbfb56b1570ae351a63",
+      "limits": "Existing Core masks, calls, variants, host ABI and trusted-native boundary unchanged. Source bridge admits private module-local carriers only."
     },
     "constraints": [
       "Private custody helpers do not approve producer/runtime, grant public facts or change --expect.",
@@ -624,16 +623,15 @@
       "docs/spec/"
     ],
     "latest_full_pass": {
-      "revision": "662c4667a",
-      "status": "passed",
-      "methods": 2877,
-      "seconds": 518.44,
-      "supervisor_seconds": 522.464,
+      "revision": "380ec391ea4eacffef2fc9b692249c39e21b7d6f",
+      "methods": 2792,
+      "seconds": 408.172,
+      "supervisor_seconds": 412.10635249401093,
       "actual_test_exit": 0,
-      "supervisor_exit": 0,
+      "actual_supervisor_exit": 0,
       "HEAD_unchanged": true,
-      "retained_evidence": "docs/research/results/consuming-variant-linux.json",
-      "scope": "Historical pre-Lean Python frontend full regression, not a new full-suite qualification of the Lean cutover."
+      "host_clang": "/usr/sbin/clang",
+      "scope": "Current Lean frontend normal full suite. First full2780 failed only bundled-Clang query setup; preserve separately. This does not establish native refinement or whole-agent cost."
     },
     "current_gates": {
       "scalar_child": "surface/tests/concurrency/scalar-pair/QUALIFIED.json",
@@ -660,7 +658,8 @@
       "writer_acquisition": "surface/tests/resources/buffered-writer/acquisition/QUALIFIED.json",
       "writer_prefix": "surface/tests/resources/buffered-writer/prefix/QUALIFIED.json",
       "consuming_variant": "surface/tests/resources/buffered-writer/uncertainty/QUALIFIED.json",
-      "Lean_cutover_intake": "docs/research/results/lean-surface-intake-20261116.json"
+      "Lean_cutover_intake": "docs/research/results/lean-surface-intake-20261116.json",
+      "private_owning_modules": "surface/tests/modules/private-owning-variants/QUALIFIED.json"
     },
     "imported_effect_correction": {
       "implementation": "34358e6d3",
@@ -674,9 +673,10 @@
       "full_run": "Latest full2820 at20998 includes correction; earlier2796 predates it."
     },
     "next": {
-      "task": "Compare reusable closed Source contracts and focused checked provider queries before adopting dedicated binding syntax. Explain existing call-planning exclusions without widening eligibility.",
-      "status": "Internal scalar drafting and seven-context explicit/draft behavior replay pass. Template+mapping130/133tokens loses to explicit Source103/105; no compression/whole-agent gain.",
-      "constraints": "Preserve explicit ranges/policy, source snapshots, exact custody, authority/freshness, old counterexamples and independent native output observations. Existing inspect already exposes actual owning plans; avoid a duplicate inquiry unless a missing use case is demonstrated."
+      "task": "Freeze public Source-only owning contracts separately, including owner-origin checks through named sum payloads before allowing cross-module outcomes.",
+      "design": "surface/design/owning-module-contracts.md",
+      "status": "Candidate only; private owning-module slice and corrected full pass. Fable consultation completed, no quota retry pending.",
+      "constraints": "Preserve explicit domains/policy, finalizer origin, distinct Source identities, snapshots, exact custody, grants/freshness and native owning-entry refusal. Compare complete costs with equally factored Core; no2x claim."
     },
     "retention": {
       "verified": [
@@ -702,10 +702,12 @@
         "consuming-variant-linux",
         "consuming-variant-authoring-controls",
         "lean-surface-intake-20261116",
-        "binding-drafts-linux-20261116"
+        "binding-drafts-linux-20261116",
+        "fable-resumed-review-20261116",
+        "private-owning-modules-linux-20261116"
       ],
       "pending": null,
-      "catalog_groups": 263
+      "catalog_groups": 265
     },
     "atlas": {
       "port": 8791,
@@ -723,7 +725,9 @@
       "active_Core_build_cache": "2.5GiB deliberately retained for continuing compiler work; no unknown/shared cache cleanup.",
       "writer_ELF_outputs_retired": 6,
       "writer_allocated_bytes_recovered": 208896,
-      "redundant_archival_verification_bytes_recovered": 6762496
+      "redundant_archival_verification_bytes_recovered": 6762496,
+      "private_module_ELF_outputs_retired": 10,
+      "private_module_allocated_bytes_recovered": 270336
     },
     "peer_controls": {
       "mixed_width_native": "surface/tests/concurrency/result-workers/STATUS.md#mixed-width-workers",
@@ -818,33 +822,61 @@
       "retained_evidence": "docs/research/results/binding-drafts-linux-20261116.json"
     },
     "second_fable_review": {
-      "status": "incomplete-usage-limit",
-      "actual_exit": 1,
-      "is_error": true,
+      "status": "completed-resumed-review",
+      "actual_exit": 0,
+      "is_error": false,
       "requested_primary_model": "claude-fable-5-2",
       "requested_effort": "max",
       "reported_models": [
-        "claude-fable-5-2",
-        "claude-haiku-5-5"
+        "claude-fable-5-2"
       ],
-      "completed_final_report": false,
-      "next": "Resume when model capacity is available; implementation proceeds independently.",
-      "retained_status": "docs/research/results/lean-surface-intake-20261116.json"
+      "reported_turns": 17,
+      "completed_final_report": true,
+      "retained_evidence": "docs/research/results/fable-resumed-review-20261116.json",
+      "corrected_disposition": "docs/research/fable-second-review.md",
+      "prior_quota_attempt": "docs/research/results/lean-surface-intake-20261116.json",
+      "quota_retry": "Owner authorizes one pending review to retry after provider-reported reset while other development continues. Stop on success; no retry currently pending."
     },
     "latest_focused_check": {
-      "methods_per_mode": 33,
+      "methods_per_mode": 49,
       "actual_exits": [
         0,
         0
       ],
-      "compiler_build_exit": 0,
-      "shared_deep8_Core_byte_identical": true,
-      "scope": "Component diagnostics/drafts/ownership/receiver controls; not a full or new native runtime run.",
-      "additional_eligibility_methods_per_mode": 26,
-      "additional_eligibility_exits": [
-        0,
-        0
-      ]
+      "compiler_tool_build_exit": 0,
+      "scope": "Private module, existing resource/opaque/module outcome and consuming variant controls. Full2792 normal suite separate."
+    },
+    "implementation_checkpoint": "8007ffe2f",
+    "qualification_revision": "380ec391e",
+    "private_owning_modules": {
+      "rule": "S-MODULE-012",
+      "implementation": "8007ffe2f",
+      "packet": "32a4ccd83",
+      "runtime": "8b44b9d1e",
+      "qualification": "surface/tests/modules/private-owning-variants/QUALIFIED.json",
+      "runtime_commands": 129,
+      "runtime_expected_exits": {
+        "0": 127,
+        "1": 2
+      },
+      "runtime_exit": 0,
+      "original_histories": 6,
+      "separate_cleanup_controls": 3,
+      "original_and_cleanup_Reference": 18,
+      "original_and_cleanup_native": 36,
+      "reused_fault_observations": 6,
+      "later_CloseErr7_Reference_score_only": 2,
+      "later_CloseErr7_scripted_native_score_only": 4,
+      "first_full": {
+        "revision": "8b44b9d1e",
+        "methods": 2780,
+        "seconds": 427.193,
+        "exit": 1,
+        "cause": "PATH selected Lean-bundled clang without stddef.h",
+        "test_assertion_failures": 0
+      },
+      "retained_evidence": "docs/research/results/private-owning-modules-linux-20261116.json",
+      "limits": "Private-only value API; public owning contracts remain proposed. Informed reuse and scripted holdout are not new independent physical histories."
     }
   },
   "history": {
