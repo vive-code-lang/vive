@@ -1,53 +1,47 @@
 # Vive recovery checkpoint
 
 Continue autonomously on main; no owner pause. Root owns index, HEAD and staging.
-Read machine-local instructions and [Surface STATE](surface/STATE.md). No active
-qualification hold. Preserve independent cohorts and small Conventional Commits.
+No active qualification hold. Read [Surface STATE](surface/STATE.md), its plan
+and machine-local instructions. Preserve small Conventional Commits and peers.
 
-## Current direction
+The owner-requested [Fable 5.2 review](docs/research/fable-direction-review.md) is
+complete: actual model `claude-fable-5-2`, max effort, process0/no model error.
+Sanitized raw review is private Release/download/offline verified at875c81993;
+255catalog groups. It selects bounded experiments, not measured optimization wins.
 
-The owner-requested Fable 5.2 review is complete, process exit0 and no model error;
-actual modelUsage identifies only `claude-fable-5-2`, requested maximum effort.
-The [curated review](docs/research/fable-direction-review.md), [Surface plan](surface/PLAN.md)
-and [Core plan](core/PLAN.md) record corrected decisions, not new measured gains.
-Raw consultation: `/tmp/vive-fable-direction-review-20261116`; private sanitized
-retention is in progress. No new grammar, cleanup default or ABI is adopted.
+First recommendation implemented51d6c17b8: shared closed call roles, one exact
+consumed input and success-only owning variant, explicit selected-owner cleanup.
+Both immediate and stored selection work. Existing scalar variants, operation
+syntax, explicit settlement and public ABI remain. Provider derivation and
+per-function lowering comparisons are next; implicit normal settlement still
+needs explicit per-phase loss/error policy. No two-arbitrary-word+failure packing.
 
-Next implementation: shared checked call planning for one consumed owner returning
-three owning alternatives. Independent uncertainty histories are being prepared
-before compiler edits. Root integrates; helper owns only its new fixture folder.
-Jeff/CoreLift concurrently owns parser/checking/lowering/shared and Source.Module
-for batched actual-frame structured bodies. Coordinate overlapping edits; do not
-create a parallel semantic graph. Discord design message1571689031769653373.
+[Guarded qualification](surface/tests/resources/buffered-writer/uncertainty/QUALIFIED.json)
+at89bd36e6e passes six original histories (12Reference/24native), three separate
+cleanup controls (6Reference/12native), six reused replay-fault observations,
+five Source refusals and two missing grants.137commands:130zero+2expected1+
+5expected2, runner/supervisor0. Actual file differences catch unchanged public
+reports. Guards preserve HEAD/source/tools/Lean/provider identity. Six ELF outputs
+retired204,800allocated bytes, no Rust outputs. Synchronous stopped access;
+withheld receipts establish no async quiescence, OS uncertainty or durability.
+Raw /tmp/vive-consuming-variant-qualified-20261116; private retention pending.
 
-## Latest finite evidence
+Peerf4fbb8bd2 is merged61b484025. Deliberate Source.Module, declarations/package/
+replay review preserves source pinf39b59aa5/817paths. Required vive/declarations/
+nativeC tools rebuilt at merge with actual0/47.22s. Paired draft211/contract223
+combines peer file-frame/word operations and our consumed variant connector.
+47focused methods pass normal/-O after intake. Earlier183operation and legacy
+variant Reference/native regressions retain their pre-intake scope. Latest full
+f4bed83fe passes2,856tests/541.850s but predates setup completion, writer and this
+connector. A new full Source run is next at the stable checkpoint.
 
-Buffered writer uses existing Source/Core transitions, unchanged Source program
-`b8d0febd3`. Original8, acquisition4 and known-prefix4 histories remain separate.
-The combined prefix gate `7b5ad55b2` passes32 public Reference /64 native, plus
-eight private symbolic state observations on reused prefix contexts. Three native
-and one model same-score faults are detected. Of200 commands,193 exit0, two
-expected1 and five expected2; runner/supervisor0. Actual duplicated prefix produced
-[12,12,201] rather than [12,201], with unchanged Source report. Seven owned ELF
-products retired (217,088 allocated bytes); no owned Rust outputs. Active shared
-Core cache (~2GiB) retained. Explicit count1+adapter stop is not arbitrary OS short
-write, uncertainty, durability or async evidence.
+Earlier writer original8/acquisition4/prefix4 remain separate and qualified;
+Sourceprogramb8 unchanged. Their raw groups and setup/Words/matching+full2856
+are Release/download/restore verified. Seven prefix ELF products retired217,088
+allocated bytes. General resource families/async remain open; do not recreate
+previous delivered slices. Shared active Core cache (~2GiB) retained for gates.
+Atlas8791 remainsD210 before latest evidence;8787 is another project.
 
-Acquisition gate `c3f0afac4` separately passes24 Reference /48 native,147commands
-(140zero,2expected1,5expected2). Original writer corrected receiver`c56e4e0ab`
-passes16 Reference /32 native. First receiver`8522ca772` compile failure retained.
-All three raw groups and setup-completion/Words/matching evidence are private
-Release-uploaded, downloaded and offline-restore verified; latest metadata
-`cc73caf0f`,254 catalog groups. Original raw remains under /tmp/vive-buffered-*.
-
-Setup completion`4b23f656c`/receiver`885319776` passes113 focused methods per Python
-mode,12 Reference /32 native and all48commands0. Latest full`f4bed83fe` passes
-2,856tests/541.850s, actual test/supervisor0 and stableHEAD; precedes setup completion
-and writer. These are finite cohorts, not general correctness or agent-cost gains.
-
-Paired draft210/contract221; reviewed Core`87c38d5e3`/817paths. Plan-only review
-requires no source-lock refresh. Atlas8791 servesD210 before acquisition/prefix
-refresh (1173HTML/staticchecks0);8787 belongs to another project. Last published
-`0ff1b5e41`, notice1571685220933967915 verified. Publish subsequent focused commits
-with a read-back notification. No full-language, native theorem, performance or
-minimum whole-agent2x claim follows.
+Last published884e7cd11, push notice1571690252018520147 verified. Later focused
+commits and peer integration need publication with read-back notification.
+No native theorem, speed/size, whole-agent minimum2x or full-language claim.

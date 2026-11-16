@@ -129,3 +129,17 @@ experiments. The [Core transport plan](../../core/design/value-transport-plan.md
 owns physical candidates, in coordination with Jeff. These changes select work,
 not source syntax, a cleanup default, a binary ABI or a theorem. Any actual
 admission/interface change still reviews both specs and compatibility contracts.
+
+
+## First implementation follow-through
+
+The consumed-owner variant binder is implemented at `51d6c17b8` using shared
+closed call roles, explicit custody transfer and selected-owner cleanup. Its
+[separate qualification](../../surface/tests/resources/buffered-writer/uncertainty/QUALIFIED.json)
+at `89bd36e6e` follows peer structured-file integration and freshly built required
+Core tools. It preserves six original histories and three separate cleanup
+controls, with actual native file/event checks and same-public-report replay
+faults. This is bounded functional evidence for the first recommendation, not a
+binary-size, compile-time or whole-agent cost win. Existing operation syntax,
+explicit settlement and C/public ABI remain in place. The peer file-frame path
+reuses ModuleContract/PackageEmitter; future extraction must build on that path.

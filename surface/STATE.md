@@ -101,13 +101,10 @@ public Reference / sixteen native observations plus eight private-model state
 observations on reused contexts. The combined run repeats all16 histories; three
 native same-score faults and one symbolic same-score fault are detected. Actual
 duplicate replay produced [12,12,201], while the Source report stayed unchanged.
-The Source program remains byte-identical. Unknown progress, arbitrary IO,
-durability and general RP-01 remain open. Next implement the concrete consuming-owner/multi-arm variant binding slice
-through shared checked call planning. The completed [Fable review](../docs/research/fable-direction-review.md)
-and corrected dispositions are in both layer plans. An independent six-history
-uncertainty packet is being prepared before compiler edits; no new admission yet.
-Jeff concurrently owns batched actual-frame structured-body lowering; coordinate
-parser/checker/emitter overlap before integration.
+The Source program remains byte-identical. The separate controlled uncertainty connector now qualifies below; arbitrary OS
+progress, durability and general RP-01 remain open. The completed [Fable review](../docs/research/fable-direction-review.md)
+and corrected dispositions remain in both layer plans. Jeff's actual-frame
+structured-body work is merged; continue coordinating overlapping compiler paths.
 
 The [mixed-package driver](../core/design/packages.md#mix-surface-and-core-procedures)
 can move a procedure between Surface and Core behind the same callers. Both
@@ -129,10 +126,33 @@ owner, collection, host and tool milestones stay at their saved pins; use the
 [feature ledger](FEATURES.md), [wrapper guide](tests/records/owned-wrappers/README.md)
 and [history](history/README.md) instead of recreating delivered slices.
 
-Paired D210/C221; reviewed Core87c38d5e3/817 paths. Historical task receipts
+Paired D211/C223; reviewed Coref39b59aa5/817 paths. Historical task receipts
 retain their earlier reviewed boundaries. Atlas [localhost:8791](http://localhost:8791/) serves D210 before acquisition/prefix evidence refresh, build/static exits 0; no fresh browser.
 Port8787 belongs to another project. Seven prefix receiver ELF products retired (217,088 allocated bytes); no owned Rust outputs. Shared active Core cache (~2 GiB)
 is retained for imminent gates. Historical receivers retain UNKNOWN prebuilt associations; current package
 builds record their actual commands and producing revision.
 No native theorem, speedup, minimum whole-agent token gate or full-language
 completion is claimed.
+
+
+## Consumed-owner variant connector
+
+The first mechanism from the [Fable review](../docs/research/fable-direction-review.md)
+is implemented at `51d6c17b8`, preserving existing scalar variants and explicit
+settlement policy. The [guarded gate](tests/resources/buffered-writer/uncertainty/QUALIFIED.json)
+at `89bd36e6e` passes12original Reference/24native plus6cleanup Reference/12native,
+six same-report replay-fault observations, five Source refusals and two missing
+grants.137commands:130zero+2expected1+5expected2, runner/supervisor0. Six ELF
+products retired204,800allocated bytes; no Rust outputs. Both emitters use exact
+consumed-on-both-Core-exits masks; payload guards settle the selected new owner.
+Actual file effects remain distinct from scripted public values. Synchronous
+receipt uncertainty establishes no async quiescence, OS ambiguity or durability.
+
+Peer `f4fbb8bd2` is merged at `61b484025`; the deliberate Source.Module,
+declaration/package/replay review preserves Core pin`f39b59aa5`. Required tools
+rebuilt at that merge with exit0/47.22s. Paired draft211/contract223 combines the
+file-frame/word-operation additions and this connector.47focused tests pass both
+Python modes after intake. Private raw retention and a fresh full regression
+remain pending; latest full2,856 still predates these features. Next compare
+provider-contract derivation and per-function lowering using the new shared call
+metadata; keep normal-exit settlement an explicit policy experiment.

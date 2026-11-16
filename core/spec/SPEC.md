@@ -245,6 +245,8 @@ This is a Surface admission extension, not a new Core instruction, ownership rul
 foreign grant, native ABI or proof. The [Surface VC-003 contract](../../surface/spec/SPEC.md#vc-003)
 and [independent histories](../../surface/tests/resources/buffered-writer/uncertainty/README.md)
 keep scripted values separate from actual adapter/lifecycle evidence.
+Its [finite runtime gate](../../surface/tests/resources/buffered-writer/uncertainty/QUALIFIED.json)
+checks selected adapter behavior without proving the C renderer or OS correct.
 
 A shared `ref<Replacement<K>>` can be the subject of the same `case` or
 exhaustive `match`. A hit binds a shared `ref<T>` to each active payload of

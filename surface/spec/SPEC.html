@@ -1206,7 +1206,10 @@ On Core refusal, the provider has already settled the input: Source follows the
 outer modeled-trap continuation without settling it twice or manufacturing Err0.
 On success, selected-arm guards use the returned owner and its exact finalizer.
 This adds no public owning ABI or normal-exit implicit settlement.
-<a href="../tests/resources/buffered-writer/uncertainty/README.md">Consuming-input contract and finite evidence</a> Source can match the call immediately or store the result across other operations. A stored owning result moves once. Each selected arm receives its resource bindings and must settle or transfer them. A modeled trap uses the active arm's declared finalizers. Copyable scalar results can still cross public word boundaries with the declared tag and payload domains. <a href="../tests/libraries/variant-results">Executable collection and resource examples</a></p>
+<a href="../tests/resources/buffered-writer/uncertainty/README.md">Consuming-input contract and finite evidence</a>
+The <a href="../tests/resources/buffered-writer/uncertainty/QUALIFIED.json">guarded runtime gate</a>
+preserves six original histories and three separate cleanup controls; its
+synchronous receipt protocol establishes no general OS or async guarantee. Source can match the call immediately or store the result across other operations. A stored owning result moves once. Each selected arm receives its resource bindings and must settle or transfer them. A modeled trap uses the active arm's declared finalizers. Copyable scalar results can still cross public word boundaries with the declared tag and payload domains. <a href="../tests/libraries/variant-results">Executable collection and resource examples</a></p>
 <p>A frontend targeting typed Core storage can emit <code>stage results</code> at the
 start of a producer. It may then write named success-only scalar results as
 it computes them. A successful return publishes the values. On refusal,

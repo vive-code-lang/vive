@@ -1,22 +1,23 @@
 # Candidate consuming write outcomes
 
 Six independent manual histories frozen at `ad72cdb1a` before compiler edits.
-The bounded development binder now admits `source.vive` with a checked provider
-that consumes Dirty on both ordinary Core exits. Development checks pass 47
-focused methods per Python mode, actual Core admission through both emitters,
-and twelve scripted Reference observations of these six histories. Three separate
-post-packet cleanup controls pass six more Reference refusal observations. These
-are development runs against working code, not a frozen native qualification.
+The bounded development binder admits `source.vive` with a provider that consumes
+Dirty on both ordinary Core exits. The [guarded qualification](QUALIFIED.json)
+at `89bd36e6e` passes twelve Reference / twenty-four native observations for
+these six histories. Three separate post-packet cleanup controls pass six
+Reference / twelve native observations. Six replay-fault observations reuse
+three Unknown contexts; their public reports stay unchanged while actual file
+bytes differ and the observer rejects them. Five Source misuses and two missing
+foreign grants refuse. Of137 commands,130 exit0, two expected1 and five expected2;
+runner/supervisor0. Source/tool/Lean/provider guards remain stable.
 
-One default-Cleaned custody provider also passes two Reference and four native
-O0/O2 public-value observations; no file/lifecycle counts are observed there.
-Four owned ELF outputs were retired (81,920 allocated bytes). The retained scalar
-variant library replay still passes Reference/native. A separate working-source native development run now matches all six histories
-and three cleanup controls through both emitters at O0/O2:36 observations, with
-six same-public-report replay faults caught and all53commands exit0. Actual
-file bytes/events and exact selected-phase terminal counts are compared. Its six
-ELF products were retired (204,800 allocated bytes). Stable-revision guarded
-qualification and raw retention remain separate pending steps.
+The focused47 tests pass normal and optimized Python. A separate earlier minimal
+custody witness repeats one default-Cleaned path through two Reference/four native
+public-value observations; these are not extra original histories or file events.
+Its four ELF outputs retired81,920allocated bytes. The guarded gate retired six
+ELF outputs,204,800allocated bytes. Raw private-release retention and the latest
+full Source regression remain pending. Existing scalar-variant replay passed
+Reference/native before peer intake; it retains that separate scope.
 No compiler output or target run authored the independent expected values.
 
 The complete candidate Source keeps the lifecycle in Source: acquire Clean,
