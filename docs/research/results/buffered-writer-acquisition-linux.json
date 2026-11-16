@@ -1,0 +1,58 @@
+{
+  "schema": "buffered-writer-acquisition-linux-retained/1",
+  "status": "passed-finite-additive-native-gate",
+  "artifact_conventions": "docs/artifacts/README.md",
+  "qualification_snapshot": "f3966def1",
+  "qualification": "surface/tests/resources/buffered-writer/acquisition/QUALIFIED.json",
+  "producer": "c3f0afac4e4cdef3f6af50a8c50e87a347ae1143",
+  "Source_body_provider_model_freeze": "b8d0febd3",
+  "original_logical_freeze": "e35357b31",
+  "original_wire_freeze": "469980c2b",
+  "additive_packet": "1816b106b",
+  "producing_command": "Exact supervisor.json argv/stdout/stderr/exit, every command receipt and generated Core/C retained.",
+  "cohort_scope": {"original":8,"acquisition":4,"prefix":0,"new_in_this_packet":4},
+  "receipts": {"manual_contexts_in_combined_gate":12,"public_Reference":24,"pointer_native":48,"commands":147,"command_exits":{"0":140,"1":2,"2":5},"Source_refusals":5,"deliberate_missing_grants":2,"same_score_native_faults":2,"separate_symbolic_model_faults":0,"runner_exit":0,"saved_supervisor_exit":0},
+  "new_cohort_receipts": {"manual_histories":4,"public_Reference":8,"pointer_native":16,"attribution":"Four additive post-model contexts only; other histories and controls are replays."},
+  "conditions": {"call_modes":["inline","shared"],"native_optimizations":["O0","O2"],"native_ABI":"pointer-only","public_scalar_inputs":4,"public_score_words":1,"Reference_elements_held":0,"foreign_authority":"Exact provider trust passed explicitly; two missing-grant refusals remain expectedexit1."},
+  "additive_wire_rows": [
+    {"id":"open-error-zero","inputs":[0,255,0,0],"ok":true,"words":[2621440]},
+    {"id":"open-error-upper-bound","inputs":[255,0,0,0],"ok":true,"words":[2879488]},
+    {"id":"queue-error-seven-close-success","inputs":[0,0,0,0],"ok":true,"words":[2912256]},
+    {"id":"queue-error-zero-close-error-seven","inputs":[255,255,0,0],"ok":true,"words":[3146176]}
+  ],
+  "additive_data_oracles": [
+    {"id":"open-error-zero","scenario":8,"inputs":[0,255,0,0],"provider":{"open":{"err":0},"queue":{"ok":0},"flush_results":[],"close":{"ok":0},"discard":{"ok":0}},"expected":{"report":{"Open":[0]},"actor":{"writer_identity":null,"handle":0,"fd":-1,"final_live":false,"phase":"Absent","queue":[],"sink":[],"discarded":[],"file_observed":false,"events":["open-refuse:0"],"states":[["Absent",[]]],"state_identities":[0],"state_liveness":[false],"terminal_count":0,"counts":{"open_attempts":1,"writer_opens":0,"write_attempts":0,"writes":0,"close_attempts":0,"closes":0,"queue_calls":0,"flush_calls":0,"observer_opens":0,"observer_closes":0}}}},
+    {"id":"open-error-upper-bound","scenario":9,"inputs":[255,0,0,0],"provider":{"open":{"err":63},"queue":{"ok":0},"flush_results":[],"close":{"ok":0},"discard":{"ok":0}},"expected":{"report":{"Open":[63]},"actor":{"writer_identity":null,"handle":0,"fd":-1,"final_live":false,"phase":"Absent","queue":[],"sink":[],"discarded":[],"file_observed":false,"events":["open-refuse:63"],"states":[["Absent",[]]],"state_identities":[0],"state_liveness":[false],"terminal_count":0,"counts":{"open_attempts":1,"writer_opens":0,"write_attempts":0,"writes":0,"close_attempts":0,"closes":0,"queue_calls":0,"flush_calls":0,"observer_opens":0,"observer_closes":0}}}},
+    {"id":"queue-error-seven-close-success","scenario":10,"inputs":[0,0,0,0],"provider":{"open":{"ok":0},"queue":{"err":7},"flush_results":[],"close":{"ok":0},"discard":{"ok":0}},"expected":{"report":{"Queue":[7]},"actor":{"writer_identity":"W17","handle":17,"fd":-1,"final_live":false,"phase":"Dead","queue":[],"sink":[],"discarded":[],"file_observed":true,"events":["open:W17","queue-refuse:W17:7","close:W17:ok"],"states":[["Clean",[]],["Clean",[]],["Dead",[]]],"state_identities":[17,17,17],"state_liveness":[true,true,false],"terminal_count":1,"counts":{"open_attempts":1,"writer_opens":1,"write_attempts":0,"writes":0,"close_attempts":1,"closes":1,"queue_calls":1,"flush_calls":0,"observer_opens":1,"observer_closes":1}}}},
+    {"id":"queue-error-zero-close-error-seven","scenario":11,"inputs":[255,255,0,0],"provider":{"open":{"ok":0},"queue":{"err":0},"flush_results":[],"close":{"err":7},"discard":{"ok":0}},"expected":{"report":{"QueueClose":[0,7]},"actor":{"writer_identity":"W17","handle":17,"fd":-1,"final_live":false,"phase":"Dead","queue":[],"sink":[],"discarded":[],"file_observed":true,"events":["open:W17","queue-refuse:W17:0","close:W17:err7"],"states":[["Clean",[]],["Clean",[]],["Dead",[]]],"state_identities":[17,17,17],"state_liveness":[true,true,false],"terminal_count":1,"counts":{"open_attempts":1,"writer_opens":1,"write_attempts":0,"writes":0,"close_attempts":1,"closes":1,"queue_calls":1,"flush_calls":0,"observer_opens":1,"observer_closes":1}}}}
+  ],
+  "observed_semantics": "Open Err0/Err63 creates no owner/file; handle0 is only a no-owner sentinel. Queue Err7/Err0 retains Clean W17 with an empty queue; close consumes and independently preserves queue/terminal causes. Acquired empty file is actually observed, distinct from no file.",
+  "observation_boundary": {"native":"Actual file bytes, queue/identity/liveness snapshots, ordered events, writer/observer counters.","Reference":"Scripted public score/status and zero held elements only; no physical file/queue/events.","private_Report_words_padding":"UNOBSERVED","source_calls":"No private Source helper/foreground call-count claim."},
+  "model_private": {"observations":0,"boundary":"No symbolic state cohort in this acquisition gate."},
+  "native_faults": [
+    {"id":"discard-but-report-Done","same_public_words":true,"classification":"Source/Core admitted route fault"},
+    {"id":"corrupt-retained-queue","same_public_words":true,"classification":"Trusted foreign-data fault"}
+  ],
+  "failure_publication": {"pointer_false_raw_word":987654321,"public_trap_words":[],"ordinary_error_zero":"Encoded by distinct wire tag, not Corefalse."},
+  "development_supplement": {"archive":"supplementary-scratch.tar.gz","members":7,"classification":"Original public proposal/native/model scratch; not producing Git or extra qualified histories. No claimed preimplementation chronology.","source_first_failure":"Earlier original writer provider S_LIBRARY/compile mkstemp failure remains in buffered-writer-linux; not duplicated."},
+  "guards": {"source_generated_inputs":373,"tools":7,"compiled_Lean_imports":163,"identities_unchanged":true},
+  "build_provenance": "UNKNOWN prebuilt tool association; receiver performs no rebuild/repair",
+  "API_fingerprint": "7c2c11dc16c6f53f4be3f64668465fa36843b26726f89623f800bfdbbdc43b8c",
+  "source_packaging": {"archive":"source-snapshot.tar.gz","producing_Git_records":289,"pinned_Git_records":12,"classification":"Exact producing source reconstructed from Git against every saved guard; original/four-additive packets/model/probe/committedQ separately pinned. No current-tree actor substitution."},
+  "prior_groups": {"original":"buffered-writer-linux","acquisition":null,"historical_full":"prelude-matching-linux"},
+  "raw_gaps": [
+    "Exact producing/frozen source reconstructed from Git against saved guards; not during-run source copies.",
+    "Actual native file/queue/event JSON retained; transient OS files unlinked and owned ELF retired.",
+    "Public scripted Reference does not observe native data/events; model-state probes, when present, are separately symbolic.",
+    "No fresh full copy or private Fable consultation; original writer first failures remain in original group."
+  ],
+  "cleanup": {"owned_ELF_retired":6,"logical_bytes":182344,"allocated_bytes":188416,"retention_targets":0,"retention_builds":0,"owned_Rust_outputs":0,"shared_Core_cache_untouched":true},
+  "limits": [
+    "Eight logical writer histories, repeated across inline/shared and pointer-native O0/O2. Scripted Reference observes public score/custody only, not file data/events. Native separately observes actual files, queue, identity, events and close counts. Refusal is injected before write; terminal errors after actual close. Real short/zero/error write and actual close failure are unsupported fatal adapter outcomes. Four post-model independent acquisition/queue refusal histories are separate from the eight originals. No acquired identity/file is inferred when open refuses. No SDK, general writer/partial-progress/durability/async/native theorem or performance/token claim.",
+    "The four additions are separate from repeated original/earlier-additive controls; symbolic probes/faults are separately attributed.",
+    "Open/queue refusal is scripted, not an actual OS failure injection; no acquired identity/file is inferred on failed open.",
+    "No new full copy; historical2856 full in prelude-matching-linux precedes this gate.",
+    "No SDK/value-root ABI, generic writer, arbitrary buffering, durability/fsync/async, native theorem, performance/token, binary-size or deployment claim."
+  ],
+  "retention": {"group":"buffered-writer-acquisition-linux","tag":"evidence-2026-11-05","asset":"buffered-writer-acquisition-linux-20261115.tar.gz","release_url":"https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/buffered-writer-acquisition-linux-20261115.tar.gz","inventory":"docs/artifacts/inventories/buffered-writer-acquisition-linux.json","restore_directory":".research-cache/evidence/pattern-in-scope/buffered-writer-acquisition-linux-20261115","files":95,"bytes":1832114,"compressed_bytes":759580,"sha256":"777e17e2bc96458ff5c4fd7be3d668e86a2da13594e80d3d8596fe72caed621b","restore_command":"python3 scripts/artifacts.py restore buffered-writer-acquisition-linux --from release","saved_reader_command":"python3 -O RESTORED_ROOT/review_saved.py RESTORED_ROOT VIVE_GIT_ROOT","verification_exits":{"upload":0,"fresh_download":0,"download_inventory":0,"standard_isolated_restore":0,"restored_inventory":0,"original_optimized_saved_inspection":0,"restored_optimized_saved_inspection":0},"prior_catalog_groups_preserved":252}
+}

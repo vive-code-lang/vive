@@ -24,8 +24,11 @@ python3 surface/tests/resources/buffered-writer/check.py --acquisition \
   --lake /absolute/path/to/pinned/lake
 ```
 
-Raw retention is pending. Six owned ELF products were retired. These are bounded
-scripted acquisition/queue errors, not actual OS failure injection. The initial
+Raw evidence is privately retained: [retention summary](../../../../../docs/research/results/buffered-writer-acquisition-linux.json).
+Restore with `python3 scripts/artifacts.py restore buffered-writer-acquisition-linux --from release`;
+fresh download, exact inventory, isolated restore and optimized saved inspection
+all exit 0. Six owned ELF products were retired (188,416 allocated bytes).
+These are bounded scripted acquisition/queue errors, not actual OS failure injection. The initial
 eight logical/wire packets remain immutable. Known write-prefix progress has its
 own [prospective packet](../prefix/CONTRACT.md); no such permission or result
 follows from this qualification.

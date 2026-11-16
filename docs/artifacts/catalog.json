@@ -2949,5 +2949,15 @@
       "inventory": "docs/artifacts/inventories/buffered-writer-linux.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "buffered-writer-acquisition-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "buffered-writer-acquisition-linux-20261115.tar.gz",
+      "bytes": 1832114,
+      "directory": ".research-cache/evidence/pattern-in-scope/buffered-writer-acquisition-linux-20261115",
+      "inventory": "docs/artifacts/inventories/buffered-writer-acquisition-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }
