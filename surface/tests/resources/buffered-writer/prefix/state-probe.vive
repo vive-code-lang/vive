@@ -1,0 +1,23 @@
+# Append inside the generated scripted provider's defining scope only.
+# Not a native provider, Source owner projection or physical file observation.
+proc model_prefix_probe in a:word b:word observed_handle?:word observed_head?:word observed_tail?:word observed_remaining?:word observed_position?:word observed_attempt?:word ok a b observed_handle observed_head observed_tail observed_remaining observed_position observed_attempt err a b
+  locals clean:Clean dirty:Dirty next:Clean data:word
+  call open_writer clean data -> opened rejected
+opened:
+  drop data
+  call queue clean a b dirty data -> queued queue_refused
+queue_refused:
+  drop data
+  call close_clean clean data -> rejected rejected
+queued:
+  call flush dirty next data -> unexpectedly_clean prefix_refused
+unexpectedly_clean:
+  call close_clean next data -> rejected rejected
+prefix_refused:
+  drop data
+  unpack dirty observed_handle observed_head observed_tail observed_remaining observed_position observed_attempt
+  return ok
+rejected:
+  drop data
+  return err
+end
