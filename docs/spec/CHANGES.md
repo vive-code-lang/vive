@@ -1,5 +1,15 @@
 # Specification changes
 
+## Draft 210 evidence update — writer acquisition and queue refusal
+
+The separate four-case packet `1816b106b` qualifies at `c3f0afac4`: eight additive
+Reference / sixteen additive pointer-native observations, plus original-eight
+replays. The combined gate retains 140 commands exit0, two missing grants exit1
+and five Source refusals exit2; runner/supervisor0. Absent acquisition is observed
+without a file read or owner; queue refusal retains Clean until explicit close.
+The Source program and original logical/wire packets remain unchanged. Paired
+references add evidence only; no rule, ABI, reviewed source or revision changes.
+
 ## Draft 210 evidence update — bounded buffered writer
 
 Existing S-OWNER-003/VC-006/VC-011 transitions now have a bounded two-byte writer

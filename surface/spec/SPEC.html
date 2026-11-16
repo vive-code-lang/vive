@@ -2522,7 +2522,11 @@ zero still consumes. At <code>c56e4e0ab</code>, eight histories pass 16 scripted
 refusals and two missing-authority refusals. Two same-score semantic faults are
 detected by independent native data/events. Reference does not observe files or
 queue contents. This adds no admission rule: partial/uncertain writes, durability,
-acquisition/queue error runtime and general RP-01 coverage remain outside the gate.</p>
+general RP-01 coverage remain outside the original gate. A separately frozen
+four-case acquisition/queue addition now passes eight Reference / sixteen native
+observations at <code>c3f0afac4</code>, replaying the original eight separately in the same
+run. Failed acquisition creates no owner or file; queue refusal retains Clean
+until one explicit consuming close. <a href="../tests/resources/buffered-writer/acquisition/README.md">Additive qualification</a>.</p>
 <p><a id="s-owner-004"></a>
 <strong>S-OWNER-004 - Private helpers declare explicit owner custody.</strong> A private Surface
 body may declare exactly one opaque owner parameter with <code>edit</code> or <code>take</code>. Its nominal

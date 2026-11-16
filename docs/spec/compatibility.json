@@ -580,7 +580,9 @@
         "qualification": "surface/tests/resources/buffered-writer/QUALIFIED.json",
         "scope": "Existing S-OWNER-003 opaque transitions; fixed two-byte synchronous queue, pre-write refusal retains owner/data, explicit discard and consuming terminal outcomes.",
         "evidence": "Finitec56e4e0ab:8manual histories/16Reference32pointer-native O0/O2,5Source refusals,2missinggrants,2same-scoresemanticfaults detected.100commands0+2deliberate1+5deliberate2; runner/supervisor0.",
-        "limits": "Reference only public scores/custody. Native file/data/events separate; no SDK, partial/uncertain progress, durability, acquisition/queue error runtime, general RP01 or native theorem."
+        "limits": "Reference only public scores/custody. Native file/data/events separate. Initial8 plus additive4 ordinary paths; no SDK, partial/uncertain progress, durability, general RP01 or native theorem.",
+        "acquisition_qualification": "surface/tests/resources/buffered-writer/acquisition/QUALIFIED.json",
+        "acquisition_scope": "Four independently authored post-model histories,8Reference16native; original8 replayed separately. OpenErr0/63 noowner/file, queueErr7/0 retainsClean for consumingclose; noSourcechange."
       }
     },
     {
@@ -918,7 +920,9 @@
         "qualification": "surface/tests/resources/buffered-writer/QUALIFIED.json",
         "scope": "Existing S-OWNER-003 opaque transitions; fixed two-byte synchronous queue, pre-write refusal retains owner/data, explicit discard and consuming terminal outcomes.",
         "evidence": "Finitec56e4e0ab:8manual histories/16Reference32pointer-native O0/O2,5Source refusals,2missinggrants,2same-scoresemanticfaults detected.100commands0+2deliberate1+5deliberate2; runner/supervisor0.",
-        "limits": "Reference only public scores/custody. Native file/data/events separate; no SDK, partial/uncertain progress, durability, acquisition/queue error runtime, general RP01 or native theorem."
+        "limits": "Reference only public scores/custody. Native file/data/events separate. Initial8 plus additive4 ordinary paths; no SDK, partial/uncertain progress, durability, general RP01 or native theorem.",
+        "acquisition_qualification": "surface/tests/resources/buffered-writer/acquisition/QUALIFIED.json",
+        "acquisition_scope": "Four independently authored post-model histories,8Reference16native; original8 replayed separately. OpenErr0/63 noowner/file, queueErr7/0 retainsClean for consumingclose; noSourcechange."
       }
     },
     {
@@ -6656,7 +6660,9 @@
       "qualification": "surface/tests/resources/buffered-writer/QUALIFIED.json",
       "scope": "Existing S-OWNER-003 opaque transitions; fixed two-byte synchronous queue, pre-write refusal retains owner/data, explicit discard and consuming terminal outcomes.",
       "evidence": "Finitec56e4e0ab:8manual histories/16Reference32pointer-native O0/O2,5Source refusals,2missinggrants,2same-scoresemanticfaults detected.100commands0+2deliberate1+5deliberate2; runner/supervisor0.",
-      "limits": "Reference only public scores/custody. Native file/data/events separate; no SDK, partial/uncertain progress, durability, acquisition/queue error runtime, general RP01 or native theorem."
+      "limits": "Reference only public scores/custody. Native file/data/events separate. Initial8 plus additive4 ordinary paths; no SDK, partial/uncertain progress, durability, general RP01 or native theorem.",
+      "acquisition_qualification": "surface/tests/resources/buffered-writer/acquisition/QUALIFIED.json",
+      "acquisition_scope": "Four independently authored post-model histories,8Reference16native; original8 replayed separately. OpenErr0/63 noowner/file, queueErr7/0 retainsClean for consumingclose; noSourcechange."
     }
   }
 }

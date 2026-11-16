@@ -61,8 +61,9 @@ all exit 0. Later acquisition additions remain separate.
 Refusal is injected **before write**. Terminal error is injected **after actual
 close**. Real short/zero/error writes or actual close failures are fatal unsupported
 adapter observations, never relabeled ordinary refusal. Clean means application
-queue empty, not fsync durability. The initial eight histories do not activate
-acquisition/queue refusal or the additive Open/Queue/QueueClose Report arms.
+queue empty, not fsync durability. The initial eight histories do not activate acquisition/queue refusal; the
+separate [four-case additive gate](acquisition/README.md) now qualifies the
+Open/Queue/QueueClose ordinary outcomes, with no Source-program changes.
 The two-byte synchronous queue does not qualify arbitrary buffered I/O, partial
 progress, cancellation, crash recovery, an SDK, native refinement or performance.
 [Contract and next cases](CONTRACT.md) · [Cross-layer progress research](../../../../docs/research/write-progress-and-terminal-custody.md).

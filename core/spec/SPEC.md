@@ -1281,7 +1281,10 @@ and opacity do not prove a foreign provider's byte contents: two same-score data
 faults remain admitted and are caught by the external observer. Pre-write refusal,
 consuming terminal errors and complete byte transfer are this bounded adapter's
 contract. Partial/uncertain progress, fsync durability and general native refinement
-remain unqualified. No Core source, operation or ABI is changed.
+remain unqualified. A separate four-case Source/native addition qualifies
+acquisition failure without a file/owner and queue refusal retaining Clean until
+one consuming close; the original eight histories remain immutable. No Core
+source, operation or ABI is changed.
 
 #### Resource channels and session endpoints
 

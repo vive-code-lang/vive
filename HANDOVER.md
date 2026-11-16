@@ -20,18 +20,23 @@ retired (163,840 allocated bytes); no Rust outputs. Active shared Core cache
 (~2 GiB) retained. Paired draft 210 / contract 221 adds evidence only; no new
 Source/Core rule, ABI, permission or source-lock change.
 
-Next: four independent acquisition/queue-refusal histories for the implemented
-Open/Queue/QueueClose ordinary arms. Original eight logical/wire cases remain
-immutable. BufferedWriterCases owns scratch manual additions; BufferedWriterNative
-owns scratch actor extension only. Root integrates receiver and docs. Prefix/suffix
-progress comes after these ordinary outcomes; never relabel a partial write as
-zero progress. #78 owns this profile; #432 retains broader task gaps.
+Acquisition gate `c3f0afac4` passes original8+additive4: 24 Reference / 48 native,
+140 commands exit0 +2expected1 +5expected2; runner/supervisor0. No Source change.
+Open errors create no owner/file; queue errors retain Clean until consumed close.
+Raw `/tmp/vive-buffered-writer-acquisition-qualified-20261115`; Q in acquisition/.
+
+Next known-prefix packet `f3e620676`: four manual histories, no runtime result.
+Prefix model and native actor are being prepared in scratch by the two helpers;
+Root owns receiver integration. Explicit actual count1 transfers a prefix, Dirty
+keeps only suffix, retry must not replay full data. No new Source/Core permission,
+unknown-progress or durability claim. Original8+acquisition4 remain immutable.
+#78 owns this profile; #432 retains broader task gaps.
 
 Setup completion `4b23f656c` / `885319776` separately passes 113 focused methods
 per Python mode, 12 Reference / 32 native and all 48 commands exit 0. Full
 `f4bed83fe` passes 2,856 tests / 541.850 seconds, actual test/supervisor 0 and
 stable HEAD; it precedes setup completion and writer. Matching raw plus the full
 run are retained at `7fed40b56`; Words raw at `c649bf9ea`. Newer raw retention
-remains pending. Last published `fa3d5d6fe`; later focused commits need publishing
-and verified Discord notice. Atlas 8791 is stale at draft 207; 8787 is another
+remains pending. Last published `2d03dfdce`; later focused commits need publishing
+and verified Discord notice. Atlas 8791 serves draft 210 (1173 HTML pages, static checks0); 8787 is another
 project. No full-language completion, native theorem or performance/token claim.

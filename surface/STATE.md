@@ -93,9 +93,12 @@ qualifies eight histories at `c56e4e0ab`: 16 scripted Reference / 32 pointer-nat
 observations, five custody/type refusals, two missing grants and two same-score
 semantic faults caught by actual native data/events. Commands: 100 exit 0, two
 expected exit 1, five expected exit 2; runner/supervisor 0. First native compile
-failure is preserved. Partial writes, acquisition/queue error runtime, durability
-and general RP-01 remain open. Next qualify additive acquisition/queue outcomes,
-then explicit known-prefix/remaining-suffix progress without silent full replay.
+failure is preserved. The separate acquisition gate at `c3f0afac4` passes four additive histories
+(eight Reference / sixteen native observations), replaying the original eight in
+the same run. Failed acquisition creates no file/owner; queue refusal preserves
+Clean for exactly one close. Next explicit known-prefix/remaining-suffix progress
+uses its separately frozen packet. Partial/uncertain IO, durability and general
+RP-01 remain open.
 
 The [mixed-package driver](../core/design/packages.md#mix-surface-and-core-procedures)
 can move a procedure between Surface and Core behind the same callers. Both

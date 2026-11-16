@@ -1,0 +1,44 @@
+{
+  "schema": "buffered-writer-acquisition-qualified-1",
+  "status": "passed-finite-original-plus-additive",
+  "producer": "c3f0afac4e4cdef3f6af50a8c50e87a347ae1143",
+  "original_freeze": "e35357b31",
+  "original_wire": "469980c2b",
+  "additive_freeze": "1816b106b",
+  "Source_Core_control": "b8d0febd3",
+  "Source_program_unchanged": true,
+  "raw": "/tmp/vive-buffered-writer-acquisition-qualified-20261115",
+  "report_sha256": "68485e3ff49b19d04d0b226bac18b1781a1d9eea5d7dae7ba7e0581f72d319c6",
+  "runner_exit": 0,
+  "supervisor_exit": 0,
+  "commands": {
+    "total": 147,
+    "statuses": {
+      "0": 140,
+      "1": 2,
+      "2": 5
+    }
+  },
+  "cohorts": {
+    "original_histories": 8,
+    "additive_post_model_histories": 4,
+    "original_reference": 16,
+    "additive_reference": 8,
+    "original_native": 32,
+    "additive_native": 16,
+    "reused_Source_refusals": 5,
+    "reused_same_score_faults": 2
+  },
+  "observations": {
+    "failed_open": "Err0/Err63: no acquired identity or file, open_attempts1, zero file/terminal/observer operations; handle0 is only an absent sentinel.",
+    "queue_refusal": "Err7/Err0 retains the exact W17 Clean owner and empty queue; subsequent close consumes once, preserving terminal Err7 separately.",
+    "Reference": "Public scores and held0 only; no physical file or state observation.",
+    "scope": "Original eight are replays, not new histories. Four additions authored after the initial model, without target outputs."
+  },
+  "retired": {
+    "ELFs": 6,
+    "allocated_bytes": 188416
+  },
+  "limits": "Pointer-only O0/O2 in both call modes. Explicit foreign grant required. Initial fixed two-byte profile; no partial/uncertain progress, durability, SDK, native theorem or performance/token claim.",
+  "build_provenance": "UNKNOWN prebuilt tool association; receiver performs no rebuild/repair"
+}

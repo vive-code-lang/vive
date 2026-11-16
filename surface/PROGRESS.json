@@ -91,7 +91,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "87c38d5e3d260e647c776502ad434c116b2c1989",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Add independent buffered-writer acquisition/queue refusal histories, then explicit write-prefix progress contracts.",
+  "next_milestone": "Implement separately frozen known-prefix/remaining-suffix writer progress through existing transitions.",
   "milestones": [
     {
       "id": "S0",
@@ -593,8 +593,8 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "Bounded writer profile qualifiesc56e4e0ab:16Reference32pointer-native/5Source refusals/2missinggrants/2same-scorefaults; existing transitions, no compiler change. Earlier full2856f4 predates setupcompletion/profile.",
-    "published_checkpoint": "fa3d5d6fe",
+    "status": "Writer original8 plus4additive acquisition/queue histories qualifiedc3f0afac4:24Reference48native,140commands0+2expected1+5expected2; Sourceprogramunchanged.",
+    "published_checkpoint": "2d03dfdce",
     "current_Core": {
       "source_revision": "87c38d5e3",
       "build": "Incremental pinned Lake build packageCore/vive/nativeC/declarations actual0; /tmp/vive-final-package-pin-intake-20261115/build.log",
@@ -648,7 +648,8 @@
       "word_captures": "surface/tests/concurrency/word-captures/QUALIFIED.json",
       "prelude_matching": "surface/tests/concurrency/prelude-matching/QUALIFIED.json",
       "setup_completion": "surface/tests/concurrency/setup-completion/QUALIFIED.json",
-      "buffered_writer": "surface/tests/resources/buffered-writer/QUALIFIED.json"
+      "buffered_writer": "surface/tests/resources/buffered-writer/QUALIFIED.json",
+      "writer_acquisition": "surface/tests/resources/buffered-writer/acquisition/QUALIFIED.json"
     },
     "imported_effect_correction": {
       "implementation": "34358e6d3",
@@ -662,9 +663,9 @@
       "full_run": "Latest full2820 at20998 includes correction; earlier2796 predates it."
     },
     "next": {
-      "task": "Add independent buffered-writer acquisition/queue refusal histories, then explicit write-prefix progress contracts.",
-      "status": "Original eight writer histories pass; Open/Queue/QueueClose ordinary runtime arms remain open.",
-      "constraints": "Keep original eight immutable; never relabel real partial progress as zero-progress refusal or infer durability. Preserve Source ownership and explicit foreign authority.",
+      "task": "Implement separately frozen known-prefix/remaining-suffix writer progress through existing transitions.",
+      "status": "Prefix packetf3e620676 independent/manual; scratch model and actor next, no admission/result yet.",
+      "constraints": "Original eight and four acquisition histories immutable; explicit known progress, no full-buffer replay or inferred durability/unknown progress.",
       "Linux_intake": "Final Core87c integratedef17,build0/46.379s,95Source normal/-O0,mixed-check0,mixed-oracle0,3-case normalpackage runner0."
     },
     "retention": {
@@ -682,9 +683,11 @@
         "core-span-worker-frame-linux",
         "word-task-captures-linux",
         "mixed-package-task-projection-linux",
-        "prelude-matching-linux"
+        "prelude-matching-linux",
+        "setup-completion-linux",
+        "buffered-writer-linux"
       ],
-      "pending": "setup-completion-linux and buffered-writer-linux"
+      "pending": "additive writer acquisition and prospective known-prefix gate"
     },
     "atlas": {
       "port": 8791,
