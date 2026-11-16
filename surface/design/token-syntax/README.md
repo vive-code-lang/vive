@@ -4,6 +4,18 @@
 
 The target is **at most 423,441 authored tokens** across the 682 physical production files in the [migration inventory](../../../benchmarks/results/2026-11-16-production-frame-lift/README.md). The reconstructed Core implementations cost 846,883 eligible tokens. Shipping Surface costs 962,562. Sixteen hand-authored module sketches cost 3,866 against 7,962 Core tokens, a **2.06× reduction on that sample**. They are design inputs. They have token measurements and source review, and still need an executable elaborator and runtime qualification.
 
+## Production measurements
+
+At [the migration checkpoint](https://github.com/vive-code-lang/vive/tree/e728efd96d8e2b1c3a69d6a77f4339aa97d90dbd), the eligible corpus uses **758,379 tokens**. This is **1.12×** smaller than its Core source and leaves **334,938 tokens** to remove for 2×. The 16 proposal modules use 4,772 tokens in executable production source versus 7,962 in Core, or **1.67×**. Run `python3 surface/design/token-syntax/count.py --working-tree` to count the checkout.
+
+| Production files | Files | Core tokens | Migrated tokens |
+| --- | ---: | ---: | ---: |
+| Stdlib | 136 | 194,810 | 172,791 |
+| DefraDB | 139 | 125,247 | 115,909 |
+| FFmpeg | 407 | 526,826 | 469,679 |
+
+The native comparison covers 117 workloads on both hosts. [Runtime, compilation and caller evidence](../../../benchmarks/results/2026-11-16-logical-surface/README.md)
+
 ## Count the work the author owns
 
 Count complete files using `o200k_base`, including public and private signatures, imports, types, features, library helpers and error contracts. Remove comments, preserving strings, assembly operands and numbers such as AArch64 immediates. Keep ordinary blank lines. In ten named files, omit only the literal payloads of 27 fixed tables. These include MPEG/H.264 Huffman codebooks, AMR gains, VP8 codec data and Go’s Unicode print boundaries. Keep their declarations, types and uses. Keep application strings, HTTP and CBOR constants, short algorithmic tables, generated procedures, duplicated workers, unrolled instructions and handwritten assembly in the denominator. The data exclusions remove 41,624 of 888,507 comment-free Core tokens.
