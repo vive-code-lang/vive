@@ -8,6 +8,10 @@ From the repository root, run the Surface suite with the compiled Lean frontend,
 ./dev check surface
 ```
 
+For direct test invocations, keep the system C compiler first on PATH. Use an
+absolute Lake path or append its toolchain directory: prepending it can select
+Lean's bundled Clang without the system C header setup needed by host fixtures.
+
 To run a known module, class, or method, use its dotted unittest name. This runs only that target in the current Python environment. If the target reads retained evidence, restore its documented group first.
 
 ```sh
