@@ -119,13 +119,21 @@ def exportInputs (p : Program) (entries : Array String) (outputDir : Option File
       else preamble := preamble.push d
   let t := p.checked.types
   let copyable := fun ty => t.isScalar ty || t.isRecord ty || t.isOutcome ty
-  let allowAuto := p.provider.isNone && p.operations.isNone && t.resources.isEmpty && t.hosts.isEmpty &&
-    p.checked.functions.all fun f => (f.decl.value matches .function {body := .statements _,..}) &&
-      copyable f.result && f.params.all (fun (_,ty) => copyable ty)
+  let mut autoExclusions := #[]
+  if p.provider.isSome then autoExclusions := autoExclusions.push "provider"
+  if p.operations.isSome then autoExclusions := autoExclusions.push "operations"
+  if !t.resources.isEmpty then autoExclusions := autoExclusions.push "resources"
+  if !t.hosts.isEmpty then autoExclusions := autoExclusions.push "hosts"
+  if p.checked.functions.any (fun f => !(f.decl.value matches .function {body := .statements _,..})) then
+    autoExclusions := autoExclusions.push "external-body"
+  if p.checked.functions.any (fun f => !copyable f.result) then
+    autoExclusions := autoExclusions.push "non-copyable-result"
+  if p.checked.functions.any (fun f => f.params.any fun (_,ty) => !copyable ty) then
+    autoExclusions := autoExclusions.push "non-copyable-parameter"
   return Export.Input.prepare {
     entry := (entries[0]?.bind fun n => symbols[n]?).getD ""
     procedures := declarations
-    symbols, preamble, reserved, imported, calls, allowAuto, entryChecks
+    symbols, preamble, reserved, imported, calls, autoExclusions, entryChecks
     authored := some authored
     sourceFiles := p.graph.modules.size > 1 || p.failureScopes.marked
     hostSchemas := !t.hosts.isEmpty

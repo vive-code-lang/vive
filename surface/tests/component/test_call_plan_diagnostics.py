@@ -82,7 +82,45 @@ class CallPlanDiagnostics(unittest.TestCase):
             with self.assertRaises(Diagnostic) as caught:
                 auto_export(program, 'run')
             self.assertEqual(caught.exception.code, 'S_UNSUPPORTED')
-            self.assertNotIn('details', caught.exception.record())
+            details = caught.exception.record()['details']
+            self.assertEqual(details['kind'], 'call-plan-profile')
+            self.assertEqual(details['excluded'], ['non-copyable-parameter'])
+            self.assertEqual(details['action'], 'select-explicit')
+            self.assertEqual(details['strategies'], ['inline', 'shared'])
+
+    def test_unused_view_helper_still_excludes_the_whole_program(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'source.vive'
+            path.write_text('module t; domain N=0..10; '
+                            'unused(view input:Bytes)->N{return N(input.len);} '
+                            'pub run(n:N)->N{return n;}')
+            program = load(path)
+            # Selecting a scalar-only root must not silently turn a whole-graph
+            # policy into a reachable-only policy.
+            for mode in ('inline', 'shared'):
+                self.assertTrue(export(program, 'run', calls=mode)[0])
+            with self.assertRaises(Diagnostic) as caught:
+                auto_export(program, 'run')
+            self.assertEqual(caught.exception.code, 'S_UNSUPPORTED')
+            self.assertEqual(caught.exception.message,
+                             'automatic call planning requires a pure copyable Source graph')
+            self.assertEqual(caught.exception.record()['details']['excluded'],
+                             ['non-copyable-parameter'])
+
+
+    def test_resource_provider_reasons_do_not_widen_automatic_admission(self):
+        from surface.tests.component.test_consuming_variant_source import HERE, interface
+        from surface.tests.native import Provider
+        program = check((HERE/'source.vive').read_text(),
+                        Provider.for_source(HERE.parent/'provider.vive', interface()))
+        self.assertTrue(export(program, 'run', calls='shared')[0])
+        with self.assertRaises(Diagnostic) as caught:
+            auto_export(program, 'run')
+        self.assertEqual(caught.exception.code, 'S_UNSUPPORTED')
+        details = caught.exception.record()['details']
+        self.assertEqual(details['action'], 'select-explicit')
+        self.assertTrue({'provider', 'resources', 'external-body'} <= set(details['excluded']))
+        self.assertNotEqual(details['action'], 'try-shared')
 
 
 if __name__ == '__main__':

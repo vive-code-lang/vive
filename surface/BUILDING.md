@@ -54,8 +54,11 @@ location. Its JSON diagnostic also carries `details.kind = "call-plan-limit"`,
 the budget name and limit, and `action = "try-shared"` with `calls = "shared"`.
 An agent can explicitly retry with `--calls shared`; the compiler does not retry
 or publish an artifact on its behalf. Shared lowering can still exceed a frame
-or program budget. Type errors, unsupported auto profiles and unrelated limits
-do not receive this advice. The request client preserves it in
+or program budget. Type errors and unrelated limits do not receive this advice.
+An unsupported auto profile instead reports `details.kind = "call-plan-profile"`
+with whole-program exclusion categories and `action = "select-explicit"`.
+Even an unused excluded declaration remains relevant; this grants no additional
+resource, view or provider capability. The request client preserves details in
 `Diagnostic.record()["details"]`.
 
 ## Build a callable Linux library

@@ -28,7 +28,9 @@ structure Input where
   authored : Option (Std.HashSet String) := none
   calls : CallPlan.Calls := {}
   entryChecks : Std.HashMap String Std.Range := {}
-  allowAuto : Bool := true
+  /-- Whole-program exclusions are descriptive; explicit strategies keep their
+      existing admission. An empty list admits the current automatic profile. -/
+  autoExclusions : Array String := #[]
   sourceFiles : Bool := true
   path : String := "<source>"
   deriving Inhabited
@@ -206,7 +208,13 @@ def produce (input : Input) (mode : CallPlan.Mode := .inline) (symbol : Option S
     if mode == .inline && count > CallPlan.expansions then throw (fail "call expansion budget exceeded")
     let ds ← (full mode false).mapError fun e => if budget? e then fail e else e
     return render entry ds none input.sourceFiles
-  unless input.allowAuto do throw (errorAt input g.root "S_UNSUPPORTED" "automatic call planning requires a pure copyable Source graph")
+  unless input.autoExclusions.isEmpty do
+    throw (Operations.Diagnostics.withDetails
+      (errorAt input g.root "S_UNSUPPORTED" "automatic call planning requires a pure copyable Source graph")
+      (Lean.Json.mkObj [("kind",Lean.toJson "call-plan-profile"),("requested",Lean.toJson "auto"),
+        ("excluded",Lean.toJson input.autoExclusions),("action",Lean.toJson "select-explicit"),
+        ("strategies",Lean.toJson (#["inline","shared"] : Array String)),
+        ("hint",Lean.toJson "Select an explicit call strategy within the existing profile. This does not grant unsupported capabilities or guarantee emission.")] ))
   let decision := fun (selected : CallPlan.Mode) (reason : String) => Lean.Json.mkObj [
     ("selected",Lean.toJson selected.spelling),("reason",Lean.toJson reason),("expansions_capped",Lean.toJson count)]
   let mut reason := "expansion-limit"

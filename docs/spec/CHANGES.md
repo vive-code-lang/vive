@@ -2,6 +2,12 @@
 
 ## Contract 223 diagnostic presentation — inline budget recovery
 
+Automatic-profile refusals also expose the existing whole-program exclusion
+categories. Eligibility is derived from those same checks, without widening
+the profile or ignoring unused declarations. Explicit-mode and auto diagnostic
+messages remain unchanged. The companion Core reference remains compatible;
+there is no Core admission, language contract or ABI change.
+
 The Surface driver preserves an inline budget refusal's code, message, location
 and exit status while adding structured budget/retry advice in diagnostic
 `details`. A retry remains a separate explicit request; no output is published
