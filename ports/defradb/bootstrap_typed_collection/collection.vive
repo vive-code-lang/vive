@@ -83,8 +83,7 @@ fn typed_collection_remove(edit collection:TypedCollection, edit handle, retain:
     slots.has(rows, handle) ?
     bit = 1
     bit <<%= handle
-    deleted = retired & bit
-    guard deleted == 0
+    guard (retired & bit) == 0
     if retain == 0
       slots.take(rows, handle, old) ?
       drop(old)

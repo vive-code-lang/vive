@@ -102,8 +102,7 @@ fn rest_document_with_visibility(layout doc row:bytes, show_deleted:word, edit o
   bw = row[b]
   guard bw <= 66
   b +%= 1
-  end = b +% bw
-  guard n == end
+  guard n == (b +% bw)
   if count != 2
     guard bw == 0
   guard deleted > show_deleted else document

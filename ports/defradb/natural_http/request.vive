@@ -188,10 +188,8 @@ private fn http_route(line collection, stock:word) -> method action id_at id_len
 # RFC token characters for field names. Reject whitespace before the colon
 # and control bytes in values so ignored headers cannot hide another line.
 private fn http_token_byte(ch:word)
-  lower = (ch | 32) -% 97
-  guard lower >= 26 else yes
-  digit = ch -% 48
-  guard digit >= 10 else yes
+  guard ((ch | 32) -% 97) >= 26 else yes
+  guard (ch -% 48) >= 10 else yes
   guard ch != 33 else yes
   guard 35 <= ch else star
   guard ch > 39 else yes
@@ -275,10 +273,8 @@ private fn http_host(host:bytes)
     guard 0 < label
     dash = 1
     goto advance
-  lower = (ch | 32) -% 97
-  if lower >= 26
-    digit = ch -% 48
-    guard digit < 10
+  if ((ch | 32) -% 97) >= 26
+    guard (ch -% 48) < 10
   dash = 0
   advance:
   label +%= 1

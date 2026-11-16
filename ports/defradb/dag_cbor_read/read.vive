@@ -131,8 +131,7 @@ fn embedded_value(input, at) -> result limit
   major, size, start = read_head(input, at)?
   guard major == 2
   finish = item_end(input, start)?
-  used = finish -% start
-  guard used == size
+  guard (finish -% start) == size
   result = start
   limit = finish
 

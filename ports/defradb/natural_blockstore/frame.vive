@@ -17,8 +17,7 @@ private fn slot_layout(slot) -> cid start cap:word
 fn block_slot(row, slot) -> cid start width:word
   let c body cap:word
   c, body, cap = slot_layout(slot)?
-  at = body -% 2
-  n = row.u16be[at]
+  n = row.u16be[body -% 2]
   guard n <= cap
   cid = c
   start = body
@@ -36,8 +35,7 @@ fn store_block(edit row:mutbytes, slot, key body:bytes)
   guard keys == 36
   guard size <= cap
   invoke byte_copy_into(key, row[cid,36]) ?
-  at = start -% 2
-  row.u16be[at] = size
+  row.u16be[start -% 2] = size
   invoke byte_copy_into(body, row[start,size]) ?
 
 fn store_header(edit row:mutbytes, command docid previous:bytes)
@@ -70,8 +68,7 @@ fn store_pn_header(edit row:mutbytes, kind:word, docid version name:bytes)
 private fn store_size(past, count)
   guard count <= 4096
   n = past.len
-  expected = count *% 1476
-  guard n == expected
+  guard n == (count *% 1476)
 
 fn store_zero(span:bytes)
   size = span.len

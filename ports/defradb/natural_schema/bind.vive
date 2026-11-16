@@ -81,8 +81,7 @@ private fn bind_collection(sdl, edit bind records scratch identity member_cids:m
   invoke byte_copy(identity[36,59], bind[4,59], copied) ?
   layout_size = binding_at -% 3
   invoke natural_mapping_valid(bind[3,layout_size]) ?
-  frame_size = binding_at -% 1
-  bind[0] = frame_size
+  bind[0] = (binding_at -% 1)
   written = binding_at
   record_bytes = packed_size
 

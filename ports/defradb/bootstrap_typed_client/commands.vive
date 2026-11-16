@@ -21,7 +21,7 @@ private fn put_entry(edit doc:TypedDocument, edit slot:word, edit frame:bytes) -
 
 # Build the entire replacement before publishing it to the collection.
 private fn read_document(edit schema, edit body) -> doc:TypedDocument ! reason:word
-  let size:word, i:word, slot:word, width:word, available:word, code:word, cap:word
+  let size:word, i:word, slot:word, width:word, code:word, cap:word
   size = body.len
   i = 3
   cap = 4
@@ -32,8 +32,7 @@ private fn read_document(edit schema, edit body) -> doc:TypedDocument ! reason:w
   i = i +% 1
   bytes.load(width, body, i) else malformed
   i = i +% 1
-  available = size -% i
-  guard width <= available else malformed
+  guard width <= (size -% i) else malformed
   invoke put_entry(.., body[i,width], code) else malformed
   guard code == 0 else refused
   invoke schema_accepts(.., body[i,width]) else wrong_kind
@@ -158,8 +157,7 @@ private fn apply_batch(edit collection, schema, edit body, edit count:word, edit
   while count != 0
     bytes.load(width, body, at) else bad_frame
     at +%= 1
-    remaining = size -% at
-    guard width <= remaining else bad_frame
+    guard width <= (size -% at) else bad_frame
     invoke apply_write_member(.., body[at,width], scratch, code) else failed
     guard code == 0 else reject
     drop(code)

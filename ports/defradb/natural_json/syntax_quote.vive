@@ -105,8 +105,7 @@ fn syntax_quote(text:bytes, edit out:mutbytes, at:word) -> next:word
   guard scalar != 34 else slash
   guard scalar == 92 else html
   slash:
-  value = scalar | 0x5c5c5c00
-  out.u32be[pos] = value
+  out.u32be[pos] = (scalar | 0x5c5c5c00)
   pos +%= 4
   goto advance
   html:

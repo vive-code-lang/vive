@@ -203,6 +203,5 @@ fn sha256_resident(edit context)
 fn sha256_blocks(edit context, data:bytes)
   n = data.len
   guard 0 < n
-  rem = n & 63
-  guard rem == 0
+  guard (n & 63) == 0
   invoke sha256_instruction_blocks(context[0,104], data) ?

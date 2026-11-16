@@ -83,8 +83,7 @@ private fn index_shape(fields conditions:bytes, unique:word) -> score wide:word
   guard covered != 0 else unique_bonus
   if position == 11
     overflow = 1
-  weight = 10 -% position
-  value = value +% weight +% bonus & 0xffffffff
+  value = value +% (10 -% position) +% bonus & 0xffffffff
   at +%= 8
   position +%= 1
   goto loop
@@ -114,8 +113,7 @@ fn rank_select(indexes conditions:bytes) -> selected wide:word
   end = size -% at
   if end >= width
     end = at +% width
-    vector = flags & 2
-    guard vector == 0 else next
+    guard (flags & 2) == 0 else next
     unique = flags & 1
     invoke index_shape(indexes[at,width], .., result_a, result_b) ?
     shape = result_a
@@ -127,8 +125,7 @@ fn rank_select(indexes conditions:bytes) -> selected wide:word
     if shape_best < shape
       shape_best = shape
       shape_ordinal = ordinal
-    present = flags & 4
-    if present == 0
+    if (flags & 4) == 0
       missing = 1
       goto next
     guard count_ordinal != 0 else replace_count

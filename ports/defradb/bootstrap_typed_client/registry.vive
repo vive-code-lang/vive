@@ -163,8 +163,7 @@ private fn cross_batch(edit registry, edit body, edit count:word, edit scratch) 
   while count != 0
     bytes.load(width, body, at) else bad_frame
     at +%= 1
-    remaining = size -% at
-    guard width <= remaining else bad_frame
+    guard width <= (size -% at) else bad_frame
     invoke scoped_write_member(staged, body[at,width], ..) else failed
     guard code == 0 else reject
     drop(code)

@@ -154,8 +154,7 @@ fn json_scalar_value(declared:word, data:bytes, edit out, at) -> next
     return json_boolean(argument, out, at)?
   guard major == 3
   guard argument <= 64
-  endpos = payload +% argument
-  guard endpos == width
+  guard (payload +% argument) == width
   invoke json_string(data[payload,argument], ..) ?
   return
   integer:

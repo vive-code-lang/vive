@@ -37,8 +37,7 @@ fn span_number(src, at) -> next integer_end:word
   if ch == 48
     pos +%= 1
     goto fraction
-  digit = ch -% 49
-  guard digit < 9
+  guard (ch -% 49) < 9
   invoke span_digits(src, pos, end) ?
   pos = end
   drop(end)
@@ -191,8 +190,7 @@ fn json_span_walk(src, first:word, edit scratch:mutbytes, diagnostic:word) -> ne
     pos = end
     drop(end)
     bytes.load(ch, src, pos) else value_eof
-    top = depth -% 1
-    parent = scratch[top]
+    parent = scratch[depth -% 1]
     if parent == 6
       guard ch != 125 else close
       guard ch == 44 else missing_comma

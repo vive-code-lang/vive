@@ -128,8 +128,7 @@ fn pn_receive(old field_cid field root_cid root:bytes, edit scratch output:mutby
     total = old.u64be[0]
     total +%= delta
     scratch.u64be[1233] = total
-    next = count +% 1
-    scratch[1241] = next
+    scratch[1241] = (count +% 1)
     invoke byte_copy(scratch[1233,357], output, copied) ?
     return 0
   invoke byte_copy(old, output, copied) ?

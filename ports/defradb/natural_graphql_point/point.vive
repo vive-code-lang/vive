@@ -71,8 +71,7 @@ fn point_value(layout collection doc row:bytes, selection:word, edit out:mutbyte
   b_width = row[b]
   guard b_width <= 66
   b +%= 1
-  endpos = b +% b_width
-  guard n == endpos
+  guard n == (b +% b_width)
   guard count == 1 else select
   guard b_width == 0
   select:

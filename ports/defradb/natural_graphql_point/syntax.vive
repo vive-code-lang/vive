@@ -24,8 +24,7 @@ fn graphql_name(src, at) -> first width:word
   scan:
   bytes.load(ch, src, pos) else done
   guard ch != 95 else advance
-  lower = (ch | 32) -% 97
-  guard lower >= 26 else advance
+  guard ((ch | 32) -% 97) >= 26 else advance
   guard pos != start else done
   digit:
   digit = ch -% 48
@@ -48,8 +47,7 @@ private fn graphql_word(name:bytes) -> code:word
   i +%= 1
   end = i
   invoke graphql_word_offsets(end) ?
-  width = end -% start
-  guard width == size else next
+  guard (end -% start) == size else next
   at = 0
   compare:
   guard at < size else found

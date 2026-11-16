@@ -34,8 +34,7 @@ fn doc_index_key(dst:mutbytes, val id:word, alias:word) -> used:word
   pos = 4 +% wire
   payload:
   guard pos != 5 else tail
-  octet = id & 255
-  dst[pos] = octet
+  dst[pos] = (id & 255)
   id >>= 8
   pos -%= 1
   goto payload

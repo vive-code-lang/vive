@@ -37,8 +37,7 @@ private fn history_key(input, at) -> token value_at:word
   i = 0
   octet:
   if i != width
-    offset = text +% i
-    actual = input[offset]
+    actual = input[text +% i]
     expected = base +% i
     invoke history_key_octet(expected) ?
     guard actual == expected else advance

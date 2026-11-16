@@ -237,8 +237,7 @@ fn point_unknown(field parent names:bytes, edit work out) -> written
       separated:
       pos = after
       drop(after)
-    slot = i *% 16
-    name_at = work.u64le[slot]
+    name_at = work.u64le[i *% 16]
     width = names.u16le[name_at]
     name_at +%= 2
     invoke point_name(names[name_at,width], 1, work, pos, after) ?

@@ -49,8 +49,7 @@ private fn append_match(edit collection, edit handle:word, slot inclusive:word, 
   room = out.len -% field_at
   invoke emit_value(projected, out[field_at,room], span) else release
   drop(projected)
-  width = span -% 2
-  out[width_pos] = width
+  out[width_pos] = (span -% 2)
   return field_at +% span
   missing:
   out[width_pos] = 0

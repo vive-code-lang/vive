@@ -28,8 +28,7 @@ private fn natural_version(text:bytes)
   if at != 58
     at +%= 1
     goto next
-  padding = digit & 3
-  guard padding == 0
+  guard (digit & 3) == 0
 
 private fn natural_name(name:bytes)
   n = name.len

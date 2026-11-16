@@ -41,8 +41,7 @@ private fn point_boolean(src, at) -> next value:word
     goto done
   guard size == 5
   guard word == 0x66616c73
-  tail = first +% 4
-  word = src[tail]
+  word = src[first +% 4]
   guard word == 101
   value = 0
   done:

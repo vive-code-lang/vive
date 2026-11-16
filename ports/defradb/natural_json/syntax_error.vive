@@ -114,8 +114,7 @@ private fn syntax_reason(src, tail:word, stack:bytes, depth issue:word, edit out
     invoke syntax_quote(src[tail,1], out, pos, next) ?
     return
   if issue <= 5
-    top = depth -% 1
-    frame = stack[top]
+    frame = stack[depth -% 1]
     token = issue -% 3
     token <<%= 1
     token +%= 9

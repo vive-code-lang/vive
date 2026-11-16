@@ -19,8 +19,7 @@ fn snapshot_begin(target:bytes, edit state:mutbytes)
   keys:
   key = at
   invoke key_octet(key) ?
-  pos = 180 +% at
-  state[pos] = key
+  state[180 +% at] = key
   at +%= 1
   guard at >= 12 else keys
 

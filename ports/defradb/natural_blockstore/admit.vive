@@ -42,10 +42,8 @@ private fn prior_generation(past, count, doc:bytes, edit old:mutbytes)
   pos = 30
   next:
   base, start, width, height = store_latest(past, count, doc, slot)?
-  h = slot *% 8
-  old.u64be[h] = height
-  w = slot *% 2 +% 24
-  old.u16be[w] = width
+  old.u64be[slot *% 8] = height
+  old.u16be[slot *% 2 +% 24] = width
   invoke byte_copy(past[start,width], old[pos,width], copied) ?
   pos +%= width
   drop base, start, width, height, copied
@@ -132,8 +130,7 @@ private fn known_edges(past, count, row, slot, edit work)
   i = 0
   next:
   guard i != total else done
-  a = i *% 8
-  at = work.u64le[a]
+  at = work.u64le[i *% 8]
   at = start +% at
   invoke store_body(.., row[at,36], pos, width) ?
   if width == 0

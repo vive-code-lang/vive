@@ -95,8 +95,7 @@ fn rest_reject(kind:word, body:bytes, edit out) -> status written
   end = at
   goto trailing
   check:
-  width = end -% start
-  guard width == 4 else generic
+  guard (end -% start) == 4 else generic
   bits = body.u32be[start]
   guard bits == 0x6e756c6c else generic
   written = reply_text(335, 425, out, 0)?
