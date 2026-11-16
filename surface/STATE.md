@@ -48,11 +48,15 @@ methods pass normal and optimized Python after the feature.
 
 ## Full regression and retained evidence
 
-Latest full at `f4bed83fe` passes 2,856 tests in 541.850 seconds, actual test and
-supervisor exits 0, with stable HEAD. It includes outcome inputs, mixed package
-intake, Words task roots and pure setup matching. The supervisor wall time is
-545.752 seconds. The earlier 2,837 checkpoint remains separately retained. This
-full run precedes the next setup-completion feature.
+The latest full at `662c4667a` passes **2,877 tests in 518.440 seconds** using
+the repository environment, actual test/supervisor exits0 and stableHEAD
+(supervised522.464seconds). The first integration attempt at `b654cfeb8` failed;
+its raw2,876-test/107-error/two-failure receipt is preserved with the corrected
+run in [retained evidence](../docs/research/results/consuming-variant-linux.json).
+The earlier `f4bed83fe`2,856-test checkpoint predates setup completion and writer.
+Latest peer intake`ec93ac206` follows this full:34affected tests pass, and both
+standalone emitted Core products remain byte-identical to the guarded89bd gate.
+No fresh full is attributed to that later merge.
 Earlier passing and failed runs remain at their original revisions. The imported
 public-effect correction keeps Source exports independent of native/link visibility;
 see [its separate qualification](tests/effects/imported-bounds/QUALIFIED.json).
@@ -126,7 +130,7 @@ owner, collection, host and tool milestones stay at their saved pins; use the
 [feature ledger](FEATURES.md), [wrapper guide](tests/records/owned-wrappers/README.md)
 and [history](history/README.md) instead of recreating delivered slices.
 
-Paired D211/C223; reviewed Coref39b59aa5/817 paths. Historical task receipts
+Paired D211/C223; inherited peer-reviewed Coreedc9eaf02/817 paths. Historical task receipts
 retain their earlier reviewed boundaries. Atlas [localhost:8791](http://localhost:8791/) serves D210 before acquisition/prefix evidence refresh, build/static exits 0; no fresh browser.
 Port8787 belongs to another project. Seven prefix receiver ELF products retired (217,088 allocated bytes); no owned Rust outputs. Shared active Core cache (~2 GiB)
 is retained for imminent gates. Historical receivers retain UNKNOWN prebuilt associations; current package
@@ -152,8 +156,8 @@ Peer `f4fbb8bd2` is merged at `61b484025`; the deliberate Source.Module,
 declaration/package/replay review preserves Core pin`f39b59aa5`. Required tools
 rebuilt at that merge with exit0/47.22s. Paired draft211/contract223 combines the
 file-frame/word-operation additions and this connector.47focused tests pass both
-Python modes after intake. Private raw retention and a fresh full regression
-remain pending; latest full2,856 still predates these features. Next compare
+Python modes after intake. Raw retention is [Release/download/restore verified](../docs/research/results/consuming-variant-linux.json);
+the corrected full662c passes2,877tests. Native gate89bd retains its own pin. Next compare
 provider-contract derivation and per-function lowering using the new shared call
 metadata; keep normal-exit settlement an explicit policy experiment.
 
@@ -171,6 +175,14 @@ Fix`6cc10603f` restores adapter compatibility without admitting imported consumi
 variants;43affected Source/module/host tests pass. Test correction`63fb071d4`
 checks canonical Boolean words;3focused tests plus10actual Reference/20native
 observations pass on five reused truth-table inputs. Four ELF outputs retired
-65,536allocated bytes. A fresh full run must use `.venv/bin/python`; no full
-pass is claimed yet. The original guarded standalone runtime gate stays at its
+65,536allocated bytes. The corrected full662c uses `.venv/bin/python` and passes2,877tests; the failed
+run is never relabeled. The original guarded standalone runtime gate stays at its
 recorded revision and scope.
+
+
+Latest intake preserves Jeff's queried-plan module boundary: non-variant provider
+plans continue unchanged; only actual consumed variants reject in linked modules.
+The stronger canonical Bool check remains, with independent truth-table replay.
+Catalog257groups includes peer production-lift and our combined native/full
+receipts. No source/default/ABI, speed/size or whole-agent gain follows from an
+artifact-retention or integration update.
