@@ -14,17 +14,8 @@ fn vp8_webp_packet(src:bytes) -> offset count alpha alpha_count:word
   tag = src.u32be[8]
   guard tag == 0x57454250
   pos = 12
-  ext = 0
-  flags = 0
-  profile = 0
-  exif = 0
-  xmp = 0
-  ap = 0
-  an = 0
-  vp = 0
-  vn = 0
-  w = 0
-  h = 0
+  static for field in [ext, flags, profile, exif, xmp, ap, an, vp, vn, w, h]
+    field = 0
   while pos < cap
     kind, size, data, next = webp_chunk(src, pos)?
     if kind == 0x56503858
@@ -115,17 +106,15 @@ fn vp8_crop(src:bytes, dst:mutbytes, stride w h:word) -> written:word
   guard 8 <= left else tail
   pixel = src.u64le[si]
   dst.u64le[di] = pixel
-  si +%= 8
-  di +%= 8
-  x +%= 8
+  static for field in [si, di, x]
+    field +%= 8
   goto copy
   tail:
   if x != w
     pixel = src[si]
     dst[di] = pixel
-    si +%= 1
-    di +%= 1
-    x +%= 1
+    static for field in [si, di, x]
+      field +%= 1
     goto tail
   y +%= 1
   guard y >= h else row

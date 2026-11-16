@@ -28,10 +28,9 @@ private fn section_row(src:bytes, edit dst cache:mutbytes, a b:bytes, wet disabl
   if separate != 0
     guard separate == n
   cap = width *% 3
-  tmp = a.len
-  guard cap <= tmp
-  tmp = b.len
-  guard cap <= tmp
+  static for field in [a, b]
+    tmp = field.len
+    guard cap <= tmp
   tmp = cache.len
   select.eq(cap, mode, 2, 4, 2)
   cap *%= width
@@ -103,7 +102,7 @@ private fn section_row(src:bytes, edit dst cache:mutbytes, a b:bytes, wet disabl
 
 signature section_signature(src:bytes, edit dst cache:mutbytes, a b:bytes, wet disabled mode big:word)
 fn biquad_section_f64: section_signature
-  invoke section_row(src, dst, cache, a, b, wet, disabled, mode, big, 0) ?
+  invoke section_row(.., 0) ?
 
 fn biquad_section_f32: section_signature
-  invoke section_row(src, dst, cache, a, b, wet, disabled, mode, big, 1) ?
+  invoke section_row(.., 1) ?

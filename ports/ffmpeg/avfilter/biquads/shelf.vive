@@ -5,10 +5,9 @@ import sample_io.vive
 private foreign trusted nounwind proc shelf_sqrt c vbi_square_root in input:word bits?:word ok = bits err =
 
 private fn pair_room(a b:bytes)
-  n = a.len
-  guard 24 <= n
-  n = b.len
-  guard 24 <= n
+  static for field in [a, b]
+    n = field.len
+    guard 24 <= n
 
 # Bass and treble calculate beta through this cancellation-sensitive identity.
 fn biquad_shelf_beta(gain_bits:word) -> result:word
@@ -90,8 +89,8 @@ fn biquad_shelf_two(edit a b:mutbytes, high gain_bits cosine beta_bits alpha_bit
   fp.from_bits(term, beta_bits)
   fp.from_bits(alpha, alpha_bits)
   fp.neg(negative_term, term)
-  fp.mul(negative_term, negative_term, alpha)
-  fp.mul(term, term, alpha)
+  static for field in [negative_term, term]
+    fp.mul(field, field, alpha)
   fp.add(plus, gain, one)
   fp.sub(minus, gain, one)
   fp.mul(pc, plus, trig)
@@ -148,8 +147,8 @@ fn biquad_shelf_zdf(edit a m:mutbytes, shape tangent sqrt_gain quality gain_bits
   fp.sub(m2, m2, one)
   if shape == 2
     fp.div(m0, one, gain)
-    fp.div(m1, m1, gain)
-    fp.div(m2, m2, gain)
+    static for m in [m1, m2]
+      fp.div(m, m, gain)
     goto store
   fp.from_bits(m0, 0x3ff0000000000000)
   store:
@@ -169,7 +168,6 @@ fn biquad_tilt_gain(edit b:mutbytes, gain_bits big:word)
   drop(raw)
   invoke read_u64_order(b, 16, big, raw) ?
   fp.from_bits(b2, raw)
-  fp.div(b0, b0, gain)
-  fp.div(b1, b1, gain)
-  fp.div(b2, b2, gain)
+  static for b in [b0, b1, b2]
+    fp.div(b, b, gain)
   coefficients(edit b, big, edit b0, edit b1, edit b2)?

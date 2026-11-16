@@ -34,10 +34,9 @@ fn sws_wide_rgb(r g b wide:word) -> pixel:word
     # 8→16 uses 14-bit samples, then scales them by eight for the RGB matrix.
     y = y +% 524544 >> 9
     y <<%= 3
-    u = (u +% 4194560 >> 9) -% 8192
-    u <<%= 3
-    v = (v +% 4194560 >> 9) -% 8192
-    v <<%= 3
+    static for field in [u, v]
+      field = (field +% 4194560 >> 9) -% 8192
+      field <<%= 3
     shift = 14
     max = 65535
     bits = 16
@@ -45,10 +44,9 @@ fn sws_wide_rgb(r g b wide:word) -> pixel:word
   # 16→8 drops the low intermediate bit before the inverse matrix.
   y = y +% 134234112 >> 16
   y <<%= 2
-  u = (u +% 1073758208 >> 16) -% 16384
-  u <<%= 2
-  v = (v +% 1073758208 >> 16) -% 16384
-  v <<%= 2
+  static for field in [u, v]
+    field = (field +% 1073758208 >> 16) -% 16384
+    field <<%= 2
   shift = 22
   max = 255
   bits = 8
@@ -63,9 +61,8 @@ fn sws_wide_rgb(r g b wide:word) -> pixel:word
   green = y -% n
   n = v *% 6660
   green -%= n
-  sws_clip_channel(edit red, shift, max)?
-  sws_clip_channel(edit green, shift, max)?
-  sws_clip_channel(edit blue, shift, max)?
+  static for field in [red, green, blue]
+    sws_clip_channel(edit field, shift, max)?
   pixel = red <<% bits
   pixel +%= green
   pixel <<%= bits

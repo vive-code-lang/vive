@@ -63,8 +63,10 @@ private fn weight_kernel(distance mode fone:word, edit scale:word) -> out:word
   zero:
   out = 0
 
+places dst mode pitch src step taps:word
+
 # The table stores a source position and up to a four-word-aligned support per destination.
-private fn sws_weight_shape(edit src dst step:word, mode:word) -> fs pitch:word
+private fn sws_weight_shape(edit src dst step, mode) -> fs pitch:word
   let factor:word, size:word, rem:word, limit:word, align:word
   guard mode == 0 else filtered
   fs = 1
@@ -96,7 +98,7 @@ private fn sws_weight_shape(edit src dst step:word, mode:word) -> fs pitch:word
 
 # Build and trim one raw set of high-precision coefficients. Rows are prepared
 # from right to left because the next row limits how far a position may move.
-private fn weight_raw(edit table:owner, edit src:word, dst step:word, edit mode:word, fs pitch phase i:word, edit fone scale:word, cutoff:word) -> used:word
+private fn weight_raw(edit table:owner, edit src, dst step, edit mode, fs pitch phase i:word, edit fone scale:word, cutoff:word) -> used:word
   let base:word, first:word, center:word, last:word, j:word, cell:word, v:word, diff:word, coef:word, lo:word, tail:word, alt:word, accumulated:word, unused:word, maxpos:word
   base = i *% pitch
   center = i *% step
@@ -120,7 +122,7 @@ private fn weight_raw(edit table:owner, edit src:word, dst step:word, edit mode:
   if !(step <= 65536)
     diff = diff *% dst
     divmod(diff, unused, diff, src) ?
-  invoke weight_kernel(diff, mode, fone, scale, coef) ?
+  invoke weight_kernel(diff, .., coef) ?
   cell = base +% j
   cell = cell +% 1
   table[cell] = coef
@@ -251,7 +253,7 @@ private fn weight_normalize(edit table work:owner, edit src taps base one:word)
   goto quantize
   done:
 
-private fn sws_weights(edit table:owner, edit src dst step mode fs pitch one phase:word) -> taps:word
+private fn sws_weights(edit table:owner, edit src dst step mode fs pitch one phase:word) -> taps
   let i:word, j:word, ratio:word, rem:word, scale:word, fone:word, cutoff:word, count:word, largest:word, base:word, cell:word, tmp:word, work:owner
   guard step == 65536 else choose
   guard phase == 0 -> point, choose
@@ -295,7 +297,7 @@ private fn sws_weights(edit table:owner, edit src dst step mode fs pitch one pha
   i = dst
   while i != 0
     i = i -% 1
-    invoke weight_raw(table, src, dst, step, mode, fs, pitch, phase, i, fone, scale, cutoff, count) ?
+    invoke weight_raw(.., count) ?
     select.lt(largest, largest, count, count, largest)
     drop(count)
   if one == 16384
@@ -314,7 +316,7 @@ private fn sws_weights(edit table:owner, edit src dst step mode fs pitch one pha
   normalize:
   guard i < dst else done
   base = i *% pitch
-  invoke weight_normalize(table, work, src, largest, base, one) else release
+  invoke weight_normalize(.., largest, base, one) else release
   i = i +% 1
   goto normalize
   done:
@@ -327,12 +329,12 @@ private fn sws_weights(edit table:owner, edit src dst step mode fs pitch one pha
 
 # An axis owns its coefficient table. Allocation or construction refuses
 # before publishing either the table or its dimensions.
-fn sws_axis_phase(edit src dst step mode unit phase:word) -> plan:owner, pitch taps:word
+fn sws_axis_phase(edit src dst step mode unit phase:word) -> plan:owner, pitch taps
   let fs:word, row:word, count:word, n:word, working:owner
-  invoke sws_weight_shape(src, dst, step, mode, fs, row) ?
+  invoke sws_weight_shape(.., row) ?
   n = dst *% row
   owner.new(working, n) ?
-  invoke sws_weights(working, src, dst, step, mode, fs, row, unit, phase, count) else release
+  invoke sws_weights(working, .., row, unit, phase, count) else release
   move(working, plan)
   pitch = row
   taps = count
@@ -341,7 +343,7 @@ fn sws_axis_phase(edit src dst step mode unit phase:word) -> plan:owner, pitch t
   drop(working)
   fail
 # Centered pixel coordinates, used by the ordinary packed resize.
-fn sws_axis(edit src dst step mode unit:word) -> plan:owner, pitch taps:word
+fn sws_axis(edit src dst step mode unit:word) -> plan:owner, pitch taps
   let phase:word
   phase = step -% 65536
-  invoke sws_axis_phase(src, dst, step, mode, unit, phase, plan, pitch, taps) ?
+  invoke sws_axis_phase(..) ?

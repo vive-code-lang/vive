@@ -19,7 +19,9 @@ private fn probe_kind(kind:word, edit sequence found:word)
   more:
   found = 0
 
-private fn probe_sized_obu(input:bytes, at:word, edit end size kind:word)
+places input:bytes
+
+private fn probe_sized_obu(input, at:word, edit end size kind:word)
   let span body tag:word
   room = input.len -% at
   invoke av1_sized_obu_header(input[at,room], span, body, tag) ?
@@ -27,13 +29,10 @@ private fn probe_sized_obu(input:bytes, at:word, edit end size kind:word)
   size = body
   kind = tag
 
-fn av1_obu_probe(input:bytes)
-  pos = 0
-  next = 0
-  size = 0
-  kind = 0
-  found = 0
-  invoke probe_sized_obu(input, 0, pos, size, kind) ?
+fn av1_obu_probe(input)
+  static for field in [pos, next, size, kind, found]
+    field = 0
+  invoke probe_sized_obu(input, 0, pos, ..) ?
   guard kind == 2
   guard size == 0
   sequence = 0
@@ -48,7 +47,7 @@ fn av1_obu_probe(input:bytes)
 
 # Annex B has an outer, strictly terminated 32-bit length in addition to the
 # optional payload size inside the OBU.
-private fn annex_length(input:bytes, at:word, edit value next:word)
+private fn annex_length(input, at:word, edit value next:word)
   let length after:word
   length, after = av1_obu_payload_size(input, at)?
   guard length <= 0xffffffff
@@ -58,19 +57,15 @@ private fn annex_length(input:bytes, at:word, edit value next:word)
   value = length
   next = after
 
-private fn annex_unit(input:bytes, edit kind size:word)
+private fn annex_unit(input, edit kind size:word)
   let total start body tag temporal spatial:word
   total, start, body, tag, temporal, spatial = av1_obu_header(input)?
   kind = tag
   size = body
 
-fn av1_annexb_probe(input:bytes)
-  temporal = 0
-  frame = 0
-  unit = 0
-  pos = 0
-  next = 0
-  found = 0
+fn av1_annexb_probe(input)
+  static for field in [temporal, frame, unit, pos, next, found]
+    field = 0
   invoke annex_length(input, 0, temporal, pos) ?
   annex_length(input, pos, edit frame, edit next)?
   count = next -% pos +% frame
@@ -82,7 +77,7 @@ fn av1_annexb_probe(input:bytes)
   frame -%= count
   kind = 0
   size = 0
-  invoke annex_unit(input[next,unit], kind, size) ?
+  invoke annex_unit(input[next,unit], ..) ?
   guard kind == 2
   guard size == 0
   pos = next +% unit
@@ -91,7 +86,7 @@ fn av1_annexb_probe(input:bytes)
   annex_length(input, pos, edit unit, edit next)?
   count = next -% pos +% unit
   guard count <= frame
-  invoke annex_unit(input[next,unit], kind, size) ?
+  invoke annex_unit(input[next,unit], ..) ?
   probe_kind(kind, edit sequence, edit found)?
   if found != 1
     pos = next +% unit

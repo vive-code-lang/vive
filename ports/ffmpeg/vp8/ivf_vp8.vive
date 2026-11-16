@@ -1,9 +1,11 @@
 import ivf.vive
 import container.vive
 
+places src:bytes
+
 # IVF stores time base scale/rate and a 64-bit timestamp on every frame.
 # Drivers can count actual packets even when a streaming muxer writes count 0.
-fn vp8_ivf_info(src:bytes) -> width height rate scale declared start:word
+fn vp8_ivf_info(src) -> width height rate scale declared start:word
   let w h r s n:word
   cap = src.len
   tag = src.u32be[0]
@@ -16,10 +18,8 @@ fn vp8_ivf_info(src:bytes) -> width height rate scale declared start:word
   drop(tag)
   invoke ivf_stream_fields(src[8,20], tag, w, h, r, s, n) ?
   guard tag == 0x30385056
-  guard 0 < w
-  guard 0 < h
-  guard 0 < r
-  guard 0 < s
+  static for field in [w, h, r, s]
+    guard 0 < field
   width = w
   height = h
   rate = r
@@ -27,7 +27,7 @@ fn vp8_ivf_info(src:bytes) -> width height rate scale declared start:word
   declared = n
   start = pos
 
-fn vp8_ivf_packet(src:bytes, pos:word) -> timestamp data size next:word
+fn vp8_ivf_packet(src, pos:word) -> timestamp data size next:word
   let n pts:word
   cap = src.len
   guard pos <= cap
@@ -45,16 +45,12 @@ fn vp8_ivf_packet(src:bytes, pos:word) -> timestamp data size next:word
 
 # Inspect all packet headers before exposing any output. Coded dimensions
 # can change at a keyframe and remain inherited by subsequent interframes.
-fn vp8_ivf_count(src:bytes, start:word, edit w h:word) -> frames keys shown first last pixels:word
+fn vp8_ivf_count(src, start:word, edit w h:word) -> frames keys shown first last pixels:word
   let pts data size next key ver show iw ih off part:word
   pos = start
   cap = src.len
-  count = 0
-  intra = 0
-  visible = 0
-  bytes = 0
-  first_pts = 0
-  last_pts = 0
+  static for field in [count, intra, visible, bytes, first_pts, last_pts]
+    field = 0
   while pos != cap
     pts, data, size, next = vp8_ivf_packet(src, pos)?
     invoke vp8_header(src[data,size], key, ver, show, iw, ih, off, part) ?

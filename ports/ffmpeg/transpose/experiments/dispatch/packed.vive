@@ -1,8 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
+places src:bytes
+places dst:mutbytes
+
 # Copy exactly one opaque pixel or packed group. Reading and writing with the
 # same layout preserves every bit on either host byte order, including NaNs.
-private fn pixel(src:bytes, dst:mutbytes, from to unit:word)
+private fn pixel(src, dst, from to unit:word)
   if unit == 1
     value = src[from]
     dst[to] = value
@@ -44,7 +47,7 @@ private fn pixel(src:bytes, dst:mutbytes, from to unit:word)
   dst.u64le[to] = value
 
 # Copy one strided tile row. The packed layout is constant throughout the row.
-private fn pack_row(src:bytes, edit dst:mutbytes, initialSrc initialDst n step unit:word)
+private fn pack_row(src, edit dst, initialSrc initialDst n step unit:word)
   at = initialSrc
   to = initialDst
   count = n
@@ -115,7 +118,7 @@ private fn transpose_pair(edit lo hi:word, shift mask:word)
   t <<%= shift
   lo ^= t
 
-signature square8_1_signature(src:bytes, dst:mutbytes, s0 d0 srcStep colStep dstStep:word)
+signature square8_1_signature(src, dst, s0 d0 srcStep colStep dstStep:word)
 private fn square8_1: square8_1_signature
   let u v a b:word
   if colStep == 1
@@ -127,20 +130,9 @@ private fn square8_1: square8_1_signature
   d = d0 +% dstStep *% 7
   step = 0 -% dstStep
   unpack:
-  g0_0 = src.u64le[s]
-  s +%= srcStep
-  g1_0 = src.u64le[s]
-  s +%= srcStep
-  g2_0 = src.u64le[s]
-  s +%= srcStep
-  g3_0 = src.u64le[s]
-  s +%= srcStep
-  g4_0 = src.u64le[s]
-  s +%= srcStep
-  g5_0 = src.u64le[s]
-  s +%= srcStep
-  g6_0 = src.u64le[s]
-  s +%= srcStep
+  static for field in [g0_0, g1_0, g2_0, g3_0, g4_0, g5_0, g6_0]
+    field = src.u64le[s]
+    s +%= srcStep
   g7_0 = src.u64le[s]
   transShift = 8
   transMask = 0xff00ff00ff00ff
@@ -160,20 +152,9 @@ private fn square8_1: square8_1_signature
   transpose_pair(edit g1_0, edit g5_0, transShift, transMask)?
   transpose_pair(edit g2_0, edit g6_0, transShift, transMask)?
   transpose_pair(edit g3_0, edit g7_0, transShift, transMask)?
-  dst.u64le[d] = g0_0
-  d +%= step
-  dst.u64le[d] = g1_0
-  d +%= step
-  dst.u64le[d] = g2_0
-  d +%= step
-  dst.u64le[d] = g3_0
-  d +%= step
-  dst.u64le[d] = g4_0
-  d +%= step
-  dst.u64le[d] = g5_0
-  d +%= step
-  dst.u64le[d] = g6_0
-  d +%= step
+  static for field in [g0_0, g1_0, g2_0, g3_0, g4_0, g5_0, g6_0]
+    dst.u64le[d] = field
+    d +%= step
   dst.u64le[d] = g7_0
 
 private fn square4_2: square8_1_signature
@@ -187,12 +168,9 @@ private fn square4_2: square8_1_signature
   d = d0 +% dstStep *% 3
   step = 0 -% dstStep
   unpack:
-  g0_0 = src.u64le[s]
-  s +%= srcStep
-  g1_0 = src.u64le[s]
-  s +%= srcStep
-  g2_0 = src.u64le[s]
-  s +%= srcStep
+  static for field in [g0_0, g1_0, g2_0]
+    field = src.u64le[s]
+    s +%= srcStep
   g3_0 = src.u64le[s]
   transShift = 16
   transMask = 0xffff0000ffff
@@ -202,12 +180,9 @@ private fn square4_2: square8_1_signature
   transMask = 0xffffffff
   transpose_pair(edit g0_0, edit g2_0, transShift, transMask)?
   transpose_pair(edit g1_0, edit g3_0, transShift, transMask)?
-  dst.u64le[d] = g0_0
-  d +%= step
-  dst.u64le[d] = g1_0
-  d +%= step
-  dst.u64le[d] = g2_0
-  d +%= step
+  static for field in [g0_0, g1_0, g2_0]
+    dst.u64le[d] = field
+    d +%= step
   dst.u64le[d] = g3_0
 
 private fn square4_3: square8_1_signature
@@ -367,18 +342,18 @@ private fn square4_4: square8_1_signature
 # The caller passes the input plane and only this job's output rows, each
 # starting at its lowest address. srcNeg/dstNeg describe the original logical
 # line strides. Validate both complete rectangles before the first store.
-fn transpose_slice(src:bytes, edit dst:mutbytes, width height first end unit srcPitch dstPitch srcNeg dstNeg dir:word) -> written:word
+fn transpose_slice(src, edit dst, width height first end unit srcPitch dstPitch srcNeg dstNeg dir:word) -> written:word
   guard 0 < width
   guard 0 < height
-  guard width <= 0x7fffffff
-  guard height <= 0x7fffffff
+  static for field in [width, height]
+    guard field <= 0x7fffffff
   guard first <= end
   guard end <= width
   guard dir <= 3
   guard srcNeg <= 1
   guard dstNeg <= 1
-  guard srcPitch <= 0x80000000
-  guard dstPitch <= 0x80000000
+  static for field in [srcPitch, dstPitch]
+    guard field <= 0x80000000
   guard unit != 6 else shape
   guard unit != 8 else shape
   guard unit != 12 else shape

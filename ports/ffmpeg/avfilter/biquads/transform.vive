@@ -13,22 +13,17 @@ private fn put_tap(edit table:mutbytes, index big:word, edit value:f64)
 
 fn biquad_normalize(edit a b:mutbytes, normalize big:word)
   let mag:word, a0 a1 a2 b0 b1 b2 den num factor:f64
-  n = a.len
-  guard 24 <= n
-  n = b.len
-  guard 24 <= n
+  static for field in [a, b]
+    n = field.len
+    guard 24 <= n
   invoke tap(a, 0, big, a0) ?
   invoke tap(a, 8, big, a1) ?
   invoke tap(a, 16, big, a2) ?
   invoke tap(b, 0, big, b0) ?
   invoke tap(b, 8, big, b1) ?
   invoke tap(b, 16, big, b2) ?
-  fp.div(a1, a1, a0)
-  fp.div(a2, a2, a0)
-  fp.div(b0, b0, a0)
-  fp.div(b1, b1, a0)
-  fp.div(b2, b2, a0)
-  fp.div(a0, a0, a0)
+  static for field in [a1, a2, b0, b1, b2, a0]
+    fp.div(field, field, a0)
   guard normalize != 0 else save
   fp.add(den, b0, b1)
   fp.add(den, den, b2)
@@ -39,9 +34,8 @@ fn biquad_normalize(edit a b:mutbytes, normalize big:word)
   fp.add(num, a0, a1)
   fp.add(num, num, a2)
   fp.div(factor, num, den)
-  fp.mul(b0, b0, factor)
-  fp.mul(b1, b1, factor)
-  fp.mul(b2, b2, factor)
+  static for b in [b0, b1, b2]
+    fp.mul(b, b, factor)
   save:
   invoke put_tap(a, 0, big, a0) ?
   invoke put_tap(a, 8, big, a1) ?
@@ -53,10 +47,9 @@ fn biquad_normalize(edit a b:mutbytes, normalize big:word)
 # Convert the direct coefficients for FFmpeg's lattice or state-variable row.
 fn biquad_transform(edit a b:mutbytes, mode big:word)
   let a1 a2 b0 b1 b2 first second v0 v1 v2 tmp one:f64
-  n = a.len
-  guard 24 <= n
-  n = b.len
-  guard 24 <= n
+  static for field in [a, b]
+    n = field.len
+    guard 24 <= n
   invoke tap(a, 8, big, a1) ?
   invoke tap(a, 16, big, a2) ?
   invoke tap(b, 0, big, b0) ?

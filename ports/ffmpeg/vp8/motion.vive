@@ -57,10 +57,9 @@ private fn vp8_subpixel(plane:bytes, pos step phase linear:word) -> sample:word
 # the clipped horizontal pass, including the support of the vertical pass.
 fn vp8_motion(src:bytes, edit tmp:mutbytes, dst:mutbytes, origin ss dest ds w h mx my linear:word) -> written:word
   let pixel:word
-  guard 0 < w
-  guard w <= 16
-  guard 0 < h
-  guard h <= 16
+  static for field in [w, h]
+    guard 0 < field
+    guard field <= 16
   guard mx < 8
   guard my < 8
   guard linear <= 1
@@ -89,9 +88,8 @@ fn vp8_motion(src:bytes, edit tmp:mutbytes, dst:mutbytes, origin ss dest ds w h 
   pixel = vp8_subpixel(src, sp, one, mx, linear)?
   tmp[tp] = pixel
   drop(pixel)
-  sp +%= 1
-  tp +%= 1
-  x +%= 1
+  static for field in [sp, tp, x]
+    field +%= 1
   guard x >= w else h_sample
   sp = sp -% w +% ss
   y +%= 1
@@ -105,9 +103,8 @@ fn vp8_motion(src:bytes, edit tmp:mutbytes, dst:mutbytes, origin ss dest ds w h 
   pixel = vp8_subpixel(tmp, tp, w, my, linear)?
   dst[dp] = pixel
   drop(pixel)
-  tp +%= 1
-  dp +%= 1
-  x +%= 1
+  static for field in [tp, dp, x]
+    field +%= 1
   guard x >= w else v_sample
   dp = dp -% w +% ds
   y +%= 1

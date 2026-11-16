@@ -12,12 +12,9 @@ fn allrgb_row(dst:mutbytes, y:word)
   guard x < 4096 else done
   r = x & 255
   b = x >> 8 | bank
-  dst[pos] = r
-  pos +%= 1
-  dst[pos] = g
-  pos +%= 1
-  dst[pos] = b
-  pos +%= 1
+  static for field in [r, g, b]
+    dst[pos] = field
+    pos +%= 1
   x +%= 1
   goto next
   done:

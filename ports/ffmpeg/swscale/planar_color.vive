@@ -1,6 +1,8 @@
+places kind:word
+
 # Stock uses four 16.16 inverse chroma coefficients for each matrix. Prepare
 # the selected table or fixed-point representation once per frame.
-private fn planar_coefficient(edit value cy:word, kind:word)
+private fn planar_coefficient(edit value cy:word, kind)
   let rest:word
   if kind != 0
     value = value +% 4
@@ -16,7 +18,7 @@ private fn planar_coefficient(edit value cy:word, kind:word)
   divmod(value, rest, value, cy) ?
   value = 0 -% value
 
-fn sws_yuv_matrix(matrix range:word, edit kind:word) -> cy r b gu gv off:word
+fn sws_yuv_matrix(matrix range:word, edit kind) -> cy r b gu gv off:word
   let rest:word, mcy:word, mr:word, mb:word, mgu:word, mgv:word, moff:word
   if matrix != 1
     guard matrix == 2 -> rec601, other
@@ -45,21 +47,16 @@ fn sws_yuv_matrix(matrix range:word, edit kind:word) -> cy r b gu gv off:word
   guard range <= 2
   if range == 2
     mcy = 65536
-    mr = mr *% 224
-    divmod(mr, rest, mr, 255) ?
-    mb = mb *% 224
-    divmod(mb, rest, mb, 255) ?
-    mgu = mgu *% 224
-    divmod(mgu, rest, mgu, 255) ?
-    mgv = mgv *% 224
-    divmod(mgv, rest, mgv, 255) ?
+    static for field in [mr, mb, mgu, mgv]
+      field = field *% 224
+      divmod(field, rest, field, 255) ?
     moff = 0
     goto prepare
   mcy = 76309
   select.eq(moff, kind, 1, 16, 8192)
   prepare:
-  mgu = 0 -% mgu
-  mgv = 0 -% mgv
+  static for field in [mgu, mgv]
+    field = 0 -% field
   static for item in [mr, mb, mgu, mgv]
     invoke planar_coefficient(item, mcy, kind) ?
   if kind != 0
@@ -96,7 +93,7 @@ private fn planar_delta(edit c:word, sample:word) -> delta:word
 
 # kind 0 is FFmpeg's integer lookup, 1 its AArch64 direct integer transform,
 # and 2 its full-chroma filtered transform. All return the same RGB word layout.
-fn sws_yuv_rgb(kind:word, edit y u v:word, cy:word, edit rv bu gu gv:word, off:word) -> rgb:word
+fn sws_yuv_rgb(kind, edit y u v:word, cy:word, edit rv bu gu gv:word, off:word) -> rgb:word
   let r:word, g:word, b:word, t:word, shift:word
   if kind != 0
     guard kind == 1 -> fast, full
@@ -107,15 +104,10 @@ fn sws_yuv_rgb(kind:word, edit y u v:word, cy:word, edit rv bu gu gv:word, off:w
   invoke planar_delta(gv, v, t) ?
   g = g +% t
   invoke planar_delta(bu, u, b) ?
-  r = r +% y
-  r = r *% cy
-  r = r +% off
-  g = g +% y
-  g = g *% cy
-  g = g +% off
-  b = b +% y
-  b = b *% cy
-  b = b +% off
+  static for field in [r, g, b]
+    field = field +% y
+    field = field *% cy
+    field = field +% off
   shift = 16
   goto clip
   fast:
@@ -134,9 +126,8 @@ fn sws_yuv_rgb(kind:word, edit y u v:word, cy:word, edit rv bu gu gv:word, off:w
   b = u *% bu
   sar(b, b, 12, 64)
   y = y +% 1
-  r = r +% y
-  g = g +% y
-  b = b +% y
+  static for field in [r, g, b]
+    field = field +% y
   shift = 1
   goto clip
   full:
@@ -152,14 +143,12 @@ fn sws_yuv_rgb(kind:word, edit y u v:word, cy:word, edit rv bu gu gv:word, off:w
   b = u *% bu
   b = b +% y
   # Stock accumulates in an unsigned C word, then clips its signed result.
-  sext(r, r, 32)
-  sext(g, g, 32)
-  sext(b, b, 32)
+  static for field in [r, g, b]
+    sext(field, field, 32)
   shift = 22
   clip:
-  sar(r, r, shift, 64)
-  sar(g, g, shift, 64)
-  sar(b, b, shift, 64)
+  static for field in [r, g, b]
+    sar(field, field, shift, 64)
   static for item in [r, g, b]
     invoke planar_clip(item) ?
   rgb = r <<% 16

@@ -1,10 +1,14 @@
 import lines.vive
 
+places src:bytes
+places bank dst older q row top:mutbytes
+places key w:word
+
 # Version 0 gray/Rice/context-model 0 has one fixed key header and one delta
 # header. The 18 key bytes encode the profile and five quantization tables.
 # Their bytes are independently re-derived with FFmpeg's unmodified range
 # encoder in the oracle. Geometry always comes from the container.
-private fn ffv1_gray_header(dst:mutbytes, key:word) -> bits:word
+private fn ffv1_gray_header(dst, key) -> bits:word
   n = dst.len
   if key != 0
     guard key == 1
@@ -16,7 +20,7 @@ private fn ffv1_gray_header(dst:mutbytes, key:word) -> bits:word
   dst[0] = 0
   bits = 8
 
-fn ffv1_gray_kind(src:bytes) -> key bits:word
+fn ffv1_gray_kind(src) -> key bits:word
   v = src[0]
   if v != 0
     v = src.u64be[0]
@@ -29,7 +33,7 @@ fn ffv1_gray_kind(src:bytes) -> key bits:word
   key = 0
   bits = 8
 
-private fn ffv1_gray_init(q bank row top older:mutbytes, w key:word)
+private fn ffv1_gray_init(q bank row top older, w key)
   let cell:word
   n = q.len
   guard 2560 <= n
@@ -46,8 +50,8 @@ private fn ffv1_gray_init(q bank row top older:mutbytes, w key:word)
   guard n <= off
   i = 0
   while i != end
-    row.u16le[i] = 0
-    top.u16le[i] = 0
+    static for field in [row, top]
+      field.u16le[i] = 0
     if i < n
       older.u16le[i] = 0
     i +%= 2
@@ -87,7 +91,7 @@ private fn ffv1_gray_init(q bank row top older:mutbytes, w key:word)
   goto init_bank
   done:
 
-private fn ffv1_gray_edges(row top:mutbytes, w:word)
+private fn ffv1_gray_edges(row top, w)
   v = top.u16le[2]
   row.u16le[2] = v
   off = w <<% 1
@@ -95,7 +99,7 @@ private fn ffv1_gray_edges(row top:mutbytes, w:word)
   off +%= 2
   top.u16le[off] = v
 
-private fn ffv1_gray_top(row:bytes, top:mutbytes, w:word)
+private fn ffv1_gray_top(row:bytes, top, w)
   off = 0
   end = w +% 1
   end <<%= 1
@@ -105,12 +109,12 @@ private fn ffv1_gray_top(row:bytes, top:mutbytes, w:word)
     top.u16le[off] = v
     off +%= 2
 
-fn ffv1_gray_encode(src:bytes, edit dst row top older q bank:mutbytes, w h key:word) -> used:word
+fn ffv1_gray_encode(src, edit dst row top older q bank, w h key:word) -> used:word
   let end next symbols:word
   guard 0 < w
   guard 0 < h
-  guard w <= 0x7fffffff
-  guard h <= 0x7fffffff
+  static for field in [w, h]
+    guard field <= 0x7fffffff
   need = w *% h
   n = src.len
   guard need == n
@@ -143,12 +147,12 @@ fn ffv1_gray_encode(src:bytes, edit dst row top older q bank:mutbytes, w h key:w
   select.eq(n, n, 0, 0, 1)
   used +%= n
 
-fn ffv1_gray_decode(src:bytes, dst:mutbytes, edit row top older q bank:mutbytes, w h has_previous:word) -> key:word
+fn ffv1_gray_decode(src, dst, edit row top older q bank, w h has_previous:word) -> key
   let kind end next symbols:word
   guard 0 < w
   guard 0 < h
-  guard w <= 0x7fffffff
-  guard h <= 0x7fffffff
+  static for field in [w, h]
+    guard field <= 0x7fffffff
   need = w *% h
   n = dst.len
   guard need == n

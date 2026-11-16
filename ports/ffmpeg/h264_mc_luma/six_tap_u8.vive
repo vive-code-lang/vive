@@ -29,10 +29,14 @@ surface {
 }
 end
 
+places src:bytes
+places dst:mutbytes
+places a at b out raw side stride:word
+
 # Nine adjacent source bytes supply all six taps for four outputs. Offset each
 # signed horizontal sum by 4096 so subtracting the two negative taps stays
 # inside its own lane, including at the extremes of an 8-bit reference.
-private fn horizontal_u8(src:bytes, at:word) -> raw a b:word
+private fn horizontal_u8(src, at) -> raw a b
   let left right:word
   i = at -% 2
   v = src.u64le[i]
@@ -62,18 +66,18 @@ private fn horizontal_u8(src:bytes, at:word) -> raw a b:word
 
 # The rounded lanes still contain the bias 128. Bit 15 of the two sums
 # selects values at least 0 and 256 independently in each lane.
-private fn half_u8(raw:word) -> out:word
+private fn half_u8(raw) -> out
   t = raw +% 0x0010001000100010 >> 5 & 0x07ff07ff07ff07ff
   low = (t +% 0x7f807f807f807f80 >> 15 & 0x0001000100010001) *% 255
   high = (t +% 0x7e807e807e807e80 >> 15 & 0x0001000100010001) *% 255
   middle = t +% 0x0080008000800080 & 0x00ff00ff00ff00ff & low
   out = middle | high
 
-private fn read_u8x4(src:bytes, at:word) -> out:word
+private fn read_u8x4(src, at) -> out
   v = src.u32le[at]
-  invoke widen_u8(v, out) ?
+  invoke widen_u8(..) ?
 
-private fn vertical_u8(src:bytes, at stride:word) -> raw a b:word
+private fn vertical_u8(src, at stride) -> raw a b
   let outer inner far near ca cb:word
   i = at -% stride -% stride
   outer = read_u8x4(src, i)?
@@ -81,18 +85,17 @@ private fn vertical_u8(src:bytes, at stride:word) -> raw a b:word
   inner = read_u8x4(src, i)?
   ca = read_u8x4(src, at)?
   i = at +% stride
-  cb = read_u8x4(src, i)?
-  i +%= stride
-  near = read_u8x4(src, i)?
-  i +%= stride
+  static for field in [cb, near]
+    field = read_u8x4(src, i)?
+    i +%= stride
   far = read_u8x4(src, i)?
   outer +%= far
   inner +%= near
-  invoke biased_u8_six(outer, inner, ca, cb, raw) ?
+  invoke biased_u8_six(.., ca, cb, raw) ?
   a = ca
   b = cb
 
-fn qpel_u8_axis(src:bytes, dst:mutbytes, val at:word, stride side phase step:word)
+fn qpel_u8_axis(src, dst, val at, stride side phase step:word)
   let raw b half value:word
   y = 0
   di = 0
@@ -115,9 +118,8 @@ fn qpel_u8_axis(src:bytes, dst:mutbytes, val at:word, stride side phase step:wor
   invoke pack_u8(mixed, value) ?
   dst.u32le[di] = value
   drop raw, a, b, half, mixed, value
-  di +%= 4
-  pos +%= 4
-  x +%= 4
+  static for field in [di, pos, x]
+    field +%= 4
   guard x >= side else group
   at +%= stride
   y +%= 1
@@ -126,7 +128,7 @@ fn qpel_u8_axis(src:bytes, dst:mutbytes, val at:word, stride side phase step:wor
 
 # Both quarter coordinates are odd. The vertical filter can move one column
 # right, and the horizontal filter one row down, before their rounded mean.
-fn qpel_u8_corners(src:bytes, dst:mutbytes, at stride side x y:word)
+fn qpel_u8_corners(src, dst, at stride side x y:word)
   let a b t u hp vp value:word
   hy = at +% stride
   select.eq(hy, y, 3, hy, at)
@@ -150,10 +152,8 @@ fn qpel_u8_corners(src:bytes, dst:mutbytes, at stride side x y:word)
   invoke pack_u8(t, value) ?
   dst.u32le[di] = value
   drop a, b, t, u, hp, vp, value
-  di +%= 4
-  h +%= 4
-  v +%= 4
-  j +%= 4
+  static for field in [di, h, v, j]
+    field +%= 4
   guard j >= side else group
   hy +%= stride
   vx +%= stride
@@ -170,7 +170,7 @@ surface {
 }
 end
 
-fn qpel_u8_sums(src:bytes, sums:mutbytes, val at:word, stride side:word)
+fn qpel_u8_sums(src, sums:mutbytes, val at, stride side)
   let raw a b pair:word
   rows = side +% 5
   cap = rows *% side *% 4
@@ -208,7 +208,7 @@ surface {
 }
 end
 
-private fn join_pairs(a b:word) -> out:word
+private fn join_pairs(a b) -> out
   low = (a | (a >> 16)) & 0xffffffff
   high = (b | (b >> 16)) & 0xffffffff
   return low | (high << 32)
@@ -223,10 +223,9 @@ private fn diagonal_pair(sums:bytes, mid row shift rounding limit wrap:word) -> 
   invoke read_signed_pair(sums, i, inner) ?
   invoke read_signed_pair(sums, mid, lo) ?
   i = mid +% row
-  invoke read_signed_pair(sums, i, hi) ?
-  i +%= row
-  invoke read_signed_pair(sums, i, next) ?
-  i +%= row
+  static for field in [hi, next]
+    invoke read_signed_pair(sums, i, field) ?
+    i +%= row
   invoke read_signed_pair(sums, i, last) ?
   outer +%= last
   inner +%= next
@@ -237,14 +236,14 @@ private fn diagonal_pair(sums:bytes, mid row shift rounding limit wrap:word) -> 
   t &= 0x00000fff00000fff
   min = t +% limit
   max = min -% 0x0000010000000100
-  min = (min >> 31 & 0x0000000100000001) *% 255
-  max = (max >> 31 & 0x0000000100000001) *% 255
+  static for field in [min, max]
+    field = (field >> 31 & 0x0000000100000001) *% 255
   t = t +% wrap & 0x000000ff000000ff & min
   diag = t | max
   a = lo
   b = hi
 
-fn qpel_u8_centers(src:bytes, dst:mutbytes, sums:bytes, at stride side x y shift:word)
+fn qpel_u8_centers(src, dst, sums:bytes, at stride side x y shift:word)
   let da db ha hb joined raw half value:word
   tmp = shift -% 1
   rounding = 1 <<% tmp

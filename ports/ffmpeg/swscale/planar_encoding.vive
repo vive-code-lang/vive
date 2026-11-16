@@ -22,7 +22,10 @@ fn sws_rgb_matrix(matrix:word) -> yy uu vv:word
   uu = 0x3838dac8ecff
   vv = 0xf6e4d0e33838
 
-fn sws_read_rgb(src:bytes, layout pos:word) -> r g b:word
+places src:bytes
+places value:word
+
+fn sws_read_rgb(src, layout pos:word) -> r g b:word
   let rgb:word, swap:word, tmp:word
   if layout <= 1
     rgb = src.u24be[pos]
@@ -42,7 +45,7 @@ fn sws_read_rgb(src:bytes, layout pos:word) -> r g b:word
   r = b
   b = tmp
 
-fn sws_rgb_dot(r g b:word, edit weights:word) -> value:word
+fn sws_rgb_dot(r g b:word, edit weights:word) -> value
   let weight:word, term:word
   sext(weight, weights, 16)
   value = r *% weight
@@ -57,7 +60,7 @@ fn sws_rgb_dot(r g b:word, edit weights:word) -> value:word
 
 # Convert the signed 15-bit intermediate from limited to full range. These
 # integer factors map 16..235 luma or 16..240 chroma to 0..255.
-fn sws_expand_range(edit value:word, range:word, edit uv:word)
+fn sws_expand_range(edit value, range:word, edit uv:word)
   let coeff:word, offset:word
   guard range == 2 else done
   select.eq(coeff, uv, 0, 19078, 18652)
@@ -69,11 +72,11 @@ fn sws_expand_range(edit value:word, range:word, edit uv:word)
   select.le(value, value, 32767, value, 32767)
   done:
 
-fn sws_clamp_byte(edit value:word)
+fn sws_clamp_byte(edit value)
   select.lt(value, value, 0x8000000000000000, value, 0)
   select.le(value, value, 255, value, 255)
 
-fn sws_luma_plane(edit src:bytes, dst:mutbytes, edit layout range:word, w h s0 y0 ss ys bpp:word, edit yy:word, special:word)
+fn sws_luma_plane(edit src, dst:mutbytes, edit layout range:word, w h s0 y0 ss ys bpp:word, edit yy:word, special:word)
   let y:word, x:word, rp:word, wp:word, r:word, g:word, b:word, value:word, zero:word
   zero = 0
   y = 0
@@ -86,13 +89,13 @@ fn sws_luma_plane(edit src:bytes, dst:mutbytes, edit layout range:word, w h s0 y
   x = 0
   pixel:
   guard x < w else next_row
-  invoke sws_read_rgb(src, layout, rp, r, g, b) ?
-  invoke sws_rgb_dot(r, g, b, yy, value) ?
+  invoke sws_read_rgb(src, layout, rp, ..) ?
+  invoke sws_rgb_dot(.., yy, value) ?
   if special == 0
     value = value +% 524544
     sar(value, value, 9, 64)
     value <<%= 1
-    invoke sws_expand_range(value, range, zero) ?
+    invoke sws_expand_range(.., zero) ?
     value = value +% 64
     sar(value, value, 7, 64)
     goto put
@@ -113,7 +116,7 @@ fn sws_luma_plane(edit src:bytes, dst:mutbytes, edit layout range:word, w h s0 y
 
 # Packed RGB reader's effective chroma grid. On even-width 4:2:x inputs the
 # horizontal pair is combined before the Q14 chroma sample is rounded.
-fn sws_rgb_samples(edit src:bytes, edit image:owner, edit layout:word, iw h s0 ss bpp:word, edit half uu vv:word)
+fn sws_rgb_samples(edit src, edit image:owner, edit layout:word, iw h s0 ss bpp:word, edit half uu vv:word)
   let y:word, x:word, pos:word, index:word, r:word, g:word, b:word, nr:word, ng:word, nb:word, u:word, v:word, bias:word, shift:word
   select.eq(bias, half, 0, 4194560, 8389120)
   select.eq(shift, half, 0, 9, 10)
@@ -126,21 +129,20 @@ fn sws_rgb_samples(edit src:bytes, edit image:owner, edit layout:word, iw h s0 s
   x = 0
   pixel:
   guard x < iw else next_row
-  invoke sws_read_rgb(src, layout, pos, r, g, b) ?
+  invoke sws_read_rgb(..) ?
   pos = pos +% bpp
   if half != 0
-    invoke sws_read_rgb(src, layout, pos, nr, ng, nb) ?
+    invoke sws_read_rgb(.., nr, ng, nb) ?
     r = r +% nr
     g = g +% ng
     b = b +% nb
     drop nr, ng, nb
     pos = pos +% bpp
-  invoke sws_rgb_dot(r, g, b, uu, u) ?
-  invoke sws_rgb_dot(r, g, b, vv, v) ?
-  u = u +% bias
-  sar(u, u, shift, 64)
-  v = v +% bias
-  sar(v, v, shift, 64)
+  invoke sws_rgb_dot(.., uu, u) ?
+  invoke sws_rgb_dot(.., vv, v) ?
+  static for field in [u, v]
+    field = field +% bias
+    sar(field, field, shift, 64)
   u = u & 65535
   v = v & 65535
   v <<%= 16
