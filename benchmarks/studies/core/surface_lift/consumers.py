@@ -25,23 +25,16 @@ def baseline(base, directory):
         raise ValueError('could not materialize original production modules')
 
 
-def main():
-    p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--work',required=True,type=Path)
-    p.add_argument('--output',required=True,type=Path)
-    p.add_argument('--paths',nargs='*')
-    p.add_argument('--base',default=BASE)
-    a=p.parse_args();a.work.mkdir(parents=True,exist_ok=True)
-    originals=a.work/'originals';baseline(a.base,originals)
+def caller_targets(base, paths=None):
     all_paths=git('ls-files','core/std/*.vive','ports/**/*.vive').splitlines()
-    moved=procedures(all_paths,a.base)
+    moved=procedures(all_paths,base)
     changes={name for path,name,_,_ in moved}
     # Select real direct callers from the owning file and its file importers.
     # Public scalar/byte roots with a fresh word are valid C export roots.
     owners={path for path,*_ in moved}
     targets=[]
     for path in all_paths:
-        if a.paths and path not in a.paths:
+        if paths and path not in paths:
             continue
         if not str(path).startswith(('core/std/','ports/ffmpeg/','ports/defradb/')) or set(Path(path).parts)&{'tests','fixtures','results','bench','upstream','authoring'}:
             continue
@@ -57,6 +50,18 @@ def main():
             slots=[x for x in m[1].partition(' in ')[2].partition(' ok ')[0].split() if x!='val']
             if all(x.split(':')[-1] in ('word','bytes','mutbytes') for x in slots):
                 targets.append((path,m[2]))
+    return targets
+
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--work',required=True,type=Path)
+    p.add_argument('--output',required=True,type=Path)
+    p.add_argument('--paths',nargs='*')
+    p.add_argument('--base',default=BASE)
+    a=p.parse_args();a.work.mkdir(parents=True,exist_ok=True)
+    originals=a.work/'originals';baseline(a.base,originals)
+    targets=caller_targets(a.base,a.paths)
     native=ROOT/'core/.lake/build/bin/nativeC'
     def check(pair):
         i,(path,name)=pair

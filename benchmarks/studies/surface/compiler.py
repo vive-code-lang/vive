@@ -1,13 +1,10 @@
-"""Measure normal scalar compilation and dependency edits on qualified sources."""
+"""Measure the native Surface frontend and dependency edits on qualified source files."""
 import json
 import shutil
 from time import perf_counter_ns
 
-from surface.compiler.frontend import Checked, Emitter, Parser
-from surface.compiler.model import Token
-from surface.compiler.modules import Graph, load
-from surface.compiler.shared import emit_shared
 from surface.tools import edit
+from surface.tools.native_frontend import request
 
 
 def frontend(root, directory, args):
@@ -15,28 +12,19 @@ def frontend(root, directory, args):
     tasks = json.loads((corpus/'tasks.json').read_text())['tasks']
     samples = []
     for task in tasks:
-        source = (corpus/'surface'/f"{task['id']}.vive").read_text()
-        checked = Checked(source)
-        for stage, operation in [
-            ('parse', lambda: Parser(source).parse()),
-            ('parse-and-check', lambda: Checked(source)),
-            ('lower-inline', lambda: Emitter(checked).program_export('solve')),
-            ('lower-shared', lambda: emit_shared(checked, 'solve')),
-        ]:
-            operation()  # Warm imports and interpreter specializations.
-            for sample in range(args.rounds):
-                start = perf_counter_ns()
-                for _ in range(16):
-                    result = operation()
-                duration = perf_counter_ns() - start
-                row = dict(task=task['id'], stage=stage, round=sample, calls=16,
-                           elapsed_ns=duration, ns_per_call=duration/16)
-                if stage.startswith('lower'):
-                    core, mapping = result
-                    row.update(core_bytes=len(core.encode()), mapped_instructions=len(mapping))
-                samples.append(row)
-    return dict(scope='Warm in-process parser, parser plus checker, and lowering of prechecked inputs.',
-                samples=samples)
+        path = corpus/'surface'/f"{task['id']}.vive"
+        for calls in ('inline','shared'):
+            reply = request('measure', path=str(path), entry='solve', calls=calls, rounds=args.rounds)
+            stages = [('lower-'+calls, 'lowerNs')]
+            if calls == 'inline':
+                stages += [('parse','parseNs'), ('parse-and-check','loadCheckNs')]
+            for stage, field in stages:
+                for round_, ns in enumerate(reply[field]):
+                    samples.append(dict(task=task['id'], stage=stage, round=round_, calls=1,
+                                        elapsed_ns=ns, ns_per_call=ns))
+    return dict(scope='Native in-process stage clocks over the same standalone programs. '
+                      'The parse and check clocks include the frontend phase named. '
+                      'The lowering clocks start from a prepared checked unit.', samples=samples)
 
 
 def module_edits(root, directory, args):
@@ -48,7 +36,7 @@ def module_edits(root, directory, args):
         entries = sorted(checkout.glob('client*.vive'))
         provider = checkout/'steps.vive'
         original = provider.read_text() if provider.exists() else None
-        original_apis = [load(path).api('run') for path in entries]
+        original_apis = [request('api', path=str(path), entry='run') for path in entries]
         original_revs = [edit.inspect(path, 'run')['revision'] for path in entries]
         mutations = [('original', original)]
         if original:
@@ -61,22 +49,18 @@ def module_edits(root, directory, args):
                 provider.write_text(updated)
             for count in (1, 2, 8):
                 for sample in range(args.rounds):
+                    clients = entries[:count]
                     start = perf_counter_ns()
-                    checked = []
-                    files_read = 0
-                    for path in entries[:count]:
-                        graph = Graph(path)
-                        entry = graph.read(graph.entry, Token('', 1, 1, graph.entry.name))
-                        checked.append(graph.check(entry, None))
-                        files_read += len(graph.files)
+                    apis = [request('api', path=str(path), entry='run') for path in clients]
                     elapsed = perf_counter_ns() - start
-                    apis = [program.api('run') for program in checked]
-                    revs = [edit.inspect(path, 'run')['revision'] for path in entries[:count]]
+                    captures = [edit.source_graph(path, edit.read_source(path)[0]) for path in clients]
+                    revs = [edit.source_revision(graph, entry) for graph,entry in captures]
                     assert (apis != original_apis[:count]) == (mutation == 'public-domain')
                     assert (revs != original_revs[:count]) == (mutation != 'original')
                     samples.append(dict(form=form, edit=mutation, clients=count, round=sample,
-                        source_files_read=files_read,
+                        source_files_read=sum(len(graph.source_files()) for graph,_ in captures),
                         changed_apis=sum(a != b for a,b in zip(apis,original_apis)),
                         changed_revisions=sum(a != b for a,b in zip(revs,original_revs)), elapsed_ns=elapsed))
-    return dict(scope='Fresh graph loads in a warm process for one, two and eight clients. Includes parsing, linking and checking. API and edit revision observations follow the timed load.',
-                samples=samples)
+    return dict(scope='Fresh graph loads, checking and exported interface projection through the warm native '
+                      'frontend, including request transport. Captured source closures and edit revisions '
+                      'are observed after the timing.', samples=samples)

@@ -1,11 +1,8 @@
 """Measure complete public Surface interface commands across edits of a diamond import."""
-from contextlib import redirect_stderr, redirect_stdout
-import io
 import json
 import os
 from pathlib import Path
 import platform
-import resource
 import shutil
 import subprocess
 import sys
@@ -42,17 +39,13 @@ def metric(elapsed, user, system, rss):
 
 
 def measure(operation):
-    before = resource.getrusage(resource.RUSAGE_SELF)
     start = perf_counter_ns()
     result = operation()
-    elapsed = perf_counter_ns() - start
-    after = resource.getrusage(resource.RUSAGE_SELF)
-    cost = metric(elapsed, after.ru_utime - before.ru_utime, after.ru_stime - before.ru_stime, rss_bytes(after.ru_maxrss))
-    return result, cost
+    return result, {'wall_ns': perf_counter_ns() - start}
 
 
 def cold(entry, prefix, launcher=None):
-    args = [sys.executable, ROOT/'surface/vive', 'api', entry]
+    args = [ROOT/'surface/vive', 'api', entry]
     with prefix.with_suffix('.stdout').open('xb') as out, prefix.with_suffix('.stderr').open('xb') as err:
         start = perf_counter_ns()
         with subprocess.Popen(launcher.command(args) if launcher else args, stdout=out, stderr=err) as child:
@@ -67,19 +60,20 @@ def cold(entry, prefix, launcher=None):
 
 
 def warm(entry):
-    from surface.compiler.cli import main
-    out, err = io.StringIO(), io.StringIO()
-    with redirect_stdout(out), redirect_stderr(err):
-        status, cost = measure(lambda: main(['api', str(entry)]))
-    return status, out.getvalue(), err.getvalue(), cost
+    from surface.tools.native_frontend import Diagnostic, request
+    def observe():
+        try:
+            return 0, request('api',path=str(entry)), None
+        except Diagnostic as error:
+            return 2, None, {'status':'rejected','diagnostic':error.record()}
+    (status, value, error), cost = measure(observe)
+    return status, (json.dumps(value)+'\n' if value is not None else ''), (json.dumps(error)+'\n' if error else ''), cost
 
 
 def capture(entry):
-    from surface.compiler.model import Token
-    from surface.compiler.modules import Graph
-    graph = Graph(entry)
-    module = graph.read(graph.entry, Token('', 1, 1, graph.entry.name))
-    return graph, module
+    from surface.tools import edit
+    data, _ = edit.read_source(entry)
+    return edit.source_graph(entry, data)
 
 
 def revision(captured):
@@ -88,13 +82,13 @@ def revision(captured):
 
 
 def rebuild(entry):
-    from surface.compiler.model import Diagnostic
+    from surface.tools.native_frontend import Diagnostic, request
     try:
-        graph, module = capture(entry)
-        graph.check(module)
+        captured = capture(entry)
+        request('check', path=str(entry))
     except Diagnostic as error:
         return None, error.record()
-    return (graph, module), None
+    return captured, None
 
 
 def mutate(source, case):
@@ -115,13 +109,12 @@ def study(directory, rounds, compiler_revision):
     subprocess.run(launcher.command(['true']), check=True)
     empty_rss = launcher.peak_bytes()
     shutil.copytree(inputs, source)
-    # Force lazy compiler imports outside all warm clocks. Cold interpreters start
-    # from scratch and use their normal Python startup configuration.
+    # Warm the native request stream independently of fresh-process launches.
     warm(source/'entry.vive')
     baseline = {}
     for name in ROOTS:
-        cached = capture(source/f'{name}.vive')
-        cached[0].check(cached[1])
+        cached, error = rebuild(source/f'{name}.vive')
+        require(not error, str(error))
         baseline[name] = dict(graph=cached[0], revision=revision(cached))
     for case_index, case in enumerate(CASES):
         for path in inputs.glob('*.vive'):
@@ -154,7 +147,7 @@ def study(directory, rounds, compiler_revision):
                         cold(entry, prefix, launcher if arm == 'rss' else None)
     save(directory/'meta.json', dict(platform=platform.platform(), python=sys.version, executable=sys.executable,
           filesystem_cache='uncontrolled', empty_command_peak_rss_bytes=empty_rss, rounds=rounds, cases=list(CASES), roots=list(ROOTS),
-          compiler_revision=compiler_revision))
+          compiler_revision=compiler_revision, warm_clock='persistent native server round-trip, wall time'))
 
 
 def module_graph(root, directory, args):

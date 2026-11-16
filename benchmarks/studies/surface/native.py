@@ -7,8 +7,6 @@ import sys
 from time import perf_counter_ns
 
 from surface.bench.provider_queries import FIXTURES, measured_process
-from surface.compiler.frontend import Checked, Emitter
-from surface.compiler.shared import emit_shared
 
 
 class Stages:
@@ -128,7 +126,7 @@ def av1(root, directory, args):
     interface = directory/'interface.json'
     interface.write_text(setup.run('declarations', [args.core_tools/'declarations',dependency]))
     rows = []
-    for subject in ('core', 'ordinary-inline', 'lazy-shared', 'cpp', 'rust'):
+    for subject in ('core', 'inline', 'shared', 'cpp', 'rust'):
         dest = directory/subject
         dest.mkdir()
         stages = Stages()
@@ -144,9 +142,8 @@ def av1(root, directory, args):
             lines[0] = 'import '+os.path.relpath(dependency,dest)
             output.write_text('\n'.join(lines)+'\n')
         else:
-            storage,calls = subject.split('-')
-            stages.run('surface-emit',[sys.executable,fixture/'emit.py',costs/'program.vive','--provider',dependency,
-                '--interface',interface,'--entry','header','--storage',storage,'--calls',calls,'--output',output])
+            stages.run('surface-emit',[root/'surface/vive','emit-core-export',costs/'program.vive',
+                '--core-library',dependency,'--core-query','compiled','--entry','header','--calls',subject,'--output',output])
         sizes = (dict(object_bytes=(dest/'generated.o').stat().st_size) if subject in ('cpp','rust') else
                  compile_object(root,dest,args,stages,'surface_export','vive_source'))
         alias_probe = dest/'aliases'
@@ -161,7 +158,7 @@ def av1(root, directory, args):
             samples.append(dict(round=sample, **observed))
         rows.append(dict(subject=subject, **sizes, stages=stages.rows, runtime=samples))
     assert len({(sample['cases'],sample['checksum']) for row in rows for sample in row['runtime']}) == 1
-    return dict(scope='Original 4,381 AV1 headers, public Core admission, and three qualified authored/lowering forms plus independently implemented C++ and Rust baselines. Every arm passes the same host alias and refusal controls. The internal Surface receiver is selected explicitly. Vive and C++ use Clang O2. Rust uses rustc opt-level 2.',
+    return dict(scope='Original 4,381 AV1 headers, public Core admission, and three qualified authored/lowering forms plus independently implemented C++ and Rust baselines. Every arm passes the same host alias and refusal controls. Surface uses the public provider interface. Vive and C++ use Clang O2. Rust uses rustc opt-level 2.',
                 setup=setup.rows, samples=rows)
 
 
@@ -170,24 +167,21 @@ def layouts(root, directory, args):
     conversions = tests/'conversions/program.vive'
     locals_source = tests/'temporary-words/lazy-locals/program.vive'
     rows = []
-    for fixture, source, entries, variants in [
-        ('conversion', conversions, ('widen','narrow','intermediate'), ('ordinary',)),
-        ('locals', locals_source, ('assign','short','branch'), ('ordinary','temporary','lazy')),
+    for fixture, source, entries in [
+        ('conversion', conversions, ('widen','narrow','intermediate')),
+        ('locals', locals_source, ('assign','short','branch')),
     ]:
-        checked = Checked(source.read_text())
         for entry in entries:
-            for variant in variants:
-                for calls in ('inline','shared'):
-                    dest = directory/f'{fixture}-{entry}-{variant}-{calls}'
-                    dest.mkdir()
-                    options = dict(temporary_outputs=variant != 'ordinary', lazy_locals=variant == 'lazy')
-                    program,_ = (emit_shared(checked,entry,**options) if calls == 'shared'
-                                 else Emitter(checked,**options).program_export(entry))
-                    (dest/'program.vive').write_text(program)
-                    stages = Stages()
-                    sizes = compile_object(root,dest,args,stages,'surface_export','vive_layout')
-                    rows.append(dict(fixture=fixture, entry=entry, storage=variant, calls=calls, **sizes, stages=stages.rows))
-    return dict(scope='Fresh checked Core, generated C and Clang O2 object sizes for widening, checked narrowing, intermediate arithmetic, loop-carried assignment, short circuit and branching. Each artifact is compiled once.', rows=rows)
+            for calls in ('inline','shared'):
+                dest = directory/f'{fixture}-{entry}-{calls}'
+                dest.mkdir()
+                stages = Stages()
+                stages.run('surface-emit',[root/'surface/vive','emit-core-export',source,'--entry',entry,
+                                           '--calls',calls,'--output',dest/'program.vive'])
+                sizes = compile_object(root,dest,args,stages,'surface_export','vive_layout')
+                rows.append(dict(fixture=fixture, entry=entry, calls=calls, **sizes, stages=stages.rows))
+    return dict(scope='Fresh native frontend, checked Core, generated C and Clang O2 object sizes for widening, '
+                      'checked narrowing, loop-carried assignment and branching through both public call modes.', rows=rows)
 
 
 def provider_edits(root, directory, args):
@@ -226,7 +220,13 @@ def provider_edits(root, directory, args):
 def terminal_sharing(root, directory, args):
     import importlib
     controls = importlib.import_module('surface.tests.resources.failure-scope.loops.controls')
+    from benchmarks.studies.defradb.fifo_build import git_archive
+    # Only the historical experimental receiver offered the duplicated/merged terminal switch.
+    snapshot = directory/'historical'
+    revision = '357e1f21343e527fad9361569a3654a19cde0374'
+    git_archive(root, revision, snapshot, 'surface')
     fixture = root/'surface/tests/resources/failure-scope/loops'
+    prototype = snapshot/'surface/tests/resources/failure-scope/loops/emit.py'
     rows = []
     for policy, cases in controls.corpus().items():
         case = next(row for row in cases if row['id'] == 'read-and-close-errors')
@@ -237,7 +237,7 @@ def terminal_sharing(root, directory, args):
         interface.write_text(setup.run('declarations',[args.core_tools/'declarations',provider]))
         source = directory/(policy+'.vive')
         source.write_text(controls.scope_source(policy,'baseline'))
-        for variant in ('explicit','duplicated','shared'):
+        for variant in ('explicit','historical-duplicated','historical-shared'):
             dest = directory/(policy+'-'+variant)
             dest.mkdir()
             stages = Stages()
@@ -247,90 +247,86 @@ def terminal_sharing(root, directory, args):
                     '--core-library',provider,'--entry',case['entry'],'--calls','inline',
                     '--core-query','compiled','--lake',args.lake,'--output',program])
             else:
-                stages.run('surface-emit',[sys.executable,fixture/'emit.py',source,'--provider',provider,
+                stages.run('surface-emit',[sys.executable,prototype,source,'--provider',provider,
                     '--interface',interface,'--calls','inline','--entry',case['entry'],'--output',program,
-                    *(['--share-terminals'] if variant=='shared' else [])])
+                    *(['--share-terminals'] if variant=='historical-shared' else [])])
             sizes = compile_object(root,dest,args,stages,'surface_export','vive_terminals')
             rows.append(dict(policy=policy, variant=variant, case=case['id'], **sizes, stages=stages.rows))
-    return dict(scope='One literal reader-loop history per cleanup policy. Compare manual cleanup and the original terminal-sharing receiver through normal Core admission and Clang O2 object generation.', rows=rows)
+    return dict(scope='One literal reader-loop history per cleanup policy. Current explicit cleanup and the pinned prototype feed the current Core compiler and Clang O2.', prototype_revision=revision, rows=rows)
 
 
 def slot_pressure(root, directory, args):
-    import importlib
-    from surface.compiler.core_calls import CoreLibrary
-    from surface.compiler.frontend import Diagnostic
-    from surface.compiler.modules import load
-    transform = importlib.import_module('surface.tests.temporary-words.terminal-drops.transform')
     fixture = root/'surface/tests/temporary-words/slot-budget/peer'
     provider = fixture/'provider.vive'
-    setup = Stages()
-    interface = json.loads(setup.run('declarations',[args.core_tools/'declarations',provider]))
     rows = []
     for name in ('retained-14','retained-15','retained-16','two-owner/discarded'):
         source = fixture/(name+'.vive')
-        for storage in ('ordinary','lazy','terminal'):
-            dest = directory/(source.stem+'-'+storage)
-            dest.mkdir()
-            checked = load(source, CoreLibrary(provider,interface,dest))
-            options = dict(temporary_outputs=storage!='ordinary',lazy_locals=storage=='lazy')
-            start = perf_counter_ns()
-            try:
-                core,mapping = Emitter(checked,**options).program_export('run')
-            except Diagnostic as error:
-                if error.code != 'S_LIMIT':
-                    raise
-                rows.append(dict(fixture=name, storage=storage, admitted=False, diagnostic=error.record(),
-                                 lowering_ns=perf_counter_ns()-start))
-                continue
-            removed = 0
-            if storage == 'terminal':
-                core,mapping,removed = transform.omit_terminal_word_drops(core,mapping)
-            lower_ns = perf_counter_ns()-start
-            (dest/'program.vive').write_text(core)
-            stages = Stages()
-            sizes = compile_object(root,dest,args,stages,'surface_export','vive_slots')
-            locals_count = sum(len(line.split())-1 for line in core.splitlines() if line.strip().startswith('locals '))
-            rows.append(dict(fixture=name, storage=storage, admitted=True, locals=locals_count,
-                removed_terminal_word_drops=removed, lowering_ns=lower_ns, **sizes, stages=stages.rows))
-    return dict(scope='Original 14-, 15- and 16-owner slot-pressure sources plus the discarded two-owner case. Measure admission, generated locals and ordinary, lazy and terminal-drop artifact sizes.',rows=rows)
+        dest = directory/source.stem
+        dest.mkdir()
+        output = dest/'program.vive'
+        start = perf_counter_ns()
+        command = [root/'surface/vive','emit-core-export',source,'--entry','run','--core-library',provider,
+                   '--core-query','compiled','--output',output]
+        code, _, stderr, _ = measured_process(command)
+        lower_ns = perf_counter_ns()-start
+        if code:
+            if code != 2:
+                raise RuntimeError(f'{command} exited {code}: {stderr}')
+            diagnostic = json.loads(stderr)['diagnostic']
+            if diagnostic['code'] != 'S_LIMIT':
+                raise ValueError(diagnostic)
+            rows.append(dict(fixture=name,admitted=False,diagnostic=diagnostic,frontend_ns=lower_ns))
+            continue
+        stages = Stages()
+        sizes = compile_object(root,dest,args,stages,'surface_export','vive_slots')
+        locals_count = sum(len(line.split())-1 for line in output.read_text().splitlines()
+                           if line.strip().startswith('locals '))
+        rows.append(dict(fixture=name,admitted=True,locals=locals_count,frontend_ns=lower_ns,**sizes,stages=stages.rows))
+    return dict(scope='Normal native Surface compiler admission and generated frame sizes for 14-, 15- and '
+                      '16-owner retained inputs and the discarded two-owner case.', rows=rows)
 
 
 def byte_batch(root, directory, args):
-    import importlib
-    entries = importlib.import_module('surface.tests.libraries.borrowed-bytes.av1.batch.check').ENTRIES
+    from surface.tools import export_groups
+    from surface.tools.core_interface import ProviderSource
+    entries = ('header','via','window','ignore','repeated')
     fixture = root/'surface/tests/libraries/borrowed-bytes/av1'
     source = fixture/'program.vive'
     provider = root/'ports/ffmpeg/av1_obu/header.vive'
+    setup = Stages()
+    interface = json.loads(setup.run('declarations',[args.core_tools/'declarations',provider]))
+    library = ProviderSource(provider, interface)
     rows = []
-    for storage,calls in [('ordinary','inline'),('lazy','shared')]:
+    for calls in ('inline','shared'):
         for sample in range(args.rounds):
             controls = []
             for variant in (('group','separate') if sample%2 else ('separate','group')):
-                dest = directory/f'{storage}-{calls}-{sample}-{variant}'
+                dest = directory/f'{calls}-{sample}-{variant}'
                 dest.mkdir()
                 stages = Stages()
-                interface = dest/'interface.json'
-                interface.write_text(stages.run('declarations',[args.core_tools/'declarations',provider]))
-                products = dest/'products'
-                common = ['--provider',provider,'--interface',interface,'--storage',storage,'--calls',calls]
-                if variant == 'group':
-                    stages.run('group-emit',[sys.executable,fixture/'batch/emit.py',source,*common,
-                        '--output-dir',products,*[a for entry in entries for a in ('--entry',entry)]])
-                else:
-                    products.mkdir()
-                    for entry in entries:
-                        stages.run('emit-'+entry,[sys.executable,fixture/'emit.py',source,*common,
-                            '--entry',entry,'--output',products/(entry+'.vive')])
-                objects = []
-                generated = []
+                products = {}
+                start = perf_counter_ns()
+                groups = [entries] if variant == 'group' else [(entry,) for entry in entries]
+                for index, group in enumerate(groups):
+                    product_dir = dest/f'exports-{index}'
+                    plan = export_groups.prepare(source, group, calls=calls, library=library,
+                                                 allow_provider=True, output_dir=product_dir)
+                    export_groups.publish(plan,product_dir)
+                    for entry in plan['manifest']['entries']:
+                        products[entry['entry']] = product_dir/entry['core']
+                frontend_ns = perf_counter_ns()-start
+                objects, generated = [], []
                 for entry in entries:
                     build = dest/entry
                     build.mkdir()
                     symbol = 'vive_window' if entry == 'window' else 'vive_source'
                     objects.append(dict(entry=entry, **compile_object(root,build,args,stages,'surface_export',
-                                        symbol,source=products/(entry+'.vive'))))
+                                        symbol,source=products[entry])))
                     generated.append((build/'generated.c').read_bytes())
                 controls.append(generated)
-                rows.append(dict(storage=storage,calls=calls,round=sample,variant=variant,objects=objects,stages=stages.rows))
-            assert controls[0] == controls[1], (storage,calls)
-    return dict(scope='All five original borrowed-byte exports, one real provider query per treatment, and separate versus grouped checking. Compare matched C for ordinary inline and lazy shared forms.',samples=rows)
+                rows.append(dict(calls=calls,round=sample,variant=variant,frontend_ns=frontend_ns,
+                                 objects=objects,stages=stages.rows))
+            assert controls[0] == controls[1], calls
+    return dict(scope='The five borrowed-byte clients use one captured provider. Compare grouped and separate '
+                      'native Surface emissions, then compare the Core-checked output for every function.',
+                setup=setup.rows, samples=rows)

@@ -7,7 +7,7 @@ python3 benchmarks/studies/surface/run.py module-graph --rounds 3 --artifacts /t
 python3 benchmarks/studies/surface/module_graph/reader.py /tmp/vive-module-graph
 ```
 
-Choose a new artifacts directory for each run. The study uses Python 3 and a C compiler for its small process-memory meter. It leaves all compiler flags at their defaults.
+Choose a new artifacts directory for each run. A fresh native frontend process reports process CPU and peak RSS through the existing C launcher. The warm arm measures an API request round trip to a persistent native server. The clock for that arm is elapsed time. Captured files and source revisions come from the same native graph used by the editor.
 
 ## What the five roots show
 

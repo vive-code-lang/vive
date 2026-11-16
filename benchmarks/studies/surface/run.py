@@ -18,7 +18,7 @@ from benchmarks.tokenizer import select_environment
 sys.path[:0] = [str(HERE), str(ROOT)]
 from accounting import (PROTOCOLS, agent_receipts, authoring, byte_spelling, context_delivery,
                         edits, outcome_inference, protocol)
-from compiler import frontend, module_edits
+from benchmarks.studies.surface.compiler import frontend, module_edits
 from module_graph.study import module_graph
 from native import av1, byte_batch, exports, layouts, provider, provider_edits, slot_pressure, terminal_sharing
 

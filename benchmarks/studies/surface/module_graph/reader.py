@@ -25,10 +25,16 @@ def require(condition, reason):
 
 
 def clock_summary(samples):
-    summary = {key: median(row[key] for row in samples) for key in
-               ['wall_ns', 'user_ns', 'system_ns', 'peak_rss_bytes']}
-    summary['process_cpu_ns'] = median(row['user_ns'] + row['system_ns'] for row in samples)
+    fields = ('wall_ns','user_ns','system_ns','peak_rss_bytes')
+    summary = {key:median(row[key] for row in samples) for key in fields if key in samples[0]}
+    if 'user_ns' in summary:
+        summary['process_cpu_ns'] = median(row['user_ns'] + row['system_ns'] for row in samples)
     return summary
+
+
+def semantic_stream(path, extension):
+    data = path.with_suffix(extension).read_bytes()
+    return json.loads(data) if data else None
 
 
 def inspect(directory):
@@ -69,31 +75,33 @@ def inspect(directory):
                     prefix = dest/f'{arm}-{sample}'
                     row = read(prefix.with_suffix('.json'))
                     require(row['status'] == (2 if fails else 0), reason + ' process status')
-                    require(row['wall_ns'] > 0 and row['peak_rss_bytes'] > 0, reason + ' absent OS metrics')
+                    require(row['wall_ns'] > 0, reason + ' absent elapsed time')
+                    if arm != 'warm':
+                        require(row['peak_rss_bytes'] > 0, reason + ' absent child peak RSS')
                     arms[arm].append(row)
                     if not fails:
                         all_accepted['warm' if arm == 'warm' else 'cold'].append(row)
-                    outputs.append(tuple(prefix.with_suffix(ext).read_bytes() for ext in ['.stdout', '.stderr']))
+                    outputs.append(tuple(semantic_stream(prefix, ext) for ext in ['.stdout', '.stderr']))
                     totals['worker_commands'] += 1
                 rss = dest/f'rss-{sample}'
                 if 'empty_command_peak_rss_bytes' in meta:
                     native = read(rss.with_suffix('.json'))
                     require(native['status'] == (2 if fails else 0), reason + ' native-launched status')
-                    outputs.append(tuple(rss.with_suffix(ext).read_bytes() for ext in ['.stdout', '.stderr']))
+                    outputs.append(tuple(semantic_stream(rss, ext) for ext in ['.stdout', '.stderr']))
                     if not fails:
                         standalone_peaks.append(native['peak_rss_bytes'])
                     totals['worker_commands'] += 1
-            require(len(set(outputs)) == 1, reason + ' complete worker streams disagree')
+            require(all(output == outputs[0] for output in outputs), reason + ' complete worker records disagree')
             stdout, stderr = outputs[0]
             if fails:
-                require(stdout == b'', reason + ' invalid provider emitted an interface')
-                diag = json.loads(stderr)['diagnostic']
+                require(stdout is None, reason + ' invalid provider emitted an interface')
+                diag = stderr['diagnostic']
                 require(graph['checked_diagnostic'] == diag and diag['code'] == 'S_IMPORT'
                         and diag['source'] == root+'.vive' and (diag['line'], diag['column']) == (2, 8),
                         reason + ' source diagnostic')
                 continue
-            require(stderr == b'' and graph['checked_diagnostic'] is None, reason + ' unexpected diagnostic')
-            api = json.loads(stdout)
+            require(stderr is None and graph['checked_diagnostic'] is None, reason + ' unexpected diagnostic')
+            api = stdout
             if case == 'original':
                 original[root] = api
             api_changes = (case == 'public-units' and root in SHARED) or (case == 'broken-provider' and root == 'units')

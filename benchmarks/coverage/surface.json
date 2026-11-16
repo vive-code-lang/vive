@@ -1,7 +1,7 @@
 [
   {
     "id": "surface-frontend",
-    "source": "surface/compiler/frontend.py",
+    "source": "core/Vive/Surface/Program.lean",
     "title": "Scalar parser, checker and lowering on the six authoring tasks",
     "metrics": [
       "elapsed_ns",

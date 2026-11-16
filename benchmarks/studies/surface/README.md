@@ -14,7 +14,7 @@ python3 benchmarks/studies/surface/run.py av1 --artifacts /tmp/vive-av1-study
 python3 benchmarks/studies/surface/run.py protocol --protocol operation-context
 ```
 
-Build the normal tools with `lake build vive declarations nativeC` in `core/` before running a provider or artifact study. The token studies use the two encodings in `surface/authoring/requirements.txt`. Install those requirements in the Python environment running the suite. The first tokenizer lookup fills tiktoken's normal encoding cache. Agent receipt replay uses only the Python standard library.
+Build the normal tools with `lake build vive surfaceCompiler declarations nativeC` in `core/` before running a provider or artifact study. The token studies use the two encodings in `surface/authoring/requirements.txt`. Install those requirements in the Python environment running the suite. The first tokenizer lookup fills tiktoken's normal encoding cache. Agent receipt replay uses only the Python standard library.
 
 The `surface-provider` default compares the interpreted and compiled provider queries on the original nested word-writeback client. Each process queries the provider, emits and checks the Core export, compiles the generated C object and inspects the source edit. `--full` includes the original discarded two-owner client and three alternating rounds. With Core tools ready, the pair took 3.094 s and the full twelve captures took 16.293 s. All emitted Core, C and object bytes matched the prior complete run. A fresh Core cache raised that original command to 511.746 s. The report records provider preparation separately from the paired stages. [Source, setup and capture measurements](https://github.com/vive-code-lang/vive/blob/024f6d58d2060cc162b623c38ca296cfc50fe370/benchmarks/results/2026-11-02-history/evidence/surface/provider-capture-defaults.json.gz).
 
@@ -59,3 +59,5 @@ The dynamic getter semantics have separate qualification in
 
 [Surface CLI startup and warm compiler clocks](../../results/2026-11-13-surface-cli-startup/README.md)
 show the effect of the Python environment on fresh-command measurements.
+The native frontend study compares the standalone, logical-package and framed entry points across compilers and CPUs. For the historical duplicated-versus-shared terminal experiment the study restores the original prototype from Git. Current layouts and slot-pressure results use the normal native frontend. [Frontend cutover study](../core/surface_frontend_cutover/README.md)
+

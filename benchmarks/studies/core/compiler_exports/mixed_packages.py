@@ -22,7 +22,7 @@ def instructions(library, output):
     if sys.platform=='darwin':
         lines=subprocess.check_output(['otool','-s','__TEXT','__text',library],text=True).splitlines()[2:]
         return bytes.fromhex(''.join(word for line in lines for word in line.split()[1:]))
-    subprocess.run(['objcopy','--dump-section',f'.text={output}',library],check=True)
+    subprocess.run(['objcopy','-O','binary','--only-section=.text',library,output],check=True)
     return output.read_bytes()
 
 

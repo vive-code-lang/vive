@@ -100,8 +100,8 @@ def candidates(base, paths):
     return rows
 
 
-def build(rows, area, host, compiler):
-    for arm in ('core','surface'):
+def build(rows, area, host, compiler, *, arms=('core','surface')):
+    for arm in arms:
         file=area/(arm+'.vive')
         file.write_text('\n'.join(r[arm] for r in rows if not r.get('callee_file'))+'\n')
         out=area/arm
@@ -117,9 +117,9 @@ def build(rows, area, host, compiler):
             from benchmarks.studies.core.surface_lift.consumers import baseline
             baseline(rows[0]['base'],area/'originals')
         for j,(path,group) in enumerate(peers.items()):
-            source=(ROOT if arm=='surface' else area/'originals')/path
+            peer=(ROOT if arm=='surface' else area/'originals')/path
             wrapper=area/f'{arm}-module-{j}.vive'
-            wrapper.write_text('import '+os.path.relpath(source,area)+'\n'+'\n'.join(r['observer'] for i,r in group)+'\n')
+            wrapper.write_text('import '+os.path.relpath(peer,area)+'\n'+'\n'.join(r['observer'] for i,r in group)+'\n')
             flags=[arg for i,r in group for arg in (r['name'],f'vive_case_{i}',f'observe_{i}',f'vive_witness_{i}')]
             subprocess.run([compiler,'export-many',wrapper,out,*flags],check=True,stdout=subprocess.DEVNULL)
     def compile_one(key):
@@ -131,8 +131,8 @@ def build(rows, area, host, compiler):
         subprocess.run([host,'-std=c11','-O3','-fPIC','-I',ROOT/'core/runtime','-c',witness,'-o',witness.with_suffix('.o')],check=True)
         return key,instructions(obj,obj.with_suffix('.text'))
     with concurrent.futures.ThreadPoolExecutor() as pool:
-        obj=dict(pool.map(compile_one,[(arm,i) for arm in ('core','surface') for i in range(len(rows))]))
-    for arm in ('core','surface'):
+        obj=dict(pool.map(compile_one,[(arm,i) for arm in arms for i in range(len(rows))]))
+    for arm in arms:
         subprocess.run([host,'-shared',*(area/arm/f'vive_case_{i}.o' for i in range(len(rows))),
                         *(area/arm/f'vive_witness_{i}.o' for i in range(len(rows))),
                         '-o',area/(arm+'.so')],check=True)
