@@ -88,6 +88,13 @@ private def endianAccess (site : Site) (width endian : String)
   access big
   mark site done_
 
+private def placePath : Expr → Option (Token × List String)
+  | .name n => some (n,[])
+  | .field e n => do
+    let (root,fields) ← placePath e
+    return (root,fields ++ [n.text])
+  | _ => none
+
 mutual
   private partial def word (e : Expr) (dest : Option String := none) : Compile String := do
     match e with
@@ -187,6 +194,15 @@ mutual
             if (← get).calls.contains target then
               let callee := if params.isEmpty then target else target ++ "<" ++ String.intercalate "," params ++ ">"
               return ← word (.call {t with text := callee} (#[.name {t with text := receiver}] ++ args)) dest
+      if (← get).logical.isSome && ["min","max","clz","ctz","sext","sar","mulhi"].contains t.text && !(← get).calls.contains t.text then
+        let operands ← args.mapM fun arg => word arg
+        let r ← resultPlace dest
+        if ["min","max"].contains t.text then
+          let #[x,y] := operands | problem t "min and max take two words"
+          let (yes,no) := if t.text == "min" then (x,y) else (y,x)
+          emit t.toSite ["select.lt",r,x,y,yes,no]
+        else emit t.toSite (t.text :: r :: operands.toList)
+        return r
       if t.text == "Word" || (t.text == "word" && (← get).logical.isSome) then
         let #[a] := args | problem t "Word expects one operand"
         return ← word a dest
@@ -199,6 +215,7 @@ mutual
           return ""
         | [result] =>
           let ty := (← placeType result).getD "word"
+          if some result == dest then return result
           if ty != "word" then
             if let some dst := dest then
               emit t.toSite ["move",result,dst]
@@ -236,31 +253,56 @@ mutual
     let mut actuals := #[]
     let mut i := 0
     let mut fresh := #[]
-    for f in formals do
-      if !f.live then
-        let result ← freshSlot (f.type.getD "word")
-        fresh := fresh.push (f,result)
-        actuals := actuals.push result
-      else
-        let a := args[i]!
-        let (arg,mode) := match a with
-          | .unary op e => if ["edit","move"].contains op.text then (e,op.text) else (a,"")
-          | _ => (a,"")
-        if let some edits := callee.edits then
-          unless (mode == "edit") == edits.contains f.name do problem t s!"wrong edit mode for {f.name}"
-          unless (mode == "move") == callee.consumed.contains f.name do problem t s!"wrong take mode for {f.name}"
-        if mode != "" then
-          let .name n := arg | problem t "a mutable or moved argument requires a place"
-          let c ← get
-          if c.logical.any (fun l => l.readOnly.contains n.text) then problem n "read-only input passed by edit"
-        let v ← word arg
-        let value ← if callee.edits.isNone && mode.isEmpty && !f.byValue && f.type == some "word" then do
-          let tmp ← freshWord
-          emit arg.site ["set",tmp,v]
+    let mut names : Std.HashMap String String := {}
+    -- A result may borrow a later input, so evaluate all supplied actuals
+    -- before allocating vacant result storage and substituting loan origins.
+    for f in inputs do
+      let a := args[i]!
+      let (arg,mode) := match a with
+        | .unary op e => if ["edit","move","&"].contains op.text then (e,op.text) else (a,"")
+        | _ => (a,"")
+      if let some edits := callee.edits then
+        let borrowing := mode == "&" && f.type.any (·.startsWith "ref<")
+        unless borrowing || (mode == "edit") == edits.contains f.name do problem t s!"wrong edit mode for {f.name}"
+        unless (mode == "move") == callee.consumed.contains f.name do problem t s!"wrong take mode for {f.name}"
+      let v ← if mode == "" then word arg else do
+        let some (n,fields) := placePath arg | problem t "expected an addressable place"
+        let c ← get
+        if mode != "&" && c.logical.any (fun l => l.readOnly.contains n.text) then problem n "read-only input passed by edit"
+        if mode == "&" && fields.isEmpty then
+          let tmp ← freshSlot (f.type.getD "")
+          emit n.toSite ["ref.local",tmp,← resolve n.text]
           pure tmp
-          else pure v
-        actuals := actuals.push value
-        i := i+1
+        else
+          let path := String.intercalate "." (n.text :: fields)
+          pure (c.projections[path]?.getD (String.intercalate "." ((← resolve n.text) :: fields)))
+      let value ← if callee.edits.isNone && mode.isEmpty && !f.byValue && f.type == some "word" then do
+        let tmp ← freshWord
+        emit arg.site ["set",tmp,v]
+        pure tmp
+        else pure v
+      names := names.insert f.name value
+      i := i+1
+    for f in formals do
+      if f.live then actuals := actuals.push (names.get! f.name)
+      else
+        let spelling := f.type.getD "word"
+        let parts := spelling.splitOn "@"
+        let ty := if let [head,roots] := parts then Id.run do
+          -- Ordinary loans acquire their origin from the call edge. Scoped
+          -- record locals carry an explicit view as part of their type.
+          if head.startsWith "ref<" || head.startsWith "slice<" || ["bytes","mutbytes","span"].contains head then return head
+          let subst := fun (n : String) => ((names.getD n n).splitOn ".").head!
+          let roots := String.intercalate "&" ((roots.splitOn "&").map fun group =>
+            String.intercalate "|" ((group.splitOn "|").map subst))
+          return head ++ "@" ++ roots
+          else spelling
+        let success := callee.freshOn callee.frame.ok
+        let dst := (success.findIdx? (·.name == f.name)).bind fun idx => refusal[idx]?
+        let borrowed := ty.startsWith "ref<" || ty.startsWith "slice<" || ["bytes","mutbytes","span"].contains ty
+        let tmp ← if borrowed && dst.isSome then pure dst.get! else freshSlot ty
+        fresh := fresh.push (f,tmp)
+        actuals := actuals.push tmp
     let success := (callee.freshOn callee.frame.ok).map (·.name)
     let failure := (callee.freshOn callee.frame.err).map (·.name)
     let results := fresh.filter (fun (f,_) => success.contains f.name) |>.map (·.2)
@@ -274,6 +316,7 @@ mutual
       for (f,tmp) in refused do
         let outputIndex := results.toList.idxOf tmp
         if let some dst := refusal[outputIndex]? then
+          if dst == tmp then continue
           emit t.toSite (if f.type == some "word" then ["set",dst,tmp] else ["move",tmp,dst])
         else emit t.toSite ["drop",tmp]
       emitFailure t.toSite

@@ -154,7 +154,15 @@ private def logicalExit (t : Token) (exits : LogicalExits) : Compile Unit := do
           continue
       let ty := (← placeType n).getD "word"
       if ty != "word" then
-        staged := staged.push (n,← ownedResult n e)
+        let term := match e with | .propagate _ v => v | v => v
+        if let .call callee _ := term then
+          if (← lookupCall callee).isSome then
+            if destinations.length == 1 then
+              expressionTo n e
+              staged := staged.push (n,n)
+            else staged := staged.push (n,← expressionValue e)
+            continue
+        staged := staged.push (n,← ownedResult n term)
       else if destinations.length == 1 then
         expressionTo n e
         staged := staged.push (n,n)
@@ -171,6 +179,15 @@ private def logicalExit (t : Token) (exits : LogicalExits) : Compile Unit := do
   for n in (if failing then exits.clearFailure else exits.clearSuccess) do
     emit t.toSite ["clear",n]
   emit t.toSite ["return",if failing then "err" else "ok"]
+
+private def returnHandler (t : Token) (exits : LogicalExits) : Compile String := do
+  let handler ← freshLabel
+  let after ← freshLabel
+  emit t.toSite ["jump",after]
+  emit t.toSite [handler ++ ":"]
+  logicalExit (t.toSite.token "return") exits
+  emit t.toSite [after ++ ":"]
+  return handler
 
 private def tupleAssign : Compile Unit := do
   let mut names := #[← name]
@@ -194,6 +211,7 @@ private def tupleAssign : Compile Unit := do
         bound := bound.push (← if (← get).types.contains dst then pure dst else declare n (f.type.getD "word"))
       let results ← callResults t args c bound.toList
       for ((dst,tmp),f) in (bound.toList.zip results.toList).zip outs do
+        if dst == tmp then continue
         if f.type == some "word" then
           emit t.toSite ["set",dst,tmp]; emit t.toSite ["clear",tmp]
         else emit t.toSite ["move",tmp,dst]
@@ -249,12 +267,7 @@ mutual
     else if logical.isSome && t.text == "on" && next == "fail" then
       discard take; discard take
       expect "return"
-      let handler ← freshLabel
-      let after ← freshLabel
-      emit t.toSite ["jump",after]
-      emit t.toSite [handler ++ ":"]
-      logicalExit (t.toSite.token "return") logical.get!
-      emit t.toSite [after ++ ":"]
+      let handler ← returnHandler t logical.get!
       modify fun s => {s with recoveryLabel := some (handler,s.opened.length)}
     else if logical.isSome && t.text == "match" && next != "(" then
       discard take

@@ -352,7 +352,7 @@ mutual
     let t ← peek
     let c ← get
     let spelling := if c.placeNames.contains t.text then "" else t.text
-    if c.logicalFrame && ["edit","move"].contains spelling && (← peekAt 1).text != "(" then
+    if c.logicalFrame && ["edit","move","&"].contains spelling && (← peekAt 1).text != "(" then
       discard take
       return .unary t (← expression 12 (depth+1))
     let first : Expr ← match spelling with
