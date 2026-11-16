@@ -3017,5 +3017,14 @@
       "bytes": 1916857,
       "source_revision": "f1fbf06bffc354795010c95ec83bb134c0f40e7b"
     }
+  ],
+  "surface-frontend-cutover-20261116": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-frontend-cutover-20261116.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-frontend-cutover",
+      "bytes": 132508,
+      "source_revision": "2683810d20b751708e51167339f39c92450e88ea"
+    }
   ]
 }
