@@ -1,0 +1,17 @@
+{
+  "status":"prospective Source/binding acceptance and refusal selectors; no target execution or diagnostic-code prediction",
+  "acceptance":[
+    {"id":"consume-store-select","source":"source.vive","expected":"admit only after consuming-owner variant binding is implemented","obligation":"Dirty consumed once; stored WriteState is noncopy; destructive match introduces exactly the selected Clean/Dirty/Uncertain owner; every ordinary path settles it"},
+    {"id":"three-arm-nominal-closure","expected":"admit exact checked sealed Core variant payload roles only","obligation":"Cleaned(Clean), DirtyLeft(Dirty,word), NoReceipt(Uncertain,word) must match exact opaque nominal origins; Core arm storage/tag order is declaration-bound, not guessed"}
+  ],
+  "refusals":[
+    {"id":"retry-uncertain","replace":"match resolve(uncertain) {","with":"match retry_known(uncertain) {","expected":"refuse","obligation":"equal handle representation does not grant Dirty's replay operation to Uncertain"},
+    {"id":"reuse-consumed-dirty","replace":"state := flush_outcome(dirty);","with":"state := flush_outcome(dirty); again := flush_outcome(dirty);","expected":"refuse","obligation":"old Dirty is unavailable after variant-producing consume"},
+    {"id":"copy-stored-owner-variant","replace":"state := flush_outcome(dirty);","with":"state := flush_outcome(dirty); duplicate := state;","expected":"refuse","obligation":"noncopy owning carrier cannot be copied; an admitted destructive move would still leave the following match of state invalid"},
+    {"id":"abandon-stored-owner-variant","replace":"state := flush_outcome(dirty);","with":"state := flush_outcome(dirty); return Done();","expected":"refuse","obligation":"normal parent return cannot abandon whichever owner the active variant arm carries"},
+    {"id":"wrong-uncertain-terminal","replace":"match release_unknown(uncertain) {","with":"match close_clean(uncertain) {","expected":"refuse","obligation":"Uncertain requires its exact selected release duty, not Clean's terminal"},
+    {"id":"nonconsuming-success-contract","kind":"checked-Core-signature-neighbor","expected":"refuse binding","obligation":"a provider declaring Dirty retained on success while also returning an owner-bearing WriteState must not duplicate custody"},
+    {"id":"wrong-active-arm-nominal","kind":"checked-Core-signature-neighbor","expected":"refuse binding","obligation":"NoReceipt cannot physically carry Dirty while Source declares Uncertain, even if private handle fields are equal"}
+  ],
+  "limits":"Selectors are candidate contracts, not executed code or guessed diagnostic codes. A receiver must preserve exact changed Source/checked declarations and actual process exits. Core ordinary-error input-owner occupancy and trap cleanup remain an explicit integration decision before implementation/freeze of provider."
+}

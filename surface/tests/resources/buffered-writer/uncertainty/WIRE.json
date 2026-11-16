@@ -1,0 +1,16 @@
+{
+  "schema":"writer-uncertainty-candidate-wire-1",
+  "status":"manual candidate scalar transport, unrun; separate from original writer wire",
+  "entry":"run",
+  "parameters":[["a","Byte"],["b","Byte"],["should_resolve","Bool"],["guard","Guard"]],
+  "encoding":"tag*262144 + first_code*4096 + second_code*64 + third_code; absent codes zero",
+  "rows":[
+    {"id":"clean-complete","semantic_inputs":[17,33,false,0],"inputs":[17,33,0,0],"ok":true,"words":[0]},
+    {"id":"known-suffix-retry-seven","semantic_inputs":[17,33,false,0],"inputs":[17,33,0,0],"ok":true,"words":[290816]},
+    {"id":"unknown-zero-no-progress","semantic_inputs":[17,33,false,0],"inputs":[17,33,0,0],"ok":true,"words":[524288]},
+    {"id":"unknown-zero-complete-progress","semantic_inputs":[17,33,false,0],"inputs":[17,33,0,0],"ok":true,"words":[524288]},
+    {"id":"unknown-zero-partial-release-error-seven","semantic_inputs":[17,33,false,0],"inputs":[17,33,0,0],"ok":true,"words":[786880]},
+    {"id":"unknown-zero-resolved-complete","semantic_inputs":[17,33,true,0],"inputs":[17,33,1,0],"ok":true,"words":[1048576]}
+  ],
+  "limits":"Identical Unknown0 scores deliberately reveal no external progress. Wire observes neither private Report nor owning variant representation/padding. No public owning ABI is selected."
+}
