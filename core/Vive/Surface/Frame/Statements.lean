@@ -22,7 +22,18 @@ private def operation : Compile Unit := do
   let start ← peek
   let invoke ← accept "invoke"
   let op ← wordsUntil ["("]
-  let raw ← arguments
+  let args ← arguments
+  let raw ← if invoke && args.contains ".." then do
+    let some call ← lookupCall (start.toSite.token op) | problem start s!"unknown signature for {op}"
+    let formals := call.frame.formals
+    unless call.frame.entry.length == formals.length do problem start "forward named places from an expanded frame"
+    let (before,rest) := args.span (· != "..")
+    let after := rest.drop 1
+    unless !after.contains ".." && before.length+after.length ≤ formals.length do
+      problem start "expected one forwarded argument range within the call frame"
+    let forwarded := (formals.drop before.length).take (formals.length-before.length-after.length)
+    pure (before ++ forwarded.map (·.name) ++ after)
+    else pure args
   let words := if invoke then "call" :: op :: raw else op :: raw
   let targets := Source.Targets.indices words
   let mut out := #[]

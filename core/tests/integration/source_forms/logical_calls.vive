@@ -1,10 +1,12 @@
 # Both outputs are published on refusal; the caller binds them to other names.
-fn pair(val x:word) -> low high:word ! low high
+places x low high first second marker:word
+
+fn pair(val x) -> low high ! low high
   low = x
   high = x +% 1
   guard x < 8
 
-fn observe(val x:word) -> first second:word ! first second
+fn observe(val x) -> first second ! first second
   first, second = pair(x)?
 
 private record WordPair a:word b:word
@@ -21,6 +23,6 @@ fn recover_owned(val x:word) -> result:word
   left = x
   right = 1
   pack(pair, left, right)
-  invoke bump(pair, marker) ?
+  invoke bump(..) ?
   unpack(pair, a, b)
   return (a <<% 4) | marker

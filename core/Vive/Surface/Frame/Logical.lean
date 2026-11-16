@@ -9,6 +9,8 @@ structure Parameter where
   mode : String := ""
   deriving Inhabited
 
+abbrev PlaceTypes := Std.HashMap String String
+
 abbrev Signatures := Std.HashMap String (Array Token)
 
 structure Header where
@@ -24,29 +26,41 @@ private def symbol : Parse String := do
   unless Identifier.valid t.text (allowHyphen := true) do Surface.syntaxError t "expected a place name"
   return t.text
 
-private def parameters (stop : List String) (withMode : Bool) : Parse (List Parameter) := do
+private def parameters (stop : List String) (withMode : Bool) (defaults : PlaceTypes) : Parse (List Parameter) := do
   let mut fields := #[]
   while !stop.contains (← Surface.peek).text do
     let mode ← if withMode && (← Surface.peekAt 1).text != ":" && ["edit","take","val"].contains (← Surface.peek).text then
         pure (← Surface.take).text else pure ""
     let mut names := #[← symbol]
-    while (← Surface.peek).text != ":" do names := names.push (← symbol)
-    Surface.expect ":"
-    let ty ← parseWord ("," :: stop)
-    for n in names do fields := fields.push ⟨n,ty,mode⟩
+    while !(":" :: "," :: stop).contains (← Surface.peek).text do names := names.push (← symbol)
+    let ty ← if ← Surface.accept ":" then some <$> parseWord ("," :: stop) else pure none
+    for n in names do
+      let some type := ty <|> defaults[n]? | Surface.syntaxError (← Surface.peek) s!"missing type for '{n}'"
+      fields := fields.push ⟨n,type,mode⟩
     unless ← Surface.accept "," do break
   return fields.toList
 
-private def parseHeader (file : Option String) : Parse Header := do
+def placeTypes (path : String) (line : Nat) (text : String) (known : PlaceTypes) : Except String PlaceTypes := do
+  let read : Parse PlaceTypes := do
+    Surface.expect "places"
+    let xs ← parameters ["<eof>"] false {}
+    let mut types := known
+    for x in xs do
+      if types.contains x.name then Surface.syntaxError (← Surface.peek) s!"duplicate place type for '{x.name}'"
+      types := types.insert x.name x.ty
+    return types
+  return (← Pass.finish read {path,tokens := ← lexFrame path text line}).1
+
+private def parseHeader (file : Option String) (defaults : PlaceTypes) : Parse Header := do
   let site ← Surface.peek
   let vis ← if ← Surface.accept "private" then pure ["private"]
     else if ← Surface.accept "policy" then pure ["policy"] else pure []
   Surface.expect "fn"
   let n ← parseWord ["("]
   Surface.expect "("
-  let inputs ← parameters [")"] true
+  let inputs ← parameters [")"] true defaults
   Surface.expect ")"
-  let outputs ← if ← Surface.accept "->" then parameters ["!","=","<eof>"] false else pure []
+  let outputs ← if ← Surface.accept "->" then parameters ["!","=","<eof>"] false defaults else pure []
   let mut failure := #[]
   let mut errorOutputs := #[]
   if ← Surface.accept "!" then
@@ -81,7 +95,7 @@ private def parseHeader (file : Option String) : Parse Header := do
   return {declaration := {header, procedure := some ⟨n,frame,false⟩}, inputs,outputs,
           failure := failure.toList, expression := tail}
 
-def signature (path : String) (line : Nat) (text : String) : Except String (String × Array Token) := do
+def signature (path : String) (line : Nat) (text : String) (defaults : PlaceTypes) : Except String (String × Array Token) := do
   let ts ← lexFrame path text line
   let name := ts[1]!
   unless Surface.validName name.text && ts[2]!.text == "(" do
@@ -89,18 +103,18 @@ def signature (path : String) (line : Nat) (text : String) : Except String (Stri
   let signature := ts.extract 2 (ts.size-1)
   if signature.any (·.text == "=") then failAt path name.toSite "S_SIGNATURE" "signature cannot have a body"
   let tokens := #[name.toSite.token "fn",name] ++ signature ++ #[ts.back!]
-  discard <| Pass.finish (parseHeader none) {path,tokens}
+  discard <| Pass.finish (parseHeader none defaults) {path,tokens}
   return (name.text,signature)
 
 def header (path : String) (file : Option String) (line : Nat) (text : String)
-    (signatures : Signatures := {}) : Except String Header := do
+    (signatures : Signatures := {}) (defaults : PlaceTypes := {}) : Except String Header := do
   let mut tokens ← lexFrame path text line
   let i := if ["private","policy"].contains tokens[0]!.text then 3 else 2
   if tokens[i]?.any (·.text == ":") then
     let site := tokens[i+1]!
     let some sig := signatures[site.text]? | failAt path site.toSite "S_SIGNATURE" s!"unknown signature '{site.text}'"
     tokens := tokens.extract 0 i ++ sig ++ tokens.extract (i+2) tokens.size
-  return (← Pass.finish (parseHeader file) {path,tokens}).1
+  return (← Pass.finish (parseHeader file defaults) {path,tokens}).1
 
 /-- A value-producing arm has the same evaluation and publication rules as
     the corresponding statement in that branch. Tuple destinations are bound
@@ -173,7 +187,7 @@ private def operators (tokens : Array Token) : Array Token := Id.run do
   return out
 
 private def layout (path : String) (input : Array Token) : Except String (Array Token) := do
-  let tokens := operators (← expandStatic path input)
+  let tokens := operators input
   let mut result := #[tokens[0]!.toSite.token "{"]
   let mut levels : List Nat := []
   let mut i := 0
@@ -324,6 +338,7 @@ def lower (path : String) (file : Option String) (h : Header) (source : String)
     clearSuccess := cleanup [], clearFailure := cleanup h.failure
     readOnly := (h.inputs.filter fun p => p.mode.isEmpty && ["word","bool"].contains p.ty).map (·.name)
   }
+  let tokens ← expandStatic path tokens
   let inferred := inferredWords tokens h.inputs (sig.formals.filter (!·.live) |>.map fun f => ⟨f.name,f.type.getD "word",""⟩)
   let body ← Frame.lower path file sig (← layout path tokens) (some logical) shapes calls inferred
   return {h.declaration with body}
