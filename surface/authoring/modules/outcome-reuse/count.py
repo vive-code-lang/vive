@@ -85,7 +85,8 @@ def main():
         reachable=context.inspect(path,'run',dependencies=True)
         source_reply=context.inspect(path,'run',dependencies=True,output_format='source')
         auto_reply=context.inspect(path,'run',dependencies=True,output_format='auto')
-        assert source_reply['files']==edit.source_graph(path,path.read_bytes())[0].sources()
+        captured_files = edit.source_graph(path,path.read_bytes())[0].sources()
+        assert source_reply['files']==captured_files
         with tempfile.TemporaryDirectory() as directory:
             root=Path(directory)
             for name,text in source_reply['files'].items():
@@ -98,7 +99,7 @@ def main():
         assert reachable['functions']['policy.combine']['body'].startswith('{')
         assert 'omitted' in selected['functions']['policy.combine']['body']
         full=[dict(command='read-sources',source=request_source),
-              dict(revision=snapshot['revision'],files=edit.source_graph(path,path.read_bytes())[0].sources())]
+              dict(revision=snapshot['revision'],files=captured_files)]
         first=[dict(command='context',source=request_source,entry='run'),selected]
         follow=[dict(command='context',source=request_source,entry='run',expand=['policy.combine']),expanded]
         exchanges.append(dict(client=client,full_source=full,

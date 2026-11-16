@@ -89,7 +89,8 @@ def main():
                            for form in ('structured', 'source', 'auto')}
                 selected = context.inspect(path, 'run')
                 structured = replies['structured']; revision = structured['revision']
-                assert replies['source']['files'] == edit.source_graph(path,path.read_bytes())[0].sources()
+                captured_files = edit.source_graph(path,path.read_bytes())[0].sources()
+                assert replies['source']['files'] == captured_files
                 assert all(reply['revision']==revision for reply in [*replies.values(), selected])
                 assert set(structured['functions']) == {'run', 'policy.combine'}
                 assert structured['functions']['run']['declaration'] == path.read_text().splitlines()[-1]
@@ -105,7 +106,7 @@ def main():
                     assert context.inspect(restored/path.name, 'run', dependencies=True) == structured
                 request = dict(command='context', source=path.name, entry='run')
                 forms = dict(plain_source=[dict(command='read-sources', source=path.name),
-                    dict(revision=revision, files=edit.source_graph(path,path.read_bytes())[0].sources())],
+                    dict(revision=revision, files=captured_files)],
                     selected_api=[dict(command='api', source=path.name, entry='run'), api],
                     selected_context=[request, selected],
                     reachable_context=[dict(request, dependencies=True), structured])
