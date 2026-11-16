@@ -4,6 +4,32 @@ Continue autonomously on main; no owner pause. Root integrates focused Conventio
 Commits, preserves teammate history and verifies every push notice. Read
 [PLAN](PLAN.md), [PROGRESS](PROGRESS.json) and local instructions for active holds.
 
+## Active checkpoint — November 16 follow-up
+
+No active hold. The [post-Lean review](../docs/research/lean-surface-contract-derivation.md)
+is current-source/Codex analysis: the second Fable 5.2 max attempt hit quota
+without a final report. Its error is preserved separately from the successful
+first consultation. Continue implementation; retry Fable when capacity returns.
+
+Inline budget advice and whole-program auto exclusions are implemented without
+new admission or default changes. The latest focused checks pass 33 methods per
+Python mode, plus 26 separate eligibility methods per mode. The compiler build
+exits 0 and the shared deep8 Core control stays byte-identical.
+
+[Binding drafts](authoring/binding-drafts/README.md) remain internal and preserve
+explicit refinements/options. At `034e3dce7`, seven contexts pass 28 Reference /
+56 native observations: 82 commands, runner and supervisor all exit 0. Template
+plus mapping costs 130/133 tokens versus explicit Source 103/105. Do not select
+new per-binding sidecar syntax from that loss. Next compare reusable checked
+Source contracts; full-module inspect already exposes actual owning plans.
+
+Fresh writer intake at `ea5b0d87a` replays the original packet through Lean:
+18 Reference / 36 native observations plus reused faults and five refusals,
+137 expected statuses. Its first zero-command ViveSourceIO preflight failure
+and corrected run remain separate. This is not a fresh full language suite.
+See [HANDOVER](../HANDOVER.md) and PROGRESS for pins and limits; dated checkpoints
+below retain their original compiler/evidence scope.
+
 ## Frontend qualification
 
 Build `surfaceCompiler` with the toolchain in `core/lean-toolchain`. Standalone modules, package definitions and Surface bodies in Core frames use the shared Lean expression parser, elaborator and procedure lowerer. The [build guide](BUILDING.md#choose-the-entry-point) identifies which entry supplies each signature. The documented `sum_to(20)` example returned 210 in Core Reference and as a compiled executable on M5.

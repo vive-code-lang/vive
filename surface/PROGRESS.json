@@ -98,7 +98,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "a34778977225be66af033bbbda24b6907a4016da",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Implement shared checked call planning for a consuming-owner three-arm result, coordinating batched structured-body lowering.",
+  "next_milestone": "Evaluate reusable checked Source contracts and focused provider queries; retain binding drafts as an internal experiment after their finite mapping-cost loss.",
   "milestones": [
     {
       "id": "S0",
@@ -600,13 +600,13 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "Known-prefix writer controls pass7b5ad55b2: original8+acquisition4+prefix4,32publicReference/64native,8reusedprivate-model-state,3native+1model same-scorefaults;Sourceunchanged.",
-    "published_checkpoint": "2d03dfdce",
+    "status": "Lean frontend intake and scalar binding-draft behavior pass; inline planning recovery is published. Second Fable review ended on usage quota without a final report.",
+    "published_checkpoint": "bb2616391",
     "current_Core": {
-      "source_revision": "87c38d5e3",
-      "build": "Incremental pinned Lake build packageCore/vive/nativeC/declarations actual0; /tmp/vive-final-package-pin-intake-20261115/build.log",
-      "reviewed_boundary": "87c38d5e3d260e647c776502ad434c116b2c1989",
-      "limits": "Existing shared cache, not clean-room or native refinement."
+      "source_revision": "7154a61e457bfc4fc10f23fcc0d30475135f577c",
+      "build": "Required developer tools built locally at7154, exit0; declarations separately exit0. Later Surface-only diagnostic build/check receipts are separate.",
+      "reviewed_boundary": "a34778977225be66af033bbbda24b6907a4016da",
+      "limits": "Lean cutover is delivered; old Python full662c remains historical. Prebuilt downstream tools and finite native tests are not a clean-room/native proof."
     },
     "constraints": [
       "Private custody helpers do not approve producer/runtime, grant public facts or change --expect.",
@@ -624,15 +624,16 @@
       "docs/spec/"
     ],
     "latest_full_pass": {
-      "revision": "f4bed83fe120a40420c05e3f9d806da31a99efc7",
-      "methods": 2856,
-      "seconds": 541.85,
-      "supervisor_seconds": 545.752,
+      "revision": "662c4667a",
+      "status": "passed",
+      "methods": 2877,
+      "seconds": 518.44,
+      "supervisor_seconds": 522.464,
       "actual_test_exit": 0,
-      "actual_supervisor_exit": 0,
+      "supervisor_exit": 0,
       "HEAD_unchanged": true,
-      "scope": "Includes outcome inputs, mixed package intake, Words task roots and pure setup matching; precedes setup completion policies.",
-      "raw": "/tmp/vive-words-match-full-20261115"
+      "retained_evidence": "docs/research/results/consuming-variant-linux.json",
+      "scope": "Historical pre-Lean Python frontend full regression, not a new full-suite qualification of the Lean cutover."
     },
     "current_gates": {
       "scalar_child": "surface/tests/concurrency/scalar-pair/QUALIFIED.json",
@@ -657,7 +658,9 @@
       "setup_completion": "surface/tests/concurrency/setup-completion/QUALIFIED.json",
       "buffered_writer": "surface/tests/resources/buffered-writer/QUALIFIED.json",
       "writer_acquisition": "surface/tests/resources/buffered-writer/acquisition/QUALIFIED.json",
-      "writer_prefix": "surface/tests/resources/buffered-writer/prefix/QUALIFIED.json"
+      "writer_prefix": "surface/tests/resources/buffered-writer/prefix/QUALIFIED.json",
+      "consuming_variant": "surface/tests/resources/buffered-writer/uncertainty/QUALIFIED.json",
+      "Lean_cutover_intake": "docs/research/results/lean-surface-intake-20261116.json"
     },
     "imported_effect_correction": {
       "implementation": "34358e6d3",
@@ -671,10 +674,9 @@
       "full_run": "Latest full2820 at20998 includes correction; earlier2796 predates it."
     },
     "next": {
-      "task": "Compare provider-contract derivation and per-function lowering using the shared checked call metadata; retain explicit settlement policy.",
-      "status": "Guarded native89bd and corrected full662c pass; retained raw preserves original failed full. Peer ec93 has targeted34tests0 and unchanged standalone products.",
-      "constraints": "Preserve original/additive cohorts, Source snapshots, exact custody, explicit foreign authority and required semantic admission facts; no speculative performance/default change.",
-      "Linux_intake": "Final Core87c integratedef17,build0/46.379s,95Source normal/-O0,mixed-check0,mixed-oracle0,3-case normalpackage runner0."
+      "task": "Compare reusable closed Source contracts and focused checked provider queries before adopting dedicated binding syntax. Explain existing call-planning exclusions without widening eligibility.",
+      "status": "Internal scalar drafting and seven-context explicit/draft behavior replay pass. Template+mapping130/133tokens loses to explicit Source103/105; no compression/whole-agent gain.",
+      "constraints": "Preserve explicit ranges/policy, source snapshots, exact custody, authority/freshness, old counterexamples and independent native output observations. Existing inspect already exposes actual owning plans; avoid a duplicate inquiry unless a missing use case is demonstrated."
     },
     "retention": {
       "verified": [
@@ -693,9 +695,17 @@
         "mixed-package-task-projection-linux",
         "prelude-matching-linux",
         "setup-completion-linux",
-        "buffered-writer-linux"
+        "buffered-writer-linux",
+        "buffered-writer-acquisition-linux",
+        "buffered-writer-prefix-linux",
+        "fable-direction-review-20261116",
+        "consuming-variant-linux",
+        "consuming-variant-authoring-controls",
+        "lean-surface-intake-20261116",
+        "binding-drafts-linux-20261116"
       ],
-      "pending": "writer acquisition and known-prefix raw groups"
+      "pending": null,
+      "catalog_groups": 263
     },
     "atlas": {
       "port": 8791,
@@ -708,8 +718,12 @@
     },
     "cleanup": {
       "owned_Rust_outputs": 0,
-      "native_outputs": "All current receiver-owned ELF outputs retired after consumers.",
-      "retained_cache": "Shared active Core .lake/build, about2GiB, needed for imminent gates."
+      "binding_draft_ELF_outputs_retired": 8,
+      "binding_draft_allocated_bytes_recovered": 131072,
+      "active_Core_build_cache": "2.5GiB deliberately retained for continuing compiler work; no unknown/shared cache cleanup.",
+      "writer_ELF_outputs_retired": 6,
+      "writer_allocated_bytes_recovered": 208896,
+      "redundant_archival_verification_bytes_recovered": 6762496
     },
     "peer_controls": {
       "mixed_width_native": "surface/tests/concurrency/result-workers/STATUS.md#mixed-width-workers",
@@ -757,6 +771,80 @@
       "commands": 137,
       "runner_exit": 0,
       "retention": "verified-private-release-download-and-offline-restore"
+    },
+    "binding_draft_followup": {
+      "implementation": "38dddf73b",
+      "packet": "034e3dce7",
+      "component_methods_per_mode": 31,
+      "component_exits": [
+        0,
+        0
+      ],
+      "runtime_status": "passed",
+      "actual_runner_exit": 0,
+      "supervisor_exit": 0,
+      "commands": 82,
+      "reference_observations": 28,
+      "native_observations": 56,
+      "independent_contexts": 7,
+      "scope": "explicit/draft x inline/shared; nativeO0/O2; prebuilt-tool finite development replay, not fresh full qualification",
+      "cost_control": {
+        "explicit_source_tokens": [
+          103,
+          105
+        ],
+        "template_tokens": [
+          95,
+          97
+        ],
+        "mapping_tokens": [
+          35,
+          36
+        ],
+        "generator_tokens": [
+          790,
+          803
+        ],
+        "shared_provider_tokens": [
+          126,
+          126
+        ],
+        "tokenizers": [
+          "cl100k_base",
+          "o200k_base"
+        ],
+        "result": "mapping presentation loses; provider/query/teaching/repair/whole-agent totals unmeasured"
+      },
+      "retained_evidence": "docs/research/results/binding-drafts-linux-20261116.json"
+    },
+    "second_fable_review": {
+      "status": "incomplete-usage-limit",
+      "actual_exit": 1,
+      "is_error": true,
+      "requested_primary_model": "claude-fable-5-2",
+      "requested_effort": "max",
+      "reported_models": [
+        "claude-fable-5-2",
+        "claude-haiku-5-5"
+      ],
+      "completed_final_report": false,
+      "next": "Resume when model capacity is available; implementation proceeds independently.",
+      "retained_status": "docs/research/results/lean-surface-intake-20261116.json"
+    },
+    "latest_focused_check": {
+      "methods_per_mode": 33,
+      "actual_exits": [
+        0,
+        0
+      ],
+      "compiler_build_exit": 0,
+      "shared_deep8_Core_byte_identical": true,
+      "scope": "Component diagnostics/drafts/ownership/receiver controls; not a full or new native runtime run.",
+      "additional_eligibility_methods_per_mode": 26,
+      "additional_eligibility_exits": [
+        0,
+        0
+      ]
     }
   },
   "history": {

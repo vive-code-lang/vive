@@ -25,8 +25,8 @@ See the [research and next gates](../../../docs/research/lean-surface-contract-d
 
 Implementation `38dddf73b`; independent packet `034e3dce7`. The
 [seven-context replay](../../tests/authoring/binding-drafts/README.md) passes
-28 Reference and56 native observations, explicit/draft × inline/shared, native
-O0/O2. All82 commands and runner/supervisor exit0. This is finite development
+28 Reference and 56 native observations, explicit/draft × inline/shared, native
+O0/O2. All 82 commands and runner/supervisor exit 0. This is finite development
 evidence with prebuilt tools, not clean-room qualification or a fresh full suite.
 
 The first mapping presentation **loses tokens** on exact recorded inputs:
@@ -41,9 +41,14 @@ The first mapping presentation **loses tokens** on exact recorded inputs:
 | Common provider, separate | 126 | 126 |
 | Generator implementation, separate | 790 | 803 |
 
-[Counts](counts.json) use tiktoken0.12.0. The mapping is an experimental input,
+[Counts](counts.json) use tiktoken 0.12.0. The mapping is an experimental input,
 not shipped syntax. Provider lookup, teaching, rechecks, repairs and whole-agent
 totals remain unmeasured; hiding those costs cannot turn this into a gain.
 Retain drafting as a correctness/tooling experiment. Do not adopt a per-binding
 sidecar as a compression strategy on this evidence. Next compare reuse of an
 already checked Source contract before proposing dedicated syntax.
+
+[Retained runtime and cost inputs](../../../docs/research/results/binding-drafts-linux-20261116.json)
+restore from the private Release; downloaded inventory and original/restored
+saved-reader checks all exit 0. The retained development packet is not a fresh
+full-suite qualification.

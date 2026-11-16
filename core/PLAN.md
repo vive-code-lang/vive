@@ -109,7 +109,7 @@ change Core custody or silently authorize data loss.
 The later [authoring controls](../surface/authoring/consuming-variants/README.md)
 retain a hand-written Core control and a separately corrected close-error policy.
 Ten contexts match the fused shared Source candidate, but do not cover all policy
-arms. Source remains below its minimum2x gate; common provider cost stays visible.
+arms. Source remains below its minimum 2x gate; common provider cost stays visible.
 Literal-formal write refusal is required semantic admission, not an optimization
 failure. Preserve it while comparing transports. This study motivates simpler
 checked binding reuse and per-function planning, not a new Core object model or

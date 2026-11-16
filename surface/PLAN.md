@@ -15,7 +15,7 @@ Multiple owners and owning nesting still need explicit aggregate cleanup policy.
 The [post-Lean review](../docs/research/lean-surface-contract-derivation.md)
 now has an internal scalar binding-draft experiment with existing syntax and
 explicit refinements. Its seven-context behavior replay passes, but template+
-mapping130/133 tokens loses to explicit Source103/105. Keep that negative result;
+mapping 130/133 tokens loses to explicit Source 103/105. Keep that negative result;
 do not adopt a new sidecar or binding syntax from it. Next compare reuse of
 already checked Source contracts and existing module `inspect` plans before
 extracting another inquiry. Count provider, teaching, generated-text and repair

@@ -3,7 +3,7 @@
 Source inspection: `7154a61e4` / `ea5b0d87a`, November 16, 2026. This is
 Codex's follow-up to the [first completed Fable review](fable-direction-review.md),
 including a separate read-only Codex review. It is not a second Fable conclusion.
-The requested second Fable 5.2 maximum-effort run ended with process1 and a usage
+The requested second Fable 5.2 maximum-effort run ended with process 1 and a usage
 limit before returning a report. Usage names Fable 5.2 and a Haiku 5.5 helper;
 no completed advice or new model consensus is available from that attempt.
 
@@ -70,11 +70,11 @@ bindings, general OS uncertainty, durability or native refinement.
 ## Cost and syntax gates
 
 The first bounded [drafting experiment](../../surface/authoring/binding-drafts/README.md)
-is implemented. Its seven-context explicit/draft replay passes28 Reference and56
+is implemented. Its seven-context explicit/draft replay passes 28 Reference and 56
 native observations at `034e3dce7`, including a provider that writes retained
 inputs, Err0, invalid error64 and unchanged failure sentinels. The candidate
-template plus mapping costs130/133 tokens versus explicit Source103/105;
-provider126/126 and generator790/803 remain separate. This mapping presentation
+template plus mapping costs130/133 tokens versus explicit Source 103/105;
+provider 126/126 and generator 790/803 remain separate. This mapping presentation
 loses before unmeasured teaching/query/repair costs. Keep it internal; prioritize
 reuse of already checked contracts instead of a new per-binding sidecar syntax.
 
@@ -88,7 +88,7 @@ Compare ordinary explicit prototypes, generated ordinary prototypes and only
 then dedicated binding syntax. Count mapping inputs, provider lookup, teaching,
 repairs and generated text. Reuse existing modules when sharing a contract
 already removes repetition. Omitted refinements or named outcomes are not free
-savings. Mechanical derivation alone establishes no minimum2x whole-agent gain.
+savings. Mechanical derivation alone establishes no minimum 2x whole-agent gain.
 Keep scalar/resource/composition/maintenance families and source/visible/provider
 totals separate; require repeatable gains over strong equivalent controls.
 

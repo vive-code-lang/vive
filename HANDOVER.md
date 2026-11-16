@@ -1,55 +1,74 @@
 # Vive recovery checkpoint
 
-Continue autonomously on main; no owner pause. Root owns index, HEAD and staging.
-No active qualification hold. Read [Surface STATE](surface/STATE.md), its plan
-and `.local/LOCAL_AGENTS.md`. Preserve small Conventional Commits and peer history.
+Continue autonomously on `main`; no owner pause or active qualification hold.
+Root owns index, HEAD and staging. Read `.local/LOCAL_AGENTS.md`,
+[surface/STATE.md](surface/STATE.md) and [surface/PLAN.md](surface/PLAN.md).
+Preserve small Conventional Commits and peer history; verify every push broadcast.
 
-The owner-requested [Fable 5.2 direction review](docs/research/fable-direction-review.md)
-is complete, actual model `claude-fable-5-2`, max effort, process0/no model error.
-Sanitized consultation and combined implementation evidence are private Release,
-fresh-download, inventory, restore and offline-inspection verified. Catalog258
-includes the peer production-lift group. No optimization win follows from advice.
+## Current implementation
 
-First recommendation is implemented51d6c17b8: shared closed call roles, one
-consumed input and a success-only owning variant, with selected-owner cleanup.
-Both immediate and stored selection work. Existing scalar variants, operation
-syntax, explicit settlement and public ABI remain. Imported consuming variants
-stay excluded; the merged adapter queries the actual plan before refusing only
-consumed variants, preserving non-variant providers. No implicit successful discard.
+The frontend is Lean under `core/Vive/Surface/`. Standalone modules, mixed
+package members and framed procedures share it. The Python compiler is retired;
+Python remains host tooling. Upstream cutover/recovery `7154a61e4` retains its
+separate M5/Xeon evidence. Do not restore old compiler files or imply old Python
+full-suite receipts are fresh Lean qualification.
 
-[Guarded gate89bd](surface/tests/resources/buffered-writer/uncertainty/QUALIFIED.json):
-six original histories12Reference/24native; three separate cleanup controls
-6Reference/12native; six reused same-report replay faults caught by actual file
-bytes/events. Five Source and two missing-grant refusals.137commands130zero+
-2expected1+5expected2, runner/supervisor0; stable source/tools/Lean/provider guards.
-Six ELF outputs retired204,800allocated bytes. Synchronous stopped access, not
-async quiescence/OS uncertainty/durability/native correctness proof.
+Published implementation checkpoints: `ea5b0d87a` fixes the receiver's local
+ViveSourceIO dependency capture; `2a11be628` adds structured inline-budget advice;
+`38dddf73b` adds internal scalar binding drafts; `7dd72800b` explains auto profile
+exclusions without changing whole-program eligibility, defaults or admission.
+Plans/research at `6174ca877` and cost disposition `bb2616391`.
 
-The first fullb654 FAILED (2,876tests/510.438s,107errors/twofailures). Preserve it:
-82module-adapter protocol errors fixed6cc;25missing tiktoken were wrong system
-Python. Bool jump-count assertion corrected63fb after10Reference/20native truth
-observations. Corrected full662c PASSES2,877tests/518.440s, actual/supervisor0,
-stableHEAD. Both fulls are [retained separately](docs/research/results/consuming-variant-linux.json).
-No failed receipt was relabeled as a pass. Use `.venv/bin/python` and its PATH.
+The second requested Fable 5.2 maximum-effort review ended with process 1,
+`is_error:true` and a usage limit before returning a report. Usage names
+Fable 5.2 and a Haiku 5.5 helper. No completed second report or consensus exists.
+Resume it when capacity returns; implementation is not blocked on that review.
+The first [completed review](docs/research/fable-direction-review.md) remains
+valid at its historical source pins. [Current inspected-source findings](docs/research/lean-surface-contract-derivation.md)
+are attributed to Codex and its separate read-only reviewer.
 
-Peer a7b4ca09c is merged at ec93ac206, preserving113 production lifts and typed
-file-call work.34affected tests pass; both standalone emitted Core products are
-byte-identical to89bd. No new full/native gate is attributed to this later merge.
-That intake used draft 211 / contract 223 and the earlier `edc9eaf02` review. Its Core tools were built at `61b` (exit 0, 47.22 s). The [current source review](docs/spec/sources.lock.json) covers 850 paths at `a34778977`, with both generated editions checked.
+## Evidence and limits
 
-Next: strengthen authoring comparisons, derived contracts and per-function
-lowering using the existing ModuleContract/PackageEmitter path. The study is
-maintained under surface/authoring/consuming-variants/: handCore/fusedSource
-finite comparisons, an extra CloseErr7 counterexample and explicit token losses.
-Original Source1226/1229 vs maintained original Core1031/1037 tokens; fused sharedSource865/866
-vs correctedCore1055/1061 (cl100k/o200k), common provider847/850 separate. Not2x,
-not whole-agent cost. Fused inline refuses S_LIMIT; keep it INVALID. HandCore's
-previously unexercised CloseErr code-position bug is reproduced separately; no
-all15-policy equivalence claimed. Study raw is [Release/download/restore verified](docs/research/results/consuming-variant-authoring-controls.json).
+Required tools built at 7154, exit 0; declarations separately0. The fresh writer
+intake at `ea5b0d87a` passes 137 expected command statuses:18 Reference / 36 native,
+six reused replay-fault observations and five Source refusals. Original six
+histories and three cleanup controls remain separate. The first local-package
+preflight failure ran zero language commands and is retained separately.
+[Intake retention](docs/research/results/lean-surface-intake-20261116.json).
 
-Earlier writer original8/acquisition4/prefix4 and their source/program receipts
-remain separate and release-verified. Shared active Core cache (~2GiB) retained;
-no owned Rust outputs. Standalone modules, package definitions and framed procedures use the shared Lean Surface frontend. The [Surface checkpoint](surface/STATE.md#frontend-qualification) links the M5/Xeon compiler, rebuild and native measurements. Atlas8791 remainsD210 before latest evidence;8787 belongs
-to another project. Last publishedb654; later fixes/intake/retention/checkpoints
-need push and a verified broadcast. No language completion, native theorem,
-speed/size, whole-agent minimum2x or full-database parity claim.
+The binding-draft packet `034e3dce7` passes 28 Reference / 56 native observations
+across seven manual contexts, explicit/draft × inline/shared, native O0/O2.
+All 82 commands and runner/supervisor exit 0. Prebuilt-tool finite development
+replay, not clean-room/full qualification. Eight owned executables retired,
+recovering 131,072 allocated bytes. [Packet](surface/tests/authoring/binding-drafts/README.md).
+The [binding runtime/cost retention](docs/research/results/binding-drafts-linux-20261116.json)
+and intake inventories are Release/download/restore/saved-reader verified.
+Catalog now contains 263 groups, preserving all prior entries.
+
+The first draft mapping presentation loses: template + mapping 130/133 tokens versus
+explicit Source 103/105 (cl100k/o200k). Common provider 126/126 and generator 790/803
+are separate; agent/query/teaching/repair costs unmeasured. Keep the experiment
+internal; do not adopt a per-binding sidecar as compression syntax.
+[Exact inputs/counts](surface/authoring/binding-drafts/README.md).
+
+Latest focused feedback/draft/component check: 33 methods normal and optimized
+Python each exit 0; 26 additional auto/copyable/signed eligibility methods per
+mode also exit 0. Rebuilt surfaceCompiler 0; shared deep8 Core byte-identical.
+The last full 662c passes 2,877tests on the old Python compiler: historical, not a
+new Lean full pass. Its failed predecessor and all writer/authoring cohorts stay
+in their [retained studies](docs/research/results/consuming-variant-linux.json).
+
+## Next implementation
+
+Compare reuse of already checked Source contracts and focused module inspection
+before adding binding grammar or another inquiry. Existing full-module inspect
+already returns actual ownership-aware plans. A partial signature lacks module
+resource/finalizer context; reuse the actual binder if a missing use case is
+shown. Preserve explicit domains, nominal policies, per-exit custody, loans,
+foreign grants and original/staged freshness. Auto profile widening remains open.
+
+Keep prior CloseErr7, Source token losses, same-score/native-effect faults and
+all resource profiles including SSH. Native refinement, general resources and
+concurrency, full database parity/deployment and minimum 2x whole-agent gains
+remain open. No source/ABI/default change follows from the latest experiments.
+Shared active Core cache (~2.5GiB) is retained for continuing work; no Rust outputs.
