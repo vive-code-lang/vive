@@ -139,9 +139,9 @@ private fn wav_info_find(edit entries:ref<Vector<WaveInfoEntry>>, key byMux:word
   scan:
   invoke vector_get(entries, ..) else absent
   if byMux == 0
-    ref.field(field, item, raw)
+    field = &item.raw
   else
-    ref.field(field, item, mux)
+    field = &item.mux
   ref.word(code, field)
   drop(field)
   drop(item)
@@ -154,10 +154,10 @@ private fn wav_info_find(edit entries:ref<Vector<WaveInfoEntry>>, key byMux:word
   fail
 
 private fn wav_info_put(edit entries:Vector<WaveInfoEntry>, edit src, edit id:word, at len:word)
-  let raw mux index:word, view:ref<Vector<WaveInfoEntry>>, item:WaveInfoEntry, text:PackedBytes
+  let raw mux index:word, item:WaveInfoEntry, text:PackedBytes
   raw, mux = wav_info_codes(edit id)?
   zero = 0
-  ref.local(view, entries)
+  view = &entries
   invoke wav_info_find(view, raw, zero, index) -> present, missing
   present:
   drop(view)
@@ -237,7 +237,7 @@ private fn wav_info_field(dst, edit pos, key n:word) -> at next:word
 
 private fn wav_info_write_value(edit dst, edit pos, key:word, edit item:ref<WaveInfoEntry>)
   let value:ref<PackedBytes>, n at next byte:word
-  ref.field(value, item, text)
+  value = &item.text
   invoke packed_len(value, n) else release
   guard n != 0 else done
   field:
@@ -311,7 +311,7 @@ fn wav_info_encode(edit src, edit dst, exact pipe prefix:word) -> written
   reserve = 4
   invoke vector_init(entries, reserve) ?
   invoke wav_info_read(..) else failed
-  ref.local(view, entries)
+  view = &entries
   invoke wav_info_render(view, ..) else release
   drop(view)
   drop(entries)
