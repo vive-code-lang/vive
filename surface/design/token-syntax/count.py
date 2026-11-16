@@ -1,6 +1,7 @@
 """Recount the design sketches and the physical production corpus with o200k_base."""
 from collections import Counter
 from pathlib import Path
+import argparse
 import re
 import subprocess
 
@@ -108,6 +109,9 @@ def omit_payloads(path, text):
     return TABLE.sub(keep_declaration, text), removed
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--working-tree", action="store_true", help="also count the current production implementations")
+    args = parser.parse_args()
     paths = subprocess.check_output(["git", "ls-tree", "-r", "--name-only", BASE,
                                      "--", "core/std", "ports"], cwd=ROOT, text=True).splitlines()
     paths = [p for p in paths if p.endswith(".vive") and not EXCLUDED_DIRECTORIES.intersection(Path(p).parts)]
@@ -142,6 +146,9 @@ def main():
         current, _ = omit_payloads(path, omit_comments(physical[path]))
         row = Counter(core=tokens(eligible), surface=tokens(current))
         totals.update(row)
+        if args.working_tree:
+            source, _ = omit_payloads(path, omit_comments((ROOT / path).read_text()))
+            totals["working_tree"] += tokens(source)
         totals.update(full_core=tokens(code), outside_procedures=tokens(PROC.sub("", eligible)))
         if path in sketches:
             proposed, _ = omit_payloads(path, omit_comments(sketches.pop(path)))
