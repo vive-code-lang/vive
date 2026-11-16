@@ -1,0 +1,104 @@
+"""Time the same procedures in one file and in a file-import graph, separately from their execution."""
+import argparse
+import gc
+import json
+import math
+import platform
+import statistics
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[4]
+sys.path.insert(0, str(ROOT))
+from surface.compiler.source_units import lower
+
+HEADER = 'proc item_{i} in x:word out?:word ok = out err ='
+CORE = '''  locals mixed:word
+  xor mixed x 0x9e3779b9
+  lt mixed 256 -> small large
+small: set out mixed
+  return ok
+large: shr out mixed 4
+  return ok'''
+SURFACE = '''surface {
+  mixed := x ^ 0x9e3779b9;
+  if mixed < 256 { return mixed; }
+  return mixed >> 4;
+}'''
+
+
+def fixture(directory, body, count, per_file):
+    directory.mkdir(parents=True, exist_ok=True)
+    units = {}
+    for start in range(0, count, per_file):
+        file = directory / f'unit{start}.vive'
+        text = ''.join(HEADER.format(i=i) + '\n' + body + '\nend\n' for i in range(start, min(count, start + per_file)))
+        file.write_text(text)
+        units[str(file)] = text
+    root = directory / 'app.vive'
+    root.write_text(''.join(f'import {Path(p).name}\n' for p in units))
+    return root, units
+
+
+def measure(action):
+    start = time.perf_counter_ns()
+    action()
+    return (time.perf_counter_ns() - start) / 1e6
+
+
+def exponent(points):
+    x, y = zip(*[(math.log(n), math.log(ms)) for n, ms in points])
+    return statistics.covariance(x, y) / statistics.variance(x)
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--work', required=True, type=Path)
+    p.add_argument('--output', required=True, type=Path)
+    p.add_argument('--sizes', nargs='+', type=int, default=[16, 32, 64, 128, 256, 512, 1024])
+    p.add_argument('--rounds', type=int, default=5)
+    a = p.parse_args()
+    compiler = ROOT/'core/.lake/build/bin/vive'
+    native = ROOT/'core/.lake/build/bin/nativeC'
+    rows = []
+    for files in ('single', 'imported'):
+        for n in a.sizes:
+            row = dict(layout=files, procedures=n)
+            for arm, body in [('core', CORE), ('surface', SURFACE)]:
+                root, units = fixture(a.work/files/str(n)/arm, body, n, n if files=='single' else 4)
+                row['files'] = len(units)
+                def check():
+                    result = subprocess.check_output([compiler, 'check', root], text=True)
+                    if result.strip() != f'checked {n} procedures':
+                        raise ValueError(result)
+                def export():
+                    subprocess.run([native, 'export', root, 'item_0', 'vive_entry'], stdout=subprocess.DEVNULL, check=True)
+                def frontend():
+                    for name, text in units.items():
+                        lower(name, text)
+                actions = {'check': check, 'native_export': export}
+                if arm == 'surface':
+                    actions['frontend'] = frontend
+                trials = {}
+                for key, action in actions.items():
+                    action()  # Separate filesystem and import warmup from recorded trials.
+                    trials[key] = []
+                    for _ in range(a.rounds):
+                        gc.collect()
+                        trials[key].append(measure(action))
+                row[arm] = trials
+            rows.append(row)
+            print(files, n, {arm:{key:round(statistics.median(v),2) for key,v in row[arm].items()} for arm in ('core','surface')},flush=True)
+            a.output.write_text(json.dumps(dict(host=platform.platform(),rows=rows),indent=2)+'\n')
+    slopes = {}
+    for layout in ('single','imported'):
+        by_size = [r for r in rows if r['layout']==layout]
+        slopes[layout] = {key:exponent([(r['procedures'],statistics.median(r[arm][mode])) for r in by_size[-4:]])
+                          for arm in ('core','surface') for mode in by_size[0][arm] for key in [arm+'_'+mode]}
+    a.output.write_text(json.dumps(dict(host=platform.platform(),rows=rows,exponents=slopes),indent=2)+'\n')
+
+
+if __name__ == '__main__':
+    main()

@@ -44,7 +44,7 @@ structure Snapshot where
 
 private def Snapshot.source (s : Snapshot) : Result Checked :=
   let texts := s.modules.toList.map fun m => (m.origin,String.intercalate "\n" m.lines.toList)
-  Compiler.fromFiles ⟨texts,Std.HashMap.ofList (s.modules.toList.map fun m => (m.origin,m.dependencies))⟩
+  Compiler.fromFiles {texts, dependencies := Std.HashMap.ofList (s.modules.toList.map fun m => (m.origin,m.dependencies))}
 
 private def label (n : Nat) := s!"ir{n}"
 

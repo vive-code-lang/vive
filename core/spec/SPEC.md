@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.210 / contract 222.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `87c38d5e3d260e647c776502ad434c116b2c1989`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.211 / contract 223.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `f39b59aa57ad648df236d6fafdfb1ee21c5bf40d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -199,6 +199,20 @@ caller information, including generic, method and resident references.
 information; they are not optional effect summaries. Keep the package driver
 and compiler protocol paired. Placement preserves the declared exits,
 writebacks, faults and grants; native rendering and linking remain trusted.
+
+#### File-authored procedures
+
+The file loader supports ordinary Core declarations, complete self-contained Surface modules and Surface bodies within a Core declaration. File imports resolve relative to the declaring file. Packages resolve logical module imports through their shared interfaces.
+
+```vive
+proc packet_word in src:bytes pos:word out?:word ok = out err =
+surface {
+  return Word(src.u32be[pos]);
+}
+end
+```
+
+The Core declaration owns the physical parameters, visibility, symbol and exits. The body can read words and views. `return expression;` initializes the fresh word on success. `return;` takes the refusal exit with the result vacant. A body marked `surface -> place {` instead returns into a writable word already live at entry. That word receives its new value on success and keeps its original value on refusal. Other incoming scalar parameters are copied into the Surface function's bindings. The implicit `Word` domain covers the unsigned 64-bit carrier. Complete Surface packages can declare additional nominal types and shared call contracts. Both body forms enter the normal Core checker, optimizer and native emitter.
 
 An ordinary call binds its operands to the callee’s named formals in declaration order. The caller can supply explicit operands, including reordered locations or projected byte windows. Omitting the operand list selects the first caller formals. A `val` word initializes a private binding, so mutations are local and the caller retains its original word on both exits. A call also passes the declared grants and returns their resulting states. Nested calls and joined workers follow the same rules. [Linked calls and FIFO service](../../core/tests/integration/linked_calls/)
 
@@ -2102,7 +2116,7 @@ A version match checks editorial alignment, not compiler refinement. The source-
 <!-- compatibility:start -->
 | Contract | Surface | Core target / current boundary | Connector |
 | --- | --- | --- | --- |
-| [VC-001](../../surface/spec/SPEC.md#vc-001) - Meaning and representation | scalar-0-subset | wrapping Core words; typed explicit-width signed operations and binary32/64 arithmetic; scalar-0 emits integer range guards; full-u64 bitwise OR in checked Core procedures. A private single-parameter float family checks both f32 and f64 at definition and selects a concrete body at each call. Typed storage reads the upper word of unsigned multiplication with mulhi. | scalar-0-only |
+| [VC-001](../../surface/spec/SPEC.md#vc-001) - Meaning and representation | scalar-0-subset | wrapping Core words; typed explicit-width signed operations and binary32/64 arithmetic; scalar-0 emits integer range guards; full-u64 bitwise OR in checked Core procedures. A private single-parameter float family checks both f32 and f64 at definition and selects a concrete body at each call. Typed storage reads the upper word of unsigned multiplication with mulhi. Explicit unsigned full-word Surface arithmetic and packed byte projections lower to native Core operations. | scalar-0-only |
 | [VC-002](../../surface/spec/SPEC.md#vc-002) - Evaluation and control | scalar-0-subset | linked checked procedures with named operands, private by-value words, ownership, protocol grants and ordinary success/refusal exits; bounded structured scalar lowering Certified repeated/literal scalar inputs also close through immutable host field/get/text-equality operations; actual non-val writebacks remain excluded. | scalar-0-only |
 | [VC-003](../../surface/spec/SPEC.md#vc-003) - Every outcome has a contract | scalar-and-stored-nominal-outcomes | checked outcome contexts; ordinary refusal propagation without implicit cleanup; owning-host no-transfer and separate worker live sets. A joined storage scope distinguishes four ordinary worker outcome combinations and retains its entire incoming state on launch refusal. A direct unwindowed call to a resolved nonempty local body with no ordinary refusal omits its unreachable refusal continuation during custody checking. Fault and byte-window preflight retain their own paths. Typed storage can explicitly discard a vacant scalar returned only on success. Checked storage producers can stage fresh success-only scalar outputs in private slots until successful return. An ordinary call may name one continuation for both outcomes. Each edge contributes its own checked state at the join. A trusted ordinary C provider can stage a fresh record of words on success. A refusal publishes none of its fields. Named alternatives carry the same checked payloads in storage and direct call matches. Borrowed cases retain the variant on both exits and lend payloads on a hit. | word-and-nominal-variant-results |
 | [VC-004](../../surface/spec/SPEC.md#vc-004) - Custody survives every path | bounded-synchronous-and-view-dependent-owners | System receipts, typed-storage ownership checks and explicit nominal host disposal grants. For a whole word buffer at a private foreign leaf, success changes custody and refusal preserves entry occupancy. Checked buffer contraction preserves every initialized element owner on either exit and retains the original backing on refusal. A mobile whole buffer may change worker or enter a capacity-one queue. A refused send retains its original descriptor and payload. | bounded-owners-and-private-typed-units |
@@ -2484,9 +2498,9 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Core/Check/SlotDeclarations.lean](../Vive/Core/Check/SlotDeclarations.lean) |
 | [core/Vive/Core/Parallel.lean](../Vive/Core/Parallel.lean) |
 | [core/Vive/Core/Optimize/Inputs.lean](../Vive/Core/Optimize/Inputs.lean) |
-| [core/Vive/Core/Native/Workers.lean](https://github.com/vive-code-lang/vive/blob/87c38d5e3d260e647c776502ad434c116b2c1989/core/Vive/Core/Native/Workers.lean) |
-| [core/Vive/Core/Native/RecordFields.lean](https://github.com/vive-code-lang/vive/blob/87c38d5e3d260e647c776502ad434c116b2c1989/core/Vive/Core/Native/RecordFields.lean) |
-| [core/Vive/Core/Native/RecordFieldsProof.lean](https://github.com/vive-code-lang/vive/blob/87c38d5e3d260e647c776502ad434c116b2c1989/core/Vive/Core/Native/RecordFieldsProof.lean) |
+| [core/Vive/Core/Native/Workers.lean](https://github.com/vive-code-lang/vive/blob/f39b59aa57ad648df236d6fafdfb1ee21c5bf40d/core/Vive/Core/Native/Workers.lean) |
+| [core/Vive/Core/Native/RecordFields.lean](https://github.com/vive-code-lang/vive/blob/f39b59aa57ad648df236d6fafdfb1ee21c5bf40d/core/Vive/Core/Native/RecordFields.lean) |
+| [core/Vive/Core/Native/RecordFieldsProof.lean](https://github.com/vive-code-lang/vive/blob/f39b59aa57ad648df236d6fafdfb1ee21c5bf40d/core/Vive/Core/Native/RecordFieldsProof.lean) |
 | [core/runtime/owned_channel.c](../runtime/owned_channel.c) |
 | [core/std/owned_channel.vive](../std/owned_channel.vive) |
 | [core/std/buffer_session.vive](../std/buffer_session.vive) |
@@ -2836,7 +2850,7 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/bench/static-methods/nested-disposal.vive](../bench/static-methods/nested-disposal.vive) |
 | [core/Vive/Core/Disposal/Issued.lean](../Vive/Core/Disposal/Issued.lean) |
 | [core/bench/static-methods/Aliases.lean](../bench/static-methods/Aliases.lean) |
-| [core/Vive/Core/ScalarOutputs.lean](https://github.com/vive-code-lang/vive/blob/87c38d5e3d260e647c776502ad434c116b2c1989/core/Vive/Core/ScalarOutputs.lean) |
+| [core/Vive/Core/ScalarOutputs.lean](https://github.com/vive-code-lang/vive/blob/f39b59aa57ad648df236d6fafdfb1ee21c5bf40d/core/Vive/Core/ScalarOutputs.lean) |
 | [core/spec/examples/discarded-owned-result.vive](examples/discarded-owned-result.vive) |
 | [core/spec/examples/discarded-scalar-result.vive](examples/discarded-scalar-result.vive) |
 | [core/Vive/Core/Disposal/InstanceReach.lean](../Vive/Core/Disposal/InstanceReach.lean) |

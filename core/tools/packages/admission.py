@@ -286,6 +286,9 @@ def admit(packages, compiler, compiler_id, store, work, stats):
                         compiler("admit", write(work / f"{idx}.full", full), dest)
                     result = json.loads(dest.read_bytes())
                     files = file_stamps([*result["files"], *authored])
+                    if result.get("usesSurface"):
+                        import mixed
+                        files.update(mixed.frontend_stamps())
                     if all(st[4] <= start for st in files.values()):
                         break
                 checked, reused, admitted = result["checked"], result["reused"], [p.identity]

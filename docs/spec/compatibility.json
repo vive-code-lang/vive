@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.210",
+  "edition": "0.1-draft.211",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 222,
-  "core_reviewed_commit": "87c38d5e3d260e647c776502ad434c116b2c1989",
+  "contract_revision": 223,
+  "core_reviewed_commit": "f39b59aa57ad648df236d6fafdfb1ee21c5bf40d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -12,7 +12,7 @@
       "id": "VC-001",
       "title": "Meaning and representation",
       "surface_status": "scalar-0-subset",
-      "core_status": "wrapping Core words; typed explicit-width signed operations and binary32/64 arithmetic; scalar-0 emits integer range guards; full-u64 bitwise OR in checked Core procedures. A private single-parameter float family checks both f32 and f64 at definition and selects a concrete body at each call. Typed storage reads the upper word of unsigned multiplication with mulhi.",
+      "core_status": "wrapping Core words; typed explicit-width signed operations and binary32/64 arithmetic; scalar-0 emits integer range guards; full-u64 bitwise OR in checked Core procedures. A private single-parameter float family checks both f32 and f64 at definition and selects a concrete body at each call. Typed storage reads the upper word of unsigned multiplication with mulhi. Explicit unsigned full-word Surface arithmetic and packed byte projections lower to native Core operations.",
       "connector_status": "scalar-0-only",
       "profiles": [
         "system",

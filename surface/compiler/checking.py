@@ -495,6 +495,8 @@ class Checked:
                 fail('S_TYPE', 'integer is not Bool', node.token)
             if node.kind == 'int' and node.value > MAX_NUMERIC:
                 fail('S_UNSUPPORTED', 'operation literal exceeds the scalar-0 arithmetic budget', node.token)
+            if node.kind == 'binary' and node.value in ('+%', '-%', '*%') and self.domains.get(name) != (0, MAX_NUMERIC):
+                fail('S_TYPE', 'wrapping arithmetic requires an unsigned full-word domain', node.token)
             if node.kind == 'binary' and node.value in ('+', '-', '*', '/', '%', '&', '|', '^', '<<', '>>', '<', '<=', '>', '>='):
                 if node.children[0].type.root().name == 'Bool':
                     fail('S_TYPE', 'numeric operation on Bool', node.token)
@@ -736,7 +738,7 @@ class Checked:
             unify(left.type, right.type, node.token)
             if node.value in ('&&', '||'):
                 unify(left.type, Type('Bool'), node.token)
-            if node.value in ('+', '-', '*', '/', '%', '&', '|', '^'):
+            if node.value in ('+', '-', '*', '+%', '-%', '*%', '/', '%', '&', '|', '^'):
                 unify(node.type, left.type, node.token)
             else:
                 unify(node.type, Type('Bool'), node.token)
@@ -1015,6 +1017,8 @@ class Checked:
             elif node.kind == 'pattern_bind':
                 from .pattern_bindings import check
                 check(self, node, scopes, loop_depth)
+            elif node.kind == 'refuse':
+                terminal = True
             elif node.kind == 'return':
                 from .owned_result_checking import return_value as return_owned_result
                 if return_owned_result(self, node, scopes):
@@ -1126,6 +1130,8 @@ class Checked:
                 if node.value in ('/', '%') and b == 0:
                     fail('S_CONSTANT', 'constant division/remainder requires a nonzero divisor', node.token)
                 operations = {'+': lambda: a+b, '-': lambda: a-b, '*': lambda: a*b,
+                              '+%': lambda: (a+b) & MAX_NUMERIC, '-%': lambda: (a-b) & MAX_NUMERIC,
+                              '*%': lambda: (a*b) & MAX_NUMERIC,
                               '/': lambda: a//b, '%': lambda: a%b,
                               '&': lambda: a&b, '|': lambda: a|b, '^': lambda: a^b,
                               '<<': lambda: a<<b, '>>': lambda: a>>b,

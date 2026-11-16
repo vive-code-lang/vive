@@ -50,6 +50,8 @@ class Callable:
 
     @property
     def symbol(self):
+        if self.module.file_linkage:
+            return self.name
         return member_name(self.module.package, self.module.name, self.name)
 
     def problem(self, message):
@@ -185,13 +187,18 @@ class ModuleContract:
     imports: dict = field(default_factory=dict)
     scope: dict = field(default_factory=dict, repr=False)
     core_symbols: dict = field(default_factory=dict)
+    file_linkage: bool = False
 
-    def collect(self, source, filename, *, definitions=False):
-        parser = Parser(source, source_name=str(filename), allow_imports=True, package_interface=not definitions,
-                        experimental_byte_views=definitions, implementations=self.functions if definitions else None)
-        if definitions:
-            parser.record_syntax = True
-        name, domains, functions = parser.parse()
+    def collect(self, source, filename, *, definitions=False, parsed=None):
+        parser = parsed
+        if parser is None:
+            parser = Parser(source, source_name=str(filename), allow_imports=True, package_interface=not definitions,
+                            experimental_byte_views=definitions, implementations=self.functions if definitions else None)
+            if definitions:
+                parser.record_syntax = True
+            name, domains, functions = parser.parse()
+        else:
+            name, domains, functions = parser.parsed_module
         if name != self.name:
             fail('S_MODULE', f'expected module {self.name}, found {name}', parser.tokens[1])
         types = {n: ['domain', list(bounds)] for n, bounds in domains.items()}

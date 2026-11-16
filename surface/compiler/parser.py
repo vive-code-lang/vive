@@ -6,7 +6,7 @@ from .model import (CoreTarget, Forwarding, Function, HostType, MAX_NUMERIC, Nod
 
 
 # Trivia is the only matched text that can contain a newline.
-TOKEN = re.compile(r'(\s+|//[^\n]*|/\*[\s\S]*?\*/)|0x[0-9a-fA-F](?:_?[0-9a-fA-F])*|[0-9](?:_?[0-9])*|[A-Za-z_][A-Za-z_0-9]*|:=|->|=>|\.\.|==|!=|<<|>>|<=|>=|&&|\|\||[{}();,:.+*<>=!?/%&|^\[\]-]')
+TOKEN = re.compile(r'(\s+|//[^\n]*|/\*[\s\S]*?\*/)|0x[0-9a-fA-F](?:_?[0-9a-fA-F])*|[0-9](?:_?[0-9])*|[A-Za-z_][A-Za-z_0-9]*|\+%|-%|\*%|:=|->|=>|\.\.|==|!=|<<|>>|<=|>=|&&|\|\||[{}();,:.+*<>=!?/%&|^\[\]-]')
 
 
 def lex(source, source_name=None):
@@ -40,7 +40,7 @@ RESERVED = DECLARATION_HEADS | set('type record interface impl const view edit t
 # '..' remains a contextual range/window separator, not an expression value.
 PRECEDENCE = {'||': 1, '&&': 2, '==': 3, '!=': 3, '<': 4, '<=': 4,
               '>': 4, '>=': 4, '|': 6, '^': 7, '&': 8,
-              '<<': 9, '>>': 9, '+': 10, '-': 10, '*': 11, '/': 11, '%': 11}
+              '<<': 9, '>>': 9, '+': 10, '-': 10, '+%': 10, '-%': 10, '*%': 11, '*': 11, '/': 11, '%': 11}
 
 
 class Parser:
@@ -500,6 +500,8 @@ class Parser:
             value = self.expression(); self.take(';')
             return Node('record_bind', token, value=names, children=[value])
         if self.accept('return'):
+            if self.accept(';'):
+                return Node('refuse', token)
             value = self.expression(); self.take(';')
             return Node('return', token, children=[value])
         if self.accept('match'):

@@ -75,7 +75,8 @@ class ProcedureEmitter(Emitter):
         if taken is not None:
             self.trap = failure
 
-    def procedure(self, fn, entry, private=False, vacant_result=False, stage_results=False, checked_inputs=False):
+    def procedure(self, fn, entry, private=False, vacant_result=False, stage_results=False, checked_inputs=False,
+                  formal_names=None, result_place=None):
         from .entry_layout import plan as entry_plan
         procedure_failure = self.trap
         layout = entry_plan(self.checked, fn) if entry else None
@@ -96,7 +97,16 @@ class ProcedureEmitter(Emitter):
                                owned_values.owner_kind(self.checked, kind.root().name) or 'word')
                      for index, kind in enumerate(fn.parameter_types)]
         values = [slot for arg in arguments for slot in (arg if isinstance(arg, tuple) else (arg,))]
-        if entry:
+        if formal_names is not None:
+            physical = values if result_place is not None else [*values, *outputs]
+            rename = dict(zip(physical, formal_names, strict=True))
+            self.slots = [rename.get(slot, slot) for slot in self.slots]
+            self.slot_types = {rename.get(slot, slot): kind for slot, kind in self.slot_types.items()}
+            values = [rename[slot] for slot in values]
+            arguments = [tuple(rename[slot] for slot in a) if isinstance(a, tuple) else rename[a] for a in arguments]
+            outputs = (result_place,) if result_place is not None else tuple(rename[slot] for slot in outputs)
+            self.result = outputs[0]
+        if entry and formal_names is None:
             if layout is not None and (tuple(values) != layout.input_formals or tuple(outputs) != layout.output_formals):
                 raise ValueError('record entry allocation differs from its canonical word layout')
         taken = self.taken_owner(fn, arguments)
