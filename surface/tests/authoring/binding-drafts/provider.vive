@@ -1,0 +1,21 @@
+# Independent provider: ordinary retained words can be modified on either exit.
+proc probe in mode:word n:word out?:word ok = out err = out
+  eq mode 0 -> zero selected
+selected:
+  eq mode 2 -> wide success
+success:
+  set out n
+  set n 999
+  set mode 999
+  return ok
+zero:
+  set out 0
+  set n 999
+  set mode 999
+  return err
+wide:
+  set out 64
+  set n 999
+  set mode 999
+  return err
+end

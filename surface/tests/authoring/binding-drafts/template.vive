@@ -1,0 +1,12 @@
+module binding_draft_runtime;
+domain Byte=0..255;
+domain Mode=0..2;
+domain Code=0..63;
+domain Score=0..65535;
+/* BINDING_DRAFT */
+pub run(n:Byte,mode:Mode)->Score {
+  match probe(n,mode) {
+    Ok(value) => { return Score(n)*256+Score(value); }
+    Err(code) => { return Score(n)*256+Score(code); }
+  }
+}
