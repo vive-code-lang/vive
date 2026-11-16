@@ -1,5 +1,10 @@
 PYTHON := .venv/bin/python
 
+# The standalone macOS Lean toolchain otherwise links for a future deployment target.
+ifeq ($(shell uname -s),Darwin)
+export MACOSX_DEPLOYMENT_TARGET ?= 14.0
+endif
+
 .PHONY: setup docs site research experiments size-research verify brand mascot-motion yuzu-assets proof specs spec-check spec-conformance spec-assets
 
 setup:
@@ -68,7 +73,7 @@ yuzu-assets:
 	$(MAKE) mascot-motion
 
 # Scope names describe what executes. Broad discovery includes the unit, component and evidence suites.
-SURFACE_TESTS := test-surface-unit test-surface-component test-surface-evidence test-surface-python test-surface-core test-surface-exports
+SURFACE_TESTS := test-surface-unit test-surface-component test-surface-evidence test-surface test-surface-core test-surface-exports
 
 .PHONY: test-root $(SURFACE_TESTS)
 test-root $(SURFACE_TESTS): export PYTHONPATH := $(CURDIR):$(CURDIR)/surface/tests$(if $(PYTHONPATH),:$(PYTHONPATH))
@@ -79,11 +84,17 @@ test-root:
 test-surface-unit:
 	$(PYTHON) -m unittest discover -s surface/tests/unit
 
+.PHONY: surface-compiler
+surface-compiler:
+	cd core && lake build surfaceCompiler
+
+test-surface test-surface-unit test-surface-component test-surface-evidence test-surface-core test-surface-exports: surface-compiler
+
 .PHONY: research-evidence
 research-evidence:
 	$(PYTHON) scripts/artifacts.py restore research
 
-test-surface-component test-surface-evidence test-surface-python: research-evidence
+test-surface-component test-surface-evidence test-surface: research-evidence
 
 test-surface-component:
 	$(PYTHON) -m unittest discover -s surface/tests/component
@@ -91,7 +102,7 @@ test-surface-component:
 test-surface-evidence:
 	$(PYTHON) -m unittest discover -s surface/tests/retained_evidence
 
-test-surface-python:
+test-surface:
 	$(PYTHON) -m unittest discover -s surface/tests -p 'test_*.py'
 
 test-surface-core:
@@ -150,9 +161,6 @@ test-core-linked-calls:
 	$(PYTHON) core/tests/integration/place_values/check.py
 
 .PHONY: test-core-loops test-core-loop-unit test-core-loop-integration
-ifeq ($(shell uname -s),Darwin)
-test-core-packages test-core-loop-unit test-core-loop-integration: export MACOSX_DEPLOYMENT_TARGET ?= 14.0
-endif
 test-core-loops:
 	$(MAKE) test-core-loop-unit
 	$(MAKE) test-core-loop-integration

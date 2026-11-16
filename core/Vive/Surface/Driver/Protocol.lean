@@ -1,0 +1,64 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Driver.Wire
+import ViveSourceIO
+
+namespace Vive.Surface.Driver
+open Lean
+
+/-- Error payloads retain the authored token for editor clients. The public diagnostic
+    record and exit status remain the same as the CLI. -/
+private def errorRecord (input : Json) (e : IO.Error) : IO (UInt32 × Json) := do
+  let (code,record) := failure e
+  let some d := field? record "diagnostic" | return (code,record)
+  let root := (string? input "path").getD "<source>"
+  let label := (string? d "source").getD root
+  let isRoot := root == label || (_root_.System.FilePath.mk root).fileName == some label
+  let overlays := field? input "files"
+  let supplied := (if isRoot then string? input "source" else none).orElse fun _ => overlays.bind (string? · label)
+  let path := if isRoot then _root_.System.FilePath.mk root else
+    ((_root_.System.FilePath.mk root).parent.getD ".") / label
+  try
+    let source ← match supplied with
+      | some text => pure text
+      | none => do
+        let bytes ← Source.readRegularFile path 65537
+        let some text := String.fromUTF8? bytes | throw <| IO.userError "invalid UTF-8"
+        pure text
+    let line ← IO.ofExcept <| d.getObjValAs? Nat "line"
+    let col ← IO.ofExcept <| d.getObjValAs? Nat "column"
+    let some text := (source.splitOn "\n")[line-1]? | return (code,record)
+    let some tokens := (Vive.Surface.lex label text line).toOption | return (code,record)
+    let some atSite := tokens.find? (·.column == col) | return (code,record)
+    return (code,record.setObjVal! "token" (toJson atSite.text))
+  catch _ => return (code,record)
+
+def rpc (handle : Json → IO Json) (input : String) : IO (UInt32 × Json) := do
+  match Json.parse input with
+  | .error msg => return (3,json [("error",toolError msg)])
+  | .ok value =>
+    try return (0,json [("result",← handle value)])
+    catch e =>
+      let (code,record) ← errorRecord value e
+      return (code,json [("error",record)])
+
+def protocol (handle : Json → IO Json) (serve : Bool) : IO UInt32 := do
+  let input ← IO.getStdin
+  let out ← IO.getStdout
+  if !serve then
+    let mut data := ""
+    repeat
+      let line ← input.getLine
+      if line.isEmpty then break
+      data := data ++ line
+    let (code,r) ← rpc handle data
+    out.putStrLn r.compress
+    return code
+  repeat
+    let line ← input.getLine
+    if line.isEmpty then break
+    let (_,response) ← rpc handle line
+    out.putStrLn response.compress
+    out.flush
+  return 0
+
+end Vive.Surface.Driver

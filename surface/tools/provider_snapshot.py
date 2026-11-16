@@ -3,8 +3,8 @@ from dataclasses import dataclass
 import json
 from pathlib import Path
 
-from surface.compiler.core_interface import read_projection
-from surface.compiler.declarations import validate_interface
+from surface.tools.core_interface import read_projection
+from surface.tools.core_declarations import validate_interface
 from surface.tools.edit import EditError, revision
 from surface.tools.source_file import open_regular
 

@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import tempfile
 
-from surface.compiler.native_driver import command, tool, CORE
+from surface.tools.native_driver import command, tool, CORE
 from surface.tools import export_groups, native_link_layout
 
 

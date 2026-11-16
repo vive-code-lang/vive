@@ -1,0 +1,131 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frontend
+import Vive.Surface.Export
+import Vive.Surface.Provider.Load
+import Vive.Surface.Provider.Json
+
+namespace Vive.Surface
+open _root_.System
+
+/-- A standalone compilation records the path of its provider for emitted Core imports. -/
+structure Program extends Frontend where
+  providerFile : Option FilePath := none
+  deriving Inhabited
+
+namespace Program
+
+structure LoadOptions extends Frontend.Options where
+  provider : Option FilePath := none
+  providerInterface : Option Lean.Json := none
+  source : Option String := none
+  files : Std.HashMap String String := {}
+
+/-- Admit a frozen module graph, including the exact topology restored by authoring tools. -/
+def ofGraph (graph : ModuleGraph) (options : LoadOptions := {}) : IO Program := do
+  let provider ← match options.providerInterface, options.provider with
+    | some api,_ =>
+      let entry := graph.modules[0]!
+      some <$> IO.ofExcept ((Provider.Catalog.ofJson api).mapError fun msg =>
+        s!"{entry.label}:{entry.parsed.name.line}:{entry.parsed.name.column}: S_LIBRARY: {msg}")
+    | _,some file => some <$> Provider.Catalog.load file
+    | _,_ => pure none
+  let frontend ← IO.ofExcept (Frontend.admit graph provider options.toOptions)
+  unless ← graph.unchanged do
+    let entry := graph.modules[0]!
+    return ← IO.ofExcept (failAt entry.label entry.parsed.name.toSite "S_STALE" "module source changed during checking")
+  return {toFrontend := frontend, providerFile := options.provider}
+
+def loadWith (path : FilePath) (options : LoadOptions := {}) : IO Program := do
+  let standalone := (options.features.getObjValAs? Bool "isolated_failure_scopes").toOption.getD false
+  ofGraph (← ModuleGraph.load path options.source options.files standalone) options
+
+def load (path : FilePath) (provider : Option FilePath := none) := loadWith path {provider}
+
+private def relativeProvider (path : FilePath) (toDir : Option FilePath) : String := Id.run do
+  let some dir := toDir | return path.toString
+  let mut origin := dir.components
+  let mut target := path.components
+  while !origin.isEmpty && !target.isEmpty && origin.head! == target.head! do
+    origin := origin.tail!
+    target := target.tail!
+  return (mkFilePath (List.replicate origin.length ".." ++ target)).toString
+
+/-- Admit every declaration once in the program pipeline. A request lowers the union
+    of the selected roots and their dependencies once, including any generated workers.
+    Each independent export can then plan and render its own reachable Core frames. -/
+def exportInputs (p : Program) (entries : Array String) (outputDir : Option FilePath := none) :
+    Except String Export.Input := do
+  let checked := match p.terminalTails with
+    | some plan => p.checked.functions.map plan.apply
+    | none => p.checked.functions
+  let functions := Std.HashMap.ofList (checked.toList.map fun f => (f.decl.name.text,f))
+  let mut reachable : Std.HashSet String := {}
+  let mut pending := entries.toList
+  while !pending.isEmpty do
+    let name := pending.head!
+    pending := pending.tail!
+    if reachable.contains name then continue
+    let some f := functions[name]? | throw s!"unknown Surface entry {name}"
+    reachable := reachable.insert name
+    for n in f.calls do
+      if functions.contains n then pending := n :: pending
+  let reserved := (p.provider.map fun c => Std.HashSet.ofList (c.procedures.toList.map (·.1))).getD {}
+  -- Keep authored Core identifiers when available. Linked Source identities (e.g.
+  -- library.member) receive unit-local spellings independently of the selected root.
+  let mut occupied := reserved
+  let mut symbols : Std.HashMap String String := {}
+  let mut layouts : Std.HashMap String ProcedureLayout := {}
+  let mut authored : Std.HashSet String := {}
+  let mut serial := 0
+  for f in checked do
+    unless reachable.contains f.decl.name.text do continue
+    let name := f.decl.name.text
+    let mut symbol := name
+    if !Identifier.valid name || occupied.contains name then
+      repeat
+        symbol := s!"surface_local_{serial}"
+        serial := serial+1
+        unless occupied.contains symbol || functions.contains symbol do break
+    occupied := occupied.insert symbol
+    symbols := symbols.insert name symbol
+    layouts := layouts.insert name (defaultLayout p.checked.types f symbol true)
+    if f.decl.value matches .function {body := .statements _,..} then authored := authored.insert symbol
+  let root := p.graph.modules[0]!
+  let mut declarations := #[]
+  let mut calls : CallPlan.Calls := {}
+  let mut entryChecks := {}
+  let mut preamble := #[]
+  let mut imported : Std.HashSet String := {}
+  if let some file := p.providerFile.filter (fun _ => !p.providers.isEmpty || !p.checked.types.hosts.isEmpty) then
+    preamble := preamble.push {header := {number := 1,words := ["import",relativeProvider file outputDir],file := some root.label}}
+    imported := reserved
+  preamble := preamble ++ Ownership.declarations p.checked.types
+  for f in checked do
+    let some layout := layouts[f.decl.name.text]? | continue
+    unless authored.contains layout.name do continue
+    calls := calls.insert layout.name ((CallPlan.occurrences f).map fun n => symbols.getD n n)
+    let group ← compileProcedure f.path p.checked.types f layout layouts p.providers
+    if group.entryChecks.start < group.entryChecks.stop then
+      entryChecks := entryChecks.insert layout.name group.entryChecks
+    for d in group.declarations do
+      if d.procedure.isSome then declarations := declarations.push d else preamble := preamble.push d
+  let t := p.checked.types
+  let copyable := fun ty => t.isScalar ty || t.isRecord ty || t.isOutcome ty
+  let allowAuto := p.provider.isNone && p.operations.isNone && t.resources.isEmpty && t.hosts.isEmpty &&
+    p.checked.functions.all fun f => (f.decl.value matches .function {body := .statements _,..}) &&
+      copyable f.result && f.params.all (fun (_,ty) => copyable ty)
+  return Export.Input.prepare {
+    entry := (entries[0]?.bind fun n => symbols[n]?).getD ""
+    procedures := declarations
+    symbols, preamble, reserved, imported, calls, allowAuto, entryChecks
+    authored := some authored
+    sourceFiles := p.graph.modules.size > 1 || p.failureScopes.marked
+    hostSchemas := !t.hosts.isEmpty
+    path := root.label
+  }
+
+def exportInput (p : Program) (entry : String) (outputDir : Option FilePath := none) :=
+  p.exportInputs #[entry] outputDir
+
+end Program
+end Vive.Surface

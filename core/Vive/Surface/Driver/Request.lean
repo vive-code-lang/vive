@@ -1,0 +1,198 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Program
+import Vive.Surface.Provider.Inquiry
+import Vive.Surface.Operations.TypedUnit
+import Vive.Surface.Ownership.Product
+import Vive.Surface.Ownership.Reports
+import Vive.Surface.SyntaxJson
+import Vive.Surface.Authoring.Graph
+import Vive.Surface.Driver.Interface
+import Vive.Surface.Driver.Native
+
+namespace Vive.Surface.Driver
+open Lean _root_.System
+
+def loadOptions (obj : Json) : IO Program.LoadOptions := do
+  return {
+    provider := (string? obj "provider").map FilePath.mk
+    providerInterface := field? obj "providerInterface"
+    source := string? obj "source"
+    files := ← IO.ofExcept <| Authoring.fileOverrides obj
+    features := (field? obj "features").getD .null
+    providerOptions := (field? obj "providerOptions").getD .null
+    profile := string? obj "profile"
+  }
+
+def interface (p : Program) (opts : Program.LoadOptions) : Interface := Id.run do
+  let root := p.graph.modules[0]!.parsed
+  let single := p.graph.modules.size == 1
+  let mut names := {}
+  for d in root.declarations do
+    unless Resolve.isType d.value do continue
+    let qualified := root.name.text ++ "." ++ d.name.text
+    let name := if p.linked.origins.contains qualified then qualified else d.name.text
+    let standalone := match d.value with
+      | .domain .. => true
+      | .sum .. => !(p.checked.types.alternatives (.named name)).any fun (_,ts) => ts.any p.checked.types.isRecord
+      | _ => false
+    if d.isPublic || (single && standalone) then names := names.insert name
+  return {
+    moduleName := root.name.text
+    root
+    checked := p.checked
+    publicNames := p.linked.publicNames
+    publicTypes := names
+    provider := p.provider
+    allowsRecordABI := p.provider.isNone && p.checked.types.resources.isEmpty && p.checked.types.hosts.isEmpty &&
+      !p.checked.functions.any (fun f => f.params.any fun (_,t) => t matches .view _ | .host _)
+    internalBytes := opts.profile == some "scalar-0/internal-byte-views"
+  }
+
+private def outputDir (req : Json) : IO (Option FilePath) := do
+  let dir := (string? req "outputDir").orElse fun _ => (field? req "providerOptions").bind (string? · "outputDirectory")
+  let some dir := dir | return none
+  let dir := (← IO.currentDir) / dir
+  let dir ← if ← dir.pathExists then IO.FS.realPath dir else pure dir
+  return some dir
+
+private def mode (r : Json) : Except String CallPlan.Mode := do
+  let value := (string? r "calls").getD "inline"
+  let some m := CallPlan.Mode.parse value | throw s!"unknown call strategy {value}"
+  return m
+
+private def productJson (prod : Export.Product) : Json := json <|
+  [("core",toJson prod.text),("mappings",.arr prod.mapping),("core_entry",toJson prod.entry)] ++
+  prod.selection.toList.map (fun x => ("call_selection",x))
+
+private def exported (p : Program) (api : Interface) (entry : String) (r : Json) (symbol : Option String) : IO Export.Product := do
+  let fn ← IO.ofExcept <| api.hostEntry entry
+  let input ← IO.ofExcept <| p.exportInput fn.decl.name.text (← outputDir r)
+  IO.ofExcept <| Export.produce input (← IO.ofExcept <| mode r) symbol
+
+private def relativeTo (path origin : FilePath) : String := Id.run do
+  let mut target := path.components
+  let mut fromPath := origin.components
+  while !target.isEmpty && !fromPath.isEmpty && target.head! == fromPath.head! do
+    target := target.tail!
+    fromPath := fromPath.tail!
+  return (mkFilePath (List.replicate fromPath.length ".." ++ target)).toString
+
+private def unitExport (p : Program) (entry : String) (r : Json) : IO Json := do
+  let root := p.graph.modules[0]!
+  let some file := p.providerFile | throw <| IO.userError s!"{root.label}:1:1: S_LIBRARY: typed-unit emission requires a checked Core library"
+  let current ← IO.currentDir
+  let abs := current / file
+  let abs ← if ← abs.pathExists then IO.FS.realPath abs else pure abs
+  let to := (← outputDir r).getD current
+  let importPath := relativeTo abs to
+  let (text,mappings) ← IO.ofExcept <| match p.operations with
+    | some ops => ops.emit entry importPath
+    | none => do
+      let some catalog := p.provider | failAt root.label {line := 1,column := 1} "S_OPERATION" "typed-unit emission requires an admitted Core library"
+      Operations.emitDuty p.checked p.providers catalog root.label entry importPath
+  return json [("core",text),("mappings",.arr mappings),("core_entry",entry)]
+
+private def exportGroup (p : Program) (api : Interface) (r : Json) : IO Json := do
+  let openViews := p.checked.functions.any fun fn =>
+    fn.params.any fun (_,ty) => (ty matches .host _ | .view .mutableBytes)
+  let allowProvider := (r.getObjValAs? Bool "allowProvider").toOption.getD false
+  if !p.checked.types.resources.isEmpty || p.operations.isSome || openViews || (p.provider.isSome && !allowProvider) then
+    throw <| IO.userError s!"{p.graph.modules[0]!.label}:1:1: S_EXPORT_GROUP: export groups require closed copyable values or normal readonly Bytes/Words inputs"
+  if allowProvider && (!p.checked.types.hosts.isEmpty || p.providers.toList.any fun (_,plan) =>
+      plan.stored.isSome || plan.formals.any fun f => !(f.ty == .word || f.ty == .bytes || f.ty == .span)) then
+    throw <| IO.userError s!"{p.graph.modules[0]!.label}:1:1: S_EXPORT_GROUP: provider exports require ordinary words or retained readonly bytes/spans"
+  let entries ← IO.ofExcept <| r.getObjValAs? (Array String) "entries"
+  let bundle := (r.getObjValAs? Bool "bundle").toOption.getD false
+  let fns ← IO.ofExcept <| entries.mapM (api.hostEntry ·)
+  let input ← IO.ofExcept <| p.exportInputs (fns.map (·.decl.name.text)) (← outputDir r)
+  let strategy ← IO.ofExcept <| mode r
+  let rows ← (entries.zip fns).mapIdxM fun idx (entry,fn) => do
+    let sym := input.symbols.getD fn.decl.name.text fn.decl.name.text
+    let product ← IO.ofExcept <| Export.produce {input with entry := sym} strategy (if bundle then some s!"bundle_entry_{idx}" else none)
+    return (productJson product).mergeObj (json [("entry",toJson entry),("result_width",toJson (p.checked.types.width fn.result)),("api",← IO.ofExcept <| api.api (some entry))])
+  return json [("entries",.arr rows),("bindings",json (p.providers.toList.map fun (n,plan) => (n,plan.toJson)))]
+
+@[noinline] private def parseCount (docs : Array UnitSource) : Except String Nat := do
+  let mut count := 0
+  for d in docs do count := count + (← parseModule d.label d.source).declarations.size
+  return count
+
+private def measure (path : FilePath) (opts : Program.LoadOptions) (original : Program) (entry : String) (r : Json) : IO Json := do
+  let rounds := (r.getObjValAs? Nat "rounds").toOption.getD 1
+  let mut parses := #[]
+  let mut checks := #[]
+  let mut lowers := #[]
+  let mut instructions := #[]
+  let mut roots := #[]
+  let mut declarations := #[]
+  for _ in [:rounds] do
+    let start ← IO.monoNanosNow
+    let count ← IO.ofExcept <| parseCount original.graph.modules
+    let parsed ← IO.monoNanosNow
+    let p ← Program.loadWith path opts
+    let checked ← IO.monoNanosNow
+    let out ← exported p (interface p opts) entry r (string? r "exportName")
+    let emitted ← IO.monoNanosNow
+    parses := parses.push (parsed-start)
+    checks := checks.push (checked-parsed)
+    lowers := lowers.push (emitted-checked)
+    declarations := declarations.push count
+    instructions := instructions.push (out.declarations.foldl (fun n d => n + d.body.size) 0)
+    roots := roots.push p.graph.modules.size
+  return json [("parseNs",toJson parses),("loadCheckNs",toJson checks),("lowerNs",toJson lowers),
+    ("instructions",toJson instructions),("roots",toJson roots),("declarations",toJson declarations)]
+
+def handle (r : Json) (authoring : String → Json → IO Json) : IO Json := do
+  let op ← stringField r "operation"
+  if op == "provider-inquiry" then return ← IO.ofExcept <| Provider.inquiry r
+  if op.startsWith "authoring-" then return ← authoring op r
+  let path ← stringField r "path"
+  if op == "parse" || op == "lex" then
+    let text ← match string? r "source" with
+      | some text => pure text
+      | none => do
+        let bytes ← Source.readRegularFile path 65537
+        let some text := String.fromUTF8? bytes | throw <| IO.userError s!"{path}:1:1: S_PARSE: source is not UTF-8"
+        pure text
+    return ← IO.ofExcept <| if op == "parse" then SyntaxJson.parseTree path text else SyntaxJson.lexed path text
+  let opts ← loadOptions r
+  let p ← Program.loadWith path opts
+  let api := interface p opts
+  let entry := (string? r "entry").getD "main"
+  match op with
+  | "check" =>
+    let functions := p.operations.elim p.checked.functions.size (·.members.size)
+    let privateProfile := p.operations.map (·.profile) |>.filter (· != "private-operation-forwarding")
+    return json ([("status",toJson "checked"),("profile",toJson (profile p.checked.functions api.internalBytes)),
+      ("functions",toJson functions),("core_admission",toJson "not-run")] ++ privateProfile.toList.map fun s => ("private_unit_profile",toJson s))
+  | "api" => return ← IO.ofExcept <| api.api (string? r "entry")
+  | "inspect" =>
+    let result ← IO.ofExcept <| api.inspect ((r.getObjValAs? Bool "observations").toOption.getD false)
+    return (result.mergeObj (Ownership.scopeInspection p)).mergeObj <| json [("providers",json (p.providers.toList.map fun (n,plan) => (n,plan.toJson))),
+      ("owner_types",json (p.checked.types.ownerTypes.toList.map fun (n,ty) => (n,toJson ty)))]
+  | "emit-core-unit" => unitExport p entry r
+  | "emit-core-export" => return productJson (← exported p api entry r (string? r "exportName"))
+  | "owned-product" => return ← IO.ofExcept <| Ownership.Product.report p r
+  | "export-group" => exportGroup p api r
+  | "measure" => measure path opts p entry r
+  | "emit-core" | "run" | "build" =>
+    let path := p.graph.modules[0]!.label
+    if !p.checked.types.hosts.isEmpty then throw <| IO.userError s!"{path}:1:1: S_VIEW: host roots require a checked callable export"
+    if !p.providers.isEmpty then throw <| IO.userError s!"{path}:1:1: S_UNSUPPORTED: Core library calls require emit-core-export"
+    let fn ← IO.ofExcept <| api.hostEntry entry
+    if fn.params.any fun (_,t) => t matches .view _ | .host _ then
+      throw <| IO.userError s!"{fn.path}:{fn.decl.name.line}:{fn.decl.name.column}: S_VIEW: byte roots require a checked typed export"
+    if !(p.checked.types.isScalar fn.result && fn.params.all fun (_,t) => p.checked.types.isScalar t) then
+      throw <| IO.userError s!"{fn.path}:{fn.decl.name.line}:{fn.decl.name.column}: S_UNSUPPORTED: standalone execution requires a scalar entry; use emit-core-export"
+    let input ← IO.ofExcept <| p.exportInput fn.decl.name.text (← outputDir r)
+    let args := (r.getObjValAs? (Array Json) "inputs").toOption.getD #[]
+    let words ← IO.ofExcept <| boundWords p.checked.types fn args
+    let prod ← IO.ofExcept <| Export.bindWords input words
+    let payload := productJson prod
+    if op == "emit-core" then return payload
+    let result ← if op == "run" then runCore prod.text p.checked.types fn.result
+      else buildCore prod.text (← stringField r "output") ((string? r "opt").getD "2")
+    return payload.setObjVal! "observation" result
+  | _ => throw <| IO.userError s!"unknown native Surface request {op}"
+
+end Vive.Surface.Driver

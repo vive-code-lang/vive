@@ -9,13 +9,11 @@ import sys
 
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT))
-from surface.compiler.frontend import Diagnostic,Emitter,PROFILE,Token
-from surface.compiler.modules import Graph
-from surface.compiler.shared import emit_shared
-from surface.compiler.readonly_views import is_readonly_type
-from surface.compiler.readonly_views import is_byte_type,is_word_span_type
-from surface.compiler.profiles import SourceProfile
-from surface.tools.edit import source_revision,revision_scope
+from surface.tools.authored_source import Graph
+from surface.tools.native_frontend import Diagnostic, request
+from surface.tools.edit import source_revision, revision_scope
+
+PROFILE = 'scalar-0'
 
 MAX_ENTRIES=8
 
@@ -37,57 +35,38 @@ def validate_entries(entries):
         raise ExportGroupError('S_EXPORT_GROUP','select one to eight distinct public entry names')
 
 
-def prepare(source,entries,*,calls='inline',bundle=False,library=None,allow_provider=False):
+def prepare(source, entries, *, calls='inline', bundle=False, library=None,
+            allow_provider=False, output_dir=None):
     validate_entries(entries)
-    if calls not in ('inline','shared','auto'):
-        raise ExportGroupError('S_EXPORT_GROUP','unknown export call strategy')
-    if not isinstance(bundle,bool):
-        raise ExportGroupError('S_EXPORT_GROUP','bundle selection must be boolean')
+    if calls not in ('inline', 'shared', 'auto'):
+        raise ExportGroupError('S_EXPORT_GROUP', 'unknown export call strategy')
+    if not isinstance(bundle, bool):
+        raise ExportGroupError('S_EXPORT_GROUP', 'bundle selection must be boolean')
     if type(allow_provider) is not bool or (allow_provider and library is None):
-        raise ExportGroupError('S_EXPORT_GROUP','provider admission requires an explicit checked library')
-    logical=Path(source).absolute();graph=Graph(logical)
-    root=graph.read(graph.entry,Token('',1,1,graph.entry.name));checked=graph.check(root,library=library)
-    unsupported_views=any(is_readonly_type(checked,kind.root().name) and not (
-        checked.source_profile is SourceProfile.READONLY_BYTES and
-        fn.modes.get(token.text)=='view' and
-        (is_byte_type(checked,kind.root().name) or is_word_span_type(checked,kind.root().name)))
-        for fn in checked.functions.values() for (token,_),kind in zip(fn.params,fn.parameter_types))
-    if (checked.resources or hasattr(checked,'operation_profile') or unsupported_views or
-            ((checked.library or checked.externals) and not allow_provider)):
-        raise ExportGroupError('S_EXPORT_GROUP','export groups require closed copyable values or normal readonly Bytes/Words inputs')
-    if allow_provider:
-        from surface.compiler.core_calls import WordCall, OutcomeCall
-        # Exact classes matter: owning call plans subclass WordCall.
-        if (checked.host_schemas or checked.variant_providers or any(
-                type(plan) not in (WordCall,OutcomeCall) or
-                any(kind not in ('bytes','span') for _,kind in getattr(plan,'readonly_types',()))
-                for plan in checked.externals.values())):
-            raise ExportGroupError('S_EXPORT_GROUP','provider exports require ordinary words or retained readonly bytes/spans')
-    # Validate every selection before emitting a prefix. Use the normal host
-    # entry gate, including public visibility and closed callable values.
-    for entry in entries:checked.host_entry(entry)
-    files={};products=[]
-    for index,entry in enumerate(entries):
-        export_name='bundle_entry_'+str(index) if bundle else None
-        call_selection = None
-        if calls == 'auto':
-            from surface.compiler.call_planning import emit_auto
-            text,mappings,call_selection = emit_auto(checked,entry,export_name=export_name)
-        else:
-            text,mappings=(Emitter(checked).program_export(entry,export_name=export_name) if calls=='inline'
-                else emit_shared(checked,entry,export_name=export_name))
-        stem=str(index)+'-'+entry;core=stem+'.vive';mapping=stem+'.map.json'
-        files[core]=text
-        files[mapping]=json.dumps(dict(source=logical.name,mappings=mappings),indent=2)+'\n'
-        products.append(dict(entry=entry,core=core,source_map=mapping,
-            core_entry=export_name or 'surface_export',api=checked.api(entry),
-            **({'call_selection':call_selection} if call_selection is not None else {})))
-    manifest=dict(schema_version=1,status='emitted-core-exports',profile=PROFILE,source=logical.name,
-        revision=source_revision(graph,root),calls=calls,core_admission='not-run',entries=products,**revision_scope(root))
+        raise ExportGroupError('S_EXPORT_GROUP', 'provider admission requires an explicit checked library')
+    logical = Path(source).absolute()
+    graph = Graph(logical, logical.read_bytes())
+    provider = {} if library is None else dict(provider=str(library.entry), providerInterface=library.interface)
+    response = request('export-group', path=str(logical), files=graph.source_files(),
+                       entries=entries, calls=calls, bundle=bundle, allowProvider=allow_provider,
+                       outputDir=str(output_dir or logical.parent), **provider)
+    files, products = {}, []
+    for index, product in enumerate(response['entries']):
+        entry = product['entry']
+        core = f'{index}-{entry}.vive'
+        mapping = f'{index}-{entry}.map.json'
+        files[core] = product['core']
+        files[mapping] = json.dumps(dict(source=logical.name, mappings=product['mappings']),indent=2) + '\n'
+        products.append(dict(entry=entry, core=core, source_map=mapping,
+                             core_entry=product['core_entry'], api=product['api'],
+                             **({'call_selection': product['call_selection']} if 'call_selection' in product else {})))
+    manifest = dict(schema_version=1,status='emitted-core-exports',profile=PROFILE,
+                    source=logical.name,revision=source_revision(graph,graph.root),calls=calls,
+                    core_admission='not-run',entries=products,**revision_scope(graph.root))
     if bundle:
-        manifest['core_module']='exports.vive'
-        files['exports.vive']=''.join('import '+p['core']+'\n' for p in products)
-    plan=dict(logical=logical,graph=graph,files=files,manifest=manifest,bindings=dict(checked.externals))
+        manifest['core_module'] = 'exports.vive'
+        files['exports.vive'] = ''.join('import ' + p['core'] + '\n' for p in products)
+    plan = dict(logical=logical,graph=graph,files=files,manifest=manifest,bindings=response.get('bindings',{}))
     fresh(plan)
     return plan
 

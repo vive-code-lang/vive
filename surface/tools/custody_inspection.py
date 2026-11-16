@@ -83,10 +83,10 @@ def _finish(inspection):
 def _selected_function(root, entry, selection):
     names = list(root.functions)  # Includes declarations, never just body functions.
     function = root.functions.get(entry)
-    if (function is None or function.body is None or function.body_span is None
-            or entry in root.parser.public or function.token.text != entry):
+    if (function is None or function.body_span is None
+            or function.public or function.name.text != entry):
         raise ValueError('select a private authored root body')
-    token = function.token
+    token = function.name
     span = [token.line, token.column, token.line, token.column+len(token.text)]
     if selection.function != names.index(entry) or list(selection.function_span) != span:
         raise ValueError('selector does not name the inspected root function')
@@ -143,7 +143,7 @@ def inspect_owned(path, entry, provider_path, selection, *, query, worker_select
     evidence = InspectionEvidence(objects, custody_dependencies._canonical(dict(
         legacyreply=inspection.reply, request=request, expected_header=worker_selection.header,
         producer=producer, function=function, body_offsets=list(body), offset_units='unicode-codepoints',
-        source_profile=graph.source_profile.value, checked_source_profile=inspection.checked_source_profile)),
+        source_profile=graph.profile, checked_source_profile=inspection.checked_source_profile)),
         result.stdout)
     _finish(inspection)
     return JoinedInspection(inspection.reply, facts, deepcopy(request), result, captured, dependencies, evidence)

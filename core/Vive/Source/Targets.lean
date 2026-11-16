@@ -1,0 +1,34 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.Syntax
+
+namespace Vive.Source.Targets
+
+/-- Core callees are bare procedure names, optionally followed by type arguments. -/
+def name (word : String) := (word.splitOn "<").head!
+
+/-- Positions in an instruction after its optional source label is removed. -/
+def indices : List String → List Nat
+  | "call" :: _ | "tail" :: _ | "ranges.call" :: _ | "split.call" :: _ | "edit.call" :: _ => [1]
+  | "fork" :: _ | "bind" :: _ => [1,2]
+  | "match" :: "call" :: _ => [2]
+  | body@("parallel" :: _) => 1 :: (body.zipIdx.filterMap fun (t,i) => if t == "|" then some (i+1) else none)
+  | _ => []
+
+def names (words : List String) : List String :=
+  let body := (statement words).2
+  (indices body).filterMap fun i => body[i]?.map name
+
+/-- Resolve just the target operands. A slot, label, field or type argument can
+    legitimately share its spelling with an unrelated function. -/
+def mapM [Monad m] (words : List String) (resolve : String → m String) : m (List String) := do
+  let (label,body) := statement words
+  let targets := indices body
+  if targets.isEmpty then return words
+  let mut output := body.toArray
+  for i in targets do
+    let some arg := output[i]? | continue
+    let n := name arg
+    output := output.set! i ((← resolve n) ++ arg.drop n.length)
+  return (label.map (· ++ ":")).toList ++ output.toList
+
+end Vive.Source.Targets

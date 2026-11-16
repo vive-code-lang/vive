@@ -1,0 +1,96 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Authoring.Graph
+import Vive.Surface.Authoring.Sites
+import Vive.Surface.Ownership.Reports
+import Vive.Surface.Authoring.Context
+import Vive.Surface.Driver.Interface
+import Vive.Surface.Program
+
+namespace Vive.Surface.Authoring
+open Lean
+
+private def sources (p : Program) : Sources := Id.run do
+  let mut docs := {}
+  let mut declarations : Std.HashMap (String × String) Decl := {}
+  for u in p.graph.modules do
+    docs := docs.insert u.label (Document.ofString u.source)
+    for d in u.parsed.declarations do
+      let members := match d.value with | .projection ms _ => ms | _ => #[d.name]
+      for n in members do declarations := declarations.insert (u.label,n.text) d
+  let mut origins := {}
+  for (name,origin) in p.linked.origins.toList do
+    if let some d := declarations[(origin.label,origin.name)]? then
+      origins := origins.insert name ⟨origin.label,origin.public,d⟩
+  if p.operations.isSome then
+    for ((file,name),d) in declarations.toList do origins := origins.insert name ⟨file,d.isPublic,d⟩
+  return ⟨p.graph.root,docs,origins,p.graph.modules.size>1⟩
+
+private def enabled (obj : Json) (key : String) := (obj.getObjValAs? Bool key).toOption.getD false
+
+private def selectContext (p : Program) (obj : Json) : Except String Json := do
+  let entry ← obj.getObjValAs? String "entry"
+  let expand := (obj.getObjValAs? (Array String) "expand").toOption.getD #[]
+  let details := enabled obj "context"
+  let full := enabled obj "full_source"
+  let selected := p.checked.functions.filter (·.decl.name.text == entry)
+  let internalBytes := Driver.string? obj "profile" == some "control"
+  let sourceProfile := Ownership.checkedSourceProfile p (if internalBytes then "control" else "readonly-bytes")
+  let profile := (p.operations.map (·.profile)).getD (Driver.profile selected internalBytes)
+  let mut answer := Json.mkObj [("profile",toJson profile),("source_profile",toJson sourceProfile)]
+  if let some authority := Ownership.scopeAuthority p then answer := answer.setObjVal! "authority" authority
+  unless details do return answer
+  let docs := sources p
+  let mut fullFacts := Json.mkObj []
+  if let some ops := p.operations then
+    let desc ← operationContext docs ops entry expand
+    answer := answer.setObjVal! "description" desc
+    if full then
+      let all ← operationContext docs ops entry (ops.members.map (·.name.text))
+      fullFacts := Json.mkObj [("operation_contracts", ← all.getObjVal? "functions"),("omitted_functions",toJson 0)]
+  else
+    let (description,hostRoots) ← describe docs p.checked entry expand (enabled obj "dependencies")
+    let hs ← Driver.hostSchemasFor p.provider hostRoots
+    answer := answer.setObjVal! "description" (if hs.isEmpty then description else description.setObjVal! "hosts" (.arr hs))
+    if full then
+      let roots := p.checked.functions.flatMap fun f => f.params.filterMap fun (_,t) =>
+        match t with | .host n => some n | _ => none
+      let hs ← Driver.hostSchemasFor p.provider roots
+      unless hs.isEmpty do fullFacts := fullFacts.setObjVal! "hosts" (.arr hs)
+  if full then answer := answer.setObjVal! "source_context" fullFacts
+  return answer
+
+/-- File revisions and publication belong to the editor; admission and source locations use the shared frontend. -/
+def request (operation : String) (obj : Json) : IO Json := do
+  if operation == "authoring-operations" then
+    let provider ← IO.ofExcept <| Provider.Catalog.ofJson (← IO.ofExcept <| obj.getObjVal? "providerInterface")
+    for name in (← IO.ofExcept <| obj.getObjValAs? (Array String) "entries") do
+      discard <| IO.ofExcept (Operations.project provider name)
+    return Json.null
+  if operation != "authoring-context" && operation != "authoring-sites" then return ← parseRequest operation obj
+  let path ← Driver.stringField obj "path"
+  let options : Program.LoadOptions := {
+    provider := (Driver.string? obj "provider").map System.FilePath.mk
+    providerInterface := Driver.field? obj "providerInterface"
+    source := Driver.string? obj "source"
+    files := ← IO.ofExcept <| fileOverrides obj
+    profile := Driver.string? obj "profile"
+    providerOptions := (Driver.field? obj "providerOptions").getD .null
+    features := (Driver.field? obj "features").getD .null }
+  let prog ← if let some topology := Driver.field? obj "capture" then do
+    let captured ← IO.ofExcept <| fromJson? topology
+    Program.ofGraph (← IO.ofExcept <| ModuleGraph.restore captured options.files) options
+  else Program.loadWith path options
+  if operation == "authoring-sites" then
+    let unit := prog.graph.modules[0]!
+    let mut names := {}
+    for (n,org) in prog.linked.origins.toList do
+      if unit.label == org.label then names := names.insert org.name n
+    return sites unit prog.checked prog.ownership names (Driver.string? obj "entry")
+      ((Driver.string? obj "sourceName").getD unit.label)
+  match selectContext prog obj with
+  | .ok value => return value
+  | .error err =>
+    if err.startsWith "E_ENTRY: " then return Json.mkObj [("selection_error",toJson (err.drop 9))]
+    throw <| IO.userError err
+
+end Vive.Surface.Authoring

@@ -3,12 +3,10 @@ from dataclasses import dataclass
 import json
 from pathlib import Path
 
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.json_wire import encode
-from surface.compiler.failure_scopes import _Parser
-from surface.compiler.frontend import Diagnostic, Token, PROFILE
-from surface.compiler.modules import Graph, Module
-from surface.compiler.profiles import DEFAULT_SOURCE_PROFILE, SourceProfile
+from surface.tools.authored_source import Graph, Module
+from surface.tools.json_wire import encode
+from surface.tools.native_frontend import Diagnostic, request
+from surface.tools.edit import PROFILE
 from surface.tools import edit, provider_snapshot
 
 
@@ -79,13 +77,12 @@ def _check_inspection(graph, root, span, entry, captured, *, include_context=Fal
                   body=root.text[start:end], **boundary(captured))
     checked_source_profile = None
     try:
-        checked = graph.check(root, CoreLibrary.for_source(captured.entry, captured.interface))
-        checked_source_profile = checked.source_profile.value
+        checked = graph.selection(entry, captured, include_context=include_context)
+        checked_source_profile = checked['source_profile']
         result['validation'] = 'surface-check-passed'
-        result['profile'] = checked.interface_profile((checked.functions[entry],))
+        result['profile'] = checked['profile']
         if include_context:
-            from surface.tools.context import describe
-            selected = describe(checked, entry)
+            selected = checked['description']
             selected['boundaries']['revision'] = (
                 'enclosing combined source revision; compiler, foreign implementations, tests and intent unbound')
             result.update(context_status='checked-signatures', context=selected)
@@ -110,10 +107,7 @@ def apply(path, entry, expected, body, provider, *, lake=None, recheck='checked'
     if core_query not in ('interpreted', 'compiled'):
         raise ValueError('Core declaration engine must be interpreted or compiled')
     path = Path(path)
-    fragment = _Parser(body, allow_imports=True,
-                       experimental_byte_views=DEFAULT_SOURCE_PROFILE is SourceProfile.READONLY_BYTES)
-    fragment.block()
-    fragment.take('<eof>')
+    request('authoring-fragment', path='', source=body, experimental_failure_scopes=True)
     with edit.edit_lock():
         data, info = edit.read_source(path)
         graph, root = edit.source_graph(path, data)
@@ -122,9 +116,9 @@ def apply(path, entry, expected, body, provider, *, lake=None, recheck='checked'
         if bound_revision(graph, root, captured) != expected:
             raise edit.EditError('E_STALE', 'Surface or Core source changed; inspect again')
         updated = (root.text[:start] + body + root.text[end:]).encode('utf-8')
-        new_graph = Graph(path, source=updated.decode('utf-8'))
-        new_root = new_graph.read(new_graph.entry, Token('', 1, 1, new_graph.entry.name))
-        checked = new_graph.check(new_root, CoreLibrary.for_source(captured.entry, captured.interface))
+        new_graph = Graph(path, data, source=updated.decode('utf-8'))
+        new_root = new_graph.root
+        checked = new_graph.selection(entry, captured)
         next_revision = bound_revision(new_graph, new_root, captured)
 
         def verify():
@@ -137,6 +131,6 @@ def apply(path, entry, expected, body, provider, *, lake=None, recheck='checked'
 
         durability = edit.publish(path, updated, info, verify)
         metadata = boundary(captured)
-        metadata['profile'] = checked.interface_profile((checked.functions[entry],))
+        metadata['profile'] = checked['profile']
         return dict(status='applied', revision=next_revision, validation='surface-check-passed',
                     **metadata, **durability)

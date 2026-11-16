@@ -1,6 +1,6 @@
 name = "vive"
 version = "0.1.0"
-defaultTargets = ["Vive", "vive", "nativeC", "nativeOwn", "packageCore"]
+defaultTargets = ["Vive", "vive", "nativeC", "nativeOwn", "packageCore", "surfaceCompiler"]
 
 [[require]]
 name = "viveSourceIO"
@@ -111,3 +111,7 @@ root = "PackageMain"
 name = "surfaceFrontendClock"
 srcDir = "bench/surface"
 root = "FrontendClock"
+
+[[lean_exe]]
+name = "surfaceCompiler"
+root = "SurfaceMain"

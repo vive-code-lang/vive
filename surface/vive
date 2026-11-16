@@ -1,9 +1,12 @@
-#!/usr/bin/env python3
-"""Surface development entrypoint; root ./vive remains the numeric control."""
+#!/bin/sh
+""":"
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+exec "$root/core/.lake/build/bin/surfaceCompiler" "$@"
+":"""
+# Existing scripted callers can also invoke this launcher via Python directly.
+import os
 from pathlib import Path
 import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from surface.compiler.cli import main
-
-raise SystemExit(main())
+executable = Path(__file__).resolve().parents[1] / 'core/.lake/build/bin/surfaceCompiler'
+os.execv(executable, [str(executable), *sys.argv[1:]])

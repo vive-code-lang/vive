@@ -22,7 +22,7 @@ TARGETS = {
     'source': ['test-core-source-forms'],
     'host': ['test-core-host-integration'],
     'stdlib': ['test-stdlib-collections'],
-    'surface': ['test-surface-python'],
+    'surface': ['test-surface'],
 }
 
 
@@ -30,7 +30,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--lake', help='explicit Lake executable')
     commands = parser.add_subparsers(dest='command', required=True)
-    commands.add_parser('build', help='build the Core CLI and C exporter')
+    commands.add_parser('build', help='build the Core and Surface compilers and C exporter')
     check = commands.add_parser('check', help='run a focused development suite')
     check.add_argument('layer', choices=[*TARGETS, 'optimizer'])
     check.add_argument('--match', help='run only Surface unittest names matching this pattern')
@@ -55,17 +55,6 @@ def main():
     probe.add_argument('--expect', type=json.loads, metavar='JSON',
                        help='independent expected Core observation (status and result)')
     args = parser.parse_args()
-    if args.command == 'check' and args.test:
-        if args.layer != 'surface':
-            parser.error('--test selects a Surface unittest')
-        search = [str(ROOT), str(ROOT/'scripts'), str(ROOT/'surface/tests')]
-        env = {**os.environ, 'PYTHONPATH': os.pathsep.join(search + [os.environ.get('PYTHONPATH', '')]),
-               'TMPDIR': str(Path(tempfile.gettempdir()).resolve())}
-        unittest = [sys.executable, '-m', 'unittest', args.test]
-        if args.match:
-            unittest.extend(['-k', args.match])
-        subprocess.run(unittest, check=True, cwd=ROOT, env=env)
-        return
     if args.command == 'probe' and not args.surface and (args.assembly or any(
             value is not None for value in (args.calls, args.core_library, args.out_dir, args.expect, args.line))):
         parser.error('Surface probe options require --surface')
@@ -100,13 +89,15 @@ def run_command(args, parser, resolved, tools):
         subprocess.run(argv, cwd=cwd, env=env, check=True, stdout=stdout)
 
     if args.command == 'build':
-        run([resolved, 'build', 'vive', 'nativeC', 'packageCore'], CORE)
+        run([resolved, 'build', 'vive', 'nativeC', 'packageCore', 'surfaceCompiler'], CORE)
         return
     if args.command == 'package':
         run([resolved, 'build', 'packageCore'], CORE)
         run([sys.executable, str(CORE/'tools/packages/build.py'), *args.args])
         return
     if args.command == 'check':
+        if args.test and args.layer != 'surface':
+            parser.error('--test selects a Surface unittest')
         if args.match and args.layer != 'surface':
             parser.error('--match filters Surface unittest names')
         if args.layer == 'surface':
@@ -120,6 +111,15 @@ def run_command(args, parser, resolved, tools):
             run([surface_python, '-m', 'pip', 'install', '--quiet', '--disable-pip-version-check',
                  '-r', ROOT/'surface/authoring/requirements.txt'], stdout=sys.stderr)
             python = str(surface_python)
+            if args.test or args.match:
+                run([resolved, 'build', 'surfaceCompiler'], CORE)
+            if args.test:
+                env['PYTHONPATH'] += os.pathsep + str(ROOT/'surface/tests')
+                selection = [python, '-m', 'unittest', args.test]
+                if args.match:
+                    selection.extend(['-k', args.match])
+                run(selection)
+                return
             if args.match:
                 run([python, ROOT/'scripts/artifacts.py', 'restore', 'research'])
                 run([python, '-m', 'unittest', 'discover', '-s', 'surface/tests', '-p', 'test_*.py',

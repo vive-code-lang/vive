@@ -1,0 +1,189 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Driver.Wire
+import Vive.Surface.Driver.Fingerprint
+import Vive.Surface.Layout
+import Vive.Surface.Host
+
+namespace Vive.Surface.Driver
+open Lean
+
+def typeJson : Ty → Json
+  | .result ok err => json [("Result",.arr #[typeJson ok,typeJson err])]
+  | .host n => json [("host",n)]
+  | ty => toJson ty.spelling
+
+def profile (functions : Array CheckedFunction) (internalBytes := false) : String := Id.run do
+  let params := functions.flatMap (fun f => f.params.map (·.2))
+  if params.contains (.view .mutableBytes) then return "scalar-0-mutable-bytes"
+  if params.any (fun t => t matches .host _) then return "scalar-0-readonly-host"
+  if params.contains (.view .words) then return "scalar-0-readonly-words"
+  if params.contains (.view .bytes) then return if internalBytes then "scalar-0-internal-byte-views" else "scalar-0-readonly-bytes"
+  return "scalar-0"
+
+structure Interface where
+  moduleName : String
+  root : ParsedModule
+  checked : CheckedModule
+  publicNames : Std.HashMap String String
+  publicTypes : Std.HashSet String
+  provider : Option Provider.Catalog := none
+  allowsRecordABI : Bool := true
+  internalBytes : Bool := false
+  deriving Inhabited
+
+private def functionDecl (fn : CheckedFunction) : Option FunctionDecl :=
+  match fn.decl.value with | .function f => some f | _ => none
+
+private def access (fn : CheckedFunction) : Json := json <|
+  (functionDecl fn).toList.flatMap fun f => f.params.toList.filterMap fun p =>
+    if p.mode == .value then none else some (p.name.text,toJson p.mode.spelling)
+
+private def parameters (fn : CheckedFunction) : Json :=
+  .arr (fn.params.map fun (name,ty) => .arr #[toJson name,typeJson ty])
+
+private def signature (fn : CheckedFunction) : Json := json <|
+  [("parameters",parameters fn),("result",typeJson fn.result)] ++
+  ((functionDecl fn).bind (·.effects)).toList.map fun e => ("effects",toJson (e.map (·.text)))
+
+private def defSites (fn : CheckedFunction) : Json := .arr <| (fn.exprs.toList.filter (fun (site,_) => site.1 != 0)).toArray.map fun ((ln,col),v) =>
+  json ([("line",toJson ln),("column",toJson col),("type",typeJson v.type)] ++
+    v.constant.toList.map fun n => ("constant",integerJson n))
+
+private def schemaJSON : Ty → Json
+  | .rawWord => json [("kind","word")]
+  | .named "Bool" => json [("kind","bool")]
+  | .text => json [("kind","str")]
+  | .host n => json [("kind","host-record"),("name",n)]
+  | .hostSlice t => json [("kind","host-slice"),("element",schemaJSON t)]
+  | t => toJson t.spelling
+
+private def domainJson (d : NumericDomain) := Json.arr #[integerJson d.lower,integerJson d.upper]
+private def recordJson (fields : Array (String × Ty)) :=
+  Json.arr (fields.map fun (n,t) => .arr #[toJson n,typeJson t])
+private def sumJson (alts : Array (String × Array Ty)) :=
+  Json.arr (alts.map fun (n,ts) => .arr #[toJson n,.arr (ts.map typeJson)])
+
+def Interface.lookup (i : Interface) (name : String) : Except String CheckedFunction := do
+  let canonical := i.publicNames.getD name name
+  let some fn := i.checked.functions.find? (fun f => f.decl.name.text == canonical) |
+    failAt "<source>" (Site.atPosition 1 1) "S_ENTRY" "entry must name a public function"
+  unless i.publicNames.contains name do failAt "<source>" (Site.atPosition 1 1) "S_ENTRY" "entry must name a public function"
+  return fn
+
+private def hasRecordBoundary (env : TypeEnv) (fn : CheckedFunction) : Bool :=
+  (fn.params.map (·.2) |>.push fn.result).any fun ty =>
+    env.isRecord ty || (env.alternatives ty).any fun (_,args) => args.any env.isRecord
+
+private def hasOwner (env : TypeEnv) (ty : Ty) : Bool :=
+  env.isResource ty || (env.alternatives ty).any fun (_,members) => members.any env.isResource
+
+private def nativeRecord (i : Interface) (fn : CheckedFunction) : Bool :=
+  let env := i.checked.types
+  let contract := (fn.params.map (·.2)).push fn.result
+  hasRecordBoundary env fn && contract.all (fun t => env.isScalar t || env.isRecord t || env.isOutcome t) &&
+    i.allowsRecordABI
+
+private def sourceOnly (i : Interface) (fn : CheckedFunction) : Bool :=
+  let env := i.checked.types
+  ((fn.params.map (·.2)).push fn.result).any (hasOwner env) || (hasRecordBoundary env fn && !nativeRecord i fn)
+
+def Interface.hostEntry (i : Interface) (name : String) : Except String CheckedFunction := do
+  let fn ← i.lookup name
+  if sourceOnly i fn then
+    failAt fn.path fn.decl.name.toSite "S_ENTRY" s!"{name} has a Source-only signature; no admitted native layout is available"
+  return fn
+
+private def flatLayout (env : TypeEnv) (fn : CheckedFunction) : Json := Id.run do
+  let mut offset := 0
+  let mut args := #[]
+  for (name,ty) in fn.params do
+    let width := env.width ty
+    args := args.push (.arr #[toJson name,toJson offset,toJson width])
+    offset := offset+width
+  let out := env.width fn.result
+  let slots := fun (base count : Nat) => (List.range count).map fun n => "v" ++ toString (n+base)
+  return json [("carrier","word-leaves-v1"),("parameters",.arr args),("result_words",toJson out),
+    ("input_formals",toJson (slots out offset)),("output_formals",toJson (slots 0 out))]
+
+private def selectedTypes (env : TypeEnv) (roots : Array Ty) : Std.HashSet String := Id.run do
+  let mut seen := {}
+  let mut todo := roots.toList
+  while !todo.isEmpty do
+    let t := todo.head!
+    todo := todo.tail!
+    if seen.contains t.spelling then continue
+    seen := seen.insert t.spelling
+    if env.isRecord t then todo := ((env.fields t).map (·.2)).toList ++ todo
+    if env.isOutcome t then todo := ((env.alternatives t).flatMap (·.2)).toList ++ todo
+  return seen
+
+def hostSchemasFor (provider : Option Provider.Catalog) (roots : Array String) : Except String (Array Json) := do
+  if roots.isEmpty then return #[]
+  let some catalog := provider | throw "host schemas require a checked Core provider"
+  let selected ← Host.schemas catalog roots
+  return catalog.nominalOrder.filterMap fun (n : String) => selected[n]?.map fun fields =>
+    json [("name",toJson n),("hostView",true),("fields",.arr (fields.map fun (member,t) => json [("name",member),("type",schemaJSON t)]))]
+
+private def hostSchemas (i : Interface) (functions : Array CheckedFunction) : Except String (Array Json) :=
+  hostSchemasFor i.provider <| functions.flatMap fun fn => fn.params.filterMap fun (_,ty) => match ty with
+    | .host n => some n | _ => none
+
+def Interface.api (i : Interface) (entry : Option String := none) : Except String Json := do
+  let env := i.checked.types
+  let mut functions := #[]
+  if let some n := entry then functions := #[(n,← i.lookup n)]
+  else
+    let byName := Std.HashMap.ofList (i.checked.functions.toList.map fun f => (f.decl.name.text,f))
+    for (localName,canonical) in i.publicNames do
+      if let some fn := byName[canonical]? then functions := functions.push (localName,fn)
+  let fs := functions.map (·.2)
+  let roots := fs.flatMap fun fn => (fn.params.map (·.2)).push fn.result
+  let roots := if entry.isSome then roots else roots ++ i.publicTypes.toArray.map Ty.named
+  let used := selectedTypes env roots
+  let mut fields : Object := [("profile",toJson (profile fs i.internalBytes)),("module",i.moduleName)]
+  let mut definitions := #[]
+  let mut nativeRecords : Std.HashSet String := {}
+  for (n,fn) in functions do
+    let mut defn := signature fn
+    let contract := (fn.params.map (·.2)).push fn.result
+    let onlySurface := sourceOnly i fn
+    if nativeRecord i fn then
+      defn := defn.setObjVal! "native_words" (flatLayout env fn)
+      for name in selectedTypes env contract do if env.records.contains name then nativeRecords := nativeRecords.insert name
+    if onlySurface then defn := defn.setObjVal! "surface_only" true
+    let modes := access fn
+    if (onlySurface || contract.any (fun t => t matches .view _ | .host _)) && modes != json [] then
+      defn := defn.setObjVal! "access" modes
+    definitions := definitions.push (n,defn)
+  fields := ("functions",json definitions.toList) :: fields
+  fields := ("domains",json (env.domains.toList.filterMap fun (n,d) => if used.contains n then some (n,domainJson d) else none)) :: fields
+  let records := env.records.toList.filterMap fun (n,r) => if used.contains n then some (n,recordJson r) else none
+  if !records.isEmpty then fields := ("records",json records) :: fields
+  let recordWords := nativeRecords.toList.map fun n => (n,Json.arr <| (Layout.recordFields env (.named n)).map fun f =>
+    .arr #[toJson f.name,toJson f.offset,toJson f.width])
+  if !recordWords.isEmpty then fields := ("record_words",json recordWords) :: fields
+  let sums := env.sums.toList.filterMap fun (n,s) => if used.contains n then some (n,sumJson s) else none
+  if !sums.isEmpty then fields := ("sums",json sums) :: fields
+  let resources := (env.resources.toList.map (·.1)).filter used.contains |>.mergeSort
+  if !resources.isEmpty then fields := ("resources",toJson resources) :: fields
+  let hosts ← hostSchemas i fs
+  if !hosts.isEmpty then fields := ("hosts",.arr hosts) :: fields
+  let contract := json fields
+  return contract.setObjVal! "fingerprint" (apiFingerprint contract)
+
+def Interface.inspect (i : Interface) (observations := false) : Except String Json := do
+  let publicSymbols := Std.HashSet.ofList (i.publicNames.toList.map (·.2))
+  let functions := i.checked.functions.toList.map fun f =>
+    let n := f.decl.name.text
+    let data := (signature f).mergeObj (json [("public",toJson (publicSymbols.contains n)),("access",access f),
+      ("effects",toJson f.effects),("calls",toJson f.calls),
+      ("parameter_widths",toJson (f.params.map (fun p => i.checked.types.width p.2))),("result_width",toJson (i.checked.types.width f.result))])
+    (n,if observations then data.setObjVal! "expressions" (defSites f) else data)
+  let types := i.checked.types
+  return json [("api",← i.api),("functions",json functions),("module",i.moduleName),
+    ("domains",json <| types.domains.toList.map fun (n,d) => (n,domainJson d)),
+    ("records",json <| types.records.toList.map fun (n,r) => (n,recordJson r)),
+    ("sums",json <| types.sums.toList.map fun (n,s) => (n,sumJson s)),
+    ("resources",toJson (types.resources.toList.map (·.1)))]
+
+end Vive.Surface.Driver

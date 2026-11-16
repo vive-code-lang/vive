@@ -13,10 +13,11 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from surface.compiler.json_wire import encode
-from surface.compiler.frontend import Diagnostic, Parser, Token, PROFILE
-from surface.compiler.modules import Graph
-from surface.compiler.profiles import DEFAULT_SOURCE_PROFILE, SourceProfile
+from surface.tools.json_wire import encode
+from surface.tools.authored_source import Graph, Module
+from surface.tools.native_frontend import Diagnostic, request
+
+PROFILE = 'scalar-0'
 from surface.tools.source_file import NotRegularFile, open_regular
 
 
@@ -33,16 +34,15 @@ def revision(data):
 
 
 def source_graph(path, data, *, experimental_lexical=False, experimental_failure_scopes=False):
-    graph = Graph(path, source=data.decode('utf-8'), experimental_lexical=experimental_lexical,
+    graph = Graph(path, data, experimental_lexical=experimental_lexical,
                   experimental_failure_scopes=experimental_failure_scopes)
-    entry = graph.read(graph.entry, Token('', 1, 1, graph.entry.name))
-    if graph.files[graph.entry][1] != data or not graph.unchanged():
+    if not graph.unchanged():
         raise EditError('E_STALE', 'source changed while capturing the module graph')
-    return graph, entry
+    return graph, graph.root
 
 
 def source_revision(graph, entry):
-    if not entry.parser.imports:
+    if not entry.imports:
         return revision(entry.text.encode('utf-8'))
     # Git identities cover exact source, including private bodies and unused imports.
     # A public API fingerprint cannot authorize a source edit.
@@ -51,7 +51,7 @@ def source_revision(graph, entry):
 
 
 def revision_scope(entry):
-    return {'revision_scope': 'complete-module-source-graph'} if entry.parser.imports else {}
+    return {'revision_scope': 'complete-module-source-graph'} if entry.imports else {}
 
 
 def read_source(path):
@@ -71,13 +71,9 @@ def read_source(path):
 
 
 def body_span(source, entry, *, experimental_failure_scopes=False):
-    parser_type = Parser
-    if experimental_failure_scopes:
-        from surface.compiler.failure_scopes import _Parser as parser_type
-    parser = parser_type(source, allow_imports=True,
-                         experimental_byte_views=DEFAULT_SOURCE_PROFILE is SourceProfile.READONLY_BYTES)
-    _, _, functions = parser.parse()
-    return parsed_body_span(source, functions, entry)
+    outline = request('authoring-parse', path='', source=source,
+                      experimental_failure_scopes=experimental_failure_scopes)
+    return parsed_body_span(source, Module.from_outline(None, source, outline).functions, entry)
 
 
 def parsed_body_span(source, functions, entry, *, selection_error=None):
@@ -109,8 +105,7 @@ def inspect(path, entry):
     result = dict(profile=PROFILE, entry=entry, revision=source_revision(graph, root), body=source[start:end],
                   core_admission='not-run', **revision_scope(root))
     try:
-        checked = graph.check(root)
-        result['profile'] = checked.interface_profile((checked.functions[entry],))
+        result['profile'] = graph.selection(entry)['profile']
         result['validation'] = 'surface-check-passed'
     except Diagnostic as error:
         result.update(validation='surface-check-failed', diagnostic=error.record())
@@ -158,10 +153,7 @@ def publish(path, updated, info, verify):
 
 def apply(path, entry, expected, body):
     # Parsing one block to EOF prevents injecting sibling declarations.
-    fragment = Parser(body, allow_imports=True,
-                      experimental_byte_views=DEFAULT_SOURCE_PROFILE is SourceProfile.READONLY_BYTES)
-    fragment.block()
-    fragment.take('<eof>')
+    request('authoring-fragment', path='', source=body)
     with edit_lock():
         data, info = read_source(path)
         graph, root = source_graph(path, data)
@@ -170,9 +162,9 @@ def apply(path, entry, expected, body):
         source = data.decode('utf-8')
         start, end = parsed_body_span(source, root.functions, entry)
         updated = (source[:start] + body + source[end:]).encode('utf-8')
-        new_graph = Graph(path, source=updated.decode('utf-8'))
-        new_root = new_graph.read(new_graph.entry, Token('', 1, 1, new_graph.entry.name))
-        new_graph.check(new_root)
+        new_graph = Graph(path, data, source=updated.decode('utf-8'))
+        new_root = new_graph.root
+        new_graph.selection(entry)
         new_revision = source_revision(new_graph, new_root)
         def verify():
             current, current_info = read_source(path)

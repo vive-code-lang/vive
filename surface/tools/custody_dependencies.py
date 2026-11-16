@@ -10,7 +10,6 @@ import json
 from pathlib import Path
 import re
 
-from surface.compiler import modules
 from surface.tools import edit
 from surface.tools.custody_selection import SelectionError, parse_selection
 
@@ -97,7 +96,6 @@ def expected_dependencies(inspection, request, *, producer, objects):
     graph, root, provider = inspection.graph, inspection.root, inspection.provider
     _need(type(inspection.checked_source_profile) is str
           and inspection.checked_source_profile in ('control', 'readonly-bytes'), 'checked-profile')
-    _need(graph.trace_authored_origins is False, 'ordinary-source-graph')
     _need(type(request) is dict and set(request) ==
           {'schema', 'source', 'provider', 'artifact', 'build_record', 'selection'}
           and request['schema'] == 'internal-captured-bridge-request/1', 'request')
@@ -158,9 +156,8 @@ def expected_dependencies(inspection, request, *, producer, objects):
         provider=dict(requested=str(provider.requested), canonical_entry=provider.entry,
             files=provider_files, interface_blob=_git_object(objects.interface[1]),
             interface_bytes=len(interface)),
-        query=query, selection=selection, source_profile=graph.source_profile.value,
-        source_graph_limits=dict(modules=modules.MAX_MODULES, bytes=modules.MAX_BYTES,
-                                 depth=modules.MAX_DEPTH, per_file_bytes=65536),
+        query=query, selection=selection, source_profile=graph.profile,
+        source_graph_limits=inspection.graph.limits,
         limits=selected['limits'], anchor=str(graph.entry.parent),
         origins=dict(kind='internal-scope-origins/1', trace_authored_origins=True,
                      parse_source_name=root.path.name,

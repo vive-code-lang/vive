@@ -8,9 +8,9 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from surface.compiler.json_wire import encode
-from surface.compiler.core_interface import CoreSourceRejected
-from surface.compiler.frontend import Diagnostic
+from surface.tools.json_wire import encode
+from surface.tools.core_interface import CoreSourceRejected
+from surface.tools.native_frontend import Diagnostic
 from surface.tools import edit, resource_edit
 
 

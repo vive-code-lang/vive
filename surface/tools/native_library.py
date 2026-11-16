@@ -8,7 +8,7 @@ import shutil
 import sys
 import tempfile
 
-from surface.compiler.native_driver import command, tool, CORE
+from surface.tools.native_driver import command, tool, CORE
 from surface.tools import export_groups, native_link_layout
 
 
@@ -50,18 +50,16 @@ def publish(plan, output, files, manifest, *, freshness=None):
 
 def prepare_provider(args, stage, *, entries=None, bundle=False):
     """Bind original inputs, then check and emit only an immutable staged tree."""
-    from surface.compiler.core_calls import CoreLibrary
-    from surface.compiler.core_interface import query_batch
+    from surface.tools.core_interface import query_batch
     from surface.tools.provider_stage import stage_provider
     from surface.tools.edit import EditError
     engine = args.core_query or 'interpreted'
     with query_batch() as queries:
         provider = stage_provider(args.core_library, stage / 'provider', lake=args.lake, engine=engine, batch=queries)
-    original_library = CoreLibrary.for_source(provider.original.requested,
-                                              provider.original.interface, stage)
+    original_library = provider.original
     entries = [args.entry or 'main'] if entries is None else entries
     original = export_groups.prepare(args.source, entries, calls=args.calls, bundle=bundle,
-                                      library=original_library, allow_provider=True)
+                                      library=original_library, allow_provider=True, output_dir=stage)
     source_root = stage / 'source'
     source_root.mkdir()
     sources = original['graph'].source_files()
@@ -72,10 +70,10 @@ def prepare_provider(args, stage, *, entries=None, bundle=False):
         target = source_root / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text)
-    entry = source_root / original['graph'].entry.relative_to(original['graph'].root)
-    staged_library = CoreLibrary.for_source(provider.staged.entry, provider.staged.interface, stage)
+    entry = source_root / original['graph'].entry.name
+    staged_library = provider.staged
     staged = export_groups.prepare(entry, entries, calls=args.calls, bundle=bundle,
-                                    library=staged_library, allow_provider=True)
+                                    library=staged_library, allow_provider=True, output_dir=stage)
     if (original['bindings'] != staged['bindings'] or
             [(item['entry'], item['api']) for item in original['manifest']['entries']] !=
             [(item['entry'], item['api']) for item in staged['manifest']['entries']]):

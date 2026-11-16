@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 import posixpath
 
-from surface.compiler.declarations import validate_interface
+from surface.tools.core_declarations import validate_interface
 from surface.tools.source_file import open_regular
 
 MAX_FILES = 128
