@@ -5,1265 +5,812 @@ private record BTreeSet<K> map:BTreeMap<K,word>
 
 proc btree_set_init<K> in set?:BTreeSet<K> reserve:word ok set reserve err reserve
 surface frame {
-  invoke btree_init<K,word>(set.map, reserve) ?;
+  invoke btree_init(set.map, reserve) ?;
   return ok;
 }
 end
 
-proc btree_set_len<K> in set:BTreeSet<K> n?:word ok set n err set
-surface frame {
-  invoke btree_len<K,word>(set.map, n) ?;
-  return ok;
-}
-end
+fn btree_set_len<K>(edit set:BTreeSet<K>) -> n:word
+  invoke btree_len(set.map, n) ?
 
-proc btree_set_read_len<K> in set:ref<BTreeSet<K>> n?:word ok = n err =
-surface frame {
-  invoke btree_read_len<K,word>(set.map, n) ?;
-  return ok;
-}
-end
+fn btree_set_read_len<K>(edit set:ref<BTreeSet<K>>) -> n:word
+  invoke btree_read_len(set.map, n) ?
 
-proc btree_set_is_empty<K> in set:ref<BTreeSet<K>> empty?:word ok = empty err =
-surface frame {
-  let n:word;
-  invoke btree_set_read_len<K>(set, n) ?;
-  empty = n == 0;
-  return ok;
-}
-end
+fn btree_set_is_empty<K>(edit set:ref<BTreeSet<K>>) -> empty:word
+  let n:word
+  invoke btree_set_read_len(set, n) ?
+  empty = n == 0
 
-proc btree_set_try_insert<K> in set:BTreeSet<K> key:K ok set err set key
-surface frame {
-  let unit:word;
-  unit = 0;
-  invoke btree_try_insert<K,word>(set.map, key, unit) ?;
-  return ok;
-}
-end
+fn btree_set_try_insert<K>(edit set:BTreeSet<K>, take key:K) ! key
+  unit = 0
+  invoke btree_try_insert(set.map, key, unit) ?
 
 # Each outcome transfers exactly its resident or incoming key. Matching consumes
 # the result. Its ordinary value can also live across another collection call.
 sealed variant BTreeSetReplace<K> = Inserted | Displaced key:K | Refused key:K derive copy forget
 
-proc btree_set_replace<K> in set:BTreeSet<K> key:K result?:BTreeSetReplace<K> ok set result err set key
-surface frame {
-  let vacant:BTreeVacant<K,word>, old:K, unit:word;
-  invoke btree_replace_or_vacant<K,word>(set.map, key, old, vacant) else insert;
-  return(result, Displaced, old);
-insert:
-  unit = 0;
-  invoke btree_vacant_insert<K,word>(vacant, unit, set.map) else refused;
-  return(result, Inserted);
-refused:
-  invoke btree_vacant_close<K,word>(vacant, set.map, key) -> incoming, refused;
-incoming:
-  return(result, Refused, key);
-}
-end
+fn btree_set_replace<K>(edit set:BTreeSet<K>, take key:K) -> result:BTreeSetReplace<K> ! key
+  let vacant:BTreeVacant<K,word>, old:K, unit:word
+  invoke btree_replace_or_vacant(set.map, key, old, vacant) else insert
+  return Displaced(move old)
+  insert:
+  unit = 0
+  invoke btree_vacant_insert(vacant, unit, set.map) else refused
+  return Inserted()
+  refused:
+  invoke btree_vacant_close(vacant, set.map, key) -> incoming, refused
+  incoming:
+  return Refused(move key)
 
-proc btree_set_contains<K> in set:BTreeSet<K> query:K found?:word ok set query found err set query
-surface frame {
-  invoke btree_contains<K,word>(set.map, query, found) ?;
-  return ok;
-}
-end
+fn btree_set_contains<K>(edit set:BTreeSet<K>, edit query:K) -> found:word
+  invoke btree_contains(set.map, query, found) ?
 
-proc btree_set_take<K> in set:BTreeSet<K> query:K stored?:K ok set query stored err set query
-surface frame {
-  let pair:KeyValue<K,word>;
-  invoke btree_take<K,word>(set.map, query, pair) ?;
-  move(pair.key, stored);
-  return ok;
-}
-end
+fn btree_set_take<K>(edit set:BTreeSet<K>, edit query:K) -> stored:K
+  let pair:KeyValue<K,word>
+  invoke btree_take(set.map, query, pair) ?
+  move(pair.key, stored)
 
-proc btree_set_pop_first<K> in set:BTreeSet<K> key?:K ok set key err set
-surface frame {
-  let pair:KeyValue<K,word>;
-  invoke btree_pop_first<K,word>(set.map, pair) ?;
-  move(pair.key, key);
-  return ok;
-}
-end
+static for kind in [first, last]
+  fn btree_set_pop_{kind}<K>(edit set:BTreeSet<K>) -> key:K
+    let pair:KeyValue<K,word>
+    invoke btree_pop_{kind}<K,word>(set.map, pair) ?
+    move(pair.key, key)
 
-proc btree_set_pop_last<K> in set:BTreeSet<K> key?:K ok set key err set
-surface frame {
-  let pair:KeyValue<K,word>;
-  invoke btree_pop_last<K,word>(set.map, pair) ?;
-  move(pair.key, key);
-  return ok;
-}
-end
-
-proc btree_set_drop<K> in set:BTreeSet<K> ok - err -
-surface frame {
-  drop(set);
-  return ok;
-}
-end
+fn btree_set_drop<K>(take set:BTreeSet<K>)
+  drop(set)
 
 # The cursor keeps the collection private. A visit exposes the map's resident
 # key through read-only projection; only its private unit value is synthesized.
 private record BTreeSetCursor<K> inner:BTreeCursor<K,word>
 private record BTreeSetVisit<K> read entry:BTreeVisit<K,word>
 
-proc btree_set_cursor<K> in set:BTreeSet<K> reverse:word cur?:BTreeSetCursor<K> ok reverse cur err set reverse
-surface frame {
-  if reverse == 0 {
-    invoke btree_cursor_start<K,word>(set.map, cur.inner) ?;
-    return ok;
-  }
-  invoke btree_cursor_last<K,word>(set.map, cur.inner) ?;
-  return ok;
-}
-end
+fn btree_set_cursor<K>(take set:BTreeSet<K>, reverse:word) -> cur:BTreeSetCursor<K> ! set
+  if reverse == 0
+    invoke btree_cursor_start(set.map, cur.inner) ?
+    return
+  invoke btree_cursor_last(set.map, cur.inner) ?
 
-proc btree_set_cursor_bound<K> in set:BTreeSet<K> query:K exclusive:word reverse:word cur?:BTreeSetCursor<K> ok query exclusive reverse cur err =
-surface frame {
-  if reverse == 0 {
-    invoke btree_cursor_seek<K,word>(set.map, query, exclusive, cur.inner) ?;
-    return ok;
-  }
-  invoke btree_cursor_seek_back<K,word>(set.map, query, exclusive, cur.inner) ?;
-  return ok;
-}
-end
+fn btree_set_cursor_bound<K>(take set:BTreeSet<K>, edit query:K, exclusive reverse:word) -> cur:BTreeSetCursor<K> ! set
+  if reverse == 0
+    invoke btree_cursor_seek(set.map, query, exclusive, cur.inner) ?
+    return
+  invoke btree_cursor_seek_back(set.map, query, exclusive, cur.inner) ?
 
-proc btree_set_cursor_next<K> in cur:BTreeSetCursor<K> visit?:BTreeSetVisit<K> ok visit err cur
-surface frame {
-  let unit:word;
-  invoke btree_cursor_next<K,word>(cur.inner, visit.entry, unit) ?;
-  return ok;
-}
-end
+fn btree_set_cursor_next<K>(take cur:BTreeSetCursor<K>) -> visit:BTreeSetVisit<K> ! cur
+  let unit:word
+  invoke btree_cursor_next(cur.inner, visit.entry, unit) ?
 
-proc btree_set_visit_close<K> in visit:BTreeSetVisit<K> cur?:BTreeSetCursor<K> ok cur err visit
-surface frame {
-  let unit:word;
-  unit = 0;
-  invoke btree_visit_close<K,word>(visit.entry, unit, cur.inner) ?;
-  return ok;
-}
-end
+fn btree_set_visit_close<K>(take visit:BTreeSetVisit<K>) -> cur:BTreeSetCursor<K> ! visit
+  unit = 0
+  invoke btree_visit_close(visit.entry, unit, cur.inner) ?
 
-proc btree_set_cursor_close<K> in cur:BTreeSetCursor<K> set?:BTreeSet<K> ok set err cur
-surface frame {
-  invoke btree_cursor_close<K,word>(cur.inner, set.map) ?;
-  return ok;
-}
-end
+fn btree_set_cursor_close<K>(take cur:BTreeSetCursor<K>) -> set:BTreeSet<K> ! cur
+  invoke btree_cursor_close(cur.inner, set.map) ?
 
-proc btree_set_get<K> in set:ref<BTreeSet<K>> query:ref<K> key?:ref<K>@set ok set query key err set query
-surface frame {
-  let map:ref<BTreeMap<K,word>>, pair:ref<KeyValue<K,word>>;
-  ref.field(map, set, map);
-  invoke btree_get_key_value<K,word>(map, query, pair) else missing;
-  ref.field(key, pair, key);
-  return ok;
-missing:
-  return err;
-}
-end
+fn btree_set_get<K>(edit set:ref<BTreeSet<K>>, edit query:ref<K>) -> key:ref<K>@set
+  let map:ref<BTreeMap<K,word>>, pair:ref<KeyValue<K,word>>
+  ref.field(map, set, map)
+  invoke btree_get_key_value(map, query, pair) ?
+  ref.field(key, pair, key)
 
-private proc set_map_edge<K> in map:ref<BTreeMap<K,word>> last:word key?:ref<K>@map ok = key err =
-surface frame {
-  let pair:ref<KeyValue<K,word>>;
-  if last == 0 {
-    invoke btree_first_key_value<K,word>(map, pair) ?;
-    goto resident;
-  }
-  invoke btree_last_key_value<K,word>(map, pair) ?;
-resident:
-  ref.field(key, pair, key);
-  return ok;
-}
-end
+private fn set_map_edge<K>(edit map:ref<BTreeMap<K,word>>, last:word) -> key:ref<K>@map
+  let pair:ref<KeyValue<K,word>>
+  if last == 0
+    invoke btree_first_key_value(map, pair) ?
+    goto resident
+  invoke btree_last_key_value(map, pair) ?
+  resident:
+  ref.field(key, pair, key)
 
-proc btree_set_first<K> in set:ref<BTreeSet<K>> key?:ref<K>@set ok = key err =
-surface frame {
-  let map:ref<BTreeMap<K,word>>, last:word;
-  ref.field(map, set, map);
-  last = 0;
-  invoke set_map_edge<K>(map, last, key) else empty;
-  return ok;
-empty:
-  return err;
-}
-end
+static for (kind, value) in [(first, 0), (last, 1)]
+  fn btree_set_{kind}<K>(edit set:ref<BTreeSet<K>>) -> key:ref<K>@set
+    let map:ref<BTreeMap<K,word>>
+    ref.field(map, set, map)
+    last = value
+    invoke set_map_edge(map, last, key) ?
 
-proc btree_set_last<K> in set:ref<BTreeSet<K>> key?:ref<K>@set ok = key err =
-surface frame {
-  let map:ref<BTreeMap<K,word>>, last:word;
-  ref.field(map, set, map);
-  last = 1;
-  invoke set_map_edge<K>(map, last, key) else empty;
-  return ok;
-empty:
-  return err;
-}
-end
-
-proc btree_set_bound<K> in set:ref<BTreeSet<K>> query:ref<K> exclusive:word reverse:word key?:ref<K>@set ok = key err =
-surface frame {
-  let map:ref<BTreeMap<K,word>>, pair:ref<KeyValue<K,word>>;
-  ref.field(map, set, map);
-  invoke btree_bound<K,word>(map, query, exclusive, reverse, pair) else missing;
-  ref.field(key, pair, key);
-  return ok;
-missing:
-  return err;
-}
-end
+fn btree_set_bound<K>(edit set:ref<BTreeSet<K>>, edit query:ref<K>, exclusive reverse:word) -> key:ref<K>@set
+  let map:ref<BTreeMap<K,word>>, pair:ref<KeyValue<K,word>>
+  ref.field(map, set, map)
+  invoke btree_bound(map, query, exclusive, reverse, pair) ?
+  ref.field(key, pair, key)
 
 # The two traversal stacks stay scoped to the map field of this exact shared set.
 private record BTreeSetRange<K> anchored BTreeSet<K> via map inner:BTreeRange<K,word>
 
-proc btree_set_range_all<K> in set:ref<BTreeSet<K>> range?:BTreeSetRange<K>@set ok = range err =
-surface frame {
-  let map:ref<BTreeMap<K,word>>, inner:BTreeRange<K,word>@map;
-  ref.field(map, set, map);
-  invoke btree_range_all<K,word>(map, inner) else refused;
-  pack(range, inner);
-  return ok;
-refused:
-  return err;
-}
-end
+fn btree_set_range_all<K>(edit set:ref<BTreeSet<K>>) -> range:BTreeSetRange<K>@set
+  let map:ref<BTreeMap<K,word>>, inner:BTreeRange<K,word>@map
+  ref.field(map, set, map)
+  invoke btree_range_all(map, inner) ?
+  pack(range, inner)
 
-proc btree_set_range_from<K> in set:ref<BTreeSet<K>> lower:ref<K> strict:word range?:BTreeSetRange<K>@set ok = range err =
-surface frame {
-  let map:ref<BTreeMap<K,word>>, inner:BTreeRange<K,word>@map;
-  ref.field(map, set, map);
-  invoke btree_range_from<K,word>(map, lower, strict, inner) else refused;
-  pack(range, inner);
-  return ok;
-refused:
-  return err;
-}
-end
+static for (kind, variant) in [(from, lower), (to, upper)]
+  fn btree_set_range_{kind}<K>(edit set:ref<BTreeSet<K>>, edit variant:ref<K>, strict:word) -> range:BTreeSetRange<K>@set
+    let map:ref<BTreeMap<K,word>>, inner:BTreeRange<K,word>@map
+    ref.field(map, set, map)
+    invoke btree_range_{kind}<K,word>(map, variant, strict, inner) ?
+    pack(range, inner)
 
-proc btree_set_range_to<K> in set:ref<BTreeSet<K>> upper:ref<K> strict:word range?:BTreeSetRange<K>@set ok = range err =
-surface frame {
-  let map:ref<BTreeMap<K,word>>, inner:BTreeRange<K,word>@map;
-  ref.field(map, set, map);
-  invoke btree_range_to<K,word>(map, upper, strict, inner) else refused;
-  pack(range, inner);
-  return ok;
-refused:
-  return err;
-}
-end
+fn btree_set_range<K>(edit set:ref<BTreeSet<K>>, edit lower:ref<K>, lower_strict:word, edit upper:ref<K>, upper_strict:word) -> range:BTreeSetRange<K>@set
+  let map:ref<BTreeMap<K,word>>, inner:BTreeRange<K,word>@map
+  ref.field(map, set, map)
+  invoke btree_range(map, lower, lower_strict, upper, upper_strict, inner) ?
+  pack(range, inner)
 
-proc btree_set_range<K> in set:ref<BTreeSet<K>> lower:ref<K> lower_strict:word upper:ref<K> upper_strict:word range?:BTreeSetRange<K>@set ok = range err =
-surface frame {
-  let map:ref<BTreeMap<K,word>>, inner:BTreeRange<K,word>@map;
-  ref.field(map, set, map);
-  invoke btree_range<K,word>(map, lower, lower_strict, upper, upper_strict, inner) else refused;
-  pack(range, inner);
-  return ok;
-refused:
-  return err;
-}
-end
+fn btree_set_range_next<K>(edit set:ref<BTreeSet<K>>, edit range:BTreeSetRange<K>@set) -> key:ref<K>@set
+  let map:ref<BTreeMap<K,word>>, inner:BTreeRange<K,word>@map, pair:ref<KeyValue<K,word>>
+  ref.field(map, set, map)
+  unpack(range, inner)
+  invoke btree_range_next(map, inner, pair) else empty
+  ref.field(key, pair, key)
+  pack(range, inner)
+  return
+  empty:
+  pack(range, inner)
+  fail
 
-proc btree_set_range_next<K> in set:ref<BTreeSet<K>> range:BTreeSetRange<K>@set key?:ref<K>@set ok = key err =
-surface frame {
-  let map:ref<BTreeMap<K,word>>, inner:BTreeRange<K,word>@map, pair:ref<KeyValue<K,word>>;
-  ref.field(map, set, map);
-  unpack(range, inner);
-  invoke btree_range_next<K,word>(map, inner, pair) else empty;
-  ref.field(key, pair, key);
-  pack(range, inner);
-  return ok;
-empty:
-  pack(range, inner);
-  return err;
-}
-end
+fn btree_set_range_next_back<K>(edit set:ref<BTreeSet<K>>, edit range:BTreeSetRange<K>@set) -> key:ref<K>@set
+  let map:ref<BTreeMap<K,word>>, inner:BTreeRange<K,word>@map, pair:ref<KeyValue<K,word>>
+  ref.field(map, set, map)
+  unpack(range, inner)
+  invoke btree_range_next_back(map, inner, pair) else empty
+  ref.field(key, pair, key)
+  pack(range, inner)
+  return
+  empty:
+  pack(range, inner)
+  fail
 
-proc btree_set_range_next_back<K> in set:ref<BTreeSet<K>> range:BTreeSetRange<K>@set key?:ref<K>@set ok = key err =
-surface frame {
-  let map:ref<BTreeMap<K,word>>, inner:BTreeRange<K,word>@map, pair:ref<KeyValue<K,word>>;
-  ref.field(map, set, map);
-  unpack(range, inner);
-  invoke btree_range_next_back<K,word>(map, inner, pair) else empty;
-  ref.field(key, pair, key);
-  pack(range, inner);
-  return ok;
-empty:
-  pack(range, inner);
-  return err;
-}
-end
-
-proc btree_set_range_try_clone<K> in set:ref<BTreeSet<K>> range:BTreeSetRange<K>@set copy?:BTreeSetRange<K>@set ok = copy err =
-surface frame {
-  let map:ref<BTreeMap<K,word>>, inner:BTreeRange<K,word>@map, other:BTreeRange<K,word>@map;
-  ref.field(map, set, map);
-  unpack(range, inner);
-  invoke btree_range_try_clone<K,word>(map, inner, other) else refused;
-  pack(copy, other);
-  pack(range, inner);
-  return ok;
-refused:
-  pack(range, inner);
-  return err;
-}
-end
+fn btree_set_range_try_clone<K>(edit set:ref<BTreeSet<K>>, edit range:BTreeSetRange<K>@set) -> copy:BTreeSetRange<K>@set
+  let map:ref<BTreeMap<K,word>>, inner other:BTreeRange<K,word>@map
+  ref.field(map, set, map)
+  unpack(range, inner)
+  invoke btree_range_try_clone(map, inner, other) else refused
+  pack(copy, other)
+  pack(range, inner)
+  return
+  refused:
+  pack(range, inner)
+  fail
 
 private record BTreeSetIter<K> anchored BTreeSet<K> via map inner:BTreeIter<K,word>
 
-proc btree_set_iter<K> in set:ref<BTreeSet<K>> iter?:BTreeSetIter<K>@set ok = iter err =
-surface frame {
-  let map:ref<BTreeMap<K,word>>, inner:BTreeIter<K,word>@map;
-  ref.field(map, set, map);
-  invoke btree_iter<K,word>(map, inner) else refused;
-  pack(iter, inner);
-  return ok;
-refused:
-  return err;
-}
-end
+fn btree_set_iter<K>(edit set:ref<BTreeSet<K>>) -> iter:BTreeSetIter<K>@set
+  let map:ref<BTreeMap<K,word>>, inner:BTreeIter<K,word>@map
+  ref.field(map, set, map)
+  invoke btree_iter(map, inner) ?
+  pack(iter, inner)
 
-proc btree_set_iter_len<K> in set:ref<BTreeSet<K>> iter:BTreeSetIter<K>@set n?:word ok = n err =
-surface frame {
-  let map:ref<BTreeMap<K,word>>, inner:BTreeIter<K,word>@map;
-  ref.field(map, set, map);
-  unpack(iter, inner);
-  invoke btree_iter_len<K,word>(map, inner, n) else refused;
-  pack(iter, inner);
-  return ok;
-refused:
-  pack(iter, inner);
-  return err;
-}
-end
+fn btree_set_iter_len<K>(edit set:ref<BTreeSet<K>>, edit iter:BTreeSetIter<K>@set) -> n:word
+  let map:ref<BTreeMap<K,word>>, inner:BTreeIter<K,word>@map
+  ref.field(map, set, map)
+  unpack(iter, inner)
+  invoke btree_iter_len(map, inner, n) else refused
+  pack(iter, inner)
+  return
+  refused:
+  pack(iter, inner)
+  fail
 
-proc btree_set_iter_try_clone<K> in set:ref<BTreeSet<K>> iter:BTreeSetIter<K>@set copy?:BTreeSetIter<K>@set ok = copy err =
-surface frame {
-  let map:ref<BTreeMap<K,word>>, inner:BTreeIter<K,word>@map, other:BTreeIter<K,word>@map;
-  ref.field(map, set, map);
-  unpack(iter, inner);
-  invoke btree_iter_try_clone<K,word>(map, inner, other) else refused;
-  pack(copy, other);
-  pack(iter, inner);
-  return ok;
-refused:
-  pack(iter, inner);
-  return err;
-}
-end
+fn btree_set_iter_try_clone<K>(edit set:ref<BTreeSet<K>>, edit iter:BTreeSetIter<K>@set) -> copy:BTreeSetIter<K>@set
+  let map:ref<BTreeMap<K,word>>, inner other:BTreeIter<K,word>@map
+  ref.field(map, set, map)
+  unpack(iter, inner)
+  invoke btree_iter_try_clone(map, inner, other) else refused
+  pack(copy, other)
+  pack(iter, inner)
+  return
+  refused:
+  pack(iter, inner)
+  fail
 
-private proc set_iter_step<K> in set:ref<BTreeSet<K>> iter:BTreeSetIter<K>@set val reverse:word key?:ref<K>@set ok = key err =
-surface frame {
-  let map:ref<BTreeMap<K,word>>, inner:BTreeIter<K,word>@map, pair:ref<KeyValue<K,word>>;
-  ref.field(map, set, map);
-  unpack(iter, inner);
-  if reverse == 0 {
-    invoke btree_iter_next<K,word>(map, inner, pair) -> found, empty;
-  }
-  invoke btree_iter_next_back<K,word>(map, inner, pair) -> found, empty;
-found:
-  ref.field(key, pair, key);
-  pack(iter, inner);
-  return ok;
-empty:
-  pack(iter, inner);
-  return err;
-}
-end
+private fn set_iter_step<K>(edit set:ref<BTreeSet<K>>, edit iter:BTreeSetIter<K>@set, val reverse:word) -> key:ref<K>@set
+  let map:ref<BTreeMap<K,word>>, inner:BTreeIter<K,word>@map, pair:ref<KeyValue<K,word>>
+  ref.field(map, set, map)
+  unpack(iter, inner)
+  if reverse == 0
+    invoke btree_iter_next(map, inner, pair) -> found, empty
+  invoke btree_iter_next_back(map, inner, pair) -> found, empty
+  found:
+  ref.field(key, pair, key)
+  pack(iter, inner)
+  return
+  empty:
+  pack(iter, inner)
+  fail
 
-proc btree_set_iter_next<K> in set:ref<BTreeSet<K>> iter:BTreeSetIter<K>@set key?:ref<K>@set ok = key err =
-surface frame {
-  invoke set_iter_step<K>(set, iter, 0, key) ?;
-  return ok;
-}
-end
+fn btree_set_iter_next<K>(edit set:ref<BTreeSet<K>>, edit iter:BTreeSetIter<K>@set) -> key:ref<K>@set
+  invoke set_iter_step(set, iter, 0, key) ?
 
-proc btree_set_iter_next_back<K> in set:ref<BTreeSet<K>> iter:BTreeSetIter<K>@set key?:ref<K>@set ok = key err =
-surface frame {
-  invoke set_iter_step<K>(set, iter, 1, key) ?;
-  return ok;
-}
-end
+fn btree_set_iter_next_back<K>(edit set:ref<BTreeSet<K>>, edit iter:BTreeSetIter<K>@set) -> key:ref<K>@set
+  invoke set_iter_step(set, iter, 1, key) ?
 
-private proc set_read_key<K> in map:ref<BTreeMap<K,word>> cursor:BTreeReadCursor<K,word>@map key?:ref<K>@map ok = key err =
-surface frame {
-  let pair:ref<KeyValue<K,word>>;
-  invoke btree_read_next<K,word>(map, cursor, pair) ?;
-  ref.field(key, pair, key);
-  return ok;
-}
-end
+private fn set_read_key<K>(edit map:ref<BTreeMap<K,word>>, edit cursor:BTreeReadCursor<K,word>@map) -> key:ref<K>@map
+  let pair:ref<KeyValue<K,word>>
+  invoke btree_read_next(map, cursor, pair) ?
+  ref.field(key, pair, key)
 
 # For unequal sizes, visit only the smaller set and search the other tree.
-private proc set_relation_probe<K> in small:ref<BTreeMap<K,word>> other:ref<BTreeMap<K,word>> count:word want:word yes?:word ok = yes err =
-surface frame {
-  let cursor:BTreeReadCursor<K,word>@small, key:ref<K>, pair:ref<KeyValue<K,word>>, found:word, direction:word;
-  direction = 0;
-  invoke btree_read_start<K,word>(small, direction, cursor) ?;
-next:
-  if count != 0 {
-    invoke set_read_key<K>(small, cursor, key) else bad;
-    invoke btree_get_key_value<K,word>(other, key, pair) -> hit, miss;
-  hit:
-    found = 1;
-    goto compare;
-  miss:
-    found = 0;
-  compare:
-    if found == want {
-      count = count -% 1;
-      goto next;
-    }
-    yes = 0;
-    goto done;
-  }
-  yes = 1;
-done:
-  drop(cursor);
-  return ok;
-bad:
-  drop(cursor);
-  return err;
-}
-end
+private fn set_relation_probe<K>(edit small other:ref<BTreeMap<K,word>>, edit count:word, want:word) -> yes:word
+  let cursor:BTreeReadCursor<K,word>@small, key:ref<K>, pair:ref<KeyValue<K,word>>
+  direction = 0
+  invoke btree_read_start(small, direction, cursor) ?
+  next:
+  if count != 0
+    invoke set_read_key(small, cursor, key) else bad
+    invoke btree_get_key_value(other, key, pair) -> hit, miss
+    hit:
+    found = 1
+    goto compare
+    miss:
+    found = 0
+    compare:
+    if found == want
+      count -%= 1
+      goto next
+    yes = 0
+    goto done
+  yes = 1
+  done:
+  drop(cursor)
+  return
+  bad:
+  drop(cursor)
+  fail
 
 # For comparable sizes, advance each sorted stream at most once.
-private proc set_relation_merge<K> in left:ref<BTreeMap<K,word>> right:ref<BTreeMap<K,word>> n:word m:word want:word yes?:word ok = yes err =
-surface frame {
-  let a:BTreeReadCursor<K,word>@left, b:BTreeReadCursor<K,word>@right, x:ref<K>, y:ref<K>, direction:word, order:word;
-  direction = 0;
-  invoke btree_read_start<K,word>(left, direction, a) ?;
-  invoke btree_read_start<K,word>(right, direction, b) else bad_a;
-both:
-  guard n == 0 -> satisfied, start_left;
-start_left:
-  invoke set_read_key<K>(left, a, x) else bad;
-  n = n -% 1;
-next_right:
-  if m != 0 {
-    invoke set_read_key<K>(right, b, y) else bad_x;
-    m = m -% 1;
-  compare:
-    ref.cmp(order, x, y);
-    if order == 0 {
-      if want != 1 {
-        if n != 0 {
-          invoke set_read_key<K>(left, a, x) else bad_y;
-          n = n -% 1;
-          goto compare;
-        }
-        goto satisfied;
-      }
-      goto failed;
-    }
-    if order != 1 {
-      goto next_right;
-    }
-    guard want == 1 -> both, failed;
-  }
-  guard want == 1 -> failed, satisfied;
-satisfied:
-  yes = 1;
-  goto done;
-failed:
-  yes = 0;
-done:
-  drop(b);
-  drop(a);
-  return ok;
-bad_x:
-  goto bad;
-bad_y:
-bad:
-  drop(b);
-bad_a:
-  drop(a);
-  return err;
-}
-end
+private fn set_relation_merge<K>(edit left right:ref<BTreeMap<K,word>>, edit n m:word, want:word) -> yes:word
+  let a:BTreeReadCursor<K,word>@left, b:BTreeReadCursor<K,word>@right, x y:ref<K>, order:word
+  direction = 0
+  invoke btree_read_start(left, direction, a) ?
+  invoke btree_read_start(right, direction, b) else bad_a
+  both:
+  guard n != 0 else satisfied
+  invoke set_read_key(left, a, x) else bad
+  n -%= 1
+  next_right:
+  if m != 0
+    invoke set_read_key(right, b, y) else bad_x
+    m -%= 1
+    compare:
+    ref.cmp(order, x, y)
+    if order == 0
+      if want != 1
+        if n != 0
+          invoke set_read_key(left, a, x) else bad_y
+          n -%= 1
+          goto compare
+        goto satisfied
+      goto failed
+    if order != 1
+      goto next_right
+    guard want == 1 -> both, failed
+  guard want != 1 else failed
+  satisfied:
+  yes = 1
+  goto done
+  failed:
+  yes = 0
+  done:
+  drop(b)
+  drop(a)
+  return
+  bad_x:
+  goto bad
+  bad_y:
+  bad:
+  drop(b)
+  bad_a:
+  drop(a)
+  fail
 
-private proc set_edge_order<K> in a:ref<BTreeMap<K,word>> a_last:word b:ref<BTreeMap<K,word>> b_last:word order?:word ok = order err =
-surface frame {
-  let x:ref<K>, y:ref<K>;
-  invoke set_map_edge<K>(a, a_last, x) ?;
-  invoke set_map_edge<K>(b, b_last, y) else bad;
-  ref.cmp(order, x, y);
-  return ok;
-bad:
-  return err;
-}
-end
+private fn set_edge_order<K>(edit a:ref<BTreeMap<K,word>>, a_last:word, edit b:ref<BTreeMap<K,word>>, b_last:word) -> order:word
+  let x y:ref<K>
+  invoke set_map_edge(a, a_last, x) ?
+  invoke set_map_edge(b, b_last, y) ?
+  ref.cmp(order, x, y)
 
 # 0 and 1 settle the relation. Overlapping intervals need an ordered visit.
-private proc set_relation_bounds<K> in a:ref<BTreeMap<K,word>> b:ref<BTreeMap<K,word>> want:word decision?:word ok = decision err =
-surface frame {
-  let order:word;
-  if want == 1 {
-    invoke set_edge_order<K>(a, 0, b, 0, order) ?;
-    guard order == 0 -> failed, upper;
-  upper:
-    drop(order);
-    invoke set_edge_order<K>(a, 1, b, 1, order) ?;
-    guard order == 2 -> failed, overlap;
-  }
-  invoke set_edge_order<K>(a, 1, b, 0, order) ?;
-  guard order == 0 -> satisfied, touch;
-touch:
-  guard order == 1 -> failed, opposite;
-opposite:
-  drop(order);
-  invoke set_edge_order<K>(b, 1, a, 0, order) ?;
-  guard order == 0 -> satisfied, touch_other;
-touch_other:
-  guard order == 1 -> failed, overlap;
-satisfied:
-  decision = 1;
-  return ok;
-failed:
-  decision = 0;
-  return ok;
-overlap:
-  decision = 2;
-  return ok;
-}
-end
+private fn set_relation_bounds<K>(edit a b:ref<BTreeMap<K,word>>, want:word) -> decision:word
+  let order:word
+  if want == 1
+    invoke set_edge_order(a, 0, b, 0, order) ?
+    guard order != 0 else failed
+    drop(order)
+    invoke set_edge_order(a, 1, b, 1, order) ?
+    guard order == 2 -> failed, overlap
+  invoke set_edge_order(a, 1, b, 0, order) ?
+  guard order != 0 else satisfied
+  guard order != 1 else failed
+  drop(order)
+  invoke set_edge_order(b, 1, a, 0, order) ?
+  guard order != 0 else satisfied
+  guard order == 1 -> failed, overlap
+  satisfied:
+  return 1
+  failed:
+  return 0
+  overlap:
+  decision = 2
 
-private proc set_relation_scan<K> in small:ref<BTreeMap<K,word>> other:ref<BTreeMap<K,word>> n:word m:word want:word yes?:word ok = yes err =
-surface frame {
-  let threshold:word;
-  threshold = m >> 4;
-  if !(threshold < n) {
-    invoke set_relation_probe<K>(small, other, n, want, yes) ?;
-    return ok;
-  }
-  invoke set_relation_merge<K>(small, other, n, m, want, yes) ?;
-  return ok;
-}
-end
+private fn set_relation_scan<K>(edit small other:ref<BTreeMap<K,word>>, edit n m:word, want:word) -> yes:word
+  threshold = m >> 4
+  if threshold >= n
+    invoke set_relation_probe(small, other, n, want, yes) ?
+    return
+  invoke set_relation_merge(small, other, n, m, want, yes) ?
 
-private proc set_relation<K> in left:ref<BTreeSet<K>> right:ref<BTreeSet<K>> want:word yes?:word ok = yes err =
-surface frame {
-  let a:ref<BTreeMap<K,word>>, b:ref<BTreeMap<K,word>>, n:word, m:word, decision:word;
-  ref.field(a, left, map);
-  ref.field(b, right, map);
-  invoke btree_read_len<K,word>(a, n) else bad;
-  invoke btree_read_len<K,word>(b, m) else bad;
-  guard n == 0 -> satisfied, check_right;
-check_right:
-  if m == 0 {
-    guard want == 0 -> satisfied, failed;
-  }
-  guard m < n -> larger, bounds;
-larger:
-  guard want == 1 -> failed, bounds;
-bounds:
-  invoke set_relation_bounds<K>(a, b, want, decision) else bad;
-  if decision != 2 {
-    yes = decision;
-    goto done;
-  }
-  if m < n {
-    invoke set_relation_scan<K>(b, a, m, n, want, yes) else bad;
-    goto done;
-  }
-  invoke set_relation_scan<K>(a, b, n, m, want, yes) else bad;
-  goto done;
-satisfied:
-  yes = 1;
-  goto done;
-failed:
-  yes = 0;
-done:
-  return ok;
-bad:
-  return err;
-}
-end
+private fn set_relation<K>(edit left right:ref<BTreeSet<K>>, want:word) -> yes:word
+  let a b:ref<BTreeMap<K,word>>, n m decision:word
+  ref.field(a, left, map)
+  ref.field(b, right, map)
+  invoke btree_read_len(a, n) ?
+  invoke btree_read_len(b, m) ?
+  guard n != 0 else satisfied
+  if m == 0
+    guard want == 0 -> satisfied, failed
+  guard m < n else bounds
+  guard want != 1 else failed
+  bounds:
+  invoke set_relation_bounds(a, b, want, decision) ?
+  if decision != 2
+    yes = decision
+    goto done
+  if m < n
+    invoke set_relation_scan(b, a, m, n, want, yes) ?
+    goto done
+  invoke set_relation_scan(a, b, n, m, want, yes) ?
+  goto done
+  satisfied:
+  yes = 1
+  goto done
+  failed:
+  yes = 0
+  done:
 
-proc btree_set_is_subset<K> in set:ref<BTreeSet<K>> other:ref<BTreeSet<K>> yes?:word ok = yes err =
-surface frame {
-  invoke set_relation<K>(set, other, 1, yes) ?;
-  return ok;
-}
-end
+fn btree_set_is_subset<K>(edit set other:ref<BTreeSet<K>>) -> yes:word
+  invoke set_relation(set, other, 1, yes) ?
 
-proc btree_set_is_superset<K> in set:ref<BTreeSet<K>> other:ref<BTreeSet<K>> yes?:word ok = yes err =
-surface frame {
-  invoke btree_set_is_subset<K>(other, set, yes) ?;
-  return ok;
-}
-end
+fn btree_set_is_superset<K>(edit set other:ref<BTreeSet<K>>) -> yes:word
+  invoke btree_set_is_subset(other, set, yes) ?
 
-proc btree_set_is_disjoint<K> in set:ref<BTreeSet<K>> other:ref<BTreeSet<K>> yes?:word ok = yes err =
-surface frame {
-  invoke set_relation<K>(set, other, 0, yes) ?;
-  return ok;
-}
-end
+fn btree_set_is_disjoint<K>(edit set other:ref<BTreeSet<K>>) -> yes:word
+  invoke set_relation(set, other, 0, yes) ?
 
 resource BTreeSetIntoIter<K> inner:BTreeIntoIter<K,word>
 
-proc btree_set_into_iter<K> in set:BTreeSet<K> iter?:BTreeSetIntoIter<K> ok iter err set
-surface frame {
-  let tree:BTreeMap<K,word>, inner:BTreeIntoIter<K,word>;
-  unpack(set, tree);
-  invoke btree_into_iter<K,word>(tree, inner) else retained;
-  pack(iter, inner);
-  return ok;
-retained:
-  pack(set, tree);
-  return err;
-}
-end
+fn btree_set_into_iter<K>(take set:BTreeSet<K>) -> iter:BTreeSetIntoIter<K> ! set
+  let inner:BTreeIntoIter<K,word>
+  with move set as tree
+    invoke btree_into_iter(tree, inner) ?
+    pack(iter, inner)
 
-proc btree_set_into_len<K> in iter:ref<BTreeSetIntoIter<K>> n?:word ok = n err =
-surface frame {
-  let inner:ref<BTreeIntoIter<K,word>>;
-  ref.field(inner, iter, inner);
-  invoke btree_into_len<K,word>(inner, n) else bad;
-  return ok;
-bad:
-  return err;
-}
-end
+fn btree_set_into_len<K>(edit iter:ref<BTreeSetIntoIter<K>>) -> n:word
+  let inner:ref<BTreeIntoIter<K,word>>
+  ref.field(inner, iter, inner)
+  invoke btree_into_len(inner, n) ?
 
-proc btree_set_into_next<K> in iter:BTreeSetIntoIter<K> key?:K ok = key err =
-surface frame {
-  let inner:BTreeIntoIter<K,word>, pair:KeyValue<K,word>, unit:word;
-  unpack(iter, inner);
-  invoke btree_into_next<K,word>(inner, pair) else empty;
-  unpack(pair, key, unit);
-  pack(iter, inner);
-  return ok;
-empty:
-  pack(iter, inner);
-  return err;
-}
-end
+fn btree_set_into_next<K>(edit iter:BTreeSetIntoIter<K>) -> key:K
+  let pair:KeyValue<K,word>, unit:word
+  with edit iter as inner
+    invoke btree_into_next(inner, pair) ?
+    unpack(pair, key, unit)
 
-proc btree_set_into_next_back<K> in iter:BTreeSetIntoIter<K> key?:K ok = key err =
-surface frame {
-  let inner:BTreeIntoIter<K,word>, pair:KeyValue<K,word>, unit:word;
-  unpack(iter, inner);
-  invoke btree_into_next_back<K,word>(inner, pair) else empty;
-  unpack(pair, key, unit);
-  pack(iter, inner);
-  return ok;
-empty:
-  pack(iter, inner);
-  return err;
-}
-end
+fn btree_set_into_next_back<K>(edit iter:BTreeSetIntoIter<K>) -> key:K
+  let pair:KeyValue<K,word>, unit:word
+  with edit iter as inner
+    invoke btree_into_next_back(inner, pair) ?
+    unpack(pair, key, unit)
 
-proc btree_set_into_release_empty<K> in iter:BTreeSetIntoIter<K> ok - err iter
-surface frame {
-  let inner:BTreeIntoIter<K,word>;
-  unpack(iter, inner);
-  invoke btree_into_release_empty<K,word>(inner) else occupied;
-  return ok;
-occupied:
-  pack(iter, inner);
-  return err;
-}
-end
+fn btree_set_into_release_empty<K>(take iter:BTreeSetIntoIter<K>) ! iter
+  with move iter as inner
+    invoke btree_into_release_empty(inner) ?
 
-proc btree_set_into_reuse_empty<K> in iter:BTreeSetIntoIter<K> set?:BTreeSet<K> ok set err iter
-surface frame {
-  let inner:BTreeIntoIter<K,word>, tree:BTreeMap<K,word>;
-  unpack(iter, inner);
-  invoke btree_into_reuse_empty<K,word>(inner, tree) else retained;
-  pack(set, tree);
-  return ok;
-retained:
-  pack(iter, inner);
-  return err;
-}
-end
+fn btree_set_into_reuse_empty<K>(take iter:BTreeSetIntoIter<K>) -> set:BTreeSet<K> ! iter
+  let tree:BTreeMap<K,word>
+  with move iter as inner
+    invoke btree_into_reuse_empty(inner, tree) ?
+    pack(set, tree)
 
-proc btree_set_clear<K> in set:BTreeSet<K> ok set err set
-surface frame {
-  let tree:BTreeMap<K,word>;
-  unpack(set, tree);
-  invoke btree_clear<K,word>(tree) else retained;
-  pack(set, tree);
-  return ok;
-retained:
-  pack(set, tree);
-  return err;
-}
-end
+fn btree_set_clear<K>(edit set:BTreeSet<K>)
+  with edit set as tree
+    invoke btree_clear(tree) ?
 
-proc btree_set_clear_reuse<K> in set:BTreeSet<K> ok set err set
-surface frame {
-  let tree:BTreeMap<K,word>;
-  unpack(set, tree);
-  invoke btree_clear_reuse<K,word>(tree) else retained;
-  pack(set, tree);
-  return ok;
-retained:
-  pack(set, tree);
-  return err;
-}
-end
+fn btree_set_clear_reuse<K>(edit set:BTreeSet<K>)
+  with edit set as tree
+    invoke btree_clear_reuse(tree) ?
 
-proc btree_set_into_drop<K> in iter:BTreeSetIntoIter<K> ok - err -
-surface frame {
-  let inner:BTreeIntoIter<K,word>;
-  unpack(iter, inner);
-  invoke btree_into_drop<K,word>(inner) ?;
-  return ok;
-}
-end
+fn btree_set_into_drop<K>(take iter:BTreeSetIntoIter<K>)
+  let inner:BTreeIntoIter<K,word>
+  unpack(iter, inner)
+  invoke btree_into_drop(inner) ?
 
 # Each side carries the exact map-field position of its own set. The pair
 # retains both views after exhaustion until the caller releases it.
 private record SetAlgebraSide<K> anchored BTreeSet<K> via map inner:BTreeReadCursor<K,word>
 private record BTreeSetAlgebra<K> paired left right left:SetAlgebraSide<K> right:SetAlgebraSide<K> mode:word n:word m:word
 
-private proc set_side_open<K> in set:ref<BTreeSet<K>> active:word side?:SetAlgebraSide<K>@set ok = side err =
-surface frame {
-  let map:ref<BTreeMap<K,word>>, inner:BTreeReadCursor<K,word>@map, direction:word;
-  ref.field(map, set, map);
-  if active != 0 {
-    direction = 0;
-    invoke btree_read_start<K,word>(map, direction, inner) else refused;
-    goto ready;
-  }
-  invoke btree_read_empty<K,word>(map, inner) else refused;
-ready:
-  pack(side, inner);
-  return ok;
-refused:
-  return err;
-}
-end
+private fn set_side_open<K>(edit set:ref<BTreeSet<K>>, active:word) -> side:SetAlgebraSide<K>@set
+  let map:ref<BTreeMap<K,word>>, inner:BTreeReadCursor<K,word>@map
+  ref.field(map, set, map)
+  if active != 0
+    direction = 0
+    invoke btree_read_start(map, direction, inner) ?
+    goto ready
+  invoke btree_read_empty(map, inner) ?
+  ready:
+  pack(side, inner)
 
-private proc set_side_key<K> in set:ref<BTreeSet<K>> side:SetAlgebraSide<K>@set advance:word key?:ref<K>@set ok = key err =
-surface frame {
-  let map:ref<BTreeMap<K,word>>, inner:BTreeReadCursor<K,word>@map, pair:ref<KeyValue<K,word>>;
-  ref.field(map, set, map);
-  unpack(side, inner);
-  if advance == 0 {
-    invoke btree_read_peek<K,word>(map, inner, pair) else empty;
-    goto resident;
-  }
-  invoke btree_read_next<K,word>(map, inner, pair) else empty;
-resident:
-  ref.field(key, pair, key);
-  pack(side, inner);
-  return ok;
-empty:
-  pack(side, inner);
-  return err;
-}
-end
+private fn set_side_key<K>(edit set:ref<BTreeSet<K>>, edit side:SetAlgebraSide<K>@set, advance:word) -> key:ref<K>@set
+  let map:ref<BTreeMap<K,word>>, inner:BTreeReadCursor<K,word>@map, pair:ref<KeyValue<K,word>>
+  ref.field(map, set, map)
+  unpack(side, inner)
+  if advance == 0
+    invoke btree_read_peek(map, inner, pair) else empty
+    goto resident
+  invoke btree_read_next(map, inner, pair) else empty
+  resident:
+  ref.field(key, pair, key)
+  pack(side, inner)
+  return
+  empty:
+  pack(side, inner)
+  fail
 
-private proc set_side_try_clone<K> in set:ref<BTreeSet<K>> side:SetAlgebraSide<K>@set copy?:SetAlgebraSide<K>@set ok = copy err =
-surface frame {
-  let map:ref<BTreeMap<K,word>>, inner:BTreeReadCursor<K,word>@map, other:BTreeReadCursor<K,word>@map;
-  ref.field(map, set, map);
-  unpack(side, inner);
-  invoke btree_read_try_clone<K,word>(map, inner, other) else refused;
-  pack(copy, other);
-  pack(side, inner);
-  return ok;
-refused:
-  pack(side, inner);
-  return err;
-}
-end
+private fn set_side_try_clone<K>(edit set:ref<BTreeSet<K>>, edit side:SetAlgebraSide<K>@set) -> copy:SetAlgebraSide<K>@set
+  let map:ref<BTreeMap<K,word>>, inner other:BTreeReadCursor<K,word>@map
+  ref.field(map, set, map)
+  unpack(side, inner)
+  invoke btree_read_try_clone(map, inner, other) else refused
+  pack(copy, other)
+  pack(side, inner)
+  return
+  refused:
+  pack(side, inner)
+  fail
 
 # 0 union, 1 intersection, 2 difference, 3 symmetric difference.
 # 4/5 search the left/right intersection side, 6 searches the difference's left.
 # 7 is exhausted, 8/9 emit one left endpoint, and 10 drains the left.
 # 11/12 drain the left except its first/last key, shared with the other set.
-private proc set_algebra_mode<K> in a:ref<BTreeSet<K>> b:ref<BTreeSet<K>> request:word mode?:word ok = mode err =
-surface frame {
-  let n:word, m:word, lo:word, hi:word, cutoff:word, left:ref<BTreeMap<K,word>>, right:ref<BTreeMap<K,word>>;
-  guard request == 0 -> ordinary, not_union;
-not_union:
-  guard request == 3 -> ordinary, filtered;
-filtered:
-  invoke btree_set_read_len<K>(a, n) ?;
-  invoke btree_set_read_len<K>(b, m) ?;
-  guard n == 0 -> empty, right_size;
-right_size:
-  guard m == 0 -> separated, endpoints;
-endpoints:
-  ref.field(left, a, map);
-  ref.field(right, b, map);
-  invoke set_edge_order<K>(left, 0, right, 1, lo) else bad;
-  invoke set_edge_order<K>(left, 1, right, 0, hi) else bad;
-  drop(right);
-  drop(left);
-  guard lo == 2 -> separated, upper;
-upper:
-  guard hi == 0 -> separated, touched;
-touched:
-  if request != 1 {
-    if lo != 1 {
-      guard hi == 1 -> omit_last, skew;
-    }
-    mode = 11;
-    return ok;
-  omit_last:
-    mode = 12;
-    return ok;
-  }
-  if lo != 1 {
-    guard hi == 1 -> last, skew;
-  }
-  mode = 8;
-  return ok;
-last:
-  mode = 9;
-  return ok;
-skew:
-  cutoff = m >> 4;
-  if n <= cutoff {
-    select.eq(mode, request, 1, 4, 6);
-    return ok;
-  }
-  guard request == 1 -> skew_right, ordinary;
-skew_right:
-  cutoff = n >> 4;
-  guard m <= cutoff -> search_right, ordinary;
-search_right:
-  mode = 5;
-  return ok;
-separated:
-  guard request == 2 -> only_left, empty;
-only_left:
-  mode = 10;
-  return ok;
-empty:
-  mode = 7;
-  return ok;
-ordinary:
-  mode = request;
-  return ok;
-bad:
-  drop(right);
-  drop(left);
-  return err;
-}
-end
+private fn set_algebra_mode<K>(edit a b:ref<BTreeSet<K>>, request:word) -> mode:word
+  let n m lo hi:word, left right:ref<BTreeMap<K,word>>
+  guard request != 0 else ordinary
+  guard request != 3 else ordinary
+  invoke btree_set_read_len(a, n) ?
+  invoke btree_set_read_len(b, m) ?
+  guard n != 0 else empty
+  guard m != 0 else separated
+  ref.field(left, a, map)
+  ref.field(right, b, map)
+  invoke set_edge_order(left, 0, right, 1, lo) else bad
+  invoke set_edge_order(left, 1, right, 0, hi) else bad
+  drop(right)
+  drop(left)
+  guard lo != 2 else separated
+  guard hi != 0 else separated
+  if request != 1
+    if lo != 1
+      guard hi == 1 -> omit_last, skew
+    return 11
+    omit_last:
+    return 12
+  if lo != 1
+    guard hi == 1 -> last, skew
+  return 8
+  last:
+  return 9
+  skew:
+  cutoff = m >> 4
+  if n <= cutoff
+    select.eq(mode, request, 1, 4, 6)
+    return
+  guard request == 1 else ordinary
+  cutoff = n >> 4
+  guard m <= cutoff else ordinary
+  return 5
+  separated:
+  guard request == 2 else empty
+  return 10
+  empty:
+  return 7
+  ordinary:
+  return request
+  bad:
+  drop(right)
+  drop(left)
+  fail
 
-private proc set_algebra_open<K> in a:ref<BTreeSet<K>> b:ref<BTreeSet<K>> request:word cursor?:BTreeSetAlgebra<K>@a&b ok = cursor err =
-surface frame {
-  let left:SetAlgebraSide<K>@a, right:SetAlgebraSide<K>@b, mode:word, left_active:word, right_active:word, n:word, m:word;
-  invoke btree_set_read_len<K>(a, n) ?;
-  invoke btree_set_read_len<K>(b, m) ?;
-  invoke set_algebra_mode<K>(a, b, request, mode) ?;
-  if mode < 4 {
-    left_active = 1;
-    right_active = 1;
-    goto start;
-  }
-  right_active = mode == 5;
-  select.eq(left_active, mode, 5, 0, 1);
-  guard mode < 7 -> start, special;
-special:
-  select.lt(left_active, mode, 10, 0, 1);
-start:
-  invoke set_side_open<K>(a, left_active, left) ?;
-  invoke set_side_open<K>(b, right_active, right) else bad_left;
-  pack(cursor, left, right, mode, n, m);
-  return ok;
-bad_left:
-  drop(left);
-  return err;
-}
-end
+private fn set_algebra_open<K>(edit a b:ref<BTreeSet<K>>, request:word) -> cursor:BTreeSetAlgebra<K>@a&b
+  let left:SetAlgebraSide<K>@a, right:SetAlgebraSide<K>@b, mode n m:word
+  invoke btree_set_read_len(a, n) ?
+  invoke btree_set_read_len(b, m) ?
+  invoke set_algebra_mode(a, b, request, mode) ?
+  if mode < 4
+    left_active = 1
+    right_active = 1
+    goto start
+  right_active = mode == 5
+  select.eq(left_active, mode, 5, 0, 1)
+  guard mode >= 7 else start
+  select.lt(left_active, mode, 10, 0, 1)
+  start:
+  invoke set_side_open(a, left_active, left) ?
+  invoke set_side_open(b, right_active, right) else bad_left
+  pack(cursor, left, right, mode, n, m)
+  return
+  bad_left:
+  drop(left)
+  fail
 
-proc btree_set_union<K> in a:ref<BTreeSet<K>> b:ref<BTreeSet<K>> cursor?:BTreeSetAlgebra<K>@a&b ok = cursor err =
-surface frame {
-  invoke set_algebra_open<K>(a, b, 0, cursor) ?;
-  return ok;
-}
-end
+static for (kind, value) in [(btree_set_union, 0), (btree_set_intersection, 1), (btree_set_difference, 2), (btree_set_symmetric_difference, 3)]
+  fn kind<K>(edit a b:ref<BTreeSet<K>>) -> cursor:BTreeSetAlgebra<K>@a&b
+    invoke set_algebra_open(a, b, value, cursor) ?
 
-proc btree_set_intersection<K> in a:ref<BTreeSet<K>> b:ref<BTreeSet<K>> cursor?:BTreeSetAlgebra<K>@a&b ok = cursor err =
-surface frame {
-  invoke set_algebra_open<K>(a, b, 1, cursor) ?;
-  return ok;
-}
-end
-
-proc btree_set_difference<K> in a:ref<BTreeSet<K>> b:ref<BTreeSet<K>> cursor?:BTreeSetAlgebra<K>@a&b ok = cursor err =
-surface frame {
-  invoke set_algebra_open<K>(a, b, 2, cursor) ?;
-  return ok;
-}
-end
-
-proc btree_set_symmetric_difference<K> in a:ref<BTreeSet<K>> b:ref<BTreeSet<K>> cursor?:BTreeSetAlgebra<K>@a&b ok = cursor err =
-surface frame {
-  invoke set_algebra_open<K>(a, b, 3, cursor) ?;
-  return ok;
-}
-end
-
-proc btree_set_algebra_try_clone<K> in a:ref<BTreeSet<K>> b:ref<BTreeSet<K>> cursor:BTreeSetAlgebra<K>@a&b copy?:BTreeSetAlgebra<K>@a&b ok = copy err =
-surface frame {
-  let left:SetAlgebraSide<K>@a, right:SetAlgebraSide<K>@b, l:SetAlgebraSide<K>@a, r:SetAlgebraSide<K>@b, mode:word, kind:word, inactive:word, n:word, m:word, x:word, y:word;
-  unpack(cursor, left, right, mode, n, m);
-  if mode == 7 {
-    inactive = 0;
-    invoke set_side_open<K>(a, inactive, l) else refused;
-    invoke set_side_open<K>(b, inactive, r) else bad_left;
-    goto copied;
-  }
-  invoke set_side_try_clone<K>(a, left, l) else refused;
-  invoke set_side_try_clone<K>(b, right, r) else bad_left;
-copied:
-  kind = mode;
-  x = n;
-  y = m;
-  pack(copy, l, r, kind, x, y);
-  pack(cursor, left, right, mode, n, m);
-  return ok;
-bad_left:
-  drop(l);
-refused:
-  pack(cursor, left, right, mode, n, m);
-  return err;
-}
-end
+fn btree_set_algebra_try_clone<K>(edit a b:ref<BTreeSet<K>>, edit cursor:BTreeSetAlgebra<K>@a&b) -> copy:BTreeSetAlgebra<K>@a&b
+  let left l:SetAlgebraSide<K>@a, right r:SetAlgebraSide<K>@b
+  with edit cursor as left right mode n m
+    if mode == 7
+      inactive = 0
+      invoke set_side_open(a, inactive, l) else refused
+      invoke set_side_open(b, inactive, r) else bad_left
+      goto copied
+    invoke set_side_try_clone(a, left, l) else refused
+    invoke set_side_try_clone(b, right, r) else bad_left
+    copied:
+    kind = mode
+    x = n
+    y = m
+    pack(copy, l, r, kind, x, y)
+    return
+    bad_left:
+    drop(l)
+    refused:
+    fail
 
 # Both finite bounds describe the remaining sequence, without advancing it.
-proc btree_set_algebra_size_hint<K> in a:ref<BTreeSet<K>> b:ref<BTreeSet<K>> cursor:BTreeSetAlgebra<K>@a&b lower?:word upper?:word ok = lower upper err =
-surface frame {
-  let left:SetAlgebraSide<K>@a, right:SetAlgebraSide<K>@b, mode:word, n:word, m:word;
-  unpack(cursor, left, right, mode, n, m);
-  if mode != 7 {
-    guard mode == 8 -> single, last;
-  last:
-    guard mode == 9 -> single, counts;
-  counts:
-    if mode != 0 {
-      guard mode == 1 -> common, difference;
-    difference:
-      guard mode == 2 -> subtract, symmetric;
-    symmetric:
-      guard mode == 3 -> either, search_left;
-    search_left:
-      guard mode == 4 -> left_bound, search_right;
-    search_right:
-      guard mode == 5 -> right_bound, search_difference;
-    search_difference:
-      guard mode == 6 -> subtract, only_left;
-    }
-    select.lt(lower, n, m, m, n);
-    goto total;
-  either:
-    lower = 0;
-  total:
-    upper = n +% m;
-    goto done;
-  common:
-    lower = 0;
-    select.lt(upper, n, m, n, m);
-    goto done;
-  subtract:
-    lower = n -% m;
-    select.lt(lower, n, m, 0, lower);
-    upper = n;
-    goto done;
-  left_bound:
-    lower = 0;
-    upper = n;
-    goto done;
-  right_bound:
-    lower = 0;
-    upper = m;
-    goto done;
-  only_left:
-    lower = n;
-    if mode != 10 {
-      lower = lower -% 1;
-    }
-    upper = lower;
-    goto done;
-  single:
-    lower = 1;
-    upper = 1;
-    goto done;
-  }
-  lower = 0;
-  upper = 0;
-done:
-  pack(cursor, left, right, mode, n, m);
-  return ok;
-}
-end
+fn btree_set_algebra_size_hint<K>(a b:ref<BTreeSet<K>>, edit cursor:BTreeSetAlgebra<K>@a&b) -> lower upper:word
+  let left:SetAlgebraSide<K>@a, right:SetAlgebraSide<K>@b
+  with edit cursor as left right mode n m
+    if mode != 7
+      guard mode != 8 else single
+      guard mode != 9 else single
+      if mode != 0
+        guard mode != 1 else common
+        guard mode != 2 else subtract
+        guard mode != 3 else either
+        guard mode != 4 else left_bound
+        guard mode != 5 else right_bound
+        guard mode == 6 -> subtract, only_left
+      select.lt(lower, n, m, m, n)
+      goto total
+      either:
+      lower = 0
+      total:
+      upper = n +% m
+      goto done
+      common:
+      lower = 0
+      select.lt(upper, n, m, n, m)
+      goto done
+      subtract:
+      lower = n -% m
+      select.lt(lower, n, m, 0, lower)
+      upper = n
+      goto done
+      left_bound:
+      lower = 0
+      upper = n
+      goto done
+      right_bound:
+      lower = 0
+      upper = m
+      goto done
+      only_left:
+      lower = n
+      if mode != 10
+        lower -%= 1
+      upper = lower
+      goto done
+      single:
+      lower = 1
+      upper = 1
+      goto done
+    lower = 0
+    upper = 0
+    done:
 
 # Compare the pending residents without consuming either. 0/1/2 are the
 # ordinary order results; 3 and 4 mean only left or only right remains.
-private proc set_head_order<K> in a:ref<BTreeSet<K>> b:ref<BTreeSet<K>> left:SetAlgebraSide<K>@a right:SetAlgebraSide<K>@b order:word ok = err =
-surface frame {
-  let x:ref<K>, y:ref<K>, peek:word;
-  peek = 0;
-  invoke set_side_key<K>(a, left, peek, x) else right_only;
-  invoke set_side_key<K>(b, right, peek, y) else left_only;
-  ref.cmp(order, x, y);
-  return ok;
-left_only:
-  order = 3;
-  return ok;
-right_only:
-  invoke set_side_key<K>(b, right, peek, y) ?;
-  order = 4;
-  return ok;
-}
-end
+private fn set_head_order<K>(edit a b:ref<BTreeSet<K>>, edit left:SetAlgebraSide<K>@a, edit right:SetAlgebraSide<K>@b, edit order:word)
+  let x y:ref<K>
+  peek = 0
+  invoke set_side_key(a, left, peek, x) else right_only
+  invoke set_side_key(b, right, peek, y) else left_only
+  ref.cmp(order, x, y)
+  return
+  left_only:
+  order = 3
+  return
+  right_only:
+  invoke set_side_key(b, right, peek, y) ?
+  order = 4
 
-private proc set_take<K> in set:ref<BTreeSet<K>> side:SetAlgebraSide<K>@set remaining:word key?:ref<K>@set ok = key err =
-surface frame {
-  let next:word;
-  next = 1;
-  invoke set_side_key<K>(set, side, next, key) ?;
-  remaining = remaining -% 1;
-  return ok;
-}
-end
+private fn set_take<K>(edit set:ref<BTreeSet<K>>, edit side:SetAlgebraSide<K>@set, edit remaining:word) -> key:ref<K>@set
+  next = 1
+  invoke set_side_key(set, side, next, key) ?
+  remaining -%= 1
 
-private proc set_skip<K> in set:ref<BTreeSet<K>> side:SetAlgebraSide<K>@set remaining:word ok = err =
-surface frame {
-  let discarded:ref<K>;
-  invoke set_take<K>(set, side, remaining, discarded) ?;
-  return ok;
-}
-end
+private fn set_skip<K>(edit set:ref<BTreeSet<K>>, edit side:SetAlgebraSide<K>@set, edit remaining:word)
+  let discarded:ref<K>
+  invoke set_take(set, side, remaining, discarded) ?
 
-private proc set_merge_next<K> in a:ref<BTreeSet<K>> b:ref<BTreeSet<K>> left:SetAlgebraSide<K>@a right:SetAlgebraSide<K>@b mode:word n:word m:word item?:ref<K>@a|b ok = item err =
-surface frame {
-  let order:word;
-  order = 0;
-compare:
-  invoke set_head_order<K>(a, b, left, right, order) ?;
-  if order != 0 {
-    if order != 1 {
-      guard order == 2 -> right_first, tail_test;
-    tail_test:
-      guard order == 3 -> left_tail, right_tail;
-    }
-    invoke set_skip<K>(b, right, m) ?;
-    guard mode <= 1 -> emit_left, skip_left;
-  }
-  guard mode == 1 -> skip_left, emit_left;
-right_first:
-  guard mode == 0 -> emit_right, right_filter;
-right_filter:
-  guard mode == 3 -> emit_right, skip_right;
-left_tail:
-  guard mode == 1 -> done, emit_left;
-right_tail:
-  guard mode == 0 -> emit_right, right_tail_filter;
-right_tail_filter:
-  guard mode == 3 -> emit_right, done;
-skip_left:
-  invoke set_skip<K>(a, left, n) ?;
-  goto compare;
-skip_right:
-  invoke set_skip<K>(b, right, m) ?;
-  goto compare;
-emit_left:
-  invoke set_take<K>(a, left, n, item) ?;
-  return ok;
-emit_right:
-  invoke set_take<K>(b, right, m, item) ?;
-  return ok;
-done:
-  return err;
-}
-end
+private fn set_merge_next<K>(edit a b:ref<BTreeSet<K>>, edit left:SetAlgebraSide<K>@a, edit right:SetAlgebraSide<K>@b, mode:word, edit n m:word) -> item:ref<K>@a|b
+  order = 0
+  compare:
+  invoke set_head_order(a, b, left, right, order) ?
+  if order != 0
+    if order != 1
+      guard order != 2 else right_first
+      guard order == 3 -> left_tail, right_tail
+    invoke set_skip(b, right, m) ?
+    guard mode <= 1 -> emit_left, skip_left
+  guard mode == 1 -> skip_left, emit_left
+  right_first:
+  guard mode != 0 else emit_right
+  guard mode == 3 -> emit_right, skip_right
+  left_tail:
+  guard mode == 1 -> done, emit_left
+  right_tail:
+  guard mode != 0 else emit_right
+  guard mode == 3 -> emit_right, done
+  skip_left:
+  invoke set_skip(a, left, n) ?
+  goto compare
+  skip_right:
+  invoke set_skip(b, right, m) ?
+  goto compare
+  emit_left:
+  invoke set_take(a, left, n, item) ?
+  return
+  emit_right:
+  invoke set_take(b, right, m, item) ?
+  return
+  done:
+  fail
 
 # Scan one ordered stream and look its residents up in the larger set. A hit
 # returns the small stream's original key, including a right-side intersection.
-private proc set_probe_next<K> in small:ref<BTreeSet<K>> other:ref<BTreeSet<K>> side:SetAlgebraSide<K>@small want:word remaining:word item?:ref<K>@small ok = item err =
-surface frame {
-  let x:ref<K>, resident:ref<K>, found:word, peek:word;
-  peek = 0;
-scan:
-  invoke set_side_key<K>(small, side, peek, x) ?;
-  invoke btree_set_get<K>(other, x, resident) -> found, missing;
-found:
-  found = 1;
-  goto decide;
-missing:
-  found = 0;
-decide:
-  if found == want {
-    invoke set_take<K>(small, side, remaining, item) ?;
-    return ok;
-  }
-  invoke set_skip<K>(small, side, remaining) ?;
-  goto scan;
-}
-end
+private fn set_probe_next<K>(edit small other:ref<BTreeSet<K>>, edit side:SetAlgebraSide<K>@small, want:word, edit remaining:word) -> item:ref<K>@small
+  let x resident:ref<K>
+  peek = 0
+  scan:
+  invoke set_side_key(small, side, peek, x) ?
+  invoke btree_set_get(other, x, resident) -> found, missing
+  found:
+  found = 1
+  goto decide
+  missing:
+  found = 0
+  decide:
+  if found == want
+    invoke set_take(small, side, remaining, item) ?
+    return
+  invoke set_skip(small, side, remaining) ?
+  goto scan
 
-proc btree_set_algebra_next<K> in a:ref<BTreeSet<K>> b:ref<BTreeSet<K>> cursor:BTreeSetAlgebra<K>@a&b item?:ref<K>@a|b ok = item err =
-surface frame {
-  let left:SetAlgebraSide<K>@a, right:SetAlgebraSide<K>@b, mode:word, want:word, n:word, m:word;
-  unpack(cursor, left, right, mode, n, m);
-  if mode < 4 {
-    invoke set_merge_next<K>(a, b, left, right, mode, n, m, item) -> held, empty;
-  }
-  if mode == 4 {
-    want = 1;
-    invoke set_probe_next<K>(a, b, left, want, n, item) -> held, empty;
-  }
-  if mode == 5 {
-    want = 1;
-    invoke set_probe_next<K>(b, a, right, want, m, item) -> held, empty;
-  }
-  if mode == 6 {
-    want = 0;
-    invoke set_probe_next<K>(a, b, left, want, n, item) -> held, empty;
-  }
-  guard mode == 7 -> empty, minimum;
-minimum:
-  if mode == 8 {
-    invoke btree_set_first<K>(a, item) -> single, empty;
-  }
-  if mode == 9 {
-    invoke btree_set_last<K>(a, item) -> single, empty;
-  }
-  if mode == 11 {
-    invoke set_skip<K>(a, left, n) else empty;
-    mode = 10;
-    goto tail;
-  }
-  guard mode == 12 -> omit_last, tail;
-omit_last:
-  guard n <= 1 -> empty, tail;
-tail:
-  invoke set_take<K>(a, left, n, item) -> held, empty;
-single:
-  mode = 7;
-held:
-  pack(cursor, left, right, mode, n, m);
-  return ok;
-empty:
-  mode = 7;
-  pack(cursor, left, right, mode, n, m);
-  return err;
-}
-end
+fn btree_set_algebra_next<K>(edit a b:ref<BTreeSet<K>>, edit cursor:BTreeSetAlgebra<K>@a&b) -> item:ref<K>@a|b
+  let left:SetAlgebraSide<K>@a, right:SetAlgebraSide<K>@b
+  with edit cursor as left right mode n m
+    if mode < 4
+      invoke set_merge_next(a, b, left, right, mode, n, m, item) -> held, empty
+    if mode == 4
+      want = 1
+      invoke set_probe_next(a, b, left, want, n, item) -> held, empty
+    if mode == 5
+      want = 1
+      invoke set_probe_next(b, a, right, want, m, item) -> held, empty
+    if mode == 6
+      want = 0
+      invoke set_probe_next(a, b, left, want, n, item) -> held, empty
+    guard mode != 7 else empty
+    if mode == 8
+      invoke btree_set_first(a, item) -> single, empty
+    if mode == 9
+      invoke btree_set_last(a, item) -> single, empty
+    if mode == 11
+      invoke set_skip(a, left, n) else empty
+      mode = 10
+      goto tail
+    guard mode == 12 else tail
+    guard n > 1 else empty
+    tail:
+    invoke set_take(a, left, n, item) -> held, empty
+    single:
+    mode = 7
+    held:
+    return
+    empty:
+    mode = 7
+    fail
 
 # Set predicates borrow the resident key; a kept key stays in its original slot for the entire walk.
 private record SetRetain<K> scan:BTreeRetain<K,word>
 private record SetRetainVisit<K> pos:BTreeReadVisit<K,word>
 
-proc btree_set_retain<K> in set:BTreeSet<K> scan?:SetRetain<K> ok scan err set
-surface frame {
-  let tree:BTreeMap<K,word>, inner:BTreeRetain<K,word>;
-  unpack(set, tree);
-  invoke btree_retain<K,word>(tree, inner) else refused;
-  pack(scan, inner);
-  return ok;
-refused:
-  pack(set, tree);
-  return err;
-}
-end
+fn btree_set_retain<K>(take set:BTreeSet<K>) -> scan:SetRetain<K> ! set
+  let tree:BTreeMap<K,word>, inner:BTreeRetain<K,word>
+  unpack(set, tree)
+  invoke btree_retain(tree, inner) else refused
+  pack(scan, inner)
+  return
+  refused:
+  pack(set, tree)
+  fail
 
-proc btree_set_retain_next<K> in scan:SetRetain<K> visit?:SetRetainVisit<K> ok visit err scan
-surface frame {
-  let inner:BTreeRetain<K,word>, pos:BTreeReadVisit<K,word>;
-  unpack(scan, inner);
-  invoke btree_retain_read_next<K,word>(inner, pos) else finished;
-  pack(visit, pos);
-  return ok;
-finished:
-  pack(scan, inner);
-  return err;
-}
-end
+fn btree_set_retain_next<K>(take scan:SetRetain<K>) -> visit:SetRetainVisit<K> ! scan
+  let inner:BTreeRetain<K,word>, pos:BTreeReadVisit<K,word>
+  unpack(scan, inner)
+  invoke btree_retain_read_next(inner, pos) else finished
+  pack(visit, pos)
+  return
+  finished:
+  pack(scan, inner)
+  fail
 
-proc btree_set_retain_key<K> in visit:ref<SetRetainVisit<K>> key?:ref<K>@visit ok = key err =
-surface frame {
-  let pos:ref<BTreeReadVisit<K,word>>;
-  ref.field(pos, visit, pos);
-  invoke btree_retain_read_key<K,word>(pos, key) else failed;
-  return ok;
-failed:
-  return err;
-}
-end
+fn btree_set_retain_key<K>(edit visit:ref<SetRetainVisit<K>>) -> key:ref<K>@visit
+  let pos:ref<BTreeReadVisit<K,word>>
+  ref.field(pos, visit, pos)
+  invoke btree_retain_read_key(pos, key) ?
 
-proc btree_set_retain_keep<K> in visit:SetRetainVisit<K> scan?:SetRetain<K> ok scan err visit
-surface frame {
-  let inner:BTreeRetain<K,word>, pos:BTreeReadVisit<K,word>;
-  unpack(visit, pos);
-  invoke btree_retain_read_keep<K,word>(pos, inner) else refused;
-  pack(scan, inner);
-  return ok;
-refused:
-  pack(visit, pos);
-  return err;
-}
-end
+fn btree_set_retain_keep<K>(take visit:SetRetainVisit<K>) -> scan:SetRetain<K> ! visit
+  let inner:BTreeRetain<K,word>, pos:BTreeReadVisit<K,word>
+  unpack(visit, pos)
+  invoke btree_retain_read_keep(pos, inner) else refused
+  pack(scan, inner)
+  return
+  refused:
+  pack(visit, pos)
+  fail
 
-proc btree_set_retain_remove<K> in visit:SetRetainVisit<K> key?:K scan?:SetRetain<K> ok key scan err visit
-surface frame {
-  let inner:BTreeRetain<K,word>, pos:BTreeReadVisit<K,word>, pair:KeyValue<K,word>, unit:word;
-  unpack(visit, pos);
-  invoke btree_retain_read_take<K,word>(pos, pair, inner) else refused;
-  unpack(pair, key, unit);
-  drop(unit);
-  pack(scan, inner);
-  return ok;
-refused:
-  pack(visit, pos);
-  return err;
-}
-end
+fn btree_set_retain_remove<K>(take visit:SetRetainVisit<K>) -> key:K, scan:SetRetain<K> ! visit
+  let inner:BTreeRetain<K,word>, pos:BTreeReadVisit<K,word>, pair:KeyValue<K,word>, unit:word
+  unpack(visit, pos)
+  invoke btree_retain_read_take(pos, pair, inner) else refused
+  unpack(pair, key, unit)
+  drop(unit)
+  pack(scan, inner)
+  return
+  refused:
+  pack(visit, pos)
+  fail
 
-proc btree_set_retain_finish<K> in scan:SetRetain<K> set?:BTreeSet<K> ok set err scan
-surface frame {
-  let inner:BTreeRetain<K,word>, tree:BTreeMap<K,word>;
-  unpack(scan, inner);
-  invoke btree_retain_finish<K,word>(inner, tree) else refused;
-  pack(set, tree);
-  return ok;
-refused:
-  pack(scan, inner);
-  return err;
-}
-end
+fn btree_set_retain_finish<K>(take scan:SetRetain<K>) -> set:BTreeSet<K> ! scan
+  let inner:BTreeRetain<K,word>, tree:BTreeMap<K,word>
+  unpack(scan, inner)
+  invoke btree_retain_finish(inner, tree) else refused
+  pack(set, tree)
+  return
+  refused:
+  pack(scan, inner)
+  fail
 
-proc btree_set_split_off<K> in set:BTreeSet<K> query:ref<K> upper?:BTreeSet<K> ok = upper err =
-surface frame {
-  let map:BTreeMap<K,word>, high:BTreeMap<K,word>;
-  unpack(set, map);
-  invoke btree_split_off<K,word>(map, query, high) else refused;
-  pack(upper, high);
-  pack(set, map);
-  return ok;
-refused:
-  pack(set, map);
-  return err;
-}
-end
+fn btree_set_split_off<K>(edit set:BTreeSet<K>, edit query:ref<K>) -> upper:BTreeSet<K>
+  let high:BTreeMap<K,word>
+  with edit set as map
+    invoke btree_split_off(map, query, high) ?
+    pack(upper, high)
 
 # On a duplicate, keep the original representative from other.
-proc btree_set_append<K> in set:BTreeSet<K> other:BTreeSet<K> ok = err =
-surface frame {
-  let tree:BTreeMap<K,word>, source:BTreeMap<K,word>;
-  unpack(set, tree);
-  unpack(other, source);
-  invoke btree_append<K,word>(tree, source) else refused;
-  pack(set, tree);
-  pack(other, source);
-  return ok;
-refused:
-  pack(set, tree);
-  pack(other, source);
-  return err;
-}
-end
+fn btree_set_append<K>(edit set other:BTreeSet<K>)
+  let tree source:BTreeMap<K,word>
+  unpack(set, tree)
+  unpack(other, source)
+  invoke btree_append(tree, source) else refused
+  pack(set, tree)
+  pack(other, source)
+  return
+  refused:
+  pack(set, tree)
+  pack(other, source)
+  fail
