@@ -21,8 +21,7 @@ fn ebml_vint(src, pos end maximum:word, edit value width ones:word)
   marker = 0
   n = 0
   ebml_width(byte, maximum, edit marker, edit n)?
-  room = end -% pos
-  guard n <= room
+  guard n <= (end -% pos)
   all = marker -% 1
   acc = byte & all
   p = pos +% 1
@@ -51,10 +50,8 @@ fn ebml_head(src, pos limit:word, edit id body size unknown:word)
   max = 4
   ebml_vint(src, pos, limit, max, edit v, edit w, edit flag)?
   guard flag == 0
-  n = w *% 7
-  mark = 1 <<% n
-  last = (mark >> 7) -% 1
-  guard last <= v
+  mark = 1 <<% (w *% 7)
+  guard ((mark >> 7) -% 1) <= v
   id = mark ^ v
   at = pos +% w
   max = 8
@@ -69,8 +66,7 @@ fn ebml_element(src, pos limit:word, edit id body end unknown:word)
   amount = 0
   ebml_head(src, pos, limit, edit id, edit body, edit amount, edit unknown)?
   if unknown == 0
-    room = limit -% body
-    guard amount <= room
+    guard amount <= (limit -% body)
     end = body +% amount
     return
   end = limit
@@ -129,8 +125,7 @@ fn ebml_find(src, start limit wanted:word, edit body end)
 
 fn ebml_uint(src, start end, edit value)
   guard start <= end
-  n = end -% start
-  guard n <= 8
+  guard (end -% start) <= 8
   value = 0
   p = start
   while p != end
@@ -186,6 +181,5 @@ fn mkv_rate(src, start end, edit rate:word)
   shift = bits -% exp
   mask = 1 <<% shift
   mask -%= 1
-  residue = mant & mask
-  guard residue == 0
+  guard (mant & mask) == 0
   rate = mant >>% shift

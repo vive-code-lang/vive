@@ -114,8 +114,7 @@ fn remux_dts_step(edit next:word, pts dts lead duration audio_frame field:word) 
   advance:
   guard step <= 0x7fffffffffffffff
   biased = current ^ 0x8000000000000000
-  room = 0xffffffffffffffff -% biased
-  guard step <= room
+  guard step <= (0xffffffffffffffff -% biased)
   next = current +% step
   estimate = current
 

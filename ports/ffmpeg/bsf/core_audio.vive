@@ -40,8 +40,7 @@ private fn core_bits(packet, edit pos:word, width:word) -> value:word
     select.lt(real, available, width, available, width)
     cur = pos
     raw = bits_read(packet, edit cur, real)?
-    gap = width -% real
-    value = raw <<% gap
+    value = raw <<% (width -% real)
     goto advance
   value = 0
   advance:
@@ -67,16 +66,14 @@ private fn ac3_size(code sr:word) -> total:word
   words = rate *% 320
   scale = 147
   divmod(words, rest, words, scale) ?
-  odd = code & 1
-  words +%= odd
+  words +%= code & 1
   done:
   total = words <<% 1
 
 private fn bit_count(edit bits:word) -> count:word
   n = 0
   while bits != 0
-    minus = bits -% 1
-    bits &= minus
+    bits &= bits -% 1
     n +%= 1
   count = n
 

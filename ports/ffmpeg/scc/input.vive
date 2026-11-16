@@ -83,8 +83,7 @@ private fn scc_pair(text:bytes, at:word, edit byte:word)
   lo = 0
   c = text[at]
   scc_nibble(c, edit hi)?
-  p = at +% 1
-  c = text[p]
+  c = text[at +% 1]
   scc_nibble(c, edit lo)?
   hi <<%= 4
   byte = (hi | lo) & 255
@@ -120,8 +119,7 @@ fn scc_words(line, start:word, dst:mutbytes) -> next used split:word
   end = p
   save = p +% 1
   word_size:
-  past = end -% token
-  guard 4 <= past else done
+  guard 4 <= (end -% token) else done
   scc_pair(line, token, edit first)?
   at = token +% 2
   scc_pair(line, at, edit second)?

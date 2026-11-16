@@ -66,8 +66,7 @@ private fn positive_rescale(a b c mode:word) -> out
   if mode == 5
     bias = c >> 1
     goto multiply
-  bit = mode & 1
-  if bit == 0
+  if (mode & 1) == 0
     bias = 0
     goto multiply
   bias = c -% 1
@@ -91,21 +90,18 @@ fn av_rescale_rnd(a b c rnd:word) -> out
   mode = rnd & 4294959103
   guard mode <= 5 else invalid
   guard mode != 4 else invalid
-  flag = rnd & 8192
-  guard flag != 0 else sign
+  guard (rnd & 8192) != 0 else sign
   guard a != 9223372036854775808 else unchanged
   guard a == 9223372036854775807 else sign
   unchanged:
   return a
   sign:
-  neg = a >> 63
-  if neg == 0
+  if (a >> 63) == 0
     return positive_rescale(a, b, c, mode)?
   magnitudeA = 0 -% a
   if a == 9223372036854775808
     magnitudeA = 9223372036854775807
-  bit = mode >> 1 & 1
-  mode ^= bit
+  mode ^= mode >> 1 & 1
   scaled = positive_rescale(magnitudeA, b, c, mode)?
   return 0 -% scaled
   invalid:
@@ -189,8 +185,7 @@ fn av_add_stable(tn td ts inum iden inc:word) -> out
     divmod(q, rem, ma, da) ?
     guard rem == 0 else fallback
     integral:
-    sign = m ^ scale
-    if sign >= 9223372036854775808
+    if (m ^ scale) >= 9223372036854775808
       q = 0 -% q
     # The pinned stable-add binary compares the wrapped signed limit even for
     # a negative integral step. Spell that machine behavior as word arithmetic.

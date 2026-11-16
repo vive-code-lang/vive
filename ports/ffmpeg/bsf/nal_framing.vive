@@ -33,15 +33,13 @@ fn nal_length_span(src, pos width:word, edit body size:word)
     goto header
   guard width == 3
   size = src.u16be[pos]
-  d = pos +% 2
-  value = src[d]
+  value = src[pos +% 2]
   size <<%= 8
   size +%= value
   header:
   body = pos +% width
   guard body <= n
-  room = n -% body
-  guard size <= room
+  guard size <= (n -% body)
 
 fn nal_copy_start4(src, edit dst:mutbytes) -> used:word
   let moved:word

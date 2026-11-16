@@ -9,8 +9,7 @@ places cursor:word
 private fn mkv_digits(dst, edit cursor, value width:word)
   cap = dst.len
   guard cursor <= cap
-  room = cap -% cursor
-  guard width <= room
+  guard width <= (cap -% cursor)
   pos = cursor +% width
   rest = value
   while pos != cursor

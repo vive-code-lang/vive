@@ -183,8 +183,7 @@ fn mov_fragment_step(position size dts duration cts flags:word) -> next_pos next
   next_pos = position +% size
   next_dts = dts +% duration
   pts = dts +% cts
-  depend = flags & 0x1010000
-  if depend == 0
+  if (flags & 0x1010000) == 0
     key = 1
     return
   key = 0

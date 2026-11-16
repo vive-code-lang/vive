@@ -41,8 +41,7 @@ fn mkv_seek_packet(src seconds:bytes, track:word) -> position payload length tim
   nanos = us *% 1000
   divmod(ticks, remainder, nanos, scale) ?
   half = scale >> 1
-  odd = scale & 1
-  half +%= odd
+  half +%= scale & 1
   if remainder >= half
     ticks +%= 1
   anchor, floor, dynamic = mkv_seek_cue(src, media, track, ticks)?

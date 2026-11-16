@@ -15,8 +15,7 @@ fn mkv_seek_index(host count target back any:word) -> entry native:word
   wanted = target ^ 0x8000000000000000
   next:
   if lo < hi
-    gap = hi -% lo -% 1 >> 1
-    m = lo +% gap
+    m = lo +% (hi -% lo -% 1 >> 1)
     invoke cue_entry(host, m, time, key, discard) ?
     guard discard == 0 else fallback
     stamp = time ^ 0x8000000000000000

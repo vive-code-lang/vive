@@ -87,8 +87,7 @@ fn subviewer_event_clock(src, max) -> pts duration matched effect:word
   invoke subviewer_pair(src, pos, max, 0, ..) else miss
   guard a <= 3 else miss
   guard b <= 3 else miss
-  delta = end -% begin & 0xffffffff ^ 0x80000000
-  duration = delta -% 0x80000000
+  duration = (end -% begin & 0xffffffff ^ 0x80000000) -% 0x80000000
   pts = begin
   matched = 1
   goto done

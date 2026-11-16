@@ -63,8 +63,7 @@ private fn mkv_cue_position(src:bytes, edit p:word, end track base limit:word, e
   guard num == track else advance
   id = 0xf1
   invoke ebml_field(src, a, b, id, none, pos) ?
-  room = limit -% base
-  guard pos < room else advance
+  guard pos < (limit -% base) else advance
   pos +%= base
   invoke ebml_element(src, pos, limit, tag, body, stop, open) else advance
   guard tag == 0x1f43b675 else advance

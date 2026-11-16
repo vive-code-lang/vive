@@ -137,8 +137,7 @@ fn probe_aiff_packet(extent used align:word) -> length pts duration:word
     divmod(max, rem, 4096, align) ?
     max *%= align
     length, pts, duration = aiff_packet(bounded, used, align)?
-    past = used +% length
-    guard past == bounded else done
+    guard (used +% length) == bounded else done
     guard length < max else done
     length +%= tail
     return

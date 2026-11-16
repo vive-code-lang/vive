@@ -106,10 +106,8 @@ fn html_restore(face last:bytes, size prior_size color prior_color:word) -> acti
     goto colors
   select.eq(flags, size, prior_size, 0, 2)
   colors:
-  a = color >> 24
-  guard a != 0 else faces
-  b = prior_color >> 24
-  if b == 0
+  guard (color >> 24) != 0 else faces
+  if (prior_color >> 24) == 0
     flags |= 4
     goto faces
   guard color != prior_color else faces

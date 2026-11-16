@@ -35,9 +35,7 @@ fn probe_chapter_atom(src, at limit:word, edit previous:word) -> id start stop h
   accepted:
   previous = first
   guard last != none else display
-  signedFirst = first ^ 0x8000000000000000
-  signedLast = last ^ 0x8000000000000000
-  guard signedLast >= signedFirst else skip
+  guard (last ^ 0x8000000000000000) >= (first ^ 0x8000000000000000) else skip
   display:
   tag = 0x80
   cursor = at
@@ -70,9 +68,7 @@ fn probe_chapter_end(start next:word, edit formatStart:word, duration rate:word)
   end = 0x7fffffffffffffff
   guard 0 < duration else following
   guard duration < sign else following
-  limit = 0x7fffffffffffffff -% duration ^ sign
-  base = formatStart ^ sign
-  guard base < limit else following
+  guard (formatStart ^ sign) < (0x7fffffffffffffff -% duration ^ sign) else following
   select.eq(formatStart, formatStart, sign, 0, formatStart)
   us = duration +% formatStart
   guard us != 0 else following
@@ -201,8 +197,7 @@ fn probe_wave_label(src, edit cursor, limit:word) -> next id text length:word
     goto align
   cursor = pos
   align:
-  pad = cursor & 1
-  cursor +%= pad
+  cursor +%= cursor & 1
   count = pos -% at
   select.lt(count, count, 511, count, 511)
   return cursor, uid, at, count

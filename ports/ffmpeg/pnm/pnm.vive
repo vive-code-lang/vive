@@ -214,8 +214,7 @@ fn pnm_encode(src, edit dst, kind width height bits:word) -> written:word
   pos = 0
   dst[pos] = 80
   pos = 1
-  digit = kind +% 48
-  dst[pos] = digit
+  dst[pos] = (kind +% 48)
   pos = 2
   dst[pos] = 10
   pos = 3
@@ -231,8 +230,7 @@ fn pnm_encode(src, edit dst, kind width height bits:word) -> written:word
     pos +%= 1
   cap = dst.len
   guard pos <= cap
-  remaining = cap -% pos
-  guard size <= remaining
+  guard size <= (cap -% pos)
   start = 0
   pnm_copy(src, edit start, dst, edit pos, size)?
   written = pos

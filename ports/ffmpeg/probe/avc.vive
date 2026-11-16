@@ -385,9 +385,7 @@ fn probe_avc_clock(queue:mutbytes, initial delay stamp:word) -> dts:word
     guard next != need else output
     a = queue.u64le[pos]
     b = queue.u64le[next]
-    sa = a ^ 0x8000000000000000
-    sb = b ^ 0x8000000000000000
-    guard sa > sb else output
+    guard (a ^ 0x8000000000000000) > (b ^ 0x8000000000000000) else output
     queue.u64le[pos] = b
     queue.u64le[next] = a
     pos = next

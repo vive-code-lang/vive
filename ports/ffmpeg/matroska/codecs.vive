@@ -117,8 +117,7 @@ fn mkv_avc_private(src, start length:word)
     nal = 8
     mkv_avc_sets(src, edit at, end, edit count, nal)?
     if at != end
-      room = end -% at
-      guard 4 <= room
+      guard 4 <= (end -% at)
       byte = src[at]
       reserved = byte & 0xfc
       guard reserved == 0xfc
@@ -181,8 +180,7 @@ fn mkv_data_views(src private:bytes, edit pos:word, size privateAt privateLen ke
   room = n -% privateAt
   guard privateLen <= room
   guard 5 <= privateLen
-  at = privateAt +% 4
-  width = private[at]
+  width = private[privateAt +% 4]
   width &= 3
   width +%= 1
   end = pos +% size

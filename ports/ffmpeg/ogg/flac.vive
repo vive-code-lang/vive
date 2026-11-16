@@ -33,14 +33,13 @@ fn ogg_flac_ident(src, strict:word) -> channels rate bits bound following:word
 # Count supported logical streams by their BOS identification packet. Other
 # serials can be interleaved without disturbing the selected partial packet.
 fn ogg_flac_select(edit page:bytes, serial flags ordinal wanted selected:word) -> take new_ordinal new_serial:word
-  let bos:word, n:word, start:word, next:word, len:word, done:word, gp:word, magic:word, at:word, choice:word, count:word, pick:word, index:word, last:word, stamp:word
+  let n:word, start:word, next:word, len:word, done:word, gp:word, magic:word, choice:word, count:word, pick:word, index:word, last:word, stamp:word
   choice = 0
   count = ordinal
   pick = selected
   if selected != 0xffffffffffffffff
     guard selected == serial -> select, output
-  bos = flags & 2
-  guard bos == 2 -> first, output
+  guard (flags & 2) == 2 -> first, output
   first:
   n = page[26]
   guard n == 0 -> output, packet
@@ -57,8 +56,7 @@ fn ogg_flac_select(edit page:bytes, serial flags ordinal wanted selected:word) -
   magic = page.u32be[start]
   guard magic == 0x7f464c41 -> tail, output
   tail:
-  at = start +% 4
-  magic = page[at]
+  magic = page[start +% 4]
   guard magic == 0x43 -> match, output
   match:
   count = ordinal +% 1
@@ -77,8 +75,7 @@ fn ogg_flac_select(edit page:bytes, serial flags ordinal wanted selected:word) -
 # AVStream; strict selection continues to identify each serial separately.
 fn ogg_flac_chain(page:bytes, state:mutbytes, strict selected serial flags group started base:word) -> count begun offset action:word
   let next len complete gp ch rate bits block headers:word
-  bos = flags & 2
-  if bos == 0
+  if (flags & 2) == 0
     return group, 1, base, 0
   if started == 0
     count = group +% 1
@@ -111,8 +108,7 @@ fn ogg_flac_chain(page:bytes, state:mutbytes, strict selected serial flags group
   guard old == bits
   previous = state.u64le[48]
   guard 0 < previous
-  room = 0x7fffffffffffffff -% previous
-  guard base <= room
+  guard base <= (0x7fffffffffffffff -% previous)
   sum = base +% previous
   state.u64le[0] = 0
   count = group
@@ -224,8 +220,7 @@ fn ogg_flac_packet(packet:bytes, state:mutbytes, strict gp base:word) -> kind st
       goto phase_update
     guard rem == 0
     phase_update:
-    next = last +% 1
-    state.u64le[0] = next
+    state.u64le[0] = (last +% 1)
     state.u64le[40] = rem
     state.u64le[56] = 1
     kind = 0
@@ -247,8 +242,7 @@ fn ogg_flac_packet(packet:bytes, state:mutbytes, strict gp base:word) -> kind st
   guard gp != 0xffffffffffffffff else put_audio
   guard gp == end
   put_audio:
-  room = 0x7fffffffffffffff -% end
-  guard base <= room
+  guard base <= (0x7fffffffffffffff -% end)
   state.u64le[48] = end
   kind = 1
   start = 0
@@ -319,8 +313,7 @@ fn ogg_flac_write_ident(native, dst) -> written
   i = 0
   while i != 42
     v = native[i]
-    at = i +% 9
-    dst[at] = v
+    dst[i +% 9] = v
     i +%= 1
   dst[13] = 0
   written = 51
@@ -335,12 +328,10 @@ private fn ogg_string(src, pos:word) -> at end
   end = first +% n
 
 private fn ogg_layout_key(src, at end) -> yes:word
-  n = end -% at
-  guard 34 <= n else no
+  guard 34 <= (end -% at) else no
   i = 0
   next:
-  p = at +% i
-  char = src[p]
+  char = src[at +% i]
   guard char >= 65 else match
   guard char <= 90 else match
   char +%= 32
@@ -355,8 +346,7 @@ private fn ogg_layout_key(src, at end) -> yes:word
   yes = 0
 
 private fn ogg_omit_tag(src, at end mask:word) -> yes:word
-  len = end -% at
-  guard 8 <= len else layout
+  guard 8 <= (end -% at) else layout
   name = src.u64be[at]
   name &= 0xdfdfdfdfdfdfdfff
   guard name != 0x454e434f4445523d else omit
@@ -381,8 +371,7 @@ fn ogg_flac_comment_plan(src, channels:word) -> first entries layout kept size:w
   if n != 0
     tag, len, last = flac_stream_block(src)?
     guard tag == 4
-    header = len +% 4
-    guard n == header
+    guard n == (len +% 4)
     zero = 0
     drop(mask)
     invoke flac_stream_layout(src[4,len], channels, zero, mask) ?
@@ -403,8 +392,7 @@ fn ogg_flac_comment_plan(src, channels:word) -> first entries layout kept size:w
       drop(remove)
       goto advance
       keep:
-      bytes = end -% pos
-      total +%= bytes
+      total +%= end -% pos
       zero +%= 1
       advance:
       pos = end

@@ -98,9 +98,8 @@ fn bsf_adts_plan(packet, has_asc initialized:word, edit dst) -> skip side reason
   guard size > header else short
   used = header
   guard initialized == 0 else done
-  object = (config >> 14) +% 1
   chan = config >> 6 & 7
-  bits = object <<% 11
+  bits = ((config >> 14) +% 1) <<% 11
   rate <<%= 7
   bits +%= rate
   tag = chan <<% 3

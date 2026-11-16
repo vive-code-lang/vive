@@ -14,8 +14,7 @@ fn bsf_read_padded(packet:bytes, edit pos, width:word) -> value
     select.lt(real, available, width, available, width)
     cur = pos
     raw = bits_read(packet, edit cur, real)?
-    gap = width -% real
-    value = raw <<% gap
+    value = raw <<% (width -% real)
     goto advance
   value = 0
   advance:
@@ -34,10 +33,8 @@ fn ff_read_padded_word(src:bytes, edit pos, width:word) -> value
   guard width <= 56 else padded
   offset = pos >> 3
   bytes.read(word, src, offset, u64be) else padded
-  bit = pos & 7
-  word <<%= bit
-  shift = 64 -% width
-  part = word >>% shift
+  word <<%= pos & 7
+  part = word >>% (64 -% width)
   pos +%= width
   return part
   padded:

@@ -21,8 +21,7 @@ fn ff_packet_take(take item) -> packet status flags:word
 private fn finish(take item, corrupt:word) -> result:word
   let packet status flags:word
   invoke ff_packet_take(..) ?
-  mask = corrupt ^ 0xffffffffffffffff
-  flags &= mask
+  flags &= corrupt ^ 0xffffffffffffffff
   stream = 0
   invoke publish(packet, flags, stream) ?
   result = status

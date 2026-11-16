@@ -28,19 +28,17 @@ private fn rat_compare(an ad bn bd:word) -> out:word
 fn av_nearer_q(n d an ad bn bd:word) -> near:word
   let up down cmp:word
   top = an *% bd
-  tmp = bn *% ad
-  top +%= tmp
+  top +%= bn *% ad
   bottom = ad *% bd
   bottom <<%= 1
   mode = 3
   up = av_rescale_rnd(top, d, bottom, mode)?
   mode = 2
   down = av_rescale_rnd(top, d, bottom, mode)?
-  x = up ^ 9223372036854775808
   y = down ^ 9223372036854775808
   key = n ^ 9223372036854775808
   direction = 0
-  if key < x
+  if key < (up ^ 9223372036854775808)
     direction = 1
   if y < key
     direction -%= 1

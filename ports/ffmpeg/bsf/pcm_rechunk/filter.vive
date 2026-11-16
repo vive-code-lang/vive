@@ -93,11 +93,9 @@ fn rechunk_filter(job samples width pad silence_class eof:word) -> status
   invoke copy_bytes(job, count) ?
   divmod(drained, rem, count, width) ?
   invoke drain(job, count, drained) ?
-  have = inbytes -% count
-  if have == 0
+  if (inbytes -% count) == 0
     invoke clear_input(job) ?
-  end = staged +% count
-  guard end == target -> send_staged, fetch_input
+  guard (staged +% count) == target -> send_staged, fetch_input
 
   split:
   invoke reference(job, target, rc) -> drain_split, failed

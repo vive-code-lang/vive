@@ -130,8 +130,7 @@ private fn sun_literal_prefix(src, first:word) -> count:word
   len = src.len
   at = first
   next:
-  room = len -% at
-  if room >= 10
+  if (len -% at) >= 10
     a = src.u64le[at]
     pos = at +% 1
     b = src.u64le[pos]
@@ -146,8 +145,7 @@ private fn sun_literal_prefix(src, first:word) -> count:word
     a ^= 0x8080808080808080
     mask = a -% 0x0101010101010101
     a ^= 0xffffffffffffffff
-    escapes = mask & a
-    lanes |= escapes
+    lanes |= mask & a
     lanes &= 0x8080808080808080
     if lanes == 0
       at +%= 8

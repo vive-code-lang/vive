@@ -40,8 +40,7 @@ fn ogg_sync(src) -> skip:word
   n = src.len
   i = 0
   scan:
-  left = n -% i
-  guard left >= 4 else done
+  guard (n -% i) >= 4 else done
   tag = src.u32le[i]
   guard tag != 0x5367674f else done
   i +%= 1
@@ -111,8 +110,7 @@ fn ogg_page_step(src, strict scanned:word) -> skip need size serial seq flags gp
   if skipped != 0
     guard strict == 0
     guard scanned <= 65306
-    room = 65306 -% scanned
-    guard skipped <= room
+    guard skipped <= (65306 -% scanned)
     examined = scanned +% skipped
     skip = skipped
     need = 0
@@ -251,8 +249,7 @@ fn ogg_seal_page(edit dst:mutbytes, total serial seq flags granule count:word) -
   cap = dst.len
   guard total <= cap
   guard count <= 255
-  head = count +% 27
-  guard head <= total
+  guard (count +% 27) <= total
   guard serial <= 0xffffffff
   guard seq <= 0xffffffff
   guard flags <= 7

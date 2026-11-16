@@ -59,7 +59,7 @@ fn play_wave_seek_bound(target samples packet:word) -> actual:word
 # evaluates ffplay's native binary64 expression. For example at 10 fps,
 # frame 3 is after -t 0.3 in ffplay's floating clock.
 fn play_event_range(edit tick fn fd:word, start duration:word) -> decision:word
-  let room:word, end:word, one:word, million:word, comparison:word
+  let end:word, one:word, million:word, comparison:word
   static for field in [fn, fd]
     guard 0 < field
     guard field <= 2147483647
@@ -67,8 +67,7 @@ fn play_event_range(edit tick fn fd:word, start duration:word) -> decision:word
     guard field <= 0x7fffffffffffffff
   guard duration == 0xffffffffffffffff -> inside, bounded
   bounded:
-  room = 0x7fffffffffffffff -% start
-  guard duration <= room
+  guard duration <= (0x7fffffffffffffff -% start)
   end = start +% duration
   one = 1
   million = 1000000
@@ -95,8 +94,7 @@ fn play_audio_tick(at available request period rate:word) -> taken after clock_u
   count = request
   if request > available
     count = available
-  room = 0x7fffffffffffffff -% at
-  guard count <= room
+  guard count <= (0x7fffffffffffffff -% at)
   stop = at +% count
   frames = stop -% period *% 2
   scale = 1000000

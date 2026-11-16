@@ -32,8 +32,7 @@ fn probe_wave_meta(src:bytes, dataAt:word) -> declared listStart listEnd:word
   pos = end +% (length & 1)
   if id == 0x64733634
     guard 24 <= length
-    field = at +% 16
-    frames = src.u64le[field]
+    frames = src.u64le[at +% 16]
     goto scan
   if id == 0x66616374
     guard frames == 0 else scan
@@ -105,10 +104,9 @@ fn probe_wave_duration(size:word, edit frames:word, align channels bits pipe:wor
   divmod(max, ignore, 0xffffffffffffffff, 10) ?
   guard totalBits <= max else sanity
   value = frames *% bits
-  lower = value *% 7
   upper = value *% 13
   test = totalBits *% 10
-  guard lower < test else sanity
+  guard (value *% 7) < test else sanity
   guard test < upper else sanity
   frames = count
   sanity:

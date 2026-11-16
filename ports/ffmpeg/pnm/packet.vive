@@ -47,8 +47,7 @@ private fn packet_field(src, edit at, mode ceiling:word, edit value complete sep
     guard 48 <= byte else suffix
     guard byte <= 57 else suffix
     phase = 1
-    digit = byte -% 48
-    value = value *% 10 +% digit
+    value = value *% 10 +% (byte -% 48)
     guard value > ceiling else advance
     guard mode == 2
     value = 0

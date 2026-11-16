@@ -38,9 +38,8 @@ places pos:word
 # Width includes a negative sign and never truncates larger numbers.
 private fn srt_int(edit dst, edit pos value:word, width:word)
   sar(value, value, 0, 32)
-  sign = value >> 63
   pad = width
-  if sign != 0
+  if (value >> 63) != 0
     dst[pos] = 45
     pos +%= 1
     value = 0 -% value
@@ -107,8 +106,7 @@ private fn srt_position(edit dst, edit pos, side:bytes)
     lo <<%= 3
     hi = i >> 1
     hi <<%= 2
-    at = lo +% hi
-    value = side.u32le[at]
+    value = side.u32le[lo +% hi]
     goto write
   value = 0xffffffff
   write:

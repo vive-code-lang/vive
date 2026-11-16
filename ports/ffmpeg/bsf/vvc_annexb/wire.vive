@@ -107,9 +107,8 @@ fn vvc_annexb_config(src, job:word) -> width total status:word
       guard 0 < size
       room = n -% pos
       guard size <= room
-      space = size +% 68
       room = 0xffffffffffffffff -% used
-      guard space <= room
+      guard (size +% 68) <= room
       invoke grow_header(job, pos, size, used, rc) -> append, failed
       append:
       pos +%= size
@@ -126,8 +125,7 @@ fn vvc_annexb_config(src, job:word) -> width total status:word
 private fn vvc_span(src, pos width:word, edit body size kind:word)
   nal_length_span(src, pos, width, edit body, edit size)?
   guard 2 <= size
-  second = body +% 1
-  kind = src[second]
+  kind = src[body +% 1]
   kind >>= 3
 
 private fn has_irap(src, width:word) -> found:word
@@ -164,8 +162,7 @@ fn vvc_annexb_packet(src, width extra_size job:word) -> status:word
     extra = extra_size
     inject = 0
     grow:
-    add_size = size +% 4 +% extra
-    guard add_size <= 0x7fffffff
+    guard (size +% 4 +% extra) <= 0x7fffffff
     invoke grow_packet(job, body, size, extra, rc) -> next, failed
     next:
     pos = body +% size

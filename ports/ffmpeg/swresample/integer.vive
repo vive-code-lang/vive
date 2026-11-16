@@ -33,8 +33,7 @@ private fn swr_int_dot(src bank:bytes, start row taps unit big:word) -> dot:word
   sext(w, w, 32)
   multiply:
   x *%= w
-  parity = i & 1
-  if parity == 0
+  if (i & 1) == 0
     even +%= x
     goto advance
   odd +%= x

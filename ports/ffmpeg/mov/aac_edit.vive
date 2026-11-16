@@ -3,8 +3,7 @@
 # AAC needs delay samples before the cut. The previous key packet at or before
 # the one-second preroll point remains in the index for decoding.
 fn mov_aac_edit_bounds(start duration scale:word) -> preroll limit:word
-  room = 0x7fffffffffffffff -% start
-  guard duration <= room
+  guard duration <= (0x7fffffffffffffff -% start)
   limit = start +% duration
   if scale < start
     preroll = start -% scale
@@ -15,8 +14,7 @@ fn mov_aac_edit_bounds(start duration scale:word) -> preroll limit:word
 # After the first packet reaching the end of the interval there is no audio
 # decoder dependency on a later compressed packet.
 fn mov_aac_edit_sample(at duration start limit preroll final:word) -> keep discard leading last:word
-  room = 0x7fffffffffffffff -% at
-  guard duration <= room
+  guard duration <= (0x7fffffffffffffff -% at)
   end = at +% duration
   guard at < preroll else include
   guard final != 1 else include

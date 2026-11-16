@@ -85,8 +85,7 @@ fn sample_format_text(names:bytes, dst:mutbytes, fmt) -> written:word
   guard index < stop else terminate
   guard fmt < 0x8000000000000000 else header
   if index < 4
-    off = at +% index
-    ch = names[off]
+    ch = names[at +% index]
     guard ch == 0 -> space, store
   if index != 9
     guard index == 10 -> ones_digit, space
@@ -149,8 +148,7 @@ fn sample_fill(slots:mutbytes, base planes line:word) -> filled:word
   address = base
   loop:
   guard i < planes else done
-  off = i <<% 3
-  slots.u64le[off] = address
+  slots.u64le[i <<% 3] = address
   address +%= step
   i +%= 1
   goto loop

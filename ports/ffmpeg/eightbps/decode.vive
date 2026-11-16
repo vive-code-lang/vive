@@ -24,8 +24,7 @@ places height next offset origin plane size start stride:word
 private fn packet_byte(packet, dst, position shared offset:word) -> out:word
   if shared == 0
     return packet[position]
-  address = offset +% position
-  out = dst[address]
+  out = dst[offset +% position]
 
 # 8BPS run lengths count encoded bytes as an unsigned 32-bit value. A run too
 # wide for the line consumes its control byte only. The native line limit
@@ -87,8 +86,7 @@ private fn decode_plane(packet, edit dst, shared offset size begin capacity orig
   loop:
   guard row < height else done
   guard lp <= size
-  available = size -% lp
-  guard 2 <= available
+  guard 2 <= (size -% lp)
   if shared == 0
     invoke read_u16_order(packet, lp, 1, len) ?
     goto bound

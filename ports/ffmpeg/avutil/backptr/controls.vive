@@ -3,8 +3,7 @@ fn av_backptr(buf:mutbytes, back count:word) -> written:word
   if back != 0
     size = buf.len
     guard back <= size
-    room = size -% back
-    guard count <= room
+    guard count <= (size -% back)
     from = 0
     to = back
     left = count
@@ -20,8 +19,7 @@ fn av_backptr(buf:mutbytes, back count:word) -> written:word
 fn swap_adjacent(buf:mutbytes, width:word) -> exchanged:word
   size = buf.len
   guard width <= size
-  room = size -% width
-  guard width <= room
+  guard width <= (size -% width)
   i = 0
   loop:
   guard i < width else done

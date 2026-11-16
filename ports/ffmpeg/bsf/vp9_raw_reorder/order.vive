@@ -39,5 +39,4 @@ fn vp9_reorder_next(mask:word) -> slot remaining:word
 
 fn vp9_reorder_drain(slot pending references:word)
   guard 0 < pending
-  bit = 1 <<% slot
-  guard bit == references
+  guard (1 <<% slot) == references

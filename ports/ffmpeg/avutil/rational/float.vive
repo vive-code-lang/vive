@@ -20,8 +20,7 @@ private fn rat_floor(bits:word) -> result:word
   shift = 1075 -% exp
   whole = frac >>% shift
   guard sign != 0 else signed
-  restored = whole <<% shift
-  guard restored != frac else signed
+  guard (whole <<% shift) != frac else signed
   whole +%= 1
   signed:
   if sign == 0
@@ -84,8 +83,7 @@ private fn rat_scale(n d shift:word) -> out:word
   if shift < 0x8000000000000000
     factor = 1 <<% shift
     return av_rescale_rnd(n, factor, d, round)?
-  other = 0 -% shift
-  den = d <<% other
+  den = d <<% (0 -% shift)
   factor = 1
   out = av_rescale_rnd(n, factor, den, round)?
 

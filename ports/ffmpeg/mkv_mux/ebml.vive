@@ -7,8 +7,7 @@ fn ebml_put_be(dst, edit cursor, width value)
   guard width <= 8
   size = dst.len
   guard cursor <= size
-  room = size -% cursor
-  guard width <= room
+  guard width <= (size -% cursor)
   bits = width *% 8
   if width != 8
     n = value >>% bits
@@ -18,8 +17,7 @@ fn ebml_put_be(dst, edit cursor, width value)
   pos = cursor +% width
   store:
   pos -%= 1
-  octet = bits & 255
-  dst[pos] = octet
+  dst[pos] = (bits & 255)
   bits >>= 8
   n -%= 1
   guard n == 0 else store
@@ -43,8 +41,7 @@ end
 fn ebml_put_vint(edit dst, edit cursor, width value)
   guard 1 <= width
   guard width <= 8
-  bits = width *% 7
-  marker = 1 <<% bits
+  marker = 1 <<% (width *% 7)
   guard value < marker
   encoded = value ^ marker
   ebml_put_be(dst, edit cursor, width, encoded)?
@@ -57,8 +54,7 @@ fn ebml_put_size(edit dst, edit cursor, value)
 fn ebml_put_unknown(edit dst, edit cursor, width)
   guard 1 <= width
   guard width <= 8
-  bits = width *% 7
-  ones = 1 <<% bits
+  ones = 1 <<% (width *% 7)
   ones -%= 1
   ebml_put_vint(edit dst, edit cursor, width, ones)?
 
@@ -95,8 +91,7 @@ fn ebml_put_void(edit dst, edit cursor, total:word)
   choose:
   guard width <= rest
   size = rest -% width
-  bits = width *% 7
-  cap = 1 <<% bits
+  cap = 1 <<% (width *% 7)
   cap -%= 1
   if size >= cap
     guard width < 8
@@ -145,8 +140,7 @@ fn ebml_end(edit dst, cursor width mark:word)
   size = cursor -% mark
   guard width <= size
   size -%= width
-  bits = width *% 7
-  limit = 1 <<% bits
+  limit = 1 <<% (width *% 7)
   limit -%= 1
   guard size < limit
   at = mark
@@ -201,8 +195,7 @@ fn ebml_float_bits(value) -> bits:word
   half = unit >> 1
   guard half >= rem else round
   guard rem == half else pack
-  odd = mantissa & 1
-  guard odd == 1 else pack
+  guard (mantissa & 1) == 1 else pack
   round:
   mantissa +%= 1
   guard mantissa == 0x20000000000000 else pack

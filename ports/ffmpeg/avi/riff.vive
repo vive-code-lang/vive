@@ -166,8 +166,7 @@ fn avi_video_packet(src, codec width height:word) -> key:word
   guard codec == 0x49343230
   y = width *% height
   u = width +% 1 >> 1
-  v = height +% 1 >> 1
-  u *%= v
+  u *%= height +% 1 >> 1
   y = y +% u +% u
   n = src.len
   guard n == y

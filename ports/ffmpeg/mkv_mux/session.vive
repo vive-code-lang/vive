@@ -127,9 +127,7 @@ private fn mkv_drain_held(edit writer, video_done audio_done:word) -> completed:
   hv, ha, vd, ad, vlast, alast = mkv_heads(edit writer)?
   guard hv != 0 else newest_audio
   guard ha != 0 else newest_video
-  v = vlast ^ 0x8000000000000000
-  a = alast ^ 0x8000000000000000
-  guard v <= a else newest_video
+  guard (vlast ^ 0x8000000000000000) <= (alast ^ 0x8000000000000000) else newest_video
   newest_audio:
   newest = alast
   goto choose

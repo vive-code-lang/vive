@@ -7,8 +7,7 @@ fn mkv_relative(pts base:word) -> out:word
   if pts > 0x7fffffffffffffff
     magnitude = 0 -% pts
     guard magnitude <= 32768
-    room = 32768 -% magnitude
-    guard base <= room
+    guard base <= (32768 -% magnitude)
     goto encode
   if pts < base
     magnitude = base -% pts
@@ -43,8 +42,7 @@ private fn mkv_lace_delta(prev current:word, edit width encoded:word)
     mag = prev -% current
     guard mag <= bias -> neg_done, wider
   mag = current -% prev
-  cap = bias +% 1
-  guard mag > cap else pos_done
+  guard mag > (bias +% 1) else pos_done
   wider:
   guard n < 8
   n +%= 1
@@ -136,8 +134,7 @@ fn mkv_block_prefix(edit dst, edit sizes:span, track pts base key mode:word) -> 
   total = 0
   mkv_lace_table(edit dst, edit table, sizes, mode, emit, edit total)?
   body = width +% 3 +% table
-  room = 0xfffffffffffffe -% total
-  guard body <= room
+  guard body <= (0xfffffffffffffe -% total)
   body +%= total
   cursor = 0
   id = 0xa3

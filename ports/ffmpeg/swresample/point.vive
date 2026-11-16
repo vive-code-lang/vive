@@ -25,8 +25,7 @@ fn swr_point(src:bytes, dst:mutbytes, frames limit width index fraction denom in
   guard n != 0 else empty
   first = fraction <<% 32
   divmod(first, rem, first, denom) ?
-  q = index <<% 32
-  first = first +% q +% 1
+  first = first +% (index <<% 32) +% 1
   step = increment <<% 32
   divmod(step, rem, step, denom) ?
   step +%= 1
@@ -36,8 +35,7 @@ fn swr_point(src:bytes, dst:mutbytes, frames limit width index fraction denom in
   guard first < bound
   room = bound -% first -% 1
   divmod(room, rem, room, step) ?
-  last = n -% 1
-  guard last <= room
+  guard (n -% 1) <= room
   advance = n *% increment +% fraction
   divmod(consumed, frac, advance, denom) ?
   consumed +%= index

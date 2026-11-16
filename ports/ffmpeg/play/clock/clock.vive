@@ -18,8 +18,7 @@ fn play_clock_read(serial queued paused pts drift last speed now:word) -> out:wo
   if paused != 0
     return pts
   static for field in [last, speed]
-    mag = field & 0x7fffffffffffffff
-    guard mag < 0x7ff0000000000000
+    guard (field & 0x7fffffffffffffff) < 0x7ff0000000000000
   fp.from_bits(d, drift)
   fp.from_bits(t, now)
   fp.from_bits(updated, last)

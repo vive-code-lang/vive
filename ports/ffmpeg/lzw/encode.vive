@@ -106,8 +106,7 @@ fn lzw_encode(edit state table:mutbytes, src:bytes, edit dst:mutbytes) -> writte
   at = h <<% 2
   entry = table.u32le[at]
   if entry != 0
-    check = entry & 0xfffff000
-    if check != wanted
+    if (entry & 0xfffff000) != wanted
       h +%= 1
       goto probe
     last = entry & 4095

@@ -78,8 +78,7 @@ fn mov_sizes(src, compact:word) -> count fixed bits:word
   permitted:
   sample = 0
   fit:
-  need = (n *% depth +% 7 >> 3) +% 12
-  guard need == bytes
+  guard ((n *% depth +% 7 >> 3) +% 12) == bytes
   done:
   count = n
   fixed = sample

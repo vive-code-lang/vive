@@ -12,8 +12,7 @@ private fn reorder_prefix(src:bytes) -> bits:word
   bits = tail <<% 8
 
 private fn reorder_take(edit bits:word, width:word, edit target:word)
-  shift = 64 -% width
-  target = bits >>% shift
+  target = bits >>% (64 -% width)
   bits <<%= width
 
 # At most 52 uncompressed-header bits determine reference and display order.
@@ -107,7 +106,6 @@ fn vp9_reorder_input(packet:bytes) -> kind:word
   size = packet.len
   if size == 0
     return 1
-  end_at = size -% 1
-  marker = packet[end_at]
+  marker = packet[size -% 1]
   marker &= 0xe0
   select.eq(kind, marker, 0xc0, 2, 0)

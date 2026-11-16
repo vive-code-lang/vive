@@ -154,8 +154,7 @@ fn ogg_batch_seal(edit state dst:mutbytes, serial seq eos:word) -> next written 
   gp = state.u64le[24]
   flags = state.u64le[32]
   guard flags <= 1
-  last = eos <<% 2
-  flags +%= last
+  flags +%= eos <<% 2
   head = count +% 27
   size = head +% used
   cap = dst.len

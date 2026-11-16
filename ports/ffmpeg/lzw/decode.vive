@@ -11,9 +11,8 @@ fn lzw_decode_init(edit state, minimum mode:word)
   guard minimum < 12
   limit = state.len
   le(LzwRead.extent, limit) ?
-  clear = 1 <<% minimum
   width = minimum +% 1
-  slot = clear +% 2
+  slot = (1 <<% minimum) +% 2
   static for field in [pos, cache, bits]
     bytes.write(state, LzwRead.field, 0) ?
   static for field in [width, minimum, mode]
@@ -35,8 +34,7 @@ private fn lzw_write_chunk(dst, at data count:word)
   dst.u32le[at] = low
   guard count != 4 else done
   delta = count -% 4
-  shift = delta <<% 3
-  rest = data >>% shift
+  rest = data >>% (delta <<% 3)
   rest &= 0xffffffff
   delta = at +% delta
   dst.u32le[delta] = rest
@@ -182,8 +180,7 @@ private fn lzw_decode_rows(edit state, table stack:mutbytes, src, edit dst) -> p
   add_entry:
   length +%= 1
   am = length <<% 20
-  link = pm & 0xff000
-  am = am | link | head
+  am = am | (pm & 0xff000) | head
   index = slot & 4095
   tail_index = index <<% 3
   tail_index +%= 16384
@@ -198,8 +195,7 @@ private fn lzw_decode_rows(edit state, table stack:mutbytes, src, edit dst) -> p
   previous = input_code
   pm = cm
   pt = ct
-  threshold = top -% mode
-  guard threshold <= slot else output_word
+  guard (top -% mode) <= slot else output_word
   guard width < 12 else output_word
   width +%= 1
   top <<%= 1
@@ -210,9 +206,8 @@ private fn lzw_decode_rows(edit state, table stack:mutbytes, src, edit dst) -> p
     dst[output] = first
     output +%= 1
     goto complete
-  rowend = capacity -% output
   part = (length -% 1 & 7) +% 1
-  guard length <= rowend else split
+  guard length <= (capacity -% output) else split
   output +%= length
   cursor = output -% part
   lzw_write_chunk(dst, cursor, ct, part)?
@@ -271,8 +266,7 @@ fn lzw_decode_tail(edit state, src) -> consumed:word
   guard 0 < block else save
   guard block < 0x80000000 else save
   guard pos < n else save
-  left = n -% pos
-  guard block < left else end
+  guard block < (n -% pos) else end
   pos +%= block
   block = src[pos]
   pos +%= 1

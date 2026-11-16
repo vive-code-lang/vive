@@ -18,8 +18,7 @@ fn av_div_q(a b c d) -> n den
 fn av_add_q: av_signature
   let exact:word
   num = a *% d
-  tmp = c *% b
-  num +%= tmp
+  num +%= c *% b
   prod = b *% d
   max = 2147483647
   n, den, exact = av_reduce(num, prod, max)?
