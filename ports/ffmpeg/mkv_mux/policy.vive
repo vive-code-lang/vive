@@ -109,28 +109,18 @@ end
 # End timestamp in the current output time base. Negative starts are valid,
 # but never contribute a wrapped positive duration.
 proc mkv_end_tick in prior:word pts:word duration:word result?:word ok = result err =
-  locals end:word magnitude:word room:word
-  le prior 0x7fffffffffffffff ?
-  le duration 0x7fffffffffffffff ?
-  le pts 0x7fffffffffffffff -> positive negative
-negative:
-  sub magnitude 0 pts
-  lt duration magnitude -> unchanged rest
-rest:
-  sub end duration magnitude
-  jump maximum
-positive:
-  sub room 0x7fffffffffffffff pts
-  le duration room ?
-  add end pts duration
-maximum:
-  lt prior end -> update unchanged
-update:
-  set result end
-  return ok
-unchanged:
-  set result prior
-  return ok
+surface {
+  limit:Word := 0x7fffffffffffffff;
+  if prior > limit || duration > limit { return; }
+  if pts > limit {
+    if duration < (0 -% pts) { return prior; }
+  } else {
+    if duration > limit - pts { return; }
+  }
+  end_tick := pts +% duration;
+  if end_tick > prior { return end_tick; }
+  return prior;
+}
 end
 
 proc mkv_segment_patch in dst:mutbytes size:word written?:word ok = written err =

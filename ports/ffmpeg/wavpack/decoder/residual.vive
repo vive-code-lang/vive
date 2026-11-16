@@ -201,13 +201,9 @@ end: and base low 0xffffffff
 end
 
 private proc midpoint in base:word span:word out?:word ok = out err =
-  locals n:word
-  shl n base 1
-  add n n span
-  add n n 1
-  and n n 0xffffffff
-  shr out n 1
-  return ok
+surface {
+  return ((base *% 2 +% span +% 1) & 0xffffffff) >> 1;
+}
 end
 
 private proc wv_midpoint in data:bytes pos:word limit:word base:word addend:word allowed:word value?:word ok = value err =

@@ -19,9 +19,10 @@ truncated: set used room
 end
 
 proc bsf_textmov_size in size:word total?:word ok = total err =
-  le size 0xffff ?
-  add total size 2
-  return ok
+surface {
+  if size > 65535 { return; }
+  return size + 2;
+}
 end
 
 proc bsf_textmov_write in packet:bytes dst:mutbytes written?:word ok = written err =

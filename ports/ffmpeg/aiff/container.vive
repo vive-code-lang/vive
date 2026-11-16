@@ -234,11 +234,11 @@ publish:
 end
 
 proc aiff_version in src:bytes version?:word ok = version err =
-  locals value:word
-  bytes.read value src 0 u32be ?
-  eq value 0xa2805140 ?
-  set version value
-  return ok
+surface {
+  version := Word(src.u32be[0]);
+  if version != 0xa2805140 { return; }
+  return version;
+}
 end
 
 # FFmpeg's native layouts for three through eight raw input channels.

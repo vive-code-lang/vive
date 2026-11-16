@@ -113,26 +113,15 @@ failed:
 end
 
 private proc qoi_pack in r:word g:word b:word a:word px?:word ok = px err =
-  shl px r 8
-  add px px g
-  shl px px 8
-  add px px b
-  shl px px 8
-  add px px a
-  return ok
+surface {
+  return (((r *% 256 +% g) *% 256 +% b) *% 256) +% a;
+}
 end
 
 private proc qoi_hash in r:word g:word b:word a:word slot?:word ok = slot err =
-  locals term:word
-  mul slot r 3
-  mul term g 5
-  add slot slot term
-  mul term b 7
-  add slot slot term
-  mul term a 11
-  add slot slot term
-  and slot slot 0x3f
-  return ok
+surface {
+  return (r *% 3 +% g *% 5 +% b *% 7 +% a *% 11) & 63;
+}
 end
 
 # The marker is never an operand. Advance the cursor only after a checked read.

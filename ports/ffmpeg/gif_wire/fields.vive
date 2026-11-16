@@ -21,16 +21,10 @@ valid:
 end
 
 proc gif_color_table_bytes in packed:word length?:word ok = length err =
-  locals bit:word exponent:word
-  and bit packed 128
-  eq bit 0 -> absent present
-present:
-  and exponent packed 7
-  shl length 6 exponent
-  return ok
-absent:
-  set length 0
-  return ok
+surface {
+  if (packed & 128) == 0 { return 0; }
+  return 6 << (packed & 7);
+}
 end
 
 proc gif_netscape_id in data:bytes ok = err =

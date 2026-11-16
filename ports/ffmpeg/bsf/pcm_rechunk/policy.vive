@@ -80,15 +80,10 @@ end
 
 # Map the libavcodec format class to its silence byte: linear, A-law, mu-law/VIDC or unsigned 8-bit.
 proc rechunk_silence in kind:word value?:word ok = value err =
-  eq kind 1 -> alaw companded
-companded: eq kind 2 -> mulaw linear
-linear: eq kind 3 -> unsigned zero
-alaw: set value 0xd5
-  return ok
-mulaw: set value 0xff
-  return ok
-unsigned: set value 0x80
-  return ok
-zero: set value 0
-  return ok
+surface {
+  if kind == 1 { return 0xd5; }
+  if kind == 2 { return 0xff; }
+  if kind == 3 { return 0x80; }
+  return 0;
+}
 end

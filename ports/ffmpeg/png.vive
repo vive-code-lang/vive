@@ -114,12 +114,9 @@ private record PngAverage
 private record PngPaeth
 
 private proc reconstruct_average in val left:word val above:word val corner:word sample:word ok = err =
-  locals prediction:word
-  add prediction left above
-  shr prediction prediction 1
-  add sample sample prediction
-  and sample sample 255
-  return ok
+surface -> sample {
+  return (sample +% ((left +% above) >> 1)) & 255;
+}
 end
 
 private proc reconstruct_paeth in val left:word val above:word val corner:word sample:word ok = err =
@@ -145,14 +142,10 @@ end
 
 # Independent bytes share one modular addition inside every native word.
 private proc png_add8 in a:word b:word sum?:word ok = sum err =
-  locals ax:word bx:word hi:word
-  xor hi a b
-  and hi hi 0x8080808080808080
-  and ax a 0x7f7f7f7f7f7f7f7f
-  and bx b 0x7f7f7f7f7f7f7f7f
-  add sum ax bx
-  xor sum sum hi
-  return ok
+surface {
+  high := (a ^ b) & 0x8080808080808080;
+  return ((a & 0x7f7f7f7f7f7f7f7f) +% (b & 0x7f7f7f7f7f7f7f7f)) ^ high;
+}
 end
 
 private proc png_identity in sample:word ok = err =

@@ -2,13 +2,10 @@
 # libavcodec/h264chroma_template.c. LGPL-2.1-or-later.
 # All origins are byte offsets from the lowest-address byte of a view.
 private proc mc_load in src:bytes pos:word unit:word value?:word ok = value err =
-  eq unit 1 -> byte half
-byte:
-  bytes.load value src pos ?
-  return ok
-half:
-  bytes.read value src pos u16le ?
-  return ok
+surface {
+  if unit == 1 { return Word(src[pos]); }
+  return Word(src.u16le[pos]);
+}
 end
 
 # Admit the entire active rectangle without first multiplying a signed stride.
@@ -159,18 +156,11 @@ end
 
 
 private proc mc_pack_load in plane:bytes at:word length:word value?:word ok = value err =
-  eq length 2 -> two other
-two:
-  bytes.read value plane at u16le ?
-  return ok
-other:
-  eq length 4 -> four eight
-four:
-  bytes.read value plane at u32le ?
-  return ok
-eight:
-  bytes.read value plane at u64le ?
-  return ok
+surface {
+  if length == 2 { return Word(plane.u16le[at]); }
+  if length == 4 { return Word(plane.u32le[at]); }
+  return Word(plane.u64le[at]);
+}
 end
 
 private proc mc_pack_store in plane:mutbytes at:word length:word value:word ok = err =

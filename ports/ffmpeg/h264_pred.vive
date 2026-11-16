@@ -3,13 +3,10 @@
 # The single plane contains the destination and the available edge samples.
 
 private proc pred_read in plane:bytes at:word unit:word val?:word ok = val err =
-  eq unit 1 -> byte half
-byte:
-  bytes.load val plane at ?
-  return ok
-half:
-  bytes.read val plane at u16le ?
-  return ok
+surface {
+  if unit == 1 { return Word(plane[at]); }
+  return Word(plane.u16le[at]);
+}
 end
 
 private proc pred_write in plane:mutbytes at:word unit:word val:word ok = err =

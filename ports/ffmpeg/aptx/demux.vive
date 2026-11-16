@@ -7,11 +7,10 @@ private foreign trusted nounwind proc describe c ff_vive_aptx_describe in format
 private foreign trusted nounwind proc set_flags c ff_vive_aptx_flags in packet:word flags:word ok = err =
 
 proc aptx_block_size in hd:word size?:word ok = size err =
-  eq hd 0 -> standard high
-standard: set size 4
-  return ok
-high: set size 6
-  return ok
+surface {
+  if hd == 0 { return 4; }
+  return 6;
+}
 end
 
 proc aptx_read_header in format:word codec:word hd:word nomem:word status?:word ok = status err =

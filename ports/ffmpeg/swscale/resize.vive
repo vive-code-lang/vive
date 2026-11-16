@@ -17,15 +17,11 @@ private proc resize_extent in length:word stride:word active:word h:word stop?:w
 end
 
 private proc resize_index in i:word step:word n:word pos?:word ok = pos err =
-  locals half:word
-  shr half step 1
-  mul pos i step
-  add pos pos half
-  shr pos pos 16
-  lt pos n else clamp
-  return ok
-clamp: sub pos n 1
-  return ok
+surface {
+  pos := (i *% step +% (step >> 1)) >> 16;
+  if pos < n { return pos; }
+  return n -% 1;
+}
 end
 
 private proc resize_copy in src:bytes dst:mutbytes width:word ok = err =

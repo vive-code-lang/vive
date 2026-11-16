@@ -3,13 +3,10 @@ import ../../../core/std/byte_io.vive
 private map mp3_publish_fixed u32le u32le word_identity
 
 proc mp3_fixed_u32 in buf:bytes at:word big:word out?:word ok = out err =
-  eq big 0 -> little native_big
-little:
-  bytes.read out buf at u32le ?
-  return ok
-native_big:
-  bytes.read out buf at u32be ?
-  return ok
+surface {
+  if big == 0 { return Word(buf.u32le[at]); }
+  return Word(buf.u32be[at]);
+}
 end
 
 # Escape values use a normalized 31-bit mantissa and signed exponent; the

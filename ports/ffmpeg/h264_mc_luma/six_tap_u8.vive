@@ -4,44 +4,29 @@
 
 # Four consecutive bytes occupy the low halves of four independent 16-bit lanes.
 private proc widen_u8 in v:word out?:word ok = out err =
-  locals t:word
-  shl t v 16
-  or out v t
-  and out out 0x0000ffff0000ffff
-  shl t out 8
-  or out out t
-  and out out 0x00ff00ff00ff00ff
-  return ok
+surface {
+  pairs := (v | ((v & 0xffffffffffff) << 16)) & 0x0000ffff0000ffff;
+  return (pairs | (pairs << 8)) & 0x00ff00ff00ff00ff;
+}
 end
 
 private proc pack_u8 in v:word out?:word ok = out err =
-  locals t:word
-  shr t v 8
-  or out v t
-  and out out 0x0000ffff0000ffff
-  shr t out 16
-  or out out t
-  and out out 0xffffffff
-  return ok
+surface {
+  pairs := (v | (v >> 8)) & 0x0000ffff0000ffff;
+  return (pairs | (pairs >> 16)) & 0xffffffff;
+}
 end
 
 private proc biased_u8_six in outer:word inner:word a:word b:word raw?:word ok = raw err =
-  locals middle:word negative:word
-  add middle a b
-  mul middle middle 20
-  add middle middle 0x1000100010001000
-  mul negative inner 5
-  sub middle middle negative
-  add raw middle outer
-  return ok
+surface {
+  return (a +% b) *% 20 +% 0x1000100010001000 -% inner *% 5 +% outer;
+}
 end
 
 private proc mean_u8 in a:word b:word out?:word ok = out err =
-  add out a b
-  add out out 0x0001000100010001
-  shr out out 1
-  and out out 0x00ff00ff00ff00ff
-  return ok
+surface {
+  return ((a +% b +% 0x0001000100010001) >> 1) & 0x00ff00ff00ff00ff;
+}
 end
 
 # Nine adjacent source bytes supply all six taps for four outputs. Offset each
@@ -214,14 +199,11 @@ end
 # Recreate the caller's original signed 32-bit intermediate workspace. Bias
 # each of two separate lanes into unsigned order before restoring its sign.
 private proc signed_u32_pair in val raw:word out?:word ok = out err =
-  locals t:word
-  and raw raw 0xffffffff
-  shl t raw 16
-  or t t raw
-  and t t 0x0000ffff0000ffff
-  add t t 0x7ffff0007ffff000
-  xor out t 0x8000000080000000
-  return ok
+surface {
+  x := raw & 0xffffffff;
+  pair := ((x << 16) | x) & 0x0000ffff0000ffff;
+  return (pair + 0x7ffff0007ffff000) ^ 0x8000000080000000;
+}
 end
 
 proc qpel_u8_sums in src:bytes sums:mutbytes val at:word stride:word side:word ok = err =
@@ -265,12 +247,9 @@ end
 # The first pass leaves signed 32-bit sums. Recover two biased 16-bit values
 # in separate 32-bit lanes before multiplying by the vertical coefficients.
 private proc read_signed_pair in src:bytes pos:word pair?:word ok = pair err =
-  locals v:word
-  bytes.read v src pos u64le ?
-  and v v 0x0000ffff0000ffff
-  add v v 0x0000100000001000
-  and pair v 0x0000ffff0000ffff
-  return ok
+surface {
+  return ((Word(src.u64le[pos]) & 0x0000ffff0000ffff) +% 0x0000100000001000) & 0x0000ffff0000ffff;
+}
 end
 
 private proc join_pairs in a:word b:word out?:word ok = out err =

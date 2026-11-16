@@ -5,8 +5,9 @@ import ../../../../core/std/bit_reader_le.vive
 # A WVX record starts with an independent four-byte checksum. It can end
 # closer to the packet’s actual boundary than a native bit-reader refill.
 proc wv_extra_checksum in src:bytes checksum?:word ok = checksum err =
-  bytes.read checksum src 0 u32le ?
-  return ok
+surface {
+  return Word(src.u32le[0]);
+}
 end
 
 # FFmpeg's checked bit reader saturates its cursor eight bits beyond the

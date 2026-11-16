@@ -102,13 +102,10 @@ private proc mp3_mulh in x:word coefficient:word product?:word ok = product err 
 end
 
 private proc mp3_native_read in hybrid:bytes at:word big:word x?:word ok = x err =
-  eq big 0 -> little large
-little:
-  bytes.read x hybrid at u32le ?
-  return ok
-large:
-  bytes.read x hybrid at u32be ?
-  return ok
+surface {
+  if big == 0 { return Word(hybrid.u32le[at]); }
+  return Word(hybrid.u32be[at]);
+}
 end
 
 private proc mp3_native_write in hybrid:mutbytes at:word big:word x:word ok = err =

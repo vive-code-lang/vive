@@ -1,16 +1,9 @@
 # Netpbm whitespace: space and the five ASCII controls TAB through CR.
 private proc pnm_space in byte:word space:word ok = err =
-  eq byte 32 -> yes control
-control:
-  le 9 byte -> upper no
-upper:
-  le byte 13 -> yes no
-yes:
-  set space 1
-  return ok
-no:
-  set space 0
-  return ok
+surface -> space {
+  if byte == 32 || (byte -% 9) <= 4 { return 1; }
+  return 0;
+}
 end
 
 # The CR or LF ending a comment supplies one separator, including at raster start.

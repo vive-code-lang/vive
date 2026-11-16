@@ -104,12 +104,10 @@ private foreign trusted nounwind proc warn c ff_vive_annexb_warn in job:word kin
 
 # In-band parameter sets and the first output NAL carry a four-byte start code.
 private proc annexb_prefix in kind:word at:word prefix:word ok = err =
-  eq kind 7 -> four check_pps
-check_pps: eq kind 8 -> four other
-other: select.eq prefix at 0 4 3
-  return ok
-four: set prefix 4
-  return ok
+surface -> prefix {
+  if kind == 7 || kind == 8 || at == 0 { return 4; }
+  return 3;
+}
 end
 
 # Scan and size together while no in-band parameter set has changed the

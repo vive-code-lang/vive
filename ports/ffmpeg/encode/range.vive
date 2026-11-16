@@ -4,17 +4,15 @@
 # Y spans 16..235. Chroma spans 16..240. Codes 37 and 218 distinguish this
 # fixed-point conversion from rounding 224*x/255 to the nearest integer.
 private proc limit_luma in sample:word ok = err =
-  mul sample sample 14071
-  add sample sample 270391
-  shr sample sample 14
-  return ok
+surface -> sample {
+  return (sample *% 14071 +% 270391) >> 14;
+}
 end
 
 private proc limit_chroma in sample:word ok = err =
-  mul sample sample 14393
-  add sample sample 270201
-  shr sample sample 14
-  return ok
+surface -> sample {
+  return (sample *% 14393 +% 270201) >> 14;
+}
 end
 
 map range_luma inplace u8 limit_luma

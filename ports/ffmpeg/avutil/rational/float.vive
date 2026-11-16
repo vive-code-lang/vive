@@ -92,21 +92,17 @@ negative:
 end
 
 private proc rat_log2_32 in raw:word out?:word ok = out err =
-  locals x:word step:word high:word
-  and x raw 0xffffffff
-  set step 16
-  set out 0
-search:
-  shr high x step
-  eq high 0 -> next upper
-upper:
-  set x high
-  add out out step
-next:
-  shr step step 1
-  eq step 0 -> done search
-done:
-  return ok
+surface {
+  x := raw & 0xffffffff;
+  step:Word := 16;
+  answer:Word := 0;
+  while step != 0 {
+    high := x >> step;
+    if high != 0 { x = high; answer = answer + step; }
+    step = step >> 1;
+  }
+  return answer;
+}
 end
 
 private proc rat_scale in n:word d:word shift:word out?:word ok = out err =

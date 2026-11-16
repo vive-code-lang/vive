@@ -83,13 +83,13 @@ done: return ok
 end
 
 private proc physical_extent in available:word at:word size:word padding:word capacity?:word ok = capacity err =
-  locals room:word wanted:word
-  le at available ?
-  sub room available at
-  le size room ?
-  add wanted size padding
-  select.lt capacity wanted room wanted room
-  return ok
+surface {
+  room := available - at;
+  if size > room { return; }
+  wanted := size +% padding;
+  if wanted < room { return wanted; }
+  return room;
+}
 end
 
 # The primary, correction and DSD fields can recur. Installing each valid

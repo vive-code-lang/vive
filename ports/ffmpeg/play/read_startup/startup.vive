@@ -41,17 +41,11 @@ relative:
 end
 
 proc play_start_buffer in setting:word live:word result?:word ok = result err =
-  locals value:word
-  and value setting 0xffffffff
-  lt value 0x80000000 -> keep default_policy
-default_policy:
-  eq live 0 -> keep enable
-enable:
-  set result 1
-  return ok
-keep:
-  set result value
-  return ok
+surface {
+  value := setting & 0xffffffff;
+  if value >= 0x80000000 && live != 0 { return 1; }
+  return value;
+}
 end
 
 # av_asprintf publishes its result, including a null result on allocation failure.

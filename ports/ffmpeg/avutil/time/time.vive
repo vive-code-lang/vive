@@ -11,26 +11,17 @@ private proc i32 in x:word out?:word ok = out err =
 end
 
 private proc magnitude in x:word out?:word ok = out err =
-  lt x 9223372036854775808 -> positive negative
-positive:
-  set out x
-  return ok
-negative:
-  sub out 0 x
-  return ok
+surface {
+  if x < 0x8000000000000000 { return x; }
+  return 0 -% x;
+}
 end
 
 private proc signed_less in x:word y:word out?:word ok = out err =
-  locals sx:word sy:word
-  xor sx x 9223372036854775808
-  xor sy y 9223372036854775808
-  lt sx sy -> yes no
-yes:
-  set out 1
-  return ok
-no:
-  set out 0
-  return ok
+surface {
+  if (x ^ 0x8000000000000000) < (y ^ 0x8000000000000000) { return 1; }
+  return 0;
+}
 end
 
 # Unsigned 64 x 64 -> (hi,lo), carried in base 2^32 without a wider native type.
@@ -230,16 +221,11 @@ end
 # Check the signed intermediates used by the stateful functions. The two-word
 # rescale above handles its own sentinel as part of the published FFmpeg API.
 private proc signed_sub in a:word b:word out?:word ok = out err =
-  locals diff:word ab:word ax:word
-  sub diff a b
-  xor ab a b
-  le ab 9223372036854775807 -> valid opposite
-opposite:
-  xor ax a diff
-  le ax 9223372036854775807 ?
-valid:
-  set out diff
-  return ok
+surface {
+  diff := a -% b;
+  if ((a ^ b) & (a ^ diff)) >= 0x8000000000000000 { return; }
+  return diff;
+}
 end
 
 proc av_add_stable in tn:word td:word ts:word inum:word iden:word inc:word out?:word ok = out err =

@@ -4,16 +4,11 @@
 # Return the ordinary numeric ordering for non-NaN doubles, identifying the two
 # zeros. The original explicit isnan guards run before these comparisons.
 proc play_key in input:word key:word ok = err =
-  locals mag:word
-  and mag input 0x7fffffffffffffff
-  eq mag 0 -> zero nonzero
-zero: set key 0x8000000000000000
-  return ok
-nonzero: lt input 0x8000000000000000 -> positive negative
-positive: xor key input 0x8000000000000000
-  return ok
-negative: xor key input 0xffffffffffffffff
-  return ok
+surface -> key {
+  if (input & 0x7fffffffffffffff) == 0 { return 0x8000000000000000; }
+  if input < 0x8000000000000000 { return input ^ 0x8000000000000000; }
+  return input ^ 0xffffffffffffffff;
+}
 end
 
 proc play_clock_read in serial:word queued:word paused:word pts:word drift:word last:word speed:word now:word out?:word ok = out err =
