@@ -28,7 +28,7 @@ def main():
     report = dict(status='running', source_revision=subprocess.check_output(
         ['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
         source_dirty=bool(subprocess.check_output(['git', 'status', '--porcelain', '--',
-            'core', 'surface/compiler', 'surface/tools', str(HERE)], cwd=ROOT, text=True).strip()),
+            'core', 'surface/vive', 'surface/tools', str(HERE)], cwd=ROOT, text=True).strip()),
         protocol='surface/tests/editing/provider-snapshot/PUBLIC.md', commands=[], cases=[])
 
     def save():

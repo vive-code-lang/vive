@@ -10,9 +10,8 @@ HERE=Path(__file__).resolve().parent
 ROOT=HERE.parents[5]
 CORE=ROOT/'core'
 sys.path.insert(0,str(ROOT))
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.frontend import Diagnostic
-from surface.compiler.operation_source import probe
+from surface.tests.native import Provider, Diagnostic, load
+from surface.tests.fixtures.operations import emit_unit, operation_contract, roles
 
 
 def main():
@@ -27,6 +26,9 @@ def main():
     parser.add_argument('--source-module',action='store_true',help='use the internal module loader gate')
     parser.add_argument('--public-source',action='store_true',help='require normal CLI check, emission, context and refusals after each edit')
     args=parser.parse_args()
+    if not(args.provider_scoped and (args.public_source or args.source_module)):
+        from surface.tests.operations.historical import replay
+        raise SystemExit(replay(__file__,ROOT,args.core_tools_built_from,args.lake,args.artifacts))
     if args.source_module and not args.provider_scoped:parser.error('--source-module requires --provider-scoped')
     if args.public_source and (not args.provider_scoped or args.source_module):
         parser.error('--public-source requires --provider-scoped without --source-module')
@@ -35,7 +37,7 @@ def main():
     revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
     tools=subprocess.check_output(['git','rev-parse',args.core_tools_built_from],cwd=ROOT,text=True).strip()
     assert revision==tools,'qualify matching source and tools'
-    status=['git','status','--porcelain','--','surface/compiler','surface/tests/operations/settlement','core']
+    status=['git','status','--porcelain','--','core/Vive/Surface','surface/tests/operations/settlement','core']
     if args.public_source:status+=['surface/tools']
     changes=subprocess.check_output(status,cwd=ROOT,text=True).splitlines();assert not changes
     if sum((args.named_results,args.result_row,args.provider_scoped))>1:parser.error('select one result profile')
@@ -48,7 +50,7 @@ def main():
     if args.named_results:report['source_form']='named-success-results'
     if args.result_row:report['source_form']='canonical-result-row'
     if args.provider_scoped:report['source_form']='provider-scoped-row'
-    if args.source_module:report['entry_route']='modules.load(experimental_nested=True)'
+    if args.source_module:report.update(entry_route='modules.load(experimental_nested=True)',frontend='Lean')
     if args.public_source:report['entry_route']='normal public CLI'
 
     def save():
@@ -98,14 +100,8 @@ def main():
                 return json.loads(result.stdout if expected==0 else result.stderr)
 
             def unit(source,interface):
-                assert not args.public_source,'public qualification cannot fall back to a probe or internal loader'
-                if args.source_module:
-                    from surface.compiler.modules import load
-                    authored=directory/'candidate.vive';authored.write_text(source)
-                    checked=load(authored,CoreLibrary(path,interface,output_directory=directory),experimental_nested=True)
-                    return checked.operation_body_units['finish']
-                return probe(source,CoreLibrary(path,interface,output_directory=directory),source_name='candidate.vive',
-                             result_mode=result_mode)
+                authored=directory/'candidate.vive';authored.write_text(source)
+                return load(authored,Provider(path,interface,directory),experimental_nested=True)
 
             def check(stage,source=None,interface=None,contract=None,expected=0):
                 if source is not None:
@@ -124,8 +120,8 @@ def main():
                         assert context['boundaries']['core_admission']=='not-run'
                         actual={edge:[f['name'] for f in fields['roles'] if f[edge]] for edge in ('entry','ok','err')}
                     else:
-                        result=unit(source,interface);emitted,mappings=result.emit()
-                        actual={edge:list(result.plan.boundary.roles(edge)) for edge in ('entry','ok','err')}
+                        result=unit(source,interface);emitted,mappings=emit_unit(result,"finish")
+                        actual={edge:list(roles(operation_contract(result,'finish'),edge)) for edge in ('entry','ok','err')}
                         client.write_text(emitted)
                         (directory/(stage+'.map.json')).write_text(json.dumps(mappings,indent=2)+'\n')
                     assert actual==contract

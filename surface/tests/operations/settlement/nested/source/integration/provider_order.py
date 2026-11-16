@@ -12,9 +12,10 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[6]
 CORE = ROOT / 'core'
 sys.path.insert(0, str(ROOT))
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.frontend import Diagnostic
-from surface.compiler.modules import load
+from surface.tests.native import Provider
+from surface.tests.native import Diagnostic
+from surface.tests.native import load
+from surface.tests.fixtures.operations import emit_unit, operation_contract
 from surface.tests.operations.settlement.nested.source.ordering.check import PROFILES, ENVIRONMENT
 
 
@@ -32,13 +33,13 @@ def main():
     revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
     tools = subprocess.check_output(['git', 'rev-parse', args.core_tools_built_from], cwd=ROOT, text=True).strip()
     assert revision == tools, 'qualify matching source and tools'
-    status = ['git', 'status', '--porcelain', '--', 'surface/compiler', 'surface/tools',
+    status = ['git', 'status', '--porcelain', '--', 'core/Vive/Surface', 'surface/tools',
               'surface/tests/operations', 'surface/tests/results/Reference.lean', 'core']
     assert not subprocess.check_output(status, cwd=ROOT, text=True).strip()
     corpus = json.loads((HERE / 'provider-order.json').read_text())
     ordering = HERE.parent / 'ordering'
     report = dict(status='running', source_revision=revision, core_tools_built_from=tools,
-                  working_changes=[], entry_route='modules.load(experimental_nested=True)',
+                  working_changes=[], entry_route='modules.load(experimental_nested=True)', frontend='Lean',
                   public_admission=False, environment=ENVIRONMENT, commands=[], variants=[],
                   private_refusals=[], observations={}, limits=corpus['limits'])
 
@@ -86,11 +87,11 @@ def main():
             expected_order = ['slot', 'right', 'left'] if case['reordered'] else ['slot', 'left', 'right']
             assert [f['name'] for f in pair['formals']] == expected_order
             assert not set(corpus['private_callees']) & {p['name'] for p in interface['procedures']}
-            library = CoreLibrary(path, interface, output_directory=work)
+            library = Provider(path, interface, output_directory=work)
             if case['emission'] == 'fresh':
                 checked = load(source, library, experimental_nested=True)
-                emitted, mappings = checked.emit_unit('finish')
-                contract = checked.operation_contract('finish')
+                emitted, mappings = emit_unit(checked,'finish')
+                contract = operation_contract(checked,'finish')
                 assert contract['result_fields'] == corpus['result_fields']
                 assert {edge: [f['name'] for f in contract['roles'] if f[edge]]
                         for edge in ('entry', 'ok', 'err')} == corpus['contract']

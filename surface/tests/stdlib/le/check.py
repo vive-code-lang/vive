@@ -10,6 +10,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 sys.path.insert(0, str(ROOT))
+from surface.tests.compiler_sources import compiler_paths
 from surface.tests.cross_layer import byte_tape
 
 
@@ -47,11 +48,11 @@ def main():
     capture = [ROOT/'surface/std/le.vive', ROOT/'surface/std/be.vive', HERE/'client.vive',
                HERE/'CASES.json', HERE/'CONTRACT.md', Path(__file__),
                ROOT/'surface/tests/cross_layer/byte_tape.py', byte_tape.REFERENCE,
-               *sorted((ROOT/'surface/compiler').glob('*.py'))]
+               *compiler_paths(ROOT)]
     report = dict(status='running', revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),
         inputs={str(path.relative_to(ROOT)):hashlib.sha256(path.read_bytes()).hexdigest() for path in capture},
         commands=[], histories=55, Reference=0, native=0,
-        tools={name:hashlib.sha256((byte_tape.TOOLS/name).read_bytes()).hexdigest() for name in ['vive','nativeC']},
+        tools={name:hashlib.sha256((byte_tape.TOOLS/name).read_bytes()).hexdigest() for name in ['surfaceCompiler', 'vive','nativeC']},
         limits='Finite literal byte histories using unchanged public byte-tape observer and prebuilt Core tools; no fresh Core/native theorem, performance, Rust-host or whole-agent cost claim.')
     def save(): (out/'report.json').write_text(json.dumps(report,indent=2)+'\n')
     for path in capture:

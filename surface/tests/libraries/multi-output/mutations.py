@@ -4,16 +4,14 @@ import argparse
 import json
 import os
 from pathlib import Path
-import re
 import subprocess
 import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 sys.path.insert(0, str(ROOT))
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.frontend import Checked, Emitter
-from surface.compiler.shared import emit_shared
+from surface.tests.fixtures.provider_transfers import OutcomeTransfer
+from surface.tests.native import Provider, check, export
 import importlib
 gate = importlib.import_module('surface.tests.libraries.multi-output.check')
 
@@ -28,42 +26,29 @@ MUTANTS = {
 def mutate(text, kind):
     """Alter only checked word operations; let actual Core re-admit each result."""
     rows = text.splitlines()
-    calls = []
-    for row in rows:
-        if row.strip().startswith('call triple '):
-            good, bad = row.split(' -> ')[1].split()
-            start, refusal = rows.index(good+':')+1, rows.index(bad+':')+1
-            end = next(i for i in range(refusal,len(rows)) if rows[i].strip().startswith('jump '))
-            snapshots = [i for i in range(start,refusal-1) if re.fullmatch(r'  set v\d+ v\d+',rows[i])][:3]
-            assert len(snapshots) == 3
-            destinations = [rows[i].split()[1] for i in snapshots]
-            tagline = next(i for i in range(snapshots[-1]+1,refusal-1)
-                           if re.fullmatch(r'  set v\d+ 1', rows[i]))
-            tag = rows[tagline].split()[1]
-            calls.append((start,refusal,end,snapshots,destinations,tag))
-    assert calls
+    calls = [OutcomeTransfer.locate(rows, i) for i, row in enumerate(rows)
+             if row.strip().startswith('call triple ')]
+    first = calls[0]
+    fields = [rows[i].split()[1] for i in first.snapshots]
+    tag = rows[first.tag].split()[1]
     if kind == 'swap-second-and-third-fields':
-        assert len(calls)==1
-        a,b=calls[0][3][1:]
-        left,right=rows[a].split(),rows[b].split()
-        rows[a]='  set '+left[1]+' '+right[2]
-        rows[b]='  set '+right[1]+' '+left[2]
+        a, b = first.snapshots[1:]
+        left, right = rows[a].split(), rows[b].split()
+        rows[a] = f'  set {left[1]} {right[2]}'
+        rows[b] = f'  set {right[1]} {left[2]}'
     elif kind == 'map-Core-refusal-to-source-Ok':
-        assert len(calls)==1
-        _,start,end,_,_,tag=calls[0]
-        i=next(i for i in range(start,end) if rows[i]=='  set '+tag+' 0')
-        rows[i]='  set '+tag+' 1'
+        i = rows.index(f'  set {tag} 0', first.refusal, first.refusal_end)
+        rows[i] = f'  set {tag} 1'
     elif kind == 'skip-ignored-third-field-guard':
-        assert len(calls)==1
-        start,end,_,_,fields,_=calls[0]
-        i=next(i for i in range(start,end) if rows[i].startswith('  le '+fields[2]+' 10 else '))
+        i = next(i for i in range(first.success, first.refusal) if rows[i].startswith(f'  le {fields[2]} 10 else '))
         rows.pop(i)
     else:
-        assert kind=='reuse-first-call-outputs-on-refusal' and len(calls)==2
-        first,second=calls
-        for destination,source in zip([second[5],*second[4]],[first[5],*first[4]]):
-            i=next(i for i in range(second[1],second[2]) if rows[i]=='  set '+destination+' 0')
-            rows[i]='  set '+destination+' '+source
+        assert kind == 'reuse-first-call-outputs-on-refusal'
+        first, second = calls
+        for before, after in zip([first.tag, *first.snapshots], [second.tag, *second.snapshots]):
+            source, dest = rows[before].split()[1], rows[after].split()[1]
+            i = rows.index(f'  set {dest} 0', second.refusal, second.refusal_end)
+            rows[i] = f'  set {dest} {source}'
     result='\n'.join(rows)+'\n'
     assert result!=text
     return result
@@ -105,11 +90,10 @@ def main():
                 for kind,(entry,inputs) in MUTANTS.items():
                     label=storage+'-'+strategy+'-'+kind
                     directory=out/label;directory.mkdir()
-                    provider=CoreLibrary(HERE/'provider.vive',interface,directory,experimental_word_outcomes=True)
-                    checked=Checked(source,provider)
+                    provider=Provider(HERE/'provider.vive',interface,directory,experimental_word_outcomes=True)
+                    checked=check(source,provider)
                     options=dict(temporary_outputs=storage!='ordinary',lazy_locals=storage=='lazy')
-                    text,mappings=(Emitter(checked,**options).program_export(entry) if strategy=='inline'
-                                   else emit_shared(checked,entry,**options))
+                    text,mappings=export(checked, entry, calls=strategy, **options)
                     changed=mutate(text,kind)
                     program=directory/'program.vive';program.write_text(changed)
                     data['programs'].append(dict(subject=label,mutation=kind,entry=entry,storage=storage,
@@ -127,7 +111,7 @@ def main():
                     for mode,flags in gate.MODES.items():
                         binary=directory/mode
                         run(label+'-'+mode+'-build',['clang-18','-std=c11',*flags,'-DINPUTS='+str(len(inputs)),
-                            '-DOUTPUTS='+str(checked.functions[entry].result.width),'-I',core/'runtime',c,HERE/'observer.c','-o',binary])
+                            '-DOUTPUTS='+str(checked.functions[entry]['result_width']),'-I',core/'runtime',c,HERE/'observer.c','-o',binary])
                         actual=json.loads(run(label+'-'+mode,[binary,*inputs]))
                         assert actual==observed and actual!=intended
                         data['runs'].append(dict(subject=label,receiver='native',mode=mode,case=case,intended=intended,observed=actual,detected=True))

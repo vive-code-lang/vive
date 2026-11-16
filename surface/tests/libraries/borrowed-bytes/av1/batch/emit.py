@@ -8,9 +8,7 @@ import sys
 
 ROOT=Path(__file__).resolve().parents[6]
 sys.path.insert(0,str(ROOT))
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.frontend import Checked,Diagnostic,Emitter
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, request
 
 MAX_ENTRIES=8
 
@@ -22,20 +20,17 @@ def products(source,provider,interface,destination,entries,storage,calls):
         raise ValueError('select explicit simple entry names')
     if storage not in ('ordinary','temporary','lazy') or calls not in ('inline','shared'):
         raise ValueError('unknown emission strategy')
-    library=CoreLibrary(provider,interface,destination,
-        experimental_word_outcomes=True,experimental_byte_views=True)
-    checked=Checked(source,library)
-    missing=set(entries)-set(checked.functions)
-    if missing:raise ValueError('unknown entries: '+','.join(sorted(missing)))
-    options=dict(temporary_outputs=storage!='ordinary',lazy_locals=storage=='lazy')
+    options=dict(experimentalWordOutcomes=True,experimentalByteViews=True)
+    group=request('export-group',path='<source>',source=source,profile='scalar-0/internal-byte-views',
+        provider=str(provider),providerInterface=interface,providerOptions=options,outputDir=str(destination),
+        allowProvider=True,entries=entries,calls=calls,
+        storage=dict(temporary_outputs=storage!='ordinary',lazy_locals=storage=='lazy'))
     result=[]
-    for entry in entries:
-        text,mappings=(Emitter(checked,**options).program_export(entry) if calls=='inline'
-            else emit_shared(checked,entry,**options))
+    for item in group['entries']:
         receipt=dict(status='experimental-byte-view-emission',normal_admission=False,
-            source=source,api=checked.api(entry),entry=entry,storage=storage,calls=calls,
-            outputs=checked.functions[entry].result.width,mappings=mappings)
-        result.append(dict(entry=entry,core=text,receipt=receipt))
+            source=source,api=item['api'],entry=item['entry'],storage=storage,calls=calls,
+            outputs=item['result_width'],mappings=item['mappings'])
+        result.append(dict(entry=item['entry'],core=item['core'],receipt=receipt))
     return result
 
 

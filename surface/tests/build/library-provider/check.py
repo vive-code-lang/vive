@@ -12,6 +12,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 sys.path.insert(0, str(ROOT))
+from surface.tests.compiler_sources import compiler_paths
 from surface.tools.provider_snapshot import decode
 
 
@@ -54,7 +55,7 @@ def utf8_consumer(rows, boolean=False):
 
 DRIVER = '''import hashlib,json,os,pathlib,subprocess,sys
 sys.path.insert(0,sys.argv[1])
-from surface.compiler.cli import main
+from surface.tools.cli import main
 from surface.tools import native_library
 config=json.loads(pathlib.Path(sys.argv[2]).read_text())
 def record(row):
@@ -111,11 +112,13 @@ def main():
     frozen += [('61835b376', control403 / ('scalar' + ext)) for ext in ('.vive', '.c')]
     for revision, path in frozen:
         require(path.read_bytes() == subprocess.check_output(['git', 'show', f'{revision}:{path.relative_to(ROOT)}'], cwd=ROOT), f'fixture differs: {path}')
-    guarded = [ROOT / p for p in git('ls-files', 'surface/compiler', 'surface/tools').splitlines() if Path(p).suffix in ('.py', '.lean')]
+    guarded = compiler_paths(ROOT)
+    guarded += [ROOT / p for p in git('ls-files', 'surface/tools').splitlines()
+                if Path(p).suffix in ('.py', '.lean')]
     guarded += [p for _, p in frozen] + list((ROOT / 'core/runtime').glob('*.h'))
     guarded += [Path(__file__), ROOT / 'surface/vive', ROOT / 'surface/std/utf8.vive', HERE / 'CORRECTIONS.md', ROOT / 'LICENSE', ROOT / 'NOTICE']
     identities = {str(p.relative_to(ROOT)): identity(p) for p in sorted(set(guarded))}
-    tools = {n: ROOT / 'core/.lake/build/bin' / n for n in ('vive', 'nativeC', 'declarations')}
+    tools = {n: ROOT / 'core/.lake/build/bin' / n for n in ('surfaceCompiler', 'vive', 'nativeC', 'declarations')}
     tools.update(cc=Path(cc), lake=args.lake, lean=args.lake.parent / 'lean', python=Path(sys.executable).resolve())
     if readelf:
         tools['readelf'] = Path(readelf)

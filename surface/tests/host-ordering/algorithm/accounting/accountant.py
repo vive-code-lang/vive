@@ -11,7 +11,7 @@ import subprocess
 import sys
 
 HERE = Path(__file__).resolve().parent
-ROOT = next(p for p in HERE.parents if (p / '.git').exists() and (p / 'surface/compiler').is_dir())
+ROOT = next(p for p in HERE.parents if (p / '.git').exists() and (p / 'surface/vive').is_file())
 OWNED = ROOT / '.local/object-model-research/ordering-accounting'
 BASE = 'surface/tests/host-ordering/algorithm/'
 MANIFEST_PIN = '3e37295bb421822a1f20e6646b646fee4fd5d91a'

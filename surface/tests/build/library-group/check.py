@@ -12,6 +12,8 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
+sys.path.insert(0, str(ROOT))
+from surface.tests.compiler_sources import compiler_paths
 
 
 def require(condition, message):
@@ -27,7 +29,7 @@ def identity(path):
 
 DRIVER = '''import hashlib,json,pathlib,subprocess,sys
 sys.path.insert(0,sys.argv[1])
-from surface.compiler.cli import main
+from surface.tools.cli import main
 from surface.tools import native_library_group
 config=json.loads(pathlib.Path(sys.argv[2]).read_text())
 def record(row):
@@ -94,12 +96,14 @@ def main():
     frozen += [('edbe6f2b9', provider_source), ('b3f1579bb', provider)]
     for revision, path in frozen:
         require(path.read_bytes() == subprocess.check_output(['git', 'show', f'{revision}:{path.relative_to(ROOT)}'], cwd=ROOT), f'fixture differs: {path}')
-    guarded = [ROOT / p for p in git('ls-files', 'surface/compiler', 'surface/tools').splitlines() if Path(p).suffix == '.py']
+    guarded = compiler_paths(ROOT)
+    guarded += [ROOT / p for p in git('ls-files', 'surface/tools').splitlines()
+                if Path(p).suffix in ('.py', '.lean')]
     guarded += [p for _, p in frozen] + list((ROOT / 'core/runtime').glob('*.h'))
     guarded += [Path(__file__), ROOT / 'surface/vive', ROOT / 'LICENSE', ROOT / 'NOTICE']
     identities = {str(p.relative_to(ROOT)): identity(p) for p in sorted(set(guarded))}
     require(not git('status', '--porcelain', '--', *identities), 'guarded sources must be committed and clean')
-    tools = {n: ROOT / 'core/.lake/build/bin' / n for n in ('vive', 'nativeC')}
+    tools = {n: ROOT / 'core/.lake/build/bin' / n for n in ('surfaceCompiler', 'vive', 'nativeC')}
     tools.update(cc=Path(cc), python=Path(sys.executable).resolve())
     if readelf: tools['readelf'] = Path(readelf)
     tool_ids = {name: dict(path=str(path), **identity(path)) for name, path in tools.items()}

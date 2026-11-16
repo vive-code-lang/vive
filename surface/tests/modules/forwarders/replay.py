@@ -14,7 +14,7 @@ CORE = ROOT/'core'
 STUDY = ROOT/'surface/authoring/modules/forwarders'
 POLICY = STUDY.parent/'outcome-reuse'
 sys.path.insert(0, str(ROOT))
-from surface.compiler.modules import load
+from surface.tests.native import load
 from surface.tests.propagation.transport import caller
 
 PROFILES = {'O0': ['-O0'], 'O2': ['-O2'],

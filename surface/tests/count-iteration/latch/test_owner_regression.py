@@ -45,6 +45,7 @@ class Controls(unittest.TestCase):
         cls.boundaries=rt.decode(cls.inputs[m.HERE+'boundaries/cases.json'])
 
     def setUp(self):
+        self.loaded_modules = set(sys.modules)
         self.no_process=patch('subprocess.Popen',side_effect=AssertionError('pure checks cannot launch actors'))
         self.no_process.start();self.addCleanup(self.no_process.stop)
         self.rows,self.scripts,self.units=m.groups(self.original,self.boundaries,abi,adapter._legacy)
@@ -90,7 +91,7 @@ class Controls(unittest.TestCase):
         before=(deepcopy(self.original),deepcopy(self.boundaries))
         m.groups(self.original,self.boundaries,abi,adapter._legacy)
         self.assertEqual((self.original,self.boundaries),before)
-        self.assertFalse(any(name.startswith('surface.compiler') for name in sys.modules))
+        self.assertNotIn('surface.tools.native_frontend', sys.modules.keys() - self.loaded_modules)
 
     def test_exact_three_word_abi_rejects_masks_types_and_loans(self):
         for style in ('inline','shared'):

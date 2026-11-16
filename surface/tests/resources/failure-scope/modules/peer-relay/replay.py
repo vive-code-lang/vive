@@ -14,10 +14,7 @@ args=p.parse_args()
 repo=args.checkout.resolve();target=args.artifacts.resolve();target.mkdir(parents=True,exist_ok=True)
 packet=Path(__file__).resolve().parent
 sys.path.insert(0,str(repo))
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.frontend import Diagnostic
-from surface.compiler.modules import load
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, Provider, export, load
 core=repo/"core";bin=core/".lake/build/bin"
 env=dict(os.environ,VIVE_STDLIB=str(core/"std"),ASAN_OPTIONS="detect_leaks=1",UBSAN_OPTIONS="halt_on_error=1")
 def run(cmd,**kwargs):
@@ -28,13 +25,13 @@ interface=json.loads(run([bin/"declarations",provider]))
 for case in ["live-through-alias","conditional-live-through-alias","close-before-alias"]:
     entry=packet/"sources"/case/"entry.vive"
     try:
-        checked=load(entry,CoreLibrary(provider,interface,target),**({} if args.normal else {"experimental_module_failure_scopes":True}))
+        checked=load(entry,Provider(provider,interface,target),**({} if args.normal else {"experimental_module_failure_scopes":True}))
     except Diagnostic as e:
         if case=="close-before-alias" or e.code!="S_RESOURCE" or "acquiring another owner" not in e.message: raise
         print(case,e.code,e.message)
         continue
     assert case=="close-before-alias",case
-    (target/"held.vive").write_text(emit_shared(checked,"held")[0])
+    (target/"held.vive").write_text(export(checked, "held", calls="shared")[0])
 run([bin/"vive","check",target/"held.vive"])
 result=run([bin/"nativeC","export",target/"held.vive","surface_export","vive_observe",
             "--trust-foreign-module",core/"bench/resource/escaping-choice/handles.vive",

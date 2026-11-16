@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT))
-from surface.compiler.core_interface import CoreSourceRejected, query
+from surface.tools.core_interface import CoreSourceRejected, query
 from surface.tools import provider_snapshot as snapshot
 from surface.tools.edit import EditError
 
@@ -120,7 +120,7 @@ def run(args):
         ['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
         core_tools_built_from=built,
         source_dirty=bool(subprocess.check_output(['git', 'status', '--porcelain', '--',
-            'core', 'surface/compiler', 'surface/tools', 'surface/tests/editing/provider-snapshot',
+            'core', 'surface/vive', 'surface/tools', 'surface/tests/editing/provider-snapshot',
             'surface/tests/component/test_provider_snapshot.py'], cwd=ROOT, text=True).strip()),
         scope='Eight real-loader controls; transport/budget/refresh controls run separately as unit tests',
         cases=records, status='pass', source_identity='Local canonical paths plus exact UTF-8; raw paths excluded from receipt')

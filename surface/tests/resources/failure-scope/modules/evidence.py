@@ -54,10 +54,15 @@ def validate(record, *, normal=False):
     commands=standalone.receipts(record)
     for name,row in commands.items():
         assert 'outcome' not in row
-        if name.startswith('public-') and not normal:
+        if name.startswith('public-') and not normal and record.get('surface_frontend') != 'lean':
             assert row['exit_code']==2 and not row['stdout']
             assert json.loads(row['stderr'])['diagnostic']['code']=='S_SCOPE'
-        else:assert row['exit_code']==0 and not row['stderr']
+        else:
+            assert row['exit_code']==0 and not row['stderr']
+            if record.get('surface_frontend') == 'lean' and name.startswith('public-'):
+                public=json.loads(row['stdout'])
+                if name.endswith('-check'):assert public['status']=='checked'
+                else:assert set(public['functions'])=={'run','mirrored'}
     assert {n for n in commands if n.startswith('public-')}=={
         'public-'+policy+'-'+command for policy in ('keep','replace') for command in ('check','api')}
     policies,_=scopes.corpus();seen=set();totals={'native':0,'reference':0};surface=set()
@@ -101,7 +106,7 @@ def validate(record, *, normal=False):
         policy=row['policy'];assert row['strategy'] in ('inline','shared')
         assert row['source_files']=={'entry.vive':fixtures.ENTRY,'worker.vive':fixtures.worker(policy),
             'mirror.vive':fixtures.worker('keep' if policy=='replace' else 'replace','mirror')}
-        assert row['report']['module_scope'] and row['report']['ordinary_custody_rechecked']
+        assert row['report']['module_scope'] and standalone.custody_checked(row['report'])
         assert row['report']['experimental'] is not normal and row['report']['public_admission'] is normal
         assert row['report']['marked_owners']==4
         assert any(m.get('source')=='worker.vive' for m in row['mappings'])
@@ -204,7 +209,7 @@ def validate_peer(record):
     for row in checks[:2]:
         assert row['diagnostic']['code']=='S_RESOURCE'
         assert 'acquiring another owner' in row['diagnostic']['message']
-    assert checks[-1]['scope']['ordinary_custody_rechecked'] and checks[-1]['scope']['public_admission']
+    assert standalone.custody_checked(checks[-1]['scope']) and checks[-1]['scope']['public_admission']
     assert not checks[-1]['scope']['experimental']
     commands=record['commands'];assert all(c['exit_code']==0 and not c['stderr'] for c in commands)
     assert len(commands)==7

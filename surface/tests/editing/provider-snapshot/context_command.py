@@ -21,7 +21,7 @@ def main():
     lake=args.lake.absolute();pin=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
     built=subprocess.check_output(['git','rev-parse',args.core_tools_built_from],cwd=ROOT,text=True).strip()
     assert not subprocess.check_output(['git','diff',built,pin,'--','core'],cwd=ROOT,text=True).strip()
-    assert not subprocess.check_output(['git','status','--porcelain','--','core','surface/compiler','surface/tools',
+    assert not subprocess.check_output(['git','status','--porcelain','--','core','surface/vive','surface/tools',
         str(Path(__file__).relative_to(ROOT))],cwd=ROOT,text=True).strip()
     report=dict(status='running',source_revision=pin,core_tools_built_from=built,source_dirty=False,commands=[],
         scope='Nine read-only context CLI invocations. Declaration engines agree; module failure scopes remain closed. No Core/provider execution or timing/token claim.')

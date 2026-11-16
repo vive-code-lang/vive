@@ -11,10 +11,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[4]
 sys.path.insert(0, str(ROOT))
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.frontend import Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, Provider, export, load
 
 
 def literal_cases():
@@ -93,10 +90,10 @@ def main():
                         if not admitted: diagnostic = json.loads(output)['diagnostic']
                     else:
                         try:
-                            checked = load(source, CoreLibrary(provider, interface, directory))
+                            checked = load(source, Provider(provider, interface, directory))
                             options = dict(temporary_outputs=True, lazy_locals=mode == 'lazy')
-                            text, mapping = (Emitter(checked, **options).program_export('run') if strategy == 'inline'
-                                             else emit_shared(checked, 'run', **options))
+                            text, mapping = (export(checked, 'run', **options) if strategy == 'inline'
+                                             else export(checked, 'run', **options, calls="shared"))
                             if mode == 'terminal':
                                 transform = importlib.import_module('surface.tests.temporary-words.terminal-drops.transform')
                                 text, mapping, removed = transform.omit_terminal_word_drops(text, mapping)

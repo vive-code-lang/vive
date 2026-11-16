@@ -9,6 +9,9 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[4]
+sys.path.insert(0, str(ROOT))
+from surface.tests.compiler_sources import compiler_paths
+
 CORE = ROOT / 'core'
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('out', type=Path)
@@ -23,7 +26,7 @@ original = source.read_bytes()
 cli = [sys.executable, str(ROOT / 'surface/vive')]
 head = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
 compiler = {str(path.relative_to(ROOT)): hashlib.sha256(path.read_bytes()).hexdigest()
-            for path in (ROOT / 'surface/compiler').glob('*.py')}
+            for path in compiler_paths(ROOT)}
 report = dict(status='running', head=head, compiler=compiler, commands=[],
               plan=dict(entry='literal', original_body='{\n  return Value(input[1]);\n}',
                         replacement_body='{return Value(input[0]);}',

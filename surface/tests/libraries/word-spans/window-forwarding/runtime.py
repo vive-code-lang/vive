@@ -11,15 +11,18 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
-from observer import observer
 
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parents[4]
+sys.path[:0] = [str(HERE), str(ROOT)]
+from observer import observer
+from surface.tests.compiler_sources import compiler_paths
+
 CORE=ROOT/'core'
 P=argparse.ArgumentParser(description=__doc__);P.add_argument('out');P.add_argument('--head',required=True)
 ARGS=P.parse_args();OUT=Path(ARGS.out);OUT.mkdir(parents=True,exist_ok=False)
 LAKE=ROOT/'.local/spec-tools/lean-4.19.0-linux/bin/lake'
-TOOLS={n:CORE/'.lake/build/bin'/n for n in ['vive','nativeC','declarations']}
+TOOLS={n:CORE/'.lake/build/bin'/n for n in ['surfaceCompiler', 'vive','nativeC','declarations']}
 TOOLS.update(lake=LAKE,cc=Path(shutil.which('cc')).resolve())
 def require(ok,why):
     if not ok: raise ValueError(why)
@@ -28,10 +31,10 @@ def identity(p):
     return dict(path=str(p.resolve()),sha256=hashlib.sha256(data).hexdigest(),size=len(data),mtime_ns=s.st_mtime_ns)
 def head():return subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
 FROZEN={str(p.relative_to(ROOT)):identity(p) for p in HERE.rglob('*') if p.is_file() and '__pycache__' not in p.parts}
-COMPILER={str(p.relative_to(ROOT)):identity(p) for p in (ROOT/'surface/compiler').glob('*.py')}
+COMPILER={str(p.relative_to(ROOT)):identity(p) for p in compiler_paths(ROOT)}
 R=dict(status='running',phase='source',head=ARGS.head,tools_before={k:identity(v) for k,v in TOOLS.items()},
        inputs_before=FROZEN,compiler_before=COMPILER,commands=[],reference=[],native=[],native_null_empty=[],cleanup=[],
-       working_diff=subprocess.check_output(['git','diff','--','surface/compiler'],cwd=ROOT,text=True),
+       working_diff=subprocess.check_output(['git','diff','--',*COMPILER],cwd=ROOT,text=True),
        limits='Finite frozen histories; distinct control classifications. Captured tools/existing Lean cache; no rebuild, Fault-finalization/native theorem, performance or whole-agent claim.')
 def save():(OUT/'report.json').write_text(json.dumps(R,indent=2)+'\n')
 def guard():
@@ -75,7 +78,10 @@ def reference(label,program,entry,rows,folder):
     R['reference'].extend(dict(label=label,observed=r) for r in got);save()
 try:
     guard();(OUT/'compiler').mkdir()
-    for name in ['word_forwarding.py','readonly_views.py','modules.py','checking.py']:shutil.copy2(ROOT/'surface/compiler'/name,OUT/'compiler'/name)
+    for name in COMPILER:
+        destination = OUT / 'compiler' / name
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / name, destination)
     shutil.copy2(__file__,OUT/'executed-producer.py');shutil.copy2(Path(__file__).with_name('observer.py'),OUT/'observer.py')
     shutil.copy2(HERE.parent/'SpanReference.lean',OUT/'SpanReference.lean')
     fixture=OUT/'fixture';shutil.copytree(HERE,fixture,ignore=shutil.ignore_patterns('__pycache__'))
@@ -104,11 +110,7 @@ try:
     (OUT/'resolved-rows.json').write_text(json.dumps(rows,indent=2)+'\n')
     R['reuse']=dict(comparisons=13,new_numerical_holdouts=0,new_Core_baseline_runs=0,
                    projections='Only frozen public_input_indices applied; backing/origin/results unchanged')
-    sys.path.insert(0,str(ROOT))
-    from surface.compiler.core_calls import CoreLibrary
-    from surface.compiler.modules import load
-    from surface.compiler.frontend import Emitter
-    from surface.compiler.shared import emit_shared
+    from surface.tests.native import Provider, export, load
     campaigns={}
     for row in rows:
         campaigns.setdefault((row['provider'],row['entry']),[]).append(row)
@@ -120,14 +122,14 @@ try:
                     source=fixture/('source.vive' if form=='alias' else 'explicit/source.vive')
                     snapshot=json.loads(run(label+'-snapshot',[TOOLS['declarations'],'--snapshot',fixture/'provider.vive']))
                     (folder/'provider-snapshot.json').write_text(json.dumps(snapshot,indent=2)+'\n')
-                    library=CoreLibrary.for_source(fixture/'provider.vive',snapshot['interface'],folder)
+                    library=Provider.for_source(fixture/'provider.vive',snapshot['interface'],folder)
                     expected_api=apis['entries'][entry]
                 else:
                     source=fixture/('source-only/source.vive' if form=='alias' else 'source-only/explicit/source.vive')
                     library=None;expected_api=apis['control_entries']['source_only']
                 checked=load(source,library);api=checked.api(entry);require(api==expected_api,'independent API '+label)
                 (folder/'api.json').write_text(json.dumps(api,indent=2)+'\n')
-                text,mapping=Emitter(checked).program_export(entry) if style=='inline' else emit_shared(checked,entry)
+                text,mapping=export(checked, entry) if style=='inline' else export(checked, entry, calls="shared")
                 program=folder/'program.vive';program.write_text(text);(folder/'map.json').write_text(json.dumps(mapping,indent=2)+'\n')
                 run(label+'-admission',[TOOLS['vive'],'check',program]);reference(label,program,'surface_export',cohort,folder)
                 native(folder,program,'surface_export',cohort,None,cohort[0]['width'],label)

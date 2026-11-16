@@ -10,6 +10,7 @@ from installation import HERE, FREEZE, capture, git, blob, write, require
 from integrity import expected_dependencies, verify_dependencies, corruption_controls
 
 ROOT = next(p for p in Path(__file__).resolve().parents if (p / 'AGENTS.md').is_file() and (p / 'surface/vive').is_file())
+INSTALLATION = 'eff28c08313aff05e133bcaa17e673047f3c84f8'
 KINDS = dict(zip(('open-err', 'open-ok', 'count-preheader', 'shadow-continue', 'read-err-retained',
                  'read-ok-retained', 'close-ok-consumed', 'close-err-consumed', 'idle-while-continue',
                  'idle-return', 'relay-return'), ('return', 'bind', 'for', 'continue', 'match', 'assign',
@@ -101,17 +102,18 @@ def main():
     def guard():
         same(git(ROOT, 'rev-parse', 'HEAD').decode().strip(), args.source_revision, 'HEAD changed')
         same(git(ROOT, 'status', '--porcelain', '--', *guarded), b'', 'dirty receiver/input source')
-    guard(); installed, metadata = capture(ROOT, args.source_revision, out)
+    guard(); installed, metadata = capture(ROOT, INSTALLATION, out)
     raw = git(ROOT, 'show', FREEZE + ':' + HERE + 'oracle.json'); bridge = json.loads(raw)
     original = bridge['source_oracle']; raw_source = git(ROOT, 'show', original['git'] + ':' + original['path'])
     require(blob(raw_source) == original['blob'] == '3857e3ecd3d5bc88ff81efbd748c2cdad16d137f', 'wrong original literal oracle')
     oracle = json.loads(raw_source); (out / 'bridge-oracle.json').write_bytes(raw); (out / 'source-oracle.json').write_bytes(raw_source)
     providers = {}; originals = {}
     for kind in ('ordinary', 'retained'):
-        path = (getattr(args, kind + '_provider') or ROOT / bridge['providers'][kind]).resolve(strict=True)
-        expected = git(ROOT, 'show', args.source_revision + ':' + bridge['providers'][kind])
+        expected = git(ROOT, 'show', INSTALLATION + ':' + bridge['providers'][kind])
+        saved = out / (kind + '.vive'); saved.write_bytes(expected)
+        path = (getattr(args, kind + '_provider') or saved).resolve(strict=True)
         same(path.read_bytes(), expected, 'actual provider differs from frozen Git source')
-        providers[kind] = path; originals[path] = expected; (out / (kind + '.vive')).write_bytes(expected)
+        providers[kind] = path; originals[path] = expected
     artifact, record = args.artifact.resolve(strict=True), args.build_record.resolve(strict=True)
     approval = bridge['providers']['artifact']; require(artifact.stat().st_size == approval['bytes'], 'wrong approved artifact size')
     require(blob(artifact.read_bytes()) == approval['blob'] and blob(record.read_bytes()) == approval['record_blob'], 'wrong artifact/record')

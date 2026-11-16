@@ -181,18 +181,15 @@ def main():
                             strategy, case[state], case['outputs'])
                 # Physical storage options are internal APIs, not new public CLI flags.
                 sys.path.insert(0, str(ROOT))
-                from surface.compiler.frontend import Emitter
-                from surface.compiler.modules import load
-                from surface.compiler.core_calls import CoreLibrary
-                from surface.compiler.shared import emit_shared
+                from surface.tests.native import Provider, export, load
                 interface = json.loads(run(label+'-declarations', [CORE/'.lake/build/bin/declarations', provider])) if provider else None
-                library = CoreLibrary.for_source(provider, interface, directory) if provider else None
+                library = Provider.for_source(provider, interface, directory) if provider else None
                 value = load(source, library=library)
                 for storage in ('temporary', 'lazy'):
                     for strategy in ('inline', 'shared'):
                         options = dict(temporary_outputs=True, lazy_locals=storage == 'lazy')
-                        text, _ = (Emitter(value, **options).program_export('run', export_name='custom_entry') if strategy == 'inline'
-                                   else emit_shared(value, 'run', export_name='custom_entry', **options))
+                        text, _ = (export(value, 'run', **options, export_name='custom_entry') if strategy == 'inline'
+                                   else export(value, 'run', export_name='custom_entry', **options, calls="shared"))
                         product = directory/(state+'-'+storage+'-'+strategy+'.vive'); product.write_text(text)
                         run(label+'-'+storage+'-'+strategy+'-admit', [CORE/'.lake/build/bin/vive', 'check', product])
                         report['storage_admissions'] += 1

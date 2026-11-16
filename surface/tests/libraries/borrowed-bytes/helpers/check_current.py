@@ -80,9 +80,7 @@ def main():
         interfaces = {name: json.loads(run(name+'-interface',
             [CORE/'.lake/build/bin/declarations', provider]).stdout) for name, provider in providers}
         sys.path.insert(0, str(ROOT))
-        from surface.compiler.core_calls import CoreLibrary
-        from surface.compiler.frontend import Checked, Diagnostic
-        from surface.compiler.profiles import SourceProfile
+        from surface.tests.native import Diagnostic, Provider, check
         campaigns = [('values', values['cases'], providers[0][1]),
                      ('ordering-native', ordering['cases'], providers[1][1]),
                      ('ordering-reference', ordering['cases'], providers[2][1])]
@@ -91,7 +89,7 @@ def main():
                       ('additional-reference', [c for c in additions['cases'] if c['provider']=='ordering'], providers[2][1])]
         for group, cases, provider in campaigns:
             provider_name = next(name for name, path in providers if path == provider)
-            raw_library = CoreLibrary(provider, interfaces[provider_name], out,
+            raw_library = Provider(provider, interfaces[provider_name], out,
                 experimental_word_outcomes=True, experimental_byte_views=True)
             for case in cases:
                 label = group+'-'+case['id']
@@ -119,12 +117,12 @@ def main():
                 report['cases'].append(dict(group=group, id=case['id'], admitted=admitted,
                                              code=None if admitted else expected['code']))
                 if case['id'] == 'whole-root-control':
-                    control = Checked(case['source'], raw_library, source_profile=SourceProfile.CONTROL)
+                    control = check(case['source'], raw_library, source_profile='control')
                     report['raw_controls'].append(dict(group=group, id=case['id'], admitted=True,
                                                        profile=control.api('run')['profile']))
                 else:
                     try:
-                        Checked(case['source'], raw_library, source_profile=SourceProfile.CONTROL)
+                        check(case['source'], raw_library, source_profile='control')
                     except Diagnostic as error:
                         require(error.code == 'S_VIEW', 'raw control changed its refusal: '+str(error))
                         report['raw_controls'].append(dict(group=group, id=case['id'], admitted=False, code=error.code))
@@ -132,8 +130,8 @@ def main():
                 unchanged(); save()
         identity = additions['preservation']['declared_Bytes']
         for normal in (False, True):
-            library = CoreLibrary.for_source(providers[0][1], interfaces['values'], out) if normal else None
-            value = Checked(identity['source'], library, source_profile=SourceProfile.READONLY_BYTES if normal else SourceProfile.CONTROL)
+            library = Provider.for_source(providers[0][1], interfaces['values'], out) if normal else None
+            value = check(identity['source'], library, source_profile='readonly-bytes' if normal else 'control')
             require(value.api('run')['profile'] == identity['api_profile'], 'nominal Bytes changed identity')
             report['nominal_controls'].append(dict(normal=normal, profile=value.api('run')['profile']))
         report['status'] = 'passed'; unchanged(); save()

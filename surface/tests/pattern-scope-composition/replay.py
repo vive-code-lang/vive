@@ -14,15 +14,14 @@ After Root reviews/commits this receiver, from the repository root:
     --core-review-blob 498e9b1dabf106160c66681662f30f1be030364e \
     --artifacts "$PWD/.local/object-model-research/pattern-scope-replay-normal-01"
 Repeat with python3 -O -B and a different fresh artifacts directory. This receiver
-is unrun when authored. It checks Source through an internal ordinary Graph
-process against fresh actual interfaces; it does not qualify public CLI/editor
+uses the shared native Surface frontend with separately supplied checked Core
+interfaces; the actor does not exercise public CLI/editor
 revision semantics. Admission-only budget rows do not instrument clone allocation.
 The selected incremental build completed at 5d8 with unchanged installed ELF
 bytes and identities. Historical normal02 uses its original 7c/ab2/e4 profile.
 """
 import argparse
 from copy import deepcopy
-from dataclasses import asdict
 import hashlib
 import importlib.util
 import json
@@ -93,10 +92,8 @@ def source_actor(argv):
     need(mode['optimization'] == mode['expected'], 'Source interpreter optimization differs from request')
     need(mode['compiler_modules_loaded'] == [], 'Source compiler imported before mode admission')
     sys.path.insert(0, str(ROOT))
-    from surface.compiler.core_calls import CoreLibrary, VariantCall, OutcomeCall
-    from surface.compiler.failure_scopes import _Parser
-    from surface.compiler.model import Diagnostic
-    from surface.compiler.modules import load
+    from surface.tests.native import Diagnostic, Provider, export, load, request
+    from surface.tests.component.pattern_scope_support import token_at
     # Finite strict JSON is shared with the parent, never a supplied authority.
     rt = checked_helper(OLD+'runtime.py', '_pattern_source_json')
     saved = rt.decode(a.snapshot.read_text())
@@ -104,40 +101,48 @@ def source_actor(argv):
     for path, text in saved['sources']:
         need(Path(path).resolve() == Path(path) and Path(path).read_bytes() == text.encode(),
              'provider snapshot source stale')
-    lib = CoreLibrary(a.provider, saved['interface'], a.output.parent if a.output else None,
-                      experimental_word_outcomes=a.word)
+    lib = Provider(a.provider, saved['interface'], a.output.parent if a.output else None,
+                   experimental_word_outcomes=a.word)
     binding = None
     if a.variant:
-        parsed = _Parser(a.source.read_text()); parsed.parse()
-        plan = lib.variant_call('replace_key', ['resident','candidate'], parsed.sums['Replacement'],
-                                {k:k for k in parsed.resources})
-        need(isinstance(plan, VariantCall), 'C14 has no genuine matching VariantCall')
-        binding = asdict(plan)
+        # The candidate fails at its consumer. Admit the same declarations and provider with
+        # that single consumer removed, then inspect the compiler's actual physical call plan.
+        source = a.source.read_text()
+        marker = '\nbad_variant('
+        need(source.count(marker) == 1, 'missing unique variant refusal consumer')
+        declarations, _ = source.split(marker)
+        control = load(a.source, lib, source=declarations)
+        plan = control.observation['providers']['replace_key']
+        stored = plan['stored']
+        need(stored is not None, 'replace_key did not bind a stored variant')
+        names = [formal['name'] for formal in plan['formals']]
+        result = control.functions['replace_key']['result']
+        binding = dict(procedure=plan['callee'], inputs=[names[i] for i in plan['inputs']],
+                       formals=names, result=names[stored['slot']], storage=stored['type'],
+                       copyable=stored['copyable'], alternatives=control.observation['sums'][result])
     try:
         checked = load(a.source, lib)
-        need(checked._ownership_validated is True, 'missing full ordinary custody validation')
+        ownership_checked = checked.observation['failure_scope_report']['ownership_checked']
+        need(ownership_checked, 'missing ordinary custody validation')
         if a.word:
-            plans = [v for v in checked.externals.values() if getattr(v,'procedure',None) == 'triple']
-            need(len(plans) == 1 and isinstance(plans[0], OutcomeCall), 'missing actual WordGroup binding')
+            plan = checked.observation['providers']['triple']
+            need(plan['callee'] == 'triple' and plan['stored'] is None and
+                 len(plan['ok']['outputs']) == 3, 'triple did not bind three success words')
         if a.action == 'api':
             value = checked.api(a.entry)
         elif a.action == 'check':
-            value = dict(status='checked', ownership_validated=True,
-                profile=checked.interface_profile(checked.functions.values()),
-                functions=len(checked.functions), core_admission='not-run',
-                experimental_word_outcomes=a.word)
+            value = dict(request('check', **checked.fields), ownership_validated=ownership_checked,
+                         experimental_word_outcomes=a.word)
         else:
-            from surface.compiler.lowering import Emitter
-            from surface.compiler.shared import emit_shared
-            text, mappings = (emit_shared(checked, a.entry, export_name='surface_export')
-                if a.style == 'shared' else Emitter(checked).program_export(a.entry, export_name='surface_export'))
+            text, mappings = export(checked, a.entry, calls=a.style, export_name='surface_export')
             need(not a.output.exists() and not a.output.with_suffix('.map.json').exists(), 'preexisting Source products')
             a.output.write_text(text)
             a.output.with_suffix('.map.json').write_text(json.dumps(dict(mappings=mappings),indent=2)+'\n')
             a.output.chmod(0o644);a.output.with_suffix('.map.json').chmod(0o644)
             value = dict(status='emitted', core_admission='not-run', experimental_word_outcomes=a.word)
     except Diagnostic as error:
-        value = dict(status='rejected', diagnostic=error.record(), token_text=error.token.text)
+        path = a.source.parent / error.token.source if error.token.source else a.source
+        value = dict(status='rejected', diagnostic=error.record(), token_text=token_at(path.read_text(), error))
         if binding is not None: value['actual_VariantCall_before_check'] = binding
         print(json.dumps(value, sort_keys=True), file=sys.stderr); return 2
     print(json.dumps(value, sort_keys=True)); return 0
@@ -234,13 +239,14 @@ def receiver(args):
                      Source_Python_optimization=sys.flags.optimize,
                      untracked_discovery='full at every source/tool boundary and final; tracked-only at registered native ELF calls'),
         provider_profiles={},units=[],admissions=[],observations=[],planned=None)
-    for path in tools.values():
+    for path in [*tools.values(), ROOT/'core/.lake/build/bin/surfaceCompiler']:
         # Lake/Lean can be executable symlinks. Guard their canonical targets too.
         p = Path(path).resolve(); r.identities[p] = identity(p)
     try:
         r.guard('initial')
         for path in [*HELPERS.values(),HERE+'replay.py',OLD+'runtime.py',ADIR+'adapters.py',OLD+'reference.py',
-                     'surface/tests/results/Reference.lean']:
+                     'surface/tests/native.py','surface/tools/native_frontend.py',
+                     'surface/tests/component/pattern_scope_support.py','surface/tests/results/Reference.lean']:
             r.bind(args.source_revision,path)
     except BaseException as error:
         r.fail(error,'initial-source-helper-preflight');raise

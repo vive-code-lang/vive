@@ -3,13 +3,48 @@ from copy import deepcopy
 import json
 from pathlib import Path
 
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.operation_source import probe
+from surface.tests.native import Provider, load
+from surface.tools.context import describe
+
+
+def emit_unit(program, entry):
+    options = program.fields.get('providerOptions', {})
+    output = options.get('outputDirectory')
+    return program.generate('emit-core-unit', entry=entry, outputDir=Path(output).resolve() if output else None)
+
+
+def operation_contract(program, entry):
+    context = describe(program, entry)['functions'][entry]
+    return {key: value for key, value in context.items() if key not in ('body', 'declaration', 'locations')}
+
+
+def roles(contract, edge):
+    return tuple(role['name'] for role in contract['roles'] if role[edge])
+
+
+def source_unit(source, library, *, path='client.vive'):
+    return load(path, library, source=source)
+
 
 ROOT = Path(__file__).resolve().parents[3]
 SOURCE = ROOT / "surface/tests/operations/settlement/nested/source"
 NESTED = SOURCE / "integration"
 COMPOSITION = ROOT / "surface/tests/operations/composition"
+
+
+class Unit:
+    def __init__(self, source, library, *, source_name='client.vive', entry='finish'):
+        self.program = source_unit(source, library, path=source_name)
+        self.entry = entry
+
+    def contract(self):
+        return operation_contract(self.program, self.entry)
+
+    def roles(self, edge):
+        return roles(self.contract(), edge)
+
+    def emit(self):
+        return emit_unit(self.program, self.entry)
 
 
 class NestedOperations:
@@ -24,11 +59,10 @@ class NestedOperations:
         self.interface['procedures'].append(dict(name='fixture_choice', params=[], keyParams=[], orderParams=[], formals=[root]))
 
     def library(self, metadata=None):
-        return CoreLibrary(ROOT / self.corpus['provider'], self.interface if metadata is None else metadata)
+        return Provider(ROOT / self.corpus['provider'], self.interface if metadata is None else metadata)
 
     def unit(self, source=None, metadata=None):
-        return probe(self.source if source is None else source, self.library(metadata),
-                     source_name='client.vive', result_mode='scoped-row')
+        return Unit(self.source if source is None else source, self.library(metadata))
 
 
 class ScopedOperations:
@@ -52,4 +86,4 @@ class ScopedOperations:
         pair['name'] = 'fixture_pair'
         pair['formals'] = [deepcopy(close['formals'][0]), settled, {**settled, 'name': 'second'}]
         interface['procedures'].append(pair)
-        return CoreLibrary(ROOT / 'core/bench/resource/owned-read/protocol.vive', interface)
+        return Provider(ROOT / 'core/bench/resource/owned-read/protocol.vive', interface)

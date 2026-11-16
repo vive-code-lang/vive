@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Compare actual public Core queries with the independently reviewed exit table."""
 import argparse
-from dataclasses import asdict
 import json
 from pathlib import Path
 import subprocess
@@ -9,10 +8,10 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
-sys.path.insert(0, str(ROOT/'surface'))
-from compiler.core_calls import CoreLibrary
-from compiler.operation_calls import Slot, project
-from compiler.operation_literals import specialize
+sys.path.insert(0, str(ROOT))
+from surface.tests.native import Provider
+from surface.tests.fixtures.operations import Unit
+from surface.tools.core_declarations import select_operations
 
 
 def main():
@@ -36,44 +35,38 @@ def main():
     (out/'query.stderr').write_text(query.stderr)
     assert query.returncode == 0, query.stderr
     interface = json.loads(query.stdout)
-    library = CoreLibrary(provider, interface)
     expected = json.loads((HERE/'roles.json').read_text())['procedures']
-    assert library.names == set(expected), 'public operation set changed'
-    plans, specialized = [], []
-    for name, exits in expected.items():
-        plan = project(library, name)
-        assert {edge: list(plan.roles(edge)) for edge in exits} == exits, name
-        root = Slot('root', 'slice<word>')
-        actuals = {f.name: root if f.name == plan.root else Slot(
-            f.name, f.core_type, root if f.anchor else None) for f in plan.formals}
-        live = frozenset(actuals[role] for role in exits['entry'])
-        bound = plan.bind(actuals)
-        for edge in ('ok', 'err'):
-            assert bound.advance(live, edge) == frozenset(actuals[role] for role in exits[edge]), (name, edge)
-        plans.append(asdict(plan))
-        constants = {'submit': {'allow': 1}, 'target_first': {'value': 0},
-                     'target_alone': {'value': 0}, 'target_after_ack': {'value': 0}}.get(name)
-        if constants is not None:
-            reduced = specialize(plan, constants)
-            selected = {key:slot for key, slot in actuals.items() if key not in constants}
-            incoming = frozenset(selected[key] for key in exits['entry'] if key not in constants)
-            for edge in ('ok', 'err'):
-                wanted = [role for role in exits[edge] if role not in constants]
-                assert list(reduced.boundary.roles(edge)) == wanted
-                assert reduced.bind(selected).advance(incoming, edge) == frozenset(selected[key] for key in wanted)
-            specialized.append(asdict(reduced))
+    assert {p['name'] for p in interface['procedures']} == set(expected)
+    selected = select_operations(interface, expected)
+    provider = Provider(provider, interface, out)
+    contracts = {}
+    constants = {'submit': {'allow': 1}, 'target_first': {'value': 0},
+                 'target_alone': {'value': 0}, 'target_after_ack': {'value': 0}}
+    for proc in selected['procedures']:
+        name = proc['name']
+        assert {edge:[f['name'] for f in proc['formals'] if f[edge]]
+                for edge in expected[name]} == expected[name], name
+        bindings = constants.get(name,{})
+        arguments = ','.join(f'{key}:{value}' for key,value in bindings.items())
+        unit = Unit(f'module fixture; finish=core.{name}({arguments});',provider)
+        contract = unit.contract()
+        for edge,wanted in expected[name].items():
+            assert list(unit.roles(edge)) == [n for n in wanted if n not in bindings], (name,edge)
+        assert contract['bound_literals'] == bindings
+        core,mappings = unit.emit()
+        assert f'  call {name} ' in core and mappings
+        contracts[name] = contract
     report = dict(status='passed', source_revision=subprocess.check_output(
         ['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
         working_changes=subprocess.check_output(['git', 'status', '--porcelain', '--',
-            'surface/compiler/operation_calls.py', 'surface/compiler/operation_literals.py',
+            'core/Vive/Surface/Operations', 'surface/tests/fixtures/operations.py',
             'surface/tests/operations/source', 'core'], cwd=ROOT, text=True).splitlines(),
         query=dict(argv=[s.replace(str(args.lake.resolve()), '$LAKE').replace(str(ROOT), '$VIVE_ROOT') for s in argv],
-            exit_code=query.returncode, stderr=query.stderr, interface=interface), plans=plans,
-        core_tools_built_from=tools, literal_specializations=specialized,
-        source_admission=False, surface_lowering=False, native_execution=False,
-        limits='Query refresh and internal role projection only. No runtime, event-authority, disposal or fault certificate.')
+            exit_code=query.returncode, stderr=query.stderr, interface=interface), contracts=contracts, core_tools_built_from=tools,
+        source_admission=True, surface_lowering=True, native_execution=False,
+        limits='Native Surface checking and private unit emission from fresh Core declarations. No client execution.')
     (out/'report.json').write_text(json.dumps(report, indent=2)+'\n')
-    print(f'PASS: {len(plans)} actual public declarations, {len(specialized)} literal specializations and both complete exits')
+    print(f'PASS: {len(contracts)} actual public declarations, {len(constants)} literal specializations and both complete exits')
 
 
 if __name__ == '__main__':

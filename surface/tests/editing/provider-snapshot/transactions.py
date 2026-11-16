@@ -11,8 +11,8 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT))
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.modules import Graph, load
+from surface.tests.native import Provider, load
+from surface.tools.authored_source import Graph
 from surface.tools import edit, provider_snapshot, resource_edit
 from surface.tools.edit import EditError
 
@@ -48,7 +48,7 @@ def main():
     source, provider = out/'client.vive', out/'provider.vive'
     original = source.read_bytes()
     captured = provider_snapshot.capture(provider, lake=lake, engine=args.core_query)
-    library = CoreLibrary(provider, captured.interface)
+    library = Provider(provider, captured.interface)
     api = load(source, library).api()
     inspect = lambda: resource_edit.inspect(source, 'choose', provider, lake=lake, recheck=args.recheck, core_query=args.core_query)
     before = inspect()
@@ -56,7 +56,7 @@ def main():
     report = dict(format='provider-edit-transactions-v1', status='running',
         source_revision=subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
         source_dirty=bool(subprocess.check_output(['git', 'status', '--porcelain', '--',
-            'core', 'surface/compiler', 'surface/tools', str(HERE)], cwd=ROOT, text=True).strip()),
+            'core', 'surface/tools', 'surface/tests/native.py', str(HERE)], cwd=ROOT, text=True).strip()),
         contract_freeze='f0d92767', fixture_freeze='dfe4e0a2', recheck=args.recheck, core_query=args.core_query, cases=[])
 
     def save():
@@ -112,12 +112,12 @@ def main():
         units.unlink(); units.write_bytes(saved)
         passed('equal-byte-import-retarget', stale_rejected=True)
 
-        check = Graph.check
-        def mutate(graph, entry, library=None):
-            checked = check(graph, entry, library)
+        check = Graph.selection
+        def mutate(graph, entry, library=None, **options):
+            checked = check(graph, entry, library, **options)
             units.write_bytes(saved+b'\n// outside edit\n')
             return checked
-        with patch.object(Graph, 'check', mutate):
+        with patch.object(Graph, 'selection', mutate):
             stale()
         assert not list(out.glob('.*.edit-*'))
         units.write_bytes(saved)

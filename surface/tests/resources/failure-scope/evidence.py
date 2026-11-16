@@ -4,7 +4,16 @@ from copy import deepcopy
 import json
 import re
 
-from .check import BAD, admission_corpus, corpus, native, profile_contract, reference
+from .check import BAD, NATIVE_SCOPE, admission_corpus, corpus, native, profile_contract, reference
+
+
+def custody_checked(report):
+    """Read the validation actually recorded by each compiler."""
+    if 'ownership_checked' in report:
+        assert 'ordinary_custody_rechecked' not in report
+        assert report['failure_sites'] == len(report['failures'])
+        return report['ownership_checked'] is True
+    return report['ordinary_custody_rechecked'] is True
 
 
 def receipts(data):
@@ -124,30 +133,31 @@ def validate_admission(data):
 
 def _validate(data, profile, normal=False, temporary=False, lazy=False, terminal=False):
     contract = profile_contract(profile)
+    current_public = normal or data.get('surface_frontend') == 'lean'
     assert data['status'] == 'passed' and data['working_changes'] == []
     assert data['source_revision'] == data['core_tools_built_from']
     assert re.fullmatch('[0-9a-f]{40}', data['source_revision'])
     assert data['public_admission'] is normal
     scope = ('Experimental temporary-word emitter with normal source admission; unchanged independent resource histories; no default-emitter or deployment claim.'
-             if temporary else 'Normal CLI qualification against frozen policy histories; finite evidence only.' if normal else contract['scope'])
+             if temporary else 'Normal CLI qualification against frozen policy histories; finite evidence only.' if normal else NATIVE_SCOPE if current_public else contract['scope'])
     assert data['scope'] == scope
     if not temporary:
         assert not data.get('experimental_emission', False)
     assert data['oracle_freezes'] == dict(original='5372a473', keep='cdf7bb2c', malformed='ca73fe1b')
     assert data['native_observations'] == contract['native'] and data['reference_observations'] == contract['reference']
-    assert data['admitted_source_forms'] == contract['admitted'] and data['normal_source_refusals'] == (contract['refused'] if normal else contract['normal'])
+    assert data['admitted_source_forms'] == contract['admitted'] and data['normal_source_refusals'] == (contract['refused'] if current_public else contract['normal'])
     assert data['isolated_source_refusals'] == contract['refused'] and data['retained_owner_source_refusals'] == 1
     commands = receipts(data)
     assert all(c.get('outcome') != 'timeout' for c in commands.values())
     policies, forms = corpus() if profile == 'original' else admission_corpus()
     expected_refusals = ({name + '-normal-check' for name,f in forms.items() if f['admission']=='refuse'}
-                         if normal else {name + '-normal-refusal' for name in forms})
+                         if current_public else {name + '-normal-refusal' for name in forms})
     expected_refusals |= {name + '-isolated-check' for name, form in forms.items()
                          if form['admission'] == 'refuse'}
     expected_refusals.add('retained-owner-isolated-refusal')
     for label, command in commands.items():
         assert command['exit_code'] == (2 if label in expected_refusals else 0)
-        if normal and label.endswith('-normal-check') and label in expected_refusals:
+        if current_public and label.endswith('-normal-check') and label in expected_refusals:
             assert not command['stdout'] and json.loads(command['stderr'])['status']=='rejected'
         elif label.endswith('-normal-refusal'):
             assert not command['stdout']
@@ -161,11 +171,11 @@ def _validate(data, profile, normal=False, temporary=False, lazy=False, terminal
     assert len(checked) == len(data['source_checks']) == contract['normal'] and checked.keys() == forms.keys()
     helper = '$VIVE_ROOT/surface/tests/resources/failure-scope/emit.py'
     for name, form in forms.items():
-        public = commands[name + ('-normal-check' if normal else '-normal-refusal')]
+        public = commands[name + ('-normal-check' if current_public else '-normal-refusal')]
         isolated = commands[name + '-isolated-check']
         assert public['argv'][:3] == ['$VIVE_ROOT/surface/vive', 'check', '$RUNS/clients/' + name + '.vive']
         assert isolated['argv'][1:3] == [helper, '$RUNS/clients/' + name + '.vive']
-        if normal:
+        if current_public:
             value=json.loads(public['stdout'] if form['admission']=='admit' else public['stderr'])
             assert checked[name]['normal']==value
             if form['admission']=='refuse':
@@ -179,7 +189,7 @@ def _validate(data, profile, normal=False, temporary=False, lazy=False, terminal
         if form.get('diagnostic'):
             assert result['diagnostic']['code'] == form['diagnostic']
         if form['admission'] == 'admit':
-            assert result['report']['ordinary_custody_rechecked'] and result['report']['public_admission'] is False
+            assert custody_checked(result['report']) and result['report']['public_admission'] is False
     retained = json.loads(commands['retained-owner-isolated-refusal']['stdout'])
     assert retained == data['retained_owner_refusal']
     assert retained['diagnostic']['code'] == 'S_LIBRARY' and 'occupancy' in retained['diagnostic']['message']
@@ -266,7 +276,7 @@ def _validate(data, profile, normal=False, temporary=False, lazy=False, terminal
             assert emit['argv'][emit['argv'].index('--calls') + 1] == strategy
             if not normal:
                 result = json.loads(emit['stdout'])
-                assert result['report']['ordinary_custody_rechecked'] and result['report']['public_admission'] is False
+                assert custody_checked(result['report']) and result['report']['public_admission'] is False
         counts[receiver] += len(actual)
     assert seen == expected_runs.keys()
     assert counts == dict(native=contract['native'], reference=contract['reference'])

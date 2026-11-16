@@ -14,6 +14,8 @@ ROOT = HERE.parents[3]
 CORE = ROOT/'core'
 
 
+sys.path.insert(0,str(ROOT))
+
 def main():
     if not __debug__:
         raise SystemExit('qualification requires Python assertions; do not use -O or PYTHONOPTIMIZE')
@@ -36,6 +38,9 @@ def main():
     parser.add_argument('--nested-module', action='store_true', help='use the internal module loader gate, not the standalone probe or public CLI')
     parser.add_argument('--public-source', action='store_true', help='require normal CLI nested check, emission and context; no internal fallback')
     args = parser.parse_args()
+    if args.planned or args.composition_plan or args.role_plan or args.body_probe or (args.nested_source and not (args.nested_module or args.public_source)):
+        from surface.tests.operations.historical import replay
+        raise SystemExit(replay(__file__,ROOT,args.core_tools_built_from,args.lake,args.artifacts))
     if args.nested_module and args.nested_source not in ('helper','helper-refusal'):
         parser.error('--nested-module requires a nested helper source')
     if args.public_source and (args.nested_source not in ('helper','helper-refusal') or args.nested_module):
@@ -69,13 +74,13 @@ def main():
                      'generated internal literal plan; no Surface source admission' if args.planned
                      else 'hand-Core split-result control; Surface candidate not compiled'),
         working_changes=subprocess.check_output(['git', 'status', '--porcelain', '--',
-            str(HERE.relative_to(ROOT)), *(['surface/compiler'] if args.planned or args.surface or args.composition_plan or args.role_plan or args.body_probe or args.body_surface or args.nested_source else []),
+            str(HERE.relative_to(ROOT)), *(['core/Vive/Surface'] if args.planned or args.surface or args.composition_plan or args.role_plan or args.body_probe or args.body_surface or args.nested_source else []),
             *(['surface/tests/operations/composition'] if composition else []),
             *(['surface/tools'] if args.surface or args.body_surface or args.public_source else []),
             *(['surface/tests/operations/settlement/nested/source/integration'] if args.nested_source else [])],
             cwd=ROOT, text=True).splitlines(), commands=[], observations={})
 
-    if args.nested_module:report['entry_route']='modules.load(experimental_nested=True)'
+    if args.nested_module:report.update(entry_route='modules.load(experimental_nested=True)',frontend='Lean')
     if args.public_source:report['entry_route']='normal public CLI'
     if args.nested_source:
         assert not report['working_changes'] and revision==tools,'qualify clean matching source and tools'
@@ -106,30 +111,6 @@ def main():
         client_path = 'direct-literal.vive' if args.literal else 'compact.vive' if args.compact or args.composition_compact else 'direct.vive'
         forward_path = 'compact-forward.vive.inc' if args.composition_compact else 'forward.vive.inc'
         client = (fixtures/client_path).read_text()+'\n'+(fixtures/forward_path).read_text()
-        if args.planned or args.composition_plan or args.role_plan:
-            sys.path.insert(0, str(ROOT/'surface'))
-            from compiler.core_calls import CoreLibrary
-            from compiler.operation_calls import project
-            from compiler.operation_literals import specialize, emit_private
-            provider_path = CORE/'bench/resource/owned-read/protocol.vive'
-            interface = json.loads(run('provider-query', [ROOT/'surface/vive', 'core-api', provider_path,
-                '--core-query', 'compiled', '--lake', lake]))
-            plan = specialize(project(CoreLibrary(provider_path, interface), 'target_first'), {'value': 0})
-            if args.composition_plan or args.role_plan:
-                from compiler.operation_branches import derive, emit_private as emit_branch
-                contract = json.loads((fixtures/'plan-cases.json').read_text())['positive']
-                assert contract['operation'] == 'target_first' and contract['literals'] == {'value':0}
-                if args.role_plan:
-                    from compiler.operation_roles import replace_role
-                    selected = json.loads((fixtures/'role-cases.json').read_text())['positive']
-                    branches = replace_role(plan, selected)
-                else:
-                    branches = derive(plan, contract['arms'])
-                emitted = emit_branch(branches, 'finish')
-            else:
-                emitted = emit_private(plan, 'finish')
-            client = 'import protocol.vive\n\n'+emitted+'\n'+(fixtures/'forward.vive.inc').read_text()
-        driver = (fixtures/'driver.vive.inc').read_text()
         compilers = {name: shutil.which(name) for name in ('clang', 'gcc')}
         assert all(compilers.values()), 'Clang and GCC are required'
         for name, cc in compilers.items(): run(name+'-version', [cc, '--version'])
@@ -162,8 +143,8 @@ def main():
             path = directory/'protocol.vive'
             if args.nested_source:
                 sys.path.insert(0, str(ROOT))
-                from surface.compiler.core_calls import CoreLibrary
-                from surface.compiler.operation_source import probe
+                from surface.tests.native import Provider, load
+                from surface.tests.fixtures.operations import emit_unit, operation_contract
                 source_dir=HERE.parent/'settlement/nested/source/integration'
                 sources=json.loads((source_dir/'cases.json').read_text())
                 candidate=(fixtures/'continuation-candidate.vive').read_text() if args.nested_source=='flat' else (source_dir/sources['source']).read_text()
@@ -180,7 +161,7 @@ def main():
                 (directory/'client.nested.vive').write_text(candidate)
                 interface=json.loads(run(label+'-nested-query',[ROOT/'surface/vive','core-api',path,
                     '--core-query','compiled','--lake',lake]))
-                library=CoreLibrary(path,interface,directory)
+                library=Provider(path,interface,directory)
                 if args.public_source:
                     authored=directory/'client.nested.vive';emitted=directory/'emitted.vive';mapping=directory/'client.map.json'
                     checked=json.loads(run(label+'-surface-check',[ROOT/'surface/vive','check',authored,
@@ -196,62 +177,12 @@ def main():
                     assert contract['admission']=='private-nested-operation-continuation' and not contract.get('experimental',False)
                     assert context['boundaries']['core_admission']=='not-run'
                 elif args.nested_module:
-                    from surface.compiler.modules import load
-                    from surface.compiler.operation_units import emit_unit
                     checked=load(directory/'client.nested.vive',library,experimental_nested=True)
                     implementation,mappings=emit_unit(checked,'finish')
-                    contract=checked.operation_contract('finish')
-                else:
-                    body=probe(candidate,library,source_name='client.nested.vive',result_mode='scoped-row')
-                    implementation,mappings=body.emit();contract=body.contract()
+                    contract=operation_contract(checked,'finish')
                 report.setdefault('source_maps',{})[label]=mappings
                 report.setdefault('derived_contracts',{})[label]=contract
                 implementation+='\n'+(fixtures/'forward.vive.inc').read_text()
-            if args.body_probe:
-                sys.path.insert(0, str(ROOT/'surface'))
-                from compiler.core_calls import CoreLibrary
-                from compiler.operation_bodies import probe
-                path.write_text(provider)
-                interface = json.loads(run(label+'-body-query', [ROOT/'surface/vive', 'core-api', path,
-                    '--core-query', 'compiled', '--lake', lake]))
-                candidate = (fixtures/('continuation-candidate.vive' if args.body_syntax == 'continuation' else 'body-candidate.vive')).read_text()
-                assert candidate.count('value:0') == 1
-                if label == 'wrong-local-value': candidate = candidate.replace('value:0', 'value:1')
-                (directory/'client.body.vive').write_text(candidate)
-                library = CoreLibrary(path, interface, directory)
-                if label == 'baseline':
-                    from compiler.frontend import Diagnostic
-                    sources = json.loads((fixtures/('continuation-source.json' if args.body_syntax == 'continuation' else 'body-source.json')).read_text())
-                    rows = report['body_sources'] = {'positive': [], 'negative': []}
-                    for case in sources['positive']:
-                        source_name = case['id']+'.body.vive'
-                        (directory/source_name).write_text(case['source'])
-                        parsed = probe(case['source'], library, source_name=source_name, syntax=args.body_syntax)
-                        emitted, mapped = parsed.emit()
-                        unit_path = directory/(case['id']+'.core.vive'); unit_path.write_text(emitted)
-                        run('body-source-'+case['id'], [CORE/'.lake/build/bin/vive', 'check', unit_path])
-                        rows['positive'].append(dict(id=case['id'], contract=parsed.contract(), source_map=mapped))
-                    for case in sources['negative']:
-                        assert candidate.count(case['old']) == 1
-                        source_name = case['id']+'.body.vive'
-                        source = candidate.replace(case['old'], case['new'])
-                        (directory/source_name).write_text(source)
-                        try:
-                            probe(source, library, source_name=source_name, syntax=args.body_syntax)
-                        except Diagnostic as error:
-                            assert (error.code, error.token.line) == (case['code'], case['line'])
-                            rows['negative'].append(dict(id=case['id'], diagnostic=error.record()))
-                        else:
-                            raise AssertionError('source refusal admitted: '+case['id'])
-                    run('body-public-cli', [ROOT/'surface/vive', 'check', directory/'client.body.vive'], expected_exit=2)
-                    diagnostic = json.loads(report['commands'][-1]['stderr'])['diagnostic']['code']
-                    assert diagnostic == ('S_LIBRARY' if args.body_syntax == 'continuation' else 'S_BODY_SCOPE')
-                    report['body_public_cli_diagnostic'] = diagnostic
-                body = probe(candidate, library, source_name='client.body.vive', syntax=args.body_syntax)
-                implementation, mappings = body.emit()
-                report.setdefault('source_maps', {})[label] = mappings
-                report.setdefault('derived_contracts', {})[label] = body.contract()
-                implementation += '\n'+(fixtures/'forward.vive.inc').read_text()
             if args.surface or args.body_surface:
                 path.write_text(provider)
                 candidate = (fixtures/('continuation-candidate.vive' if args.body_surface else 'forwarding-candidate.vive')).read_text()
@@ -305,7 +236,7 @@ def main():
                 report['observations'][label+'-'+profile] = rows; save()
         if args.nested_source:
             assert subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()==revision
-            assert not subprocess.check_output(['git','status','--porcelain','--','surface/compiler',
+            assert not subprocess.check_output(['git','status','--porcelain','--','core/Vive/Surface',
                 'surface/tests/operations/split','surface/tests/operations/composition',
                 'surface/tests/operations/settlement/nested/source/integration','core'],cwd=ROOT,text=True).strip()
         report.update(status='passed', reference_observations=6, native_observations=48,

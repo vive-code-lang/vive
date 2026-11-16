@@ -13,9 +13,7 @@ sys.path.insert(0,str(ROOT))
 receiver=importlib.import_module('surface.tests.resources.failure-scope.modules.check')
 fixtures,scopes=receiver.fixtures,receiver.scopes
 native,reference,BASE,CORE=receiver.native,receiver.reference,receiver.BASE,receiver.CORE
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.modules import load
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Provider, export, load
 
 
 def main():
@@ -29,7 +27,7 @@ def main():
     pin=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
     built=subprocess.check_output(['git','rev-parse',args.core_tools_built_from],cwd=ROOT,text=True).strip()
     assert not subprocess.check_output(['git','diff',built,pin,'--','core'],cwd=ROOT,text=True).strip()
-    assert not subprocess.check_output(['git','status','--porcelain','--','core','surface/compiler',
+    assert not subprocess.check_output(['git','status','--porcelain','--','core','surface/tests/native.py','surface/tools/native_frontend.py',
         str(receiver.HERE.relative_to(ROOT))],cwd=ROOT,text=True).strip()
     contract=json.loads((receiver.HERE/'cases.json').read_text())['admitted_mutation_controls']
     policies,_=scopes.corpus()
@@ -51,8 +49,8 @@ def main():
     def emit(directory,authored,provider):
         interface=json.loads(run(directory.name+'-query',[tools/'declarations',provider]))
         module=directory/'surface';module.mkdir();entry=fixtures.write(module,authored)
-        checked=load(entry,CoreLibrary(provider,interface,directory),experimental_module_failure_scopes=not args.normal)
-        text,mapping=emit_shared(checked,'run');assert mapping
+        checked=load(entry,Provider(provider,interface,directory),experimental_module_failure_scopes=not args.normal)
+        text,mapping=export(checked,'run',calls='shared');assert mapping
         path=directory/'emitted.vive'
         if args.normal:
             run(directory.name+'-normal-emit',[ROOT/'surface/vive','emit-core-export',entry,'--entry','run',

@@ -4,6 +4,7 @@ from copy import deepcopy
 import json
 from pathlib import Path, PurePosixPath
 import re
+from ..evidence import custody_checked
 
 HERE = Path(__file__).resolve().parent
 SCOPE = ('Six independent peer-authored histories replayed locally with GCC/Clang O2 and '
@@ -99,7 +100,7 @@ def validate(data):
             assert row['stdout_bytes']>0
         elif label=='Surface expansion':
             value=json.loads(row['stdout'])
-            assert value['report']['ordinary_custody_rechecked'] and value['report']['public_admission'] is False
+            assert custody_checked(value['report']) and value['report']['public_admission'] is False
             assert argv[1]=='$VIVE_ROOT/surface/tests/resources/failure-scope/emit.py'
         elif label=='interface':
             assert argv[0]=='$VIVE_ROOT/core/.lake/build/bin/declarations'

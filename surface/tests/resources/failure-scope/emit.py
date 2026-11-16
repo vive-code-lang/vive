@@ -7,10 +7,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT))
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.failure_scopes import probe
-from surface.compiler.frontend import Diagnostic, Emitter
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, Provider, export, load
 
 
 def main():
@@ -22,16 +19,16 @@ def main():
     p.add_argument('--calls', choices=('inline','shared'), default='inline')
     args = p.parse_args()
     try:
-        library = CoreLibrary(args.provider, json.loads(args.interface.read_text()),
-                              args.output.parent if args.output else None)
-        checked = probe(args.source.read_text(), library, source_name=args.source.name)
+        library = Provider(args.provider, json.loads(args.interface.read_text()),
+                           args.output.parent if args.output else None)
+        checked = load(args.source, library, source=args.source.read_text(),
+                       experimental_failure_scopes=True, isolated_failure_scopes=True)
         if args.output:
-            text, mapping = (Emitter(checked).program_export('run') if args.calls == 'inline'
-                             else emit_shared(checked, 'run'))
+            text, mapping = export(checked, 'run', calls=args.calls)
             args.output.write_text(text)
             args.output.with_suffix('.map.json').write_text(json.dumps(
                 dict(source=args.source.name, mappings=mapping), indent=2)+'\n')
-        print(json.dumps(dict(status='checked-experimental', report=checked.failure_scope_report)))
+        print(json.dumps(dict(status='checked-experimental', report=checked.observation['failure_scope_report'])))
         return 0
     except Diagnostic as error:
         print(json.dumps(dict(status='rejected', diagnostic=error.record())))

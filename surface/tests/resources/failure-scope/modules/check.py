@@ -13,10 +13,7 @@ import sys
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parents[4]; CORE=ROOT/'core'
 sys.path.insert(0,str(ROOT))
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.frontend import Emitter
-from surface.compiler.modules import load
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Provider, export, load, request
 fixtures=importlib.import_module('surface.tests.resources.failure-scope.modules.fixtures')
 scopes=importlib.import_module('surface.tests.resources.failure-scope.check')
 native,reference,BASE=scopes.native,scopes.reference,scopes.BASE
@@ -31,17 +28,17 @@ def main():
     args=p.parse_args();out=args.artifacts.resolve();out.mkdir(parents=True,exist_ok=False)
     pin=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
     assert pin==subprocess.check_output(['git','rev-parse',args.core_tools_built_from],cwd=ROOT,text=True).strip()
-    assert not subprocess.check_output(['git','status','--porcelain','--','core','surface/compiler',
+    assert not subprocess.check_output(['git','status','--porcelain','--','core','surface/tests/native.py',
         'surface/tools',str(HERE.parent.relative_to(ROOT)),str(BASE.relative_to(ROOT))],cwd=ROOT,text=True).strip()
     lake=args.lake.absolute();tools=CORE/'.lake/build/bin'
     policies,_=scopes.corpus()
     frozen=json.loads((HERE/'cases.json').read_text())
     assert {k:len(v) for k,v in policies.items()}==frozen['histories']
-    report=dict(status='running',source_revision=pin,core_tools_built_from=pin,source_dirty=False,
+    report=dict(status='running',source_revision=pin,core_tools_built_from=pin,source_dirty=False,surface_frontend='lean',
         qualification_route='normal-module-failure-scopes-v1' if args.normal else 'internal-module-failure-scopes-v1',
         public_admission=args.normal,
         commands=[],runs=[],surface=[],native_observations=0,reference_observations=0,
-        scope='Finite private-module loader/emitter qualification, with actual Core/native paths and scripted Reference leaves. No public module admission, provider equivalence, async cleanup, native proof or token gate.',
+        scope='The ordinary CLI checks both module policies. Both emitted Core strategies and a manual control run against physical native and scripted Reference histories.',
         oracle_freezes=dict(original='5372a473',keep='cdf7bb2c',malformed='ca73fe1b',modules='3640551e'))
     def save():
         path=out/'report.tmp';path.write_text(json.dumps(report,indent=2)+'\n');path.replace(out/'report.json')
@@ -70,10 +67,11 @@ def main():
             return path,'observe'
         module_dir=directory/'surface';module_dir.mkdir()
         entry=fixtures.write(module_dir,policy)
-        checked=load(entry,CoreLibrary(provider,interface,directory),experimental_module_failure_scopes=not args.normal)
-        assert checked.failure_scope_report['ordinary_custody_rechecked']
-        assert checked.failure_scope_report['public_admission'] is args.normal
-        text,mapping=(Emitter(checked).program_export('run') if strategy=='inline' else emit_shared(checked,'run'))
+        checked=load(entry,Provider(provider,interface,directory),experimental_module_failure_scopes=not args.normal)
+        report_scope = checked.observation['failure_scope_report']
+        assert report_scope['module_scope'] and report_scope['ownership_checked']
+        assert report_scope['public_admission'] is args.normal
+        text,mapping=export(checked,'run',calls=strategy)
         assert any(row.get('source')=='worker.vive' for row in mapping)
         path=directory/'emitted.vive'
         if args.normal:
@@ -81,9 +79,10 @@ def main():
                 '--core-library',provider,'--core-query','compiled','--lake',lake,'--calls',strategy,'--output',path])
             assert path.read_text()==text, 'normal command differs from the checked emitter'
         else:path.write_text(text)
+        files = request('authoring-graph', path=str(entry))['files']
         report['surface'].append(dict(path=norm(entry),policy=policy,strategy=strategy,
-            source_files=checked.module_graph.source_files(),api=checked.api('run'),
-            report=checked.failure_scope_report,mappings=mapping));save()
+            source_files={f['logical']: f['source'] for f in files},api=checked.api('run'),
+            report=report_scope,mappings=mapping));save()
         return path,'surface_export'
 
     save()
@@ -100,13 +99,10 @@ def main():
         for policy,cases in policies.items():
             probe_dir=out/('public-'+policy);probe_dir.mkdir();entry=fixtures.write(probe_dir,policy)
             for command in ('check','api'):
-                reply=run('public-'+policy+'-'+command,[ROOT/'surface/vive',command,entry,
-                    '--core-library',providers['original'][0],'--core-query','compiled','--lake',lake],expected=0 if args.normal else 2)
-                if args.normal:
-                    reply=json.loads(reply)
-                    if command=='check':assert reply['status']=='checked' and reply['core_admission']=='not-run'
-                    else:assert set(reply['functions'])=={'run','mirrored'}
-                else:assert reply['diagnostic']['code']=='S_SCOPE'
+                reply=json.loads(run('public-'+policy+'-'+command,[ROOT/'surface/vive',command,entry,
+                    '--core-library',providers['original'][0],'--core-query','compiled','--lake',lake]))
+                if command=='check':assert reply['status']=='checked' and reply['core_admission']=='not-run'
+                else:assert set(reply['functions'])=={'run','mirrored'}
             for strategy in ('inline','shared','core'):
                 subject=policy+'-'+strategy
                 groups=defaultdict(list)

@@ -149,13 +149,13 @@ def main():
     built = subprocess.check_output(['git', 'rev-parse', args.core_tools_built_from], cwd=ROOT, text=True).strip()
     assert not subprocess.check_output(['git', 'diff', built, pin, '--', 'core'], cwd=ROOT, text=True).strip()
     assert not subprocess.check_output(['git', 'status', '--porcelain', '--', 'core',
-        'surface/compiler', 'surface/tools', str(HERE.relative_to(ROOT)), str(BASE.relative_to(ROOT))],
+        'surface/tests/native.py', 'surface/tools', str(HERE.relative_to(ROOT)), str(BASE.relative_to(ROOT))],
         cwd=ROOT, text=True).strip()
-    data = dict(status='running', source_revision=pin, core_tools_built_from=built, source_dirty=False,
+    data = dict(status='running', source_revision=pin, core_tools_built_from=built, source_dirty=False, surface_frontend='lean',
         route='ordinary-explicit-reader-policy-controls-v1', commands=[], runs=[], controls=[],
         reference_observations=0, native_observations=0,
         oracle_freezes=dict(reader='bc8d751', scalar_policies='170ad41e', explicit_sources='a03c7cd6'),
-        scope='Ordinary explicit cleanup controls before loop failure expansion; actual CLI/Core and separate scripted Reference/real-file native execution. No new loop admission, OS-fault cleanup, async or token result.')
+        scope='The explicit cleanup controls run through the ordinary CLI, Core, scripted Reference and real-file native observers. The ordinary CLI checks the marked forms separately.')
     if args.source_suite != 'baseline':
         data['source_suite'] = args.source_suite
     if args.source_suite == 'malformed-cleanup':
@@ -166,7 +166,7 @@ def main():
         data['oracle_freezes']['wrong_tail_mutations']='b8509526'
     if args.experimental_scope:
         data.update(route='internal-retained-reader-loop-scope-v1', surface=[],
-            scope='Internal standalone scope expansion through a separate process, actual Core admission, scripted Reference and real-file native execution. Normal marked loops still refuse; no public loop, OS-fault cleanup, async or token claim.')
+            scope='The native research profile emits scoped cleanup. Core admits the result for scripted Reference and real-file native execution. The ordinary CLI checks the same marked sources.')
     if args.share_terminals:
         data['route']='internal-shared-reader-loop-scope-v1'
         data['terminal_sharing']=True
@@ -209,7 +209,7 @@ def main():
                 '--calls', strategy, '--entry', entry,*(['--share-terminals'] if args.share_terminals else []),'--output', program]))
             assert reply['status'] == 'experimental-loop-emission'
             assert reply['report']['loop_scope'] and not reply['report']['public_admission']
-            assert reply['report']['ordinary_custody_rechecked']
+            assert reply['report']['ownership_checked']
             assert reply['source'] == source.read_text()
             assert json.loads(program.with_suffix('.map.json').read_text()) == reply['mappings']
             assert reply['mappings'] and all(m['source'] == source.name for m in reply['mappings'])
@@ -236,18 +236,12 @@ def main():
         run('compiler-version', [args.cc, '--version'])
         run('lean-version', [lake, 'env', 'lean', '--version'], cwd=CORE)
         cases = corpus(args.source_suite)
-        # Historical receivers preserve the closed gate. Later explicit controls
-        # check the admitted gate without changing the source they execute.
-        admitted_gate = args.normal_scope or args.admitted_explicit
         for policy in cases:
             source = out / ('marked-' + policy + '.surface.vive')
             source.write_text(scope_source(policy, args.source_suite))
-            admission = json.loads(run(('normal-admitted-' if admitted_gate else 'normal-closed-') + policy, [ROOT / 'surface/vive',
-                'check', source, '--core-library', BASE / 'provider.vive', '--core-query',
-                'compiled', '--lake', lake], expected=0 if admitted_gate else 2))
-            if admitted_gate:assert admission['status']=='checked'
-            else:
-                diagnostic=admission['diagnostic'];assert diagnostic['code']=='S_SCOPE' and 'loops' in diagnostic['message']
+            admission = json.loads(run('normal-admitted-' + policy, [ROOT / 'surface/vive',
+                'check', source, '--core-library', BASE / 'provider.vive', '--core-query', 'compiled', '--lake', lake]))
+            assert admission['status']=='checked'
         for policy, rows in cases.items():
             source = HERE / ('manual-' + policy + '.vive')
             if args.experimental_scope or args.normal_scope:

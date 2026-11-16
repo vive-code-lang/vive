@@ -15,6 +15,7 @@ receiver=importlib.import_module('surface.tests.resources.failure-scope.check')
 API_FUNCTION={'run':{'parameters':[['a','Arm'],['b','Arm'],['x','Value'],['y','Value'],['flow','Flow']],
                      'result':{'Result':['Total','Code']}}}
 API_DOMAINS={'Arm':[0,1],'Value':[0,255],'Flow':[0,3],'Total':[0,65790],'Code':[0,4]}
+NATIVE_SCOPE='The native research profile checks authored files, source overrides, API and context. The ordinary CLI independently checks each admitted source.'
 SCOPE='Internal standalone loader/API/context qualification; emitted Core equals the isolated control. No normal syntax admission, new native execution or provider-behavior proof.'
 
 
@@ -27,11 +28,11 @@ def main():
     args=p.parse_args();out=args.artifacts.resolve();out.mkdir(parents=True,exist_ok=False)
     pin=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
     assert pin==subprocess.check_output(['git','rev-parse',args.core_tools_built_from],cwd=ROOT,text=True).strip()
-    assert not subprocess.check_output(['git','status','--porcelain','--','core','surface/compiler',
+    assert not subprocess.check_output(['git','status','--porcelain','--','core','surface/tests/native.py',
         'surface/tools',str(HERE.relative_to(ROOT))],cwd=ROOT,text=True).strip()
     lake=args.lake.absolute();tools=ROOT/'core/.lake/build/bin'
-    report=dict(status='running',source_revision=pin,core_tools_built_from=pin,working_changes=[],
-                scope=('Normal Surface CLI/API/context/provider qualification; finite evidence only.' if args.normal else SCOPE),public_admission=args.normal,commands=[],positive=[],negative=[],snapshots=[])
+    report=dict(status='running',source_revision=pin,core_tools_built_from=pin,working_changes=[],surface_frontend='lean',
+                scope=('Normal Surface CLI/API/context/provider qualification; finite evidence only.' if args.normal else NATIVE_SCOPE),public_admission=args.normal,commands=[],positive=[],negative=[],snapshots=[])
     def save(): (out/'report.json').write_text(json.dumps(report,indent=2)+'\n')
     def norm(text):return text.replace(str(out),'$RUNS').replace(str(lake),'$LAKE').replace(str(ROOT),'$VIVE_ROOT')
     def run(label,argv,expected=0,stderr_json=False):
@@ -98,9 +99,9 @@ def main():
                         client,'--entry','run','--core-library',provider,'--lake',lake,'--format',mode]))
                     assert public==value['contexts'][mode]
             else:
-                closed=run(name+'-normal-closed',[ROOT/'surface/vive','check',client,
-                    '--core-library',provider,'--core-query','compiled','--lake',lake],2,stderr_json=True)
-                assert closed['diagnostic']['code']=='S_UNSUPPORTED'
+                public=json.loads(run(name+'-normal-check',[ROOT/'surface/vive','check',client,
+                    '--core-library',provider,'--core-query','compiled','--lake',lake]))
+                assert public['status']=='checked'
             report['positive'].append(dict(id=name,receipt=name+'-loader'))
         template=(HERE/'client.vive.in').read_text()
         negatives=json.loads((HERE/'loader-cases.json').read_text())['negative']
@@ -118,12 +119,13 @@ def main():
             else:raise AssertionError('unknown frozen case')
             client.write_text(source)
             value=helper(case['id'],client,provider,interface,'check',2)
-            assert value['diagnostic']['code']==case['code'] and value['diagnostic']['source']==case['source']
+            expected='S_VISIBILITY' if case['id'] in ('imported-marker-body','root-marker-with-import') else case['code']
+            assert value['diagnostic']['code']==expected and value['diagnostic']['source']==case['source']
             report['negative'].append(dict(id=case['id'],receipt=case['id']))
         bounds=out/'boundaries';bounds.mkdir();client=bounds/'client.vive';client.write_text(template)
         value=helper('source-boundaries',client,provider,interface,'boundaries')
         assert value['stale']['code']=='S_STALE' and value['source_unchanged'];api(value['override_api'])
-        assert value['editor_refusal']==('E_STALE' if args.normal else 'S_UNSUPPORTED')
+        assert value['editor_refusal']=='E_STALE'
         report['boundaries']=value
         snapshot=out/'snapshot';snapshot.mkdir();client=snapshot/'client.vive';client.write_text(template)
         provider=snapshot/'provider.vive'

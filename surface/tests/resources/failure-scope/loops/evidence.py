@@ -1,6 +1,7 @@
 """Keep explicit loop controls tied to literal histories and actual processes."""
 import json
 import re
+from ..evidence import custody_checked
 from copy import deepcopy
 from pathlib import Path
 
@@ -55,6 +56,7 @@ def validate(data):
         'internal-shared-reader-loop-scope-v1','normal-retained-reader-loop-scope-v1')
     normal=data['route']=='normal-retained-reader-loop-scope-v1'
     explicit_admitted=data.get('normal_gate')=='admitted'
+    marked_admitted=normal or explicit_admitted or data.get('surface_frontend')=='lean'
     if 'normal_gate' in data:
         assert explicit_admitted and data['route']=='ordinary-explicit-reader-policy-controls-v1'
     internal = data['route'] in ('internal-retained-reader-loop-scope-v1','internal-shared-reader-loop-scope-v1')
@@ -87,10 +89,10 @@ def validate(data):
         else:
             assert row['exit_code'] == 0 and not row['stderr']
     assert {k for k in commands if k.startswith('normal-closed-')} == {
-        *([] if normal or explicit_admitted else ['normal-closed-keep','normal-closed-replace'])}
+        *([] if marked_admitted else ['normal-closed-keep','normal-closed-replace'])}
     assert {k for k in commands if k.startswith('normal-admitted-')} == {
-        *(['normal-admitted-keep','normal-admitted-replace'] if normal or explicit_admitted else [])}
-    if normal or explicit_admitted:
+        *(['normal-admitted-keep','normal-admitted-replace'] if marked_admitted else [])}
+    if marked_admitted:
         for policy in ('keep','replace'):
             assert json.loads(commands['normal-admitted-'+policy]['stdout'])['status']=='checked'
     cases = {policy: {c['id']: c for c in rows} for policy, rows in corpus(suite).items()}
@@ -204,10 +206,11 @@ def validate(data):
             assert row['status'] == 'experimental-loop-emission'
             report = row['report']
             assert report['experimental'] is True and report['public_admission'] is False
-            assert report['ordinary_custody_rechecked'] is True and report['loop_scope'] is True
+            assert custody_checked(report) and report['loop_scope'] is True
             assert report['marked_owners'] == (1 if suite.endswith('nested') else 2)
             assert report['failure_sites']>= (0 if suite.endswith('nested') else 1)
-            assert 0 < report['expanded_syntax_nodes'] <= 8192
+            cost=report['scope_cost'] if 'ownership_checked' in report else report['expanded_syntax_nodes']
+            assert 0 < cost <= 8192
             if sharing:
                 shared=report['terminal_sharing'];count=0 if suite in ('terminal-shadow','terminal-nested') or suite.startswith('terminal-wrong-') else 1
                 assert shared['experimental'] is True and shared['rewrites']==len(shared['origins'])==count

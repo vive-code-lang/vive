@@ -160,17 +160,14 @@ def main():
             if (case['candidate']['status'] == 'checked' and
                     case.get('expected_check_profile', case.get('expected_profile')) == 'scalar-0-readonly-words'):
                 sys.path.insert(0, str(ROOT))
-                from surface.compiler.core_calls import CoreLibrary
-                from surface.compiler.frontend import Diagnostic
-                from surface.compiler.modules import load
-                from surface.compiler.profiles import SourceProfile
+                from surface.tests.native import Diagnostic, Provider, load
                 library = None
                 if provider:
                     interface = json.loads(run(case['id']+'-raw-query', [CORE/'.lake/build/bin/declarations', provider]))
-                    library = CoreLibrary(provider, interface, directory, experimental_word_outcomes=True,
+                    library = Provider(provider, interface, directory, experimental_word_outcomes=True,
                                           experimental_byte_views=True)
                 try:
-                    load(source, library, source_profile=SourceProfile.CONTROL)
+                    load(source, library, source_profile='control')
                 except Diagnostic as error:
                     if args.phase == 'candidate':
                         require(case['id'] in baseline_raw and error.code == baseline_raw[case['id']]['code'],

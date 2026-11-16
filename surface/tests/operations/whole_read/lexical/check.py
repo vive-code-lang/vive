@@ -13,8 +13,6 @@ ROOT = HERE.parents[4]
 CORE = ROOT / 'core'
 PEER = CORE / 'bench/resource/read-continuations'
 sys.path.insert(0, str(ROOT))
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.operation_trees import derive, emit_private
 
 PROFILES = {'clang_O0': ['-O0'], 'clang_O2': ['-O2'],
     'sanitized': ['-O1', '-g', '-fsanitize=address,undefined', '-fno-sanitize-recover=all']}
@@ -58,6 +56,9 @@ def main():
     parser.add_argument('--module-source', action='store_true', help='use the opt-in module graph, never the isolated source probe')
     parser.add_argument('--public-source', action='store_true', help='use normal CLI check, context and unit emission')
     args = parser.parse_args()
+    if not (args.compact_core or args.public_source):
+        from surface.tests.operations.historical import replay
+        raise SystemExit(replay(__file__,ROOT,args.core_tools_built_from,args.lake,args.artifacts))
     if args.direct_entry and not args.source: parser.error('--direct-entry requires --source')
     if args.compact_core and (args.source or args.direct_entry): parser.error('--compact-core is a separate Core control')
     if args.module_source and not args.source: parser.error('--module-source requires --source')
@@ -68,7 +69,7 @@ def main():
     revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
     tools = subprocess.check_output(['git', 'rev-parse', args.core_tools_built_from], cwd=ROOT, text=True).strip()
     assert revision == tools
-    assert not subprocess.check_output(['git', 'status', '--porcelain', '--', 'surface/compiler',
+    assert not subprocess.check_output(['git', 'status', '--porcelain', '--', 'core/Vive/Surface',
         str(HERE.relative_to(ROOT)), 'core'], cwd=ROOT, text=True).strip()
     corpus = json.loads((HERE / 'cases.json').read_text())
     base = json.loads((ROOT / 'docs/research/results/core-read-continuations-replayed.json').read_text())['runs'][0]
@@ -83,9 +84,6 @@ def main():
         report.update(direct_entry=True, core_control='surface/tests/operations/whole_read/lexical/direct/finish.vive')
     if args.direct_entry: report['entry_layout'] = 'colocated private client and test probe'
     if args.compact_core: report['route'] = 'compact fixed-zero Core control'
-    if args.module_source:
-        report.update(route='opt-in module graph; default CLI remains closed',
-                      module_profile='experimental-private-lexical-continuation', context_locations=True)
     if args.public_source:
         report.update(route='normal public CLI', public_admission=True,
                       module_profile='private-lexical-operation-continuation', context_locations=True)
@@ -136,64 +134,35 @@ def main():
                 query = json.loads(run(key + '-query', [ROOT / 'surface/vive', 'core-api', path,
                     '--core-query', 'compiled', '--lake', lake]))
                 assert not {'fixture_ready', 'decode_ack', 'decode_target'} & {p['name'] for p in query['procedures']}
-                library = CoreLibrary(path, query, output_directory=directory)
                 wrapper = (HERE / 'wrapper.vive.inc').read_text()
                 if args.source:
                     authored = (HERE / 'source' / (args.source + '.vive')).read_text()
                     candidate = directory / 'candidate.vive'; candidate.write_text(authored)
-                    if args.public_source:
-                        def command(action, *extra):
-                            return [ROOT / 'surface/vive', action, candidate, *extra, '--core-library', path,
-                                    '--core-query', 'compiled', '--lake', lake]
-                        admitted = json.loads(run(key + '-surface-check', command('check')))
-                        assert admitted['private_unit_profile'] == report['module_profile']
-                        contexts = {}
-                        for mode in (('structured', 'source', 'auto') if key == 'baseline' else ('structured',)):
-                            contexts[mode] = json.loads(run(key + '-context-' + mode,
-                                [sys.executable, ROOT / 'surface/tools/context.py', candidate, '--entry', 'finish',
-                                 '--format', mode, '--core-library', path, '--lake', lake]))
-                        contract = {k: v for k, v in contexts['structured']['functions']['finish'].items()
-                                    if k not in ('body', 'declaration', 'locations')}
-                        emitted = directory / 'client.vive'; mapping = directory / 'map.json'
-                        run(key + '-surface-emit', command('emit-core-unit', '--entry', 'finish',
-                            '--output', emitted, '--map', mapping))
-                        client = emitted.read_text(); report['source_maps'][key] = json.loads(mapping.read_text())['mappings']
-                        if key == 'baseline':
-                            api = json.loads(run('baseline-api', command('api')))
-                            report['module_snapshot'] = dict(api=api, contexts=contexts)
-                    else:
-                        refusal = json.loads(run(key + '-public-refusal', [ROOT / 'surface/vive', 'check', candidate,
-                            '--core-library', path, '--core-query', 'compiled', '--lake', lake], expected=2))
-                        assert refusal['diagnostic']['code'] == 'S_SYNTAX'
-                    if args.module_source:
-                        from surface.compiler.modules import load
-                        from surface.compiler.operation_units import emit_unit
-                        from surface.tools.context import inspect
-                        checked = load(candidate, library, experimental_lexical=True)
-                        assert checked.api()['functions'] == {}
-                        contract = checked.operation_contract('finish')
-                        client, report['source_maps'][key] = emit_unit(checked, 'finish')
-                        if key == 'baseline':
-                            report['module_snapshot'] = dict(api=checked.api(), contexts={mode:
-                                inspect(candidate, 'finish', library=library, output_format=mode, experimental_lexical=True)
-                                for mode in ('structured', 'source', 'auto')})
-                    elif not args.public_source:
-                        from surface.compiler.operation_lexical_source import probe
-                        source = probe(authored, library, source_name='candidate.vive')
-                        contract = source.contract()
-                        client, report['source_maps'][key] = source.emit()
+                    def command(action, *extra):
+                        return [ROOT / 'surface/vive', action, candidate, *extra, '--core-library', path,
+                                '--core-query', 'compiled', '--lake', lake]
+                    admitted = json.loads(run(key + '-surface-check', command('check')))
+                    assert admitted['private_unit_profile'] == report['module_profile']
+                    contexts = {}
+                    for mode in (('structured', 'source', 'auto') if key == 'baseline' else ('structured',)):
+                        contexts[mode] = json.loads(run(key + '-context-' + mode,
+                            [sys.executable, ROOT / 'surface/tools/context.py', candidate, '--entry', 'finish',
+                             '--format', mode, '--core-library', path, '--lake', lake]))
+                    contract = {k: v for k, v in contexts['structured']['functions']['finish'].items()
+                                if k not in ('body', 'declaration', 'locations')}
+                    emitted = directory / 'client.vive'; mapping = directory / 'map.json'
+                    run(key + '-surface-emit', command('emit-core-unit', '--entry', 'finish',
+                        '--output', emitted, '--map', mapping))
+                    client = emitted.read_text(); report['source_maps'][key] = json.loads(mapping.read_text())['mappings']
+                    if key == 'baseline':
+                        api = json.loads(run('baseline-api', command('api')))
+                        report['module_snapshot'] = dict(api=api, contexts=contexts)
                     boundary = json.loads((HERE / 'source/boundary.json').read_text())['formals']
                     assert contract['roles'] == boundary
                     report['contracts'][key] = contract
                     old = 'call surface_finish_read slot both target ack kind payload identity receipt'
                     assert wrapper.count(old) == 1
                     wrapper = wrapper.replace(old, 'call surface_finish slot both target ack identity kind payload receipt')
-                else:
-                    plan = derive(library, **deepcopy(corpus['plan']))
-                    for edge in ('entry', 'ok', 'err'):
-                        assert list(plan.boundary.roles(edge)) == corpus['expected'][edge]
-                    report['contracts'][key] = [vars(f) for f in plan.boundary.formals]
-                    client = 'import provider.vive\n' + emit_private(plan, 'finish_read')
                 if not args.direct_entry: client += '\n' + wrapper
             (directory / 'client.vive').write_text(client)
             entry = directory / 'entry.vive'

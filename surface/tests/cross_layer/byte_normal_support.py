@@ -10,7 +10,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 from surface.tests.retained_evidence.core_source import matches_fixture
-from surface.compiler.profiles import DEFAULT_SOURCE_PROFILE, SourceProfile
+from surface.tests.native import request
 from surface.tests.cross_layer.processes import run_process
 
 FAMILY = ROOT / 'surface/tests/libraries/borrowed-bytes'
@@ -34,10 +34,11 @@ class NormalByteRun:
         args = parser.parse_args()
         self.out, self.lake = args.artifacts.resolve(), args.lake.absolute()
         self.out.mkdir(parents=True, exist_ok=False)
-        self.paths = ['core', 'surface/compiler', 'surface/tools', 'surface/tests/cross_layer', str(FAMILY.relative_to(ROOT))]
+        self.paths = ['core', 'surface/tests/native.py', 'surface/tools', 'surface/tests/cross_layer', str(FAMILY.relative_to(ROOT))]
         self.pin = self.git('rev-parse', 'HEAD')
         self.unchanged()
-        assert DEFAULT_SOURCE_PROFILE is SourceProfile.READONLY_BYTES
+        default = request('check', path='<source>', source='module bytes;pub run(view b:Bytes)->Bool{return true;}')
+        assert default['profile'] == 'scalar-0-readonly-bytes'
         built = self.git('rev-parse', args.core_tools_built_from)
         assert not self.git('diff', built, self.pin, '--', 'core')
         freezes = {}

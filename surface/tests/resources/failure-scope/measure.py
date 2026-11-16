@@ -11,8 +11,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 sys.path.insert(0, str(ROOT))
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.failure_scopes import probe
+from surface.tests.native import Provider, check
 
 runner = importlib.import_module('surface.tests.resources.failure-scope.check')
 evidence = importlib.import_module('surface.tests.resources.failure-scope.evidence')
@@ -34,7 +33,7 @@ def main():
     qualified = json.loads((out / 'report.json').read_text())
     evidence.validate(evidence.archive(qualified))
     revision = subprocess.check_output(['git','rev-parse','HEAD'], cwd=ROOT, text=True).strip()
-    paths = ['core', 'surface/compiler', str(runner.BASE.relative_to(ROOT)),
+    paths = ['core', 'surface/tests/native.py', 'surface/tools/native_frontend.py', str(runner.BASE.relative_to(ROOT)),
              str((HERE / 'client.vive.in').relative_to(ROOT)),
              str((HERE / 'control-keep.vive').relative_to(ROOT)),
              str((HERE / 'source-neighbors.json').relative_to(ROOT))]
@@ -48,7 +47,11 @@ def main():
     shared = {str(path.relative_to(ROOT)):path.read_text() for path in shared_paths}
     provider = out / 'native-providers/original/provider.vive'
     interface_text = provider.with_suffix('.json').read_text()
-    library = CoreLibrary(provider, json.loads(interface_text))
+    library = Provider(provider, json.loads(interface_text))
+    checked_forms = {
+        name: check(form['source'], library, experimental_failure_scopes=True, isolated_failure_scopes=True)
+        for name, form in forms.items() if form['admission'] == 'admit'
+    }
     result = dict(status='counted', source_revision=revision, qualified_revision=qualified['source_revision'],
         tokenizer_version=version('tiktoken'), tokenizers={}, artifacts=[],
         contexts_scope='Offline actual complete Core declaration JSON and checked Surface entry API snapshots, not matched agent retrieval workflows',
@@ -70,7 +73,7 @@ def main():
             text = control.read_text()
             surface, core = count(spec['source']), count(text)
             clean_surface, clean_core = count(canonical(spec['source'])), count(canonical(text))
-            checked = probe(spec['source'], library)
+            checked = checked_forms[form]
             rows.append(dict(form=form, policy=policy, surface=surface, core=core,
                 canonical_surface=clean_surface, canonical_core=clean_core,
                 surface_over_core=surface/core, canonical_surface_over_core=clean_surface/clean_core,
@@ -95,7 +98,7 @@ def main():
             generated_c_bytes=(directory/'generated.c').stat().st_size,fixture_elf_bytes=binary.stat().st_size,
             fixture_text_bytes=text_size,size_command=['size','-A','$ARTIFACTS/native/'+directory.name+'/O2'],
             size_stdout=receipt.stdout.replace(str(out),'$ARTIFACTS'),
-            scope_expansion=(None if strategy=='core' else probe(forms[subject]['source'],library).failure_scope_report)))
+            failure_scope_plan=(None if strategy=='core' else checked_forms[subject].observation['failure_scope_report'])))
     args.report.parent.mkdir(parents=True,exist_ok=True)
     args.report.write_text(json.dumps(result,indent=2)+'\n')
     print('Counted source, shared fixture, API snapshots and generated artifacts; no agent gate claim')

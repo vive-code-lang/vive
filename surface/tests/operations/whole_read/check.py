@@ -9,9 +9,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 sys.path.insert(0, str(ROOT))
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.frontend import Diagnostic
-from surface.compiler.modules import load
+from surface.tests.native import Diagnostic, Provider, load
 
 
 def main():
@@ -73,7 +71,7 @@ def main():
                     diagnostic = json.loads(proc.stderr)['diagnostic']
                 else:
                     try:
-                        load(client, CoreLibrary(provider, interface, directory), experimental_nested=True)
+                        load(client, Provider(provider, interface, directory), experimental_nested=True)
                     except Diagnostic as error:
                         diagnostic = error.record()
                     else:

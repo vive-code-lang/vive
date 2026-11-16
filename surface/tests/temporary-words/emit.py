@@ -7,10 +7,7 @@ from pathlib import Path
 import sys
 ROOT=Path(__file__).resolve().parents[3]
 sys.path.insert(0,str(ROOT))
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.modules import load
-from surface.compiler.frontend import Emitter
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Provider, export, load
 
 
 def main():
@@ -26,10 +23,10 @@ def main():
     args=p.parse_args()
     if args.lazy_locals and args.omit_scratch_drops:
         p.error('lazy locals and terminal-drop omission are separate experiments')
-    library=CoreLibrary(args.provider,json.loads(args.interface.read_text()),args.output.parent)
+    library=Provider(args.provider,json.loads(args.interface.read_text()),args.output.parent)
     checked=load(args.source,library)
-    text,mapping=(Emitter(checked,temporary_outputs=True,lazy_locals=args.lazy_locals).program_export(args.entry) if args.calls=='inline'
-                  else emit_shared(checked,args.entry,temporary_outputs=True,lazy_locals=args.lazy_locals))
+    text,mapping=(export(checked, args.entry, temporary_outputs=True, lazy_locals=args.lazy_locals) if args.calls=='inline'
+                  else export(checked, args.entry, temporary_outputs=True, lazy_locals=args.lazy_locals, calls="shared"))
     removed=0
     if args.omit_scratch_drops:
         transform=importlib.import_module('surface.tests.temporary-words.terminal-drops.transform')

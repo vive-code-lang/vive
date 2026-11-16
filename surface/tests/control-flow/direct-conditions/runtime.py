@@ -9,13 +9,16 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
+sys.path.insert(0, str(ROOT))
+from surface.tests.compiler_sources import compiler_paths
+
 CORE = ROOT / 'core'
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('out', type=Path)
 parser.add_argument('--head', required=True)
 args = parser.parse_args()
 OUT = args.out.resolve(); OUT.mkdir(parents=True, exist_ok=False)
-TOOLS = {name: CORE / '.lake/build/bin' / name for name in ['vive', 'nativeC', 'declarations']}
+TOOLS = {name: CORE / '.lake/build/bin' / name for name in ['surfaceCompiler', 'vive', 'nativeC', 'declarations']}
 TOOLS.update(lake=ROOT / '.local/spec-tools/lean-4.19.0-linux/bin/lake', cc=Path(shutil.which('cc')).resolve())
 
 
@@ -27,7 +30,7 @@ def digest(path): return hashlib.sha256(path.read_bytes()).hexdigest()
 def head(): return subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
 
 
-files = [*sorted((ROOT / 'surface/compiler').glob('*.py')), *sorted(p for p in HERE.iterdir() if p.is_file())]
+files = [*compiler_paths(ROOT), *sorted(p for p in HERE.iterdir() if p.is_file())]
 identities = {str(p.relative_to(ROOT)): digest(p) for p in files}
 report = dict(status='running', head=args.head, inputs=identities,
               tools={name: dict(path=str(p), sha256=digest(p)) for name,p in TOOLS.items()},
@@ -75,14 +78,11 @@ try:
     guard(); captured = OUT / 'captured'
     for name in identities:
         target = captured / name; target.parent.mkdir(parents=True, exist_ok=True); shutil.copy2(ROOT / name, target)
-    report['working_diff'] = subprocess.check_output(['git', 'diff', '--', 'surface/compiler'], cwd=ROOT, text=True)
+    report['working_diff'] = subprocess.check_output(['git', 'diff', '--', *compiler_paths(ROOT)], cwd=ROOT, text=True)
     fixture = captured / HERE.relative_to(ROOT)
     rows = json.loads((fixture / 'CASES.json').read_text())['normal']
     require(len(rows)==35,'frozen manual case inventory')
-    sys.path.insert(0, str(ROOT))
-    from surface.compiler.modules import load
-    from surface.compiler.frontend import Emitter
-    from surface.compiler.shared import emit_shared
+    from surface.tests.native import export, load
     source = fixture / 'source.vive'
     checked = load(source)
     for label,command in [
@@ -97,7 +97,7 @@ try:
             width = cohort[0]['width']
             label = route+'-'+entry; folder = OUT / label; folder.mkdir()
             api = checked.api(entry)
-            text,mapping = Emitter(checked).program_export(entry) if route == 'inline' else emit_shared(checked, entry)
+            text,mapping = export(checked, entry) if route == 'inline' else export(checked, entry, calls="shared")
             program = folder / 'program.vive'
             run(label+'-normal-emit',[sys.executable,ROOT/'surface/vive','emit-core-export',source,
                 '--entry',entry,'--calls',route,'--output',program])

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Capture a normal-route replay without altering the independently supplied packet."""
+"""Replay the retained peer sources and compare native execution with their observed histories."""
 import argparse
 import json
 from pathlib import Path
@@ -20,27 +20,26 @@ def main():
     pin=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
     built=subprocess.check_output(['git','rev-parse',args.core_tools_built_from],cwd=ROOT,text=True).strip()
     assert not subprocess.check_output(['git','diff',built,pin,'--','core'],cwd=ROOT,text=True).strip()
-    assert not subprocess.check_output(['git','status','--porcelain','--','core','surface/compiler',
+    assert not subprocess.check_output(['git','status','--porcelain','--','core','surface/tests/native.py','surface/tools/native_frontend.py',
         str(HERE.relative_to(ROOT))],cwd=ROOT,text=True).strip()
     packet=HERE/'peer-relay'
     data=dict(status='running',source_revision=pin,core_tools_built_from=built,source_dirty=False,
         author='Mogball / Vive Core',original_source='a6db753be9965f843b90b2a389151af751869421',
-        route='Unmodified peer packet --normal; actual default loader and physical Core/C execution',
+        route='Peer source fixtures and expected histories; native Surface admission and physical Core/C execution',
         scope='Two source refusals and eight exact original native histories per compiler; GCC sanitizers and Clang LTO. Not scripted Reference or a general native proof.',commands=[],source_checks=[],observations={})
     def save():
         tmp=out/'report.tmp';tmp.write_text(json.dumps(data,indent=2)+'\n');tmp.replace(out/'report.json')
     def norm(s):return str(s).replace(str(out),'$RUNS').replace(str(ROOT),'$VIVE_ROOT')
     original=subprocess.run
     sys.path.insert(0,str(ROOT))
-    from surface.compiler import modules
-    from surface.compiler.frontend import Diagnostic
-    load=modules.load
+    from surface.tests import native as frontend
+    load=frontend.load
     def checked(path,*a,**kw):
         case=Path(path).parent.name
         try:result=load(path,*a,**kw)
-        except Diagnostic as error:
+        except frontend.Diagnostic as error:
             data['source_checks'].append(dict(case=case,diagnostic=error.record()));save();raise
-        data['source_checks'].append(dict(case=case,scope=result.failure_scope_report));save()
+        data['source_checks'].append(dict(case=case,scope=result.observation['failure_scope_report']));save()
         return result
     def observed(argv,*a,**kw):
         result=original(argv,*a,**kw)
@@ -53,7 +52,7 @@ def main():
     save()
     try:
         sys.argv=[str(packet/'replay.py'),'--checkout',str(ROOT),'--artifacts',str(out/'run'),'--normal']
-        with patch.object(subprocess,'run',observed),patch.object(modules,'load',checked):
+        with patch.object(subprocess,'run',observed),patch.object(frontend,'load',checked):
             runpy.run_path(str(packet/'replay.py'),run_name='__main__')
         assert [r['case'] for r in data['source_checks']]==[
             'live-through-alias','conditional-live-through-alias','close-before-alias']

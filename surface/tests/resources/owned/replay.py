@@ -12,10 +12,8 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 CORE = ROOT / 'core'
 sys.path[:0] = [str(ROOT), str(HERE.parent)]
-from surface.compiler.frontend import Checked, Diagnostic, Emitter
-from surface.compiler.shared import emit_shared
-from surface.compiler.core_interface import query
-from surface.compiler.core_calls import CoreLibrary
+from surface.tools.core_interface import query
+from surface.tests.native import Diagnostic, Provider, check, export
 from exit_policy_model import source as model_source
 from exit_policy_replay import inputs, controls, reference_expected, PROVIDER
 
@@ -63,8 +61,8 @@ def main():
             raise RuntimeError(f'{label}: {p.stderr[-1600:]}')
         return p
     def generate(source, library, directory, strategy):
-        checked = Checked(source, CoreLibrary(library, query(library, lake=lake), directory))
-        text, _ = emit_shared(checked, 'run') if strategy == 'shared' else Emitter(checked).program_export('run')
+        checked = check(source, Provider(library, query(library, lake=lake), directory))
+        text, _ = export(checked, 'run', calls=strategy)
         path = directory / (strategy+'.vive'); path.write_text(text)
         return path
     save()
@@ -159,7 +157,7 @@ relay(edit h:ExitResource, seed:Result[Value,Code]) -> Result[Value,Code] {
                 assert source.count(case['replace']) == 1, case['id']
                 rejected_source = source.replace(case['replace'], case['with_text'])
                 try:
-                    Checked(rejected_source, CoreLibrary(library,interface,out))
+                    check(rejected_source, Provider(library,interface,out))
                 except Diagnostic as error:
                     assert error.code == case['diagnostic'], (case['id'], error.record())
                     report['rejections'].append(dict(id=case['id'],diagnostic=error.record()))
@@ -182,7 +180,7 @@ relay(edit h:ExitResource, seed:Result[Value,Code]) -> Result[Value,Code] {
                     strategies=['inline','shared'], behavior_corpus='surface/tests/resources/loops/'))
                 continue
             try:
-                Checked(rejected_source, CoreLibrary(library,interface,out))
+                check(rejected_source, Provider(library,interface,out))
             except Diagnostic as error:
                 assert error.code == case['diagnostic'], (case['id'],error.record())
                 report['rejections'].append(dict(id=case['id'],diagnostic=error.record()))

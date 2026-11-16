@@ -52,7 +52,7 @@ def main():
 
     def unchanged():
         require(git('rev-parse', 'HEAD') == revision, 'HEAD changed during qualification')
-        require(not git('status', '--porcelain', '--', 'core', 'surface/compiler', 'surface/tools',
+        require(not git('status', '--porcelain', '--', 'core', 'surface/tools',
                         str(HERE.relative_to(ROOT))), 'guarded sources dirty')
 
     def run(label, argv, cwd=ROOT):
@@ -101,8 +101,8 @@ def main():
         report['declarations'] = interface
         # Current byte authority must not admit a span by erasing its carrier kind.
         sys.path.insert(0, str(ROOT))
-        from surface.compiler.core_calls import CoreLibrary
-        library = CoreLibrary.for_source(HERE/'provider.vive', interface, out)
+        from surface.tests.native import Provider, request
+        library = Provider.for_source(HERE/'provider.vive', interface, out)
         for name in ('read_at', 'count_words', 'retry_cap'):
             procedure = next(p for p in interface['procedures'] if p['name'] == name)
             views = [f for f in procedure['formals'] if f['ty'] != {'kind':'word'}]
@@ -113,9 +113,12 @@ def main():
             require(view.get('loanFrom') is None, 'first connector must not erase a returned loan origin')
             parameters = [f['name'] for f in procedure['formals'] if f['entry']]
             try:
-                library.bind_byte_outcome(name, parameters, view['name'], 1, 0)
-            except ValueError as error:
-                require('byte input must retain its unborrowed read-only root' in str(error), 'wrong byte authority refusal')
+                request('provider-inquiry', path='', action='bind', providerInterface=interface,
+                        providerOptions=library.options, callee=name,
+                        arguments=[[n, {'kind':'bytes' if n == view['name'] else 'word'}] for n in parameters],
+                        successCount=1, errorCount=0)
+            except RuntimeError as error:
+                require('span' in str(error) and 'bytes' in str(error), 'wrong byte authority refusal')
                 report['byte_binding_refusals'].append(dict(procedure=name, error=str(error)))
             else:
                 raise RuntimeError('byte binder silently admitted a word span')

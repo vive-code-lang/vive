@@ -1,8 +1,9 @@
 """Fixed evidence gate for the pre-admission standalone loader candidate."""
 import json
 import re
+from .evidence import custody_checked
 from .check import admission_corpus, corpus
-from .loader_check import API_DOMAINS, API_FUNCTION, SCOPE
+from .loader_check import API_DOMAINS, API_FUNCTION, NATIVE_SCOPE, SCOPE
 
 
 def validate(data):
@@ -14,8 +15,9 @@ def validate_normal(data):
 
 
 def _validate(data, normal):
+    lean = data.get('surface_frontend') == 'lean'
     assert data['status']=='passed' and data['working_changes']==[]
-    assert data['scope']==('Normal Surface CLI/API/context/provider qualification; finite evidence only.' if normal else SCOPE)
+    assert data['scope']==('Normal Surface CLI/API/context/provider qualification; finite evidence only.' if normal else NATIVE_SCOPE if lean else SCOPE)
     assert data['public_admission'] is normal
     assert re.fullmatch('[0-9a-f]{40}',data['source_revision'])
     assert data['source_revision']==data['core_tools_built_from']
@@ -29,7 +31,7 @@ def _validate(data, normal):
     negatives={'imported-marker-body':'worker.vive','root-marker-with-import':'client.vive',
                'public-resource-marker':'client.vive','mixed-private-operation':'client.vive'}
     actions=('check','api','context','inline','shared')
-    failures=set(negatives)|(set() if normal else {name+'-normal-closed' for name in forms})|{'snapshot-retaining-'+a for a in actions}
+    failures=set(negatives)|(set() if normal or lean else {name+'-normal-closed' for name in forms})|{'snapshot-retaining-'+a for a in actions}
     for label,row in commands.items():
         assert row.get('outcome')!='timeout' and row['exit_code']==(2 if label in failures else 0)
         if normal and label in failures:
@@ -49,7 +51,7 @@ def _validate(data, normal):
                                       '$RUNS/'+name+'/client.vive']
         value=json.loads(receipt['stdout']);api(value['api'])
         assert value['status']=='experimental-loader-qualified' and value['source_unchanged']
-        assert value['report']['ordinary_custody_rechecked'] and value['report']['public_admission'] is normal
+        assert custody_checked(value['report']) and value['report']['public_admission'] is normal
         assert value['contexts']['source']['files']=={'client.vive':forms[name]['source']}
         contexts=value['contexts'];assert set(contexts)=={'structured','source','auto'}
         assert len({c['revision'] for c in contexts.values()})==1
@@ -58,6 +60,10 @@ def _validate(data, normal):
             assert value['emitted'][strategy]['mappings']>0
             assert commands[name+'-'+strategy+'-admit']['argv']==[
                 '$VIVE_ROOT/core/.lake/build/bin/vive','check','$RUNS/'+name+'/'+strategy+'.vive']
+        if lean and not normal:
+            public=commands[name+'-normal-check']
+            assert public['argv'][1:3]==['check','$RUNS/'+name+'/client.vive']
+            assert json.loads(public['stdout'])['status']=='checked'
         if normal:
             assert '--normal' in receipt['argv']
             for action in ('check','api','inline','shared'):
@@ -73,10 +79,11 @@ def _validate(data, normal):
     assert {r['id'] for r in data['negative']}==negatives.keys() and len(data['negative'])==4
     for name,source in negatives.items():
         value=json.loads(commands[name]['stderr' if normal else 'stdout'])
-        assert value['diagnostic']['code']=='S_SCOPE' and value['diagnostic']['source']==source
+        wanted='S_VISIBILITY' if lean and name in ('imported-marker-body','root-marker-with-import') else 'S_SCOPE'
+        assert value['diagnostic']['code']==wanted and value['diagnostic']['source']==source
     bounds=json.loads(commands['source-boundaries']['stdout'])
     assert bounds==data['boundaries'] and bounds['stale']['code']=='S_STALE'
-    assert bounds['source_unchanged'] and bounds['editor_refusal']==('E_STALE' if normal else 'S_UNSUPPORTED');api(bounds['override_api'])
+    assert bounds['source_unchanged'] and bounds['editor_refusal']==('E_STALE' if normal or lean else 'S_UNSUPPORTED');api(bounds['override_api'])
     snapshots={(r['state'],r['action']):r for r in data['snapshots']}
     assert len(snapshots)==len(data['snapshots'])==15
     for state in ('consuming','retaining','restored'):

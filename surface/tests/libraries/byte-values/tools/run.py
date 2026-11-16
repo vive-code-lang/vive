@@ -10,6 +10,9 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[4]
+sys.path.insert(0, str(ROOT))
+from surface.tests.compiler_sources import compiler_paths
+
 CORE = ROOT / 'core'
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('out', type=Path)
@@ -29,7 +32,7 @@ def digest(path): return hashlib.sha256(path.read_bytes()).hexdigest()
 def head(): return subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
 
 
-guarded = [*sorted((ROOT/'surface/compiler').glob('*.py')),
+guarded = [*compiler_paths(ROOT),
            *sorted(p for p in HERE.parent.rglob('*') if p.is_file() and '__pycache__' not in p.parts),
            HERE.parent.parent/'mutable-bytes/provider.vive']
 inputs = {str(p.relative_to(ROOT)):digest(p) for p in guarded}
@@ -39,7 +42,7 @@ for name in ['source.vive','mutable.vive','provider.vive']:
     target=WORK/'byte-values'/name;target.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(HERE.parent/name,target)
 (WORK/'mutable-bytes').mkdir();shutil.copy2(HERE.parent.parent/'mutable-bytes/provider.vive',WORK/'mutable-bytes/provider.vive')
 plan=json.loads((HERE/'CASES.json').read_text());apis=json.loads((HERE.parent/'APIS.json').read_text())['entries']
-tool_paths={name:CORE/'.lake/build/bin'/name for name in ['vive','nativeC']}
+tool_paths={name:CORE/'.lake/build/bin'/name for name in ['surfaceCompiler','vive','nativeC']}
 tool_paths.update(lake=LAKE,cc=Path(shutil.which('cc')).resolve())
 tool_ids={name:dict(path=str(path),sha256=digest(path)) for name,path in tool_paths.items()}
 report=dict(status='running',head=args.head,inputs=inputs,tools=tool_ids,plan=plan,commands=[],CLI_commands=0,
@@ -142,17 +145,13 @@ try:
     run('edited-check',[CORE/'.lake/build/bin/vive','check',program]);observe('edited',program,plan['edit']['case'],'edited')
     require(report['CLI_commands']==plan['normal_CLI_commands'],'normal CLI command count')
     snapshot=json.loads(run('informed-provider-snapshot',[HOST,'--snapshot',WORK/'byte-values/provider.vive']))
-    sys.path.insert(0,str(ROOT))
-    from surface.compiler.core_calls import CoreLibrary
-    from surface.compiler.modules import load
-    from surface.compiler.frontend import Emitter
-    from surface.compiler.shared import emit_shared
+    from surface.tests.native import Provider, export, load
     for route in plan['informed_dynamic_indices']['routes']:
         for row in plan['informed_dynamic_indices']['cases']:
             label=route+'-'+row['entry'];folder=OUT/label;folder.mkdir()
-            library=CoreLibrary.for_source(WORK/'byte-values/provider.vive',snapshot['interface'],folder)
+            library=Provider.for_source(WORK/'byte-values/provider.vive',snapshot['interface'],folder)
             value=load(HERE/plan['informed_dynamic_indices']['source'],library)
-            text,mapping=Emitter(value).program_export(row['entry']) if route=='inline' else emit_shared(value,row['entry'])
+            text,mapping=export(value, row['entry']) if route=='inline' else export(value, row['entry'], calls="shared")
             target=folder/'program.vive';target.write_text(text);(folder/'map.json').write_text(json.dumps(mapping)+'\n')
             run(label+'-check',[CORE/'.lake/build/bin/vive','check',target]);observe(label,target,row,'dynamic')
     require(all(p.read_bytes()==data for p,data in [(Path(p),d) for p,d in provider_before.items()]),'provider files changed')

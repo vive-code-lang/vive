@@ -10,6 +10,9 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[4]
+sys.path.insert(0, str(ROOT))
+from surface.tests.compiler_sources import compiler_sources
+
 CORE = ROOT / 'core'
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('out', type=Path)
@@ -17,7 +20,7 @@ parser.add_argument('--head', required=True)
 args = parser.parse_args()
 OUT = args.out.resolve()
 OUT.mkdir(parents=True, exist_ok=False)
-TOOLS = {name: CORE / '.lake/build/bin' / name for name in ('vive', 'nativeC')}
+TOOLS = {name: CORE / '.lake/build/bin' / name for name in ('surfaceCompiler', 'vive', 'nativeC')}
 TOOLS.update(lake=ROOT / '.local/spec-tools/lean-4.19.0-linux/bin/lake',
              cc=Path(shutil.which('cc')).resolve())
 
@@ -35,8 +38,7 @@ def head():
     return subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
 
 
-compiler = {str(path.relative_to(ROOT)): identity(path)
-            for path in (ROOT / 'surface/compiler').glob('*.py')}
+compiler = compiler_sources(ROOT)
 inputs = {str(path.relative_to(ROOT)): identity(path)
           for path in HERE.glob('*') if path.is_file()}
 report = dict(status='running', head=args.head, compiler=compiler, inputs=inputs,
@@ -52,7 +54,7 @@ def save():
 
 def guard():
     require(head() == args.head, 'HEAD changed')
-    require(all(identity(ROOT / name) == value for name, value in compiler.items()), 'compiler changed')
+    subprocess.run(['git', 'diff', '--quiet', args.head, '--', *compiler], cwd=ROOT, check=True)
     require(all(identity(ROOT / name) == value for name, value in inputs.items()), 'inputs changed')
     require(all(identity(TOOLS[name]) == value['sha256'] for name, value in report['tools'].items()), 'tool changed')
 
@@ -92,20 +94,19 @@ try:
     for directory in ('compiler', 'fixture'):
         (OUT / directory).mkdir()
     for name in compiler:
-        shutil.copy2(ROOT / name, OUT / 'compiler' / Path(name).name)
+        destination = OUT / 'compiler' / name
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / name, destination)
     for name in inputs:
         shutil.copy2(ROOT / name, OUT / 'fixture' / Path(name).name)
     shutil.copy2(HERE.parent / 'SpanReference.lean', OUT / 'SpanReference.lean')
     report['working_diff'] = subprocess.check_output(
-        ['git', 'diff', '--', 'surface/compiler'], cwd=ROOT, text=True)
+        ['git', 'diff', '--', *compiler], cwd=ROOT, text=True)
     rows = json.loads((OUT / 'fixture/CASES.json').read_text())['normal']
     require(len(rows) == 14, '14 frozen original histories')
-    sys.path.insert(0, str(ROOT))
-    from surface.compiler.modules import load
-    from surface.compiler.frontend import Emitter
-    from surface.compiler.shared import emit_shared
+    from surface.tests.native import export, load
     checked = load(OUT / 'fixture/source.vive', None)
-    require(not checked.externals, 'direct reads need no provider')
+    require(not checked.observation['providers'], 'direct reads need no provider')
     source = OUT / 'fixture/source.vive'
     run('normal-check', [sys.executable, ROOT / 'surface/vive', 'check', source])
     run('normal-context', [sys.executable, '-m', 'surface.tools.context', source,
@@ -119,8 +120,7 @@ try:
             label = style + '-' + entry
             folder = OUT / label
             folder.mkdir()
-            text, mapping = (Emitter(checked).program_export(entry) if style == 'inline'
-                             else emit_shared(checked, entry))
+            text, mapping = export(checked, entry, calls=style)
             program = folder / 'program.vive'
             run(label + '-normal-api', [sys.executable, ROOT / 'surface/vive', 'api', source, '--entry', entry])
             run(label + '-normal-emit', [sys.executable, ROOT / 'surface/vive', 'emit-core-export', source,

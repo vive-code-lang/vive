@@ -109,7 +109,7 @@ def main():
             else:
                 source = ROOT / 'surface/tests/programs/scalars.vive'
             generated = out / (entry + '.vive')
-            run('emit-' + entry, [sys.executable, ROOT / 'surface/vive', 'emit-core-export',
+            run('emit-' + entry, [ROOT / 'surface/vive', 'emit-core-export',
                                   source, '--entry', entry, '--output', generated,
                                   '--calls', args.calls,
                                   '--map', out / (entry + '.map.json')])

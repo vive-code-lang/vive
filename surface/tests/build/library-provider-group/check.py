@@ -16,11 +16,12 @@ spec = importlib.util.spec_from_file_location('provider_receiver_controls', PREV
 previous = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(previous)
 identity, require = previous.identity, previous.require
+from surface.tests.compiler_sources import compiler_paths
 from surface.tools.provider_snapshot import decode
 
 DRIVER = '''import hashlib,json,pathlib,subprocess,sys
 sys.path.insert(0,sys.argv[1])
-from surface.compiler.cli import main
+from surface.tools.cli import main
 from surface.tools import native_library_group,provider_snapshot
 config=json.loads(pathlib.Path(sys.argv[2]).read_text())
 def record(row):
@@ -79,12 +80,14 @@ def main():
     frozen += [('89518cd9b', old_group / 'modules/values.vive')]
     for revision, path in frozen:
         require(path.read_bytes() == subprocess.check_output(['git', 'show', f'{revision}:{path.relative_to(ROOT)}'], cwd=ROOT), f'fixture differs: {path}')
-    guarded = [ROOT / p for p in git('ls-files', 'surface/compiler', 'surface/tools').splitlines() if Path(p).suffix in ('.py', '.lean')]
+    guarded = compiler_paths(ROOT)
+    guarded += [ROOT / p for p in git('ls-files', 'surface/tools').splitlines()
+                if Path(p).suffix in ('.py', '.lean')]
     guarded += [p for _, p in frozen] + list((ROOT / 'core/runtime').glob('*.h'))
     guarded += [Path(__file__), PREVIOUS / 'check.py', standard, ROOT / 'surface/vive', ROOT / 'LICENSE', ROOT / 'NOTICE']
     identities = {str(p.relative_to(ROOT)): identity(p) for p in sorted(set(guarded))}
     require(not git('status', '--porcelain', '--', *identities), 'guarded sources must be committed and clean')
-    tools = {n: ROOT / 'core/.lake/build/bin' / n for n in ('vive', 'nativeC', 'declarations')}
+    tools = {n: ROOT / 'core/.lake/build/bin' / n for n in ('surfaceCompiler', 'vive', 'nativeC', 'declarations')}
     tools.update(cc=Path(cc), lake=args.lake, lean=args.lake.parent / 'lean', python=Path(sys.executable).resolve())
     if readelf: tools['readelf'] = Path(readelf)
     tool_ids = {name: dict(path=str(path), **identity(path)) for name, path in tools.items()}

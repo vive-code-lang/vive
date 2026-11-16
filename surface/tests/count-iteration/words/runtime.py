@@ -10,6 +10,9 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
+sys.path.insert(0, str(ROOT))
+from surface.tests.compiler_sources import compiler_paths
+
 CORE = ROOT / 'core'
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('out', type=Path)
@@ -17,7 +20,7 @@ parser.add_argument('--head', required=True)
 args = parser.parse_args()
 OUT = args.out.resolve()
 OUT.mkdir(parents=True, exist_ok=False)
-TOOLS = {name: CORE / '.lake/build/bin' / name for name in ('vive', 'nativeC')}
+TOOLS = {name: CORE / '.lake/build/bin' / name for name in ('surfaceCompiler', 'vive', 'nativeC')}
 TOOLS.update(lake=ROOT / '.local/spec-tools/lean-4.19.0-linux/bin/lake',
              cc=Path(shutil.which('cc')).resolve())
 
@@ -36,7 +39,7 @@ def head():
 
 
 compiler = {str(path.relative_to(ROOT)): identity(path)
-            for path in (ROOT / 'surface/compiler').glob('*.py')}
+            for path in compiler_paths(ROOT)}
 inputs = {str(path.relative_to(ROOT)): identity(path)
           for path in HERE.glob('*') if path.is_file()}
 report = dict(status='running', head=args.head, compiler=compiler, inputs=inputs,
@@ -92,20 +95,19 @@ try:
     for directory in ('compiler', 'fixture'):
         (OUT / directory).mkdir()
     for name in compiler:
-        shutil.copy2(ROOT / name, OUT / 'compiler' / Path(name).name)
+        destination = OUT / 'compiler' / name
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / name, destination)
     for name in inputs:
         shutil.copy2(ROOT / name, OUT / 'fixture' / Path(name).name)
     shutil.copy2(ROOT / 'surface/tests/libraries/word-spans/SpanReference.lean', OUT / 'SpanReference.lean')
     report['working_diff'] = subprocess.check_output(
-        ['git', 'diff', '--', 'surface/compiler'], cwd=ROOT, text=True)
+        ['git', 'diff', '--', *compiler_paths(ROOT)], cwd=ROOT, text=True)
     rows = json.loads((OUT / 'fixture/CASES.json').read_text())['normal']
     require(len(rows) == 20, '20 frozen original histories')
-    sys.path.insert(0, str(ROOT))
-    from surface.compiler.modules import load
-    from surface.compiler.frontend import Emitter
-    from surface.compiler.shared import emit_shared
+    from surface.tests.native import export, load
     checked = load(OUT / 'fixture/source.vive', None)
-    require(not checked.externals, 'direct reads need no provider')
+    require(not checked.observation['providers'], 'direct reads need no provider')
     entries = dict.fromkeys(row['entry'] for row in rows)
     for style in ('inline', 'shared'):
         for entry in entries:
@@ -113,8 +115,8 @@ try:
             label = style + '-' + entry
             folder = OUT / label
             folder.mkdir()
-            text, mapping = (Emitter(checked).program_export(entry) if style == 'inline'
-                             else emit_shared(checked, entry))
+            text, mapping = (export(checked, entry) if style == 'inline'
+                             else export(checked, entry, calls="shared"))
             program = folder / 'program.vive'
             program.write_text(text)
             (folder / 'map.json').write_text(json.dumps(mapping) + '\n')

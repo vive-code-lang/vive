@@ -16,6 +16,8 @@ PROFILES={'clang_O0':['-O0'],'clang_O2':['-O2'],
 ENVIRONMENT={'ASAN_OPTIONS':'detect_leaks=1','UBSAN_OPTIONS':'halt_on_error=1'}
 
 
+sys.path.insert(0,str(ROOT))
+
 def main():
     if not __debug__:raise SystemExit('qualification requires assertions')
     parser=argparse.ArgumentParser(description=__doc__)
@@ -24,13 +26,17 @@ def main():
     parser.add_argument('--core-tools-built-from',required=True)
     parser.add_argument('--candidate',choices=('named','membership','row','row-branches','scoped-branches'),help='isolated repair probe; omit for the actual public loader control')
     parser.add_argument('--public-source',action='store_true',help='require normal CLI emission of the scoped branch corpus; no probe fallback')
-    args=parser.parse_args();out=args.artifacts.resolve();out.mkdir(parents=True,exist_ok=False)
+    args=parser.parse_args()
+    if args.candidate and not args.public_source:
+        from surface.tests.operations.historical import replay
+        raise SystemExit(replay(__file__,ROOT,args.core_tools_built_from,args.lake,args.artifacts))
+    out=args.artifacts.resolve();out.mkdir(parents=True,exist_ok=False)
     if args.public_source and args.candidate!='scoped-branches':parser.error('--public-source requires --candidate scoped-branches')
     lake=args.lake.absolute()
     revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
     tools=subprocess.check_output(['git','rev-parse',args.core_tools_built_from],cwd=ROOT,text=True).strip()
     assert revision==tools,'qualify matching source and tools'
-    status=['git','status','--porcelain','--','surface/compiler','surface/tests/operations/settlement',
+    status=['git','status','--porcelain','--','core/Vive/Surface','surface/tests/operations/settlement',
             'surface/tests/results/Reference.lean','core']
     changes=subprocess.check_output(status,cwd=ROOT,text=True).splitlines();assert not changes
     if args.public_source:
@@ -121,8 +127,6 @@ def main():
             source=directory/'legacy.vive';source.write_text(candidate);client=directory/'client.vive'
             if args.candidate:
                 sys.path.insert(0,str(ROOT))
-                from surface.compiler.core_calls import CoreLibrary
-                from surface.compiler.operation_source import probe
                 interface=json.loads(run(variant+'-provider-query',[ROOT/'surface/vive','core-api',path,
                     '--core-query','compiled','--lake',lake]))
                 if args.public_source:
@@ -137,12 +141,6 @@ def main():
                     assert contract['admission']=='private-nested-operation-continuation' and not contract.get('experimental',False)
                     assert contract['result_fields']==['first','second'] and context['boundaries']['core_admission']=='not-run'
                     report['derived_contracts'][variant]={edge:[f['name'] for f in contract['roles'] if f[edge]] for edge in ('entry','ok','err')}
-                else:
-                    unit=probe(candidate,CoreLibrary(path,interface,output_directory=directory),source_name='candidate.vive',
-                               result_mode='scoped-row' if scoped else 'canonical-row' if row_mode else 'named')
-                    emitted,mappings=unit.emit();client.write_text(emitted)
-                    (directory/'source-map.json').write_text(json.dumps(mappings,indent=2)+'\n')
-                    report['derived_contracts'][variant]={edge:list(unit.plan.boundary.roles(edge)) for edge in ('entry','ok','err')}
             else:
                 run(variant+'-surface',[ROOT/'surface/vive','emit-core-unit',source,'--entry','finish',
                     '--core-library',path,'--core-query','compiled','--lake',lake,'--output',client,

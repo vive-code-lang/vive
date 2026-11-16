@@ -9,13 +9,16 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
+sys.path.insert(0, str(ROOT))
+from surface.tests.compiler_sources import compiler_paths
+
 CORE = ROOT / 'core'
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('out', type=Path)
 parser.add_argument('--head', required=True)
 args = parser.parse_args()
 OUT = args.out.resolve(); OUT.mkdir(parents=True, exist_ok=False)
-TOOLS = {name: CORE / '.lake/build/bin' / name for name in ['vive', 'nativeC', 'declarations']}
+TOOLS = {name: CORE / '.lake/build/bin' / name for name in ['surfaceCompiler', 'vive', 'nativeC', 'declarations']}
 TOOLS.update(lake=ROOT / '.local/spec-tools/lean-4.19.0-linux/bin/lake', cc=Path(shutil.which('cc')).resolve())
 
 
@@ -27,7 +30,7 @@ def digest(path): return hashlib.sha256(path.read_bytes()).hexdigest()
 def head(): return subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
 
 
-files = [*sorted((ROOT / 'surface/compiler').glob('*.py')), *sorted(p for p in HERE.iterdir() if p.is_file()),
+files = [*compiler_paths(ROOT), *sorted(p for p in HERE.iterdir() if p.is_file()),
          HERE.parent / 'mutable-bytes/provider.vive']
 identities = {str(p.relative_to(ROOT)): digest(p) for p in files}
 report = dict(status='running', head=args.head, inputs=identities,
@@ -76,16 +79,12 @@ try:
     guard(); captured = OUT / 'captured'
     for name in identities:
         target = captured / name; target.parent.mkdir(parents=True, exist_ok=True); shutil.copy2(ROOT / name, target)
-    report['working_diff'] = subprocess.check_output(['git', 'diff', '--', 'surface/compiler'], cwd=ROOT, text=True)
+    report['working_diff'] = subprocess.check_output(['git', 'diff', '--', *compiler_paths(ROOT)], cwd=ROOT, text=True)
     fixture = captured / HERE.relative_to(ROOT)
     rows = json.loads((fixture / 'CASES.json').read_text())['normal']
     apis = json.loads((fixture / 'APIS.json').read_text())['entries']
     require(len(rows) == 32 and len(apis) == 19, 'frozen case/API inventory')
-    sys.path.insert(0, str(ROOT))
-    from surface.compiler.modules import load
-    from surface.compiler.core_calls import CoreLibrary
-    from surface.compiler.frontend import Emitter
-    from surface.compiler.shared import emit_shared
+    from surface.tests.native import Provider, export, load
     snapshot = json.loads(run('provider-snapshot', [TOOLS['declarations'], '--snapshot', fixture / 'provider.vive']))
     (OUT / 'provider-snapshot.json').write_text(json.dumps(snapshot, indent=2)+'\n')
     for mutable in [False, True]:
@@ -96,10 +95,10 @@ try:
                 cohort = [row for row in rows if row['mutable'] == mutable and row['entry'] == entry]
                 width = 4 if mutable and entry in ['change','refusal','zero_error'] else 2 if mutable and entry == 'after_store' else 1
                 label = form+'-'+route+'-'+entry; folder = OUT / label; folder.mkdir()
-                library = CoreLibrary.for_source(fixture / 'provider.vive', snapshot['interface'], folder) if mutable else None
+                library = Provider.for_source(fixture / 'provider.vive', snapshot['interface'], folder) if mutable else None
                 checked = load(source, library); api = checked.api(entry)
                 require(api == apis[form+'/'+entry], 'frozen manual API mismatch '+label)
-                text,mapping = Emitter(checked).program_export(entry) if route == 'inline' else emit_shared(checked, entry)
+                text,mapping = export(checked, entry) if route == 'inline' else export(checked, entry, calls="shared")
                 program = folder / 'program.vive'; program.write_text(text)
                 (folder / 'api.json').write_text(json.dumps(api, indent=2)+'\n')
                 (folder / 'map.json').write_text(json.dumps(mapping, indent=2)+'\n')

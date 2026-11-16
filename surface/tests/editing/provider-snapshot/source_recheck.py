@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT))
-from surface.compiler.core_interface import CoreSourceRejected
+from surface.tools.core_interface import CoreSourceRejected
 from surface.tools import provider_snapshot as snapshot, resource_edit
 from surface.tools.edit import EditError
 
@@ -30,7 +30,7 @@ def main():
     report = dict(format='source-only-provider-recheck-v1', status='running', core_query=args.core_query,
         source_revision=subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
         source_dirty=bool(subprocess.check_output(['git', 'status', '--porcelain', '--',
-            'core', 'surface/tools', 'surface/compiler', str(HERE)], cwd=ROOT, text=True).strip()), cases=[])
+            'core', 'surface/tools', 'surface/vive', str(HERE)], cwd=ROOT, text=True).strip()), cases=[])
 
     def save():
         p = out/'report.tmp'; p.write_text(json.dumps(report, indent=2)+'\n'); p.replace(out/'report.json')

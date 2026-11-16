@@ -12,10 +12,8 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 CORE = ROOT / 'core'
 sys.path.insert(0, str(ROOT))
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.frontend import Checked
-from surface.compiler.owned_products import check_product
-from surface.compiler.owned_product_core import plan_for_product
+from surface.tests.fixtures.owned_product import product
+from surface.tests.native import Provider, check
 from surface.tools.provider_snapshot import decode
 
 
@@ -47,13 +45,13 @@ def main():
         require(text.count(old) == 1, 'review maintained reader change')
         reader.write_text(text.replace(old, '("fault", toJson result.fault), ("reference_elements_held", toJson result.elementsHeld)]))'))
         roots, modules, sdk = helper.lean_project_closure()
-        paths = [ROOT / p for p in git('ls-files', 'surface/compiler', 'surface/tools', 'surface/experiments').splitlines() if Path(p).suffix in ('.py', '.lean')]
+        paths = [ROOT / p for p in git('ls-files', 'core/Vive/Surface', 'surface/tools', 'surface/tests/native.py', 'surface/tests/fixtures/owned_product.py').splitlines() if Path(p).suffix in ('.py', '.lean')]
         paths += list(HERE.glob('*')); paths += [helper_path, helper.REFERENCE, CORE / 'lean-toolchain']
         paths += [v['source'] for v in modules.values()] + list((CORE / 'runtime').glob('*.h'))
         require(not git('status', '--porcelain', '--untracked-files=no', '--', 'core', *paths), 'guarded sources must be clean')
         inputs = {str(p): guarded(p) for p in sorted(set(paths)) if p.is_file()}; inputs[str(reader)] = guarded(reader)
         artifacts = {n: guarded(v['artifact']) for n, v in modules.items()}
-        tools = {n: CORE / '.lake/build/bin' / n for n in ('vive', 'nativeC', 'declarations')}
+        tools = {n: CORE / '.lake/build/bin' / n for n in ('vive', 'nativeC', 'declarations', 'surfaceCompiler')}
         tools.update(lake=args.lake, lean=args.lake.parent / 'lean', cc=Path(cc), python=Path(sys.executable).resolve())
         before = {n: dict(path=str(p), **guarded(p)) for n, p in tools.items()}; snapshots = []
         report.update(revision=head, core_tree=git('rev-parse', 'HEAD:core'), inputs=inputs, tools_before=before, packet=packet, fixture_pin='ef5a21d84', build_provenance='UNKNOWN prebuilt executable association; no automatic build', lean_closure=dict(roots=roots, modules={n: dict(source=str(v['source']), imports=v['imports']) for n, v in modules.items()}, artifacts_before=artifacts, sdk_boundaries=sdk))
@@ -85,13 +83,12 @@ def main():
         expected_closure[str(staged_provider)] = staged_provider.read_text()
         require(dict(staged.sources) == expected_closure, 'relocated provider closure differs')
         report['providers_before'] = [dict(entry=s.entry, revision=s.revision, sources=s.sources, interface=s.interface) for s in snapshots]
-        checked = Checked((HERE / 'binding.vive').read_text(), CoreLibrary(staged_provider, staged.interface))
-        product = check_product(checked, 'Bundle', core_name=packet['product'], owner_field='data', owner_nominal='Numbers', metadata=[('first', 'Meta'), ('second', 'Meta')])
-        plan = plan_for_product(product)
-        require(plan.terminal_procedure == packet['terminal'] and list(plan.source_singletons) == packet['source_terminal_singletons'], 'selected terminal differs')
-        report['semantic_product'] = dict(logical=product.logical_fields, physical=product.core_fields, metadata=[dict(name=f.name, kind=f.kind, bounds=f.bounds) for f in product.metadata])
+        model = check((HERE / 'binding.vive').read_text(), Provider(staged_provider, staged.interface))
+        plan = product(model, [('data','Numbers'), ('first','Meta'), ('second','Meta')], core_name=packet['product'])
+        require(plan['terminalProcedure'] == packet['terminal'] and plan['sourceSingletons'] == packet['source_terminal_singletons'], 'selected terminal differs')
+        report['semantic_product'] = dict(logical=plan['logicalFields'], physical=plan['coreFields'], metadata=plan['metadata'])
         caller = (HERE / 'caller.vive').read_text(); require(caller.count(packet['marker']) == 1, 'caller marker changed')
-        original_code = caller.replace(packet['marker'], plan.render())
+        original_code = caller.replace(packet['marker'], plan['core'])
         mutations = [('original', None, None), ('always-ok-finish', 'refused:\n  return err', 'refused:\n  return ok'), ('always-err-finish', 'done:\n  return ok', 'done:\n  return err'), ('metadata-swap', 'pack box child s0 s1', 'pack box child s1 s0')]
         api = None
         for name, old, new in mutations:

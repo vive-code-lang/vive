@@ -5,9 +5,13 @@ import json
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
+sys.path.insert(0, str(ROOT))
+from surface.tests.compiler_sources import compiler_paths
+
 CORE = ROOT / 'core'
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('out', type=Path)
@@ -15,12 +19,12 @@ parser.add_argument('--head', required=True)
 args = parser.parse_args()
 OUT = args.out.resolve()
 OUT.mkdir(parents=True, exist_ok=False)
-TOOLS = {name: CORE / '.lake/build/bin' / name for name in ('vive','nativeC')}
+TOOLS = {name: CORE / '.lake/build/bin' / name for name in ('surfaceCompiler', 'vive','nativeC')}
 TOOLS.update(lake=ROOT / '.local/spec-tools/lean-4.19.0-linux/bin/lake',
              cc=Path(shutil.which('cc')).resolve())
 crc = ROOT / 'surface/tests/algorithms/crc32'
 paths = [*HERE.glob('*'), *crc.joinpath('direct').glob('*'), crc/'CASES.json',
-         *(ROOT/'surface/compiler').glob('*.py'), *(ROOT/'surface/tools').glob('*.py')]
+         *compiler_paths(ROOT), *(ROOT/'surface/tools').glob('*.py')]
 
 
 def require(value, message):
@@ -144,8 +148,6 @@ try:
     shutil.copy2(HERE/'Reference.lean',OUT/'Reference.lean')
     fixture=OUT/'captured'/HERE.relative_to(ROOT)
     packet=json.loads((fixture/'CASES.json').read_text())
-    import sys
-    sys.path.insert(0,str(ROOT))
     cli=[sys.executable,ROOT/'surface/vive','emit-core-exports']
     for calls in ('inline','shared'):
         for kind,filename in [('bytes','bytes.vive'),('span','words.vive')]:

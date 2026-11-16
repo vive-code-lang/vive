@@ -9,9 +9,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.frontend import Checked, Emitter
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Provider, check, export
 from surface.tests.cross_layer.processes import run_process
 
 FAMILY = ROOT / 'surface/tests/libraries/borrowed-bytes/window-outcomes'
@@ -152,13 +150,13 @@ def main():
                         label = ('guard-' if guard else '') + strategy + '-' + storage + '-' + entry
                         directory = out / label
                         directory.mkdir()
-                        library = CoreLibrary(provider, interface, directory,
+                        library = Provider(provider, interface, directory,
                             experimental_word_outcomes=True, experimental_byte_views=True)
-                        checked = Checked(source, library)
+                        checked = check(source, library)
                         assert checked.api()['profile'] == 'scalar-0-internal-byte-views'
                         options = dict(temporary_outputs=storage != 'ordinary', lazy_locals=storage == 'lazy')
-                        text, mapping = (Emitter(checked, **options).program_export(entry) if strategy == 'inline'
-                                         else emit_shared(checked, entry, **options))
+                        text, mapping = (export(checked, entry, **options) if strategy == 'inline'
+                                         else export(checked, entry, **options, calls="shared"))
                         assert text.count('private proc surface_byte_outcome_') == 1
                         assert all(1 <= m['core_line'] <= len(text.splitlines()) for m in mapping)
                         program = directory / 'program.vive'

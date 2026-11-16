@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Qualify explicit candidate byte profiles without enabling normal tools."""
+"""Compare explicit candidate byte admission with the raw control profile."""
 import argparse
 import json
 import os
@@ -10,11 +10,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 from surface.tests.retained_evidence.core_source import matches_fixture
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.frontend import Checked, Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.profiles import DEFAULT_SOURCE_PROFILE, SourceProfile
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, Provider, check, export, load
 from surface.tests.cross_layer.processes import run_process
 
 FAMILY = ROOT / 'surface/tests/libraries/borrowed-bytes'
@@ -37,7 +33,7 @@ def main():
     lake, out = args.lake.absolute(), args.artifacts.resolve()
     out.mkdir(parents=True, exist_ok=False)
     core = ROOT / 'core/.lake/build/bin'
-    paths = ['core', 'surface/compiler', 'surface/tools', 'surface/tests/cross_layer', str(FAMILY.relative_to(ROOT))]
+    paths = ['core', 'surface/tests/native.py', 'surface/tools', 'surface/tests/cross_layer', str(FAMILY.relative_to(ROOT))]
 
     def git(*argv):
         return subprocess.check_output(['git', *argv], cwd=ROOT, text=True).strip()
@@ -48,7 +44,12 @@ def main():
         assert git('rev-parse', 'HEAD') == pin and not git('status', '--porcelain', '--', *paths)
 
     unchanged()
-    assert DEFAULT_SOURCE_PROFILE is SourceProfile.CONTROL
+    try:
+        check('module bytes;pub run(view b:Bytes)->Bool{return true;}', source_profile='control')
+    except Diagnostic:
+        pass
+    else:
+        raise AssertionError('raw control admitted a byte view')
     assert not git('diff', built, pin, '--', 'core')
     freezes = {}
     for revision, names in ((args.candidate_freeze, ['candidate.json']),
@@ -67,7 +68,7 @@ def main():
     runtime = json.loads((HERE / 'candidate-runtime.json').read_text())
     identity = json.loads((HERE / 'resource-identity.json').read_text())
     data = dict(status='running', route='private-source-byte-profile-v1', source_revision=pin,
-        core_tools_built_from=built, freezes=freezes, source_dirty=False, normal_byte_admission=False,
+        core_tools_built_from=built, freezes=freezes, source_dirty=False, control_profile='control', candidate_profile='readonly-bytes',
         commands=[], providers=[], artifacts=[], refusals=[], legacy=[], observations=[],
         core_admissions=0, reference_observations=0, native_observations=0)
 
@@ -140,7 +141,7 @@ def main():
 
         def library(name, directory, *, legacy=False):
             path, interface = providers[name]
-            return CoreLibrary(path, interface, directory, experimental_word_outcomes=True,
+            return Provider(path, interface, directory, experimental_word_outcomes=True,
                                source_byte_bindings=not legacy, experimental_byte_views=legacy)
 
         for row in candidate['accepted']:
@@ -153,7 +154,7 @@ def main():
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(text)
             provider = library(row['provider'], directory) if row['provider'] else None
-            checked = load(directory / candidate['entry_file'], provider, source_profile=SourceProfile.READONLY_BYTES)
+            checked = load(directory / candidate['entry_file'], provider, source_profile='readonly-bytes')
             api = checked.api(row['entry'])
             assert api['profile'] == row['profile']
             for strategy in ('inline', 'shared'):
@@ -165,11 +166,10 @@ def main():
                     # Never repair or rewrite generated Core after emission.
                     emission_provider = library(row['provider'], product_dir) if row['provider'] else None
                     emission = load(directory / candidate['entry_file'], emission_provider,
-                                    source_profile=SourceProfile.READONLY_BYTES)
+                                    source_profile='readonly-bytes')
                     assert emission.api(row['entry']) == api
                     options = dict(temporary_outputs=storage != 'ordinary', lazy_locals=storage == 'lazy')
-                    text, mapping = (Emitter(emission, **options).program_export(row['entry']) if strategy == 'inline'
-                                     else emit_shared(emission, row['entry'], **options))
+                    text, mapping = export(emission, row['entry'], calls=strategy, **options)
                     program = product_dir / 'program.vive'
                     program.write_text(text)
                     data['artifacts'].append(dict(subject=label, files=files, api=api, core=norm(text), mapping=mapping))
@@ -184,7 +184,7 @@ def main():
             source.write_text(row['source'])
             provider = library(row['provider'], directory) if row['provider'] else None
             try:
-                load(source, provider, source_profile=SourceProfile.READONLY_BYTES)
+                load(source, provider, source_profile='readonly-bytes')
                 raise AssertionError('unexpected Source admission: ' + row['id'])
             except Diagnostic as error:
                 assert error.code == row['diagnostic']
@@ -197,8 +197,8 @@ def main():
         for name, source_path, entries in legacy_cases:
             directory = out / ('legacy-' + name)
             directory.mkdir()
-            legacy = Checked(source_path.read_text(), library(name, directory, legacy=name != 'resource-identity'))
-            selected = Checked(source_path.read_text(), library(name, directory), source_profile=SourceProfile.READONLY_BYTES)
+            legacy = check(source_path.read_text(), library(name, directory, legacy=name != 'resource-identity'))
+            selected = check(source_path.read_text(), library(name, directory), source_profile='readonly-bytes')
             if name == 'resource-identity':
                 assert selected.api() == legacy.api() and selected.api()['fingerprint'] == identity['expected_fingerprint']
             for entry in entries:
@@ -206,8 +206,7 @@ def main():
                     for storage in ('ordinary', 'temporary', 'lazy'):
                         options = dict(temporary_outputs=storage != 'ordinary', lazy_locals=storage == 'lazy')
                         def emit(checked):
-                            return (Emitter(checked, **options).program_export(entry) if strategy == 'inline'
-                                    else emit_shared(checked, entry, **options))
+                            return export(checked, entry, calls=strategy, **options)
                         text, mapping = emit(selected)
                         assert (text, mapping) == emit(legacy)
                         label = name + '-' + entry + '-' + strategy + '-' + storage
@@ -223,7 +222,7 @@ def main():
         assert data['native_observations'] == runtime['expected_native_observations'] == 1296
         data['status'] = 'passed'
         save()
-        print('PASS: private candidate;48 new artifacts/48 exact legacy products;216 Reference/1296 native;normal defaults closed')
+        print('PASS: private candidate;48 new artifacts/48 exact legacy products;216 Reference/1296 native;raw control closed')
     except BaseException:
         data['status'] = 'failed'
         save()

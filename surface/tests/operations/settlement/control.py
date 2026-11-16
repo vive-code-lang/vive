@@ -12,6 +12,8 @@ ROOT=HERE.parents[3]
 CORE=ROOT/'core'
 
 
+sys.path.insert(0,str(ROOT))
+
 def main():
     if not __debug__:
         raise SystemExit('qualification requires assertions')
@@ -31,6 +33,9 @@ def main():
     parser.add_argument('--source-module',action='store_true',help='qualify the internal module loader gate; no public CLI admission')
     parser.add_argument('--public-source',action='store_true',help='require normal CLI emission; fails until public admission, with no internal fallback')
     args=parser.parse_args()
+    if args.planned and not (args.source and args.provider_scoped and (args.public_source or args.source_module)):
+        from surface.tests.operations.historical import replay
+        raise SystemExit(replay(__file__,ROOT,args.core_tools_built_from,args.lake,args.artifacts))
     if args.source_module and not args.provider_scoped:parser.error('--source-module requires --provider-scoped')
     if args.public_source and (not args.provider_scoped or args.source_module):
         parser.error('--public-source requires --provider-scoped without --source-module')
@@ -49,7 +54,7 @@ def main():
     tools=subprocess.check_output(['git','rev-parse',args.core_tools_built_from],cwd=ROOT,text=True).strip()
     subprocess.run(['git','diff','--exit-code',tools,'--','core'],cwd=ROOT,check=True,capture_output=True)
     status=['git','status','--porcelain','--','surface/tests/operations/settlement','surface/tests/results/Reference.lean','core']
-    if args.planned: status += ['surface/compiler']
+    if args.planned: status += ['core/Vive/Surface']
     if args.public_source: status += ['surface/tools']
     fixtures=HERE/'generation' if args.generation else HERE
     client_fixtures=HERE/'nested/ambient' if args.ambient else fixtures
@@ -66,7 +71,7 @@ def main():
     if args.provider_scoped: report['source_kind']='experimental provider-scoped row: '+args.source
     if args.source_module:
         report['source_kind']='experimental module provider-scoped row: '+args.source
-        report['entry_route']='modules.load(experimental_nested=True)'
+        report.update(entry_route='modules.load(experimental_nested=True)',frontend='Lean')
     if args.public_source:
         report['source_kind']='public module provider-scoped row: '+args.source
         report['entry_route']='normal public CLI'
@@ -92,15 +97,8 @@ def main():
         if args.planned:
             assert not report['working_changes'], 'commit the planner and receiver before qualification'
             sys.path.insert(0,str(ROOT))
-            from surface.compiler.core_calls import CoreLibrary
-            from surface.compiler.operation_trees import derive, emit_private
-            from copy import deepcopy
-            frozen=json.loads((HERE/'nested/cases.json').read_text())['generation' if args.generation else 'baseline']
-            if args.ambient: frozen=json.loads((client_fixtures/'cases.json').read_text())['plan']
-            result_words=()
-            if args.declared_results:
-                declared=json.loads((HERE/'nested/source/result-frames.json').read_text())
-                frozen=declared['plan'];result_words=declared['result_words']
+            from surface.tests.native import Provider, load
+            from surface.tests.fixtures.operations import emit_unit
         cc=shutil.which('clang'); assert cc,'Clang required; no skipped native stage'
         run('clang-version',[cc,'--version'])
         provider=(CORE/'bench/resource/owned-read/protocol.vive').read_text()
@@ -133,7 +131,6 @@ def main():
                 interface=json.loads(run(label+'-provider-query',[ROOT/'surface/vive','core-api',path,
                     '--lake',lake,'--core-query','compiled']))
                 if args.source:
-                    from surface.compiler.operation_source import probe
                     candidate=HERE/'nested/source'
                     if args.named_results: candidate=candidate/'named'
                     if args.result_row: candidate=candidate/'row'
@@ -144,7 +141,7 @@ def main():
                         old,new=('reused:1','reused:0') if result_mode!='positional-control' else ('return (1','return (0')
                         assert authored.count(old)==1
                         authored=authored.replace(old,new)
-                    checked_library=CoreLibrary(path,interface,output_directory=directory)
+                    checked_library=Provider(path,interface,output_directory=directory)
                     if args.public_source:
                         authored_path=directory/'client.surface.vive';authored_path.write_text(authored)
                         emitted_path=directory/'emitted.vive';mapping_path=directory/'client.map.json'
@@ -157,30 +154,10 @@ def main():
                             '--output',emitted_path,'--map',mapping_path])
                         source=emitted_path.read_text();mappings=json.loads(mapping_path.read_text())['mappings']
                     elif args.source_module:
-                        from surface.compiler.modules import load
-                        from surface.compiler.operation_units import emit_unit
                         authored_path=directory/'client.surface.vive';authored_path.write_text(authored)
                         checked=load(authored_path,checked_library,experimental_nested=True)
                         source,mappings=emit_unit(checked,'finish')
-                    else:
-                        unit=probe(authored,checked_library,source_name=str(candidate.relative_to(ROOT)),result_mode=result_mode)
-                        source,mappings=unit.emit()
                     (directory/'client.map.json').write_text(json.dumps(mappings,indent=2)+'\n')
-                else:
-                    tree=deepcopy(frozen)
-                if not args.source and label=='claim-retired-after-reuse':
-                    changed=0
-                    def wrong_reuse(actions):
-                        nonlocal changed
-                        for action in actions:
-                            if action=={'set':'reused','value':1}:
-                                action['value']=0; changed+=1
-                            if 'call' in action:
-                                wrong_reuse(action['ok']); wrong_reuse(action['err'])
-                    wrong_reuse(tree['arms']['ok']); assert changed>0
-                if not args.source:
-                    plan=derive(CoreLibrary(path,interface),tree['operation'],tree['arms'],result_words=result_words)
-                    source='import protocol.vive\n\n'+emit_private(plan,'finish')
                 assert forward.count('call finish ')==1
                 forward=forward.replace('call finish ','call surface_finish ')
             path.write_text(library+'\n'+(fixtures/'driver.vive.inc').read_text())

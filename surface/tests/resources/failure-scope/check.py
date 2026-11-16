@@ -18,6 +18,7 @@ sys.path.insert(0, str(ROOT))
 native = importlib.import_module('surface.tests.resources.stored-choice.lossless.check')
 reference = importlib.import_module('surface.tests.resources.stored-choice.lossless.reference_check')
 BAD = 'second-finalizer-error-5'
+NATIVE_SCOPE = 'The native Surface research profile emits these programs for Core Reference and physical native execution. The ordinary CLI also checks each frozen source.'
 SCOPE = ('Finite isolated syntax experiment, not public admission. Native observes physical '
          'allocations/descriptors and events; Reference uses checked scripted leaves, actual '
          'frames and allocation attempts. No general provider/native equivalence proof, '
@@ -99,7 +100,7 @@ def main():
     p.add_argument('--core-tools-built-from', required=True)
     p.add_argument('--source-suite', choices=('original','admission-neighbors'), default='original')
     p.add_argument('--normal', action='store_true', help='exercise ordinary CLI admission and emission')
-    p.add_argument('--temporary-outputs', action='store_true', help='opt-in Python emitter; requires --normal source admission')
+    p.add_argument('--temporary-outputs', action='store_true', help='opt-in temporary-word emitter; requires --normal source admission')
     p.add_argument('--lazy-locals', action='store_true', help='separate scalar-local experiment; implies --temporary-outputs')
     p.add_argument('--omit-scratch-drops', action='store_true')
     args = p.parse_args()
@@ -117,13 +118,13 @@ def main():
     built = subprocess.check_output(['git', 'rev-parse', args.core_tools_built_from], cwd=ROOT, text=True).strip()
     assert revision == built
     assert not subprocess.check_output(['git', 'status', '--porcelain', '--', 'core',
-        'surface/compiler', 'surface/tools', str(HERE.relative_to(ROOT)),
+        'surface/tests/native.py', 'surface/tools', str(HERE.relative_to(ROOT)),
         str(BASE.relative_to(ROOT))], cwd=ROOT, text=True).strip()
     contract = profile_contract(args.source_suite)
     policies, forms = corpus() if args.source_suite == 'original' else admission_corpus()
-    report = dict(status='running', source_revision=revision, core_tools_built_from=built,
+    report = dict(status='running', source_revision=revision, core_tools_built_from=built, surface_frontend='lean',
         working_changes=[], commands=[], runs=[], source_checks=[], native_observations=0,
-        reference_observations=0, public_admission=args.normal, scope=('Normal CLI qualification against frozen policy histories; finite evidence only.' if args.normal else contract['scope']),
+        reference_observations=0, public_admission=args.normal, scope=('Normal CLI qualification against frozen policy histories; finite evidence only.' if args.normal else NATIVE_SCOPE),
         source_files=[str(path.relative_to(ROOT)) for path in sorted(HERE.iterdir()) if path.is_file()],
         oracle_freezes=dict(original='5372a473', keep='cdf7bb2c', malformed='ca73fe1b'))
     if args.normal:
@@ -194,7 +195,7 @@ def main():
         receipt = json.loads(run(label + '-emit', [sys.executable, HERE / 'emit.py', client,
             '--provider', provider, '--interface', interface, '--output', destination, '--calls', strategy]))
         assert receipt['status'] == 'checked-experimental'
-        assert receipt['report']['ordinary_custody_rechecked'] and not receipt['report']['public_admission']
+        assert receipt['report']['ownership_checked'] and not receipt['report']['public_admission']
         assert json.loads(destination.with_suffix('.map.json').read_text())['mappings']
 
     def manual(policy, directory, provider):
@@ -225,30 +226,20 @@ def main():
         for name, form in forms.items():
             client = clients / (name + '.vive')
             client.write_text(form['source'])
-            if args.normal:
-                accepted = form['admission'] == 'admit'
-                value = run(name + '-normal-check', [ROOT / 'surface/vive', 'check', client,
-                    '--core-library', provider, '--core-query', 'compiled', '--lake', lake],
-                    expected_exit=0 if accepted else 2, diagnostic_stderr=not accepted)
-                normal = json.loads(value)
-                diagnostic = normal
-            else:
-                refused = json.loads(run(name + '-normal-refusal', [ROOT / 'surface/vive', 'check', client,
-                    '--core-library', provider, '--core-query', 'compiled', '--lake', lake],
-                    expected_exit=2, diagnostic_stderr=True))
-                diagnostic = refused['diagnostic']
-                assert diagnostic['code'] == 'S_UNSUPPORTED'
-                assert diagnostic['message'] == 'statement is outside scalar-0'
+            accepted = form['admission'] == 'admit'
+            normal = json.loads(run(name + '-normal-check', [ROOT / 'surface/vive', 'check', client,
+                '--core-library', provider, '--core-query', 'compiled', '--lake', lake],
+                expected_exit=0 if accepted else 2, diagnostic_stderr=not accepted))
             probe = json.loads(run(name + '-isolated-check', [sys.executable, HERE / 'emit.py', client,
                 '--provider', provider, '--interface', interface],
                 expected_exit=0 if form['admission'] == 'admit' else 2))
             assert probe['status'] == ('checked-experimental' if form['admission'] == 'admit' else 'rejected')
-            if args.normal and form['admission'] != 'admit':
+            if not accepted:
                 expected = 'S_IMPORT' if name == 'unresolved-import' else probe['diagnostic']['code']
                 assert normal['diagnostic']['code'] == expected
             if form.get('diagnostic'):
                 assert probe['diagnostic']['code'] == form['diagnostic']
-            report['source_checks'].append(dict(id=name, normal=diagnostic, isolated=probe))
+            report['source_checks'].append(dict(id=name, normal=normal, isolated=probe))
         retained = out / 'retained'
         retained.mkdir()
         retained_provider = retained / 'provider.vive'
@@ -339,10 +330,10 @@ def main():
                 save()
         assert report['native_observations'] == contract['native']
         assert report['reference_observations'] == contract['reference']
-        report.update(status='passed', admitted_source_forms=contract['admitted'], normal_source_refusals=contract['refused'] if args.normal else contract['normal'],
+        report.update(status='passed', admitted_source_forms=contract['admitted'], normal_source_refusals=contract['refused'],
                       isolated_source_refusals=contract['refused'], retained_owner_source_refusals=1)
         save()
-        print(f"PASS: {contract['native']} native and {contract['reference']} scripted Reference observations; route={'normal CLI' if args.normal else 'isolated / normal closed'}")
+        print(f"PASS: {contract['native']} native and {contract['reference']} scripted Reference observations; route={'normal CLI' if args.normal else 'isolated native profile'}")
     except BaseException:
         report['status'] = 'failed'
         save()

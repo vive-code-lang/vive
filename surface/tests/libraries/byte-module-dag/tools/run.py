@@ -9,6 +9,9 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[4]
+sys.path.insert(0, str(ROOT))
+from surface.tests.compiler_sources import compiler_paths
+
 CORE = ROOT / 'core'
 p = argparse.ArgumentParser(description=__doc__)
 p.add_argument('out', type=Path)
@@ -16,7 +19,7 @@ p.add_argument('--head', required=True)
 a = p.parse_args()
 OUT = a.out.resolve()
 OUT.mkdir(parents=True, exist_ok=False)
-TOOLS = {name: CORE / '.lake/build/bin' / name for name in ['vive', 'nativeC']}
+TOOLS = {name: CORE / '.lake/build/bin' / name for name in ['surfaceCompiler', 'vive', 'nativeC']}
 TOOLS.update(lake=ROOT / '.local/spec-tools/lean-4.19.0-linux/bin/lake',
              cc=Path(shutil.which('gcc')).resolve())
 
@@ -34,7 +37,7 @@ def head():
     return subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
 
 
-inputs = [*sorted((ROOT / 'surface/compiler').glob('*.py')),
+inputs = [*compiler_paths(ROOT),
           *sorted((ROOT / 'surface/tools').glob('*.py')),
           *sorted(f for f in HERE.parent.rglob('*') if f.is_file() and '__pycache__' not in f.parts),
           ROOT / 'surface/std/bytes.vive', ROOT / 'surface/std/be.vive']

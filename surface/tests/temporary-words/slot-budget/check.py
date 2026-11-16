@@ -9,10 +9,7 @@ import sys
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parents[3]
 sys.path.insert(0,str(ROOT));sys.path.insert(0,str(ROOT/'surface/tests'))
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.modules import load
-from surface.compiler.frontend import Emitter, Diagnostic
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, Provider, export, load
 from propagation.transport import caller
 
 
@@ -63,9 +60,9 @@ def main():
                             if not wanted:diagnostic=json.loads(r.stderr)['diagnostic']
                         else:
                             try:
-                                checked=load(source,CoreLibrary(provider,interface,directory))
-                                text,mapping=(Emitter(checked,temporary_outputs=True,lazy_locals=args.lazy_locals).program_export('run') if strategy=='inline'
-                                    else emit_shared(checked,'run',temporary_outputs=True,lazy_locals=args.lazy_locals))
+                                checked=load(source,Provider(provider,interface,directory))
+                                text,mapping=(export(checked, 'run', temporary_outputs=True, lazy_locals=args.lazy_locals) if strategy=='inline'
+                                    else export(checked, 'run', temporary_outputs=True, lazy_locals=args.lazy_locals, calls="shared"))
                                 target.write_text(text);target.with_suffix('.map.json').write_text(json.dumps(mapping))
                             except Diagnostic as error:diagnostic=error.record()
                         row=dict(provider=provider_name,sites=sites,strategy=strategy,mode=mode,admitted=diagnostic is None)

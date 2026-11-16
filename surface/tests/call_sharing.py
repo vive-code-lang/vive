@@ -107,7 +107,7 @@ def main():
             for strategy in ('inline', 'shared'):
                 label = str(count)+'-'+strategy
                 program = directory / (strategy+'.vive'); c = directory / (strategy+'.c')
-                _, emit_time = run(label+'-emit', [sys.executable, ROOT/'surface/vive', 'emit-core-export', fixture,
+                _, emit_time = run(label+'-emit', [ROOT/'surface/vive', 'emit-core-export', fixture,
                     '--entry', 'solve', '--calls', strategy, '--output', program, '--map', directory/(strategy+'.map.json')])
                 code, render_time = run(label+'-export', [native, 'export', program, 'surface_export', 'vive_sharing'])
                 c.write_text(code)
@@ -145,10 +145,10 @@ def main():
         fixture = directory / 'source.vive'; fixture.write_text(source(32))
         driver = directory / 'driver.c'; driver.write_text(DRIVER)
         program, c = directory / 'shared.vive', directory / 'shared.c'
-        refusal = subprocess.run([sys.executable, str(ROOT/'surface/vive'), 'emit-core-export',
+        refusal = subprocess.run([str(ROOT/'surface/vive'), 'emit-core-export',
             str(fixture), '--entry', 'solve'], cwd=ROOT, capture_output=True, text=True, timeout=120)
         assert refusal.returncode == 2 and json.loads(refusal.stderr)['diagnostic']['code'] == 'S_LIMIT'
-        run('capacity-emit', [sys.executable, ROOT/'surface/vive', 'emit-core-export', fixture,
+        run('capacity-emit', [ROOT/'surface/vive', 'emit-core-export', fixture,
             '--entry', 'solve', '--calls', 'shared', '--output', program])
         c.write_text(run('capacity-export', [native, 'export', program, 'surface_export', 'vive_sharing'])[0])
         results = []

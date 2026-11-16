@@ -12,10 +12,8 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 CORE = ROOT / 'core'
 sys.path.insert(0, str(ROOT))
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.frontend import Checked
-from surface.compiler.owned_product_core import plan_for_product
-from surface.compiler.owned_products import check_product
+from surface.tests.fixtures.owned_product import product
+from surface.tests.native import Provider, check
 from surface.tools.provider_snapshot import decode
 
 
@@ -48,11 +46,6 @@ def main():
         for name in ('CASES.json', 'caller.vive'):
             path = HERE / name
             require(path.read_bytes() == subprocess.check_output(['git', 'show', f'1b3c7a9a0:{path.relative_to(ROOT)}'], cwd=ROOT), 'frozen fixture differs: ' + name)
-        prototype = ROOT / 'surface/compiler/owned_product_core.py'
-        original = subprocess.check_output(['git', 'show', '16c39a49d:surface/experiments/owned_product_core.py'], cwd=ROOT)
-        require(prototype.read_bytes().startswith(original) and
-                prototype.read_bytes()[len(original):].startswith(b'\n\ndef plan_for_product('),
-                'reviewed physical worker implementation changed')
         packet = json.loads((HERE / 'CASES.json').read_text()); rows = packet['cases']
         require(len(rows) == 2, 'frozen cohort changed')
         reader = out / 'Reference.lean'; text = helper.REFERENCE.read_text()
@@ -60,20 +53,20 @@ def main():
         require(text.count(old) == 1, 'review Reference reader change')
         reader.write_text(text.replace(old, '("fault", toJson result.fault), ("reference_elements_held", toJson result.elementsHeld)]))'))
         roots, modules, sdk = helper.lean_project_closure()
-        paths = [ROOT / p for p in git('ls-files', 'surface/compiler', 'surface/tools', 'surface/experiments').splitlines() if Path(p).suffix in ('.py', '.lean')]
+        paths = [ROOT / p for p in git('ls-files', 'core/Vive/Surface', 'surface/tools', 'surface/tests/native.py', 'surface/tests/fixtures/owned_product.py').splitlines() if Path(p).suffix in ('.py', '.lean')]
         paths += [HERE / n for n in ('check.py', 'caller.vive', 'CASES.json')]
         paths += [ROOT / 'surface/tests/records/field-resources/source.vive', helper_path, helper.REFERENCE, CORE / 'lean-toolchain']
         paths += [v['source'] for v in modules.values()] + list((CORE / 'runtime').glob('*.h'))
         require(not git('status', '--porcelain', '--untracked-files=no', '--', 'core', *paths), 'guarded sources must be clean')
         inputs = {str(p): guarded(p) for p in sorted(set(paths))}; inputs[str(reader)] = guarded(reader)
         artifacts = {n: guarded(v['artifact']) for n, v in modules.items()}
-        tools = {n: CORE / '.lake/build/bin' / n for n in ('vive', 'nativeC', 'declarations')}
+        tools = {n: CORE / '.lake/build/bin' / n for n in ('vive', 'nativeC', 'declarations', 'surfaceCompiler')}
         tools.update(lake=args.lake, lean=args.lake.parent / 'lean', cc=Path(cc), python=Path(sys.executable).resolve())
         before = {n: dict(path=str(p), **guarded(p)) for n, p in tools.items()}
         report.update(revision=head, core_tree=git('rev-parse', 'HEAD:core'), inputs=inputs, tools_before=before,
                       build_provenance='UNKNOWN: prebuilt executable hashes; no automatic build',
                       lean_closure=dict(roots=roots, modules={n: dict(source=str(v['source']), imports=v['imports']) for n, v in modules.items()}, artifacts_before=artifacts, sdk_boundaries=sdk),
-                      fixture_pin='1b3c7a9a0', prototype_pin='16c39a49d (unchanged prefix; descriptor adapter at producing revision)', packet=packet)
+                      fixture_pin='1b3c7a9a0', packet=packet)
         snapshot = None
         def guard():
             require(git('rev-parse', 'HEAD') == head, 'HEAD changed')
@@ -92,20 +85,17 @@ def main():
         snapshot = decode(provider, json.loads(run('provider-before', [tools['declarations'], '--snapshot', provider])))
         report['provider'] = dict(entry=snapshot.entry, revision=snapshot.revision, sources=snapshot.sources, interface=snapshot.interface)
         for name, _ in snapshot.sources: inputs[name] = guarded(Path(name))
-        checked = Checked((ROOT / 'surface/tests/records/field-resources/source.vive').read_text(), CoreLibrary(provider, snapshot.interface))
-        product = check_product(checked, 'Bundle', core_name=packet['product'],
-                                owner_field='data', owner_nominal='Numbers',
-                                metadata=[('first', 'Wide'), ('second', 'Wide')])
-        plan = plan_for_product(product)
-        report['semantic_product'] = dict(module=product.module, name=product.name,
-            logical_fields=product.logical_fields, physical_fields=product.core_fields,
-            metadata=[dict(name=f.name, kind=f.kind, bounds=f.bounds) for f in product.metadata],
+        model = check((ROOT / 'surface/tests/records/field-resources/source.vive').read_text(),
+                      Provider(provider, snapshot.interface))
+        plan = product(model, [('data','Numbers'), ('first','Wide'), ('second','Wide')], core_name=packet['product'])
+        report['semantic_product'] = dict(module=plan['module'], name=plan['name'],
+            logical_fields=plan['logicalFields'], physical_fields=plan['coreFields'], metadata=plan['metadata'],
             limits='Descriptor-to-Core projection only; no Source constructor or runtime metadata guard grant')
-        require(plan.terminal_procedure == packet['terminal'] and list(plan.source_singletons) == packet['source_terminal_singletons'], 'checked plan differs from frozen contract')
+        require(plan['terminalProcedure'] == packet['terminal'] and plan['sourceSingletons'] == packet['source_terminal_singletons'], 'checked plan differs from frozen contract')
         caller = (HERE / 'caller.vive').read_text(); marker = '# OWNED_PRODUCT_DEFINITIONS'
         require(caller.count(marker) == 1, 'definition marker changed')
         caller = caller.replace(caller.splitlines()[0], 'import ' + os.path.relpath(provider, out), 1)
-        generated = caller.replace(marker, plan.render()); selected = 'pack box child s0 s1'
+        generated = caller.replace(marker, plan['core']); selected = 'pack box child s0 s1'
         require(generated.count(selected) == 1, 'fault selector changed')
         api = None
         for fault in (False, True):

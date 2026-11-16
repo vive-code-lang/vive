@@ -10,6 +10,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 sys.path.insert(0, str(ROOT))
+from surface.tests.compiler_sources import compiler_paths
 from surface.tests.cross_layer import word_tape
 
 
@@ -43,11 +44,11 @@ def main():
     out.mkdir(parents=True, exist_ok=False)
     files = [ROOT/'surface/std/search.vive', HERE/'CASES.json', HERE/'CONTRACT.md', HERE/'client.vive',
              HERE/'policy.vive', Path(__file__), ROOT/'surface/tests/cross_layer/word_tape.py',
-             word_tape.REFERENCE, *sorted((ROOT/'surface/compiler').glob('*.py'))]
+             word_tape.REFERENCE, *compiler_paths(ROOT)]
     identities = {str(path.relative_to(ROOT)):hashlib.sha256(path.read_bytes()).hexdigest() for path in files}
     report = dict(status='running', revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),
         inputs=identities, commands=[], reference=[], native=[],
-        tools={name:hashlib.sha256((word_tape.TOOLS/name).read_bytes()).hexdigest() for name in ['vive','nativeC']},
+        tools={name:hashlib.sha256((word_tape.TOOLS/name).read_bytes()).hexdigest() for name in ['surfaceCompiler', 'vive','nativeC']},
         limits='Sixteen reused sorted-search literals with two scalar projections, eight new manual window histories. Preconditions apply only to selected spans; no sortedness proof, fresh Core, native theorem, performance or whole-agent gate.')
     def save(): (out/'report.json').write_text(json.dumps(report,indent=2)+'\n')
     for path in files:

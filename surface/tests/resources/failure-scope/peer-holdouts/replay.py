@@ -62,7 +62,7 @@ def main():
         interface.write_text(run('interface', [tools/'declarations', provider]))
         emitted = json.loads(run('Surface expansion', [sys.executable, scope/'emit.py', client,
             '--provider', provider, '--interface', interface, '--output', source, '--calls', strategy]))
-        assert emitted['report']['ordinary_custody_rechecked'] and not emitted['report']['public_admission']
+        assert emitted['report']['ownership_checked'] and not emitted['report']['public_admission']
         return source, 'surface_export'
 
     def observe(receiver, policy, strategy, cases_for_run, stdout, expectation):

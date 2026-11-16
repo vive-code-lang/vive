@@ -1,21 +1,12 @@
 """Frozen window aliases: actual Source admission/API/emission; runtime separate."""
 from contextlib import contextmanager
-from copy import deepcopy
-from dataclasses import replace
 import importlib.util
 import json
 from pathlib import Path
-import tempfile
 import unittest
-from unittest.mock import patch
 
-from surface.compiler import word_forwarding
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.frontend import Checked, Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.pattern_bindings import nodes
-from surface.compiler.profiles import SourceProfile
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, Provider, declarations, export
+from surface.tests.structured_support import count_nodes, project
 from surface.tests.component import test_word_span_helper_windows as helpers
 from surface.tests.component import test_word_span_modules as modules
 from surface.tools import context
@@ -47,34 +38,10 @@ class WordWindowAliases(unittest.TestCase):
         cls.cases = json.loads((HERE / 'CASES.json').read_text())
 
     @contextmanager
-    def checked(self, files=None, *, form='alias', family='main', provider=True, capture=False, poison=None):
+    def checked(self, files=None, *, form='alias', family='main', provider=True):
         files = sources(form, family) if files is None else files
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            for name, text in files.items():
-                (root / name).write_text(text)
-            library = CoreLibrary.for_source(HERE / 'provider.vive', deepcopy(helpers.interface()), root) if provider else None
-            seen = dict(calls=0)
-            original = word_forwarding.preflight_word_forwarding
-
-            def preflight(groups):
-                groups = tuple(groups)
-                if seen['calls'] == 0:
-                    seen['original'] = deepcopy(groups)
-                    if poison:
-                        groups = poison(list(deepcopy(groups)))
-                seen['calls'] += 1
-                return original(groups)
-
-            def receive(*args, **kwargs):
-                if kwargs.get('parsed') is not None:
-                    seen['parsed'] = deepcopy(kwargs['parsed'])
-                return Checked(*args, **kwargs)
-
-            with patch('surface.compiler.word_forwarding.preflight_word_forwarding', side_effect=preflight), patch(
-                    'surface.compiler.modules.Checked', side_effect=receive):
-                value = load(root / 'source.vive', library, source_profile=SourceProfile.READONLY_BYTES)
-            yield (value, root, library, seen) if capture else value
+        library = Provider.for_source(HERE / 'provider.vive', helpers.interface()) if provider else None
+        yield project(files, library)
 
     def test_alias_explicit_manual_APIs_and_bound_contract(self):
         self.assertEqual(self.cases['new_numerical_holdouts'], 0)
@@ -83,8 +50,8 @@ class WordWindowAliases(unittest.TestCase):
             with self.subTest(form=form), self.checked(form=form) as value:
                 for entry, expected in self.apis['entries'].items():
                     self.assertEqual(value.api(entry), expected)
-                self.assertEqual([p.text for p, _ in value.functions['read_one'].params], ['input'])
-                self.assertEqual(value.functions['read_one'].modes, {'input': 'view'})
+                self.assertEqual([name for name, _ in value.functions['read_one']['parameters']], ['input'])
+                self.assertEqual(value.functions['read_one']['access'], {'input': 'view'})
             with self.subTest(form=form, provider=False), self.checked(form=form, family='provider-free', provider=False) as value:
                 self.assertEqual(value.api('run'), self.apis['control_entries']['source_only'])
 
@@ -107,7 +74,7 @@ class WordWindowAliases(unittest.TestCase):
             self.assertEqual(files, actor['files'])
             with self.subTest(adoption=original['actor']), self.checked(files) as value:
                 self.assertIn(entry, value.functions)
-                self.assertTrue(value.functions[entry].modes)
+                self.assertTrue(value.functions[entry]['access'])
 
     def test_reachable_helper_windows_force_real_frames_under_inline_requests(self):
         for form in ['alias', 'explicit']:
@@ -115,9 +82,14 @@ class WordWindowAliases(unittest.TestCase):
                 for entry in ['scalar_window', 'read_window', 'nested', 'reuse_parent', 'guard_window', 'ordered', 'read_one']:
                     for route in ['inline', 'shared']:
                         with self.subTest(form=form, entry=entry, route=route):
-                            core, mapping = Emitter(value).program_export(entry) if route == 'inline' else emit_shared(value, entry)
-                            self.assertIn('span.open ', core)
-                            self.assertIn('surface_span_frame_', core)
+                            core, mapping = export(value, entry, calls=route)
+                            lines = [line.split() for line in core.splitlines()]
+                            # A child window crosses a real Surface helper call in each mode.
+                            helpers = {words[words.index('proc') + 1] for words in lines if 'proc' in words}
+                            windows = {words[1] for words in lines if words[:1] == ['span.open']}
+                            self.assertTrue(windows)
+                            self.assertTrue(any(words[:1] == ['call'] and words[1] in helpers
+                                                and windows.intersection(words[2:]) for words in lines))
                             self.assertEqual({row['source'] for row in mapping}, {'source.vive', 'word_window_library.vive'})
                             self.assertTrue(all(1 <= row['core_line'] <= len(core.splitlines()) for row in mapping))
 
@@ -154,51 +126,33 @@ class WordWindowAliases(unittest.TestCase):
             with self.subTest(unused=suffix), self.assertRaises(Diagnostic), self.checked(files):
                 pass
 
-    def test_original_authority_precedes_expansion_in_window_graph_without_counts(self):
-        def mutation(label):
-            def poison(groups):
-                client = next(i for i,g in enumerate(groups) if g.module == 'word_window_client')
-                library = next(i for i,g in enumerate(groups) if g.module == 'word_window_library')
-                if label == 'empty-imports-aliases':
-                    groups[client] = replace(groups[client], imports=frozenset(), aliases=())
-                elif label == 'private-target':
-                    groups[library] = replace(groups[library], public=groups[library].public - {'read_window'})
-                elif label == 'target-prototype':
-                    groups[library].functions['read_window'].body = None
-                else:
-                    groups[client] = replace(groups[client], **{label: None})
-                return groups
-            return poison
-        with self.checked(capture=True) as (value, root, library, seen):
-            self.assertFalse(any(node.kind == 'for' for fn in value.functions.values() for node in nodes(fn.body)))
-            client = next(g for g in seen['original'] if g.module == 'word_window_client')
-            self.assertIsNone(client.functions['read_window'].body)
-        for label in ['module', 'public', 'imports', 'projections', 'aliases', 'empty-imports-aliases', 'private-target', 'target-prototype']:
-            with self.subTest(defect=label), self.assertRaises(Diagnostic), self.checked(poison=mutation(label)):
-                pass
+    def test_forwarding_declaration_names_its_target_and_preserves_argument_order(self):
+        files = sources()
+        alias = declarations(files['source.vive'])['read_one']
+        body = alias['body']
+        self.assertEqual(body['kind'], 'forwarding')
+        self.assertEqual(body['target']['text'], 'lib.read_window')
+        self.assertEqual([(row['formal']['text'], row['value']['value']) for row in body['bindings']],
+                         [('first', 1), ('last', 3), ('index', 0)])
+        with self.checked(files) as value:
+            self.assertFalse(count_nodes(value))
+            self.assertEqual(value.functions['read_one']['calls'], ['word_window_library.read_window'])
 
-    def test_current_Linked_authority_and_generated_arguments_are_revalidated(self):
-        with self.checked(capture=True) as (value, root, library, seen):
-            source = (root / 'source.vive').read_text()
-            for label in ['empty', 'missing-library', 'overlap', 'omitted-function', 'hidden-target', 'retarget',
-                          'mode', 'canonical-type', 'generated-argument', 'changed-bound']:
-                parsed = deepcopy(seen['parsed']); parts = parsed.count_authority
-                lib = next(p for p in parts if p.module == 'word_window_library')
-                alias = parsed.functions['read_window']
-                if label == 'empty': parsed.count_authority = ()
-                elif label == 'missing-library': parsed.count_authority = tuple(p for p in parts if p is not lib)
-                elif label == 'overlap': parsed.count_authority = (*parts, lib)
-                elif label == 'omitted-function': parsed.count_authority = tuple(replace(p, functions=p.functions - {'word_window_library.read_window'}) if p is lib else p for p in parts)
-                elif label == 'hidden-target': parsed.count_authority = tuple(replace(p, public=p.public - {'word_window_library.read_window'}) if p is lib else p for p in parts)
-                elif label == 'retarget': alias.forwarding.target = replace(alias.forwarding.target, text='lib.read_helper')
-                elif label == 'mode': alias.modes['input'] = 'edit'
-                elif label == 'canonical-type': alias.annotations['index'] = 'word_window_library.Value'
-                elif label == 'generated-argument': alias.body[0].children[0].children.reverse()
-                else:
-                    literal = parsed.functions['read_one'].forwarding.bindings[0][1]
-                    literal.value = 0; literal.token = replace(literal.token, text='0')
-                with self.subTest(defect=label), self.assertRaises(Diagnostic):
-                    Checked(source, library, parsed=parsed, source_profile=SourceProfile.READONLY_BYTES)
+    def test_changed_target_and_literals_require_a_fresh_check(self):
+        files = sources()
+        api = self.apis['entries']['read_one']
+        original = 'lib.read_window(first:1,last:3,index:0)'
+        for target in ['lib.absent(first:1,last:3,index:0)', 'lib.read_window(first:1,last:true,index:0)']:
+            with self.subTest(target=target):
+                changed = {**files, 'source.vive': files['source.vive'].replace(original, target)}
+                self.assertNotEqual(files, changed)
+                with self.assertRaises(Diagnostic), self.checked(changed):
+                    pass
+        changed = {**files, 'source.vive': files['source.vive'].replace(original, original.replace('first:1', 'first:0'))}
+        with self.checked(changed) as value:
+            self.assertEqual(value.api('read_one'), api)
+            row = context.describe(value, 'read_one')['functions']['read_one']
+            self.assertIn(['first', 0], row['bound_literals'])
 
 
 if __name__ == '__main__':

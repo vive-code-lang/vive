@@ -15,8 +15,8 @@ ROOT=HERE.parents[4]
 CORE=ROOT/'core'
 sys.path.insert(0,str(ROOT))
 
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.operation_trees import derive, emit_private
+from surface.tests.native import Provider, load
+from surface.tests.fixtures.operations import emit_unit
 from surface.tests.operations.retire.evidence import commands, passed
 
 PROFILES={'clang_O0':['-O0'],'clang_O2':['-O2'],
@@ -131,6 +131,9 @@ def main():
     parser.add_argument('--source-module',action='store_true',help='use the internal module loader gate')
     parser.add_argument('--public-source',action='store_true',help='require normal CLI check/emission with no internal fallback')
     args=parser.parse_args()
+    if not args.public_source and not (args.source_module and args.provider_scoped and args.source):
+        from surface.tests.operations.historical import replay
+        raise SystemExit(replay(__file__,ROOT,args.core_tools_built_from,args.lake,args.artifacts))
     if args.source_module and not args.provider_scoped:parser.error('--source-module requires --provider-scoped')
     if args.public_source and (not args.provider_scoped or args.source_module):
         parser.error('--public-source requires --provider-scoped without --source-module')
@@ -142,7 +145,7 @@ def main():
     revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
     tools=subprocess.check_output(['git','rev-parse',args.core_tools_built_from],cwd=ROOT,text=True).strip()
     assert tools==revision,'qualify source and tools at the same checkpoint'
-    status=['git','status','--porcelain','--','surface/compiler','surface/tests/operations/settlement',
+    status=['git','status','--porcelain','--','core/Vive/Surface','surface/tests/operations/settlement',
             'surface/tests/results/Reference.lean','core']
     if args.public_source:status+=['surface/tools']
     changes=subprocess.check_output(status,cwd=ROOT,text=True).splitlines()
@@ -160,7 +163,7 @@ def main():
     if args.provider_scoped:report['scope']='provider-scoped row forced ordinary exits; no public Surface nesting'
     if args.source_module:
         report['scope']='internal module provider-scoped forced ordinary exits; no public Surface nesting'
-        report['entry_route']='modules.load(experimental_nested=True)'
+        report.update(entry_route='modules.load(experimental_nested=True)',frontend='Lean')
     if args.public_source:
         report['scope']='public module provider-scoped forced ordinary exits'
         report['entry_route']='normal public CLI'
@@ -197,28 +200,11 @@ def main():
             path.write_text(provider)
             interface=json.loads(run(key+'-query',[ROOT/'surface/vive','core-api',path,'--lake',lake,'--core-query','compiled']))
             client=(fixtures/'direct.vive').read_text();forward=(fixtures/'forward.vive.inc').read_text()
-            if mode=='internal-plan':
-                tree=deepcopy(frozen['generation' if profile['generation'] else 'baseline'])
-                if mutant:
-                    changed=0
-                    def mutate(actions):
-                        nonlocal changed
-                        for action in actions:
-                            if 'call' not in action:continue
-                            if mutant['id']=='wrong-close-refusal-result' and action['call']=='close_ready':
-                                assert action['err'][0]=={'set':'reused','value':1}
-                                action['err'][0]['value']=0;changed+=1
-                            elif mutant['id']=='erase-observer-refusal-word' and action['call']=='fixture_read_generation':
-                                action['err'].insert(0,{'set':'following','value':0});changed+=1
-                            mutate(action['ok']);mutate(action['err'])
-                    mutate(tree['arms']['ok']);assert changed>0
-                client='import protocol.vive\n\n'+emit_private(derive(CoreLibrary(path,interface),tree['operation'],tree['arms']),'finish')
-            elif mode in ('experimental-source','public-source'):
-                from surface.compiler.operation_source import probe
+            if mode in ('experimental-source','public-source'):
                 filename=(source_corpus['mutation_clients'][mutant['id']] if mutant else
                           source_corpus['baseline_clients']['generation' if profile['generation'] else 'settlement'])
                 candidate=sources/filename
-                library=CoreLibrary(path,interface,output_directory=directory)
+                library=Provider(path,interface,output_directory=directory)
                 if args.public_source:
                     authored=directory/'candidate.vive';authored.write_text(candidate.read_text())
                     emitted=directory/'emitted.vive';mapping=directory/'client.map.json'
@@ -230,14 +216,9 @@ def main():
                         '--core-library',path,'--core-query','compiled','--lake',lake,'--output',emitted,'--map',mapping])
                     client=emitted.read_text();mappings=json.loads(mapping.read_text())['mappings']
                 elif args.source_module:
-                    from surface.compiler.modules import load
-                    from surface.compiler.operation_units import emit_unit
                     authored=directory/'candidate.vive';authored.write_text(candidate.read_text())
                     checked=load(authored,library,experimental_nested=True)
                     client,mappings=emit_unit(checked,'finish')
-                else:
-                    unit=probe(candidate.read_text(),library,source_name=str(candidate.relative_to(ROOT)),result_mode=result_mode)
-                    client,mappings=unit.emit()
                 (directory/'client.map.json').write_text(json.dumps(mappings,indent=2)+'\n')
             if mode!='hand-Core':
                 assert forward.count('call finish ')==1;forward=forward.replace('call finish ','call surface_finish ')

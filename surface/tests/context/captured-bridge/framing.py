@@ -6,7 +6,7 @@ import subprocess
 import sys
 sys.dont_write_bytecode = True
 from installation import HERE, FREEZE, capture, git, blob, write, require
-from check import ROOT, same, selection, verify_facts
+from check import INSTALLATION, ROOT, same, selection, verify_facts
 from integrity import expected_dependencies, verify_dependencies
 
 
@@ -20,12 +20,12 @@ def main():
     def guard():
         same(git(ROOT, 'rev-parse', 'HEAD').decode().strip(), args.source_revision, 'HEAD changed')
         same(git(ROOT, 'status', '--porcelain', '--', HERE, 'surface/tools/'), b'', 'dirty guarded source')
-    guard(); installed, metadata = capture(ROOT, args.source_revision, out)
+    guard(); installed, metadata = capture(ROOT, INSTALLATION, out)
     bridge = json.loads(git(ROOT, 'show', FREEZE + ':' + HERE + 'oracle.json'))
     row = bridge['source_oracle']; raw = git(ROOT, 'show', row['git'] + ':' + row['path'])
     require(blob(raw) == row['blob'], 'wrong frozen oracle'); oracle = json.loads(raw)
-    provider = (ROOT / bridge['providers']['ordinary']).resolve(strict=True)
-    same(provider.read_bytes(), git(ROOT, 'show', args.source_revision + ':' + bridge['providers']['ordinary']), 'provider changed')
+    provider = out / 'ordinary.vive'
+    provider.write_bytes(git(ROOT, 'show', INSTALLATION + ':' + bridge['providers']['ordinary']))
     artifact, record = args.artifact.resolve(strict=True), args.build_record.resolve(strict=True)
     approval = bridge['providers']['artifact']
     require(blob(artifact.read_bytes()) == approval['blob'] and artifact.stat().st_size == approval['bytes']

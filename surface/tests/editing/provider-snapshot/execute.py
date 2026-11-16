@@ -10,9 +10,9 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT))
-from surface.compiler.frontend import Diagnostic
 from surface.tools import resource_edit
 from surface.tools.edit import EditError
+from surface.tools.native_frontend import Diagnostic
 
 HERE = Path(__file__).resolve().parent
 
@@ -35,7 +35,7 @@ def main():
     report = dict(format='provider-bound-edit-v1', status='running', source_revision=git('rev-parse', 'HEAD'),
         core_tools_built_from=built, recheck=args.recheck, core_query=args.core_query,
         accepted_edits_via_cli=args.via_cli, cases_freeze='ae9c9a09',
-        source_dirty=bool(git('status', '--porcelain', '--', 'core', 'surface/tools', 'surface/compiler', str(HERE))),
+        source_dirty=bool(git('status', '--porcelain', '--', 'core', 'surface/tools', 'surface/vive', str(HERE))),
         commands=[], edits=[], reference_observations=0, native_observations=0)
 
     def save():

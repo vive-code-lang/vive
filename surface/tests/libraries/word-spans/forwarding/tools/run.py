@@ -10,6 +10,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[6]
 sys.path.insert(0, str(ROOT))
+from surface.tests.compiler_sources import compiler_paths
 from surface.tests.cross_layer.processes import run_process
 
 
@@ -45,7 +46,7 @@ def main():
     for original, name in [(Path(__file__), 'producer.py'), (here / 'tools/CASES.json', 'CASES.json'),
                            (here / 'APIS.json', 'APIS.json')]:
         shutil.copy2(original, out / name)
-    code_paths = [*sorted((ROOT / 'surface/compiler').glob('*.py')),
+    code_paths = [*compiler_paths(ROOT),
                   *sorted((ROOT / 'surface/tools').glob('*.py')), ROOT / 'surface/vive']
     code_digests = {}
     for path in code_paths:

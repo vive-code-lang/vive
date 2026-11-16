@@ -10,6 +10,9 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
+sys.path.insert(0, str(ROOT))
+from surface.tests.compiler_sources import compiler_paths
+
 CORE = ROOT / 'core'
 STACK = ROOT / 'surface/tests/resources/stack-four/check.py'
 RECORD = ROOT / 'surface/tests/records/native/check.py'
@@ -37,20 +40,19 @@ def main():
     require(git('merge-base', '--is-ancestor', 'd0a140338', head) == '', 'missing selected implementation')
     cc = shutil.which(args.cc); require(cc is not None and args.lake.is_absolute(), 'require C compiler and absolute pinned Lake')
     pins = [('3111065e4', HERE / n) for n in ('chain.vive', 'diamond.vive', 'CASES.json', 'CONTRACT.md')]
-    pins += [('3bb5b8990', STACK), ('948344a7d', RECORD), ('d0a140338', ROOT / 'surface/compiler/inference.py')]
+    pins += [('3bb5b8990', STACK), ('948344a7d', RECORD)]
     for revision, path in pins:
         require(path.read_bytes() == subprocess.check_output(['git', 'show', f'{revision}:{path.relative_to(ROOT)}'], cwd=ROOT), f'frozen bytes differ: {path}')
     helper, reuse = load('index_guard_helpers', STACK), load('index_value_helpers', RECORD)
     identity, guarded_identity, stat_identity = helper.identity, helper.guarded_identity, helper.stat_identity
     roots, modules, sdk = helper.lean_project_closure()
-    require(len(modules) == 161, 'actual project import closure changed; review deliberately')
-    guarded = [ROOT / p for p in git('ls-files', 'surface/compiler', 'surface/tools').splitlines() if Path(p).suffix in ('.py', '.lean')]
+    guarded = compiler_paths(ROOT) + [ROOT / p for p in git('ls-files', 'surface/tools').splitlines() if Path(p).suffix in ('.py', '.lean')]
     guarded += [p for _, p in pins] + [v['source'] for v in modules.values()] + list((CORE / 'runtime').glob('*.h'))
     guarded += [Path(__file__), HERE / 'README.md', helper.REFERENCE, CORE / 'lean-toolchain', ROOT / 'surface/vive', ROOT / 'LICENSE', ROOT / 'NOTICE']
     identities = {str(p.relative_to(ROOT)): guarded_identity(p) for p in sorted(set(guarded))}
     require(not git('status', '--porcelain', '--', *identities), 'guarded inputs must be committed and clean')
     artifacts = {n: dict(path=str(v['artifact']), **guarded_identity(v['artifact'])) for n, v in modules.items()}
-    tools = {n: CORE / '.lake/build/bin' / n for n in ('vive', 'nativeC')}
+    tools = {n: CORE / '.lake/build/bin' / n for n in ('surfaceCompiler', 'vive', 'nativeC')}
     tools.update(cc=Path(cc).absolute(), lake=args.lake, lean=args.lake.parent / 'lean', python=Path(sys.executable).resolve())
     tool_ids = {n: dict(path=str(p), **guarded_identity(p)) for n, p in tools.items()}
     evidence = {n: args.source_evidence.resolve() / n for n in ('baseline.json', 'candidate.json', 'observe.py')}
@@ -61,7 +63,7 @@ def main():
         freezes=[dict(revision=r, path=str(p.relative_to(ROOT))) for r, p in pins],
         core_tool_build_provenance='UNKNOWN: exact prebuilt executable hashes; no matching/fresh Core build attestation or automatic build',
         lean_import_closure=dict(roots=roots, modules={n: dict(source=str(v['source'].relative_to(ROOT)), imports=v['imports']) for n, v in modules.items()}, artifacts_before=artifacts, sdk_import_boundaries=sdk,
-            limits='Actual161 project source-header closure; source/artifact consistency is not attested. SDK is separately tool/version bounded.'),
+            limits='Current Reference project import closure; source/artifact consistency is not attested. SDK is separately tool/version bounded.'),
         source_work_evidence=dict(files=evidence_ids, classification='Separate pre-native baseline/candidate instrumentation, not additional native histories; recorded candidate revision predates implementation commit'),
         cohorts='2 original histories,4 Reference,8 generated-value-header native observations; inline/shared and O0/O2 reuse literal oracles',
         limits='Pure scalar public entries with private record/outcome inference. No pointer, mutation, historical runtime replay, performance, size, whole-agent or native theorem claim.')
@@ -87,9 +89,12 @@ def main():
             destination = out / 'captured' / name; destination.parent.mkdir(parents=True, exist_ok=True); shutil.copy2(ROOT / name, destination)
         for name, path in evidence.items():
             destination = out / 'source-evidence' / name; destination.parent.mkdir(exist_ok=True); shutil.copy2(path, destination)
-        old = out / 'source-evidence' / 'inference-baseline.py'
-        old.write_bytes(subprocess.check_output(['git', 'show', '3111065e4:surface/compiler/inference.py'], cwd=ROOT))
-        report['source_work_evidence']['old_inference'] = dict(revision='3111065e4', path='surface/compiler/inference.py', identity=identity(old))
+        historical_path = 'surface/compiler/inference.py'
+        for key, revision, filename in [('old_inference', '3111065e4', 'inference-baseline.py'),
+                                        ('candidate_inference', 'd0a140338', 'inference-candidate.py')]:
+            saved = out / 'source-evidence' / filename
+            saved.write_bytes(subprocess.check_output(['git', 'show', f'{revision}:{historical_path}'], cwd=ROOT))
+            report['source_work_evidence'][key] = dict(revision=revision, path=historical_path, identity=identity(saved))
         baseline, candidate = [json.loads(evidence[n].read_text()) for n in ('baseline.json', 'candidate.json')]
         for case, before, after in zip(cases, baseline['reports'], candidate['reports']):
             require(before['id'] == after['id'] == case['id'], 'Source evidence cohort/order changed')

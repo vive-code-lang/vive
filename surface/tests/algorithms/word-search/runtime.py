@@ -10,6 +10,9 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
+sys.path.insert(0, str(ROOT))
+from surface.tests.compiler_sources import compiler_paths
+
 CORE = ROOT / 'core'
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('phase', choices=('core', 'source'))
@@ -18,7 +21,7 @@ parser.add_argument('--core-report', type=Path)
 args = parser.parse_args()
 OUT = args.out.resolve()
 OUT.mkdir(parents=True, exist_ok=False)
-TOOLS = {name: CORE / '.lake/build/bin' / name for name in ('vive', 'nativeC')}
+TOOLS = {name: CORE / '.lake/build/bin' / name for name in ('surfaceCompiler', 'vive', 'nativeC')}
 TOOLS.update(lake=ROOT / '.local/spec-tools/lean-4.19.0-linux/bin/lake',
              cc=Path(shutil.which('cc')).resolve())
 
@@ -39,7 +42,7 @@ def head():
 paths = [*HERE.glob('*'), CORE / 'std/search.vive',
          ROOT / 'surface/tests/libraries/word-spans/SpanReference.lean',
          ROOT / 'surface/tests/libraries/word-spans/window-forwarding/observer.py',
-         *(ROOT / 'surface/compiler').glob('*.py')]
+         *compiler_paths(ROOT)]
 frozen = {str(path.relative_to(ROOT)): digest(path) for path in paths if path.is_file()}
 report = dict(status='running', phase=args.phase, head=head(), inputs=frozen,
               tools={name: dict(path=str(path), sha256=digest(path)) for name, path in TOOLS.items()},
@@ -133,13 +136,10 @@ try:
         for name in ('surface/tests/algorithms/word-search/CASES.json', 'core/std/search.vive'):
             require(prior['inputs'][name] == frozen[name], 'unchanged independent baseline: ' + name)
         report['core_baseline'] = dict(path=str(args.core_report), sha256=digest(args.core_report), head=prior['head'])
-        sys.path.insert(0, str(ROOT))
-        from surface.compiler.modules import load
-        from surface.compiler.frontend import Emitter
-        from surface.compiler.shared import emit_shared
+        from surface.tests.native import export, load
         source = OUT / 'captured/surface/tests/algorithms/word-search/source.vive'
         checked = load(source, None)
-        require(not checked.externals, 'no provider dependencies')
+        require(not checked.observation['providers'], 'no provider dependencies')
         cli = [sys.executable, ROOT / 'surface/vive']
         run('normal-source-check', [*cli, 'check', source])
         api = json.loads(run('normal-source-api', [*cli, 'api', source, '--entry', 'bounds']))
@@ -150,8 +150,8 @@ try:
         report['api'], report['context'] = api, context
         for route in ('inline', 'shared'):
             program = OUT / (route + '.vive')
-            text, mapping = (Emitter(checked).program_export('bounds') if route == 'inline'
-                             else emit_shared(checked, 'bounds'))
+            text, mapping = (export(checked, 'bounds') if route == 'inline'
+                             else export(checked, 'bounds', calls="shared"))
             program.write_text(text)
             (OUT / (route + '-map.json')).write_text(json.dumps(mapping) + '\n')
             execute(route, program, 'surface_export', rows)

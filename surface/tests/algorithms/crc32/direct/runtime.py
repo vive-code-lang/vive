@@ -9,6 +9,9 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[4]
+sys.path.insert(0, str(ROOT))
+from surface.tests.compiler_sources import compiler_paths
+
 CORE = ROOT / 'core'
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('out', type=Path)
@@ -16,7 +19,7 @@ parser.add_argument('--head', required=True)
 args = parser.parse_args()
 OUT = args.out.resolve()
 OUT.mkdir(parents=True, exist_ok=False)
-TOOLS = {name: CORE / '.lake/build/bin' / name for name in ('vive', 'nativeC')}
+TOOLS = {name: CORE / '.lake/build/bin' / name for name in ('surfaceCompiler', 'vive', 'nativeC')}
 TOOLS.update(lake=ROOT / '.local/spec-tools/lean-4.19.0-linux/bin/lake',
              cc=Path(shutil.which('cc')).resolve())
 
@@ -32,7 +35,7 @@ def digest(path):
 
 paths = [*HERE.glob('*'), HERE.parent / 'CASES.json',
          ROOT / 'surface/tests/libraries/byte-values/Reference.lean',
-         *(ROOT / 'surface/compiler').glob('*.py')]
+         *compiler_paths(ROOT)]
 frozen = {str(path.relative_to(ROOT)): digest(path) for path in paths if path.is_file()}
 report = dict(status='running', head=args.head, inputs=frozen,
     tools={name: dict(path=str(path), sha256=digest(path)) for name, path in TOOLS.items()},
@@ -99,13 +102,10 @@ try:
             for row in corpus[reuse['group']]]
     require([row['id'] for row in rows] == reuse['ids'] and len(rows) == 16, 'exact selected histories')
     report['reuse'] = dict(reuse, ordinary_provider_refusals_not_executed=2, fresh_Core_baseline_runs=0)
-    sys.path.insert(0, str(ROOT))
-    from surface.compiler.modules import load
-    from surface.compiler.frontend import Emitter
-    from surface.compiler.shared import emit_shared
+    from surface.tests.native import export, load
     source = fixture / 'candidate.vive'
     checked = load(source, None)
-    require(not checked.externals, 'provider-free client')
+    require(not checked.observation['providers'], 'provider-free client')
     cli = [sys.executable, ROOT / 'surface/vive']
     run('normal-check', [*cli, 'check', source])
     apis = json.loads((fixture / 'APIS.json').read_text())['entries']
@@ -121,8 +121,8 @@ try:
             folder = OUT / label
             folder.mkdir()
             cohort = [row for row in rows if row['entry'] == entry]
-            text, mapping = (Emitter(checked).program_export(entry) if route == 'inline'
-                             else emit_shared(checked, entry))
+            text, mapping = (export(checked, entry) if route == 'inline'
+                             else export(checked, entry, calls="shared"))
             program = folder / 'program.vive'
             program.write_text(text)
             (folder / 'map.json').write_text(json.dumps(mapping) + '\n')
