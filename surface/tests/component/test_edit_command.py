@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from surface.compiler.core_interface import CoreSourceRejected
+from surface.tools.core_interface import CoreSourceRejected
 from surface.tools import edit, edit_command, provider_snapshot, resource_edit
 from surface.tests.component.test_resource_edits import interface
 
@@ -20,7 +20,7 @@ SOURCE = 'module command; domain Count = 0..9; choose(n:Count) -> Count { return
 class BodyEditCommand(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory(); self.addCleanup(temporary.cleanup)
-        self.root = Path(temporary.name); self.source = self.root/'client.vive'
+        self.root = Path(temporary.name).resolve(); self.source = self.root/'client.vive'
         self.source.write_text(SOURCE)
         self.body = self.root/'body.txt'; self.body.write_text('{ return 3; }')
 

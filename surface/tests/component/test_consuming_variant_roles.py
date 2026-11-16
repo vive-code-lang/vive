@@ -2,8 +2,7 @@
 from pathlib import Path
 import unittest
 
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.model import SumType
+from surface.tests.native import Diagnostic, Provider, check
 
 PROVIDER = Path(__file__).parents[1] / 'resources/buffered-writer/provider.vive'
 WORD = {'kind': 'word'}
@@ -20,91 +19,117 @@ def formal(name, ty, bits):
 
 def interface():
     # Physical order differs from authored order. Core owns arm order as well.
-    declarations = [dict(name=n, params=[], hostOwned=False, constructible=False)
+    declarations = [dict(name=n, params=[], fields=[], resource=True, hostOwned=False, constructible=False)
                     for n in ('Clean', 'Dirty', 'Uncertain')]
     arms = [dict(name='NoReceipt', payload=[nominal('Uncertain'), WORD]),
             dict(name='Cleaned', payload=[nominal('Clean')]),
             dict(name='DirtyLeft', payload=[nominal('Dirty'), WORD])]
-    declarations.append(dict(name='WriteState', params=[], alternatives=arms))
-    return dict(nominals=declarations, procedures=[dict(name='flush_outcome',
+    declarations.append(dict(name='WriteState', params=[], fields=[], resource=False, hostOwned=False,
+                             constructible=False, alternatives=arms))
+    procedures = [dict(name='flush_outcome',
         params=[], keyParams=[], orderParams=[], formals=[
             formal('right', WORD, (True, True, True)),
             formal('resource', nominal('Dirty'), (True, False, False)),
             formal('out', nominal('WriteState'), (False, True, False)),
-            formal('left', WORD, (True, True, True))])])
+            formal('left', WORD, (True, True, True))])]
+    for owner in ('Clean', 'Dirty', 'Uncertain'):
+        procedures.append(dict(name=f'drop_{owner.lower()}', params=[], keyParams=[], orderParams=[],
+                               formals=[formal('owner', nominal(owner), (True, False, False))]))
+    return dict(nominals=declarations, procedures=procedures)
 
 
-OUTCOME = SumType('State', (('Cleaned', ('Clean',)),
-                          ('DirtyLeft', ('Dirty', 'Code')),
-                          ('NoReceipt', ('Uncertain', 'Code'))))
-RESOURCES = {n: n for n in ('Clean', 'Dirty', 'Uncertain')}
+OUTCOME = 'Cleaned(Clean), DirtyLeft(Dirty,Code), NoReceipt(Uncertain,Code)'
 
 
-def bind(data, owners=(('ticket', 'Dirty', 'take'),), params=('left', 'ticket', 'right')):
-    return CoreLibrary(PROVIDER, data).variant_call(
-        'flush_outcome', list(params), OUTCOME, RESOURCES, owners)
+def bind(data, owners=(('ticket', 'Dirty', 'take'),), params=('left', 'ticket', 'right'),
+         outcome=OUTCOME):
+    modes = {name: (mode, resource) for name, resource, mode in owners}
+    formals = []
+    for name in params:
+        mode, ty = modes.get(name, (None, 'Code'))
+        formals.append(f'{mode + " " if mode else ""}{name}:{ty}')
+    source = f"""module variant_roles;
+domain Code = 0..63;
+domain DoneCode = 0..0;
+resource Clean using drop_clean;
+resource Dirty using drop_dirty;
+resource Uncertain using drop_uncertain;
+drop_clean(take owner:Clean)->Result[DoneCode,DoneCode];
+drop_dirty(take owner:Dirty)->Result[DoneCode,DoneCode];
+drop_uncertain(take owner:Uncertain)->Result[DoneCode,DoneCode];
+sum State {{ {outcome} }}
+flush_outcome({', '.join(formals)}) -> State;
+pub run() -> Bool {{ return true; }}
+"""
+    program = check(source, Provider(PROVIDER, data))
+    return program.observation['providers']['flush_outcome']
 
 
 class ConsumingVariantRoles(unittest.TestCase):
     def test_exact_owner_alias_and_physical_order(self):
         plan = bind(interface())
-        self.assertEqual(plan.inputs, ('left', 'resource', 'right'))
-        self.assertEqual(plan.formals, ('right', 'resource', 'out', 'left'))
-        self.assertEqual(plan.consumed_inputs, ('resource',))
-        self.assertEqual(plan.signature.roles('err'), ('right', 'left'))
-        self.assertEqual(plan.signature.roles('ok'), ('right', 'out', 'left'))
-        self.assertFalse(plan.copyable)
-        self.assertEqual(plan.alternatives, OUTCOME.variants())
+        formals = plan['formals']
+        self.assertEqual([f['name'] for f in formals], ['right', 'resource', 'out', 'left'])
+        self.assertEqual([formals[i]['name'] for i in plan['inputs']], ['left', 'resource', 'right'])
+        self.assertEqual([f['name'] for f in formals if f['entry'] and not (f['ok'] or f['err'])],
+                         ['resource'])
+        self.assertEqual([f['name'] for f in formals if f['err']], ['right', 'left'])
+        self.assertEqual([f['name'] for f in formals if f['ok']], ['right', 'out', 'left'])
+        stored = plan['stored']
+        self.assertEqual(formals[stored['slot']]['name'], 'out')
+        self.assertFalse(stored['copyable'])
+        self.assertEqual([(arm['name'], arm['types']) for arm in stored['arms']],
+                         [('Cleaned', ['Clean']), ('DirtyLeft', ['Dirty', 'word']),
+                          ('NoReceipt', ['Uncertain', 'word'])])
 
     def test_legacy_scalar_path_does_not_admit_owner(self):
-        with self.assertRaisesRegex(ValueError, 'retain its declared word inputs'):
-            bind(interface(), owners=())
+        data = interface()
+        data['procedures'][0]['formals'][1]['name'] = 'ticket'
+        with self.assertRaisesRegex(Diagnostic, 'requires Dirty|retained word'):
+            bind(data, owners=())
 
     def test_owner_retained_on_either_exit_refuses(self):
         for edge in ('ok', 'err'):
             data = interface(); data['procedures'][0]['formals'][1][edge] = True
-            with self.subTest(edge=edge), self.assertRaises(ValueError):
+            with self.subTest(edge=edge), self.assertRaises(Diagnostic):
                 bind(data)
 
     def test_explicit_exact_take_and_single_owner_required(self):
         for owners in ((('ticket', 'Clean', 'take'),), (('ticket', 'Dirty', 'edit'),),
                        (('ticket', 'Dirty', None),),
                        (('ticket', 'Dirty', 'take'), ('left', 'Dirty', 'take'))):
-            with self.subTest(owners=owners), self.assertRaises(ValueError):
+            with self.subTest(owners=owners), self.assertRaises(Diagnostic):
                 bind(interface(), owners=owners)
 
     def test_host_constructible_scoped_and_generic_owners_refuse(self):
         for key, value in (('hostOwned', True), ('constructible', True),
                            ('params', ['T']), ('anchor', WORD), ('pairedRoots', [WORD])):
             data = interface(); data['nominals'][1][key] = value
-            with self.subTest(key=key), self.assertRaises(ValueError):
+            with self.subTest(key=key), self.assertRaises(Diagnostic):
                 bind(data)
 
     def test_wrong_active_arm_nominal_refuses(self):
         data = interface()
         data['nominals'][-1]['alternatives'][0]['payload'][0] = nominal('Dirty')
-        with self.assertRaisesRegex(ValueError, 'incompatible payload'):
+        with self.assertRaisesRegex(Diagnostic, 'incompatible payload'):
             bind(data)
 
     def test_consumed_input_cannot_silently_widen_to_scalar_result_profile(self):
         data = interface()
         data['nominals'][-1]['alternatives'] = [dict(name='Done', payload=[WORD])]
-        outcome = SumType('ScalarState', (('Done', ('Code',)),))
-        with self.assertRaisesRegex(ValueError, 'owner-bearing variant'):
-            CoreLibrary(PROVIDER, data).variant_call('flush_outcome',
-                ['left', 'ticket', 'right'], outcome, RESOURCES,
-                (('ticket', 'Dirty', 'take'),))
+        with self.assertRaisesRegex(Diagnostic, 'owner-bearing variant'):
+            bind(data, outcome='Done(Code)')
 
     def test_result_must_be_success_only(self):
         for key, value in (('ok', False), ('err', True)):
             data = interface(); data['procedures'][0]['formals'][2][key] = value
-            with self.subTest(key=key), self.assertRaises(ValueError):
+            with self.subTest(key=key), self.assertRaises(Diagnostic):
                 bind(data)
 
     def test_snapshot_words_still_retained(self):
         for key in ('ok', 'err'):
             data = interface(); data['procedures'][0]['formals'][0][key] = False
-            with self.subTest(key=key), self.assertRaisesRegex(ValueError, 'words must remain'):
+            with self.subTest(key=key), self.assertRaisesRegex(Diagnostic, 'retain scalar inputs|words must remain'):
                 bind(data)
 
     def test_dependency_metadata_cannot_hide_in_a_formal(self):
@@ -112,13 +137,13 @@ class ConsumingVariantRoles(unittest.TestCase):
             for key, value in (('loanFrom', 'left'), ('loanFromAny', ['left', 'right']),
                                ('pairedFrom', ['left', 'right'])):
                 data = interface(); data['procedures'][0]['formals'][index][key] = value
-                with self.subTest(index=index, key=key), self.assertRaises(ValueError):
+                with self.subTest(index=index, key=key), self.assertRaises(Diagnostic):
                     bind(data)
 
     def test_duplicate_missing_and_misnamed_inputs_refuse(self):
         for params in (('left', 'ticket'), ('left', 'ticket', 'ticket', 'right'),
                        ('right', 'ticket', 'resource'), ('left', 'ticket', 'other')):
-            with self.subTest(params=params), self.assertRaises(ValueError):
+            with self.subTest(params=params), self.assertRaises(Diagnostic):
                 bind(interface(), params=params)
 
     def test_nonboolean_roles_and_generic_constraints_refuse(self):
@@ -128,7 +153,7 @@ class ConsumingVariantRoles(unittest.TestCase):
         data = interface(); data['procedures'][0]['finiteDomains'] = {'word': [0, 1]}; neighbors.append(data)
         data = interface(); data['procedures'][0]['formals'][1]['err'] = 0; neighbors.append(data)
         for data in neighbors:
-            with self.subTest(procedure=data['procedures'][0]), self.assertRaises(ValueError):
+            with self.subTest(procedure=data['procedures'][0]), self.assertRaises(Diagnostic):
                 bind(data)
 
 

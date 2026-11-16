@@ -8,8 +8,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
-from surface.compiler.frontend import Checked, Diagnostic
-from surface.compiler.core_calls import CoreLibrary
+from surface.tests.native import Diagnostic, Provider, check
 from surface.tools import context, edit
 from surface.tests.fixtures.providers import owner_interface as interface
 
@@ -31,7 +30,7 @@ pub other(n:Unrelated) -> Unrelated { return n; }
 
 class FunctionContext(unittest.TestCase):
     def test_selected_body_and_closed_nominal_contracts(self):
-        result = context.describe(Checked(SOURCE), 'choose')
+        result = context.describe(check(SOURCE), 'choose')
         self.assertEqual(set(result['functions']), {'choose', 'inc'})
         self.assertEqual(result['domains'], {'Count':[0,7], 'Tiny':[0,1], 'Code':[0,7]})
         self.assertEqual(result['sums'], {'Report':[['Good',['Count']],['Bad',['Code']]]})
@@ -43,7 +42,7 @@ class FunctionContext(unittest.TestCase):
         self.assertIn('Tiny(n)', result['functions']['choose']['body'])
 
     def test_expansion_retains_exact_bodies_and_new_dependencies(self):
-        result = context.describe(Checked(SOURCE), 'run', ['choose', 'inc'])
+        result = context.describe(check(SOURCE), 'run', ['choose', 'inc'])
         self.assertEqual(set(result['functions']), {'run','choose','inc'})
         for name in result['functions']:
             start, end = edit.body_span(SOURCE, name)
@@ -52,7 +51,7 @@ class FunctionContext(unittest.TestCase):
         self.assertNotIn('Unrelated', result['domains'])
 
     def test_dependency_request_closes_multiple_levels_without_unrelated_bodies(self):
-        checked = Checked(SOURCE)
+        checked = check(SOURCE)
         result = context.describe(checked, 'run', dependencies=True)
         self.assertEqual(set(result['functions']), {'run','choose','inc'})
         self.assertEqual(result, context.describe(checked, 'run', ['choose','inc']))
@@ -64,7 +63,7 @@ class FunctionContext(unittest.TestCase):
         leaf(n)->N{return n;} left(n)->N{return leaf(n);}
         right(n)->N{return leaf(n);}
         pub run(n:N)->N{return left(n)+right(n);}'''
-        result = context.describe(Checked(source), 'run', dependencies=True)
+        result = context.describe(check(source), 'run', dependencies=True)
         self.assertEqual(set(result['functions']), {'run','left','right','leaf'})
         self.assertEqual(sum(v['body'].count('return n;') for v in result['functions'].values()), 1)
 
@@ -73,18 +72,18 @@ class FunctionContext(unittest.TestCase):
         sum Event { X(A), Y(B) }
         pick(e:Event)->A{match e{X(x)=>{return A(Narrow(x));}Y(y)=>{return A(y);}}}
         pub run(a:A)->A{return pick(X(a));}'''
-        result = context.describe(Checked(source), 'pick')
+        result = context.describe(check(source), 'pick')
         self.assertEqual(result['domains'], {'A':[0,3],'B':[0,3],'Narrow':[0,1]})
         self.assertEqual(result['sums']['Event'], [['X',['A']],['Y',['B']]])
 
     def test_unknown_selection_or_expansion_refuses(self):
         for entry, expand in [('absent', []), ('run', ['absent'])]:
             with self.subTest(entry=entry, expand=expand), self.assertRaises(edit.EditError):
-                context.describe(Checked(SOURCE), entry, expand)
+                context.describe(check(SOURCE), entry, expand)
 
     def test_real_result_helper_does_not_pull_unrelated_entry_bodies(self):
         source = (ROOT/'surface/tests/parameters/program.vive').read_text()
-        result = context.describe(Checked(source), 'join')
+        result = context.describe(check(source), 'join')
         self.assertEqual(set(result['functions']), {'join'})
         self.assertEqual(result['domains'], {'N':[0,3]})
         self.assertEqual(set(result['sums']), {'Report'})
@@ -94,7 +93,7 @@ class FunctionContext(unittest.TestCase):
         base = ROOT/'surface/tests/resources/owned'
         prefix = (base/'program.vive').read_text().split('sum Report')[0]
         source = prefix + 'inspect(edit h:ExitResource)->Value{return 0;}'
-        checked = Checked(source, CoreLibrary(base/'library.vive', interface()))
+        checked = check(source, Provider(base/'library.vive', interface()))
         result = context.describe(checked, 'inspect')
         self.assertEqual(result['resources'], {'ExitResource':{'trap_finalizer':'close_owner'}})
         self.assertEqual(set(result['functions']), {'inspect','close_owner'})

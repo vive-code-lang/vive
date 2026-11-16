@@ -4,9 +4,9 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from surface.compiler.frontend import Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, export, load
+from surface.tests.structured_support import type_name
+
 
 HERE = Path(__file__).resolve().parents[1] / 'numeric/signed/outcomes'
 
@@ -18,11 +18,10 @@ class SignedOutcomes(unittest.TestCase):
         checked = load(HERE / 'source.vive')
         for row in packet['cases']:
             with self.subTest(case=row['id']):
-                kind = checked.functions[row['entry']].result
-                width = 1 if isinstance(kind, str) else kind.width
-                self.assertEqual(width, packet['layout'][row['result_kind']]['words'])
+                self.assertEqual(checked.functions[row['entry']]['result_width'],
+                                 packet['layout'][row['result_kind']]['words'])
                 for shared in (False, True):
-                    core, mapping = emit_shared(checked, row['entry']) if shared else Emitter(checked).program_export(row['entry'])
+                    core, mapping = export(checked, row['entry'], calls='shared' if shared else 'inline')
                     self.assertTrue(mapping)
                     self.assertIn('return err', core)
 
@@ -36,9 +35,9 @@ class SignedOutcomes(unittest.TestCase):
 
     def test_private_inference_keeps_exact_outcome_and_record_payloads(self):
         checked = load(HERE / 'source.vive')
-        self.assertEqual(str(checked.functions['save'].parameter_types[0].root().name),
+        self.assertEqual(type_name(checked.functions['save']['parameters'][0][1]),
                          'Result[signed_outcomes.S,signed_outcomes.Code]')
-        self.assertEqual([str(p.root().name) for p in checked.functions['record_project'].parameter_types],
+        self.assertEqual([type_name(ty) for _, ty in checked.functions['record_project']['parameters']],
                          ['signed_outcomes.S', 'Bool'])
 
     def test_static_boundaries_and_record_producer_adoption(self):
@@ -48,8 +47,7 @@ class SignedOutcomes(unittest.TestCase):
                 self.assertEqual(row['id'], 'record-bearing-outcome-native-exclusion')
                 self.assertEqual(row['expected_code'], 'S_ENTRY')  # Immutable pre-#425 forecast.
                 for shared in (False, True):
-                    core, mapping = (emit_shared(checked, row['entry']) if shared else
-                                     Emitter(checked).program_export(row['entry']))
+                    core, mapping = (export(checked, row['entry'], calls='shared' if shared else 'inline'))
                     self.assertTrue(core); self.assertTrue(mapping)
                 self.assertEqual(checked.api(row['entry'])['functions'][row['entry']]['native_words']['result_words'], 3)
             else:
@@ -71,7 +69,7 @@ class SignedOutcomes(unittest.TestCase):
             'parameters': [['value', 'Report']], 'result': 'S'}})
         self.assertEqual(api['sums']['Report'], [
             ['Empty', []], ['Item', ['Negative']], ['Failure', ['Code', 'Bool']]])
-        Emitter(checked).program_export('accept'); emit_shared(checked, 'accept')
+        export(checked, 'accept'); export(checked, 'accept', calls='shared')
 
 
 if __name__ == '__main__':

@@ -1,22 +1,14 @@
 """Independent provider-only Words-window Source gates; Core/runtime separate."""
 from contextlib import contextmanager
 from copy import deepcopy
-from dataclasses import replace
 import json
 from pathlib import Path
 import re
-import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
 
-from surface.compiler import readonly_views
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.frontend import Checked, Diagnostic, Emitter, Token
-from surface.compiler.modules import Graph, load
-from surface.compiler.pattern_bindings import nodes
-from surface.compiler.profiles import SourceProfile
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, Provider, declarations, export, load, request
 from surface.tools import context
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -53,24 +45,14 @@ class WordSpanWindows(unittest.TestCase):
         cls.adoption = json.loads((HERE / 'ADOPTION.json').read_text())
 
     def setUp(self):
-        original = subprocess.Popen
-
-        def guarded(argv, *args, **kwargs):
-            if argv != ['git', 'hash-object', '--no-filters', '--stdin']:
-                raise AssertionError('Source-only gate attempted a non-Git process')
-            return original(argv, *args, **kwargs)
-
-        guard = patch.object(subprocess, 'Popen', side_effect=guarded)
-        guard.start()
-        self.addCleanup(guard.stop)
-        guard = patch('surface.compiler.core_interface.read_projection',
+        guard = patch('surface.tools.core_interface.read_projection',
                       side_effect=AssertionError('Source-only gate attempted a provider query'))
         guard.start()
         self.addCleanup(guard.stop)
 
     @contextmanager
-    def checked(self, files=None, *, data=None, profile=SourceProfile.READONLY_BYTES,
-                provider=True, capture=False, linked=False, group_defect=None):
+    def checked(self, files=None, *, data=None, profile='readonly-bytes',
+                provider=True):
         files = {'source.vive': (HERE / 'source.vive').read_text()} if files is None else files
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -78,32 +60,9 @@ class WordSpanWindows(unittest.TestCase):
                 path = root / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(text)
-            library = CoreLibrary.for_source(HERE / 'provider.vive',
+            library = Provider.for_source(HERE / 'provider.vive',
                                              deepcopy(interface() if data is None else data), root) if provider else None
-            seen = {}
-            original_prepare = readonly_views.prepare_word_spans
-
-            def prepare(value, parser, groups):
-                groups = tuple(groups)
-                seen.update(parser=deepcopy(parser), groups=deepcopy(groups))
-                if group_defect is not None:
-                    groups = (replace(groups[0], **{group_defect: None}), *groups[1:])
-                return original_prepare(value, parser, groups)
-
-            def receive(*args, **kwargs):
-                if kwargs.get('parsed') is not None:
-                    seen.update(parsed=deepcopy(kwargs['parsed']), library=kwargs['library'])
-                return Checked(*args, **kwargs)
-
-            with patch('surface.compiler.checking.prepare_word_spans', side_effect=prepare), patch(
-                    'surface.compiler.modules.Checked', side_effect=receive):
-                if linked:
-                    graph = Graph(root / 'source.vive', source_profile=profile)
-                    module = graph.read(graph.entry, Token('', 1, 1, graph.entry.name))
-                    value = graph.link(module, library)
-                else:
-                    value = load(root / 'source.vive', library, source_profile=profile)
-            yield (value, root, seen) if capture else value
+            yield load(root / 'source.vive', library, source_profile=profile)
 
     def test_eight_independent_APIs_and_exact_incoming_root_types(self):
         self.assertEqual(len(self.apis), 8)
@@ -111,23 +70,25 @@ class WordSpanWindows(unittest.TestCase):
             for entry, expected in self.apis.items():
                 with self.subTest(entry=entry):
                     self.assertEqual(value.api(entry), expected)
-                    self.assertEqual(value.functions[entry].modes, {'input': 'view'})
-                    self.assertEqual(value.functions[entry].parameter_types[0].root().name, 'Words')
-            windows = [node for fn in value.functions.values() for node in nodes(fn.body)
-                       if node.kind == 'byte_window']
-            self.assertTrue(windows)
-            for window in windows:
-                self.assertEqual(window.type.root().name, 'Words')
-                self.assertEqual(window.binding.type.root().name, 'Words')
-                self.assertEqual(window.children[0].kind, 'name')
+                    self.assertEqual(value.functions[entry]['access'], {'input': 'view'})
+                    self.assertEqual(value.functions[entry]['parameters'][0][1], 'Words')
+            signature = value.functions['read_window']['parameters']
+            body = declarations((HERE / 'source.vive').read_text())['read_window']['body']
+            call = body['statements'][0]['value']
+            self.assertEqual(call['name']['text'], 'read_at')
+            window = call['args'][0]
+            self.assertEqual(window['kind'], 'window')
+            self.assertEqual(window['root']['kind'], 'name')
+            root = window['root']['name']['text']
+            self.assertEqual(dict(signature)[root], 'Words')
+            self.assertEqual(value.functions['read_at']['parameters'][0], ['words', 'Words'])
 
     def test_both_emission_routes_use_real_span_children_and_valid_maps(self):
         with self.checked() as value:
             for entry in ['read_window', 'error_window', 'reuse_parent', 'ordered', 'extreme']:
                 for strategy in ['inline', 'shared']:
                     with self.subTest(entry=entry, strategy=strategy):
-                        core, mapping = (Emitter(value).program_export(entry) if strategy == 'inline'
-                                         else emit_shared(value, entry))
+                        core, mapping = export(value, entry, calls=strategy)
                         self.assertIn(':span', core)
                         self.assertIn('span.len ', core)
                         self.assertIn('span.open ', core)
@@ -156,7 +117,8 @@ class WordSpanWindows(unittest.TestCase):
     def test_fresh_provider_root_retention_kind_and_origin_are_required(self):
         with self.checked() as value:
             for name in ['read_at', 'count_words', 'report_error']:
-                self.assertEqual(value.externals[name].readonly_types, (('words', 'span'),))
+                self.assertEqual(value.functions[name]['parameters'][0], ['words', 'Words'])
+                self.assertEqual(value.functions[name]['access'], {'words': 'view'})
         for name in ['read_at', 'count_words', 'report_error']:
             for defect in ['missing-ok', 'missing-err', 'byte-kind', 'loan-origin']:
                 data = interface()
@@ -189,54 +151,42 @@ class WordSpanWindows(unittest.TestCase):
         with self.checked() as value:
             for entry in ['whole_control', 'helper_control']:
                 self.assertEqual(value.api(entry), self.apis[entry])
-                for core, _ in [Emitter(value).program_export(entry), emit_shared(value, entry)]:
+                for core, _ in [export(value, entry), export(value, entry, calls='shared')]:
                     self.assertNotIn('span.open ', core)
             description = context.describe(value, 'helper_control', dependencies=True)
             self.assertEqual(set(description['functions']), {'helper_control', 'keep', 'read_at'})
             self.assertEqual(description['functions']['keep']['parameters'][0], ['words', 'Words', 'view'])
 
     def test_profile_and_missing_provider_cannot_grant_window_admission(self):
-        for options in [dict(profile=SourceProfile.CONTROL), dict(provider=False)]:
+        for options in [dict(profile='control'), dict(provider=False)]:
             with self.subTest(options=options), self.assertRaises(Diagnostic):
                 with self.checked(**options):
                     pass
 
-    def test_no_count_original_groups_require_complete_standalone_metadata(self):
-        with self.checked(capture=True) as (value, root, seen):
-            self.assertFalse(any(node.kind == 'for' for fn in value.functions.values() for node in nodes(fn.body)))
-            groups = seen['groups']
-            self.assertEqual(len(groups), 1)
-        for field in ['public', 'imports', 'projections']:
-            with self.subTest(field=field), self.assertRaises(Diagnostic) as caught:
-                # Poison the groups at the real Checked._prepare binding during
-                # a fresh standalone load, rather than calling the helper alone.
-                with self.checked(group_defect=field):
-                    pass
-            self.assertEqual(caught.exception.code, 'S_VIEW')
+    def test_standalone_public_root_import_and_projection_admission(self):
+        source = (HERE / 'source.vive').read_text()
+        for label, changed in [
+            ('missing public entry', source.replace('pub read_window(', 'read_window(')),
+            ('unresolved import', source.replace('module word_windows;', 'module word_windows; import absent;')),
+            ('undeclared projection', source + '\ncore {missing}->Bool;'),
+        ]:
+            with self.subTest(case=label), self.assertRaises(Diagnostic):
+                with self.checked({'source.vive': changed}) as value:
+                    value.api('read_window')
 
-    def test_no_count_Linked_partitions_recheck_current_declarations(self):
-        with self.checked(capture=True, linked=True) as (value, root, seen):
-            source = (root / 'source.vive').read_text()
-            self.assertFalse(any(node.kind == 'for' for fn in value.functions.values() for node in nodes(fn.body)))
-            replay = Checked(source, seen['library'], parsed=deepcopy(seen['parsed']),
-                             source_profile=SourceProfile.READONLY_BYTES)
-            self.assertEqual(replay.api('read_window'), value.api('read_window'))
-            for defect in ['empty', 'omitted-function', 'overlap', 'unknown-alias-target']:
-                parsed = deepcopy(seen['parsed'])
-                parts = parsed.count_authority
-                if defect == 'empty':
-                    parsed.count_authority = ()
-                elif defect == 'omitted-function':
-                    omitted = next(name for name in parts[0].functions if name.endswith('read_window'))
-                    parsed.count_authority = (replace(parts[0], functions=parts[0].functions - {omitted}),)
-                elif defect == 'overlap':
-                    parsed.count_authority = (*parts, parts[0])
-                else:
-                    parsed.count_authority = (replace(parts[0], aliases=(('extra', 'absent'),)),)
-                with self.subTest(defect=defect), self.assertRaises(Diagnostic) as caught:
-                    Checked(source, seen['library'], parsed=parsed,
-                            source_profile=SourceProfile.READONLY_BYTES)
-                self.assertEqual(caught.exception.code, 'S_RESOURCE')
+    def test_replay_uses_the_new_window_declarations(self):
+        source = (HERE / 'source.vive').read_text()
+        with self.checked() as original:
+            self.assertEqual(request('api', **original.fields, source=source, entry='read_window'),
+                             self.apis['read_window'])
+            for changed in [
+                'module word_windows;',
+                source.replace('pub read_window(', 'pub changed_window('),
+                source + '\nread_window()->Bool {return true;}',
+                source.replace('return read_at(input[first..last],index);', 'return absent.read_at(input[first..last],index);'),
+            ]:
+                with self.subTest(change=changed[:80]), self.assertRaises(Diagnostic):
+                    request('emit-core-export', **original.fields, source=changed, entry='read_window')
 
 
 if __name__ == '__main__':

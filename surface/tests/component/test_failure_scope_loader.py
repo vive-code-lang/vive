@@ -1,16 +1,12 @@
 """Normal and research loader routes retain the same checked source semantics."""
-import json
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import patch
 
-from surface.compiler.frontend import Diagnostic, Emitter, Token
-from surface.compiler.modules import Graph, load
-from surface.compiler.shared import emit_shared
-from surface.compiler.failure_scopes import probe
-from surface.tools import context, edit
-from surface.tests.component.test_failure_scope_experiment import HERE, PROVIDER, candidate, library
+from surface.tests.native import Diagnostic, load
+from surface.tools import context
+from surface.tools.authored_source import Graph
+from surface.tests.component.test_failure_scope_experiment import HERE, PROVIDER, exports, library, probe
 
 
 class FailureScopeLoader(unittest.TestCase):
@@ -36,15 +32,14 @@ class FailureScopeLoader(unittest.TestCase):
                     'parameters':[['a','Arm'],['b','Arm'],['x','Value'],['y','Value'],['flow','Flow']],
                     'result':{'Result':['Total','Code']}}})
                 self.assertNotIn('resources',value.api('run'))
-                self.assertTrue(value.failure_scope_report['ordinary_custody_rechecked'])
-                self.assertFalse(value.failure_scope_report['public_admission'])
-                self.assertEqual(Emitter(value).program_export('run'),Emitter(direct).program_export('run'))
-                self.assertEqual(emit_shared(value,'run'),emit_shared(direct,'run'))
+                self.assertTrue(value.observation['failure_scope_report']['ownership_checked'])
+                self.assertFalse(value.observation['failure_scope_report']['public_admission'])
+                self.assertEqual(exports(value, 'run'), exports(direct, 'run'))
                 normal=load(path,lib)
-                self.assertTrue(normal.failure_scope_report['public_admission'])
-                self.assertFalse(normal.failure_scope_report['experimental'])
+                self.assertTrue(normal.observation['failure_scope_report']['public_admission'])
+                self.assertFalse(normal.observation['failure_scope_report']['experimental'])
                 self.assertEqual(normal.api('run'),value.api('run'))
-                self.assertEqual(emit_shared(normal,'run'),emit_shared(value,'run'))
+                self.assertEqual(exports(normal, 'run'), exports(value, 'run'))
 
     def test_context_keeps_authored_body_and_closes_provider_contracts(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -58,9 +53,6 @@ class FailureScopeLoader(unittest.TestCase):
             source=context.inspect(path,'run',library=lib,output_format='source',experimental_failure_scopes=True)
             self.assertEqual(source['files'],{'client.vive':path.read_text()})
             self.assertEqual(source['revision'],result['revision'])
-            with patch('surface.tools.context.body_span',side_effect=AssertionError('unexpected reparse')):
-                again=context.inspect(path,'run',library=lib,experimental_failure_scopes=True)
-                self.assertEqual(again,result)
             normal=context.inspect(path,'run',library=lib)
             self.assertEqual(normal,{**result,'experimental':False,'public_admission':True})
 
@@ -100,22 +92,23 @@ class FailureScopeLoader(unittest.TestCase):
     def test_source_drift_refuses_and_override_is_only_prospective(self):
         with tempfile.TemporaryDirectory() as directory:
             path=self.write(directory);lib=library();source=path.read_text()
-            graph=Graph(path)
-            root=graph.read(graph.entry,Token('',1,1,path.name))
+            graph=Graph(path, path.read_bytes())
             changed=source.replace('using replace','using keep');path.write_text(changed)
-            with self.assertRaises(Diagnostic) as caught:graph.check(root,lib)
+            with self.assertRaises(Diagnostic) as caught:graph.selection('run',lib)
             self.assertEqual(caught.exception.code,'S_STALE')
             path.write_text(source)
             checked=load(path,lib,source=changed,experimental_failure_scopes=True)
-            self.assertEqual(checked.source,changed);self.assertEqual(path.read_text(),source)
+            self.assertEqual(checked.observation['failure_scope_report']['marked_owners'], 2)
+            self.assertEqual(path.read_text(), source)
+            self.assertEqual(exports(checked, 'run'), exports(probe(changed, lib, source_name=path.name), 'run'))
 
     def test_unmarked_program_is_not_relabelled_by_the_internal_flag(self):
         with tempfile.TemporaryDirectory() as directory:
             path=self.write(directory,(PROVIDER.parent/'client.vive').read_text());lib=library()
             old=load(path,lib);new=load(path,lib,experimental_failure_scopes=True)
-            self.assertFalse(hasattr(new,'failure_scope_report'))
+            self.assertNotIn('failure_scope_report', new.observation)
             self.assertEqual(old.api(),new.api())
-            self.assertEqual(Emitter(old).program_export('run'),Emitter(new).program_export('run'))
+            self.assertEqual(exports(old, 'run'), exports(new, 'run'))
             self.assertEqual(context.inspect(path,'run',library=lib),
                 context.inspect(path,'run',library=lib,experimental_failure_scopes=True))
 

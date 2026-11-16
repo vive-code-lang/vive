@@ -14,8 +14,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from surface.compiler.modules import Graph
-from surface.compiler.profiles import SourceProfile
+from surface.tools.authored_source import Graph
 from surface.tools import custody_dependencies as dependencies, resource_edit
 from surface.tools.checked_snapshot import SnapshotObservation
 from surface.tools.custody_provider import CustodyProvider
@@ -82,17 +81,16 @@ class CustodyDependencyControls(unittest.TestCase):
             provider=PROVIDER, artifact='/selected/query.elf', build_record='/selected/build-record.json', selection=deepcopy(SELECTION))
         self.inspection = self.observation()
         for target in ('subprocess.Popen', 'subprocess.run', 'subprocess.check_output',
-                       'surface.compiler.modules.Graph.check', 'surface.compiler.modules.Graph.read',
+                       'surface.tools.authored_source.request',
                        'surface.tools.sealed_query.SealedQuery.capture', 'surface.tools.sealed_query.SealedQuery.snapshot'):
             guard = patch(target, side_effect=AssertionError('pure factory attempted '+target))
             guard.start(); self.addCleanup(guard.stop)
 
     def observation(self, interface=None, sources=PROVIDER_SOURCES):
         graph = Graph.__new__(Graph)
-        graph.entry = ENTRY; graph.root = ENTRY.parent
+        graph.entry = ENTRY; graph.limits = dict(modules=32, bytes=262144, depth=16, per_file_bytes=65536)
         graph.requested_entry = Path(REQUESTED)
-        graph.source_profile = SourceProfile.READONLY_BYTES
-        graph.trace_authored_origins = False
+        graph.profile = 'readonly-bytes'
         graph.files = {ENTRY: (ENTRY, SOURCE.encode('utf-8')),
             ENTRY.parent/'a.vive': (ENTRY.parent/'deps/z.vive', HELPER_A),
             ENTRY.parent/'b.vive': (ENTRY.parent/'deps/b.vive', HELPER_B)}
@@ -208,14 +206,9 @@ class CustodyDependencyControls(unittest.TestCase):
                 self.inspection.reply['validation'] = value; self.refused('source-check')
 
     def test_actual_checked_profile_required(self):
-        for value in (None, False, 0, 'inferred-profile', SourceProfile.CONTROL):
+        for value in (None, False, 0, 'inferred-profile', object()):
             with self.subTest(value=value):
                 self.inspection.checked_source_profile = value; self.refused('checked-profile')
-
-    def test_ordinary_graph_must_remain_untraced(self):
-        for value in (True, 0, None):
-            with self.subTest(value=value):
-                self.inspection.graph.trace_authored_origins = value; self.refused('ordinary-source-graph')
 
     def test_request_exact_schema_and_scalar_types(self):
         variants = []

@@ -9,14 +9,9 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import patch
 
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.failure_scopes import probe, walk
-from surface.compiler.frontend import Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.ownership import check_ownership
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, Provider, check, export, load
+from surface.tests.component.pattern_scope_support import binding_names
 from surface.tests.component.test_failure_scope_experiment import library as lossless_library
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -32,12 +27,8 @@ class PatternScopeComposition(unittest.TestCase):
             if row['label'] == 'legacy-provider-snapshot'))['interface']
         cls.packet = json.loads((HERE / 'cases.json').read_text())
 
-    def setUp(self):
-        guard = patch('subprocess.Popen', side_effect=AssertionError('Source-only check launched a process'))
-        guard.start(); self.addCleanup(guard.stop)
-
     def library(self):
-        return CoreLibrary(HERE / 'providers/reader.vive', deepcopy(self.reader))
+        return Provider(HERE / 'providers/reader.vive', deepcopy(self.reader))
 
     def source(self, name):
         return load(HERE / name, self.library())
@@ -52,35 +43,35 @@ class PatternScopeComposition(unittest.TestCase):
         self.assertEqual(case['expected'], dict(status='rejected', code='S_SCOPE'))
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary) / 'candidate.vive'; path.write_text(migrated)
-            for checked in (load(path, lossless_library()), probe(migrated, lossless_library())):
-                self.assertIn('n', {b.name for b in checked.functions['scalar_guard'].bindings})
-                self.assertTrue(checked.failure_scope_report['ordinary_custody_rechecked'])
-                Emitter(checked).program_export('run'); emit_shared(checked, 'run')
+            for checked in (load(path, lossless_library()), check(migrated, lossless_library())):
+                self.assertIn('n', binding_names(checked, None, 'scalar_guard'))
+                self.assertTrue(checked.observation['failure_scope_report']['ownership_checked'])
+                for style in ('inline', 'shared'):
+                    core, positions = export(checked, 'run', calls=style)
+                    self.assertTrue(core and positions)
 
     def test_called_unused_and_retained_helpers_recheck_and_lower_both_ways(self):
         for policy in ('keep', 'replace'):
             checked = self.source(f'sources/reader/{policy}.vive')
             explicit = self.source(f'sources/reader-match/{policy}.vive')
             self.assertEqual(checked.api(), explicit.api())
-            self.assertTrue(checked.failure_scope_report['ordinary_custody_rechecked'])
-            self.assertTrue(checked.failure_scope_report['public_admission'])
-            self.assertIn('n', {b.name for b in checked.functions['unused_guard'].bindings})
-            for fn in checked.functions.values():
-                self.assertEqual(len(fn.bindings), len({id(b) for b in fn.bindings}))
-                self.assertFalse(any(n.kind in ('pattern_bind', 'failure_scope') for n in walk(fn.body)))
-            check_ownership(deepcopy(checked))
+            self.assertTrue(checked.observation['failure_scope_report']['ownership_checked'])
+            self.assertTrue(checked.observation['failure_scope_report']['public_admission'])
+            self.assertIn('n', binding_names(checked, None, 'unused_guard'))
             for entry in ('via_plain', 'via_read'):
-                for text, mapping in (Emitter(checked).program_export(entry), emit_shared(checked, entry)):
+                for style in ('inline', 'shared'):
+                    text, mapping = export(checked, entry, calls=style)
                     self.assertIn('call close_reader ', text)
                     self.assertTrue(mapping)
 
     def test_imported_constructor_and_fallback_keep_their_qualified_identity(self):
         checked = self.source('sources/modules/entry.vive')
-        self.assertIn('choices.fallback', checked.calls['helpers.guard'])
-        self.assertNotIn('fallback', checked.calls['helpers.guard'])
-        self.assertIn('n', {b.name for b in checked.functions['helpers.unused'].bindings})
-        self.assertEqual(str(checked.functions['helpers.unused'].parameter_types[0].root().name), 'choices.Read')
-        for text, mapping in (Emitter(checked).program_export('run'), emit_shared(checked, 'run')):
+        self.assertIn('choices.fallback', checked.functions['helpers.guard']['calls'])
+        self.assertNotIn('fallback', checked.functions['helpers.guard']['calls'])
+        self.assertIn('n', binding_names(checked, 'helpers', 'unused'))
+        self.assertEqual(checked.functions['helpers.unused']['parameters'][0][1], 'choices.Read')
+        for style in ('inline', 'shared'):
+            text, mapping = export(checked, 'run', calls=style)
             self.assertIn('call close_reader ', text)
             self.assertTrue({'entry.vive', 'worker.vive', 'helpers.vive', 'choices.vive'}.issuperset(
                 {m['source'] for m in mapping}))
@@ -93,7 +84,7 @@ class PatternScopeComposition(unittest.TestCase):
         self.assertEqual(case['expected']['code'], 'S_SCOPE')
         checked = self.source(case['source'])
         self.assertEqual(len(checked.functions), 11)
-        self.assertTrue(checked.failure_scope_report['ordinary_custody_rechecked'])
+        self.assertTrue(checked.observation['failure_scope_report']['ownership_checked'])
         for label in ('C13-owning-pattern',
                       'C15-ambient-edit-owner-loss', 'C16-nonterminal-else', 'C19-unused-helper-name'):
             case = next(c for c in self.packet['cases'] if c['id'] == label)
@@ -101,14 +92,11 @@ class PatternScopeComposition(unittest.TestCase):
                 self.source(case['source'])
             self.assertEqual(caught.exception.code, case['expected']['code'])
 
-    def test_cumulative_raw_budget_refuses_before_any_snapshot_allocation(self):
-        with patch('surface.compiler.pattern_bindings.raw_clone',
-                   side_effect=AssertionError('allocated an over-budget raw snapshot')) as clone:
-            with self.assertRaises(Diagnostic) as caught:
-                self.source('sources/budgets/raw-over/entry.vive')
-            self.assertEqual(caught.exception.code, 'S_LIMIT')
-            self.assertIn('pattern snapshots', caught.exception.message)
-            clone.assert_not_called()
+    def test_cumulative_raw_pattern_budget(self):
+        with self.assertRaises(Diagnostic) as caught:
+            self.source('sources/budgets/raw-over/entry.vive')
+        self.assertEqual(caught.exception.code, 'S_LIMIT')
+        self.assertIn('pattern snapshots', caught.exception.message)
 
     def test_private_normalized_helpers_still_pay_the_shared_scope_budget(self):
         with self.assertRaises(Diagnostic) as caught:
@@ -134,52 +122,42 @@ class PatternScopeComposition(unittest.TestCase):
                     load(path, self.library())
                 self.assertEqual(caught.exception.code, 'S_SCOPE')
 
-    def test_pattern_only_fast_path_keeps_normal_api_and_emission(self):
-        from surface.compiler.frontend import Checked
-        source = (ROOT / 'surface/spec/examples/pattern-bindings.vive').read_text()
-        ordinary, through_probe = Checked(source), probe(source)
-        self.assertEqual(ordinary.api(), through_probe.api())
-        self.assertEqual(Emitter(ordinary).program_export('main'),
-                         Emitter(through_probe).program_export('main'))
-        self.assertEqual(emit_shared(ordinary, 'main'), emit_shared(through_probe, 'main'))
+    def test_pattern_only_file_and_control_paths_emit_identical_products(self):
+        path = ROOT / 'surface/spec/examples/pattern-bindings.vive'
+        source = path.read_text()
+        normal = load(path)
+        control = load(path, source=source, source_profile='control')
+        self.assertEqual(normal.api(), control.api())
+        for style in ('inline', 'shared'):
+            self.assertEqual(export(normal, 'main', calls=style), export(control, 'main', calls=style))
 
-    def test_guard_removal_without_raw_preservation_loses_the_selected_name(self):
-        from surface.compiler.failure_scopes import walk as original_walk
-        def hide_raw_patterns(value):
-            yield from (node for node in original_walk(value) if node.kind != 'pattern_bind')
-        # Omit snapshot selection while retaining ordinary private planning and
-        # cleaning. This recreates the guard-only change: selected names become
-        # arm-local on the final normal check.
-        with patch('surface.compiler.failure_scopes.walk', side_effect=hide_raw_patterns):
-            with self.assertRaises(Diagnostic) as caught:
-                self.source('sources/reader/keep.vive')
-        self.assertEqual(caught.exception.code, 'S_NAME')
+    def test_payload_scope_and_qualified_fallback_are_checked_even_in_private_helpers(self):
+        path = HERE / 'sources/modules/entry.vive'
+        helper = (path.parent / 'helpers.vive').read_text()
+        for old, new, code in (('Yes(n) := x', 'Yes(_) := x', 'S_NAME'),
+                               ('return c.fallback();', 'return fallback();', 'S_NAME'),
+                               ('Yes(n) := x', 'Missing(n) := x', 'S_MATCH')):
+            with self.subTest(mutation=new):
+                self.assertEqual(helper.count(old), 1)
+                with tempfile.TemporaryDirectory() as temporary:
+                    directory = Path(temporary)
+                    for unit in path.parent.glob('*.vive'):
+                        text = helper.replace(old, new) if unit.name == 'helpers.vive' else unit.read_text()
+                        (directory / unit.name).write_text(text)
+                    with self.assertRaises(Diagnostic) as caught:
+                        load(directory / path.name, self.library())
+                    self.assertEqual(caught.exception.code, code)
+                    self.assertEqual(caught.exception.token.source, 'helpers.vive')
 
-    def test_aliasing_private_typed_syntax_is_refused_by_ordinary_rechecking(self):
-        with patch('surface.compiler.pattern_bindings.raw_clone', side_effect=lambda value: value):
-            with self.assertRaises(Diagnostic) as caught:
-                self.source('sources/reader/keep.vive')
-        self.assertEqual(caught.exception.code, 'S_RESULT')
-
-    def test_qualified_constructor_metadata_is_required_after_private_planning(self):
-        from surface.compiler.pattern_bindings import raw_clone
-        def omit_constructor(value):
-            copied = raw_clone(value)
-            for node in walk(copied):
-                node.constructor = None
-            return copied
-        with patch('surface.compiler.pattern_bindings.raw_clone', side_effect=omit_constructor):
-            with self.assertRaises(Diagnostic) as caught:
-                self.source('sources/modules/entry.vive')
-        self.assertEqual(caught.exception.code, 'S_NAME')
-
-    def test_normalized_budget_case_reaches_its_intended_guard(self):
-        # All source/parser/private-pattern limits still run. Disabling only
-        # scope-node charging admits this bad control, distinguishing the
-        # intended shared limit from an unrelated parser refusal.
-        with patch('surface.compiler.failure_scopes._Expand.charge', return_value=None):
-            admitted_bad_control = self.source('sources/budgets/normalized-over/entry.vive')
-        self.assertTrue(admitted_bad_control.failure_scope_report['ordinary_custody_rechecked'])
+    def test_under_budget_private_helpers_still_check_their_selected_payloads(self):
+        path = HERE / 'sources/budgets/normalized-over/entry.vive'
+        # Drop one imported helper, preserving the other three in full.
+        source = path.read_text().replace('import snap3 as d;\n', '')
+        self.assertNotEqual(source, path.read_text())
+        checked = load(path, self.library(), source=source)
+        self.assertIn('snap0.guard', checked.functions)
+        self.assertIn('snap2.guard', checked.functions)
+        self.assertTrue(checked.observation['failure_scope_report']['ownership_checked'])
 
 
 if __name__ == '__main__': unittest.main()

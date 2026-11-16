@@ -2,8 +2,8 @@
 from pathlib import Path
 import unittest
 
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.declarations import select_declarations, validate_interface
+from surface.tests.native import Diagnostic, Provider, check
+from surface.tools.core_declarations import select_declarations, validate_interface
 
 PROVIDER = Path(__file__).resolve().parents[1]/'libraries/octet-projection/provider.vive'
 
@@ -16,13 +16,19 @@ class OctetProjection(unittest.TestCase):
             for name, kind in zip(('byte_identity', 'byte_view'), types)]
         interface = dict(procedures=procedures, nominals=[])
         self.assertIs(validate_interface(interface), interface)
-        library = CoreLibrary(PROVIDER, interface)
+        library = Provider.for_source(PROVIDER, interface)
         for proc, kind in zip(procedures, types):
             selected = select_declarations(interface, [proc['name']])
             self.assertEqual(selected['procedures'], [proc])
             self.assertEqual(selected['procedures'][0]['formals'][0]['ty'], kind)
-            with self.assertRaisesRegex(ValueError, 'only ordinary word formals'):
-                library.bind(proc['name'], ['value'], (0, 0))
+            source = f"""module octet_control;
+domain Unit=0..0;
+{proc['name']}(value:Unit)->Result[Unit,Unit];
+pub run(value:Unit)->Result[Unit,Unit] {{ return {proc['name']}(value); }}
+"""
+            with self.assertRaises(Diagnostic) as caught:
+                check(source, library, source_profile='readonly-bytes')
+            self.assertEqual(caught.exception.code, 'S_LIBRARY')
 
 
 if __name__ == '__main__': unittest.main()

@@ -1,22 +1,14 @@
 """Frozen whole-root Words aliases; Source-only gates, runtime separate."""
 from contextlib import contextmanager
 from copy import deepcopy
-from dataclasses import replace
 import importlib.util
 import json
 import os
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import patch
 
-from surface.compiler import word_forwarding
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.frontend import Checked, Diagnostic, Emitter, Node, Token
-from surface.compiler.modules import load
-from surface.compiler.pattern_bindings import nodes
-from surface.compiler.profiles import SourceProfile
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, Provider, declarations, export, load, request
 from surface.tests.component import test_word_span_modules as module_tests
 from surface.tests.component import test_word_span_helper_windows as helper_tests
 from surface.tests.component import test_byte_forwarding as byte_tests
@@ -39,57 +31,6 @@ def sources(form='alias', family='main'):
     return {name: (directory / name).read_text() for name in ['source.vive', library]}
 
 
-def bound_root(fn):
-    fn.forwarding.bindings.append((Token('words', 1, 1), Node('int', Token('0', 1, 1), value=0)))
-
-
-def poison_original(groups, defect):
-    groups = list(deepcopy(groups))
-    client = next(index for index, group in enumerate(groups) if group.module == 'word_forward_client')
-    library = next(index for index, group in enumerate(groups) if group.module == 'word_forward_library')
-    alias = groups[client].functions['at_index']
-    target = groups[library].functions['read_helper']
-    if isinstance(defect, tuple):
-        owner, field = defect
-        index = client if owner == 'client' else library
-        groups[index] = replace(groups[index], **{field: None})
-    elif defect == 'duplicate-module':
-        groups[library] = replace(groups[library], module='word_forward_client')
-    elif defect == 'missing-declared-member':
-        groups[library] = replace(groups[library], declared=groups[library].declared - {'Index'})
-    elif defect == 'missing-target-function':
-        del groups[library].functions['read_helper']
-    elif defect == 'public-outside-current':
-        groups[client] = replace(groups[client], public=groups[client].public | {'absent'})
-    elif defect == 'function-key-name':
-        target.name = 'stale'
-    elif defect in ['empty-alias', 'unknown-alias', 'self-alias', 'duplicate-alias']:
-        aliases = {'empty-alias': (), 'unknown-alias': (('lib', 'absent'),),
-                   'self-alias': (('lib', 'word_forward_client'),),
-                   'duplicate-alias': (('lib', 'word_forward_library'), ('lib', 'word_forward_library'))}[defect]
-        groups[client] = replace(groups[client], aliases=aliases)
-    elif defect == 'imports-alias-disagreement':
-        groups[client] = replace(groups[client], imports=frozenset({'lib', 'extra'}))
-    elif defect == 'coherent-empty-aliases-imports':
-        groups[client] = replace(groups[client], aliases=(), imports=frozenset())
-    elif defect == 'target-not-lexically-public':
-        groups[library] = replace(groups[library], public=groups[library].public - {'read_helper'})
-        target.public = True
-    elif defect == 'target-prototype':
-        target.body = None
-    elif defect == 'target-forwarding-metadata':
-        target.forwarding = deepcopy(alias.forwarding)
-    elif defect == 'target-operation-metadata':
-        target.lexical = object()
-    elif defect == 'target-root-mode':
-        target.modes['words'] = 'edit'
-    elif defect == 'bound-root':
-        bound_root(alias)
-    else:
-        raise ValueError('unknown original forwarding defect')
-    return tuple(groups)
-
-
 class WordSpanForwarding(unittest.TestCase):
     setUp = module_tests.WordSpanModules.setUp
 
@@ -106,8 +47,7 @@ class WordSpanForwarding(unittest.TestCase):
 
     @contextmanager
     def checked(self, files=None, *, form='alias', family='main', provider=True,
-                capture=False, original_defect=None, profile=SourceProfile.READONLY_BYTES,
-                data=None, provider_path=None):
+                profile='readonly-bytes', data=None, provider_path=None):
         files = sources(form, family) if files is None else files
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -115,29 +55,9 @@ class WordSpanForwarding(unittest.TestCase):
                 path = root / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(text)
-            library = CoreLibrary.for_source(provider_path or HERE / 'provider.vive',
+            library = Provider.for_source(provider_path or HERE / 'provider.vive',
                                              deepcopy(helper_tests.interface() if data is None else data), root) if provider else None
-            seen = dict(calls=0)
-            original = word_forwarding.preflight_word_forwarding
-
-            def preflight(groups):
-                groups = tuple(groups)
-                if seen['calls'] == 0:
-                    seen['original_groups'] = deepcopy(groups)
-                    if original_defect is not None:
-                        groups = poison_original(groups, original_defect)
-                seen['calls'] += 1
-                return original(groups)
-
-            def receive(*args, **kwargs):
-                if kwargs.get('parsed') is not None:
-                    seen.update(parsed=deepcopy(kwargs['parsed']), library=kwargs['library'])
-                return Checked(*args, **kwargs)
-
-            with patch('surface.compiler.word_forwarding.preflight_word_forwarding', side_effect=preflight), patch(
-                    'surface.compiler.modules.Checked', side_effect=receive):
-                value = load(root / 'source.vive', library, source_profile=profile)
-            yield (value, root, seen) if capture else value
+            yield load(root / 'source.vive', library, source_profile=profile)
 
     def rejected(self, label, operation, expected_code=None):
         with self.assertRaises(Diagnostic) as caught:
@@ -152,8 +72,6 @@ class WordSpanForwarding(unittest.TestCase):
             pass
 
     def test_additive_scalar_alias_with_unused_Words_helper_preserves_manual_API(self):
-        # Separate compatibility regression; the original eight-method/75-diagnostic
-        # forwarding cohort remains unchanged.
         directory = HERE / 'compatibility'
         expected = json.loads((directory / 'API.json').read_text())
         for form in ['alias', 'explicit']:
@@ -171,14 +89,14 @@ class WordSpanForwarding(unittest.TestCase):
             with self.subTest(form=form), self.checked(form=form) as value:
                 for entry, expected in self.apis['entries'].items():
                     self.assertEqual(value.api(entry), expected)
-                    self.assertEqual(value.functions[entry].modes, {'words': 'view'})
-                self.assertEqual([token.text for token, _ in value.functions['reordered'].params], ['index', 'words'])
-                self.assertEqual([token.text for token, _ in value.functions['at_one'].params], ['words'])
+                    self.assertEqual(value.functions[entry]['access'], {'words': 'view'})
+                self.assertEqual([name for name, _ in value.functions['reordered']['parameters']], ['index', 'words'])
+                self.assertEqual([name for name, _ in value.functions['at_one']['parameters']], ['words'])
             for family, key in [('provider-free', 'source_only'), ('nominal', 'nominal')]:
                 with self.subTest(form=form, family=family), self.checked(form=form, family=family, provider=False) as value:
                     self.assertEqual(value.api('run'), self.apis['control_entries'][key])
                     if family == 'nominal':
-                        self.assertEqual(value.functions['run'].modes, {})
+                        self.assertEqual(value.functions['run']['access'], {})
 
     def test_both_emission_routes_keep_whole_root_spans_and_source_maps(self):
         for form in ['alias', 'explicit']:
@@ -186,8 +104,7 @@ class WordSpanForwarding(unittest.TestCase):
                 for entry in self.apis['entries']:
                     for route in ['inline', 'shared']:
                         with self.subTest(form=form, entry=entry, route=route):
-                            core, mapping = (Emitter(value).program_export(entry) if route == 'inline'
-                                             else emit_shared(value, entry))
+                            core, mapping = export(value, entry, calls=route)
                             self.assertIn(':span', core)
                             self.assertNotIn('span.open ', core)
                             self.assertEqual({row['source'] for row in mapping}, {'source.vive', 'word_forward_library.vive'})
@@ -195,6 +112,7 @@ class WordSpanForwarding(unittest.TestCase):
 
     def test_static_context_keeps_bound_values_order_modes_and_original_declarations(self):
         with self.checked() as value:
+            parsed = declarations(sources()['source.vive'])
             for entry, bound in [('at_index', []), ('at_one', [['index', 1]]),
                                  ('reordered', []), ('yes', [['enabled', True]]), ('no', [['enabled', False]])]:
                 functions = context.describe(value, entry, dependencies=True)['functions']
@@ -207,10 +125,14 @@ class WordSpanForwarding(unittest.TestCase):
                     if parameter[1] == 'Words':
                         parameter.append('view')
                 self.assertEqual(root['parameters'], expected)
-                self.assertIsNotNone(value.functions[entry].forwarding)
-                self.assertIsNotNone(value.functions[entry].body)
+                decl = parsed[entry]
+                self.assertEqual(decl['body']['kind'], 'forwarding')
+                self.assertTrue(value.functions[entry]['calls'])
         with self.checked(form='explicit') as value:
-            self.assertTrue(all(value.functions[entry].forwarding is None for entry in self.apis['entries']))
+            parsed = declarations(sources('explicit')['source.vive'])
+            for entry in self.apis['entries']:
+                self.assertEqual(parsed[entry]['body']['kind'], 'statements')
+                self.assertTrue(value.functions[entry]['calls'])
 
     def test_all_fifteen_source_policies_keep_preexecution_diagnostic_forecasts(self):
         policy = {row['id'].split('-', 1)[0] for row in self.refusals['source']}
@@ -228,7 +150,7 @@ class WordSpanForwarding(unittest.TestCase):
             with self.subTest(actor=actor['id']):
                 self.rejected(actor['id'], lambda actor=actor: self.check_rejection(
                     files=actor['files'], provider=actor['provider']), actor['expected_code'])
-        self.rejected('raw-profile', lambda: self.check_rejection(profile=SourceProfile.CONTROL))
+        self.rejected('raw-profile', lambda: self.check_rejection(profile='control'))
 
     def test_existing_Bytes_aliases_and_exact_window_forwarding_adoption(self):
         packet = json.loads((byte_tests.HERE / 'CASES.json').read_text())
@@ -248,113 +170,101 @@ class WordSpanForwarding(unittest.TestCase):
         with self.checked(files=actor['files'], provider=actor['provider']) as value:
             self.assertIn(adoption['selected_entry'], value.functions)
 
-    def test_original_Graph_authority_precedes_alias_expansion_without_loop_or_window(self):
-        with self.checked(capture=True) as (value, root, seen):
-            self.assertFalse(any(node.kind in ['for', 'byte_window'] for fn in value.functions.values() for node in nodes(fn.body)))
-            client = next(group for group in seen['original_groups'] if group.module == 'word_forward_client')
-            self.assertIsNone(client.functions['at_index'].body)
-            self.assertIsNotNone(client.functions['at_index'].forwarding)
-        defects = [(owner, field) for owner in ['client', 'library']
-                   for field in ['public', 'imports', 'projections', 'module', 'aliases']]
-        defects += ['duplicate-module', 'missing-declared-member', 'missing-target-function',
-                    'public-outside-current', 'function-key-name', 'empty-alias', 'unknown-alias',
-                    'self-alias', 'duplicate-alias', 'imports-alias-disagreement',
-                    'target-not-lexically-public', 'target-prototype', 'target-forwarding-metadata',
-                    'target-operation-metadata', 'target-root-mode', 'bound-root']
-        for defect in defects:
-            with self.subTest(defect=defect):
-                self.rejected('original:' + str(defect), lambda defect=defect: self.check_rejection(original_defect=defect))
-        # Separately approved post-model control: both missing facts agree, but
-        # the retained qualified declaration still requires its imported target.
-        self.rejected('post-model:coherent-empty-aliases-imports', lambda: self.check_rejection(
-            original_defect='coherent-empty-aliases-imports'))
+    def test_forwarding_resolution_uses_current_lexical_graph(self):
+        files = sources()
+        client, library = 'source.vive', 'word_forward_library.vive'
+        imported = 'import word_forward_library as lib;'
+        changes = [
+            (client, 'module word_forward_client;', '', 'S_SYNTAX'),
+            (library, 'module word_forward_library;', 'module word_forward_client;', 'S_IMPORT'),
+            (library, 'pub domain Index=', 'pub domain PastIndex=', None),
+            (library, 'pub read_helper(', 'pub old_helper(', None),
+            (client, 'lib.read_helper()', 'lib.absent()', None),
+            (client, imported, '', None),
+            (client, imported, 'import missing as lib;', 'S_IMPORT'),
+            (client, imported, imported + imported, 'S_IMPORT'),
+            (client, imported, 'import word_forward_library as old;', None),
+            (library, 'module word_forward_library;', 'module word_forward_library; import word_forward_library;', 'S_IMPORT'),
+            (library, 'pub read_helper(', 'read_helper(', 'S_VISIBILITY'),
+            (library, '{ return read_at(words,index); }', ';', 'S_FORWARD'),
+            (library, 'pub read_helper(view words:Words,index:Index)->Read { return read_at(words,index); }',
+                      'pub read_helper = read_order();', None),
+            (library, 'read_helper(view words:Words', 'read_helper(edit words:Words', 'S_VIEW'),
+            (client, 'lib.read_helper()', 'lib.read_helper(words:0)', 'S_FORWARD'),
+        ]
+        for name, before, after, code in changes:
+            with self.subTest(file=name, change=after):
+                self.rejected('source:' + after, lambda: self.check_rejection(
+                    files=module_tests.edited(files, name, before, after)), code)
+        for name in (client, library):
+            with self.subTest(projection=name):
+                self.rejected('projection:' + name, lambda: self.check_rejection(
+                    files={**files, name: files[name] + '\ncore {missing}->Bool;'}))
 
-    def test_current_Linked_partitions_rebuild_without_count_or_window_trigger(self):
-        with self.checked(capture=True) as (value, root, seen):
-            source = (root / 'source.vive').read_text()
-            replay = Checked(source, seen['library'], parsed=deepcopy(seen['parsed']), source_profile=SourceProfile.READONLY_BYTES)
-            self.assertEqual(replay.api('reordered'), value.api('reordered'))
-            for defect in ['empty', 'missing-module', 'omitted-function', 'omitted-type', 'overlap',
-                           'unknown-alias', 'public=None', 'aliases=None', 'projections=None', 'stale-function-name']:
-                parsed = deepcopy(seen['parsed'])
-                parts = parsed.count_authority
-                client = next(index for index, part in enumerate(parts) if part.module == 'word_forward_client')
-                library = next(index for index, part in enumerate(parts) if part.module == 'word_forward_library')
-                changed = list(parts)
-                if defect == 'empty':
-                    parsed.count_authority = ()
-                elif defect == 'missing-module':
-                    parsed.count_authority = (parts[client],)
-                elif defect == 'omitted-function':
-                    changed[library] = replace(parts[library], functions=parts[library].functions - {'word_forward_library.read_helper'})
-                    parsed.count_authority = tuple(changed)
-                elif defect == 'omitted-type':
-                    changed[library] = replace(parts[library], domains=parts[library].domains - {'word_forward_library.Index'})
-                    parsed.count_authority = tuple(changed)
-                elif defect == 'overlap':
-                    parsed.count_authority = (*parts, parts[library])
-                elif defect == 'unknown-alias':
-                    changed[client] = replace(parts[client], aliases=(('lib', 'absent'),))
-                    parsed.count_authority = tuple(changed)
-                elif defect.endswith('=None'):
-                    changed[client] = replace(parts[client], **{defect.split('=')[0]: None})
-                    parsed.count_authority = tuple(changed)
-                else:
-                    parsed.functions['word_forward_library.read_helper'].name = 'word_forward_library.stale'
-                with self.subTest(defect=defect):
-                    self.rejected('partition:' + defect, lambda parsed=parsed: Checked(
-                        source, seen['library'], parsed=parsed, source_profile=SourceProfile.READONLY_BYTES))
+    def test_forwarding_replay_reads_both_files_again(self):
+        files = sources()
+        client, library = 'source.vive', 'word_forward_library.vive'
+        with self.checked(files=files) as program:
+            self.assertEqual(request('api', **program.fields, files=files, entry='reordered'),
+                             self.apis['entries']['reordered'])
+            edits = [
+                (client, files[client], 'module word_forward_client;'),
+                (library, files[library], 'module word_forward_library;'),
+                (library, 'pub read_helper(', 'pub obsolete('),
+                (library, 'pub domain Index=', 'pub domain OriginalIndex='),
+                (library, 'pub domain Index=', 'pub domain Index=0..1; pub domain Index='),
+                (client, 'as lib;', 'as other;'),
+                (library, 'pub read_order(', 'read_order('),
+                (client, 'lib.read_order()', 'stale.read_order()'),
+                (library, 'module word_forward_library;', 'module word_forward_library; core {missing}->Bool;'),
+                (library, 'pub read_order(', 'pub renamed('),
+            ]
+            for name, before, after in edits:
+                with self.subTest(file=name, change=after):
+                    changed = module_tests.edited(files, name, before, after)
+                    self.rejected('reloaded:' + after, lambda: request(
+                        'emit-core-export', **program.fields, files=changed, entry='reordered'))
 
-    def test_retained_forwarding_metadata_rechecks_target_root_order_and_contract(self):
-        with self.checked(capture=True) as (value, root, seen):
-            source = (root / 'source.vive').read_text()
-            defects = ['retarget-private-prototype', 'retarget-other-public', 'target-chain',
-                       'hidden-target-despite-public-flag', 'bound-root', 'parameter-order',
-                       'canonical-parameter', 'result-contract', 'inherited-root-mode',
-                       'target-root-mode', 'target-root-identity', 'changed-bound-literal',
-                       'generated-target', 'generated-argument-order']
-            for defect in defects:
-                parsed = deepcopy(seen['parsed'])
-                alias = parsed.functions['at_index']
-                target = parsed.functions['word_forward_library.read_helper']
-                if defect == 'retarget-private-prototype':
-                    alias.forwarding.target = replace(alias.forwarding.target, text='lib.read_at')
-                elif defect == 'retarget-other-public':
-                    alias.forwarding.target = replace(alias.forwarding.target, text='lib.flag')
-                elif defect == 'target-chain':
-                    target.forwarding = deepcopy(parsed.functions['at_one'].forwarding)
-                elif defect == 'hidden-target-despite-public-flag':
-                    parsed.count_authority = tuple(replace(part, public=part.public - {target.name})
-                                                   if part.module == 'word_forward_library' else part for part in parsed.count_authority)
-                    target.public = True
-                elif defect == 'bound-root':
-                    bound_root(alias)
-                elif defect == 'parameter-order':
-                    alias.params.reverse()
-                elif defect == 'canonical-parameter':
-                    alias.annotations['index'] = 'word_forward_library.Value'
-                elif defect == 'result-contract':
-                    alias.result = 'Bool'
-                elif defect == 'inherited-root-mode':
-                    alias.modes['words'] = 'edit'
-                elif defect == 'target-root-mode':
-                    target.modes['words'] = 'edit'
-                elif defect == 'target-root-identity':
-                    target.annotations['words'] = 'Bytes'
-                elif defect == 'changed-bound-literal':
-                    declaration = parsed.functions['at_one'].forwarding
-                    formal, literal = declaration.bindings[0]
-                    replacement = deepcopy(literal)
-                    replacement.value = 0
-                    replacement.token = replace(literal.token, text='0')
-                    declaration.bindings[0] = (formal, replacement)
-                elif defect == 'generated-target':
-                    alias.body[0].children[0].value = 'word_forward_library.read_order'
-                else:
-                    alias.body[0].children[0].children.reverse()
-                with self.subTest(defect=defect):
-                    self.rejected('retained:' + defect, lambda parsed=parsed: Checked(
-                        source, seen['library'], parsed=parsed, source_profile=SourceProfile.READONLY_BYTES))
+    def test_retargeting_and_rebinding_change_the_generated_forwarder(self):
+        files = sources()
+        client, library = 'source.vive', 'word_forward_library.vive'
+        # Valid edits must propagate into both the public contract and the body.
+        changes = [
+            ('at_index', 'lib.read_helper()', 'lib.read_order()', 'reordered'),
+            ('at_index', 'lib.read_helper()', 'lib.flag(enabled:true)', 'yes'),
+        ]
+        for entry, before, after, reference in changes:
+            with self.subTest(target=after), self.checked(files=module_tests.edited(files, client, before, after)) as value:
+                actual = value.api(entry)['functions'][entry]
+                self.assertEqual(actual, self.apis['entries'][reference]['functions'][reference])
+                body = context.describe(value, entry, dependencies=True)['functions'][entry]
+                self.assertIn(after, body['declaration'])
+                self.assertTrue(export(value, entry)[0])
+        changed = module_tests.edited(files, client, 'read_helper(index:1)', 'read_helper(index:0)')
+        with self.checked(files=changed) as changed_program, self.checked() as original:
+            info = context.describe(changed_program, 'at_one')['functions']['at_one']
+            self.assertEqual(info['bound_literals'], [['index', 0]])
+            self.assertNotEqual(export(changed_program, 'at_one')[0].splitlines()[1:],
+                                export(original, 'at_one')[0].splitlines()[1:])
+        explicit = sources('explicit')
+        for name, before, after in [
+            (client, 'lib.read_helper()', 'lib.read_at()'),
+            (client, 'lib.read_helper()', 'lib.read_helper(words:0)'),
+            (library, 'pub read_helper(', 'read_helper('),
+            (library, 'read_helper(view words:Words', 'read_helper(edit words:Words'),
+            (library, 'read_helper(view words:Words', 'read_helper(view words:Bytes'),
+            (library, 'read_helper(view words:Words,index:Index)->Read', 'read_helper(view words:Words,index:Index)->Bool'),
+        ]:
+            with self.subTest(file=name, change=after):
+                self.rejected('contract:' + after, lambda: self.check_rejection(
+                    files=module_tests.edited(files, name, before, after)))
+        for before, after in [
+            ('words,index);', 'index,words);'),
+            ('index:lib.Index)->lib.Read', 'index:lib.Value)->lib.Read'),
+        ]:
+            with self.subTest(explicit=after):
+                self.rejected('explicit:' + after, lambda: self.check_rejection(
+                    files=module_tests.edited(explicit, client, before, after)))
 
 
 if __name__ == '__main__':

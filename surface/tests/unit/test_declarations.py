@@ -2,7 +2,7 @@
 from copy import deepcopy
 import unittest
 
-from surface.compiler.declarations import select_declarations
+from surface.tools.core_declarations import select_declarations
 
 
 class DeclarationSelection(unittest.TestCase):

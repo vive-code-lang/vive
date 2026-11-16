@@ -6,14 +6,10 @@ from contextlib import contextmanager
 import hashlib
 import json
 from pathlib import Path
-import subprocess
 import tempfile
 import unittest
-from unittest.mock import patch
 
-from surface.compiler.frontend import Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, check, export, load
 from surface.tools import context
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -49,12 +45,6 @@ class ScalarRecords(unittest.TestCase):
     def setUpClass(cls):
         cls.cases = json.loads((PACKET / 'CASES.json').read_text())
 
-    def setUp(self):
-        for name in ('Popen', 'run', 'check_output'):
-            guard = patch.object(subprocess, name, side_effect=AssertionError('Source-only test launched a process'))
-            guard.start()
-            self.addCleanup(guard.stop)
-
     @contextmanager
     def checked(self, text):
         with tempfile.TemporaryDirectory() as directory:
@@ -73,14 +63,17 @@ class ScalarRecords(unittest.TestCase):
             with self.checked(fixture(row)):
                 pass
         self.assertEqual(caught.exception.code, expected)
-        # load() labels parse-time tokens with the logical source filename;
-        # later standalone Checked diagnostics keep their existing None label.
-        if identity in {'N03-duplicate-field', 'N05-field-assignment'}:
-            self.assertEqual(caught.exception.token.source, 'source.vive')
-        else:
-            self.assertIsNone(caught.exception.token.source)
-        self.assertGreaterEqual(caught.exception.token.line, 1)
-        self.assertGreaterEqual(caught.exception.token.column, 1)
+        site = caught.exception.token
+        self.assertEqual(site.source, 'source.vive')
+        self.assertGreaterEqual(site.line, 1)
+        self.assertGreaterEqual(site.column, 1)
+        # Checking the same anonymous source retains the token and its location.
+        with self.assertRaises(Diagnostic) as anonymous:
+            check(fixture(row))
+        token = anonymous.exception.token
+        self.assertIsNone(token.source)
+        self.assertEqual((token.text, token.line, token.column), (site.text, site.line, site.column))
+        self.assertEqual(anonymous.exception.code, expected)
 
     def test_literal_recipes_and_eleven_manual_oracles_remain_frozen(self):
         self.assertEqual(len(self.cases['behaviors']), 11)
@@ -106,15 +99,14 @@ class ScalarRecords(unittest.TestCase):
             with self.subTest(source=name), self.checked((PACKET / name).read_text()) as checked:
                 self.assertEqual(checked.api(), expected_run_api())
                 self.assertEqual(checked.api('run'), expected_run_api(selected=True))
-                self.assertEqual(set(checked.resources), set())
+                self.assertEqual(set(checked.observation['resources']), set())
 
     def test_both_emitters_preserve_standalone_line_maps(self):
         for name in ('source.vive', 'argument-order.vive', 'four-fields.vive'):
             with self.subTest(source=name), self.checked((PACKET / name).read_text()) as checked:
                 for strategy in ('inline', 'shared'):
                     with self.subTest(strategy=strategy):
-                        core, mapping = (Emitter(checked).program_export('run') if strategy == 'inline'
-                                         else emit_shared(checked, 'run'))
+                        core, mapping = export(checked, 'run', calls=strategy)
                         self.assertIsInstance(core, str)
                         self.assertTrue(core)
                         self.assertTrue(mapping)
@@ -143,16 +135,16 @@ class ScalarRecords(unittest.TestCase):
         # and its refusal receipt; the old private public boundary still fails.
         row = next(r for r in self.cases['refused'] if r['id'] == 'N05-field-assignment')
         with self.checked(fixture(row)) as checked:
-            self.assertTrue(Emitter(checked).program_export('run')[0])
-            self.assertTrue(emit_shared(checked, 'run')[0])
+            self.assertTrue(export(checked, 'run')[0])
+            self.assertTrue(export(checked, 'run', calls='shared')[0])
         self.assert_refused('N06-public-record-input')
 
     def test_private_record_helper_has_no_public_or_native_record_entry(self):
         with self.checked((PACKET / 'source.vive').read_text()) as checked:
             self.assertEqual(set(checked.api()['functions']), {'run'})
             for operation in (lambda: checked.api('echo'),
-                              lambda: Emitter(checked).program_export('echo'),
-                              lambda: emit_shared(checked, 'echo')):
+                              lambda: export(checked, 'echo'),
+                              lambda: export(checked, 'echo', calls='shared')):
                 with self.assertRaises(Diagnostic) as caught:
                     operation()
                 self.assertEqual(caught.exception.code, 'S_ENTRY')
@@ -161,7 +153,7 @@ class ScalarRecords(unittest.TestCase):
         with self.checked((PACKET / 'four-fields.vive').read_text()) as checked:
             self.assertEqual(checked.api(), expected_run_api(four=True))
             self.assertEqual(checked.api('run'), expected_run_api(selected=True, four=True))
-            self.assertEqual(set(checked.resources), set())
+            self.assertEqual(set(checked.observation['resources']), set())
             self.assertEqual(checked.api('run')['functions']['run'], {
                 'parameters': [['n', 'Wide'], ['flag', 'Bool']], 'result': 'Wide'})
         # The record's four-field helper transport is Source-only; native run

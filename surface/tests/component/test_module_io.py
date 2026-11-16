@@ -14,8 +14,8 @@ import json, os, sys
 from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, sys.argv[1])
-from surface.compiler.modules import load
-from surface.compiler.model import Diagnostic
+from surface.tests.native import Diagnostic, load
+from surface.tools.authored_source import Graph
 root, change = Path(sys.argv[2]), sys.argv[3]
 entry, dependency = root / 'entry.vive', root / 'values.vive'
 if change == 'symlink' or change == 'final-import-retarget':
@@ -31,13 +31,14 @@ if change in ('initial-root-fifo','initial-import-fifo','initial-root-directory'
 if change == 'oversized-root':
     entry.write_bytes(entry.read_bytes() + b'/*' + b'x' * 65536 + b'*/')
 try:
-    checked = load(entry)
+    load(entry)
+    graph = Graph(entry, entry.read_bytes())
     if change in ('final-root-fifo','final-import-fifo'):
         target = entry if change == 'final-root-fifo' else dependency
         target.unlink(); os.mkfifo(target)
     if change == 'final-import-retarget':
         dependency.unlink(); dependency.symlink_to('b.vive')
-    result = dict(status='checked', unchanged=checked.module_graph.unchanged())
+    result = dict(status='checked', unchanged=graph.unchanged())
 except Diagnostic as error:
     result = dict(status='rejected', code=error.code)
 print(json.dumps(result, sort_keys=True))

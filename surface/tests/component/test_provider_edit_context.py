@@ -88,12 +88,12 @@ class ProviderEditContext(unittest.TestCase):
         self.assertNotEqual(result['revision'], self.inspect(include_context=True)['revision'])
 
     def test_source_change_after_context_is_still_refused(self):
-        describe = context.describe
-        def mutate(*args, **kwargs):
-            selected = describe(*args, **kwargs)
+        select = edit.Graph.selection
+        def mutate(graph, *args, **kwargs):
+            selected = select(graph, *args, **kwargs)
             path = self.root/'unused.vive'; path.write_bytes(path.read_bytes()+b'\n# external edit\n')
             return selected
-        with patch.object(context, 'describe', side_effect=mutate):
+        with patch.object(edit.Graph, 'selection', mutate):
             with self.assertRaises(edit.EditError) as error: self.inspect(include_context=True)
         self.assertEqual(error.exception.code, 'E_STALE')
 

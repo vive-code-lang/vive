@@ -3,12 +3,10 @@ import importlib
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import patch
 
-from surface.compiler import failure_scopes
-from surface.compiler.frontend import Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, export, load
+from surface.tools import context
+from surface.tools.authored_source import Graph
 from surface.tests.component.test_failure_scope_experiment import interface, library
 
 fixtures = importlib.import_module('surface.tests.resources.failure-scope.modules.fixtures')
@@ -30,21 +28,26 @@ class ModuleFailureScopes(unittest.TestCase):
     def test_both_policies_link_private_finalizers_and_emit_with_origins(self):
         for policy in ('replace', 'keep'):
             fixtures.write(self.root, policy); checked = self.load()
-            report = checked.failure_scope_report
+            report = checked.observation['failure_scope_report']
             self.assertTrue(report['experimental'] and report['module_scope'])
             self.assertFalse(report['public_admission'])
-            self.assertTrue(report['ordinary_custody_rechecked'])
+            self.assertTrue(report['ownership_checked'])
             self.assertEqual(report['marked_owners'], 4)
             for module in ('worker', 'mirror'):
-                self.assertEqual(checked.resources[module+'.HeldChoice'].text, module+'.close_choice')
-                self.assertEqual(checked.externals[module+'.close_choice'].nominal, module+'.HeldChoice')
-                names = {b.name for b in checked.functions[module+'.run'].bindings}
-                self.assertTrue(names.isdisjoint({'__vive_scope_0', '__vive_scope_1'}))
+                view = context.describe(checked, module+'.run', dependencies=True)
+                self.assertEqual(view['resources'][module+'.HeldChoice']['trap_finalizer'],
+                                 module+'.close_choice')
+                fn = checked.functions[module+'.close_choice']
+                self.assertEqual(fn['parameters'], [['owner', module+'.HeldChoice']])
+                self.assertEqual(fn['access'], {'owner':'take'})
+                body = view['functions'][module+'.run']['body']
+                self.assertEqual(body.count('using '), 2)
+                self.assertNotIn('__vive_scope_', body)
             self.assertNotIn('resources', checked.api('run'))
             self.assertEqual(checked.api('run')['functions']['run']['result'], {'Result':['worker.Total','worker.Code']})
             for entry in ('run', 'mirrored'):
-                for emitter in (lambda c: Emitter(c).program_export(entry), lambda c: emit_shared(c, entry)):
-                    core, mapping = emitter(checked)
+                for strategy in ('inline', 'shared'):
+                    core, mapping = export(checked, entry, calls=strategy)
                     self.assertIn('call close_choice ', core)
                     self.assertNotIn('call worker.close_choice ', core)
                     self.assertTrue(any(row.get('source') in ('worker.vive','mirror.vive') for row in mapping))
@@ -54,11 +57,12 @@ class ModuleFailureScopes(unittest.TestCase):
         for options in ({}, {'experimental_failure_scopes':True}):
             with self.subTest(options=options):
                 normal=load(self.entry, library(), **options)
-                self.assertTrue(normal.failure_scope_report['public_admission'])
-                self.assertFalse(normal.failure_scope_report['experimental'])
+                report = normal.observation['failure_scope_report']
+                self.assertTrue(report['public_admission'])
+                self.assertFalse(report['experimental'])
                 self.assertEqual(normal.api(),internal.api())
-                self.assertEqual(Emitter(normal).program_export('run'),Emitter(internal).program_export('run'))
-                self.assertEqual(emit_shared(normal,'run'),emit_shared(internal,'run'))
+                self.assertEqual(export(normal, 'run'),export(internal, 'run'))
+                self.assertEqual(export(normal, 'run', calls='shared'),export(internal, 'run', calls='shared'))
 
     def test_privacy_nominality_mixed_policy_and_unused_invalid_body_refuse(self):
         cases = [
@@ -94,9 +98,9 @@ extra(edit parent:HeldChoice,a:Arm,x:Value)->Result[Total,Code] {
         (self.root/'leaf.vive').write_text('module leaf; pub identity()->Bool { return true; }')
         original=self.entry.read_text(); replacement=original.replace('using replace', 'using keep')
         checked=self.load(source=replacement)
-        self.assertTrue(checked.failure_scope_report['module_scope'])
-        self.assertEqual(checked.source,replacement); self.assertEqual(self.entry.read_text(),original)
-        self.assertTrue(load(self.entry,library()).failure_scope_report['public_admission'])
+        self.assertIn('using keep second', context.describe(checked, 'run')['functions']['run']['body'])
+        self.assertEqual(self.entry.read_text(),original)
+        self.assertEqual(checked.api(), load(self.entry, library()).api())
 
     def test_imported_marked_helper_cannot_hide_acquisition_from_live_caller(self):
         text=self.entry.read_text().replace('close_choice()->Bool { return true; }','''
@@ -116,19 +120,24 @@ pub held(a:w.Arm,b:w.Arm,x:w.Value,y:w.Value,flow:w.Flow)->Result[w.Total,w.Code
         error=self.refusal('S_RESOURCE')
         self.assertIn('acquiring another owner',error.message)
 
-    def test_final_source_check_rejects_drift_and_equal_byte_retarget(self):
+    def test_checked_module_snapshot_refuses_drift_and_equal_byte_retarget(self):
         for retarget in (False,True):
             fixtures.write(self.root); leaf=self.root/'worker.vive'
             if retarget:
                 for name in ('left.vive','right.vive'): (self.root/name).write_bytes(leaf.read_bytes())
                 leaf.unlink(); leaf.symlink_to('left.vive')
-            check=failure_scopes.check_parsed
-            def changed(*args,**kwargs):
-                result=check(*args,**kwargs)
-                if retarget: leaf.unlink(); leaf.symlink_to('right.vive')
-                else: leaf.write_text(leaf.read_text()+'// changed\n')
-                return result
-            with patch.object(failure_scopes,'check_parsed',changed): self.refusal('S_STALE')
+            graph = Graph(self.entry, self.entry.read_bytes())
+            self.load()
+            self.assertTrue(graph.unchanged())
+            if retarget:
+                leaf.unlink()
+                leaf.symlink_to('right.vive')
+            else:
+                leaf.write_text(leaf.read_text()+'// changed\n')
+            self.assertFalse(graph.unchanged())
+            with self.assertRaises(Diagnostic) as caught:
+                graph.selection('run', library())
+            self.assertEqual(caught.exception.code, 'S_STALE')
             if retarget: leaf.unlink()
 
     def test_oversized_dependency_and_override_preserve_source_budget(self):

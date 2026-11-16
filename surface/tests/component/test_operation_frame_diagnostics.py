@@ -4,8 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from surface.compiler.frontend import Diagnostic
-from surface.compiler.modules import load
+from surface.tests.native import Diagnostic, load
 from surface.tests.fixtures.operations import NestedOperations
 
 

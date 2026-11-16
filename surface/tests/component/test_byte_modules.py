@@ -1,17 +1,10 @@
 """Independent two-module readonly Bytes contracts, no Core/native execution."""
 from contextlib import contextmanager
-from dataclasses import replace
-from copy import deepcopy
-import hashlib,json
+import json
 from pathlib import Path
 import subprocess,tempfile,unittest
 from unittest.mock import patch
-from surface.compiler.frontend import Checked,Diagnostic,Emitter,Token
-from surface.compiler import count_iteration as counts
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.modules import Graph,load
-from surface.compiler.profiles import SourceProfile
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, Provider, check, export, load, request
 from surface.tests.component.test_helper_windows import interface
 
 ROOT=Path(__file__).resolve().parents[3];HERE=ROOT/'surface/tests/libraries/borrowed-bytes/modules'
@@ -29,31 +22,21 @@ def files_for(cases,row=None):
 class ByteModules(unittest.TestCase):
  @classmethod
  def setUpClass(cls):cls.cases=json.loads((HERE/'CASES.json').read_text())
- def setUp(self):
-  original=subprocess.Popen
-  def guarded(argv,*args,**kw):
-   if argv!=['git','hash-object','--no-filters','--stdin']:raise AssertionError('Source-only test launched non-Git process')
-   return original(argv,*args,**kw)
-  guard=patch.object(subprocess,'Popen',side_effect=guarded);guard.start();self.addCleanup(guard.stop)
-  guard=patch('surface.compiler.core_interface.read_projection',side_effect=AssertionError('provider query'));guard.start();self.addCleanup(guard.stop)
  @contextmanager
- def checked(self,files,*,profile=SourceProfile.READONLY_BYTES,provider=True,capture=False):
+ def checked(self,files,*,profile='readonly-bytes',provider=True):
   with tempfile.TemporaryDirectory() as directory:
    root=Path(directory)
-   for name,text in files.items():p=root/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(text)
-   library=CoreLibrary.for_source(HERE/'packet/provider.vive',deepcopy(interface()),root) if provider else None
-   if capture:
-    seen={}
-    def receiver(*args,**kwargs):
-     seen['parsed']=deepcopy(kwargs['parsed']);seen['library']=args[1] if len(args)>1 else kwargs.get('library');return Checked(*args,**kwargs)
-    with patch('surface.compiler.modules.Checked',side_effect=receiver):value=load(root/'source.vive',library,source_profile=profile)
-    yield value,seen['parsed'],seen['library']
-   else:yield load(root/'source.vive',library,source_profile=profile)
- def emit(self,value,entry,style):return Emitter(value).program_export(entry) if style=='inline' else emit_shared(value,entry)
+   for name,text in files.items():
+    path=root/name
+    path.parent.mkdir(parents=True,exist_ok=True)
+    path.write_text(text)
+   library=Provider.for_source(HERE/'packet/provider.vive',interface(),root) if provider else None
+   with patch('surface.tools.core_interface.read_projection', side_effect=AssertionError('unexpected provider query')):
+    yield load(root/'source.vive',library,source_profile=profile)
  def test_exact_algorithm_provider_reuse_and_runtime_history_labels(self):
   original=ROOT/'surface/tests/algorithms/crc32'
   for path,blob in [('packet/crc32_bytes.vive','19498ad2ad58d0e99f19345a76d525c9df632f59'),('packet/provider.vive','6c90679f8d87cb08f9527a1038377a426b6949fb')]:
-   data=(HERE/path).read_bytes();self.assertEqual(hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest(),blob)
+   self.assertEqual((HERE/path).read_bytes(),subprocess.check_output(['git','cat-file','blob',blob],cwd=ROOT))
   reused=json.loads((original/'CASES.json').read_text())
   self.assertEqual(len(reused['lawful_window_cases']),16);self.assertEqual(len(reused['scripted_provider_refusals']),2)
   self.assertIn('explicit reuse',self.cases['exact_reuse']['runtime']['classification'])
@@ -62,13 +45,14 @@ class ByteModules(unittest.TestCase):
    for entry,expected in self.cases['api_literals'].items():self.assertEqual(value.api(entry),expected)
    self.assertNotIn('crc32_bytes.Byte',value.api()['domains'])
    self.assertNotIn('crc32_bytes.checksum',value.api()['functions'])
-   self.assertEqual(set(value.module_sources),{'source.vive','crc32_bytes.vive'})
+   graph=request('authoring-graph',path=value.fields['path'])
+   self.assertEqual({row['logical'] for row in graph['files']},{'source.vive','crc32_bytes.vive'})
  def test_both_routes_preserve_executable_source_maps_and_provider_calls(self):
   with self.checked(files_for(self.cases)) as value:
    for entry in ['whole','window']:
     for style in ['inline','shared']:
      with self.subTest(entry=entry,style=style):
-      core,mapping=self.emit(value,entry,style);self.assertTrue(mapping)
+      core,mapping=export(value,entry,calls=style);self.assertTrue(mapping)
       self.assertIn('call read_size ',core);self.assertIn('call read_first ',core)
       self.assertNotIn('crc32_ieee_update',core)
       self.assertEqual({row['source'] for row in mapping},{'source.vive','crc32_bytes.vive'})
@@ -93,7 +77,7 @@ class ByteModules(unittest.TestCase):
     self.assertEqual(caught.exception.code,expected)
  def test_raw_profile_and_missing_provider_cannot_acquire_authority(self):
   for row in self.cases['profile_refusals']:
-   kw={'profile':SourceProfile.CONTROL} if row.get('profile')=='CONTROL' else {'provider':False}
+   kw={'profile':'control'} if row.get('profile')=='CONTROL' else {'provider':False}
    with self.subTest(case=row['id']):
     with self.assertRaises(Diagnostic) as caught:
      with self.checked(files_for(self.cases),**kw):pass
@@ -103,43 +87,44 @@ class ByteModules(unittest.TestCase):
     self.assertEqual(caught.exception.code,expected)
  def test_informed_no_window_raw_count_view_reaches_existing_profile_fence(self):
   source=(HERE/'informed/raw-no-window.vive').read_text()
-  with self.assertRaises(Diagnostic) as caught:Checked(source,source_profile=SourceProfile.CONTROL)
+  with self.assertRaises(Diagnostic) as caught:check(source,source_profile='control')
   self.assertEqual(caught.exception.code,'S_UNSUPPORTED')
  def test_scalar_named_Bytes_import_preserves_lexical_value_identity(self):
   row=self.cases['legacy_scalar_shadow']
-  for profile in [SourceProfile.CONTROL,SourceProfile.READONLY_BYTES]:
+  for profile in ['control','readonly-bytes']:
    with self.checked(row['files'],profile=profile) as value:
     self.assertEqual(value.api('identity')['profile'],'scalar-0');self.assertEqual(value.api()['domains'],row['domains'])
-    for style in ['inline','shared']:self.assertNotIn(':bytes',self.emit(value,'identity',style)[0])
- def test_original_parsed_graph_complete_facts_and_missing_metadata(self):
-  with tempfile.TemporaryDirectory() as directory:
-   root=Path(directory)
-   for name,text in files_for(self.cases).items():(root/name).write_text(text)
-   graph=Graph(root/'source.vive',source_profile=SourceProfile.READONLY_BYTES)
-   graph.read(graph.entry,Token('',1,1,graph.entry.name))
-   groups=tuple(counts.parsed_group(m.functions,m.domains,m.parser,module=m.name,
-    aliases=tuple((a,child.name) for a,child in m.imports.items())) for m in graph.modules.values())
-   self.assertIs(counts.preflight(groups,SourceProfile.READONLY_BYTES),False)
-   for field in ['public','imports','projections']:
-    wrong=(replace(groups[0],**{field:None}),*groups[1:])
-    with self.subTest(field=field),self.assertRaises(Diagnostic) as caught:counts.preflight(wrong,SourceProfile.READONLY_BYTES)
-    self.assertEqual(caught.exception.code,self.cases['authority']['original_missing_field_code'])
- def test_complete_Linked_partition_rechecks_current_graph(self):
-  with self.checked(files_for(self.cases),capture=True) as (value,parsed,library):
-   replay=Checked(files_for(self.cases)['source.vive'],library,parsed=deepcopy(parsed),source_profile=SourceProfile.READONLY_BYTES)
-   self.assertEqual(replay.api('window'),value.api('window'))
- def test_missing_stale_overlapping_Linked_partitions_and_aliases_refuse(self):
-  for defect in self.cases['authority']['variants']:
-   with self.subTest(defect=defect),self.checked(files_for(self.cases),capture=True) as (value,parsed,library):
-    parts=parsed.count_authority
-    if defect=='empty':parsed.count_authority=()
-    elif defect=='missing-module':parsed.count_authority=parts[:1]
-    elif defect=='omitted-function':
-     parsed.count_authority=tuple(replace(part,functions=part.functions-{'crc32_bytes.checksum'}) for part in parts)
-    elif defect=='overlap':parsed.count_authority=(*parts,parts[-1])
-    else:
-     first,*rest=parts;parsed.count_authority=(replace(first,aliases=(('crc','absent'),)),*rest)
-    with self.assertRaises(Diagnostic) as caught:Checked(files_for(self.cases)['source.vive'],library,parsed=parsed,source_profile=SourceProfile.READONLY_BYTES)
-    self.assertEqual(caught.exception.code,self.cases['authority']['linked_incomplete_code'])
+    for style in ['inline','shared']:self.assertNotIn(':bytes',export(value,'identity',calls=style)[0])
+ def test_imported_declarations_and_aliases_are_checked_again_after_source_changes(self):
+  cases=[
+   ('private target','crc32_bytes.vive','pub whole(','whole(','S_VISIBILITY'),
+   ('missing alias','source.vive','as crc;','as other;','S_IMPORT'),
+   ('unknown target','source.vive','import crc32_bytes','import absent','S_IMPORT'),
+   ('repeated alias','source.vive','as crc;','as crc; import crc32_bytes as crc;','S_IMPORT'),
+   ('renamed helper','crc32_bytes.vive','checksum(view','stale(view','S_NAME'),
+  ]
+  for label,name,before,after,code in cases:
+   with self.subTest(label=label), self.checked(files_for(self.cases)) as value:
+    self.assertEqual(value.api('window'),self.cases['api_literals']['window'])
+    path=Path(value.fields['path']).parent/name
+    source=path.read_text()
+    self.assertIn(before,source)
+    path.write_text(source.replace(before,after,1))
+    with self.assertRaises(Diagnostic) as caught:
+     value.api('window')
+    self.assertEqual(caught.exception.code,code)
+    path.write_text(source)
+    self.assertEqual(value.api('window'),self.cases['api_literals']['window'])
+
+ def test_absent_module_and_absent_public_function_cannot_reuse_a_prior_check(self):
+  with self.checked(files_for(self.cases)) as value:
+   root=Path(value.fields['path']).parent
+   (root/'crc32_bytes.vive').unlink()
+   with self.assertRaises(Diagnostic) as missing:export(value,'window')
+   self.assertEqual(missing.exception.code,'S_IMPORT')
+   (root/'crc32_bytes.vive').write_text(files_for(self.cases)['crc32_bytes.vive'])
+   (root/'source.vive').write_text('module crc_client;')
+   with self.assertRaises(Diagnostic) as empty:value.api('window')
+   self.assertEqual(empty.exception.code,'S_ENTRY')
 
 if __name__=='__main__':unittest.main()

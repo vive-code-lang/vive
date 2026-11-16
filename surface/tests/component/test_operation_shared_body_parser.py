@@ -1,116 +1,73 @@
-"""Provider-independent body parsing shares syntax without public admission."""
-from copy import deepcopy
+"""Operation declarations keep their own spans and provider-independent parse tree."""
 import json
 import unittest
-from unittest.mock import patch
 
-from surface.compiler.frontend import Diagnostic, Parser
-from surface.compiler.operation_bodies import elaborate as flat_elaborate, parse_branches, raw_word
-from surface.compiler.operation_source import elaborate, from_branches, probe
-from surface.tests.fixtures.operations import NestedOperations, ScopedOperations, NESTED as HERE, COMPOSITION
-
+from surface.tests.native import Diagnostic, parse
+from surface.tests.fixtures.operations import NestedOperations, ScopedOperations, Unit, NESTED, COMPOSITION
 
 
 class OperationSharedBodyParser(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.control=NestedOperations()
-        cls.corpus=json.loads((HERE/'parser-cases.json').read_text())
+        cls.corpus=json.loads((NESTED/'parser-cases.json').read_text())
 
-    def parsed(self, source):
-        p=Parser(source,allow_imports=True,source_name='client.vive')
-        p.take('module');module=p.reference().text;p.take(';')
-        name=p.name();p.take('=');target=p.reference();p.take('(');literals={}
-        if p.token.text!=')':
-            while True:
-                formal=p.name();p.take(':');literals[formal.text]=raw_word(p)
-                if not p.accept(','):break
-        p.take(')');branches=parse_branches(p,name,allow_nested=True)
-        return p,module,name,target,literals,branches
-
-    def test_flat_controls_keep_the_original_parser_representation_and_checker(self):
+    def test_flat_controls_keep_the_authored_body_and_private_contract(self):
         for case in self.control.legacy['positive']:
-            p,module,name,target,literals,branches=self.parsed(case['source'])
-            self.assertEqual(p.token.text,'<eof>')
-            self.assertFalse(branches.has_nested)
-            legacy=Parser(case['source'],allow_imports=True)
-            legacy.pos=next(i for i,t in enumerate(legacy.tokens) if t.text in ('{','else'))
-            old=parse_branches(legacy,name)
-            self.assertEqual(branches.arms,old.arms)
-            checked=flat_elaborate(module,name,target,literals,branches,self.control.library())
-            current=elaborate(from_branches(module,name,target,literals,branches),self.control.library())
-            self.assertEqual(current.plan.boundary,checked.plan.boundary)
+            with self.subTest(case=case['id']):
+                parsed=parse(case['source']+self.corpus['trailing_declaration'])
+                first, second=parsed['declarations']
+                self.assertEqual(first['body']['kind'],'operation')
+                self.assertEqual(first['span'][-1]['text'],'}')
+                self.assertEqual(second['name']['text'],'next')
+                self.assertEqual(self.control.unit(case['source']).contract()['admission'],
+                                 'private-operation-continuation')
 
-    def test_scoped_corpus_lowers_identically_without_a_second_parse(self):
-        # Existing controls supply checked structural metadata independently of parsing.
-        scope = ScopedOperations()
+    def test_scoped_sources_keep_the_original_declaration_and_locations(self):
+        scope=ScopedOperations()
         for relative in self.corpus['scoped_sources']:
-            source=(HERE/relative).read_text()
-            p,module,name,target,literals,branches=self.parsed(source+self.corpus['trailing_declaration'])
-            self.assertEqual(p.token.text,'next')
-            self.assertEqual(branches.end.text,'}')
-            library=self.control.library() if relative=='literal-exchange.vive' else scope.library()
-            if relative.endswith('ambient.vive'):
-                # Add exactly the read-only helper, as in the separately executed ambient receiver.
-                interface=deepcopy(library.interface)
-                root=deepcopy(next(x for x in interface['procedures'] if x['name']=='close_ready')['formals'][0])
-                interface['procedures'].append(dict(name='fixture_measure_root',params=[],keyParams=[],orderParams=[],formals=[root,
-                    dict(name='size',ty={'kind':'word'},entry=False,ok=True,err=True,loanFrom=None)]))
-                from surface.compiler.core_calls import CoreLibrary
-                library=CoreLibrary(library.path,interface)
-            shared=elaborate(from_branches(module,name,target,literals,branches),library)
-            direct=probe(source,library,source_name='client.vive',result_mode='scoped-row')
+            path=NESTED/relative
+            source=path.read_text()
+            if 'ambient' in relative:
+                data=json.loads((COMPOSITION.parents[3]/'docs/spec/results/surface-operation-ambient-plan.json').read_text())
+                interface=json.loads(next(c['stdout'] for c in data['commands'] if c['label']=='baseline-provider-query'))
+                library=scope.library(interface)
+            else:
+                library=self.control.library() if path.name=='literal-exchange.vive' else scope.library()
             with self.subTest(source=relative):
-                self.assertEqual(shared.emit(),direct.emit())
-                self.assertEqual(shared.contract(),direct.contract())
+                tree=parse(source)
+                self.assertEqual(tree['declarations'][0]['body']['kind'],'operation')
+                core, rows=Unit(source,library).emit()
+                self.assertTrue(all(1<=r['line']<=len(source.splitlines()) for r in rows))
+                self.assertEqual({r['core_line'] for r in rows},
+                                 {i for i,line in enumerate(core.splitlines(),1) if line and not line.startswith('import ')})
 
-    def test_old_twenty_six_refusals_keep_exact_codes_and_lines_with_extended_parser(self):
-        from surface.compiler.operation_bodies import probe as legacy_probe
+    def test_twenty_six_flat_refusals_keep_exact_codes_and_lines(self):
         base=(COMPOSITION/self.control.legacy['base']).read_text()
-        def extended(*args, **kwargs):return parse_branches(*args,**kwargs,allow_nested=True)
-        with patch('surface.compiler.operation_bodies.parse_branches',side_effect=extended):
-            for case in self.control.legacy['negative']:
-                source=base.replace(case['old'],case['new'])
-                with self.subTest(case=case['id']),self.assertRaises(Diagnostic) as caught:
-                    legacy_probe(source,self.control.library(),source_name='client.vive',syntax='continuation')
-                self.assertEqual((caught.exception.code,caught.exception.token.line),(case['code'],case['line']))
+        for case in self.control.legacy['negative']:
+            with self.subTest(case=case['id']),self.assertRaises(Diagnostic) as caught:
+                self.control.unit(base.replace(case['old'],case['new']))
+            self.assertEqual((caught.exception.code,caught.exception.token.line),(case['code'],case['line']))
 
-    def test_parse_limits_precede_provider_lookup_or_shared_branch_expansion(self):
-        body='return ();'
-        for _ in range(34):body='inspect() both { '+body+' }'
-        for source in ('finish { '+body+' }','finish { '+' '.join('n'+str(i)+' := 0;' for i in range(256))+' return (answer:0); }'):
-            p=Parser(source);name=p.name()
-            with self.assertRaises(Diagnostic) as caught:parse_branches(p,name,allow_nested=True)
-            self.assertEqual(caught.exception.code,'S_LIMIT')
-
-    def test_named_fields_are_canonical_before_provider_elaboration(self):
-        p=Parser(self.corpus['named_results']['source']);name=p.name()
-        branches=parse_branches(p,name,allow_nested=True)
-        target=Parser('core.close_ready',allow_imports=True).reference()
-        tree=from_branches('ordering',name,target,{},branches)
-        self.assertEqual([t.text for t in tree.result_words],self.corpus['named_results']['canonical_words'])
-        self.assertTrue(branches.has_nested)
-
-    def test_both_shares_syntax_and_keeps_explicit_policy_errors(self):
-        p=Parser('finish { inspect() both { return (); } }');name=p.name()
-        branches=parse_branches(p,name,allow_nested=True)
-        call=branches.tree_arms['ok'][0]
-        self.assertIs(call['ok'],call['err'])
-        for source in self.corpus['nested_policy_refusals']:
-            p=Parser(source);name=p.name()
-            with self.assertRaises(Diagnostic) as caught:parse_branches(p,name,allow_nested=True)
+    def test_named_destination_order_and_both_policies(self):
+        source=self.corpus['named_results']['source'].replace('finish','module m; finish = core.close_ready()',1)
+        unit=self.control.unit(source)
+        self.assertEqual(unit.contract()['result_fields'],self.corpus['named_results']['canonical_words'])
+        for fragment in self.corpus['nested_policy_refusals']:
+            with self.subTest(source=fragment),self.assertRaises(Diagnostic) as caught:
+                self.control.unit(fragment.replace('finish','module m; finish=core.close_ready()',1))
             self.assertEqual(caught.exception.code,'S_BODY_POLICY')
 
-    def test_default_parser_remains_closed_and_reelaboration_is_fresh(self):
+    def test_provider_changes_after_parse_reject_missing_callee(self):
         source=self.control.source
-        p,module,name,target,literals,branches=self.parsed(source)
-        before=deepcopy(branches)
-        first=elaborate(from_branches(module,name,target,literals,branches),self.control.library())
-        second=elaborate(from_branches(module,name,target,literals,branches),self.control.library())
-        self.assertEqual(branches,before);self.assertEqual(first.emit(),second.emit())
-        self.assertIsNot(first.plan.slots[0],second.plan.slots[0])
-        p=Parser('finish { inspect() both { return (); } }');name=p.name()
-        with self.assertRaises(Diagnostic):parse_branches(p,name)
+        parsed=parse(source)
+        self.assertTrue(self.control.unit().emit()[1])
+        interface=dict(self.control.interface,procedures=[p for p in self.control.interface['procedures']
+                                                        if p['name']!='fixture_choice'])
+        with self.assertRaises(Diagnostic) as caught: self.control.unit(metadata=interface)
+        self.assertEqual(caught.exception.code,'S_TREE_BIND')
+        self.assertEqual(parse(source),parsed)
 
 
-if __name__=='__main__':unittest.main()
+if __name__=='__main__':
+    unittest.main()

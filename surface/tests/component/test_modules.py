@@ -5,9 +5,9 @@ import shutil
 import tempfile
 import unittest
 
-from surface.compiler.frontend import Diagnostic, Emitter, Token
-from surface.compiler.modules import Graph, load
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, export, load
+from surface.tools.authored_source import Graph
+
 
 HERE = Path(__file__).resolve().parents[1] / 'modules'
 
@@ -22,8 +22,8 @@ class Modules(unittest.TestCase):
                 (target / 'entry.vive').write_text('module entry; pub run(x:Bool)->Bool { return x; }\n')
             alias = root / 'active'
             alias.symlink_to('first', target_is_directory=True)
-            graph = Graph(alias / 'entry.vive')
-            graph.read(graph.entry, Token('', 1, 1))
+            requested = alias / 'entry.vive'
+            graph = Graph(requested, requested.read_bytes())
             self.assertTrue(graph.unchanged())
 
             replacement = root / 'next'
@@ -51,17 +51,18 @@ class Modules(unittest.TestCase):
 
     def test_alias_diamond_private_names_and_closed_api(self):
         checked=load(HERE/'fixtures/entry.vive')
-        self.assertEqual(len(checked.module_sources),5)
+        path = HERE/'fixtures/entry.vive'
+        self.assertEqual(len(Graph(path, path.read_bytes()).source_files()), 5)
         api=checked.api('alias')
         self.assertEqual(api['domains'],{'units.N':[0,7],'units.E':[0,1]})
         self.assertEqual(api['functions']['alias']['result'],{'Result':['units.N','units.E']})
-        self.assertEqual(checked.calls['diamond'],{'left.forward','right.forward'})
-        self.assertEqual(checked.calls['left.adjust'],{'left.step'})
-        self.assertEqual(checked.calls['right.adjust'],{'right.step'})
+        self.assertEqual(set(checked.functions['diamond']['calls']),{'left.forward','right.forward'})
+        self.assertEqual(set(checked.functions['left.adjust']['calls']),{'left.step'})
+        self.assertEqual(set(checked.functions['right.adjust']['calls']),{'right.step'})
         self.assertNotIn('units.Small',checked.api()['domains'])
         self.assertNotIn('left.step',checked.api()['functions'])
         for name in ('left.forward','right.forward'):
-            self.assertEqual(str(checked.functions[name].result),'Result[units.N,units.E]')
+            self.assertEqual(checked.functions[name]['result'], {'Result':['units.N','units.E']})
         with tempfile.TemporaryDirectory() as directory:
             entry=self.fixture(Path(directory))
             entry.write_text(entry.read_text().replace('as u;', 'as q;').replace('u.', 'q.'))
@@ -71,21 +72,22 @@ class Modules(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root=Path(directory);entry=self.fixture(root)
             old=load(entry)
-            self.assertTrue(old.module_graph.unchanged())
+            graph=Graph(entry, entry.read_bytes())
+            self.assertTrue(graph.unchanged())
             dependency=root/'units.vive'
             dependency.write_text(dependency.read_text().replace('n + 1','n + 2'))
-            self.assertFalse(old.module_graph.unchanged())
+            self.assertFalse(graph.unchanged())
             new=load(entry)
             self.assertEqual(old.api(),new.api())
-            self.assertNotEqual(old.module_sources,new.module_sources)
-            self.assertIn('n + 1',old.module_sources['units.vive'])
-            self.assertIn('n + 2',new.module_sources['units.vive'])
+            new_files = Graph(entry, entry.read_bytes()).source_files()
+            self.assertNotEqual(graph.source_files(),new_files)
+            self.assertIn('n + 1',graph.source_files()['units.vive'])
+            self.assertIn('n + 2',new_files['units.vive'])
 
     def test_dependency_locations_survive_both_emission_strategies(self):
         for strategy in ('inline','shared'):
             checked=load(HERE/'fixtures/entry.vive')
-            text,mapping=(Emitter(checked).program_export('narrowed') if strategy=='inline'
-                          else emit_shared(checked,'narrowed'))
+            text,mapping=export(checked, 'narrowed', calls=strategy)
             self.assertTrue(text)
             self.assertEqual({r['source'] for r in mapping},{'entry.vive','units.vive'})
             self.assertTrue(any(r['source']=='units.vive' and r['line']==11 for r in mapping))
@@ -113,7 +115,7 @@ class Modules(unittest.TestCase):
             for i in range(32):(root/f'm{i}.vive').write_text(f'module m{i}; pub domain N=0..7;')
             imports=''.join(f'import m{i};' for i in range(31))
             entry.write_text('module entry;'+imports+base)
-            self.assertEqual(len(load(entry).module_sources),32)
+            self.assertEqual(len(Graph(entry, entry.read_bytes()).source_files()),32)
             entry.write_text('module entry;'+imports+'import m31;'+base)
             with self.assertRaises(Diagnostic) as caught:load(entry)
             self.assertEqual(caught.exception.code,'S_LIMIT')
@@ -141,7 +143,7 @@ class Modules(unittest.TestCase):
                     load(entry)
                 self.assertEqual(caught.exception.code,'S_LIMIT')
             entry.write_text('module entry;import m16;import m1;pub domain N=0..7;pub run(n:N)->N{return n;}')
-            self.assertEqual(len(load(entry).module_sources),17)
+            self.assertEqual(len(Graph(entry, entry.read_bytes()).source_files()),17)
 
 
 if __name__=='__main__':unittest.main()

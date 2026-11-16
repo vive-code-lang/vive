@@ -5,10 +5,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from surface.compiler.frontend import Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.pattern_bindings import nodes
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, declarations, export, load, request
 from surface.tests.component.test_collection_instances import provider
 
 
@@ -45,46 +42,43 @@ class RecordFieldScopes(unittest.TestCase):
                                                   'result': {'Result': ['Wide', 'Code']}}}}
                 wire = json.dumps(expected, sort_keys=True, separators=(',', ':')).encode()
                 self.assertEqual(checked.api(entry), dict(expected, fingerprint=hashlib.sha256(wire).hexdigest()))
-                for emit in (lambda: Emitter(checked).program_export(entry),
-                             lambda: emit_shared(checked, entry)):
+                for emit in (lambda: export(checked, entry),
+                             lambda: export(checked, entry, calls='shared')):
                     core, mapping = emit()
                     self.assertIn('call vector_drop<word> ', core)
                     self.assertTrue(mapping)
 
-    def test_success_continuations_recheck_exact_root_field_and_payload_types(self):
-        checked = self.checked()
-        for entry, field, interval, kind in [('keep', 'left', (0, 1), 'Item'),
-                                             ('replace', 'pair', (0, 2), checked.records['Pair'])]:
+    def test_field_updates_use_the_success_payload_and_the_declared_field_type(self):
+        program = self.checked()
+        tree = declarations(self.source)
+        for entry, record, field, kind, callee in [
+            ('keep', 'Pair', 'left', 'Item', 'read'),
+            ('replace', 'State', 'pair', 'Pair', 'read_pair'),
+        ]:
             with self.subTest(entry=entry):
-                fn = checked.functions[entry]
-                updates = [n for n in nodes(fn.body) if n.kind == 'field_assign']
-                self.assertEqual(len(updates), 1)
-                update = updates[0]
-                state = next(b for b in fn.bindings if b.name == 'state')
-                self.assertEqual((update.token.text, update.value.text), ('state', field))
-                self.assertIs(update.binding, state)
-                self.assertEqual(update.field_interval, interval)
-                self.assertEqual(update.type.root().name, kind)
-                self.assertEqual(update.children[0].kind, 'name')
-                self.assertEqual(update.children[0].binding.type.root().name, kind)
-                self.assertIsNot(update.children[0].binding, state)
+                body = tree[entry]['body']['statements']
+                update, = (s for s in body if s['kind'] == 'assignField')
+                self.assertEqual((update['name']['text'], update['field']['text']), ('state', field))
+                self.assertEqual(update['value']['kind'], 'propagate')
+                self.assertEqual(update['value']['arg']['name']['text'], callee)
+                self.assertEqual(dict(program.observation['records'][record])[field], kind)
+                self.assertEqual(program.functions[callee]['result']['Result'][0], kind)
 
-    def test_parent_snapshot_retains_a_distinct_binding_and_exact_record_contract(self):
-        checked = self.checked()
+    def test_snapshot_reads_the_parent_before_the_field_update(self):
+        inspected = request('inspect', **self.checked().fields, observations=True)
+        functions = declarations(self.source)
         for entry, record in [('keep', 'Pair'), ('replace', 'State')]:
             with self.subTest(entry=entry):
-                fn = checked.functions[entry]
-                state = next(b for b in fn.bindings if b.name == 'state')
-                saved = next(b for b in fn.bindings if b.name == 'saved')
-                self.assertIsNot(saved, state)
-                self.assertIs(state.type.root().name, checked.records[record])
-                # Prefix constructors must survive clean-to-raw syntax and final recheck.
-                initial = next(n for n in nodes(fn.body) if n.kind == 'bind' and n.token.text == 'state')
-                self.assertEqual(initial.children[0].kind, 'record')
-                self.assertIs(saved.type.root().name, checked.records[record])
-                snapshot = next(n for n in nodes(fn.body) if n.kind == 'bind' and n.token.text == 'saved')
-                self.assertIs(snapshot.children[0].binding, state)
-        # Behavioral snapshot isolation is checked against the frozen runtime7 oracle.
+                body = functions[entry]['body']['statements']
+                by_name = {s['name']['text']: s for s in body if s['kind'] == 'bind'}
+                saved = by_name['saved']
+                self.assertEqual(saved['value']['name']['text'], 'state')
+                self.assertEqual(by_name['state']['value']['name']['text'], record)
+                site = saved['value']['site']
+                expr, = (e for e in inspected['functions'][entry]['expressions']
+                         if (e['line'], e['column']) == (site['line'], site['column']))
+                self.assertEqual(expr['type'], record)
+                self.assertLess(body.index(saved), next(i for i, s in enumerate(body) if s['kind'] == 'assignField'))
 
     def test_scalar_field_rejects_success_payload_of_wrong_bool_type(self):
         self.reject_actor('scalar-field-wrong-bool-type')
@@ -102,6 +96,6 @@ class RecordFieldScopes(unittest.TestCase):
         mutant = self.checked(self.source.replace(fault['old'], fault['new']))
         for entry in ('keep', 'replace'):
             self.assertEqual(original.api(entry), mutant.api(entry))
-            self.assertTrue(Emitter(mutant).program_export(entry)[0])
-            self.assertTrue(emit_shared(mutant, entry)[0])
+            self.assertTrue(export(mutant, entry)[0])
+            self.assertTrue(export(mutant, entry, calls='shared')[0])
         # Admission does not claim the runtime Ok7-versus-Err0 discrimination.

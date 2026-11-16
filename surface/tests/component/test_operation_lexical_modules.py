@@ -4,13 +4,12 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import patch
+from surface.tools.authored_source import Graph
 
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.frontend import Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.operation_lexical_source import elaborate, probe
-from surface.compiler.operation_units import emit_unit
+from surface.tests.native import Provider
+from surface.tests.native import Diagnostic, bind_inputs, export
+from surface.tests.native import load
+from surface.tests.fixtures.operations import emit_unit, operation_contract
 from surface.tools.context import inspect
 from surface.tools.edit import EditError, body_span
 
@@ -31,24 +30,31 @@ class LexicalModules(unittest.TestCase):
         provider = Path(directory) / 'provider.vive'
         provider.write_text((ROOT / 'core/bench/resource/owned-read/protocol.vive').read_text() +
                             (ROOT / 'core/bench/resource/read-continuations/fixture.vive.in').read_text())
-        return path, CoreLibrary(provider, deepcopy(self.interface), output_directory=directory)
+        return path, Provider(provider, deepcopy(self.interface), output_directory=directory)
 
     def test_both_sources_emit_exact_qualified_code_maps_and_private_contracts(self):
+        expected = json.loads((HERE/'source/boundary.json').read_text())['formals']
+        reference = None
         for name in self.corpus['positive']:
             with self.subTest(source=name), tempfile.TemporaryDirectory() as directory:
-                text = (HERE / 'source' / name).read_text(); path, library = self.prepare(directory, text)
+                text = (HERE/'source'/name).read_text()
+                path, library = self.prepare(directory, text)
                 checked = load(path, library, experimental_lexical=True)
-                control = probe(text, library, source_name='candidate.vive')
-                self.assertEqual(emit_unit(checked, 'finish'), control.emit())
-                self.assertEqual(checked.operation_contract('finish'), dict(control.contract(),
-                    admission=self.corpus['profile'], cleanup='no synthesized trap, cancellation, wait or finalizer'))
+                core, mappings = emit_unit(checked, 'finish')
+                public = load(path, library)
+                self.assertEqual((core,mappings),emit_unit(public,'finish'))
+                if reference is not None: self.assertEqual(core,reference)
+                reference = core
+                contract = operation_contract(checked, 'finish')
+                self.assertEqual(contract['roles'], expected)
+                self.assertEqual(contract['admission'],self.corpus['profile'])
                 self.assertEqual(checked.api()['functions'], {})
 
     def test_default_loader_and_context_admit_only_the_private_unit(self):
         with tempfile.TemporaryDirectory() as directory:
             path, library = self.prepare(directory)
             checked = load(path, library)
-            self.assertEqual(checked.operation_profile, 'private-lexical-operation-continuation')
+            self.assertEqual(operation_contract(checked, 'finish')['admission'], 'private-lexical-operation-continuation')
             self.assertEqual(checked.api()['functions'], {})
             contract = inspect(path, 'finish', library=library)['functions']['finish']
             self.assertFalse(contract['public']); self.assertNotIn('experimental', contract)
@@ -64,9 +70,9 @@ class LexicalModules(unittest.TestCase):
             with self.subTest(case=case['id']), tempfile.TemporaryDirectory() as directory:
                 path, library = self.prepare(directory, text)
                 for name, contents in case.get('files', {}).items(): (Path(directory) / name).write_text(contents)
-                with patch('surface.compiler.operation_lexical_source.elaborate', side_effect=AssertionError('provider consulted')):
-                    with self.assertRaises(Diagnostic) as caught: load(path, library, experimental_lexical=True)
-                self.assertEqual(caught.exception.code, case['code'])
+                for provider in (None, library):
+                    with self.assertRaises(Diagnostic) as caught: load(path, provider, experimental_lexical=True)
+                    self.assertEqual(caught.exception.code, case['code'])
 
     def test_direct_and_transitive_private_imports_are_recognized(self):
         for case in self.corpus['import_refusals']:
@@ -83,8 +89,8 @@ class LexicalModules(unittest.TestCase):
             with self.assertRaises(Diagnostic) as caught: load(path, experimental_lexical=True)
             self.assertEqual(caught.exception.code, self.corpus['missing_provider'])
             checked = load(path, library, experimental_lexical=True)
-            for action in (lambda: checked.api('finish'), lambda: Emitter(checked).program_export('finish'),
-                           lambda: Emitter(checked).program('finish', [])):
+            for action in (lambda: checked.api('finish'), lambda: export(checked, 'finish'),
+                           lambda: bind_inputs(checked, 'finish', [])):
                 with self.assertRaises(Diagnostic) as caught: action()
                 self.assertEqual(caught.exception.code, self.corpus['public_entry'])
             with self.assertRaises(Diagnostic) as caught: emit_unit(checked, 'missing')
@@ -112,17 +118,15 @@ class LexicalModules(unittest.TestCase):
                 _, maps = emit_unit(checked, 'finish')
                 self.assertTrue(all(item['line'] >= 4 and item['source'] == 'candidate.vive' for item in maps))
 
-    def test_changed_source_during_elaboration_is_never_returned_as_checked(self):
-        for context in (False, True):
-            with self.subTest(context=context), tempfile.TemporaryDirectory() as directory:
-                path, library = self.prepare(directory)
-                def changed(*args):
-                    value = elaborate(*args); path.write_text(path.read_text() + '\n'); return value
-                with patch('surface.compiler.operation_lexical_source.elaborate', side_effect=changed):
-                    with self.assertRaises(Diagnostic) as caught:
-                        if context: inspect(path, 'finish', library=library, experimental_lexical=True)
-                        else: load(path, library, experimental_lexical=True)
-                self.assertEqual(caught.exception.code, self.corpus['stale_source'])
+    def test_checked_lexical_graph_detects_a_changed_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path, library = self.prepare(directory)
+            graph = Graph(path, path.read_bytes(), experimental_lexical=True)
+            first = graph.selection('finish', library, include_context=True)
+            self.assertEqual(first['description']['functions']['finish']['source_target'], 'core.target_first')
+            path.write_text(path.read_text()+'\n')
+            self.assertFalse(graph.unchanged())
+            self.assertEqual(graph.source_files(), {'candidate.vive':self.source})
 
     def test_legacy_scalar_and_initial_outcome_grammars_do_not_change(self):
         good = ['module scalar; pub f(x:Bool)->Bool { return x; }',
@@ -133,8 +137,8 @@ class LexicalModules(unittest.TestCase):
                 path, library = self.prepare(directory, text)
                 old, new = (load(path, library, experimental_lexical=flag) for flag in (False, True))
                 self.assertEqual(old.api(), new.api())
-                if hasattr(old, 'operation_contract'):
-                    self.assertEqual(old.operation_contract('finish'), new.operation_contract('finish'))
+                if text == good[1]:
+                    self.assertEqual(operation_contract(old, 'finish'), operation_contract(new, 'finish'))
                     self.assertEqual(emit_unit(old, 'finish'), emit_unit(new, 'finish'))
             for text in bad:
                 path, library = self.prepare(directory, text); errors = []

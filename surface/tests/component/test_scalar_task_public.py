@@ -4,9 +4,8 @@ import shutil
 import tempfile
 import unittest
 
-from surface.compiler.frontend import Checked, Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, check, export, load
+from surface.tests.task_dispatch import worker_headers
 from surface.tools import edit
 
 PACKET=Path(__file__).resolve().parents[1]/'concurrency/public-workers'
@@ -15,27 +14,27 @@ class PublicWorkers(unittest.TestCase):
     def setUp(self): self.source=(PACKET/'source.vive').read_text()
 
     def test_root_public_and_imported_workers_keep_the_same_closed_contract(self):
-        for model in (Checked(self.source),load(PACKET/'modules/entry.vive')):
+        for model in (check(self.source),load(PACKET/'modules/entry.vive')):
             self.assertEqual(model.api('run')['functions']['run']['effects'],['spawn'])
-            for emit in (lambda: Emitter(model).program_export('run'),lambda: emit_shared(model,'run')):
-                core,_=emit()
+            for calls in ('inline', 'shared'):
+                core, _ = export(model, 'run', calls=calls)
                 self.assertEqual(sum(s.strip().startswith('parallel ') for s in core.splitlines()),1)
-                self.assertEqual(core.count('private proc surface_task_'),2)
+                self.assertEqual(len(set(worker_headers(core))),2)
 
     def test_public_pure_worker_retains_its_own_effect_free_api(self):
-        model=Checked(self.source)
+        model=check(self.source)
         self.assertNotIn('effects',model.api('left')['functions']['left'])
-        self.assertEqual(model.required_effects['left'],())
-        self.assertTrue(model.functions['left'].public)
+        self.assertEqual(model.functions['left']['effects'], [])
+        self.assertTrue(model.functions['left']['public'])
 
     def test_public_body_cannot_hide_transitive_declared_spawn_authority(self):
         source=self.source.replace('pub checked_operand(value:Work,mode:Mode)->Result[Work,AppError] {','pub checked_operand(value:Work,mode:Mode)->Result[Work,AppError] !{spawn} {')
-        with self.assertRaises(Diagnostic) as caught: Checked(source)
+        with self.assertRaises(Diagnostic) as caught: check(source)
         self.assertEqual(caught.exception.code,'S_EFFECT')
 
     def test_declared_spawn_on_public_worker_is_not_a_pure_contract(self):
         source=self.source.replace('pub left(n:Work,seed:Work,mode:Mode)->Result[Work,AppError] {','pub left(n:Work,seed:Work,mode:Mode)->Result[Work,AppError] !{spawn} {')
-        with self.assertRaises(Diagnostic) as caught: Checked(source)
+        with self.assertRaises(Diagnostic) as caught: check(source)
         self.assertEqual(caught.exception.code,'S_UNSUPPORTED')
 
     def test_imported_public_body_keeps_its_authority_bound(self):

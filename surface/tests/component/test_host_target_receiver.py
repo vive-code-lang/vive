@@ -103,7 +103,7 @@ class HostTargetReceiver(unittest.TestCase):
 
     def test_filesystem_observer_preserves_modes_bytes_empty_directories_and_links(self):
         with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary); root.chmod(0o750)
+            root = Path(temporary).resolve(); root.chmod(0o750)
             (root / 'empty').mkdir(); (root / 'empty').chmod(0o700)
             (root / 'data').write_bytes(b'\x00\xff\n'); (root / 'data').chmod(0o640)
             (root / 'link').symlink_to('data')

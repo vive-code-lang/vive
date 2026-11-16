@@ -4,9 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from surface.compiler.frontend import Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, export, load
 
 HERE = Path(__file__).resolve().parents[1] / 'numeric/signed/counts'
 
@@ -19,16 +17,15 @@ class SignedCounts(unittest.TestCase):
         for entry in dict.fromkeys(row['entry'] for row in packet['cases']):
             for shared in (False, True):
                 with self.subTest(entry=entry, shared=shared):
-                    core, mapping = emit_shared(checked, entry) if shared else Emitter(checked).program_export(entry)
+                    core, mapping = export(checked, entry, calls="shared") if shared else export(checked, entry)
                     self.assertTrue(mapping)
                     self.assertIn('return err', core)
 
     def test_independent_refusals_and_explicit_sum_count_adoption(self):
         for row in json.loads((HERE / 'NEGATIVES.json').read_text())['cases']:
             if row['id'] == 'signed-sum-count-stays-excluded':
-                from surface.compiler.frontend import Checked
-                from surface.compiler.profiles import SourceProfile
-                Checked(row['source'], source_profile=SourceProfile.READONLY_BYTES)
+                from surface.tests.native import check
+                check(row['source'], source_profile='readonly-bytes')
                 # #422 Source-only adoption in the normal profile; frozen packet unchanged.
                 continue
             with self.subTest(case=row['id']), tempfile.TemporaryDirectory() as temporary:
@@ -46,7 +43,7 @@ class SignedCounts(unittest.TestCase):
             checked = load(path)
             self.assertEqual(checked.api('first')['domains']['Count'],
                              [0, '18446744073709551615'])
-            Emitter(checked).program_export('first'); emit_shared(checked, 'first')
+            export(checked, 'first'); export(checked, 'first', calls="shared")
 
     def test_record_and_unnamed_result_count_graphs_are_explicitly_adopted(self):
         prefix = 'module bad;domain S=-9..9;domain Count=0..3;'
@@ -58,8 +55,8 @@ class SignedCounts(unittest.TestCase):
             with self.subTest(body=body), tempfile.TemporaryDirectory() as temporary:
                 path = Path(temporary) / 'source.vive'; path.write_text(prefix + body)
                 checked = load(path)
-                Emitter(checked).program_export('run')
-                emit_shared(checked, 'run')
+                export(checked, 'run')
+                export(checked, 'run', calls="shared")
 
 
 if __name__ == '__main__':

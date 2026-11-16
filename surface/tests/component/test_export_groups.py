@@ -10,9 +10,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from surface.compiler.frontend import Diagnostic,Emitter
-from surface.compiler.modules import load
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, export, load
 from surface.tools import export_groups as groups
 
 HERE=Path(__file__).parents[1]/'export-groups'
@@ -29,8 +27,7 @@ class ExportGroups(unittest.TestCase):
             checked=load(HERE/'program.vive')
             self.assertEqual(plan['manifest']['core_admission'],'not-run')
             for item in plan['manifest']['entries']:
-                text,mapping=(Emitter(checked).program_export(item['entry']) if calls=='inline'
-                    else emit_shared(checked,item['entry']))
+                text,mapping=export(checked, item['entry'], calls=calls)
                 self.assertEqual(plan['files'][item['core']],text)
                 self.assertEqual(json.loads(plan['files'][item['source_map']]),dict(source='program.vive',mappings=mapping))
                 self.assertEqual(item['api'],checked.api(item['entry']))
@@ -52,8 +49,7 @@ class ExportGroups(unittest.TestCase):
             self.assertNotIn('core_module',default['manifest']);self.assertNotIn('exports.vive',default['files'])
             for index,item in enumerate(plan['manifest']['entries']):
                 root='bundle_entry_'+str(index)
-                text,mapping=(Emitter(checked).program_export(item['entry'],export_name=root) if calls=='inline'
-                    else emit_shared(checked,item['entry'],export_name=root))
+                text,mapping=export(checked, item['entry'], calls=calls, export_name=root)
                 self.assertEqual(item['core_entry'],root)
                 self.assertEqual(plan['files'][item['core']],text)
                 self.assertEqual(json.loads(plan['files'][item['source_map']])['mappings'],mapping)
@@ -229,7 +225,7 @@ g.publish(plan,sys.argv[2])
             self.assertEqual(json.loads(stderr.getvalue())['diagnostic']['code'],'S_OUTPUT_EXISTS')
 
     def test_normal_dispatch_uses_the_same_checked_export_group(self):
-        from surface.compiler.cli import main
+        from surface.tools.cli import main
         with tempfile.TemporaryDirectory() as path:
             directory=Path(path);source=self.source(directory);destination=directory/'normal'
             stdout,stderr=io.StringIO(),io.StringIO()

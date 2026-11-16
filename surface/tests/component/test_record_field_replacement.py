@@ -4,10 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from surface.compiler.frontend import Checked, Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.profiles import SourceProfile
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, check, export, load
 
 
 HERE = Path(__file__).resolve().parents[1] / 'records/field-replacement'
@@ -37,8 +34,8 @@ class RecordFieldReplacement(unittest.TestCase):
                 self.assertEqual(plan['parameters'], layout['parameters'])
                 self.assertEqual(plan['result_words'], layout['result_words'])
                 self.assertEqual(len(plan['input_formals']), layout['input_words'])
-                self.assertTrue(Emitter(checked).program_export(entry)[0])
-                self.assertTrue(emit_shared(checked, entry)[0])
+                self.assertTrue(export(checked, entry)[0])
+                self.assertTrue(export(checked, entry, calls="shared")[0])
 
     def test_field_must_exist(self):
         self.reject(self.source.replace('value.left =', 'value.absent ='), 'S_TYPE')
@@ -62,7 +59,7 @@ class RecordFieldReplacement(unittest.TestCase):
         self.path.write_text(self.source.replace('mutate(value:Pair,amount:S)',
                                                 'mutate(value,amount:S)'))
         checked = load(self.path)
-        self.assertTrue(emit_shared(checked, 'helper')[0])
+        self.assertTrue(export(checked, 'helper', calls="shared")[0])
 
     def test_replacement_does_not_infer_a_root_record_from_its_field(self):
         self.path.write_text(self.source + '\nunused(value)->S {value.left=1;return 0;}\n')
@@ -74,5 +71,5 @@ class RecordFieldReplacement(unittest.TestCase):
         source = ('module readonly_field; domain N=0..9; record P{x:N;} '
                   'pub run(view bytes:Bytes)->N {p:=P(1);p.x=2;return p.x;}')
         with self.assertRaises(Diagnostic) as caught:
-            Checked(source, source_profile=SourceProfile.READONLY_BYTES)
+            check(source, source_profile='readonly-bytes')
         self.assertEqual(caught.exception.code, 'S_UNSUPPORTED')

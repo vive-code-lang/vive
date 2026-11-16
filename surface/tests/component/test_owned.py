@@ -2,14 +2,12 @@
 import json
 import unittest
 
+from surface.tests.native import Diagnostic, Provider, check as check_source
 from surface.tests.fixtures.providers import owner_interface as interface, OWNED as HERE, OWNER_PREFIX as PREFIX
-
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.frontend import Checked, Diagnostic
 
 
 def check(source, data=None):
-    return Checked(source, CoreLibrary(HERE/'library.vive',data or interface()))
+    return check_source(source, Provider(HERE/'library.vive',data or interface()))
 
 
 class Owned(unittest.TestCase):

@@ -4,11 +4,8 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import patch
 
-from surface.compiler.authored_sites import index_authored
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.modules import load
+from surface.tests.native import Provider, load, request
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKET = ROOT/'surface/tests/context/custody'
@@ -42,22 +39,30 @@ class SourceFixture(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory(prefix='vive-custody-source-')
         self.addCleanup(temporary.cleanup)
         self.path = Path(temporary.name).resolve()/'client.vive'
-        no_process = patch('subprocess.Popen', side_effect=AssertionError('Source-only test launched a process'))
-        no_process.start(); self.addCleanup(no_process.stop)
+    def provider(self, retained=False):
+        path = ROOT/'surface/tests/resources/count-iteration/scopes/providers/retained.vive' if retained else PROVIDER
+        return Provider.for_source(path, deepcopy(reader_interface(retained)))
 
     def checked(self, source=SOURCE, retained=False):
         self.path.write_text(source)
-        provider = ROOT/'surface/tests/resources/count-iteration/scopes/providers/retained.vive' if retained else PROVIDER
-        return load(self.path, CoreLibrary.for_source(provider, deepcopy(reader_interface(retained))))
+        return load(self.path, self.provider(retained))
 
-    def index(self, checked, source=SOURCE):
-        return index_authored(source, checked, source_name=str(self.path))
+    def sites(self, source=SOURCE, retained=False):
+        self.path.write_text(source)
+        provider = self.provider(retained)
+        return request('authoring-sites', path=str(self.path), source=source,
+                       provider=str(provider.entry), providerInterface=provider.interface,
+                       providerOptions=provider.options, profile='readonly-bytes',
+                       sourceName=str(self.path))
 
-    def select(self, index, name):
-        selected = ORACLE['selections'][name]
-        function = ORACLE['functions'][selected['function']]
-        return index.select(function['ordinal'], function['name_span'],
-                            selected['statement'], selected['head_span'])
+    def select(self, report, name):
+        expected = ORACLE['selections'][name]
+        found = [site for site in report['statements']
+                 if site['function'] == self.function_ref(expected['function'])
+                 and site['ordinal'] == expected['statement']
+                 and site['head_span'] == expected['head_span']]
+        self.assertEqual(len(found), 1, name)
+        return found[0]
 
     def function_ref(self, name):
         row = ORACLE['functions'][name]
@@ -70,4 +75,5 @@ class SourceFixture(unittest.TestCase):
         self.assertEqual(actual['name_span'], row['span'])
         self.assertEqual(actual['name'], row['name'])
         self.assertEqual(actual['type'], row['type'])
+        self.assertEqual(actual['mode'], 'edit' if row.get('role') == 'edit-input' else None)
 

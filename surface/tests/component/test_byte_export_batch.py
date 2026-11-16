@@ -6,9 +6,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.frontend import Checked,Diagnostic,Emitter
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, Provider, check, export, request
 from surface.tests.fixtures.providers import byte_interface as interface, byte_source as source, BYTE_PROVIDER as PROVIDER
 
 batch=importlib.import_module('surface.tests.libraries.borrowed-bytes.av1.batch.emit')
@@ -21,15 +19,14 @@ class ByteExportBatch(unittest.TestCase):
             destination=Path(path)/'exports'
             for storage in ('ordinary','temporary','lazy'):
                 for calls in ('inline','shared'):
-                    with self.subTest(storage=storage,calls=calls),patch.object(batch,'Checked',wraps=Checked) as check:
+                    with self.subTest(storage=storage,calls=calls),patch.object(batch,'request',wraps=request) as group_request:
                         products=batch.products(source(),PROVIDER,interface(),destination,ENTRIES,storage,calls)
-                        self.assertEqual(check.call_count,1)
+                        self.assertEqual([call.args[0] for call in group_request.call_args_list], ['export-group'])
                     for item in products:
-                        checked=Checked(source(),CoreLibrary(PROVIDER,interface(),destination,
+                        checked=check(source(),Provider(PROVIDER,interface(),destination,
                             experimental_word_outcomes=True,experimental_byte_views=True))
                         options=dict(temporary_outputs=storage!='ordinary',lazy_locals=storage=='lazy')
-                        text,mapping=(Emitter(checked,**options).program_export(item['entry']) if calls=='inline'
-                            else emit_shared(checked,item['entry'],**options))
+                        text,mapping=export(checked, item['entry'], calls=calls, **options)
                         self.assertEqual(item['core'],text)
                         self.assertEqual(item['receipt']['mappings'],mapping)
                         self.assertEqual(item['receipt']['api'],checked.api(item['entry']))
@@ -39,7 +36,7 @@ class ByteExportBatch(unittest.TestCase):
         with tempfile.TemporaryDirectory() as path:
             destination=Path(path)/'exports'
             for entries in ([],['header','header'],['header','missing'],['../header'],[f'entry{i}' for i in range(9)]):
-                with self.subTest(entries=entries),self.assertRaises(ValueError):
+                with self.subTest(entries=entries),self.assertRaises((ValueError, Diagnostic)):
                     batch.products(source(),PROVIDER,interface(),destination,entries,'ordinary','inline')
                 self.assertFalse(destination.exists())
             bad=interface();bad['procedures'][0]['formals'][0]['ok']=False

@@ -4,9 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.frontend import Emitter
-from surface.compiler.modules import load
+from surface.tests.native import Provider, export, load
 
 ROOT = Path(__file__).resolve().parents[3]
 CORPUS = ROOT / 'surface/tests/libraries/borrowed-bytes/admission/compatibility.json'
@@ -23,7 +21,7 @@ class ByteTypeIdentity(unittest.TestCase):
             provider.write_text('')
             # An unused, empty projection supplies profile context only. This
             # component test makes no Core query/admission or execution claim.
-            selected = CoreLibrary.for_source(provider, {'procedures': [], 'nominals': []}, place)
+            selected = Provider.for_source(provider, {'procedures': [], 'nominals': []}, place)
             ordinary = load(source)
             contextual = load(source, library=selected)
             expected = ordinary.api(corpus['entry'])
@@ -31,7 +29,7 @@ class ByteTypeIdentity(unittest.TestCase):
             self.assertEqual(contextual.api(corpus['entry']), expected)
             self.assertNotIn('access', expected['functions'][corpus['entry']])
             for checked in (ordinary, contextual):
-                core, mappings = Emitter(checked).program_export(corpus['entry'])
+                core, mappings = export(checked, corpus['entry'])
                 self.assertTrue(mappings)
                 self.assertNotIn(':bytes', core)
                 self.assertIn(':word', core)

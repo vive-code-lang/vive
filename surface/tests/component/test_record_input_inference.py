@@ -5,14 +5,10 @@ Sources and reused values were frozen before implementation.
 from contextlib import contextmanager
 import json
 from pathlib import Path
-import subprocess
 import tempfile
 import unittest
-from unittest.mock import patch
 
-from surface.compiler.frontend import Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, export, load
 from surface.tools import context
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -26,20 +22,13 @@ def fixture(row):
 
 
 def canonical_input(checked, name):
-    nominal = checked.functions[name].parameter_types[0].root().name
-    return getattr(nominal, 'name', nominal)
+    return checked.functions[name]['parameters'][0][1]
 
 
 class RecordInputInference(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.cases = json.loads((PACKET / 'CASES.json').read_text())
-
-    def setUp(self):
-        for name in ('Popen', 'run', 'check_output'):
-            guard = patch.object(subprocess, name, side_effect=AssertionError('Source-only test launched a process'))
-            guard.start()
-            self.addCleanup(guard.stop)
 
     @contextmanager
     def checked(self, files):
@@ -107,8 +96,7 @@ class RecordInputInference(unittest.TestCase):
                     for strategy in ('inline', 'shared'):
                         with self.subTest(strategy=strategy):
                             def emit(checked):
-                                return (Emitter(checked).program_export('run') if strategy == 'inline'
-                                        else emit_shared(checked, 'run'))
+                                return export(checked, 'run', calls=strategy)
                             left, left_map = emit(explicit)
                             right, right_map = emit(inferred)
                             self.assertEqual(left, right)
@@ -151,8 +139,8 @@ class RecordInputInference(unittest.TestCase):
                 view = context.describe(checked, name)
                 self.assertEqual(view['functions'][name]['parameters'], [['value', 'Pair']])
                 self.assertEqual(view['records'], {'Pair': [['left', 'Count'], ['ready', 'Bool']]})
-            Emitter(checked).program_export('run')
-            emit_shared(checked, 'run')
+            export(checked, 'run')
+            export(checked, 'run', calls='shared')
 
     def test_projection_only_ambiguity_does_not_choose_a_record_shape(self):
         self.assert_refused('N01-unused-ambiguous-record')
@@ -191,8 +179,8 @@ class RecordInputInference(unittest.TestCase):
         # so reassigning its local parameter remains an admitted snapshot.
         with self.checked(baseline) as checked:
             self.assertEqual(canonical_input(checked, 'echo'), 'Pair')
-            Emitter(checked).program_export('run')
-            emit_shared(checked, 'run')
+            export(checked, 'run')
+            export(checked, 'run', calls='shared')
 
 
 

@@ -207,7 +207,7 @@ class ProjectionAccounting(unittest.TestCase):
 
     def test_failed_cli_keeps_binding_stage_and_error_without_counts(self):
         with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
+            root = Path(temporary).resolve()
             source = root / e.HERE / 'accounting/account.py'
             source.parent.mkdir(parents=True)
             source.write_bytes(b'synthetic source\n')

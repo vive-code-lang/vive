@@ -7,11 +7,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.model import Diagnostic, HostType
-from surface.compiler.modules import load
-from surface.compiler.parser import Parser
-from surface.compiler.profiles import DEFAULT_SOURCE_PROFILE
+from surface.tests.native import Diagnostic, Provider, declarations, load
 from surface.tools.context import describe
 
 baseline = import_module('surface.tests.component.test_ablation_main_receiver')
@@ -27,9 +23,11 @@ def prepare(files, *, interface=None, options=None, missing=False):
     root = Path(directory.name)
     for name,text in files.items():
         path=root/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_text(text)
-    library=None if missing else CoreLibrary.for_source(ROOT/'surface/tests/host-ordering/algorithm/provider.vive',
-        deepcopy(baseline.interface() if interface is None else interface), root)
-    for key,value in (options or {}).items(): setattr(library,key,value)
+    admission = dict(experimental_word_outcomes=True, source_byte_bindings=True, source_span_bindings=True,
+                     source_host_bindings=True)
+    admission.update(options or {})
+    library = None if missing else Provider(ROOT / 'surface/tests/host-ordering/algorithm/provider.vive',
+        deepcopy(baseline.interface() if interface is None else interface), root, **admission)
     try: return directory,load(root/'source.vive',library)
     except BaseException: directory.cleanup();raise
 
@@ -45,19 +43,23 @@ class ProjectionCatalogSource(unittest.TestCase):
             try:
                 self.assertEqual(checked.api(),expected)
                 self.assertEqual(checked.api('run'),expected)
+                context = describe(checked, 'run')
                 for row in CASES['generated_private_signatures']:
-                    fn=checked.functions[row['name']]
-                    self.assertFalse(fn.public);self.assertIsNone(fn.body);self.assertIsNone(fn.core_target)
-                    self.assertEqual(str(fn.result),row['result'])
-                    self.assertEqual([[t.text,ty.root().name.api(),fn.modes[t.text]]
-                        for (t,_),ty in zip(fn.params,fn.parameter_types)],row['parameters'])
+                    name = row['name']
+                    fn = checked.functions[name]
+                    self.assertFalse(fn['public'])
+                    self.assertEqual(fn['result'], row['result'])
+                    self.assertEqual([[n, ty, fn['access'].get(n, 'value')] for n, ty in fn['parameters']],
+                                     row['parameters'])
+                    self.assertEqual(context['functions'][name]['body'], row['body'])
             finally: temporary.cleanup()
 
     def test_frozen_source_refusals_and_admissions(self):
         for row in REFUSALS['source_cases']:
-            with self.subTest(case=row['id']),self.assertRaises(Diagnostic) as caught:
-                prepare(row['files'],missing=row['id']=='missing-provider')
-            self.assertEqual(caught.exception.code,row['expected']['code'],row['id'])
+            with self.subTest(case=row['id']):
+                with self.assertRaises(Diagnostic) as caught:
+                    prepare(row['files'], missing=row['id'] == 'missing-provider')
+                self.assertEqual(caught.exception.code, row['expected']['code'])
         for row in CASES['admission_controls']:
             with self.subTest(case=row['id']):
                 temporary,_=prepare(row['files']);temporary.cleanup()
@@ -65,11 +67,14 @@ class ProjectionCatalogSource(unittest.TestCase):
     def test_legacy_core_spellings_remain_parseable(self):
         for row in CASES['parser_controls']:
             with self.subTest(case=row['id']):
-                parser=Parser(row['source']);_,domains,functions=parser.parse()
-                if row['id']=='legacy-equals-core-target':
-                    self.assertEqual(functions['legacy'].core_target.token.text,'core')
-                else:self.assertIn('core',domains)
-                self.assertEqual(parser.core_projection_groups,[])
+                decls = declarations(row['source'])
+                if row['id'] == 'legacy-equals-core-target':
+                    body = decls['legacy']['body']
+                    self.assertEqual((body['kind'], body['target']['text'], body['args']),
+                                     ('provider', 'core', []))
+                else:
+                    self.assertEqual(decls['core']['kind'], 'domain')
+                self.assertFalse(any(d['kind'] == 'projection' for d in decls.values()))
 
     def test_synthetic_metadata_refusals(self):
         for row in REFUSALS['metadata_controls']:
@@ -88,9 +93,10 @@ class ProjectionCatalogSource(unittest.TestCase):
                 elif operation=='delete selected nominal':interface['nominals'].remove(obj)
                 elif operation=='delete':del obj[change['field']]
                 else:obj[change['field']]=deepcopy(change['value'])
-            with self.subTest(case=row['id']),self.assertRaises(Diagnostic) as caught:
-                prepare(row['files'],interface=interface,options=options)
-            self.assertEqual(caught.exception.code,row['expected']['code'],row['id'])
+            with self.subTest(case=row['id']):
+                with self.assertRaises(Diagnostic) as caught:
+                    prepare(row['files'], interface=interface, options=options)
+                self.assertEqual(caught.exception.code, row['expected']['code'])
 
     def test_context_identifies_group_without_an_editable_body(self):
         temporary,checked=prepare({'source.vive':PROGRAM})

@@ -1,31 +1,24 @@
 """Source-only checks of the independently frozen same-function contract.
 
-Base6e5e919bb, budgets e2a2587f9 and additions e7a1f0930 are literal oracles.
+The base, budgets and additions are frozen independent oracles.
 The retained Reader declaration capture is not fresh provider/Core admission.
-Manual Reference/native histories and R07's genuine VariantCall are separate
-qualification gates; this module never launches a provider or target process.
+Runtime histories and R07's provider binding have separate replay fixtures.
 """
 from copy import deepcopy
 import gzip
-import hashlib
+import subprocess
 import json
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import patch
 
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.failure_scopes import _Parser, probe, walk
-from surface.compiler.frontend import Checked, Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.ownership import check_ownership
-from surface.compiler.shared import emit_shared
-
+from surface.tests.native import Diagnostic, Provider, check, export, load, parse, request
+from surface.tests.component.pattern_scope_support import binding_names, token_at, syntax_node_count
 
 ROOT = Path(__file__).resolve().parents[3]
 HERE = ROOT / 'surface/tests/pattern-in-scope'
 OLD = ROOT / 'surface/tests/pattern-scope-composition'
-ENGINES = ('load', 'probe')
+ENGINES = ('file', 'control')
 
 
 def packet(relative):
@@ -46,49 +39,34 @@ class PatternInScope(unittest.TestCase):
         cls.refusals = packet('refusals.json')
         cls.budgets = packet('budgets.json')
 
-    def setUp(self):
-        for name in ('subprocess.Popen', 'surface.compiler.core_interface.read_projection'):
-            guard = patch(name, side_effect=AssertionError('Source-only test launched a provider/process'))
-            guard.start()
-            self.addCleanup(guard.stop)
-
     def library(self):
-        return CoreLibrary(HERE / 'provider.vive', deepcopy(self.reader))
+        return Provider(HERE / 'provider.vive', deepcopy(self.reader))
 
-    def checked(self, relative, engine='load'):
+    def checked(self, relative, engine='file'):
         path = HERE / relative
-        if engine == 'load':
+        if engine == 'file':
             return load(path, self.library())
-        return probe(path.read_text(), self.library(), source_name=path.name)
+        return load(path, self.library(), source=path.read_text(), source_profile='control')
 
     def checked_text(self, source, engine):
-        if engine == 'probe':
-            return probe(source, self.library(), source_name='candidate.vive')
-        with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / 'candidate.vive'
-            path.write_text(source)
-            return load(path, self.library())
+        if engine == 'control':
+            return check(source, self.library())
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        path = Path(directory.name) / 'candidate.vive'
+        path.write_text(source)
+        return load(path, self.library())
 
     def assert_json(self, actual, expected):
         # JSON equality distinguishes bool/int instead of Python's True == 1.
         self.assertEqual(json.dumps(actual, sort_keys=True, separators=(',', ':')),
                          json.dumps(expected, sort_keys=True, separators=(',', ':')))
 
-    def assert_ordinary(self, checked):
-        self.assertIs(checked._ownership_validated, True)
-        self.assertIs(checked.failure_scope_report['ordinary_custody_rechecked'], True)
-        for fn in checked.functions.values():
-            self.assertEqual(len(fn.bindings), len({id(binding) for binding in fn.bindings}))
-            self.assertFalse(any(node.kind in ('pattern_bind', 'failure_scope') for node in walk(fn.body)))
-        # Replaying complete ordinary custody supplies no prospective callback.
-        check_ownership(deepcopy(checked))
-
     def assert_emitters(self, checked, entries):
         for entry in entries:
-            for style, emit in (('inline', lambda: Emitter(checked).program_export(entry)),
-                                ('shared', lambda: emit_shared(checked, entry))):
+            for style in ('inline', 'shared'):
                 with self.subTest(entry=entry, style=style):
-                    text, mapping = emit()
+                    text, mapping = export(checked, entry, calls=style)
                     self.assertIsInstance(text, str)
                     self.assertIn('call close_reader ', text)
                     self.assertIsInstance(mapping, list)
@@ -98,13 +76,15 @@ class PatternInScope(unittest.TestCase):
         with self.assertRaises(Diagnostic) as caught:
             self.checked(relative, engine)
         diagnostic = caught.exception
-        self.assert_cause(diagnostic, expected)
+        self.assert_cause(diagnostic, expected, (HERE / relative).read_text())
 
-    def assert_cause(self, diagnostic, expected):
+    def assert_cause(self, diagnostic, expected, source):
         self.assertEqual(diagnostic.code, expected['code'])
-        for field, attribute in (('line', 'line'), ('column', 'column'), ('token_text', 'text')):
+        for field, attribute in (('line', 'line'), ('column', 'column')):
             if field in expected:
                 self.assertEqual(getattr(diagnostic.token, attribute), expected[field])
+        if 'token_text' in expected:
+            self.assertEqual(token_at(source, diagnostic), expected['token_text'])
 
     def test_review_named_source_sum_stays_outside_result_only_mixed_profile(self):
         # Independently selected before adding the implementation's ResultType
@@ -143,11 +123,10 @@ pub run(flag:Bool) -> Result[Byte,Code] {
         for engine in ENGINES:
             with self.subTest(engine=engine):
                 ordinary = self.checked_text(source.replace(old, explicit), engine)
-                self.assert_ordinary(ordinary)
                 self.assert_emitters(ordinary, ('run',))
                 with self.assertRaises(Diagnostic) as caught:
                     self.checked_text(source, engine)
-                self.assert_cause(caught.exception, dict(code='S_SCOPE', token_text='Got', line=15, column=3))
+                self.assert_cause(caught.exception, dict(code='S_SCOPE', token_text='Got', line=15, column=3), source)
 
     def test_review_imported_mixed_function_is_not_mistaken_for_root_definition(self):
         worker = (HERE / 'sources/pattern/keep.vive').read_text()
@@ -163,7 +142,7 @@ pub run(work_code:w.Code) -> Result[w.Byte,w.Code] { return w.run(work_code); }
 ''')
             with self.assertRaises(Diagnostic) as caught:
                 load(entry, self.library())
-            self.assert_cause(caught.exception, dict(code='S_SCOPE', token_text='Ok', line=13, column=3))
+            self.assert_cause(caught.exception, dict(code='S_SCOPE', token_text='Ok', line=13, column=3), worker)
             self.assertEqual(caught.exception.token.source, 'worker.vive')
 
     def test_review_root_mixed_function_can_use_imported_unmarked_pattern_helper(self):
@@ -197,10 +176,9 @@ pub run(flag:Bool) -> Result[dep.Byte,Code] {
 }
 ''')
             checked = load(entry, self.library())
-            self.assertIn('helpers.guard', checked.calls['run'])
-            self.assertEqual(checked.calls['helpers.guard'], {'helpers.choose'})
-            self.assertIn('value', {binding.name for binding in checked.functions['helpers.guard'].bindings})
-            self.assert_ordinary(checked)
+            self.assertIn('helpers.guard', checked.functions['run']['calls'])
+            self.assertEqual(set(checked.functions['helpers.guard']['calls']), {'helpers.choose'})
+            self.assertIn('value', binding_names(checked, 'helpers', 'guard'))
             self.assert_emitters(checked, ('run',))
 
     def test_review_explicit_reader_targets_keep_old_match_profile_but_not_new_mix(self):
@@ -224,13 +202,14 @@ pub run(flag:Bool) -> Result[dep.Byte,Code] {
         for engine in ENGINES:
             with self.subTest(engine=engine):
                 ordinary = self.checked_text(sources['match'], engine)
-                self.assertEqual(set(ordinary.core_instances), {'open_reader', 'read_reader', 'close_reader'})
-                self.assert_ordinary(ordinary)
+                core, _ = export(ordinary, 'run')
+                for target in ('open_reader', 'read_reader', 'close_reader'):
+                    self.assertIn(f'call {target} ', core)
                 self.assert_emitters(ordinary, ('run', 'fallback_trap'))
                 with self.assertRaises(Diagnostic) as caught:
                     self.checked_text(sources['pattern'], engine)
                 self.assert_cause(caught.exception,
-                                  dict(code='S_SCOPE', token_text='open_reader', line=12, column=19))
+                                  dict(code='S_SCOPE', token_text='open_reader', line=12, column=19), sources['pattern'])
 
     def test_review_consuming_rhs_keeps_old_match_profile_but_not_new_mix(self):
         # Admission-only retained-RHS boundary, selected before execution.
@@ -258,12 +237,11 @@ pub run() -> Result[Byte,Code] {
         for engine in ENGINES:
             with self.subTest(engine=engine):
                 ordinary = self.checked_text(source.replace(old, explicit), engine)
-                self.assert_ordinary(ordinary)
                 self.assert_emitters(ordinary, ('run',))
                 with self.assertRaises(Diagnostic) as caught:
                     self.checked_text(source, engine)
                 self.assert_cause(caught.exception,
-                                  dict(code='S_SCOPE', token_text='close_reader', line=10, column=12))
+                                  dict(code='S_SCOPE', token_text='close_reader', line=10, column=12), source)
 
     def test_frozen_sources_and_manual_history_cohorts_stay_distinct(self):
         self.assertEqual(len(self.base['cases']), 16)
@@ -277,9 +255,8 @@ pub run() -> Result[Byte,Code] {
         self.assertEqual(len(preserved), 17)
         for row in preserved:
             with self.subTest(source=row['path']):
-                raw = (HERE / row['path']).read_bytes()
-                blob = hashlib.sha1(b'blob ' + str(len(raw)).encode() + b'\0' + raw).hexdigest()
-                self.assertEqual(blob, row['blob'])
+                original = subprocess.check_output(['git', 'cat-file', 'blob', row['blob']], cwd=ROOT)
+                self.assertEqual((HERE / row['path']).read_bytes(), original)
 
     def test_base_pattern_match_and_helpers_check_exact_apis_and_both_emitters(self):
         for treatment, policies in self.base['sources'].items():
@@ -291,7 +268,6 @@ pub run() -> Result[Byte,Code] {
                         self.assert_json(checked.api(), self.api['full'])
                         for entry, expected in self.api['selected'].items():
                             self.assert_json(checked.api(entry), expected)
-                        self.assert_ordinary(checked)
                         self.assert_emitters(checked, ('run', 'fallback_trap'))
 
     def test_all_seven_additive_shapes_keep_full_selected_apis_and_lower(self):
@@ -306,7 +282,6 @@ pub run() -> Result[Byte,Code] {
                             self.assertEqual(len(checked.functions), expected['check_literal']['functions'])
                             self.assert_json(checked.api(), expected['full'])
                             self.assert_json(checked.api('run'), expected['selected'])
-                            self.assert_ordinary(checked)
                             self.assert_emitters(checked, ('run',))
 
     def test_frozen_reader_refusal_categories_and_authored_token_anchors(self):
@@ -345,17 +320,19 @@ pub run() -> Result[Byte,Code] {
             with self.subTest(engine=engine):
                 checked = self.checked(migration['preserved_source'], engine)
                 self.assertEqual(len(checked.functions), migration['candidate_expectation']['functions'])
-                self.assertIn('v', {binding.name for binding in checked.functions['bad_same'].bindings})
-                self.assert_ordinary(checked)
+                self.assertIn('v', binding_names(checked, None, 'bad_same'))
                 self.assert_emitters(checked, ('via_plain', 'via_read'))
 
-    def test_complete_final_ordinary_custody_cannot_be_replaced_by_private_planning(self):
+    def test_retained_edit_owner_is_validated_in_unused_function(self):
+        source = (HERE / 'refusals/R05-retained-owner-loss.vive').read_text()
+        consumed = '    closed := close_reader(h);'
+        self.assertEqual(source.count(consumed), 1)
         for engine in ENGINES:
-            with self.subTest(engine=engine), patch.object(
-                    Checked, '_validate_ownership', side_effect=RuntimeError('final ordinary custody sentinel')) as final:
-                with self.assertRaisesRegex(RuntimeError, '^final ordinary custody sentinel$'):
-                    self.checked('sources/pattern/keep.vive', engine)
-                final.assert_called_once()
+            with self.subTest(engine=engine):
+                self.checked_text(source.replace(consumed, '    observed := read_reader(h);'), engine)
+                with self.assertRaises(Diagnostic) as caught:
+                    self.checked_text(source, engine)
+                self.assertEqual(caught.exception.code, 'S_RESOURCE')
 
     def test_exact_8192_final_budget_admits_pattern_and_explicit_match(self):
         accepted = [row for row in self.budgets['cases'] if row['expected']['admission'] == 'checked']
@@ -366,52 +343,36 @@ pub run() -> Result[Byte,Code] {
                     self.assertEqual(len((HERE / row['source']).read_bytes()), row['count']['ASCII_bytes'])
                     checked = self.checked(row['source'], engine)
                     self.assertEqual(len(checked.functions), row['expected']['functions'])
-                    self.assertEqual(checked.failure_scope_report['expanded_syntax_nodes'],
+                    self.assertEqual(checked.observation['failure_scope_report']['scope_cost'],
                                      row['expected']['final_expanded_nodes'])
-                    self.assert_ordinary(checked)
+                    tokens = request('lex', path=str(HERE / row['source']))
+                    self.assertEqual(len(tokens) - 1, row['count']['lexer_without_eof'])
 
     def test_first_over_budget_is_final_8193_not_a_parser_or_raw_snapshot_limit(self):
-        from surface.compiler.failure_scopes import _Expand
-        original_charge = _Expand.charge
         for row in self.budgets['cases']:
             if row['expected']['admission'] != 'refused':
                 continue
+            path = HERE / row['source']
+            # The parser and lexer admit the complete text before scope checking.
+            tokens = request('lex', path=str(path))
+            self.assertEqual(len(tokens) - 1, row['count']['lexer_without_eof'])
+            self.assertTrue(parse(path.read_text())['declarations'])
             for engine in ENGINES:
-                violations = []
-                def charge(expansion, token):
-                    try:
-                        return original_charge(expansion, token)
-                    except Diagnostic as diagnostic:
-                        violations.append((expansion.count, diagnostic.code))
-                        raise
-                with self.subTest(case=row['id'], engine=engine), patch.object(_Expand, 'charge', charge):
+                with self.subTest(case=row['id'], engine=engine):
                     with self.assertRaises(Diagnostic) as caught:
                         self.checked(row['source'], engine)
                     self.assertEqual(caught.exception.code, row['expected']['code'])
                     self.assertIn('failure-scope expansion', caught.exception.message)
-                    self.assertEqual(violations, [(row['expected']['first_disallowed_node'], 'S_LIMIT')])
 
-    def test_old_c17_raw_budget_still_refuses_before_any_snapshot_clone(self):
-        with patch('surface.compiler.pattern_bindings.raw_clone',
-                   side_effect=AssertionError('allocated an over-budget raw snapshot')) as clone:
-            with self.assertRaises(Diagnostic) as caught:
-                load(OLD / 'sources/budgets/raw-over/entry.vive', self.library())
-            self.assertEqual(caught.exception.code, 'S_LIMIT')
-            self.assertIn('pattern snapshots', caught.exception.message)
-            clone.assert_not_called()
-
-    def test_old_c18_private_helpers_still_pay_the_shared_final_scope_budget(self):
-        path = OLD / 'sources/budgets/normalized-over/entry.vive'
-        with self.assertRaises(Diagnostic) as caught:
-            load(path, self.library())
-        self.assertEqual(caught.exception.code, 'S_LIMIT')
-        self.assertIn('failure-scope expansion', caught.exception.message)
-        # Only suppressing the named final charge admits this otherwise valid
-        # control, so an unrelated parser/profile refusal cannot satisfy it.
-        with patch('surface.compiler.failure_scopes._Expand.charge', return_value=None):
-            checked = load(path, self.library())
-        self.assert_ordinary(checked)
-
+    def test_old_raw_and_normalized_budget_controls_select_distinct_causes(self):
+        for directory, cause in (('raw-over', 'pattern snapshots'),
+                                 ('normalized-over', 'failure-scope expansion')):
+            path = OLD / 'sources/budgets' / directory / 'entry.vive'
+            with self.subTest(directory=directory):
+                with self.assertRaises(Diagnostic) as caught:
+                    load(path, self.library())
+                self.assertEqual(caught.exception.code, 'S_LIMIT')
+                self.assertIn(cause, caught.exception.message)
 
     def flat_scope(self, count, policy='keep'):
         source = (HERE / ('sources/pattern/' + policy + '.vive')).read_text()
@@ -425,10 +386,8 @@ pub run() -> Result[Byte,Code] {
         for policy in ('keep', 'replace'):
             for count, tokens, raw_nodes in ((984, 8067, 3967), (999, 8187, 4027)):
                 source = self.flat_scope(count, policy)
-                parser = _Parser(source, source_name='candidate.vive')
-                _, _, functions = parser.parse()
-                self.assertEqual(len(parser.tokens) - 1, tokens)
-                self.assertEqual(sum(1 for fn in functions.values() for _ in walk(fn.body)), raw_nodes)
+                self.assertEqual(len(request('lex', path='candidate.vive', source=source)) - 1, tokens)
+                self.assertEqual(syntax_node_count(parse(source)), raw_nodes)
                 for engine in ENGINES:
                     with self.subTest(policy=policy, count=count, engine=engine):
                         with self.assertRaises(Diagnostic) as caught:
@@ -442,17 +401,13 @@ pub run() -> Result[Byte,Code] {
         for engine in ENGINES:
             with self.subTest(engine=engine):
                 checked = self.checked_text(source, engine)
-                self.assertEqual(checked.failure_scope_report['expanded_syntax_nodes'], 8184)
-                self.assertIs(checked._ownership_validated, True)
-                self.assertIs(checked.failure_scope_report['ordinary_custody_rechecked'], True)
-                check_ownership(checked)
+                self.assertEqual(checked.observation['failure_scope_report']['scope_cost'], 8184)
                 self.assert_json(checked.api(), self.api['full'])
-                for emit in (lambda: Emitter(checked).program_export('run'),
-                             lambda: emit_shared(checked, 'run')):
+                for style in ('inline', 'shared'):
                     with self.assertRaises(Diagnostic) as caught:
-                        emit()
-                    self.assertEqual(caught.exception.record(), dict(code='S_LIMIT',
-                        message='generated slot budget exceeded', line=1, column=1))
+                        export(checked, 'run', calls=style)
+                    self.assertEqual(caught.exception.code, 'S_LIMIT')
+                    self.assertIn('slot budget', caught.exception.message)
 
     def test_flat_scope_preserves_existing_first_overflow_span(self):
         for count, line, column in ((626, 646, 24), (900, 284, 3)):
@@ -460,7 +415,7 @@ pub run() -> Result[Byte,Code] {
                 with self.subTest(count=count, engine=engine):
                     with self.assertRaises(Diagnostic) as caught:
                         self.checked_text(self.flat_scope(count), engine)
-                    self.assert_cause(caught.exception, dict(code='S_LIMIT', line=line, column=column))
+                    self.assert_cause(caught.exception, dict(code='S_LIMIT', line=line, column=column), self.flat_scope(count))
                     self.assertEqual(caught.exception.message,
                                      'failure-scope expansion exceeds 8192 syntax nodes')
 
@@ -472,7 +427,7 @@ pub run() -> Result[Byte,Code] {
             with self.subTest(engine=engine):
                 with self.assertRaises(Diagnostic) as caught:
                     self.checked_text(source, engine)
-                self.assert_cause(caught.exception, dict(code='S_NAME', token_text='missing_payload'))
+                self.assert_cause(caught.exception, dict(code='S_NAME', token_text='missing_payload'), source)
 
 
 if __name__ == '__main__':

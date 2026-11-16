@@ -4,9 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from surface.compiler.frontend import Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, bind_inputs, export, load
 from surface.tests.public_outcome_fixtures import CORPUS, HERE, fixture, promoted, refused
 from surface.tools import context, edit
 
@@ -20,8 +18,8 @@ class PublicOutcomes(unittest.TestCase):
         checked = load(HERE/'entry.vive')
         for entry in CORPUS['dimensions']:
             with self.subTest(entry=entry):
-                Emitter(checked).program_export(entry)
-                emit_shared(checked, entry)
+                export(checked, entry)
+                export(checked, entry, calls="shared")
 
     def test_frozen_refusals_are_located(self):
         for case in json.loads((HERE/'rejections.json').read_text())['cases']:
@@ -30,7 +28,7 @@ class PublicOutcomes(unittest.TestCase):
                 with self.assertRaises(Diagnostic) as caught:
                     load(entry)
                 self.assertEqual(caught.exception.code, case['diagnostic'])
-                self.assertEqual(caught.exception.token.source, case['origin'])
+                self.assertEqual(caught.exception.token.source, case['origin'] or entry.name)
                 self.assertGreater(caught.exception.token.line, 0)
                 self.assertGreater(caught.exception.token.column, 0)
 
@@ -39,8 +37,8 @@ class PublicOutcomes(unittest.TestCase):
             with self.subTest(case=case['id'], file=case['file']), tempfile.TemporaryDirectory() as directory:
                 checked = load(promoted(directory, case))
                 for name, bounds in case.get('independent_domain_fact', {}).items():
-                    self.assertEqual(list(checked.domains[name]), bounds)
-                Emitter(checked).program_export('run'); emit_shared(checked, 'run')
+                    self.assertEqual(list(checked.observation['domains'][name]), bounds)
+                export(checked, 'run'); export(checked, 'run', calls="shared")
 
     def test_selected_api_closes_parameter_only_types(self):
         checked = load(HERE/'entry.vive')
@@ -75,7 +73,7 @@ class PublicOutcomes(unittest.TestCase):
         checked = load(HERE/'entry.vive')
         for entry in ('read', 'constant', 'signal', 'pick'):
             with self.subTest(entry=entry), self.assertRaises(Diagnostic) as caught:
-                Emitter(checked).program(entry, [])
+                bind_inputs(checked, entry, [])
             self.assertEqual(caught.exception.code, 'S_UNSUPPORTED')
 
     def test_context_and_body_edits_keep_public_contract_closed(self):

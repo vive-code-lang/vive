@@ -1,41 +1,33 @@
 """Source-only fresh owning propagation; frozen literal histories run separately."""
-import json
 from pathlib import Path
+import json
 import unittest
 
-from surface.compiler.frontend import Emitter, Diagnostic
-from surface.compiler.pattern_bindings import nodes
-from surface.compiler.shared import emit_shared
-from surface.tests.component import test_owned_result_consumers as helpers
+from surface.tests.native import Diagnostic
+from surface.tests.owned_wrapper_cases import WrapperCase, at, carrier, emitted, expression_types, product
 
 PACKET = Path(__file__).resolve().parents[1] / 'records/owned-wrappers/result-propagation'
 
 
-class OwnedResultPropagation(unittest.TestCase):
-    checked = helpers.OwnedResultConsumers.checked
-    refused = helpers.OwnedResultConsumers.refused
+class OwnedResultPropagation(WrapperCase, unittest.TestCase):
+    packet_dir = PACKET
 
     def setUp(self):
-        helpers.OwnedResultConsumers.setUp(self)
-        self.source = (PACKET / 'source.vive').read_text()
-        self.packet = json.loads((PACKET / 'CASES.json').read_text())
+        super().setUp()
         self.adoptions = json.loads((PACKET / 'ADOPTIONS.json').read_text())['controls']
 
     def test_fresh_propagation_selects_one_typed_owner(self):
         for direct in (False, True):
             model = self.checked(direct=direct)
-            self.assertTrue(model._ownership_validated)
-            node, = [n for n in nodes(model.functions['run'].body)
-                      if n.kind == 'owned_result_propagate']
-            self.assertEqual(node.type.root().name, 'Bundle')
-            self.assertEqual(node.children[0].value, 'make')
-            plan = model.owned_results[node.children[0].type.root().name]
-            for emit in (lambda: Emitter(model).program_export('run'), lambda: emit_shared(model,'run')):
-                core, mapping = emit()
-                self.assertIn('private variant '+plan.core_name, core)
+            types = expression_types(model, 'run')
+            snippet = 'bundle := make(n,flag,policy,0)?'
+            self.assertEqual(types[at(self.source, snippet, 'make')], {'Result': ['Bundle', 'Code']})
+            self.assertEqual(types[at(self.source, snippet, '?')], 'Bundle')
+            self.assertEqual(types[at(self.source, 'return consume(bundle)', 'bundle')], 'Bundle')
+            for core, mapping in emitted(model):
+                carrier(core, product(model)['coreName'])
                 self.assertTrue(mapping)
-            self.assertEqual(model.api('run')['functions']['run'],
-                             dict(parameters=self.packet['parameters'], result=self.packet['result']))
+            self.assert_entry(model)
 
     def test_frozen_misuse_forecasts(self):
         for row in self.packet['static_controls']:

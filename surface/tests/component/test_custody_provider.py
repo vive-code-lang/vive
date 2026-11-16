@@ -15,7 +15,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from surface.compiler.core_calls import CoreLibrary
+from surface.tests.native import Provider
 from surface.tools import custody_provider
 from surface.tools.checked_snapshot import SnapshotUnavailable
 from surface.tools.sealed_query import ProviderRejected, QueryUnavailable, SealedQuery
@@ -105,11 +105,11 @@ class CustodyProviderControls(unittest.TestCase):
         provider = self.capture()
         returned = provider.interface
         returned['procedures'][1]['future']['ordered'].append(99)
-        library = CoreLibrary(provider.requested, provider.interface)
+        library = Provider(provider.requested, provider.interface)
         library.interface['future']['flag'] = False
         self.assertEqual(provider.interface, INTERFACE)
         self.assertIsNot(provider.interface, provider.interface)
-        self.assertEqual(library.names, {'read', 'unselected'})
+        self.assertEqual({p['name'] for p in library.interface['procedures']}, {'read', 'unselected'})
         self.assertEqual(provider.require_current().interface, INTERFACE)
         with self.assertRaises((FrozenInstanceError, AttributeError)):
             provider.revision = 'rewritten'

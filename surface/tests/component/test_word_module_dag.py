@@ -1,18 +1,12 @@
 """Original and reconstructed readonly word-window graph authority."""
 from contextlib import contextmanager
-from copy import deepcopy
-from dataclasses import replace
 from pathlib import Path
 import shutil
 import tempfile
 import unittest
-from unittest.mock import patch
 
-from surface.compiler.frontend import Checked, Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.profiles import SourceProfile
-from surface.compiler.shared import emit_shared
 
+from surface.tests.native import Diagnostic, export, load, request
 HERE = Path(__file__).resolve().parents[1] / 'libraries/word-spans/module-dag'
 
 
@@ -25,24 +19,14 @@ class WordModuleDAG(unittest.TestCase):
                 shutil.copy2(path, root / path.name)
             yield root, root / 'source.vive'
 
-    def capture(self, source):
-        saved = {}
-        def receive(*args, **kwargs):
-            saved['parsed'] = deepcopy(kwargs['parsed'])
-            saved['profile'] = kwargs.get('source_profile')
-            return Checked(*args, **kwargs)
-        with patch('surface.compiler.modules.Checked', side_effect=receive):
-            value = load(source)
-        return value, saved
-
     def test_shared_diamond_and_domain_leaf_emit_both_normal_routes(self):
         with self.project() as (_, source):
             checked = load(source)
             self.assertEqual(set(checked.api()['functions']), {'pick', 'total', 'small', 'reuse'})
             self.assertNotIn('types.Unused', checked.api('pick')['domains'])
             for entry in ['pick', 'total', 'small', 'reuse']:
-                for shared in [False, True]:
-                    text, mapping = emit_shared(checked, entry) if shared else Emitter(checked).program_export(entry)
+                for calls in ('inline', 'shared'):
+                    text, mapping = export(checked, entry, calls=calls)
                     self.assertTrue(text)
                     self.assertTrue(mapping)
 
@@ -64,7 +48,7 @@ class WordModuleDAG(unittest.TestCase):
 
     def test_edit_access_raw_profile_and_private_domains_do_not_gain_admission(self):
         with self.project() as (_, source), self.assertRaises(Diagnostic):
-            load(source, source_profile=SourceProfile.CONTROL)
+            load(source, source_profile='control')
         with self.project() as (root, source):
             path = root / 'cell.vive'
             path.write_text(path.read_text().replace('view input', 'edit input'))
@@ -86,27 +70,29 @@ class WordModuleDAG(unittest.TestCase):
                 load(source)
             self.assertEqual(caught.exception.code, 'S_VIEW')
 
-    def test_actual_Linked_partitions_reject_poisoning_without_count_markers(self):
+    def test_editing_the_diamond_rechecks_current_imports_and_members(self):
+        edges = [
+            ('left.vive', 'import cell;', 'import absent;', 'S_IMPORT'),
+            ('source.vive', 'import right;', 'import right as left;', 'S_IMPORT'),
+            ('source.vive', 'import left;', 'import left as again;', 'S_IMPORT'),
+            ('left.vive', 'pub pick(', 'pick(', 'S_VISIBILITY'),
+            ('source.vive', 'left.pick(', 'left.ghost(', 'S_VISIBILITY'),
+            ('types.vive', 'module types;', 'module types; import left;', 'S_IMPORT'),
+            ('cell.vive', 'module cell;', 'module cell; import left;', 'S_IMPORT'),
+        ]
         with self.project() as (_, source):
-            checked, saved = self.capture(source)
-        parsed = saved['parsed']
-        parts = parsed.count_authority
-        replay = Checked('', parsed=deepcopy(parsed), source_profile=saved['profile'])
-        self.assertEqual(replay.api('pick'), checked.api('pick'))
-        variants = [parts[:-1], (*parts, parts[0]),
-            tuple(replace(p, aliases=(('absent', 'absent'),)) if p.module == 'word_diamond' else p for p in parts),
-            tuple(replace(p, aliases=(('same', 'left'), ('same', 'right'))) if p.module == 'word_diamond' else p for p in parts),
-            tuple(replace(p, public=p.public | frozenset({'ghost'})) if p.module == 'cell' else p for p in parts),
-            tuple(replace(p, aliases=(('again', 'word_diamond'),)) if p.module == 'types' else p for p in parts)]
-        edges = {'word_diamond': (('t', 'types'),), 'types': (),
-                 'left': (('r', 'right'),), 'right': (('c', 'cell'),), 'cell': (('l', 'left'),)}
-        variants.append(tuple(replace(p, aliases=edges[p.module]) for p in parts))
-        for authority in variants:
-            altered = deepcopy(parsed)
-            altered.count_authority = authority
-            altered.dag_approved = True
-            with self.subTest(authority=authority), self.assertRaises(Diagnostic):
-                Checked('', parsed=altered, source_profile=saved['profile'])
+            graph = request('authoring-graph', path=source)
+            files = {row['logical']: row['source'] for row in graph['files']}
+            self.assertEqual(set(files), {'source.vive', 'cell.vive', 'left.vive', 'right.vive', 'types.vive'})
+            program = load(source)
+            self.assertEqual(request('api', **program.fields, files=files, entry='pick'), program.api('pick'))
+            for name, before, after, code in edges:
+                with self.subTest(file=name, change=after):
+                    self.assertIn(before, files[name])
+                    changed = {**files, name: files[name].replace(before, after, 1)}
+                    with self.assertRaises(Diagnostic) as caught:
+                        request('api', **program.fields, files=changed, entry='pick')
+                    self.assertEqual(caught.exception.code, code)
 
     def test_shared_target_alias_preserves_canonical_API(self):
         with self.project() as (_, source):
@@ -133,20 +119,15 @@ class WordModuleDAG(unittest.TestCase):
                 elif count == 31:
                     load(source)
                 else:
-                    _, saved = self.capture(source)
-                    altered = saved['parsed']
-                    authority = []
-                    for part in altered.count_authority:
-                        if part.module == 'root':
-                            aliases = (('next', 'leaf0'),)
-                        else:
-                            i = int(part.module[4:])
-                            aliases = (('next', f'leaf{i+1}'),) if i < 16 else ()
-                        authority.append(replace(part, aliases=aliases))
-                    altered.count_authority = tuple(authority)
+                    program = load(source)
+                    source.write_text(source.read_text().replace(
+                        ''.join(f'import leaf{i}; ' for i in range(count)), 'import leaf0; '))
+                    for i in range(count - 1):
+                        leaf = root / f'leaf{i}.vive'
+                        leaf.write_text(leaf.read_text().replace(';', f'; import leaf{i+1};', 1))
                     with self.assertRaises(Diagnostic) as caught:
-                        Checked('', parsed=altered, source_profile=saved['profile'])
-                    self.assertEqual(caught.exception.code, 'S_VIEW')
+                        program.api('run')
+                    self.assertEqual(caught.exception.code, 'S_LIMIT')
 
 
 if __name__ == '__main__':

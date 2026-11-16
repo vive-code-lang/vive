@@ -1,7 +1,7 @@
 """Public source/diagnostic contracts, not snapshots of compiler internals."""
 import unittest
 
-from surface.compiler.frontend import Checked, Diagnostic, compile_source
+from surface.tests.native import Diagnostic, check, compile_source
 
 PREFIX = 'module t; domain N = 0..10; '
 
@@ -23,7 +23,7 @@ class SourceContracts(unittest.TestCase):
             ('domain Other = 0..10; pub f(n:N)->Other { return n; }', 'S_TYPE'),
             ('domain Signed = -1..10;', 'S_ENTRY'),
             ('domain Bad = 10..0;', 'S_DOMAIN'),
-            ('import std.files;', 'S_UNSUPPORTED'),
+            ('import std.files;', 'S_IMPORT'),
             ('pub f(n:N)->N { if n == 0 { x := n; } return x; }', 'S_NAME'),
             ('pub f(n:N)->N { return 0 + 4294967296; }', 'S_CONSTANT'),
             ('pub f(n:N)->N { return n }', 'S_SYNTAX'),
@@ -37,43 +37,43 @@ class SourceContracts(unittest.TestCase):
         for source, code in cases:
             with self.subTest(source=source):
                 with self.assertRaises(Diagnostic) as caught:
-                    Checked(PREFIX + source)
+                    check(PREFIX + source)
                 self.assertEqual(caught.exception.code, code)
                 self.assertGreater(caught.exception.token.column, 0)
 
     def test_full_word_candidate_promotes_the_old_domain_budget_case(self):
         # The original literal is retained as an explicit positive promotion;
         # its earlier unsupported-budget forecast is recorded in the ledger.
-        checked = Checked(PREFIX + 'domain Big = 0..4294967296; pub f(n:N)->N { return n; }')
-        self.assertEqual(checked.domains['Big'], (0, 4294967296))
+        checked = check(PREFIX + 'domain Big = 0..4294967296; pub f(n:N)->N { return n; }')
+        self.assertEqual(checked.observation['domains']['Big'], [0, 4294967296])
 
     def test_division_candidate_promotes_the_old_operator_case(self):
-        checked = Checked(PREFIX + 'pub f(n:N)->N { return n / 2; }')
-        self.assertEqual(checked.functions['f'].result, 'N')
+        checked = check(PREFIX + 'pub f(n:N)->N { return n / 2; }')
+        self.assertEqual(checked.functions['f']['result'], 'N')
 
     def test_source_location(self):
         with self.assertRaises(Diagnostic) as caught:
-            Checked('module t;\ndomain N = 0..10;\npub f(n:N)->N {\n  return missing;\n}')
+            check('module t;\ndomain N = 0..10;\npub f(n:N)->N {\n  return missing;\n}')
         self.assertEqual((caught.exception.code, caught.exception.token.line,
                           caught.exception.token.column), ('S_NAME', 4, 10))
 
     def test_api_contract_not_body_fingerprint(self):
-        a = Checked(PREFIX + 'pub f(n:N)->N { return n; }').api()
-        b = Checked(PREFIX + 'pub f(n:N)->N { return n + 0; }').api()
-        c = Checked(PREFIX.replace('0..10', '0..9') + 'pub f(n:N)->N { return n; }').api()
+        a = check(PREFIX + 'pub f(n:N)->N { return n; }').api()
+        b = check(PREFIX + 'pub f(n:N)->N { return n + 0; }').api()
+        c = check(PREFIX.replace('0..10', '0..9') + 'pub f(n:N)->N { return n; }').api()
         self.assertEqual(a['fingerprint'], b['fingerprint'])
         self.assertNotEqual(a['fingerprint'], c['fingerprint'])
 
     def test_selected_api_is_closed_and_changes_only_with_its_contract(self):
         source = PREFIX + 'domain Other = 0..20; pub f(n:N)->N { return n; } pub g(n:Other)->Other { return n; }'
-        api = Checked(source).api('f')
+        api = check(source).api('f')
         self.assertEqual(api['domains'], {'N': [0, 10]})
         self.assertEqual(set(api['functions']), {'f'})
-        self.assertEqual(api, Checked(source.replace('0..20', '0..30')).api('f'))
-        self.assertNotEqual(api['fingerprint'], Checked(source.replace('0..10', '0..9')).api('f')['fingerprint'])
+        self.assertEqual(api, check(source.replace('0..20', '0..30')).api('f'))
+        self.assertNotEqual(api['fingerprint'], check(source.replace('0..10', '0..9')).api('f')['fingerprint'])
         for entry in ('missing', 'private'):
             with self.assertRaises(Diagnostic) as caught:
-                Checked(source + 'private(n:N)->N { return n; }').api(entry)
+                check(source + 'private(n:N)->N { return n; }').api(entry)
             self.assertEqual(caught.exception.code, 'S_ENTRY')
 
     def test_transport_and_entry(self):
@@ -105,22 +105,22 @@ class SourceContracts(unittest.TestCase):
 
     def test_inferred_unused_parameter_uses_all_calls_not_a_default(self):
         source = PREFIX + 'ignore(x)->N { return 0; } pub f(n:Bool)->N { return ignore(n); }'
-        self.assertEqual(Checked(source).functions['ignore'].parameter_types[0].root().name, 'Bool')
+        self.assertEqual(check(source).functions['ignore']['parameters'][0][1], 'Bool')
         conflict = PREFIX + 'ignore(x)->N { return 0; } pub f(n:N)->N { return ignore(n); } pub g(n:Bool)->N { return ignore(n); }'
         with self.assertRaises(Diagnostic) as caught:
-            Checked(conflict)
+            check(conflict)
         self.assertEqual(caught.exception.code, 'S_TYPE')
 
     def test_expression_depth_budget(self):
         source = PREFIX + 'pub f(n:N)->N { return ' + '+'.join(['n'] * 80) + '; }'
         with self.assertRaises(Diagnostic) as caught:
-            Checked(source)
+            check(source)
         self.assertEqual(caught.exception.code, 'S_LIMIT')
 
     def test_long_inference_chain_has_a_diagnostic_not_a_python_failure(self):
         bindings = 'x0 := 0;' + ''.join(f'x{i} := x{i-1};' for i in range(1, 1400))
         source = PREFIX + 'pub f()->N {' + bindings + 'return x1399;}'
-        Checked(source)
+        check(source)
         with self.assertRaises(Diagnostic) as caught:
             compile_source(source, 'f', [])
         self.assertEqual(caught.exception.code, 'S_LIMIT')

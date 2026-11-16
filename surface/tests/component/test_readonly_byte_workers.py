@@ -2,9 +2,7 @@
 from pathlib import Path
 import unittest
 
-from surface.compiler.frontend import Checked, Diagnostic, Emitter
-from surface.compiler.profiles import SourceProfile
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, check, export
 
 PACKET = Path(__file__).resolve().parents[1] / 'concurrency/readonly-byte-workers'
 
@@ -14,19 +12,21 @@ class ReadonlyByteWorkers(unittest.TestCase):
         self.source = (PACKET / 'source.vive').read_text()
 
     def checked(self, source=None):
-        return Checked(self.source if source is None else source,
-                       source_profile=SourceProfile.READONLY_BYTES)
+        return check(self.source if source is None else source,
+                       source_profile='readonly-bytes')
 
     def test_same_descriptor_and_distinct_scalar_captures_in_both_modes(self):
         model = self.checked()
-        for emit in (lambda: Emitter(model).program_export('run'),
-                     lambda: emit_shared(model, 'run')):
+        for emit in (lambda: export(model, 'run'),
+                     lambda: export(model, 'run', calls="shared")):
             core, _ = emit()
             dispatch, = [s.strip() for s in core.splitlines() if s.strip().startswith('parallel ')]
             arms = [s.split() for s in dispatch[9:].split(' -> ')[0].split(' | ')]
             self.assertEqual(arms[0][1], arms[1][1])
             self.assertNotEqual(arms[0][2], arms[1][2])
-            workers = [s for s in core.splitlines() if s.startswith('private proc surface_task_')]
+            self.assertEqual(arms[0][0], arms[1][0])
+            workers = [line for line in core.splitlines()
+                       if line.startswith(f'private proc {arms[0][0]} ')]
             self.assertEqual(len(workers), 1)  # Same helper, two actual invocations.
             self.assertIn(':bytes ', workers[0])
             self.assertIn('bytes.load ', core)
@@ -56,9 +56,14 @@ class ReadonlyByteWorkers(unittest.TestCase):
                 self.checked(source)
 
     def test_word_span_uses_its_separate_checked_frame(self):
-        core, _ = emit_shared(self.checked(self.source.replace('Bytes', 'Words')), 'run')
-        self.assertIn('span.open ', core)
-        self.assertIn('surface_task_frame_', core)
+        core, _ = export(self.checked(self.source.replace('Bytes', 'Words')), 'run', calls="shared")
+        blocks = core.split('end\n')
+        entry, = (b for b in blocks if b.startswith('proc surface_export '))
+        loan_frame, = (b for b in blocks if 'span.open ' in b)
+        dispatch, = (b for b in blocks if 'parallel ' in b)
+        self.assertIn(f'call {loan_frame.split()[2]} ', entry)
+        self.assertIn(f'call {dispatch.split()[2]} ', loan_frame)
+        self.assertEqual(loan_frame.count('span.open '), 2)
 
     def test_stored_view_is_not_admitted(self):
         source = self.source.replace('return Value(input[index]);',
@@ -68,7 +73,7 @@ class ReadonlyByteWorkers(unittest.TestCase):
 
     def test_normal_profile_does_not_enable_control_byte_capabilities(self):
         with self.assertRaises(Diagnostic):
-            Checked(self.source)
+            check(self.source)
 
     def test_declared_reader_effect_is_not_erased_by_readonly_access(self):
         source = self.source.replace('index:Index)->Value {', 'index:Index)->Value !{spawn} {')

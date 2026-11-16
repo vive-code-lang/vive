@@ -3,10 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from surface.compiler.frontend import Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.shared import emit_shared
-from surface.compiler.profiles import SourceProfile
+from surface.tests.native import Diagnostic, export, load
 
 HERE=Path(__file__).resolve().parents[1]/'count-iteration/full-word'
 
@@ -16,7 +13,7 @@ class FullWordCounts(unittest.TestCase):
         checked=load(HERE/'source.vive')
         for entry in ('first','short','capture','keep_going','partial','narrow','endpoint','literal','zero'):
             for shared in (False,True):
-                text,mapping=emit_shared(checked,entry) if shared else Emitter(checked).program_export(entry)
+                text,mapping=export(checked, entry, calls="shared") if shared else export(checked, entry)
                 self.assertIn('add ',text)
                 self.assertTrue(mapping)
 
@@ -39,7 +36,7 @@ class FullWordCounts(unittest.TestCase):
             source.write_text('module old; pub domain N=0..4294967295; '
                 'pub f(n:N)->N {for i in 0..n {return i;}return n;}')
             self.assertEqual(load(source).api('f')['profile'],'scalar-0')
-            with self.assertRaises(Diagnostic):load(source,source_profile=SourceProfile.CONTROL)
+            with self.assertRaises(Diagnostic):load(source,source_profile='control')
 
 
 if __name__=='__main__':unittest.main()

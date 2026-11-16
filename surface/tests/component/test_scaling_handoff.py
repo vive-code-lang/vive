@@ -1,14 +1,12 @@
-"""Post-implementation informed auto/shared integration; Source emission only."""
+"""Post-implementation informed auto/shared integration over frozen Source and expected words."""
 import json
 from pathlib import Path
 import re
+import subprocess
+import tempfile
 import unittest
-from unittest.mock import patch
 
-from surface.compiler.call_planning import emit_auto, expansion_counts
-from surface.compiler.frontend import Diagnostic, Token
-from surface.compiler.modules import load
-from surface.compiler.shared import emit_shared
+from surface.tests.native import auto_export, check, export, load
 
 HERE = Path(__file__).resolve().parents[1] / 'build/scaling-handoff'
 
@@ -29,48 +27,67 @@ class ScalingHandoff(unittest.TestCase):
     def test_auto_folds_only_leaf_and_preserves_explicit_shared_and_api(self):
         checked = load(HERE / 'source.vive')
         before = json.loads(json.dumps(checked.api('run')))
-        shared = emit_shared(checked, 'run', export_name='handoff_run')
-        self.assertEqual(expansion_counts(checked, 'run')['run'], 129)
-        with patch('surface.compiler.shared.emit_shared', wraps=emit_shared) as selected:
-            core, mapping, decision = emit_auto(checked, 'run', export_name='handoff_run')
-        selected.assert_called_once_with(checked, 'run', export_name='handoff_run', inline={'leaf'})
+        shared = export(checked, 'run', calls='shared', export_name='handoff_run')
+        core, mapping, decision = auto_export(checked, 'run', export_name='handoff_run')
         self.assertEqual(decision, self.packet['call_selection'])
-        procedure_count = lambda text: len(re.findall(r'^(?:private )?proc ', text, re.M))
-        self.assertEqual(procedure_count(shared[0]), 10)
-        self.assertEqual(procedure_count(core), 9)
-        self.assertIn('private proc surface_fn_9 ', shared[0])  # Explicit leaf.
-        self.assertNotIn('proc surface_fn_9 ', core)
+        # Walk the repeated call chain from its public root. Only f0's final
+        # call to leaf disappears; its addition moves into f0's own frame.
+        def call_chain(text):
+            bodies = dict(re.findall(r'^(?:private )?proc (\w+) [^\n]+\n(.*?)^end$',
+                                     text, re.M | re.S))
+            name = 'handoff_run'
+            chain = []
+            while True:
+                body = bodies.pop(name)
+                calls = re.findall(r'^ +call (\w+) ', body, re.M)
+                chain.append(len(calls))
+                if not calls:
+                    self.assertIn('add ', body)
+                    break
+                self.assertEqual(len(set(calls)), 1)
+                name = calls[0]
+            self.assertFalse(bodies)
+            return chain
+        self.assertEqual(call_chain(shared[0]), [1] + [2] * 7 + [1, 0])
+        self.assertEqual(call_chain(core), [1] + [2] * 7 + [0])
+        for mode, text in [('shared', shared[0]), ('auto', core)]:
+            with tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / 'program.vive'
+                path.write_text(text)
+                for case in self.packet['cases']:
+                    with self.subTest(mode=mode, case=case['id']):
+                        run = subprocess.run(
+                            [HERE.parents[3] / 'core/.lake/build/bin/nativeC', 'reference',
+                             path, 'handoff_run', *map(str, case['input_words'])],
+                            capture_output=True, text=True)
+                        self.assertEqual(run.returncode, 0, run.stderr)
+                        words = case['expected']['physical_words']
+                        self.assertEqual(json.loads(run.stdout), {
+                            'status': 'ok' if words else 'err', 'result': words[0] if words else None})
         self.assertTrue(mapping)
         self.assertTrue(all(1 <= row['core_line'] <= len(core.splitlines()) for row in mapping))
-        self.assertEqual(emit_shared(checked, 'run', export_name='handoff_run'), shared)
+        self.assertEqual(export(checked, 'run', calls='shared', export_name='handoff_run'), shared)
         self.assertEqual(checked.api('run'), before)
         self.assertEqual(list(before['functions']), ['run'])
 
-    def test_fold_limit_retries_complete_shared_without_changing_reason(self):
-        checked = load(HERE / 'source.vive')
-        complete = emit_shared(checked, 'run', export_name='handoff_run')
-        attempts = []
-        def limited(*args, **kwargs):
-            attempts.append(kwargs.get('inline'))
-            if kwargs.get('inline'):
-                raise Diagnostic('S_LIMIT', 'generated slot budget exceeded', Token('', 1, 1))
-            return emit_shared(*args, **kwargs)
-        with patch('surface.compiler.shared.emit_shared', side_effect=limited):
-            core, mapping, decision = emit_auto(checked, 'run', export_name='handoff_run')
-        self.assertEqual(attempts, [{'leaf'}, None])
-        self.assertEqual((core, mapping), complete)
+    def test_fold_budget_falls_back_to_full_shared_frames(self):
+        source = (HERE / 'source.vive').read_text()
+        # leaf and f0 separately fit. Moving leaf into f0 exceeds its slot budget.
+        for name in ('leaf', 'f0'):
+            header = name + '(x:N) -> N {'
+            locals_ = ''.join(f' saved{i}:N := x;' for i in range(132))
+            source = source.replace(header, header + locals_, 1)
+        checked = check(source)
+        full = export(checked, 'run', calls='shared', export_name='handoff_run')
+        core, mapping, decision = auto_export(checked, 'run', export_name='handoff_run')
+        self.assertEqual((core, mapping), full)
         self.assertEqual(decision, self.packet['call_selection'])
 
-    def test_fold_non_limit_failure_propagates_without_retry(self):
+    def test_invalid_export_name_propagates_from_auto_and_explicit_strategies(self):
         checked = load(HERE / 'source.vive')
-        for error in [Diagnostic('S_TYPE', 'nominal conflict', Token('', 1, 1)),
-                      OSError('saved sink unavailable')]:
-            with self.subTest(error=type(error).__name__):
-                with patch('surface.compiler.shared.emit_shared', side_effect=error) as selected:
-                    with self.assertRaises(type(error)) as caught:
-                        emit_auto(checked, 'run', export_name='handoff_run')
-                self.assertIs(caught.exception, error)
-                selected.assert_called_once_with(checked, 'run', export_name='handoff_run', inline={'leaf'})
+        for mode in ('inline', 'shared', 'auto'):
+            with self.subTest(mode=mode), self.assertRaisesRegex(RuntimeError, 'ASCII identifier'):
+                export(checked, 'run', calls=mode, export_name='not.a.symbol')
 
 
 if __name__ == '__main__':

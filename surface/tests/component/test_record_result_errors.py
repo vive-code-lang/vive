@@ -6,14 +6,11 @@ from contextlib import contextmanager
 import hashlib
 import json
 from pathlib import Path
-import subprocess
 import tempfile
 import unittest
-from unittest.mock import patch
 
-from surface.compiler.frontend import Checked, Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, check, export, load
+from surface.tests.structured_support import type_name
 from surface.tools import context
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -48,12 +45,6 @@ class RecordResultErrors(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.cases = json.loads((PACKET / 'CASES.json').read_text())
-
-    def setUp(self):
-        for name in ('Popen', 'run', 'check_output'):
-            guard = patch.object(subprocess, name, side_effect=AssertionError('Source-only test launched a process'))
-            guard.start()
-            self.addCleanup(guard.stop)
 
     @contextmanager
     def checked(self, files, entry='source.vive'):
@@ -114,8 +105,8 @@ class RecordResultErrors(unittest.TestCase):
                     function = checked.api(name)['functions'][name]
                     self.assertNotIn('surface_only', function)
                     self.assertEqual(function['native_words']['result_words'], 5 if name == 'make_wide' else 4)
-                    for emit in (lambda: Emitter(checked).program_export(name),
-                                 lambda: emit_shared(checked, name)):
+                    for emit in (lambda: export(checked, name),
+                                 lambda: export(checked, name, calls='shared')):
                         core, mapping = emit(); self.assertTrue(core); self.assertTrue(mapping)
                     continue
                 self.assertEqual(name, 'inspect')
@@ -124,8 +115,7 @@ class RecordResultErrors(unittest.TestCase):
                 self.assertEqual(function['native_words']['parameters'], [['value', 0, 4]])
                 self.assertEqual(function['native_words']['result_words'], 1)
                 for strategy in ('inline', 'shared'):
-                    core, mapping = (Emitter(checked).program_export(name) if strategy == 'inline'
-                                     else emit_shared(checked, name))
+                    core, mapping = export(checked, name, calls=strategy)
                     self.assertTrue(core); self.assertTrue(mapping)
 
     def test_both_question_directions_preserve_scalar_entry_and_module_maps(self):
@@ -136,8 +126,7 @@ class RecordResultErrors(unittest.TestCase):
                 self.assertNotIn('records', checked.api('run'))
                 self.assertNotIn('sums', checked.api('run'))
                 for strategy in ('inline', 'shared'):
-                    core, mapping = (Emitter(checked).program_export('run') if strategy == 'inline'
-                                     else emit_shared(checked, 'run'))
+                    core, mapping = export(checked, 'run', calls=strategy)
                     self.assertTrue(core)
                     self.assertTrue(mapping)
                     sources = set()
@@ -158,7 +147,7 @@ class RecordResultErrors(unittest.TestCase):
                 down = row['id'] == 'P01-error-transport-down'
                 argument = 'Result[failures.Four,failures.Fault]' if down else 'Result[failures.Count,failures.Fault]'
                 result = 'Result[failures.Wide,failures.Fault]' if down else 'Result[failures.Four,failures.Fault]'
-                self.assertEqual(str(checked.functions['convert'].parameter_types[0].root().name), argument)
+                self.assertEqual(type_name(checked.functions['convert']['parameters'][0][1]), argument)
                 view = context.describe(checked, 'convert')
                 self.assertEqual(view['functions']['convert']['parameters'], [['value', argument]])
                 self.assertEqual(view['functions']['convert']['result'], result)
@@ -183,7 +172,7 @@ class RecordResultErrors(unittest.TestCase):
             self.assertEqual(caught.exception.code, row['expected']['code'])
             if row['id'] in {'N03-private-error-record-exposure', 'N04-private-fault-field-domain'}:
                 with self.subTest(direct=row['id']), self.assertRaises(Diagnostic) as caught:
-                    Checked(files['failures.vive'])
+                    check(files['failures.vive'])
                 self.assertEqual(caught.exception.code, 'S_VISIBILITY')
 
     def test_historical_record_error_exclusions_are_explicit_admission_adoptions(self):
@@ -193,8 +182,8 @@ class RecordResultErrors(unittest.TestCase):
             row = next(item for item in old['refused'] if item['id'] == adoption['id'])
             self.assertEqual(row['expected']['code'], 'S_UNSUPPORTED')
             with self.subTest(adoption=adoption['id']), self.checked(fixture(row, old, path.parent)) as checked:
-                Emitter(checked).program_export('run')
-                emit_shared(checked, 'run')
+                export(checked, 'run')
+                export(checked, 'run', calls='shared')
         # Original historical CASES and their exclusion predictions remain intact.
 
     def test_separate_legacy_scalar_error_result_entry_remains_native(self):
@@ -205,8 +194,8 @@ class RecordResultErrors(unittest.TestCase):
             self.assertEqual(api['functions']['run']['result'], control['expected_result_descriptor'])
             self.assertFalse(api['functions']['run'].get('surface_only', False))
             self.assertNotIn('records', api)
-            Emitter(checked).program_export('run')
-            emit_shared(checked, 'run')
+            export(checked, 'run')
+            export(checked, 'run', calls='shared')
         self.assertEqual(control['native_words'], 2)
         # Actual legacy two-output native receipt is Root-owned, not established
         # by Source admission or private field-width reasoning alone.

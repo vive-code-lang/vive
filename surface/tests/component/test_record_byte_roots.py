@@ -1,17 +1,11 @@
 """Copyable record values do not store or extend an incoming byte capability."""
-from copy import deepcopy
-from dataclasses import replace
 from pathlib import Path
 import shutil
 import tempfile
 import unittest
-from unittest.mock import patch
 
-from surface.compiler.frontend import Checked, Diagnostic, Emitter
-from surface.compiler.model import RecordType
-from surface.compiler.modules import load
-from surface.compiler.profiles import SourceProfile
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, check, export, load
+
 
 HERE = Path(__file__).resolve().parents[1]/'records/byte-roots'
 
@@ -34,21 +28,21 @@ class RecordByteRoots(unittest.TestCase):
         checked = load(self.path)
         for entry in ['snapshot','prefix','window','argument','counted','nested','narrow','decode']:
             for shared in [False,True]:
-                text,mapping = emit_shared(checked,entry) if shared else Emitter(checked).program_export(entry)
+                text,mapping = export(checked, entry, calls='shared' if shared else 'inline')
                 self.assertTrue(text)
                 self.assertTrue(mapping)
         for entry in ['leak','inspect']:
             self.assertIn(entry,checked.api()['functions'])
             for shared in [False,True]:
                 with self.assertRaises(Diagnostic) as caught:
-                    emit_shared(checked,entry) if shared else Emitter(checked).program_export(entry)
+                    export(checked, entry, calls='shared' if shared else 'inline')
                 self.assertEqual(caught.exception.code,'S_ENTRY')
 
     def test_raw_prototypes_and_mixed_carriers_do_not_gain_permission(self):
         original = self.path.read_text()
         with self.assertRaises(Diagnostic) as caught:
-            Checked('module raw;pub domain Byte=0..255;record R {value:Byte;} '
-                'pub run(edit input:Bytes)->Byte {return Byte(0);}',source_profile=SourceProfile.CONTROL)
+            check('module raw;pub domain Byte=0..255;record R {value:Byte;} '
+                'pub run(edit input:Bytes)->Byte {return Byte(0);}',source_profile='control')
         self.assertEqual(caught.exception.code,'S_VIEW')
         for addition in ['unused()->Word;',
                 'unused(view input:Words)->Word {return Word(0);}',
@@ -81,25 +75,15 @@ class RecordByteRoots(unittest.TestCase):
             load(self.path)
         self.assertEqual(caught.exception.code,'S_VIEW')
 
-    def test_actual_Linked_record_inventories_cannot_be_omitted_or_invented(self):
-        saved={}
-        def receive(*args,**kwargs):
-            saved['parsed']=deepcopy(kwargs['parsed'])
-            saved['profile']=kwargs.get('source_profile')
-            return Checked(*args,**kwargs)
-        with patch('surface.compiler.modules.Checked',side_effect=receive):
-            checked=load(self.path)
-        parsed=saved['parsed']
-        replay=Checked('',parsed=deepcopy(parsed),source_profile=saved['profile'])
-        self.assertEqual(replay.api('snapshot'),checked.api('snapshot'))
-        omitted=deepcopy(parsed)
-        omitted.count_authority=tuple(replace(part,records=frozenset()) for part in parsed.count_authority)
-        invented=deepcopy(parsed)
-        invented.records['Ghost']=RecordType('Ghost',(('value','Word'),))
-        for altered in [omitted,invented]:
-            with self.assertRaises(Diagnostic) as caught:
-                Checked('',parsed=altered,source_profile=saved['profile'])
-            self.assertEqual(caught.exception.code,'S_RESOURCE')
+    def test_record_inventory_tracks_actual_unused_declarations(self):
+        original = self.path.read_text()
+        previous = load(self.path)
+        self.assertNotIn('byte_records.Ghost', previous.observation['records'])
+        self.path.write_text(original + '\nrecord Ghost { value:Word; }')
+        current = load(self.path)
+        self.assertEqual(current.observation['records']['byte_records.Ghost'], [['value', 'byte_records.Word']])
+        self.assertEqual(current.api('snapshot'), previous.api('snapshot'))
+        self.reject(original + '\nrecord Ghost { value:Missing; }', 'S_TYPE')
 
 
 if __name__=='__main__':

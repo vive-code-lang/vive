@@ -5,10 +5,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from surface.compiler.frontend import Checked, Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.profiles import SourceProfile
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, check, export, load
 from surface.tests.component.test_collection_instances import provider
 
 
@@ -44,7 +41,7 @@ class RecordFieldResources(unittest.TestCase):
     def test_both_scalar_entries_keep_complete_api_and_emit_in_both_modes(self):
         checked = self.checked()
         # Direct Checked uses the existing single-module unqualified API path.
-        direct = Checked(self.source, provider())
+        direct = check(self.source, provider())
         for entry, parameters in [('run', [['n', 'Wide'], ['flag', 'Bool'], ['flow', 'Flow']]),
                                   ('consumed', [['n', 'Wide'], ['flag', 'Bool']])]:
             with self.subTest(entry=entry):
@@ -55,8 +52,8 @@ class RecordFieldResources(unittest.TestCase):
                     expected['domains']['Flow'] = [0, 1]
                 wire = json.dumps(expected, sort_keys=True, separators=(',', ':')).encode()
                 self.assertEqual(direct.api(entry), dict(expected, fingerprint=hashlib.sha256(wire).hexdigest()))
-                for emit in (lambda: Emitter(checked).program_export(entry),
-                             lambda: emit_shared(checked, entry)):
+                for emit in (lambda: export(checked, entry),
+                             lambda: export(checked, entry, calls="shared")):
                     core, mapping = emit()
                     self.assertIn('call vector_drop<word> ', core)
                     self.assertTrue(mapping)
@@ -81,15 +78,15 @@ class RecordFieldResources(unittest.TestCase):
         mutant = self.checked(self.source.replace(fault['replace'], fault['with']))
         for entry in ('run', 'consumed'):
             self.assertEqual(original.api(entry), mutant.api(entry))
-            self.assertTrue(Emitter(mutant).program_export(entry)[0])
-            self.assertTrue(emit_shared(mutant, entry)[0])
+            self.assertTrue(export(mutant, entry)[0])
+            self.assertTrue(export(mutant, entry, calls="shared")[0])
         # This is admission only; the independent runtime must distinguish8/9.
 
     def test_readonly_view_graph_stays_outside_field_replacement(self):
         source = ('module readonly_field; domain N=0..9; record Pair{left:N;} '
                   'pub run(view input:Bytes)->N {value:=Pair(1);value.left=2;return value.left;}')
         with self.assertRaises(Diagnostic) as caught:
-            Checked(source, source_profile=SourceProfile.READONLY_BYTES)
+            check(source, source_profile='readonly-bytes')
         self.assertEqual(caught.exception.code, 'S_UNSUPPORTED')
 
     def test_operation_unit_cannot_gain_an_ordinary_field_update_body(self):

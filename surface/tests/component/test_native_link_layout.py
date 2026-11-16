@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from surface.compiler import cli
+from surface.tools import cli
 from surface.tools import native_library, native_library_group, native_link_layout
 
 SOURCE = ('module layout; pub domain N=0..9; '

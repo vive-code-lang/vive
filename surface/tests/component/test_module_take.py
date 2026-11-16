@@ -1,6 +1,6 @@
 """Independent public Source-only take-body module expectations; execution unrun.
 
-Historical captured X3 metadata only. Private ROOT parents[4], PACKET sibling.
+The provider declaration projection comes from the retained X3 snapshot.
 """
 from contextlib import contextmanager
 from copy import deepcopy
@@ -8,15 +8,11 @@ import gzip
 import hashlib
 import json
 from pathlib import Path
-import subprocess
 import tempfile
 import unittest
-from unittest.mock import patch
 
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.frontend import Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, Provider, export, load
+from surface.tools import context
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKET = ROOT / 'surface/tests/resources/module-take'
@@ -65,19 +61,13 @@ class ModuleTake(unittest.TestCase):
             raise ValueError('one captured X3 snapshot required')
         cls.interface = json.loads(rows[0]['stdout'])['interface']
 
-    def setUp(self):
-        for name in ('Popen', 'run', 'check_output'):
-            guard = patch.object(subprocess, name, side_effect=AssertionError('Source-only test launched a process'))
-            guard.start()
-            self.addCleanup(guard.stop)
-
     @contextmanager
     def checked(self, files, entry='source.vive'):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             for name, text in files.items():
                 (root / name).write_text(text)
-            library = CoreLibrary.for_source(ROOT / 'core/std/owned_vector.vive', deepcopy(self.interface))
+            library = Provider.for_source(ROOT / 'core/std/owned_vector.vive', deepcopy(self.interface))
             yield load(root / entry, library), root
 
     def test_literal_recipes_and_three_explicitly_reused_histories(self):
@@ -100,10 +90,11 @@ class ModuleTake(unittest.TestCase):
             with self.subTest(case=row['id']), self.checked(fixture(row, self.cases)) as (checked, _):
                 self.assertEqual(checked.api(), expected_run_api())
                 self.assertEqual(checked.api('run'), expected_run_api())
-                self.assertEqual(set(checked.resources), {'ownerlib.Numbers'})
-                self.assertEqual(checked.resources['ownerlib.Numbers'].text, 'ownerlib.discard')
-                self.assertEqual(checked.functions['ownerlib.finish'].modes, {'owner': 'take'})
-                self.assertFalse(checked.count_resource_profile)
+                self.assertEqual(set(checked.observation['resources']), {'ownerlib.Numbers'})
+                details = context.describe(checked, 'ownerlib.finish')
+                self.assertEqual(details['resources']['ownerlib.Numbers']['trap_finalizer'], 'ownerlib.discard')
+                self.assertEqual(checked.functions['ownerlib.discard']['access'], {'owner': 'take'})
+                self.assertEqual(checked.functions['ownerlib.finish']['access'], {'owner': 'take'})
 
     def test_public_take_helper_is_source_only_and_cannot_export_native_owner(self):
         files = fixture(self.cases['accepted'][0], self.cases)
@@ -115,9 +106,9 @@ class ModuleTake(unittest.TestCase):
                 'result': {'Result': ['ownerlib.Item', 'ownerlib.Code']},
                 'surface_only': True, 'access': {'owner': 'take'}})
             self.assertNotIn('discard', checked.api()['functions'])
-            for emit in (lambda: Emitter(checked).program_export('finish'), lambda: emit_shared(checked, 'finish')):
+            for mode in ('inline', 'shared'):
                 with self.assertRaises(Diagnostic) as caught:
-                    emit()
+                    export(checked, 'finish', calls=mode)
                 self.assertEqual(caught.exception.code, 'S_ENTRY')
 
     def test_both_emitters_preserve_called_helper_module_source_maps(self):
@@ -125,8 +116,7 @@ class ModuleTake(unittest.TestCase):
             with self.subTest(case=row['id']), self.checked(fixture(row, self.cases)) as (checked, _):
                 for strategy in ('inline', 'shared'):
                     with self.subTest(strategy=strategy):
-                        core, mapping = (Emitter(checked).program_export('run') if strategy == 'inline'
-                                         else emit_shared(checked, 'run'))
+                        core, mapping = export(checked, 'run', calls=strategy)
                         for operation in ('vector_init', 'vector_push', 'vector_pop', 'vector_drop'):
                             self.assertIn('call ' + operation + '<word> ', core)
                         self.assertTrue(mapping)
@@ -159,10 +149,10 @@ class ModuleTake(unittest.TestCase):
         files = {'source.vive': (PRIOR / 'additive' / prior['source']).read_text(),
                  **{name: (PRIOR / 'additive' / name).read_text() for name in prior['files']}}
         with self.checked(files) as (checked, _):
-            self.assertEqual(checked.functions['ownerlib.finish'].modes, {'owner': 'take'})
+            self.assertEqual(checked.functions['ownerlib.finish']['access'], {'owner': 'take'})
             self.assertNotIn('resources', checked.api('run'))
-            Emitter(checked).program_export('run')
-            emit_shared(checked, 'run')
+            export(checked, 'run')
+            export(checked, 'run', calls='shared')
 
 
 if __name__ == '__main__':

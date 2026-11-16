@@ -28,7 +28,7 @@ class ProviderLibraryGroup(unittest.TestCase):
         # cannot establish authoritative provider/native qualification.
         shutil.copytree(PROVIDER, directory)
         interface = library().interface
-        old = SimpleNamespace(requested=original, interface=interface,
+        old = SimpleNamespace(requested=original, entry=str(original.resolve()), interface=interface,
                               revision='synthetic-only', require_current=Mock())
         new = SimpleNamespace(entry=directory / 'root.vive', interface=interface,
                               require_current=Mock())

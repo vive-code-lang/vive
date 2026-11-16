@@ -6,11 +6,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.frontend import Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.profiles import SourceProfile
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, Provider, export, load
 from surface.tests.component import test_mutable_bytes as mutable_tests
 from surface.tools import context
 
@@ -34,15 +30,15 @@ class ByteValues(unittest.TestCase):
         cls.refusals = json.loads((HERE / 'REFUSALS.json').read_text())
 
     @contextmanager
-    def checked(self, source=None, *, mutable=False, profile=SourceProfile.READONLY_BYTES, raw_library=False):
+    def checked(self, source=None, *, mutable=False, profile='readonly-bytes', raw_library=False):
         text = source if source is not None else (HERE / ('mutable.vive' if mutable else 'source.vive')).read_text()
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'source.vive'; path.write_text(text)
             if raw_library:
-                library = CoreLibrary(HERE / 'provider.vive', dict(nominals=[], procedures=[]),
+                library = Provider(HERE / 'provider.vive', dict(nominals=[], procedures=[]),
                     experimental_word_outcomes=True, experimental_byte_views=True)
             else:
-                library = CoreLibrary.for_source(HERE / 'provider.vive', interface(), path.parent) if mutable else None
+                library = Provider.for_source(HERE / 'provider.vive', interface(), path.parent) if mutable else None
             yield load(path, library, source_profile=profile)
 
     def refuses(self, text, code, **options):
@@ -58,7 +54,7 @@ class ByteValues(unittest.TestCase):
                     form, entry = key.split('/')
                     if (form == 'edit') != mutable: continue
                     with self.subTest(entry=key): self.assertEqual(value.api(entry), expected)
-                self.assertEqual(value.functions['read'].modes, {'input': 'edit' if mutable else 'view'})
+                self.assertEqual(value.functions['read']['access'], {'input': 'edit' if mutable else 'view'})
 
     def test_all_twelve_frozen_refusal_policies(self):
         template = self.refusals['template']
@@ -85,13 +81,13 @@ class ByteValues(unittest.TestCase):
                     # frozen normal-profile diagnostic forecasts stay exact.
                     with self.assertRaises(Diagnostic):
                         with self.checked(template.replace('EXPRESSION', expression),
-                                          profile=SourceProfile.CONTROL, raw_library=raw): pass
+                                          profile='control', raw_library=raw): pass
 
     def test_shared_ops_keep_exact_carriers_and_checked_child_frames(self):
         for mutable in [False, True]:
             with self.checked(mutable=mutable) as value:
                 for route in ['inline', 'shared']:
-                    emit = lambda entry: Emitter(value).program_export(entry) if route == 'inline' else emit_shared(value, entry)
+                    emit = lambda entry: export(value, entry, calls=route)
                     core, mapping = emit('read')
                     self.assertIn(':mutbytes' if mutable else ':bytes', core)
                     self.assertIn('bytes.load ', core); self.assertTrue(mapping)
@@ -108,8 +104,8 @@ class ByteValues(unittest.TestCase):
         self.assertEqual(rows['M08-error-zero']['expected']['words'], [0, 7, 9, 0])
         self.assertEqual(rows['M06-post-write-trap']['final_bytes'], [16])
         with self.checked(mutable=True) as value:
-            self.assertEqual([name for name, _ in value.functions['change'].result.variants()], ['Refused', 'Changed'])
-            self.assertEqual([name for name, _ in value.functions['after_store'].result.variants()], ['Ok', 'Err'])
+            self.assertEqual([name for name, _ in value.observation['sums'][value.functions['change']['result']]], ['Refused', 'Changed'])
+            self.assertEqual(value.functions['after_store']['result'], {'Result': ['Nibble', 'Code']})
             described = context.describe(value, 'change', dependencies=True)
             self.assertEqual(described['functions']['change']['parameters'][0], ['input', 'Bytes', 'edit'])
             self.assertIn('store_byte', described['functions'])
@@ -119,7 +115,7 @@ class ByteValues(unittest.TestCase):
                   'pub run(index:Bytes)->Bytes{p:=Pair(index);return Bytes(p.len);}')
         with self.checked(source) as value:
             self.assertEqual(value.api('run')['profile'], 'scalar-0')
-            self.assertFalse(value.has_word_spans)
+            self.assertNotIn(':span', export(value, 'run')[0])
 
 
 if __name__ == '__main__': unittest.main()

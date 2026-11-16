@@ -1,23 +1,14 @@
 """Frozen helper-window contracts; Source-only checks, runtime gates separate."""
 from contextlib import contextmanager
 from copy import deepcopy
-from dataclasses import replace
 import json
 import os
 from pathlib import Path
 import re
 import tempfile
 import unittest
-from unittest.mock import patch
 
-from surface.compiler import readonly_views
-from surface.compiler.byte_adapters import ByteAdapters
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.frontend import Checked, Diagnostic, Emitter, Token
-from surface.compiler.modules import Graph, load
-from surface.compiler.pattern_bindings import nodes
-from surface.compiler.profiles import SourceProfile
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, Provider, export, load, request
 from surface.tests.component import test_word_span_windows as provider_tests
 from surface.tools import context
 
@@ -40,8 +31,7 @@ class WordSpanHelperWindows(unittest.TestCase):
         cls.adoption = json.loads((HERE / 'ADOPTION.json').read_text())
 
     @contextmanager
-    def checked(self, files=None, *, provider=True, capture=False, linked=False,
-                group_defect=None, profile=SourceProfile.READONLY_BYTES):
+    def checked(self, files=None, *, provider=True, profile='readonly-bytes'):
         files = {'source.vive': (HERE / 'source.vive').read_text()} if files is None else files
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -49,31 +39,8 @@ class WordSpanHelperWindows(unittest.TestCase):
                 target = root / name
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_text(text)
-            library = CoreLibrary.for_source(HERE / 'provider.vive', deepcopy(interface()), root) if provider else None
-            seen = {}
-            original = readonly_views.prepare_word_spans
-
-            def prepare(value, parser, groups):
-                groups = tuple(groups)
-                seen.update(groups=deepcopy(groups))
-                if group_defect is not None:
-                    groups = (replace(groups[0], **{group_defect: None}), *groups[1:])
-                return original(value, parser, groups)
-
-            def receive(*args, **kwargs):
-                if kwargs.get('parsed') is not None:
-                    seen.update(parsed=deepcopy(kwargs['parsed']), library=kwargs['library'])
-                return Checked(*args, **kwargs)
-
-            with patch('surface.compiler.checking.prepare_word_spans', side_effect=prepare), patch(
-                    'surface.compiler.modules.Checked', side_effect=receive):
-                if linked:
-                    graph = Graph(root / 'source.vive', source_profile=profile)
-                    module = graph.read(graph.entry, Token('', 1, 1, graph.entry.name))
-                    value = graph.link(module, library)
-                else:
-                    value = load(root / 'source.vive', library, source_profile=profile)
-            yield (value, root, seen) if capture else value
+            library = Provider.for_source(HERE / 'provider.vive', deepcopy(interface()), root) if provider else None
+            yield load(root / 'source.vive', library, source_profile=profile)
 
     def test_nine_exact_APIs_and_existing_copyable_input_output_widths(self):
         self.assertEqual(len(self.apis['entries']), 9)
@@ -81,21 +48,21 @@ class WordSpanHelperWindows(unittest.TestCase):
             for entry, expected in self.apis['entries'].items():
                 with self.subTest(entry=entry):
                     self.assertEqual(value.api(entry), expected)
-                    self.assertEqual(value.functions[entry].parameter_types[0].root().name, 'Words')
-                    self.assertEqual(value.functions[entry].modes, {'input': 'view'})
-            self.assertEqual(value.functions['wide_window'].result.width, 4)
-            self.assertEqual(value.functions['wide_window'].parameter_types[3].root().name.width, 4)
-            self.assertEqual(value.functions['reuse_parent'].result.width, 3)
+                    self.assertEqual(value.functions[entry]['parameters'][0][1], 'Words')
+                    self.assertEqual(value.functions[entry]['access'], {'input': 'view'})
+            self.assertEqual(value.functions['wide_window']['result_width'], 4)
+            self.assertEqual(value.functions['wide_window']['parameter_widths'][3], 4)
+            self.assertEqual(value.functions['reuse_parent']['result_width'], 3)
             for name in ['read_at', 'count_words']:
-                self.assertEqual(value.externals[name].readonly_types, (('words', 'span'),))
+                self.assertEqual(value.functions[name]['parameters'][0], ['words', 'Words'])
+                self.assertEqual(value.functions[name]['access'], {'words': 'view'})
 
     def test_affected_routes_have_retained_frames_and_both_child_cleanup_edges(self):
         with self.checked() as value:
             for entry in set(self.apis['entries']) - {'whole_control'}:
                 for route in ['inline', 'shared']:
                     with self.subTest(entry=entry, route=route):
-                        core, mapping = (Emitter(value).program_export(entry) if route == 'inline'
-                                         else emit_shared(value, entry))
+                        core, mapping = export(value, entry, calls=route)
                         frames = re.findall(r'^private proc (surface_span_frame_\w+) in ([^\n]+)\n(.*?)^end$',
                                             core, re.MULTILINE | re.DOTALL)
                         self.assertTrue(frames)
@@ -138,11 +105,11 @@ class WordSpanHelperWindows(unittest.TestCase):
             self.assertEqual(value.api('run'), self.apis['control_entries']['historical'])
         with self.checked({'source.vive': (HERE / 'source-only.vive').read_text()}, provider=False) as value:
             self.assertEqual(value.api('run'), self.apis['control_entries']['source_only'])
-            core, _ = Emitter(value).program_export('run')
+            core, _ = export(value, 'run')
             self.assertIn('span.open ', core)
             self.assertNotIn('import ', core)
         with self.checked() as value:
-            for core, _ in [Emitter(value).program_export('whole_control'), emit_shared(value, 'whole_control')]:
+            for core, _ in [export(value, 'whole_control'), export(value, 'whole_control', calls='shared')]:
                 self.assertNotIn('span.open ', core)
 
     def test_eight_exclusions_and_raw_profile_keep_their_boundaries(self):
@@ -155,66 +122,98 @@ class WordSpanHelperWindows(unittest.TestCase):
                     pass
             self.assertEqual(caught.exception.code, row['expected'])
         with self.assertRaises(Diagnostic):
-            with self.checked(profile=SourceProfile.CONTROL):
+            with self.checked(profile='control'):
                 pass
 
-    def test_no_count_original_groups_are_checked_at_actual_standalone_boundary(self):
-        with self.checked(capture=True) as (value, root, seen):
-            self.assertEqual(len(seen['groups']), 1)
-            self.assertFalse(any(node.kind == 'for' for fn in value.functions.values() for node in nodes(fn.body)))
-        for field in ['public', 'imports', 'projections']:
-            with self.subTest(field=field), self.assertRaises(Diagnostic) as caught:
-                with self.checked(group_defect=field):
-                    pass
-            self.assertEqual(caught.exception.code, 'S_VIEW')
+    def test_graph_rechecks_visibility_imports_and_projections_for_helper_windows(self):
+        source = (HERE / 'source.vive').read_text()
+        for label, changed in [
+            ('private entry', source.replace('pub wide_window(', 'wide_window(')),
+            ('unknown module', source.replace('module word_helper_windows;', 'module word_helper_windows; import absent;')),
+            ('undeclared projection', source + '\ncore {missing}->Bool;'),
+        ]:
+            with self.subTest(case=label), self.assertRaises(Diagnostic):
+                with self.checked({'source.vive': changed}) as value:
+                    value.api('wide_window')
 
-    def test_no_count_Linked_authority_rebuilds_current_helper_partitions(self):
-        with self.checked(capture=True, linked=True) as (value, root, seen):
-            source = (root / 'source.vive').read_text()
-            replay = Checked(source, seen['library'], parsed=deepcopy(seen['parsed']),
-                             source_profile=SourceProfile.READONLY_BYTES)
-            self.assertEqual(replay.api('wide_window'), value.api('wide_window'))
-            for defect in ['empty', 'omitted-function', 'overlap', 'unknown-alias-target']:
-                parsed = deepcopy(seen['parsed'])
-                parts = parsed.count_authority
-                if defect == 'empty':
-                    parsed.count_authority = ()
-                elif defect == 'omitted-function':
-                    omitted = next(name for name in parts[0].functions if name.endswith('wide_window'))
-                    parsed.count_authority = (replace(parts[0], functions=parts[0].functions - {omitted}),)
-                elif defect == 'overlap':
-                    parsed.count_authority = (*parts, parts[0])
-                else:
-                    parsed.count_authority = (replace(parts[0], aliases=(('extra', 'absent'),)),)
-                with self.subTest(defect=defect), self.assertRaises(Diagnostic) as caught:
-                    Checked(source, seen['library'], parsed=parsed, source_profile=SourceProfile.READONLY_BYTES)
-                self.assertEqual(caught.exception.code, 'S_RESOURCE')
+    def test_helper_window_replay_uses_current_declarations(self):
+        source = (HERE / 'source.vive').read_text()
+        with self.checked() as original:
+            self.assertEqual(request('api', **original.fields, source=source, entry='wide_window'),
+                             self.apis['entries']['wide_window'])
+            for changed in [
+                'module word_helper_windows;',
+                source.replace('echo(view words:', 'former_echo(view words:'),
+                source + '\necho()->Bool {return true;}',
+                source.replace('return echo(', 'return unwritten.echo('),
+            ]:
+                with self.subTest(change=changed[:80]), self.assertRaises(Diagnostic):
+                    request('emit-core-export', **original.fields, source=changed, entry='wide_window')
 
-    def test_frames_and_provider_adapters_share_names_and_aggregate_limits(self):
-        token = Token('helper', 1, 1)
-        reserved = {'surface_span_frame_1', 'surface_export', 'surface_fn_1'}
-        registry = ByteAdapters(reserved)
-        first = registry.bind_frame('callee', ('span', 'word'), 4, token)
-        self.assertNotIn(first, reserved)
-        self.assertEqual(registry.bind_frame('callee', ('span', 'word'), 4, token), first)
-        with self.assertRaises(Diagnostic) as caught:
-            registry.bind_frame('too_wide', ('span',), 253, token)
+    def test_repeated_windows_share_a_frame_without_shadowing_the_provider(self):
+        source = (HERE / 'source.vive').read_text().replace(
+            'return length(input[first..last]);',
+            'a:=length(input[first..last]); return a+length(input[first..last]);')
+        metadata = interface()
+        metadata['procedures'].append(dict(metadata['procedures'][0], name='surface_span_frame_1'))
+        provider = Provider.for_source(HERE / 'provider.vive', metadata)
+        program = load(HERE / 'source.vive', provider, source=source)
+        core, _ = export(program, 'scalar_window', calls='shared')
+        frames = re.findall(r'^private proc (surface_span_frame_\w+)', core, re.MULTILINE)
+        self.assertEqual(len(frames), 1)
+        self.assertNotEqual(frames[0], 'surface_span_frame_1')
+        self.assertEqual(core.count('call ' + frames[0] + ' '), 2)
+
+    def test_window_export_respects_frame_and_aggregate_budgets(self):
+        # A call tree keeps each authored procedure short while exposing many
+        # distinct window targets to one shared export.
+        source = ['module many_frames;', 'pub domain N=0..65535;',
+                  'pub sum Read {Err,Ok(N)}', 'read_at(view words:Words,index:N)->Read;']
+        for i in range(128):
+            source.append(f'w{i}(view words:Words)->N {{return {i};}}')
+        for i in range(16):
+            calls = '+'.join(f'w{j}(words[0..1])' for j in range(i*8, (i+1)*8))
+            source.append(f'g{i}(view words:Words)->N {{return {calls};}}')
+        total = '+'.join(f'g{i}(words)' for i in range(16))
+        source.append(f'pub run(view words:Words)->N {{return {total};}}')
+        with self.checked({'source.vive': '\n'.join(source)}) as program:
+            with self.assertRaises(Diagnostic) as caught:
+                export(program, 'run', calls='shared')
         self.assertEqual(caught.exception.code, 'S_LIMIT')
-        plan = CoreLibrary.for_source(HERE / 'provider.vive', interface()).bind_word_span_outcome(
-            'read_at', ('words', 'index'), 'words', 1, 0)
-        aggregate = ByteAdapters()
-        for index in range(127):
-            aggregate.bind_frame('callee_' + str(index), ('span',), 1, token)
-        aggregate.bind(plan, ('Err', 'Ok'), token, span_window='words')
-        with self.assertRaises(Diagnostic) as caught:
-            aggregate.bind_frame('overflow', ('span',), 1, token)
+        self.assertIn('128', caught.exception.message)
+
+    def test_wide_helper_window_cannot_overrun_the_slot_budget(self):
+        parameters = ','.join(f'x{i}:N' for i in range(253))
+        arguments = ','.join('0' for _ in range(253))
+        source = ('module wide; pub domain N=0..1; '
+                  f'helper(view words:Words,{parameters})->N {{return x0;}} '
+                  f'pub run(view words:Words)->N {{return helper(words[0..1],{arguments});}}')
+        with self.checked({'source.vive': source}, provider=False) as program:
+            with self.assertRaises(Diagnostic) as caught:
+                export(program, 'run', calls='shared')
         self.assertEqual(caught.exception.code, 'S_LIMIT')
-        with self.assertRaises(Diagnostic) as caught:
-            aggregate.bind(plan, ('Ok', 'Err'), token, span_window='words')
+        self.assertIn('slot', caught.exception.message)
+
+    def test_total_emitted_lines_include_window_helpers(self):
+        client = ['module client; import left; import right; import types;']
+        files = {'types.vive': 'module types; pub domain N=0..65535;'}
+        for name in ('left', 'right'):
+            library = [f'module {name}; import types;']
+            expression = 'n' + '+1' * 60
+            for i in range(28):
+                library.append(f'pub h{i}(view words:Words,n:types.N)->types.N {{return {expression};}}')
+            files[name + '.vive'] = '\n'.join(library)
+            for i in range(4):
+                calls = '+'.join(f'{name}.h{j}(words[0..1],0)' for j in range(i*7, (i+1)*7))
+                client.append(f'{name}{i}(view words:Words)->types.N {{return {calls};}}')
+        total = '+'.join(f'{name}{i}(words)' for name in ('left', 'right') for i in range(4))
+        client.append(f'pub run(view words:Words)->types.N {{return {total};}}')
+        files['source.vive'] = '\n'.join(client)
+        with self.checked(files, provider=False) as program:
+            with self.assertRaises(Diagnostic) as caught:
+                export(program, 'run', calls='shared')
         self.assertEqual(caught.exception.code, 'S_LIMIT')
-        with self.assertRaises(Diagnostic) as caught:
-            registry.append(['# existing'] * 8190, [])
-        self.assertEqual(caught.exception.code, 'S_LIMIT')
+        self.assertIn('8192', caught.exception.message)
 
 
 if __name__ == '__main__':

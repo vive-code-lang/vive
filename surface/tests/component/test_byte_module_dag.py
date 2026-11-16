@@ -1,19 +1,11 @@
-"""Original Source and reconstructed Linked byte graph authority."""
+"""Byte-view authority across reachable modules in the native Surface frontend."""
 from contextlib import contextmanager
-from copy import deepcopy
-from dataclasses import replace
 from pathlib import Path
 import shutil
 import tempfile
 import unittest
-from unittest.mock import patch
 
-from surface.compiler.frontend import Checked, Diagnostic, Emitter
-from surface.compiler.model import RecordType
-from surface.compiler.pattern_bindings import nodes
-from surface.compiler.modules import load
-from surface.compiler.profiles import SourceProfile
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, export, load, request
 
 ROOT=Path(__file__).resolve().parents[3]
 HERE=ROOT/'surface/tests/libraries/byte-module-dag'
@@ -33,15 +25,6 @@ class ByteModuleDAG(unittest.TestCase):
                 entry=root/'sibling.vive';shutil.copy2(HERE/'sibling.vive',entry)
             yield root,entry
 
-    def capture(self,entry):
-        saved={}
-        def receiver(*args,**kwargs):
-            saved['parsed']=deepcopy(kwargs['parsed'])
-            saved['profile']=kwargs.get('source_profile')
-            return Checked(*args,**kwargs)
-        with patch('surface.compiler.modules.Checked',side_effect=receiver):value=load(entry)
-        return value,saved
-
     def test_sibling_diamond_domains_and_both_emission_routes(self):
         for family,entries in [('sibling',['paint_put','flip','read']),('diamond',['twice','once','read'])]:
             with self.project(family) as (_,entry):
@@ -49,8 +32,8 @@ class ByteModuleDAG(unittest.TestCase):
                 self.assertEqual(set(checked.api()['functions']),set(entries))
                 self.assertNotIn('types.Unused',checked.api('read')['domains'])
                 for name in entries:
-                    for shared in (False,True):
-                        text,mapping=emit_shared(checked,name) if shared else Emitter(checked).program_export(name)
+                    for calls in ('inline','shared'):
+                        text,mapping=export(checked,name,calls=calls)
                         self.assertTrue(text);self.assertTrue(mapping)
 
     def test_all_unselected_excluded_declarations_are_checked(self):
@@ -73,11 +56,11 @@ class ByteModuleDAG(unittest.TestCase):
             path=root/'types.vive'
             path.write_text(path.read_text()+'\nrecord Hidden {value:Byte;}\n')
             checked=load(entry)
-            self.assertIn('types.Hidden',checked.records)
+            self.assertIn('types.Hidden',checked.observation['records'])
             self.assertEqual(checked.api('twice'),before)
 
     def test_raw_scalar_root_and_private_member_refusals(self):
-        with self.project() as (_,entry), self.assertRaises(Diagnostic):load(entry,source_profile=SourceProfile.CONTROL)
+        with self.project() as (_,entry), self.assertRaises(Diagnostic):load(entry,source_profile='control')
         with self.project('sibling') as (_,entry):
             entry.write_text('module sibling; import std.bytes as b; import std.be as be; '
                 'pub scalar()->be.Word {return be.Word(1);}')
@@ -96,25 +79,37 @@ class ByteModuleDAG(unittest.TestCase):
                 else:entry.write_text(entry.read_text()+'\npub alias=be.read(width:2);\n')
                 with self.assertRaises(Diagnostic):load(entry)
 
-    def test_real_Linked_partition_tampering_cannot_grant_authority(self):
-        with self.project() as (_,entry):_,saved=self.capture(entry)
-        parsed=saved['parsed'];parts=parsed.count_authority
-        names={part.module for part in parts};self.assertEqual(names,{'diamond','left','right','cell','types'})
-        def check(parts,**changes):
-            altered=deepcopy(parsed);altered.count_authority=parts
-            for key,value in changes.items():setattr(altered,key,value)
-            with self.assertRaises(Diagnostic):Checked('',parsed=altered,source_profile=saved['profile'])
-        check(parts[:-1])
-        check((*parts,parts[0]))
-        check(tuple(replace(p,aliases=(('bad','absent'),)) if p.module=='diamond' else p for p in parts))
-        check(tuple(replace(p,aliases=(('dup','left'),('dup','right'))) if p.module=='diamond' else p for p in parts))
-        check(tuple(replace(p,public=p.public|frozenset({'ghost'})) if p.module=='diamond' else p for p in parts))
-        # A connected backedge must reject independently of the source loader.
-        check(tuple(replace(p,aliases=(('again','diamond'),)) if p.module=='types' else p for p in parts))
-        # One apparent root does not authorize a disconnected cycle.
-        disconnected={'diamond':(('t','types'),),'types':(),
-            'left':(('r','right'),),'right':(('c','cell'),),'cell':(('l','left'),)}
-        check(tuple(replace(p,aliases=disconnected[p.module]) for p in parts),dag_approved=True)
+    def test_diamond_edges_are_rechecked_from_the_current_sources(self):
+        edits = [
+            ('missing dependency','left.vive','import cell;','import missing;','S_IMPORT'),
+            ('duplicate qualifier','source.vive','import right;','import right as left;','S_IMPORT'),
+            ('stale alias','source.vive','import left;','import left as other;','S_IMPORT'),
+            ('private target','left.vive','pub bump(','bump(','S_VISIBILITY'),
+            ('unknown public member','source.vive','left.bump(input)','left.ghost(input)','S_VISIBILITY'),
+            ('reachable cycle','types.vive','module types;','module types; import cell;','S_IMPORT'),
+        ]
+        for label, name, before, after, code in edits:
+            with self.subTest(label=label), self.project() as (root,entry):
+                program = load(entry)
+                graph = request('authoring-graph', path=entry)
+                self.assertEqual({f['logical'] for f in graph['files']},
+                                 {'source.vive','left.vive','right.vive','cell.vive','types.vive'})
+                path = root/name
+                source = path.read_text()
+                self.assertIn(before,source)
+                path.write_text(source.replace(before,after,1))
+                with self.assertRaises(Diagnostic) as caught:
+                    export(program,'twice')
+                self.assertEqual(caught.exception.code,code)
+
+    def test_disconnected_cycle_cannot_supply_a_declaration_to_the_root(self):
+        with self.project() as (root,entry):
+            (root/'cell.vive').write_text('module cell; import left;')
+            entry.write_text('module diamond; import types as t; '
+                             'pub run(edit input:Bytes)->t.Byte {return left.bump(input);}')
+            with self.assertRaises(Diagnostic) as caught:
+                load(entry)
+            self.assertEqual(caught.exception.code,'S_IMPORT')
 
     def test_type_only_dependency_needs_no_artificial_byte_API(self):
         with self.project() as (root,entry):
@@ -143,39 +138,45 @@ class ByteModuleDAG(unittest.TestCase):
             entry.write_text(text.replace('first:=left.bump(input)','first:=again.bump(input)'))
             self.assertEqual(load(entry).api('twice'),before)
 
-    def test_Linked_depth_budget_is_checked_after_reconstruction(self):
+    def test_changing_shallow_imports_into_a_deep_chain_rechecks_depth(self):
         with tempfile.TemporaryDirectory() as directory:
             root=Path(directory)
-            for i in range(17):(root/f'leaf{i}.vive').write_text(f'module leaf{i}; pub domain N=0..1;')
+            for i in range(17):
+                (root/f'leaf{i}.vive').write_text(f'module leaf{i}; pub domain N=0..1;')
             entry=root/'source.vive'
-            entry.write_text('module source; '+''.join(f'import leaf{i}; ' for i in range(17))+
-                'pub domain Byte=0..255; pub run(edit input:Bytes)->Byte {return Byte(0);}')
-            _,saved=self.capture(entry)
-        parsed=saved['parsed'];parts=[]
-        for part in parsed.count_authority:
-            if part.module=='source':aliases=(('next','leaf0'),)
-            else:
-                i=int(part.module[4:]);aliases=(('next',f'leaf{i+1}'),) if i<16 else ()
-            parts.append(replace(part,aliases=aliases))
-        parsed.count_authority=tuple(parts)
-        with self.assertRaises(Diagnostic) as error:
-            Checked('',parsed=parsed,source_profile=saved['profile'])
-        self.assertEqual(error.exception.code,'S_VIEW')
+            run='pub domain Byte=0..255; pub run(edit input:Bytes)->Byte {return Byte(0);}'
+            entry.write_text('module source; '+''.join(f'import leaf{i}; ' for i in range(17))+run)
+            program=load(entry)
+            entry.write_text('module source; import leaf0; '+run)
+            for i in range(16):
+                (root/f'leaf{i}.vive').write_text(f'module leaf{i}; import leaf{i+1}; pub domain N=0..1;')
+            with self.assertRaises(Diagnostic) as caught:
+                program.api('run')
+            self.assertEqual(caught.exception.code,'S_LIMIT')
 
-    def test_new_record_table_cannot_be_omitted_from_Linked_inventory(self):
-        with self.project() as (_,entry):_,saved=self.capture(entry)
-        altered=deepcopy(saved['parsed'])
-        altered.records['types.Hidden']=RecordType('types.Hidden',(('value','types.Byte'),))
-        with self.assertRaises(Diagnostic) as error:
-            Checked('',parsed=altered,source_profile=saved['profile'])
-        self.assertEqual(error.exception.code,'S_RESOURCE')
+    def test_unimported_record_cannot_become_a_valid_dependency(self):
+        with self.project() as (root,entry):
+            program=load(entry)
+            (root/'hidden.vive').write_text('module hidden; pub domain N=0..255; pub record Hidden {value:N;}')
+            path=root/'types.vive'
+            path.write_text(path.read_text()+'\nrecord UsesHidden {value:hidden.Hidden;}\n')
+            with self.assertRaises(Diagnostic) as caught:
+                program.api('twice')
+            self.assertEqual(caught.exception.code,'S_IMPORT')
 
-    def test_complete_Linked_metadata_is_rechecked_without_count_marker(self):
-        with self.project() as (_,entry):value,saved=self.capture(entry)
-        self.assertFalse(any(n.kind=='for' for fn in value.functions.values()
-                             for n in nodes(fn.body)))
-        rerun=Checked('',parsed=deepcopy(saved['parsed']),source_profile=saved['profile'])
-        self.assertEqual(rerun.api('twice'),value.api('twice'))
+    def test_graph_replay_checks_every_dependency_without_count_syntax(self):
+        with self.project() as (root,entry):
+            program=load(entry)
+            graph=request('authoring-graph',path=entry)
+            files={row['logical']:row['source'] for row in graph['files']}
+            self.assertTrue(all('for ' not in text for text in files.values()))
+            before=program.api('twice')
+            changed=dict(files)
+            changed['cell.vive']=changed['cell.vive'].replace('pub observe(','observe(')
+            with self.assertRaises(Diagnostic) as caught:
+                request('api',path=entry,files=changed,entry='twice')
+            self.assertEqual(caught.exception.code,'S_VISIBILITY')
+            self.assertEqual(request('api',path=entry,files=files,entry='twice'), before)
 
 
 if __name__=='__main__':unittest.main()

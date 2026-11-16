@@ -3,10 +3,10 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.frontend import Checked, Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.operation_units import emit_unit
+from surface.tests.native import Provider
+from surface.tests.native import Diagnostic, check as check_source, export
+from surface.tests.native import load
+from surface.tests.fixtures.operations import emit_unit, operation_contract
 from surface.tools.context import describe
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -26,7 +26,7 @@ def interface():
 
 
 def check(source=SOURCE, data=None):
-    return Checked(source, CoreLibrary(PROVIDER, data if data is not None else interface()))
+    return check_source(source, Provider(PROVIDER, data if data is not None else interface()))
 
 
 class OperationUnits(unittest.TestCase):
@@ -40,14 +40,15 @@ class OperationUnits(unittest.TestCase):
         for file in ('candidate.vive', 'candidate-trap.vive', 'candidate-values.vive'):
             checked = check((HERE/file).read_text())
             self.assertEqual(checked.api()['functions'], {})
-            self.assertEqual(checked.resources, {'Slot': None, 'Ready': None})
-            self.assertEqual(checked.pending_roots, {'Ready': 'Slot'})
+            resources = describe(checked, 'retire')['resources']
+            self.assertEqual(set(resources), {'Slot', 'Ready'})
+            self.assertEqual(resources['Ready']['view_contract'], 'Slot')
             text, mapping = emit_unit(checked, 'retire')
             self.assertIn('private proc surface_retire', text)
             self.assertIn('duty:Ready@root', text)
             self.assertTrue(mapping)
             with self.assertRaises(Diagnostic) as caught:
-                Emitter(checked).program_export('retire')
+                export(checked, 'retire')
             self.assertEqual(caught.exception.code, 'S_ENTRY')
 
     def test_parameter_order_and_source_names_do_not_choose_the_anchor(self):
@@ -64,9 +65,9 @@ class OperationUnits(unittest.TestCase):
         self.assertIn('call close_ready duty root', text)
 
     def test_consumption_is_required_once_on_every_return(self):
-        for body, fragment in [('return Ok(0);', 'consume its take duty'),
+        for body, fragment in [('return Ok(0);', 'consume the live owner'),
             ('x:=close_ready(slot,ready); return close_ready(slot,ready);', 'already consumed'),
-            ('if true { return Ok(0); } return close_ready(slot,ready);', 'consume its take duty')]:
+            ('if true { return Ok(0); } return close_ready(slot,ready);', 'consume the live owner')]:
             self.refused(SOURCE.replace('return close_ready(slot,ready);', body), 'S_RESOURCE', fragment)
 
     def test_real_trap_before_consumption_is_rejected_but_after_is_admitted(self):
@@ -132,7 +133,7 @@ class OperationUnits(unittest.TestCase):
 
     def test_wrong_roles_extra_roots_and_missing_bindings_refuse(self):
         self.refused(SOURCE.replace('close_ready(slot,ready);\n}', 'close_ready(ready,slot);\n}'),
-                     'S_TYPE', 'requires Slot')
+                     'S_TYPE', 'incompatible contracts Ready and Slot')
         self.refused(SOURCE.replace('retire(view slot:Slot,', 'retire(view other:Slot, view slot:Slot,'),
                      'S_OPERATION', 'one explicit view')
         self.refused(SOURCE.replace('resource Slot;', 'resource Slot; resource Unknown;'),
@@ -165,7 +166,7 @@ class OperationUnits(unittest.TestCase):
             (root/'retire.vive').write_text(SOURCE)
             (root/'probe.vive').write_text('module probe; import retire; domain N=0..0; pub main()->N{return 0;}')
             with self.assertRaises(Diagnostic) as caught:
-                load(root/'probe.vive', CoreLibrary(PROVIDER, interface()))
+                load(root/'probe.vive', Provider(PROVIDER, interface()))
             self.assertEqual(caught.exception.code, 'S_OPERATION')
 
         for entry in ('missing', 'close_ready', None):

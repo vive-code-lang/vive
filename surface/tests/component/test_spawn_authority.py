@@ -3,8 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from surface.compiler.frontend import Checked, Diagnostic
-from surface.compiler.modules import load
+from surface.tests.native import Diagnostic, check, load
 from surface.tools import edit
 
 SOURCE = '''module authority;
@@ -18,11 +17,11 @@ pub pure(x:N)->N { return x; }
 
 class SpawnAuthority(unittest.TestCase):
     def test_public_api_exposes_authority_without_changing_pure_sibling(self):
-        model = Checked(SOURCE)
+        model = check(SOURCE)
         self.assertEqual(model.api('run')['functions']['run']['effects'], ['spawn'])
         self.assertNotIn('effects', model.api('pure')['functions']['pure'])
-        self.assertEqual(model.required_effects['relay'], ('spawn',))
-        pure = Checked(SOURCE.replace(' !{spawn}', '').replace('return worker(x);', 'return x;'))
+        self.assertEqual(model.functions['relay']['effects'], ['spawn'])
+        pure = check(SOURCE.replace(' !{spawn}', '').replace('return worker(x);', 'return x;'))
         self.assertEqual(model.api('pure'), pure.api('pure'))
         self.assertNotEqual(model.api('run')['fingerprint'], pure.api('run')['fingerprint'])
 
@@ -30,12 +29,12 @@ class SpawnAuthority(unittest.TestCase):
         for source in (SOURCE.replace('pub run(x:N)->N !{spawn}', 'pub run(x:N)->N'),
                        SOURCE.replace('relay(x:N)->N {', 'relay(x:N)->N !{} {')):
             with self.subTest(source=source), self.assertRaises(Diagnostic) as caught:
-                Checked(source)
+                check(source)
             self.assertEqual(caught.exception.code, 'S_EFFECT')
 
     def test_explicit_empty_contract_is_fingerprinted(self):
-        original = Checked('module a; pub domain N=0..7; pub run(x:N)->N {return x;}').api()
-        empty = Checked('module a; pub domain N=0..7; pub run(x:N)->N !{} {return x;}').api()
+        original = check('module a; pub domain N=0..7; pub run(x:N)->N {return x;}').api()
+        empty = check('module a; pub domain N=0..7; pub run(x:N)->N !{} {return x;}').api()
         self.assertEqual(empty['functions']['run']['effects'], [])
         self.assertNotEqual(original['fingerprint'], empty['fingerprint'])
 

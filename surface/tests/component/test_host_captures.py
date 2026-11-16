@@ -1,19 +1,14 @@
-"""Frozen leading field-capture controls, with no provider/tool execution."""
+"""Frozen leading field-capture controls using supplied provider declarations."""
 from contextlib import contextmanager
 from copy import deepcopy
 import json
 from pathlib import Path
 import re
-import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
 
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.frontend import Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.profiles import SourceProfile
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, Provider, bind_inputs, export, load
 from surface.tools import context
 
 ROOT=Path(__file__).resolve().parents[3]
@@ -35,18 +30,15 @@ class HostCaptures(unittest.TestCase):
         cls.interface=json.loads((HERE/'provider-interface.json').read_text())
 
     def setUp(self):
-        for name in ('Popen','run','check_output'):
-            guard=patch.object(subprocess,name,side_effect=AssertionError('Source-only control launched process'))
-            guard.start();self.addCleanup(guard.stop)
-        guard=patch('surface.compiler.core_interface.read_projection',side_effect=AssertionError('Source control queried provider'))
+        guard=patch('surface.tools.core_interface.read_projection',side_effect=AssertionError('Source control queried provider'))
         guard.start();self.addCleanup(guard.stop)
 
     @contextmanager
     def checked(self,text,metadata=None):
         with tempfile.TemporaryDirectory() as directory:
             root=Path(directory);(root/'source.vive').write_text(text)
-            library=CoreLibrary.for_source(HERE/'provider.vive',deepcopy(self.interface if metadata is None else metadata),root)
-            yield load(root/'source.vive',library,source_profile=SourceProfile.READONLY_BYTES)
+            library=Provider.for_source(HERE/'provider.vive',deepcopy(self.interface if metadata is None else metadata),root)
+            yield load(root/'source.vive',library,source_profile='readonly-bytes')
 
     def test_manual_values_and_descriptor_not_deep_snapshot_forecasts(self):
         self.assertEqual([r['expected']['value'] for r in self.cases['behaviors']],
@@ -73,7 +65,7 @@ class HostCaptures(unittest.TestCase):
             for entry in self.cases['entries']:
                 for style in ['inline','shared']:
                     with self.subTest(entry=entry,style=style):
-                        core,mapping=Emitter(checked).program_export(entry) if style=='inline' else emit_shared(checked,entry)
+                        core,mapping=export(checked, entry, calls=style)
                         self.assertTrue(mapping)
                         self.assertTrue(all(1<=r['core_line']<=len(core.splitlines()) for r in mapping))
                         if entry=='child':self.assertIn(':Row',core)
@@ -84,7 +76,7 @@ class HostCaptures(unittest.TestCase):
     def test_pair_clears_capture_slots_in_reverse_order_on_a_settlement_path(self):
         with self.checked((HERE/'candidate.vive').read_text()) as checked:
             for style in ['inline','shared']:
-                core,_=Emitter(checked).program_export('pair') if style=='inline' else emit_shared(checked,'pair')
+                core,_=export(checked, 'pair', calls=style)
                 rows=re.findall(r'(?m)^\s*field\s+(\S+)\s+\S+\s+Store\.rows\s*$',core)
                 mirrors=re.findall(r'(?m)^\s*field\s+(\S+)\s+\S+\s+Store\.mirrors\s*$',core)
                 self.assertEqual(len(rows),1);self.assertEqual(len(mirrors),1)
@@ -94,12 +86,13 @@ class HostCaptures(unittest.TestCase):
 
     def test_frozen_scope_copy_escape_and_initializer_refusals_keep_codes(self):
         for row in self.cases['refused']:
-            with self.subTest(case=row['id']),self.assertRaises(Diagnostic) as caught:
-                with self.checked(source_for(row)):pass
-            # Indexed initialization is promoted separately; this original full
-            # recipe still indexes its selected Row as a slice afterwards.
-            expected = 'S_TYPE' if row['id'] == 'N03-indexed-initializer' else row['proposed_code']
-            self.assertEqual(caught.exception.code,expected)
+            with self.subTest(case=row['id']):
+                with self.assertRaises(Diagnostic) as caught:
+                    with self.checked(source_for(row)):pass
+                # Indexed initialization is promoted separately; this original full
+                # recipe still indexes its selected Row as a slice afterwards.
+                expected = 'S_TYPE' if row['id'] == 'N03-indexed-initializer' else row['proposed_code']
+                self.assertEqual(caught.exception.code,expected)
 
     def test_missing_or_malformed_schema_cannot_initialize_a_capture(self):
         for row in self.cases['authority_controls']:
@@ -108,22 +101,23 @@ class HostCaptures(unittest.TestCase):
             nominal=next(n for n in data['nominals'] if n['name']==target)
             if row['id'].startswith('A01'):data['nominals'].remove(nominal)
             else:nominal['hostView']=1
-            with self.subTest(case=row['id']),self.assertRaises(Diagnostic) as caught:
-                with self.checked((HERE/row['source']).read_text(),data):pass
-            self.assertEqual(caught.exception.code,row['proposed_code'])
+            with self.subTest(case=row['id']):
+                with self.assertRaises(Diagnostic) as caught:
+                    with self.checked((HERE/row['source']).read_text(),data):pass
+                self.assertEqual(caught.exception.code,row['proposed_code'])
 
     def test_grouped_field_chain_and_string_slice_are_source_only_positives(self):
         for row in self.cases['source_controls']:
             with self.subTest(case=row['id']),self.checked((HERE/row['source']).read_text()) as checked:
                 self.assertIsInstance(json.dumps(context.describe(checked,'run',dependencies=True)),str)
                 for style in ['inline','shared']:
-                    core,_=Emitter(checked).program_export('run') if style=='inline' else emit_shared(checked,'run')
+                    core,_=export(checked, 'run', calls=style)
                     self.assertIn('clear ',core)
         # No separate native field-chain/slice.str-capture claim follows.
 
     def test_standalone_word_transport_still_refuses_host_roots(self):
         with self.checked((HERE/'candidate.vive').read_text()) as checked:
-            with self.assertRaises(Diagnostic) as caught:Emitter(checked).program('run',[])
+            with self.assertRaises(Diagnostic) as caught:bind_inputs(checked, 'run',[])
             self.assertEqual(caught.exception.code,'S_VIEW')
 
 

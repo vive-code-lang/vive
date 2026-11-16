@@ -1,24 +1,18 @@
 """R3 Source admission against frozen cases and real historical query metadata.
 
-These component checks execute neither Core queries nor Reference/native code.
-The separate runtime receiver must qualify actual current providers and tools.
+The native Surface frontend consumes declaration snapshots. A separate runtime
+receiver exercises the real provider and compiled application.
 """
 from copy import deepcopy
 import gzip
 import json
 from pathlib import Path
-import tempfile
 import unittest
 
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.failure_scopes import probe
-from surface.compiler.model import Diagnostic
-from surface.compiler.modules import load
-from surface.compiler.profiles import SourceProfile
+from surface.tests.native import Diagnostic, Provider, check, load
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKET = ROOT / 'surface/tests/collections/counted'
-OLD = ROOT / 'surface/tests/resources/count-iteration'
 
 
 def candidate(row, rows):
@@ -48,30 +42,26 @@ class CountInstances(unittest.TestCase):
     def library(self, provider=None):
         path = ROOT / (provider or 'core/std/owned_vector.vive')
         label = {'reader.vive': 'X1', 'reader-and-scalar.vive': 'X2'}.get(path.name, 'X3')
-        return CoreLibrary.for_source(path, deepcopy(self.interfaces[label]))
+        return Provider.for_source(path, deepcopy(self.interfaces[label]))
 
     def check(self, text, library=None):
-        with tempfile.TemporaryDirectory() as directory:
-            source = Path(directory) / 'source.vive'
-            source.write_text(text)
-            return load(source, library or self.library())
+        return load(PACKET / 'candidate.vive', library or self.library(), source=text)
 
     def test_original_and_seven_additions_admit(self):
         checked = self.check((PACKET / 'candidate.vive').read_text())
         control = load(ROOT / 'surface/tests/collections/direct/candidate.surface.vive', self.library())
-        self.assertTrue(checked.count_resource_profile)
         self.assertEqual(checked.api(), control.api())
         for row in self.packet['accepted']:
             with self.subTest(case=row['id']):
                 actual = self.check(candidate(row, self.packet['accepted']))
-                self.assertTrue(actual.count_resource_profile)
                 self.assertEqual(actual.api(), control.api())
 
     def test_nine_frozen_refusals(self):
         for row in self.packet['refused']:
-            with self.subTest(case=row['id']), self.assertRaises(Diagnostic) as caught:
-                self.check(candidate(row, self.packet['refused']), self.library(row.get('provider')))
-            self.assertEqual(caught.exception.code, row['expected_code'], row['id'])
+            with self.subTest(case=row['id']):
+                with self.assertRaises(Diagnostic) as caught:
+                    self.check(candidate(row, self.packet['refused']), self.library(row.get('provider')))
+                self.assertEqual(caught.exception.code, row['expected_code'])
 
     def test_fully_explicit_reader_neighbor_admits(self):
         row = self.packet['admission_controls'][0]
@@ -80,16 +70,17 @@ class CountInstances(unittest.TestCase):
         old, new = row['replace_once']
         self.assertEqual(text.count(old), 1)
         actual = self.check(text.replace(old, new), self.library(seed['provider']))
-        self.assertTrue(actual.count_resource_profile)
+        self.assertEqual(actual.api('run')['functions']['run']['result'], 'Count')
 
-    def test_direct_scope_probe_cannot_erase_raw_exclusion(self):
+    def test_in_memory_source_preserves_marker_location_and_explicit_family_refusal(self):
         row = next(c for c in self.packet['refused'] if c['id'].startswith('R09-'))
+        text = candidate(row, self.packet['refused'])
         with self.assertRaises(Diagnostic) as caught:
-            probe(candidate(row, self.packet['refused']), self.library(),
-                  experimental_loops=True, source_profile=SourceProfile.READONLY_BYTES)
+            check(text, self.library(), source_profile='readonly-bytes')
         self.assertEqual(caught.exception.code, 'S_SCOPE')
         self.assertIn('explicit resource instances', caught.exception.message)
-        self.assertEqual(caught.exception.token.text, 'using')
+        line, column = caught.exception.token.line, caught.exception.token.column
+        self.assertTrue(text.splitlines()[line - 1][column - 1:].startswith('using '))
 
     def test_scalar_target_does_not_exclude_ordinary_R2_scope(self):
         # Separately informed review control; not one of the original cases.
@@ -107,8 +98,9 @@ class CountInstances(unittest.TestCase):
         }'''
         library = self.library('surface/tests/resources/count-iteration/representations/providers/reader-and-scalar.vive')
         checked = self.check(source, library)
-        self.assertTrue(checked.count_resource_profile)
-        self.assertTrue(checked.failure_scope_report['public_admission'])
+        self.assertTrue(checked.observation['failure_scope_report']['public_admission'])
+        self.assertEqual(checked.api('run')['functions']['run'], {
+            'parameters': [['limit', 'Count']], 'result': {'Result': ['Count', 'Code']}})
 
 
 if __name__ == '__main__':

@@ -4,8 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from surface.compiler.frontend import Diagnostic
-from surface.compiler.modules import load
+from surface.tests.native import Diagnostic, load
 
 HERE = Path(__file__).resolve().parents[1] / 'resources/failure-scope'
 

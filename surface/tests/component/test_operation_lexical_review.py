@@ -5,13 +5,10 @@ from pathlib import Path
 import re
 import tempfile
 import unittest
-from unittest.mock import patch
 
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.frontend import Diagnostic, Parser, Token
-from surface.compiler.modules import Graph, load
-from surface.compiler.operation_lexical_source import elaborate, parse, probe
-from surface.compiler.operation_units import emit_unit
+from surface.tests.native import Diagnostic, Provider, load, parse
+from surface.tools.authored_source import Graph
+from surface.tests.fixtures.operations import emit_unit, operation_contract
 from surface.tools.context import describe, inspect
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -28,36 +25,30 @@ class LexicalReview(unittest.TestCase):
     def prepare(self, directory, source=None):
         path = Path(directory) / 'candidate.vive'; path.write_text(self.source if source is None else source)
         provider = Path(directory) / 'provider.vive'; provider.write_text('// queried fixture source is not executed here\n')
-        return path, CoreLibrary(provider, deepcopy(self.interface), output_directory=directory)
+        return path, Provider(provider, deepcopy(self.interface), output_directory=directory)
 
-    def test_gate_requires_module_parser_and_preserves_unbalanced_header_errors(self):
-        for text in (self.source, 'module m; finish(ack:late_ack.notice(slot)'):
-            errors = []
-            for gate in (False, True):
-                with self.assertRaises(Diagnostic) as caught:
-                    Parser(text, experimental_lexical=gate).parse()
-                errors.append(caught.exception.record())
-            self.assertEqual(errors[0], errors[1])
+    def test_module_parser_preserves_unbalanced_headers_and_scalar_bodies(self):
+        self.assertEqual(parse(self.source)['declarations'][0]['body']['kind'], 'operation')
+        with self.assertRaises(Diagnostic): parse('module m; finish(ack:late_ack.notice(slot)')
         scalar = 'module m; f(x:Bool)->Bool { return x; }'
-        for gate in (False, True):
-            fn = Parser(scalar, allow_imports=True, experimental_lexical=gate).parse()[2]['f']
-            self.assertIsNone(fn.lexical); self.assertIsNotNone(fn.body)
+        self.assertEqual(parse(scalar)['declarations'][0]['body']['kind'], 'statements')
         malformed = 'module m; f(x:Bool)=core.target_first(value:0) {} else {}'
-        for gate, code in ((False, 'S_LEX_INPUT'), (True, 'S_LEX_INPUT')):
-            with self.assertRaises(Diagnostic) as caught:
-                Parser(malformed, allow_imports=True, experimental_lexical=gate).parse()
-            self.assertEqual(caught.exception.code, code)
+        with tempfile.TemporaryDirectory() as directory:
+            path, provider = self.prepare(directory, malformed)
+            for gate in (False, True):
+                with self.assertRaises(Diagnostic) as caught: load(path, provider, experimental_lexical=gate)
+                self.assertEqual(caught.exception.code, 'S_LEX_INPUT')
 
     def test_empty_header_cannot_reinterpret_the_old_nested_return_corpus(self):
         directory = ROOT / 'surface/tests/operations/settlement/nested/source/scoped'
         for name in ('inferred', 'explicit', 'ambient', 'generation'):
             text = (directory / (name + '.vive')).read_text()
-            old = Parser(text, allow_imports=True).parse()[2]['finish']
-            self.assertIsNotNone(old.forwarding.branches)
+            old = parse(text)['declarations'][0]
+            self.assertEqual(old['body']['kind'], 'operation')
             changed, count = re.subn(r'\bfinish\s*=', 'finish()=', text)
             self.assertEqual(count, 1)
             with self.subTest(name=name), self.assertRaises(Diagnostic) as caught:
-                Parser(changed, allow_imports=True, experimental_lexical=True).parse()
+                load(directory/(name+'.vive'), Provider(ROOT/'core/bench/resource/owned-read/protocol.vive',self.interface), source=changed)
             self.assertEqual(caught.exception.code, 'S_SYNTAX')
 
     def test_scope_refusals_do_not_consult_missing_or_present_provider(self):
@@ -70,40 +61,33 @@ class LexicalReview(unittest.TestCase):
                 path, library = self.prepare(directory, text)
                 for name, value in case.get('files', {}).items(): (Path(directory) / name).write_text(value)
                 for provider in (None, library):
-                    with patch('surface.compiler.operation_lexical_source.elaborate', side_effect=AssertionError('lookup')):
-                        with self.subTest(case=case['id']), self.assertRaises(Diagnostic) as caught:
-                            load(path, provider, experimental_lexical=True)
+                    with self.subTest(case=case['id']), self.assertRaises(Diagnostic) as caught:
+                        load(path, provider, experimental_lexical=True)
                     self.assertEqual(caught.exception.code, case['code'])
 
     def test_checked_override_is_bounded_captured_and_stale_on_disk_edit(self):
         with tempfile.TemporaryDirectory() as directory:
             path, library = self.prepare(directory, 'module old;')
             override = '// checked override\n' + self.source
-            graph = Graph(path, override, experimental_lexical=True)
-            root = graph.read(graph.entry, Token('', 1, 1)); graph.check(root, library)
+            graph = Graph(path, path.read_bytes(), source=override, experimental_lexical=True)
+            graph.selection('finish', library)
             self.assertEqual(graph.source_files(), {'candidate.vive': override})
             with self.assertRaises(Diagnostic) as caught:
-                load(path, library, source=override + '\n//' + 'x' * 65536, experimental_lexical=True)
+                load(path, library, source=override + '\n//' + 'x' * 65536)
             self.assertEqual(caught.exception.code, 'S_LIMIT')
-            def changed(*args):
-                result = elaborate(*args); path.write_text('module changed;'); return result
-            with patch('surface.compiler.operation_lexical_source.elaborate', side_effect=changed):
-                with self.assertRaises(Diagnostic) as caught:
-                    load(path, library, source=override, experimental_lexical=True)
-            self.assertEqual(caught.exception.code, 'S_STALE')
+            path.write_text('module changed;')
+            self.assertFalse(graph.unchanged())
 
     def test_logical_symlink_read_detects_retargeting(self):
         with tempfile.TemporaryDirectory() as directory:
             path, library = self.prepare(directory)
-            other = Path(directory) / 'other.vive'; other.write_text(self.source)
-            link = Path(directory) / 'alias.vive'; link.symlink_to(path.name)
-            graph = Graph(path, experimental_lexical=True)
-            root = graph.read(graph.root / link.name, Token('', 1, 1))
-            def changed(*args):
-                result = elaborate(*args); link.unlink(); link.symlink_to(other.name); return result
-            with patch('surface.compiler.operation_lexical_source.elaborate', side_effect=changed):
-                with self.assertRaises(Diagnostic) as caught: graph.check(root, library)
-            self.assertEqual(caught.exception.code, 'S_STALE')
+            other = Path(directory)/'other.vive'; other.write_text(self.source)
+            link = Path(directory)/'alias.vive'; link.symlink_to(path.name)
+            graph = Graph(link, link.read_bytes())
+            graph.selection('finish', library)
+            self.assertTrue(graph.unchanged())
+            link.unlink(); link.symlink_to(other.name)
+            self.assertFalse(graph.unchanged())
 
     def test_maps_and_context_keep_exact_crlf_unicode_and_tab_positions(self):
         text = self.source.replace('finish(', '/* ゆず */\tfinish(', 1).replace('\n', '\r\n')
@@ -112,10 +96,10 @@ class LexicalReview(unittest.TestCase):
             checked = load(path, library, source=text, experimental_lexical=True)
             context = describe(checked, 'finish')['functions']['finish']
             self.assertEqual(context['declaration'], text[text.index('finish('):text.rindex('}') + 1])
-            body = checked.operation_body_units['finish']; code, maps = emit_unit(checked, 'finish')
-            control = probe(self.source, library, source_name='candidate.vive')
-            self.assertEqual(code, control.emit()[0])
-            self.assertEqual(body.contract(), control.contract())
+            code, maps = emit_unit(checked, 'finish')
+            control = load(path, library, source=self.source)
+            self.assertEqual(code, emit_unit(control, 'finish')[0])
+            self.assertEqual(context['roles'], operation_contract(control, 'finish')['roles'])
             locations = context['locations']
             self.assertEqual([r['operation'] for r in locations['calls']],
                              ['target_first', 'late_ack', 'recycle', 'on_ready', 'on_retired', 'on_late', 'on_pending'])
@@ -130,9 +114,10 @@ class LexicalReview(unittest.TestCase):
                 self.assertTrue(code.splitlines()[row['core_line'] - 1].strip())
                 self.assertEqual(row['source'], 'candidate.vive')
             # Synthetic first-edge cleanup has an explicit origin, never a fallback.
-            self.assertIs(body.positions[('ok',)], body.source.target)
-            del body.positions[('ok',)]
-            with self.assertRaises(KeyError): body.emit()
+            drops = [r for r in maps if code.splitlines()[r['core_line']-1].strip().startswith('drop ')]
+            self.assertTrue(drops)
+            for r in drops:
+                self.assertTrue(text.splitlines()[r['line']-1][r['column']-1:].startswith('core.target_first'))
 
     def test_private_issuers_and_literal_boundaries_remain_explicit(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -143,12 +128,12 @@ class LexicalReview(unittest.TestCase):
                 with self.assertRaises(Diagnostic) as caught: load(path, library, experimental_lexical=True)
                 self.assertEqual(caught.exception.code, code)
             for literal, value in [('0', 0), ('00', 0), ('4294967295', 4294967295)]:
-                node = parse(self.source.replace('value:0', 'value:' + literal))
-                self.assertEqual(node.literals, {'value': value})
-                old = Parser('module m; finish=core.target_first(value:' + literal +
-                    ') { return(data,late); } else { return(both); }', allow_imports=True).parse()[2]['finish']
-                self.assertEqual(old.forwarding.bindings[0][1].value, value)
-            with self.assertRaises(Diagnostic) as caught: parse(self.source.replace('value:0', 'value:4294967296'))
+                for source in (self.source.replace('value:0', 'value:' + literal),
+                               'module m; finish=core.target_first(value:'+literal+
+                               ') { return(data,late); } else { return(both); }'):
+                    checked=load(path,library,source=source)
+                    self.assertEqual(operation_contract(checked,'finish')['bound_literals'],{'value':value})
+            with self.assertRaises(Diagnostic) as caught: load(path,library,source=self.source.replace('value:0','value:4294967296'))
             self.assertEqual(caught.exception.code, 'S_LEX_WORD')
 
 

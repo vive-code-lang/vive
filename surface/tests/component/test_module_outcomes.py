@@ -5,9 +5,8 @@ import shutil
 import tempfile
 import unittest
 
-from surface.compiler.frontend import Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, check, export, load
+
 
 HERE=Path(__file__).resolve().parents[1]/'modules/outcomes'
 
@@ -20,12 +19,11 @@ def copy_sources(root):
 class ModuleOutcomes(unittest.TestCase):
     def test_scalar_tag_helper_binding_infers_its_outcome_input(self):
         checked=load(HERE/'entry.vive')
-        self.assertEqual(checked.functions['Fault'].parameter_types[0].root().name,checked.sums['outcomes.Report'])
-        self.assertEqual(checked.calls['extract'],{'Fault','outcomes.inferred'})
-        Emitter(checked).program_export('extract');emit_shared(checked,'extract')
+        self.assertEqual(checked.functions['Fault']['parameters'][0][1],'outcomes.Report')
+        self.assertEqual(set(checked.functions['extract']['calls']),{'Fault','outcomes.inferred'})
+        export(checked, 'extract');export(checked, 'extract', calls='shared')
 
     def test_unknown_constructor_argument_context_stays_order_independent(self):
-        from surface.compiler.frontend import Checked
         header='module sample; domain N=0..7; sum Report { Value(N), Empty } '
         functions=[
             'work(n)->Report{return accept(Value(n));}',
@@ -34,27 +32,28 @@ class ModuleOutcomes(unittest.TestCase):
             'pub run(n:N)->Report{return work(n);}',
         ]
         for order in (functions,list(reversed(functions))):
-            checked=Checked(header+' '.join(order))
-            self.assertEqual(checked.functions['work'].parameter_types[0].root().name,'N')
-            self.assertEqual(checked.functions['accept'].parameter_types[0].root().name,checked.sums['Report'])
+            checked=check(header+' '.join(order))
+            self.assertEqual(checked.functions['work']['parameters'][0][1],'N')
+            self.assertEqual(checked.functions['accept']['parameters'][0][1],'Report')
 
     def test_qualified_nominals_and_lexical_payload_calls(self):
         checked=load(HERE/'entry.vive')
-        self.assertEqual(checked.functions['direct'].result.name,'outcomes.Report')
-        self.assertEqual(checked.functions['other'].result.name,'other.Report')
-        self.assertNotEqual(checked.functions['direct'].result,checked.functions['other'].result)
-        self.assertEqual(checked.calls['outcomes.compute'],{'outcomes.Value'})
-        self.assertEqual(checked.calls['qualified'],{'other.Value'})
-        self.assertEqual(checked.functions['outcomes.accept'].parameter_types[0].root().name,
-                         checked.sums['outcomes.Report'])
+        self.assertEqual(checked.functions['direct']['result'],'outcomes.Report')
+        self.assertEqual(checked.functions['other']['result'],'other.Report')
+        self.assertNotEqual(checked.functions['direct']['result'],checked.functions['other']['result'])
+        self.assertEqual(set(checked.functions['outcomes.compute']['calls']),{'outcomes.Value'})
+        self.assertEqual(set(checked.functions['qualified']['calls']),{'other.Value'})
+        self.assertEqual(checked.functions['outcomes.accept']['parameters'][0][1],
+                         'outcomes.Report')
 
     def test_both_roots_lower_identically_for_every_frozen_entry(self):
         checked=[load(HERE/name) for name in ('entry.vive','clean.vive')]
         entries=json.loads((HERE/'cases.json').read_text())['dimensions']
         for entry in entries:
             for strategy in ('inline','shared'):
-                emit=(lambda c:Emitter(c).program_export(entry)[0]) if strategy=='inline' else (lambda c:emit_shared(c,entry)[0])
-                with self.subTest(entry=entry,strategy=strategy):self.assertEqual(emit(checked[0]),emit(checked[1]))
+                with self.subTest(entry=entry,strategy=strategy):
+                    self.assertEqual(export(checked[0], entry, calls=strategy)[0],
+                                     export(checked[1], entry, calls=strategy)[0])
 
     def test_frozen_refusals_have_their_own_origin(self):
         for case in json.loads((HERE/'rejections.json').read_text())['cases']:
@@ -65,7 +64,7 @@ class ModuleOutcomes(unittest.TestCase):
                     # Historical refusal retained; the public-outcomes corpus
                     # qualifies its promotion with literal ABI observations.
                     checked=load(entry)
-                    Emitter(checked).program_export('run');emit_shared(checked,'run')
+                    export(checked, 'run');export(checked, 'run', calls='shared')
                     continue
                 with self.assertRaises(Diagnostic) as caught:load(entry)
                 self.assertEqual(caught.exception.code,case['diagnostic'])

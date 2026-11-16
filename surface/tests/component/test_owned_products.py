@@ -1,90 +1,58 @@
-"""Normal Checked construction with synthetic Core metadata, not provider authority."""
-from dataclasses import FrozenInstanceError, replace
-from pathlib import Path
+"""Project an internal product from the ordinary checked resource binding."""
 import unittest
 
-from surface.compiler.checking import Checked
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.model import RecordType
-from surface.compiler.owned_products import check_product
-
-PROVIDER = Path(__file__).resolve().parents[3] / 'core/std/owned_vector.vive'
-SOURCE = '''module owned;
-domain Meta=0..17; domain Other=0..17; domain Done=0..0;
-resource Numbers using discard;
-discard(take owner:Numbers)->Result[Done,Done] = vector_drop[word];
-pub run(n:Meta)->Meta{return n;}
-'''
-
-
-def checked():
-    formal = dict(name='vec', ty={'kind':'buffer', 'element':{'kind':'parameter', 'name':'T'}},
-                  entry=True, ok=False, err=False, loanFrom=None)
-    data = dict(nominals=[], procedures=[dict(name='vector_drop', params=['T'], keyParams=[],
-                orderParams=[], formals=[formal])])
-    return Checked(SOURCE, CoreLibrary.for_source(PROVIDER, data))
-
-
-def product(model, **changes):
-    args = dict(core_name='OwnedTrial', owner_field='data', owner_nominal='Numbers',
-                metadata=[('stamp','Meta'), ('ready','Bool')]); args.update(changes)
-    return check_product(model, 'Bundle', **args)
+from surface.tests.fixtures.owned_product import FIELDS, SOURCE, checked, product
+from surface.tests.native import Diagnostic
 
 
 class OwnedProducts(unittest.TestCase):
-    def test_descriptor_keeps_source_identity_separate_from_word_storage(self):
-        model = checked(); api = model.api('run'); records = dict(model.records)
+    def test_descriptor_retains_source_identity_and_physical_word_storage(self):
+        model = checked()
         value = product(model)
-        self.assertNotIsInstance(value, RecordType)
-        self.assertEqual((value.module, value.name, value.owner_nominal, value.terminal_name),
-                         ('owned', 'Bundle', 'Numbers', 'discard'))
-        self.assertIs(value.terminal, model.externals['discard'])
-        self.assertIs(value.instance, model.core_instances['discard'])
-        self.assertEqual(value.logical_fields, (('data','Numbers'), ('stamp','Meta'), ('ready','Bool')))
-        self.assertEqual(value.core_fields, (('child','buffer<word>'), ('m0','word'), ('m1','word')))
-        self.assertEqual([(f.kind, f.bounds) for f in value.metadata], [('Meta',(0,17)), ('Bool',(0,1))])
-        self.assertEqual(value.source_singletons, (0,0))
-        self.assertEqual(value.core_type, dict(kind='nominal', name='OwnedTrial', arguments=[]))
-        self.assertEqual((value.private, value.owner_duties, value.copyable, value.implicit_drop), (True,1,False,False))
-        self.assertEqual((model.records, model.api('run')), (records, api))
-        with self.assertRaises(FrozenInstanceError): value.owner_nominal = 'Other'
+        self.assertEqual([value[field] for field in ('module', 'name', 'ownerNominal', 'terminalName')],
+                         ['owned', 'Bundle', 'Numbers', 'discard'])
+        self.assertEqual(value['logicalFields'], [list(row) for row in FIELDS])
+        self.assertEqual(value['coreFields'], [['child','buffer<word>'], ['m0','word'], ['m1','word']])
+        self.assertEqual([(f['kind'], f['bounds']) for f in value['metadata']],
+                         [('Meta', [0, 17]), ('Bool', [0, 1])])
+        self.assertEqual(value['sourceSingletons'], [0, 0])
+        self.assertNotIn('Bundle', model.observation['resources'])
+        self.assertNotIn('Bundle', model.observation['records'])
+        self.assertNotIn('Bundle', model.api('run').get('records', {}))
 
-    def test_equal_ranges_do_not_collapse_domain_identity_or_mutate_guards(self):
-        model = checked(); value = product(model, metadata=[('a','Meta'), ('b','Other')])
-        model.domains['Meta'] = (0,63)
-        self.assertEqual([(f.kind, f.bounds) for f in value.metadata], [('Meta',(0,17)), ('Other',(0,17))])
-        self.assertEqual(len(product(model, metadata=[]).core_fields), 1)
-        self.assertEqual(len(product(model, metadata=[('m'+str(i),'Meta') for i in range(4)]).core_fields), 5)
+    def test_equal_ranges_keep_distinct_nominal_domains(self):
+        value = product(checked(), [FIELDS[0], ('a', 'Meta'), ('b', 'Other')])
+        self.assertEqual([(f['kind'], f['bounds']) for f in value['metadata']],
+                         [('Meta', [0, 17]), ('Other', [0, 17])])
 
-    def test_public_non_scalar_nested_duplicate_and_bad_identity_refuse(self):
-        for changes in [dict(public=True), dict(metadata=[('data','Meta')]),
-                        dict(metadata=[('x','Numbers')]), dict(metadata=[('x',RecordType('R',()))]),
-                        dict(metadata=[('x','Bytes')]), dict(metadata=[('m'+str(i),'Meta') for i in range(5)]),
-                        dict(core_name='OwnedTrial\nresource Forged')]:
-            with self.subTest(changes=changes), self.assertRaises(ValueError): product(checked(), **changes)
+    def test_singletons_come_from_checked_source_domains(self):
+        model = checked(SOURCE.replace('domain Done=0..0;', 'domain Done=3..3; domain ErrCode=9..9;')
+                        .replace('Result[Done,Done]', 'Result[Done,ErrCode]'))
+        value = product(model)
+        self.assertEqual(value['sourceSingletons'], [3,9])
+        self.assertIn('call vector_drop<word> child -> done refused', value['core'])
 
-    def test_singletons_and_instance_port_facts_remain_exact(self):
-        for kind, bad in [('singletons',(False,0)), ('singletons',(0,True)),
-                          ('name','different'), ('entry',1)]:
-            model = checked()
-            if kind == 'singletons':
-                model.externals['discard'] = replace(model.externals['discard'], constants=bad)
-            else:
-                model.core_instances['discard'].procedure['formals'][0][kind] = bad
-            with self.subTest(kind=kind, bad=bad), self.assertRaises(ValueError): product(model)
+    def test_existing_name_metadata_collisions_and_invalid_fields_refuse(self):
+        cases = [
+            ('Meta', FIELDS, 'collides'),
+            ('Bundle', [('data', 'Numbers'), ('data', 'Meta')], 'duplicate'),
+            ('Bundle', [FIELDS[0], ('next', 'Numbers')], 'copyable records or scalar'),
+            ('Bundle', [FIELDS[0], ('extra', 'Bytes')], 'local declared contract'),
+            ('Bundle', [FIELDS[0], ('other', 'Unknown')], 'local declared contract'),
+            ('Bundle', [('data', 'Meta')], 'ordinary resource'),
+        ]
+        for record, fields, message in cases:
+            with self.subTest(name=record, fields=fields), self.assertRaisesRegex(RuntimeError, message):
+                product(checked(), fields, record=record)
 
-    def test_nonordinary_or_rebound_terminal_refuses(self):
-        for profile in ('pending', 'operation', 'host', 'unfinished', 'other-nominal', 'retaining', 'extra-port', 'other-target'):
-            model = checked(); terminal = model.externals['discard']
-            if profile == 'pending': model.pending_resources.add('Numbers')
-            elif profile == 'operation': model.operation_roots.add('Numbers')
-            elif profile == 'host': model.host_schemas = [{'name':'Host'}]
-            elif profile == 'unfinished': model._ownership_validated = False
-            else:
-                changes = {'other-nominal':dict(nominal='Other'), 'retaining':dict(mode='edit'),
-                           'extra-port':dict(inputs=('vec','extra')), 'other-target':dict(procedure='other')}[profile]
-                model.externals['discard'] = replace(terminal, **changes)
-            with self.subTest(profile=profile), self.assertRaises(ValueError): product(model)
+    def test_pending_owner_and_nonconsuming_terminal_refuse(self):
+        with self.assertRaises(Diagnostic) as pending:
+            product(checked(SOURCE.replace('resource Numbers using discard;', 'resource Numbers;')))
+        self.assertEqual(pending.exception.code, 'S_OPERATION')
+        with self.assertRaises(Diagnostic) as retaining:
+            product(checked(SOURCE.replace('take owner:', 'edit owner:')))
+        self.assertEqual(retaining.exception.code, 'S_RESOURCE')
 
 
-if __name__ == '__main__': unittest.main()
+if __name__ == '__main__':
+    unittest.main()

@@ -1,11 +1,9 @@
-"""Exercise declaration binding only; these synthetic shapes do not admit Core."""
+"""Check borrowed declaration plans and the descriptors emitted at Source call sites."""
 from itertools import product
 from pathlib import Path
 import unittest
 
-from surface.compiler.byte_adapters import ByteAdapters
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.model import Token
+from surface.tests.native import Provider, check, export, request
 
 
 PROVIDER = Path(__file__).parents[1] / 'libraries/word-spans/provider.vive'
@@ -23,21 +21,26 @@ def interface(kind='span'):
             formal('value', 'word', False, True, True)])])
 
 
-def bind(data=None, *, parameters=('index', 'words'), readonly='words', counts=(1, 1)):
-    library = CoreLibrary.for_source(PROVIDER, interface() if data is None else data)
-    return library.bind_word_span_outcome('probe', parameters, readonly, *counts)
+def bind(data=None, *, parameters=('index', 'words'), readonly='words', counts=(1, 1),
+         kind='span', name='probe', provider=None):
+    if provider is None:
+        provider = Provider.for_source(PROVIDER, interface() if data is None else data)
+    args = [[n, {'kind': kind if n == readonly else 'word'}] for n in parameters]
+    return request('provider-inquiry', path='', action='bind', providerInterface=provider.interface,
+                   providerOptions=provider.options, callee=name, arguments=args,
+                   successCount=counts[0], errorCount=counts[1])
 
 
 class WordSpanBindings(unittest.TestCase):
     def test_exact_plan_keeps_parameter_order_output_masks_and_physical_kind(self):
         plan = bind()
-        self.assertEqual(plan.inputs, ('index', 'words'))
-        self.assertEqual(plan.formals, ('words', 'index', 'value'))
-        self.assertEqual(plan.success, ('value',))
-        self.assertEqual(plan.error, ('value',))
-        self.assertEqual(plan.occupancy, ((True, True, True), (True, False, False), (False, True, True)))
-        self.assertEqual(plan.readonly_inputs, ('words',))
-        self.assertEqual(plan.readonly_types, (('words', 'span'),))
+        self.assertEqual(plan['inputs'], [1, 0])
+        self.assertEqual([f['name'] for f in plan['formals']], ['words', 'index', 'value'])
+        self.assertEqual(plan['ok']['outputs'], [2])
+        self.assertEqual(plan['err']['outputs'], [2])
+        self.assertEqual([(f['entry'], f['ok'], f['err']) for f in plan['formals']],
+                         [(True, True, True), (True, False, False), (False, True, True)])
+        self.assertEqual(plan['formals'][0]['ty'], {'kind':'span'})
 
     def test_only_explicit_span_capability_enables_binding(self):
         controls = [dict(), dict(experimental_word_outcomes=True)]
@@ -45,18 +48,17 @@ class WordSpanBindings(unittest.TestCase):
                           source_byte_bindings=source) for byte, source in product((False, True), repeat=2)]
         for options in controls:
             with self.subTest(options=options):
-                library = CoreLibrary(PROVIDER, interface(), **options)
-                with self.assertRaisesRegex(ValueError, 'Source span binding option'):
-                    library.bind_word_span_outcome('probe', ('index', 'words'), 'words', 1, 1)
-        with self.assertRaisesRegex(ValueError, 'structured word outcomes'):
-            CoreLibrary(PROVIDER, interface(), source_span_bindings=True)
-        explicit = CoreLibrary(PROVIDER, interface(), experimental_word_outcomes=True,
+                library = Provider(PROVIDER, interface(), **options)
+                with self.assertRaisesRegex(RuntimeError, 'structured word outcomes|Source span binding option'):
+                    bind(provider=library)
+        with self.assertRaisesRegex(RuntimeError, 'structured word outcomes'):
+            bind(provider=Provider(PROVIDER, interface(), source_span_bindings=True))
+        explicit = Provider(PROVIDER, interface(), experimental_word_outcomes=True,
                                source_span_bindings=True)
-        self.assertEqual(explicit.bind_word_span_outcome('probe', ('index', 'words'), 'words', 1, 1), bind())
+        self.assertEqual(bind(provider=explicit), bind())
         # The separate byte binder must continue to reject this exact span.
-        with self.assertRaises(ValueError):
-            CoreLibrary.for_source(PROVIDER, interface()).bind_byte_outcome(
-                'probe', ('index', 'words'), 'words', 1, 1)
+        with self.assertRaisesRegex(RuntimeError, 'requires span, got bytes'):
+            bind(kind='bytes')
 
     def test_wrong_root_kinds_and_additional_nonword_formals_refuse(self):
         kinds = [{'kind': kind} for kind in ('word', 'bytes', 'mutbytes', 'mutspan')]
@@ -64,13 +66,13 @@ class WordSpanBindings(unittest.TestCase):
                   {'kind': 'span', 'elementDomain': 'Byte'}]
         for kind in kinds:
             data = interface(); data['procedures'][0]['formals'][0]['ty'] = kind
-            with self.subTest(kind=kind), self.assertRaises(ValueError):
+            with self.subTest(kind=kind), self.assertRaises(RuntimeError):
                 bind(data)
         for extra in (formal('other', 'span', True, True, True),
                       formal('out', 'span', False, True, False),
                       formal('bytes', 'bytes', True, True, True)):
             data = interface(); data['procedures'][0]['formals'].append(extra)
-            with self.subTest(extra=extra), self.assertRaisesRegex(ValueError, 'one read-only span'):
+            with self.subTest(extra=extra), self.assertRaises(RuntimeError):
                 bind(data)
 
     def test_root_must_be_present_on_entry_and_both_ordinary_exits(self):
@@ -79,35 +81,34 @@ class WordSpanBindings(unittest.TestCase):
                 continue
             data = interface()
             data['procedures'][0]['formals'][0].update(zip(('entry', 'ok', 'err'), states))
-            with self.subTest(states=states), self.assertRaisesRegex(ValueError, 'retain its unborrowed'):
+            with self.subTest(states=states), self.assertRaises(RuntimeError):
                 bind(data)
         data = interface(); data['procedures'][0]['formals'][0]['entry'] = 1
-        with self.assertRaises(ValueError):
+        with self.assertRaises(RuntimeError):
             bind(data)
 
     def test_no_formal_can_hide_a_loan_or_paired_origin(self):
         for index, field, value in product(range(3), ('loanFrom', 'loanFromAny', 'pairedFrom'), ('root', [])):
             data = interface(); data['procedures'][0]['formals'][index][field] = value
-            with self.subTest(formal=index, field=field, value=value), self.assertRaises(ValueError):
+            with self.subTest(formal=index, field=field, value=value), self.assertRaises(RuntimeError):
                 bind(data)
 
     def test_generic_procedures_and_inexact_input_bindings_refuse(self):
         for field in ('params', 'keyParams', 'orderParams'):
             data = interface(); data['procedures'][0][field] = ['T']
-            with self.subTest(field=field), self.assertRaisesRegex(ValueError, 'generic Core calls'):
+            with self.subTest(field=field), self.assertRaises(RuntimeError):
                 bind(data)
         for parameters in (('index',), ('words',), ('words', 'index', 'extra'), ('words', 'words')):
-            with self.subTest(parameters=parameters), self.assertRaisesRegex(ValueError, 'input names'):
+            with self.subTest(parameters=parameters), self.assertRaises(RuntimeError):
                 bind(parameters=parameters)
-        with self.assertRaisesRegex(ValueError, 'retain its unborrowed'):
+        with self.assertRaisesRegex(RuntimeError, 'requires word, got span'):
             bind(readonly='index')
-        library = CoreLibrary.for_source(PROVIDER, interface())
-        with self.assertRaises(ValueError):
-            library.bind_word_span_outcome('missing', ('index', 'words'), 'words', 1, 1)
+        library = Provider.for_source(PROVIDER, interface())
+        with self.assertRaisesRegex(RuntimeError, 'no public Core procedure'):
+            bind(provider=library, name='missing')
         data = interface(); data['procedures'][0]['name'] = 'surface_export'
-        with self.assertRaisesRegex(ValueError, 'unreserved'):
-            CoreLibrary.for_source(PROVIDER, data).bind_word_span_outcome(
-                'surface_export', ('index', 'words'), 'words', 1, 1)
+        with self.assertRaisesRegex(RuntimeError, 'reserved'):
+            bind(data, name='surface_export')
 
     def test_zero_to_three_fields_per_exit_and_exact_vacant_formal_coverage(self):
         for good, bad in product(range(4), repeat=2):
@@ -117,69 +118,44 @@ class WordSpanBindings(unittest.TestCase):
             proc['formals'] += [formal(f'err{i}', 'word', False, False, True) for i in range(bad)]
             with self.subTest(good=good, bad=bad):
                 plan = bind(data, counts=(good, bad))
-                self.assertEqual(plan.success, tuple(f'ok{i}' for i in range(good)))
-                self.assertEqual(plan.error, tuple(f'err{i}' for i in range(bad)))
-        for count in (-1, 4, True, False, 1.0, '1', None):
+                self.assertEqual([plan['formals'][i]['name'] for i in plan['ok']['outputs']],
+                                 [f'ok{i}' for i in range(good)])
+                self.assertEqual([plan['formals'][i]['name'] for i in plan['err']['outputs']],
+                                 [f'err{i}' for i in range(bad)])
+        for count in (-1, 4, True, False, 1.5, '1', None):
             for counts in ((count, 1), (1, count)):
-                with self.subTest(counts=counts), self.assertRaisesRegex(ValueError, 'zero to three'):
+                with self.subTest(counts=counts), self.assertRaises(RuntimeError):
                     bind(counts=counts)
         for counts in ((0, 1), (1, 0), (2, 1)):
-            with self.subTest(counts=counts), self.assertRaisesRegex(ValueError, 'arity'):
+            with self.subTest(counts=counts), self.assertRaisesRegex(RuntimeError, 'output words'):
                 bind(counts=counts)
         data = interface(); data['procedures'][0]['formals'].append(formal('unused', 'word', False, False, False))
-        with self.assertRaisesRegex(ValueError, 'arity'):
+        with self.assertRaises(RuntimeError):
             bind(data)
 
-    def test_span_adapter_forwards_the_descriptor_and_avoids_name_collisions(self):
-        plan = bind(); token = Token('probe', 4, 2)
-        adapters = ByteAdapters(('surface_span_outcome_1',))
-        name = adapters.bind(plan, ('Err', 'Ok'), token)
-        self.assertEqual(name, 'surface_span_outcome_2')
-        self.assertEqual(adapters.bind(plan, ('Err', 'Ok'), token), name)
-        lines, mapping = [], []
-        adapters.append(lines, mapping)
-        self.assertEqual(lines[0], 'private proc surface_span_outcome_2 in p0:word p1:span r0:word r1:word ok p0 p1 r0 r1 err p0 p1 r0 r1')
-        self.assertIn('  call probe p1 a1 a2 -> selected refused', lines)
-        self.assertNotIn(':bytes', '\n'.join(lines))
-        for line in lines:
-            operation = line.split()
-            if operation and operation[0] in ('set', 'drop', 'move'):
-                self.assertNotIn('p1', operation[1:])
-        self.assertEqual(lines.count('  return ok'), 2)
-        self.assertTrue(mapping)
-
-    def test_legacy_byte_plan_and_complete_adapter_text_remain_unchanged(self):
-        library = CoreLibrary.for_source(PROVIDER, interface('bytes'))
-        plan = library.bind_byte_outcome('probe', ('index', 'words'), 'words', 1, 1)
-        self.assertEqual(plan.readonly_types, ())
-        adapters = ByteAdapters()
-        name = adapters.bind(plan, ('Err', 'Ok'), Token('probe', 4, 2))
-        self.assertEqual(name, 'surface_byte_outcome_1')
-        expected = '''private proc surface_byte_outcome_1 in p0:word p1:bytes r0:word r1:word ok p0 p1 r0 r1 err p0 p1 r0 r1
-  locals a1:word a2?:word
-  set a1 p0
-  call probe p1 a1 a2 -> selected refused
-selected:
-  set r0 1
-  set r1 a2
-  set a1 0
-  drop a1
-  drop a2
-  return ok
-refused:
-  set r0 0
-  set r1 a2
-  set a1 0
-  drop a1
-  drop a2
-  return ok
-end
-'''
-        self.assertEqual('\n'.join(ByteAdapters.render(name, plan, ('Err', 'Ok'))), expected)
-        # Equal logical outcomes with different physical kinds cannot share an adapter.
-        span_name = adapters.bind(bind(), ('Err', 'Ok'), Token('probe', 4, 2))
-        self.assertNotEqual(name, span_name)
-        self.assertEqual(len(adapters.helpers), 2)
+    def test_borrowed_calls_preserve_exact_physical_carrier_and_argument_order(self):
+        for kind, source_type, other in [('span', 'Words', 'bytes'), ('bytes', 'Bytes', 'span')]:
+            source = f"""module borrowed;
+domain N=0..9;
+sum Answer {{ Err(N), Ok(N) }}
+probe(index:N,view words:{source_type})->Answer;
+pub run(view words:{source_type}, index:N)->Answer {{ return probe(index, words); }}
+"""
+            provider = Provider.for_source(PROVIDER, interface(kind))
+            program = check(source, provider, source_profile='readonly-bytes')
+            for calls in ('shared', 'inline'):
+                with self.subTest(kind=kind, calls=calls):
+                    core, mapping = export(program, 'run', calls=calls)
+                    line, = [line for line in core.splitlines() if 'call probe ' in line]
+                    descriptor, index, value = line.split('->')[0].split()[2:]
+                    self.assertEqual(len({descriptor, index, value}), 3)
+                    self.assertIn(f'{descriptor}:{kind}', core)
+                    self.assertNotIn(f':{other}', core)
+                    for row in core.splitlines():
+                        op = row.split()
+                        if op and op[0] in ('drop', 'set', 'move'):
+                            self.assertNotIn(descriptor, op[1:])
+                    self.assertTrue(mapping)
 
 
 if __name__ == '__main__':

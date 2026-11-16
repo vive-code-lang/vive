@@ -6,14 +6,10 @@ from contextlib import contextmanager
 import hashlib
 import json
 from pathlib import Path
-import subprocess
 import tempfile
 import unittest
-from unittest.mock import patch
 
-from surface.compiler.frontend import Checked, Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, check, export, load
 from surface.tools import context
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -48,12 +44,6 @@ class PublicMixedRecordOutcomes(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.cases = json.loads((PACKET / 'CASES.json').read_text())
-
-    def setUp(self):
-        for name in ('Popen', 'run', 'check_output'):
-            guard = patch.object(subprocess, name, side_effect=AssertionError('Source-only test launched a process'))
-            guard.start()
-            self.addCleanup(guard.stop)
 
     @contextmanager
     def checked(self, files, entry='source.vive'):
@@ -123,8 +113,7 @@ class PublicMixedRecordOutcomes(unittest.TestCase):
                 self.assertNotIn('surface_only', function)  # #426 input adoption; old packet unchanged.
                 self.assertEqual(function['native_words']['result_words'], 1 if name == 'inspect' else 6)
                 for strategy in ('inline', 'shared'):
-                    core, mapping = (Emitter(checked).program_export(name) if strategy == 'inline'
-                                     else emit_shared(checked, name))
+                    core, mapping = export(checked, name, calls=strategy)
                     self.assertTrue(core); self.assertTrue(mapping)
 
     def test_both_lowerers_preserve_scalar_wrapper_and_logical_module_maps(self):
@@ -133,8 +122,7 @@ class PublicMixedRecordOutcomes(unittest.TestCase):
             self.assertEqual(checked.api('run'), scalar_api())
             for strategy in ('inline', 'shared'):
                 with self.subTest(strategy=strategy):
-                    core, mapping = (Emitter(checked).program_export('run') if strategy == 'inline'
-                                     else emit_shared(checked, 'run'))
+                    core, mapping = export(checked, 'run', calls=strategy)
                     self.assertTrue(core)
                     self.assertTrue(mapping)
                     sources = set()
@@ -176,7 +164,7 @@ class PublicMixedRecordOutcomes(unittest.TestCase):
             self.assertEqual(caught.exception.code, row['expected']['code'])
             if row['id'] in {'N01-private-record-export', 'N02-private-domain-export'}:
                 with self.subTest(direct=row['id']), self.assertRaises(Diagnostic) as caught:
-                    Checked(files['mixed_packets.vive'])
+                    check(files['mixed_packets.vive'])
                 self.assertEqual(caught.exception.code, 'S_VISIBILITY')
 
     def test_historical_public_exclusions_are_explicit_adoptions_not_rewritten_forecasts(self):
@@ -186,8 +174,8 @@ class PublicMixedRecordOutcomes(unittest.TestCase):
             row = next(item for item in old['refused'] if item['id'] == adoption['id'])
             self.assertEqual(row['expected']['code'], 'S_UNSUPPORTED')
             with self.subTest(adoption=adoption['id']), self.checked(fixture(row, old, packet)) as checked:
-                Emitter(checked).program_export('run')
-                emit_shared(checked, 'run')
+                export(checked, 'run')
+                export(checked, 'run', calls='shared')
             # The importer's scalar API omits body-only library declarations.
             # Inspect the declaring module to review its public schema instead.
             entry = 'packets.vive' if 'packets.vive' in fixture(row, old, packet) else 'source.vive'
@@ -196,7 +184,7 @@ class PublicMixedRecordOutcomes(unittest.TestCase):
                 for name, info in declared.api()['functions'].items():
                     if info.get('surface_only'):
                         with self.assertRaises(Diagnostic) as caught:
-                            Emitter(declared).program_export(name)
+                            export(declared, name)
                         self.assertEqual(caught.exception.code, 'S_ENTRY')
 
 

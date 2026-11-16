@@ -1,55 +1,29 @@
-"""Checked snapshots remain bounded by model size, not Python recursion depth."""
-from dataclasses import replace
+"""Independent snapshots from the native checked-source and parsed-source interfaces."""
 import unittest
-from unittest.mock import patch
 
-from surface.compiler.authored_sites import AuthoredIndexError, _checked_snapshot
-from surface.compiler.frontend import Checked
-from surface.compiler.model import Node, Token
+from surface.tests.native import check, parse
 
 
 class AuthoredSnapshot(unittest.TestCase):
-    def setUp(self):
-        for name in ('subprocess.Popen', 'surface.compiler.core_interface.read_projection'):
-            guard = patch(name, side_effect=AssertionError('Source-only snapshot launched a process/provider'))
-            guard.start()
-            self.addCleanup(guard.stop)
+    def test_source_override_changes_the_leaf_and_preserves_prior_result(self):
+        def source(value):
+            return ('module deep; pub run(flag:Bool) -> Bool { '
+                    'if flag { if flag { return ' + value + '; } } return false; }')
+        original = parse(source('true'))
+        changed = parse(source('false'))
 
-    def test_deep_continuations_compare_and_detect_leaf_mutation(self):
-        checked = Checked('module deep; pub run() -> Bool { return true; }')
-        node = checked.functions['run'].body[0]
-        leaf = node.children[0]
-        # Synthetic graph-only control: Source admission is tested separately.
-        # This depth exceeds the accepted generated scope tree's nesting.
-        for _ in range(1500):
-            node = Node('if', Token('if', 1, 1), children=[leaf, [node], []])
-        checked.functions['run'].body = [node]
-        before = _checked_snapshot(checked)
-        self.assertEqual(before, _checked_snapshot(checked))
-        leaf.value = False
-        self.assertNotEqual(before, _checked_snapshot(checked))
+        def leaf(tree):
+            body = tree['declarations'][0]['body']['statements']
+            return body[0]['yes'][0]['yes'][0]['value']['value']
+        self.assertIs(leaf(original), True)
+        self.assertIs(leaf(changed), False)
+        self.assertEqual(parse(source('true')), original)
 
-    def test_single_owner_selection_and_primitive_types_are_snapshotted(self):
-        checked = Checked('module plain; pub run() -> Bool { return true; }')
-        before = _checked_snapshot(checked)
-        original = checked.single_owner_functions
-        checked.single_owner_functions = ('run',)
-        self.assertNotEqual(before, _checked_snapshot(checked))
-        checked.single_owner_functions = original
-        self.assertEqual(before, _checked_snapshot(checked))
-        checked._ownership_validated = 1
-        self.assertNotEqual(before, _checked_snapshot(checked))
-
-    def test_alias_replacement_and_cycles_are_distinct(self):
-        checked = Checked('module plain; pub run() -> Bool { return true; }')
-        before = _checked_snapshot(checked)
-        function = checked.functions['run']
-        function.body[0] = replace(function.body[0])
-        self.assertNotEqual(before, _checked_snapshot(checked))
-        function.body.append(function.body)
-        with self.assertRaises(AuthoredIndexError) as caught:
-            _checked_snapshot(checked)
-        self.assertEqual(caught.exception.reason, 'correspondence')
+    def test_mutating_one_response_cannot_change_a_later_native_check(self):
+        source = 'module plain; pub run() -> Bool { return true; }'
+        program = check(source)
+        program.api()['functions']['run']['result'] = 'Forged'
+        self.assertEqual(check(source).api()['functions']['run']['result'], 'Bool')
 
 
 if __name__ == '__main__':

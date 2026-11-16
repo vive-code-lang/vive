@@ -5,8 +5,7 @@ from pathlib import Path
 import subprocess
 import unittest
 from unittest.mock import patch
-from surface.compiler.frontend import Diagnostic, Emitter, Parser
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, declarations, export, request
 from surface.tests.component.test_helper_windows import checked as checked_bytes
 
 ROOT=Path(__file__).resolve().parents[3]
@@ -18,15 +17,17 @@ class CRC32(unittest.TestCase):
         cls.cases=json.loads((HERE/'CASES.json').read_text())
 
     def setUp(self):
+        # Start the Source compiler before forbidding provider/Core/native subprocesses.
+        request('lex', path='<source>', source='')
         for name in ['Popen','run','check_output']:
             guard=patch.object(subprocess,name,side_effect=AssertionError('Source-only test launched process'))
             guard.start();self.addCleanup(guard.stop)
-        guard=patch('surface.compiler.core_interface.read_projection',side_effect=AssertionError('queried provider'))
+        guard=patch('surface.tools.core_interface.read_projection',side_effect=AssertionError('queried provider'))
         guard.start();self.addCleanup(guard.stop)
 
     def source(self):return (HERE/'candidate.vive').read_text()
     def emit(self,value,entry,style):
-        return Emitter(value).program_export(entry) if style=='inline' else emit_shared(value,entry)
+        return export(value, entry, calls=style)
 
     def test_independent_original_library_values_and_manual_window_traps(self):
         rows=self.cases['lawful_window_cases'];self.assertEqual(len(rows),16)
@@ -48,8 +49,8 @@ class CRC32(unittest.TestCase):
             self.assertEqual(row['expected_words'],[0,0]);self.assertIn('not a stdlib',row['scope'])
 
     def test_interface_only_fixture_parses_without_algorithm(self):
-        parsed=Parser((HERE/'entry-contract.vive').read_text()).parse()
-        self.assertEqual(set(parsed[2]),{'whole','window','read_first','read_size'})
+        decls = declarations((HERE/'entry-contract.vive').read_text())
+        self.assertEqual({name for name, d in decls.items() if d['kind'] == 'function'},{'whole','window','read_first','read_size'})
 
     def test_selected_api_exact_public_sum_domains_and_view_authority(self):
         value=checked_bytes(self.source())

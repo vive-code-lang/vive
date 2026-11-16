@@ -4,10 +4,8 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from surface.compiler.frontend import Checked, Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.shared import emit_shared
-from surface.compiler.core_calls import CoreLibrary
+from surface.tests.native import Diagnostic, Provider, check, export, load
+from surface.tests.structured_support import type_name
 from surface.tests.fixtures.providers import owner_interface, OWNED, OWNER_PREFIX
 
 HERE = Path(__file__).resolve().parents[1] / 'pattern-bindings'
@@ -21,9 +19,9 @@ class PatternBindings(unittest.TestCase):
         corrections = {c['id']:c for c in json.loads((HERE / 'setup-corrections.json').read_text())['corrections']}
         for case in selected:
             effective = corrections.get(case['id'], case)
-            library = CoreLibrary(OWNED / 'library.vive', owner_interface()) if effective.get('provider_fixture') else None
+            library = Provider(OWNED / 'library.vive', owner_interface()) if effective.get('provider_fixture') else None
             with self.subTest(case=case['id']), self.assertRaises(Diagnostic) as caught:
-                Checked(effective['source'], library)
+                check(effective['source'], library)
             expected = case['expected']['code']
             if case['id'] == 'qualified-pattern':
                 review = json.loads((HERE / 'diagnostic-review.json').read_text())
@@ -33,20 +31,20 @@ class PatternBindings(unittest.TestCase):
 
     def test_frozen_program_and_admission_controls_lower_both_strategies(self):
         packet = json.loads((HERE / 'cases.json').read_text())
-        checked = Checked((HERE / 'program.vive').read_text())
+        checked = check((HERE / 'program.vive').read_text())
         for entry in packet['public_contract']['entries']:
-            for emit in (lambda c,e: Emitter(c).program_export(e), emit_shared):
+            for emit in (export, lambda c, e: export(c, e, calls='shared')):
                 text, mapping = emit(checked, entry)
                 self.assertIn('proc surface_export ', text)
                 self.assertTrue(mapping)
         corrections = {c['id']:c for c in json.loads((HERE / 'setup-corrections.json').read_text())['corrections']}
         for case in packet['admission_controls']:
             effective = corrections.get(case['id'], case)
-            library = CoreLibrary(OWNED / 'library.vive', owner_interface()) if effective.get('provider_fixture') else None
+            library = Provider(OWNED / 'library.vive', owner_interface()) if effective.get('provider_fixture') else None
             with self.subTest(case=case['id']):
-                checked = Checked(effective['source'], library)
-                Emitter(checked).program_export('run')
-                emit_shared(checked, 'run')
+                checked = check(effective['source'], library)
+                export(checked, 'run')
+                export(checked, 'run', calls='shared')
 
     def test_postimplementation_holdout_preserves_ambient_owner_obligation(self):
         source = OWNER_PREFIX + '''
@@ -63,7 +61,7 @@ class PatternBindings(unittest.TestCase):
             }
           }'''
         with self.assertRaises(Diagnostic) as caught:
-            Checked(source, CoreLibrary(OWNED / 'library.vive', owner_interface()))
+            check(source, Provider(OWNED / 'library.vive', owner_interface()))
         self.assertEqual(caught.exception.code, 'S_RESOURCE')
         self.assertIn('consume', caught.exception.message)
 
@@ -74,7 +72,7 @@ class PatternBindings(unittest.TestCase):
             return Ok(0);
           }"""
         with self.assertRaises(Diagnostic) as caught:
-            Checked(source, CoreLibrary(OWNED / 'library.vive', owner_interface()))
+            check(source, Provider(OWNED / 'library.vive', owner_interface()))
         self.assertEqual(caught.exception.code, 'S_RESOURCE')
         self.assertIn('pattern bindings', caught.exception.message)
 
@@ -90,7 +88,7 @@ class PatternBindings(unittest.TestCase):
         ]
         for source in sources:
             with self.subTest(source=source[:90]), self.assertRaises(Diagnostic) as caught:
-                Checked(source)
+                check(source)
             self.assertEqual(caught.exception.code, 'S_LIMIT')
 
     def test_postimplementation_holdout_infers_inputs_and_resolves_else_import(self):
@@ -107,9 +105,9 @@ class PatternBindings(unittest.TestCase):
               }
               pub run(read:t.Read)->t.N{return chosen(read);}''')
             checked = load(path)
-            self.assertEqual(str(checked.functions['chosen'].parameter_types[0].root().name), 'types.Read')
-            self.assertEqual(checked.calls['chosen'], {'types.fallback'})
-            for emit in (lambda c,e: Emitter(c).program_export(e), emit_shared):
+            self.assertEqual(type_name(checked.functions['chosen']['parameters'][0][1]), 'types.Read')
+            self.assertEqual(set(checked.functions['chosen']['calls']), {'types.fallback'})
+            for emit in (export, lambda c, e: export(c, e, calls='shared')):
                 _, mapping = emit(checked, 'run')
                 self.assertEqual({m['source'] for m in mapping}, {'entry.vive','types.vive'})
 

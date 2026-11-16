@@ -1,15 +1,10 @@
-"""The internal loop probe cannot bypass the normal gate or custody recheck."""
-from copy import deepcopy
+"""Marked loop profiles enforce custody on each continuing and terminal edge."""
 from pathlib import Path
 import tempfile
 import unittest
 
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.failure_scopes import probe, walk
-from surface.compiler.frontend import Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.ownership import check_ownership
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, Provider, load
+from surface.tests.component.test_failure_scope_experiment import exports, probe
 
 HERE = Path(__file__).parents[1] / 'resources/failure-scope/loops'
 BASE = HERE.parents[1] / 'loops'
@@ -24,7 +19,7 @@ def library():
                          ('read_reader', (True, True, True)), ('close_reader', (True, False, False))]:
         procs.append(dict(name=name, params=[], keyParams=[], orderParams=[], formals=[
             formal('resource', owner, states), formal('data', dict(kind='word'), (False, True, True))]))
-    return CoreLibrary(BASE / 'provider.vive', dict(procedures=procs, nominals=[
+    return Provider(BASE / 'provider.vive', dict(procedures=procs, nominals=[
         dict(name='Reader', params=[], resource=True, hostOwned=False, constructible=False, fields=[], anchor=None)]))
 
 
@@ -43,19 +38,17 @@ class LoopFailureScopes(unittest.TestCase):
         self.assertEqual(caught.exception.code, code, str(caught.exception))
         return caught.exception
 
-    def test_both_policies_return_only_fully_rechecked_ordinary_nodes(self):
+    def test_both_policies_check_custody_and_map_emitted_core_to_source(self):
         for policy in ('keep', 'replace'):
             value = checked(source(policy))
-            self.assertTrue(value.failure_scope_report['loop_scope'])
-            self.assertTrue(value.failure_scope_report['experimental'])
-            self.assertFalse(value.failure_scope_report['public_admission'])
-            self.assertTrue(value.failure_scope_report['ordinary_custody_rechecked'])
-            self.assertEqual(value.failure_scope_report['marked_owners'], 2)
-            self.assertGreater(value.failure_scope_report['failure_sites'], 0)
-            self.assertFalse(any(n.kind == 'failure_scope' for f in value.functions.values() for n in walk(f.body)))
-            check_ownership(deepcopy(value))
+            self.assertTrue(value.observation['failure_scope_report']['loop_scope'])
+            self.assertTrue(value.observation['failure_scope_report']['experimental'])
+            self.assertFalse(value.observation['failure_scope_report']['public_admission'])
+            self.assertTrue(value.observation['failure_scope_report']['ownership_checked'])
+            self.assertEqual(value.observation['failure_scope_report']['marked_owners'], 2)
+            self.assertGreater(value.observation['failure_scope_report']['failure_sites'], 0)
             for entry in ('run', 'early'):
-                for text, mapping in (Emitter(value).program_export(entry), emit_shared(value, entry)):
+                for text, mapping in exports(value, entry):
                     if entry == 'run':
                         self.assertIn('call read_reader ', text)
                     self.assertIn('call close_reader ', text)
@@ -116,10 +109,9 @@ class LoopFailureScopes(unittest.TestCase):
         text = source().replace('  i:Count:=0;', '  __vive_scope_0:Code:=0;\n  i:Count:=0;', 1)
         text = text.replace('    i=i+1;', '    if i==1 { return Err(__vive_scope_0); }\n    i=i+1;', 1)
         value = checked(text)
-        self.assertTrue(value.failure_scope_report['ordinary_custody_rechecked'])
-        for emitted, _ in (Emitter(value).program_export('run'), emit_shared(value, 'run')):
+        self.assertTrue(value.observation['failure_scope_report']['ownership_checked'])
+        for emitted, _ in exports(value, 'run'):
             self.assertIn('call close_reader ', emitted)
-        check_ownership(deepcopy(value))
 
     def test_ordinary_explicit_controls_keep_exact_emission(self):
         for policy in ('keep', 'replace'):
@@ -127,8 +119,7 @@ class LoopFailureScopes(unittest.TestCase):
             ordinary = probe(text, library(), source_name='reader.vive')
             internal = checked(text)
             self.assertEqual(ordinary.api(), internal.api())
-            self.assertEqual(Emitter(ordinary).program_export('run'), Emitter(internal).program_export('run'))
-            self.assertEqual(emit_shared(ordinary, 'run'), emit_shared(internal, 'run'))
+            self.assertEqual(exports(ordinary, 'run'), exports(internal, 'run'))
 
 
 if __name__ == '__main__':

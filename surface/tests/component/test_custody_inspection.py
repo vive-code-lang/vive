@@ -17,10 +17,9 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
-from surface.compiler import authored_sites, custody_facts
-from surface.compiler.model import Diagnostic
-from surface.compiler.modules import Graph
-from surface.tools import context, custody_dependencies, custody_observation, custody_provider
+from surface.tools.authored_source import Graph
+from surface.tools.native_frontend import Diagnostic
+from surface.tools import custody_dependencies, custody_observation, custody_provider
 from surface.tools import custody_runner, custody_selection, edit, provider_snapshot, resource_edit
 from surface.tools.checked_snapshot import SnapshotUnavailable
 from surface.tools.sealed_query import QueryUnavailable, SealedQuery
@@ -81,18 +80,16 @@ class PrivateJoinCases(unittest.TestCase):
         self.prepare = patch.object(custody_runner, 'prepare_request', side_effect=self.prepare_result).start()
         self.run_worker = patch.object(custody_runner, 'run_worker', side_effect=self.worker_result).start()
         self.objects = patch.object(custody_dependencies, 'observe_objects', wraps=custody_dependencies.observe_objects).start()
-        self.index = patch.object(authored_sites, 'index_scope_origins', side_effect=AssertionError('parent origin index forbidden')).start()
-        self.collect = patch.object(custody_facts, 'collect_entry', side_effect=AssertionError('parent collector forbidden')).start()
         patch.object(SealedQuery, 'capture', side_effect=AssertionError('no capture')).start()
-        patch('subprocess.Popen', side_effect=AssertionError('no actual process/query/build')).start()
-        real_check, real_describe = Graph.check, context.describe
-        def check(graph, *args, **kwargs):
-            self.events.append('ordinary-check'); answer = real_check(graph, *args, **kwargs)
-            self.graph = graph; self.checked.append(answer); return answer
-        def describe(checked, *args, **kwargs):
-            self.assertIs(checked, self.checked[-1]); self.events.append('same-model-context')
-            return real_describe(checked, *args, **kwargs)
-        patch.object(Graph, 'check', check).start(); patch.object(context, 'describe', side_effect=describe).start()
+        selection = Graph.selection
+        def select(graph, *args, **kwargs):
+            self.events.append('checked-context')
+            self.assertTrue(kwargs['include_context'])
+            self.graph = graph
+            answer = selection(graph, *args, **kwargs)
+            self.checked.append(answer)
+            return answer
+        patch.object(Graph, 'selection', select).start()
 
     def snapshot_result(self, *args, **kwargs):
         self.events.append('host-provider')
@@ -148,11 +145,10 @@ class PrivateJoinCases(unittest.TestCase):
         self.assertEqual(answer.dependencies.value, self.expected_dependencies())
         self.assertEqual(answer.legacyreply['validation'], 'surface-check-passed')
         self.assertEqual(answer.legacyreply['context_status'], 'checked-signatures')
-        self.assertEqual(self.events, ['host-provider', 'ordinary-check', 'same-model-context', 'prepare-worker', 'worker', 'host-provider'])
+        self.assertEqual(self.events, ['host-provider', 'checked-context', 'prepare-worker', 'worker', 'host-provider'])
         self.assertEqual(self.snapshot.call_count, 2)
         self.assertEqual(self.snapshot.call_args_list[0], self.snapshot.call_args_list[1])
         self.assertEqual(self.snapshot.call_args.kwargs['cwd'], self.path.parent)
-        self.index.assert_not_called(); self.collect.assert_not_called()
 
     def test_selector_shape_and_source_parse_precede_provider_query(self):
         with self.assertRaises(custody_selection.SelectionError):
@@ -175,7 +171,7 @@ class PrivateJoinCases(unittest.TestCase):
         self.assertNotIn('context', answer.legacyreply)
         self.assertIsNone(answer.facts); self.assertIsNone(answer.request); self.assertIsNone(answer.worker_result)
         self.assertEqual(self.snapshot.call_count, 2)
-        self.objects.assert_not_called(); self.prepare.assert_not_called(); self.index.assert_not_called(); self.collect.assert_not_called()
+        self.objects.assert_not_called(); self.prepare.assert_not_called()
 
     def test_private_actual_entry_ordinal_and_span_association_after_whole_check(self):
         for entry, selected in [('run', self.selection), ('fallback_trap', self.selection),

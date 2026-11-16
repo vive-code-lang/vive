@@ -30,7 +30,7 @@ class ContextCommand(unittest.TestCase):
         replies=[]
         for selected in (None,'interpreted','compiled'):
             extra=[] if selected is None else ['--core-query',selected]
-            with patch('surface.compiler.core_interface.query',return_value=interface()) as query:
+            with patch('surface.tools.core_interface.query',return_value=interface()) as query:
                 code,out,err=self.invoke('--core-library',self.provider,*extra)
                 self.assertEqual((code,err),(0,''));replies.append(json.loads(out))
                 query.assert_called_once_with(self.provider,lake=None,engine=selected or 'interpreted')
@@ -40,13 +40,13 @@ class ContextCommand(unittest.TestCase):
 
     def test_engine_and_lake_require_provider_before_query(self):
         for options in (['--core-query','compiled'],['--lake','missing']):
-            with patch('surface.compiler.core_interface.query') as query:
+            with patch('surface.tools.core_interface.query') as query:
                 code,out,err=self.invoke(*options)
                 self.assertEqual((code,out),(2,''));self.assertEqual(json.loads(err)['code'],'E_ARGUMENT')
                 query.assert_not_called()
 
     def test_refresh_error_does_not_return_context_or_fall_back(self):
-        with patch('surface.compiler.core_interface.query',side_effect=RuntimeError('refresh failed')) as query:
+        with patch('surface.tools.core_interface.query',side_effect=RuntimeError('refresh failed')) as query:
             code,out,err=self.invoke('--core-library',self.provider,'--core-query','compiled')
             self.assertEqual((code,out),(2,''));self.assertEqual(json.loads(err)['status'],'tool-error')
             self.assertEqual(query.call_count,1)

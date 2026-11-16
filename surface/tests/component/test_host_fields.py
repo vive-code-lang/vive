@@ -1,7 +1,7 @@
 """Independent Source controls for frozen0c1107573 one-hop host fields.
 
-Core declaration capture is a Source fixture, not fresh provider qualification.
-No provider/compiler process or target is launched by these tests.
+The native frontend reads the captured Core declarations. Provider execution is
+covered by the separate runtime fixtures.
 """
 from contextlib import contextmanager
 from copy import deepcopy
@@ -9,16 +9,11 @@ import hashlib
 import json
 from pathlib import Path
 import re
-import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
 
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.frontend import Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.profiles import SourceProfile
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, Provider, bind_inputs, export, load
 from surface.tools import context
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -51,11 +46,7 @@ class HostFields(unittest.TestCase):
         cls.interface = json.loads(CAPTURE.read_text())
 
     def setUp(self):
-        for name in ('Popen', 'run', 'check_output'):
-            guard = patch.object(subprocess, name, side_effect=AssertionError('Source-only test launched a process'))
-            guard.start()
-            self.addCleanup(guard.stop)
-        guard = patch('surface.compiler.core_interface.read_projection',
+        guard = patch('surface.tools.core_interface.read_projection',
                       side_effect=AssertionError('Source-only test queried a provider'))
         guard.start()
         self.addCleanup(guard.stop)
@@ -65,9 +56,9 @@ class HostFields(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / 'source.vive').write_text(text)
-            library = CoreLibrary.for_source(HERE / 'provider.vive',
+            library = Provider.for_source(HERE / 'provider.vive',
                                              deepcopy(self.interface if metadata is None else metadata), root)
-            yield load(root / 'source.vive', library, source_profile=SourceProfile.READONLY_BYTES)
+            yield load(root / 'source.vive', library, source_profile='readonly-bytes')
 
     def test_fourteen_manual_rows_and_separate_native_callback_forecasts_remain_frozen(self):
         self.assertEqual(len(self.cases['behaviors']), 14)
@@ -143,8 +134,7 @@ class HostFields(unittest.TestCase):
                 for entry, reads in [('run', 1), ('repeated', 2)]:
                     for strategy in ('inline', 'shared'):
                         with self.subTest(entry=entry, strategy=strategy):
-                            core, mapping = (Emitter(checked).program_export(entry) if strategy == 'inline'
-                                             else emit_shared(checked, entry))
+                            core, mapping = export(checked, entry, calls=strategy)
                             self.assertTrue(core.startswith('import '))
                             self.assertTrue(mapping)
                             for position in mapping:
@@ -160,12 +150,13 @@ class HostFields(unittest.TestCase):
 
     def test_exact_source_fences_keep_root_nominality_and_explicit_word_conversion(self):
         for row in self.cases['refused']:
-            with self.subTest(case=row['id']), self.assertRaises(Diagnostic) as caught:
-                with self.checked(source_for(row)):
-                    pass
-            self.assertEqual(caught.exception.code, row['expected_code'])
-            self.assertGreaterEqual(caught.exception.token.line, 1)
-            self.assertGreaterEqual(caught.exception.token.column, 1)
+            with self.subTest(case=row['id']):
+                with self.assertRaises(Diagnostic) as caught:
+                    with self.checked(source_for(row)):
+                        pass
+                self.assertEqual(caught.exception.code, row['expected_code'])
+                self.assertGreaterEqual(caught.exception.token.line, 1)
+                self.assertGreaterEqual(caught.exception.token.column, 1)
 
     def test_missing_false_malformed_or_ordinary_schema_cannot_authorize_field_reads(self):
         for control in self.cases['authority_controls']:
@@ -185,17 +176,19 @@ class HostFields(unittest.TestCase):
                 row.pop('hostOwned', None)
             else:
                 self.fail('unrecognized frozen authority control')
-            with self.subTest(case=identity), self.assertRaises(Diagnostic) as caught:
-                with self.checked((HERE / 'candidate.vive').read_text(), data):
-                    pass
-            self.assertEqual(caught.exception.code, control['expected_code'])
+            with self.subTest(case=identity):
+                with self.assertRaises(Diagnostic) as caught:
+                    with self.checked((HERE / 'candidate.vive').read_text(), data):
+                        pass
+                self.assertEqual(caught.exception.code, control['expected_code'])
 
     def test_standalone_word_transport_still_cannot_consume_a_host_root(self):
         with self.checked((HERE / 'candidate.vive').read_text()) as checked:
             for entry in ('run', 'repeated'):
-                with self.subTest(entry=entry), self.assertRaises(Diagnostic) as caught:
-                    Emitter(checked).program(entry, [])
-                self.assertEqual(caught.exception.code, 'S_VIEW')
+                with self.subTest(entry=entry):
+                    with self.assertRaises(Diagnostic) as caught:
+                        bind_inputs(checked, entry, [])
+                    self.assertEqual(caught.exception.code, 'S_VIEW')
 
 
 if __name__ == '__main__':

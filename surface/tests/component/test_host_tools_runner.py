@@ -49,7 +49,7 @@ class HostToolsOrchestration(unittest.TestCase):
         for error in (OSError('synthetic startup failure'), KeyboardInterrupt('synthetic interrupt')):
             error.stdout, error.stderr = 'partial stdout\n', 'partial stderr\n'
             with self.subTest(error=type(error).__name__), tempfile.TemporaryDirectory() as temporary:
-                root = Path(temporary)
+                root = Path(temporary).resolve()
                 out = root / '.local/attempt'
                 argv = ['runner', '--lake', '/synthetic/lake', '--core-tools-built-from', '1' * 40, '--artifacts', str(out)]
                 with patch.object(runner, 'ROOT', root), patch.object(runner.sys, 'argv', argv), \

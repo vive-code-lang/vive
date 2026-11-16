@@ -1,37 +1,30 @@
 """Synthetic Source controls for nested copyable metadata; native cases separate."""
-import json
 from pathlib import Path
+import json
 import unittest
 
-from surface.compiler.frontend import Emitter
-from surface.compiler.shared import emit_shared
-from surface.tests.component import test_owned_result_consumers as helpers
+from surface.tests.owned_wrapper_cases import WrapperCase, at, emitted, product
 
 PACKET = Path(__file__).resolve().parents[1] / 'records/owned-wrappers/record-metadata'
 
 
-class OwnedRecordMetadata(unittest.TestCase):
-    checked = helpers.OwnedResultConsumers.checked
-    refused = helpers.OwnedResultConsumers.refused
+class OwnedRecordMetadata(WrapperCase, unittest.TestCase):
+    packet_dir = PACKET
 
     def setUp(self):
-        helpers.OwnedResultConsumers.setUp(self)
-        self.source = (PACKET / 'source.vive').read_text()
-        self.packet = json.loads((PACKET / 'CASES.json').read_text())
+        super().setUp()
         self.adoptions = json.loads((PACKET / 'ADOPTIONS.json').read_text())['controls']
 
     def test_logical_fields_preserve_flattened_offsets_and_record_snapshots(self):
         for direct in (False, True):
             model = self.checked(direct=direct)
-            self.assertTrue(model._ownership_validated)
-            product = model.owned_records['Bundle']
-            self.assertEqual(product.metadata_words,4)
-            self.assertEqual([(f.kind,f.width,f.leaf_types) for f in product.metadata],
-                             [('Extra',3,('Meta','Bool','Meta')),('Meta',1,('Meta',))])
-            self.assertEqual(len(product.core_fields),5)
-            for emit in (lambda: Emitter(model).program_export('run'),lambda: emit_shared(model,'run')):
-                core, mapping = emit()
-                self.assertIn('private resource '+product.core_name,core)
+            shape = product(model)
+            self.assertEqual(shape['metadataWords'], 4)
+            self.assertEqual([(f['kind'], f['width'], f['leafTypes']) for f in shape['metadata']],
+                             [('Extra', 3, ['Meta', 'Bool', 'Meta']), ('Meta', 1, ['Meta'])])
+            self.assertEqual(len(shape['coreFields']), 5)
+            for core, mapping in emitted(model):
+                self.assertIn('private resource ' + shape['coreName'], core)
                 self.assertTrue(mapping)
             self.assertEqual(model.api('run')['functions']['run'],
                              dict(parameters=self.packet['parameters'],result=self.packet['result']))
@@ -49,8 +42,12 @@ class OwnedRecordMetadata(unittest.TestCase):
             'score := Wide(value);')
         for direct in (False,True):
             model = self.checked(source,direct)
-            self.assertEqual(model.owned_records['Bundle'].metadata_words,4)
-            for emit in (lambda: Emitter(model).program_export('run'),lambda: emit_shared(model,'run')):
-                core, mapping = emit()
+            self.assertEqual(product(model)['metadataWords'],4)
+            for core, mapping in emitted(model):
                 self.assertTrue(mapping)
-                self.assertIn('OwnedSurface0_unpack',core)
+                line, _ = at(source, '(child,_,_) := box;', '(')
+                mapped = [core.splitlines()[r['core_line'] - 1].split() for r in mapping if r['line'] == line]
+                unpack, = [row for row in mapped if row[0] == 'unpack']
+                self.assertEqual(len(unpack), 7)
+                guards = [(row[1], row[2]) for row in mapped if row[0] == 'le']
+                self.assertEqual(guards, list(zip(unpack[3:], ['17', '1', '17', '17'])))

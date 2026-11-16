@@ -11,7 +11,6 @@ from types import SimpleNamespace as NS
 import unittest
 from unittest.mock import patch
 
-from surface.compiler.profiles import SourceProfile
 from surface.tools import custody_dependencies as subject, edit
 
 
@@ -28,8 +27,9 @@ EXPECTED_CALLS = (SOURCE, HELPER, PROVIDER_TEXT.encode('utf-8'), PROVIDER_UNUSED
 
 
 def inspection():
-    graph = NS(entry=ENTRY, requested_entry=Path('/owned/by-name/client.vive'), source_profile=SourceProfile.READONLY_BYTES,
-        trace_authored_origins=False, files={ENTRY:(ENTRY, SOURCE),
+    graph = NS(entry=ENTRY, requested_entry=Path('/owned/by-name/client.vive'), profile='readonly-bytes',
+        limits=dict(modules=32, bytes=262144, depth=16, per_file_bytes=65536),
+        files={ENTRY:(ENTRY, SOURCE),
             ENTRY.parent/'helper.vive':(ENTRY.parent/'deps/helper.vive', HELPER)})
     provider = NS(requested=Path('/owned/core-alias.vive'), entry=PROVIDER,
         sources=((PROVIDER, PROVIDER_TEXT),('/owned/core/helper.vive', PROVIDER_UNUSED)), interface=deepcopy(INTERFACE))

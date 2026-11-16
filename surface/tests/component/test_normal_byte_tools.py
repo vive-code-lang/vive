@@ -3,8 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from surface.compiler.frontend import Diagnostic, Emitter
-from surface.compiler.modules import load
+from surface.tests.native import Diagnostic, bind_inputs, load
 from surface.tools import context, edit, export_groups
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -60,13 +59,13 @@ class NormalByteTools(unittest.TestCase):
             path = Path(temporary) / 'source.vive'
             path.write_text(SOURCE)
             with self.assertRaises(Diagnostic) as error:
-                Emitter(load(path)).program('run', [])
+                bind_inputs(load(path), 'run', [])
             self.assertEqual(error.exception.code, 'S_VIEW')
             plan = export_groups.prepare(path, ['run'])
             self.assertEqual(plan['manifest']['entries'][0]['api']['functions']['run']['access'],
                              {'input': 'view'})
             path.write_text(SOURCE.replace('view input', 'edit input'))
-            with self.assertRaises(export_groups.ExportGroupError) as error:
+            with self.assertRaises(Diagnostic) as error:
                 export_groups.prepare(path, ['run'])
             self.assertEqual(error.exception.code, 'S_EXPORT_GROUP')
 

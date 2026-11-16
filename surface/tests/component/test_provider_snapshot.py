@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from surface.compiler import core_interface
+from surface.tools import core_interface
 from surface.tools import provider_snapshot as snapshot
 from surface.tools.edit import EditError
 

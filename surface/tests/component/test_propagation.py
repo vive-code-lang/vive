@@ -3,8 +3,7 @@ import json
 from pathlib import Path
 import unittest
 
-from surface.compiler.frontend import Checked, Diagnostic, Emitter
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, check, export
 
 HERE = Path(__file__).parents[1] / 'propagation'
 
@@ -13,7 +12,7 @@ class ResultPropagation(unittest.TestCase):
     def test_frozen_rejections(self):
         for case in json.loads((HERE / 'rejected.json').read_text())['cases']:
             with self.subTest(case=case['name']), self.assertRaises(Diagnostic) as caught:
-                Checked(case['source'])
+                check(case['source'])
             self.assertEqual(caught.exception.code, case['code'])
 
     def test_named_sums_are_not_structural_results(self):
@@ -23,16 +22,16 @@ class ResultPropagation(unittest.TestCase):
             'f()->Result[N,N]{return Err(0);} pub p()->S{return Ok(f()?);}',
         ):
             with self.subTest(source=source), self.assertRaises(Diagnostic) as caught:
-                Checked(prefix + source)
+                check(prefix + source)
             self.assertEqual(caught.exception.code, 'S_RESULT')
 
     def test_whole_fixture_checks_and_emits_both_strategies(self):
-        checked = Checked((HERE / 'program.vive').read_text())
-        for fn in checked.functions.values():
-            if fn.public and fn.name != 'scalar':
-                with self.subTest(entry=fn.name):
-                    Emitter(checked).program_export(fn.name)
-                    emit_shared(checked, fn.name)
+        checked = check((HERE / 'program.vive').read_text())
+        for name, fn in checked.functions.items():
+            if fn['public'] and name != 'scalar':
+                with self.subTest(entry=name):
+                    export(checked, name)
+                    export(checked, name, calls="shared")
 
 
 if __name__ == '__main__':

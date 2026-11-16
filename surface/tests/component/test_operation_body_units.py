@@ -5,11 +5,11 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.frontend import Diagnostic, Emitter, Token
-from surface.compiler.modules import Graph, load
-from surface.compiler.operation_bodies import probe
-from surface.compiler.operation_units import emit_unit
+from surface.tests.native import Provider
+from surface.tests.native import Diagnostic, bind_inputs, export
+from surface.tests.native import load
+from surface.tools.authored_source import Graph
+from surface.tests.fixtures.operations import emit_unit, operation_contract
 from surface.tools.context import inspect
 from surface.tools.edit import EditError, body_span
 from scripts.spec_grammar import Grammar
@@ -26,22 +26,30 @@ class OperationBodyUnits(unittest.TestCase):
         cls.public = json.loads((HERE/'public-source.json').read_text())
         cls.base = (HERE/cls.corpus['base']).read_text()
         record = json.loads((ROOT/'docs/spec/results/surface-operation-continuation-probe.json').read_text())
+        cls.controls = {row['id']: row for row in record['body_sources']['positive']}
         cls.interface = json.loads(next(c['stdout'] for c in record['commands'] if c['label']=='baseline-body-query'))
 
     def prepare(self, directory, source=None, interface=None):
         path = Path(directory)/'client.vive'; path.write_text(self.base if source is None else source)
-        return path, CoreLibrary(PROVIDER, self.interface if interface is None else interface, directory)
+        return path, Provider(PROVIDER, self.interface if interface is None else interface, directory)
 
-    def test_five_frozen_sources_preserve_probe_core_contracts_and_maps(self):
+    def test_five_frozen_sources_preserve_probe_contracts_and_maps(self):
         for case in self.corpus['positive']:
             with self.subTest(case=case['id']), tempfile.TemporaryDirectory() as directory:
                 path, library = self.prepare(directory, case['source'])
                 checked = load(path, library)
-                control = probe(case['source'], library, source_name='client.vive', syntax='continuation')
-                self.assertEqual(emit_unit(checked, 'finish'), control.emit())
-                contract = checked.operation_contract('finish')
-                expected = control.contract(); expected.pop('experimental')
-                for key, value in expected.items(): self.assertEqual(contract[key], value)
+                code, mapping = emit_unit(checked, 'finish')
+                control = self.controls[case['id']]
+                # These older probes inserted an extra blank before the procedure.
+                first = next(i for i,line in enumerate(code.splitlines(),1) if line.startswith('private proc '))
+                frozen = control['source_map']
+                self.assertEqual([(r['core_line']-first,r['line'],r['column']) for r in mapping],
+                                 [(r['core_line']-frozen[0]['core_line'],r['line'],r['column']) for r in frozen])
+                self.assertEqual({r['source'] for r in mapping}, {'client.vive'})
+                contract = operation_contract(checked, 'finish')
+                for key,value in control['contract'].items():
+                    if key != 'experimental':
+                        self.assertEqual(contract[key], value, key)
                 self.assertEqual(contract['admission'], 'private-operation-continuation')
                 self.assertEqual(checked.api()['functions'], {})
 
@@ -59,7 +67,7 @@ class OperationBodyUnits(unittest.TestCase):
                 path, library = self.prepare(directory, source)
                 self.assertTrue(grammar.accepts(source))
                 checked = load(path, library)
-                self.assertEqual(checked.operation_contract('finish')['ordinary_exits']['ok'], ['slot', name, 'late'])
+                self.assertEqual(operation_contract(checked, 'finish')['ordinary_exits']['ok'], ['slot', name, 'late'])
 
     def test_original_twenty_six_refusals_keep_codes_and_source_locations(self):
         for case in self.corpus['negative']:
@@ -87,8 +95,8 @@ class OperationBodyUnits(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path, library = self.prepare(directory)
             checked = load(path, library)
-            for call in (lambda: checked.api('finish'), lambda: Emitter(checked).program_export('finish'),
-                         lambda: Emitter(checked).program('finish', [])):
+            for call in (lambda: checked.api('finish'), lambda: export(checked, 'finish'),
+                         lambda: bind_inputs(checked, 'finish', [])):
                 with self.assertRaises(Diagnostic) as caught: call()
                 self.assertEqual(caught.exception.code, 'S_ENTRY')
             with self.assertRaises(Diagnostic) as caught: emit_unit(checked, 'unknown')
@@ -125,7 +133,7 @@ class OperationBodyUnits(unittest.TestCase):
                                      loanFrom='slot', entry=False, ok=False, err=True))
         with tempfile.TemporaryDirectory() as directory:
             path, first = self.prepare(directory)
-            second = CoreLibrary(PROVIDER, changed, directory)
+            second = Provider(PROVIDER, changed, directory)
             a, b = (inspect(path, 'finish', library=library) for library in (first, second))
             self.assertEqual(a['revision'], b['revision'])
             self.assertNotEqual(a['functions'], b['functions'])
@@ -134,10 +142,10 @@ class OperationBodyUnits(unittest.TestCase):
     def test_stale_source_and_hidden_frame_overflow_reject_in_module_loader(self):
         with tempfile.TemporaryDirectory() as directory:
             path, library = self.prepare(directory)
-            graph = Graph(path); root = graph.read(graph.entry, Token('',1,1))
+            graph = Graph(path, path.read_bytes())
             path.write_text(self.base.replace('777','778'))
-            with self.assertRaises(Diagnostic) as caught: graph.check(root, library)
-            self.assertEqual(caught.exception.code, 'S_STALE')
+            self.assertFalse(graph.unchanged())
+            self.assertEqual(graph.source_files(), {'client.vive': self.base})
             words = ['n'+str(i) for i in range(251)]
             path.write_text('module completion; finish = core.target_first(value:0) { '+
                            ' '.join(n+' := 0;' for n in words)+' drop(data); return ('+

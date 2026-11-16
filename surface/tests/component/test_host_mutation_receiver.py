@@ -293,7 +293,7 @@ class HostMutationReceiver(unittest.TestCase):
         for exception in (OSError('synthetic startup failure'), KeyboardInterrupt('synthetic interrupt')):
             exception.stdout, exception.stderr = 'partial stdout\n', 'partial stderr\n'
             with self.subTest(exception=type(exception).__name__), tempfile.TemporaryDirectory() as temporary:
-                root = Path(temporary); output = root / '.local' / 'attempt'
+                root = Path(temporary).resolve(); output = root / '.local' / 'attempt'
                 argv = ['run_source_mutations.py', '--functional-report', str(root / 'unused.json'), '--lake', '/synthetic/lake',
                         '--core-tools-built-from', BUILD, '--artifacts', str(output)]
                 with patch.object(runner, 'ROOT', root), patch.object(runner.sys, 'argv', argv), \

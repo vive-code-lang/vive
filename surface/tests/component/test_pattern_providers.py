@@ -151,7 +151,7 @@ class PatternProviderReceipts(unittest.TestCase):
 
     def test_fake_startup_failure_retains_streams_and_refuses_overwrite(self):
         with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory); out = root/'.local/object-model-research/pattern-bindings/run'
+            root = Path(directory).resolve(); out = root/'.local/object-model-research/pattern-bindings/run'
             failure = subprocess.TimeoutExpired(['git'],180,output='partial stdout',stderr='partial stderr')
             args = ['--artifacts',str(out),'--lake','/fake/lake','--core-built-from','a'*40]
             with patch.object(p,'ROOT',root),patch.object(p,'run_process',side_effect=failure) as actor:

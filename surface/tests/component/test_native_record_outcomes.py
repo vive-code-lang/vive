@@ -3,12 +3,8 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import patch
 
-from surface.compiler.entry_layout import eligible
-from surface.compiler.frontend import Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.shared import emit_shared
+from surface.tests.native import bind_inputs, Diagnostic, export, load, Provider
 
 HERE = Path(__file__).resolve().parents[1] / 'records/native-outcomes'
 
@@ -43,8 +39,7 @@ class NativeRecordOutcomes(unittest.TestCase):
                                                        self.packet['relative_record_words'].items()})
                 wanted = {'S', 'Negative', 'U', 'Code'} | ({'Mode'} if entry == 'produce_named' else set())
                 self.assertEqual(api['domains'], {canon(k): self.packet['domains'][k] for k in wanted})
-                self.assertTrue(checked.functions[entry].public)
-                self.assertFalse(checked.functions[entry].module_only)
+                self.assertIn(entry, checked.api()['functions'])
         named = checked.api('produce_named')
         self.assertEqual(named['sums'], {prefix+'Report': [
             ['Empty', []], ['Have', [prefix+'Payload']],
@@ -53,10 +48,9 @@ class NativeRecordOutcomes(unittest.TestCase):
     def test_both_emitters_allocate_the_manual_root_words_and_keep_maps(self):
         checked = load(HERE / 'source.vive')
         for entry, layout in self.packet['entry_layouts'].items():
-            for shared in (False, True):
-                with self.subTest(entry=entry, shared=shared):
-                    core, mapping = (emit_shared(checked, entry) if shared else
-                                     Emitter(checked).program_export(entry))
+            for calls in ('inline', 'shared'):
+                with self.subTest(entry=entry, calls=calls):
+                    core, mapping = export(checked, entry, calls=calls)
                     self.assertTrue(mapping)
                     self.assertIn('return err', core)
                     for i in range(layout['result_words']):
@@ -81,11 +75,11 @@ class NativeRecordOutcomes(unittest.TestCase):
                         self.assertNotIn('surface_only', function)
                         self.assertEqual(function['native_words']['parameters'], [['value', 0, 4]])
                         self.assertEqual(function['native_words']['result_words'], 1)
-                        Emitter(checked).program_export('input_boundary'); emit_shared(checked, 'input_boundary')
+                        export(checked, 'input_boundary'); export(checked, 'input_boundary', calls='shared')
                         continue
                     self.assertEqual(row['id'], 'private-result-helper-not-exported')
-                    for emit in (lambda: Emitter(checked).program_export(row['entry']),
-                                 lambda: emit_shared(checked, row['entry'])):
+                    for emit in (lambda: export(checked, row['entry']),
+                                 lambda: export(checked, row['entry'], calls='shared')):
                         with self.assertRaises(Diagnostic) as caught: emit()
                         self.assertEqual(caught.exception.code, row['expected_code_forecast'])
 
@@ -99,25 +93,28 @@ class NativeRecordOutcomes(unittest.TestCase):
                 self.assertEqual(function['native_words'], dict(carrier='word-leaves-v1',
                     parameters=[['value', 0, width]], result_words=4,
                     input_formals=['v'+str(4+i) for i in range(width)], output_formals=['v0','v1','v2','v3']))
-                Emitter(checked).program_export('mixed_input'); emit_shared(checked, 'mixed_input')
+                export(checked, 'mixed_input'); export(checked, 'mixed_input', calls='shared')
 
     def test_standalone_compound_json_is_not_admitted(self):
         checked = load(HERE / 'source.vive')
         for entry in self.packet['entry_layouts']:
             with self.subTest(entry=entry), self.assertRaises(Diagnostic) as caught:
-                Emitter(checked).program(entry, [])
+                bind_inputs(checked, entry, [])
             self.assertEqual(caught.exception.code, 'S_UNSUPPORTED')
 
     def test_new_producer_branch_keeps_global_authority_guards(self):
-        checked = load(HERE / 'source.vive'); function = checked.functions['produce_result']
-        for name, value in [('library', object()), ('externals', {'foreign': object()}),
-                            ('resources', {'Lease': object()}), ('host_schemas', {'Row': object()})]:
-            with self.subTest(guard=name), patch.object(checked, name, value):
-                self.assertFalse(eligible(checked, function))
-                with self.assertRaises(Diagnostic) as caught: checked.host_entry('produce_result')
+        # Unsigned values isolate entry eligibility from the signed-domain profile.
+        source = ('module authority; pub domain N=0..3; pub record Payload{value:N;}'
+                  'pub produce(n:N)->Result[Payload,N]{return Ok(Payload(n));}')
+        provider = Provider(HERE / 'unused-provider.vive', dict(nominals=[], procedures=[]))
+        path = HERE / 'source.vive'
+        for checked in (load(path, provider, source=source),
+                        load(path, source=source + 'pub count(view data:Bytes)->N{return N(data.len);}')):
+            self.assertTrue(checked.api('produce')['functions']['produce']['surface_only'])
+            for calls in ('inline', 'shared'):
+                with self.subTest(calls=calls), self.assertRaises(Diagnostic) as caught:
+                    export(checked, 'produce', calls=calls)
                 self.assertEqual(caught.exception.code, 'S_ENTRY')
-        with patch.object(checked, 'operation_profile', 'private', create=True):
-            self.assertFalse(eligible(checked, function))
 
 
 if __name__ == '__main__':

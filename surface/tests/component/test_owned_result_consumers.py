@@ -1,66 +1,36 @@
 """Synthetic-provider admission only; ten literal consumer histories run separately."""
-import json
 from pathlib import Path
 import re
-import subprocess
-import tempfile
 import unittest
-from unittest.mock import patch
 
-from surface.compiler.authored_sites import _unavailable
-from surface.compiler.frontend import Checked, Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.pattern_bindings import nodes
-from surface.compiler.shared import emit_shared
-from surface.tests.component.test_collection_instances import provider
+from surface.tests.native import Diagnostic, export
+from surface.tests.owned_wrapper_cases import WrapperCase, at, carrier, expression_types, product
 
 PACKET = Path(__file__).resolve().parents[1] / 'records/owned-wrappers/result-consumers'
 
 
-class OwnedResultConsumers(unittest.TestCase):
-    def setUp(self):
-        self.source = (PACKET / 'source.vive').read_text()
-        self.packet = json.loads((PACKET / 'CASES.json').read_text())
-        directory = tempfile.TemporaryDirectory(); self.addCleanup(directory.cleanup)
-        self.path = Path(directory.name) / 'source.vive'
-        for name in ('Popen', 'run', 'check_output'):
-            guard = patch.object(subprocess, name, side_effect=AssertionError('Source-only control'))
-            guard.start(); self.addCleanup(guard.stop)
-
-    def checked(self, source=None, direct=False):
-        source = self.source if source is None else source
-        if direct: return Checked(source, provider())
-        self.path.write_text(source)
-        return load(self.path, provider())
-
-    def refused(self, source, code):
-        for direct in (False, True):
-            with self.subTest(direct=direct), self.assertRaises(Diagnostic) as caught:
-                self.checked(source, direct)
-            self.assertEqual(caught.exception.code, code)
+class OwnedResultConsumers(WrapperCase, unittest.TestCase):
+    packet_dir = PACKET
 
     def test_ten_literal_contexts_admit_exact_taken_carrier_without_public_layout(self):
         self.assertEqual(len(self.packet['cases']), 10)
         for direct in (False, True):
             model = self.checked(direct=direct)
-            self.assertTrue(model._ownership_validated)
-            fn = model.functions['settle']; kind = fn.parameter_types[0].root().name
-            self.assertIn(fn.name, model._owned_result_consumers)
-            self.assertIn(kind, model._owned_result_kinds)
-            self.assertEqual(fn.modes['pending'], 'take')
-            self.assertEqual(kind, model.functions['make'].result)
-            match, = [n for n in nodes(fn.body) if n.kind == 'owned_result_match']
-            self.assertIs(match.children[0].binding, fn.bindings[0])
-            call = model.functions['run'].body[-1].children[0]
-            self.assertEqual(call.value, 'settle')
-            self.assertEqual(call.children[0].kind, 'name')
-            self.assertEqual(call.children[0].type.root().name, kind)
-            self.assertEqual(call.children[2].kind, 'call')
+            fn = model.functions['settle']
+            kind = {'Result': ['Bundle', 'Code']}
+            self.assertEqual(fn['parameters'][0], ['pending', kind])
+            self.assertEqual(fn['access']['pending'], 'take')
+            self.assertEqual(kind, model.functions['make']['result'])
+            types = expression_types(model, 'run')
+            self.assertEqual(types[at(self.source, 'settle(pending,flow,call_gate', 'pending')], kind)
+            self.assertEqual(types[at(self.source, 'settle(pending,flow,call_gate', 'call_gate')], 'Wide')
+            types = expression_types(model, 'settle')
+            self.assertEqual(types[at(self.source, 'match pending', 'pending')], kind)
+            self.assert_entry(model)
             api = model.api('run')
-            self.assertEqual(api['functions'], {'run': {'parameters': self.packet['parameters'], 'result': self.packet['result']}})
             self.assertFalse(any(api.get(k) for k in ('records', 'record_words', 'resources', 'sums')))
-            self.assertEqual(_unavailable(fn), 'unsupported-statement')
-            with self.assertRaises(Diagnostic) as caught: model.host_entry('settle')
+            with self.assertRaises(Diagnostic) as caught:
+                export(model, 'settle')
             self.assertEqual(caught.exception.code, 'S_ENTRY')
 
     def test_six_frozen_static_recipes(self):
@@ -75,9 +45,9 @@ class OwnedResultConsumers(unittest.TestCase):
         for direct in (False, True):
             model = self.checked(source, direct)
             self.assertNotIn('make', model.functions)
-            kind = model.functions['settle'].parameter_types[0].root().name
-            self.assertIn(kind, model.owned_results)
-            self.assertIn('settle', model._owned_result_consumers)
+            fn = model.functions['settle']
+            self.assertEqual(fn['parameters'][0], ['pending', {'Result': ['Bundle', 'Code']}])
+            self.assertEqual(fn['access']['pending'], 'take')
 
     def test_modes_multiple_carriers_and_non_scalar_extras_remain_closed(self):
         for mode in ('edit', 'view'):
@@ -93,28 +63,31 @@ class OwnedResultConsumers(unittest.TestCase):
         for direct in (False, True):
             model = self.checked(source, direct)
             self.assertEqual(model.api('run'), self.checked(direct=direct).api('run'))
-            self.assertEqual([k.root().name for k in model.functions['settle'].parameter_types[1:]], ['Flow', 'Wide'])
+            self.assertEqual([ty for _, ty in model.functions['settle']['parameters'][1:]], ['Flow', 'Wide'])
         source = self.source.replace('flow:Flow,gate:Wide)->Result[Wide,Code]', 'flow:Flow,gate:Wide,extra)->Result[Wide,Code]').replace('settle(pending,flow,call_gate(n,flow))', 'settle(pending,flow,call_gate(n,flow),Pair(n))')
         self.refused(source + '\nrecord Pair { value:Wide; }\n', 'S_UNSUPPORTED')
 
     def test_factory_scalar_input_policy_and_stored_controls_remain_admitted(self):
         for directory in ('result-candidate', 'result-stored'):
             source = (PACKET.parent / directory / 'source.vive').read_text()
-            self.assertTrue(self.checked(source)._ownership_validated)
+            self.checked(source)
         self.refused(self.source.replace('make(n:Wide,', 'make(n:Result[Bundle,Code],'), 'S_RESOURCE')
         self.refused(self.source.replace('make(n:Wide,', 'make(n,'), 'S_SIGNATURE')
 
     def test_both_emitters_use_one_typed_carrier_parameter(self):
         for direct in (False, True):
             model = self.checked(direct=direct)
-            kind = model.functions['settle'].parameter_types[0].root().name
-            plan = model.owned_results[kind]
-            for emit in (lambda: Emitter(model).program_export('run'), lambda: emit_shared(model, 'run')):
-                core, mapping = emit()
-                self.assertIn('private variant ' + plan.core_name, core)
+            for calls in ('inline', 'shared'):
+                core, mapping = export(model, 'run', calls=calls)
+                name = carrier(core, product(model)['coreName'])
                 self.assertTrue(mapping)
-            core, _ = emit_shared(model, 'run')
-            header, = [line for line in core.splitlines() if line.startswith('proc ') and re.search(r'\bv\d+:'+re.escape(plan.core_name)+r'\b', line)]
-            formal = re.search(r'\b(v\d+):'+re.escape(plan.core_name)+r'\b', header).group(1)
-            self.assertNotIn(formal, header.split(' ok ',1)[1].split(' err ',1)[0].split())
-            self.assertNotIn(formal, header.split(' err ',1)[1].split())
+                if calls == 'shared':
+                    headers = [line for line in core.splitlines() if re.match(r'(?:private )?proc ', line)]
+                    taken = []
+                    for header in headers:
+                        for formal in re.findall(r'(\w+):'+re.escape(name)+r'\b', header):
+                            _, exits = header.split(' ok ', 1)
+                            ok, err = exits.split(' err ', 1)
+                            if formal not in ok.split() and formal not in err.split():
+                                taken.append(formal)
+                    self.assertEqual(len(taken), 1)

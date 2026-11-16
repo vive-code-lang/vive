@@ -4,11 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.frontend import Checked, Diagnostic, Emitter, Parser
-from surface.compiler.modules import load
-from surface.compiler.profiles import SourceProfile
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, Provider, check, export, load
 
 ROOT = Path(__file__).resolve().parents[3]
 HERE = ROOT / 'surface/tests/libraries/borrowed-bytes/admission'
@@ -36,7 +32,7 @@ def resource_interface():
 
 class ByteSourceProfile(unittest.TestCase):
     def library(self, directory):
-        return CoreLibrary(HERE.parent / 'window-outcomes/provider.vive', interface(), directory,
+        return Provider(HERE.parent / 'window-outcomes/provider.vive', interface(), directory,
                            experimental_word_outcomes=True, source_byte_bindings=True)
 
     def write(self, directory, files):
@@ -55,9 +51,9 @@ class ByteSourceProfile(unittest.TestCase):
                 files = correction['files'] if row['id'] == correction['case'] else row['files']
                 source = self.write(directory, files)
                 library = self.library(directory) if row['provider'] else None
-                checked = load(source, library, source_profile=SourceProfile.READONLY_BYTES)
+                checked = load(source, library, source_profile='readonly-bytes')
                 self.assertEqual(checked.api(row['entry'])['profile'], row['profile'])
-                for core, mapping in (Emitter(checked).program_export(row['entry']), emit_shared(checked, row['entry'])):
+                for core, mapping in (export(checked, row['entry']), export(checked, row['entry'], calls='shared')):
                     self.assertTrue(mapping)
                     self.assertEqual(':bytes' in core, row['profile'] == 'scalar-0-readonly-bytes')
 
@@ -81,15 +77,15 @@ class ByteSourceProfile(unittest.TestCase):
                 if row['id'] in superseded:
                     self.assertEqual(superseded[row['id']]['historical'],
                                      dict(status='rejected', code=row['diagnostic']))
-                    checked = load(source, library, source_profile=SourceProfile.READONLY_BYTES)
+                    checked = load(source, library, source_profile='readonly-bytes')
                     if row['id']=='writable-access':
                         self.assertEqual(row['source'],superseded[row['id']]['source'])
                         self.assertEqual(checked.api(row['entry'])['profile'],'scalar-0-mutable-bytes')
                     else:self.assertEqual(checked.api(row['entry'])['profile'], 'scalar-0-readonly-bytes')
-                    self.assertTrue(Emitter(checked).program_export(row['entry'])[0])
+                    self.assertTrue(export(checked, row['entry'])[0])
                     continue
                 with self.assertRaises(Diagnostic) as error:
-                    load(source, library, source_profile=SourceProfile.READONLY_BYTES)
+                    load(source, library, source_profile='readonly-bytes')
                 self.assertEqual(error.exception.code, row['diagnostic'])
 
     def test_unused_provider_does_not_change_declared_value_identities(self):
@@ -100,39 +96,39 @@ class ByteSourceProfile(unittest.TestCase):
             with self.subTest(case=row['id']), tempfile.TemporaryDirectory() as temporary:
                 directory = Path(temporary)
                 source = self.write(directory, row['files'])
-                control = load(source, source_profile=SourceProfile.CONTROL)
+                control = load(source, source_profile='control')
                 for library in (None, self.library(directory)):
-                    candidate = load(source, library, source_profile=SourceProfile.READONLY_BYTES)
+                    candidate = load(source, library, source_profile='readonly-bytes')
                     self.assertEqual(control.api(row['entry']), candidate.api(row['entry']))
-                    self.assertEqual(Emitter(control).program_export(row['entry']),
-                                     Emitter(candidate).program_export(row['entry']))
+                    self.assertEqual(export(control, row['entry']),
+                                     export(candidate, row['entry']))
 
     def test_resource_named_Bytes_keeps_opaque_owner_contract_and_exact_lowering(self):
         row = json.loads((HERE / 'resource-identity.json').read_text())
-        library = CoreLibrary(HERE / row['provider'], resource_interface(),
+        library = Provider(HERE / row['provider'], resource_interface(),
                               experimental_word_outcomes=True, source_byte_bindings=True)
-        control = load(HERE / row['source'], library, source_profile=SourceProfile.CONTROL)
-        candidate = load(HERE / row['source'], library, source_profile=SourceProfile.READONLY_BYTES)
+        control = load(HERE / row['source'], library, source_profile='control')
+        candidate = load(HERE / row['source'], library, source_profile='readonly-bytes')
         self.assertEqual(control.api(), candidate.api())
         self.assertEqual(candidate.api()['fingerprint'], row['expected_fingerprint'])
-        self.assertEqual(Emitter(control).program_export(row['entry']), Emitter(candidate).program_export(row['entry']))
-        self.assertEqual(emit_shared(control, row['entry']), emit_shared(candidate, row['entry']))
+        self.assertEqual(export(control, row['entry']), export(candidate, row['entry']))
+        self.assertEqual(export(control, row['entry'], calls='shared'), export(candidate, row['entry'], calls='shared'))
 
     def test_raw_controls_remain_closed_after_normal_profile_selection(self):
         source = 'module candidate;pub run(view input:Bytes)->Bool{return true;}'
         with tempfile.TemporaryDirectory() as temporary:
             directory = Path(temporary)
             path = self.write(directory, {'source.vive': source})
-            for check in (lambda: Checked(source), lambda: Checked(source, self.library(directory)),
-                          lambda: load(path, source_profile=SourceProfile.CONTROL)):
+            for attempt in (lambda: check(source), lambda: check(source, self.library(directory)),
+                          lambda: load(path, source_profile='control')):
                 with self.assertRaises(Diagnostic):
-                    check()
+                    attempt()
         with self.assertRaises(Diagnostic):
-            Parser('module x;pub run()->Bool{return input[0..1];}').parse()
-        with self.assertRaises(ValueError):
-            Checked(source, source_profile='readonly-bytes')
-        with self.assertRaises(ValueError):
-            CoreLibrary(HERE / 'resource-identity-provider.vive', {}, source_byte_bindings=True)
+            check('module x;pub run()->Bool{return input[0..1];}', source_profile='control')
+        with self.assertRaises((Diagnostic, RuntimeError)):
+            check(source, source_profile='unknown-profile')
+        with self.assertRaises((Diagnostic, RuntimeError)):
+            check(source, Provider(HERE / 'resource-identity-provider.vive', interface(), source_byte_bindings=True))
 
     def test_normal_loader_and_explicit_profile_have_identical_closed_contracts(self):
         corpus = json.loads((HERE / 'candidate.json').read_text())
@@ -142,17 +138,17 @@ class ByteSourceProfile(unittest.TestCase):
                 directory = Path(temporary)
                 files = correction['files'] if row['id'] == correction['case'] else row['files']
                 source = self.write(directory, files)
-                provider = (CoreLibrary.for_source(HERE.parent / 'window-outcomes/provider.vive', interface(), directory)
+                provider = (Provider.for_source(HERE.parent / 'window-outcomes/provider.vive', interface(), directory)
                             if row['provider'] else None)
                 normal = load(source, provider)
-                candidate = load(source, provider, source_profile=SourceProfile.READONLY_BYTES)
+                candidate = load(source, provider, source_profile='readonly-bytes')
                 self.assertEqual(normal.api(row['entry']), candidate.api(row['entry']))
-                self.assertEqual(Emitter(normal).program_export(row['entry']),
-                                 Emitter(candidate).program_export(row['entry']))
+                self.assertEqual(export(normal, row['entry']),
+                                 export(candidate, row['entry']))
 
     def test_selected_scalar_api_does_not_inherit_an_unrelated_view_profile(self):
         source = 'module mixed;pub domain N=0..9;pub bytes(view input:Bytes)->Bool{return true;}pub identity(n:N)->N{return n;}'
-        checked = Checked(source, source_profile=SourceProfile.READONLY_BYTES)
+        checked = check(source, source_profile='readonly-bytes')
         self.assertEqual(checked.api('identity')['profile'], 'scalar-0')
         self.assertEqual(checked.api('bytes')['profile'], 'scalar-0-readonly-bytes')
 

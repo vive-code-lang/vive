@@ -6,14 +6,10 @@ from contextlib import contextmanager
 import hashlib
 import json
 from pathlib import Path
-import subprocess
 import tempfile
 import unittest
-from unittest.mock import patch
 
-from surface.compiler.frontend import Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, export, load
 from surface.tools import context
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -48,12 +44,6 @@ class PublicRecords(unittest.TestCase):
     def setUpClass(cls):
         cls.cases = json.loads((PACKET / 'CASES.json').read_text())
 
-    def setUp(self):
-        for name in ('Popen', 'run', 'check_output'):
-            guard = patch.object(subprocess, name, side_effect=AssertionError('Source-only test launched a process'))
-            guard.start()
-            self.addCleanup(guard.stop)
-
     @contextmanager
     def checked(self, files, entry='source.vive'):
         with tempfile.TemporaryDirectory() as directory:
@@ -81,7 +71,7 @@ class PublicRecords(unittest.TestCase):
         with self.checked(files) as checked:
             self.assertEqual(checked.api('run'), scalar_api())
             self.assertNotIn('records', checked.api('run'))
-            self.assertEqual(set(checked.resources), set())
+            self.assertEqual(set(checked.observation['resources']), set())
         with self.checked(files, entry='shapes.vive') as checked:
             for name, expected in self.cases['selected_source_api'].items():
                 with self.subTest(helper=name):
@@ -108,7 +98,7 @@ class PublicRecords(unittest.TestCase):
             for name in self.cases['native_record_entry_refusals']['functions']:
                 with self.subTest(helper=name):
                     self.assertNotIn('surface_only', checked.api(name)['functions'][name])
-                    for emit in (lambda: Emitter(checked).program_export(name), lambda: emit_shared(checked, name)):
+                    for emit in (lambda: export(checked, name), lambda: export(checked, name, calls='shared')):
                         core, _ = emit()
                         self.assertTrue(core)
 
@@ -117,8 +107,7 @@ class PublicRecords(unittest.TestCase):
         with self.checked(files) as checked:
             for strategy in ('inline', 'shared'):
                 with self.subTest(strategy=strategy):
-                    core, mapping = (Emitter(checked).program_export('run') if strategy == 'inline'
-                                     else emit_shared(checked, 'run'))
+                    core, mapping = export(checked, 'run', calls=strategy)
                     self.assertTrue(core)
                     self.assertTrue(mapping)
                     sources = set()
@@ -185,7 +174,7 @@ class PublicRecords(unittest.TestCase):
             self.assertNotIn('record ', text)
             with self.subTest(form=name), self.checked(files) as checked:
                 self.assertEqual(checked.api('run'), scalar_api())
-                for emit in (lambda: Emitter(checked).program_export('run'), lambda: emit_shared(checked, 'run')):
+                for emit in (lambda: export(checked, 'run'), lambda: export(checked, 'run', calls='shared')):
                     core, mapping = emit()
                     self.assertTrue(core)
                     self.assertTrue(mapping)

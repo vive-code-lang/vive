@@ -1,14 +1,13 @@
 """Public native groups preserve complete admission and exact entry contracts."""
-from contextlib import redirect_stderr, redirect_stdout
-import io
 from pathlib import Path
 from types import SimpleNamespace
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
 
-from surface.compiler import cli
-from surface.compiler.frontend import Diagnostic
+from surface.tests.native import Diagnostic
+from surface.tools import cli
 from surface.tools import export_groups, native_library, native_library_group
 
 HERE = Path(__file__).resolve().parents[1] / 'build/library-group'
@@ -69,11 +68,11 @@ class NativeLibraryGroup(unittest.TestCase):
 
     def test_group_flag_rejected_on_other_commands(self):
         for name in ('check', 'api', 'core-api', 'run', 'emit-core-export'):
-            out, err = io.StringIO(), io.StringIO()
-            with self.subTest(command=name), redirect_stdout(out), redirect_stderr(err):
-                status = cli.main([name, str(HERE / 'plain.vive'), '--entries', 'increase'])
-            self.assertEqual(status, 3)
-            self.assertIn('--entries requires build-lib', err.getvalue())
+            with self.subTest(command=name):
+                run = subprocess.run([HERE.parents[3] / 'surface/vive', name, HERE / 'plain.vive',
+                                      '--entries', 'increase'], capture_output=True, text=True)
+                self.assertEqual(run.returncode, 3, run.stderr)
+                self.assertIn('--entries requires build-lib', run.stderr)
 
     def test_existing_single_entry_dispatch_is_unchanged(self):
         with patch.object(native_library, 'build', return_value=0) as build:

@@ -4,10 +4,10 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.frontend import Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.operation_units import emit_unit
+from surface.tests.native import Provider
+from surface.tests.native import Diagnostic, bind_inputs, export
+from surface.tests.native import load
+from surface.tests.fixtures.operations import emit_unit, operation_contract
 from surface.tools.context import inspect
 from surface.tools.edit import EditError, body_span
 
@@ -27,7 +27,7 @@ class OperationForwarding(unittest.TestCase):
         path = Path(directory)/'client.vive'; path.write_text(case['source'])
         for name, source in case.get('files', {}).items():
             (Path(directory)/name).write_text(source)
-        library = CoreLibrary(PROVIDER, self.interface, directory) if case.get('core_library', True) else None
+        library = Provider(PROVIDER, self.interface, directory) if case.get('core_library', True) else None
         return path, library
 
     def test_frozen_positive_cases_and_explicit_import_precedence(self):
@@ -36,9 +36,13 @@ class OperationForwarding(unittest.TestCase):
                 path, library = self.prepare(directory, case)
                 checked = load(path, library)
                 if case['id'] == 'legacy-core-import':
-                    self.assertFalse(hasattr(checked, 'operation_literal_units'))
+                    self.assertEqual(checked.functions['finish']['result'], 'Bool')
                 else:
-                    self.assertEqual(len(checked.operation_literal_units), 1)
+                    entry, literals = {'split-zero': ('finish', {'value': 0}),
+                                      'split-upper': ('finish', {'value': 4294967295}),
+                                      'consuming-terminal': ('retire', {}),
+                                      'submit-ready-and-backing': ('start', {'allow': 1})}[case['id']]
+                    self.assertEqual(operation_contract(checked, entry)['bound_literals'], literals)
                     self.assertEqual(checked.api()['functions'], {})
 
     def test_frozen_refusals(self):
@@ -52,12 +56,12 @@ class OperationForwarding(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path, library = self.prepare(directory, self.corpus['positive'][0])
             checked = load(path, library)
-            contract = checked.operation_contract('finish')
+            contract = operation_contract(checked, 'finish')
             self.assertEqual(contract['ordinary_exits'], {'ok':['slot','data','late'], 'err':['slot','both']})
             self.assertEqual({r['name']:r['anchor'] for r in contract['roles']},
                              {'slot':None,'both':'slot','notice':'slot','data':None,'late':'slot'})
-            for call in (lambda: checked.api('finish'), lambda: Emitter(checked).program_export('finish'),
-                         lambda: Emitter(checked).program('finish', [])):
+            for call in (lambda: checked.api('finish'), lambda: export(checked, 'finish'),
+                         lambda: bind_inputs(checked, 'finish', [])):
                 with self.assertRaises(Diagnostic) as error: call()
                 self.assertEqual(error.exception.code, 'S_ENTRY')
             emitted, mapping = emit_unit(checked, 'finish')

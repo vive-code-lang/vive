@@ -2,9 +2,8 @@
 from pathlib import Path
 import unittest
 
-from surface.compiler.frontend import Checked, Diagnostic, Emitter
-from surface.compiler.profiles import SourceProfile
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, check, export
+from surface.tests.task_dispatch import worker_headers
 
 PACKET = Path(__file__).resolve().parents[1] / 'concurrency/joined-control'
 
@@ -14,16 +13,16 @@ class JoinedControl(unittest.TestCase):
         self.source = (PACKET/'source.vive').read_text()
 
     def checked(self, source=None):
-        return Checked(self.source if source is None else source,
-                       source_profile=SourceProfile.READONLY_BYTES)
+        return check(self.source if source is None else source,
+                       source_profile='readonly-bytes')
 
     def test_structured_tail_keeps_the_closed_task_contract_in_both_modes(self):
         model = self.checked()
         self.assertEqual(model.api('run')['functions']['run']['effects'], ['spawn'])
-        for emit in (lambda: Emitter(model).program_export('run'), lambda: emit_shared(model,'run')):
+        for emit in (lambda: export(model, 'run'), lambda: export(model, 'run', calls="shared")):
             core, _ = emit()
             self.assertEqual(sum(line.strip().startswith('parallel ') for line in core.splitlines()),1)
-            self.assertEqual(core.count('private proc surface_task_'),2)
+            self.assertEqual(len(set(worker_headers(core))),2)
 
     def test_both_terminal_branches_need_no_synthetic_final_return(self):
         start = self.source.index('        if mode == 0')

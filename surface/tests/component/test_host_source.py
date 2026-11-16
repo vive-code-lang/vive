@@ -7,12 +7,7 @@ import re
 import tempfile
 import unittest
 
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.lowering import Emitter
-from surface.compiler.model import Diagnostic, HostType
-from surface.compiler.modules import load
-from surface.compiler.profiles import SourceProfile
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, Provider, bind_inputs, export, load
 from surface.tools.context import describe, inspect
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -26,18 +21,24 @@ CODES = {'view': 'S_VIEW', 'signature': 'S_SIGNATURE', 'provider': 'S_LIBRARY',
          'view-window': 'S_VIEW', 'prototype': 'S_LIBRARY', 'visibility': 'S_LIBRARY'}
 
 
-def prepare(case, directory, *, interface=None, normal=True, profile=SourceProfile.READONLY_BYTES):
+def write_case(case, directory, *, interface=None, normal=True):
     for name, text in case['files'].items():
-        path = directory/name; path.parent.mkdir(parents=True, exist_ok=True); path.write_text(text)
-    provider = None
-    if case['provider']:
-        data = deepcopy(INTERFACES[case['provider']] if interface is None else interface)
-        source = ROOT/PLAN['providers'][case['provider']]['source']
-        provider = (CoreLibrary.for_source(source, data, directory) if normal else
-                    CoreLibrary(source, data, directory, experimental_word_outcomes=True,
-                                source_byte_bindings=True, source_span_bindings=True,
-                                experimental_byte_views=True))
-    return load(directory/'source.vive', provider, source_profile=profile)
+        path = directory / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+    if not case['provider']:
+        return None
+    data = deepcopy(INTERFACES[case['provider']] if interface is None else interface)
+    source = ROOT / PLAN['providers'][case['provider']]['source']
+    if normal:
+        return Provider.for_source(source, data, directory)
+    return Provider(source, data, directory, experimental_word_outcomes=True,
+                    source_byte_bindings=True, source_span_bindings=True, experimental_byte_views=True)
+
+
+def prepare(case, directory, *, interface=None, normal=True, profile='readonly-bytes'):
+    library = write_case(case, directory, interface=interface, normal=normal)
+    return load(directory / 'source.vive', library, source_profile=profile)
 
 
 class HostSource(unittest.TestCase):
@@ -62,8 +63,7 @@ class HostSource(unittest.TestCase):
             with self.subTest(case=case['id']), tempfile.TemporaryDirectory() as temporary:
                 checked = prepare(case, Path(temporary))
                 for strategy in ('inline', 'shared'):
-                    core, mapping = (Emitter(checked).program_export(case['entry']) if strategy == 'inline'
-                                     else emit_shared(checked, case['entry']))
+                    core, mapping = export(checked, case['entry'], calls=strategy)
                     self.assertTrue(mapping)
                     if case['expected_profile'] != 'scalar-0-readonly-host': continue
                     self.assertTrue(core.startswith('import '))
@@ -87,8 +87,8 @@ class HostSource(unittest.TestCase):
 
     def test_raw_capabilities_and_control_profile_cannot_grant_source_hosts(self):
         case = PLAN['cases'][0]
-        for normal, profile, code in [(False, SourceProfile.READONLY_BYTES, 'S_LIBRARY'),
-                                      (True, SourceProfile.CONTROL, 'S_UNSUPPORTED')]:
+        for normal, profile, code in [(False, 'readonly-bytes', 'S_LIBRARY'),
+                                      (True, 'control', 'S_UNSUPPORTED')]:
             with self.subTest(normal=normal, profile=profile), tempfile.TemporaryDirectory() as temporary:
                 with self.assertRaises(Diagnostic) as caught:
                     prepare(case, Path(temporary), normal=normal, profile=profile)
@@ -137,10 +137,11 @@ pub both(view order:host Order, view index:host Index)->Bool { return true; }
         data['procedures'].append(dict(name='surface_export', params=[], keyParams=[], orderParams=[], formals=[]))
         with tempfile.TemporaryDirectory() as temporary:
             checked = prepare(case, Path(temporary), interface=data)
-            for emit in (lambda: Emitter(checked).program_export(case['entry']),
-                         lambda: emit_shared(checked, case['entry']),
-                         lambda: Emitter(checked).program_export(case['entry'], export_name='ordering_host')):
-                with self.assertRaises(ValueError): emit()
+            for emit in (lambda: export(checked, case['entry']),
+                         lambda: export(checked, case['entry'], calls='shared'),
+                         lambda: export(checked, case['entry'], export_name='ordering_host')):
+                with self.assertRaisesRegex(RuntimeError, 'collides with a public Core provider procedure'):
+                    emit()
 
     def test_source_and_auto_context_retain_the_advertised_host_contracts(self):
         case = deepcopy(PLAN['cases'][3])
@@ -150,9 +151,9 @@ pub both(view order:host Order, view index:host Index)->Bool { return true; }
 '''
         with tempfile.TemporaryDirectory() as temporary:
             directory = Path(temporary)
-            checked = prepare(case, directory)
+            library = write_case(case, directory)
             for format in ('source', 'auto'):
-                reply = inspect(directory/'source.vive', 'only_order', library=checked.library,
+                reply = inspect(directory/'source.vive', 'only_order', library=library,
                                 output_format=format)
                 self.assertIn('hosts', reply)
                 self.assertEqual(reply['hosts'], PLAN['host_schema'] if reply.get('format') == 'source'
@@ -163,7 +164,7 @@ pub both(view order:host Order, view index:host Index)->Bool { return true; }
             with self.subTest(case=case['id']), tempfile.TemporaryDirectory() as temporary:
                 checked = prepare(case, Path(temporary))
                 with self.assertRaises(Diagnostic) as caught:
-                    Emitter(checked).program(case['entry'], [])
+                    bind_inputs(checked, case['entry'], [])
                 self.assertEqual(caught.exception.code, 'S_VIEW')
 
     def test_additional_alias_control_rejects_reusing_one_root_for_two_formals(self):

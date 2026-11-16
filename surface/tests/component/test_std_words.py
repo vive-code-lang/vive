@@ -5,9 +5,7 @@ import shutil
 import tempfile
 import unittest
 
-from surface.compiler.frontend import Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, export, load
 
 ROOT = Path(__file__).resolve().parents[3]
 HERE = ROOT / 'surface/tests/stdlib/words'
@@ -27,15 +25,15 @@ class StandardWords(unittest.TestCase):
     def test_exact_public_nominal_contracts_and_both_routes(self):
         with self.project() as (_, source):
             checked = load(source)
-            self.assertFalse(checked.externals)
+            self.assertFalse(checked.observation['providers'])
             self.assertEqual(set(checked.api()['functions']),
                 {'total', 'count', 'find', 'window_total', 'window_count', 'window_find'})
             for entry in checked.api()['functions']:
                 api = checked.api(entry)
                 self.assertEqual(api['functions'][entry]['access'], {'input': 'view'})
                 self.assertNotIn('policy.', str(api['domains']))
-                Emitter(checked).program_export(entry)
-                emit_shared(checked, entry)
+                export(checked, entry)
+                export(checked, entry, calls="shared")
             self.assertEqual(checked.api('total')['functions']['total']['result'], 'std.words.Value')
             self.assertEqual(checked.api('count')['functions']['count']['result'], 'std.words.Index')
             self.assertEqual(checked.api('find')['functions']['find']['result'], 'std.words.Match')

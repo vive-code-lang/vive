@@ -3,8 +3,7 @@ import json
 from pathlib import Path
 import unittest
 
-from surface.compiler.frontend import Checked, Diagnostic, Emitter, compile_source
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, check, compile_source, export
 
 HERE = Path(__file__).resolve().parents[1] / 'parameters'
 PREFIX = 'module t; domain N=0..3; '
@@ -15,28 +14,28 @@ class OutcomeParameters(unittest.TestCase):
         for case in json.loads((HERE/'rejections.json').read_text())['cases']:
             if case['id'] in ('public-result-parameter', 'public-sum-parameter'):
                 # Explicitly promoted, with independent public-outcomes ABI cases.
-                checked = Checked(case['source'])
-                Emitter(checked).program_export('run'); emit_shared(checked, 'run')
+                checked = check(case['source'])
+                export(checked, 'run'); export(checked, 'run', calls="shared")
                 continue
             if case['id'] == 'unresolved-private-outcome':
                 continue  # Exact call-site outcome facts now resolve this old source.
             with self.subTest(case=case['id']):
                 with self.assertRaises(Diagnostic) as caught:
-                    Checked(case['source'])
+                    check(case['source'])
                 self.assertEqual(caught.exception.code, case['diagnostic'])
                 self.assertGreater(caught.exception.token.column, 0)
 
     def test_historical_closed_outcome_input_is_now_inferred(self):
         case = next(c for c in json.loads((HERE/'rejections.json').read_text())['cases']
                     if c['id'] == 'unresolved-private-outcome')
-        checked = Checked(case['source'])
-        self.assertEqual(str(checked.functions['helper'].parameter_types[0].root().name), 'Result[N,N]')
-        Emitter(checked).program_export('run')
-        emit_shared(checked, 'run')
+        checked = check(case['source'])
+        self.assertEqual(checked.functions['helper']['parameters'][0][1], {'Result': ['N', 'N']})
+        export(checked, 'run')
+        export(checked, 'run', calls="shared")
 
     def test_private_contracts_do_not_expand_public_api(self):
-        direct = Checked(PREFIX + 'pub run(n:N)->N{return n;}')
-        helper = Checked(PREFIX + '''
+        direct = check(PREFIX + 'pub run(n:N)->N{return n;}')
+        helper = check(PREFIX + '''
           sum Private { Ready(N), Empty }
           unwrap(value:Private)->N {
             match value { Ready(n)=>{return n;} Empty=>{return 0;} }
@@ -53,10 +52,10 @@ class OutcomeParameters(unittest.TestCase):
           }
           pub run(n:N)->N{return add(Ok(0),n);}
         '''
-        checked = Checked(source)
-        self.assertEqual(checked.functions['add'].parameter_types[1].root().name, 'N')
-        Emitter(checked).program_export('run')
-        emit_shared(checked, 'run')
+        checked = check(source)
+        self.assertEqual(checked.functions['add']['parameters'][1][1], 'N')
+        export(checked, 'run')
+        export(checked, 'run', calls="shared")
         compile_source(source, 'run', [2])
 
     def test_outcomes_still_reject_custody_modes_and_bad_payloads(self):
@@ -70,15 +69,15 @@ class OutcomeParameters(unittest.TestCase):
         ]:
             with self.subTest(source=source):
                 with self.assertRaises(Diagnostic) as caught:
-                    Checked(PREFIX + source)
+                    check(PREFIX + source)
                 self.assertEqual(caught.exception.code, code)
 
     def test_each_frozen_entry_lowers_in_both_strategies(self):
-        checked = Checked((HERE/'program.vive').read_text())
+        checked = check((HERE/'program.vive').read_text())
         for name, fn in checked.functions.items():
-            if fn.public:
-                Emitter(checked).program_export(name)
-                emit_shared(checked, name)
+            if fn['public']:
+                export(checked, name)
+                export(checked, name, calls="shared")
         compile_source((HERE/'program.vive').read_text(), 'project', [2,1,2])
 
 

@@ -6,14 +6,10 @@ from contextlib import contextmanager
 import hashlib
 import json
 from pathlib import Path
-import subprocess
 import tempfile
 import unittest
-from unittest.mock import patch
 
-from surface.compiler.frontend import Checked, Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, check, export, load
 from surface.tools import context
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -49,12 +45,6 @@ class PublicRecordOutcomes(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.cases = json.loads((PACKET / 'CASES.json').read_text())
-
-    def setUp(self):
-        for name in ('Popen', 'run', 'check_output'):
-            guard = patch.object(subprocess, name, side_effect=AssertionError('Source-only test launched a process'))
-            guard.start()
-            self.addCleanup(guard.stop)
 
     @contextmanager
     def checked(self, files, entry='source.vive'):
@@ -124,8 +114,7 @@ class PublicRecordOutcomes(unittest.TestCase):
                 for strategy in ('inline', 'shared'):
                     self.assertIn(name, {'make_result', 'forward_result', 'make_reply', 'forward_reply',
                                          'copy_result', 'copy_reply'})
-                    core, mapping = (Emitter(checked).program_export(name) if strategy == 'inline'
-                                     else emit_shared(checked, name))
+                    core, mapping = export(checked, name, calls=strategy)
                     self.assertTrue(core); self.assertTrue(mapping)
 
     def test_imported_construction_matching_question_and_context_remain_source_only(self):
@@ -141,8 +130,7 @@ class PublicRecordOutcomes(unittest.TestCase):
                     self.assertEqual(view['sums'], self.cases['closed_sums'])
                 self.assertIsInstance(json.dumps(view), str)
                 for strategy in ('inline', 'shared'):
-                    core, mapping = (Emitter(checked).program_export('run') if strategy == 'inline'
-                                     else emit_shared(checked, 'run'))
+                    core, mapping = export(checked, 'run', calls=strategy)
                     self.assertTrue(core)
                     self.assertTrue(mapping)
                     sources = set()
@@ -174,7 +162,7 @@ class PublicRecordOutcomes(unittest.TestCase):
                 # The public library has no imports: direct Checked must enforce
                 # the same closed visibility even for unused declarations.
                 with self.subTest(direct=row['id']), self.assertRaises(Diagnostic) as caught:
-                    Checked(files['packets.vive'])
+                    check(files['packets.vive'])
                 self.assertEqual(caught.exception.code, 'S_VISIBILITY')
 
     def test_old_public_exclusions_are_explicitly_adopted_without_rewriting_cases(self):
@@ -189,14 +177,14 @@ class PublicRecordOutcomes(unittest.TestCase):
                 source = source.replace(before, after)
             source += row.get('append', '')
             with self.subTest(adoption=identity), self.checked({'source.vive': source}) as checked:
-                Emitter(checked).program_export('run')
-                emit_shared(checked, 'run')
+                export(checked, 'run')
+                export(checked, 'run', calls='shared')
                 if identity == 'N03-public-record-outcome-helper':
                     function = checked.api('make')['functions']['make']
                     self.assertNotIn('surface_only', function)  # #425 producer-only adoption.
                     self.assertEqual(function['native_words']['result_words'], 3)
-                    Emitter(checked).program_export('make')
-                    emit_shared(checked, 'make')
+                    export(checked, 'make')
+                    export(checked, 'make', calls='shared')
                 else:
                     self.assertTrue(any(name.endswith('Reply') for name in checked.api()['sums']))
 
@@ -214,8 +202,8 @@ class PublicRecordOutcomes(unittest.TestCase):
             self.assertEqual(api['domains'], {'packets.Wide': [0, 63], 'packets.Code': [0, 0]})
             self.assertNotIn('records', api)
             self.assertNotIn('sums', api)
-            Emitter(checked).program_export('run')
-            emit_shared(checked, 'run')
+            export(checked, 'run')
+            export(checked, 'run', calls='shared')
 
 
 if __name__ == '__main__':

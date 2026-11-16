@@ -2,8 +2,7 @@
 from pathlib import Path
 import unittest
 
-from surface.compiler.frontend import Checked, Diagnostic, Emitter, compile_source
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, check, compile_source, export
 
 PREFIX = 'module t; domain N = 0..10; domain E = 20..21; '
 SUMS = 'sum S { Ready, One(N), Two(N,E) } sum T { Ready, One(N), Two(N,E) } '
@@ -12,7 +11,7 @@ SUMS = 'sum S { Ready, One(N), Two(N,E) } sum T { Ready, One(N), Two(N,E) } '
 class StructuredContracts(unittest.TestCase):
     def rejected(self, source, code):
         with self.assertRaises(Diagnostic) as caught:
-            Checked(PREFIX + source)
+            check(PREFIX + source)
         self.assertEqual(caught.exception.code, code)
         self.assertGreater(caught.exception.token.column, 0)
 
@@ -45,7 +44,7 @@ class StructuredContracts(unittest.TestCase):
 
     def test_previous_three_field_declaration_refusal_is_promoted(self):
         # Preserve the exact formerly refused source as a positive control.
-        Checked(PREFIX + 'sum S { A(N,N,N) }' + 'pub f()->N{return 0;}')
+        check(PREFIX + 'sum S { A(N,N,N) }' + 'pub f()->N{return 0;}')
 
     def test_exact_nominal_and_constructor_contracts(self):
         for body, code in [
@@ -67,7 +66,7 @@ class StructuredContracts(unittest.TestCase):
                 self.rejected(SUMS + body, code)
 
     def test_previous_public_sum_input_refusal_is_promoted(self):
-        Checked(PREFIX + SUMS + 'pub f(s:S)->N{return 0;}')
+        check(PREFIX + SUMS + 'pub f(s:S)->N{return 0;}')
 
     def test_exhaustive_patterns_and_binding_scope(self):
         arms = ['Ready=>{return 0;} One(v)=>{return v;}',
@@ -83,29 +82,29 @@ class StructuredContracts(unittest.TestCase):
 
     def test_closed_api_tracks_nominal_tags_order_and_payloads(self):
         source = PREFIX + SUMS + 'pub f()->S{return Ready();}'
-        api = Checked(source).api('f')
+        api = check(source).api('f')
         self.assertEqual(api['functions']['f']['result'], 'S')
         self.assertEqual(api['sums'], {'S': [['Ready', []], ['One', ['N']], ['Two', ['N','E']]]})
         self.assertEqual(api['domains'], {'N': [0,10], 'E': [20,21]})
-        self.assertEqual(api, Checked(source.replace('return Ready()', 'return Two(0,20)')).api('f'))
+        self.assertEqual(api, check(source.replace('return Ready()', 'return Two(0,20)')).api('f'))
         for changed in (source.replace('Ready, One(N)', 'One(N), Ready'), source.replace('Two(N,E)', 'Two(E,N)'), source.replace('->S', '->T')):
-            self.assertNotEqual(api['fingerprint'], Checked(changed).api('f')['fingerprint'])
+            self.assertNotEqual(api['fingerprint'], check(changed).api('f')['fingerprint'])
 
     def test_corpus_lowers_with_each_width_and_strategy(self):
         source = (Path(__file__).resolve().parents[1] / 'structured/outcomes.vive').read_text()
-        checked = Checked(source)
+        checked = check(source)
         for name, fn in checked.functions.items():
-            if fn.public:
-                Emitter(checked).program_export(name)
-                emit_shared(checked, name)
+            if fn['public']:
+                export(checked, name)
+                export(checked, name, calls="shared")
         compile_source(source, 'scalar', [True])
         # A one-alternative nullary type needs a tag, no fictitious payload.
         source = PREFIX + 'sum Single{Done} pub f()->Single{return Done();}'
-        Emitter(Checked(source)).program_export('f')
+        export(check(source), 'f')
 
     def test_constructor_names_stay_contextual(self):
-        Checked(PREFIX + SUMS + 'Ready(n:N)->N{return n;} pub f()->N{x:=Ready(3);return x;}')
-        Checked(PREFIX + SUMS + 'Ready(n:N)->N{return n;} pub f()->S{return One(Ready(3));}')
+        check(PREFIX + SUMS + 'Ready(n:N)->N{return n;} pub f()->N{x:=Ready(3);return x;}')
+        check(PREFIX + SUMS + 'Ready(n:N)->N{return n;} pub f()->S{return One(Ready(3));}')
         source = PREFIX + SUMS + 'domain Ready=0..10; pub f()->Ready{x:=Ready(3);return x;}'
         compile_source(source, 'f', [])
-        Checked(source + 'pub g()->S{return Ready();}')
+        check(source + 'pub g()->S{return Ready();}')

@@ -6,11 +6,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.frontend import Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.profiles import SourceProfile
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, Provider, export, load, request
 
 ROOT = Path(__file__).resolve().parents[3]
 HERE = ROOT/'surface/tests/libraries/word-spans'
@@ -34,10 +30,10 @@ class WordSpanSource(unittest.TestCase):
                 proc = deepcopy(next(p for p in interface['procedures'] if p['name'] == 'read_at'))
                 proc['formals'][0]['ty'] = {'kind':'bytes' if ':bytes' in case['provider_src'] else 'word'}
                 interface = dict(nominals=[], procedures=[proc])
-            library = (CoreLibrary.for_source(provider, interface, directory) if normal else
-                       CoreLibrary(provider, interface, directory, experimental_word_outcomes=True, experimental_byte_views=True))
+            library = (Provider.for_source(provider, interface, directory) if normal else
+                       Provider(provider, interface, directory, experimental_word_outcomes=True, experimental_byte_views=True))
         return load(directory/'source.vive', library,
-                    source_profile=SourceProfile.READONLY_BYTES if normal else SourceProfile.CONTROL)
+                    source_profile='readonly-bytes' if normal else 'control')
 
     def test_frozen_candidate_admission_and_selected_profiles(self):
         for case in CONTRACT['cases']:
@@ -57,7 +53,7 @@ class WordSpanSource(unittest.TestCase):
                     continue
                 checked = self.prepare(case, directory)
                 self.assertEqual(checked.api(case['entry'])['profile'], case['expected_profile'])
-                self.assertEqual(checked.interface_profile(checked.functions.values()),
+                self.assertEqual(request('check', **checked.fields)['profile'],
                                  case.get('expected_check_profile', case['expected_profile']))
 
     def test_admitted_source_has_both_emission_request_paths(self):
@@ -70,8 +66,7 @@ class WordSpanSource(unittest.TestCase):
             with self.subTest(case=case['id']), tempfile.TemporaryDirectory() as temporary:
                 checked = self.prepare(case, Path(temporary))
                 for strategy in ('inline', 'shared'):
-                    core, mapping = (Emitter(checked).program_export(case['entry']) if strategy == 'inline'
-                                     else emit_shared(checked, case['entry']))
+                    core, mapping = export(checked, case['entry'], calls=strategy)
                     self.assertTrue(core); self.assertTrue(mapping)
                     expected_profile = HELPER_ADOPTION['adoption']['profile'] if adopted_helper else case['expected_profile']
                     if expected_profile == 'scalar-0-readonly-words':

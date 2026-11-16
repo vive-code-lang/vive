@@ -4,8 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from surface.compiler.frontend import Diagnostic
-from surface.compiler.modules import load
+from surface.tests.native import Diagnostic, export, load
 
 PACKET=Path(__file__).resolve().parents[1]/'effects/imported-bounds'
 CASES=json.loads((PACKET/'CASES.json').read_text())['cases']
@@ -42,8 +41,10 @@ class ImportedEffectBounds(unittest.TestCase):
             root=Path(d)
             (root/'lib.vive').write_text('module lib; pub domain N=0..7; pub leaf(x:N)->N {return x;}')
             (root/'entry.vive').write_text('module entry; import lib; pub run(x:lib.N)->lib.N {return lib.leaf(x);}')
-            model=load(root/'entry.vive');leaf=model.functions['lib.leaf']
-            self.assertTrue(leaf.source_exported)
-            self.assertFalse(leaf.public)
-            self.assertIsNone(leaf.declared_effects)
+            model = load(root/'entry.vive')
+            provider_leaf = load(root/'lib.vive').api()['functions']['leaf']
+            self.assertNotIn('effects', provider_leaf)
+            self.assertEqual(model.functions['run']['calls'], ['lib.leaf'])
+            self.assertFalse(model.functions['lib.leaf']['public'])
+            self.assertEqual(model.functions['lib.leaf']['effects'], [])
             self.assertNotIn('effects',model.api('run')['functions']['run'])

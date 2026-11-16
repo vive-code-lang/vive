@@ -6,7 +6,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from surface.compiler.modules import Graph, load
+from surface.tests.native import load
+from surface.tools.authored_source import Graph
 from surface.tools import context, edit
 
 HERE = Path(__file__).resolve().parents[1] / 'modules'
@@ -70,12 +71,12 @@ class ModuleEdits(unittest.TestCase):
 
     def test_dependency_change_during_validation_refuses_publication(self):
         case = CASES['dependency-change-during-validation']
-        check = Graph.check
-        def outside_edit(graph, entry, library=None):
-            checked = check(graph, entry, library)
+        check = Graph.selection
+        def outside_edit(graph, entry, library=None, **options):
+            checked = check(graph, entry, library, **options)
             self.mutate(case)
             return checked
-        with patch.object(Graph, 'check', outside_edit), self.assertRaises(edit.EditError) as caught:
+        with patch.object(Graph, 'selection', outside_edit), self.assertRaises(edit.EditError) as caught:
             self.apply()
         self.assertEqual(caught.exception.code, case['expected'])
         self.assertEqual(self.path.read_bytes(), self.original)

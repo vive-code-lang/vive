@@ -1,25 +1,17 @@
 """Independent two-module Words checks; no Core queries or program execution."""
 from contextlib import contextmanager
 from copy import deepcopy
-from dataclasses import replace
 import importlib.util
 import gzip
 import json
 import os
 from pathlib import Path
 import re
-import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
 
-from surface.compiler import readonly_views
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.frontend import Checked, Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.pattern_bindings import nodes
-from surface.compiler.profiles import SourceProfile
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, Provider, export, load, request
 from surface.tests.component import test_word_span_helper_windows as helper_tests
 from surface.tests.component import test_word_span_source as legacy_tests
 from surface.tools import context
@@ -32,39 +24,11 @@ def sources(names=None):
     return {name: (HERE / name).read_text() for name in names or ['source.vive', 'word_library.vive']}
 
 
-def poison_original(groups, defect):
-    groups = list(deepcopy(groups))
-    client = next(index for index, group in enumerate(groups) if group.module == 'word_client')
-    library = next(index for index, group in enumerate(groups) if group.module == 'word_library')
-    target, field = defect if isinstance(defect, tuple) else (None, None)
-    if field:
-        index = client if target == 'client' else library
-        groups[index] = replace(groups[index], **{field: None})
-    elif defect == 'missing-module':
-        groups[library] = replace(groups[library], module=None)
-    elif defect == 'duplicate-module':
-        groups[library] = replace(groups[library], module='word_client')
-    elif defect == 'public-outside-declarations':
-        groups[client] = replace(groups[client], public=groups[client].public | {'absent'})
-    elif defect == 'function-key-name':
-        group = groups[client]
-        next(iter(group.functions.values())).name += '_stale'
-    elif defect in ['unknown-alias', 'self-alias', 'duplicate-alias', 'malformed-alias']:
-        aliases = {'unknown-alias': (('lib', 'absent'),),
-                   'self-alias': (('lib', 'word_client'),),
-                   'duplicate-alias': (('lib', 'word_library'), ('lib', 'word_library')),
-                   'malformed-alias': (('lib',),)}[defect]
-        groups[client] = replace(groups[client], aliases=aliases)
-    elif defect == 'imports-alias-disagreement':
-        groups[client] = replace(groups[client], imports=frozenset({'lib', 'extra'}))
-    elif defect in ['no-library-public-view', 'no-client-public-view']:
-        index = library if defect == 'no-library-public-view' else client
-        group = groups[index]
-        views = {name for name, fn in group.functions.items() if 'Words' in fn.annotations.values()}
-        groups[index] = replace(group, public=group.public - views)
-    else:
-        raise ValueError('unknown original-authority defect')
-    return tuple(groups)
+def edited(files, name, before, after):
+    """Change one authored token sequence without changing the frozen inputs."""
+    if before not in files[name]:
+        raise ValueError(f'missing source anchor in {name}: {before!r}')
+    return {**files, name: files[name].replace(before, after, 1)}
 
 
 class WordSpanModules(unittest.TestCase):
@@ -79,15 +43,15 @@ class WordSpanModules(unittest.TestCase):
         cls.actors = module.actors()
 
     def setUp(self):
-        for target in ['subprocess.Popen', 'surface.compiler.core_interface.query',
-                       'surface.compiler.core_interface.read_projection']:
+        for target in ['surface.tools.core_interface.query',
+                       'surface.tools.core_interface.read_projection']:
             guard = patch(target, side_effect=AssertionError('Source-only gate attempted a process/Core query'))
             guard.start()
             self.addCleanup(guard.stop)
 
     @contextmanager
-    def checked(self, files=None, *, provider=True, entry_source='source.vive', capture=False,
-                original_defect=None, profile=SourceProfile.READONLY_BYTES, legacy_provider=False):
+    def checked(self, files=None, *, provider=True, entry_source='source.vive',
+                profile='readonly-bytes', legacy_provider=False):
         files = sources() if files is None else files
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -97,28 +61,8 @@ class WordSpanModules(unittest.TestCase):
                 path.write_text(text)
             path = HERE.parent / 'provider.vive' if legacy_provider else HERE / 'provider.vive'
             data = legacy_tests.INTERFACE if legacy_provider else helper_tests.interface()
-            library = CoreLibrary.for_source(path, deepcopy(data), root) if provider else None
-            seen = dict(preflight_calls=0)
-            original = readonly_views.preflight_word_windows
-
-            def preflight(groups):
-                groups = tuple(groups)
-                if seen['preflight_calls'] == 0:
-                    seen['original_groups'] = deepcopy(groups)
-                    if original_defect is not None:
-                        groups = poison_original(groups, original_defect)
-                seen['preflight_calls'] += 1
-                return original(groups)
-
-            def receive(*args, **kwargs):
-                if kwargs.get('parsed') is not None:
-                    seen.update(parsed=deepcopy(kwargs['parsed']), library=kwargs['library'])
-                return Checked(*args, **kwargs)
-
-            with patch('surface.compiler.readonly_views.preflight_word_windows', side_effect=preflight), patch(
-                    'surface.compiler.modules.Checked', side_effect=receive):
-                value = load(root / entry_source, library, source_profile=profile)
-            yield (value, root, seen) if capture else value
+            library = Provider.for_source(path, deepcopy(data), root) if provider else None
+            yield load(root / entry_source, library, source_profile=profile)
 
     def test_exact_eight_client_APIs_and_canonical_public_visibility(self):
         self.assertEqual(len(self.apis['entries']), 8)
@@ -130,8 +74,9 @@ class WordSpanModules(unittest.TestCase):
             for entry, expected in self.apis['entries'].items():
                 with self.subTest(entry=entry):
                     self.assertEqual(value.api(entry), expected)
-                    self.assertEqual(value.functions[entry].modes, {'input': 'view'})
-            self.assertEqual(set(value.module_sources), {'source.vive', 'word_library.vive'})
+                    self.assertEqual(value.functions[entry]['access'], {'input': 'view'})
+            graph = request('authoring-graph', **value.fields)
+            self.assertEqual({row['logical'] for row in graph['files']}, {'source.vive', 'word_library.vive'})
             for name in ['word_library.read_private', 'word_library.read_at', 'word_library.count_words']:
                 self.assertNotIn(name, value.api()['functions'])
 
@@ -140,8 +85,7 @@ class WordSpanModules(unittest.TestCase):
             for entry in self.apis['entries']:
                 for route in ['inline', 'shared']:
                     with self.subTest(entry=entry, route=route):
-                        core, mapping = (Emitter(value).program_export(entry) if route == 'inline'
-                                         else emit_shared(value, entry))
+                        core, mapping = export(value, entry, calls=route)
                         self.assertIn(':span', core)
                         self.assertNotIn(':bytes', core)
                         self.assertNotIn(':mutbytes', core)
@@ -164,7 +108,10 @@ class WordSpanModules(unittest.TestCase):
             provider = context.describe(value, 'provider_window', dependencies=True)['functions']
             self.assertEqual(set(provider), {'provider_window', 'word_library.read_provider', 'word_library.read_at'})
             self.assertEqual(provider['word_library.read_at']['parameters'][0], ['words', 'Words', 'view'])
-            self.assertEqual(value.externals['word_library.read_at'].readonly_types, (('words', 'span'),))
+            self.assertEqual(value.functions['word_library.read_at']['access'], {'words': 'view'})
+            core, _ = export(value, 'provider_window')
+            self.assertIn(':span', core)
+            self.assertRegex(core, r'(?m)^\s*call read_at ')
             reuse = context.describe(value, 'reuse_parent', dependencies=True)['functions']
             self.assertEqual(set(reuse), {'reuse_parent', 'word_library.choose',
                                           'word_library.length', 'word_library.count_words'})
@@ -174,7 +121,7 @@ class WordSpanModules(unittest.TestCase):
         files = sources(self.cases['source_files']['source_only'])
         with self.checked(files, provider=False, entry_source='source-only/source.vive') as value:
             self.assertEqual(value.api('run'), self.apis['control_entries']['source_only'])
-            for core, mapping in [Emitter(value).program_export('run'), emit_shared(value, 'run')]:
+            for core, mapping in [export(value, 'run'), export(value, 'run', calls='shared')]:
                 self.assertIn('span.open ', core)
                 self.assertNotIn('import ', core)
                 self.assertEqual({item['source'] for item in mapping}, {'source.vive', 'word_only_library.vive'})
@@ -213,7 +160,7 @@ class WordSpanModules(unittest.TestCase):
                     pass
             self.assertEqual(caught.exception.code, actor['expected_code'])
         with self.assertRaises(Diagnostic):
-            with self.checked(profile=SourceProfile.CONTROL):
+            with self.checked(profile='control'):
                 pass
 
     def test_exact_legacy_F07_nonqualifying_import_stays_refused(self):
@@ -229,60 +176,58 @@ class WordSpanModules(unittest.TestCase):
                 pass
         self.assertEqual(caught.exception.code, original['expected'])
 
-    def test_no_count_original_Graph_authority_is_checked_before_linking(self):
-        with self.checked(capture=True) as (value, root, seen):
-            self.assertFalse(any(node.kind == 'for' for fn in value.functions.values() for node in nodes(fn.body)))
-            self.assertEqual({group.module for group in seen['original_groups']}, {'word_client', 'word_library'})
-            self.assertTrue(all('.' not in name for group in seen['original_groups'] for name in group.functions))
-        defects = [(target, field) for target in ['client', 'library']
-                   for field in ['public', 'imports', 'projections']]
-        defects += ['missing-module', 'duplicate-module', 'public-outside-declarations',
-                    'function-key-name', 'unknown-alias', 'self-alias', 'duplicate-alias',
-                    'malformed-alias', 'imports-alias-disagreement',
-                    'no-library-public-view', 'no-client-public-view']
-        for defect in defects:
-            with self.subTest(defect=defect), self.assertRaises(Diagnostic) as caught:
-                with self.checked(original_defect=defect):
+    def test_word_module_edges_visibility_and_projections_are_read_from_source(self):
+        files = sources()
+        client, library = 'source.vive', 'word_library.vive'
+        imported = 'import word_library as lib;'
+        changes = [
+            (client, 'module word_client;', '', 'S_SYNTAX'),
+            (library, 'module word_library;', 'module word_client;', 'S_IMPORT'),
+            (client, imported, '', None),
+            (client, imported, 'import absent as lib;', 'S_IMPORT'),
+            (client, imported, 'import word_library as stale;', None),
+            (client, imported, imported + imported, 'S_IMPORT'),
+            (client, imported, 'import word_library as ;', 'S_SYNTAX'),
+            (library, 'module word_library;', 'module word_library; import word_library;', 'S_IMPORT'),
+            (library, 'pub read_helper(', 'read_helper(', 'S_VISIBILITY'),
+            (client, 'lib.read_helper(', 'lib.ghost(', 'S_VISIBILITY'),
+        ]
+        for name, before, after, code in changes:
+            with self.subTest(file=name, edit=after), self.assertRaises(Diagnostic) as caught:
+                with self.checked(edited(files, name, before, after)):
                     pass
-            self.assertEqual(caught.exception.code, self.refusals['original_authority']['proposed_code'])
+            if code:
+                self.assertEqual(caught.exception.code, code)
+        for name in (client, library):
+            with self.subTest(projection=name), self.assertRaises(Diagnostic):
+                with self.checked({**files, name: files[name] + '\ncore {missing}->Bool;'}):
+                    pass
+        # Removing all exports on either side changes the graph's actual authority.
+        for name in (client, library):
+            with self.subTest(private=name), self.assertRaises(Diagnostic):
+                with self.checked({**files, name: files[name].replace('pub ', '')}) as value:
+                    value.api('read_window')
 
-    def test_no_count_current_Linked_partitions_rebuild_all_declarations(self):
-        with self.checked(capture=True) as (value, root, seen):
-            source = (root / 'source.vive').read_text()
-            replay = Checked(source, seen['library'], parsed=deepcopy(seen['parsed']),
-                             source_profile=SourceProfile.READONLY_BYTES)
-            self.assertEqual(replay.api('nested'), value.api('nested'))
-            defects = ['empty', 'missing-module', 'omitted-function', 'omitted-type', 'overlap',
-                       'unknown-alias', 'public=None', 'aliases=None', 'projections=None', 'stale-function-name']
-            for defect in defects:
-                parsed = deepcopy(seen['parsed'])
-                parts = parsed.count_authority
-                client = next(index for index, part in enumerate(parts) if part.module == 'word_client')
-                library = next(index for index, part in enumerate(parts) if part.module == 'word_library')
-                changed = list(parts)
-                if defect == 'empty':
-                    parsed.count_authority = ()
-                elif defect == 'missing-module':
-                    parsed.count_authority = (parts[client],)
-                elif defect == 'omitted-function':
-                    changed[library] = replace(parts[library], functions=parts[library].functions - {'word_library.read_helper'})
-                    parsed.count_authority = tuple(changed)
-                elif defect == 'omitted-type':
-                    changed[library] = replace(parts[library], domains=parts[library].domains - {'word_library.Index'})
-                    parsed.count_authority = tuple(changed)
-                elif defect == 'overlap':
-                    parsed.count_authority = (*parts, parts[library])
-                elif defect == 'unknown-alias':
-                    changed[client] = replace(parts[client], aliases=(('lib', 'absent'),))
-                    parsed.count_authority = tuple(changed)
-                elif defect.endswith('=None'):
-                    changed[client] = replace(parts[client], **{defect.split('=')[0]: None})
-                    parsed.count_authority = tuple(changed)
-                else:
-                    parsed.functions['word_library.read_helper'].name = 'word_library.stale'
-                with self.subTest(defect=defect), self.assertRaises(Diagnostic) as caught:
-                    Checked(source, seen['library'], parsed=parsed, source_profile=SourceProfile.READONLY_BYTES)
-                self.assertEqual(caught.exception.code, self.refusals['linked_authority']['proposed_code'])
+    def test_replay_reloads_all_module_members(self):
+        files = sources()
+        library = 'word_library.vive'
+        with self.checked(files) as program:
+            before = program.api('nested')
+            self.assertEqual(request('api', **program.fields, files=files, entry='nested'), before)
+            changes = [
+                ('empty client', {**files, 'source.vive': 'module word_client;'}),
+                ('missing library', {**files, library: ''}),
+                ('omitted public helper', edited(files, library, 'pub read_helper(', 'pub previous_helper(')),
+                ('omitted type', edited(files, library, 'pub domain Index=', 'pub domain PreviousIndex=')),
+                ('duplicate member', {**files, library: files[library] + '\npub domain Index=0..7;'}),
+                ('unknown qualifier', edited(files, 'source.vive', 'import word_library as lib;', 'import word_library as other;')),
+                ('private type', edited(files, library, 'pub domain Value=', 'domain Value=')),
+                ('new projection', {**files, library: files[library] + '\ncore {missing}->Bool;'}),
+                ('stale member', edited(files, 'source.vive', 'lib.nested_helper(', 'lib.earlier_helper(')),
+            ]
+            for label, modified in changes:
+                with self.subTest(change=label), self.assertRaises(Diagnostic):
+                    request('emit-core-export', **program.fields, files=modified, entry='nested')
 
 
 if __name__ == '__main__':

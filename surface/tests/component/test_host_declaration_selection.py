@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import unittest
 
-from surface.compiler.declarations import select_declarations
+from surface.tools.core_declarations import select_declarations
 
 ROOT = Path(__file__).resolve().parents[3]
 

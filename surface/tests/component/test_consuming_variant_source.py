@@ -1,12 +1,11 @@
 """Synthetic declaration controls; Core/native qualification runs separately."""
 import json
+import re
 from pathlib import Path
+import tempfile
 import unittest
 
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.frontend import Checked, Diagnostic, Emitter
-from surface.compiler.shared import emit_shared
-from surface.compiler.modules import ModuleLibrary
+from surface.tests.native import Diagnostic, Provider, check, export, load
 from surface.tests.component.test_consuming_variant_roles import formal, nominal, WORD
 
 HERE = Path(__file__).parents[1] / 'resources/buffered-writer/uncertainty'
@@ -16,7 +15,7 @@ def interface():
     declarations = [dict(name=n, params=[], resource=True, hostOwned=False,
                          constructible=False, anchor=None, fields=[])
                     for n in ('Clean', 'Dirty', 'Uncertain')]
-    declarations.append(dict(name='WriteState', params=[], alternatives=[
+    declarations.append(dict(name='WriteState', params=[], hostOwned=False, constructible=False, alternatives=[
         dict(name='Cleaned', payload=[nominal('Clean')]),
         dict(name='DirtyLeft', payload=[nominal('Dirty'), WORD]),
         dict(name='NoReceipt', payload=[nominal('Uncertain'), WORD])]))
@@ -43,14 +42,13 @@ def interface():
 
 class ConsumingVariantSource(unittest.TestCase):
     def checked(self, source=None, data=None):
-        return Checked(source or (HERE / 'source.vive').read_text(),
-                       CoreLibrary.for_source(HERE.parent / 'provider.vive', data or interface()))
+        return check(source or (HERE / 'source.vive').read_text(),
+                       Provider.for_source(HERE.parent / 'provider.vive', data or interface()))
 
     def test_stored_consumed_variant_and_both_emitters(self):
         checked = self.checked()
-        self.assertTrue(checked._ownership_validated)
-        self.assertEqual(checked.externals['flush_outcome'].consumed_inputs, ('owner',))
-        for core, _ in (Emitter(checked).program_export('run'), emit_shared(checked, 'run')):
+        self.assertEqual(checked.functions['flush_outcome']['access'], {'owner': 'take'})
+        for core, _ in (export(checked, 'run'), export(checked, 'run', calls='shared')):
             self.assertIn('call flush_outcome ', core)
             self.assertIn('NoReceipt', core)
             self.assertIn('release_unknown', core)
@@ -66,21 +64,38 @@ class ConsumingVariantSource(unittest.TestCase):
                 self.checked(changed)
 
     def test_module_adapter_keeps_the_consumed_input_profile_closed(self):
-        library = CoreLibrary.for_source(HERE.parent / 'provider.vive', interface())
-        adapter = ModuleLibrary(library, {'worker.flush': 'flush_outcome'}, {})
-        outcome = self.checked().functions['flush_outcome'].result
-        with self.assertRaisesRegex(ValueError, 'standalone Source module'):
-            adapter.variant_call('worker.flush', ['owner'], outcome,
-                                 {name: name for name in ('Clean', 'Dirty', 'Uncertain')},
-                                 (('owner', 'Dirty', 'take'),))
+        library = Provider.for_source(HERE.parent / 'provider.vive', interface())
+        # Put the same accepted declarations in an actual imported module. Keep the
+        # root independent of its private resource/outcome types.
+        source = (HERE / 'source.vive').read_text()
+        source = source.replace('module writer_uncertainty_candidate;', 'module worker;')
+        source = source.replace('pub run(', 'run(')
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'worker.vive').write_text(source)
+            entry = root / 'client.vive'
+            entry.write_text('module client; import worker; pub run(x:Bool)->Bool {return x;}')
+            with self.assertRaises(Diagnostic) as caught:
+                load(entry, library)
+            self.assertEqual(caught.exception.code, 'S_UNSUPPORTED')
+            self.assertIn('scalar payloads', caught.exception.message)
 
     def test_immediate_selection_uses_same_consumed_frame(self):
         source = (HERE / 'source.vive').read_text().replace(
             'state := flush_outcome(dirty);\n          match state {',
             'match flush_outcome(dirty) {')
         checked = self.checked(source)
-        for core, _ in (Emitter(checked).program_export('run'), emit_shared(checked, 'run')):
-            self.assertIn('match call flush_outcome ', core)
+        for core, _ in (export(checked, 'run'), export(checked, 'run', calls='shared')):
+            # The native emitter may materialize the variant before matching it.
+            # In either form the match must consume the provider's output.
+            call, = re.findall(r'(?m)^\s*(?:match )?call flush_outcome [^\n]+', core)
+            if call.lstrip().startswith('match call'):
+                match = call
+            else:
+                output = call.split(' -> ', 1)[0].split()[-1]
+                match, = re.findall(r'(?m)^\s*match ' + re.escape(output) + r' [^\n]+', core)
+            for constructor in ('Cleaned', 'DirtyLeft', 'NoReceipt'):
+                self.assertIn(constructor, match)
 
     def test_retained_error_and_wrong_payload_contracts_refuse(self):
         for mutation in ('retain-error', 'wrong-payload'):

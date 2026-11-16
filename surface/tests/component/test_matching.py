@@ -1,7 +1,8 @@
 """Source contracts for exhaustive matching of scalar Result calls."""
 import unittest
 
-from surface.compiler.frontend import Checked, Diagnostic
+from surface.tests.native import Diagnostic, check
+
 
 PREFIX = 'module t; domain N = 0..10; domain E = 20..21; '
 HELPER = 'g(n:N)->Result[N,E] { return Ok(n); } '
@@ -10,7 +11,7 @@ HELPER = 'g(n:N)->Result[N,E] { return Ok(n); } '
 class MatchingContracts(unittest.TestCase):
     def rejected(self, body, code):
         with self.assertRaises(Diagnostic) as caught:
-            Checked(PREFIX + HELPER + body)
+            check(PREFIX + HELPER + body)
         self.assertEqual(caught.exception.code, code)
         return caught.exception
 
@@ -28,7 +29,7 @@ class MatchingContracts(unittest.TestCase):
         self.rejected('pub f(n:N)->N {match g(n){Ok(_)=>{return _;} Err(e)=>{return 0;}}}', 'S_NAME')
         self.rejected('pub f(n:N)->N {match g(n){Ok(v)=>{v:=0;return v;} Err(e)=>{return 0;}}}', 'S_DUPLICATE')
         # An arm introduces a lexical scope and may shadow an outer binding.
-        Checked(PREFIX + HELPER + 'pub f(n:N)->N {match g(n){Ok(n)=>{return n;} Err(n)=>{return 0;}}}')
+        check(PREFIX + HELPER + 'pub f(n:N)->N {match g(n){Ok(n)=>{return n;} Err(n)=>{return 0;}}}')
 
     def test_direct_result_call_and_arguments(self):
         for value, code in [('n', 'S_MATCH'), ('n+1', 'S_MATCH'), ('missing(n)', 'S_NAME'),
@@ -46,12 +47,12 @@ class MatchingContracts(unittest.TestCase):
     def test_inference_and_public_api(self):
         helper = 'g(n)->Result[N,E]{return Ok(n);} '
         entry = 'pub f(n:N)->N{match g(n){Ok(v)=>{return v;} Err(_)=>{return 0;}}}'
-        a = Checked(PREFIX + helper + entry)
-        b = Checked(PREFIX + entry + helper)
-        direct = Checked(PREFIX + 'pub f(n:N)->N{return n;}')
+        a = check(PREFIX + helper + entry)
+        b = check(PREFIX + entry + helper)
+        direct = check(PREFIX + 'pub f(n:N)->N{return n;}')
         self.assertEqual(a.api('f'), b.api('f'))
         self.assertEqual(a.api('f'), direct.api('f'))
-        self.assertEqual(b.functions['g'].parameter_types[0].root().name, 'N')
+        self.assertEqual(b.functions['g']['parameters'][0][1], 'N')
 
     def test_recursion_and_match_location(self):
         self.rejected('pub f(n:N)->Result[N,E]{match f(n){Ok(v)=>{return Ok(v);} Err(e)=>{return Err(e);}}}', 'S_UNSUPPORTED')

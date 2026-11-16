@@ -6,14 +6,10 @@ from contextlib import contextmanager
 import hashlib
 import json
 from pathlib import Path
-import subprocess
 import tempfile
 import unittest
-from unittest.mock import patch
 
-from surface.compiler.frontend import Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, export, load
 from surface.tools import context
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -59,12 +55,6 @@ class NestedRecords(unittest.TestCase):
         cls.cases = json.loads((PACKET / 'CASES.json').read_text())
         cls.additive = json.loads((ADDITIVE / 'CASES.json').read_text())
 
-    def setUp(self):
-        for name in ('Popen', 'run', 'check_output'):
-            guard = patch.object(subprocess, name, side_effect=AssertionError('Source-only test launched a process'))
-            guard.start()
-            self.addCleanup(guard.stop)
-
     @contextmanager
     def checked(self, files):
         with tempfile.TemporaryDirectory() as directory:
@@ -97,7 +87,7 @@ class NestedRecords(unittest.TestCase):
                 self.assertEqual(checked.api(), expected_run_api(imported=imported))
                 self.assertEqual(checked.api('run'), expected_run_api(selected=True, imported=imported))
                 self.assertNotIn('records', checked.api())
-                self.assertEqual(set(checked.resources), set())
+                self.assertEqual(set(checked.observation['resources']), set())
 
     def test_both_emitters_preserve_standalone_and_module_source_maps(self):
         for row in self.cases['accepted']:
@@ -105,8 +95,7 @@ class NestedRecords(unittest.TestCase):
             with self.subTest(case=row['id']), self.checked(files) as checked:
                 for strategy in ('inline', 'shared'):
                     with self.subTest(strategy=strategy):
-                        core, mapping = (Emitter(checked).program_export('run') if strategy == 'inline'
-                                         else emit_shared(checked, 'run'))
+                        core, mapping = export(checked, 'run', calls=strategy)
                         self.assertTrue(core)
                         self.assertTrue(mapping)
                         sources = set()
@@ -169,7 +158,7 @@ class NestedRecords(unittest.TestCase):
             records.update({'Shell': [['data', 'Bundle']], 'Crate': [['shell', 'Shell']]})
             self.assertEqual(view['records'], records)
             self.assertEqual(view['domains'], {'Count': [0, 17]})
-            for emit in (lambda: Emitter(checked).program_export('run'), lambda: emit_shared(checked, 'run')):
+            for emit in (lambda: export(checked, 'run'), lambda: export(checked, 'run', calls='shared')):
                 core, mapping = emit()
                 self.assertTrue(core)
                 self.assertTrue(mapping)
@@ -185,9 +174,9 @@ class NestedRecords(unittest.TestCase):
                 # neither stage may proceed to an oversized emitted product.
                 with self.checked({'source.vive': text}) as checked:
                     if strategy == 'inline':
-                        Emitter(checked).program_export('run')
+                        export(checked, 'run')
                     else:
-                        emit_shared(checked, 'run')
+                        export(checked, 'run', calls='shared')
             self.assertEqual(caught.exception.code, control['expected_code'])
 
 

@@ -1,15 +1,11 @@
 """Source record module authority is separate from native record transport."""
-from copy import deepcopy
-from dataclasses import replace
 from pathlib import Path
 import shutil
 import tempfile
 import unittest
-from unittest.mock import patch
 
-from surface.compiler.frontend import Checked, Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, export, load
+
 
 HERE=Path(__file__).resolve().parents[1]/'records/byte-modules'
 
@@ -34,11 +30,11 @@ class RecordByteModules(unittest.TestCase):
 
     def test_shared_records_value_module_and_stdlib_emit_both_routes(self):
         checked=load(self.path)
-        self.assertIn('types.Spare',checked.records)
+        self.assertIn('types.Spare',checked.observation['records'])
         self.assertNotIn('types.Spare',checked.api('snapshot').get('records',{}))
         for entry in ['snapshot','prefix','window','argument','counted','nested','narrow','decode']:
             for shared in [False,True]:
-                text,mapping=emit_shared(checked,entry) if shared else Emitter(checked).program_export(entry)
+                text,mapping=export(checked, entry, calls='shared' if shared else 'inline')
                 self.assertTrue(text)
                 self.assertTrue(mapping)
 
@@ -47,7 +43,7 @@ class RecordByteModules(unittest.TestCase):
         for entry in ['leak','inspect','capture.capture','policy.pack']:
             for shared in [False,True]:
                 with self.assertRaises(Diagnostic) as caught:
-                    emit_shared(checked,entry) if shared else Emitter(checked).program_export(entry)
+                    export(checked, entry, calls='shared' if shared else 'inline')
                 self.assertEqual(caught.exception.code,'S_ENTRY')
 
     def test_cross_module_nested_layouts_do_not_gain_permission(self):
@@ -74,30 +70,24 @@ class RecordByteModules(unittest.TestCase):
             self.path.write_text(original)
             self.refuse('source.vive',addition,'S_VIEW')
 
-    def test_actual_Linked_record_partitions_and_graph_are_rechecked(self):
-        saved={}
-        def receive(*args,**kwargs):
-            saved['parsed']=deepcopy(kwargs['parsed'])
-            saved['profile']=kwargs.get('source_profile')
-            return Checked(*args,**kwargs)
-        with patch('surface.compiler.modules.Checked',side_effect=receive):
-            checked=load(self.path)
-        parsed=saved['parsed']
-        parts=parsed.count_authority
-        replay=Checked('',parsed=deepcopy(parsed),source_profile=saved['profile'])
-        self.assertEqual(replay.api('snapshot'),checked.api('snapshot'))
-        root=checked.module
-        variants=[parts[:-1],(*parts,parts[0]),
-            tuple(replace(p,records=frozenset()) if p.module=='types' else p for p in parts),
-            tuple(replace(p,public=p.public|frozenset({'ghost'})) if p.module==root else p for p in parts),
-            tuple(replace(p,aliases=(('bad','absent'),)) if p.module==root else p for p in parts),
-            tuple(replace(p,aliases=(('cycle',root),)) if p.module=='types' else p for p in parts)]
-        for authority in variants:
-            altered=deepcopy(parsed)
-            altered.count_authority=authority
-            altered.records_approved=True
-            with self.assertRaises(Diagnostic):
-                Checked('',parsed=altered,source_profile=saved['profile'])
+    def test_record_declarations_and_imports_are_reloaded_after_edits(self):
+        original = load(self.path).api('snapshot')
+        changes = [
+            ('types.vive', 'pub record Header', 'record Header'),
+            ('types.vive', 'pub record Header', 'pub record Other'),
+            ('types.vive', 'module types;', 'module types; import capture as cycle;'),
+            ('source.vive', 'import capture as c;', 'import capture as wrong;'),
+        ]
+        for filename, old, new in changes:
+            path = self.root / filename
+            text = path.read_text()
+            with self.subTest(edit=old, replacement=new):
+                self.assertIn(old, text)
+                path.write_text(text.replace(old, new, 1))
+                with self.assertRaises(Diagnostic):
+                    load(self.path)
+                path.write_text(text)
+                self.assertEqual(load(self.path).api('snapshot'), original)
 
 
 if __name__=='__main__':

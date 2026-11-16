@@ -3,18 +3,14 @@
 No provider/Core/native calls belong in these Source-only tests.
 """
 from contextlib import contextmanager
-from dataclasses import replace
 import hashlib
 import json
 from pathlib import Path
-import subprocess
 import tempfile
 import unittest
-from unittest.mock import patch
 
-from surface.compiler.frontend import Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, export, load
+from surface.tests.structured_support import project, graph_sources
 from surface.tools import context
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -51,20 +47,6 @@ class RecordModules(unittest.TestCase):
     def setUpClass(cls):
         cls.cases = json.loads((PACKET / 'CASES.json').read_text())
 
-    def setUp(self):
-        original_popen = subprocess.Popen
-
-        def source_process(argv, *args, **kwargs):
-            # Public source revisions use Git's ordinary blob identity. Permit
-            # that exact read-only helper; Core/provider/native tools stay banned.
-            if argv != ['git', 'hash-object', '--no-filters', '--stdin']:
-                raise AssertionError('Source-only test launched a non-Git process')
-            return original_popen(argv, *args, **kwargs)
-
-        guard = patch.object(subprocess, 'Popen', side_effect=source_process)
-        guard.start()
-        self.addCleanup(guard.stop)
-
     @contextmanager
     def checked(self, files):
         with tempfile.TemporaryDirectory() as directory:
@@ -100,12 +82,11 @@ class RecordModules(unittest.TestCase):
                 self.assertEqual(checked.api(), expected_run_api())
                 self.assertEqual(checked.api('run'), expected_run_api())
                 self.assertNotIn('records', checked.api())
-                self.assertEqual(set(checked.resources), set())
-                self.assertEqual(set(checked.module_sources), set(files))
+                self.assertEqual(set(checked.observation['resources']), set())
+                self.assertEqual(set(graph_sources(checked)), set(files))
                 for strategy in ('inline', 'shared'):
                     with self.subTest(strategy=strategy):
-                        core, mapping = (Emitter(checked).program_export('run') if strategy == 'inline'
-                                         else emit_shared(checked, 'run'))
+                        core, mapping = export(checked, 'run', calls=strategy)
                         self.assertTrue(core)
                         self.assertTrue(mapping)
                         sources = set()
@@ -178,18 +159,18 @@ class RecordModules(unittest.TestCase):
         with self.checked(files) as (old, root):
             path = root / 'source.vive'
             entry_bytes = path.read_bytes()
+            old_sources = graph_sources(old)
             before = context.inspect(path, 'run', dependencies=True)
             target = root / edit['file']
             text = target.read_text()
             old_fragment, new_fragment = edit['replace_once']
             self.assertEqual(text.count(old_fragment), 1)
             target.write_text(text.replace(old_fragment, new_fragment))
-            self.assertFalse(old.module_graph.unchanged())
             after = context.inspect(path, 'run', dependencies=True)
             fresh = load(path)
             self.assertEqual(path.read_bytes(), entry_bytes)
             self.assertNotEqual(before['revision'], after['revision'])
-            self.assertNotEqual(old.module_sources['alpha.vive'], fresh.module_sources['alpha.vive'])
+            self.assertNotEqual(old_sources['alpha.vive'], graph_sources(fresh)['alpha.vive'])
             self.assertEqual(fresh.api(), old.api())
             self.assertEqual(before['records'], after['records'])
             self.assertEqual(before['domains'], after['domains'])
@@ -198,39 +179,25 @@ class RecordModules(unittest.TestCase):
 class RecordModuleAuthority(unittest.TestCase):
     """Informed recheck controls, separate from the frozen behavior packet."""
 
-    def linked(self):
-        from surface.compiler.checking import Checked
+    def files(self):
         cases = json.loads((PACKET / 'CASES.json').read_text())
-        files = fixture(cases['accepted'][0], cases)
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            for name, text in files.items():
-                (root / name).write_text(text)
-            with patch('surface.compiler.modules.Checked', wraps=Checked) as checking:
-                load(root / 'source.vive')
-            return files['source.vive'], checking.call_args.kwargs['parsed']
+        return fixture(cases['accepted'][0], cases)
 
-    def test_complete_partition_retains_unused_private_records(self):
-        source, parsed = self.linked()
-        self.assertEqual(set(parsed.records), {'alpha.Pair', 'alpha.Unused'})
-        declared = set().union(*(part.records for part in parsed.count_authority))
-        self.assertEqual(declared, set(parsed.records))
-        self.assertEqual(set(parsed.declaration_tokens), set(parsed.records))
+    def test_complete_graph_retains_unused_private_records(self):
+        program = project(self.files())
+        records = program.observation['records']
+        self.assertEqual(set(records), {'alpha.Pair', 'alpha.Unused'})
+        self.assertEqual(records['alpha.Unused'], [['mark', 'Bool']])
+        self.assertNotIn('alpha.Unused', program.api('run').get('records', {}))
 
-    def test_omitted_or_wrong_nominal_record_cannot_reuse_linked_approval(self):
-        from surface.compiler.checking import Checked
-        for intervention in ('omitted', 'wrong-nominal'):
-            with self.subTest(intervention=intervention):
-                source, parsed = self.linked()
-                if intervention == 'omitted':
-                    parsed.count_authority = tuple(replace(part,
-                        records=part.records - {'alpha.Unused'}) for part in parsed.count_authority)
-                else:
-                    parsed.records['alpha.Unused'] = parsed.records['alpha.Pair']
-                with self.assertRaises(Diagnostic) as caught:
-                    Checked(source, parsed=parsed)
-                self.assertEqual(caught.exception.code, 'S_RESOURCE')
-                self.assertIn('partition every current declaration', caught.exception.message)
+    def test_unused_record_edits_are_checked_against_the_current_module(self):
+        files = self.files()
+        for replacement in ['record Unused { mark:Missing; }', 'record Pair { mark:Bool; }']:
+            with self.subTest(replacement=replacement):
+                text = files['alpha.vive'].replace('record Unused { mark:Bool; }', replacement)
+                self.assertNotEqual(text, files['alpha.vive'])
+                with self.assertRaises(Diagnostic):
+                    project({**files, 'alpha.vive': text})
 
 
 if __name__ == '__main__':

@@ -4,9 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from surface.compiler.frontend import Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, export, load
 from surface.tools import export_groups as groups
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -26,8 +24,8 @@ class ViewExportGroups(unittest.TestCase):
                     self.assertEqual(plan['manifest']['core_admission'], 'not-run')
                     for item in plan['manifest']['entries']:
                         name = item['core_entry'] if bundle else None
-                        text, mapping = (Emitter(checked).program_export(item['entry'], export_name=name)
-                            if calls == 'inline' else emit_shared(checked, item['entry'], export_name=name))
+                        text, mapping = (export(checked, item['entry'], export_name=name)
+                            if calls == 'inline' else export(checked, item['entry'], export_name=name, calls="shared"))
                         self.assertEqual(item['api'], apis[kind + '/' + item['entry']])
                         self.assertEqual(plan['files'][item['core']], text)
                         self.assertEqual(json.loads(plan['files'][item['source_map']]),
@@ -38,7 +36,7 @@ class ViewExportGroups(unittest.TestCase):
             source = Path(directory) / 'source.vive'
             source.write_text((HERE / 'bytes.vive').read_text() +
                 '\nunused(edit input:Bytes)->Byte {return Byte(input[0]);}\n')
-            with self.assertRaises(groups.ExportGroupError) as error:
+            with self.assertRaises(Diagnostic) as error:
                 groups.prepare(source, ['read'])
             self.assertEqual(error.exception.code, 'S_EXPORT_GROUP')
 

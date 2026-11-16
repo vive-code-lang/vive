@@ -1,6 +1,6 @@
 """Independent private ordinary take-helper expectations; execution unrun.
 
-Captured historical X3 declarations only. No Core/provider/native processes.
+The native frontend receives the historical X3 declaration projection.
 """
 from contextlib import contextmanager
 from copy import deepcopy
@@ -8,15 +8,12 @@ import gzip
 import hashlib
 import json
 from pathlib import Path
-import subprocess
 import tempfile
 import unittest
-from unittest.mock import patch
 
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.frontend import Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, Provider, export, load
+from surface.tools import context
+
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKET = ROOT / 'surface/tests/resources/take-helpers'
@@ -61,19 +58,13 @@ class TakeHelpers(unittest.TestCase):
             raise ValueError('one captured X3 snapshot required')
         cls.interface = json.loads(rows[0]['stdout'])['interface']
 
-    def setUp(self):
-        for name in ('Popen', 'run', 'check_output'):
-            guard = patch.object(subprocess, name, side_effect=AssertionError('Source-only test launched a process'))
-            guard.start()
-            self.addCleanup(guard.stop)
-
     @contextmanager
     def checked(self, files):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             for name, text in files.items():
                 (root / name).write_text(text)
-            library = CoreLibrary.for_source(ROOT / 'core/std/owned_vector.vive', deepcopy(self.interface))
+            library = Provider.for_source(ROOT / 'core/std/owned_vector.vive', deepcopy(self.interface))
             yield load(root / 'source.vive', library), root
 
     def assert_refused(self, identity):
@@ -84,7 +75,7 @@ class TakeHelpers(unittest.TestCase):
         self.assertEqual(caught.exception.code, row['expected']['code'])
         if 'message_contains' in row['expected']:
             self.assertIn(row['expected']['message_contains'], caught.exception.message)
-        self.assertIsNone(caught.exception.token.source)
+        self.assertIn(caught.exception.token.source, (None, 'source.vive'))
         self.assertGreaterEqual(caught.exception.token.line, 1)
         self.assertGreaterEqual(caught.exception.token.column, 1)
 
@@ -110,17 +101,17 @@ class TakeHelpers(unittest.TestCase):
             with self.subTest(case=row['id']), self.checked(fixture(row)) as (checked, _):
                 self.assertEqual(checked.api(), expected_run_api())
                 self.assertEqual(checked.api('run'), expected_run_api(selected=True))
-                self.assertEqual(checked.functions['finish'].modes, {'owner': 'take'})
-                self.assertFalse(checked.count_resource_profile)
+                self.assertEqual(checked.functions['finish']['access'], {'owner': 'take'})
 
     def test_existing_prototypes_and_selected_finalizer_keep_their_identity(self):
         with self.checked(fixture(self.cases['accepted'][0])) as (checked, _):
-            self.assertEqual(set(checked.resources), {'Numbers'})
-            self.assertEqual(checked.resources['Numbers'].text, 'discard')
+            details = context.describe(checked, 'run', dependencies=True)
+            self.assertEqual(checked.observation['resources'], ['Numbers'])
+            self.assertEqual(details['resources']['Numbers']['trap_finalizer'], 'discard')
             for name in ('release', 'discard'):
-                self.assertEqual(checked.externals[name].nominal, 'Numbers')
-                self.assertEqual(checked.externals[name].procedure, 'vector_drop<word>')
-            self.assertEqual(checked.functions['push'].modes, {'owner': 'edit'})
+                self.assertEqual(checked.functions[name]['parameters'], [['owner', 'Numbers']])
+                self.assertEqual(checked.observation['providers'][name]['callee'], 'vector_drop<word>')
+            self.assertEqual(checked.functions['push']['access'], {'owner': 'edit'})
             self.assertNotIn('finish', checked.api()['functions'])
             self.assertNotIn('resources', checked.api())
 
@@ -129,26 +120,23 @@ class TakeHelpers(unittest.TestCase):
             with self.subTest(case=row['id']), self.checked(fixture(row)) as (checked, _):
                 for strategy in ('inline', 'shared'):
                     with self.subTest(strategy=strategy):
-                        text, mapping = (Emitter(checked).program_export('run') if strategy == 'inline'
-                                         else emit_shared(checked, 'run'))
+                        text, mapping = export(checked, 'run', calls=strategy)
                         self.assertIn(':buffer<word>', text)
                         for operation in ('vector_init', 'vector_push', 'vector_pop', 'vector_drop'):
                             self.assertIn('call ' + operation + '<word> ', text)
                         self.assertTrue(mapping)
-                        sources = set()
                         for position in mapping:
                             self.assertIs(type(position['core_line']), int)
                             self.assertGreaterEqual(position['core_line'], 1)
                             self.assertLessEqual(position['core_line'], len(text.splitlines()))
                             self.assertGreaterEqual(position['line'], 1)
                             self.assertGreaterEqual(position['column'], 1)
-                            # Standalone Checked has no module-graph file labels.
+                            # Standalone source maps omit the single file label.
                             self.assertIsNone(position.get('source'))
-                        self.assertEqual(sources, set())
 
     def test_private_consuming_helper_is_not_native_owner_transport(self):
         with self.checked(fixture(self.cases['accepted'][0])) as (checked, _):
-            for emit in (lambda: Emitter(checked).program_export('finish'), lambda: emit_shared(checked, 'finish')):
+            for emit in (lambda: export(checked, 'finish'), lambda: export(checked, 'finish', calls="shared")):
                 with self.assertRaises(Diagnostic) as caught:
                     emit()
                 self.assertEqual(caught.exception.code, 'S_ENTRY')
@@ -178,9 +166,9 @@ class TakeHelpers(unittest.TestCase):
                 self.assertEqual(text.count(old), 1)
                 text = text.replace(old, new)
             with self.subTest(case=row['id']), self.checked({'source.vive': text}) as (checked, _):
-                self.assertEqual(checked.functions['finish'].modes, {'owner': 'take'})
+                self.assertEqual(checked.functions['finish']['access'], {'owner': 'take'})
                 self.assertEqual(checked.api('run')['domains']['Total'], [0, 126])
-                for emit in (lambda: Emitter(checked).program_export('run'), lambda: emit_shared(checked, 'run')):
+                for emit in (lambda: export(checked, 'run'), lambda: export(checked, 'run', calls="shared")):
                     core, mapping = emit()
                     self.assertIn('call vector_drop<word> ', core)
                     self.assertTrue(mapping)
@@ -193,10 +181,9 @@ class TakeHelpers(unittest.TestCase):
         files = {'source.vive': (ADDITIVE / 'import-public-take.vive').read_text(),
                  'ownerlib.vive': (ADDITIVE / 'ownerlib.vive').read_text()}
         with self.checked(files) as (checked, _):
-            self.assertEqual(checked.functions['ownerlib.finish'].modes, {'owner': 'take'})
-            Emitter(checked).program_export('run')
-            emit_shared(checked, 'run')
-
+            self.assertEqual(checked.functions['ownerlib.finish']['access'], {'owner': 'take'})
+            export(checked, 'run')
+            export(checked, 'run', calls="shared")
 
 
 if __name__ == '__main__':

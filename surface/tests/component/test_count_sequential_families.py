@@ -9,15 +9,12 @@ import gzip
 import hashlib
 import json
 from pathlib import Path
-import subprocess
 import tempfile
 import unittest
-from unittest.mock import patch
 
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.frontend import Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, Provider, export, load
+from surface.tests.structured_support import count_nodes, resource_finalizer
+
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKET = ROOT / 'surface/tests/collections/counted/sequential'
@@ -69,31 +66,25 @@ class CountSequentialFamilies(unittest.TestCase):
             raise ValueError('one captured X3 snapshot required')
         cls.interface = json.loads(rows[0]['stdout'])['interface']
 
-    def setUp(self):
-        for name in ('Popen', 'run', 'check_output'):
-            guard = patch.object(subprocess, name, side_effect=AssertionError('Source-only test launched a process'))
-            guard.start()
-            self.addCleanup(guard.stop)
-
     @contextmanager
     def checked(self, files, entry='source.vive'):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             for name, text in files.items():
                 (root / name).write_text(text)
-            library = CoreLibrary.for_source(ROOT / 'core/std/owned_vector.vive', deepcopy(self.interface))
+            library = Provider.for_source(ROOT / 'core/std/owned_vector.vive', deepcopy(self.interface))
             yield load(root / entry, library), root
 
     def case(self, identity):
         return next(row for row in self.cases['accepted'] if row['id'] == identity)
 
     def assert_identities(self, checked, families=('alpha', 'beta')):
-        self.assertEqual(set(checked.resources), {name + '.Numbers' for name in families})
+        self.assertEqual(set(checked.observation['resources']), {name + '.Numbers' for name in families})
         for name in families:
-            self.assertEqual(checked.resources[name + '.Numbers'].text, name + '.discard')
-            self.assertEqual(checked.functions[name + '.fill'].modes, {'numbers': 'edit'})
-            self.assertEqual(checked.externals[name + '.push'].nominal, name + '.Numbers')
-            self.assertEqual(checked.externals[name + '.push'].procedure, 'vector_push<word>')
+            self.assertEqual(resource_finalizer(checked, name + '.Numbers'), name + '.discard')
+            self.assertEqual(checked.functions[name + '.fill']['access'], {'numbers': 'edit'})
+            self.assertEqual(checked.functions[name + '.push']['parameters'][0][1], name + '.Numbers')
+            self.assertEqual(checked.observation['providers'][name + '.push']['callee'], 'vector_push<word>')
 
     def assert_refused(self, identity):
         row = next(item for item in self.cases['refused'] if item['id'] == identity)
@@ -132,7 +123,7 @@ class CountSequentialFamilies(unittest.TestCase):
             self.assertEqual(checked.api(), expected_run_api())
             self.assertEqual(checked.api('run'), expected_run_api())
             self.assert_identities(checked)
-            self.assertFalse(checked.count_resource_profile)
+            self.assertFalse(count_nodes(checked) and checked.observation['resources'])
 
     def test_sequential_count_preserves_nominals_and_adopts_nominal_diagnostic(self):
         files = fixture(self.case('P01-sequential-public-count-helpers'), self.cases)
@@ -140,7 +131,7 @@ class CountSequentialFamilies(unittest.TestCase):
             self.assertEqual(checked.api(), expected_run_api())
             self.assertEqual(checked.api('run'), expected_run_api())
             self.assert_identities(checked)
-            self.assertTrue(checked.count_resource_profile)
+            self.assertTrue(count_nodes(checked))
         # Explicit post-freeze adoption: #330 N05's former blanket singleton-
         # family S_RESOURCE refusal is superseded by its real nominal error.
         # Keep its historical CASES untouched and assert that old forecast exists.
@@ -164,8 +155,7 @@ class CountSequentialFamilies(unittest.TestCase):
             with self.subTest(case=row['id']), self.checked(files) as (checked, _):
                 for strategy in ('inline', 'shared'):
                     with self.subTest(strategy=strategy):
-                        text, mapping = (Emitter(checked).program_export('run') if strategy == 'inline'
-                                         else emit_shared(checked, 'run'))
+                        text, mapping = export(checked, 'run', calls=strategy)
                         self.assertIn(':buffer<word>', text)
                         for operation in ('vector_init', 'vector_push', 'vector_pop', 'vector_drop'):
                             self.assertIn('call ' + operation + '<word> ', text)
@@ -199,7 +189,7 @@ class CountSequentialFamilies(unittest.TestCase):
                     'result': {'Result': [name + '.Done', name + '.Refused']},
                     'surface_only': True, 'access': {'numbers': 'edit'}})
                 self.assertNotIn('discard', checked.api()['functions'])
-                for emit in (lambda: Emitter(checked).program_export('fill'), lambda: emit_shared(checked, 'fill')):
+                for emit in (lambda: export(checked, 'fill'), lambda: export(checked, 'fill', calls='shared')):
                     with self.assertRaises(Diagnostic) as caught:
                         emit()
                     self.assertEqual(caught.exception.code, 'S_ENTRY')
@@ -231,8 +221,8 @@ class CountSequentialFamilies(unittest.TestCase):
         with self.checked(files) as (checked, _):
             self.assert_identities(checked, ('alpha', 'beta', 'gamma'))
             self.assertEqual(checked.api(), expected_run_api(three=True))
-            self.assertTrue(checked.count_resource_profile)
-            for emit in (lambda: Emitter(checked).program_export('run'), lambda: emit_shared(checked, 'run')):
+            self.assertTrue(count_nodes(checked))
+            for emit in (lambda: export(checked, 'run'), lambda: export(checked, 'run', calls='shared')):
                 text, mapping = emit()
                 self.assertIn('call vector_push<word> ', text)
                 self.assertEqual({row['source'] for row in mapping if row.get('source')},
@@ -243,14 +233,14 @@ class CountSequentialFamilies(unittest.TestCase):
         files = {'pair.vive': (ADDITIVE / 'pair.vive').read_text(),
                  'source.vive': (ADDITIVE / 'source-pair.vive').read_text()}
         with self.checked(files) as (checked, _):
-            self.assertEqual(set(checked.resources), {'pair.Left', 'pair.Right'})
-            self.assertTrue(checked.count_resource_profile)
+            self.assertEqual(set(checked.observation['resources']), {'pair.Left', 'pair.Right'})
+            self.assertTrue(count_nodes(checked))
             for name in ('left', 'right'):
                 nominal = 'pair.' + name.capitalize()
-                self.assertEqual(checked.resources[nominal].text, 'pair.discard_' + name)
-                self.assertEqual(checked.functions['pair.fill_' + name].modes, {'owner': 'edit'})
-                self.assertEqual(checked.externals['pair.push_' + name].nominal, nominal)
-                self.assertEqual(checked.externals['pair.push_' + name].procedure, 'vector_push<word>')
+                self.assertEqual(resource_finalizer(checked, nominal), 'pair.discard_' + name)
+                self.assertEqual(checked.functions['pair.fill_' + name]['access'], {'owner': 'edit'})
+                self.assertEqual(checked.functions['pair.push_' + name]['parameters'][0][1], nominal)
+                self.assertEqual(checked.observation['providers']['pair.push_' + name]['callee'], 'vector_push<word>')
             api = checked.api('run')
             self.assertEqual(api['functions']['run'], {
                 'parameters': [['count', 'pair.Count'], ['seed', 'pair.Item']],

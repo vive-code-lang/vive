@@ -1,18 +1,14 @@
-"""Frozen host-text controls; no provider/compiler processes in Source tests."""
+"""Frozen host-text controls using supplied provider declarations."""
 from contextlib import contextmanager
 from copy import deepcopy
 import json
+import re
 from pathlib import Path
-import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
 
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.frontend import Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.profiles import SourceProfile
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, Provider, bind_inputs, export, load, request
 from surface.tools import context
 
 ROOT=Path(__file__).resolve().parents[3]
@@ -34,18 +30,15 @@ class HostText(unittest.TestCase):
         cls.interface=json.loads((HERE/'provider-interface.json').read_text())
 
     def setUp(self):
-        for name in ('Popen','run','check_output'):
-            guard=patch.object(subprocess,name,side_effect=AssertionError('Source-only test launched process'))
-            guard.start();self.addCleanup(guard.stop)
-        guard=patch('surface.compiler.core_interface.read_projection',side_effect=AssertionError('Source-only test queried provider'))
+        guard=patch('surface.tools.core_interface.read_projection',side_effect=AssertionError('Source-only test queried provider'))
         guard.start();self.addCleanup(guard.stop)
 
     @contextmanager
     def checked(self,text,metadata=None):
         with tempfile.TemporaryDirectory() as directory:
             root=Path(directory);(root/'source.vive').write_text(text)
-            library=CoreLibrary.for_source(HERE/'provider.vive',deepcopy(self.interface if metadata is None else metadata),root)
-            yield load(root/'source.vive',library,source_profile=SourceProfile.READONLY_BYTES)
+            library=Provider.for_source(HERE/'provider.vive',deepcopy(self.interface if metadata is None else metadata),root)
+            yield load(root/'source.vive',library,source_profile='readonly-bytes')
 
     def test_frozen_values_keep_false_distinct_from_trap(self):
         self.assertEqual([r['expected']['value'] for r in self.cases['behaviors']],
@@ -77,7 +70,7 @@ class HostText(unittest.TestCase):
                 for entry in ['run','different','same']:
                     for style in ['inline','shared']:
                         with self.subTest(source=source,entry=entry,style=style):
-                            core,mapping=Emitter(checked).program_export(entry) if style=='inline' else emit_shared(checked,entry)
+                            core,mapping=export(checked, entry, calls=style)
                             self.assertTrue(mapping)
                             self.assertTrue(all(1<=r['core_line']<=len(core.splitlines()) for r in mapping))
                             if source=='candidate.vive':
@@ -87,15 +80,27 @@ class HostText(unittest.TestCase):
 
     def test_index_calls_are_registered_once_per_authored_occurrence(self):
         with self.checked((HERE/'candidate.vive').read_text()) as checked:
-            calls=[node for node in checked.nodes if node.kind=='call' and str(node.value).endswith('position')]
-            self.assertEqual(len(calls),6)
-            self.assertEqual(len(calls),len({id(node) for node in calls}))
+            functions = request('inspect', **checked.fields, observations=True)['functions']
+            source = (HERE / 'candidate.vive').read_text().splitlines()
+            sites = [
+                (expr['line'], expr['column'])
+                for entry in ('run', 'different', 'same')
+                for expr in functions[entry]['expressions']
+                if expr['type'] == 'Pos' and
+                source[expr['line'] - 1][expr['column'] - 1:].startswith('position(')
+            ]
+            expected = [(line, match.start() + 1)
+                        for line, body in enumerate(source, 1) if 'return ' in body and '[' in body
+                        for match in re.finditer(r'\bposition\(', body)]
+            self.assertEqual(len(expected), 6)
+            self.assertCountEqual(sites, expected)
 
     def test_frozen_refusals_keep_adopted_codes(self):
         for row in self.cases['refused']:
-            with self.subTest(case=row['id']),self.assertRaises(Diagnostic) as caught:
-                with self.checked(source_for(row)):pass
-            self.assertEqual(caught.exception.code,row['proposed_code'])
+            with self.subTest(case=row['id']):
+                with self.assertRaises(Diagnostic) as caught:
+                    with self.checked(source_for(row)):pass
+                self.assertEqual(caught.exception.code,row['proposed_code'])
 
     def test_complete_exact_public_schema_is_required(self):
         for row in self.cases['authority_controls']:
@@ -109,15 +114,16 @@ class HostText(unittest.TestCase):
                 member=next(f for f in nominal['fields'] if f['name']=='name')
                 member['ty']={'kind':'word'}
             else:data['nominals'].remove(nominal)
-            with self.subTest(case=identity),self.assertRaises(Diagnostic) as caught:
-                with self.checked((HERE/row['source']).read_text(),data):pass
-            self.assertEqual(caught.exception.code,row['proposed_code'])
+            with self.subTest(case=identity):
+                with self.assertRaises(Diagnostic) as caught:
+                    with self.checked((HERE/row['source']).read_text(),data):pass
+                self.assertEqual(caught.exception.code,row['proposed_code'])
 
     def test_ordinary_scalar_and_bool_comparisons_keep_their_existing_types(self):
         text=(HERE/'candidate.vive').read_text()+'\npub scalar(n:Wide)->Bool { return (n == 0) || (true != false); }\n'
         with self.checked(text) as checked:
             self.assertEqual(checked.api('scalar')['functions']['scalar']['result'],'Bool')
-            core,_=Emitter(checked).program_export('scalar')
+            core,_=export(checked, 'scalar')
             self.assertNotIn('str-eq ',core)
         text=(HERE/'candidate.vive').read_text()+'\nbad(n:Wide)->Bool { return n == true; }\n'
         with self.assertRaises(Diagnostic) as caught:
@@ -126,7 +132,7 @@ class HostText(unittest.TestCase):
 
     def test_standalone_word_transport_does_not_grant_host_inputs(self):
         with self.checked((HERE/'candidate.vive').read_text()) as checked:
-            with self.assertRaises(Diagnostic) as caught:Emitter(checked).program('run',[])
+            with self.assertRaises(Diagnostic) as caught:bind_inputs(checked, 'run',[])
             self.assertEqual(caught.exception.code,'S_VIEW')
 
 

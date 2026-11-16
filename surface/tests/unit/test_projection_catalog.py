@@ -1,12 +1,10 @@
-"""Synthetic metadata/AST helper controls; no query or language qualification."""
+"""Native projection checks with synthetic Core declaration metadata."""
 from copy import deepcopy
 from pathlib import Path
-from types import SimpleNamespace
 import unittest
 
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.model import Diagnostic, Function, HostType, Token, Type
-from surface.compiler.projection_catalog import expand
+from surface.tests.native import Diagnostic, Provider, check
+
 
 
 PROVIDER = Path(__file__).resolve().parents[1] / 'host-ordering/algorithm/provider.vive'
@@ -29,86 +27,62 @@ def interface():
     return dict(nominals=[record('Container')], procedures=[procedure()])
 
 
-def fixture(names=('read_size',), result='Observation'):
-    members = tuple(Token(name, 4, 7 + index * 12, 'fixture.vive') for index, name in enumerate(names))
-    parser = SimpleNamespace(core_projection_groups=[dict(members=members, result=result,
-        start=Token('core', 4, 1, 'fixture.vive'), end=Token(';', 4, 50, 'fixture.vive'))])
-    functions = {token.text: Function(token.text, token, False, [], result, None) for token in members}
-    return parser, functions
+def fixture(names=('read_size',)):
+    return ('module projection; domain Count=0..4294967295; sum Observation {Err,Ok(Count)}\n'
+            'core {' + ','.join(names) + '}->Observation;\n'
+            'pub run(view input:host Container)->Observation{return read_size(input);}')
 
 
 def library(data=None, **flags):
-    return CoreLibrary(PROVIDER, interface() if data is None else data,
+    return Provider(PROVIDER, interface() if data is None else data,
                        experimental_word_outcomes=True, source_host_bindings=True, **flags)
 
 
 class ProjectionCatalog(unittest.TestCase):
     def refused(self, data, *, provider=None):
-        parser, functions = fixture()
-        original = functions['read_size']
-        if provider is None:
-            provider = library()
-            provider.interface = data  # Exercise the consumer boundary, not constructor preconditions.
         with self.assertRaises(Diagnostic) as caught:
-            expand(parser, functions, provider)
+            check(fixture(), library(data) if provider is None else provider, source_profile='readonly-bytes')
         self.assertEqual(caught.exception.code, 'S_LIBRARY')
-        self.assertIs(caught.exception.token, parser.core_projection_groups[0]['members'][0])
-        self.assertIs(functions['read_size'], original)
+        self.assertGreaterEqual(caught.exception.token.line, 1)
 
-    def test_fresh_signature_retains_explicit_result_without_magic_names(self):
-        parser, functions = fixture()
-        data = interface(); before = deepcopy(data)
-        expand(parser, functions, library(data))
-        fn = functions['read_size']
-        self.assertFalse(fn.public)
-        self.assertEqual([(a.text, b.text) for a, b in fn.params], [('source', 'Container')])
-        self.assertEqual(fn.annotations, {'source': HostType('Container')})
-        self.assertEqual(fn.modes, {'source': 'view'})
-        self.assertEqual(fn.result, 'Observation')
-        self.assertEqual((fn.body, fn.core_target, fn.parameter_types, fn.bindings), (None, None, [], []))
-        self.assertEqual(fn.projection_origin['start'], {'line': 4, 'column': 1, 'source': 'fixture.vive'})
-        self.assertEqual(data, before)
+    def test_signature_uses_the_declared_result_and_provider_parameter(self):
+        data = interface()
+        original = deepcopy(data)
+        program = check(fixture(), library(data), source_profile='readonly-bytes')
+        fn = program.functions['read_size']
+        self.assertFalse(fn['public'])
+        self.assertEqual(fn['parameters'], [['source', {'host': 'Container'}]])
+        self.assertEqual(fn['access'], {'source': 'view'})
+        self.assertEqual(fn['result'], 'Observation')
+        self.assertEqual(data, original)
 
-    def test_refresh_replaces_checked_state_and_uses_current_metadata(self):
-        parser, functions = fixture()
+    def test_refresh_uses_current_provider_parameter(self):
         provider = library()
-        expand(parser, functions, provider)
-        previous = functions['read_size']
-        previous.parameter_types.append(Type('Old'))
-        previous.bindings.append(object())
-        previous.annotations['source'] = HostType('Old')
+        original = check(fixture(), provider, source_profile='readonly-bytes')
         provider.interface['procedures'][0]['formals'][0]['name'] = 'current'
-        expand(parser, functions, provider)
-        current = functions['read_size']
-        self.assertIsNot(current, previous)
-        self.assertEqual(current.parameter_types, [])
-        self.assertEqual(current.bindings, [])
-        self.assertEqual(current.annotations, {'current': HostType('Container')})
-        self.assertEqual(parser.core_projection_groups[0]['result'], 'Observation')
+        current = check(fixture(), provider, source_profile='readonly-bytes')
+        self.assertEqual(current.functions['read_size']['parameters'], [['current', {'host': 'Container'}]])
+        self.assertEqual(original.functions['read_size']['parameters'], [['source', {'host': 'Container'}]])
 
     def test_output_position_is_not_confused_with_input_parameter_order(self):
-        data = interface(); data['procedures'][0]['formals'].reverse()
-        # Output names are Core-only and do not become Source parameters.
+        data = interface()
+        data['procedures'][0]['formals'].reverse()
         data['procedures'][0]['formals'][0]['name'] = 'return'
-        parser, functions = fixture()
-        expand(parser, functions, library(data))
-        self.assertEqual(functions['read_size'].params[0][0].text, 'source')
+        program = check(fixture(), library(data), source_profile='readonly-bytes')
+        self.assertEqual(program.functions['read_size']['parameters'], [['source', {'host': 'Container'}]])
 
-    def test_group_failure_does_not_partially_replace_earlier_stubs(self):
-        parser, functions = fixture(('read_size', 'absent'))
-        originals = dict(functions)
-        with self.assertRaises(Diagnostic): expand(parser, functions, library())
-        self.assertTrue(all(functions[name] is fn for name, fn in originals.items()))
+    def test_group_is_rejected_as_a_whole_and_next_request_starts_clean(self):
+        with self.assertRaises(Diagnostic) as caught:
+            check(fixture(('read_size', 'absent')), library(), source_profile='readonly-bytes')
+        self.assertEqual(caught.exception.code, 'S_LIBRARY')
+        self.assertIn('read_size', check(fixture(), library(), source_profile='readonly-bytes').functions)
 
     def test_no_group_preserves_ordinary_core_function_and_needs_no_provider(self):
-        token = Token('core', 1, 1)
-        fn = Function('core', token, False, [], 'N', [])
-        functions = {'core': fn}
-        expand(SimpleNamespace(), functions, None)
-        self.assertIs(functions['core'], fn)
-        parser, stubs = fixture()
-        with self.assertRaises(Diagnostic): expand(parser, stubs, None)
-        raw = CoreLibrary(PROVIDER, interface(), experimental_word_outcomes=True)
+        plain = check('module plain; pub core()->Bool{return true;}')
+        self.assertEqual(plain.functions['core']['result'], 'Bool')
+        with self.assertRaises(Diagnostic):
+            check(fixture(), source_profile='readonly-bytes')
+        raw = Provider(PROVIDER, interface(), experimental_word_outcomes=True)
         self.refused(interface(), provider=raw)
 
     def test_exact_authority_and_schema_closure(self):

@@ -1,7 +1,7 @@
 """R2 Source controls against frozen cases and recorded/synthetic metadata.
 
-No Core query, Reference execution or native process may run in this suite.
-Actual provider admission and application behavior have separate receivers.
+The native Surface frontend checks each source against supplied provider declarations.
+Separate receivers exercise Core admission and application behavior.
 """
 from copy import deepcopy
 import gzip
@@ -9,15 +9,9 @@ import hashlib
 import importlib.util
 import json
 from pathlib import Path
-import tempfile
 import unittest
-from unittest.mock import patch
 
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.failure_scopes import walk
-from surface.compiler.model import Diagnostic
-from surface.compiler.modules import load
-from surface.compiler.profiles import SourceProfile
+from surface.tests.native import Diagnostic, Provider, export, load, request
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKET = ROOT / 'surface/tests/resources/count-iteration/scopes'
@@ -33,10 +27,6 @@ class CountScopeSource(unittest.TestCase):
             'docs/research/results/surface-count-resource/prerequisites.json.gz').read_bytes()))
         cls.reader = json.loads(next(row['stdout'] for row in receipt['commands']
             if row['label'] == 'legacy-provider-snapshot'))['interface']
-
-    def setUp(self):
-        no_process = patch('subprocess.Popen', side_effect=AssertionError('Source-only test launched a process'))
-        no_process.start(); self.addCleanup(no_process.stop)
 
     def library(self, kind):
         interface = deepcopy(self.reader)
@@ -57,12 +47,10 @@ class CountScopeSource(unittest.TestCase):
             terminal['formals'][0]['err'] = True
             interface['procedures'].append(terminal)
             provider = PACKET / 'providers/retained.vive'
-        return CoreLibrary.for_source(provider, interface)
+        return Provider.for_source(provider, interface)
 
-    def checked(self, text, kind='reader', profile=SourceProfile.READONLY_BYTES):
-        with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / 'source.vive'; path.write_text(text)
-            return load(path, self.library(kind), source_profile=profile)
+    def checked(self, text, kind='reader', profile='readonly-bytes'):
+        return load(PACKET / 'source.vive', self.library(kind), source=text, source_profile=profile)
 
     def test_frozen_admission_cases_have_specific_outcomes_and_no_raw_markers(self):
         units = cases.fixture_inventory(lambda revision, name: (ROOT / name).read_bytes())
@@ -82,10 +70,16 @@ class CountScopeSource(unittest.TestCase):
                     self.assertEqual(api, cases.public_api(unit['text'], unit['entries']))
                     self.assertEqual(fingerprint, hashlib.sha256(json.dumps(
                         api, sort_keys=True, separators=(',', ':')).encode()).hexdigest())
-                    self.assertTrue(checked.failure_scope_report['ordinary_custody_rechecked'])
-                    self.assertFalse(any(n.kind == 'failure_scope' for f in checked.functions.values() for n in walk(f.body)))
-                    expected = SourceProfile.READONLY_BYTES if unit['category'] == 'eligible' else SourceProfile.CONTROL
-                    self.assertIs(checked.source_profile, expected)
+                    report = checked.observation['failure_scope_report']
+                    self.assertTrue(report['ownership_checked'])
+                    self.assertGreater(report['marked_owners'], 0)
+                    context = request('authoring-context', **checked.fields, entry=unit['entries'][0])
+                    expected = 'readonly-bytes' if unit['category'] == 'eligible' else 'control'
+                    self.assertEqual(context['source_profile'], expected)
+                    for entry in unit['entries']:
+                        core, mappings = export(checked, entry, calls='shared')
+                        self.assertNotIn('using ', core)
+                        self.assertTrue(mappings, entry)
 
     def test_additional_profile_refusals_remain_specific(self):
         packet = json.loads((PACKET / 'refusals/cases.json').read_text())
@@ -106,7 +100,7 @@ class CountScopeSource(unittest.TestCase):
     def test_raw_control_does_not_gain_count_admission(self):
         text = (PACKET / 'reader.vive.in').read_text().replace('@POLICY@', 'keep')
         with self.assertRaises(Diagnostic) as caught:
-            self.checked(text, profile=SourceProfile.CONTROL)
+            self.checked(text, profile='control')
         self.assertEqual(caught.exception.code, 'S_UNSUPPORTED')
 
     def test_mixed_count_loops_locate_the_marker_and_legacy_while_stays_compatible(self):

@@ -4,9 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from surface.compiler.frontend import Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, export, load
 from surface.tests.resource_forwarding_fixtures import CORPUS, HERE, cases_for, fixture, refuse
 from surface.tests.component.test_resource_modules import library
 from surface.tools import context, edit
@@ -23,13 +21,13 @@ class ResourceForwarders(unittest.TestCase):
                              [['value', 'worker.Value']])
             self.assertEqual(aliases.api('mirrored')['functions']['mirrored']['result'], 'mirror.Report')
             self.assertNotIn('Lease', json.dumps(aliases.api()))
-            for name in ('worker', 'mirror'):
-                self.assertEqual(aliases.resources[name+'.Lease'].text, name+'.finish')
-                self.assertEqual(aliases.externals[name+'.finish'].procedure, 'finish')
+            for entry, name in (('ordinary', 'worker'), ('mirrored', 'mirror')):
+                details = context.describe(aliases, entry, dependencies=True)
+                self.assertEqual(details['resources'][name+'.Lease']['trap_finalizer'], name+'.finish')
+                self.assertEqual(aliases.observation['providers'][name+'.finish']['callee'], 'finish')
             for entry in CORPUS['entries']:
                 for strategy in ('inline', 'shared'):
-                    source, mapping = (Emitter(aliases).program_export(entry) if strategy == 'inline'
-                                       else emit_shared(aliases, entry))
+                    source, mapping = export(aliases, entry, calls=strategy)
                     self.assertIn('call finish ', source)
                     self.assertNotIn('call worker.finish ', source)
                     self.assertNotIn('call mirror.finish ', source)

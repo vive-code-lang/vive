@@ -5,9 +5,8 @@ import shutil
 import tempfile
 import unittest
 
-from surface.compiler.frontend import Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, export, load
+
 
 HERE = Path(__file__).resolve().parents[1]/'modules/lexical'
 
@@ -17,21 +16,20 @@ class ModuleLexical(unittest.TestCase):
         for root in ('entry.vive','clean.vive'):
             checked=load(HERE/root)
             for name in ('next','wrapped','bound','assigned','inferred_scalar'):
-                self.assertEqual(checked.calls['units.'+name],{'units.Ok'})
-            self.assertEqual(checked.calls['units.later'],{'units.Err'})
-            self.assertEqual(checked.calls['units.through'],{'units.accept','units.Ok'})
-            self.assertEqual(checked.calls['units.failed'],set())
-            self.assertEqual(checked.calls['domaincase.wrapped'],set())
-            self.assertEqual(checked.calls['qualified'],{'exposed.Ok'})
-            self.assertEqual(checked.calls['qualified_err'],{'exposed.Err'})
+                self.assertEqual(set(checked.functions['units.'+name]['calls']),{'units.Ok'})
+            self.assertEqual(set(checked.functions['units.later']['calls']),{'units.Err'})
+            self.assertEqual(set(checked.functions['units.through']['calls']),{'units.accept','units.Ok'})
+            self.assertEqual(set(checked.functions['units.failed']['calls']),set())
+            self.assertEqual(set(checked.functions['domaincase.wrapped']['calls']),set())
+            self.assertEqual(set(checked.functions['qualified']['calls']),{'exposed.Ok'})
+            self.assertEqual(set(checked.functions['qualified_err']['calls']),{'exposed.Err'})
 
     def test_unrelated_root_helpers_do_not_change_lowered_behavior(self):
         for strategy in ('inline','shared'):
             codes=[]
             for root in ('entry.vive','clean.vive'):
                 checked=load(HERE/root)
-                code,_=(Emitter(checked).program_export('wrapped') if strategy=='inline'
-                        else emit_shared(checked,'wrapped'))
+                code,_=export(checked, 'wrapped', calls=strategy)
                 codes.append(code)
             self.assertEqual(codes[0],codes[1])
 

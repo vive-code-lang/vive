@@ -9,15 +9,12 @@ import gzip
 import hashlib
 import json
 from pathlib import Path
-import subprocess
 import tempfile
 import unittest
-from unittest.mock import patch
 
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.frontend import Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, Provider, export, load
+from surface.tests.structured_support import count_nodes, resource_finalizer, graph_sources
+
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKET = ROOT / 'surface/tests/collections/counted/imported'
@@ -74,19 +71,13 @@ class CountImportedHelpers(unittest.TestCase):
             raise ValueError('one captured X3 snapshot required')
         cls.interface = json.loads(rows[0]['stdout'])['interface']
 
-    def setUp(self):
-        for name in ('Popen', 'run', 'check_output'):
-            guard = patch.object(subprocess, name, side_effect=AssertionError('Source-only test launched a process'))
-            guard.start()
-            self.addCleanup(guard.stop)
-
     @contextmanager
     def checked(self, files, entry='source.vive'):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             for name, text in files.items():
                 (root / name).write_text(text)
-            library = CoreLibrary.for_source(ROOT / 'core/std/owned_vector.vive', deepcopy(self.interface))
+            library = Provider.for_source(ROOT / 'core/std/owned_vector.vive', deepcopy(self.interface))
             yield load(root / entry, library), root
 
     def case(self, identity):
@@ -95,8 +86,8 @@ class CountImportedHelpers(unittest.TestCase):
     def assert_public_run(self, checked):
         self.assertEqual(checked.api(), expected_run_api())
         self.assertEqual(checked.api('run'), expected_run_api())
-        self.assertEqual(set(checked.resources), {'bag.Numbers'})
-        self.assertEqual(checked.resources['bag.Numbers'].text, 'bag.discard')
+        self.assertEqual(set(checked.observation['resources']), {'bag.Numbers'})
+        self.assertEqual(resource_finalizer(checked, 'bag.Numbers'), 'bag.discard')
 
     def assert_refused(self, identity):
         row = next(item for item in self.cases['refused'] if item['id'] == identity)
@@ -144,23 +135,23 @@ class CountImportedHelpers(unittest.TestCase):
         for identity in ('P01-private-root-count', 'P02-private-root-while'):
             with self.subTest(case=identity), self.checked(fixture(self.case(identity), self.cases)) as (checked, _):
                 self.assert_public_run(checked)
-                self.assertEqual(checked.functions['fill'].modes, {'numbers': 'edit'})
+                self.assertEqual(checked.functions['fill']['access'], {'numbers': 'edit'})
                 self.assertNotIn('fill', checked.api()['functions'])
-                self.assertEqual(bool(checked.count_resource_profile), identity == 'P01-private-root-count')
+                self.assertEqual(bool(count_nodes(checked)), identity == 'P01-private-root-count')
 
     def test_policy_count_while_and_captured_endpoint_preserve_scalar_api(self):
         for identity in ('P03-public-policy-count', 'P04-public-policy-while', 'P05-policy-captured-endpoint'):
             with self.subTest(case=identity), self.checked(fixture(self.case(identity), self.cases)) as (checked, _):
                 self.assert_public_run(checked)
-                self.assertEqual(checked.functions['policy.fill'].modes, {'numbers': 'edit'})
-                self.assertEqual(bool(checked.count_resource_profile), identity != 'P04-public-policy-while')
-                self.assertEqual(set(checked.module_sources), {'bag.vive', 'policy.vive', 'source.vive'})
+                self.assertEqual(checked.functions['policy.fill']['access'], {'numbers': 'edit'})
+                self.assertEqual(bool(count_nodes(checked)), identity != 'P04-public-policy-while')
+                self.assertEqual(set(graph_sources(checked)), {'bag.vive', 'policy.vive', 'source.vive'})
 
     def test_two_import_aliases_keep_one_canonical_family(self):
         files = fixture(self.case('P06-two-aliases-one-family'), self.cases)
         with self.checked(files) as (checked, _):
             self.assert_public_run(checked)
-            self.assertTrue(checked.count_resource_profile)
+            self.assertTrue(count_nodes(checked))
         with self.checked(files, entry='policy.vive') as (checked, _):
             self.assertEqual(checked.api('fill')['functions']['fill']['parameters'][0],
                              ['numbers', 'bag.Numbers'])
@@ -176,7 +167,7 @@ class CountImportedHelpers(unittest.TestCase):
                 'result': {'Result': ['bag.Done', 'bag.Refused']},
                 'surface_only': True, 'access': {'numbers': 'edit'}})
             self.assertNotIn('Tiny', api['domains'])
-            for emit in (lambda: Emitter(checked).program_export('fill'), lambda: emit_shared(checked, 'fill')):
+            for emit in (lambda: export(checked, 'fill'), lambda: export(checked, 'fill', calls='shared')):
                 with self.assertRaises(Diagnostic) as caught:
                     emit()
                 self.assertEqual(caught.exception.code, 'S_ENTRY')
@@ -187,8 +178,7 @@ class CountImportedHelpers(unittest.TestCase):
             with self.subTest(case=identity), self.checked(files) as (checked, _):
                 for strategy in ('inline', 'shared'):
                     with self.subTest(strategy=strategy):
-                        text, mapping = (Emitter(checked).program_export('run') if strategy == 'inline'
-                                         else emit_shared(checked, 'run'))
+                        text, mapping = export(checked, 'run', calls=strategy)
                         self.assertIn(':buffer<word>', text)
                         for operation in ('vector_init', 'vector_push', 'vector_pop', 'vector_drop'):
                             self.assertIn('call ' + operation + '<word> ', text)

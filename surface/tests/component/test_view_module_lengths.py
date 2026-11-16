@@ -3,10 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from surface.compiler.frontend import Diagnostic, Emitter
-from surface.compiler.modules import Graph, load
-from surface.compiler.profiles import SourceProfile
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, export, load
 
 
 class ViewModuleLengths(unittest.TestCase):
@@ -23,8 +20,8 @@ class ViewModuleLengths(unittest.TestCase):
                                       ('Words','view','span.len')]:
             with self.subTest(family=family,mode=mode), tempfile.TemporaryDirectory() as directory:
                 checked=load(self.tree(Path(directory),family,mode))
-                for shared in (False,True):
-                    text,mapping=emit_shared(checked,'size') if shared else Emitter(checked).program_export('size')
+                for strategy in ('inline', 'shared'):
+                    text,mapping=export(checked, 'size', calls=strategy)
                     self.assertIn(operation+' ',text)
                     self.assertTrue(mapping)
 
@@ -53,8 +50,7 @@ class ViewModuleLengths(unittest.TestCase):
 
     def test_raw_profile_does_not_gain_view_authority(self):
         with tempfile.TemporaryDirectory() as directory, self.assertRaises(Diagnostic):
-            graph=Graph(self.tree(Path(directory)),source_profile=SourceProfile.CONTROL)
-            graph.check(graph.read(graph.entry,None))
+            load(self.tree(Path(directory)), source_profile='control')
 
 
 if __name__=='__main__':

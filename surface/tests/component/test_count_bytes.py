@@ -3,19 +3,12 @@
 Root must freeze the independent assessment cases at PACKET before running.
 The Core interface comes from the existing helper-window component fixture.
 """
-from dataclasses import replace
 import json
 from pathlib import Path
-from types import SimpleNamespace
 import unittest
 
-from surface.compiler import count_iteration as counts
-from surface.compiler.model import Diagnostic, HostType, Node, ResultType, SumType, Token
-from surface.compiler.parser import Parser
-from surface.compiler.pattern_bindings import nodes
-from surface.compiler.profiles import SourceProfile
-from surface.compiler.frontend import Checked, Emitter
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, check, export, load
+from surface.tests.structured_support import count_nodes
 from surface.tests.component.test_helper_windows import checked as checked_bytes
 from surface.tests.unit.test_count_iteration import source_group, host_library
 
@@ -23,26 +16,13 @@ ROOT = Path(__file__).resolve().parents[3]
 PACKET = ROOT / 'surface/tests/count-iteration/bytes/cases.json'
 ADOPTION = ROOT / 'surface/tests/count-iteration/bytes/adoption.json'
 OLD = ROOT / 'surface/tests/count-iteration'
-NORMAL = SourceProfile.READONLY_BYTES
-
-
-def parsed_group(text):
-    parser = Parser(text, experimental_byte_views=True)
-    _, domains, functions = parser.parse()
-    return counts.parsed_group(functions, domains, parser)
+NORMAL = 'readonly-bytes'
 
 
 def replace_once(text, old, new):
     if text.count(old) != 1:
         raise ValueError('frozen source edit must match exactly once: ' + old)
     return text.replace(old, new)
-
-
-def with_unused(group, *, annotations=None, result='Bool', body=None, lexical=None):
-    functions = dict(group.functions)
-    functions['unused_control'] = SimpleNamespace(annotations=annotations or {},
-        result=result, body=[] if body is None else body, lexical=lexical)
-    return replace(group, functions=functions)
 
 
 class CountBytes(unittest.TestCase):
@@ -58,51 +38,15 @@ class CountBytes(unittest.TestCase):
             operation()
         self.assertEqual(caught.exception.code, code)
 
-    def test_complete_parsed_group_selects_owner_free_false(self):
-        group = parsed_group(self.sources['U01'])
-        self.assertIsNotNone(group.public)
-        self.assertEqual(group.imports, frozenset())
-        self.assertEqual(group.projections, ())
-        self.assertIs(counts.preflight(iter([group]), NORMAL), False)
-        # The count and a valid unused view need not occupy the same function.
-        old = json.loads((OLD / 'rejections.json').read_text())
-        row = next(r for r in old['cases'] if r['id'] == 'builtin-Bytes-unused-helper')
-        unused = parsed_group(row['files']['source.vive'])
-        self.assertIs(counts.preflight([unused], NORMAL), False)
+    def test_complete_source_admits_an_unused_view(self):
+        self.assertTrue(count_nodes(checked_bytes(self.sources['U01'])))
+        cases = json.loads((OLD / 'rejections.json').read_text())['cases']
+        row = next(r for r in cases if r['id'] == 'builtin-Bytes-unused-helper')
+        self.assertFalse(source_group(row['files']).observation['resources'])
 
-    def test_missing_authority_imports_projection_resource_and_other_group_refuse(self):
-        group = parsed_group(self.sources['U01'])
-        variants = [(field, replace(group, **{field: None}))
-                    for field in ('public', 'imports', 'projections')]
-        variants += [('import', replace(group, imports=frozenset({'unused'}))),
-                     ('projection', replace(group, projections=('raw unused projection',))),
-                     ('resource', replace(group, resources={'Held': Token('finish', 1, 1)},
-                                          declared=group.declared | {'Held'}))]
-        for name, candidate in variants:
-            with self.subTest(neighbor=name):
-                self.refused('S_VIEW', lambda: counts.preflight([candidate], NORMAL))
-        legacy = (group.functions, group.sums, group.resources, group.declared)
-        self.refused('S_VIEW', lambda: counts.preflight([legacy], NORMAL))
-        self.refused('S_VIEW', lambda: counts.preflight([group, group], NORMAL))
-
-    def test_unused_host_positions_refuse_before_provider_work(self):
-        group = parsed_group(self.sources['U01'])
-        host = HostType('Order')
-        variants = [with_unused(group, annotations={'input': host}),
-                    with_unused(group, result=host),
-                    with_unused(group, annotations={'input': SumType('Nested', (('Here', (host,)),))}),
-                    with_unused(group, result=SumType('NestedResult', (('Here', (host,)),))),
-                    with_unused(group, body=[Node('bind', Token('saved', 1, 1), value=host)])]
-        nested = dict(group.sums)
-        nested['HostBox'] = SumType('HostBox', (('Here', (host,)),))
-        variants.append(replace(group, sums=nested))
-        for i, candidate in enumerate(variants):
-            with self.subTest(host_position=i):
-                self.refused('S_VIEW', lambda: counts.preflight([candidate], NORMAL))
-
-    def test_unused_nonparameter_byte_and_word_carriers_refuse_with_real_authority(self):
-        group = parsed_group(self.sources['U01'])
+    def test_unused_host_and_nonparameter_view_positions_stay_excluded(self):
         additions = [
+            'unused(view root:host Order)->Bool{return true;}',
             'unused(view root:Bytes)->Bytes{return root;}',
             'sum Box { Saved(Bytes) }',
             'unused(view root:Bytes)->Bool{saved:Bytes:=root;return true;}',
@@ -110,33 +54,19 @@ class CountBytes(unittest.TestCase):
             'unused()->Words{return 0;}',
             'sum WordBox { Saved(Words) }',
             'unused()->Bool{saved:Words:=0;return true;}',
+            'unused(input:Result[Bytes,Count])->Bool{return true;}',
+            'unused()->Result[Count,Words]{return Ok(0);}',
         ]
-        for source in additions:
-            with self.subTest(source=source):
-                complete = parsed_group(self.sources['U01'] + source + '\n')
-                self.refused('S_VIEW', lambda: counts.preflight([complete], NORMAL))
-        for name in ('Bytes', 'Words'):
-            nested = with_unused(group, annotations={'value': ResultType(name, 'Count')})
-            self.refused('S_VIEW', lambda: counts.preflight([nested], NORMAL))
-            nested = with_unused(group, result=ResultType(name, 'Count'))
-            self.refused('S_VIEW', lambda: counts.preflight([nested], NORMAL))
+        for addition in additions:
+            with self.subTest(source=addition):
+                self.refused('S_VIEW', lambda: checked_bytes(self.sources['U01'] + addition))
 
-    def test_preflight_priority_and_no_loop_behavior_are_preserved(self):
-        group = parsed_group(self.sources['U01'])
-        marker = Node('failure_scope', Token('using', 1, 1))
-        marked = with_unused(group, body=[marker])
-        pending = replace(marked, resources={'Pending': None}, declared=group.declared | {'Pending'})
-        operation = with_unused(group, lexical='unexpanded lexical unit')
-        # Even all earlier-invalid combinations must retain the prior priority.
-        for candidate in (group, marked, pending, operation):
-            self.refused('S_UNSUPPORTED', lambda: counts.preflight([candidate], SourceProfile.CONTROL))
-        self.refused('S_SCOPE', lambda: counts.preflight([marked], NORMAL))
-        self.refused('S_OPERATION', lambda: counts.preflight([pending], NORMAL))
-        self.refused('S_OPERATION', lambda: counts.preflight([operation], NORMAL))
-        no_loop = parsed_group(self.packet['prefix'] +
-                               'pub run(view input:Bytes,n:Count)->Reply{return Ok(0);}')
-        no_loop = replace(no_loop, resources={'Pending': None}, public=None)
-        self.assertIsNone(counts.preflight([no_loop], SourceProfile.CONTROL))
+    def test_control_profile_checks_count_before_provider(self):
+        text = self.sources['U01'] + 'resource Pending;'
+        scalar_count = ('module control; domain N=0..4; resource Pending;'
+                        'pub run(n:N)->N{for i in 0..n {}return n;}')
+        self.refused('S_UNSUPPORTED', lambda: check(scalar_count, source_profile='control'))
+        self.refused('S_OPERATION', lambda: checked_bytes(text))
 
     def test_four_source_programs_preserve_semantic_apis_and_both_emit_routes(self):
         self.assertEqual(set(self.programs), {'U01', 'U02', 'U03', 'U04'})
@@ -147,8 +77,7 @@ class CountBytes(unittest.TestCase):
         for name, row in self.programs.items():
             with self.subTest(program=name):
                 value = checked_bytes(self.sources[name])
-                self.assertTrue(value._ownership_validated)
-                self.assertIs(value.count_resource_profile, False)
+                self.assertFalse(value.observation['resources'])
                 self.assertEqual(value.api('run')['profile'], row['proposed']['selected_api_profile'])
                 # An independently simple body checks only the declared API.
                 # This is not a semantic while control or runtime oracle.
@@ -156,38 +85,20 @@ class CountBytes(unittest.TestCase):
                 contract = checked_bytes(self.packet['prefix'] + header + '{return Ok(0);}\n')
                 self.assertEqual(value.api(), contract.api())
                 self.assertEqual(value.api('run'), contract.api('run'))
-                self.assertEqual(len(value.count_loops), 1)
-                self.assertEqual(value.count_loops[0].binding.type.root().name, 'Count')
+                loop, = count_nodes(value)
+                self.assertEqual(loop['name']['text'], 'i')
+                self.assertIn(['n', 'Count'], value.functions['run']['parameters'])
                 for strategy in ('inline', 'shared'):
                     with self.subTest(strategy=strategy):
-                        core, mapping = (Emitter(value).program_export('run') if strategy == 'inline'
-                                         else emit_shared(value, 'run'))
+                        core, mapping = export(value, 'run', calls=strategy)
                         self.assertTrue(core)
                         self.assertTrue(mapping)
 
-    def test_endpoint_assignment_and_inner_shadow_use_exact_binding_identities(self):
-        capture = checked_bytes(self.sources['U02'])
-        loop = capture.count_loops[0]
-        assigned = [node.binding for node in nodes(capture.functions['run'].body)
-                    if node.kind == 'assign' and node.token.text == 'n']
-        self.assertEqual(len(assigned), 1)
-        self.assertIs(assigned[0], loop.children[0].binding)
-        self.assertIsNot(assigned[0], loop.binding)
-        self.assertTrue(any(binding is loop.binding for binding in capture.count_indices))
-        self.assertFalse(any(binding is assigned[0] for binding in capture.count_indices))
-        shadow = checked_bytes(self.sources['U03'])
-        index = shadow.count_loops[0].binding
-        syntax = list(nodes(shadow.functions['run'].body))
-        local = [node.binding for node in syntax if node.kind == 'bind' and node.token.text == 'i']
-        writes = [node.binding for node in syntax if node.kind == 'assign' and node.token.text == 'i']
-        self.assertEqual(len(local), 1)
-        self.assertEqual(len(writes), 1)
-        self.assertIsNot(local[0], index)
-        self.assertIs(writes[0], local[0])
-        self.assertFalse(any(binding is local[0] for binding in shadow.count_indices))
-        reads = [node.binding for node in syntax if node.kind == 'name' and node.token.text == 'i']
-        self.assertTrue(any(binding is index for binding in reads))
-        self.assertTrue(any(binding is local[0] for binding in reads))
+    def test_endpoint_write_and_shadowed_index_write_are_distinct(self):
+        for name, old, new in [('U02', 'n=0;', 'i=0;'), ('U03', 'i:Count:=0;', '')]:
+            with self.subTest(program=name):
+                checked_bytes(self.sources[name])
+                self.refused('S_CONTROL', lambda: checked_bytes(replace_once(self.sources[name], old, new)))
 
     def test_ten_exact_refusal_recipes(self):
         self.assertEqual([row['id'] for row in self.packet['refusals']],
@@ -219,7 +130,7 @@ class CountBytes(unittest.TestCase):
         for edit in self.packet['record_client_reuse']['edits_each_exactly_once']:
             source = replace_once(source, **edit)
         before, after = checked_bytes(original), checked_bytes(source)
-        self.assertIs(after.count_resource_profile, False)
+        self.assertFalse(after.observation['resources'])
         self.assertEqual(before.api(), after.api())
         for entry in ('run', 'probe'):
             self.assertEqual(before.api(entry), after.api(entry))
@@ -239,9 +150,9 @@ class CountBytes(unittest.TestCase):
         self.assertEqual(selected['normal'], {'status': 'checked'})
         self.assertEqual(selected['raw_CONTROL'], {'status': 'rejected', 'code': 'S_UNSUPPORTED'})
         value = source_group(row['files'])
-        self.assertIs(value.count_resource_profile, False)
+        self.assertFalse(value.observation['resources'])
         self.assertEqual(value.api('run')['profile'], 'scalar-0')
-        self.refused('S_UNSUPPORTED', lambda: source_group(row['files'], profile=SourceProfile.CONTROL))
+        self.refused('S_UNSUPPORTED', lambda: source_group(row['files'], profile='control'))
         for name in self.packet['historical_adoption']['preserve_S_VIEW']:
             row = next(row for row in original['cases'] if row['id'] == name)
             with self.subTest(historical=name):
@@ -250,14 +161,14 @@ class CountBytes(unittest.TestCase):
                     # #399 explicitly adopts this old normal-only refusal.
                     source_group(row['files'])
                     self.refused('S_UNSUPPORTED', lambda: source_group(
-                        row['files'], profile=SourceProfile.CONTROL))
+                        row['files'], profile='control'))
                 else:
                     self.refused('S_VIEW', lambda: source_group(row['files']))
 
     def test_existing_scalar_host_nominal_and_resource_profiles_remain(self):
         packet = json.loads((OLD / 'cases.json').read_text())
-        scalar = Checked((OLD / 'program.vive').read_text(), source_profile=NORMAL)
-        self.assertIs(scalar.count_resource_profile, False)
+        scalar = check((OLD / 'program.vive').read_text(), source_profile=NORMAL)
+        self.assertFalse(scalar.observation['resources'])
         self.assertEqual(scalar.api(), packet['public_contract']['full_legacy_API'])
         nominal = next(row for row in packet['additional_programs'] if row['id'] == 'nominal-Bytes-Words')
         self.assertEqual(source_group(nominal['files']).api(), source_group(nominal['control_files']).api())
@@ -265,7 +176,9 @@ class CountBytes(unittest.TestCase):
         self.assertEqual(source_group(host['files'], host_library()).api(),
                          source_group(host['control_files'], host_library()).api())
         owner = ROOT / 'surface/tests/resources/count-iteration/legacy/candidate.vive'
-        self.assertIs(counts.preflight([parsed_group(owner.read_text())], NORMAL), True)
+        with self.assertRaises(Diagnostic) as caught:
+            load(owner)
+        self.assertEqual(caught.exception.code, 'S_LIBRARY')
 
 
 if __name__ == '__main__':

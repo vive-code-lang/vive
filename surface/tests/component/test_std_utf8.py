@@ -8,10 +8,7 @@ import shutil
 import tempfile
 import unittest
 
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.frontend import Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, Provider, export, load
 
 ROOT = Path(__file__).resolve().parents[3]
 HERE = ROOT/'surface/tests/libraries/utf8'
@@ -23,7 +20,7 @@ def library():
     interface=dict(nominals=[],procedures=[dict(name='utf8_validate',params=[],orderParams=[],keyParams=[],
         formals=[formal('src','bytes',True,True,True),formal('valid','word',False,True,True),
                  formal('error','word',False,False,True)])])
-    return CoreLibrary(ROOT/'core/std/utf8.vive',interface,
+    return Provider(ROOT/'core/std/utf8.vive',interface,
                        experimental_word_outcomes=True,source_byte_bindings=True)
 
 
@@ -47,8 +44,8 @@ class StandardUTF8(unittest.TestCase):
             self.assertEqual(api['domains']['std.utf8.Step'],[0,3])
             for entry in ['validate','valid','window']:
                 self.assertEqual(checked.api(entry)['functions'][entry]['access'],{'input':'view'})
-                Emitter(checked).program_export(entry)
-                emit_shared(checked,entry)
+                export(checked, entry)
+                export(checked, entry, calls="shared")
 
     def test_repeated_import_keeps_type_identity(self):
         with self.project() as (_,source):

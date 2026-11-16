@@ -4,12 +4,8 @@ from copy import deepcopy
 import json,re,subprocess,tempfile,unittest
 from pathlib import Path
 from unittest.mock import patch
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.frontend import Diagnostic,Emitter
-from surface.compiler.model import ResultType
-from surface.compiler.modules import load
-from surface.compiler.profiles import SourceProfile
-from surface.compiler.shared import emit_shared
+from surface.tools.native_frontend import BINARY
+from surface.tests.native import Diagnostic, Provider, export, load
 from surface.tools import context
 from surface.tests.component.test_helper_windows import interface as readonly_interface
 ROOT=Path(__file__).resolve().parents[3];HERE=ROOT/'surface/tests/libraries/mutable-bytes'
@@ -28,20 +24,20 @@ class MutableBytes(unittest.TestCase):
  def setUp(self):
   original=subprocess.Popen
   def guarded(argv,*args,**kwargs):
-   if argv!=['git','hash-object','--no-filters','--stdin']:raise AssertionError('Source-only non-Git process')
+   if argv not in (['git','hash-object','--no-filters','--stdin'], [str(BINARY), 'serve']):raise AssertionError('Source-only non-Git process')
    return original(argv,*args,**kwargs)
   guard=patch.object(subprocess,'Popen',side_effect=guarded);guard.start();self.addCleanup(guard.stop)
-  guard=patch('surface.compiler.core_interface.read_projection',side_effect=AssertionError('Source-only provider query'));guard.start();self.addCleanup(guard.stop)
+  guard=patch('surface.tools.core_interface.read_projection',side_effect=AssertionError('Source-only provider query'));guard.start();self.addCleanup(guard.stop)
  @contextmanager
  def checked(self,files=None,*,metadata=None,profile=None):
   files=files or {'source.vive':(HERE/'candidate.vive').read_text()}
   with tempfile.TemporaryDirectory() as directory:
    root=Path(directory)
    for name,text in files.items():p=root/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(text)
-   library=CoreLibrary.for_source(HERE/'provider.vive',deepcopy(interface() if metadata is None else metadata),root)
+   library=Provider.for_source(HERE/'provider.vive',deepcopy(interface() if metadata is None else metadata),root)
    options={} if profile is None else {'source_profile':profile}
    yield load(root/'source.vive',library,**options)
- def emit(self,value,entry,style):return Emitter(value).program_export(entry) if style=='inline' else emit_shared(value,entry)
+ def emit(self,value,entry,style):return export(value, entry, calls=style)
  def test_independent_original_and_additive_effect_histories_stay_distinct(self):
   # These original words preserve the initial, disqualified transport forecast.
   original=self.cases['original_rows'];fill=self.cases['additive_fill_rows'];self.assertEqual(len(original),16);self.assertEqual(len(fill),3);self.assertEqual(len(self.cases['native_only']),4)
@@ -53,7 +49,8 @@ class MutableBytes(unittest.TestCase):
   self.assertEqual(rows['F01-zero-count-skips-store']['inputs'],[0,256]);self.assertEqual(rows['F03-OOB-fill-retains-prefix']['final_hex'],'0909')
  def test_informed_Result_transport_uses_existing_Ok_then_Err_contract(self):
   transport=json.loads((HERE/'TRANSPORT.json').read_text());self.assertEqual(transport['tags'],{'Ok':0,'Err':1})
-  self.assertEqual([name for name,_ in ResultType('Byte','Code').variants()],['Ok','Err'])
+  with self.checked() as checked:
+   self.assertEqual(checked.functions['load']['result'], {'Result': ['Byte', 'Code']})
   mapped={}
   for row in self.cases['original_rows']+self.cases['additive_fill_rows']:
    mapped[row['id']]=[] if row['expected']['status']=='trap' else [transport['tags'][row['expected']['reply']],row['expected']['value']]
@@ -61,7 +58,7 @@ class MutableBytes(unittest.TestCase):
   self.assertEqual(transport['native_empty_words'],[0,0])
  def test_normal_public_APIs_are_exact_and_have_edit_access(self):
   with self.checked() as value:
-   self.assertFalse(value.resources)
+   self.assertFalse(value.observation['resources'])
    for entry,expected in self.cases['api_literals'].items():
     with self.subTest(entry=entry):self.assertEqual(value.api(entry),expected)
  def test_both_emitters_keep_one_mutable_descriptor_without_scalar_copy(self):
@@ -113,7 +110,7 @@ class MutableBytes(unittest.TestCase):
     self.assertEqual(caught.exception.code,row['proposed_code'])
  def test_raw_profile_grants_no_mutable_capability(self):
   with self.assertRaises(Diagnostic) as caught:
-   with self.checked(profile=SourceProfile.CONTROL):pass
+   with self.checked(profile='control'):pass
   self.assertEqual(self.cases['raw_profile']['proposed_code'],'S_UNSUPPORTED')
   self.assertEqual(caught.exception.code,'S_VIEW')
  def test_ordinary_Bytes_domain_and_old_readonly_API_remain_unchanged(self):
@@ -121,7 +118,7 @@ class MutableBytes(unittest.TestCase):
   with self.checked({'source.vive':row['source']}) as value:
    self.assertEqual(value.api()['profile'],'scalar-0')
    for style in ['inline','shared']:self.assertNotIn(':mutbytes',self.emit(value,'identity',style)[0])
-  old=ROOT/'surface/tests/algorithms/crc32';source=(old/'candidate.vive').read_text();library=CoreLibrary.for_source(ROOT/'surface/tests/libraries/borrowed-bytes/helpers/provider.vive',readonly_interface())
+  old=ROOT/'surface/tests/algorithms/crc32';source=(old/'candidate.vive').read_text();library=Provider.for_source(ROOT/'surface/tests/libraries/borrowed-bytes/helpers/provider.vive',readonly_interface())
   with tempfile.TemporaryDirectory() as directory:
    path=Path(directory)/'source.vive';path.write_text(source);value=load(path,library)
    self.assertEqual(value.api('whole'),json.loads((old/'CASES.json').read_text())['api_literals']['whole'])

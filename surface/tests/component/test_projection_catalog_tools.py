@@ -230,7 +230,7 @@ class ProjectionCatalogTools(unittest.TestCase):
 
     def test_interrupted_first_fake_actor_retains_streams_and_never_launches_core(self):
         with tempfile.TemporaryDirectory() as name:
-            root = Path(name); out = root / '.local/object-model-research/replay'
+            root = Path(name).resolve(); out = root / '.local/object-model-research/replay'
             for path in e.FREEZES:
                 target = root / path; target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_text(e.frozen(path)); target.chmod(0o644)

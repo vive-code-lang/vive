@@ -1,42 +1,16 @@
 """Synthetic-provider Source checks; nine literal runtime histories run separately."""
-import json
 from pathlib import Path
-import subprocess
-import tempfile
+import json
 import unittest
-from unittest.mock import patch
 
-from surface.compiler.authored_sites import AuthoredIndexError, _unavailable, index_authored
-from surface.compiler.frontend import Checked, Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.pattern_bindings import nodes
-from surface.compiler.shared import emit_shared
-from surface.tests.component.test_collection_instances import provider
+from surface.tests.native import Diagnostic, export, request
+from surface.tests.owned_wrapper_cases import WrapperCase, at, carrier, emitted, expression_types, product
 
 PACKET = Path(__file__).resolve().parents[1] / 'records/owned-wrappers/result-stored'
 
 
-class StoredOwnedResults(unittest.TestCase):
-    def setUp(self):
-        self.source = (PACKET / 'source.vive').read_text()
-        self.packet = json.loads((PACKET / 'CASES.json').read_text())
-        directory = tempfile.TemporaryDirectory(); self.addCleanup(directory.cleanup)
-        self.path = Path(directory.name) / 'source.vive'
-        for name in ('Popen', 'run', 'check_output'):
-            guard = patch.object(subprocess, name, side_effect=AssertionError('Source-only control'))
-            guard.start(); self.addCleanup(guard.stop)
-
-    def checked(self, source=None, direct=False):
-        source = self.source if source is None else source
-        if direct: return Checked(source, provider())
-        self.path.write_text(source)
-        return load(self.path, provider())
-
-    def refused(self, source, code):
-        for direct in (False, True):
-            with self.subTest(direct=direct), self.assertRaises(Diagnostic) as caught:
-                self.checked(source, direct)
-            self.assertEqual(caught.exception.code, code)
+class StoredOwnedResults(WrapperCase, unittest.TestCase):
+    packet_dir = PACKET
 
     def test_nine_histories_have_typed_fresh_storage_and_destructive_match(self):
         original = json.loads((PACKET.parent / 'result-candidate/CASES.json').read_text())
@@ -45,23 +19,14 @@ class StoredOwnedResults(unittest.TestCase):
         self.assertEqual(self.packet['classification']['additive_histories'], 2)
         for direct in (False, True):
             model = self.checked(direct=direct)
-            self.assertTrue(model._ownership_validated)
-            body = list(nodes(model.functions['run'].body))
-            pending, = [n for n in body if n.kind == 'bind' and n.token.text == 'pending']
-            match, = [n for n in body if n.kind == 'owned_result_match']
-            kind = pending.binding.type.root().name
-            self.assertIn(kind, model._owned_result_kinds)
-            self.assertEqual(pending.children[0].type.root().name, kind)
-            self.assertEqual(pending.children[0].kind, 'call')
-            self.assertEqual(match.children[0].kind, 'name')
-            self.assertIs(match.children[0].binding, pending.binding)
-            self.assertEqual(sum(n is pending.children[0] for n in model.nodes), 1)
-            self.assertEqual(sum(n is match.children[0] for n in model.nodes), 1)
-            arms = {a.token.text: a for a in match.value}
-            self.assertEqual(arms['Ok'].binding[0].type.root().name, kind.ok)
-            self.assertEqual(arms['Err'].binding[0].type.root().name, kind.err)
-            self.assertNotIn(kind.ok, model.resources)
-            self.assertEqual(model.api('run')['functions'], {'run': {'parameters': self.packet['parameters'], 'result': self.packet['result']}})
+            kind = {'Result': ['Bundle', 'Code']}
+            types = expression_types(model, 'run')
+            start = self.source.index('pub run(')
+            for phrase, word, expected in [('pending := make(', 'make', kind), ('match pending', 'pending', kind),
+                                           ('return Err(code)', 'code', 'Code'), ('consume(bundle)', 'bundle', 'Bundle')]:
+                self.assertEqual(types[at(self.source, phrase, word, start=start)], expected)
+            self.assertNotIn('Bundle', model.observation['resources'])
+            self.assert_entry(model)
 
     def test_five_frozen_custody_refusals(self):
         for row in self.packet['static_controls']:
@@ -71,7 +36,7 @@ class StoredOwnedResults(unittest.TestCase):
 
     def test_annotation_does_not_enable_assignment_or_carrier_copy(self):
         annotated = self.source.replace('pending := make(', 'pending:Result[Bundle,Code] := make(')
-        self.assertTrue(self.checked(annotated)._ownership_validated)
+        self.checked(annotated)
         self.refused(self.source.replace('    match pending {', '    pending = 0;\n    match pending {'), 'S_RESOURCE')
         # The explicit selected contract is fenced before the ordinary name-copy check.
         self.refused(self.source.replace('    match pending {', '    alias:Result[Bundle,Code] := pending;\n    match pending {'), 'S_UNSUPPORTED')
@@ -81,7 +46,7 @@ class StoredOwnedResults(unittest.TestCase):
         for source in (immediate, self.source.replace('        Err(code) => { return Err(code); }\n        Ok(bundle)',
                                                     '        Err(_) => { return Err(0); }\n        Ok(bundle)')):
             for direct in (False, True):
-                self.assertTrue(self.checked(source, direct)._ownership_validated)
+                self.checked(source, direct)
         self.refused(self.source.replace('        Err(code) => { return Err(code); }\n        Ok(bundle)', '        Ok(bundle)'), 'S_MATCH')
 
     def test_propagation_public_selection_and_loop_matching_stay_closed(self):
@@ -89,22 +54,20 @@ class StoredOwnedResults(unittest.TestCase):
         source = self.source.replace('    match pending {', '    while true { match pending {')
         self.refused(source.rsplit('}', 1)[0] + '}\n}\n', 'S_SCOPE')
         model = self.checked()
-        with self.assertRaises(Diagnostic) as caught: model.host_entry('make')
+        with self.assertRaises(Diagnostic) as caught: export(model, 'make')
         self.assertEqual(caught.exception.code, 'S_ENTRY')
 
-    def test_authored_fact_profile_remains_closed(self):
-        model = self.checked(direct=True)
-        self.assertEqual(_unavailable(model.functions['run']), 'unsupported-statement')
-        with self.assertRaises(AuthoredIndexError) as caught:
-            index_authored(self.source, model, source_name='source.vive')
-        self.assertEqual(caught.exception.reason, 'profile')
+    def test_authored_match_names_the_stored_carrier(self):
+        report = request('authoring-sites', **self.checked().fields)
+        run = [row for row in report['statements'] if row['function']['name'] == 'run']
+        line, column = at(self.source, 'match pending', 'match')
+        match, = [site for site in run if site['head_span'][:2] == [line, column]]
+        self.assertEqual(match['visible']['pending']['name'], 'pending')
 
     def test_both_emitters_preserve_typed_carrier_and_scalar_entry(self):
         for direct in (False, True):
             model = self.checked(direct=direct)
-            plan, = model.owned_results.values()
-            for emit in (lambda: Emitter(model).program_export('run'), lambda: emit_shared(model, 'run')):
-                core, mapping = emit()
-                self.assertIn('private variant ' + plan.core_name + ' = Ok value:' + plan.product.core_name + ' | Err error:word', core)
+            for core, mapping in emitted(model):
+                carrier(core, product(model)['coreName'])
                 self.assertIn('match ', core)
                 self.assertTrue(mapping)

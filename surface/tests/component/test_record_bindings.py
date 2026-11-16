@@ -6,14 +6,10 @@ from contextlib import contextmanager
 import hashlib
 import json
 from pathlib import Path
-import subprocess
 import tempfile
 import unittest
-from unittest.mock import patch
 
-from surface.compiler.frontend import Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, export, load
 from surface.tools import context
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -51,12 +47,6 @@ class RecordBindings(unittest.TestCase):
     def setUpClass(cls):
         cls.cases = json.loads((PACKET / 'CASES.json').read_text())
 
-    def setUp(self):
-        for name in ('Popen', 'run', 'check_output'):
-            guard = patch.object(subprocess, name, side_effect=AssertionError('Source-only test launched a process'))
-            guard.start()
-            self.addCleanup(guard.stop)
-
     @contextmanager
     def checked(self, files):
         with tempfile.TemporaryDirectory() as directory:
@@ -88,7 +78,7 @@ class RecordBindings(unittest.TestCase):
             with self.subTest(case=row['id']), self.checked(fixture(row, self.cases)) as checked:
                 self.assertEqual(checked.api('run'), expected_api(row['id']))
                 self.assertNotIn('records', checked.api('run'))
-                self.assertEqual(set(checked.resources), set())
+                self.assertEqual(set(checked.observation['resources']), set())
 
     def test_both_emitters_preserve_standalone_or_linked_module_maps(self):
         for row in self.cases['accepted']:
@@ -96,8 +86,7 @@ class RecordBindings(unittest.TestCase):
             with self.subTest(case=row['id']), self.checked(files) as checked:
                 for strategy in ('inline', 'shared'):
                     with self.subTest(strategy=strategy):
-                        core, mapping = (Emitter(checked).program_export('run') if strategy == 'inline'
-                                         else emit_shared(checked, 'run'))
+                        core, mapping = export(checked, 'run', calls=strategy)
                         self.assertTrue(core)
                         self.assertTrue(mapping)
                         sources = set()
@@ -151,8 +140,7 @@ class RecordBindings(unittest.TestCase):
                 self.assertEqual(ordinary.api('run'), trailing.api('run'))
                 for strategy in ('inline', 'shared'):
                     def emit(checked):
-                        return (Emitter(checked).program_export('run') if strategy == 'inline'
-                                else emit_shared(checked, 'run'))
+                        return export(checked, 'run', calls=strategy)
                     left, left_map = emit(ordinary)
                     right, right_map = emit(trailing)
                     self.assertEqual(left, right)

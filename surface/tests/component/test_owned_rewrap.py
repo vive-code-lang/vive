@@ -1,58 +1,28 @@
 """Exact-child rewrap Source controls; synthetic provider, no runtime observations."""
-import json
 from pathlib import Path
-import subprocess
-import tempfile
 import unittest
-from unittest.mock import patch
 
-from surface.compiler.frontend import Checked, Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.shared import emit_shared
-from surface.tests.component.test_collection_instances import provider
+from surface.tests.owned_wrapper_cases import WrapperCase, emitted, product
 
 PACKET = Path(__file__).resolve().parents[1] / 'records/owned-wrappers/rewrap'
 
 
-class OwnedRewrap(unittest.TestCase):
-    def setUp(self):
-        self.source = (PACKET / 'source.vive').read_text()
-        self.packet = json.loads((PACKET / 'CASES.json').read_text())
-        directory = tempfile.TemporaryDirectory()
-        self.addCleanup(directory.cleanup)
-        self.path = Path(directory.name) / 'source.vive'
-        for name in ('Popen', 'run', 'check_output'):
-            guard = patch.object(subprocess, name, side_effect=AssertionError('Source-only control'))
-            guard.start()
-            self.addCleanup(guard.stop)
-
-    def checked(self, source=None, *, direct=False):
-        source = self.source if source is None else source
-        if direct:
-            return Checked(source, provider())
-        self.path.write_text(source)
-        return load(self.path, provider())
-
-    def refused(self, source, code):
-        for direct in (False, True):
-            with self.subTest(direct=direct), self.assertRaises(Diagnostic) as caught:
-                self.checked(source, direct=direct)
-            self.assertEqual(caught.exception.code, code)
+class OwnedRewrap(WrapperCase, unittest.TestCase):
+    packet_dir = PACKET
 
     def test_six_frozen_contexts_admit_without_executing_histories(self):
         self.assertEqual(len(self.packet['cases']), 6)
         for direct in (False, True):
             model = self.checked(direct=direct)
-            fn = next(fn for name, fn in model.functions.items() if name.split('.')[-1] == 'convert_bundle')
-            source = model.owned_records[fn.parameter_types[0].root().name]
-            result = model.owned_records[fn.result]
-            self.assertNotEqual(source.name, result.name)
-            self.assertNotEqual(source.core_name, result.core_name)
-            self.assertEqual(source.owner_nominal, result.owner_nominal)
-            self.assertEqual(source.terminal, result.terminal)
-            self.assertEqual((len(source.metadata), len(result.metadata)), (2, 3))
-            self.assertTrue(model._ownership_validated)
-            self.assertEqual(model.api('run')['functions']['run']['result'], {'Result': ['Wide', 'Code']})
+            fn = model.functions['convert_bundle']
+            before = product(model, fn['parameters'][0][1])
+            after = product(model, fn['result'])
+            self.assertEqual((before['name'], after['name']), ('Raw', 'Tagged'))
+            self.assertNotEqual(before['coreName'], after['coreName'])
+            self.assertEqual(before['ownerNominal'], after['ownerNominal'])
+            self.assertEqual(before['terminalName'], after['terminalName'])
+            self.assertEqual((len(before['metadata']), len(after['metadata'])), (2, 3))
+            self.assert_entry(model)
 
     def test_five_exact_frozen_static_recipes(self):
         for row in self.packet['static_controls']:
@@ -67,8 +37,8 @@ class OwnedRewrap(unittest.TestCase):
         for direct in (False, True):
             model = self.checked(source, direct=direct)
             self.assertEqual(model.api('run'), self.checked(direct=direct).api('run'))
-            fn = next(fn for name, fn in model.functions.items() if name.split('.')[-1] == 'convert_bundle')
-            self.assertEqual([str(t.root().name).split('.')[-1] for t in fn.parameter_types],
+            fn = model.functions['convert_bundle']
+            self.assertEqual([ty for _, ty in fn['parameters']],
                              ['Raw', 'Meta', 'Flow', 'Wide'])
 
     def test_no_copy_expression_return_or_unsettled_output(self):
@@ -93,17 +63,15 @@ class OwnedRewrap(unittest.TestCase):
         source = self.source.replace(row['old'], row['new'])
         for direct in (False, True):
             model = self.checked(source, direct=direct)
-            self.assertTrue(model._ownership_validated)
             self.assertEqual(model.api('run'), self.checked(direct=direct).api('run'))
 
     def test_both_emitters_keep_distinct_typed_products(self):
         for direct in (False, True):
             model = self.checked(direct=direct)
-            for emit in (lambda: Emitter(model).program_export('run'), lambda: emit_shared(model, 'run')):
-                core, mapping = emit()
-                for product in model.owned_records.values():
-                    self.assertIn('private resource ' + product.core_name + ' ', core)
-                    self.assertIn('call ' + product.core_name + '_make ', core)
+            for core, mapping in emitted(model):
+                for name, fields in [('Raw', 3), ('Tagged', 4)]:
+                    self.assertIn('private resource ' + product(model, name)['coreName'] + ' ', core)
+                    self.assertRegex(core, rf'(?m)^\s*pack \w+(?: \w+){{{fields}}}$')
                 self.assertNotIn('drop box', core)
                 self.assertTrue(mapping)
 

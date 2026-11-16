@@ -4,9 +4,7 @@ import json
 from pathlib import Path
 import unittest
 
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.frontend import Checked,Emitter
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Provider, check, export
 from surface.tests.fixtures.providers import byte_interface as interface, BYTE_PROVIDER as PROVIDER
 
 mutations=importlib.import_module('surface.tests.libraries.borrowed-bytes.av1.mutations')
@@ -21,10 +19,10 @@ class ByteMutations(unittest.TestCase):
                 for case in json.loads((HERE/'mutations.json').read_text())['cases']:
                     with self.subTest(storage=storage,strategy=strategy,mutation=case['id']):
                         provider=PROVIDER if case['provider']=='real' else HERE/'invalid-kind.vive'
-                        checked=Checked(source,CoreLibrary(provider,interface(),experimental_word_outcomes=True,experimental_byte_views=True))
+                        checked=check(source,Provider(provider,interface(),experimental_word_outcomes=True,experimental_byte_views=True))
                         options=dict(temporary_outputs=storage!='ordinary',lazy_locals=storage=='lazy')
-                        text,_=(Emitter(checked,**options).program_export(case['entry']) if strategy=='inline'
-                                else emit_shared(checked,case['entry'],**options))
+                        text,_=(export(checked, case['entry'], **options) if strategy=='inline'
+                                else export(checked, case['entry'], **options, calls="shared"))
                         changed=mutations.mutate(text,case['id'])
                         self.assertNotEqual(text,changed)
                         self.assertEqual(text.count('call av1_sized_obu_header '),changed.count('call av1_sized_obu_header '))

@@ -3,9 +3,8 @@ import json
 from pathlib import Path
 import unittest
 
-from surface.compiler.frontend import Checked, Diagnostic, Emitter
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, Provider, check, export
+
 
 HERE = Path(__file__).parents[1] / 'resources/nested'
 
@@ -24,13 +23,13 @@ def interface():
 
 
 def checked(source):
-    return Checked(source,CoreLibrary(HERE/'library.vive',interface()))
+    return check(source,Provider(HERE/'library.vive',interface()))
 
 
 class NestedOwnerContracts(unittest.TestCase):
     def test_frozen_source_and_both_emitters_accept_two_nested_owners(self):
         program=checked((HERE/'program.vive').read_text())
-        Emitter(program).program_export('run');emit_shared(program,'run')
+        export(program, 'run');export(program, 'run', calls="shared")
 
     def test_frozen_refusals_and_explicit_third_owner_adoption(self):
         adoption = json.loads((HERE.parent/'stack-four/ADOPTION.json').read_text())['adoptions'][0]
@@ -38,19 +37,20 @@ class NestedOwnerContracts(unittest.TestCase):
             if case['id'] == adoption['original_case']['id']:
                 self.assertEqual(case, adoption['original_case'])
                 program = checked(case['source'])
-                Emitter(program).program_export('run'); emit_shared(program, 'run')
+                export(program, 'run'); export(program, 'run', calls="shared")
                 continue  # Source-only adoption; the old observer has only two files.
-            with self.subTest(case=case['id']), self.assertRaises(Diagnostic) as caught:
-                checked(case['source'])
-            self.assertEqual(caught.exception.code,case['diagnostic'])
-            if case['id']=='outer-before-inner':
-                self.assertIn('innermost',caught.exception.message)
+            with self.subTest(case=case['id']):
+                with self.assertRaises(Diagnostic) as caught:
+                    checked(case['source'])
+                self.assertEqual(caught.exception.code, case['diagnostic'])
+                if case['id'] == 'outer-before-inner':
+                    self.assertIn('innermost', caught.exception.message)
 
     def test_outer_edit_helper_is_legal_while_inner_is_live(self):
         # The complete fixture includes an edit of the outer owner through a
         # private helper; editing does not remove an obligation from the stack.
         program=checked((HERE/'program.vive').read_text())
-        self.assertEqual(program.functions['inspect'].parameter_types[0].root().name,'Lease')
+        self.assertEqual(program.functions['inspect']['parameters'][0][1],'Lease')
 
     def test_inference_cannot_create_implicit_owner_parameters(self):
         source = (HERE/'program.vive').read_text()

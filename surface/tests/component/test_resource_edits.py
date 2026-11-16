@@ -6,8 +6,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from surface.compiler.frontend import Diagnostic
-from surface.compiler.modules import Graph
+from surface.tests.native import Diagnostic
+from surface.tools.authored_source import Graph
 from surface.tools import edit, resource_edit, provider_snapshot
 
 HERE = Path(__file__).resolve().parents[1]/'editing/provider-snapshot/fixtures'
@@ -146,26 +146,26 @@ class ResourceEdits(unittest.TestCase):
         first, second = self.root/'first.vive', self.root/'second.vive'
         first.write_bytes(route.read_bytes()); second.write_bytes(route.read_bytes())
         route.unlink(); route.symlink_to(first.name)
-        check = Graph.check
-        def retarget(graph, entry, library=None):
-            checked = check(graph, entry, library)
+        check = Graph.selection
+        def retarget(graph, entry, library=None, **options):
+            checked = check(graph, entry, library, **options)
             route.unlink(); route.symlink_to(second.name)
             return checked
-        with patch.object(Graph, 'check', retarget):
+        with patch.object(Graph, 'selection', retarget):
             with self.assertRaises(edit.EditError) as caught:
                 self.inspect()
             self.assertEqual(caught.exception.code, 'E_STALE')
         self.assertEqual(self.path.read_bytes(), self.original)
 
     def test_provider_or_source_change_during_check_leaves_no_temporary(self):
-        check = Graph.check
+        check = Graph.selection
         for target in (self.provider, self.path):
             original = target.read_bytes()
-            def mutate(graph, root, library=None):
-                checked = check(graph, root, library)
+            def mutate(graph, root, library=None, **options):
+                checked = check(graph, root, library, **options)
                 target.write_bytes(original + b'\n// outside edit\n')
                 return checked
-            with self.subTest(target=target.name), patch.object(Graph, 'check', mutate):
+            with self.subTest(target=target.name), patch.object(Graph, 'selection', mutate):
                 with self.assertRaises(edit.EditError) as caught:
                     self.apply()
                 self.assertEqual(caught.exception.code, 'E_STALE')

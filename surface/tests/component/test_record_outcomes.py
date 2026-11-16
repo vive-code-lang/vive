@@ -6,14 +6,11 @@ from contextlib import contextmanager
 import hashlib
 import json
 from pathlib import Path
-import subprocess
 import tempfile
 import unittest
-from unittest.mock import patch
 
-from surface.compiler.frontend import Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, export, load
+from surface.tests.structured_support import type_name
 from surface.tools import context
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -47,12 +44,6 @@ class RecordOutcomes(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.cases = json.loads((PACKET / 'CASES.json').read_text())
-
-    def setUp(self):
-        for name in ('Popen', 'run', 'check_output'):
-            guard = patch.object(subprocess, name, side_effect=AssertionError('Source-only test launched a process'))
-            guard.start()
-            self.addCleanup(guard.stop)
 
     @contextmanager
     def checked(self, files):
@@ -91,12 +82,12 @@ class RecordOutcomes(unittest.TestCase):
                 self.assertEqual(checked.api('run'), scalar_api(named=row['id'] == 'P03-named-record-payload'))
                 self.assertNotIn('records', checked.api('run'))
                 self.assertNotIn('sums', checked.api('run'))
-                self.assertEqual(set(checked.resources), set())
+                self.assertEqual(set(checked.observation['resources']), set())
                 default = checked.api()
                 self.assertEqual(set(default['functions']), {'run'})
                 self.assertNotIn('Reply', default.get('sums', {}))
                 self.assertIsInstance(json.dumps(default), str)
-                for emit in (lambda: Emitter(checked).program_export('forward'), lambda: emit_shared(checked, 'forward')):
+                for emit in (lambda: export(checked, 'forward'), lambda: export(checked, 'forward', calls='shared')):
                     with self.assertRaises(Diagnostic) as caught:
                         emit()
                     self.assertEqual(caught.exception.code, 'S_ENTRY')
@@ -106,8 +97,7 @@ class RecordOutcomes(unittest.TestCase):
             with self.subTest(case=row['id']), self.checked(fixture(row, self.cases)) as checked:
                 for strategy in ('inline', 'shared'):
                     with self.subTest(strategy=strategy):
-                        core, mapping = (Emitter(checked).program_export('run') if strategy == 'inline'
-                                         else emit_shared(checked, 'run'))
+                        core, mapping = export(checked, 'run', calls=strategy)
                         self.assertTrue(core)
                         self.assertTrue(mapping)
                         for position in mapping:
@@ -121,8 +111,8 @@ class RecordOutcomes(unittest.TestCase):
     def test_exact_private_input_inference_matches_explicit_contract_and_emission(self):
         with self.checked(fixture(self.case('P01-result-explicit'), self.cases)) as explicit:
             with self.checked(fixture(self.case('P02-result-inferred-input'), self.cases)) as inferred:
-                self.assertEqual(str(explicit.functions['pass'].parameter_types[0].root().name), 'Result[Pair,Code]')
-                self.assertEqual(str(inferred.functions['pass'].parameter_types[0].root().name), 'Result[Pair,Code]')
+                self.assertEqual(type_name(explicit.functions['pass']['parameters'][0][1]), 'Result[Pair,Code]')
+                self.assertEqual(type_name(inferred.functions['pass']['parameters'][0][1]), 'Result[Pair,Code]')
                 self.assertEqual(explicit.api('run'), inferred.api('run'))
                 left, right = context.describe(explicit, 'pass'), context.describe(inferred, 'pass')
                 for key in ('records', 'domains'):
@@ -130,8 +120,7 @@ class RecordOutcomes(unittest.TestCase):
                 self.assertEqual(left['functions']['pass']['parameters'], right['functions']['pass']['parameters'])
                 for strategy in ('inline', 'shared'):
                     def emit(checked):
-                        return (Emitter(checked).program_export('run') if strategy == 'inline'
-                                else emit_shared(checked, 'run'))
+                        return export(checked, 'run', calls=strategy)
                     a, a_map = emit(explicit)
                     b, b_map = emit(inferred)
                     self.assertEqual(a, b)
@@ -174,25 +163,27 @@ class RecordOutcomes(unittest.TestCase):
                 # S-OUTCOME-010 adopts private mixed fields; old CASES stays frozen.
                 self.assertEqual(row['expected']['code'], 'S_UNSUPPORTED')
                 with self.subTest(adopted=row['id']), self.checked(fixture(row, self.cases)) as checked:
-                    kind = next(kind for name, kind in checked.sums.items() if name.rsplit('.', 1)[-1] == 'Bad')
-                    self.assertEqual(len(kind.payloads('Both')), 2)
-                    self.assertEqual(kind.width, 4)
+                    kind = next(kind for name, kind in checked.observation['sums'].items() if name.rsplit('.', 1)[-1] == 'Bad')
+                    fields = dict(kind)['Both']
+                    self.assertEqual(len(fields), 2)
+                    self.assertEqual(len(checked.observation['records'][fields[0]]), 2)
                     self.assertFalse(any(name.endswith('Bad') for name in checked.api().get('sums', {})))
                 continue
             if row['id'] == 'N07-record-error-excluded':
                 # S-OUTCOME-012 explicitly adopts this copyable error contract.
                 self.assertEqual(row['expected']['code'], 'S_UNSUPPORTED')
                 with self.checked(fixture(row, self.cases)) as declared:
-                    result = declared.functions['bad'].result
-                    self.assertIn(result.err, declared.records)
-                    self.assertEqual(result.width, 3)
+                    result = declared.functions['bad']['result']
+                    error = result['Result'][1]
+                    self.assertIn(error, declared.observation['records'])
+                    self.assertEqual(declared.functions['bad']['result_width'], 3)
                 continue
             if row['id'] == 'N06-record-payload-scalar-pattern':
                 # S-OUTCOME-013 adopts exact copyable record payload patterns.
                 self.assertEqual(row['expected']['code'], 'S_UNSUPPORTED')
                 with self.checked(fixture(row, self.cases)) as declared:
-                    Emitter(declared).program_export('run')
-                    emit_shared(declared, 'run')
+                    export(declared, 'run')
+                    export(declared, 'run', calls='shared')
                 continue
             with self.subTest(case=row['id']), self.assertRaises(Diagnostic) as caught:
                 with self.checked(fixture(row, self.cases)):
@@ -213,8 +204,8 @@ class RecordOutcomes(unittest.TestCase):
             self.assertEqual(result['result']['Result'][0], result['parameters'][0][1])
             for name in ('result', 'named'):
                 self.assertFalse(checked.api(name)['functions'][name].get('surface_only', False))
-                Emitter(checked).program_export(name)
-                emit_shared(checked, name)
+                export(checked, name)
+                export(checked, name, calls='shared')
         # Actual old native tag/padding/ABI receipts remain separate controls.
 
     def test_informed_nested_record_success_payload_has_no_two_word_assumption(self):
@@ -228,8 +219,8 @@ class RecordOutcomes(unittest.TestCase):
                 'Pair': [['left', 'Count'], ['ready', 'Bool']],
                 'Bundle': [['item', 'Pair'], ['bonus', 'Count']]})
             self.assertEqual(view['domains'], {'Count': [0, 17], 'Code': [0, 0]})
-            Emitter(checked).program_export('run')
-            emit_shared(checked, 'run')
+            export(checked, 'run')
+            export(checked, 'run', calls='shared')
         informed = json.loads((INFORMED / 'CASES.json').read_text())
         self.assertEqual(informed['behaviors'][0]['expected'], {'status': 'returned', 'value': 8, 'physical_output': 8})
 
@@ -252,8 +243,8 @@ class RecordOutcomes(unittest.TestCase):
                 self.assertEqual(view['domains'], expected['domains'])
                 if 'sums' in expected:
                     self.assertEqual(view['sums'], expected['sums'])
-                Emitter(checked).program_export('run')
-                emit_shared(checked, 'run')
+                export(checked, 'run')
+                export(checked, 'run', calls='shared')
         informed = json.loads((INFORMED / 'CASES.json').read_text())
         result = [r['expected']['value'] for r in informed['behaviors']
                   if r['accepted'] == 'A02-result-status-sensitive']
@@ -269,9 +260,9 @@ class RecordOutcomes(unittest.TestCase):
     def test_informed_typed_local_resolves_private_record_outcome_input(self):
         source = (INFORMED / 'typed-local-input.vive').read_text()
         with self.checked({'source.vive': source}) as checked:
-            self.assertEqual(str(checked.functions['project'].parameter_types[0].root().name),
+            self.assertEqual(type_name(checked.functions['project']['parameters'][0][1]),
                              'Result[Pair,Code]')
-            self.assertEqual(str(checked.functions['pass'].parameter_types[0].root().name),
+            self.assertEqual(type_name(checked.functions['pass']['parameters'][0][1]),
                              'Result[Pair,Code]')
             self.assertEqual(checked.api('run'), scalar_api())
             view = context.describe(checked, 'project')
@@ -280,8 +271,8 @@ class RecordOutcomes(unittest.TestCase):
             self.assertEqual(view['records'], {'Pair': [['left', 'Count'], ['ready', 'Bool']]})
             self.assertEqual(view['domains'], {'Wide': [0, 63], 'Count': [0, 17], 'Code': [0, 0]})
             self.assertIsInstance(json.dumps(view), str)
-            Emitter(checked).program_export('run')
-            emit_shared(checked, 'run')
+            export(checked, 'run')
+            export(checked, 'run', calls='shared')
         informed = json.loads((INFORMED / 'CASES.json').read_text())
         self.assertEqual([row['expected']['value'] for row in informed['behaviors']
                           if row['accepted'] == 'A04-typed-local-input'], [8, 0, None])
@@ -303,10 +294,10 @@ class RecordOutcomes(unittest.TestCase):
         # The existing inferred pass has real call/return anchors, so its
         # parameter reassignment and saved outcome snapshot remain valid.
         with self.checked(fixture(self.case('P02-result-inferred-input'), self.cases)) as checked:
-            self.assertEqual(str(checked.functions['pass'].parameter_types[0].root().name),
+            self.assertEqual(type_name(checked.functions['pass']['parameters'][0][1]),
                              'Result[Pair,Code]')
-            Emitter(checked).program_export('run')
-            emit_shared(checked, 'run')
+            export(checked, 'run')
+            export(checked, 'run', calls='shared')
 
 
 

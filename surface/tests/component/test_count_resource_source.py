@@ -4,19 +4,13 @@ The metadata is an input fixture from the preimplementation while baseline.
 These tests execute no Core query, Reference program or native product.
 """
 from copy import deepcopy
-from dataclasses import replace
 import gzip
 import json
 from pathlib import Path
-import tempfile
 import unittest
 
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler import count_iteration as counts
-from surface.compiler.model import Diagnostic
-from surface.compiler.modules import load
-from surface.compiler.parser import Parser
-from surface.compiler.profiles import SourceProfile
+from surface.tests.native import Diagnostic, Provider, load, parse
+from surface.tests.structured_support import count_nodes, project
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -33,16 +27,10 @@ class CountResourceSource(unittest.TestCase):
 
     def library(self, label='legacy', path=None):
         provider = path or PACKET / 'preserved/provider.vive'
-        return CoreLibrary.for_source(provider, deepcopy(self.snapshots[label + '-provider-snapshot']['interface']))
+        return Provider.for_source(provider, deepcopy(self.snapshots[label + '-provider-snapshot']['interface']))
 
     def checked_files(self, files, library):
-        with tempfile.TemporaryDirectory() as directory:
-            base = Path(directory)
-            for name, text in files.items():
-                path = base / name
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text(text)
-            return load(base / 'source.vive', library)
+        return project(files, library)
 
     def test_candidate_and_independent_while_APIs_preserve_exact_custody(self):
         sources = [
@@ -57,7 +45,7 @@ class CountResourceSource(unittest.TestCase):
             with self.subTest(candidate=candidate):
                 checked = load(PACKET / candidate, self.library())
                 while_checked = load(PACKET / control, self.library())
-                self.assertTrue(checked.count_resource_profile)
+                self.assertTrue(count_nodes(checked))
                 self.assertEqual(checked.api(), while_checked.api())
 
     def test_base36_and_additional6_frozen_refusals(self):
@@ -73,14 +61,15 @@ class CountResourceSource(unittest.TestCase):
                         migration = record['additional_historical_adoptions'][0]
                         self.assertEqual(case, migration['original_case'])
                         checked = self.checked_files(case['files'], self.library())
-                        self.assertEqual(checked.count_resource_owner_limit, 4)
+                        self.assertTrue(count_nodes(checked))
+                        self.assertTrue(checked.observation['resources'])
                         continue
                     if case['id'] in adopted:
                         self.assertEqual(case['intended_R1'], adopted[case['id']]['historical'])
                         self.assertEqual(adopted[case['id']]['R2_with_matching_provider'], {'status': 'checked'})
                         checked = self.checked_files(case['files'], self.library())
-                        self.assertTrue(checked.count_resource_profile)
-                        self.assertTrue(checked.failure_scope_report['public_admission'])
+                        self.assertTrue(count_nodes(checked))
+                        self.assertTrue(checked.observation['failure_scope_report']['public_admission'])
                         continue
                     with self.assertRaises(Diagnostic) as caught:
                         self.checked_files(case['files'], self.library())
@@ -90,7 +79,7 @@ class CountResourceSource(unittest.TestCase):
         provider = PACKET / 'migration/provider/owned/library.vive'
         checked = load(PACKET / 'migration/M1.vive', self.library('M1', provider))
         intended = json.loads((PACKET / 'migration/contract.json').read_text())['intended_R1']['API']
-        self.assertTrue(checked.count_resource_profile)
+        self.assertTrue(count_nodes(checked))
         self.assertEqual(checked.api(), intended['full'])
         self.assertEqual(checked.api('run'), intended['selected_run'])
         with self.assertRaises(Diagnostic) as caught:
@@ -118,21 +107,20 @@ class CountResourceSource(unittest.TestCase):
                 self.assertEqual(adoption['from_R1'], 'checked' if case['intended_R1']['status'] == 'checked'
                                  else 'rejected ' + case['intended_R1']['code'])
                 candidate = load(PACKET / 'representations' / case['candidate'], library)
-                self.assertTrue(candidate.count_resource_profile)
+                self.assertTrue(count_nodes(candidate))
                 self.assertEqual(candidate.api(), control.api())
 
-    def test_missing_parsed_authority_cannot_grant_owner_composition(self):
-        parser = Parser((PACKET / 'legacy/candidate.vive').read_text())
-        _, domains, functions = parser.parse()
-        group = counts.parsed_group(functions, domains, parser)
-        self.assertTrue(counts.preflight([group], SourceProfile.READONLY_BYTES))
-        for field in ('public', 'imports', 'projections'):
-            with self.subTest(field=field), self.assertRaises(Diagnostic) as caught:
-                counts.preflight([replace(group, **{field: None})], SourceProfile.READONLY_BYTES)
-            self.assertEqual(caught.exception.code, 'S_RESOURCE')
+    def test_owner_composition_requires_its_provider_and_authored_finalizer(self):
+        source = (PACKET / 'legacy/candidate.vive').read_text()
         with self.assertRaises(Diagnostic) as caught:
-            counts.preflight([(functions, parser.sums, parser.resources, group.declared)],
-                             SourceProfile.READONLY_BYTES)
+            project({'source.vive': source})
+        self.assertEqual(caught.exception.code, 'S_LIBRARY')
+        tree = parse(source)
+        owner = next(d for d in tree['declarations'] if d['kind'] == 'resource')
+        finalizer = owner['finalizer']['text']
+        project({'source.vive': source}, self.library())
+        with self.assertRaises(Diagnostic) as caught:
+            project({'source.vive': source.replace('using ' + finalizer, 'using absent')}, self.library())
         self.assertEqual(caught.exception.code, 'S_RESOURCE')
 
     def test_scalar_forwarding_with_import_alias_core_survives_linking(self):
@@ -141,7 +129,7 @@ class CountResourceSource(unittest.TestCase):
             'source.vive': ('module client; import dep as core; pub forwarded=core.value(); '
                             'pub run(n:core.N)->core.N {for i in 0..n {} return forwarded(n);}')}
         checked = self.checked_files(files, None)
-        self.assertFalse(checked.count_resource_profile)
+        self.assertFalse(count_nodes(checked) and checked.observation['resources'])
         self.assertEqual(checked.api('run')['functions']['run']['result'], 'dep.N')
 
     def test_host_projection_placeholder_rejects_before_missing_provider(self):

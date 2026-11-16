@@ -1,12 +1,10 @@
 """All-marked count composition; independent runtime histories live beside Source."""
 import json
 from pathlib import Path
-import tempfile
 import unittest
 
-from surface.compiler.frontend import Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, export, load
+from surface.tests.structured_support import project
 from surface.tests.component.test_owner_stack import library
 
 HERE = Path(__file__).parents[1] / 'resources/count-four/scopes'
@@ -14,18 +12,15 @@ HERE = Path(__file__).parents[1] / 'resources/count-four/scopes'
 
 class CountScopeStack(unittest.TestCase):
     def check_text(self, text):
-        with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / 'source.vive'
-            path.write_text(text)
-            return load(path, library())
+        return project({'source.vive': text}, library())
 
     def test_compact_four_marker_body_emits_both_call_strategies(self):
         checked = load(HERE / 'program.vive', library())
-        self.assertEqual(checked.count_resource_owner_limit, 4)
+        self.assertEqual(checked.observation['failure_scope_report']['marked_owners'], 4)
         explicit = load(HERE / 'explicit-409.vive', library())
         self.assertEqual(checked.api('run'), explicit.api('run'))
-        Emitter(checked).program_export('run')
-        emit_shared(checked, 'run')
+        export(checked, 'run')
+        export(checked, 'run', calls='shared')
 
     def test_three_frozen_refusal_neighbors_preserve_their_causes(self):
         rows = json.loads((HERE / 'PACKET.json').read_text())['refusal_neighbors']
@@ -45,8 +40,8 @@ class CountScopeStack(unittest.TestCase):
         checked = load(HERE / 'propagation/program.vive', library())
         explicit = load(HERE / 'explicit-409.vive', library())
         self.assertEqual(checked.api('run'), explicit.api('run'))
-        Emitter(checked).program_export('run')
-        emit_shared(checked, 'run')
+        export(checked, 'run')
+        export(checked, 'run', calls='shared')
 
     def test_two_and_three_marked_owners_have_source_only_controls(self):
         prefix = (HERE / 'program.vive').read_text().split('pub run(')[0]
@@ -58,8 +53,8 @@ class CountScopeStack(unittest.TestCase):
             text = prefix + 'pub run(limit:Count)->Result[Total,Code]{' + body + 'return Ok(0);}'
             with self.subTest(count=count):
                 checked = self.check_text(text)
-                Emitter(checked).program_export('run')
-                emit_shared(checked, 'run')
+                export(checked, 'run')
+                export(checked, 'run', calls='shared')
 
     def test_unused_unmarked_acquisition_prevents_graph_promotion(self):
         text = (HERE / 'program.vive').read_text() + '''

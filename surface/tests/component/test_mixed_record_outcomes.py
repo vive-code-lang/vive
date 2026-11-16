@@ -6,14 +6,11 @@ from contextlib import contextmanager
 import hashlib
 import json
 from pathlib import Path
-import subprocess
 import tempfile
 import unittest
-from unittest.mock import patch
 
-from surface.compiler.frontend import Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, export, load
+from surface.tests.structured_support import type_name
 from surface.tools import context
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -45,12 +42,6 @@ class MixedRecordOutcomes(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.cases = json.loads((PACKET / 'CASES.json').read_text())
-
-    def setUp(self):
-        for name in ('Popen', 'run', 'check_output'):
-            guard = patch.object(subprocess, name, side_effect=AssertionError('Source-only test launched a process'))
-            guard.start()
-            self.addCleanup(guard.stop)
 
     @contextmanager
     def checked(self, files):
@@ -87,17 +78,16 @@ class MixedRecordOutcomes(unittest.TestCase):
             default = checked.api()
             self.assertEqual(set(default['functions']), {'run'})
             self.assertNotIn('Reply', default.get('sums', {}))
-            self.assertEqual(set(checked.resources), set())
+            self.assertEqual(set(checked.observation['resources']), set())
             for name in ('relay', 'score'):
-                self.assertEqual(str(checked.functions[name].parameter_types[0].root().name), 'Reply')
+                self.assertEqual(type_name(checked.functions[name]['parameters'][0][1]), 'Reply')
             self.assertIsInstance(json.dumps(default), str)
 
     def test_both_lowerers_preserve_valid_standalone_source_correspondence(self):
         with self.checked(fixture(self.cases['accepted'][0], self.cases)) as checked:
             for strategy in ('inline', 'shared'):
                 with self.subTest(strategy=strategy):
-                    core, mapping = (Emitter(checked).program_export('run') if strategy == 'inline'
-                                     else emit_shared(checked, 'run'))
+                    core, mapping = export(checked, 'run', calls=strategy)
                     self.assertTrue(core)
                     self.assertTrue(mapping)
                     for position in mapping:
@@ -136,16 +126,17 @@ class MixedRecordOutcomes(unittest.TestCase):
                 # S-OUTCOME-012 explicitly adopts this copyable error contract.
                 self.assertEqual(row['expected']['code'], 'S_UNSUPPORTED')
                 with self.checked(fixture(row, self.cases)) as declared:
-                    result = declared.functions['bad'].result
-                    self.assertIn(result.err, declared.records)
-                    self.assertEqual(result.width, 3)
+                    result = declared.functions['bad']['result']
+                    error = result['Result'][1]
+                    self.assertIn(error, declared.observation['records'])
+                    self.assertEqual(declared.functions['bad']['result_width'], 3)
                 continue
             if row['id'] == 'N09-mixed-record-scalar-pattern':
                 # S-OUTCOME-013 adopts exact copyable record payload patterns.
                 self.assertEqual(row['expected']['code'], 'S_UNSUPPORTED')
                 with self.checked(fixture(row, self.cases)) as declared:
-                    Emitter(declared).program_export('run')
-                    emit_shared(declared, 'run')
+                    export(declared, 'run')
+                    export(declared, 'run', calls='shared')
                 continue
             with self.subTest(case=row['id']), self.assertRaises(Diagnostic) as caught:
                 with self.checked(fixture(row, self.cases)):
@@ -180,16 +171,16 @@ class MixedRecordOutcomes(unittest.TestCase):
         row = next(item for item in private['refused'] if item['id'] == 'N08-mixed-record-scalar-arm')
         self.assertEqual(row['expected']['code'], 'S_UNSUPPORTED')
         with self.checked(fixture(row, private, private_packet)) as checked:
-            Emitter(checked).program_export('run')
-            emit_shared(checked, 'run')
+            export(checked, 'run')
+            export(checked, 'run', calls='shared')
         public_packet = ROOT / 'surface/tests/records/outcomes/public'
         public = json.loads((public_packet / 'CASES.json').read_text())
         row = next(item for item in public['refused'] if item['id'] == 'N07-mixed-record-arm')
         self.assertEqual(row['expected']['code'], 'S_UNSUPPORTED')
         with self.checked(fixture(row, public, public_packet)) as checked:
-            Emitter(checked).program_export('run')
-            emit_shared(checked, 'run')
-            self.assertTrue(any(name.endswith('Bad') for name in checked.sums))
+            export(checked, 'run')
+            export(checked, 'run', calls='shared')
+            self.assertTrue(any(name.endswith('Bad') for name in checked.observation['sums']))
 
     def test_informed_aggregate_width_guard_precedes_oversized_product_emission(self):
         limit = self.cases['informed_limit']
@@ -202,9 +193,9 @@ class MixedRecordOutcomes(unittest.TestCase):
             with self.subTest(strategy=strategy), self.assertRaises(Diagnostic) as caught:
                 with self.checked(files) as checked:
                     if strategy == 'inline':
-                        Emitter(checked).program_export('run')
+                        export(checked, 'run')
                     else:
-                        emit_shared(checked, 'run')
+                        export(checked, 'run', calls='shared')
             self.assertEqual(caught.exception.code, limit['expected_code'])
 
 

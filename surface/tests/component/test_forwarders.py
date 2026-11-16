@@ -6,10 +6,9 @@ import subprocess
 import tempfile
 import unittest
 
-from surface.compiler.frontend import Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, export, load
 from surface.tools import context, edit
+from surface.tools.native_frontend import request
 
 HERE = Path(__file__).resolve().parents[1] / 'modules/forwarders'
 CORPUS = json.loads((HERE/'cases.json').read_text())
@@ -60,8 +59,8 @@ class Forwarders(unittest.TestCase):
         self.assertEqual(checked.api()['functions'], CORPUS['api_contracts'])
         self.assertEqual(checked.api(), load(HERE/'explicit.vive').api())
         for entry in CORPUS['api_contracts']:
-            for emit in (lambda: Emitter(checked).program_export(entry),
-                         lambda: emit_shared(checked, entry)):
+            for emit in (lambda: export(checked, entry),
+                         lambda: export(checked, entry, calls="shared")):
                 source, mapping = emit()
                 self.assertTrue(source)
                 self.assertIn('bindings.vive', {row['source'] for row in mapping})
@@ -77,6 +76,18 @@ class Forwarders(unittest.TestCase):
                     load(entry)
                 self.assertEqual(caught.exception.code, case['diagnostic'])
                 self.assertEqual(caught.exception.token.source, case['target'])
+
+    def test_bound_literal_does_not_replace_an_implicitly_forwarded_input(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            formals = ','.join(['a:N', *(f'p{i}:N' for i in range(1, 10))])
+            (root / 't.vive').write_text(
+                f'module t; pub domain N=0..7; pub g({formals})->N{{return p8;}}')
+            source = root / 'e.vive'
+            source.write_text('module e; import t;\npub f=t.g(a:1);\n')
+            observed = request('run', path=str(source), entry='f',
+                               inputs=[0, 0, 0, 0, 0, 0, 0, 7, 0])['observation']
+            self.assertEqual(observed, {'status': 'ok', 'value': 7})
 
     def test_declaration_context_keeps_actual_source_and_transitive_bodies(self):
         result = context.inspect(HERE/'bindings.vive', 'chained', dependencies=True)

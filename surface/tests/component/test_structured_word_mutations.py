@@ -4,9 +4,7 @@ import json
 from pathlib import Path
 import unittest
 
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.frontend import Checked, Emitter
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Provider, check, export
 from surface.tests.component.test_structured_library_calls import interface
 
 mutations = importlib.import_module('surface.tests.libraries.multi-output.mutations')
@@ -19,11 +17,11 @@ class StructuredWordMutations(unittest.TestCase):
             for strategy in ('inline','shared'):
                 for kind,(entry,inputs) in mutations.MUTANTS.items():
                     with self.subTest(storage=storage,strategy=strategy,mutation=kind):
-                        checked=Checked((HERE/'program.vive').read_text(),
-                            CoreLibrary(HERE/'provider.vive',interface(),experimental_word_outcomes=True))
+                        checked=check((HERE/'program.vive').read_text(),
+                            Provider(HERE/'provider.vive',interface(),experimental_word_outcomes=True))
                         opts=dict(temporary_outputs=storage!='ordinary',lazy_locals=storage=='lazy')
-                        text,_=(Emitter(checked,**opts).program_export(entry) if strategy=='inline'
-                                else emit_shared(checked,entry,**opts))
+                        text,_=(export(checked, entry, **opts) if strategy=='inline'
+                                else export(checked, entry, **opts, calls="shared"))
                         changed=mutations.mutate(text,kind)
                         self.assertNotEqual(changed,text)
                         self.assertEqual(changed.count('call triple '),text.count('call triple '))

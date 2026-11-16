@@ -4,9 +4,7 @@ import json
 from pathlib import Path
 import unittest
 
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.frontend import Checked, Diagnostic, Emitter
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, Provider, check, export, request
 
 HERE = Path(__file__).parents[1] / 'libraries/multi-output'
 
@@ -21,7 +19,7 @@ def interface():
 
 
 def library(data=None, enabled=True):
-    return CoreLibrary(HERE/'provider.vive', interface() if data is None else data,
+    return Provider(HERE/'provider.vive', interface() if data is None else data,
                        experimental_word_outcomes=enabled)
 
 
@@ -34,55 +32,55 @@ class StructuredLibraryCalls(unittest.TestCase):
         data = interface()
         data['procedures'][0]['formals'] = []
         text = 'module empty; sum Answer { Err, Ok } triple()->Answer; pub run()->Answer{return triple();}'
-        checked = Checked(text, library(data))
-        self.assertEqual(checked.externals['triple'].inputs, ())
-        self.assertEqual(checked.externals['triple'].formals, ())
+        checked = check(text, library(data))
+        plan = checked.observation['providers']['triple']
+        self.assertEqual(plan['inputs'], [])
+        self.assertEqual(plan['formals'], [])
         self.assertEqual(checked.api('run')['functions']['run']['parameters'], [])
         for storage in ('ordinary', 'temporary', 'lazy'):
             options = dict(temporary_outputs=storage != 'ordinary', lazy_locals=storage == 'lazy')
             for calls in ('inline', 'shared'):
-                emitted, _ = (Emitter(checked, **options).program_export('run') if calls == 'inline'
-                              else emit_shared(checked, 'run', **options))
+                emitted, _ = export(checked, 'run', calls=calls, **options)
                 self.assertRegex(emitted, r'call triple +-> \w+ \w+')
         with self.assertRaises(Diagnostic) as caught:
-            Checked(text, library(data, enabled=False))
+            check(text, library(data, enabled=False))
         self.assertEqual(caught.exception.code, 'S_LIBRARY')
 
     def refusal(self, text=None, data=None, code='S_LIBRARY'):
         with self.assertRaises(Diagnostic) as caught:
-            Checked(source() if text is None else text, library(data))
+            check(source() if text is None else text, library(data))
         self.assertEqual(caught.exception.code, code, str(caught.exception))
 
     def test_normal_gate_stays_closed_and_internal_emission_uses_named_exits(self):
         with self.assertRaises(Diagnostic) as caught:
-            Checked(source(), library(enabled=False))
+            check(source(), library(enabled=False))
         self.assertEqual(caught.exception.code, 'S_LIBRARY')
-        value = Checked(source(), library())
-        plan = value.externals['triple']
-        self.assertEqual(plan.inputs, ('mode', 'n'))
-        self.assertEqual(plan.formals, ('n', 'mode', 'a', 'b', 'c'))
-        self.assertEqual(plan.success, ('a', 'b', 'c'))
-        self.assertEqual(plan.error, ())
-        self.assertEqual(value.functions['direct'].result.variants()[0], ('Err', ()))
+        value = check(source(), library())
+        plan = value.observation['providers']['triple']
+        formals = [f['name'] for f in plan['formals']]
+        self.assertEqual([formals[i] for i in plan['inputs']], ['mode', 'n'])
+        self.assertEqual(formals, ['n', 'mode', 'a', 'b', 'c'])
+        self.assertEqual([formals[i] for i in plan['ok']['outputs']], ['a', 'b', 'c'])
+        self.assertEqual(plan['err']['outputs'], [])
+        self.assertEqual(value.observation['sums'][value.functions['direct']['result']][0], ['Err', []])
         for strategy in ('inline', 'shared'):
-            text, mapping = (Emitter(value).program_export('direct') if strategy == 'inline'
-                             else emit_shared(value, 'direct'))
+            text, mapping = export(value, 'direct', calls=strategy)
             self.assertEqual(text.count('call triple '), 1)
             self.assertTrue(mapping)
 
     def test_temporary_outputs_are_all_snapshotted_before_any_drop(self):
-        checked = Checked(source(), library())
-        emitter = Emitter(checked, temporary_outputs=True)
-        text, _ = emitter.program_export('direct')
-        self.assertEqual(len(emitter.temporary_words), 3)
+        checked = check(source(), library())
+        text, _ = export(checked, 'direct', temporary_outputs=True)
         rows = text.splitlines()
         call = next(line for line in rows if line.strip().startswith('call triple '))
         good = call.split(' -> ', 1)[1].split()[0]
         start = rows.index(good + ':') + 1
         first_drop = next(i for i in range(start, len(rows)) if rows[i].strip().startswith('drop '))
-        snapshots = [line for line in rows[start:first_drop] if line.strip().startswith('set ')]
-        self.assertEqual(len(snapshots), 3)
-        emit_shared(checked, 'direct', temporary_outputs=True)
+        output_slots = call.split(' -> ', 1)[0].split()[-3:]
+        snapshots = [parts[2] for line in rows[start:first_drop]
+                     if (parts := line.split()) and parts[0] == 'set' and parts[2] in output_slots]
+        self.assertEqual(snapshots, output_slots)
+        export(checked, 'direct', calls='shared', temporary_outputs=True)
 
     def test_malformed_declared_shapes_cannot_hide_arity_or_authority(self):
         for change in ('extra', 'missing', 'dead', 'error', 'generic', 'loan', 'bytes', 'owner', 'input'):
@@ -113,6 +111,12 @@ class StructuredLibraryCalls(unittest.TestCase):
         self.refusal(source().replace('sum Triple { Err, Ok', 'sum Triple { Refused, Ok', 1))
 
     def test_all_zero_to_three_field_shapes_have_exact_word_plans(self):
+        def bind(data, yes, no):
+            return request('provider-inquiry', path='', action='bind', providerInterface=data,
+                           providerOptions=library(data).options, callee='triple',
+                           arguments=[[name, {'kind': 'word'}] for name in ('mode', 'n')],
+                           successCount=yes, errorCount=no)
+
         for yes in range(4):
             for no in range(4):
                 data = interface()
@@ -122,12 +126,12 @@ class StructuredLibraryCalls(unittest.TestCase):
                     fields.append(dict(name='field'+str(i), ty=dict(kind='word'), loanFrom=None,
                                        entry=False, ok=i<yes, err=i<no))
                 data['procedures'][0]['formals'] += fields
-                plan = library(data).bind_outcome('triple', ['mode', 'n'], yes, no)
-                self.assertEqual(len(plan.success), yes)
-                self.assertEqual(len(plan.error), no)
+                plan = bind(data, yes, no)
+                self.assertEqual(len(plan['ok']['outputs']), yes)
+                self.assertEqual(len(plan['err']['outputs']), no)
         for counts in ((4, 0), (0, 4), (-1, 0), (True, 0)):
-            with self.subTest(counts=counts), self.assertRaises(ValueError):
-                library().bind_outcome('triple', ['mode', 'n'], *counts)
+            with self.subTest(counts=counts), self.assertRaises((Diagnostic, RuntimeError)):
+                bind(interface(), *counts)
 
     def test_opted_in_provider_preserves_legacy_result_bytes_and_api(self):
         data = interface()
@@ -137,11 +141,11 @@ class StructuredLibraryCalls(unittest.TestCase):
 triple(mode:M,n:N)->Result[N,N];
 pub run(n:N,mode:M)->Result[N,N]{return triple(mode,n);}
 '''
-        old = Checked(text, library(data, enabled=False))
-        internal = Checked(text, library(data))
+        old = check(text, library(data, enabled=False))
+        internal = check(text, library(data))
         self.assertEqual(old.api(), internal.api())
-        self.assertEqual(Emitter(old).program_export('run'), Emitter(internal).program_export('run'))
-        self.assertEqual(emit_shared(old,'run'), emit_shared(internal,'run'))
+        self.assertEqual(export(old, 'run'), export(internal, 'run'))
+        self.assertEqual(export(old, 'run', calls='shared'), export(internal, 'run', calls='shared'))
 
     def test_frozen_values_distinguish_padding_guard_and_case_order(self):
         cases = json.loads((HERE/'cases.json').read_text())['cases']

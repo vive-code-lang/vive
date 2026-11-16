@@ -4,11 +4,11 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from surface.compiler.frontend import Diagnostic, Emitter, Token
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.modules import Graph, load
-from surface.compiler.operation_source import probe
-from surface.compiler.operation_units import emit_unit
+from surface.tests.native import Diagnostic, bind_inputs, export
+from surface.tests.native import Provider
+from surface.tests.native import load
+from surface.tools.authored_source import Graph
+from surface.tests.fixtures.operations import emit_unit, operation_contract
 from surface.tools.context import describe
 from scripts.spec_grammar import Grammar
 from surface.tests.fixtures.operations import NestedOperations
@@ -22,15 +22,15 @@ class OperationNestedModules(unittest.TestCase):
     def prepared(self, directory, source=None):
         path=Path(directory)/'client.vive';path.write_text(self.control.source if source is None else source)
         library=self.control.library()
-        return path,CoreLibrary(library.path,library.interface,directory)
+        return path,Provider(library.entry,library.interface,directory)
 
     def test_opt_in_module_emits_qualified_core_and_preserves_private_contract(self):
         with tempfile.TemporaryDirectory() as directory:
             path,library=self.prepared(directory)
             checked=load(path,library,experimental_nested=True)
-            control=probe(path.read_text(),library,source_name='client.vive',result_mode='scoped-row')
-            self.assertEqual(emit_unit(checked,'finish'),control.emit())
-            contract=checked.operation_contract('finish')
+            current=load(path,library)
+            self.assertEqual(emit_unit(checked,'finish'),emit_unit(current,'finish'))
+            contract=operation_contract(checked, 'finish')
             self.assertTrue(contract['experimental']);self.assertFalse(contract['public'])
             self.assertEqual(contract['admission'],'experimental-private-nested-continuation')
             self.assertEqual(contract['ordinary_exits'],{'ok':['slot','observed','late'],'err':['slot','both']})
@@ -54,14 +54,14 @@ class OperationNestedModules(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path,library=self.prepared(directory)
             checked=load(path,library)
-            contract=checked.operation_contract('finish')
+            contract=operation_contract(checked, 'finish')
             self.assertNotIn('experimental',contract)
             self.assertEqual(contract['admission'],'private-nested-operation-continuation')
             self.assertEqual(contract['source_form'],'continuation')
             self.assertEqual(emit_unit(checked,'finish'),
                              emit_unit(load(path,library,experimental_nested=True),'finish'))
-            for action in (lambda:checked.api('finish'),lambda:Emitter(checked).program_export('finish'),
-                           lambda:Emitter(checked).program('finish',[])):
+            for action in (lambda:checked.api('finish'),lambda:export(checked, 'finish'),
+                           lambda:bind_inputs(checked, 'finish',[])):
                 with self.assertRaises(Diagnostic) as caught:action()
                 self.assertEqual(caught.exception.code,'S_ENTRY')
             with self.assertRaises(Diagnostic) as caught:emit_unit(checked,'missing')
@@ -94,10 +94,10 @@ class OperationNestedModules(unittest.TestCase):
     def test_source_drift_and_new_provider_duties_cannot_reuse_prior_admission(self):
         with tempfile.TemporaryDirectory() as directory:
             path,library=self.prepared(directory)
-            graph=Graph(path,experimental_nested=True);root=graph.read(graph.entry,Token('',1,1))
+            graph=Graph(path,path.read_bytes())
             path.write_text(path.read_text().replace('777','778'))
-            with self.assertRaises(Diagnostic) as caught:graph.check(root,library)
-            self.assertEqual(caught.exception.code,'S_STALE')
+            self.assertFalse(graph.unchanged())
+            self.assertEqual(graph.source_files(),{'client.vive':self.control.source})
             metadata=deepcopy(library.interface)
             helper=next(p for p in metadata['procedures'] if p['name']=='fixture_choice')
             helper['formals'].append(dict(name='extra',ty={'kind':'word'},entry=False,ok=True,err=True,loanFrom=None))
@@ -111,7 +111,7 @@ class OperationNestedModules(unittest.TestCase):
                 path,library=self.prepared(directory,case['source'])
                 old=load(path,library);new=load(path,library,experimental_nested=True)
                 self.assertEqual(emit_unit(old,'finish'),emit_unit(new,'finish'))
-                self.assertEqual(old.operation_contract('finish'),new.operation_contract('finish'))
+                self.assertEqual(operation_contract(old, 'finish'),operation_contract(new, 'finish'))
 
     def test_context_distinguishes_semantic_result_fields_from_plain_words(self):
         prefix='module completion; finish = core.close_ready() { '
@@ -122,7 +122,7 @@ class OperationNestedModules(unittest.TestCase):
             with tempfile.TemporaryDirectory() as directory:
                 path,library=self.prepared(directory,source)
                 checked=load(path,library,experimental_nested=True)
-                contract=checked.operation_contract('finish')
+                contract=operation_contract(checked, 'finish')
                 self.assertEqual(contract['result_fields'],['first','second'])
                 self.assertEqual(contract['ordinary_exits']['ok'],['slot','first','second'])
                 self.assertEqual(describe(checked,'finish')['functions']['finish']['result_fields'],
@@ -133,7 +133,7 @@ class OperationNestedModules(unittest.TestCase):
                 'fixture_choice() both { return(local); } }')
         with tempfile.TemporaryDirectory() as directory:
             path,library=self.prepared(directory,source)
-            contract=load(path,library,experimental_nested=True).operation_contract('finish')
+            contract=operation_contract(load(path,library,experimental_nested=True),'finish')
             self.assertEqual(contract['result_fields'],[])
             self.assertEqual(contract['ordinary_exits']['ok'],['slot','local'])
 

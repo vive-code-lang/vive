@@ -3,9 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from surface.compiler.frontend import Emitter
-from surface.compiler.modules import load
-from surface.compiler.shared import emit_shared
+from surface.tests.native import export, load
 
 HERE=Path(__file__).resolve().parents[1]/'control-flow/direct-conditions'
 
@@ -17,7 +15,7 @@ class DirectConditions(unittest.TestCase):
                                   ('greater','lt'),('at_least','le')]:
             for shared in (False,True):
                 with self.subTest(entry=entry,shared=shared):
-                    text,_=emit_shared(checked,entry) if shared else Emitter(checked).program_export(entry)
+                    text,_=export(checked, entry, calls="shared") if shared else export(checked, entry)
                     # Entry/result guards may contain comparisons. A direct
                     # conditional needs at most two return jumps and the empty else join.
                     self.assertIn(instruction+' ',text)
@@ -29,7 +27,7 @@ class DirectConditions(unittest.TestCase):
             source.write_text('module value; pub domain N=0..255; '
                 'pub less(a:N,b:N)->Bool {value:=a<b;return value;}')
             checked=load(source)
-            text,_=Emitter(checked).program_export('less')
+            text,_=export(checked, 'less')
             # A materialized comparison can be branchless. Its selected word
             # must still encode the complete Boolean value, independently of
             # how many control-flow joins the emitter chooses.

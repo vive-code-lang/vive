@@ -1,88 +1,67 @@
-"""Normal Checked/synthetic Core projection controls; no execution authority."""
+"""Classify real Source records and observe their checked provider bindings."""
+import tempfile
 import unittest
 from pathlib import Path
-import tempfile
 
-from surface.compiler.modules import load
-
-from surface.compiler.model import Diagnostic, HostType, RecordType, ResultType, Token
-from surface.compiler.owned_products import check_product
-from surface.compiler.owned_records import describe, separate
-from surface.tests.component.test_owned_products import SOURCE, checked
-
-TOKEN = Token('Bundle', 7, 3)
-FIELDS = (('data','Numbers'), ('stamp','Meta'), ('ready','Bool'))
-
-
-def split(model, records, public=()):
-    return separate(model, records, {'Bundle':TOKEN}, TOKEN, set(public))
+from surface.tests.fixtures.owned_product import PROVIDER, SOURCE, checked, declared, interface
+from surface.tests.native import Diagnostic, Provider, load
 
 
 class OwnedRecords(unittest.TestCase):
-    def test_separate_before_scalar_flattening_does_not_mutate_records(self):
-        model = checked(); value = RecordType('Pair', (('x','Meta'),))
-        records = {'Pair':value, 'Bundle':RecordType('Bundle', FIELDS)}
-        scalar, schemas = split(model, records)
-        self.assertIs(scalar['Pair'], value)
-        self.assertEqual(schemas, {'Bundle':FIELDS})
-        self.assertEqual(set(records), {'Pair','Bundle'})
-        self.assertEqual(model.records, {})
-        self.assertNotIn('Bundle', model.resources)
+    def test_ordinary_record_and_private_owner_declarations_keep_distinct_layouts(self):
+        program = checked(SOURCE + 'record Pair { x:Meta; } record Bundle { data:Numbers; pair:Pair; }')
+        value = declared(program)
+        self.assertEqual(program.observation['records']['Pair'], [['x', 'Meta']])
+        self.assertEqual(value['logicalFields'], [['data','Numbers'], ['pair','Pair']])
+        self.assertEqual(value['terminalName'], 'discard')
+        self.assertNotIn('Bundle', program.observation['resources'])
 
-    def test_typed_description_precedes_custody_without_forging_it(self):
-        model = checked(); model._ownership_validated = False
-        _, schemas = split(model, {'Bundle':RecordType('Bundle', FIELDS)})
-        value = describe(model, schemas)['Bundle']
-        self.assertEqual((value.core_name, value.logical_fields), ('OwnedSurface0', FIELDS))
-        self.assertIs(value.terminal, model.externals['discard'])
-        self.assertEqual(value.source_singletons, (0,0))
-        self.assertFalse(model._ownership_validated)
-        with self.assertRaisesRegex(ValueError, 'completed ordinary'):
-            check_product(model, 'Bundle', core_name='OwnedTrial', owner_field='data', owner_nominal='Numbers')
-
-    def test_normal_linked_module_keeps_canonical_owner_and_domain_identity(self):
+    def test_linked_module_uses_its_own_owner_and_domain_declarations(self):
         with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / 'source.vive'; path.write_text(SOURCE.replace('domain Meta=', 'pub domain Meta=', 1) + 'pub record Visible { ready:Bool; }')
-            model = load(path, checked().library)
-        fields = (('data','owned.Numbers'), ('stamp','owned.Meta'), ('ready','Bool'))
-        scalar, schemas = split(model, {'owned.Bundle':RecordType('owned.Bundle', fields)})
-        self.assertEqual(scalar, {})
-        value = describe(model, schemas)['owned.Bundle']
-        self.assertEqual((value.module, value.name, value.logical_fields), ('owned','Bundle',fields))
-        self.assertEqual(value.terminal_name, model.resources['owned.Numbers'].text)
-        self.assertIs(value.terminal, model.externals[value.terminal_name])
+            root = Path(directory)
+            (root / 'owned.vive').write_text(SOURCE.replace('domain Meta=', 'pub domain Meta=') + 'record Bundle { data:Numbers; stamp:Meta; ready:Bool; }')
+            entry = root / 'main.vive'
+            entry.write_text('module root; import owned as o; pub run(flag:Bool)->Bool{return flag;}')
+            model = load(entry, Provider.for_source(PROVIDER, interface()))
+            value = declared(model, 'owned.Bundle')
+        self.assertEqual(value['module'], 'owned')
+        self.assertEqual(value['logicalFields'], [['data','owned.Numbers'], ['stamp','owned.Meta'], ['ready','Bool']])
+        self.assertEqual(value['terminalName'].split('.')[-1], 'discard')
 
-    def test_generated_names_are_deterministic_and_check_worker_collisions(self):
-        model = checked(); model.functions['OwnedSurface0_make'] = object()
-        model.library.interface['nominals'].append({'name':'OwnedSurface1'})
-        schemas = {'Zed':FIELDS, 'Alpha':FIELDS}
-        plans = describe(model, schemas)
-        self.assertEqual([plans[n].core_name for n in ['Alpha','Zed']], ['OwnedSurface2','OwnedSurface3'])
-        self.assertEqual({n:p.core_name for n,p in describe(model, dict(reversed(list(schemas.items())))).items()},
-                         {n:p.core_name for n,p in plans.items()})
+    def test_nominal_names_distinguish_two_private_products_independent_of_order(self):
+        a = 'record Alpha { data:Numbers; ready:Bool; }'
+        z = 'record Zed { data:Numbers; stamp:Meta; }'
+        first, second = checked(SOURCE + a + z), checked(SOURCE + z + a)
+        names = [declared(first, key)['coreName'] for key in ('Alpha','Zed')]
+        self.assertEqual(len(set(names)), 2)
+        self.assertEqual(names, [declared(second, key)['coreName'] for key in ('Alpha','Zed')])
 
-    def test_public_and_invalid_shapes_keep_source_diagnostics(self):
-        bad = [(('x','Meta'), ('data','Numbers')), FIELDS + (('other','Numbers'),),
-               (('data','Numbers'), ('x',HostType('Host'))),
-               (('data','Numbers'), ('x',ResultType('Meta','Done'))),
-               (('data','Numbers'), ('x','Pair')),
-               (('data','Numbers'), *tuple(('m'+str(i),'Meta') for i in range(5)))]
-        for fields in bad:
-            with self.subTest(fields=fields), self.assertRaises(Diagnostic) as caught:
-                split(checked(), {'Bundle':RecordType('Bundle', fields)})
-            self.assertEqual((caught.exception.code, caught.exception.token), ('S_UNSUPPORTED',TOKEN))
-        with self.assertRaises(Diagnostic) as caught:
-            split(checked(), {'Bundle':RecordType('Bundle', FIELDS)}, ('Bundle',))
-        self.assertEqual(caught.exception.code, 'S_VISIBILITY')
-
-    def test_nested_qualified_and_pending_profiles_refuse(self):
-        for kind in ('nested', 'qualified', 'pending'):
-            model = checked(); records = {'Bundle':RecordType('Bundle', FIELDS)}
-            if kind == 'nested': records['Outer'] = RecordType('Outer', (('inner','Bundle'),))
-            elif kind == 'qualified': records = {'mod.Bundle':RecordType('mod.Bundle', FIELDS)}
-            else: model.pending_resources.add('Numbers')
-            with self.subTest(kind=kind), self.assertRaises(Diagnostic) as caught: split(model, records)
+    def test_declared_record_requires_sole_checked_buffer_terminal(self):
+        source = SOURCE + 'record Bundle { data:Numbers; stamp:Meta; }'
+        opaque = interface()
+        opaque['procedures'][0]['formals'][0]['ty'] = dict(kind='nominal', name='OtherOwner', arguments=[])
+        opaque['nominals'] = [dict(name='OtherOwner', params=[], resource=True, hostOwned=False,
+                                  constructible=False, fields=[])]
+        extra = interface()
+        extra['procedures'][0]['formals'].append(dict(name='out', ty={'kind':'word'},
+                                                     entry=False, ok=True, err=False))
+        for projection in (opaque, extra):
+            with self.subTest(projection=projection), self.assertRaises(Diagnostic) as caught:
+                checked(source, projection)
             self.assertEqual(caught.exception.code, 'S_UNSUPPORTED')
+            self.assertEqual(caught.exception.token.line, 6)
+
+    def test_public_and_invalid_owned_shapes_keep_source_diagnostics(self):
+        for declaration, code in [
+                ('pub record Bundle { data:Numbers; }', 'S_VISIBILITY'),
+                ('record Bundle { x:Meta; data:Numbers; }', 'S_UNSUPPORTED'),
+                ('record Bundle { data:Numbers; second:Numbers; }', 'S_UNSUPPORTED'),
+                ('record Bundle { data:Numbers; extra:Result[Meta,Done]; }', 'S_UNSUPPORTED'),
+                ('record Bundle { data:Numbers; a:Meta; b:Meta; c:Meta; d:Meta; e:Meta; }', 'S_UNSUPPORTED')]:
+            with self.subTest(declaration=declaration), self.assertRaises(Diagnostic) as caught:
+                checked(SOURCE + declaration)
+            self.assertEqual(caught.exception.code, code)
 
 
-if __name__ == '__main__': unittest.main()
+if __name__ == '__main__':
+    unittest.main()

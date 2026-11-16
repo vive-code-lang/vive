@@ -1,73 +1,26 @@
-"""Python Source/synthetic controls; no Core, Reference or native execution."""
+"""Native Source checks with frozen inputs and a synthetic provider."""
 from importlib import import_module
 import json
 from pathlib import Path
-import tempfile
-from types import SimpleNamespace
 import unittest
 
-from surface.compiler import count_iteration as counts
-from surface.compiler.checking import Checked
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.model import Binding, Diagnostic, HostType, MAX_NUMERIC, Node, SumType, Token, Type, fail, unify
-from surface.compiler.modules import load
-from surface.compiler.profiles import SourceProfile
+from surface.tests.native import Diagnostic, Provider, check
+from surface.tests.structured_support import count_nodes, project
+
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKET = ROOT / 'surface/tests/count-iteration'
-NORMAL = SourceProfile.READONLY_BYTES
-
-
-def token(text): return Token(text, 3, 5, 'fixture.vive')
-
-
-def loop(bound=None, body=None):
-    return Node('for', token('for'), value=token('i'), children=[
-        bound if bound is not None else Node('name', token('n'), value='n'), body or []])
-
-
-def group(body=(), annotations=None, declared=(), resources=None, result='Bool'):
-    fn = SimpleNamespace(body=list(body), annotations=annotations or {}, result=result)
-    return ({'unused': fn}, {}, resources or {}, set(declared))
-
-
-class SmallChecker:
-    """Minimal helper caller makes scope/order/type obligations observable."""
-    def __init__(self, body=None):
-        self.domains = {'N': (0, 4), 'Other': (0, 4), 'Zero': (0, 0)}
-        self.functions, self.stored = {}, []
-        self.current = SimpleNamespace(bindings=[])
-        self.body, self.events = body, []
-
-    def lookup(self, scopes, node):
-        for scope in reversed(scopes):
-            if node.token.text in scope: return scope[node.token.text]
-        fail('S_NAME', 'unknown bound', node.token)
-
-    def expression(self, node, scopes):
-        self.events.append('endpoint')
-        if node.kind == 'name':
-            node.binding = self.lookup(scopes, node)
-            unify(node.type, node.binding.type, node.token)
-
-    def statements(self, body, scopes, depth, reuse_scope=False):
-        self.events.append('body')
-        if self.body: return self.body(self, body, scopes, depth, reuse_scope)
-        return True
+NORMAL = 'readonly-bytes'
 
 
 def source_group(files, library=None, profile=NORMAL):
-    with tempfile.TemporaryDirectory() as directory:
-        root = Path(directory)
-        for name, text in files.items():
-            path = root / name; path.parent.mkdir(parents=True, exist_ok=True); path.write_text(text)
-        return load(root / 'source.vive', library, source_profile=profile)
+    return project(files, library, profile)
 
 
 def host_library():
     # Retained checked-schema shape as synthetic input, never a fresh Core query.
     fixture = import_module('surface.tests.component.test_ablation_main_receiver')
-    return CoreLibrary.for_source(ROOT / 'surface/tests/host-ordering/algorithm/provider.vive', fixture.interface())
+    return Provider.for_source(ROOT / 'surface/tests/host-ordering/algorithm/provider.vive', fixture.interface())
 
 
 class CountIteration(unittest.TestCase):
@@ -75,81 +28,36 @@ class CountIteration(unittest.TestCase):
         with self.assertRaises(Diagnostic) as caught: operation()
         self.assertEqual(caught.exception.code, code)
 
-    def test_no_loop_leaves_existing_profiles_untouched(self):
-        counts.preflight([group([Node('failure_scope', token('using'))],
-            annotations={'input': 'Words'}, resources={'Owner': None})], SourceProfile.CONTROL)
-        counts.validate(SimpleNamespace())
+    def test_control_profile_checks_ordinary_loops_and_refuses_count(self):
+        source = 'module t; domain N=0..4; pub f(n:N)->N{while false {} return n;}'
+        self.assertEqual(check(source).functions['f']['result'], 'N')
+        self.refused('S_UNSUPPORTED', lambda: check(source.replace('while false', 'for i in 0..n')))
 
-    def test_graph_preflight_precedence_and_unreachable_modules(self):
-        subject = group([loop()])
-        failures = [
-            ('S_UNSUPPORTED', [subject, group([Node('failure_scope', token('using'))])], SourceProfile.CONTROL),
-            # R2 preserves the existing pending-duty exclusion rather than
-            # letting a scope marker mask its S_OPERATION diagnosis.
-            ('S_OPERATION', [subject, group([Node('failure_scope', token('using'))], resources={'Owner': None})], NORMAL),
-            ('S_SCOPE', [subject, group([Node('failure_scope', token('using'))])], NORMAL),
-            ('S_OPERATION', [subject, group(annotations={'input': 'Words'}, resources={'Owner': None})], NORMAL),
-            ('S_VIEW', [subject, group(annotations={'input': 'Words'})], NORMAL),
-        ]
-        for code, groups, profile in failures:
-            with self.subTest(code=code): self.refused(code, lambda: counts.preflight(iter(groups), profile))
+    def test_endpoint_uses_outer_index_and_writes_after_shadowing_are_local(self):
+        source = ('module t; domain N=0..4; pub run(i:N)->N{value:N:=0;'
+                  'for i in 0..i {value=i;if true {i:N:=0;i=i+1;}}return value;}')
+        checked = check(source, source_profile=NORMAL)
+        self.assertEqual(checked.functions['run']['parameters'], [['i', 'N']])
+        loop, = count_nodes(checked)
+        self.assertEqual(loop['bound']['name']['text'], 'i')
+        self.assertEqual(loop['name']['text'], 'i')
+        self.refused('S_CONTROL', lambda: check(source.replace('i:N:=0;', ''), source_profile=NORMAL))
 
-    def test_builtin_identity_is_lexical_and_nested_type_positions_are_seen(self):
-        for name in ('Bytes', 'Words'):
-            counts.preflight([group([loop()], {'n': name}, declared={name})], NORMAL)
-            self.refused('S_VIEW', lambda: counts.preflight([
-                group([loop()], {'n': name}, declared={name}), group(annotations={'input': name})], NORMAL))
-            self.refused('S_VIEW', lambda: counts.preflight([group([loop()], result=name)], NORMAL))
-            self.refused('S_VIEW', lambda: counts.preflight([group([loop(), Node('bind', token('x'), value=name)])], NORMAL))
-        nested = Node('match', token('match'), value=[Node('arm', token('Ok'), children=[loop()])])
-        self.refused('S_OPERATION', lambda: counts.preflight([group([nested], resources={'Owner': None})], NORMAL))
+    def test_count_index_and_endpoint_share_exact_inferred_domain(self):
+        source = ('module t; domain N=0..4; domain Other=0..4;'
+                  'f(n)->N{x:N:=0;for i in 0..n {x=i;}return x;} pub run()->N{return f(3);}')
+        self.assertEqual(check(source, source_profile=NORMAL).functions['f']['parameters'], [['n', 'N']])
+        self.refused('S_TYPE', lambda: check(source.replace('f(3)', 'f(Other(3))'), source_profile=NORMAL))
 
-    def test_endpoint_precedes_index_scope_and_immutability_is_binding_identity(self):
-        old = Binding('i', token('i'), Type('N')); outer = {'i': old}
-        def body(checked, statements, scopes, depth, reuse):
-            self.assertEqual((depth, reuse), (3, True))
-            index = scopes[-1]['i']
-            self.assertIs(scopes[0]['i'], old); self.assertIsNot(index, old)
-            self.assertIn(index, checked.count_indices); self.assertNotIn(old, checked.count_indices)
-            copy = Binding('i', token('i'), index.type)
-            self.assertNotIn(copy, checked.count_indices)
-            return True
-        checked = SmallChecker(body); node = loop(Node('name', token('i'), value='i'))
-        self.assertFalse(counts.check(checked, node, [outer], 2))
-        self.assertEqual(checked.events, ['endpoint', 'body'])
-        self.assertIs(node.children[0].binding, old)
-        self.assertIs(node.binding.type, node.children[0].type)
-        self.assertEqual(outer, {'i': old}); self.assertEqual(checked.stored, [node.children[0]])
-        self.assertEqual(checked.count_loops, [node]); counts.validate(checked)
-
-    def test_deferred_body_constraints_and_no_default_or_nominal_coercion(self):
-        unknown = Binding('n', token('n'), Type())
-        checked = SmallChecker(); node = loop()
-        counts.check(checked, node, [{'n': unknown}], 0)
-        self.refused('S_INFERENCE', lambda: counts.validate(checked))
-        self.assertIsNone(unknown.type.root().name)
-        unify(node.binding.type, Type('N'), token('use'))
-        counts.validate(checked); self.assertEqual(unknown.type.root().name, 'N')
-        self.refused('S_TYPE', lambda: unify(node.binding.type, Type('Other'), token('other')))
-        zero = SmallChecker(); z = Binding('n', token('n'), Type('Zero'))
-        counts.check(zero, loop(), [{'n': z}], 0); counts.validate(zero)
-
-    def test_invalid_domains_and_zero_trip_body_are_checked(self):
-        for name, bounds in [('Positive', (1, 4)), ('BeyondWord', (0, MAX_NUMERIC + 1)), ('Bad', (False, 4))]:
-            checked = SmallChecker(); checked.domains[name] = bounds
-            counts.check(checked, loop(), [{'n': Binding('n', token('n'), Type(name))}], 0)
-            self.refused('S_TYPE', lambda: counts.validate(checked))
-        checked = SmallChecker(); counts.check(checked, loop(), [{'n': Binding('n', token('n'), Type('Bool'))}], 0)
-        self.refused('S_TYPE', lambda: counts.validate(checked))
-        for kind in (HostType('Order'), SumType('Read', (('Err', ()), ('Ok', ('N',))))):
-            self.refused('S_TYPE', lambda: counts.check(SmallChecker(), loop(), [{'n': Binding('n', token('n'), Type(kind))}], 0))
-        def unknown_body(checked, body, scopes, depth, reuse): fail('S_NAME', 'still checked', token('missing'))
-        self.refused('S_NAME', lambda: counts.check(SmallChecker(unknown_body), loop(), [{'n': Binding('n', token('n'), Type('Zero'))}], 0))
+    def test_zero_trip_body_remains_checked(self):
+        source = 'module t; domain Zero=0..0; pub run(n:Zero)->Bool{for i in 0..n {}return true;}'
+        check(source, source_profile=NORMAL)
+        self.refused('S_NAME', lambda: check(source.replace('{}', '{x:=missing();}'), source_profile=NORMAL))
 
     def test_frozen_main_and_while_full_selected_apis(self):
         packet = json.loads((PACKET / 'cases.json').read_text())
         for text in ((PACKET / 'program.vive').read_text(), packet['control']['text']):
-            checked = Checked(text, source_profile=NORMAL)
+            checked = check(text, source_profile=NORMAL)
             self.assertEqual(checked.api(), packet['public_contract']['full_legacy_API'])
             for entry, expected in packet['public_contract']['selected_legacy_APIs'].items():
                 self.assertEqual(checked.api(entry), expected)
@@ -179,15 +87,15 @@ class CountIteration(unittest.TestCase):
         control = source_group(host['control_files'], host_library())
         self.assertEqual(candidate.api(), control.api())
         self.assertEqual(candidate.api('run'), control.api('run'))
-        self.assertEqual({r['name'] for r in candidate.host_schemas}, {'Order', 'Condition'})
-        self.assertEqual(candidate.count_loops[0].binding.type.root().name, 'Count')
+        self.assertEqual({r['name'] for r in candidate.api()['hosts']}, {'Order', 'Condition'})
+        self.assertEqual(count_nodes(candidate)[0]['bound']['name']['text'], 'n')
 
     def test_preserve35_packet_with_explicit_R1_provider_migration(self):
         packet = json.loads((PACKET / 'rejections.json').read_text())
         self.assertEqual(len(packet['cases']), 35)
         for row in packet['cases']:
             library = host_library() if 'host_path' in row.get('provider', {}) else None
-            profile = SourceProfile.CONTROL if row.get('actor') else NORMAL
+            profile = 'control' if row.get('actor') else NORMAL
             with self.subTest(case=row['id']):
                 code = row['expected']['code']
                 if row['id'] == 'builtin-Bytes-unused-helper':
@@ -198,7 +106,7 @@ class CountIteration(unittest.TestCase):
                     self.assertEqual(selected['historical'], row['expected'])
                     self.assertEqual(selected['normal'], {'status': 'checked'})
                     checked = source_group(row['files'], library, profile)
-                    self.assertFalse(checked.count_resource_profile)
+                    self.assertFalse(count_nodes(checked) and checked.observation['resources'])
                     self.assertEqual(checked.api('run')['profile'], 'scalar-0')
                     continue
                 elif row['id'] == 'builtin-Words-unused-helper':
@@ -226,8 +134,8 @@ class CountIteration(unittest.TestCase):
         text = ('module preflight; domain N=0..4; sum Read {Err,Ok(N)} '
                 'core {missing_provider}->Read; '
                 'pub run(n:N)->N {for i in 0..n {} return 0;}')
-        self.refused('S_UNSUPPORTED', lambda: Checked(text, source_profile=SourceProfile.CONTROL))
-        self.refused('S_UNSUPPORTED', lambda: source_group({'source.vive': text}, profile=SourceProfile.CONTROL))
+        self.refused('S_UNSUPPORTED', lambda: check(text, source_profile='control'))
+        self.refused('S_UNSUPPORTED', lambda: source_group({'source.vive': text}, profile='control'))
 
 
 if __name__ == '__main__': unittest.main()

@@ -18,11 +18,12 @@ class RetirementTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
-        self.path = Path(self.temp.name) / 'owned.bin'
+        self.directory = Path(self.temp.name).resolve()
+        self.path = self.directory / 'owned.bin'
         self.path.write_text('unexecuted fixture\n'); self.path.chmod(0o700)
         self.receiver = runtime.Qualifier.__new__(runtime.Qualifier)
         r = self.receiver
-        r.out = Path(self.temp.name); r.owned = [self.path]; r.retired = set()
+        r.out = self.directory; r.owned = [self.path]; r.retired = set()
         r.binary_facts = {self.path: r.binary_identity(self.path)}
         r.data = dict(cleanup=[], retirement_inspection_retries=[])
         self.snapshots = []

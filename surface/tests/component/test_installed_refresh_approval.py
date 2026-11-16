@@ -3,18 +3,20 @@ import base64
 from copy import deepcopy
 import json
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[3]
 PUBLIC = 'surface/tests/context/installed-refresh/installation.py'
+PRODUCER = '9d512f819433c0e798ecc391c69c4c21acd275db'
 
 
 class InstalledRefreshApproval(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        raw = (ROOT / PUBLIC).read_bytes()
+        raw = subprocess.check_output(['git', 'show', PRODUCER + ':' + PUBLIC], cwd=ROOT)
         cls.producer = {'__name__': '_independently_pinned_refresh_producer'}
         exec(compile(raw, PUBLIC, 'exec', dont_inherit=True, optimize=sys.flags.optimize), cls.producer)
 

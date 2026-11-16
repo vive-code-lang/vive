@@ -6,11 +6,8 @@ import shutil
 import tempfile
 import unittest
 
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.frontend import Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.shared import emit_shared
 from surface.tools import context, edit
+from surface.tests.native import Diagnostic, Provider, export, load
 from surface.tests.component.test_nested_owners import interface
 
 HERE = Path(__file__).resolve().parents[1] / 'modules/resources'
@@ -18,7 +15,7 @@ PROVIDER = HERE.parents[1] / 'resources/nested/library.vive'
 
 
 def library(data=None):
-    return CoreLibrary(PROVIDER, interface() if data is None else data)
+    return Provider(PROVIDER, interface() if data is None else data)
 
 
 def fixture(root):
@@ -31,16 +28,15 @@ class ResourceModules(unittest.TestCase):
     def test_lexical_finalizers_and_nominals_survive_both_emitters(self):
         for root in ('entry.vive', 'clean.vive'):
             checked = load(HERE/root, library())
-            self.assertEqual(set(checked.resources), {'worker.Lease', 'mirror.Lease'})
-            for name in ('worker', 'mirror'):
-                self.assertEqual(checked.resources[name+'.Lease'].text, name+'.finish')
-                self.assertEqual(checked.externals[name+'.finish'].nominal, name+'.Lease')
-                self.assertEqual(checked.externals[name+'.finish'].procedure, 'finish')
-            for entry in ('run', 'mirrored'):
+            self.assertEqual(set(checked.observation['resources']), {'worker.Lease', 'mirror.Lease'})
+            for entry, name in (('run', 'worker'), ('mirrored', 'mirror')):
+                details = context.describe(checked, entry, dependencies=True)
+                self.assertEqual(details['resources'][name+'.Lease']['trap_finalizer'], name+'.finish')
+                self.assertEqual(checked.observation['providers'][name+'.finish']['callee'], 'finish')
+                self.assertEqual(checked.functions[name+'.finish']['parameters'], [['owner', name+'.Lease']])
                 for strategy in ('inline', 'shared'):
                     with self.subTest(root=root, entry=entry, strategy=strategy):
-                        text, _ = (Emitter(checked).program_export(entry) if strategy=='inline'
-                                   else emit_shared(checked, entry))
+                        text, _ = export(checked, entry, calls=strategy)
                         self.assertIn('call finish ', text)
                         self.assertNotIn('call worker.finish ', text)
                         self.assertNotIn('call mirror.finish ', text)

@@ -1,30 +1,18 @@
 """Host references have distinct syntax without granting Source host admission."""
-from dataclasses import FrozenInstanceError
 from pathlib import Path
 import tempfile
 import unittest
 
-from surface.compiler.checking import Checked
-from surface.compiler.model import Diagnostic, HostType, Token, Type, unify
-from surface.compiler.modules import load
-from surface.compiler.parser import Parser, RESERVED
+from surface.tests.native import Diagnostic, check, declarations, load, parse
 
 
 class HostTypeSyntax(unittest.TestCase):
-    def test_immutable_host_identity_does_not_equal_an_ordinary_name(self):
-        kind = HostType('Order')
-        self.assertEqual(kind, HostType('Order'))
-        self.assertNotEqual(kind, HostType('Index'))
-        self.assertNotEqual(kind, 'Order')
-        self.assertNotIsInstance(kind, str)
-        self.assertEqual(len({kind, 'Order', HostType('Order')}), 2)
-        self.assertEqual(kind.api(), {'host': 'Order'})
-        self.assertEqual(str(kind), 'host Order')
-        with self.assertRaises(FrozenInstanceError):
-            kind.name = 'Index'
-        with self.assertRaises(Diagnostic) as caught:
-            unify(Type(kind), Type('Order'), Token('value', 1, 1))
-        self.assertEqual(caught.exception.code, 'S_TYPE')
+    def test_host_and_ordinary_references_with_the_same_name_are_distinct(self):
+        source = ('module identity; domain Order=0..9; '
+                  'pub run(view h:host Order, scalar:Order)->Order { return scalar; }')
+        parameters = declarations(source)['run']['params']
+        self.assertEqual([(p['type']['kind'], p['type']['name']['text']) for p in parameters],
+                         [('host', 'Order'), ('named', 'Order')])
 
     def test_two_explicit_view_parameters_remain_host_nodes(self):
         source = '''module syntax;
@@ -32,20 +20,19 @@ pub run(view order:host Order, view index:host Index)->Bool {
   return true;
 }
 '''
-        _, _, functions = Parser(source).parse()
-        fn = functions['run']
-        self.assertEqual(fn.annotations, {'order': HostType('Order'), 'index': HostType('Index')})
-        self.assertEqual(fn.modes, {'order': 'view', 'index': 'view'})
-        self.assertEqual(fn.result, 'Bool')
-        self.assertEqual([kind.text for _, kind in fn.params], ['host', 'host'])
+        fn = declarations(source)['run']
+        self.assertEqual([(p['name']['text'], p['mode'], p['type']['kind'], p['type']['name']['text'])
+                          for p in fn['params']],
+                         [('order', 'view', 'host', 'Order'), ('index', 'view', 'host', 'Index')])
+        self.assertEqual(fn['result']['name']['text'], 'Bool')
 
     def test_monomorphic_qualified_reference_is_syntax_not_a_schema_lookup(self):
         source = 'module syntax; pub run(view input:host schema.Order)->Bool { return true; }'
-        _, _, functions = Parser(source, allow_imports=True).parse()
-        self.assertEqual(functions['run'].annotations['input'], HostType('schema.Order'))
+        ty = declarations(source)['run']['params'][0]['type']
+        self.assertEqual((ty['kind'], ty['name']['text']), ('host', 'schema.Order'))
         for spelling in ('host Order[Bool]', 'host Order<Bool>'):
             with self.subTest(spelling=spelling), self.assertRaises(Diagnostic) as caught:
-                Parser(f'module syntax; pub run(view input:{spelling})->Bool {{ return true; }}').parse()
+                parse(f'module syntax; pub run(view input:{spelling})->Bool {{ return true; }}')
             self.assertEqual(caught.exception.code, 'S_UNSUPPORTED')
 
     def test_host_reference_nodes_can_be_rejected_later_in_every_type_position(self):
@@ -53,26 +40,27 @@ pub run(view order:host Order, view index:host Index)->Bool {
 sum Held { Empty, Borrowed(host Order) }
 forward(order:host Order)->host Order { return order; }
 '''
-        parser = Parser(source)
-        _, _, functions = parser.parse()
-        self.assertEqual(parser.sums['Held'].payloads('Borrowed'), (HostType('Order'),))
-        self.assertEqual(functions['forward'].result, HostType('Order'))
-        self.assertEqual(functions['forward'].modes, {})
+        decls = declarations(source)
+        variant = next(v for v in decls['Held']['variants'] if v['tag']['text'] == 'Borrowed')
+        kind, = variant['payload']
+        self.assertEqual((kind['kind'], kind['name']['text']), ('host', 'Order'))
+        result = decls['forward']['result']
+        self.assertEqual((result['kind'], result['name']['text']), ('host', 'Order'))
+        self.assertEqual(decls['forward']['params'][0]['mode'], 'value')
 
     def test_host_does_not_introduce_a_field_declaration_grammar(self):
         with self.assertRaises(Diagnostic) as caught:
-            Parser('module syntax; host Order conditions:Bool; pub run()->Bool { return true; }').parse()
+            parse('module syntax; host Order conditions:Bool; pub run()->Bool { return true; }')
         self.assertEqual(caught.exception.code, 'S_SYNTAX')
 
     def test_existing_scalar_domain_and_function_named_host_still_check(self):
-        self.assertNotIn('host', RESERVED)
         for source, domain in [
             ('module domain_name; pub domain host=0..9; pub run(value:host)->host { return value; }', 'host'),
             ('module function_name; pub domain N=0..9; host(value:N)->N { return value; } '
              'pub run(value:N)->N { return host(value); }', 'N'),
         ]:
             with self.subTest(domain=domain):
-                checked = Checked(source)
+                checked = check(source)
                 self.assertEqual(checked.api('run')['functions']['run']['parameters'], [['value', domain]])
                 self.assertEqual(checked.api('run')['profile'], 'scalar-0')
 
@@ -82,7 +70,7 @@ forward(order:host Order)->host Order { return order; }
                       'pub domain host=0..9;\n'
                       f'pub run({access}value:host Order)->host {{ return value; }}\n')
             with self.subTest(access=access), self.assertRaises(Diagnostic) as caught:
-                Checked(source)
+                check(source)
             self.assertEqual(caught.exception.code, 'S_UNSUPPORTED')
 
     def test_qualified_host_Reply_keeps_its_Source_import_identity(self):
@@ -99,10 +87,9 @@ pub choose(value:N)->Reply { return Ok(value); }
 import lib.types as host;
 pub run(value:host.N)->host.Reply { return host.choose(value); }
 ''')
-            parsed = Parser(source.read_text(), allow_imports=True)
-            _, _, functions = parsed.parse()
-            self.assertEqual(functions['run'].result, 'host.Reply')
-            self.assertEqual(functions['run'].annotations['value'], 'host.N')
+            fn = declarations(source.read_text())['run']
+            self.assertEqual(fn['result']['name']['text'], 'host.Reply')
+            self.assertEqual(fn['params'][0]['type']['name']['text'], 'host.N')
             checked = load(source)
             self.assertEqual(checked.api('run')['functions']['run']['result'], 'lib.types.Reply')
             self.assertEqual(checked.api('run')['profile'], 'scalar-0')

@@ -1,66 +1,31 @@
-"""Frozen R01 transfer faults from the independent origin audit.
-
-Independent origin-audit control R01 was frozen against d0e29f5 before
-execution. It requires ordinary Source success
-and correspondence refusal, with no fact, when an authored fallback RHS name is
-relabeled as generated cleanup. The borrowed-return variant preserves a real
-transformation anchor/part; missing retained raw expressions remain forbidden.
-"""
-from dataclasses import replace
-from unittest.mock import patch
-
-from surface.compiler.authored_sites import AuthoredIndexError, index_scope_origins
-from surface.compiler.custody_facts import collect_entry
-from surface.compiler.failure_scopes import _Expand
-from surface.tests.component.test_scope_origins import ORACLE, _SourceFixture
+"""An authored fallback expression and its owner's cleanup have distinct sites."""
+from surface.tests.component.test_scope_origins import ORACLE, _SourceFixture, site_ref
+from surface.tests.native import Diagnostic, parse, request
 
 
 class ScopeOriginPartition(_SourceFixture):
-    def fact(self, checked):
-        expected = next(row for row in ORACLE['positives'] if row['fixture'] == 'before'
-                        and row['expected']['site']['function']['name'] == 'worker'
-                        and row['expected']['site']['kind'] == 'return')
-        index = index_scope_origins(self.source(), checked, source_name='source.vive')
-        selected = expected['selection']
-        site = index.select(selected['function_ordinal'], selected['function_span'],
-                            selected['statement_ordinal'], selected['head_span'])
-        return collect_entry(checked, index, site), expected['expected']
+    def test_fallback_rhs_stays_authored_while_the_owner_has_a_cleanup_duty(self):
+        source = self.source()
+        worker = next(decl for decl in parse(source)['declarations'] if decl['name']['text'] == 'worker')
+        using, pattern, consume, returned = worker['body']['statements']
+        self.assertEqual([using['kind'], pattern['kind'], consume['kind'], returned['kind']],
+                         ['using', 'patternBind', 'bind', 'ret'])
+        fallback, = pattern['failure']
+        self.assertEqual(fallback['kind'], 'ret')
+        argument, = fallback['value']['args']
+        self.assertEqual(argument['name'], {'text': 'work_code', 'line': 13, 'column': 45})
+        row = next(r for r in ORACLE['positives'] if r['id'] == 'before/worker/2')
+        report = self.sites()
+        actual, = [s for s in report['statements'] if site_ref(s) == row['expected']['site']]
+        self.assertEqual(actual['live'], row['expected']['live'])
+        self.assertEqual(actual['trap_duty'], row['expected']['trap_duty'])
+        self.assertEqual(actual['visible']['work_code'], row['expected_visible']['work_code'])
 
-    def corrupted(self, borrowed):
-        touched = []
-        clean = _Expand.clean
-        def fault(expansion, node):
-            result = clean(expansion, node)
-            if node.kind == 'name' and node.value == 'work_code' and node.token.line == 13:
-                self.assertEqual(node.token.column, 45)
-                lineage = result._scope_origin.synthetic('cleanup')
-                if borrowed:
-                    raw = expansion.origins.raw_inventory
-                    # Read the actual frozen return/owner origins, rather than
-                    # manufacturing an invalid source or guessing a fresh name.
-                    rows = [(row.kind, row.lineage) if hasattr(row, 'lineage') else row for row in raw]
-                    returned = next(mark for kind, mark in rows if kind == 'return'
-                                    and mark.function == 3 and mark.entry == 2)
-                    acquired = next(mark for kind, mark in rows if kind == 'failure_scope' and mark.function == 3)
-                    lineage = replace(lineage, anchor=returned.raw)
-                    object.__setattr__(lineage, 'part', (acquired.declarations[0], 'owner'))
-                result._scope_origin = lineage
-                touched.append(True)
-            return result
-        with patch.object(_Expand, 'clean', new=fault):
-            checked = self.checked()
-        self.assertEqual(touched, [True])
-        self.assertIs(checked._ownership_validated, True)
-        return checked
-
-    def test_r01_authored_rhs_cannot_be_reclassified_as_cleanup(self):
-        observed, expected = self.fact(self.checked())
-        self.json_equal(observed, expected)
-        with self.assertRaises(AuthoredIndexError) as caught:
-            self.fact(self.corrupted(False))
-        self.assertEqual(caught.exception.reason, 'correspondence')
-
-    def test_r01_borrowed_return_anchor_cannot_replace_a_retained_expression(self):
-        with self.assertRaises(AuthoredIndexError) as caught:
-            self.fact(self.corrupted(True))
-        self.assertEqual(caught.exception.reason, 'correspondence')
+    def test_renamed_fallback_expression_is_checked_at_its_own_source_position(self):
+        source = self.source().replace('return Err(work_code);', 'return Err(absent);')
+        for operation in ('check', 'authoring-sites'):
+            with self.subTest(operation=operation):
+                with self.assertRaises(Diagnostic) as caught:
+                    request(operation, **self.fields(source=source))
+                error = caught.exception
+                self.assertEqual((error.code, error.token.line, error.token.column), ('S_NAME', 13, 45))

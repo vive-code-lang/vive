@@ -1,15 +1,11 @@
 """The proposed public loop slice retains old outputs and unsupported profiles."""
-from copy import deepcopy
 import importlib
 from pathlib import Path
 import tempfile
 import unittest
 
-from surface.compiler.failure_scopes import probe
-from surface.compiler.frontend import Diagnostic,Emitter
-from surface.compiler.modules import load
-from surface.compiler.ownership import check_ownership
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, load
+from surface.tests.component.test_failure_scope_experiment import exports, probe
 from surface.tests.component.test_loop_failure_scopes import HERE,library,source
 from surface.tools import context
 
@@ -23,15 +19,14 @@ class NormalLoopAdmission(unittest.TestCase):
                 path=Path(directory)/'reader.vive';text=source(policy);path.write_text(text)
                 normal=load(path,library());private=probe(text,library(),source_name=path.name,
                     experimental_loops=True,terminal_sharing=True)
-                report=normal.failure_scope_report
+                report=normal.observation['failure_scope_report']
                 self.assertTrue(report['public_admission']);self.assertFalse(report['experimental'])
                 self.assertEqual(report['loop_profile'],'standalone-private-one-marked-owner-v1')
                 self.assertFalse(report['terminal_sharing']['experimental'])
                 self.assertEqual(report['terminal_sharing']['rewrites'],1)
-                self.assertEqual(normal.api(),private.api());check_ownership(deepcopy(normal))
+                self.assertEqual(normal.api(),private.api())
                 for entry in ('run','early'):
-                    self.assertEqual(Emitter(normal).program_export(entry),Emitter(private).program_export(entry))
-                    self.assertEqual(emit_shared(normal,entry),emit_shared(private,entry))
+                    self.assertEqual(exports(normal, entry), exports(private, entry))
                 reply=context.inspect(path,'run',library=library())
                 self.assertTrue(reply['public_admission']);self.assertFalse(reply['experimental'])
                 self.assertIn('using '+policy,reply['functions']['run']['body'])
@@ -55,8 +50,7 @@ class NormalLoopAdmission(unittest.TestCase):
             with tempfile.TemporaryDirectory() as directory:
                 path=Path(directory)/'reader.vive';path.write_text(text)
                 normal=load(path,provider);ordinary=load(path,provider,experimental_failure_scopes=True)
-                self.assertEqual(Emitter(normal).program_export('run'),Emitter(ordinary).program_export('run'))
-                self.assertEqual(emit_shared(normal,'run'),emit_shared(ordinary,'run'))
+                self.assertEqual(exports(normal, 'run'), exports(ordinary, 'run'))
 
 
 if __name__=='__main__':unittest.main()

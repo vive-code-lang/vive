@@ -3,9 +3,8 @@ import json
 from pathlib import Path
 import unittest
 
-from surface.compiler.frontend import Checked, Diagnostic, Emitter
-from surface.compiler.shared import emit_shared
-from surface.compiler.profiles import SourceProfile
+from surface.tests.native import Diagnostic, check, export
+from surface.tests.task_dispatch import dispatch_arms
 
 PACKET = Path(__file__).resolve().parents[1] / 'concurrency/word-captures'
 
@@ -15,22 +14,20 @@ class WordTaskCaptures(unittest.TestCase):
         self.source = (PACKET / 'source.vive').read_text()
 
     def checked(self, source=None):
-        return Checked(self.source if source is None else source,
-                       source_profile=SourceProfile.READONLY_BYTES)
+        return check(self.source if source is None else source,
+                       source_profile='readonly-bytes')
 
     def test_both_call_modes_use_distinct_incoming_spans_and_status_gate(self):
         model = self.checked()
-        for emit in (lambda: Emitter(model).program_export('run'),
-                     lambda: emit_shared(model, 'run')):
-            core, _ = emit()
+        for calls in ('inline', 'shared'):
+            core, _ = export(model, 'run', calls=calls)
             self.assertEqual(core.count('  span.open '), 2)
-            dispatch, = [s.strip() for s in core.splitlines() if s.strip().startswith('parallel ')]
-            arms = [s.split() for s in dispatch[9:].split(' -> ')[0].split(' | ')]
+            arms = dispatch_arms(core)
             self.assertEqual((arms[0][1], arms[1][1]), ('left', 'right'))
             self.assertNotEqual(arms[0][2], arms[1][2])
             for status in range(5):
                 self.assertIn(f'set status {status}', core)
-            self.assertIn('surface_task_frame_', core)
+            self.assertTrue(any('left:span right:span' in h for h in core.splitlines()))
 
     def test_frozen_access_and_effect_refusals(self):
         for case in json.loads((PACKET/'CASES.json').read_text())['static_controls']:
@@ -55,7 +52,7 @@ pub run(n:Words,m:Words)->Result[Words,Launch] !{spawn} {
   return Ok(foreground+background);
  }
 }'''
-        core, _ = emit_shared(self.checked(source), 'run')
+        core, _ = export(self.checked(source), 'run', calls='shared')
         self.assertNotIn(':span', core)
         self.assertNotIn('span.open', core)
 
@@ -82,6 +79,6 @@ pub run(n:Words,m:Words)->Result[Words,Launch] !{spawn} {
         model = self.checked('\n'.join(source))
         self.assertEqual(len(model.functions), 127)
         with self.assertRaises(Diagnostic) as caught:
-            emit_shared(model, 'main')
+            export(model, 'main', calls='shared')
         self.assertEqual(caught.exception.code, 'S_LIMIT')
-        self.assertIn('worker/frame budget', caught.exception.message)
+        self.assertIn('procedure budget', caught.exception.message)

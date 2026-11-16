@@ -1,29 +1,23 @@
 """Direct byte stores keep exact capabilities and independent scalar contracts."""
 from pathlib import Path
-import tempfile
 import unittest
 
-from surface.compiler.frontend import Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, check, export, load
 
 HERE = Path(__file__).resolve().parents[1] / 'libraries/byte-stores'
 
 
 class ByteStores(unittest.TestCase):
     def source(self, text):
-        with tempfile.TemporaryDirectory() as directory:
-            source = Path(directory) / 'source.vive'
-            source.write_text(text)
-            return load(source)
+        return check(text, source_profile='readonly-bytes')
 
     def test_frozen_source_and_both_routes_use_checked_stores(self):
         checked = load(HERE / 'source.vive')
         for entry in ('put', 'literal', 'snapshot', 'partial', 'narrow',
                       'window', 'ordered', 'index_guard', 'fill'):
             for shared in (False, True):
-                text, mapping = (emit_shared(checked, entry) if shared else
-                                 Emitter(checked).program_export(entry))
+                text, mapping = (export(checked, entry, calls="shared") if shared else
+                                 export(checked, entry))
                 self.assertIn('bytes.store ', text)
                 self.assertIn(' else ', text)
                 self.assertTrue(mapping)

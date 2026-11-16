@@ -8,12 +8,9 @@ import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
+from surface.tools.native_frontend import BINARY
 
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.frontend import Diagnostic, Emitter
-from surface.compiler.model import ResultType
-from surface.compiler.modules import load
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, Provider, export, load
 from surface.tools import context
 from surface.tests.component.test_mutable_bytes import interface
 
@@ -30,12 +27,12 @@ class MutableByteWindows(unittest.TestCase):
     def setUp(self):
         original = subprocess.Popen
         def guarded(argv, *args, **kwargs):
-            if argv != ['git', 'hash-object', '--no-filters', '--stdin']:
+            if argv not in (['git', 'hash-object', '--no-filters', '--stdin'], [str(BINARY), 'serve']):
                 raise AssertionError('Source-only gate cannot execute Core/native tools')
             return original(argv, *args, **kwargs)
         guard = patch.object(subprocess, 'Popen', side_effect=guarded)
         guard.start(); self.addCleanup(guard.stop)
-        guard = patch('surface.compiler.core_interface.read_projection',
+        guard = patch('surface.tools.core_interface.read_projection',
                       side_effect=AssertionError('Source-only gate cannot query providers'))
         guard.start(); self.addCleanup(guard.stop)
 
@@ -47,12 +44,11 @@ class MutableByteWindows(unittest.TestCase):
             root = Path(directory)
             path = root / 'source.vive'; path.write_text(source)
             # Existing semantic fixture, not a fresh checked-provider claim.
-            library = CoreLibrary.for_source(PARENT / 'provider.vive', deepcopy(interface()), root)
+            library = Provider.for_source(PARENT / 'provider.vive', deepcopy(interface()), root)
             yield load(path, library)
 
     def emit(self, checked, entry, style):
-        return (Emitter(checked).program_export(entry) if style == 'inline'
-                else emit_shared(checked, entry))
+        return export(checked, entry, calls=style)
 
     def test_manual_packet_keeps_Result_and_cohort_boundaries(self):
         rows = self.cases['original_rows']
@@ -60,7 +56,8 @@ class MutableByteWindows(unittest.TestCase):
         self.assertEqual(len(self.cases['additive_loop_rows']), 1)
         self.assertEqual(len(self.cases['native_only']), 1)
         self.assertEqual(self.cases['result_transport']['tags'], {'Ok': 0, 'Err': 1})
-        self.assertEqual([tag for tag, _ in ResultType('Byte', 'Code').variants()], ['Ok', 'Err'])
+        with self.checked() as checked:
+            self.assertEqual(checked.functions['refusing_child']['result'], {'Result': ['Byte', 'Code']})
         indexed = {row['id']: row for row in rows}
         self.assertEqual(len(indexed), 14)
         self.assertEqual(indexed['W04-parent-restored-after-child-Err']['expected_words'], [0, 619])
@@ -91,7 +88,14 @@ class MutableByteWindows(unittest.TestCase):
                         products[style] = code
                         self.assertTrue(mapping)
                         self.assertIn(':mutbytes', code)
-                        self.assertRegex(code, r'\b\w+\[\w+,\w+\]')
+                        children = re.findall(r'(?m)^  bytes\.window (\w+) (\w+) (\w+) (\w+) else (\w+)$', code)
+                        if children:
+                            for child, _, _, extent, _ in children:
+                                self.assertRegex(code, rf'(?m)^  sub {extent} ')
+                                self.assertRegex(code, rf'(?m)^  call \w+ [^\n]*\b{child}\b')
+                                self.assertRegex(code, rf'(?m)^  drop {child}$')
+                        else:
+                            self.assertRegex(code, r'\b\w+\[\w+,\w+\]')
                         self.assertTrue(all(1 <= row['core_line'] <= len(code.splitlines()) for row in mapping))
                         for procedure in re.split(r'(?m)^(?:private )?proc ', code)[1:]:
                             header, *body = procedure.splitlines()

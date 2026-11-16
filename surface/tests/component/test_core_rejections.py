@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from surface.compiler import cli, core_interface
+from surface.tools import cli, core_interface
 from surface.tools import context
 
 
@@ -66,28 +66,35 @@ class CoreRejections(unittest.TestCase):
 
     def test_cli_and_context_publish_rejection_without_partial_artifacts(self):
         with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
+            root = Path(directory).resolve()
             source = root / 'main.vive'
-            source.write_text('module sample;\ndomain Word=0..9;\nmain()->Word { return 7; }\n')
+            source.write_text('module sample;\ndomain Word=0..9;\npub main()->Word { return 7; }\n')
             provider = root / 'provider.vive'
-            provider.write_text('')
+            provider.write_text('proc invalid_provider in - ok - err -\n  invalid_provider_instruction\nend\n')
             output = root / 'output.vive'
             output.write_text('previous artifact')
-            error = core_interface.CoreSourceRejected(provider, 'Core provider refused')
+            cause = f"{provider}:2: unknown or malformed instruction 'invalid_provider_instruction'"
+            error = core_interface.CoreSourceRejected(provider, f'stderr:\n{cause}')
             calls = [(cli.main, ['core-api', str(provider)]),
                      (cli.main, ['check', str(source), '--core-library', str(provider)]),
                      (cli.main, ['emit-core-unit', str(source), '--entry', 'main',
                                  '--core-library', str(provider), '--output', str(output)]),
                      (context.main, [str(source), '--entry', 'main', '--core-library', str(provider)])]
-            for entry, args in calls:
-                stdout, stderr = io.StringIO(), io.StringIO()
-                with self.subTest(args=args), patch.object(core_interface, 'query', side_effect=error), \
-                        redirect_stdout(stdout), redirect_stderr(stderr):
-                    code = entry(args)
-                self.assertEqual(code, 2)
-                self.assertEqual(stdout.getvalue(), '')
-                self.assertEqual(json.loads(stderr.getvalue()), dict(status='rejected', diagnostic=error.record()))
-                self.assertEqual(output.read_text(), 'previous artifact')
+            # The host commands receive the subprocess rejection. The native commands
+            # admit the same invalid provider directly through Core's source loader.
+            with patch.object(core_interface, 'query', side_effect=error):
+                for entry, args in calls:
+                    stdout, stderr = io.StringIO(), io.StringIO()
+                    with self.subTest(args=args), redirect_stdout(stdout), redirect_stderr(stderr):
+                        self.assertEqual(entry(args), 2)
+                        self.assertEqual(stdout.getvalue(), '')
+                        reply = json.loads(stderr.getvalue())
+                        self.assertEqual(reply['status'], 'rejected')
+                        diagnostic = reply['diagnostic'].copy()
+                        self.assertIn(cause, diagnostic.pop('message'))
+                        self.assertEqual(diagnostic, dict(code='S_CORE_REJECTED',
+                            phase='core-declarations', source=str(provider)))
+                        self.assertEqual(output.read_text(), 'previous artifact')
 
     def test_cli_keeps_genuine_tool_error_category_and_exit(self):
         for error in (RuntimeError('build failed'), OSError('missing import'),

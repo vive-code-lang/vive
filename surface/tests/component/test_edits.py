@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
-from surface.compiler.frontend import Diagnostic
+from surface.tests.native import Diagnostic
 from surface.tools import edit
 
 SOURCE = '''// Unicode comment: 柚子 and a fake brace }

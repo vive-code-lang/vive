@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 """Independent owned-evidence controls; actual host checking, simulated external work."""
-import argparse
 from contextlib import ExitStack
 from copy import deepcopy
 from dataclasses import FrozenInstanceError, fields
@@ -10,13 +9,10 @@ import os
 from pathlib import Path
 import subprocess
 import sys
-from types import ModuleType
 import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parent.parents[2]
-CANDIDATE = (7581, 'ed1de4c911e84c9475aef97e7cb7c688758a2100')
-GUARDS = dict(process=0, network=0, signal=0, thread=0)
 NAMES = tuple('test_F%02d'%n for n in range(1, 9))
 
 
@@ -29,30 +25,21 @@ def object_id(raw):
     return hashlib.sha1(b'blob '+str(len(raw)).encode()+b'\0'+raw).hexdigest()
 
 
-def audit(event, args):
-    group = ('process' if event.startswith(('subprocess.', 'os.fork', 'os.exec', 'os.spawn')) else
-             'network' if event.startswith('socket.') else
-             'signal' if event.startswith('os.kill') else None)
-    if group:
-        GUARDS[group] += 1
-        raise AssertionError('real '+group+' effect forbidden')
-
-
-def blocked(group):
-    def reject(*args, **kwargs):
-        GUARDS[group] += 1
-        raise AssertionError('real '+group+' effect forbidden')
-    return reject
-
-
 def cases(base, candidate):
     # Reuse setup/independent manual equations; never edit/infer new expected
-    # facts from the candidate. Select only our eight methods in main below.
+    # facts from the candidate. Discovery selects the eight evidence methods.
     class EvidenceCases(base.PrivateJoinCases):
         def setUp(self):
             binding = patch.object(base, 'join', candidate)
             binding.start(); self.addCleanup(binding.stop)
             super().setUp()
+            from surface.tools import authored_source
+            frontend = patch.object(authored_source, 'request', wraps=authored_source.request)
+            self.frontend = frontend.start(); self.addCleanup(frontend.stop)
+
+        def assert_only_source_context_requested(self):
+            self.assertEqual([call.args[0] for call in self.frontend.call_args_list],
+                             ['authoring-graph', 'authoring-context'])
 
         def body_offsets(self):
             start = self.text.index('{', self.text.index('worker('))
@@ -170,7 +157,8 @@ def cases(base, candidate):
             for name in ('evidence','facts','request','worker_result','dependencies'):
                 self.assertIsNone(getattr(answer,name))
             self.assertEqual(self.snapshot.call_count,2)
-            for mock in (self.objects,self.prepare,self.run_worker,self.index,self.collect):mock.assert_not_called()
+            for mock in (self.objects,self.prepare,self.run_worker):mock.assert_not_called()
+            self.assert_only_source_context_requested()
 
         def test_F06(self):
             def changed_interface():
@@ -209,10 +197,10 @@ def cases(base, candidate):
             answer = self.inspect(); evidence = answer.evidence
             self.assertIs(evidence.objects,acquired[0]); self.assertEqual(len(acquired),1)
             self.assertEqual(evidence.worker_stdout,admitted[0])
-            self.assertEqual(self.events,['host-provider','ordinary-check','same-model-context','prepare-worker','worker','host-provider'])
+            self.assertEqual(self.events,['host-provider','checked-context','prepare-worker','worker','host-provider'])
             self.assertEqual(self.snapshot.call_count,2); self.assertEqual(self.objects.call_count,1)
             self.assertEqual(self.prepare.call_count,1); self.assertEqual(self.run_worker.call_count,1)
-            self.index.assert_not_called(); self.collect.assert_not_called()
+            self.assert_only_source_context_requested()
             base.SealedQuery.capture.assert_not_called()
             expected = self.expected_objects()
             self.assertEqual(base.edit.revision.call_count,6)
@@ -257,45 +245,21 @@ def load_tests(loader, tests, pattern):
 
 
 def main():
-    sys.dont_write_bytecode = True
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--candidate',type=Path,default=ROOT/'surface/tools/custody_inspection.py')
-    parser.add_argument('--include-original',action='store_true',help='also run the unchanged eleven inherited cases')
-    args = parser.parse_args()
-    raw = args.candidate.read_bytes()
-    if (len(raw),object_id(raw)) != CANDIDATE:
-        raise ValueError('Root-selected candidate source differs')
-    sys.path.insert(0,str(ROOT))
-    import threading, signal
-    with ExitStack() as stack:
-        for name in ('Popen','run','check_output','call','check_call'):
-            stack.enter_context(patch.object(subprocess,name,side_effect=blocked('process')))
-        stack.enter_context(patch.object(threading.Thread,'start',side_effect=blocked('thread')))
-        stack.enter_context(patch.object(signal,'signal',side_effect=blocked('signal')))
-        sys.addaudithook(audit)
-        from surface.tests.component import test_custody_inspection as base
-        from surface.compiler import core_interface
-        stack.enter_context(patch.object(core_interface,'read_projection',side_effect=blocked('process')))
-        module = ModuleType('surface.tools._owned_evidence_candidate')
-        module.__file__ = str(args.candidate); module.__package__ = 'surface.tools'
-        sys.modules[module.__name__] = module
-        exec(compile(raw,str(args.candidate),'exec'),module.__dict__)
-        cls = cases(base,module)
-        original = tuple(unittest.defaultTestLoader.getTestCaseNames(base.PrivateJoinCases)) if args.include_original else ()
-        if args.include_original and len(original) != 11:
-            raise ValueError('the unchanged eleven-case baseline changed; Root review required')
-        names = (*original,*NAMES)
-        suite = unittest.TestSuite(cls(name) for name in names)
-        result = unittest.TextTestRunner(verbosity=2).run(suite)
-    first = (result.failures+result.errors)
-    report = dict(schema='independent-owned-evidence-tests/1',candidate=dict(bytes=len(raw),blob=object_id(raw)),
-        optimize=sys.flags.optimize,tests=result.testsRun,original_tests=len(original),new_tests=8,
-        passed=result.wasSuccessful() and result.testsRun==len(names),
-        skipped=len(result.skipped),first_failure=first[0][1] if first else None,guarded_effects=GUARDS,
-        scope='Eight actual host Source component methods with simulated provider/worker/Git; no real targets or authority.')
-    report['passed'] = report['passed'] and report['skipped']==0 and all(v==0 for v in GUARDS.values())
-    print(json.dumps(report,indent=2))
-    return 0 if report['passed'] else 1
+    """Replay the original no-process audit with the program and observer it qualified."""
+    sys.path.insert(0, str(ROOT))
+    from benchmarks.studies.defradb.fifo_build import git_archive
+    from tempfile import TemporaryDirectory
+
+    revision = '6ca5960d058167bbb29429ef31ee6636d33217d8'
+    observer = Path(__file__).resolve().relative_to(ROOT)
+    with TemporaryDirectory() as directory:
+        root = Path(directory)
+        git_archive(ROOT, revision, root, 'surface/compiler', 'surface/tools', str(observer),
+                    'surface/tests/component/test_custody_inspection.py',
+                    'surface/tests/context/scope-origins/captured/parser95df/positives')
+        optimize = ['-' + 'O' * sys.flags.optimize] if sys.flags.optimize else []
+        return subprocess.run([sys.executable, *optimize, root/observer, *sys.argv[1:]],
+                              env={**os.environ, 'PYTHONPATH': str(root)}).returncode
 
 
 if __name__ == '__main__':

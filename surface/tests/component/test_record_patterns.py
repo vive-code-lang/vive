@@ -9,15 +9,10 @@ import gzip
 import hashlib
 import json
 from pathlib import Path
-import subprocess
 import tempfile
 import unittest
-from unittest.mock import patch
 
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.frontend import Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, Provider, export, load
 from surface.tools import context
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -67,12 +62,6 @@ class RecordPatterns(unittest.TestCase):
     def setUpClass(cls):
         cls.cases = json.loads((PACKET / 'CASES.json').read_text())
 
-    def setUp(self):
-        for name in ('Popen', 'run', 'check_output'):
-            guard = patch.object(subprocess, name, side_effect=AssertionError('Source-only test launched a process'))
-            guard.start()
-            self.addCleanup(guard.stop)
-
     @contextmanager
     def checked(self, files, library=None):
         with tempfile.TemporaryDirectory() as directory:
@@ -84,8 +73,7 @@ class RecordPatterns(unittest.TestCase):
     def assert_emitters(self, checked, standalone=True):
         for strategy in ('inline', 'shared'):
             with self.subTest(strategy=strategy):
-                core, mapping = (Emitter(checked).program_export('run') if strategy == 'inline'
-                                 else emit_shared(checked, 'run'))
+                core, mapping = export(checked, 'run', calls=strategy)
                 self.assertTrue(core)
                 self.assertTrue(mapping)
                 for position in mapping:
@@ -174,10 +162,10 @@ class RecordPatterns(unittest.TestCase):
         for name in ('explicit', 'inferred'):
             files = {'source.vive': (PACKET / 'informed-inference' / (name + '.vive')).read_text()}
             with self.checked(files) as checked:
-                self.assertEqual(checked.functions['read'].parameter_types[0].root().name,
-                                 checked.records['Pair'])
-                products.append((Emitter(checked).program_export('run')[0],
-                                 emit_shared(checked, 'run')[0]))
+                self.assertEqual(checked.functions['read']['parameters'][0][1],
+                                 'Pair')
+                products.append((export(checked, 'run')[0],
+                                 export(checked, 'run', calls='shared')[0]))
         self.assertEqual(products[0], products[1])
 
     def test_separately_informed_using_fence_depends_on_actual_payload(self):
@@ -187,7 +175,7 @@ class RecordPatterns(unittest.TestCase):
         metadata = json.loads(next(row['stdout'] for row in receipt['commands']
                                    if row['label'] == provider['command_label']))[provider['json_field']]
         for row in controls['cases']:
-            library = CoreLibrary(ROOT / provider['core_library'], deepcopy(metadata))
+            library = Provider(ROOT / provider['core_library'], deepcopy(metadata))
             files = {'source.vive': (INFORMED / row['source']).read_text()}
             if row['expected'] == 'admitted':
                 with self.subTest(case=row['id']), self.checked(files, library) as checked:

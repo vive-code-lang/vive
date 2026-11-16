@@ -1,14 +1,9 @@
-"""The isolated experiment must return fully checked ordinary custody nodes."""
-from copy import deepcopy
+"""The isolated profile checks marked ownership and preserves source behavior."""
 import json
 from pathlib import Path
 import unittest
 
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.failure_scopes import probe, walk
-from surface.compiler.frontend import Checked, Diagnostic, Emitter
-from surface.compiler.shared import emit_shared
-from surface.compiler.ownership import check_ownership
+from surface.tests.native import Diagnostic, Provider, check, export, load, request
 
 HERE = Path(__file__).resolve().parents[1] / 'resources/failure-scope'
 PROVIDER = HERE.parent / 'stored-choice/lossless/provider.vive'
@@ -34,7 +29,16 @@ def interface():
 
 
 def library(data=None):
-    return CoreLibrary(PROVIDER, interface() if data is None else data)
+    return Provider(PROVIDER, interface() if data is None else data)
+
+
+def probe(source, provider, *, source_name='<source>', **features):
+    return load(source_name, provider, source=source, source_profile='control',
+                experimental_failure_scopes=True, isolated_failure_scopes=True, **features)
+
+
+def exports(program, entry):
+    return tuple(export(program, entry, calls=mode) for mode in ('inline', 'shared'))
 
 
 def candidate(case):
@@ -69,8 +73,8 @@ class FailureScopeExperiment(unittest.TestCase):
                     self.assertEqual(caught.exception.code,row['code'])
                 else:
                     checked=probe(source,library())
-                    self.assertEqual(checked.failure_scope_report['marked_owners'],2)
-                    for text,mapping in (Emitter(checked).program_export('run'),emit_shared(checked,'run')):
+                    self.assertEqual(checked.observation['failure_scope_report']['marked_owners'],2)
+                    for text,mapping in exports(checked, 'run'):
                         self.assertIn('call close_choice ',text)
                         self.assertTrue(mapping)
 
@@ -82,15 +86,10 @@ class FailureScopeExperiment(unittest.TestCase):
                         probe(candidate(case), library(), source_name='candidate.vive')
                     continue
                 checked = probe(candidate(case), library(), source_name='candidate.vive')
-                self.assertIsInstance(checked, Checked)
-                self.assertTrue(checked.failure_scope_report['ordinary_custody_rechecked'])
-                self.assertFalse(checked.failure_scope_report['public_admission'])
-                for fn in checked.functions.values():
-                    self.assertFalse(any(n.kind == 'failure_scope' for n in walk(fn.body)))
-                # Rechecking the typed owner-match nodes must remain effective.
-                copy = deepcopy(checked)
-                check_ownership(copy)
-                for text,mapping in (Emitter(checked).program_export('run'), emit_shared(checked,'run')):
+                report = checked.observation['failure_scope_report']
+                self.assertTrue(report['ownership_checked'])
+                self.assertFalse(report['public_admission'])
+                for text,mapping in exports(checked, 'run'):
                     self.assertIn('call close_choice ', text)
                     self.assertTrue(mapping)
 
@@ -100,9 +99,19 @@ class FailureScopeExperiment(unittest.TestCase):
         source = candidate(case).replace('Err(e) => { return Err(e); }',
             'Err(e) => { first:Code := e; return Err(first); }')
         checked = probe(source, library())
-        self.assertEqual(checked.failure_scope_report['marked_owners'], 2)
-        self.assertGreater(checked.failure_scope_report['failure_sites'], 0)
-        Emitter(checked).program_export('run')
+        self.assertEqual(checked.observation['failure_scope_report']['marked_owners'], 2)
+        def position(snippet, token):
+            return next((i, line.index(snippet) + snippet.index(token) + 1)
+                        for i, line in enumerate(source.splitlines(), 1) if snippet in line)
+        line, _ = position('return Err(first)', 'return')
+        exits = [row for row in checked.observation['failure_scope_report']['failures']
+                 if row['line'] == line]
+        self.assertEqual(len(exits), 1)
+        observed = [(duty['name'], (duty['line'], duty['column']), duty['policy'])
+                    for duty in exits[0]['cleanup']]
+        self.assertEqual(observed, [(name, position('using replace '+name, name), 'replace')
+                                    for name in ('second', 'first')])
+        export(checked, 'run')
 
     def test_retaining_refusal_cannot_masquerade_as_both_exit_consumption(self):
         data = interface()
@@ -110,35 +119,20 @@ class FailureScopeExperiment(unittest.TestCase):
         with self.assertRaises(Diagnostic) as caught:
             probe((HERE/'client.vive.in').read_text(), library(data))
         self.assertEqual(caught.exception.code, 'S_LIBRARY')
-        self.assertIn('occupancy', caught.exception.message)
+        self.assertIn('take_choice', caught.exception.message)
 
     def test_unmarked_sources_keep_exact_default_api_and_emission(self):
         source = (PROVIDER.parent/'client.vive').read_text()
-        ordinary = Checked(source, library())
+        ordinary = check(source, library())
         through_probe = probe(source, library())
         self.assertEqual(ordinary.api(), through_probe.api())
-        self.assertEqual(Emitter(ordinary).program_export('run'),
-                         Emitter(through_probe).program_export('run'))
-        self.assertEqual(emit_shared(ordinary,'run'), emit_shared(through_probe,'run'))
+        self.assertEqual(exports(ordinary, 'run'), exports(through_probe, 'run'))
 
-    def test_private_typed_preparation_is_not_an_emittable_program(self):
-        source = (PROVIDER.parent/'client.vive').read_text()
-        prepared = object.__new__(Checked)
-        prepared._prepare(source, library())
-        with self.assertRaisesRegex(ValueError, 'incomplete typed preparation'):
-            Emitter(prepared)
-        prepared._validate_ownership()
-        Emitter(prepared).program_export('run')
-
-    def test_custody_recheck_cannot_skip_an_already_classified_owner_match(self):
-        checked = probe((HERE/'client.vive.in').read_text(), library())
-        acquired = next(n for n in walk(checked.functions['run'].body) if n.kind=='owner_match')
-        successful = next(a for a in acquired.value if a.token.text=='Ok')
-        # Remove the whole inner acquisition/consumption tree after classification.
-        # A second ordinary custody check must still see the outer live owner.
-        from surface.compiler.frontend import Node, Token
-        successful.children = [Node('return', Token('return',1,1), children=[
-            Node('result', Token('Ok',1,1), value='Ok', children=[])])]
-        with self.assertRaises(Diagnostic) as caught:
-            check_ownership(checked)
-        self.assertEqual(caught.exception.code, 'S_RESOURCE')
+    def test_emit_cannot_bypass_custody_for_a_successful_return(self):
+        program = probe((HERE / 'client.vive.in').read_text(), library())
+        # Leave the outer marked owner live on a successful return.
+        broken = program.fields['source'].replace('left := take_choice(first)?;', 'left := 0;')
+        for operation in ('inspect', 'emit-core-export'):
+            with self.subTest(operation=operation), self.assertRaises(Diagnostic) as caught:
+                request(operation, **dict(program.fields, source=broken), entry='run')
+            self.assertEqual(caught.exception.code, 'S_RESOURCE')

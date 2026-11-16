@@ -1,19 +1,12 @@
 """Count/Words admission and reconstructed authority, separate from runtime."""
 from contextlib import contextmanager
-from copy import deepcopy
-from dataclasses import replace
 from pathlib import Path
 import shutil
 import tempfile
 import unittest
-from unittest.mock import patch
 
-from surface.compiler.frontend import Checked, Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler import count_iteration as counts
-from surface.compiler.profiles import SourceProfile
-from surface.compiler.shared import emit_shared
-from surface.tests.component.test_count_bytes import parsed_group
+from surface.tests.native import Diagnostic, check, export, load
+
 
 HERE = Path(__file__).resolve().parents[1] / 'count-iteration/words'
 STANDALONE = '''module words;
@@ -33,16 +26,16 @@ class CountWords(unittest.TestCase):
             yield root, root / 'source.vive'
 
     def test_standalone_and_complete_source_graph_emit_both_routes(self):
-        checked = Checked(STANDALONE, source_profile=SourceProfile.READONLY_BYTES)
-        Emitter(checked).program_export('total')
-        emit_shared(checked, 'total')
+        checked = check(STANDALONE, source_profile='readonly-bytes')
+        export(checked, 'total')
+        export(checked, 'total', calls='shared')
         with self.project() as (_, source):
             checked = load(source)
-            self.assertFalse(checked.externals)
+            self.assertFalse(checked.observation['resources'])
             self.assertEqual(len(checked.api()['functions']), 7)
             for entry in checked.api()['functions']:
-                Emitter(checked).program_export(entry)
-                emit_shared(checked, entry)
+                export(checked, entry)
+                export(checked, entry, calls='shared')
 
     def test_unused_mixed_carriers_records_and_prototypes_remain_excluded(self):
         additions = [
@@ -57,7 +50,7 @@ class CountWords(unittest.TestCase):
         ]
         for addition in additions:
             with self.subTest(addition=addition), self.assertRaises(Diagnostic):
-                Checked(STANDALONE + addition, source_profile=SourceProfile.READONLY_BYTES)
+                check(STANDALONE + addition, source_profile='readonly-bytes')
         with self.project() as (root, source):
             leaf = root / 'types.vive'
             leaf.write_text(leaf.read_text()+'record Box { value:Count; }')
@@ -68,48 +61,29 @@ class CountWords(unittest.TestCase):
         text = '''module separate;pub domain N=0..7;
         unused(view input:Words)->Bool{return true;}
         pub run(end:N)->N{last:N:=0;for i in 0..end {last=i;}return last;}'''
-        Checked(text, source_profile=SourceProfile.READONLY_BYTES)
+        check(text, source_profile='readonly-bytes')
         with self.assertRaises(Diagnostic):
-            Checked(text + 'unused_raw()->N;', source_profile=SourceProfile.READONLY_BYTES)
+            check(text + 'unused_raw()->N;', source_profile='readonly-bytes')
 
-    def test_standalone_requires_current_metadata(self):
-        group = parsed_group(STANDALONE)
-        self.assertIs(counts.preflight([group], SourceProfile.READONLY_BYTES), False)
-        variants = [replace(group, **{field: None}) for field in
-                    ('public', 'imports', 'projections', 'aliases')]
-        variants += [replace(group, imports=frozenset({'absent'})),
-                     replace(group, aliases=(('absent', 'absent'),)),
-                     replace(group, projections=('unchecked',))]
-        for group in variants:
-            with self.subTest(group=group), self.assertRaises(Diagnostic):
-                counts.preflight([group], SourceProfile.READONLY_BYTES)
-
-    def test_actual_linked_authority_replays_and_refuses_poisoning(self):
-        saved = {}
-        def receive(*args, **kwargs):
-            saved['parsed'] = deepcopy(kwargs['parsed'])
-            saved['profile'] = kwargs.get('source_profile')
-            return Checked(*args, **kwargs)
-        with self.project() as (_, source), patch('surface.compiler.modules.Checked', side_effect=receive):
-            checked = load(source)
-        parsed = saved['parsed']
-        replay = Checked('', parsed=deepcopy(parsed), source_profile=saved['profile'])
-        self.assertEqual(replay.api('total'), checked.api('total'))
-        parts = parsed.count_authority
-        variants = [None, parts[:-1], (*parts, parts[0]),
-            tuple(replace(p, public=p.public | frozenset({'ghost'})) if p.module == 'worker' else p for p in parts),
-            tuple(replace(p, aliases=(('bad', 'absent'),)) if p.module == 'word_counts' else p for p in parts),
-            tuple(replace(p, aliases=(('back', 'word_counts'),)) if p.module == 'types' else p for p in parts)]
-        for authority in variants:
-            altered = deepcopy(parsed)
-            altered.count_authority = authority
-            altered.dag_approved = True
-            with self.subTest(authority=authority), self.assertRaises(Diagnostic):
-                Checked('', parsed=altered, source_profile=saved['profile'])
-        altered = deepcopy(parsed)
-        del altered.count_authority
-        with self.assertRaises(Diagnostic):
-            Checked('', parsed=altered, source_profile=saved['profile'])
+    def test_import_authority_is_rechecked_after_each_source_change(self):
+        with self.project() as (root, source):
+            original = load(source).api('total')
+            paths = {
+                'worker.vive': [('pub total(', 'total('), ('t.Value(input[i])', 't.Value(absent)')],
+                'source.vive': [('import worker as w;', 'import worker as elsewhere;')],
+                'types.vive': [('module types;', 'module types; import worker as cycle;')],
+            }
+            for name, edits in paths.items():
+                path = root / name
+                text = path.read_text()
+                for old, new in edits:
+                    with self.subTest(file=name, edit=old):
+                        self.assertIn(old, text)
+                        path.write_text(text.replace(old, new, 1))
+                        with self.assertRaises(Diagnostic):
+                            load(source)
+                        path.write_text(text)
+                        self.assertEqual(load(source).api('total'), original)
 
     def test_explicit_adoption_of_former_unused_count_refusal(self):
         from surface.tests.component.test_word_module_dag import WordModuleDAG
@@ -127,7 +101,7 @@ class CountWords(unittest.TestCase):
             if old == '0..end':
                 text = text.replace('result=result+N(input[i]);', 'result=missing;')
             with self.subTest(text=text), self.assertRaises(Diagnostic):
-                Checked(text, source_profile=SourceProfile.READONLY_BYTES)
+                check(text, source_profile='readonly-bytes')
 
 
 if __name__ == '__main__':

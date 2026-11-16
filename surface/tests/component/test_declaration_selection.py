@@ -7,8 +7,8 @@ from pathlib import Path
 import unittest
 from unittest.mock import patch
 
-from surface.compiler.cli import main
-from surface.compiler.declarations import select_declarations
+from surface.tools.cli import main
+from surface.tools.core_declarations import select_declarations
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -62,7 +62,7 @@ class DeclarationSelection(unittest.TestCase):
         proc=next(p for p in changed['procedures'] if p['name']=='try_consume')
         proc['formals'][0]['err']=False
         args=['core-api','ignored.vive','--select','try_consume','--core-query','compiled']
-        with patch('surface.compiler.core_interface.query',side_effect=[self.public,changed,RuntimeError('refresh failed')]) as query:
+        with patch('surface.tools.core_interface.query',side_effect=[self.public,changed,RuntimeError('refresh failed')]) as query:
             first=self.invoke(args); second=self.invoke(args); failed=self.invoke(args)
             self.assertEqual(first[0],0); self.assertEqual(second[0],0)
             self.assertTrue(json.loads(first[1])['procedures'][0]['formals'][0]['err'])
@@ -72,15 +72,15 @@ class DeclarationSelection(unittest.TestCase):
             self.assertTrue(all(c.kwargs['engine']=='compiled' for c in query.call_args_list))
 
     def test_default_and_lexical_routes_keep_the_existing_query(self):
-        with patch('surface.compiler.core_interface.query',return_value=self.public) as query:
+        with patch('surface.tools.core_interface.query',return_value=self.public) as query:
             code,out,err=self.invoke(['core-api','ignored.vive'])
             self.assertEqual((code,err),(0,'')); self.assertEqual(json.loads(out),self.public)
             query.assert_called_once()
-        with patch('surface.compiler.core_interface.query',return_value=self.lexical) as query:
+        with patch('surface.tools.core_interface.query',return_value=self.lexical) as query:
             code,out,err=self.invoke(['core-api','ignored.vive','--within','--select','helper'])
             self.assertEqual((code,err),(0,'')); self.assertEqual(json.loads(out)['nominals'],[])
             self.assertTrue(query.call_args.kwargs['within'])
-        with patch('surface.compiler.core_interface.query') as query:
+        with patch('surface.tools.core_interface.query') as query:
             for command in ('check','api','emit-core','emit-core-export','emit-core-unit','run','build'):
                 code,out,err=self.invoke([command,'ignored.vive','--select','client'])
                 self.assertEqual((code,out),(3,'')); self.assertIn('--select requires core-api',err)

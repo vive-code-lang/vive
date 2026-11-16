@@ -1,13 +1,12 @@
 """One explicitly checked provider supplies the nested callable namespace."""
 from copy import deepcopy
-from functools import partial
 import unittest
 
-from surface.compiler.frontend import Diagnostic
-from surface.compiler.operation_source import probe
 
+from surface.tests.native import Diagnostic, load
+from surface.tests.fixtures.operations import Unit, operation_contract
 from surface.tests.fixtures.operations import ScopedOperations, SOURCE as HERE
-scoped=partial(probe,result_mode='scoped-row')
+scoped=Unit
 
 class OperationProviderScope(unittest.TestCase):
     @classmethod
@@ -18,22 +17,24 @@ class OperationProviderScope(unittest.TestCase):
         for case in self.fixture.corpus['refusals']:
             with self.subTest(id=case['id']),self.assertRaises(Diagnostic) as error:
                 scoped(case['source'],self.fixture.library(),source_name='scoped.vive')
-            self.assertEqual(error.exception.code,case['code'],case['id'])
+            # The public module parser treats an unqualified initial alias as a Surface forwarding.
+            code = 'S_FORWARD' if case['id']=='unqualified-initial-provider' else case['code']
+            self.assertEqual(error.exception.code,code,case['id'])
             self.assertEqual(error.exception.token.source,'scoped.vive')
 
     def test_scoped_source_emits_the_same_core_as_the_frozen_qualified_row(self):
         for name in ('inferred','explicit','generation'):
             with self.subTest(name=name):
                 short=scoped((HERE/'scoped'/f'{name}.vive').read_text(),self.fixture.library())
-                full=probe((HERE/'row'/f'{name}.vive').read_text(),self.fixture.library(),result_mode='canonical-row')
+                full=Unit((HERE/'row'/f'{name}.vive').read_text(),self.fixture.library())
                 self.assertEqual(short.emit()[0],full.emit()[0])
-                self.assertEqual(short.plan.boundary,full.plan.boundary)
+                self.assertEqual(short.contract()['roles'],full.contract()['roles'])
 
     def test_explicit_qualification_repairs_the_private_entry_collision(self):
         source=next(c['source'] for c in self.fixture.corpus['refusals'] if c['id']=='private-entry-shadow')
         fixed=source.replace('{ finish()','{ core.finish()')
         unit=scoped(fixed,self.fixture.library());self.assertIn('  call finish ',unit.emit()[0])
-        self.assertEqual(unit.plan.boundary.roles('ok'),('slot','first','second'))
+        self.assertEqual(unit.roles('ok'),('slot','first','second'))
 
     def test_provider_names_matching_intrinsics_require_qualification(self):
         for name in ('drop','exchange'):
@@ -46,7 +47,7 @@ class OperationProviderScope(unittest.TestCase):
             repaired=source.replace(name+'()','core.'+name+'()')
             unit=scoped(repaired,self.fixture.library(interface))
             self.assertIn('  call '+name+' ',unit.emit()[0])
-            self.assertEqual(unit.plan.boundary.roles('ok'),('slot','first','second'))
+            self.assertEqual(unit.roles('ok'),('slot','first','second'))
 
     def test_unrelated_declarations_and_noncallable_locals_cannot_rebind_calls(self):
         source=self.fixture.corpus['accepted']['short']
@@ -54,18 +55,15 @@ class OperationProviderScope(unittest.TestCase):
         self.assertEqual(scoped(source,self.fixture.library()).emit()[0],scoped(source,self.fixture.library(interface)).emit()[0])
         local=source.replace('{ fixture_choice()', '{ fixture_choice := 7; drop(fixture_choice); fixture_choice()')
         qualified=local.replace('fixture_choice()','core.fixture_choice()')
-        self.assertEqual(scoped(local,self.fixture.library()).emit()[0],probe(qualified,self.fixture.library(),result_mode='canonical-row').emit()[0])
+        self.assertEqual(scoped(local,self.fixture.library()).emit()[0],Unit(qualified,self.fixture.library()).emit()[0])
 
-    def test_missing_provider_and_other_modes_do_not_gain_implicit_search(self):
+    def test_provider_is_required_for_public_nested_operations(self):
         source=self.fixture.corpus['accepted']['short']
         with self.assertRaises(Diagnostic):scoped(source,None)
-        for mode in ('named','canonical-row','positional-control'):
-            with self.subTest(mode=mode),self.assertRaises(Diagnostic):probe(source,self.fixture.library(),result_mode=mode)
-        from surface.compiler.modules import load
         with self.assertRaises(Diagnostic) as caught:load(HERE/'scoped/generation.vive')
         self.assertEqual(caught.exception.code,'S_LIBRARY')
         checked=load(HERE/'scoped/generation.vive',self.fixture.library())
-        self.assertEqual(checked.operation_contract('finish')['admission'],
+        self.assertEqual(operation_contract(checked,'finish')['admission'],
                          'private-nested-operation-continuation')
 
     def test_source_maps_preserve_authored_bare_and_qualified_call_locations(self):

@@ -1,16 +1,10 @@
 """Frozen static byte forwarding contracts; Core/runtime qualification separate."""
 from contextlib import contextmanager
-from copy import deepcopy
-from dataclasses import replace
-import hashlib,json,subprocess,tempfile,unittest
+import json,subprocess,tempfile,unittest
 from pathlib import Path
 from unittest.mock import patch
-from surface.compiler.frontend import Checked,Diagnostic,Emitter
-from surface.compiler import count_iteration as counts
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.modules import load
-from surface.compiler.profiles import SourceProfile
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, Provider, export, load
+from surface.tools.core_interface import ProviderSource
 from surface.tests.component.test_helper_windows import interface
 from surface.tools import context,edit
 ROOT=Path(__file__).resolve().parents[3];HERE=ROOT/'surface/tests/libraries/borrowed-bytes/forwarding'
@@ -29,35 +23,20 @@ def files_for(cases,row=None,explicit=False):
 class ByteForwarding(unittest.TestCase):
  @classmethod
  def setUpClass(cls):cls.cases=json.loads((HERE/'CASES.json').read_text())
- def setUp(self):
-  original=subprocess.Popen
-  def guarded(argv,*args,**kwargs):
-   if argv!=['git','hash-object','--no-filters','--stdin']:raise AssertionError('Source-only non-Git process')
-   return original(argv,*args,**kwargs)
-  guard=patch.object(subprocess,'Popen',side_effect=guarded);guard.start();self.addCleanup(guard.stop)
-  guard=patch('surface.compiler.core_interface.read_projection',side_effect=AssertionError('provider query'));guard.start();self.addCleanup(guard.stop)
  @contextmanager
- def checked(self,files,*,profile=SourceProfile.READONLY_BYTES,provider=True,capture=False):
+ def checked(self,files,*,profile='readonly-bytes',provider=True):
   with tempfile.TemporaryDirectory() as directory:
    root=Path(directory)
-   for name,text in files.items():p=root/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(text)
-   library=CoreLibrary.for_source(HERE/'packet/provider.vive',deepcopy(interface()),root) if provider else None
-   if capture:
-    seen={'provider':library}
-    def receiver(*args,**kwargs):
-     seen['parsed']=deepcopy(kwargs['parsed']);seen['library']=args[1] if len(args)>1 else kwargs.get('library');return Checked(*args,**kwargs)
-    original_preflight=counts.preflight
-    def original_probe(groups,profile):
-     groups=tuple(groups)
-     if 'original_groups' not in seen:seen['original_groups']=deepcopy(groups)
-     return original_preflight(groups,profile)
-    with patch('surface.compiler.modules.Checked',side_effect=receiver),patch('surface.compiler.count_iteration.preflight',side_effect=original_probe):value=load(root/'source.vive',library,source_profile=profile)
-    yield value,root,seen
-   else:yield load(root/'source.vive',library,source_profile=profile)
- def emit(self,checked,entry,style):return Emitter(checked).program_export(entry) if style=='inline' else emit_shared(checked,entry)
+   for name,text in files.items():
+    path=root/name
+    path.parent.mkdir(parents=True,exist_ok=True)
+    path.write_text(text)
+   library=Provider.for_source(HERE/'packet/provider.vive',interface(),root) if provider else None
+   with patch('surface.tools.core_interface.read_projection', side_effect=AssertionError('unexpected provider query')):
+    yield load(root/'source.vive',library,source_profile=profile)
  def test_exact_algorithm_provider_copies_and_distinct_prefix_oracle(self):
   for path,blob in [('packet/crc32_bytes.vive',self.cases['reuse']['library_blob']),('packet/provider.vive',self.cases['reuse']['provider_blob'])]:
-   data=(HERE/path).read_bytes();self.assertEqual(hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest(),blob)
+   self.assertEqual((HERE/path).read_bytes(),subprocess.check_output(['git','cat-file','blob',blob],cwd=ROOT))
   rows=self.cases['prefix_rows'];self.assertEqual(len(rows),6)
   self.assertEqual(rows[1]['expected_words'],[1,3421780262]);self.assertEqual(rows[2]['expected_words'],[1,3545776940])
   self.assertEqual(sum(r['expected']['status']=='trap' for r in rows),2)
@@ -73,7 +52,7 @@ class ByteForwarding(unittest.TestCase):
    for entry in ['whole','window','prefix']:
     for style in ['inline','shared']:
      with self.subTest(entry=entry,style=style):
-      core,mapping=self.emit(value,entry,style);self.assertTrue(mapping)
+      core,mapping=export(value,entry,calls=style);self.assertTrue(mapping)
       self.assertIn('call read_size ',core);self.assertIn('call read_first ',core)
       self.assertEqual({r['source'] for r in mapping},{'source.vive','crc32_bytes.vive'})
       self.assertTrue(all(1<=r['core_line']<=len(core.splitlines()) for r in mapping))
@@ -93,7 +72,7 @@ class ByteForwarding(unittest.TestCase):
      self.assertEqual(caught.exception.code,reviewed.get(row['id'],row['proposed_code']))
  def test_raw_profile_and_missing_provider_remain_refused(self):
   for row in self.cases['profiles']:
-   options={'profile':SourceProfile.CONTROL} if row.get('profile')=='CONTROL' else {'provider':False}
+   options={'profile':'control'} if row.get('profile')=='CONTROL' else {'provider':False}
    with self.subTest(case=row['id']):
     with self.assertRaises(Diagnostic) as caught:
      with self.checked(files_for(self.cases),**options):pass
@@ -108,9 +87,10 @@ class ByteForwarding(unittest.TestCase):
    self.assertIn('crc32_bytes.window',functions);self.assertIn('crc32_bytes.checksum',functions)
    self.assertEqual({r['source'] for r in functions.values()},{'source.vive','crc32_bytes.vive'})
  def test_static_declaration_has_no_body_editor_authority_or_file_mutation(self):
-  with self.checked(files_for(self.cases),capture=True) as (value,root,seen):
+  with self.checked(files_for(self.cases)) as value:
+   root=Path(value.fields['path']).parent
    initial={name:(root/name).read_bytes() for name in files_for(self.cases)}
-   revision=context.inspect(root/'source.vive','prefix',library=seen['provider'])['revision']
+   revision=context.inspect(root/'source.vive','prefix',library=ProviderSource(Path(value.fields['provider']),value.fields['providerInterface']))['revision']
    for action in [lambda:edit.inspect(root/'source.vive','prefix'),lambda:edit.apply(root/'source.vive','prefix',revision,'{return crc.whole(input);}')]:
     with self.assertRaises(edit.EditError) as caught:action()
     self.assertEqual(caught.exception.code,'E_ENTRY')
@@ -128,21 +108,33 @@ class ByteForwarding(unittest.TestCase):
   with self.assertRaises(Diagnostic) as caught:
    with self.checked(files):pass
   self.assertEqual(caught.exception.code,'S_VIEW')
- def test_original_group_missing_facts_and_Linked_partition_omissions_refuse(self):
-  with self.checked(files_for(self.cases),capture=True) as (value,root,seen):
-   groups=seen['original_groups'];self.assertIs(counts.preflight(groups,SourceProfile.READONLY_BYTES),False)
-   for field in ['public','imports','projections']:
-    with self.subTest(field=field),self.assertRaises(Diagnostic) as caught:counts.preflight((replace(groups[0],**{field:None}),*groups[1:]),SourceProfile.READONLY_BYTES)
-    self.assertEqual(caught.exception.code,'S_VIEW')
-   for defect in ['empty','omitted-prefix','overlap','alias-target']:
-    with self.subTest(defect=defect):
-     parsed=deepcopy(seen['parsed']);parts=parsed.count_authority
-     if defect=='empty':parsed.count_authority=()
-     elif defect=='omitted-prefix':parsed.count_authority=tuple(replace(p,functions=p.functions-{'prefix'}) for p in parts)
-     elif defect=='overlap':parsed.count_authority=(*parts,parts[-1])
-     else:
-      first,*rest=parts;parsed.count_authority=(replace(first,aliases=(('crc','absent'),)),*rest)
-     with self.assertRaises(Diagnostic) as caught:Checked(files_for(self.cases)['source.vive'],seen['library'],parsed=parsed,source_profile=SourceProfile.READONLY_BYTES)
-     self.assertEqual(caught.exception.code,self.cases['authority']['linked_missing_partition_code'])
+ def test_forwarding_rechecks_visibility_imports_and_bound_formals(self):
+  edits=[
+   ('private target','crc32_bytes.vive','pub window(','window(','S_VISIBILITY'),
+   ('removed target','crc32_bytes.vive','pub window(','pub renamed(','S_VISIBILITY'),
+   ('missing module','source.vive','import crc32_bytes','import absent','S_IMPORT'),
+   ('duplicate qualifier','source.vive','as crc;','as crc; import crc32_bytes as crc;','S_IMPORT'),
+   ('wrong qualifier','source.vive','pub prefix = crc.window','pub prefix = other.window','S_IMPORT'),
+   ('missing bound formal','source.vive','(first:0)','(missing:0)','S_FORWARD'),
+  ]
+  for label,name,before,after,code in edits:
+   with self.subTest(label=label),self.checked(files_for(self.cases)) as value:
+    path=Path(value.fields['path']).parent/name
+    text=path.read_text()
+    self.assertIn(before,text)
+    path.write_text(text.replace(before,after,1))
+    with self.assertRaises(Diagnostic) as caught:export(value,'prefix')
+    self.assertEqual(caught.exception.code,code)
+    path.write_text(text)
+    self.assertEqual(value.api('prefix'),self.cases['api_literals']['prefix'])
+
+ def test_deleting_the_forwarder_revokes_its_public_entry(self):
+  with self.checked(files_for(self.cases)) as value:
+   path=Path(value.fields['path'])
+   text=path.read_text()
+   path.write_text(text.replace('pub prefix = crc.window(first:0);',''))
+   with self.assertRaises(Diagnostic) as caught:value.api('prefix')
+   self.assertEqual(caught.exception.code,'S_ENTRY')
+   self.assertEqual(value.api('window'),self.cases['api_literals']['window'])
 
 if __name__=='__main__':unittest.main()

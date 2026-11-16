@@ -4,16 +4,11 @@ from copy import deepcopy
 import json
 from pathlib import Path
 import re
-import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
 
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.frontend import Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.profiles import SourceProfile
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, Provider, bind_inputs, export, load
 from surface.tools import context
 
 ROOT=Path(__file__).resolve().parents[3]
@@ -37,21 +32,18 @@ class IndexedHostCaptures(unittest.TestCase):
         cls.two_index=json.loads((HERE/'two-index-interface.json').read_text())
 
     def setUp(self):
-        for name in ('Popen','run','check_output'):
-            guard=patch.object(subprocess,name,side_effect=AssertionError('Source-only test launched process'))
-            guard.start();self.addCleanup(guard.stop)
-        guard=patch('surface.compiler.core_interface.read_projection',side_effect=AssertionError('Source test queried provider'))
+        guard=patch('surface.tools.core_interface.read_projection',side_effect=AssertionError('Source test queried provider'))
         guard.start();self.addCleanup(guard.stop)
 
     @contextmanager
     def checked(self,text,metadata=None):
         with tempfile.TemporaryDirectory() as directory:
             root=Path(directory);(root/'source.vive').write_text(text)
-            library=CoreLibrary.for_source(PARENT/'provider.vive',deepcopy(self.interface if metadata is None else metadata),root)
-            yield load(root/'source.vive',library,source_profile=SourceProfile.READONLY_BYTES)
+            library=Provider.for_source(PARENT/'provider.vive',deepcopy(self.interface if metadata is None else metadata),root)
+            yield load(root/'source.vive',library,source_profile='readonly-bytes')
 
     def emit(self,checked,entry,style):
-        return Emitter(checked).program_export(entry) if style=='inline' else emit_shared(checked,entry)
+        return export(checked, entry, calls=style)
 
     def test_frozen_manual_values_partial_initialization_and_effect_forecasts(self):
         self.assertEqual([r['expected']['value'] for r in self.cases['behaviors']],
@@ -96,8 +88,8 @@ class IndexedHostCaptures(unittest.TestCase):
                 core,_=self.emit(checked,'pair',style)
                 destinations=re.findall(r'(?m)^\s*(?:field|get)\s+(\S+)\s+.*$',core)
                 declarations=' '.join(re.findall(r'(?m)^\s*locals\s+(.+)$',core))
-                types=dict(re.findall(r'(\S+):(\S+)',declarations))
-                captures=[slot for slot in destinations if slot in types and types[slot]!='word']
+                types = dict(re.findall(r'([^\s:?]+)\??:(\S+)', declarations))
+                captures = {slot for slot in destinations if slot in types and types[slot] != 'word'}
                 self.assertGreaterEqual(len(captures),5)
                 self.assertIn('clear ',core)
                 # Every continuation is checked separately by real Core, not by this text test.
@@ -107,9 +99,10 @@ class IndexedHostCaptures(unittest.TestCase):
     def test_frozen_scope_kind_copy_escape_and_two_index_refusals(self):
         for row in self.cases['refused']:
             data=self.two_index if row.get('provider') else self.interface
-            with self.subTest(case=row['id']),self.assertRaises(Diagnostic) as caught:
-                with self.checked(source_for(row),data):pass
-            self.assertEqual(caught.exception.code,row['proposed_code'])
+            with self.subTest(case=row['id']):
+                with self.assertRaises(Diagnostic) as caught:
+                    with self.checked(source_for(row),data):pass
+                self.assertEqual(caught.exception.code,row['proposed_code'])
 
     def test_actual_schema_authority_is_required_before_partial_initialization(self):
         for missing in [True,False]:
@@ -117,9 +110,10 @@ class IndexedHostCaptures(unittest.TestCase):
             row=next(n for n in data['nominals'] if n['name']==('Row' if missing else 'Store'))
             if missing:data['nominals'].remove(row)
             else:row['hostView']=1
-            with self.subTest(missing=missing),self.assertRaises(Diagnostic) as caught:
-                with self.checked((HERE/'candidate.vive').read_text(),data):pass
-            self.assertEqual(caught.exception.code,'S_TYPE')
+            with self.subTest(missing=missing):
+                with self.assertRaises(Diagnostic) as caught:
+                    with self.checked((HERE/'candidate.vive').read_text(),data):pass
+                self.assertEqual(caught.exception.code,'S_TYPE')
 
     def test_scalar_earlier_capture_index_and_trailing_string_slice_are_admitted(self):
         for row in self.cases['source_controls']:
@@ -153,7 +147,7 @@ class IndexedHostCaptures(unittest.TestCase):
 
     def test_word_only_native_transport_cannot_export_the_host_root(self):
         with self.checked((HERE/'candidate.vive').read_text()) as checked:
-            with self.assertRaises(Diagnostic) as caught:Emitter(checked).program('run',[])
+            with self.assertRaises(Diagnostic) as caught:bind_inputs(checked, 'run',[])
             self.assertEqual(caught.exception.code,'S_VIEW')
 
 

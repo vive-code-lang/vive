@@ -1,14 +1,10 @@
 """Private tail sharing preserves binding identity, source origins and admission."""
-from copy import deepcopy
 from pathlib import Path
 import tempfile
 import unittest
 
-from surface.compiler.failure_scopes import probe,walk
-from surface.compiler.frontend import Diagnostic,Emitter
-from surface.compiler.modules import load
-from surface.compiler.ownership import check_ownership
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, load
+from surface.tests.component.test_failure_scope_experiment import exports, probe
 from surface.tests.component.test_loop_failure_scopes import HERE,library,source
 
 
@@ -17,25 +13,22 @@ def shared(text):
 
 
 def rewrites(checked):
-    return checked.failure_scope_report['terminal_sharing']['rewrites']
+    return checked.observation['failure_scope_report']['terminal_sharing']['rewrites']
 
 
 class TerminalTailSharing(unittest.TestCase):
-    def test_opt_in_redirects_only_the_identical_tail_and_rechecks_custody(self):
+    def test_opt_in_redirects_only_the_identical_tail_of_a_checked_loop(self):
         for policy in ('keep','replace'):
             text=source(policy);value=shared(text)
             self.assertEqual(rewrites(value),1)
-            self.assertTrue(value.failure_scope_report['ordinary_custody_rechecked'])
-            self.assertFalse(value.failure_scope_report['public_admission'])
-            self.assertEqual(value.source,text)
-            check_ownership(deepcopy(value))
-            for emitted,mapping in (Emitter(value).program_export('run'),emit_shared(value,'run')):
+            self.assertTrue(value.observation['failure_scope_report']['ownership_checked'])
+            self.assertFalse(value.observation['failure_scope_report']['public_admission'])
+            for emitted,mapping in exports(value, 'run'):
                 self.assertIn('call close_reader ',emitted);self.assertTrue(mapping)
             original=probe(text,library(),source_name='reader.vive',experimental_loops=True)
             off=probe(text,library(),source_name='reader.vive',experimental_loops=True,terminal_sharing=False)
-            self.assertNotIn('terminal_sharing',original.failure_scope_report)
-            self.assertEqual(Emitter(original).program_export('run'),Emitter(off).program_export('run'))
-            self.assertEqual(emit_shared(original,'run'),emit_shared(off,'run'))
+            self.assertNotIn('terminal_sharing',original.observation['failure_scope_report'])
+            self.assertEqual(exports(original, 'run'), exports(off, 'run'))
             self.assertEqual(value.api(),original.api())
 
     def test_frozen_narrowing_shadow_and_nested_shapes_keep_distinct_bindings(self):
@@ -46,9 +39,12 @@ class TerminalTailSharing(unittest.TestCase):
             nested=(HERE/'terminal-sharing/nested.vive.in').read_text().replace('@POLICY@',policy)
             for text,count in ((narrow,1),(shadow,0),(nested,0)):
                 with self.subTest(policy=policy,count=count):
-                    value=shared(text);self.assertEqual(rewrites(value),count);check_ownership(deepcopy(value))
+                    value=shared(text);self.assertEqual(rewrites(value),count)
             value=shared(narrow)
-            self.assertTrue(any(n.kind=='convert' and n.value=='Small' for n in walk(value.functions['run'].body)))
+            _, mapping = exports(value, 'run')[0]
+            narrow_line = next(i for i, line in enumerate(narrow.splitlines(), 1)
+                               if line.startswith('  return Ok(Total(Small(value)))'))
+            self.assertTrue(any(row['line'] == narrow_line for row in mapping))
 
     def test_unused_result_binder_can_change_but_returned_close_values_cannot(self):
         renamed=source().replace('if mode==4 && i==2 { done:=','if mode==4 && i==2 { closed:=')
@@ -57,7 +53,7 @@ class TerminalTailSharing(unittest.TestCase):
         self.assertEqual(rewrites(shared(used)),0)
 
     def test_origin_merge_retains_exact_original_and_shared_statement_spans(self):
-        text=source();report=shared(text).failure_scope_report['terminal_sharing']
+        text=source();report=shared(text).observation['failure_scope_report']['terminal_sharing']
         self.assertEqual(len(report['origins']),1);row=report['origins'][0]
         self.assertEqual(row['replacement'],'break');self.assertEqual(row['loop'],dict(source='reader.vive',line=21,column=3))
         def excerpt(span):

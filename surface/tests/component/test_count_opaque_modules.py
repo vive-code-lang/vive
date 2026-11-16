@@ -9,15 +9,11 @@ import gzip
 import hashlib
 import json
 from pathlib import Path
-import subprocess
 import tempfile
 import unittest
-from unittest.mock import patch
 
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.frontend import Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, Provider, export, load
+from surface.tests.structured_support import count_nodes, resource_finalizer
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -98,20 +94,13 @@ class CountOpaqueModules(unittest.TestCase):
             raise ValueError('one captured X3 snapshot is required')
         cls.interface = json.loads(rows[0]['stdout'])['interface']
 
-    def setUp(self):
-        # These tests must fail rather than launch a provider/compiler target.
-        for name in ('Popen', 'run', 'check_output'):
-            guard = patch.object(subprocess, name, side_effect=AssertionError('Source-only test launched a process'))
-            guard.start()
-            self.addCleanup(guard.stop)
-
     @contextmanager
     def checked(self, files, entry='source.vive'):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             for name, text in files.items():
                 (root / name).write_text(text)
-            library = CoreLibrary.for_source(ROOT / 'core/std/owned_vector.vive', deepcopy(self.interface))
+            library = Provider.for_source(ROOT / 'core/std/owned_vector.vive', deepcopy(self.interface))
             yield load(root / entry, library), root
 
     def assert_diagnostic(self, files, expected, name, line, column, *, entry='source.vive'):
@@ -157,17 +146,17 @@ class CountOpaqueModules(unittest.TestCase):
         with self.checked(fixture(row, self.cases)) as (checked, _):
             self.assertEqual(checked.api(), expected_run_api())
             self.assertEqual(checked.api('run'), expected_run_api())
-            self.assertFalse(checked.count_resource_profile)
+            self.assertFalse(count_nodes(checked) and checked.observation['resources'])
 
     def test_four_frozen_positives_preserve_exact_api_and_nominal_owner(self):
         for row in self.cases['accepted']:
             with self.subTest(case=row['id']), self.checked(fixture(row, self.cases)) as (checked, _):
                 self.assertEqual(checked.api(), expected_run_api())
                 self.assertEqual(checked.api('run'), expected_run_api())
-                self.assertEqual(set(checked.resources), {'bag.Numbers'})
-                self.assertEqual(checked.resources['bag.Numbers'].text, 'bag.discard')
-                self.assertEqual(checked.functions['bag.fill'].modes, {'numbers': 'edit'})
-                self.assertEqual(bool(checked.count_resource_profile), row['bag'] != 'bag-while.vive')
+                self.assertEqual(set(checked.observation['resources']), {'bag.Numbers'})
+                self.assertEqual(resource_finalizer(checked, 'bag.Numbers'), 'bag.discard')
+                self.assertEqual(checked.functions['bag.fill']['access'], {'numbers': 'edit'})
+                self.assertEqual(bool(count_nodes(checked)), row['bag'] != 'bag-while.vive')
 
     def test_inline_and_shared_emission_keep_owner_calls_and_source_maps(self):
         for row in self.cases['accepted']:
@@ -175,8 +164,7 @@ class CountOpaqueModules(unittest.TestCase):
             with self.subTest(case=row['id']), self.checked(files) as (checked, root):
                 for strategy in ('inline', 'shared'):
                     with self.subTest(strategy=strategy):
-                        text, mapping = (Emitter(checked).program_export('run') if strategy == 'inline'
-                                         else emit_shared(checked, 'run'))
+                        text, mapping = export(checked, 'run', calls=strategy)
                         self.assertIn(':buffer<word>', text)
                         for operation in ('vector_init', 'vector_push', 'vector_pop', 'vector_drop'):
                             self.assertIn('call ' + operation + '<word> ', text)
@@ -208,7 +196,7 @@ class CountOpaqueModules(unittest.TestCase):
                 'result': {'Result': ['bag.Done', 'bag.Refused']},
                 'surface_only': True, 'access': {'numbers': 'edit'}})
             self.assertNotIn('discard', checked.api()['functions'])
-            for emit in (lambda: Emitter(checked).program_export('fill'), lambda: emit_shared(checked, 'fill')):
+            for emit in (lambda: export(checked, 'fill'), lambda: export(checked, 'fill', calls='shared')):
                 with self.assertRaises(Diagnostic) as caught:
                     emit()
                 self.assertEqual(caught.exception.code, 'S_ENTRY')
@@ -257,7 +245,7 @@ class CountOpaqueModules(unittest.TestCase):
         files = {'bag.vive': replace_once((PACKET / control['bag']).read_text(), *control['replace_once']),
                  'source.vive': (PACKET / 'source.vive').read_text()}
         with self.checked(files) as (checked, _):
-            self.assertFalse(checked.count_resource_profile)
+            self.assertFalse(count_nodes(checked) and checked.observation['resources'])
             self.assertEqual(checked.api(), expected_run_api())
 
 

@@ -4,10 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from surface.compiler.call_planning import emit_auto
-from surface.compiler.frontend import Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.shared import emit_shared
+from surface.tests.native import auto_export, Diagnostic, export, load
 
 HERE = Path(__file__).resolve().parents[1] / 'numeric/signed/copyable-counts'
 
@@ -19,11 +16,10 @@ class CopyableCounts(unittest.TestCase):
         checked = load(HERE / 'source.vive')
         for entry, layout in packet['entry_layouts'].items():
             with self.subTest(entry=entry):
-                function = checked.functions[entry]
-                width = 1 if isinstance(function.result, str) else function.result.width
+                width = checked.functions[entry]['result_width']
                 self.assertEqual(width, layout['result_words'])
-                for shared in (False, True):
-                    core, mapping = emit_shared(checked, entry) if shared else Emitter(checked).program_export(entry)
+                for calls in ('inline', 'shared'):
+                    core, mapping = export(checked, entry, calls=calls)
                     self.assertTrue(mapping)
                     self.assertIn('return err', core)
         api = checked.api('records')
@@ -38,9 +34,8 @@ class CopyableCounts(unittest.TestCase):
             if 'source_path' in row:
                 self.assertEqual(row['id'], 'record-bearing-outcome-native-still-excluded')
                 self.assertEqual(row['expected_code'], 'S_ENTRY')  # #425 producer-only adoption.
-                for shared in (False, True):
-                    core, mapping = (emit_shared(checked, row['entry']) if shared else
-                                     Emitter(checked).program_export(row['entry']))
+                for calls in ('inline', 'shared'):
+                    core, mapping = export(checked, row['entry'], calls=calls)
                     self.assertTrue(core); self.assertTrue(mapping)
                 self.assertEqual(checked.api(row['entry'])['functions'][row['entry']]['native_words']['result_words'], 4)
             else:
@@ -57,15 +52,15 @@ class CopyableCounts(unittest.TestCase):
             with tempfile.TemporaryDirectory() as temporary:
                 path = Path(temporary) / 'source.vive'; path.write_text(row['source'])
                 checked = load(path)
-                Emitter(checked).program_export('run'); emit_shared(checked, 'run')
+                export(checked, 'run'); export(checked, 'run', calls='shared')
 
     def test_existing_auto_planner_reuses_inline_without_new_authority(self):
         checked = load(HERE / 'source.vive')
         for entry, count in [('records', 1), ('results', 1), ('named', 1), ('wrapper', 2)]:
             with self.subTest(entry=entry):
-                core, mapping, decision = emit_auto(checked, entry)
+                core, mapping, decision = auto_export(checked, entry)
                 self.assertEqual(decision, dict(selected='inline', reason='within-budget', expansions_capped=count))
-                self.assertEqual((core, mapping), Emitter(checked).program_export(entry))
+                self.assertEqual((core, mapping), export(checked, entry))
 
 
 if __name__ == '__main__':

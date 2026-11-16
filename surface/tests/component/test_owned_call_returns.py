@@ -1,44 +1,15 @@
 """Private product call-return Source checks; synthetic provider, runtime separate."""
-import json
 from pathlib import Path
-import subprocess
-import tempfile
 import unittest
-from unittest.mock import patch
 
-from surface.compiler.authored_sites import AuthoredIndexError, _unavailable, index_authored
-from surface.compiler.frontend import Checked, Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.shared import emit_shared
-from surface.tests.component.test_collection_instances import provider
+from surface.tests.native import request
+from surface.tests.owned_wrapper_cases import WrapperCase, at, emitted, expression_types, product
 
 PACKET = Path(__file__).resolve().parents[1] / 'records/owned-wrappers/call-returns'
 
 
-class OwnedCallReturns(unittest.TestCase):
-    def setUp(self):
-        self.source = (PACKET / 'source.vive').read_text()
-        self.packet = json.loads((PACKET / 'CASES.json').read_text())
-        directory = tempfile.TemporaryDirectory()
-        self.addCleanup(directory.cleanup)
-        self.path = Path(directory.name) / 'source.vive'
-        for name in ('Popen', 'run', 'check_output'):
-            guard = patch.object(subprocess, name, side_effect=AssertionError('Source-only control'))
-            guard.start()
-            self.addCleanup(guard.stop)
-
-    def checked(self, source=None, *, direct=False):
-        source = self.source if source is None else source
-        if direct:
-            return Checked(source, provider())
-        self.path.write_text(source)
-        return load(self.path, provider())
-
-    def refused(self, source, code):
-        for direct in (False, True):
-            with self.subTest(direct=direct), self.assertRaises(Diagnostic) as caught:
-                self.checked(source, direct=direct)
-            self.assertEqual(caught.exception.code, code)
+class OwnedCallReturns(WrapperCase, unittest.TestCase):
+    packet_dir = PACKET
 
     def test_seven_frozen_contexts_admit_without_runtime_observations(self):
         self.assertEqual(len(self.packet['cases']), 7)
@@ -46,20 +17,13 @@ class OwnedCallReturns(unittest.TestCase):
         self.assertEqual(self.packet['classification']['additive_argument_timing_contexts'], 1)
         for direct in (False, True):
             model = self.checked(direct=direct)
-            self.assertTrue(model._ownership_validated)
-            self.assertEqual(model.api('run')['functions']['run']['result'], {'Result': ['Wide', 'Code']})
-            for name, fn in model.functions.items():
-                if name.split('.')[-1] not in ('relay', 'factory_relay'):
-                    continue
-                node, = fn.body
-                value, = node.children
-                self.assertEqual(node.kind, 'owned_return_call')
-                self.assertEqual(value.kind, 'call')
-                self.assertEqual(value.type.root().name, fn.result)
-                self.assertIsNone(node.binding)
-                self.assertIsNone(value.binding)
-                self.assertEqual(len(fn.bindings), len(fn.params))
-                self.assertEqual(sum(n is value for n in model.nodes), 1)
+            self.assert_entry(model)
+            for helper, callee, result in [('relay', 'convert_bundle', 'Tagged'), ('factory_relay', 'wrap', 'Raw')]:
+                fn = model.functions[helper]
+                self.assertIn(callee, fn['calls'])
+                self.assertEqual(fn['result'], result)
+                types = expression_types(model, helper)
+                self.assertEqual(types[at(self.source, 'return ' + callee + '(', callee)], result)
 
     def test_five_frozen_static_recipes(self):
         for row in self.packet['static_controls']:
@@ -76,8 +40,8 @@ class OwnedCallReturns(unittest.TestCase):
         for direct in (False, True):
             model = self.checked(source, direct=direct)
             self.assertEqual(model.api('run'), self.checked(direct=direct).api('run'))
-            fn = next(fn for name, fn in model.functions.items() if name.split('.')[-1] == 'relay')
-            self.assertEqual([str(t.root().name).split('.')[-1] for t in fn.parameter_types],
+            fn = model.functions['relay']
+            self.assertEqual([ty for _, ty in fn['parameters']],
                              ['Raw', 'Meta', 'Flow', 'Wide'])
 
     def test_nested_owner_actual_and_ordinary_copy_remain_closed(self):
@@ -100,26 +64,21 @@ class OwnedCallReturns(unittest.TestCase):
         source = self.source.replace(row['old'], row['new'])
         for direct in (False, True):
             model = self.checked(source, direct=direct)
-            self.assertTrue(model._ownership_validated)
             self.assertEqual(model.api('run'), self.checked(direct=direct).api('run'))
 
-    def test_authored_fact_profile_remains_unsupported(self):
-        model = self.checked(direct=True)
-        for name in ('relay', 'factory_relay'):
-            self.assertEqual(_unavailable(model.functions[name]), 'unsupported-statement')
-        # Provider-backed products remain outside the actual authored index too;
-        # do not strip metadata or fabricate an ordinary-origin correspondence.
-        with self.assertRaises(AuthoredIndexError) as caught:
-            index_authored(self.source, model, source_name='source.vive')
-        self.assertEqual(caught.exception.reason, 'profile')
+    def test_authored_sites_locate_product_call_returns(self):
+        report = request('authoring-sites', **self.checked().fields)
+        for name, callee in [('relay', 'convert_bundle'), ('factory_relay', 'wrap')]:
+            rows = [row for row in report['statements'] if row['function']['name'] == name]
+            row, = rows
+            self.assertEqual(row['head_span'][:2], list(at(self.source, 'return ' + callee, 'return')))
 
     def test_both_emitters_keep_distinct_typed_outputs(self):
         for direct in (False, True):
             model = self.checked(direct=direct)
-            for emit in (lambda: Emitter(model).program_export('run'), lambda: emit_shared(model, 'run')):
-                core, mapping = emit()
-                for product in model.owned_records.values():
-                    self.assertIn('private resource ' + product.core_name + ' ', core)
+            for core, mapping in emitted(model):
+                for kind in ('Raw', 'Tagged'):
+                    self.assertIn('private resource ' + product(model, kind)['coreName'] + ' ', core)
                 self.assertNotIn('drop box', core)
                 self.assertTrue(mapping)
 

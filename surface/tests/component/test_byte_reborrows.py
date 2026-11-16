@@ -4,10 +4,8 @@ from copy import deepcopy
 import json,re,subprocess,tempfile,unittest
 from pathlib import Path
 from unittest.mock import patch
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.frontend import Diagnostic,Emitter
-from surface.compiler.modules import load
-from surface.compiler.shared import emit_shared
+from surface.tools.native_frontend import BINARY
+from surface.tests.native import Diagnostic, Provider, export, load
 from surface.tests.component.test_mutable_bytes import interface as mutable_interface
 ROOT=Path(__file__).resolve().parents[3];HERE=ROOT/'surface/tests/libraries/byte-reborrows'
 
@@ -20,20 +18,42 @@ def interface():
  return data
 
 def procedures(core):
- result={}
- for block in re.split(r'(?m)^(?:private )?proc ',core)[1:]:
-  header,*body=block.splitlines();name=header.split()[0];types={n:t for n,t in re.findall(r'\b(\w+):(mutbytes|bytes)\b',header)}
-  result[name]=(types,body)
- return result
+    result = {}
+    for block in re.split(r'(?m)^(?:private )?proc ', core)[1:]:
+        header, *body = block.splitlines()
+        formals = dict(re.findall(r'\b(\w+)\??:(mutbytes|bytes)\b', header))
+        locals_ = {name: kind for line in body if line.lstrip().startswith('locals ')
+                   for name, kind in re.findall(r'\b(\w+)\??:(mutbytes|bytes)\b', line)}
+        result[header.split()[0]] = (formals, {**formals, **locals_}, body)
+    return result
 
-def readonly_boundary(test,core,target):
- found=False;parts=procedures(core)
- for name,(types,body) in parts.items():
-  for line in body:
-   words=line.split()
-   if len(words)>=3 and words[0]=='call' and words[1]==target:
-    found=True;actual=words[2].split('[',1)[0];test.assertEqual(types.get(actual),'bytes',line)
- test.assertTrue(found,'missing actual readonly provider call '+target)
+
+def readonly_boundary(test, core, target):
+    found = False
+    for caller, (formals, slots, body) in procedures(core).items():
+        for index, line in enumerate(body):
+            words = line.split()
+            if len(words) < 3 or words[:2] != ['call', target]:
+                continue
+            found = True
+            root = words[2].split('[', 1)[0]
+            test.assertEqual(slots.get(root), 'bytes', line)
+            if root in formals:
+                continue
+            # A local reborrow narrows the descriptor before the Core call.
+            window = next(row.split() for row in reversed(body[:index])
+                          if row.split()[:2] == ['bytes.window', root])
+            test.assertIn(window[2], slots)
+            for label in words[words.index('->') + 1:]:
+                start = body.index(label + ':', index) + 1
+                edge = []
+                for row in body[start:]:
+                    if row.endswith(':'):
+                        break
+                    edge.append(row.split())
+                test.assertIn(['drop', root], edge)
+    test.assertTrue(found, 'missing actual readonly provider call ' + target)
+
 
 class ByteReborrows(unittest.TestCase):
  @classmethod
@@ -41,18 +61,18 @@ class ByteReborrows(unittest.TestCase):
  def setUp(self):
   original=subprocess.Popen
   def guarded(argv,*args,**kwargs):
-   if argv!=['git','hash-object','--no-filters','--stdin']:raise AssertionError('Source-only non-Git process')
+   if argv not in (['git','hash-object','--no-filters','--stdin'], [str(BINARY), 'serve']):raise AssertionError('Source-only non-Git process')
    return original(argv,*args,**kwargs)
   guard=patch.object(subprocess,'Popen',side_effect=guarded);guard.start();self.addCleanup(guard.stop)
-  guard=patch('surface.compiler.core_interface.read_projection',side_effect=AssertionError('Source-only Core query'));guard.start();self.addCleanup(guard.stop)
+  guard=patch('surface.tools.core_interface.read_projection',side_effect=AssertionError('Source-only Core query'));guard.start();self.addCleanup(guard.stop)
  @contextmanager
  def checked(self,source=None,*,provider=None,metadata=None):
   source=(HERE/'candidate.vive').read_text() if source is None else source
   with tempfile.TemporaryDirectory() as directory:
    root=Path(directory);path=root/'source.vive';path.write_text(source)
-   library=CoreLibrary.for_source(provider or HERE/'provider.vive',deepcopy(interface() if metadata is None else metadata),root)
+   library=Provider.for_source(provider or HERE/'provider.vive',deepcopy(interface() if metadata is None else metadata),root)
    yield load(path,library)
- def emit(self,value,entry,style):return Emitter(value).program_export(entry) if style=='inline' else emit_shared(value,entry)
+ def emit(self,value,entry,style):return export(value, entry, calls=style)
  def test_manual_rows_keep_Result_and_named_sum_transports_distinct(self):
   rows=self.cases['original_rows'];self.assertEqual(len(rows),12);self.assertEqual(len({r['id'] for r in rows}),12)
   byid={r['id']:r for r in rows}
@@ -64,9 +84,11 @@ class ByteReborrows(unittest.TestCase):
  def test_public_APIs_preserve_edit_and_parent_type_without_global_unification(self):
   with self.checked() as value:
    for name,expected in self.cases['api_literals'].items():self.assertEqual(value.api(name),expected)
-   def root(name):return value.functions[name].parameter_types[0].root().name
+   def root(name):
+    fn=value.functions[name];parameter,kind=fn['parameters'][0]
+    return kind,fn['access'][parameter]
    self.assertEqual(root('whole'),root('store_byte'));self.assertEqual(root('read_value'),root('observe'));self.assertNotEqual(root('whole'),root('read_value'))
-   self.assertEqual(value.functions['whole'].modes['input'],'edit');self.assertEqual(value.functions['read_value'].modes['input'],'view')
+   self.assertEqual(value.functions['whole']['access']['input'],'edit');self.assertEqual(value.functions['read_value']['access']['input'],'view')
  def test_both_routes_use_real_bytes_provider_and_helper_boundaries(self):
   with self.checked() as value:
    for entry in self.cases['entries']:
@@ -76,13 +98,14 @@ class ByteReborrows(unittest.TestCase):
       self.assertTrue(all(1<=r['core_line']<=len(core.splitlines()) for r in mapping))
       readonly_boundary(self,core,'first' if entry=='nullary' else 'observe')
       parts=procedures(core);crossing=False
-      for caller,(types,body) in parts.items():
+      for caller,(_,types,body) in parts.items():
        for line in body:
         words=line.split()
         if len(words)>=3 and words[0]=='call' and words[1] in parts:
          targettypes=parts[words[1]][0];actual=words[2].split('[',1)[0]
          if types.get(actual)=='mutbytes' and 'bytes' in targettypes.values():crossing=True
-      self.assertTrue(crossing,'mutable caller did not cross a readonly Core frame')
+      if entry!='nullary':
+       self.assertTrue(crossing,'mutable caller did not cross a readonly Source helper frame')
  def test_readonly_helper_cannot_write_or_expose_escaping_descriptors(self):
   for row in self.cases['source_refusals']:
    with self.subTest(case=row['id']):

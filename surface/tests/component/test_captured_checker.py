@@ -6,18 +6,17 @@ The provider declaration input remains synthetic; no Core/native process runs.
 import base64
 from copy import deepcopy
 import json
-from pathlib import Path
 import subprocess
 
 from surface.tests.component.custody_support import ORACLE, SOURCE, PROVIDER, reader_interface
 from surface.tests.component.test_captured_loader import ROOT, WorkerFixture, blob
 
 BASE = '80f26bfb8033e367f12ff4247b03d3bd09d3458b'
-PACKET = ROOT/'surface/tests/context/captured-compiler'
+PROBE = 'ba30bab3c28b5de939dc9f1499f860cd6c4e87e9:surface/tests/context/captured-compiler/'
 
 
 def captured_checker():
-    inventory = json.loads((PACKET/'compiler-inventory.json').read_text())
+    inventory = json.loads(subprocess.check_output(['git', 'show', PROBE + 'compiler-inventory.json'], cwd=ROOT))
     profile = dict(schema='vive-captured-profile/1', namespaces=inventory['namespaces'],
                    members=[], entrypoint='surface.tools.captured_probe')
     bundle = dict(schema='vive-captured-bundle/1', members=[])
@@ -29,7 +28,7 @@ def captured_checker():
                                   capture_output=True, check=True).stdout.decode().strip()
         profile['members'].append(dict(row, blob=approved))
         bundle['members'].append(dict(module=row['module'], source_b64=base64.b64encode(raw).decode()))
-    adapter = (PACKET/'checker_probe.py').read_bytes()
+    adapter = subprocess.check_output(['git', 'show', PROBE + 'checker_probe.py'], cwd=ROOT)
     profile['members'].append(dict(module='surface.tools.captured_probe',
         path='surface/tools/captured_probe.py', package=False, blob=blob(adapter)))
     bundle['members'].append(dict(module='surface.tools.captured_probe',
@@ -44,7 +43,7 @@ class CapturedChecker(WorkerFixture):
 
     def setUp(self):
         super().setUp()
-        self.path = self.directory/'client.vive'
+        self.path = self.directory.resolve()/'client.vive'
         self.path.write_text(SOURCE)
 
     def request(self, name='open-ok', retained=False):

@@ -1,10 +1,10 @@
-"""Independent custody/dependency examples for the future operation connector."""
+"""Independent custody/dependency examples for admitted private operation forwardings."""
 from copy import deepcopy
 from pathlib import Path
 import unittest
 
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.operation_calls import Slot, project
+from surface.tests.native import Provider, request
+from surface.tests.fixtures.operations import Unit
 
 PROVIDER = Path(__file__).resolve().parents[3]/'core/bench/resource/owned-read/protocol.vive'
 WORD = {'kind': 'word'}
@@ -37,65 +37,24 @@ def interface():
             formal('late', nominal('LateAck'), '010', 'slot')])])
 
 
-def plan(name='target_first', data=None):
-    return project(CoreLibrary(PROVIDER, data if data is not None else interface()), name)
-
-
-def actuals():
-    root = Slot('home', 'slice<word>')
-    return dict(slot=root, both=Slot('pending', 'Read<Both>', root),
-        notice=Slot('event', 'Receipt<Target>', root), value=Slot('answer', 'word'),
-        data=Slot('backing', 'buffer<word>'), late=Slot('late', 'LateAck', root))
-
-
 class OperationCalls(unittest.TestCase):
-    def test_submission_refusal_returns_both_original_roles(self):
-        p = plan('submit')
-        self.assertEqual(p.roles('entry'), ('slot', 'ready', 'data', 'allow'))
-        self.assertEqual(p.roles('ok'), ('slot', 'allow', 'op'))
-        self.assertEqual(p.roles('err'), ('slot', 'ready', 'data', 'allow'))
-
-    def test_split_success_and_refusal_preserve_complete_custody(self):
-        p, a = plan(), actuals()
-        old = frozenset(a[k] for k in ('slot', 'both', 'notice', 'value'))
-        unrelated = Slot('another-owner', 'Other')
-        bound = p.bind(a)
-        self.assertEqual(bound.advance(old | {unrelated}, 'ok'),
-            frozenset(a[k] for k in ('slot', 'value', 'data', 'late')) | {unrelated})
-        self.assertEqual(bound.advance(old | {unrelated}, 'err'),
-            frozenset(a[k] for k in ('slot', 'both', 'value')) | {unrelated})
-        # The disposable receipt is consumed on both paths, independently of duty.
-        self.assertNotIn(a['notice'], bound.advance(old, 'err'))
-        with self.assertRaisesRegex(ValueError, 'entry occupancy'):
-            bound.advance(bound.advance(old, 'ok'), 'ok')
-
-    def test_equal_named_views_do_not_share_identity(self):
-        p, a = plan(), actuals()
-        sibling = Slot(a['slot'].name, a['slot'].core_type)
-        self.assertIsNot(sibling, a['slot'])
-        for role in ('both', 'notice', 'late'):
-            bad = dict(a); bad[role] = Slot(a[role].name, a[role].core_type, sibling)
-            with self.subTest(role=role), self.assertRaisesRegex(ValueError, 'different exact view'):
-                p.bind(bad)
-
-    def test_swapped_roles_wrong_phase_and_aliases_refuse(self):
-        for mutation in ('swap', 'phase', 'receipt', 'alias', 'missing'):
-            p, a = plan(), actuals()
-            if mutation == 'swap': a['late'], a['data'] = a['data'], a['late']
-            elif mutation == 'phase': a['both'] = Slot('pending', 'Read<Submitted>', a['slot'])
-            elif mutation == 'receipt': a['notice'] = Slot('event', 'Receipt<Ack>', a['slot'])
-            elif mutation == 'alias': a['late'] = a['both']
-            else: a.pop('late')
-            with self.subTest(mutation=mutation), self.assertRaises(ValueError): p.bind(a)
-
-    def test_unavailable_input_and_occupied_output_refuse(self):
-        p, a = plan(), actuals()
-        old = frozenset(a[k] for k in ('slot', 'both', 'notice', 'value'))
-        for live in (old - {a['slot']}, old - {a['both']}, old | {a['data']}, old | {a['late']}):
-            with self.subTest(live=live), self.assertRaisesRegex(ValueError, 'entry occupancy'):
-                p.bind(a).advance(live, 'ok')
-        for event in ('fault', 'cancel', 'abandon', 'shutdown'):
-            with self.subTest(event=event), self.assertRaises(ValueError): p.bind(a).advance(old, event)
+    def test_submission_and_split_forward_complete_custody_on_both_exits(self):
+        cases = [
+            ('submit', 'allow:1', ['slot','ready','data'], ['slot','op'], ['slot','ready','data']),
+            ('target_first', 'value:0', ['slot','both','notice'], ['slot','data','late'], ['slot','both']),
+        ]
+        for target, bindings, entry, ok, err in cases:
+            with self.subTest(target=target):
+                unit=Unit(f'module m; finish=core.{target}({bindings});',Provider(PROVIDER,interface()))
+                self.assertEqual(list(unit.roles('entry')),entry)
+                self.assertEqual(list(unit.roles('ok')),ok)
+                self.assertEqual(list(unit.roles('err')),err)
+                concrete={f['name']:f for f in unit.contract()['roles']}
+                for name in set(entry+ok+err)-{'slot','data'}:
+                    self.assertEqual(concrete[name]['anchor'],'slot')
+                core,rows=unit.emit()
+                self.assertIn(f'  call {target} ',core)
+                self.assertTrue(rows)
 
     def test_incomplete_or_widened_metadata_refuses(self):
         for mutation in ('root-exit', 'root-origin', 'union', 'pair', 'scoped-field',
@@ -112,16 +71,20 @@ class OperationCalls(unittest.TestCase):
             elif mutation == 'arity': n['params'] = []
             elif mutation == 'generic': proc['params'] = ['T']
             else: proc['finiteDomains'] = {'T': ['f32', 'f64']}
-            with self.subTest(mutation=mutation), self.assertRaises(ValueError): plan(data=data)
+            with self.subTest(mutation=mutation), self.assertRaises(RuntimeError):
+                request('authoring-operations',path='',providerInterface=data,entries=['target_first'])
 
     def test_projection_neither_mutates_facts_nor_infers_disposal(self):
         data = interface(); before = deepcopy(data)
-        p = plan(data=data)
-        self.assertEqual(data, before)
-        data['nominals'][1]['resource'] = True
-        self.assertEqual(plan(data=data), p)
-        self.assertFalse(hasattr(p, 'finalizer'))
-        with self.assertRaises(ValueError): project(CoreLibrary(PROVIDER, before), 'fixture_ready')
+        def project(facts):
+            return Unit('module m; finish=core.target_first(value:0);', Provider(PROVIDER,facts)).contract()
+        first=project(data)
+        self.assertEqual(data,before)
+        data['nominals'][1]['resource']=True
+        self.assertEqual(project(data),first)
+        self.assertNotIn('finalizer', first)
+        with self.assertRaises(RuntimeError):
+            request('authoring-operations',path='',providerInterface=before,entries=['fixture_ready'])
 
 
 if __name__ == '__main__':

@@ -8,11 +8,9 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
-from surface.compiler.frontend import Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.shared import emit_shared
-from surface.compiler.core_calls import CoreLibrary
+from surface.tests.native import export, load
 from surface.tools import context, edit
+from surface.tools.core_interface import ProviderSource
 from surface.tests.fixtures.providers import owner_interface as interface
 
 FORMATS = ('structured', 'source', 'auto')
@@ -44,8 +42,8 @@ class ContextFormats(unittest.TestCase):
             original, replayed = load(path), load(copied)
             self.assertEqual(original.api('run'), replayed.api('run'))
             for strategy in ('inline','shared'):
-                emit = (lambda c: Emitter(c).program_export('run')[0]) if strategy=='inline' else (lambda c:emit_shared(c,'run')[0])
-                self.assertEqual(emit(original), emit(replayed))
+                self.assertEqual(export(original, 'run', calls=strategy)[0],
+                                 export(replayed, 'run', calls=strategy)[0])
             self.assertEqual({name:(path.parent/name).read_text() for name in FILES}, FILES)
 
     def test_in_root_symlink_contents_reconstruct_under_logical_import_names(self):
@@ -60,8 +58,8 @@ class ContextFormats(unittest.TestCase):
             copied=write_files(Path(restored),source['files']);replayed=load(copied)
             self.assertEqual(original.api('run'),replayed.api('run'))
             for strategy in ('inline','shared'):
-                emit=(lambda c:Emitter(c).program_export('run')[0]) if strategy=='inline' else (lambda c:emit_shared(c,'run')[0])
-                self.assertEqual(emit(original),emit(replayed))
+                self.assertEqual(export(original, 'run', calls=strategy)[0],
+                                 export(replayed, 'run', calls=strategy)[0])
             # The returned revision binds the original checkout, including its
             # canonical paths; materialized copies need not share that revision.
             self.assertNotEqual(context.inspect(copied,'run')['revision'],source['revision'])
@@ -117,7 +115,7 @@ class ContextFormats(unittest.TestCase):
 
     def test_owned_source_keeps_external_provider_and_custody_limits(self):
         base=ROOT/'surface/tests/resources/owned'
-        library=CoreLibrary(base/'library.vive',interface())
+        library=ProviderSource(base/'library.vive',interface())
         with tempfile.TemporaryDirectory() as directory:
             path=Path(directory)/'owned.vive'
             text=(base/'program.vive').read_text().split('sum Report')[0]+'inspect(edit h:ExitResource)->Value{return 0;}'

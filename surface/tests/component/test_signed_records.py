@@ -4,11 +4,8 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.frontend import Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.profiles import SourceProfile
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, Provider, bind_inputs, check, export, load
+from surface.tests.structured_support import type_name
 from surface.tests.component.test_native_records import leaves
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -33,9 +30,11 @@ class SignedRecords(unittest.TestCase):
                 self.assertEqual(function['native_words']['result_words'],
                                  len(expected['result_paths']))
                 for shared in (False, True):
-                    core, mapping = emit_shared(checked, entry) if shared else Emitter(checked).program_export(entry)
+                    core, mapping = export(checked, entry, calls='shared' if shared else 'inline')
                     self.assertTrue(mapping)
-                    self.assertIn('return err', core)
+                    header = next(line.split() for line in core.splitlines() if line.startswith('proc surface_export '))
+                    self.assertIn('err', header)
+                    self.assertIn('return ok', core)
 
     def test_exact_domains_do_not_reinterpret_unsigned_siblings(self):
         checked = load(HERE / 'source.vive')
@@ -51,8 +50,7 @@ class SignedRecords(unittest.TestCase):
         for row in rows:
             if row['id'] == 'signed-sum-still-excluded':
                 # #419 explicitly adopts this Source-only admission; frozen bytes remain.
-                from surface.compiler.frontend import Checked
-                Checked(row['source'])
+                check(row['source'])
                 continue
             with self.subTest(case=row['id']), tempfile.TemporaryDirectory() as temporary:
                 directory = Path(temporary)
@@ -64,13 +62,13 @@ class SignedRecords(unittest.TestCase):
                     self.assertEqual(text.count(old), 1)
                     text = text.replace(old, new)
                     interface = json.loads((ROOT / 'surface/tests/host-fields/provider-interface.json').read_text())
-                    library = CoreLibrary.for_source(ROOT / recipe['core_library'], interface, directory)
+                    library = Provider.for_source(ROOT / recipe['core_library'], interface, directory)
                 else:
                     text = row['source']
                 source = directory / 'source.vive'
                 source.write_text(text)
                 with self.assertRaises(Diagnostic) as caught:
-                    load(source, library, source_profile=SourceProfile.READONLY_BYTES)
+                    load(source, library, source_profile='readonly-bytes')
                 self.assertEqual(caught.exception.code,
                                  'S_LIBRARY' if row['id'] == 'signed-resource-still-excluded' else row['expected_code'])
 
@@ -78,16 +76,16 @@ class SignedRecords(unittest.TestCase):
         text = (HERE / 'source.vive').read_text().replace(
             'step(value:Mixed,amount:S)', 'step(value,amount)')
         checked = load(HERE / 'source.vive', source=text)
-        self.assertEqual([str(p.root().name) for p in checked.functions['step'].parameter_types],
+        self.assertEqual([type_name(ty) for _, ty in checked.functions['step']['parameters']],
                          ['signed_records.Mixed', 'signed_records.S'])
         for entry in ('helper', 'nested'):
-            Emitter(checked).program_export(entry)
-            emit_shared(checked, entry)
+            export(checked, entry)
+            export(checked, entry, calls='shared')
 
     def test_standalone_record_json_stays_excluded(self):
         checked = load(HERE / 'source.vive')
         with self.assertRaises(Diagnostic) as caught:
-            Emitter(checked).program('raw', [])
+            bind_inputs(checked, 'raw', [])
         self.assertEqual(caught.exception.code, 'S_UNSUPPORTED')
 
 

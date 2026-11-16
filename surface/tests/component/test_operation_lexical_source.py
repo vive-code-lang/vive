@@ -4,9 +4,10 @@ import json
 from pathlib import Path
 import unittest
 
-from surface.compiler.core_calls import CoreLibrary
-from surface.compiler.frontend import Diagnostic
-from surface.compiler.operation_lexical_source import elaborate, parse, probe
+from surface.tests.native import Provider, Diagnostic, parse
+from surface.tests.fixtures.operations import Unit
+
+
 
 ROOT = Path(__file__).resolve().parents[3]
 HERE = ROOT / 'surface/tests/operations/whole_read/lexical/source'
@@ -22,9 +23,9 @@ class LexicalSource(unittest.TestCase):
         cls.interface = json.loads(next(c['stdout'] for c in record['commands'] if c['label'] == 'baseline-query'))
 
     def compile(self, source=None, interface=None):
-        library = CoreLibrary(ROOT / 'core/bench/resource/owned-read/protocol.vive',
+        library = Provider(ROOT / 'core/bench/resource/owned-read/protocol.vive',
                               self.interface if interface is None else interface)
-        return probe(self.source if source is None else source, library, source_name='candidate.vive')
+        return Unit(self.source if source is None else source, library, source_name='candidate.vive')
 
     def test_both_frozen_sources_match_independent_boundary_and_each_other(self):
         units = []
@@ -33,7 +34,7 @@ class LexicalSource(unittest.TestCase):
             self.assertEqual(unit.contract()['roles'], self.boundary)
             self.assertEqual(unit.contract()['result_fields'], self.cases['expected']['result_fields'])
             for edge in ('entry', 'ok', 'err'):
-                self.assertEqual(list(unit.plan.boundary.roles(edge)), self.cases['expected'][edge])
+                self.assertEqual(list(unit.roles(edge)), self.cases['expected'][edge])
             code, mappings = unit.emit()
             self.assertEqual([m['core_line'] for m in mappings], [i for i, line in enumerate(code.splitlines(), 1)
                               if line.strip() and not line.startswith('import ')])
@@ -52,15 +53,17 @@ class LexicalSource(unittest.TestCase):
             self.assertEqual(caught.exception.code, case['code'])
         text = self.source.replace('notice(slot))', 'notice(slot),spare:late_ack.absent(slot))', 1)
         with self.assertRaises(Diagnostic) as caught: self.compile(text)
-        self.assertEqual(caught.exception.token.text, 'spare')
+        site = caught.exception.token
+        self.assertTrue(text.splitlines()[site.line-1][site.column-1:].startswith('spare'))
         self.assertEqual(caught.exception.token.line, 2)
 
     def test_syntax_precedes_provider_and_existing_public_rules_are_not_reused(self):
         # Parse needs no provider and never guesses from checked declarations.
         parsed = parse(self.source)
-        self.assertEqual(parsed.inputs[0]['name'], 'ack')
+        self.assertEqual(parsed['declarations'][0]['name']['text'], 'finish')
+        self.assertEqual(self.compile().contract()['extra_inputs'][0]['name'], 'ack')
         malformed = self.source.replace('return on_ready();', 'return on_ready(); return err();')
-        with self.assertRaises(Diagnostic) as caught: probe(malformed, None)
+        with self.assertRaises(Diagnostic) as caught: Unit(malformed, None)
         self.assertEqual(caught.exception.code, 'S_LEX_SCOPE')
         with self.assertRaises(Diagnostic) as caught:
             self.compile(self.source.replace('return on_ready();', 'return(kind,payload,identity,receipt);'))
@@ -121,7 +124,7 @@ class LexicalSource(unittest.TestCase):
         source = self.source.replace('notice(slot))', 'notice(slot),lease:close_ready.ready(slot))', 1)
         source = source.replace('return on_ready();', 'return on_ready(next:next);')
         unit = self.compile(source)
-        for edge in ('entry', 'ok', 'err'): self.assertIn('lease', unit.plan.boundary.roles(edge))
+        for edge in ('entry', 'ok', 'err'): self.assertIn('lease', unit.roles(edge))
 
     def test_same_typed_output_permutation_changes_bindings_without_changing_types(self):
         baseline = self.compile().contract()
@@ -135,7 +138,7 @@ class LexicalSource(unittest.TestCase):
         deep = 'return on_late();'
         for _ in range(34): deep = 'inspect() {' + deep + '} else {return on_late();}'
         with self.assertRaises(Diagnostic) as caught:
-            parse(self.source.replace('return on_late();', deep))
+            self.compile(self.source.replace('return on_late();', deep))
         self.assertEqual(caught.exception.code, 'S_LIMIT')
         inputs = ','.join(f'extra{i}:late_ack.notice(slot)' for i in range(256))
         with self.assertRaises(Diagnostic) as caught:

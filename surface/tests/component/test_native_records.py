@@ -1,15 +1,11 @@
 """Record boundary metadata checked against independently authored layouts."""
-from dataclasses import replace
 import json
 from pathlib import Path
 import shutil
 import tempfile
 import unittest
 
-from surface.compiler.authored_sites import _checked_snapshot
-from surface.compiler.frontend import Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.shared import emit_shared
+from surface.tests.native import Diagnostic, bind_inputs, export, load
 
 HERE = Path(__file__).parents[1] / 'records/native'
 ROOT = HERE.parents[3]
@@ -51,16 +47,16 @@ class NativeRecords(unittest.TestCase):
                 self.assertEqual([t for _, t, _ in result], row['result_types'])
                 self.assertEqual([i for _, _, i in actual], list(range(len(actual))))
                 self.assertEqual([i for _, _, i in result], list(range(len(result))))
-                Emitter(checked).program_export(name)
-                emit_shared(checked, name)
+                export(checked, name)
+                export(checked, name, calls='shared')
 
     def test_non_alphabetic_fields_and_nonzero_domains_keep_their_order(self):
         checked = load(HERE / 'informed/order.vive')
         api = checked.api('project')
         self.assertEqual(api['record_words']['field_order.Odd'], [['z', 0, 1], ['a', 1, 1]])
         self.assertEqual(api['domains']['field_order.N'], [2, 17])
-        Emitter(checked).program_export('project')
-        emit_shared(checked, 'project')
+        export(checked, 'project')
+        export(checked, 'project', calls='shared')
 
     def test_scalar_selected_api_bytes_and_fingerprint_are_unchanged(self):
         row = json.loads((HERE / 'REUSED-CONTROLS.json').read_text())['scalar_api_control']
@@ -71,7 +67,7 @@ class NativeRecords(unittest.TestCase):
     def test_standalone_does_not_acquire_a_record_json_protocol(self):
         checked = load(HERE / 'source.vive')
         with self.assertRaises(Diagnostic) as caught:
-            Emitter(checked).program('flip', [])
+            bind_inputs(checked, 'flip', [{'left': 3, 'ready': True}])
         self.assertEqual(caught.exception.code, 'S_UNSUPPORTED')
 
     def test_visibility_and_nominal_refusals_remain_source_errors(self):
@@ -85,15 +81,24 @@ class NativeRecords(unittest.TestCase):
                     shutil.copy2(HERE / source, root / target)
                 with self.assertRaises(Diagnostic) as caught:
                     checked = load(root / 'source.vive')
-                    Emitter(checked).program_export(row['entry'])
+                    export(checked, row['entry'])
                 self.assertEqual(caught.exception.code, row['expected'])
 
-    def test_record_metadata_mutation_invalidates_checked_snapshot(self):
-        checked = load(HERE / 'source.vive')
-        original = _checked_snapshot(checked)
-        record = checked.records['shapes.Pair']
-        checked.records['shapes.Pair'] = replace(record, fields=tuple(reversed(record.fields)))
-        self.assertNotEqual(original, _checked_snapshot(checked))
+    def test_dependency_field_order_changes_layout_and_fingerprint(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            client = root / 'source.vive'
+            client.write_text('module client; import shapes as sh; pub identity(value:sh.Pair)->sh.Pair { return value; }')
+            dep = root / 'shapes.vive'
+            original = (HERE / dep.name).read_text()
+            results = []
+            for fields in ('left:Count; ready:Bool;', 'ready:Bool; left:Count;'):
+                dep.write_text(original.replace('left:Count; ready:Bool;', fields))
+                results.append(load(client).api('identity'))
+            before, after = results
+            self.assertEqual(before['record_words']['shapes.Pair'], [['left', 0, 1], ['ready', 1, 1]])
+            self.assertEqual(after['record_words']['shapes.Pair'], [['ready', 0, 1], ['left', 1, 1]])
+            self.assertNotEqual(before['fingerprint'], after['fingerprint'])
 
 
 if __name__ == '__main__':

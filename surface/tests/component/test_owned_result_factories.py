@@ -1,61 +1,33 @@
 """Synthetic-provider Source admission; seven literal runtime cases run separately."""
-import json
 from pathlib import Path
-import subprocess
-import tempfile
 import unittest
-from unittest.mock import patch
 
-from surface.compiler.frontend import Checked, Diagnostic, Emitter
-from surface.compiler.modules import load
-from surface.compiler.pattern_bindings import nodes
-from surface.compiler.shared import emit_shared
-from surface.tests.component.test_collection_instances import provider
+from surface.tests.native import Diagnostic, export
+from surface.tests.owned_wrapper_cases import WrapperCase, at, carrier, emitted, expression_types, product
 
 PACKET = Path(__file__).resolve().parents[1] / 'records/owned-wrappers/result-candidate'
 
 
-class OwnedResultFactories(unittest.TestCase):
-    def setUp(self):
-        self.source = (PACKET / 'source.vive').read_text()
-        self.packet = json.loads((PACKET / 'CASES.json').read_text())
-        directory = tempfile.TemporaryDirectory(); self.addCleanup(directory.cleanup)
-        self.path = Path(directory.name) / 'source.vive'
-        for name in ('Popen', 'run', 'check_output'):
-            guard = patch.object(subprocess, name, side_effect=AssertionError('Source-only control'))
-            guard.start(); self.addCleanup(guard.stop)
-
-    def checked(self, source=None, direct=False):
-        source = self.source if source is None else source
-        if direct: return Checked(source, provider())
-        self.path.write_text(source)
-        return load(self.path, provider())
-
-    def refused(self, source, code):
-        for direct in (False, True):
-            with self.subTest(direct=direct), self.assertRaises(Diagnostic) as caught:
-                self.checked(source, direct)
-            self.assertEqual(caught.exception.code, code)
+class OwnedResultFactories(WrapperCase, unittest.TestCase):
+    packet_dir = PACKET
 
     def test_frozen_factory_and_immediate_match_keep_typed_arm_contracts(self):
         self.assertEqual(len(self.packet['cases']), 7)
         for direct in (False, True):
             model = self.checked(direct=direct)
-            self.assertTrue(model._ownership_validated)
-            factory = model.functions['make']; kind = factory.result
-            self.assertIn(kind, model._owned_result_kinds)
-            self.assertIn(kind.ok, model.owned_records)
-            self.assertNotIn(kind.ok, model.resources)
-            selected = [n for n in nodes(model.functions['run'].body) if n.kind == 'owned_result_match']
-            self.assertEqual(len(selected), 1)
-            arms = {a.token.text: a for a in selected[0].value}
-            self.assertEqual(arms['Ok'].binding[0].type.root().name, kind.ok)
-            self.assertEqual(arms['Err'].binding[0].type.root().name, 'Code')
-            returns = [n for n in nodes(factory.body) if n.kind == 'owned_result_return']
-            self.assertEqual({n.children[0].value for n in returns}, {'Ok', 'Err'})
-            api = model.api('run')
-            self.assertEqual(api['functions'], {'run': {'parameters': self.packet['parameters'], 'result': self.packet['result']}})
-            self.assertFalse(any(api.get(k) for k in ('records', 'record_words', 'resources', 'sums')))
+            kind = {'Result': ['Bundle', 'Code']}
+            self.assertEqual(model.functions['make']['result'], kind)
+            self.assertNotIn('Bundle', model.observation['resources'])
+            run = expression_types(model, 'run')
+            start = self.source.index('pub run(')
+            for snippet, word, expected in [('match make(', 'make', kind), ('return consume(bundle)', 'bundle', 'Bundle'),
+                                            ('return Err(code)', 'code', 'Code')]:
+                self.assertEqual(run[at(self.source, snippet, word, start=start)], expected)
+            factory = expression_types(model, 'make')
+            for snippet, word in [('return Ok(bundle)', 'Ok'), ('return Err(0)', 'Err')]:
+                self.assertEqual(factory[at(self.source, snippet, word)], kind)
+            self.assert_entry(model)
+            self.assertFalse(any(model.api('run').get(k) for k in ('records', 'record_words', 'resources', 'sums')))
 
     def test_five_frozen_static_recipes(self):
         for actor in self.packet['static_controls']:
@@ -66,7 +38,7 @@ class OwnedResultFactories(unittest.TestCase):
                     # Historical S-RECORD-018 refused this at b826f28cc. The
                     # separately frozen stored-result profile now selects it.
                     for direct in (False, True):
-                        self.assertTrue(self.checked(source, direct)._ownership_validated)
+                        self.checked(source, direct)
                 else:
                     self.refused(source, actor['expected_code_forecast'])
 
@@ -74,7 +46,7 @@ class OwnedResultFactories(unittest.TestCase):
         for direct in (False, True):
             model = self.checked(direct=direct)
             with self.assertRaises(Diagnostic) as caught:
-                model.host_entry('make')
+                export(model, 'make')
             self.assertEqual(caught.exception.code, 'S_ENTRY')
 
     def test_factory_visibility_body_and_scalar_input_boundary(self):
@@ -98,7 +70,7 @@ class OwnedResultFactories(unittest.TestCase):
                                         'make(n:Wide,flag:Bool,policy:Policy,flow:Flow)->Result[Bundle,Bundle]'), 'S_TYPE')
         source = self.source.replace('    match make(n,flag,policy,flow) {\n        Err(code) => { return Err(code); }',
                                      '    match make(n,flag,policy,flow) {\n        Err(_) => { return Err(0); }')
-        self.assertTrue(self.checked(source)._ownership_validated)
+        self.checked(source)
 
     def test_factory_owning_outcome_propagation_and_loop_matching_stay_closed(self):
         self.refused(self.source + '\npub propagate(n:Wide,flag:Bool,policy:Policy,flow:Flow)->Wide { wrapped := make(n,flag,policy,flow)?; return 0; }\n', 'S_RESULT')
@@ -109,10 +81,8 @@ class OwnedResultFactories(unittest.TestCase):
     def test_both_emitters_render_typed_owning_outcome_branches(self):
         for direct in (False, True):
             model = self.checked(direct=direct)
-            plan, = model.owned_results.values()
-            for emit in (lambda: Emitter(model).program_export('run'), lambda: emit_shared(model, 'run')):
-                core, mapping = emit()
-                self.assertIn('private variant ' + plan.core_name + ' = Ok value:' + plan.product.core_name + ' | Err error:word', core)
+            for core, mapping in emitted(model):
+                carrier(core, product(model)['coreName'])
                 self.assertIn('inject ', core)
                 self.assertIn('match ', core)
                 self.assertTrue(mapping)
