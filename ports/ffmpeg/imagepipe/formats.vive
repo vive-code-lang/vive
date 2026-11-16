@@ -38,8 +38,8 @@ fn imagepipe_vbn: imagepipe_signatures = if src.at(0, "\x1e\xf1\x0d\x90\x03\x00\
 fn imagepipe_dds: imagepipe_signatures
   on fail return 0
   guard src.u64be[0]? == 0x444453207c000000
-  guard src.u32le[8]? != 0
-  guard src.u32le[12]? != 0
+  static for index in [8, 12]
+    guard src.u32le[index]? != 0
   return 99
 
 # Accept the JP2 signature box or a JPEG 2000 SOC/SIZ codestream.
@@ -71,24 +71,13 @@ fn imagepipe_sgi: imagepipe_signatures
 
 # DPX accepts either byte order and positive signed 32-bit dimensions.
 fn imagepipe_dpx: imagepipe_signatures
-  let width height:word
-  guard 780 <= logical else miss
-  bytes.read(v, src, 0, u32be) else miss
-  if v != 0x53445058
-    guard v == 0x58504453 else miss
-    order = 0
-    goto dimensions
-  order = 1
-  dimensions:
-  invoke read_u32_order(src, 772, order, width) else miss
-  invoke read_u32_order(src, 776, order, height) else miss
-  guard 0 < width else miss
-  guard width <= 0x7fffffff else miss
-  guard 0 < height else miss
-  guard height <= 0x7fffffff else miss
-  return 51
-  miss:
-  score = 0
+  on fail return 0
+  guard logical >= 780
+  magic = src.u32be[0]?
+  guard magic in [0x53445058,0x58504453]
+  order = magic == 0x53445058
+  guard src.u32(order)[772]? in 1..0x80000000 && src.u32(order)[776]? in 1..0x80000000
+  51
 
 # Check PCD_OPA at the start or PCD_IPI on the next sector.
 fn imagepipe_photocd: imagepipe_signatures
@@ -162,51 +151,34 @@ fn imagepipe_gem: imagepipe_signatures
 
 # SVG admits a direct tag or one at the start of a line following an XML declaration or comment.
 fn imagepipe_svg: imagepipe_signatures
+  on fail return 0
   i = 0
-  space:
-  guard i < logical else miss
-  bytes.read(v, src, i, u8) else miss
-  guard v != 32 else advance
-  guard v >= 9 else first
-  guard v <= 13 else first
-  advance:
-  i +%= 1
-  goto space
-  first:
-  left = logical -% i
-  guard 5 < left else miss
-  bytes.read(tag, src, i, u32be) else miss
-  guard tag != 0x3c737667 else hit
-  guard tag != 0x3c212d2d else line
-  bytes.read(v, src, 0, u32be) else miss
-  guard v == 0x3c3f786d else miss
-  bytes.read(v, src, 4, u8) else miss
-  guard v == 108 else miss
+  while i < logical && src[i]? in [9,10,11,12,13,32]
+    i +%= 1
+  guard i < logical && logical -% i > 5
+  if src.u32be[i]? == 0x3c737667 return 51
+  guard src.at(i,"<!--") || src.at(0,"<?xml")
   line:
-  guard i < logical else miss
-  bytes.read(v, src, i, u8) else miss
-  guard v != 0 else miss
-  guard v != 13 else carriage
-  guard v != 10 else newline
+  guard i < logical
+  ch = src[i]?
+  guard ch != 0
+  guard ch != 13 else carriage
+  guard ch != 10 else newline
   i +%= 1
   goto line
   carriage:
-  i +%= 1
-  guard i < logical else miss
-  bytes.read(v, src, i, u8) else miss
-  guard v != 13 else carriage
-  guard v == 10 else next
+  repeat
+    i +%= 1
+    guard i < logical
+    ch = src[i]?
+  until ch != 13
+  guard ch == 10 else next
   newline:
   i +%= 1
   next:
-  left = logical -% i
-  guard 4 < left else miss
-  bytes.read(tag, src, i, u32be) else miss
-  guard tag == 0x3c737667 else line
-  hit:
-  return 51
-  miss:
-  score = 0
+  guard logical -% i > 4
+  guard src.u32be[i]? == 0x3c737667 else line # <svg
+  51
 
 private fn imagepipe_xwd_unit(value:word)
   guard value != 8 else done
