@@ -15,191 +15,143 @@ private foreign trusted nounwind proc got c ff_vive_wv_got in h:word ok = err =
 
 # The chunk size counts the bytes after its eight-byte marker and size. The
 # decoder receives the portion starting at the sample count, twenty bytes in.
-proc wv_block_extent in declared:word remaining:word size?:word valid?:word ok = size valid err =
-surface frame {
-  let n:word, room:word;
-  n = declared -% 12;
-  n = n & 0xffffffff;
-  size = n;
-  guard 32 < remaining else bad;
-  room = remaining -% 20;
-  guard 0 < n else bad;
-  guard n <= room else bad;
-  valid = 1;
-  return ok;
-bad:
-  valid = 0;
-  return ok;
-}
-end
+fn wv_block_extent(declared remaining:word) -> size valid:word
+  n = declared -% 12 & 0xffffffff
+  size = n
+  guard 32 < remaining else bad
+  room = remaining -% 20
+  guard 0 < n else bad
+  guard n <= room else bad
+  valid = 1
+  return
+  bad:
+  valid = 0
 
-private proc release_frame in item:WavPackFrame ok - err -
-surface frame {
-  let h:word;
-  unpack(item, h);
-  invoke unref(h) ?;
-  return ok;
-}
-end
+private fn release_frame(take item:WavPackFrame)
+  let h:word
+  unpack(item, h)
+  invoke unref(h) ?
 
-private proc publish_frame in item:WavPackFrame ok - err -
-surface frame {
-  let h:word;
-  unpack(item, h);
-  invoke got(h) -> sent, failed;
-sent:
-  return ok;
-failed:
-  invoke unref(h) -> refused, refused;
-refused:
-  return err;
-}
-end
+private fn publish_frame(take item:WavPackFrame)
+  let h:word
+  unpack(item, h)
+  invoke got(h) -> sent, failed
+  sent:
+  return
+  failed:
+  invoke unref(h) either
+  fail
 
 # DSD frame workers must release the new progress epoch even when an error
 # follows its allocation. PCM packets and already-completed epochs skip it.
-private proc failed_progress in h:word ok = err =
-surface frame {
-  let coded:word, channels:word, flags:word, bit:word;
-  invoke state(h, coded, channels, flags) ?;
-  bit = flags & 8;
-  if bit != 0 {
-    bit = flags & 1;
-    if bit != 0 {
-      invoke wait_previous(h) ?;
-    }
-    invoke signal_current(h) ?;
-  }
-  return ok;
-}
-end
+private fn failed_progress(h:word)
+  let coded channels flags:word
+  invoke state(h, coded, channels, flags) ?
+  bit = flags & 8
+  if bit != 0
+    bit = flags & 1
+    if bit != 0
+      invoke wait_previous(h) ?
+    invoke signal_current(h) ?
 
-proc wv_receive in job:word packet:bytes declared:word invalid:word external:word result?:word ok = result err =
-surface frame {
-  let frame:WavPackFrame, owner:word, total:word, pos:word, left:word, offset:word, field:word, samples:word, flags:word, dsd:word, block:word, extent:word, valid:word, rc:word, coded:word, channels:word, pending:word, bit:word, status:word;
-  total = packet.len;
-  guard declared == total else short_packet;
-  guard 32 < total -> header, short_packet;
-short_packet:
-  result = invalid;
-  return ok;
-header:
-  samples = packet.u32le[20];
-  invoke begin(job, samples) ?;
-  guard 0 < samples else bad_samples;
-  guard samples <= 150000 else bad_samples;
-  flags = packet.u32le[24];
-  dsd = flags >> 31;
-  invoke modulation(job, dsd) ?;
-  owner = job;
-  pack(frame, owner);
-  pos = 0;
-  block = 0;
-blocks:
-  left = total -% pos;
-  guard 32 < left else finish;
-  offset = pos +% 4;
-  bytes.read(field, packet, offset, u32le) else aborted;
-  invoke wv_block_extent(field, left, extent, valid) else aborted;
-  offset = pos +% 20;
-  guard valid == 1 else bad_size;
-  invoke decode_block(job, block, offset, extent, rc) else aborted;
-  guard rc < 0x8000000000000000 else block_failed;
-  pos = offset +% extent;
-  drop(rc);
-  drop(extent);
-  drop(valid);
-  block = block +% 1;
-  goto blocks;
-bad_size:
-  left = left -% 20;
-  invoke diagnostic(job, 1, block, extent, left) else aborted;
-  goto invalid_packet;
-finish:
-  invoke state(job, coded, channels, pending) else aborted;
-  guard coded == channels else missing;
-  bit = pending & 4;
-  guard bit == 0 -> publish, previous;
-previous:
-  bit = pending & 1;
-  if bit != 0 {
-    invoke wait_previous(job) else aborted;
-  }
-  invoke translate(job, channels, 0, 4, 1) else aborted;
-  bit = pending & 2;
-  guard bit == 0 -> publish, signal;
-signal:
-  invoke signal_current(job) else aborted;
-publish:
-  invoke publish_frame(frame) else external_result;
-  result = total;
-  return ok;
-missing:
-  invoke diagnostic(job, 2, 0, 0, 0) else aborted;
-invalid_packet:
-  status = invalid;
-  goto cancel;
-block_failed:
-  status = rc;
-cancel:
-  invoke failed_progress(job) else aborted;
-  invoke release_frame(frame) else external_result;
-  result = status;
-  return ok;
-aborted:
-  invoke release_frame(frame) -> external_result, external_result;
-external_result:
-  result = external;
-  return ok;
-bad_samples:
-  invoke diagnostic(job, 0, 0, samples, 0) ?;
-  result = invalid;
-  return ok;
-}
-end
+fn wv_receive(job:word, packet:bytes, declared invalid external:word) -> result:word
+  let frame:WavPackFrame, extent valid rc coded channels pending:word
+  total = packet.len
+  guard declared == total else short_packet
+  guard 32 >= total else header
+  short_packet:
+  return invalid
+  header:
+  samples = packet.u32le[20]
+  invoke begin(job, samples) ?
+  guard 0 < samples else bad_samples
+  guard samples <= 150000 else bad_samples
+  dsd = (packet.u32le[24]) >> 31
+  invoke modulation(job, dsd) ?
+  owner = job
+  pack(frame, owner)
+  pos = 0
+  block = 0
+  blocks:
+  left = total -% pos
+  guard 32 < left else finish
+  offset = pos +% 4
+  bytes.read(field, packet, offset, u32le) else aborted
+  invoke wv_block_extent(field, left, extent, valid) else aborted
+  offset = pos +% 20
+  guard valid == 1 else bad_size
+  invoke decode_block(job, block, offset, extent, rc) else aborted
+  guard rc < 0x8000000000000000 else block_failed
+  pos = offset +% extent
+  drop rc, extent, valid
+  block +%= 1
+  goto blocks
+  bad_size:
+  left -%= 20
+  invoke diagnostic(job, 1, block, extent, left) else aborted
+  goto invalid_packet
+  finish:
+  invoke state(job, coded, channels, pending) else aborted
+  guard coded == channels else missing
+  bit = pending & 4
+  guard bit != 0 else publish
+  bit = pending & 1
+  if bit != 0
+    invoke wait_previous(job) else aborted
+  invoke translate(job, channels, 0, 4, 1) else aborted
+  bit = pending & 2
+  guard bit != 0 else publish
+  invoke signal_current(job) else aborted
+  publish:
+  invoke publish_frame(frame) else external_result
+  return total
+  missing:
+  invoke diagnostic(job, 2, 0, 0, 0) else aborted
+  invalid_packet:
+  status = invalid
+  goto cancel
+  block_failed:
+  status = rc
+  cancel:
+  invoke failed_progress(job) else aborted
+  invoke release_frame(frame) else external_result
+  return status
+  aborted:
+  invoke release_frame(frame) -> external_result, external_result
+  external_result:
+  return external
+  bad_samples:
+  invoke diagnostic(job, 0, 0, samples, 0) ?
+  result = invalid
 
 # Each channel is planar. The block can contain one or two coded planes, and
 # false stereo still writes a complete second plane when duplicating the first.
-proc wv_plane_extent in samples:word width:word stereo:word left:word right:word ok = err =
-surface frame {
-  let extent:word;
-  guard samples <= 150000;
-  if width != 2 {
-    guard width == 4;
-  }
-  extent = samples *% width;
-  guard extent <= left;
-  if stereo != 0 {
-    guard extent <= right;
-  }
-  return ok;
-}
-end
+fn wv_plane_extent(samples width stereo left right:word)
+  guard samples <= 150000
+  if width != 2
+    guard width == 4
+  extent = samples *% width
+  guard extent <= left
+  if stereo != 0
+    guard extent <= right
 
 # Preserve the logical packet length separately from FFmpeg's physical
 # lookahead. A raw packet without an AVBufferRef has no promised padding.
-proc wv_packet_view in declared:word data:word buffered:word offset:word capacity:word padding:word logical?:word physical?:word ok = logical physical err =
-surface frame {
-  let size:word, extent:word, room:word, padded:word;
-  guard declared <= 0x7fffffff else empty;
-  guard data == 0 -> empty, backing;
-backing:
-  size = declared;
-  extent = size;
-  guard buffered == 0 -> done, bounded;
-bounded:
-  guard offset <= capacity else empty;
-  room = capacity -% offset;
-  padded = size +% padding;
-  select.lt(extent, room, padded, room, padded);
-  select.lt(size, size, extent, size, extent);
-  goto done;
-empty:
-  size = 0;
-  extent = 0;
-done:
-  logical = size;
-  physical = extent;
-  return ok;
-}
-end
+fn wv_packet_view(declared data buffered offset capacity padding:word) -> logical physical:word
+  guard declared <= 0x7fffffff else empty
+  guard data != 0 else empty
+  size = declared
+  extent = size
+  guard buffered != 0 else done
+  guard offset <= capacity else empty
+  room = capacity -% offset
+  padded = size +% padding
+  select.lt(extent, room, padded, room, padded)
+  select.lt(size, size, extent, size, extent)
+  goto done
+  empty:
+  size = 0
+  extent = 0
+  done:
+  logical = size
+  physical = extent

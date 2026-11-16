@@ -4,30 +4,22 @@ import huffman.vive
 # invalid arguments or a failed native call. The strict pair and quad readers
 # share every bit of decoding logic. An incomplete read publishes the original
 # position and zero lanes, permitting the caller's explicit recovery policy.
-proc mp3_huff_try in src:bytes start:word limit:word book:word complete?:word next?:word values?:word ok = complete next values err =
-surface frame {
-  let pos:word, x:word, y:word, packed:word, table:word;
-  guard start <= limit;
-  guard book < 34;
-  if book < 32 {
-    invoke mp3_huff_pair(src, start, limit, book, pos, x, y) else incomplete;
-    x = x & 65535;
-    y = y & 65535;
-    shl(y, y, 16);
-    packed = x +% y;
-    goto done;
-  }
-  table = book -% 32;
-  invoke mp3_huff_quad(src, start, limit, table, pos, packed) else incomplete;
-done:
-  complete = 1;
-  next = pos;
-  values = packed;
-  return ok;
-incomplete:
-  complete = 0;
-  next = start;
-  values = 0;
-  return ok;
-}
-end
+fn mp3_huff_try(src:bytes, start limit book:word) -> complete next values:word
+  let pos x:word
+  guard start <= limit
+  guard book < 34
+  if book < 32
+    invoke mp3_huff_pair(src, start, limit, book, pos, x, y) else incomplete
+    x &= 65535
+    y &= 65535
+    y <<%= 16
+    packed = x +% y
+    goto done
+  table = book -% 32
+  invoke mp3_huff_quad(src, start, limit, table, pos, packed) else incomplete
+  done:
+  return 1, pos, packed
+  incomplete:
+  complete = 0
+  next = start
+  values = 0

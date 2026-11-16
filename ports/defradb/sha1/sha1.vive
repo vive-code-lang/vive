@@ -2,94 +2,77 @@ import block.vive
 
 # Five chaining words occupy bytes 0..19, the byte count occupies 20..27,
 # and the pending 64-byte block also serves as the sixteen-word schedule.
-proc sha1_start in context:mutbytes ok = err =
-surface frame {
-  let capacity:word;
-  capacity = context.len;
-  guard 92 <= capacity;
-  context.u32be[0] = 0x67452301;
-  context.u32be[4] = 0xefcdab89;
-  context.u32be[8] = 0x98badcfe;
-  context.u32be[12] = 0x10325476;
-  context.u32be[16] = 0xc3d2e1f0;
-  context.u64be[20] = 0;
-  return ok;
-}
-end
+fn sha1_start(context:mutbytes)
+  let capacity:word
+  capacity = context.len
+  guard 92 <= capacity
+  context.u32be[0] = 0x67452301
+  context.u32be[4] = 0xefcdab89
+  context.u32be[8] = 0x98badcfe
+  context.u32be[12] = 0x10325476
+  context.u32be[16] = 0xc3d2e1f0
+  context.u64be[20] = 0
 
-proc sha1_update in context:mutbytes input:bytes ok = err =
-surface frame {
-  let capacity:word, size:word, count:word, room:word, pos:word, at:word, octet:word;
-  capacity = context.len;
-  guard 92 <= capacity;
-  size = input.len;
-  count = context.u64be[20];
-  guard count <= 0x1fffffffffffffff;
-  room = 0x1fffffffffffffff -% count;
-  guard size <= room;
-  pos = count & 63;
-  pos = pos +% 28;
-  count = count +% size;
-  context.u64be[20] = count;
-  at = 0;
-next:
-  guard at < size else done;
-  octet = input[at];
-  context[pos] = octet;
-  at = at +% 1;
-  pos = pos +% 1;
-  guard pos < 92 -> next, full;
-full:
-  invoke sha1_compress(context) ?;
-  pos = 28;
-  goto next;
-done:
-  return ok;
-}
-end
+fn sha1_update(edit context:mutbytes, input:bytes)
+  let capacity:word, size:word, count:word, room:word, pos:word, at:word, octet:word
+  capacity = context.len
+  guard 92 <= capacity
+  size = input.len
+  count = context.u64be[20]
+  guard count <= 0x1fffffffffffffff
+  room = 0x1fffffffffffffff -% count
+  guard size <= room
+  pos = count & 63
+  pos = pos +% 28
+  count = count +% size
+  context.u64be[20] = count
+  at = 0
+  next:
+  guard at < size else done
+  octet = input[at]
+  context[pos] = octet
+  at = at +% 1
+  pos = pos +% 1
+  guard pos < 92 -> next, full
+  full:
+  invoke sha1_compress(context) ?
+  pos = 28
+  goto next
+  done:
 
-private proc sha1_zero in context:mutbytes pos:word limit:word ok = err =
-surface frame {
-next:
-  guard pos < limit else done;
-  context[pos] = 0;
-  pos = pos +% 1;
-  goto next;
-done:
-  return ok;
-}
-end
+private fn sha1_zero(context:mutbytes, edit pos:word, limit:word)
+  next:
+  guard pos < limit else done
+  context[pos] = 0
+  pos = pos +% 1
+  goto next
+  done:
 
-proc sha1_final in context:mutbytes digest:mutbytes ok = err =
-surface frame {
-  let capacity:word, count:word, pos:word, bits:word, value:word;
-  capacity = context.len;
-  guard 92 <= capacity;
-  capacity = digest.len;
-  guard 20 <= capacity;
-  count = context.u64be[20];
-  guard count <= 0x1fffffffffffffff;
-  pos = count & 63;
-  pos = pos +% 28;
-  context[pos] = 0x80;
-  pos = pos +% 1;
-  if !(pos <= 84) {
-    invoke sha1_zero(context, pos, 92) ?;
-    invoke sha1_compress(context) ?;
-    pos = 28;
-  }
-  invoke sha1_zero(context, pos, 84) ?;
-  shl(bits, count, 3);
-  context.u64be[84] = bits;
-  invoke sha1_compress(context) ?;
-  pos = 0;
-copy:
-  guard pos < 20 else done;
-  value = context.u32be[pos];
-  digest.u32be[pos] = value;
-  pos = pos +% 4;
-  goto copy;
-done:
-  return ok;
-}
-end
+fn sha1_final(edit context:mutbytes, digest:mutbytes)
+  let capacity:word, count:word, pos:word, bits:word, value:word
+  capacity = context.len
+  guard 92 <= capacity
+  capacity = digest.len
+  guard 20 <= capacity
+  count = context.u64be[20]
+  guard count <= 0x1fffffffffffffff
+  pos = count & 63
+  pos = pos +% 28
+  context[pos] = 0x80
+  pos = pos +% 1
+  if !(pos <= 84)
+    invoke sha1_zero(context, pos, 92) ?
+    invoke sha1_compress(context) ?
+    pos = 28
+  invoke sha1_zero(context, pos, 84) ?
+  bits = count <<% 3
+  context.u64be[84] = bits
+  invoke sha1_compress(context) ?
+  pos = 0
+  copy:
+  guard pos < 20 else done
+  value = context.u32be[pos]
+  digest.u32be[pos] = value
+  pos = pos +% 4
+  goto copy
+  done:

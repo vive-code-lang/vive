@@ -4,247 +4,191 @@ import lines.vive
 # header. The 18 key bytes encode the profile and five quantization tables.
 # Their bytes are independently re-derived with FFmpeg's unmodified range
 # encoder in the oracle. Geometry always comes from the container.
-private proc ffv1_gray_header in dst:mutbytes key:word bits?:word ok = bits err =
-surface frame {
-  let n:word;
-  n = dst.len;
-  if key != 0 {
-    guard key == 1;
-    guard 18 <= n;
-    dst.u64be[0] = 0xf2fc16c606e5c3a2;
-    dst.u64be[8] = 0x2afa57dd82667c34;
-    dst.u16be[16] = 0xcd9a;
-    bits = 144;
-    return ok;
-  }
-  dst[0] = 0;
-  bits = 8;
-  return ok;
-}
-end
+private fn ffv1_gray_header(dst:mutbytes, key:word) -> bits:word
+  n = dst.len
+  if key != 0
+    guard key == 1
+    guard 18 <= n
+    dst.u64be[0] = 0xf2fc16c606e5c3a2
+    dst.u64be[8] = 0x2afa57dd82667c34
+    dst.u16be[16] = 0xcd9a
+    return 144
+  dst[0] = 0
+  bits = 8
 
-proc ffv1_gray_kind in src:bytes key?:word bits?:word ok = key bits err =
-surface frame {
-  let v:word;
-  v = src[0];
-  if v != 0 {
-    v = src.u64be[0];
-    guard v == 0xf2fc16c606e5c3a2;
-    v = src.u64be[8];
-    guard v == 0x2afa57dd82667c34;
-    v = src.u16be[16];
-    guard v == 0xcd9a;
-    key = 1;
-    bits = 144;
-    return ok;
-  }
-  key = 0;
-  bits = 8;
-  return ok;
-}
-end
+fn ffv1_gray_kind(src:bytes) -> key bits:word
+  v = src[0]
+  if v != 0
+    v = src.u64be[0]
+    guard v == 0xf2fc16c606e5c3a2
+    v = src.u64be[8]
+    guard v == 0x2afa57dd82667c34
+    v = src.u16be[16]
+    guard v == 0xcd9a
+    return 1, 144
+  key = 0
+  bits = 8
 
-private proc ffv1_gray_init in q:mutbytes bank:mutbytes row:mutbytes top:mutbytes older:mutbytes w:word key:word ok = err =
-surface frame {
-  let n:word, i:word, ix:word, v:word, signed:word, mul:word, off:word, cell:word, end:word;
-  n = q.len;
-  guard 2560 <= n;
-  n = bank.len;
-  guard 5328 <= n;
-  end = w +% 2;
-  shl(end, end, 1);
-  n = row.len;
-  guard end <= n;
-  n = top.len;
-  guard end <= n;
-  n = end -% 4;
-  off = older.len;
-  guard n <= off;
-  i = 0;
-  while i != end {
-    row.u16le[i] = 0;
-    top.u16le[i] = 0;
-    if i < n {
-      older.u16le[i] = 0;
-    }
-    i = i +% 2;
-  }
-  guard key == 0 -> done, full;
-full:
-  guard key == 1;
-  i = 0;
-  while i != 1280 {
-    ix = i & 255;
-    if !(ix < 128) {
-      ix = 256 -% ix;
-      signed = 1;
-      goto scale;
-    }
-    signed = 0;
-  scale:
-    v = 5;
-    select.le(v, ix, 34, 4, v);
-    select.le(v, ix, 11, 3, v);
-    select.le(v, ix, 4, 2, v);
-    select.le(v, ix, 1, 1, v);
-    select.eq(v, ix, 0, 0, v);
-    if signed != 0 {
-      v = 0 -% v;
-    }
-    ix = i >> 8;
-    mul = 0;
-    select.eq(mul, ix, 0, 1, mul);
-    select.eq(mul, ix, 1, 11, mul);
-    select.eq(mul, ix, 2, 121, mul);
-    v = v *% mul;
-    v = v & 65535;
-    shl(off, i, 1);
-    q.u16le[off] = v;
-    i = i +% 1;
-  }
-  i = 0;
-init_bank:
-  guard i == 5328 -> done, entry;
-entry:
-  bank.u64le[i] = 0x0100000000000004;
-  i = i +% 8;
-  goto init_bank;
-done:
-  return ok;
-}
-end
+private fn ffv1_gray_init(q bank row top older:mutbytes, w key:word)
+  let cell:word
+  n = q.len
+  guard 2560 <= n
+  n = bank.len
+  guard 5328 <= n
+  end = w +% 2
+  end <<%= 1
+  n = row.len
+  guard end <= n
+  n = top.len
+  guard end <= n
+  n = end -% 4
+  off = older.len
+  guard n <= off
+  i = 0
+  while i != end
+    row.u16le[i] = 0
+    top.u16le[i] = 0
+    if i < n
+      older.u16le[i] = 0
+    i +%= 2
+  guard key != 0 else done
+  guard key == 1
+  i = 0
+  while i != 1280
+    ix = i & 255
+    if ix >= 128
+      ix = 256 -% ix
+      signed = 1
+      goto scale
+    signed = 0
+    scale:
+    v = 5
+    select.le(v, ix, 34, 4, v)
+    select.le(v, ix, 11, 3, v)
+    select.le(v, ix, 4, 2, v)
+    select.le(v, ix, 1, 1, v)
+    select.eq(v, ix, 0, 0, v)
+    if signed != 0
+      v = 0 -% v
+    ix = i >> 8
+    mul = 0
+    select.eq(mul, ix, 0, 1, mul)
+    select.eq(mul, ix, 1, 11, mul)
+    select.eq(mul, ix, 2, 121, mul)
+    v = v *% mul & 65535
+    off = i <<% 1
+    q.u16le[off] = v
+    i +%= 1
+  i = 0
+  init_bank:
+  guard i != 5328 else done
+  bank.u64le[i] = 0x0100000000000004
+  i +%= 8
+  goto init_bank
+  done:
 
-private proc ffv1_gray_edges in row:mutbytes top:mutbytes w:word ok = err =
-surface frame {
-  let off:word, v:word;
-  v = top.u16le[2];
-  row.u16le[2] = v;
-  shl(off, w, 1);
-  v = top.u16le[off];
-  off = off +% 2;
-  top.u16le[off] = v;
-  return ok;
-}
-end
+private fn ffv1_gray_edges(row top:mutbytes, w:word)
+  v = top.u16le[2]
+  row.u16le[2] = v
+  off = w <<% 1
+  v = top.u16le[off]
+  off +%= 2
+  top.u16le[off] = v
 
-private proc ffv1_gray_top in row:bytes top:mutbytes w:word ok = err =
-surface frame {
-  let off:word, at:word, end:word, v:word;
-  off = 0;
-  end = w +% 1;
-  shl(end, end, 1);
-  while off != end {
-    at = off +% 2;
-    v = row.u16le[at];
-    top.u16le[off] = v;
-    off = off +% 2;
-  }
-  return ok;
-}
-end
+private fn ffv1_gray_top(row:bytes, top:mutbytes, w:word)
+  off = 0
+  end = w +% 1
+  end <<%= 1
+  while off != end
+    at = off +% 2
+    v = row.u16le[at]
+    top.u16le[off] = v
+    off +%= 2
 
-proc ffv1_gray_encode in src:bytes dst:mutbytes row:mutbytes top:mutbytes older:mutbytes q:mutbytes bank:mutbytes w:word h:word key:word used?:word ok = used err =
-surface frame {
-  let n:word, need:word, y:word, x:word, input:word, offset:word, pos:word, run:word, v:word, cell:word, big:word, bits:word, end:word, next:word, symbols:word;
-  guard 0 < w;
-  guard 0 < h;
-  guard w <= 0x7fffffff;
-  guard h <= 0x7fffffff;
-  need = w *% h;
-  n = src.len;
-  guard need == n;
-  invoke ffv1_gray_init(q, bank, row, top, older, w, key) ?;
-  invoke ffv1_gray_header(dst, key, pos) ?;
-  y = 0;
-  input = 0;
-  run = 0;
-  cell = 2;
-  big = 0;
-  bits = 8;
-  while y != h {
-    invoke ffv1_gray_edges(row, top, w) ?;
-    x = 0;
-    while x != w {
-      v = src[input];
-      offset = x +% 2;
-      shl(offset, offset, 1);
-      row.u16le[offset] = v;
-      x = x +% 1;
-      input = input +% 1;
-    }
-    invoke ffv1_line_put(row, top, older, q, bank, dst, w, cell, big, bits, pos, run, end, next, symbols) ?;
-    pos = end;
-    run = next;
-    drop(end);
-    drop(next);
-    drop(symbols);
-    invoke ffv1_gray_top(row, top, w) ?;
-    y = y +% 1;
-  }
-  used = pos >> 3;
-  n = pos & 7;
-  select.eq(n, n, 0, 0, 1);
-  used = used +% n;
-  return ok;
-}
-end
+fn ffv1_gray_encode(src:bytes, edit dst row top older q bank:mutbytes, w h key:word) -> used:word
+  let end next symbols:word
+  guard 0 < w
+  guard 0 < h
+  guard w <= 0x7fffffff
+  guard h <= 0x7fffffff
+  need = w *% h
+  n = src.len
+  guard need == n
+  ffv1_gray_init(q, bank, row, top, older, w, key)?
+  pos = ffv1_gray_header(dst, key)?
+  y = 0
+  input = 0
+  run = 0
+  cell = 2
+  big = 0
+  bits = 8
+  while y != h
+    ffv1_gray_edges(row, top, w)?
+    x = 0
+    while x != w
+      v = src[input]
+      offset = x +% 2
+      offset <<%= 1
+      row.u16le[offset] = v
+      x +%= 1
+      input +%= 1
+    end, next, symbols = ffv1_line_put(row, top, older, q, edit bank, edit dst, w, cell, big, bits, pos, edit run)?
+    pos = end
+    run = next
+    drop end, next, symbols
+    ffv1_gray_top(row, top, w)?
+    y +%= 1
+  used = pos >> 3
+  n = pos & 7
+  select.eq(n, n, 0, 0, 1)
+  used +%= n
 
-proc ffv1_gray_decode in src:bytes dst:mutbytes row:mutbytes top:mutbytes older:mutbytes q:mutbytes bank:mutbytes w:word h:word has_previous:word key?:word ok = key err =
-surface frame {
-  let n:word, need:word, y:word, x:word, output:word, offset:word, pos:word, stop:word, run:word, v:word, kind:word, cell:word, big:word, bits:word, end:word, next:word, symbols:word, unused:word;
-  guard 0 < w;
-  guard 0 < h;
-  guard w <= 0x7fffffff;
-  guard h <= 0x7fffffff;
-  need = w *% h;
-  n = dst.len;
-  guard need == n;
-  n = src.len;
-  guard n <= 0x1fffffffffffffff;
-  shl(stop, n, 3);
-  invoke ffv1_gray_kind(src, kind, pos) ?;
-  if kind != 1 {
-    guard has_previous == 1;
-  }
-  invoke ffv1_gray_init(q, bank, row, top, older, w, kind) ?;
-  y = 0;
-  output = 0;
-  run = 0;
-  cell = 2;
-  big = 0;
-  bits = 8;
-  while y != h {
-    invoke ffv1_gray_edges(row, top, w) ?;
-    invoke ffv1_line_get(row, top, q, bank, src, w, cell, big, bits, pos, stop, run, end, next, symbols) ?;
-    pos = end;
-    run = next;
-    drop(end);
-    drop(next);
-    drop(symbols);
-    x = 0;
-    while x != w {
-      offset = x +% 2;
-      shl(offset, offset, 1);
-      v = row.u16le[offset];
-      dst[output] = v;
-      x = x +% 1;
-      output = output +% 1;
-    }
-    invoke ffv1_gray_top(row, top, w) ?;
-    y = y +% 1;
-  }
-  unused = stop -% pos;
-  guard unused < 8;
-  if unused != 0 {
-    n = n -% 1;
-    v = src[n];
-    need = 1;
-    shl(need, need, unused);
-    need = need -% 1;
-    v = v & need;
-    guard v == 0;
-  }
-  key = kind;
-  return ok;
-}
-end
+fn ffv1_gray_decode(src:bytes, dst:mutbytes, edit row top older q bank:mutbytes, w h has_previous:word) -> key:word
+  let kind end next symbols:word
+  guard 0 < w
+  guard 0 < h
+  guard w <= 0x7fffffff
+  guard h <= 0x7fffffff
+  need = w *% h
+  n = dst.len
+  guard need == n
+  n = src.len
+  guard n <= 0x1fffffffffffffff
+  stop = n <<% 3
+  kind, pos = ffv1_gray_kind(src)?
+  if kind != 1
+    guard has_previous == 1
+  ffv1_gray_init(q, bank, row, top, older, w, kind)?
+  y = 0
+  output = 0
+  run = 0
+  cell = 2
+  big = 0
+  bits = 8
+  while y != h
+    ffv1_gray_edges(row, top, w)?
+    end, next, symbols = ffv1_line_get(edit row, top, q, edit bank, src, w, cell, big, bits, pos, stop, edit run)?
+    pos = end
+    run = next
+    drop end, next, symbols
+    x = 0
+    while x != w
+      offset = x +% 2
+      offset <<%= 1
+      v = row.u16le[offset]
+      dst[output] = v
+      x +%= 1
+      output +%= 1
+    ffv1_gray_top(row, top, w)?
+    y +%= 1
+  unused = stop -% pos
+  guard unused < 8
+  if unused != 0
+    n -%= 1
+    v = src[n]
+    need = 1
+    need <<%= unused
+    need -%= 1
+    v &= need
+    guard v == 0
+  key = kind

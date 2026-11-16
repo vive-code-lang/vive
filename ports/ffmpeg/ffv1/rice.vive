@@ -1,29 +1,23 @@
 # The ABI carries the four native context fields in one word, independent of
 # host endianness: sum:u32, drift:i16, bias:i8, count:u8 (low to high).
-private proc rice_context in state:word bits:word k?:word drift?:word bias?:word count?:word ok = k drift bias count err =
-surface frame {
-  let n:word, error:word, magnitude:word, shift:word;
-  guard 0 < bits;
-  guard bits <= 19;
-  n = state >> 56;
-  guard 0 < n;
-  guard n <= 128;
-  error = state & 0xffffffff;
-  magnitude = n;
-  shift = 0;
-  while !(error <= magnitude) {
-    shl(magnitude, magnitude, 1);
-    shift = shift +% 1;
-  }
-  k = shift;
-  count = n;
-  drift = state >> 32;
-  sext(drift, drift, 16);
-  bias = state >> 48;
-  sext(bias, bias, 8);
-  return ok;
-}
-end
+private fn rice_context(state bits:word) -> k drift bias count:word
+  guard 0 < bits
+  guard bits <= 19
+  n = state >> 56
+  guard 0 < n
+  guard n <= 128
+  error = state & 0xffffffff
+  magnitude = n
+  shift = 0
+  while error > magnitude
+    magnitude <<%= 1
+    shift +%= 1
+  k = shift
+  count = n
+  drift = state >> 32
+  sext(drift, drift, 16)
+  bias = state >> 48
+  sext(bias, bias, 8)
 
 private proc rice_fold in value:word bits:word folded?:word ok = folded err =
 surface {
@@ -35,190 +29,149 @@ end
 
 # FFV1 complements the signed code if twice the context drift plus its count
 # is negative. The same operation reverses that choice on decode.
-private proc rice_flip in value:word drift:word count:word out?:word ok = out err =
-surface frame {
-  let test:word;
-  shl(test, drift, 1);
-  test = test +% count;
-  sar(test, test, 63, 64);
-  out = value ^ test;
-  return ok;
-}
-end
+private fn rice_flip(value drift count:word) -> out:word
+  test = drift <<% 1
+  test +%= count
+  sar(test, test, 63, 64)
+  out = value ^ test
 
-private proc rice_update in state:word value:word drift:word bias:word count:word out?:word ok = out err =
-surface frame {
-  let error:word, abs:word, sign:word, d:word, b:word, n:word, tmp:word, floor:word, a:word, cmp:word;
-  error = state & 0xffffffff;
-  sar(sign, value, 63, 64);
-  abs = value ^ sign;
-  abs = abs -% sign;
-  error = error +% abs;
-  error = error & 0xffffffff;
-  d = drift +% value;
-  n = count;
-  b = bias;
-  if n == 128 {
-    n = n >> 1;
-    sar(d, d, 1, 64);
-    error = error >> 1;
-  }
-  n = n +% 1;
-  tmp = d +% n;
-  guard tmp == 0 -> negative, sign_at;
-sign_at:
-  guard 0x7fffffffffffffff < tmp -> negative, positive_at;
-negative:
-  if b != 0xffffffffffffff80 {
-    b = b -% 1;
-  }
-  floor = 1 -% n;
-  a = tmp ^ 0x8000000000000000;
-  cmp = floor ^ 0x8000000000000000;
-  select.le(d, a, cmp, floor, tmp);
-  goto pack;
-positive_at:
-  guard d == 0 -> pack, below;
-below:
-  guard d < 0x8000000000000000 -> positive, pack;
-positive:
-  if b != 127 {
-    b = b +% 1;
-  }
-  d = d -% n;
-  guard d < 0x8000000000000000 -> zero, pack;
-zero:
-  d = 0;
-pack:
-  d = d & 65535;
-  shl(d, d, 32);
-  b = b & 255;
-  shl(b, b, 48);
-  shl(n, n, 56);
-  out = error +% d;
-  out = out +% b;
-  out = out +% n;
-  return ok;
-}
-end
+private fn rice_update(state value drift bias count:word) -> out:word
+  error = state & 0xffffffff
+  sar(sign, value, 63, 64)
+  abs = (value ^ sign) -% sign
+  error = error +% abs & 0xffffffff
+  d = drift +% value
+  n = count
+  b = bias
+  if n == 128
+    n >>= 1
+    sar(d, d, 1, 64)
+    error >>= 1
+  n +%= 1
+  tmp = d +% n
+  guard tmp != 0 else negative
+  guard 0x7fffffffffffffff < tmp else positive_at
+  negative:
+  if b != 0xffffffffffffff80
+    b -%= 1
+  floor = 1 -% n
+  a = tmp ^ 0x8000000000000000
+  cmp = floor ^ 0x8000000000000000
+  select.le(d, a, cmp, floor, tmp)
+  goto pack
+  positive_at:
+  guard d != 0 else pack
+  guard d < 0x8000000000000000 else pack
+  if b != 127
+    b +%= 1
+  d -%= n
+  guard d < 0x8000000000000000 else pack
+  d = 0
+  pack:
+  d &= 65535
+  d <<%= 32
+  b &= 255
+  b <<%= 48
+  n <<%= 56
+  out = error +% d +% b +% n
 
 # Produce the codeword right-aligned and its full bit length, including the
 # zero prefix. Only publish it and the new context if it fits the sink.
-proc ffv1_rice_put in value:word bits:word state:word available:word wire?:word length?:word next?:word ok = wire length next err =
-surface frame {
-  let k:word, drift:word, bias:word, count:word, v:word, signed:word, mapped:word, sign:word, quotient:word, code:word, n:word, mask:word, updated:word;
-  invoke rice_context(state, bits, k, drift, bias, count) ?;
-  mapped = value -% bias;
-  invoke rice_fold(mapped, bits, v) ?;
-  invoke rice_flip(v, drift, count, signed) ?;
-  sar(sign, signed, 63, 64);
-  shl(mapped, signed, 1);
-  mapped = mapped ^ sign;
-  shr(quotient, mapped, k);
-  if quotient < 12 {
-    mask = 1;
-    shl(mask, mask, k);
-    code = mask -% 1;
-    code = mapped & code;
-    code = code +% mask;
-    n = quotient +% k;
-    n = n +% 1;
-    goto fits;
-  }
-  code = mapped -% 11;
-  n = bits +% 12;
-fits:
-  guard n <= 31;
-  guard n <= available;
-  invoke rice_update(state, v, drift, bias, count, updated) ?;
-  wire = code;
-  length = n;
-  next = updated;
-  return ok;
-}
-end
+fn ffv1_rice_put(value bits state available:word) -> wire length next:word
+  let k drift bias count v signed updated:word
+  k, drift, bias, count = rice_context(state, bits)?
+  mapped = value -% bias
+  invoke rice_fold(mapped, bits, v) ?
+  signed = rice_flip(v, drift, count)?
+  sar(sign, signed, 63, 64)
+  mapped = signed <<% 1
+  mapped ^= sign
+  quotient = mapped >>% k
+  if quotient < 12
+    mask = 1
+    mask <<%= k
+    code = mask -% 1
+    code = (mapped & code) +% mask
+    n = quotient +% k +% 1
+    goto fits
+  code = mapped -% 11
+  n = bits +% 12
+  fits:
+  guard n <= 31
+  guard n <= available
+  updated = rice_update(state, v, drift, bias, count)?
+  wire = code
+  length = n
+  next = updated
 
 # Read the suffix in byte fragments. The caller has separately established
 # the exact bit limit even if the last byte also contains padding.
-private proc rice_suffix in src:bytes start:word stop:word width:word value?:word ok = value err =
-surface frame {
-  let pos:word, left:word, acc:word, avail:word, n:word, off:word, byte:word, shift:word, mask:word;
-  avail = stop -% start;
-  guard width <= avail;
-  pos = start;
-  left = width;
-  acc = 0;
-  while left != 0 {
-    off = pos >> 3;
-    byte = src[off];
-    avail = pos & 7;
-    avail = 8 -% avail;
-    select.le(n, left, avail, left, avail);
-    shift = avail -% n;
-    shr(byte, byte, shift);
-    mask = 1;
-    shl(mask, mask, n);
-    mask = mask -% 1;
-    byte = byte & mask;
-    shl(acc, acc, n);
-    acc = acc +% byte;
-    pos = pos +% n;
-    left = left -% n;
-  }
-  value = acc;
-  return ok;
-}
-end
+private fn rice_suffix(src:bytes, start stop width:word) -> value:word
+  avail = stop -% start
+  guard width <= avail
+  pos = start
+  left = width
+  acc = 0
+  while left != 0
+    off = pos >> 3
+    byte = src[off]
+    avail = pos & 7
+    avail = 8 -% avail
+    select.le(n, left, avail, left, avail)
+    shift = avail -% n
+    byte >>%= shift
+    mask = 1
+    mask <<%= n
+    mask -%= 1
+    byte &= mask
+    acc <<%= n
+    acc +%= byte
+    pos +%= n
+    left -%= n
+  value = acc
 
-proc ffv1_rice_get in src:bytes start:word stop:word bits:word state:word value?:word consumed?:word next?:word ok = value consumed next err =
-surface frame {
-  let k:word, drift:word, bias:word, count:word, pos:word, physical:word, need:word, extra:word, zeros:word, off:word, byte:word, shift:word, suffix:word, n:word, mapped:word, sign:word, v:word, result:word, updated:word;
-  invoke rice_context(state, bits, k, drift, bias, count) ?;
-  guard start <= stop;
-  physical = src.len;
-  need = stop >> 3;
-  extra = stop & 7;
-  select.eq(extra, extra, 0, 0, 1);
-  need = need +% extra;
-  guard need <= physical;
-  select.le(k, k, bits, k, bits);
-  zeros = 0;
-  pos = start;
-prefix:
-  if zeros != 12 {
-    guard pos < stop;
-    off = pos >> 3;
-    byte = src[off];
-    shift = pos & 7;
-    shift = 7 -% shift;
-    shr(byte, byte, shift);
-    byte = byte & 1;
-    pos = pos +% 1;
-    if byte != 1 {
-      zeros = zeros +% 1;
-      goto prefix;
-    }
-    n = k;
-    shl(mapped, zeros, k);
-    goto suffix_bits;
-  }
-  n = bits;
-  mapped = 11;
-suffix_bits:
-  invoke rice_suffix(src, pos, stop, n, suffix) ?;
-  mapped = mapped +% suffix;
-  pos = pos +% n;
-  sign = mapped & 1;
-  sign = 0 -% sign;
-  mapped = mapped >> 1;
-  mapped = mapped ^ sign;
-  invoke rice_flip(mapped, drift, count, v) ?;
-  mapped = v +% bias;
-  invoke rice_fold(mapped, bits, result) ?;
-  invoke rice_update(state, v, drift, bias, count, updated) ?;
-  value = result;
-  consumed = pos -% start;
-  next = updated;
-  return ok;
-}
-end
+fn ffv1_rice_get(src:bytes, start stop bits state:word) -> value consumed next:word
+  let drift bias count suffix v result updated:word
+  k, drift, bias, count = rice_context(state, bits)?
+  guard start <= stop
+  physical = src.len
+  need = stop >> 3
+  extra = stop & 7
+  select.eq(extra, extra, 0, 0, 1)
+  need +%= extra
+  guard need <= physical
+  select.le(k, k, bits, k, bits)
+  zeros = 0
+  pos = start
+  prefix:
+  if zeros != 12
+    guard pos < stop
+    off = pos >> 3
+    byte = src[off]
+    shift = pos & 7
+    shift = 7 -% shift
+    byte >>%= shift
+    byte &= 1
+    pos +%= 1
+    if byte != 1
+      zeros +%= 1
+      goto prefix
+    n = k
+    mapped = zeros <<% k
+    goto suffix_bits
+  n = bits
+  mapped = 11
+  suffix_bits:
+  suffix = rice_suffix(src, pos, stop, n)?
+  mapped +%= suffix
+  pos +%= n
+  sign = mapped & 1
+  sign = 0 -% sign
+  mapped = mapped >> 1 ^ sign
+  v = rice_flip(mapped, drift, count)?
+  mapped = v +% bias
+  invoke rice_fold(mapped, bits, result) ?
+  updated = rice_update(state, v, drift, bias, count)?
+  value = result
+  consumed = pos -% start
+  next = updated

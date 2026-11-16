@@ -3,29 +3,23 @@ import ../../../core/std/bit_reader.vive
 
 # The big-endian DTS core header stores a fourteen-bit size minus one.
 # FFmpeg's bounded byte reader returns zero for an incomplete size field.
-proc bsf_dts_core in packet:bytes skip?:word used?:word ok = skip used err =
-surface frame {
-  let size:word, sync:word, field:word, core:word;
-  size = packet.len;
-  bytes.read(sync, packet, 0, u32be) else entire;
-  guard sync == 0x7ffe8001 else entire;
-  bytes.read(field, packet, 5, u24be) else short_size;
-  field = field >> 4;
-  field = field & 0x3fff;
-  core = field +% 1;
-  guard core <= size -> trimmed, entire;
-short_size:
-  core = 1;
-trimmed:
-  used = core;
-  goto done;
-entire:
-  used = size;
-done:
-  skip = 0;
-  return ok;
-}
-end
+fn bsf_dts_core(packet:bytes) -> skip used:word
+  size = packet.len
+  bytes.read(sync, packet, 0, u32be) else entire
+  guard sync == 0x7ffe8001 else entire
+  bytes.read(field, packet, 5, u24be) else short_size
+  field = field >> 4 & 0x3fff
+  core = field +% 1
+  guard core <= size -> trimmed, entire
+  short_size:
+  core = 1
+  trimmed:
+  used = core
+  goto done
+  entire:
+  used = size
+  done:
+  skip = 0
 
 # A/52 nominal AC-3 bitrates in kbit/s. At 44.1 kHz adjacent size codes
 # alternate between floor(rate * 320 / 147) words and one extra word.
@@ -35,183 +29,136 @@ end
 
 # The AVPacket bit-reader supplies zero padding after its logical end. Read
 # only the available portion and extend its field in registers.
-private proc core_bits in packet:bytes pos:word width:word value?:word ok = value err =
-surface frame {
-  let limit:word, available:word, real:word, gap:word, raw:word, cur:word;
-  limit = packet.len;
-  shl(limit, limit, 3);
-  if pos < limit {
-    available = limit -% pos;
-    select.lt(real, available, width, available, width);
-    cur = pos;
-    invoke bits_read(packet, cur, real, raw) ?;
-    gap = width -% real;
-    shl(value, raw, gap);
-    goto advance;
-  }
-  value = 0;
-advance:
-  pos = pos +% width;
-  return ok;
-}
-end
+private fn core_bits(packet:bytes, edit pos:word, width:word) -> value:word
+  let raw:word
+  limit = packet.len
+  limit <<%= 3
+  if pos < limit
+    available = limit -% pos
+    select.lt(real, available, width, available, width)
+    cur = pos
+    raw = bits_read(packet, edit cur, real)?
+    gap = width -% real
+    value = raw <<% gap
+    goto advance
+  value = 0
+  advance:
+  pos +%= width
 
-private proc core_octet in packet:bytes pos:word value?:word ok = value err =
-surface frame {
-  bytes.load(value, packet, pos) else missing;
-  return ok;
-missing:
-  value = 0;
-  return ok;
-}
-end
+private fn core_octet(packet:bytes, pos:word) -> value:word
+  bytes.load(value, packet, pos) else missing
+  return
+  missing:
+  value = 0
 
-private proc ac3_size in code:word sr:word total?:word ok = total err =
-surface frame {
-  let rate:word, words:word, rest:word, scale:word, odd:word;
-  guard code <= 37;
-  guard sr < 3;
-  rate = code >> 1;
-  invoke ac3_rates(rate) ?;
-  if sr == 0 {
-    shl(words, rate, 1);
-    goto done;
-  }
-  if sr == 2 {
-    words = rate *% 3;
-    goto done;
-  }
-  words = rate *% 320;
-  scale = 147;
-  divmod(words, rest, words, scale) ?;
-  odd = code & 1;
-  words = words +% odd;
-done:
-  shl(total, words, 1);
-  return ok;
-}
-end
+private fn ac3_size(code sr:word) -> total:word
+  guard code <= 37
+  guard sr < 3
+  rate = code >> 1
+  invoke ac3_rates(rate) ?
+  if sr == 0
+    words = rate <<% 1
+    goto done
+  if sr == 2
+    words = rate *% 3
+    goto done
+  words = rate *% 320
+  scale = 147
+  divmod(words, rest, words, scale) ?
+  odd = code & 1
+  words +%= odd
+  done:
+  total = words <<% 1
 
-private proc bit_count in bits:word count?:word ok = count err =
-surface frame {
-  let n:word, minus:word;
-  n = 0;
-  while bits != 0 {
-    minus = bits -% 1;
-    bits = bits & minus;
-    n = n +% 1;
-  }
-  count = n;
-  return ok;
-}
-end
+private fn bit_count(edit bits:word) -> count:word
+  n = 0
+  while bits != 0
+    minus = bits -% 1
+    bits &= minus
+    n +%= 1
+  count = n
 
 # Only the dependent channel map can invalidate the remaining metadata.
 # Six of its locations denote pairs of distinct speakers (A/52 Table E2.16).
-private proc eac3_map in packet:bytes mode:word ok = err =
-surface frame {
-  let pos:word, channels:word, width:word, flag:word, map:word, pairs:word, singles:word, count:word;
-  pos = 45;
-  select.eq(channels, mode, 0, 2, 1);
-next:
-  pos = pos +% 5;
-  width = 1;
-  invoke core_bits(packet, pos, width, flag) ?;
-  if flag != 0 {
-    pos = pos +% 8;
-  }
-  drop(flag);
-  channels = channels -% 1;
-  guard channels == 0 -> map_flag, next;
-map_flag:
-  invoke core_bits(packet, pos, width, flag) ?;
-  if flag != 0 {
-    width = 16;
-    invoke core_bits(packet, pos, width, map) ?;
-    pairs = map & 0x674;
-    invoke bit_count(pairs, count) ?;
-    invoke bit_count(map, singles) ?;
-    count = count +% singles;
-    guard count <= 16;
-  }
-  return ok;
-}
-end
+private fn eac3_map(packet:bytes, mode:word)
+  let flag map singles count:word
+  pos = 45
+  select.eq(channels, mode, 0, 2, 1)
+  next:
+  pos +%= 5
+  width = 1
+  flag = core_bits(packet, edit pos, width)?
+  if flag != 0
+    pos +%= 8
+  drop(flag)
+  channels -%= 1
+  guard channels == 0 else next
+  flag = core_bits(packet, edit pos, width)?
+  if flag != 0
+    width = 16
+    map = core_bits(packet, edit pos, width)?
+    pairs = map & 0x674
+    count = bit_count(edit pairs)?
+    singles = bit_count(edit map)?
+    count +%= singles
+    guard count <= 16
 
 # Read just the header decisions used by eac3_core. Normal AC-3 frames are
 # convertible independent frames. E-AC-3's substream id must be zero.
-private proc ac3_header in packet:bytes kind?:word span?:word ok = kind span err =
-surface frame {
-  let sync:word, id:word, ratecode:word, sr:word, code:word, at:word, field:word, mode:word, type:word, size:word, length:word;
+private fn ac3_header(packet:bytes) -> kind span:word
+  let id ratecode:word
   # FFmpeg's signed bit count leaves 64 bytes of lookahead below INT_MAX.
-  length = packet.len;
-  guard length < 268435392;
-  sync = packet.u16be[0];
-  guard sync == 0x0b77;
-  at = 5;
-  invoke core_octet(packet, at, id) ?;
-  id = id >> 3;
-  guard id <= 16;
-  at = 4;
-  invoke core_octet(packet, at, ratecode) ?;
-  sr = ratecode >> 6;
-  if id <= 10 {
-    code = ratecode & 63;
-    invoke ac3_size(code, sr, size) ?;
-    type = 2;
-    goto done;
-  }
-  field = packet.u16be[2];
-  type = field >> 14;
-  guard type < 3;
-  code = field >> 11;
-  code = code & 7;
-  guard code == 0;
-  size = field & 0x7ff;
-  size = size +% 1;
-  shl(size, size, 1);
-  guard 7 <= size;
-  if sr == 3 {
-    code = ratecode >> 4;
-    code = code & 3;
-    guard code < 3;
-  }
-  guard type == 1 -> map, done;
-map:
-  mode = ratecode >> 1;
-  mode = mode & 7;
-  invoke eac3_map(packet, mode) ?;
-done:
-  kind = type;
-  span = size;
-  return ok;
-}
-end
+  length = packet.len
+  guard length < 268435392
+  sync = packet.u16be[0]
+  guard sync == 0x0b77
+  at = 5
+  id = core_octet(packet, at)?
+  id >>= 3
+  guard id <= 16
+  at = 4
+  ratecode = core_octet(packet, at)?
+  sr = ratecode >> 6
+  if id <= 10
+    code = ratecode & 63
+    size = ac3_size(code, sr)?
+    type = 2
+    goto done
+  field = packet.u16be[2]
+  type = field >> 14
+  guard type < 3
+  code = field >> 11 & 7
+  guard code == 0
+  size = (field & 0x7ff) +% 1
+  size <<%= 1
+  guard 7 <= size
+  if sr == 3
+    code = ratecode >> 4 & 3
+    guard code < 3
+  guard type == 1 else done
+  mode = ratecode >> 1 & 7
+  eac3_map(packet, mode)?
+  done:
+  kind = type
+  span = size
 
-proc bsf_eac3_core in packet:bytes skip?:word used?:word ok = skip used err =
-surface frame {
-  let size:word, span:word, kind:word, tail:word, next:word, next_size:word, at:word, kept:word;
-  size = packet.len;
-  invoke ac3_header(packet, kind, span) ?;
-  at = 0;
-  if kind != 1 {
-    select.lt(kept, size, span, size, span);
-    goto done;
-  }
-  guard span < size -> second, empty;
-second:
-  tail = size -% span;
-  invoke ac3_header(packet[span,tail], next, next_size) ?;
-  guard next == 1 -> empty, following;
-following:
-  at = span;
-  kept = tail;
-  goto done;
-empty:
-  kept = 0;
-done:
-  skip = at;
-  used = kept;
-  return ok;
-}
-end
+fn bsf_eac3_core(packet:bytes) -> skip used:word
+  let span kind next next_size:word
+  size = packet.len
+  kind, span = ac3_header(packet)?
+  at = 0
+  if kind != 1
+    select.lt(kept, size, span, size, span)
+    goto done
+  guard span < size else empty
+  tail = size -% span
+  invoke ac3_header(packet[span,tail], next, next_size) ?
+  guard next != 1 else empty
+  at = span
+  kept = tail
+  goto done
+  empty:
+  kept = 0
+  done:
+  skip = at
+  used = kept

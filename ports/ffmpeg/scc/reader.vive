@@ -12,82 +12,60 @@ private foreign trusted nounwind proc insert c ff_vive_scc_insert in job:word po
 private foreign trusted nounwind proc duration c ff_vive_scc_duration in job:word span:word ok = err =
 private foreign trusted nounwind proc finalize c ff_vive_scc_finalize in job:word ok = err =
 
-proc scc_probe_reader in job:word score?:word ok = score err =
-surface frame {
-  let c:word, hit:word;
-poll:
-  invoke peek(job, c) ?;
-  guard c == 13 -> consume, second;
-second:
-  drop(c);
-  invoke peek(job, c) ?;
-  guard c == 10 -> consume, match;
-consume:
-  invoke take(job) ?;
-  drop(c);
-  goto poll;
-match:
-  invoke prefix(job, hit) ?;
-  score = hit;
-  return ok;
-}
-end
+fn scc_probe_reader(job:word) -> score:word
+  let c hit:word
+  poll:
+  invoke peek(job, c) ?
+  guard c != 13 else consume
+  drop(c)
+  invoke peek(job, c) ?
+  guard c == 10 else match
+  consume:
+  invoke take(job) ?
+  drop(c)
+  goto poll
+  match:
+  invoke prefix(job, hit) ?
+  score = hit
 
-proc scc_read_header in job:word ok = err =
-surface frame {
-  let last:word, have:word, pos:word, n:word, sign:word, flag:word, valid:word, stamp:word, delta:word, cursor:word, next:word, count:word, split:word, p:word, t:word, span:word;
-  have = 0;
-  last = 0;
-  invoke stream(job, 1000) ?;
-poll:
-  invoke line(job, pos, n) ?;
-  sign = n >> 63;
-  guard sign == 0 else short;
-  guard 13 < n else short;
-  invoke time(job, n, last, valid, stamp, delta) ?;
-  guard valid == 1 else unmatched;
-  if have == 1 {
-    invoke duration(job, delta) ?;
-  }
-  cursor = 12;
-packet:
-  invoke words(job, n, cursor, next, count, split) ?;
-  invoke insert(job, pos, stamp, count) ?;
-  have = 1;
-  last = stamp;
-  if split != 0 {
-    invoke scc_split(pos, stamp, count, p, t, span) ?;
-    invoke duration(job, span) ?;
-    pos = p;
-    stamp = t;
-    cursor = next;
-    drop(p);
-    drop(t);
-    drop(span);
-    drop(next);
-    drop(count);
-    drop(split);
-    goto packet;
-  }
-  drop(next);
-  drop(count);
-  drop(split);
-  drop(cursor);
-unmatched:
-  drop(valid);
-  drop(stamp);
-  drop(delta);
-  goto again;
-short:
-  invoke eof(job, flag) ?;
-  if flag == 0 {
-    drop(flag);
-  again:
-    drop(pos);
-    drop(n);
-    goto poll;
-  }
-  invoke finalize(job) ?;
-  return ok;
-}
-end
+fn scc_read_header(job:word)
+  let n flag valid delta next count split p t span:word
+  have = 0
+  last = 0
+  invoke stream(job, 1000) ?
+  poll:
+  invoke line(job, pos, n) ?
+  sign = n >> 63
+  guard sign == 0 else short
+  guard 13 < n else short
+  invoke time(job, n, last, valid, stamp, delta) ?
+  guard valid == 1 else unmatched
+  if have == 1
+    invoke duration(job, delta) ?
+  cursor = 12
+  packet:
+  invoke words(job, n, cursor, next, count, split) ?
+  invoke insert(job, pos, stamp, count) ?
+  have = 1
+  last = stamp
+  if split != 0
+    p, t, span = scc_split(pos, stamp, count)?
+    invoke duration(job, span) ?
+    pos = p
+    stamp = t
+    cursor = next
+    drop p, t, span, next, count, split
+    goto packet
+  drop next, count, split, cursor
+  unmatched:
+  drop valid, stamp, delta
+  goto again
+  short:
+  invoke eof(job, flag) ?
+  if flag == 0
+    drop(flag)
+    again:
+    drop(pos)
+    drop(n)
+    goto poll
+  invoke finalize(job) ?

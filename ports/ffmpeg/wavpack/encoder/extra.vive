@@ -2,66 +2,45 @@
 import ../../../../core/std/bit_packer.vive
 import ../../../../core/std/byte_io.vive
 
-private proc wv_extra_value in src:bytes at:word big:word preshift:word width:word dst:mutbytes writer:LEBitWriter ok = err =
-surface frame {
-  let value:word;
-  invoke read_u32_order(src, at, big, value) ?;
-  sar(value, value, preshift, 32);
-  invoke bits_le_append(dst, writer, width, value) ?;
-  return ok;
-}
-end
+private fn wv_extra_value(src:bytes, at big preshift width:word, edit dst:mutbytes, edit writer:LEBitWriter)
+  invoke read_u32_order(src, at, big, value) ?
+  sar(value, value, preshift, 32)
+  bits_le_append(edit dst, edit writer, width, value)?
 
-private proc wv_extra_rows in left:bytes right:bytes dst:mutbytes writer:LEBitWriter size:word mono:word width:word preshift:word big:word ok = err =
-surface frame {
-  let at:word;
-  at = 0;
-next:
-  guard at < size else done;
-  invoke wv_extra_value(left, at, big, preshift, width, dst, writer) ?;
-  if mono == 0 {
-    invoke wv_extra_value(right, at, big, preshift, width, dst, writer) ?;
-  }
-  at = at +% 4;
-  goto next;
-done:
-  return ok;
-}
-end
+private fn wv_extra_rows(left right:bytes, edit dst:mutbytes, edit writer:LEBitWriter, size mono width preshift big:word)
+  at = 0
+  next:
+  guard at < size else done
+  wv_extra_value(left, at, big, preshift, width, edit dst, edit writer)?
+  if mono == 0
+    wv_extra_value(right, at, big, preshift, width, edit dst, edit writer)?
+  at +%= 4
+  goto next
+  done:
 
-proc wv_pack_extra_integer in left:bytes right:bytes dst:mutbytes samples:word flags:word width:word preshift:word big:word written?:word ok = written err =
-surface frame {
-  let size:word, mono:word, len:word, channels:word, bits:word, amount:word, writer:LEBitWriter, total:word;
-  if width != 0 {
-    guard width <= 8;
-    guard preshift <= 31;
-    guard samples <= 0x1fffffff;
-    shl(size, samples, 2);
-    len = left.len;
-    guard size <= len;
-    mono = flags & 0x40000004;
-    select.eq(channels, mono, 0, 2, 1);
-    if mono == 0 {
-      len = right.len;
-      guard size <= len;
-    }
-    bits = samples *% width;
-    bits = bits *% channels;
-    amount = bits +% 7;
-    amount = amount >> 3;
-    len = dst.len;
-    guard amount <= len;
-    invoke bits_le_begin(0, writer) ?;
-    invoke wv_extra_rows(left, right, dst, writer, size, mono, width, preshift, big) else cancel;
-    invoke bits_le_finish(dst, writer, total) else cancel;
-    written = total;
-    return ok;
-  }
-  written = 0;
-  return ok;
-cancel:
-  invoke bits_le_cancel(writer) -> refused, refused;
-refused:
-  return err;
-}
-end
+fn wv_pack_extra_integer(left right:bytes, edit dst:mutbytes, samples flags width preshift big:word) -> written:word
+  let writer:LEBitWriter, total:word
+  if width != 0
+    guard width <= 8
+    guard preshift <= 31
+    guard samples <= 0x1fffffff
+    size = samples <<% 2
+    len = left.len
+    guard size <= len
+    mono = flags & 0x40000004
+    select.eq(channels, mono, 0, 2, 1)
+    if mono == 0
+      len = right.len
+      guard size <= len
+    bits = samples *% width *% channels
+    amount = bits +% 7 >> 3
+    len = dst.len
+    guard amount <= len
+    invoke bits_le_begin(0, writer) ?
+    invoke wv_extra_rows(left, right, dst, writer, size, mono, width, preshift, big) else cancel
+    invoke bits_le_finish(dst, writer, total) else cancel
+    return total
+  return 0
+  cancel:
+  invoke bits_le_cancel(writer) either
+  fail

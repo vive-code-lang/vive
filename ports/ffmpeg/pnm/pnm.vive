@@ -2,311 +2,239 @@ import text.vive
 
 # P1/P4 store one bit per pixel. P2/P5 use a gray sample, P3/P6 an RGB triple.
 # The packed external pixel view uses most-significant-bit first and big-endian words.
-proc pnm_layout in kind:word width:word height:word limit:word size:word ok = err =
-surface frame {
-  let row:word, room:word, rem:word;
-  guard 0 < width;
-  guard 0 < height;
-  guard width <= 2147483647;
-  guard height <= 2147483647;
-  guard kind == 1 -> bitmap, raw_bitmap;
-raw_bitmap:
-  guard kind == 4 -> bitmap, color;
-bitmap:
-  guard limit == 1;
-  row = width +% 7;
-  row = row >> 3;
-  goto extent;
-color:
-  guard 0 < limit;
-  guard limit <= 65535;
-  row = width;
-  guard kind == 3 -> rgb, raw_rgb;
-raw_rgb:
-  guard kind == 6 -> rgb, gray;
-gray:
-  guard kind == 2 -> depth, gray_binary;
-gray_binary:
-  guard kind == 5;
-  goto depth;
-rgb:
-  row = row *% 3;
-depth:
-  guard 255 < limit -> wide, extent;
-wide:
-  row = row *% 2;
-extent:
-  divmod(room, rem, 2147483647, height) ?;
-  guard row <= room;
-  size = row *% height;
-  return ok;
-}
-end
+fn pnm_layout(kind width height limit:word, edit size:word)
+  guard 0 < width
+  guard 0 < height
+  guard width <= 2147483647
+  guard height <= 2147483647
+  guard kind != 1 else bitmap
+  guard kind == 4 else color
+  bitmap:
+  guard limit == 1
+  row = width +% 7 >> 3
+  goto extent
+  color:
+  guard 0 < limit
+  guard limit <= 65535
+  row = width
+  guard kind != 3 else rgb
+  guard kind != 6 else rgb
+  guard kind != 2 else depth
+  guard kind == 5
+  goto depth
+  rgb:
+  row *%= 3
+  depth:
+  guard 255 < limit else extent
+  row *%= 2
+  extent:
+  divmod(room, rem, 2147483647, height) ?
+  guard row <= room
+  size = row *% height
 
-private proc pnm_number in src:bytes pos:word value:word ok = err =
-surface frame {
-  let start:word, stop:word, next:word;
-  start = 0;
-  stop = 0;
-  next = 0;
-  invoke pnm_token(src, pos, start, stop, next) ?;
-  invoke pnm_uint(src, start, stop, value) ?;
-  pos = next;
-  return ok;
-}
-end
+private fn pnm_number(src:bytes, edit pos value:word)
+  start = 0
+  stop = 0
+  next = 0
+  pnm_token(src, pos, edit start, edit stop, edit next)?
+  pnm_uint(src, start, stop, edit value)?
+  pos = next
 
-proc pnm_info in src:bytes kind?:word width?:word height?:word maxval?:word raster?:word pixel_bytes?:word ok = kind width height maxval raster pixel_bytes err =
-surface frame {
-  let pos:word, start:word, stop:word, next:word, k:word, w:word, h:word, limit:word, size:word, n:word, span:word, minimum:word, byte:word;
-  pos = 0;
-  start = 0;
-  stop = 0;
-  next = 0;
-  byte = src[pos];
-  guard byte == 80;
-  invoke pnm_token(src, pos, start, stop, next) ?;
-  guard stop == 2;
-  pos = 1;
-  k = src[pos];
-  guard 49 <= k;
-  guard k <= 54;
-  k = k -% 48;
-  pos = next;
-  w = 0;
-  h = 0;
-  invoke pnm_number(src, pos, w) ?;
-  invoke pnm_number(src, pos, h) ?;
-  limit = 1;
-  guard k == 1 -> dimensions, raw_bitmap;
-raw_bitmap:
-  guard k == 4 -> dimensions, read_limit;
-read_limit:
-  invoke pnm_number(src, pos, limit) ?;
-dimensions:
-  size = 0;
-  invoke pnm_layout(k, w, h, limit, size) ?;
-  n = src.len;
-  guard pos < n;
-  span = n -% pos;
-  minimum = size;
-  guard k < 4 -> plain, check;
-plain:
-  minimum = w *% h;
-  guard k == 3 -> plain_rgb, check;
-plain_rgb:
-  minimum = minimum *% 3;
-check:
-  guard minimum <= span;
-  kind = k;
-  width = w;
-  height = h;
-  maxval = limit;
-  raster = pos;
-  pixel_bytes = size;
-  return ok;
-}
-end
+fn pnm_info(src:bytes) -> kind width height maxval raster pixel_bytes:word
+  pos = 0
+  start = 0
+  stop = 0
+  next = 0
+  byte = src[pos]
+  guard byte == 80
+  pnm_token(src, pos, edit start, edit stop, edit next)?
+  guard stop == 2
+  pos = 1
+  k = src[pos]
+  guard 49 <= k
+  guard k <= 54
+  k -%= 48
+  pos = next
+  w = 0
+  h = 0
+  pnm_number(src, edit pos, edit w)?
+  pnm_number(src, edit pos, edit h)?
+  limit = 1
+  guard k != 1 else dimensions
+  guard k != 4 else dimensions
+  pnm_number(src, edit pos, edit limit)?
+  dimensions:
+  size = 0
+  pnm_layout(k, w, h, limit, edit size)?
+  n = src.len
+  guard pos < n
+  span = n -% pos
+  minimum = size
+  guard k < 4 else check
+  minimum = w *% h
+  guard k == 3 else check
+  minimum *%= 3
+  check:
+  guard minimum <= span
+  kind = k
+  width = w
+  height = h
+  maxval = limit
+  raster = pos
+  pixel_bytes = size
 
-proc pnm_copy in src:bytes pos:word dst:mutbytes out:word n:word ok = err =
-surface frame {
-  let i:word, byte:word;
-  i = 0;
-  while i < n {
-    byte = src[pos];
-    dst[out] = byte;
-    pos = pos +% 1;
-    out = out +% 1;
-    i = i +% 1;
-  }
-  return ok;
-}
-end
+fn pnm_copy(src:bytes, edit pos:word, dst:mutbytes, edit out:word, n:word)
+  i = 0
+  while i < n
+    byte = src[pos]
+    dst[out] = byte
+    pos +%= 1
+    out +%= 1
+    i +%= 1
 
 # Plain PBM permits adjacent digits. Its final byte on every row has zero padding.
-private proc pnm_plain_bitmap in src:bytes pos:word dst:mutbytes width:word height:word ok = err =
-surface frame {
-  let x:word, y:word, digit:word, acc:word, mask:word, start:word, stop:word, following:word, following_next:word, out:word;
-  start = pos;
-  stop = pos;
-  following = pos;
-  following_next = pos;
-  y = 0;
-  out = 0;
-  while y < height {
-    x = 0;
-    acc = 0;
-    mask = 128;
-  pixel:
-    if !(start < stop) {
-      invoke pnm_token(src, following, start, stop, following_next) ?;
-      following = following_next;
-    }
-    digit = src[start];
-    digit = digit -% 48;
-    guard digit <= 1;
-    if digit == 1 {
-      acc = acc +% mask;
-    }
-    start = start +% 1;
-    x = x +% 1;
-    mask = mask >> 1;
-    if x != width {
-      guard mask == 0 -> flush, pixel;
-    flush:
-      dst[out] = acc;
-      out = out +% 1;
-      acc = 0;
-      mask = 128;
-      goto pixel;
-    }
-    dst[out] = acc;
-    out = out +% 1;
-    y = y +% 1;
-  }
-  return ok;
-}
-end
+private fn pnm_plain_bitmap(src:bytes, pos:word, dst:mutbytes, width height:word)
+  start = pos
+  stop = pos
+  following = pos
+  following_next = pos
+  y = 0
+  out = 0
+  while y < height
+    x = 0
+    acc = 0
+    mask = 128
+    pixel:
+    if start >= stop
+      pnm_token(src, following, edit start, edit stop, edit following_next)?
+      following = following_next
+    digit = src[start]
+    digit -%= 48
+    guard digit <= 1
+    if digit == 1
+      acc +%= mask
+    start +%= 1
+    x +%= 1
+    mask >>= 1
+    if x != width
+      guard mask == 0 else pixel
+      dst[out] = acc
+      out +%= 1
+      acc = 0
+      mask = 128
+      goto pixel
+    dst[out] = acc
+    out +%= 1
+    y +%= 1
 
 # Plain PGM/PPM normalize by the exact ratio. For raw samples FFmpeg uses a
 # rounded fixed-point factor. Keeping the two rules distinguishes midpoints.
-proc pnm_samples in src:bytes pos:word dst:mutbytes kind:word limit:word size:word check_binary:word ok = err =
-surface frame {
-  let out:word, peak:word, half:word, shift:word, factor:word, rem:word, sample:word, value:word, precision:word;
-  out = 0;
-  peak = 255;
-  shift = 7;
-  if !(limit <= 255) {
-    peak = 65535;
-    shift = 15;
-  }
-  half = limit >> 1;
-  shl(factor, peak, shift);
-  factor = factor +% half;
-  divmod(factor, rem, factor, limit) ?;
-  precision = 1;
-  guard limit <= 255 -> next, wide_precision;
-wide_precision:
-  precision = 2;
-next:
-  if out < size {
-    if kind < 4 {
-      sample = 0;
-      invoke pnm_number(src, pos, sample) ?;
-      guard sample <= limit;
-      value = sample *% peak;
-      value = value +% half;
-      divmod(value, rem, value, limit) ?;
-      goto write;
-    }
-    guard precision == 1 -> byte, word;
-  byte:
-    sample = src[pos];
-    goto read_done;
-  word:
-    sample = src.u16be[pos];
-  read_done:
-    if check_binary == 1 {
-      guard sample <= limit;
-    }
-    pos = pos +% precision;
-    value = sample *% factor;
-    if precision == 1 {
-      value = value +% 64;
-      goto truncate;
-    }
-    value = value +% 16384;
-  truncate:
-    shr(value, value, shift);
+fn pnm_samples(src:bytes, edit pos:word, dst:mutbytes, kind limit size check_binary:word)
+  out = 0
+  peak = 255
+  shift = 7
+  if limit > 255
+    peak = 65535
+    shift = 15
+  half = limit >> 1
+  factor = peak <<% shift
+  factor +%= half
+  divmod(factor, rem, factor, limit) ?
+  precision = 1
+  guard limit > 255 else next
+  precision = 2
+  next:
+  if out < size
+    if kind < 4
+      sample = 0
+      pnm_number(src, edit pos, edit sample)?
+      guard sample <= limit
+      value = sample *% peak +% half
+      divmod(value, rem, value, limit) ?
+      goto write
+    if precision == 1
+      sample = src[pos]
+    else
+      sample = src.u16be[pos]
+    if check_binary == 1
+      guard sample <= limit
+    pos +%= precision
+    value = sample *% factor
+    if precision == 1
+      value +%= 64
+      goto truncate
+    value +%= 16384
+    truncate:
+    value >>%= shift
     # FFmpeg's integer store narrows the fixed-point result, including max+1.
-    value = value & peak;
-  write:
-    if precision == 1 {
-      dst[out] = value;
-      goto advance;
-    }
-    dst.u16be[out] = value;
-  advance:
-    out = out +% precision;
-    goto next;
-  }
-  return ok;
-}
-end
+    value &= peak
+    write:
+    if precision == 1
+      dst[out] = value
+      goto advance
+    dst.u16be[out] = value
+    advance:
+    out +%= precision
+    goto next
 
-proc pnm_decode in src:bytes dst:mutbytes written?:word ok = written err =
-surface frame {
-  let kind:word, width:word, height:word, limit:word, raster:word, size:word, capacity:word, out:word;
-  invoke pnm_info(src, kind, width, height, limit, raster, size) ?;
-  capacity = dst.len;
-  guard size <= capacity;
-  if kind == 1 {
-    invoke pnm_plain_bitmap(src, raster, dst, width, height) ?;
-    goto done;
-  }
-  if kind != 4 {
-    out = 1;
-    invoke pnm_samples(src, raster, dst, kind, limit, size, out) ?;
-    goto done;
-  }
-  out = 0;
-  invoke pnm_copy(src, raster, dst, out, size) ?;
-done:
-  written = size;
-  return ok;
-}
-end
+fn pnm_decode(src:bytes, edit dst:mutbytes) -> written:word
+  let kind width height limit raster size:word
+  kind, width, height, limit, raster, size = pnm_info(src)?
+  capacity = dst.len
+  guard size <= capacity
+  if kind == 1
+    pnm_plain_bitmap(src, raster, dst, width, height)?
+    goto done
+  if kind != 4
+    out = 1
+    pnm_samples(src, edit raster, dst, kind, limit, size, out)?
+    goto done
+  out = 0
+  pnm_copy(src, edit raster, dst, edit out, size)?
+  done:
+  written = size
 
 # The stock encoders emit P4, P5 or P6, at the full native sample precision.
-proc pnm_encode in src:bytes dst:mutbytes kind:word width:word height:word bits:word written?:word ok = written err =
-surface frame {
-  let limit:word, n:word, cap:word, size:word, pos:word, digit:word, start:word, remaining:word;
-  if kind == 4 {
-    guard bits == 1;
-    limit = 1;
-    goto extent;
-  }
-  if kind != 5 {
-    guard kind == 6;
-  }
-  if bits == 8 {
-    limit = 255;
-    goto extent;
-  }
-  guard bits == 16;
-  limit = 65535;
-extent:
-  size = 0;
-  invoke pnm_layout(kind, width, height, limit, size) ?;
-  n = src.len;
-  guard n == size;
-  pos = 0;
-  dst[pos] = 80;
-  pos = 1;
-  digit = kind +% 48;
-  dst[pos] = digit;
-  pos = 2;
-  dst[pos] = 10;
-  pos = 3;
-  invoke pnm_put_uint(dst, pos, width) ?;
-  dst[pos] = 32;
-  pos = pos +% 1;
-  invoke pnm_put_uint(dst, pos, height) ?;
-  dst[pos] = 10;
-  pos = pos +% 1;
-  if kind != 4 {
-    invoke pnm_put_uint(dst, pos, limit) ?;
-    dst[pos] = 10;
-    pos = pos +% 1;
-  }
-  cap = dst.len;
-  guard pos <= cap;
-  remaining = cap -% pos;
-  guard size <= remaining;
-  start = 0;
-  invoke pnm_copy(src, start, dst, pos, size) ?;
-  written = pos;
-  return ok;
-}
-end
+fn pnm_encode(src:bytes, edit dst:mutbytes, kind width height bits:word) -> written:word
+  if kind == 4
+    guard bits == 1
+    limit = 1
+    goto extent
+  if kind != 5
+    guard kind == 6
+  if bits == 8
+    limit = 255
+    goto extent
+  guard bits == 16
+  limit = 65535
+  extent:
+  size = 0
+  pnm_layout(kind, width, height, limit, edit size)?
+  n = src.len
+  guard n == size
+  pos = 0
+  dst[pos] = 80
+  pos = 1
+  digit = kind +% 48
+  dst[pos] = digit
+  pos = 2
+  dst[pos] = 10
+  pos = 3
+  pnm_put_uint(dst, edit pos, width)?
+  dst[pos] = 32
+  pos +%= 1
+  pnm_put_uint(dst, edit pos, height)?
+  dst[pos] = 10
+  pos +%= 1
+  if kind != 4
+    pnm_put_uint(dst, edit pos, limit)?
+    dst[pos] = 10
+    pos +%= 1
+  cap = dst.len
+  guard pos <= cap
+  remaining = cap -% pos
+  guard size <= remaining
+  start = 0
+  pnm_copy(src, edit start, dst, edit pos, size)?
+  written = pos
 

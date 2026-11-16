@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.216 / contract 228.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `cc01a95494090f8f486f7afa1ce218a5266f1760`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.217 / contract 229.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `ffb0b42841d92eb0c9131664f55ed6c0feefb976`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -3041,6 +3041,9 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Surface/Body.lean](../Vive/Surface/Body.lean) |
 | [core/Vive/Surface/Framed.lean](../Vive/Surface/Framed.lean) |
 | [core/Vive/Surface/Driver/Frame.lean](../Vive/Surface/Driver/Frame.lean) |
+| [core/Vive/Surface/Frame/Family.lean](../Vive/Surface/Frame/Family.lean) |
+| [core/Vive/Surface/Frame/Logical.lean](../Vive/Surface/Frame/Logical.lean) |
+| [core/Vive/Surface/Frame/Projection.lean](../Vive/Surface/Frame/Projection.lean) |
 | [core/Vive/Surface/Frame/Declaration.lean](../Vive/Surface/Frame/Declaration.lean) |
 | [core/Vive/Surface/Frame/Expressions.lean](../Vive/Surface/Frame/Expressions.lean) |
 | [core/Vive/Surface/Frame/Module.lean](../Vive/Surface/Frame/Module.lean) |

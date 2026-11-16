@@ -2,62 +2,55 @@ import read.vive
 
 # Parse one transform and derive both the entropy subimage dimensions and the
 # width of the image encoded after it. Kind four marks the end of the list.
-proc webp_transform_header in src:bytes start:word seen:word w:word h:word kind?:word scale?:word aux_w?:word aux_h?:word encoded_w?:word next?:word ok = kind scale aux_w aux_h encoded_w next err =
-surface frame {
-  let pos:word, width:word, v:word, type:word, flag:word, tile:word, x:word, y:word, encoded:word, unit:word;
-  pos = start;
-  width = 1;
-  invoke webp_read(src, pos, width, v) ?;
-  tile = 0;
-  x = 0;
-  y = 0;
-  encoded = w;
-  if v == 0 {
-    type = 4;
-    goto done;
-  }
-  width = 2;
-  invoke webp_read(src, pos, width, type) ?;
-  shl(flag, 1, type);
-  flag = flag & seen;
-  guard flag == 0;
-  guard type == 2 -> done, data;
-data:
-  if type != 3 {
-    width = 3;
-    drop(v);
-    invoke webp_read(src, pos, width, v) ?;
-    tile = v +% 2;
-    shl(unit, 1, tile);
-    unit = unit -% 1;
-    x = w +% unit;
-    shr(x, x, tile);
-    y = h +% unit;
-    shr(y, y, tile);
-    goto done;
-  }
-  width = 8;
-  drop(v);
-  invoke webp_read(src, pos, width, v) ?;
-  x = v +% 1;
-  y = 1;
-  tile = x <= 16;
-  select.le(tile, x, 4, 2, tile);
-  select.le(tile, x, 2, 3, tile);
-  shl(unit, 1, tile);
-  unit = unit -% 1;
-  encoded = w +% unit;
-  shr(encoded, encoded, tile);
-done:
-  kind = type;
-  scale = tile;
-  aux_w = x;
-  aux_h = y;
-  encoded_w = encoded;
-  next = pos;
-  return ok;
-}
-end
+fn webp_transform_header(src:bytes, start seen w h:word) -> kind scale aux_w aux_h encoded_w next:word
+  let v:word
+  pos = start
+  width = 1
+  v = webp_read(src, edit pos, width)?
+  tile = 0
+  x = 0
+  y = 0
+  encoded = w
+  if v == 0
+    type = 4
+    goto done
+  width = 2
+  type = webp_read(src, edit pos, width)?
+  flag = 1 <<% type
+  flag &= seen
+  guard flag == 0
+  guard type != 2 else done
+  if type != 3
+    width = 3
+    drop(v)
+    v = webp_read(src, edit pos, width)?
+    tile = v +% 2
+    unit = 1 <<% tile
+    unit -%= 1
+    x = w +% unit
+    x >>%= tile
+    y = h +% unit
+    y >>%= tile
+    goto done
+  width = 8
+  drop(v)
+  v = webp_read(src, edit pos, width)?
+  x = v +% 1
+  y = 1
+  tile = x <= 16
+  select.le(tile, x, 4, 2, tile)
+  select.le(tile, x, 2, 3, tile)
+  unit = 1 <<% tile
+  unit -%= 1
+  encoded = w +% unit
+  encoded >>%= tile
+  done:
+  kind = type
+  scale = tile
+  aux_w = x
+  aux_h = y
+  encoded_w = encoded
+  next = pos
 
 # Color products use signed bytes and an arithmetic shift. Only the low eight
 # result bits affect the channel, so unsigned two's-complement arithmetic suffices.
@@ -69,148 +62,113 @@ surface {
 }
 end
 
-proc webp_restore_color in img:mutbytes map:bytes w:word h:word tile:word written?:word ok = written err =
-surface frame {
-  let count:word, i:word, at:word, x:word, y:word, across:word, index:word, coeff:word, offset:word, factor:word, g:word, r:word, b:word, dr:word, db:word, extra:word;
-  count = w *% h;
-  shl(across, 1, tile);
-  across = across +% w;
-  across = across -% 1;
-  shr(across, across, tile);
-  i = 0;
-  while i < count {
-    shl(at, i, 2);
-    offset = at +% 2;
-    g = img[offset];
-    offset = at +% 1;
-    r = img[offset];
-    offset = at +% 3;
-    b = img[offset];
-    if tile == 0 {
-      r = r +% g;
-      b = b +% g;
-      goto store;
-    }
-    divmod(y, x, i, w) ?;
-    shr(y, y, tile);
-    shr(x, x, tile);
-    index = y *% across;
-    index = index +% x;
-    shl(index, index, 2);
-    coeff = map.u32be[index];
-    factor = coeff;
-    invoke webp_delta(factor, g, dr) ?;
-    r = r +% dr;
-    r = r & 255;
-    factor = coeff >> 8;
-    invoke webp_delta(factor, g, db) ?;
-    factor = coeff >> 16;
-    invoke webp_delta(factor, r, extra) ?;
-    b = b +% db;
-    b = b +% extra;
-    drop(dr);
-    drop(db);
-    drop(extra);
-  store:
-    b = b & 255;
-    r = r & 255;
-    img[offset] = b;
-    offset = at +% 1;
-    img[offset] = r;
-    i = i +% 1;
-  }
-  shl(written, count, 2);
-  return ok;
-}
-end
+fn webp_restore_color(img:mutbytes, map:bytes, w h tile:word) -> written:word
+  let dr db extra:word
+  count = w *% h
+  across = 1 <<% tile
+  across = across +% w -% 1
+  across >>%= tile
+  i = 0
+  while i < count
+    at = i <<% 2
+    offset = at +% 2
+    g = img[offset]
+    offset = at +% 1
+    r = img[offset]
+    offset = at +% 3
+    b = img[offset]
+    if tile == 0
+      r +%= g
+      b +%= g
+      goto store
+    divmod(y, x, i, w) ?
+    y >>%= tile
+    x >>%= tile
+    index = y *% across +% x
+    index <<%= 2
+    coeff = map.u32be[index]
+    factor = coeff
+    invoke webp_delta(factor, g, dr) ?
+    r = r +% dr & 255
+    factor = coeff >> 8
+    invoke webp_delta(factor, g, db) ?
+    factor = coeff >> 16
+    invoke webp_delta(factor, r, extra) ?
+    b = b +% db +% extra
+    drop dr, db, extra
+    store:
+    b &= 255
+    r &= 255
+    img[offset] = b
+    offset = at +% 1
+    img[offset] = r
+    i +%= 1
+  written = count <<% 2
 
-proc webp_restore_palette in palette:mutbytes written?:word ok = written err =
-surface frame {
-  let size:word, at:word, prev:word, v:word, prior:word;
-  size = palette.len;
-  at = 4;
-  while at < size {
-    prev = at -% 4;
-    prior = palette[prev];
-    v = palette[at];
-    v = v +% prior;
-    v = v & 255;
-    palette[at] = v;
-    at = at +% 1;
-  }
-  written = size;
-  return ok;
-}
-end
+fn webp_restore_palette(palette:mutbytes) -> written:word
+  size = palette.len
+  at = 4
+  while at < size
+    prev = at -% 4
+    prior = palette[prev]
+    v = palette[at]
+    v = v +% prior & 255
+    palette[at] = v
+    at +%= 1
+  written = size
 
-proc webp_expand in src:bytes palette:bytes dst:mutbytes w:word h:word packing:word written?:word ok = written err =
-surface frame {
-  let stride:word, per:word, width:word, mask:word, palette_n:word, row:word, x:word, y:word, pixel:word, at:word, index:word, shift:word, packed:word, n:word;
-  guard packing <= 3;
-  shl(per, 1, packing);
-  stride = w +% per;
-  stride = stride -% 1;
-  shr(stride, stride, packing);
-  shr(width, 8, packing);
-  shl(mask, 1, width);
-  mask = mask -% 1;
-  palette_n = palette.len;
-  y = 0;
-  n = 0;
-rows:
-  guard y < h -> row, done;
-row:
-  row = y *% stride;
-  x = 0;
-  while x < w {
-    shr(at, x, packing);
-    at = at +% row;
-    shl(at, at, 2);
-    at = at +% 2;
-    packed = src[at];
-    shift = per -% 1;
-    shift = x & shift;
-    shift = shift *% width;
-    shr(index, packed, shift);
-    index = index & mask;
-    shl(index, index, 2);
-    if index < palette_n {
-      pixel = palette.u32be[index];
-      goto write;
-    }
-    pixel = 0;
-  write:
-    dst.u32be[n] = pixel;
-    n = n +% 4;
-    x = x +% 1;
-  }
-  y = y +% 1;
-  goto rows;
-done:
-  written = n;
-  return ok;
-}
-end
+fn webp_expand(src palette:bytes, dst:mutbytes, w h packing:word) -> written:word
+  guard packing <= 3
+  per = 1 <<% packing
+  stride = w +% per -% 1
+  stride >>%= packing
+  width = 8 >>% packing
+  mask = 1 <<% width
+  mask -%= 1
+  palette_n = palette.len
+  y = 0
+  n = 0
+  rows:
+  guard y < h else done
+  row:
+  row = y *% stride
+  x = 0
+  while x < w
+    at = x >>% packing
+    at +%= row
+    at <<%= 2
+    at +%= 2
+    packed = src[at]
+    shift = per -% 1
+    shift = (x & shift) *% width
+    index = packed >>% shift
+    index &= mask
+    index <<%= 2
+    if index < palette_n
+      pixel = palette.u32be[index]
+      goto write
+    pixel = 0
+    write:
+    dst.u32be[n] = pixel
+    n +%= 4
+    x +%= 1
+  y +%= 1
+  goto rows
+  done:
+  written = n
 
-proc webp_rgba in src:bytes dst:mutbytes written?:word ok = written err =
-surface frame {
-  let size:word, cap:word, at:word, v:word, alpha:word, pixel:word;
-  size = src.len;
-  cap = dst.len;
-  guard size <= cap;
-  v = size & 3;
-  guard v == 0;
-  at = 0;
-  while at < size {
-    v = src.u32be[at];
-    shl(pixel, v, 8);
-    alpha = v >> 24;
-    pixel = pixel +% alpha;
-    pixel = pixel & 0xffffffff;
-    dst.u32be[at] = pixel;
-    at = at +% 4;
-  }
-  written = size;
-  return ok;
-}
-end
+fn webp_rgba(src:bytes, dst:mutbytes) -> written:word
+  size = src.len
+  cap = dst.len
+  guard size <= cap
+  v = size & 3
+  guard v == 0
+  at = 0
+  while at < size
+    v = src.u32be[at]
+    pixel = v <<% 8
+    alpha = v >> 24
+    pixel = pixel +% alpha & 0xffffffff
+    dst.u32be[at] = pixel
+    at +%= 4
+  written = size

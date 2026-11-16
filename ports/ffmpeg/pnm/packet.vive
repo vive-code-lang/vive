@@ -11,529 +11,390 @@ end
 
 # mode 0 skips the magic token, 1 reads a positive dimension, 2 reads MAXVAL.
 # pnm_get has a 31-byte token and consumes the next character as lookahead.
-private proc packet_field in src:bytes at:word mode:word ceiling:word value:word complete:word separated:word ok = err =
-surface frame {
-  let n:word, byte:word, space:word, length:word, digit:word, phase:word;
-  n = src.len;
-  complete = 0;
-  separated = 0;
-  value = 0;
-  space = 0;
-skip:
-  guard at < 2147483647;
-  guard at < n -> inspect, wait;
-inspect:
-  byte = src[at];
-  at = at +% 1;
-  guard byte == 35 -> comment, classify;
-comment:
-  guard at < 2147483647;
-  guard at < n -> comment_byte, wait;
-comment_byte:
-  byte = src[at];
-  at = at +% 1;
-  guard byte == 10 -> skip, comment;
-classify:
-  invoke packet_space(byte, space) ?;
-  guard space == 1 -> skip, begin;
-begin:
-  length = 0;
-  phase = 0;
-token:
-  invoke packet_space(byte, space) ?;
-  if space != 1 {
-    guard length == 31 -> finish, numeric;
-  numeric:
-    guard mode == 0 -> advance, active;
-  active:
-    guard phase == 2 -> advance, sign;
-  sign:
-    guard length == 0 -> plus, digits;
-  plus:
-    guard byte == 43 -> advance, digits;
-  digits:
-    guard 48 <= byte -> upper, suffix;
-  upper:
-    guard byte <= 57 -> decimal, suffix;
-  decimal:
-    phase = 1;
-    digit = byte -% 48;
-    value = value *% 10;
-    value = value +% digit;
-    guard value <= ceiling -> advance, overflow;
-  overflow:
-    guard mode == 2;
-    value = 0;
-    phase = 2;
-    goto advance;
-  suffix:
-    if mode == 1 {
-      guard 0 < value;
-    }
-    phase = 2;
-  advance:
-    length = length +% 1;
-    guard at < 2147483647;
-    guard at < n -> next, wait;
-  next:
-    byte = src[at];
-    at = at +% 1;
-    goto token;
-  }
-  separated = 1;
-finish:
-  complete = 1;
-  if mode == 1 {
-    guard 0 < value;
-    return ok;
-  }
-  guard mode == 2 -> max_lower, wait;
-max_lower:
-  guard 0 < value -> max_upper, fallback;
-max_upper:
-  guard value <= 65535 -> wait, fallback;
-fallback:
-  value = 255;
-wait:
-  return ok;
-}
-end
+private fn packet_field(src:bytes, edit at:word, mode ceiling:word, edit value complete separated:word)
+  n = src.len
+  complete = 0
+  separated = 0
+  value = 0
+  space = 0
+  skip:
+  guard at < 2147483647
+  guard at < n else wait
+  byte = src[at]
+  at +%= 1
+  guard byte == 35 else classify
+  comment:
+  guard at < 2147483647
+  guard at < n else wait
+  byte = src[at]
+  at +%= 1
+  guard byte == 10 -> skip, comment
+  classify:
+  invoke packet_space(byte, space) ?
+  guard space != 1 else skip
+  length = 0
+  phase = 0
+  token:
+  invoke packet_space(byte, space) ?
+  if space != 1
+    guard length != 31 else finish
+    guard mode != 0 else advance
+    guard phase != 2 else advance
+    guard length == 0 else digits
+    guard byte != 43 else advance
+    digits:
+    guard 48 <= byte else suffix
+    guard byte <= 57 else suffix
+    phase = 1
+    digit = byte -% 48
+    value = value *% 10 +% digit
+    guard value > ceiling else advance
+    guard mode == 2
+    value = 0
+    phase = 2
+    goto advance
+    suffix:
+    if mode == 1
+      guard 0 < value
+    phase = 2
+    advance:
+    length +%= 1
+    guard at < 2147483647
+    guard at < n else wait
+    byte = src[at]
+    at +%= 1
+    goto token
+  separated = 1
+  finish:
+  complete = 1
+  if mode == 1
+    guard 0 < value
+    return
+  guard mode == 2 else wait
+  guard 0 < value else fallback
+  guard value > 65535 else wait
+  fallback:
+  value = 255
+  wait:
 
-private proc packet_extent in k:word w:word h:word limit:word size:word count:word ok = err =
-surface frame {
-  invoke pnm_layout(k, w, h, limit, size) ?;
-  count = w *% h;
-  guard k == 3 -> triple, raw_rgb;
-raw_rgb:
-  guard k == 6 -> triple, done;
-triple:
-  count = count *% 3;
-done:
-  return ok;
-}
-end
+private fn packet_extent(k w h limit:word, edit size count:word)
+  pnm_layout(k, w, h, limit, edit size)?
+  count = w *% h
+  guard k != 3 else triple
+  guard k == 6 else done
+  triple:
+  count *%= 3
+  done:
 
 # A plain packet ends at the first 'P' outside a '#' through LF comment, or
 # at EOF. The raster decoder still sees digits inside those same comments.
-private proc packet_plain_end in src:bytes at:word eof:word stop:word closed:word comment:word ok = err =
-surface frame {
-  let n:word, byte:word;
-  n = src.len;
-  stop = at;
-  closed = 1;
-  while stop < n {
-    byte = src[stop];
-    if comment == 1 {
-      guard byte == 10 -> uncomment, advance;
-    uncomment:
-      comment = 0;
-      goto advance;
-    }
-    guard byte == 80 -> found, hash;
-  hash:
-    guard byte == 35 -> start_comment, advance;
-  start_comment:
-    comment = 1;
-  advance:
-    guard stop < 2147483647;
-    stop = stop +% 1;
-  }
-  closed = eof;
-found:
-  return ok;
-}
-end
+private fn packet_plain_end(src:bytes, at eof:word, edit stop closed comment:word)
+  n = src.len
+  stop = at
+  closed = 1
+  while stop < n
+    byte = src[stop]
+    if comment == 1
+      guard byte == 10 else advance
+      comment = 0
+      goto advance
+    guard byte != 80 else found
+    guard byte == 35 else advance
+    comment = 1
+    advance:
+    guard stop < 2147483647
+    stop +%= 1
+  closed = eof
+  found:
 
 # The plain pixel decoder skips arbitrary nondigits, reads one digit per PBM
 # sample, or takes at most five decimal digits plus one lookahead for PGM/PPM.
-private proc packet_digit in src:bytes at:word stop:word k:word limit:word closed:word value:word got:word ok = err =
-surface frame {
-  let byte:word, digits:word;
-  value = 0;
-  got = 0;
-skip:
-  guard at < stop -> look, done;
-look:
-  byte = src[at];
-  at = at +% 1;
-  guard 48 <= byte -> upper, skip;
-upper:
-  guard byte <= 57 -> first, skip;
-first:
-  if k == 1 {
-    value = byte & 1;
-    goto ready;
-  }
-  digits = 0;
-decimal:
-  byte = byte -% 48;
-  value = value *% 10;
-  value = value +% byte;
-  guard value <= limit;
-  digits = digits +% 1;
-  if at < stop {
-    byte = src[at];
-    at = at +% 1;
-    guard digits == 5 -> ready, classify;
-  classify:
-    guard 48 <= byte -> upper_digit, ready;
-  upper_digit:
-    guard byte <= 57 -> decimal, ready;
-  }
-  guard closed == 1 -> ready, done;
-ready:
-  got = 1;
-done:
-  return ok;
-}
-end
+private fn packet_digit(src:bytes, edit at:word, stop k limit closed:word, edit value got:word)
+  value = 0
+  got = 0
+  skip:
+  guard at < stop else done
+  byte = src[at]
+  at +%= 1
+  guard 48 <= byte else skip
+  guard byte <= 57 else skip
+  if k == 1
+    value = byte & 1
+    goto ready
+  digits = 0
+  decimal:
+  byte -%= 48
+  value = value *% 10 +% byte
+  guard value <= limit
+  digits +%= 1
+  if at < stop
+    byte = src[at]
+    at +%= 1
+    guard digits != 5 else ready
+    guard 48 <= byte else ready
+    guard byte <= 57 -> decimal, ready
+  guard closed == 1 else done
+  ready:
+  got = 1
+  done:
 
 # status=0 is a live, potentially valid prefix. All other results in that
 # case are zero. A malformed packet, including an incomplete EOF, refuses
 # without publishing any result. A ready packet ends at exactly consumed.
-private proc packet_scan in src:bytes eof:word recover:word status?:word kind?:word width?:word height?:word maxval?:word raster?:word pixel_bytes?:word consumed?:word ok = status kind width height maxval raster pixel_bytes consumed err =
-surface frame {
-  let n:word, byte:word, k:word, at:word, field:word, got:word, sep:word, w:word, h:word, limit:word, size:word, count:word, stop:word, closed:word, cursor:word, i:word, value:word, mode:word, ceiling:word, rem:word, comment:word, result:word;
-  result = 1;
-  guard eof <= 1;
-  n = src.len;
-  guard 0 < n -> magic, wait;
-magic:
-  byte = src[0];
-  guard byte == 80;
-  guard 1 < n -> kind_byte, wait;
-kind_byte:
-  k = src[1];
-  guard 49 <= k;
-  guard k <= 54;
-  k = k -% 48;
-  at = 0;
-  field = 0;
-  got = 0;
-  sep = 0;
-  mode = 0;
-  ceiling = 0;
-  invoke packet_field(src, at, mode, ceiling, field, got, sep) ?;
-  guard got == 1 -> read_width, wait;
-read_width:
-  w = 0;
+private fn packet_scan(src:bytes, eof recover:word) -> status kind width height maxval raster pixel_bytes consumed:word
+  result = 1
+  guard eof <= 1
+  n = src.len
+  guard 0 < n else wait
+  byte = src[0]
+  guard byte == 80
+  guard 1 < n else wait
+  k = src[1]
+  guard 49 <= k
+  guard k <= 54
+  k -%= 48
+  at = 0
+  field = 0
+  got = 0
+  sep = 0
+  mode = 0
+  ceiling = 0
+  packet_field(src, edit at, mode, ceiling, edit field, edit got, edit sep)?
+  guard got == 1 else wait
+  w = 0
   # av_image_check_size requires 8*(w+128)*(h+128) < INT_MAX.
   # Reject positive prefixes too large for even one line, without waiting for EOF.
-  divmod(ceiling, rem, 2147483646, 1032) ?;
-  ceiling = ceiling -% 128;
-  mode = 1;
-  invoke packet_field(src, at, mode, ceiling, w, got, sep) ?;
-  guard got == 1 -> read_height, wait;
-read_height:
-  h = 0;
-  field = w +% 128;
-  field = field *% 8;
-  divmod(ceiling, rem, 2147483646, field) ?;
-  ceiling = ceiling -% 128;
-  invoke packet_field(src, at, mode, ceiling, h, got, sep) ?;
-  guard got == 1 -> bitmap, wait;
-bitmap:
-  limit = 1;
-  guard k == 1 -> extent, raw_bitmap;
-raw_bitmap:
-  guard k == 4 -> extent, read_limit;
-read_limit:
-  mode = 2;
-  ceiling = 65535;
-  invoke packet_field(src, at, mode, ceiling, limit, got, sep) ?;
-  guard got == 1 -> extent, wait;
-extent:
-  guard sep == 1;
-  size = 0;
-  count = 0;
-  invoke packet_extent(k, w, h, limit, size, count) ?;
-  if !(k < 4) {
-    stop = at +% size;
-    guard stop <= 2147483647;
-    guard stop <= n -> ready, short_raw;
-  short_raw:
-    guard recover == 1 -> last_raw, wait;
-  last_raw:
-    guard eof == 1 -> truncated, wait;
-  truncated:
-    stop = n;
-    goto ready;
-  }
-  stop = 0;
-  closed = 0;
-  comment = 0;
-  invoke packet_plain_end(src, at, eof, stop, closed, comment) ?;
-  if recover == 1 {
-    guard closed == 1 -> ready, resume;
-  resume:
-    result = comment +% 2;
-    goto ready;
-  }
-  cursor = at;
-  i = 0;
-  value = 0;
-samples:
-  if i < count {
-    invoke packet_digit(src, cursor, stop, k, limit, closed, value, got) ?;
-    if got == 1 {
-      i = i +% 1;
-      goto samples;
-    }
-    guard closed == 0;
-    goto wait;
-  }
-  guard closed == 1 -> minimum, wait;
-minimum:
+  divmod(ceiling, rem, 2147483646, 1032) ?
+  ceiling -%= 128
+  mode = 1
+  packet_field(src, edit at, mode, ceiling, edit w, edit got, edit sep)?
+  guard got == 1 else wait
+  h = 0
+  field = (w +% 128) *% 8
+  divmod(ceiling, rem, 2147483646, field) ?
+  ceiling -%= 128
+  packet_field(src, edit at, mode, ceiling, edit h, edit got, edit sep)?
+  guard got == 1 else wait
+  limit = 1
+  guard k != 1 else extent
+  guard k != 4 else extent
+  mode = 2
+  ceiling = 65535
+  packet_field(src, edit at, mode, ceiling, edit limit, edit got, edit sep)?
+  guard got == 1 else wait
+  extent:
+  guard sep == 1
+  size = 0
+  count = 0
+  packet_extent(k, w, h, limit, edit size, edit count)?
+  if k >= 4
+    stop = at +% size
+    guard stop <= 2147483647
+    guard stop > n else ready
+    guard recover == 1 else wait
+    guard eof == 1 else wait
+    stop = n
+    goto ready
+  stop = 0
+  closed = 0
+  comment = 0
+  packet_plain_end(src, at, eof, edit stop, edit closed, edit comment)?
+  if recover == 1
+    guard closed != 1 else ready
+    result = comment +% 2
+    goto ready
+  cursor = at
+  i = 0
+  value = 0
+  samples:
+  if i < count
+    packet_digit(src, edit cursor, stop, k, limit, closed, edit value, edit got)?
+    if got == 1
+      i +%= 1
+      goto samples
+    guard closed == 0
+    goto wait
+  guard closed == 1 else wait
   # The stock decoder also checks one decoded scanline's worth of bytes for
   # every row before reading plain samples, including 16-bit gray/RGB.
-  field = stop -% at;
-  guard size <= field;
-  goto ready;
-ready:
-  status = result;
-  kind = k;
-  width = w;
-  height = h;
-  maxval = limit;
-  raster = at;
-  pixel_bytes = size;
-  consumed = stop;
-  return ok;
-wait:
-  guard eof == 0;
-  status = 0;
-  kind = 0;
-  width = 0;
-  height = 0;
-  maxval = 0;
-  raster = 0;
-  pixel_bytes = 0;
-  consumed = 0;
-  return ok;
-}
-end
+  field = stop -% at
+  guard size <= field
+  ready:
+  return result, k, w, h, limit, at, size, stop
+  wait:
+  guard eof == 0
+  status = 0
+  kind = 0
+  width = 0
+  height = 0
+  maxval = 0
+  raster = 0
+  pixel_bytes = 0
+  consumed = 0
 
-proc pnm_packet in src:bytes eof:word status?:word kind?:word width?:word height?:word maxval?:word raster?:word pixel_bytes?:word consumed?:word ok = status kind width height maxval raster pixel_bytes consumed err =
-surface frame {
-  let recover:word;
-  recover = 0;
-  invoke packet_scan(src, eof, recover, status, kind, width, height, maxval, raster, pixel_bytes, consumed) ?;
-  return ok;
-}
-end
+fn pnm_packet(src:bytes, eof:word) -> status kind width height maxval raster pixel_bytes consumed:word
+  recover = 0
+  status, kind, width, height, maxval, raster, pixel_bytes, consumed = packet_scan(src, eof, recover)?
 
 # On an already rejected, header-valid packet, recover the framing separately
 # from sample decoding. For plain data, discard everything scanned so far and
 # retain just the comment state; raw data ends by extent or a truncated EOF.
-proc pnm_packet_recover in src:bytes eof:word state:word next_state?:word consumed?:word ok = next_state consumed err =
-surface frame {
-  let request:word, status:word, kind:word, width:word, height:word, limit:word, raster:word, pixels:word, stop:word, at:word, closed:word, comment:word;
-  guard eof <= 1;
-  guard state <= 2;
-  if state == 0 {
-    request = 1;
-    invoke packet_scan(src, eof, request, status, kind, width, height, limit, raster, pixels, stop) ?;
-    guard 0 < status;
-    next_state = status -% 1;
-    consumed = stop;
-    return ok;
-  }
-  at = 0;
-  stop = 0;
-  closed = 0;
-  comment = state -% 1;
-  invoke packet_plain_end(src, at, eof, stop, closed, comment) ?;
-  if closed == 1 {
-    next_state = 0;
-    goto done;
-  }
-  next_state = comment +% 1;
-done:
-  consumed = stop;
-  return ok;
-}
-end
+fn pnm_packet_recover(src:bytes, eof state:word) -> next_state consumed:word
+  let status kind width height limit raster pixels:word
+  guard eof <= 1
+  guard state <= 2
+  if state == 0
+    request = 1
+    status, kind, width, height, limit, raster, pixels, stop = packet_scan(src, eof, request)?
+    guard 0 < status
+    next_state = status -% 1
+    consumed = stop
+    return
+  at = 0
+  stop = 0
+  closed = 0
+  comment = state -% 1
+  packet_plain_end(src, at, eof, edit stop, edit closed, edit comment)?
+  if closed == 1
+    next_state = 0
+    goto done
+  next_state = comment +% 1
+  done:
+  consumed = stop
 
-private proc packet_plain_decode in src:bytes at:word stop:word dst:mutbytes k:word width:word height:word limit:word ok = err =
-surface frame {
-  let row:word, x:word, y:word, out:word, value:word, got:word, acc:word, mask:word, peak:word, half:word, rem:word, closed:word;
-  closed = 1;
-  row = width;
-  if k == 3 {
-    row = row *% 3;
-  }
-  peak = 255;
-  if !(limit <= 255) {
-    peak = 65535;
-  }
-  half = limit >> 1;
-  y = 0;
-  out = 0;
-  value = 0;
-  got = 0;
-  while y < height {
-    x = 0;
-    acc = 0;
-    mask = 128;
-  pixel:
-    invoke packet_digit(src, at, stop, k, limit, closed, value, got) ?;
-    guard got == 1;
-    x = x +% 1;
-    if k == 1 {
-      value = value *% mask;
-      acc = acc +% value;
-      mask = mask >> 1;
-      guard mask == 0 -> flush, end_test;
-    end_test:
-      guard x == row -> flush, pixel;
-    flush:
-      dst[out] = acc;
-      out = out +% 1;
-      mask = 128;
-      acc = 0;
-      goto next;
-    }
-    value = value *% peak;
-    value = value +% half;
-    divmod(value, rem, value, limit) ?;
-    guard peak == 255 -> byte, word;
-  byte:
-    dst[out] = value;
-    out = out +% 1;
-    goto next;
-  word:
-    dst.u16be[out] = value;
-    out = out +% 2;
-  next:
-    guard x < row -> pixel, next_row;
-  next_row:
-    y = y +% 1;
-  }
-  return ok;
-}
-end
+private fn packet_plain_decode(src:bytes, edit at:word, stop:word, dst:mutbytes, k width height limit:word)
+  closed = 1
+  row = width
+  if k == 3
+    row *%= 3
+  peak = 255
+  if limit > 255
+    peak = 65535
+  half = limit >> 1
+  y = 0
+  out = 0
+  value = 0
+  got = 0
+  while y < height
+    x = 0
+    acc = 0
+    mask = 128
+    pixel:
+    packet_digit(src, edit at, stop, k, limit, closed, edit value, edit got)?
+    guard got == 1
+    x +%= 1
+    if k == 1
+      value *%= mask
+      acc +%= value
+      mask >>= 1
+      guard mask != 0 else flush
+      guard x == row else pixel
+      flush:
+      dst[out] = acc
+      out +%= 1
+      mask = 128
+      acc = 0
+      goto next
+    value = value *% peak +% half
+    divmod(value, rem, value, limit) ?
+    guard peak == 255 else word
+    dst[out] = value
+    out +%= 1
+    goto next
+    word:
+    dst.u16be[out] = value
+    out +%= 2
+    next:
+    guard x >= row else pixel
+    y +%= 1
 
-proc pnm_packet_decode in src:bytes dst:mutbytes eof:word written?:word consumed?:word ok = written consumed err =
-surface frame {
-  let status:word, k:word, w:word, h:word, limit:word, raster:word, size:word, stop:word, capacity:word, out:word;
-  invoke pnm_packet(src, eof, status, k, w, h, limit, raster, size, stop) ?;
-  guard status == 1;
-  capacity = dst.len;
-  guard size <= capacity;
-  if k < 4 {
-    invoke packet_plain_decode(src, raster, stop, dst, k, w, h, limit) ?;
-    goto done;
-  }
-  if k == 4 {
-    out = 0;
-    invoke pnm_copy(src, raster, dst, out, size) ?;
-    goto done;
-  }
+fn pnm_packet_decode(src:bytes, edit dst:mutbytes, eof:word) -> written consumed:word
+  let status k w h limit raster size stop:word
+  status, k, w, h, limit, raster, size, stop = pnm_packet(src, eof)?
+  guard status == 1
+  capacity = dst.len
+  guard size <= capacity
+  if k < 4
+    packet_plain_decode(src, edit raster, stop, dst, k, w, h, limit)?
+    goto done
+  if k == 4
+    out = 0
+    pnm_copy(src, edit raster, dst, edit out, size)?
+    goto done
   # The pinned raw decoder normalizes even samples greater than MAXVAL.
-  out = 0;
-  invoke pnm_samples(src, raster, dst, k, limit, size, out) ?;
-done:
-  written = size;
-  consumed = stop;
-  return ok;
-}
-end
+  out = 0
+  pnm_samples(src, edit raster, dst, k, limit, size, out)?
+  done:
+  written = size
+  consumed = stop
 
 # Once an image has been delivered, stock can discard an unrecognized suffix.
 # Protect a real next magic and keep a split 'P'. The initial one or two
 # unmatched bytes are still a failed packet at EOF, as in the registered parser.
-proc pnm_packet_tail in src:bytes eof:word continuing:word discarded?:word ok = discarded err =
-surface frame {
-  let n:word, pos:word, byte:word, next:word;
-  guard eof <= 1;
-  guard continuing <= 1;
-  n = src.len;
-  guard 0 < n;
-  guard continuing == 1 -> begin, threshold;
-threshold:
-  guard n < 3 -> partial, begin;
-partial:
-  guard eof == 0;
-  discarded = 0;
-  return ok;
-begin:
-  pos = 0;
-  while pos < n {
-    byte = src[pos];
-    guard byte == 80 -> magic, advance;
-  magic:
-    next = pos +% 1;
-    if !(next < n) {
-      guard eof == 0 -> save, advance;
-    }
-    byte = src[next];
-    guard 49 <= byte -> upper, advance;
-  upper:
-    guard byte <= 55 -> save, float;
-  float:
-    guard byte == 70 -> save, lower_f;
-  lower_f:
-    guard byte == 102 -> save, half;
-  half:
-    guard byte == 72 -> save, lower_h;
-  lower_h:
-    guard byte == 104 -> save, advance;
-  save:
-    guard 0 < pos;
-    discarded = pos;
-    return ok;
-  advance:
-    pos = pos +% 1;
-  }
-  discarded = pos;
-  return ok;
-}
-end
+fn pnm_packet_tail(src:bytes, eof continuing:word) -> discarded:word
+  guard eof <= 1
+  guard continuing <= 1
+  n = src.len
+  guard 0 < n
+  guard continuing != 1 else begin
+  guard n < 3 else begin
+  guard eof == 0
+  return 0
+  begin:
+  pos = 0
+  while pos < n
+    byte = src[pos]
+    guard byte == 80 else advance
+    next = pos +% 1
+    if next >= n
+      guard eof == 0 -> save, advance
+    byte = src[next]
+    guard 49 <= byte else advance
+    guard byte > 55 else save
+    guard byte != 70 else save
+    guard byte != 102 else save
+    guard byte != 72 else save
+    guard byte == 104 else advance
+    save:
+    guard 0 < pos
+    return pos
+    advance:
+    pos +%= 1
+  discarded = pos
 
 # Image2 assigns one timestamp tick per packet. FFmpeg's default rawvideo CFR
 # output fills a gap with older and newer pixels and repeats the median of the
 # last three previous-frame counts at EOF. Leading and trailing failed packets
 # alone publish no pixels. The pin suppresses duplication above 3,240,000.
-proc pnm_packet_cadence in eof:word seen:word missed:word a:word b:word c:word previous?:word current?:word ok = previous current err =
-surface frame {
-  let lo:word, hi:word;
-  guard eof <= 1;
-  guard seen <= 1;
-  if eof != 1 {
-    previous = 0;
-    current = 1;
-    guard seen == 0 -> done, gap;
-  gap:
-    guard missed == 0 -> done, limit;
-  limit:
-    if missed < 3240000 {
-      previous = missed -% 1;
-      current = 2;
-      return ok;
-    }
-    current = 0;
-  done:
-    return ok;
-  }
-  current = 0;
-  if a <= b {
-    lo = a;
-    hi = b;
-    goto median;
-  }
-  lo = b;
-  hi = a;
-median:
-  if !(c <= lo) {
-    guard hi <= c -> high, between;
-  }
-  previous = lo;
-  return ok;
-high:
-  previous = hi;
-  return ok;
-between:
-  previous = c;
-  return ok;
-}
-end
+fn pnm_packet_cadence(eof seen missed a b c:word) -> previous current:word
+  guard eof <= 1
+  guard seen <= 1
+  if eof != 1
+    previous = 0
+    current = 1
+    guard seen != 0 else done
+    guard missed != 0 else done
+    if missed < 3240000
+      previous = missed -% 1
+      current = 2
+      return
+    current = 0
+    done:
+    return
+  current = 0
+  if a <= b
+    lo = a
+    hi = b
+    goto median
+  lo = b
+  hi = a
+  median:
+  if c > lo
+    guard hi <= c -> high, between
+  previous = lo
+  return
+  high:
+  previous = hi
+  return
+  between:
+  previous = c

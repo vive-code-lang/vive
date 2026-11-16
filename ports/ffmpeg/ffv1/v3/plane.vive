@@ -4,194 +4,158 @@ import ../rows/range.vive
 
 # Rice begins each context at {error_sum=4, drift=0, bias=0, count=1}.
 # Range contexts instead copy the particular table's initial probabilities.
-proc ffv3_reset in bank:mutbytes initial:bytes coder:word contexts:word used?:word ok = used err =
-surface frame {
-  let i:word, size:word, state:word;
-  if coder == 0 {
-    shl(size, contexts, 3);
-    i = 0;
-  rice_loop:
-    guard i == size -> done, rice_context;
-  rice_context:
-    bank.u64le[i] = 0x0100000000000004;
-    i = i +% 8;
-    goto rice_loop;
-  }
-  shl(size, contexts, 5);
-  i = 0;
-range_loop:
-  guard i == size -> done, copy;
-copy:
-  state = initial.u64le[i];
-  bank.u64le[i] = state;
-  i = i +% 8;
-  goto range_loop;
-done:
-  used = size;
-  return ok;
-}
-end
+fn ffv3_reset(bank:mutbytes, initial:bytes, coder contexts:word) -> used:word
+  if coder == 0
+    size = contexts <<% 3
+    i = 0
+    rice_loop:
+    guard i != size else done
+    bank.u64le[i] = 0x0100000000000004
+    i +%= 8
+    goto rice_loop
+  size = contexts <<% 5
+  i = 0
+  range_loop:
+  guard i != size else done
+  state = initial.u64le[i]
+  bank.u64le[i] = state
+  i +%= 8
+  goto range_loop
+  done:
+  used = size
 
 # Both directions traverse columns in the same order. For decode, row[x]
 # still contains the second previous line until this column is reconstructed.
-private proc ffv3_range_row in src:bytes dst:mutbytes rc:mutbytes table:bytes q:bytes bank:mutbytes row:mutbytes top:bytes older:bytes w:word bits:word write:word ok = err =
-surface frame {
-  let x:word, at:word, left:word, lt:word, t:word, rt:word, ll:word, tt:word, pred:word, ctx:word, sign:word, diff:word, val:word, base:word, big:word, signed:word;
-  x = 0;
-  big = 0;
-  signed = 1;
-  while x != w {
-    shl(at, x, 1);
-    ll = row.u16le[at];
-    lt = top.u16le[at];
-    tt = older.u16le[at];
-    at = at +% 2;
-    left = row.u16le[at];
-    t = top.u16le[at];
-    at = at +% 2;
-    rt = top.u16le[at];
-    sext(left, left, 16);
-    sext(lt, lt, 16);
-    sext(t, t, 16);
-    sext(rt, rt, 16);
-    sext(ll, ll, 16);
-    sext(tt, tt, 16);
-    invoke ffv1_range_predict(q, big, left, lt, t, rt, ll, tt, pred, ctx, sign) ?;
-    shl(base, ctx, 5);
-    if write == 0 {
-      invoke ffv3_get_symbol(src, rc, table, bank, base, signed, diff) ?;
-      invoke ffv1_range_restore(diff, pred, sign, bits, val) ?;
-      row.u16le[at] = val;
-      goto advance;
-    }
-    val = row.u16le[at];
-    invoke ffv1_range_difference(val, pred, sign, bits, diff) ?;
-    invoke ffv3_put_symbol(dst, rc, table, bank, base, diff, signed) ?;
-  advance:
-    drop(val);
-    drop(diff);
-    drop(pred);
-    drop(sign);
-    drop(ctx);
-    x = x +% 1;
-  }
-  return ok;
-}
-end
+private fn ffv3_range_row(src:bytes, edit dst rc:mutbytes, table q:bytes, edit bank:mutbytes, row:mutbytes, top older:bytes, w bits write:word)
+  let pred ctx sign diff:word
+  x = 0
+  big = 0
+  signed = 1
+  while x != w
+    at = x <<% 1
+    ll = row.u16le[at]
+    lt = top.u16le[at]
+    tt = older.u16le[at]
+    at +%= 2
+    left = row.u16le[at]
+    t = top.u16le[at]
+    at +%= 2
+    rt = top.u16le[at]
+    sext(left, left, 16)
+    sext(lt, lt, 16)
+    sext(t, t, 16)
+    sext(rt, rt, 16)
+    sext(ll, ll, 16)
+    sext(tt, tt, 16)
+    pred, ctx, sign = ffv1_range_predict(q, big, left, lt, t, rt, ll, tt)?
+    base = ctx <<% 5
+    if write == 0
+      diff = ffv3_get_symbol(src, edit rc, table, edit bank, base, signed)?
+      invoke ffv1_range_restore(diff, pred, sign, bits, val) ?
+      row.u16le[at] = val
+      goto advance
+    val = row.u16le[at]
+    invoke ffv1_range_difference(val, pred, sign, bits, diff) ?
+    ffv3_put_symbol(edit dst, edit rc, table, edit bank, base, diff, signed)?
+    advance:
+    drop val, diff, pred, sign, ctx
+    x +%= 1
 
 # Input and reconstructed planar samples live in caller-owned, little-endian
 # planes. start is the first byte in this slice; stride spans the whole picture.
-proc ffv3_plane in src:bytes dst:mutbytes rc:mutbytes table:bytes q:bytes bank:mutbytes image:mutbytes row:mutbytes top:mutbytes older:mutbytes w:word h:word start:word stride:word bits:word coder:word write:word pos:word stop:word end?:word ok = end err =
-surface frame {
-  let x:word, y:word, at:word, off:word, step:word, val:word, prev:word, n:word, zero:word, size:word, cell:word, big:word, run:word, last:word, next:word, syms:word, max:word, origin:word;
-  guard 0 < w;
-  guard 0 < h;
-  guard w <= 0x7fffffff;
-  guard h <= 0x7fffffff;
-  if bits != 8 {
-    guard 9 <= bits;
-    guard bits <= 16;
-    step = 2;
-    goto setup;
-  }
-  step = 1;
-setup:
-  max = 1;
-  shl(max, max, bits);
-  zero = 0;
-  origin = 0;
-  cell = 2;
-  big = 0;
-  run = 0;
-  y = 0;
-  shl(size, w, 1);
-  invoke ffv3_fill(older, origin, size, zero) ?;
-  size = size +% 4;
-  invoke ffv3_fill(row, origin, size, zero) ?;
-  invoke ffv3_fill(top, origin, size, zero) ?;
-  size = w *% step;
-  guard size <= stride;
-  n = h -% 1;
-  n = n *% stride;
-  n = n +% size;
-  size = image.len;
-  guard start <= size;
-  size = size -% start;
-  guard n <= size;
-  while y != h {
-    val = top.u16le[2];
-    row.u16le[2] = val;
-    shl(off, w, 1);
-    val = top.u16le[off];
-    off = off +% 2;
-    top.u16le[off] = val;
-    guard write == 0 -> entropy, input;
-  input:
-    x = 0;
-    at = start;
-  load:
-    guard x == w -> entropy, sample;
-  sample:
-    if step == 1 {
-      val = image[at];
-      goto fill;
-    }
-    val = image.u16le[at];
-    guard val < max;
-  fill:
-    shl(off, x, 1);
-    off = off +% 4;
-    row.u16le[off] = val;
-    at = at +% step;
-    x = x +% 1;
-    goto load;
-  entropy:
-    if coder != 0 {
-      invoke ffv3_range_row(src, dst, rc, table, q, bank, row, top, older, w, bits, write) ?;
-      goto store;
-    }
-    if write == 0 {
-      invoke ffv1_line_get(row, top, q, bank, src, w, cell, big, bits, pos, stop, run, last, next, syms) ?;
-      goto cursor;
-    }
-    invoke ffv1_line_put(row, top, older, q, bank, dst, w, cell, big, bits, pos, run, last, next, syms) ?;
-  cursor:
-    pos = last;
-    run = next;
-    drop(last);
-    drop(next);
-    drop(syms);
-  store:
-    x = 0;
-    at = start;
-    val = row.u16le[2];
-    top.u16le[0] = val;
-    while x != w {
-      shl(off, x, 1);
-      off = off +% 2;
-      prev = top.u16le[off];
-      off = off +% 2;
-      val = row.u16le[off];
-      row.u16le[off] = prev;
-      off = off -% 2;
-      top.u16le[off] = val;
-      off = off -% 2;
-      older.u16le[off] = prev;
-      guard write == 1 -> next_pixel, pack;
-    pack:
-      if step == 1 {
-        image[at] = val;
-        goto next_pixel;
-      }
-      image.u16le[at] = val;
-    next_pixel:
-      at = at +% step;
-      x = x +% 1;
-    }
-    start = start +% stride;
-    y = y +% 1;
-  }
-  end = pos;
-  return ok;
-}
-end
+fn ffv3_plane(src:bytes, edit dst rc:mutbytes, table q:bytes, edit bank:mutbytes, image:mutbytes, edit row top older:mutbytes, w h:word, edit start:word, stride bits coder write:word, edit pos:word, stop:word) -> end:word
+  let last next syms:word
+  guard 0 < w
+  guard 0 < h
+  guard w <= 0x7fffffff
+  guard h <= 0x7fffffff
+  if bits != 8
+    guard 9 <= bits
+    guard bits <= 16
+    step = 2
+    goto setup
+  step = 1
+  setup:
+  max = 1
+  max <<%= bits
+  zero = 0
+  origin = 0
+  cell = 2
+  big = 0
+  run = 0
+  y = 0
+  size = w <<% 1
+  ffv3_fill(older, origin, size, zero)?
+  size +%= 4
+  ffv3_fill(row, origin, size, zero)?
+  ffv3_fill(top, origin, size, zero)?
+  size = w *% step
+  guard size <= stride
+  n = (h -% 1) *% stride +% size
+  size = image.len
+  guard start <= size
+  size -%= start
+  guard n <= size
+  while y != h
+    val = top.u16le[2]
+    row.u16le[2] = val
+    off = w <<% 1
+    val = top.u16le[off]
+    off +%= 2
+    top.u16le[off] = val
+    guard write != 0 else entropy
+    x = 0
+    at = start
+    load:
+    guard x != w else entropy
+    if step == 1
+      val = image[at]
+      goto fill
+    val = image.u16le[at]
+    guard val < max
+    fill:
+    off = x <<% 1
+    off +%= 4
+    row.u16le[off] = val
+    at +%= step
+    x +%= 1
+    goto load
+    entropy:
+    if coder != 0
+      ffv3_range_row(src, edit dst, edit rc, table, q, edit bank, row, top, older, w, bits, write)?
+      goto store
+    if write == 0
+      invoke ffv1_line_get(row, top, q, bank, src, w, cell, big, bits, pos, stop, run, last, next, syms) ?
+      goto cursor
+    invoke ffv1_line_put(row, top, older, q, bank, dst, w, cell, big, bits, pos, run, last, next, syms) ?
+    cursor:
+    pos = last
+    run = next
+    drop last, next, syms
+    store:
+    x = 0
+    at = start
+    val = row.u16le[2]
+    top.u16le[0] = val
+    while x != w
+      off = x <<% 1
+      off +%= 2
+      prev = top.u16le[off]
+      off +%= 2
+      val = row.u16le[off]
+      row.u16le[off] = prev
+      off -%= 2
+      top.u16le[off] = val
+      off -%= 2
+      older.u16le[off] = prev
+      guard write != 1 else next_pixel
+      if step == 1
+        image[at] = val
+        goto next_pixel
+      image.u16le[at] = val
+      next_pixel:
+      at +%= step
+      x +%= 1
+    start +%= stride
+    y +%= 1
+  end = pos

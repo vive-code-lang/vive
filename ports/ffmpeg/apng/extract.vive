@@ -2,99 +2,77 @@ import parse.vive
 import ../png_encode.vive
 
 # Copy into an independent buffer. Advance the output offset for the caller.
-proc apng_copy in src:bytes at:word dst:mutbytes pos:word size:word ok = err =
-surface frame {
-  let i:word, end:word, remaining:word, value:word;
-  i = at;
-  end = at +% size;
-word:
-  remaining = end -% i;
-  guard 8 <= remaining -> eight, tail;
-eight:
-  value = src.u64be[i];
-  dst.u64be[pos] = value;
-  i = i +% 8;
-  pos = pos +% 8;
-  goto word;
-tail:
-  if i < end {
-    value = src[i];
-    dst[pos] = value;
-    i = i +% 1;
-    pos = pos +% 1;
-    goto tail;
-  }
-  return ok;
-}
-end
+fn apng_copy(src:bytes, at:word, dst:mutbytes, edit pos:word, size:word)
+  i = at
+  end = at +% size
+  word:
+  remaining = end -% i
+  guard 8 <= remaining else tail
+  value = src.u64be[i]
+  dst.u64be[pos] = value
+  i +%= 8
+  pos +%= 8
+  goto word
+  tail:
+  if i < end
+    value = src[i]
+    dst[pos] = value
+    i +%= 1
+    pos +%= 1
+    goto tail
 
-private proc apng_copy_global in src:bytes chunk:word dst:mutbytes pos:word ok = err =
-surface frame {
-  let kind:word, n:word, data:word, next:word, total:word;
-  if chunk != 0 {
-    invoke png_file_chunk(src, chunk, kind, n, data, next) ?;
-    total = next -% chunk;
-    invoke apng_copy(src, chunk, dst, pos, total) ?;
-  }
-  return ok;
-}
-end
+private fn apng_copy_global(src:bytes, chunk:word, edit dst:mutbytes, edit pos:word)
+  let kind n data next:word
+  if chunk != 0
+    invoke png_file_chunk(src, chunk, kind, n, data, next) ?
+    total = next -% chunk
+    apng_copy(src, chunk, dst, edit pos, total)?
 
 # The static decoder receives an ordinary PNG with this frame's dimensions,
 # the shared sample layout/palette, and the same compressed stream. A frame
 # can have any number of fdAT chunks, each contributing bytes after its seqno.
-proc apng_static in src:bytes dst:mutbytes start:word end:word w:word h:word pal:word trns:word written?:word ok = written err =
-surface frame {
-  let pos:word, at:word, offset:word, count:word, n:word, kind:word, data:word, next:word, total:word, framed:word;
-  dst.u64be[0] = 0x89504e470d0a1a0a;
-  dst.u32be[16] = w;
-  dst.u32be[20] = h;
-  at = 24;
-  pos = 24;
-  count = 5;
-  invoke apng_copy(src, at, dst, pos, count) ?;
-  kind = 0x49484452;
-  n = 13;
-  invoke png_encode_chunk(dst[8,25], kind, n, framed) ?;
-  drop(framed);
-  pos = 33;
-  invoke apng_copy_global(src, pal, dst, pos) ?;
-  invoke apng_copy_global(src, trns, dst, pos) ?;
-  at = start;
-  drop(kind);
-  drop(n);
-  while at < end {
-    invoke png_file_chunk(src, at, kind, n, data, next) ?;
-    guard next <= end;
-    if kind == 0x49444154 {
-      total = next -% at;
-      invoke apng_copy(src, at, dst, pos, total) ?;
-      goto advance;
-    }
-    guard kind == 0x66644154 -> fdat, advance;
-  fdat:
-    guard 4 <= n;
-    n = n -% 4;
-    data = data +% 4;
-    offset = pos +% 8;
-    invoke apng_copy(src, data, dst, offset, n) ?;
-    kind = 0x49444154;
-    total = n +% 12;
-    invoke png_encode_chunk(dst[pos,total], kind, n, framed) ?;
-    pos = pos +% framed;
-    drop(framed);
-  advance:
-    at = next;
-    drop(kind);
-    drop(n);
-    drop(data);
-    drop(next);
-  }
-  guard at == end;
-  kind = 0x49454e44;
-  n = 0;
-  invoke png_encode_chunk(dst[pos,12], kind, n, framed) ?;
-  written = pos +% framed;
-  return ok;
-}
-end
+fn apng_static(src:bytes, edit dst:mutbytes, start end w h pal trns:word) -> written:word
+  let data next framed:word
+  dst.u64be[0] = 0x89504e470d0a1a0a
+  dst.u32be[16] = w
+  dst.u32be[20] = h
+  at = 24
+  pos = 24
+  count = 5
+  apng_copy(src, at, dst, edit pos, count)?
+  kind = 0x49484452
+  n = 13
+  invoke png_encode_chunk(dst[8,25], kind, n, framed) ?
+  drop(framed)
+  pos = 33
+  apng_copy_global(src, pal, edit dst, edit pos)?
+  apng_copy_global(src, trns, edit dst, edit pos)?
+  at = start
+  drop(kind)
+  drop(n)
+  while at < end
+    invoke png_file_chunk(src, at, kind, n, data, next) ?
+    guard next <= end
+    if kind == 0x49444154
+      total = next -% at
+      apng_copy(src, at, dst, edit pos, total)?
+      goto advance
+    guard kind == 0x66644154 else advance
+    guard 4 <= n
+    n -%= 4
+    data +%= 4
+    offset = pos +% 8
+    apng_copy(src, data, dst, edit offset, n)?
+    kind = 0x49444154
+    total = n +% 12
+    invoke png_encode_chunk(dst[pos,total], kind, n, framed) ?
+    pos +%= framed
+    drop(framed)
+    advance:
+    at = next
+    drop kind, n, data, next
+  guard at == end
+  kind = 0x49454e44
+  n = 0
+  invoke png_encode_chunk(dst[pos,12], kind, n, framed) ?
+  written = pos +% framed

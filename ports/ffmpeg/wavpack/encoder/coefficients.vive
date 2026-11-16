@@ -4,155 +4,121 @@ import ../../../../core/std/byte_io.vive
 
 # The encoder clips its predictor weights to [-1024, 1024]. Positive values
 # get the same small correction as the publisher before rounding to eight bits.
-private proc store_weight in input:word code?:word ok = code err =
-surface frame {
-  let value:word, sign:word, n:word;
-  sext(value, input, 32);
-  sign = value >> 63;
-  if sign != 0 {
-    n = 0 -% value;
-    select.lt(n, 1024, n, 1024, n);
-    value = 0 -% n;
-    goto round;
-  }
-  select.lt(value, 1024, value, 1024, value);
-  n = value +% 64;
-  n = n >> 7;
-  value = value -% n;
-round:
-  value = value +% 4;
-  sar(value, value, 3, 32);
-  code = value & 255;
-  return ok;
-}
-end
+private fn store_weight(input:word) -> code:word
+  sext(value, input, 32)
+  sign = value >> 63
+  if sign != 0
+    n = 0 -% value
+    select.lt(n, 1024, n, 1024, n)
+    value = 0 -% n
+    goto round
+  select.lt(value, 1024, value, 1024, value)
+  n = value +% 64 >> 7
+  value -%= n
+  round:
+  value +%= 4
+  sar(value, value, 3, 32)
+  code = value & 255
 
-private proc read_weight in passes:bytes at:word big:word code?:word ok = code err =
-surface frame {
-  let value:word;
-  invoke read_u32_order(passes, at, big, value) ?;
-  invoke store_weight(value, code) ?;
-  return ok;
-}
-end
+private fn read_weight(passes:bytes, at big:word) -> code:word
+  let value:word
+  invoke read_u32_order(passes, at, big, value) ?
+  code = store_weight(value)?
 
-private proc write_weight in dst:mutbytes pos:word passes:mutbytes at:word big:word ok = err =
-surface frame {
-  let packed:word, value:word, sign:word, n:word;
-  invoke read_weight(passes, at, big, packed) ?;
-  dst.u8[pos] = packed;
-  sext(value, packed, 8);
-  shl(value, value, 3);
-  sign = value >> 63;
-  if sign == 0 {
-    n = value +% 64;
-    n = n >> 7;
-    value = value +% n;
-  }
-  value = value & 0xffffffff;
-  invoke write_u32_order(passes, at, big, value) ?;
-  return ok;
-}
-end
+private fn write_weight(dst:mutbytes, pos:word, edit passes:mutbytes, at big:word)
+  let packed:word
+  packed = read_weight(passes, at, big)?
+  dst.u8[pos] = packed
+  sext(value, packed, 8)
+  value <<%= 3
+  sign = value >> 63
+  if sign == 0
+    n = value +% 64 >> 7
+    value +%= n
+  value &= 0xffffffff
+  write_u32_order(passes, at, big, value)?
 
 # The first record names the passes in encode order. The following record
 # omits trailing zero weights. Restore every quantized weight before running
 # the compressor's predictor so its history agrees with the decoder.
-proc wv_term_weights in dst:mutbytes passes:mutbytes count:word stride:word flags:word big:word used?:word ok = used err =
-surface frame {
-  let last:word, index:word, row:word, addr:word, l:word, r:word, value:word, delta:word, mono:word, channels:word, extent:word, terms:word, weight:word, width:word, total:word, at:word, pos:word, n:word;
-  guard count <= 16;
-  guard 16 <= stride;
-  guard stride <= 0xffffffff;
-  n = count *% stride;
-  extent = passes.len;
-  guard n <= extent;
-  mono = flags & 0x40000004;
-  select.eq(channels, mono, 0, 2, 1);
-  last = count;
-search:
-  guard last == 0 -> lengths, previous;
-previous:
-  index = last -% 1;
-  row = index *% stride;
-  addr = row +% 8;
-  invoke read_weight(passes, addr, big, l) ?;
-  if l == 0 {
-    if channels != 1 {
-      addr = addr +% 4;
-      invoke read_weight(passes, addr, big, r) ?;
-      guard r == 0 -> trim_right, found_right;
-    trim_right:
-      drop(r);
-    }
-    drop(l);
-    last = index;
-    goto search;
-  found_right:
-    drop(r);
-  }
-  drop(l);
-  goto lengths;
-lengths:
-  terms = count +% 1;
-  terms = terms & 0xfffffffe;
-  at = terms +% 2;
-  weight = last *% channels;
-  width = weight +% 1;
-  width = width & 0xfffffffe;
-  total = at +% 2;
-  total = total +% width;
-  extent = dst.len;
-  guard total <= extent;
-  invoke wv_short_record(dst, 0, 2, count) ?;
-  invoke wv_short_record(dst, at, 3, weight) ?;
-  index = 0;
-  pos = 2;
-term:
-  guard index < count else weights;
-  row = index *% stride;
-  invoke read_u32_order(passes, row, big, delta) ?;
-  addr = row +% 4;
-  invoke read_u32_order(passes, addr, big, value) ?;
-  n = value +% 5;
-  n = n & 31;
-  shl(row, delta, 5);
-  n = n | row;
-  dst.u8[pos] = n;
-  drop(value);
-  drop(delta);
-  pos = pos +% 1;
-  index = index +% 1;
-  goto term;
-weights:
-  if pos != at {
-    dst.u8[pos] = 0;
-  }
-  pos = at +% 2;
-  index = 0;
-set_weight:
-  guard index < count else pad;
-  row = index *% stride;
-  addr = row +% 8;
-  if index < last {
-    invoke write_weight(dst, pos, passes, addr, big) ?;
-    pos = pos +% 1;
-    guard channels == 1 -> advance, right;
-  right:
-    addr = addr +% 4;
-    invoke write_weight(dst, pos, passes, addr, big) ?;
-    pos = pos +% 1;
-    goto advance;
-  }
-  passes.u64le[addr] = 0;
-advance:
-  index = index +% 1;
-  goto set_weight;
-pad:
-  if pos != total {
-    dst.u8[pos] = 0;
-  }
-  used = total;
-  return ok;
-}
-end
+fn wv_term_weights(edit dst passes:mutbytes, count stride flags big:word) -> used:word
+  let l r value delta:word
+  guard count <= 16
+  guard 16 <= stride
+  guard stride <= 0xffffffff
+  n = count *% stride
+  extent = passes.len
+  guard n <= extent
+  mono = flags & 0x40000004
+  select.eq(channels, mono, 0, 2, 1)
+  last = count
+  search:
+  guard last != 0 else lengths
+  index = last -% 1
+  row = index *% stride
+  addr = row +% 8
+  l = read_weight(passes, addr, big)?
+  if l == 0
+    if channels != 1
+      addr +%= 4
+      r = read_weight(passes, addr, big)?
+      guard r == 0 else found_right
+      drop(r)
+    drop(l)
+    last = index
+    goto search
+    found_right:
+    drop(r)
+  drop(l)
+  lengths:
+  terms = count +% 1 & 0xfffffffe
+  at = terms +% 2
+  weight = last *% channels
+  width = weight +% 1 & 0xfffffffe
+  total = at +% 2 +% width
+  extent = dst.len
+  guard total <= extent
+  wv_short_record(dst, 0, 2, count)?
+  wv_short_record(dst, at, 3, weight)?
+  index = 0
+  pos = 2
+  term:
+  guard index < count else weights
+  row = index *% stride
+  invoke read_u32_order(passes, row, big, delta) ?
+  addr = row +% 4
+  invoke read_u32_order(passes, addr, big, value) ?
+  n = value +% 5 & 31
+  row = delta <<% 5
+  n |= row
+  dst.u8[pos] = n
+  drop(value)
+  drop(delta)
+  pos +%= 1
+  index +%= 1
+  goto term
+  weights:
+  if pos != at
+    dst.u8[pos] = 0
+  pos = at +% 2
+  index = 0
+  set_weight:
+  guard index < count else pad
+  row = index *% stride
+  addr = row +% 8
+  if index < last
+    write_weight(dst, pos, edit passes, addr, big)?
+    pos +%= 1
+    guard channels != 1 else advance
+    addr +%= 4
+    write_weight(dst, pos, edit passes, addr, big)?
+    pos +%= 1
+    goto advance
+  passes.u64le[addr] = 0
+  advance:
+  index +%= 1
+  goto set_weight
+  pad:
+  if pos != total
+    dst.u8[pos] = 0
+  used = total

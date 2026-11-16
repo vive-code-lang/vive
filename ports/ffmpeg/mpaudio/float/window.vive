@@ -4,156 +4,130 @@
 
 # DCT32 replaces the first 32 samples in the current circular history segment.
 # Keep it separate until the whole output slot is accepted.
-private proc dot8 in history:bytes dct:bytes win:bytes p:word w:word step:word subtract:word initial:word result?:word ok = result err =
-surface frame {
-  let i:word, sample:word, weight:word, at:word, pos:word, coeff:word, x:f32, y:f32, prod:f32, sum:f32;
-  fp.from_bits(sum, initial) ?;
-  pos = p;
-  coeff = w;
-  i = 0;
-tap:
-  shl(at, pos, 2);
-  if pos < 32 {
-    sample = dct.u32le[at];
-    goto weight_at;
-  }
-  sample = history.u32le[at];
-weight_at:
-  shl(at, coeff, 2);
-  weight = win.u32le[at];
-  fp.from_bits(x, sample) ?;
-  fp.from_bits(y, weight) ?;
-  fp.mul(prod, x, y);
-  if subtract == 0 {
-    fp.add(sum, sum, prod);
-    goto advance;
-  }
-  fp.sub(sum, sum, prod);
-advance:
-  i = i +% 1;
-  pos = pos +% 64;
-  coeff = coeff +% step;
-  guard i < 8 -> tap, done;
-done:
-  fp.bits(result, sum);
-  return ok;
-}
-end
+private fn dot8(history dct win:bytes, p w step subtract initial:word) -> result:word
+  let x y prod sum:f32
+  fp.from_bits(sum, initial) ?
+  pos = p
+  coeff = w
+  i = 0
+  tap:
+  at = pos <<% 2
+  if pos < 32
+    sample = dct.u32le[at]
+    goto weight_at
+  sample = history.u32le[at]
+  weight_at:
+  at = coeff <<% 2
+  weight = win.u32le[at]
+  fp.from_bits(x, sample) ?
+  fp.from_bits(y, weight) ?
+  fp.mul(prod, x, y)
+  if subtract == 0
+    fp.add(sum, sum, prod)
+    goto advance
+  fp.sub(sum, sum, prod)
+  advance:
+  i +%= 1
+  pos +%= 64
+  coeff +%= step
+  guard i >= 8 else tap
+  fp.bits(result, sum)
 
-private proc store_sample in pcm:mutbytes sample:word word:word ok = err =
-surface frame {
-  let at:word;
-  shl(at, sample, 2);
-  pcm.u32le[at] = word;
-  return ok;
-}
-end
+private fn store_sample(pcm:mutbytes, sample word:word)
+  at = sample <<% 2
+  pcm.u32le[at] = word
 
 # path 0 uses the scalar FFmpeg accumulation order. The SSE callback uses
 # two independent partial sums. Paths 1 (planar) and 2 (interleaved) differ
 # in their treatment of signed zero on the first sample.
-proc mp3_float_window in history:bytes dct:bytes win:bytes pcm:mutbytes path:word dither:word produced?:word ok = produced err =
-surface frame {
-  let n:word, i:word, p:word, w:word, j:word, a:word, b:word, c:word, d:word, zero:word;
-  let left:f32, right:f32, out:f32, start:f32;
-  let one:word, sixteen:word, middle_base:word, first_end:word, pitch:word;
-  let plus_flag:word, acc_empty:word;
-  plus_flag = 0;
-  acc_empty = 0;
-  one = 1;
-  sixteen = 16;
-  middle_base = 32;
-  first_end = 48;
-  pitch = 64;
-  guard path <= 2;
-  n = history.len;
-  guard 2048 <= n;
-  n = dct.len;
-  guard 128 <= n;
-  n = win.len;
-  guard 3072 <= n;
-  n = pcm.len;
-  guard 128 <= n;
-  zero = 0;
-  if path == 0 {
-    guard dither <= 0xffffffff;
-    if !(dither < 0x80000000) {
-      n = 0x100000000 -% dither;
-      fp.of_word(start, n);
-      fp.neg(start, start);
-      goto dither_ready;
-    }
-    fp.of_word(start, dither);
-  dither_ready:
-    fp.bits(n, start);
-    invoke dot8(history, dct, win, sixteen, zero, pitch, plus_flag, n, a) ?;
-    invoke dot8(history, dct, win, first_end, middle_base, pitch, one, a, b) ?;
-    goto first_ready;
-  }
-  invoke dot8(history, dct, win, sixteen, zero, pitch, one, acc_empty, a) ?;
-  invoke dot8(history, dct, win, first_end, middle_base, pitch, plus_flag, a, b) ?;
-  fp.from_bits(right, b) ?;
-  if path == 1 {
-    fp.from_bits(left, zero) ?;
-    fp.sub(out, left, right);
-    goto zero_ready;
-  }
-  fp.neg(out, right);
-zero_ready:
-  fp.bits(b, out);
-first_ready:
-  invoke store_sample(pcm, zero, b) ?;
-  drop(a);
-  drop(b);
-  i = 1;
-pair:
-  p = 16 +% i;
-  j = 16 -% i;
-  if path == 0 {
-    invoke dot8(history, dct, win, p, i, pitch, plus_flag, acc_empty, a) ?;
-    w = 32 -% i;
-    invoke dot8(history, dct, win, p, w, pitch, one, acc_empty, c) ?;
-    p = 48 -% i;
-    w = 32 +% i;
-    invoke dot8(history, dct, win, p, w, pitch, one, a, b) ?;
-    w = 64 -% i;
-    invoke dot8(history, dct, win, p, w, pitch, one, c, d) ?;
-    fp.from_bits(left, zero) ?;
-    fp.from_bits(right, d) ?;
-    fp.add(out, left, right);
-    fp.bits(d, out);
-    goto write_pair;
-  }
-  invoke dot8(history, dct, win, p, i, pitch, one, acc_empty, a) ?;
-  w = 512 +% i;
-  invoke dot8(history, dct, win, p, w, sixteen, one, acc_empty, c) ?;
-  p = 32 +% j;
-  w = 48 +% j;
-  invoke dot8(history, dct, win, p, w, pitch, one, acc_empty, b) ?;
-  w = 640 +% j;
-  invoke dot8(history, dct, win, p, w, sixteen, one, acc_empty, d) ?;
-  fp.from_bits(left, d) ?;
-  fp.from_bits(right, a) ?;
-  fp.sub(out, left, right);
-  fp.from_bits(left, b) ?;
-  fp.from_bits(right, c) ?;
-  fp.bits(b, out);
-  fp.add(out, left, right);
-  fp.bits(d, out);
-write_pair:
-  invoke store_sample(pcm, i, b) ?;
-  j = 32 -% i;
-  invoke store_sample(pcm, j, d) ?;
-  drop(a);
-  drop(b);
-  drop(c);
-  drop(d);
-  i = i +% 1;
-  guard i < 16 -> pair, middle;
-middle:
-  invoke dot8(history, dct, win, middle_base, first_end, pitch, one, acc_empty, a) ?;
-  invoke store_sample(pcm, sixteen, a) ?;
-  produced = 32;
-  return ok;
-}
-end
+fn mp3_float_window(history dct win:bytes, edit pcm:mutbytes, path dither:word) -> produced:word
+  let a b c d:word
+  let left right out start:f32
+  plus_flag = 0
+  acc_empty = 0
+  one = 1
+  sixteen = 16
+  middle_base = 32
+  first_end = 48
+  pitch = 64
+  guard path <= 2
+  n = history.len
+  guard 2048 <= n
+  n = dct.len
+  guard 128 <= n
+  n = win.len
+  guard 3072 <= n
+  n = pcm.len
+  guard 128 <= n
+  zero = 0
+  if path == 0
+    guard dither <= 0xffffffff
+    if dither >= 0x80000000
+      n = 0x100000000 -% dither
+      fp.of_word(start, n)
+      fp.neg(start, start)
+      goto dither_ready
+    fp.of_word(start, dither)
+    dither_ready:
+    fp.bits(n, start)
+    a = dot8(history, dct, win, sixteen, zero, pitch, plus_flag, n)?
+    b = dot8(history, dct, win, first_end, middle_base, pitch, one, a)?
+    goto first_ready
+  a = dot8(history, dct, win, sixteen, zero, pitch, one, acc_empty)?
+  b = dot8(history, dct, win, first_end, middle_base, pitch, plus_flag, a)?
+  fp.from_bits(right, b) ?
+  if path == 1
+    fp.from_bits(left, zero) ?
+    fp.sub(out, left, right)
+    goto zero_ready
+  fp.neg(out, right)
+  zero_ready:
+  fp.bits(b, out)
+  first_ready:
+  store_sample(pcm, zero, b)?
+  drop(a)
+  drop(b)
+  i = 1
+  pair:
+  p = 16 +% i
+  j = 16 -% i
+  if path == 0
+    a = dot8(history, dct, win, p, i, pitch, plus_flag, acc_empty)?
+    w = 32 -% i
+    c = dot8(history, dct, win, p, w, pitch, one, acc_empty)?
+    p = 48 -% i
+    w = 32 +% i
+    b = dot8(history, dct, win, p, w, pitch, one, a)?
+    w = 64 -% i
+    d = dot8(history, dct, win, p, w, pitch, one, c)?
+    fp.from_bits(left, zero) ?
+    fp.from_bits(right, d) ?
+    fp.add(out, left, right)
+    fp.bits(d, out)
+    goto write_pair
+  a = dot8(history, dct, win, p, i, pitch, one, acc_empty)?
+  w = 512 +% i
+  c = dot8(history, dct, win, p, w, sixteen, one, acc_empty)?
+  p = 32 +% j
+  w = 48 +% j
+  b = dot8(history, dct, win, p, w, pitch, one, acc_empty)?
+  w = 640 +% j
+  d = dot8(history, dct, win, p, w, sixteen, one, acc_empty)?
+  fp.from_bits(left, d) ?
+  fp.from_bits(right, a) ?
+  fp.sub(out, left, right)
+  fp.from_bits(left, b) ?
+  fp.from_bits(right, c) ?
+  fp.bits(b, out)
+  fp.add(out, left, right)
+  fp.bits(d, out)
+  write_pair:
+  store_sample(pcm, i, b)?
+  j = 32 -% i
+  store_sample(pcm, j, d)?
+  drop a, b, c, d
+  i +%= 1
+  guard i >= 16 else pair
+  a = dot8(history, dct, win, middle_base, first_end, pitch, one, acc_empty)?
+  store_sample(pcm, sixteen, a)?
+  produced = 32

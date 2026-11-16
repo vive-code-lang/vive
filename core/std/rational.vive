@@ -13,14 +13,10 @@ surface {
 }
 end
 
-proc word_fraction in num:word den:word n?:word d?:word ok = n d err =
-surface frame {
-  let divisor:word, remainder:word, quotient:word;
-  guard 0 < den;
-  invoke word_gcd(num, den, divisor) ?;
-  divmod(quotient, remainder, num, divisor) ?;
-  divmod(d, remainder, den, divisor) ?;
-  n = quotient;
-  return ok;
-}
-end
+fn word_fraction(num den:word) -> n d:word
+  let divisor:word
+  guard 0 < den
+  invoke word_gcd(num, den, divisor) ?
+  divmod(quotient, remainder, num, divisor) ?
+  divmod(d, remainder, den, divisor) ?
+  n = quotient

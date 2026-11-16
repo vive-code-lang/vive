@@ -1,29 +1,23 @@
 # Integer fields use low bits first. Prefix codes use the bit order they
 # arrive in and accumulate their canonical codes from the most significant end.
-proc webp_read in src:bytes pos:word width:word value?:word ok = value err =
-surface frame {
-  let left:word, at:word, offset:word, take:word, shift:word, byte:word, mask:word, bits:word, result:word;
-  guard width <= 24;
-  result = 0;
-  shift = 0;
-  left = width;
-  while 0 < left {
-    at = pos >> 3;
-    offset = pos & 7;
-    byte = src[at];
-    take = 8 -% offset;
-    select.lt(take, left, take, left, take);
-    shl(mask, 1, take);
-    mask = mask -% 1;
-    shr(bits, byte, offset);
-    bits = bits & mask;
-    shl(bits, bits, shift);
-    result = result +% bits;
-    pos = pos +% take;
-    shift = shift +% take;
-    left = left -% take;
-  }
-  value = result;
-  return ok;
-}
-end
+fn webp_read(src:bytes, edit pos:word, width:word) -> value:word
+  guard width <= 24
+  result = 0
+  shift = 0
+  left = width
+  while 0 < left
+    at = pos >> 3
+    offset = pos & 7
+    byte = src[at]
+    take = 8 -% offset
+    select.lt(take, left, take, left, take)
+    mask = 1 <<% take
+    mask -%= 1
+    bits = byte >>% offset
+    bits &= mask
+    bits <<%= shift
+    result +%= bits
+    pos +%= take
+    shift +%= take
+    left -%= take
+  value = result

@@ -1,73 +1,46 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 # Classify the low 32 bits as a binary32 encoding. The upper word bits are ignored.
-proc f32_bits_is_finite in bits:word yes?:word ok = yes err =
-surface frame {
-  let exponent:word;
-  exponent = bits & 2139095040;
-  select.eq(yes, exponent, 2139095040, 0, 1);
-  return ok;
-}
-end
+fn f32_bits_is_finite(bits:word) -> yes:word
+  exponent = bits & 2139095040
+  select.eq(yes, exponent, 2139095040, 0, 1)
 
 # The all-ones binary64 exponent covers both infinities and all NaN payloads.
-proc f64_bits_is_finite in bits:word yes?:word ok = yes err =
-surface frame {
-  let exponent:word;
-  exponent = bits & 9218868437227405312;
-  select.eq(yes, exponent, 9218868437227405312, 0, 1);
-  return ok;
-}
-end
+fn f64_bits_is_finite(bits:word) -> yes:word
+  exponent = bits & 9218868437227405312
+  select.eq(yes, exponent, 9218868437227405312, 0, 1)
 
 # Finite magnitudes are ordered as unsigned words. Negative encodings reverse
 # that order. Both zero encodings compare equal and neither NaN compares true.
-proc f64_bits_ge in left:word right:word yes?:word ok = yes err =
-surface frame {
-  let a:word, b:word;
-  a = left & 0x7fffffffffffffff;
-  guard 0x7ff0000000000000 < a -> miss, right_nan;
-right_nan:
-  b = right & 0x7fffffffffffffff;
-  guard 0x7ff0000000000000 < b -> miss, zeros;
-zeros:
-  a = a | b;
-  guard a == 0 -> hit, sign;
-sign:
-  if left < 0x8000000000000000 {
-    guard right < 0x8000000000000000 -> ascending, hit;
-  }
-  guard right < 0x8000000000000000 -> miss, descending;
-ascending:
-  guard left < right -> miss, hit;
-descending:
-  guard right < left -> miss, hit;
-hit:
-  yes = 1;
-  return ok;
-miss:
-  yes = 0;
-  return ok;
-}
-end
+fn f64_bits_ge(left right:word) -> yes:word
+  a = left & 0x7fffffffffffffff
+  guard 0x7ff0000000000000 >= a else miss
+  b = right & 0x7fffffffffffffff
+  guard 0x7ff0000000000000 >= b else miss
+  a |= b
+  guard a != 0 else hit
+  if left < 0x8000000000000000
+    guard right < 0x8000000000000000 -> ascending, hit
+  guard right < 0x8000000000000000 -> miss, descending
+  ascending:
+  guard left < right -> miss, hit
+  descending:
+  guard right >= left else miss
+  hit:
+  return 1
+  miss:
+  yes = 0
 
 # Test the complete little-endian binary32 fields in a byte view. Ignore the
 # final one to three bytes, which cannot contribute an arithmetic operand.
-proc f32_view_finite in data:bytes ok = err =
-surface frame {
-  let n:word, end:word, i:word, bits:word, special:word, any:word;
-  n = data.len;
-  end = n & 0xfffffffffffffffc;
-  i = 0;
-  any = 0;
-  while i < end {
-    bits = data.u32le[i];
-    bits = bits & 0x7f800000;
-    special = bits == 0x7f800000;
-    any = any | special;
-    i = i +% 4;
-  }
-  guard any == 0;
-  return ok;
-}
-end
+fn f32_view_finite(data:bytes)
+  end = data.len & 0xfffffffffffffffc
+  i = 0
+  any = 0
+  while i < end
+    bits = data.u32le[i]
+    bits &= 0x7f800000
+    special = bits == 0x7f800000
+    any |= special
+    i +%= 4
+  guard any == 0

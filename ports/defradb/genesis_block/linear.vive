@@ -4,48 +4,32 @@ import value.vive
 import ../cid_parse/decode.vive
 
 # A predecessor is one typed CID. Re-encode it before writing its DAG-CBOR tag.
-private proc canonical_head in input:bytes frame:mutbytes size?:word ok = size err =
-surface frame {
-  let status:word, version:word, codec:word, hash:word, offset:word, length:word, consumed:word, limit:word;
-  invoke decode(input, status, version, codec, hash, offset, length, consumed) ?;
-  guard status == 0;
-  limit = input.len;
-  guard consumed == limit;
-  invoke encode(version, codec, hash, input[offset,length], frame, size) ?;
-  return ok;
-}
-end
+private fn canonical_head(input:bytes, edit frame:mutbytes) -> size:word
+  let status version codec hash offset length consumed:word
+  status, version, codec, hash, offset, length, consumed = decode(input)?
+  guard status == 0
+  limit = input.len
+  guard consumed == limit
+  invoke encode(version, codec, hash, input[offset,length], frame, size) ?
 
-proc previous_head_at in output:mutbytes cursor:word input:bytes scratch:mutbytes written?:word ok = written err =
-surface frame {
-  let width:word;
-  invoke canonical_head(input, scratch, width) ?;
-  invoke cbor_single_head_at(output, cursor, scratch[0,width], written) ?;
-  return ok;
-}
-end
+fn previous_head_at(edit output:mutbytes, cursor:word, input:bytes, edit scratch:mutbytes) -> written:word
+  let width:word
+  width = canonical_head(input, edit scratch)?
+  invoke cbor_single_head_at(output, cursor, scratch[0,width], written) ?
 
 # Advance the document independently of the field heights and link just the writes.
-proc updated_links in version:bytes old_parent:bytes document_priority:word count:word name_a:bytes frame_a:bytes name_b:bytes frame_b:bytes parent:mutbytes scratch:mutbytes written?:word ok = written err =
-surface frame {
-  let next:word, delta_end:word, links:word;
-  guard document_priority < 0xffffffffffffffff;
-  next = document_priority +% 1;
-  invoke composite_delta_block(3, version, next, 1, parent, delta_end) ?;
-  invoke previous_head_at(parent, delta_end, old_parent, scratch, links) ?;
-  invoke composite_links(parent, links, count, name_a, frame_a, name_b, frame_b, scratch, written) ?;
-  return ok;
-}
-end
+fn updated_links(version old_parent:bytes, document_priority count:word, name_a frame_a name_b frame_b:bytes, edit parent scratch:mutbytes) -> written:word
+  let delta_end links:word
+  guard document_priority < 0xffffffffffffffff
+  next = document_priority +% 1
+  invoke composite_delta_block(3, version, next, 1, parent, delta_end) ?
+  links = previous_head_at(edit parent, delta_end, old_parent, edit scratch)?
+  written = composite_links(edit parent, links, count, name_a, frame_a, name_b, frame_b, edit scratch)?
 
 # Finish a linear update by hashing the field and linking it in the next composite.
-proc update_composite in version:bytes name:bytes field:bytes old_parent:bytes document_priority:word parent:mutbytes work:mutbytes written?:word ok = written err =
-surface frame {
-  let size:word;
-  invoke document_block_cid(field, work[0,136], work[136,36]) ?;
-  invoke updated_links(version, old_parent, document_priority, 1, name, work[136,36], name, work[136,36], parent, work[0,136], size) ?;
-  invoke document_block_cid(parent[0,size], work[0,136], work[172,36]) ?;
-  written = size;
-  return ok;
-}
-end
+fn update_composite(version name field old_parent:bytes, document_priority:word, edit parent work:mutbytes) -> written:word
+  let size:word
+  invoke document_block_cid(field, work[0,136], work[136,36]) ?
+  invoke updated_links(version, old_parent, document_priority, 1, name, work[136,36], name, work[136,36], parent, work[0,136], size) ?
+  invoke document_block_cid(parent[0,size], work[0,136], work[172,36]) ?
+  written = size

@@ -6,78 +6,62 @@ private foreign trusted nounwind proc entry c mov_seek_entry in view:word i:word
 
 # left stores one plus the native lower bound, so zero represents "before
 # the first entry." Packets are indexed in decode order within one track.
-proc mov_seek_index in view:word count:word timestamp:word selected?:word ok = selected err =
-surface frame {
-  let left:word, right:word, middle:word, tail:word, wanted:word, ts:word, flags:word, norm:word, bit:word, sum:word;
-  guard 0 < count;
-  wanted = timestamp ^ 0x8000000000000000;
-  left = 0;
-  right = count;
-  tail = count -% 1;
-  invoke entry(view, tail, ts, flags) ?;
-  norm = ts ^ 0x8000000000000000;
-  guard norm < wanted -> tail_result, bounds;
-tail_result:
-  middle = tail;
-  goto key;
-bounds:
-  if left < right {
-    sum = left +% right;
-    sum = sum -% 1;
-    middle = sum >> 1;
-    drop(ts);
-    drop(flags);
-    invoke entry(view, middle, ts, flags) ?;
-  candidate:
-    bit = flags & 2;
-    guard bit == 0 -> compare, can_advance;
-  can_advance:
-    guard middle < right -> not_last, compare;
-  not_last:
-    guard middle < tail -> advance, compare;
-  advance:
-    middle = middle +% 1;
-    drop(ts);
-    drop(flags);
-    invoke entry(view, middle, ts, flags) ?;
-    guard middle == right -> crossed, candidate;
-  crossed:
-    norm = ts ^ 0x8000000000000000;
-    guard norm < wanted -> candidate, rewind;
-  rewind:
-    middle = right -% 1;
-    drop(ts);
-    drop(flags);
-    invoke entry(view, middle, ts, flags) ?;
-  compare:
-    norm = ts ^ 0x8000000000000000;
-    guard norm < wanted -> lower, upper;
-  upper:
-    right = middle;
-    guard norm == wanted -> lower, bounds;
-  lower:
-    left = middle +% 1;
-    goto bounds;
-  }
-  if left == 0 {
-    selected = 0;
-    return ok;
-  }
-  middle = left -% 1;
-  drop(ts);
-  drop(flags);
-  invoke entry(view, middle, ts, flags) ?;
-key:
-  bit = flags & 1;
-  if bit != 1 {
-    guard 0 < middle;
-    middle = middle -% 1;
-    drop(ts);
-    drop(flags);
-    invoke entry(view, middle, ts, flags) ?;
-    goto key;
-  }
-  selected = middle;
-  return ok;
-}
-end
+fn mov_seek_index(view count timestamp:word) -> selected:word
+  let ts flags:word
+  guard 0 < count
+  wanted = timestamp ^ 0x8000000000000000
+  left = 0
+  right = count
+  tail = count -% 1
+  invoke entry(view, tail, ts, flags) ?
+  norm = ts ^ 0x8000000000000000
+  guard norm < wanted else bounds
+  middle = tail
+  goto key
+  bounds:
+  if left < right
+    sum = left +% right -% 1
+    middle = sum >> 1
+    drop(ts)
+    drop(flags)
+    invoke entry(view, middle, ts, flags) ?
+    candidate:
+    bit = flags & 2
+    guard bit != 0 else compare
+    guard middle < right else compare
+    guard middle < tail else compare
+    middle +%= 1
+    drop(ts)
+    drop(flags)
+    invoke entry(view, middle, ts, flags) ?
+    guard middle == right else candidate
+    norm = ts ^ 0x8000000000000000
+    guard norm >= wanted else candidate
+    middle = right -% 1
+    drop(ts)
+    drop(flags)
+    invoke entry(view, middle, ts, flags) ?
+    compare:
+    norm = ts ^ 0x8000000000000000
+    guard norm >= wanted else lower
+    right = middle
+    guard norm == wanted else bounds
+    lower:
+    left = middle +% 1
+    goto bounds
+  if left == 0
+    return 0
+  middle = left -% 1
+  drop(ts)
+  drop(flags)
+  invoke entry(view, middle, ts, flags) ?
+  key:
+  bit = flags & 1
+  if bit != 1
+    guard 0 < middle
+    middle -%= 1
+    drop(ts)
+    drop(flags)
+    invoke entry(view, middle, ts, flags) ?
+    goto key
+  selected = middle

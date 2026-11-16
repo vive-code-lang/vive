@@ -7,154 +7,120 @@ end
 
 # AAC-LC GASpecificConfig, indexed frequency, standard channel configuration,
 # 1024-sample frames. FFmpeg also writes a three-byte implicit SBR-off extension.
-proc mkv_aac_private in src:bytes at:word size:word rate:word channels:word ok = err =
-surface frame {
-  let config:word, cell:word;
-  if size != 2 {
-    guard size == 5;
-    cell = at +% 2;
-    config = src.u16be[cell];
-    guard config == 0x56e5;
-    cell = cell +% 2;
-    config = src[cell];
-    guard config == 0;
-  }
-  config = src.u16be[at];
-  cell = config >> 11;
-  guard cell == 2;
-  cell = config & 7;
-  guard cell == 0;
-  cell = config >> 7;
-  cell = cell & 15;
-  invoke mkv_aac_rate(cell) ?;
-  guard cell == rate;
-  cell = config >> 3;
-  cell = cell & 15;
-  guard 0 < cell;
-  guard cell <= 7;
-  if cell == 7 {
-    cell = 8;
-  }
-  guard cell == channels;
-  return ok;
-}
-end
+fn mkv_aac_private(src:bytes, at size rate channels:word)
+  if size != 2
+    guard size == 5
+    cell = at +% 2
+    config = src.u16be[cell]
+    guard config == 0x56e5
+    cell +%= 2
+    config = src[cell]
+    guard config == 0
+  config = src.u16be[at]
+  cell = config >> 11
+  guard cell == 2
+  cell = config & 7
+  guard cell == 0
+  cell = config >> 7 & 15
+  invoke mkv_aac_rate(cell) ?
+  guard cell == rate
+  cell = config >> 3 & 15
+  guard 0 < cell
+  guard cell <= 7
+  if cell == 7
+    cell = 8
+  guard cell == channels
 
 # RFC 9043 section 4.3. Check the whole configuration record's IEEE CRC
 # before lending it to the codec. Versions 0 and 1 carry no private header.
-proc mkv_ffv1_private in src:bytes at:word size:word ok = err =
-surface frame {
-  let pos:word, end:word, crc:word, octet:word, bits:word, top:word;
-  if size != 0 {
-    guard 4 < size;
-    pos = at;
-    end = at +% size;
-    crc = 0;
-    while pos != end {
-      octet = src[pos];
-      shl(octet, octet, 24);
-      crc = crc ^ octet;
-      bits = 8;
-    bit:
-      top = crc >> 31;
-      shl(crc, crc, 1);
-      crc = crc & 0xffffffff;
-      if top != 0 {
-        crc = crc ^ 0x04c11db7;
-      }
-      bits = bits -% 1;
-      guard bits == 0 -> position, bit;
-    position:
-      pos = pos +% 1;
-    }
-    guard crc == 0;
-  }
-  return ok;
-}
-end
+fn mkv_ffv1_private(src:bytes, at size:word)
+  if size != 0
+    guard 4 < size
+    pos = at
+    end = at +% size
+    crc = 0
+    while pos != end
+      octet = src[pos]
+      octet <<%= 24
+      crc ^= octet
+      bits = 8
+      bit:
+      top = crc >> 31
+      crc <<%= 1
+      crc &= 0xffffffff
+      if top != 0
+        crc ^= 0x04c11db7
+      bits -%= 1
+      guard bits == 0 else bit
+      pos +%= 1
+    guard crc == 0
 
 # Resolve the rate supplied to libavformat before an audio decoder opens.
 # The input is the body of one TrackEntry, not the enclosing Tracks span.
-proc mkv_track_audio_rate in src:bytes start:word stop:word outRate?:word ok = outRate err =
-surface frame {
-  let id:word, audio:word, audioEnd:word, a:word, b:word, seekRate:word;
-  id = 0xe1;
-  audio = 0;
-  audioEnd = 0;
-  a = 0;
-  b = 0;
-  invoke ebml_find(src, start, stop, id, audio, audioEnd) ?;
-  id = 0x78b5;
-  invoke ebml_find(src, audio, audioEnd, id, a, b) ?;
-  guard a == 0 -> sampling, explicit;
-sampling:
-  id = 0xb5;
-  invoke ebml_find(src, audio, audioEnd, id, a, b) ?;
-  guard a == 0 -> default_rate, explicit;
-default_rate:
-  seekRate = 8000;
-  goto publish;
-explicit:
-  seekRate = 0;
-  invoke mkv_rate(src, a, b, seekRate) ?;
-publish:
-  outRate = seekRate;
-  return ok;
-}
-end
+fn mkv_track_audio_rate(src:bytes, start stop:word) -> outRate:word
+  id = 0xe1
+  audio = 0
+  audioEnd = 0
+  a = 0
+  b = 0
+  ebml_find(src, start, stop, id, edit audio, edit audioEnd)?
+  id = 0x78b5
+  ebml_find(src, audio, audioEnd, id, edit a, edit b)?
+  guard a == 0 else explicit
+  id = 0xb5
+  ebml_find(src, audio, audioEnd, id, edit a, edit b)?
+  guard a == 0 else explicit
+  seekRate = 8000
+  goto publish
+  explicit:
+  seekRate = 0
+  mkv_rate(src, a, b, edit seekRate)?
+  publish:
+  outRate = seekRate
 
 # A/V demux clocks are in Segment ticks; decoders consume priming in samples.
 # cursor..end contains the just-returned TrackEntry and any preceding siblings.
-proc mkv_track_timing in src:bytes cursor:word end:word scale:word rate:word delayNs?:word delayTicks?:word skipSamples?:word prerollNs?:word prerollSamples?:word ok = delayNs delayTicks skipSamples prerollNs prerollSamples err =
-surface frame {
-  let id:word, start:word, stop:word, zero:word, ns:word, one:word, billion:word, near:word, ticks:word, samples:word, preroll:word, lead:word, seekRate:word;
-  id = 0xae;
-  start = 0;
-  stop = 0;
-  zero = 0;
-  ns = 0;
-  invoke ebml_find(src, cursor, end, id, start, stop) ?;
-  guard 0 < start;
-  id = 0x56aa;
-  invoke ebml_field(src, start, stop, id, zero, ns) ?;
-  guard ns <= 0x7fffffffffffffff;
-  guard 0 < scale;
-  guard scale <= 0x7fffffffffffffff;
-  guard 0 < rate;
-  one = 1;
-  billion = 1000000000;
-  near = 5;
-  invoke av_rescale_rnd(ns, one, scale, near, ticks) ?;
-  guard ticks <= 0x7fffffffffffffff;
-  invoke av_rescale_rnd(ns, rate, billion, near, samples) ?;
-  guard samples <= 0x7fffffff;
-  id = 0x56bb;
-  preroll = 0;
-  invoke ebml_field(src, start, stop, id, zero, preroll) ?;
-  guard preroll <= 0x7fffffffffffffff;
-  if preroll == 0 {
-    lead = 0;
-    goto publish;
-  }
+fn mkv_track_timing(src:bytes, cursor end scale rate:word) -> delayNs delayTicks skipSamples prerollNs prerollSamples:word
+  let ticks samples seekRate:word
+  id = 0xae
+  start = 0
+  stop = 0
+  zero = 0
+  ns = 0
+  ebml_find(src, cursor, end, id, edit start, edit stop)?
+  guard 0 < start
+  id = 0x56aa
+  ebml_field(src, start, stop, id, zero, edit ns)?
+  guard ns <= 0x7fffffffffffffff
+  guard 0 < scale
+  guard scale <= 0x7fffffffffffffff
+  guard 0 < rate
+  one = 1
+  billion = 1000000000
+  near = 5
+  ticks = av_rescale_rnd(ns, one, scale, near)?
+  guard ticks <= 0x7fffffffffffffff
+  samples = av_rescale_rnd(ns, rate, billion, near)?
+  guard samples <= 0x7fffffff
+  id = 0x56bb
+  preroll = 0
+  ebml_field(src, start, stop, id, zero, edit preroll)?
+  guard preroll <= 0x7fffffffffffffff
+  if preroll == 0
+    lead = 0
+    goto publish
   # The container converts SeekPreRoll at OutputSamplingFrequency, falling
   # back to SamplingFrequency. Opus pre-skip remains on its fixed 48 kHz clock.
-  invoke mkv_track_audio_rate(src, start, stop, seekRate) ?;
-  invoke av_rescale_rnd(preroll, seekRate, billion, near, lead) ?;
-  guard lead <= 0x7fffffff;
-publish:
-  delayNs = ns;
-  delayTicks = ticks;
-  skipSamples = samples;
-  prerollNs = preroll;
-  prerollSamples = lead;
-  return ok;
-}
-end
+  seekRate = mkv_track_audio_rate(src, start, stop)?
+  lead = av_rescale_rnd(preroll, seekRate, billion, near)?
+  guard lead <= 0x7fffffff
+  publish:
+  delayNs = ns
+  delayTicks = ticks
+  skipSamples = samples
+  prerollNs = preroll
+  prerollSamples = lead
 
-proc mkv_track_delay in src:bytes cursor:word end:word scale:word rate:word delayNs?:word delayTicks?:word skipSamples?:word ok = delayNs delayTicks skipSamples err =
-surface frame {
-  let prerollNs:word, prerollSamples:word;
-  invoke mkv_track_timing(src, cursor, end, scale, rate, delayNs, delayTicks, skipSamples, prerollNs, prerollSamples) ?;
-  return ok;
-}
-end
+fn mkv_track_delay(src:bytes, cursor end scale rate:word) -> delayNs delayTicks skipSamples:word
+  let prerollNs prerollSamples:word
+  delayNs, delayTicks, skipSamples, prerollNs, prerollSamples = mkv_track_timing(src, cursor, end, scale, rate)?

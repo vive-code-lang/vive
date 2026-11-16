@@ -3,68 +3,58 @@ import commands.vive
 private record CollectionEntry schema:word data:TypedCollection
 private record TypedRegistry entries:slots<CollectionEntry>
 
-private proc create_collection in registry:TypedRegistry scope:word code?:word ok = code err =
-surface frame {
-  let entries:slots<CollectionEntry>, entry:CollectionEntry, data:TypedCollection, schema:word, capacity:word;
-  unpack(registry, entries);
-  slots.capacity(capacity, entries);
-  guard scope < capacity else outside;
-  slots.has(entries, scope) -> occupied, vacant;
-vacant:
-  invoke typed_collection_new(data) else unavailable;
-  schema = 0;
-  pack(entry, schema, data);
-  slots.put(entries, scope, entry) else invalid;
-  code = 0;
-  goto finish;
-outside:
-  code = 15;
-  goto finish;
-occupied:
-  code = 16;
-  goto finish;
-unavailable:
-  code = 3;
-finish:
-  pack(registry, entries);
-  return ok;
-invalid:
-  fault();
-}
-end
+signature create_collection_signature(edit registry:TypedRegistry, edit scope:word) -> code:word
+private fn create_collection: create_collection_signature
+  let entries:slots<CollectionEntry>, entry:CollectionEntry, data:TypedCollection
+  unpack(registry, entries)
+  slots.capacity(capacity, entries)
+  guard scope < capacity else outside
+  slots.has(entries, scope) -> occupied, vacant
+  vacant:
+  invoke typed_collection_new(data) else unavailable
+  schema = 0
+  pack(entry, schema, data)
+  slots.put(entries, scope, entry) else invalid
+  code = 0
+  goto finish
+  outside:
+  code = 15
+  goto finish
+  occupied:
+  code = 16
+  goto finish
+  unavailable:
+  code = 3
+  finish:
+  pack(registry, entries)
+  return
+  invalid:
+  fault()
 
-private proc drop_collection in registry:TypedRegistry scope:word code?:word ok = code err =
-surface frame {
-  let entries:slots<CollectionEntry>, entry:CollectionEntry;
-  unpack(registry, entries);
-  slots.take(entries, scope, entry) else missing;
-  drop(entry);
-  code = 0;
-  goto finish;
-missing:
-  code = 15;
-finish:
-  pack(registry, entries);
-  return ok;
-}
-end
+private fn drop_collection: create_collection_signature
+  let entry:CollectionEntry
+  with edit registry as entries
+    slots.take(entries, scope, entry) else missing
+    drop(entry)
+    code = 0
+    goto finish
+    missing:
+    code = 15
+    finish:
 
 # A fresh registry starts with the original v1 collection in scope zero.
-proc typed_registry_new in registry?:TypedRegistry ok registry err -
-surface frame {
-  let entries:slots<CollectionEntry>, zero:word, code:word;
-  slots.init(entries, 2) else failed;
-  pack(registry, entries);
-  zero = 0;
-  invoke create_collection(registry, zero, code) else release;
-  guard code == 0 else release;
-  return ok;
-release:
-  drop(registry);
-failed:
-  return err;
-}
-end
+fn typed_registry_new() -> registry:TypedRegistry
+  let entries:slots<CollectionEntry>, code:word
+  slots.init(entries, 2) else failed
+  pack(registry, entries)
+  zero = 0
+  invoke create_collection(registry, zero, code) else release
+  guard code == 0 else release
+  return
+  release:
+  drop(registry)
+  failed:
+  fail
 
 # The selected slot was emptied by slots.take. Return its owner to that same slot.
 private proc restore in entries:slots<CollectionEntry> scope:word schema:word data:TypedCollection registry?:TypedRegistry ok scope registry err -
@@ -79,215 +69,181 @@ invalid:
 }
 end
 
-private proc copy_entry in source:ref<CollectionEntry> scratch:mutbytes entry?:CollectionEntry ok = entry err =
-surface frame {
-  let data:ref<TypedCollection>, copied:TypedCollection, kind:ref<word>, schema:word;
-  ref.field(data, source, data);
-  invoke typed_collection_copy(data, scratch, copied) else failed;
-  drop(data);
-  ref.field(kind, source, schema);
-  ref.word(schema, kind);
-  drop(kind);
-  pack(entry, schema, copied);
-  return ok;
-failed:
-  drop(data);
-  return err;
-}
-end
+private fn copy_entry(edit source:ref<CollectionEntry>, edit scratch:mutbytes) -> entry:CollectionEntry
+  let data:ref<TypedCollection>, copied:TypedCollection, kind:ref<word>, schema:word
+  ref.field(data, source, data)
+  invoke typed_collection_copy(data, scratch, copied) else failed
+  drop(data)
+  ref.field(kind, source, schema)
+  ref.word(schema, kind)
+  drop(kind)
+  pack(entry, schema, copied)
+  return
+  failed:
+  drop(data)
+  fail
 
-private proc copy_registry in source:ref<TypedRegistry> scratch:mutbytes staged?:TypedRegistry ok = staged err =
-surface frame {
-  let entries:ref<slots<CollectionEntry>>, target:slots<CollectionEntry>, entry:ref<CollectionEntry>, copied:CollectionEntry, capacity:word, at:word, scope:word;
-  ref.field(entries, source, entries);
-  slots.capacity(capacity, entries);
-  slots.init(target, capacity) else failed;
-  at = 0;
-next:
-  guard at < capacity else complete;
-  slots.find(scope, entries, at, capacity);
-  guard scope < capacity else complete;
-  slots.borrow(entry, entries, scope) else missing;
-  invoke copy_entry(entry, scratch, copied) else discard;
-  drop(entry);
-  slots.put(target, scope, copied) else invalid;
-  at = scope +% 1;
-  goto next;
-complete:
-  drop(entries);
-  pack(staged, target);
-  return ok;
-discard:
-  drop(entry);
-  drop(target);
-failed:
-  drop(entries);
-  return err;
-missing:
-  fault();
-invalid:
-  fault();
-}
-end
+private fn copy_registry(edit source:ref<TypedRegistry>, edit scratch:mutbytes) -> staged:TypedRegistry
+  let entries:ref<slots<CollectionEntry>>, target:slots<CollectionEntry>, entry:ref<CollectionEntry>, copied:CollectionEntry, scope:word
+  ref.field(entries, source, entries)
+  slots.capacity(capacity, entries)
+  slots.init(target, capacity) else failed
+  at = 0
+  next:
+  guard at < capacity else complete
+  slots.find(scope, entries, at, capacity)
+  guard scope < capacity else complete
+  slots.borrow(entry, entries, scope) else missing
+  invoke copy_entry(entry, scratch, copied) else discard
+  drop(entry)
+  slots.put(target, scope, copied) else invalid
+  at = scope +% 1
+  goto next
+  complete:
+  drop(entries)
+  pack(staged, target)
+  return
+  discard:
+  drop(entry)
+  drop(target)
+  failed:
+  drop(entries)
+  fail
+  missing:
+  fault()
+  invalid:
+  fault()
 
-private proc scoped_write_member in staged:TypedRegistry member:bytes scratch:mutbytes code?:word ok = code err =
-surface frame {
-  let entries:slots<CollectionEntry>, entry:CollectionEntry, data:TypedCollection, schema:word, scope:word, size:word;
-  size = member.len;
-  guard 4 <= size else malformed;
-  scope = member[0];
-  size = size -% 1;
-  unpack(staged, entries);
-  slots.take(entries, scope, entry) else missing;
-  unpack(entry, schema, data);
-  invoke apply_write_member(data, schema, member[1,size], scratch, code) -> applied, failed;
-applied:
-  guard code == 0 else store;
-  guard schema == 0 else store;
-  schema = 256;
-store:
-  invoke restore(entries, scope, schema, data, staged) else invalid;
-  return ok;
-failed:
-  invoke restore(entries, scope, schema, data, staged) else invalid;
-  return err;
-missing:
-  pack(staged, entries);
-  code = 15;
-  return ok;
-malformed:
-  code = 1;
-  return ok;
-invalid:
-  fault();
-}
-end
+private fn scoped_write_member(edit staged:TypedRegistry, edit member:bytes, edit scratch:mutbytes) -> code:word
+  let entries:slots<CollectionEntry>, entry:CollectionEntry, data:TypedCollection
+  size = member.len
+  guard 4 <= size else malformed
+  scope = member[0]
+  size -%= 1
+  unpack(staged, entries)
+  slots.take(entries, scope, entry) else missing
+  unpack(entry, schema, data)
+  invoke apply_write_member(data, schema, member[1,size], scratch, code) -> applied, failed
+  applied:
+  guard code == 0 else store
+  guard schema == 0 else store
+  schema = 256
+  store:
+  invoke restore(entries, scope, schema, data, staged) else invalid
+  return
+  failed:
+  invoke restore(entries, scope, schema, data, staged) else invalid
+  fail
+  missing:
+  pack(staged, entries)
+  return 15
+  malformed:
+  return 1
+  invalid:
+  fault()
 
 # Publish the prepared registry only after the entire cross-collection batch succeeds.
-private proc cross_batch in registry:TypedRegistry body:bytes count:word scratch:mutbytes code?:word ok = code err =
-surface frame {
-  let staged:TypedRegistry, view:ref<TypedRegistry>, at:word, size:word, width:word, remaining:word;
-  guard 0 < count else malformed;
-  ref.local(view, registry);
-  invoke copy_registry(view, scratch, staged) -> ready, unavailable;
-unavailable:
-  drop(view);
-  code = 3;
-  return ok;
-ready:
-  drop(view);
-  size = body.len;
-  at = 3;
-  while count != 0 {
-    bytes.load(width, body, at) else bad_frame;
-    at = at +% 1;
-    remaining = size -% at;
-    guard width <= remaining else bad_frame;
-    invoke scoped_write_member(staged, body[at,width], scratch, code) else failed;
-    guard code == 0 else reject;
-    drop(code);
-    at = at +% width;
-    count = count -% 1;
-  }
-  guard at == size else bad_frame;
-  drop(registry);
-  move(staged, registry);
-  code = 0;
-  return ok;
-bad_frame:
-  code = 1;
-reject:
-  drop(staged);
-  return ok;
-failed:
-  drop(staged);
-  return err;
-malformed:
-  code = 1;
-  return ok;
-}
-end
+private fn cross_batch(edit registry:TypedRegistry, edit body:bytes, edit count:word, edit scratch:mutbytes) -> code:word
+  let staged:TypedRegistry, view:ref<TypedRegistry>
+  guard 0 < count else malformed
+  ref.local(view, registry)
+  invoke copy_registry(view, scratch, staged) -> ready, unavailable
+  unavailable:
+  drop(view)
+  return 3
+  ready:
+  drop(view)
+  size = body.len
+  at = 3
+  while count != 0
+    bytes.load(width, body, at) else bad_frame
+    at +%= 1
+    remaining = size -% at
+    guard width <= remaining else bad_frame
+    invoke scoped_write_member(staged, body[at,width], scratch, code) else failed
+    guard code == 0 else reject
+    drop(code)
+    at +%= width
+    count -%= 1
+  guard at == size else bad_frame
+  drop(registry)
+  move(staged, registry)
+  return 0
+  bad_frame:
+  code = 1
+  reject:
+  drop(staged)
+  return
+  failed:
+  drop(staged)
+  fail
+  malformed:
+  code = 1
 
-private proc status_reply in out:mutbytes code:word size?:word ok = size err =
-surface frame {
-  out.u16be[0] = code;
-  size = 2;
-  return ok;
-}
-end
+private fn status_reply(out:mutbytes, code:word) -> size:word
+  out.u16be[0] = code
+  size = 2
 
-private proc apply_to in registry:TypedRegistry scope:word body:bytes scratch:mutbytes out:mutbytes size?:word effective?:word ok = size effective err =
-surface frame {
-  let entries:slots<CollectionEntry>, entry:CollectionEntry, data:TypedCollection, schema:word, next_schema:word, code:word;
-  bytes.load(effective, body, 1) -> select, unknown;
-unknown:
-  effective = 0;
-select:
-  unpack(registry, entries);
-  slots.take(entries, scope, entry) else missing;
-  unpack(entry, schema, data);
-  invoke apply_command(data, schema, body, scratch, out, size, next_schema) -> applied, failed;
-applied:
-  invoke restore(entries, scope, next_schema, data, registry) else invalid;
-  return ok;
-failed:
-  invoke restore(entries, scope, schema, data, registry) else invalid;
-  goto discard_effective;
-missing:
-  pack(registry, entries);
-  code = 15;
-  invoke status_reply(out, code, size) else discard_effective;
-  return ok;
-discard_effective:
-  drop(effective);
-  return err;
-invalid:
-  fault();
-}
-end
+private fn apply_to(edit registry:TypedRegistry, edit scope:word, edit body:bytes, edit scratch out:mutbytes) -> size effective:word
+  let entries:slots<CollectionEntry>, entry:CollectionEntry, data:TypedCollection, schema next_schema:word
+  bytes.load(effective, body, 1) -> select, unknown
+  unknown:
+  effective = 0
+  select:
+  unpack(registry, entries)
+  slots.take(entries, scope, entry) else missing
+  unpack(entry, schema, data)
+  invoke apply_command(data, schema, body, scratch, out, size, next_schema) -> applied, failed
+  applied:
+  invoke restore(entries, scope, next_schema, data, registry) else invalid
+  return
+  failed:
+  invoke restore(entries, scope, schema, data, registry) else invalid
+  goto discard_effective
+  missing:
+  pack(registry, entries)
+  code = 15
+  invoke status_reply(out, code, size) else discard_effective
+  return
+  discard_effective:
+  drop(effective)
+  fail
+  invalid:
+  fault()
 
 # Return the selected inner opcode for journal settlement. The host retains the full envelope.
-proc apply_registry in registry:TypedRegistry body:bytes scratch:mutbytes out:mutbytes size?:word effective?:word ok = size effective err =
-surface frame {
-  let n:word, version:word, op:word, scope:word, count:word, inner:word, code:word;
-  n = body.len;
-  guard 3 <= n else implicit;
-  bytes.load(version, body, 0) else implicit;
-  guard version == 1 else implicit;
-  bytes.load(op, body, 1) else implicit;
-  guard op == 9 -> lifecycle, check_drop;
-check_drop:
-  guard op == 11 -> lifecycle, check_cross;
-check_cross:
-  if op == 12 {
-    count = body[2];
-    invoke cross_batch(registry, body, count, scratch, code) ?;
-    goto reply;
-  }
-  guard op == 10 -> scoped, implicit;
-implicit:
-  scope = 0;
-  invoke apply_to(registry, scope, body, scratch, out, size, effective) ?;
-  return ok;
-scoped:
-  scope = body[2];
-  inner = n -% 3;
-  invoke apply_to(registry, scope, body[3,inner], scratch, out, size, effective) ?;
-  return ok;
-lifecycle:
-  guard n == 3 else malformed;
-  scope = body[2];
-  if op == 9 {
-    invoke create_collection(registry, scope, code) ?;
-    goto reply;
-  }
-  invoke drop_collection(registry, scope, code) ?;
-  goto reply;
-malformed:
-  code = 1;
-reply:
-  invoke status_reply(out, code, size) ?;
-  effective = op;
-  return ok;
-}
-end
+fn apply_registry(edit registry:TypedRegistry, edit body:bytes, edit scratch out:mutbytes) -> size effective:word
+  n = body.len
+  guard 3 <= n else implicit
+  bytes.load(version, body, 0) else implicit
+  guard version == 1 else implicit
+  bytes.load(op, body, 1) else implicit
+  guard op != 9 else lifecycle
+  guard op != 11 else lifecycle
+  if op == 12
+    count = body[2]
+    code = cross_batch(edit registry, edit body, edit count, edit scratch)?
+    goto reply
+  guard op != 10 else scoped
+  implicit:
+  scope = 0
+  size, effective = apply_to(edit registry, edit scope, edit body, edit scratch, edit out)?
+  return
+  scoped:
+  scope = body[2]
+  inner = n -% 3
+  invoke apply_to(registry, scope, body[3,inner], scratch, out, size, effective) ?
+  return
+  lifecycle:
+  guard n == 3 else malformed
+  scope = body[2]
+  if op == 9
+    code = create_collection(edit registry, edit scope)?
+    goto reply
+  code = drop_collection(edit registry, edit scope)?
+  goto reply
+  malformed:
+  code = 1
+  reply:
+  size = status_reply(out, code)?
+  effective = op

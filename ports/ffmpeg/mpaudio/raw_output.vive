@@ -1,62 +1,51 @@
 # FFmpeg's ordinary S16 matrix for a raw output locked to its first channel
 # layout. A mono center sent to both speakers is scaled by sqrt(1/2) in Q15;
 # a stereo pair sent to mono uses two half-weighted terms with one rounding.
-proc mp3_pcm_channels in src:bytes dst:mutbytes samples:word sourceChannels:word targetChannels:word written?:word ok = written err =
-surface frame {
-  let n:word, inUnit:word, outUnit:word, need:word, bytes:word, pos:word, at:word, left:word, right:word, value:word, second:word, used:word;
-  guard 1 <= sourceChannels;
-  guard sourceChannels <= 2;
-  guard 1 <= targetChannels;
-  guard targetChannels <= 2;
-  guard samples <= 1152;
-  shl(inUnit, sourceChannels, 1);
-  shl(outUnit, targetChannels, 1);
-  need = samples *% inUnit;
-  n = src.len;
-  guard need <= n;
-  bytes = samples *% outUnit;
-  n = dst.len;
-  guard bytes <= n;
-  pos = 0;
-  at = 0;
-  used = 0;
-  while used < samples {
-    left = src.u16le[pos];
-    if sourceChannels == targetChannels {
-      dst.u16le[at] = left;
-      guard sourceChannels == 1 -> advance, copy_right;
-    copy_right:
-      second = pos +% 2;
-      right = src.u16le[second];
-      second = at +% 2;
-      dst.u16le[second] = right;
-      goto advance;
-    }
-    sext(left, left, 16);
-    if sourceChannels == 2 {
-      second = pos +% 2;
-      right = src.u16le[second];
-      sext(right, right, 16);
-      value = left +% right;
-      value = value +% 1;
-      sar(value, value, 1, 64);
-      value = value & 65535;
-      dst.u16le[at] = value;
-      goto advance;
-    }
-    value = left *% 23170;
-    value = value +% 16384;
-    sar(value, value, 15, 64);
-    value = value & 65535;
-    dst.u16le[at] = value;
-    second = at +% 2;
-    dst.u16le[second] = value;
-  advance:
-    pos = pos +% inUnit;
-    at = at +% outUnit;
-    used = used +% 1;
-  }
-  written = bytes;
-  return ok;
-}
-end
+fn mp3_pcm_channels(src:bytes, dst:mutbytes, samples sourceChannels targetChannels:word) -> written:word
+  guard 1 <= sourceChannels
+  guard sourceChannels <= 2
+  guard 1 <= targetChannels
+  guard targetChannels <= 2
+  guard samples <= 1152
+  inUnit = sourceChannels <<% 1
+  outUnit = targetChannels <<% 1
+  need = samples *% inUnit
+  n = src.len
+  guard need <= n
+  bytes = samples *% outUnit
+  n = dst.len
+  guard bytes <= n
+  pos = 0
+  at = 0
+  used = 0
+  while used < samples
+    left = src.u16le[pos]
+    if sourceChannels == targetChannels
+      dst.u16le[at] = left
+      guard sourceChannels != 1 else advance
+      second = pos +% 2
+      right = src.u16le[second]
+      second = at +% 2
+      dst.u16le[second] = right
+      goto advance
+    sext(left, left, 16)
+    if sourceChannels == 2
+      second = pos +% 2
+      right = src.u16le[second]
+      sext(right, right, 16)
+      value = left +% right +% 1
+      sar(value, value, 1, 64)
+      value &= 65535
+      dst.u16le[at] = value
+      goto advance
+    value = left *% 23170 +% 16384
+    sar(value, value, 15, 64)
+    value &= 65535
+    dst.u16le[at] = value
+    second = at +% 2
+    dst.u16le[second] = value
+    advance:
+    pos +%= inUnit
+    at +%= outUnit
+    used +%= 1
+  written = bytes

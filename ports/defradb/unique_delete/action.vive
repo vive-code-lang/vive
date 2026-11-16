@@ -1,29 +1,21 @@
 # Compare opaque encoded owner bytes in the RustHost profile.
-proc owner_equal in stored:bytes owner:bytes equal?:word ok = equal err = equal
-surface frame {
-  let size:word, width:word, i:word, left:word, right:word;
-  i = 0;
-  left = 0;
-  right = 0;
-  size = stored.len;
-  width = owner.len;
-  guard size == width -> next, different;
-next:
-  if i != size {
-    bytes.load(left, stored, i) else failed;
-    bytes.load(right, owner, i) else failed;
-    guard left == right -> advance, different;
-  advance:
-    i = i +% 1;
-    goto next;
-  }
-  equal = 1;
-  return ok;
-different:
-  equal = 0;
-  return ok;
-failed:
-  equal = 0;
-  return err;
-}
-end
+fn owner_equal(stored owner:bytes) -> equal:word ! equal
+  i = 0
+  left = 0
+  right = 0
+  size = stored.len
+  width = owner.len
+  guard size == width else different
+  next:
+  if i != size
+    bytes.load(left, stored, i) else failed
+    bytes.load(right, owner, i) else failed
+    guard left == right else different
+    i +%= 1
+    goto next
+  return 1
+  different:
+  return 0
+  failed:
+  equal = 0
+  fail

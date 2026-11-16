@@ -2,30 +2,22 @@ import ebml.vive
 
 # The timestamp in a Block is a signed 16-bit difference from the unsigned
 # Cluster Timestamp. Word inputs carry signed PTS in two's complement.
-proc mkv_relative in pts:word base:word out?:word ok = out err =
-surface frame {
-  let magnitude:word, room:word, delta:word;
-  guard base <= 0x7fffffffffffffff;
-  if !(pts <= 0x7fffffffffffffff) {
-    magnitude = 0 -% pts;
-    guard magnitude <= 32768;
-    room = 32768 -% magnitude;
-    guard base <= room;
-    goto encode;
-  }
-  if pts < base {
-    magnitude = base -% pts;
-    guard magnitude <= 32768;
-    goto encode;
-  }
-  magnitude = pts -% base;
-  guard magnitude <= 32767;
-encode:
-  delta = pts -% base;
-  out = delta & 65535;
-  return ok;
-}
-end
+fn mkv_relative(pts base:word) -> out:word
+  guard base <= 0x7fffffffffffffff
+  if pts > 0x7fffffffffffffff
+    magnitude = 0 -% pts
+    guard magnitude <= 32768
+    room = 32768 -% magnitude
+    guard base <= room
+    goto encode
+  if pts < base
+    magnitude = base -% pts
+    guard magnitude <= 32768
+    goto encode
+  magnitude = pts -% base
+  guard magnitude <= 32767
+  encode:
+  out = (pts -% base) & 65535
 
 # The same size bits as a size VINT, but the all-ones payload is usable.
 private proc mkv_number_width in value:word width:word ok = err =
@@ -43,170 +35,137 @@ end
 
 # A signed lace VINT has a width-dependent bias: a one-byte delta fits
 # -63 through +64. The last frame is inferred from the Block payload size.
-private proc mkv_lace_delta in prev:word current:word width:word encoded:word ok = err =
-surface frame {
-  let n:word, bias:word, mag:word, cap:word;
-  n = 1;
-  bias = 63;
-loop:
-  if current < prev {
-    mag = prev -% current;
-    guard mag <= bias -> neg_done, wider;
-  }
-  mag = current -% prev;
-  cap = bias +% 1;
-  guard mag <= cap -> pos_done, wider;
-wider:
-  guard n < 8;
-  n = n +% 1;
-  shl(bias, bias, 7);
-  bias = bias ^ 127;
-  goto loop;
-neg_done:
-  encoded = bias -% mag;
-  width = n;
-  return ok;
-pos_done:
-  encoded = bias +% mag;
-  width = n;
-  return ok;
-}
-end
+private fn mkv_lace_delta(prev current:word, edit width encoded:word)
+  n = 1
+  bias = 63
+  loop:
+  if current < prev
+    mag = prev -% current
+    guard mag <= bias -> neg_done, wider
+  mag = current -% prev
+  cap = bias +% 1
+  guard mag > cap else pos_done
+  wider:
+  guard n < 8
+  n +%= 1
+  bias <<%= 7
+  bias ^= 127
+  goto loop
+  neg_done:
+  encoded = bias -% mag
+  width = n
+  return
+  pos_done:
+  encoded = bias +% mag
+  width = n
 
 # mode bits follow the SimpleBlock encoding: 0 single, 1 Xiph, 2 fixed,
 # 3 EBML. A dry pass counts the lace table before its parent size is written.
-private proc mkv_lace_table in dst:mutbytes cursor:word sizes:span mode:word emit:word total:word ok = err =
-surface frame {
-  let count:word, last:word, i:word, size:word, prev:word, width:word, value:word, chunks:word, remainder:word, room:word, octet:word, cap:word;
-  count = sizes.len;
-  guard 1 <= count;
-  guard count <= 256;
-  guard mode <= 3;
-  total = 0;
-  i = 0;
-  width = 0;
-  value = 0;
-  prev = 0;
-  if mode == 0 {
-    guard count == 1;
-    goto loop;
-  }
-  guard 1 < count;
-  last = count -% 1;
-  if emit != 0 {
-    dst[cursor] = last;
-  }
-  cursor = cursor +% 1;
-loop:
-  if i < count {
-    size = sizes[i];
-    room = 0xfffffffffffffe -% total;
-    guard size <= room;
-    total = total +% size;
-    if mode == 2 {
-      guard i == 0 -> next, same_size;
-    same_size:
-      guard size == prev;
-      goto next;
-    }
-    last = i +% 1;
-    guard last == count -> next, choose;
-  choose:
-    if mode == 1 {
-      divmod(chunks, remainder, size, 255) ?;
-      if emit == 0 {
-        cursor = cursor +% chunks;
-        cursor = cursor +% 1;
-        goto next;
-      }
-      cap = dst.len;
-      guard cursor <= cap;
-      room = cap -% cursor;
-      guard chunks < room;
-      octet = 255;
-      while chunks != 0 {
-        dst[cursor] = octet;
-        cursor = cursor +% 1;
-        chunks = chunks -% 1;
-      }
-      dst[cursor] = remainder;
-      cursor = cursor +% 1;
-      goto next;
-    }
-    if i == 0 {
-      value = size;
-      invoke mkv_number_width(value, width) ?;
-      goto encoded;
-    }
-    invoke mkv_lace_delta(prev, size, width, value) ?;
-  encoded:
-    if emit == 0 {
-      cursor = cursor +% width;
-      goto next;
-    }
-    invoke ebml_put_vint(dst, cursor, width, value) ?;
-  next:
-    prev = size;
-    i = i +% 1;
-    goto loop;
-  }
-  return ok;
-}
-end
+private fn mkv_lace_table(edit dst:mutbytes, edit cursor:word, sizes:span, mode emit:word, edit total:word)
+  count = sizes.len
+  guard 1 <= count
+  guard count <= 256
+  guard mode <= 3
+  total = 0
+  i = 0
+  width = 0
+  value = 0
+  prev = 0
+  if mode == 0
+    guard count == 1
+    goto loop
+  guard 1 < count
+  last = count -% 1
+  if emit != 0
+    dst[cursor] = last
+  cursor +%= 1
+  loop:
+  if i < count
+    size = sizes[i]
+    room = 0xfffffffffffffe -% total
+    guard size <= room
+    total +%= size
+    if mode == 2
+      guard i != 0 else next
+      guard size == prev
+      goto next
+    last = i +% 1
+    guard last != count else next
+    if mode == 1
+      divmod(chunks, remainder, size, 255) ?
+      if emit == 0
+        cursor = cursor +% chunks +% 1
+        goto next
+      cap = dst.len
+      guard cursor <= cap
+      room = cap -% cursor
+      guard chunks < room
+      octet = 255
+      while chunks != 0
+        dst[cursor] = octet
+        cursor +%= 1
+        chunks -%= 1
+      dst[cursor] = remainder
+      cursor +%= 1
+      goto next
+    if i == 0
+      value = size
+      invoke mkv_number_width(value, width) ?
+      goto encoded
+    mkv_lace_delta(prev, size, edit width, edit value)?
+    encoded:
+    if emit == 0
+      cursor +%= width
+      goto next
+    ebml_put_vint(edit dst, edit cursor, width, value)?
+    next:
+    prev = size
+    i +%= 1
+    goto loop
 
 # Produce the prefix; packet payloads follow verbatim without being copied
 # into this staging array. Only key frames receive the keyframe bit.
-proc mkv_block_prefix in dst:mutbytes sizes:span track:word pts:word base:word key:word mode:word written?:word ok = written err =
-surface frame {
-  let cursor:word, relative:word, width:word, table:word, emit:word, total:word, body:word, room:word, id:word, flags:word, octets:word;
-  guard 1 <= track;
-  guard key <= 1;
-  invoke mkv_relative(pts, base, relative) ?;
-  width = 0;
-  invoke mkv_number_width(track, width) ?;
-  table = 0;
-  emit = 0;
-  total = 0;
-  invoke mkv_lace_table(dst, table, sizes, mode, emit, total) ?;
-  body = width +% 3;
-  body = body +% table;
-  room = 0xfffffffffffffe -% total;
-  guard body <= room;
-  body = body +% total;
-  cursor = 0;
-  id = 0xa3;
-  invoke ebml_put_header(dst, cursor, id, body) ?;
-  invoke ebml_put_vint(dst, cursor, width, track) ?;
-  octets = 2;
-  invoke ebml_put_be(dst, cursor, octets, relative) ?;
-  shl(flags, key, 7);
-  shl(octets, mode, 1);
-  flags = flags ^ octets;
-  dst[cursor] = flags;
-  cursor = cursor +% 1;
-  emit = 1;
-  invoke mkv_lace_table(dst, cursor, sizes, mode, emit, total) ?;
-  written = cursor;
-  return ok;
-}
-end
+fn mkv_block_prefix(edit dst:mutbytes, edit sizes:span, track pts base key mode:word) -> written:word
+  let relative:word
+  guard 1 <= track
+  guard key <= 1
+  relative = mkv_relative(pts, base)?
+  width = 0
+  invoke mkv_number_width(track, width) ?
+  table = 0
+  emit = 0
+  total = 0
+  mkv_lace_table(edit dst, edit table, sizes, mode, emit, edit total)?
+  body = width +% 3 +% table
+  room = 0xfffffffffffffe -% total
+  guard body <= room
+  body +%= total
+  cursor = 0
+  id = 0xa3
+  ebml_put_header(edit dst, edit cursor, id, body)?
+  ebml_put_vint(edit dst, edit cursor, width, track)?
+  octets = 2
+  ebml_put_be(dst, edit cursor, octets, relative)?
+  flags = key <<% 7
+  octets = mode <<% 1
+  flags ^= octets
+  dst[cursor] = flags
+  cursor +%= 1
+  emit = 1
+  mkv_lace_table(edit dst, edit cursor, sizes, mode, emit, edit total)?
+  written = cursor
 
 # Streaming Clusters retain the unknown length. A seekable sink replaces the
 # same eight bytes once it knows where the next Cluster or trailer begins.
-proc mkv_cluster in dst:mutbytes base:word written?:word size_at?:word ok = written size_at err =
-surface frame {
-  let id:word, width:word, cursor:word, mark:word;
-  guard base <= 0x7fffffffffffffff;
-  cursor = 0;
-  id = 0x1f43b675;
-  invoke ebml_put_id(dst, cursor, id) ?;
-  mark = cursor;
-  width = 8;
-  invoke ebml_put_unknown(dst, cursor, width) ?;
-  id = 0xe7;
-  invoke ebml_put_uint(dst, cursor, id, base) ?;
-  written = cursor;
-  size_at = mark;
-  return ok;
-}
-end
+fn mkv_cluster(edit dst:mutbytes, base:word) -> written size_at:word
+  guard base <= 0x7fffffffffffffff
+  cursor = 0
+  id = 0x1f43b675
+  ebml_put_id(edit dst, edit cursor, id)?
+  mark = cursor
+  width = 8
+  ebml_put_unknown(edit dst, edit cursor, width)?
+  id = 0xe7
+  ebml_put_uint(edit dst, edit cursor, id, base)?
+  written = cursor
+  size_at = mark

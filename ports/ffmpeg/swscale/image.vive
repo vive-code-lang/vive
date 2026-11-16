@@ -3,57 +3,40 @@ import block.vive
 import matrix.vive
 
 # The packed format IDs are shared with image.h. Bit-packed rows round up independently.
-proc sws_row_bytes in format:word width:word out?:word ok = out err =
-surface frame {
-  guard 0 < width;
-  guard width <= 0x7fffffff;
-  guard format <= 1 else byte;
-  out = width +% 7;
-  out = out >> 3;
-  return ok;
-byte:
-  guard format == 2 else pair;
-  out = width;
-  return ok;
-pair:
-  guard format == 3 -> two, rgb;
-rgb:
-  guard format == 4 else wide;
-  out = width *% 3;
-  return ok;
-wide:
-  guard format == 5 else rgba;
-  out = width *% 6;
-  return ok;
-rgba:
-  if format != 6 {
-    guard format == 7 -> two, ya16;
-  ya16:
-    guard format == 8;
-  }
-  shl(out, width, 2);
-  return ok;
-two:
-  shl(out, width, 1);
-  return ok;
-}
-end
+fn sws_row_bytes(format width:word) -> out:word
+  guard 0 < width
+  guard width <= 0x7fffffff
+  guard format <= 1 else byte
+  out = width +% 7 >> 3
+  return
+  byte:
+  guard format == 2 else pair
+  return width
+  pair:
+  guard format != 3 else two
+  guard format == 4 else wide
+  return width *% 3
+  wide:
+  guard format == 5 else rgba
+  return width *% 6
+  rgba:
+  if format != 6
+    guard format != 7 else two
+    guard format == 8
+  out = width <<% 2
+  return
+  two:
+  out = width <<% 1
 
 # Check the last active row by division before multiplying an external stride.
-private proc sws_extent in length:word stride:word row:word height:word out?:word ok = out err =
-surface frame {
-  let room:word, last:word, rows:word, rem:word;
-  guard row <= stride;
-  guard row <= length;
-  room = length -% row;
-  last = height -% 1;
-  divmod(rows, rem, room, stride) ?;
-  guard last <= rows;
-  out = last *% stride;
-  out = out +% row;
-  return ok;
-}
-end
+private fn sws_extent(length stride row height:word) -> out:word
+  guard row <= stride
+  guard row <= length
+  room = length -% row
+  last = height -% 1
+  divmod(rows, rem, room, stride) ?
+  guard last <= rows
+  out = last *% stride +% row
 
 # Ordered monochrome thresholds. Each row phase XORs the Bayer column rank.
 private table sws_bayer_rows u8
@@ -63,258 +46,215 @@ private table sws_bayer_columns u8
   0 48 12 60 3 51 15 63
 end
 
-private proc sws_mono_row in src:bytes dst:mutbytes w:word y:word to:word lanes:word ok = err =
-surface frame {
-  let x:word, d:word, phase:word, col:word, rank:word, v:word, i:word, byte:word, pixel:word, edge:word;
-  edge = w;
-  guard lanes == 4 else ready;
-  edge = w +% 3;
-  edge = edge & 0xfffffffffffffffc;
-ready:
-  x = 0;
-  d = 0;
-  phase = y & 7;
-  invoke sws_bayer_rows(phase) ?;
-next_byte:
-  guard x < w else done;
-  col = 0;
-  byte = 0;
-bit:
-  guard x < w else pad;
-  shl(i, x, 2);
-sample:
-  pixel = src.u32be[i];
-  invoke sws_luma14(pixel, v) ?;
-  v = v +% 32;
-  v = v >> 6;
-  goto choose;
-pad:
+private fn sws_mono_row(src:bytes, dst:mutbytes, w y to lanes:word)
+  edge = w
+  guard lanes == 4 else ready
+  edge = w +% 3 & 0xfffffffffffffffc
+  ready:
+  x = 0
+  d = 0
+  phase = y & 7
+  invoke sws_bayer_rows(phase) ?
+  next_byte:
+  guard x < w else done
+  col = 0
+  byte = 0
+  bit:
+  guard x < w else pad
+  i = x <<% 2
+  sample:
+  pixel = src.u32be[i]
+  invoke sws_luma14(pixel, v) ?
+  v = v +% 32 >> 6
+  goto choose
+  pad:
   # The native four-lane filter repeats the last pixel before the neutral tail.
-  guard x < edge else neutral;
-  i = w -% 1;
-  shl(i, i, 2);
-  goto sample;
-neutral:
-  v = 128;
-choose:
-  rank = col;
-  invoke sws_bayer_columns(rank) ?;
-  rank = rank ^ phase;
-  rank = rank *% 220;
-  rank = rank +% 32;
-  rank = rank >> 6;
-  v = v +% rank;
-  shl(byte, byte, 1);
-  guard 234 <= v else advance;
-  byte = byte +% 1;
-advance:
-  drop(v);
-  x = x +% 1;
-  col = col +% 1;
-  guard col < 8 -> bit, store;
-store:
-  guard to == 0 else put;
-  byte = byte ^ 255;
-put:
-  dst[d] = byte;
-  d = d +% 1;
-  goto next_byte;
-done:
-  return ok;
-}
-end
+  guard x < edge else neutral
+  i = w -% 1
+  i <<%= 2
+  goto sample
+  neutral:
+  v = 128
+  choose:
+  rank = col
+  invoke sws_bayer_columns(rank) ?
+  rank = (rank ^ phase) *% 220 +% 32 >> 6
+  v +%= rank
+  byte <<%= 1
+  guard 234 <= v else advance
+  byte +%= 1
+  advance:
+  drop(v)
+  x +%= 1
+  col +%= 1
+  guard col >= 8 else bit
+  guard to == 0 else put
+  byte ^= 255
+  put:
+  dst[d] = byte
+  d +%= 1
+  goto next_byte
+  done:
 
 
-private proc sws_expand_mono in src:bytes dst:mutbytes from:word w:word ok = err =
-surface frame {
-  let x:word, i:word, shift:word, v:word;
-  x = 0;
-pixel:
-  guard x < w else done;
-  i = x >> 3;
-  v = src[i];
-  shift = x & 7;
-  shift = 7 -% shift;
-  shr(v, v, shift);
-  v = v & 1;
-  guard from == 0 else write;
-  v = v ^ 1;
-write:
-  v = v *% 0xffffff00;
-  v = v +% 255;
-  shl(i, x, 2);
-  dst.u32be[i] = v;
-  x = x +% 1;
-  goto pixel;
-done:
-  return ok;
-}
-end
+private fn sws_expand_mono(src:bytes, dst:mutbytes, from w:word)
+  x = 0
+  pixel:
+  guard x < w else done
+  i = x >> 3
+  v = src[i]
+  shift = x & 7
+  shift = 7 -% shift
+  v >>%= shift
+  v &= 1
+  guard from == 0 else write
+  v ^= 1
+  write:
+  v = v *% 0xffffff00 +% 255
+  i = x <<% 2
+  dst.u32be[i] = v
+  x +%= 1
+  goto pixel
+  done:
 
-private proc sws_rgb48_rgba in src:bytes dst:mutbytes w:word ok = err =
-surface frame {
-  let x:word, i:word, r:word, g:word, b:word, wide:word, p:word;
-  x = 0;
-  wide = 1;
-pixel:
-  guard x < w else done;
-  i = x *% 6;
-  g = src.u32be[i];
-  r = g >> 16;
-  g = g & 65535;
-  i = i +% 4;
-  b = src.u16be[i];
-  invoke sws_wide_rgb(r, g, b, wide, p) ?;
-  shl(i, x, 2);
-  dst.u32be[i] = p;
-  drop(p);
-  x = x +% 1;
-  goto pixel;
-done:
-  return ok;
-}
-end
+private fn sws_rgb48_rgba(src:bytes, dst:mutbytes, w:word)
+  let p:word
+  x = 0
+  wide = 1
+  pixel:
+  guard x < w else done
+  i = x *% 6
+  g = src.u32be[i]
+  r = g >> 16
+  g &= 65535
+  i +%= 4
+  b = src.u16be[i]
+  p = sws_wide_rgb(r, g, b, wide)?
+  i = x <<% 2
+  dst.u32be[i] = p
+  drop(p)
+  x +%= 1
+  goto pixel
+  done:
 
-private proc sws_rgba_rgb48 in src:bytes dst:mutbytes w:word ok = err =
-surface frame {
-  let x:word, i:word, raw:word, r:word, g:word, b:word, wide:word, p:word;
-  x = 0;
-  wide = 0;
-pixel:
-  guard x < w else done;
-  shl(i, x, 2);
-  raw = src.u32be[i];
-  r = raw >> 24;
-  g = raw >> 16;
-  g = g & 255;
-  b = raw >> 8;
-  b = b & 255;
-  invoke sws_wide_rgb(r, g, b, wide, p) ?;
-  i = x *% 6;
-  raw = p >> 16;
-  dst.u32be[i] = raw;
-  i = i +% 4;
-  raw = p & 65535;
-  dst.u16be[i] = raw;
-  drop(p);
-  x = x +% 1;
-  goto pixel;
-done:
-  return ok;
-}
-end
+private fn sws_rgba_rgb48(src:bytes, dst:mutbytes, w:word)
+  let p:word
+  x = 0
+  wide = 0
+  pixel:
+  guard x < w else done
+  i = x <<% 2
+  raw = src.u32be[i]
+  r = raw >> 24
+  g = raw >> 16 & 255
+  b = raw >> 8 & 255
+  p = sws_wide_rgb(r, g, b, wide)?
+  i = x *% 6
+  raw = p >> 16
+  dst.u32be[i] = raw
+  i +%= 4
+  raw = p & 65535
+  dst.u16be[i] = raw
+  drop(p)
+  x +%= 1
+  goto pixel
+  done:
 
 # Fixed-width conversions use the checked byte-map loop. One map handles all
 # contiguous pixels, or a single active row when external strides include padding.
-private proc sws_row in src:bytes dst:mutbytes from:word to:word w:word y:word lanes:word ok = err =
-surface frame {
-  let n:word;
-  if from != 6 {
-    guard from <= 1 else gray;
-    invoke sws_expand_mono(src, dst, from, w) ?;
-    return ok;
-  gray:
-    guard from == 2 else gray16;
-    invoke sws_gray_rgba(src, dst, n) ?;
-    return ok;
-  gray16:
-    guard from == 3 else rgb;
-    invoke sws_gray16_rgba(src, dst, n) ?;
-    return ok;
-  rgb:
-    guard from == 4 else rgb48;
-    invoke block_rgb_rgba(src, dst, w) ?;
-    return ok;
-  rgb48:
-    guard from == 5 else ya;
-    invoke sws_rgb48_rgba(src, dst, w) ?;
-    return ok;
-  ya:
-    guard from == 7 else ya16;
-    invoke sws_ya_rgba(src, dst, n) ?;
-    return ok;
-  ya16:
-    invoke sws_ya16_rgba(src, dst, n) ?;
-    return ok;
-  }
-  guard to <= 1 else to_gray;
-  invoke sws_mono_row(src, dst, w, y, to, lanes) ?;
-  return ok;
-to_gray:
-  guard to == 2 else to_gray16;
-  invoke sws_rgba_gray(src, dst, n) ?;
-  return ok;
-to_gray16:
-  guard to == 3 else to_rgb;
-  invoke sws_rgba_gray16(src, dst, n) ?;
-  return ok;
-to_rgb:
-  guard to == 4 else to_rgb48;
-  invoke block_rgba_rgb(src, dst, w) ?;
-  return ok;
-to_rgb48:
-  guard to == 5 else copy;
-  invoke sws_rgba_rgb48(src, dst, w) ?;
-  return ok;
-copy:
-  guard to == 6 else to_ya;
-  invoke sws_rgba_copy(src, dst, n) ?;
-  return ok;
-to_ya:
-  guard to == 7 else to_ya16;
-  invoke sws_rgba_ya(src, dst, n) ?;
-  return ok;
-to_ya16:
-  invoke sws_rgba_ya16(src, dst, n) ?;
-  return ok;
-}
-end
+private fn sws_row(src:bytes, edit dst:mutbytes, from to w y lanes:word)
+  let n:word
+  if from != 6
+    guard from <= 1 else gray
+    sws_expand_mono(src, dst, from, w)?
+    return
+    gray:
+    guard from == 2 else gray16
+    invoke sws_gray_rgba(src, dst, n) ?
+    return
+    gray16:
+    guard from == 3 else rgb
+    invoke sws_gray16_rgba(src, dst, n) ?
+    return
+    rgb:
+    guard from == 4 else rgb48
+    block_rgb_rgba(src, edit dst, w)?
+    return
+    rgb48:
+    guard from == 5 else ya
+    sws_rgb48_rgba(src, dst, w)?
+    return
+    ya:
+    guard from == 7 else ya16
+    invoke sws_ya_rgba(src, dst, n) ?
+    return
+    ya16:
+    invoke sws_ya16_rgba(src, dst, n) ?
+    return
+  guard to <= 1 else to_gray
+  sws_mono_row(src, dst, w, y, to, lanes)?
+  return
+  to_gray:
+  guard to == 2 else to_gray16
+  invoke sws_rgba_gray(src, dst, n) ?
+  return
+  to_gray16:
+  guard to == 3 else to_rgb
+  invoke sws_rgba_gray16(src, dst, n) ?
+  return
+  to_rgb:
+  guard to == 4 else to_rgb48
+  block_rgba_rgb(src, edit dst, w)?
+  return
+  to_rgb48:
+  guard to == 5 else copy
+  sws_rgba_rgb48(src, dst, w)?
+  return
+  copy:
+  guard to == 6 else to_ya
+  invoke sws_rgba_copy(src, dst, n) ?
+  return
+  to_ya:
+  guard to == 7 else to_ya16
+  invoke sws_rgba_ya(src, dst, n) ?
+  return
+  to_ya16:
+  invoke sws_rgba_ya16(src, dst, n) ?
 
-proc sws_image_lanes in src:bytes dst:mutbytes from:word to:word width:word height:word src_stride:word dst_stride:word lanes:word written?:word ok = written err =
-surface frame {
-  let size:word, sr:word, dr:word, read:word, end:word, y:word, sb:word, db:word, count:word;
-  guard lanes == 1 else four_lanes;
-  goto dimensions;
-four_lanes:
-  guard lanes == 4;
-dimensions:
-  guard 0 < height;
-  guard height <= 0x7fffffff;
-  if from != 6 {
-    guard to == 6;
-  }
-  invoke sws_row_bytes(from, width, sr) ?;
-  invoke sws_row_bytes(to, width, dr) ?;
-  size = src.len;
-  invoke sws_extent(size, src_stride, sr, height, read) ?;
-  size = dst.len;
-  invoke sws_extent(size, dst_stride, dr, height, end) ?;
-  y = 0;
-  guard from <= 1 -> row, flat;
-flat:
-  guard to <= 1 -> row, check_stride;
-check_stride:
-  guard sr == src_stride else row;
-  guard dr == dst_stride else row;
-  count = width *% height;
-  invoke sws_row(src[0,read], dst[0,end], from, to, count, y, lanes) ?;
-  goto done;
-row:
-  guard y < height else done;
-  sb = y *% src_stride;
-  db = y *% dst_stride;
-  invoke sws_row(src[sb,sr], dst[db,dr], from, to, width, y, lanes) ?;
-  y = y +% 1;
-  goto row;
-done:
-  written = end;
-  return ok;
-}
-end
+fn sws_image_lanes(src:bytes, edit dst:mutbytes, from to width height src_stride dst_stride lanes:word) -> written:word
+  let sr dr read end:word
+  guard lanes == 1 else four_lanes
+  goto dimensions
+  four_lanes:
+  guard lanes == 4
+  dimensions:
+  guard 0 < height
+  guard height <= 0x7fffffff
+  if from != 6
+    guard to == 6
+  sr = sws_row_bytes(from, width)?
+  dr = sws_row_bytes(to, width)?
+  size = src.len
+  read = sws_extent(size, src_stride, sr, height)?
+  size = dst.len
+  end = sws_extent(size, dst_stride, dr, height)?
+  y = 0
+  guard from > 1 else row
+  guard to > 1 else row
+  guard sr == src_stride else row
+  guard dr == dst_stride else row
+  count = width *% height
+  invoke sws_row(src[0,read], dst[0,end], from, to, count, y, lanes) ?
+  goto done
+  row:
+  guard y < height else done
+  sb = y *% src_stride
+  db = y *% dst_stride
+  invoke sws_row(src[sb,sr], dst[db,dr], from, to, width, y, lanes) ?
+  y +%= 1
+  goto row
+  done:
+  written = end
 
-proc sws_image in src:bytes dst:mutbytes from:word to:word width:word height:word src_stride:word dst_stride:word written?:word ok = written err =
-surface frame {
-  invoke sws_image_lanes(src, dst, from, to, width, height, src_stride, dst_stride, 1, written) ?;
-  return ok;
-}
-end
+fn sws_image(src:bytes, edit dst:mutbytes, from to width height src_stride dst_stride:word) -> written:word
+  invoke sws_image_lanes(src, dst, from, to, width, height, src_stride, dst_stride, 1, written) ?

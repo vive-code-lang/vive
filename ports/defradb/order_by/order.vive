@@ -1,42 +1,32 @@
 # JSON ranks are null, bool, number, string, array and object (0..5).
 # Rank 6 compares two array lengths after their shared prefix ties.
-proc ranked_words in left_rank:word left:word right_rank:word right:word result?:word ok = result err =
-surface frame {
-  let a:word, b:word, magnitude:word, sign:word, mask:word;
-  guard left_rank == right_rank else kinds;
-  guard left_rank == 2 else unsigned;
+fn ranked_words(left_rank left right_rank right:word) -> result:word
+  guard left_rank == right_rank else kinds
+  guard left_rank == 2 else unsigned
   # IEEE binary64 order after Serde projects both JSON numbers to f64.
-  magnitude = left & 0x7fffffffffffffff;
-  guard 0x7ff0000000000000 < magnitude -> equal, right_number;
-right_number:
-  select.eq(a, magnitude, 0, 0, left);
-  magnitude = right & 0x7fffffffffffffff;
-  guard 0x7ff0000000000000 < magnitude -> equal, ordered_bits;
-ordered_bits:
-  select.eq(b, magnitude, 0, 0, right);
-  sign = a >> 63;
-  mask = 0 -% sign;
-  mask = mask | 0x8000000000000000;
-  a = a ^ mask;
-  sign = b >> 63;
-  mask = 0 -% sign;
-  mask = mask | 0x8000000000000000;
-  b = b ^ mask;
-  goto compare;
-kinds:
-  a = left_rank;
-  b = right_rank;
-  goto compare;
-unsigned:
-  a = left;
-  b = right;
-compare:
-  guard a == b -> equal, different;
-different:
-  select.lt(result, a, b, 0, 2);
-  return ok;
-equal:
-  result = 1;
-  return ok;
-}
-end
+  magnitude = left & 0x7fffffffffffffff
+  guard 0x7ff0000000000000 >= magnitude else equal
+  select.eq(a, magnitude, 0, 0, left)
+  magnitude = right & 0x7fffffffffffffff
+  guard 0x7ff0000000000000 >= magnitude else equal
+  select.eq(b, magnitude, 0, 0, right)
+  sign = a >> 63
+  mask = 0 -% sign | 0x8000000000000000
+  a ^= mask
+  sign = b >> 63
+  mask = 0 -% sign | 0x8000000000000000
+  b ^= mask
+  goto compare
+  kinds:
+  a = left_rank
+  b = right_rank
+  goto compare
+  unsigned:
+  a = left
+  b = right
+  compare:
+  guard a != b else equal
+  select.lt(result, a, b, 0, 2)
+  return
+  equal:
+  result = 1

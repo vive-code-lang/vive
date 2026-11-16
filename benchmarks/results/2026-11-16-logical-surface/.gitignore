@@ -1,0 +1,17 @@
+# evidence-2026-11-05/logical-surface-20261116.tar.gz
+/caller-results.txt
+/eligible-tokens.json
+/g711-results.txt
+/m5-code-and-runtime.txt
+/m5-compile.json
+/m5-correctness.json
+/m5-runtime.json
+/m5-singleton-repeat.json
+/prepared-workers.tar.gz
+/probe-results.txt
+/xeon-code-and-runtime.txt
+/xeon-correctness.json
+/xeon-policy-repeat.json
+/xeon-reserved-repeat.json
+/xeon-runtime.json
+# end

@@ -5,74 +5,59 @@ import ../../../core/std/signed_arithmetic.vive
 
 # Both grids use sixths of a sample. Dividing sixths + 2 yields the integer
 # lag and the signed interpolation fraction biased by two.
-proc amrnb_pitch in mode:word subframe:word index:word previous:word lag?:word fraction_plus_two?:word ok = lag fraction_plus_two err =
-surface frame {
-  let sixths:word, base:word, offset:word, low:word, high:word, delta:word;
-  guard subframe == 0 -> absolute, later;
-later:
-  guard subframe == 2 -> third, relative;
-third:
-  guard mode <= 1 -> relative, absolute;
-absolute:
-  if mode == 7 {
-    if index < 463 {
-      sixths = index +% 105;
-      goto finish;
-    }
-    sixths = index -% 368;
-    goto whole;
-  }
-  if index < 197 {
-    sixths = index +% 58;
-    shl(sixths, sixths, 1);
-    goto finish;
-  }
-  sixths = index -% 112;
-whole:
-  sixths = sixths *% 6;
-  goto finish;
-relative:
-  low = 20;
-  high = 134;
-  offset = 5;
-  if mode == 7 {
-    low = 18;
-    goto window;
-  }
-  guard mode == 5 -> wide_window, window;
-wide_window:
-  offset = 10;
-  high = 124;
-window:
-  delta = previous -% offset;
-  invoke i64_clamp(delta, low, high, base) ?;
-  sixths = base *% 6;
-  if mode == 7 {
-    delta = index -% 3;
-    goto add_delta;
-  }
-  if !(mode <= 3) {
-    shl(delta, index, 1);
-    delta = delta -% 4;
-    goto add_delta;
-  }
-  if !(index < 4) {
-    if index < 12 {
-      shl(delta, index, 1);
-      delta = delta +% 12;
-      goto add_delta;
-    }
-    delta = index -% 6;
-    goto integer;
-  }
-  delta = index;
-integer:
-  delta = delta *% 6;
-add_delta:
-  sixths = sixths +% delta;
-finish:
-  sixths = sixths +% 2;
-  divmod(lag, fraction_plus_two, sixths, 6) ?;
-  return ok;
-}
-end
+fn amrnb_pitch(mode subframe index previous:word) -> lag fraction_plus_two:word
+  let base:word
+  guard subframe != 0 else absolute
+  guard subframe == 2 else relative
+  guard mode > 1 else relative
+  absolute:
+  if mode == 7
+    if index < 463
+      sixths = index +% 105
+      goto finish
+    sixths = index -% 368
+    goto whole
+  if index < 197
+    sixths = index +% 58
+    sixths <<%= 1
+    goto finish
+  sixths = index -% 112
+  whole:
+  sixths *%= 6
+  goto finish
+  relative:
+  low = 20
+  high = 134
+  offset = 5
+  if mode == 7
+    low = 18
+    goto window
+  guard mode == 5 else window
+  offset = 10
+  high = 124
+  window:
+  delta = previous -% offset
+  base = i64_clamp(delta, low, high)?
+  sixths = base *% 6
+  if mode == 7
+    delta = index -% 3
+    goto add_delta
+  if mode > 3
+    delta = index <<% 1
+    delta -%= 4
+    goto add_delta
+  if index >= 4
+    if index < 12
+      delta = index <<% 1
+      delta +%= 12
+      goto add_delta
+    delta = index -% 6
+    goto integer
+  delta = index
+  integer:
+  delta *%= 6
+  add_delta:
+  sixths +%= delta
+  finish:
+  sixths +%= 2
+  divmod(lag, fraction_plus_two, sixths, 6) ?

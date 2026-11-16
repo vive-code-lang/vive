@@ -3,27 +3,22 @@ import ../../../core/std/ascii_unsigned.vive
 
 # av_sscanf skips whitespace before calling ffintscan. EOF before a field
 # preserves errno, a nonnumeric field sets EINVAL, and overflow sets ERANGE.
-proc ff_avscan_decimal in text:bytes start:word previous:word cursor:word value:word effect:word ok = err =
-surface frame {
-  let next:word, number:word, large:word, pos:word, n:word;
-  invoke ascii_unsigned_decimal(text, start, 0xffffffffffffffff, next, number, large) ?;
-  cursor = next;
-  value = number;
-  effect = previous;
-  if start < next {
-    guard large == 0 else range;
-    return ok;
-  range:
-    effect = 2;
-    return ok;
-  }
-  n = text.len;
-  pos = start;
-  invoke ascii_skip_space(text, start, pos) ?;
-  guard pos < n else done;
-  effect = 1;
-done:
-  return ok;
-}
-end
+fn ff_avscan_decimal(text:bytes, start previous:word, edit cursor value effect:word)
+  let next number large:word
+  invoke ascii_unsigned_decimal(text, start, 0xffffffffffffffff, next, number, large) ?
+  cursor = next
+  value = number
+  effect = previous
+  if start < next
+    guard large == 0 else range
+    return
+    range:
+    effect = 2
+    return
+  n = text.len
+  pos = start
+  invoke ascii_skip_space(text, start, pos) ?
+  guard pos < n else done
+  effect = 1
+  done:
 

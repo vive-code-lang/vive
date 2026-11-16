@@ -2,54 +2,40 @@
 
 # A page has at most 255 laces. A value below 255 terminates a packet,
 # including the zero lace after a packet with length divisible by 255.
-proc ogg_lace_table in laces:bytes size?:word last?:word ok = size last err =
-surface frame {
-  let n:word, i:word, lace:word, total:word, terminator:word;
-  n = laces.len;
-  guard n <= 255;
-  total = 0;
-  terminator = 0;
-  i = 0;
-step:
-  if i != n {
-    lace = laces[i];
-    total = total +% lace;
-    i = i +% 1;
-    guard lace == 255 -> step, finish;
-  finish:
-    terminator = i;
-    goto step;
-  }
-  size = total;
-  last = terminator;
-  return ok;
-}
-end
+fn ogg_lace_table(laces:bytes) -> size last:word
+  n = laces.len
+  guard n <= 255
+  total = 0
+  terminator = 0
+  i = 0
+  step:
+  if i != n
+    lace = laces[i]
+    total +%= lace
+    i +%= 1
+    guard lace != 255 else step
+    terminator = i
+    goto step
+  size = total
+  last = terminator
 
 # Return the first packet piece at index, including all remaining laces
 # when the packet continues onto another page. At the end there is no piece.
-proc ogg_lace_span in laces:bytes index:word next?:word size?:word complete?:word ok = next size complete err =
-surface frame {
-  let n:word, i:word, lace:word, total:word;
-  n = laces.len;
-  guard n <= 255;
-  guard index <= n;
-  i = index;
-  total = 0;
-step:
-  if i != n {
-    lace = laces[i];
-    total = total +% lace;
-    i = i +% 1;
-    guard lace == 255 -> step, whole;
-  whole:
-    complete = 1;
-    goto done;
-  }
-  complete = 0;
-done:
-  next = i;
-  size = total;
-  return ok;
-}
-end
+fn ogg_lace_span(laces:bytes, index:word) -> next size complete:word
+  n = laces.len
+  guard n <= 255
+  guard index <= n
+  i = index
+  total = 0
+  step:
+  if i != n
+    lace = laces[i]
+    total +%= lace
+    i +%= 1
+    guard lace != 255 else step
+    complete = 1
+    goto done
+  complete = 0
+  done:
+  next = i
+  size = total

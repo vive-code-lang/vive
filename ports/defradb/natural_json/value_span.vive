@@ -24,278 +24,237 @@ surface {
 end
 
 # Scan a number without converting it. integer_end precedes any fraction or exponent.
-proc span_number in src:bytes at:word next?:word integer_end?:word ok = next integer_end err =
-surface frame {
-  let pos:word, ch:word, digit:word, end:word, integral:word;
-  pos = at;
-  ch = src[pos];
-  if ch == 45 {
-    pos = pos +% 1;
-    ch = src[pos];
-  }
-  if ch == 48 {
-    pos = pos +% 1;
-    goto fraction;
-  }
-  digit = ch -% 49;
-  guard digit < 9;
-  invoke span_digits(src, pos, end) ?;
-  pos = end;
-  drop(end);
-fraction:
-  integral = pos;
-  bytes.load(ch, src, pos) else done;
-  if ch == 46 {
-    pos = pos +% 1;
-    invoke span_digits(src, pos, end) ?;
-    pos = end;
-    drop(end);
-    bytes.load(ch, src, pos) else done;
-  }
-  ch = ch | 32;
-  guard ch == 101 else done;
-  pos = pos +% 1;
-  ch = src[pos];
-  guard ch == 43 -> sign, negative;
-negative:
-  guard ch == 45 -> sign, digits;
-sign:
-  pos = pos +% 1;
-digits:
-  invoke span_digits(src, pos, end) ?;
-  pos = end;
-done:
-  next = pos;
-  integer_end = integral;
-  return ok;
-}
-end
+fn span_number(src:bytes, at:word) -> next integer_end:word
+  let end:word
+  pos = at
+  ch = src[pos]
+  if ch == 45
+    pos +%= 1
+    ch = src[pos]
+  if ch == 48
+    pos +%= 1
+    goto fraction
+  digit = ch -% 49
+  guard digit < 9
+  invoke span_digits(src, pos, end) ?
+  pos = end
+  drop(end)
+  fraction:
+  integral = pos
+  bytes.load(ch, src, pos) else done
+  if ch == 46
+    pos +%= 1
+    invoke span_digits(src, pos, end) ?
+    pos = end
+    drop(end)
+    bytes.load(ch, src, pos) else done
+  ch |= 32
+  guard ch == 101 else done
+  pos +%= 1
+  ch = src[pos]
+  guard ch != 43 else sign
+  guard ch == 45 else digits
+  sign:
+  pos +%= 1
+  digits:
+  invoke span_digits(src, pos, end) ?
+  pos = end
+  done:
+  next = pos
+  integer_end = integral
 
 # A container token opens one stack frame. Its closing delimiter is checked
 # by the enclosing scanner before the root kind can be returned.
-private proc span_token in src:bytes at:word work:mutbytes next?:word kind?:word ok = next kind err =
-surface frame {
-  let ch:word, mark:word, tail:word, width:word;
-  ch = src[at];
-  if ch != 110 {
-    guard ch == 116 -> truth, maybe_false;
-  maybe_false:
-    guard ch == 102 -> falsity, maybe_string;
-  maybe_string:
-    guard ch == 34 -> string, maybe_object;
-  maybe_object:
-    guard ch == 123 -> object, maybe_array;
-  maybe_array:
-    guard ch == 91 -> array, number;
-  }
-  mark = src.u32be[at];
-  guard mark == 0x6e756c6c;
-  next = at +% 4;
-  kind = 1;
-  return ok;
-truth:
-  mark = src.u32be[at];
-  guard mark == 0x74727565;
-  next = at +% 4;
-  kind = 2;
-  return ok;
-falsity:
-  mark = src.u32be[at];
-  guard mark == 0x66616c73;
-  tail = at +% 4;
-  ch = src[tail];
-  guard ch == 101;
-  next = tail +% 1;
-  kind = 3;
-  return ok;
-number:
-  invoke span_number(src, at, next, tail) ?;
-  kind = 4;
-  return ok;
-string:
-  invoke json_string(src, at, work, next, width) ?;
-  kind = 5;
-  return ok;
-object:
-  next = at +% 1;
-  kind = 6;
-  return ok;
-array:
-  next = at +% 1;
-  kind = 7;
-  return ok;
-}
-end
+private fn span_token(src:bytes, at:word, edit work:mutbytes) -> next kind:word
+  let width:word
+  ch = src[at]
+  if ch != 110
+    guard ch != 116 else truth
+    guard ch != 102 else falsity
+    guard ch != 34 else string
+    guard ch != 123 else object
+    guard ch == 91 -> array, number
+  mark = src.u32be[at]
+  guard mark == 0x6e756c6c
+  next = at +% 4
+  kind = 1
+  return
+  truth:
+  mark = src.u32be[at]
+  guard mark == 0x74727565
+  next = at +% 4
+  kind = 2
+  return
+  falsity:
+  mark = src.u32be[at]
+  guard mark == 0x66616c73
+  tail = at +% 4
+  ch = src[tail]
+  guard ch == 101
+  next = tail +% 1
+  kind = 3
+  return
+  number:
+  next, tail = span_number(src, at)?
+  kind = 4
+  return
+  string:
+  next, width = json_string(src, at, edit work)?
+  kind = 5
+  return
+  object:
+  next = at +% 1
+  kind = 6
+  return
+  array:
+  next = at +% 1
+  kind = 7
 
 # Walk from the first token without consuming an enclosing delimiter. The first
 # nesting scratch bytes retain open container kinds on a structural failure.
 # reason 0 completed, 1 missing value, 2 closing delimiter in value position,
 # 3 EOF after opening, 4 EOF after value, 5 missing comma, 6 missing key,
 # 7 missing colon. Other malformed tokens or inadequate scratch return err.
-proc json_span_walk in src:bytes first:word scratch:mutbytes diagnostic:word next?:word kind?:word nesting?:word reason?:word ok = next kind nesting reason err =
-surface frame {
-  let size:word, cap:word, depth:word, pos:word, room:word, end:word, token:word, root:word, parent:word, ch:word, width:word, top:word, issue:word;
-  size = src.len;
-  guard size <= 4096;
-  cap = scratch.len;
-  pos = first;
-  depth = 0;
-  root = 0;
-value:
-  bytes.load(ch, src, pos) else empty_value;
-  if diagnostic != 0 {
-    guard depth < 300;
-  }
-  room = cap -% depth;
-  invoke span_token(src, pos, scratch[depth,room], end, token) else bad_token;
-  pos = end;
-  drop(end);
-  guard diagnostic == 0 -> recorded, check_number;
-check_number:
-  guard token == 4 else recorded;
+fn json_span_walk(src:bytes, first:word, edit scratch:mutbytes, diagnostic:word) -> next kind nesting reason:word
+  let end token:word
+  size = src.len
+  guard size <= 4096
+  cap = scratch.len
+  pos = first
+  depth = 0
+  root = 0
+  value:
+  bytes.load(ch, src, pos) else empty_value
+  if diagnostic != 0
+    guard depth < 300
+  room = cap -% depth
+  invoke span_token(src, pos, scratch[depth,room], end, token) else bad_token
+  pos = end
+  drop(end)
+  guard diagnostic != 0 else recorded
+  guard token == 4 else recorded
   # fastjson consumes an entire run of number bytes even for spellings such as
   # 01 and 1-2. A strict prefix must never become a false structural error.
-  bytes.load(ch, src, pos) else recorded;
-  width = ch -% 48;
-  guard 10 <= width;
-  drop(width);
-  guard ch == 46 -> unsupported, minus;
-minus:
-  guard ch == 45 -> unsupported, plus;
-plus:
-  guard ch == 43 -> unsupported, letter;
-letter:
-  ch = ch | 32;
-  guard ch == 101 -> unsupported, recorded;
-unsupported:
-  return err;
-recorded:
-  if depth == 0 {
-    root = token;
-  }
-  if token <= 5 {
-    drop(token);
-    goto completed;
-  }
-  scratch[depth] = token;
-  depth = depth +% 1;
-  parent = token;
-  drop(token);
-  invoke span_space(src, pos, end) ?;
-  pos = end;
-  drop(end);
-  bytes.load(ch, src, pos) else open_eof;
-  if parent == 6 {
-    guard ch == 125 -> close, key;
-  }
-  guard ch == 93 -> close, value;
-key:
-  bytes.load(ch, src, pos) else missing_key;
-  guard ch == 34 else missing_key;
-  room = cap -% depth;
-  invoke json_string(src, pos, scratch[depth,room], end, width) ?;
-  pos = end;
-  drop(end);
-  drop(width);
-  invoke span_space(src, pos, end) ?;
-  pos = end;
-  drop(end);
-  bytes.load(ch, src, pos) else missing_colon;
-  guard ch == 58 else missing_colon;
-  pos = pos +% 1;
-skip_value:
-  invoke span_space(src, pos, end) ?;
-  pos = end;
-  drop(end);
-  goto value;
-completed:
-  if depth != 0 {
-    invoke span_space(src, pos, end) ?;
-    pos = end;
-    drop(end);
-    bytes.load(ch, src, pos) else value_eof;
-    top = depth -% 1;
-    parent = scratch[top];
-    if parent == 6 {
-      guard ch == 125 -> close, next_key;
-    next_key:
-      guard ch == 44 else missing_comma;
-      pos = pos +% 1;
-      invoke span_space(src, pos, end) ?;
-      pos = end;
-      drop(end);
-      goto key;
-    }
-    guard ch == 93 -> close, next_value;
-  next_value:
-    guard ch == 44 else missing_comma;
-    pos = pos +% 1;
-    goto skip_value;
-  close:
-    depth = depth -% 1;
-    pos = pos +% 1;
-    goto completed;
-  bad_token:
-    if ch != 125 {
-      guard ch == 93;
-    }
-    issue = 2;
-    goto finish;
-  empty_value:
-    issue = 1;
-    goto finish;
-  open_eof:
-    issue = 3;
-    goto finish;
-  value_eof:
-    issue = 4;
-    goto finish;
-  missing_comma:
-    issue = 5;
-    goto finish;
-  missing_key:
-    issue = 6;
-    goto finish;
-  missing_colon:
-    issue = 7;
-    goto finish;
-  }
-  issue = 0;
-finish:
-  next = pos;
-  kind = root;
-  nesting = depth;
-  reason = issue;
-  return ok;
-}
-end
+  bytes.load(ch, src, pos) else recorded
+  width = ch -% 48
+  guard 10 <= width
+  drop(width)
+  guard ch != 46 else unsupported
+  guard ch != 45 else unsupported
+  guard ch != 43 else unsupported
+  ch |= 32
+  guard ch == 101 else recorded
+  unsupported:
+  fail
+  recorded:
+  if depth == 0
+    root = token
+  if token <= 5
+    drop(token)
+    goto completed
+  scratch[depth] = token
+  depth +%= 1
+  parent = token
+  drop(token)
+  invoke span_space(src, pos, end) ?
+  pos = end
+  drop(end)
+  bytes.load(ch, src, pos) else open_eof
+  if parent == 6
+    guard ch == 125 -> close, key
+  guard ch == 93 -> close, value
+  key:
+  bytes.load(ch, src, pos) else missing_key
+  guard ch == 34 else missing_key
+  room = cap -% depth
+  invoke json_string(src, pos, scratch[depth,room], end, width) ?
+  pos = end
+  drop(end)
+  drop(width)
+  invoke span_space(src, pos, end) ?
+  pos = end
+  drop(end)
+  bytes.load(ch, src, pos) else missing_colon
+  guard ch == 58 else missing_colon
+  pos +%= 1
+  skip_value:
+  invoke span_space(src, pos, end) ?
+  pos = end
+  drop(end)
+  goto value
+  completed:
+  if depth != 0
+    invoke span_space(src, pos, end) ?
+    pos = end
+    drop(end)
+    bytes.load(ch, src, pos) else value_eof
+    top = depth -% 1
+    parent = scratch[top]
+    if parent == 6
+      guard ch != 125 else close
+      guard ch == 44 else missing_comma
+      pos +%= 1
+      invoke span_space(src, pos, end) ?
+      pos = end
+      drop(end)
+      goto key
+    guard ch != 93 else close
+    guard ch == 44 else missing_comma
+    pos +%= 1
+    goto skip_value
+    close:
+    depth -%= 1
+    pos +%= 1
+    goto completed
+    bad_token:
+    if ch != 125
+      guard ch == 93
+    issue = 2
+    goto finish
+    empty_value:
+    issue = 1
+    goto finish
+    open_eof:
+    issue = 3
+    goto finish
+    value_eof:
+    issue = 4
+    goto finish
+    missing_comma:
+    issue = 5
+    goto finish
+    missing_key:
+    issue = 6
+    goto finish
+    missing_colon:
+    issue = 7
+    goto finish
+  issue = 0
+  finish:
+  next = pos
+  kind = root
+  nesting = depth
+  reason = issue
 
 # Return the exclusive end of one UTF-8 JSON value. Leading JSON whitespace
 # is skipped. Trailing whitespace and enclosing delimiters are left to the
 # caller. One byte per open container and space for the current decoded
 # string share scratch. A 4096-byte scratch covers every supported input.
-proc json_value_span in src:bytes at:word scratch:mutbytes next?:word kind?:word ok = next kind err =
-surface frame {
-  let first:word, pos:word, root:word, depth:word, issue:word, ch:word, end:word, width:word;
-  width = src.len;
-  guard width <= 4096;
-  invoke span_space(src, at, first) ?;
-  invoke json_span_walk(src, first, scratch, 0, pos, root, depth, issue) ?;
-  guard issue == 0;
-  bytes.load(ch, src, pos) else finish;
-  guard ch == 44 -> finish, right_array;
-right_array:
-  guard ch == 93 -> finish, right_object;
-right_object:
-  guard ch == 125 -> finish, whitespace;
-whitespace:
-  invoke span_space(src, pos, end) ?;
-  guard pos < end;
-finish:
-  width = pos -% first;
-  invoke valid_utf8(src[first,width]) ?;
-  next = pos;
-  kind = root;
-  return ok;
-}
-end
+fn json_value_span(src:bytes, at:word, edit scratch:mutbytes) -> next kind:word
+  let first pos root depth issue end:word
+  width = src.len
+  guard width <= 4096
+  invoke span_space(src, at, first) ?
+  pos, root, depth, issue = json_span_walk(src, first, edit scratch, 0)?
+  guard issue == 0
+  bytes.load(ch, src, pos) else finish
+  guard ch != 44 else finish
+  guard ch != 93 else finish
+  guard ch != 125 else finish
+  invoke span_space(src, pos, end) ?
+  guard pos < end
+  finish:
+  width = pos -% first
+  invoke valid_utf8(src[first,width]) ?
+  next = pos
+  kind = root

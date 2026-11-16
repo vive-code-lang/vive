@@ -3,36 +3,27 @@ import lww.vive
 import linear.vive
 
 # A mapped LWW field may be assigned for the first time in an existing document.
-proc updated_lww in version:bytes name:bytes data:bytes old_field:bytes field_priority:word field:mutbytes scratch:mutbytes written?:word ok = written err =
-surface frame {
-  let width:word, next:word, end:word;
-  width = old_field.len;
-  if width == 0 {
-    guard field_priority == 0;
-    invoke genesis_lww(name, version, data, 1, field, written) ?;
-    return ok;
-  }
-  guard field_priority < 0xffffffffffffffff;
-  next = field_priority +% 1;
-  invoke lww_delta_block(2, name, version, data, next, field, end) ?;
-  invoke previous_head_at(field, end, old_field, scratch, written) ?;
-  return ok;
-}
-end
+fn updated_lww(version name data old_field:bytes, field_priority:word, edit field scratch:mutbytes) -> written:word
+  let end:word
+  width = old_field.len
+  if width == 0
+    guard field_priority == 0
+    invoke genesis_lww(name, version, data, 1, field, written) ?
+    return
+  guard field_priority < 0xffffffffffffffff
+  next = field_priority +% 1
+  invoke lww_delta_block(2, name, version, data, next, field, end) ?
+  written = previous_head_at(edit field, end, old_field, edit scratch)?
 
 # Append one changed LWW field and a composite linking only that new field.
-proc document_update in version:bytes name:bytes kind:word number:word text:bytes old_field:bytes field_priority:word old_parent:bytes document_priority:word data:mutbytes field:mutbytes parent:mutbytes work:mutbytes field_size?:word parent_size?:word ok = field_size parent_size err =
-surface frame {
-  let value_size:word, width:word, size:word, total:word;
-  guard field_priority < 0xffffffffffffffff;
-  guard document_priority < 0xffffffffffffffff;
-  width = old_field.len;
-  guard 0 < width;
-  invoke scalar_value(kind, number, text, data, value_size) ?;
-  invoke updated_lww(version, name, data[0,value_size], old_field, field_priority, field, work[0,136], size) ?;
-  invoke update_composite(version, name, field[0,size], old_parent, document_priority, parent, work, total) ?;
-  field_size = size;
-  parent_size = total;
-  return ok;
-}
-end
+fn document_update(version name:bytes, kind number:word, text old_field:bytes, field_priority:word, old_parent:bytes, document_priority:word, edit data field parent work:mutbytes) -> field_size parent_size:word
+  let value_size size total:word
+  guard field_priority < 0xffffffffffffffff
+  guard document_priority < 0xffffffffffffffff
+  width = old_field.len
+  guard 0 < width
+  invoke scalar_value(kind, number, text, data, value_size) ?
+  invoke updated_lww(version, name, data[0,value_size], old_field, field_priority, field, work[0,136], size) ?
+  invoke update_composite(version, name, field[0,size], old_parent, document_priority, parent, work, total) ?
+  field_size = size
+  parent_size = total

@@ -4,183 +4,143 @@ import response.vive
 import schema.vive
 
 # The declared wire kind becomes an actual Field exemplar for typed_scan_open.
-private proc declared_field in tag:word frame:bytes field?:Field reason?:word ok = field err = reason
-surface frame {
-  let zero:word;
-  zero = 0;
-  if tag != 0 {
-    guard tag == 1 -> integer, boolean_tag;
-  boolean_tag:
-    guard tag == 2 -> boolean, text_tag;
-  text_tag:
-    guard tag == 3 else unsupported;
-    invoke field_text(frame[0,0], zero, field) else unavailable;
-    return ok;
-  }
-  invoke field_null(field) else unavailable;
-  return ok;
-integer:
-  invoke field_integer(zero, field) else unavailable;
-  return ok;
-boolean:
-  invoke field_boolean(zero, field) else unavailable;
-  return ok;
-unsupported:
-  reason = tag +% 256;
-  return err;
-unavailable:
-  reason = 3;
-  return err;
-}
-end
+private fn declared_field(tag:word, edit frame:bytes) -> field:Field ! reason:word
+  let zero:word
+  zero = 0
+  if tag != 0
+    guard tag == 1 -> integer, boolean_tag
+    boolean_tag:
+    guard tag == 2 -> boolean, text_tag
+    text_tag:
+    guard tag == 3 else unsupported
+    invoke field_text(frame[0,0], zero, field) else unavailable
+    return
+  invoke field_null(field) else unavailable
+  return
+  integer:
+  invoke field_integer(zero, field) else unavailable
+  return
+  boolean:
+  invoke field_boolean(zero, field) else unavailable
+  return
+  unsupported:
+  reason = tag +% 256
+  fail
+  unavailable:
+  reason = 3
+  fail
 
 # Inclusive projections place one deletion byte between the handle and field width.
 # Missing has width zero and an explicit null has width one in both modes.
-private proc append_match in collection:ref<TypedCollection> handle:word slot:word inclusive:word out:mutbytes at:word next?:word ok = next err =
-surface frame {
-  let projected:ref<Field>, width_pos:word, capacity:word, room:word, span:word, width:word, field_at:word, deleted:word;
-  out[at] = handle;
-  field_at = at;
-  if inclusive != 0 {
-    field_at = at +% 1;
-    invoke typed_collection_deleted(collection, handle, deleted) ?;
-    out[field_at] = deleted;
-  }
-  width_pos = field_at +% 1;
-  invoke typed_scan_project_visible(collection, handle, slot, inclusive, projected) else missing;
-  capacity = out.len;
-  room = capacity -% field_at;
-  invoke emit_value(projected, out[field_at,room], span) else release;
-  drop(projected);
-  width = span -% 2;
-  out[width_pos] = width;
-  next = field_at +% span;
-  return ok;
-missing:
-  out[width_pos] = 0;
-  next = field_at +% 2;
-  return ok;
-release:
-  drop(projected);
-  return err;
-}
-end
+private fn append_match(edit collection:ref<TypedCollection>, edit handle:word, slot inclusive:word, edit out:mutbytes, at:word) -> next:word
+  let projected:ref<Field>, span deleted:word
+  out[at] = handle
+  field_at = at
+  if inclusive != 0
+    field_at = at +% 1
+    invoke typed_collection_deleted(collection, handle, deleted) ?
+    out[field_at] = deleted
+  width_pos = field_at +% 1
+  invoke typed_scan_project_visible(collection, handle, slot, inclusive, projected) else missing
+  room = out.len -% field_at
+  invoke emit_value(projected, out[field_at,room], span) else release
+  drop(projected)
+  width = span -% 2
+  out[width_pos] = width
+  return field_at +% span
+  missing:
+  out[width_pos] = 0
+  return field_at +% 2
+  release:
+  drop(projected)
+  fail
 
-private proc write_matches in collection:ref<TypedCollection> cursor:TypedScan project:word inclusive:word out:mutbytes code?:word size?:word ok = code size err =
-surface frame {
-  let count:word, at:word, next:word, found:word, handle:word;
-  count = 0;
-  at = 3;
-next_row:
-  invoke typed_scan_next_visible(collection, cursor, inclusive, found, handle) else wrong_type;
-  if found != 0 {
-    invoke append_match(collection, handle, project, inclusive, out, at, next) ?;
-    at = next;
-    drop(next);
-    drop(handle);
-    drop(found);
-    count = count +% 1;
-    goto next_row;
-  }
-  out[2] = count;
-  code = 0;
-  size = at;
-  return ok;
-wrong_type:
-  code = 11;
-  size = 2;
-  return ok;
-}
-end
+private fn write_matches(edit collection:ref<TypedCollection>, edit cursor:TypedScan, project inclusive:word, edit out:mutbytes) -> code size:word
+  let next found handle:word
+  count = 0
+  at = 3
+  next_row:
+  invoke typed_scan_next_visible(collection, cursor, inclusive, found, handle) else wrong_type
+  if found != 0
+    next = append_match(edit collection, edit handle, project, inclusive, edit out, at)?
+    at = next
+    drop next, handle, found
+    count +%= 1
+    goto next_row
+  out[2] = count
+  return 0, at
+  wrong_type:
+  code = 11
+  size = 2
 
 # Normalize field-decoder refusal into the ordinary two-byte reply. An
 # internal output-window error remains a transport failure.
-private proc run_query in collection:ref<TypedCollection> layout:word frame:bytes start:word project:word limit:word mode:word key:word tag:word inclusive:word out:mutbytes code?:word size?:word ok = code size err =
-surface frame {
-  let operand:Field, declared:Field, schema:ref<Field>, cursor:TypedScan, reason:word;
-  if mode == 0 {
-    invoke field_null(operand) else unavailable;
-    goto declaration;
-  }
-  invoke decode_field(frame, operand, reason) else refused;
-declaration:
-  invoke declared_field(tag, frame, declared, reason) else release_operand;
-  if mode != 0 {
-    invoke schema_accepts(layout, key, frame) else wrong_slot;
-  }
-  ref.local(schema, declared);
-  invoke typed_scan_open(start, limit, mode, key, schema, operand, cursor) else wrong_type;
-  drop(schema);
-  drop(declared);
-  invoke write_matches(collection, cursor, project, inclusive, out, code, size) else release_cursor;
-  drop(cursor);
-  return ok;
-wrong_type:
-  drop(schema);
-wrong_slot:
-  drop(declared);
-  reason = 11;
-release_operand:
-  drop(operand);
-refused:
-  code = reason;
-  size = 2;
-  return ok;
-unavailable:
-  code = 3;
-  size = 2;
-  return ok;
-release_cursor:
-  drop(cursor);
-  return err;
-}
-end
+private fn run_query(edit collection:ref<TypedCollection>, layout:word, edit frame:bytes, start project limit mode key tag inclusive:word, edit out:mutbytes) -> code size:word
+  let operand declared:Field, schema:ref<Field>, cursor:TypedScan
+  if mode == 0
+    invoke field_null(operand) else unavailable
+    goto declaration
+  invoke decode_field(frame, operand, reason) else refused
+  declaration:
+  invoke declared_field(tag, frame, declared, reason) else release_operand
+  if mode != 0
+    invoke schema_accepts(layout, key, frame) else wrong_slot
+  ref.local(schema, declared)
+  invoke typed_scan_open(start, limit, mode, key, schema, operand, cursor) else wrong_type
+  drop(schema)
+  drop(declared)
+  invoke write_matches(collection, cursor, project, inclusive, out, code, size) else release_cursor
+  drop(cursor)
+  return
+  wrong_type:
+  drop(schema)
+  wrong_slot:
+  drop(declared)
+  reason = 11
+  release_operand:
+  drop(operand)
+  refused:
+  return reason, 2
+  unavailable:
+  return 3, 2
+  release_cursor:
+  drop(cursor)
+  fail
 
-proc apply_query_with_schema in collection:ref<TypedCollection> layout:word body:bytes start:word out:mutbytes code?:word size?:word ok = code size err =
-surface frame {
-  let n:word, project:word, limit:word, mode:word, key:word, tag:word, width:word, op:word, inclusive:word;
-  n = body.len;
-  guard 6 <= n else malformed;
-  bytes.load(op, body, 1) else malformed;
-  inclusive = op == 13;
-  bytes.load(project, body, 3) else malformed;
-  bytes.load(limit, body, 4) else malformed;
-  bytes.load(mode, body, 5) else malformed;
-  guard project < 4 else bad_slot;
-  if mode != 0 {
-    guard mode == 1 else unsupported;
-    guard 8 <= n else malformed;
-    bytes.load(key, body, 6) else malformed;
-    guard key < 4 else bad_slot;
-    bytes.load(tag, body, 7) else malformed;
-    width = n -% 8;
-    invoke run_query(collection, layout, body[8,width], start, project, limit, mode, key, tag, inclusive, out, code, size) ?;
-    return ok;
-  }
-  guard n == 6 else malformed;
-  key = 0;
-  tag = 0;
-  invoke run_query(collection, layout, body[0,0], start, project, limit, mode, key, tag, inclusive, out, code, size) ?;
-  return ok;
-malformed:
-  code = 1;
-  goto empty;
-bad_slot:
-  code = 9;
-  goto empty;
-unsupported:
-  code = 10;
-empty:
-  size = 2;
-  return ok;
-}
-end
+fn apply_query_with_schema(edit collection:ref<TypedCollection>, layout:word, edit body:bytes, start:word, edit out:mutbytes) -> code size:word
+  n = body.len
+  guard 6 <= n else malformed
+  bytes.load(op, body, 1) else malformed
+  inclusive = op == 13
+  bytes.load(project, body, 3) else malformed
+  bytes.load(limit, body, 4) else malformed
+  bytes.load(mode, body, 5) else malformed
+  guard project < 4 else bad_slot
+  if mode != 0
+    guard mode == 1 else unsupported
+    guard 8 <= n else malformed
+    bytes.load(key, body, 6) else malformed
+    guard key < 4 else bad_slot
+    bytes.load(tag, body, 7) else malformed
+    width = n -% 8
+    invoke run_query(collection, layout, body[8,width], start, project, limit, mode, key, tag, inclusive, out, code, size) ?
+    return
+  guard n == 6 else malformed
+  key = 0
+  tag = 0
+  invoke run_query(collection, layout, body[0,0], start, project, limit, mode, key, tag, inclusive, out, code, size) ?
+  return
+  malformed:
+  code = 1
+  goto empty
+  bad_slot:
+  code = 9
+  goto empty
+  unsupported:
+  code = 10
+  empty:
+  size = 2
 
-proc apply_query in collection:ref<TypedCollection> body:bytes start:word out:mutbytes code?:word size?:word ok = code size err =
-surface frame {
-  let open:word;
-  open = 0;
-  invoke apply_query_with_schema(collection, open, body, start, out, code, size) ?;
-  return ok;
-}
-end
+fn apply_query(edit collection:ref<TypedCollection>, edit body:bytes, start:word, edit out:mutbytes) -> code size:word
+  open = 0
+  code, size = apply_query_with_schema(edit collection, open, edit body, start, edit out)?

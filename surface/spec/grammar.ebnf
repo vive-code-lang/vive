@@ -1,5 +1,12 @@
 (* Surface S0: a reviewable source candidate, not a frozen production grammar. *)
-program = value-program | frame-module ;
+program = value-program | frame-module | logical-program ;
+logical-program = logical-declaration, { logical-declaration } ;
+logical-declaration = logical-procedure | "signature", CORE-NAME, logical-signature, NEWLINE
+                    | "static", "for", family-parameters, "in", "[", [ family-row, { ",", family-row } ], "]",
+                      NEWLINE, INDENT, logical-program, DEDENT ;
+family-parameters = CORE-NAME | "(", CORE-NAME, { ",", CORE-NAME }, ")" ;
+family-row = family-constant | "(", family-constant, { ",", family-constant }, ")" ;
+family-constant = CORE-NAME | INT ;
 value-program = "module", path, ";", { import-decl }, { declaration } ;
 (* Package interfaces and implementation files accept these additional declarations. *)
 package-definition = "implements", IDENT, "(", [ IDENT, { ",", IDENT } ], ")", block ;
@@ -69,8 +76,8 @@ arm = pattern, "=>", block ;
 pattern = "_" | INT | "true" | "false" | path, [ "(", pattern-binding, { ",", pattern-binding }, ")" ] ;
 pattern-binding = IDENT | "_" ;
 scope = "scope", IDENT, block ;
-expression = prefix, { binary-op, prefix } ;
-prefix = { "!" | "-" | "await" }, postfix ;
+expression = prefix, { binary-op, prefix | "in", ( "[", [ INT, { ",", INT } ], "]" | prefix, "..", prefix ) } ;
+prefix = { "!" | "-" | "await" | "move" | "edit" | "&" }, postfix ;
 postfix = primary, { "(", [ call-arguments ], ")" | ".", IDENT | "[", expression, "]" | "?" } ;
 call-arguments = call-argument, { ",", call-argument } ;
 call-argument = [ IDENT, ":" ], expression ;
@@ -79,7 +86,7 @@ primary = INT | FLOAT | STRING | "true" | "false" | path
         | "[", [ expression, { ",", expression } ], "]"
         | "spawn", IDENT, block ;
 binary-op = "||" | "&&" | "==" | "!=" | "<" | "<=" | ">" | ">="
-          | "+" | "-" | "*" | "+%" | "-%" | "*%" | "/" | "%" | "<<" | ">>" | "&" | "^" | "|" | ".." ;
+          | "+" | "-" | "*" | "+%" | "-%" | "*%" | "/" | "%" | "<<" | ">>" | "<<%" | ">>%" | "&" | "^" | "|" | ".." ;
 path = IDENT, { ".", IDENT } ;
 (* IDENT, INT, FLOAT and STRING are lexical classes defined by S-LEX-001. *)
 
@@ -106,6 +113,32 @@ frame-statement = frame-local | frame-exit | frame-conditional | frame-guard | "
                 | "goto", CORE-NAME, ";" | CORE-NAME, ":" | frame-block | assignment
                 | CORE-NAME, ":=", expression, ";" | frame-operation ;
 frame-guard = "guard", expression, [ "else", CORE-NAME | "->", CORE-NAME, ",", CORE-NAME ], ";" ;
+logical-procedure = [ "private" | "policy" ], "fn", frame-word,
+                    ( logical-signature | ":", CORE-NAME ),
+                    ( "=", logical-value, NEWLINE | NEWLINE, INDENT, logical-statements, DEDENT ) ;
+logical-signature = "(", [ logical-group, { ",", logical-group } ], ")",
+                    [ "->", logical-group, { ",", logical-group } ],
+                    [ "!", logical-error, { [ "," ], logical-error } ] ;
+logical-error = CORE-NAME, [ ":", frame-word ] ;
+logical-group = [ "edit" | "take" | "val" ], CORE-NAME, { CORE-NAME }, ":", frame-word ;
+logical-statements = { logical-line | logical-control } ;
+expression-list = expression, { ",", expression } ;
+logical-value = expression | "if", expression, "then", expression, "else", expression ;
+logical-line = ( place, { ",", place }, "=", ( expression-list | logical-value ), [ "or", "return", [ expression-list ] ]
+                 | place, binary-op, "=", expression
+                 | [ "invoke" ], frame-word, frame-arguments, [ frame-successors | "either" | "or", "retry" ]
+                 | "guard", expression, [ frame-successors ]
+                 | "if", expression, ( "return" | "fail" ), [ expression-list ]
+                 | "return", [ expression-list ] | "fail", [ expression-list ]
+                 | "on", "fail", "return", [ expression-list ]
+                 | ( "drop" | "clear" ), CORE-NAME, { ",", CORE-NAME }
+                 | "until", expression | "goto", CORE-NAME | CORE-NAME, ":" | logical-value ), NEWLINE ;
+logical-control = ( "with", ( "edit" | "move" ), CORE-NAME, [ "as", CORE-NAME, { CORE-NAME } ]
+                    | "retry" | "repeat", [ expression ] | "if", expression | "else" | "while", expression
+                    | [ "static" ], "for", CORE-NAME, "in", expression ),
+                  NEWLINE, INDENT, logical-statements, DEDENT
+                | "match", expression, NEWLINE, INDENT, logical-arm, { logical-arm }, DEDENT ;
+logical-arm = ( INT | "_" ), "=>", ( logical-line | NEWLINE, INDENT, logical-statements, DEDENT ) ;
 frame-local = "let", frame-local-place, { ",", frame-local-place }, ";" ;
 frame-local-place = CORE-NAME, [ "?" ], [ ":", frame-word ], [ "=", expression ] ;
 frame-conditional = "if", expression, frame-block, [ "else", ( frame-block | frame-conditional ) ] ;

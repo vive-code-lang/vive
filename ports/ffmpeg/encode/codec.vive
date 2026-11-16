@@ -38,96 +38,67 @@ private foreign trusted nounwind proc raw_output_close c ve_output_close in h:wo
 private foreign trusted nounwind proc raw_encoder_close c ve_encoder_close in h:word ok - err -
 private foreign trusted nounwind proc raw_input_close c ve_input_close in h:word ok - err -
 
-proc enc_input in input?:Y4MInput ok input err -
-surface frame {
-  let h:word;
-  invoke raw_input(h) ?;
-  pack(input, h);
-  return ok;
-}
-end
+fn enc_input() -> input:Y4MInput
+  let h:word
+  invoke raw_input(h) ?
+  pack(input, h)
 
-proc enc_output in setup?:EncodeSetup ok setup err -
-surface frame {
-  let h:word;
-  invoke raw_output(h) ?;
-  pack(setup, h);
-  return ok;
-}
-end
+fn enc_output() -> setup:EncodeSetup
+  let h:word
+  invoke raw_output(h) ?
+  pack(setup, h)
 
-proc enc_frame in frame?:FrameShell ok frame err -
-surface frame {
-  let h:word;
-  invoke raw_frame(h) ?;
-  pack(frame, h);
-  return ok;
-}
-end
-
-proc enc_packet in packet?:PacketShell ok packet err -
-surface frame {
-  let h:word;
-  invoke raw_packet(h) ?;
-  pack(packet, h);
-  return ok;
-}
-end
+static for (kind, typeName) in [(frame, Frame), (packet, Packet)]
+  fn enc_{kind}() -> kind:{typeName}Shell
+    let h:word
+    invoke raw_{kind}(h) ?
+    pack(kind, h)
 
 # The fixed profile accepts progressive native YUV420P and a positive frame rate.
-proc enc_open in input:Y4MInput encoder?:Mpeg4Encoder ok input encoder err input
-surface frame {
-  let i:word, e:word, w:word, h:word, yuv:word, progressive:word, num:word, den:word;
-  unpack(input, i);
-  invoke raw_info(i, w, h, yuv, progressive, num, den) else failed;
-  guard yuv == 1 else failed;
-  guard progressive == 1 else failed;
-  guard 0 < w else failed;
-  guard 0 < h else failed;
-  guard 0 < num else failed;
-  guard 0 < den else failed;
-  invoke raw_encoder(i, e) else failed;
-  pack(input, i);
-  pack(encoder, e);
-  return ok;
-failed:
-  pack(input, i);
-  return err;
-}
-end
+fn enc_open(edit input:Y4MInput) -> encoder:Mpeg4Encoder
+  let i e w h yuv progressive num den:word
+  unpack(input, i)
+  invoke raw_info(i, w, h, yuv, progressive, num, den) else failed
+  guard yuv == 1 else failed
+  guard progressive == 1 else failed
+  guard 0 < w else failed
+  guard 0 < h else failed
+  guard 0 < num else failed
+  guard 0 < den else failed
+  invoke raw_encoder(i, e) else failed
+  pack(input, i)
+  pack(encoder, e)
+  return
+  failed:
+  pack(input, i)
+  fail
 
-proc enc_header in encoder:Mpeg4Encoder setup:EncodeSetup writer?:EncodeWriter ok encoder writer err encoder setup
-surface frame {
-  let e:word, o:word;
-  unpack(encoder, e);
-  unpack(setup, o);
-  invoke raw_header(e, o) else failed;
-  pack(encoder, e);
-  pack(writer, o);
-  return ok;
-failed:
-  pack(encoder, e);
-  pack(setup, o);
-  return err;
-}
-end
+fn enc_header(edit encoder:Mpeg4Encoder, take setup:EncodeSetup) -> writer:EncodeWriter ! setup
+  let e o:word
+  unpack(encoder, e)
+  unpack(setup, o)
+  invoke raw_header(e, o) else failed
+  pack(encoder, e)
+  pack(writer, o)
+  return
+  failed:
+  pack(encoder, e)
+  pack(setup, o)
+  fail
 
 # Reason on refused reads/sends/receives: 0 EOF, 1 EAGAIN, 2 hard error.
-proc enc_read in input:Y4MInput empty:FrameShell frame?:EncodeFrame why?:word ok input frame err input empty why
-surface frame {
-  let i:word, f:word;
-  unpack(input, i);
-  unpack(empty, f);
-  invoke raw_read(i, f, why) else failed;
-  pack(input, i);
-  pack(frame, f);
-  return ok;
-failed:
-  pack(input, i);
-  pack(empty, f);
-  return err;
-}
-end
+fn enc_read(edit input:Y4MInput, take empty:FrameShell) -> frame:EncodeFrame ! empty, why:word
+  let i:word, f:word
+  unpack(input, i)
+  unpack(empty, f)
+  invoke raw_read(i, f, why) else failed
+  pack(input, i)
+  pack(frame, f)
+  return
+  failed:
+  pack(input, i)
+  pack(empty, f)
+  fail
 
 # send_frame never owns the caller's reference. Success leaves an accepted
 # frame that can only be released. A refusal retains the exact frame and codec.
@@ -146,215 +117,149 @@ retained:
 }
 end
 
-proc enc_retry_receive in retry:RetryFrame empty:PacketShell encoder?:Mpeg4Encoder frame?:EncodeFrame packet?:EncodedPacket why?:word ok encoder frame packet err retry empty why
-surface frame {
-  let e:word, f:word, p:word;
-  unpack(retry, e, f);
-  unpack(empty, p);
-  invoke raw_receive(e, p, why) else retained;
-  pack(encoder, e);
-  pack(frame, f);
-  pack(packet, p);
-  return ok;
-retained:
-  pack(retry, e, f);
-  pack(empty, p);
-  return err;
-}
-end
+fn enc_retry_receive(take retry:RetryFrame, take empty:PacketShell) -> encoder:Mpeg4Encoder, frame:EncodeFrame, packet:EncodedPacket ! retry, empty, why:word
+  let e:word, f:word, p:word
+  unpack(retry, e, f)
+  unpack(empty, p)
+  invoke raw_receive(e, p, why) else retained
+  pack(encoder, e)
+  pack(frame, f)
+  pack(packet, p)
+  return
+  retained:
+  pack(retry, e, f)
+  pack(empty, p)
+  fail
 
-proc enc_cancel_send in retry:RetryFrame encoder?:Mpeg4Encoder empty?:FrameShell ok encoder empty err encoder empty
-surface frame {
-  let e:word, f:word;
-  unpack(retry, e, f);
-  invoke raw_frame_unref(f) else failed;
-  pack(encoder, e);
-  pack(empty, f);
-  return ok;
-failed:
-  pack(encoder, e);
-  pack(empty, f);
-  return err;
-}
-end
+fn enc_cancel_send(take retry:RetryFrame) -> encoder:Mpeg4Encoder, empty:FrameShell ! encoder empty
+  let e f:word
+  unpack(retry, e, f)
+  invoke raw_frame_unref(f) else failed
+  pack(encoder, e)
+  pack(empty, f)
+  return
+  failed:
+  pack(encoder, e)
+  pack(empty, f)
+  fail
 
-proc enc_flush in encoder:Mpeg4Encoder draining?:DrainingMpeg4 why?:word ok draining err encoder why
-surface frame {
-  let e:word;
-  unpack(encoder, e);
-  invoke raw_flush(e, why) else failed;
-  pack(draining, e);
-  return ok;
-failed:
-  pack(encoder, e);
-  return err;
-}
-end
+fn enc_flush(take encoder:Mpeg4Encoder) -> draining:DrainingMpeg4 ! encoder, why:word
+  let e:word
+  unpack(encoder, e)
+  invoke raw_flush(e, why) else failed
+  pack(draining, e)
+  return
+  failed:
+  pack(encoder, e)
+  fail
 
-proc enc_receive in encoder:Mpeg4Encoder empty:PacketShell packet?:EncodedPacket why?:word ok encoder packet err encoder empty why
-surface frame {
-  let e:word, p:word;
-  unpack(encoder, e);
-  unpack(empty, p);
-  invoke raw_receive(e, p, why) else failed;
-  pack(encoder, e);
-  pack(packet, p);
-  return ok;
-failed:
-  pack(encoder, e);
-  pack(empty, p);
-  return err;
-}
-end
+fn enc_receive(edit encoder:Mpeg4Encoder, take empty:PacketShell) -> packet:EncodedPacket ! empty, why:word
+  let e:word, p:word
+  unpack(encoder, e)
+  unpack(empty, p)
+  invoke raw_receive(e, p, why) else failed
+  pack(encoder, e)
+  pack(packet, p)
+  return
+  failed:
+  pack(encoder, e)
+  pack(empty, p)
+  fail
 
-proc enc_drain in encoder:DrainingMpeg4 empty:PacketShell packet?:EncodedPacket why?:word ok encoder packet err encoder empty why
-surface frame {
-  let e:word, p:word;
-  unpack(encoder, e);
-  unpack(empty, p);
-  invoke raw_receive(e, p, why) else failed;
-  pack(encoder, e);
-  pack(packet, p);
-  return ok;
-failed:
-  pack(encoder, e);
-  pack(empty, p);
-  return err;
-}
-end
+fn enc_drain(edit encoder:DrainingMpeg4, take empty:PacketShell) -> packet:EncodedPacket ! empty, why:word
+  let e:word, p:word
+  unpack(encoder, e)
+  unpack(empty, p)
+  invoke raw_receive(e, p, why) else failed
+  pack(encoder, e)
+  pack(packet, p)
+  return
+  failed:
+  pack(encoder, e)
+  pack(empty, p)
+  fail
 
-proc enc_release_sent in held:SentFrame empty?:FrameShell ok empty err empty
-surface frame {
-  let h:word;
-  unpack(held, h);
-  invoke raw_frame_unref(h) else failed;
-  pack(empty, h);
-  return ok;
-failed:
-  pack(empty, h);
-  return err;
-}
-end
+fn enc_release_sent(take held:SentFrame) -> empty:FrameShell ! empty
+  let h:word
+  unpack(held, h)
+  invoke raw_frame_unref(h) else failed
+  pack(empty, h)
+  return
+  failed:
+  pack(empty, h)
+  fail
 
-proc enc_drop_frame in held:EncodeFrame empty?:FrameShell ok empty err empty
-surface frame {
-  let h:word;
-  unpack(held, h);
-  invoke raw_frame_unref(h) else failed;
-  pack(empty, h);
-  return ok;
-failed:
-  pack(empty, h);
-  return err;
-}
-end
+fn enc_drop_frame(take held:EncodeFrame) -> empty:FrameShell ! empty
+  let h:word
+  unpack(held, h)
+  invoke raw_frame_unref(h) else failed
+  pack(empty, h)
+  return
+  failed:
+  pack(empty, h)
+  fail
 
-proc enc_drop_packet in held:EncodedPacket empty?:PacketShell ok empty err empty
-surface frame {
-  let h:word;
-  unpack(held, h);
-  invoke raw_packet_unref(h) else failed;
-  pack(empty, h);
-  return ok;
-failed:
-  pack(empty, h);
-  return err;
-}
-end
+fn enc_drop_packet(take held:EncodedPacket) -> empty:PacketShell ! empty
+  let h:word
+  unpack(held, h)
+  invoke raw_packet_unref(h) else failed
+  pack(empty, h)
+  return
+  failed:
+  pack(empty, h)
+  fail
 
 # Each received packet carries its own reference and source time base. A mux
 # write consumes it even on failure and returns an empty shell on both exits.
-proc enc_write in writer:EncodeWriter packet:EncodedPacket empty?:PacketShell ok writer empty err writer empty
-surface frame {
-  let o:word, p:word;
-  unpack(writer, o);
-  unpack(packet, p);
-  invoke raw_write(o, p) else failed;
-  pack(writer, o);
-  pack(empty, p);
-  return ok;
-failed:
-  pack(writer, o);
-  pack(empty, p);
-  return err;
-}
-end
+fn enc_write(edit writer:EncodeWriter, take packet:EncodedPacket) -> empty:PacketShell ! empty
+  let o p:word
+  unpack(writer, o)
+  unpack(packet, p)
+  invoke raw_write(o, p) else failed
+  pack(writer, o)
+  pack(empty, p)
+  return
+  failed:
+  pack(writer, o)
+  pack(empty, p)
+  fail
 
-proc enc_trailer in writer:EncodeWriter ended?:EncodeEnded ok ended err ended
-surface frame {
-  let o:word;
-  unpack(writer, o);
-  invoke raw_trailer(o) else failed;
-  pack(ended, o);
-  return ok;
-failed:
-  pack(ended, o);
-  return err;
-}
-end
+fn enc_trailer(take writer:EncodeWriter) -> ended:EncodeEnded ! ended
+  let o:word
+  unpack(writer, o)
+  invoke raw_trailer(o) else failed
+  pack(ended, o)
+  return
+  failed:
+  pack(ended, o)
+  fail
 
-proc enc_free_frame in owned:FrameShell ok - err -
-surface frame {
-  let h:word;
-  unpack(owned, h);
-  invoke raw_frame_free(h) ?;
-  return ok;
-}
-end
+static for (kind, typeName) in [(frame, Frame), (packet, Packet)]
+  fn enc_free_{kind}(take owned:{typeName}Shell)
+    let h:word
+    unpack(owned, h)
+    invoke raw_{kind}_free(h) ?
 
-proc enc_free_packet in owned:PacketShell ok - err -
-surface frame {
-  let h:word;
-  unpack(owned, h);
-  invoke raw_packet_free(h) ?;
-  return ok;
-}
-end
+static for (kind, typeName) in [(input, Y4MInput), (encoder, Mpeg4Encoder)]
+  fn enc_close_{kind}(take owned:typeName)
+    let h:word
+    unpack(owned, h)
+    invoke raw_{kind}_close(h) ?
 
-proc enc_close_input in owned:Y4MInput ok - err -
-surface frame {
-  let h:word;
-  unpack(owned, h);
-  invoke raw_input_close(h) ?;
-  return ok;
-}
-end
+fn enc_close_draining(take owned:DrainingMpeg4)
+  let h:word
+  unpack(owned, h)
+  invoke raw_encoder_close(h) ?
 
-proc enc_close_encoder in owned:Mpeg4Encoder ok - err -
-surface frame {
-  let h:word;
-  unpack(owned, h);
-  invoke raw_encoder_close(h) ?;
-  return ok;
-}
-end
+fn enc_abort_setup(take owned:EncodeSetup)
+  let h:word
+  unpack(owned, h)
+  invoke raw_output_close(h) ?
 
-proc enc_close_draining in owned:DrainingMpeg4 ok - err -
-surface frame {
-  let h:word;
-  unpack(owned, h);
-  invoke raw_encoder_close(h) ?;
-  return ok;
-}
-end
-
-proc enc_abort_setup in owned:EncodeSetup ok - err -
-surface frame {
-  let h:word;
-  unpack(owned, h);
-  invoke raw_output_close(h) ?;
-  return ok;
-}
-end
-
-proc enc_close_output in owned:EncodeEnded ok - err -
-surface frame {
-  let h:word;
-  unpack(owned, h);
-  invoke raw_output_close(h) ?;
-  return ok;
-}
-end
+fn enc_close_output(take owned:EncodeEnded)
+  let h:word
+  unpack(owned, h)
+  invoke raw_output_close(h) ?
 
 # Decoder and encoder work on one AVFrame shell. A picture is prepared once
 # before send so retries preserve its planes, time base and display timestamp.
@@ -366,45 +271,35 @@ private foreign trusted nounwind proc rec_raw_send c vr_send in e:word f:word wh
 
 # These two endpoints require the live authority of the decoder's defining
 # module. A caller cannot invent either a decoder or an input pointer.
-proc rec_gate_open in access:RecodeAccess input:word stream:word encoder?:Mpeg4Encoder ok = encoder err =
-surface frame {
-  let e:word;
-  invoke rec_raw_encoder(input, stream, e) ?;
-  pack(encoder, e);
-  return ok;
-}
-end
+fn rec_gate_open(access:RecodeAccess, input stream:word) -> encoder:Mpeg4Encoder
+  let e:word
+  invoke rec_raw_encoder(input, stream, e) ?
+  pack(encoder, e)
 
-proc rec_gate_receive in access:RecodeAccess d:word shell:FrameShell picture?:RecodePicture why?:word ok access d picture err access d shell why
-surface frame {
-  let f:word;
-  unpack(shell, f);
-  invoke rec_raw_receive(d, f, why) else failed;
-  pack(picture, f);
-  return ok;
-failed:
-  pack(shell, f);
-  return err;
-}
-end
+fn rec_gate_receive(access:RecodeAccess, edit d:word, take shell:FrameShell) -> picture:RecodePicture ! shell, why:word
+  let f:word
+  unpack(shell, f)
+  invoke rec_raw_receive(d, f, why) else failed
+  pack(picture, f)
+  return
+  failed:
+  pack(shell, f)
+  fail
 
-proc rec_prepare_frame in encoder:Mpeg4Encoder decoded:RecodePicture index:word frame?:EncodeFrame shell?:FrameShell ok encoder index frame err encoder index shell
-surface frame {
-  let e:word, f:word;
-  unpack(encoder, e);
-  unpack(decoded, f);
-  invoke rec_raw_prepare(e, f, index) else incompatible;
-  pack(encoder, e);
-  pack(frame, f);
-  return ok;
-incompatible:
-  invoke raw_frame_unref(f) -> released, released;
-released:
-  pack(encoder, e);
-  pack(shell, f);
-  return err;
-}
-end
+fn rec_prepare_frame(edit encoder:Mpeg4Encoder, take decoded:RecodePicture, edit index:word) -> frame:EncodeFrame ! shell:FrameShell
+  let e:word, f:word
+  unpack(encoder, e)
+  unpack(decoded, f)
+  invoke rec_raw_prepare(e, f, index) else incompatible
+  pack(encoder, e)
+  pack(frame, f)
+  return
+  incompatible:
+  invoke raw_frame_unref(f) -> released, released
+  released:
+  pack(encoder, e)
+  pack(shell, f)
+  fail
 
 proc rec_send_frame in encoder:Mpeg4Encoder frame:EncodeFrame sent?:SentFrame retry?:RetryFrame why?:word ok encoder sent err retry why
 surface frame {
@@ -427,73 +322,54 @@ private foreign trusted nounwind proc par_raw_take c vp_take in job:word empty:w
 private foreign trusted nounwind proc par_raw_take_audio c vp_take_audio in job:word writer:word empty:word ok = err =
 private foreign trusted nounwind proc par_raw_write_audio c ve_write_audio in output:word packet:word ok = err =
 
-proc par_gate_take_audio in access:ParallelAccess job:word writer:EncodeWriter empty:PacketShell audio?:PendingAudio ok access job audio err access job writer empty
-surface frame {
-  let h:word, o:word;
-  unpack(writer, o);
-  unpack(empty, h);
-  invoke par_raw_take_audio(job, o, h) else retained;
-  pack(writer, o);
-  pack(audio, writer, h);
-  return ok;
-retained:
-  pack(writer, o);
-  pack(empty, h);
-  return err;
-}
-end
+fn par_gate_take_audio(access:ParallelAccess, job:word, take writer:EncodeWriter, take empty:PacketShell) -> audio:PendingAudio ! writer empty
+  let h o:word
+  unpack(writer, o)
+  unpack(empty, h)
+  invoke par_raw_take_audio(job, o, h) else retained
+  pack(writer, o)
+  pack(audio, writer, h)
+  return
+  retained:
+  pack(writer, o)
+  pack(empty, h)
+  fail
 
-proc enc_write_audio in audio:PendingAudio writer?:EncodeWriter empty?:PacketShell ok writer empty err writer empty
-surface frame {
-  let o:word, p:word;
-  unpack(audio, writer, p);
-  unpack(writer, o);
-  invoke par_raw_write_audio(o, p) else failed;
-  pack(writer, o);
-  pack(empty, p);
-  return ok;
-failed:
-  pack(writer, o);
-  pack(empty, p);
-  return err;
-}
-end
+fn enc_write_audio(take audio:PendingAudio) -> writer:EncodeWriter, empty:PacketShell ! writer empty
+  let o p:word
+  unpack(audio, writer, p)
+  unpack(writer, o)
+  invoke par_raw_write_audio(o, p) else failed
+  pack(writer, o)
+  pack(empty, p)
+  return
+  failed:
+  pack(writer, o)
+  pack(empty, p)
+  fail
 
-proc par_gate_offer in access:ParallelAccess job:word picture:RecodePicture shell?:FrameShell ok access job shell err access job picture
-surface frame {
-  let full:word, spare:word;
-  unpack(picture, full);
-  invoke par_raw_offer(job, full, spare) else retained;
-  pack(shell, spare);
-  return ok;
-retained:
-  pack(picture, full);
-  return err;
-}
-end
+fn par_gate_offer(access:ParallelAccess, job:word, take picture:RecodePicture) -> shell:FrameShell ! picture
+  let spare:word
+  with move picture as full
+    invoke par_raw_offer(job, full, spare) ?
+    pack(shell, spare)
 
-proc par_gate_take in access:ParallelAccess job:word shell:FrameShell picture?:RecodePicture why?:word ok access job picture err access job shell why
-surface frame {
-  let spare:word, full:word;
-  unpack(shell, spare);
-  invoke par_raw_take(job, spare, full, why) else retained;
-  pack(picture, full);
-  return ok;
-retained:
-  pack(shell, spare);
-  return err;
-}
-end
+fn par_gate_take(access:ParallelAccess, edit job:word, take shell:FrameShell) -> picture:RecodePicture ! shell, why:word
+  let spare:word, full:word
+  unpack(shell, spare)
+  invoke par_raw_take(job, spare, full, why) else retained
+  pack(picture, full)
+  return
+  retained:
+  pack(shell, spare)
+  fail
 
-proc par_drop_picture in picture:RecodePicture shell?:FrameShell ok shell err shell
-surface frame {
-  let f:word;
-  unpack(picture, f);
-  invoke raw_frame_unref(f) else failed;
-  pack(shell, f);
-  return ok;
-failed:
-  pack(shell, f);
-  return err;
-}
-end
+fn par_drop_picture(take picture:RecodePicture) -> shell:FrameShell ! shell
+  let f:word
+  unpack(picture, f)
+  invoke raw_frame_unref(f) else failed
+  pack(shell, f)
+  return
+  failed:
+  pack(shell, f)
+  fail

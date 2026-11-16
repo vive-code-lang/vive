@@ -6,62 +6,39 @@ private ambient add_f32 f32.add
 private ambient sub_f32 f32.sub
 private ambient truncate f32.trunc_i32
 
-proc ambient_f32_from_u32 in x:word result?:f32 ok = result err =
-surface frame {
-  invoke from_u32(x, result) ?;
-  return ok;
-}
-end
+fn ambient_f32_from_u32(x:word) -> result:f32
+  invoke from_u32(x, result) ?
 
-proc ambient_f32_mul in x:f32 y:f32 result?:f32 ok = result err =
-surface frame {
-  invoke multiply(x, y, result) ?;
-  return ok;
-}
-end
+fn ambient_f32_mul(edit x y:f32) -> result:f32
+  invoke multiply(x, y, result) ?
 
-proc ambient_f32_trunc_i32 in x:f32 result?:word ok = result err =
-surface frame {
-  invoke truncate(x, result) ?;
-  return ok;
-}
-end
+fn ambient_f32_trunc_i32(edit x:f32) -> result:word
+  invoke truncate(x, result) ?
 
 # Add a signed 2^23 to round a small magnitude to an integer in the host's
 # rounding mode. Subtraction is then exact. Larger finite inputs are integral.
-proc ambient_f32_round_i32 in x:f32 result?:word ok = result err =
-surface frame {
-  let bits:word, magnitude:word, scale:f32, padded:f32, rounded:f32;
-  fp.bits(bits, x);
-  magnitude = bits & 0x7fffffff;
-  if !(0x4b000000 <= magnitude) {
-    bits = bits & 0x80000000;
-    bits = bits | 0x4b000000;
-    fp.from_bits(scale, bits) ?;
-    invoke add_f32(x, scale, padded) ?;
-    invoke sub_f32(padded, scale, rounded) ?;
-    invoke truncate(rounded, result) ?;
-    return ok;
-  }
-  invoke truncate(x, result) ?;
-  return ok;
-}
-end
+fn ambient_f32_round_i32(edit x:f32) -> result:word
+  let bits:word, scale padded rounded:f32
+  fp.bits(bits, x)
+  magnitude = bits & 0x7fffffff
+  if 0x4b000000 > magnitude
+    bits = bits & 0x80000000 | 0x4b000000
+    fp.from_bits(scale, bits) ?
+    invoke add_f32(x, scale, padded) ?
+    invoke sub_f32(padded, scale, rounded) ?
+    invoke truncate(rounded, result) ?
+    return
+  invoke truncate(x, result) ?
 
 # For a fraction in [0,1], including negative zero, each rounded product
 # stays at most the largest binary32 below 2^31, so truncation fits i32.
-proc ambient_f32_unit_scale in factor:word fraction:f32 result?:word ok = result err =
-surface frame {
-  let bits:word, scale:f32, product:f32;
-  guard factor <= 2147483520;
-  fp.bits(bits, fraction);
-  if bits != 0x80000000 {
-    guard bits <= 0x3f800000;
-  }
-  invoke from_u32(factor, scale) ?;
-  invoke multiply(scale, fraction, product) ?;
-  invoke truncate(product, result) ?;
-  return ok;
-}
-end
+fn ambient_f32_unit_scale(factor:word, edit fraction:f32) -> result:word
+  let bits:word, scale product:f32
+  guard factor <= 2147483520
+  fp.bits(bits, fraction)
+  if bits != 0x80000000
+    guard bits <= 0x3f800000
+  invoke from_u32(factor, scale) ?
+  invoke multiply(scale, fraction, product) ?
+  invoke truncate(product, result) ?
 

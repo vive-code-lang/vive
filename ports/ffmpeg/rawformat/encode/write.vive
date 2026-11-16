@@ -4,96 +4,61 @@
 # must be admitted before its offset and length reach the word-only I/O leaf.
 private foreign trusted nounwind proc write_bytes c vive_rawenc_avio_write in io:word offset:word count:word ok = err =
 
-private proc emit_raw_view in view:bytes io:word offset:word ok = err =
-surface frame {
-  let n:word;
-  n = view.len;
-  invoke write_bytes(io, offset, n) ?;
-  return ok;
-}
-end
+private fn emit_raw_view(view:bytes, io offset:word)
+  n = view.len
+  invoke write_bytes(io, offset, n) ?
 
-proc rawenc_write_range in pkt:bytes io:word offset:word count:word written?:word ok = written err =
-surface frame {
-  invoke emit_raw_view(pkt[offset,count], io, offset) ?;
-  written = count;
-  return ok;
-}
-end
+fn rawenc_write_range(pkt:bytes, io offset count:word) -> written:word
+  invoke emit_raw_view(pkt[offset,count], io, offset) ?
+  written = count
 
 # A raw packet is one AVIO write, including on a zero-byte input. AVIO owns
 # buffering and its latched I/O error. The pinned packet callback returns zero.
-proc rawenc_packet in pkt:bytes io:word written?:word ok = written err =
-surface frame {
-  let n:word, offset:word;
-  n = pkt.len;
-  offset = 0;
-  invoke rawenc_write_range(pkt, io, offset, n, written) ?;
-  return ok;
-}
-end
+fn rawenc_packet(pkt:bytes, io:word) -> written:word
+  n = pkt.len
+  offset = 0
+  written = rawenc_write_range(pkt, io, offset, n)?
 
-proc rawenc_data_streams in count:word accepted?:word ok = accepted err =
-surface {
-  if count == 1 { return 1; }
-  return 0;
-}
-end
+fn rawenc_data_streams(count:word) -> accepted:word
+  if count == 1 return 1
+  return 0
 
 # AV1 requests a temporal delimiter on every stream. H.26x only asks for
 # MP4-to-Annex-B when a first packet of at least five bytes lacks a start code.
-proc rawenc_filter in packet:bytes always:word install?:word ok = install err =
-surface frame {
-  let n:word, code:word;
-  guard always == 0 else filter;
-  n = packet.len;
-  guard n < 5 -> passthrough, prefix;
-prefix:
-  code = packet.u32be[0];
-  guard code == 1 -> passthrough, short_code;
-short_code:
-  code = code >> 8;
-  guard code == 1 -> passthrough, filter;
-filter:
-  install = 1;
-  return ok;
-passthrough:
-  install = 0;
-  return ok;
-}
-end
+fn rawenc_filter(packet:bytes, always:word) -> install:word
+  guard always == 0 else filter
+  n = packet.len
+  guard n >= 5 else passthrough
+  code = packet.u32be[0]
+  guard code != 1 else passthrough
+  code >>= 8
+  guard code != 1 else passthrough
+  filter:
+  return 1
+  passthrough:
+  install = 0
 
 # The pinned ADX callback ignores individual seek/patch returns. AVIO updates
 # its own position and latched I/O error at the ordinary libavformat boundary.
 private foreign trusted nounwind proc seek c vive_rawenc_avio_seek in io:word at:word ok = err =
 private foreign trusted nounwind proc wb32 c vive_rawenc_avio_wb32 in io:word value:word ok = err =
 
-proc rawenc_adx_trailer in io:word seekable:word size:word channels:word patched?:word ok = patched err =
-surface frame {
-  let count:word, negative:word, spare:word, at:word;
-  guard seekable == 0 -> skip, delta;
-delta:
-  count = size -% 36;
-  negative = count >> 63;
-  if negative != 0 {
-    count = 0 -% count;
-  }
-  divmod(count, spare, count, channels) ?;
-  divmod(count, spare, count, 18) ?;
-  shl(count, count, 5);
-  if negative != 0 {
-    count = 0 -% count;
-  }
-  guard 0xffffffff < count -> skip, patch;
-patch:
-  at = 12;
-  invoke seek(io, at) ?;
-  invoke wb32(io, count) ?;
-  invoke seek(io, size) ?;
-  patched = 1;
-  return ok;
-skip:
-  patched = 0;
-  return ok;
-}
-end
+fn rawenc_adx_trailer(io seekable size channels:word) -> patched:word
+  guard seekable != 0 else skip
+  count = size -% 36
+  negative = count >> 63
+  if negative != 0
+    count = 0 -% count
+  divmod(count, spare, count, channels) ?
+  divmod(count, spare, count, 18) ?
+  count <<%= 5
+  if negative != 0
+    count = 0 -% count
+  guard 0xffffffff >= count else skip
+  at = 12
+  invoke seek(io, at) ?
+  invoke wb32(io, count) ?
+  invoke seek(io, size) ?
+  return 1
+  skip:
+  patched = 0

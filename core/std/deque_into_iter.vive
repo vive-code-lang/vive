@@ -4,67 +4,24 @@ import owned_deque.vive
 # holds the head, count, capacity and occupied slots across every step.
 private record DequeIntoIter<T> rest:Deque<T>
 
-proc deque_into_iter<T> in deq:Deque<T> iter?:DequeIntoIter<T> ok iter err deq
-surface frame {
-  pack(iter, deq);
-  return ok;
-}
-end
+fn deque_into_iter<T>(take deq:Deque<T>) -> iter:DequeIntoIter<T> ! deq
+  pack(iter, deq)
 
-proc deque_into_next<T> in iter:DequeIntoIter<T> item?:T ok iter item err iter
-surface frame {
-  let deq:Deque<T>;
-  unpack(iter, deq);
-  invoke deque_pop_front<T>(deq, item) else empty;
-  pack(iter, deq);
-  return ok;
-empty:
-  pack(iter, deq);
-  return err;
-}
-end
+fn deque_into_next<T>(edit iter:DequeIntoIter<T>) -> item:T
+  with edit iter as deq
+    invoke deque_pop_front(deq, item) ?
 
-proc deque_into_next_back<T> in iter:DequeIntoIter<T> item?:T ok iter item err iter
-surface frame {
-  let deq:Deque<T>;
-  unpack(iter, deq);
-  invoke deque_pop_back<T>(deq, item) else empty;
-  pack(iter, deq);
-  return ok;
-empty:
-  pack(iter, deq);
-  return err;
-}
-end
+fn deque_into_next_back<T>(edit iter:DequeIntoIter<T>) -> item:T
+  with edit iter as deq
+    invoke deque_pop_back(deq, item) ?
 
-proc deque_into_len<T> in iter:DequeIntoIter<T> n?:word ok iter n err iter
-surface frame {
-  let deq:Deque<T>;
-  unpack(iter, deq);
-  invoke deque_len<T>(deq, n) else failed;
-  pack(iter, deq);
-  return ok;
-failed:
-  pack(iter, deq);
-  return err;
-}
-end
+fn deque_into_len<T>(edit iter:DequeIntoIter<T>) -> n:word
+  with edit iter as deq
+    invoke deque_len(deq, n) ?
 
-proc deque_into_remaining<T> in iter:DequeIntoIter<T> deq?:Deque<T> ok deq err deq
-surface frame {
-  unpack(iter, deq);
-  return ok;
-}
-end
+fn deque_into_remaining<T>(take iter:DequeIntoIter<T>) -> deq:Deque<T> ! deq
+  unpack(iter, deq)
 
-proc deque_into_release_empty<T> in iter:DequeIntoIter<T> ok - err iter
-surface frame {
-  let deq:Deque<T>;
-  unpack(iter, deq);
-  invoke deque_release_empty<T>(deq) else occupied;
-  return ok;
-occupied:
-  pack(iter, deq);
-  return err;
-}
-end
+fn deque_into_release_empty<T>(take iter:DequeIntoIter<T>) ! iter
+  with move iter as deq
+    invoke deque_release_empty(deq) ?

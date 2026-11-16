@@ -1,16 +1,9 @@
 # FFmpeg stores a signed 24-bit sample in the high bits of its S32 audio frame.
-private proc align24 in sample:word ok = err =
-surface -> sample {
-  return sample *% 256;
-}
-end
+private fn align24(edit sample:word)
+  sample = sample *% 256
 
-private proc pack24 in sample:word ok = err =
-surface frame {
-  sample = sample >> 8;
-  return ok;
-}
-end
+private fn pack24(edit sample:word)
+  sample >>= 8
 
 map decode_s24be u24be u32le align24
 map encode_s24be u32le u24be pack24

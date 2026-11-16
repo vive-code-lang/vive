@@ -4,94 +4,72 @@ import ../../../../core/std/byte_search.vive
 import ../../../../core/std/byte_copy.vive
 
 # 0 = missing scan, 1 = write the directory, 2 = existing MJPEG-A packet.
-proc mjpega_plan in src:bytes action?:word quant?:word huff?:word frame?:word scan?:word data?:word ok = action quant huff frame scan data err = action quant huff frame scan data
-surface frame {
-  let n:word, cursor:word, pos:word, left:word, at:word, tag:word, size:word;
-  n = src.len;
-  action = 0;
-  quant = 0;
-  huff = 0;
-  frame = 0;
-  scan = 0;
-  data = 0;
-  cursor = 0;
-loop:
-  invoke byte_find(src, cursor, 255, pos) ?;
-  at = pos;
-  drop(pos);
-  left = n -% at;
-  if !(left < 2) {
-    cursor = at +% 1;
-    tag = src[cursor];
-    if tag == 219 {
-      quant = at +% 46;
-      goto loop;
-    }
-    if tag == 196 {
-      huff = at +% 46;
-      goto loop;
-    }
-    if tag == 192 {
-      frame = at +% 46;
-      goto loop;
-    }
-    if tag != 218 {
-      guard tag == 225 -> extension, loop;
-    extension:
-      guard left < 12 -> loop, signature;
-    signature:
-      cursor = at +% 8;
-      tag = src.u32be[cursor];
-      cursor = at +% 1;
-      guard tag == 0x6d6a7067 -> existing, loop;
-    existing:
-      action = 2;
-      return ok;
-    }
-    scan = at +% 46;
-    at = at +% 2;
-    if !(left < 4) {
-      size = src.u16be[at];
-      goto ready;
-    }
-    size = 0;
-    guard left == 3 -> one, ready;
-  one:
-    size = src[at];
-    shl(size, size, 8);
-  ready:
-    data = scan +% size;
-    action = 1;
-  }
-  return ok;
-}
-end
+fn mjpega_plan(src:bytes) -> action quant huff frame scan data:word ! action quant huff frame scan data
+  let pos:word
+  n = src.len
+  action = 0
+  quant = 0
+  huff = 0
+  frame = 0
+  scan = 0
+  data = 0
+  cursor = 0
+  loop:
+  pos = byte_find(src, cursor, 255)?
+  at = pos
+  drop(pos)
+  left = n -% at
+  if left >= 2
+    cursor = at +% 1
+    tag = src[cursor]
+    if tag == 219
+      quant = at +% 46
+      goto loop
+    if tag == 196
+      huff = at +% 46
+      goto loop
+    if tag == 192
+      frame = at +% 46
+      goto loop
+    if tag != 218
+      guard tag == 225 else loop
+      guard left >= 12 else loop
+      cursor = at +% 8
+      tag = src.u32be[cursor]
+      cursor = at +% 1
+      guard tag == 0x6d6a7067 else loop
+      action = 2
+      return
+    scan = at +% 46
+    at +%= 2
+    if left >= 4
+      size = src.u16be[at]
+      goto ready
+    size = 0
+    guard left == 3 else ready
+    size = src[at]
+    size <<%= 8
+    ready:
+    data = scan +% size
+    action = 1
 
-proc mjpega_size in n:word size?:word ok = size err =
-surface {
-  return n +% 44;
-}
-end
+fn mjpega_size(n:word) -> size:word = n +% 44
 
-proc mjpega_write in src:bytes dst:mutbytes quant:word huff:word frame:word scan:word data:word ok = err =
-surface frame {
-  let n:word, size:word, body:word, copied:word;
-  n = src.len;
-  invoke mjpega_size(n, size) ?;
-  dst.u32be[0] = 0xffd8ffe1;
-  dst.u16be[4] = 42;
-  dst.u32be[6] = 0;
-  dst.u32be[10] = 0x6d6a7067;
-  dst.u32be[14] = size;
-  dst.u32be[18] = size;
-  dst.u32be[22] = 0;
-  dst.u32be[26] = quant;
-  dst.u32be[30] = huff;
-  dst.u32be[34] = frame;
-  dst.u32be[38] = scan;
-  dst.u32be[42] = data;
-  body = n -% 2;
-  invoke byte_copy(src[2,body], dst[46,body], copied) ?;
-  return ok;
-}
-end
+fn mjpega_write(src:bytes, edit dst:mutbytes, quant huff frame scan data:word)
+  let size copied:word
+  n = src.len
+  invoke mjpega_size(n, size) ?
+  dst.u32be[0] = 0xffd8ffe1
+  dst.u16be[4] = 42
+  dst.u32be[6] = 0
+  dst.u32be[10] = 0x6d6a7067
+  dst.u32be[14] = size
+  dst.u32be[18] = size
+  dst.u32be[22] = 0
+  dst.u32be[26] = quant
+  dst.u32be[30] = huff
+  dst.u32be[34] = frame
+  dst.u32be[38] = scan
+  dst.u32be[42] = data
+  body = n -% 2
+  invoke byte_copy(src[2,body], dst[46,body], copied) ?

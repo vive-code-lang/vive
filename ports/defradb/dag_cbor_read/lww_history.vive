@@ -13,86 +13,68 @@ private table lww_history_octet u8
   0x65 0x68 0x65 0x61 0x64 0x73 0x81
 end
 
-private proc lww_literal in input:bytes at:word first:word stop:word next?:word ok = next err =
-surface frame {
-  let pos:word, i:word, actual:word, expected:word;
-  pos = at;
-  i = first;
-again:
-  guard i < stop else done;
-  actual = input[pos];
-  expected = i;
-  invoke lww_history_octet(expected) ?;
-  guard actual == expected;
-  i = i +% 1;
-  pos = pos +% 1;
-  goto again;
-done:
-  next = pos;
-  return ok;
-}
-end
+private fn lww_literal(input:bytes, at first stop:word) -> next:word
+  pos = at
+  i = first
+  again:
+  guard i < stop else done
+  actual = input[pos]
+  expected = i
+  invoke lww_history_octet(expected) ?
+  guard actual == expected
+  i +%= 1
+  pos +%= 1
+  goto again
+  done:
+  next = pos
 
 # Data stays opaque. Metadata text takes the ASCII subset of valid UTF-8.
-private proc lww_string_end in input:bytes at:word kind:word next?:word ok = next err =
-surface frame {
-  let major:word, length:word, pos:word, size:word, room:word, endpos:word, octet:word;
-  invoke read_head(input, at, major, length, pos) ?;
-  guard major == kind;
-  size = input.len;
-  room = size -% pos;
-  guard length <= room;
-  endpos = pos +% length;
-  guard kind == 2 -> done, ascii;
-ascii:
-  guard pos < endpos else done;
-  octet = input[pos];
-  guard octet < 128;
-  pos = pos +% 1;
-  goto ascii;
-done:
-  next = endpos;
-  return ok;
-}
-end
+private fn lww_string_end(input:bytes, at kind:word) -> next:word
+  let major length pos:word
+  major, length, pos = read_head(input, at)?
+  guard major == kind
+  room = input.len -% pos
+  guard length <= room
+  endpos = pos +% length
+  guard kind != 2 else done
+  ascii:
+  guard pos < endpos else done
+  octet = input[pos]
+  guard octet < 128
+  pos +%= 1
+  goto ascii
+  done:
+  next = endpos
 
 # Return a priority and, for a linear update, the range of its predecessor's CID.
 # A refusal hands the original bytes back to the typed Rust decoder.
-proc lww_history in input:bytes priority?:word head_start?:word head_length?:word ok = priority head_start head_length err =
-surface frame {
-  let major:word, count:word, at:word, data:word, data_end:word, priority_at:word, value:word, priority_end:word, field:word, field_end:word, version:word, version_end:word, size:word, link:word, frame:word, length:word, prefix:word, endpos:word;
-  invoke read_head(input, 0, major, count, at) ?;
-  guard major == 5;
-  drop(major);
-  guard 1 <= count;
-  guard count <= 2;
-  invoke lww_literal(input, at, 0, 17, data) ?;
-  invoke lww_string_end(input, data, 2, data_end) ?;
-  invoke lww_literal(input, data_end, 17, 26, priority_at) ?;
-  invoke read_head(input, priority_at, major, value, priority_end) ?;
-  guard major == 0;
-  invoke lww_literal(input, priority_end, 26, 36, field) ?;
-  invoke lww_string_end(input, field, 3, field_end) ?;
-  invoke lww_literal(input, field_end, 36, 56, version) ?;
-  invoke lww_string_end(input, version, 3, version_end) ?;
-  size = input.len;
-  if count == 1 {
-    guard version_end == size;
-    priority = value;
-    head_start = 0;
-    head_length = 0;
-    return ok;
-  }
-  invoke lww_literal(input, version_end, 56, 63, link) ?;
-  invoke link_frame(input, link, frame, length) ?;
-  guard length == 36;
-  prefix = input.u32be[frame];
-  guard prefix == 0x01711220;
-  endpos = frame +% length;
-  guard endpos == size;
-  priority = value;
-  head_start = frame;
-  head_length = length;
-  return ok;
-}
-end
+fn lww_history(input:bytes) -> priority head_start head_length:word
+  let major count at data data_end priority_at value priority_end field field_end version version_end link frame length:word
+  major, count, at = read_head(input, 0)?
+  guard major == 5
+  drop(major)
+  guard 1 <= count
+  guard count <= 2
+  data = lww_literal(input, at, 0, 17)?
+  data_end = lww_string_end(input, data, 2)?
+  priority_at = lww_literal(input, data_end, 17, 26)?
+  major, value, priority_end = read_head(input, priority_at)?
+  guard major == 0
+  field = lww_literal(input, priority_end, 26, 36)?
+  field_end = lww_string_end(input, field, 3)?
+  version = lww_literal(input, field_end, 36, 56)?
+  version_end = lww_string_end(input, version, 3)?
+  size = input.len
+  if count == 1
+    guard version_end == size
+    return value, 0, 0
+  link = lww_literal(input, version_end, 56, 63)?
+  frame, length = link_frame(input, link)?
+  guard length == 36
+  prefix = input.u32be[frame]
+  guard prefix == 0x01711220
+  endpos = frame +% length
+  guard endpos == size
+  priority = value
+  head_start = frame
+  head_length = length

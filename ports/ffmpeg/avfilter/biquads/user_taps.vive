@@ -2,20 +2,16 @@
 import ../../../../core/std/byte_ranges.vive
 
 # The raw biquad keeps user coefficients verbatim before normalization.
-proc biquad_user_taps in input_a:bytes input_b:bytes a:mutbytes b:mutbytes ok = err =
-surface frame {
-  let n:word, copied:word;
-  n = input_a.len;
-  guard 24 <= n;
-  n = input_b.len;
-  guard 24 <= n;
-  n = a.len;
-  guard 24 <= n;
-  n = b.len;
-  guard 24 <= n;
-  invoke byte_copy(input_a[0,24], a[0,24], copied) ?;
-  drop(copied);
-  invoke byte_copy(input_b[0,24], b[0,24], copied) ?;
-  return ok;
-}
-end
+fn biquad_user_taps(input_a input_b:bytes, edit a b:mutbytes)
+  let copied:word
+  n = input_a.len
+  guard 24 <= n
+  n = input_b.len
+  guard 24 <= n
+  n = a.len
+  guard 24 <= n
+  n = b.len
+  guard 24 <= n
+  invoke byte_copy(input_a[0,24], a[0,24], copied) ?
+  drop(copied)
+  invoke byte_copy(input_b[0,24], b[0,24], copied) ?

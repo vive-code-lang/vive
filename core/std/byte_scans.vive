@@ -1,76 +1,55 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-proc ascii_prefix_length in data:bytes count?:word ok = count err =
-surface frame {
-  let n:word, i:word, avail:word, bits:word, byte:word;
-  n = data.len;
-  i = 0;
-word:
-  avail = n -% i;
-  guard avail < 8 -> tail, load;
-load:
-  bits = data.u64le[i];
-  bits = bits & 0x8080808080808080;
-  if bits == 0 {
-    i = i +% 8;
-    goto word;
-  }
-  ctz(bits, bits);
-  bits = bits >> 3;
-  count = i +% bits;
-  return ok;
-tail:
-  guard i == n -> done, one;
-one:
-  byte = data[i];
-  guard byte < 128 -> step, done;
-step:
-  i = i +% 1;
-  goto tail;
-done:
-  count = i;
-  return ok;
-}
-end
+fn ascii_prefix_length(data:bytes) -> count:word
+  n = data.len
+  i = 0
+  word:
+  avail = n -% i
+  guard avail >= 8 else tail
+  bits = data.u64le[i]
+  bits &= 0x8080808080808080
+  if bits == 0
+    i +%= 8
+    goto word
+  ctz(bits, bits)
+  bits >>= 3
+  return i +% bits
+  tail:
+  guard i != n else done
+  byte = data[i]
+  guard byte < 128 else done
+  i +%= 1
+  goto tail
+  done:
+  count = i
 
-proc byte_common_prefix in a:bytes b:bytes count?:word ok = count err =
-surface frame {
-  let n:word, m:word, i:word, avail:word, x:word, y:word;
-  n = a.len;
-  m = b.len;
-  select.lt(n, n, m, n, m);
-  i = 0;
-  guard n == 0 -> done, first;
-first:
-  x = a[0];
-  y = b[0];
-  guard x == y -> word, done;
-word:
-  avail = n -% i;
-  guard avail < 8 -> tail, load;
-load:
-  x = a.u64le[i];
-  y = b.u64le[i];
-  x = x ^ y;
-  if x == 0 {
-    i = i +% 8;
-    goto word;
-  }
-  ctz(x, x);
-  x = x >> 3;
-  count = i +% x;
-  return ok;
-tail:
-  guard i == n -> done, one;
-one:
-  x = a[i];
-  y = b[i];
-  guard x == y -> step, done;
-step:
-  i = i +% 1;
-  goto tail;
-done:
-  count = i;
-  return ok;
-}
-end
+fn byte_common_prefix(a b:bytes) -> count:word
+  n = a.len
+  m = b.len
+  select.lt(n, n, m, n, m)
+  i = 0
+  guard n != 0 else done
+  x = a[0]
+  y = b[0]
+  guard x == y else done
+  word:
+  avail = n -% i
+  guard avail >= 8 else tail
+  x = a.u64le[i]
+  y = b.u64le[i]
+  x ^= y
+  if x == 0
+    i +%= 8
+    goto word
+  ctz(x, x)
+  x >>= 3
+  return i +% x
+  tail:
+  guard i != n else done
+  x = a[i]
+  y = b[i]
+  guard x == y else done
+  i +%= 1
+  goto tail
+  done:
+  count = i

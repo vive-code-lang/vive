@@ -3,141 +3,102 @@ import ../rates.vive
 
 # A multi-block packet must agree on its frame length and output sample
 # class. All alignments, predictor modes and clip bounds come from flags.
-proc wv_block_header in data:bytes expected:word samples?:word flags?:word crc?:word code?:word ok = samples flags crc code err =
-surface frame {
-  let n:word, mode:word, checksum:word;
-  n = 0;
-  bytes.read(n, data, 0, u32le) else short;
-  guard n == expected else mismatch;
-  bytes.read(mode, data, 4, u32le) else short;
-  bytes.read(checksum, data, 8, u32le) else short;
-  samples = n;
-  flags = mode;
-  crc = checksum;
-  code = 0;
-  return ok;
-short:
-  code = 1;
-  goto invalid;
-mismatch:
-  code = 2;
-invalid:
-  samples = n;
-  flags = 0;
-  crc = 0;
-  return ok;
-}
-end
+fn wv_block_header(data:bytes, expected:word) -> samples flags crc code:word
+  n = 0
+  bytes.read(n, data, 0, u32le) else short
+  guard n == expected else mismatch
+  bytes.read(mode, data, 4, u32le) else short
+  bytes.read(checksum, data, 8, u32le) else short
+  return n, mode, checksum, 0
+  short:
+  code = 1
+  goto invalid
+  mismatch:
+  code = 2
+  invalid:
+  samples = n
+  flags = 0
+  crc = 0
 
-proc wv_block_mode in flags:word later:word previous:word s16:word s32:word flt:word format?:word bytes?:word depth?:word multi?:word stereo?:word stereo_in?:word joint?:word hybrid?:word bitrate?:word post?:word minclip?:word maxclip?:word mode?:word ok = format bytes depth multi stereo stereo_in joint hybrid bitrate post minclip maxclip mode err =
-surface frame {
-  let fmt:word, bpp:word, bits:word, field:word, shift:word, st:word, bound:word, low:word, storage:word;
-  field = flags & 3;
-  bits = field +% 1;
-  shl(bits, bits, 3);
-  field = flags & 0x80000080;
-  if field != 0 {
-    fmt = flt;
-    storage = 2;
-    bpp = 4;
-    goto consistency;
-  }
-  if bits <= 16 {
-    fmt = s16;
-    storage = 0;
-    bpp = 2;
-    goto consistency;
-  }
-  fmt = s32;
-  storage = 1;
-  bpp = 4;
-consistency:
-  if later != 0 {
-    guard fmt == previous;
-  }
-  field = flags >> 13;
-  field = field & 31;
-  shl(shift, bpp, 3);
-  shift = shift -% bits;
-  shift = shift +% field;
-  guard shift <= 31;
-  mode = storage;
-  format = fmt;
-  bytes = bpp;
-  depth = bits;
-  post = shift;
-  field = flags & 0x1800;
-  select.eq(multi, field, 0x1800, 0, 1);
-  field = flags & 4;
-  st = field == 0;
-  stereo = st;
-  field = flags & 0x40000000;
-  select.eq(stereo_in, field, 0, st, 0);
-  joint = flags & 16;
-  hybrid = flags & 8;
-  bitrate = flags & 0x200;
-  field = bits -% 1;
-  shl(bound, 1, field);
-  low = 0 -% bound;
-  minclip = low & 0xffffffff;
-  maxclip = bound -% 1;
-  return ok;
-}
-end
+fn wv_block_mode(flags later previous s16 s32 flt:word) -> format bytes depth multi stereo stereo_in joint hybrid bitrate post minclip maxclip mode:word
+  field = flags & 3
+  bits = field +% 1
+  bits <<%= 3
+  field = flags & 0x80000080
+  if field != 0
+    fmt = flt
+    storage = 2
+    bpp = 4
+    goto consistency
+  if bits <= 16
+    fmt = s16
+    storage = 0
+    bpp = 2
+    goto consistency
+  fmt = s32
+  storage = 1
+  bpp = 4
+  consistency:
+  if later != 0
+    guard fmt == previous
+  field = flags >> 13 & 31
+  shift = bpp <<% 3
+  shift = shift -% bits +% field
+  guard shift <= 31
+  mode = storage
+  format = fmt
+  bytes = bpp
+  depth = bits
+  post = shift
+  field = flags & 0x1800
+  select.eq(multi, field, 0x1800, 0, 1)
+  field = flags & 4
+  st = field == 0
+  stereo = st
+  field = flags & 0x40000000
+  select.eq(stereo_in, field, 0, st, 0)
+  joint = flags & 16
+  hybrid = flags & 8
+  bitrate = flags & 0x200
+  field = bits -% 1
+  bound = 1 <<% field
+  minclip = (0 -% bound) & 0xffffffff
+  maxclip = bound -% 1
 
-proc wv_block_rate in flags:word custom:word factor:word hz?:word code?:word ok = hz code err =
-surface frame {
-  let rate:word, product:word;
-  rate = flags >> 23;
-  rate = rate & 15;
-  if rate != 15 {
-    invoke wv_standard_rate(rate) ?;
-    goto multiply;
-  }
-  guard 0 < custom else missing;
-  rate = custom;
-multiply:
-  product = rate *% factor;
-  guard product <= 0x7fffffff else overflow;
-  hz = product;
-  code = 0;
-  return ok;
-missing:
-  hz = 0;
-  code = 1;
-  return ok;
-overflow:
-  hz = 0;
-  code = 2;
-  return ok;
-}
-end
+fn wv_block_rate(flags custom factor:word) -> hz code:word
+  rate = flags >> 23 & 15
+  if rate != 15
+    wv_standard_rate(edit rate)?
+    goto multiply
+  guard 0 < custom else missing
+  rate = custom
+  multiply:
+  product = rate *% factor
+  guard product <= 0x7fffffff else overflow
+  return product, 0
+  missing:
+  return 0, 1
+  overflow:
+  hz = 0
+  code = 2
 
 # An excess channel after already-decoded blocks is ignored unless strict
 # errors were requested. The first block cannot succeed without a channel.
-proc wv_block_channel in offset:word stereo:word channels:word strict:word invalid:word next?:word action?:word status?:word ok = next action status err =
-surface frame {
-  let room:word;
-  guard offset < channels else excess;
-  room = channels -% offset;
-  guard stereo < room else excess;
-  next = offset +% stereo;
-  next = next +% 1;
-  action = 0;
-  status = 0;
-  return ok;
-excess:
-  next = offset;
-  guard offset == 0 -> refuse, trailing;
-trailing:
-  guard strict == 0 -> ignored, refuse;
-ignored:
-  action = 1;
-  status = 0;
-  return ok;
-refuse:
-  action = 2;
-  status = invalid;
-  return ok;
-}
-end
+fn wv_block_channel(offset stereo channels strict invalid:word) -> next action status:word
+  guard offset < channels else excess
+  room = channels -% offset
+  guard stereo < room else excess
+  next = offset +% stereo +% 1
+  action = 0
+  status = 0
+  return
+  excess:
+  next = offset
+  guard offset != 0 else refuse
+  guard strict == 0 else refuse
+  action = 1
+  status = 0
+  return
+  refuse:
+  action = 2
+  status = invalid

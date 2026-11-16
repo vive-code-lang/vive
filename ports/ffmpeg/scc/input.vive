@@ -2,202 +2,158 @@
 import ../avutil/scanf_integer.vive
 import ../../../core/std/ascii_prefix.vive
 
-proc scc_probe in decoded:bytes signature:bytes maximum:word score?:word ok = score err =
-surface frame {
-  let equal:word;
-  equal = 0;
-  invoke ascii_prefix(decoded, 0, signature, 0, equal) ?;
-  select.eq(score, equal, 1, maximum, 0);
-  return ok;
-}
-end
+fn scc_probe(decoded signature:bytes, maximum:word) -> score:word
+  equal = 0
+  invoke ascii_prefix(decoded, 0, signature, 0, equal) ?
+  select.eq(score, equal, 1, maximum, 0)
 
-private proc scc_integer in line:bytes at:word prior:word next:word signed:word effect:word ok = err =
-surface frame {
-  let raw:word, end:word;
-  raw = 0;
-  end = at;
-  invoke ff_avscan_decimal(line, at, prior, end, raw, effect) ?;
-  next = end;
-  sext(signed, raw, 32);
-  return ok;
-}
-end
+private fn scc_integer(line:bytes, at prior:word, edit next signed effect:word)
+  raw = 0
+  end = at
+  ff_avscan_decimal(line, at, prior, edit end, edit raw, edit effect)?
+  next = end
+  sext(signed, raw, 32)
 
 # Timestamp fields use FFmpeg's own %d conversion. The third separator is
 # a nonempty scanset of colons or semicolons, not a drop-frame time formula.
-proc scc_time in line:bytes previous:word valid?:word stamp?:word delta?:word effect?:word ok = valid stamp delta effect err =
-surface frame {
-  let i:word, j:word, at:word, c:word, h:word, m:word, s:word, f:word, one:word, two:word, status:word, time:word, n:word;
-  i = 0;
-  j = 0;
-  h = 0;
-  m = 0;
-  s = 0;
-  f = 0;
-  status = 0;
-  one = 0;
-  two = 0;
-  n = line.len;
-  guard 13 < n else ignored;
-  invoke scc_integer(line, 0, 0, i, h, status) ?;
-  guard 0 < i else ignored;
-  bytes.load(c, line, i) else ignored;
-  guard c == 58 else ignored;
-  at = i +% 1;
-  invoke scc_integer(line, at, status, j, m, one) ?;
-  status = one;
-  guard at < j else ignored;
-  bytes.load(c, line, j) else ignored;
-  guard c == 58 else ignored;
-  at = j +% 1;
-  invoke scc_integer(line, at, status, i, s, two) ?;
-  status = two;
-  guard at < i else ignored;
-  at = i;
-separator:
-  bytes.load(c, line, at) else ignored;
-  guard c == 58 -> sep, semi;
-semi:
-  guard c == 59 -> sep, frame;
-sep:
-  at = at +% 1;
-  goto separator;
-frame:
-  guard i < at else ignored;
-  invoke scc_integer(line, at, status, j, f, one) ?;
-  status = one;
-  guard at < j else ignored;
-  time = h *% 3600;
-  m = m *% 60;
-  time = time +% m;
-  time = time +% s;
-  time = time *% 1000;
-  f = f *% 33;
-  time = time +% f;
-  stamp = time;
-  delta = time -% previous;
-  valid = 1;
-  effect = status;
-  return ok;
-ignored:
-  valid = 0;
-  stamp = 0;
-  delta = 0;
-  effect = status;
-  return ok;
-}
-end
+fn scc_time(line:bytes, previous:word) -> valid stamp delta effect:word
+  i = 0
+  j = 0
+  h = 0
+  m = 0
+  s = 0
+  f = 0
+  status = 0
+  one = 0
+  two = 0
+  n = line.len
+  guard 13 < n else ignored
+  invoke scc_integer(line, 0, 0, i, h, status) ?
+  guard 0 < i else ignored
+  bytes.load(c, line, i) else ignored
+  guard c == 58 else ignored
+  at = i +% 1
+  scc_integer(line, at, status, edit j, edit m, edit one)?
+  status = one
+  guard at < j else ignored
+  bytes.load(c, line, j) else ignored
+  guard c == 58 else ignored
+  at = j +% 1
+  scc_integer(line, at, status, edit i, edit s, edit two)?
+  status = two
+  guard at < i else ignored
+  at = i
+  separator:
+  bytes.load(c, line, at) else ignored
+  guard c != 58 else sep
+  guard c == 59 else frame
+  sep:
+  at +%= 1
+  goto separator
+  frame:
+  guard i < at else ignored
+  scc_integer(line, at, status, edit j, edit f, edit one)?
+  status = one
+  guard at < j else ignored
+  time = h *% 3600
+  m *%= 60
+  time = (time +% m +% s) *% 1000
+  f *%= 33
+  time +%= f
+  stamp = time
+  delta = time -% previous
+  valid = 1
+  effect = status
+  return
+  ignored:
+  valid = 0
+  stamp = 0
+  delta = 0
+  effect = status
 
 # The original byte converter accepts every byte, including non-hex input.
-private proc scc_nibble in c:word value:word ok = err =
-surface frame {
-  if !(c < 97) {
-    value = c -% 87;
-    goto finish;
-  }
-  if !(c < 65) {
-    value = c -% 55;
-    goto finish;
-  }
-  value = c -% 48;
-finish:
-  value = value & 255;
-  return ok;
-}
-end
+private fn scc_nibble(c:word, edit value:word)
+  if c >= 97
+    value = c -% 87
+    goto finish
+  if c >= 65
+    value = c -% 55
+    goto finish
+  value = c -% 48
+  finish:
+  value &= 255
 
-private proc scc_pair in text:bytes at:word byte:word ok = err =
-surface frame {
-  let c:word, hi:word, lo:word, p:word;
-  hi = 0;
-  lo = 0;
-  c = text[at];
-  invoke scc_nibble(c, hi) ?;
-  p = at +% 1;
-  c = text[p];
-  invoke scc_nibble(c, lo) ?;
-  shl(hi, hi, 4);
-  byte = hi | lo;
-  byte = byte & 255;
-  return ok;
-}
-end
+private fn scc_pair(text:bytes, at:word, edit byte:word)
+  hi = 0
+  lo = 0
+  c = text[at]
+  scc_nibble(c, edit hi)?
+  p = at +% 1
+  c = text[p]
+  scc_nibble(c, edit lo)?
+  hi <<%= 4
+  byte = (hi | lo) & 255
 
 # One original queue event. At a split the same word starts the next event.
-proc scc_words in line:bytes start:word dst:mutbytes next?:word used?:word split?:word ok = next used split err =
-surface frame {
-  let limit:word, n:word, p:word, token:word, end:word, c:word, first:word, second:word, at:word, bytes:word, past:word, save:word, look:word;
-  limit = line.len;
-  n = dst.len;
-  guard 4095 <= n;
-  p = start;
-  bytes = 0;
-  first = 0;
-  second = 0;
-words:
-  guard bytes < 4095 else done;
-space:
-  guard p < limit else done;
-  c = line[p];
-  if c == 32 {
-    p = p +% 1;
-    goto space;
-  }
-  token = p;
-walk:
-  p = p +% 1;
-  guard p < limit else last;
-  c = line[p];
-  guard c == 32 -> delimiter, walk;
-last:
-  end = p;
-  save = p;
-  goto word_size;
-delimiter:
-  end = p;
-  save = p +% 1;
-word_size:
-  past = end -% token;
-  guard 4 <= past else done;
-  invoke scc_pair(line, token, first) ?;
-  at = token +% 2;
-  invoke scc_pair(line, at, second) ?;
-  guard 12 < bytes else write;
-  guard first == 148 else write;
-  guard second == 32 else write;
-  bytes.read(look, line, save, u32be) else write;
-  look = look | 32;
-  guard look == 0x39343263 -> boundary, write;
-write:
-  dst.u8[bytes] = 252;
-  at = bytes +% 1;
-  dst.u8[at] = first;
-  at = at +% 1;
-  dst.u8[at] = second;
-  bytes = bytes +% 3;
-  p = save;
-  goto words;
-boundary:
-  next = token;
-  used = bytes;
-  split = 1;
-  return ok;
-done:
-  next = limit;
-  used = bytes;
-  split = 0;
-  return ok;
-}
-end
+fn scc_words(line:bytes, start:word, dst:mutbytes) -> next used split:word
+  limit = line.len
+  n = dst.len
+  guard 4095 <= n
+  p = start
+  bytes = 0
+  first = 0
+  second = 0
+  words:
+  guard bytes < 4095 else done
+  space:
+  guard p < limit else done
+  c = line[p]
+  if c == 32
+    p +%= 1
+    goto space
+  token = p
+  walk:
+  p +%= 1
+  guard p < limit else last
+  c = line[p]
+  guard c == 32 -> delimiter, walk
+  last:
+  end = p
+  save = p
+  goto word_size
+  delimiter:
+  end = p
+  save = p +% 1
+  word_size:
+  past = end -% token
+  guard 4 <= past else done
+  scc_pair(line, token, edit first)?
+  at = token +% 2
+  scc_pair(line, at, edit second)?
+  guard 12 < bytes else write
+  guard first == 148 else write
+  guard second == 32 else write
+  bytes.read(look, line, save, u32be) else write
+  look |= 32
+  guard look != 0x39343263 else boundary
+  write:
+  dst.u8[bytes] = 252
+  at = bytes +% 1
+  dst.u8[at] = first
+  at +%= 1
+  dst.u8[at] = second
+  bytes +%= 3
+  p = save
+  goto words
+  boundary:
+  return token, bytes, 1
+  done:
+  next = limit
+  used = bytes
+  split = 0
 
-proc scc_split in pos:word ts:word bytes:word nextpos?:word nextpts?:word duration?:word ok = nextpos nextpts duration err =
-surface frame {
-  let d:word;
-  d = bytes *% 11;
-  nextpos = pos +% bytes;
-  nextpts = ts +% d;
-  duration = d;
-  return ok;
-}
-end
+fn scc_split(pos ts bytes:word) -> nextpos nextpts duration:word
+  d = bytes *% 11
+  nextpos = pos +% bytes
+  nextpts = ts +% d
+  duration = d

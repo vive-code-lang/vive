@@ -46,6 +46,7 @@ private def arithmetic (t : Token) (x y : String) (dest : Option String := none)
     let other ← freshWord
     let (q,r) := if t.text == "/" then (out,other) else (other,out)
     emit s ["divmod",q,r,x,y,"?"]
+  | "<<%" | ">>%" => emit s [if t.text == "<<%" then "shl" else "shr",out,x,y]
   | "<<" | ">>" =>
     if let some count := y.toNat? then
       if count >= 64 then emit s ["le",y,"63","?"]
@@ -61,16 +62,43 @@ private def arithmetic (t : Token) (x y : String) (dest : Option String := none)
   | _ => problem t "unknown word operator"
   return out
 
-private def viewRoot (t : Token) : Compile (String × Bool) := do
-  let n ← resolve t.text
-  match ← placeType n with
-  | some "span" => return (n,true)
-  | some "bytes" | some "mutbytes" => return (n,false)
-  | _ => problem t "expected a byte or word view"
+private def viewRoot (t : Token) : Compile (String × String) := do
+  let root ← resolve t.text
+  match ← placeType root with
+    | some "span" => return (root,"span")
+    | some "owner" => return (root,"owner")
+    | some "ref<owner>" => return (root,"ref")
+    | some "bytes" | some "mutbytes" => return (root,"bytes")
+    | _ => problem t "expected a byte or word view"
+
+/-- A dynamic endian selector lowers both cases to ordinary Core layouts.
+    Index, value, and selector terms are each evaluated once. -/
+private def endianAccess (site : Site) (width endian : String)
+    (access : String → Compile Unit) : Compile Unit := do
+  let little := width ++ "le"
+  let big := width ++ "be"
+  let .ok _ := Core.ByteLayout.parse little | problem (site.token width) "unknown packed layout"
+  if let some value := endian.toNat? then return ← access (if value == 0 then little else big)
+  let other ← freshLabel
+  let done_ ← freshLabel
+  emit site ["eq",endian,"0","else",other]
+  access little
+  jump site done_
+  mark site other
+  access big
+  mark site done_
+
+private def placePath : Expr → Option (Token × List String)
+  | .name n => some (n,[])
+  | .field e n => do
+    let (root,fields) ← placePath e
+    return (root,fields ++ [n.text])
+  | _ => none
 
 mutual
   private partial def word (e : Expr) (dest : Option String := none) : Compile String := do
     match e with
+    | .propagate _ arg => word arg dest
     | .literal s n =>
       if n > wordMax then problem (s.token "") "integer does not fit in a word"
       assignWord s dest (toString n)
@@ -96,31 +124,108 @@ mutual
         mark op.toSite no; emit op.toSite ["set",r,"0"]; mark op.toSite done_
         return r
       arithmetic op (← word lhs) (← word rhs) dest
-    | .field (.name t) field =>
-      unless field.text == "len" do problem field "expected a view length"
-      let (root,span) ← viewRoot t
+    | .field (.field (.name t) field) property => do
+      let root ← resolve t.text
+      let key := t.text ++ "." ++ field.text
+      let (view,ty,borrowed) ← if let some opened := (← get).projections[key]? then
+        pure (opened,(← placeType opened).getD "",false)
+      else do
+        let some owner ← placeType root | problem t "field access requires a typed record"
+        let .ok ("ref",[record]) := Core.typeApplication owner | problem t "borrow the record or use with edit"
+        let fields ← liftM <| (← get).shapes.fields record
+        let some ty := fields.lookup field.text | problem field "unknown record field"
+        let tmp ← freshSlot ("ref<" ++ ty ++ ">")
+        emit field.toSite ["ref.field",tmp,root,field.text]
+        pure (tmp,ty,true)
+      let (kind,_) ← liftM <| Core.typeApplication ty
+      let carrier ← match kind with
+        | "slots" => pure "slots"
+        | "Vector" | "buffer" => pure "buffer"
+        | _ => problem field "expected vector or sparse slots"
+      unless ["len","capacity"].contains property.text do problem property "expected len or capacity"
       let r ← resultPlace dest
-      emit field.toSite [if span then "span.len" else "bytes.len",r,root]
+      emit property.toSite [carrier ++ "." ++ property.text,r,view]
+      if borrowed then emit property.toSite ["drop",view]
+      return r
+    | .field (.name t) field =>
+      if let some projected := (← get).projections[t.text ++ "." ++ field.text]? then
+        return ← assignWord field.toSite dest projected
+      unless field.text == "len" do problem field "expected a view length"
+      let (root,carrier) ← viewRoot t
+      let r ← resultPlace dest
+      emit field.toSite [carrier ++ ".len",r,root]
       return r
     | .index base s idx =>
-      let (root,op,layout) ← match base with
-        | .name t => do
-          let (root,span) ← viewRoot t
-          pure (root,if span then "span.load" else "bytes.load",[])
-        | .field (.name t) format => do
-          let (root,span) ← viewRoot t
-          if span then problem format "packed layouts require a byte view"
-          let .ok _ := Core.ByteLayout.parse format.text | problem format "unknown byte layout"
-          pure (root,"bytes.read",[format.text])
-        | _ => problem (s.token "[") "expected a named view"
-      let i ← word idx
       let r ← resultPlace dest
-      emit s ([op,r,root,i] ++ layout ++ ["?"])
+      match base with
+      | .name t =>
+        let (root,carrier) ← viewRoot t
+        emit s [carrier ++ ".load",r,root,← word idx,"?"]
+      | .field (.name t) format =>
+        let (root,carrier) ← viewRoot t
+        unless carrier == "bytes" do problem format "packed layouts require a byte view"
+        let .ok _ := Core.ByteLayout.parse format.text | problem format "unknown byte layout"
+        emit s ["bytes.read",r,root,← word idx,format.text,"?"]
+      | .call t #[order] =>
+        let [name,width] := t.text.splitOn "." | problem t "expected view.layout(endian)"
+        let (root,carrier) ← viewRoot {t with text := name}
+        unless carrier == "bytes" do problem t "packed layouts require a byte view"
+        let endian ← word order
+        let index ← word idx
+        endianAccess s width endian fun fmt => emit s ["bytes.read",r,root,index,fmt,"?"]
+      | _ => problem (s.token "[") "expected a named view"
       return r
     | .call t args =>
-      if t.text == "Word" then
+      if ["in []","in .."].contains t.text then
+        let yes ← freshLabel
+        let no ← freshLabel
+        let done_ ← freshLabel
+        let dst ← resultPlace dest
+        branch e yes no
+        mark t.toSite yes; emit t.toSite ["set",dst,"1"]; jump t.toSite done_
+        mark t.toSite no; emit t.toSite ["set",dst,"0"]; mark t.toSite done_
+        return dst
+      if (← get).logical.isSome then
+        if let [receiver,method] := t.text.splitOn "." then
+          let root ← resolve receiver
+          if let some ty ← placeType root then
+            let (carrier,params) ← liftM <| Core.typeApplication ty
+            let target := carrier ++ "_" ++ method
+            if (← get).calls.contains target then
+              let callee := if params.isEmpty then target else target ++ "<" ++ String.intercalate "," params ++ ">"
+              return ← word (.call {t with text := callee} (#[.name {t with text := receiver}] ++ args)) dest
+      if (← get).logical.isSome && ["min","max","clz","ctz","sext","sar","mulhi"].contains t.text && !(← get).calls.contains t.text then
+        let operands ← args.mapM fun arg => word arg
+        let r ← resultPlace dest
+        if ["min","max"].contains t.text then
+          let #[x,y] := operands | problem t "min and max take two words"
+          let (yes,no) := if t.text == "min" then (x,y) else (y,x)
+          emit t.toSite ["select.lt",r,x,y,yes,no]
+        else emit t.toSite (t.text :: r :: operands.toList)
+        return r
+      if t.text == "Word" || (t.text == "word" && (← get).logical.isSome) then
         let #[a] := args | problem t "Word expects one operand"
         return ← word a dest
+      if let some callee ← lookupCall t then
+        let payload := match dest with | some n => [n] | none => []
+        let results ← callResults t args callee payload
+        match results.toList with
+        | [] =>
+          if dest.isSome then problem t "call has no fresh result"
+          return ""
+        | [result] =>
+          let ty := (← placeType result).getD "word"
+          if some result == dest then return result
+          if ty != "word" then
+            if let some dst := dest then
+              emit t.toSite ["move",result,dst]
+              return dst
+            return result
+          let r ← resultPlace dest
+          emit t.toSite ["set",r,result]
+          emit t.toSite ["clear",result]
+          return r
+        | _ => problem t "bind the result places together"
       let mut inputs := #[]
       for a in args do
         let x ← word a
@@ -141,8 +246,101 @@ mutual
       return r
     | _ => problem (e.site.token "") "expected a word expression or an explicit place operation"
 
+  partial def callResults (t : Token) (args : Array Expr) (callee : Callable) (refusal : List String := []) : Compile (Array String) := do
+    let formals := callee.frame.formals
+    let inputs := formals.filter (·.live)
+    unless inputs.length == args.size do problem t s!"{t.text} expects {inputs.length} inputs"
+    let mut actuals := #[]
+    let mut i := 0
+    let mut fresh := #[]
+    let mut names : Std.HashMap String String := {}
+    -- A result may borrow a later input, so evaluate all supplied actuals
+    -- before allocating vacant result storage and substituting loan origins.
+    for f in inputs do
+      let a := args[i]!
+      let (arg,mode) := match a with
+        | .unary op e => if ["edit","move","&"].contains op.text then (e,op.text) else (a,"")
+        | _ => (a,"")
+      if let some edits := callee.edits then
+        let borrowing := mode == "&" && f.type.any (·.startsWith "ref<")
+        unless borrowing || (mode == "edit") == edits.contains f.name do problem t s!"wrong edit mode for {f.name}"
+        unless (mode == "move") == callee.consumed.contains f.name do problem t s!"wrong take mode for {f.name}"
+      let v ← if mode == "" then word arg else do
+        let some (n,fields) := placePath arg | problem t "expected an addressable place"
+        let c ← get
+        if mode != "&" && c.logical.any (fun l => l.readOnly.contains n.text) then problem n "read-only input passed by edit"
+        if mode == "&" && fields.isEmpty then
+          let tmp ← freshSlot (f.type.getD "")
+          emit n.toSite ["ref.local",tmp,← resolve n.text]
+          pure tmp
+        else
+          let path := String.intercalate "." (n.text :: fields)
+          pure (c.projections[path]?.getD (String.intercalate "." ((← resolve n.text) :: fields)))
+      let value ← if callee.edits.isNone && mode.isEmpty && !f.byValue && f.type == some "word" then do
+        let tmp ← freshWord
+        emit arg.site ["set",tmp,v]
+        pure tmp
+        else pure v
+      names := names.insert f.name value
+      i := i+1
+    for f in formals do
+      if f.live then actuals := actuals.push (names.get! f.name)
+      else
+        let spelling := f.type.getD "word"
+        let parts := spelling.splitOn "@"
+        let ty := if let [head,roots] := parts then Id.run do
+          -- Ordinary loans acquire their origin from the call edge. Scoped
+          -- record locals carry an explicit view as part of their type.
+          if head.startsWith "ref<" || head.startsWith "slice<" || ["bytes","mutbytes","span"].contains head then return head
+          let subst := fun (n : String) => ((names.getD n n).splitOn ".").head!
+          let roots := String.intercalate "&" ((roots.splitOn "&").map fun group =>
+            String.intercalate "|" ((group.splitOn "|").map subst))
+          return head ++ "@" ++ roots
+          else spelling
+        let success := callee.freshOn callee.frame.ok
+        let dst := (success.findIdx? (·.name == f.name)).bind fun idx => refusal[idx]?
+        let borrowed := ty.startsWith "ref<" || ty.startsWith "slice<" || ["bytes","mutbytes","span"].contains ty
+        let tmp ← if borrowed && dst.isSome then pure dst.get! else freshSlot ty
+        fresh := fresh.push (f,tmp)
+        actuals := actuals.push tmp
+    let success := (callee.freshOn callee.frame.ok).map (·.name)
+    let failure := (callee.freshOn callee.frame.err).map (·.name)
+    let results := fresh.filter (fun (f,_) => success.contains f.name) |>.map (·.2)
+    let refused := fresh.filter fun (f,_) => failure.contains f.name
+    if refused.isEmpty then emit t.toSite (["call",t.text] ++ actuals.toList ++ ["?"])
+    else
+      let ok ← freshLabel
+      let err ← freshLabel
+      emit t.toSite (["call",t.text] ++ actuals.toList ++ ["->",ok,err])
+      mark t.toSite err
+      for (f,tmp) in refused do
+        let outputIndex := results.toList.idxOf tmp
+        if let some dst := refusal[outputIndex]? then
+          if dst == tmp then continue
+          emit t.toSite (if f.type == some "word" then ["set",dst,tmp] else ["move",tmp,dst])
+        else emit t.toSite ["drop",tmp]
+      emitFailure t.toSite
+      mark t.toSite ok
+    return results
+
   private partial def branch (e : Expr) (yes no : String) : Compile Unit := do
     match e with
+    | .call t args =>
+      if t.text == "in []" then
+        let x ← word args[0]!
+        for member in args.extract 1 args.size do
+          let next ← freshLabel
+          emit t.toSite ["eq",x,← word member,"->",yes,next]
+          mark t.toSite next
+        return ← jump t.toSite no
+      if t.text == "in .." then
+        let x ← freshWord
+        discard <| word args[0]! (some x)
+        let low ← freshWord
+        discard <| word args[1]! (some low)
+        let high ← word args[2]!
+        emit t.toSite ["le",low,x,"else",no]
+        return ← emit t.toSite ["lt",x,high,"->",yes,no]
     | .unary t arg =>
       if t.text == "!" then return ← branch arg no yes
     | .binary t lhs rhs =>
@@ -160,6 +358,11 @@ mutual
     emit e.site ["eq",x,"0","->",no,yes]
 end
 
+def expressionValue (e : Expr) := word e
+
+def expressionTo (dest : String) (e : Expr) : Compile Unit := do
+  discard <| word e (some dest)
+
 def operand : Compile String := do word (← syntaxP Vive.Surface.expression)
 
 def expressionInto (dest : String) : Compile Unit := do
@@ -169,20 +372,29 @@ def expressionInto (dest : String) : Compile Unit := do
     mutability and carrier checking for the selected byte layout. -/
 def store : Compile Unit := do
   let t ← name
-  let root ← resolve t.text
-  let layout ← if ← accept "." then do
-    let fmt ← name
-    let .ok _ := Core.ByteLayout.parse fmt.text | problem fmt "unknown byte layout"
-    pure (some fmt.text)
-  else pure none
+  let (root,carrier) ← viewRoot t
+  let layout ← if ← accept "." then some <$> name else pure none
+  let endian ← if layout.isSome && (← accept "(") then do
+    let order ← operand
+    expect ")"
+    pure (some order)
+    else pure none
   expect "["
   let idx ← operand
-  expect "]"; expect "="
+  expect "]"; discard <| accept "?"; expect "="
   let v ← operand
   expect ";"
   match layout with
-  | some fmt => emit t.toSite ["bytes.write",root,idx,fmt,v,"?"]
-  | none => emit t.toSite ["bytes.store",root,idx,v,"?"]
+  | some fmt =>
+    unless carrier == "bytes" do problem fmt "packed layouts require a byte view"
+    let access := fun (layout : String) => emit t.toSite ["bytes.write",root,idx,layout,v,"?"]
+    if let some order := endian then endianAccess fmt.toSite fmt.text order access
+    else
+      let .ok _ := Core.ByteLayout.parse fmt.text | problem fmt "unknown byte layout"
+      access fmt.text
+  | none =>
+    unless carrier == "owner" || carrier == "bytes" do problem t "indexed writes require a mutable owner or byte view"
+    emit t.toSite [carrier ++ ".store",root,idx,v,"?"]
 
 def condition (yes no : String) : Compile Unit := do
   branch (← syntaxP Vive.Surface.expression) yes no
@@ -201,14 +413,29 @@ def guardEdges : Compile Unit := do
   let refusal ← if ← accept "else" then pure ["else",(← name).text]
     else pure ["?"]
   expect ";"
-  if let .binary t lhs rhs := e then
+  let (predicate,negated) := match e with
+    | .unary op inner => if op.text == "!" then (inner,true) else (e,false)
+    | _ => (e,false)
+  if let .binary t lhs rhs := predicate then
     if let some cmp := comparison? t.text then
-      if !cmp.reversed then
-        let (op,x,y) := cmp.operands (← word lhs) (← word rhs)
-        return ← emit t.toSite ([op,x,y] ++ refusal)
+      let (op,x,y) := cmp.operands (← word lhs) (← word rhs)
+      if cmp.reversed == negated then return ← emit t.toSite ([op,x,y] ++ refusal)
+      if op == "lt" then return ← emit t.toSite (["le",y,x] ++ refusal)
+      if op == "le" then return ← emit t.toSite (["lt",y,x] ++ refusal)
+      let next ← freshLabel
+      let reject ← match refusal with
+        | ["else",label] => pure (some label)
+        | _ => pure none
+      if let some label := reject then emit t.toSite ["eq",x,y,"->",label,next]
+      else
+        let label ← freshLabel
+        emit t.toSite ["eq",x,y,"->",label,next]
+        mark t.toSite label; emitFailure t.toSite
+      mark t.toSite next
+      return
   emit start.toSite (["lt","0",(← word e)] ++ refusal)
 
-private def fallsThrough : Compile Bool := do
+def fallsThrough : Compile Bool := do
   let some line := (← get).lines.back? | return true
   return match line.words.head? with
     | some "return" | some "jump" | some "fault" | some "tail" => false
@@ -234,6 +461,31 @@ partial def structured? (block : Compile Unit) : Compile Bool := do
       if (← peek).text == "if" then discard <| structured? block else block
       if fall then mark s done_
     else mark s no
+  | "repeat" =>
+    if !(← get).logical.isSome then return false
+    discard take
+    let body ← freshLabel
+    let test ← freshLabel
+    let stop ← freshLabel
+    let count ← if (← peek).text == "{" then pure none else do
+      let left ← freshWord
+      expressionInto left
+      emit s ["lt","0",left,"else",stop]
+      pure (some left)
+    mark s body
+    let outer := (← get).loopTargets
+    modify fun st => {st with loopTargets := (stop,test)::outer}
+    block
+    modify fun st => {st with loopTargets := outer}
+    mark s test
+    if let some left := count then
+      emit s ["sub",left,left,"1"]
+      emit s ["eq",left,"0","->",stop,body]
+    else
+      expect "until"
+      condition stop body
+      expect ";"
+    mark s stop
   | "while" =>
     discard take
     let test ← freshLabel
@@ -249,9 +501,16 @@ partial def structured? (block : Compile Unit) : Compile Bool := do
   | "for" =>
     discard take
     let index ← name
-    expect "in"; expect "0"; expect ".."
+    expect "in"
+    let lower ← operand
+    let indexed ← accept ".."
     let upper ← freshWord
-    expressionInto upper
+    let span ← if indexed then do expressionInto upper; pure false else do
+      let ty ← placeType lower
+      unless ty == some "bytes" || ty == some "mutbytes" || ty == some "span" do
+        problem index "expected a byte or word view"
+      emit s [if ty == some "span" then "span.len" else "bytes.len",upper,lower]
+      pure (ty == some "span")
     withScope do
       let visible ← declare index "word"
       let i ← freshWord
@@ -259,9 +518,11 @@ partial def structured? (block : Compile Unit) : Compile Bool := do
       let body ← freshLabel
       let advance ← freshLabel
       let stop ← freshLabel
-      emit s ["set",i,"0"]
+      emit s ["set",i,if indexed then lower else "0"]
       mark s test; emit s ["lt",i,upper,"->",body,stop]
-      mark s body; emit s ["set",visible,i]
+      mark s body
+      if indexed then emit s ["set",visible,i]
+      else emit s [if span then "span.load" else "bytes.load",visible,lower,i,"?"]
       let outer := (← get).loopTargets
       modify fun state => {state with loopTargets := (stop,advance)::outer}
       block

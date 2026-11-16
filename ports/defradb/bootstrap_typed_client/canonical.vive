@@ -5,282 +5,201 @@ import stdio.vive
 # Transfer layout in bytes: DocID40, predecessor36, three CID36 frames,
 # field bodies of up to 320 bytes each, and a composite of up to 384 bytes.
 # Only fields whose heights advanced belong in this physical commit.
-private proc canonical_block in op:word slot:word old:bytes image:bytes frame:mutbytes body:mutbytes hash:mutbytes size?:word ok = size err =
-surface frame {
-  let h:word, start:word, width:word, before:word, ignored:word, unused:word, copied:word;
-  invoke generation_at(image, slot, h, start, width) ?;
-  guard width == 0 -> absent, present;
-present:
-  guard slot == 2 -> emit, check_genesis;
-check_genesis:
-  guard op == 18 -> emit, changed;
-changed:
-  invoke generation_at(old, slot, before, ignored, unused) ?;
-  guard before == h -> absent, emit;
-emit:
-  invoke document_block_cid(image[start,width], hash, frame) ?;
-  invoke byte_copy(image[start,width], body, copied) ?;
-  size = width;
-  return ok;
-absent:
-  size = 0;
-  return ok;
-}
-end
+private fn canonical_block(op slot:word, old image:bytes, edit frame body hash:mutbytes) -> size:word
+  let h start width before ignored unused copied:word
+  h, start, width = generation_at(image, slot)?
+  guard width != 0 else absent
+  guard slot != 2 else emit
+  guard op != 18 else emit
+  before, ignored, unused = generation_at(old, slot)?
+  guard before != h else absent
+  emit:
+  invoke document_block_cid(image[start,width], hash, frame) ?
+  invoke byte_copy(image[start,width], body, copied) ?
+  return width
+  absent:
+  size = 0
 
-private proc canonical_decision in op:word a:word b:word root:word reason?:word ticket?:word ok = reason ticket err =
-surface frame {
-  let status:word, ordinal:word;
-  invoke store_commit_blocks(op, a, b, root, status, ordinal) ?;
-  if status <= 1 {
-    reason = 0;
-    ticket = ordinal;
-    return ok;
-  }
-  if status == 8 {
-    reason = 8;
-    goto declined;
-  }
-  if status == 9 {
-    reason = 20;
-    goto declined;
-  }
-  select.eq(reason, status, 6, 19, 21);
-declined:
-  ticket = 0;
-  return ok;
-}
-end
+private fn canonical_decision(op a b root:word) -> reason ticket:word
+  let status ordinal:word
+  status, ordinal = store_commit_blocks(op, a, b, root)?
+  if status <= 1
+    return 0, ordinal
+  if status == 8
+    reason = 8
+    goto declined
+  if status == 9
+    reason = 20
+    goto declined
+  select.eq(reason, status, 6, 19, 21)
+  declined:
+  ticket = 0
 
-proc canonical_binding in mode:word reason?:word ticket?:word ok = reason ticket err =
-surface frame {
-  if 3 <= mode {
-    invoke canonical_decision(17, 0, 0, 0, reason, ticket) ?;
-    return ok;
-  }
-  reason = 0;
-  ticket = 0;
-  return ok;
-}
-end
+fn canonical_binding(mode:word) -> reason ticket:word
+  if 3 <= mode
+    invoke canonical_decision(17, 0, 0, 0, reason, ticket) ?
+    return
+  reason = 0
+  ticket = 0
 
-private proc canonical_event in op:word id:bytes old:bytes image:bytes transfer:mutbytes hash:mutbytes reason?:word ticket?:word ok = reason ticket err =
-surface frame {
-  let copied:word, h:word, at:word, width:word, a:word, b:word, root:word, kind:word;
-  select.eq(kind, op, 32, 18, op);
-  invoke byte_copy(id, transfer[0,40], copied) ?;
-  if kind != 18 {
-    invoke generation_at(old, 2, h, at, width) ?;
-    invoke document_block_cid(old[at,width], hash, transfer[40,36]) ?;
-  }
-  invoke canonical_block(kind, 0, old, image, transfer[76,36], transfer[184,320], hash, a) ?;
-  invoke canonical_block(kind, 1, old, image, transfer[112,36], transfer[504,320], hash, b) ?;
-  invoke canonical_block(kind, 2, old, image, transfer[148,36], transfer[824,384], hash, root) ?;
-  invoke canonical_decision(op, a, b, root, reason, ticket) ?;
-  return ok;
-}
-end
+private fn canonical_event(op:word, id old image:bytes, edit transfer hash:mutbytes) -> reason ticket:word
+  let copied h at width a b root:word
+  select.eq(kind, op, 32, 18, op)
+  invoke byte_copy(id, transfer[0,40], copied) ?
+  if kind != 18
+    h, at, width = generation_at(old, 2)?
+    invoke document_block_cid(old[at,width], hash, transfer[40,36]) ?
+  invoke canonical_block(kind, 0, old, image, transfer[76,36], transfer[184,320], hash, a) ?
+  invoke canonical_block(kind, 1, old, image, transfer[112,36], transfer[504,320], hash, b) ?
+  invoke canonical_block(kind, 2, old, image, transfer[148,36], transfer[824,384], hash, root) ?
+  reason, ticket = canonical_decision(op, a, b, root)?
 
 # Keep the resident collection until the authoritative record is accepted. The
 # already allocated staged rows and history can then be installed without I/O.
-proc natural_write_row in mode:word rows:TypedCollection command:bytes temp:mutbytes op:word id:bytes old:bytes image:bytes transfer:mutbytes hash:mutbytes reason?:word ticket?:word ok = reason ticket err =
-surface frame {
-  let view:ref<TypedCollection>, staged:TypedCollection, code:word, ordinal:word;
-  if !(3 <= mode) {
-    invoke apply_write_member(rows, 0, command, temp, reason) ?;
-    ticket = 0;
-    return ok;
-  }
-  ref.local(view, rows);
-  invoke typed_collection_copy(view, temp, staged) else unavailable;
-  drop(view);
-  invoke apply_write_member(staged, 0, command, temp, code) else fail;
-  guard code == 0 -> commit, refused;
-commit:
-  drop(code);
-  invoke canonical_event(op, id, old, image, transfer, hash, code, ordinal) else fail;
-  guard code == 0 -> install, refused;
-install:
-  drop(rows);
-  move(staged, rows);
-  reason = 0;
-  ticket = ordinal;
-  return ok;
-refused:
-  drop(staged);
-  reason = code;
-  ticket = 0;
-  return ok;
-unavailable:
-  drop(view);
-  reason = 3;
-  ticket = 0;
-  return ok;
-fail:
-  drop(staged);
-  return err;
-}
-end
+fn natural_write_row(mode:word, edit rows:TypedCollection, edit command:bytes, edit temp:mutbytes, op:word, edit id old image:bytes, edit transfer hash:mutbytes) -> reason ticket:word
+  let view:ref<TypedCollection>, staged:TypedCollection, code ordinal:word
+  if 3 > mode
+    invoke apply_write_member(rows, 0, command, temp, reason) ?
+    ticket = 0
+    return
+  ref.local(view, rows)
+  invoke typed_collection_copy(view, temp, staged) else unavailable
+  drop(view)
+  invoke apply_write_member(staged, 0, command, temp, code) else fail
+  guard code == 0 else refused
+  drop(code)
+  invoke canonical_event(op, id, old, image, transfer, hash, code, ordinal) else fail
+  guard code == 0 else refused
+  drop(rows)
+  move(staged, rows)
+  return 0, ordinal
+  refused:
+  drop(staged)
+  return code, 0
+  unavailable:
+  drop(view)
+  return 3, 0
+  fail:
+  drop(staged)
+  fail
 
-proc canonical_ack in mode:word out:mutbytes base:word ordinal:word size?:word ok = size err =
-surface frame {
-  if 3 <= mode {
-    out.u64be[base] = ordinal;
-    size = base +% 8;
-    return ok;
-  }
-  size = base;
-  return ok;
-}
-end
+fn canonical_ack(mode:word, out:mutbytes, base ordinal:word) -> size:word
+  if 3 <= mode
+    out.u64be[base] = ordinal
+    return base +% 8
+  size = base
 
 # The cursor advances across all committed records. Only creation records add
 # a document ID to the page.
-proc canonical_scan_ids in request:bytes transfer:mutbytes out:mutbytes size?:word ok = size err =
-surface frame {
-  let n:word, cursor:word, reason:word, count:word, width:word, operation:word, pos:word, copied:word;
-  n = request.len;
-  guard n == 10 else malformed;
-  bytes.read(cursor, request, 2, u64be) else malformed;
-  pos = 10;
-row:
-  invoke store_fetch_blocks(2, cursor, reason, count, width, operation) ?;
-  guard cursor <= count else malformed;
-  guard cursor == count -> finish, advance;
-advance:
-  cursor = cursor +% 1;
-  if operation == 18 {
-    guard width == 40;
-    invoke byte_copy(transfer[0,40], out[pos,40], copied) ?;
-    drop(copied);
-    pos = pos +% 40;
-  }
-  drop(reason);
-  drop(count);
-  drop(width);
-  drop(operation);
-  guard pos < 250 -> row, finish;
-finish:
-  out.u16be[0] = 0;
-  out.u64be[2] = cursor;
-  size = pos;
-  return ok;
-malformed:
-  out.u16be[0] = 1;
-  size = 2;
-  return ok;
-}
-end
-
-proc canonical_query in op:word request:bytes transfer:mutbytes out:mutbytes size?:word ok = size err =
-surface frame {
-  let n:word, offset:word, copied:word, reason:word, total:word, width:word, ordinal:word, text:word;
-  n = request.len;
-  if op == 30 {
-    guard n == 2 else malformed;
-    offset = 0;
-    copied = 0;
-    goto fetch;
-  }
-  if op != 27 {
-    guard op == 28 -> latest, historical;
-  historical:
-    guard n == 79 else malformed;
-    bytes.load(offset, request, 78) else malformed;
-    guard offset <= 1 else malformed;
-    invoke byte_copy(request[2,76], transfer[0,76], copied) ?;
-    goto fetch;
-  }
-  guard n == 40 else malformed;
-  bytes.read(offset, request, 2, u16be) else malformed;
-  invoke byte_copy(request[4,36], transfer[0,36], copied) ?;
-  goto fetch;
-latest:
-  guard n == 42 else malformed;
-  offset = 0;
-  invoke byte_copy(request[2,40], transfer[0,40], copied) ?;
-fetch:
-  invoke store_fetch_blocks(op, offset, reason, total, width, ordinal) ?;
-  out.u16be[0] = reason;
-  if reason == 0 {
-    if op != 27 {
-      guard op == 28 -> head, payload;
-    payload:
-      drop(copied);
-      invoke byte_copy(transfer[0,width], out[2,width], copied) ?;
-      size = 2 +% width;
-      return ok;
-    }
-    out.u16be[2] = total;
-    drop(copied);
-    invoke byte_copy(transfer[0,width], out[4,width], copied) ?;
-    size = 4 +% width;
-    return ok;
-  head:
-    out.u64be[2] = ordinal;
-    drop(copied);
-    invoke byte_copy(transfer[0,36], out[10,36], copied) ?;
-    invoke cid_text(transfer[0,36], out[46,59], text) ?;
-    size = 46 +% text;
-    return ok;
+fn canonical_scan_ids(request:bytes, edit transfer out:mutbytes) -> size:word
+  let reason count width operation copied:word
+  n = request.len
+  guard n == 10 else malformed
+  bytes.read(cursor, request, 2, u64be) else malformed
+  pos = 10
+  row:
+  invoke store_fetch_blocks(2, cursor, reason, count, width, operation) ?
+  guard cursor <= count else malformed
+  guard cursor != count else finish
+  cursor +%= 1
+  if operation == 18
+    guard width == 40
+    invoke byte_copy(transfer[0,40], out[pos,40], copied) ?
+    drop(copied)
+    pos +%= 40
+  drop reason, count, width, operation
+  guard pos >= 250 else row
+  finish:
+  out.u16be[0] = 0
+  out.u64be[2] = cursor
+  return pos
   malformed:
-    out.u16be[0] = 1;
-  }
-  size = 2;
-  return ok;
-}
-end
+  out.u16be[0] = 1
+  size = 2
+
+fn canonical_query(op:word, request:bytes, edit transfer out:mutbytes) -> size:word
+  let reason total width ordinal text:word
+  n = request.len
+  if op == 30
+    guard n == 2 else malformed
+    offset = 0
+    copied = 0
+    goto fetch
+  if op != 27
+    guard op != 28 else latest
+    guard n == 79 else malformed
+    bytes.load(offset, request, 78) else malformed
+    guard offset <= 1 else malformed
+    invoke byte_copy(request[2,76], transfer[0,76], copied) ?
+    goto fetch
+  guard n == 40 else malformed
+  bytes.read(offset, request, 2, u16be) else malformed
+  invoke byte_copy(request[4,36], transfer[0,36], copied) ?
+  goto fetch
+  latest:
+  guard n == 42 else malformed
+  offset = 0
+  invoke byte_copy(request[2,40], transfer[0,40], copied) ?
+  fetch:
+  reason, total, width, ordinal = store_fetch_blocks(op, offset)?
+  out.u16be[0] = reason
+  if reason == 0
+    if op != 27
+      guard op != 28 else head
+      drop(copied)
+      invoke byte_copy(transfer[0,width], out[2,width], copied) ?
+      return 2 +% width
+    out.u16be[2] = total
+    drop(copied)
+    invoke byte_copy(transfer[0,width], out[4,width], copied) ?
+    return 4 +% width
+    head:
+    out.u64be[2] = ordinal
+    drop(copied)
+    invoke byte_copy(transfer[0,36], out[10,36], copied) ?
+    invoke cid_text(transfer[0,36], out[46,59], text) ?
+    return 46 +% text
+    malformed:
+    out.u16be[0] = 1
+  size = 2
 
 # A staged create uses the same genesis and generation image as a single
 # create. It returns the tentative identity without installing a resident row.
-proc canonical_stage_create in layout:bytes request:bytes work:mutbytes image:mutbytes transfer:mutbytes out:mutbytes size?:word ok = size err =
-surface frame {
-  let command:word, first:word, a:word, b:word, parent:word, n:word, reason:word, ticket:word, copied:word;
-  bytes.read(command, request, 0, u16be) else malformed;
-  guard command == 0x0112 else malformed;
-  invoke natural_genesis(layout, request, work, first, a, b, parent, reason) -> stage, refusal;
-stage:
-  invoke natural_genesis_image(first, a, b, parent, work, image, n) ?;
-  invoke canonical_event(32, work[1423,40], request[0,0], image[0,n], transfer, work[0,136], reason, ticket) ?;
-  out.u16be[0] = reason;
-  guard reason == 0 -> identity, check_live;
-check_live:
-  guard reason == 8 -> identity, check_retired;
-check_retired:
-  guard reason == 20 -> identity, short;
-identity:
-  invoke byte_copy(work[1423,40], out[2,40], copied) ?;
-  size = 42;
-  return ok;
-malformed:
-  reason = 1;
-refusal:
-  out.u16be[0] = reason;
-short:
-  size = 2;
-  return ok;
-}
-end
+fn canonical_stage_create(layout request:bytes, edit work image transfer out:mutbytes) -> size:word
+  let first a b parent n ticket copied:word
+  bytes.read(command, request, 0, u16be) else malformed
+  guard command == 0x0112 else malformed
+  invoke natural_genesis(layout, request, work, first, a, b, parent, reason) -> stage, refusal
+  stage:
+  n = natural_genesis_image(first, a, b, parent, work, edit image)?
+  invoke canonical_event(32, work[1423,40], request[0,0], image[0,n], transfer, work[0,136], reason, ticket) ?
+  out.u16be[0] = reason
+  guard reason != 0 else identity
+  guard reason != 8 else identity
+  guard reason == 20 else short
+  identity:
+  invoke byte_copy(work[1423,40], out[2,40], copied) ?
+  return 42
+  malformed:
+  reason = 1
+  refusal:
+  out.u16be[0] = reason
+  short:
+  size = 2
 
-proc canonical_group_request in op:word request:bytes out:mutbytes size?:word ok = size err =
-surface frame {
-  let n:word, count:word, reason:word;
-  n = request.len;
-  if op == 31 {
-    guard n == 4 else malformed;
-    bytes.read(count, request, 2, u16be) else malformed;
-    goto control;
-  }
-  guard n == 2 else malformed;
-  count = 0;
-control:
-  invoke store_group_control(op, count, reason) ?;
-  goto answer;
-malformed:
-  reason = 1;
-answer:
-  out.u16be[0] = reason;
-  size = 2;
-  return ok;
-}
-end
+fn canonical_group_request(op:word, request:bytes, out:mutbytes) -> size:word
+  n = request.len
+  if op == 31
+    guard n == 4 else malformed
+    bytes.read(count, request, 2, u16be) else malformed
+    goto control
+  guard n == 2 else malformed
+  count = 0
+  control:
+  reason = store_group_control(op, count)?
+  goto answer
+  malformed:
+  reason = 1
+  answer:
+  out.u16be[0] = reason
+  size = 2

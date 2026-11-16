@@ -6,325 +6,266 @@ import schema.vive
 
 # A checked window rejection produces no error output. Normalize a complete
 # field call first, so callers can use a sliced command body safely.
-private proc put_entry in doc:TypedDocument slot:word frame:bytes code?:word ok = code err =
-surface frame {
-  let reason:word;
-  invoke put_frame(doc, slot, frame, reason) -> accepted, refused;
-accepted:
-  code = 0;
-  return ok;
-refused:
-  code = reason;
-  return ok;
-}
-end
+private fn put_entry(edit doc:TypedDocument, edit slot:word, edit frame:bytes) -> code:word
+  let reason:word
+  invoke put_frame(doc, slot, frame, reason) -> accepted, refused
+  accepted:
+  return 0
+  refused:
+  code = reason
 
 # Build the entire replacement before publishing it to the collection.
-private proc read_document in schema:word body:bytes doc?:TypedDocument reason?:word ok = doc err = reason
-surface frame {
-  let size:word, i:word, slot:word, width:word, available:word, code:word, cap:word;
-  size = body.len;
-  i = 3;
-  cap = 4;
-  invoke document_new(cap, doc) else unavailable;
-next:
-  guard i < size else done;
-  bytes.load(slot, body, i) else malformed;
-  i = i +% 1;
-  bytes.load(width, body, i) else malformed;
-  i = i +% 1;
-  available = size -% i;
-  guard width <= available else malformed;
-  invoke put_entry(doc, slot, body[i,width], code) else malformed;
-  guard code == 0 else refused;
-  invoke schema_accepts(schema, slot, body[i,width]) else wrong_kind;
-  drop(code);
-  i = i +% width;
-  goto next;
-done:
-  return ok;
-wrong_kind:
-  code = 14;
-  goto refused;
-malformed:
-  code = 1;
-refused:
-  reason = code;
-  drop(doc);
-  return err;
-unavailable:
-  reason = 3;
-  return err;
-}
-end
+private fn read_document(edit schema:word, edit body:bytes) -> doc:TypedDocument ! reason:word
+  let size:word, i:word, slot:word, width:word, available:word, code:word, cap:word
+  size = body.len
+  i = 3
+  cap = 4
+  invoke document_new(cap, doc) else unavailable
+  next:
+  guard i < size else done
+  bytes.load(slot, body, i) else malformed
+  i = i +% 1
+  bytes.load(width, body, i) else malformed
+  i = i +% 1
+  available = size -% i
+  guard width <= available else malformed
+  invoke put_entry(doc, slot, body[i,width], code) else malformed
+  guard code == 0 else refused
+  invoke schema_accepts(schema, slot, body[i,width]) else wrong_kind
+  drop(code)
+  i = i +% width
+  goto next
+  done:
+  return
+  wrong_kind:
+  code = 14
+  goto refused
+  malformed:
+  code = 1
+  refused:
+  reason = code
+  drop(doc)
+  fail
+  unavailable:
+  reason = 3
+  fail
 
-private proc write_document in collection:TypedCollection schema:word op:word row:word body:bytes scratch:mutbytes code?:word ok = code err =
-surface frame {
-  let doc:TypedDocument, source:ref<TypedDocument>, view:ref<TypedCollection>, previous:ref<TypedDocument>, reason:word, inclusive:word;
-  invoke read_document(schema, body, doc, reason) -> check, invalid;
-invalid:
-  code = reason;
-  return ok;
-check:
-  ref.local(view, collection);
-  inclusive = op == 1;
-  invoke typed_collection_get_visible(view, row, inclusive, previous) -> present, absent;
-present:
-  if op == 7 {
-    invoke document_inherit(previous, scratch, doc) else inherit_failed;
-  }
-  drop(previous);
-  drop(view);
-  guard op == 1 -> occupied, publish;
-absent:
-  drop(view);
-  guard op == 1 -> publish, missing;
-publish:
-  ref.local(source, doc);
-  if op == 1 {
-    invoke typed_collection_insert(collection, row, source, scratch) -> saved, unavailable;
-  }
-  invoke typed_collection_update(collection, row, source, scratch) -> saved, unavailable;
-saved:
-  code = 0;
-  goto drop_source;
-unavailable:
-  code = 3;
-drop_source:
-  drop(source);
-  goto finish;
-occupied:
-  code = 8;
-  goto finish;
-missing:
-  code = 7;
-finish:
-  drop(doc);
-  return ok;
-inherit_failed:
-  drop(previous);
-  drop(view);
-  code = 3;
-  return ok;
-}
-end
+signature write_document_signature(edit collection:TypedCollection, schema op:word, edit row:word, edit body:bytes, edit scratch:mutbytes) -> code:word
+private fn write_document: write_document_signature
+  let doc:TypedDocument, source previous:ref<TypedDocument>, view:ref<TypedCollection>, reason:word
+  invoke read_document(schema, body, doc, reason) -> check, invalid
+  invalid:
+  return reason
+  check:
+  ref.local(view, collection)
+  inclusive = op == 1
+  invoke typed_collection_get_visible(view, row, inclusive, previous) -> present, absent
+  present:
+  if op == 7
+    invoke document_inherit(previous, scratch, doc) else inherit_failed
+  drop(previous)
+  drop(view)
+  guard op == 1 -> occupied, publish
+  absent:
+  drop(view)
+  guard op == 1 else missing
+  publish:
+  ref.local(source, doc)
+  if op == 1
+    invoke typed_collection_insert(collection, row, source, scratch) -> saved, unavailable
+  invoke typed_collection_update(collection, row, source, scratch) -> saved, unavailable
+  saved:
+  code = 0
+  goto drop_source
+  unavailable:
+  code = 3
+  drop_source:
+  drop(source)
+  goto finish
+  occupied:
+  code = 8
+  goto finish
+  missing:
+  code = 7
+  finish:
+  drop(doc)
+  return
+  inherit_failed:
+  drop(previous)
+  drop(view)
+  code = 3
 
 # A batch member uses the same write checks and reason codes as a single write.
-private proc mutate in collection:TypedCollection schema:word op:word row:word body:bytes scratch:mutbytes code?:word ok = code err =
-surface frame {
-  let n:word, retain:word;
-  guard row < 2 else missing;
-  guard op == 1 -> write, check_update;
-check_update:
-  guard op == 3 -> write, check_patch;
-check_patch:
-  guard op == 7 -> write, check_delete;
-check_delete:
-  if op != 4 {
-    guard op == 14 else bad_opcode;
-  }
-  n = body.len;
-  guard n == 3 else malformed;
-  retain = op == 14;
-  invoke typed_collection_remove(collection, row, retain) else missing;
-  code = 0;
-  return ok;
-write:
-  invoke write_document(collection, schema, op, row, body, scratch, code) ?;
-  return ok;
-malformed:
-  code = 1;
-  return ok;
-bad_opcode:
-  code = 6;
-  return ok;
-missing:
-  code = 7;
-  return ok;
-}
-end
+private fn mutate: write_document_signature
+  guard row < 2 else missing
+  guard op != 1 else write
+  guard op != 3 else write
+  guard op != 7 else write
+  if op != 4
+    guard op == 14 else bad_opcode
+  n = body.len
+  guard n == 3 else malformed
+  retain = op == 14
+  invoke typed_collection_remove(collection, row, retain) else missing
+  return 0
+  write:
+  return write_document(edit collection, schema, op, edit row, edit body, edit scratch)?
+  malformed:
+  return 1
+  bad_opcode:
+  return 6
+  missing:
+  code = 7
 
-proc apply_write_member in staged:TypedCollection schema:word body:bytes scratch:mutbytes code?:word ok = code err =
-surface frame {
-  let n:word, version:word, op:word, row:word;
-  n = body.len;
-  guard 3 <= n else malformed;
-  bytes.load(version, body, 0) else malformed;
-  guard version == 1 else bad_version;
-  bytes.load(op, body, 1) else malformed;
-  guard op == 8 -> not_member, check_create;
-check_create:
-  guard op == 9 -> not_member, check_scope;
-check_scope:
-  guard op == 10 -> not_member, check_drop;
-check_drop:
-  guard op == 11 -> not_member, check_cross;
-check_cross:
-  guard op == 12 -> not_member, check_read;
-check_read:
-  guard op == 13 -> not_member, check_row;
-check_row:
-  bytes.load(row, body, 2) else malformed;
-  invoke mutate(staged, schema, op, row, body, scratch, code) ?;
-  return ok;
-not_member:
-  code = 6;
-  return ok;
-malformed:
-  code = 1;
-  return ok;
-bad_version:
-  code = 5;
-  return ok;
-}
-end
+fn apply_write_member(edit staged:TypedCollection, schema:word, edit body:bytes, edit scratch:mutbytes) -> code:word
+  n = body.len
+  guard 3 <= n else malformed
+  bytes.load(version, body, 0) else malformed
+  guard version == 1 else bad_version
+  bytes.load(op, body, 1) else malformed
+  guard op != 8 else not_member
+  guard op != 9 else not_member
+  guard op != 10 else not_member
+  guard op != 11 else not_member
+  guard op != 12 else not_member
+  guard op != 13 else not_member
+  bytes.load(row, body, 2) else malformed
+  return mutate(edit staged, schema, op, edit row, edit body, edit scratch)?
+  not_member:
+  return 6
+  malformed:
+  return 1
+  bad_version:
+  code = 5
 
-private proc apply_batch in collection:TypedCollection schema:word body:bytes count:word scratch:mutbytes code?:word ok = code err =
-surface frame {
-  let staged:TypedCollection, view:ref<TypedCollection>, at:word, size:word, width:word, remaining:word;
-  guard 0 < count else malformed;
-  ref.local(view, collection);
-  invoke typed_collection_copy(view, scratch, staged) -> ready, unavailable;
-unavailable:
-  drop(view);
-  code = 3;
-  return ok;
-ready:
-  drop(view);
-  size = body.len;
-  at = 3;
-  while count != 0 {
-    bytes.load(width, body, at) else bad_frame;
-    at = at +% 1;
-    remaining = size -% at;
-    guard width <= remaining else bad_frame;
-    invoke apply_write_member(staged, schema, body[at,width], scratch, code) else failed;
-    guard code == 0 else reject;
-    drop(code);
-    at = at +% width;
-    count = count -% 1;
-  }
-  guard at == size else bad_frame;
-  drop(collection);
-  move(staged, collection);
-  code = 0;
-  return ok;
-bad_frame:
-  code = 1;
-reject:
-  drop(staged);
-  return ok;
-failed:
-  drop(staged);
-  return err;
-malformed:
-  code = 1;
-  return ok;
-}
-end
+private fn apply_batch(edit collection:TypedCollection, schema:word, edit body:bytes, edit count:word, edit scratch:mutbytes) -> code:word
+  let staged:TypedCollection, view:ref<TypedCollection>
+  guard 0 < count else malformed
+  ref.local(view, collection)
+  invoke typed_collection_copy(view, scratch, staged) -> ready, unavailable
+  unavailable:
+  drop(view)
+  return 3
+  ready:
+  drop(view)
+  size = body.len
+  at = 3
+  while count != 0
+    bytes.load(width, body, at) else bad_frame
+    at +%= 1
+    remaining = size -% at
+    guard width <= remaining else bad_frame
+    invoke apply_write_member(staged, schema, body[at,width], scratch, code) else failed
+    guard code == 0 else reject
+    drop(code)
+    at +%= width
+    count -%= 1
+  guard at == size else bad_frame
+  drop(collection)
+  move(staged, collection)
+  return 0
+  bad_frame:
+  code = 1
+  reject:
+  drop(staged)
+  return
+  failed:
+  drop(staged)
+  fail
+  malformed:
+  code = 1
 
-proc collection_field_value in collection:ref<TypedCollection> row:word slot:word inclusive:word out:mutbytes code?:word size?:word ok = code size err =
-surface frame {
-  let doc:ref<TypedDocument>, field:ref<Field>;
-  invoke typed_collection_get_visible(collection, row, inclusive, doc) else missing_row;
-  invoke document_get(doc, slot, field) else missing_field;
-  invoke emit_value(field, out, size) else failed;
-  drop(field);
-  drop(doc);
-  code = 0;
-  return ok;
-failed:
-  drop(field);
-  drop(doc);
-  return err;
-missing_field:
-  drop(doc);
-  code = 9;
-  goto no_value;
-missing_row:
-  code = 7;
-no_value:
-  size = 2;
-  return ok;
-}
-end
+fn collection_field_value(edit collection:ref<TypedCollection>, edit row:word, slot inclusive:word, edit out:mutbytes) -> code size:word
+  let doc:ref<TypedDocument>, field:ref<Field>
+  invoke typed_collection_get_visible(collection, row, inclusive, doc) else missing_row
+  invoke document_get(doc, slot, field) else missing_field
+  invoke emit_value(field, out, size) else failed
+  drop(field)
+  drop(doc)
+  code = 0
+  return
+  failed:
+  drop(field)
+  drop(doc)
+  fail
+  missing_field:
+  drop(doc)
+  code = 9
+  goto no_value
+  missing_row:
+  code = 7
+  no_value:
+  size = 2
 
 # One versioned command. The reply starts with a two-byte reason. Successful
 # GET appends its field, and a query appends its ordered projected rows.
-proc apply_command in collection:TypedCollection schema:word body:bytes scratch:mutbytes out:mutbytes size?:word next_schema?:word ok = size next_schema err =
-surface frame {
-  let version:word, op:word, selector:word, slot:word, n:word, code:word, view:ref<TypedCollection>;
-  next_schema = schema;
-  n = body.len;
-  guard 3 <= n else malformed;
-  bytes.load(version, body, 0) else malformed;
-  guard version == 1 else version_error;
-  bytes.load(op, body, 1) else malformed;
-  bytes.load(selector, body, 2) else malformed;
-  if op != 8 {
-    guard op == 5 -> query, check_inclusive;
-  check_inclusive:
-    guard op == 13 -> query, check_batch;
-  check_batch:
-    guard op == 6 -> batch, check_get;
-  check_get:
-    guard op == 2 -> get, write;
-  }
-  drop(next_schema);
-  invoke declare_schema(schema, body, selector, next_schema, code) -> declared, declined;
-declared:
-  code = 0;
-  goto status_only;
-declined:
-  next_schema = schema;
-  goto status_only;
-batch:
-  invoke apply_batch(collection, schema, body, selector, scratch, code) else failed;
-  goto mutation;
-query:
-  ref.local(view, collection);
-  invoke apply_query_with_schema(view, schema, body, selector, out, code, size) else drop_view;
-  drop(view);
-  goto reply;
-write:
-  invoke mutate(collection, schema, op, selector, body, scratch, code) else failed;
-mutation:
-  guard code == 0 else status_only;
-  guard schema == 0 else status_only;
-  next_schema = 256;
-  goto status_only;
-get:
-  guard selector < 2 else missing_row;
-  guard n == 4 else malformed;
-  bytes.load(slot, body, 3) else malformed;
-  guard slot < 4 else missing_field;
-  ref.local(view, collection);
-  invoke collection_field_value(view, selector, slot, 0, out, code, size) else drop_view;
-  drop(view);
-  goto reply;
-drop_view:
-  drop(view);
-  goto failed;
-malformed:
-  code = 1;
-  goto status_only;
-version_error:
-  code = 5;
-  goto status_only;
-missing_row:
-  code = 7;
-  goto status_only;
-missing_field:
-  code = 9;
-status_only:
-  size = 2;
-reply:
-  bytes.write(out, 0, u16be, code) else release_size;
-  return ok;
-release_size:
-  drop(size);
-failed:
-  drop(next_schema);
-  return err;
-}
-end
+fn apply_command(edit collection:TypedCollection, schema:word, edit body:bytes, edit scratch out:mutbytes) -> size next_schema:word
+  let view:ref<TypedCollection>
+  next_schema = schema
+  n = body.len
+  guard 3 <= n else malformed
+  bytes.load(version, body, 0) else malformed
+  guard version == 1 else version_error
+  bytes.load(op, body, 1) else malformed
+  bytes.load(selector, body, 2) else malformed
+  if op != 8
+    guard op != 5 else query
+    guard op != 13 else query
+    guard op != 6 else batch
+    guard op == 2 -> get, write
+  drop(next_schema)
+  invoke declare_schema(schema, body, selector, next_schema, code) -> declared, declined
+  declared:
+  code = 0
+  goto status_only
+  declined:
+  next_schema = schema
+  goto status_only
+  batch:
+  invoke apply_batch(collection, schema, body, selector, scratch, code) else failed
+  goto mutation
+  query:
+  ref.local(view, collection)
+  invoke apply_query_with_schema(view, schema, body, selector, out, code, size) else drop_view
+  drop(view)
+  goto reply
+  write:
+  invoke mutate(collection, schema, op, selector, body, scratch, code) else failed
+  mutation:
+  guard code == 0 else status_only
+  guard schema == 0 else status_only
+  next_schema = 256
+  goto status_only
+  get:
+  guard selector < 2 else missing_row
+  guard n == 4 else malformed
+  bytes.load(slot, body, 3) else malformed
+  guard slot < 4 else missing_field
+  ref.local(view, collection)
+  invoke collection_field_value(view, selector, slot, 0, out, code, size) else drop_view
+  drop(view)
+  goto reply
+  drop_view:
+  drop(view)
+  goto failed
+  malformed:
+  code = 1
+  goto status_only
+  version_error:
+  code = 5
+  goto status_only
+  missing_row:
+  code = 7
+  goto status_only
+  missing_field:
+  code = 9
+  status_only:
+  size = 2
+  reply:
+  bytes.write(out, 0, u16be, code) else release_size
+  return
+  release_size:
+  drop(size)
+  failed:
+  drop(next_schema)
+  fail

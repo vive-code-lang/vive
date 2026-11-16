@@ -1,87 +1,70 @@
 import extract.vive
 
 # APNG fields use the same checked PNG chunk framing as the static encoder.
-proc apng_prefix in dst:mutbytes w:word h:word frames:word plays:word adam:word written?:word ok = written err =
-surface frame {
-  let size:word, kind:word, n:word, framed:word;
-  guard 0 < w;
-  guard 0 < h;
-  guard w <= 0x4000000;
-  guard h <= 0x4000000;
-  size = w *% h;
-  guard size <= 0x4000000;
-  guard 0 < frames;
-  guard adam <= 1;
-  dst.u64be[0] = 0x89504e470d0a1a0a;
-  dst.u32be[16] = w;
-  dst.u32be[20] = h;
-  dst.u32be[24] = 0x08060000;
-  dst[28] = adam;
-  kind = 0x49484452;
-  n = 13;
-  invoke png_encode_chunk(dst[8,25], kind, n, framed) ?;
-  drop(framed);
-  dst.u32be[41] = frames;
-  dst.u32be[45] = plays;
-  kind = 0x6163544c;
-  n = 8;
-  invoke png_encode_chunk(dst[33,20], kind, n, framed) ?;
-  written = 33 +% framed;
-  return ok;
-}
-end
+fn apng_prefix(edit dst:mutbytes, w h frames plays adam:word) -> written:word
+  let framed:word
+  guard 0 < w
+  guard 0 < h
+  guard w <= 0x4000000
+  guard h <= 0x4000000
+  size = w *% h
+  guard size <= 0x4000000
+  guard 0 < frames
+  guard adam <= 1
+  dst.u64be[0] = 0x89504e470d0a1a0a
+  dst.u32be[16] = w
+  dst.u32be[20] = h
+  dst.u32be[24] = 0x08060000
+  dst[28] = adam
+  kind = 0x49484452
+  n = 13
+  invoke png_encode_chunk(dst[8,25], kind, n, framed) ?
+  drop(framed)
+  dst.u32be[41] = frames
+  dst.u32be[45] = plays
+  kind = 0x6163544c
+  n = 8
+  invoke png_encode_chunk(dst[33,20], kind, n, framed) ?
+  written = 33 +% framed
 
-proc apng_encode_control in dst:mutbytes w:word h:word fw:word fh:word x:word y:word num:word den:word dispose:word blend:word seq:word default_image:word written?:word ok = written err =
-surface frame {
-  let kind:word, n:word, data:word, total:word;
-  dst.u32be[8] = seq;
-  dst.u32be[12] = fw;
-  dst.u32be[16] = fh;
-  dst.u32be[20] = x;
-  dst.u32be[24] = y;
-  dst.u16be[28] = num;
-  dst.u16be[30] = den;
-  dst[32] = dispose;
-  dst[33] = blend;
-  data = 8;
-  invoke apng_control(dst, data, w, h, default_image) ?;
-  kind = 0x6663544c;
-  n = 26;
-  invoke png_encode_chunk(dst, kind, n, total) ?;
-  written = total;
-  return ok;
-}
-end
+fn apng_encode_control(edit dst:mutbytes, w h fw fh x y num den dispose blend seq default_image:word) -> written:word
+  let total:word
+  dst.u32be[8] = seq
+  dst.u32be[12] = fw
+  dst.u32be[16] = fh
+  dst.u32be[20] = x
+  dst.u32be[24] = y
+  dst.u16be[28] = num
+  dst.u16be[30] = den
+  dst[32] = dispose
+  dst[33] = blend
+  data = 8
+  invoke apng_control(dst, data, w, h, default_image) ?
+  kind = 0x6663544c
+  n = 26
+  invoke png_encode_chunk(dst, kind, n, total) ?
+  written = total
 
 # Consume one chunk from a freshly encoded static frame. The initial image
 # retains IDAT and later frames prepend their next sequence number to fdAT.
-proc apng_encode_data in src:bytes pos:word dst:mutbytes seq:word frame_data:word next?:word after?:word written?:word ok = next after written err =
-surface frame {
-  let kind:word, n:word, data:word, stop:word, at:word, total:word, following:word;
-  invoke png_file_chunk(src, pos, kind, n, data, stop) ?;
-  following = seq;
-  if kind != 0x49444154 {
-    next = stop;
-    after = following;
-    written = 0;
-    return ok;
-  }
-  if frame_data != 0 {
-    dst.u32be[8] = seq;
-    following = seq +% 1;
-    at = 12;
-    kind = 0x66644154;
-    invoke apng_copy(src, data, dst, at, n) ?;
-    n = n +% 4;
-    goto frame;
-  }
-  at = 8;
-  invoke apng_copy(src, data, dst, at, n) ?;
-frame:
-  invoke png_encode_chunk(dst, kind, n, total) ?;
-  next = stop;
-  after = following;
-  written = total;
-  return ok;
-}
-end
+fn apng_encode_data(src:bytes, pos:word, edit dst:mutbytes, seq frame_data:word) -> next after written:word
+  let n data stop total:word
+  invoke png_file_chunk(src, pos, kind, n, data, stop) ?
+  following = seq
+  if kind != 0x49444154
+    return stop, following, 0
+  if frame_data != 0
+    dst.u32be[8] = seq
+    following = seq +% 1
+    at = 12
+    kind = 0x66644154
+    apng_copy(src, data, dst, edit at, n)?
+    n +%= 4
+    goto frame
+  at = 8
+  apng_copy(src, data, dst, edit at, n)?
+  frame:
+  invoke png_encode_chunk(dst, kind, n, total) ?
+  next = stop
+  after = following
+  written = total

@@ -2,92 +2,69 @@
 # Copyright (c) 2004-2012 Michael Niedermayer. SPDX-License-Identifier: LGPL-2.1-or-later.
 # The Q32 selector uses FFmpeg's +1 bias. The clock is separately rational:
 # advancing it with the rounded selector would drift when the rate changes.
-proc swr_point in src:bytes dst:mutbytes frames:word limit:word width:word index:word fraction:word denom:word increment:word produced?:word used?:word phase?:word tail?:word ok = produced used phase tail err =
-surface frame {
-  let n:word, size:word, available:word, rem:word, q:word, first:word, step:word, bound:word, room:word, last:word, i:word, read:word, write:word, sample:word, advance:word, consumed:word, frac:word;
-  guard frames <= 0x7fffffff;
-  guard limit <= 0x7fffffff;
-  guard index <= 0x7fffffff;
-  guard denom <= 0x7fffffff;
-  guard fraction < denom;
-  guard 0 < increment;
-  guard increment <= 0x7fffffff;
-  guard width == 2 -> extent, w4;
-w4:
-  guard width == 4 -> extent, w8;
-w8:
-  guard width == 8;
-extent:
-  size = frames *% width;
-  available = src.len;
-  guard size <= available;
-  size = limit *% width;
-  available = dst.len;
-  guard size <= available;
-  guard frames == 0 -> empty, capacity;
-capacity:
-  size = frames *% denom;
-  size = size -% fraction;
-  size = size +% increment;
-  size = size -% 1;
-  divmod(n, rem, size, increment) ?;
-  select.lt(n, limit, n, limit, n);
-  guard n == 0 -> empty, positions;
-positions:
-  shl(first, fraction, 32);
-  divmod(first, rem, first, denom) ?;
-  shl(q, index, 32);
-  first = first +% q;
-  first = first +% 1;
-  shl(step, increment, 32);
-  divmod(step, rem, step, denom) ?;
-  step = step +% 1;
+fn swr_point(src:bytes, dst:mutbytes, frames limit width index fraction denom increment:word) -> produced used phase tail:word
+  guard frames <= 0x7fffffff
+  guard limit <= 0x7fffffff
+  guard index <= 0x7fffffff
+  guard denom <= 0x7fffffff
+  guard fraction < denom
+  guard 0 < increment
+  guard increment <= 0x7fffffff
+  guard width != 2 else extent
+  guard width != 4 else extent
+  guard width == 8
+  extent:
+  size = frames *% width
+  available = src.len
+  guard size <= available
+  size = limit *% width
+  available = dst.len
+  guard size <= available
+  guard frames != 0 else empty
+  size = frames *% denom -% fraction +% increment -% 1
+  divmod(n, rem, size, increment) ?
+  select.lt(n, limit, n, limit, n)
+  guard n != 0 else empty
+  first = fraction <<% 32
+  divmod(first, rem, first, denom) ?
+  q = index <<% 32
+  first = first +% q +% 1
+  step = increment <<% 32
+  divmod(step, rem, step, denom) ?
+  step +%= 1
   # Dividing the available address range first avoids overflow when a foreign
   # caller supplies individually valid but incompatible cursor/step/count.
-  shl(bound, frames, 32);
-  guard first < bound;
-  room = bound -% first;
-  room = room -% 1;
-  divmod(room, rem, room, step) ?;
-  last = n -% 1;
-  guard last <= room;
-  advance = n *% increment;
-  advance = advance +% fraction;
-  divmod(consumed, frac, advance, denom) ?;
-  consumed = consumed +% index;
-  guard consumed <= 0x7fffffff;
-  i = 0;
-sample_loop:
-  read = first >> 32;
-  read = read *% width;
-  write = i *% width;
-  if width == 2 {
-    sample = src.u16le[read];
-    dst.u16le[write] = sample;
-    goto next;
-  }
-  if width == 4 {
-    sample = src.u32le[read];
-    dst.u32le[write] = sample;
-    goto next;
-  }
-  sample = src.u64le[read];
-  dst.u64le[write] = sample;
-next:
-  first = first +% step;
-  i = i +% 1;
-  guard i < n -> sample_loop, filled;
-filled:
-  produced = n;
-  used = consumed;
-  phase = 0;
-  tail = frac;
-  return ok;
-empty:
-  produced = 0;
-  used = 0;
-  phase = index;
-  tail = fraction;
-  return ok;
-}
-end
+  bound = frames <<% 32
+  guard first < bound
+  room = bound -% first -% 1
+  divmod(room, rem, room, step) ?
+  last = n -% 1
+  guard last <= room
+  advance = n *% increment +% fraction
+  divmod(consumed, frac, advance, denom) ?
+  consumed +%= index
+  guard consumed <= 0x7fffffff
+  i = 0
+  sample_loop:
+  read = (first >> 32) *% width
+  write = i *% width
+  if width == 2
+    sample = src.u16le[read]
+    dst.u16le[write] = sample
+    goto next
+  if width == 4
+    sample = src.u32le[read]
+    dst.u32le[write] = sample
+    goto next
+  sample = src.u64le[read]
+  dst.u64le[write] = sample
+  next:
+  first +%= step
+  i +%= 1
+  guard i >= n else sample_loop
+  return n, consumed, 0, frac
+  empty:
+  produced = 0
+  used = 0
+  phase = index
+  tail = fraction

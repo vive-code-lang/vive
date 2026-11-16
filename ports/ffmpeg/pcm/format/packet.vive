@@ -3,101 +3,79 @@
 # Packet size and byte seek arithmetic from FFmpeg 8.1.1 libavformat/pcm.c.
 import ../../avutil/time/time.vive
 
-proc pcm_packet_size in align:word bits:word rate:word channels:word declared:word size?:word ok = size err =
-surface frame {
-  let bitrate:word, product:word, ceiling:word, max_samples:word, count:word, rem:word, positive:word, zeros:word, shift:word;
-  guard 0 < align;
-  guard align <= 0x7fffffff;
-  divmod(max_samples, rem, 0x7fffffff, align) ?;
-  bitrate = declared;
-  positive = bits -% 1;
-  guard positive < 0x7fffffff -> sample_rate, estimate;
-sample_rate:
-  positive = rate -% 1;
-  guard positive < 0x7fffffff -> channels_present, estimate;
-channels_present:
-  positive = channels -% 1;
-  guard positive < 0x7fffffff -> calculate, estimate;
-calculate:
-  product = rate *% channels;
-  divmod(ceiling, rem, 0x7fffffffffffffff, bits) ?;
-  guard product < ceiling -> known, estimate;
-known:
-  bitrate = bits *% product;
-estimate:
-  positive = bitrate -% 1;
-  if positive < 0x7fffffffffffffff {
-    divmod(count, rem, bitrate, 80) ?;
-    divmod(count, rem, count, align) ?;
-    guard count < 1 -> one, upper;
-  upper:
-    if max_samples < count {
-      count = max_samples;
-    }
-    clz(zeros, count);
-    shift = 63 -% zeros;
-    shl(count, 1, shift);
-    goto done;
-  }
-  divmod(count, rem, 4096, align) ?;
-  guard count == 0 -> one, done;
-one:
-  count = 1;
-done:
-  size = count *% align;
-  return ok;
-}
-end
+fn pcm_packet_size(align bits rate channels declared:word) -> size:word
+  guard 0 < align
+  guard align <= 0x7fffffff
+  divmod(max_samples, rem, 0x7fffffff, align) ?
+  bitrate = declared
+  positive = bits -% 1
+  guard positive < 0x7fffffff else estimate
+  positive = rate -% 1
+  guard positive < 0x7fffffff else estimate
+  positive = channels -% 1
+  guard positive < 0x7fffffff else estimate
+  product = rate *% channels
+  divmod(ceiling, rem, 0x7fffffffffffffff, bits) ?
+  guard product < ceiling else estimate
+  bitrate = bits *% product
+  estimate:
+  positive = bitrate -% 1
+  if positive < 0x7fffffffffffffff
+    divmod(count, rem, bitrate, 80) ?
+    divmod(count, rem, count, align) ?
+    guard count >= 1 else one
+    if max_samples < count
+      count = max_samples
+    clz(zeros, count)
+    shift = 63 -% zeros
+    count = 1 <<% shift
+    goto done
+  divmod(count, rem, 4096, align) ?
+  guard count == 0 else done
+  one:
+  count = 1
+  done:
+  size = count *% align
 
-proc pcm_seek_position in align:word bits:word channels:word bitrate:word rate:word num:word den:word timestamp:word backward:word offset:word position?:word current?:word ok = position current err =
-surface frame {
-  let block:word, bytes:word, ceiling:word, rem:word, ts:word, numerator:word, denom:word, mode:word, count:word, pos:word, room:word, clock_denom:word;
-  if align == 0 {
-    block = bits *% channels;
-    block = block >> 3;
-    goto byte_rate;
-  }
-  block = align;
-byte_rate:
-  guard 0 < block;
-  guard block <= 0x7fffffff;
-  if bitrate == 0 {
-    bytes = block *% rate;
-    goto limits;
-  }
-  sar(bytes, bitrate, 3, 64);
-limits:
-  guard 0 < bytes;
-  guard bytes <= 0x7fffffffffffffff;
-  divmod(ceiling, rem, 0x7fffffffffffffff, bytes) ?;
-  guard num <= ceiling;
-  if !(timestamp <= 0x7fffffffffffffff) {
-    ts = 0;
-    goto scale;
-  }
-  guard timestamp <= ceiling;
-  ts = timestamp;
-scale:
-  numerator = ts *% bytes;
-  denom = den *% block;
-  if backward == 0 {
-    mode = 3;
-    goto seek;
-  }
-  mode = 2;
-seek:
-  invoke av_rescale_rnd(numerator, num, denom, mode, count) ?;
-  room = 0x7fffffffffffffff;
-  if offset <= room {
-    room = room -% offset;
-  }
-  divmod(ceiling, rem, room, block) ?;
-  guard count <= ceiling;
-  pos = count *% block;
-  clock_denom = bytes *% num;
-  mode = 5;
-  invoke av_rescale_rnd(pos, den, clock_denom, mode, current) ?;
-  position = pos +% offset;
-  return ok;
-}
-end
+fn pcm_seek_position(align bits channels bitrate rate num den timestamp backward offset:word) -> position current:word
+  let count:word
+  if align == 0
+    block = bits *% channels >> 3
+    goto byte_rate
+  block = align
+  byte_rate:
+  guard 0 < block
+  guard block <= 0x7fffffff
+  if bitrate == 0
+    bytes = block *% rate
+    goto limits
+  sar(bytes, bitrate, 3, 64)
+  limits:
+  guard 0 < bytes
+  guard bytes <= 0x7fffffffffffffff
+  divmod(ceiling, rem, 0x7fffffffffffffff, bytes) ?
+  guard num <= ceiling
+  if timestamp > 0x7fffffffffffffff
+    ts = 0
+    goto scale
+  guard timestamp <= ceiling
+  ts = timestamp
+  scale:
+  numerator = ts *% bytes
+  denom = den *% block
+  if backward == 0
+    mode = 3
+    goto seek
+  mode = 2
+  seek:
+  count = av_rescale_rnd(numerator, num, denom, mode)?
+  room = 0x7fffffffffffffff
+  if offset <= room
+    room -%= offset
+  divmod(ceiling, rem, room, block) ?
+  guard count <= ceiling
+  pos = count *% block
+  clock_denom = bytes *% num
+  mode = 5
+  current = av_rescale_rnd(pos, den, clock_denom, mode)?
+  position = pos +% offset

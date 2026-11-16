@@ -1,7 +1,3 @@
 # Reverse the complete child, including residents with a disposal duty.
-proc slice_reverse_mut<T> in child:mutslice<T> ok = err =
-surface frame {
-  slice.reverse(child) ?;
-  return ok;
-}
-end
+fn slice_reverse_mut<T>(edit child:mutslice<T>)
+  slice.reverse(child) ?

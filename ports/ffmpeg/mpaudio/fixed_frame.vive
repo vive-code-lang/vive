@@ -6,170 +6,128 @@ import imdct.vive
 import synthesis.vive
 
 # A concealed granule still advances IMDCT overlap. Its new spectrum is zero.
-private proc mp3_silent_spectrum in buf:mutbytes ok = err =
-surface frame {
-  let at:word;
-  at = 0;
-next:
-  buf.u32le[at] = 0;
-  at = at +% 4;
-  guard at < 2304 -> next, done;
-done:
-  return ok;
-}
-end
+private fn mp3_silent_spectrum(buf:mutbytes)
+  at = 0
+  next:
+  buf.u32le[at] = 0
+  at +%= 4
+  guard at >= 2304 else next
 
 # Reorder and antialias admitted coefficients, then run the inverse hybrid
 # filterbank with the channel's previous overlap and the fixed MDCT window.
-private proc mp3_inverse in row:bytes buf:mutbytes overlap:mutbytes sb:mutbytes wins:bytes tmp:mutbytes rate:word concealed:word big:word ok = err =
-surface frame {
-  let block:word, mixed:word, n:word;
-  block = row[8];
-  mixed = row[9];
-  if concealed == 0 {
-    invoke mp3_reorder(buf, tmp, rate, block, mixed, n) ?;
-    drop(n);
-    invoke mp3_antialias_fixed(buf, block, mixed, big, n) ?;
-    drop(n);
-  }
-  invoke mp3_imdct_fixed(buf, overlap, sb, wins, tmp, block, mixed, big, n) ?;
-  return ok;
-}
-end
+private fn mp3_inverse(row:bytes, edit buf overlap sb:mutbytes, wins:bytes, edit tmp:mutbytes, rate concealed big:word)
+  let n:word
+  block = row[8]
+  mixed = row[9]
+  if concealed == 0
+    n = mp3_reorder(edit buf, edit tmp, rate, block, mixed)?
+    drop(n)
+    n = mp3_antialias_fixed(edit buf, block, mixed, big)?
+    drop(n)
+  n = mp3_imdct_fixed(edit buf, edit overlap, edit sb, wins, edit tmp, block, mixed, big)?
 
 # Consume one or two channel rows for each granule. All borrowed tables and
 # workspaces can be allocated once per stream. side and quant come from the
 # single authenticated entropy packet, with first/second scalefactor banks.
-proc mp3_hybrid_frame in packet:bytes quant:bytes side:bytes first:bytes second:bytes small:bytes shifts:bytes mantissas:bytes wins:bytes exps:mutbytes deq:mutbytes left:mutbytes right:mutbytes tmp:mutbytes overlapL:mutbytes overlapR:mutbytes sbL:mutbytes sbR:mutbytes concealedRows:word groups?:word ok = groups err =
-surface frame {
-  let raw:word, layer:word, rate:word, lsf:word, channels:word, ext:word, crc:word, mode:word, grs:word, gr:word, row:word, sideAt:word, quantAt:word, sbAt:word, n:word, result:word, big:word, hidden:word;
-  raw = packet.u32be[0];
-  invoke mpa_codes(raw, layer, rate, lsf, channels, ext, crc) ?;
-  guard layer == 3;
-  mode = raw >> 6;
-  mode = mode & 3;
-  select.eq(grs, lsf, 0, 2, 1);
-  n = grs *% channels;
-  guard concealedRows <= n;
-  big = 0;
-  gr = 0;
-granule:
-  row = gr *% channels;
-  sideAt = row *% 32;
-  quantAt = row *% 1152;
-  sbAt = gr *% 2304;
-  hidden = row < concealedRows;
-  if hidden != 0 {
-    invoke mp3_silent_spectrum(left) ?;
-    guard channels == 1 -> inverse, silent_right;
-  silent_right:
-    invoke mp3_silent_spectrum(right) ?;
-    goto inverse;
-  }
-  if gr == 0 {
-    invoke mp3_fixed_granule(quant[quantAt,1152], side[sideAt,32], first[0,40], rate, exps, small, shifts, mantissas, deq, left, big, result) ?;
-    drop(result);
-    guard channels == 1 -> inverse, first_right;
-  first_right:
-    sideAt = sideAt +% 32;
-    quantAt = quantAt +% 1152;
-    invoke mp3_fixed_granule(quant[quantAt,1152], side[sideAt,32], first[40,40], rate, exps, small, shifts, mantissas, deq, right, big, result) ?;
-    drop(result);
-    guard mode == 1 -> first_stereo, right_done;
-  first_stereo:
-    invoke mp3_joint(side, sideAt, first[40,40], left, right, rate, lsf, ext, big) ?;
-    goto right_done;
-  }
-  invoke mp3_fixed_granule(quant[quantAt,1152], side[sideAt,32], second[0,40], rate, exps, small, shifts, mantissas, deq, left, big, result) ?;
-  drop(result);
-  guard channels == 1 -> inverse, second_right;
-second_right:
-  sideAt = sideAt +% 32;
-  quantAt = quantAt +% 1152;
-  invoke mp3_fixed_granule(quant[quantAt,1152], side[sideAt,32], second[40,40], rate, exps, small, shifts, mantissas, deq, right, big, result) ?;
-  drop(result);
-  guard mode == 1 -> second_stereo, right_done;
-second_stereo:
-  invoke mp3_joint(side, sideAt, second[40,40], left, right, rate, lsf, ext, big) ?;
-right_done:
-  sideAt = sideAt -% 32;
-inverse:
-  invoke mp3_inverse(side[sideAt,32], left, overlapL, sbL[sbAt,2304], wins, tmp, rate, hidden, big) ?;
-  if channels != 1 {
-    sideAt = sideAt +% 32;
-    invoke mp3_inverse(side[sideAt,32], right, overlapR, sbR[sbAt,2304], wins, tmp, rate, hidden, big) ?;
-  }
-  gr = gr +% 1;
-  guard gr < grs -> granule, done;
-done:
-  groups = grs;
-  return ok;
-}
-end
+fn mp3_hybrid_frame(packet quant side first second small shifts mantissas wins:bytes, edit exps deq left right tmp overlapL overlapR sbL sbR:mutbytes, concealedRows:word) -> groups:word
+  let layer rate lsf channels ext crc result:word
+  raw = packet.u32be[0]
+  layer, rate, lsf, channels, ext, crc = mpa_codes(raw)?
+  guard layer == 3
+  mode = raw >> 6 & 3
+  select.eq(grs, lsf, 0, 2, 1)
+  n = grs *% channels
+  guard concealedRows <= n
+  big = 0
+  gr = 0
+  granule:
+  row = gr *% channels
+  sideAt = row *% 32
+  quantAt = row *% 1152
+  sbAt = gr *% 2304
+  hidden = row < concealedRows
+  if hidden != 0
+    mp3_silent_spectrum(left)?
+    guard channels != 1 else inverse
+    mp3_silent_spectrum(right)?
+    goto inverse
+  if gr == 0
+    invoke mp3_fixed_granule(quant[quantAt,1152], side[sideAt,32], first[0,40], rate, exps, small, shifts, mantissas, deq, left, big, result) ?
+    drop(result)
+    guard channels != 1 else inverse
+    sideAt +%= 32
+    quantAt +%= 1152
+    invoke mp3_fixed_granule(quant[quantAt,1152], side[sideAt,32], first[40,40], rate, exps, small, shifts, mantissas, deq, right, big, result) ?
+    drop(result)
+    guard mode == 1 else right_done
+    invoke mp3_joint(side, sideAt, first[40,40], left, right, rate, lsf, ext, big) ?
+    goto right_done
+  invoke mp3_fixed_granule(quant[quantAt,1152], side[sideAt,32], second[0,40], rate, exps, small, shifts, mantissas, deq, left, big, result) ?
+  drop(result)
+  guard channels != 1 else inverse
+  sideAt +%= 32
+  quantAt +%= 1152
+  invoke mp3_fixed_granule(quant[quantAt,1152], side[sideAt,32], second[40,40], rate, exps, small, shifts, mantissas, deq, right, big, result) ?
+  drop(result)
+  guard mode == 1 else right_done
+  invoke mp3_joint(side, sideAt, second[40,40], left, right, rate, lsf, ext, big) ?
+  right_done:
+  sideAt -%= 32
+  inverse:
+  invoke mp3_inverse(side[sideAt,32], left, overlapL, sbL[sbAt,2304], wins, tmp, rate, hidden, big) ?
+  if channels != 1
+    sideAt +%= 32
+    invoke mp3_inverse(side[sideAt,32], right, overlapR, sbR[sbAt,2304], wins, tmp, rate, hidden, big) ?
+  gr +%= 1
+  guard gr >= grs else granule
+  groups = grs
 
-private proc mp3_joint in side:bytes at:word rightSF:bytes left:mutbytes right:mutbytes rate:word lsf:word ext:word big:word ok = err =
-surface frame {
-  let i:word, block:word, mixed:word, compression:word, count:word;
-  i = at +% 8;
-  block = side[i];
-  i = i +% 1;
-  mixed = side[i];
-  i = at +% 6;
-  compression = side.u16le[i];
-  invoke mp3_stereo_fixed(left, right, rightSF, rate, block, mixed, lsf, compression, ext, big, count) ?;
-  return ok;
-}
-end
+private fn mp3_joint(side:bytes, at:word, rightSF:bytes, edit left right:mutbytes, rate lsf ext big:word)
+  let count:word
+  i = at +% 8
+  block = side[i]
+  i +%= 1
+  mixed = side[i]
+  i = at +% 6
+  compression = side.u16le[i]
+  count = mp3_stereo_fixed(edit left, edit right, rightSF, rate, block, mixed, lsf, compression, ext, big)?
 
 # Fixed FFmpeg carries one shared dither residual across a complete channel
 # before synthesizing the next channel. Each channel has its own 512-phase
 # offset and mirrored 1,024-word ring.
-private proc mp3_synth_channel in bands:bytes ring:mutbytes tmp:mutbytes pcm:mutbytes slots:word channels:word ch:word offset:word dither:word big:word ok = err =
-surface frame {
-  let slot:word, srcAt:word, dstAt:word, span:word, next:word, residual:word;
-  span = channels *% 31;
-  span = span +% 1;
-  shl(span, span, 1);
-  slot = 0;
-next_slot:
-  shl(srcAt, slot, 7);
-  shl(dstAt, slot, 5);
-  dstAt = dstAt *% channels;
-  dstAt = dstAt +% ch;
-  shl(dstAt, dstAt, 1);
-  invoke mp3_synth_fixed(bands[srcAt,128], ring, tmp, pcm[dstAt,span], offset, dither, channels, big, next, residual) ?;
-  offset = next;
-  dither = residual;
-  drop(next);
-  drop(residual);
-  slot = slot +% 1;
-  guard slot < slots -> next_slot, done;
-done:
-  return ok;
-}
-end
+private fn mp3_synth_channel(bands:bytes, edit ring tmp pcm:mutbytes, slots channels ch:word, edit offset dither:word, big:word)
+  let next residual:word
+  span = channels *% 31 +% 1
+  span <<%= 1
+  slot = 0
+  next_slot:
+  srcAt = slot <<% 7
+  dstAt = slot <<% 5
+  dstAt = dstAt *% channels +% ch
+  dstAt <<%= 1
+  invoke mp3_synth_fixed(bands[srcAt,128], ring, tmp, pcm[dstAt,span], offset, dither, channels, big, next, residual) ?
+  offset = next
+  dither = residual
+  drop(next)
+  drop(residual)
+  slot +%= 1
+  guard slot >= slots else next_slot
 
-proc mp3_pcm_frame in sbL:bytes sbR:bytes ringL:mutbytes ringR:mutbytes tmp:mutbytes pcm:mutbytes groups:word channels:word offsetL:word offsetR:word dither:word nextL?:word nextR?:word nextDither?:word ok = nextL nextR nextDither err =
-surface frame {
-  let slots:word, ch:word, big:word, left:word, right:word, carry:word;
-  guard 1 <= groups;
-  guard groups <= 2;
-  guard 1 <= channels;
-  guard channels <= 2;
-  slots = groups *% 18;
-  ch = 0;
-  big = 0;
-  left = offsetL;
-  right = offsetR;
-  carry = dither;
-  invoke mp3_synth_channel(sbL, ringL, tmp, pcm, slots, channels, ch, left, carry, big) ?;
-  if channels != 1 {
-    ch = 1;
-    invoke mp3_synth_channel(sbR, ringR, tmp, pcm, slots, channels, ch, right, carry, big) ?;
-  }
-  nextL = left;
-  nextR = right;
-  nextDither = carry;
-  return ok;
-}
-end
+fn mp3_pcm_frame(sbL sbR:bytes, edit ringL ringR tmp pcm:mutbytes, groups channels offsetL offsetR dither:word) -> nextL nextR nextDither:word
+  guard 1 <= groups
+  guard groups <= 2
+  guard 1 <= channels
+  guard channels <= 2
+  slots = groups *% 18
+  ch = 0
+  big = 0
+  left = offsetL
+  right = offsetR
+  carry = dither
+  mp3_synth_channel(sbL, edit ringL, edit tmp, edit pcm, slots, channels, ch, edit left, edit carry, big)?
+  if channels != 1
+    ch = 1
+    mp3_synth_channel(sbR, edit ringR, edit tmp, edit pcm, slots, channels, ch, edit right, edit carry, big)?
+  nextL = left
+  nextR = right
+  nextDither = carry

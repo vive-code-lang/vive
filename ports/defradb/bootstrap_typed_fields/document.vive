@@ -2,56 +2,30 @@ import fields.vive
 
 private record TypedDocument fields:slots<Field>
 
-proc document_new in capacity:word doc?:TypedDocument ok = doc err =
-surface frame {
-  let fields:slots<Field>;
-  slots.init(fields, capacity) else refused;
-  pack(doc, fields);
-  return ok;
-refused:
-  return err;
-}
-end
+fn document_new(capacity:word) -> doc:TypedDocument
+  let fields:slots<Field>
+  slots.init(fields, capacity) ?
+  pack(doc, fields)
 
-proc document_put in doc:TypedDocument index:word field:Field ok doc index err doc index field
-surface frame {
-  let fields:slots<Field>;
-  unpack(doc, fields);
-  slots.put(fields, index, field) else occupied;
-  pack(doc, fields);
-  return ok;
-occupied:
-  pack(doc, fields);
-  return err;
-}
-end
+fn document_put(edit doc:TypedDocument, edit index:word, take field:Field) ! field
+  with edit doc as fields
+    slots.put(fields, index, field) ?
 
-proc document_get in doc:ref<TypedDocument> index:word field?:ref<Field>@doc ok = field err =
-surface frame {
-  let fields:ref<slots<Field>>;
-  ref.field(fields, doc, fields);
-  slots.borrow(field, fields, index) else absent;
-  drop(fields);
-  return ok;
-absent:
-  drop(fields);
-  return err;
-}
-end
+fn document_get(edit doc:ref<TypedDocument>, index:word) -> field:ref<Field>@doc
+  let fields:ref<slots<Field>>
+  ref.field(fields, doc, fields)
+  slots.borrow(field, fields, index) else absent
+  drop(fields)
+  return
+  absent:
+  drop(fields)
+  fail
 
-proc document_clear in doc:TypedDocument index:word ok = err =
-surface frame {
-  let fields:slots<Field>, old:Field;
-  unpack(doc, fields);
-  slots.take(fields, index, old) else absent;
-  drop(old);
-  pack(doc, fields);
-  return ok;
-absent:
-  pack(doc, fields);
-  return err;
-}
-end
+fn document_clear(edit doc:TypedDocument, edit index:word)
+  let old:Field
+  with edit doc as fields
+    slots.take(fields, index, old) ?
+    drop(old)
 
 # Fill only the draft's omitted fields. A refused copy discards the whole draft.
 proc document_inherit in source:ref<TypedDocument> scratch:mutbytes draft:TypedDocument ok = err source scratch
@@ -91,16 +65,10 @@ discard:
 end
 
 # An empty draft inherits every occupied field and retains the source capacity.
-proc document_copy in source:ref<TypedDocument> scratch:mutbytes copy?:TypedDocument ok = copy err =
-surface frame {
-  let fields:ref<slots<Field>>, capacity:word;
-  ref.field(fields, source, fields);
-  slots.capacity(capacity, fields);
-  drop(fields);
-  invoke document_new(capacity, copy) else refused;
-  invoke document_inherit(source, scratch, copy) else refused;
-  return ok;
-refused:
-  return err;
-}
-end
+fn document_copy(edit source:ref<TypedDocument>, edit scratch:mutbytes) -> copy:TypedDocument
+  let fields:ref<slots<Field>>
+  ref.field(fields, source, fields)
+  slots.capacity(capacity, fields)
+  drop(fields)
+  invoke document_new(capacity, copy) ?
+  invoke document_inherit(source, scratch, copy) ?

@@ -5,49 +5,37 @@ import ../../../core/std/ascii_unsigned.vive
 # FFmpeg's scanf integer conversions can preserve errno (0), clear it (1),
 # or report range (2). A failed numeric field at end of input, including a
 # whitespace-only suffix, clears it. A sign without a digit is a match failure.
-proc subtitle_scan_decimal in src:bytes pos:word signed:word max:word continues:word state:word value:word ok = err =
-surface frame {
-  let next:word, number:word, overflow:word, at:word, c:word;
-  if signed == 0 {
-    invoke ascii_unsigned_decimal(src, pos, max, next, number, overflow) ?;
-    goto check;
-  }
-  invoke ascii_signed(src, pos, 10, next, number, overflow) ?;
-check:
-  if !(pos < next) {
-    at = pos;
-    invoke ascii_skip_space(src, pos, at) ?;
-    bytes.load(c, src, at) else empty;
-    guard c == 0 else error;
-  empty:
-    state = 1;
-  error:
-    return err;
-  }
-  pos = next;
-  value = number;
-  guard overflow == 0 else range;
-  return ok;
-# A scanf field ending exactly at EOF caches the pre-conversion errno.
-# Reading the next literal or raw character at that EOF restores that value.
-range:
-  guard continues == 0 -> report, following;
-following:
-  bytes.load(c, src, pos) else done;
-  guard c == 0 -> done, report;
-report:
-  state = 2;
-done:
-  return ok;
-}
-end
+fn subtitle_scan_decimal(src:bytes, edit pos:word, signed max continues:word, edit state value:word)
+  let next number overflow:word
+  if signed == 0
+    next, number, overflow = ascii_unsigned_decimal(src, pos, max)?
+    goto check
+  invoke ascii_signed(src, pos, 10, next, number, overflow) ?
+  check:
+  if pos >= next
+    at = pos
+    invoke ascii_skip_space(src, pos, at) ?
+    bytes.load(c, src, at) else empty
+    guard c == 0 else error
+    empty:
+    state = 1
+    error:
+    fail
+  pos = next
+  value = number
+  guard overflow == 0 else range
+  return
+  # A scanf field ending exactly at EOF caches the pre-conversion errno.
+  # Reading the next literal or raw character at that EOF restores that value.
+  range:
+  guard continues != 0 else report
+  bytes.load(c, src, pos) else done
+  guard c != 0 else done
+  report:
+  state = 2
+  done:
 
-proc subtitle_scan_literal in src:bytes pos:word want:word ok = err =
-surface frame {
-  let c:word;
-  c = src[pos];
-  guard c == want;
-  pos = pos +% 1;
-  return ok;
-}
-end
+fn subtitle_scan_literal(src:bytes, edit pos:word, want:word)
+  c = src[pos]
+  guard c == want
+  pos +%= 1

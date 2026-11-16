@@ -2,112 +2,69 @@
 # above U+10FFFF. Both string iteration and string mutation use this type.
 private record Utf8Scalar value:word
 
-proc utf8_scalar_from_word in val value:word scalar?:Utf8Scalar ok = scalar err =
-surface frame {
-  let code:word;
-  guard value <= 1114111 else invalid;
-  if !(value < 55296) {
-    guard 57343 < value else invalid;
-  }
-  code = value;
-  pack(scalar, code);
-  return ok;
-invalid:
-  return err;
-}
-end
+fn utf8_scalar_from_word(val value:word) -> scalar:Utf8Scalar
+  guard value <= 1114111
+  if value >= 55296
+    guard 57343 < value
+  code = value
+  pack(scalar, code)
 
-proc utf8_scalar_value in scalar:Utf8Scalar value?:word ok = value err =
-surface frame {
-  let code:word;
-  unpack(scalar, code);
-  value = code;
-  pack(scalar, code);
-  return ok;
-}
-end
+fn utf8_scalar_value(edit scalar:Utf8Scalar) -> value:word
+  with edit scalar as code
+    value = code
 
 # The first byte occupies the high end of wire, as in a byte-vector window.
-proc utf8_scalar_encode in scalar:Utf8Scalar wire?:word width?:word ok = wire width err =
-surface frame {
-  let code:word, lead:word, last:word, middle:word, second:word;
-  invoke utf8_scalar_value(scalar, code) ?;
-  if code < 128 {
-    shl(wire, code, 56);
-    width = 1;
-    return ok;
-  }
-  last = code & 63;
-  lead = code >> 6;
-  if code < 2048 {
-    shl(wire, lead, 56);
-    shl(last, last, 48);
-    wire = wire | last;
-    wire = wire | 0xc080000000000000;
-    width = 2;
-    return ok;
-  }
-  middle = lead & 63;
-  lead = lead >> 6;
-  if code < 65536 {
-    shl(wire, lead, 56);
-    shl(middle, middle, 48);
-    shl(last, last, 40);
-    wire = wire | middle;
-    wire = wire | last;
-    wire = wire | 0xe080800000000000;
-    width = 3;
-    return ok;
-  }
-  second = lead & 63;
-  lead = lead >> 6;
-  shl(wire, lead, 56);
-  shl(second, second, 48);
-  shl(middle, middle, 40);
-  shl(last, last, 32);
-  wire = wire | second;
-  wire = wire | middle;
-  wire = wire | last;
-  wire = wire | 0xf080808000000000;
-  width = 4;
-  return ok;
-}
-end
+fn utf8_scalar_encode(edit scalar:Utf8Scalar) -> wire width:word
+  let code:word
+  code = utf8_scalar_value(edit scalar)?
+  if code < 128
+    wire = code <<% 56
+    width = 1
+    return
+  last = code & 63
+  lead = code >> 6
+  if code < 2048
+    wire = lead <<% 56
+    last <<%= 48
+    wire = wire | last | 0xc080000000000000
+    width = 2
+    return
+  middle = lead & 63
+  lead >>= 6
+  if code < 65536
+    wire = lead <<% 56
+    middle <<%= 48
+    last <<%= 40
+    wire = wire | middle | last | 0xe080800000000000
+    width = 3
+    return
+  second = lead & 63
+  lead >>= 6
+  wire = lead <<% 56
+  second <<%= 48
+  middle <<%= 40
+  last <<%= 32
+  wire = wire | second | middle | last | 0xf080808000000000
+  width = 4
 
 # Unicode White_Space in Rust 1.88 includes vertical tab, NEL and the
 # nonbreaking spaces. The narrower ASCII predicate has a different set.
-proc utf8_scalar_is_whitespace in scalar:Utf8Scalar yes?:word ok = yes err =
-surface frame {
-  let code:word, distance:word;
-  invoke utf8_scalar_value(scalar, code) ?;
-  if code < 128 {
-    guard code == 32 -> space, control;
-  control:
-    distance = code -% 9;
-    yes = distance < 5;
-    return ok;
-  }
-  if code < 0x2000 {
-    guard code == 0x85 -> space, nbsp;
-  nbsp:
-    guard code == 0xa0 -> space, ogham;
-  ogham:
-    yes = code == 0x1680;
-    return ok;
-  }
-  guard code <= 0x200a -> space, separators;
-separators:
-  distance = code -% 0x2028;
-  guard distance < 2 -> space, narrow;
-narrow:
-  guard code == 0x202f -> space, medium;
-medium:
-  guard code == 0x205f -> space, ideographic;
-ideographic:
-  yes = code == 0x3000;
-  return ok;
-space:
-  yes = 1;
-  return ok;
-}
-end
+fn utf8_scalar_is_whitespace(edit scalar:Utf8Scalar) -> yes:word
+  let code:word
+  code = utf8_scalar_value(edit scalar)?
+  if code < 128
+    guard code != 32 else space
+    distance = code -% 9
+    return distance < 5
+  if code < 0x2000
+    guard code != 0x85 else space
+    guard code != 0xa0 else space
+    return code == 0x1680
+  guard code > 0x200a else space
+  distance = code -% 0x2028
+  guard distance >= 2 else space
+  guard code != 0x202f else space
+  guard code != 0x205f else space
+  return code == 0x3000
+  space:
+  yes = 1

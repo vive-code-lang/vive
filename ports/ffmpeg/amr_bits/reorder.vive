@@ -3,62 +3,47 @@
 # Copyright (c) 2010 Marcelo Galvao Povoa.
 import ../../../core/std/byte_ranges.vive
 
-private proc map_entry in map:bytes at:word width:word big:word value?:word ok = value err =
-surface frame {
-  if width == 1 {
-    value = map[at];
-    return ok;
-  }
-  if big == 0 {
-    value = map.u16le[at];
-    return ok;
-  }
-  value = map.u16be[at];
-  return ok;
-}
-end
+private fn map_entry(map:bytes, at width big:word) -> value:word
+  if width == 1
+    return map[at]
+  if big == 0
+    return map.u16le[at]
+  value = map.u16be[at]
 
 # The per-mode map stores a bit count, destination field offset and that
 # field's source-bit positions. Its zero bit count ends the map.
-proc amr_unpack in src:bytes map:bytes frame:mutbytes width:word big:word ok = err =
-surface frame {
-  let size:word, at:word, count:word, field:word, value:word, position:word, octet:word, shift:word, selected:word;
-  size = frame.len;
-  invoke byte_fill(frame, 0, size, 0) ?;
-  at = 0;
-field:
-  invoke map_entry(map, at, width, big, count) ?;
-  if count != 0 {
-    at = at +% width;
-    invoke map_entry(map, at, width, big, field) ?;
-    at = at +% width;
-    value = 0;
-  gather:
-    invoke map_entry(map, at, width, big, position) ?;
-    at = at +% width;
-    octet = position >> 3;
-    shift = position & 7;
-    selected = src[octet];
-    shr(selected, selected, shift);
-    selected = selected & 1;
-    shl(value, value, 1);
-    value = value | selected;
-    count = count -% 1;
-    drop(position);
-    guard count == 0 -> store, gather;
-  store:
-    field = field & 0xfffffffffffffffe;
-    value = value & 0xffff;
-    if big == 0 {
-      frame.u16le[field] = value;
-      goto next;
-    }
-    frame.u16be[field] = value;
-  next:
-    drop(count);
-    drop(field);
-    goto field;
-  }
-  return ok;
-}
-end
+fn amr_unpack(src map:bytes, edit frame:mutbytes, width big:word)
+  let count field position:word
+  size = frame.len
+  invoke byte_fill(frame, 0, size, 0) ?
+  at = 0
+  field:
+  count = map_entry(map, at, width, big)?
+  if count != 0
+    at +%= width
+    field = map_entry(map, at, width, big)?
+    at +%= width
+    value = 0
+    gather:
+    position = map_entry(map, at, width, big)?
+    at +%= width
+    octet = position >> 3
+    shift = position & 7
+    selected = src[octet]
+    selected >>%= shift
+    selected &= 1
+    value <<%= 1
+    value |= selected
+    count -%= 1
+    drop(position)
+    guard count == 0 else gather
+    field &= 0xfffffffffffffffe
+    value &= 0xffff
+    if big == 0
+      frame.u16le[field] = value
+      goto next
+    frame.u16be[field] = value
+    next:
+    drop(count)
+    drop(field)
+    goto field

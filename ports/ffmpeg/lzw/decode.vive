@@ -3,351 +3,304 @@
 
 bytefields LzwRead 24 pos:u32le@0 cache:u32le@4 bits:u8@8 width:u8@9 minimum:u8@10 mode:u8@11 block:u32le@12 slot:u16le@16 previous:u16le@18 pending:u16le@20 finished:u8@22
 
-proc lzw_decode_init in state:mutbytes minimum:word mode:word ok = err =
-surface frame {
-  let limit:word, clear:word, width:word, slot:word;
-  guard 0 < minimum;
-  guard minimum < 12;
-  limit = state.len;
-  le(LzwRead.extent, limit) ?;
-  shl(clear, 1, minimum);
-  width = minimum +% 1;
-  slot = clear +% 2;
-  bytes.write(state, LzwRead.pos, 0) ?;
-  bytes.write(state, LzwRead.cache, 0) ?;
-  bytes.write(state, LzwRead.bits, 0) ?;
-  bytes.write(state, LzwRead.width, width) ?;
-  bytes.write(state, LzwRead.minimum, minimum) ?;
-  bytes.write(state, LzwRead.mode, mode) ?;
-  bytes.write(state, LzwRead.block, 0) ?;
-  bytes.write(state, LzwRead.slot, slot) ?;
-  bytes.write(state, LzwRead.previous, 4096) ?;
-  bytes.write(state, LzwRead.pending, 0) ?;
-  bytes.write(state, LzwRead.finished, 0) ?;
-  return ok;
-}
-end
+fn lzw_decode_init(edit state:mutbytes, minimum mode:word)
+  guard 0 < minimum
+  guard minimum < 12
+  limit = state.len
+  le(LzwRead.extent, limit) ?
+  clear = 1 <<% minimum
+  width = minimum +% 1
+  slot = clear +% 2
+  bytes.write(state, LzwRead.pos, 0) ?
+  bytes.write(state, LzwRead.cache, 0) ?
+  bytes.write(state, LzwRead.bits, 0) ?
+  bytes.write(state, LzwRead.width, width) ?
+  bytes.write(state, LzwRead.minimum, minimum) ?
+  bytes.write(state, LzwRead.mode, mode) ?
+  bytes.write(state, LzwRead.block, 0) ?
+  bytes.write(state, LzwRead.slot, slot) ?
+  bytes.write(state, LzwRead.previous, 4096) ?
+  bytes.write(state, LzwRead.pending, 0) ?
+  bytes.write(state, LzwRead.finished, 0) ?
 
 # The low bytes of a chunk are its string in forward order. Two writes can
 # overlap within a short string. Neither extends beyond the string.
-private proc lzw_write_chunk in dst:mutbytes at:word data:word count:word ok = err =
-surface frame {
-  let low:word, shift:word, delta:word, rest:word;
-  if count == 8 {
-    dst.u64le[at] = data;
-    return ok;
-  }
-  guard 4 <= count else small;
-  low = data & 0xffffffff;
-  dst.u32le[at] = low;
-  guard count == 4 -> done, two_words;
-two_words:
-  delta = count -% 4;
-  shl(shift, delta, 3);
-  shr(rest, data, shift);
-  rest = rest & 0xffffffff;
-  delta = at +% delta;
-  dst.u32le[delta] = rest;
-  return ok;
-small:
-  if count == 1 {
-    low = data & 255;
-    dst[at] = low;
-    return ok;
-  }
-  low = data & 65535;
-  dst.u16le[at] = low;
-  guard count == 2 -> done, final_byte;
-final_byte:
-  delta = at +% 2;
-  low = data >> 16;
-  low = low & 255;
-  dst[delta] = low;
-done:
-  return ok;
-}
-end
+private fn lzw_write_chunk(dst:mutbytes, at data count:word)
+  if count == 8
+    dst.u64le[at] = data
+    return
+  guard 4 <= count else small
+  low = data & 0xffffffff
+  dst.u32le[at] = low
+  guard count != 4 else done
+  delta = count -% 4
+  shift = delta <<% 3
+  rest = data >>% shift
+  rest &= 0xffffffff
+  delta = at +% delta
+  dst.u32le[delta] = rest
+  return
+  small:
+  if count == 1
+    low = data & 255
+    dst[at] = low
+    return
+  low = data & 65535
+  dst.u16le[at] = low
+  guard count != 2 else done
+  delta = at +% 2
+  low = data >> 16 & 255
+  dst[delta] = low
+  done:
 
 # Each dictionary entry caches up to eight final bytes. Its packed metadata
 # gives the complete length, first byte, and the preceding full chunk. A word
 # that fits the row writes directly to the caller, walking backward by eight.
 # Only a word split across caller buffers needs the reverse stack.
-private proc lzw_decode_rows in state:mutbytes table:mutbytes stack:mutbytes src:bytes dst:mutbytes produced?:word ok = produced err =
-surface frame {
-  let pos:word, cache:word, bits:word, width:word, minimum:word, mode:word, block:word, slot:word, first:word, previous:word, pending:word, finished:word, size:word, capacity:word, output:word, clear:word, endcode:word, newcodes:word, top:word, mask:word, octet:word, input_code:word, index:word, link:word, suffix:word, threshold:word, pm:word, pt:word, cm:word, ct:word, am:word, av:word, rowend:word, cursor:word, length:word, part:word, shift:word, head:word, extra:word, tail_index:word;
-  bytes.read(finished, state, LzwRead.finished) ?;
-  capacity = dst.len;
-  output = 0;
-  guard finished == 0 else done;
-  guard 0 < capacity else done;
-  index = table.len;
-  guard 49152 <= index;
-  size = src.len;
-  bytes.read(pos, state, LzwRead.pos) ?;
-  bytes.read(cache, state, LzwRead.cache) ?;
-  bytes.read(bits, state, LzwRead.bits) ?;
-  bytes.read(width, state, LzwRead.width) ?;
-  bytes.read(minimum, state, LzwRead.minimum) ?;
-  bytes.read(mode, state, LzwRead.mode) ?;
-  bytes.read(block, state, LzwRead.block) ?;
-  bytes.read(slot, state, LzwRead.slot) ?;
-  bytes.read(previous, state, LzwRead.previous) ?;
-  bytes.read(pending, state, LzwRead.pending) ?;
-  shl(clear, 1, minimum);
-  endcode = clear +% 1;
-  newcodes = clear +% 2;
-  pm = 0;
-  pt = 0;
-  if previous < newcodes {
-    pt = previous & 255;
-    shl(pm, pt, 12);
-    pm = pm | 0x100000;
-    goto ready;
-  }
-  guard previous < 4096 else ready;
-  index = previous & 4095;
-  shl(tail_index, index, 3);
-  tail_index = tail_index +% 16384;
-  shl(index, index, 2);
-  pm = table.u32le[index];
-  pt = table.u64le[tail_index];
-ready:
-  shl(top, 1, width);
-  mask = top -% 1;
-drain:
-  guard 0 < pending else next;
-  pending = pending -% 1;
-  octet = stack[pending];
-  dst[output] = octet;
-  output = output +% 1;
-  guard output < capacity -> drain, save;
-next:
-  guard bits < width else extract;
-  guard pos < size else stop;
-refill:
-  if mode == 0 {
-    guard block == 0 else gif_byte;
-    block = 0;
-    guard pos < size else gif_byte;
-    block = src[pos];
-    pos = pos +% 1;
-  gif_byte:
-    octet = 0;
-    guard pos < size else gif_append;
-    octet = src[pos];
-    pos = pos +% 1;
-  gif_append:
-    shl(octet, octet, bits);
-    cache = cache | octet;
-    block = block -% 1;
-    block = block & 0xffffffff;
-    goto available;
-  }
-  octet = 0;
-  guard pos < size else tiff_append;
-  octet = src[pos];
-  pos = pos +% 1;
-tiff_append:
-  shl(cache, cache, 8);
-  cache = cache | octet;
-available:
-  bits = bits +% 8;
-  guard bits < width -> refill, extract;
-extract:
-  bits = bits -% width;
-  if mode == 0 {
-    input_code = cache & mask;
-    shr(cache, cache, width);
-    goto classify;
-  }
-  shr(input_code, cache, bits);
-  input_code = input_code & mask;
-classify:
-  guard input_code == endcode -> stop, check_clear;
-check_clear:
-  if input_code == clear {
-    width = minimum +% 1;
-    shl(top, 1, width);
-    mask = top -% 1;
-    slot = newcodes;
-    previous = 4096;
-    goto next;
-  }
-  extra = 0;
-  if !(input_code < slot) {
-    guard input_code == slot else stop;
-    guard previous < 4096 else stop;
-    extra = 1;
-    first = pm >> 12;
-    first = first & 255;
-    cm = 0;
-    ct = 0;
-    goto learn;
-  }
-  guard input_code < newcodes else lookup;
-  first = input_code & 255;
-  shl(cm, first, 12);
-  cm = cm | 0x100000;
-  ct = first;
-  goto learn;
-lookup:
-  index = input_code & 4095;
-  shl(tail_index, index, 3);
-  tail_index = tail_index +% 16384;
-  shl(index, index, 2);
-  cm = table.u32le[index];
-  ct = table.u64le[tail_index];
-  first = cm >> 12;
-  first = first & 255;
-learn:
-  guard slot < top else remember;
-  guard previous < 4096 else remember;
-  length = pm >> 20;
-  part = length & 7;
-  if part == 0 {
-    head = previous;
-    av = first;
-    goto add_entry;
-  }
-  head = pm & 4095;
-  shl(shift, part, 3);
-  shl(av, first, shift);
-  av = av | pt;
-add_entry:
-  length = length +% 1;
-  shl(am, length, 20);
-  link = pm & 0xff000;
-  am = am | link;
-  am = am | head;
-  index = slot & 4095;
-  shl(tail_index, index, 3);
-  tail_index = tail_index +% 16384;
-  shl(index, index, 2);
-  table.u32le[index] = am;
-  table.u64le[tail_index] = av;
-  slot = slot +% 1;
-  guard extra == 0 -> remember, inserted;
-inserted:
-  cm = am;
-  ct = av;
-remember:
-  previous = input_code;
-  pm = cm;
-  pt = ct;
-  threshold = top -% mode;
-  guard threshold <= slot else output_word;
-  guard width < 12 else output_word;
-  width = width +% 1;
-  shl(top, top, 1);
-  mask = top -% 1;
-output_word:
-  length = cm >> 20;
-  if length == 1 {
-    dst[output] = first;
-    output = output +% 1;
-    goto complete;
-  }
-  rowend = capacity -% output;
-  part = length -% 1;
-  part = part & 7;
-  part = part +% 1;
-  guard length <= rowend else split;
-  output = output +% length;
-  cursor = output -% part;
-  invoke lzw_write_chunk(dst, cursor, ct, part) ?;
-direct_parent:
-  head = cm & 4095;
-  guard head == 0 -> complete, read_chunk;
-read_chunk:
-  shl(tail_index, head, 3);
-  tail_index = tail_index +% 16384;
-  shl(index, head, 2);
-  cm = table.u32le[index];
-  ct = table.u64le[tail_index];
-  cursor = cursor -% 8;
-  dst.u64le[cursor] = ct;
-  goto direct_parent;
-complete:
-  guard output < capacity -> next, save;
-split:
-  guard part == 8 -> full_stack, short_chunk;
-short_chunk:
-  part = part -% 1;
-  shl(shift, part, 3);
-  shr(suffix, ct, shift);
-  suffix = suffix & 255;
-  stack[pending] = suffix;
-  pending = pending +% 1;
-  guard 0 < part -> short_chunk, stack_parent;
-full_stack:
-  stack.u64be[pending] = ct;
-  pending = pending +% 8;
-stack_parent:
-  head = cm & 4095;
-  guard head == 0 -> drain, read_stack;
-read_stack:
-  shl(tail_index, head, 3);
-  tail_index = tail_index +% 16384;
-  shl(index, head, 2);
-  cm = table.u32le[index];
-  ct = table.u64le[tail_index];
-  goto full_stack;
-stop:
-  finished = 1;
-save:
-  cache = cache & 0xffffffff;
-  bytes.write(state, LzwRead.pos, pos) ?;
-  bytes.write(state, LzwRead.cache, cache) ?;
-  bytes.write(state, LzwRead.bits, bits) ?;
-  bytes.write(state, LzwRead.width, width) ?;
-  bytes.write(state, LzwRead.block, block) ?;
-  bytes.write(state, LzwRead.slot, slot) ?;
-  bytes.write(state, LzwRead.previous, previous) ?;
-  bytes.write(state, LzwRead.pending, pending) ?;
-  bytes.write(state, LzwRead.finished, finished) ?;
-done:
-  produced = output;
-  return ok;
-}
-end
+private fn lzw_decode_rows(edit state:mutbytes, table stack:mutbytes, src:bytes, edit dst:mutbytes) -> produced:word
+  bytes.read(finished, state, LzwRead.finished) ?
+  capacity = dst.len
+  output = 0
+  guard finished == 0 else done
+  guard 0 < capacity else done
+  index = table.len
+  guard 49152 <= index
+  size = src.len
+  bytes.read(pos, state, LzwRead.pos) ?
+  bytes.read(cache, state, LzwRead.cache) ?
+  bytes.read(bits, state, LzwRead.bits) ?
+  bytes.read(width, state, LzwRead.width) ?
+  bytes.read(minimum, state, LzwRead.minimum) ?
+  bytes.read(mode, state, LzwRead.mode) ?
+  bytes.read(block, state, LzwRead.block) ?
+  bytes.read(slot, state, LzwRead.slot) ?
+  bytes.read(previous, state, LzwRead.previous) ?
+  bytes.read(pending, state, LzwRead.pending) ?
+  clear = 1 <<% minimum
+  endcode = clear +% 1
+  newcodes = clear +% 2
+  pm = 0
+  pt = 0
+  if previous < newcodes
+    pt = previous & 255
+    pm = pt <<% 12
+    pm |= 0x100000
+    goto ready
+  guard previous < 4096 else ready
+  index = previous & 4095
+  tail_index = index <<% 3
+  tail_index +%= 16384
+  index <<%= 2
+  pm = table.u32le[index]
+  pt = table.u64le[tail_index]
+  ready:
+  top = 1 <<% width
+  mask = top -% 1
+  drain:
+  guard 0 < pending else next
+  pending -%= 1
+  octet = stack[pending]
+  dst[output] = octet
+  output +%= 1
+  guard output < capacity -> drain, save
+  next:
+  guard bits < width else extract
+  guard pos < size else stop
+  refill:
+  if mode == 0
+    guard block == 0 else gif_byte
+    block = 0
+    guard pos < size else gif_byte
+    block = src[pos]
+    pos +%= 1
+    gif_byte:
+    octet = 0
+    guard pos < size else gif_append
+    octet = src[pos]
+    pos +%= 1
+    gif_append:
+    octet <<%= bits
+    cache |= octet
+    block = block -% 1 & 0xffffffff
+    goto available
+  octet = 0
+  guard pos < size else tiff_append
+  octet = src[pos]
+  pos +%= 1
+  tiff_append:
+  cache <<%= 8
+  cache |= octet
+  available:
+  bits +%= 8
+  guard bits >= width else refill
+  extract:
+  bits -%= width
+  if mode == 0
+    input_code = cache & mask
+    cache >>%= width
+    goto classify
+  input_code = cache >>% bits
+  input_code &= mask
+  classify:
+  guard input_code != endcode else stop
+  if input_code == clear
+    width = minimum +% 1
+    top = 1 <<% width
+    mask = top -% 1
+    slot = newcodes
+    previous = 4096
+    goto next
+  extra = 0
+  if input_code >= slot
+    guard input_code == slot else stop
+    guard previous < 4096 else stop
+    extra = 1
+    first = pm >> 12 & 255
+    cm = 0
+    ct = 0
+    goto learn
+  guard input_code < newcodes else lookup
+  first = input_code & 255
+  cm = first <<% 12
+  cm |= 0x100000
+  ct = first
+  goto learn
+  lookup:
+  index = input_code & 4095
+  tail_index = index <<% 3
+  tail_index +%= 16384
+  index <<%= 2
+  cm = table.u32le[index]
+  ct = table.u64le[tail_index]
+  first = cm >> 12 & 255
+  learn:
+  guard slot < top else remember
+  guard previous < 4096 else remember
+  length = pm >> 20
+  part = length & 7
+  if part == 0
+    head = previous
+    av = first
+    goto add_entry
+  head = pm & 4095
+  shift = part <<% 3
+  av = first <<% shift
+  av |= pt
+  add_entry:
+  length +%= 1
+  am = length <<% 20
+  link = pm & 0xff000
+  am = am | link | head
+  index = slot & 4095
+  tail_index = index <<% 3
+  tail_index +%= 16384
+  index <<%= 2
+  table.u32le[index] = am
+  table.u64le[tail_index] = av
+  slot +%= 1
+  guard extra != 0 else remember
+  cm = am
+  ct = av
+  remember:
+  previous = input_code
+  pm = cm
+  pt = ct
+  threshold = top -% mode
+  guard threshold <= slot else output_word
+  guard width < 12 else output_word
+  width +%= 1
+  top <<%= 1
+  mask = top -% 1
+  output_word:
+  length = cm >> 20
+  if length == 1
+    dst[output] = first
+    output +%= 1
+    goto complete
+  rowend = capacity -% output
+  part = (length -% 1 & 7) +% 1
+  guard length <= rowend else split
+  output +%= length
+  cursor = output -% part
+  lzw_write_chunk(dst, cursor, ct, part)?
+  direct_parent:
+  head = cm & 4095
+  guard head != 0 else complete
+  tail_index = head <<% 3
+  tail_index +%= 16384
+  index = head <<% 2
+  cm = table.u32le[index]
+  ct = table.u64le[tail_index]
+  cursor -%= 8
+  dst.u64le[cursor] = ct
+  goto direct_parent
+  complete:
+  guard output < capacity -> next, save
+  split:
+  guard part != 8 else full_stack
+  short_chunk:
+  part -%= 1
+  shift = part <<% 3
+  suffix = ct >>% shift
+  suffix &= 255
+  stack[pending] = suffix
+  pending +%= 1
+  guard 0 < part -> short_chunk, stack_parent
+  full_stack:
+  stack.u64be[pending] = ct
+  pending +%= 8
+  stack_parent:
+  head = cm & 4095
+  guard head != 0 else drain
+  tail_index = head <<% 3
+  tail_index +%= 16384
+  index = head <<% 2
+  cm = table.u32le[index]
+  ct = table.u64le[tail_index]
+  goto full_stack
+  stop:
+  finished = 1
+  save:
+  cache &= 0xffffffff
+  bytes.write(state, LzwRead.pos, pos) ?
+  bytes.write(state, LzwRead.cache, cache) ?
+  bytes.write(state, LzwRead.bits, bits) ?
+  bytes.write(state, LzwRead.width, width) ?
+  bytes.write(state, LzwRead.block, block) ?
+  bytes.write(state, LzwRead.slot, slot) ?
+  bytes.write(state, LzwRead.previous, previous) ?
+  bytes.write(state, LzwRead.pending, pending) ?
+  bytes.write(state, LzwRead.finished, finished) ?
+  done:
+  produced = output
 
-proc lzw_decode_tail in state:mutbytes src:bytes consumed?:word ok = consumed err =
-surface frame {
-  let pos:word, n:word, block:word, mode:word, left:word;
-  bytes.read(pos, state, LzwRead.pos) ?;
-  bytes.read(block, state, LzwRead.block) ?;
-  bytes.read(mode, state, LzwRead.mode) ?;
-  n = src.len;
-  guard mode == 0 -> more, all;
-all:
-  pos = n;
-  goto save;
-more:
-  guard 0 < block else save;
-  guard block < 0x80000000 else save;
-  guard pos < n else save;
-  left = n -% pos;
-  guard block < left else end;
-  pos = pos +% block;
-  block = src[pos];
-  pos = pos +% 1;
-  goto more;
-end:
-  pos = n;
-  block = 0;
-save:
-  bytes.write(state, LzwRead.pos, pos) ?;
-  bytes.write(state, LzwRead.block, block) ?;
-  consumed = pos;
-  return ok;
-}
-end
+fn lzw_decode_tail(edit state:mutbytes, src:bytes) -> consumed:word
+  bytes.read(pos, state, LzwRead.pos) ?
+  bytes.read(block, state, LzwRead.block) ?
+  bytes.read(mode, state, LzwRead.mode) ?
+  n = src.len
+  guard mode != 0 else more
+  pos = n
+  goto save
+  more:
+  guard 0 < block else save
+  guard block < 0x80000000 else save
+  guard pos < n else save
+  left = n -% pos
+  guard block < left else end
+  pos +%= block
+  block = src[pos]
+  pos +%= 1
+  goto more
+  end:
+  pos = n
+  block = 0
+  save:
+  bytes.write(state, LzwRead.pos, pos) ?
+  bytes.write(state, LzwRead.block, block) ?
+  consumed = pos
 
 # Keep the persisted control fields, 4,096 dictionary entries and reverse
 # stack in one owner. The checker verifies their three fixed, disjoint views.
-proc lzw_decode in state:mutbytes src:bytes dst:mutbytes produced?:word ok = produced err =
-surface frame {
-  invoke lzw_decode_rows(state[0,24], state[32,49152], state[49184,4096], src, dst, produced) ?;
-  return ok;
-}
-end
+fn lzw_decode(edit state:mutbytes, src:bytes, edit dst:mutbytes) -> produced:word
+  invoke lzw_decode_rows(state[0,24], state[32,49152], state[49184,4096], src, dst, produced) ?

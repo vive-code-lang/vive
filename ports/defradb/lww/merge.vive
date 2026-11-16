@@ -1,48 +1,32 @@
 # Stage 0 begins an update, 1 supplies its priority, 2 supplies the tied
 # value, and 3 begins a create. Only a tied update needs to read its value.
-proc merge_action in val stage:word val priority:word val incoming_priority:word current:bytes incoming:bytes action?:word ok = action err = action
-surface frame {
-  let i:word, a:word, b:word, size:word;
-  i = 0;
-  a = 0;
-  b = 0;
-  guard stage == 3 -> apply, update;
-update:
-  if stage != 0 {
-    guard incoming_priority < priority -> reject_lower, higher;
-  higher:
-    guard priority < incoming_priority -> apply, tied;
-  tied:
-    guard stage == 1 -> read_value, next;
-  next:
-    bytes.load(a, incoming, i) else reject_tie;
-    bytes.load(b, current, i) else apply;
-    guard a < b -> reject_tie, greater;
-  greater:
-    guard b < a -> apply, advance;
-  advance:
-    i = i +% 1;
-    goto next;
-  apply:
-    size = incoming.len;
-    guard size == 0 -> delete_value, write_value;
-  }
-  action = 0;
-  return ok;
-read_value:
-  action = 1;
-  return ok;
-reject_lower:
-  action = 2;
-  return ok;
-reject_tie:
-  action = 3;
-  return ok;
-delete_value:
-  action = 4;
-  return ok;
-write_value:
-  action = 5;
-  return ok;
-}
-end
+fn merge_action(val stage priority incoming_priority:word, current incoming:bytes) -> action:word ! action
+  i = 0
+  a = 0
+  b = 0
+  guard stage != 3 else apply
+  if stage != 0
+    guard incoming_priority >= priority else reject_lower
+    guard priority >= incoming_priority else apply
+    guard stage != 1 else read_value
+    next:
+    bytes.load(a, incoming, i) else reject_tie
+    bytes.load(b, current, i) else apply
+    guard a >= b else reject_tie
+    guard b >= a else apply
+    i +%= 1
+    goto next
+    apply:
+    size = incoming.len
+    guard size == 0 -> delete_value, write_value
+  return 0
+  read_value:
+  return 1
+  reject_lower:
+  return 2
+  reject_tie:
+  return 3
+  delete_value:
+  return 4
+  write_value:
+  action = 5

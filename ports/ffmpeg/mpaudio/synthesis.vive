@@ -96,300 +96,225 @@ private table synth_window u32
   2 2 1 1 1 1 1 1
 end
 
-private proc synth_read in src:bytes at:word big:word value?:word ok = value err =
-surface {
-  if big == 0 { return Word(src.u32le[at]); }
-  return Word(src.u32be[at]);
-}
-end
+private fn synth_read(src:bytes, at big:word) -> value:word
+  if big == 0 return Word(src.u32le[at])
+  return Word(src.u32be[at])
 
-private proc synth_put in dst:mutbytes at:word big:word value:word ok = err =
-surface frame {
-  let bits:word;
-  bits = value & 0xffffffff;
-  if big == 0 {
-    dst.u32le[at] = bits;
-    return ok;
-  }
-  dst.u32be[at] = bits;
-  return ok;
-}
-end
+private fn synth_put(dst:mutbytes, at big value:word)
+  bits = value & 0xffffffff
+  if big == 0
+    dst.u32le[at] = bits
+    return
+  dst.u32be[at] = bits
 
-private proc synth_pair in tmp:mutbytes left:word right:word coeff:word shift:word ok = err =
-surface frame {
-  let a:word, b:word, x:word, y:word, sum:word, diff:word, c:word;
-  shl(a, left, 2);
-  shl(b, right, 2);
-  x = tmp.u32le[a];
-  y = tmp.u32le[b];
-  sum = x +% y;
-  sum = sum & 0xffffffff;
-  diff = x -% y;
-  shl(diff, diff, shift);
-  sar(diff, diff, 0, 32);
-  sar(c, coeff, 0, 32);
-  diff = diff *% c;
-  diff = diff >> 32;
-  tmp.u32le[a] = sum;
-  tmp.u32le[b] = diff;
-  return ok;
-}
-end
+private fn synth_pair(tmp:mutbytes, left right coeff shift:word)
+  a = left <<% 2
+  b = right <<% 2
+  x = tmp.u32le[a]
+  y = tmp.u32le[b]
+  sum = x +% y & 0xffffffff
+  diff = x -% y
+  diff <<%= shift
+  sar(diff, diff, 0, 32)
+  sar(c, coeff, 0, 32)
+  diff = diff *% c >> 32
+  tmp.u32le[a] = sum
+  tmp.u32le[b] = diff
 
-private proc synth_add in tmp:mutbytes left:word right:word ok = err =
-surface frame {
-  let a:word, b:word, x:word, y:word;
-  shl(a, left, 2);
-  shl(b, right, 2);
-  x = tmp.u32le[a];
-  y = tmp.u32le[b];
-  x = x +% y;
-  x = x & 0xffffffff;
-  tmp.u32le[a] = x;
-  return ok;
-}
-end
+private fn synth_add(tmp:mutbytes, left right:word)
+  a = left <<% 2
+  b = right <<% 2
+  x = tmp.u32le[a]
+  y = tmp.u32le[b]
+  x = x +% y & 0xffffffff
+  tmp.u32le[a] = x
 
 # Five decreasing-width butterfly passes, followed by the pinned DCT32
 # accumulation chains and bit-reversed stores. tmp is always little-endian.
-proc mp3_dct32_fixed in band:bytes out:mutbytes tmp:mutbytes big:word written?:word ok = written err =
-surface frame {
-  let n:word, i:word, at:word, x:word, y:word, width:word, half:word, row:word, group:word, neg:word;
-  let j:word, key:word, coeff:word, shift:word, left:word, right:word, base:word, a:word, b:word, c:word, d:word;
-  n = band.len;
-  guard 128 <= n;
-  n = out.len;
-  guard 128 <= n;
-  n = tmp.len;
-  guard 128 <= n;
-  guard big <= 1;
-  at = 0;
-load:
-  invoke synth_read(band, at, big, x) ?;
-  tmp.u32le[at] = x;
-  drop(x);
-  at = at +% 4;
-  guard at < 128 -> load, loaded;
-loaded:
-  width = 32;
-  row = 0;
-stage:
-  half = width >> 1;
-  group = 0;
-  neg = 0;
-block:
-  j = 0;
-pair:
-  key = row +% j;
-  coeff = key;
-  invoke synth_cos(coeff) ?;
-  shift = key;
-  invoke synth_shift(shift) ?;
-  if neg != 0 {
-    coeff = 0 -% coeff;
-  }
-  left = group +% j;
-  right = group +% width;
-  right = right -% 1;
-  right = right -% j;
-  invoke synth_pair(tmp, left, right, coeff, shift) ?;
-  j = j +% 1;
-  guard j < half -> pair, block_end;
-block_end:
-  neg = neg ^ 1;
-  group = group +% width;
-  guard group < 32 -> block, stage_end;
-stage_end:
-  row = row +% half;
-  width = half;
-  guard 1 < width -> stage, finish_pairs;
-finish_pairs:
-  a = 0;
-four:
-  b = a +% 1;
-  c = a +% 2;
-  d = a +% 3;
-  invoke synth_add(tmp, c, d) ?;
-  neg = a & 4;
-  if neg != 0 {
-    invoke synth_add(tmp, a, c) ?;
-    invoke synth_add(tmp, c, b) ?;
-    invoke synth_add(tmp, b, d) ?;
-  }
-  a = a +% 4;
-  guard a < 32 -> four, chains;
-chains:
-  base = 8;
-chain_base:
-  j = 0;
-chain:
-  left = j;
-  right = j +% 1;
-  invoke synth_chain(left) ?;
-  invoke synth_chain(right) ?;
-  left = left +% base;
-  right = right +% base;
-  invoke synth_add(tmp, left, right) ?;
-  j = j +% 1;
-  guard j < 7 -> chain, next_base;
-next_base:
-  base = base +% 16;
-  guard base < 32 -> chain_base, store_start;
-store_start:
-  i = 0;
-store:
-  shl(at, i, 2);
-  x = tmp.u32le[at];
-  guard i < 16 -> place, odd;
-odd:
-  guard i == 31 -> place, partner;
-partner:
-  key = i -% 16;
-  invoke synth_odd_partner(key) ?;
-  shl(at, key, 2);
-  y = tmp.u32le[at];
-  x = x +% y;
-place:
-  at = i;
-  invoke synth_destination(at) ?;
-  shl(at, at, 2);
-  invoke synth_put(out, at, big, x) ?;
-  i = i +% 1;
-  guard i < 32 -> store, done;
-done:
-  written = 32;
-  return ok;
-}
-end
+fn mp3_dct32_fixed(band:bytes, edit out tmp:mutbytes, big:word) -> written:word
+  n = band.len
+  guard 128 <= n
+  n = out.len
+  guard 128 <= n
+  n = tmp.len
+  guard 128 <= n
+  guard big <= 1
+  at = 0
+  load:
+  invoke synth_read(band, at, big, x) ?
+  tmp.u32le[at] = x
+  drop(x)
+  at +%= 4
+  guard at >= 128 else load
+  width = 32
+  row = 0
+  stage:
+  half = width >> 1
+  group = 0
+  neg = 0
+  block:
+  j = 0
+  pair:
+  key = row +% j
+  coeff = key
+  invoke synth_cos(coeff) ?
+  shift = key
+  invoke synth_shift(shift) ?
+  if neg != 0
+    coeff = 0 -% coeff
+  left = group +% j
+  right = group +% width -% 1 -% j
+  synth_pair(tmp, left, right, coeff, shift)?
+  j +%= 1
+  guard j >= half else pair
+  neg ^= 1
+  group +%= width
+  guard group >= 32 else block
+  row +%= half
+  width = half
+  guard 1 >= width else stage
+  a = 0
+  four:
+  b = a +% 1
+  c = a +% 2
+  d = a +% 3
+  synth_add(tmp, c, d)?
+  neg = a & 4
+  if neg != 0
+    synth_add(tmp, a, c)?
+    synth_add(tmp, c, b)?
+    synth_add(tmp, b, d)?
+  a +%= 4
+  guard a >= 32 else four
+  base = 8
+  chain_base:
+  j = 0
+  chain:
+  left = j
+  right = j +% 1
+  invoke synth_chain(left) ?
+  invoke synth_chain(right) ?
+  left +%= base
+  right +%= base
+  synth_add(tmp, left, right)?
+  j +%= 1
+  guard j >= 7 else chain
+  base +%= 16
+  guard base >= 32 else chain_base
+  i = 0
+  store:
+  at = i <<% 2
+  x = tmp.u32le[at]
+  guard i >= 16 else place
+  guard i != 31 else place
+  key = i -% 16
+  invoke synth_odd_partner(key) ?
+  at = key <<% 2
+  y = tmp.u32le[at]
+  x +%= y
+  place:
+  at = i
+  invoke synth_destination(at) ?
+  at <<%= 2
+  synth_put(out, at, big, x)?
+  i +%= 1
+  guard i >= 32 else store
+  written = 32
 
 # Each window tap advances by 64 native words through the mirrored history.
-private proc synth_dot in history:bytes pos:word window:word big:word value?:word ok = value err =
-surface frame {
-  let at:word, w:word, k:word, x:word, coeff:word, product:word, total:word;
-  shl(at, pos, 2);
-  w = window;
-  k = 0;
-  total = 0;
-tap:
-  invoke synth_read(history, at, big, x) ?;
-  coeff = w;
-  invoke synth_window(coeff) ?;
-  sar(coeff, coeff, 0, 32);
-  sar(x, x, 0, 32);
-  product = x *% coeff;
-  total = total +% product;
-  drop(x);
-  w = w +% 64;
-  at = at +% 256;
-  k = k +% 1;
-  guard k < 8 -> tap, done;
-done:
-  value = total;
-  return ok;
-}
-end
+private fn synth_dot(history:bytes, pos window big:word) -> value:word
+  at = pos <<% 2
+  w = window
+  k = 0
+  total = 0
+  tap:
+  invoke synth_read(history, at, big, x) ?
+  coeff = w
+  invoke synth_window(coeff) ?
+  sar(coeff, coeff, 0, 32)
+  sar(x, x, 0, 32)
+  product = x *% coeff
+  total +%= product
+  drop(x)
+  w +%= 64
+  at +%= 256
+  k +%= 1
+  guard k >= 8 else tap
+  value = total
 
 # Clip the signed shifted accumulator to 16 bits and carry its 24-bit
 # residual to the next sample in the synthesis filter's publication order.
-private proc synth_sample in out:mutbytes j:word stride:word big:word total:word residual?:word ok = residual err =
-surface frame {
-  let v:word, biased:word, at:word;
-  sar(v, total, 24, 64);
-  biased = v +% 0x8000;
-  biased = biased & 0xffffffff;
-  if !(biased <= 0xffff) {
-    sar(v, v, 31, 32);
-    v = v ^ 0x7fff;
-  }
-  v = v & 0xffff;
-  at = j *% stride;
-  shl(at, at, 1);
-  if big == 0 {
-    out.u16le[at] = v;
-    goto done;
-  }
-  out.u16be[at] = v;
-done:
-  residual = total & 0xffffff;
-  return ok;
-}
-end
+private fn synth_sample(out:mutbytes, j stride big total:word) -> residual:word
+  sar(v, total, 24, 64)
+  biased = v +% 0x8000 & 0xffffffff
+  if biased > 0xffff
+    sar(v, v, 31, 32)
+    v ^= 0x7fff
+  v &= 0xffff
+  at = j *% stride
+  at <<%= 1
+  if big == 0
+    out.u16le[at] = v
+    goto done
+  out.u16be[at] = v
+  done:
+  residual = total & 0xffffff
 
 # One channel's DCT ring has 512 words plus its wrap copy. offset indexes
 # the first 512. FFmpeg carries the dither across channels in decode order.
-proc mp3_synth_fixed in band:bytes history:mutbytes tmp:mutbytes pcm:mutbytes offset:word dither:word stride:word big:word next?:word residual?:word ok = next residual err =
-surface frame {
-  let n:word, need:word, k:word, src:word, dst:word, bits:word, j:word, pos:word, w:word, a:word, b:word, total:word, back:word, idx:word, count:word;
-  guard offset <= 480;
-  k = offset & 31;
-  guard k == 0;
-  guard dither <= 0xffffffff;
-  guard 1 <= stride;
-  guard stride <= 2;
-  guard big <= 1;
-  n = history.len;
-  guard 4096 <= n;
-  n = pcm.len;
-  need = stride *% 62;
-  need = need +% 2;
-  guard need <= n;
-  shl(src, offset, 2);
-  invoke mp3_dct32_fixed(band, history[src,128], tmp, big, count) ?;
-  dst = src +% 2048;
-  k = 0;
-mirror:
-  bits = history.u32le[src];
-  history.u32le[dst] = bits;
-  src = src +% 4;
-  dst = dst +% 4;
-  k = k +% 1;
-  guard k < 32 -> mirror, begin;
-begin:
-  sar(total, dither, 0, 32);
-  j = 0;
-front:
-  pos = offset +% 16;
-  pos = pos +% j;
-  invoke synth_dot(history, pos, j, big, a) ?;
-  pos = offset +% 48;
-  pos = pos -% j;
-  w = j +% 32;
-  invoke synth_dot(history, pos, w, big, b) ?;
-  total = total +% a;
-  total = total -% b;
-  invoke synth_sample(pcm, j, stride, big, total, back) ?;
-  total = back;
-  drop(a);
-  drop(b);
-  drop(back);
-  if j != 0 {
-    idx = 32 -% j;
-    pos = offset +% 16;
-    pos = pos +% j;
-    invoke synth_dot(history, pos, idx, big, a) ?;
-    pos = offset +% 48;
-    pos = pos -% j;
-    w = idx +% 32;
-    invoke synth_dot(history, pos, w, big, b) ?;
-    total = total -% a;
-    total = total -% b;
-    invoke synth_sample(pcm, idx, stride, big, total, back) ?;
-    total = back;
-    drop(a);
-    drop(b);
-    drop(back);
-  }
-  j = j +% 1;
-  guard j < 16 -> front, center;
-center:
-  pos = offset +% 32;
-  w = 48;
-  invoke synth_dot(history, pos, w, big, a) ?;
-  total = total -% a;
-  invoke synth_sample(pcm, j, stride, big, total, residual) ?;
-  next = offset -% 32;
-  next = next & 511;
-  return ok;
-}
-end
+fn mp3_synth_fixed(band:bytes, edit history tmp pcm:mutbytes, offset dither stride big:word) -> next residual:word
+  let a b back count:word
+  guard offset <= 480
+  k = offset & 31
+  guard k == 0
+  guard dither <= 0xffffffff
+  guard 1 <= stride
+  guard stride <= 2
+  guard big <= 1
+  n = history.len
+  guard 4096 <= n
+  n = pcm.len
+  need = stride *% 62 +% 2
+  guard need <= n
+  src = offset <<% 2
+  invoke mp3_dct32_fixed(band, history[src,128], tmp, big, count) ?
+  dst = src +% 2048
+  k = 0
+  mirror:
+  bits = history.u32le[src]
+  history.u32le[dst] = bits
+  src +%= 4
+  dst +%= 4
+  k +%= 1
+  guard k >= 32 else mirror
+  sar(total, dither, 0, 32)
+  j = 0
+  front:
+  pos = offset +% 16 +% j
+  a = synth_dot(history, pos, j, big)?
+  pos = offset +% 48 -% j
+  w = j +% 32
+  b = synth_dot(history, pos, w, big)?
+  total = total +% a -% b
+  back = synth_sample(pcm, j, stride, big, total)?
+  total = back
+  drop a, b, back
+  if j != 0
+    idx = 32 -% j
+    pos = offset +% 16 +% j
+    a = synth_dot(history, pos, idx, big)?
+    pos = offset +% 48 -% j
+    w = idx +% 32
+    b = synth_dot(history, pos, w, big)?
+    total = total -% a -% b
+    back = synth_sample(pcm, idx, stride, big, total)?
+    total = back
+    drop a, b, back
+  j +%= 1
+  guard j >= 16 else front
+  pos = offset +% 32
+  w = 48
+  a = synth_dot(history, pos, w, big)?
+  total -%= a
+  residual = synth_sample(pcm, j, stride, big, total)?
+  next = offset -% 32 & 511

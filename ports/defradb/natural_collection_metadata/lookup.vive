@@ -4,30 +4,19 @@ import ../natural_json_output/value.vive
 
 # Select the primary index. Name and version are also predicates on the
 # selected row; collection ID has an effect only when it selects the index.
-proc catalog_lookup_kind in name:word version:word collection:word inactive:word kind?:word ok = kind err =
-surface frame {
-  guard name == 0 -> by_version, named;
-named:
-  guard inactive == 0 -> use_name, by_version;
-by_version:
-  if version == 0 {
-    guard collection == 0 -> any, use_collection;
-  any:
-    guard name == 0 -> all, use_name;
-  all:
-    kind = 0;
-    return ok;
-  use_name:
-    kind = 1;
-    return ok;
-  }
-  kind = 2;
-  return ok;
-use_collection:
-  kind = 3;
-  return ok;
-}
-end
+fn catalog_lookup_kind(name version collection inactive:word) -> kind:word
+  guard name != 0 else by_version
+  guard inactive != 0 else use_name
+  by_version:
+  if version == 0
+    guard collection == 0 else use_collection
+    guard name == 0 else use_name
+    return 0
+    use_name:
+    return 1
+  return 2
+  use_collection:
+  kind = 3
 
 private table version_missing_text u8
   123 34 101 114 114 111 114 34 58 34 102 97 105 108 101 100 32 116 111 32 103 101 116 32 99 111 108 108 101 99 116 105 111 110 32 98 121 32 118 101 114 115 105 111 110 32 73 68 58 32 99 111 108 108 101 99 116 105 111 110 32 110 111 116 32 102 111 117 110 100 46 32 86 101 114 115 105 111 110 73 68 58 32
@@ -35,49 +24,42 @@ end
 
 # encoding/json emits an escaped replacement for each malformed input byte.
 # Valid text, including an actual U+FFFD, follows the usual JSON string rules.
-proc catalog_version_missing in id:bytes out:mutbytes written?:word ok = written err =
-surface frame {
-  let n:word, at:word, start:word, pos:word, byte:word, scalar:word, width:word, run:word, next:word;
-  pos = 0;
-prefix:
-  guard pos < 83 else begin;
-  byte = pos;
-  invoke version_missing_text(byte) ?;
-  out[pos] = byte;
-  pos = pos +% 1;
-  goto prefix;
-begin:
-  n = id.len;
-  at = 0;
-  start = 0;
-scan:
-  guard at < n else suffix;
-  invoke quote_rune(id, at, scalar, width) ?;
-  if width != 0 {
-    at = at +% width;
-    drop(scalar);
-    drop(width);
-    goto scan;
-  }
-  run = at -% start;
-  invoke json_string_content(id[start,run], out, pos, next) ?;
-  out.u32be[next] = 0x5c756666;
-  pos = next +% 4;
-  out.u16be[pos] = 0x6664;
-  pos = pos +% 2;
-  at = at +% 1;
-  start = at;
-  drop(next);
-  drop(scalar);
-  drop(width);
-  goto scan;
-suffix:
-  run = n -% start;
-  invoke json_string_content(id[start,run], out, pos, next) ?;
-  out.u16be[next] = 0x227d;
-  pos = next +% 2;
-  out[pos] = 10;
-  written = pos +% 1;
-  return ok;
-}
-end
+fn catalog_version_missing(id:bytes, edit out:mutbytes) -> written:word
+  let scalar width next:word
+  pos = 0
+  prefix:
+  guard pos < 83 else begin
+  byte = pos
+  invoke version_missing_text(byte) ?
+  out[pos] = byte
+  pos +%= 1
+  goto prefix
+  begin:
+  n = id.len
+  at = 0
+  start = 0
+  scan:
+  guard at < n else suffix
+  scalar, width = quote_rune(id, at)?
+  if width != 0
+    at +%= width
+    drop(scalar)
+    drop(width)
+    goto scan
+  run = at -% start
+  invoke json_string_content(id[start,run], out, pos, next) ?
+  out.u32be[next] = 0x5c756666
+  pos = next +% 4
+  out.u16be[pos] = 0x6664
+  pos +%= 2
+  at +%= 1
+  start = at
+  drop next, scalar, width
+  goto scan
+  suffix:
+  run = n -% start
+  invoke json_string_content(id[start,run], out, pos, next) ?
+  out.u16be[next] = 0x227d
+  pos = next +% 2
+  out[pos] = 10
+  written = pos +% 1

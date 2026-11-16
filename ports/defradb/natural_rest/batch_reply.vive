@@ -2,31 +2,25 @@
 import ../../../core/std/byte_copy.vive
 
 # Render the ordered IDs returned by one completed bulk creation.
-proc rest_batch_ids in ids:bytes out:mutbytes written?:word ok = written err =
-surface frame {
-  let size:word, start:word, at:word, copied:word;
-  size = ids.len;
-  start = 0;
-  at = 1;
-  out[0] = 91;
-  while start < size {
-    if start != 0 {
-      out[at] = 44;
-      at = at +% 1;
-    }
-    out[at] = 34;
-    at = at +% 1;
-    invoke byte_copy(ids[start,40], out[at,40], copied) ?;
-    at = at +% copied;
-    start = start +% copied;
-    drop(copied);
-    out[at] = 34;
-    at = at +% 1;
-  }
-  out[at] = 93;
-  at = at +% 1;
-  out[at] = 10;
-  written = at +% 1;
-  return ok;
-}
-end
+fn rest_batch_ids(ids:bytes, edit out:mutbytes) -> written:word
+  let copied:word
+  size = ids.len
+  start = 0
+  at = 1
+  out[0] = 91
+  while start < size
+    if start != 0
+      out[at] = 44
+      at +%= 1
+    out[at] = 34
+    at +%= 1
+    invoke byte_copy(ids[start,40], out[at,40], copied) ?
+    at +%= copied
+    start +%= copied
+    drop(copied)
+    out[at] = 34
+    at +%= 1
+  out[at] = 93
+  at +%= 1
+  out[at] = 10
+  written = at +% 1

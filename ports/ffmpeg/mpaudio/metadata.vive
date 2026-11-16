@@ -3,214 +3,169 @@ import frame.vive
 # The first physical Layer III frame can describe the following audio frames.
 # remaining is the file length measured from this frame's first byte, when
 # seekable=1. A pipe has no known size. Return 0 bytes to skip for ordinary audio.
-proc mp3_stream_tag in src:bytes seekable:word remaining:word info:mutbytes skip?:word ok = skip err =
-surface frame {
-  let n:word, size:word, raw:word, layer:word, index:word, lsf:word, channels:word, modeExt:word, crc:word;
-  let at:word, marker:word, flags:word, flag:word, end:word, frames:word, declared:word, kind:word, tagged:word;
-  let delay:word, padding:word, ahead:word, total:word, duration:word, discard:word, spf:word, seenSize:word, delta:word, threshold:word;
-  guard seekable <= 1;
-  size = info.len;
-  guard 48 <= size;
-  n = src.len;
-  raw = src.u32be[0];
-  invoke mpa_codes(raw, layer, index, lsf, channels, modeExt, crc) ?;
-  guard layer == 3;
-  select.eq(spf, lsf, 0, 1152, 576);
-  kind = 0;
-  frames = 0;
-  declared = 0;
-  tagged = 0;
-  delay = 0;
-  padding = 0;
+fn mp3_stream_tag(src:bytes, seekable remaining:word, info:mutbytes) -> skip:word
+  let layer index lsf channels modeExt crc:word
+  guard seekable <= 1
+  size = info.len
+  guard 48 <= size
+  n = src.len
+  raw = src.u32be[0]
+  layer, index, lsf, channels, modeExt, crc = mpa_codes(raw)?
+  guard layer == 3
+  select.eq(spf, lsf, 0, 1152, 576)
+  kind = 0
+  frames = 0
+  declared = 0
+  tagged = 0
+  delay = 0
+  padding = 0
   # The Xing offset used by the raw demuxer depends on version and channels.
   # It does not add the protection word even in a CRC-protected header.
-  select.eq(at, channels, 1, 17, 32);
-  if lsf != 0 {
-    select.eq(at, channels, 1, 9, 17);
-  }
-  at = at +% 4;
-  bytes.read(marker, src, at, u32be) else vbri;
-  if marker != 0x58696e67 {
-    guard marker == 0x496e666f -> cbr, vbri;
-  }
-  kind = 1;
-  goto read_flags;
-cbr:
-  kind = 2;
-read_flags:
-  at = at +% 4;
-  flags = src.u32be[at];
-  at = at +% 4;
-  flag = flags & 1;
-  if flag != 0 {
-    frames = src.u32be[at];
-    at = at +% 4;
-  }
-  flag = flags & 2;
-  guard flag == 0 -> toc, byte_count;
-byte_count:
-  declared = src.u32be[at];
-  at = at +% 4;
-  guard declared == 0 -> toc, size_policy;
-size_policy:
+  select.eq(at, channels, 1, 17, 32)
+  if lsf != 0
+    select.eq(at, channels, 1, 9, 17)
+  at +%= 4
+  bytes.read(marker, src, at, u32be) else vbri
+  if marker != 0x58696e67
+    guard marker == 0x496e666f -> cbr, vbri
+  kind = 1
+  goto read_flags
+  cbr:
+  kind = 2
+  read_flags:
+  at +%= 4
+  flags = src.u32be[at]
+  at +%= 4
+  flag = flags & 1
+  if flag != 0
+    frames = src.u32be[at]
+    at +%= 4
+  flag = flags & 2
+  guard flag != 0 else toc
+  declared = src.u32be[at]
+  at +%= 4
+  guard declared != 0 else toc
   # FFmpeg loses the declared frame count for a concatenated stream and on a
   # pipe with a size-bearing Xing tag. It still applies the encoder delay.
-  guard seekable == 0 -> forget, measured_size;
-measured_size:
-  guard remaining <= 4 -> toc, count_difference;
-count_difference:
-  seenSize = remaining -% 4;
-  guard seenSize <= declared -> toc, excess;
-excess:
-  delta = seenSize -% declared;
-  threshold = declared >> 4;
-  guard delta <= threshold -> toc, forget;
-forget:
-  frames = 0;
-toc:
-  flag = flags & 4;
-  if flag != 0 {
-    at = at +% 100;
-    guard at <= n;
-  }
-  flag = flags & 8;
-  if flag != 0 {
-    at = at +% 4;
-    guard at <= n;
-  }
-  bytes.read(marker, src, at, u32be) else vbri;
-  guard marker == 0x4c414d45 -> lame, lavf;
-lavf:
-  guard marker == 0x4c617666 -> lame, lavc;
-lavc:
-  guard marker == 0x4c617663 -> lame, vbri;
-lame:
+  guard seekable != 0 else forget
+  guard remaining > 4 else toc
+  seenSize = remaining -% 4
+  guard seenSize > declared else toc
+  delta = seenSize -% declared
+  threshold = declared >> 4
+  guard delta > threshold else toc
+  forget:
+  frames = 0
+  toc:
+  flag = flags & 4
+  if flag != 0
+    at +%= 100
+    guard at <= n
+  flag = flags & 8
+  if flag != 0
+    at +%= 4
+    guard at <= n
+  bytes.read(marker, src, at, u32be) else vbri
+  guard marker != 0x4c414d45 else lame
+  guard marker != 0x4c617666 else lame
+  guard marker == 0x4c617663 else vbri
+  lame:
   # Nine-byte encoder name, revision, lowpass, gain fields, flags and bitrate
   # precede the two packed 12-bit sample counts at offset 21.
-  at = at +% 21;
-  raw = src.u24be[at];
-  delay = raw >> 12;
-  padding = raw & 4095;
-  tagged = 1;
-vbri:
-  bytes.read(marker, src, 36, u32be) else totals;
-  guard marker == 0x56425249 -> vbri_version, totals;
-vbri_version:
-  raw = src.u16be[40];
-  guard raw == 1 -> vbri_counts, totals;
-vbri_counts:
-  declared = src.u32be[46];
-  frames = src.u32be[50];
-  kind = 3;
-totals:
-  ahead = 0;
-  discard = 0;
-  duration = 0;
-  if tagged != 0 {
-    ahead = delay +% 529;
-  }
-  total = frames *% spf;
-  guard frames == 0 -> recognized, has_count;
-has_count:
-  end = delay +% padding;
-  guard end <= total;
-  duration = total -% end;
-  guard tagged == 0 -> recognized, discard_boundary;
-discard_boundary:
-  end = total +% 529;
-  guard padding <= end;
-  discard = end -% padding;
-recognized:
-  guard frames == 0 -> size_only, publish;
-size_only:
-  guard declared == 0 -> no_tag, publish;
-no_tag:
-  kind = 0;
-publish:
-  info.u32le[0] = kind;
-  info.u32le[4] = frames;
-  info.u32le[8] = declared;
-  info.u32le[12] = tagged;
-  info.u32le[16] = delay;
-  info.u32le[20] = padding;
-  info.u32le[24] = ahead;
-  info.u32le[28] = spf;
-  info.u64le[32] = duration;
-  info.u64le[40] = discard;
-  select.eq(skip, kind, 0, 0, n);
-  return ok;
-}
-end
+  at +%= 21
+  raw = src.u24be[at]
+  delay = raw >> 12
+  padding = raw & 4095
+  tagged = 1
+  vbri:
+  bytes.read(marker, src, 36, u32be) else totals
+  guard marker == 0x56425249 else totals
+  raw = src.u16be[40]
+  guard raw == 1 else totals
+  declared = src.u32be[46]
+  frames = src.u32be[50]
+  kind = 3
+  totals:
+  ahead = 0
+  discard = 0
+  duration = 0
+  if tagged != 0
+    ahead = delay +% 529
+  total = frames *% spf
+  guard frames != 0 else recognized
+  end = delay +% padding
+  guard end <= total
+  duration = total -% end
+  guard tagged != 0 else recognized
+  end = total +% 529
+  guard padding <= end
+  discard = end -% padding
+  recognized:
+  guard frames == 0 else publish
+  guard declared == 0 else publish
+  kind = 0
+  publish:
+  info.u32le[0] = kind
+  info.u32le[4] = frames
+  info.u32le[8] = declared
+  info.u32le[12] = tagged
+  info.u32le[16] = delay
+  info.u32le[20] = padding
+  info.u32le[24] = ahead
+  info.u32le[28] = spf
+  info.u64le[32] = duration
+  info.u64le[40] = discard
+  select.eq(skip, kind, 0, 0, n)
 
 # Intersect a decoded frame with the presentation interval. FFmpeg can skip
 # more than a complete 576-sample MPEG-2 frame at the start. The last tag
 # frame count only trims packets that overlap the declared stream's end.
-proc mp3_present in sample:word count:word leading:word firstDiscard:word lastDiscard:word offset?:word keep?:word ok = offset keep err =
-surface frame {
-  let room:word, start:word, end:word;
-  room = 0xffffffffffffffff -% sample;
-  guard count <= room;
-  end = sample +% count;
-  select.lt(start, sample, leading, leading, sample);
-  select.lt(start, end, start, end, start);
-  guard firstDiscard == 0 -> result, tagged;
-tagged:
-  guard sample < lastDiscard -> tail, result;
-tail:
-  select.lt(end, firstDiscard, end, firstDiscard, end);
-result:
-  offset = start -% sample;
-  select.lt(end, end, start, start, end);
-  keep = end -% start;
-  return ok;
-}
-end
+fn mp3_present(sample count leading firstDiscard lastDiscard:word) -> offset keep:word
+  room = 0xffffffffffffffff -% sample
+  guard count <= room
+  end = sample +% count
+  select.lt(start, sample, leading, leading, sample)
+  select.lt(start, end, start, end, start)
+  guard firstDiscard != 0 else result
+  guard sample < lastDiscard else result
+  select.lt(end, firstDiscard, end, firstDiscard, end)
+  result:
+  offset = start -% sample
+  select.lt(end, end, start, start, end)
+  keep = end -% start
 
 # Raw MP3 demux timestamps are measured in 1/14,112,000 seconds. Every
 # accepted MPEG sample rate divides that clock exactly, including 11,025 Hz.
-proc mp3_clock in samples:word rate:word ticks?:word ok = ticks err =
-surface frame {
-  let ratio:word, remainder:word, maximum:word;
-  divmod(ratio, remainder, 14112000, rate) ?;
-  guard remainder == 0;
-  guard 0 < ratio;
-  divmod(maximum, remainder, 0xffffffffffffffff, ratio) ?;
-  guard samples <= maximum;
-  ticks = samples *% ratio;
-  return ok;
-}
-end
+fn mp3_clock(samples rate:word) -> ticks:word
+  divmod(ratio, remainder, 14112000, rate) ?
+  guard remainder == 0
+  guard 0 < ratio
+  divmod(maximum, remainder, 0xffffffffffffffff, ratio) ?
+  guard samples <= maximum
+  ticks = samples *% ratio
 
 # The raw MPEG parser keeps its last public packet duration during a rate or
 # version transition. The fourth consecutive new header confirms the change.
 # PCM still carries its actual current rate. No packet payload is inspected.
-proc mp3_parser_clock in packet:bytes samples:word rate:word prior:word waiting:word duration:word tick:word shape?:word nextWait?:word active?:word following?:word ok = shape nextWait active following err =
-surface frame {
-  let raw:word, header:word, wait:word, frame:word, room:word, clock:word;
-  guard waiting <= 3;
-  raw = packet.u32be[0];
-  header = raw & 0xfffe0c00;
-  wait = waiting;
-  frame = duration;
-  guard prior == 0 -> confirmed, previously;
-previously:
-  if header != prior {
-    wait = 3;
-  }
-  guard wait == 0 -> confirmed, hold;
-hold:
-  wait = wait -% 1;
-  goto advance;
-confirmed:
-  invoke mp3_clock(samples, rate, clock) ?;
-  frame = clock;
-advance:
-  room = 0xffffffffffffffff -% tick;
-  guard frame <= room;
-  shape = header;
-  nextWait = wait;
-  active = frame;
-  following = tick +% frame;
-  return ok;
-}
-end
+fn mp3_parser_clock(packet:bytes, samples rate prior waiting duration tick:word) -> shape nextWait active following:word
+  let clock:word
+  guard waiting <= 3
+  header = (packet.u32be[0]) & 0xfffe0c00
+  wait = waiting
+  frame = duration
+  guard prior != 0 else confirmed
+  if header != prior
+    wait = 3
+  guard wait != 0 else confirmed
+  wait -%= 1
+  goto advance
+  confirmed:
+  clock = mp3_clock(samples, rate)?
+  frame = clock
+  advance:
+  room = 0xffffffffffffffff -% tick
+  guard frame <= room
+  shape = header
+  nextWait = wait
+  active = frame
+  following = tick +% frame

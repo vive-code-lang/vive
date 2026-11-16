@@ -2,142 +2,127 @@
 
 # Offsets count edge entries, not bytes. Validate the whole CSR, including
 # disconnected rows, before using the caller's mutable workspace.
-private proc causal_shape in availability:bytes offsets:bytes edges:bytes ok = err =
-surface frame {
-  let nodes:word, size:word, rem:word, words:word, entries:word, i:word, at:word, before:word, after:word, value:word;
-  nodes = availability.len;
-  size = offsets.len;
-  rem = size & 7;
-  guard rem == 0;
-  words = size >> 3;
-  guard 0 < words;
-  words = words -% 1;
-  guard words == nodes;
-  size = edges.len;
-  rem = size & 7;
-  guard rem == 0;
-  entries = size >> 3;
-  before = offsets.u64le[0];
-  guard before == 0;
-  i = 0;
-offset:
-  guard i < nodes else last;
-  value = availability[i];
-  guard value <= 2;
-  i = i +% 1;
-  shl(at, i, 3);
-  after = offsets.u64le[at];
-  guard before <= after;
-  before = after;
-  goto offset;
-last:
-  guard before == entries;
-  i = 0;
-edge:
-  guard i < entries else done;
-  shl(at, i, 3);
-  value = edges.u64le[at];
-  guard value < nodes;
-  i = i +% 1;
-  goto edge;
-done:
-  return ok;
-}
-end
+private fn causal_shape(availability offsets edges:bytes)
+  nodes = availability.len
+  size = offsets.len
+  rem = size & 7
+  guard rem == 0
+  words = size >> 3
+  guard 0 < words
+  words -%= 1
+  guard words == nodes
+  size = edges.len
+  rem = size & 7
+  guard rem == 0
+  entries = size >> 3
+  before = offsets.u64le[0]
+  guard before == 0
+  i = 0
+  offset:
+  guard i < nodes else last
+  value = availability[i]
+  guard value <= 2
+  i +%= 1
+  at = i <<% 3
+  after = offsets.u64le[at]
+  guard before <= after
+  before = after
+  goto offset
+  last:
+  guard before == entries
+  i = 0
+  edge:
+  guard i < entries else done
+  at = i <<% 3
+  value = edges.u64le[at]
+  guard value < nodes
+  i +%= 1
+  goto edge
+  done:
 
 # DFS follows heads then named links in the order supplied by the caller.
 # Each stack row holds (node, next edge). Black nodes were already emitted.
-proc causal_order in availability:bytes offsets:bytes edges:bytes root:word max_depth:word fuel:word marks:mutbytes stack:mutbytes order:mutbytes status?:word count?:word problem?:word ok = status count problem err =
-surface frame {
-  let nodes:word, cap:word, i:word, depth:word, used:word, node:word, state:word, slot:word, cursor:word, edge:word, limit:word, at:word, code:word;
-  nodes = availability.len;
-  guard root < nodes;
-  cap = marks.len;
-  guard nodes <= cap;
-  cap = stack.len;
-  cap = cap >> 4;
-  guard nodes <= cap;
-  cap = order.len;
-  cap = cap >> 3;
-  guard nodes <= cap;
-  invoke causal_shape(availability, offsets, edges) ?;
-  i = 0;
-clear:
-  guard i < nodes else start;
-  marks[i] = 0;
-  i = i +% 1;
-  goto clear;
-start:
-  depth = 0;
-  used = 0;
-  node = root;
-visit:
-  guard 0 < fuel else out_of_fuel;
-  fuel = fuel -% 1;
-  guard depth < max_depth else too_deep;
-  state = availability[node];
-  if state != 1 {
-    guard state == 0 -> missing, invalid;
-  }
-  shl(slot, depth, 4);
-  stack.u64le[slot] = node;
-  cursor = slot +% 8;
-  shl(at, node, 3);
-  edge = offsets.u64le[at];
-  stack.u64le[cursor] = edge;
-  marks[node] = 1;
-  depth = depth +% 1;
-top:
-  guard 0 < depth else ready;
-  slot = depth -% 1;
-  shl(slot, slot, 4);
-  node = stack.u64le[slot];
-  cursor = slot +% 8;
-  edge = stack.u64le[cursor];
-  shl(at, node, 3);
-  at = at +% 8;
-  limit = offsets.u64le[at];
-  guard edge < limit else finish_node;
-  shl(at, edge, 3);
-  node = edges.u64le[at];
-  guard 0 < fuel else out_of_fuel;
-  fuel = fuel -% 1;
-  edge = edge +% 1;
-  stack.u64le[cursor] = edge;
-  state = marks[node];
-  guard state == 0 -> visit, seen;
-seen:
-  guard state == 1 -> cycle, top;
-finish_node:
-  marks[node] = 2;
-  shl(at, used, 3);
-  order.u64le[at] = node;
-  used = used +% 1;
-  depth = depth -% 1;
-  goto top;
-ready:
-  status = 0;
-  count = used;
-  problem = root;
-  return ok;
-missing:
-  code = 1;
-  goto failed;
-invalid:
-  code = 2;
-  goto failed;
-cycle:
-  code = 3;
-  goto failed;
-too_deep:
-  code = 4;
-  goto failed;
-out_of_fuel:
-  code = 5;
-failed:
-  status = code;
-  count = 0;
-  problem = node;
-  return ok;
-}
-end
+fn causal_order(availability offsets edges:bytes, root max_depth:word, edit fuel:word, marks stack order:mutbytes) -> status count problem:word
+  nodes = availability.len
+  guard root < nodes
+  cap = marks.len
+  guard nodes <= cap
+  cap = stack.len
+  cap >>= 4
+  guard nodes <= cap
+  cap = order.len
+  cap >>= 3
+  guard nodes <= cap
+  causal_shape(availability, offsets, edges)?
+  i = 0
+  clear:
+  guard i < nodes else start
+  marks[i] = 0
+  i +%= 1
+  goto clear
+  start:
+  depth = 0
+  used = 0
+  node = root
+  visit:
+  guard 0 < fuel else out_of_fuel
+  fuel -%= 1
+  guard depth < max_depth else too_deep
+  state = availability[node]
+  if state != 1
+    guard state == 0 -> missing, invalid
+  slot = depth <<% 4
+  stack.u64le[slot] = node
+  cursor = slot +% 8
+  at = node <<% 3
+  edge = offsets.u64le[at]
+  stack.u64le[cursor] = edge
+  marks[node] = 1
+  depth +%= 1
+  top:
+  guard 0 < depth else ready
+  slot = depth -% 1
+  slot <<%= 4
+  node = stack.u64le[slot]
+  cursor = slot +% 8
+  edge = stack.u64le[cursor]
+  at = node <<% 3
+  at +%= 8
+  limit = offsets.u64le[at]
+  guard edge < limit else finish_node
+  at = edge <<% 3
+  node = edges.u64le[at]
+  guard 0 < fuel else out_of_fuel
+  fuel -%= 1
+  edge +%= 1
+  stack.u64le[cursor] = edge
+  state = marks[node]
+  guard state != 0 else visit
+  guard state == 1 -> cycle, top
+  finish_node:
+  marks[node] = 2
+  at = used <<% 3
+  order.u64le[at] = node
+  used +%= 1
+  depth -%= 1
+  goto top
+  ready:
+  return 0, used, root
+  missing:
+  code = 1
+  goto failed
+  invalid:
+  code = 2
+  goto failed
+  cycle:
+  code = 3
+  goto failed
+  too_deep:
+  code = 4
+  goto failed
+  out_of_fuel:
+  code = 5
+  failed:
+  status = code
+  count = 0
+  problem = node

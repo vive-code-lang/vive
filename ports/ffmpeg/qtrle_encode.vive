@@ -1,73 +1,52 @@
 # A unit is one packed RGB/ARGB pixel, or four GRAY8 samples. The scratch
 # entry has a 32-bit suffix cost and a two-byte (wire opcode, run length) pair.
-private proc qtre_layout in width:word height:word depth:word groups?:word unit?:word work?:word bound?:word ok = groups unit work bound err =
-surface frame {
-  let spare:word, row:word, marks:word, g:word, u:word, scratch:word, limit:word;
-  guard 0 < width;
-  guard width <= 0x7fffffff;
-  guard 0 < height;
-  guard height <= 0x7fffffff;
-  g = width;
-  if depth == 40 {
-    divmod(g, spare, width, 4) ?;
-    guard spare == 0;
-    u = 4;
-    goto sizes;
-  }
-  if depth == 16 {
-    u = 2;
-    goto sizes;
-  }
-  if depth == 24 {
-    u = 3;
-    goto sizes;
-  }
-  guard depth == 32;
-  u = 4;
-sizes:
-  scratch = g +% 1;
-  scratch = scratch *% 8;
-  row = g *% u;
-  guard row <= 0x7fffffff;
-  limit = row *% height;
-  guard limit <= 0x7fffffff;
-  limit = limit *% 2;
-  divmod(marks, spare, g, 127) ?;
-  limit = limit +% marks;
-  marks = height *% 2;
-  limit = limit +% marks;
-  limit = limit +% 16;
-  guard limit <= 0x7fffffff;
-  groups = g;
-  unit = u;
-  work = scratch;
-  bound = limit;
-  return ok;
-}
-end
+private fn qtre_layout(width height depth:word) -> groups unit work bound:word
+  guard 0 < width
+  guard width <= 0x7fffffff
+  guard 0 < height
+  guard height <= 0x7fffffff
+  g = width
+  if depth == 40
+    divmod(g, spare, width, 4) ?
+    guard spare == 0
+    u = 4
+    goto sizes
+  if depth == 16
+    u = 2
+    goto sizes
+  if depth == 24
+    u = 3
+    goto sizes
+  guard depth == 32
+  u = 4
+  sizes:
+  scratch = (g +% 1) *% 8
+  row = g *% u
+  guard row <= 0x7fffffff
+  limit = row *% height
+  guard limit <= 0x7fffffff
+  limit *%= 2
+  divmod(marks, spare, g, 127) ?
+  limit +%= marks
+  marks = height *% 2
+  limit = limit +% marks +% 16
+  guard limit <= 0x7fffffff
+  groups = g
+  unit = u
+  work = scratch
+  bound = limit
 
-proc qtrle_encode_sizes in width:word height:word depth:word work?:word bound?:word ok = work bound err =
-surface frame {
-  let groups:word, unit:word;
-  invoke qtre_layout(width, height, depth, groups, unit, work, bound) ?;
-  return ok;
-}
-end
+fn qtrle_encode_sizes(width height depth:word) -> work bound:word
+  let groups unit:word
+  groups, unit, work, bound = qtre_layout(width, height, depth)?
 
-private proc qtre_plane in src:bytes height:word row:word pitch:word flipped:word ok = err =
-surface frame {
-  let extent:word, n:word;
-  guard flipped <= 1;
-  guard row <= pitch;
-  guard pitch <= 0x80000000;
-  extent = height -% 1;
-  extent = extent *% pitch;
-  extent = extent +% row;
-  n = src.len;
-  guard extent <= n;
-  return ok;
-}
-end
+private fn qtre_plane(src:bytes, height row pitch flipped:word)
+  guard flipped <= 1
+  guard row <= pitch
+  guard pitch <= 0x80000000
+  extent = (height -% 1) *% pitch +% row
+  n = src.len
+  guard extent <= n
 
 private proc qtre_offset in y:word height:word pitch:word flipped:word at?:word ok = at err =
 surface {
@@ -76,335 +55,270 @@ surface {
 }
 end
 
-private proc qtre_equal in src:bytes prev:bytes a:word b:word count:word equal?:word ok = equal err =
-surface frame {
-  let x:word, y:word, left:word, cur:word, old:word;
-  left = count;
-  cur = a;
-  old = b;
-wide:
-  guard left < 8 -> tail, next;
-next:
-  x = src.u64le[cur];
-  y = prev.u64le[old];
-  guard x == y -> advance, different;
-advance:
-  cur = cur +% 8;
-  old = old +% 8;
-  left = left -% 8;
-  goto wide;
-tail:
-  if left != 0 {
-    x = src[cur];
-    y = prev[old];
-    guard x == y -> step, different;
-  step:
-    cur = cur +% 1;
-    old = old +% 1;
-    left = left -% 1;
-    goto tail;
-  }
-  equal = 1;
-  return ok;
-different:
-  equal = 0;
-  return ok;
-}
-end
+private fn qtre_equal(src prev:bytes, a b count:word) -> equal:word
+  left = count
+  cur = a
+  old = b
+  wide:
+  guard left >= 8 else tail
+  x = src.u64le[cur]
+  y = prev.u64le[old]
+  guard x == y else different
+  cur +%= 8
+  old +%= 8
+  left -%= 8
+  goto wide
+  tail:
+  if left != 0
+    x = src[cur]
+    y = prev[old]
+    guard x == y else different
+    cur +%= 1
+    old +%= 1
+    left -%= 1
+    goto tail
+  return 1
+  different:
+  equal = 0
 
-private proc qtre_matching_row in src:bytes prev:bytes row:word y:word height:word pitch:word flipped:word oldPitch:word oldFlip:word equal?:word ok = equal err =
-surface frame {
-  let a:word, b:word;
-  invoke qtre_offset(y, height, pitch, flipped, a) ?;
-  invoke qtre_offset(y, height, oldPitch, oldFlip, b) ?;
-  invoke qtre_equal(src, prev, a, b, row, equal) ?;
-  return ok;
-}
-end
+private fn qtre_matching_row(src prev:bytes, row y height pitch flipped oldPitch oldFlip:word) -> equal:word
+  let a b:word
+  invoke qtre_offset(y, height, pitch, flipped, a) ?
+  invoke qtre_offset(y, height, oldPitch, oldFlip, b) ?
+  equal = qtre_equal(src, prev, a, b, row)?
 
-private proc qtre_pixel in src:bytes at:word unit:word value?:word ok = value err =
-surface {
-  if unit == 2 { return Word(src.u16be[at]); }
-  if unit == 3 { return Word(src.u24be[at]); }
-  return Word(src.u32be[at]);
-}
-end
+private fn qtre_pixel(src:bytes, at unit:word) -> value:word
+  if unit == 2 return Word(src.u16be[at])
+  if unit == 3 return Word(src.u24be[at])
+  return Word(src.u32be[at])
 
 # Work right to left, just as the wire format charges for commands. A leading
 # skip uses one byte. Interior skips use two. On a cost tie a skip beats a
 # repeat, and a newly found literal suffix beats an equally cheap older one.
-private proc qtre_plan in src:bytes prev:bytes work:mutbytes base:word previous:word width:word unit:word key:word ok = err =
-surface frame {
-  let i:word, j:word, at:word, here:word, neighbor:word, other:word, skip:word, repeat:word, best:word, bestAt:word, next:word, nextAt:word, bulk:word, cost:word, skipcost:word, code:word, step:word;
-  i = width;
-  at = i *% 8;
-  work.u32le[at] = 0;
-  best = 0x3fffffff;
-  next = best;
-  bestAt = width;
-  nextAt = width;
-  bulk = unit +% 1;
-  skip = 0;
-  repeat = 0;
-  neighbor = 0;
-reverse:
-  i = i -% 1;
-  j = i +% 127;
-  if j < bestAt {
-    best = next;
-    bestAt = nextAt;
-    next = 0x3fffffff;
-    nextAt = width;
-  }
-  if i == 0 {
-    bulk = bulk +% 1;
-    best = best +% 1;
-    next = next +% 1;
-  }
-  j = i +% 1;
-  at = j *% 8;
-  cost = work.u32le[at];
-  cost = cost +% bulk;
-  guard cost <= next -> contender, current;
-contender:
-  if cost <= best {
-    next = 0x3fffffff;
-    best = cost;
-    bestAt = j;
-    goto current;
-  }
-  next = cost;
-  nextAt = j;
-current:
-  at = i *% unit;
-  j = base +% at;
-  invoke qtre_pixel(src, j, unit, here) ?;
-  guard key == 1 -> no_skip, compare_old;
-compare_old:
-  j = previous +% at;
-  invoke qtre_pixel(prev, j, unit, other) ?;
-  j = here == other;
-  drop(other);
-  guard j == 1 -> does_skip, no_skip;
-does_skip:
-  skip = skip +% 1;
-  select.le(skip, skip, 254, skip, 254);
-  at = i +% skip;
-  at = at *% 8;
-  skipcost = work.u32le[at];
-  skipcost = skipcost +% 2;
-  guard i == 0 -> first_skip, repeated;
-first_skip:
-  skipcost = skipcost -% 1;
-  goto repeated;
-no_skip:
-  skip = 0;
-  skipcost = 0;
-repeated:
-  guard repeat == 0 -> one, same;
-same:
-  guard here == neighbor -> more, one;
-more:
-  repeat = repeat +% 1;
-  select.le(repeat, repeat, 128, repeat, 128);
-  goto compare;
-one:
-  repeat = 1;
-  goto skip_or_bulk;
-compare:
-  at = i +% repeat;
-  at = at *% 8;
-  cost = work.u32le[at];
-  cost = cost +% unit;
-  cost = cost +% 1;
-  if i == 0 {
-    cost = cost +% 1;
-  }
-  guard skip == 0 -> use_repeat, compare_cost;
-compare_cost:
-  guard cost < skipcost -> use_repeat, use_skip;
-use_repeat:
-  code = 256 -% repeat;
-  step = repeat;
-  goto save;
-skip_or_bulk:
-  guard skip == 0 -> use_bulk, use_skip;
-use_skip:
-  cost = skipcost;
-  code = 0;
-  step = skip;
-  goto save;
-use_bulk:
-  cost = best;
-  step = bestAt -% i;
-  code = step;
-save:
-  at = i *% 8;
-  work.u32le[at] = cost;
-  at = at +% 4;
-  shl(code, code, 8);
-  code = code +% step;
-  work.u16be[at] = code;
-  neighbor = here;
-  drop(here);
-  best = best +% unit;
-  next = next +% unit;
-  guard i == 0 -> done, reverse;
-done:
-  return ok;
-}
-end
+private fn qtre_plan(src prev:bytes, work:mutbytes, base previous width unit key:word)
+  let here other:word
+  i = width
+  at = i *% 8
+  work.u32le[at] = 0
+  best = 0x3fffffff
+  next = best
+  bestAt = width
+  nextAt = width
+  bulk = unit +% 1
+  skip = 0
+  repeat = 0
+  neighbor = 0
+  reverse:
+  i -%= 1
+  j = i +% 127
+  if j < bestAt
+    best = next
+    bestAt = nextAt
+    next = 0x3fffffff
+    nextAt = width
+  if i == 0
+    bulk +%= 1
+    best +%= 1
+    next +%= 1
+  j = i +% 1
+  at = j *% 8
+  cost = work.u32le[at]
+  cost +%= bulk
+  guard cost <= next else current
+  if cost <= best
+    next = 0x3fffffff
+    best = cost
+    bestAt = j
+    goto current
+  next = cost
+  nextAt = j
+  current:
+  at = i *% unit
+  j = base +% at
+  invoke qtre_pixel(src, j, unit, here) ?
+  guard key != 1 else no_skip
+  j = previous +% at
+  invoke qtre_pixel(prev, j, unit, other) ?
+  j = here == other
+  drop(other)
+  guard j == 1 else no_skip
+  skip +%= 1
+  select.le(skip, skip, 254, skip, 254)
+  at = (i +% skip) *% 8
+  skipcost = work.u32le[at]
+  skipcost +%= 2
+  guard i == 0 else repeated
+  skipcost -%= 1
+  goto repeated
+  no_skip:
+  skip = 0
+  skipcost = 0
+  repeated:
+  guard repeat != 0 else one
+  guard here == neighbor else one
+  repeat +%= 1
+  select.le(repeat, repeat, 128, repeat, 128)
+  goto compare
+  one:
+  repeat = 1
+  goto skip_or_bulk
+  compare:
+  at = (i +% repeat) *% 8
+  cost = work.u32le[at]
+  cost = cost +% unit +% 1
+  if i == 0
+    cost +%= 1
+  guard skip != 0 else use_repeat
+  guard cost < skipcost else use_skip
+  use_repeat:
+  code = 256 -% repeat
+  step = repeat
+  goto save
+  skip_or_bulk:
+  guard skip != 0 else use_bulk
+  use_skip:
+  cost = skipcost
+  code = 0
+  step = skip
+  goto save
+  use_bulk:
+  cost = best
+  step = bestAt -% i
+  code = step
+  save:
+  at = i *% 8
+  work.u32le[at] = cost
+  at +%= 4
+  code <<%= 8
+  code +%= step
+  work.u16be[at] = code
+  neighbor = here
+  drop(here)
+  best +%= unit
+  next +%= unit
+  guard i == 0 else reverse
 
-private proc qtre_emit in src:bytes work:bytes dst:mutbytes base:word width:word unit:word depth:word pos:word out?:word ok = out err =
-surface frame {
-  let i:word, choice:word, code:word, step:word, at:word, copies:word, value:word;
-  i = 0;
-  choice = work.u16be[4];
-  if choice < 256 {
-    i = choice;
-    choice = choice +% 1;
-    dst[pos] = choice;
-    goto start;
-  }
-  dst[pos] = 1;
-start:
-  pos = pos +% 1;
-  while i != width {
-    at = i *% 8;
-    at = at +% 4;
-    choice = work.u16be[at];
-    code = choice >> 8;
-    step = choice & 255;
-    dst[pos] = code;
-    pos = pos +% 1;
-    if code == 0 {
-      value = step +% 1;
-      dst[pos] = value;
-      drop(value);
-      pos = pos +% 1;
-      goto advance;
-    }
-    select.lt(copies, code, 128, step, 1);
-    at = i *% unit;
-    at = at +% base;
-  pixel:
-    invoke qtre_pixel(src, at, unit, value) ?;
-    if depth == 40 {
-      value = value ^ 0xffffffff;
-    }
-    if unit == 2 {
-      dst.u16be[pos] = value;
-      goto next;
-    }
-    if unit == 3 {
-      dst.u24be[pos] = value;
-      goto next;
-    }
-    dst.u32be[pos] = value;
-  next:
-    drop(value);
-    pos = pos +% unit;
-    at = at +% unit;
-    copies = copies -% 1;
-    guard copies == 0 -> advance, pixel;
-  advance:
-    i = i +% step;
-  }
-  dst[pos] = 255;
-  out = pos +% 1;
-  return ok;
-}
-end
+private fn qtre_emit(src work:bytes, dst:mutbytes, base width unit depth:word, edit pos:word) -> out:word
+  i = 0
+  choice = work.u16be[4]
+  if choice < 256
+    i = choice
+    choice +%= 1
+    dst[pos] = choice
+    goto start
+  dst[pos] = 1
+  start:
+  pos +%= 1
+  while i != width
+    at = i *% 8 +% 4
+    choice = work.u16be[at]
+    code = choice >> 8
+    step = choice & 255
+    dst[pos] = code
+    pos +%= 1
+    if code == 0
+      value = step +% 1
+      dst[pos] = value
+      drop(value)
+      pos +%= 1
+      goto advance
+    select.lt(copies, code, 128, step, 1)
+    at = i *% unit +% base
+    pixel:
+    invoke qtre_pixel(src, at, unit, value) ?
+    if depth == 40
+      value ^= 0xffffffff
+    if unit == 2
+      dst.u16be[pos] = value
+      goto next
+    if unit == 3
+      dst.u24be[pos] = value
+      goto next
+    dst.u32be[pos] = value
+    next:
+    drop(value)
+    pos +%= unit
+    at +%= unit
+    copies -%= 1
+    guard copies == 0 else pixel
+    advance:
+    i +%= step
+  dst[pos] = 255
+  out = pos +% 1
 
 # Plan the changed row range and emit a complete packet before the adapter
 # publishes it or replaces the previous AVFrame reference.
-proc qtrle_encode in src:bytes prev:bytes work:mutbytes dst:mutbytes width:word height:word pitch:word flipped:word oldPitch:word oldFlip:word depth:word ordinal:word gop:word size?:word key?:word ok = size key err =
-surface frame {
-  let groups:word, unit:word, scratch:word, bound:word, n:word, row:word, first:word, end:word, y:word, a:word, b:word, same:word, field:word, pos:word, intra:word, newPos:word;
-  invoke qtre_layout(width, height, depth, groups, unit, scratch, bound) ?;
-  n = work.len;
-  guard scratch <= n;
-  n = dst.len;
-  guard bound <= n;
-  row = groups *% unit;
-  invoke qtre_plane(src, height, row, pitch, flipped) ?;
-  first = 0;
-  end = height;
-  n = prev.len;
-  guard n == 0 -> keyframe, schedule;
-schedule:
-  guard gop == 0 -> keyframe, gop_at;
-gop_at:
-  divmod(y, field, ordinal, gop) ?;
-  guard field == 0 -> keyframe, delta;
-keyframe:
-  intra = 1;
-  goto header;
-delta:
-  intra = 0;
-  invoke qtre_plane(prev, height, row, oldPitch, oldFlip) ?;
-prefix:
-  guard first == height -> header, compare_first;
-compare_first:
-  invoke qtre_matching_row(src, prev, row, first, height, pitch, flipped, oldPitch, oldFlip, same) ?;
-  field = same;
-  drop(same);
-  guard field == 0 -> suffix, next_first;
-next_first:
-  first = first +% 1;
-  goto prefix;
-suffix:
-  y = end -% 1;
-  invoke qtre_matching_row(src, prev, row, y, height, pitch, flipped, oldPitch, oldFlip, same) ?;
-  field = same;
-  drop(same);
-  guard field == 0 -> header, trim;
-trim:
-  end = y;
-  goto suffix;
-header:
-  pos = 6;
-  guard first == height -> whole, full;
-full:
-  guard first == 0 -> last, partial;
-last:
-  guard end == height -> whole, partial;
-whole:
-  dst.u16be[4] = 0;
-  goto rows;
-partial:
-  dst.u16be[4] = 8;
-  field = first & 65535;
-  dst.u16be[6] = field;
-  dst.u16be[8] = 0;
-  field = end -% first;
-  field = field & 65535;
-  dst.u16be[10] = field;
-  dst.u16be[12] = 0;
-  pos = 14;
-rows:
-  y = first;
-  while y != end {
-    invoke qtre_offset(y, height, pitch, flipped, a) ?;
-    if intra == 1 {
-      b = 0;
-      goto plan;
-    }
-    invoke qtre_offset(y, height, oldPitch, oldFlip, b) ?;
-  plan:
-    invoke qtre_plan(src, prev, work, a, b, groups, unit, intra) ?;
-    invoke qtre_emit(src, work, dst, a, groups, unit, depth, pos, newPos) ?;
-    pos = newPos;
-    drop(newPos);
-    drop(a);
-    drop(b);
-    y = y +% 1;
-  }
-  dst[pos] = 0;
-  n = pos +% 1;
-  dst.u32be[0] = n;
-  size = n;
-  key = intra;
-  return ok;
-}
-end
+fn qtrle_encode(src prev:bytes, edit work dst:mutbytes, width height pitch flipped oldPitch oldFlip depth ordinal gop:word) -> size key:word
+  let groups unit scratch bound a same newPos:word
+  groups, unit, scratch, bound = qtre_layout(width, height, depth)?
+  n = work.len
+  guard scratch <= n
+  n = dst.len
+  guard bound <= n
+  row = groups *% unit
+  qtre_plane(src, height, row, pitch, flipped)?
+  first = 0
+  end = height
+  n = prev.len
+  guard n != 0 else keyframe
+  guard gop != 0 else keyframe
+  divmod(y, field, ordinal, gop) ?
+  guard field == 0 else delta
+  keyframe:
+  intra = 1
+  goto header
+  delta:
+  intra = 0
+  qtre_plane(prev, height, row, oldPitch, oldFlip)?
+  prefix:
+  guard first != height else header
+  same = qtre_matching_row(src, prev, row, first, height, pitch, flipped, oldPitch, oldFlip)?
+  field = same
+  drop(same)
+  guard field != 0 else suffix
+  first +%= 1
+  goto prefix
+  suffix:
+  y = end -% 1
+  same = qtre_matching_row(src, prev, row, y, height, pitch, flipped, oldPitch, oldFlip)?
+  field = same
+  drop(same)
+  guard field != 0 else header
+  end = y
+  goto suffix
+  header:
+  pos = 6
+  guard first != height else whole
+  guard first == 0 else partial
+  guard end == height else partial
+  whole:
+  dst.u16be[4] = 0
+  goto rows
+  partial:
+  dst.u16be[4] = 8
+  field = first & 65535
+  dst.u16be[6] = field
+  dst.u16be[8] = 0
+  field = end -% first & 65535
+  dst.u16be[10] = field
+  dst.u16be[12] = 0
+  pos = 14
+  rows:
+  y = first
+  while y != end
+    invoke qtre_offset(y, height, pitch, flipped, a) ?
+    if intra == 1
+      b = 0
+      goto plan
+    invoke qtre_offset(y, height, oldPitch, oldFlip, b) ?
+    plan:
+    qtre_plan(src, prev, work, a, b, groups, unit, intra)?
+    newPos = qtre_emit(src, work, dst, a, groups, unit, depth, edit pos)?
+    pos = newPos
+    drop newPos, a, b
+    y +%= 1
+  dst[pos] = 0
+  n = pos +% 1
+  dst.u32be[0] = n
+  size = n
+  key = intra

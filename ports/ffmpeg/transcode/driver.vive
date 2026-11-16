@@ -1,185 +1,152 @@
 import media.vive
 
-private proc first_video in input:Input chosen?:word ok = chosen err =
-surface frame {
-  let n:word, i:word, video:word;
-  invoke stream_count(input, n) else failed;
-  i = 0;
-next:
-  guard i < n else failed;
-  invoke stream_video(input, i, video) else failed;
-  if video != 1 {
-    drop(video);
-    i = i +% 1;
-    goto next;
-  }
-  chosen = i;
-  return ok;
-failed:
-  return err;
-}
-end
+private fn first_video(edit input:Input) -> chosen:word
+  let n video:word
+  invoke stream_count(input, n) ?
+  i = 0
+  next:
+  guard i < n
+  invoke stream_video(input, i, video) ?
+  if video != 1
+    drop(video)
+    i +%= 1
+    goto next
+  return i
 
 # Success means one frame was written. On refusal, 0 = EOF, 1 = AGAIN, 2 = error.
-private proc emit_one in decoder:Decoder output:Output shell:EmptyFrame fmt:word why?:word ok = err = why
-surface frame {
-  let frame:Frame;
-  invoke frame_receive(decoder, shell, frame, why) else failed;
-  invoke frame_output(output, frame, fmt, shell) else write_failed;
-  return ok;
-write_failed:
-  why = 2;
-failed:
-  return err;
-}
-end
+private fn emit_one(edit decoder:Decoder, edit output:Output, edit shell:EmptyFrame, edit fmt:word) ! why:word
+  let frame:Frame
+  invoke frame_receive(decoder, shell, frame, why) else failed
+  invoke frame_output(output, frame, fmt, shell) else write_failed
+  return
+  write_failed:
+  why = 2
+  failed:
+  fail
 
-private proc pump in input:Input decoder:Decoder output:Output empty:EmptyPacket shell:EmptyFrame chosen:word fmt:word limit:word frames?:word ok = frames err =
-surface frame {
-  let packet:Packet, sent:SentPacket, index:word, why:word, total:word;
-  total = 0;
-read:
-  invoke packet_read(input, empty, packet, index, why) else input_ended;
-  if index != chosen {
-    drop(index);
-    invoke discard_packet(packet, empty) else failed;
-    goto read;
-  }
-  drop(index);
-send:
-  invoke packet_send(decoder, packet, sent, why) else not_sent;
-  invoke release_sent(sent, empty) else failed;
-  goto read;
-not_sent:
-  if why == 1 {
-    drop(why);
-    invoke emit_one(decoder, output, shell, fmt, why) else discard_error;
-    total = total +% 1;
-    guard total == limit -> stop_pending, send;
-  stop_pending:
-    invoke discard_packet(packet, empty) else failed;
-    goto done;
-  discard_error:
-    invoke discard_packet(packet, empty) -> failed, failed;
-  }
-  invoke discard_packet(packet, empty) else failed;
-  goto finish_prefix;
+private fn pump(edit input:Input, edit decoder:Decoder, edit output:Output, edit empty:EmptyPacket, edit shell:EmptyFrame, chosen fmt limit:word) -> frames:word
+  let packet:Packet, sent:SentPacket, index why:word
+  total = 0
+  read:
+  invoke packet_read(input, empty, packet, index, why) else input_ended
+  if index != chosen
+    drop(index)
+    invoke discard_packet(packet, empty) else failed
+    goto read
+  drop(index)
+  send:
+  invoke packet_send(decoder, packet, sent, why) else not_sent
+  invoke release_sent(sent, empty) else failed
+  goto read
+  not_sent:
+  if why == 1
+    drop(why)
+    invoke emit_one(decoder, output, shell, fmt, why) else discard_error
+    total +%= 1
+    guard total == limit else send
+    invoke discard_packet(packet, empty) else failed
+    goto done
+    discard_error:
+    invoke discard_packet(packet, empty) -> failed, failed
+  invoke discard_packet(packet, empty) else failed
+  goto finish_prefix
 
-# An input error does not turn into a successful EOF. Emit only already available frames.
-input_ended:
-  guard why == 0 -> eof, finish_prefix;
-finish_prefix:
-  drop(why);
-error_frames:
-  invoke emit_one(decoder, output, shell, fmt, why) else failed;
-  total = total +% 1;
-  guard total == limit -> failed, error_frames;
+  # An input error does not turn into a successful EOF. Emit only already available frames.
+  input_ended:
+  guard why != 0 else eof
+  finish_prefix:
+  drop(why)
+  error_frames:
+  invoke emit_one(decoder, output, shell, fmt, why) else failed
+  total +%= 1
+  guard total == limit -> failed, error_frames
 
-# Empty the ready queue before NULL so delayed frames follow the already accepted input.
-eof:
-  drop(why);
-ready:
-  invoke emit_one(decoder, output, shell, fmt, why) else ready_ended;
-  total = total +% 1;
-  guard total == limit -> done, ready;
-ready_ended:
-  if why != 1 {
-    guard why == 0 -> done, failed;
-  }
-  drop(why);
-flush:
-  invoke decoder_flush(decoder, why) else not_flushed;
-  goto drain;
-not_flushed:
-  if why == 1 {
-    drop(why);
-    invoke emit_one(decoder, output, shell, fmt, why) else failed;
-    total = total +% 1;
-    guard total == limit -> done, flush;
-  }
-  guard why == 0 else failed;
-  drop(why);
-drain:
-  invoke emit_one(decoder, output, shell, fmt, why) else drain_ended;
-  total = total +% 1;
-  guard total == limit -> done, drain;
-drain_ended:
-  guard why == 0 -> done, failed;
-done:
-  frames = total;
-  return ok;
-failed:
-  return err;
-}
-end
+  # Empty the ready queue before NULL so delayed frames follow the already accepted input.
+  eof:
+  drop(why)
+  ready:
+  invoke emit_one(decoder, output, shell, fmt, why) else ready_ended
+  total +%= 1
+  guard total == limit -> done, ready
+  ready_ended:
+  if why != 1
+    guard why == 0 -> done, failed
+  drop(why)
+  flush:
+  invoke decoder_flush(decoder, why) else not_flushed
+  goto drain
+  not_flushed:
+  if why == 1
+    drop(why)
+    invoke emit_one(decoder, output, shell, fmt, why) else failed
+    total +%= 1
+    guard total == limit -> done, flush
+  guard why == 0 else failed
+  drop(why)
+  drain:
+  invoke emit_one(decoder, output, shell, fmt, why) else drain_ended
+  total +%= 1
+  guard total == limit -> done, drain
+  drain_ended:
+  guard why == 0 else failed
+  done:
+  return total
+  failed:
+  fail
 
-private proc decode_frames in input:Input decoder:Decoder output:Output chosen:word fmt:word limit:word frames?:word ok = frames err =
-surface frame {
-  let empty:EmptyPacket, shell:EmptyFrame, total:word;
-  if limit != 0 {
-    invoke packet_new(empty) else failed;
-    invoke frame_new(shell) else free_packet_error;
-    invoke pump(input, decoder, output, empty, shell, chosen, fmt, limit, total) else free_both_error;
-    invoke frame_free(shell) else free_packet_error;
-    invoke packet_free(empty) else failed;
-    move(total, frames);
-    return ok;
-  free_both_error:
-    invoke frame_free(shell) -> free_packet_error, free_packet_error;
-  free_packet_error:
-    invoke packet_free(empty) -> failed, failed;
-  }
-  frames = 0;
-  return ok;
-failed:
-  return err;
-}
-end
+private fn decode_frames(edit input:Input, edit decoder:Decoder, edit output:Output, chosen fmt limit:word) -> frames:word
+  let empty:EmptyPacket, shell:EmptyFrame, total:word
+  if limit != 0
+    invoke packet_new(empty) else failed
+    invoke frame_new(shell) else free_packet_error
+    invoke pump(input, decoder, output, empty, shell, chosen, fmt, limit, total) else free_both_error
+    invoke frame_free(shell) else free_packet_error
+    invoke packet_free(empty) else failed
+    move(total, frames)
+    return
+    free_both_error:
+    invoke frame_free(shell) -> free_packet_error, free_packet_error
+    free_packet_error:
+    invoke packet_free(empty) -> failed, failed
+  return 0
+  failed:
+  fail
 
-private proc write_video in input:Input decoder:Decoder chosen:word fmt:word limit:word frames?:word ok = frames err =
-surface frame {
-  let output:Output, total:word;
-  invoke output_open(output) else failed;
-  invoke decode_frames(input, decoder, output, chosen, fmt, limit, total) else close_error;
-  invoke output_close(output) else failed;
-  move(total, frames);
-  return ok;
-close_error:
-  invoke output_close(output) -> failed, failed;
-failed:
-  return err;
-}
-end
+private fn write_video(edit input:Input, edit decoder:Decoder, chosen fmt limit:word) -> frames:word
+  let output:Output, total:word
+  invoke output_open(output) else failed
+  invoke decode_frames(input, decoder, output, chosen, fmt, limit, total) else close_error
+  invoke output_close(output) else failed
+  move(total, frames)
+  return
+  close_error:
+  invoke output_close(output) -> failed, failed
+  failed:
+  fail
 
-private proc decode_video in input:Input chosen:word fmt:word limit:word frames?:word ok = frames err =
-surface frame {
-  let decoder:Decoder, total:word;
-  invoke decoder_open(input, chosen, decoder) else failed;
-  invoke write_video(input, decoder, chosen, fmt, limit, total) else close_error;
-  invoke decoder_close(decoder) else failed;
-  move(total, frames);
-  return ok;
-close_error:
-  invoke decoder_close(decoder) -> failed, failed;
-failed:
-  return err;
-}
-end
+private fn decode_video(edit input:Input, chosen fmt limit:word) -> frames:word
+  let decoder:Decoder, total:word
+  invoke decoder_open(input, chosen, decoder) else failed
+  invoke write_video(input, decoder, chosen, fmt, limit, total) else close_error
+  invoke decoder_close(decoder) else failed
+  move(total, frames)
+  return
+  close_error:
+  invoke decoder_close(decoder) -> failed, failed
+  failed:
+  fail
 
 # fmt 0 selects native RGB24, 1 selects native YUV420P. UINT64_MAX is an unlimited count.
-proc transcode in fmt:word limit:word frames?:word ok = frames err =
-surface frame {
-  let input:Input, chosen:word, total:word;
-  guard fmt < 2 else failed;
-  invoke input_open(input) else failed;
-  invoke first_video(input, chosen) else close_error;
-  invoke decode_video(input, chosen, fmt, limit, total) else close_error;
-  invoke input_close(input) else failed;
-  move(total, frames);
-  return ok;
-close_error:
-  invoke input_close(input) -> failed, failed;
-failed:
-  return err;
-}
-end
+fn transcode(fmt limit:word) -> frames:word
+  let input:Input, chosen total:word
+  guard fmt < 2 else failed
+  invoke input_open(input) else failed
+  invoke first_video(input, chosen) else close_error
+  invoke decode_video(input, chosen, fmt, limit, total) else close_error
+  invoke input_close(input) else failed
+  move(total, frames)
+  return
+  close_error:
+  invoke input_close(input) -> failed, failed
+  failed:
+  fail

@@ -4,238 +4,189 @@ import ../../core/std/byte_io.vive
 
 # RFC 9639 §§9.2–9.3. A frame ends on a byte boundary followed by a big-endian
 # CRC-16. src begins at the sync word and may contain further complete frames.
-private proc flac_end in src:bytes pos:word consumed?:word ok = consumed err =
-surface frame {
-  let gap:word, padding:word, footer:word, start:word;
-  gap = 0 -% pos;
-  gap = gap & 7;
-  if gap != 0 {
-    invoke bits_read(src, pos, gap, padding) ?;
-    guard padding == 0;
-  }
-  footer = pos >> 3;
-  start = 0;
-  invoke flac_frame_footer(src, start, footer, consumed) ?;
-  return ok;
-}
-end
+private fn flac_end(src:bytes, edit pos:word) -> consumed:word
+  let padding:word
+  gap = 0 -% pos & 7
+  if gap != 0
+    invoke bits_read(src, pos, gap, padding) ?
+    guard padding == 0
+  footer = pos >> 3
+  start = 0
+  consumed = flac_frame_footer(src, start, footer)?
 
 # Undo interchannel decorrelation into the two private sample owners. Check
 # both complete planes before publishing a byte to the borrowed destination.
-private proc flac_stereo in a:owner b:owner count:word assignment:word bps:word ok = err =
-surface frame {
-  let i:word, left:word, right:word, half:word, biased:word, bias:word, span:word;
+private fn flac_stereo(edit a b:owner, count assignment bps:word)
+  let left:word
   # The two independent subframes already fit their coded precision.
-  guard assignment == 1 -> done, correlated;
-correlated:
-  shl(span, 1, bps);
-  bias = span >> 1;
-  i = 0;
-next:
-  guard i < count -> load, done;
-load:
-  owner.load(left, a, i) ?;
-  owner.load(right, b, i) ?;
-  if assignment == 8 {
-    right = left -% right;
-    goto range;
-  }
-  if assignment == 9 {
-    left = left +% right;
-    goto range;
-  }
-  guard assignment == 10;
+  guard assignment != 1 else done
+  span = 1 <<% bps
+  bias = span >> 1
+  i = 0
+  next:
+  guard i < count else done
+  load:
+  left = a[i]?
+  right = b[i]?
+  if assignment == 8
+    right = left -% right
+    goto range
+  if assignment == 9
+    left +%= right
+    goto range
+  guard assignment == 10
   # left = mid + ceil(side / 2), including negative odd side values.
-  half = right +% 1;
-  sar(half, half, 1, 64);
-  left = left +% half;
-  right = left -% right;
-range:
-  biased = left +% bias;
-  guard biased < span;
-  biased = right +% bias;
-  guard biased < span;
-  owner.store(a, i, left) ?;
-  owner.store(b, i, right) ?;
-  drop(left);
-  drop(right);
-  i = i +% 1;
-  goto next;
-done:
-  return ok;
-}
-end
+  half = right +% 1
+  sar(half, half, 1, 64)
+  left +%= half
+  right = left -% right
+  range:
+  biased = left +% bias
+  guard biased < span
+  biased = right +% bias
+  guard biased < span
+  a[i] = left
+  b[i] = right
+  drop(left)
+  drop(right)
+  i +%= 1
+  goto next
+  done:
 
-private proc flac_write_plane in dst:mutbytes samples:owner count:word bps:word target:word ok = err =
-surface frame {
-  let i:word, at:word, stride:word, sample:word, shift:word, mask:word;
-  at = 0;
-  stride = target >> 3;
-  shift = target -% bps;
-  shl(mask, 1, target);
-  mask = mask -% 1;
-  i = 0;
-  while i < count {
-    owner.load(sample, samples, i) ?;
-    shl(sample, sample, shift);
-    sample = sample & mask;
-    if target == 16 {
-      invoke write_le16(dst, at, sample) ?;
-      goto advance;
-    }
-    invoke write_le32(dst, at, sample) ?;
-  advance:
-    drop(sample);
-    at = at +% stride;
-    i = i +% 1;
-  }
-  return ok;
-}
-end
+private fn flac_write_plane(edit dst:mutbytes, edit samples:owner, count bps target:word)
+  at = 0
+  stride = target >> 3
+  shift = target -% bps
+  mask = 1 <<% target
+  mask -%= 1
+  i = 0
+  while i < count
+    sample = samples[i]?
+    sample <<%= shift
+    sample &= mask
+    if target == 16
+      write_le16(edit dst, at, sample)?
+      goto advance
+    write_le32(edit dst, at, sample)?
+    advance:
+    drop(sample)
+    at +%= stride
+    i +%= 1
 
 # Write both channels together after decorrelation and frame validation.
-private proc flac_write_stereo in dst:mutbytes a:owner b:owner count:word bps:word target:word ok = err =
-surface frame {
-  let i:word, at:word, stride:word, shift:word, mask:word, left:word, right:word, pair:word;
-  stride = target >> 2;
-  shift = target -% bps;
-  shl(mask, 1, target);
-  mask = mask -% 1;
-  i = 0;
-  at = 0;
-  while i != count {
-    owner.load(left, a, i) ?;
-    owner.load(right, b, i) ?;
-    shl(left, left, shift);
-    left = left & mask;
-    shl(right, right, shift);
-    right = right & mask;
-    shl(right, right, target);
-    pair = right | left;
-    if target == 16 {
-      dst.u32le[at] = pair;
-      goto advance;
-    }
-    dst.u64le[at] = pair;
-  advance:
-    at = at +% stride;
-    i = i +% 1;
-  }
-  return ok;
-}
-end
+private fn flac_write_stereo(dst:mutbytes, edit a b:owner, count bps target:word)
+  stride = target >> 2
+  shift = target -% bps
+  mask = 1 <<% target
+  mask -%= 1
+  i = 0
+  at = 0
+  while i != count
+    left = a[i]?
+    right = b[i]?
+    left <<%= shift
+    left &= mask
+    right <<%= shift
+    right &= mask
+    right <<%= target
+    pair = right | left
+    if target == 16
+      dst.u32le[at] = pair
+      goto advance
+    dst.u64le[at] = pair
+    advance:
+    at +%= stride
+    i +%= 1
 
 # Independent surround channels arrive as whole subframes. Keep the interleaved
 # output private until every channel and the frame footer have been accepted.
-private proc flac_collect_plane in plane:owner packed:owner count:word channel:word channels:word ok = err =
-surface frame {
-  let i:word, at:word, sample:word;
-  i = 0;
-  at = channel;
-  while i < count {
-    owner.load(sample, plane, i) ?;
-    owner.store(packed, at, sample) ?;
-    drop(sample);
-    at = at +% channels;
-    i = i +% 1;
-  }
-  return ok;
-}
-end
+private fn flac_collect_plane(edit plane packed:owner, count channel channels:word)
+  let sample:word
+  i = 0
+  at = channel
+  while i < count
+    sample = plane[i]?
+    packed[at] = sample
+    drop(sample)
+    at +%= channels
+    i +%= 1
 
-private proc flac_surround in src:bytes dst:mutbytes pos:word block:word channels:word bps:word target:word consumed?:word ok = consumed err =
-surface frame {
-  let channel:word, total:word, used:word, plane:owner, packed:owner;
-  total = block *% channels;
-  owner.new(plane, block) ?;
-  owner.new(packed, total) else drop_plane;
-  channel = 0;
-next:
-  invoke flac_subframe(src, pos, block, bps, plane) else drop_packed;
-  invoke flac_collect_plane(plane, packed, block, channel, channels) else drop_packed;
-  channel = channel +% 1;
-  guard channel < channels -> next, footer;
-footer:
-  invoke flac_end(src, pos, used) else drop_packed;
-  invoke flac_write_plane(dst, packed, total, bps, target) else drop_packed;
-  drop(packed);
-  drop(plane);
-  consumed = used;
-  return ok;
-drop_packed:
-  drop(packed);
-drop_plane:
-  drop(plane);
-  return err;
-}
-end
+private fn flac_surround(edit src:bytes, edit dst:mutbytes, edit pos block:word, channels bps target:word) -> consumed:word
+  let used:word, plane packed:owner
+  total = block *% channels
+  owner.new(plane, block) ?
+  owner.new(packed, total) else drop_plane
+  channel = 0
+  next:
+  invoke flac_subframe(src, pos, block, bps, plane) else drop_packed
+  invoke flac_collect_plane(plane, packed, block, channel, channels) else drop_packed
+  channel +%= 1
+  guard channel >= channels else next
+  invoke flac_end(src, pos, used) else drop_packed
+  invoke flac_write_plane(dst, packed, total, bps, target) else drop_packed
+  drop(packed)
+  drop(plane)
+  return used
+  drop_packed:
+  drop(packed)
+  drop_plane:
+  drop(plane)
+  fail
 
 # Decode left-aligned interleaved S16LE (up to 16 bits) or S32LE. Return
 # the bytes written and the source bytes consumed. Invalid input, a short dst, or allocation failure
 # leaves the destination and both host result words untouched.
-proc flac_frame in src:bytes dst:mutbytes channels:word rate:word bps:word maxBlock:word pcmBytes?:word consumedBytes?:word ok = pcmBytes consumedBytes err =
-surface frame {
-  let start:word, block:word, assignment:word, strategy:word, number:word, first:word, pos:word;
-  let widthA:word, widthB:word, capacity:word, pcm:word, consumed:word, stride:word, sampleBytes:word, target:word, a:owner, b:owner;
-  guard 4 <= bps;
-  guard bps <= 32;
-  guard 1 <= channels;
-  guard channels <= 8;
-  guard maxBlock <= 65535;
-  start = 0;
-  invoke flac_parse_frame_header(src, start, channels, rate, bps, maxBlock, block, assignment, strategy, number, first) ?;
-  guard 1 <= block;
-  guard block <= maxBlock;
-  if bps <= 16 {
-    sampleBytes = 2;
-    goto size;
-  }
-  sampleBytes = 4;
-size:
-  shl(target, sampleBytes, 3);
-  stride = channels *% sampleBytes;
-  pcm = block *% stride;
-  capacity = dst.len;
-  guard pcm <= capacity;
-  shl(pos, first, 3);
-  if !(channels <= 2) {
-    invoke flac_surround(src, dst, pos, block, channels, bps, target, consumed) ?;
-    goto publish;
-  }
-  widthA = bps;
-  widthB = bps;
-  if assignment == 9 {
-    widthA = widthA +% 1;
-    goto allocate;
-  }
-  guard assignment < 8 -> allocate, widen_second;
-widen_second:
-  widthB = widthB +% 1;
-allocate:
-  owner.new(a, block) ?;
-  invoke flac_subframe(src, pos, block, widthA, a) else drop_a;
-  if channels == 1 {
-    invoke flac_end(src, pos, consumed) else drop_a;
-    invoke flac_write_plane(dst, a, block, bps, target) else drop_a;
-    goto finish;
-  }
-  owner.new(b, block) else drop_a;
-  invoke flac_subframe(src, pos, block, widthB, b) else drop_b;
-  invoke flac_end(src, pos, consumed) else drop_b;
-  invoke flac_stereo(a, b, block, assignment, bps) else drop_b;
-  invoke flac_write_stereo(dst, a, b, block, bps, target) else drop_b;
-  drop(b);
-finish:
-  drop(a);
-publish:
-  pcmBytes = pcm;
-  consumedBytes = consumed;
-  return ok;
-drop_b:
-  drop(b);
-drop_a:
-  drop(a);
-refused:
-  return err;
-}
-end
+fn flac_frame(edit src:bytes, edit dst:mutbytes, channels rate bps maxBlock:word) -> pcmBytes consumedBytes:word
+  let block assignment strategy number first:word
+  let consumed:word, a b:owner
+  guard 4 <= bps
+  guard bps <= 32
+  guard 1 <= channels
+  guard channels <= 8
+  guard maxBlock <= 65535
+  start = 0
+  block, assignment, strategy, number, first = flac_parse_frame_header(src, start, channels, rate, bps, maxBlock)?
+  guard 1 <= block
+  guard block <= maxBlock
+  if bps <= 16
+    sampleBytes = 2
+    goto size
+  sampleBytes = 4
+  size:
+  target = sampleBytes <<% 3
+  pcm = block *% (channels *% sampleBytes)
+  capacity = dst.len
+  guard pcm <= capacity
+  pos = first <<% 3
+  if channels > 2
+    consumed = flac_surround(edit src, edit dst, edit pos, edit block, channels, bps, target)?
+    goto publish
+  widthA = bps
+  widthB = bps
+  if assignment == 9
+    widthA +%= 1
+    goto allocate
+  guard assignment >= 8 else allocate
+  widthB +%= 1
+  allocate:
+  owner.new(a, block) ?
+  invoke flac_subframe(src, pos, block, widthA, a) else drop_a
+  if channels == 1
+    invoke flac_end(src, pos, consumed) else drop_a
+    invoke flac_write_plane(dst, a, block, bps, target) else drop_a
+    goto finish
+  owner.new(b, block) else drop_a
+  invoke flac_subframe(src, pos, block, widthB, b) else drop_b
+  invoke flac_end(src, pos, consumed) else drop_b
+  invoke flac_stereo(a, b, block, assignment, bps) else drop_b
+  invoke flac_write_stereo(dst, a, b, block, bps, target) else drop_b
+  drop(b)
+  finish:
+  drop(a)
+  publish:
+  return pcm, consumed
+  drop_b:
+  drop(b)
+  drop_a:
+  drop(a)
+  fail

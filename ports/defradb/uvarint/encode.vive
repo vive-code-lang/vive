@@ -1,29 +1,18 @@
-proc encode_uvarint in val value:word prefix?:word payload?:word width?:word ok = prefix payload width err = prefix payload width
-surface frame {
-  let high:word;
-  if value < 240 {
-    prefix = value;
-    payload = 0;
-    width = 0;
-    return ok;
-  }
-  if value <= 2287 {
-    payload = value -% 240;
-    high = payload >> 8;
-    prefix = 240 +% high;
-    payload = payload & 255;
-    width = 1;
-    return ok;
-  }
+fn encode_uvarint(val value:word) -> prefix payload width:word ! prefix payload width
+  if value < 240
+    return value, 0, 0
+  if value <= 2287
+    payload = value -% 240
+    high = payload >> 8
+    prefix = 240 +% high
+    payload &= 255
+    width = 1
+    return
   # Values above 2287 occupy at least two payload bytes.
-  payload = value;
-  width = 2;
-  high = value >> 16;
-  while high != 0 {
-    width = width +% 1;
-    high = high >> 8;
-  }
-  prefix = 247 +% width;
-  return ok;
-}
-end
+  payload = value
+  width = 2
+  high = value >> 16
+  while high != 0
+    width +%= 1
+    high >>= 8
+  prefix = 247 +% width

@@ -2,39 +2,31 @@
 import items.vive
 
 # Write a block map and its LWW delta. The caller appends any predecessor heads.
-proc lww_delta_block in entries:word field:bytes version:bytes data:bytes priority:word output:mutbytes written?:word ok = written err =
-surface frame {
-  let room:word, after_data:word, after_priority:word, after_field:word, rest:word, size:word, cursor:word, delta_at:word, data_end:word, priority_end:word, field_end:word;
+fn lww_delta_block(entries:word, field version data:bytes, priority:word, edit output:mutbytes) -> written:word
+  let after_data after_priority after_field rest cursor delta_at data_end priority_end field_end:word
   # Fifty-seven fixed bytes cover the maps and keys. Preflight every dynamic item.
-  room = output.len;
-  guard 57 <= room;
-  room = room -% 57;
-  size = data.len;
-  invoke cbor_item_room(room, size, size, after_data) ?;
-  invoke cbor_item_room(after_data, priority, 0, after_priority) ?;
-  size = field.len;
-  invoke cbor_item_room(after_priority, size, size, after_field) ?;
-  size = version.len;
-  invoke cbor_item_room(after_field, size, size, rest) ?;
+  room = output.len
+  guard 57 <= room
+  room -%= 57
+  size = data.len
+  after_data = cbor_item_room(room, size, size)?
+  after_priority = cbor_item_room(after_data, priority, 0)?
+  size = field.len
+  after_field = cbor_item_room(after_priority, size, size)?
+  size = version.len
+  rest = cbor_item_room(after_field, size, size)?
 
-  invoke cbor_head_at(output, 0, 5, entries, cursor) ?;
-  invoke cbor_delta_key_at(output, cursor, delta_at) ?;
+  invoke cbor_head_at(output, 0, 5, entries, cursor) ?
+  delta_at = cbor_delta_key_at(edit output, cursor)?
   # { "lww": { ...four entries... } }
-  output.u32be[delta_at] = 0xa1636c77;
-  delta_at = delta_at +% 4;
-  output.u16be[delta_at] = 0x77a4;
-  delta_at = delta_at +% 2;
-  invoke cbor_data_at(output, delta_at, data, data_end) ?;
-  invoke cbor_priority_at(output, data_end, priority, priority_end) ?;
-  invoke cbor_field_name_at(output, priority_end, field, field_end) ?;
-  invoke cbor_version_at(output, field_end, version, written) ?;
-  return ok;
-}
-end
+  output.u32be[delta_at] = 0xa1636c77
+  delta_at +%= 4
+  output.u16be[delta_at] = 0x77a4
+  delta_at +%= 2
+  data_end = cbor_data_at(edit output, delta_at, data)?
+  priority_end = cbor_priority_at(edit output, data_end, priority)?
+  field_end = cbor_field_name_at(edit output, priority_end, field)?
+  written = cbor_version_at(edit output, field_end, version)?
 
-proc genesis_lww in field:bytes version:bytes data:bytes priority:word output:mutbytes written?:word ok = written err =
-surface frame {
-  invoke lww_delta_block(1, field, version, data, priority, output, written) ?;
-  return ok;
-}
-end
+fn genesis_lww(field version data:bytes, priority:word, edit output:mutbytes) -> written:word
+  invoke lww_delta_block(1, field, version, data, priority, output, written) ?

@@ -1,130 +1,105 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 # Check all nonempty rows against one allocation. Stride is a signed word.
-proc byte_rows_within in offset:word capacity:word width:word count:word stride:word valid?:word ok = valid err =
-surface frame {
-  let last:word, room:word, magnitude:word, travel:word, steps:word, rem:word;
-  guard count == 0 -> fits, row;
-row:
-  guard width == 0 -> fits, beginning;
-beginning:
-  guard offset <= capacity else invalid;
-  room = capacity -% offset;
-  guard width <= room else invalid;
-  room = room -% width;
-  guard count == 1 -> fits, step;
-step:
-  guard stride == 0 -> fits, distance;
-distance:
-  last = count -% 1;
-  if stride < 0x8000000000000000 {
-    magnitude = stride;
-    goto product;
-  }
-  magnitude = 0 -% stride;
-  room = offset;
-product:
-  guard last <= 0xffffffff else wide;
-  guard magnitude <= 0xffffffff else wide;
-  travel = last *% magnitude;
-  guard travel <= room -> fits, invalid;
-wide:
-  divmod(steps, rem, room, magnitude) ?;
-  guard last <= steps -> fits, invalid;
-fits:
-  valid = 1;
-  return ok;
-invalid:
-  valid = 0;
-  return ok;
-}
-end
+fn byte_rows_within(offset capacity width count stride:word) -> valid:word
+  guard count != 0 else fits
+  guard width != 0 else fits
+  guard offset <= capacity else invalid
+  room = capacity -% offset
+  guard width <= room else invalid
+  room -%= width
+  guard count != 1 else fits
+  guard stride != 0 else fits
+  last = count -% 1
+  if stride < 0x8000000000000000
+    magnitude = stride
+    goto product
+  magnitude = 0 -% stride
+  room = offset
+  product:
+  guard last <= 0xffffffff else wide
+  guard magnitude <= 0xffffffff else wide
+  travel = last *% magnitude
+  guard travel <= room -> fits, invalid
+  wide:
+  divmod(steps, rem, room, magnitude) ?
+  guard last <= steps else invalid
+  fits:
+  return 1
+  invalid:
+  valid = 0
 
 # Locate a single active row window. Stride and y are signed words.
 # A zero-width window can designate the one-past position.
-proc byte_row_offset in origin:word capacity:word stride:word y:word x:word width:word offset?:word ok = offset err =
-surface frame {
-  let limit:word, step:word, rows:word, negative:word, travel:word, start:word, room:word, q:word, r:word, available:word, tail:word;
-  guard origin <= capacity;
-  guard width <= capacity;
-  limit = capacity -% width;
-  negative = stride ^ y;
-  step = stride;
-  rows = y;
-  if !(stride < 0x8000000000000000) {
-    step = 0 -% stride;
-  }
-  if !(y < 0x8000000000000000) {
-    rows = 0 -% y;
-  }
-  if step != 0 {
-    guard step <= 0xffffffff else wide;
-    guard rows <= 0xffffffff else wide;
-    travel = rows *% step;
-    guard negative < 0x8000000000000000 -> forward, backward;
-  }
-  travel = 0;
-forward:
-  guard origin <= limit;
-  room = limit -% origin;
-  guard x <= room;
-  room = room -% x;
-  guard travel <= room;
-  start = origin +% x;
-  start = start +% travel;
-  goto done;
-backward:
-  guard travel <= x -> gain, loss;
-gain:
-  travel = x -% travel;
-  guard origin <= limit;
-  room = limit -% origin;
-  guard travel <= room;
-  start = origin +% travel;
-  goto done;
-loss:
-  travel = travel -% x;
-  guard travel <= origin;
-  start = origin -% travel;
-  goto bounded;
-# The usual signed 32-bit coordinates fit one word of multiplication.
-# For wider inputs, compare quotients before multiplying.
-wide:
-  if negative < 0x8000000000000000 {
-    guard origin <= limit;
-    room = limit -% origin;
-    guard x <= room;
-    room = room -% x;
-    divmod(q, r, room, step) ?;
-    guard rows <= q;
-    travel = rows *% step;
-    start = origin +% x;
-    start = start +% travel;
-    goto done;
-  }
-  divmod(q, r, x, step) ?;
-  if rows <= q {
-    travel = rows *% step;
-    goto gain;
-  }
-  rows = rows -% q;
-  divmod(available, tail, origin, step) ?;
-  if rows <= available {
-    travel = rows *% step;
-    start = origin -% travel;
-    start = start +% r;
-    goto bounded;
-  # A final step can be covered jointly by the two remainders.
-  }
-  rows = rows -% available;
-  guard rows == 1;
-  travel = step -% tail;
-  guard travel <= r;
-  start = r -% travel;
-bounded:
-  guard start <= limit;
-done:
-  offset = start;
-  return ok;
-}
-end
+fn byte_row_offset(origin capacity stride y x width:word) -> offset:word
+  guard origin <= capacity
+  guard width <= capacity
+  limit = capacity -% width
+  negative = stride ^ y
+  step = stride
+  rows = y
+  if stride >= 0x8000000000000000
+    step = 0 -% stride
+  if y >= 0x8000000000000000
+    rows = 0 -% y
+  if step != 0
+    guard step <= 0xffffffff else wide
+    guard rows <= 0xffffffff else wide
+    travel = rows *% step
+    guard negative < 0x8000000000000000 -> forward, backward
+  travel = 0
+  forward:
+  guard origin <= limit
+  room = limit -% origin
+  guard x <= room
+  room -%= x
+  guard travel <= room
+  start = origin +% x +% travel
+  goto done
+  backward:
+  guard travel <= x else loss
+  gain:
+  travel = x -% travel
+  guard origin <= limit
+  room = limit -% origin
+  guard travel <= room
+  start = origin +% travel
+  goto done
+  loss:
+  travel -%= x
+  guard travel <= origin
+  start = origin -% travel
+  goto bounded
+  # The usual signed 32-bit coordinates fit one word of multiplication.
+  # For wider inputs, compare quotients before multiplying.
+  wide:
+  if negative < 0x8000000000000000
+    guard origin <= limit
+    room = limit -% origin
+    guard x <= room
+    room -%= x
+    divmod(q, r, room, step) ?
+    guard rows <= q
+    travel = rows *% step
+    start = origin +% x +% travel
+    goto done
+  divmod(q, r, x, step) ?
+  if rows <= q
+    travel = rows *% step
+    goto gain
+  rows -%= q
+  divmod(available, tail, origin, step) ?
+  if rows <= available
+    travel = rows *% step
+    start = origin -% travel +% r
+    goto bounded
+    # A final step can be covered jointly by the two remainders.
+  rows -%= available
+  guard rows == 1
+  travel = step -% tail
+  guard travel <= r
+  start = r -% travel
+  bounded:
+  guard start <= limit
+  done:
+  offset = start

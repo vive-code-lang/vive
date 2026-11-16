@@ -1,23 +1,19 @@
 import ../sha1/sha1.vive
 
 # UUIDv5 uses the first 16 digest bytes with the RFC version and variant bits.
-proc docid_v5 in namespace:bytes name:bytes state:mutbytes digest:mutbytes ok = err =
-surface frame {
-  let length:word, value:word;
-  length = namespace.len;
-  guard length == 16;
-  invoke sha1_start(state) ?;
-  invoke sha1_update(state, namespace) ?;
-  invoke sha1_update(state, name) ?;
-  invoke sha1_final(state, digest) ?;
-  value = digest[6];
-  value = value & 15;
-  value = value | 80;
-  digest[6] = value;
-  value = digest[8];
-  value = value & 63;
-  value = value | 128;
-  digest[8] = value;
-  return ok;
-}
-end
+fn docid_v5(edit namespace name:bytes, edit state digest:mutbytes)
+  let length:word, value:word
+  length = namespace.len
+  guard length == 16
+  invoke sha1_start(state) ?
+  invoke sha1_update(state, namespace) ?
+  invoke sha1_update(state, name) ?
+  invoke sha1_final(state, digest) ?
+  value = digest[6]
+  value = value & 15
+  value = value | 80
+  digest[6] = value
+  value = digest[8]
+  value = value & 63
+  value = value | 128
+  digest[8] = value

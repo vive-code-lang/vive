@@ -3,109 +3,83 @@ import container.vive
 
 # IVF stores time base scale/rate and a 64-bit timestamp on every frame.
 # Drivers can count actual packets even when a streaming muxer writes count 0.
-proc vp8_ivf_info in src:bytes width?:word height?:word rate?:word scale?:word declared?:word start?:word ok = width height rate scale declared start err =
-surface frame {
-  let cap:word, tag:word, w:word, h:word, r:word, s:word, n:word, pos:word;
-  cap = src.len;
-  tag = src.u32be[0];
-  guard tag == 0x444b4946;
-  tag = src.u16le[4];
-  guard tag == 0;
-  pos = src.u16le[6];
-  guard 32 <= pos;
-  guard pos <= cap;
-  drop(tag);
-  invoke ivf_stream_fields(src[8,20], tag, w, h, r, s, n) ?;
-  guard tag == 0x30385056;
-  guard 0 < w;
-  guard 0 < h;
-  guard 0 < r;
-  guard 0 < s;
-  width = w;
-  height = h;
-  rate = r;
-  scale = s;
-  declared = n;
-  start = pos;
-  return ok;
-}
-end
+fn vp8_ivf_info(src:bytes) -> width height rate scale declared start:word
+  let w h r s n:word
+  cap = src.len
+  tag = src.u32be[0]
+  guard tag == 0x444b4946
+  tag = src.u16le[4]
+  guard tag == 0
+  pos = src.u16le[6]
+  guard 32 <= pos
+  guard pos <= cap
+  drop(tag)
+  invoke ivf_stream_fields(src[8,20], tag, w, h, r, s, n) ?
+  guard tag == 0x30385056
+  guard 0 < w
+  guard 0 < h
+  guard 0 < r
+  guard 0 < s
+  width = w
+  height = h
+  rate = r
+  scale = s
+  declared = n
+  start = pos
 
-proc vp8_ivf_packet in src:bytes pos:word timestamp?:word data?:word size?:word next?:word ok = timestamp data size next err =
-surface frame {
-  let cap:word, n:word, at:word, pts:word, left:word;
-  cap = src.len;
-  guard pos <= cap;
-  left = cap -% pos;
-  guard 12 <= left;
-  invoke ivf_packet_fields(src[pos,12], n, pts) ?;
-  guard 0 < n;
-  left = left -% 12;
-  guard n <= left;
-  at = pos +% 12;
-  timestamp = pts;
-  data = at;
-  size = n;
-  next = at +% n;
-  return ok;
-}
-end
+fn vp8_ivf_packet(src:bytes, pos:word) -> timestamp data size next:word
+  let n pts:word
+  cap = src.len
+  guard pos <= cap
+  left = cap -% pos
+  guard 12 <= left
+  invoke ivf_packet_fields(src[pos,12], n, pts) ?
+  guard 0 < n
+  left -%= 12
+  guard n <= left
+  at = pos +% 12
+  timestamp = pts
+  data = at
+  size = n
+  next = at +% n
 
 # Inspect all packet headers before exposing any output. Coded dimensions
 # can change at a keyframe and remain inherited by subsequent interframes.
-proc vp8_ivf_count in src:bytes start:word w:word h:word frames?:word keys?:word shown?:word first?:word last?:word pixels?:word ok = frames keys shown first last pixels err =
-surface frame {
-  let pos:word, cap:word, count:word, intra:word, visible:word, bytes:word, first_pts:word, last_pts:word, pts:word, data:word, size:word, next:word, key:word, ver:word, show:word, iw:word, ih:word, off:word, part:word, y:word, u:word, tmp:word;
-  pos = start;
-  cap = src.len;
-  count = 0;
-  intra = 0;
-  visible = 0;
-  bytes = 0;
-  first_pts = 0;
-  last_pts = 0;
-  while pos != cap {
-    invoke vp8_ivf_packet(src, pos, pts, data, size, next) ?;
-    invoke vp8_header(src[data,size], key, ver, show, iw, ih, off, part) ?;
-    select.eq(first_pts, count, 0, pts, first_pts);
-    last_pts = pts;
-    count = count +% 1;
-    intra = intra +% key;
-    visible = visible +% show;
-    select.eq(w, key, 1, iw, w);
-    select.eq(h, key, 1, ih, h);
-    if show != 0 {
-      y = w *% h;
-      u = w +% 1;
-      u = u >> 1;
-      tmp = h +% 1;
-      tmp = tmp >> 1;
-      u = u *% tmp;
-      shl(u, u, 1);
-      y = y +% u;
-      tmp = bytes +% y;
-      guard bytes <= tmp;
-      bytes = tmp;
-    }
-    pos = next;
-    drop(next);
-    drop(pts);
-    drop(data);
-    drop(size);
-    drop(key);
-    drop(ver);
-    drop(show);
-    drop(iw);
-    drop(ih);
-    drop(off);
-    drop(part);
-  }
-  frames = count;
-  keys = intra;
-  shown = visible;
-  first = first_pts;
-  last = last_pts;
-  pixels = bytes;
-  return ok;
-}
-end
+fn vp8_ivf_count(src:bytes, start:word, edit w h:word) -> frames keys shown first last pixels:word
+  let pts data size next key ver show iw ih off part:word
+  pos = start
+  cap = src.len
+  count = 0
+  intra = 0
+  visible = 0
+  bytes = 0
+  first_pts = 0
+  last_pts = 0
+  while pos != cap
+    pts, data, size, next = vp8_ivf_packet(src, pos)?
+    invoke vp8_header(src[data,size], key, ver, show, iw, ih, off, part) ?
+    select.eq(first_pts, count, 0, pts, first_pts)
+    last_pts = pts
+    count +%= 1
+    intra +%= key
+    visible +%= show
+    select.eq(w, key, 1, iw, w)
+    select.eq(h, key, 1, ih, h)
+    if show != 0
+      y = w *% h
+      u = w +% 1 >> 1
+      tmp = h +% 1 >> 1
+      u *%= tmp
+      u <<%= 1
+      y +%= u
+      tmp = bytes +% y
+      guard bytes <= tmp
+      bytes = tmp
+    pos = next
+    drop next, pts, data, size, key, ver, show, iw, ih, off, part
+  frames = count
+  keys = intra
+  shown = visible
+  first = first_pts
+  last = last_pts
+  pixels = bytes

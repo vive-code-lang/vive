@@ -4,35 +4,25 @@ import ../../../core/std/strided_range.vive
 
 # Locate the low address of the signed row grid within an actual AVBufferRef
 # and reject active writes into either the AVPacket or its decoder padding.
-proc decoder_writable_plane in extent:word offset:word pitch:word width:word rows:word base:word packet:word readable:word low?:word step?:word ok = low step err =
-surface frame {
-  let fits:word, travel:word, relation:word, address:word, stride:word;
-  guard 0 < width;
-  guard 0 < rows;
-  invoke byte_rows_within(offset, extent, width, rows, pitch, fits) ?;
-  guard fits == 1;
-  address = base +% offset;
-  guard base <= address;
-  stride = pitch;
-  if !(pitch < 0x8000000000000000) {
-    stride = 0 -% pitch;
-    travel = rows -% 1;
-    travel = travel *% stride;
-    address = address -% travel;
-  }
-  invoke byte_rows_relation(address, width, rows, stride, packet, readable, 1, 0, relation) ?;
-  guard relation < 2;
-  low = address;
-  step = stride;
-  return ok;
-}
-end
+fn decoder_writable_plane(extent offset pitch width rows base packet readable:word) -> low step:word
+  let fits relation:word
+  guard 0 < width
+  guard 0 < rows
+  fits = byte_rows_within(offset, extent, width, rows, pitch)?
+  guard fits == 1
+  address = base +% offset
+  guard base <= address
+  stride = pitch
+  if pitch >= 0x8000000000000000
+    stride = 0 -% pitch
+    travel = (rows -% 1) *% stride
+    address -%= travel
+  invoke byte_rows_relation(address, width, rows, stride, packet, readable, 1, 0, relation) ?
+  guard relation < 2
+  low = address
+  step = stride
 
-proc decoder_planes_disjoint in left:word lwidth:word lpitch:word right:word rwidth:word rpitch:word rows:word ok = err =
-surface frame {
-  let relation:word;
-  invoke byte_rows_relation(left, lwidth, rows, lpitch, right, rwidth, rows, rpitch, relation) ?;
-  guard relation < 2;
-  return ok;
-}
-end
+fn decoder_planes_disjoint(left lwidth lpitch right rwidth rpitch rows:word)
+  let relation:word
+  relation = byte_rows_relation(left, lwidth, rows, lpitch, right, rwidth, rows, rpitch)?
+  guard relation < 2

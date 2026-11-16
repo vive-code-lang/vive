@@ -1,17 +1,11 @@
 import ../wav_wide_mux.vive
 
 # A missing input layout requests the same default as a raw audio input.
-proc wav_cli_header in dst:mutbytes mode:word tag:word channels:word rate:word bits:word mask:word size:word written?:word ok = written err =
-surface frame {
-  let layout:word;
-  if mask == 0xffffffffffffffff {
-    layout = channels -% 1;
-    invoke wav_default_mask(layout) ?;
-    goto selected;
-  }
-  layout = mask;
-selected:
-  invoke wav_ffmpeg_tag_header(dst, mode, tag, channels, rate, bits, layout, size, written) ?;
-  return ok;
-}
-end
+fn wav_cli_header(edit dst:mutbytes, mode tag channels rate bits mask size:word) -> written:word
+  if mask == 0xffffffffffffffff
+    layout = channels -% 1
+    invoke wav_default_mask(layout) ?
+    goto selected
+  layout = mask
+  selected:
+  written = wav_ffmpeg_tag_header(edit dst, mode, tag, channels, rate, bits, edit layout, size)?

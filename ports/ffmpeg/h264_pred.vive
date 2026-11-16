@@ -2,343 +2,247 @@
 # Copyright (c) 2003–2011 Michael Niedermayer. LGPL-2.1-or-later.
 # The single plane contains the destination and the available edge samples.
 
-private proc pred_read in plane:bytes at:word unit:word val?:word ok = val err =
-surface {
-  if unit == 1 { return Word(plane[at]); }
-  return Word(plane.u16le[at]);
-}
-end
+private fn pred_read(plane:bytes, at unit:word) -> val:word
+  if unit == 1 return Word(plane[at])
+  return Word(plane.u16le[at])
 
-private proc pred_write in plane:mutbytes at:word unit:word val:word ok = err =
-surface frame {
-  if unit == 1 {
-    plane[at] = val;
-    return ok;
-  }
-  plane.u16le[at] = val;
-  return ok;
-}
-end
+private fn pred_write(plane:mutbytes, at unit val:word)
+  if unit == 1
+    plane[at] = val
+    return
+  plane.u16le[at] = val
 
 # Admit rows of width bytes without first forming (rows-1)*abs(stride).
-private proc pred_rows in plane:bytes start:word stride:word rows:word width:word ok = err =
-surface frame {
-  let n:word, last:word, room:word, pitch:word, limit:word, rem:word;
-  n = plane.len;
-  guard n < width -> failed, fit;
-fit:
-  n = n -% width;
-  guard n < start -> failed, extent;
-extent:
-  last = rows -% 1;
-  guard last == 0 -> done, direction;
-direction:
-  room = n -% start;
-  pitch = 0 -% stride;
-  select.lt(room, stride, 0x8000000000000000, room, start);
-  select.lt(pitch, stride, 0x8000000000000000, stride, pitch);
-  divmod(limit, rem, room, last) ?;
-  guard limit < pitch -> failed, done;
-done:
-  return ok;
-failed:
-  return err;
-}
-end
+private fn pred_rows(plane:bytes, start stride rows width:word)
+  n = plane.len
+  guard n >= width
+  n -%= width
+  guard n >= start
+  last = rows -% 1
+  guard last != 0 else done
+  room = n -% start
+  pitch = 0 -% stride
+  select.lt(room, stride, 0x8000000000000000, room, start)
+  select.lt(pitch, stride, 0x8000000000000000, stride, pitch)
+  divmod(limit, rem, room, last) ?
+  guard limit >= pitch
+  done:
 
-private proc pred_sum in plane:bytes start:word step:word side:word unit:word sum?:word ok = sum err =
-surface frame {
-  let i:word, at:word, v:word, total:word;
-  total = 0;
-  i = 0;
-  at = start;
-next:
-  invoke pred_read(plane, at, unit, v) ?;
-  total = total +% v;
-  drop(v);
-  at = at +% step;
-  i = i +% 1;
-  guard i < side -> next, done;
-done:
-  sum = total;
-  return ok;
-}
-end
+private fn pred_sum(plane:bytes, start step side unit:word) -> sum:word
+  let v:word
+  total = 0
+  i = 0
+  at = start
+  next:
+  invoke pred_read(plane, at, unit, v) ?
+  total +%= v
+  drop(v)
+  at +%= step
+  i +%= 1
+  guard i >= side else next
+  sum = total
 
 # Fill or copy one predicted row. A four-byte row uses one u32; all longer
 # rows are whole u64 elements. Packed accesses allow unaligned addresses.
-private proc pred_row in plane:mutbytes dest:word top:word width:word pattern:word copy:word ok = err =
-surface frame {
-  let pos:word, src:word, off:word, v:word;
-  pos = dest;
-  src = top;
-  if width == 4 {
-    if copy == 1 {
-      v = plane.u32le[src];
-      goto put4;
-    }
-    v = pattern & 0xffffffff;
-  put4:
-    plane.u32le[pos] = v;
-    return ok;
-  }
-  off = 0;
-again:
-  if copy == 1 {
-    v = plane.u64le[src];
-    goto put8;
-  }
-  v = pattern;
-put8:
-  plane.u64le[pos] = v;
-  drop(v);
-  pos = pos +% 8;
-  src = src +% 8;
-  off = off +% 8;
-  guard off < width -> again, done;
-done:
-  return ok;
-}
-end
+private fn pred_row(plane:mutbytes, dest top width pattern copy:word)
+  pos = dest
+  src = top
+  if width == 4
+    if copy == 1
+      v = plane.u32le[src]
+      goto put4
+    v = pattern & 0xffffffff
+    put4:
+    plane.u32le[pos] = v
+    return
+  off = 0
+  again:
+  if copy == 1
+    v = plane.u64le[src]
+    goto put8
+  v = pattern
+  put8:
+  plane.u64le[pos] = v
+  drop(v)
+  pos +%= 8
+  src +%= 8
+  off +%= 8
+  guard off >= width else again
 
-private proc pred_gradient in plane:bytes center:word step:word unit:word radius:word slope?:word ok = slope err =
-surface frame {
-  let k:word, delta:word, above:word, below:word, hi:word, lo:word, total:word;
-  total = 0;
-  k = 1;
-pair:
-  delta = k *% step;
-  above = center +% delta;
-  below = center -% delta;
-  invoke pred_read(plane, above, unit, hi) ?;
-  invoke pred_read(plane, below, unit, lo) ?;
-  hi = hi -% lo;
-  hi = hi *% k;
-  total = total +% hi;
-  drop(hi);
-  drop(lo);
-  k = k +% 1;
-  guard k <= radius -> pair, scale;
-scale:
-  if radius == 4 {
-    slope = total *% 17;
-    slope = slope +% 16;
-    sar(slope, slope, 5, 32);
-    return ok;
-  }
-  slope = total *% 5;
-  slope = slope +% 32;
-  sar(slope, slope, 6, 32);
-  return ok;
-}
-end
+private fn pred_gradient(plane:bytes, center step unit radius:word) -> slope:word
+  let hi lo:word
+  total = 0
+  k = 1
+  pair:
+  delta = k *% step
+  above = center +% delta
+  below = center -% delta
+  invoke pred_read(plane, above, unit, hi) ?
+  invoke pred_read(plane, below, unit, lo) ?
+  hi = (hi -% lo) *% k
+  total +%= hi
+  drop(hi)
+  drop(lo)
+  k +%= 1
+  guard k > radius else pair
+  if radius == 4
+    slope = total *% 17 +% 16
+    sar(slope, slope, 5, 32)
+    return
+  slope = total *% 5 +% 32
+  sar(slope, slope, 6, 32)
 
-private proc pred_plane in plane:mutbytes origin:word top:word left:word stride:word unit:word depth:word cols:word rows:word ok = err =
-surface frame {
-  let at:word, h:word, v:word, a:word, b:word, sample:word, hi:word, lo:word, cap:word, row:word, col:word, start:word, pixel_step:word, hx:word, vy:word, rx:word, ry:word;
-  pixel_step = unit;
-  rx = cols >> 1;
-  ry = rows >> 1;
-  hx = rx -% 1;
-  vy = ry -% 1;
-  at = unit *% hx;
-  at = at +% top;
-  invoke pred_gradient(plane, at, pixel_step, unit, rx, h) ?;
-  at = stride *% vy;
-  at = at +% left;
-  invoke pred_gradient(plane, at, stride, unit, ry, v) ?;
-  at = cols -% 1;
-  at = unit *% at;
-  at = at +% top;
-  invoke pred_read(plane, at, unit, hi) ?;
-  at = rows -% 1;
-  at = stride *% at;
-  at = at +% left;
-  invoke pred_read(plane, at, unit, lo) ?;
-  a = hi +% lo;
-  a = a +% 1;
-  a = a *% 16;
-  b = hx *% h;
-  a = a -% b;
-  b = vy *% v;
-  a = a -% b;
-  shl(cap, 1, depth);
-  cap = cap -% 1;
-  row = 0;
-  start = origin;
-line:
-  col = 0;
-  b = a;
-  at = start;
-pixel:
-  sar(sample, b, 5, 32);
-  select.lt(hi, cap, sample, cap, sample);
-  select.lt(sample, sample, 0x8000000000000000, hi, 0);
-  invoke pred_write(plane, at, unit, sample) ?;
-  at = at +% unit;
-  b = b +% h;
-  col = col +% 1;
-  guard col < cols -> pixel, advance;
-advance:
-  a = a +% v;
-  start = start +% stride;
-  row = row +% 1;
-  guard row < rows -> line, done;
-done:
-  return ok;
-}
-end
+private fn pred_plane(edit plane:mutbytes, origin top left stride unit depth cols rows:word)
+  let h v lo:word
+  pixel_step = unit
+  rx = cols >> 1
+  ry = rows >> 1
+  hx = rx -% 1
+  vy = ry -% 1
+  at = unit *% hx +% top
+  h = pred_gradient(plane, at, pixel_step, unit, rx)?
+  at = stride *% vy +% left
+  v = pred_gradient(plane, at, stride, unit, ry)?
+  at = cols -% 1
+  at = unit *% at +% top
+  invoke pred_read(plane, at, unit, hi) ?
+  at = rows -% 1
+  at = stride *% at +% left
+  invoke pred_read(plane, at, unit, lo) ?
+  a = (hi +% lo +% 1) *% 16
+  b = hx *% h
+  a -%= b
+  b = vy *% v
+  a -%= b
+  cap = 1 <<% depth
+  cap -%= 1
+  row = 0
+  start = origin
+  line:
+  col = 0
+  b = a
+  at = start
+  pixel:
+  sar(sample, b, 5, 32)
+  select.lt(hi, cap, sample, cap, sample)
+  select.lt(sample, sample, 0x8000000000000000, hi, 0)
+  invoke pred_write(plane, at, unit, sample) ?
+  at +%= unit
+  b +%= h
+  col +%= 1
+  guard col >= cols else pixel
+  a +%= v
+  start +%= stride
+  row +%= 1
+  guard row >= rows else line
 
 private table pred_edges u8
   # Basic modes 0..6, then six directional 4x4 modes.
   1 2 3 7 2 1 0   1 7 7 7 1 2
 end
 
-private proc pred_layout_grid in plane:bytes origin:word stride:word depth:word cols:word rows:word edges:word u?:word t?:word l?:word ok = u t l err =
-surface frame {
-  let unit:word, width:word, bit:word, need:word, pitch:word, n:word, top:word, left:word, limit:word;
-  guard 14 < depth -> failed, depth_mask;
-depth_mask:
-  shl(bit, 1, depth);
-  bit = bit & 0x5700;
-  guard bit == 0 -> failed, dimensions;
-dimensions:
-  select.eq(unit, depth, 8, 1, 2);
-  width = cols *% unit;
-  pitch = 0 -% stride;
-  select.lt(pitch, stride, 0x8000000000000000, stride, pitch);
-  guard pitch < width -> failed, alignment;
-alignment:
-  bit = unit -% 1;
-  bit = bit & pitch;
-  guard bit == 0 -> output, failed;
-output:
-  invoke pred_rows(plane, origin, stride, rows, width) ?;
-  top = origin;
-  left = origin;
-  need = edges & 1;
-  guard need == 0 -> left_edge, top_edge;
-top_edge:
-  if stride < 0x8000000000000000 {
-    guard origin < pitch -> failed, up;
-  up:
-    top = origin -% pitch;
-    goto corner;
-  }
-  n = plane.len;
-  limit = n -% width;
-  limit = limit -% origin;
-  guard limit < pitch -> failed, down;
-down:
-  top = origin +% pitch;
-corner:
-  need = edges & 4;
-  guard need == 0 -> left_edge, require_corner;
-require_corner:
-  guard top < unit -> failed, left_edge;
-left_edge:
-  need = edges & 2;
-  if need != 0 {
-    guard origin < unit -> failed, left_rows;
-  left_rows:
-    left = origin -% unit;
-    invoke pred_rows(plane, left, stride, rows, unit) ?;
-  }
-  u = unit;
-  t = top;
-  l = left;
-  return ok;
-failed:
-  return err;
-}
-end
+private fn pred_layout_grid(plane:bytes, origin stride depth cols rows edges:word) -> u t l:word
+  guard 14 >= depth
+  bit = 1 <<% depth
+  bit &= 0x5700
+  guard bit != 0
+  select.eq(unit, depth, 8, 1, 2)
+  width = cols *% unit
+  pitch = 0 -% stride
+  select.lt(pitch, stride, 0x8000000000000000, stride, pitch)
+  guard pitch >= width
+  bit = unit -% 1 & pitch
+  guard bit == 0
+  pred_rows(plane, origin, stride, rows, width)?
+  top = origin
+  left = origin
+  need = edges & 1
+  guard need != 0 else left_edge
+  if stride < 0x8000000000000000
+    guard origin >= pitch
+    top = origin -% pitch
+    goto corner
+  limit = plane.len -% width
+  limit -%= origin
+  guard limit >= pitch
+  top = origin +% pitch
+  corner:
+  need = edges & 4
+  guard need != 0 else left_edge
+  guard top >= unit
+  left_edge:
+  need = edges & 2
+  if need != 0
+    guard origin >= unit
+    left = origin -% unit
+    pred_rows(plane, left, stride, rows, unit)?
+  return unit, top, left
 
-private proc pred_layout in plane:bytes origin:word stride:word depth:word side:word edges:word u?:word t?:word l?:word ok = u t l err =
-surface frame {
-  let rows:word;
-  rows = side;
-  invoke pred_layout_grid(plane, origin, stride, depth, side, rows, edges, u, t, l) ?;
-  return ok;
-}
-end
+private fn pred_layout(plane:bytes, origin stride depth side edges:word) -> u t l:word
+  rows = side
+  u, t, l = pred_layout_grid(plane, origin, stride, depth, side, rows, edges)?
 
 # Modes: vertical, horizontal, combined DC, plane, left DC, top DC, midpoint.
 # origin is the offset of the first destination sample in the admitted plane.
-proc h264_pred_square in plane:mutbytes origin:word stride:word depth:word side:word mode:word out?:word ok = out err =
-surface frame {
-  let unit:word, width:word, bit:word, top:word, left:word, value:word, a:word, b:word, shift:word, pattern:word, repeat:word, at:word, row:word, copy:word, pixel_step:word, plane_rows:word;
-  guard side == 16 -> mode_check, four;
-four:
-  guard side == 4 -> small_mode, failed;
-small_mode:
-  guard mode == 3 -> failed, mode_check;
-mode_check:
-  guard 6 < mode -> failed, dimensions;
-dimensions:
-  invoke pred_edges(mode, =>, bit) ?;
-  invoke pred_layout(plane, origin, stride, depth, side, bit, unit, top, left) ?;
-  width = side *% unit;
-  if mode == 3 {
-    plane_rows = side;
-    invoke pred_plane(plane, origin, top, left, stride, unit, depth, side, plane_rows) ?;
-    goto done;
-  }
-  a = 0;
-  b = 0;
-  value = 0;
-  if mode == 6 {
-    shift = depth -% 1;
-    shl(value, 1, shift);
-    goto render;
-  }
-  guard mode < 2 -> render, dc;
-dc:
-  guard mode == 5 -> top_dc, sum_left;
-sum_left:
-  drop(a);
-  invoke pred_sum(plane, left, stride, side, unit, a) ?;
-  guard mode == 4 -> single, top_dc;
-top_dc:
-  drop(b);
-  pixel_step = unit;
-  invoke pred_sum(plane, top, pixel_step, side, unit, b) ?;
-  guard mode == 2 -> both, single;
-both:
-  value = a +% b;
-  value = value +% side;
-  select.eq(shift, side, 4, 3, 5);
-  shr(value, value, shift);
-  goto render;
-single:
-  value = a +% b;
-  bit = side >> 1;
-  value = value +% bit;
-  select.eq(shift, side, 4, 2, 4);
-  shr(value, value, shift);
-render:
-  select.eq(repeat, unit, 1, 0x0101010101010101, 0x0001000100010001);
-  pattern = value *% repeat;
-  copy = mode == 0;
-  at = origin;
-  row = 0;
-next:
-  if mode == 1 {
-    drop(value);
-    invoke pred_read(plane, left, unit, value) ?;
-    pattern = value *% repeat;
-    left = left +% stride;
-  }
-  invoke pred_row(plane, at, top, width, pattern, copy) ?;
-  at = at +% stride;
-  row = row +% 1;
-  guard row < side -> next, done;
-done:
-  out = side *% side;
-  return ok;
-failed:
-  return err;
-}
-end
+fn h264_pred_square(edit plane:mutbytes, origin stride depth side mode:word) -> out:word
+  let unit top left:word
+  guard side != 16 else mode_check
+  guard side == 4
+  guard mode != 3
+  mode_check:
+  guard 6 >= mode
+  invoke pred_edges(mode, =>, bit) ?
+  unit, top, left = pred_layout(plane, origin, stride, depth, side, bit)?
+  width = side *% unit
+  if mode == 3
+    plane_rows = side
+    pred_plane(edit plane, origin, top, left, stride, unit, depth, side, plane_rows)?
+    goto done
+  a = 0
+  b = 0
+  value = 0
+  if mode == 6
+    shift = depth -% 1
+    value = 1 <<% shift
+    goto render
+  guard mode >= 2 else render
+  guard mode != 5 else top_dc
+  drop(a)
+  a = pred_sum(plane, left, stride, side, unit)?
+  guard mode != 4 else single
+  top_dc:
+  drop(b)
+  pixel_step = unit
+  b = pred_sum(plane, top, pixel_step, side, unit)?
+  guard mode == 2 else single
+  value = a +% b +% side
+  select.eq(shift, side, 4, 3, 5)
+  value >>%= shift
+  goto render
+  single:
+  value = a +% b
+  bit = side >> 1
+  value +%= bit
+  select.eq(shift, side, 4, 2, 4)
+  value >>%= shift
+  render:
+  select.eq(repeat, unit, 1, 0x0101010101010101, 0x0001000100010001)
+  pattern = value *% repeat
+  copy = mode == 0
+  at = origin
+  row = 0
+  next:
+  if mode == 1
+    drop(value)
+    invoke pred_read(plane, left, unit, value) ?
+    pattern = value *% repeat
+    left +%= stride
+  pred_row(plane, at, top, width, pattern, copy)?
+  at +%= stride
+  row +%= 1
+  guard row >= side else next
+  done:
+  return side *% side
 
 # Each entry is the first index of an edge filter. A set bit 4 selects
 # (a+b+1)/2; otherwise use (a+2*b+c+2)/4. The edge order is left[3..0],
@@ -376,151 +280,120 @@ private table dir4_taps u8
   24 8 25 9
 end
 
-private proc edge4 in primary:word secondary:word extra:word corner:word index:word bits:word mask:word value?:word ok = value err =
-surface frame {
-  let packed:word, lane:word, shift:word;
-  if index < 4 {
-    packed = secondary;
-    lane = 3 -% index;
-    goto extract;
-  }
-  if index == 4 {
-    value = corner;
-    return ok;
-  }
-  if index < 9 {
-    packed = primary;
-    lane = index -% 5;
-    goto extract;
-  }
-  packed = extra;
-  lane = index -% 9;
-  select.lt(lane, 3, lane, 3, lane);
-extract:
-  shift = lane *% bits;
-  shr(value, packed, shift);
-  value = value & mask;
-  return ok;
-}
-end
+private fn edge4(primary secondary extra corner index bits mask:word) -> value:word
+  if index < 4
+    packed = secondary
+    lane = 3 -% index
+    goto extract
+  if index == 4
+    return corner
+  if index < 9
+    packed = primary
+    lane = index -% 5
+    goto extract
+  packed = extra
+  lane = index -% 9
+  select.lt(lane, 3, lane, 3, lane)
+  extract:
+  shift = lane *% bits
+  value = packed >>% shift
+  value &= mask
 
-private proc directional_pixel in primary:word secondary:word extra:word corner:word recipe:word bits:word mask:word val?:word ok = val err =
-surface frame {
-  let index:word, a:word, b:word, c:word;
-  index = recipe & 15;
-  invoke edge4(primary, secondary, extra, corner, index, bits, mask, a) ?;
-  index = index +% 1;
-  invoke edge4(primary, secondary, extra, corner, index, bits, mask, b) ?;
-  if !(recipe < 16) {
-    a = a +% b;
-    a = a +% 1;
-    val = a >> 1;
-    return ok;
-  }
-  index = index +% 1;
-  invoke edge4(primary, secondary, extra, corner, index, bits, mask, c) ?;
-  a = a +% c;
-  b = b *% 2;
-  a = a +% b;
-  a = a +% 2;
-  val = a >> 2;
-  return ok;
-}
-end
+private fn directional_pixel(edit primary secondary extra corner:word, recipe:word, edit bits mask:word) -> val:word
+  let index:word, a:word, b:word, c:word
+  index = recipe & 15
+  invoke edge4(primary, secondary, extra, corner, index, bits, mask, a) ?
+  index = index +% 1
+  invoke edge4(primary, secondary, extra, corner, index, bits, mask, b) ?
+  if !(recipe < 16)
+    a = a +% b
+    a = a +% 1
+    val = a >> 1
+    return
+  index = index +% 1
+  invoke edge4(primary, secondary, extra, corner, index, bits, mask, c) ?
+  a = a +% c
+  b = b *% 2
+  a = a +% b
+  a = a +% 2
+  val = a >> 2
 
 # FFmpeg may point right at the picture or at a four-sample fallback.
 # Its fixed native-endian representation is passed by value after copying.
-proc h264_pred_direction4 in plane:mutbytes origin:word stride:word depth:word mode:word right:word out?:word ok = out err =
-surface frame {
-  let unit:word, top:word, left:word, edges:word, side:word, bits:word, mask:word, topbits:word, leftbits:word, corner:word, pos:word, step:word, v:word, i:word, branch:word, primary:word, secondary:word, extra:word, index:word, row:word, col:word, at:word, recipe:word;
-  guard mode < 7 -> failed, high;
-high:
-  guard 12 < mode -> failed, load;
-load:
-  side = 4;
-  invoke pred_edges(mode, =>, edges) ?;
-  invoke pred_layout(plane, origin, stride, depth, side, edges, unit, top, left) ?;
-  bits = unit *% 8;
-  select.eq(mask, unit, 1, 0xff, 0xffff);
-  topbits = 0;
-  leftbits = 0;
-  corner = 0;
-  branch = edges & 4;
-  if branch != 0 {
-    pos = top -% unit;
-    drop(corner);
-    invoke pred_read(plane, pos, unit, corner) ?;
-  }
-  branch = edges & 1;
-  guard branch == 0 -> left_edge, read_top;
-read_top:
-  if unit == 1 {
-    topbits = plane.u32le[top];
-    goto left_edge;
-  }
-  topbits = plane.u64le[top];
-left_edge:
-  branch = edges & 2;
-  guard branch == 0 -> orient, read_left;
-read_left:
-  i = 0;
-  pos = left;
-  step = 0;
-gather:
-  invoke pred_read(plane, pos, unit, v) ?;
-  shl(v, v, step);
-  leftbits = leftbits +% v;
-  drop(v);
-  pos = pos +% stride;
-  step = step +% bits;
-  i = i +% 1;
-  guard i < side -> gather, orient;
-orient:
-  primary = topbits;
-  secondary = leftbits;
-  extra = right;
-  guard mode == 10 -> transpose, other;
-other:
-  guard mode == 12 -> transpose, start;
-transpose:
-  primary = leftbits;
-  secondary = topbits;
-  guard mode == 12 -> extend, start;
-extend:
-  step = bits *% 3;
-  shr(v, leftbits, step);
-  v = v & mask;
-  select.eq(step, unit, 1, 0x01010101, 0x0001000100010001);
-  extra = v *% step;
-  drop(v);
-start:
-  index = mode -% 7;
-  index = index *% 16;
-  row = 0;
-  pos = origin;
-line:
-  at = pos;
-  col = 0;
-pixel:
-  invoke dir4_taps(index, =>, recipe) ?;
-  invoke directional_pixel(primary, secondary, extra, corner, recipe, bits, mask, v) ?;
-  invoke pred_write(plane, at, unit, v) ?;
-  drop(v);
-  at = at +% unit;
-  index = index +% 1;
-  col = col +% 1;
-  guard col < side -> pixel, next;
-next:
-  pos = pos +% stride;
-  row = row +% 1;
-  guard row < side -> line, done;
-done:
-  out = 16;
-  return ok;
-failed:
-  return err;
-}
-end
+fn h264_pred_direction4(edit plane:mutbytes, origin stride depth mode right:word) -> out:word
+  let unit top left edges recipe:word
+  guard mode >= 7
+  guard 12 >= mode
+  side = 4
+  invoke pred_edges(mode, =>, edges) ?
+  unit, top, left = pred_layout(plane, origin, stride, depth, side, edges)?
+  bits = unit *% 8
+  select.eq(mask, unit, 1, 0xff, 0xffff)
+  topbits = 0
+  leftbits = 0
+  corner = 0
+  branch = edges & 4
+  if branch != 0
+    pos = top -% unit
+    drop(corner)
+    invoke pred_read(plane, pos, unit, corner) ?
+  branch = edges & 1
+  guard branch != 0 else left_edge
+  if unit == 1
+    topbits = plane.u32le[top]
+    goto left_edge
+  topbits = plane.u64le[top]
+  left_edge:
+  branch = edges & 2
+  guard branch != 0 else orient
+  i = 0
+  pos = left
+  step = 0
+  gather:
+  invoke pred_read(plane, pos, unit, v) ?
+  v <<%= step
+  leftbits +%= v
+  drop(v)
+  pos +%= stride
+  step +%= bits
+  i +%= 1
+  guard i >= side else gather
+  orient:
+  primary = topbits
+  secondary = leftbits
+  extra = right
+  guard mode != 10 else transpose
+  guard mode == 12 else start
+  transpose:
+  primary = leftbits
+  secondary = topbits
+  guard mode == 12 else start
+  step = bits *% 3
+  v = leftbits >>% step
+  v &= mask
+  select.eq(step, unit, 1, 0x01010101, 0x0001000100010001)
+  extra = v *% step
+  drop(v)
+  start:
+  index = (mode -% 7) *% 16
+  row = 0
+  pos = origin
+  line:
+  at = pos
+  col = 0
+  pixel:
+  invoke dir4_taps(index, =>, recipe) ?
+  invoke directional_pixel(primary, secondary, extra, corner, recipe, bits, mask, v) ?
+  invoke pred_write(plane, at, unit, v) ?
+  drop(v)
+  at +%= unit
+  index +%= 1
+  col +%= 1
+  guard col >= side else pixel
+  pos +%= stride
+  row +%= 1
+  guard row >= side else line
+  return 16
 
 # Chroma uses eight columns and two or four bands of four rows. Special
 # MBAFF DC modes have different left-neighbor availability in each band.
@@ -533,666 +406,490 @@ private table chroma_left_bands u8
   0 15 15 15 15 0 0 1 14 13 14
 end
 
-private proc chroma_band_sum in plane:bytes origin:word stride:word unit:word band:word flags:word result?:word ok = result err =
-surface frame {
-  let bit:word, pos:word, rows:word;
-  shl(bit, 1, band);
-  bit = bit & flags;
-  if bit == 0 {
-    result = 0;
-    return ok;
-  }
-  pos = band *% 4;
-  pos = pos *% stride;
-  pos = pos +% origin;
-  if !(pos < unit) {
-    pos = pos -% unit;
-    rows = 4;
-    invoke pred_rows(plane, pos, stride, rows, unit) ?;
-    invoke pred_sum(plane, pos, stride, rows, unit, result) ?;
-    return ok;
-  }
-  return err;
-}
-end
+private fn chroma_band_sum(plane:bytes, origin stride unit band flags:word) -> result:word
+  bit = 1 <<% band
+  bit &= flags
+  if bit == 0
+    return 0
+  pos = band *% 4 *% stride +% origin
+  if pos >= unit
+    pos -%= unit
+    rows = 4
+    pred_rows(plane, pos, stride, rows, unit)?
+    return pred_sum(plane, pos, stride, rows, unit)?
+  fail
 
-private proc chroma_dc_values in band:word mode:word midpoint:word left:word top0:word top1:word a?:word b?:word ok = a b err =
-surface frame {
-  let t0:word, t1:word, l:word;
-  t0 = top0 +% 2;
-  t0 = t0 >> 2;
-  t1 = top1 +% 2;
-  t1 = t1 >> 2;
-  l = left +% 2;
-  l = l >> 2;
-  guard mode == 6 -> neutral, top;
-top:
-  guard mode == 5 -> top_only, special_top;
-special_top:
-  guard mode == 7 -> top_only, left_only;
-top_only:
-  a = t0;
-  b = t1;
-  return ok;
-left_only:
-  guard mode == 4 -> left_dc, skip1;
-skip1:
-  if mode == 9 {
-    guard band == 1 -> neutral, left_dc;
-  }
-  if mode == 10 {
-    guard band == 0 -> neutral, left_dc;
-  left_dc:
-    a = l;
-    b = l;
-    return ok;
-  neutral:
-    a = midpoint;
-    b = midpoint;
-    return ok;
-  }
-  if band == 0 {
-    b = t1;
-    if mode == 8 {
-      a = t0;
-      return ok;
-    }
-    a = top0 +% left;
-    a = a +% 4;
-    a = a >> 3;
-    return ok;
-  }
-  a = l;
-  b = top1 +% left;
-  b = b +% 4;
-  b = b >> 3;
-  return ok;
-}
-end
+private fn chroma_dc_values(band mode midpoint left top0 top1:word) -> a b:word
+  t0 = top0 +% 2 >> 2
+  t1 = top1 +% 2 >> 2
+  l = left +% 2 >> 2
+  guard mode != 6 else neutral
+  guard mode != 5 else top_only
+  guard mode == 7 else left_only
+  top_only:
+  return t0, t1
+  left_only:
+  guard mode != 4 else left_dc
+  if mode == 9
+    guard band == 1 -> neutral, left_dc
+  if mode == 10
+    guard band != 0 else neutral
+    left_dc:
+    return l, l
+    neutral:
+    return midpoint, midpoint
+  if band == 0
+    b = t1
+    if mode == 8
+      a = t0
+      return
+    a = top0 +% left +% 4 >> 3
+    return
+  a = l
+  b = top1 +% left +% 4 >> 3
 
-proc h264_pred_chroma in plane:mutbytes origin:word stride:word depth:word height:word mode:word out?:word ok = out err =
-surface frame {
-  let cols:word, edges:word, unit:word, top:word, left:word, width:word, flags:word, l0:word, l1:word, l2:word, l3:word, band:word, top0:word, top1:word, four:word, half:word, offset:word, row:word, dest:word, next:word, pattern:word, repeat:word, copy:word, mid:word, a:word, b:word, stripe:word, sum:word, which:word, effective:word, tight:word, count:word;
-  guard height == 8 -> mode_check, tall;
-tall:
-  guard height == 16 -> mode_check, failed;
-mode_check:
-  guard 10 < mode -> failed, layout;
-layout:
-  cols = 8;
-  invoke chroma_edge_flags(mode, =>, edges) ?;
-  invoke pred_layout_grid(plane, origin, stride, depth, cols, height, edges, unit, top, left) ?;
-  width = cols *% unit;
-  select.eq(repeat, unit, 1, 0x0101010101010101, 0x0001000100010001);
-  if mode == 3 {
-    invoke pred_plane(plane, origin, top, left, stride, unit, depth, cols, height) ?;
-    goto done;
-  }
-  if mode < 2 {
-    row = 0;
-    dest = origin;
-    pattern = 0;
-    copy = mode == 0;
-  each_row:
-    if mode != 0 {
-      invoke pred_read(plane, left, unit, a) ?;
-      pattern = a *% repeat;
-      drop(a);
-      left = left +% stride;
-    }
-    invoke pred_row(plane, dest, top, width, pattern, copy) ?;
-    dest = dest +% stride;
-    row = row +% 1;
-    guard row < height -> each_row, done;
-  }
-  four = 4;
-  half = four *% unit;
-  invoke chroma_left_bands(mode, =>, flags) ?;
-  effective = mode;
-  tight = 0;
-  guard height == 16 -> overlap_geometry, initial_band;
-overlap_geometry:
-  guard width == stride -> left_family, initial_band;
-left_family:
-  guard mode == 4 -> split_halves, partial_family;
-partial_family:
-  guard mode == 10 -> split_halves, missing_lower;
-missing_lower:
-  guard mode == 9 -> deferred_mid, initial_band;
-deferred_mid:
+fn h264_pred_chroma(edit plane:mutbytes, origin stride depth height mode:word) -> out:word
+  let edges unit top left l0 l1 b count:word
+  guard height != 8 else mode_check
+  guard height == 16
+  mode_check:
+  guard 10 >= mode
+  cols = 8
+  invoke chroma_edge_flags(mode, =>, edges) ?
+  unit, top, left = pred_layout_grid(plane, origin, stride, depth, cols, height, edges)?
+  width = cols *% unit
+  select.eq(repeat, unit, 1, 0x0101010101010101, 0x0001000100010001)
+  if mode == 3
+    pred_plane(edit plane, origin, top, left, stride, unit, depth, cols, height)?
+    goto done
+  if mode < 2
+    row = 0
+    dest = origin
+    pattern = 0
+    copy = mode == 0
+    each_row:
+    if mode != 0
+      invoke pred_read(plane, left, unit, a) ?
+      pattern = a *% repeat
+      drop(a)
+      left +%= stride
+    pred_row(plane, dest, top, width, pattern, copy)?
+    dest +%= stride
+    row +%= 1
+    guard row < height -> each_row, done
+  four = 4
+  half = four *% unit
+  invoke chroma_left_bands(mode, =>, flags) ?
+  effective = mode
+  tight = 0
+  guard height == 16 else initial_band
+  guard width == stride else initial_band
+  guard mode != 4 else split_halves
+  guard mode != 10 else split_halves
+  guard mode == 9 else initial_band
   # The reference writes the upper two left-DC bands, reads the lower
   # two, then paints over band 1. With pitch == width, row 8's left
   # sample aliases row 7's last destination. Band 1's input addresses
   # are inside the destination rows even when it is logically unavailable.
-  effective = 4;
-  flags = 15;
-split_halves:
-  tight = 1;
-initial_band:
-  band = 0;
-  invoke chroma_band_sum(plane, origin, stride, unit, band, flags, l0) ?;
-  band = 1;
-  invoke chroma_band_sum(plane, origin, stride, unit, band, flags, l1) ?;
-  l2 = 0;
-  l3 = 0;
-  if height != 8 {
-    drop(l2);
-    drop(l3);
-    band = 2;
-    invoke chroma_band_sum(plane, origin, stride, unit, band, flags, l2) ?;
-    band = 3;
-    invoke chroma_band_sum(plane, origin, stride, unit, band, flags, l3) ?;
-  }
-  top0 = 0;
-  top1 = 0;
-  which = edges & 1;
-  if which != 0 {
-    drop(top0);
-    drop(top1);
-    next = unit;
-    invoke pred_sum(plane, top, next, four, unit, top0) ?;
-    offset = top +% half;
-    invoke pred_sum(plane, offset, next, four, unit, top1) ?;
-  }
-  which = depth -% 1;
-  shl(mid, 1, which);
-  band = 0;
-  dest = origin;
-  copy = 0;
-stripe_start:
-  select.eq(sum, band, 0, l0, l1);
-  select.eq(sum, band, 2, l2, sum);
-  select.eq(sum, band, 3, l3, sum);
-  invoke chroma_dc_values(band, effective, mid, sum, top0, top1, a, b) ?;
-  a = a *% repeat;
-  b = b *% repeat;
-  stripe = 0;
-stripe_row:
-  invoke pred_row(plane, dest, top, half, a, copy) ?;
-  next = dest +% half;
-  invoke pred_row(plane, next, top, half, b, copy) ?;
-  dest = dest +% stride;
-  stripe = stripe +% 1;
-  guard stripe < four -> stripe_row, end_band;
-end_band:
-  drop(a);
-  drop(b);
-  band = band +% 1;
-  row = band *% four;
-  if row < height {
-    guard tight == 1 -> split_test, stripe_start;
-  split_test:
-    guard band == 2 -> reload, stripe_start;
-  reload:
-    drop(l2);
-    drop(l3);
-    invoke chroma_band_sum(plane, origin, stride, unit, band, flags, l2) ?;
-    which = 3;
-    invoke chroma_band_sum(plane, origin, stride, unit, which, flags, l3) ?;
-    goto stripe_start;
-  }
-  if mode != effective {
-    dest = stride *% four;
-    dest = origin +% dest;
-    a = mid *% repeat;
-    stripe = 0;
-  restore_row:
-    invoke pred_row(plane, dest, top, width, a, copy) ?;
-    dest = dest +% stride;
-    stripe = stripe +% 1;
-    guard stripe < four -> restore_row, done;
-  }
+  effective = 4
+  flags = 15
+  split_halves:
+  tight = 1
+  initial_band:
+  band = 0
+  l0 = chroma_band_sum(plane, origin, stride, unit, band, flags)?
+  band = 1
+  l1 = chroma_band_sum(plane, origin, stride, unit, band, flags)?
+  l2 = 0
+  l3 = 0
+  if height != 8
+    drop(l2)
+    drop(l3)
+    band = 2
+    l2 = chroma_band_sum(plane, origin, stride, unit, band, flags)?
+    band = 3
+    l3 = chroma_band_sum(plane, origin, stride, unit, band, flags)?
+  top0 = 0
+  top1 = 0
+  which = edges & 1
+  if which != 0
+    drop(top0)
+    drop(top1)
+    next = unit
+    top0 = pred_sum(plane, top, next, four, unit)?
+    offset = top +% half
+    top1 = pred_sum(plane, offset, next, four, unit)?
+  which = depth -% 1
+  mid = 1 <<% which
+  band = 0
+  dest = origin
+  copy = 0
+  stripe_start:
+  select.eq(sum, band, 0, l0, l1)
+  select.eq(sum, band, 2, l2, sum)
+  select.eq(sum, band, 3, l3, sum)
+  a, b = chroma_dc_values(band, effective, mid, sum, top0, top1)?
+  a *%= repeat
+  b *%= repeat
+  stripe = 0
+  stripe_row:
+  pred_row(plane, dest, top, half, a, copy)?
+  next = dest +% half
+  pred_row(plane, next, top, half, b, copy)?
+  dest +%= stride
+  stripe +%= 1
+  guard stripe >= four else stripe_row
+  drop(a)
+  drop(b)
+  band +%= 1
+  row = band *% four
+  if row < height
+    guard tight == 1 else stripe_start
+    guard band == 2 else stripe_start
+    drop(l2)
+    drop(l3)
+    l2 = chroma_band_sum(plane, origin, stride, unit, band, flags)?
+    which = 3
+    l3 = chroma_band_sum(plane, origin, stride, unit, which, flags)?
+    goto stripe_start
+  if mode != effective
+    dest = stride *% four
+    dest = origin +% dest
+    a = mid *% repeat
+    stripe = 0
+    restore_row:
+    pred_row(plane, dest, top, width, a, copy)?
+    dest +%= stride
+    stripe +%= 1
+    guard stripe < four -> restore_row, done
   # L0T fills from top first, then recomputes the top-left 4x4 using
   # both neighbors. This preserves FFmpeg's order for touching row edges.
-  guard mode == 7 -> mixed_corner, done;
-mixed_corner:
-  which = 2;
-  invoke h264_pred_square(plane, origin, stride, depth, four, which, count) ?;
-done:
-  out = cols *% height;
-  return ok;
-failed:
-  return err;
-}
-end
+  guard mode == 7 else done
+  which = 2
+  count = h264_pred_square(edit plane, origin, stride, depth, four, which)?
+  done:
+  return cols *% height
 
 # Filtered 8x8 luma uses 25 unsigned halfwords of scratch. Store the left edge
 # in reverse order, then the corner, then the top edge and its extension.
-private proc pred8_filter_edge in plane:bytes taps:mutbytes start:word step:word unit:word first:word direction:word count:word last:word corner:word has_corner:word total?:word ok = total err =
-surface frame {
-  let i:word, at:word, ix:word, a:word, b:word, c:word, tmp:word, sum:word, slot:word;
-  i = 0;
-  slot = first;
-  sum = 0;
-next:
-  select.lt(ix, last, i, last, i);
-  at = ix *% step;
-  at = at +% start;
-  invoke pred_read(plane, at, unit, b) ?;
-  if last < i {
-    tmp = b;
-    goto publish;
-  }
-  if i == 0 {
-    select.eq(a, has_corner, 0, b, corner);
-    goto following;
-  }
-  at = at -% step;
-  invoke pred_read(plane, at, unit, a) ?;
-following:
-  ix = i +% 1;
-  select.lt(ix, last, ix, last, ix);
-  at = ix *% step;
-  at = at +% start;
-  invoke pred_read(plane, at, unit, c) ?;
-  tmp = b *% 2;
-  tmp = tmp +% a;
-  tmp = tmp +% c;
-  tmp = tmp +% 2;
-  tmp = tmp >> 2;
-  drop(a);
-  drop(c);
-publish:
-  at = slot *% 2;
-  taps.u16le[at] = tmp;
-  sum = sum +% tmp;
-  slot = slot +% direction;
-  drop(b);
-  i = i +% 1;
-  guard i < count -> next, done;
-done:
-  total = sum;
-  return ok;
-}
-end
+private fn pred8_filter_edge(plane:bytes, taps:mutbytes, start step unit first direction count last corner has_corner:word) -> total:word
+  let b c:word
+  i = 0
+  slot = first
+  sum = 0
+  next:
+  select.lt(ix, last, i, last, i)
+  at = ix *% step +% start
+  invoke pred_read(plane, at, unit, b) ?
+  if last < i
+    tmp = b
+    goto publish
+  if i == 0
+    select.eq(a, has_corner, 0, b, corner)
+    goto following
+  at -%= step
+  invoke pred_read(plane, at, unit, a) ?
+  following:
+  ix = i +% 1
+  select.lt(ix, last, ix, last, ix)
+  at = ix *% step +% start
+  invoke pred_read(plane, at, unit, c) ?
+  tmp = b *% 2 +% a +% c +% 2 >> 2
+  drop(a)
+  drop(c)
+  publish:
+  at = slot *% 2
+  taps.u16le[at] = tmp
+  sum +%= tmp
+  slot +%= direction
+  drop(b)
+  i +%= 1
+  guard i >= count else next
+  total = sum
 
 # Select neighboring prefiltered samples for the six directional modes.
 # A two-tap interpolation rounds the mean; a three-tap interpolation rounds
 # (a + 2*b + c)/4. The horizontal modes reflect indices about the corner.
-private proc pred8_direction in taps:bytes x:word y:word mode:word value?:word ok = value err =
-surface frame {
-  let first:word, second:word, third:word, two:word, mirror:word, v:word, h:word, z:word, at:word, a:word, b:word, c:word;
-  mirror = 0;
-  two = 0;
-  if mode == 7 {
-    first = x +% y;
-    first = first +% 9;
-    goto taps;
-  }
-  if mode == 8 {
-    first = x +% 7;
-    first = first -% y;
-    goto taps;
-  }
-  if mode <= 10 {
-    select.eq(h, mode, 10, y, x);
-    select.eq(v, mode, 10, x, y);
-    mirror = mode == 10;
-    z = h *% 2;
-    z = z -% v;
-    if !(z < 0x8000000000000000) {
-      first = 8 +% z;
-      goto taps;
-    }
-    two = z & 1;
-    two = 1 -% two;
-    first = z >> 1;
-    first = first +% 8;
-    goto taps;
-  }
-  select.eq(h, mode, 12, y, x);
-  select.eq(v, mode, 12, x, y);
-  mirror = mode == 12;
-  z = h *% 2;
-  z = z +% v;
-  two = z & 1;
-  two = 1 -% two;
-  first = z >> 1;
-  first = first +% 9;
-taps:
-  second = first +% 1;
-  third = first +% 2;
-  if mirror == 1 {
-    select.lt(first, 16, first, 16, first);
-    select.lt(second, 16, second, 16, second);
-    select.lt(third, 16, third, 16, third);
-    first = 16 -% first;
-    second = 16 -% second;
-    third = 16 -% third;
-    goto read;
-  }
-  select.lt(third, 24, third, 24, third);
-read:
-  at = first *% 2;
-  a = taps.u16le[at];
-  at = second *% 2;
-  b = taps.u16le[at];
-  if two != 0 {
-    a = a +% b;
-    a = a +% 1;
-    value = a >> 1;
-    return ok;
-  }
-  at = third *% 2;
-  c = taps.u16le[at];
-  b = b *% 2;
-  a = a +% b;
-  a = a +% c;
-  a = a +% 2;
-  value = a >> 2;
-  return ok;
-}
-end
+private fn pred8_direction(taps:bytes, x y mode:word) -> value:word
+  mirror = 0
+  two = 0
+  if mode == 7
+    first = x +% y +% 9
+    goto taps
+  if mode == 8
+    first = x +% 7 -% y
+    goto taps
+  if mode <= 10
+    select.eq(h, mode, 10, y, x)
+    select.eq(v, mode, 10, x, y)
+    mirror = mode == 10
+    z = h *% 2 -% v
+    if z >= 0x8000000000000000
+      first = 8 +% z
+      goto taps
+    two = z & 1
+    two = 1 -% two
+    first = (z >> 1) +% 8
+    goto taps
+  select.eq(h, mode, 12, y, x)
+  select.eq(v, mode, 12, x, y)
+  mirror = mode == 12
+  z = h *% 2 +% v
+  two = z & 1
+  two = 1 -% two
+  first = (z >> 1) +% 9
+  taps:
+  second = first +% 1
+  third = first +% 2
+  if mirror == 1
+    select.lt(first, 16, first, 16, first)
+    select.lt(second, 16, second, 16, second)
+    select.lt(third, 16, third, 16, third)
+    first = 16 -% first
+    second = 16 -% second
+    third = 16 -% third
+    goto read
+  select.lt(third, 24, third, 24, third)
+  read:
+  at = first *% 2
+  a = taps.u16le[at]
+  at = second *% 2
+  b = taps.u16le[at]
+  if two != 0
+    a = a +% b +% 1
+    return a >> 1
+  at = third *% 2
+  c = taps.u16le[at]
+  b *%= 2
+  a = a +% b +% c +% 2
+  value = a >> 2
 
 # tl and tr carry FFmpeg's neighbor availability masks; any nonzero value is true.
-proc h264_pred_luma8 in plane:mutbytes taps:mutbytes origin:word stride:word depth:word mode:word tl:word tr:word out?:word ok = out err =
-surface frame {
-  let size:word, edges:word, mask:word, top:word, left:word, unit:word, need_top:word, need_left:word, want_corner:word, extended:word, width:word, count:word, last:word, top_step:word, corner:word, cz:word, at:word, n:word, pitch:word, tmp:word, a:word, b:word, ltval:word, st:word, sl:word, dc:word, x:word, y:word, row:word, val:word, zero:word, one:word, first:word, step:word, stop:word;
-  n = taps.len;
-  guard n < 50 -> failed, check_mode;
-check_mode:
-  guard mode == 3 -> failed, layout;
-layout:
-  invoke pred_edges(mode, =>, mask) ?;
-  edges = mask & 3;
-  size = 8;
-  invoke pred_layout(plane, origin, stride, depth, size, edges, unit, top, left) ?;
-  need_top = edges & 1;
-  need_left = edges & 2;
-  want_corner = mask & 4;
-  if edges != 0 {
-    select.eq(want_corner, tl, 0, want_corner, 1);
-  }
-  corner = 0;
-  extended = 0;
-  count = 8;
-  last = 7;
-  top_step = unit;
-  if need_top != 0 {
-    select.eq(extended, mode, 7, 1, extended);
-    select.eq(extended, mode, 11, 1, extended);
-    select.eq(count, extended, 1, 16, 8);
-    select.eq(last, tr, 0, 7, 15);
-    select.eq(width, tr, 0, 8, 9);
-    if extended != 0 {
-      select.eq(width, tr, 0, 8, 16);
-    }
-    width = width *% unit;
-    zero = 0;
-    one = 1;
-    invoke pred_rows(plane, top, zero, one, width) ?;
-  }
-  if want_corner != 0 {
-    if stride < 0x8000000000000000 {
-      guard origin < stride -> failed, back_unit;
-    back_unit:
-      at = origin -% stride;
-      guard at < unit -> failed, past;
-    past:
-      at = at -% unit;
-      goto read_corner;
-    }
-    pitch = 0 -% stride;
-    n = plane.len;
-    n = n -% origin;
-    guard n < pitch -> failed, inside;
-  inside:
-    at = pitch -% unit;
-    at = at +% origin;
-  read_corner:
-    invoke pred_read(plane, at, unit, cz) ?;
-    corner = cz;
-    drop(cz);
-  }
-  st = 0;
-  sl = 0;
-  if need_top != 0 {
-    drop(st);
-    first = 9;
-    step = 1;
-    invoke pred8_filter_edge(plane, taps, top, top_step, unit, first, step, count, last, corner, tl, st) ?;
-  }
-  if need_left != 0 {
-    drop(sl);
-    first = 7;
-    step = 0xffffffffffffffff;
-    stop = 7;
-    invoke pred8_filter_edge(plane, taps, left, stride, unit, first, step, size, stop, corner, tl, sl) ?;
-  }
-  tmp = mask & 4;
-  if tmp != 0 {
-    invoke pred_read(plane, top, unit, a) ?;
-    invoke pred_read(plane, left, unit, b) ?;
-    ltval = corner *% 2;
-    ltval = ltval +% a;
-    ltval = ltval +% b;
-    ltval = ltval +% 2;
-    ltval = ltval >> 2;
-    taps.u16le[16] = ltval;
-  }
-  dc = st +% sl;
-  if mode == 6 {
-    tmp = depth -% 1;
-    shl(dc, 1, tmp);
-    goto render;
-  }
-  guard mode == 2 -> both, one;
-both:
-  dc = dc +% 8;
-  dc = dc >> 4;
-  goto render;
-one:
-  dc = dc +% 4;
-  dc = dc >> 3;
-render:
-  y = 0;
-  row = origin;
-line:
-  x = 0;
-  at = row;
-pixel:
-  if mode == 0 {
-    tmp = x +% 9;
-    tmp = tmp *% 2;
-    val = taps.u16le[tmp];
-    goto write;
-  }
-  if mode == 1 {
-    tmp = 7 -% y;
-    tmp = tmp *% 2;
-    val = taps.u16le[tmp];
-    goto write;
-  }
-  if 6 < mode {
-    invoke pred8_direction(taps, x, y, mode, val) ?;
-    goto write;
-  }
-  val = dc;
-write:
-  invoke pred_write(plane, at, unit, val) ?;
-  drop(val);
-  at = at +% unit;
-  x = x +% 1;
-  guard x < 8 -> pixel, next_row;
-next_row:
-  row = row +% stride;
-  y = y +% 1;
-  guard y < 8 -> line, done;
-done:
-  out = 64;
-  return ok;
-failed:
-  return err;
-}
-end
+fn h264_pred_luma8(edit plane taps:mutbytes, origin stride depth mode tl tr:word) -> out:word
+  let mask top left unit cz a b:word
+  n = taps.len
+  guard n >= 50
+  guard mode != 3
+  invoke pred_edges(mode, =>, mask) ?
+  edges = mask & 3
+  size = 8
+  unit, top, left = pred_layout(plane, origin, stride, depth, size, edges)?
+  need_top = edges & 1
+  need_left = edges & 2
+  want_corner = mask & 4
+  if edges != 0
+    select.eq(want_corner, tl, 0, want_corner, 1)
+  corner = 0
+  extended = 0
+  count = 8
+  last = 7
+  top_step = unit
+  if need_top != 0
+    select.eq(extended, mode, 7, 1, extended)
+    select.eq(extended, mode, 11, 1, extended)
+    select.eq(count, extended, 1, 16, 8)
+    select.eq(last, tr, 0, 7, 15)
+    select.eq(width, tr, 0, 8, 9)
+    if extended != 0
+      select.eq(width, tr, 0, 8, 16)
+    width *%= unit
+    zero = 0
+    one = 1
+    pred_rows(plane, top, zero, one, width)?
+  if want_corner != 0
+    if stride < 0x8000000000000000
+      guard origin >= stride
+      at = origin -% stride
+      guard at >= unit
+      at -%= unit
+      goto read_corner
+    pitch = 0 -% stride
+    n = plane.len
+    n -%= origin
+    guard n >= pitch
+    at = pitch -% unit +% origin
+    read_corner:
+    invoke pred_read(plane, at, unit, cz) ?
+    corner = cz
+    drop(cz)
+  st = 0
+  sl = 0
+  if need_top != 0
+    drop(st)
+    first = 9
+    step = 1
+    st = pred8_filter_edge(plane, taps, top, top_step, unit, first, step, count, last, corner, tl)?
+  if need_left != 0
+    drop(sl)
+    first = 7
+    step = 0xffffffffffffffff
+    stop = 7
+    sl = pred8_filter_edge(plane, taps, left, stride, unit, first, step, size, stop, corner, tl)?
+  tmp = mask & 4
+  if tmp != 0
+    invoke pred_read(plane, top, unit, a) ?
+    invoke pred_read(plane, left, unit, b) ?
+    ltval = corner *% 2 +% a +% b +% 2 >> 2
+    taps.u16le[16] = ltval
+  dc = st +% sl
+  if mode == 6
+    tmp = depth -% 1
+    dc = 1 <<% tmp
+    goto render
+  guard mode == 2 else one
+  dc = dc +% 8 >> 4
+  goto render
+  one:
+  dc = dc +% 4 >> 3
+  render:
+  y = 0
+  row = origin
+  line:
+  x = 0
+  at = row
+  pixel:
+  if mode == 0
+    tmp = (x +% 9) *% 2
+    val = taps.u16le[tmp]
+    goto write
+  if mode == 1
+    tmp = (7 -% y) *% 2
+    val = taps.u16le[tmp]
+    goto write
+  if 6 < mode
+    val = pred8_direction(taps, x, y, mode)?
+    goto write
+  val = dc
+  write:
+  invoke pred_write(plane, at, unit, val) ?
+  drop(val)
+  at +%= unit
+  x +%= 1
+  guard x >= 8 else pixel
+  row +%= stride
+  y +%= 1
+  guard y >= 8 else line
+  return 64
 
 # Lossless vertical/horizontal residuals accumulate along a column/row. The
 # implicit conversion to FFmpeg's pixel type wraps at 8 or 16 storage bits.
-private proc pred_add_pixels in plane:mutbytes block:mutbytes origin:word stride:word unit:word side:word mode:word filtered:word ok = err =
-surface frame {
-  let cb:word, mask:word, inner:word, outer:word, cinc:word, cstep:word, first:word, dest:word, seed:word, base:word, cp:word, x:word, y:word, v:word, delta:word;
-  cb = unit *% 2;
-  select.eq(mask, unit, 1, 255, 65535);
-  select.eq(inner, mode, 0, stride, unit);
-  select.eq(outer, mode, 0, unit, stride);
-  cstep = side *% cb;
-  select.eq(cinc, mode, 0, cstep, cb);
-  select.eq(cstep, mode, 0, cb, cstep);
-  first = origin;
-  base = 0;
-  x = 0;
-next:
-  seed = first -% inner;
-  select.eq(seed, filtered, 0, seed, first);
-  invoke pred_read(plane, seed, unit, v) ?;
-  cp = base;
-  dest = first;
-  y = 0;
-along:
-  if cb == 2 {
-    delta = block.u16le[cp];
-    block.u16le[cp] = 0;
-    goto add_pixel;
-  }
-  delta = block.u32le[cp];
-  block.u32le[cp] = 0;
-add_pixel:
-  v = v +% delta;
-  v = v & mask;
-  invoke pred_write(plane, dest, unit, v) ?;
-  drop(delta);
-  dest = dest +% inner;
-  cp = cp +% cinc;
-  y = y +% 1;
-  guard y < side -> along, advance;
-advance:
-  drop(v);
-  first = first +% outer;
-  base = base +% cstep;
-  x = x +% 1;
-  guard x < side -> next, done;
-done:
-  return ok;
-}
-end
+private fn pred_add_pixels(edit plane:mutbytes, block:mutbytes, origin stride unit side mode filtered:word)
+  let v:word
+  cb = unit *% 2
+  select.eq(mask, unit, 1, 255, 65535)
+  select.eq(inner, mode, 0, stride, unit)
+  select.eq(outer, mode, 0, unit, stride)
+  cstep = side *% cb
+  select.eq(cinc, mode, 0, cstep, cb)
+  select.eq(cstep, mode, 0, cb, cstep)
+  first = origin
+  base = 0
+  x = 0
+  next:
+  seed = first -% inner
+  select.eq(seed, filtered, 0, seed, first)
+  invoke pred_read(plane, seed, unit, v) ?
+  cp = base
+  dest = first
+  y = 0
+  along:
+  if cb == 2
+    delta = block.u16le[cp]
+    block.u16le[cp] = 0
+    goto add_pixel
+  delta = block.u32le[cp]
+  block.u32le[cp] = 0
+  add_pixel:
+  v = v +% delta & mask
+  invoke pred_write(plane, dest, unit, v) ?
+  drop(delta)
+  dest +%= inner
+  cp +%= cinc
+  y +%= 1
+  guard y >= side else along
+  drop(v)
+  first +%= outer
+  base +%= cstep
+  x +%= 1
+  guard x >= side else next
 
 # When the filter is enabled, h264_pred_luma8 snapshots all boundary samples.
 # The first pixel of each resulting row/column supplies its lossless seed.
-proc h264_pred_add in plane:mutbytes block:mutbytes scratch:mutbytes origin:word stride:word depth:word side:word mode:word filtered:word tl:word tr:word out?:word ok = out err =
-surface frame {
-  let edges:word, unit:word, top:word, left:word, size:word, n:word, samples:word, first:word;
-  guard 1 < mode -> failed, shape;
-shape:
-  if side == 4 {
-    guard filtered == 0 -> geometry, failed;
-  }
-  guard side == 8 -> kind, failed;
-kind:
-  guard filtered <= 1 -> geometry, failed;
-geometry:
-  select.eq(edges, mode, 0, 1, 2);
-  invoke pred_layout(plane, origin, stride, depth, side, edges, unit, top, left) ?;
-  samples = side *% side;
-  size = samples *% unit;
-  size = size *% 2;
-  n = block.len;
-  guard n < size -> failed, apply;
-apply:
-  if filtered != 0 {
-    invoke h264_pred_luma8(plane, scratch, origin, stride, depth, mode, tl, tr, first) ?;
-  }
-  invoke pred_add_pixels(plane, block, origin, stride, unit, side, mode, filtered) ?;
-  out = samples;
-  return ok;
-failed:
-  return err;
-}
-end
+fn h264_pred_add(edit plane block scratch:mutbytes, origin stride depth side mode filtered tl tr:word) -> out:word
+  let unit top left first:word
+  guard 1 >= mode else failed
+  if side == 4
+    guard filtered == 0 -> geometry, failed
+  guard side == 8 else failed
+  guard filtered <= 1 else failed
+  geometry:
+  select.eq(edges, mode, 0, 1, 2)
+  unit, top, left = pred_layout(plane, origin, stride, depth, side, edges)?
+  samples = side *% side
+  size = samples *% unit *% 2
+  n = block.len
+  guard n >= size else failed
+  if filtered != 0
+    first = h264_pred_luma8(edit plane, edit scratch, origin, stride, depth, mode, tl, tr)?
+  pred_add_pixels(edit plane, block, origin, stride, unit, side, mode, filtered)?
+  return samples
+  failed:
+  fail
 
 # FFmpeg's offsets are signed native 32-bit byte displacements from a plane
 # origin. Its 4:2:2 form skips four offsets between the two chroma halves.
-private proc pred_add_offset in offsets:bytes plane:bytes origin:word index:word count:word start?:word ok = start err =
-surface frame {
-  let i:word, at:word, delta:word, n:word;
-  i = index;
-  guard count == 8 -> chroma, coordinate;
-chroma:
-  guard i < 4 -> coordinate, lower;
-lower:
-  i = i +% 4;
-coordinate:
-  at = i *% 4;
-  delta = offsets.u32le[at];
-  sext(delta, delta, 32);
-  if !(delta < 0x8000000000000000) {
-    n = 0 -% delta;
-    guard origin < n -> failed, from_left;
-  from_left:
-    start = origin -% n;
-    return ok;
-  }
-  n = plane.len;
-  guard n < origin -> failed, room;
-room:
-  n = n -% origin;
-  guard n < delta -> failed, from_right;
-from_right:
-  start = origin +% delta;
-  return ok;
-failed:
-  return err;
-}
-end
+private fn pred_add_offset(offsets plane:bytes, origin index count:word) -> start:word
+  i = index
+  guard count == 8 else coordinate
+  guard i >= 4 else coordinate
+  i +%= 4
+  coordinate:
+  at = i *% 4
+  delta = offsets.u32le[at]
+  sext(delta, delta, 32)
+  if delta >= 0x8000000000000000
+    n = 0 -% delta
+    guard origin >= n
+    return origin -% n
+  n = plane.len
+  guard n >= origin
+  n -%= origin
+  guard n >= delta
+  return origin +% delta
 
 # Validate the entire group before updating any tile. Groups of 4/8 chroma
 # or 16 luma coefficients are applied in the reference's dependency order.
-proc h264_pred_add_group in plane:mutbytes block:mutbytes offsets:bytes origin:word stride:word depth:word count:word mode:word out?:word ok = out err =
-surface frame {
-  let edges:word, i:word, base:word, span:word, n:word, at:word, off:word, side:word, unit:word, top:word, left:word, size:word, plain:word;
-  guard 1 < mode -> failed, origin_check;
-origin_check:
-  n = plane.len;
-  guard n < origin -> failed, count4;
-count4:
-  guard count == 4 -> begin, count8;
-count8:
-  guard count == 8 -> begin, count16;
-count16:
-  guard count == 16 -> begin, failed;
-begin:
-  select.eq(edges, mode, 0, 1, 2);
-  select.eq(span, depth, 8, 32, 64);
-  size = count *% span;
-  n = block.len;
-  guard n < size -> failed, preflight;
-preflight:
-  side = 4;
-  i = 0;
-bounds:
-  invoke pred_add_offset(offsets, plane, origin, i, count, at) ?;
-  invoke pred_layout(plane, at, stride, depth, side, edges, unit, top, left) ?;
-  drop(at);
-  drop(unit);
-  drop(top);
-  drop(left);
-  i = i +% 1;
-  guard i < count -> bounds, initialize;
-initialize:
-  select.eq(unit, depth, 8, 1, 2);
-  plain = 0;
-  i = 0;
-  base = 0;
-tile:
-  invoke pred_add_offset(offsets, plane, origin, i, count, off) ?;
-  invoke pred_add_pixels(plane, block[base,span], off, stride, unit, side, mode, plain) ?;
-  drop(off);
-  base = base +% span;
-  i = i +% 1;
-  guard i < count -> tile, done;
-done:
-  out = count *% 16;
-  return ok;
-failed:
-  return err;
-}
-end
+fn h264_pred_add_group(edit plane block:mutbytes, offsets:bytes, origin stride depth count mode:word) -> out:word
+  let at off top left:word
+  guard 1 >= mode
+  n = plane.len
+  guard n >= origin
+  guard count != 4 else begin
+  guard count != 8 else begin
+  guard count == 16
+  begin:
+  select.eq(edges, mode, 0, 1, 2)
+  select.eq(span, depth, 8, 32, 64)
+  size = count *% span
+  n = block.len
+  guard n >= size
+  side = 4
+  i = 0
+  bounds:
+  at = pred_add_offset(offsets, plane, origin, i, count)?
+  unit, top, left = pred_layout(plane, at, stride, depth, side, edges)?
+  drop at, unit, top, left
+  i +%= 1
+  guard i >= count else bounds
+  select.eq(unit, depth, 8, 1, 2)
+  plain = 0
+  i = 0
+  base = 0
+  tile:
+  off = pred_add_offset(offsets, plane, origin, i, count)?
+  invoke pred_add_pixels(plane, block[base,span], off, stride, unit, side, mode, plain) ?
+  drop(off)
+  base +%= span
+  i +%= 1
+  guard i >= count else tile
+  return count *% 16

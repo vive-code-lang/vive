@@ -5,272 +5,206 @@ import matroska.vive
 import ../avutil/time/time.vive
 import ../wav_container.vive
 
-proc probe_segment_section in src:bytes cursor:word media:word seekable:word wanted:word next?:word body?:word end?:word ok = next body end err =
-surface frame {
-  invoke mkv_segment_section(src, cursor, media, seekable, wanted, next, body, end) ?;
-  return ok;
-}
-end
+fn probe_segment_section(src:bytes, edit cursor:word, media seekable wanted:word) -> next body end:word
+  invoke mkv_segment_section(src, cursor, media, seekable, wanted, next, body, end) ?
 
 # Resolve one ChapterAtom. Return a zero UID for an unusable or out-of-order
 # atom. Matroska times are nanoseconds regardless of the Segment timestamp scale.
-proc probe_chapter_atom in src:bytes at:word limit:word previous:word id?:word start?:word stop?:word high?:word titleAt?:word titleSize?:word ok = id start stop high titleAt titleSize err =
-surface frame {
-  let tag:word, zero:word, none:word, uid:word, first:word, last:word, a:word, b:word, cursor:word, next:word, name:word, length:word, signedFirst:word, signedLast:word, text:word;
-  zero = 0;
-  none = 0x8000000000000000;
-  tag = 0x73c4;
-  uid = 0;
-  invoke ebml_field(src, at, limit, tag, zero, uid) ?;
-  tag = 0x91;
-  first = 0;
-  invoke ebml_field(src, at, limit, tag, none, first) ?;
-  tag = 0x92;
-  last = 0;
-  invoke ebml_field(src, at, limit, tag, none, last) ?;
-  name = 0;
-  length = 0;
-  guard uid == 0 -> skip, present;
-present:
-  guard first == none -> skip, order;
-order:
-  guard previous == 0 -> accepted, increasing;
-increasing:
-  guard first <= previous -> skip, accepted;
-accepted:
-  previous = first;
-  guard last == none -> display, valid_end;
-valid_end:
-  signedFirst = first ^ 0x8000000000000000;
-  signedLast = last ^ 0x8000000000000000;
-  guard signedLast < signedFirst -> skip, display;
-display:
-  tag = 0x80;
-  cursor = at;
-next_display:
-  invoke probe_mkv_child(src, cursor, limit, tag, next, a, b) ?;
-  if a != 0 {
-    text = 0x85;
-    invoke probe_mkv_text(src, a, b, text, titleAt, titleSize) ?;
-    name = titleAt;
-    length = titleSize;
-    drop(titleAt);
-    drop(titleSize);
-    cursor = next;
-    drop(next);
-    drop(a);
-    drop(b);
-    goto next_display;
-  skip:
-    uid = 0;
-  }
-  id = uid;
-  start = first;
-  stop = last;
-  high = previous;
-  titleAt = name;
-  titleSize = length;
-  return ok;
-}
-end
+fn probe_chapter_atom(src:bytes, at limit:word, edit previous:word) -> id start stop high titleAt titleSize:word
+  let a b next:word
+  zero = 0
+  none = 0x8000000000000000
+  tag = 0x73c4
+  uid = 0
+  invoke ebml_field(src, at, limit, tag, zero, uid) ?
+  tag = 0x91
+  first = 0
+  invoke ebml_field(src, at, limit, tag, none, first) ?
+  tag = 0x92
+  last = 0
+  invoke ebml_field(src, at, limit, tag, none, last) ?
+  name = 0
+  length = 0
+  guard uid != 0 else skip
+  guard first != none else skip
+  guard previous != 0 else accepted
+  guard first > previous else skip
+  accepted:
+  previous = first
+  guard last != none else display
+  signedFirst = first ^ 0x8000000000000000
+  signedLast = last ^ 0x8000000000000000
+  guard signedLast >= signedFirst else skip
+  display:
+  tag = 0x80
+  cursor = at
+  next_display:
+  next, a, b = probe_mkv_child(src, edit cursor, limit, tag)?
+  if a != 0
+    text = 0x85
+    titleAt, titleSize = probe_mkv_text(src, a, b, text)?
+    name = titleAt
+    length = titleSize
+    drop(titleAt)
+    drop(titleSize)
+    cursor = next
+    drop next, a, b
+    goto next_display
+    skip:
+    uid = 0
+  id = uid
+  start = first
+  stop = last
+  high = previous
+  titleAt = name
+  titleSize = length
 
 # An absent end is the earlier positive next start or the end of the entire
 # presentation. Without either bound, use the chapter's own starting time.
-proc probe_chapter_end in start:word next:word formatStart:word duration:word rate:word out?:word ok = out err =
-surface frame {
-  let end:word, sign:word, orderedStart:word, orderedNext:word, orderedEnd:word, base:word, limit:word, nearest:word, us:word, divisor:word;
-  sign = 0x8000000000000000;
-  orderedStart = start ^ sign;
-  end = 0x7fffffffffffffff;
-  guard 0 < duration -> maybe_duration, following;
-maybe_duration:
-  guard duration < sign -> base_time, following;
-base_time:
-  limit = 0x7fffffffffffffff -% duration;
-  limit = limit ^ sign;
-  base = formatStart ^ sign;
-  guard base < limit -> addition, following;
-addition:
-  select.eq(formatStart, formatStart, sign, 0, formatStart);
-  us = duration +% formatStart;
-  guard us == 0 -> following, scaled;
-scaled:
-  nearest = 5;
-  divisor = 1000000;
-  invoke av_rescale_rnd(us, rate, divisor, nearest, out) ?;
-  end = out;
-  drop(out);
-following:
-  guard next == sign -> range, candidate;
-candidate:
-  orderedNext = next ^ sign;
-  guard orderedStart < orderedNext -> bounded, range;
-bounded:
-  orderedEnd = end ^ sign;
-  guard orderedNext < orderedEnd -> choose, range;
-choose:
-  end = next;
-range:
-  guard end == 0x7fffffffffffffff -> fallback, ordered;
-ordered:
-  orderedEnd = end ^ sign;
-  guard orderedEnd < orderedStart -> fallback, done;
-fallback:
-  end = start;
-done:
-  out = end;
-  return ok;
-}
-end
+fn probe_chapter_end(start next:word, edit formatStart:word, duration rate:word) -> out:word
+  sign = 0x8000000000000000
+  orderedStart = start ^ sign
+  end = 0x7fffffffffffffff
+  guard 0 < duration else following
+  guard duration < sign else following
+  limit = 0x7fffffffffffffff -% duration ^ sign
+  base = formatStart ^ sign
+  guard base < limit else following
+  select.eq(formatStart, formatStart, sign, 0, formatStart)
+  us = duration +% formatStart
+  guard us != 0 else following
+  nearest = 5
+  divisor = 1000000
+  out = av_rescale_rnd(us, rate, divisor, nearest)?
+  end = out
+  drop(out)
+  following:
+  guard next != sign else range
+  orderedNext = next ^ sign
+  guard orderedStart < orderedNext else range
+  orderedEnd = end ^ sign
+  guard orderedNext < orderedEnd else range
+  end = next
+  range:
+  guard end != 0x7fffffffffffffff else fallback
+  orderedEnd = end ^ sign
+  guard orderedEnd < orderedStart else done
+  fallback:
+  end = start
+  done:
+  out = end
 
 # Return the next cue record array or associated-data LIST the stock WAVE
 # reader actually sees. Pipes stop at data. Files may have cue points after
 # the payload. RF64 uses the wire extent from the checked outer WAVE parser.
-proc probe_wave_chapter_section in src:bytes cursor:word dataAt:word dataSize:word pipe:word seen:word next?:word fmt?:word action?:word start?:word stop?:word ok = next fmt action start stop err =
-surface frame {
-  let n:word, zero:word, kind:word, bound:word, room:word, id:word, pos:word, size:word, end:word, pad:word, count:word, max:word, rem:word;
-  n = src.len;
-  zero = 0;
-  invoke wav_container_start(src, zero, kind, bound) ?;
-scan:
-  guard cursor <= n;
-  room = n -% cursor;
-  guard room < 8 -> finish, header;
-header:
-  id = src.u32le[cursor];
-  pos = cursor +% 4;
-  if kind == 3 {
-    size = src.u32be[pos];
-    goto extent;
-  }
-  size = src.u32le[pos];
-extent:
-  pos = cursor +% 8;
-  if pos == dataAt {
-    guard pipe == 1 -> finish, payload;
-  payload:
-    size = dataSize;
-  }
-  room = n -% pos;
-  guard size <= room -> finite, finish;
-finite:
-  end = pos +% size;
-  invoke wav_chunk_pad(kind, zero, id, size, pad) ?;
-  cursor = end +% pad;
-  select.lt(cursor, n, cursor, n, cursor);
-  drop(pad);
-  if id == 0x20746d66 {
-    seen = 1;
-    goto scan;
-  }
-  if id == 0x20657563 {
-    guard seen == 0 -> scan, cue_count;
-  cue_count:
-    guard size < 4 -> scan, cue_table;
-  cue_table:
-    count = src.u32le[pos];
-    room = size -% 4;
-    divmod(max, rem, room, 24) ?;
-    guard count <= max -> points, scan;
-  points:
-    start = pos +% 4;
-    room = count *% 24;
-    stop = start +% room;
-    action = 1;
-    goto publish;
-  }
-  guard id == 0x5453494c -> list, lower_list;
-lower_list:
-  guard id == 0x7473696c -> list, scan;
-list:
-  guard size < 4 -> scan, list_name;
-list_name:
-  id = src.u32le[pos];
-  guard id == 0x6c746461 -> labels, scan;
-labels:
-  start = pos +% 4;
-  stop = end;
-  action = 2;
-publish:
-  next = cursor;
-  fmt = seen;
-  return ok;
-finish:
-  next = n;
-  fmt = seen;
-  action = 0;
-  start = 0;
-  stop = 0;
-  return ok;
-}
-end
+fn probe_wave_chapter_section(src:bytes, edit cursor:word, dataAt dataSize pipe:word, edit seen:word) -> next fmt action start stop:word
+  let kind bound pad:word
+  n = src.len
+  zero = 0
+  kind, bound = wav_container_start(src, zero)?
+  scan:
+  guard cursor <= n
+  room = n -% cursor
+  guard room >= 8 else finish
+  id = src.u32le[cursor]
+  pos = cursor +% 4
+  if kind == 3
+    size = src.u32be[pos]
+    goto extent
+  size = src.u32le[pos]
+  extent:
+  pos = cursor +% 8
+  if pos == dataAt
+    guard pipe != 1 else finish
+    size = dataSize
+  room = n -% pos
+  guard size <= room else finish
+  end = pos +% size
+  invoke wav_chunk_pad(kind, zero, id, size, pad) ?
+  cursor = end +% pad
+  select.lt(cursor, n, cursor, n, cursor)
+  drop(pad)
+  if id == 0x20746d66
+    seen = 1
+    goto scan
+  if id == 0x20657563
+    guard seen != 0 else scan
+    guard size >= 4 else scan
+    count = src.u32le[pos]
+    room = size -% 4
+    divmod(max, rem, room, 24) ?
+    guard count <= max else scan
+    start = pos +% 4
+    room = count *% 24
+    stop = start +% room
+    action = 1
+    goto publish
+  guard id != 0x5453494c else list
+  guard id == 0x7473696c else scan
+  list:
+  guard size >= 4 else scan
+  id = src.u32le[pos]
+  guard id == 0x6c746461 else scan
+  start = pos +% 4
+  stop = end
+  action = 2
+  publish:
+  next = cursor
+  fmt = seen
+  return
+  finish:
+  next = n
+  fmt = seen
+  action = 0
+  start = 0
+  stop = 0
 
-proc probe_wave_cue in point:bytes id?:word stamp?:word ok = id stamp err =
-surface frame {
-  let uid:word, sample:word;
-  uid = point.u32le[0];
-  sample = point.u32le[20];
-  id = uid;
-  stamp = sample;
-  return ok;
-}
-end
+fn probe_wave_cue(point:bytes) -> id stamp:word
+  uid = point.u32le[0]
+  sample = point.u32le[20]
+  id = uid
+  stamp = sample
 
 # FFmpeg consumes consecutive labl chunks and publishes up to 511 bytes of
 # text for the matching previously encountered cue ID.
-proc probe_wave_label in src:bytes cursor:word limit:word next?:word id?:word text?:word length?:word ok = next id text length err =
-surface frame {
-  let room:word, kind:word, at:word, size:word, end:word, uid:word, pos:word, c:word, count:word, pad:word;
-  guard cursor <= limit;
-  room = limit -% cursor;
-  guard room < 8 -> done, header;
-header:
-  kind = src.u32le[cursor];
-  guard kind == 0x6c62616c -> body, done;
-body:
-  at = cursor +% 4;
-  size = src.u32le[at];
-  at = cursor +% 8;
-  guard size < 5 -> done, bounded;
-bounded:
-  end = src.len;
-  room = end -% at;
-  guard room < 4 -> done, bounded_id;
-bounded_id:
-  uid = src.u32le[at];
-  at = at +% 4;
-  room = end -% at;
-  size = size -% 4;
-  select.lt(size, 0x7fffffff, size, 0, size);
-  select.lt(size, room, size, room, size);
-  end = at +% size;
-  pos = at;
-search:
-  if pos != end {
-    c = src[pos];
-    if c != 0 {
-      pos = pos +% 1;
-      goto search;
-    }
-    cursor = pos +% 1;
-    goto align;
-  }
-  cursor = pos;
-align:
-  pad = cursor & 1;
-  cursor = cursor +% pad;
-  count = pos -% at;
-  select.lt(count, count, 511, count, 511);
-  next = cursor;
-  id = uid;
-  text = at;
-  length = count;
-  return ok;
-done:
-  next = limit;
-  id = 0;
-  text = 0;
-  length = 0;
-  return ok;
-}
-end
+fn probe_wave_label(src:bytes, edit cursor:word, limit:word) -> next id text length:word
+  guard cursor <= limit
+  room = limit -% cursor
+  guard room >= 8 else done
+  kind = src.u32le[cursor]
+  guard kind == 0x6c62616c else done
+  at = cursor +% 4
+  size = src.u32le[at]
+  at = cursor +% 8
+  guard size >= 5 else done
+  end = src.len
+  room = end -% at
+  guard room >= 4 else done
+  uid = src.u32le[at]
+  at +%= 4
+  room = end -% at
+  size -%= 4
+  select.lt(size, 0x7fffffff, size, 0, size)
+  select.lt(size, room, size, room, size)
+  end = at +% size
+  pos = at
+  search:
+  if pos != end
+    c = src[pos]
+    if c != 0
+      pos +%= 1
+      goto search
+    cursor = pos +% 1
+    goto align
+  cursor = pos
+  align:
+  pad = cursor & 1
+  cursor +%= pad
+  count = pos -% at
+  select.lt(count, count, 511, count, 511)
+  return cursor, uid, at, count
+  done:
+  next = limit
+  id = 0
+  text = 0
+  length = 0

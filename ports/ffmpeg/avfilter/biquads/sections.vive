@@ -2,133 +2,110 @@
 import real.vive
 
 # Feedback taps for direct and transposed realizations are supplied negated.
-proc biquad_dii in s:word x:word a1:word a2:word b0:word b1:word b2:word w1:word w2:word out?:word ok = out err =
-surface frame {
-  let p:word, w:word, term:word, head:word;
-  invoke biquad_mul(s, a1, w1, p) ?;
-  invoke biquad_add(s, x, p, head) ?;
-  invoke biquad_mul(s, a2, w2, term) ?;
-  invoke biquad_add(s, head, term, w) ?;
-  drop(head);
-  drop(term);
-  invoke biquad_product_sum(s, b0, w, b1, w1, head) ?;
-  invoke biquad_mul(s, b2, w2, term) ?;
-  invoke biquad_add(s, head, term, out) ?;
-  w2 = w1;
-  w1 = w;
-  return ok;
-}
-end
+signature biquad_signature(s x a1 a2 b0 b1 b2:word, edit w1 w2:word) -> out:word
+fn biquad_dii: biquad_signature
+  let p w term head:word
+  p = biquad_mul(s, a1, w1)?
+  head = biquad_add(s, x, p)?
+  term = biquad_mul(s, a2, w2)?
+  w = biquad_add(s, head, term)?
+  drop(head)
+  drop(term)
+  head = biquad_product_sum(s, b0, w, b1, w1)?
+  term = biquad_mul(s, b2, w2)?
+  out = biquad_add(s, head, term)?
+  w2 = w1
+  w1 = w
 
-proc biquad_tdii in s:word x:word a1:word a2:word b0:word b1:word b2:word w1:word w2:word out?:word ok = out err =
-surface frame {
-  let p:word, q:word, y:word, first:word, second:word;
-  invoke biquad_mul(s, b0, x, p) ?;
-  invoke biquad_add(s, p, w1, y) ?;
-  drop(p);
-  invoke biquad_mul(s, b1, x, p) ?;
-  invoke biquad_add(s, p, w2, q) ?;
-  drop(p);
-  invoke biquad_mul(s, a1, y, p) ?;
-  invoke biquad_add(s, q, p, first) ?;
-  invoke biquad_product_sum(s, b2, x, a2, y, second) ?;
-  out = y;
-  w1 = first;
-  w2 = second;
-  return ok;
-}
-end
+fn biquad_tdii: biquad_signature
+  let p q y first second:word
+  p = biquad_mul(s, b0, x)?
+  y = biquad_add(s, p, w1)?
+  drop(p)
+  p = biquad_mul(s, b1, x)?
+  q = biquad_add(s, p, w2)?
+  drop(p)
+  p = biquad_mul(s, a1, y)?
+  first = biquad_add(s, q, p)?
+  second = biquad_product_sum(s, b2, x, a2, y)?
+  out = y
+  w1 = first
+  w2 = second
 
 # The transposed direct form I feeds its updated input into both the dry
 # mix and the disabled path; its four histories are distinct.
-proc biquad_tdi in s:word x:word a1:word a2:word b0:word b1:word b2:word h1:word h2:word h3:word h4:word out?:word dry_input?:word ok = out dry_input err =
-surface frame {
-  let p:word, t1:word, t2:word, t3:word, t4:word, dry_value:word;
-  invoke biquad_add(s, x, h1, dry_value) ?;
-  invoke biquad_mul(s, dry_value, a1, p) ?;
-  invoke biquad_add(s, p, h2, t1) ?;
-  invoke biquad_mul(s, dry_value, a2, t2) ?;
-  drop(p);
-  invoke biquad_mul(s, dry_value, b1, p) ?;
-  invoke biquad_add(s, p, h4, t3) ?;
-  invoke biquad_mul(s, dry_value, b2, t4) ?;
-  drop(p);
-  invoke biquad_mul(s, b0, dry_value, p) ?;
-  invoke biquad_add(s, p, h3, out) ?;
-  dry_input = dry_value;
-  h1 = t1;
-  h2 = t2;
-  h3 = t3;
-  h4 = t4;
-  return ok;
-}
-end
+fn biquad_tdi(s x a1 a2 b0 b1 b2:word, edit h1 h2 h3 h4:word) -> out dry_input:word
+  let p t1 t2 t3 t4 dry_value:word
+  dry_value = biquad_add(s, x, h1)?
+  p = biquad_mul(s, dry_value, a1)?
+  t1 = biquad_add(s, p, h2)?
+  t2 = biquad_mul(s, dry_value, a2)?
+  drop(p)
+  p = biquad_mul(s, dry_value, b1)?
+  t3 = biquad_add(s, p, h4)?
+  t4 = biquad_mul(s, dry_value, b2)?
+  drop(p)
+  p = biquad_mul(s, b0, dry_value)?
+  out = biquad_add(s, p, h3)?
+  dry_input = dry_value
+  h1 = t1
+  h2 = t2
+  h3 = t3
+  h4 = t4
 
-proc biquad_svf in s:word x:word a1:word a2:word b0:word b1:word b2:word h0:word h1:word out?:word ok = out err =
-surface frame {
-  let p:word, q:word, first:word, second:word, y:word;
-  invoke biquad_mul(s, b2, x, p) ?;
-  invoke biquad_add(s, p, h0, y) ?;
-  invoke biquad_product_sum(s, b0, x, a1, h0, q) ?;
-  invoke biquad_add(s, q, h1, first) ?;
-  invoke biquad_product_sum(s, b1, x, a2, h0, second) ?;
-  out = y;
-  h0 = first;
-  h1 = second;
-  return ok;
-}
-end
+fn biquad_svf(s x a1 a2 b0 b1 b2:word, edit h0 h1:word) -> out:word
+  let p q first second y:word
+  p = biquad_mul(s, b2, x)?
+  y = biquad_add(s, p, h0)?
+  q = biquad_product_sum(s, b0, x, a1, h0)?
+  first = biquad_add(s, q, h1)?
+  second = biquad_product_sum(s, b1, x, a2, h0)?
+  out = y
+  h0 = first
+  h1 = second
 
-proc biquad_lattice in s:word x:word k0:word k1:word v0:word v1:word v2:word h0:word h1:word out?:word ok = out err =
-surface frame {
-  let p:word, q:word, t:word, t1:word, t0:word, s1:word, accum:word, term:word;
-  invoke biquad_mul(s, k1, h0, p) ?;
-  invoke biquad_sub(s, x, p, t) ?;
-  invoke biquad_mul(s, t, k1, q) ?;
-  invoke biquad_add(s, q, h0, t1) ?;
-  invoke biquad_mul(s, t1, v2, term) ?;
-  invoke biquad_add(s, 0, term, accum) ?;
-  drop(p);
-  invoke biquad_mul(s, k0, h1, p) ?;
-  invoke biquad_sub(s, t, p, t0) ?;
-  drop(q);
-  invoke biquad_mul(s, t0, k0, q) ?;
-  invoke biquad_add(s, q, h1, s1) ?;
-  drop(term);
-  invoke biquad_mul(s, s1, v1, term) ?;
-  drop(p);
-  invoke biquad_add(s, accum, term, p) ?;
-  drop(term);
-  invoke biquad_mul(s, t0, v0, term) ?;
-  invoke biquad_add(s, p, term, out) ?;
-  h0 = s1;
-  h1 = t0;
-  return ok;
-}
-end
+fn biquad_lattice(s x k0 k1 v0 v1 v2:word, edit h0 h1:word) -> out:word
+  let p q t t1 t0 s1 accum term:word
+  p = biquad_mul(s, k1, h0)?
+  t = biquad_sub(s, x, p)?
+  q = biquad_mul(s, t, k1)?
+  t1 = biquad_add(s, q, h0)?
+  term = biquad_mul(s, t1, v2)?
+  invoke biquad_add(s, 0, term, accum) ?
+  drop(p)
+  p = biquad_mul(s, k0, h1)?
+  t0 = biquad_sub(s, t, p)?
+  drop(q)
+  q = biquad_mul(s, t0, k0)?
+  s1 = biquad_add(s, q, h1)?
+  drop(term)
+  term = biquad_mul(s, s1, v1)?
+  drop(p)
+  p = biquad_add(s, accum, term)?
+  drop(term)
+  term = biquad_mul(s, t0, v0)?
+  out = biquad_add(s, p, term)?
+  h0 = s1
+  h1 = t0
 
-proc biquad_zdf in s:word x:word a0:word a1:word a2:word m0:word m1:word m2:word factor:word h0:word h1:word out?:word ok = out err =
-surface frame {
-  let p:word, q:word, v3:word, v1:word, v2:word, tail:word, next0:word, next1:word;
-  invoke biquad_sub(s, x, h1, v3) ?;
-  invoke biquad_product_sum(s, a0, h0, a1, v3, v1) ?;
-  invoke biquad_mul(s, a1, h0, p) ?;
-  invoke biquad_add(s, h1, p, q) ?;
-  drop(p);
-  invoke biquad_mul(s, a2, v3, p) ?;
-  invoke biquad_add(s, q, p, v2) ?;
-  drop(p);
-  invoke biquad_mul(s, factor, v1, p) ?;
-  invoke biquad_sub(s, p, h0, next0) ?;
-  drop(p);
-  invoke biquad_mul(s, factor, v2, p) ?;
-  invoke biquad_sub(s, p, h1, next1) ?;
-  drop(q);
-  invoke biquad_product_sum(s, m0, x, m1, v1, q) ?;
-  invoke biquad_mul(s, m2, v2, tail) ?;
-  invoke biquad_add(s, q, tail, out) ?;
-  h0 = next0;
-  h1 = next1;
-  return ok;
-}
-end
+fn biquad_zdf(s x a0 a1 a2 m0 m1 m2 factor:word, edit h0 h1:word) -> out:word
+  let p q v3 v1 v2 tail next0 next1:word
+  v3 = biquad_sub(s, x, h1)?
+  v1 = biquad_product_sum(s, a0, h0, a1, v3)?
+  p = biquad_mul(s, a1, h0)?
+  q = biquad_add(s, h1, p)?
+  drop(p)
+  p = biquad_mul(s, a2, v3)?
+  v2 = biquad_add(s, q, p)?
+  drop(p)
+  p = biquad_mul(s, factor, v1)?
+  next0 = biquad_sub(s, p, h0)?
+  drop(p)
+  p = biquad_mul(s, factor, v2)?
+  next1 = biquad_sub(s, p, h1)?
+  drop(q)
+  q = biquad_product_sum(s, m0, x, m1, v1)?
+  tail = biquad_mul(s, m2, v2)?
+  out = biquad_add(s, q, tail)?
+  h0 = next0
+  h1 = next1

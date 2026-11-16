@@ -1,20 +1,15 @@
 # Move every live element out before disposing it. The table retains its backing.
-proc sparse_clear<T> in cells:slots<T> ok = err =
-surface frame {
-  let remaining:word, start:word, limit:word, pos:word, item:T;
-  slots.len(remaining, cells);
-  slots.capacity(limit, cells);
-  start = 0;
-scan:
-  guard remaining == 0 -> done, next;
-next:
-  slots.find(pos, cells, start, limit);
-  slots.take(cells, pos, item) else done;
-  drop(item);
-  remaining = remaining -% 1;
-  start = pos +% 1;
-  goto scan;
-done:
-  return ok;
-}
-end
+fn sparse_clear<T>(edit cells:slots<T>)
+  let pos:word, item:T
+  slots.len(remaining, cells)
+  slots.capacity(limit, cells)
+  start = 0
+  scan:
+  guard remaining != 0 else done
+  slots.find(pos, cells, start, limit)
+  slots.take(cells, pos, item) else done
+  drop(item)
+  remaining -%= 1
+  start = pos +% 1
+  goto scan
+  done:

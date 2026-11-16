@@ -1,251 +1,215 @@
 import ebml.vive
 
-private proc mkv_document in dst:mutbytes cursor:word ok = err =
-surface frame {
-  let id:word, field:word, mark:word, width:word, zero:word, spare:word, text:word;
-  id = 0x1a45dfa3;       # EBML
-  width = 1;
-  mark = 0;
-  invoke ebml_begin(dst, cursor, id, width, mark) ?;
-  id = 0x4286;           # EBMLVersion
-  field = 1;
-  invoke ebml_put_uint(dst, cursor, id, field) ?;
-  id = 0x42f7;           # EBMLReadVersion
-  invoke ebml_put_uint(dst, cursor, id, field) ?;
-  id = 0x42f2;           # EBMLMaxIDLength
-  field = 4;
-  invoke ebml_put_uint(dst, cursor, id, field) ?;
-  id = 0x42f3;           # EBMLMaxSizeLength
-  field = 8;
-  invoke ebml_put_uint(dst, cursor, id, field) ?;
-  id = 0x4282;           # DocType = matroska
-  text = 0x6d6174726f736b61;
-  zero = 0;
-  spare = 0;
-  invoke ebml_put_text(dst, cursor, id, field, text, zero, spare) ?;
-  id = 0x4287;           # DocTypeVersion
-  field = 4;
-  invoke ebml_put_uint(dst, cursor, id, field) ?;
-  id = 0x4285;           # DocTypeReadVersion
-  field = 2;
-  invoke ebml_put_uint(dst, cursor, id, field) ?;
-  invoke ebml_end(dst, cursor, width, mark) ?;
-  return ok;
-}
-end
+private fn mkv_document(edit dst:mutbytes, edit cursor:word)
+  id = 0x1a45dfa3 # EBML
+  width = 1
+  mark = 0
+  ebml_begin(edit dst, edit cursor, id, width, edit mark)?
+  id = 0x4286 # EBMLVersion
+  field = 1
+  ebml_put_uint(edit dst, edit cursor, id, field)?
+  id = 0x42f7 # EBMLReadVersion
+  ebml_put_uint(edit dst, edit cursor, id, field)?
+  id = 0x42f2 # EBMLMaxIDLength
+  field = 4
+  ebml_put_uint(edit dst, edit cursor, id, field)?
+  id = 0x42f3 # EBMLMaxSizeLength
+  field = 8
+  ebml_put_uint(edit dst, edit cursor, id, field)?
+  id = 0x4282 # DocType = matroska
+  text = 0x6d6174726f736b61
+  zero = 0
+  spare = 0
+  ebml_put_text(edit dst, edit cursor, id, field, text, zero, spare)?
+  id = 0x4287 # DocTypeVersion
+  field = 4
+  ebml_put_uint(edit dst, edit cursor, id, field)?
+  id = 0x4285 # DocTypeReadVersion
+  field = 2
+  ebml_put_uint(edit dst, edit cursor, id, field)?
+  ebml_end(edit dst, cursor, width, mark)?
 
-private proc mkv_info in dst:mutbytes cursor:word uid:bytes known:word ticks:word seekable:word patch:word ok = err =
-surface frame {
-  let mark:word, width:word, id:word, value:word, zero:word, spare:word, uidlen:word, high:word, low:word;
-  id = 0x1549a966;       # Info
-  width = 1;
-  mark = 0;
-  zero = 0;
-  spare = 0;
-  invoke ebml_begin(dst, cursor, id, width, mark) ?;
-  id = 0x2ad7b1;         # TimestampScale, nanoseconds
-  value = 1000000;
-  invoke ebml_put_uint(dst, cursor, id, value) ?;
-  width = 4;
-  value = 0x56697665;    # Vive
-  id = 0x4d80;           # MuxingApp
-  invoke ebml_put_text(dst, cursor, id, width, value, zero, spare) ?;
-  id = 0x5741;           # WritingApp
-  invoke ebml_put_text(dst, cursor, id, width, value, zero, spare) ?;
-  uidlen = uid.len;
-  if uidlen != 0 {
-    guard uidlen == 16;
-    high = uid.u64be[0];
-    if high == 0 {
-      low = uid.u64be[8];
-      guard 0 < low;
-    }
-    id = 0x73a4;           # SegmentUUID
-    invoke ebml_put_blob(dst, cursor, id, uid) ?;
-  }
-  patch = cursor;
-  if known == 1 {
-    id = 0x4489;           # Duration in TimestampScale ticks
-    invoke ebml_put_float(dst, cursor, id, ticks) ?;
-    goto close;
-  }
-  if seekable == 1 {
+private fn mkv_info(edit dst:mutbytes, edit cursor:word, uid:bytes, known ticks seekable:word, edit patch:word)
+  id = 0x1549a966 # Info
+  width = 1
+  mark = 0
+  zero = 0
+  spare = 0
+  ebml_begin(edit dst, edit cursor, id, width, edit mark)?
+  id = 0x2ad7b1 # TimestampScale, nanoseconds
+  value = 1000000
+  ebml_put_uint(edit dst, edit cursor, id, value)?
+  width = 4
+  value = 0x56697665 # Vive
+  id = 0x4d80 # MuxingApp
+  ebml_put_text(edit dst, edit cursor, id, width, value, zero, spare)?
+  id = 0x5741 # WritingApp
+  ebml_put_text(edit dst, edit cursor, id, width, value, zero, spare)?
+  uidlen = uid.len
+  if uidlen != 0
+    guard uidlen == 16
+    high = uid.u64be[0]
+    if high == 0
+      low = uid.u64be[8]
+      guard 0 < low
+    id = 0x73a4 # SegmentUUID
+    ebml_put_blob(edit dst, edit cursor, id, uid)?
+  patch = cursor
+  if known == 1
+    id = 0x4489 # Duration in TimestampScale ticks
+    ebml_put_float(edit dst, edit cursor, id, ticks)?
+    goto close
+  if seekable == 1
     # Eleven bytes occupy exactly the space of a Duration element at finish.
-    id = 0xec;
-    value = 9;
-    invoke ebml_put_header(dst, cursor, id, value) ?;
-    width = 8;
-    invoke ebml_put_be(dst, cursor, width, zero) ?;
-    width = 1;
-    invoke ebml_put_be(dst, cursor, width, zero) ?;
-    goto close;
-  }
-  patch = 0xffffffffffffffff;
-close:
-  width = 1;
-  invoke ebml_end(dst, cursor, width, mark) ?;
-  return ok;
-}
-end
+    id = 0xec
+    value = 9
+    ebml_put_header(edit dst, edit cursor, id, value)?
+    width = 8
+    ebml_put_be(dst, edit cursor, width, zero)?
+    width = 1
+    ebml_put_be(dst, edit cursor, width, zero)?
+    goto close
+  patch = 0xffffffffffffffff
+  close:
+  width = 1
+  ebml_end(edit dst, cursor, width, mark)?
 
-private proc mkv_track_common in dst:mutbytes cursor:word number:word kind:word lacing:word ok = err =
-surface frame {
-  let id:word, value:word, n:word, zero:word, spare:word;
-  zero = 0;
-  spare = 0;
-  id = 0xd7;             # TrackNumber
-  invoke ebml_put_uint(dst, cursor, id, number) ?;
-  id = 0x73c5;           # TrackUID, unique in this Segment
-  invoke ebml_put_uint(dst, cursor, id, number) ?;
-  id = 0x9c;             # FlagLacing
-  invoke ebml_put_uint(dst, cursor, id, lacing) ?;
-  id = 0x22b59c;         # Language
-  n = 3;
-  value = 0x756e64;      # und
-  invoke ebml_put_text(dst, cursor, id, n, value, zero, spare) ?;
-  id = 0x88;             # FlagDefault
-  invoke ebml_put_uint(dst, cursor, id, zero) ?;
-  id = 0x83;             # TrackType
-  invoke ebml_put_uint(dst, cursor, id, kind) ?;
-  return ok;
-}
-end
+private fn mkv_track_common(edit dst:mutbytes, edit cursor:word, number kind lacing:word)
+  zero = 0
+  spare = 0
+  id = 0xd7 # TrackNumber
+  ebml_put_uint(edit dst, edit cursor, id, number)?
+  id = 0x73c5 # TrackUID, unique in this Segment
+  ebml_put_uint(edit dst, edit cursor, id, number)?
+  id = 0x9c # FlagLacing
+  ebml_put_uint(edit dst, edit cursor, id, lacing)?
+  id = 0x22b59c # Language
+  n = 3
+  value = 0x756e64 # und
+  ebml_put_text(edit dst, edit cursor, id, n, value, zero, spare)?
+  id = 0x88 # FlagDefault
+  ebml_put_uint(edit dst, edit cursor, id, zero)?
+  id = 0x83 # TrackType
+  ebml_put_uint(edit dst, edit cursor, id, kind)?
 
-private proc mkv_video_track in dst:mutbytes cursor:word width:word height:word fps_num:word fps_den:word codec_private:bytes ok = err =
-surface frame {
-  let id:word, n:word, m:word, first:word, second:word, mark:word, video:word, colour:word, extent:word, field:word, zero:word, dur:word, rem:word;
-  id = 0xae;             # TrackEntry
-  extent = 8;
-  mark = 0;
-  invoke ebml_begin(dst, cursor, id, extent, mark) ?;
-  n = 1;
-  m = 1;
-  zero = 0;
-  invoke mkv_track_common(dst, cursor, n, m, zero) ?;
-  id = 0x86;             # V_MPEG4/ISO/ASP
-  n = 8;
-  first = 0x565f4d504547342f;
-  m = 7;
-  second = 0x49534f2f415350;
-  invoke ebml_put_text(dst, cursor, id, n, first, m, second) ?;
-  id = 0x23e383;         # DefaultDuration is in nanoseconds, truncated
-  dur = 1000000000 *% fps_den;
-  divmod(dur, rem, dur, fps_num) ?;
-  invoke ebml_put_uint(dst, cursor, id, dur) ?;
-  id = 0xe0;             # Video
-  extent = 1;
-  video = 0;
-  invoke ebml_begin(dst, cursor, id, extent, video) ?;
-  id = 0xb0;
-  invoke ebml_put_uint(dst, cursor, id, width) ?;
-  id = 0xba;
-  invoke ebml_put_uint(dst, cursor, id, height) ?;
-  id = 0x9a;             # progressive
-  field = 2;
-  invoke ebml_put_uint(dst, cursor, id, field) ?;
-  id = 0x55b0;           # Colour
-  colour = 0;
-  invoke ebml_begin(dst, cursor, id, extent, colour) ?;
-  id = 0x55b9;           # broadcast range
-  field = 1;
-  invoke ebml_put_uint(dst, cursor, id, field) ?;
-  id = 0x55b7;           # chroma siting, left
-  invoke ebml_put_uint(dst, cursor, id, field) ?;
-  id = 0x55b8;           # chroma siting, vertically centered
-  field = 2;
-  invoke ebml_put_uint(dst, cursor, id, field) ?;
-  invoke ebml_end(dst, cursor, extent, colour) ?;
-  invoke ebml_end(dst, cursor, extent, video) ?;
-  n = codec_private.len;
-  if n != 0 {
-    id = 0x63a2;           # MPEG-4 visual object / VOL
-    invoke ebml_put_blob(dst, cursor, id, codec_private) ?;
-  }
-  extent = 8;
-  invoke ebml_end(dst, cursor, extent, mark) ?;
-  return ok;
-}
-end
+private fn mkv_video_track(edit dst:mutbytes, edit cursor:word, width height fps_num fps_den:word, codec_private:bytes)
+  id = 0xae # TrackEntry
+  extent = 8
+  mark = 0
+  ebml_begin(edit dst, edit cursor, id, extent, edit mark)?
+  n = 1
+  m = 1
+  zero = 0
+  mkv_track_common(edit dst, edit cursor, n, m, zero)?
+  id = 0x86 # V_MPEG4/ISO/ASP
+  n = 8
+  first = 0x565f4d504547342f
+  m = 7
+  second = 0x49534f2f415350
+  ebml_put_text(edit dst, edit cursor, id, n, first, m, second)?
+  id = 0x23e383 # DefaultDuration is in nanoseconds, truncated
+  dur = 1000000000 *% fps_den
+  divmod(dur, rem, dur, fps_num) ?
+  ebml_put_uint(edit dst, edit cursor, id, dur)?
+  id = 0xe0 # Video
+  extent = 1
+  video = 0
+  ebml_begin(edit dst, edit cursor, id, extent, edit video)?
+  id = 0xb0
+  ebml_put_uint(edit dst, edit cursor, id, width)?
+  id = 0xba
+  ebml_put_uint(edit dst, edit cursor, id, height)?
+  id = 0x9a # progressive
+  field = 2
+  ebml_put_uint(edit dst, edit cursor, id, field)?
+  id = 0x55b0 # Colour
+  colour = 0
+  ebml_begin(edit dst, edit cursor, id, extent, edit colour)?
+  id = 0x55b9 # broadcast range
+  field = 1
+  ebml_put_uint(edit dst, edit cursor, id, field)?
+  id = 0x55b7 # chroma siting, left
+  ebml_put_uint(edit dst, edit cursor, id, field)?
+  id = 0x55b8 # chroma siting, vertically centered
+  field = 2
+  ebml_put_uint(edit dst, edit cursor, id, field)?
+  ebml_end(edit dst, cursor, extent, colour)?
+  ebml_end(edit dst, cursor, extent, video)?
+  n = codec_private.len
+  if n != 0
+    id = 0x63a2 # MPEG-4 visual object / VOL
+    ebml_put_blob(edit dst, edit cursor, id, codec_private)?
+  extent = 8
+  ebml_end(edit dst, cursor, extent, mark)?
 
-private proc mkv_pcm_track in dst:mutbytes cursor:word lacing:word ok = err =
-surface frame {
-  let id:word, n:word, m:word, first:word, second:word, mark:word, audio:word, extent:word, field:word;
-  id = 0xae;
-  extent = 1;
-  mark = 0;
-  invoke ebml_begin(dst, cursor, id, extent, mark) ?;
-  n = 2;
-  m = 2;
-  invoke mkv_track_common(dst, cursor, n, m, lacing) ?;
-  id = 0x86;             # A_PCM/INT/LIT
-  n = 8;
-  first = 0x415f50434d2f494e;
-  m = 5;
-  second = 0x542f4c4954;
-  invoke ebml_put_text(dst, cursor, id, n, first, m, second) ?;
-  id = 0xe1;             # Audio
-  audio = 0;
-  invoke ebml_begin(dst, cursor, id, extent, audio) ?;
-  id = 0x9f;
-  field = 1;
-  invoke ebml_put_uint(dst, cursor, id, field) ?;
-  id = 0xb5;
-  field = 48000;
-  invoke ebml_put_float(dst, cursor, id, field) ?;
-  id = 0x6264;
-  field = 16;
-  invoke ebml_put_uint(dst, cursor, id, field) ?;
-  invoke ebml_end(dst, cursor, extent, audio) ?;
-  invoke ebml_end(dst, cursor, extent, mark) ?;
-  return ok;
-}
-end
+private fn mkv_pcm_track(edit dst:mutbytes, edit cursor:word, lacing:word)
+  id = 0xae
+  extent = 1
+  mark = 0
+  ebml_begin(edit dst, edit cursor, id, extent, edit mark)?
+  n = 2
+  m = 2
+  mkv_track_common(edit dst, edit cursor, n, m, lacing)?
+  id = 0x86 # A_PCM/INT/LIT
+  n = 8
+  first = 0x415f50434d2f494e
+  m = 5
+  second = 0x542f4c4954
+  ebml_put_text(edit dst, edit cursor, id, n, first, m, second)?
+  id = 0xe1 # Audio
+  audio = 0
+  ebml_begin(edit dst, edit cursor, id, extent, edit audio)?
+  id = 0x9f
+  field = 1
+  ebml_put_uint(edit dst, edit cursor, id, field)?
+  id = 0xb5
+  field = 48000
+  ebml_put_float(edit dst, edit cursor, id, field)?
+  id = 0x6264
+  field = 16
+  ebml_put_uint(edit dst, edit cursor, id, field)?
+  ebml_end(edit dst, cursor, extent, audio)?
+  ebml_end(edit dst, cursor, extent, mark)?
 
 # The host publishes the staging span only on success. The returned offsets
 # identify the Segment size field, Duration reservation and indexed elements.
-proc mkv_header in dst:mutbytes uid:bytes codec_private:bytes width:word height:word fps_num:word fps_den:word known:word ticks:word seekable:word lacing:word written?:word segment_size?:word duration_pos?:word seek_pos?:word info_pos?:word tracks_pos?:word ok = written segment_size duration_pos seek_pos info_pos tracks_pos err =
-surface frame {
-  let cursor:word, id:word, extent:word, segment:word, duration:word, tracks:word, seek:word, info_at:word, tracks_at:word, reserve:word;
-  guard 1 <= width;
-  guard width <= 2147483647;
-  guard 1 <= height;
-  guard height <= 2147483647;
-  guard 1 <= fps_num;
-  guard fps_num <= 2147483647;
-  guard 1 <= fps_den;
-  guard fps_den <= 2147483647;
-  guard known <= 1;
-  guard seekable <= 1;
-  guard lacing <= 1;
-  cursor = 0;
-  invoke mkv_document(dst, cursor) ?;
-  id = 0x18538067;       # Segment
-  invoke ebml_put_id(dst, cursor, id) ?;
-  segment = cursor;
-  extent = 8;
-  invoke ebml_put_unknown(dst, cursor, extent) ?;
-  seek = 0;
-  if seekable == 1 {
-    seek = cursor;
-    reserve = 128;
-    invoke ebml_put_void(dst, cursor, reserve) ?;
-  }
-  info_at = cursor;
-  duration = 0;
-  invoke mkv_info(dst, cursor, uid, known, ticks, seekable, duration) ?;
-  tracks_at = cursor;
-  id = 0x1654ae6b;       # Tracks
-  tracks = 0;
-  invoke ebml_begin(dst, cursor, id, extent, tracks) ?;
-  invoke mkv_video_track(dst, cursor, width, height, fps_num, fps_den, codec_private) ?;
-  invoke mkv_pcm_track(dst, cursor, lacing) ?;
-  invoke ebml_end(dst, cursor, extent, tracks) ?;
-  written = cursor;
-  segment_size = segment;
-  duration_pos = duration;
-  seek_pos = seek;
-  info_pos = info_at;
-  tracks_pos = tracks_at;
-  return ok;
-}
-end
+fn mkv_header(edit dst:mutbytes, uid codec_private:bytes, width height fps_num fps_den known ticks seekable lacing:word) -> written segment_size duration_pos seek_pos info_pos tracks_pos:word
+  guard 1 <= width
+  guard width <= 2147483647
+  guard 1 <= height
+  guard height <= 2147483647
+  guard 1 <= fps_num
+  guard fps_num <= 2147483647
+  guard 1 <= fps_den
+  guard fps_den <= 2147483647
+  guard known <= 1
+  guard seekable <= 1
+  guard lacing <= 1
+  cursor = 0
+  mkv_document(edit dst, edit cursor)?
+  id = 0x18538067 # Segment
+  ebml_put_id(edit dst, edit cursor, id)?
+  segment = cursor
+  extent = 8
+  ebml_put_unknown(edit dst, edit cursor, extent)?
+  seek = 0
+  if seekable == 1
+    seek = cursor
+    reserve = 128
+    ebml_put_void(edit dst, edit cursor, reserve)?
+  info_at = cursor
+  duration = 0
+  mkv_info(edit dst, edit cursor, uid, known, ticks, seekable, edit duration)?
+  tracks_at = cursor
+  id = 0x1654ae6b # Tracks
+  tracks = 0
+  ebml_begin(edit dst, edit cursor, id, extent, edit tracks)?
+  mkv_video_track(edit dst, edit cursor, width, height, fps_num, fps_den, codec_private)?
+  mkv_pcm_track(edit dst, edit cursor, lacing)?
+  ebml_end(edit dst, cursor, extent, tracks)?
+  written = cursor
+  segment_size = segment
+  duration_pos = duration
+  seek_pos = seek
+  info_pos = info_at
+  tracks_pos = tracks_at

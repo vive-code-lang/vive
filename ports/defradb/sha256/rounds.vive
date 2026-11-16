@@ -10,165 +10,118 @@ private table sha256_constant u32
   0x748f82ee 0x78a5636f 0x84c87814 0x8cc70208 0x90befffa 0xa4506ceb 0xbef9a3f7 0xc67178f2
 end
 
-private proc sha256_rotate in value:word count:word ok = err =
-surface frame {
-  let left:word, right:word, shift:word;
-  shr(right, value, count);
-  shift = 32 -% count;
-  shl(left, value, shift);
-  value = left | right;
-  value = value & 0xffffffff;
-  return ok;
-}
-end
+private fn sha256_rotate(edit value:word, count:word)
+  right = value >>% count
+  shift = 32 -% count
+  left = value <<% shift
+  value = (left | right) & 0xffffffff
 
 # The schedule uses a right shift for the third term. The round functions
 # rotate all three terms. All inputs and outputs are 32-bit words.
-private proc sha256_sigma in value:word first:word second:word third:word shift:word ok = err =
-surface frame {
-  let x:word, y:word;
-  x = value;
-  y = value;
-  invoke sha256_rotate(x, first) ?;
-  invoke sha256_rotate(y, second) ?;
-  x = x ^ y;
-  if shift == 0 {
-    invoke sha256_rotate(value, third) ?;
-    goto combine;
-  }
-  shr(value, value, third);
-combine:
-  value = value ^ x;
-  return ok;
-}
-end
+private fn sha256_sigma(edit value:word, first second third shift:word)
+  x = value
+  y = value
+  sha256_rotate(edit x, first)?
+  sha256_rotate(edit y, second)?
+  x ^= y
+  if shift == 0
+    sha256_rotate(edit value, third)?
+    goto combine
+  value >>%= third
+  combine:
+  value ^= x
 
-private proc sha256_schedule_at in ring:bytes round:word value:word ok = err =
-surface frame {
-  let offset:word;
-  offset = round & 15;
-  shl(offset, offset, 2);
-  value = ring.u32be[offset];
-  return ok;
-}
-end
+private fn sha256_schedule_at(ring:bytes, round:word, edit value:word)
+  offset = round & 15
+  offset <<%= 2
+  value = ring.u32be[offset]
 
-private proc sha256_schedule in ring:mutbytes round:word value:word ok = err =
-surface frame {
-  let index:word, part:word, offset:word, w:word;
-  w = 0;
-  part = 0;
-  invoke sha256_schedule_at(ring, round, w) ?;
-  if !(round < 16) {
+private fn sha256_schedule(edit ring:mutbytes, round:word, edit value:word)
+  w = 0
+  part = 0
+  sha256_schedule_at(ring, round, edit w)?
+  if round >= 16
     # The current slot still contains W[t-16].
-    index = round -% 15;
-    invoke sha256_schedule_at(ring, index, part) ?;
-    invoke sha256_sigma(part, 7, 18, 3, 1) ?;
-    w = w +% part;
-    index = round -% 7;
-    invoke sha256_schedule_at(ring, index, part) ?;
-    w = w +% part;
-    index = round -% 2;
-    invoke sha256_schedule_at(ring, index, part) ?;
-    invoke sha256_sigma(part, 17, 19, 10, 1) ?;
-    w = w +% part;
-    w = w & 0xffffffff;
-    offset = round & 15;
-    shl(offset, offset, 2);
-    ring.u32be[offset] = w;
-  }
-  value = w;
-  return ok;
-}
-end
+    index = round -% 15
+    sha256_schedule_at(ring, index, edit part)?
+    invoke sha256_sigma(part, 7, 18, 3, 1) ?
+    w +%= part
+    index = round -% 7
+    sha256_schedule_at(ring, index, edit part)?
+    w +%= part
+    index = round -% 2
+    sha256_schedule_at(ring, index, edit part)?
+    invoke sha256_sigma(part, 17, 19, 10, 1) ?
+    w = w +% part & 0xffffffff
+    offset = round & 15
+    offset <<%= 2
+    ring.u32be[offset] = w
+  value = w
 
-private proc sha256_accumulate in context:mutbytes offset:word value:word ok = err =
-surface frame {
-  let old:word;
-  old = context.u32be[offset];
-  value = value +% old;
-  value = value & 0xffffffff;
-  context.u32be[offset] = value;
-  return ok;
-}
-end
+private fn sha256_accumulate(context:mutbytes, offset:word, edit value:word)
+  old = context.u32be[offset]
+  value = value +% old & 0xffffffff
+  context.u32be[offset] = value
 
-private proc sha256_round in kw:word a:word b:word c:word d:word e:word f:word g:word h:word ok = err =
-surface frame {
-  let w:word, t1:word, t2:word, part:word;
-  t1 = e;
-  invoke sha256_sigma(t1, 6, 11, 25, 0) ?;
+private fn sha256_round(kw a b c:word, edit d:word, e f g:word, edit h:word)
+  t1 = e
+  invoke sha256_sigma(t1, 6, 11, 25, 0) ?
   # Ch(e,f,g) = g xor (e and (f xor g)).
-  part = f ^ g;
-  part = part & e;
-  part = part ^ g;
-  t1 = t1 +% part;
-  t1 = t1 +% h;
-  t1 = t1 +% kw;
-  t2 = a;
-  invoke sha256_sigma(t2, 2, 13, 22, 0) ?;
+  part = (f ^ g) & e ^ g
+  t1 = t1 +% part +% h +% kw
+  t2 = a
+  invoke sha256_sigma(t2, 2, 13, 22, 0) ?
   # Maj(a,b,c) = (a and b) xor (c and (a xor b)).
-  part = a ^ b;
-  part = part & c;
-  w = a & b;
-  part = part ^ w;
-  t2 = t2 +% part;
-  d = d +% t1;
-  d = d & 0xffffffff;
-  h = t1 +% t2;
-  h = h & 0xffffffff;
-  return ok;
-}
-end
+  part = (a ^ b) & c
+  w = a & b
+  part ^= w
+  t2 +%= part
+  d = d +% t1 & 0xffffffff
+  h = t1 +% t2 & 0xffffffff
 
-proc sha256_compress_portable in context:mutbytes ok = err =
-surface frame {
-  let a:word, b:word, c:word, d:word, e:word, f:word, g:word, h:word, round:word, w:word, k:word;
-  a = context.u32be[0];
-  b = context.u32be[4];
-  c = context.u32be[8];
-  d = context.u32be[12];
-  e = context.u32be[16];
-  f = context.u32be[20];
-  g = context.u32be[24];
-  h = context.u32be[28];
+fn sha256_compress_portable(edit context:mutbytes)
+  a = context.u32be[0]
+  b = context.u32be[4]
+  c = context.u32be[8]
+  d = context.u32be[12]
+  e = context.u32be[16]
+  f = context.u32be[20]
+  g = context.u32be[24]
+  h = context.u32be[28]
   # Two rounds share the schedule cursor. Rotate the working words as two groups.
-  round = 0;
-  w = 0;
-next:
-  guard round < 64 else finish;
-  invoke sha256_schedule(context[40,64], round, w) ?;
-  k = round;
-  invoke sha256_constant(k) ?;
-  w = w +% k;
-  invoke sha256_round(w, a, b, c, d, e, f, g, h) ?;
-  round = round +% 1;
-  invoke sha256_schedule(context[40,64], round, w) ?;
-  k = round;
-  invoke sha256_constant(k) ?;
-  w = w +% k;
-  invoke sha256_round(w, h, a, b, c, d, e, f, g) ?;
-  round = round +% 1;
-  w = g;
-  g = e;
-  e = c;
-  c = a;
-  a = w;
-  w = h;
-  h = f;
-  f = d;
-  d = b;
-  b = w;
-  goto next;
-finish:
-  invoke sha256_accumulate(context, 0, a) ?;
-  invoke sha256_accumulate(context, 4, b) ?;
-  invoke sha256_accumulate(context, 8, c) ?;
-  invoke sha256_accumulate(context, 12, d) ?;
-  invoke sha256_accumulate(context, 16, e) ?;
-  invoke sha256_accumulate(context, 20, f) ?;
-  invoke sha256_accumulate(context, 24, g) ?;
-  invoke sha256_accumulate(context, 28, h) ?;
-  return ok;
-}
-end
+  round = 0
+  w = 0
+  next:
+  guard round < 64 else finish
+  invoke sha256_schedule(context[40,64], round, w) ?
+  k = round
+  invoke sha256_constant(k) ?
+  w +%= k
+  sha256_round(w, a, b, c, edit d, e, f, g, edit h)?
+  round +%= 1
+  invoke sha256_schedule(context[40,64], round, w) ?
+  k = round
+  invoke sha256_constant(k) ?
+  w +%= k
+  sha256_round(w, h, a, b, edit c, d, e, f, edit g)?
+  round +%= 1
+  w = g
+  g = e
+  e = c
+  c = a
+  a = w
+  w = h
+  h = f
+  f = d
+  d = b
+  b = w
+  goto next
+  finish:
+  sha256_accumulate(context, 0, edit a)?
+  sha256_accumulate(context, 4, edit b)?
+  sha256_accumulate(context, 8, edit c)?
+  sha256_accumulate(context, 12, edit d)?
+  sha256_accumulate(context, 16, edit e)?
+  sha256_accumulate(context, 20, edit f)?
+  sha256_accumulate(context, 24, edit g)?
+  sha256_accumulate(context, 28, edit h)?

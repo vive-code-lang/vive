@@ -2,146 +2,93 @@ import ../bootstrap_owned_table/table.vive
 
 private record Registry tables:slots<Table>
 
-proc registry_create in registry?:Registry ok registry err -
-surface frame {
-  let tables:slots<Table>;
-  slots.init(tables, 2) else refused;
-  pack(registry, tables);
-  return ok;
-refused:
-  return err;
-}
-end
+fn registry_create() -> registry:Registry
+  let tables:slots<Table>
+  slots.init(tables, 2) ?
+  pack(registry, tables)
 
-proc collection_create in registry:Registry selector:word ok = err =
-surface frame {
-  let tables:slots<Table>, table:Table, capacity:word;
-  unpack(registry, tables);
-  slots.capacity(capacity, tables);
-  guard selector < capacity else refused;
-  slots.has(tables, selector) -> refused, vacant;
-vacant:
-  invoke table_create(table) else refused;
-  slots.put(tables, selector, table) else invalid;
-  pack(registry, tables);
-  return ok;
-refused:
-  pack(registry, tables);
-  return err;
-invalid:
-  fault();
-}
-end
+fn collection_create(edit registry:Registry, edit selector:word)
+  let tables:slots<Table>, table:Table
+  unpack(registry, tables)
+  slots.capacity(capacity, tables)
+  guard selector < capacity else refused
+  slots.has(tables, selector) -> refused, vacant
+  vacant:
+  invoke table_create(table) else refused
+  slots.put(tables, selector, table) else invalid
+  pack(registry, tables)
+  return
+  refused:
+  pack(registry, tables)
+  fail
+  invalid:
+  fault()
 
-private proc take_collection in registry:Registry selector:word tables?:slots<Table> table?:Table ok selector tables table err registry selector
-surface frame {
-  unpack(registry, tables);
-  slots.take(tables, selector, table) else missing;
-  return ok;
-missing:
-  pack(registry, tables);
-  return err;
-}
-end
+private fn take_collection(take registry:Registry, edit selector:word) -> tables:slots<Table>, table:Table ! registry
+  with move registry as tables
+    slots.take(tables, selector, table) ?
 
-private proc finish_change in tables:slots<Table> selector:word table:Table changed:word registry?:Registry ok selector changed registry err selector changed registry
-surface frame {
+private fn finish_change(take tables:slots<Table>, edit selector:word, take table:Table, changed:word) -> registry:Registry ! registry
   # The slot came from take_collection. Restore it even if the row operation refused.
-  slots.put(tables, selector, table) else invalid;
-  pack(registry, tables);
-  guard changed == 1 else failed;
-  return ok;
-failed:
-  return err;
-invalid:
-  fault();
-}
-end
+  slots.put(tables, selector, table) else invalid
+  pack(registry, tables)
+  guard changed == 1 else failed
+  return
+  failed:
+  fail
+  invalid:
+  fault()
 
-proc collection_insert in registry:Registry selector:word handle:word input:owner ok = err =
-surface frame {
-  let tables:slots<Table>, table:Table, inserted:word;
-  invoke take_collection(registry, selector, tables, table) else failed;
-  invoke table_insert(table, handle, input) -> accepted, refused;
-accepted:
-  inserted = 1;
-  goto restore;
-refused:
-  inserted = 0;
-restore:
-  invoke finish_change(tables, selector, table, inserted, registry) else failed;
-  return ok;
-failed:
-  return err;
-}
-end
+signature collection_signature(edit registry:Registry, edit selector handle:word, edit input:owner)
+static for (kind, variant) in [(insert, inserted), (update, changed)]
+  fn collection_{kind}: collection_signature
+    let tables:slots<Table>, table:Table
+    invoke take_collection(registry, selector, tables, table) ?
+    invoke table_{kind}(table, handle, input) -> accepted, refused
+    accepted:
+    variant = 1
+    goto restore
+    refused:
+    variant = 0
+    restore:
+    invoke finish_change(tables, selector, table, variant, registry) ?
 
-proc collection_update in registry:Registry selector:word handle:word input:owner ok = err =
-surface frame {
-  let tables:slots<Table>, table:Table, changed:word;
-  invoke take_collection(registry, selector, tables, table) else failed;
-  invoke table_update(table, handle, input) -> accepted, refused;
-accepted:
-  changed = 1;
-  goto restore;
-refused:
-  changed = 0;
-restore:
-  invoke finish_change(tables, selector, table, changed, registry) else failed;
-  return ok;
-failed:
-  return err;
-}
-end
+fn collection_delete(edit registry:Registry, edit selector handle:word)
+  let tables:slots<Table>, table:Table
+  invoke take_collection(registry, selector, tables, table) ?
+  invoke table_delete(table, handle) -> accepted, refused
+  accepted:
+  changed = 1
+  goto restore
+  refused:
+  changed = 0
+  restore:
+  invoke finish_change(tables, selector, table, changed, registry) ?
 
-proc collection_delete in registry:Registry selector:word handle:word ok = err =
-surface frame {
-  let tables:slots<Table>, table:Table, changed:word;
-  invoke take_collection(registry, selector, tables, table) else failed;
-  invoke table_delete(table, handle) -> accepted, refused;
-accepted:
-  changed = 1;
-  goto restore;
-refused:
-  changed = 0;
-restore:
-  invoke finish_change(tables, selector, table, changed, registry) else failed;
-  return ok;
-failed:
-  return err;
-}
-end
+fn collection_get(edit registry:ref<Registry>, selector handle field:word) -> value:word
+  let tables:ref<slots<Table>>, table:ref<Table>
+  ref.field(tables, registry, tables)
+  slots.borrow(table, tables, selector) else missing
+  invoke table_get(table, handle, field, value) else missing_field
+  drop(table)
+  drop(tables)
+  return
+  missing_field:
+  drop(table)
+  missing:
+  drop(tables)
+  fail
 
-proc collection_get in registry:ref<Registry> selector:word handle:word field:word value?:word ok = value err =
-surface frame {
-  let tables:ref<slots<Table>>, table:ref<Table>;
-  ref.field(tables, registry, tables);
-  slots.borrow(table, tables, selector) else missing;
-  invoke table_get(table, handle, field, value) else missing_field;
-  drop(table);
-  drop(tables);
-  return ok;
-missing_field:
-  drop(table);
-missing:
-  drop(tables);
-  return err;
-}
-end
-
-proc collection_next in registry:ref<Registry> selector:word start:word field:word filtered:word filter_field:word expected:word handle?:word present?:word value?:word ok = handle present value err =
-surface frame {
-  let tables:ref<slots<Table>>, table:ref<Table>;
-  ref.field(tables, registry, tables);
-  slots.borrow(table, tables, selector) else missing;
-  invoke table_next(table, start, field, filtered, filter_field, expected, handle, present, value) else exhausted;
-  drop(table);
-  drop(tables);
-  return ok;
-exhausted:
-  drop(table);
-missing:
-  drop(tables);
-  return err;
-}
-end
+fn collection_next(edit registry:ref<Registry>, selector start field filtered filter_field expected:word) -> handle present value:word
+  let tables:ref<slots<Table>>, table:ref<Table>
+  ref.field(tables, registry, tables)
+  slots.borrow(table, tables, selector) else missing
+  invoke table_next(table, start, field, filtered, filter_field, expected, handle, present, value) else exhausted
+  drop(table)
+  drop(tables)
+  return
+  exhausted:
+  drop(table)
+  missing:
+  drop(tables)
+  fail

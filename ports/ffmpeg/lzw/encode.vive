@@ -4,232 +4,193 @@ import ../../../core/std/byte_ranges.vive
 
 bytefields LzwWrite 24 pos:u32le@0 cache:u64le@4 held:u8@12 width:u8@13 little:u8@14 gif:u8@15 last:u16le@16 next:u16le@18 limit:u16le@20 unit:u8@22
 
-proc lzw_encode_init in state:mutbytes maxbits:word mode:word little:word unit:word ok = err =
-surface frame {
-  let n:word, limit:word, gif:word;
-  guard 9 <= maxbits;
-  guard maxbits <= 12;
-  if unit != 64 {
-    guard unit == 32;
-  }
-  n = state.len;
-  le(LzwWrite.extent, n) ?;
-  shl(limit, 1, maxbits);
-  limit = limit -% 1;
-  gif = mode == 0;
-  bytes.write(state, LzwWrite.pos, 0) ?;
-  bytes.write(state, LzwWrite.cache, 0) ?;
-  bytes.write(state, LzwWrite.held, 0) ?;
-  bytes.write(state, LzwWrite.width, 9) ?;
-  bytes.write(state, LzwWrite.little, little) ?;
-  bytes.write(state, LzwWrite.gif, gif) ?;
-  bytes.write(state, LzwWrite.last, 4096) ?;
-  bytes.write(state, LzwWrite.next, 258) ?;
-  bytes.write(state, LzwWrite.limit, limit) ?;
-  bytes.write(state, LzwWrite.unit, unit) ?;
-  return ok;
-}
-end
+fn lzw_encode_init(edit state:mutbytes, maxbits mode little unit:word)
+  guard 9 <= maxbits
+  guard maxbits <= 12
+  if unit != 64
+    guard unit == 32
+  n = state.len
+  le(LzwWrite.extent, n) ?
+  limit = 1 <<% maxbits
+  limit -%= 1
+  gif = mode == 0
+  bytes.write(state, LzwWrite.pos, 0) ?
+  bytes.write(state, LzwWrite.cache, 0) ?
+  bytes.write(state, LzwWrite.held, 0) ?
+  bytes.write(state, LzwWrite.width, 9) ?
+  bytes.write(state, LzwWrite.little, little) ?
+  bytes.write(state, LzwWrite.gif, gif) ?
+  bytes.write(state, LzwWrite.last, 4096) ?
+  bytes.write(state, LzwWrite.next, 258) ?
+  bytes.write(state, LzwWrite.limit, limit) ?
+  bytes.write(state, LzwWrite.unit, unit) ?
 
 # Match PutBitContext's visible complete words as well as its byte count at
 # each row boundary. x86-64 uses a 64-bit word, other supported hosts 32.
-private proc lzw_emit in dst:mutbytes pos:word cache:word held:word width:word code:word little:word unit:word ok = err =
-surface frame {
-  let total:word, left:word, excess:word, piece:word, bits:word, mask:word;
-  total = held +% width;
-  if little != 0 {
-    shl(piece, code, held);
-    bits = cache | piece;
-    guard total < unit -> keep, finish_low;
-  finish_low:
-    left = unit -% held;
-    shr(cache, code, left);
-    if unit == 64 {
-      dst.u64le[pos] = bits;
-      pos = pos +% 8;
-      goto advance;
-    }
-    bits = bits & 0xffffffff;
-    dst.u32le[pos] = bits;
-    pos = pos +% 4;
-    goto advance;
-  }
-  guard total < unit else finish_high;
-  shl(bits, cache, width);
-  bits = bits | code;
-keep:
-  cache = bits;
-  held = total;
-  return ok;
-finish_high:
-  left = unit -% held;
-  excess = total -% unit;
-  shl(bits, cache, left);
-  shr(piece, code, excess);
-  bits = bits | piece;
-  shl(mask, 1, excess);
-  mask = mask -% 1;
-  cache = code & mask;
-  if unit == 64 {
-    dst.u64be[pos] = bits;
-    pos = pos +% 8;
-    goto advance;
-  }
-  bits = bits & 0xffffffff;
-  dst.u32be[pos] = bits;
-  pos = pos +% 4;
-advance:
-  held = total -% unit;
-  return ok;
-}
-end
+private fn lzw_emit(dst:mutbytes, edit pos cache held:word, width code little unit:word)
+  total = held +% width
+  if little != 0
+    piece = code <<% held
+    bits = cache | piece
+    guard total >= unit else keep
+    left = unit -% held
+    cache = code >>% left
+    if unit == 64
+      dst.u64le[pos] = bits
+      pos +%= 8
+      goto advance
+    bits &= 0xffffffff
+    dst.u32le[pos] = bits
+    pos +%= 4
+    goto advance
+  guard total < unit else finish_high
+  bits = cache <<% width
+  bits |= code
+  keep:
+  cache = bits
+  held = total
+  return
+  finish_high:
+  left = unit -% held
+  excess = total -% unit
+  bits = cache <<% left
+  piece = code >>% excess
+  bits |= piece
+  mask = 1 <<% excess
+  mask -%= 1
+  cache = code & mask
+  if unit == 64
+    dst.u64be[pos] = bits
+    pos +%= 8
+    goto advance
+  bits &= 0xffffffff
+  dst.u32be[pos] = bits
+  pos +%= 4
+  advance:
+  held = total -% unit
 
 # Only dictionary entries with a nonempty prefix need a slot. The code fits
 # in 12 bits and the (prefix, suffix) key in 20, leaving zero as the empty slot.
-proc lzw_encode in state:mutbytes table:mutbytes src:bytes dst:mutbytes written?:word ok = written err =
-surface frame {
-  let pos:word, cache:word, held:word, width:word, little:word, gif:word, last:word, next:word, limit:word, unit:word, prior:word, n:word, size:word, room:word, request:word, i:word, octet:word, key:word, h:word, at:word, entry:word, wanted:word, check:word, threshold:word;
-  n = src.len;
-  size = dst.len;
-  bytes.read(pos, state, LzwWrite.pos) ?;
-  bytes.read(cache, state, LzwWrite.cache) ?;
-  bytes.read(held, state, LzwWrite.held) ?;
-  bytes.read(width, state, LzwWrite.width) ?;
-  bytes.read(little, state, LzwWrite.little) ?;
-  bytes.read(gif, state, LzwWrite.gif) ?;
-  bytes.read(last, state, LzwWrite.last) ?;
-  bytes.read(next, state, LzwWrite.next) ?;
-  bytes.read(limit, state, LzwWrite.limit) ?;
-  bytes.read(unit, state, LzwWrite.unit) ?;
-  prior = held >> 3;
-  prior = prior +% pos;
-  guard prior <= size;
-  room = size -% prior;
-  shl(room, room, 1);
-  request = n *% 3;
-  guard request <= room;
-  i = 0;
-  guard last == 4096 -> clear, loop;
-clear:
-  invoke lzw_emit(dst, pos, cache, held, width, 256, little, unit) ?;
-  invoke byte_fill(table, 0, 32768, 0) ?;
-  next = 258;
-  width = 9;
-loop:
-  guard i < n else done;
-  octet = src[i];
-  i = i +% 1;
-  if last == 4096 {
-    last = octet;
-    goto loop;
-  }
-  shl(key, last, 8);
-  key = key | octet;
-  shl(wanted, key, 12);
-  h = last *% 4051;
-  at = octet *% 2039;
-  h = h ^ at;
-probe:
-  h = h & 8191;
-  shl(at, h, 2);
-  entry = table.u32le[at];
-  if entry != 0 {
-    check = entry & 0xfffff000;
-    if check != wanted {
-      h = h +% 1;
-      goto probe;
-    }
-    last = entry & 4095;
-    goto loop;
-  }
-  invoke lzw_emit(dst, pos, cache, held, width, last, little, unit) ?;
-  entry = wanted | next;
-  table.u32le[at] = entry;
-  next = next +% 1;
-  shl(threshold, 1, width);
-  threshold = threshold +% gif;
-  guard next < threshold else grow;
-  goto remember;
-grow:
-  width = width +% 1;
-remember:
-  last = octet;
-  guard limit <= next -> clear, loop;
-done:
-  bytes.write(state, LzwWrite.pos, pos) ?;
-  bytes.write(state, LzwWrite.cache, cache) ?;
-  bytes.write(state, LzwWrite.held, held) ?;
-  bytes.write(state, LzwWrite.width, width) ?;
-  bytes.write(state, LzwWrite.last, last) ?;
-  bytes.write(state, LzwWrite.next, next) ?;
-  request = held >> 3;
-  request = request +% pos;
-  written = request -% prior;
-  return ok;
-}
-end
+fn lzw_encode(edit state table:mutbytes, src:bytes, edit dst:mutbytes) -> written:word
+  n = src.len
+  size = dst.len
+  bytes.read(pos, state, LzwWrite.pos) ?
+  bytes.read(cache, state, LzwWrite.cache) ?
+  bytes.read(held, state, LzwWrite.held) ?
+  bytes.read(width, state, LzwWrite.width) ?
+  bytes.read(little, state, LzwWrite.little) ?
+  bytes.read(gif, state, LzwWrite.gif) ?
+  bytes.read(last, state, LzwWrite.last) ?
+  bytes.read(next, state, LzwWrite.next) ?
+  bytes.read(limit, state, LzwWrite.limit) ?
+  bytes.read(unit, state, LzwWrite.unit) ?
+  prior = (held >> 3) +% pos
+  guard prior <= size
+  room = size -% prior
+  room <<%= 1
+  request = n *% 3
+  guard request <= room
+  i = 0
+  guard last == 4096 else loop
+  clear:
+  invoke lzw_emit(dst, pos, cache, held, width, 256, little, unit) ?
+  invoke byte_fill(table, 0, 32768, 0) ?
+  next = 258
+  width = 9
+  loop:
+  guard i < n else done
+  octet = src[i]
+  i +%= 1
+  if last == 4096
+    last = octet
+    goto loop
+  key = last <<% 8
+  key |= octet
+  wanted = key <<% 12
+  h = last *% 4051
+  at = octet *% 2039
+  h ^= at
+  probe:
+  h &= 8191
+  at = h <<% 2
+  entry = table.u32le[at]
+  if entry != 0
+    check = entry & 0xfffff000
+    if check != wanted
+      h +%= 1
+      goto probe
+    last = entry & 4095
+    goto loop
+  lzw_emit(dst, edit pos, edit cache, edit held, width, last, little, unit)?
+  entry = wanted | next
+  table.u32le[at] = entry
+  next +%= 1
+  threshold = 1 <<% width
+  threshold +%= gif
+  guard next < threshold else grow
+  goto remember
+  grow:
+  width +%= 1
+  remember:
+  last = octet
+  guard limit <= next -> clear, loop
+  done:
+  bytes.write(state, LzwWrite.pos, pos) ?
+  bytes.write(state, LzwWrite.cache, cache) ?
+  bytes.write(state, LzwWrite.held, held) ?
+  bytes.write(state, LzwWrite.width, width) ?
+  bytes.write(state, LzwWrite.last, last) ?
+  bytes.write(state, LzwWrite.next, next) ?
+  request = (held >> 3) +% pos
+  written = request -% prior
 
-proc lzw_encode_flush in state:mutbytes dst:mutbytes written?:word ok = written err =
-surface frame {
-  let pos:word, cache:word, held:word, width:word, little:word, gif:word, last:word, unit:word, prior:word, total:word, size:word, b:word, shift:word;
-  bytes.read(pos, state, LzwWrite.pos) ?;
-  bytes.read(cache, state, LzwWrite.cache) ?;
-  bytes.read(held, state, LzwWrite.held) ?;
-  bytes.read(width, state, LzwWrite.width) ?;
-  bytes.read(little, state, LzwWrite.little) ?;
-  bytes.read(gif, state, LzwWrite.gif) ?;
-  bytes.read(last, state, LzwWrite.last) ?;
-  bytes.read(unit, state, LzwWrite.unit) ?;
-  prior = held >> 3;
-  prior = prior +% pos;
-  total = held +% width;
-  total = total +% gif;
-  if last != 4096 {
-    total = total +% width;
-  }
-  total = total +% 7;
-  total = total >> 3;
-  total = total +% pos;
-  size = dst.len;
-  guard total <= size;
-  if last != 4096 {
-    invoke lzw_emit(dst, pos, cache, held, width, last, little, unit) ?;
-  }
-  invoke lzw_emit(dst, pos, cache, held, width, 257, little, unit) ?;
-  guard gif == 0 else gif_pad;
-  goto bytes;
-gif_pad:
-  invoke lzw_emit(dst, pos, cache, held, 1, 0, little, unit) ?;
-bytes:
-  guard held == 0 -> done, pick;
-pick:
-  if little != 0 {
-    b = cache & 255;
-    cache = cache >> 8;
-    goto store;
-  }
-  guard 8 <= held else partial;
-  shift = held -% 8;
-  shr(b, cache, shift);
-  b = b & 255;
-  goto store;
-partial:
-  shift = 8 -% held;
-  shl(b, cache, shift);
-  b = b & 255;
-store:
-  dst[pos] = b;
-  pos = pos +% 1;
-  guard held <= 8 -> done, again;
-again:
-  held = held -% 8;
-  goto bytes;
-done:
-  bytes.write(state, LzwWrite.pos, pos) ?;
-  bytes.write(state, LzwWrite.cache, 0) ?;
-  bytes.write(state, LzwWrite.held, 0) ?;
-  bytes.write(state, LzwWrite.last, 4096) ?;
-  written = pos -% prior;
-  return ok;
-}
-end
+fn lzw_encode_flush(edit state dst:mutbytes) -> written:word
+  bytes.read(pos, state, LzwWrite.pos) ?
+  bytes.read(cache, state, LzwWrite.cache) ?
+  bytes.read(held, state, LzwWrite.held) ?
+  bytes.read(width, state, LzwWrite.width) ?
+  bytes.read(little, state, LzwWrite.little) ?
+  bytes.read(gif, state, LzwWrite.gif) ?
+  bytes.read(last, state, LzwWrite.last) ?
+  bytes.read(unit, state, LzwWrite.unit) ?
+  prior = (held >> 3) +% pos
+  total = held +% width +% gif
+  if last != 4096
+    total +%= width
+  total = (total +% 7 >> 3) +% pos
+  size = dst.len
+  guard total <= size
+  if last != 4096
+    lzw_emit(dst, edit pos, edit cache, edit held, width, last, little, unit)?
+  invoke lzw_emit(dst, pos, cache, held, width, 257, little, unit) ?
+  guard gif == 0 else gif_pad
+  goto bytes
+  gif_pad:
+  invoke lzw_emit(dst, pos, cache, held, 1, 0, little, unit) ?
+  bytes:
+  guard held != 0 else done
+  if little != 0
+    b = cache & 255
+    cache >>= 8
+    goto store
+  guard 8 <= held else partial
+  shift = held -% 8
+  b = cache >>% shift
+  b &= 255
+  goto store
+  partial:
+  shift = 8 -% held
+  b = cache <<% shift
+  b &= 255
+  store:
+  dst[pos] = b
+  pos +%= 1
+  guard held > 8 else done
+  held -%= 8
+  goto bytes
+  done:
+  bytes.write(state, LzwWrite.pos, pos) ?
+  bytes.write(state, LzwWrite.cache, 0) ?
+  bytes.write(state, LzwWrite.held, 0) ?
+  bytes.write(state, LzwWrite.last, 4096) ?
+  written = pos -% prior

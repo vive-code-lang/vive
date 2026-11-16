@@ -1,175 +1,109 @@
 # The outer RIFF size counts everything after its size field, including WAVE.
 # An all-ones word denotes a stream whose boundary is physical EOF.
-proc wav_stream_start in src:bytes remaining?:word ok = remaining err =
-surface frame {
-  let tag:word, size:word;
-  bytes.read(tag, src, 0, u32le) else bad;
-  guard tag == 0x46464952 else bad;
-  bytes.read(size, src, 4, u32le) else bad;
-  bytes.read(tag, src, 8, u32le) else bad;
-  guard tag == 0x45564157 else bad;
-  if size != 0xffffffff {
-    guard 12 <= size else bad;
-    remaining = size -% 4;
-    return ok;
-  }
-  remaining = 0xffffffffffffffff;
-  return ok;
-bad:
-  return err;
-}
-end
+fn wav_stream_start(src:bytes) -> remaining:word
+  bytes.read(tag, src, 0, u32le) ?
+  guard tag == 0x46464952
+  bytes.read(size, src, 4, u32le) ?
+  bytes.read(tag, src, 8, u32le) ?
+  guard tag == 0x45564157
+  if size != 0xffffffff
+    guard 12 <= size
+    return size -% 4
+  return 0xffffffffffffffff
 
 # Action 0 drains an ancillary chunk, 1 reads fmt, 2 delivers data, 3 ends,
 # and 4 saves a finite out-of-order data chunk until its format arrives.
 # seen is a bitset in the same order. A finite RIFF must contain each
 # complete chunk, including its mandatory padding, before the next header.
-proc wav_stream_chunk in src:bytes left:word seen:word action?:word length?:word pad?:word next?:word flags?:word ok = action length pad next flags err =
-surface frame {
-  let tag:word, size:word, op:word, padding:word, span:word, rest:word, mask:word, after:word, available:word;
-  available = src.len;
-  if available == 0 {
-    guard seen == 3 else bad;
-    if left != 0 {
-      guard left == 0xffffffffffffffff else bad;
-    }
-    action = 3;
-    length = 0;
-    pad = 0;
-    next = 0;
-    flags = seen;
-    return ok;
-  }
-  bytes.read(tag, src, 0, u32le) else bad;
-  bytes.read(size, src, 4, u32le) else bad;
-  if tag == 0x20746d66 {
-    op = 1;
-    goto selected;
-  }
-  if tag == 0x61746164 {
-    op = 2;
-    goto selected;
-  }
-  op = 0;
-  guard tag == 0x74636166 -> fact, selected;
-fact:
-  guard 4 <= size else bad;
-selected:
-  mask = seen & op;
-  guard mask == 0 else bad;
-  after = seen ^ op;
-  if size == 0xffffffff {
-    guard op == 2 else bad;
-    guard seen == 1 else bad;
-    guard left == 0xffffffffffffffff else bad;
-    size = 0xffffffffffffffff;
-    padding = 0;
-    rest = 0;
-    goto publish;
-  }
-  padding = size & 1;
-  span = size +% padding;
-  span = span +% 8;
-  if left == 0xffffffffffffffff {
-    rest = left;
-    goto publish;
-  }
-  guard span <= left else bad;
-  rest = left -% span;
-  guard rest == 0 -> publish, another;
-another:
-  guard 8 <= rest else bad;
-publish:
-  guard op == 2 -> check_format, output;
-check_format:
-  guard seen == 0 -> save, output;
-save:
-  op = 4;
-output:
-  action = op;
-  length = size;
-  pad = padding;
-  next = rest;
-  flags = after;
-  return ok;
-bad:
-  return err;
-}
-end
+fn wav_stream_chunk(src:bytes, left seen:word) -> action length pad next flags:word
+  available = src.len
+  if available == 0
+    guard seen == 3
+    if left != 0
+      guard left == 0xffffffffffffffff
+    return 3, 0, 0, 0, seen
+  bytes.read(tag, src, 0, u32le) ?
+  bytes.read(size, src, 4, u32le) ?
+  if tag == 0x20746d66
+    op = 1
+    goto selected
+  if tag == 0x61746164
+    op = 2
+    goto selected
+  op = 0
+  guard tag == 0x74636166 else selected
+  guard 4 <= size
+  selected:
+  mask = seen & op
+  guard mask == 0
+  after = seen ^ op
+  if size == 0xffffffff
+    guard op == 2
+    guard seen == 1
+    guard left == 0xffffffffffffffff
+    size = 0xffffffffffffffff
+    padding = 0
+    rest = 0
+    goto publish
+  padding = size & 1
+  span = size +% padding +% 8
+  if left == 0xffffffffffffffff
+    rest = left
+    goto publish
+  guard span <= left
+  rest = left -% span
+  guard rest != 0 else publish
+  guard 8 <= rest
+  publish:
+  guard op == 2 else output
+  guard seen == 0 else output
+  op = 4
+  output:
+  return op, size, padding, rest, after
 
 # Check data length before publishing anything. IMA accepts a shorter final
 # block only in whole four-byte channel groups.
-proc wav_eof_linear in tag:word ok = err =
-surface frame {
-  guard tag == 1 -> accept, alaw;
-alaw:
-  guard tag == 6 -> accept, mulaw;
-mulaw:
-  guard tag == 7;
-accept:
-  return ok;
-}
-end
+fn wav_eof_linear(tag:word)
+  guard tag != 1 else accept
+  guard tag != 6 else accept
+  guard tag == 7
+  accept:
 
-proc wav_stream_extent in tag:word channels:word align:word length:word frame?:word ok = frame err =
-surface frame {
-  let unit:word, frames:word, tail:word;
-  if length == 0xffffffffffffffff {
-    invoke wav_eof_linear(tag) else bad;
-    frame = align;
-    return ok;
-  }
-  if tag == 17 {
-    unit = channels *% 4;
-    goto check;
-  }
-  unit = align;
-check:
-  divmod(frames, tail, length, unit) else bad;
-  guard tail == 0 else bad;
-  frame = unit;
-  return ok;
-bad:
-  return err;
-}
-end
+fn wav_stream_extent(tag channels align length:word) -> frame:word
+  if length == 0xffffffffffffffff
+    invoke wav_eof_linear(tag) ?
+    return align
+  if tag == 17
+    unit = channels *% 4
+    goto check
+  unit = align
+  check:
+  divmod(frames, tail, length, unit) ?
+  guard tail == 0
+  return unit
 
 # Join an incomplete interleaved sample frame from the previous read to this
 # read. Return only complete frames, the retained suffix, and remaining bytes.
 # A zero-byte read finalizes a bounded payload or an EOF-delimited payload.
-proc wav_stream_frames in align:word left:word held:word count:word ready?:word carry?:word next?:word ok = ready carry next err =
-surface frame {
-  let frames:word, room:word, total:word, tail:word, bytes:word, rest:word;
-  guard 1 <= align else bad;
-  guard align <= 32 else bad;
-  guard held < align else bad;
-  if count == 0 {
-    guard held == 0 else bad;
-    if left != 0 {
-      guard left == 0xffffffffffffffff else bad;
-    }
-    ready = 0;
-    carry = 0;
-    next = 0;
-    return ok;
-  }
-  room = 0xffffffffffffffff -% held;
-  guard count <= room else bad;
-  if left == 0xffffffffffffffff {
-    rest = left;
-    goto split;
-  }
-  guard count <= left else bad;
-  rest = left -% count;
-split:
-  total = held +% count;
-  divmod(frames, tail, total, align) else bad;
-  bytes = total -% tail;
-  ready = bytes;
-  carry = tail;
-  next = rest;
-  return ok;
-bad:
-  return err;
-}
-end
+fn wav_stream_frames(align left held count:word) -> ready carry next:word
+  guard 1 <= align
+  guard align <= 32
+  guard held < align
+  if count == 0
+    guard held == 0
+    if left != 0
+      guard left == 0xffffffffffffffff
+    return 0, 0, 0
+  room = 0xffffffffffffffff -% held
+  guard count <= room
+  if left == 0xffffffffffffffff
+    rest = left
+    goto split
+  guard count <= left
+  rest = left -% count
+  split:
+  total = held +% count
+  divmod(frames, tail, total, align) ?
+  ready = total -% tail
+  carry = tail
+  next = rest

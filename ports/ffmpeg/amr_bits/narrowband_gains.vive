@@ -4,41 +4,31 @@
 
 # 7.95 and 12.2 code the two gains separately. At 4.75, one index in
 # each even subframe selects both rows for its subframe pair.
-proc amrnb_gains in mode:word subframe:word pitch:word fixed:word even0:word even2:word pitch_bits?:word fixed_bits?:word ok = pitch_bits fixed_bits err =
-surface frame {
-  let row:word, quant:word, code:word, parity:word;
-  guard mode == 5 -> separate, check_high;
-check_high:
-  guard mode == 7 -> separate, joint;
-separate:
-  quant = pitch;
-  code = fixed;
-  invoke amrnb_gain_pitch(quant) ?;
-  invoke amrnb_gain_code(code) ?;
-  pitch_bits = quant;
-  fixed_bits = code;
-  return ok;
-joint:
-  row = pitch;
-  if mode == 0 {
-    select.lt(row, subframe, 2, even0, even2);
-    parity = subframe & 1;
-    shl(row, row, 1);
-    row = row +% parity;
-    invoke amrnb_gain_pair_475(row) ?;
-    goto unpack_row;
-  }
-  if mode < 3 {
-    invoke amrnb_gain_low(row) ?;
-    goto unpack_row;
-  }
-  invoke amrnb_gain_high(row) ?;
-unpack_row:
-  pitch_bits = row & 0xffffffff;
-  fixed_bits = row >> 32;
-  return ok;
-}
-end
+fn amrnb_gains(mode subframe pitch fixed even0 even2:word) -> pitch_bits fixed_bits:word
+  guard mode != 5 else separate
+  guard mode == 7 else joint
+  separate:
+  quant = pitch
+  code = fixed
+  invoke amrnb_gain_pitch(quant) ?
+  invoke amrnb_gain_code(code) ?
+  return quant, code
+  joint:
+  row = pitch
+  if mode == 0
+    select.lt(row, subframe, 2, even0, even2)
+    parity = subframe & 1
+    row <<%= 1
+    row +%= parity
+    invoke amrnb_gain_pair_475(row) ?
+    goto unpack_row
+  if mode < 3
+    invoke amrnb_gain_low(row) ?
+    goto unpack_row
+  invoke amrnb_gain_high(row) ?
+  unpack_row:
+  pitch_bits = row & 0xffffffff
+  fixed_bits = row >> 32
 
 # All FFmpeg entries are unsigned 16-bit coefficients divided by powers of two,
 # so both binary32 gains are exact. Joint rows store pitch below fixed gain.

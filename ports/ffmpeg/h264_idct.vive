@@ -1,28 +1,18 @@
 # 8-bit H.264 inverse transforms, adapted from FFmpeg's h264idct_template.c.
 # Copyright (c) 2004-2011 Michael Niedermayer. LGPL-2.1-or-later.
 # pixels starts at the lowest-address row. stride is a signed byte displacement.
-private proc geometry in pixels:bytes block:bytes stride:word origin?:word ok = origin err =
-surface frame {
-  let n:word, magnitude:word, limit:word, rem:word, span:word;
-  n = block.len;
-  guard n < 32 -> refused, pixel_span;
-pixel_span:
-  n = pixels.len;
-  guard n < 4 -> refused, capacity;
-capacity:
-  n = n -% 4;
-  divmod(limit, rem, n, 3) else refused;
-  magnitude = 0 -% stride;
-  select.lt(magnitude, stride, 0x8000000000000000, stride, magnitude);
-  guard limit < magnitude -> refused, ready;
-ready:
-  span = magnitude *% 3;
-  select.lt(origin, stride, 0x8000000000000000, 0, span);
-  return ok;
-refused:
-  return err;
-}
-end
+private fn geometry(pixels block:bytes, stride:word) -> origin:word
+  n = block.len
+  guard n >= 32
+  n = pixels.len
+  guard n >= 4
+  n -%= 4
+  divmod(limit, rem, n, 3) ?
+  magnitude = 0 -% stride
+  select.lt(magnitude, stride, 0x8000000000000000, stride, magnitude)
+  guard limit >= magnitude
+  span = magnitude *% 3
+  select.lt(origin, stride, 0x8000000000000000, 0, span)
 
 private proc coefficient in block:bytes pos:word value?:word ok = value err =
 surface {
@@ -30,141 +20,98 @@ surface {
 }
 end
 
-private proc store_i16 in block:mutbytes pos:word value:word ok = err =
-surface frame {
-  let bits:word;
-  bits = value & 0xffff;
-  bytes.write(block, pos, u16le, bits) else refused;
-  return ok;
-refused:
-  return err;
-}
-end
+private fn store_i16(edit block:mutbytes, pos value:word)
+  bits = value & 0xffff
+  bytes.write(block, pos, u16le, bits) ?
 
 # Both passes use the same transform. The first pass stores its results in
 # signed 16-bit coefficients; the second keeps them wide through pixel rounding.
-private proc transform in block:bytes pos:word step:word a?:word b?:word c?:word d?:word ok = a b c d err =
-surface frame {
-  let x0:word, x1:word, x2:word, x3:word, z0:word, z1:word, z2:word, z3:word, at:word;
-  invoke coefficient(block, pos, x0) else refused;
-  at = pos +% step;
-  invoke coefficient(block, at, x1) else refused;
-  at = at +% step;
-  invoke coefficient(block, at, x2) else refused;
-  at = at +% step;
-  invoke coefficient(block, at, x3) else refused;
-  z0 = x0 +% x2;
-  z1 = x0 -% x2;
-  sar(z2, x1, 1, 16);
-  z2 = z2 -% x3;
-  sar(z3, x3, 1, 16);
-  z3 = x1 +% z3;
-  a = z0 +% z3;
-  b = z1 +% z2;
-  c = z1 -% z2;
-  d = z0 -% z3;
-  return ok;
-refused:
-  return err;
-}
-end
+private fn transform(block:bytes, pos step:word) -> a b c d:word
+  let x0 x1 x2 x3:word
+  invoke coefficient(block, pos, x0) ?
+  at = pos +% step
+  invoke coefficient(block, at, x1) ?
+  at +%= step
+  invoke coefficient(block, at, x2) ?
+  at +%= step
+  invoke coefficient(block, at, x3) ?
+  z0 = x0 +% x2
+  z1 = x0 -% x2
+  sar(z2, x1, 1, 16)
+  z2 -%= x3
+  sar(z3, x3, 1, 16)
+  z3 = x1 +% z3
+  a = z0 +% z3
+  b = z1 +% z2
+  c = z1 -% z2
+  d = z0 -% z3
 
-private proc add_pixel in pixels:mutbytes at:word residual:word ok = err =
-surface frame {
-  let v:word, delta:word;
-  bytes.load(v, pixels, at) else refused;
-  sar(delta, residual, 6, 32);
-  v = v +% delta;
-  select.lt(delta, v, 256, v, 255);
-  select.lt(v, v, 0x8000000000000000, delta, 0);
-  bytes.store(pixels, at, v) else refused;
-  return ok;
-refused:
-  return err;
-}
-end
+private fn add_pixel(edit pixels:mutbytes, at residual:word)
+  bytes.load(v, pixels, at) ?
+  sar(delta, residual, 6, 32)
+  v +%= delta
+  select.lt(delta, v, 256, v, 255)
+  select.lt(v, v, 0x8000000000000000, delta, 0)
+  bytes.store(pixels, at, v) ?
 
-proc h264_idct_add in pixels:mutbytes block:mutbytes stride:word out?:word ok = out err =
-surface frame {
-  let origin:word, pos:word, at:word, col:word, step:word, bias:word, a:word, b:word, c:word, d:word;
-  invoke geometry(pixels, block, stride, origin) else refused;
-  pos = 0;
-  invoke coefficient(block, pos, bias) else refused;
-  bias = bias +% 32;
-  invoke store_i16(block, pos, bias) else refused;
-  step = 8;
-columns:
-  invoke transform(block, pos, step, a, b, c, d) else refused;
-  invoke store_i16(block, pos, a) else refused;
-  at = pos +% 8;
-  invoke store_i16(block, at, b) else refused;
-  at = at +% 8;
-  invoke store_i16(block, at, c) else refused;
-  at = at +% 8;
-  invoke store_i16(block, at, d) else refused;
-  drop(a);
-  drop(b);
-  drop(c);
-  drop(d);
-  pos = pos +% 2;
-  guard pos < 8 -> columns, rows;
-rows:
-  col = 0;
-  step = 2;
-pixels_loop:
-  pos = col *% 8;
-  invoke transform(block, pos, step, a, b, c, d) else refused;
-  at = origin +% col;
-  invoke add_pixel(pixels, at, a) else refused;
-  at = at +% stride;
-  invoke add_pixel(pixels, at, b) else refused;
-  at = at +% stride;
-  invoke add_pixel(pixels, at, c) else refused;
-  at = at +% stride;
-  invoke add_pixel(pixels, at, d) else refused;
-  drop(a);
-  drop(b);
-  drop(c);
-  drop(d);
-  col = col +% 1;
-  guard col < 4 -> pixels_loop, clear;
-clear:
-  bytes.write(block, 0, u64le, 0) else refused;
-  bytes.write(block, 8, u64le, 0) else refused;
-  bytes.write(block, 16, u64le, 0) else refused;
-  bytes.write(block, 24, u64le, 0) else refused;
-  out = 16;
-  return ok;
-refused:
-  return err;
-}
-end
+signature idct_signature(edit pixels block:mutbytes, stride:word) -> out:word
+fn h264_idct_add: idct_signature
+  let origin bias a b c d:word
+  invoke geometry(pixels, block, stride, origin) ?
+  pos = 0
+  invoke coefficient(block, pos, bias) ?
+  bias +%= 32
+  invoke store_i16(block, pos, bias) ?
+  step = 8
+  columns:
+  invoke transform(block, pos, step, a, b, c, d) ?
+  invoke store_i16(block, pos, a) ?
+  at = pos +% 8
+  invoke store_i16(block, at, b) ?
+  at +%= 8
+  invoke store_i16(block, at, c) ?
+  at +%= 8
+  invoke store_i16(block, at, d) ?
+  drop a, b, c, d
+  pos +%= 2
+  guard pos >= 8 else columns
+  col = 0
+  step = 2
+  pixels_loop:
+  pos = col *% 8
+  invoke transform(block, pos, step, a, b, c, d) ?
+  at = origin +% col
+  invoke add_pixel(pixels, at, a) ?
+  at +%= stride
+  invoke add_pixel(pixels, at, b) ?
+  at +%= stride
+  invoke add_pixel(pixels, at, c) ?
+  at +%= stride
+  invoke add_pixel(pixels, at, d) ?
+  drop a, b, c, d
+  col +%= 1
+  guard col >= 4 else pixels_loop
+  static for item in [0, 8, 16, 24]
+    bytes.write(block, item, u64le, 0) ?
+  return 16
 
-proc h264_idct_dc_add in pixels:mutbytes block:mutbytes stride:word out?:word ok = out err =
-surface frame {
-  let origin:word, row:word, col:word, at:word, dc:word, pos:word;
-  invoke geometry(pixels, block, stride, origin) else refused;
-  pos = 0;
-  invoke coefficient(block, pos, dc) else refused;
-  dc = dc +% 32;
-  bytes.store(block, 0, 0) else refused;
-  bytes.store(block, 1, 0) else refused;
-  row = 0;
-next_row:
-  col = 0;
-pixel:
-  at = origin +% col;
-  invoke add_pixel(pixels, at, dc) else refused;
-  col = col +% 1;
-  guard col < 4 -> pixel, advance;
-advance:
-  origin = origin +% stride;
-  row = row +% 1;
-  guard row < 4 -> next_row, done;
-done:
-  out = 16;
-  return ok;
-refused:
-  return err;
-}
-end
+fn h264_idct_dc_add: idct_signature
+  let origin dc:word
+  invoke geometry(pixels, block, stride, origin) ?
+  pos = 0
+  invoke coefficient(block, pos, dc) ?
+  dc +%= 32
+  bytes.store(block, 0, 0) ?
+  bytes.store(block, 1, 0) ?
+  row = 0
+  next_row:
+  col = 0
+  pixel:
+  at = origin +% col
+  invoke add_pixel(pixels, at, dc) ?
+  col +%= 1
+  guard col >= 4 else pixel
+  origin +%= stride
+  row +%= 1
+  guard row >= 4 else next_row
+  return 16

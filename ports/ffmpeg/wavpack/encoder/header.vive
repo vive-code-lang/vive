@@ -4,96 +4,76 @@ import ../records.vive
 
 # The optional channel record belongs to the initial block. FFmpeg writes
 # zero for unspecified layouts and for native masks wider than the record.
-proc wv_block_preamble in dst:mutbytes index:word samples:word flags:word crc:word order:word speakers:word channels:word hz:word used?:word ok = used err =
-surface frame {
-  let layout:word, custom:word, mask:word, size:word, n:word, off:word, tail:word;
-  layout = 0;
-  mask = 0;
-  n = flags & 2048;
-  guard n == 0 -> rate, layout_order;
-layout_order:
-  if order != 0 {
-    guard order == 1 else rate;
-    guard speakers == 4 -> rate, stereo;
-  stereo:
-    guard speakers == 3 -> rate, mask_width;
-  mask_width:
-    n = speakers >> 32;
-    select.eq(mask, n, 0, speakers, 0);
-  }
-  layout = 1;
-rate:
-  n = flags >> 23;
-  n = n & 15;
-  custom = n == 15;
-  shl(size, layout, 3);
-  size = size +% 32;
-  n = custom *% 6;
-  size = size +% n;
-  n = dst.len;
-  guard size <= n;
-  dst.u64le[0] = 0x6b707677;
-  dst.u64le[8] = 0x410;
-  dst.u32le[16] = index;
-  dst.u32le[20] = samples;
-  dst.u32le[24] = flags;
-  dst.u32le[28] = crc;
-  off = 32;
-  if layout != 0 {
-    invoke wv_short_record(dst, off, 13, 5) ?;
-    dst.u8[34] = channels;
-    dst.u32le[35] = mask;
-    dst.u8[39] = 0;
-    off = 40;
-  }
-  if custom != 0 {
-    invoke wv_short_record(dst, off, 0x27, 3) ?;
-    off = off +% 2;
-    tail = hz & 0xffffff;
-    dst.u32le[off] = tail;
-  }
-  used = size;
-  return ok;
-}
-end
+fn wv_block_preamble(edit dst:mutbytes, index samples flags crc order speakers channels hz:word) -> used:word
+  layout = 0
+  mask = 0
+  n = flags & 2048
+  guard n != 0 else rate
+  if order != 0
+    guard order == 1 else rate
+    guard speakers != 4 else rate
+    guard speakers != 3 else rate
+    n = speakers >> 32
+    select.eq(mask, n, 0, speakers, 0)
+  layout = 1
+  rate:
+  n = flags >> 23 & 15
+  custom = n == 15
+  size = layout <<% 3
+  size +%= 32
+  n = custom *% 6
+  size +%= n
+  n = dst.len
+  guard size <= n
+  dst.u64le[0] = 0x6b707677
+  dst.u64le[8] = 0x410
+  dst.u32le[16] = index
+  dst.u32le[20] = samples
+  dst.u32le[24] = flags
+  dst.u32le[28] = crc
+  off = 32
+  if layout != 0
+    wv_short_record(dst, off, 13, 5)?
+    dst.u8[34] = channels
+    dst.u32le[35] = mask
+    dst.u8[39] = 0
+    off = 40
+  if custom != 0
+    wv_short_record(dst, off, 0x27, 3)?
+    off +%= 2
+    tail = hz & 0xffffff
+    dst.u32le[off] = tail
+  used = size
 
 # Integer corrections and floating-point corrections have independently
 # signalled four-byte WavPack records, following the entropy medians.
-proc wv_block_extra_info in dst:mutbytes flags:word floatflags:word shift:word exponent:word sent:word zeros:word ones:word dups:word used?:word ok = used err =
-surface frame {
-  let floating:word, integer:word, size:word, n:word, at:word, pos:word, field:word;
-  n = flags >> 7;
-  floating = n & 1;
-  n = n >> 1;
-  integer = n & 1;
-  size = floating +% integer;
-  size = size *% 6;
-  n = dst.len;
-  guard size <= n;
-  at = 0;
-  if floating != 0 {
-    invoke wv_short_record(dst, at, 8, 4) ?;
-    dst.u8[2] = floatflags;
-    dst.u8[3] = shift;
-    dst.u8[4] = exponent;
-    dst.u8[5] = 127;
-    at = 6;
-  }
-  if integer != 0 {
-    invoke wv_short_record(dst, at, 9, 4) ?;
-    pos = at +% 2;
-    field = sent & 255;
-    n = zeros & 255;
-    shl(n, n, 8);
-    field = field | n;
-    n = ones & 255;
-    shl(n, n, 16);
-    field = field | n;
-    shl(n, dups, 24);
-    field = field | n;
-    dst.u32le[pos] = field;
-  }
-  used = size;
-  return ok;
-}
-end
+fn wv_block_extra_info(edit dst:mutbytes, flags floatflags shift exponent sent zeros ones dups:word) -> used:word
+  n = flags >> 7
+  floating = n & 1
+  n >>= 1
+  integer = n & 1
+  size = (floating +% integer) *% 6
+  n = dst.len
+  guard size <= n
+  at = 0
+  if floating != 0
+    wv_short_record(dst, at, 8, 4)?
+    dst.u8[2] = floatflags
+    dst.u8[3] = shift
+    dst.u8[4] = exponent
+    dst.u8[5] = 127
+    at = 6
+  if integer != 0
+    wv_short_record(dst, at, 9, 4)?
+    pos = at +% 2
+    field = sent & 255
+    n = zeros & 255
+    n <<%= 8
+    field |= n
+    n = ones & 255
+    n <<%= 16
+    field |= n
+    n = dups <<% 24
+    field |= n
+    dst.u32le[pos] = field
+  used = size

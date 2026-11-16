@@ -1,61 +1,46 @@
 # Pack rendered RGBA as BGRA, ARGB, ABGR or BGR24 for the rawvideo sink.
-proc webp_pack in src:bytes dst:mutbytes layout:word written?:word ok = written err =
-surface frame {
-  let size:word, cap:word, at:word, to:word, pixel:word, r:word, g:word, b:word, a:word, v:word;
-  if layout != 5 {
-    guard 1 <= layout;
-    guard layout <= 3;
-  }
-  size = src.len;
-  v = size & 3;
-  guard v == 0;
-  cap = dst.len;
-  v = size;
-  if layout == 5 {
-    v = size >> 2;
-    v = size -% v;
-  }
-  guard v <= cap;
-  at = 0;
-  to = 0;
-  while at < size {
-    pixel = src.u32be[at];
-    r = pixel >> 24;
-    g = pixel >> 16;
-    g = g & 255;
-    b = pixel >> 8;
-    b = b & 255;
-    a = pixel & 255;
-    shl(g, g, 8);
-    if layout == 2 {
-      shl(r, r, 16);
-      v = r +% g;
-      v = v +% b;
-      goto lead;
-    }
-    shl(b, b, 16);
-    v = b +% g;
-    v = v +% r;
-    if layout != 5 {
-      guard layout == 1 -> tail, lead;
-    tail:
-      shl(v, v, 8);
-      v = v +% a;
-      goto four;
-    lead:
-      shl(a, a, 24);
-      v = v +% a;
-    four:
-      dst.u32be[to] = v;
-      to = to +% 4;
-      goto advance;
-    }
-    dst.u24be[to] = v;
-    to = to +% 3;
-  advance:
-    at = at +% 4;
-  }
-  written = to;
-  return ok;
-}
-end
+fn webp_pack(src:bytes, dst:mutbytes, layout:word) -> written:word
+  if layout != 5
+    guard 1 <= layout
+    guard layout <= 3
+  size = src.len
+  v = size & 3
+  guard v == 0
+  cap = dst.len
+  v = size
+  if layout == 5
+    v = size >> 2
+    v = size -% v
+  guard v <= cap
+  at = 0
+  to = 0
+  while at < size
+    pixel = src.u32be[at]
+    r = pixel >> 24
+    g = pixel >> 16 & 255
+    b = pixel >> 8 & 255
+    a = pixel & 255
+    g <<%= 8
+    if layout == 2
+      r <<%= 16
+      v = r +% g +% b
+      goto lead
+    b <<%= 16
+    v = b +% g +% r
+    if layout != 5
+      guard layout == 1 else lead
+      v <<%= 8
+      v +%= a
+      goto four
+      lead:
+      a <<%= 24
+      v +%= a
+      four:
+      dst.u32be[to] = v
+      to +%= 4
+      goto advance
+    dst.u24be[to] = v
+    to +%= 3
+    advance:
+    at +%= 4
+  written = to

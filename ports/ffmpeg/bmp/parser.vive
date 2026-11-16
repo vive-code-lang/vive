@@ -9,85 +9,71 @@ end
 
 # before_join is published even when ff_combine_frame saves a partial packet.
 # after_join accounts for the bytes ff_combine_frame keeps on a negative split.
-proc bmp_parse_frame in src:bytes index:word state:word phase:word size:word left:word saved_state?:word before_join?:word after_join?:word file_size?:word remaining?:word boundary?:word ok = saved_state before_join after_join file_size remaining boundary err =
-surface frame {
-  let rolling:word, i:word, n:word, octet:word, field:word, next:word, end_phase:word;
-  n = src.len;
-  rolling = state;
-  i = 0;
-  next = 0xffffffffffffff9c;
-restart:
-  guard phase <= 10 -> scan, consume;
-scan:
-  guard i < n else save;
-  octet = src[i];
-  shl(rolling, rolling, 8);
-  rolling = rolling | octet;
-  if phase == 0 {
-    field = rolling >> 48;
-    guard field == 0x424d else advance;
-    size = rolling >> 16;
-    invoke bmp_reverse32(size) ?;
-    guard 17 < size else advance;
-    phase = 1;
-    goto advance;
-  }
-  if phase != 10 {
-    phase = phase +% 1;
-    goto advance;
-  }
-  field = rolling & 0xffffffff;
-  invoke bmp_reverse32(field) ?;
-  guard field < 12 -> reject, max_info;
-max_info:
-  guard 200 < field -> reject, accepted;
-reject:
-  phase = 0;
-advance:
-  i = i +% 1;
-  goto scan;
-accepted:
-  phase = 11;
-  left = size +% i;
-  left = left -% 17;
-  left = left & 0xffffffff;
-  field = index +% i;
-  if 17 < field {
-    next = i -% 17;
-    rolling = 0;
-    goto save;
-  }
-  state = 0;
-  goto restart;
-save:
-  state = rolling;
-  goto publish;
-consume:
-  guard left == 0 -> publish, take;
-# FFmpeg counts the current buffer from its beginning, including a header
-# just recognized here. On a later callback i starts at zero again.
-take:
-  select.lt(i, left, n, left, n);
-  left = left -% i;
-  guard left == 0 else publish;
-  phase = 0;
-  goto restart;
-publish:
-  end_phase = 0;
-  guard next == 0xffffffffffffff9c -> done, signed_boundary;
-signed_boundary:
-  guard next < 0x8000000000000000 -> done, previous;
-previous:
-  field = i +% 1;
-  guard field < phase else done;
-  end_phase = phase -% field;
-done:
-  saved_state = state;
-  before_join = phase;
-  after_join = end_phase;
-  file_size = size;
-  remaining = left;
-  boundary = next;
-  return ok;
-}
-end
+fn bmp_parse_frame(src:bytes, index:word, edit state phase size left:word) -> saved_state before_join after_join file_size remaining boundary:word
+  n = src.len
+  rolling = state
+  i = 0
+  next = 0xffffffffffffff9c
+  restart:
+  guard phase <= 10 else consume
+  scan:
+  guard i < n else save
+  octet = src[i]
+  rolling <<%= 8
+  rolling |= octet
+  if phase == 0
+    field = rolling >> 48
+    guard field == 0x424d else advance
+    size = rolling >> 16
+    invoke bmp_reverse32(size) ?
+    guard 17 < size else advance
+    phase = 1
+    goto advance
+  if phase != 10
+    phase +%= 1
+    goto advance
+  field = rolling & 0xffffffff
+  invoke bmp_reverse32(field) ?
+  guard field >= 12 else reject
+  guard 200 < field else accepted
+  reject:
+  phase = 0
+  advance:
+  i +%= 1
+  goto scan
+  accepted:
+  phase = 11
+  left = size +% i -% 17 & 0xffffffff
+  field = index +% i
+  if 17 < field
+    next = i -% 17
+    rolling = 0
+    goto save
+  state = 0
+  goto restart
+  save:
+  state = rolling
+  goto publish
+  consume:
+  guard left != 0 else publish
+  # FFmpeg counts the current buffer from its beginning, including a header
+  # just recognized here. On a later callback i starts at zero again.
+  select.lt(i, left, n, left, n)
+  left -%= i
+  guard left == 0 else publish
+  phase = 0
+  goto restart
+  publish:
+  end_phase = 0
+  guard next != 0xffffffffffffff9c else done
+  guard next >= 0x8000000000000000 else done
+  field = i +% 1
+  guard field < phase else done
+  end_phase = phase -% field
+  done:
+  saved_state = state
+  before_join = phase
+  after_join = end_phase
+  file_size = size
+  remaining = left
+  boundary = next

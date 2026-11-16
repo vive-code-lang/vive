@@ -2,65 +2,50 @@
 
 # One byte conveys the channel count without assigning any speakers. The
 # extended representation stores count minus one and a separate stream count.
-proc wv_channel_fields in data:bytes base:word size:word previous:word channels?:word speakers?:word consumed?:word known?:word ok = channels speakers consumed known err =
-surface frame {
-  let available:word, start:word, width:word, n:word, part:word, level:word, top:word, count:word, mask:word, used:word, recognized:word;
-  available = data.len;
-  guard base <= available;
-  available = available -% base;
-  guard size <= available;
-  guard 0 < size;
-  count = data.u8[base];
-  mask = 0;
-  recognized = 1;
-  used = size;
-  guard size == 1 -> done, longer;
-longer:
-  guard size <= 7 else unknown;
-  if size <= 5 {
-    start = 1;
-    goto mask;
-  }
-  top = base +% 2;
-  top = data.u8[top];
-  top = top & 15;
-  shl(top, top, 8);
-  count = count | top;
-  count = count +% 1;
-  start = 3;
-mask:
-  width = size -% start;
-  n = 0;
-  level = 0;
-read_mask:
-  guard n == width -> done, mask_byte;
-mask_byte:
-  top = start +% n;
-  top = top +% base;
-  part = data.u8[top];
-  shl(part, part, level);
-  mask = mask | part;
-  n = n +% 1;
-  level = level +% 8;
-  goto read_mask;
-unknown:
-  recognized = 0;
-  used = 1;
-  mask = previous;
-done:
-  channels = count;
-  speakers = mask;
-  consumed = used;
-  known = recognized;
-  return ok;
-}
-end
+fn wv_channel_fields(data:bytes, base size previous:word) -> channels speakers consumed known:word
+  available = data.len
+  guard base <= available
+  available -%= base
+  guard size <= available
+  guard 0 < size
+  count = data.u8[base]
+  mask = 0
+  recognized = 1
+  used = size
+  guard size != 1 else done
+  guard size <= 7 else unknown
+  if size <= 5
+    start = 1
+    goto mask
+  top = base +% 2
+  top = data.u8[top]
+  top &= 15
+  top <<%= 8
+  count = (count | top) +% 1
+  start = 3
+  mask:
+  width = size -% start
+  n = 0
+  level = 0
+  read_mask:
+  guard n != width else done
+  top = start +% n +% base
+  part = data.u8[top]
+  part <<%= level
+  mask |= part
+  n +%= 1
+  level +%= 8
+  goto read_mask
+  unknown:
+  recognized = 0
+  used = 1
+  mask = previous
+  done:
+  channels = count
+  speakers = mask
+  consumed = used
+  known = recognized
 
-proc wv_channel_info in data:bytes previous:word channels?:word speakers?:word consumed?:word known?:word ok = channels speakers consumed known err =
-surface frame {
-  let size:word;
-  size = data.len;
-  invoke wv_channel_fields(data, 0, size, previous, channels, speakers, consumed, known) ?;
-  return ok;
-}
-end
+fn wv_channel_info(data:bytes, previous:word) -> channels speakers consumed known:word
+  size = data.len
+  channels, speakers, consumed, known = wv_channel_fields(data, 0, size, previous)?

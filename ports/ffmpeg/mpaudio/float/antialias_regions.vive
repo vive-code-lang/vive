@@ -5,42 +5,27 @@
 
 # The qualified arm64 FFmpeg object negates ca for the low right-hand
 # product, rounds that product, then accumulates x*cs with one FMA.
-proc mp3_aa_arm_low in x:f32 y:f32 cs:f32 ca:f32 out?:f32 ok = out err =
-surface frame {
-  let nca:f32, right:f32;
-  fp.neg(nca, ca);
-  fp.mul(right, y, nca);
-  fp.fma(out, x, cs, right);
-  return ok;
-}
-end
+signature aa_signature(edit x y cs ca:f32) -> out:f32
+fn mp3_aa_arm_low: aa_signature
+  let nca right:f32
+  fp.neg(nca, ca)
+  fp.mul(right, y, nca)
+  fp.fma(out, x, cs, right)
 
-proc mp3_aa_arm_high in x:f32 y:f32 cs:f32 ca:f32 out?:f32 ok = out err =
-surface frame {
-  let right:f32;
-  fp.mul(right, y, cs);
-  fp.fma(out, x, ca, right);
-  return ok;
-}
-end
+fn mp3_aa_arm_high: aa_signature
+  let right:f32
+  fp.mul(right, y, cs)
+  fp.fma(out, x, ca, right)
 
 # The two-rounding FFmpeg control compiles the original with FP_CONTRACT off.
-proc mp3_aa_split_low in x:f32 y:f32 cs:f32 ca:f32 out?:f32 ok = out err =
-surface frame {
-  let left:f32, right:f32;
-  fp.mul(left, x, cs);
-  fp.mul(right, y, ca);
-  fp.sub(out, left, right);
-  return ok;
-}
-end
+fn mp3_aa_split_low: aa_signature
+  let left right:f32
+  fp.mul(left, x, cs)
+  fp.mul(right, y, ca)
+  fp.sub(out, left, right)
 
-proc mp3_aa_split_high in x:f32 y:f32 cs:f32 ca:f32 out?:f32 ok = out err =
-surface frame {
-  let left:f32, right:f32;
-  fp.mul(left, x, ca);
-  fp.mul(right, y, cs);
-  fp.add(out, left, right);
-  return ok;
-}
-end
+fn mp3_aa_split_high: aa_signature
+  let left right:f32
+  fp.mul(left, x, ca)
+  fp.mul(right, y, cs)
+  fp.add(out, left, right)

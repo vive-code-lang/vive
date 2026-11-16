@@ -3,267 +3,209 @@ import ../opus/packet.vive
 
 # The Matroska CodecID names the compressed data; TrackType alone cannot say
 # whether audio is PCM or whether video is an MPEG-4 Part 2 access unit.
-proc mkv_codec in src:bytes start:word end:word type:word codec:word ok = err =
-surface frame {
-  let len:word, first:word, last:word, at:word;
-  len = end -% start;
-  if type == 1 {
-    if len == 6 {
-      first = src.u32be[start];
-      guard first == 0x565f4646;
-      at = start +% 4;
-      last = src.u16be[at];
-      guard last == 0x5631;
-      codec = 5;
-      return ok;
-    }
-    guard len == 15;
-    first = src.u64be[start];
-    guard first == 0x565f4d504547342f;
-    at = end -% 8;
-    last = src.u64be[at];
-    if last == 0x2f49534f2f415350 {
-      codec = 1;
-      return ok;
-    }
-    guard last == 0x2f49534f2f415643;
-    codec = 3;
-    return ok;
-  }
-  guard type == 2;
-  if len == 5 {
-    first = src.u32be[start];
-    guard first == 0x415f4141;
-    at = start +% 4;
-    last = src[at];
-    guard last == 0x43;
-    codec = 6;
-    return ok;
-  }
-  if len != 6 {
-    guard len == 13;
-    first = src.u64be[start];
-    guard first == 0x415f50434d2f494e;
-    at = end -% 8;
-    last = src.u64be[at];
-    guard last == 0x2f494e542f4c4954;
-    codec = 2;
-    return ok;
-  }
-  first = src.u32be[start];
-  at = start +% 4;
-  last = src.u16be[at];
-  if first != 0x415f464c {
-    guard first == 0x415f4f50;
-    guard last == 0x5553;
-    codec = 7;
-    return ok;
-  }
-  guard last == 0x4143;
-  codec = 4;
-  return ok;
-}
-end
+fn mkv_codec(src:bytes, start end type:word, edit codec:word)
+  len = end -% start
+  if type == 1
+    if len == 6
+      first = src.u32be[start]
+      guard first == 0x565f4646
+      at = start +% 4
+      last = src.u16be[at]
+      guard last == 0x5631
+      codec = 5
+      return
+    guard len == 15
+    first = src.u64be[start]
+    guard first == 0x565f4d504547342f
+    at = end -% 8
+    last = src.u64be[at]
+    if last == 0x2f49534f2f415350
+      codec = 1
+      return
+    guard last == 0x2f49534f2f415643
+    codec = 3
+    return
+  guard type == 2
+  if len == 5
+    first = src.u32be[start]
+    guard first == 0x415f4141
+    at = start +% 4
+    last = src[at]
+    guard last == 0x43
+    codec = 6
+    return
+  if len != 6
+    guard len == 13
+    first = src.u64be[start]
+    guard first == 0x415f50434d2f494e
+    at = end -% 8
+    last = src.u64be[at]
+    guard last == 0x2f494e542f4c4954
+    codec = 2
+    return
+  first = src.u32be[start]
+  at = start +% 4
+  last = src.u16be[at]
+  if first != 0x415f464c
+    guard first == 0x415f4f50
+    guard last == 0x5553
+    codec = 7
+    return
+  guard last == 0x4143
+  codec = 4
 
 # The A_OPUS track identifies the same channels and input rate as OpusHead.
 # Its required CodecDelay represents pre-skip at 48 kHz to the nearest ns.
-proc mkv_opus_private in src:bytes at:word size:word rate:word channels:word track:word end:word delay:word ok = err =
-surface frame {
-  let ch:word, skip:word, inputRate:word, gain:word, id:word, a:word, b:word, ticks:word, remainder:word;
-  invoke opus_head(src, at, size, ch, skip, inputRate, gain) ?;
-  guard ch == channels;
-  guard inputRate == rate;
-  id = 0x56aa;
-  a = 0;
-  b = 0;
-  invoke ebml_find(src, track, end, id, a, b) ?;
-  guard 0 < a;
-  ticks = skip *% 1000000000;
-  ticks = ticks +% 24000;
-  divmod(ticks, remainder, ticks, 48000) ?;
-  guard ticks == delay;
-  return ok;
-}
-end
+fn mkv_opus_private(src:bytes, at size rate channels track end delay:word)
+  let ch skip inputRate gain:word
+  ch, skip, inputRate, gain = opus_head(src, at, size)?
+  guard ch == channels
+  guard inputRate == rate
+  id = 0x56aa
+  a = 0
+  b = 0
+  invoke ebml_find(src, track, end, id, a, b) ?
+  guard 0 < a
+  ticks = skip *% 1000000000 +% 24000
+  divmod(ticks, remainder, ticks, 48000) ?
+  guard ticks == delay
 
-private proc mkv_avc_sets in src:bytes at:word end:word count:word nalType:word ok = err =
-surface frame {
-  let room:word, len:word, first:word;
-  while count != 0 {
-    room = end -% at;
-    guard 2 <= room;
-    len = src.u16be[at];
-    at = at +% 2;
-    room = end -% at;
-    guard 0 < len;
-    guard len <= room;
-    first = src[at];
-    first = first & 0x9f;
-    guard first == nalType;
-    at = at +% len;
-    count = count -% 1;
-  }
-  return ok;
-}
-end
+private fn mkv_avc_sets(src:bytes, edit at:word, end:word, edit count:word, nalType:word)
+  while count != 0
+    room = end -% at
+    guard 2 <= room
+    len = src.u16be[at]
+    at +%= 2
+    room = end -% at
+    guard 0 < len
+    guard len <= room
+    first = src[at]
+    first &= 0x9f
+    guard first == nalType
+    at +%= len
+    count -%= 1
 
 # AVCDecoderConfigurationRecord uses big-endian 16-bit SPS/PPS sizes,
 # independent of the length field used in each media packet.
-proc mkv_avc_private in src:bytes start:word length:word ok = err =
-surface frame {
-  let at:word, end:word, byte:word, count:word, nal:word, room:word, reserved:word;
-  guard 7 <= length;
-  end = start +% length;
-  byte = src[start];
-  guard byte == 1;
-  at = start +% 4;
-  byte = src[at];
-  reserved = byte & 0xfc;
-  guard reserved == 0xfc;
-  byte = byte & 3;
-  if byte != 2 {
-    at = at +% 1;
-    byte = src[at];
-    reserved = byte & 0xe0;
-    guard reserved == 0xe0;
-    count = byte & 31;
-    guard 0 < count;
-    at = at +% 1;
-    nal = 7;
-    invoke mkv_avc_sets(src, at, end, count, nal) ?;
-    guard at < end;
-    count = src[at];
-    guard 0 < count;
-    at = at +% 1;
-    nal = 8;
-    invoke mkv_avc_sets(src, at, end, count, nal) ?;
-    if at != end {
-      room = end -% at;
-      guard 4 <= room;
-      byte = src[at];
-      reserved = byte & 0xfc;
-      guard reserved == 0xfc;
-      at = at +% 1;
-      byte = src[at];
-      reserved = byte & 0xf8;
-      guard reserved == 0xf8;
-      at = at +% 1;
-      byte = src[at];
-      reserved = byte & 0xf8;
-      guard reserved == 0xf8;
-      at = at +% 1;
-      count = src[at];
-      at = at +% 1;
-      nal = 13;
-      invoke mkv_avc_sets(src, at, end, count, nal) ?;
-      guard at == end;
-    }
-    return ok;
-  }
-  return err;
-}
-end
+fn mkv_avc_private(src:bytes, start length:word)
+  guard 7 <= length
+  end = start +% length
+  byte = src[start]
+  guard byte == 1
+  at = start +% 4
+  byte = src[at]
+  reserved = byte & 0xfc
+  guard reserved == 0xfc
+  byte &= 3
+  if byte != 2
+    at +%= 1
+    byte = src[at]
+    reserved = byte & 0xe0
+    guard reserved == 0xe0
+    count = byte & 31
+    guard 0 < count
+    at +%= 1
+    nal = 7
+    mkv_avc_sets(src, edit at, end, edit count, nal)?
+    guard at < end
+    count = src[at]
+    guard 0 < count
+    at +%= 1
+    nal = 8
+    mkv_avc_sets(src, edit at, end, edit count, nal)?
+    if at != end
+      room = end -% at
+      guard 4 <= room
+      byte = src[at]
+      reserved = byte & 0xfc
+      guard reserved == 0xfc
+      at +%= 1
+      byte = src[at]
+      reserved = byte & 0xf8
+      guard reserved == 0xf8
+      at +%= 1
+      byte = src[at]
+      reserved = byte & 0xf8
+      guard reserved == 0xf8
+      at +%= 1
+      count = src[at]
+      at +%= 1
+      nal = 13
+      mkv_avc_sets(src, edit at, end, edit count, nal)?
+      guard at == end
+    return
+  fail
 
 # Matroska carries the FLAC signature and metadata framing; the FLAC decoder
 # receives only the first STREAMINFO block. Its sample description must agree
 # with the track. A missing TrackEntry BitDepth is recovered from STREAMINFO.
-proc mkv_flac_private in src:bytes start:word length:word rate:word channels:word bits:word ok = err =
-surface frame {
-  let at:word, raw:word, cell:word;
-  guard 42 <= length;
-  raw = src.u32be[start];
-  guard raw == 0x664c6143;
-  at = start +% 4;
-  raw = src.u32be[at];
-  raw = raw & 0x7fffffff;
-  guard raw == 34;
-  at = start +% 18;
-  raw = src.u32be[at];
-  cell = raw >> 12;
-  guard cell == rate;
-  cell = raw >> 9;
-  cell = cell & 7;
-  cell = cell +% 1;
-  guard cell == channels;
-  cell = raw >> 4;
-  cell = cell & 31;
-  cell = cell +% 1;
-  guard 4 <= cell;
-  if bits != 0 {
-    guard bits == cell;
-  }
-  bits = cell;
-  return ok;
-}
-end
+fn mkv_flac_private(src:bytes, start length rate channels:word, edit bits:word)
+  guard 42 <= length
+  raw = src.u32be[start]
+  guard raw == 0x664c6143
+  at = start +% 4
+  raw = src.u32be[at]
+  raw &= 0x7fffffff
+  guard raw == 34
+  at = start +% 18
+  raw = src.u32be[at]
+  cell = raw >> 12
+  guard cell == rate
+  cell = (raw >> 9 & 7) +% 1
+  guard cell == channels
+  cell = (raw >> 4 & 31) +% 1
+  guard 4 <= cell
+  if bits != 0
+    guard bits == cell
+  bits = cell
 
 # Stream-copy starts AVC at an IDR picture in this profile. An explicitly
 # marked non-IDR recovery picture needs codec-parser state we do not model.
 # Once started, every selected packet is copied without interpreting it.
-proc mkv_data_views in src:bytes private:bytes pos:word size:word privateAt:word privateLen:word key:word started:word codec:word emit?:word ok = emit err =
-surface frame {
-  let n:word, room:word, end:word, at:word, field:word, width:word, length:word, nal:word, idr:word;
-  if codec != 3 {
-    guard codec == 5 -> ffv1, emit_packet;
-  ffv1:
-    guard started == 0 -> frame_key, emit_packet;
-  frame_key:
+fn mkv_data_views(src private:bytes, edit pos:word, size privateAt privateLen key started codec:word) -> emit:word
+  if codec != 3
+    guard codec == 5 else emit_packet
+    guard started == 0 else emit_packet
     # Initial FFV1 range is 0xff00, split at state 128 for the first key bit.
-    guard 2 <= size;
-    nal = src.u16be[pos];
-    guard nal < 0x7f80 -> skip, emit_packet;
-  skip:
-    emit = 0;
-    return ok;
-  }
-  guard started == 0 -> scan, emit_packet;
-scan:
-  n = src.len;
-  guard pos <= n;
-  room = n -% pos;
-  guard size <= room;
-  n = private.len;
-  guard privateAt <= n;
-  room = n -% privateAt;
-  guard privateLen <= room;
-  guard 5 <= privateLen;
-  at = privateAt +% 4;
-  width = private[at];
-  width = width & 3;
-  width = width +% 1;
-  end = pos +% size;
-  length = 0;
-  idr = 0;
-  while pos != end {
-    room = end -% pos;
-    guard width <= room;
-    field = pos +% width;
-    invoke ebml_uint(src, pos, field, length) ?;
-    guard 0 < length;
-    room = end -% field;
-    guard length <= room;
-    nal = src[field];
-    guard nal < 128;
-    nal = nal & 31;
-    if nal == 5 {
-      idr = 1;
-    }
-    pos = field +% length;
-  }
-  guard idr == 1 -> emit_packet, unmarked;
-unmarked:
-  guard key == 0;
-  emit = 0;
-  return ok;
-emit_packet:
-  emit = 1;
-  return ok;
-}
-end
+    guard 2 <= size
+    nal = src.u16be[pos]
+    guard nal < 0x7f80 else emit_packet
+    return 0
+  guard started == 0 else emit_packet
+  n = src.len
+  guard pos <= n
+  room = n -% pos
+  guard size <= room
+  n = private.len
+  guard privateAt <= n
+  room = n -% privateAt
+  guard privateLen <= room
+  guard 5 <= privateLen
+  at = privateAt +% 4
+  width = private[at]
+  width &= 3
+  width +%= 1
+  end = pos +% size
+  length = 0
+  idr = 0
+  while pos != end
+    room = end -% pos
+    guard width <= room
+    field = pos +% width
+    invoke ebml_uint(src, pos, field, length) ?
+    guard 0 < length
+    room = end -% field
+    guard length <= room
+    nal = src[field]
+    guard nal < 128
+    nal &= 31
+    if nal == 5
+      idr = 1
+    pos = field +% length
+  guard idr != 1 else emit_packet
+  guard key == 0
+  return 0
+  emit_packet:
+  emit = 1
 
-proc mkv_data_copy in src:bytes pos:word size:word privateAt:word privateLen:word key:word started:word codec:word emit?:word ok = emit err =
-surface frame {
-  invoke mkv_data_views(src, src, pos, size, privateAt, privateLen, key, started, codec, emit) ?;
-  return ok;
-}
-end
+fn mkv_data_copy(src:bytes, edit pos:word, size privateAt privateLen key started codec:word) -> emit:word = mkv_data_views(src, src, edit pos, size, privateAt, privateLen, key, started, codec)?

@@ -1,32 +1,22 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 
 # Write an optional sign followed by an unsigned magnitude, including zero.
-proc ff_decimal in dst:mutbytes at:word magnitude:word negative:word end?:word ok = end err =
-surface frame {
-  let pos:word, value:word, walk:word, tens:word, digit:word;
-  pos = at;
-  if negative != 0 {
-    dst.u8[pos] = 45;
-    pos = pos +% 1;
-  }
-  value = magnitude;
-width:
-  pos = pos +% 1;
-  divmod(tens, digit, value, 10) ?;
-  value = tens;
-  guard value == 0 -> fill, width;
-fill:
-  walk = pos;
-  value = magnitude;
-loop:
-  divmod(tens, digit, value, 10) ?;
-  walk = walk -% 1;
-  digit = digit +% 48;
-  dst.u8[walk] = digit;
-  value = tens;
-  guard value == 0 -> done, loop;
-done:
-  end = pos;
-  return ok;
-}
-end
+fn ff_decimal(dst:mutbytes, at magnitude negative:word) -> end:word
+  pos = at
+  if negative != 0
+    dst.u8[pos] = 45
+    pos +%= 1
+  value = magnitude
+  repeat
+    pos +%= 1
+    value /= 10
+  until value == 0
+  walk = pos
+  value = magnitude
+  repeat
+    divmod(tens, digit, value, 10) ?
+    walk -%= 1
+    dst[walk] = digit +% 48
+    value = tens
+  until value == 0
+  end = pos

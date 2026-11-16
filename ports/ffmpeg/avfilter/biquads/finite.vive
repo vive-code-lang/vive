@@ -3,44 +3,32 @@ import sample_io.vive
 
 # Different native builds choose different NaN payloads when both operands
 # are NaNs. Check the active samples and histories before modifying either.
-private proc finite_span in data:bytes length:word stride:word big:word ok = err =
-surface frame {
-  let at:word, bits:word;
-  at = 0;
-  guard stride == 8 -> wide, narrow;
-wide:
-  guard at == length -> done, read64;
-read64:
-  invoke read_u64_order(data, at, big, bits) ?;
-  bits = bits & 0x7ff0000000000000;
-  guard bits < 0x7ff0000000000000;
-  drop(bits);
-  at = at +% 8;
-  goto wide;
-narrow:
-  guard at == length -> done, read32;
-read32:
-  invoke read_u32_order(data, at, big, bits) ?;
-  bits = bits & 0x7f800000;
-  guard bits < 0x7f800000;
-  drop(bits);
-  at = at +% 4;
-  goto narrow;
-done:
-  return ok;
-}
-end
+private fn finite_span(data:bytes, length stride big:word)
+  let bits:word
+  at = 0
+  guard stride == 8 else narrow
+  wide:
+  guard at != length else done
+  invoke read_u64_order(data, at, big, bits) ?
+  bits &= 0x7ff0000000000000
+  guard bits < 0x7ff0000000000000
+  drop(bits)
+  at +%= 8
+  goto wide
+  narrow:
+  guard at != length else done
+  invoke read_u32_order(data, at, big, bits) ?
+  bits &= 0x7f800000
+  guard bits < 0x7f800000
+  drop(bits)
+  at +%= 4
+  goto narrow
+  done:
 
-proc biquad_finite_row in src:bytes dst:bytes cache:bytes samples:word history:word stride:word big:word ok = err =
-surface frame {
-  let separate:word;
-  invoke finite_span(cache, history, stride, big) ?;
-  separate = src.len;
-  if separate == 0 {
-    invoke finite_span(dst, samples, stride, big) ?;
-    return ok;
-  }
-  invoke finite_span(src, samples, stride, big) ?;
-  return ok;
-}
-end
+fn biquad_finite_row(src dst cache:bytes, samples history stride big:word)
+  finite_span(cache, history, stride, big)?
+  separate = src.len
+  if separate == 0
+    finite_span(dst, samples, stride, big)?
+    return
+  finite_span(src, samples, stride, big)?

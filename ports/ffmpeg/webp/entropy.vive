@@ -15,202 +15,154 @@ private table webp_offsets u16
   175 161 144 238 226 207 193 176 239 225 208 240
 end
 
-proc webp_entropy_header in src:bytes start:word main:word cache_bits?:word tile_bits?:word next?:word ok = cache_bits tile_bits next err =
-surface frame {
-  let pos:word, width:word, flag:word, cache:word, tile:word, v:word;
-  pos = start;
-  width = 1;
-  invoke webp_read(src, pos, width, flag) ?;
-  cache = 0;
-  tile = 0;
-  if flag != 0 {
-    width = 4;
-    invoke webp_read(src, pos, width, v) ?;
-    guard 0 < v;
-    guard v <= 11;
-    cache = v;
-    drop(v);
-  }
-  guard main == 0 -> complete, meta_flag;
-meta_flag:
-  width = 1;
-  drop(flag);
-  invoke webp_read(src, pos, width, flag) ?;
-  guard flag == 0 -> complete, meta_size;
-meta_size:
-  width = 3;
-  invoke webp_read(src, pos, width, v) ?;
-  tile = v +% 2;
-complete:
-  next = pos;
-  cache_bits = cache;
-  tile_bits = tile;
-  return ok;
-}
-end
+fn webp_entropy_header(src:bytes, start main:word) -> cache_bits tile_bits next:word
+  let flag v:word
+  pos = start
+  width = 1
+  invoke webp_read(src, pos, width, flag) ?
+  cache = 0
+  tile = 0
+  if flag != 0
+    width = 4
+    invoke webp_read(src, pos, width, v) ?
+    guard 0 < v
+    guard v <= 11
+    cache = v
+    drop(v)
+  guard main != 0 else complete
+  width = 1
+  drop(flag)
+  invoke webp_read(src, pos, width, flag) ?
+  guard flag != 0 else complete
+  width = 3
+  invoke webp_read(src, pos, width, v) ?
+  tile = v +% 2
+  complete:
+  next = pos
+  cache_bits = cache
+  tile_bits = tile
 
-proc webp_meta_count in meta:bytes groups?:word ok = groups err =
-surface frame {
-  let size:word, at:word, pixel:word, n:word, maximum:word;
-  size = meta.len;
-  at = 0;
-  maximum = 0;
-  while at < size {
-    pixel = meta.u32be[at];
-    n = pixel >> 8;
-    n = n & 65535;
-    select.lt(maximum, maximum, n, n, maximum);
-    at = at +% 4;
-  }
-  groups = maximum +% 1;
-  return ok;
-}
-end
+fn webp_meta_count(meta:bytes) -> groups:word
+  size = meta.len
+  at = 0
+  maximum = 0
+  while at < size
+    n = (meta.u32be[at]) >> 8
+    n &= 65535
+    select.lt(maximum, maximum, n, n, maximum)
+    at +%= 4
+  groups = maximum +% 1
 
-private proc webp_prefix in src:bytes pos:word code:word value?:word ok = value err =
-surface frame {
-  let n:word, offset:word, extra:word;
-  if code < 4 {
-    value = code +% 1;
-    return ok;
-  }
-  n = code -% 2;
-  n = n >> 1;
-  offset = code & 1;
-  offset = offset +% 2;
-  shl(offset, offset, n);
-  invoke webp_read(src, pos, n, extra) ?;
-  offset = offset +% extra;
-  value = offset +% 1;
-  return ok;
-}
-end
+private fn webp_prefix(src:bytes, edit pos:word, code:word) -> value:word
+  let extra:word
+  if code < 4
+    return code +% 1
+  n = code -% 2 >> 1
+  offset = (code & 1) +% 2
+  offset <<%= n
+  invoke webp_read(src, pos, n, extra) ?
+  offset +%= extra
+  value = offset +% 1
 
-private proc webp_distance in code:word width:word distance?:word ok = distance err =
-surface frame {
-  let offset:word, dy:word, dx:word, index:word, biased:word;
-  if !(code <= 120) {
-    distance = code -% 120;
-    return ok;
-  }
-  index = code -% 1;
-  invoke webp_offsets(index) ?;
-  dx = index & 31;
-  dy = index >> 5;
-  biased = dy *% width;
-  biased = biased +% dx;
-  select.lt(biased, biased, 9, 9, biased);
-  distance = biased -% 8;
-  return ok;
-}
-end
+private fn webp_distance(code width:word) -> distance:word
+  let offset:word
+  if code > 120
+    return code -% 120
+  index = code -% 1
+  invoke webp_offsets(index) ?
+  dx = index & 31
+  biased = (index >> 5) *% width +% dx
+  select.lt(biased, biased, 9, 9, biased)
+  distance = biased -% 8
 
 # Decode one entropy image into private ARGB pixels. The five canonical
 # trees in each spatial group are green/length/cache, red, blue, alpha, distance.
-proc webp_pixels in src:bytes trees:bytes meta:bytes cache:mutbytes dst:mutbytes start:word w:word h:word bits:word tile:word next?:word ok = next err =
-surface frame {
-  let pos:word, green:word, bank:word, pixels:word, i:word, group:word, base:word, at:word, tree_size:word, symbol:word, g:word, r:word, b:word, a:word, pixel:word, count:word, distance:word, code:word, j:word, hash:word, shift:word, pending:word, reference:word, decoded_distance:word, capacity:word, span:word, across:word, x:word, y:word;
-  invoke webp_bank_info(bits, green, bank) ?;
-  pos = start;
-  guard 0 < w;
-  guard 0 < h;
-  guard w <= 16384;
-  guard h <= 16384;
-  guard tile <= 9;
-  pixels = w *% h;
-  shl(span, pixels, 2);
-  capacity = dst.len;
-  guard span <= capacity;
-  shl(across, 1, tile);
-  across = across +% w;
-  across = across -% 1;
-  shr(across, across, tile);
-  group = 0;
-  i = 0;
-  reference = 0;
-token:
-  if tile != 0 {
-    divmod(y, x, i, w) ?;
-    shr(x, x, tile);
-    shr(y, y, tile);
-    at = y *% across;
-    at = at +% x;
-    shl(at, at, 2);
-    group = meta.u32be[at];
-    group = group >> 8;
-    group = group & 65535;
-  }
-  base = group *% bank;
-  invoke webp_symbol(src, pos, trees[base,green], symbol) ?;
-  if symbol < 256 {
-    g = symbol;
-    at = base +% green;
-    tree_size = 576;
-    invoke webp_symbol(src, pos, trees[at,tree_size], r) ?;
-    at = at +% tree_size;
-    invoke webp_symbol(src, pos, trees[at,tree_size], b) ?;
-    at = at +% tree_size;
-    invoke webp_symbol(src, pos, trees[at,tree_size], a) ?;
-    shl(pixel, a, 24);
-    shl(r, r, 16);
-    pixel = pixel +% r;
-    shl(g, g, 8);
-    pixel = pixel +% g;
-    pixel = pixel +% b;
-    drop(r);
-    drop(b);
-    drop(a);
-    pending = 0;
-    goto emit;
-  }
-  if !(symbol < 280) {
-    guard 0 < bits;
-    at = symbol -% 280;
-    shl(at, at, 2);
-    pixel = cache.u32be[at];
-    pending = 0;
-    goto emit;
-  }
-  code = symbol -% 256;
-  invoke webp_prefix(src, pos, code, count) ?;
-  j = pixels -% i;
-  guard count <= j;
-  at = base +% green;
-  at = at +% 1728;
-  tree_size = 144;
-  drop(symbol);
-  invoke webp_symbol(src, pos, trees[at,tree_size], symbol) ?;
-  invoke webp_prefix(src, pos, symbol, distance) ?;
-  invoke webp_distance(distance, w, decoded_distance) ?;
-  guard decoded_distance <= i;
-  reference = i -% decoded_distance;
-  drop(decoded_distance);
-  pending = count;
-  drop(count);
-  drop(distance);
-copy:
-  shl(at, reference, 2);
-  pixel = dst.u32be[at];
-  reference = reference +% 1;
-  pending = pending -% 1;
-emit:
-  shl(at, i, 2);
-  dst.u32be[at] = pixel;
-  if bits != 0 {
-    hash = 0x1e35a7bd *% pixel;
-    hash = hash & 0xffffffff;
-    shift = 32 -% bits;
-    shr(hash, hash, shift);
-    shl(hash, hash, 2);
-    cache.u32be[hash] = pixel;
-  }
-  i = i +% 1;
-  guard 0 < pending -> copy, after;
-after:
-  drop(symbol);
-  guard i < pixels -> token, done;
-done:
-  next = pos;
-  return ok;
-}
-end
+fn webp_pixels(src trees meta:bytes, cache dst:mutbytes, start w h bits tile:word) -> next:word
+  let green bank symbol b a count distance decoded_distance:word
+  green, bank = webp_bank_info(bits)?
+  pos = start
+  guard 0 < w
+  guard 0 < h
+  guard w <= 16384
+  guard h <= 16384
+  guard tile <= 9
+  pixels = w *% h
+  span = pixels <<% 2
+  capacity = dst.len
+  guard span <= capacity
+  across = 1 <<% tile
+  across = across +% w -% 1
+  across >>%= tile
+  group = 0
+  i = 0
+  reference = 0
+  token:
+  if tile != 0
+    divmod(y, x, i, w) ?
+    x >>%= tile
+    y >>%= tile
+    at = y *% across +% x
+    at <<%= 2
+    group = meta.u32be[at]
+    group = group >> 8 & 65535
+  base = group *% bank
+  invoke webp_symbol(src, pos, trees[base,green], symbol) ?
+  if symbol < 256
+    g = symbol
+    at = base +% green
+    tree_size = 576
+    invoke webp_symbol(src, pos, trees[at,tree_size], r) ?
+    at +%= tree_size
+    invoke webp_symbol(src, pos, trees[at,tree_size], b) ?
+    at +%= tree_size
+    invoke webp_symbol(src, pos, trees[at,tree_size], a) ?
+    pixel = a <<% 24
+    r <<%= 16
+    pixel +%= r
+    g <<%= 8
+    pixel = pixel +% g +% b
+    drop r, b, a
+    pending = 0
+    goto emit
+  if symbol >= 280
+    guard 0 < bits
+    at = symbol -% 280
+    at <<%= 2
+    pixel = cache.u32be[at]
+    pending = 0
+    goto emit
+  code = symbol -% 256
+  count = webp_prefix(src, edit pos, code)?
+  j = pixels -% i
+  guard count <= j
+  at = base +% green +% 1728
+  tree_size = 144
+  drop(symbol)
+  invoke webp_symbol(src, pos, trees[at,tree_size], symbol) ?
+  distance = webp_prefix(src, edit pos, symbol)?
+  decoded_distance = webp_distance(distance, w)?
+  guard decoded_distance <= i
+  reference = i -% decoded_distance
+  drop(decoded_distance)
+  pending = count
+  drop(count)
+  drop(distance)
+  copy:
+  at = reference <<% 2
+  pixel = dst.u32be[at]
+  reference +%= 1
+  pending -%= 1
+  emit:
+  at = i <<% 2
+  dst.u32be[at] = pixel
+  if bits != 0
+    hash = 0x1e35a7bd *% pixel & 0xffffffff
+    shift = 32 -% bits
+    hash >>%= shift
+    hash <<%= 2
+    cache.u32be[hash] = pixel
+  i +%= 1
+  guard 0 >= pending else copy
+  drop(symbol)
+  guard i >= pixels else token
+  next = pos

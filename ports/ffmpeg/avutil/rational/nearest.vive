@@ -2,115 +2,88 @@
 # FFmpeg libavutil/rational.c and rational.h, Copyright (c) 2003 Michael Niedermayer.
 import ../time/time.vive
 
-private proc rat_compare in an:word ad:word bn:word bd:word out?:word ok = out err =
-surface frame {
-  let left:word, right:word, diff:word;
-  left = an *% bd;
-  right = bn *% ad;
-  diff = left -% right;
-  if diff != 0 {
-    diff = diff ^ ad;
-    diff = diff ^ bd;
-    sar(out, diff, 63, 64);
-    shl(out, out, 1);
-    out = out +% 1;
-    return ok;
-  }
-  guard ad == 0 -> unbounded, den;
-den:
-  guard bd == 0 -> unbounded, equal;
-unbounded:
-  guard an == 0 -> invalid, other;
-other:
-  guard bn == 0 -> invalid, infinities;
-infinities:
-  sar(left, an, 63, 64);
-  sar(right, bn, 63, 64);
-  out = left -% right;
-  return ok;
-equal:
-  out = 0;
-  return ok;
-invalid:
-  out = 18446744071562067968;
-  return ok;
-}
-end
+private fn rat_compare(an ad bn bd:word) -> out:word
+  left = an *% bd
+  right = bn *% ad
+  diff = left -% right
+  if diff != 0
+    diff = diff ^ ad ^ bd
+    sar(out, diff, 63, 64)
+    out <<%= 1
+    out +%= 1
+    return
+  guard ad != 0 else unbounded
+  guard bd == 0 else equal
+  unbounded:
+  guard an != 0 else invalid
+  guard bn != 0 else invalid
+  sar(left, an, 63, 64)
+  sar(right, bn, 63, 64)
+  return left -% right
+  equal:
+  return 0
+  invalid:
+  out = 18446744071562067968
 
-proc av_nearer_q in n:word d:word an:word ad:word bn:word bd:word near?:word ok = near err =
-surface frame {
-  let top:word, bottom:word, tmp:word, up:word, down:word, cmp:word, mode:word, x:word, y:word, key:word, direction:word;
-  top = an *% bd;
-  tmp = bn *% ad;
-  top = top +% tmp;
-  bottom = ad *% bd;
-  shl(bottom, bottom, 1);
-  mode = 3;
-  invoke av_rescale_rnd(top, d, bottom, mode, up) ?;
-  mode = 2;
-  invoke av_rescale_rnd(top, d, bottom, mode, down) ?;
-  x = up ^ 9223372036854775808;
-  y = down ^ 9223372036854775808;
-  key = n ^ 9223372036854775808;
-  direction = 0;
-  if key < x {
-    direction = 1;
-  }
-  if y < key {
-    direction = direction -% 1;
-  }
-  invoke rat_compare(bn, bd, an, ad, cmp) ?;
-  near = direction *% cmp;
-  return ok;
-}
-end
+fn av_nearer_q(n d an ad bn bd:word) -> near:word
+  let up down cmp:word
+  top = an *% bd
+  tmp = bn *% ad
+  top +%= tmp
+  bottom = ad *% bd
+  bottom <<%= 1
+  mode = 3
+  up = av_rescale_rnd(top, d, bottom, mode)?
+  mode = 2
+  down = av_rescale_rnd(top, d, bottom, mode)?
+  x = up ^ 9223372036854775808
+  y = down ^ 9223372036854775808
+  key = n ^ 9223372036854775808
+  direction = 0
+  if key < x
+    direction = 1
+  if y < key
+    direction -%= 1
+  cmp = rat_compare(bn, bd, an, ad)?
+  near = direction *% cmp
 
 # The public ABI uses zero-denominator termination. Its adapter borrows the
 # preceding AVRational elements as bytes; each native-endian field is bounded.
-proc av_find_nearest_q_idx in n:word d:word items:bytes big:word index?:word ok = index err =
-surface frame {
-  let length:word, off:word, i:word, bestN:word, bestD:word, nextN:word, nextD:word, choice:word, dt:word, relative:word;
-  length = items.len;
-  i = 0;
-  off = 0;
-  choice = 0;
-  bestN = 0;
-  bestD = 0;
-  while off != length {
-    dt = off +% 4;
-    if big == 0 {
-      nextN = items.u32le[off];
-      nextD = items.u32le[dt];
-      goto unpack;
-    }
-    nextN = items.u32be[off];
-    nextD = items.u32be[dt];
-  unpack:
-    shl(nextN, nextN, 32);
-    sar(nextN, nextN, 32, 64);
-    shl(nextD, nextD, 32);
-    sar(nextD, nextD, 32, 64);
-    guard i == 0 -> keep, compare;
-  compare:
-    invoke av_nearer_q(n, d, nextN, nextD, bestN, bestD, relative) ?;
-    guard relative == 0 -> discard, sign;
-  sign:
-    guard relative < 9223372036854775808 -> chosen, discard;
-  chosen:
-    drop(relative);
-    goto keep;
-  discard:
-    drop(relative);
-    goto advance;
-  keep:
-    choice = i;
-    bestN = nextN;
-    bestD = nextD;
-  advance:
-    i = i +% 1;
-    off = off +% 8;
-  }
-  index = choice;
-  return ok;
-}
-end
+fn av_find_nearest_q_idx(n d:word, items:bytes, big:word) -> index:word
+  let relative:word
+  length = items.len
+  i = 0
+  off = 0
+  choice = 0
+  bestN = 0
+  bestD = 0
+  while off != length
+    dt = off +% 4
+    if big == 0
+      nextN = items.u32le[off]
+      nextD = items.u32le[dt]
+      goto unpack
+    nextN = items.u32be[off]
+    nextD = items.u32be[dt]
+    unpack:
+    nextN <<%= 32
+    sar(nextN, nextN, 32, 64)
+    nextD <<%= 32
+    sar(nextD, nextD, 32, 64)
+    guard i != 0 else keep
+    relative = av_nearer_q(n, d, nextN, nextD, bestN, bestD)?
+    guard relative != 0 else discard
+    guard relative < 9223372036854775808 else discard
+    drop(relative)
+    goto keep
+    discard:
+    drop(relative)
+    goto advance
+    keep:
+    choice = i
+    bestN = nextN
+    bestD = nextD
+    advance:
+    i +%= 1
+    off +%= 8
+  index = choice

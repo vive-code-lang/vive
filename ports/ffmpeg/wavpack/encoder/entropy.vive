@@ -5,50 +5,37 @@ import ../../../../core/std/byte_io.vive
 
 # Each channel carries three logarithmic medians. The next residual word must
 # use the values reconstructed by a WavPack decoder, just as the reader does.
-private proc entropy_channel in dst:mutbytes at:word state:mutbytes big:word ok = err =
-surface frame {
-  let offset:word, pos:word, median:word, packed:word, restored:word;
-  offset = 0;
-  pos = at;
-next:
-  guard offset < 12 else done;
-  invoke read_u32_order(state, offset, big, median) ?;
-  invoke wv_log2(median, packed) ?;
-  invoke wv_exp2(packed, restored) ?;
-  invoke write_u32_order(state, offset, big, restored) ?;
-  dst.u16le[pos] = packed;
-  drop(median);
-  drop(packed);
-  drop(restored);
-  pos = pos +% 2;
-  offset = offset +% 4;
-  goto next;
-done:
-  return ok;
-}
-end
+private fn entropy_channel(dst:mutbytes, at:word, edit state:mutbytes, big:word)
+  let median packed restored:word
+  offset = 0
+  pos = at
+  next:
+  guard offset < 12 else done
+  invoke read_u32_order(state, offset, big, median) ?
+  packed = wv_log2(median)?
+  restored = wv_exp2(packed)?
+  write_u32_order(state, offset, big, restored)?
+  dst.u16le[pos] = packed
+  drop median, packed, restored
+  pos +%= 2
+  offset +%= 4
+  goto next
+  done:
 
-proc wv_entropy_record in dst:mutbytes left:mutbytes right:mutbytes flags:word big:word used?:word ok = used err =
-surface frame {
-  let channels:word, mask:word, size:word, extent:word, total:word;
-  mask = flags & 0x40000004;
-  select.eq(channels, mask, 0, 2, 1);
-  size = channels *% 6;
-  total = size +% 2;
-  extent = dst.len;
-  guard total <= extent;
-  extent = left.len;
-  guard 12 <= extent;
-  if channels != 1 {
-    extent = right.len;
-    guard 12 <= extent;
-  }
-  invoke wv_short_record(dst, 0, 5, size) ?;
-  invoke entropy_channel(dst, 2, left, big) ?;
-  if channels != 1 {
-    invoke entropy_channel(dst, 8, right, big) ?;
-  }
-  used = total;
-  return ok;
-}
-end
+fn wv_entropy_record(edit dst left right:mutbytes, flags big:word) -> used:word
+  mask = flags & 0x40000004
+  select.eq(channels, mask, 0, 2, 1)
+  size = channels *% 6
+  total = size +% 2
+  extent = dst.len
+  guard total <= extent
+  extent = left.len
+  guard 12 <= extent
+  if channels != 1
+    extent = right.len
+    guard 12 <= extent
+  wv_short_record(dst, 0, 5, size)?
+  entropy_channel(dst, 2, edit left, big)?
+  if channels != 1
+    entropy_channel(dst, 8, edit right, big)?
+  used = total

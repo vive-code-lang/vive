@@ -176,25 +176,18 @@ private table print_boundary u32
   0x2ceb0 0x2ebe1 0x2f800 0x2fa1e 0x30000 0x3134b 0x31350 0x323b0 0xe0100 0xe01f0
 end
 
-proc syntax_printable in point:word printable?:word ok = printable err =
-surface frame {
-  let low:word, high:word, mid:word, edge:word;
-  low = 0;
-  high = 1420;
-search:
-  guard low < high else done;
-  mid = low +% high;
-  mid = mid >> 1;
-  edge = mid;
-  invoke print_boundary(edge) ?;
-  if edge <= point {
-    low = mid +% 1;
-    goto search;
-  }
-  high = mid;
-  goto search;
-done:
-  printable = low & 1;
-  return ok;
-}
-end
+fn syntax_printable(point:word) -> printable:word
+  low = 0
+  high = 1420
+  search:
+  guard low < high else done
+  mid = low +% high >> 1
+  edge = mid
+  invoke print_boundary(edge) ?
+  if edge <= point
+    low = mid +% 1
+    goto search
+  high = mid
+  goto search
+  done:
+  printable = low & 1

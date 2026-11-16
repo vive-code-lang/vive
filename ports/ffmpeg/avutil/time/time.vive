@@ -4,230 +4,163 @@
 import ../rational/reduce.vive
 import ../../../../core/std/signed_arithmetic.vive
 
-private proc i32 in x:word out?:word ok = out err =
-surface frame {
-  shl(out, x, 32);
-  sar(out, out, 32, 64);
-  return ok;
-}
-end
+private fn i32(x:word) -> out:word
+  out = x <<% 32
+  sar(out, out, 32, 64)
 
-private proc magnitude in x:word out?:word ok = out err =
-surface {
-  if x < 0x8000000000000000 { return x; }
-  return 0 -% x;
-}
-end
+private fn magnitude(x:word) -> out:word
+  if x < 0x8000000000000000 return x
+  return 0 -% x
 
-private proc signed_less in x:word y:word out?:word ok = out err =
-surface {
-  if (x ^ 0x8000000000000000) < (y ^ 0x8000000000000000) { return 1; }
-  return 0;
-}
-end
+private fn signed_less(x y:word) -> out:word
+  if (x ^ 0x8000000000000000) < (y ^ 0x8000000000000000) return 1
+  return 0
 
 # Unsigned 64 x 64 -> (hi,lo), carried in base 2^32 without a wider native type.
-private proc product in a:word b:word hi?:word lo?:word ok = hi lo err =
-surface frame {
-  let a0:word, a1:word, b0:word, b1:word, p:word, mid:word, carry:word;
-  a0 = a & 4294967295;
-  a1 = a >> 32;
-  b0 = b & 4294967295;
-  b1 = b >> 32;
-  p = a0 *% b0;
-  lo = p & 4294967295;
-  carry = p >> 32;
-  mid = a1 *% b0;
-  mid = mid +% carry;
-  hi = mid >> 32;
-  mid = mid & 4294967295;
-  p = a0 *% b1;
-  mid = mid +% p;
-  carry = mid >> 32;
-  hi = hi +% carry;
-  p = a1 *% b1;
-  hi = hi +% p;
-  shl(mid, mid, 32);
-  lo = lo ^ mid;
-  return ok;
-}
-end
+private fn product(a b:word) -> hi lo:word
+  a0 = a & 4294967295
+  a1 = a >> 32
+  b0 = b & 4294967295
+  b1 = b >> 32
+  p = a0 *% b0
+  lo = p & 4294967295
+  carry = p >> 32
+  mid = a1 *% b0 +% carry
+  hi = mid >> 32
+  mid &= 4294967295
+  p = a0 *% b1
+  mid +%= p
+  carry = mid >> 32
+  hi +%= carry
+  p = a1 *% b1
+  hi +%= p
+  mid <<%= 32
+  lo ^= mid
 
 # Divide a two-limb numerator with high limb < c <= INT64_MAX. Each partial
 # remainder is below c, so shifting it plus the next bit fits an unsigned word.
-private proc wide_quotient in hi:word lo:word c:word out?:word ok = out err =
-surface frame {
-  let rem:word, bit:word, left:word, bits:word;
-  if hi == 0 {
-    divmod(out, rem, lo, c) ?;
-    return ok;
-  }
-  rem = hi;
-  bits = lo;
-  out = 0;
-  left = 64;
-loop:
-  bit = bits >> 63;
-  shl(bits, bits, 1);
-  shl(rem, rem, 1);
-  rem = rem ^ bit;
-  shl(out, out, 1);
-  if c <= rem {
-    rem = rem -% c;
-    out = out ^ 1;
-  }
-  left = left -% 1;
-  guard left == 0 -> done, loop;
-done:
-  return ok;
-}
-end
+private fn wide_quotient(hi lo c:word) -> out:word
+  if hi == 0
+    divmod(out, rem, lo, c) ?
+    return
+  rem = hi
+  bits = lo
+  out = 0
+  left = 64
+  loop:
+  bit = bits >> 63
+  bits <<%= 1
+  rem <<%= 1
+  rem ^= bit
+  out <<%= 1
+  if c <= rem
+    rem -%= c
+    out ^= 1
+  left -%= 1
+  guard left == 0 else loop
 
-private proc positive_rescale in a:word b:word c:word mode:word out?:word ok = out err =
-surface frame {
-  let hi:word, lo:word, bias:word, bit:word;
-  if mode == 5 {
-    bias = c >> 1;
-    goto multiply;
-  }
-  bit = mode & 1;
-  if bit == 0 {
-    bias = 0;
-    goto multiply;
-  }
-  bias = c -% 1;
-multiply:
-  invoke product(a, b, hi, lo) ?;
-  lo = lo +% bias;
-  if lo < bias {
-    hi = hi +% 1;
-  }
-  guard c <= hi -> overflow, wide;
-wide:
-  invoke wide_quotient(hi, lo, c, out) ?;
-  guard out <= 9223372036854775807 -> done, overflow;
-overflow:
-  out = 9223372036854775808;
-done:
-  return ok;
-}
-end
+private fn positive_rescale(a b c mode:word) -> out:word
+  let hi lo:word
+  if mode == 5
+    bias = c >> 1
+    goto multiply
+  bit = mode & 1
+  if bit == 0
+    bias = 0
+    goto multiply
+  bias = c -% 1
+  multiply:
+  hi, lo = product(a, b)?
+  lo +%= bias
+  if lo < bias
+    hi +%= 1
+  guard c > hi else overflow
+  out = wide_quotient(hi, lo, c)?
+  guard out > 9223372036854775807 else done
+  overflow:
+  out = 9223372036854775808
+  done:
 
-proc av_rescale_rnd in a:word b:word c:word rnd:word out?:word ok = out err =
-surface frame {
-  let mode:word, flag:word, neg:word, bit:word, magnitudeA:word, scaled:word;
-  guard c == 0 -> invalid, validate;
-validate:
-  guard c <= 9223372036854775807 else invalid;
-  guard b <= 9223372036854775807 else invalid;
-  mode = rnd & 4294959103;
-  guard mode <= 5 else invalid;
-  guard mode == 4 -> invalid, pass;
-pass:
-  flag = rnd & 8192;
-  guard flag == 0 -> sign, extremes;
-extremes:
-  guard a == 9223372036854775808 -> unchanged, check_max;
-check_max:
-  guard a == 9223372036854775807 -> unchanged, sign;
-unchanged:
-  out = a;
-  return ok;
-sign:
-  neg = a >> 63;
-  if neg == 0 {
-    invoke positive_rescale(a, b, c, mode, out) ?;
-    return ok;
-  }
-  magnitudeA = 0 -% a;
-  if a == 9223372036854775808 {
-    magnitudeA = 9223372036854775807;
-  }
-  bit = mode >> 1;
-  bit = bit & 1;
-  mode = mode ^ bit;
-  invoke positive_rescale(magnitudeA, b, c, mode, scaled) ?;
-  out = 0 -% scaled;
-  return ok;
-invalid:
-  out = 9223372036854775808;
-  return ok;
-}
-end
+fn av_rescale_rnd(a b c rnd:word) -> out:word
+  let scaled:word
+  guard c != 0 else invalid
+  guard c <= 9223372036854775807 else invalid
+  guard b <= 9223372036854775807 else invalid
+  mode = rnd & 4294959103
+  guard mode <= 5 else invalid
+  guard mode != 4 else invalid
+  flag = rnd & 8192
+  guard flag != 0 else sign
+  guard a != 9223372036854775808 else unchanged
+  guard a == 9223372036854775807 else sign
+  unchanged:
+  return a
+  sign:
+  neg = a >> 63
+  if neg == 0
+    return positive_rescale(a, b, c, mode)?
+  magnitudeA = 0 -% a
+  if a == 9223372036854775808
+    magnitudeA = 9223372036854775807
+  bit = mode >> 1 & 1
+  mode ^= bit
+  scaled = positive_rescale(magnitudeA, b, c, mode)?
+  return 0 -% scaled
+  invalid:
+  out = 9223372036854775808
 
-private proc factors in sn:word sd:word dn:word dd:word b?:word c?:word ok = b c err =
-surface frame {
-  let sn32:word, sd32:word, dn32:word, dd32:word;
-  invoke i32(sn, sn32) ?;
-  invoke i32(sd, sd32) ?;
-  invoke i32(dn, dn32) ?;
-  invoke i32(dd, dd32) ?;
-  b = sn32 *% dd32;
-  c = dn32 *% sd32;
-  return ok;
-}
-end
+private fn factors(sn sd dn dd:word) -> b c:word
+  let sn32 sd32 dn32 dd32:word
+  sn32 = i32(sn)?
+  sd32 = i32(sd)?
+  dn32 = i32(dn)?
+  dd32 = i32(dd)?
+  b = sn32 *% dd32
+  c = dn32 *% sd32
 
-proc av_rescale_q_rnd in a:word sn:word sd:word dn:word dd:word rnd:word out?:word ok = out err =
-surface frame {
-  let b:word, c:word;
-  invoke factors(sn, sd, dn, dd, b, c) ?;
-  invoke av_rescale_rnd(a, b, c, rnd, out) ?;
-  return ok;
-}
-end
+fn av_rescale_q_rnd(a sn sd dn dd rnd:word) -> out:word
+  let b c:word
+  b, c = factors(sn, sd, dn, dd)?
+  out = av_rescale_rnd(a, b, c, rnd)?
 
-proc av_compare_ts in ta:word an:word ad:word tb:word bn:word bd:word out?:word ok = out err =
-surface frame {
-  let a:word, b:word, x:word, y:word, down:word, less:word, rx:word, ry:word, later:word;
-  invoke factors(an, ad, bn, bd, a, b) ?;
-  invoke magnitude(ta, x) ?;
-  invoke magnitude(tb, y) ?;
-  guard x <= 2147483647 else scaled;
-  guard y <= 2147483647 else scaled;
-  guard a <= 2147483647 else scaled;
-  guard b <= 2147483647 -> direct, scaled;
-direct:
-  x = ta *% a;
-  y = tb *% b;
-  guard x == y -> equal, direct_order;
-direct_order:
-  invoke signed_less(x, y, less) ?;
-  guard less == 1 -> before, after;
-scaled:
-  down = 2;
-  invoke av_rescale_rnd(ta, a, b, down, rx) ?;
-  invoke signed_less(rx, tb, less) ?;
-  guard less == 1 -> before, other;
-other:
-  invoke av_rescale_rnd(tb, b, a, down, ry) ?;
-  invoke signed_less(ry, ta, later) ?;
-  guard later == 1 -> after, equal;
-before:
-  out = 18446744073709551615;
-  return ok;
-equal:
-  out = 0;
-  return ok;
-after:
-  out = 1;
-  return ok;
-}
-end
+fn av_compare_ts(ta an ad tb bn bd:word) -> out:word
+  let a b less rx ry later:word
+  a, b = factors(an, ad, bn, bd)?
+  invoke magnitude(ta, x) ?
+  invoke magnitude(tb, y) ?
+  guard x <= 2147483647 else scaled
+  guard y <= 2147483647 else scaled
+  guard a <= 2147483647 else scaled
+  guard b <= 2147483647 else scaled
+  x = ta *% a
+  y = tb *% b
+  guard x != y else equal
+  invoke signed_less(x, y, less) ?
+  guard less == 1 -> before, after
+  scaled:
+  down = 2
+  rx = av_rescale_rnd(ta, a, b, down)?
+  invoke signed_less(rx, tb, less) ?
+  guard less != 1 else before
+  ry = av_rescale_rnd(tb, b, a, down)?
+  invoke signed_less(ry, ta, later) ?
+  guard later == 1 -> after, equal
+  before:
+  return 18446744073709551615
+  equal:
+  return 0
+  after:
+  out = 1
 
 # Multiply an AVRational numerator by its step before bounded reduction.
-private proc scaled_fraction in num:word den:word inc:word rn?:word rd?:word ok = rn rd err =
-surface frame {
-  let x:word, y:word, k:word, raw:word, max:word, exact:word;
-  invoke i32(num, x) ?;
-  invoke i32(den, y) ?;
-  invoke i32(inc, k) ?;
-  raw = x *% k;
-  max = 2147483647;
-  invoke av_reduce(raw, y, max, rn, rd, exact) ?;
-  return ok;
-}
-end
+private fn scaled_fraction(num den inc:word) -> rn rd:word
+  let x y k exact:word
+  x = i32(num)?
+  y = i32(den)?
+  k = i32(inc)?
+  raw = x *% k
+  max = 2147483647
+  rn, rd, exact = av_reduce(raw, y, max)?
 
 # Check the signed intermediates used by the stateful functions. The two-word
 # rescale above handles its own sentinel as part of the published FFmpeg API.
@@ -239,128 +172,109 @@ surface {
 }
 end
 
-proc av_add_stable in tn:word td:word ts:word inum:word iden:word inc:word out?:word ok = out err =
-surface frame {
-  let n:word, d:word, m:word, scale:word, ma:word, da:word, q:word, rem:word, sign:word, limit:word, less:word, smaller:word, near:word, old:word, oldTs:word, next:word, offset:word;
-  if inc == 1 {
-    invoke i32(inum, n) ?;
-    invoke i32(iden, d) ?;
-    goto ratios;
-  }
-  invoke scaled_fraction(inum, iden, inc, n, d) ?;
-ratios:
-  invoke factors(n, d, tn, td, m, scale) ?;
-  if scale != 0 {
-    invoke magnitude(m, ma) ?;
-    invoke magnitude(scale, da) ?;
-    divmod(q, rem, ma, da) ?;
-    guard rem == 0 -> integral, fallback;
-  integral:
-    sign = m ^ scale;
-    if !(sign < 9223372036854775808) {
-      q = 0 -% q;
-    }
+fn av_add_stable(tn td ts inum iden inc:word) -> out:word
+  let n d m scale ma da less smaller old oldTs next offset:word
+  if inc == 1
+    n = i32(inum)?
+    d = i32(iden)?
+    goto ratios
+  n, d = scaled_fraction(inum, iden, inc)?
+  ratios:
+  m, scale = factors(n, d, tn, td)?
+  if scale != 0
+    invoke magnitude(m, ma) ?
+    invoke magnitude(scale, da) ?
+    divmod(q, rem, ma, da) ?
+    guard rem == 0 else fallback
+    integral:
+    sign = m ^ scale
+    if sign >= 9223372036854775808
+      q = 0 -% q
     # The pinned stable-add binary compares the wrapped signed limit even for
     # a negative integral step. Spell that machine behavior as word arithmetic.
-    limit = 9223372036854775807 -% q;
-    invoke signed_less(limit, ts, less) ?;
-    guard less == 0 -> exact, fallback;
-  exact:
-    out = ts +% q;
-    return ok;
-  fallback:
-    invoke signed_less(m, scale, smaller) ?;
-    guard smaller == 1 -> unchanged, round;
-  round:
-    near = 5;
-    invoke av_rescale_q_rnd(ts, tn, td, n, d, near, old) ?;
-    invoke av_rescale_q_rnd(old, n, d, tn, td, near, oldTs) ?;
-    guard old == 9223372036854775807 -> unchanged, check_min;
-  check_min:
-    guard old == 9223372036854775808 -> unchanged, check_old_ts;
-  check_old_ts:
-    guard oldTs == 9223372036854775808 -> unchanged, advance;
-  advance:
-    old = old +% 1;
-    invoke av_rescale_q_rnd(old, n, d, tn, td, near, next) ?;
-    invoke signed_sub(ts, oldTs, offset) ?;
-    invoke i64_saturating_add(next, offset, out) ?;
-    return ok;
-  unchanged:
-    out = ts;
-    return ok;
-  }
-  return err;
-}
-end
+    limit = 9223372036854775807 -% q
+    invoke signed_less(limit, ts, less) ?
+    guard less == 0 else fallback
+    return ts +% q
+    fallback:
+    invoke signed_less(m, scale, smaller) ?
+    guard smaller != 1 else unchanged
+    near = 5
+    old = av_rescale_q_rnd(ts, tn, td, n, d, near)?
+    oldTs = av_rescale_q_rnd(old, n, d, tn, td, near)?
+    guard old != 9223372036854775807 else unchanged
+    guard old != 9223372036854775808 else unchanged
+    guard oldTs != 9223372036854775808 else unchanged
+    old +%= 1
+    next = av_rescale_q_rnd(old, n, d, tn, td, near)?
+    invoke signed_sub(ts, oldTs, offset) ?
+    return i64_saturating_add(next, offset)?
+    unchanged:
+    return ts
+  fail
 
 # last and nextLast are separate words so a refused call cannot modify state.
-proc av_rescale_delta in inum:word iden:word ts:word fn:word fd:word duration:word last:word onum:word oden:word out?:word nextLast?:word ok = out nextLast err =
-surface frame {
-  let dur:word, near:word, down:word, up:word, one:word, left:word, right:word, less:word, copy:word, twice:word, early:word, late:word, a:word, b:word, rounded:word, plus:word, lowTwice:word, highTwice:word, lo:word, hi:word, below:word, above:word, pos:word, base:word, published:word, next:word;
-  if ts != 9223372036854775808 {
-    invoke i32(duration, dur) ?;
-    guard dur <= 2147483647;
-    near = 5;
-    guard last == 9223372036854775808 -> simple, has_last;
-  has_last:
-    guard dur == 0 -> simple, scales;
-  scales:
-    invoke factors(inum, iden, onum, oden, left, right) ?;
-    invoke signed_less(right, left, less) ?;
-    guard less == 0 -> simple, bounds;
-  simple:
-    invoke av_rescale_q_rnd(ts, inum, iden, fn, fd, near, base) ?;
-    invoke i64_checked_add(base, dur, next) ?;
-    invoke av_rescale_q_rnd(ts, inum, iden, onum, oden, near, published) ?;
-    goto done;
-  bounds:
-    one = 1;
-    down = 2;
-    up = 3;
-    copy = ts;
-    invoke i64_checked_add(ts, copy, twice) ?;
-    invoke signed_sub(twice, one, early) ?;
-    invoke i64_checked_add(twice, one, late) ?;
-    invoke av_rescale_q_rnd(early, inum, iden, fn, fd, down, a) ?;
-    sar(a, a, 1, 64);
-    invoke av_rescale_q_rnd(late, inum, iden, fn, fd, up, rounded) ?;
-    invoke i64_checked_add(rounded, one, plus) ?;
-    sar(b, plus, 1, 64);
-    copy = a;
-    invoke i64_checked_add(a, copy, lowTwice) ?;
-    invoke signed_sub(lowTwice, b, lo) ?;
-    invoke signed_less(last, lo, below) ?;
-    guard below == 1 -> simple, upper;
-  upper:
-    copy = b;
-    invoke i64_checked_add(b, copy, highTwice) ?;
-    invoke signed_sub(highTwice, a, hi) ?;
-    invoke signed_less(hi, last, above) ?;
-    guard above == 1 -> simple, clip;
-  clip:
-    drop(below);
-    invoke signed_less(last, a, below) ?;
-    if below != 1 {
-      drop(above);
-      invoke signed_less(b, last, above) ?;
-      guard above == 1 -> at_b, inside;
-    }
-    pos = a;
-    goto clipped;
-  at_b:
-    pos = b;
-    goto clipped;
-  inside:
-    pos = last;
-  clipped:
-    invoke i64_checked_add(pos, dur, next) ?;
-    invoke av_rescale_q_rnd(pos, fn, fd, onum, oden, near, published) ?;
-  done:
-    out = published;
-    nextLast = next;
-    return ok;
-  }
-  return err;
-}
-end
+fn av_rescale_delta(edit inum iden ts fn fd duration last onum oden:word) -> out nextLast:word
+  let dur:word, near:word, down:word, up:word, one:word, left:word, right:word, less:word, copy:word, twice:word, early:word, late:word, a:word, b:word, rounded:word, plus:word, lowTwice:word, highTwice:word, lo:word, hi:word, below:word, above:word, pos:word, base:word, published:word, next:word
+  if ts != 9223372036854775808
+    invoke i32(duration, dur) ?
+    guard dur <= 2147483647
+    near = 5
+    guard last == 9223372036854775808 -> simple, has_last
+    has_last:
+    guard dur == 0 -> simple, scales
+    scales:
+    invoke factors(inum, iden, onum, oden, left, right) ?
+    invoke signed_less(right, left, less) ?
+    guard less == 0 -> simple, bounds
+    simple:
+    invoke av_rescale_q_rnd(ts, inum, iden, fn, fd, near, base) ?
+    invoke i64_checked_add(base, dur, next) ?
+    invoke av_rescale_q_rnd(ts, inum, iden, onum, oden, near, published) ?
+    goto done
+    bounds:
+    one = 1
+    down = 2
+    up = 3
+    copy = ts
+    invoke i64_checked_add(ts, copy, twice) ?
+    invoke signed_sub(twice, one, early) ?
+    invoke i64_checked_add(twice, one, late) ?
+    invoke av_rescale_q_rnd(early, inum, iden, fn, fd, down, a) ?
+    sar(a, a, 1, 64)
+    invoke av_rescale_q_rnd(late, inum, iden, fn, fd, up, rounded) ?
+    invoke i64_checked_add(rounded, one, plus) ?
+    sar(b, plus, 1, 64)
+    copy = a
+    invoke i64_checked_add(a, copy, lowTwice) ?
+    invoke signed_sub(lowTwice, b, lo) ?
+    invoke signed_less(last, lo, below) ?
+    guard below == 1 -> simple, upper
+    upper:
+    copy = b
+    invoke i64_checked_add(b, copy, highTwice) ?
+    invoke signed_sub(highTwice, a, hi) ?
+    invoke signed_less(hi, last, above) ?
+    guard above == 1 -> simple, clip
+    clip:
+    drop(below)
+    invoke signed_less(last, a, below) ?
+    if below != 1
+      drop(above)
+      invoke signed_less(b, last, above) ?
+      guard above == 1 -> at_b, inside
+    pos = a
+    goto clipped
+    at_b:
+    pos = b
+    goto clipped
+    inside:
+    pos = last
+    clipped:
+    invoke i64_checked_add(pos, dur, next) ?
+    invoke av_rescale_q_rnd(pos, fn, fd, onum, oden, near, published) ?
+    done:
+    out = published
+    nextLast = next
+    return
+  fail

@@ -11,33 +11,23 @@ table dnxhr_packet_scale u16
   57344 28672 28672 18944 5888
 end
 
-proc dnxhd_frame_size in cid:word width:word height:word size?:word ok = size err =
-surface frame {
-  let index:word, w:word, h:word, value:word, remainder:word;
-  index = cid -% 1235;
-  invoke dnxhd_frame_blocks(index) -> classic, hr;
-classic:
-  guard 0 < index;
-  shl(size, index, 12);
-  return ok;
-hr:
-  index = cid -% 1270;
-  invoke dnxhr_packet_scale(index) ?;
-  w = width +% 15;
-  w = w >> 4;
-  h = height +% 15;
-  h = h >> 4;
-  value = w *% h;
-  value = value *% index;
-  divmod(value, remainder, value, 255) ?;
-  value = value +% 2048;
-  value = value & 0xfffff000;
+fn dnxhd_frame_size(cid width height:word) -> size:word
+  index = cid -% 1235
+  invoke dnxhd_frame_blocks(index) -> classic, hr
+  classic:
+  guard 0 < index
+  size = index <<% 12
+  return
+  hr:
+  index = cid -% 1270
+  invoke dnxhr_packet_scale(index) ?
+  w = width +% 15 >> 4
+  h = height +% 15 >> 4
+  value = w *% h *% index
+  divmod(value, remainder, value, 255) ?
+  value = value +% 2048 & 0xfffff000
   # The FFmpeg API holds the rounded result in a signed 32-bit int.
-  if value < 0x80000000 {
-    select.lt(size, value, 8192, 8192, value);
-    return ok;
-  }
-  size = 8192;
-  return ok;
-}
-end
+  if value < 0x80000000
+    select.lt(size, value, 8192, 8192, value)
+    return
+  size = 8192

@@ -2,68 +2,61 @@ import ../bootstrap_typed_fields/document.vive
 
 # One input view contains one kind byte and at most 64 payload bytes.
 # Ordinary refusal returns a reason. Unsupported kinds retain their tag.
-proc decode_field in frame:bytes field?:Field reason?:word ok = field err = reason
-surface frame {
-  let size:word, tag:word, payload:word, bits:word;
-  size = frame.len;
-  guard size <= 65 else too_large;
-  bytes.load(tag, frame, 0) else malformed;
-  payload = size -% 1;
-  if tag != 0 {
-    guard tag == 1 -> integer, boolean_tag;
-  boolean_tag:
-    guard tag == 2 -> boolean, text_tag;
-  text_tag:
-    guard tag == 3 -> text, unsupported;
-  }
-  guard payload == 0 else malformed;
-  invoke field_null(field) else unavailable;
-  return ok;
-integer:
-  guard payload == 8 else malformed;
-  bytes.read(bits, frame, 1, u64be) else malformed;
-  invoke field_integer(bits, field) else unavailable;
-  return ok;
-boolean:
-  guard payload == 1 else malformed;
-  bytes.load(bits, frame, 1) else malformed;
-  guard bits <= 1 else malformed;
-  invoke field_boolean(bits, field) else unavailable;
-  return ok;
-text:
-  invoke field_text(frame[1,payload], 64, field) -> accepted, text_refused;
-accepted:
-  return ok;
-text_refused:
-  invoke valid_utf8(frame[1,payload]) -> unavailable, malformed;
-unsupported:
-  reason = tag +% 256;
-  return err;
-malformed:
-  reason = 1;
-  return err;
-too_large:
-  reason = 2;
-  return err;
-unavailable:
-  reason = 3;
-  return err;
-}
-end
+fn decode_field(edit frame:bytes) -> field:Field ! reason:word
+  let size:word, tag:word, payload:word, bits:word
+  size = frame.len
+  guard size <= 65 else too_large
+  bytes.load(tag, frame, 0) else malformed
+  payload = size -% 1
+  if tag != 0
+    guard tag == 1 -> integer, boolean_tag
+    boolean_tag:
+    guard tag == 2 -> boolean, text_tag
+    text_tag:
+    guard tag == 3 -> text, unsupported
+  guard payload == 0 else malformed
+  invoke field_null(field) else unavailable
+  return
+  integer:
+  guard payload == 8 else malformed
+  bytes.read(bits, frame, 1, u64be) else malformed
+  invoke field_integer(bits, field) else unavailable
+  return
+  boolean:
+  guard payload == 1 else malformed
+  bytes.load(bits, frame, 1) else malformed
+  guard bits <= 1 else malformed
+  invoke field_boolean(bits, field) else unavailable
+  return
+  text:
+  invoke field_text(frame[1,payload], 64, field) -> accepted, text_refused
+  accepted:
+  return
+  text_refused:
+  invoke valid_utf8(frame[1,payload]) -> unavailable, malformed
+  unsupported:
+  reason = tag +% 256
+  fail
+  malformed:
+  reason = 1
+  fail
+  too_large:
+  reason = 2
+  fail
+  unavailable:
+  reason = 3
+  fail
 
 # Decode before touching the document. The insertion consumes the new field
 # only when the destination is empty and in range.
-proc put_frame in doc:TypedDocument slot:word frame:bytes reason?:word ok = err = reason
-surface frame {
-  let field:Field;
-  invoke decode_field(frame, field, reason) -> insert, refused;
-insert:
-  invoke document_put(doc, slot, field) else no_slot;
-  return ok;
-no_slot:
-  drop(field);
-  reason = 4;
-refused:
-  return err;
-}
-end
+fn put_frame(edit doc:TypedDocument, edit slot:word, edit frame:bytes) ! reason:word
+  let field:Field
+  invoke decode_field(frame, field, reason) -> insert, refused
+  insert:
+  invoke document_put(doc, slot, field) else no_slot
+  return
+  no_slot:
+  drop(field)
+  reason = 4
+  refused:
+  fail

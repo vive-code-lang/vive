@@ -10,59 +10,50 @@ private foreign trusted nounwind proc finish c ff_sun_packet_finish in job:word 
 private foreign trusted nounwind proc publish c ff_sun_packet_publish in job:word size:word ok = err =
 private foreign trusted nounwind proc discard c ff_sun_packet_drop in job:word ok = err =
 
-proc sun_encode_frame in job:word w:word h:word mode:word rle:word invalid:word code?:word ok = code err =
-surface frame {
-  let depth:word, len:word, pitch:word, raw:word, start:word, cap:word, pal:word, kind:word, at:word, y:word, seed:word, run:word, next:word, saved:word, held:word, owner:word, packet:RasterPacket;
-  guard 0 < w else bad;
-  guard 0 < h else bad;
-  guard 0 < mode else bad;
-  guard mode <= 4 else bad;
-  select.eq(depth, mode, 4, 24, 8);
-  select.eq(depth, mode, 1, 1, depth);
-  invoke sun_layout(w, depth, len, pitch) else bad;
-  select.eq(pal, mode, 2, 1024, 0);
-  invoke input(job, len, h, pal) else bad;
-  select.eq(start, pal, 0, 32, 800);
-  kind = rle +% 1;
-  invoke byte_extent(h, pitch, 2147483583, raw) else bad;
-  cap = raw *% kind;
-  cap = cap +% start;
-  guard cap <= 2147483583 else bad;
-  invoke acquire(job, cap, code) else done;
-  owner = job;
-  pack(packet, owner);
-  invoke header(job, w, h, depth, kind) else cancel;
-  at = start;
-  y = 0;
-  run = 0;
-  seed = 0;
-rows:
-  invoke row(job, y, at, seed, run, rle, next, saved, held) else cancel;
-  at = next;
-  seed = saved;
-  run = held;
-  drop(next);
-  drop(saved);
-  drop(held);
-  y = y +% 1;
-  guard y < h -> rows, pending;
-pending:
-  if run != 0 {
-    invoke flush(job, at, seed, run, next) else cancel;
-    at = next;
-    drop(next);
-  }
-  invoke finish(job, start, at) else cancel;
-  code = 0;
-  unpack(packet, owner);
-  invoke publish(owner, at) -> done, done;
-cancel:
-  code = invalid;
-  unpack(packet, owner);
-  invoke discard(owner) -> done, done;
-bad:
-  code = invalid;
-done:
-  return ok;
-}
-end
+fn sun_encode_frame(job w h mode rle invalid:word) -> code:word
+  let len pitch raw next saved held:word, packet:RasterPacket
+  guard 0 < w else bad
+  guard 0 < h else bad
+  guard 0 < mode else bad
+  guard mode <= 4 else bad
+  select.eq(depth, mode, 4, 24, 8)
+  select.eq(depth, mode, 1, 1, depth)
+  invoke sun_layout(w, depth, len, pitch) else bad
+  select.eq(pal, mode, 2, 1024, 0)
+  invoke input(job, len, h, pal) else bad
+  select.eq(start, pal, 0, 32, 800)
+  kind = rle +% 1
+  invoke byte_extent(h, pitch, 2147483583, raw) else bad
+  cap = raw *% kind +% start
+  guard cap <= 2147483583 else bad
+  invoke acquire(job, cap, code) else done
+  owner = job
+  pack(packet, owner)
+  invoke header(job, w, h, depth, kind) else cancel
+  at = start
+  y = 0
+  run = 0
+  seed = 0
+  rows:
+  invoke row(job, y, at, seed, run, rle, next, saved, held) else cancel
+  at = next
+  seed = saved
+  run = held
+  drop next, saved, held
+  y +%= 1
+  guard y >= h else rows
+  if run != 0
+    invoke flush(job, at, seed, run, next) else cancel
+    at = next
+    drop(next)
+  invoke finish(job, start, at) else cancel
+  code = 0
+  unpack(packet, owner)
+  invoke publish(owner, at) -> done, done
+  cancel:
+  code = invalid
+  unpack(packet, owner)
+  invoke discard(owner) -> done, done
+  bad:
+  code = invalid
+  done:

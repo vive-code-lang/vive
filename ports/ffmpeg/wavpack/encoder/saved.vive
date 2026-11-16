@@ -9,22 +9,14 @@ private foreign trusted nounwind proc copy_original c ff_vive_wv_original_copy i
 private foreign trusted nounwind proc keep_original c ff_vive_wv_original_keep in ctx:word channel:word address:word capacity:word ok = err =
 private foreign trusted nounwind proc free_original c ff_vive_wv_original_free in address:word ok = err =
 
-proc wv_copy_saved_samples in src:bytes dst:mutbytes count:word ok = err =
-surface frame {
-  let written:word;
-  invoke byte_copy(src[0,count], dst[0,count], written) ?;
-  return ok;
-}
-end
+fn wv_copy_saved_samples(src:bytes, edit dst:mutbytes, count:word)
+  let written:word
+  invoke byte_copy(src[0,count], dst[0,count], written) ?
 
-private proc discard_original in plane:WvOriginalPlane ok - err -
-surface frame {
-  let address:word, capacity:word;
-  unpack(plane, address, capacity);
-  invoke free_original(address) ?;
-  return ok;
-}
-end
+private fn discard_original(take plane:WvOriginalPlane)
+  let address capacity:word
+  unpack(plane, address, capacity)
+  invoke free_original(address) ?
 
 private proc fill_original in plane:WvOriginalPlane ctx:word channel:word bytes:word ok plane ctx channel bytes err ctx channel bytes
 surface frame {
@@ -42,46 +34,35 @@ refused:
 }
 end
 
-private proc retain_original in plane:WvOriginalPlane ctx:word channel:word ok ctx channel err ctx channel
-surface frame {
-  let address:word, capacity:word;
-  unpack(plane, address, capacity);
-  invoke keep_original(ctx, channel, address, capacity) -> retained, fail;
-retained:
-  return ok;
-fail:
-  pack(plane, address, capacity);
-  invoke discard_original(plane) -> refused, refused;
-refused:
-  return err;
-}
-end
+private fn retain_original(take plane:WvOriginalPlane, ctx channel:word)
+  let address capacity:word
+  unpack(plane, address, capacity)
+  invoke keep_original(ctx, channel, address, capacity) -> retained, fail
+  retained:
+  return
+  fail:
+  pack(plane, address, capacity)
+  invoke discard_original(plane) either
+  fail
 
-proc wv_save_originals in ctx:word flags:word samples:word invalid:word nomem:word code?:word ok = code err =
-surface frame {
-  let size:word, channels:word, channel:word, mono:word, address:word, capacity:word, plane:WvOriginalPlane;
-  guard samples <= 0x1fffffff else invalid_size;
-  shl(size, samples, 2);
-  mono = flags & 0x40000004;
-  select.eq(channels, mono, 0, 2, 1);
-  channel = 0;
-next:
-  guard channel < channels else done;
-  invoke resize_original(ctx, channel, size, address, capacity) ?;
-  if address != 0 {
-    pack(plane, address, capacity);
-    invoke fill_original(plane, ctx, channel, size) else invalid_size;
-    invoke retain_original(plane, ctx, channel) else invalid_size;
-    channel = channel +% 1;
-    goto next;
-  done:
-    code = 0;
-    return ok;
-  invalid_size:
-    code = invalid;
-    return ok;
-  }
-  code = nomem;
-  return ok;
-}
-end
+fn wv_save_originals(ctx flags samples invalid nomem:word) -> code:word
+  let address capacity:word, plane:WvOriginalPlane
+  guard samples <= 0x1fffffff else invalid_size
+  size = samples <<% 2
+  mono = flags & 0x40000004
+  select.eq(channels, mono, 0, 2, 1)
+  channel = 0
+  next:
+  guard channel < channels else done
+  invoke resize_original(ctx, channel, size, address, capacity) ?
+  if address != 0
+    pack(plane, address, capacity)
+    invoke fill_original(plane, ctx, channel, size) else invalid_size
+    invoke retain_original(plane, ctx, channel) else invalid_size
+    channel +%= 1
+    goto next
+    done:
+    return 0
+    invalid_size:
+    return invalid
+  code = nomem

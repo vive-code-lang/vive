@@ -8,7 +8,7 @@ proc deque_range_mut<T> in deq:Deque<T> val start:word val stop:word iter?:Deque
 surface frame {
   let n:word, first:word, end:word;
   guard start <= stop else invalid;
-  invoke deque_len<T>(deq, n) ?;
+  invoke deque_len(deq, n) ?;
   guard stop <= n else invalid;
   first = start;
   end = stop;
@@ -19,29 +19,21 @@ invalid:
 }
 end
 
-proc deque_iter_mut<T> in deq:Deque<T> iter?:DequeIterMut<T> ok iter err deq
-surface frame {
-  let first:word, end:word;
-  invoke deque_len<T>(deq, end) ?;
-  first = 0;
-  pack(iter, deq, first, end);
-  return ok;
-}
-end
+fn deque_iter_mut<T>(take deq:Deque<T>) -> iter:DequeIterMut<T> ! deq
+  let end:word
+  invoke deque_len(deq, end) ?
+  first = 0
+  pack(iter, deq, first, end)
 
-proc deque_iter_mut_len<T> in iter:ref<DequeIterMut<T>> n?:word ok = n err =
-surface frame {
-  let bound:ref<word>, first:word, end:word;
-  ref.field(bound, iter, first);
-  ref.word(first, bound);
-  drop(bound);
-  ref.field(bound, iter, end);
-  ref.word(end, bound);
-  drop(bound);
-  n = end -% first;
-  return ok;
-}
-end
+fn deque_iter_mut_len<T>(edit iter:ref<DequeIterMut<T>>) -> n:word
+  let bound:ref<word>, first end:word
+  ref.field(bound, iter, first)
+  ref.word(first, bound)
+  drop(bound)
+  ref.field(bound, iter, end)
+  ref.word(end, bound)
+  drop(bound)
+  n = end -% first
 
 # deque_open takes the resident out of its actual ring slot. The cursor
 # advances only after a successful open, and cannot be used while held.
@@ -52,7 +44,7 @@ surface frame {
   guard first < end else exhausted;
   last = end -% 1;
   select.eq(pos, reverse, 0, first, last);
-  invoke deque_open<T>(deq, pos, entry, item) else exhausted;
+  invoke deque_open(deq, pos, entry, item) else exhausted;
   if reverse == 0 {
     first = first +% 1;
     goto ready;
@@ -67,37 +59,18 @@ exhausted:
 }
 end
 
-proc deque_iter_mut_next<T> in iter:DequeIterMut<T> held?:DequeIterMutVisit<T> item?:T ok held item err iter
-surface frame {
-  invoke deque_mut_step<T>(iter, 0, held, item) ?;
-  return ok;
-}
-end
+fn deque_iter_mut_next<T>(take iter:DequeIterMut<T>) -> held:DequeIterMutVisit<T>, item:T ! iter
+  invoke deque_mut_step(iter, 0, held, item) ?
 
-proc deque_iter_mut_next_back<T> in iter:DequeIterMut<T> held?:DequeIterMutVisit<T> item?:T ok held item err iter
-surface frame {
-  invoke deque_mut_step<T>(iter, 1, held, item) ?;
-  return ok;
-}
-end
+fn deque_iter_mut_next_back<T>(take iter:DequeIterMut<T>) -> held:DequeIterMutVisit<T>, item:T ! iter
+  invoke deque_mut_step(iter, 1, held, item) ?
 
-proc deque_iter_mut_put<T> in held:DequeIterMutVisit<T> item:T iter?:DequeIterMut<T> ok iter err held item
-surface frame {
-  let entry:DequeEntry<T>, deq:Deque<T>, first:word, end:word;
-  unpack(held, entry, first, end);
-  invoke deque_close<T>(entry, item, deq) else refused;
-  pack(iter, deq, first, end);
-  return ok;
-refused:
-  pack(held, entry, first, end);
-  return err;
-}
-end
+fn deque_iter_mut_put<T>(take held:DequeIterMutVisit<T>, take item:T) -> iter:DequeIterMut<T> ! held item
+  let deq:Deque<T>
+  with move held as entry first end
+    invoke deque_close(entry, item, deq) ?
+    pack(iter, deq, first, end)
 
-proc deque_iter_mut_close<T> in iter:DequeIterMut<T> deq?:Deque<T> ok deq err iter
-surface frame {
-  let first:word, end:word;
-  unpack(iter, deq, first, end);
-  return ok;
-}
-end
+fn deque_iter_mut_close<T>(take iter:DequeIterMut<T>) -> deq:Deque<T> ! iter
+  let first end:word
+  unpack(iter, deq, first, end)

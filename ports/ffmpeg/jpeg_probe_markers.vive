@@ -2,42 +2,28 @@
 # Shared SOF, SOS and EOI transitions for raw MJPEG and still-picture probing.
 # Return the normalized marker, or 256 for a reserved or out-of-order marker.
 
-proc jpeg_probe_step in marker:word state:word repeated_scan:word event:word ok = err =
-surface frame {
-  event = marker;
-  if marker < 0xc0 {
-    guard marker <= 1 -> done, invalid;
-  }
-  if marker <= 0xc7 {
-    guard marker == 0xc4 -> done, frame;
-  frame:
-    guard state == 0xd8 -> set_frame, invalid;
-  set_frame:
-    event = 0xc0;
-    state = 0xc0;
-    return ok;
-  }
-  guard marker == 0xc8 -> invalid, scan;
-scan:
-  if marker == 0xda {
-    guard state == 0xc0 -> set_scan, repeat;
-  repeat:
-    guard repeated_scan == 0 -> invalid, check_scan;
-  check_scan:
-    guard state == 0xda -> set_scan, invalid;
-  set_scan:
-    state = 0xda;
-    return ok;
-  }
-  guard marker == 0xd9 -> end_state, done;
-end_state:
-  guard state == 0xda -> set_end, invalid;
-set_end:
-  state = 0xd9;
-done:
-  return ok;
-invalid:
-  event = 256;
-  return ok;
-}
-end
+fn jpeg_probe_step(marker:word, edit state:word, repeated_scan:word, edit event:word)
+  event = marker
+  if marker < 0xc0
+    guard marker <= 1 -> done, invalid
+  if marker <= 0xc7
+    guard marker != 0xc4 else done
+    guard state == 0xd8 else invalid
+    event = 0xc0
+    state = 0xc0
+    return
+  guard marker != 0xc8 else invalid
+  if marker == 0xda
+    guard state != 0xc0 else set_scan
+    guard repeated_scan != 0 else invalid
+    guard state == 0xda else invalid
+    set_scan:
+    state = 0xda
+    return
+  guard marker == 0xd9 else done
+  guard state == 0xda else invalid
+  state = 0xd9
+  done:
+  return
+  invalid:
+  event = 256

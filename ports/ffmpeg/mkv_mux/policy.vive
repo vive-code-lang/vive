@@ -4,106 +4,77 @@ import duration.vive
 # Select one of the two stream heads by signed DTS in millisecond ticks.
 # 0 needs more input; 1 video; 2 audio; 3 finished. At equal DTS the lower
 # stream index wins. A ten-second backlog can drain before the other arrives.
-proc mkv_next in video:word audio:word video_done:word audio_done:word video_dts:word audio_dts:word newest_dts:word action?:word ok = action err =
-surface frame {
-  let a:word, v:word, last:word, head:word, delta:word, which:word;
-  guard video <= 1;
-  guard audio <= 1;
-  guard video_done <= 1;
-  guard audio_done <= 1;
-  v = video_dts ^ 0x8000000000000000;
-  a = audio_dts ^ 0x8000000000000000;
-  if video == 1 {
-    if audio == 1 {
-      guard v <= a -> emit_video, emit_audio;
-    }
-    guard audio_done == 1 -> emit_video, video_backlog;
-  video_backlog:
-    head = v;
-    which = 1;
-    goto backlog;
-  }
-  if audio == 1 {
-    guard video_done == 1 -> emit_audio, audio_backlog;
-  audio_backlog:
-    head = a;
-    which = 2;
-  backlog:
-    last = newest_dts ^ 0x8000000000000000;
-    guard head <= last -> age, wait;
-  age:
-    delta = last -% head;
-    guard 10000 < delta -> force, wait;
-  force:
-    action = which;
-    return ok;
-  }
-  which = video_done & audio_done;
-  guard which == 1 -> done, wait;
-emit_video:
-  action = 1;
-  return ok;
-emit_audio:
-  action = 2;
-  return ok;
-done:
-  action = 3;
-  return ok;
-wait:
-  action = 0;
-  return ok;
-}
-end
+fn mkv_next(video audio video_done audio_done video_dts audio_dts newest_dts:word) -> action:word
+  guard video <= 1
+  guard audio <= 1
+  guard video_done <= 1
+  guard audio_done <= 1
+  v = video_dts ^ 0x8000000000000000
+  a = audio_dts ^ 0x8000000000000000
+  if video == 1
+    if audio == 1
+      guard v <= a -> emit_video, emit_audio
+    guard audio_done != 1 else emit_video
+    head = v
+    which = 1
+    goto backlog
+  if audio == 1
+    guard video_done != 1 else emit_audio
+    head = a
+    which = 2
+    backlog:
+    last = newest_dts ^ 0x8000000000000000
+    guard head <= last else wait
+    delta = last -% head
+    guard 10000 < delta else wait
+    return which
+  which = video_done & audio_done
+  guard which == 1 -> done, wait
+  emit_video:
+  return 1
+  emit_audio:
+  return 2
+  done:
+  return 3
+  wait:
+  action = 0
 
 # Choose when to open a Cluster, using the same time/size thresholds as the
 # normal Matroska profile. Signed 16-bit PTS representability wins over both.
-proc mkv_cluster_plan in active:word base:word cluster_bytes:word pts:word key_video:word seekable:word fresh?:word next_base?:word ok = fresh next_base err =
-surface frame {
-  let limit:word, time_limit:word, elapsed:word, delta:word, candidate:word, first_delta:word;
-  guard active <= 1;
-  guard key_video <= 1;
-  guard seekable <= 1;
-  guard base <= 0x7fffffffffffffff;
-  guard active == 0 -> start, thresholds;
-thresholds:
-  invoke mkv_relative(pts, base, delta) else start;
-  if seekable == 1 {
-    limit = 5242880;
-    time_limit = 5000;
-    goto test;
-  }
-  limit = 32768;
-  time_limit = 1000;
-test:
-  guard limit < cluster_bytes -> start, key_size;
-key_size:
-  guard key_video == 1 -> key, time;
-key:
-  guard 4096 < cluster_bytes -> start, time;
-time:
-  guard pts <= 0x7fffffffffffffff -> nonnegative, keep;
-nonnegative:
-  guard base <= pts -> newer, keep;
-newer:
-  elapsed = pts -% base;
-  guard time_limit < elapsed -> start, keep;
-keep:
-  fresh = 0;
-  next_base = base;
-  return ok;
-start:
-  if !(pts <= 0x7fffffffffffffff) {
-    candidate = 0;
-    goto validate;
-  }
-  candidate = pts;
-validate:
-  invoke mkv_relative(pts, candidate, first_delta) ?;
-  fresh = 1;
-  next_base = candidate;
-  return ok;
-}
-end
+fn mkv_cluster_plan(active base cluster_bytes pts key_video seekable:word) -> fresh next_base:word
+  let delta first_delta:word
+  guard active <= 1
+  guard key_video <= 1
+  guard seekable <= 1
+  guard base <= 0x7fffffffffffffff
+  guard active != 0 else start
+  invoke mkv_relative(pts, base, delta) else start
+  if seekable == 1
+    limit = 5242880
+    time_limit = 5000
+    goto test
+  limit = 32768
+  time_limit = 1000
+  test:
+  guard limit >= cluster_bytes else start
+  guard key_video == 1 else time
+  guard 4096 >= cluster_bytes else start
+  time:
+  guard pts <= 0x7fffffffffffffff else keep
+  guard base <= pts else keep
+  elapsed = pts -% base
+  guard time_limit >= elapsed else start
+  keep:
+  return 0, base
+  start:
+  if pts > 0x7fffffffffffffff
+    candidate = 0
+    goto validate
+  candidate = pts
+  validate:
+  first_delta = mkv_relative(pts, candidate)?
+  fresh = 1
+  next_base = candidate
 
 # End timestamp in the current output time base. Negative starts are valid,
 # but never contribute a wrapped positive duration.
@@ -122,62 +93,40 @@ surface {
 }
 end
 
-proc mkv_segment_patch in dst:mutbytes size:word written?:word ok = written err =
-surface frame {
-  let cursor:word, width:word;
-  guard size < 0xffffffffffffff;
-  cursor = 0;
-  width = 8;
-  invoke ebml_put_vint(dst, cursor, width, size) ?;
-  written = cursor;
-  return ok;
-}
-end
+fn mkv_segment_patch(edit dst:mutbytes, size:word) -> written:word
+  guard size < 0xffffffffffffff
+  cursor = 0
+  width = 8
+  invoke ebml_put_vint(dst, cursor, width, size) ?
+  written = cursor
 
-proc mkv_duration_patch in dst:mutbytes ticks:word written?:word ok = written err =
-surface frame {
-  let cursor:word, id:word;
-  cursor = 0;
-  id = 0x4489;
-  invoke ebml_put_float(dst, cursor, id, ticks) ?;
-  written = cursor;
-  return ok;
-}
-end
+fn mkv_duration_patch(edit dst:mutbytes, ticks:word) -> written:word
+  cursor = 0
+  id = 0x4489
+  invoke ebml_put_float(dst, cursor, id, ticks) ?
+  written = cursor
 
 # A positive global hint takes precedence over the longest selected track.
-proc mkv_duration_hint in global_text:bytes video_text:bytes audio_text:bytes known?:word ticks?:word ok = known ticks err =
-surface frame {
-  let global_us:word, video_us:word, audio_us:word, use:word, rem:word;
-  invoke mkv_tag_microseconds(global_text, global_us) ?;
-  if 0 < global_us {
-    use = global_us;
-    goto scale;
-  }
-  invoke mkv_tag_microseconds(video_text, video_us) ?;
-  invoke mkv_tag_microseconds(audio_text, audio_us) ?;
-  if video_us < audio_us {
-    use = audio_us;
-    goto scale;
-  }
-  use = video_us;
-scale:
-  guard use <= 0x7fffffffffffffff;
-  if use != 0 {
-    use = use +% 500;
-    divmod(ticks, rem, use, 1000) ?;
-    known = 1;
-    return ok;
-  }
-  known = 0;
-  ticks = 0;
-  return ok;
-}
-end
+fn mkv_duration_hint(global_text video_text audio_text:bytes) -> known ticks:word
+  let global_us video_us audio_us:word
+  global_us = mkv_tag_microseconds(global_text)?
+  if 0 < global_us
+    use = global_us
+    goto scale
+  video_us = mkv_tag_microseconds(video_text)?
+  audio_us = mkv_tag_microseconds(audio_text)?
+  if video_us < audio_us
+    use = audio_us
+    goto scale
+  use = video_us
+  scale:
+  guard use <= 0x7fffffffffffffff
+  if use != 0
+    use +%= 500
+    divmod(ticks, rem, use, 1000) ?
+    known = 1
+    return
+  known = 0
+  ticks = 0
 
-proc mkv_clock in denom?:word ok denom err -
-surface frame {
-  denom = 1000;
-  return ok;
-}
-end
+fn mkv_clock() -> denom:word = 1000

@@ -1,219 +1,186 @@
 # Stock uses four 16.16 inverse chroma coefficients for each matrix. Prepare
 # the selected table or fixed-point representation once per frame.
-private proc planar_coefficient in value:word cy:word kind:word ok = err =
-surface frame {
-  let rest:word;
-  if kind != 0 {
-    value = value +% 4;
-    sar(value, value, 3, 64);
-    return ok;
-  }
-  shl(value, value, 16);
-  value = value +% 32768;
-  guard value < 0x8000000000000000 else negative;
-  divmod(value, rest, value, cy) ?;
-  return ok;
-negative:
-  value = 0 -% value;
-  divmod(value, rest, value, cy) ?;
-  value = 0 -% value;
-  return ok;
-}
-end
+private fn planar_coefficient(edit value cy:word, kind:word)
+  let rest:word
+  if kind != 0
+    value = value +% 4
+    sar(value, value, 3, 64)
+    return
+  value <<%= 16
+  value = value +% 32768
+  guard value < 0x8000000000000000 else negative
+  divmod(value, rest, value, cy) ?
+  return
+  negative:
+  value = 0 -% value
+  divmod(value, rest, value, cy) ?
+  value = 0 -% value
 
-proc sws_yuv_matrix in matrix:word range:word kind:word cy?:word r?:word b?:word gu?:word gv?:word off?:word ok = cy r b gu gv off err =
-surface frame {
-  let rest:word, mcy:word, mr:word, mb:word, mgu:word, mgv:word, moff:word;
-  if matrix != 1 {
-    guard matrix == 2 -> rec601, other;
-  other:
-    guard matrix == 5 -> rec601, smpte;
-  smpte:
-    guard matrix == 6 -> rec601, wide;
-  wide:
-    guard matrix == 9;
-    mr = 110013;
-    mb = 140363;
-    mgu = 12277;
-    mgv = 42626;
-    goto range;
-  }
-  mr = 117489;
-  mb = 138438;
-  mgu = 13975;
-  mgv = 34925;
-  goto range;
-rec601:
-  mr = 104597;
-  mb = 132201;
-  mgu = 25675;
-  mgv = 53279;
-range:
-  guard range <= 2;
-  if range == 2 {
-    mcy = 65536;
-    mr = mr *% 224;
-    divmod(mr, rest, mr, 255) ?;
-    mb = mb *% 224;
-    divmod(mb, rest, mb, 255) ?;
-    mgu = mgu *% 224;
-    divmod(mgu, rest, mgu, 255) ?;
-    mgv = mgv *% 224;
-    divmod(mgv, rest, mgv, 255) ?;
-    moff = 0;
-    goto prepare;
-  }
-  mcy = 76309;
-  select.eq(moff, kind, 1, 16, 8192);
-prepare:
-  mgu = 0 -% mgu;
-  mgv = 0 -% mgv;
-  invoke planar_coefficient(mr, mcy, kind) ?;
-  invoke planar_coefficient(mb, mcy, kind) ?;
-  invoke planar_coefficient(mgu, mcy, kind) ?;
-  invoke planar_coefficient(mgv, mcy, kind) ?;
-  if kind != 0 {
-    mcy = mcy +% 4;
-    mcy = mcy >> 3;
-    goto publish;
-  }
+fn sws_yuv_matrix(matrix range:word, edit kind:word) -> cy r b gu gv off:word
+  let rest:word, mcy:word, mr:word, mb:word, mgu:word, mgv:word, moff:word
+  if matrix != 1
+    guard matrix == 2 -> rec601, other
+    other:
+    guard matrix == 5 -> rec601, smpte
+    smpte:
+    guard matrix == 6 -> rec601, wide
+    wide:
+    guard matrix == 9
+    mr = 110013
+    mb = 140363
+    mgu = 12277
+    mgv = 42626
+    goto range
+  mr = 117489
+  mb = 138438
+  mgu = 13975
+  mgv = 34925
+  goto range
+  rec601:
+  mr = 104597
+  mb = 132201
+  mgu = 25675
+  mgv = 53279
+  range:
+  guard range <= 2
+  if range == 2
+    mcy = 65536
+    mr = mr *% 224
+    divmod(mr, rest, mr, 255) ?
+    mb = mb *% 224
+    divmod(mb, rest, mb, 255) ?
+    mgu = mgu *% 224
+    divmod(mgu, rest, mgu, 255) ?
+    mgv = mgv *% 224
+    divmod(mgv, rest, mgv, 255) ?
+    moff = 0
+    goto prepare
+  mcy = 76309
+  select.eq(moff, kind, 1, 16, 8192)
+  prepare:
+  mgu = 0 -% mgu
+  mgv = 0 -% mgv
+  static for item in [mr, mb, mgu, mgv]
+    invoke planar_coefficient(item, mcy, kind) ?
+  if kind != 0
+    mcy = mcy +% 4
+    mcy = mcy >> 3
+    goto publish
   # First luma entry at the nominal neutral chroma index, including +0.5.
-  guard range == 2 else tv;
-  moff = 32768;
-  goto publish;
-tv:
-  moff = mcy *% 326;
-  moff = moff -% 26214400;
-  moff = moff +% 32768;
-  goto publish;
-publish:
-  cy = mcy;
-  r = mr;
-  b = mb;
-  gu = mgu;
-  gv = mgv;
-  off = moff;
-  return ok;
-}
-end
+  guard range == 2 else tv
+  moff = 32768
+  goto publish
+  tv:
+  moff = mcy *% 326
+  moff = moff -% 26214400
+  moff = moff +% 32768
+  goto publish
+  publish:
+  cy = mcy
+  r = mr
+  b = mb
+  gu = mgu
+  gv = mgv
+  off = moff
 
-private proc planar_clip in value:word ok = err =
-surface frame {
-  select.lt(value, value, 0x8000000000000000, value, 0);
-  select.le(value, value, 255, value, 255);
-  return ok;
-}
-end
+private fn planar_clip(edit value:word)
+  select.lt(value, value, 0x8000000000000000, value, 0)
+  select.le(value, value, 255, value, 255)
 
-private proc planar_delta in c:word sample:word delta?:word ok = delta err =
-surface frame {
-  let neutral:word;
-  delta = sample *% c;
-  sar(delta, delta, 16, 64);
-  sar(neutral, c, 9, 64);
-  delta = delta -% neutral;
-  return ok;
-}
-end
+private fn planar_delta(edit c:word, sample:word) -> delta:word
+  let neutral:word
+  delta = sample *% c
+  sar(delta, delta, 16, 64)
+  sar(neutral, c, 9, 64)
+  delta = delta -% neutral
 
 # kind 0 is FFmpeg's integer lookup, 1 its AArch64 direct integer transform,
 # and 2 its full-chroma filtered transform. All return the same RGB word layout.
-proc sws_yuv_rgb in kind:word y:word u:word v:word cy:word rv:word bu:word gu:word gv:word off:word rgb?:word ok = rgb err =
-surface frame {
-  let r:word, g:word, b:word, t:word, shift:word;
-  if kind != 0 {
-    guard kind == 1 -> fast, full;
-  }
-  invoke planar_clip(u) ?;
-  invoke planar_clip(v) ?;
-  invoke planar_delta(rv, v, r) ?;
-  invoke planar_delta(gu, u, g) ?;
-  invoke planar_delta(gv, v, t) ?;
-  g = g +% t;
-  invoke planar_delta(bu, u, b) ?;
-  r = r +% y;
-  r = r *% cy;
-  r = r +% off;
-  g = g +% y;
-  g = g *% cy;
-  g = g +% off;
-  b = b +% y;
-  b = b *% cy;
-  b = b +% off;
-  shift = 16;
-  goto clip;
-fast:
-  y = y -% off;
-  u = u -% 128;
-  v = v -% 128;
-  y = y *% cy;
-  sar(y, y, 12, 64);
-  r = v *% rv;
-  sar(r, r, 12, 64);
-  g = u *% gu;
-  sar(g, g, 12, 64);
-  t = v *% gv;
-  sar(t, t, 12, 64);
-  g = g +% t;
-  b = u *% bu;
-  sar(b, b, 12, 64);
-  y = y +% 1;
-  r = r +% y;
-  g = g +% y;
-  b = b +% y;
-  shift = 1;
-  goto clip;
-full:
-  y = y -% off;
-  y = y *% cy;
-  y = y +% 2097152;
-  r = v *% rv;
-  r = r +% y;
-  g = u *% gu;
-  t = v *% gv;
-  g = g +% t;
-  g = g +% y;
-  b = u *% bu;
-  b = b +% y;
+fn sws_yuv_rgb(kind:word, edit y u v:word, cy:word, edit rv bu gu gv:word, off:word) -> rgb:word
+  let r:word, g:word, b:word, t:word, shift:word
+  if kind != 0
+    guard kind == 1 -> fast, full
+  invoke planar_clip(u) ?
+  invoke planar_clip(v) ?
+  invoke planar_delta(rv, v, r) ?
+  invoke planar_delta(gu, u, g) ?
+  invoke planar_delta(gv, v, t) ?
+  g = g +% t
+  invoke planar_delta(bu, u, b) ?
+  r = r +% y
+  r = r *% cy
+  r = r +% off
+  g = g +% y
+  g = g *% cy
+  g = g +% off
+  b = b +% y
+  b = b *% cy
+  b = b +% off
+  shift = 16
+  goto clip
+  fast:
+  y = y -% off
+  u = u -% 128
+  v = v -% 128
+  y = y *% cy
+  sar(y, y, 12, 64)
+  r = v *% rv
+  sar(r, r, 12, 64)
+  g = u *% gu
+  sar(g, g, 12, 64)
+  t = v *% gv
+  sar(t, t, 12, 64)
+  g = g +% t
+  b = u *% bu
+  sar(b, b, 12, 64)
+  y = y +% 1
+  r = r +% y
+  g = g +% y
+  b = b +% y
+  shift = 1
+  goto clip
+  full:
+  y = y -% off
+  y = y *% cy
+  y = y +% 2097152
+  r = v *% rv
+  r = r +% y
+  g = u *% gu
+  t = v *% gv
+  g = g +% t
+  g = g +% y
+  b = u *% bu
+  b = b +% y
   # Stock accumulates in an unsigned C word, then clips its signed result.
-  sext(r, r, 32);
-  sext(g, g, 32);
-  sext(b, b, 32);
-  shift = 22;
-clip:
-  sar(r, r, shift, 64);
-  sar(g, g, shift, 64);
-  sar(b, b, shift, 64);
-  invoke planar_clip(r) ?;
-  invoke planar_clip(g) ?;
-  invoke planar_clip(b) ?;
-  shl(rgb, r, 16);
-  shl(g, g, 8);
-  rgb = rgb +% g;
-  rgb = rgb +% b;
-  return ok;
-}
-end
+  sext(r, r, 32)
+  sext(g, g, 32)
+  sext(b, b, 32)
+  shift = 22
+  clip:
+  sar(r, r, shift, 64)
+  sar(g, g, shift, 64)
+  sar(b, b, shift, 64)
+  static for item in [r, g, b]
+    invoke planar_clip(item) ?
+  rgb = r <<% 16
+  g <<%= 8
+  rgb = rgb +% g
+  rgb = rgb +% b
 
-proc sws_rgb_write in dst:mutbytes layout:word pos:word rgb:word ok = err =
-surface frame {
-  let reverse:word, red:word, green:word, blue:word;
-  reverse = layout & 1;
-  if reverse != 0 {
-    red = rgb >> 16;
-    green = rgb & 65280;
-    blue = rgb & 255;
-    shl(blue, blue, 16);
-    rgb = red +% green;
-    rgb = rgb +% blue;
-  }
-  guard layout <= 1 else four;
-  dst.u24be[pos] = rgb;
-  return ok;
-four:
-  shl(rgb, rgb, 8);
-  rgb = rgb +% 255;
-  dst.u32be[pos] = rgb;
-  return ok;
-}
-end
+fn sws_rgb_write(dst:mutbytes, layout pos:word, edit rgb:word)
+  let reverse:word, red:word, green:word, blue:word
+  reverse = layout & 1
+  if reverse != 0
+    red = rgb >> 16
+    green = rgb & 65280
+    blue = rgb & 255
+    blue <<%= 16
+    rgb = red +% green
+    rgb = rgb +% blue
+  guard layout <= 1 else four
+  dst.u24be[pos] = rgb
+  return
+  four:
+  rgb <<%= 8
+  rgb = rgb +% 255
+  dst.u32be[pos] = rgb

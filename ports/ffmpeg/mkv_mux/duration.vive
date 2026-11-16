@@ -2,188 +2,143 @@ import ../../../core/std/ascii.vive
 
 # Scan one unbroken decimal field into a magnitude no larger than 2^63.
 # Keep its end position so a clock separator, fraction or unit can follow.
-private proc mkv_decimal in text:bytes start:word finish?:word value?:word ok = finish value err =
-surface frame {
-  invoke ascii_uint_exact(text, start, 0x8000000000000000, finish, value) ?;
-  return ok;
-}
-end
+private fn mkv_decimal(text:bytes, start:word) -> finish value:word
+  invoke ascii_uint_exact(text, start, 0x8000000000000000, finish, value) ?
 
 # The first colon determines whether two or three clock fields were supplied.
-private proc mkv_clock_fields in text:bytes start:word first:word colon:word finish?:word seconds?:word ok = finish seconds err =
-surface frame {
-  let size:word, i:word, middle:word, b:word, third:word, c:word, n:word, width:word, ch:word;
-  size = text.len;
-  i = colon +% 1;
-  invoke mkv_decimal(text, i, middle, b) ?;
-  width = middle -% i;
-  guard width <= 2;
-  guard b <= 59;
-  guard middle < size -> peek, minutes;
-peek:
-  ch = text[middle];
-  guard ch == 58 -> hours, minutes;
-minutes:
-  width = colon -% start;
-  guard width <= 2;
-  guard first <= 59;
-  n = first *% 60;
-  seconds = n +% b;
-  finish = middle;
-  return ok;
-hours:
-  width = colon -% start;
-  guard width <= 4;
-  i = middle +% 1;
-  invoke mkv_decimal(text, i, third, c) ?;
-  width = third -% i;
-  guard width <= 2;
-  guard c <= 59;
-  n = first *% 60;
-  n = n +% b;
-  n = n *% 60;
-  seconds = n +% c;
-  finish = third;
-  return ok;
-}
-end
+private fn mkv_clock_fields(text:bytes, start first colon:word) -> finish seconds:word
+  let middle b third c:word
+  size = text.len
+  i = colon +% 1
+  middle, b = mkv_decimal(text, i)?
+  width = middle -% i
+  guard width <= 2
+  guard b <= 59
+  guard middle < size else minutes
+  ch = text[middle]
+  guard ch != 58 else hours
+  minutes:
+  width = colon -% start
+  guard width <= 2
+  guard first <= 59
+  n = first *% 60
+  seconds = n +% b
+  finish = middle
+  return
+  hours:
+  width = colon -% start
+  guard width <= 4
+  i = middle +% 1
+  third, c = mkv_decimal(text, i)?
+  width = third -% i
+  guard width <= 2
+  guard c <= 59
+  n = (first *% 60 +% b) *% 60
+  seconds = n +% c
+  finish = third
 
 # Fractional digits beyond six are consumed without affecting microseconds.
-private proc mkv_duration_unit in text:bytes start:word scale?:word fraction?:word ok = scale fraction err =
-surface frame {
-  let size:word, i:word, ch:word, n:word, place:word, digit:word, rem:word, part:word, left:word;
-  size = text.len;
-  i = start;
-  n = 0;
-  guard i < size -> point, seconds;
-point:
-  ch = text[i];
-  guard ch == 46 -> fraction_start, unit;
-fraction_start:
-  i = i +% 1;
-  place = 100000;
-digit_loop:
-  guard i < size -> digit_low, seconds;
-digit_low:
-  ch = text[i];
-  guard 48 <= ch -> digit_high, unit;
-digit_high:
-  guard ch <= 57 -> accumulate, unit;
-accumulate:
-  digit = ch -% 48;
-  part = place *% digit;
-  n = n +% part;
-  divmod(place, rem, place, 10) ?;
-  i = i +% 1;
-  goto digit_loop;
-unit:
-  left = size -% i;
-  if left == 1 {
-    guard ch == 115;
-    goto seconds;
-  }
-  guard left == 2;
-  i = i +% 1;
-  digit = text[i];
-  guard digit == 115;
-  if ch == 109 {
-    divmod(part, rem, n, 1000) ?;
-    scale = 1000;
-    fraction = part;
-    return ok;
-  }
-  guard ch == 117;
-  scale = 1;
-  fraction = 0;
-  return ok;
-seconds:
-  scale = 1000000;
-  fraction = n;
-  return ok;
-}
-end
+private fn mkv_duration_unit(text:bytes, start:word) -> scale fraction:word
+  size = text.len
+  i = start
+  n = 0
+  guard i < size else seconds
+  ch = text[i]
+  guard ch == 46 else unit
+  i +%= 1
+  place = 100000
+  digit_loop:
+  guard i < size else seconds
+  ch = text[i]
+  guard 48 <= ch else unit
+  guard ch <= 57 else unit
+  digit = ch -% 48
+  part = place *% digit
+  n +%= part
+  divmod(place, rem, place, 10) ?
+  i +%= 1
+  goto digit_loop
+  unit:
+  left = size -% i
+  if left == 1
+    guard ch == 115
+    goto seconds
+  guard left == 2
+  i +%= 1
+  digit = text[i]
+  guard digit == 115
+  if ch == 109
+    divmod(part, rem, n, 1000) ?
+    return 1000, part
+  guard ch == 117
+  return 1, 0
+  seconds:
+  scale = 1000000
+  fraction = n
 
 # The leading '-' negates the complete duration. A second sign in the scalar
 # seconds form belongs to the signed integer, before the fraction is added.
-private proc mkv_duration_positive in text:bytes us?:word ok = us err =
-surface frame {
-  let size:word, start:word, i:word, ch:word, outer:word, inner:word, first:word, next:word, whole:word, finish:word, scale:word, fraction:word, bound:word, limit:word, rem:word, n:word, cap:word;
-  size = text.len;
-  ch = text[0];
-  start = 0;
-  outer = 0;
-  inner = 0;
-  if ch == 45 {
-    outer = 1;
-    start = 1;
-  }
-  i = start;
-space:
-  ch = text[i];
-  guard ch == 32 -> skip, low;
-low:
-  guard ch < 9 -> sign, high;
-high:
-  guard ch <= 13 -> skip, sign;
-skip:
-  i = i +% 1;
-  goto space;
-sign:
-  if ch == 45 {
-    inner = 1;
-    goto signed;
-  }
-  guard ch == 43 -> signed, digits;
-signed:
-  i = i +% 1;
-digits:
-  invoke mkv_decimal(text, i, next, first) ?;
-  guard next < size -> delimiter, scalar;
-delimiter:
-  ch = text[next];
-  guard ch == 58 -> clock, scalar;
-clock:
-  guard i == start;
-  invoke mkv_clock_fields(text, i, first, next, finish, whole) ?;
-  goto unit;
-scalar:
-  whole = first;
-  finish = next;
-unit:
-  invoke mkv_duration_unit(text, finish, scale, fraction) ?;
-  guard whole == 0 -> nonnegative, polarity;
-polarity:
-  guard inner == 1 -> negative, nonnegative;
-negative:
-  guard outer == 1;
-  bound = 0x8000000000000000;
-  divmod(limit, rem, bound, scale) ?;
-  guard whole <= limit;
-  n = whole *% scale;
-  n = n -% fraction;
-  guard n <= 0x7fffffffffffffff;
-  us = n;
-  return ok;
-nonnegative:
-  guard outer == 0;
-  bound = 0x7fffffffffffffff;
-  cap = bound -% fraction;
-  divmod(limit, rem, cap, scale) ?;
-  guard whole <= limit;
-  n = whole *% scale;
-  us = n +% fraction;
-  return ok;
-}
-end
+private fn mkv_duration_positive(text:bytes) -> us:word
+  let first next scale fraction:word
+  size = text.len
+  ch = text[0]
+  start = 0
+  outer = 0
+  inner = 0
+  if ch == 45
+    outer = 1
+    start = 1
+  i = start
+  space:
+  ch = text[i]
+  guard ch != 32 else skip
+  guard ch >= 9 else sign
+  guard ch <= 13 else sign
+  skip:
+  i +%= 1
+  goto space
+  sign:
+  if ch == 45
+    inner = 1
+    goto signed
+  guard ch == 43 else digits
+  signed:
+  i +%= 1
+  digits:
+  next, first = mkv_decimal(text, i)?
+  guard next < size else scalar
+  ch = text[next]
+  guard ch == 58 else scalar
+  guard i == start
+  finish, whole = mkv_clock_fields(text, i, first, next)?
+  goto unit
+  scalar:
+  whole = first
+  finish = next
+  unit:
+  scale, fraction = mkv_duration_unit(text, finish)?
+  guard whole != 0 else nonnegative
+  guard inner == 1 else nonnegative
+  guard outer == 1
+  bound = 0x8000000000000000
+  divmod(limit, rem, bound, scale) ?
+  guard whole <= limit
+  n = whole *% scale -% fraction
+  guard n <= 0x7fffffffffffffff
+  return n
+  nonnegative:
+  guard outer == 0
+  bound = 0x7fffffffffffffff
+  cap = bound -% fraction
+  divmod(limit, rem, cap, scale) ?
+  guard whole <= limit
+  n = whole *% scale
+  us = n +% fraction
 
 # AV metadata supplies a NUL-terminated string as a borrowed byte prefix.
 # Invalid, absent and nonpositive entries all contribute a zero duration hint.
-proc mkv_tag_microseconds in text:bytes us?:word ok = us err =
-surface frame {
-  invoke mkv_duration_positive(text, us) else absent;
-  return ok;
-absent:
-  us = 0;
-  return ok;
-}
-end
+fn mkv_tag_microseconds(text:bytes) -> us:word
+  invoke mkv_duration_positive(text, us) else absent
+  return
+  absent:
+  us = 0

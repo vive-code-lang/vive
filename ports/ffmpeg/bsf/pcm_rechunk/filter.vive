@@ -20,152 +20,116 @@ private foreign trusted nounwind proc move_staged c ff_vive_rechunk_move_staged 
 private foreign trusted nounwind proc silence c ff_vive_rechunk_pad in job:word target:word value:word ok = err =
 private foreign trusted nounwind proc deliver c ff_vive_rechunk_deliver in job:word samples:word ok = err =
 
-private proc discard in item:StagedChunk ok - err -
-surface frame {
-  let raw:word;
-  unpack(item, raw);
-  invoke release(raw) -> done, done;
-done:
-  return ok;
-}
-end
+private fn discard(take item:StagedChunk)
+  let raw:word
+  unpack(item, raw)
+  invoke release(raw) either
 
-private proc copy_properties in item:StagedChunk job:word status?:word ok item job err item job status
-surface frame {
-  let raw:word;
-  unpack(item, raw);
-  invoke properties(job, raw, status) -> acquired, refused;
-acquired:
-  pack(item, raw);
-  return ok;
-refused:
-  pack(item, raw);
-  return err;
-}
-end
+private fn copy_properties(edit item:StagedChunk, edit job:word) ! status:word
+  let raw:word
+  unpack(item, raw)
+  invoke properties(job, raw, status) -> acquired, refused
+  acquired:
+  pack(item, raw)
+  return
+  refused:
+  pack(item, raw)
+  fail
 
-private proc commit in item:StagedChunk ok - err -
-surface frame {
-  let raw:word;
-  unpack(item, raw);
-  invoke clear_size(raw) -> done, broken;
-broken:
-  invoke release(raw) -> refused, refused;
-refused:
-  return err;
-done:
-  return ok;
-}
-end
+private fn commit(take item:StagedChunk)
+  let raw:word
+  unpack(item, raw)
+  invoke clear_size(raw) -> done, broken
+  broken:
+  invoke release(raw) either
+  fail
+  done:
 
 # A newly allocated chunk must either acquire its packet properties or be unreferenced.
-private proc begin_chunk in job:word size:word status?:word ok = status err =
-surface frame {
-  let raw:word, rc:word, item:StagedChunk;
-  invoke allocate(job, size, raw, rc) -> owner, report;
-owner:
-  pack(item, raw);
-  invoke copy_properties(item, job, rc) -> accept, abandon;
-accept:
-  invoke commit(item) ?;
-  status = 0;
-  return ok;
-abandon:
-  invoke discard(item) -> report, report;
-report:
-  status = rc;
-  return ok;
-}
-end
+private fn begin_chunk(job size:word) -> status:word
+  let raw rc:word, item:StagedChunk
+  invoke allocate(job, size, raw, rc) -> owner, report
+  owner:
+  pack(item, raw)
+  invoke copy_properties(item, job, rc) -> accept, abandon
+  accept:
+  invoke commit(item) ?
+  return 0
+  abandon:
+  invoke discard(item) -> report, report
+  report:
+  status = rc
 
-private proc publish in item:ReadyChunk samples:word status?:word ok samples status err samples
-surface frame {
-  let handle:word;
-  unpack(item, handle);
-  invoke deliver(handle, samples) ?;
-  status = 0;
-  return ok;
-}
-end
+private fn publish(take item:ReadyChunk, samples:word) -> status:word
+  let handle:word
+  unpack(item, handle)
+  invoke deliver(handle, samples) ?
+  status = 0
 
 # On success ready owns exactly one output reference. The input slice or the
 # staged buffer can remain with the BSF for a later invocation.
-proc rechunk_filter in job:word samples:word width:word pad:word silence_class:word eof:word status?:word ok = status err =
-surface frame {
-  let target:word, inbytes:word, staged:word, op:word, count:word, drained:word, rem:word, rc:word;
-  let end:word, have:word, fill:word, duration:word, handle:word, ready:ReadyChunk;
-  target = samples *% width;
-loop:
-  invoke sizes(job, inbytes, staged) ?;
-  invoke rechunk_plan(inbytes, staged, target, op, count) ?;
-  if op != 0 {
-    guard op == 1 -> allocate_kind, more_kind;
-  more_kind:
-    guard op == 2 -> append, split_kind;
-  split_kind:
-    guard op == 3 -> split, whole;
+fn rechunk_filter(job samples width pad silence_class eof:word) -> status:word
+  let inbytes staged op count rc:word
+  let fill:word, ready:ReadyChunk
+  target = samples *% width
+  loop:
+  invoke sizes(job, inbytes, staged) ?
+  op, count = rechunk_plan(inbytes, staged, target)?
+  if op != 0
+    guard op != 1 else allocate_kind
+    guard op != 2 else append
+    guard op == 3 -> split, whole
 
-  }
-  invoke clear_input(job) ?;
-  goto fetch_input;
-allocate_kind:
-  invoke begin_chunk(job, target, rc) ?;
-  guard rc < 0x8000000000000000 -> reserved, failed;
-reserved:
-  drop(rc);
-append:
-  invoke copy_bytes(job, count) ?;
-  divmod(drained, rem, count, width) ?;
-  invoke drain(job, count, drained) ?;
-  have = inbytes -% count;
-  if have == 0 {
-    invoke clear_input(job) ?;
-  }
-  end = staged +% count;
-  guard end == target -> send_staged, fetch_input;
+  invoke clear_input(job) ?
+  goto fetch_input
+  allocate_kind:
+  rc = begin_chunk(job, target)?
+  guard rc < 0x8000000000000000 else failed
+  drop(rc)
+  append:
+  invoke copy_bytes(job, count) ?
+  divmod(drained, rem, count, width) ?
+  invoke drain(job, count, drained) ?
+  have = inbytes -% count
+  if have == 0
+    invoke clear_input(job) ?
+  end = staged +% count
+  guard end == target -> send_staged, fetch_input
 
-split:
-  invoke reference(job, target, rc) -> drain_split, failed;
-drain_split:
-  invoke drain(job, target, samples) ?;
-  goto emit;
-whole:
-  invoke move_input(job) ?;
-  goto emit;
+  split:
+  invoke reference(job, target, rc) -> drain_split, failed
+  drain_split:
+  invoke drain(job, target, samples) ?
+  goto emit
+  whole:
+  invoke move_input(job) ?
+  goto emit
 
-fetch_input:
-  drop(inbytes);
-  drop(staged);
-  drop(op);
-  drop(count);
-  invoke fetch(job, rc) -> scale, fetch_error;
-fetch_error:
-  guard rc == eof -> eof_stage, failed;
-scale:
-  invoke rescale(job) ?;
-  goto loop;
-eof_stage:
-  invoke sizes(job, inbytes, staged) ?;
-  guard staged == 0 -> failed, finish_stage;
-finish_stage:
-  if pad == 0 {
-    divmod(duration, rem, staged, width) ?;
-    invoke move_staged(job) ?;
-    goto finish;
-  }
-  invoke rechunk_silence(silence_class, fill) ?;
-  invoke silence(job, target, fill) ?;
-send_staged:
-  invoke move_staged(job) ?;
-emit:
-  duration = samples;
-finish:
-  handle = job;
-  pack(ready, handle);
-  invoke publish(ready, duration, status) ?;
-  return ok;
-failed:
-  status = rc;
-  return ok;
-}
-end
+  fetch_input:
+  drop inbytes, staged, op, count
+  invoke fetch(job, rc) -> scale, fetch_error
+  fetch_error:
+  guard rc == eof -> eof_stage, failed
+  scale:
+  invoke rescale(job) ?
+  goto loop
+  eof_stage:
+  invoke sizes(job, inbytes, staged) ?
+  guard staged != 0 else failed
+  if pad == 0
+    divmod(duration, rem, staged, width) ?
+    invoke move_staged(job) ?
+    goto finish
+  invoke rechunk_silence(silence_class, fill) ?
+  invoke silence(job, target, fill) ?
+  send_staged:
+  invoke move_staged(job) ?
+  emit:
+  duration = samples
+  finish:
+  handle = job
+  pack(ready, handle)
+  invoke publish(ready, duration, status) ?
+  return
+  failed:
+  status = rc

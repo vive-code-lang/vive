@@ -23,845 +23,533 @@ refused:
 }
 end
 
-proc list_len<T> in list:LinkedList<T> count?:word ok list count err list
-surface frame {
-  let entries:slots<T>, links:owner, first:word, last:word, top:word, free:word;
-  unpack(list, entries, links, first, last, top, free);
-  slots.len(count, entries);
-  pack(list, entries, links, first, last, top, free);
-  return ok;
-}
-end
+fn list_len<T>(edit list:LinkedList<T>) -> count:word
+  with edit list as entries links first last top free
+    slots.len(count, entries)
 
 # Pop in logical list order so owning elements are released in that order.
 # The list keeps its existing arena and free slots for subsequent pushes.
-proc list_clear<T> in list:LinkedList<T> ok = err =
-surface frame {
-  let item:T;
-next:
-  invoke list_pop_front<T>(list, item) -> release, done;
-release:
-  drop(item);
-  goto next;
-done:
-  return ok;
-}
-end
+fn list_clear<T>(edit list:LinkedList<T>)
+  let item:T
+  next:
+  invoke list_pop_front(list, item) -> release, done
+  release:
+  drop(item)
+  goto next
+  done:
 
-proc list_drop<T> in list:LinkedList<T> ok - err -
-surface frame {
-  drop(list);
-  return ok;
-}
-end
+fn list_drop<T>(take list:LinkedList<T>)
+  drop(list)
 
-proc list_release_empty<T> in list:LinkedList<T> ok - err list
-surface frame {
-  let entries:slots<T>, links:owner, first:word, last:word, top:word, free:word;
-  unpack(list, entries, links, first, last, top, free);
-  slots.release_empty(entries) else occupied;
-  drop(links);
-  return ok;
-occupied:
-  pack(list, entries, links, first, last, top, free);
-  return err;
-}
-end
+fn list_release_empty<T>(take list:LinkedList<T>) ! list
+  with move list as entries links first last top free
+    slots.release_empty(entries) ?
+    drop(links)
 
-private proc list_storage<T> in entries:slots<T> links:owner capacity:word ok = err =
-surface frame {
-  let cap:word, words:word, next:word;
-  slots.capacity(cap, entries);
-  guard capacity <= cap -> done, grow;
-grow:
-  guard capacity <= 9223372036854775807 else refused;
-  if cap <= 4611686018427387903 {
-    next = cap +% cap;
-    select.lt(next, next, 4, 4, next);
-    select.lt(next, next, capacity, capacity, next);
-    goto allocate;
-  }
-  next = capacity;
-allocate:
-  words = next +% next;
-  owner.grow(links, words) else refused;
-  slots.reserve(entries, next) else refused;
-done:
-  return ok;
-refused:
-  return err;
-}
-end
+private fn list_storage<T>(edit entries:slots<T>, edit links:owner, capacity:word)
+  slots.capacity(cap, entries)
+  guard capacity > cap else done
+  grow:
+  guard capacity <= 9223372036854775807
+  if cap <= 4611686018427387903
+    next = cap +% cap
+    select.lt(next, next, 4, 4, next)
+    select.lt(next, next, capacity, capacity, next)
+    goto allocate
+  next = capacity
+  allocate:
+  words = next +% next
+  owner.grow(links, words) ?
+  slots.reserve(entries, next) ?
+  done:
 
-proc list_reserve<T> in list:LinkedList<T> capacity:word ok = err =
-surface frame {
-  let entries:slots<T>, links:owner, first:word, last:word, top:word, free:word;
-  unpack(list, entries, links, first, last, top, free);
-  invoke list_storage<T>(entries, links, capacity) else refused;
-  pack(list, entries, links, first, last, top, free);
-  return ok;
-refused:
-  pack(list, entries, links, first, last, top, free);
-  return err;
-}
-end
+fn list_reserve<T>(edit list:LinkedList<T>, capacity:word)
+  with edit list as entries links first last top free
+    invoke list_storage(entries, links, capacity) ?
 
 # Join adjacent handles, updating the head or tail when a neighbor is absent.
-private proc list_connect in links:owner first:word last:word left:word right:word ok = err =
-surface frame {
-  let at:word;
-  if left == 0 {
-    first = right;
-    goto other;
-  }
-  at = left -% 1;
-  shl(at, at, 1);
-  at = at +% 1;
-  owner.store(links, at, right) else invalid;
-other:
-  if right == 0 {
-    last = left;
-    return ok;
-  }
-  at = right -% 1;
-  shl(at, at, 1);
-  owner.store(links, at, left) else invalid;
-  return ok;
-invalid:
-  return err;
-}
-end
+private fn list_connect(edit links:owner, edit first last:word, left right:word)
+  if left == 0
+    first = right
+    goto other
+  at = left -% 1
+  at <<%= 1
+  at +%= 1
+  links[at] = right
+  other:
+  if right == 0
+    last = left
+    return
+  at = right -% 1
+  at <<%= 1
+  links[at] = left
 
-private proc list_neighbor in links:owner node:word direction:word other:word ok = err =
-surface frame {
-  let at:word;
-  at = node -% 1;
-  shl(at, at, 1);
-  at = at +% direction;
-  owner.load(other, links, at) else invalid;
-  return ok;
-invalid:
-  return err;
-}
-end
+private fn list_neighbor(edit links:owner, node direction:word, edit other:word)
+  at = node -% 1
+  at <<%= 1
+  at +%= direction
+  other = links[at]?
 
-private proc list_insert_between<T> in entries:slots<T> links:owner first:word last:word top:word free:word left:word right:word item:T ok entries links first last top free left right err =
-surface frame {
-  let node:word, index:word, next_free:word, direction:word, cap:word, next:word;
-  next_free = 0;
-  if free == 0 {
-    slots.capacity(cap, entries);
-    if !(top < cap) {
-      next = top +% 1;
-      invoke list_storage<T>(entries, links, next) else refused;
-    }
-    node = top +% 1;
-    goto attach;
-  }
-  node = free;
-  direction = 1;
-  invoke list_neighbor(links, node, direction, next_free) else refused;
-attach:
-  invoke list_connect(links, first, last, left, node) else refused;
-  invoke list_connect(links, first, last, node, right) else refused;
-  index = node -% 1;
-  slots.put(entries, index, item) else refused;
-  select.eq(top, free, 0, node, top);
-  free = next_free;
-  return ok;
-refused:
-  return err;
-}
-end
+private fn list_insert_between<T>(edit entries:slots<T>, edit links:owner, edit first last top free:word, left right:word, take item:T) ! item
+  next_free = 0
+  if free == 0
+    slots.capacity(cap, entries)
+    if top >= cap
+      next = top +% 1
+      invoke list_storage(entries, links, next) ?
+    node = top +% 1
+    goto attach
+  node = free
+  direction = 1
+  invoke list_neighbor(links, node, direction, next_free) ?
+  attach:
+  invoke list_connect(links, first, last, left, node) ?
+  invoke list_connect(links, first, last, node, right) ?
+  index = node -% 1
+  slots.put(entries, index, item) ?
+  select.eq(top, free, 0, node, top)
+  free = next_free
 
-private proc list_push_end<T> in list:LinkedList<T> item:T front:word ok list front err =
-surface frame {
-  let entries:slots<T>, links:owner, first:word, last:word, top:word, free:word, left:word, right:word;
-  unpack(list, entries, links, first, last, top, free);
-  select.eq(left, front, 0, last, 0);
-  select.eq(right, front, 0, 0, first);
-  invoke list_insert_between<T>(entries, links, first, last, top, free, left, right, item) else refused;
-  pack(list, entries, links, first, last, top, free);
-  return ok;
-refused:
-  pack(list, entries, links, first, last, top, free);
-  return err;
-}
-end
+private fn list_push_end<T>(edit list:LinkedList<T>, take item:T, front:word) ! item
+  with edit list as entries links first last top free
+    select.eq(left, front, 0, last, 0)
+    select.eq(right, front, 0, 0, first)
+    invoke list_insert_between(entries, links, first, last, top, free, left, right, item) ?
 
-proc list_push_front<T> in list:LinkedList<T> item:T ok list err =
-surface frame {
-  let front:word;
-  front = 1;
-  invoke list_push_end<T>(list, item, front) else refused;
-  return ok;
-refused:
-  return err;
-}
-end
-
-proc list_push_back<T> in list:LinkedList<T> item:T ok list err =
-surface frame {
-  let front:word;
-  front = 0;
-  invoke list_push_end<T>(list, item, front) else refused;
-  return ok;
-refused:
-  return err;
-}
-end
+static for (kind, value) in [(front, 1), (back, 0)]
+  fn list_push_{kind}<T>(edit list:LinkedList<T>, take item:T) ! item
+    front = value
+    invoke list_push_end(list, item, front) ?
 
 # Unlink a live node and thread its handle into the free chain. The caller
 # transfers the element separately when it is still in the arena.
-private proc list_unlink in links:owner first:word last:word free:word node:word right:word ok = err =
-surface frame {
-  let index:word, at:word, left:word;
-  guard node == 0 -> absent, choose;
-choose:
-  index = node -% 1;
-  shl(at, index, 1);
-  owner.load(left, links, at) else absent;
-  at = at +% 1;
-  owner.load(right, links, at) else absent;
-  invoke list_connect(links, first, last, left, right) else absent;
-  owner.store(links, at, free) else absent;
-  return ok;
-absent:
-  return err;
-}
-end
+private fn list_unlink(edit links:owner, edit first last:word, free node:word, edit right:word)
+  let left:word
+  guard node != 0
+  index = node -% 1
+  at = index <<% 1
+  left = links[at]?
+  at +%= 1
+  right = links[at]?
+  invoke list_connect(links, first, last, left, right) ?
+  links[at] = free
 
-private proc list_extract<T> in entries:slots<T> links:owner first:word last:word free:word node:word right:word item?:T ok = item err =
-surface frame {
-  let index:word;
-  invoke list_unlink(links, first, last, free, node, right) else absent;
-  index = node -% 1;
-  slots.take(entries, index, item) else absent;
-  free = node;
-  return ok;
-absent:
-  return err;
-}
-end
+private fn list_extract<T>(edit entries:slots<T>, edit links:owner, edit first last free:word, node:word, edit right:word) -> item:T
+  invoke list_unlink(links, first, last, free, node, right) ?
+  index = node -% 1
+  slots.take(entries, index, item) ?
+  free = node
 
-private proc list_pop_end<T> in list:LinkedList<T> front:word item?:T ok = item err =
-surface frame {
-  let entries:slots<T>, links:owner, first:word, last:word, top:word, free:word, node:word, right:word;
-  unpack(list, entries, links, first, last, top, free);
-  select.eq(node, front, 0, last, first);
-  right = 0;
-  invoke list_extract<T>(entries, links, first, last, free, node, right, item) else absent;
-  pack(list, entries, links, first, last, top, free);
-  return ok;
-absent:
-  pack(list, entries, links, first, last, top, free);
-  return err;
-}
-end
+private fn list_pop_end<T>(edit list:LinkedList<T>, front:word) -> item:T
+  with edit list as entries links first last top free
+    select.eq(node, front, 0, last, first)
+    right = 0
+    invoke list_extract(entries, links, first, last, free, node, right, item) ?
 
-proc list_pop_front<T> in list:LinkedList<T> item?:T ok list item err list
-surface frame {
-  let front:word;
-  front = 1;
-  invoke list_pop_end<T>(list, front, item) else absent;
-  return ok;
-absent:
-  return err;
-}
-end
-
-proc list_pop_back<T> in list:LinkedList<T> item?:T ok list item err list
-surface frame {
-  let front:word;
-  front = 0;
-  invoke list_pop_end<T>(list, front, item) else absent;
-  return ok;
-absent:
-  return err;
-}
-end
+static for (kind, value) in [(front, 1), (back, 0)]
+  fn list_pop_{kind}<T>(edit list:LinkedList<T>) -> item:T
+    front = value
+    invoke list_pop_end(list, front, item) ?
 
 private record ListCursor<T> list:LinkedList<T> node:word
 private record ListVisit<T> list:LinkedList<T> node:word
 
-proc list_cursor<T> in list:LinkedList<T> reverse:word cur?:ListCursor<T> ok reverse cur err list reverse
-surface frame {
-  let entries:slots<T>, links:owner, first:word, last:word, top:word, free:word, node:word;
-  unpack(list, entries, links, first, last, top, free);
-  select.eq(node, reverse, 0, first, last);
-  pack(list, entries, links, first, last, top, free);
-  pack(cur, list, node);
-  return ok;
-}
-end
+fn list_cursor<T>(take list:LinkedList<T>, reverse:word) -> cur:ListCursor<T> ! list
+  let entries:slots<T>, links:owner, first last top free:word
+  unpack(list, entries, links, first, last, top, free)
+  select.eq(node, reverse, 0, first, last)
+  pack(list, entries, links, first, last, top, free)
+  pack(cur, list, node)
 
-proc list_cursor_close<T> in cur:ListCursor<T> list?:LinkedList<T> ok list err cur
-surface frame {
-  let node:word;
-  unpack(cur, list, node);
-  return ok;
-}
-end
+fn list_cursor_close<T>(take cur:ListCursor<T>) -> list:LinkedList<T> ! cur
+  let node:word
+  unpack(cur, list, node)
 
 # Zero marks an exhausted cursor. Stepping again leaves it exhausted.
-proc list_cursor_step<T> in cur:ListCursor<T> reverse:word ok = err =
-surface frame {
-  let list:LinkedList<T>, entries:slots<T>, links:owner, first:word, last:word, top:word, free:word, node:word, direction:word, next:word;
-  unpack(cur, list, node);
-  unpack(list, entries, links, first, last, top, free);
-  guard node == 0 -> outside, step;
-step:
-  direction = reverse == 0;
-  next = 0;
-  invoke list_neighbor(links, node, direction, next) else outside;
-  node = next;
-  guard node == 0 -> outside, positioned;
-positioned:
-  pack(list, entries, links, first, last, top, free);
-  pack(cur, list, node);
-  return ok;
-outside:
-  pack(list, entries, links, first, last, top, free);
-  pack(cur, list, node);
-  return err;
-}
-end
+fn list_cursor_step<T>(edit cur:ListCursor<T>, reverse:word)
+  let entries:slots<T>, links:owner, first last top free:word
+  with edit cur as list node
+    unpack(list, entries, links, first, last, top, free)
+    guard node != 0 else outside
+    direction = reverse == 0
+    next = 0
+    invoke list_neighbor(links, node, direction, next) else outside
+    node = next
+    guard node != 0 else outside
+    pack(list, entries, links, first, last, top, free)
+    return
+    outside:
+    pack(list, entries, links, first, last, top, free)
+    fail
 
 # At an exhausted cursor, inserting before appends and inserting after
 # prepends. At a live node the cursor stays on its original element.
-proc list_cursor_insert<T> in cur:ListCursor<T> item:T before:word ok cur before err =
-surface frame {
-  let list:LinkedList<T>, entries:slots<T>, links:owner, first:word, last:word, top:word, free:word, node:word, left:word, right:word, direction:word;
-  unpack(cur, list, node);
-  unpack(list, entries, links, first, last, top, free);
-  if node == 0 {
-    select.eq(left, before, 0, 0, last);
-    select.eq(right, before, 0, first, 0);
-    goto attach;
-  }
-  if before == 0 {
-    left = node;
-    right = 0;
-    direction = 1;
-    invoke list_neighbor(links, node, direction, right) else refused;
-    goto attach;
-  }
-  right = node;
-  left = 0;
-  direction = 0;
-  invoke list_neighbor(links, node, direction, left) else refused;
-attach:
-  invoke list_insert_between<T>(entries, links, first, last, top, free, left, right, item) else refused;
-  pack(list, entries, links, first, last, top, free);
-  pack(cur, list, node);
-  return ok;
-refused:
-  pack(list, entries, links, first, last, top, free);
-  pack(cur, list, node);
-  return err;
-}
-end
+fn list_cursor_insert<T>(edit cur:ListCursor<T>, take item:T, before:word) ! item
+  let entries:slots<T>, links:owner, first last top free:word
+  with edit cur as list node
+    unpack(list, entries, links, first, last, top, free)
+    if node == 0
+      select.eq(left, before, 0, 0, last)
+      select.eq(right, before, 0, first, 0)
+      goto attach
+    if before == 0
+      left = node
+      right = 0
+      direction = 1
+      invoke list_neighbor(links, node, direction, right) else refused
+      goto attach
+    right = node
+    left = 0
+    direction = 0
+    invoke list_neighbor(links, node, direction, left) else refused
+    attach:
+    invoke list_insert_between(entries, links, first, last, top, free, left, right, item) else refused
+    pack(list, entries, links, first, last, top, free)
+    return
+    refused:
+    pack(list, entries, links, first, last, top, free)
+    fail
 
-proc list_cursor_remove<T> in cur:ListCursor<T> item?:T ok cur item err cur
-surface frame {
-  let list:LinkedList<T>, entries:slots<T>, links:owner, first:word, last:word, top:word, free:word, node:word, right:word;
-  unpack(cur, list, node);
-  unpack(list, entries, links, first, last, top, free);
-  right = 0;
-  invoke list_extract<T>(entries, links, first, last, free, node, right, item) else absent;
-  pack(list, entries, links, first, last, top, free);
-  pack(cur, list, right);
-  return ok;
-absent:
-  pack(list, entries, links, first, last, top, free);
-  pack(cur, list, node);
-  return err;
-}
-end
+fn list_cursor_remove<T>(edit cur:ListCursor<T>) -> item:T
+  let list:LinkedList<T>, entries:slots<T>, links:owner, first last top free node:word
+  unpack(cur, list, node)
+  unpack(list, entries, links, first, last, top, free)
+  right = 0
+  invoke list_extract(entries, links, first, last, free, node, right, item) else absent
+  pack(list, entries, links, first, last, top, free)
+  pack(cur, list, right)
+  return
+  absent:
+  pack(list, entries, links, first, last, top, free)
+  pack(cur, list, node)
+  fail
 
 # A visit owns the list while the element is in the caller's hands.
-proc list_cursor_open<T> in cur:ListCursor<T> visit?:ListVisit<T> item?:T ok visit item err cur
-surface frame {
-  let list:LinkedList<T>, entries:slots<T>, links:owner, first:word, last:word, top:word, free:word, node:word, index:word;
-  unpack(cur, list, node);
-  unpack(list, entries, links, first, last, top, free);
-  guard node == 0 -> absent, take;
-take:
-  index = node -% 1;
-  slots.take(entries, index, item) else absent;
-  pack(list, entries, links, first, last, top, free);
-  pack(visit, list, node);
-  return ok;
-absent:
-  pack(list, entries, links, first, last, top, free);
-  pack(cur, list, node);
-  return err;
-}
-end
+fn list_cursor_open<T>(take cur:ListCursor<T>) -> visit:ListVisit<T>, item:T ! cur
+  let entries:slots<T>, links:owner, first last top free:word
+  with move cur as list node
+    unpack(list, entries, links, first, last, top, free)
+    guard node != 0 else absent
+    take:
+    index = node -% 1
+    slots.take(entries, index, item) else absent
+    pack(list, entries, links, first, last, top, free)
+    pack(visit, list, node)
+    return
+    absent:
+    pack(list, entries, links, first, last, top, free)
+    fail
 
-proc list_visit_close<T> in visit:ListVisit<T> item:T cur?:ListCursor<T> ok cur err visit item
-surface frame {
-  let list:LinkedList<T>, entries:slots<T>, links:owner, first:word, last:word, top:word, free:word, node:word, index:word;
-  unpack(visit, list, node);
-  unpack(list, entries, links, first, last, top, free);
-  index = node -% 1;
-  slots.put(entries, index, item) else retained;
-  pack(list, entries, links, first, last, top, free);
-  pack(cur, list, node);
-  return ok;
-retained:
-  pack(list, entries, links, first, last, top, free);
-  pack(visit, list, node);
-  return err;
-}
-end
+fn list_visit_close<T>(take visit:ListVisit<T>, take item:T) -> cur:ListCursor<T> ! visit item
+  let entries:slots<T>, links:owner, first last top free:word
+  with move visit as list node
+    unpack(list, entries, links, first, last, top, free)
+    index = node -% 1
+    slots.put(entries, index, item) else retained
+    pack(list, entries, links, first, last, top, free)
+    pack(cur, list, node)
+    return
+    retained:
+    pack(list, entries, links, first, last, top, free)
+    fail
 
 # The extract walk suspends at one live element while the caller evaluates
 # its predicate. Keeping advances right; extraction returns the original
 # mutated item already held by the caller and unlinks that node.
 private record ListExtractIf<T> cursor:ListCursor<T>
 
-proc list_extract_if<T> in list:LinkedList<T> scan?:ListExtractIf<T> ok scan err list
-surface frame {
-  let cur:ListCursor<T>;
-  invoke list_cursor<T>(list, 0, cur) ?;
-  pack(scan, cur);
-  return ok;
-}
-end
+fn list_extract_if<T>(take list:LinkedList<T>) -> scan:ListExtractIf<T> ! list
+  let cur:ListCursor<T>
+  invoke list_cursor(list, 0, cur) ?
+  pack(scan, cur)
 
-proc list_extract_next<T> in scan:ListExtractIf<T> visit?:ListVisit<T> item?:T ok visit item err scan
-surface frame {
-  let cur:ListCursor<T>;
-  unpack(scan, cur);
-  invoke list_cursor_open<T>(cur, visit, item) else end_of_list;
-  return ok;
-end_of_list:
-  pack(scan, cur);
-  return err;
-}
-end
+fn list_extract_next<T>(take scan:ListExtractIf<T>) -> visit:ListVisit<T>, item:T ! scan
+  with move scan as cur
+    invoke list_cursor_open(cur, visit, item) ?
 
-proc list_extract_keep<T> in visit:ListVisit<T> item:T scan?:ListExtractIf<T> ok scan err visit item
-surface frame {
-  let list:LinkedList<T>, entries:slots<T>, links:owner, first:word, last:word, top:word, free:word, node:word, right:word, index:word, cur:ListCursor<T>;
-  unpack(visit, list, node);
-  unpack(list, entries, links, first, last, top, free);
-  right = 0;
-  invoke list_neighbor(links, node, 1, right) else retained;
-  index = node -% 1;
-  slots.put(entries, index, item) else retained;
-  pack(list, entries, links, first, last, top, free);
-  pack(cur, list, right);
-  pack(scan, cur);
-  return ok;
-retained:
-  pack(list, entries, links, first, last, top, free);
-  pack(visit, list, node);
-  return err;
-}
-end
+fn list_extract_keep<T>(take visit:ListVisit<T>, take item:T) -> scan:ListExtractIf<T> ! visit item
+  let entries:slots<T>, links:owner, first last top free:word, cur:ListCursor<T>
+  with move visit as list node
+    unpack(list, entries, links, first, last, top, free)
+    right = 0
+    invoke list_neighbor(links, node, 1, right) else retained
+    index = node -% 1
+    slots.put(entries, index, item) else retained
+    pack(list, entries, links, first, last, top, free)
+    pack(cur, list, right)
+    pack(scan, cur)
+    return
+    retained:
+    pack(list, entries, links, first, last, top, free)
+    fail
 
-proc list_extract_take<T> in visit:ListVisit<T> scan?:ListExtractIf<T> ok scan err visit
-surface frame {
-  let list:LinkedList<T>, entries:slots<T>, links:owner, first:word, last:word, top:word, free:word, node:word, right:word, cur:ListCursor<T>;
-  unpack(visit, list, node);
-  unpack(list, entries, links, first, last, top, free);
-  right = 0;
-  invoke list_unlink(links, first, last, free, node, right) else retained;
-  pack(list, entries, links, first, last, top, node);
-  pack(cur, list, right);
-  pack(scan, cur);
-  return ok;
-retained:
-  pack(list, entries, links, first, last, top, free);
-  pack(visit, list, node);
-  return err;
-}
-end
+fn list_extract_take<T>(take visit:ListVisit<T>) -> scan:ListExtractIf<T> ! visit
+  let entries:slots<T>, links:owner, first last top free:word, cur:ListCursor<T>
+  with move visit as list node
+    unpack(list, entries, links, first, last, top, free)
+    right = 0
+    invoke list_unlink(links, first, last, free, node, right) else retained
+    pack(list, entries, links, first, last, top, node)
+    pack(cur, list, right)
+    pack(scan, cur)
+    return
+    retained:
+    pack(list, entries, links, first, last, top, free)
+    fail
 
-proc list_extract_close<T> in scan:ListExtractIf<T> list?:LinkedList<T> ok list err scan
-surface frame {
-  let cur:ListCursor<T>, node:word;
-  unpack(scan, cur);
-  unpack(cur, list, node);
-  return ok;
-}
-end
+fn list_extract_close<T>(take scan:ListExtractIf<T>) -> list:LinkedList<T> ! scan
+  let cur:ListCursor<T>, node:word
+  unpack(scan, cur)
+  unpack(cur, list, node)
 
-private proc list_swap<T> in a:LinkedList<T> b:LinkedList<T> ok = err =
-surface frame {
-  let tmp:LinkedList<T>;
-  move(a, tmp);
-  move(b, a);
-  move(tmp, b);
-  return ok;
-}
-end
+private fn list_swap<T>(edit a b:LinkedList<T>)
+  let tmp:LinkedList<T>
+  move(a, tmp)
+  move(b, a)
+  move(tmp, b)
 
 # The destination has already reserved all required slots. If insertion
 # refuses, the just-vacated source slot can always accept its item back.
-private proc list_transfer_one<T> in src:LinkedList<T> dst:LinkedList<T> reverse:word ok = err =
-surface frame {
-  let item:T;
-  if reverse == 0 {
-    invoke list_pop_front<T>(src, item) else absent;
-    invoke list_push_back<T>(dst, item) -> done, restore_front;
-  restore_front:
-    invoke list_push_front<T>(src, item) -> absent, restore_front;
-  }
-  invoke list_pop_back<T>(src, item) else absent;
-  invoke list_push_front<T>(dst, item) -> done, restore_back;
-restore_back:
-  invoke list_push_back<T>(src, item) -> absent, restore_back;
-done:
-  return ok;
-absent:
-  return err;
-}
-end
+private fn list_transfer_one<T>(edit src dst:LinkedList<T>, reverse:word)
+  let item:T
+  if reverse == 0
+    invoke list_pop_front(src, item) else absent
+    invoke list_push_back(dst, item) -> done, restore_front
+    restore_front:
+    invoke list_push_front(src, item) -> absent, restore_front
+  invoke list_pop_back(src, item) else absent
+  invoke list_push_front(dst, item) -> done, restore_back
+  restore_back:
+  invoke list_push_back(src, item) -> absent, restore_back
+  done:
+  return
+  absent:
+  fail
 
-private proc list_transfer<T> in src:LinkedList<T> dst:LinkedList<T> count:word reverse:word ok = err =
-surface frame {
-  let remaining:word;
-  remaining = count;
-  while remaining != 0 {
-    invoke list_transfer_one<T>(src, dst, reverse) else refused;
-    remaining = remaining -% 1;
-  }
-  return ok;
-refused:
-  return err;
-}
-end
+private fn list_transfer<T>(edit src dst:LinkedList<T>, count reverse:word)
+  remaining = count
+  while remaining != 0
+    invoke list_transfer_one(src, dst, reverse) ?
+    remaining -%= 1
 
 # Keep the larger arena's live sequence. Moving the receiver in reverse
 # prepends it to the donor, after which exchanging roots restores both roles.
-proc list_append<T> in list:LinkedList<T> donor:LinkedList<T> ok = err =
-surface frame {
-  let n:word, m:word, cap:word, direction:word;
-  invoke list_len<T>(donor, m) else refused;
-  if m != 0 {
-    invoke list_len<T>(list, n) else refused;
-    if n != 0 {
-      cap = m +% n;
-      guard m <= cap else refused;
-      if !(n < m) {
-        invoke list_reserve<T>(list, cap) else refused;
-        direction = 0;
-        invoke list_transfer<T>(donor, list, m, direction) else refused;
-        return ok;
-      }
-      invoke list_reserve<T>(donor, cap) else refused;
-      direction = 1;
-      invoke list_transfer<T>(list, donor, n, direction) else refused;
-    }
-    invoke list_swap<T>(list, donor) else refused;
-  }
-  return ok;
-refused:
-  return err;
-}
-end
+fn list_append<T>(edit list donor:LinkedList<T>)
+  let n m:word
+  invoke list_len(donor, m) ?
+  if m != 0
+    invoke list_len(list, n) ?
+    if n != 0
+      cap = m +% n
+      guard m <= cap
+      if n >= m
+        invoke list_reserve(list, cap) ?
+        direction = 0
+        invoke list_transfer(donor, list, m, direction) ?
+        return
+      invoke list_reserve(donor, cap) ?
+      direction = 1
+      invoke list_transfer(list, donor, n, direction) ?
+    invoke list_swap(list, donor) ?
 
-proc list_split_off<T> in list:LinkedList<T> at:word suffix?:LinkedList<T> ok = suffix err =
-surface frame {
-  let n:word, tail:word, count:word, reverse:word;
-  invoke list_len<T>(list, n) else refused;
-  guard at <= n else refused;
-  tail = n -% at;
-  select.lt(count, at, tail, at, tail);
-  invoke list_init<T>(suffix, count) else refused;
-  if at < tail {
-    reverse = 0;
-    invoke list_transfer<T>(list, suffix, count, reverse) else restore_prefix;
-    invoke list_swap<T>(list, suffix) else restore_prefix;
-    return ok;
-  }
-  reverse = 1;
-  invoke list_transfer<T>(list, suffix, count, reverse) else restore_suffix;
-  return ok;
-restore_prefix:
-  invoke list_append<T>(suffix, list) else restore_prefix;
-  invoke list_swap<T>(list, suffix) else restore_prefix;
-  goto release;
-restore_suffix:
-  invoke list_append<T>(list, suffix) else restore_suffix;
-release:
-  invoke list_release_empty<T>(suffix) else restore_suffix;
-refused:
-  return err;
-}
-end
+fn list_split_off<T>(edit list:LinkedList<T>, at:word) -> suffix:LinkedList<T>
+  let n:word
+  invoke list_len(list, n) else refused
+  guard at <= n else refused
+  tail = n -% at
+  select.lt(count, at, tail, at, tail)
+  invoke list_init(suffix, count) else refused
+  if at < tail
+    reverse = 0
+    invoke list_transfer(list, suffix, count, reverse) else restore_prefix
+    invoke list_swap(list, suffix) else restore_prefix
+    return
+  reverse = 1
+  invoke list_transfer(list, suffix, count, reverse) else restore_suffix
+  return
+  restore_prefix:
+  invoke list_append(suffix, list) else restore_prefix
+  invoke list_swap(list, suffix) else restore_prefix
+  goto release
+  restore_suffix:
+  invoke list_append(list, suffix) else restore_suffix
+  release:
+  invoke list_release_empty(suffix) else restore_suffix
+  refused:
+  fail
 
-proc list_contains<K:key> in list:LinkedList<K> query:K found?:word ok = found err =
-surface frame {
-  let entries:slots<K>, links:owner, first:word, last:word, top:word, free:word, needle:ref<K>, candidate:ref<K>, node:word, index:word, order:word, direction:word, next:word;
-  unpack(list, entries, links, first, last, top, free);
-  ref.local(needle, query);
-  node = first;
-  direction = 1;
-  next = 0;
-again:
-  if node != 0 {
-    index = node -% 1;
-    slots.borrow(candidate, entries, index) else invalid;
-    ref.cmp(order, candidate, needle);
-    drop(candidate);
-    if order != 1 {
-      invoke list_neighbor(links, node, direction, next) else invalid;
-      node = next;
-      goto again;
-    }
-    found = 1;
-    goto done;
-  }
-  found = 0;
-done:
-  drop(needle);
-  pack(list, entries, links, first, last, top, free);
-  return ok;
-invalid:
-  drop(needle);
-  pack(list, entries, links, first, last, top, free);
-  return err;
-}
-end
+fn list_contains<K:key>(edit list:LinkedList<K>, edit query:K) -> found:word
+  let order:word, needle candidate:ref<K>
+  with edit list as entries links first last top free
+    ref.local(needle, query)
+    node = first
+    direction = 1
+    next = 0
+    again:
+    if node != 0
+      index = node -% 1
+      slots.borrow(candidate, entries, index) else invalid
+      ref.cmp(order, candidate, needle)
+      drop(candidate)
+      if order != 1
+        invoke list_neighbor(links, node, direction, next) else invalid
+        node = next
+        goto again
+      found = 1
+      goto done
+    found = 0
+    done:
+    drop(needle)
+    return
+    invalid:
+    drop(needle)
+    fail
 
-proc list_len_ref<T> in list:ref<LinkedList<T>> len?:word ok list len err list
-surface frame {
-  let entries:ref<slots<T>>;
-  ref.field(entries, list, entries);
-  slots.len(len, entries);
-  drop(entries);
-  return ok;
-}
-end
+fn list_len_ref<T>(edit list:ref<LinkedList<T>>) -> len:word
+  let entries:ref<slots<T>>
+  ref.field(entries, list, entries)
+  slots.len(len, entries)
+  drop(entries)
 
-proc list_is_empty<T> in list:ref<LinkedList<T>> empty?:word ok = empty err =
-surface frame {
-  let count:word;
-  invoke list_len_ref<T>(list, count) ?;
-  empty = count == 0;
-  return ok;
-}
-end
+fn list_is_empty<T>(edit list:ref<LinkedList<T>>) -> empty:word
+  let count:word
+  invoke list_len_ref(list, count) ?
+  empty = count == 0
 
-private proc list_read_node<T> in list:ref<LinkedList<T>> node:word item?:ref<T>@list ok list node item err list node
-surface frame {
-  let entries:ref<slots<T>>, index:word;
-  if node != 0 {
-    ref.field(entries, list, entries);
-    index = node -% 1;
-    slots.borrow(item, entries, index) else missing;
-    drop(entries);
-    return ok;
+private fn list_read_node<T>(edit list:ref<LinkedList<T>>, node:word) -> item:ref<T>@list
+  let entries:ref<slots<T>>
+  if node != 0
+    ref.field(entries, list, entries)
+    index = node -% 1
+    slots.borrow(item, entries, index) else missing
+    drop(entries)
+    return
+    missing:
+    drop(entries)
+  fail
+
+static for (kind, variant) in [(front, first), (back, last)]
+  fn list_{kind}<T>(edit list:ref<LinkedList<T>>) -> item:ref<T>@list
+    let field:ref<word>, node:word
+    ref.field(field, list, variant)
+    ref.word(node, field)
+    drop(field)
+    invoke list_read_node(list, node, item) ?
+
+fn list_cursor_current<T>(edit cur:ref<ListCursor<T>>) -> item:ref<T>@cur
+  let list:ref<LinkedList<T>>, field:ref<word>, node:word
+  ref.field(list, cur, list)
+  ref.field(field, cur, node)
+  ref.word(node, field)
+  drop(field)
+  invoke list_read_node(list, node, item) else missing
+  drop(list)
+  return
   missing:
-    drop(entries);
-  }
-  return err;
-}
-end
-
-proc list_front<T> in list:ref<LinkedList<T>> item?:ref<T>@list ok list item err list
-surface frame {
-  let field:ref<word>, node:word;
-  ref.field(field, list, first);
-  ref.word(node, field);
-  drop(field);
-  invoke list_read_node<T>(list, node, item) else empty;
-  return ok;
-empty:
-  return err;
-}
-end
-
-proc list_back<T> in list:ref<LinkedList<T>> item?:ref<T>@list ok list item err list
-surface frame {
-  let field:ref<word>, node:word;
-  ref.field(field, list, last);
-  ref.word(node, field);
-  drop(field);
-  invoke list_read_node<T>(list, node, item) else empty;
-  return ok;
-empty:
-  return err;
-}
-end
-
-proc list_cursor_current<T> in cur:ref<ListCursor<T>> item?:ref<T>@cur ok cur item err cur
-surface frame {
-  let list:ref<LinkedList<T>>, field:ref<word>, node:word;
-  ref.field(list, cur, list);
-  ref.field(field, cur, node);
-  ref.word(node, field);
-  drop(field);
-  invoke list_read_node<T>(list, node, item) else missing;
-  drop(list);
-  return ok;
-missing:
-  drop(list);
-  return err;
-}
-end
+  drop(list)
+  fail
 
 # A shared walk follows list links even when freed arena slots have been reused.
 private record ListIter<T> anchored LinkedList<T> front:word back:word left:word
 
-proc list_iter<T> in list:ref<LinkedList<T>> iter?:ListIter<T>@list ok = iter err =
-surface frame {
-  let field:ref<word>, front:word, back:word, left:word;
-  ref.field(field, list, first);
-  ref.word(front, field);
-  drop(field);
-  ref.field(field, list, last);
-  ref.word(back, field);
-  drop(field);
-  invoke list_len_ref<T>(list, left) ?;
-  pack(iter, front, back, left);
-  return ok;
-}
-end
+fn list_iter<T>(edit list:ref<LinkedList<T>>) -> iter:ListIter<T>@list
+  let field:ref<word>, front back left:word
+  ref.field(field, list, first)
+  ref.word(front, field)
+  drop(field)
+  ref.field(field, list, last)
+  ref.word(back, field)
+  drop(field)
+  invoke list_len_ref(list, left) ?
+  pack(iter, front, back, left)
 
-proc list_iter_len<T> in list:ref<LinkedList<T>> iter:ListIter<T>@list n?:word ok = n err =
-surface frame {
-  let front:word, back:word, left:word;
-  unpack(iter, front, back, left);
-  n = left;
-  pack(iter, front, back, left);
-  return ok;
-}
-end
+fn list_iter_len<T>(list:ref<LinkedList<T>>, edit iter:ListIter<T>@list) -> n:word
+  with edit iter as front back left
+    n = left
 
-private proc list_iter_step<T> in list:ref<LinkedList<T>> iter:ListIter<T>@list reverse:word item?:ref<T>@list ok = item err =
-surface frame {
-  let front:word, back:word, left:word, node:word, at:word, direction:word, neighbor:word, links:ref<owner>;
-  unpack(iter, front, back, left);
-  guard left == 0 -> empty, visit;
-visit:
-  select.eq(node, reverse, 0, front, back);
-  at = node -% 1;
-  shl(at, at, 1);
-  direction = reverse == 0;
-  at = at +% direction;
-  ref.field(links, list, links);
-  ref.load(neighbor, links, at) else missing;
-  drop(links);
-  invoke list_read_node<T>(list, node, item) else empty;
-  left = left -% 1;
-  select.eq(front, reverse, 0, neighbor, front);
-  select.eq(back, reverse, 0, back, neighbor);
-  pack(iter, front, back, left);
-  return ok;
-missing:
-  drop(links);
-empty:
-  pack(iter, front, back, left);
-  return err;
-}
-end
+private fn list_iter_step<T>(edit list:ref<LinkedList<T>>, edit iter:ListIter<T>@list, reverse:word) -> item:ref<T>@list
+  let neighbor:word, links:ref<owner>
+  with edit iter as front back left
+    guard left != 0 else empty
+    select.eq(node, reverse, 0, front, back)
+    at = node -% 1
+    at <<%= 1
+    direction = reverse == 0
+    at +%= direction
+    ref.field(links, list, links)
+    ref.load(neighbor, links, at) else missing
+    drop(links)
+    invoke list_read_node(list, node, item) else empty
+    left -%= 1
+    select.eq(front, reverse, 0, neighbor, front)
+    select.eq(back, reverse, 0, back, neighbor)
+    return
+    missing:
+    drop(links)
+    empty:
+    fail
 
-proc list_iter_next<T> in list:ref<LinkedList<T>> iter:ListIter<T>@list item?:ref<T>@list ok = item err =
-surface frame {
-  invoke list_iter_step<T>(list, iter, 0, item) ?;
-  return ok;
-}
-end
+fn list_iter_next<T>(edit list:ref<LinkedList<T>>, edit iter:ListIter<T>@list) -> item:ref<T>@list
+  invoke list_iter_step(list, iter, 0, item) ?
 
-proc list_iter_next_back<T> in list:ref<LinkedList<T>> iter:ListIter<T>@list item?:ref<T>@list ok = item err =
-surface frame {
-  invoke list_iter_step<T>(list, iter, 1, item) ?;
-  return ok;
-}
-end
+fn list_iter_next_back<T>(edit list:ref<LinkedList<T>>, edit iter:ListIter<T>@list) -> item:ref<T>@list
+  invoke list_iter_step(list, iter, 1, item) ?
 
 # The two ends share a remaining count. Each visit holds the list until the
 # caller fills the vacated slot, so mixed ends cannot yield a value twice.
 resource ListIterMut<T> list:LinkedList<T> front:word back:word left:word
 resource ListIterMutVisit<T> visit:ListVisit<T> front:word back:word left:word
 
-proc list_iter_mut<T> in list:LinkedList<T> iter?:ListIterMut<T> ok iter err list
-surface frame {
-  let entries:slots<T>, links:owner, first:word, last:word, top:word, free:word, front:word, back:word, left:word;
-  unpack(list, entries, links, first, last, top, free);
-  slots.len(left, entries);
-  front = first;
-  back = last;
-  pack(list, entries, links, first, last, top, free);
-  pack(iter, list, front, back, left);
-  return ok;
-}
-end
+fn list_iter_mut<T>(take list:LinkedList<T>) -> iter:ListIterMut<T> ! list
+  let entries:slots<T>, links:owner, first last top free:word
+  unpack(list, entries, links, first, last, top, free)
+  slots.len(left, entries)
+  front = first
+  back = last
+  pack(list, entries, links, first, last, top, free)
+  pack(iter, list, front, back, left)
 
-proc list_iter_mut_len<T> in iter:ref<ListIterMut<T>> n?:word ok = n err =
-surface frame {
-  let field:ref<word>;
-  ref.field(field, iter, left);
-  ref.word(n, field);
-  drop(field);
-  return ok;
-}
-end
+fn list_iter_mut_len<T>(edit iter:ref<ListIterMut<T>>) -> n:word
+  let field:ref<word>
+  ref.field(field, iter, left)
+  ref.word(n, field)
+  drop(field)
 
-private proc list_iter_mut_step<T> in iter:ListIterMut<T> reverse:word held?:ListIterMutVisit<T> item?:T ok reverse held item err iter reverse
-surface frame {
-  let list:LinkedList<T>, visit:ListVisit<T>, entries:slots<T>, links:owner, first:word, last:word, top:word, free:word, front:word, back:word, left:word, node:word, direction:word, neighbor:word, index:word;
-  unpack(iter, list, front, back, left);
-  if left != 0 {
-    unpack(list, entries, links, first, last, top, free);
-    select.eq(node, reverse, 0, front, back);
-    direction = reverse == 0;
-    neighbor = 0;
-    invoke list_neighbor(links, node, direction, neighbor) else missing;
-    index = node -% 1;
-    slots.take(entries, index, item) else missing;
-    pack(list, entries, links, first, last, top, free);
-    pack(visit, list, node);
-    select.eq(front, reverse, 0, neighbor, front);
-    select.eq(back, reverse, 0, back, neighbor);
-    left = left -% 1;
-    pack(held, visit, front, back, left);
-    return ok;
-  missing:
-    pack(list, entries, links, first, last, top, free);
-  }
-  pack(iter, list, front, back, left);
-  return err;
-}
-end
+private fn list_iter_mut_step<T>(take iter:ListIterMut<T>, reverse:word) -> held:ListIterMutVisit<T>, item:T ! iter
+  let visit:ListVisit<T>, entries:slots<T>, links:owner, first last top free:word
+  with move iter as list front back left
+    if left != 0
+      unpack(list, entries, links, first, last, top, free)
+      select.eq(node, reverse, 0, front, back)
+      direction = reverse == 0
+      neighbor = 0
+      invoke list_neighbor(links, node, direction, neighbor) else missing
+      index = node -% 1
+      slots.take(entries, index, item) else missing
+      pack(list, entries, links, first, last, top, free)
+      pack(visit, list, node)
+      select.eq(front, reverse, 0, neighbor, front)
+      select.eq(back, reverse, 0, back, neighbor)
+      left -%= 1
+      pack(held, visit, front, back, left)
+      return
+      missing:
+      pack(list, entries, links, first, last, top, free)
+    fail
 
-proc list_iter_mut_next<T> in iter:ListIterMut<T> held?:ListIterMutVisit<T> item?:T ok held item err iter
-surface frame {
-  invoke list_iter_mut_step<T>(iter, 0, held, item) ?;
-  return ok;
-}
-end
+fn list_iter_mut_next<T>(take iter:ListIterMut<T>) -> held:ListIterMutVisit<T>, item:T ! iter
+  invoke list_iter_mut_step(iter, 0, held, item) ?
 
-proc list_iter_mut_next_back<T> in iter:ListIterMut<T> held?:ListIterMutVisit<T> item?:T ok held item err iter
-surface frame {
-  invoke list_iter_mut_step<T>(iter, 1, held, item) ?;
-  return ok;
-}
-end
+fn list_iter_mut_next_back<T>(take iter:ListIterMut<T>) -> held:ListIterMutVisit<T>, item:T ! iter
+  invoke list_iter_mut_step(iter, 1, held, item) ?
 
-proc list_iter_mut_put<T> in held:ListIterMutVisit<T> item:T iter?:ListIterMut<T> ok iter err held item
-surface frame {
-  let visit:ListVisit<T>, cur:ListCursor<T>, list:LinkedList<T>, front:word, back:word, left:word, node:word;
-  unpack(held, visit, front, back, left);
-  invoke list_visit_close<T>(visit, item, cur) else refused;
-  unpack(cur, list, node);
-  pack(iter, list, front, back, left);
-  return ok;
-refused:
-  pack(held, visit, front, back, left);
-  return err;
-}
-end
+fn list_iter_mut_put<T>(take held:ListIterMutVisit<T>, take item:T) -> iter:ListIterMut<T> ! held item
+  let cur:ListCursor<T>, list:LinkedList<T>, node:word
+  with move held as visit front back left
+    invoke list_visit_close(visit, item, cur) ?
+    unpack(cur, list, node)
+    pack(iter, list, front, back, left)
 
-proc list_iter_mut_close<T> in iter:ListIterMut<T> list?:LinkedList<T> ok list err iter
-surface frame {
-  let front:word, back:word, left:word;
-  unpack(iter, list, front, back, left);
-  return ok;
-}
-end
+fn list_iter_mut_close<T>(take iter:ListIterMut<T>) -> list:LinkedList<T> ! iter
+  let front back left:word
+  unpack(iter, list, front, back, left)

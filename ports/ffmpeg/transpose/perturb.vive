@@ -3,31 +3,26 @@ import transpose.vive
 
 # Test-only link target. The registered filter must publish the changed bytes
 # when its checked implementation flips one bit in each visible gray sample.
-proc transpose_perturbed in src:bytes dst:mutbytes w:word h:word first:word last:word unit:word sp:word dp:word sn:word dn:word dir:word out?:word ok = out err =
-surface frame {
-  let written:word, rows:word, y:word, x:word, pos:word, sample:word;
-  invoke transpose_slice(src, dst, w, h, first, last, unit, sp, dp, sn, dn, dir, written) ?;
-  guard unit == 1 -> start, done;
-start:
-  rows = last -% first;
-  y = 0;
-row:
-  guard y < rows else done;
-  pos = y *% dp;
-  x = 0;
-column:
-  guard x < h else next;
-  sample = dst[pos];
-  sample = sample ^ 1;
-  dst[pos] = sample;
-  pos = pos +% 1;
-  x = x +% 1;
-  goto column;
-next:
-  y = y +% 1;
-  goto row;
-done:
-  out = written;
-  return ok;
-}
-end
+fn transpose_perturbed(src:bytes, edit dst:mutbytes, w h first last unit sp dp sn dn dir:word) -> out:word
+  let written:word
+  written = transpose_slice(src, edit dst, w, h, first, last, unit, sp, dp, sn, dn, dir)?
+  guard unit == 1 else done
+  rows = last -% first
+  y = 0
+  row:
+  guard y < rows else done
+  pos = y *% dp
+  x = 0
+  column:
+  guard x < h else next
+  sample = dst[pos]
+  sample ^= 1
+  dst[pos] = sample
+  pos +%= 1
+  x +%= 1
+  goto column
+  next:
+  y +%= 1
+  goto row
+  done:
+  out = written

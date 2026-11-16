@@ -1,34 +1,20 @@
 # The caller updates the original resident from one borrowed source element.
-policy proc clone_resident_from<P,T> in policy:P source:ref<T> resident:T ok = err =
-surface frame {
-  dup(resident, source);
-  return ok;
-}
-end
+policy fn clone_resident_from<P,T>(policy:P, edit source:ref<T>, edit resident:T)
+  dup(resident, source)
 
-private proc assign_clone<P,T> in resident:T policy:P source:ref<T> ok = err =
-surface frame {
-  invoke clone_resident_from<P,T>(policy, source, resident) ?;
-  return ok;
-}
-end
+private fn assign_clone<P,T>(edit resident:T, edit policy:P, edit source:ref<T>)
+  invoke clone_resident_from(policy, source, resident) ?
 
-proc slice_clone_from_by<P,T> in child:mutslice<T> source:slice<T> policy:P ok = err =
-surface frame {
-  let n:word, m:word, i:word, seed:ref<T>;
-  slice.len(n, source);
-  slice.len(m, child);
-  guard n == m else invalid;
-  i = 0;
-loop:
-  guard i < n else done;
-  slice.get(seed, source, i) ?;
-  edit.call(assign_clone<P,T>, child, i, policy, seed) ?;
-  i = i +% 1;
-  goto loop;
-done:
-  return ok;
-invalid:
-  return err;
-}
-end
+fn slice_clone_from_by<P,T>(edit child:mutslice<T>, edit source:slice<T>, edit policy:P)
+  let seed:ref<T>
+  slice.len(n, source)
+  slice.len(m, child)
+  guard n == m
+  i = 0
+  loop:
+  guard i < n else done
+  slice.get(seed, source, i) ?
+  edit.call(assign_clone<P,T>, child, i, policy, seed) ?
+  i +%= 1
+  goto loop
+  done:

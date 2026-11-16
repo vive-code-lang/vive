@@ -1,9 +1,4 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import head.vive
 
-proc encode in major:word value:word output:mutbytes written?:word ok = written err =
-surface frame {
-  invoke cbor_head(major, value, output, written) ?;
-  return ok;
-}
-end
+fn encode(major value:word, edit output:mutbytes) -> written:word = cbor_head(major, value, output)?

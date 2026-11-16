@@ -4,82 +4,59 @@ import ../../../../core/std/byte_search.vive
 
 # The first p/NUL pair among the 255 positions following this user-data code wins.
 # A later user-data block may replace the previous marker.
-private proc unpack_marker in src:bytes cursor:word marker:word ok = err =
-surface frame {
-  let n:word, limit:word, position:word, next:word, value:word;
-  n = src.len;
-  limit = cursor +% 255;
-  position = cursor;
-loop:
-  guard position < limit -> room, done;
-room:
-  next = position +% 1;
-  guard next < n -> read, done;
-read:
-  value = src[position];
-  guard value == 112 -> following, skip;
-following:
-  value = src[next];
-  guard value == 0 -> found, skip;
-skip:
-  position = next;
-  goto loop;
-found:
-  marker = position;
-done:
-  return ok;
-}
-end
+private fn unpack_marker(src:bytes, cursor:word, edit marker:word)
+  n = src.len
+  limit = cursor +% 255
+  position = cursor
+  loop:
+  guard position < limit else done
+  next = position +% 1
+  guard next < n else done
+  value = src[position]
+  guard value == 112 else skip
+  value = src[next]
+  guard value != 0 else found
+  skip:
+  position = next
+  goto loop
+  found:
+  marker = position
+  done:
 
 # Missing positions use the length, which is outside the packet.
-proc unpack_scan in src:bytes marker?:word count?:word second?:word ok = marker count second err = marker count second
-surface frame {
-  let n:word, cursor:word, room:word, search:word, at:word, start:word, code:word, byte:word;
-  n = src.len;
-  marker = n;
-  second = n;
-  count = 0;
-  cursor = 0;
-loop:
-  room = n -% cursor;
-  guard room < 4 -> done, find;
-find:
-  search = cursor +% 2;
-  invoke byte_find(src, search, 1, at) ?;
-  search = at;
-  drop(at);
-  guard search < n -> following, done;
-following:
-  code = search +% 1;
-  guard code < n -> prefix, done;
-prefix:
-  start = search -% 2;
-  byte = src.u16le[start];
-  if byte != 0 {
-    cursor = start +% 1;
-    goto loop;
-  }
-  byte = src[code];
-  cursor = code +% 1;
-  if byte == 182 {
-    count = count +% 1;
-    guard count == 2 -> remember, loop;
-  remember:
-    second = start;
-    goto loop;
-  }
-  guard byte == 178 -> userdata, loop;
-userdata:
-  invoke unpack_marker(src, cursor, marker) ?;
-  goto loop;
-done:
-  return ok;
-}
-end
+fn unpack_scan(src:bytes) -> marker count second:word ! marker count second
+  let at:word
+  n = src.len
+  marker = n
+  second = n
+  count = 0
+  cursor = 0
+  loop:
+  room = n -% cursor
+  guard room >= 4 else done
+  search = cursor +% 2
+  at = byte_find(src, search, 1)?
+  search = at
+  drop(at)
+  guard search < n else done
+  code = search +% 1
+  guard code < n else done
+  start = search -% 2
+  byte = src.u16le[start]
+  if byte != 0
+    cursor = start +% 1
+    goto loop
+  byte = src[code]
+  cursor = code +% 1
+  if byte == 182
+    count +%= 1
+    guard count == 2 else loop
+    second = start
+    goto loop
+  guard byte == 178 else loop
+  unpack_marker(src, cursor, edit marker)?
+  goto loop
+  done:
 
-proc unpack_clear_marker in data:mutbytes position:word ok = err =
-surface frame {
-  data[position] = 0;
-  return ok;
-}
-end
+fn unpack_clear_marker(data:mutbytes, position:word)
+  data[position] = 0

@@ -28,341 +28,250 @@ private foreign trusted nounwind proc release c ff_vive_wvf_release in h:word ok
 private foreign trusted nounwind proc back c ff_vive_wvf_return in h:word ok = err =
 private foreign trusted nounwind proc publish c ff_vive_wvf_publish in h:word pos:word pts:word duration:word stream:word ok = err =
 
-proc wv_file_packet_prefix in header:bytes dst:mutbytes payload:word ok = err =
-surface frame {
-  let size:word, count:word;
-  size = header.len;
-  guard size == 32;
-  size = dst.len;
-  guard 32 <= size;
-  size = size -% 32;
-  guard payload <= size;
-  invoke byte_copy(header, dst, count) ?;
-  guard count == 32;
-  return ok;
-}
-end
+fn wv_file_packet_prefix(header:bytes, edit dst:mutbytes, payload:word)
+  let count:word
+  size = header.len
+  guard size == 32
+  size = dst.len
+  guard 32 <= size
+  size -%= 32
+  guard payload <= size
+  count = byte_copy(header, edit dst)?
+  guard count == 32
 
 # Header length and version failures are distinct from an AVIO error and an
 # APE tag marks the end of audio even when the underlying I/O can still read.
-private proc next_header in h:word eof:word invalid:word unsupported:word status?:word ok = status err =
-surface frame {
-  let pos:word, tag:word, row:WvFileFetch, read:word, valid:word, version:word, seekable:word, samples:word, flags:word, channels:word, scan:word;
-  invoke position(h, pos, tag) ?;
-  if tag != 0 {
-    guard pos < tag else end;
-  }
-  invoke fetch(h, pos, row) ?;
-  unpack(row, read, valid, version, seekable, samples, flags, channels);
-  if read != 32 {
-    guard read < 0x8000000000000000 -> end, io;
-  io:
-    status = read;
-    return ok;
-  }
-  guard valid == 1 else bad;
-  guard 0x402 <= version else newer;
-  guard version <= 0x410 else newer;
-  guard seekable == 0 -> streaming, accepted;
-streaming:
-  guard samples == 0 -> accepted, metadata;
-metadata:
-  invoke wv_file_needs_metadata(flags, channels, scan) ?;
-  guard scan == 0 -> accepted, unseekable;
-unseekable:
-  invoke diagnostic(h, 4, 0) ?;
-  status = invalid;
-  return ok;
-accepted:
-  status = 0;
-  return ok;
-newer:
-  invoke diagnostic(h, 1, version) ?;
-  status = unsupported;
-  return ok;
-bad:
-  invoke diagnostic(h, 0, 0) ?;
-  status = invalid;
-  return ok;
-end:
-  status = eof;
-  return ok;
-}
-end
+private fn next_header(h eof invalid unsupported:word) -> status:word
+  let pos tag read valid version seekable samples flags channels scan:word, row:WvFileFetch
+  invoke position(h, pos, tag) ?
+  if tag != 0
+    guard pos < tag else end
+  invoke fetch(h, pos, row) ?
+  unpack(row, read, valid, version, seekable, samples, flags, channels)
+  if read != 32
+    guard read >= 0x8000000000000000 else end
+    return read
+  guard valid == 1 else bad
+  guard 0x402 <= version else newer
+  guard version <= 0x410 else newer
+  guard seekable == 0 else accepted
+  guard samples != 0 else accepted
+  invoke wv_file_needs_metadata(flags, channels, scan) ?
+  guard scan != 0 else accepted
+  invoke diagnostic(h, 4, 0) ?
+  return invalid
+  accepted:
+  return 0
+  newer:
+  invoke diagnostic(h, 1, version) ?
+  return unsupported
+  bad:
+  invoke diagnostic(h, 0, 0) ?
+  return invalid
+  end:
+  status = eof
 
-private proc drop_packet in item:WvFilePacket ok - err -
-surface frame {
-  let h:word;
-  unpack(item, h);
-  invoke release(h) ?;
-  return ok;
-}
-end
+private fn drop_packet(take item:WvFilePacket)
+  let h:word
+  unpack(item, h)
+  invoke release(h) ?
 
-private proc return_partial in item:WvFilePacket ok - err -
-surface frame {
-  let h:word;
-  unpack(item, h);
-  invoke back(h) -> sent, refused;
-sent:
-  return ok;
-refused:
-  invoke release(h) -> failed, failed;
-failed:
-  return err;
-}
-end
+private fn return_partial(take item:WvFilePacket)
+  let h:word
+  unpack(item, h)
+  invoke back(h) -> sent, refused
+  sent:
+  return
+  refused:
+  invoke release(h) either
+  fail
 
-private proc save_first in item:WvFilePacket end:word firstdata:word kind:word ok end firstdata kind err end firstdata kind
-surface frame {
-  let h:word;
-  unpack(item, h);
-  invoke park(h, end, firstdata, kind) -> sent, refused;
-sent:
-  return ok;
-refused:
-  invoke release(h) -> failed, failed;
-failed:
-  return err;
-}
-end
+private fn save_first(take item:WvFilePacket, end firstdata kind:word)
+  let h:word
+  unpack(item, h)
+  invoke park(h, end, firstdata, kind) -> sent, refused
+  sent:
+  return
+  refused:
+  invoke release(h) either
+  fail
 
-private proc put_packet in item:WvFilePacket pos:word pts:word samples:word ok pos pts samples err pos pts samples
-surface frame {
-  let h:word, duration:word;
-  unpack(item, h);
-  duration = samples;
-  if !(samples <= 0x7fffffff) {
-    invoke diagnostic(h, 2, samples) else refused;
-    duration = 0;
-  }
-  invoke publish(h, pos, pts, duration, 0) -> sent, refused;
-sent:
-  return ok;
-refused:
-  invoke release(h) -> failed, failed;
-failed:
-  return err;
-}
-end
+private fn put_packet(take item:WvFilePacket, pos pts samples:word)
+  let h:word
+  unpack(item, h)
+  duration = samples
+  if samples > 0x7fffffff
+    invoke diagnostic(h, 2, samples) else refused
+    duration = 0
+  invoke publish(h, pos, pts, duration, 0) -> sent, refused
+  sent:
+  return
+  refused:
+  invoke release(h) either
+  fail
 
 # Initial short reads follow ffio_read_size. Secondary short reads in a multi-
 # block packet follow avio_read and return EOF. Both keep actual I/O errors.
-private proc read_payload in h:word offset:word size:word first:word eof:word invalid:word status?:word ok = status err =
-surface frame {
-  let rc:word;
-  invoke payload(h, offset, size, rc) ?;
-  if rc != size {
-    if !(rc < 0x8000000000000000) {
-      guard first == 0 -> error_code, first_error;
-    first_error:
-      guard rc == eof -> malformed, error_code;
-    error_code:
-      status = rc;
-      return ok;
-    }
-    guard first == 0 -> exhausted, malformed;
-  exhausted:
-    status = eof;
-    return ok;
-  malformed:
-    status = invalid;
-    return ok;
-  }
-  status = 0;
-  return ok;
-}
-end
+private fn read_payload(h offset size first eof invalid:word) -> status:word
+  let rc:word
+  invoke payload(h, offset, size, rc) ?
+  if rc != size
+    if rc >= 0x8000000000000000
+      guard first != 0 else error_code
+      guard rc != eof else malformed
+      error_code:
+      return rc
+    guard first == 0 else malformed
+    return eof
+    malformed:
+    return invalid
+  status = 0
 
-private proc inspect in h:word offset:word first:word samples:word invalid:word status?:word ok = status err =
-surface frame {
-  let body:word, valid:word;
-  if samples != 0 {
-    body = offset +% 32;
-    invoke parameters(h, body, first, valid) ?;
-    guard valid == 1 else bad;
-  }
-  status = 0;
-  return ok;
-bad:
-  invoke diagnostic(h, 3, 0) ?;
-  status = invalid;
-  return ok;
-}
-end
+private fn inspect(h offset first samples invalid:word) -> status:word
+  let valid:word
+  if samples != 0
+    body = offset +% 32
+    invoke parameters(h, body, first, valid) ?
+    guard valid == 1 else bad
+  return 0
+  bad:
+  invoke diagnostic(h, 3, 0) ?
+  status = invalid
 
-proc wv_file_open in h:word eof:word invalid:word unsupported:word external:word unknown:word status?:word ok = status err =
-surface frame {
-  let item:WvFilePacket, identity:word, rc:word, pos:word, size:word, samples:word, flags:word, pts:word, total:word, version:word, amount:word, off:word, end:word, tag:word, present:word, mark:word, seekable:word, count:word, duration:word, firstdata:word, primary:word, channels:word, mask:word, kind:word, scan:word;
-headers:
-  invoke next_header(h, eof, invalid, unsupported, rc) ?;
-  guard rc == 0 else failed;
-  invoke fields(h, pos, size, samples, flags, pts, total, version) ?;
-  if samples == 0 {
-    invoke skip(h, size) ?;
-    drop(rc);
-    drop(pos);
-    drop(size);
-    drop(samples);
-    drop(flags);
-    drop(pts);
-    drop(total);
-    drop(version);
-    goto headers;
-  }
-  identity = h;
-  pack(item, identity);
-  drop(rc);
-  invoke wv_file_needs_metadata(flags, 0, scan) else abandoned;
-  if scan == 0 {
-    kind = 2;
-    off = 0;
-    goto stream_parameters;
-  }
-  kind = 1;
-  amount = size +% 32;
-  invoke reserve(h, amount, 0, off, rc) else abandoned;
-  guard rc == 0 else rejected;
-  drop(rc);
-  invoke read_payload(h, off, size, 1, eof, invalid, rc) else abandoned;
-  guard rc == 0 else rejected;
-  drop(rc);
-stream_parameters:
-  primary = 1;
-  invoke inspect(h, off, primary, samples, invalid, rc) else abandoned;
-  guard rc == 0 else rejected;
-  select.eq(duration, total, 0xffffffff, unknown, total);
-  drop(rc);
-  invoke declare(h, version, duration, 2, 64, 0, 1, rc) else abandoned;
-  guard rc == 0 else rejected;
-  invoke layout(h, channels, mask) else abandoned;
-  if mask == 0 {
-    invoke assign_channels(h, channels) else abandoned;
-    goto after_layout;
-  }
-  invoke assign_speakers(h, mask) else abandoned;
-after_layout:
-  invoke position(h, end, tag) else abandoned;
-  invoke saved(h, present, mark, seekable) else abandoned;
-  guard seekable == 0 -> finish, tags;
-tags:
-  invoke tags(h, count) else abandoned;
-  guard count == 0 -> id3v1, restore;
-id3v1:
-  invoke id3(h) else abandoned;
-restore:
-  invoke restore(h, end) else abandoned;
-finish:
-  firstdata = pos +% 32;
-  invoke save_first(item, end, firstdata, kind) else external_result;
-  status = 0;
-  return ok;
-rejected:
-  invoke drop_packet(item) else external_result;
-failed:
-  status = rc;
-  return ok;
-abandoned:
-  invoke drop_packet(item) -> external_result, external_result;
-external_result:
-  status = external;
-  return ok;
-}
-end
+fn wv_file_open(h eof invalid unsupported external unknown:word) -> status:word
+  let item:WvFilePacket, rc pos size samples flags pts total version end tag present mark seekable count channels mask scan:word
+  headers:
+  rc = next_header(h, eof, invalid, unsupported)?
+  guard rc == 0 else failed
+  invoke fields(h, pos, size, samples, flags, pts, total, version) ?
+  if samples == 0
+    invoke skip(h, size) ?
+    drop rc, pos, size, samples, flags, pts, total, version
+    goto headers
+  identity = h
+  pack(item, identity)
+  drop(rc)
+  invoke wv_file_needs_metadata(flags, 0, scan) else abandoned
+  if scan == 0
+    kind = 2
+    off = 0
+    goto stream_parameters
+  kind = 1
+  amount = size +% 32
+  invoke reserve(h, amount, 0, off, rc) else abandoned
+  guard rc == 0 else rejected
+  drop(rc)
+  invoke read_payload(h, off, size, 1, eof, invalid, rc) else abandoned
+  guard rc == 0 else rejected
+  drop(rc)
+  stream_parameters:
+  primary = 1
+  invoke inspect(h, off, primary, samples, invalid, rc) else abandoned
+  guard rc == 0 else rejected
+  select.eq(duration, total, 0xffffffff, unknown, total)
+  drop(rc)
+  invoke declare(h, version, duration, 2, 64, 0, 1, rc) else abandoned
+  guard rc == 0 else rejected
+  invoke layout(h, channels, mask) else abandoned
+  if mask == 0
+    invoke assign_channels(h, channels) else abandoned
+    goto after_layout
+  invoke assign_speakers(h, mask) else abandoned
+  after_layout:
+  invoke position(h, end, tag) else abandoned
+  invoke saved(h, present, mark, seekable) else abandoned
+  guard seekable != 0 else finish
+  tags:
+  invoke tags(h, count) else abandoned
+  guard count == 0 else restore
+  invoke id3(h) else abandoned
+  restore:
+  invoke restore(h, end) else abandoned
+  finish:
+  firstdata = pos +% 32
+  invoke save_first(item, end, firstdata, kind) else external_result
+  return 0
+  rejected:
+  invoke drop_packet(item) else external_result
+  failed:
+  return rc
+  abandoned:
+  invoke drop_packet(item) -> external_result, external_result
+  external_result:
+  status = external
 
-proc wv_file_read in h:word eof:word invalid:word unsupported:word external:word status?:word ok = status err =
-surface frame {
-  let item:WvFilePacket, identity:word, rc:word, start:word, pos:word, size:word, samples:word, flags:word, pts:word, total:word, version:word, amount:word, off:word, now:word, tag:word, present:word, end:word, seekable:word, final:word, primary:word;
-  invoke saved(h, present, end, seekable) ?;
-  guard present == 0 -> first, pending;
-pending:
-  invoke position(h, now, tag) ?;
-  if now != end {
-    invoke discard_saved(h) ?;
-    goto first;
-  }
-  invoke recover(h) ?;
-  if present != 2 {
-    identity = h;
-    pack(item, identity);
-    invoke fields(h, pos, size, samples, flags, pts, total, version) else abandoned;
-    start = pos;
-    goto tail;
-  first:
-    invoke next_header(h, eof, invalid, unsupported, rc) ?;
-    guard rc == 0 else failed;
-    drop(rc);
-  }
-  invoke fields(h, pos, size, samples, flags, pts, total, version) ?;
-  start = pos;
-  amount = size +% 32;
-  invoke reserve(h, amount, 0, off, rc) ?;
-  identity = h;
-  pack(item, identity);
-  guard rc == 0 else rejected;
-  drop(rc);
-  invoke read_payload(h, off, size, 1, eof, invalid, rc) else abandoned;
-  guard rc == 0 else rejected;
-  drop(rc);
-  primary = 0;
-  invoke inspect(h, off, primary, samples, invalid, rc) else abandoned;
-  guard rc == 0 else rejected;
-  drop(rc);
-  drop(off);
-tail:
-  final = flags & 0x1000;
-  if !(0 < final) {
-    drop(pos);
-    drop(size);
-    drop(samples);
-    drop(flags);
-    drop(pts);
-    drop(total);
-    drop(version);
-    invoke next_header(h, eof, invalid, unsupported, rc) else abandoned;
-    guard rc == 0 else rejected;
-    invoke fields(h, pos, size, samples, flags, pts, total, version) else abandoned;
-    amount = size +% 32;
-    drop(rc);
-    invoke reserve(h, amount, 1, off, rc) else abandoned;
-    guard rc == 0 else rejected;
-    drop(rc);
-    invoke read_payload(h, off, size, 0, eof, invalid, rc) else abandoned;
-    guard rc == 0 else rejected;
-    drop(rc);
-    primary = 0;
-    invoke inspect(h, off, primary, samples, invalid, rc) else abandoned;
-    guard rc == 0 else rejected;
-    drop(rc);
-    drop(off);
-    goto tail;
-  }
-  invoke put_packet(item, start, pts, samples) else external_result;
-  status = 0;
-  return ok;
-rejected:
-  invoke return_partial(item) else external_result;
-failed:
-  status = rc;
-  return ok;
-abandoned:
-  invoke drop_packet(item) -> external_result, external_result;
-external_result:
-  status = external;
-  return ok;
-}
-end
+fn wv_file_read(h eof invalid unsupported external:word) -> status:word
+  let item:WvFilePacket, rc pos size samples flags pts total version off now tag present end seekable:word
+  invoke saved(h, present, end, seekable) ?
+  guard present != 0 else first
+  invoke position(h, now, tag) ?
+  if now != end
+    invoke discard_saved(h) ?
+    goto first
+  invoke recover(h) ?
+  if present != 2
+    identity = h
+    pack(item, identity)
+    invoke fields(h, pos, size, samples, flags, pts, total, version) else abandoned
+    start = pos
+    goto tail
+    first:
+    rc = next_header(h, eof, invalid, unsupported)?
+    guard rc == 0 else failed
+    drop(rc)
+  invoke fields(h, pos, size, samples, flags, pts, total, version) ?
+  start = pos
+  amount = size +% 32
+  invoke reserve(h, amount, 0, off, rc) ?
+  identity = h
+  pack(item, identity)
+  guard rc == 0 else rejected
+  drop(rc)
+  invoke read_payload(h, off, size, 1, eof, invalid, rc) else abandoned
+  guard rc == 0 else rejected
+  drop(rc)
+  primary = 0
+  invoke inspect(h, off, primary, samples, invalid, rc) else abandoned
+  guard rc == 0 else rejected
+  drop(rc)
+  drop(off)
+  tail:
+  final = flags & 0x1000
+  if 0 >= final
+    drop pos, size, samples, flags, pts, total, version
+    invoke next_header(h, eof, invalid, unsupported, rc) else abandoned
+    guard rc == 0 else rejected
+    invoke fields(h, pos, size, samples, flags, pts, total, version) else abandoned
+    amount = size +% 32
+    drop(rc)
+    invoke reserve(h, amount, 1, off, rc) else abandoned
+    guard rc == 0 else rejected
+    drop(rc)
+    invoke read_payload(h, off, size, 0, eof, invalid, rc) else abandoned
+    guard rc == 0 else rejected
+    drop(rc)
+    primary = 0
+    invoke inspect(h, off, primary, samples, invalid, rc) else abandoned
+    guard rc == 0 else rejected
+    drop(rc)
+    drop(off)
+    goto tail
+  invoke put_packet(item, start, pts, samples) else external_result
+  return 0
+  rejected:
+  invoke return_partial(item) else external_result
+  failed:
+  return rc
+  abandoned:
+  invoke drop_packet(item) -> external_result, external_result
+  external_result:
+  status = external
 
-proc wv_file_close in h:word ok = err =
-surface frame {
-  let present:word, end:word, seekable:word, item:WvFilePacket, identity:word;
-  invoke saved(h, present, end, seekable) ?;
-  if present != 0 {
-    invoke recover(h) ?;
-    identity = h;
-    pack(item, identity);
-    invoke drop_packet(item) ?;
-  }
-  return ok;
-}
-end
+fn wv_file_close(h:word)
+  let present end seekable:word, item:WvFilePacket
+  invoke saved(h, present, end, seekable) ?
+  if present != 0
+    invoke recover(h) ?
+    identity = h
+    pack(item, identity)
+    invoke drop_packet(item) ?

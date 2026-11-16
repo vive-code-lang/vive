@@ -3,175 +3,139 @@ import wav_mux.vive
 
 # Raw U8 has its zero at 128. Raw S24BE carries the opposite byte order.
 # Normalize once in the host's block before frame coding or hashing.
-proc flac_output_pcm in pcm:mutbytes bits:word written?:word ok = written err =
-surface frame {
-  let n:word, at:word, x:word, q:word, tail:word;
-  n = pcm.len;
-  at = 0;
-  guard bits == 8 -> u8, check24;
-u8:
-  guard at == n -> done, bias;
-bias:
-  x = pcm[at];
-  x = x ^ 128;
-  pcm[at] = x;
-  at = at +% 1;
-  goto u8;
-check24:
-  guard bits == 24;
-  divmod(q, tail, n, 3) ?;
-  guard tail == 0;
-big_endian:
-  guard at == n -> done, swap;
-swap:
-  x = pcm.u24be[at];
-  pcm.u24le[at] = x;
-  at = at +% 3;
-  goto big_endian;
-done:
-  written = n;
-  return ok;
-}
-end
+fn flac_output_pcm(pcm:mutbytes, bits:word) -> written:word
+  n = pcm.len
+  at = 0
+  guard bits == 8 else check24
+  u8:
+  guard at != n else done
+  x = pcm[at]
+  x ^= 128
+  pcm[at] = x
+  at +%= 1
+  goto u8
+  check24:
+  guard bits == 24
+  divmod(q, tail, n, 3) ?
+  guard tail == 0
+  big_endian:
+  guard at != n else done
+  x = pcm.u24be[at]
+  pcm.u24le[at] = x
+  at +%= 3
+  goto big_endian
+  done:
+  written = n
 
 # A zero result needs no comment. Raw input and WAVE with no speaker mask
 # use FFmpeg's ordinary default, which differs from FLAC for 3..6 channels.
-private proc output_layout in channels:word requested:word mask?:word digits?:word ok = mask digits err =
-surface frame {
-  let codec:word, work:word, next:word, count:word;
-  codec = channels;
-  invoke flac_layout_default(codec) ?;
-  if requested == 0 {
-    requested = channels -% 1;
-    invoke wav_default_mask(requested) ?;
-  }
-  if requested == codec {
-    mask = 0;
-    digits = 0;
-    return ok;
-  }
-  guard requested <= 0x3ffff;
-  work = requested;
-  count = 0;
-speaker:
-  next = work -% 1;
-  work = work & next;
-  count = count +% 1;
-  guard work == 0 -> validate, speaker;
-validate:
-  guard count == channels;
-  work = requested;
-  count = 0;
-hex_digit:
-  count = count +% 1;
-  work = work >> 4;
-  guard work == 0 -> done, hex_digit;
-done:
-  mask = requested;
-  digits = count;
-  return ok;
-}
-end
+private fn output_layout(channels:word, edit requested:word) -> mask digits:word
+  codec = channels
+  invoke flac_layout_default(codec) ?
+  if requested == 0
+    requested = channels -% 1
+    invoke wav_default_mask(requested) ?
+  if requested == codec
+    return 0, 0
+  guard requested <= 0x3ffff
+  work = requested
+  count = 0
+  speaker:
+  next = work -% 1
+  work &= next
+  count +%= 1
+  guard work == 0 else speaker
+  guard count == channels
+  work = requested
+  count = 0
+  hex_digit:
+  count +%= 1
+  work >>= 4
+  guard work == 0 else hex_digit
+  mask = requested
+  digits = count
 
 # Last metadata block, a Vorbis comment with vendor "Vive" and one
 # WAVEFORMATEXTENSIBLE_CHANNEL_MASK=0x... item. Header preflights its extent.
-private proc output_comment in dst:mutbytes mask:word digits:word ok = err =
-surface frame {
-  let field:word, at:word, index:word, c:word, shift:word;
-  field = digits +% 0x84000034;
-  dst.u32be[42] = field;
-  dst.u32le[46] = 4;
-  dst.u32be[50] = 0x56697665;
-  dst.u32le[54] = 1;
-  field = digits +% 36;
-  dst.u32le[58] = field;
-  index = 0;
-name:
-  c = index;
-  invoke flac_mask_tag(c) ?;
-  if !(c < 97) {
-    c = c -% 32;
-  }
-  at = index +% 62;
-  dst[at] = c;
-  index = index +% 1;
-  guard index < 34 -> name, hex;
-hex:
-  dst.u16be[96] = 0x3078;
-  at = 98;
-number:
-  digits = digits -% 1;
-  shl(shift, digits, 2);
-  shr(c, mask, shift);
-  c = c & 15;
-  if c < 10 {
-    c = c +% 48;
-    goto store;
-  }
-  c = c +% 87;
-store:
-  dst[at] = c;
-  at = at +% 1;
-  guard digits == 0 -> done, number;
-done:
-  return ok;
-}
-end
+private fn output_comment(dst:mutbytes, mask:word, edit digits:word)
+  field = digits +% 0x84000034
+  dst.u32be[42] = field
+  dst.u32le[46] = 4
+  dst.u32be[50] = 0x56697665
+  dst.u32le[54] = 1
+  field = digits +% 36
+  dst.u32le[58] = field
+  index = 0
+  name:
+  c = index
+  invoke flac_mask_tag(c) ?
+  if c >= 97
+    c -%= 32
+  at = index +% 62
+  dst[at] = c
+  index +%= 1
+  guard index >= 34 else name
+  dst.u16be[96] = 0x3078
+  at = 98
+  number:
+  digits -%= 1
+  shift = digits <<% 2
+  c = mask >>% shift
+  c &= 15
+  if c < 10
+    c +%= 48
+    goto store
+  c +%= 87
+  store:
+  dst[at] = c
+  at +%= 1
+  guard digits == 0 else number
 
 # RFC 9639 STREAMINFO. Fixed-block streams declare their intended block size
 # twice; the last frame may be shorter. Zero frame lengths/total mean unknown.
-proc flac_output_header in dst:mutbytes digest:bytes channels:word rate:word bits:word layout:word block:word minFrame:word maxFrame:word total:word written?:word ok = written err =
-surface frame {
-  let len:word, first:word, second:word, fields:word, ch:word, width:word, mask:word, digits:word, size:word, marker:word;
-  len = digest.len;
-  guard 16 <= len else refused;
-  guard 1 <= channels else refused;
-  guard channels <= 8 else refused;
-  guard 1 <= rate else refused;
-  guard rate <= 0xfffff else refused;
-  guard 8 <= bits;
-  guard bits <= 32;
-  width = bits & 7;
-  guard width == 0;
-  guard 16 <= block else refused;
-  guard block <= 65535 else refused;
-  guard minFrame <= maxFrame else refused;
-  guard maxFrame <= 0xffffff else refused;
-  guard total <= 0xfffffffff else refused;
-  invoke output_layout(channels, layout, mask, digits) ?;
-  size = 42;
-  marker = 0x80000022;
-  if mask != 0 {
-    size = digits +% 98;
-    marker = 0x22;
-  }
-  len = dst.len;
-  guard size <= len;
-  bytes.read(first, digest, 0, u64be) else refused;
-  bytes.read(second, digest, 8, u64be) else refused;
-  shl(fields, rate, 44);
-  ch = channels -% 1;
-  shl(ch, ch, 41);
-  fields = fields ^ ch;
-  width = bits -% 1;
-  shl(width, width, 36);
-  fields = fields ^ width;
-  fields = fields ^ total;
-  bytes.write(dst, 0, u32be, 0x664c6143) else refused;
-  bytes.write(dst, 4, u32be, marker) else refused;
-  bytes.write(dst, 8, u16be, block) else refused;
-  bytes.write(dst, 10, u16be, block) else refused;
-  bytes.write(dst, 12, u24be, minFrame) else refused;
-  bytes.write(dst, 15, u24be, maxFrame) else refused;
-  bytes.write(dst, 18, u64be, fields) else refused;
-  bytes.write(dst, 26, u64be, first) else refused;
-  bytes.write(dst, 34, u64be, second) else refused;
-  if mask != 0 {
-    invoke output_comment(dst, mask, digits) ?;
-  }
-  written = size;
-  return ok;
-refused:
-  return err;
-}
-end
+fn flac_output_header(edit dst:mutbytes, digest:bytes, channels rate bits:word, edit layout:word, block minFrame maxFrame total:word) -> written:word
+  let mask digits:word
+  len = digest.len
+  guard 16 <= len
+  guard 1 <= channels
+  guard channels <= 8
+  guard 1 <= rate
+  guard rate <= 0xfffff
+  guard 8 <= bits
+  guard bits <= 32
+  width = bits & 7
+  guard width == 0
+  guard 16 <= block
+  guard block <= 65535
+  guard minFrame <= maxFrame
+  guard maxFrame <= 0xffffff
+  guard total <= 0xfffffffff
+  mask, digits = output_layout(channels, edit layout)?
+  size = 42
+  marker = 0x80000022
+  if mask != 0
+    size = digits +% 98
+    marker = 0x22
+  len = dst.len
+  guard size <= len
+  bytes.read(first, digest, 0, u64be) ?
+  bytes.read(second, digest, 8, u64be) ?
+  fields = rate <<% 44
+  ch = channels -% 1
+  ch <<%= 41
+  fields ^= ch
+  width = bits -% 1
+  width <<%= 36
+  fields = fields ^ width ^ total
+  bytes.write(dst, 0, u32be, 0x664c6143) ?
+  bytes.write(dst, 4, u32be, marker) ?
+  bytes.write(dst, 8, u16be, block) ?
+  bytes.write(dst, 10, u16be, block) ?
+  bytes.write(dst, 12, u24be, minFrame) ?
+  bytes.write(dst, 15, u24be, maxFrame) ?
+  bytes.write(dst, 18, u64be, fields) ?
+  bytes.write(dst, 26, u64be, first) ?
+  bytes.write(dst, 34, u64be, second) ?
+  if mask != 0
+    output_comment(dst, mask, edit digits)?
+  return size

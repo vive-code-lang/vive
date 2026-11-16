@@ -2,184 +2,137 @@ import ../rice.vive
 
 # Sample rows and quantization tables belong to the caller. Rows use native
 # signed 16- or 32-bit elements. Quantization entries are signed 16-bit.
-private proc ffv1_sample in src:bytes i:word cell:word big:word value?:word ok = value err =
-surface frame {
-  let off:word, raw:word;
-  off = i *% cell;
-  if cell == 2 {
-    if big == 0 {
-      raw = src.u16le[off];
-      goto signed16;
-    }
-    raw = src.u16be[off];
-  signed16:
-    sext(value, raw, 16);
-    return ok;
-  }
-  guard cell == 4;
-  if big == 0 {
-    raw = src.u32le[off];
-    goto signed32;
-  }
-  raw = src.u32be[off];
-signed32:
-  sext(value, raw, 32);
-  return ok;
-}
-end
+private fn ffv1_sample(src:bytes, i cell big:word) -> value:word
+  off = i *% cell
+  if cell == 2
+    if big == 0
+      raw = src.u16le[off]
+      goto signed16
+    raw = src.u16be[off]
+    signed16:
+    sext(value, raw, 16)
+    return
+  guard cell == 4
+  if big == 0
+    raw = src.u32le[off]
+    goto signed32
+  raw = src.u32be[off]
+  signed32:
+  sext(value, raw, 32)
 
-private proc ffv1_store_sample in dst:mutbytes i:word cell:word big:word v:word ok = err =
-surface frame {
-  let off:word;
-  off = i *% cell;
-  if cell == 2 {
-    v = v & 65535;
-    if big == 0 {
-      dst.u16le[off] = v;
-      return ok;
-    }
-    dst.u16be[off] = v;
-    return ok;
-  }
-  guard cell == 4;
-  v = v & 0xffffffff;
-  if big == 0 {
-    dst.u32le[off] = v;
-    return ok;
-  }
-  dst.u32be[off] = v;
-  return ok;
-}
-end
+private fn ffv1_store_sample(dst:mutbytes, i cell big:word, edit v:word)
+  off = i *% cell
+  if cell == 2
+    v &= 65535
+    if big == 0
+      dst.u16le[off] = v
+      return
+    dst.u16be[off] = v
+    return
+  guard cell == 4
+  v &= 0xffffffff
+  if big == 0
+    dst.u32le[off] = v
+    return
+  dst.u32be[off] = v
 
-private proc ffv1_quant in q:bytes group:word a:word b:word big:word v?:word ok = v err =
-surface frame {
-  let slot:word, n:word, two:word;
-  two = 2;
-  slot = a -% b;
-  slot = slot & 255;
-  shl(n, group, 8);
-  slot = slot +% n;
-  invoke ffv1_sample(q, slot, two, big, v) ?;
-  return ok;
-}
-end
+private fn ffv1_quant(q:bytes, group a b big:word) -> v:word
+  two = 2
+  slot = a -% b & 255
+  n = group <<% 8
+  slot +%= n
+  v = ffv1_sample(q, slot, two, big)?
 
 # Stable signed order via flipping the high bit, for native int16/int32 rows.
-proc ffv1_pixel in q:bytes big:word left:word lt:word top:word rt:word ll:word tt:word prediction?:word context?:word ok = prediction context err =
-surface frame {
-  let a:word, b:word, low:word, high:word, mid:word, key:word, group:word, t:word, extra:word, zero:word, one:word, two:word, three:word, four:word, q3flag:word, q4flag:word;
-  zero = 0;
-  one = 1;
-  two = 2;
-  three = 3;
-  four = 4;
-  q3flag = 895;
-  q4flag = 1151;
-  a = left ^ 0x8000000000000000;
-  b = top ^ 0x8000000000000000;
-  select.le(low, a, b, left, top);
-  select.le(high, a, b, top, left);
-  mid = left +% top;
-  mid = mid -% lt;
-  key = mid ^ 0x8000000000000000;
-  a = low ^ 0x8000000000000000;
-  select.le(mid, key, a, low, mid);
-  key = mid ^ 0x8000000000000000;
-  b = high ^ 0x8000000000000000;
-  select.le(mid, key, b, mid, high);
-  invoke ffv1_quant(q, zero, left, lt, big, group) ?;
-  invoke ffv1_quant(q, one, lt, top, big, t) ?;
-  group = group +% t;
-  drop(t);
-  invoke ffv1_quant(q, two, top, rt, big, t) ?;
-  group = group +% t;
-  invoke ffv1_sample(q, q3flag, two, big, extra) ?;
-  drop(t);
-  invoke ffv1_sample(q, q4flag, two, big, t) ?;
-  guard extra == 0 -> fourth, five;
-fourth:
-  guard t == 0 -> done, five;
-five:
-  drop(t);
-  invoke ffv1_quant(q, three, ll, left, big, t) ?;
-  group = group +% t;
-  drop(t);
-  invoke ffv1_quant(q, four, tt, top, big, t) ?;
-  group = group +% t;
-done:
-  prediction = mid;
-  context = group;
-  return ok;
-}
-end
+fn ffv1_pixel(q:bytes, big left lt top rt ll tt:word) -> prediction context:word
+  let group t extra:word
+  zero = 0
+  one = 1
+  two = 2
+  three = 3
+  four = 4
+  q3flag = 895
+  q4flag = 1151
+  a = left ^ 0x8000000000000000
+  b = top ^ 0x8000000000000000
+  select.le(low, a, b, left, top)
+  select.le(high, a, b, top, left)
+  mid = left +% top -% lt
+  key = mid ^ 0x8000000000000000
+  a = low ^ 0x8000000000000000
+  select.le(mid, key, a, low, mid)
+  key = mid ^ 0x8000000000000000
+  b = high ^ 0x8000000000000000
+  select.le(mid, key, b, mid, high)
+  group = ffv1_quant(q, zero, left, lt, big)?
+  t = ffv1_quant(q, one, lt, top, big)?
+  group +%= t
+  drop(t)
+  t = ffv1_quant(q, two, top, rt, big)?
+  group +%= t
+  extra = ffv1_sample(q, q3flag, two, big)?
+  drop(t)
+  t = ffv1_sample(q, q4flag, two, big)?
+  guard extra == 0 else five
+  guard t != 0 else done
+  five:
+  drop(t)
+  t = ffv1_quant(q, three, ll, left, big)?
+  group +%= t
+  drop(t)
+  t = ffv1_quant(q, four, tt, top, big)?
+  group +%= t
+  done:
+  prediction = mid
+  context = group
 
-private proc ffv1_neighbors in row:bytes top:bytes x:word cell:word big:word q:bytes tt:word prediction?:word ctx?:word ok = prediction ctx err =
-surface frame {
-  let ll:word, left:word, lt:word, above:word, rt:word, i:word, j:word;
-  i = x +% 1;
-  j = x +% 2;
-  invoke ffv1_sample(row, x, cell, big, ll) ?;
-  invoke ffv1_sample(row, i, cell, big, left) ?;
-  invoke ffv1_sample(top, x, cell, big, lt) ?;
-  invoke ffv1_sample(top, i, cell, big, above) ?;
-  invoke ffv1_sample(top, j, cell, big, rt) ?;
-  invoke ffv1_pixel(q, big, left, lt, above, rt, ll, tt, prediction, ctx) ?;
-  return ok;
-}
-end
+private fn ffv1_neighbors(row top:bytes, x cell big:word, q:bytes, tt:word) -> prediction ctx:word
+  let ll left lt above rt:word
+  i = x +% 1
+  j = x +% 2
+  ll = ffv1_sample(row, x, cell, big)?
+  left = ffv1_sample(row, i, cell, big)?
+  lt = ffv1_sample(top, x, cell, big)?
+  above = ffv1_sample(top, i, cell, big)?
+  rt = ffv1_sample(top, j, cell, big)?
+  prediction, ctx = ffv1_pixel(q, big, left, lt, above, rt, ll, tt)?
 
 # In little-endian VlcState the four fields are already in the Rice ABI order.
-private proc ffv1_ctx_get in bank:bytes context:word big:word value?:word ok = value err =
-surface frame {
-  let off:word, d:word, b:word, c:word, acc:word;
-  shl(off, context, 3);
-  if big == 0 {
-    value = bank.u64le[off];
-    return ok;
-  }
-  acc = bank.u32be[off];
-  off = off +% 4;
-  d = bank.u16be[off];
-  shl(d, d, 32);
-  acc = acc ^ d;
-  off = off +% 2;
-  b = bank[off];
-  shl(b, b, 48);
-  acc = acc ^ b;
-  off = off +% 1;
-  c = bank[off];
-  shl(c, c, 56);
-  acc = acc ^ c;
-  value = acc;
-  return ok;
-}
-end
+private fn ffv1_ctx_get(bank:bytes, context big:word) -> value:word
+  off = context <<% 3
+  if big == 0
+    return bank.u64le[off]
+  acc = bank.u32be[off]
+  off +%= 4
+  d = bank.u16be[off]
+  d <<%= 32
+  acc ^= d
+  off +%= 2
+  b = bank[off]
+  b <<%= 48
+  acc ^= b
+  off +%= 1
+  c = bank[off]
+  c <<%= 56
+  acc ^= c
+  value = acc
 
-private proc ffv1_ctx_set in bank:mutbytes context:word big:word state:word ok = err =
-surface frame {
-  let off:word, part:word;
-  shl(off, context, 3);
-  if big == 0 {
-    bank.u64le[off] = state;
-    return ok;
-  }
-  part = state & 0xffffffff;
-  bank.u32be[off] = part;
-  off = off +% 4;
-  part = state >> 32;
-  part = part & 65535;
-  bank.u16be[off] = part;
-  off = off +% 2;
-  part = state >> 48;
-  part = part & 255;
-  bank[off] = part;
-  off = off +% 1;
-  part = state >> 56;
-  bank[off] = part;
-  return ok;
-}
-end
+private fn ffv1_ctx_set(bank:mutbytes, context big state:word)
+  off = context <<% 3
+  if big == 0
+    bank.u64le[off] = state
+    return
+  part = state & 0xffffffff
+  bank.u32be[off] = part
+  off +%= 4
+  part = state >> 32 & 65535
+  bank.u16be[off] = part
+  off +%= 2
+  part = state >> 48 & 255
+  bank[off] = part
+  off +%= 1
+  part = state >> 56
+  bank[off] = part
 
 private proc ffv1_run_log in index:word log?:word ok = log err =
 surface {
@@ -192,336 +145,279 @@ end
 
 # A new partial byte starts at zero. When appending to a partial byte keep
 # only its already-written high bits. This also zeroes final alignment padding.
-private proc ffv1_write_bits in dst:mutbytes pos:word value:word n:word end?:word ok = end err =
-surface frame {
-  let size:word, at:word, offset:word, free:word, count:word, shift:word, mask:word, part:word, prefix:word, cursor:word, left:word;
-  left = n;
-  size = dst.len;
-  cursor = pos;
-  while left != 0 {
-    at = cursor >> 3;
-    guard at < size;
-    offset = cursor & 7;
-    free = 8 -% offset;
-    select.le(count, left, free, left, free);
-    shift = left -% count;
-    shr(part, value, shift);
-    mask = 1;
-    shl(mask, mask, count);
-    mask = mask -% 1;
-    part = part & mask;
-    shift = free -% count;
-    shl(part, part, shift);
-    if offset != 0 {
-      prefix = dst[at];
-      shr(prefix, prefix, free);
-      shl(prefix, prefix, free);
-      part = part ^ prefix;
-    }
-    dst[at] = part;
-    cursor = cursor +% count;
-    left = left -% count;
-  }
-  end = cursor;
-  return ok;
-}
-end
+private fn ffv1_write_bits(dst:mutbytes, pos value n:word) -> end:word
+  left = n
+  size = dst.len
+  cursor = pos
+  while left != 0
+    at = cursor >> 3
+    guard at < size
+    offset = cursor & 7
+    free = 8 -% offset
+    select.le(count, left, free, left, free)
+    shift = left -% count
+    part = value >>% shift
+    mask = 1
+    mask <<%= count
+    mask -%= 1
+    part &= mask
+    shift = free -% count
+    part <<%= shift
+    if offset != 0
+      prefix = dst[at]
+      prefix >>%= free
+      prefix <<%= free
+      part ^= prefix
+    dst[at] = part
+    cursor +%= count
+    left -%= count
+  end = cursor
 
-private proc ffv1_read_bits in src:bytes pos:word stop:word n:word value?:word end?:word ok = value end err =
-surface frame {
-  let avail:word, off:word, octet:word, free:word, count:word, shift:word, mask:word, cursor:word, acc:word, left:word;
-  left = n;
-  guard pos <= stop;
-  avail = stop -% pos;
-  guard left <= avail;
-  cursor = pos;
-  acc = 0;
-  while left != 0 {
-    off = cursor >> 3;
-    octet = src[off];
-    free = cursor & 7;
-    free = 8 -% free;
-    select.le(count, left, free, left, free);
-    shift = free -% count;
-    shr(octet, octet, shift);
-    mask = 1;
-    shl(mask, mask, count);
-    mask = mask -% 1;
-    octet = octet & mask;
-    shl(acc, acc, count);
-    acc = acc ^ octet;
-    left = left -% count;
-    cursor = cursor +% count;
-  }
-  value = acc;
-  end = cursor;
-  return ok;
-}
-end
+private fn ffv1_read_bits(src:bytes, pos stop n:word) -> value end:word
+  left = n
+  guard pos <= stop
+  avail = stop -% pos
+  guard left <= avail
+  cursor = pos
+  acc = 0
+  while left != 0
+    off = cursor >> 3
+    octet = src[off]
+    free = cursor & 7
+    free = 8 -% free
+    select.le(count, left, free, left, free)
+    shift = free -% count
+    octet >>%= shift
+    mask = 1
+    mask <<%= count
+    mask -%= 1
+    octet &= mask
+    acc <<%= count
+    acc ^= octet
+    left -%= count
+    cursor +%= count
+  value = acc
+  end = cursor
 
-private proc ffv1_emit_run in dst:mutbytes pos:word index:word run:word interrupted:word end?:word next?:word ok = end next err =
-surface frame {
-  let log:word, step:word, n:word, p:word, one:word, result0:word, copy1:word;
-  one = 1;
-  p = pos;
-again:
-  invoke ffv1_run_log(index, result0) ?;
-  log = result0;
-  drop(result0);
-  step = 1;
-  shl(step, step, log);
-  if step <= run {
-    copy1 = one;
-    invoke ffv1_write_bits(dst, p, one, copy1, result0) ?;
-    p = result0;
-    drop(result0);
-    run = run -% step;
-    index = index +% 1;
-    goto again;
-  }
-  if interrupted != 0 {
-    n = log +% 1;
-    invoke ffv1_write_bits(dst, p, run, n, result0) ?;
-    p = result0;
-    drop(result0);
-    guard index == 0 -> done, down;
-  down:
-    index = index -% 1;
-    goto done;
-  }
-  guard run == 0 -> done, leftover;
-leftover:
-  copy1 = one;
-  invoke ffv1_write_bits(dst, p, one, copy1, result0) ?;
-  p = result0;
-  drop(result0);
-done:
-  end = p;
-  next = index;
-  return ok;
-}
-end
+private fn ffv1_emit_run(edit dst:mutbytes, pos:word, edit index run:word, interrupted:word) -> end next:word
+  let result0:word
+  one = 1
+  p = pos
+  again:
+  invoke ffv1_run_log(index, result0) ?
+  log = result0
+  drop(result0)
+  step = 1
+  step <<%= log
+  if step <= run
+    copy1 = one
+    result0 = ffv1_write_bits(dst, p, one, copy1)?
+    p = result0
+    drop(result0)
+    run -%= step
+    index +%= 1
+    goto again
+  if interrupted != 0
+    n = log +% 1
+    result0 = ffv1_write_bits(dst, p, run, n)?
+    p = result0
+    drop(result0)
+    guard index != 0 else done
+    index -%= 1
+    goto done
+  guard run != 0 else done
+  copy1 = one
+  result0 = ffv1_write_bits(dst, p, one, copy1)?
+  p = result0
+  drop(result0)
+  done:
+  end = p
+  next = index
 
 # The immutable encoder rows start at sample[-2], top[-1], and older[0].
-proc ffv1_line_put in row:bytes top:bytes older:bytes q:bytes bank:mutbytes dst:mutbytes w:word cell:word big:word bits:word start:word run_index:word end?:word next?:word symbols?:word ok = end next symbols err =
-surface frame {
-  let x:word, pos:word, run:word, mode:word, pred:word, ctx:word, sample:word, diff:word, key:word, off:word, state:word, wire:word, n:word, updated:word, count:word, mask:word, sign:word, zero:word, one:word, bound:word, result0:word, result1:word, result2:word;
-  zero = 0;
-  one = 1;
-  bound = 31;
-  guard bits <= 19;
-  if cell != 2 {
-    guard cell == 4;
-  }
-  x = 0;
-  pos = start;
-  run = 0;
-  mode = 0;
-  count = 0;
-  guard bits == 0 -> done, initialize;
-initialize:
-  sign = 1;
-  key = bits -% 1;
-  shl(sign, sign, key);
-  shl(mask, sign, 1);
-  mask = mask -% 1;
-  while x != w {
-    invoke ffv1_sample(older, x, cell, big, result0) ?;
-    sample = result0;
-    drop(result0);
-    invoke ffv1_neighbors(row, top, x, cell, big, q, sample, result0, result1) ?;
-    pred = result0;
-    drop(result0);
-    ctx = result1;
-    drop(result1);
-    off = x +% 2;
-    drop(sample);
-    invoke ffv1_sample(row, off, cell, big, sample) ?;
-    diff = sample -% pred;
-    key = ctx >> 63;
-    if key != 0 {
-      ctx = 0 -% ctx;
-      diff = 0 -% diff;
-    }
-    diff = diff & mask;
-    diff = diff ^ sign;
-    diff = diff -% sign;
-    if ctx == 0 {
-      mode = 1;
-    }
-    guard mode == 0 -> emit, zero_test;
-  zero_test:
-    if diff == 0 {
-      run = run +% 1;
-      goto advance;
-    }
-    invoke ffv1_emit_run(dst, pos, run_index, run, one, result0, result1) ?;
-    pos = result0;
-    drop(result0);
-    run_index = result1;
-    drop(result1);
-    run = 0;
-    mode = 0;
-    guard diff < 0x8000000000000000 -> positive, emit;
-  positive:
-    diff = diff -% 1;
-  emit:
-    invoke ffv1_ctx_get(bank, ctx, big, result0) ?;
-    state = result0;
-    drop(result0);
-    invoke ffv1_rice_put(diff, bits, state, bound, result0, result1, result2) ?;
-    wire = result0;
-    drop(result0);
-    n = result1;
-    drop(result1);
-    updated = result2;
-    drop(result2);
-    invoke ffv1_write_bits(dst, pos, wire, n, result0) ?;
-    pos = result0;
-    drop(result0);
-    invoke ffv1_ctx_set(bank, ctx, big, updated) ?;
-    count = count +% 1;
-  advance:
-    x = x +% 1;
-  }
-  guard mode == 0 -> done, tail;
-tail:
-  invoke ffv1_emit_run(dst, pos, run_index, run, zero, result0, result1) ?;
-  pos = result0;
-  drop(result0);
-  run_index = result1;
-  drop(result1);
-done:
-  end = pos;
-  next = run_index;
-  symbols = count;
-  return ok;
-}
-end
+fn ffv1_line_put(row top older q:bytes, edit bank dst:mutbytes, w cell big bits start:word, edit run_index:word) -> end next symbols:word
+  let result0 result1 result2:word
+  zero = 0
+  one = 1
+  bound = 31
+  guard bits <= 19
+  if cell != 2
+    guard cell == 4
+  x = 0
+  pos = start
+  run = 0
+  mode = 0
+  count = 0
+  guard bits != 0 else done
+  sign = 1
+  key = bits -% 1
+  sign <<%= key
+  mask = sign <<% 1
+  mask -%= 1
+  while x != w
+    result0 = ffv1_sample(older, x, cell, big)?
+    sample = result0
+    drop(result0)
+    result0, result1 = ffv1_neighbors(row, top, x, cell, big, q, sample)?
+    pred = result0
+    drop(result0)
+    ctx = result1
+    drop(result1)
+    off = x +% 2
+    drop(sample)
+    sample = ffv1_sample(row, off, cell, big)?
+    diff = sample -% pred
+    key = ctx >> 63
+    if key != 0
+      ctx = 0 -% ctx
+      diff = 0 -% diff
+    diff = (diff & mask ^ sign) -% sign
+    if ctx == 0
+      mode = 1
+    guard mode != 0 else emit
+    if diff == 0
+      run +%= 1
+      goto advance
+    result0, result1 = ffv1_emit_run(edit dst, pos, edit run_index, edit run, one)?
+    pos = result0
+    drop(result0)
+    run_index = result1
+    drop(result1)
+    run = 0
+    mode = 0
+    guard diff < 0x8000000000000000 else emit
+    diff -%= 1
+    emit:
+    result0 = ffv1_ctx_get(bank, ctx, big)?
+    state = result0
+    drop(result0)
+    result0, result1, result2 = ffv1_rice_put(diff, bits, state, bound)?
+    wire = result0
+    drop(result0)
+    n = result1
+    drop(result1)
+    updated = result2
+    drop(result2)
+    result0 = ffv1_write_bits(dst, pos, wire, n)?
+    pos = result0
+    drop(result0)
+    ffv1_ctx_set(bank, ctx, big, updated)?
+    count +%= 1
+    advance:
+    x +%= 1
+  guard mode != 0 else done
+  result0, result1 = ffv1_emit_run(edit dst, pos, edit run_index, edit run, zero)?
+  pos = result0
+  drop(result0)
+  run_index = result1
+  drop(result1)
+  done:
+  end = pos
+  next = run_index
+  symbols = count
 
 # The decoder reuses the outgoing row as its second previous row. Read its
 # current element before overwriting it. Mutability is represented only once.
-proc ffv1_line_get in row:mutbytes top:bytes q:bytes bank:mutbytes src:bytes w:word cell:word big:word bits:word start:word stop:word run_index:word end?:word next?:word symbols?:word ok = end next symbols err =
-surface frame {
-  let x:word, pos:word, run:word, mode:word, pred:word, ctx:word, sign:word, diff:word, i:word, state:word, n:word, updated:word, count:word, mask:word, log:word, flag:word, k:word, sample:word, physical:word, adjust:word, one:word, two:word, result0:word, result1:word, result2:word;
-  one = 1;
-  two = 2;
-  guard bits <= 19;
-  if cell != 2 {
-    guard cell == 4;
-  }
-  guard start <= stop;
-  physical = src.len;
-  n = stop >> 3;
-  k = stop & 7;
-  select.eq(k, k, 0, 0, 1);
-  n = n +% k;
-  guard n <= physical;
-  x = 0;
-  pos = start;
-  run = 0;
-  mode = 0;
-  count = 0;
-  mask = 1;
-  shl(mask, mask, bits);
-  mask = mask -% 1;
-  while x != w {
-    i = x +% 2;
-    if bits == 0 {
-      sample = 0;
-      goto store;
-    }
-    invoke ffv1_sample(row, i, cell, big, result0) ?;
-    sample = result0;
-    drop(result0);
-    invoke ffv1_neighbors(row, top, x, cell, big, q, sample, result0, result1) ?;
-    pred = result0;
-    drop(result0);
-    ctx = result1;
-    drop(result1);
-    sign = ctx >> 63;
-    if sign != 0 {
-      ctx = 0 -% ctx;
-    }
-    if mode == 0 {
-      guard ctx == 0 -> enter_run, residual;
-    enter_run:
-      mode = 1;
-    }
-    guard mode == 0 -> residual, active;
-  active:
-    guard run == 0 -> run_mode, length;
-  run_mode:
-    guard mode == 1 -> run_tag, interrupted;
-  run_tag:
-    invoke ffv1_run_log(run_index, result0) ?;
-    log = result0;
-    drop(result0);
-    invoke ffv1_read_bits(src, pos, stop, one, result0, result1) ?;
-    flag = result0;
-    drop(result0);
-    pos = result1;
-    drop(result1);
-    if flag != 0 {
-      run = 1;
-      shl(run, run, log);
-      k = w -% x;
-      guard run <= k -> index_up, length;
-    index_up:
-      run_index = run_index +% 1;
-      goto length;
-    }
-    drop(run);
-    invoke ffv1_read_bits(src, pos, stop, log, run, result1) ?;
-    pos = result1;
-    drop(result1);
-    mode = 2;
-    guard run_index == 0 -> length, index_down;
-  index_down:
-    run_index = run_index -% 1;
-  length:
-    guard run == 0 -> interrupted, prediction;
-  prediction:
-    run = run -% 1;
-    diff = 0;
-    goto apply;
-  interrupted:
-    adjust = 1;
-    mode = 0;
-    goto read_symbol;
-  residual:
-    adjust = 0;
-  read_symbol:
-    invoke ffv1_ctx_get(bank, ctx, big, result0) ?;
-    state = result0;
-    drop(result0);
-    drop(n);
-    invoke ffv1_rice_get(src, pos, stop, bits, state, result0, n, result2) ?;
-    diff = result0;
-    drop(result0);
-    updated = result2;
-    drop(result2);
-    invoke ffv1_ctx_set(bank, ctx, big, updated) ?;
-    pos = pos +% n;
-    count = count +% 1;
-    guard adjust == 0 -> apply, unfold;
-  unfold:
-    guard diff < 0x8000000000000000 -> up, apply;
-  up:
-    diff = diff +% 1;
-  apply:
-    if sign != 0 {
-      diff = 0 -% diff;
-    }
-    sample = pred +% diff;
-    sample = sample & mask;
-  store:
-    invoke ffv1_store_sample(row, i, cell, big, sample) ?;
-    x = x +% 1;
-  }
-  end = pos;
-  next = run_index;
-  symbols = count;
-  return ok;
-}
-end
+fn ffv1_line_get(edit row:mutbytes, top q:bytes, edit bank:mutbytes, src:bytes, w cell big bits start stop:word, edit run_index:word) -> end next symbols:word
+  let result0 result1 result2:word
+  one = 1
+  two = 2
+  guard bits <= 19
+  if cell != 2
+    guard cell == 4
+  guard start <= stop
+  physical = src.len
+  n = stop >> 3
+  k = stop & 7
+  select.eq(k, k, 0, 0, 1)
+  n +%= k
+  guard n <= physical
+  x = 0
+  pos = start
+  run = 0
+  mode = 0
+  count = 0
+  mask = 1
+  mask <<%= bits
+  mask -%= 1
+  while x != w
+    i = x +% 2
+    if bits == 0
+      sample = 0
+      goto store
+    result0 = ffv1_sample(row, i, cell, big)?
+    sample = result0
+    drop(result0)
+    result0, result1 = ffv1_neighbors(row, top, x, cell, big, q, sample)?
+    pred = result0
+    drop(result0)
+    ctx = result1
+    drop(result1)
+    sign = ctx >> 63
+    if sign != 0
+      ctx = 0 -% ctx
+    if mode == 0
+      guard ctx == 0 else residual
+      mode = 1
+    guard mode != 0 else residual
+    guard run == 0 else length
+    guard mode == 1 else interrupted
+    invoke ffv1_run_log(run_index, result0) ?
+    log = result0
+    drop(result0)
+    result0, result1 = ffv1_read_bits(src, pos, stop, one)?
+    flag = result0
+    drop(result0)
+    pos = result1
+    drop(result1)
+    if flag != 0
+      run = 1
+      run <<%= log
+      k = w -% x
+      guard run <= k else length
+      run_index +%= 1
+      goto length
+    drop(run)
+    run, result1 = ffv1_read_bits(src, pos, stop, log)?
+    pos = result1
+    drop(result1)
+    mode = 2
+    guard run_index != 0 else length
+    run_index -%= 1
+    length:
+    guard run != 0 else interrupted
+    run -%= 1
+    diff = 0
+    goto apply
+    interrupted:
+    adjust = 1
+    mode = 0
+    goto read_symbol
+    residual:
+    adjust = 0
+    read_symbol:
+    result0 = ffv1_ctx_get(bank, ctx, big)?
+    state = result0
+    drop(result0)
+    drop(n)
+    result0, n, result2 = ffv1_rice_get(src, pos, stop, bits, state)?
+    diff = result0
+    drop(result0)
+    updated = result2
+    drop(result2)
+    ffv1_ctx_set(bank, ctx, big, updated)?
+    pos +%= n
+    count +%= 1
+    guard adjust != 0 else apply
+    guard diff < 0x8000000000000000 else apply
+    diff +%= 1
+    apply:
+    if sign != 0
+      diff = 0 -% diff
+    sample = pred +% diff & mask
+    store:
+    ffv1_store_sample(row, i, cell, big, edit sample)?
+    x +%= 1
+  end = pos
+  next = run_index
+  symbols = count

@@ -3,85 +3,63 @@ import ../bsf/packet.vive
 # Stream copy starts with a key picture unless the user asks for initial
 # non-key packets. On the one-VOP-per-packet ASP profile, the two bits after
 # 00 00 01 b6 identify an intra-coded picture, as in the MPEG-4 parser.
-proc mkv_m4v_picture in src:bytes pos:word length:word kind?:word ok = kind err =
-surface frame {
-  let n:word, end:word, left:word, word:word, type:word;
-  n = src.len;
-  guard pos <= n;
-  left = n -% pos;
-  guard length <= left;
-  end = pos +% length;
-  type = 4;
-scan:
-  left = end -% pos;
-  if !(left < 4) {
-    word = src.u32be[pos];
-    if word == 0x000001b6 {
-      guard type == 4;
-      guard 4 < left;
-      pos = pos +% 4;
-      word = src[pos];
-      type = word >> 6;
-    }
-    pos = pos +% 1;
-    goto scan;
-  }
-  kind = type;
-  return ok;
-}
-end
+fn mkv_m4v_picture(src:bytes, edit pos:word, length:word) -> kind:word
+  n = src.len
+  guard pos <= n
+  left = n -% pos
+  guard length <= left
+  end = pos +% length
+  type = 4
+  scan:
+  left = end -% pos
+  if left >= 4
+    word = src.u32be[pos]
+    if word == 0x000001b6
+      guard type == 4
+      guard 4 < left
+      pos +%= 4
+      word = src[pos]
+      type = word >> 6
+    pos +%= 1
+    goto scan
+  kind = type
 
 # Mode 0 is a raw MPEG-4 copy. dump_extra mode 1 runs on key frames, mode 2 on
 # all frames. If a packet already begins with CodecPrivate, never duplicate it.
-proc mkv_m4v_views in src:bytes private:bytes at:word size:word privateAt:word privateLen:word key:word started:word mode:word emit?:word prefix?:word ok = emit prefix err =
-surface frame {
-  let n:word, room:word, pos:word, kind:word, all:word;
-  n = src.len;
-  guard at <= n;
-  room = n -% at;
-  guard size <= room;
-  n = private.len;
-  guard privateAt <= n;
-  room = n -% privateAt;
-  guard privateLen <= room;
-  guard mode <= 2;
-  guard started == 0 -> inspect, ongoing;
-ongoing:
-  guard mode == 1 -> inspect, filter;
-inspect:
-  pos = at;
-  invoke mkv_m4v_picture(src, pos, size, kind) ?;
-  guard kind == 4 -> admission, picture;
-picture:
-  if kind == 0 {
-    key = 1;
-    goto admission;
-  }
-  key = 0;
-admission:
-  guard started == 0 -> first, filter;
-first:
-  guard key == 0 -> skip, filter;
-filter:
-  if mode != 0 {
-    all = mode -% 1;
-    invoke bsf_prefix(src, at, size, private, privateAt, privateLen, all, key, prefix) ?;
-    emit = 1;
-    return ok;
-  }
-  emit = 1;
-  prefix = 0;
-  return ok;
-skip:
-  emit = 0;
-  prefix = 0;
-  return ok;
-}
-end
+fn mkv_m4v_views(src private:bytes, at size privateAt privateLen:word, edit key:word, started mode:word) -> emit prefix:word
+  let kind:word
+  n = src.len
+  guard at <= n
+  room = n -% at
+  guard size <= room
+  n = private.len
+  guard privateAt <= n
+  room = n -% privateAt
+  guard privateLen <= room
+  guard mode <= 2
+  guard started != 0 else inspect
+  guard mode == 1 else filter
+  inspect:
+  pos = at
+  kind = mkv_m4v_picture(src, edit pos, size)?
+  guard kind != 4 else admission
+  if kind == 0
+    key = 1
+    goto admission
+  key = 0
+  admission:
+  guard started == 0 else filter
+  guard key != 0 else skip
+  filter:
+  if mode != 0
+    all = mode -% 1
+    prefix = bsf_prefix(src, at, size, private, privateAt, privateLen, all, key)?
+    emit = 1
+    return
+  return 1, 0
+  skip:
+  emit = 0
+  prefix = 0
 
-proc mkv_m4v_copy in src:bytes at:word size:word privateAt:word privateLen:word key:word started:word mode:word emit?:word prefix?:word ok = emit prefix err =
-surface frame {
-  invoke mkv_m4v_views(src, src, at, size, privateAt, privateLen, key, started, mode, emit, prefix) ?;
-  return ok;
-}
-end
+fn mkv_m4v_copy(src:bytes, at size privateAt privateLen:word, edit key:word, started mode:word) -> emit prefix:word
+  emit, prefix = mkv_m4v_views(src, src, at, size, privateAt, privateLen, edit key, started, mode)?

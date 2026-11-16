@@ -5,86 +5,69 @@ import profile.vive
 
 # Continue the registered parser on one borrowed fragment. The rolling prefix
 # and the byte count survive input boundaries, including splits inside fields.
-proc dnxhd_frame_end in input:bytes rolling:word found:word cursor:word left:word width:word height:word state?:word started?:word position?:word remaining?:word w?:word h?:word boundary?:word ok = state started position remaining w h boundary err =
-surface frame {
-  let n:word, i:word, byte:word, prefix:word, cid:word, frame:word, next:word, tail:word;
-  n = input.len;
-  i = 0;
-  next = 0 -% 100;
-  guard found == 0 -> scan, resume;
-scan:
-  guard i < n -> scan_byte, publish;
-scan_byte:
-  byte = input[i];
-  shl(rolling, rolling, 8);
-  rolling = rolling | byte;
-  i = i +% 1;
-  prefix = rolling & 0xffffffffff00;
-  invoke dnxhd_prefix(prefix) -> start, scan;
-start:
-  found = 1;
-  cursor = 0;
-  left = 0;
-resume:
-  if left == 0 {
-    guard n == 0 -> eof, fields;
-  eof:
-    next = 0;
-    goto publish;
-  fields:
-    guard i < n -> field, publish;
-  field:
-    byte = input[i];
-    shl(rolling, rolling, 8);
-    rolling = rolling | byte;
-    cursor = cursor +% 1;
-    cursor = cursor & 0xffffffff;
-    if cursor == 24 {
-      height = rolling >> 32;
-      height = height & 0xffff;
-      goto advance;
-    }
-    if cursor == 26 {
-      width = rolling >> 32;
-      width = width & 0xffff;
-      goto advance;
-    }
-    guard cursor == 42 -> read_cid, advance;
-  read_cid:
-    cid = rolling >> 32;
-    invoke dnxhd_frame_size(cid, width, height, frame) -> sized, advance;
-  advance:
-    i = i +% 1;
-    goto fields;
-  sized:
-    left = frame +% i;
-    left = left -% 47;
-    guard left <= n -> complete, partial;
-  partial:
-    tail = n -% i;
-    cursor = cursor +% tail;
-    cursor = cursor & 0xffffffff;
-    rolling = 0 -% 1;
-    goto consume;
-  }
-  guard left <= n -> complete, consume;
-consume:
-  left = left -% n;
-  goto publish;
-complete:
-  next = left;
-  rolling = 0 -% 1;
-  found = 0;
-  cursor = 0;
-  left = 0;
-publish:
-  state = rolling;
-  started = found;
-  position = cursor;
-  remaining = left;
-  w = width;
-  h = height;
-  boundary = next;
-  return ok;
-}
-end
+fn dnxhd_frame_end(input:bytes, edit rolling found cursor left width height:word) -> state started position remaining w h boundary:word
+  let frame:word
+  n = input.len
+  i = 0
+  next = 0 -% 100
+  guard found == 0 else resume
+  scan:
+  guard i < n else publish
+  byte = input[i]
+  rolling <<%= 8
+  rolling |= byte
+  i +%= 1
+  prefix = rolling & 0xffffffffff00
+  invoke dnxhd_prefix(prefix) -> start, scan
+  start:
+  found = 1
+  cursor = 0
+  left = 0
+  resume:
+  if left == 0
+    guard n == 0 else fields
+    next = 0
+    goto publish
+    fields:
+    guard i < n else publish
+    byte = input[i]
+    rolling <<%= 8
+    rolling |= byte
+    cursor = cursor +% 1 & 0xffffffff
+    if cursor == 24
+      height = rolling >> 32 & 0xffff
+      goto advance
+    if cursor == 26
+      width = rolling >> 32 & 0xffff
+      goto advance
+    guard cursor == 42 else advance
+    cid = rolling >> 32
+    invoke dnxhd_frame_size(cid, width, height, frame) -> sized, advance
+    advance:
+    i +%= 1
+    goto fields
+    sized:
+    left = frame +% i -% 47
+    guard left > n else complete
+    tail = n -% i
+    cursor = cursor +% tail & 0xffffffff
+    rolling = 0 -% 1
+    goto consume
+  guard left > n else complete
+  consume:
+  left -%= n
+  goto publish
+  complete:
+  next = left
+  rolling = 0 -% 1
+  found = 0
+  cursor = 0
+  left = 0
+  publish:
+  state = rolling
+  started = found
+  position = cursor
+  remaining = left
+  w = width
+  h = height
+  boundary = next

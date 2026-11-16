@@ -12,160 +12,116 @@ surface {
 }
 end
 
-proc wv_file_probe in data:bytes score?:word ok = score err =
-surface frame {
-  let size:word, payload:word, version:word;
-  size = data.len;
-  guard 32 < size else absent;
-  invoke declared_block(data, payload) else absent;
-  bytes.read(version, data, 8, u16le) else absent;
-  guard 0x402 <= version else absent;
-  guard version <= 0x410 else absent;
-  score = 100;
-  return ok;
-absent:
-  score = 0;
-  return ok;
-}
-end
+fn wv_file_probe(data:bytes) -> score:word
+  let payload:word
+  size = data.len
+  guard 32 < size else absent
+  invoke declared_block(data, payload) else absent
+  bytes.read(version, data, 8, u16le) else absent
+  guard 0x402 <= version else absent
+  guard version <= 0x410 else absent
+  return 100
+  absent:
+  score = 0
 
-proc wv_file_block in data:bytes payload?:word version?:word total?:word pts?:word samples?:word flags?:word ok = payload version total pts samples flags err =
-surface frame {
-  let size:word, p:word, v:word, n:word, at:word, count:word, mode:word;
-  size = data.len;
-  guard 32 <= size;
-  invoke declared_block(data, p) ?;
-  v = data.u16le[8];
-  n = data.u32le[12];
-  at = data.u32le[16];
-  count = data.u32le[20];
-  mode = data.u32le[24];
-  payload = p;
-  version = v;
-  total = n;
-  pts = at;
-  samples = count;
-  flags = mode;
-  return ok;
-}
-end
+fn wv_file_block(data:bytes) -> payload version total pts samples flags:word
+  let p:word
+  size = data.len
+  guard 32 <= size
+  invoke declared_block(data, p) ?
+  v = data.u16le[8]
+  n = data.u32le[12]
+  at = data.u32le[16]
+  count = data.u32le[20]
+  mode = data.u32le[24]
+  payload = p
+  version = v
+  total = n
+  pts = at
+  samples = count
+  flags = mode
 
 # Inspect metadata from the held first block. Using its actual bytes also
 # permits a custom-rate or multi-block recording to arrive over a pipe.
-private proc read_metadata in data:bytes start:word rate:word factor:word count:word mask:word ok = err =
-surface frame {
-  let limit:word, at:word, id:word, key:word, data_at:word, size:word, padded:word, next:word, status:word, b:word, custom_rate:word, channels:word, speakers:word, consumed:word, known:word;
-  limit = data.len;
-  at = start;
-  while at != limit {
-    invoke wv_record(data, at, id, data_at, size, padded, next, status) ?;
-    guard status == 0;
-    at = data_at;
-    drop(data_at);
-    drop(padded);
-    drop(status);
-    key = id & 0x3f;
-    if key == 13 {
-      invoke wv_channel_fields(data, at, size, mask, channels, speakers, consumed, known) ?;
-      guard known == 1;
-      count = channels;
-      mask = speakers;
-      drop(channels);
-      drop(speakers);
-      drop(consumed);
-      drop(known);
-      goto advance;
-    }
-    if key == 14 {
-      guard 1 < size;
-      b = data.u8[at];
-      b = b & 31;
-      shl(factor, 1, b);
-      goto advance;
-    }
-    guard key == 0x27 -> custom, advance;
-  custom:
-    invoke wv_custom_rate(data[at,size], 0, custom_rate) ?;
-    rate = custom_rate;
-    drop(custom_rate);
-  advance:
-    at = next;
-    drop(next);
-    drop(size);
-    drop(id);
-  }
-  return ok;
-}
-end
+private fn read_metadata(data:bytes, start:word, edit rate factor count mask:word)
+  let id data_at size padded next status custom_rate channels speakers consumed known:word
+  limit = data.len
+  at = start
+  while at != limit
+    id, data_at, size, padded, next, status = wv_record(data, at)?
+    guard status == 0
+    at = data_at
+    drop data_at, padded, status
+    key = id & 0x3f
+    if key == 13
+      channels, speakers, consumed, known = wv_channel_fields(data, at, size, mask)?
+      guard known == 1
+      count = channels
+      mask = speakers
+      drop channels, speakers, consumed, known
+      goto advance
+    if key == 14
+      guard 1 < size
+      b = data.u8[at]
+      b &= 31
+      factor = 1 <<% b
+      goto advance
+    guard key == 0x27 else advance
+    invoke wv_custom_rate(data[at,size], 0, custom_rate) ?
+    rate = custom_rate
+    drop(custom_rate)
+    advance:
+    at = next
+    drop next, size, id
 
 # A seek-independent ordinary stream declares its parameters in the header.
 # Only DSD, custom rates and unknown multi-block channel counts need a payload.
-proc wv_file_needs_metadata in flags:word prior_channels:word needed?:word ok = needed err =
-surface {
-  if (flags >> 31) != 0 || ((flags >> 23) & 15) == 15 { return 1; }
-  if (flags & 0x1800) != 0x1800 && prior_channels == 0 { return 1; }
-  return 0;
-}
-end
+fn wv_file_needs_metadata(flags prior_channels:word) -> needed:word
+  if (flags >> 31) != 0 || ((flags >> 23) & 15) == 15 return 1
+  if (flags & 0x1800) != 0x1800 && prior_channels == 0 return 1
+  return 0
 
-proc wv_file_parameters in data:bytes body:word first:word flags:word prev_rate:word prev_count:word prev_mask:word prev_depth:word hz?:word channels?:word speakers?:word bits?:word ok = hz channels speakers bits err =
-surface frame {
-  let rate:word, factor:word, count:word, mask:word, depth:word, dsd:word, mode:word, multi:word, tmp:word, requested:word, needed:word;
-  dsd = flags >> 31;
-  mode = flags & 3;
-  mode = mode +% 1;
-  shl(depth, mode, 3);
-  select.eq(depth, dsd, 0, depth, 0);
-  select.eq(factor, dsd, 0, 1, 4);
-  mode = flags & 4;
-  select.eq(count, mode, 0, 2, 1);
-  select.eq(mask, mode, 0, 3, 4);
-  multi = flags & 0x1800;
-  if multi != 0x1800 {
-    count = prev_count;
-    mask = prev_mask;
-  }
-  rate = flags >> 23;
-  rate = rate & 15;
-  invoke wv_standard_rate(rate) ?;
-  guard first == 0 -> resolve, metadata;
-metadata:
-  invoke wv_file_needs_metadata(flags, prev_count, needed) ?;
-  guard needed == 0 -> resolve, inspect;
-inspect:
-  invoke read_metadata(data, body, rate, factor, count, mask) ?;
-  guard 0 < rate;
-  tmp = rate *% factor;
-  guard tmp < 0x7fffffff;
-resolve:
-  requested = rate *% factor;
-  select.eq(prev_depth, prev_depth, 0, depth, prev_depth);
-  select.eq(prev_count, prev_count, 0, count, prev_count);
-  select.eq(prev_mask, prev_mask, 0, mask, prev_mask);
-  select.eq(prev_rate, prev_rate, 0, requested, prev_rate);
-  guard flags == 0 -> commit, depth_ok;
-depth_ok:
-  guard depth == prev_depth;
-  if multi == 0x1800 {
-    guard count == prev_count;
-  }
-  guard rate == 0 -> commit, modulation;
-modulation:
-  guard dsd == 0 -> match_rate, commit;
-match_rate:
-  guard requested == prev_rate;
-commit:
-  hz = prev_rate;
-  channels = prev_count;
-  speakers = prev_mask;
-  bits = prev_depth;
-  return ok;
-}
-end
+fn wv_file_parameters(data:bytes, body first flags:word, edit prev_rate prev_count prev_mask prev_depth:word) -> hz channels speakers bits:word
+  let needed:word
+  dsd = flags >> 31
+  mode = (flags & 3) +% 1
+  depth = mode <<% 3
+  select.eq(depth, dsd, 0, depth, 0)
+  select.eq(factor, dsd, 0, 1, 4)
+  mode = flags & 4
+  select.eq(count, mode, 0, 2, 1)
+  select.eq(mask, mode, 0, 3, 4)
+  multi = flags & 0x1800
+  if multi != 0x1800
+    count = prev_count
+    mask = prev_mask
+  rate = flags >> 23 & 15
+  wv_standard_rate(edit rate)?
+  guard first != 0 else resolve
+  invoke wv_file_needs_metadata(flags, prev_count, needed) ?
+  guard needed != 0 else resolve
+  read_metadata(data, body, edit rate, edit factor, edit count, edit mask)?
+  guard 0 < rate
+  tmp = rate *% factor
+  guard tmp < 0x7fffffff
+  resolve:
+  requested = rate *% factor
+  select.eq(prev_depth, prev_depth, 0, depth, prev_depth)
+  select.eq(prev_count, prev_count, 0, count, prev_count)
+  select.eq(prev_mask, prev_mask, 0, mask, prev_mask)
+  select.eq(prev_rate, prev_rate, 0, requested, prev_rate)
+  guard flags != 0 else commit
+  guard depth == prev_depth
+  if multi == 0x1800
+    guard count == prev_count
+  guard rate != 0 else commit
+  guard dsd == 0 else commit
+  guard requested == prev_rate
+  commit:
+  hz = prev_rate
+  channels = prev_count
+  speakers = prev_mask
+  bits = prev_depth
 
-proc wv_file_cookie in dst:mutbytes version:word ok = err =
-surface frame {
-  dst.u16le[0] = version;
-  return ok;
-}
-end
+fn wv_file_cookie(dst:mutbytes, version:word)
+  dst.u16le[0] = version

@@ -10,242 +10,192 @@ table ntsc_rates u8
   24 30 60 12 15 48
 end
 
-private proc standard_rate in j:word n?:word d?:word ok = n d err =
-surface frame {
-  let k:word, v:word;
-  if j < 360 {
-    n = j +% 1;
-    d = 12;
-    return ok;
-  }
-  if j < 390 {
-    n = j -% 329;
-    d = 1;
-    return ok;
-  }
-  if j < 393 {
-    k = j -% 390;
-    v = k;
-    invoke high_rates(v) ?;
-    n = v;
-    d = 1;
-    return ok;
-  }
-  k = j -% 393;
-  v = k;
-  invoke ntsc_rates(v) ?;
-  n = v *% 1000;
-  d = 1001;
-  return ok;
-}
-end
+private fn standard_rate(j:word) -> n d:word
+  if j < 360
+    n = j +% 1
+    d = 12
+    return
+  if j < 390
+    n = j -% 329
+    d = 1
+    return
+  if j < 393
+    k = j -% 390
+    v = k
+    invoke high_rates(v) ?
+    return v, 1
+  k = j -% 393
+  v = k
+  invoke ntsc_rates(v) ?
+  n = v *% 1000
+  d = 1001
 
-private proc rate_value in n:word d:word rate?:f64 ok = rate err =
-surface frame {
-  let a:f64, b:f64;
-  fp.of_word(a, n);
-  fp.of_word(b, d);
-  fp.div(rate, a, b);
-  return ok;
-}
-end
+private fn rate_value(n d:word) -> rate:f64
+  let a b:f64
+  fp.of_word(a, n)
+  fp.of_word(b, d)
+  fp.div(rate, a, b)
 
 # Above 2^52 every binary64 value is already integral. Below it, adding
 # and subtracting 2^52 rounds a nonnegative tick to nearest, ties to even.
-private proc phase_variance in pts:span n:word rate:f64 phase:word value?:word ok = value err =
-surface frame {
-  let i:word, p:word, bits:word, large:f64, clock:f64, half:f64, offset:f64, x:f64, nearest:f64, e:f64, sum:f64, squares:f64, tmp:f64, count:f64;
-  fp.from_bits(large, 0x4330000000000000);
-  fp.of_word(clock, 100000);
-  fp.from_bits(half, 0x3fe0000000000000);
-  fp.of_word(offset, phase);
-  fp.mul(offset, offset, half);
-  fp.of_word(sum, 0);
-  fp.of_word(squares, 0);
-  i = 1;
-sample:
-  p = pts[i];
-  fp.of_word(x, p);
-  fp.mul(x, x, rate);
-  fp.div(x, x, clock);
-  fp.add(x, x, offset);
-  fp.bits(bits, x);
-  if bits < 0x4330000000000000 {
-    fp.add(nearest, x, large);
-    fp.sub(nearest, nearest, large);
-    fp.sub(e, x, nearest);
-    goto accumulate;
-  }
-  fp.of_word(e, 0);
-accumulate:
-  fp.add(sum, sum, e);
-  fp.mul(tmp, e, e);
-  fp.add(squares, squares, tmp);
-  i = i +% 1;
-  guard i <= n -> sample, done;
-done:
-  fp.of_word(count, n);
-  fp.div(sum, sum, count);
-  fp.div(squares, squares, count);
-  fp.mul(tmp, sum, sum);
-  fp.sub(squares, squares, tmp);
-  fp.bits(value, squares);
-  return ok;
-}
-end
+private fn phase_variance(pts:span, n:word, edit rate:f64, phase:word) -> value:word
+  let bits:word, large clock half offset x nearest e sum squares tmp count:f64
+  fp.from_bits(large, 0x4330000000000000)
+  fp.of_word(clock, 100000)
+  fp.from_bits(half, 0x3fe0000000000000)
+  fp.of_word(offset, phase)
+  fp.mul(offset, offset, half)
+  fp.of_word(sum, 0)
+  fp.of_word(squares, 0)
+  i = 1
+  sample:
+  p = pts[i]
+  fp.of_word(x, p)
+  fp.mul(x, x, rate)
+  fp.div(x, x, clock)
+  fp.add(x, x, offset)
+  fp.bits(bits, x)
+  if bits < 0x4330000000000000
+    fp.add(nearest, x, large)
+    fp.sub(nearest, nearest, large)
+    fp.sub(e, x, nearest)
+    goto accumulate
+  fp.of_word(e, 0)
+  accumulate:
+  fp.add(sum, sum, e)
+  fp.mul(tmp, e, e)
+  fp.add(squares, squares, tmp)
+  i +%= 1
+  guard i > n else sample
+  fp.of_word(count, n)
+  fp.div(sum, sum, count)
+  fp.div(squares, squares, count)
+  fp.mul(tmp, sum, sum)
+  fp.sub(squares, squares, tmp)
+  fp.bits(value, squares)
 
 # The fitted clock uses the average only to correct a high-rate estimate.
 # Find the closest standard rate within one percent when that decision needs it.
-private proc probe_average in n:word sum:word num?:word den?:word ok = num den err =
-surface frame {
-  let an:word, ad:word, avg:f64, j:word, qn:word, qd:word, rate:f64, one:f64, err:f64, near:word, bits:word;
-  an = n -% 1;
-  an = an *% 100000;
-  ad = sum;
-  invoke rate_value(an, ad, avg) ?;
-  fp.of_word(one, 1);
-  near = 0x3f847ae147ae147b;
-  j = 0;
-candidate:
-  invoke standard_rate(j, qn, qd) ?;
-  invoke rate_value(qn, qd, rate) ?;
-  fp.div(err, avg, rate);
-  fp.sub(err, err, one);
-  fp.bits(bits, err);
-  bits = bits & 0x7fffffffffffffff;
-  if bits < near {
-    near = bits;
-    an = qn;
-    ad = qd;
-  }
-  drop(qn);
-  drop(qd);
-  drop(rate);
-  j = j +% 1;
-  guard j < 399 -> candidate, done;
-done:
-  num = an;
-  den = ad;
-  return ok;
-}
-end
+private fn probe_average(n sum:word) -> num den:word
+  let avg rate one err:f64, qn qd bits:word
+  an = (n -% 1) *% 100000
+  ad = sum
+  invoke rate_value(an, ad, avg) ?
+  fp.of_word(one, 1)
+  near = 0x3f847ae147ae147b
+  j = 0
+  candidate:
+  qn, qd = standard_rate(j)?
+  invoke rate_value(qn, qd, rate) ?
+  fp.div(err, avg, rate)
+  fp.sub(err, err, one)
+  fp.bits(bits, err)
+  bits &= 0x7fffffffffffffff
+  if bits < near
+    near = bits
+    an = qn
+    ad = qd
+  drop qn, qd, rate
+  j +%= 1
+  guard j >= 399 else candidate
+  num = an
+  den = ad
 
 # At most twenty packet intervals or half a second participate in the probe.
-proc apng_probe_rate in pts:span duration:span num?:word den?:word ok = num den err =
-surface frame {
-  let size:word, ds:word, n:word, i:word, sum:word, g:word, divisor:word, last:word, t:word, bn:word, bd:word, best:word, j:word, qn:word, qd:word, rate:f64, tmp:f64, window:word, extent:word, total:f64, clock:f64, bits:word, phase:word, v:word, cmp:word, an:word, ad:word, ar:f64, br:f64;
-  size = pts.len;
-  ds = duration.len;
-  guard size == ds;
-  guard size <= 2 -> default, begin;
-begin:
-  i = 2;
-  n = 1;
-  sum = 0;
-  g = 0;
-sample:
-  guard i == size -> sampled, duration_limit;
-duration_limit:
-  guard 500000 <= sum -> sampled, count_limit;
-count_limit:
-  guard n == 20 -> sampled, take;
-take:
-  t = duration[i];
-  sum = sum +% t;
-  n = n +% 1;
-  if !(i < 4) {
-    last = i -% 1;
-    t = duration[last];
-    invoke word_gcd(g, t, divisor) ?;
-    g = divisor;
-    drop(divisor);
-  }
-  i = i +% 1;
-  goto sample;
-sampled:
-  guard sum == 0 -> default, search;
-search:
-  bn = 100000;
-  bd = 1;
-  guard 15 < n -> stable, candidates;
-stable:
-  guard 200 < g -> regular, candidates;
-regular:
-  bd = g;
-  goto choose;
-candidates:
-  last = pts[n];
-  fp.of_word(clock, last);
-  fp.of_word(total, sum);
-  fp.of_word(tmp, 1150000);
-  fp.of_word(ar, 12);
-  fp.div(tmp, tmp, ar);
-  fp.bits(window, tmp);
-  t = n *% 100000;
-  fp.of_word(tmp, t);
-  fp.from_bits(ar, 0x3fe999999999999a);
-  fp.mul(tmp, tmp, ar);
-  fp.bits(extent, tmp);
-  drop(ar);
-  best = 0x3f847ae147ae147b;
-  j = 0;
-candidate:
-  invoke standard_rate(j, qn, qd) ?;
-  invoke rate_value(qn, qd, rate) ?;
-  fp.mul(tmp, total, rate);
-  fp.bits(bits, tmp);
-  guard bits < window -> next, position;
-position:
-  fp.mul(tmp, clock, rate);
-  fp.bits(bits, tmp);
-  guard bits < extent -> next, phases;
-phases:
-  phase = 0;
-try:
-  invoke phase_variance(pts, n, rate, phase, v) ?;
-  invoke f64_bits_ge(v, best, cmp) ?;
-  if cmp == 0 {
-    best = v;
-    bn = qn;
-    bd = qd;
-  }
-  drop(cmp);
-  drop(v);
-  t = best >> 63;
-  guard t == 1 -> choose, precise;
-precise:
-  guard best <= 0x3e112e0be826d695 -> choose, second;
-second:
-  phase = phase +% 1;
-  guard phase < 2 -> try, next;
-next:
-  drop(qn);
-  drop(qd);
-  drop(rate);
-  j = j +% 1;
-  guard j < 399 -> candidate, choose;
-choose:
-  invoke rate_value(bn, bd, br) ?;
-  fp.bits(bits, br);
-  fp.of_word(tmp, 210);
-  fp.bits(t, tmp);
-  guard t < bits -> average, reduce;
-average:
-  invoke probe_average(n, sum, an, ad) ?;
-  invoke rate_value(an, ad, ar) ?;
-  fp.bits(bits, ar);
-  fp.of_word(tmp, 70);
-  fp.bits(t, tmp);
-  guard bits < t -> correct, reduce;
-correct:
-  bn = an;
-  bd = ad;
-reduce:
-  invoke word_fraction(bn, bd, num, den) ?;
-  return ok;
-default:
-  num = 100000;
-  den = 1;
-  return ok;
-}
-end
+fn apng_probe_rate(edit pts:span, duration:span) -> num den:word
+  let divisor qn qd window extent bits v cmp an ad:word, rate tmp total clock ar br:f64
+  size = pts.len
+  ds = duration.len
+  guard size == ds
+  guard size > 2 else default
+  i = 2
+  n = 1
+  sum = 0
+  g = 0
+  sample:
+  guard i != size else sampled
+  guard 500000 > sum else sampled
+  guard n != 20 else sampled
+  t = duration[i]
+  sum +%= t
+  n +%= 1
+  if i >= 4
+    last = i -% 1
+    t = duration[last]
+    invoke word_gcd(g, t, divisor) ?
+    g = divisor
+    drop(divisor)
+  i +%= 1
+  goto sample
+  sampled:
+  guard sum != 0 else default
+  bn = 100000
+  bd = 1
+  guard 15 < n else candidates
+  guard 200 < g else candidates
+  bd = g
+  goto choose
+  candidates:
+  last = pts[n]
+  fp.of_word(clock, last)
+  fp.of_word(total, sum)
+  fp.of_word(tmp, 1150000)
+  fp.of_word(ar, 12)
+  fp.div(tmp, tmp, ar)
+  fp.bits(window, tmp)
+  t = n *% 100000
+  fp.of_word(tmp, t)
+  fp.from_bits(ar, 0x3fe999999999999a)
+  fp.mul(tmp, tmp, ar)
+  fp.bits(extent, tmp)
+  drop(ar)
+  best = 0x3f847ae147ae147b
+  j = 0
+  candidate:
+  qn, qd = standard_rate(j)?
+  invoke rate_value(qn, qd, rate) ?
+  fp.mul(tmp, total, rate)
+  fp.bits(bits, tmp)
+  guard bits >= window else next
+  fp.mul(tmp, clock, rate)
+  fp.bits(bits, tmp)
+  guard bits >= extent else next
+  phase = 0
+  try:
+  v = phase_variance(pts, n, edit rate, phase)?
+  cmp = f64_bits_ge(v, best)?
+  if cmp == 0
+    best = v
+    bn = qn
+    bd = qd
+  drop(cmp)
+  drop(v)
+  t = best >> 63
+  guard t != 1 else choose
+  guard best > 0x3e112e0be826d695 else choose
+  phase +%= 1
+  guard phase >= 2 else try
+  next:
+  drop qn, qd, rate
+  j +%= 1
+  guard j >= 399 else candidate
+  choose:
+  invoke rate_value(bn, bd, br) ?
+  fp.bits(bits, br)
+  fp.of_word(tmp, 210)
+  fp.bits(t, tmp)
+  guard t < bits else reduce
+  an, ad = probe_average(n, sum)?
+  invoke rate_value(an, ad, ar) ?
+  fp.bits(bits, ar)
+  fp.of_word(tmp, 70)
+  fp.bits(t, tmp)
+  guard bits < t else reduce
+  bn = an
+  bd = ad
+  reduce:
+  num, den = word_fraction(bn, bd)?
+  return
+  default:
+  num = 100000
+  den = 1

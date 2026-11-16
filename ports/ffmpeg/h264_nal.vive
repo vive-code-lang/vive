@@ -4,208 +4,154 @@ import ../../core/std/byte_search.vive
 # pos is the first byte of a candidate 00 00 xx. Mode 0 finds 01/03;
 # once unescaping starts, mode 1 also treats 02 as a boundary. Mode 2
 # finds only Annex B start codes. No read extends beyond the logical view.
-private proc nal_event in src:bytes pos:word mode:word kind?:word ok = kind err =
-surface frame {
-  let n:word, limit:word, at:word, candidate:word, byte:word, second:word, zero:word;
-  n = src.len;
-  guard 3 <= n else end_of_input;
-  limit = n -% 3;
-  zero = 0;
-next:
-  invoke byte_find(src, pos, zero, candidate) else failed;
-  guard candidate <= limit else end_of_input;
-  pos = candidate;
-  drop(candidate);
-  at = pos +% 1;
-  bytes.load(second, src, at) else failed;
-  if second != 0 {
-    pos = pos +% 2;
-    goto next;
-  }
-  at = pos +% 2;
-  bytes.load(byte, src, at) else failed;
-  if byte == 0 {
-    pos = pos +% 1;
-    goto next;
-  }
-  guard byte == 1 -> found, other;
-other:
-  guard mode == 2 -> skip, escape;
-escape:
-  guard byte == 3 -> found, maybe_two;
-maybe_two:
-  guard mode == 1 -> check_two, skip;
-check_two:
-  guard byte == 2 -> found, skip;
-found:
-  kind = byte;
-  return ok;
-skip:
-  pos = pos +% 3;
-  goto next;
-end_of_input:
-  pos = n;
-  kind = 0;
-  return ok;
-failed:
-  return err;
-}
-end
+private fn nal_event(src:bytes, edit pos:word, mode:word) -> kind:word
+  let candidate:word
+  n = src.len
+  guard 3 <= n else end_of_input
+  limit = n -% 3
+  zero = 0
+  next:
+  invoke byte_find(src, pos, zero, candidate) ?
+  guard candidate <= limit else end_of_input
+  pos = candidate
+  drop(candidate)
+  at = pos +% 1
+  bytes.load(second, src, at) ?
+  if second != 0
+    pos +%= 2
+    goto next
+  at = pos +% 2
+  bytes.load(byte, src, at) ?
+  if byte == 0
+    pos +%= 1
+    goto next
+  guard byte != 1 else found
+  guard mode != 2 else skip
+  guard byte != 3 else found
+  guard mode == 1 else skip
+  guard byte == 2 else skip
+  found:
+  return byte
+  skip:
+  pos +%= 3
+  goto next
+  end_of_input:
+  pos = n
+  return 0
 
 # Return the position after the first 00 00 01, or the view length if none.
-proc h264_nal_next in src:bytes out?:word ok = out err =
-surface frame {
-  let pos:word, mode:word, kind:word;
-  pos = 0;
-  mode = 2;
-  invoke nal_event(src, pos, mode, kind) else failed;
-  if kind != 0 {
-    pos = pos +% 3;
-  }
-  out = pos;
-  return ok;
-failed:
-  return err;
-}
-end
+fn h264_nal_next(src:bytes) -> out:word
+  let kind:word
+  pos = 0
+  mode = 2
+  invoke nal_event(src, pos, mode, kind) ?
+  if kind != 0
+    pos +%= 3
+  return pos
 
 # Low 32 bits = consumed raw bytes; high 32 = RBSP bytes. Equal sizes allow
 # the host to borrow the input. FFmpeg's packet lengths are signed 32-bit.
-proc h264_nal_plan in src:bytes out?:word ok = out err =
-surface frame {
-  let n:word, pos:word, mode:word, kind:word, removed:word, decoded:word;
-  n = src.len;
-  guard n <= 0x7fffffff else failed;
-  pos = 0;
-  mode = 0;
-  removed = 0;
-next:
-  invoke nal_event(src, pos, mode, kind) else failed;
-  if kind == 3 {
-    removed = removed +% 1;
-    pos = pos +% 3;
-    mode = 1;
-    drop(kind);
-    goto next;
-  }
-  decoded = pos -% removed;
-  shl(decoded, decoded, 32);
-  out = decoded +% pos;
-  return ok;
-failed:
-  return err;
-}
-end
+fn h264_nal_plan(src:bytes) -> out:word
+  let kind:word
+  n = src.len
+  guard n <= 0x7fffffff
+  pos = 0
+  mode = 0
+  removed = 0
+  next:
+  invoke nal_event(src, pos, mode, kind) ?
+  if kind == 3
+    removed +%= 1
+    pos +%= 3
+    mode = 1
+    drop(kind)
+    goto next
+  decoded = pos -% removed
+  decoded <<%= 32
+  return decoded +% pos
 
-private proc nal_copy_run in src:bytes from:word stop:word dst:mutbytes di:word ok = err =
-surface frame {
-  let n:word, count:word, room:word, i:word, s:word, d:word, octet:word;
-  n = src.len;
-  guard from <= stop else failed;
-  guard stop <= n else failed;
-  count = stop -% from;
-  n = dst.len;
-  guard di <= n else failed;
-  room = n -% di;
-  guard count <= room else failed;
-  i = 0;
-next:
-  guard i < count else done;
-  s = from +% i;
-  d = di +% i;
-  bytes.load(octet, src, s) else failed;
-  bytes.store(dst, d, octet) else failed;
-  i = i +% 1;
-  goto next;
-done:
-  di = di +% count;
-  return ok;
-failed:
-  return err;
-}
-end
+private fn nal_copy_run(src:bytes, from stop:word, edit dst:mutbytes, edit di:word)
+  n = src.len
+  guard from <= stop
+  guard stop <= n
+  count = stop -% from
+  n = dst.len
+  guard di <= n
+  room = n -% di
+  guard count <= room
+  i = 0
+  next:
+  guard i < count else done
+  s = from +% i
+  d = di +% i
+  bytes.load(octet, src, s) ?
+  bytes.store(dst, d, octet) ?
+  i +%= 1
+  goto next
+  done:
+  di +%= count
 
 # Compact a complete raw NAL (the prefix selected by h264_nal_plan) into
 # caller-owned workspace. Optional positions are LE32 offsets of the byte
 # immediately before each removed 03 in the decoded span. Unescape resets
 # the zero run, so 00 00 03 03 retains the second 03.
-proc h264_nal_unpack in src:bytes dst:mutbytes positions:mutbytes track:word out?:word ok = out err =
-surface frame {
-  let n:word, pos:word, from:word, di:word, next:word, mode:word, kind:word, offset:word, at:word;
-  n = src.len;
-  guard n <= 0x7fffffff else failed;
-  pos = 0;
-  from = 0;
-  di = 0;
-  at = 0;
-  mode = 0;
-search:
-  invoke nal_event(src, pos, mode, kind) else failed;
-  if kind == 3 {
-    next = pos +% 2;
-    invoke nal_copy_run(src, from, next, dst, di) else failed;
-    pos = pos +% 3;
-    from = pos;
-    drop(kind);
-    guard track == 0 -> search, record;
-  record:
-    offset = di -% 1;
-    invoke write_le32(positions, at, offset) else failed;
-    at = at +% 4;
-    goto search;
-  }
-  invoke nal_copy_run(src, from, n, dst, di) else failed;
-  out = di;
-  return ok;
-failed:
-  return err;
-}
-end
+fn h264_nal_unpack(src:bytes, edit dst positions:mutbytes, track:word) -> out:word
+  let kind:word
+  n = src.len
+  guard n <= 0x7fffffff
+  pos = 0
+  from = 0
+  di = 0
+  at = 0
+  mode = 0
+  search:
+  invoke nal_event(src, pos, mode, kind) ?
+  if kind == 3
+    next = pos +% 2
+    invoke nal_copy_run(src, from, next, dst, di) ?
+    pos +%= 3
+    from = pos
+    drop(kind)
+    guard track != 0 else search
+    offset = di -% 1
+    invoke write_le32(positions, at, offset) ?
+    at +%= 4
+    goto search
+  invoke nal_copy_run(src, from, n, dst, di) ?
+  return di
 
 # FFmpeg omits the stop bit and its trailing zero bits unless all remaining
 # data belongs to the codec header. An all-zero/truncated payload can carry
 # no stop bit; keep that observable behavior, including skip=0 for MPEG-PS.
-proc h264_nal_bits in src:bytes minimum:word skip:word out?:word ok = out err =
-surface frame {
-  let n:word, size:word, at:word, byte:word, tail:word, bit:word;
-  n = src.len;
-  size = n;
-  guard skip == 0 -> extent, trim;
-trim:
-  guard size == 0 -> empty, last;
-last:
-  at = size -% 1;
-  bytes.load(byte, src, at) else failed;
-  guard byte == 0 -> smaller, extent;
-smaller:
-  size = at;
-  goto trim;
-extent:
-  guard size == 0 -> empty, nonempty;
-nonempty:
-  tail = 0;
-  if size <= minimum {
-    guard minimum <= n else failed;
-    size = minimum;
-    goto encode;
-  }
-  at = size -% 1;
-  bytes.load(byte, src, at) else failed;
-  guard byte == 0 -> encode, count;
-count:
-  tail = tail +% 1;
-  bit = byte & 1;
-  byte = byte >> 1;
-  guard bit == 0 -> count, encode;
-encode:
-  guard size <= 0x0fffffff else failed;
-  shl(size, size, 3);
-  out = size -% tail;
-  return ok;
-empty:
-  out = 0;
-  return ok;
-failed:
-  return err;
-}
-end
+fn h264_nal_bits(src:bytes, minimum skip:word) -> out:word
+  n = src.len
+  size = n
+  guard skip != 0 else extent
+  trim:
+  guard size != 0 else empty
+  at = size -% 1
+  bytes.load(byte, src, at) ?
+  guard byte == 0 else extent
+  size = at
+  goto trim
+  extent:
+  guard size != 0 else empty
+  tail = 0
+  if size <= minimum
+    guard minimum <= n
+    size = minimum
+    goto encode
+  at = size -% 1
+  bytes.load(byte, src, at) ?
+  guard byte != 0 else encode
+  count:
+  tail +%= 1
+  bit = byte & 1
+  byte >>= 1
+  guard bit != 0 else count
+  encode:
+  guard size <= 0x0fffffff
+  size <<%= 3
+  return size -% tail
+  empty:
+  return 0

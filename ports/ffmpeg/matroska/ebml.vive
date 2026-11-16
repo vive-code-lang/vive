@@ -1,260 +1,194 @@
 # The first byte supplies the VINT width before its remaining bytes arrive.
-private proc ebml_width in byte:word maximum:word marker:word width:word ok = err =
-surface frame {
-  guard 0 < maximum;
-  guard maximum <= 8;
-  guard 0 < byte;
-  marker = 128;
-  width = 1;
-  while byte < marker {
-    marker = marker >> 1;
-    width = width +% 1;
-    guard width <= maximum;
-  }
-  return ok;
-}
-end
+private fn ebml_width(byte maximum:word, edit marker width:word)
+  guard 0 < maximum
+  guard maximum <= 8
+  guard 0 < byte
+  marker = 128
+  width = 1
+  while byte < marker
+    marker >>= 1
+    width +%= 1
+    guard width <= maximum
 
 # RFC 8794 section 4. Return markerless data, width, and whether all data bits
 # are one. That last pattern means unknown size only in element-size context.
-proc ebml_vint in src:bytes pos:word end:word maximum:word value:word width:word ones:word ok = err =
-surface frame {
-  let p:word, byte:word, marker:word, room:word, n:word, all:word, bits:word, acc:word;
-  guard pos < end;
-  byte = src[pos];
-  marker = 0;
-  n = 0;
-  invoke ebml_width(byte, maximum, marker, n) ?;
-  room = end -% pos;
-  guard n <= room;
-  all = marker -% 1;
-  acc = byte & all;
-  p = pos;
-  p = p +% 1;
-  bits = n -% 1;
-  while bits != 0 {
-    byte = src[p];
-    shl(acc, acc, 8);
-    acc = acc ^ byte;
-    shl(all, all, 8);
-    all = all ^ 255;
-    p = p +% 1;
-    bits = bits -% 1;
-  }
-  value = acc;
-  width = n;
-  if acc == all {
-    ones = 1;
-    return ok;
-  }
-  ones = 0;
-  return ok;
-}
-end
+fn ebml_vint(src:bytes, pos end maximum:word, edit value width ones:word)
+  guard pos < end
+  byte = src[pos]
+  marker = 0
+  n = 0
+  ebml_width(byte, maximum, edit marker, edit n)?
+  room = end -% pos
+  guard n <= room
+  all = marker -% 1
+  acc = byte & all
+  p = pos +% 1
+  bits = n -% 1
+  while bits != 0
+    byte = src[p]
+    acc <<%= 8
+    acc ^= byte
+    all <<%= 8
+    all ^= 255
+    p +%= 1
+    bits -%= 1
+  value = acc
+  width = n
+  if acc == all
+    ones = 1
+    return
+  ones = 0
 
 # Decode only the element header. A finite body need not have arrived yet.
 # Element IDs retain their width marker, including the assigned ID 0x80.
-proc ebml_head in src:bytes pos:word limit:word id:word body:word size:word unknown:word ok = err =
-surface frame {
-  let at:word, max:word, n:word, mark:word, v:word, w:word, flag:word, last:word;
-  v = 0;
-  w = 0;
-  flag = 0;
-  max = 4;
-  invoke ebml_vint(src, pos, limit, max, v, w, flag) ?;
-  guard flag == 0;
-  n = w *% 7;
-  shl(mark, 1, n);
-  last = mark >> 7;
-  last = last -% 1;
-  guard last <= v;
-  id = mark ^ v;
-  at = pos +% w;
-  max = 8;
-  invoke ebml_vint(src, at, limit, max, v, w, flag) ?;
-  body = at +% w;
-  unknown = flag;
-  size = v;
-  return ok;
-}
-end
+fn ebml_head(src:bytes, pos limit:word, edit id body size unknown:word)
+  v = 0
+  w = 0
+  flag = 0
+  max = 4
+  ebml_vint(src, pos, limit, max, edit v, edit w, edit flag)?
+  guard flag == 0
+  n = w *% 7
+  mark = 1 <<% n
+  last = (mark >> 7) -% 1
+  guard last <= v
+  id = mark ^ v
+  at = pos +% w
+  max = 8
+  ebml_vint(src, at, limit, max, edit v, edit w, edit flag)?
+  body = at +% w
+  unknown = flag
+  size = v
 
-proc ebml_element in src:bytes pos:word limit:word id:word body:word end:word unknown:word ok = err =
-surface frame {
-  let n:word, amount:word, room:word;
-  n = src.len;
-  guard limit <= n;
-  amount = 0;
-  invoke ebml_head(src, pos, limit, id, body, amount, unknown) ?;
-  if unknown == 0 {
-    room = limit -% body;
-    guard amount <= room;
-    end = body +% amount;
-    return ok;
-  }
-  end = limit;
-  return ok;
-}
-end
+fn ebml_element(src:bytes, pos limit:word, edit id body end unknown:word)
+  n = src.len
+  guard limit <= n
+  amount = 0
+  ebml_head(src, pos, limit, edit id, edit body, edit amount, edit unknown)?
+  if unknown == 0
+    room = limit -% body
+    guard amount <= room
+    end = body +% amount
+    return
+  end = limit
 
 # need is the length to read next (at most twelve bytes). A nonzero ID means
 # that this precise header is complete. Invalid markers refuse immediately.
-proc mkv_head_need in src:bytes need?:word tag?:word size?:word unknown?:word ok = need tag size unknown err =
-surface frame {
-  let n:word, byte:word, marker:word, idBytes:word, sizeBytes:word, max:word, required:word, id:word, body:word, length:word, open:word, zero:word;
-  n = src.len;
-  required = 1;
-  guard n == 0 -> more, first;
-first:
-  byte = src[0];
-  max = 4;
-  marker = 0;
-  idBytes = 0;
-  invoke ebml_width(byte, max, marker, idBytes) ?;
-  required = idBytes +% 1;
-  guard n < required -> more, size_byte;
-size_byte:
-  byte = src[idBytes];
-  max = 8;
-  sizeBytes = 0;
-  invoke ebml_width(byte, max, marker, sizeBytes) ?;
-  required = idBytes +% sizeBytes;
-  guard n < required -> more, complete;
-complete:
-  guard n == required;
-  zero = 0;
-  id = 0;
-  body = 0;
-  length = 0;
-  open = 0;
-  invoke ebml_head(src, zero, n, id, body, length, open) ?;
-  tag = id;
-  size = length;
-  unknown = open;
-  need = required;
-  return ok;
-more:
-  need = required;
-  tag = 0;
-  size = 0;
-  unknown = 0;
-  return ok;
-}
-end
+fn mkv_head_need(src:bytes) -> need tag size unknown:word
+  n = src.len
+  required = 1
+  guard n != 0 else more
+  byte = src[0]
+  max = 4
+  marker = 0
+  idBytes = 0
+  ebml_width(byte, max, edit marker, edit idBytes)?
+  required = idBytes +% 1
+  guard n >= required else more
+  byte = src[idBytes]
+  max = 8
+  sizeBytes = 0
+  ebml_width(byte, max, edit marker, edit sizeBytes)?
+  required = idBytes +% sizeBytes
+  guard n >= required else more
+  guard n == required
+  zero = 0
+  id = 0
+  body = 0
+  length = 0
+  open = 0
+  ebml_head(src, zero, n, edit id, edit body, edit length, edit open)?
+  tag = id
+  size = length
+  unknown = open
+  need = required
+  return
+  more:
+  need = required
+  tag = 0
+  size = 0
+  unknown = 0
 
 # Scan the complete finite parent. A requested element appears at most once;
 # if absent, both returned offsets are zero. A real element body starts after its ID.
-proc ebml_find in src:bytes start:word limit:word wanted:word body:word end:word ok = err =
-surface frame {
-  let p:word, tag:word, a:word, b:word, open:word, found:word;
-  p = start;
-  body = 0;
-  end = 0;
-  tag = 0;
-  a = 0;
-  b = 0;
-  open = 0;
-  found = 0;
-  while p != limit {
-    invoke ebml_element(src, p, limit, tag, a, b, open) ?;
-    guard open == 0;
-    if tag == wanted {
-      guard found == 0;
-      found = 1;
-      body = a;
-      end = b;
-    }
-    p = b;
-  }
-  return ok;
-}
-end
+fn ebml_find(src:bytes, start limit wanted:word, edit body end:word)
+  p = start
+  body = 0
+  end = 0
+  tag = 0
+  a = 0
+  b = 0
+  open = 0
+  found = 0
+  while p != limit
+    ebml_element(src, p, limit, edit tag, edit a, edit b, edit open)?
+    guard open == 0
+    if tag == wanted
+      guard found == 0
+      found = 1
+      body = a
+      end = b
+    p = b
 
-proc ebml_uint in src:bytes start:word end:word value:word ok = err =
-surface frame {
-  let p:word, n:word, byte:word;
-  guard start <= end;
-  n = end -% start;
-  guard n <= 8;
-  value = 0;
-  p = start;
-  while p != end {
-    byte = src[p];
-    shl(value, value, 8);
-    value = value ^ byte;
-    p = p +% 1;
-  }
-  return ok;
-}
-end
+fn ebml_uint(src:bytes, start end:word, edit value:word)
+  guard start <= end
+  n = end -% start
+  guard n <= 8
+  value = 0
+  p = start
+  while p != end
+    byte = src[p]
+    value <<%= 8
+    value ^= byte
+    p +%= 1
 
-proc ebml_field in src:bytes start:word end:word id:word fallback:word value:word ok = err =
-surface frame {
-  let a:word, b:word;
-  a = 0;
-  b = 0;
-  invoke ebml_find(src, start, end, id, a, b) ?;
-  if a == 0 {
-    value = fallback;
-    return ok;
-  }
-  invoke ebml_uint(src, a, b, value) ?;
-  return ok;
-}
-end
+fn ebml_field(src:bytes, start end id fallback:word, edit value:word)
+  a = 0
+  b = 0
+  ebml_find(src, start, end, id, edit a, edit b)?
+  if a == 0
+    value = fallback
+    return
+  ebml_uint(src, a, b, edit value)?
 
 # EBML signed integers are big-endian two's-complement at their stored width.
-proc ebml_sint in src:bytes start:word end:word value:word ok = err =
-surface frame {
-  let n:word, sign:word;
-  invoke ebml_uint(src, start, end, value) ?;
-  n = end -% start;
-  if n != 0 {
-    n = n *% 8;
-    n = n -% 1;
-    shl(sign, 1, n);
-    value = value ^ sign;
-    value = value -% sign;
-  }
-  return ok;
-}
-end
+fn ebml_sint(src:bytes, start end:word, edit value:word)
+  ebml_uint(src, start, end, edit value)?
+  n = end -% start
+  if n != 0
+    n *%= 8
+    n -%= 1
+    sign = 1 <<% n
+    value ^= sign
+    value -%= sign
 
 # Extract an integral audio sampling frequency from its 32- or 64-bit EBML Float.
-proc mkv_rate in src:bytes start:word end:word rate:word ok = err =
-surface frame {
-  let width:word, bits:word, raw:word, bias:word, mant:word, exp:word, shift:word, base:word, mask:word, residue:word;
-  invoke ebml_uint(src, start, end, rate) ?;
-  raw = rate;
-  width = end -% start;
-  if width == 4 {
-    bits = 23;
-    bias = 127;
-    goto fields;
-  }
-  guard width == 8;
-  bits = 52;
-  bias = 1023;
-fields:
-  shr(exp, raw, bits);
-  guard bias <= exp;
-  exp = exp -% bias;
-  guard exp <= 30;
-  shl(base, 1, bits);
-  mask = base -% 1;
-  mant = raw & mask;
-  mant = mant +% base;
-  if !(exp < bits) {
-    shift = exp -% bits;
-    shl(rate, mant, shift);
-    return ok;
-  }
-  shift = bits -% exp;
-  shl(mask, 1, shift);
-  mask = mask -% 1;
-  residue = mant & mask;
-  guard residue == 0;
-  shr(rate, mant, shift);
-  return ok;
-}
-end
+fn mkv_rate(src:bytes, start end:word, edit rate:word)
+  ebml_uint(src, start, end, edit rate)?
+  raw = rate
+  width = end -% start
+  if width == 4
+    bits = 23
+    bias = 127
+    goto fields
+  guard width == 8
+  bits = 52
+  bias = 1023
+  fields:
+  exp = raw >>% bits
+  guard bias <= exp
+  exp -%= bias
+  guard exp <= 30
+  base = 1 <<% bits
+  mask = base -% 1
+  mant = (raw & mask) +% base
+  if exp >= bits
+    shift = exp -% bits
+    rate = mant <<% shift
+    return
+  shift = bits -% exp
+  mask = 1 <<% shift
+  mask -%= 1
+  residue = mant & mask
+  guard residue == 0
+  rate = mant >>% shift

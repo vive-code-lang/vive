@@ -61,115 +61,83 @@ refused:
 }
 end
 
-private proc map_hash in data:owner key:word value:word mask:word hash:word group:word pos:word shift:word tag:word bits:word tmp:word ctrl:word ok = err =
-surface frame {
-  tmp = key >> 30;
-  hash = key ^ tmp;
-  hash = hash *% 13787848793156543929;
-  tmp = hash >> 27;
-  hash = hash ^ tmp;
-  hash = hash *% 10723151780598845931;
-  tmp = hash >> 31;
-  hash = hash ^ tmp;
-  return ok;
-}
-end
+private fn map_hash(data:owner, key value mask:word, edit hash:word, group pos shift tag bits:word, edit tmp:word, ctrl:word)
+  tmp = key >> 30
+  hash = key ^ tmp
+  hash *%= 13787848793156543929
+  tmp = hash >> 27
+  hash ^= tmp
+  hash *%= 10723151780598845931
+  tmp = hash >> 31
+  hash ^= tmp
 
-private proc map_address in data:owner key:word value:word mask:word hash:word group:word pos:word shift:word tag:word bits:word tmp:word ctrl:word ok = err =
-surface frame {
+private fn map_address(data:owner, key value mask hash group:word, edit pos:word, shift tag bits:word, edit tmp:word, ctrl:word)
   # shift is eight times the lane number. Each pair occupies two words.
-  pos = mask +% 1;
-  pos = pos *% 2;
-  tmp = group *% 16;
-  pos = pos +% tmp;
-  tmp = shift >> 2;
-  pos = pos +% tmp;
-  return ok;
-}
-end
+  pos = (mask +% 1) *% 2
+  tmp = group *% 16
+  pos +%= tmp
+  tmp = shift >> 2
+  pos +%= tmp
 
-private proc map_seek in data:owner key:word value:word mask:word hash:word group:word pos:word shift:word tag:word bits:word tmp:word ctrl:word ok = err =
-surface frame {
-  invoke map_hash() else failed;
-  tag = hash >> 57;
-  tag = tag +% 128;
-  group = hash & mask;
-probe:
-  pos = group *% 2;
-  load(ctrl, data, pos) else failed;
+signature map_signature(edit data:owner, key value mask hash:word, edit group pos shift tag bits tmp ctrl:word)
+private fn map_seek: map_signature
+  invoke map_hash() ?
+  tag = (hash >> 57) +% 128
+  group = hash & mask
+  probe:
+  pos = group *% 2
+  load(ctrl, data, pos) ?
   # Test eight fingerprints together. Subtraction can flag a neighbor; the full
   # encoded key below disambiguates every candidate before returning a value.
-  tmp = tag *% 72340172838076673;
-  bits = ctrl ^ tmp;
-  tmp = bits -% 72340172838076673;
-  bits = bits ^ 18446744073709551615;
-  bits = bits & tmp;
-  bits = bits & 9259542123273814144;
-  while bits != 0 {
-    ctz(shift, bits);
-    shift = shift & 56;
-    invoke map_address() else failed;
-    load(tmp, data, pos) else failed;
-    guard tmp == hash -> found, skip;
-  skip:
-    tmp = bits -% 1;
-    bits = bits & tmp;
-  }
-  pos = group *% 2;
-  pos = pos +% 1;
-  load(tmp, data, pos) else failed;
-  guard tmp == 0 -> absent, advance;
-advance:
-  group = group +% 1;
-  group = group & mask;
+  tmp = tag *% 72340172838076673
+  bits = ctrl ^ tmp
+  tmp = bits -% 72340172838076673
+  bits = (bits ^ 18446744073709551615) & tmp & 9259542123273814144
+  while bits != 0
+    ctz(shift, bits)
+    shift &= 56
+    invoke map_address() ?
+    load(tmp, data, pos) ?
+    guard tmp != hash else found
+    tmp = bits -% 1
+    bits &= tmp
+  pos = group *% 2 +% 1
+  load(tmp, data, pos) ?
+  guard tmp != 0 else absent
+  group = group +% 1 & mask
   # Churn can leave every group with live displaced entries.
-  tmp = hash & mask;
-  guard group == tmp -> absent, probe;
-found:
-  bits = 1;
-  return ok;
-absent:
-  bits = 0;
-  return ok;
-failed:
-  return err;
-}
-end
+  tmp = hash & mask
+  guard group == tmp -> absent, probe
+  found:
+  bits = 1
+  return
+  absent:
+  bits = 0
 
-private proc map_place in data:owner key:word value:word mask:word hash:word group:word pos:word shift:word tag:word bits:word tmp:word ctrl:word ok = err =
-surface frame {
+private fn map_place: map_signature
   # The caller has established this key is absent and that a free lane exists.
-  tag = hash >> 57;
-  tag = tag +% 128;
-  group = hash & mask;
-probe:
-  pos = group *% 2;
-  load(ctrl, data, pos) else failed;
-  bits = ctrl ^ 18446744073709551615;
-  bits = bits & 9259542123273814144;
-  if bits == 0 {
-    pos = pos +% 1;
-    load(tmp, data, pos) else failed;
-    tmp = tmp +% 1;
-    store(data, pos, tmp) else failed;
-    group = group +% 1;
-    group = group & mask;
-    goto probe;
-  }
-  ctz(shift, bits);
-  shift = shift & 56;
-  shl(tmp, tag, shift);
-  ctrl = ctrl ^ tmp;
-  store(data, pos, ctrl) else failed;
-  invoke map_address() else failed;
-  store(data, pos, hash) else failed;
-  pos = pos +% 1;
-  store(data, pos, value) else failed;
-  return ok;
-failed:
-  return err;
-}
-end
+  tag = (hash >> 57) +% 128
+  group = hash & mask
+  probe:
+  pos = group *% 2
+  load(ctrl, data, pos) ?
+  bits = (ctrl ^ 18446744073709551615) & 9259542123273814144
+  if bits == 0
+    pos +%= 1
+    load(tmp, data, pos) ?
+    tmp +%= 1
+    store(data, pos, tmp) ?
+    group = group +% 1 & mask
+    goto probe
+  ctz(shift, bits)
+  shift &= 56
+  tmp = tag <<% shift
+  ctrl ^= tmp
+  store(data, pos, ctrl) ?
+  invoke map_address() ?
+  store(data, pos, hash) ?
+  pos +%= 1
+  store(data, pos, value) ?
 
 private proc map_grow cold in %Map ok = err =
 surface frame {

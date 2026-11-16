@@ -11,54 +11,34 @@ surface {
 }
 end
 
-proc i64_saturating_add in a:word b:word out?:word ok = out err =
-surface frame {
-  let sign:word;
-  invoke i64_checked_add(a, b, out) -> done, clamp;
-clamp:
-  sign = a >> 63;
-  out = 0x7fffffffffffffff +% sign;
-done:
-  return ok;
-}
-end
+fn i64_saturating_add(a b:word) -> out:word
+  invoke i64_checked_add(a, b, out) -> done, clamp
+  clamp:
+  out = 0x7fffffffffffffff +% (a >> 63)
+  done:
 
 # Sign-extend the low width bits of any word. A zero-width field is zero.
-proc word_sign_extend in value:word width:word out?:word ok = out err =
-surface frame {
-  let shift:word, shifted:word;
-  guard width <= 64;
-  if width != 0 {
-    shift = 64 -% width;
-    shl(shifted, value, shift);
-    sar(out, shifted, shift, 64);
-    return ok;
-  }
-  out = 0;
-  return ok;
-}
-end
+fn word_sign_extend(value width:word) -> out:word
+  guard width <= 64
+  if width != 0
+    shift = 64 -% width
+    shifted = value <<% shift
+    sar(out, shifted, shift, 64)
+    return
+  out = 0
 
 # Clamp a signed word to inclusive bounds. Reversed bounds return err.
-proc i64_clamp in value:word lower:word upper:word out?:word ok = out err =
-surface frame {
-  let low:word, high:word, key:word;
-  low = lower ^ 0x8000000000000000;
-  high = upper ^ 0x8000000000000000;
-  guard low <= high;
-  key = value ^ 0x8000000000000000;
-  select.lt(out, high, key, upper, value);
-  key = out ^ 0x8000000000000000;
-  select.lt(out, key, low, lower, out);
-  return ok;
-}
-end
+fn i64_clamp(value lower upper:word) -> out:word
+  low = lower ^ 0x8000000000000000
+  high = upper ^ 0x8000000000000000
+  guard low <= high
+  key = value ^ 0x8000000000000000
+  select.lt(out, high, key, upper, value)
+  key = out ^ 0x8000000000000000
+  select.lt(out, key, low, lower, out)
 
 # Clamp subtraction to the signed word range. Only opposite signs can overflow.
-proc i64_saturating_sub in a:word b:word out?:word ok = out err =
-surface {
-  diff := a -% b;
-  if ((a ^ b) & (a ^ diff)) >= 0x8000000000000000 { return 0x7fffffffffffffff + (a >> 63); }
-  return diff;
-}
-end
+fn i64_saturating_sub(a b:word) -> out:word
+  diff = a -% b
+  if ((a ^ b) & (a ^ diff)) >= 0x8000000000000000 return 0x7fffffffffffffff + (a >> 63)
+  return diff

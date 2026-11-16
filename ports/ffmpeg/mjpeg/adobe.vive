@@ -7,264 +7,203 @@ import header.vive
 # Upsample one Adobe component into its reserved full-size plane. The pinned
 # interpolation averages horizontal neighbors first, then vertical neighbors.
 # Write backwards so the tightly packed coded plane remains available in place.
-private proc jpeg_adobe_widen in state:owner dst:mutbytes index:word w:word h:word ok = err =
-surface frame {
-  let base:word, at:word, cw:word, ch:word, offset:word, x:word, y:word, x0:word, x1:word, y0:word, y1:word, a:word, b:word, p:word, q:word, v:word;
-  base = 0;
-  invoke jpeg_component(index, base) ?;
-  at = base +% 8;
-  owner.load(cw, state, at) ?;
-  at = base +% 9;
-  owner.load(ch, state, at) ?;
-  guard cw == w -> same_width, expand;
-same_width:
-  guard ch == h -> done, expand;
-expand:
-  at = base +% 7;
-  owner.load(offset, state, at) ?;
-  y = h;
-row:
-  y = y -% 1;
-  if h == ch {
-    y0 = y;
-    y1 = y;
-    goto start_row;
-  }
-  y0 = y >> 1;
-  y1 = y +% 1;
-  y1 = y1 >> 1;
-  guard y1 < ch -> start_row, end_y;
-end_y:
-  y1 = y0;
-start_row:
-  x = w;
-column:
-  x = x -% 1;
-  if w == cw {
-    x0 = x;
-    x1 = x;
-    goto sample;
-  }
-  x0 = x >> 1;
-  x1 = x +% 1;
-  x1 = x1 >> 1;
-  guard x1 < cw -> sample, end_x;
-end_x:
-  x1 = x0;
-sample:
-  p = y0 *% cw;
-  p = p +% offset;
-  at = p +% x0;
-  a = dst[at];
-  at = p +% x1;
-  v = dst[at];
-  a = a +% v;
-  a = a >> 1;
-  q = y1 *% cw;
-  q = q +% offset;
-  at = q +% x0;
-  b = dst[at];
-  at = q +% x1;
-  v = dst[at];
-  b = b +% v;
-  b = b >> 1;
-  v = a +% b;
-  v = v >> 1;
-  at = y *% w;
-  at = at +% x;
-  at = at +% offset;
-  dst[at] = v;
-  guard 0 < x -> column, next_row;
-next_row:
-  guard 0 < y -> row, done;
-done:
-  return ok;
-}
-end
+private fn jpeg_adobe_widen(edit state:owner, dst:mutbytes, index w h:word)
+  let cw ch offset:word
+  base = 0
+  invoke jpeg_component(index, base) ?
+  at = base +% 8
+  cw = state[at]?
+  at = base +% 9
+  ch = state[at]?
+  guard cw == w else expand
+  guard ch != h else done
+  expand:
+  at = base +% 7
+  offset = state[at]?
+  y = h
+  row:
+  y -%= 1
+  if h == ch
+    y0 = y
+    y1 = y
+    goto start_row
+  y0 = y >> 1
+  y1 = y +% 1 >> 1
+  guard y1 >= ch else start_row
+  y1 = y0
+  start_row:
+  x = w
+  column:
+  x -%= 1
+  if w == cw
+    x0 = x
+    x1 = x
+    goto sample
+  x0 = x >> 1
+  x1 = x +% 1 >> 1
+  guard x1 >= cw else sample
+  x1 = x0
+  sample:
+  p = y0 *% cw +% offset
+  at = p +% x0
+  a = dst[at]
+  at = p +% x1
+  v = dst[at]
+  a = a +% v >> 1
+  q = y1 *% cw +% offset
+  at = q +% x0
+  b = dst[at]
+  at = q +% x1
+  v = dst[at]
+  b = b +% v >> 1
+  v = a +% b >> 1
+  at = y *% w +% x +% offset
+  dst[at] = v
+  guard 0 >= x else column
+  guard 0 >= y else row
+  done:
 
 # A standalone FFmpeg frame starts zeroed. Keep padded DCT samples where
 # the stock 16-bit fourth-plane resizer can expose bytes from the coded block.
-proc jpeg_prepare_alpha in state:owner dst:mutbytes ok = err =
-surface frame {
-  let flag:word, at:word, end:word;
-  owner.load(flag, state, 13) ?;
-  guard flag == 0 -> done, clear;
-clear:
-  owner.load(at, state, 387) ?;
-  shl(at, at, 1);
-  owner.load(end, state, 4) ?;
-word:
-  dst.u16le[at] = 0;
-  at = at +% 2;
-  guard at < end -> word, done;
-done:
-  return ok;
-}
-end
+fn jpeg_prepare_alpha(edit state:owner, dst:mutbytes)
+  let flag end:word
+  flag = state[13]?
+  guard flag != 0 else done
+  at = state[387]?
+  at <<%= 1
+  end = state[4]?
+  word:
+  dst.u16le[at] = 0
+  at +%= 2
+  guard at >= end else word
+  done:
 
 # FFmpeg 8.1.1 widens horizontal uint16 samples but vertically copies or
 # averages only width bytes of each 2*width-byte row. Preserve that exact view.
-private proc jpeg_stock_wide_alpha in state:owner dst:mutbytes ok = err =
-surface frame {
-  let w:word, h:word, cw:word, ch:word, offset:word, stride:word, y:word, x:word, row:word, left:word, right:word, at:word, other:word, value:word, a:word, b:word, bottom:word;
-  owner.load(w, state, 0) ?;
-  owner.load(h, state, 1) ?;
-  owner.load(cw, state, 388) ?;
-  owner.load(ch, state, 389) ?;
-  owner.load(offset, state, 387) ?;
-  shl(offset, offset, 1);
-  shl(stride, w, 1);
-  y = 0;
-horizontal_row:
-  row = y *% stride;
-  row = row +% offset;
-  x = w;
-horizontal:
-  x = x -% 1;
-  left = x >> 1;
-  right = x +% 1;
-  right = right >> 1;
-  if !(right < cw) {
-    right = left;
-  }
-  shl(at, left, 1);
-  at = row +% at;
-  a = dst.u16le[at];
-  shl(at, right, 1);
-  at = row +% at;
-  b = dst.u16le[at];
-  value = a +% b;
-  value = value >> 1;
-  shl(at, x, 1);
-  at = row +% at;
-  dst.u16le[at] = value;
-  guard 0 < x -> horizontal, next_row;
-next_row:
-  y = y +% 1;
-  guard y < ch -> horizontal_row, vertical;
-vertical:
-  bottom = h -% 1;
-  y = bottom;
-  guard y == 0 -> done, vertical_row;
-vertical_row:
-  left = y >> 1;
-  right = y +% 1;
-  right = right >> 1;
-  if y == bottom {
-    right = left;
-  }
-  left = left *% stride;
-  left = left +% offset;
-  right = right *% stride;
-  right = right +% offset;
-  row = y *% stride;
-  row = row +% offset;
-  x = 0;
-octet:
-  at = left +% x;
-  a = dst[at];
-  other = right +% x;
-  b = dst[other];
-  value = a +% b;
-  value = value >> 1;
-  at = row +% x;
-  dst[at] = value;
-  x = x +% 1;
-  guard x < w -> octet, up;
-up:
-  y = y -% 1;
-  guard 0 < y -> vertical_row, done;
-done:
-  return ok;
-}
-end
+private fn jpeg_stock_wide_alpha(edit state:owner, dst:mutbytes)
+  let w h cw ch:word
+  w = state[0]?
+  h = state[1]?
+  cw = state[388]?
+  ch = state[389]?
+  offset = state[387]?
+  offset <<%= 1
+  stride = w <<% 1
+  y = 0
+  horizontal_row:
+  row = y *% stride +% offset
+  x = w
+  horizontal:
+  x -%= 1
+  left = x >> 1
+  right = x +% 1 >> 1
+  if right >= cw
+    right = left
+  at = left <<% 1
+  at = row +% at
+  a = dst.u16le[at]
+  at = right <<% 1
+  at = row +% at
+  b = dst.u16le[at]
+  value = a +% b >> 1
+  at = x <<% 1
+  at = row +% at
+  dst.u16le[at] = value
+  guard 0 >= x else horizontal
+  y +%= 1
+  guard y >= ch else horizontal_row
+  bottom = h -% 1
+  y = bottom
+  guard y != 0 else done
+  vertical_row:
+  left = y >> 1
+  right = y +% 1 >> 1
+  if y == bottom
+    right = left
+  left = left *% stride +% offset
+  right = right *% stride +% offset
+  row = y *% stride +% offset
+  x = 0
+  octet:
+  at = left +% x
+  a = dst[at]
+  other = right +% x
+  b = dst[other]
+  value = a +% b >> 1
+  at = row +% x
+  dst[at] = value
+  x +%= 1
+  guard x >= w else octet
+  y -%= 1
+  guard 0 >= y else vertical_row
+  done:
 
 # The 8-bit FFmpeg Adobe output folds inverted K into three color planes
 # with its integer multiply-by-257 rule; output alpha is fully opaque.
-proc jpeg_adobe_output in state:owner dst:mutbytes ok = err =
-surface frame {
-  let layout:word, w:word, h:word, area:word, i:word, n:word, at:word, p:word, q:word, r:word, g:word, b:word, k:word;
-  owner.load(at, state, 13) ?;
-  guard at == 1 -> wide_alpha, layout;
-wide_alpha:
-  invoke jpeg_stock_wide_alpha(state, dst) ?;
-  return ok;
-layout:
-  owner.load(layout, state, 3) ?;
-  if layout == 12 {
-    n = 3;
-    goto shape;
-  }
-  if layout == 23 {
-    owner.load(w, state, 0) ?;
-    owner.load(h, state, 1) ?;
-    i = 3;
-    invoke jpeg_adobe_widen(state, dst, i, w, h) ?;
-    return ok;
-  }
-  guard layout == 14 -> four, maybe_ycck;
-maybe_ycck:
-  guard layout == 15 -> four_color, done;
-four_color:
-  owner.load(at, state, 9) ?;
-  guard at == 3 -> four, done;
-four:
-  n = 4;
-shape:
-  owner.load(w, state, 0) ?;
-  owner.load(h, state, 1) ?;
-  area = w *% h;
-  i = 0;
-planes:
-  invoke jpeg_adobe_widen(state, dst, i, w, h) ?;
-  i = i +% 1;
-  guard i < n -> planes, project;
-project:
-  guard layout == 12 -> done, start;
-start:
-  i = 0;
-pixel:
-  at = i;
-  r = dst[at];
-  p = at +% area;
-  g = dst[p];
-  q = p +% area;
-  b = dst[q];
-  at = q +% area;
-  k = dst[at];
-  dst[at] = 255;
-  if layout == 14 {
-    k = k *% 257;
-    r = r *% k;
-    r = r >> 16;
-    g = g *% k;
-    g = g >> 16;
-    b = b *% k;
-    b = b >> 16;
-    dst[i] = g;
-    dst[p] = b;
-    dst[q] = r;
-    goto next;
-  }
-  k = k *% 257;
-  r = 255 -% r;
-  r = r *% k;
-  r = r >> 16;
-  g = 128 -% g;
-  g = g *% k;
-  sar(g, g, 16, 64);
-  g = g +% 128;
-  b = 128 -% b;
-  b = b *% k;
-  sar(b, b, 16, 64);
-  b = b +% 128;
-  dst[i] = r;
-  dst[p] = g;
-  dst[q] = b;
-next:
-  i = i +% 1;
-  guard i < area -> pixel, done;
-done:
-  return ok;
-}
-end
+fn jpeg_adobe_output(edit state:owner, edit dst:mutbytes)
+  let layout w h:word
+  at = state[13]?
+  if at == 1
+    jpeg_stock_wide_alpha(edit state, dst)?
+    return
+  layout = state[3]?
+  if layout == 12
+    n = 3
+    goto shape
+  if layout == 23
+    w = state[0]?
+    h = state[1]?
+    i = 3
+    jpeg_adobe_widen(edit state, dst, i, w, h)?
+    return
+  guard layout != 14 else four
+  guard layout == 15 else done
+  at = state[9]?
+  guard at == 3 else done
+  four:
+  n = 4
+  shape:
+  w = state[0]?
+  h = state[1]?
+  area = w *% h
+  i = 0
+  planes:
+  jpeg_adobe_widen(edit state, dst, i, w, h)?
+  i +%= 1
+  guard i >= n else planes
+  guard layout != 12 else done
+  i = 0
+  pixel:
+  at = i
+  r = dst[at]
+  p = at +% area
+  g = dst[p]
+  q = p +% area
+  b = dst[q]
+  at = q +% area
+  k = dst[at]
+  dst[at] = 255
+  if layout == 14
+    k *%= 257
+    r = r *% k >> 16
+    g = g *% k >> 16
+    b = b *% k >> 16
+    dst[i] = g
+    dst[p] = b
+    dst[q] = r
+    goto next
+  k *%= 257
+  r = (255 -% r) *% k >> 16
+  g = (128 -% g) *% k
+  sar(g, g, 16, 64)
+  g +%= 128
+  b = (128 -% b) *% k
+  sar(b, b, 16, 64)
+  b +%= 128
+  dst[i] = r
+  dst[p] = g
+  dst[q] = b
+  next:
+  i +%= 1
+  guard i >= area else pixel
+  done:

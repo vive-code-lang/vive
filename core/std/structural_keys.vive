@@ -1,260 +1,171 @@
 # The compiler derives record traversal and connects these checked procedures.
 # These algorithms also compile as an ordinary, independent Vive library.
-proc fold_word in key:word state:word ok key state err key state
-surface frame {
-  state = state ^ key;
-  state = state *% 1099511628211;
-  return ok;
-}
-end
+fn fold_word(key:word, edit state:word)
+  state ^= key
+  state *%= 1099511628211
 
-proc fold_owner in key:owner state:word ok key state err key state
-surface frame {
-  let view:ref<owner>;
-  ref.local(view, key);
-  invoke fold_ref_owner(view, state) ?;
-  return ok;
-}
-end
+fn fold_owner(edit key:owner, edit state:word)
+  let view:ref<owner>
+  ref.local(view, key)
+  fold_ref_owner(edit view, edit state)?
 
 # Borrowed folds emit the same word stream as owning folds. Owner length
 # precedes its elements, including for an empty owner.
-proc fold_ref_word in key:ref<word> state:word ok = err =
-surface frame {
-  let value:word;
-  dup(value, key);
-  state = state ^ value;
-  state = state *% 1099511628211;
-  return ok;
-}
-end
+fn fold_ref_word(edit key:ref<word>, edit state:word)
+  let value:word
+  dup(value, key)
+  state ^= value
+  state *%= 1099511628211
 
-proc fold_ref_owner in key:ref<owner> state:word ok = err =
-surface frame {
-  let count:word, index:word, item:word;
-  ref.len(count, key);
-  state = state ^ count;
-  state = state *% 1099511628211;
-  index = 0;
-next:
-  ref.load(item, key, index) else done;
-  state = state ^ item;
-  state = state *% 1099511628211;
-  index = index +% 1;
-  goto next;
-done:
-  return ok;
-}
-end
+fn fold_ref_owner(edit key:ref<owner>, edit state:word)
+  let count item:word
+  ref.len(count, key)
+  state ^= count
+  state *%= 1099511628211
+  index = 0
+  next:
+  ref.load(item, key, index) else done
+  state ^= item
+  state *%= 1099511628211
+  index +%= 1
+  goto next
+  done:
 
-proc equal_word in left:word right:word ok left right err left right
-surface frame {
-  if left == right {
-    return ok;
-  }
-  return err;
-}
-end
+fn equal_word(left right:word)
+  if left == right
+    return
+  fail
 
-proc equal_owner in left:owner right:owner ok left right err left right
-surface frame {
-  let a:ref<owner>, b:ref<owner>, same:word;
-  ref.local(a, left);
-  ref.local(b, right);
-  same = 0;
-  invoke equal_ref_owner(a, b, same) ?;
-  guard same == 1;
-  return ok;
-}
-end
+fn equal_owner(edit left right:owner)
+  let a b:ref<owner>
+  ref.local(a, left)
+  ref.local(b, right)
+  same = 0
+  equal_ref_owner(edit a, edit b, edit same)?
+  guard same == 1
 
-proc hash_seed in result:word ok result err result
-surface frame {
-  result = 14695981039346656037;
-  return ok;
-}
-end
+fn hash_seed(edit result:word)
+  result = 14695981039346656037
 
 # Apply the finalizer once after folding the complete key.
-proc hash_finish in result:word ok result err result
-surface frame {
-  let shifted:word;
-  shifted = result >> 30;
-  result = result ^ shifted;
-  result = result *% 13787848793156543929;
-  shifted = result >> 27;
-  result = result ^ shifted;
-  result = result *% 10723151780598845931;
-  shifted = result >> 31;
-  result = result ^ shifted;
-  return ok;
-}
-end
+fn hash_finish(edit result:word)
+  shifted = result >> 30
+  result ^= shifted
+  result *%= 13787848793156543929
+  shifted = result >> 27
+  result ^= shifted
+  result *%= 10723151780598845931
+  shifted = result >> 31
+  result ^= shifted
 
 # A key stays borrowed from the seed through the final mix.
-private proc structural_hash_pipeline in key:ref<word> result:word ok = err =
-surface frame {
-  invoke hash_seed(result) -> fold, fold;
-fold:
-  invoke fold_ref_word(key, result) -> finish, finish;
-finish:
-  invoke hash_finish(result) -> done, done;
-done:
-  return ok;
-}
-end
+private fn structural_hash_pipeline(edit key:ref<word>, edit result:word)
+  invoke hash_seed(result) either
+  invoke fold_ref_word(key, result) either
+  invoke hash_finish(result) either
 
 # Three-way order: less = 0, equal = 1, greater = 2.
-proc compare_word in left:word right:word order:word ok = err =
-surface frame {
-  value.cmp(order, left, right);
-  return ok;
-}
-end
+fn compare_word(left right:word, edit order:word)
+  value.cmp(order, left, right)
 
 # Octet keys widen exactly. Owning and borrowed operations feed the same
 # word fold, equality and ordering used by the existing structural keys.
-proc fold_u8 in key:u8 state:word ok = err =
-surface frame {
-  let value:word;
-  u8.to_word(value, key);
-  invoke fold_word(value, state) ?;
-  return ok;
-}
-end
+fn fold_u8(edit key:u8, edit state:word)
+  let value:word
+  u8.to_word(value, key)
+  fold_word(value, edit state)?
 
-proc fold_ref_u8 in key:ref<u8> state:word ok = err =
-surface frame {
-  let byte:u8, value:word;
-  dup(byte, key);
-  u8.to_word(value, byte);
-  invoke fold_word(value, state) ?;
-  return ok;
-}
-end
+fn fold_ref_u8(edit key:ref<u8>, edit state:word)
+  let byte:u8, value:word
+  dup(byte, key)
+  u8.to_word(value, byte)
+  fold_word(value, edit state)?
 
-proc equal_u8 in left:u8 right:u8 ok = err =
-surface frame {
-  let a:word, b:word;
-  u8.to_word(a, left);
-  u8.to_word(b, right);
-  invoke equal_word(a, b) ?;
-  return ok;
-}
-end
+fn equal_u8(edit left right:u8)
+  let a b:word
+  u8.to_word(a, left)
+  u8.to_word(b, right)
+  equal_word(a, b)?
 
-proc compare_u8 in left:u8 right:u8 order:word ok = err =
-surface frame {
-  let a:word, b:word;
-  u8.to_word(a, left);
-  u8.to_word(b, right);
-  invoke compare_word(a, b, order) ?;
-  return ok;
-}
-end
+fn compare_u8(edit left right:u8, edit order:word)
+  let a b:word
+  u8.to_word(a, left)
+  u8.to_word(b, right)
+  compare_word(a, b, edit order)?
 
-proc equal_ref_u8 in left:ref<u8> right:ref<u8> order:word ok = err =
-surface frame {
-  let x:u8, y:u8, a:word, b:word;
-  dup(x, left);
-  dup(y, right);
-  u8.to_word(a, x);
-  u8.to_word(b, y);
-  invoke equal_word(a, b) -> same, different;
-same:
-  order = 1;
-  return ok;
-different:
-  order = 0;
-  return ok;
-}
-end
+fn equal_ref_u8(edit left right:ref<u8>, edit order:word)
+  let x y:u8, a b:word
+  dup(x, left)
+  dup(y, right)
+  u8.to_word(a, x)
+  u8.to_word(b, y)
+  invoke equal_word(a, b) -> same, different
+  same:
+  order = 1
+  return
+  different:
+  order = 0
 
-proc compare_ref_u8 in left:ref<u8> right:ref<u8> order:word ok = err =
-surface frame {
-  let x:u8, y:u8, a:word, b:word;
-  dup(x, left);
-  dup(y, right);
-  u8.to_word(a, x);
-  u8.to_word(b, y);
-  invoke compare_word(a, b, order) ?;
-  return ok;
-}
-end
+fn compare_ref_u8(edit left right:ref<u8>, edit order:word)
+  let x y:u8, a b:word
+  dup(x, left)
+  dup(y, right)
+  u8.to_word(a, x)
+  u8.to_word(b, y)
+  compare_word(a, b, edit order)?
 
 # Equality can reject different lengths before reading either owner.
-proc equal_ref_word in left:ref<word> right:ref<word> order:word ok = err =
-surface frame {
-  let a:word, b:word;
-  dup(a, left);
-  dup(b, right);
-  order = a == b;
-  return ok;
-}
-end
+fn equal_ref_word(edit left right:ref<word>, edit order:word)
+  let a b:word
+  dup(a, left)
+  dup(b, right)
+  order = a == b
 
-proc equal_ref_owner in left:ref<owner> right:ref<owner> order:word ok = err =
-surface frame {
-  let n:word, m:word, i:word, a:word, b:word;
-  ref.len(n, left);
-  ref.len(m, right);
-  guard n == m else different;
-  i = 0;
-next:
-  guard i < n else same;
-  ref.load(a, left, i) else different;
-  ref.load(b, right, i) else different;
-  guard a == b else different;
-  i = i +% 1;
-  goto next;
-same:
-  order = 1;
-  return ok;
-different:
-  order = 0;
-  return ok;
-}
-end
+fn equal_ref_owner(edit left right:ref<owner>, edit order:word)
+  let n m a b:word
+  ref.len(n, left)
+  ref.len(m, right)
+  guard n == m else different
+  i = 0
+  next:
+  guard i < n else same
+  ref.load(a, left, i) else different
+  ref.load(b, right, i) else different
+  guard a == b else different
+  i +%= 1
+  goto next
+  same:
+  order = 1
+  return
+  different:
+  order = 0
 
-proc compare_ref_word in left:ref<word> right:ref<word> order:word ok = err =
-surface frame {
-  let a:word, b:word;
-  dup(a, left);
-  dup(b, right);
-  value.cmp(order, a, b);
-  return ok;
-}
-end
+fn compare_ref_word(edit left right:ref<word>, edit order:word)
+  let a b:word
+  dup(a, left)
+  dup(b, right)
+  value.cmp(order, a, b)
 
 # The first unequal pair decides. Once either end is reached the common
 # prefix is equal, so comparing lengths also handles empty and equal keys.
-proc compare_ref_owner in left:ref<owner> right:ref<owner> order:word ok = err =
-surface frame {
-  let i:word, a:word, b:word, n:word, m:word;
-  i = 0;
-next:
-  ref.load(a, left, i) else lengths;
-  ref.load(b, right, i) else lengths;
-  if a == b {
-    i = i +% 1;
-    goto next;
-  }
-  select.lt(order, a, b, 0, 2);
-  return ok;
-lengths:
-  ref.len(n, left);
-  ref.len(m, right);
-  value.cmp(order, n, m);
-  return ok;
-}
-end
+fn compare_ref_owner(edit left right:ref<owner>, edit order:word)
+  let a b n m:word
+  i = 0
+  next:
+  ref.load(a, left, i) else lengths
+  ref.load(b, right, i) else lengths
+  if a == b
+    i +%= 1
+    goto next
+  select.lt(order, a, b, 0, 2)
+  return
+  lengths:
+  ref.len(n, left)
+  ref.len(m, right)
+  value.cmp(order, n, m)
 
-proc compare_owner in left:owner right:owner order:word ok = err =
-surface frame {
-  let a:ref<owner>, b:ref<owner>;
-  ref.local(a, left);
-  ref.local(b, right);
-  invoke compare_ref_owner(a, b, order) ?;
-  return ok;
-}
-end
+fn compare_owner(edit left right:owner, edit order:word)
+  let a b:ref<owner>
+  ref.local(a, left)
+  ref.local(b, right)
+  compare_ref_owner(edit a, edit b, edit order)?

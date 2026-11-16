@@ -26,252 +26,165 @@ private foreign trusted nounwind proc raw_free c vm_packet_free in h:word ok - e
 private foreign trusted nounwind proc raw_close_output c vm_output_close in h:word ok - err -
 private foreign trusted nounwind proc raw_close_input c vm_input_close in h:word ok - err -
 
-proc remux_open in input?:RemuxInput ok input err -
-surface frame {
-  let h:word;
-  invoke raw_input(h) ?;
-  pack(input, h);
-  return ok;
-}
-end
+fn remux_open() -> input:RemuxInput
+  let h:word
+  invoke raw_input(h) ?
+  pack(input, h)
 
-proc remux_count in input:RemuxInput n?:word ok = n err =
-surface frame {
-  let h:word;
-  unpack(input, h);
-  invoke raw_count(h, n) else failed;
-  pack(input, h);
-  return ok;
-failed:
-  pack(input, h);
-  return err;
-}
-end
+fn remux_count(edit input:RemuxInput) -> n:word
+  with edit input as h
+    invoke raw_count(h, n) ?
 
-proc remux_kind in input:RemuxInput index:word kind?:word ok = kind err =
-surface frame {
-  let h:word;
-  unpack(input, h);
-  invoke raw_kind(h, index, kind) else failed;
-  pack(input, h);
-  return ok;
-failed:
-  pack(input, h);
-  return err;
-}
-end
+fn remux_kind(edit input:RemuxInput, index:word) -> kind:word
+  with edit input as h
+    invoke raw_kind(h, index, kind) ?
 
-proc remux_new in config?:RemuxConfig ok config err -
-surface frame {
-  let h:word;
-  invoke raw_output(h) ?;
-  pack(config, h);
-  return ok;
-}
-end
+fn remux_new() -> config:RemuxConfig
+  let h:word
+  invoke raw_output(h) ?
+  pack(config, h)
 
-proc remux_add in input:RemuxInput config:RemuxConfig index:word dest?:word ok = dest err =
-surface frame {
-  let i:word, o:word;
-  unpack(input, i);
-  unpack(config, o);
-  invoke raw_add(i, o, index, dest) else failed;
-  pack(input, i);
-  pack(config, o);
-  return ok;
-failed:
-  pack(input, i);
-  pack(config, o);
-  return err;
-}
-end
+fn remux_add(edit input:RemuxInput, edit config:RemuxConfig, index:word) -> dest:word
+  let i o:word
+  unpack(input, i)
+  unpack(config, o)
+  invoke raw_add(i, o, index, dest) else failed
+  pack(input, i)
+  pack(config, o)
+  return
+  failed:
+  pack(input, i)
+  pack(config, o)
+  fail
 
-proc remux_header in config:RemuxConfig writer?:RemuxWriter ok writer err config
-surface frame {
-  let h:word;
-  unpack(config, h);
-  invoke raw_header(h) else failed;
-  pack(writer, h);
-  return ok;
-failed:
-  pack(config, h);
-  return err;
-}
-end
+fn remux_header(take config:RemuxConfig) -> writer:RemuxWriter ! config
+  with move config as h
+    invoke raw_header(h) ?
+    pack(writer, h)
 
-proc remux_packet in shell?:RemuxShell ok shell err -
-surface frame {
-  let h:word;
-  invoke raw_shell(h) ?;
-  pack(shell, h);
-  return ok;
-}
-end
+fn remux_packet() -> shell:RemuxShell
+  let h:word
+  invoke raw_shell(h) ?
+  pack(shell, h)
 
 # av_read_frame holds a reference on success and leaves the shell blank on
 # any negative return. why is 0 at EOF, 1 on EAGAIN and 2 on a hard error.
-proc remux_read in input:RemuxInput shell:RemuxShell pending?:RemuxPending index?:word key?:word why?:word ok pending index key err input shell why
-surface frame {
-  let i:word, p:word;
-  unpack(input, i);
-  unpack(shell, p);
-  invoke raw_read(i, p, index, key, why) else failed;
-  pack(pending, i, p);
-  return ok;
-failed:
-  pack(input, i);
-  pack(shell, p);
-  return err;
-}
-end
+fn remux_read(take input:RemuxInput, take shell:RemuxShell) -> pending:RemuxPending, index key:word ! input, shell, why:word
+  let i:word, p:word
+  unpack(input, i)
+  unpack(shell, p)
+  invoke raw_read(i, p, index, key, why) else failed
+  pack(pending, i, p)
+  return
+  failed:
+  pack(input, i)
+  pack(shell, p)
+  fail
 
 # Input clock in microseconds. AV_NOPTS_VALUE is the vacant clock and timestamp.
 # Known DTS resets the estimate; missing DTS continues from the preceding packet.
-proc remux_dts_step in next:word pts:word dts:word lead:word duration:word audio_frame:word field:word estimate?:word ok = estimate err =
-surface frame {
-  let current:word, step:word, biased:word, room:word;
-  if dts != 0x8000000000000000 {
-    current = dts;
-    goto increment;
-  }
-  if next != 0x8000000000000000 {
-    current = next;
-    goto increment;
-  }
-  current = 0;
-  if pts != 0x8000000000000000 {
-    current = pts;
-  }
+fn remux_dts_step(edit next:word, pts dts lead duration audio_frame field:word) -> estimate:word
+  if dts != 0x8000000000000000
+    current = dts
+    goto increment
+  if next != 0x8000000000000000
+    current = next
+    goto increment
+  current = 0
+  if pts != 0x8000000000000000
+    current = pts
   # Sign-bit bias orders signed times as unsigned and reserves INT64_MIN.
-  biased = current ^ 0x8000000000000000;
-  guard lead < biased;
-  current = current -% lead;
-increment:
-  if audio_frame != 0x8000000000000000 {
-    step = audio_frame;
-    goto advance;
-  }
-  if duration == 0x8000000000000000 {
-    step = field;
-    goto advance;
-  }
-  step = duration;
-advance:
-  guard step <= 0x7fffffffffffffff;
-  biased = current ^ 0x8000000000000000;
-  room = 0xffffffffffffffff -% biased;
-  guard step <= room;
-  next = current +% step;
-  estimate = current;
-  return ok;
-}
-end
+  biased = current ^ 0x8000000000000000
+  guard lead < biased
+  current -%= lead
+  increment:
+  if audio_frame != 0x8000000000000000
+    step = audio_frame
+    goto advance
+  if duration == 0x8000000000000000
+    step = field
+    goto advance
+  step = duration
+  advance:
+  guard step <= 0x7fffffffffffffff
+  biased = current ^ 0x8000000000000000
+  room = 0xffffffffffffffff -% biased
+  guard step <= room
+  next = current +% step
+  estimate = current
 
-proc remux_clock_packet in pending:RemuxPending next:word ok = err =
-surface frame {
-  let i:word, p:word, pts:word, dts:word, lead:word, duration:word, audio_frame:word, field:word, following:word, estimate:word;
-  unpack(pending, i, p);
-  invoke raw_clock_inputs(i, p, pts, dts, lead, duration, audio_frame, field) else retained;
-  following = next;
-  invoke remux_dts_step(following, pts, dts, lead, duration, audio_frame, field, estimate) else retained;
-  if dts == 0x8000000000000000 {
-    invoke raw_set_dts(i, p, estimate) else retained;
-  }
-  next = following;
-  pack(pending, i, p);
-  return ok;
-retained:
-  pack(pending, i, p);
-  return err;
-}
-end
+fn remux_clock_packet(edit pending:RemuxPending, edit next:word)
+  let pts dts lead duration audio_frame field estimate:word
+  with edit pending as i p
+    invoke raw_clock_inputs(i, p, pts, dts, lead, duration, audio_frame, field) ?
+    following = next
+    invoke remux_dts_step(following, pts, dts, lead, duration, audio_frame, field, estimate) ?
+    if dts == 0x8000000000000000
+      invoke raw_set_dts(i, p, estimate) ?
+    next = following
 
-proc remux_discard in pending:RemuxPending input?:RemuxInput shell?:RemuxShell ok input shell err input shell
-surface frame {
-  let i:word, p:word;
-  unpack(pending, i, p);
-  invoke raw_drop(p) else failed;
-  pack(input, i);
-  pack(shell, p);
-  return ok;
-failed:
-  pack(input, i);
-  pack(shell, p);
-  return err;
-}
-end
+fn remux_discard(take pending:RemuxPending) -> input:RemuxInput, shell:RemuxShell ! input shell
+  let i p:word
+  unpack(pending, i, p)
+  invoke raw_drop(p) else failed
+  pack(input, i)
+  pack(shell, p)
+  return
+  failed:
+  pack(input, i)
+  pack(shell, p)
+  fail
 
-proc remux_map in pending:RemuxPending writer:RemuxWriter dest:word mapped?:RemuxMapped ok dest mapped err pending writer dest
-surface frame {
-  let i:word, o:word, p:word, pts:word, dts:word, nonstrict:word;
-  unpack(pending, i, p);
-  unpack(writer, o);
-  invoke raw_map(i, o, p, dest, pts, dts, nonstrict) else retained;
-  pack(mapped, i, o, p, pts, dts, nonstrict);
-  return ok;
-retained:
-  pack(pending, i, p);
-  pack(writer, o);
-  return err;
-}
-end
+fn remux_map(take pending:RemuxPending, take writer:RemuxWriter, dest:word) -> mapped:RemuxMapped ! pending writer
+  let i o p pts dts nonstrict:word
+  unpack(pending, i, p)
+  unpack(writer, o)
+  invoke raw_map(i, o, p, dest, pts, dts, nonstrict) else retained
+  pack(mapped, i, o, p, pts, dts, nonstrict)
+  return
+  retained:
+  pack(pending, i, p)
+  pack(writer, o)
+  fail
 
 # Apply the output muxer's signed DTS rules after rescaling to the output time
 # base. For an inverted pair, clamp previous+1 between PTS and DTS (the median).
-proc remux_mux_times in previous:word pts:word dts:word nonstrict:word ok = err =
-surface frame {
-  let p:word, d:word, floor:word, bound:word;
-  guard dts == 0x8000000000000000 -> done, timestamps;
-timestamps:
-  guard pts == 0x8000000000000000 -> monotonic, ordered;
-ordered:
-  p = pts ^ 0x8000000000000000;
-  d = dts ^ 0x8000000000000000;
-  guard d <= p -> monotonic, median;
-median:
-  guard previous == 0x7fffffffffffffff -> refused, pivot;
-pivot:
-  floor = previous +% 1;
-  bound = floor ^ 0x8000000000000000;
-  if !(bound < p) {
-    guard d < bound -> above, middle;
-  }
-  dts = pts;
-  goto monotonic;
-above:
-  pts = dts;
-  goto monotonic;
-middle:
-  pts = floor;
-  dts = floor;
-monotonic:
-  guard previous == 0x8000000000000000 -> done, known_previous;
-known_previous:
-  floor = previous;
-  if nonstrict == 0 {
-    guard previous == 0x7fffffffffffffff -> refused, increment;
-  increment:
-    floor = previous +% 1;
-  }
-  d = dts ^ 0x8000000000000000;
-  bound = floor ^ 0x8000000000000000;
-  guard d < bound -> clamp, done;
-clamp:
-  p = pts ^ 0x8000000000000000;
-  guard p < d -> set_dts, compare_pts;
-compare_pts:
-  guard p < bound -> set_pts, set_dts;
-set_pts:
-  pts = floor;
-set_dts:
-  dts = floor;
-done:
-  previous = dts;
-  return ok;
-refused:
-  return err;
-}
-end
+fn remux_mux_times(edit previous pts dts:word, nonstrict:word)
+  guard dts != 0x8000000000000000 else done
+  guard pts != 0x8000000000000000 else monotonic
+  p = pts ^ 0x8000000000000000
+  d = dts ^ 0x8000000000000000
+  guard d > p else monotonic
+  guard previous != 0x7fffffffffffffff
+  floor = previous +% 1
+  bound = floor ^ 0x8000000000000000
+  if bound >= p
+    guard d < bound -> above, middle
+  dts = pts
+  goto monotonic
+  above:
+  pts = dts
+  goto monotonic
+  middle:
+  pts = floor
+  dts = floor
+  monotonic:
+  guard previous != 0x8000000000000000 else done
+  floor = previous
+  if nonstrict == 0
+    guard previous != 0x7fffffffffffffff
+    floor = previous +% 1
+  d = dts ^ 0x8000000000000000
+  bound = floor ^ 0x8000000000000000
+  guard d < bound else done
+  p = pts ^ 0x8000000000000000
+  guard p >= d else set_dts
+  guard p < bound else set_dts
+  pts = floor
+  set_dts:
+  dts = floor
+  done:
+  previous = dts
 
 # av_interleaved_write_frame blanks the packet even on error. Only the empty
 # shell comes back; there is no remaining payload for a caller to retry or drop.
@@ -295,51 +208,32 @@ failed:
 }
 end
 
-proc remux_trailer in writer:RemuxWriter ended?:RemuxEnded ok ended err ended
-surface frame {
-  let h:word;
-  unpack(writer, h);
-  invoke raw_trailer(h) else failed;
-  pack(ended, h);
-  return ok;
-failed:
-  pack(ended, h);
-  return err;
-}
-end
+fn remux_trailer(take writer:RemuxWriter) -> ended:RemuxEnded ! ended
+  let h:word
+  unpack(writer, h)
+  invoke raw_trailer(h) else failed
+  pack(ended, h)
+  return
+  failed:
+  pack(ended, h)
+  fail
 
-proc remux_free in shell:RemuxShell ok - err -
-surface frame {
-  let h:word;
-  unpack(shell, h);
-  invoke raw_free(h) ?;
-  return ok;
-}
-end
+fn remux_free(take shell:RemuxShell)
+  let h:word
+  unpack(shell, h)
+  invoke raw_free(h) ?
 
-proc remux_abort_setup in config:RemuxConfig ok - err -
-surface frame {
-  let h:word;
-  unpack(config, h);
-  invoke raw_close_output(h) ?;
-  return ok;
-}
-end
+fn remux_abort_setup(take config:RemuxConfig)
+  let h:word
+  unpack(config, h)
+  invoke raw_close_output(h) ?
 
-proc remux_close_output in ended:RemuxEnded ok - err -
-surface frame {
-  let h:word;
-  unpack(ended, h);
-  invoke raw_close_output(h) ?;
-  return ok;
-}
-end
+fn remux_close_output(take ended:RemuxEnded)
+  let h:word
+  unpack(ended, h)
+  invoke raw_close_output(h) ?
 
-proc remux_close_input in input:RemuxInput ok - err -
-surface frame {
-  let h:word;
-  unpack(input, h);
-  invoke raw_close_input(h) ?;
-  return ok;
-}
-end
+fn remux_close_input(take input:RemuxInput)
+  let h:word
+  unpack(input, h)
+  invoke raw_close_input(h) ?

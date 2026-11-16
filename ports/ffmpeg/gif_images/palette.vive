@@ -2,104 +2,85 @@
 import ../../../core/std/byte_io.vive
 
 # FFmpeg AV_PIX_FMT_PAL8 uses 256 native-order ARGB words. GIF uses RGB triplets.
-proc gif_palette_alpha in palette:bytes big:word index?:word ok = index err =
-surface frame {
-  let n:word, i:word, at:word, alpha:word, least:word, chosen:word;
-  n = palette.len;
-  guard n == 1024;
-  chosen = 256;
-  least = 128;
-  i = 0;
-  if big == 0 {
-    at = 3;
-    goto visit;
-  }
-  at = 0;
-visit:
-  alpha = palette[at];
-  guard alpha < least -> found, next;
-found:
-  chosen = i;
-  least = alpha;
-  guard alpha == 0 -> done, next;
-next:
-  at = at +% 4;
-  i = i +% 1;
-  guard i < 256 -> visit, done;
-done:
-  index = chosen;
-  return ok;
-}
-end
+fn gif_palette_alpha(palette:bytes, big:word) -> index:word
+  n = palette.len
+  guard n == 1024
+  chosen = 256
+  least = 128
+  i = 0
+  if big == 0
+    at = 3
+    goto visit
+  at = 0
+  visit:
+  alpha = palette[at]
+  guard alpha < least else next
+  chosen = i
+  least = alpha
+  guard alpha != 0 else done
+  next:
+  at +%= 4
+  i +%= 1
+  guard i >= 256 else visit
+  done:
+  index = chosen
 
 # Keep equal ARGB entries mapped to their first occurrence. Alpha affects
 # identity even though the GIF table carries only RGB.
-proc gif_compact_palette in palette:bytes map:mutbytes colors:mutbytes count?:word ok = count err =
-surface frame {
-  let i:word, at:word, index:word, j:word, offset:word, color:word, candidate:word, n:word, used:word;
-  n = palette.len;
-  guard n == 1024;
-  n = colors.len;
-  guard 1024 <= n;
-  n = map.len;
-  guard 256 <= n;
-  i = 0;
-  used = 0;
-source:
-  shl(at, i, 2);
-  color = palette.u32le[at];
-  j = 0;
-  while j != used {
-    shl(offset, j, 2);
-    candidate = colors.u32le[offset];
-    guard candidate == color -> mapped, advance;
-  advance:
-    j = j +% 1;
-  }
-  shl(offset, j, 2);
-  colors.u32le[offset] = color;
-  used = used +% 1;
-mapped:
-  map[i] = j;
-  i = i +% 1;
-  guard i < 256 -> source, done;
-done:
-  count = used;
-  return ok;
-}
-end
+fn gif_compact_palette(palette:bytes, map colors:mutbytes) -> count:word
+  let index:word
+  n = palette.len
+  guard n == 1024
+  n = colors.len
+  guard 1024 <= n
+  n = map.len
+  guard 256 <= n
+  i = 0
+  used = 0
+  source:
+  at = i <<% 2
+  color = palette.u32le[at]
+  j = 0
+  while j != used
+    offset = j <<% 2
+    candidate = colors.u32le[offset]
+    guard candidate != color else mapped
+    j +%= 1
+  offset = j <<% 2
+  colors.u32le[offset] = color
+  used +%= 1
+  mapped:
+  map[i] = j
+  i +%= 1
+  guard i >= 256 else source
+  count = used
 
-proc gif_write_palette in dst:mutbytes palette:bytes count:word slots:word big:word ok = err =
-surface frame {
-  let i:word, at:word, out:word, color:word, n:word, limit:word;
-  guard count <= slots;
-  guard slots <= 256;
-  shl(limit, count, 2);
-  n = palette.len;
-  guard limit <= n;
-  limit = slots *% 3;
-  n = dst.len;
-  guard limit <= n;
-  i = 0;
-  out = 0;
-colors:
-  guard i < count -> color, pad;
-color:
-  shl(at, i, 2);
-  invoke read_u32_order(palette, at, big, color) ?;
-  color = color & 0xffffff;
-  dst.u24be[out] = color;
-  drop(color);
-  out = out +% 3;
-  i = i +% 1;
-  goto colors;
-pad:
-  if i < slots {
-    dst.u24be[out] = 0xffffff;
-    out = out +% 3;
-    i = i +% 1;
-    goto pad;
-  }
-  return ok;
-}
-end
+fn gif_write_palette(dst:mutbytes, palette:bytes, count slots big:word)
+  let color:word
+  guard count <= slots
+  guard slots <= 256
+  limit = count <<% 2
+  n = palette.len
+  guard limit <= n
+  limit = slots *% 3
+  n = dst.len
+  guard limit <= n
+  i = 0
+  out = 0
+  colors:
+  guard i < count else pad
+  color:
+  at = i <<% 2
+  invoke read_u32_order(palette, at, big, color) ?
+  color &= 0xffffff
+  dst.u24be[out] = color
+  drop(color)
+  out +%= 3
+  i +%= 1
+  goto colors
+  pad:
+  if i < slots
+    dst.u24be[out] = 0xffffff
+    out +%= 3
+    i +%= 1
+    goto pad

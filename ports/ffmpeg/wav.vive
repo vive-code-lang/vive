@@ -2,285 +2,228 @@ import ../../core/std/byte_io.vive
 
 # Standard WAVEFORMATEXTENSIBLE subtypes use
 # XXXXXXXX-0000-0010-8000-00aa00389b71. The first DWORD names the codec.
-private proc wav_subformat in src:bytes base:word extra:word channels:word bits:word tag?:word speakers?:word ok = tag speakers err =
-surface frame {
-  let at:word, valid:word, mask:word, count:word, next:word, layout:word, code:word, g1:word, g2:word, g3:word;
-  guard 22 <= extra else invalid;
-  at = base +% 18;
-  invoke read_le16(src, at, valid) else invalid;
-  at = base +% 20;
-  invoke read_le32(src, at, mask) else invalid;
-  layout = mask;
+private fn wav_subformat(src:bytes, base extra channels bits:word) -> tag speakers:word
+  let valid mask code g1 g2 g3:word
+  guard 22 <= extra
+  at = base +% 18
+  invoke read_le16(src, at, valid) ?
+  at = base +% 20
+  invoke read_le32(src, at, mask) ?
+  layout = mask
   # Zero means no speaker positions were specified.
-  if mask != 0 {
-    count = 0;
-  speaker:
-    next = mask -% 1;
-    mask = mask & next;
-    count = count +% 1;
-    guard mask == 0 -> check_count, speaker;
-  check_count:
-    guard count == channels else invalid;
-  }
-  at = base +% 24;
-  invoke read_le32(src, at, code) else invalid;
-  at = base +% 28;
-  invoke read_le32(src, at, g1) else invalid;
-  guard g1 == 0x00100000 else invalid;
-  at = base +% 32;
-  invoke read_le32(src, at, g2) else invalid;
-  guard g2 == 0xaa000080 else invalid;
-  at = base +% 36;
-  invoke read_le32(src, at, g3) else invalid;
-  guard g3 == 0x719b3800 else invalid;
+  if mask != 0
+    count = 0
+    speaker:
+    next = mask -% 1
+    mask &= next
+    count +%= 1
+    guard mask == 0 else speaker
+    guard count == channels
+  at = base +% 24
+  invoke read_le32(src, at, code) ?
+  at = base +% 28
+  invoke read_le32(src, at, g1) ?
+  guard g1 == 0x00100000
+  at = base +% 32
+  invoke read_le32(src, at, g2) ?
+  guard g2 == 0xaa000080
+  at = base +% 36
+  invoke read_le32(src, at, g3) ?
+  guard g3 == 0x719b3800
   # PCM valid bits may leave low padding bits in its container. When the
   # widths round to different byte counts, FFmpeg selects a different codec
   # framing, including Cool Edit's floating-point 24-valid-in-32 form.
-  guard valid == 0 -> done, precision;
-precision:
-  guard valid == bits -> done, block;
-block:
-  if code == 1 {
-    guard valid <= bits else invalid;
-    next = valid +% 7;
-    next = next >> 3;
-    shl(next, next, 3);
-    guard next == bits else invalid;
-    goto done;
-  }
-  if code != 6 {
-    guard code == 7 else invalid;
-  }
-  guard valid == 1 else invalid;
-done:
-  tag = code;
-  speakers = layout;
-  return ok;
-invalid:
-  return err;
-}
-end
+  guard valid != 0 else done
+  guard valid != bits else done
+  if code == 1
+    guard valid <= bits
+    next = valid +% 7 >> 3
+    next <<%= 3
+    guard next == bits
+    goto done
+  if code != 6
+    guard code == 7
+  guard valid == 1
+  done:
+  return code, layout
 
 # A 4-bit Microsoft IMA block starts with one predictor per channel.
 # Each remaining four-byte channel group contributes eight more samples.
-private proc wav_ima_block in src:bytes base:word extra:word channels:word bits:word block:word ok = err =
-surface frame {
-  let group:word, mask:word, tail:word, samples:word, at:word, shift:word;
-  guard bits == 4 else invalid;
-  guard 2 <= extra else invalid;
-  guard channels <= 2 else invalid;
-  group = channels *% 4;
-  guard group <= block else invalid;
-  mask = group -% 1;
-  tail = block & mask;
-  guard tail == 0 else invalid;
-  at = base +% 18;
-  invoke read_le16(src, at, samples) else invalid;
-  tail = block -% group;
-  tail = tail +% tail;
-  shift = channels -% 1;
-  shr(tail, tail, shift);
-  tail = tail +% 1;
-  guard samples == tail else invalid;
-  return ok;
-invalid:
-  return err;
-}
-end
+private fn wav_ima_block(src:bytes, base extra channels bits block:word)
+  let samples:word
+  guard bits == 4
+  guard 2 <= extra
+  guard channels <= 2
+  group = channels *% 4
+  guard group <= block
+  tail = block & group -% 1
+  guard tail == 0
+  at = base +% 18
+  invoke read_le16(src, at, samples) ?
+  tail = block -% group
+  tail +%= tail
+  shift = channels -% 1
+  tail >>%= shift
+  tail +%= 1
+  guard samples == tail
 
-proc wav_format_layout in src:bytes base:word size:word tag?:word channels?:word rate?:word align?:word speakers?:word ok = tag channels rate align speakers err =
-surface frame {
-  let at:word, code:word, ch:word, hz:word, average:word, block:word, bits:word, extra:word, needed:word, subtype:word, width:word, layout:word, reading:word;
-  layout = 0;
-  guard 14 <= size else invalid;
-  invoke read_le16(src, base, code) else invalid;
-  at = base +% 2;
-  invoke read_le16(src, at, ch) else invalid;
-  guard 1 <= ch else invalid;
-  guard ch <= 8 else invalid;
-  at = base +% 4;
-  invoke read_le32(src, at, hz) else invalid;
-  guard 0 < hz else invalid;
-  guard hz <= 2147483647 else invalid;
-  at = base +% 8;
-  invoke read_le32(src, at, average) else invalid;
-  at = base +% 12;
-  invoke read_le16(src, at, block) else invalid;
+fn wav_format_layout(src:bytes, base size:word) -> tag channels rate align speakers:word
+  let ch hz average block extra subtype reading:word
+  layout = 0
+  guard 14 <= size
+  invoke read_le16(src, base, code) ?
+  at = base +% 2
+  invoke read_le16(src, at, ch) ?
+  guard 1 <= ch
+  guard ch <= 8
+  at = base +% 4
+  invoke read_le32(src, at, hz) ?
+  guard 0 < hz
+  guard hz <= 2147483647
+  at = base +% 8
+  invoke read_le32(src, at, average) ?
+  at = base +% 12
+  invoke read_le16(src, at, block) ?
   # Fourteen-byte WAVEFORMAT headers imply eight bits per sample.
-  if size == 14 {
-    bits = 8;
-    goto codec;
-  }
-  guard 16 <= size else invalid;
-  at = base +% 14;
-  invoke read_le16(src, at, bits) else invalid;
-  guard size == 16 -> codec, extension;
-extension:
-  guard 18 <= size else invalid;
-  at = base +% 16;
-  invoke read_le16(src, at, extra) else invalid;
-  needed = 18 +% extra;
-  guard needed <= size else invalid;
-  if code == 17 {
-    invoke wav_ima_block(src, base, extra, ch, bits, block) else invalid;
+  if size == 14
+    bits = 8
+    goto codec
+  guard 16 <= size
+  at = base +% 14
+  invoke read_le16(src, at, bits) ?
+  guard size != 16 else codec
+  guard 18 <= size
+  at = base +% 16
+  invoke read_le16(src, at, extra) ?
+  needed = 18 +% extra
+  guard needed <= size
+  if code == 17
+    invoke wav_ima_block(src, base, extra, ch, bits, block) ?
     # Compressed nAvgBytesPerSec is an estimate; it is not rate * blockAlign.
-    goto publish;
-  }
-  if code != 65534 {
-    at = base +% 18;
-    goto maybe_float;
-  }
-  invoke wav_subformat(src, base, extra, ch, bits, subtype, reading) else invalid;
-  layout = reading;
-  code = subtype;
-  extra = extra -% 22;
-  at = base +% 40;
-maybe_float:
+    goto publish
+  if code != 65534
+    at = base +% 18
+    goto maybe_float
+  invoke wav_subformat(src, base, extra, ch, bits, subtype, reading) ?
+  layout = reading
+  code = subtype
+  extra -%= 22
+  at = base +% 40
+  maybe_float:
   # Cool Edit's two-byte value 1 reclassifies tagged PCM32 as float16.
-  guard code == 1 -> pcm32, codec;
-pcm32:
-  guard bits == 32 -> extra_word, codec;
-extra_word:
-  guard extra == 2 -> float_word, codec;
-float_word:
-  invoke read_le16(src, at, width) else invalid;
-  guard width == 1 -> invalid, codec;
-codec:
-  if code == 1 {
-    guard 8 <= bits else invalid;
-    guard bits <= 32 else invalid;
-    needed = bits & 7;
-    guard needed == 0 else invalid;
-    width = bits >> 3;
-    goto framing;
-  }
-  if code != 6 {
-    guard code == 7 else invalid;
-  }
-  guard ch <= 2 else invalid;
-  guard bits == 8 else invalid;
-  width = 1;
-framing:
-  needed = ch *% width;
-  guard block == needed else invalid;
-  needed = hz *% block;
-  guard average == needed else invalid;
-publish:
-  tag = code;
-  channels = ch;
-  rate = hz;
-  align = block;
-  speakers = layout;
-  return ok;
-invalid:
-  return err;
-}
-end
+  guard code == 1 else codec
+  guard bits == 32 else codec
+  guard extra == 2 else codec
+  invoke read_le16(src, at, width) ?
+  guard width != 1
+  codec:
+  if code == 1
+    guard 8 <= bits
+    guard bits <= 32
+    needed = bits & 7
+    guard needed == 0
+    width = bits >> 3
+    goto framing
+  if code != 6
+    guard code == 7
+  guard ch <= 2
+  guard bits == 8
+  width = 1
+  framing:
+  needed = ch *% width
+  guard block == needed
+  needed = hz *% block
+  guard average == needed
+  publish:
+  return code, ch, hz, block, layout
 
-proc wav_format in src:bytes base:word size:word tag?:word channels?:word rate?:word align?:word ok = tag channels rate align err =
-surface frame {
-  let mask:word;
-  invoke wav_format_layout(src, base, size, tag, channels, rate, align, mask) ?;
-  return ok;
-}
-end
+fn wav_format(src:bytes, base size:word) -> tag channels rate align:word
+  let mask:word
+  tag, channels, rate, align, mask = wav_format_layout(src, base, size)?
 
 # Publish six little-endian uint32s: format tag, channels, rate, block size,
 # data offset and data length. With 28 bytes, also publish the speaker mask
 # (zero when unspecified). No output is
 # written until the entire declared RIFF container and its format are valid.
-proc wav_demux in src:bytes info:mutbytes written?:word ok = written err =
-surface frame {
-  let available:word, capacity:word, riff:word, riff_size:word, wave:word, end_pos:word, pos:word, at:word;
-  let kind:word, size:word, payload:word, pad:word, next:word, fmt_pos:word, fmt_size:word, data_pos:word, data_size:word;
-  let tag:word, channels:word, rate:word, align:word, unit:word, frames:word, tail:word, mask:word;
-  capacity = info.len;
-  guard 24 <= capacity else invalid;
-  available = src.len;
-  guard 12 <= available else invalid;
-  at = 0;
-  invoke read_le32(src, at, riff) else invalid;
-  guard riff == 0x46464952 else invalid;
-  at = 4;
-  invoke read_le32(src, at, riff_size) else invalid;
-  guard 4 <= riff_size else invalid;
-  end_pos = riff_size +% 8;
-  guard end_pos <= available else invalid;
-  at = 8;
-  invoke read_le32(src, at, wave) else invalid;
-  guard wave == 0x45564157 else invalid;
-  fmt_pos = 0;
-  fmt_size = 0;
-  data_pos = 0;
-  data_size = 0;
-  pos = 12;
-  while pos != end_pos {
-    payload = pos +% 8;
-    guard payload <= end_pos else invalid;
-    invoke read_le32(src, pos, kind) else invalid;
-    at = pos +% 4;
-    invoke read_le32(src, at, size) else invalid;
-    pad = size & 1;
-    next = payload +% size;
-    next = next +% pad;
-    guard next <= end_pos else invalid;
-    if kind == 0x20746d66 {
-      guard fmt_pos == 0 else invalid;
-      fmt_pos = payload;
-      fmt_size = size;
-      goto advance;
-    }
-    if kind == 0x61746164 {
-      guard data_pos == 0 else invalid;
-      guard payload <= 0xffffffff else invalid;
-      data_pos = payload;
-      data_size = size;
-      goto advance;
-    }
-    guard kind == 0x74636166 -> fact, advance;
-  fact:
+fn wav_demux(src:bytes, edit info:mutbytes) -> written:word
+  let riff riff_size wave:word
+  let kind size:word
+  let tag channels rate align mask:word
+  capacity = info.len
+  guard 24 <= capacity
+  available = src.len
+  guard 12 <= available
+  at = 0
+  invoke read_le32(src, at, riff) ?
+  guard riff == 0x46464952
+  at = 4
+  invoke read_le32(src, at, riff_size) ?
+  guard 4 <= riff_size
+  end_pos = riff_size +% 8
+  guard end_pos <= available
+  at = 8
+  invoke read_le32(src, at, wave) ?
+  guard wave == 0x45564157
+  fmt_pos = 0
+  fmt_size = 0
+  data_pos = 0
+  data_size = 0
+  pos = 12
+  while pos != end_pos
+    payload = pos +% 8
+    guard payload <= end_pos
+    invoke read_le32(src, pos, kind) ?
+    at = pos +% 4
+    invoke read_le32(src, at, size) ?
+    pad = size & 1
+    next = payload +% size +% pad
+    guard next <= end_pos
+    if kind == 0x20746d66
+      guard fmt_pos == 0
+      fmt_pos = payload
+      fmt_size = size
+      goto advance
+    if kind == 0x61746164
+      guard data_pos == 0
+      guard payload <= 0xffffffff
+      data_pos = payload
+      data_size = size
+      goto advance
+    guard kind == 0x74636166 else advance
+    fact:
     # fact records stream duration. FFmpeg also decodes the whole last IMA
     # block when its padded samples extend past this count.
-    guard 4 <= size else invalid;
-  advance:
-    drop(kind);
-    drop(size);
-    pos = next;
-  }
-  guard 0 < fmt_pos else invalid;
-  guard 0 < data_pos else invalid;
-  invoke wav_format_layout(src, fmt_pos, fmt_size, tag, channels, rate, align, mask) else invalid;
-  if tag == 17 {
+    guard 4 <= size
+    advance:
+    drop(kind)
+    drop(size)
+    pos = next
+  guard 0 < fmt_pos
+  guard 0 < data_pos
+  invoke wav_format_layout(src, fmt_pos, fmt_size, tag, channels, rate, align, mask) ?
+  if tag == 17
     # Full blocks are group-aligned. A shorter final block must still contain
     # its predictors and whole groups; a single predictor group is valid.
-    unit = channels *% 4;
-    goto data_alignment;
-  }
-  unit = align;
-data_alignment:
-  divmod(frames, tail, data_size, unit) else invalid;
-  guard tail == 0 else invalid;
-  at = 0;
-  invoke write_le32(info, at, tag) else invalid;
-  at = 4;
-  invoke write_le32(info, at, channels) else invalid;
-  at = 8;
-  invoke write_le32(info, at, rate) else invalid;
-  at = 12;
-  invoke write_le32(info, at, align) else invalid;
-  at = 16;
-  invoke write_le32(info, at, data_pos) else invalid;
-  at = 20;
-  invoke write_le32(info, at, data_size) else invalid;
-  if 28 <= capacity {
-    at = 24;
-    invoke write_le32(info, at, mask) else invalid;
-    written = 28;
-    return ok;
-  }
-  written = 24;
-  return ok;
-invalid:
-  return err;
-}
-end
+    unit = channels *% 4
+    goto data_alignment
+  unit = align
+  data_alignment:
+  divmod(frames, tail, data_size, unit) ?
+  guard tail == 0
+  at = 0
+  invoke write_le32(info, at, tag) ?
+  at = 4
+  invoke write_le32(info, at, channels) ?
+  at = 8
+  invoke write_le32(info, at, rate) ?
+  at = 12
+  invoke write_le32(info, at, align) ?
+  at = 16
+  invoke write_le32(info, at, data_pos) ?
+  at = 20
+  invoke write_le32(info, at, data_size) ?
+  if 28 <= capacity
+    at = 24
+    invoke write_le32(info, at, mask) ?
+    return 28
+  return 24

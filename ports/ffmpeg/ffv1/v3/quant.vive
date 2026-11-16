@@ -3,217 +3,174 @@ import fields.vive
 
 # Canonical single-pass quantizers used by n8.1.1. The file format also permits
 # other run lengths. The reader below reconstructs the tables from the wire.
-private proc ffv3_quant_level in depth:word shape:word input:word value?:word ok = value err =
-surface frame {
-  let i:word, level:word;
-  i = input;
-  if !(i < 128) {
-    i = 256 -% i;
-  }
-  if shape == 0 {
-    value = 0;
-    return ok;
-  }
-  if depth == 8 {
-    if shape == 1 {
-      level = 5;
-      select.le(level, i, 34, 4, level);
-      select.le(level, i, 11, 3, level);
-      select.le(level, i, 4, 2, level);
-      select.le(level, i, 1, 1, level);
-      select.eq(level, i, 0, 0, level);
-      goto sign;
-    }
-    level = 2;
-    select.le(level, i, 3, 1, level);
-    select.eq(level, i, 0, 0, level);
-    goto sign;
-  }
-  guard 9 <= depth;
-  guard depth <= 16;
-  if shape == 1 {
-    level = 4;
-    select.le(level, i, 55, 3, level);
-    select.le(level, i, 26, 2, level);
-    select.le(level, i, 12, 1, level);
-    select.le(level, i, 4, 0, level);
-    goto sign;
-  }
-  level = 2;
-  select.le(level, i, 49, 1, level);
-  select.le(level, i, 10, 0, level);
-sign:
-  if input < 128 {
-    value = level;
-    return ok;
-  }
-  value = 0 -% level;
-  return ok;
-}
-end
+private fn ffv3_quant_level(depth shape input:word) -> value:word
+  i = input
+  if i >= 128
+    i = 256 -% i
+  if shape == 0
+    return 0
+  if depth == 8
+    if shape == 1
+      level = 5
+      select.le(level, i, 34, 4, level)
+      select.le(level, i, 11, 3, level)
+      select.le(level, i, 4, 2, level)
+      select.le(level, i, 1, 1, level)
+      select.eq(level, i, 0, 0, level)
+      goto sign
+    level = 2
+    select.le(level, i, 3, 1, level)
+    select.eq(level, i, 0, 0, level)
+    goto sign
+  guard 9 <= depth
+  guard depth <= 16
+  if shape == 1
+    level = 4
+    select.le(level, i, 55, 3, level)
+    select.le(level, i, 26, 2, level)
+    select.le(level, i, 12, 1, level)
+    select.le(level, i, 4, 0, level)
+    goto sign
+  level = 2
+  select.le(level, i, 49, 1, level)
+  select.le(level, i, 10, 0, level)
+  sign:
+  if input < 128
+    return level
+  value = 0 -% level
 
 # One table has five groups of 256 signed little-endian 16-bit entries.
-proc ffv3_quant_defaults in q:mutbytes depth:word model:word ok = err =
-surface frame {
-  let group:word, scale:word, shape:word, i:word, val:word, at:word, levels:word;
-  guard model <= 1;
-  select.eq(levels, depth, 8, 11, 9);
-  group = 0;
-  at = 0;
-  scale = 1;
-  while group != 5 {
-    shape = 1;
-    guard group < 2 -> start, later;
-  later:
-    if model == 1 {
-      shape = 2;
-      goto start;
-    }
-    shape = group == 2;
-  start:
-    i = 0;
-    while i != 256 {
-      invoke ffv3_quant_level(depth, shape, i, val) ?;
-      val = val *% scale;
-      val = val & 65535;
-      q.u16le[at] = val;
-      drop(val);
-      at = at +% 2;
-      i = i +% 1;
-    }
-    if shape == 1 {
-      scale = scale *% levels;
-      goto advance;
-    }
-    guard shape == 2 -> grow_small, advance;
-  grow_small:
-    scale = scale *% 5;
-  advance:
-    group = group +% 1;
-  }
-  return ok;
-}
-end
+fn ffv3_quant_defaults(q:mutbytes, depth model:word)
+  let val:word
+  guard model <= 1
+  select.eq(levels, depth, 8, 11, 9)
+  group = 0
+  at = 0
+  scale = 1
+  while group != 5
+    shape = 1
+    guard group >= 2 else start
+    if model == 1
+      shape = 2
+      goto start
+    shape = group == 2
+    start:
+    i = 0
+    while i != 256
+      val = ffv3_quant_level(depth, shape, i)?
+      val = val *% scale & 65535
+      q.u16le[at] = val
+      drop(val)
+      at +%= 2
+      i +%= 1
+    if shape == 1
+      scale *%= levels
+      goto advance
+    guard shape == 2 else advance
+    scale *%= 5
+    advance:
+    group +%= 1
 
 # The per-group bank occupies [32,64). Quantizer tables for all models are
 # contiguous, but no bitstream-provided length can overwrite the next group.
-proc ffv3_quant_io in src:bytes dst:mutbytes rc:mutbytes table:bytes state:mutbytes qs:mutbytes write:word model:word contexts?:word ok = contexts err =
-surface frame {
-  let group:word, scale:word, gbase:word, pos:word, last:word, ix:word, j:word, groups:word, value:word, encoded:word, bank:word, size:word, fill:word, zero:word, len:word, at:word, prev:word, off:word, r:word;
-  scale = 1;
-  group = 0;
-  gbase = model *% 2560;
-  bank = 32;
-  size = 32;
-  fill = 128;
-  zero = 0;
-  while group != 5 {
-    invoke ffv3_fill(state, bank, size, fill) ?;
-    groups = 0;
-    pos = 0;
-    while pos != 128 {
-      if write == 0 {
-        encoded = 0;
-        goto wire;
-      }
-      shl(off, pos, 1);
-      off = off +% gbase;
-      prev = qs.u16le[off];
-      ix = pos +% 1;
-    scan:
-      guard ix == 128 -> found, test;
-    test:
-      shl(off, ix, 1);
-      off = off +% gbase;
-      value = qs.u16le[off];
-      guard value == prev -> again, found;
-    again:
-      ix = ix +% 1;
-      goto scan;
-    found:
-      encoded = ix -% pos;
-      encoded = encoded -% 1;
-    wire:
-      invoke ffv3_io(src, dst, rc, table, state, write, zero, bank, encoded) ?;
-      r = 128 -% pos;
-      guard encoded < r;
-      len = encoded +% 1;
-      last = pos +% len;
-      value = scale *% groups;
-      guard value <= 32767;
-      while pos != last {
-        shl(off, pos, 1);
-        off = off +% gbase;
-        qs.u16le[off] = value;
-        pos = pos +% 1;
-      }
-      groups = groups +% 1;
-    }
-    j = 1;
-    while j != 129 {
-      select.le(ix, j, 127, j, 127);
-      shl(off, ix, 1);
-      off = off +% gbase;
-      value = qs.u16le[off];
-      value = 0 -% value;
-      value = value & 65535;
-      at = 256 -% j;
-      shl(at, at, 1);
-      at = at +% gbase;
-      qs.u16le[at] = value;
-      j = j +% 1;
-    }
-    shl(groups, groups, 1);
-    groups = groups -% 1;
-    scale = scale *% groups;
-    guard scale <= 32768;
-    gbase = gbase +% 512;
-    group = group +% 1;
-  }
-  scale = scale +% 1;
-  contexts = scale >> 1;
-  return ok;
-}
-end
+fn ffv3_quant_io(src:bytes, edit dst rc:mutbytes, table:bytes, edit state:mutbytes, qs:mutbytes, write model:word) -> contexts:word
+  scale = 1
+  group = 0
+  gbase = model *% 2560
+  bank = 32
+  size = 32
+  fill = 128
+  zero = 0
+  while group != 5
+    invoke ffv3_fill(state, bank, size, fill) ?
+    groups = 0
+    pos = 0
+    while pos != 128
+      if write == 0
+        encoded = 0
+        goto wire
+      off = pos <<% 1
+      off +%= gbase
+      prev = qs.u16le[off]
+      ix = pos +% 1
+      scan:
+      guard ix != 128 else found
+      off = ix <<% 1
+      off +%= gbase
+      value = qs.u16le[off]
+      guard value == prev else found
+      ix +%= 1
+      goto scan
+      found:
+      encoded = ix -% pos -% 1
+      wire:
+      ffv3_io(src, edit dst, edit rc, table, edit state, write, zero, bank, edit encoded)?
+      r = 128 -% pos
+      guard encoded < r
+      last = pos +% (encoded +% 1)
+      value = scale *% groups
+      guard value <= 32767
+      while pos != last
+        off = pos <<% 1
+        off +%= gbase
+        qs.u16le[off] = value
+        pos +%= 1
+      groups +%= 1
+    j = 1
+    while j != 129
+      select.le(ix, j, 127, j, 127)
+      off = ix <<% 1
+      off +%= gbase
+      value = qs.u16le[off]
+      value = 0 -% value & 65535
+      at = 256 -% j
+      at <<%= 1
+      at +%= gbase
+      qs.u16le[at] = value
+      j +%= 1
+    groups <<%= 1
+    groups -%= 1
+    scale *%= groups
+    guard scale <= 32768
+    gbase +%= 512
+    group +%= 1
+  scale +%= 1
+  contexts = scale >> 1
 
 # FFmpeg n8.1.1 ffv1enc.c ver2_state, the stock single-pass encoder's
 # 256-entry custom probability table, LGPL-2.1-or-later.
-proc ffv3_stock_transitions in table:mutbytes ok = err =
-surface frame {
-  invoke ffv3_default_table(table) ?;
-  table.u64le[256] = 0x1010100a0a0a0a00;
-  table.u64le[264] = 0x3114312a1d10101c;
-  table.u64le[272] = 0x21211f1b1a1a193b;
-  table.u64le[280] = 0x2727264325222221;
-  table.u64le[288] = 0x2d2d2c2b4f292828;
-  table.u64le[296] = 0x3458343332403030;
-  table.u64le[304] = 0x3c4a3a3a39374a35;
-  table.u64le[312] = 0x45444242543e3d65;
-  table.u64le[320] = 0x4b52494961475257;
-  table.u64le[328] = 0x615351574e5e4d6f;
-  table.u64le[336] = 0x635a5963565e5355;
-  table.u64le[344] = 0x6269625f865d5c6f;
-  table.u64le[352] = 0x6a6776666c666e69;
-  table.u64le[360] = 0x7d747072706d716a;
-  table.u64le[368] = 0x797d777e75757473;
-  table.u64le[376] = 0x817f837e7c917b79;
-  table.u64le[384] = 0x889187858a8482a5;
-  table.u64le[392] = 0x94908e8f8d928b89;
-  table.u64le[400] = 0x9d98969795979b93;
-  table.u64le[408] = 0xa0a1a29ea89c9a99;
-  table.u64le[416] = 0xaaa7b8a6a4a9a3ac;
-  table.u64le[424] = 0xb2b4b0b6adabaeb1;
-  table.u64le[432] = 0xb9c0b7bab5b3bdaf;
-  table.u64le[440] = 0xc4c1c5bebcbfbbc8;
-  table.u64le[448] = 0xc9c7cac6c4c3c2c5;
-  table.u64le[456] = 0xd6d0cecdcccfcbd2;
-  table.u64le[464] = 0xd8e0d7d5d4ddd3d1;
-  table.u64le[472] = 0xe1dfe4dedcdbdad9;
-  table.u64le[480] = 0xe8e7e6f0e5e3e0e2;
-  table.u64le[488] = 0xf2edefeeecebeae9;
-  table.u64le[496] = 0xf8f7f6f5f4f2f3f1;
-  table.u64le[504] = 0xfffefdfcfcfbfaf9;
-  invoke ffv3_reflect(table) ?;
-  return ok;
-}
-end
+fn ffv3_stock_transitions(edit table:mutbytes)
+  invoke ffv3_default_table(table) ?
+  table.u64le[256] = 0x1010100a0a0a0a00
+  table.u64le[264] = 0x3114312a1d10101c
+  table.u64le[272] = 0x21211f1b1a1a193b
+  table.u64le[280] = 0x2727264325222221
+  table.u64le[288] = 0x2d2d2c2b4f292828
+  table.u64le[296] = 0x3458343332403030
+  table.u64le[304] = 0x3c4a3a3a39374a35
+  table.u64le[312] = 0x45444242543e3d65
+  table.u64le[320] = 0x4b52494961475257
+  table.u64le[328] = 0x615351574e5e4d6f
+  table.u64le[336] = 0x635a5963565e5355
+  table.u64le[344] = 0x6269625f865d5c6f
+  table.u64le[352] = 0x6a6776666c666e69
+  table.u64le[360] = 0x7d747072706d716a
+  table.u64le[368] = 0x797d777e75757473
+  table.u64le[376] = 0x817f837e7c917b79
+  table.u64le[384] = 0x889187858a8482a5
+  table.u64le[392] = 0x94908e8f8d928b89
+  table.u64le[400] = 0x9d98969795979b93
+  table.u64le[408] = 0xa0a1a29ea89c9a99
+  table.u64le[416] = 0xaaa7b8a6a4a9a3ac
+  table.u64le[424] = 0xb2b4b0b6adabaeb1
+  table.u64le[432] = 0xb9c0b7bab5b3bdaf
+  table.u64le[440] = 0xc4c1c5bebcbfbbc8
+  table.u64le[448] = 0xc9c7cac6c4c3c2c5
+  table.u64le[456] = 0xd6d0cecdcccfcbd2
+  table.u64le[464] = 0xd8e0d7d5d4ddd3d1
+  table.u64le[472] = 0xe1dfe4dedcdbdad9
+  table.u64le[480] = 0xe8e7e6f0e5e3e0e2
+  table.u64le[488] = 0xf2edefeeecebeae9
+  table.u64le[496] = 0xf8f7f6f5f4f2f3f1
+  table.u64le[504] = 0xfffefdfcfcfbfaf9
+  ffv3_reflect(table)?

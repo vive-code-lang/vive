@@ -1,40 +1,23 @@
-proc wav_fmt_size in format:word rate:word bits:word mask:word size?:word ok = size err =
-surface {
-  if rate > 48000 || bits > 16 || (mask != 0 && mask != 3 && mask != 4) { return 40; }
-  if format == 1 { return 16; }
-  return 18;
-}
-end
+fn wav_fmt_size(format rate bits mask:word) -> size:word
+  if rate > 48000 || bits > 16 || (mask != 0 && mask != 3 && mask != 4) return 40
+  if format == 1 return 16
+  return 18
 
 # ff_end_tag writes the pad only while the stored data size fits below
 # the reserved 32-bit sentinel. Larger seekable stock files have no pad.
-proc wav_ffmpeg_pad in size:word pad?:word ok = pad err =
-surface frame {
-  if size < 0xffffffff {
-    pad = size & 1;
-    return ok;
-  }
-  pad = 0;
-  return ok;
-}
-end
+fn wav_ffmpeg_pad(size:word) -> pad:word
+  if size < 0xffffffff
+    return size & 1
+  pad = 0
 
 # Normal RIFF chunks include a physical pad for odd sizes. Only the stock
 # RF64/BW64 data path can end on an odd unpadded size at or above UINT32_MAX.
-proc wav_chunk_pad in kind:word strict:word id:word size:word pad?:word ok = pad err =
-surface frame {
-  guard strict == 0 -> compatibility, regular;
-compatibility:
-  guard id == 0x61746164 -> wide, regular;
-wide:
-  guard kind == 1 -> stock, bw;
-bw:
-  guard kind == 2 -> stock, regular;
-stock:
-  invoke wav_ffmpeg_pad(size, pad) ?;
-  return ok;
-regular:
-  pad = size & 1;
-  return ok;
-}
-end
+fn wav_chunk_pad(kind strict id size:word) -> pad:word
+  guard strict == 0 else regular
+  guard id == 0x61746164 else regular
+  guard kind != 1 else stock
+  guard kind == 2 else regular
+  stock:
+  return wav_ffmpeg_pad(size)?
+  regular:
+  pad = size & 1

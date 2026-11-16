@@ -1,177 +1,147 @@
 import collection.vive
 
 # A sparse row owns an integer, a boolean, one explicit null and UTF-8 text.
-private proc make_row in text:bytes bits:word flag:word null_slot:word doc?:TypedDocument ok = doc err =
-surface frame {
-  let field:Field, size:word, capacity:word, zero:word, one:word, three:word;
-  capacity = 5;
-  zero = 0;
-  one = 1;
-  three = 3;
-  invoke document_new(capacity, doc) ?;
-  invoke field_integer(bits, field) else discard;
-  invoke document_put(doc, zero, field) else discard_field;
-  invoke field_boolean(flag, field) else discard;
-  invoke document_put(doc, one, field) else discard_field;
-  invoke field_null(field) else discard;
-  invoke document_put(doc, null_slot, field) else discard_field;
-  size = text.len;
-  invoke field_text(text, size, field) else discard;
-  invoke document_put(doc, three, field) else discard_field;
-  return ok;
-discard_field:
-  drop(field);
-discard:
-  drop(doc);
-  return err;
-}
-end
+private fn make_row(edit text:bytes, bits flag:word, edit null_slot:word) -> doc:TypedDocument
+  let field:Field
+  capacity = 5
+  zero = 0
+  one = 1
+  three = 3
+  invoke document_new(capacity, doc) ?
+  invoke field_integer(bits, field) else discard
+  invoke document_put(doc, zero, field) else discard_field
+  invoke field_boolean(flag, field) else discard
+  invoke document_put(doc, one, field) else discard_field
+  invoke field_null(field) else discard
+  invoke document_put(doc, null_slot, field) else discard_field
+  size = text.len
+  invoke field_text(text, size, field) else discard
+  invoke document_put(doc, three, field) else discard_field
+  return
+  discard_field:
+  drop(field)
+  discard:
+  drop(doc)
+  fail
 
 # Mutate and destroy the caller-owned document after either outcome.
-private proc write_row in rows:TypedCollection handle:word text:bytes bits:word flag:word null_slot:word scratch:mutbytes update:word accepted?:word ok = accepted err =
-surface frame {
-  let input:TypedDocument, view:ref<TypedDocument>, three:word;
-  three = 3;
-  invoke make_row(text, bits, flag, null_slot, input) ?;
-  ref.local(view, input);
-  if update == 0 {
-    invoke typed_collection_insert(rows, handle, view, scratch) -> success, refusal;
-  }
-  invoke typed_collection_update(rows, handle, view, scratch) -> success, refusal;
-success:
-  accepted = 1;
-  goto release;
-refusal:
-  accepted = 0;
-release:
-  drop(view);
-  invoke document_clear(input, three) else failed;
-  drop(input);
-  return ok;
-failed:
-  drop(accepted);
-  drop(input);
-  return err;
-}
-end
+private fn write_row(edit rows:TypedCollection, edit handle:word, edit text:bytes, bits flag:word, edit null_slot:word, edit scratch:mutbytes, update:word) -> accepted:word
+  let input:TypedDocument, view:ref<TypedDocument>
+  three = 3
+  invoke make_row(text, bits, flag, null_slot, input) ?
+  ref.local(view, input)
+  if update == 0
+    invoke typed_collection_insert(rows, handle, view, scratch) -> success, refusal
+  invoke typed_collection_update(rows, handle, view, scratch) -> success, refusal
+  success:
+  accepted = 1
+  goto release
+  refusal:
+  accepted = 0
+  release:
+  drop(view)
+  invoke document_clear(input, three) else failed
+  drop(input)
+  return
+  failed:
+  drop(accepted)
+  drop(input)
+  fail
 
-private proc poison in bytes:mutbytes ok = err =
-surface frame {
-  let length:word, i:word, value:word;
-  length = bytes.len;
-  i = 0;
-  value = 42;
-next:
-  guard i < length else done;
-  bytes[i] = value;
-  i = i +% 1;
-  goto next;
-done:
-  return ok;
-}
-end
+private fn poison(bytes:mutbytes)
+  length = bytes.len
+  i = 0
+  value = 42
+  next:
+  guard i < length else done
+  bytes[i] = value
+  i +%= 1
+  goto next
+  done:
 
 # Stages cover insert, short-scratch update, successful update, delete and reuse.
-private proc scenario in src:mutbytes scratch:mutbytes stage:word rows?:TypedCollection accepted?:word ok = rows accepted err =
-surface frame {
-  let zero:word, one:word, two:word, four:word, size:word, suffix:word, bits:word, flag:word, update:word, changed:word, status:word;
-  zero = 0;
-  one = 1;
-  two = 2;
-  four = 4;
-  size = src.len;
-  guard one < size else refused;
-  guard stage <= four else refused;
-  suffix = size -% one;
-  invoke typed_collection_new(rows) ?;
-  bits = 18446744073709551609;
-  flag = 0;
-  update = 0;
-  invoke write_row(rows, zero, src[1,suffix], bits, flag, two, scratch, update, changed) else discard;
-  guard changed == 1 else discard;
-  drop(changed);
-  bits = 0;
-  flag = 1;
-  invoke write_row(rows, one, src[0,one], bits, flag, four, scratch, update, changed) else discard;
-  guard changed == 1 else discard;
-  status = changed;
-  drop(changed);
-  guard stage == 0 -> finish, change;
-change:
-  bits = 18446744073709551607;
-  update = 1;
-  if stage == 1 {
-    invoke write_row(rows, zero, src, bits, flag, four, scratch[0,zero], update, changed) else discard;
-    goto observed;
-  }
-  invoke write_row(rows, zero, src, bits, flag, four, scratch, update, changed) else discard;
-observed:
-  status = changed;
-  guard stage < 3 -> finish, remove;
-remove:
-  invoke typed_collection_delete(rows, zero) else discard;
-  status = 1;
-  guard stage == 3 -> finish, reuse;
-reuse:
-  drop(changed);
-  bits = 83;
-  flag = 0;
-  update = 0;
-  invoke write_row(rows, zero, src[0,zero], bits, flag, two, scratch, update, changed) else discard;
-  status = changed;
-finish:
-  invoke poison(src) else discard;
-  invoke poison(scratch) else discard;
-  accepted = status;
-  return ok;
-discard:
-  drop(rows);
-refused:
-  return err;
-}
-end
+private fn scenario(edit src scratch:mutbytes, stage:word) -> rows:TypedCollection, accepted:word
+  let changed:word
+  zero = 0
+  one = 1
+  two = 2
+  four = 4
+  size = src.len
+  guard one < size else refused
+  guard stage <= four else refused
+  suffix = size -% one
+  invoke typed_collection_new(rows) ?
+  bits = 18446744073709551609
+  flag = 0
+  update = 0
+  invoke write_row(rows, zero, src[1,suffix], bits, flag, two, scratch, update, changed) else discard
+  guard changed == 1 else discard
+  drop(changed)
+  bits = 0
+  flag = 1
+  invoke write_row(rows, one, src[0,one], bits, flag, four, scratch, update, changed) else discard
+  guard changed == 1 else discard
+  status = changed
+  drop(changed)
+  guard stage != 0 else finish
+  bits = 18446744073709551607
+  update = 1
+  if stage == 1
+    invoke write_row(rows, zero, src, bits, flag, four, scratch[0,zero], update, changed) else discard
+    goto observed
+  invoke write_row(rows, zero, src, bits, flag, four, scratch, update, changed) else discard
+  observed:
+  status = changed
+  guard stage >= 3 else finish
+  invoke typed_collection_delete(rows, zero) else discard
+  status = 1
+  guard stage != 3 else finish
+  drop(changed)
+  bits = 83
+  flag = 0
+  update = 0
+  invoke write_row(rows, zero, src[0,zero], bits, flag, two, scratch, update, changed) else discard
+  status = changed
+  finish:
+  invoke poison(src) else discard
+  invoke poison(scratch) else discard
+  accepted = status
+  return
+  discard:
+  drop(rows)
+  refused:
+  fail
 
-proc inspect in src:mutbytes scratch:mutbytes stage:word row:word slot:word mode:word index:word result?:word ok = result err =
-surface frame {
-  let rows:TypedCollection, table:ref<TypedCollection>, doc:ref<TypedDocument>, field:ref<Field>, accepted:word;
-  invoke scenario(src, scratch, stage, rows, accepted) ?;
-  if mode == 5 {
-    result = accepted;
-    drop(rows);
-    return ok;
-  }
-  ref.local(table, rows);
-  invoke typed_collection_get(table, row, doc) else drop_table;
-  invoke document_get(doc, slot, field) else drop_doc;
-  if mode == 0 {
-    invoke read_integer(field, result) -> found, absent;
-  }
-  if mode == 1 {
-    invoke read_boolean(field, result) -> found, absent;
-  }
-  if mode == 2 {
-    invoke read_null(field) else absent;
-    result = 1;
-    goto found;
-  }
-  if mode == 3 {
-    invoke text_length(field, result) -> found, absent;
-  }
-  guard mode == 4 else absent;
-  invoke text_byte(field, index, result) -> found, absent;
-found:
-  drop(field);
-  drop(doc);
-  drop(table);
-  drop(rows);
-  return ok;
-absent:
-  drop(field);
-drop_doc:
-  drop(doc);
-drop_table:
-  drop(table);
-  drop(rows);
-  return err;
-}
-end
+fn inspect(edit src scratch:mutbytes, stage:word, edit row:word, slot mode index:word) -> result:word
+  let rows:TypedCollection, table:ref<TypedCollection>, doc:ref<TypedDocument>, field:ref<Field>, accepted:word
+  invoke scenario(src, scratch, stage, rows, accepted) ?
+  if mode == 5
+    result = accepted
+    drop(rows)
+    return
+  ref.local(table, rows)
+  invoke typed_collection_get(table, row, doc) else drop_table
+  invoke document_get(doc, slot, field) else drop_doc
+  if mode == 0
+    invoke read_integer(field, result) -> found, absent
+  if mode == 1
+    invoke read_boolean(field, result) -> found, absent
+  if mode == 2
+    invoke read_null(field) else absent
+    result = 1
+    goto found
+  if mode == 3
+    invoke text_length(field, result) -> found, absent
+  guard mode == 4 else absent
+  invoke text_byte(field, index, result) -> found, absent
+  found:
+  drop field, doc, table, rows
+  return
+  absent:
+  drop(field)
+  drop_doc:
+  drop(doc)
+  drop_table:
+  drop(table)
+  drop(rows)
+  fail

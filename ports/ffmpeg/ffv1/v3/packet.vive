@@ -4,58 +4,42 @@ import slice.vive
 
 # A call uses either a physical input slice (including its trailer) or an
 # output buffer. Its first byte belongs to one range coder throughout.
-proc ffv3_model in q:mutbytes depth:word model:word used?:word ok = used err =
-surface frame {
-  invoke ffv3_quant_defaults(q, depth, model) ?;
-  used = 2560;
-  return ok;
-}
-end
+fn ffv3_model(edit q:mutbytes, depth model:word) -> used:word
+  invoke ffv3_quant_defaults(q, depth, model) ?
+  used = 2560
 
-proc ffv3_tables in defs:mutbytes trans:mutbytes custom:word ready?:word ok = ready err =
-surface frame {
-  invoke ffv3_default_table(defs) ?;
-  if custom == 1 {
-    invoke ffv3_stock_transitions(trans) ?;
-    goto done;
-  }
-  invoke ffv3_default_table(trans) ?;
-done:
-  ready = 1;
-  return ok;
-}
-end
+fn ffv3_tables(edit defs trans:mutbytes, custom:word) -> ready:word
+  invoke ffv3_default_table(defs) ?
+  if custom == 1
+    invoke ffv3_stock_transitions(trans) ?
+    goto done
+  invoke ffv3_default_table(trans) ?
+  done:
+  ready = 1
 
-proc ffv3_open in src:bytes dst:mutbytes rc:mutbytes table:bytes state:mutbytes cfg:bytes header:mutbytes write:word first:word key:word width:word height:word payload:word actual?:word pos?:word ok = actual pos err =
-surface frame {
-  let zero:word, n:word, ec:word, crc:word, ref:word, error:word, frame_key:word;
-  zero = 0;
-  if write == 0 {
-    n = src.len;
-    ec = cfg.u32le[80];
-    if ec != 0 {
-      error = payload +% 3;
-      error = src[error];
-      guard error == 0;
-      ref = 0;
-      invoke ffv1_slice_crc(src, n, ref, crc) ?;
-      guard crc == ref;
-    }
-    invoke ffv3_decoder_start(src, rc, zero, n) ?;
-    goto keyflag;
-  }
-  n = dst.len;
-  invoke ffv3_encoder_start(dst, rc, zero, n) ?;
-keyflag:
-  if first == 1 {
-    invoke ffv3_key(src, dst, rc, write, key, frame_key) ?;
-    goto header_fields;
-  }
-  frame_key = key;
-header_fields:
-  invoke ffv3_header(src, dst, rc, table, state, cfg, header, write, width, height) ?;
-  invoke ffv3_body_start(src, dst, rc, cfg, write, pos) ?;
-  actual = frame_key;
-  return ok;
-}
-end
+fn ffv3_open(src:bytes, edit dst rc:mutbytes, table:bytes, edit state:mutbytes, cfg:bytes, edit header:mutbytes, write first key width height payload:word) -> actual pos:word
+  let crc:word
+  zero = 0
+  if write == 0
+    n = src.len
+    ec = cfg.u32le[80]
+    if ec != 0
+      error = payload +% 3
+      error = src[error]
+      guard error == 0
+      ref = 0
+      invoke ffv1_slice_crc(src, n, ref, crc) ?
+      guard crc == ref
+    invoke ffv3_decoder_start(src, rc, zero, n) ?
+    goto keyflag
+  n = dst.len
+  invoke ffv3_encoder_start(dst, rc, zero, n) ?
+  keyflag:
+  if first == 1
+    frame_key = ffv3_key(src, edit dst, edit rc, write, key)?
+    goto header_fields
+  frame_key = key
+  header_fields:
+  ffv3_header(src, edit dst, edit rc, table, edit state, cfg, edit header, write, width, height)?
+  pos = ffv3_body_start(src, edit dst, edit rc, cfg, write)?
+  actual = frame_key

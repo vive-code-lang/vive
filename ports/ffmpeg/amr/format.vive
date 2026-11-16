@@ -4,77 +4,65 @@
 import ../../../core/std/ascii_prefix.vive
 import frames.vive
 
-proc amr_probe in src:bytes score?:word ok = score err =
-surface frame {
-  let matched:word;
-  matched = 0;
-  invoke ascii_prefix(src, 0, "#!AMR", 0, matched) ?;#!AMR" 0 matched ?
-  score = matched *% 100;
-  return ok;
-}
-end
+fn amr_probe(src:bytes) -> score:word
+  matched = 0
+  invoke ascii_prefix(src, 0, "#!AMR", 0, matched) ? #!AMR" 0 matched ?
+  score = matched *% 100
 
-private proc raw_probe in src:bytes wide:word score?:word ok = score err =
-surface frame {
-  let n:word, pos:word, at:word, next:word, toc:word, flags:word, mode:word, limit:word, base:word, size:word, current:word, repeated:word, room:word, valid:word, invalid:word, scaled:word;
-  n = src.len;
-  limit = 9 +% wide;
-  shl(base, wide, 4);
-  pos = 0;
-  valid = 0;
-  invalid = 0;
-frame:
-  guard pos < n else tally;
-  toc = src[pos];
-  flags = toc & 7;
-  guard flags == 4 else bad;
-  mode = toc >> 3;
-  mode = mode & 15;
-  guard mode < limit else bad;
-  size = base +% mode;
-  invoke amr_frame_bytes(size) ?;
-  next = pos +% size;
-  at = pos +% 1;
+private fn raw_probe(src:bytes, wide:word) -> score:word
+  n = src.len
+  limit = 9 +% wide
+  base = wide <<% 4
+  pos = 0
+  valid = 0
+  invalid = 0
+  frame:
+  guard pos < n else tally
+  toc = src[pos]
+  flags = toc & 7
+  guard flags == 4 else bad
+  mode = toc >> 3 & 15
+  guard mode < limit else bad
+  size = base +% mode
+  invoke amr_frame_bytes(size) ?
+  next = pos +% size
+  at = pos +% 1
   # The first byte beyond the probe is zero in AVProbeData, and a valid TOC
   # always has bit 2 set. A missing payload byte therefore differs from it.
-  bytes.load(current, src, at) else count;
-  guard current == toc else count;
-  at = at +% 1;
-  repeated = toc *% 0x0101010101010101;
-words:
-  room = next -% at;
-  guard 8 <= room else tail;
-  bytes.read(current, src, at, u64le) else count;
-  guard current == repeated else count;
-  at = at +% 8;
-  goto words;
-tail:
-  guard at < next else advance;
-  bytes.load(current, src, at) else count;
-  guard current == toc else count;
-  at = at +% 1;
-  goto tail;
-count:
-  valid = valid +% 1;
-advance:
-  pos = next;
-  goto frame;
-bad:
-  valid = 0;
-  invalid = invalid +% 1;
-  pos = pos +% 1;
-  goto frame;
-tally:
-  guard 100 < valid else no;
-  scaled = valid >> 4;
-  guard invalid < scaled else no;
-  score = 26;
-  return ok;
-no:
-  score = 0;
-  return ok;
-}
-end
+  bytes.load(current, src, at) else count
+  guard current == toc else count
+  at +%= 1
+  repeated = toc *% 0x0101010101010101
+  words:
+  room = next -% at
+  guard 8 <= room else tail
+  bytes.read(current, src, at, u64le) else count
+  guard current == repeated else count
+  at +%= 8
+  goto words
+  tail:
+  guard at < next else advance
+  bytes.load(current, src, at) else count
+  guard current == toc else count
+  at +%= 1
+  goto tail
+  count:
+  valid +%= 1
+  advance:
+  pos = next
+  goto frame
+  bad:
+  valid = 0
+  invalid +%= 1
+  pos +%= 1
+  goto frame
+  tally:
+  guard 100 < valid else no
+  scaled = valid >> 4
+  guard invalid < scaled else no
+  return 26
+  no:
+  score = 0
 
 proc amrnb_probe in src:bytes score?:word ok = score err =
 surface {
@@ -88,101 +76,78 @@ surface {
 }
 end
 
-proc amr_stream_info in kind:word wide?:word rate?:word tag?:word mono?:word ok = wide rate tag mono err =
-surface frame {
-  wide = kind & 1;
-  select.eq(rate, wide, 0, 8000, 16000);
+fn amr_stream_info(kind:word) -> wide rate tag mono:word
+  wide = kind & 1
+  select.eq(rate, wide, 0, 8000, 16000)
   # The tag bytes in stream order are "samr" or "sawb".
-  select.eq(tag, wide, 0, 0x726d6173, 0x62776173);
-  mono = kind < 2;
-  return ok;
-}
-end
+  select.eq(tag, wide, 0, 0x726d6173, 0x62776173)
+  mono = kind < 2
 
 # AVIO supplies a zero-initialized 19-byte window and its actual read count.
 # Modes 0/1 are mono NB/WB, 2/3 carry the original channel bits.
-proc amr_header in src:bytes read:word kind?:word channels?:word back?:word valid?:word ok = kind channels back valid err =
-surface frame {
-  let matched:word, used:word;
-  matched = 0;
-  invoke ascii_prefix(src, 0, "#!AMR\n", 0, matched) ?;#!AMR\n" 0 matched ?
-  if matched != 1 {
-    invoke ascii_prefix(src, 0, "#!AMR-WB\n", 0, matched) ?;#!AMR-WB\n" 0 matched ?
-    guard matched == 1 -> wb, check_mc;
-  check_mc:
-    invoke ascii_prefix(src, 0, "#!AMR_MC1.0\n", 0, matched) ?;#!AMR_MC1.0\n" 0 matched ?
-    guard matched == 1 -> nb_multi, check_wb_mc;
-  check_wb_mc:
-    invoke ascii_prefix(src, 0, "#!AMR-WB_MC1.0\n", 0, matched) ?;#!AMR-WB_MC1.0\n" 0 matched ?
-    guard matched == 1 -> wb_multi, unknown;
-  }
-  kind = 0;
-  used = 6;
-  goto mono;
-wb:
-  kind = 1;
-  used = 9;
-mono:
-  channels = 1;
-  valid = 1;
-  goto rewind;
-nb_multi:
-  bytes.read(channels, src, 12, u32le) else unknown;
-  kind = 2;
-  used = 16;
-  goto count;
-wb_multi:
-  bytes.read(channels, src, 15, u32le) else unknown;
-  kind = 3;
-  used = 19;
-count:
-  valid = 0;
-  guard channels == 0 -> rewind, positive;
-positive:
-  valid = channels < 2147483648;
-rewind:
-  back = 0;
-  guard used < read else done;
-  back = read -% used;
-done:
-  return ok;
-unknown:
-  return err;
-}
-end
+fn amr_header(src:bytes, read:word) -> kind channels back valid:word
+  matched = 0
+  invoke ascii_prefix(src, 0, "#!AMR\n", 0, matched) ? #!AMR\n" 0 matched ?
+  if matched != 1
+    invoke ascii_prefix(src, 0, "#!AMR-WB\n", 0, matched) ? #!AMR-WB\n" 0 matched ?
+    guard matched != 1 else wb
+    invoke ascii_prefix(src, 0, "#!AMR_MC1.0\n", 0, matched) ? #!AMR_MC1.0\n" 0 matched ?
+    guard matched != 1 else nb_multi
+    invoke ascii_prefix(src, 0, "#!AMR-WB_MC1.0\n", 0, matched) ? #!AMR-WB_MC1.0\n" 0 matched ?
+    guard matched == 1 -> wb_multi, unknown
+  kind = 0
+  used = 6
+  goto mono
+  wb:
+  kind = 1
+  used = 9
+  mono:
+  channels = 1
+  valid = 1
+  goto rewind
+  nb_multi:
+  bytes.read(channels, src, 12, u32le) else unknown
+  kind = 2
+  used = 16
+  goto count
+  wb_multi:
+  bytes.read(channels, src, 15, u32le) else unknown
+  kind = 3
+  used = 19
+  count:
+  valid = 0
+  guard channels != 0 else rewind
+  valid = channels < 2147483648
+  rewind:
+  back = 0
+  guard used < read else done
+  back = read -% used
+  done:
+  return
+  unknown:
+  fail
 
-private proc write_magic in dst:mutbytes magic:bytes length?:word ok = length err =
-surface frame {
-  let limit:word, n:word, i:word, byte:word;
-  limit = dst.len;
-  n = magic.len;
-  guard n <= limit else short;
-  i = 0;
-copy:
-  guard i < n else done;
-  byte = magic[i];
-  dst[i] = byte;
-  i = i +% 1;
-  goto copy;
-done:
-  length = n;
-  return ok;
-short:
-  return err;
-}
-end
+private fn write_magic(dst:mutbytes, magic:bytes) -> length:word
+  limit = dst.len
+  n = magic.len
+  guard n <= limit
+  i = 0
+  copy:
+  guard i < n else done
+  byte = magic[i]
+  dst[i] = byte
+  i +%= 1
+  goto copy
+  done:
+  return n
 
-proc amr_write_magic in kind:word dst:mutbytes length?:word ok = length err =
-surface frame {
-  if kind != 0 {
-    guard kind == 1 -> wb, unknown;
-  }
-  invoke write_magic(dst, "#!AMR\n", length) ?;#!AMR\n" length ?
-  return ok;
-wb:
-  invoke write_magic(dst, "#!AMR-WB\n", length) ?;#!AMR-WB\n" length ?
-  return ok;
-unknown:
-  return err;
-}
-end
+fn amr_write_magic(kind:word, edit dst:mutbytes) -> length:word
+  if kind != 0
+    guard kind == 1 -> wb, unknown
+  invoke write_magic(dst, "#!AMR\n", length) ? #!AMR\n" length ?
+  return
+  wb:
+  invoke write_magic(dst, "#!AMR-WB\n", length) ? #!AMR-WB\n" length ?
+  return
+  unknown:
+  fail

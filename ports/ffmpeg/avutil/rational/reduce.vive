@@ -6,178 +6,137 @@ import ../../../../core/std/rational.vive
 
 # C's signed quotient rounds towards zero. A word retains the magnitude of
 # INT64_MIN without invoking a signed negation in the native adapter.
-private proc rat_divmod in a:word b:word q?:word r?:word ok = q r err =
-surface frame {
-  let am:word, bm:word, n:word, d:word, sign:word;
-  sar(am, a, 63, 64);
-  sar(bm, b, 63, 64);
-  n = a ^ am;
-  n = n -% am;
-  d = b ^ bm;
-  d = d -% bm;
-  divmod(q, r, n, d) ?;
-  sign = am ^ bm;
-  q = q ^ sign;
-  q = q -% sign;
-  r = r ^ am;
-  r = r -% am;
-  return ok;
-}
-end
+private fn rat_divmod(a b:word) -> q r:word
+  sar(am, a, 63, 64)
+  sar(bm, b, 63, 64)
+  n = a ^ am
+  n -%= am
+  d = b ^ bm
+  d -%= bm
+  divmod(q, r, n, d) ?
+  sign = am ^ bm
+  q ^= sign
+  q -%= sign
+  r ^= am
+  r -%= am
 
 # FFmpeg's zero-operand cases return the other signed operand unchanged.
-private proc rat_gcd in a:word b:word g?:word ok = g err =
-surface frame {
-  let x:word, y:word, sign:word;
-  if a != 0 {
-    if b != 0 {
-      sar(sign, a, 63, 64);
-      x = a ^ sign;
-      x = x -% sign;
-      sar(sign, b, 63, 64);
-      y = b ^ sign;
-      y = y -% sign;
-      invoke word_gcd(x, y, g) ?;
-      return ok;
-    }
-    g = a;
-    return ok;
-  }
-  g = b;
-  return ok;
-}
-end
+private fn rat_gcd(a b:word) -> g:word
+  if a != 0
+    if b != 0
+      sar(sign, a, 63, 64)
+      x = (a ^ sign) -% sign
+      sar(sign, b, 63, 64)
+      y = (b ^ sign) -% sign
+      invoke word_gcd(x, y, g) ?
+      return
+    return a
+  g = b
 
 # Build continued-fraction convergents until either term reaches the limit.
 # The previous convergent wins an exact tie with the bounded final candidate.
-proc av_reduce in num:word den:word max:word rn?:word rd?:word exact?:word ok = rn rd exact err =
-surface frame {
-  let n:word, d:word, s:word, p:word, q:word, rem:word, oldN:word, oldD:word, curN:word, curD:word, newN:word, newD:word, cap:word, scratch:word, bound:word, left:word, right:word, limitKey:word, gcdValue:word, quo:word, residue:word;
-  limitKey = max ^ 9223372036854775808;
-  s = num ^ den;
-  s = s >> 63;
-  sar(p, num, 63, 64);
-  n = num ^ p;
-  n = n -% p;
-  sar(p, den, 63, 64);
-  d = den ^ p;
-  d = d -% p;
-  invoke rat_gcd(n, d, gcdValue) ?;
-  p = gcdValue;
-  drop(gcdValue);
-  if p != 0 {
-    invoke rat_divmod(n, p, quo, residue) ?;
-    n = quo;
-    drop(quo);
-    drop(residue);
-    invoke rat_divmod(d, p, quo, residue) ?;
-    d = quo;
-    drop(quo);
-    drop(residue);
-  }
-  scratch = n ^ 9223372036854775808;
-  guard scratch <= limitKey else approximate;
-  scratch = d ^ 9223372036854775808;
-  guard scratch <= limitKey else approximate;
-  rn = n;
-  rd = d;
-  exact = 1;
-  goto sign;
-approximate:
-  oldN = 0;
-  oldD = 1;
-  curN = 1;
-  curD = 0;
-convergent:
-  guard d == 0 -> best, step;
-step:
-  invoke rat_divmod(n, d, quo, residue) ?;
-  q = quo;
-  drop(quo);
-  rem = residue;
-  drop(residue);
-  newN = q *% curN;
-  newN = newN +% oldN;
-  newD = q *% curD;
-  newD = newD +% oldD;
-  scratch = newN ^ 9223372036854775808;
-  guard scratch <= limitKey else limit;
-  scratch = newD ^ 9223372036854775808;
-  guard scratch <= limitKey else limit;
-  oldN = curN;
-  oldD = curD;
-  shl(curN, newN, 32);
-  sar(curN, curN, 32, 64);
-  shl(curD, newD, 32);
-  sar(curD, curD, 32, 64);
-  n = d;
-  d = rem;
-  goto convergent;
-limit:
-  cap = q;
-  if curN != 0 {
-    scratch = max -% oldN;
-    invoke rat_divmod(scratch, curN, quo, residue) ?;
-    cap = quo;
-    drop(quo);
-    drop(residue);
-  }
-  guard curD == 0 -> choose, den_cap;
-den_cap:
-  scratch = max -% oldD;
-  invoke rat_divmod(scratch, curD, quo, residue) ?;
-  bound = quo;
-  drop(quo);
-  drop(residue);
-  guard bound < cap -> take_cap, choose;
-take_cap:
-  cap = bound;
-choose:
-  left = cap *% curD;
-  shl(left, left, 1);
-  left = left +% oldD;
-  left = left *% d;
-  right = n *% curD;
-  guard left <= right -> best, truncated;
-truncated:
-  curN = curN *% cap;
-  curN = curN +% oldN;
-  curD = curD *% cap;
-  curD = curD +% oldD;
-best:
-  rn = curN;
-  rd = curD;
-  if d == 0 {
-    exact = 1;
-    goto sign;
-  }
-  exact = 0;
-sign:
-  if s != 0 {
-    rn = 0 -% rn;
-  }
-  return ok;
-}
-end
+fn av_reduce(num den max:word) -> rn rd exact:word
+  let gcdValue quo residue:word
+  limitKey = max ^ 9223372036854775808
+  s = (num ^ den) >> 63
+  sar(p, num, 63, 64)
+  n = (num ^ p) -% p
+  sar(p, den, 63, 64)
+  d = (den ^ p) -% p
+  gcdValue = rat_gcd(n, d)?
+  p = gcdValue
+  drop(gcdValue)
+  if p != 0
+    quo, residue = rat_divmod(n, p)?
+    n = quo
+    drop(quo)
+    drop(residue)
+    quo, residue = rat_divmod(d, p)?
+    d = quo
+    drop(quo)
+    drop(residue)
+  scratch = n ^ 9223372036854775808
+  guard scratch <= limitKey else approximate
+  scratch = d ^ 9223372036854775808
+  guard scratch <= limitKey else approximate
+  rn = n
+  rd = d
+  exact = 1
+  goto sign
+  approximate:
+  oldN = 0
+  oldD = 1
+  curN = 1
+  curD = 0
+  convergent:
+  guard d != 0 else best
+  quo, residue = rat_divmod(n, d)?
+  q = quo
+  drop(quo)
+  rem = residue
+  drop(residue)
+  newN = q *% curN +% oldN
+  newD = q *% curD +% oldD
+  scratch = newN ^ 9223372036854775808
+  guard scratch <= limitKey else limit
+  scratch = newD ^ 9223372036854775808
+  guard scratch <= limitKey else limit
+  oldN = curN
+  oldD = curD
+  curN = newN <<% 32
+  sar(curN, curN, 32, 64)
+  curD = newD <<% 32
+  sar(curD, curD, 32, 64)
+  n = d
+  d = rem
+  goto convergent
+  limit:
+  cap = q
+  if curN != 0
+    scratch = max -% oldN
+    quo, residue = rat_divmod(scratch, curN)?
+    cap = quo
+    drop(quo)
+    drop(residue)
+  guard curD != 0 else choose
+  scratch = max -% oldD
+  quo, residue = rat_divmod(scratch, curD)?
+  bound = quo
+  drop(quo)
+  drop(residue)
+  guard bound < cap else choose
+  cap = bound
+  choose:
+  left = cap *% curD
+  left <<%= 1
+  left = (left +% oldD) *% d
+  right = n *% curD
+  guard left > right else best
+  curN = curN *% cap +% oldN
+  curD = curD *% cap +% oldD
+  best:
+  rn = curN
+  rd = curD
+  if d == 0
+    exact = 1
+    goto sign
+  exact = 0
+  sign:
+  if s != 0
+    rn = 0 -% rn
 
-proc av_gcd_q in an:word ad:word bn:word bd:word max:word defN:word defD:word n?:word d?:word ok = n d err =
-surface frame {
-  let g:word, q:word, rem:word, lcm:word, key:word, limit:word;
-  invoke rat_gcd(ad, bd, g) ?;
-  guard g == 0 -> fallback, quotient;
-quotient:
-  invoke rat_divmod(ad, g, q, rem) ?;
-  lcm = q *% bd;
-  key = lcm ^ 9223372036854775808;
-  limit = max ^ 9223372036854775808;
-  guard key < limit -> reduced, fallback;
-reduced:
-  invoke rat_gcd(an, bn, n) ?;
-  d = lcm;
-  return ok;
-fallback:
-  n = defN;
-  d = defD;
-  return ok;
-}
-end
+fn av_gcd_q(an ad bn bd max defN defD:word) -> n d:word
+  let g q rem:word
+  g = rat_gcd(ad, bd)?
+  guard g != 0 else fallback
+  q, rem = rat_divmod(ad, g)?
+  lcm = q *% bd
+  key = lcm ^ 9223372036854775808
+  limit = max ^ 9223372036854775808
+  guard key < limit else fallback
+  n = rat_gcd(an, bn)?
+  d = lcm
+  return
+  fallback:
+  n = defN
+  d = defD

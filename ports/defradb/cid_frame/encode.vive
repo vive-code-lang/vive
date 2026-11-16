@@ -7,63 +7,51 @@ surface -> size {
 }
 end
 
-private proc put_varint in output:mutbytes at:word value:word ok = err =
-surface frame {
-  let rest:word, octet:word;
-  rest = value;
-next:
-  octet = rest & 127;
-  rest = rest >> 7;
-  if rest != 0 {
-    octet = octet | 128;
-    output[at] = octet;
-    at = at +% 1;
-    goto next;
-  }
-  output[at] = octet;
-  at = at +% 1;
-  return ok;
-}
-end
+private fn put_varint(output:mutbytes, edit at:word, value:word)
+  rest = value
+  next:
+  octet = rest & 127
+  rest >>= 7
+  if rest != 0
+    octet |= 128
+    output[at] = octet
+    at +%= 1
+    goto next
+  output[at] = octet
+  at +%= 1
 
 # Write the binary form of a typed CID<64>. Validate the entire result extent
 # before writing any bytes so a failed append preserves the caller's buffer.
-proc encode in version:word codec:word hash:word digest:bytes output:mutbytes written?:word ok = written err =
-surface frame {
-  let size:word, capacity:word, need:word, at:word, i:word, octet:word;
-  size = digest.len;
-  guard size <= 64;
-  capacity = output.len;
-  at = 0;
-  if version == 0 {
-    guard codec == 0x70;
-    guard hash == 0x12;
-    guard size == 32;
-    guard 34 <= capacity;
-    goto multihash;
-  }
-  guard version == 1;
-  need = size +% 2;
-  invoke count_varint(codec, need) ?;
-  invoke count_varint(hash, need) ?;
-  guard need <= capacity;
-  output[at] = 1;
-  at = at +% 1;
-  invoke put_varint(output, at, codec) ?;
-multihash:
-  invoke put_varint(output, at, hash) ?;
-  output[at] = size;
-  at = at +% 1;
-  i = 0;
-copy:
-  guard i < size else done;
-  octet = digest[i];
-  output[at] = octet;
-  at = at +% 1;
-  i = i +% 1;
-  goto copy;
-done:
-  written = at;
-  return ok;
-}
-end
+fn encode(version codec hash:word, digest:bytes, edit output:mutbytes) -> written:word
+  size = digest.len
+  guard size <= 64
+  capacity = output.len
+  at = 0
+  if version == 0
+    guard codec == 0x70
+    guard hash == 0x12
+    guard size == 32
+    guard 34 <= capacity
+    goto multihash
+  guard version == 1
+  need = size +% 2
+  invoke count_varint(codec, need) ?
+  invoke count_varint(hash, need) ?
+  guard need <= capacity
+  output[at] = 1
+  at +%= 1
+  put_varint(output, edit at, codec)?
+  multihash:
+  put_varint(output, edit at, hash)?
+  output[at] = size
+  at +%= 1
+  i = 0
+  copy:
+  guard i < size else done
+  octet = digest[i]
+  output[at] = octet
+  at +%= 1
+  i +%= 1
+  goto copy
+  done:
+  written = at

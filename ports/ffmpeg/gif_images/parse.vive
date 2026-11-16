@@ -2,189 +2,149 @@
 import ../gif_wire/fields.vive
 import ../../../core/std/byte_io.vive
 
-private proc gif_read_colors in colors:bytes dst:mutbytes big:word ok = err =
-surface frame {
-  let n:word, i:word, at:word, color:word;
-  n = colors.len;
-  i = 0;
-  at = 0;
-entries:
-  guard i < n else done;
-  color = colors.u24be[i];
-  color = color | 0xff000000;
-  invoke write_u32_order(dst, at, big, color) ?;
-  i = i +% 3;
-  at = at +% 4;
-  goto entries;
-done:
-  return ok;
-}
-end
+private fn gif_read_colors(colors:bytes, edit dst:mutbytes, big:word)
+  n = colors.len
+  i = 0
+  at = 0
+  entries:
+  guard i < n else done
+  color = colors.u24be[i]
+  color |= 0xff000000
+  write_u32_order(dst, at, big, color)?
+  i +%= 3
+  at +%= 4
+  goto entries
+  done:
 
-proc gif_image_screen in src:bytes palette:mutbytes big:word columns?:word rows?:word global?:word background?:word aspect?:word after?:word ok = columns rows global background aspect after err =
-surface frame {
-  let width:word, height:word, flags:word, index:word, ratio:word, size:word, bg:word, at:word, found:word;
-  invoke gif_signature(src) ?;
-  bytes.read(width, src, GifScreen.width) ?;
-  bytes.read(height, src, GifScreen.height) ?;
-  bytes.read(flags, src, GifScreen.packed) ?;
-  bytes.read(index, src, GifScreen.background) ?;
-  bytes.read(ratio, src, GifScreen.aspect) ?;
-  invoke gif_color_table_bytes(flags, size) ?;
-  bg = 0;
-  found = 0;
-  if size != 0 {
-    invoke gif_read_colors(src[13,size], palette, big) ?;
-    shl(at, index, 2);
-    if big == 0 {
-      bg = palette.u32le[at];
-      goto present;
-    }
-    bg = palette.u32be[at];
-  present:
-    found = 1;
-  }
-  columns = width;
-  rows = height;
-  global = found;
-  background = bg;
-  aspect = ratio;
-  after = size +% 13;
-  return ok;
-}
-end
+fn gif_image_screen(src:bytes, edit palette:mutbytes, big:word) -> columns rows global background aspect after:word
+  let size:word
+  gif_signature(src)?
+  bytes.read(width, src, GifScreen.width) ?
+  bytes.read(height, src, GifScreen.height) ?
+  bytes.read(flags, src, GifScreen.packed) ?
+  bytes.read(index, src, GifScreen.background) ?
+  bytes.read(ratio, src, GifScreen.aspect) ?
+  invoke gif_color_table_bytes(flags, size) ?
+  bg = 0
+  found = 0
+  if size != 0
+    invoke gif_read_colors(src[13,size], palette, big) ?
+    at = index <<% 2
+    if big == 0
+      bg = palette.u32le[at]
+      goto present
+    bg = palette.u32be[at]
+    present:
+    found = 1
+  columns = width
+  rows = height
+  global = found
+  background = bg
+  aspect = ratio
+  after = size +% 13
 
-private proc gif_graphics_control in body:bytes alpha?:word method?:word ok = alpha method err =
-surface frame {
-  let flags:word, index:word, trans:word, kind:word;
-  bytes.read(flags, body, GifControlBody.packed) ?;
-  bytes.read(index, body, GifControlBody.transparent) ?;
-  trans = flags & 1;
-  if trans == 0 {
-    index = 256;
-  }
-  kind = flags >> 2;
-  kind = kind & 7;
-  if !(kind <= 3) {
-    kind = 0;
-  }
-  alpha = index;
-  method = kind;
-  return ok;
-}
-end
+private fn gif_graphics_control(body:bytes) -> alpha method:word
+  bytes.read(flags, body, GifControlBody.packed) ?
+  bytes.read(index, body, GifControlBody.transparent) ?
+  trans = flags & 1
+  if trans == 0
+    index = 256
+  kind = flags >> 2 & 7
+  if kind > 3
+    kind = 0
+  alpha = index
+  method = kind
 
-proc gif_next_image in src:bytes start:word descriptor?:word alpha?:word disposal?:word eof?:word ok = descriptor alpha disposal eof err =
-surface frame {
-  let n:word, at:word, tag:word, label:word, size:word, body:word, index:word, kind:word, next:word, trans:word, method:word, stop:word;
-  n = src.len;
-  at = start;
-  index = 256;
-  kind = 0;
-  stop = 0;
-blocks:
-  guard at < n else end_stream;
-  tag = src[at];
-  at = at +% 1;
-  if tag != 44 {
-    guard tag == 59 -> end_stream, check;
-  check:
-    guard tag == 33;
-    label = src[at];
-    at = at +% 1;
-    size = src[at];
-    guard label == 249 -> gce, skip;
-  gce:
-    guard size == 4 else skip;
-    body = at +% 1;
-    invoke gif_graphics_control(src[body,4], trans, method) ?;
-    index = trans;
-    kind = method;
-    drop(trans);
-    drop(method);
-  skip:
-    invoke gif_subblocks_end(src, at, next) ?;
-    at = next;
-    drop(next);
-    goto blocks;
-  end_stream:
-    stop = 1;
-  }
-  descriptor = at;
-  alpha = index;
-  disposal = kind;
-  eof = stop;
-  return ok;
-}
-end
+fn gif_next_image(src:bytes, start:word) -> descriptor alpha disposal eof:word
+  let next trans method:word
+  n = src.len
+  at = start
+  index = 256
+  kind = 0
+  stop = 0
+  blocks:
+  guard at < n else end_stream
+  tag = src[at]
+  at +%= 1
+  if tag != 44
+    guard tag != 59 else end_stream
+    guard tag == 33
+    label = src[at]
+    at +%= 1
+    size = src[at]
+    guard label == 249 else skip
+    guard size == 4 else skip
+    body = at +% 1
+    invoke gif_graphics_control(src[body,4], trans, method) ?
+    index = trans
+    kind = method
+    drop(trans)
+    drop(method)
+    skip:
+    next = gif_subblocks_end(src, at)?
+    at = next
+    drop(next)
+    goto blocks
+    end_stream:
+    stop = 1
+  descriptor = at
+  alpha = index
+  disposal = kind
+  eof = stop
 
-private proc gif_dimensions in body:bytes left?:word top?:word w?:word h?:word flags?:word ok = left top w h flags err =
-surface frame {
-  let x:word, y:word, width:word, height:word, packed:word;
-  bytes.read(x, body, GifImageBody.left) ?;
-  bytes.read(y, body, GifImageBody.top) ?;
-  bytes.read(width, body, GifImageBody.width) ?;
-  bytes.read(height, body, GifImageBody.height) ?;
-  bytes.read(packed, body, GifImageBody.packed) ?;
-  left = x;
-  top = y;
-  w = width;
-  h = height;
-  flags = packed;
-  return ok;
-}
-end
+private fn gif_dimensions(body:bytes) -> left top w h flags:word
+  bytes.read(x, body, GifImageBody.left) ?
+  bytes.read(y, body, GifImageBody.top) ?
+  bytes.read(width, body, GifImageBody.width) ?
+  bytes.read(height, body, GifImageBody.height) ?
+  bytes.read(packed, body, GifImageBody.packed) ?
+  left = x
+  top = y
+  w = width
+  h = height
+  flags = packed
 
-proc gif_image_descriptor in src:bytes start:word columns:word rows:word global:word palette:mutbytes big:word left?:word top?:word read_width?:word draw_width?:word draw_height?:word local?:word interlace?:word minimum?:word after?:word ok = left top read_width draw_width draw_height local interlace minimum after err =
-surface frame {
-  let x:word, y:word, w:word, h:word, flags:word, bytes:word, at:word, n:word, bits:word, has:word, width:word, height:word, visible:word, room:word;
-  invoke gif_dimensions(src[start,9], x, y, w, h, flags) ?;
-  invoke gif_color_table_bytes(flags, bytes) ?;
-  at = start +% 9;
-  has = 0;
-  if bytes == 0 {
-    guard global == 1;
-    goto geometry;
-  }
-  invoke gif_read_colors(src[at,bytes], palette, big) ?;
-  at = at +% bytes;
-  has = 1;
-geometry:
-  guard x < columns;
-  guard y < rows;
-  width = w;
-  guard width == 0 -> screen_w, limit_w;
-limit_w:
-  guard width <= columns -> height_check, screen_w;
-screen_w:
-  width = columns;
-height_check:
-  height = h;
-  if height == 0 {
-    height = rows;
-  }
-  room = columns -% x;
-  visible = width;
-  if !(visible <= room) {
-    visible = room;
-  }
-  room = rows -% y;
-  if !(height <= room) {
-    height = room;
-  }
-  bits = src[at];
-  at = at +% 1;
-  n = src.len;
-  guard at < n;
-  left = x;
-  top = y;
-  read_width = width;
-  draw_width = visible;
-  draw_height = height;
-  local = has;
-  interlace = flags & 64;
-  minimum = bits;
-  after = at;
-  return ok;
-}
-end
+fn gif_image_descriptor(src:bytes, start columns rows global:word, edit palette:mutbytes, big:word) -> left top read_width draw_width draw_height local interlace minimum after:word
+  let x y w h flags bytes:word
+  invoke gif_dimensions(src[start,9], x, y, w, h, flags) ?
+  invoke gif_color_table_bytes(flags, bytes) ?
+  at = start +% 9
+  has = 0
+  if bytes == 0
+    guard global == 1
+    goto geometry
+  invoke gif_read_colors(src[at,bytes], palette, big) ?
+  at +%= bytes
+  has = 1
+  geometry:
+  guard x < columns
+  guard y < rows
+  width = w
+  guard width != 0 else screen_w
+  guard width > columns else height_check
+  screen_w:
+  width = columns
+  height_check:
+  height = h
+  if height == 0
+    height = rows
+  room = columns -% x
+  visible = width
+  if visible > room
+    visible = room
+  room = rows -% y
+  if height > room
+    height = room
+  bits = src[at]
+  at +%= 1
+  n = src.len
+  guard at < n
+  left = x
+  top = y
+  read_width = width
+  draw_width = visible
+  draw_height = height
+  local = has
+  interlace = flags & 64
+  minimum = bits
+  after = at

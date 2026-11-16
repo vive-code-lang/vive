@@ -1,99 +1,91 @@
 import natural_mapping.vive
 import ../genesis_block/create.vive
 
-proc natural_entry in layout:bytes body:bytes limit:word at:word slot?:word kind?:word bits?:word name_at?:word name_size?:word text_at?:word text_size?:word next?:word reason?:word ok = slot kind bits name_at name_size text_at text_size next err = reason
-surface frame {
-  let width:word, value:word, s:word, k:word, num:word, pos:word, len:word, end:word, tag:word;
-  end = at +% 2;
-  guard end <= limit else malformed;
-  bytes.load(s, body, at) else malformed;
-  value = at +% 1;
-  bytes.load(width, body, value) else malformed;
-  value = value +% 1;
-  end = value +% width;
-  guard end <= limit else malformed;
-  guard 0 < width else malformed;
-  bytes.load(tag, body, value) else malformed;
-  if tag == 0 {
-    guard width == 1 else malformed;
-    drop(tag);
-    invoke natural_mapping_field(layout, s, tag, pos, len) else outside;
-    k = 3;
-    num = 0;
-    goto decoded;
-  }
-  invoke natural_scalar(layout, s, body, value, width, k, num, pos, len, reason) -> decoded, refused;
-decoded:
-  slot = s;
-  kind = k;
-  bits = num;
-  name_at = pos;
-  name_size = len;
-  next = end;
-  text_at = value +% 1;
-  text_size = width -% 1;
-  return ok;
-outside:
-  reason = 4;
-refused:
-  return err;
-malformed:
-  reason = 1;
-  return err;
-}
-end
+fn natural_entry(edit layout body:bytes, limit:word, edit at:word) -> slot kind bits name_at name_size text_at text_size next:word ! reason:word
+  let width:word, value:word, s:word, k:word, num:word, pos:word, len:word, end:word, tag:word
+  end = at +% 2
+  guard end <= limit else malformed
+  bytes.load(s, body, at) else malformed
+  value = at +% 1
+  bytes.load(width, body, value) else malformed
+  value = value +% 1
+  end = value +% width
+  guard end <= limit else malformed
+  guard 0 < width else malformed
+  bytes.load(tag, body, value) else malformed
+  if tag == 0
+    guard width == 1 else malformed
+    drop(tag)
+    invoke natural_mapping_field(layout, s, tag, pos, len) else outside
+    k = 3
+    num = 0
+    goto decoded
+  invoke natural_scalar(layout, s, body, value, width, k, num, pos, len, reason) -> decoded, refused
+  decoded:
+  slot = s
+  kind = k
+  bits = num
+  name_at = pos
+  name_size = len
+  next = end
+  text_at = value +% 1
+  text_size = width -% 1
+  return
+  outside:
+  reason = 4
+  refused:
+  fail
+  malformed:
+  reason = 1
+  fail
 
 # Work windows hold scalar CBOR at 0, the field bodies at 80 and 400, and the
 # composite at 720. Hash scratch starts at 1104. The 151-byte identity at 1312
 # contains the CID frame, its 59-byte text, the UUID and its 40-byte DocID.
-proc natural_genesis in layout:bytes body:bytes work:mutbytes first_slot?:word a_size?:word b_size?:word parent_size?:word reason?:word ok = first_slot a_size b_size parent_size err = reason
-surface frame {
-  let slot_a:word, count:word, n:word, kind_a:word, bits_a:word, name_a:word, length_a:word, text_a:word, width_a:word, kind_b:word, bits_b:word, name_b:word, length_b:word, text_b:word, width_b:word, second:word, next:word, end:word;
-  n = body.len;
-  bytes.load(count, body, 2) else malformed;
-  guard count <= 2 else malformed;
-  if count == 0 {
-    slot_a = 0;
-    kind_a = 0;
-    bits_a = 0;
-    name_a = 0;
-    length_a = 0;
-    text_a = 0;
-    width_a = 0;
-    next = 3;
-    goto only;
-  }
-  invoke natural_entry(layout, body, n, 3, slot_a, kind_a, bits_a, name_a, length_a, text_a, width_a, next, reason) -> first, refused;
-first:
-  guard count == 2 -> another, only;
-only:
-  kind_b = 0;
-  bits_b = 0;
-  name_b = 0;
-  length_b = 0;
-  text_b = 0;
-  width_b = 0;
-  end = next;
-  goto finish;
-another:
-  invoke natural_entry(layout, body, n, next, second, kind_b, bits_b, name_b, length_b, text_b, width_b, end, reason) -> distinct, refused;
-distinct:
-  guard second == slot_a -> duplicate, finish;
-duplicate:
-  reason = 4;
-  return err;
-finish:
-  guard end == n else malformed;
-  invoke document_genesis(layout[1,59], count, layout[name_a,length_a], kind_a, bits_a, body[text_a,width_a], layout[name_b,length_b], kind_b, bits_b, body[text_b,width_b], work[0,80], work[80,320], work[400,320], work[720,384], work[1104,208], work[1312,151], a_size, b_size, parent_size) else unavailable;
-  first_slot = slot_a;
-  return ok;
-refused:
-  return err;
-malformed:
-  reason = 1;
-  return err;
-unavailable:
-  reason = 3;
-  return err;
-}
-end
+fn natural_genesis(edit layout body:bytes, edit work:mutbytes) -> first_slot a_size b_size parent_size:word ! reason:word
+  let slot_a:word, count:word, n:word, kind_a:word, bits_a:word, name_a:word, length_a:word, text_a:word, width_a:word, kind_b:word, bits_b:word, name_b:word, length_b:word, text_b:word, width_b:word, second:word, next:word, end:word
+  n = body.len
+  bytes.load(count, body, 2) else malformed
+  guard count <= 2 else malformed
+  if count == 0
+    slot_a = 0
+    kind_a = 0
+    bits_a = 0
+    name_a = 0
+    length_a = 0
+    text_a = 0
+    width_a = 0
+    next = 3
+    goto only
+  invoke natural_entry(layout, body, n, 3, slot_a, kind_a, bits_a, name_a, length_a, text_a, width_a, next, reason) -> first, refused
+  first:
+  guard count == 2 -> another, only
+  only:
+  kind_b = 0
+  bits_b = 0
+  name_b = 0
+  length_b = 0
+  text_b = 0
+  width_b = 0
+  end = next
+  goto finish
+  another:
+  invoke natural_entry(layout, body, n, next, second, kind_b, bits_b, name_b, length_b, text_b, width_b, end, reason) -> distinct, refused
+  distinct:
+  guard second == slot_a -> duplicate, finish
+  duplicate:
+  reason = 4
+  fail
+  finish:
+  guard end == n else malformed
+  invoke document_genesis(layout[1,59], count, layout[name_a,length_a], kind_a, bits_a, body[text_a,width_a], layout[name_b,length_b], kind_b, bits_b, body[text_b,width_b], work[0,80], work[80,320], work[400,320], work[720,384], work[1104,208], work[1312,151], a_size, b_size, parent_size) else unavailable
+  first_slot = slot_a
+  return
+  refused:
+  fail
+  malformed:
+  reason = 1
+  fail
+  unavailable:
+  reason = 3
+  fail

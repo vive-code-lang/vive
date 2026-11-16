@@ -3,572 +3,441 @@
 # copyright Konstantin Shishkov and David Bryant.
 import ../../../../core/std/byte_ranges.vive
 
-private proc dsd_planes in left:mutbytes right:mutbytes samples:word stereo:word ok = err =
-surface frame {
-  let n:word, bytes:word;
-  guard samples <= 150000;
-  shl(bytes, samples, 2);
-  n = left.len;
-  guard bytes <= n;
-  if stereo != 0 {
-    n = right.len;
-    guard bytes <= n;
-  }
-  return ok;
-}
-end
+private fn dsd_planes(left right:mutbytes, samples stereo:word)
+  guard samples <= 150000
+  bytes = samples <<% 2
+  n = left.len
+  guard bytes <= n
+  if stereo != 0
+    n = right.len
+    guard bytes <= n
 
 # Low bit is a fatal error. The other bits select a native diagnostic, even
 # when FFmpeg conceals the damaged block using the DSD silence pattern.
-private proc dsd_finish in left:mutbytes right:mutbytes samples:word stereo:word crc:word expected:word extra:word extra_crc:word strict:word result?:word ok = result err =
-surface frame {
-  let bytes:word, code:word;
-  crc = crc & 0xffffffff;
-  if crc != expected {
-    code = 2;
-    goto damaged;
-  }
-  guard extra == 0 -> clean, check;
-check:
-  guard extra_crc == 0 -> clean, bad_extra;
-bad_extra:
-  code = 4;
-damaged:
-  if strict != 0 {
-    result = code +% 1;
-    return ok;
-  }
-  shl(bytes, samples, 2);
-  invoke byte_fill(left, 0, bytes, 0x69) ?;
-  if stereo != 0 {
-    invoke byte_fill(right, 0, bytes, 0x69) ?;
-  }
-  result = code;
-  return ok;
-clean:
-  result = 0;
-  return ok;
-}
-end
+private fn dsd_finish(edit left right:mutbytes, samples stereo:word, edit crc:word, expected extra extra_crc strict:word) -> result:word
+  crc &= 0xffffffff
+  if crc != expected
+    code = 2
+    goto damaged
+  guard extra != 0 else clean
+  guard extra_crc != 0 else clean
+  code = 4
+  damaged:
+  if strict != 0
+    return code +% 1
+  bytes = samples <<% 2
+  invoke byte_fill(left, 0, bytes, 0x69) ?
+  if stereo != 0
+    invoke byte_fill(right, 0, bytes, 0x69) ?
+  return code
+  clean:
+  result = 0
 
-proc wv_dsd_copy in src:bytes left:mutbytes right:mutbytes samples:word stereo:word expected:word extra:word extra_crc:word strict:word result?:word ok = result err =
-surface frame {
-  let n:word, input:word, offsets:word, byte:word, crc:word;
-  invoke dsd_planes(left, right, samples, stereo) ?;
-  n = 1 +% stereo;
-  n = n *% samples;
-  input = src.len;
-  guard input == n else bad;
-  input = 0;
-  offsets = 0;
-  crc = 0xffffffff;
-  while input != n {
-    byte = src[input];
-    left[offsets] = byte;
-    crc = crc *% 3;
-    crc = crc +% byte;
-    input = input +% 1;
-    if stereo != 0 {
-      byte = src[input];
-      right[offsets] = byte;
-      crc = crc *% 3;
-      crc = crc +% byte;
-      input = input +% 1;
-    }
-    offsets = offsets +% 4;
-  }
-  invoke dsd_finish(left, right, samples, stereo, crc, expected, extra, extra_crc, strict, result) ?;
-  return ok;
-bad:
-  result = 1;
-  return ok;
-}
-end
+fn wv_dsd_copy(src:bytes, edit left right:mutbytes, samples stereo expected extra extra_crc strict:word) -> result:word
+  dsd_planes(left, right, samples, stereo)?
+  n = (1 +% stereo) *% samples
+  input = src.len
+  guard input == n else bad
+  input = 0
+  offsets = 0
+  crc = 0xffffffff
+  while input != n
+    byte = src[input]
+    left[offsets] = byte
+    crc = crc *% 3 +% byte
+    input +%= 1
+    if stereo != 0
+      byte = src[input]
+      right[offsets] = byte
+      crc = crc *% 3 +% byte
+      input +%= 1
+    offsets +%= 4
+  return dsd_finish(edit left, edit right, samples, stereo, edit crc, expected, extra, extra_crc, strict)?
+  bad:
+  result = 1
 
 # The range decoder shares its 32-bit interval and physical byte cursor
 # across left and right channels, while each channel keeps its own history.
 resource WvDsdRange position:word low:word high:word code:word
 
-private proc dsd_normalize in src:bytes interval:WvDsdRange ok = err =
-surface frame {
-  let at:word, low:word, high:word, code:word, diff:word, length:word, v:word;
-  unpack(interval, at, low, high, code);
-  length = src.len;
-loop:
-  diff = low ^ high;
-  diff = diff >> 24;
-  guard diff == 0 else done;
-  guard at < length else done;
-  bytes.load(v, src, at) else failed;
-  at = at +% 1;
-  shl(code, code, 8);
-  code = code | v;
-  code = code & 0xffffffff;
-  shl(high, high, 8);
-  high = high | 255;
-  high = high & 0xffffffff;
-  shl(low, low, 8);
-  low = low & 0xffffffff;
-  goto loop;
-done:
-  pack(interval, at, low, high, code);
-  return ok;
-failed:
-  pack(interval, at, low, high, code);
-  return err;
-}
-end
+private fn dsd_normalize(src:bytes, edit interval:WvDsdRange)
+  with edit interval as at low high code
+    length = src.len
+    loop:
+    diff = low ^ high
+    diff >>= 24
+    guard diff == 0 else done
+    guard at < length else done
+    bytes.load(v, src, at) ?
+    at +%= 1
+    code <<%= 8
+    code |= v
+    code &= 0xffffffff
+    high <<%= 8
+    high |= 255
+    high &= 0xffffffff
+    low <<%= 8
+    low &= 0xffffffff
+    goto loop
+    done:
 
-private proc dsd_probabilities in src:bytes prob:mutbytes sums:mutbytes lookup:mutbytes offsets:mutbytes start:word bins:word maximum:word next?:word ok = next err =
-surface frame {
-  let at:word, stop:word, pos:word, limit:word, bytes:word, code:word, n:word, end:word, row:word, symbol:word, cell:word, tally:word, total:word, copied:word;
-  stop = bins *% 256;
-  n = prob.len;
-  guard stop <= n;
-  shl(n, stop, 1);
-  end = sums.len;
-  guard n <= end;
-  shl(n, bins, 2);
-  end = offsets.len;
-  guard n <= end;
-  limit = bins *% 1280;
-  n = lookup.len;
-  guard limit <= n;
-  at = start;
-  bytes = src.len;
-  if !(maximum < 255) {
-    n = bytes -% at;
-    guard stop < n;
-    invoke byte_copy(src[at,stop], prob[0,stop], copied) ?;
-    drop(copied);
-    at = at +% stop;
-    goto rows;
-  }
-  pos = 0;
-read:
-  guard pos < stop else terminator;
-  code = src[at];
-  at = at +% 1;
-  if !(maximum < code) {
-    guard 0 < code;
-    prob[pos] = code;
-    pos = pos +% 1;
-    goto read;
-  }
-  n = code -% maximum;
-  end = stop -% pos;
-  select.lt(n, n, end, n, end);
-  invoke byte_fill(prob, pos, n, 0) ?;
-  pos = pos +% n;
-  goto read;
-terminator:
-  guard at == bytes -> rows, skip;
-skip:
-  code = src[at];
-  guard code == 0;
-  at = at +% 1;
-rows:
-  row = 0;
-  pos = 0;
-  total = 0;
-  while row != bins {
-    shl(n, row, 2);
-    offsets.u32le[n] = total;
-    symbol = 0;
-    tally = 0;
-    while symbol != 256 {
-      code = prob[pos];
-      tally = tally +% code;
-      shl(cell, pos, 1);
-      sums.u16le[cell] = tally;
-      end = total +% code;
-      guard end <= limit;
-      invoke byte_fill(lookup, total, code, symbol) ?;
-      total = end;
-      symbol = symbol +% 1;
-      pos = pos +% 1;
-    }
-    row = row +% 1;
-  }
-  next = at;
-  return ok;
-}
-end
+private fn dsd_probabilities(src:bytes, edit prob:mutbytes, sums:mutbytes, edit lookup:mutbytes, offsets:mutbytes, start bins maximum:word) -> next:word
+  let copied:word
+  stop = bins *% 256
+  n = prob.len
+  guard stop <= n
+  n = stop <<% 1
+  end = sums.len
+  guard n <= end
+  n = bins <<% 2
+  end = offsets.len
+  guard n <= end
+  limit = bins *% 1280
+  n = lookup.len
+  guard limit <= n
+  at = start
+  bytes = src.len
+  if maximum >= 255
+    n = bytes -% at
+    guard stop < n
+    invoke byte_copy(src[at,stop], prob[0,stop], copied) ?
+    drop(copied)
+    at +%= stop
+    goto rows
+  pos = 0
+  read:
+  guard pos < stop else terminator
+  code = src[at]
+  at +%= 1
+  if maximum >= code
+    guard 0 < code
+    prob[pos] = code
+    pos +%= 1
+    goto read
+  n = code -% maximum
+  end = stop -% pos
+  select.lt(n, n, end, n, end)
+  invoke byte_fill(prob, pos, n, 0) ?
+  pos +%= n
+  goto read
+  terminator:
+  guard at != bytes else rows
+  code = src[at]
+  guard code == 0
+  at +%= 1
+  rows:
+  row = 0
+  pos = 0
+  total = 0
+  while row != bins
+    n = row <<% 2
+    offsets.u32le[n] = total
+    symbol = 0
+    tally = 0
+    while symbol != 256
+      code = prob[pos]
+      tally +%= code
+      cell = pos <<% 1
+      sums.u16le[cell] = tally
+      end = total +% code
+      guard end <= limit
+      byte_fill(edit lookup, total, code, symbol)?
+      total = end
+      symbol +%= 1
+      pos +%= 1
+    row +%= 1
+  next = at
 
-private proc dsd_fast_code in src:bytes prob:bytes sums:bytes lookup:bytes offsets:bytes interval:WvDsdRange row:word symbol?:word ok = symbol err =
-surface frame {
-  let at:word, low:word, high:word, code:word, base:word, cell:word, total:word, span:word, multiple:word, rem:word, n:word, left:word, index:word, start:word, value:word, bound:word, occur:word;
-  unpack(interval, at, low, high, code);
-  shl(base, row, 8);
-  cell = base +% 255;
-  shl(cell, cell, 1);
-  bytes.read(total, sums, cell, u16le) else failed;
-  guard 0 < total else failed;
-  span = high -% low;
-  span = span & 0xffffffff;
-  divmod(multiple, rem, span, total) else failed;
-  if multiple == 0 {
-    n = src.len;
-    left = n -% at;
-    guard 4 <= left else reset;
-    bytes.read(code, src, at, u32be) else failed;
-    at = at +% 4;
-  reset:
-    low = 0;
-    high = 0xffffffff;
-    divmod(multiple, rem, high, total) else failed;
-    guard 0 < multiple else failed;
-  }
-  n = code -% low;
-  n = n & 0xffffffff;
-  divmod(index, rem, n, multiple) else failed;
-  guard index < total else failed;
-  shl(cell, row, 2);
-  bytes.read(start, offsets, cell, u32le) else failed;
-  index = start +% index;
-  bytes.load(value, lookup, index) else failed;
-  cell = base +% value;
-  bytes.load(occur, prob, cell) else failed;
-  if value != 0 {
-    cell = cell -% 1;
-    shl(cell, cell, 1);
-    bytes.read(bound, sums, cell, u16le) else failed;
-    n = bound *% multiple;
-    low = low +% n;
-    low = low & 0xffffffff;
-  }
-  n = occur *% multiple;
-  high = low +% n;
-  high = high -% 1;
-  high = high & 0xffffffff;
-  pack(interval, at, low, high, code);
-  invoke dsd_normalize(src, interval) ?;
-  symbol = value;
-  return ok;
-failed:
-  pack(interval, at, low, high, code);
-  return err;
-}
-end
+private fn dsd_fast_code(src prob sums lookup offsets:bytes, edit interval:WvDsdRange, row:word) -> symbol:word
+  let at:word
+  unpack(interval, at, low, high, code)
+  base = row <<% 8
+  cell = base +% 255
+  cell <<%= 1
+  bytes.read(total, sums, cell, u16le) else failed
+  guard 0 < total else failed
+  span = high -% low & 0xffffffff
+  divmod(multiple, rem, span, total) else failed
+  if multiple == 0
+    n = src.len
+    left = n -% at
+    guard 4 <= left else reset
+    bytes.read(code, src, at, u32be) else failed
+    at +%= 4
+    reset:
+    low = 0
+    high = 0xffffffff
+    divmod(multiple, rem, high, total) else failed
+    guard 0 < multiple else failed
+  n = code -% low & 0xffffffff
+  divmod(index, rem, n, multiple) else failed
+  guard index < total else failed
+  cell = row <<% 2
+  bytes.read(start, offsets, cell, u32le) else failed
+  index = start +% index
+  bytes.load(value, lookup, index) else failed
+  cell = base +% value
+  bytes.load(occur, prob, cell) else failed
+  if value != 0
+    cell -%= 1
+    cell <<%= 1
+    bytes.read(bound, sums, cell, u16le) else failed
+    n = bound *% multiple
+    low = low +% n & 0xffffffff
+  n = occur *% multiple
+  high = low +% n -% 1 & 0xffffffff
+  pack(interval, at, low, high, code)
+  dsd_normalize(src, edit interval)?
+  return value
+  failed:
+  pack(interval, at, low, high, code)
+  fail
 
-private proc dsd_range_done in interval:WvDsdRange ok - err -
-surface frame {
-  let at:word, low:word, high:word, code:word;
-  unpack(interval, at, low, high, code);
-  return ok;
-}
-end
+private fn dsd_range_done(take interval:WvDsdRange)
+  let at low high code:word
+  unpack(interval, at, low, high, code)
 
-proc wv_dsd_fast in src:bytes left:mutbytes right:mutbytes prob:mutbytes sums:mutbytes lookup:mutbytes offsets:mutbytes samples:word stereo:word expected:word extra:word extra_crc:word strict:word result?:word ok = result err =
-surface frame {
-  let area:WvDsdRange, hist:word, bins:word, max:word, at:word, code:word, low:word, high:word, pos:word, channel:word, p0:word, p1:word, mask:word, n:word, output:word, symbol:word, next:word, crc:word;
-  invoke dsd_planes(left, right, samples, stereo) ?;
-  bytes.load(hist, src, 0) else bad;
-  guard hist <= 5 else bad;
-  shl(bins, 1, hist);
-  bytes.load(max, src, 1) else bad;
-  invoke dsd_probabilities(src, prob, sums, lookup, offsets, 2, bins, max, at) else bad;
-  bytes.read(code, src, at, u32be) else bad;
-  pos = at +% 4;
-  low = 0;
-  high = 0xffffffff;
-  pack(area, pos, low, high, code);
-  channel = 0;
-  p0 = 0;
-  p1 = 0;
-  mask = bins -% 1;
-  n = stereo +% 1;
-  n = n *% samples;
-  output = 0;
-  crc = 0xffffffff;
-loop:
-  if n != 0 {
-    invoke dsd_fast_code(src, prob, sums, lookup, offsets, area, p0, symbol) else abort;
-    if channel == 0 {
-      bytes.store(left, output, symbol) else abort;
-      goto history;
-    }
-    bytes.store(right, output, symbol) else abort;
-  history:
-    crc = crc *% 3;
-    crc = crc +% symbol;
-    next = symbol & mask;
-    drop(symbol);
-    n = n -% 1;
-    if stereo == 0 {
-      p0 = next;
-      goto advance;
-    }
-    p0 = p1;
-    p1 = next;
-    channel = channel ^ 1;
-    guard channel == 0 else loop;
-  advance:
-    output = output +% 4;
-    goto loop;
-  }
-  invoke dsd_range_done(area) ?;
-  invoke dsd_finish(left, right, samples, stereo, crc, expected, extra, extra_crc, strict, result) ?;
-  return ok;
-abort:
-  invoke dsd_range_done(area) ?;
-bad:
-  result = 1;
-  return ok;
-}
-end
+fn wv_dsd_fast(src:bytes, edit left right prob sums lookup offsets:mutbytes, samples stereo expected extra extra_crc strict:word) -> result:word
+  let area:WvDsdRange, at symbol:word
+  dsd_planes(left, right, samples, stereo)?
+  bytes.load(hist, src, 0) else bad
+  guard hist <= 5 else bad
+  bins = 1 <<% hist
+  bytes.load(max, src, 1) else bad
+  invoke dsd_probabilities(src, prob, sums, lookup, offsets, 2, bins, max, at) else bad
+  bytes.read(code, src, at, u32be) else bad
+  pos = at +% 4
+  low = 0
+  high = 0xffffffff
+  pack(area, pos, low, high, code)
+  channel = 0
+  p0 = 0
+  p1 = 0
+  mask = bins -% 1
+  n = (stereo +% 1) *% samples
+  output = 0
+  crc = 0xffffffff
+  loop:
+  if n != 0
+    invoke dsd_fast_code(src, prob, sums, lookup, offsets, area, p0, symbol) else abort
+    if channel == 0
+      bytes.store(left, output, symbol) else abort
+      goto history
+    bytes.store(right, output, symbol) else abort
+    history:
+    crc = crc *% 3 +% symbol
+    next = symbol & mask
+    drop(symbol)
+    n -%= 1
+    if stereo == 0
+      p0 = next
+      goto advance
+    p0 = p1
+    p1 = next
+    channel ^= 1
+    guard channel == 0 else loop
+    advance:
+    output +%= 4
+    goto loop
+  invoke dsd_range_done(area) ?
+  return dsd_finish(edit left, edit right, samples, stereo, edit crc, expected, extra, extra_crc, strict)?
+  abort:
+  invoke dsd_range_done(area) ?
+  bad:
+  result = 1
 
 resource WvDsdFilter first:word second:word third:word fourth:word fifth:word sixth:word factor:word prediction:word octet:word
 
-private proc dsd_filter in src:bytes start:word filter?:WvDsdFilter ok = filter err =
-surface frame {
-  let a:word, b:word, c:word, d:word, e:word, f:word, factor:word, pred:word, byte:word, at:word;
-  at = start;
-  a = src[at];
-  at = at +% 1;
-  b = src[at];
-  at = at +% 1;
-  c = src[at];
-  at = at +% 1;
-  d = src[at];
-  at = at +% 1;
-  e = src[at];
-  at = at +% 1;
-  factor = src.u16le[at];
-  sext(factor, factor, 16);
-  shl(a, a, 12);
-  shl(b, b, 12);
-  shl(c, c, 12);
-  shl(d, d, 12);
-  shl(e, e, 12);
-  f = 0;
-  pred = a -% e;
-  byte = 0;
-  pack(filter, a, b, c, d, e, f, factor, pred, byte);
-  return ok;
-}
-end
+private fn dsd_filter(src:bytes, start:word) -> filter:WvDsdFilter
+  at = start
+  a = src[at]
+  at +%= 1
+  b = src[at]
+  at +%= 1
+  c = src[at]
+  at +%= 1
+  d = src[at]
+  at +%= 1
+  e = src[at]
+  at +%= 1
+  factor = src.u16le[at]
+  sext(factor, factor, 16)
+  a <<%= 12
+  b <<%= 12
+  c <<%= 12
+  d <<%= 12
+  e <<%= 12
+  f = 0
+  pred = a -% e
+  byte = 0
+  pack(filter, a, b, c, d, e, f, factor, pred, byte)
 
-private proc dsd_filter_done in filter:WvDsdFilter ok - err -
-surface frame {
-  let a:word, b:word, c:word, d:word, e:word, f:word, factor:word, pred:word, byte:word;
-  unpack(filter, a, b, c, d, e, f, factor, pred, byte);
-  return ok;
-}
-end
+private fn dsd_filter_done(take filter:WvDsdFilter)
+  let a b c d e f factor pred byte:word
+  unpack(filter, a, b, c, d, e, f, factor, pred, byte)
 
-private proc dsd_decay in value:word iterations:word ok = err =
-surface frame {
-  let step:word;
-  while iterations != 0 {
-    step = 0x10000 -% value;
-    sar(step, step, 8, 32);
-    value = value +% step;
-    iterations = iterations -% 1;
-  }
-  return ok;
-}
-end
+private fn dsd_decay(edit value iterations:word)
+  while iterations != 0
+    step = 0x10000 -% value
+    sar(step, step, 8, 32)
+    value +%= step
+    iterations -%= 1
 
-private proc dsd_prob_table in table:mutbytes initial:word rate_shift:word ok = err =
-surface frame {
-  let bytes:word, value:word, rate:word, count:word, i:word, at:word, mirror:word, n:word;
-  bytes = table.len;
-  guard 1024 <= bytes;
-  value = 0x808000;
-  shl(rate, initial, 8);
-  count = rate +% 128;
-  count = count >> 8;
-  invoke dsd_decay(value, count) ?;
-  i = 0;
-  while i != 128 {
-    shl(at, i, 2);
-    table.u32le[at] = value;
-    at = 255 -% i;
-    shl(at, at, 2);
-    mirror = 0x100ffff -% value;
-    table.u32le[at] = mirror;
-    if !(value <= 0x10000) {
-      n = rate *% rate_shift;
-      n = n +% 128;
-      sar(n, n, 8, 32);
-      rate = rate +% n;
-      count = rate +% 64;
-      sar(count, count, 7, 32);
-      invoke dsd_decay(value, count) ?;
-    }
-    i = i +% 1;
-  }
-  return ok;
-}
-end
+private fn dsd_prob_table(table:mutbytes, initial rate_shift:word)
+  bytes = table.len
+  guard 1024 <= bytes
+  value = 0x808000
+  rate = initial <<% 8
+  count = rate +% 128 >> 8
+  dsd_decay(edit value, edit count)?
+  i = 0
+  while i != 128
+    at = i <<% 2
+    table.u32le[at] = value
+    at = 255 -% i
+    at <<%= 2
+    mirror = 0x100ffff -% value
+    table.u32le[at] = mirror
+    if value > 0x10000
+      n = rate *% rate_shift +% 128
+      sar(n, n, 8, 32)
+      rate +%= n
+      count = rate +% 64
+      sar(count, count, 7, 32)
+      dsd_decay(edit value, edit count)?
+    i +%= 1
 
-private proc dsd_high_bit in src:bytes table:mutbytes range:WvDsdRange filter:WvDsdFilter ok = err =
-surface frame {
-  let at:word, low:word, high:word, code:word, a:word, b:word, c:word, d:word, e:word, f:word, factor:word, pred:word, byte:word, index:word, prob:word, span:word, split:word, target:word, sample:word, diff:word, n:word, delta:word, sign:word, tmp:word;
-  unpack(range, at, low, high, code);
-  unpack(filter, a, b, c, d, e, f, factor, pred, byte);
-  index = pred >> 8;
-  index = index & 255;
-  shl(index, index, 2);
-  bytes.read(prob, table, index, u32le) else failed;
-  span = high -% low;
-  span = span & 0xffffffff;
-  span = span >> 8;
-  n = prob >> 16;
-  split = span *% n;
-  split = low +% split;
-  split = split & 0xffffffff;
-  if code <= split {
-    high = split;
-    target = 0x010000fe;
-    sample = 0xffffffff;
-    goto adapt;
-  }
-  low = split +% 1;
-  low = low & 0xffffffff;
-  target = 0x00010000;
-  sample = 0;
-adapt:
-  delta = target -% prob;
-  sar(delta, delta, 8, 32);
-  prob = prob +% delta;
-  prob = prob & 0xffffffff;
-  bytes.write(table, index, u32le, prob) else failed;
-  diff = high ^ low;
-  diff = diff >> 24;
-  if diff == 0 {
-    n = src.len;
-    guard at < n else failed;
-  }
-  pack(range, at, low, high, code);
-  invoke dsd_normalize(src, range) else range_failed;
-  shl(n, f, 3);
-  pred = pred +% n;
-  shl(byte, byte, 1);
-  n = sample & 1;
-  byte = byte | n;
-  byte = byte & 255;
-  sign = pred ^ sample;
-  sar(sign, sign, 31, 32);
-  sign = sign | 1;
-  shl(n, f, 4);
-  n = pred -% n;
-  n = n ^ pred;
-  sar(n, n, 31, 32);
-  sign = sign & n;
-  factor = factor +% sign;
-  target = sample & 0x100000;
-  n = target -% a;
-  sar(n, n, 6, 32);
-  a = a +% n;
-  n = target -% b;
-  sar(n, n, 4, 32);
-  b = b +% n;
-  n = b -% c;
-  sar(n, n, 4, 32);
-  c = c +% n;
-  n = c -% d;
-  sar(n, n, 4, 32);
-  d = d +% n;
-  tmp = d -% e;
-  sar(tmp, tmp, 4, 32);
-  e = e +% tmp;
-  n = tmp -% f;
-  sar(n, n, 3, 32);
-  f = f +% n;
-  n = f *% factor;
-  sar(n, n, 2, 32);
-  pred = a -% e;
-  pred = pred +% n;
-  pack(filter, a, b, c, d, e, f, factor, pred, byte);
-  return ok;
-failed:
-  pack(range, at, low, high, code);
-range_failed:
-  pack(filter, a, b, c, d, e, f, factor, pred, byte);
-  return err;
-}
-end
+private fn dsd_high_bit(src:bytes, edit table:mutbytes, edit range:WvDsdRange, edit filter:WvDsdFilter)
+  let at code a b c d e f factor:word
+  unpack(range, at, low, high, code)
+  unpack(filter, a, b, c, d, e, f, factor, pred, byte)
+  index = pred >> 8 & 255
+  index <<%= 2
+  bytes.read(prob, table, index, u32le) else failed
+  span = (high -% low & 0xffffffff) >> 8
+  n = prob >> 16
+  split = span *% n
+  split = low +% split & 0xffffffff
+  if code <= split
+    high = split
+    target = 0x010000fe
+    sample = 0xffffffff
+    goto adapt
+  low = split +% 1 & 0xffffffff
+  target = 0x00010000
+  sample = 0
+  adapt:
+  delta = target -% prob
+  sar(delta, delta, 8, 32)
+  prob = prob +% delta & 0xffffffff
+  bytes.write(table, index, u32le, prob) else failed
+  diff = (high ^ low) >> 24
+  if diff == 0
+    n = src.len
+    guard at < n else failed
+  pack(range, at, low, high, code)
+  invoke dsd_normalize(src, range) else range_failed
+  n = f <<% 3
+  pred +%= n
+  byte <<%= 1
+  n = sample & 1
+  byte = (byte | n) & 255
+  sign = pred ^ sample
+  sar(sign, sign, 31, 32)
+  sign |= 1
+  n = f <<% 4
+  n = pred -% n ^ pred
+  sar(n, n, 31, 32)
+  sign &= n
+  factor +%= sign
+  target = sample & 0x100000
+  n = target -% a
+  sar(n, n, 6, 32)
+  a +%= n
+  n = target -% b
+  sar(n, n, 4, 32)
+  b +%= n
+  n = b -% c
+  sar(n, n, 4, 32)
+  c +%= n
+  n = c -% d
+  sar(n, n, 4, 32)
+  d +%= n
+  tmp = d -% e
+  sar(tmp, tmp, 4, 32)
+  e +%= tmp
+  n = tmp -% f
+  sar(n, n, 3, 32)
+  f +%= n
+  n = f *% factor
+  sar(n, n, 2, 32)
+  pred = a -% e +% n
+  pack(filter, a, b, c, d, e, f, factor, pred, byte)
+  return
+  failed:
+  pack(range, at, low, high, code)
+  range_failed:
+  pack(filter, a, b, c, d, e, f, factor, pred, byte)
+  fail
 
-private proc dsd_high_byte in filter:WvDsdFilter value?:word ok filter value err filter
-surface frame {
-  let a:word, b:word, c:word, d:word, e:word, f:word, factor:word, pred:word, byte:word, n:word;
-  unpack(filter, a, b, c, d, e, f, factor, pred, byte);
-  n = factor +% 512;
-  sar(n, n, 10, 32);
-  factor = factor -% n;
-  n = f *% factor;
-  sar(n, n, 2, 32);
-  pred = a -% e;
-  pred = pred +% n;
-  value = byte;
-  pack(filter, a, b, c, d, e, f, factor, pred, byte);
-  return ok;
-}
-end
+private fn dsd_high_byte(edit filter:WvDsdFilter) -> value:word
+  with edit filter as a b c d e f factor pred byte
+    n = factor +% 512
+    sar(n, n, 10, 32)
+    factor -%= n
+    n = f *% factor
+    sar(n, n, 2, 32)
+    pred = a -% e +% n
+    value = byte
 
-proc wv_dsd_high in src:bytes left:mutbytes right:mutbytes table:mutbytes samples:word stereo:word expected:word extra:word extra_crc:word strict:word result?:word ok = result err =
-surface frame {
-  let range:WvDsdRange, a:WvDsdFilter, b:WvDsdFilter, initial:word, rate:word, n:word, at:word, start:word, code:word, low:word, high:word, pos:word, end:word, bits:word, value:word, crc:word;
-  invoke dsd_planes(left, right, samples, stereo) ?;
-  n = src.len;
-  select.eq(start, stereo, 0, 9, 16);
-  at = start +% 4;
-  guard at <= n else bad;
-  initial = src[0];
-  rate = src[1];
-  guard rate == 20 else bad;
-  invoke dsd_prob_table(table, initial, rate) ?;
-  code = src.u32be[start];
-  low = 0;
-  high = 0xffffffff;
-  pack(range, at, low, high, code);
-  invoke dsd_filter(src, 2, a) else abort_range;
-  select.eq(start, stereo, 0, 2, 9);
-  invoke dsd_filter(src, start, b) else abort_a;
-  pos = 0;
-  shl(end, samples, 2);
-  crc = 0xffffffff;
-  while pos != end {
-    bits = 8;
-  bit:
-    invoke dsd_high_bit(src, table, range, a) else abort;
-    if stereo != 0 {
-      invoke dsd_high_bit(src, table, range, b) else abort;
-    }
-    bits = bits -% 1;
-    guard 0 < bits -> bit, output;
-  output:
-    invoke dsd_high_byte(a, value) else abort;
-    bytes.store(left, pos, value) else abort;
-    crc = crc *% 3;
-    crc = crc +% value;
-    drop(value);
-    if stereo != 0 {
-      invoke dsd_high_byte(b, value) else abort;
-      bytes.store(right, pos, value) else abort;
-      crc = crc *% 3;
-      crc = crc +% value;
-      drop(value);
-    }
-    pos = pos +% 4;
-  }
-  invoke dsd_filter_done(b) -> done_a, done_a;
-done_a:
-  invoke dsd_filter_done(a) -> done_range, done_range;
-done_range:
-  invoke dsd_range_done(range) ?;
-  invoke dsd_finish(left, right, samples, stereo, crc, expected, extra, extra_crc, strict, result) ?;
-  return ok;
-abort:
-  invoke dsd_filter_done(b) -> abort_a, abort_a;
-abort_a:
-  invoke dsd_filter_done(a) -> abort_range, abort_range;
-abort_range:
-  invoke dsd_range_done(range) ?;
-bad:
-  result = 1;
-  return ok;
-}
-end
+fn wv_dsd_high(src:bytes, edit left right table:mutbytes, samples stereo expected extra extra_crc strict:word) -> result:word
+  let range:WvDsdRange, a b:WvDsdFilter, value:word
+  dsd_planes(left, right, samples, stereo)?
+  n = src.len
+  select.eq(start, stereo, 0, 9, 16)
+  at = start +% 4
+  guard at <= n else bad
+  initial = src[0]
+  rate = src[1]
+  guard rate == 20 else bad
+  dsd_prob_table(table, initial, rate)?
+  code = src.u32be[start]
+  low = 0
+  high = 0xffffffff
+  pack(range, at, low, high, code)
+  invoke dsd_filter(src, 2, a) else abort_range
+  select.eq(start, stereo, 0, 2, 9)
+  invoke dsd_filter(src, start, b) else abort_a
+  pos = 0
+  end = samples <<% 2
+  crc = 0xffffffff
+  while pos != end
+    bits = 8
+    bit:
+    invoke dsd_high_bit(src, table, range, a) else abort
+    if stereo != 0
+      invoke dsd_high_bit(src, table, range, b) else abort
+    bits -%= 1
+    guard 0 >= bits else bit
+    invoke dsd_high_byte(a, value) else abort
+    bytes.store(left, pos, value) else abort
+    crc = crc *% 3 +% value
+    drop(value)
+    if stereo != 0
+      invoke dsd_high_byte(b, value) else abort
+      bytes.store(right, pos, value) else abort
+      crc = crc *% 3 +% value
+      drop(value)
+    pos +%= 4
+  invoke dsd_filter_done(b) either
+  invoke dsd_filter_done(a) either
+  invoke dsd_range_done(range) ?
+  return dsd_finish(edit left, edit right, samples, stereo, edit crc, expected, extra, extra_crc, strict)?
+  abort:
+  invoke dsd_filter_done(b) -> abort_a, abort_a
+  abort_a:
+  invoke dsd_filter_done(a) -> abort_range, abort_range
+  abort_range:
+  invoke dsd_range_done(range) ?
+  bad:
+  result = 1

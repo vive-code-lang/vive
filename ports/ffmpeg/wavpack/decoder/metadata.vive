@@ -2,196 +2,167 @@
 
 # The three integer shift encodings can coexist in a record. Later forms
 # replace the shift while retaining the mask set by the earlier forms.
-proc wv_integer_fields in data:bytes prior_extra:word prior_shift:word prior_and:word prior_or:word extra?:word shift?:word mask_and?:word mask_or?:word code?:word detail?:word ok = extra shift mask_and mask_or code detail err =
-surface frame {
-  let size:word, bits:word, v:word, move:word, a:word, o:word, why:word, note:word;
-  bits = prior_extra;
-  move = prior_shift;
-  a = prior_and;
-  o = prior_or;
-  size = data.len;
-  guard size == 4 else bad_size;
-  v = data.u8[0];
-  guard v <= 30 else bad_extra;
-  bits = v;
-  v = data.u8[1];
-  select.eq(move, v, 0, move, v);
-  v = data.u8[2];
-  if v != 0 {
-    a = 1;
-    o = 1;
-    move = v;
-  }
-  v = data.u8[3];
-  if v != 0 {
-    a = 1;
-    move = v;
-  }
-  guard move <= 31 else bad_shift;
-  why = 0;
-  note = 0;
-  goto done;
-bad_size:
-  why = 1;
-  note = size;
-  goto done;
-bad_extra:
-  why = 2;
-  note = v;
-  goto done;
-bad_shift:
-  note = move;
-  a = 0;
-  o = 0;
-  move = 0;
-  why = 3;
-done:
-  extra = bits;
-  shift = move;
-  mask_and = a;
-  mask_or = o;
-  code = why;
-  detail = note;
-  return ok;
-}
-end
+fn wv_integer_fields(data:bytes, prior_extra prior_shift prior_and prior_or:word) -> extra shift mask_and mask_or code detail:word
+  bits = prior_extra
+  move = prior_shift
+  a = prior_and
+  o = prior_or
+  size = data.len
+  guard size == 4 else bad_size
+  v = data.u8[0]
+  guard v <= 30 else bad_extra
+  bits = v
+  v = data.u8[1]
+  select.eq(move, v, 0, move, v)
+  v = data.u8[2]
+  if v != 0
+    a = 1
+    o = 1
+    move = v
+  v = data.u8[3]
+  if v != 0
+    a = 1
+    move = v
+  guard move <= 31 else bad_shift
+  why = 0
+  note = 0
+  goto done
+  bad_size:
+  why = 1
+  note = size
+  goto done
+  bad_extra:
+  why = 2
+  note = v
+  goto done
+  bad_shift:
+  note = move
+  a = 0
+  o = 0
+  move = 0
+  why = 3
+  done:
+  extra = bits
+  shift = move
+  mask_and = a
+  mask_or = o
+  code = why
+  detail = note
 
-proc wv_float_fields in data:bytes prior_flags:word prior_shift:word prior_max:word prior_ready:word flags?:word shift?:word max_exp?:word ready?:word code?:word detail?:word ok = flags shift max_exp ready code detail err =
-surface frame {
-  let size:word, f:word, s:word, m:word, valid:word, why:word, note:word;
-  f = prior_flags;
-  s = prior_shift;
-  m = prior_max;
-  valid = prior_ready;
-  size = data.len;
-  guard size == 4 else bad_size;
-  f = data.u8[0];
-  s = data.u8[1];
-  m = data.u8[2];
-  guard s <= 31 else bad_shift;
-  valid = 1;
-  why = 0;
-  note = 0;
-  goto done;
-bad_size:
-  why = 1;
-  note = size;
-  goto done;
-bad_shift:
-  note = s;
-  s = 0;
-  why = 2;
-done:
-  flags = f;
-  shift = s;
-  max_exp = m;
-  ready = valid;
-  code = why;
-  detail = note;
-  return ok;
-}
-end
+fn wv_float_fields(data:bytes, prior_flags prior_shift prior_max prior_ready:word) -> flags shift max_exp ready code detail:word
+  f = prior_flags
+  s = prior_shift
+  m = prior_max
+  valid = prior_ready
+  size = data.len
+  guard size == 4 else bad_size
+  f = data.u8[0]
+  s = data.u8[1]
+  m = data.u8[2]
+  guard s <= 31 else bad_shift
+  valid = 1
+  why = 0
+  note = 0
+  goto done
+  bad_size:
+  why = 1
+  note = size
+  goto done
+  bad_shift:
+  note = s
+  s = 0
+  why = 2
+  done:
+  flags = f
+  shift = s
+  max_exp = m
+  ready = valid
+  code = why
+  detail = note
 
-proc wv_dsd_fields in data:bytes factor?:word mode?:word code?:word ok = factor mode code err =
-surface frame {
-  let size:word, exponent:word, scale:word, kind:word, why:word;
-  scale = 0;
-  kind = 0;
-  size = data.len;
-  guard 2 <= size else short;
-  exponent = data.u8[0];
-  guard exponent <= 30 else bad_rate;
-  shl(scale, 1, exponent);
-  kind = data.u8[1];
-  if !(kind <= 1) {
-    guard kind == 3 else bad_mode;
-  }
-  why = 0;
-  goto done;
-short:
-  why = 1;
-  goto done;
-bad_rate:
-  why = 2;
-  goto done;
-bad_mode:
-  why = 3;
-done:
-  factor = scale;
-  mode = kind;
-  code = why;
-  return ok;
-}
-end
+fn wv_dsd_fields(data:bytes) -> factor mode code:word
+  scale = 0
+  kind = 0
+  size = data.len
+  guard 2 <= size else short
+  exponent = data.u8[0]
+  guard exponent <= 30 else bad_rate
+  scale = 1 <<% exponent
+  kind = data.u8[1]
+  if kind > 1
+    guard kind == 3 else bad_mode
+  why = 0
+  goto done
+  short:
+  why = 1
+  goto done
+  bad_rate:
+  why = 2
+  goto done
+  bad_mode:
+  why = 3
+  done:
+  factor = scale
+  mode = kind
+  code = why
 
 # PCM requires its corresponding predictor, entropy and sample properties.
 # An insufficient integer correction plane can be ignored while retaining
 # the primary samples. Mixed PCM and DSD blocks invalidate the packet.
-proc wv_metadata_finish in terms:word weights:word history:word entropy:word hybrid_fields:word float_fields:word pcm:word dsd:word hybrid:word floating:word modulation:word extra:word left:word samples:word extra_width:word stereo:word kept?:word short_extra?:word code?:word ok = kept short_extra code err =
-surface frame {
-  let usable:word, warning:word, why:word, want:word, sign:word;
-  usable = extra;
-  warning = 0;
-  why = 0;
-  guard pcm == 0 -> packed, predictor;
-predictor:
-  guard 0 < terms else no_terms;
-  guard 0 < weights else no_weights;
-  guard 0 < history else no_history;
-  guard 0 < entropy else no_entropy;
-  if hybrid != 0 {
-    guard 0 < hybrid_fields else no_hybrid;
-  }
-  if floating != 0 {
-    guard 0 < float_fields else no_float;
-    goto packed;
-  }
-  guard usable == 0 -> packed, width;
-width:
-  want = samples *% extra_width;
-  shl(want, want, stereo);
-  sign = left >> 63;
-  guard sign == 0 else short;
-  guard want <= left -> packed, short;
-short:
-  usable = 0;
-  warning = 1;
-packed:
-  want = pcm | dsd;
-  guard 0 < want else no_samples;
-  if pcm != 0 {
-    guard modulation == 0 else mixed;
-  }
-  guard dsd == 0 -> done, needs_dsd;
-needs_dsd:
-  guard modulation == 1 -> done, mixed;
-no_terms:
-  why = 1;
-  goto done;
-no_weights:
-  why = 2;
-  goto done;
-no_history:
-  why = 3;
-  goto done;
-no_entropy:
-  why = 4;
-  goto done;
-no_hybrid:
-  why = 5;
-  goto done;
-no_float:
-  why = 6;
-  goto done;
-no_samples:
-  why = 7;
-  goto done;
-mixed:
-  why = 8;
-done:
-  kept = usable;
-  short_extra = warning;
-  code = why;
-  return ok;
-}
-end
+fn wv_metadata_finish(terms weights history entropy hybrid_fields float_fields pcm dsd hybrid floating modulation extra left samples extra_width stereo:word) -> kept short_extra code:word
+  usable = extra
+  warning = 0
+  why = 0
+  guard pcm != 0 else packed
+  guard 0 < terms else no_terms
+  guard 0 < weights else no_weights
+  guard 0 < history else no_history
+  guard 0 < entropy else no_entropy
+  if hybrid != 0
+    guard 0 < hybrid_fields else no_hybrid
+  if floating != 0
+    guard 0 < float_fields else no_float
+    goto packed
+  guard usable != 0 else packed
+  want = samples *% extra_width
+  want <<%= stereo
+  sign = left >> 63
+  guard sign == 0 else short
+  guard want > left else packed
+  short:
+  usable = 0
+  warning = 1
+  packed:
+  want = pcm | dsd
+  guard 0 < want else no_samples
+  if pcm != 0
+    guard modulation == 0 else mixed
+  guard dsd != 0 else done
+  guard modulation == 1 -> done, mixed
+  no_terms:
+  why = 1
+  goto done
+  no_weights:
+  why = 2
+  goto done
+  no_history:
+  why = 3
+  goto done
+  no_entropy:
+  why = 4
+  goto done
+  no_hybrid:
+  why = 5
+  goto done
+  no_float:
+  why = 6
+  goto done
+  no_samples:
+  why = 7
+  goto done
+  mixed:
+  why = 8
+  done:
+  kept = usable
+  short_extra = warning
+  code = why

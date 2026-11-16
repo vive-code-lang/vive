@@ -2,58 +2,43 @@
 
 # A missing length byte contributes zero to the diagnostic. Consume only
 # the bytes in the marker view, including when the length is invalid.
-proc jpeg_marker_length in src:bytes used?:word declared?:word payload?:word valid?:word ok = used declared payload valid err =
-surface frame {
-  let n:word, length:word, cursor:word, body:word, accepted:word;
-  n = src.len;
-  length = 0;
-  cursor = 0;
-  body = 0;
-  accepted = 0;
-  if n < 2 {
-    guard n == 0 -> done, first;
-  first:
-    length = src[0];
-    shl(length, length, 8);
-    cursor = 1;
-    goto done;
-  }
-  length = src.u16be[0];
-  cursor = 2;
-  guard length < 2 -> done, bound;
-bound:
-  guard length <= n -> accept, done;
-accept:
-  body = length -% 2;
-  accepted = 1;
-done:
-  used = cursor;
-  declared = length;
-  payload = body;
-  valid = accepted;
-  return ok;
-}
-end
+fn jpeg_marker_length(src:bytes) -> used declared payload valid:word
+  n = src.len
+  length = 0
+  cursor = 0
+  body = 0
+  accepted = 0
+  if n < 2
+    guard n != 0 else done
+    length = src[0]
+    length <<%= 8
+    cursor = 1
+    goto done
+  length = src.u16be[0]
+  cursor = 2
+  guard length >= 2 else done
+  guard length <= n else done
+  body = length -% 2
+  accepted = 1
+  done:
+  used = cursor
+  declared = length
+  payload = body
+  valid = accepted
 
 # A DRI segment contains exactly two bytes describing the restart interval.
-proc jpeg_restart in src:bytes used?:word interval?:word valid?:word ok = used interval valid err =
-surface frame {
-  let parsed:word, declared:word, body:word, accepted:word, cursor:word, value:word, ready:word;
-  invoke jpeg_marker_length(src, parsed, declared, body, accepted) ?;
-  cursor = parsed;
-  value = 0;
-  ready = 0;
-  guard accepted == 1 -> type, done;
-type:
-  guard declared == 4 -> read, done;
-read:
-  value = src.u16be[2];
-  ready = 1;
-  cursor = 4;
-done:
-  used = cursor;
-  interval = value;
-  valid = ready;
-  return ok;
-}
-end
+fn jpeg_restart(src:bytes) -> used interval valid:word
+  let parsed declared body accepted:word
+  parsed, declared, body, accepted = jpeg_marker_length(src)?
+  cursor = parsed
+  value = 0
+  ready = 0
+  guard accepted == 1 else done
+  guard declared == 4 else done
+  value = src.u16be[2]
+  ready = 1
+  cursor = 4
+  done:
+  used = cursor
+  interval = value
+  valid = ready

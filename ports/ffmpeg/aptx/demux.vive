@@ -6,58 +6,38 @@ private foreign trusted nounwind proc new_stream c ff_vive_aptx_new_stream in fo
 private foreign trusted nounwind proc describe c ff_vive_aptx_describe in format:word stream:word codec:word channels:word block:word start:word ok = err =
 private foreign trusted nounwind proc set_flags c ff_vive_aptx_flags in packet:word flags:word ok = err =
 
-proc aptx_block_size in hd:word size?:word ok = size err =
-surface {
-  if hd == 0 { return 4; }
-  return 6;
-}
-end
+fn aptx_block_size(hd:word) -> size:word
+  if hd == 0 return 4
+  return 6
 
-proc aptx_read_header in format:word codec:word hd:word nomem:word status?:word ok = status err =
-surface frame {
-  let stream:word, block:word, channels:word, start:word;
-  invoke new_stream(format, stream) ?;
-  if stream != 0 {
-    invoke aptx_block_size(hd, block) ?;
-    channels = 2;
-    start = 0;
-    invoke describe(format, stream, codec, channels, block, start) ?;
-    status = 0;
-    return ok;
-  }
-  status = nomem;
-  return ok;
-}
-end
+fn aptx_read_header(format codec hd nomem:word) -> status:word
+  let stream block:word
+  invoke new_stream(format, stream) ?
+  if stream != 0
+    invoke aptx_block_size(hd, block) ?
+    channels = 2
+    start = 0
+    invoke describe(format, stream, codec, channels, block, start) ?
+    return 0
+  status = nomem
 
 # av_get_packet marks a positive short read corrupt. A short last packet is
 # still complete when it contains a whole number of aptX blocks.
-private proc finish in item:PacketRead block:word corrupt:word result?:word ok block corrupt result err block corrupt
-surface frame {
-  let packet:word, status:word, flags:word, full:word, remainder:word, mask:word;
-  invoke ff_packet_take(item, packet, status, flags) ?;
-  if status < 0x8000000000000000 {
-    divmod(full, remainder, status, block) ?;
-    if remainder == 0 {
-      mask = corrupt ^ 0xffffffffffffffff;
-      flags = flags & mask;
-      invoke set_flags(packet, flags) ?;
-    }
-    result = 0;
-    return ok;
-  }
-  result = status;
-  return ok;
-}
-end
+private fn finish(take item:PacketRead, edit block:word, corrupt:word) -> result:word
+  let packet status flags:word
+  invoke ff_packet_take(item, packet, status, flags) ?
+  if status < 0x8000000000000000
+    divmod(full, remainder, status, block) ?
+    if remainder == 0
+      mask = corrupt ^ 0xffffffffffffffff
+      flags &= mask
+      invoke set_flags(packet, flags) ?
+    return 0
+  result = status
 
-proc aptx_read_packet in io:word packet:word hd:word corrupt:word status?:word ok = status err =
-surface frame {
-  let block:word, size:word, pending:PacketRead;
-  invoke aptx_block_size(hd, block) ?;
-  shl(size, block, 8);
-  invoke ff_packet_receive(io, packet, size, pending) ?;
-  invoke finish(pending, block, corrupt, status) ?;
-  return ok;
-}
-end
+fn aptx_read_packet(io packet hd corrupt:word) -> status:word
+  let block:word, pending:PacketRead
+  invoke aptx_block_size(hd, block) ?
+  size = block <<% 8
+  invoke ff_packet_receive(io, packet, size, pending) ?
+  invoke finish(pending, block, corrupt, status) ?

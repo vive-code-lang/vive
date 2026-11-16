@@ -9,283 +9,214 @@ import ../../../core/std/byte_copy.vive
 # previous image means that the creation has no preceding generation.
 private record NaturalHistory original:PackedBytes current:PackedBytes previous:PackedBytes
 
-proc generation_at in image:bytes slot:word height?:word start?:word width?:word ok = height start width err =
-surface frame {
-  let h:word, index:word, pos:word, first:word, second:word, priority:word, n:word;
-  guard slot <= 2;
-  h = slot *% 8;
-  priority = image.u64be[h];
-  index = slot *% 2;
-  index = index +% 24;
-  n = image.u16be[index];
-  pos = 30;
-  guard slot == 0 -> done, after_first;
-after_first:
-  first = image.u16be[24];
-  pos = pos +% first;
-  guard slot == 1 -> done, after_second;
-after_second:
-  second = image.u16be[26];
-  pos = pos +% second;
-done:
-  start = pos;
-  height = priority;
-  width = n;
-  return ok;
-}
-end
+fn generation_at(image:bytes, slot:word) -> height start width:word
+  guard slot <= 2
+  h = slot *% 8
+  priority = image.u64be[h]
+  index = slot *% 2 +% 24
+  n = image.u16be[index]
+  pos = 30
+  guard slot != 0 else done
+  first = image.u16be[24]
+  pos +%= first
+  guard slot != 1 else done
+  second = image.u16be[26]
+  pos +%= second
+  done:
+  start = pos
+  height = priority
+  width = n
 
-private proc generation_image in first:bytes a:word second:bytes b:word parent:bytes h:word image:mutbytes size?:word ok = size err =
-surface frame {
-  let n:word, m:word, p:word, at:word, copied:word;
-  n = first.len;
-  m = second.len;
-  p = parent.len;
-  image.u64be[0] = a;
-  image.u64be[8] = b;
-  image.u64be[16] = h;
-  image.u16be[24] = n;
-  image.u16be[26] = m;
-  image.u16be[28] = p;
-  invoke byte_copy(first, image[30,n], copied) ?;
-  drop(copied);
-  at = 30 +% n;
-  invoke byte_copy(second, image[at,m], copied) ?;
-  drop(copied);
-  at = at +% m;
-  invoke byte_copy(parent, image[at,p], copied) ?;
-  size = at +% p;
-  return ok;
-}
-end
+private fn generation_image(first:bytes, a:word, second:bytes, b:word, parent:bytes, h:word, edit image:mutbytes) -> size:word
+  let copied:word
+  n = first.len
+  m = second.len
+  p = parent.len
+  image.u64be[0] = a
+  image.u64be[8] = b
+  image.u64be[16] = h
+  image.u16be[24] = n
+  image.u16be[26] = m
+  image.u16be[28] = p
+  invoke byte_copy(first, image[30,n], copied) ?
+  drop(copied)
+  at = 30 +% n
+  invoke byte_copy(second, image[at,m], copied) ?
+  drop(copied)
+  at +%= m
+  invoke byte_copy(parent, image[at,p], copied) ?
+  size = at +% p
 
-private proc generation_pack in first:bytes a:word second:bytes b:word parent:bytes h:word image:mutbytes value?:PackedBytes ok = value err =
-surface frame {
-  let n:word;
-  invoke generation_image(first, a, second, b, parent, h, image, n) ?;
-  invoke packed_from(image, 0, n, value) ?;
-  return ok;
-}
-end
+private fn generation_pack(first:bytes, a:word, second:bytes, b:word, parent:bytes, h:word, edit image:mutbytes) -> value:PackedBytes
+  let n:word
+  n = generation_image(first, a, second, b, parent, h, edit image)?
+  invoke packed_from(image, 0, n, value) ?
 
-proc natural_genesis_image in first:word a:word b:word parent:word work:bytes image:mutbytes size?:word ok = size err =
-surface frame {
-  let first_height:word, second_height:word;
-  select.eq(first_height, a, 0, 0, 1);
-  select.eq(second_height, b, 0, 0, 1);
-  if first == 0 {
-    invoke generation_image(work[80,a], first_height, work[400,b], second_height, work[720,parent], 1, image, size) ?;
-    return ok;
-  }
-  invoke generation_image(work[400,b], second_height, work[80,a], first_height, work[720,parent], 1, image, size) ?;
-  return ok;
-}
-end
+fn natural_genesis_image(first a b parent:word, work:bytes, edit image:mutbytes) -> size:word
+  select.eq(first_height, a, 0, 0, 1)
+  select.eq(second_height, b, 0, 0, 1)
+  if first == 0
+    invoke generation_image(work[80,a], first_height, work[400,b], second_height, work[720,parent], 1, image, size) ?
+    return
+  invoke generation_image(work[400,b], second_height, work[80,a], first_height, work[720,parent], 1, image, size) ?
 
-proc natural_history_new in body:bytes first:word a:word b:word parent:word work:bytes image:mutbytes history?:NaturalHistory ok = history err =
-surface frame {
-  let n:word, width:word, original:PackedBytes, current:PackedBytes, previous:PackedBytes;
-  invoke natural_genesis_image(first, a, b, parent, work, image, width) else unavailable;
-  invoke packed_from(image, 0, width, current) else unavailable;
-  n = body.len;
-  invoke packed_from(body, 0, n, original) else drop_current;
-  invoke packed_from(body, 0, 0, previous) else drop_origin;
-  pack(history, original, current, previous);
-  return ok;
-drop_origin:
-  drop(original);
-drop_current:
-  drop(current);
-unavailable:
-  return err;
-}
-end
+fn natural_history_new(edit body:bytes, first a b parent:word, work:bytes, edit image:mutbytes) -> history:NaturalHistory
+  let width:word, original current previous:PackedBytes
+  invoke natural_genesis_image(first, a, b, parent, work, image, width) else unavailable
+  invoke packed_from(image, 0, width, current) else unavailable
+  n = body.len
+  invoke packed_from(body, 0, n, original) else drop_current
+  invoke packed_from(body, 0, 0, previous) else drop_origin
+  pack(history, original, current, previous)
+  return
+  drop_origin:
+  drop(original)
+  drop_current:
+  drop(current)
+  unavailable:
+  fail
 
-proc natural_history_advance in history:NaturalHistory next:PackedBytes ok history err history next
-surface frame {
-  let original:PackedBytes, current:PackedBytes, previous:PackedBytes;
-  unpack(history, original, current, previous);
-  drop(previous);
-  pack(history, original, next, current);
-  return ok;
-}
-end
+fn natural_history_advance(edit history:NaturalHistory, take next:PackedBytes) ! next
+  let original current previous:PackedBytes
+  unpack(history, original, current, previous)
+  drop(previous)
+  pack(history, original, next, current)
 
-proc natural_creation_request in history:ref<NaturalHistory> out:mutbytes size?:word ok = size err =
-surface frame {
-  let original:ref<PackedBytes>, n:word;
-  ref.field(original, history, original);
-  invoke packed_len(original, n) else failed;
-  invoke packed_write(original, out, 0) else failed;
-  drop(original);
-  size = n;
-  return ok;
-failed:
-  drop(original);
-  return err;
-}
-end
+fn natural_creation_request(edit history:ref<NaturalHistory>, edit out:mutbytes) -> size:word
+  let original:ref<PackedBytes>, n:word
+  ref.field(original, history, original)
+  invoke packed_len(original, n) else failed
+  invoke packed_write(original, out, 0) else failed
+  drop(original)
+  return n
+  failed:
+  drop(original)
+  fail
 
-proc natural_generation in history:ref<NaturalHistory> generation:word image:mutbytes length?:word ok = length err =
-surface frame {
-  let source:ref<PackedBytes>, n:word;
-  guard generation == 0 -> current, previous;
-current:
-  ref.field(source, history, current);
-  goto copy;
-previous:
-  guard generation == 1;
-  ref.field(source, history, previous);
-copy:
-  invoke packed_len(source, n) else failed;
-  invoke packed_write(source, image, 0) else failed;
-  drop(source);
-  length = n;
-  return ok;
-failed:
-  drop(source);
-  return err;
-}
-end
+fn natural_generation(edit history:ref<NaturalHistory>, generation:word, edit image:mutbytes) -> length:word
+  let source:ref<PackedBytes>, n:word
+  if generation == 0
+    ref.field(source, history, current)
+  else
+    guard generation == 1
+    ref.field(source, history, previous)
+  invoke packed_len(source, n) else failed
+  invoke packed_write(source, image, 0) else failed
+  drop(source)
+  return n
+  failed:
+  drop(source)
+  fail
 
 # The work windows follow natural_genesis. They hold two 320-byte fields, a
 # 384-byte parent, 136 bytes for hashing and two 36-byte result frames. Another
 # 36-byte frame holds the predecessor. The final four bytes hold the field sizes.
 # Emit one dirty field from its own predecessor. The composite may already have
 # advanced while this field was unchanged, or the field may never have existed.
-private proc natural_field_bytes in version:bytes name:bytes kind:word bits:word text:bytes slot:word old:bytes data:mutbytes fields:mutbytes hash:mutbytes frames:mutbytes previous:mutbytes widths:mutbytes ok = err =
-surface frame {
-  let h:word, pos:word, old_size:word, frame_size:word, data_size:word, field_at:word, frame_at:word, size_at:word, field_size:word;
-  invoke scalar_value(kind, bits, text, data, data_size) ?;
-  invoke generation_at(old, slot, h, pos, old_size) ?;
-  if old_size == 0 {
-    frame_size = 0;
-    goto build;
-  }
-  invoke document_block_cid(old[pos,old_size], hash, previous) ?;
-  frame_size = 36;
-build:
-  field_at = slot *% 320;
-  invoke updated_lww(version, name, data[0,data_size], previous[0,frame_size], h, fields[field_at,320], hash, field_size) ?;
-  frame_at = slot *% 36;
-  invoke document_block_cid(fields[field_at,field_size], hash, frames[frame_at,36]) ?;
-  size_at = slot *% 2;
-  widths.u16be[size_at] = field_size;
-  return ok;
-}
-end
-private proc natural_updated_field in layout:bytes command:bytes length:word at:word old:bytes work:mutbytes slot?:word name?:word namesize?:word next?:word reason?:word ok = slot name namesize next err = reason
-surface frame {
-  let s:word, key:word, key_len:word, end:word, kind:word, bits:word, text:word, width:word;
-  invoke natural_entry(layout, command, length, at, s, kind, bits, key, key_len, text, width, end, reason) -> value, refused;
-value:
-  invoke natural_field_bytes(layout[1,59], layout[key,key_len], kind, bits, command[text,width], s, old, work[0,80], work[80,640], work[1104,136], work[1240,72], work[1312,36], work[1348,4]) else unavailable;
-  slot = s;
-  name = key;
-  namesize = key_len;
-  next = end;
-  return ok;
-unavailable:
-  reason = 3;
-refused:
-  return err;
-}
-end
+private fn natural_field_bytes(version name:bytes, kind bits:word, text:bytes, slot:word, old:bytes, edit data fields hash frames previous:mutbytes, widths:mutbytes)
+  let h pos old_size data_size field_size:word
+  invoke scalar_value(kind, bits, text, data, data_size) ?
+  h, pos, old_size = generation_at(old, slot)?
+  if old_size == 0
+    frame_size = 0
+    goto build
+  invoke document_block_cid(old[pos,old_size], hash, previous) ?
+  frame_size = 36
+  build:
+  field_at = slot *% 320
+  invoke updated_lww(version, name, data[0,data_size], previous[0,frame_size], h, fields[field_at,320], hash, field_size) ?
+  frame_at = slot *% 36
+  invoke document_block_cid(fields[field_at,field_size], hash, frames[frame_at,36]) ?
+  size_at = slot *% 2
+  widths.u16be[size_at] = field_size
+private fn natural_updated_field(edit layout command:bytes, edit length at:word, edit old:bytes, edit work:mutbytes) -> slot name namesize next:word ! reason:word
+  let s:word, key:word, key_len:word, end:word, kind:word, bits:word, text:word, width:word
+  invoke natural_entry(layout, command, length, at, s, kind, bits, key, key_len, text, width, end, reason) -> value, refused
+  value:
+  invoke natural_field_bytes(layout[1,59], layout[key,key_len], kind, bits, command[text,width], s, old, work[0,80], work[80,640], work[1104,136], work[1240,72], work[1312,36], work[1348,4]) else unavailable
+  slot = s
+  name = key
+  namesize = key_len
+  next = end
+  return
+  unavailable:
+  reason = 3
+  refused:
+  fail
 
 # Keep the unchanged field byte-for-byte in the new row generation. Only the
 # explicitly supplied fields are named in the composite's new links.
-private proc natural_next_field in old:bytes slot:word mask:word work:mutbytes height?:word width?:word ok = height width err =
-surface frame {
-  let prev:word, pos:word, n:word, bits:word, present:word, at:word, copied:word;
-  invoke generation_at(old, slot, prev, pos, n) ?;
-  shr(bits, mask, slot);
-  present = bits & 1;
-  if present == 1 {
-    at = slot *% 2;
-    at = at +% 1348;
-    width = work.u16be[at];
-    height = prev +% 1;
-    return ok;
-  }
-  at = slot *% 320;
-  at = at +% 80;
-  invoke byte_copy(old[pos,n], work[at,n], copied) ?;
-  height = prev;
-  width = n;
-  return ok;
-}
-end
+private fn natural_next_field(old:bytes, slot mask:word, edit work:mutbytes) -> height width:word
+  let prev pos n copied:word
+  prev, pos, n = generation_at(old, slot)?
+  bits = mask >>% slot
+  present = bits & 1
+  if present == 1
+    at = slot *% 2 +% 1348
+    width = work.u16be[at]
+    height = prev +% 1
+    return
+  at = slot *% 320 +% 80
+  invoke byte_copy(old[pos,n], work[at,n], copied) ?
+  height = prev
+  width = n
 
-private proc natural_parent in version:bytes old:bytes count:word name_a:bytes a:word name_b:bytes b:word frames:bytes previous:mutbytes parent:mutbytes hash:mutbytes height?:word size?:word ok = height size err =
-surface frame {
-  let h:word, p:word, old_size:word, frame_a:word, frame_b:word, n:word;
-  invoke generation_at(old, 2, h, p, old_size) ?;
-  invoke document_block_cid(old[p,old_size], hash, previous) ?;
-  frame_a = a *% 36;
-  frame_b = b *% 36;
-  invoke updated_links(version, previous, h, count, name_a, frames[frame_a,36], name_b, frames[frame_b,36], parent, hash, n) ?;
-  height = h +% 1;
-  size = n;
-  return ok;
-}
-end
+private fn natural_parent(version old:bytes, count:word, name_a:bytes, a:word, name_b:bytes, b:word, frames:bytes, edit previous parent hash:mutbytes) -> height size:word
+  let h p old_size n:word
+  h, p, old_size = generation_at(old, 2)?
+  invoke document_block_cid(old[p,old_size], hash, previous) ?
+  frame_a = a *% 36
+  frame_b = b *% 36
+  invoke updated_links(version, previous, h, count, name_a, frames[frame_a,36], name_b, frames[frame_b,36], parent, hash, n) ?
+  height = h +% 1
+  size = n
 
-proc natural_successor in layout:bytes command:bytes length:word count:word old:bytes work:mutbytes image:mutbytes generation?:PackedBytes reason?:word ok = generation err = reason
-surface frame {
-  let a:word, name_a:word, len_a:word, next:word, b:word, name_b:word, len_b:word, end:word, mask:word, bit:word, parent:word, next_h:word, ah:word, aw:word, bh:word, bw:word;
-  if count == 0 {
-    guard length == 3 else malformed;
-    invoke natural_composite_only(layout[1,59], old, 1, work, image, generation) else unavailable;
-    return ok;
-  }
-  invoke natural_updated_field(layout, command, length, 3, old, work, a, name_a, len_a, next, reason) -> field, refused;
-field:
-  shl(mask, 1, a);
-  if count != 2 {
-    b = a;
-    name_b = name_a;
-    len_b = len_a;
-    end = next;
-    goto composite;
-  }
-  invoke natural_updated_field(layout, command, length, next, old, work, b, name_b, len_b, end, reason) -> distinct, refused;
-distinct:
-  if a != b {
-    shl(bit, 1, b);
-    mask = mask | bit;
-  composite:
-    guard end == length else malformed;
-    invoke natural_parent(layout[1,59], old, count, layout[name_a,len_a], a, layout[name_b,len_b], b, work[1240,72], work[1312,36], work[720,384], work[1104,136], next_h, parent) else unavailable;
-    invoke natural_next_field(old, 0, mask, work, ah, aw) else unavailable;
-    invoke natural_next_field(old, 1, mask, work, bh, bw) else unavailable;
-    invoke generation_pack(work[80,aw], ah, work[400,bw], bh, work[720,parent], next_h, image, generation) else unavailable;
-    return ok;
-  }
-  reason = 4;
-  return err;
-malformed:
-  reason = 1;
-  return err;
-unavailable:
-  reason = 3;
-refused:
-  return err;
-}
-end
+fn natural_successor(edit layout command:bytes, edit length count:word, edit old:bytes, edit work image:mutbytes) -> generation:PackedBytes ! reason:word
+  let a:word, name_a:word, len_a:word, next:word, b:word, name_b:word, len_b:word, end:word, mask:word, bit:word, parent:word, next_h:word, ah:word, aw:word, bh:word, bw:word
+  if count == 0
+    guard length == 3 else malformed
+    invoke natural_composite_only(layout[1,59], old, 1, work, image, generation) else unavailable
+    return
+  invoke natural_updated_field(layout, command, length, 3, old, work, a, name_a, len_a, next, reason) -> field, refused
+  field:
+  shl(mask, 1, a)
+  if count != 2
+    b = a
+    name_b = name_a
+    len_b = len_a
+    end = next
+    goto composite
+  invoke natural_updated_field(layout, command, length, next, old, work, b, name_b, len_b, end, reason) -> distinct, refused
+  distinct:
+  if a != b
+    shl(bit, 1, b)
+    mask = mask | bit
+    composite:
+    guard end == length else malformed
+    invoke natural_parent(layout[1,59], old, count, layout[name_a,len_a], a, layout[name_b,len_b], b, work[1240,72], work[1312,36], work[720,384], work[1104,136], next_h, parent) else unavailable
+    invoke natural_next_field(old, 0, mask, work, ah, aw) else unavailable
+    invoke natural_next_field(old, 1, mask, work, bh, bw) else unavailable
+    invoke generation_pack(work[80,aw], ah, work[400,bw], bh, work[720,parent], next_h, image, generation) else unavailable
+    return
+  reason = 4
+  fail
+  malformed:
+  reason = 1
+  fail
+  unavailable:
+  reason = 3
+  refused:
+  fail
 
 # Empty patches and deletes advance only the composite and keep both field heads.
-proc natural_composite_only in version:bytes old:bytes status:word work:mutbytes image:mutbytes generation?:PackedBytes ok = generation err =
-surface frame {
-  let h:word, previous:word, width:word, cursor:word, size:word, next:word, a:word, ap:word, aw:word, b:word, bp:word, bw:word;
-  invoke generation_at(old, 2, h, previous, width) ?;
-  guard h < 0xffffffffffffffff;
-  invoke document_block_cid(old[previous,width], work[1104,136], work[1240,36]) ?;
-  next = h +% 1;
-  invoke composite_delta_block(2, version, next, status, work[720,384], cursor) ?;
-  invoke cbor_single_head_at(work[720,384], cursor, work[1240,36], size) ?;
-  invoke generation_at(old, 0, a, ap, aw) ?;
-  invoke generation_at(old, 1, b, bp, bw) ?;
-  invoke generation_pack(old[ap,aw], a, old[bp,bw], b, work[720,size], next, image, generation) ?;
-  return ok;
-}
-end
+fn natural_composite_only(version old:bytes, status:word, edit work image:mutbytes) -> generation:PackedBytes
+  let h previous width cursor size a ap aw b bp bw:word
+  h, previous, width = generation_at(old, 2)?
+  guard h < 0xffffffffffffffff
+  invoke document_block_cid(old[previous,width], work[1104,136], work[1240,36]) ?
+  next = h +% 1
+  invoke composite_delta_block(2, version, next, status, work[720,384], cursor) ?
+  invoke cbor_single_head_at(work[720,384], cursor, work[1240,36], size) ?
+  a, ap, aw = generation_at(old, 0)?
+  b, bp, bw = generation_at(old, 1)?
+  invoke generation_pack(old[ap,aw], a, old[bp,bw], b, work[720,size], next, image, generation) ?

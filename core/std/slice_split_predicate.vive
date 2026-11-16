@@ -6,236 +6,162 @@ private record SliceSplit<T,D> anchored slice<T> bounds:SplitBounds
 private record SplitScan<T,D> anchored slice<T> bounds:SplitBounds position:word back:word matched:word
 private record SplitProbe<T,D> anchored slice<T> bounds:SplitBounds index:word back:word
 
-private proc split_open<T,D> in data:slice<T> limit:word rev:word cap:word it?:SliceSplit<T,D>@data ok = it err =
-surface frame {
-  let bounds:SplitBounds, first:word, end:word, left:word, reverse:word, capped:word;
-  first = 0;
-  slice.len(end, data);
-  left = limit;
-  reverse = rev;
-  capped = cap;
-  pack(bounds, first, end, left, reverse, capped);
-  pack(it, bounds);
-  return ok;
-}
-end
+private fn split_open<T,D>(edit data:slice<T>, limit rev cap:word) -> it:SliceSplit<T,D>@data
+  let bounds:SplitBounds
+  first = 0
+  slice.len(end, data)
+  left = limit
+  reverse = rev
+  capped = cap
+  pack(bounds, first, end, left, reverse, capped)
+  pack(it, bounds)
 
-proc slice_split<T> in data:slice<T> it?:SliceSplit<T,SplitBothEnds>@data ok = it err =
-surface frame {
-  let live:word, reverse:word, capped:word;
-  live = 1;
-  reverse = 0;
-  capped = 0;
-  invoke split_open<T,SplitBothEnds>(data, live, reverse, capped, it) ?;
-  return ok;
-}
-end
+static for (kind, value) in [(split, 0), (rsplit, 1)]
+  fn slice_{kind}<T>(edit data:slice<T>) -> it:SliceSplit<T,SplitBothEnds>@data
+    live = 1
+    reverse = value
+    capped = 0
+    invoke split_open(data, live, reverse, capped, it) ?
 
-proc slice_rsplit<T> in data:slice<T> it?:SliceSplit<T,SplitBothEnds>@data ok = it err =
-surface frame {
-  let live:word, reverse:word, capped:word;
-  live = 1;
-  reverse = 1;
-  capped = 0;
-  invoke split_open<T,SplitBothEnds>(data, live, reverse, capped, it) ?;
-  return ok;
-}
-end
+fn slice_splitn<T>(edit data:slice<T>, limit:word) -> it:SliceSplit<T,SplitAtMost>@data
+  yes = 1
+  no = 0
+  invoke split_open(data, limit, no, yes, it) ?
 
-proc slice_splitn<T> in data:slice<T> limit:word it?:SliceSplit<T,SplitAtMost>@data ok = it err =
-surface frame {
-  let yes:word, no:word;
-  yes = 1;
-  no = 0;
-  invoke split_open<T,SplitAtMost>(data, limit, no, yes, it) ?;
-  return ok;
-}
-end
+fn slice_rsplitn<T>(edit data:slice<T>, limit:word) -> it:SliceSplit<T,SplitAtMost>@data
+  reverse = 1
+  capped = 1
+  invoke split_open(data, limit, reverse, capped, it) ?
 
-proc slice_rsplitn<T> in data:slice<T> limit:word it?:SliceSplit<T,SplitAtMost>@data ok = it err =
-surface frame {
-  let reverse:word, capped:word;
-  reverse = 1;
-  capped = 1;
-  invoke split_open<T,SplitAtMost>(data, limit, reverse, capped, it) ?;
-  return ok;
-}
-end
+private fn split_scan<T,D>(data:slice<T>, take it:SliceSplit<T,D>@data, other:word) -> scan:SplitScan<T,D>@data ! it
+  let first end left reverse capped:word
+  with move it as bounds
+    unpack(bounds, first, end, left, reverse, capped)
+    if left != 0
+      back = reverse ^ other
+      select.eq(pos, back, 0, first, end)
+      matched = 0
+      pack(bounds, first, end, left, reverse, capped)
+      pack(scan, bounds, pos, back, matched)
+      return
+    pack(bounds, first, end, left, reverse, capped)
+    fail
 
-private proc split_scan<T,D> in data:slice<T> it:SliceSplit<T,D>@data other:word scan?:SplitScan<T,D>@data ok data other scan err =
-surface frame {
-  let bounds:SplitBounds, first:word, end:word, left:word, reverse:word, capped:word, pos:word, back:word, matched:word;
-  unpack(it, bounds);
-  unpack(bounds, first, end, left, reverse, capped);
-  if left != 0 {
-    back = reverse ^ other;
-    select.eq(pos, back, 0, first, end);
-    matched = 0;
-    pack(bounds, first, end, left, reverse, capped);
-    pack(scan, bounds, pos, back, matched);
-    return ok;
-  }
-  pack(bounds, first, end, left, reverse, capped);
-  pack(it, bounds);
-  return err;
-}
-end
+fn slice_split_next<T,D>(edit data:slice<T>, take it:SliceSplit<T,D>@data) -> scan:SplitScan<T,D>@data ! it
+  invoke split_scan(data, it, 0, scan) ?
 
-proc slice_split_next<T,D> in data:slice<T> it:SliceSplit<T,D>@data scan?:SplitScan<T,D>@data ok data scan err =
-surface frame {
-  invoke split_scan<T,D>(data, it, 0, scan) ?;
-  return ok;
-}
-end
-
-proc slice_split_next_back<T> in data:slice<T> it:SliceSplit<T,SplitBothEnds>@data scan?:SplitScan<T,SplitBothEnds>@data ok data scan err =
-surface frame {
-  invoke split_scan<T,SplitBothEnds>(data, it, 1, scan) ?;
-  return ok;
-}
-end
+fn slice_split_next_back<T>(edit data:slice<T>, take it:SliceSplit<T,SplitBothEnds>@data) -> scan:SplitScan<T,SplitBothEnds>@data ! it
+  invoke split_scan(data, it, 1, scan) ?
 
 # A predicate can only answer a probe obtained for the same slice. At the
 # last bounded output or the end of the search, finish returns the remainder.
-proc slice_split_probe<T,D> in data:slice<T> scan:SplitScan<T,D>@data probe?:SplitProbe<T,D>@data item?:ref<T>@data ok data probe item err data scan
-surface frame {
-  let bounds:SplitBounds, first:word, end:word, left:word, reverse:word, capped:word, pos:word, back:word, matched:word, last:word, limit:word, i:word, previous:word;
-  unpack(scan, bounds, pos, back, matched);
-  unpack(bounds, first, end, left, reverse, capped);
-  guard matched == 1 -> ready, check;
-check:
-  select.eq(last, left, 1, capped, 0);
-  guard last == 1 -> ready, scan_item;
-scan_item:
-  select.eq(limit, back, 0, end, first);
-  guard pos == limit -> ready, index;
-index:
-  previous = pos -% 1;
-  select.eq(i, back, 0, pos, previous);
-  slice.get(item, data, i) else ready;
-  pack(bounds, first, end, left, reverse, capped);
-  pack(probe, bounds, i, back);
-  return ok;
-ready:
-  pack(bounds, first, end, left, reverse, capped);
-  pack(scan, bounds, pos, back, matched);
-  return err;
-}
-end
+fn slice_split_probe<T,D>(edit data:slice<T>, take scan:SplitScan<T,D>@data) -> probe:SplitProbe<T,D>@data, item:ref<T>@data ! scan
+  let first end left reverse capped:word
+  with move scan as bounds pos back matched
+    unpack(bounds, first, end, left, reverse, capped)
+    guard matched != 1 else ready
+    select.eq(last, left, 1, capped, 0)
+    guard last != 1 else ready
+    select.eq(limit, back, 0, end, first)
+    guard pos != limit else ready
+    previous = pos -% 1
+    select.eq(i, back, 0, pos, previous)
+    slice.get(item, data, i) else ready
+    pack(bounds, first, end, left, reverse, capped)
+    pack(probe, bounds, i, back)
+    return
+    ready:
+    pack(bounds, first, end, left, reverse, capped)
+    fail
 
-proc slice_split_answer<T,D> in data:slice<T> probe:SplitProbe<T,D>@data yes:word scan?:SplitScan<T,D>@data ok data yes scan err =
-surface frame {
-  let bounds:SplitBounds, i:word, back:word, pos:word, after:word, matched:word;
-  unpack(probe, bounds, i, back);
-  after = i +% 1;
-  select.eq(pos, back, 0, after, i);
-  select.eq(matched, yes, 0, 0, 1);
-  select.eq(pos, matched, 1, i, pos);
-  pack(scan, bounds, pos, back, matched);
-  return ok;
-}
-end
+fn slice_split_answer<T,D>(data:slice<T>, take probe:SplitProbe<T,D>@data, yes:word) -> scan:SplitScan<T,D>@data ! probe
+  let bounds:SplitBounds, i back:word
+  unpack(probe, bounds, i, back)
+  after = i +% 1
+  select.eq(pos, back, 0, after, i)
+  select.eq(matched, yes, 0, 0, 1)
+  select.eq(pos, matched, 1, i, pos)
+  pack(scan, bounds, pos, back, matched)
 
-proc slice_split_finish<T,D> in data:slice<T> scan:SplitScan<T,D>@data it?:SliceSplit<T,D>@data part?:slice<T>@data ok data it part err data scan
-surface frame {
-  let bounds:SplitBounds, first:word, end:word, left:word, reverse:word, capped:word, pos:word, back:word, matched:word, last:word, limit:word, after:word, start:word, stop:word, len:word, next_first:word, next_end:word, next_left:word;
-  unpack(scan, bounds, pos, back, matched);
-  unpack(bounds, first, end, left, reverse, capped);
-  if matched != 1 {
-    select.eq(last, left, 1, capped, 0);
-    if last != 1 {
-      select.eq(limit, back, 0, end, first);
-      guard pos == limit else pending;
-    }
-    start = first;
-    stop = end;
-    next_first = end;
-    next_end = end;
-    next_left = 0;
-    goto open;
-  }
-  after = pos +% 1;
-  select.eq(start, back, 0, first, after);
-  select.eq(stop, back, 0, pos, end);
-  select.eq(next_first, back, 0, after, first);
-  select.eq(next_end, back, 0, end, pos);
-  next_left = left -% capped;
-open:
-  len = stop -% start;
-  slice.open(part, data, start, len) else pending;
-  pack(bounds, next_first, next_end, next_left, reverse, capped);
-  pack(it, bounds);
-  return ok;
-pending:
-  pack(bounds, first, end, left, reverse, capped);
-  pack(scan, bounds, pos, back, matched);
-  return err;
-}
-end
+fn slice_split_finish<T,D>(edit data:slice<T>, take scan:SplitScan<T,D>@data) -> it:SliceSplit<T,D>@data, part:slice<T>@data ! scan
+  let first end left reverse capped:word
+  with move scan as bounds pos back matched
+    unpack(bounds, first, end, left, reverse, capped)
+    if matched != 1
+      select.eq(last, left, 1, capped, 0)
+      if last != 1
+        select.eq(limit, back, 0, end, first)
+        guard pos == limit else pending
+      start = first
+      stop = end
+      next_first = end
+      next_end = end
+      next_left = 0
+      goto open
+    after = pos +% 1
+    select.eq(start, back, 0, first, after)
+    select.eq(stop, back, 0, pos, end)
+    select.eq(next_first, back, 0, after, first)
+    select.eq(next_end, back, 0, end, pos)
+    next_left = left -% capped
+    open:
+    len = stop -% start
+    slice.open(part, data, start, len) else pending
+    pack(bounds, next_first, next_end, next_left, reverse, capped)
+    pack(it, bounds)
+    return
+    pending:
+    pack(bounds, first, end, left, reverse, capped)
+    fail
 
 # A fixed borrowed key can be compared directly through the inner loop. The
 # common finish operation still creates the borrowed subslice and updates bounds.
-private proc split_equal_part<T,D> in data:slice<T> it:SliceSplit<T,D>@data needle:ref<T> other:word part?:slice<T>@data ok = part err =
-surface frame {
-  let bounds:SplitBounds, scan:SplitScan<T,D>@data, first:word, end:word, left:word, reverse:word, capped:word, pos:word, back:word, matched:word, last:word, resident:ref<T>, window:slice<T>;
-  unpack(it, bounds);
-  unpack(bounds, first, end, left, reverse, capped);
-  guard left == 0 -> refused, start;
-start:
-  back = reverse ^ other;
-  select.eq(pos, back, 0, first, end);
-  select.eq(last, left, 1, capped, 0);
-  matched = 0;
-  guard last == 1 -> finish, direction;
-direction:
-  guard back == 0 -> front_window, tail;
-front_window:
-  slice.open(window, data, 0, end) else refused;
-front:
-  slice.get(resident, window, pos) else leave_window;
-  ref.eq(matched, resident, needle);
-  drop(resident);
-  guard matched == 0 -> advance, leave_window;
-advance:
-  pos = pos +% 1;
-  goto front;
-leave_window:
-  drop(window);
-  goto finish;
-tail:
-  guard first < pos else finish;
-  pos = pos -% 1;
-  slice.get(resident, data, pos) else refused;
-  ref.eq(matched, resident, needle);
-  drop(resident);
-  guard matched == 0 -> tail, finish;
-finish:
-  pack(bounds, first, end, left, reverse, capped);
-  pack(scan, bounds, pos, back, matched);
-  invoke slice_split_finish<T,D>(data, scan, it, part) -> done, restore;
-done:
-  return ok;
-restore:
-  unpack(scan, bounds, pos, back, matched);
-  pack(it, bounds);
-  return err;
-refused:
-  pack(bounds, first, end, left, reverse, capped);
-  pack(it, bounds);
-  return err;
-}
-end
+private fn split_equal_part<T,D>(edit data:slice<T>, edit it:SliceSplit<T,D>@data, edit needle:ref<T>, other:word) -> part:slice<T>@data
+  let bounds:SplitBounds, scan:SplitScan<T,D>@data, first end left reverse capped:word, resident:ref<T>, window:slice<T>
+  unpack(it, bounds)
+  unpack(bounds, first, end, left, reverse, capped)
+  guard left != 0 else refused
+  back = reverse ^ other
+  select.eq(pos, back, 0, first, end)
+  select.eq(last, left, 1, capped, 0)
+  matched = 0
+  guard last != 1 else finish
+  guard back == 0 else tail
+  slice.open(window, data, 0, end) else refused
+  front:
+  slice.get(resident, window, pos) else leave_window
+  ref.eq(matched, resident, needle)
+  drop(resident)
+  guard matched == 0 else leave_window
+  pos +%= 1
+  goto front
+  leave_window:
+  drop(window)
+  goto finish
+  tail:
+  guard first < pos else finish
+  pos -%= 1
+  slice.get(resident, data, pos) else refused
+  ref.eq(matched, resident, needle)
+  drop(resident)
+  guard matched != 0 else tail
+  finish:
+  pack(bounds, first, end, left, reverse, capped)
+  pack(scan, bounds, pos, back, matched)
+  invoke slice_split_finish(data, scan, it, part) -> done, restore
+  done:
+  return
+  restore:
+  unpack(scan, bounds, pos, back, matched)
+  pack(it, bounds)
+  fail
+  refused:
+  pack(bounds, first, end, left, reverse, capped)
+  pack(it, bounds)
+  fail
 
-proc slice_split_next_equal<T,D> in data:slice<T> it:SliceSplit<T,D>@data needle:ref<T> part?:slice<T>@data ok = part err =
-surface frame {
-  invoke split_equal_part<T,D>(data, it, needle, 0, part) ?;
-  return ok;
-}
-end
+fn slice_split_next_equal<T,D>(edit data:slice<T>, edit it:SliceSplit<T,D>@data, edit needle:ref<T>) -> part:slice<T>@data
+  invoke split_equal_part(data, it, needle, 0, part) ?
 
-proc slice_split_next_back_equal<T> in data:slice<T> it:SliceSplit<T,SplitBothEnds>@data needle:ref<T> part?:slice<T>@data ok = part err =
-surface frame {
-  invoke split_equal_part<T,SplitBothEnds>(data, it, needle, 1, part) ?;
-  return ok;
-}
-end
+fn slice_split_next_back_equal<T>(edit data:slice<T>, edit it:SliceSplit<T,SplitBothEnds>@data, edit needle:ref<T>) -> part:slice<T>@data
+  invoke split_equal_part(data, it, needle, 1, part) ?

@@ -3,55 +3,41 @@ import ../../../core/std/bit_reader.vive
 
 # FFmpeg supplies zero-filled padding after each input buffer. Extend any
 # partially present bit field in registers, using only the declared bytes.
-proc bsf_read_padded in packet:bytes pos:word width:word value?:word ok = value err =
-surface frame {
-  let limit:word, available:word, real:word, gap:word, raw:word, cur:word;
-  limit = packet.len;
-  shl(limit, limit, 3);
-  if pos < limit {
-    available = limit -% pos;
-    select.lt(real, available, width, available, width);
-    cur = pos;
-    invoke bits_read(packet, cur, real, raw) ?;
-    gap = width -% real;
-    shl(value, raw, gap);
-    goto advance;
-  }
-  value = 0;
-advance:
-  pos = pos +% width;
-  return ok;
-}
-end
+fn bsf_read_padded(packet:bytes, edit pos:word, width:word) -> value:word
+  let raw:word
+  limit = packet.len
+  limit <<%= 3
+  if pos < limit
+    available = limit -% pos
+    select.lt(real, available, width, available, width)
+    cur = pos
+    raw = bits_read(packet, edit cur, real)?
+    gap = width -% real
+    value = raw <<% gap
+    goto advance
+  value = 0
+  advance:
+  pos +%= width
 
 # GetBitContext reads the whole physical field before capping its next cursor.
-proc ff_read_capped in src:bytes pos:word cap:word width:word value?:word ok = value err =
-surface frame {
-  invoke bsf_read_padded(src, pos, width, value) ?;
-  select.lt(pos, pos, cap, pos, cap);
-  return ok;
-}
-end
+fn ff_read_capped(src:bytes, edit pos:word, cap width:word) -> value:word
+  value = bsf_read_padded(src, edit pos, width)?
+  select.lt(pos, pos, cap, pos, cap)
 
 # One complete word covers an interior field of at most 56 bits even
 # when its initial bit is unaligned. The padded reader owns short tails.
-proc ff_read_padded_word in src:bytes pos:word width:word value?:word ok = value err =
-surface frame {
-  let offset:word, word:word, bit:word, shift:word, part:word, tail:word;
-  guard 0 < width else padded;
-  guard width <= 56 else padded;
-  offset = pos >> 3;
-  bytes.read(word, src, offset, u64be) else padded;
-  bit = pos & 7;
-  shl(word, word, bit);
-  shift = 64 -% width;
-  shr(part, word, shift);
-  pos = pos +% width;
-  value = part;
-  return ok;
-padded:
-  invoke bsf_read_padded(src, pos, width, tail) ?;
-  value = tail;
-  return ok;
-}
-end
+fn ff_read_padded_word(src:bytes, edit pos:word, width:word) -> value:word
+  let tail:word
+  guard 0 < width else padded
+  guard width <= 56 else padded
+  offset = pos >> 3
+  bytes.read(word, src, offset, u64be) else padded
+  bit = pos & 7
+  word <<%= bit
+  shift = 64 -% width
+  part = word >>% shift
+  pos +%= width
+  return part
+  padded:
+  tail = bsf_read_padded(src, edit pos, width)?
+  value = tail

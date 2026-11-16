@@ -3,34 +3,28 @@ import ascii.vive
 
 # Decode pairs into the destination prefix. On an invalid digit, previously
 # decoded bytes remain written. An odd length or a short destination writes none.
-proc hex_decode in text:bytes dst:mutbytes count?:word ok = count err =
-surface frame {
-  let n:word, cap:word, size:word, odd:word, i:word, pos:word, c:word, hi:word, lo:word;
-  n = text.len;
-  odd = n & 1;
-  guard odd == 0;
-  size = n >> 1;
-  cap = dst.len;
-  guard size <= cap;
-  i = 0;
-  pos = 0;
-  hi = 0;
-  lo = 0;
-  while pos != size {
-    c = text[i];
-    invoke ascii_radix_digit(c, hi) ?;
-    guard hi < 16;
-    i = i +% 1;
-    c = text[i];
-    invoke ascii_radix_digit(c, lo) ?;
-    guard lo < 16;
-    shl(hi, hi, 4);
-    hi = hi | lo;
-    dst.u8[pos] = hi;
-    i = i +% 1;
-    pos = pos +% 1;
-  }
-  count = size;
-  return ok;
-}
-end
+fn hex_decode(text:bytes, dst:mutbytes) -> count:word
+  n = text.len
+  odd = n & 1
+  guard odd == 0
+  size = n >> 1
+  cap = dst.len
+  guard size <= cap
+  i = 0
+  pos = 0
+  hi = 0
+  lo = 0
+  while pos != size
+    c = text[i]
+    invoke ascii_radix_digit(c, hi) ?
+    guard hi < 16
+    i +%= 1
+    c = text[i]
+    invoke ascii_radix_digit(c, lo) ?
+    guard lo < 16
+    hi <<%= 4
+    hi |= lo
+    dst.u8[pos] = hi
+    i +%= 1
+    pos +%= 1
+  count = size

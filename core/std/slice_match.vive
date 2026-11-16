@@ -2,140 +2,90 @@ import slice.vive
 
 # Compare all initialized words in two shared views, including nested or
 # overlapping views of one buffer. Different lengths compare unequal.
-proc slice_equal_words in data:slice<word> other:slice<word> same?:word ok = same err =
-surface frame {
-  slice.eq_words(same, data, other);
-  return ok;
-}
-end
+fn slice_equal_words(edit data other:slice<word>) -> same:word
+  slice.eq_words(same, data, other)
 
-proc slice_contains<T> in data:slice<T> needle:ref<T> found?:word ok = found err =
-surface frame {
-  let len:word, i:word, item:ref<T>, same:word;
-  slice.len(len, data);
-  i = 0;
-next:
-  guard i < len else absent;
-  slice.get(item, data, i) else invalid;
-  ref.eq(same, item, needle);
-  drop(item);
-  if same != 1 {
-    i = i +% 1;
-    goto next;
-  }
-  found = 1;
-  return ok;
-absent:
-  found = 0;
-  return ok;
-invalid:
-  return err;
-}
-end
+fn slice_contains<T>(edit data:slice<T>, edit needle:ref<T>) -> found:word
+  let item:ref<T>, same:word
+  slice.len(len, data)
+  i = 0
+  next:
+  guard i < len else absent
+  slice.get(item, data, i) ?
+  ref.eq(same, item, needle)
+  drop(item)
+  if same != 1
+    i +%= 1
+    goto next
+  return 1
+  absent:
+  return 0
 
-private proc slice_edge_match<T> in data:slice<T> pattern:slice<T> back:word same?:word ok = same err =
-surface frame {
-  let n:word, k:word, first:word, i:word, at:word, a:ref<T>, b:ref<T>, equal:word;
-  slice.len(n, data);
-  slice.len(k, pattern);
-  guard k <= n else absent;
-  first = n -% k;
-  select.eq(first, back, 0, 0, first);
-  i = 0;
-next:
-  guard i < k else matches;
-  at = first +% i;
-  slice.get(a, data, at) else invalid;
-  slice.get(b, pattern, i) else release;
-  ref.eq(equal, a, b);
-  drop(a);
-  drop(b);
-  guard equal == 0 -> absent, advance;
-advance:
-  i = i +% 1;
-  goto next;
-matches:
-  same = 1;
-  return ok;
-absent:
-  same = 0;
-  return ok;
-release:
-  drop(a);
-invalid:
-  return err;
-}
-end
+private fn slice_edge_match<T>(edit data pattern:slice<T>, back:word) -> same:word
+  let a b:ref<T>, equal:word
+  slice.len(n, data)
+  slice.len(k, pattern)
+  guard k <= n else absent
+  first = n -% k
+  select.eq(first, back, 0, 0, first)
+  i = 0
+  next:
+  guard i < k else matches
+  at = first +% i
+  slice.get(a, data, at) else invalid
+  slice.get(b, pattern, i) else release
+  ref.eq(equal, a, b)
+  drop(a)
+  drop(b)
+  guard equal != 0 else absent
+  i +%= 1
+  goto next
+  matches:
+  return 1
+  absent:
+  return 0
+  release:
+  drop(a)
+  invalid:
+  fail
 
-proc slice_starts_with<T> in data:slice<T> pattern:slice<T> same?:word ok = same err =
-surface frame {
-  invoke slice_edge_match<T>(data, pattern, 0, same) ?;
-  return ok;
-}
-end
+static for (kind, value) in [(starts, 0), (ends, 1)]
+  fn slice_{kind}_with<T>(edit data pattern:slice<T>) -> same:word
+    invoke slice_edge_match(data, pattern, value, same) ?
 
-proc slice_ends_with<T> in data:slice<T> pattern:slice<T> same?:word ok = same err =
-surface frame {
-  invoke slice_edge_match<T>(data, pattern, 1, same) ?;
-  return ok;
-}
-end
+private fn slice_strip_edge<T>(edit data pattern:slice<T>, back:word) -> rest:slice<T>@data
+  let same:word
+  invoke slice_edge_match(data, pattern, back, same) ?
+  guard same == 1
+  slice.len(len, data)
+  slice.len(k, pattern)
+  len -%= k
+  select.eq(first, back, 0, k, 0)
+  slice.open(rest, data, first, len) ?
 
-private proc slice_strip_edge<T> in data:slice<T> pattern:slice<T> back:word rest?:slice<T>@data ok = rest err =
-surface frame {
-  let same:word, len:word, k:word, first:word;
-  invoke slice_edge_match<T>(data, pattern, back, same) ?;
-  guard same == 1 else missing;
-  slice.len(len, data);
-  slice.len(k, pattern);
-  len = len -% k;
-  select.eq(first, back, 0, k, 0);
-  slice.open(rest, data, first, len) ?;
-  return ok;
-missing:
-  return err;
-}
-end
+static for (kind, value) in [(prefix, 0), (suffix, 1)]
+  fn slice_strip_{kind}<T>(edit data pattern:slice<T>) -> rest:slice<T>@data
+    invoke slice_strip_edge(data, pattern, value, rest) ?
 
-proc slice_strip_prefix<T> in data:slice<T> pattern:slice<T> rest?:slice<T>@data ok = rest err =
-surface frame {
-  invoke slice_strip_edge<T>(data, pattern, 0, rest) ?;
-  return ok;
-}
-end
-
-proc slice_strip_suffix<T> in data:slice<T> pattern:slice<T> rest?:slice<T>@data ok = rest err =
-surface frame {
-  invoke slice_strip_edge<T>(data, pattern, 1, rest) ?;
-  return ok;
-}
-end
-
-proc slice_is_sorted<T> in data:slice<T> sorted?:word ok = sorted err =
-surface frame {
-  let len:word, i:word, j:word, previous:ref<T>, item:ref<T>, order:word;
-  slice.len(len, data);
-  i = 1;
-next:
-  guard i < len else ordered;
-  j = i -% 1;
-  slice.get(previous, data, j) else invalid;
-  slice.get(item, data, i) else release;
-  ref.cmp(order, previous, item);
-  drop(previous);
-  drop(item);
-  if order != 2 {
-    i = i +% 1;
-    goto next;
-  ordered:
-    sorted = 1;
-    return ok;
-  }
-  sorted = 0;
-  return ok;
-release:
-  drop(previous);
-invalid:
-  return err;
-}
-end
+fn slice_is_sorted<T>(edit data:slice<T>) -> sorted:word
+  let previous item:ref<T>, order:word
+  slice.len(len, data)
+  i = 1
+  next:
+  guard i < len else ordered
+  j = i -% 1
+  slice.get(previous, data, j) else invalid
+  slice.get(item, data, i) else release
+  ref.cmp(order, previous, item)
+  drop(previous)
+  drop(item)
+  if order != 2
+    i +%= 1
+    goto next
+    ordered:
+    return 1
+  return 0
+  release:
+  drop(previous)
+  invalid:
+  fail

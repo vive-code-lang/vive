@@ -1,46 +1,36 @@
 # CIDv1's bounded binary frame becomes 'b' and unpadded lowercase base32.
-proc cid_text in frame:bytes text:mutbytes written?:word ok = written err =
-surface frame {
-  let n:word, cap:word, bits:word, usable:word, bit:word, at:word, index:word, pair:word, next:word, offset:word, shift:word, digit:word;
-  n = frame.len;
-  guard n <= 86;
-  cap = text.len;
-  shl(bits, n, 3);
-  if cap < 139 {
-    guard 0 < cap;
-    usable = cap -% 1;
-    usable = usable *% 5;
-    guard bits <= usable;
-  }
-  text[0] = 98;
-  at = 1;
-  bit = 0;
-group:
-  guard bit < bits else done;
-  index = bit >> 3;
-  pair = frame[index];
-  shl(pair, pair, 8);
-  index = index +% 1;
-  if index < n {
-    next = frame[index];
-    pair = pair | next;
-  }
-  offset = bit & 7;
-  shift = 11 -% offset;
-  shr(digit, pair, shift);
-  digit = digit & 31;
-  if digit < 26 {
-    digit = digit +% 97;
-    goto emit;
-  }
-  digit = digit +% 24;
-emit:
-  text[at] = digit;
-  at = at +% 1;
-  bit = bit +% 5;
-  goto group;
-done:
-  written = at;
-  return ok;
-}
-end
+fn cid_text(frame:bytes, text:mutbytes) -> written:word
+  n = frame.len
+  guard n <= 86
+  cap = text.len
+  bits = n <<% 3
+  if cap < 139
+    guard 0 < cap
+    usable = (cap -% 1) *% 5
+    guard bits <= usable
+  text[0] = 98
+  at = 1
+  bit = 0
+  group:
+  guard bit < bits else done
+  index = bit >> 3
+  pair = frame[index]
+  pair <<%= 8
+  index +%= 1
+  if index < n
+    next = frame[index]
+    pair |= next
+  shift = 11 -% (bit & 7)
+  digit = pair >>% shift
+  digit &= 31
+  if digit < 26
+    digit +%= 97
+    goto emit
+  digit +%= 24
+  emit:
+  text[at] = digit
+  at +%= 1
+  bit +%= 5
+  goto group
+  done:
+  written = at

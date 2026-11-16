@@ -1,244 +1,172 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # One decorrelation pass holds delta, term, two weights and two eight-sample
 # histories, all signed 32-bit values. The read cursor rotates modulo eight.
-private proc history in state:mutbytes start:word term:word pos:word prediction?:word index?:word ok = prediction index err =
-surface frame {
-  let at:word, one:word, two:word, t:word;
-  t = term & 0x80000000;
-  guard t == 0 else ring;
-  guard 8 < term -> recent, ring;
-ring:
-  shl(at, pos, 2);
-  at = at +% start;
-  prediction = state.u32le[at];
-  index = pos +% term;
-  index = index & 7;
-  return ok;
-recent:
-  one = state.u32le[start];
-  at = start +% 4;
-  two = state.u32le[at];
-  state.u32le[at] = one;
-  t = term & 1;
-  if t != 0 {
-    shl(prediction, one, 1);
-    prediction = prediction -% two;
-    prediction = prediction & 0xffffffff;
-    index = 0;
-    return ok;
-  }
-  prediction = one *% 3;
-  prediction = prediction -% two;
-  sar(prediction, prediction, 1, 32);
-  index = 0;
-  return ok;
-}
-end
+private fn history(state:mutbytes, start term pos:word) -> prediction index:word
+  t = term & 0x80000000
+  guard t == 0 else ring
+  guard 8 >= term else recent
+  ring:
+  at = pos <<% 2
+  at +%= start
+  prediction = state.u32le[at]
+  index = pos +% term & 7
+  return
+  recent:
+  one = state.u32le[start]
+  at = start +% 4
+  two = state.u32le[at]
+  state.u32le[at] = one
+  t = term & 1
+  if t != 0
+    prediction = one <<% 1
+    prediction = prediction -% two & 0xffffffff
+    index = 0
+    return
+  prediction = one *% 3 -% two
+  sar(prediction, prediction, 1, 32)
+  index = 0
 
-private proc advance in state:mutbytes at:word delta:word prediction:word input:word narrow:word clip:word sample?:word ok = sample err =
-surface frame {
-  let weight:word, prod:word, w:word, a:word, sign:word, out:word, reconstructed:word;
-  weight = state.u32le[at];
-  sar(w, weight, 0, 32);
-  sar(a, prediction, 0, 32);
-  prod = w *% a;
-  prod = prod +% 512;
-  if narrow == 0 {
-    sar(prod, prod, 10, 64);
-    goto finish;
-  }
-  sar(prod, prod, 10, 32);
-finish:
-  reconstructed = input +% prod;
-  reconstructed = reconstructed & 0xffffffff;
-  a = prediction & 0xffffffff;
-  guard a == 0 -> done, nonzero;
-nonzero:
-  out = input & 0xffffffff;
-  guard out == 0 -> done, adjust;
-adjust:
-  sign = out ^ a;
-  sign = sign & 0x80000000;
-  if sign == 0 {
-    weight = weight +% delta;
-    guard clip == 0 -> store, upper;
-  upper:
-    sar(w, weight, 0, 32);
-    sign = w >> 63;
-    guard sign == 0 else store;
-    guard w <= 1024 else highest;
-    goto store;
-  highest:
-    weight = 1024;
-    goto store;
-  }
-  weight = weight -% delta;
-  guard clip == 0 -> store, lower;
-lower:
-  sar(w, weight, 0, 32);
-  sign = w >> 63;
-  guard sign == 0 -> store, negative;
-negative:
-  a = 0 -% w;
-  guard a <= 1024 else lowest;
-  goto store;
-lowest:
-  weight = 0xfffffc00;
-store:
-  weight = weight & 0xffffffff;
-  state.u32le[at] = weight;
-done:
-  sample = reconstructed;
-  return ok;
-}
-end
+private fn advance(state:mutbytes, at delta prediction input narrow clip:word) -> sample:word
+  weight = state.u32le[at]
+  sar(w, weight, 0, 32)
+  sar(a, prediction, 0, 32)
+  prod = w *% a +% 512
+  if narrow == 0
+    sar(prod, prod, 10, 64)
+    goto finish
+  sar(prod, prod, 10, 32)
+  finish:
+  reconstructed = input +% prod & 0xffffffff
+  a = prediction & 0xffffffff
+  guard a != 0 else done
+  out = input & 0xffffffff
+  guard out != 0 else done
+  sign = (out ^ a) & 0x80000000
+  if sign == 0
+    weight +%= delta
+    guard clip != 0 else store
+    sar(w, weight, 0, 32)
+    sign = w >> 63
+    guard sign == 0 else store
+    guard w <= 1024 else highest
+    goto store
+    highest:
+    weight = 1024
+    goto store
+  weight -%= delta
+  guard clip != 0 else store
+  sar(w, weight, 0, 32)
+  sign = w >> 63
+  guard sign != 0 else store
+  a = 0 -% w
+  guard a <= 1024 else lowest
+  goto store
+  lowest:
+  weight = 0xfffffc00
+  store:
+  weight &= 0xffffffff
+  state.u32le[at] = weight
+  done:
+  sample = reconstructed
 
-private proc ordinary in state:mutbytes side:word term:word delta:word pos:word narrow:word input:word sample?:word ok = sample err =
-surface frame {
-  let start:word, off:word, predictor:word, slot:word, reconstructed:word;
-  shl(start, side, 5);
-  start = start +% 16;
-  invoke history(state, start, term, pos, predictor, slot) ?;
-  shl(off, side, 2);
-  off = off +% 8;
-  invoke advance(state, off, delta, predictor, input, narrow, 0, reconstructed) ?;
-  shl(off, slot, 2);
-  off = off +% start;
-  state.u32le[off] = reconstructed;
-  sample = reconstructed;
-  return ok;
-}
-end
+private fn ordinary(edit state:mutbytes, side term delta pos narrow input:word) -> sample:word
+  let predictor slot reconstructed:word
+  start = side <<% 5
+  start +%= 16
+  predictor, slot = history(state, start, term, pos)?
+  off = side <<% 2
+  off +%= 8
+  reconstructed = advance(state, off, delta, predictor, input, narrow, 0)?
+  off = slot <<% 2
+  off +%= start
+  state.u32le[off] = reconstructed
+  sample = reconstructed
 
-private proc crossed in state:mutbytes term:word delta:word narrow:word left:word right:word l?:word r?:word ok = l r err =
-surface frame {
-  let old:word, pred:word, x:word, y:word;
-  if term == 0xffffffff {
-    pred = state.u32le[16];
-    invoke advance(state, 8, delta, pred, left, narrow, 1, x) ?;
-    invoke advance(state, 12, delta, x, right, narrow, 1, y) ?;
-    state.u32le[16] = y;
-    l = x;
-    r = y;
-    return ok;
-  }
-  pred = state.u32le[48];
-  invoke advance(state, 12, delta, pred, right, narrow, 1, y) ?;
-  if term == 0xfffffffd {
-    old = state.u32le[16];
-    state.u32le[16] = y;
-    goto finish;
-  }
-  old = y;
-finish:
-  invoke advance(state, 8, delta, old, left, narrow, 1, x) ?;
-  state.u32le[48] = x;
-  l = x;
-  r = y;
-  return ok;
-}
-end
+private fn crossed(edit state:mutbytes, term delta narrow left right:word) -> l r:word
+  let x y:word
+  if term == 0xffffffff
+    pred = state.u32le[16]
+    x = advance(state, 8, delta, pred, left, narrow, 1)?
+    y = advance(state, 12, delta, x, right, narrow, 1)?
+    state.u32le[16] = y
+    return x, y
+  pred = state.u32le[48]
+  y = advance(state, 12, delta, pred, right, narrow, 1)?
+  if term == 0xfffffffd
+    old = state.u32le[16]
+    state.u32le[16] = y
+    goto finish
+  old = y
+  finish:
+  x = advance(state, 8, delta, old, left, narrow, 1)?
+  state.u32le[48] = x
+  l = x
+  r = y
 
 # Offsets are relative to one checked 80-byte decorrelation pass.
-private proc decorrelate in pass:mutbytes pos:word stereo:word narrow:word left:word right:word ok = err =
-surface frame {
-  let delta:word, term:word, sign:word, l:word, r:word;
-  delta = pass.u32le[0];
-  term = pass.u32le[4];
-  if stereo == 0 {
-    invoke ordinary(pass, 0, term, delta, pos, narrow, left, l) ?;
-    left = l;
-    return ok;
-  }
-  sar(sign, term, 31, 32);
-  guard sign == 0 -> nonnegative, cross;
-nonnegative:
-  guard term == 0 -> cross, positive;
-positive:
-  invoke ordinary(pass, 0, term, delta, pos, narrow, left, l) ?;
-  invoke ordinary(pass, 1, term, delta, pos, narrow, right, r) ?;
-  goto save;
-cross:
-  invoke crossed(pass, term, delta, narrow, left, right, l, r) ?;
-save:
-  left = l;
-  right = r;
-  return ok;
-}
-end
+private fn decorrelate(edit pass:mutbytes, pos stereo narrow:word, edit left right:word)
+  let l r:word
+  delta = pass.u32le[0]
+  term = pass.u32le[4]
+  if stereo == 0
+    invoke ordinary(pass, 0, term, delta, pos, narrow, left, l) ?
+    left = l
+    return
+  sar(sign, term, 31, 32)
+  guard sign == 0 else cross
+  guard term != 0 else cross
+  invoke ordinary(pass, 0, term, delta, pos, narrow, left, l) ?
+  invoke ordinary(pass, 1, term, delta, pos, narrow, right, r) ?
+  goto save
+  cross:
+  l, r = crossed(edit pass, term, delta, narrow, left, right)?
+  save:
+  left = l
+  right = r
 
-private proc absolute32 in value:word result?:word ok = result err =
-surface frame {
-  let sign:word;
-  sar(result, value, 0, 32);
-  sign = result >> 63;
-  if sign != 0 {
-    result = 0 -% result;
-  }
-  return ok;
-}
-end
+private fn absolute32(value:word) -> result:word
+  sar(result, value, 0, 32)
+  sign = result >> 63
+  if sign != 0
+    result = 0 -% result
 
-proc wv_predict in state:mutbytes terms:word pos:word stereo:word narrow:word joint:word left:word right:word checksum:word l?:word r?:word crc?:word valid?:word ok = l r crc valid err =
-surface frame {
-  let at:word, end:word, bytes:word, a:word, b:word, sum:word, half:word, x:word, y:word, sum_crc:word, accepted:word;
-  guard terms <= 16 else refuse;
-  guard pos < 8 else refuse;
-  end = terms *% 80;
-  bytes = state.len;
-  guard end <= bytes else refuse;
-  x = left & 0xffffffff;
-  y = right & 0xffffffff;
-  at = 0;
-  goto passes;
-passes:
-  if at < end {
-    invoke decorrelate(state[at,80], pos, stereo, narrow, x, y) ?;
-    at = at +% 80;
-    goto passes;
-  }
-  if stereo == 0 {
-    guard terms == 0 else lone_crc;
-    x = 0;
-  lone_crc:
-    sum_crc = checksum *% 3;
-    sum_crc = sum_crc +% x;
-    sum_crc = sum_crc & 0xffffffff;
-    y = 0;
-    accepted = 1;
-    goto publish;
-  }
-  if narrow != 0 {
-    invoke absolute32(x, a) ?;
-    invoke absolute32(y, b) ?;
-    sum = a +% b;
-    guard sum <= 524288 else too_large;
-  }
-  if joint != 0 {
-    sar(half, x, 1, 32);
-    y = y -% half;
-    y = y & 0xffffffff;
-    x = x +% y;
-    x = x & 0xffffffff;
-  }
-  sum_crc = checksum *% 3;
-  sum_crc = sum_crc +% x;
-  sum_crc = sum_crc *% 3;
-  sum_crc = sum_crc +% y;
-  sum_crc = sum_crc & 0xffffffff;
-  accepted = 1;
-  goto publish;
-too_large:
-  sum_crc = checksum;
-  accepted = 0;
-  goto publish;
-publish:
-  l = x;
-  r = y;
-  crc = sum_crc;
-  valid = accepted;
-  return ok;
-refuse:
-  return err;
-}
-end
+fn wv_predict(edit state:mutbytes, terms pos stereo narrow joint left right checksum:word) -> l r crc valid:word
+  let a b:word
+  guard terms <= 16
+  guard pos < 8
+  end = terms *% 80
+  bytes = state.len
+  guard end <= bytes
+  x = left & 0xffffffff
+  y = right & 0xffffffff
+  at = 0
+  passes:
+  if at < end
+    invoke decorrelate(state[at,80], pos, stereo, narrow, x, y) ?
+    at +%= 80
+    goto passes
+  if stereo == 0
+    guard terms == 0 else lone_crc
+    x = 0
+    lone_crc:
+    sum_crc = checksum *% 3 +% x & 0xffffffff
+    y = 0
+    accepted = 1
+    goto publish
+  if narrow != 0
+    a = absolute32(x)?
+    b = absolute32(y)?
+    sum = a +% b
+    guard sum <= 524288 else too_large
+  if joint != 0
+    sar(half, x, 1, 32)
+    y = y -% half & 0xffffffff
+    x = x +% y & 0xffffffff
+  sum_crc = (checksum *% 3 +% x) *% 3 +% y & 0xffffffff
+  accepted = 1
+  goto publish
+  too_large:
+  sum_crc = checksum
+  accepted = 0
+  publish:
+  return x, y, sum_crc, accepted

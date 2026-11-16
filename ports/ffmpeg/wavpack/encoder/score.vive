@@ -4,76 +4,59 @@ import ../../../../core/std/byte_io.vive
 
 # FFmpeg counts the bits first, then rounds the magnitude to index the log
 # table. Only scores of magnitudes at least 256 can stop a predictor search.
-private proc score_sample in plane:bytes at:word big:word limit:word sum:word prune?:word ok = prune err =
-surface frame {
-  let sample:word, cost:word, value:word, sign:word, bits:word, rounded:word;
-  invoke read_u32_order(plane, at, big, sample) ?;
-  sign = sample >> 31;
-  if sign != 0 {
-    value = 0 -% sample;
-    value = value & 0xffffffff;
-    goto score;
-  }
-  value = sample;
-score:
-  clz(bits, value);
-  bits = 64 -% bits;
-  rounded = value >> 9;
-  rounded = rounded +% value;
-  invoke wv_log2_scaled(rounded, bits, cost) ?;
-  sum = sum +% cost;
-  sum = sum & 0xffffffff;
-  guard rounded < 256 -> keep, threshold;
-threshold:
-  guard limit == 0 -> keep, check;
-check:
-  guard cost < limit -> keep, stop;
-keep:
-  prune = 0;
-  return ok;
-stop:
-  prune = 1;
-  return ok;
-}
-end
+private fn score_sample(plane:bytes, at big limit:word, edit sum:word) -> prune:word
+  let sample cost:word
+  invoke read_u32_order(plane, at, big, sample) ?
+  sign = sample >> 31
+  if sign != 0
+    value = 0 -% sample & 0xffffffff
+    goto score
+  value = sample
+  score:
+  clz(bits, value)
+  bits = 64 -% bits
+  rounded = (value >> 9) +% value
+  cost = wv_log2_scaled(rounded, bits)?
+  sum = sum +% cost & 0xffffffff
+  guard rounded >= 256 else keep
+  guard limit != 0 else keep
+  guard cost < limit else stop
+  keep:
+  return 0
+  stop:
+  prune = 1
 
-proc wv_search_score in left:bytes right:bytes samples:word channels:word limit:word big:word result?:word ok = result err =
-surface frame {
-  let bytes:word, size:word, sum:word, at:word, prune:word;
-  guard samples <= 0x7fffffff;
-  shl(bytes, samples, 2);
-  size = left.len;
-  guard bytes <= size;
-  limit = limit & 0xffffffff;
-  sum = 0;
-  at = 0;
-  guard channels == 1 -> mono, stereo_size;
-stereo_size:
-  guard channels == 2;
-  size = right.len;
-  guard bytes <= size;
-stereo:
-  guard at < bytes else scored;
-  invoke score_sample(left, at, big, limit, sum, prune) ?;
-  guard prune == 0 else pruned;
-  drop(prune);
-  invoke score_sample(right, at, big, limit, sum, prune) ?;
-  guard prune == 0 else pruned;
-  drop(prune);
-  at = at +% 4;
-  goto stereo;
-mono:
-  guard at < bytes else scored;
-  invoke score_sample(left, at, big, limit, sum, prune) ?;
-  guard prune == 0 else pruned;
-  drop(prune);
-  at = at +% 4;
-  goto mono;
-pruned:
-  result = 0xffffffff;
-  return ok;
-scored:
-  result = sum;
-  return ok;
-}
-end
+fn wv_search_score(left right:bytes, samples channels:word, edit limit:word, big:word) -> result:word
+  let prune:word
+  guard samples <= 0x7fffffff
+  bytes = samples <<% 2
+  size = left.len
+  guard bytes <= size
+  limit &= 0xffffffff
+  sum = 0
+  at = 0
+  guard channels != 1 else mono
+  guard channels == 2
+  size = right.len
+  guard bytes <= size
+  stereo:
+  guard at < bytes else scored
+  prune = score_sample(left, at, big, limit, edit sum)?
+  guard prune == 0 else pruned
+  drop(prune)
+  prune = score_sample(right, at, big, limit, edit sum)?
+  guard prune == 0 else pruned
+  drop(prune)
+  at +%= 4
+  goto stereo
+  mono:
+  guard at < bytes else scored
+  prune = score_sample(left, at, big, limit, edit sum)?
+  guard prune == 0 else pruned
+  drop(prune)
+  at +%= 4
+  goto mono
+  pruned:
+  return 0xffffffff
+  scored:
+  result = sum

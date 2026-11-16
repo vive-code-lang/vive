@@ -4,157 +4,124 @@ import fields.vive
 # Header words hold sx, sy, (sw-1), (sh-1), two quant-table indices,
 # optional alpha table, picture structure and pixel aspect ratio. Geometry
 # is derived in words 10..13, never taken from an unchecked packet offset.
-proc ffv3_header in src:bytes dst:mutbytes rc:mutbytes table:bytes state:mutbytes cfg:bytes header:mutbytes write:word width:word height:word ok = err =
-surface frame {
-  let zero:word, size:word, fill:word, off:word, sx:word, sy:word, sw:word, sh:word, nx:word, ny:word, n:word, x:word, y:word, w:word, h:word, tmp:word, rem:word, alpha:word;
-  zero = 0;
-  size = 32;
-  fill = 128;
-  invoke ffv3_fill(state, zero, size, fill) ?;
-  alpha = cfg.u32le[32];
-  off = 0;
-  while off != 40 {
-    guard off == 24 -> alpha_slot, field;
-  alpha_slot:
-    guard alpha == 0 -> advance, field;
-  field:
-    invoke ffv3_field(src, dst, rc, table, state, header, write, zero, off) ?;
-  advance:
-    off = off +% 4;
-  }
-  nx = cfg.u32le[36];
-  ny = cfg.u32le[40];
-  nx = nx +% 1;
-  ny = ny +% 1;
-  sx = header.u32le[0];
-  sy = header.u32le[4];
-  sw = header.u32le[8];
-  sh = header.u32le[12];
-  sw = sw +% 1;
-  sh = sh +% 1;
-  sw = sw +% sx;
-  sh = sh +% sy;
-  guard sw <= nx;
-  guard sh <= ny;
-  n = cfg.u32le[44];
-  tmp = header.u32le[16];
-  guard tmp < n;
-  tmp = header.u32le[20];
-  guard tmp < n;
-  if alpha != 0 {
-    tmp = header.u32le[24];
-    guard tmp < n;
-  }
-  tmp = header.u32le[28];
-  guard tmp <= 3;
-  guard width <= 0x7fffffff;
-  guard height <= 0x7fffffff;
-  tmp = width *% sx;
-  divmod(x, rem, tmp, nx) ?;
-  tmp = height *% sy;
-  divmod(y, rem, tmp, ny) ?;
-  tmp = width *% sw;
-  divmod(w, rem, tmp, nx) ?;
-  tmp = height *% sh;
-  divmod(h, rem, tmp, ny) ?;
-  w = w -% x;
-  h = h -% y;
-  guard 0 < w;
-  guard 0 < h;
-  header.u32le[40] = x;
-  header.u32le[44] = y;
-  header.u32le[48] = w;
-  header.u32le[52] = h;
-  return ok;
-}
-end
+fn ffv3_header(src:bytes, edit dst rc:mutbytes, table:bytes, edit state:mutbytes, cfg:bytes, edit header:mutbytes, write width height:word)
+  zero = 0
+  size = 32
+  fill = 128
+  invoke ffv3_fill(state, zero, size, fill) ?
+  alpha = cfg.u32le[32]
+  off = 0
+  while off != 40
+    guard off == 24 else field
+    guard alpha != 0 else advance
+    field:
+    ffv3_field(src, edit dst, edit rc, table, edit state, header, write, zero, off)?
+    advance:
+    off +%= 4
+  nx = cfg.u32le[36]
+  ny = cfg.u32le[40]
+  nx +%= 1
+  ny +%= 1
+  sx = header.u32le[0]
+  sy = header.u32le[4]
+  sw = header.u32le[8]
+  sh = header.u32le[12]
+  sw +%= 1
+  sh +%= 1
+  sw +%= sx
+  sh +%= sy
+  guard sw <= nx
+  guard sh <= ny
+  n = cfg.u32le[44]
+  tmp = header.u32le[16]
+  guard tmp < n
+  tmp = header.u32le[20]
+  guard tmp < n
+  if alpha != 0
+    tmp = header.u32le[24]
+    guard tmp < n
+  tmp = header.u32le[28]
+  guard tmp <= 3
+  guard width <= 0x7fffffff
+  guard height <= 0x7fffffff
+  tmp = width *% sx
+  divmod(x, rem, tmp, nx) ?
+  tmp = height *% sy
+  divmod(y, rem, tmp, ny) ?
+  tmp = width *% sw
+  divmod(w, rem, tmp, nx) ?
+  tmp = height *% sh
+  divmod(h, rem, tmp, ny) ?
+  w -%= x
+  h -%= y
+  guard 0 < w
+  guard 0 < h
+  header.u32le[40] = x
+  header.u32le[44] = y
+  header.u32le[48] = w
+  header.u32le[52] = h
 
 # The first slice begins with a key bit at fixed probability 128 even when
 # the subsequent header and residuals use a custom transition table.
-proc ffv3_key in src:bytes dst:mutbytes rc:mutbytes write:word key:word actual?:word ok = actual err =
-surface frame {
-  let p:word, v:word;
-  p = 128;
-  if write == 0 {
-    invoke ffv3_get_prob(src, rc, p, v) ?;
-    actual = v;
-    return ok;
-  }
-  invoke ffv3_put_prob(dst, rc, p, key) ?;
-  actual = key;
-  return ok;
-}
-end
+fn ffv3_key(src:bytes, edit dst rc:mutbytes, write key:word) -> actual:word
+  let v:word
+  p = 128
+  if write == 0
+    invoke ffv3_get_prob(src, rc, p, v) ?
+    return v
+  invoke ffv3_put_prob(dst, rc, p, key) ?
+  actual = key
 
 # The RAC decoder reads one byte beyond the last encoded byte. Version 3
 # puts that lookahead inside the slice size field. Rice starts one byte
 # before the final header cursor; its own last physical bit is bounded here.
-proc ffv3_body_start in src:bytes dst:mutbytes rc:mutbytes cfg:bytes write:word pos?:word ok = pos err =
-surface frame {
-  let coder:word, micro:word, term:word, prob:word, bit:word, at:word;
-  coder = cfg.u32le[8];
-  if coder != 0 {
-    pos = 0;
-    return ok;
-  }
-  micro = cfg.u32le[4];
-  select.le(term, micro, 1, 0, 1);
-  if write != 0 {
-    invoke ffv3_finish(dst, rc, term, at) ?;
-    shl(pos, at, 3);
-    return ok;
-  }
-  if term != 0 {
-    prob = 129;
-    invoke ffv3_get_prob(src, rc, prob, bit) ?;
-  }
-  at = rc.u32le[8];
-  guard 1 <= at;
-  at = at -% 1;
-  shl(pos, at, 3);
-  return ok;
-}
-end
+fn ffv3_body_start(src:bytes, edit dst rc:mutbytes, cfg:bytes, write:word) -> pos:word
+  let bit:word
+  coder = cfg.u32le[8]
+  if coder != 0
+    return 0
+  micro = cfg.u32le[4]
+  select.le(term, micro, 1, 0, 1)
+  if write != 0
+    invoke ffv3_finish(dst, rc, term, at) ?
+    pos = at <<% 3
+    return
+  if term != 0
+    prob = 129
+    invoke ffv3_get_prob(src, rc, prob, bit) ?
+  at = rc.u32le[8]
+  guard 1 <= at
+  at -%= 1
+  pos = at <<% 3
 
-proc ffv3_body_end in src:bytes dst:mutbytes rc:mutbytes cfg:bytes write:word bits:word payload:word size?:word ok = size err =
-surface frame {
-  let coder:word, term:word, prob:word, bit:word, at:word, expected:word, over:word, used:word, rem:word, mask:word, octet:word;
-  coder = cfg.u32le[8];
-  if coder != 0 {
-    if write != 0 {
-      term = 1;
-      invoke ffv3_finish(dst, rc, term, used) ?;
-      size = used;
-      return ok;
-    }
-    prob = 129;
-    invoke ffv3_get_prob(src, rc, prob, bit) ?;
-    at = rc.u32le[8];
-    expected = payload +% 1;
-    guard at == expected;
-    over = rc.u32le[20];
-    guard over == 0;
-    size = payload;
-    return ok;
-  }
-  used = bits +% 7;
-  used = used >> 3;
-  guard write == 0 -> padding, written;
-padding:
-  guard used == payload;
-  rem = bits & 7;
-  guard rem == 0 -> written, last;
-last:
-  at = used -% 1;
-  octet = src[at];
-  rem = 8 -% rem;
-  mask = 1;
-  shl(mask, mask, rem);
-  mask = mask -% 1;
-  octet = octet & mask;
-  guard octet == 0;
-written:
-  size = used;
-  return ok;
-}
-end
+fn ffv3_body_end(src:bytes, edit dst rc:mutbytes, cfg:bytes, write bits payload:word) -> size:word
+  let bit:word
+  coder = cfg.u32le[8]
+  if coder != 0
+    if write != 0
+      term = 1
+      invoke ffv3_finish(dst, rc, term, used) ?
+      return used
+    prob = 129
+    invoke ffv3_get_prob(src, rc, prob, bit) ?
+    at = rc.u32le[8]
+    expected = payload +% 1
+    guard at == expected
+    over = rc.u32le[20]
+    guard over == 0
+    return payload
+  used = bits +% 7 >> 3
+  guard write == 0 else written
+  guard used == payload
+  rem = bits & 7
+  guard rem != 0 else written
+  at = used -% 1
+  octet = src[at]
+  rem = 8 -% rem
+  mask = 1
+  mask <<%= rem
+  mask -%= 1
+  octet &= mask
+  guard octet == 0
+  written:
+  size = used

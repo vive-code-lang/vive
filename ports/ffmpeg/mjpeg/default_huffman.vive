@@ -43,38 +43,25 @@ end
 
 # The first DHT count byte can occur no earlier than file offset seven
 # (SOI, marker, length, selector). Values 1..4 denote the Annex K tables.
-proc jpeg_defaults in state:owner ok = err =
-surface frame {
-  owner.store(state, 20, 1) ?;
-  owner.store(state, 21, 2) ?;
-  owner.store(state, 24, 3) ?;
-  owner.store(state, 25, 4) ?;
-  return ok;
-}
-end
+fn jpeg_defaults(edit state:owner)
+  state[20] = 1
+  state[21] = 2
+  state[24] = 3
+  state[25] = 4
 
-proc jpeg_table_byte in src:bytes table:word index:word value:word ok = err =
-surface frame {
-  let at:word;
-  if !(table <= 4) {
-    at = table +% index;
-    value = src[at];
-    return ok;
-  }
-  value = index;
-  if table == 1 {
-    invoke jpeg_std_dc_luma(value) ?;
-    return ok;
-  }
-  if table == 2 {
-    invoke jpeg_std_dc_chroma(value) ?;
-    return ok;
-  }
-  if table == 3 {
-    invoke jpeg_std_ac_luma(value) ?;
-    return ok;
-  }
-  invoke jpeg_std_ac_chroma(value) ?;
-  return ok;
-}
-end
+fn jpeg_table_byte(src:bytes, table index:word, edit value:word)
+  if table > 4
+    at = table +% index
+    value = src[at]
+    return
+  value = index
+  if table == 1
+    invoke jpeg_std_dc_luma(value) ?
+    return
+  if table == 2
+    invoke jpeg_std_dc_chroma(value) ?
+    return
+  if table == 3
+    invoke jpeg_std_ac_luma(value) ?
+    return
+  invoke jpeg_std_ac_chroma(value) ?

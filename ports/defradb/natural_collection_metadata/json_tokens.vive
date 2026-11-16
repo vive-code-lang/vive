@@ -50,22 +50,18 @@ private table metadata_offsets u16
   0 10 25 43 287 299 309 340 365 393 462 466 469 498
 end
 
-proc metadata_literal in token:word out:mutbytes at:word next?:word ok = next err =
-surface frame {
-  let first:word, stop:word, pos:word, octet:word;
-  invoke metadata_offsets(token, =>, first) ?;
-  stop = token +% 1;
-  invoke metadata_offsets(stop) ?;
-  pos = at;
-copy:
-  guard first < stop else finish;
-  invoke metadata_octets(first, =>, octet) ?;
-  out[pos] = octet;
-  pos = pos +% 1;
-  first = first +% 1;
-  goto copy;
-finish:
-  next = pos;
-  return ok;
-}
-end
+fn metadata_literal(token:word, out:mutbytes, at:word) -> next:word
+  let first octet:word
+  invoke metadata_offsets(token, =>, first) ?
+  stop = token +% 1
+  invoke metadata_offsets(stop) ?
+  pos = at
+  copy:
+  guard first < stop else finish
+  invoke metadata_octets(first, =>, octet) ?
+  out[pos] = octet
+  pos +%= 1
+  first +%= 1
+  goto copy
+  finish:
+  next = pos

@@ -10,116 +10,82 @@ private record DialogPlan<L,R,Out,In>
 mobile resource DialogPeer<Turn,Out,In> sending:SessionSender<Out> receiving:SessionReceiver<In>
 mobile resource DialogDrain<In> receiving:SessionReceiver<In>
 
-proc dialog_end in plan?:DialogPlan<DialogEnd,DialogEnd,SessionEnd,SessionEnd> ok plan err -
-surface frame {
-  pack(plan);
-  return ok;
-}
-end
+fn dialog_end() -> plan:DialogPlan<DialogEnd,DialogEnd,SessionEnd,SessionEnd>
+  pack(plan)
 
-proc dialog_left<Tag,Element,L,R,Out,In> in tail:DialogPlan<L,R,Out,In> plan?:DialogPlan<DialogSend<L>,DialogReceive<R>,SessionNext<Tag,Element,Out>,In> ok plan err tail
-surface frame {
-  drop(tail);
-  pack(plan);
-  return ok;
-}
-end
+fn dialog_left<Tag,Element,L,R,Out,In>(take tail:DialogPlan<L,R,Out,In>) -> plan:DialogPlan<DialogSend<L>,DialogReceive<R>,SessionNext<Tag,Element,Out>,In> ! tail
+  drop(tail)
+  pack(plan)
 
-proc dialog_right<Tag,Element,L,R,Out,In> in tail:DialogPlan<L,R,Out,In> plan?:DialogPlan<DialogReceive<L>,DialogSend<R>,Out,SessionNext<Tag,Element,In>> ok plan err tail
-surface frame {
-  drop(tail);
-  pack(plan);
-  return ok;
-}
-end
+fn dialog_right<Tag,Element,L,R,Out,In>(take tail:DialogPlan<L,R,Out,In>) -> plan:DialogPlan<DialogReceive<L>,DialogSend<R>,Out,SessionNext<Tag,Element,In>> ! tail
+  drop(tail)
+  pack(plan)
 
-proc dialog_open<L,R,Out,In> in plan:DialogPlan<L,R,Out,In> left?:DialogPeer<L,Out,In> right?:DialogPeer<R,In,Out> ok left right err plan
-surface frame {
-  let tx:SessionSender<Out>, rx:SessionReceiver<Out>, back_tx:SessionSender<In>, back_rx:SessionReceiver<In>;
-  invoke session_open<Out>(tx, rx) ?;
-  invoke session_open<In>(back_tx, back_rx) else close_first_sender;
-  drop(plan);
-  pack(left, tx, back_rx);
-  pack(right, back_tx, rx);
-  return ok;
-# Neither end of the fresh, empty first queue has been published.
-close_first_sender:
-  invoke session_abort_sender<Out>(tx) else close_first_sender;
-close_first_receiver:
-  invoke session_abort_receiver<Out>(rx) else close_first_receiver;
-  return err;
-}
-end
+fn dialog_open<L,R,Out,In>(take plan:DialogPlan<L,R,Out,In>) -> left:DialogPeer<L,Out,In>, right:DialogPeer<R,In,Out> ! plan
+  let tx:SessionSender<Out>, rx:SessionReceiver<Out>, back_tx:SessionSender<In>, back_rx:SessionReceiver<In>
+  invoke session_open(tx, rx) ?
+  invoke session_open(back_tx, back_rx) else close_first_sender
+  drop(plan)
+  pack(left, tx, back_rx)
+  pack(right, back_tx, rx)
+  return
+  # Neither end of the fresh, empty first queue has been published.
+  close_first_sender:
+  invoke session_abort_sender(tx) else close_first_sender
+  close_first_receiver:
+  invoke session_abort_receiver(rx) else close_first_receiver
+  fail
 
-proc dialog_send<Tag,Element,Tail,Out,In> in peer:DialogPeer<DialogSend<Tail>,SessionNext<Tag,Element,Out>,In> message:SessionMessage<Tag,Element> wait:word next?:DialogPeer<Tail,Out,In> ok wait next err =
-surface frame {
-  let tx:SessionSender<SessionNext<Tag,Element,Out>>, rx:SessionReceiver<In>, advanced:SessionSender<Out>;
-  unpack(peer, tx, rx);
-  invoke session_send<Tag,Element,Out>(tx, message, wait, advanced) else refused;
-  pack(next, advanced, rx);
-  return ok;
-refused:
-  pack(peer, tx, rx);
-  return err;
-}
-end
+fn dialog_send<Tag,Element,Tail,Out,In>(take peer:DialogPeer<DialogSend<Tail>,SessionNext<Tag,Element,Out>,In>, take message:SessionMessage<Tag,Element>, wait:word) -> next:DialogPeer<Tail,Out,In> ! peer message
+  let tx:SessionSender<SessionNext<Tag,Element,Out>>, rx:SessionReceiver<In>, advanced:SessionSender<Out>
+  unpack(peer, tx, rx)
+  invoke session_send(tx, message, wait, advanced) else refused
+  pack(next, advanced, rx)
+  return
+  refused:
+  pack(peer, tx, rx)
+  fail
 
-proc dialog_receive<Tag,Element,Tail,Out,In> in peer:DialogPeer<DialogReceive<Tail>,Out,SessionNext<Tag,Element,In>> wait:word next?:DialogPeer<Tail,Out,In> message?:SessionMessage<Tag,Element> ok wait next message err =
-surface frame {
-  let tx:SessionSender<Out>, rx:SessionReceiver<SessionNext<Tag,Element,In>>, advanced:SessionReceiver<In>;
-  unpack(peer, tx, rx);
-  invoke session_receive<Tag,Element,In>(rx, wait, advanced, message) else refused;
-  pack(next, tx, advanced);
-  return ok;
-refused:
-  pack(peer, tx, rx);
-  return err;
-}
-end
+fn dialog_receive<Tag,Element,Tail,Out,In>(take peer:DialogPeer<DialogReceive<Tail>,Out,SessionNext<Tag,Element,In>>, wait:word) -> next:DialogPeer<Tail,Out,In>, message:SessionMessage<Tag,Element> ! peer
+  let tx:SessionSender<Out>, rx:SessionReceiver<SessionNext<Tag,Element,In>>, advanced:SessionReceiver<In>
+  unpack(peer, tx, rx)
+  invoke session_receive(rx, wait, advanced, message) else refused
+  pack(next, tx, advanced)
+  return
+  refused:
+  pack(peer, tx, rx)
+  fail
 
 # Closing the outbound end wakes its peer. The remaining inbound duty can only drain or close.
-proc dialog_stop<Turn,Out,In> in peer:DialogPeer<Turn,Out,In> drain?:DialogDrain<In> ok drain err peer
-surface frame {
-  let tx:SessionSender<Out>, rx:SessionReceiver<In>;
-  unpack(peer, tx, rx);
-  invoke session_abort_sender<Out>(tx) else refused;
-  pack(drain, rx);
-  return ok;
-refused:
-  pack(peer, tx, rx);
-  return err;
-}
-end
+fn dialog_stop<Turn,Out,In>(take peer:DialogPeer<Turn,Out,In>) -> drain:DialogDrain<In> ! peer
+  let tx:SessionSender<Out>, rx:SessionReceiver<In>
+  unpack(peer, tx, rx)
+  invoke session_abort_sender(tx) else refused
+  pack(drain, rx)
+  return
+  refused:
+  pack(peer, tx, rx)
+  fail
 
-proc dialog_finish in peer:DialogPeer<DialogEnd,SessionEnd,SessionEnd> drain?:DialogDrain<SessionEnd> ok drain err peer
-surface frame {
-  invoke dialog_stop<DialogEnd,SessionEnd,SessionEnd>(peer, drain) ?;
-  return ok;
-}
-end
+fn dialog_finish(take peer:DialogPeer<DialogEnd,SessionEnd,SessionEnd>) -> drain:DialogDrain<SessionEnd> ! peer
+  invoke dialog_stop(peer, drain) ?
 
-proc dialog_drain<Tag,Element,In> in drain:DialogDrain<SessionNext<Tag,Element,In>> next?:DialogDrain<In> message?:SessionMessage<Tag,Element> ok next message err drain
-surface frame {
-  let rx:SessionReceiver<SessionNext<Tag,Element,In>>, advanced:SessionReceiver<In>, wait:word;
-  unpack(drain, rx);
-  wait = 0;
-  invoke session_receive<Tag,Element,In>(rx, wait, advanced, message) else refused;
-  pack(next, advanced);
-  return ok;
-refused:
-  pack(drain, rx);
-  return err;
-}
-end
+fn dialog_drain<Tag,Element,In>(take drain:DialogDrain<SessionNext<Tag,Element,In>>) -> next:DialogDrain<In>, message:SessionMessage<Tag,Element> ! drain
+  let rx:SessionReceiver<SessionNext<Tag,Element,In>>, advanced:SessionReceiver<In>
+  unpack(drain, rx)
+  wait = 0
+  invoke session_receive(rx, wait, advanced, message) else refused
+  pack(next, advanced)
+  return
+  refused:
+  pack(drain, rx)
+  fail
 
-proc dialog_close<In> in drain:DialogDrain<In> ok - err drain
-surface frame {
-  let rx:SessionReceiver<In>;
-  unpack(drain, rx);
-  invoke session_abort_receiver<In>(rx) else refused;
-  return ok;
-refused:
-  pack(drain, rx);
-  return err;
-}
-end
+fn dialog_close<In>(take drain:DialogDrain<In>) ! drain
+  let rx:SessionReceiver<In>
+  unpack(drain, rx)
+  invoke session_abort_receiver(rx) else refused
+  return
+  refused:
+  pack(drain, rx)
+  fail

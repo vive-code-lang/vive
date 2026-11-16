@@ -4,150 +4,113 @@ import ../gif_wire/fields.vive
 import ../../../core/std/signed_arithmetic.vive
 
 # Only a leading sequence of extension blocks can contain the packet delay.
-proc gif_delay_position in src:bytes at:word offset?:word ok = offset err =
-surface frame {
-  let n:word, pos:word, tag:word, after:word, left:word;
-  n = src.len;
-  pos = at;
-extension:
-  guard pos < n -> introducer, missing;
-introducer:
-  tag = src[pos];
-  guard tag == 0x21 -> label, missing;
-label:
-  pos = pos +% 1;
-  guard pos < n -> read_label, missing;
-read_label:
-  tag = src[pos];
-  pos = pos +% 1;
-  if tag != 0xf9 {
-    invoke gif_subblocks_end(src, pos, after) -> resumed, missing;
-  resumed:
-    pos = after;
-    drop(after);
-    goto extension;
-  }
+fn gif_delay_position(src:bytes, at:word) -> offset:word
+  let after:word
+  n = src.len
+  pos = at
+  extension:
+  guard pos < n else missing
+  tag = src[pos]
+  guard tag == 0x21 else missing
+  pos +%= 1
+  guard pos < n else missing
+  tag = src[pos]
+  pos +%= 1
+  if tag != 0xf9
+    invoke gif_subblocks_end(src, pos, after) -> resumed, missing
+    resumed:
+    pos = after
+    drop(after)
+    goto extension
   # The original muxer overwrites two delay bytes only when another byte follows.
-  left = n -% pos;
-  guard 4 < left -> found, missing;
-found:
-  offset = pos +% 2;
-  return ok;
-missing:
-  offset = 0;
-  return ok;
-}
-end
+  left = n -% pos
+  guard 4 < left else missing
+  return pos +% 2
+  missing:
+  offset = 0
 
 # Plan writes before FFmpeg releases the preceding packet. On a bad first
 # application block the original writer has already emitted the screen header.
-proc gif_mux_layout in src:bytes first:word prefix?:word body?:word delay?:word trailer?:word valid?:word ok = prefix body delay trailer valid err =
-surface frame {
-  let n:word, head:word, start:word, pos:word, tag:word, flags:word, extra:word, left:word, tail:word, status:word, found:word;
-  n = src.len;
-  head = 0;
-  start = 0;
-  tail = 2;
-  status = 1;
-  if 0 < n {
-    pos = n -% 1;
-    tag = src[pos];
-    tail = tag == 0x3b;
-  }
-  guard first == 0 -> scan, screen;
-screen:
-  le(GifScreen.extent, n) -> table, invalid;
-table:
-  bytes.read(flags, src, GifScreen.packed) ?;
-  invoke gif_color_table_bytes(flags, extra) ?;
-  add(start, GifScreen.extent, extra);
-check_head:
-  pos = start +% 2;
-  guard pos <= n -> inspect, invalid;
-inspect:
-  head = start;
-  tag = src.u16be[start];
-  guard tag == 0x21ff -> app, scan;
-app:
-  pos = start +% 2;
-  guard pos < n -> app_size, invalid;
-app_size:
-  tag = src[pos];
-  eq(tag, GifAppId.extent) -> identify, scan;
-identify:
-  pos = pos +% 1;
-  left = n -% pos;
-  le(GifAppId.extent, left) -> app_name, invalid;
-app_name:
-  set(left, GifAppId.extent);
-  invoke gif_loop_application_id(src[pos,left]) -> repeat_block, scan;
-repeat_block:
-  left = n -% start;
-  guard 19 <= left -> repeat_length, invalid;
-repeat_length:
-  pos = start +% 14;
-  tag = src.u16be[pos];
-  guard tag == 0x0301 -> terminator, invalid;
-terminator:
-  pos = start +% 18;
-  tag = src[pos];
-  guard tag == 0 -> replace, invalid;
-replace:
-  start = start +% 19;
-  guard start < n -> scan, invalid;
-scan:
-  invoke gif_delay_position(src, start, found) ?;
-  pos = found;
-  goto finish;
-invalid:
-  status = 0;
-  pos = 0;
-finish:
-  prefix = head;
-  body = start;
-  delay = pos;
-  trailer = tail;
-  valid = status;
-  return ok;
-}
-end
+fn gif_mux_layout(src:bytes, first:word) -> prefix body delay trailer valid:word
+  let extra found:word
+  n = src.len
+  head = 0
+  start = 0
+  tail = 2
+  status = 1
+  if 0 < n
+    pos = n -% 1
+    tag = src[pos]
+    tail = tag == 0x3b
+  guard first != 0 else scan
+  le(GifScreen.extent, n) -> table, invalid
+  table:
+  bytes.read(flags, src, GifScreen.packed) ?
+  invoke gif_color_table_bytes(flags, extra) ?
+  add(start, GifScreen.extent, extra)
+  pos = start +% 2
+  guard pos <= n else invalid
+  head = start
+  tag = src.u16be[start]
+  guard tag == 0x21ff else scan
+  pos = start +% 2
+  guard pos < n else invalid
+  tag = src[pos]
+  eq(tag, GifAppId.extent) -> identify, scan
+  identify:
+  pos +%= 1
+  left = n -% pos
+  le(GifAppId.extent, left) -> app_name, invalid
+  app_name:
+  set(left, GifAppId.extent)
+  invoke gif_loop_application_id(src[pos,left]) -> repeat_block, scan
+  repeat_block:
+  left = n -% start
+  guard 19 <= left else invalid
+  pos = start +% 14
+  tag = src.u16be[pos]
+  guard tag == 0x0301 else invalid
+  pos = start +% 18
+  tag = src[pos]
+  guard tag == 0 else invalid
+  start +%= 19
+  guard start < n else invalid
+  scan:
+  found = gif_delay_position(src, start)?
+  pos = found
+  goto finish
+  invalid:
+  status = 0
+  pos = 0
+  finish:
+  prefix = head
+  body = start
+  delay = pos
+  trailer = tail
+  valid = status
 
 # Input presence is supplied by the host. Signed arithmetic handles timestamps
 # across the full AVPacket time domain before reducing to centiseconds.
-proc gif_mux_duration in previous:word next:word timed:word final:word final_delay:word duration:word retained:word ticks?:word ok = ticks err =
-surface frame {
-  let delta:word, bounded:word;
-  if timed != 0 {
-    invoke i64_saturating_sub(next, previous, delta) ?;
-    invoke i64_clamp(delta, 0, 65535, bounded) ?;
-    ticks = bounded;
-    return ok;
-  }
-  guard final == 0 -> packet, override;
-override:
-  guard final_delay == 0xffffffffffffffff -> packet, explicit;
-explicit:
-  ticks = final_delay;
-  return ok;
-packet:
-  select.eq(delta, duration, 0, retained, duration);
-  invoke i64_clamp(delta, 0, 65535, ticks) ?;
-  return ok;
-}
-end
+fn gif_mux_duration(previous next timed final final_delay duration retained:word) -> ticks:word
+  let bounded:word
+  if timed != 0
+    invoke i64_saturating_sub(next, previous, delta) ?
+    invoke i64_clamp(delta, 0, 65535, bounded) ?
+    return bounded
+  guard final != 0 else packet
+  guard final_delay != 0xffffffffffffffff else packet
+  return final_delay
+  packet:
+  select.eq(delta, duration, 0, retained, duration)
+  invoke i64_clamp(delta, 0, 65535, ticks) ?
 
-proc gif_mux_loop in dst:mutbytes repeats:word ok = err =
-surface frame {
-  let n:word;
-  n = dst.len;
-  guard 19 <= n;
-  guard repeats <= 65535;
-  dst.u24be[0] = 0x21ff0b;
-  dst.u64be[3] = 0x4e45545343415045;
-  dst.u24be[11] = 0x322e30;
-  dst.u16be[14] = 0x0301;
-  dst.u16le[16] = repeats;
-  dst.u8[18] = 0;
-  return ok;
-}
-end
+fn gif_mux_loop(dst:mutbytes, repeats:word)
+  n = dst.len
+  guard 19 <= n
+  guard repeats <= 65535
+  dst.u24be[0] = 0x21ff0b
+  dst.u64be[3] = 0x4e45545343415045
+  dst.u24be[11] = 0x322e30
+  dst.u16be[14] = 0x0301
+  dst.u16le[16] = repeats
+  dst.u8[18] = 0

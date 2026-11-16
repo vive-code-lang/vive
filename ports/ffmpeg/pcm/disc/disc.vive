@@ -1,314 +1,230 @@
 # Frame words use AV_SAMPLE_FMT_S16 or S32. Only the packet is always big-endian.
-private proc frame_load in src:bytes at:word bits:word big:word x?:word ok = x err =
-surface frame {
-  if bits == 16 {
-    if big == 0 {
-      x = src.u16le[at];
-      return ok;
-    }
-    x = src.u16be[at];
-    return ok;
-  }
-  if big == 0 {
-    x = src.u32le[at];
-    return ok;
-  }
-  x = src.u32be[at];
-  return ok;
-}
-end
+private fn frame_load(src:bytes, at bits big:word) -> x:word
+  if bits == 16
+    if big == 0
+      return src.u16le[at]
+    return src.u16be[at]
+  if big == 0
+    return src.u32le[at]
+  x = src.u32be[at]
 
-private proc frame_store in dst:mutbytes at:word bits:word big:word x:word ok = err =
-surface frame {
-  if bits == 16 {
-    if big == 0 {
-      dst.u16le[at] = x;
-      return ok;
-    }
-    dst.u16be[at] = x;
-    return ok;
-  }
-  if big == 0 {
-    dst.u32le[at] = x;
-    return ok;
-  }
-  dst.u32be[at] = x;
-  return ok;
-}
-end
+private fn frame_store(dst:mutbytes, at bits big x:word)
+  if bits == 16
+    if big == 0
+      dst.u16le[at] = x
+      return
+    dst.u16be[at] = x
+    return
+  if big == 0
+    dst.u32le[at] = x
+    return
+  dst.u32be[at] = x
 
-private proc dvd_s16 in src:bytes dst:mutbytes big:word encode:word size?:word ok = size err =
-surface frame {
-  let room:word, tail:word, at:word, sample:word, bits:word, n:word;
-  bits = 16;
-  n = src.len;
-  room = dst.len;
-  guard n <= room;
-  tail = n & 1;
-  guard tail == 0;
-  at = 0;
-  while at != n {
-    if encode == 1 {
-      invoke frame_load(src, at, bits, big, sample) ?;
-      dst.u16be[at] = sample;
-      goto advance;
-    }
-    sample = src.u16be[at];
-    invoke frame_store(dst, at, bits, big, sample) ?;
-  advance:
-    drop(sample);
-    at = at +% 2;
-  }
-  size = n;
-  return ok;
-}
-end
+private fn dvd_s16(src:bytes, edit dst:mutbytes, big encode:word) -> size:word
+  bits = 16
+  n = src.len
+  room = dst.len
+  guard n <= room
+  tail = n & 1
+  guard tail == 0
+  at = 0
+  while at != n
+    if encode == 1
+      sample = frame_load(src, at, bits, big)?
+      dst.u16be[at] = sample
+      goto advance
+    sample = src.u16be[at]
+    frame_store(dst, at, bits, big, sample)?
+    advance:
+    drop(sample)
+    at +%= 2
+  size = n
 
 # Mono stores pairs of high words followed by their low bits. Multichannel
 # groups have four lanes in interleaved frame order.
-private proc dvd_group in channels:word bits:word lanes?:word wire?:word native?:word ok = lanes wire native err =
-surface frame {
-  guard 1 <= channels;
-  guard channels <= 8;
-  if channels == 1 {
-    lanes = 2;
-    goto sizes;
-  }
-  lanes = 4;
-sizes:
-  wire = lanes *% bits;
-  wire = wire >> 3;
-  shl(native, lanes, 2);
-  return ok;
-}
-end
+private fn dvd_group(channels bits:word) -> lanes wire native:word
+  guard 1 <= channels
+  guard channels <= 8
+  if channels == 1
+    lanes = 2
+    goto sizes
+  lanes = 4
+  sizes:
+  wire = lanes *% bits >> 3
+  native = lanes <<% 2
 
-proc dvd_decode in src:bytes dst:mutbytes bits:word channels:word big:word written?:word ok = written err =
-surface frame {
-  let n:word, room:word, lanes:word, wire:word, native:word, groups:word, slots:word, tail:word, from:word, high:word, low:word, lane:word, to:word, sample:word, extra:word;
-  if bits == 16 {
-    tail = 0;
-    invoke dvd_s16(src, dst, big, tail, written) ?;
-    return ok;
-  }
-  if bits != 20 {
-    guard bits == 24;
-  }
-  invoke dvd_group(channels, bits, lanes, wire, native) ?;
-  n = src.len;
-  room = dst.len;
-  divmod(groups, tail, n, wire) ?;
-  guard tail == 0;
-  divmod(slots, tail, room, native) ?;
-  guard groups <= slots;
-  from = 0;
-  to = 0;
-  while from != n {
-    high = from;
-    shl(low, lanes, 1);
-    low = low +% from;
-    lane = 0;
-    while lane != lanes {
-      sample = src.u16be[high];
-      shl(sample, sample, 16);
-      extra = src[low];
-      if bits == 24 {
-        shl(extra, extra, 8);
-        low = low +% 1;
-        goto store;
-      }
-      tail = lane & 1;
-      if tail == 0 {
-        extra = extra & 240;
-        shl(extra, extra, 8);
-        goto store;
-      }
-      extra = extra & 15;
-      shl(extra, extra, 12);
-      low = low +% 1;
-    store:
-      sample = sample +% extra;
-      invoke frame_store(dst, to, bits, big, sample) ?;
-      high = high +% 2;
-      to = to +% 4;
-      lane = lane +% 1;
-    }
-    from = from +% wire;
-  }
-  written = to;
-  return ok;
-}
-end
+signature dvd_signature(src:bytes, edit dst:mutbytes, bits channels big:word) -> written:word
+fn dvd_decode: dvd_signature
+  let lanes wire native:word
+  if bits == 16
+    tail = 0
+    return dvd_s16(src, edit dst, big, tail)?
+  if bits != 20
+    guard bits == 24
+  lanes, wire, native = dvd_group(channels, bits)?
+  n = src.len
+  room = dst.len
+  divmod(groups, tail, n, wire) ?
+  guard tail == 0
+  divmod(slots, tail, room, native) ?
+  guard groups <= slots
+  from = 0
+  to = 0
+  while from != n
+    high = from
+    low = lanes <<% 1
+    low +%= from
+    lane = 0
+    while lane != lanes
+      sample = src.u16be[high]
+      sample <<%= 16
+      extra = src[low]
+      if bits == 24
+        extra <<%= 8
+        low +%= 1
+        goto store
+      tail = lane & 1
+      if tail == 0
+        extra &= 240
+        extra <<%= 8
+        goto store
+      extra &= 15
+      extra <<%= 12
+      low +%= 1
+      store:
+      sample +%= extra
+      frame_store(dst, to, bits, big, sample)?
+      high +%= 2
+      to +%= 4
+      lane +%= 1
+    from +%= wire
+  written = to
 
-proc dvd_encode in src:bytes dst:mutbytes bits:word channels:word big:word written?:word ok = written err =
-surface frame {
-  let n:word, room:word, lanes:word, wire:word, native:word, groups:word, slots:word, tail:word, from:word, pos:word, high:word, low:word, lane:word, sample:word, x:word;
-  if bits == 16 {
-    tail = 1;
-    invoke dvd_s16(src, dst, big, tail, written) ?;
-    return ok;
-  }
-  guard bits == 24;
-  invoke dvd_group(channels, bits, lanes, wire, native) ?;
-  n = src.len;
-  room = dst.len;
-  divmod(groups, tail, n, native) ?;
-  guard tail == 0;
-  divmod(slots, tail, room, wire) ?;
-  guard groups <= slots;
-  from = 0;
-  pos = 0;
-  while from != n {
-    high = pos;
-    shl(low, lanes, 1);
-    low = low +% pos;
-    lane = 0;
-    while lane != lanes {
-      invoke frame_load(src, from, bits, big, sample) ?;
-      x = sample >> 16;
-      dst.u16be[high] = x;
-      x = sample >> 8;
-      x = x & 255;
-      dst[low] = x;
-      drop(sample);
-      from = from +% 4;
-      low = low +% 1;
-      high = high +% 2;
-      lane = lane +% 1;
-    }
-    pos = pos +% wire;
-  }
-  written = pos;
-  return ok;
-}
-end
+fn dvd_encode: dvd_signature
+  let lanes wire native sample:word
+  if bits == 16
+    tail = 1
+    return dvd_s16(src, edit dst, big, tail)?
+  guard bits == 24
+  lanes, wire, native = dvd_group(channels, bits)?
+  n = src.len
+  room = dst.len
+  divmod(groups, tail, n, native) ?
+  guard tail == 0
+  divmod(slots, tail, room, wire) ?
+  guard groups <= slots
+  from = 0
+  pos = 0
+  while from != n
+    high = pos
+    low = lanes <<% 1
+    low +%= pos
+    lane = 0
+    while lane != lanes
+      sample = frame_load(src, from, bits, big)?
+      x = sample >> 16
+      dst.u16be[high] = x
+      x = sample >> 8 & 255
+      dst[low] = x
+      drop(sample)
+      from +%= 4
+      low +%= 1
+      high +%= 2
+      lane +%= 1
+    pos +%= wire
+  written = pos
 
 # The Blu-ray header's channel assignment selects the frame lane for a
 # physical wire channel. In all odd layouts the final wire channel is padding.
-private proc bluray_lane in layout:word slot:word lane?:word ok = lane err =
-surface frame {
-  guard slot < 3 -> same, surround;
-surround:
-  if layout == 9 {
-    select.eq(lane, slot, 5, 3, slot);
-    select.eq(lane, slot, 3, 4, lane);
-    select.eq(lane, slot, 4, 5, lane);
-    return ok;
-  }
-  if layout == 10 {
-    select.eq(lane, slot, 3, 5, slot);
-    select.eq(lane, slot, 4, 3, lane);
-    select.eq(lane, slot, 5, 4, lane);
-    return ok;
-  }
-  guard layout == 11 -> seven_one, same;
-seven_one:
-  select.eq(lane, slot, 3, 6, slot);
-  select.eq(lane, slot, 6, 7, lane);
-  select.eq(lane, slot, 7, 3, lane);
-  return ok;
-same:
-  lane = slot;
-  return ok;
-}
-end
+private fn bluray_lane(layout slot:word) -> lane:word
+  guard slot >= 3 else same
+  if layout == 9
+    select.eq(lane, slot, 5, 3, slot)
+    select.eq(lane, slot, 3, 4, lane)
+    select.eq(lane, slot, 4, 5, lane)
+    return
+  if layout == 10
+    select.eq(lane, slot, 3, 5, slot)
+    select.eq(lane, slot, 4, 3, lane)
+    select.eq(lane, slot, 5, 4, lane)
+    return
+  guard layout == 11 else same
+  select.eq(lane, slot, 3, 6, slot)
+  select.eq(lane, slot, 6, 7, lane)
+  select.eq(lane, slot, 7, 3, lane)
+  return
+  same:
+  lane = slot
 
-private proc bluray_transfer in src:bytes dst:mutbytes bits:word channels:word layout:word big:word encode:word written?:word ok = written err =
-surface frame {
-  let n:word, room:word, wireWidth:word, frameWidth:word, wireStride:word, frameStride:word, srcStride:word, dstStride:word, physical:word, frames:word, slots:word, tail:word, wire:word, base:word, slot:word, lane:word, at:word, sample:word;
-  guard 1 <= channels;
-  guard channels <= 8;
-  if bits == 16 {
-    wireWidth = 2;
-    frameWidth = 2;
-    goto sizes;
-  }
-  guard bits == 24;
-  wireWidth = 3;
-  frameWidth = 4;
-sizes:
-  tail = channels & 1;
-  physical = channels +% tail;
-  wireStride = physical *% wireWidth;
-  frameStride = channels *% frameWidth;
-  select.eq(srcStride, encode, 1, frameStride, wireStride);
-  select.eq(dstStride, encode, 1, wireStride, frameStride);
-  n = src.len;
-  room = dst.len;
-  divmod(frames, tail, n, srcStride) ?;
-  guard tail == 0;
-  divmod(slots, tail, room, dstStride) ?;
-  guard frames <= slots;
-  base = 0;
-  wire = 0;
-  while frames != 0 {
-    slot = 0;
-    while slot != physical {
-      if !(slot < channels) {
-        guard encode == 0 -> next, zero;
-      zero:
-        sample = 0;
-        goto put;
-      }
-      invoke bluray_lane(layout, slot, lane) ?;
-      at = lane *% frameWidth;
-      at = at +% base;
-      drop(lane);
-      if encode == 1 {
-        invoke frame_load(src, at, bits, big, sample) ?;
-        guard bits == 16 -> put, wide_encode;
-      wide_encode:
+private fn bluray_transfer(src:bytes, edit dst:mutbytes, bits channels layout big encode:word) -> written:word
+  let lane:word
+  guard 1 <= channels
+  guard channels <= 8
+  if bits == 16
+    wireWidth = 2
+    frameWidth = 2
+    goto sizes
+  guard bits == 24
+  wireWidth = 3
+  frameWidth = 4
+  sizes:
+  tail = channels & 1
+  physical = channels +% tail
+  wireStride = physical *% wireWidth
+  frameStride = channels *% frameWidth
+  select.eq(srcStride, encode, 1, frameStride, wireStride)
+  select.eq(dstStride, encode, 1, wireStride, frameStride)
+  n = src.len
+  room = dst.len
+  divmod(frames, tail, n, srcStride) ?
+  guard tail == 0
+  divmod(slots, tail, room, dstStride) ?
+  guard frames <= slots
+  base = 0
+  wire = 0
+  while frames != 0
+    slot = 0
+    while slot != physical
+      if slot >= channels
+        guard encode != 0 else next
+        sample = 0
+        goto put
+      lane = bluray_lane(layout, slot)?
+      at = lane *% frameWidth +% base
+      drop(lane)
+      if encode == 1
+        sample = frame_load(src, at, bits, big)?
+        guard bits != 16 else put
         # FFmpeg 8.1.1 writes the low 24 bits for 7.1 only. Its decoder still
         # presents 24-bit samples in the high three bytes of each frame word.
-        if layout == 11 {
-          sample = sample & 0xffffff;
-          goto put;
-        }
-        sample = sample >> 8;
-      put:
-        if bits == 16 {
-          dst.u16be[wire] = sample;
-          goto released;
-        }
-        dst.u24be[wire] = sample;
-        goto released;
-      }
-      if bits == 16 {
-        sample = src.u16be[wire];
-        goto store;
-      }
-      sample = src.u24be[wire];
-      shl(sample, sample, 8);
-    store:
-      invoke frame_store(dst, at, bits, big, sample) ?;
-    released:
-      drop(sample);
-    next:
-      slot = slot +% 1;
-      wire = wire +% wireWidth;
-    }
-    base = base +% frameStride;
-    frames = frames -% 1;
-  }
-  select.eq(written, encode, 1, wire, base);
-  return ok;
-}
-end
+        if layout == 11
+          sample &= 0xffffff
+          goto put
+        sample >>= 8
+        put:
+        if bits == 16
+          dst.u16be[wire] = sample
+          goto released
+        dst.u24be[wire] = sample
+        goto released
+      if bits == 16
+        sample = src.u16be[wire]
+        goto store
+      sample = src.u24be[wire]
+      sample <<%= 8
+      store:
+      frame_store(dst, at, bits, big, sample)?
+      released:
+      drop(sample)
+      next:
+      slot +%= 1
+      wire +%= wireWidth
+    base +%= frameStride
+    frames -%= 1
+  select.eq(written, encode, 1, wire, base)
 
-proc bluray_decode in src:bytes dst:mutbytes bits:word channels:word layout:word big:word written?:word ok = written err =
-surface frame {
-  let encode:word;
-  encode = 0;
-  invoke bluray_transfer(src, dst, bits, channels, layout, big, encode, written) ?;
-  return ok;
-}
-end
-
-proc bluray_encode in src:bytes dst:mutbytes bits:word channels:word layout:word big:word written?:word ok = written err =
-surface frame {
-  let encode:word;
-  encode = 1;
-  invoke bluray_transfer(src, dst, bits, channels, layout, big, encode, written) ?;
-  return ok;
-}
-end
+signature bluray_signature(src:bytes, edit dst:mutbytes, bits channels layout big:word) -> written:word
+static for (kind, value) in [(decode, 0), (encode, 1)]
+  fn bluray_{kind}: bluray_signature
+    encode = value
+    written = bluray_transfer(src, edit dst, bits, channels, layout, big, encode)?

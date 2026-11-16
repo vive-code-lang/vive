@@ -15,126 +15,83 @@ private table composite_octet u8
   0x64 0x6e 0x61 0x6d 0x65
 end
 
-private proc composite_token in output:mutbytes at:word start:word size:word next?:word ok = next err =
-surface frame {
-  let i:word, value:word, pos:word;
-  i = 0;
-  pos = at;
-copy:
-  guard i < size else done;
-  value = start +% i;
-  invoke composite_octet(value) ?;
-  output[pos] = value;
-  pos = pos +% 1;
-  i = i +% 1;
-  goto copy;
-done:
-  next = pos;
-  return ok;
-}
-end
+private fn composite_token(output:mutbytes, at start size:word) -> next:word
+  i = 0
+  pos = at
+  copy:
+  guard i < size else done
+  value = start +% i
+  invoke composite_octet(value) ?
+  output[pos] = value
+  pos +%= 1
+  i +%= 1
+  goto copy
+  done:
+  next = pos
 
 # Child frames come from CIDv1(DAG-CBOR, SHA2-256) of a field block.
-proc cbor_named_link_at in output:mutbytes at:word name:bytes frame:bytes next?:word ok = next err =
-surface frame {
-  let item:word, frame_end:word, name_at:word;
-  invoke composite_token(output, at, 25, 6, item) ?;
-  invoke cbor_cid_at(output, item, frame, frame_end) ?;
-  invoke composite_token(output, frame_end, 31, 5, name_at) ?;
-  invoke cbor_text_at(output, name_at, name, next) ?;
-  return ok;
-}
-end
+fn cbor_named_link_at(edit output:mutbytes, at:word, name frame:bytes) -> next:word
+  let item frame_end name_at:word
+  item = composite_token(output, at, 25, 6)?
+  frame_end = cbor_cid_at(edit output, item, frame)?
+  name_at = composite_token(output, frame_end, 31, 5)?
+  next = cbor_text_at(edit output, name_at, name)?
 
-proc cbor_links_at in output:mutbytes cursor:word count:word item?:word ok = item err =
-surface frame {
-  let array:word;
-  invoke composite_token(output, cursor, 19, 6, array) ?;
-  invoke cbor_head_at(output, array, 4, count, item) ?;
-  return ok;
-}
-end
+fn cbor_links_at(edit output:mutbytes, cursor count:word) -> item:word
+  let array:word
+  array = composite_token(output, cursor, 19, 6)?
+  invoke cbor_head_at(output, array, 4, count, item) ?
 
-private proc two_links in output:mutbytes at:word name_a:bytes frame_a:bytes name_b:bytes frame_b:bytes next?:word ok = next err =
-surface frame {
-  let middle:word;
-  invoke cbor_named_link_at(output, at, name_a, frame_a, middle) ?;
-  invoke cbor_named_link_at(output, middle, name_b, frame_b, next) ?;
-  return ok;
-}
-end
+private fn two_links(edit output:mutbytes, at:word, name_a frame_a name_b frame_b:bytes) -> next:word
+  let middle:word
+  middle = cbor_named_link_at(edit output, at, name_a, frame_a)?
+  next = cbor_named_link_at(edit output, middle, name_b, frame_b)?
 
-proc composite_delta_block in entries:word version:bytes priority:word status:word output:mutbytes written?:word ok = written err =
-surface frame {
-  let start:word, delta:word, status_at:word, after_status:word, after_priority:word;
-  invoke cbor_head_at(output, 0, 5, entries, start) ?;
-  invoke cbor_delta_key_at(output, start, delta) ?;
-  invoke composite_token(output, delta, 0, 19, status_at) ?;
-  invoke cbor_head_at(output, status_at, 0, status, after_status) ?;
-  invoke cbor_priority_at(output, after_status, priority, after_priority) ?;
-  invoke cbor_version_at(output, after_priority, version, written) ?;
-  return ok;
-}
-end
+fn composite_delta_block(entries:word, version:bytes, priority status:word, edit output:mutbytes) -> written:word
+  let start delta status_at after_status after_priority:word
+  invoke cbor_head_at(output, 0, 5, entries, start) ?
+  delta = cbor_delta_key_at(edit output, start)?
+  status_at = composite_token(output, delta, 0, 19)?
+  invoke cbor_head_at(output, status_at, 0, status, after_status) ?
+  after_priority = cbor_priority_at(edit output, after_status, priority)?
+  written = cbor_version_at(edit output, after_priority, version)?
 
-proc composite_one_link in output:mutbytes cursor:word name:bytes frame:bytes written?:word ok = written err =
-surface frame {
-  let item:word;
-  invoke cbor_links_at(output, cursor, 1, item) ?;
-  invoke cbor_named_link_at(output, item, name, frame, written) ?;
-  return ok;
-}
-end
+fn composite_one_link(edit output:mutbytes, cursor:word, name frame:bytes) -> written:word
+  let item:word
+  invoke cbor_links_at(output, cursor, 1, item) ?
+  written = cbor_named_link_at(edit output, item, name, frame)?
 
 # Compare the canonical base32 spellings of two document block CIDs.
-proc document_cid_order in a:bytes b:bytes work:mutbytes order?:word ok = order err =
-surface frame {
-  let size_a:word, size_b:word;
-  invoke cid_text(a, work[0,59], size_a) ?;
-  invoke cid_text(b, work[59,59], size_b) ?;
-  invoke byte_compare(work[0,size_a], work[59,size_b], order) ?;
-  return ok;
-}
-end
+fn document_cid_order(a b:bytes, edit work:mutbytes) -> order:word
+  let size_a size_b:word
+  invoke cid_text(a, work[0,59], size_a) ?
+  invoke cid_text(b, work[59,59], size_b) ?
+  invoke byte_compare(work[0,size_a], work[59,size_b], order) ?
 
 # Lexical CID text is the primary block-link order in both original databases.
 # Rust orders equal CIDs by name. Distinct LWW fields have distinct child CIDs.
-proc composite_links in output:mutbytes cursor:word count:word name_a:bytes frame_a:bytes name_b:bytes frame_b:bytes order_work:mutbytes written?:word ok = written err =
-surface frame {
-  let at:word, order:word, name_order:word;
-  if count == 1 {
-    invoke composite_one_link(output, cursor, name_a, frame_a, written) ?;
-    return ok;
-  }
-  guard count == 2;
-  invoke cbor_links_at(output, cursor, count, at) ?;
-  invoke document_cid_order(frame_a, frame_b, order_work, order) ?;
-  if order == 1 {
-    invoke byte_compare(name_a, name_b, name_order) ?;
-    guard name_order == 2 -> flip, keep;
-  }
-  guard order == 2 -> flip, keep;
-flip:
-  invoke two_links(output, at, name_b, frame_b, name_a, frame_a, written) ?;
-  return ok;
-keep:
-  invoke two_links(output, at, name_a, frame_a, name_b, frame_b, written) ?;
-  return ok;
-}
-end
+fn composite_links(edit output:mutbytes, cursor count:word, name_a frame_a name_b frame_b:bytes, edit order_work:mutbytes) -> written:word
+  let at order name_order:word
+  if count == 1
+    return composite_one_link(edit output, cursor, name_a, frame_a)?
+  guard count == 2
+  at = cbor_links_at(edit output, cursor, count)?
+  order = document_cid_order(frame_a, frame_b, edit order_work)?
+  if order == 1
+    name_order = byte_compare(name_a, name_b)?
+    guard name_order == 2 -> flip, keep
+  guard order == 2 else keep
+  flip:
+  return two_links(edit output, at, name_b, frame_b, name_a, frame_a)?
+  keep:
+  written = two_links(edit output, at, name_a, frame_a, name_b, frame_b)?
 
-proc genesis_composite in version:bytes count:word name_a:bytes frame_a:bytes name_b:bytes frame_b:bytes order_work:mutbytes output:mutbytes written?:word ok = written err =
-surface frame {
-  let links:word;
-  if count == 0 {
-    invoke composite_delta_block(1, version, 1, 1, output, written) ?;
-    return ok;
-  }
-  if count != 1 {
-    guard count == 2;
-  }
-  invoke composite_delta_block(2, version, 1, 1, output, links) ?;
-  invoke composite_links(output, links, count, name_a, frame_a, name_b, frame_b, order_work, written) ?;
-  return ok;
-}
-end
+fn genesis_composite(version:bytes, count:word, name_a frame_a name_b frame_b:bytes, edit order_work output:mutbytes) -> written:word
+  let links:word
+  if count == 0
+    invoke composite_delta_block(1, version, 1, 1, output, written) ?
+    return
+  if count != 1
+    guard count == 2
+  invoke composite_delta_block(2, version, 1, 1, output, links) ?
+  written = composite_links(edit output, links, count, name_a, frame_a, name_b, frame_b, edit order_work)?

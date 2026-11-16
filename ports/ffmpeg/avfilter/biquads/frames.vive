@@ -12,82 +12,59 @@ private foreign trusted nounwind proc channels c vbi_channels in link:word input
 private foreign trusted nounwind proc timestamp c vbi_timestamp in link:word input:word output:word ok = err =
 private foreign trusted nounwind proc ready c vbi_ready in link:word ok = err =
 
-private proc release in frame:LowpassFrame ok - err -
-surface frame {
-  let raw:word;
-  unpack(frame, raw);
-  invoke shell_release(raw) -> done, done;
-done:
-  return ok;
-}
-end
+private fn release(take frame:LowpassFrame)
+  let raw:word
+  unpack(frame, raw)
+  invoke shell_release(raw) either
 
-private proc forward in link:word frame:LowpassFrame why?:word ok link why err link
-surface frame {
-  let raw:word;
-  unpack(frame, raw);
-  invoke shell_forward(link, raw, why) ?;
-  return ok;
-}
-end
+private fn forward(link:word, take frame:LowpassFrame) -> why:word
+  let raw:word
+  unpack(frame, raw)
+  invoke shell_forward(link, raw, why) ?
 
 # A kept source always owns its original shell. Block mode allocates a
 # distinct destination, even when the incoming AVFrame is writable.
-proc biquad_frame in link:word input:word eof:word status?:word ok = status err =
-surface frame {
-  let original:LowpassFrame, replacement:LowpassFrame, raw:word, out:word, copy:word, flagged:word, writable:word, block:word, empty:word, why:word;
-  raw = input;
-  pack(original, raw);
-  invoke bypass(link, flagged) else abort_original;
-  if flagged == 0 {
-    invoke prepare_layout(link, why) -> geometry, layout_failed;
-  layout_failed:
-    invoke release(original) -> layout_status, layout_status;
-  layout_status:
-    status = why;
-    return ok;
-  geometry:
-    invoke geometry(link, input, writable, block) else abort_original;
-    guard block == 0 -> maybe_reuse, allocate;
-  maybe_reuse:
-    guard writable == 0 -> allocate, inplace;
-  inplace:
-    copy = input;
-    invoke channels(link, input, copy, eof, empty) else abort_original;
-  }
-  invoke forward(link, original, status) ?;
-  return ok;
-allocate:
-  invoke output_new(link, input, block, out, why) -> allocated, layout_failed;
-allocated:
-  raw = out;
-  pack(replacement, raw);
-  invoke channels(link, input, out, eof, empty) else abort_both;
-  if block != 0 {
-    invoke timestamp(link, input, out) else abort_both;
-  }
-  invoke release(original) -> decide, decide;
-decide:
-  guard block == 0 -> send_new, pending;
-pending:
-  guard empty == 0 -> send_new, park;
-send_new:
-  invoke forward(link, replacement, status) ?;
-  return ok;
-park:
-  invoke release(replacement) -> mark_ready, mark_ready;
-mark_ready:
-  invoke ready(link) ?;
-  status = 0;
-  return ok;
-abort_both:
-  invoke release(replacement) -> abort_original, abort_original;
-abort_original:
-  invoke release(original) -> refused, refused;
-refused:
-  return err;
-}
-end
+fn biquad_frame(link input eof:word) -> status:word
+  let original replacement:LowpassFrame, out flagged writable block empty why:word
+  raw = input
+  pack(original, raw)
+  invoke bypass(link, flagged) else abort_original
+  if flagged == 0
+    invoke prepare_layout(link, why) -> geometry, layout_failed
+    layout_failed:
+    invoke release(original) either
+    return why
+    geometry:
+    invoke geometry(link, input, writable, block) else abort_original
+    guard block == 0 else allocate
+    guard writable != 0 else allocate
+    copy = input
+    invoke channels(link, input, copy, eof, empty) else abort_original
+  invoke forward(link, original, status) ?
+  return
+  allocate:
+  invoke output_new(link, input, block, out, why) -> allocated, layout_failed
+  allocated:
+  raw = out
+  pack(replacement, raw)
+  invoke channels(link, input, out, eof, empty) else abort_both
+  if block != 0
+    invoke timestamp(link, input, out) else abort_both
+  invoke release(original) either
+  guard block != 0 else send_new
+  guard empty == 0 else park
+  send_new:
+  invoke forward(link, replacement, status) ?
+  return
+  park:
+  invoke release(replacement) either
+  invoke ready(link) ?
+  return 0
+  abort_both:
+  invoke release(replacement) -> abort_original, abort_original
+  abort_original:
+  invoke release(original) either
+  fail
 
 private foreign trusted nounwind proc output_status c vbi_output_status in link:word code?:word ok = code err =
 private foreign trusted nounwind proc stop_input c vbi_stop_input in link:word code:word ok = err =
@@ -99,74 +76,56 @@ private foreign trusted nounwind proc publish_status c vbi_publish_status in lin
 private foreign trusted nounwind proc output_wanted c vbi_output_wanted in link:word ok = err =
 private foreign trusted nounwind proc request_input c vbi_request_input in link:word ok = err =
 
-private proc run_frame in link:word frame:LowpassFrame eof:word why?:word ok link eof why err link eof
-surface frame {
-  let raw:word;
-  unpack(frame, raw);
-  invoke biquad_frame(link, raw, eof, why) ?;
-  return ok;
-}
-end
+private fn run_frame(link:word, take frame:LowpassFrame, eof:word) -> why:word
+  let raw:word
+  unpack(frame, raw)
+  why = biquad_frame(link, raw, eof)?
 
 # Consume an input shell once. A block filter drains one final zero-filled
 # shell before publishing the link status, including a pending EOF timestamp.
-proc biquad_activate in link:word block:word not_ready:word why?:word ok = why err =
-surface frame {
-  let raw:word, frame:LowpassFrame, code:word, pts:word, result:word, samples:word, flag:word;
-  invoke output_status(link, code) ?;
-  if code != 0 {
-    invoke stop_input(link, code) ?;
-    why = 0;
-    return ok;
-  }
-  invoke take_input(link, block, raw, result) -> consumed, failed;
-consumed:
-  if raw != 0 {
-    pack(frame, raw);
-    flag = 0;
-    invoke run_frame(link, frame, flag, why) ?;
-    return ok;
-  }
-  guard block == 0 -> acknowledge, count;
-count:
-  invoke queued(link, samples) ?;
-  guard block <= samples -> more, acknowledge;
-more:
-  invoke ready(link) ?;
-  why = 0;
-  return ok;
-acknowledge:
-  drop(raw);
-  drop(code);
-  invoke input_status(link, code, pts) -> at_end, wanted;
-at_end:
-  if block == 0 {
-    result = 0;
-    goto finish;
-  }
-  invoke drain_input(link, block, raw, result) -> flush, failed;
-flush:
-  pack(frame, raw);
-  flag = 1;
-  invoke run_frame(link, frame, flag, result) ?;
-finish:
-  invoke publish_status(link, code, pts) ?;
-  why = result;
-  return ok;
-wanted:
-  invoke output_wanted(link) -> request, stall;
-request:
-  invoke request_input(link) ?;
-  why = 0;
-  return ok;
-stall:
-  why = not_ready;
-  return ok;
-failed:
-  why = result;
-  return ok;
-}
-end
+fn biquad_activate(link block not_ready:word) -> why:word
+  let raw code pts samples:word, frame:LowpassFrame
+  invoke output_status(link, code) ?
+  if code != 0
+    invoke stop_input(link, code) ?
+    return 0
+  invoke take_input(link, block, raw, result) -> consumed, failed
+  consumed:
+  if raw != 0
+    pack(frame, raw)
+    flag = 0
+    invoke run_frame(link, frame, flag, why) ?
+    return
+  guard block != 0 else acknowledge
+  invoke queued(link, samples) ?
+  guard block <= samples else acknowledge
+  invoke ready(link) ?
+  return 0
+  acknowledge:
+  drop(raw)
+  drop(code)
+  invoke input_status(link, code, pts) -> at_end, wanted
+  at_end:
+  if block == 0
+    result = 0
+    goto finish
+  invoke drain_input(link, block, raw, result) -> flush, failed
+  flush:
+  pack(frame, raw)
+  flag = 1
+  invoke run_frame(link, frame, flag, result) ?
+  finish:
+  invoke publish_status(link, code, pts) ?
+  return result
+  wanted:
+  invoke output_wanted(link) -> request, stall
+  request:
+  invoke request_input(link) ?
+  return 0
+  stall:
+  return not_ready
+  failed:
+  why = result
 
 private foreign trusted nounwind proc ensure_frame c vbi_ensure_frame in link:word slot:word samples:word ok = err =
 private foreign trusted nounwind proc ensure_clips c vbi_ensure_clips in link:word ok = err =
@@ -177,63 +136,49 @@ private foreign trusted nounwind proc drop_layout c vbi_drop_layout in ctx:word 
 
 # FFmpeg tries both ordinary cache and clipping storage before returning
 # ENOMEM. Reset clears each reused plane; a command update preserves history.
-proc biquad_storage in link:word reset:word block:word history:word no_mem:word why?:word ok = why err =
-surface frame {
-  let slot:word, ok_cache:word, twice:word;
-  slot = 0;
-  invoke ensure_frame(link, slot, history) -> has_cache, lost_cache;
-has_cache:
-  ok_cache = 1;
-  goto clipping;
-lost_cache:
-  ok_cache = 0;
-clipping:
-  invoke ensure_clips(link) else failed;
-  guard ok_cache == 0 -> failed, reset_check;
-reset_check:
-  guard reset == 0 -> ready, clear_first;
-clear_first:
-  invoke silence(link, slot) ?;
-  guard block == 0 -> ready, second;
-second:
-  slot = 1;
-  invoke ensure_frame(link, slot, history) else failed;
-  invoke silence(link, slot) ?;
-  shl(twice, block, 1);
-  slot = 2;
-blocks:
-  guard slot < 5 else ready;
-  invoke ensure_frame(link, slot, twice) else failed;
-  invoke silence(link, slot) ?;
-  slot = slot +% 1;
-  goto blocks;
-ready:
-  why = 0;
-  return ok;
-failed:
-  why = no_mem;
-  return ok;
-}
-end
+fn biquad_storage(link reset block history no_mem:word) -> why:word
+  slot = 0
+  invoke ensure_frame(link, slot, history) -> has_cache, lost_cache
+  has_cache:
+  ok_cache = 1
+  goto clipping
+  lost_cache:
+  ok_cache = 0
+  clipping:
+  invoke ensure_clips(link) else failed
+  guard ok_cache != 0 else failed
+  guard reset != 0 else ready
+  invoke silence(link, slot) ?
+  guard block != 0 else ready
+  slot = 1
+  invoke ensure_frame(link, slot, history) else failed
+  invoke silence(link, slot) ?
+  twice = block <<% 1
+  slot = 2
+  blocks:
+  guard slot < 5 else ready
+  invoke ensure_frame(link, slot, twice) else failed
+  invoke silence(link, slot) ?
+  slot +%= 1
+  goto blocks
+  ready:
+  return 0
+  failed:
+  why = no_mem
 
 # Release each real AVFrame through its native slot so a finalizer sees the
 # same clearing order as the original filter: blocks, delay caches, clips, layout.
-proc biquad_uninit in ctx:word ok = err =
-surface frame {
-  let slot:word;
-  slot = 2;
-blocks:
-  guard slot < 5 else caches;
-  invoke drop_slot(ctx, slot) ?;
-  slot = slot +% 1;
-  goto blocks;
-caches:
-  slot = 0;
-  invoke drop_slot(ctx, slot) ?;
-  slot = 1;
-  invoke drop_slot(ctx, slot) ?;
-  invoke drop_clips(ctx) ?;
-  invoke drop_layout(ctx) ?;
-  return ok;
-}
-end
+fn biquad_uninit(ctx:word)
+  slot = 2
+  blocks:
+  guard slot < 5 else caches
+  invoke drop_slot(ctx, slot) ?
+  slot +%= 1
+  goto blocks
+  caches:
+  slot = 0
+  invoke drop_slot(ctx, slot) ?
+  slot = 1
+  invoke drop_slot(ctx, slot) ?
+  invoke drop_clips(ctx) ?
+  invoke drop_layout(ctx) ?

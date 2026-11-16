@@ -32,187 +32,133 @@ end
 # Nine adjacent source bytes supply all six taps for four outputs. Offset each
 # signed horizontal sum by 4096 so subtracting the two negative taps stays
 # inside its own lane, including at the extremes of an 8-bit reference.
-private proc horizontal_u8 in src:bytes at:word raw?:word a?:word b?:word ok = raw a b err =
-surface frame {
-  let i:word, v:word, left:word, right:word, spill:word, near:word, far:word, t:word, last:word, ca:word, cb:word;
-  i = at -% 2;
-  v = src.u64le[i];
-  i = i +% 8;
-  last = src[i];
-  t = v & 0xffffffff;
-  invoke widen_u8(t, left) ?;
-  t = v >> 32;
-  invoke widen_u8(t, right) ?;
-  near = left >> 16;
-  shl(spill, right, 48);
-  near = near | spill;
-  near = near +% right;
-  far = right >> 16;
-  shl(spill, last, 48);
-  far = far | spill;
-  far = far +% left;
-  ca = left >> 32;
-  shl(spill, right, 32);
-  ca = ca | spill;
-  cb = left >> 48;
-  shl(spill, right, 16);
-  cb = cb | spill;
-  invoke biased_u8_six(far, near, ca, cb, raw) ?;
-  a = ca;
-  b = cb;
-  return ok;
-}
-end
+private fn horizontal_u8(src:bytes, at:word) -> raw a b:word
+  let left right:word
+  i = at -% 2
+  v = src.u64le[i]
+  i +%= 8
+  last = src[i]
+  t = v & 0xffffffff
+  invoke widen_u8(t, left) ?
+  t = v >> 32
+  invoke widen_u8(t, right) ?
+  near = left >> 16
+  spill = right <<% 48
+  near |= spill
+  near +%= right
+  far = right >> 16
+  spill = last <<% 48
+  far |= spill
+  far +%= left
+  ca = left >> 32
+  spill = right <<% 32
+  ca |= spill
+  cb = left >> 48
+  spill = right <<% 16
+  cb |= spill
+  invoke biased_u8_six(far, near, ca, cb, raw) ?
+  a = ca
+  b = cb
 
 # The rounded lanes still contain the bias 128. Bit 15 of the two sums
 # selects values at least 0 and 256 independently in each lane.
-private proc half_u8 in raw:word out?:word ok = out err =
-surface frame {
-  let t:word, low:word, high:word, middle:word;
-  t = raw +% 0x0010001000100010;
-  t = t >> 5;
-  t = t & 0x07ff07ff07ff07ff;
-  low = t +% 0x7f807f807f807f80;
-  low = low >> 15;
-  low = low & 0x0001000100010001;
-  low = low *% 255;
-  high = t +% 0x7e807e807e807e80;
-  high = high >> 15;
-  high = high & 0x0001000100010001;
-  high = high *% 255;
-  middle = t +% 0x0080008000800080;
-  middle = middle & 0x00ff00ff00ff00ff;
-  middle = middle & low;
-  out = middle | high;
-  return ok;
-}
-end
+private fn half_u8(raw:word) -> out:word
+  t = raw +% 0x0010001000100010 >> 5 & 0x07ff07ff07ff07ff
+  low = (t +% 0x7f807f807f807f80 >> 15 & 0x0001000100010001) *% 255
+  high = (t +% 0x7e807e807e807e80 >> 15 & 0x0001000100010001) *% 255
+  middle = t +% 0x0080008000800080 & 0x00ff00ff00ff00ff & low
+  out = middle | high
 
-private proc read_u8x4 in src:bytes at:word out?:word ok = out err =
-surface frame {
-  let v:word;
-  v = src.u32le[at];
-  invoke widen_u8(v, out) ?;
-  return ok;
-}
-end
+private fn read_u8x4(src:bytes, at:word) -> out:word
+  v = src.u32le[at]
+  invoke widen_u8(v, out) ?
 
-private proc vertical_u8 in src:bytes at:word stride:word raw?:word a?:word b?:word ok = raw a b err =
-surface frame {
-  let i:word, outer:word, inner:word, far:word, near:word, ca:word, cb:word;
-  i = at -% stride;
-  i = i -% stride;
-  invoke read_u8x4(src, i, outer) ?;
-  i = i +% stride;
-  invoke read_u8x4(src, i, inner) ?;
-  invoke read_u8x4(src, at, ca) ?;
-  i = at +% stride;
-  invoke read_u8x4(src, i, cb) ?;
-  i = i +% stride;
-  invoke read_u8x4(src, i, near) ?;
-  i = i +% stride;
-  invoke read_u8x4(src, i, far) ?;
-  outer = outer +% far;
-  inner = inner +% near;
-  invoke biased_u8_six(outer, inner, ca, cb, raw) ?;
-  a = ca;
-  b = cb;
-  return ok;
-}
-end
+private fn vertical_u8(src:bytes, at stride:word) -> raw a b:word
+  let outer inner far near ca cb:word
+  i = at -% stride -% stride
+  outer = read_u8x4(src, i)?
+  i +%= stride
+  inner = read_u8x4(src, i)?
+  ca = read_u8x4(src, at)?
+  i = at +% stride
+  cb = read_u8x4(src, i)?
+  i +%= stride
+  near = read_u8x4(src, i)?
+  i +%= stride
+  far = read_u8x4(src, i)?
+  outer +%= far
+  inner +%= near
+  invoke biased_u8_six(outer, inner, ca, cb, raw) ?
+  a = ca
+  b = cb
 
-proc qpel_u8_axis in src:bytes dst:mutbytes val at:word stride:word side:word phase:word step:word ok = err =
-surface frame {
-  let y:word, pos:word, x:word, di:word, raw:word, a:word, b:word, half:word, mixed:word, value:word;
-  y = 0;
-  di = 0;
-row:
-  x = 0;
-  pos = at;
-group:
-  if step == 1 {
-    invoke horizontal_u8(src, pos, raw, a, b) ?;
-    goto half_pixel;
-  }
-  invoke vertical_u8(src, pos, step, raw, a, b) ?;
-half_pixel:
-  invoke half_u8(raw, half) ?;
-  if phase == 2 {
-    mixed = half;
-    goto store;
-  }
-  select.eq(a, phase, 3, b, a);
-  invoke mean_u8(half, a, mixed) ?;
-store:
-  invoke pack_u8(mixed, value) ?;
-  dst.u32le[di] = value;
-  drop(raw);
-  drop(a);
-  drop(b);
-  drop(half);
-  drop(mixed);
-  drop(value);
-  di = di +% 4;
-  pos = pos +% 4;
-  x = x +% 4;
-  guard x < side -> group, advance;
-advance:
-  at = at +% stride;
-  y = y +% 1;
-  guard y < side -> row, done;
-done:
-  return ok;
-}
-end
+fn qpel_u8_axis(src:bytes, dst:mutbytes, val at:word, stride side phase step:word)
+  let raw b half value:word
+  y = 0
+  di = 0
+  row:
+  x = 0
+  pos = at
+  group:
+  if step == 1
+    raw, a, b = horizontal_u8(src, pos)?
+    goto half_pixel
+  raw, a, b = vertical_u8(src, pos, step)?
+  half_pixel:
+  half = half_u8(raw)?
+  if phase == 2
+    mixed = half
+    goto store
+  select.eq(a, phase, 3, b, a)
+  invoke mean_u8(half, a, mixed) ?
+  store:
+  invoke pack_u8(mixed, value) ?
+  dst.u32le[di] = value
+  drop raw, a, b, half, mixed, value
+  di +%= 4
+  pos +%= 4
+  x +%= 4
+  guard x >= side else group
+  at +%= stride
+  y +%= 1
+  guard y >= side else row
 
 
 # Both quarter coordinates are odd. The vertical filter can move one column
 # right, and the horizontal filter one row down, before their rounded mean.
-proc qpel_u8_corners in src:bytes dst:mutbytes at:word stride:word side:word x:word y:word ok = err =
-surface frame {
-  let hy:word, vx:word, h:word, v:word, i:word, j:word, di:word, a:word, b:word, t:word, u:word, hp:word, vp:word, value:word;
-  hy = at +% stride;
-  select.eq(hy, y, 3, hy, at);
-  vx = at +% 1;
-  select.eq(vx, x, 3, vx, at);
-  i = 0;
-  di = 0;
-row:
-  j = 0;
-  h = hy;
-  v = vx;
-group:
-  invoke horizontal_u8(src, h, t, a, b) ?;
-  invoke half_u8(t, hp) ?;
-  drop(a);
-  drop(b);
-  invoke vertical_u8(src, v, stride, u, a, b) ?;
-  invoke half_u8(u, vp) ?;
-  drop(t);
-  invoke mean_u8(hp, vp, t) ?;
-  invoke pack_u8(t, value) ?;
-  dst.u32le[di] = value;
-  drop(a);
-  drop(b);
-  drop(t);
-  drop(u);
-  drop(hp);
-  drop(vp);
-  drop(value);
-  di = di +% 4;
-  h = h +% 4;
-  v = v +% 4;
-  j = j +% 4;
-  guard j < side -> group, advance;
-advance:
-  hy = hy +% stride;
-  vx = vx +% stride;
-  i = i +% 1;
-  guard i < side -> row, done;
-done:
-  return ok;
-}
-end
+fn qpel_u8_corners(src:bytes, dst:mutbytes, at stride side x y:word)
+  let a b t u hp vp value:word
+  hy = at +% stride
+  select.eq(hy, y, 3, hy, at)
+  vx = at +% 1
+  select.eq(vx, x, 3, vx, at)
+  i = 0
+  di = 0
+  row:
+  j = 0
+  h = hy
+  v = vx
+  group:
+  t, a, b = horizontal_u8(src, h)?
+  hp = half_u8(t)?
+  drop(a)
+  drop(b)
+  u, a, b = vertical_u8(src, v, stride)?
+  vp = half_u8(u)?
+  drop(t)
+  invoke mean_u8(hp, vp, t) ?
+  invoke pack_u8(t, value) ?
+  dst.u32le[di] = value
+  drop a, b, t, u, hp, vp, value
+  di +%= 4
+  h +%= 4
+  v +%= 4
+  j +%= 4
+  guard j >= side else group
+  hy +%= stride
+  vx +%= stride
+  i +%= 1
+  guard i >= side else row
 
 # Recreate the caller's original signed 32-bit intermediate workspace. Bias
 # each of two separate lanes into unsigned order before restoring its sign.
@@ -224,46 +170,35 @@ surface {
 }
 end
 
-proc qpel_u8_sums in src:bytes sums:mutbytes val at:word stride:word side:word ok = err =
-surface frame {
-  let rows:word, cap:word, size:word, i:word, j:word, dst:word, pos:word, raw:word, a:word, b:word, pair:word;
-  rows = side +% 5;
-  cap = rows *% side;
-  cap = cap *% 4;
-  size = sums.len;
-  guard cap <= size;
-  at = at -% stride;
-  at = at -% stride;
-  i = 0;
-  dst = 0;
-row:
-  j = 0;
-  pos = at;
-group:
-  invoke horizontal_u8(src, pos, raw, a, b) ?;
-  invoke signed_u32_pair(raw, pair) ?;
-  sums.u64le[dst] = pair;
-  drop(pair);
-  dst = dst +% 8;
-  raw = raw >> 32;
-  invoke signed_u32_pair(raw, pair) ?;
-  sums.u64le[dst] = pair;
-  drop(pair);
-  drop(a);
-  drop(b);
-  drop(raw);
-  dst = dst +% 8;
-  pos = pos +% 4;
-  j = j +% 4;
-  guard j < side -> group, advance;
-advance:
-  at = at +% stride;
-  i = i +% 1;
-  guard i < rows -> row, done;
-done:
-  return ok;
-}
-end
+fn qpel_u8_sums(src:bytes, sums:mutbytes, val at:word, stride side:word)
+  let raw a b pair:word
+  rows = side +% 5
+  cap = rows *% side *% 4
+  size = sums.len
+  guard cap <= size
+  at = at -% stride -% stride
+  i = 0
+  dst = 0
+  row:
+  j = 0
+  pos = at
+  group:
+  raw, a, b = horizontal_u8(src, pos)?
+  invoke signed_u32_pair(raw, pair) ?
+  sums.u64le[dst] = pair
+  drop(pair)
+  dst +%= 8
+  raw >>= 32
+  invoke signed_u32_pair(raw, pair) ?
+  sums.u64le[dst] = pair
+  drop pair, a, b, raw
+  dst +%= 8
+  pos +%= 4
+  j +%= 4
+  guard j >= side else group
+  at +%= stride
+  i +%= 1
+  guard i >= rows else row
 
 # The first pass leaves signed 32-bit sums. Recover two biased 16-bit values
 # in separate 32-bit lanes before multiplying by the vertical coefficients.
@@ -273,128 +208,92 @@ surface {
 }
 end
 
-private proc join_pairs in a:word b:word out?:word ok = out err =
-surface {
-  low := (a | (a >> 16)) & 0xffffffff;
-  high := (b | (b >> 16)) & 0xffffffff;
-  return low | (high << 32);
-}
-end
+private fn join_pairs(a b:word) -> out:word
+  low = (a | (a >> 16)) & 0xffffffff
+  high = (b | (b >> 16)) & 0xffffffff
+  return low | (high << 32)
 
 # The second six-tap sum carries 32 * 4096 from the first pass. Another
 # 262144 per lane keeps the negative taps from borrowing across 32-bit lanes.
-private proc diagonal_pair in sums:bytes mid:word row:word shift:word rounding:word limit:word wrap:word diag?:word a?:word b?:word ok = diag a b err =
-surface frame {
-  let i:word, outer:word, inner:word, lo:word, hi:word, next:word, last:word, t:word, min:word, max:word;
-  i = mid -% row;
-  i = i -% row;
-  invoke read_signed_pair(sums, i, outer) ?;
-  i = i +% row;
-  invoke read_signed_pair(sums, i, inner) ?;
-  invoke read_signed_pair(sums, mid, lo) ?;
-  i = mid +% row;
-  invoke read_signed_pair(sums, i, hi) ?;
-  i = i +% row;
-  invoke read_signed_pair(sums, i, next) ?;
-  i = i +% row;
-  invoke read_signed_pair(sums, i, last) ?;
-  outer = outer +% last;
-  inner = inner +% next;
-  t = lo +% hi;
-  t = t *% 20;
-  t = t +% 0x0004000000040000;
-  inner = inner *% 5;
-  t = t -% inner;
-  t = t +% outer;
-  t = t +% rounding;
-  shr(t, t, shift);
-  t = t & 0x00000fff00000fff;
-  min = t +% limit;
-  max = min -% 0x0000010000000100;
-  min = min >> 31;
-  min = min & 0x0000000100000001;
-  min = min *% 255;
-  max = max >> 31;
-  max = max & 0x0000000100000001;
-  max = max *% 255;
-  t = t +% wrap;
-  t = t & 0x000000ff000000ff;
-  t = t & min;
-  diag = t | max;
-  a = lo;
-  b = hi;
-  return ok;
-}
-end
+private fn diagonal_pair(sums:bytes, mid row shift rounding limit wrap:word) -> diag a b:word
+  let outer inner lo hi next last:word
+  i = mid -% row -% row
+  invoke read_signed_pair(sums, i, outer) ?
+  i +%= row
+  invoke read_signed_pair(sums, i, inner) ?
+  invoke read_signed_pair(sums, mid, lo) ?
+  i = mid +% row
+  invoke read_signed_pair(sums, i, hi) ?
+  i +%= row
+  invoke read_signed_pair(sums, i, next) ?
+  i +%= row
+  invoke read_signed_pair(sums, i, last) ?
+  outer +%= last
+  inner +%= next
+  t = (lo +% hi) *% 20 +% 0x0004000000040000
+  inner *%= 5
+  t = t -% inner +% outer +% rounding
+  t >>%= shift
+  t &= 0x00000fff00000fff
+  min = t +% limit
+  max = min -% 0x0000010000000100
+  min = (min >> 31 & 0x0000000100000001) *% 255
+  max = (max >> 31 & 0x0000000100000001) *% 255
+  t = t +% wrap & 0x000000ff000000ff & min
+  diag = t | max
+  a = lo
+  b = hi
 
-proc qpel_u8_centers in src:bytes dst:mutbytes sums:bytes at:word stride:word side:word x:word y:word shift:word ok = err =
-surface frame {
-  let row:word, mid:word, di:word, first:word, i:word, j:word, pos:word, second:word, da:word, db:word, la:word, lb:word, ha:word, hb:word, joined:word, corner:word, raw:word, half:word, value:word, tmp:word, rounding:word, limit:word, wrap:word;
-  tmp = shift -% 1;
-  shl(rounding, 1, tmp);
-  rounding = rounding *% 0x0000000100000001;
-  shr(tmp, 393216, shift);
-  limit = 0x80000000 -% tmp;
-  limit = limit *% 0x0000000100000001;
-  tmp = tmp & 255;
-  wrap = 256 -% tmp;
-  wrap = wrap *% 0x0000000100000001;
-  row = side *% 4;
-  mid = row *% 2;
-  tmp = at +% 1;
-  select.eq(first, x, 3, tmp, at);
-  i = 0;
-  di = 0;
-line:
-  j = 0;
-  pos = first;
-group:
-  invoke diagonal_pair(sums, mid, row, shift, rounding, limit, wrap, da, la, ha) ?;
-  second = mid +% 8;
-  invoke diagonal_pair(sums, second, row, shift, rounding, limit, wrap, db, lb, hb) ?;
-  invoke join_pairs(da, db, joined) ?;
-  if x == 2 {
-    if y == 2 {
-      corner = joined;
-      goto store;
-    }
-    select.eq(la, y, 3, ha, la);
-    select.eq(lb, y, 3, hb, lb);
-    invoke join_pairs(la, lb, raw) ?;
-    invoke half_u8(raw, half) ?;
-    drop(raw);
-    goto mean;
-  }
-  drop(la);
-  drop(ha);
-  invoke vertical_u8(src, pos, stride, raw, la, ha) ?;
-  invoke half_u8(raw, half) ?;
-  drop(raw);
-mean:
-  invoke mean_u8(joined, half, corner) ?;
-  drop(half);
-store:
-  invoke pack_u8(corner, value) ?;
-  dst.u32le[di] = value;
-  drop(value);
-  drop(corner);
-  drop(joined);
-  drop(da);
-  drop(db);
-  drop(la);
-  drop(lb);
-  drop(ha);
-  drop(hb);
-  di = di +% 4;
-  mid = mid +% 16;
-  pos = pos +% 4;
-  j = j +% 4;
-  guard j < side -> group, advance;
-advance:
-  first = first +% stride;
-  i = i +% 1;
-  guard i < side -> line, done;
-done:
-  return ok;
-}
-end
+fn qpel_u8_centers(src:bytes, dst:mutbytes, sums:bytes, at stride side x y shift:word)
+  let da db ha hb joined raw half value:word
+  tmp = shift -% 1
+  rounding = 1 <<% tmp
+  rounding *%= 0x0000000100000001
+  tmp = 393216 >>% shift
+  limit = (0x80000000 -% tmp) *% 0x0000000100000001
+  tmp &= 255
+  wrap = (256 -% tmp) *% 0x0000000100000001
+  row = side *% 4
+  mid = row *% 2
+  tmp = at +% 1
+  select.eq(first, x, 3, tmp, at)
+  i = 0
+  di = 0
+  line:
+  j = 0
+  pos = first
+  group:
+  da, la, ha = diagonal_pair(sums, mid, row, shift, rounding, limit, wrap)?
+  second = mid +% 8
+  db, lb, hb = diagonal_pair(sums, second, row, shift, rounding, limit, wrap)?
+  invoke join_pairs(da, db, joined) ?
+  if x == 2
+    if y == 2
+      corner = joined
+      goto store
+    select.eq(la, y, 3, ha, la)
+    select.eq(lb, y, 3, hb, lb)
+    invoke join_pairs(la, lb, raw) ?
+    half = half_u8(raw)?
+    drop(raw)
+    goto mean
+  drop(la)
+  drop(ha)
+  raw, la, ha = vertical_u8(src, pos, stride)?
+  half = half_u8(raw)?
+  drop(raw)
+  mean:
+  invoke mean_u8(joined, half, corner) ?
+  drop(half)
+  store:
+  invoke pack_u8(corner, value) ?
+  dst.u32le[di] = value
+  drop value, corner, joined, da, db, la, lb, ha, hb
+  di +%= 4
+  mid +%= 16
+  pos +%= 4
+  j +%= 4
+  guard j >= side else group
+  first +%= stride
+  i +%= 1
+  guard i >= side else line

@@ -1,120 +1,92 @@
 # Integer duration option. FFmpeg keeps at most six fractional digits, and
 # supports seconds, milliseconds, microseconds, MM:SS or HH:MM:SS.
-private proc play_digits in src:bytes pos:word stop:word value:word digits:word ok = err =
-surface frame {
-  let byte:word;
-  value = 0;
-  digits = 0;
-scan:
-  guard pos < stop -> read, done;
-read:
-  byte = src[pos];
-  guard 48 <= byte -> upper, done;
-upper:
-  guard byte <= 57 -> number, done;
-number:
-  guard value <= 922337203685477580;
-  byte = byte -% 48;
-  value = value *% 10;
-  value = value +% byte;
-  guard value <= 0x7fffffffffffffff;
-  pos = pos +% 1;
-  digits = digits +% 1;
-  goto scan;
-done:
-  guard 0 < digits;
-  return ok;
-}
-end
+private fn play_digits(src:bytes, edit pos:word, stop:word, edit value digits:word)
+  value = 0
+  digits = 0
+  scan:
+  guard pos < stop else done
+  byte = src[pos]
+  guard 48 <= byte else done
+  guard byte <= 57 else done
+  guard value <= 922337203685477580
+  byte -%= 48
+  value = value *% 10 +% byte
+  guard value <= 0x7fffffffffffffff
+  pos +%= 1
+  digits +%= 1
+  goto scan
+  done:
+  guard 0 < digits
 
-proc play_duration in src:bytes micros?:word ok = micros err =
-surface frame {
-  let pos:word, stop:word, unit:word, digits:word, first:word, second:word, third:word, byte:word, whole:word, part:word, factor:word, rest:word, room:word;
-  stop = src.len;
-  pos = 0;
-  first = 0;
-  digits = 0;
-  invoke play_digits(src, pos, stop, first, digits) ?;
-  whole = first;
-  guard pos < stop -> separator, fraction;
-separator:
-  byte = src[pos];
-  guard byte == 58 -> second_field, fraction;
-second_field:
-  guard digits <= 4;
-  pos = pos +% 1;
-  second = 0;
-  invoke play_digits(src, pos, stop, second, digits) ?;
-  guard digits <= 2;
-  guard second <= 59;
-  guard pos < stop -> triple, minutes;
-triple:
-  byte = src[pos];
-  guard byte == 58 -> hours, minutes;
-minutes:
-  guard first <= 59;
-  whole = first *% 60;
-  whole = whole +% second;
-  goto fraction;
-hours:
-  pos = pos +% 1;
-  third = 0;
-  invoke play_digits(src, pos, stop, third, digits) ?;
-  guard digits <= 2;
-  guard third <= 59;
-  whole = first *% 3600;
-  second = second *% 60;
-  whole = whole +% second;
-  whole = whole +% third;
-fraction:
-  part = 0;
-  factor = 100000;
-  guard pos < stop -> decimal, suffix;
-decimal:
-  byte = src[pos];
-  guard byte == 46 -> point, suffix;
-point:
-  pos = pos +% 1;
-fraction_digits:
-  guard pos < stop -> fdigit, suffix;
-fdigit:
-  byte = src[pos];
-  guard 48 <= byte -> fupper, suffix;
-fupper:
-  guard byte <= 57 -> add_digit, suffix;
-add_digit:
-  byte = byte -% 48;
-  byte = byte *% factor;
-  part = part +% byte;
-  divmod(factor, rest, factor, 10) ?;
-  pos = pos +% 1;
-  goto fraction_digits;
-suffix:
-  unit = 1000000;
-  if pos != stop {
-    byte = src[pos];
-    pos = pos +% 1;
-    if byte != 115 {
-      if byte == 109 {
-        unit = 1000;
-        divmod(part, rest, part, 1000) ?;
-        goto last_s;
-      }
-      guard byte == 117;
-      unit = 1;
-      part = 0;
-    last_s:
-      byte = src[pos];
-      guard byte == 115;
-      pos = pos +% 1;
-    }
-    guard pos == stop;
-  }
-  room = 0x7fffffffffffffff -% part;
-  divmod(room, rest, room, unit) ?;
-  guard whole <= room;
-  whole = whole *% unit;
-  micros = whole +% part;
-  return ok;
-}
-end
+fn play_duration(src:bytes) -> micros:word
+  stop = src.len
+  pos = 0
+  first = 0
+  digits = 0
+  play_digits(src, edit pos, stop, edit first, edit digits)?
+  whole = first
+  guard pos < stop else fraction
+  byte = src[pos]
+  guard byte == 58 else fraction
+  guard digits <= 4
+  pos +%= 1
+  second = 0
+  play_digits(src, edit pos, stop, edit second, edit digits)?
+  guard digits <= 2
+  guard second <= 59
+  guard pos < stop else minutes
+  byte = src[pos]
+  guard byte != 58 else hours
+  minutes:
+  guard first <= 59
+  whole = first *% 60 +% second
+  goto fraction
+  hours:
+  pos +%= 1
+  third = 0
+  play_digits(src, edit pos, stop, edit third, edit digits)?
+  guard digits <= 2
+  guard third <= 59
+  whole = first *% 3600
+  second *%= 60
+  whole = whole +% second +% third
+  fraction:
+  part = 0
+  factor = 100000
+  guard pos < stop else suffix
+  byte = src[pos]
+  guard byte == 46 else suffix
+  pos +%= 1
+  fraction_digits:
+  guard pos < stop else suffix
+  byte = src[pos]
+  guard 48 <= byte else suffix
+  guard byte <= 57 else suffix
+  byte = (byte -% 48) *% factor
+  part +%= byte
+  divmod(factor, rest, factor, 10) ?
+  pos +%= 1
+  goto fraction_digits
+  suffix:
+  unit = 1000000
+  if pos != stop
+    byte = src[pos]
+    pos +%= 1
+    if byte != 115
+      if byte == 109
+        unit = 1000
+        divmod(part, rest, part, 1000) ?
+        goto last_s
+      guard byte == 117
+      unit = 1
+      part = 0
+      last_s:
+      byte = src[pos]
+      guard byte == 115
+      pos +%= 1
+    guard pos == stop
+  room = 0x7fffffffffffffff -% part
+  divmod(room, rest, room, unit) ?
+  guard whole <= room
+  whole *%= unit
+  micros = whole +% part

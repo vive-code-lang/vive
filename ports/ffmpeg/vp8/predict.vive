@@ -15,185 +15,141 @@ end
 
 # Top samples live at 16 onward, left at 0 onward, corner at 36. A 4x4
 # prediction additionally receives its L,K,J,I,X,A..H edge at 48 onward.
-private proc vp8_edges in img:bytes edge:mutbytes stride:word x:word y:word dim:word ok = err =
-surface frame {
-  let n:word, at:word, value:word, index:word, row:word, u:word, v:word, last:word, limit:word;
-  n = 0;
-left:
-  if x == 0 {
-    value = 129;
-    goto save_left;
-  }
-  row = y +% n;
-  at = row *% stride;
-  at = at +% x;
-  at = at -% 1;
-  value = img[at];
-save_left:
-  edge[n] = value;
-  n = n +% 1;
-  guard n < dim -> left, corner;
-corner:
-  if y == 0 {
-    value = 127;
-    goto save_corner;
-  }
-  if x == 0 {
-    value = 129;
-    goto save_corner;
-  }
-  row = y -% 1;
-  at = row *% stride;
-  at = at +% x;
-  at = at -% 1;
-  value = img[at];
-save_corner:
-  edge[36] = value;
-  n = 0;
-  select.eq(limit, dim, 4, 8, dim);
-top:
-  guard y == 0 -> missing_top, has_top;
-missing_top:
-  value = 127;
-  goto save_top;
-has_top:
-  row = y -% 1;
-  u = x +% n;
-  guard dim == 4 -> small, normal;
-small:
-  guard n < 4 -> normal, extension;
-extension:
-  v = x & 15;
-  guard v == 12 -> outer, normal;
-outer:
-  row = y & 0xfffffffffffffff0;
-  guard row == 0 -> missing_top, previous_mb;
-previous_mb:
-  row = row -% 1;
-  last = stride -% 1;
-  select.lt(u, last, u, last, u);
-normal:
-  at = row *% stride;
-  at = at +% u;
-  value = img[at];
-save_top:
-  index = n +% 16;
-  edge[index] = value;
-  n = n +% 1;
-  guard n < limit -> top, stencil;
-stencil:
-  if dim == 4 {
-    value = edge.u32le[0];
-    edge.u32be[48] = value;
-    value = edge[36];
-    edge[52] = value;
-    value = edge.u64le[16];
-    edge.u64le[53] = value;
-  }
-  return ok;
-}
-end
+private fn vp8_edges(img:bytes, edge:mutbytes, stride x y dim:word)
+  n = 0
+  left:
+  if x == 0
+    value = 129
+    goto save_left
+  row = y +% n
+  at = row *% stride +% x -% 1
+  value = img[at]
+  save_left:
+  edge[n] = value
+  n +%= 1
+  guard n >= dim else left
+  if y == 0
+    value = 127
+    goto save_corner
+  if x == 0
+    value = 129
+    goto save_corner
+  row = y -% 1
+  at = row *% stride +% x -% 1
+  value = img[at]
+  save_corner:
+  edge[36] = value
+  n = 0
+  select.eq(limit, dim, 4, 8, dim)
+  top:
+  guard y == 0 else has_top
+  missing_top:
+  value = 127
+  goto save_top
+  has_top:
+  row = y -% 1
+  u = x +% n
+  guard dim == 4 else normal
+  guard n >= 4 else normal
+  v = x & 15
+  guard v == 12 else normal
+  row = y & 0xfffffffffffffff0
+  guard row != 0 else missing_top
+  row -%= 1
+  last = stride -% 1
+  select.lt(u, last, u, last, u)
+  normal:
+  at = row *% stride +% u
+  value = img[at]
+  save_top:
+  index = n +% 16
+  edge[index] = value
+  n +%= 1
+  guard n >= limit else top
+  if dim == 4
+    value = edge.u32le[0]
+    edge.u32be[48] = value
+    value = edge[36]
+    edge[52] = value
+    value = edge.u64le[16]
+    edge.u64le[53] = value
 
-proc vp8_prediction in img:mutbytes edge:mutbytes stride:word x:word y:word dim:word mode:word ok = err =
-surface frame {
-  let n:word, at:word, sum:word, count:word, v:word, t:word, l:word, c:word, dc:word, px:word, py:word, plane:word, max:word, index:word, code:word, right:word, middle:word, left:word, offset:word;
-  invoke vp8_edges(img, edge, stride, x, y, dim) ?;
-  max = 255;
-  dc = 0;
-  guard mode == 0 -> dc_mode, raster;
-dc_mode:
-  sum = 0;
-  count = 0;
-  n = 0;
-dc_sample:
-  guard dim == 4 -> add_left, check_left;
-check_left:
-  guard x == 0 -> check_top, add_left;
-add_left:
-  v = edge[n];
-  sum = sum +% v;
-  count = count +% 1;
-check_top:
-  guard dim == 4 -> add_top, has_top;
-has_top:
-  guard y == 0 -> next_dc, add_top;
-add_top:
-  at = n +% 16;
-  v = edge[at];
-  sum = sum +% v;
-  count = count +% 1;
-next_dc:
-  n = n +% 1;
-  guard n < dim -> dc_sample, mean;
-mean:
-  if count == 0 {
-    dc = 128;
-    goto raster;
-  }
-  v = count >> 1;
-  sum = sum +% v;
-  divmod(dc, v, sum, count) ?;
-raster:
-  py = 0;
-  c = edge[36];
-row:
-  px = 0;
-  plane = py +% y;
-  plane = plane *% stride;
-  plane = plane +% x;
-  l = edge[py];
-column:
-  at = px +% 16;
-  t = edge[at];
-  if mode == 0 {
-    v = dc;
-    goto write;
-  }
-  if mode == 1 {
-    v = l +% t;
-    v = v -% c;
-    invoke vp8_clip(v, max) ?;
-    goto write;
-  }
-  if dim != 4 {
-    select.eq(v, mode, 2, t, l);
-    goto write;
-  }
-  index = mode -% 2;
-  shl(index, index, 4);
-  shl(at, py, 2);
-  index = index +% at;
-  index = index +% px;
-  invoke vp8_stencils(index) ?;
-  right = index & 15;
-  middle = index >> 4;
-  middle = middle & 15;
-  left = index >> 8;
-  left = left +% 48;
-  right = right +% 48;
-  left = edge[left];
-  right = edge[right];
-  v = left +% right;
-  if middle == 15 {
-    v = v +% 1;
-    v = v >> 1;
-    goto write;
-  }
-  middle = middle +% 48;
-  middle = edge[middle];
-  shl(middle, middle, 1);
-  v = v +% middle;
-  v = v +% 2;
-  v = v >> 2;
-write:
-  offset = plane +% px;
-  img[offset] = v;
-  px = px +% 1;
-  guard px < dim -> column, advance;
-advance:
-  py = py +% 1;
-  guard py < dim -> row, done;
-done:
-  return ok;
-}
-end
+fn vp8_prediction(edit img edge:mutbytes, stride x y dim mode:word)
+  let code:word
+  vp8_edges(img, edge, stride, x, y, dim)?
+  max = 255
+  dc = 0
+  guard mode == 0 else raster
+  sum = 0
+  count = 0
+  n = 0
+  dc_sample:
+  guard dim != 4 else add_left
+  guard x != 0 else check_top
+  add_left:
+  v = edge[n]
+  sum +%= v
+  count +%= 1
+  check_top:
+  guard dim != 4 else add_top
+  guard y != 0 else next_dc
+  add_top:
+  at = n +% 16
+  v = edge[at]
+  sum +%= v
+  count +%= 1
+  next_dc:
+  n +%= 1
+  guard n >= dim else dc_sample
+  if count == 0
+    dc = 128
+    goto raster
+  v = count >> 1
+  sum +%= v
+  divmod(dc, v, sum, count) ?
+  raster:
+  py = 0
+  c = edge[36]
+  row:
+  px = 0
+  plane = (py +% y) *% stride +% x
+  l = edge[py]
+  column:
+  at = px +% 16
+  t = edge[at]
+  if mode == 0
+    v = dc
+    goto write
+  if mode == 1
+    v = l +% t -% c
+    vp8_clip(edit v, max)?
+    goto write
+  if dim != 4
+    select.eq(v, mode, 2, t, l)
+    goto write
+  index = mode -% 2
+  index <<%= 4
+  at = py <<% 2
+  index = index +% at +% px
+  invoke vp8_stencils(index) ?
+  right = index & 15
+  middle = index >> 4 & 15
+  left = (index >> 8) +% 48
+  right +%= 48
+  left = edge[left]
+  right = edge[right]
+  v = left +% right
+  if middle == 15
+    v = v +% 1 >> 1
+    goto write
+  middle +%= 48
+  middle = edge[middle]
+  middle <<%= 1
+  v = v +% middle +% 2 >> 2
+  write:
+  offset = plane +% px
+  img[offset] = v
+  px +%= 1
+  guard px >= dim else column
+  py +%= 1
+  guard py >= dim else row

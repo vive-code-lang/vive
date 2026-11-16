@@ -34,7 +34,7 @@ def find? (p : CheckedProc) (head : Nat) : Option Loop := do
   let .step (.bin .band masked (.reg original) (.lit byteMask)) lookup _ ← p.code[mask]? | none
   let .step op shift _ ← p.code[lookup]? | none
   let (actual, source) ← lookup? op
-  let .step (.bin .shr state (.reg previous) (.lit bits)) combine _ ← p.code[shift]? | none
+  let .step (.bin .shr shifted (.reg state) (.lit bits)) combine _ ← p.code[shift]? | none
   let .step (.bin .xor dst (.reg a) (.reg b)) bump _ ← p.code[combine]? | none
   let .step (.bin .add pos (.reg posIn) (.lit stride)) back _ ← p.code[bump]? | none
   let test ← match entry with
@@ -48,19 +48,23 @@ def find? (p : CheckedProc) (head : Nat) : Option Loop := do
       pure test
   let index := test.index
   let bound := test.bound
-  let changed := [index,state,octet,key]
+  -- A value may occupy a fresh SSA temporary or overwrite its dead operand.
+  -- Only the octet, mixed key, masked lookup key and shifted state are scratch.
+  let scratchSlots := [octet,key,masked,shifted].filter (· != state)
+  let changed := index :: state :: scratchSlots
   guard (index == read && index == pos && pos == posIn && stride == 1 &&
-    pair left right state octet && masked == key && original == key && actual == key &&
-    byteMask == 255 && bits == 8 && previous == state && dst == state && pair a b state key &&
-    (view :: changed).Nodup && changed.all (fun i => bound != .reg i) &&
-    p.decl.args.length ≤ octet && p.decl.args.length ≤ key &&
+    pair left right state octet && original == key && actual == masked &&
+    byteMask == 255 && bits == 8 && dst == state && pair a b shifted masked &&
+    (view :: [index,state,octet]).Nodup && key != state && masked != state && shifted != masked &&
+    scratchSlots.all (fun i => i != index && i != view && p.decl.args.length ≤ i) &&
+    changed.all (fun i => bound != .reg i) &&
     (p.decl.slots[view]?).any (fun v => v.ty == .bytes || v.ty == .mutbytes))
   -- Scratch occurs only in this sequence. Require the exit suffix to be closed
   -- so an alternate backedge cannot enter halfway through the recurrence.
-  let scratch := [first,mix,mask,lookup,combine]
+  let scratch := [first,mix,mask,lookup,shift,combine]
   let isolated := p.code.toList.zipIdx.all fun (ins,pc) =>
     let silent := match ins with
-      | .step op .. => SlotUse.disjoint octet op && SlotUse.disjoint key op
+      | .step op .. => scratchSlots.all (fun slot => SlotUse.disjoint slot op)
       | _ => true
     if pc < test.finish then scratch.contains pc || silent
     else silent && (ins.mapEdges () fun _ _ => ()).all (fun edge => test.finish ≤ edge.1)

@@ -29,179 +29,134 @@ private table rest_text u8
   123 34 101 114 114 111 114 34 58 34 100 97 116 97 98 97 115 101 32 111 112 101 114 97 116 105 111 110 32 102 97 105 108 101 100 34 125 10
 end
 
-private proc reply_text in first:word stop:word out:mutbytes at:word next?:word ok = next err =
-surface frame {
-  let i:word, pos:word, octet:word;
-  i = first;
-  pos = at;
-copy:
-  guard i < stop else done;
-  octet = i;
-  invoke rest_text(octet) ?;
-  out[pos] = octet;
-  pos = pos +% 1;
-  i = i +% 1;
-  goto copy;
-done:
-  next = pos;
-  return ok;
-}
-end
+private fn reply_text(first stop:word, out:mutbytes, at:word) -> next:word
+  i = first
+  pos = at
+  copy:
+  guard i < stop else done
+  octet = i
+  invoke rest_text(octet) ?
+  out[pos] = octet
+  pos +%= 1
+  i +%= 1
+  goto copy
+  done:
+  next = pos
 
-private proc id_entity in first:word stop:word tail:word tail_end:word id:bytes out:mutbytes written?:word ok = written err =
-surface frame {
-  let n:word, at:word, copied:word, end:word;
-  n = id.len;
-  guard n == 40;
-  invoke reply_text(first, stop, out, 0, at) ?;
-  invoke byte_copy(id, out[at,40], copied) ?;
-  end = at +% copied;
-  invoke reply_text(tail, tail_end, out, end, written) ?;
-  return ok;
-}
-end
+private fn id_entity(first stop tail tail_end:word, id:bytes, edit out:mutbytes) -> written:word
+  let at copied:word
+  n = id.len
+  guard n == 40
+  at = reply_text(first, stop, out, 0)?
+  invoke byte_copy(id, out[at,40], copied) ?
+  end = at +% copied
+  written = reply_text(tail, tail_end, out, end)?
 
-private proc json_space in c:word ok = err =
-surface frame {
-  guard c == 32 -> done, tab;
-tab:
-  guard c == 9 -> done, lf;
-lf:
-  guard c == 10 -> done, cr;
-cr:
-  guard c == 13;
-done:
-  return ok;
-}
-end
+private fn json_space(c:word)
+  guard c != 32 else done
+  guard c != 9 else done
+  guard c != 10 else done
+  guard c == 13
+  done:
 
 # Distinguish the two parse failures for which the stock API has distinct
 # entities. Other out-of-scope JSON and HTTP errors use a bounded generic body.
-proc rest_reject in kind:word body:bytes out:mutbytes status?:word written?:word ok = status written err =
-surface frame {
-  let n:word, start:word, end:word, at:word, c:word, width:word, bits:word;
-  if kind == 2 {
-    invoke reply_text(193, 226, out, 0, written) ?;
-    status = 404;
-    return ok;
-  }
-  if kind == 4 {
-    invoke reply_text(492, 530, out, 0, written) ?;
-    status = 500;
-    return ok;
-  }
-  if kind == 3 {
-    invoke reply_text(459, 492, out, 0, written) ?;
-    status = 400;
-    return ok;
-  }
-  guard kind == 1;
-  n = body.len;
-  start = 0;
-leading:
-  guard start < n else empty;
-  c = body[start];
-  invoke json_space(c) else found;
-  start = start +% 1;
-  goto leading;
-found:
-  end = n;
-trailing:
-  at = end -% 1;
-  c = body[at];
-  invoke json_space(c) else check;
-  end = at;
-  goto trailing;
-check:
-  width = end -% start;
-  guard width == 4 else generic;
-  bits = body.u32be[start];
-  guard bits == 0x6e756c6c else generic;
-  invoke reply_text(335, 425, out, 0, written) ?;
-  status = 400;
-  return ok;
-empty:
-  invoke reply_text(226, 335, out, 0, written) ?;
-  status = 400;
-  return ok;
-generic:
-  invoke reply_text(425, 459, out, 0, written) ?;
-  status = 400;
-  return ok;
-}
-end
+fn rest_reject(kind:word, body:bytes, edit out:mutbytes) -> status written:word
+  if kind == 2
+    written = reply_text(193, 226, out, 0)?
+    status = 404
+    return
+  if kind == 4
+    written = reply_text(492, 530, out, 0)?
+    status = 500
+    return
+  if kind == 3
+    written = reply_text(459, 492, out, 0)?
+    status = 400
+    return
+  guard kind == 1
+  n = body.len
+  start = 0
+  leading:
+  guard start < n else empty
+  c = body[start]
+  invoke json_space(c) else found
+  start +%= 1
+  goto leading
+  found:
+  end = n
+  trailing:
+  at = end -% 1
+  c = body[at]
+  invoke json_space(c) else check
+  end = at
+  goto trailing
+  check:
+  width = end -% start
+  guard width == 4 else generic
+  bits = body.u32be[start]
+  guard bits == 0x6e756c6c else generic
+  written = reply_text(335, 425, out, 0)?
+  status = 400
+  return
+  empty:
+  written = reply_text(226, 335, out, 0)?
+  status = 400
+  return
+  generic:
+  written = reply_text(425, 459, out, 0)?
+  status = 400
 
 # Render a conflict using the staged or reconstructed natural DocID.
-proc rest_create_conflict in reason:word doc:bytes out:mutbytes status?:word written?:word ok = status written err =
-surface frame {
-  if reason == 8 {
-    invoke id_entity(5, 67, 131, 134, doc, out, written) ?;
-    status = 409;
-    return ok;
-  }
-  guard reason == 20;
-  invoke id_entity(67, 131, 131, 134, doc, out, written) ?;
-  status = 400;
-  return ok;
-}
-end
+fn rest_create_conflict(reason:word, doc:bytes, edit out:mutbytes) -> status written:word
+  if reason == 8
+    invoke id_entity(5, 67, 131, 134, doc, out, written) ?
+    status = 409
+    return
+  guard reason == 20
+  invoke id_entity(67, 131, 131, 134, doc, out, written) ?
+  status = 400
 
 # Duplicate errors include the attempted DocID. Reconstruct it using the
 # writer's binding and checked creation command when the ACK has no ID.
-private proc duplicate_entity in reason:word binding:bytes command:bytes work:mutbytes out:mutbytes status?:word written?:word ok = status written err =
-surface frame {
-  let bn:word, cn:word, layout:word, size:word, slot:word, a:word, b:word, root:word, failure:word;
-  bn = binding.len;
-  cn = command.len;
-  layout = bn -% 3;
-  size = cn -% 1;
-  invoke natural_genesis(binding[3,layout], command[1,size], work, slot, a, b, root, failure) -> built, rejected;
-built:
-  invoke rest_create_conflict(reason, work[1423,40], out, status, written) ?;
-  return ok;
-rejected:
-  return err;
-}
-end
+private fn duplicate_entity(reason:word, binding command:bytes, edit work out:mutbytes) -> status written:word
+  let slot a b root failure:word
+  bn = binding.len
+  cn = command.len
+  layout = bn -% 3
+  size = cn -% 1
+  invoke natural_genesis(binding[3,layout], command[1,size], work, slot, a, b, root, failure) -> built, rejected
+  built:
+  invoke rest_create_conflict(reason, work[1423,40], out, status, written) ?
+  return
+  rejected:
+  fail
 
-proc rest_mutation_reply in method:word binding:bytes command:bytes ack:bytes doc:bytes work:mutbytes out:mutbytes status?:word written?:word ok = status written err =
-surface frame {
-  let reason:word, n:word;
-  reason = ack.u16be[0];
-  if method == 1 {
-    if reason == 0 {
-      n = ack.len;
-      guard n == 109;
-      invoke id_entity(0, 2, 2, 5, ack[2,40], out, written) ?;
-      status = 200;
-      return ok;
-    }
-    if reason != 8 {
-      guard reason == 20 else internal;
-    }
-    invoke duplicate_entity(reason, binding, command, work, out, status, written) ?;
-    return ok;
-  }
-  if method != 3 {
-    guard method == 4;
-  }
-  if reason == 0 {
-    status = 200;
-    written = 0;
-    return ok;
-  }
-  if reason != 7 {
-    guard reason == 20 else internal;
-    invoke id_entity(67, 131, 131, 134, doc, out, written) ?;
-    status = 400;
-    return ok;
-  }
-  invoke reply_text(134, 193, out, 0, written) ?;
-  status = 404;
-  return ok;
-internal:
-  invoke reply_text(492, 530, out, 0, written) ?;
-  status = 500;
-  return ok;
-}
-end
+fn rest_mutation_reply(method:word, binding command ack doc:bytes, edit work out:mutbytes) -> status written:word
+  reason = ack.u16be[0]
+  if method == 1
+    if reason == 0
+      n = ack.len
+      guard n == 109
+      invoke id_entity(0, 2, 2, 5, ack[2,40], out, written) ?
+      status = 200
+      return
+    if reason != 8
+      guard reason == 20 else internal
+    status, written = duplicate_entity(reason, binding, command, edit work, edit out)?
+    return
+  if method != 3
+    guard method == 4
+  if reason == 0
+    return 200, 0
+  if reason != 7
+    guard reason == 20 else internal
+    invoke id_entity(67, 131, 131, 134, doc, out, written) ?
+    status = 400
+    return
+  written = reply_text(134, 193, out, 0)?
+  status = 404
+  return
+  internal:
+  written = reply_text(492, 530, out, 0)?
+  status = 500

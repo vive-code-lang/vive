@@ -22,25 +22,14 @@ end
 # Shift by one for the smallest adequate reservation. On an insertion miss
 # a shift of two buys more room before the next whole-table relocation.
 # Each limit is derived from the three metadata words per resident.
-proc chained_capacity_grow in cap:word val shift:word ok = err =
-surface frame {
-  let max_slots:word, remainder:word, limit:word;
-  divmod(max_slots, remainder, 0xffffffffffffffff, 3) ?;
-  shr(limit, max_slots, shift);
-  guard cap <= limit;
-  shl(cap, cap, shift);
-  select.lt(cap, cap, 4, 4, cap);
-  return ok;
-}
-end
+fn chained_capacity_grow(edit cap:word, val shift:word)
+  divmod(max_slots, remainder, 0xffffffffffffffff, 3) ?
+  limit = max_slots >>% shift
+  guard cap <= limit
+  cap <<%= shift
+  select.lt(cap, cap, 4, 4, cap)
 
-proc chained_capacity_for in cap:word need:word ok = err =
-surface frame {
-  let shift:word;
-  shift = 1;
-  while !(need <= cap) {
-    invoke chained_capacity_grow(cap, shift) ?;
-  }
-  return ok;
-}
-end
+fn chained_capacity_for(edit cap:word, need:word)
+  shift = 1
+  while need > cap
+    chained_capacity_grow(edit cap, shift)?

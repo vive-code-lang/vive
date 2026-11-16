@@ -1,241 +1,192 @@
 # Peek one to eight MSB-first bits. If the view ends inside the field,
 # the error arm returns its available prefix padded with low zeroes.
-proc bits_peek_u8 in src:bytes pos:word width:word value?:word ok = value err = value
-surface frame {
-  let at:word, offset:word, window:word, need:word, shift:word, mask:word, complete:word;
-  guard 0 < width else missing;
-  guard width <= 8 else missing;
-  at = pos >> 3;
-  offset = pos & 7;
-  if width == 1 {
-    bytes.load(window, src, at) else missing;
-    shift = 7 -% offset;
-    shr(value, window, shift);
-    value = value & 1;
-    return ok;
-  }
-  need = offset +% width;
-  complete = 1;
-  bytes.read(window, src, at, u16be) else last;
-  goto extract;
-last:
-  bytes.load(window, src, at) else missing;
-  shl(window, window, 8);
-  complete = need <= 8;
-extract:
-  shift = 16 -% need;
-  shr(value, window, shift);
-  shl(mask, 1, width);
-  mask = mask -% 1;
-  value = value & mask;
-  if complete == 1 {
-    return ok;
-  missing:
-    value = 0;
-  }
-  return err;
-}
-end
+fn bits_peek_u8(src:bytes, pos width:word) -> value:word ! value
+  guard 0 < width else missing
+  guard width <= 8 else missing
+  at = pos >> 3
+  offset = pos & 7
+  if width == 1
+    bytes.load(window, src, at) else missing
+    shift = 7 -% offset
+    value = window >>% shift
+    value &= 1
+    return
+  need = offset +% width
+  complete = 1
+  bytes.read(window, src, at, u16be) else last
+  goto extract
+  last:
+  bytes.load(window, src, at) else missing
+  window <<%= 8
+  complete = need <= 8
+  extract:
+  shift = 16 -% need
+  value = window >>% shift
+  mask = 1 <<% width
+  mask -%= 1
+  value &= mask
+  if complete == 1
+    return
+    missing:
+    value = 0
+  fail
 
 # Read from the high bit of each byte first. Commit the cursor only after the
 # whole field fits. A zero-width field is valid at the end of the input.
-proc bits_read in src:bytes pos:word width:word value?:word ok = value err =
-surface frame {
-  let at:word, left:word, cur:word, bit:word, n:word, take:word, shift:word, mask:word, octet:word, acc:word, room:word, small_value:word;
-  guard width <= 64 else failed;
-  room = 0xffffffffffffffff -% width;
-  guard pos <= room else failed;
-  cur = pos;
-  acc = 0;
-  left = width;
-  if left != 0 {
+signature bits_signature(src:bytes, edit pos:word, width:word) -> value:word
+fn bits_read: bits_signature
+  let small_value:word
+  guard width <= 64 else failed
+  room = 0xffffffffffffffff -% width
+  guard pos <= room else failed
+  cur = pos
+  acc = 0
+  left = width
+  if left != 0
     # Anchor the last eight bytes at EOF. A field spanning two words uses the byte loop.
-    at = pos >> 3;
-    n = src.len;
-    guard 8 <= n else fallback;
-    room = n -% 8;
-    select.lt(at, room, at, room, at);
-    shl(shift, at, 3);
-    bit = pos -% shift;
-    room = width +% bit;
-    guard room <= 64 else fallback;
-    bytes.read(octet, src, at, u64be) else fallback;
-    shl(octet, octet, bit);
-    shift = 64 -% width;
-    shr(value, octet, shift);
-    pos = pos +% width;
-    return ok;
-  }
-  n = src.len;
-  at = pos >> 3;
-  guard at < n -> done, boundary;
-boundary:
-  guard at == n else failed;
-  bit = pos & 7;
-  guard bit == 0 -> done, failed;
-fallback:
-  guard width <= 8 -> small, next;
-small:
-  invoke bits_peek_u8(src, pos, width, small_value) else failed;
-  value = small_value;
-  pos = pos +% width;
-  return ok;
-next:
-  at = cur >> 3;
-  bytes.load(octet, src, at) else failed;
-  bit = cur & 7;
-  take = 8 -% bit;
-  if !(take <= left) {
-    shift = take -% left;
-    shr(octet, octet, shift);
-    take = left;
-  }
-  shl(mask, 1, take);
-  mask = mask -% 1;
-  octet = octet & mask;
-  shl(acc, acc, take);
-  acc = acc +% octet;
-  cur = cur +% take;
-  left = left -% take;
-  guard left == 0 -> done, next;
-done:
-  pos = cur;
-  value = acc;
-  return ok;
-failed:
-  return err;
-}
-end
+    at = pos >> 3
+    n = src.len
+    guard 8 <= n else fallback
+    room = n -% 8
+    select.lt(at, room, at, room, at)
+    shift = at <<% 3
+    bit = pos -% shift
+    room = width +% bit
+    guard room <= 64 else fallback
+    bytes.read(octet, src, at, u64be) else fallback
+    octet <<%= bit
+    shift = 64 -% width
+    value = octet >>% shift
+    pos +%= width
+    return
+  n = src.len
+  at = pos >> 3
+  guard at >= n else done
+  guard at == n else failed
+  bit = pos & 7
+  guard bit == 0 -> done, failed
+  fallback:
+  guard width <= 8 else next
+  invoke bits_peek_u8(src, pos, width, small_value) else failed
+  value = small_value
+  pos +%= width
+  return
+  next:
+  at = cur >> 3
+  bytes.load(octet, src, at) else failed
+  bit = cur & 7
+  take = 8 -% bit
+  if take > left
+    shift = take -% left
+    octet >>%= shift
+    take = left
+  mask = 1 <<% take
+  mask -%= 1
+  octet &= mask
+  acc <<%= take
+  acc +%= octet
+  cur +%= take
+  left -%= take
+  guard left == 0 else next
+  done:
+  pos = cur
+  return acc
+  failed:
+  fail
 
 # Read one field within a logical substream. The containing byte may also hold
 # padding or another field. Refusal preserves the bit cursor, including when
 # the supplied physical view ends before the logical limit.
-proc bits_read_bounded in src:bytes pos:word limit:word width:word value?:word ok = value err =
-surface frame {
-  let room:word;
-  guard pos <= limit;
-  room = limit -% pos;
-  guard width <= room;
-  invoke bits_read(src, pos, width, value) ?;
-  return ok;
-}
-end
+fn bits_read_bounded(src:bytes, edit pos:word, limit width:word) -> value:word
+  guard pos <= limit
+  room = limit -% pos
+  guard width <= room
+  value = bits_read(src, edit pos, width)?
 
 # Move the field's sign bit to bit 63 and shift it back arithmetically.
 # A successful zero-width read already has value zero.
-proc bits_signed in src:bytes pos:word width:word value?:word ok = value err =
-surface frame {
-  let raw:word, shift:word;
-  invoke bits_read(src, pos, width, raw) else failed;
-  shift = 64 -% width;
-  shl(raw, raw, shift);
-  sar(value, raw, shift, 64);
-  return ok;
-failed:
-  return err;
-}
-end
+fn bits_signed: bits_signature
+  invoke bits_read(src, pos, width, raw) ?
+  shift = 64 -% width
+  raw <<%= shift
+  sar(value, raw, shift, 64)
 
 # Continue an MSB-first unary prefix in a cumulative source. ready=1 consumes
 # the terminating one; ready=0 commits all available zeros and permits another
 # call after more bytes arrive. Exceeding maximum leaves both inputs intact.
-proc bits_unary_continue in src:bytes pos:word maximum:word zeros:word ready?:word ok = ready err =
-surface frame {
-  let at:word, n:word, stop:word, last:word, room:word, limit:word, octet:word, used:word, mask:word, word:word, leading:word, bit:word, delta:word;
-  guard zeros <= maximum else failed;
-  n = src.len;
-  at = pos >> 3;
-  guard at < n else short;
-  guard pos < 0xffffffffffffffff else failed;
+fn bits_unary_continue(src:bytes, edit pos:word, maximum:word, edit zeros:word) -> ready:word
+  guard zeros <= maximum
+  n = src.len
+  at = pos >> 3
+  guard at < n else short
+  guard pos < 0xffffffffffffffff
 
   # last is the final bit where a one can be consumed without wrapping.
-  room = maximum -% zeros;
-  limit = 0xfffffffffffffffe -% pos;
-  if room <= limit {
-    last = pos +% room;
-    goto physical;
-  }
-  last = 0xfffffffffffffffe;
-physical:
-  stop = last >> 3;
-  stop = stop +% 1;
-  if !(stop <= n) {
-    stop = n;
-  }
-  bytes.load(octet, src, at) else failed;
-  used = pos & 7;
-  shr(mask, 255, used);
-  octet = octet & mask;
-  guard octet == 0 -> next_byte, in_octet;
-next_byte:
-  at = at +% 1;
-scan:
-  delta = stop -% at;
-  if 8 <= delta {
-    bytes.read(word, src, at, u64be) else failed;
-    guard word == 0 -> next_block, in_word;
-  next_block:
-    at = at +% 8;
-    goto scan;
-  }
-  if at != stop {
-    bytes.load(octet, src, at) else failed;
-    guard octet == 0 -> next_byte, in_octet;
-  in_octet:
-    clz(leading, octet);
-    leading = leading -% 56;
-    goto found;
-  in_word:
-    clz(leading, word);
-  found:
-    shl(bit, at, 3);
-    bit = bit +% leading;
-    guard bit <= last else failed;
-    delta = bit -% pos;
-    zeros = zeros +% delta;
-    pos = bit +% 1;
-    ready = 1;
-    return ok;
-  }
-  guard n <= 0x1fffffffffffffff else failed;
-  shl(bit, n, 3);
-  delta = bit -% pos;
-  guard delta <= room else failed;
-  pos = bit;
-  zeros = zeros +% delta;
-short:
-  ready = 0;
-  return ok;
-failed:
-  return err;
-}
-end
+  room = maximum -% zeros
+  limit = 0xfffffffffffffffe -% pos
+  if room <= limit
+    last = pos +% room
+    goto physical
+  last = 0xfffffffffffffffe
+  physical:
+  stop = (last >> 3) +% 1
+  if stop > n
+    stop = n
+  bytes.load(octet, src, at) ?
+  used = pos & 7
+  mask = 255 >>% used
+  octet &= mask
+  guard octet == 0 else in_octet
+  next_byte:
+  at +%= 1
+  scan:
+  delta = stop -% at
+  if 8 <= delta
+    bytes.read(word, src, at, u64be) ?
+    guard word == 0 else in_word
+    at +%= 8
+    goto scan
+  if at != stop
+    bytes.load(octet, src, at) ?
+    guard octet != 0 else next_byte
+    in_octet:
+    clz(leading, octet)
+    leading -%= 56
+    goto found
+    in_word:
+    clz(leading, word)
+    found:
+    bit = at <<% 3
+    bit +%= leading
+    guard bit <= last
+    delta = bit -% pos
+    zeros +%= delta
+    pos = bit +% 1
+    return 1
+  guard n <= 0x1fffffffffffffff
+  bit = n <<% 3
+  delta = bit -% pos
+  guard delta <= room
+  pos = bit
+  zeros +%= delta
+  short:
+  return 0
 
 # The complete-input reader leaves its cursor intact when the prefix is
 # unterminated or longer than maximum.
-proc bits_unary_bounded in src:bytes pos:word maximum:word value?:word ok = value err =
-surface frame {
-  let cur:word, zeros:word, ready:word;
-  cur = pos;
-  zeros = 0;
-  invoke bits_unary_continue(src, cur, maximum, zeros, ready) else failed;
-  guard ready == 1 else failed;
-  pos = cur;
-  value = zeros;
-  return ok;
-failed:
-  return err;
-}
-end
+fn bits_unary_bounded(src:bytes, edit pos:word, maximum:word) -> value:word
+  let ready:word
+  cur = pos
+  zeros = 0
+  invoke bits_unary_continue(src, cur, maximum, zeros, ready) ?
+  guard ready == 1
+  pos = cur
+  return zeros
 
-proc bits_unary in src:bytes pos:word value?:word ok src pos value err src pos
-surface frame {
-  let maximum:word;
-  maximum = 0xffffffffffffffff;
-  invoke bits_unary_bounded(src, pos, maximum, value) -> done, failed;
-done:
-  return ok;
-failed:
-  return err;
-}
-end
+fn bits_unary(src:bytes, edit pos:word) -> value:word
+  maximum = 0xffffffffffffffff
+  invoke bits_unary_bounded(src, pos, maximum, value) -> done, failed
+  done:
+  return
+  failed:
+  fail

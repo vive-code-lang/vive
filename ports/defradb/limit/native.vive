@@ -1,22 +1,19 @@
 import limit.vive
 
 # The native C ABI receives a copied frame with the five limit arguments.
-proc limit_export in data:owner result?:word ok = result err = result
-surface frame {
-  let bounded:word, offset:word, row:word, returned:word, action:word;
-  result = 0;
-  load(bounded, data, 0) else refused;
-  load(result, data, 1) else refused;
-  load(offset, data, 2) else refused;
-  load(row, data, 3) else refused;
-  load(returned, data, 4) else refused;
-  invoke limit_action(with, bounded, result, offset, row, returned, action) -> done, failed;
-done:
-  move(action, result);
-  return ok;
-failed:
-  move(action, result);
-refused:
-  return err;
-}
-end
+fn limit_export(edit data:owner) -> result:word ! result
+  let bounded offset row returned action:word
+  result = 0
+  load(bounded, data, 0) else refused
+  load(result, data, 1) else refused
+  load(offset, data, 2) else refused
+  load(row, data, 3) else refused
+  load(returned, data, 4) else refused
+  invoke limit_action(with, bounded, result, offset, row, returned, action) -> done, failed
+  done:
+  move(action, result)
+  return
+  failed:
+  move(action, result)
+  refused:
+  fail

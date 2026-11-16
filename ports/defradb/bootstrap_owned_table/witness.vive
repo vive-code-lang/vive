@@ -1,105 +1,82 @@
 import table.vive
 
 # Both inserts borrow the contents of one reusable owner. Drop it before reads.
-private proc populated in a:word b:word c:word d:word table?:Table ok = table err =
-surface frame {
-  let input:owner, first:word, second:word;
-  invoke table_create(table) else refused;
-  owner.from(input, a, b) else drop_table;
-  first = 0;
-  second = 1;
-  invoke table_insert(table, first, input) else drop_both;
-  owner.store(input, 0, c) else drop_both;
-  owner.store(input, 1, d) else drop_both;
-  invoke table_insert(table, second, input) else drop_both;
-  owner.store(input, 0, 253) else drop_both;
-  owner.store(input, 1, 254) else drop_both;
-  drop(input);
-  return ok;
-drop_both:
-  drop(input);
-drop_table:
-  drop(table);
-refused:
-  return err;
-}
-end
+private fn populated(edit a b:word, c d:word) -> table:Table
+  let input:owner
+  invoke table_create(table) else refused
+  owner.from(input, a, b) else drop_table
+  first = 0
+  second = 1
+  invoke table_insert(table, first, input) else drop_both
+  owner.store(input, 0, c) else drop_both
+  owner.store(input, 1, d) else drop_both
+  invoke table_insert(table, second, input) else drop_both
+  owner.store(input, 0, 253) else drop_both
+  owner.store(input, 1, 254) else drop_both
+  drop(input)
+  return
+  drop_both:
+  drop(input)
+  drop_table:
+  drop(table)
+  refused:
+  fail
 
-proc observe in a:word b:word c:word d:word handle:word field:word result?:word ok = result err =
-surface frame {
-  let table:Table, view:ref<Table>;
-  invoke populated(a, b, c, d, table) else refused;
-  ref.local(view, table);
-  invoke table_get(view, handle, field, result) else absent;
-  drop(view);
-  drop(table);
-  return ok;
-absent:
-  drop(view);
-  drop(table);
-refused:
-  return err;
-}
-end
+fn observe(edit a b:word, c d handle field:word) -> result:word
+  let table:Table, view:ref<Table>
+  invoke populated(a, b, c, d, table) else refused
+  ref.local(view, table)
+  invoke table_get(view, handle, field, result) else absent
+  drop(view)
+  drop(table)
+  return
+  absent:
+  drop(view)
+  drop(table)
+  refused:
+  fail
 
-private proc agrees in view:ref<Table> handle:word field:word expected:word bit?:word ok = bit err =
-surface frame {
-  let value:word;
-  invoke table_get(view, handle, field, value) else absent;
-  guard value == expected else differs;
-  bit = 1;
-  return ok;
-differs:
-  bit = 0;
-  return ok;
-absent:
-  return err;
-}
-end
+private fn agrees(edit view:ref<Table>, handle field expected:word) -> bit:word
+  let value:word
+  invoke table_get(view, handle, field, value) ?
+  guard value == expected else differs
+  return 1
+  differs:
+  return 0
 
 # Four independent equalities from one live table; bit 0 corresponds to 0.0.
-proc observe_all in a:word b:word c:word d:word result?:word ok = result err =
-surface frame {
-  let table:Table, view:ref<Table>, zero:word, one:word, x:word, y:word, bit:word, acc:word;
-  invoke populated(a, b, c, d, table) else refused;
-  ref.local(view, table);
-  zero = 0;
-  one = 1;
-  x = 0;
-  y = 1;
-  invoke agrees(view, zero, x, a, acc) else absent;
-  invoke agrees(view, zero, y, b, bit) else absent;
-  shl(bit, bit, 1);
-  acc = acc +% bit;
-  drop(bit);
-  invoke agrees(view, one, x, c, bit) else absent;
-  shl(bit, bit, 2);
-  acc = acc +% bit;
-  drop(bit);
-  invoke agrees(view, one, y, d, bit) else absent;
-  shl(bit, bit, 3);
-  result = acc +% bit;
-  drop(view);
-  drop(table);
-  return ok;
-absent:
-  drop(view);
-  drop(table);
-refused:
-  return err;
-}
-end
+fn observe_all(edit a b:word, c d:word) -> result:word
+  let table:Table, view:ref<Table>, acc:word
+  invoke populated(a, b, c, d, table) else refused
+  ref.local(view, table)
+  zero = 0
+  one = 1
+  x = 0
+  y = 1
+  invoke agrees(view, zero, x, a, acc) else absent
+  invoke agrees(view, zero, y, b, bit) else absent
+  bit <<%= 1
+  acc +%= bit
+  drop(bit)
+  invoke agrees(view, one, x, c, bit) else absent
+  bit <<%= 2
+  acc +%= bit
+  drop(bit)
+  invoke agrees(view, one, y, d, bit) else absent
+  bit <<%= 3
+  result = acc +% bit
+  drop(view)
+  drop(table)
+  return
+  absent:
+  drop(view)
+  drop(table)
+  refused:
+  fail
 
-proc main in result?:word ok result err -
-surface frame {
-  let a:word, b:word, c:word, d:word;
-  a = 11;
-  b = 13;
-  c = 29;
-  d = 31;
-  invoke observe_all(a, b, c, d, result) else refused;
-  return ok;
-refused:
-  return err;
-}
-end
+fn main() -> result:word
+  a = 11
+  b = 13
+  c = 29
+  d = 31
+  result = observe_all(edit a, edit b, c, d)?

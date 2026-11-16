@@ -1,10 +1,53 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Syntax
 import Vive.Surface.Frame.Operands
+import Vive.Surface.Frame.Projection
 
 namespace Vive.Surface.Frame
 
+structure MatchContext where
+  subject : String
+  doneLabel : String
+  nextLabel : String
+  exhaustive : Bool := false
+  deriving Inhabited
+
+structure LogicalExits where
+  success : List String
+  failure : List String
+  clearSuccess : List String
+  clearFailure : List String
+  readOnly : List String
+  deriving Inhabited
+
+structure Callable where
+  typeParams : List String
+  frame : Source.Signature
+  edits : Option (List String)
+  consumed : List String := []
+  deriving Inhabited
+
+def Callable.freshOn (c : Callable) (exit_ : Source.Exit) :=
+  let live := c.frame.exitFields exit_ |>.map fun field => (field.splitOn ":").head!
+  c.frame.formals.filter fun f => !f.live && live.contains f.name
+
+abbrev Callables := Std.HashMap String Callable
+
+structure OpenRecord where
+  root : String
+  parts : List String
+  consume : Bool
+  deriving Inhabited
+
+def OpenRecord.pack (r : OpenRecord) := ["pack",r.root] ++ r.parts
+
 structure State where
+  calls : Callables := {}
+  matchStack : List MatchContext := []
+  logical : Option LogicalExits := none
+  shapes : RecordShapes := {}
+  opened : List OpenRecord := []
+  projections : Std.HashMap String String := {}
   cursor : Cursor
   signature : Source.Signature
   file : Option String
@@ -16,6 +59,11 @@ structure State where
   nested : Bool := false
   reserved : Std.HashSet String := {}
   loopTargets : List (String × String) := []
+  failureLabel : String := ""
+  recoveryLabel : Option (String × Nat) := none
+  retryLabel : Option String := none
+  cleanups : Std.HashMap (List String) String := {}
+  cleanupBodies : Array (String × List OpenRecord × String) := #[]
   serial : Nat := 0
 
 abbrev Compile := Pass State
@@ -33,7 +81,34 @@ abbrev Compile := Pass State
 def problem (t : Token) (msg : String) : Compile α := syntaxP (Surface.syntaxError t msg)
 
 def emit (site : Site) (words : List String) : Compile Unit := do
-  modify fun st => {st with lines := st.lines.push ⟨site.line,words,st.file,site.column⟩}
+  let st ← get
+  if words.getLast? == some "?" && (st.recoveryLabel.isSome || !st.opened.isEmpty || !st.failureLabel.isEmpty) then
+    let (target,keep) := st.recoveryLabel.getD (st.failureLabel,0)
+    let opened := st.opened.take (st.opened.length-keep)
+    if opened.isEmpty then
+      modify fun s => {s with lines := s.lines.push ⟨site.line,words.dropLast ++ ["else",target],s.file,site.column⟩}
+      return
+    let key := target :: opened.flatMap fun r => r.root :: r.parts
+    let (label,st) := match st.cleanups[key]? with
+      | some label => (label,st)
+      | none => Id.run do
+        let mut i := st.serial
+        while st.reserved.contains s!"_frame{i}" do i := i+1
+        let label := s!"_frame{i}"
+        let next := {st with
+          serial := i+1
+          cleanups := st.cleanups.insert key label
+          cleanupBodies := st.cleanupBodies.push (label,opened,target)}
+        return (label,next)
+    set {st with lines := st.lines.push ⟨site.line,words.dropLast ++ ["else",label],st.file,site.column⟩}
+    return
+  modify fun s => {s with lines := s.lines.push ⟨site.line,words,s.file,site.column⟩}
+
+def emitFailure (site : Site) : Compile Unit := do
+  let st ← get
+  let (target,keep) := st.recoveryLabel.getD (st.failureLabel,0)
+  for record in st.opened.take (st.opened.length-keep) do emit site record.pack
+  if target.isEmpty then emit site ["return","err"] else emit site ["jump",target]
 
 private def fresh : Compile String := do
   let st ← get
@@ -71,6 +146,24 @@ def resolve (name : String) : Compile String := return (← get).bindings.getD n
 def placeType (name : String) : Compile (Option String) := do
   return (← get).types[← resolve name]?
 
+def lookupCall (t : Token) : Compile (Option Callable) := do
+  let st ← get
+  if let some c := st.calls[t.text]? then return some c
+  if !t.text.contains '<' then return none
+  let (key,args) ← liftM <| Core.typeApplication t.text
+  let some c := st.calls[key]? | return none
+  unless args.length == c.typeParams.length do problem t "wrong number of call type arguments"
+  let bindings := c.typeParams.zip args
+  let entry ← c.frame.entry.mapM fun
+    | .slot f => do
+      let type ← f.type.mapM fun ty => do
+        let parts := ty.splitOn "@"
+        let actual ← liftM <| specializeType bindings parts.head!
+        pure (String.intercalate "@" (actual :: parts.tail!))
+      pure (Source.Field.slot {f with type})
+    | other => pure other
+  return some {c with frame := {c.frame with entry}}
+
 def withScope (action : Compile α) : Compile α := do
   let st ← get
   modify fun s => {s with scope := {},nested := true}
@@ -79,12 +172,14 @@ def withScope (action : Compile α) : Compile α := do
     bindings := st.bindings
     scope := st.scope
     nested := st.nested
+    recoveryLabel := st.recoveryLabel
     cursor := {s.cursor with placeNames := st.cursor.placeNames}}
   return result
 
 /-- Only the base and index/count slots of a window are local references.
     Field paths and type arguments otherwise preserve their source spelling. -/
 def resolveArgument (s : String) : Compile String := do
+  if let some projected := (← get).projections[s]? then return projected
   if let [base,rest] := s.splitOn "[" then
     if rest.endsWith "]" then
       let indexes ← (rest.dropRight 1 |>.splitOn ",").mapM resolve

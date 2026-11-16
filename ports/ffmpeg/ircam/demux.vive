@@ -5,34 +5,27 @@ private foreign trusted nounwind proc codec c ff_vive_ircam_codec in job:word li
 private foreign trusted nounwind proc excessive_channels c ff_vive_ircam_excessive_channels in job:word ok = err =
 private foreign trusted nounwind proc publish c ff_vive_ircam_publish in job:word id:word channels:word rate:word bits:word alignment:word pad:word ok = err =
 
-proc ircam_open in job:word data:bytes little:word channel_limit:word ok = err =
-surface frame {
-  let rate_bits:word, input_rate:f32, channels:word, tag:word, rate:word, id:word, bits:word, alignment:word;
-  if little == 0 {
-    rate_bits = data.u32be[0];
-    channels = data.u32be[4];
-    tag = data.u32be[8];
-    goto stream;
-  }
-  rate_bits = data.u32le[0];
-  channels = data.u32le[4];
-  tag = data.u32le[8];
-stream:
+fn ircam_open(job:word, data:bytes, little channel_limit:word)
+  let input_rate:f32, rate id bits:word
+  if little == 0
+    rate_bits = data.u32be[0]
+    channels = data.u32be[4]
+    tag = data.u32be[8]
+    goto stream
+  rate_bits = data.u32le[0]
+  channels = data.u32le[4]
+  tag = data.u32le[8]
+  stream:
   # AVCodecParameters stores the rounded rate as a positive signed int.
   # Positive binary32 encodings below 2^31 are all finite and round in range.
-  guard rate_bits < 0x4f000000;
-  fp.from_bits(input_rate, rate_bits) ?;
-  invoke ambient_f32_round_i32(input_rate, rate) ?;
-  guard 0 < rate;
-  guard 0 < channels;
-  if !(channels <= channel_limit) {
-    invoke excessive_channels(job) ?;
-    return err;
-  }
-  invoke codec(job, little, tag, id, bits) ?;
-  alignment = bits *% channels;
-  alignment = alignment >> 3;
-  invoke publish(job, id, channels, rate, bits, alignment, 1008) ?;
-  return ok;
-}
-end
+  guard rate_bits < 0x4f000000
+  fp.from_bits(input_rate, rate_bits) ?
+  rate = ambient_f32_round_i32(edit input_rate)?
+  guard 0 < rate
+  guard 0 < channels
+  if channels > channel_limit
+    invoke excessive_channels(job) ?
+    fail
+  invoke codec(job, little, tag, id, bits) ?
+  alignment = bits *% channels >> 3
+  invoke publish(job, id, channels, rate, bits, alignment, 1008) ?

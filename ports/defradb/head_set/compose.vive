@@ -1,25 +1,19 @@
 # Select an existing image: 0 is the first, 1/2/3 are next's absent/ahead/live.
-proc head_set_compose in val slot:word val first:word val absent:word val ahead:word val live:word source?:word ok = source err = source
-surface frame {
-  source = slot;
-  guard first == 0 -> done, constant;
-constant:
-  source = first;
-  if first != 1 {
-    guard first == 2 -> from_ahead, check_live;
-  check_live:
-    guard first == 3 -> from_live, invalid;
-  }
-  guard absent == 0 -> retain_first, done;
-from_ahead:
-  guard ahead == 0 -> retain_first, done;
-from_live:
-  guard live == 0 -> retain_first, done;
-retain_first:
-  source = 0;
-done:
-  return ok;
-invalid:
-  return err;
-}
-end
+fn head_set_compose(val slot first absent ahead live:word) -> source:word ! source
+  source = slot
+  guard first != 0 else done
+  source = first
+  if first != 1
+    guard first != 2 else from_ahead
+    guard first == 3 -> from_live, invalid
+  guard absent == 0 -> retain_first, done
+  from_ahead:
+  guard ahead == 0 -> retain_first, done
+  from_live:
+  guard live == 0 else done
+  retain_first:
+  source = 0
+  done:
+  return
+  invalid:
+  fail

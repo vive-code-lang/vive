@@ -59,148 +59,120 @@ private table syntax_offsets u16
   0 41 60 77 98 118 145 171 196 234 245 256 280 303 333 362 402 430 447 450
 end
 
-private proc syntax_atom in token:word out:mutbytes at:word next?:word ok = next err =
-surface frame {
-  let first:word, stop:word, pos:word, octet:word;
-  first = token;
-  invoke syntax_offsets(first) ?;
-  stop = token +% 1;
-  invoke syntax_offsets(stop) ?;
-  pos = at;
-copy:
-  guard first < stop else done;
-  octet = first;
-  invoke syntax_octets(octet) ?;
-  out[pos] = octet;
-  first = first +% 1;
-  pos = pos +% 1;
-  goto copy;
-done:
-  next = pos;
-  return ok;
-}
-end
+private fn syntax_atom(token:word, out:mutbytes, at:word) -> next:word
+  first = token
+  invoke syntax_offsets(first) ?
+  stop = token +% 1
+  invoke syntax_offsets(stop) ?
+  pos = at
+  copy:
+  guard first < stop else done
+  octet = first
+  invoke syntax_octets(octet) ?
+  out[pos] = octet
+  first +%= 1
+  pos +%= 1
+  goto copy
+  done:
+  next = pos
 
 # Each ancestor wraps its parseObject/parseArray failure and the failed child.
 # A missing delimiter in the innermost container has no child-value wrapper.
-private proc syntax_context in stack:bytes depth:word issue:word out:mutbytes at:word next?:word ok = next err =
-surface frame {
-  let i:word, pos:word, frame:word, token:word, end:word;
-  i = 0;
-  pos = at;
-again:
-  guard i < depth else done;
-  frame = stack[i];
-  select.eq(token, frame, 6, 3, 4);
-  invoke syntax_atom(token, out, pos, end) ?;
-  pos = end;
-  drop(end);
-  i = i +% 1;
-  if !(i < depth) {
-    guard issue <= 2 else done;
-  }
-  token = token +% 2;
-  invoke syntax_atom(token, out, pos, end) ?;
-  pos = end;
-  drop(end);
-  goto again;
-done:
-  next = pos;
-  return ok;
-}
-end
+private fn syntax_context(stack:bytes, depth issue:word, edit out:mutbytes, at:word) -> next:word
+  let end:word
+  i = 0
+  pos = at
+  again:
+  guard i < depth else done
+  frame = stack[i]
+  select.eq(token, frame, 6, 3, 4)
+  end = syntax_atom(token, out, pos)?
+  pos = end
+  drop(end)
+  i +%= 1
+  if i >= depth
+    guard issue <= 2 else done
+  token +%= 2
+  end = syntax_atom(token, out, pos)?
+  pos = end
+  drop(end)
+  goto again
+  done:
+  next = pos
 
-private proc syntax_reason in src:bytes tail:word stack:bytes depth:word issue:word out:mutbytes at:word next?:word ok = next err =
-surface frame {
-  let top:word, frame:word, token:word, pos:word;
-  if issue == 1 {
-    token = 7;
-    goto write;
-  }
-  if issue == 2 {
-    invoke syntax_atom(8, out, at, pos) ?;
-    invoke syntax_quote(src[tail,1], out, pos, next) ?;
-    return ok;
-  }
-  if issue <= 5 {
-    top = depth -% 1;
-    frame = stack[top];
-    token = issue -% 3;
-    shl(token, token, 1);
-    token = token +% 9;
-    guard frame == 6 -> write, array;
-  array:
-    token = token +% 1;
-    goto write;
-  }
-  token = issue +% 9;
-write:
-  invoke syntax_atom(token, out, at, next) ?;
-  return ok;
-}
-end
+private fn syntax_reason(src:bytes, tail:word, stack:bytes, depth issue:word, edit out:mutbytes, at:word) -> next:word
+  let pos:word
+  if issue == 1
+    token = 7
+    goto write
+  if issue == 2
+    pos = syntax_atom(8, out, at)?
+    invoke syntax_quote(src[tail,1], out, pos, next) ?
+    return
+  if issue <= 5
+    top = depth -% 1
+    frame = stack[top]
+    token = issue -% 3
+    token <<%= 1
+    token +%= 9
+    guard frame != 6 else write
+    token +%= 1
+    goto write
+  token = issue +% 9
+  write:
+  next = syntax_atom(token, out, at)?
 
 # startEndString clips byte positions before Go quotes the tail. This can cut
 # a multibyte rune, so the joined bytes pass through the same quote procedure.
-private proc syntax_tail in src:bytes start:word work:mutbytes out:mutbytes at:word next?:word ok = next err =
-surface frame {
-  let size:word, width:word, final:word, copied:word;
-  size = src.len;
-  width = size -% start;
-  if width <= 80 {
-    invoke syntax_quote(src[start,width], out, at, next) ?;
-    return ok;
-  }
-  invoke byte_copy(src[start,40], work[0,40], copied) ?;
-  guard copied == 40;
-  drop(copied);
-  work.u16be[40] = 0x2e2e;
-  work[42] = 46;
-  final = size -% 40;
-  invoke byte_copy(src[final,40], work[43,40], copied) ?;
-  guard copied == 40;
-  invoke syntax_quote(work[0,83], out, at, next) ?;
-  return ok;
-}
-end
+private fn syntax_tail(src:bytes, start:word, edit work out:mutbytes, at:word) -> next:word
+  let copied:word
+  size = src.len
+  width = size -% start
+  if width <= 80
+    invoke syntax_quote(src[start,width], out, at, next) ?
+    return
+  invoke byte_copy(src[start,40], work[0,40], copied) ?
+  guard copied == 40
+  drop(copied)
+  work.u16be[40] = 0x2e2e
+  work[42] = 46
+  final = size -% 40
+  invoke byte_copy(src[final,40], work[43,40], copied) ?
+  guard copied == 40
+  invoke syntax_quote(work[0,83], out, at, next) ?
 
 # Return a complete ordinary REST JSON error entity, including the final LF.
 # A valid document, unsupported token error, or short output returns err.
-proc natural_json_syntax_error in src:bytes work:mutbytes out:mutbytes written?:word ok = written err =
-surface frame {
-  let size:word, first:word, tail:word, kind:word, depth:word, issue:word, pos:word, end:word, start:word;
-  size = src.len;
-  guard size <= 4096;
-  invoke span_space(src, 0, first) ?;
-  invoke json_span_walk(src, first, work, 1, tail, kind, depth, issue) ?;
-  if issue == 0 {
-    invoke span_space(src, tail, start) ?;
-    guard start < size;
-    invoke syntax_atom(0, out, 0, pos) ?;
-    invoke syntax_atom(2, out, pos, end) ?;
-    pos = end;
-    drop(end);
-    goto quote_tail;
-  }
-  start = tail;
-  invoke syntax_atom(0, out, 0, pos) ?;
-  invoke syntax_atom(1, out, pos, end) ?;
-  pos = end;
-  drop(end);
-  invoke syntax_context(work, depth, issue, out, pos, end) ?;
-  pos = end;
-  drop(end);
-  invoke syntax_reason(src, tail, work, depth, issue, out, pos, end) ?;
-  pos = end;
-  drop(end);
-  invoke syntax_atom(17, out, pos, end) ?;
-  pos = end;
-  drop(end);
-quote_tail:
-  invoke syntax_tail(src, start, work, out, pos, end) ?;
-  pos = end;
-  drop(end);
-  invoke syntax_atom(18, out, pos, written) ?;
-  return ok;
-}
-end
+fn natural_json_syntax_error(src:bytes, edit work out:mutbytes) -> written:word
+  let first tail kind depth issue end:word
+  size = src.len
+  guard size <= 4096
+  invoke span_space(src, 0, first) ?
+  tail, kind, depth, issue = json_span_walk(src, first, edit work, 1)?
+  if issue == 0
+    invoke span_space(src, tail, start) ?
+    guard start < size
+    pos = syntax_atom(0, out, 0)?
+    end = syntax_atom(2, out, pos)?
+    pos = end
+    drop(end)
+    goto quote_tail
+  start = tail
+  pos = syntax_atom(0, out, 0)?
+  end = syntax_atom(1, out, pos)?
+  pos = end
+  drop(end)
+  end = syntax_context(work, depth, issue, edit out, pos)?
+  pos = end
+  drop(end)
+  end = syntax_reason(src, tail, work, depth, issue, edit out, pos)?
+  pos = end
+  drop(end)
+  end = syntax_atom(17, out, pos)?
+  pos = end
+  drop(end)
+  quote_tail:
+  end = syntax_tail(src, start, edit work, edit out, pos)?
+  pos = end
+  drop(end)
+  written = syntax_atom(18, out, pos)?

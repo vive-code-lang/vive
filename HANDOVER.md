@@ -5,6 +5,10 @@ Read `.local/LOCAL_AGENTS.md`, [Surface state](surface/STATE.md) and
 [plan](surface/PLAN.md). Use small Conventional Commits and verify push notices.
 Private machine configuration and credentials never enter Git or release assets.
 
+## Logical Surface migration
+
+The production migration at `e728efd96` uses 758,379 eligible tokens against 846,883 in Core. The agreed 2× budget is 423,441. All 682 roots admitted. The 117-workload native suite passed correctness on M5 and Xeon. Three initial timing flags on changed workers were rerun, with their longer paired intervals including parity. The remaining source-size gap is 334,938 tokens. [Corpus and scope](surface/design/token-syntax/README.md) · [Qualification](benchmarks/results/2026-11-16-logical-surface/README.md)
+
 ## Production Surface procedures
 
 All 4,311 physical procedure bodies in the stdlib, DefraDB and FFmpeg inventory are authored in Surface. The files retain their physical declarations and import paths. Comparisons cover all 682 physical files, 36 benchmark worker exports, the 12 previously sensitive callers, and 117 runtime workloads on M5 Max and Xeon Platinum 8573C. The source still costs more tokens than its Core baseline. [Measurements and qualification scope](benchmarks/results/2026-11-16-production-frame-lift/README.md)

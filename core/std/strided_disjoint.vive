@@ -3,86 +3,57 @@ import strided_range.vive
 
 # The half-open address range covering rows in increasing address order.
 # A read may have overlapping rows. Empty views touch no address.
-proc byte_rows_end in base:word width:word rows:word pitch:word end?:word ok = end err =
-surface frame {
-  let limit:word, valid:word, last:word, span:word;
-  guard rows == 0 -> empty, bytes;
-bytes:
-  guard width == 0 -> empty, bound;
-bound:
-  guard pitch < 0x8000000000000000;
-  limit = 0xffffffffffffffff;
-  invoke byte_rows_within(base, limit, width, rows, pitch, valid) ?;
-  guard valid == 1;
-  last = rows -% 1;
-  span = last *% pitch;
-  span = span +% width;
-  end = base +% span;
-  return ok;
-empty:
-  end = base;
-  return ok;
-}
-end
+fn byte_rows_end(base width rows pitch:word) -> end:word
+  let valid:word
+  guard rows != 0 else empty
+  guard width != 0 else empty
+  guard pitch < 0x8000000000000000
+  limit = 0xffffffffffffffff
+  valid = byte_rows_within(base, limit, width, rows, pitch)?
+  guard valid == 1
+  span = (rows -% 1) *% pitch +% width
+  return base +% span
+  empty:
+  end = base
 
-private proc grid_end in base:word width:word rows:word pitch:word end?:word ok = end err =
-surface frame {
-  if !(rows <= 1) {
-    guard width <= pitch;
-  }
-  invoke byte_rows_end(base, width, rows, pitch, end) ?;
-  return ok;
-}
-end
+private fn grid_end(base width rows pitch:word) -> end:word
+  if rows > 1
+    guard width <= pitch
+  end = byte_rows_end(base, width, rows, pitch)?
 
 # Return 0 for separate envelopes, 1 for disjoint active rows in overlapping
 # envelopes, or 2 for intersecting active bytes. Touching endpoints are disjoint.
-proc byte_rows_relation in left:word lwidth:word lrows:word lpitch:word right:word rwidth:word rrows:word rpitch:word kind?:word ok = kind err =
-surface frame {
-  let lend:word, rend:word, a:word, b:word, an:word, bn:word, end:word;
-  guard lwidth == 0 -> separate, next_width;
-next_width:
-  guard rwidth == 0 -> separate, counts;
-counts:
-  guard lrows == 0 -> separate, other_count;
-other_count:
-  guard rrows == 0 -> separate, bounds;
-bounds:
-  invoke grid_end(left, lwidth, lrows, lpitch, lend) ?;
-  invoke grid_end(right, rwidth, rrows, rpitch, rend) ?;
-  guard lend <= right -> separate, other_bound;
-other_bound:
-  guard rend <= left -> separate, start;
-start:
-  a = left;
-  b = right;
-  an = lrows;
-  bn = rrows;
-row:
-  if a <= b {
-    end = a +% lwidth;
-    guard end <= b else overlap;
-    an = an -% 1;
-    guard an == 0 -> interleaved, step_left;
-  step_left:
-    a = a +% lpitch;
-    goto row;
-  }
-  end = b +% rwidth;
-  guard end <= a else overlap;
-  bn = bn -% 1;
-  guard bn == 0 -> interleaved, step_right;
-step_right:
-  b = b +% rpitch;
-  goto row;
-separate:
-  kind = 0;
-  return ok;
-interleaved:
-  kind = 1;
-  return ok;
-overlap:
-  kind = 2;
-  return ok;
-}
-end
+fn byte_rows_relation(left lwidth lrows lpitch right rwidth rrows rpitch:word) -> kind:word
+  let lend rend:word
+  guard lwidth != 0 else separate
+  guard rwidth != 0 else separate
+  guard lrows != 0 else separate
+  guard rrows != 0 else separate
+  lend = grid_end(left, lwidth, lrows, lpitch)?
+  rend = grid_end(right, rwidth, rrows, rpitch)?
+  guard lend > right else separate
+  guard rend > left else separate
+  a = left
+  b = right
+  an = lrows
+  bn = rrows
+  row:
+  if a <= b
+    end = a +% lwidth
+    guard end <= b else overlap
+    an -%= 1
+    guard an != 0 else interleaved
+    a +%= lpitch
+    goto row
+  end = b +% rwidth
+  guard end <= a else overlap
+  bn -%= 1
+  guard bn != 0 else interleaved
+  b +%= rpitch
+  goto row
+  separate:
+  return 0
+  interleaved:
+  return 1
+  overlap:
+  kind = 2

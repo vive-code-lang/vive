@@ -3,235 +3,190 @@ import ../../../core/std/byte_ranges.vive
 import ../../../core/std/byte_swap.vive
 import ../../../core/std/strided_copy.vive
 
-proc bmp_decode_palette in src:bytes dst:mutbytes dib:word offset:word depth:word big:word result?:word ok = result err =
-surface frame {
-  let count:word, declared:word, available:word, start:word, at:word, end:word, step:word, size:word, maximum:word, i:word, color:word, out:word, reason:word;
-  invoke byte_fill(dst, 0, 1024, 0) ?;
-  start = dib +% 14;
-  available = offset -% start;
-  shl(maximum, 1, depth);
-  count = maximum;
-  reason = 0;
-  if dib < 36 {
-    divmod(count, end, available, 3) ?;
-    select.lt(count, count, 256, count, 256);
-    goto entry_width;
-  }
-  declared = src.u32le[46];
-  if !(declared <= count) {
-    reason = 1;
-    goto entry_width;
-  }
-  guard declared == 0 -> entry_width, use_count;
-use_count:
-  count = declared;
-entry_width:
-  shl(size, count, 2);
-  step = 4;
-  if !(size <= available) {
-    step = 3;
-    size = count *% 3;
-    guard size <= available else short;
-  }
-  i = 0;
-  at = start;
-  out = 0;
-entry:
-  guard i < count else done;
-  if step == 3 {
-    color = src.u24le[at];
-    goto value;
-  }
-  color = src.u32le[at];
-value:
-  color = color | 0xff000000;
-  invoke write_u32_order(dst, out, big, color) ?;
-  at = at +% step;
-  out = out +% 4;
-  i = i +% 1;
-  goto entry;
-short:
-  reason = reason | 2;
-done:
-  result = reason;
-  return ok;
-}
-end
+fn bmp_decode_palette(src:bytes, edit dst:mutbytes, dib offset depth big:word) -> result:word
+  invoke byte_fill(dst, 0, 1024, 0) ?
+  start = dib +% 14
+  available = offset -% start
+  maximum = 1 <<% depth
+  count = maximum
+  reason = 0
+  if dib < 36
+    divmod(count, end, available, 3) ?
+    select.lt(count, count, 256, count, 256)
+    goto entry_width
+  declared = src.u32le[46]
+  if declared > count
+    reason = 1
+    goto entry_width
+  guard declared != 0 else entry_width
+  count = declared
+  entry_width:
+  size = count <<% 2
+  step = 4
+  if size > available
+    step = 3
+    size = count *% 3
+    guard size <= available else short
+  i = 0
+  at = start
+  out = 0
+  entry:
+  guard i < count else done
+  if step == 3
+    color = src.u24le[at]
+    goto value
+  color = src.u32le[at]
+  value:
+  color |= 0xff000000
+  invoke write_u32_order(dst, out, big, color) ?
+  at +%= step
+  out +%= 4
+  i +%= 1
+  goto entry
+  short:
+  reason |= 2
+  done:
+  result = reason
 
-private proc bmp_decode_row in src:bytes dst:mutbytes bpp:word big:word ok = err =
-surface frame {
-  let output:word, i:word, at:word, color:word, bits:word, shift:word, count:word;
-  output = dst.len;
-  if bpp != 1 {
-    guard bpp == 4 -> indexed, words;
-  words:
-    guard bpp == 16 -> endian, bulk;
-  endian:
-    guard big == 0 -> bulk, swap;
-  swap:
-    invoke byte_swap16(src, dst, count) ?;
-    return ok;
-  bulk:
-    invoke byte_copy_bulk(src, dst, count) ?;
-    return ok;
-  }
-  i = 0;
-bit:
-  guard i < output else done;
-  at = i >> 3;
-  color = src[at];
-  bits = i & 7;
-  shift = 7 -% bits;
-  shr(color, color, shift);
-  color = color & 1;
-  dst[i] = color;
-  i = i +% 1;
-  goto bit;
-indexed:
-  i = 0;
-index:
-  guard i < output else done;
-  at = i >> 1;
-  color = src[at];
-  bits = i & 1;
-  select.eq(shift, bits, 0, 4, 0);
-  shr(color, color, shift);
-  color = color & 15;
-  dst[i] = color;
-  i = i +% 1;
-  goto index;
-done:
-  return ok;
-}
-end
+private fn bmp_decode_row(src:bytes, edit dst:mutbytes, bpp big:word)
+  let count:word
+  output = dst.len
+  if bpp != 1
+    guard bpp != 4 else indexed
+    guard bpp == 16 else bulk
+    guard big != 0 else bulk
+    invoke byte_swap16(src, dst, count) ?
+    return
+    bulk:
+    invoke byte_copy_bulk(src, dst, count) ?
+    return
+  i = 0
+  bit:
+  guard i < output else done
+  at = i >> 3
+  color = src[at]
+  bits = i & 7
+  shift = 7 -% bits
+  color >>%= shift
+  color &= 1
+  dst[i] = color
+  i +%= 1
+  goto bit
+  indexed:
+  i = 0
+  index:
+  guard i < output else done
+  at = i >> 1
+  color = src[at]
+  bits = i & 1
+  select.eq(shift, bits, 0, 4, 0)
+  color >>%= shift
+  color &= 15
+  dst[i] = color
+  i +%= 1
+  goto index
+  done:
 
 # Work in allocation offsets until the signed rows are proven readable. The
 # mutable windows exclude the decoder's packet even if it lies in a stride gap.
-proc bmp_decode_rows in src:bytes prefix:mutbytes suffix:mutbytes origin:word pitch:word suffix_at:word width:word height:word signed_height:word bpp:word stride:word big:word ok = err =
-surface frame {
-  let left:word, right:word, limit:word, rem:word, first:word, travel:word, line:word, active:word, copy:word, step:word, pos:word, at:word, y:word, count:word;
-  limit = src.len;
-  divmod(count, rem, limit, stride) ?;
-  guard height <= count;
-  left = prefix.len;
-  right = suffix.len;
-  first = origin;
-  if signed_height < 0x80000000 {
-    travel = height -% 1;
-    travel = travel *% pitch;
-    first = first +% travel;
-    pitch = 0 -% pitch;
-  }
-  step = pitch;
-  if !(step < 0x8000000000000000) {
-    step = 0 -% step;
-  }
-  if bpp == 1 {
-    active = width;
-    copy = active;
-    goto grid;
-  }
-  if bpp == 16 {
-    shl(active, width, 1);
-    copy = active;
-    goto grid;
-  }
-  if bpp == 4 {
-    active = width;
-    shl(copy, stride, 1);
-    goto clip;
-  }
-  active = width *% bpp;
-  active = active >> 3;
-  copy = stride;
-clip:
-  select.lt(copy, step, copy, step, copy);
-  select.lt(copy, copy, active, active, copy);
-grid:
-  invoke byte_rows_readable(first, left, suffix_at, right, copy, height, pitch) ?;
-  pos = 0;
-  y = 0;
-rows:
-  guard y < height else done;
-  line = stride;
-  guard bpp == 1 -> source_row, special4;
-special4:
-  guard bpp == 4 -> source_row, bytes;
-bytes:
-  line = copy;
-source_row:
-  if first < left {
-    invoke bmp_decode_row(src[pos,line], prefix[first,copy], bpp, big) ?;
-    goto advance;
-  }
-  at = first -% suffix_at;
-  invoke bmp_decode_row(src[pos,line], suffix[at,copy], bpp, big) ?;
-advance:
-  pos = pos +% stride;
-  first = first +% pitch;
-  y = y +% 1;
-  goto rows;
-done:
-  return ok;
-}
-end
+fn bmp_decode_rows(src:bytes, edit prefix suffix:mutbytes, origin:word, edit pitch:word, suffix_at width height signed_height bpp stride big:word)
+  limit = src.len
+  divmod(count, rem, limit, stride) ?
+  guard height <= count
+  left = prefix.len
+  right = suffix.len
+  first = origin
+  if signed_height < 0x80000000
+    travel = (height -% 1) *% pitch
+    first +%= travel
+    pitch = 0 -% pitch
+  step = pitch
+  if step >= 0x8000000000000000
+    step = 0 -% step
+  if bpp == 1
+    active = width
+    copy = active
+    goto grid
+  if bpp == 16
+    active = width <<% 1
+    copy = active
+    goto grid
+  if bpp == 4
+    active = width
+    copy = stride <<% 1
+    goto clip
+  active = width *% bpp >> 3
+  copy = stride
+  clip:
+  select.lt(copy, step, copy, step, copy)
+  select.lt(copy, copy, active, active, copy)
+  grid:
+  byte_rows_readable(first, left, suffix_at, right, copy, height, pitch)?
+  pos = 0
+  y = 0
+  rows:
+  guard y < height else done
+  line = stride
+  guard bpp != 1 else source_row
+  guard bpp != 4 else source_row
+  line = copy
+  source_row:
+  if first < left
+    invoke bmp_decode_row(src[pos,line], prefix[first,copy], bpp, big) ?
+    goto advance
+  at = first -% suffix_at
+  invoke bmp_decode_row(src[pos,line], suffix[at,copy], bpp, big) ?
+  advance:
+  pos +%= stride
+  first +%= pitch
+  y +%= 1
+  goto rows
+  done:
 
-proc bmp_alpha_present in src:bytes first:word pitch:word width:word height:word found?:word ok = found err =
-surface frame {
-  let x:word, y:word, at:word, byte:word, n:word, size:word, fits:word;
-  n = src.len;
-  shl(size, width, 2);
-  invoke byte_rows_within(first, n, size, height, pitch, fits) ?;
-  guard fits == 1;
-  y = 0;
-row_loop:
-  guard y < height else absent;
-  at = first +% 3;
-  x = 0;
-pixel:
-  guard x < width else advance;
-  byte = src[at];
-  guard byte == 0 else present;
-  at = at +% 4;
-  x = x +% 1;
-  goto pixel;
-advance:
-  first = first +% pitch;
-  y = y +% 1;
-  goto row_loop;
-present:
-  found = 1;
-  return ok;
-absent:
-  found = 0;
-  return ok;
-}
-end
+fn bmp_alpha_present(src:bytes, edit first:word, pitch width height:word) -> found:word
+  let fits:word
+  n = src.len
+  size = width <<% 2
+  invoke byte_rows_within(first, n, size, height, pitch, fits) ?
+  guard fits == 1
+  y = 0
+  row_loop:
+  guard y < height else absent
+  at = first +% 3
+  x = 0
+  pixel:
+  guard x < width else advance
+  byte = src[at]
+  guard byte == 0 else present
+  at +%= 4
+  x +%= 1
+  goto pixel
+  advance:
+  first +%= pitch
+  y +%= 1
+  goto row_loop
+  present:
+  return 1
+  absent:
+  found = 0
 
-proc bmp_blank_rows in prefix:mutbytes suffix:mutbytes first:word pitch:word suffix_at:word height:word ok = err =
-surface frame {
-  let left:word, right:word, span:word, y:word, at:word;
-  left = prefix.len;
-  right = suffix.len;
-  span = pitch;
-  if !(span < 0x8000000000000000) {
-    span = 0 -% pitch;
-  }
-  invoke byte_rows_readable(first, left, suffix_at, right, span, height, pitch) ?;
-  y = 0;
-clear:
-  guard y < height else done;
-  if first < left {
-    invoke byte_fill(prefix, first, span, 0) ?;
-    goto next;
-  }
-  at = first -% suffix_at;
-  invoke byte_fill(suffix, at, span, 0) ?;
-next:
-  first = first +% pitch;
-  y = y +% 1;
-  goto clear;
-done:
-  return ok;
-}
-end
+fn bmp_blank_rows(edit prefix suffix:mutbytes, edit first:word, pitch suffix_at height:word)
+  left = prefix.len
+  right = suffix.len
+  span = pitch
+  if span >= 0x8000000000000000
+    span = 0 -% pitch
+  byte_rows_readable(first, left, suffix_at, right, span, height, pitch)?
+  y = 0
+  clear:
+  guard y < height else done
+  if first < left
+    invoke byte_fill(prefix, first, span, 0) ?
+    goto next
+  at = first -% suffix_at
+  invoke byte_fill(suffix, at, span, 0) ?
+  next:
+  first +%= pitch
+  y +%= 1
+  goto clear
+  done:

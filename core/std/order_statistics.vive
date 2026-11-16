@@ -2,312 +2,227 @@ import order_policy.vive
 import rearrange.vive
 import binary_heap.vive
 
-private proc order_small<T> in vec:Vector<T> first:word end:word ok = err =
-surface frame {
-  let i:word, at:word, prior:word, order:word;
-  guard first < end else done;
-  i = first +% 1;
-  order = 0;
-next:
-  guard i < end else done;
-  at = i;
-insert:
-  guard first < at else advance;
-  prior = at -% 1;
-  invoke vector_order_at<T>(vec, at, prior, order) else invalid;
-  guard order == 0 -> swap, advance;
-swap:
-  buffer.swap(vec, at, prior) else invalid;
-  at = prior;
-  goto insert;
-advance:
-  i = i +% 1;
-  goto next;
-done:
-  return ok;
-invalid:
-  return err;
-}
-end
+private fn order_small<T>(edit vec:Vector<T>, first end:word)
+  guard first < end else done
+  i = first +% 1
+  order = 0
+  next:
+  guard i < end else done
+  at = i
+  insert:
+  guard first < at else advance
+  prior = at -% 1
+  invoke vector_order_at(vec, at, prior, order) ?
+  guard order == 0 else advance
+  swap:
+  buffer.swap(vec, at, prior) ?
+  at = prior
+  goto insert
+  advance:
+  i +%= 1
+  goto next
+  done:
 
 # Sort three sampled positions and leave their median at the midpoint.
-private proc order_sample<T> in vec:Vector<T> first:word end:word pivot:word ok = err =
-surface frame {
-  let last:word, order:word;
-  last = end -% 1;
-  pivot = end -% first;
-  pivot = pivot >> 1;
-  pivot = pivot +% first;
-  order = 0;
-  invoke vector_order_at<T>(vec, first, pivot, order) else invalid;
-  if order == 2 {
-    buffer.swap(vec, first, pivot) else invalid;
-  }
-  invoke vector_order_at<T>(vec, pivot, last, order) else invalid;
-  guard order == 2 -> swap_last, done;
-swap_last:
-  buffer.swap(vec, pivot, last) else invalid;
-  invoke vector_order_at<T>(vec, first, pivot, order) else invalid;
-  guard order == 2 -> swap_again, done;
-swap_again:
-  buffer.swap(vec, first, pivot) else invalid;
-done:
-  return ok;
-invalid:
-  return err;
-}
-end
+private fn order_sample<T>(edit vec:Vector<T>, edit first:word, end:word, edit pivot:word)
+  last = end -% 1
+  pivot = (end -% first >> 1) +% first
+  order = 0
+  invoke vector_order_at(vec, first, pivot, order) ?
+  if order == 2
+    buffer.swap(vec, first, pivot) ?
+  invoke vector_order_at(vec, pivot, last, order) ?
+  guard order == 2 else done
+  buffer.swap(vec, pivot, last) ?
+  invoke vector_order_at(vec, first, pivot, order) ?
+  guard order == 2 else done
+  buffer.swap(vec, first, pivot) ?
+  done:
 
 # Keep [first,lo) less than the pivot. Until the first tie, every other
 # scanned item is greater, so it can be swapped with the current item on
 # either comparison outcome. Once a tie appears, keep [lo,hi) equal and
 # [hi,i) greater. A smaller item then rotates through the two boundaries.
-private proc order_partition<T> in vec:Vector<T> first:word end:word pivot:word lo:word hi:word ok = err =
-surface frame {
-  let last:word, i:word, order:word, step:word;
-  last = end -% 1;
-  buffer.swap(vec, pivot, last) else invalid;
-  lo = first;
-  i = first;
-  order = 0;
-distinct:
-  guard i < last else no_ties;
-  invoke vector_order_at<T>(vec, i, last, order) else invalid;
-  if order != 1 {
-    buffer.swap(vec, lo, i) else invalid;
-    step = order == 0;
-    lo = lo +% step;
-    i = i +% 1;
-    goto distinct;
-  }
-  buffer.swap(vec, lo, i) else invalid;
-  hi = lo +% 1;
-  i = i +% 1;
-scan:
-  guard i < last else finish;
-  invoke vector_order_at<T>(vec, i, last, order) else invalid;
-  if order != 2 {
-    buffer.swap(vec, hi, i) else invalid;
-    if order != 1 {
-      buffer.swap(vec, lo, hi) else invalid;
-      lo = lo +% 1;
-    }
-    hi = hi +% 1;
-  }
-  i = i +% 1;
-  goto scan;
-no_ties:
-  hi = lo;
-finish:
-  buffer.swap(vec, hi, last) else invalid;
-  hi = hi +% 1;
-  return ok;
-invalid:
-  return err;
-}
-end
+private fn order_partition<T>(edit vec:Vector<T>, first end:word, edit pivot lo hi:word)
+  last = end -% 1
+  buffer.swap(vec, pivot, last) ?
+  lo = first
+  i = first
+  order = 0
+  distinct:
+  guard i < last else no_ties
+  invoke vector_order_at(vec, i, last, order) ?
+  if order != 1
+    buffer.swap(vec, lo, i) ?
+    step = order == 0
+    lo +%= step
+    i +%= 1
+    goto distinct
+  buffer.swap(vec, lo, i) ?
+  hi = lo +% 1
+  i +%= 1
+  scan:
+  guard i < last else finish
+  invoke vector_order_at(vec, i, last, order) ?
+  if order != 2
+    buffer.swap(vec, hi, i) ?
+    if order != 1
+      buffer.swap(vec, lo, hi) ?
+      lo +%= 1
+    hi +%= 1
+  i +%= 1
+  goto scan
+  no_ties:
+  hi = lo
+  finish:
+  buffer.swap(vec, hi, last) ?
+  hi +%= 1
 
 # Compress the medians of disjoint groups of five into the front of the
 # range, then select their true median. Every movement stays inside [lo,hi).
-private proc order_median<T> in vec:Vector<T> lo:word hi:word pivot:word ok = err =
-surface frame {
-  let group:word, stop:word, length:word, middle:word, write:word;
-  group = lo;
-  write = lo;
-groups:
-  guard group < hi else select_median;
-  length = hi -% group;
-  select.lt(length, length, 5, length, 5);
-  stop = group +% length;
-  invoke order_small<T>(vec, group, stop) else invalid;
-  middle = length >> 1;
-  middle = middle +% group;
-  buffer.swap(vec, write, middle) else invalid;
-  write = write +% 1;
-  group = stop;
-  goto groups;
-select_median:
-  pivot = write -% lo;
-  pivot = pivot >> 1;
-  pivot = pivot +% lo;
-  invoke order_deterministic<T>(vec, lo, write, pivot) else invalid;
-  return ok;
-invalid:
-  return err;
-}
-end
+private fn order_median<T>(edit vec:Vector<T>, lo hi:word, edit pivot:word)
+  group = lo
+  write = lo
+  groups:
+  guard group < hi else select_median
+  length = hi -% group
+  select.lt(length, length, 5, length, 5)
+  stop = group +% length
+  invoke order_small(vec, group, stop) ?
+  middle = (length >> 1) +% group
+  buffer.swap(vec, write, middle) ?
+  write +%= 1
+  group = stop
+  goto groups
+  select_median:
+  pivot = (write -% lo >> 1) +% lo
+  invoke order_deterministic(vec, lo, write, pivot) ?
 
-private proc order_deterministic<T> in vec:Vector<T> first:word end:word nth:word ok = err =
-surface frame {
-  let lo:word, hi:word, width:word, pivot:word, left:word, right:word;
-  lo = first;
-  hi = end;
-  pivot = 0;
-  left = 0;
-  right = 0;
-again:
-  width = hi -% lo;
-  invoke order_small_partition(width) -> small, partition;
-partition:
-  invoke order_median<T>(vec, lo, hi, pivot) else invalid;
-  invoke order_partition<T>(vec, lo, hi, pivot, left, right) else invalid;
-  if !(nth < left) {
-    guard nth < right -> done, after;
-  }
-  hi = left;
-  goto again;
-after:
-  lo = right;
-  goto again;
-small:
-  invoke order_small<T>(vec, lo, hi) else invalid;
-done:
-  return ok;
-invalid:
-  return err;
-}
-end
+private fn order_deterministic<T>(edit vec:Vector<T>, first end nth:word)
+  lo = first
+  hi = end
+  pivot = 0
+  left = 0
+  right = 0
+  again:
+  width = hi -% lo
+  invoke order_small_partition(width) -> small, partition
+  partition:
+  invoke order_median(vec, lo, hi, pivot) ?
+  invoke order_partition(vec, lo, hi, pivot, left, right) ?
+  if nth >= left
+    guard nth < right -> done, after
+  hi = left
+  goto again
+  after:
+  lo = right
+  goto again
+  small:
+  invoke order_small(vec, lo, hi) ?
+  done:
 
 # Quickselect has a linear partition budget. Once it would exceed that
 # budget, median-of-medians bounds the remaining work in the worst case.
-proc vector_select_nth<T> in vec:Vector<T> nth:word ok = err =
-surface frame {
-  let lo:word, hi:word, width:word, budget:word, pivot:word, left:word, right:word;
-  buffer.len(hi, vec);
-  guard nth < hi else invalid;
-  lo = 0;
-  shl(budget, hi, 3);
-  select.le(budget, hi, 2305843009213693951, budget, 18446744073709551615);
-  pivot = 0;
-  left = 0;
-  right = 0;
-again:
-  width = hi -% lo;
-  invoke order_small_partition(width) -> small, choose;
-choose:
-  if width <= budget {
-    budget = budget -% width;
-    invoke order_sample<T>(vec, lo, hi, pivot) else invalid;
-    invoke order_partition<T>(vec, lo, hi, pivot, left, right) else invalid;
-    if !(nth < left) {
-      guard nth < right -> done, after;
-    }
-    hi = left;
-    goto again;
-  after:
-    lo = right;
-    goto again;
-  }
-  invoke order_deterministic<T>(vec, lo, hi, nth) else invalid;
-  return ok;
-small:
-  invoke order_small<T>(vec, lo, hi) else invalid;
-done:
-  return ok;
-invalid:
-  return err;
-}
-end
+fn vector_select_nth<T>(edit vec:Vector<T>, nth:word)
+  buffer.len(hi, vec)
+  guard nth < hi
+  lo = 0
+  budget = hi <<% 3
+  select.le(budget, hi, 2305843009213693951, budget, 18446744073709551615)
+  pivot = 0
+  left = 0
+  right = 0
+  again:
+  width = hi -% lo
+  invoke order_small_partition(width) -> small, choose
+  choose:
+  if width <= budget
+    budget -%= width
+    invoke order_sample(vec, lo, hi, pivot) ?
+    invoke order_partition(vec, lo, hi, pivot, left, right) ?
+    if nth >= left
+      guard nth < right -> done, after
+    hi = left
+    goto again
+    after:
+    lo = right
+    goto again
+  invoke order_deterministic(vec, lo, hi, nth) ?
+  return
+  small:
+  invoke order_small(vec, lo, hi) ?
+  done:
 
 # Recurse only into the shorter side and iterate over the longer one.
-private proc order_sort_range<T> in vec:Vector<T> first:word end:word depth:word ok = err =
-surface frame {
-  let lo:word, hi:word, width:word, budget:word, pivot:word, left:word, right:word, nleft:word, nright:word;
-  lo = first;
-  hi = end;
-  budget = depth;
-  pivot = 0;
-  left = 0;
-  right = 0;
-again:
-  width = hi -% lo;
-  invoke order_small_partition(width) -> small, check_depth;
-check_depth:
-  if budget != 0 {
-    budget = budget -% 1;
-    invoke order_sample<T>(vec, lo, hi, pivot) else invalid;
-    invoke order_partition<T>(vec, lo, hi, pivot, left, right) else invalid;
-    nleft = left -% lo;
-    nright = hi -% right;
-    if nleft < nright {
-      if !(nleft <= 1) {
-        invoke order_sort_range<T>(vec, lo, left, budget) else invalid;
-      }
-      lo = right;
-      goto again;
-    }
-    if !(nright <= 1) {
-      invoke order_sort_range<T>(vec, right, hi, budget) else invalid;
-    }
-    hi = left;
-    goto again;
-  }
-  invoke vector_heap_sort_range<T>(vec, lo, hi) else invalid;
-  return ok;
-small:
-  invoke order_small<T>(vec, lo, hi) else invalid;
-  return ok;
-invalid:
-  return err;
-}
-end
+private fn order_sort_range<T>(edit vec:Vector<T>, first end depth:word)
+  lo = first
+  hi = end
+  budget = depth
+  pivot = 0
+  left = 0
+  right = 0
+  again:
+  width = hi -% lo
+  invoke order_small_partition(width) -> small, check_depth
+  check_depth:
+  if budget != 0
+    budget -%= 1
+    invoke order_sample(vec, lo, hi, pivot) ?
+    invoke order_partition(vec, lo, hi, pivot, left, right) ?
+    nleft = left -% lo
+    nright = hi -% right
+    if nleft < nright
+      if nleft > 1
+        invoke order_sort_range(vec, lo, left, budget) ?
+      lo = right
+      goto again
+    if nright > 1
+      invoke order_sort_range(vec, right, hi, budget) ?
+    hi = left
+    goto again
+  invoke vector_heap_sort_range(vec, lo, hi) ?
+  return
+  small:
+  invoke order_small(vec, lo, hi) ?
 
 # Recognize a single monotone run before partitioning. Equal keys may lie
 # anywhere in the run; reversing a descending run is valid for unstable sort.
-private proc order_single_run<T> in vec:Vector<T> end:word handled:word ok = err =
-surface frame {
-  let i:word, prior:word, order:word, opposite:word, first:word;
-  i = 1;
-  order = 1;
-direction:
-  guard i < end else ordered;
-  prior = i -% 1;
-  invoke vector_order_at<T>(vec, prior, i, order) else invalid;
-  i = i +% 1;
-  guard order == 1 -> direction, known;
-known:
-  opposite = 2 -% order;
-scan:
-  guard i < end else complete;
-  prior = i -% 1;
-  invoke vector_order_at<T>(vec, prior, i, order) else invalid;
-  if order != opposite {
-    i = i +% 1;
-    goto scan;
-  complete:
-    guard opposite == 2 -> ordered, reverse;
-  reverse:
-    first = 0;
-    invoke vector_reverse<T>(vec, first, end) else invalid;
-  ordered:
-    handled = 1;
-    return ok;
-  }
-  handled = 0;
-  return ok;
-invalid:
-  return err;
-}
-end
+private fn order_single_run<T>(edit vec:Vector<T>, end:word, edit handled:word)
+  i = 1
+  order = 1
+  direction:
+  guard i < end else ordered
+  prior = i -% 1
+  invoke vector_order_at(vec, prior, i, order) ?
+  i +%= 1
+  guard order != 1 else direction
+  opposite = 2 -% order
+  scan:
+  guard i < end else complete
+  prior = i -% 1
+  invoke vector_order_at(vec, prior, i, order) ?
+  if order != opposite
+    i +%= 1
+    goto scan
+    complete:
+    guard opposite != 2 else ordered
+    first = 0
+    invoke vector_reverse(vec, first, end) ?
+    ordered:
+    handled = 1
+    return
+  handled = 0
 
-proc vector_sort_unstable<T> in vec:Vector<T> ok = err =
-surface frame {
-  let first:word, end:word, width:word, depth:word, handled:word;
-  first = 0;
-  buffer.len(end, vec);
-  handled = 0;
-  invoke order_single_run<T>(vec, end, handled) else invalid;
-  guard handled == 0 else done;
-  width = end;
-  depth = 0;
-  while !(width <= 1) {
-    width = width >> 1;
-    depth = depth +% 2;
-  }
-  invoke order_sort_range<T>(vec, first, end, depth) else invalid;
-done:
-  return ok;
-invalid:
-  return err;
-}
-end
+fn vector_sort_unstable<T>(edit vec:Vector<T>)
+  first = 0
+  buffer.len(end, vec)
+  handled = 0
+  invoke order_single_run(vec, end, handled) ?
+  guard handled == 0 else done
+  width = end
+  depth = 0
+  while width > 1
+    width >>= 1
+    depth +%= 2
+  invoke order_sort_range(vec, first, end, depth) ?
+  done:

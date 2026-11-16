@@ -1,61 +1,48 @@
 # Zero permits a declaration. After a schema-less write, 256 retains the
 # dynamic mode permanently. A declared schema uses two kind bits per slot.
-proc declare_schema in current:word body:bytes count:word schema?:word reason?:word ok = schema err = reason
-surface frame {
-  let n:word, at:word, slot:word, kind:word, shift:word, previous:word;
-  guard current == 0 else too_late;
-  n = body.len;
-  guard count == 4 else invalid;
-  guard n == 11 else invalid;
-  at = 3;
-  schema = 0;
-next:
-  guard at < n else done;
-  bytes.load(slot, body, at) else discard;
-  guard slot < 4 else discard;
-  at = at +% 1;
-  bytes.load(kind, body, at) else discard;
-  guard 0 < kind else discard;
-  guard kind <= 3 else discard;
-  shl(shift, slot, 1);
-  shr(previous, schema, shift);
-  previous = previous & 3;
-  guard previous == 0 else discard;
-  shl(kind, kind, shift);
-  schema = schema | kind;
-  at = at +% 1;
-  goto next;
-done:
-  return ok;
-discard:
-  drop(schema);
-invalid:
-  reason = 12;
-  return err;
-too_late:
-  reason = 13;
-  return err;
-}
-end
+fn declare_schema(current:word, edit body:bytes, count:word) -> schema:word ! reason:word
+  let n:word, at:word, slot:word, kind:word, shift:word, previous:word
+  guard current == 0 else too_late
+  n = body.len
+  guard count == 4 else invalid
+  guard n == 11 else invalid
+  at = 3
+  schema = 0
+  next:
+  guard at < n else done
+  bytes.load(slot, body, at) else discard
+  guard slot < 4 else discard
+  at = at +% 1
+  bytes.load(kind, body, at) else discard
+  guard 0 < kind else discard
+  guard kind <= 3 else discard
+  shl(shift, slot, 1)
+  shr(previous, schema, shift)
+  previous = previous & 3
+  guard previous == 0 else discard
+  shl(kind, kind, shift)
+  schema = schema | kind
+  at = at +% 1
+  goto next
+  done:
+  return
+  discard:
+  drop(schema)
+  invalid:
+  reason = 12
+  fail
+  too_late:
+  reason = 13
+  fail
 
 # put_frame has already accepted this slot and its complete field encoding.
-proc schema_accepts in schema:word slot:word frame:bytes ok = err =
-surface frame {
-  let tag:word, shift:word, declared:word;
-  guard schema == 0 -> accepted, after_open;
-after_open:
-  guard schema == 256 -> accepted, inspect;
-inspect:
-  bytes.load(tag, frame, 0) else refused;
-  guard tag == 0 -> accepted, compare;
-compare:
-  shl(shift, slot, 1);
-  shr(declared, schema, shift);
-  declared = declared & 3;
-  guard declared == tag else refused;
-accepted:
-  return ok;
-refused:
-  return err;
-}
-end
+fn schema_accepts(schema slot:word, frame:bytes)
+  guard schema != 0 else accepted
+  guard schema != 256 else accepted
+  bytes.load(tag, frame, 0) ?
+  guard tag != 0 else accepted
+  shift = slot <<% 1
+  declared = schema >>% shift
+  declared &= 3
+  guard declared == tag
+  accepted:

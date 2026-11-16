@@ -3,58 +3,37 @@
 import ../../../../core/std/ascii_prefix.vive
 
 # A format name must match exactly. A URL only needs its four-byte scheme.
-proc play_start_match in text:bytes url:word live?:word ok = live err =
-surface frame {
-  let n:word, hit:word;
-  hit = 0;
-  if url == 0 {
-    n = text.len;
-    if n == 3 {
-      invoke ascii_prefix(text, 0, "rtp", 0, hit) ?;
-      guard hit == 1 -> done, other_three;
-    other_three:
-      invoke ascii_prefix(text, 0, "sdp", 0, hit) ?;
-      goto done;
-    }
-    guard n == 4 -> four_name, done;
-  four_name:
-    invoke ascii_prefix(text, 0, "rtsp", 0, hit) ?;
-    goto done;
-  }
-  invoke ascii_prefix(text, 0, "rtp:", 0, hit) ?;
-  guard hit == 1 -> done, other_scheme;
-other_scheme:
-  invoke ascii_prefix(text, 0, "udp:", 0, hit) ?;
-done:
-  live = hit;
-  return ok;
-}
-end
+fn play_start_match(text:bytes, url:word) -> live:word
+  hit = 0
+  if url == 0
+    n = text.len
+    if n == 3
+      invoke ascii_prefix(text, 0, "rtp", 0, hit) ?
+      guard hit != 1 else done
+      invoke ascii_prefix(text, 0, "sdp", 0, hit) ?
+      goto done
+    guard n == 4 else done
+    invoke ascii_prefix(text, 0, "rtsp", 0, hit) ?
+    goto done
+  invoke ascii_prefix(text, 0, "rtp:", 0, hit) ?
+  guard hit != 1 else done
+  invoke ascii_prefix(text, 0, "udp:", 0, hit) ?
+  done:
+  live = hit
 
-proc play_start_target in requested:word origin:word seek?:word target?:word ok = seek target err =
-surface frame {
-  if requested == 0x8000000000000000 {
-    seek = 0;
-    target = 0;
-    return ok;
-  }
-  seek = 1;
-  if origin == 0x8000000000000000 {
-    target = requested;
-    return ok;
-  }
-  target = requested +% origin;
-  return ok;
-}
-end
+fn play_start_target(requested origin:word) -> seek target:word
+  if requested == 0x8000000000000000
+    return 0, 0
+  seek = 1
+  if origin == 0x8000000000000000
+    target = requested
+    return
+  target = requested +% origin
 
-proc play_start_buffer in setting:word live:word result?:word ok = result err =
-surface {
-  value := setting & 0xffffffff;
-  if value >= 0x80000000 && live != 0 { return 1; }
-  return value;
-}
-end
+fn play_start_buffer(setting live:word) -> result:word
+  value = setting & 0xffffffff
+  if value >= 0x80000000 && live != 0 return 1
+  return value
 
 # av_asprintf publishes its result, including a null result on allocation failure.
 resource PendingTitle address:word
@@ -71,49 +50,39 @@ private foreign trusted nounwind proc set_realtime c vive_ffplay_start_realtime 
 private foreign trusted nounwind proc show_status c vive_ffplay_start_status in frame:word ok = err =
 private foreign trusted nounwind proc dump_format c vive_ffplay_start_dump in frame:word ok = err =
 
-private proc install in owner:PendingTitle ok - err -
-surface frame {
-  let address:word;
-  unpack(owner, address);
-  invoke publish_title(address) -> done, done;
-done:
-  return ok;
-}
-end
+private fn install(take owner:PendingTitle)
+  let address:word
+  unpack(owner, address)
+  invoke publish_title(address) either
 
-proc play_read_presentation in frame:word ok = err =
-surface frame {
-  let address:word, owner:PendingTitle, value:word, live:word;
-  invoke have_title(frame) -> seek, lookup;
-lookup:
-  invoke find_title(frame) -> format, seek;
-format:
-  invoke format_title(frame, address) -> own, seek;
-own:
-  pack(owner, address);
-  invoke install(owner) -> seek, seek;
-seek:
-  invoke seek_target(frame, value) -> apply, classify;
-apply:
-  invoke seek_input(frame, value) -> classify, failed;
-failed:
-  invoke warn(frame, value) -> classify, classify;
-classify:
-  invoke named_live(frame) -> realtime, url;
-url:
-  invoke url_live(frame) -> realtime, local;
-realtime:
-  live = 1;
-  goto publish;
-local:
-  live = 0;
-publish:
-  invoke set_realtime(frame, live) -> status, status;
-status:
-  invoke show_status(frame) -> dump, done;
-dump:
-  invoke dump_format(frame) -> done, done;
-done:
-  return ok;
-}
-end
+fn play_read_presentation(frame:word)
+  let address value:word, owner:PendingTitle
+  invoke have_title(frame) -> seek, lookup
+  lookup:
+  invoke find_title(frame) -> format, seek
+  format:
+  invoke format_title(frame, address) -> own, seek
+  own:
+  pack(owner, address)
+  invoke install(owner) -> seek, seek
+  seek:
+  invoke seek_target(frame, value) -> apply, classify
+  apply:
+  invoke seek_input(frame, value) -> classify, failed
+  failed:
+  invoke warn(frame, value) -> classify, classify
+  classify:
+  invoke named_live(frame) -> realtime, url
+  url:
+  invoke url_live(frame) -> realtime, local
+  realtime:
+  live = 1
+  goto publish
+  local:
+  live = 0
+  publish:
+  invoke set_realtime(frame, live) either
+  invoke show_status(frame) -> dump, done
+  dump:
+  invoke dump_format(frame) -> done, done
+  done:

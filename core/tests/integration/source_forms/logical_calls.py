@@ -1,0 +1,78 @@
+"""Read failure payloads inside a Core caller before crossing the public C ABI."""
+import ctypes as c
+from pathlib import Path
+import os
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[4]
+CORE = ROOT / "core"
+WORD = c.c_uint64
+OUT = c.POINTER(WORD)
+BYTE = c.POINTER(c.c_uint8)
+
+
+def export(work, text, inputs):
+    src = work / "caller.vive"
+    src.write_text(text)
+    unit = work / "caller.c"
+    with unit.open("wb") as out:
+        subprocess.run([CORE / ".lake/build/bin/nativeC", "export", src, "caller", "vive_caller"],
+                       stdout=out, check=True)
+    lib = work / "caller.so"
+    subprocess.run([os.getenv("CC", "cc"), "-O2", "-shared", "-fPIC", "-I", CORE / "runtime",
+                    unit, "-o", lib], check=True)
+    fn = c.CDLL(str(lib)).vive_caller
+    fn.argtypes = inputs + [OUT, OUT, OUT]
+    fn.restype = c.c_bool
+    return fn
+
+
+def observe(fn, *inputs):
+    values = [WORD(999) for _ in range(3)]
+    assert fn(*inputs, *(c.byref(v) for v in values))
+    return tuple(v.value for v in values)
+
+
+def main():
+    with tempfile.TemporaryDirectory() as directory:
+        fn = export(Path(directory), f"""import {os.path.relpath(Path(__file__).with_suffix('.vive').resolve(), Path(directory).resolve())}
+proc caller in val x:word a?:word b?:word accepted?:word ok = a b accepted err =
+  call observe x a b -> yes no
+yes: set accepted 1
+  return ok
+no: set accepted 0
+  return ok
+end
+""", [WORD])
+        for x in (0, 7, 8, 15, 2**64-1):
+            assert observe(fn, x) == (x, (x+1) % 2**64, x<8)
+    with tempfile.TemporaryDirectory() as directory:
+        fn = export(Path(directory), f"""import {os.path.relpath(ROOT/'ports/defradb/uvarint/read.vive', Path(directory).resolve())}
+proc caller in src:bytes width?:word value?:word accepted?:word ok = width value accepted err =
+  call read_uvarint src width value -> yes no
+yes: set accepted 1
+  return ok
+no: set accepted 0
+  return ok
+end
+""", [BYTE, c.c_size_t])
+        for data, expected in [(b"", (0,0,0)), (b"\xf1", (2,1,0)), (b"\xfb\x12\x34", (5,0x1234,0)),
+                               (b"\xf0\x01", (2,241,1)), (b"\xf8\x7f", (2,127,1))]:
+            assert observe(fn, (c.c_uint8*len(data)).from_buffer_copy(data), len(data)) == expected
+    with tempfile.TemporaryDirectory() as directory:
+        fn = export(Path(directory), f"""import {os.path.relpath(Path(__file__).with_suffix('.vive').resolve(), Path(directory).resolve())}
+proc caller in val x:word value?:word unused?:word accepted?:word ok = value unused accepted err =
+  call recover_owned x value ?
+  set unused 0
+  set accepted 1
+  return ok
+end
+""", [WORD])
+        for x in (0, 2, 3):
+            assert observe(fn, x) == (((x+1) << 4) | (3 if x<3 else 7), 0, 1)
+    print("Core callers observed both tuple outputs and partial decoder results on refusal.")
+
+
+if __name__ == "__main__":
+    main()

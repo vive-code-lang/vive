@@ -7,72 +7,37 @@ type SessionSender<P> = WireSender<P>
 type SessionReceiver<P> = WireReceiver<P>
 mobile resource SessionMessage<Tag,Element> data:buffer<Element>
 
-proc session_open<P> in tx?:SessionSender<P> rx?:SessionReceiver<P> ok tx rx err -
-surface frame {
-  invoke wire_open<P>(tx, rx) ?;
-  return ok;
-}
-end
+fn session_open<P>() -> tx:SessionSender<P>, rx:SessionReceiver<P>
+  invoke wire_open(tx, rx) ?
 
-proc session_message<Tag,Element> in data:buffer<Element> message?:SessionMessage<Tag,Element> ok message err data
-surface frame {
-  pack(message, data);
-  return ok;
-}
-end
+fn session_message<Tag,Element>(take data:buffer<Element>) -> message:SessionMessage<Tag,Element> ! data
+  pack(message, data)
 
-proc session_payload<Tag,Element> in message:SessionMessage<Tag,Element> data?:buffer<Element> ok data err message
-surface frame {
-  unpack(message, data);
-  return ok;
-}
-end
+fn session_payload<Tag,Element>(take message:SessionMessage<Tag,Element>) -> data:buffer<Element> ! message
+  unpack(message, data)
 
-proc session_send<Tag,Element,Tail> in tx:SessionSender<SessionNext<Tag,Element,Tail>> message:SessionMessage<Tag,Element> wait:word next?:SessionSender<Tail> ok wait next err =
-surface frame {
-  let data:buffer<Element>;
-  unpack(message, data);
-  invoke wire_send<Tag,Element,Tail>(tx, data, wait, next) else refused;
-  return ok;
-refused:
-  pack(message, data);
-  return err;
-}
-end
+fn session_send<Tag,Element,Tail>(take tx:SessionSender<SessionNext<Tag,Element,Tail>>, take message:SessionMessage<Tag,Element>, wait:word) -> next:SessionSender<Tail> ! tx message
+  let data:buffer<Element>
+  unpack(message, data)
+  invoke wire_send(tx, data, wait, next) else refused
+  return
+  refused:
+  pack(message, data)
+  fail
 
-proc session_receive<Tag,Element,Tail> in rx:SessionReceiver<SessionNext<Tag,Element,Tail>> wait:word next?:SessionReceiver<Tail> message?:SessionMessage<Tag,Element> ok wait next message err =
-surface frame {
-  let data:buffer<Element>;
-  invoke wire_receive<Tag,Element,Tail>(rx, wait, next, data) ?;
-  pack(message, data);
-  return ok;
-}
-end
+fn session_receive<Tag,Element,Tail>(take rx:SessionReceiver<SessionNext<Tag,Element,Tail>>, wait:word) -> next:SessionReceiver<Tail>, message:SessionMessage<Tag,Element> ! rx
+  let data:buffer<Element>
+  invoke wire_receive(rx, wait, next, data) ?
+  pack(message, data)
 
-proc session_abort_sender<P> in tx:SessionSender<P> ok - err tx
-surface frame {
-  invoke wire_abort_sender<P>(tx) ?;
-  return ok;
-}
-end
+fn session_abort_sender<P>(take tx:SessionSender<P>) ! tx
+  invoke wire_abort_sender(tx) ?
 
-proc session_abort_receiver<P> in rx:SessionReceiver<P> ok - err rx
-surface frame {
-  invoke wire_abort_receiver<P>(rx) ?;
-  return ok;
-}
-end
+fn session_abort_receiver<P>(take rx:SessionReceiver<P>) ! rx
+  invoke wire_abort_receiver(rx) ?
 
-proc session_finish_sender in tx:SessionSender<SessionEnd> ok - err tx
-surface frame {
-  invoke wire_abort_sender<SessionEnd>(tx) ?;
-  return ok;
-}
-end
+fn session_finish_sender(take tx:SessionSender<SessionEnd>) ! tx
+  invoke wire_abort_sender(tx) ?
 
-proc session_finish_receiver in rx:SessionReceiver<SessionEnd> ok - err rx
-surface frame {
-  invoke wire_abort_receiver<SessionEnd>(rx) ?;
-  return ok;
-}
-end
+fn session_finish_receiver(take rx:SessionReceiver<SessionEnd>) ! rx
+  invoke wire_abort_receiver(rx) ?

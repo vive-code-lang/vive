@@ -1,102 +1,85 @@
 # Match unsigned-varint 0.8's read_u64: a nonzero terminating tenth byte is
 # shifted at bit 63 with u64 arithmetic. A continued tenth byte refuses.
-private proc read_varint in input:bytes pos:word value:word reason:word ok = err =
-surface frame {
-  let size:word, shift:word, octet:word, part:word;
-  size = input.len;
-  value = 0;
-  shift = 0;
-  reason = 0;
-next:
-  guard pos < size else eof;
-  octet = input[pos];
-  pos = pos +% 1;
-  part = octet & 127;
-  shl(part, part, shift);
-  value = value | part;
-  if !(octet < 128) {
-    guard shift == 63 -> invalid, advance;
-  advance:
-    shift = shift +% 7;
-    goto next;
-  }
-  guard octet == 0 -> zero, done;
-zero:
-  guard shift == 0 -> done, invalid;
-eof:
-  reason = 1;
-  return ok;
-invalid:
-  reason = 2;
-done:
-  return ok;
-}
-end
+private fn read_varint(input:bytes, edit pos value reason:word)
+  size = input.len
+  value = 0
+  shift = 0
+  reason = 0
+  next:
+  guard pos < size else eof
+  octet = input[pos]
+  pos +%= 1
+  part = octet & 127
+  part <<%= shift
+  value |= part
+  if octet >= 128
+    guard shift != 63 else invalid
+    shift +%= 7
+    goto next
+  guard octet == 0 else done
+  guard shift == 0 -> done, invalid
+  eof:
+  reason = 1
+  return
+  invalid:
+  reason = 2
+  done:
 
 # Return a borrowed digest range inside the first complete CID.
-proc decode in input:bytes status?:word version?:word codec?:word hash?:word offset?:word length?:word consumed?:word ok = status version codec hash offset length consumed err =
-surface frame {
-  let pos:word, v:word, c:word, h:word, size:word, why:word, remaining:word, endpos:word;
-  pos = 0;
-  v = 0;
-  c = 0;
-  h = 0;
-  size = 0;
-  why = 0;
-  invoke read_varint(input, pos, v, why) ?;
-  guard why == 0 else failed;
-  invoke read_varint(input, pos, c, why) ?;
-  guard why == 0 else failed;
-  guard v == 0x12 -> maybe_classic, versioned;
-maybe_classic:
-  guard c == 0x20 -> classic, versioned;
-classic:
-  v = 0;
-  c = 0x70;
-  h = 0x12;
-  size = 32;
-  why = 6;
-  goto extent;
-versioned:
-  if v != 1 {
-    if v == 0 {
-      why = 4;
-      goto failed;
-    }
-    why = 3;
-    goto failed;
-  }
-  invoke read_varint(input, pos, h, why) ?;
-  guard why == 0 else invalid_multihash;
-  invoke read_varint(input, pos, size, why) ?;
-  guard why == 0 else invalid_multihash;
-  guard size <= 64 else invalid_multihash;
-  why = 5;
-extent:
-  remaining = input.len;
-  remaining = remaining -% pos;
-  guard size <= remaining -> complete, failed;
-invalid_multihash:
-  why = 5;
-failed:
-  v = 0;
-  c = 0;
-  h = 0;
-  pos = 0;
-  size = 0;
-  endpos = 0;
-  goto result;
-complete:
-  why = 0;
-  endpos = pos +% size;
-result:
-  status = why;
-  version = v;
-  codec = c;
-  hash = h;
-  offset = pos;
-  length = size;
-  consumed = endpos;
-  return ok;
-}
-end
+fn decode(input:bytes) -> status version codec hash offset length consumed:word
+  pos = 0
+  v = 0
+  c = 0
+  h = 0
+  size = 0
+  why = 0
+  read_varint(input, edit pos, edit v, edit why)?
+  guard why == 0 else failed
+  read_varint(input, edit pos, edit c, edit why)?
+  guard why == 0 else failed
+  guard v == 0x12 else versioned
+  guard c == 0x20 else versioned
+  v = 0
+  c = 0x70
+  h = 0x12
+  size = 32
+  why = 6
+  goto extent
+  versioned:
+  if v != 1
+    if v == 0
+      why = 4
+      goto failed
+    why = 3
+    goto failed
+  read_varint(input, edit pos, edit h, edit why)?
+  guard why == 0 else invalid_multihash
+  read_varint(input, edit pos, edit size, edit why)?
+  guard why == 0 else invalid_multihash
+  guard size <= 64 else invalid_multihash
+  why = 5
+  extent:
+  remaining = input.len
+  remaining -%= pos
+  guard size <= remaining -> complete, failed
+  invalid_multihash:
+  why = 5
+  failed:
+  v = 0
+  c = 0
+  h = 0
+  pos = 0
+  size = 0
+  endpos = 0
+  goto result
+  complete:
+  why = 0
+  endpos = pos +% size
+  result:
+  status = why
+  version = v
+  codec = c
+  hash = h
+  offset = pos
+  length = size
+  consumed = endpos

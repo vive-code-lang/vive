@@ -2,119 +2,73 @@ private record ChunkGroups<T> anchored slice<T> first:word end:word
 private record GroupScan<T> anchored slice<T> first:word end:word cut:word back:word stopped:word
 private record GroupProbe<T> anchored slice<T> first:word end:word cut:word back:word
 
-proc slice_chunk_by<T> in data:slice<T> groups?:ChunkGroups<T>@data ok = groups err =
-surface frame {
-  let first:word, end:word;
-  first = 0;
-  slice.len(end, data);
-  pack(groups, first, end);
-  return ok;
-}
-end
+fn slice_chunk_by<T>(edit data:slice<T>) -> groups:ChunkGroups<T>@data
+  first = 0
+  slice.len(end, data)
+  pack(groups, first, end)
 
-proc slice_chunk_by_size_hint<T> in data:slice<T> groups:ChunkGroups<T>@data low?:word high?:word ok = low high err =
-surface frame {
-  let first:word, end:word;
-  unpack(groups, first, end);
-  high = end -% first;
-  select.eq(low, high, 0, 0, 1);
-  pack(groups, first, end);
-  return ok;
-}
-end
+fn slice_chunk_by_size_hint<T>(data:slice<T>, edit groups:ChunkGroups<T>@data) -> low high:word
+  with edit groups as first end
+    high = end -% first
+    select.eq(low, high, 0, 0, 1)
 
-private proc group_start<T> in data:slice<T> groups:ChunkGroups<T>@data back:word scan?:GroupScan<T>@data ok data scan err =
-surface frame {
-  let first:word, end:word, front_cut:word, rear_cut:word, cut:word, stopped:word;
-  unpack(groups, first, end);
-  if first != end {
-    front_cut = first +% 1;
-    rear_cut = end -% 1;
-    select.eq(cut, back, 0, front_cut, rear_cut);
-    stopped = 0;
-    pack(scan, first, end, cut, back, stopped);
-    return ok;
-  }
-  pack(groups, first, end);
-  return err;
-}
-end
+private fn group_start<T>(data:slice<T>, take groups:ChunkGroups<T>@data, take back:word) -> scan:GroupScan<T>@data ! groups back
+  with move groups as first end
+    if first != end
+      front_cut = first +% 1
+      rear_cut = end -% 1
+      select.eq(cut, back, 0, front_cut, rear_cut)
+      stopped = 0
+      pack(scan, first, end, cut, back, stopped)
+      return
+    fail
 
-proc slice_chunk_by_next<T> in data:slice<T> groups:ChunkGroups<T>@data scan?:GroupScan<T>@data ok data scan err =
-surface frame {
-  let back:word;
-  back = 0;
-  invoke group_start<T>(data, groups, back, scan) ?;
-  return ok;
-}
-end
+fn slice_chunk_by_next<T>(edit data:slice<T>, take groups:ChunkGroups<T>@data) -> scan:GroupScan<T>@data ! groups
+  back = 0
+  invoke group_start(data, groups, back, scan) ?
 
-proc slice_chunk_by_next_back<T> in data:slice<T> groups:ChunkGroups<T>@data scan?:GroupScan<T>@data ok data scan err =
-surface frame {
-  let back:word;
-  back = 1;
-  invoke group_start<T>(data, groups, back, scan) ?;
-  return ok;
-}
-end
+fn slice_chunk_by_next_back<T>(edit data:slice<T>, take groups:ChunkGroups<T>@data) -> scan:GroupScan<T>@data ! groups
+  back = 1
+  invoke group_start(data, groups, back, scan) ?
 
 # The two residents are always passed in their original left-to-right order.
-proc slice_chunk_by_probe<T> in data:slice<T> scan:GroupScan<T>@data probe?:GroupProbe<T>@data left?:ref<T>@data right?:ref<T>@data ok data probe left right err data scan
-surface frame {
-  let first:word, end:word, cut:word, back:word, stopped:word, prev:word;
-  unpack(scan, first, end, cut, back, stopped);
-  guard stopped == 0 else finished;
-  guard first < cut else finished;
-  guard cut < end else finished;
-  prev = cut -% 1;
-  slice.get(left, data, prev) else finished;
-  slice.get(right, data, cut) else release;
-  pack(probe, first, end, cut, back);
-  return ok;
-release:
-  drop(left);
-finished:
-  pack(scan, first, end, cut, back, stopped);
-  return err;
-}
-end
+fn slice_chunk_by_probe<T>(edit data:slice<T>, take scan:GroupScan<T>@data) -> probe:GroupProbe<T>@data, left right:ref<T>@data ! scan
+  with move scan as first end cut back stopped
+    guard stopped == 0 else finished
+    guard first < cut else finished
+    guard cut < end else finished
+    prev = cut -% 1
+    slice.get(left, data, prev) else finished
+    slice.get(right, data, cut) else release
+    pack(probe, first, end, cut, back)
+    return
+    release:
+    drop(left)
+    finished:
+    fail
 
-proc slice_chunk_by_answer<T> in data:slice<T> probe:GroupProbe<T>@data together:word scan?:GroupScan<T>@data ok data together scan err =
-surface frame {
-  let first:word, end:word, cut:word, back:word, stopped:word, after:word, before:word;
-  unpack(probe, first, end, cut, back);
-  if together != 0 {
-    after = cut +% 1;
-    before = cut -% 1;
-    select.eq(cut, back, 0, after, before);
-    stopped = 0;
-    goto ready;
-  }
-  stopped = 1;
-ready:
-  pack(scan, first, end, cut, back, stopped);
-  return ok;
-}
-end
+fn slice_chunk_by_answer<T>(data:slice<T>, take probe:GroupProbe<T>@data, together:word) -> scan:GroupScan<T>@data ! probe
+  let first end back:word
+  unpack(probe, first, end, cut, back)
+  if together != 0
+    after = cut +% 1
+    before = cut -% 1
+    select.eq(cut, back, 0, after, before)
+    stopped = 0
+    goto ready
+  stopped = 1
+  ready:
+  pack(scan, first, end, cut, back, stopped)
 
-proc slice_chunk_by_finish<T> in data:slice<T> scan:GroupScan<T>@data groups?:ChunkGroups<T>@data part?:slice<T>@data ok data groups part err data scan
-surface frame {
-  let first:word, end:word, cut:word, back:word, stopped:word, edge:word, start:word, stop:word, len:word, next_first:word, next_end:word;
-  unpack(scan, first, end, cut, back, stopped);
-  if stopped != 1 {
-    select.eq(edge, back, 0, end, first);
-    guard cut == edge else pending;
-  }
-  select.eq(start, back, 0, first, cut);
-  select.eq(stop, back, 0, cut, end);
-  len = stop -% start;
-  slice.open(part, data, start, len) else pending;
-  select.eq(next_first, back, 0, cut, first);
-  select.eq(next_end, back, 0, end, cut);
-  pack(groups, next_first, next_end);
-  return ok;
-pending:
-  pack(scan, first, end, cut, back, stopped);
-  return err;
-}
-end
+fn slice_chunk_by_finish<T>(edit data:slice<T>, take scan:GroupScan<T>@data) -> groups:ChunkGroups<T>@data, part:slice<T>@data ! scan
+  with move scan as first end cut back stopped
+    if stopped != 1
+      select.eq(edge, back, 0, end, first)
+      guard cut == edge
+    select.eq(start, back, 0, first, cut)
+    select.eq(stop, back, 0, cut, end)
+    len = stop -% start
+    slice.open(part, data, start, len) ?
+    select.eq(next_first, back, 0, cut, first)
+    select.eq(next_end, back, 0, end, cut)
+    pack(groups, next_first, next_end)

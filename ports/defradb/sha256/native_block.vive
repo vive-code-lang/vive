@@ -3,19 +3,11 @@ import instructions.vive
 import rounds.vive
 
 
-proc sha256_try_blocks in context:mutbytes input:bytes ok = err =
-surface frame {
-  invoke sha256_blocks(context, input) ?;
-  return ok;
-}
-end
+fn sha256_try_blocks(edit context:mutbytes, input:bytes)
+  sha256_blocks(edit context, input)?
 
-proc sha256_compress in context:mutbytes ok = err =
-surface frame {
-  invoke sha256_resident(context) -> done, portable;
-portable:
-  invoke sha256_compress_portable(context) ?;
-done:
-  return ok;
-}
-end
+fn sha256_compress(edit context:mutbytes)
+  invoke sha256_resident(context) -> done, portable
+  portable:
+  sha256_compress_portable(edit context)?
+  done:

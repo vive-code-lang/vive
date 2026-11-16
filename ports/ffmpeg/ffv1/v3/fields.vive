@@ -3,55 +3,36 @@ import rac.vive
 
 # Read and write share the same field order and probability bank. Public entry
 # points always select one direction and keep input and output storage distinct.
-proc ffv3_io in src:bytes dst:mutbytes rc:mutbytes table:bytes state:mutbytes write:word kind:word at:word value:word ok = err =
-surface frame {
-  let v:word, signed:word;
-  if kind != 2 {
-    signed = kind;
-    if write == 0 {
-      invoke ffv3_get_symbol(src, rc, table, state, at, signed, v) ?;
-      value = v;
-      return ok;
-    }
-    invoke ffv3_put_symbol(dst, rc, table, state, at, value, signed) ?;
-    return ok;
-  }
-  if write == 0 {
-    invoke ffv3_get_bit(src, rc, table, state, at, v) ?;
-    value = v;
-    return ok;
-  }
-  invoke ffv3_put_bit(dst, rc, table, state, at, value) ?;
-  return ok;
-}
-end
+fn ffv3_io(src:bytes, edit dst rc:mutbytes, table:bytes, edit state:mutbytes, write kind at:word, edit value:word)
+  let v:word
+  if kind != 2
+    signed = kind
+    if write == 0
+      v = ffv3_get_symbol(src, edit rc, table, edit state, at, signed)?
+      value = v
+      return
+    ffv3_put_symbol(edit dst, edit rc, table, edit state, at, value, signed)?
+    return
+  if write == 0
+    v = ffv3_get_bit(src, edit rc, table, state, at)?
+    value = v
+    return
+  ffv3_put_bit(edit dst, edit rc, table, state, at, value)?
 
-proc ffv3_field in src:bytes dst:mutbytes rc:mutbytes table:bytes state:mutbytes record:mutbytes write:word kind:word off:word ok = err =
-surface frame {
-  let at:word, value:word;
-  at = 0;
-  value = record.u32le[off];
-  invoke ffv3_io(src, dst, rc, table, state, write, kind, at, value) ?;
-  record.u32le[off] = value;
-  return ok;
-}
-end
+fn ffv3_field(src:bytes, edit dst rc:mutbytes, table:bytes, edit state:mutbytes, record:mutbytes, write kind off:word)
+  at = 0
+  value = record.u32le[off]
+  ffv3_io(src, edit dst, edit rc, table, edit state, write, kind, at, edit value)?
+  record.u32le[off] = value
 
 # Fill both halves of a custom transition table. Its producer supplies one
 # probability for each state; the complementary transitions are fixed by FFV1.
-proc ffv3_reflect in table:mutbytes ok = err =
-surface frame {
-  let i:word, at:word, value:word;
-  i = 1;
-  while i != 256 {
-    at = i +% 256;
-    value = table[at];
-    value = 256 -% value;
-    value = value & 255;
-    at = 256 -% i;
-    table[at] = value;
-    i = i +% 1;
-  }
-  return ok;
-}
-end
+fn ffv3_reflect(table:mutbytes)
+  i = 1
+  while i != 256
+    at = i +% 256
+    value = table[at]
+    value = 256 -% value & 255
+    at = 256 -% i
+    table[at] = value
+    i +%= 1

@@ -10,61 +10,41 @@ private foreign trusted nounwind proc fill c ff_vive_gifd_fill in job:word size?
 private foreign trusted nounwind proc shrink c ff_vive_gifd_shrink in job:word size:word ok = err =
 private foreign trusted nounwind proc release c ff_vive_gifd_release in job:word ok = err =
 
-private proc drop_packet in item:GifPacket ok - err -
-surface frame {
-  let job:word;
-  unpack(item, job);
-  invoke release(job) ?;
-  return ok;
-}
-end
-private proc return_packet in item:GifPacket size:word ok size err size
-surface frame {
-  let job:word;
-  unpack(item, job);
-  invoke shrink(job, size) else discard;
-  return ok;
-discard:
-  invoke release(job) -> failed, failed;
-failed:
-  return err;
-}
-end
-private proc read_owned in job:word item:GifPacket ok job err job
-surface frame {
-  let size:word;
-  invoke fill(job, size) else discard;
-  invoke return_packet(item, size) ?;
-  return ok;
-discard:
-  invoke drop_packet(item) -> failed, failed;
-failed:
-  return err;
-}
-end
+private fn drop_packet(take item:GifPacket)
+  let job:word
+  unpack(item, job)
+  invoke release(job) ?
+private fn return_packet(take item:GifPacket, size:word)
+  let job:word
+  unpack(item, job)
+  invoke shrink(job, size) else discard
+  return
+  discard:
+  invoke release(job) either
+  fail
+private fn read_owned(job:word, take item:GifPacket)
+  let size:word
+  invoke fill(job, size) else discard
+  invoke return_packet(item, size) ?
+  return
+  discard:
+  invoke drop_packet(item) either
+  fail
 
-proc gif_demux_packet in job:word seekable:word ignore:word ended:word total:word iter:word ok = err =
-surface frame {
-  let next:word, token:GifPacket, owner:word;
-  guard seekable == 0 -> packet, enabled;
-enabled:
-  guard ignore == 0 -> eof, packet;
-eof:
-  guard ended == 0 -> packet, count;
-count:
-  guard total == 0xffffffffffffffff -> replay, increment;
-increment:
-  next = iter +% 1;
-  select.lt(next, iter, 0x7fffffff, next, iter);
-  invoke advance(job, next) ?;
-  guard next < total -> replay, packet;
-replay:
-  invoke rewind(job) -> packet, packet;
-packet:
-  invoke allocate(job, 1024) ?;
-  owner = job;
-  pack(token, owner);
-  invoke read_owned(job, token) ?;
-  return ok;
-}
-end
+fn gif_demux_packet(job seekable ignore ended total iter:word)
+  let token:GifPacket
+  guard seekable != 0 else packet
+  guard ignore == 0 else packet
+  guard ended != 0 else packet
+  guard total != 0xffffffffffffffff else replay
+  next = iter +% 1
+  select.lt(next, iter, 0x7fffffff, next, iter)
+  invoke advance(job, next) ?
+  guard next < total else packet
+  replay:
+  invoke rewind(job) -> packet, packet
+  packet:
+  invoke allocate(job, 1024) ?
+  owner = job
+  pack(token, owner)
+  invoke read_owned(job, token) ?

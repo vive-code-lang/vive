@@ -2,203 +2,162 @@
 
 # Each condition is (field identity: u64le, FilterOp tag: u8, wrapper tag: u8).
 # Tags mirror binding.rs. Zero denotes an absent wrapper; _any and _all are 19/20.
-private proc first_field_eligible in conditions:bytes field:word usable?:word ok = usable err =
-surface frame {
-  let size:word, at:word, name:word, tag_at:word, op:word, wrapper:word;
-  size = conditions.len;
-  at = 0;
-loop:
-  guard at < size else absent;
-  name = conditions.u64le[at];
-  guard name == field else next;
-  tag_at = at +% 8;
-  op = conditions[tag_at];
-  guard 0 < op else next;
-  guard op < 13 else next;
-  tag_at = tag_at +% 1;
-  wrapper = conditions[tag_at];
-  guard wrapper == 0 -> found, wrapped;
-wrapped:
-  guard wrapper == 19 -> found, all;
-all:
-  guard wrapper == 20 -> found, next;
-next:
-  at = at +% 10;
-  goto loop;
-found:
-  usable = 1;
-  return ok;
-absent:
-  usable = 0;
-  return ok;
-}
-end
+private fn first_field_eligible(conditions:bytes, field:word) -> usable:word
+  size = conditions.len
+  at = 0
+  loop:
+  guard at < size else absent
+  name = conditions.u64le[at]
+  guard name == field else next
+  tag_at = at +% 8
+  op = conditions[tag_at]
+  guard 0 < op else next
+  guard op < 13 else next
+  tag_at +%= 1
+  wrapper = conditions[tag_at]
+  guard wrapper != 0 else found
+  guard wrapper != 19 else found
+  guard wrapper != 20 else found
+  next:
+  at +%= 10
+  goto loop
+  found:
+  return 1
+  absent:
+  usable = 0
 
 # All conditions for a covered field contribute to its shape, including those
 # that could not establish first-field eligibility on their own.
-private proc field_bonus in conditions:bytes field:word covered?:word bonus?:word ok = covered bonus err =
-surface frame {
-  let size:word, at:word, name:word, tag_at:word, op:word, wrapper:word, seen:word, equality:word, membership:word, range:word;
-  size = conditions.len;
-  at = 0;
-  seen = 0;
-  equality = 0;
-  membership = 0;
-  range = 0;
-loop:
-  guard at < size else done;
-  name = conditions.u64le[at];
-  guard name == field else next;
-  seen = 1;
-  tag_at = at +% 8;
-  op = conditions[tag_at];
-  if op == 1 {
-    tag_at = tag_at +% 1;
-    wrapper = conditions[tag_at];
-    guard wrapper == 21 -> next, eq_set;
-  eq_set:
-    equality = 5;
-    goto next;
-  }
-  if op == 7 {
-    membership = 4;
-    goto next;
-  }
-  guard op < 3 -> next, range_end;
-range_end:
-  guard op < 7 -> range_set, next;
-range_set:
-  range = 3;
-next:
-  at = at +% 10;
-  goto loop;
-done:
-  covered = seen;
-  bonus = equality +% membership;
-  bonus = bonus +% range;
-  return ok;
-}
-end
+private fn field_bonus(conditions:bytes, field:word) -> covered bonus:word
+  size = conditions.len
+  at = 0
+  seen = 0
+  equality = 0
+  membership = 0
+  range = 0
+  loop:
+  guard at < size else done
+  name = conditions.u64le[at]
+  guard name == field else next
+  seen = 1
+  tag_at = at +% 8
+  op = conditions[tag_at]
+  if op == 1
+    tag_at +%= 1
+    wrapper = conditions[tag_at]
+    guard wrapper != 21 else next
+    equality = 5
+    goto next
+  if op == 7
+    membership = 4
+    goto next
+  guard op >= 3 else next
+  guard op < 7 else next
+  range = 3
+  next:
+  at +%= 10
+  goto loop
+  done:
+  covered = seen
+  bonus = equality +% membership +% range
 
 # Rust computes the score in u32. Position eleven is the first possible
 # overflow, at 10 - position. The caller observes that subtraction under its
 # own overflow-check setting. The remaining score always follows wrapping u32.
-private proc index_shape in fields:bytes conditions:bytes unique:word score?:word wide?:word ok = score wide err =
-surface frame {
-  let size:word, at:word, name:word, eligible:word, covered:word, bonus:word, match_result:word, bonus_result:word, position:word, weight:word, value:word, overflow:word;
-  size = fields.len;
-  value = 0;
-  overflow = 0;
-  guard size == 0 -> done, first;
-first:
-  name = fields.u64le[0];
-  invoke first_field_eligible(conditions, name, eligible) ?;
-  guard eligible == 0 -> done, start;
-start:
-  at = 0;
-  position = 0;
-loop:
-  guard at < size else unique_bonus;
-  name = fields.u64le[at];
-  invoke field_bonus(conditions, name, match_result, bonus_result) ?;
-  covered = match_result;
-  drop(match_result);
-  bonus = bonus_result;
-  drop(bonus_result);
-  guard covered == 0 -> unique_bonus, weighted;
-weighted:
-  if position == 11 {
-    overflow = 1;
-  }
-  weight = 10 -% position;
-  value = value +% weight;
-  value = value +% bonus;
-  value = value & 0xffffffff;
-  at = at +% 8;
-  position = position +% 1;
-  goto loop;
-unique_bonus:
-  guard unique == 0 -> done, add_unique;
-add_unique:
-  value = value +% 3;
-  value = value & 0xffffffff;
-done:
-  score = value;
-  wide = overflow;
-  return ok;
-}
-end
+private fn index_shape(fields conditions:bytes, unique:word) -> score wide:word
+  let eligible match_result bonus_result:word
+  size = fields.len
+  value = 0
+  overflow = 0
+  guard size != 0 else done
+  name = fields.u64le[0]
+  eligible = first_field_eligible(conditions, name)?
+  guard eligible != 0 else done
+  at = 0
+  position = 0
+  loop:
+  guard at < size else unique_bonus
+  name = fields.u64le[at]
+  match_result, bonus_result = field_bonus(conditions, name)?
+  covered = match_result
+  drop(match_result)
+  bonus = bonus_result
+  drop(bonus_result)
+  guard covered != 0 else unique_bonus
+  if position == 11
+    overflow = 1
+  weight = 10 -% position
+  value = value +% weight +% bonus & 0xffffffff
+  at +%= 8
+  position +%= 1
+  goto loop
+  unique_bonus:
+  guard unique != 0 else done
+  value = value +% 3 & 0xffffffff
+  done:
+  score = value
+  wide = overflow
 
 # Index records retain input order. Flag bits encode unique, vector and estimate
 # presence. Each record carries its count and the byte length of its field IDs.
 # Zero selected means no index; otherwise it is the original ordinal plus one.
-proc rank_select in indexes:bytes conditions:bytes selected?:word wide?:word ok = selected wide err =
-surface frame {
-  let size:word, at:word, flags:word, width:word, end:word, ordinal:word, vector:word, unique:word, shape:word, overflow:word, saw_wide:word, shape_best:word, shape_ordinal:word, missing:word, present:word, count:word, count_best:word, count_shape:word, count_ordinal:word, result_a:word, result_b:word;
-  size = indexes.len;
-  at = 0;
-  ordinal = 0;
-  saw_wide = 0;
-  shape_best = 0;
-  shape_ordinal = 0;
-  missing = 0;
-  count_best = 0;
-  count_shape = 0;
-  count_ordinal = 0;
-loop:
-  guard at < size else finish;
-  ordinal = ordinal +% 1;
-  flags = indexes[at];
-  at = at +% 1;
-  count = indexes.u64le[at];
-  at = at +% 8;
-  width = indexes.u64le[at];
-  at = at +% 8;
-  end = size -% at;
-  if !(end < width) {
-    end = at +% width;
-    vector = flags & 2;
-    guard vector == 0 else next;
-    unique = flags & 1;
-    invoke index_shape(indexes[at,width], conditions, unique, result_a, result_b) ?;
-    shape = result_a;
-    drop(result_a);
-    overflow = result_b;
-    drop(result_b);
-    saw_wide = saw_wide | overflow;
-    guard shape == 0 -> next, compare_shape;
-  compare_shape:
-    if shape_best < shape {
-      shape_best = shape;
-      shape_ordinal = ordinal;
-    }
-    present = flags & 4;
-    if present == 0 {
-      missing = 1;
-      goto next;
-    }
-    guard count_ordinal == 0 -> replace_count, lower_count;
-  lower_count:
-    guard count < count_best -> replace_count, equal_count;
-  equal_count:
-    guard count == count_best else next;
-    guard count_shape < shape else next;
-  replace_count:
-    count_best = count;
-    count_shape = shape;
-    count_ordinal = ordinal;
-  next:
-    at = end;
-    goto loop;
-  finish:
-    wide = saw_wide;
-    if missing == 0 {
-      selected = count_ordinal;
-      return ok;
-    }
-    selected = shape_ordinal;
-    return ok;
-  }
-  return err;
-}
-end
+fn rank_select(indexes conditions:bytes) -> selected wide:word
+  let result_a result_b:word
+  size = indexes.len
+  at = 0
+  ordinal = 0
+  saw_wide = 0
+  shape_best = 0
+  shape_ordinal = 0
+  missing = 0
+  count_best = 0
+  count_shape = 0
+  count_ordinal = 0
+  loop:
+  guard at < size else finish
+  ordinal +%= 1
+  flags = indexes[at]
+  at +%= 1
+  count = indexes.u64le[at]
+  at +%= 8
+  width = indexes.u64le[at]
+  at +%= 8
+  end = size -% at
+  if end >= width
+    end = at +% width
+    vector = flags & 2
+    guard vector == 0 else next
+    unique = flags & 1
+    invoke index_shape(indexes[at,width], conditions, unique, result_a, result_b) ?
+    shape = result_a
+    drop(result_a)
+    overflow = result_b
+    drop(result_b)
+    saw_wide |= overflow
+    guard shape != 0 else next
+    if shape_best < shape
+      shape_best = shape
+      shape_ordinal = ordinal
+    present = flags & 4
+    if present == 0
+      missing = 1
+      goto next
+    guard count_ordinal != 0 else replace_count
+    guard count >= count_best else replace_count
+    guard count == count_best else next
+    guard count_shape < shape else next
+    replace_count:
+    count_best = count
+    count_shape = shape
+    count_ordinal = ordinal
+    next:
+    at = end
+    goto loop
+    finish:
+    wide = saw_wide
+    if missing == 0
+      selected = count_ordinal
+      return
+    selected = shape_ordinal
+    return
+  fail

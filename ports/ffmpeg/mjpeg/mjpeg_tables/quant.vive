@@ -2,88 +2,69 @@
 
 # FFmpeg leaves a short trailing DQT fragment unread. A rejected descriptor
 # consumes its selector before stopping, including a truncated 16-bit table.
-proc jpeg_quant_header in src:bytes action?:word wide?:word id?:word ok = action wide id err =
-surface frame {
-  let n:word, selector:word, size:word, code:word, precision:word, table:word;
-  n = src.len;
-  code = 0;
-  precision = 0;
-  table = 0;
-  guard n < 65 -> done, read;
-read:
-  selector = src[0];
-  precision = selector >> 4;
-  if !(precision <= 1) {
-    code = 2;
-    goto done;
-  }
-  shl(size, 64, precision);
-  size = size +% 1;
-  guard size <= n -> index, invalid;
-index:
-  table = selector & 15;
-  guard table <= 3 -> ready, invalid;
-invalid:
-  code = 3;
-  goto done;
-ready:
-  code = 1;
-done:
-  action = code;
-  wide = precision;
-  id = table;
-  return ok;
-}
-end
+fn jpeg_quant_header(src:bytes) -> action wide id:word
+  n = src.len
+  code = 0
+  precision = 0
+  table = 0
+  guard n >= 65 else done
+  selector = src[0]
+  precision = selector >> 4
+  if precision > 1
+    code = 2
+    goto done
+  size = 64 <<% precision
+  size +%= 1
+  guard size <= n else invalid
+  table = selector & 15
+  guard table > 3 else ready
+  invalid:
+  code = 3
+  goto done
+  ready:
+  code = 1
+  done:
+  action = code
+  wide = precision
+  id = table
 
 private foreign trusted nounwind proc zero c ff_vive_jpeg_quant_zero in job:word used:word explode:word ok = err =
 
-proc jpeg_quant_values in src:bytes dst:mutbytes wide:word big:word explode:word job:word used?:word scale?:word refused?:word ok = used scale refused err =
-surface frame {
-  let i:word, at:word, value:word, best:word, pos:word;
-  pos = 0;
-  best = 0;
-  i = 0;
-read:
-  if wide == 0 {
-    value = src[pos];
-    pos = pos +% 1;
-    goto store;
-  }
-  value = src.u16be[pos];
-  pos = pos +% 2;
-store:
-  shl(at, i, 1);
-  if big == 0 {
-    dst.u16le[at] = value;
-    goto sample;
-  }
-  dst.u16be[at] = value;
-sample:
-  guard value == 0 -> empty, candidates;
-empty:
-  invoke zero(job, pos, explode) ?;
-  guard explode == 0 -> candidates, reject;
-candidates:
-  guard i == 1 -> keep, eighth;
-eighth:
-  guard i == 8 -> maximum, advance;
-maximum:
-  guard best < value -> keep, advance;
-keep:
-  best = value;
-advance:
-  i = i +% 1;
-  guard i < 64 -> read, finish;
-finish:
-  scale = best >> 1;
-  used = pos;
-  refused = 0;
-  return ok;
-reject:
-  refused = 1;
-  used = pos;
-  scale = 0;
-  return ok;
-}
-end
+fn jpeg_quant_values(src:bytes, dst:mutbytes, wide big explode job:word) -> used scale refused:word
+  pos = 0
+  best = 0
+  i = 0
+  read:
+  if wide == 0
+    value = src[pos]
+    pos +%= 1
+    goto store
+  value = src.u16be[pos]
+  pos +%= 2
+  store:
+  at = i <<% 1
+  if big == 0
+    dst.u16le[at] = value
+    goto sample
+  dst.u16be[at] = value
+  sample:
+  guard value == 0 else candidates
+  invoke zero(job, pos, explode) ?
+  guard explode == 0 else reject
+  candidates:
+  guard i != 1 else keep
+  guard i == 8 else advance
+  guard best < value else advance
+  keep:
+  best = value
+  advance:
+  i +%= 1
+  guard i >= 64 else read
+  scale = best >> 1
+  used = pos
+  refused = 0
+  return
+  reject:
+  refused = 1
+  used = pos
+  scale = 0

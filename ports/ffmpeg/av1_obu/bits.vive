@@ -3,32 +3,24 @@ import ../../../core/std/byte_search.vive
 
 # Tile group (4), frame (6) and tile list (8) carry their whole payload.
 # Other OBUs end at the one bit preceding trailing zero padding.
-proc av1_obu_payload_bits in input:bytes kind:word bits?:word ok = bits err =
-surface frame {
-  let used:word, at:word, last:word, trim:word;
-  guard kind == 4 -> whole, frame;
-frame:
-  guard kind == 6 -> whole, tile_list;
-tile_list:
-  guard kind == 8 -> whole, trailing;
-whole:
-  used = input.len;
-  trim = 0;
-  goto bounded;
-trailing:
-  invoke byte_trim_end(input, 0, used) ?;
-  if used != 0 {
-    at = used -% 1;
-    last = input[at];
-    ctz(trim, last);
-    trim = trim +% 1;
-  bounded:
-    guard used <= 0x0fffffff;
-    shl(bits, used, 3);
-    bits = bits -% trim;
-    return ok;
-  }
-  bits = 0;
-  return ok;
-}
-end
+fn av1_obu_payload_bits(input:bytes, kind:word) -> bits:word
+  guard kind != 4 else whole
+  guard kind != 6 else whole
+  guard kind == 8 else trailing
+  whole:
+  used = input.len
+  trim = 0
+  goto bounded
+  trailing:
+  used = byte_trim_end(input, 0)?
+  if used != 0
+    at = used -% 1
+    last = input[at]
+    ctz(trim, last)
+    trim +%= 1
+    bounded:
+    guard used <= 0x0fffffff
+    bits = used <<% 3
+    bits -%= trim
+    return
+  bits = 0

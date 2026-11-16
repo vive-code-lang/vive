@@ -3,173 +3,139 @@ import ebml.vive
 # A tag's duration is expressed in decimal hours, minutes and seconds. The
 # input ticks are milliseconds. Integer formatting keeps the final nine
 # decimal places exact, including for long-running recordings.
-private proc mkv_digits in dst:mutbytes cursor:word value:word width:word ok = err =
-surface frame {
-  let pos:word, cap:word, room:word, digit:word, rest:word;
-  cap = dst.len;
-  guard cursor <= cap;
-  room = cap -% cursor;
-  guard width <= room;
-  pos = cursor +% width;
-  rest = value;
-  while pos != cursor {
-    divmod(rest, digit, rest, 10) ?;
-    digit = digit +% 48;
-    pos = pos -% 1;
-    dst[pos] = digit;
-  }
-  guard rest == 0;
-  cursor = cursor +% width;
-  return ok;
-}
-end
+private fn mkv_digits(dst:mutbytes, edit cursor:word, value width:word)
+  cap = dst.len
+  guard cursor <= cap
+  room = cap -% cursor
+  guard width <= room
+  pos = cursor +% width
+  rest = value
+  while pos != cursor
+    divmod(rest, digit, rest, 10) ?
+    digit +%= 48
+    pos -%= 1
+    dst[pos] = digit
+  guard rest == 0
+  cursor +%= width
 
-proc mkv_duration_tag in dst:mutbytes ticks:word written?:word ok = written err =
-surface frame {
-  let cursor:word, mark:word, width:word, id:word, n:word, hours:word, minutes:word, seconds:word, millis:word, frac:word, test:word, rem:word, ch:word, zero:word, spare:word;
-  guard ticks <= 0x7fffffffffffffff;
-  cursor = 0;
-  id = 0x67c8;          # SimpleTag
-  width = 1;
-  mark = 0;
-  invoke ebml_begin(dst, cursor, id, width, mark) ?;
-  id = 0x45a3;          # TagName = DURATION
-  n = 8;
-  ch = 0x4455524154494f4e;
-  zero = 0;
-  spare = 0;
-  invoke ebml_put_text(dst, cursor, id, n, ch, zero, spare) ?;
-  id = 0x4487;          # TagString, zero-padded UTF-8
-  n = 32;
-  invoke ebml_put_header(dst, cursor, id, n) ?;
-  divmod(seconds, millis, ticks, 1000) ?;
-  divmod(minutes, seconds, seconds, 60) ?;
-  divmod(hours, minutes, minutes, 60) ?;
-  n = 2;
-  test = hours;
-  while !(test < 100) {
-    divmod(test, rem, test, 10) ?;
-    n = n +% 1;
-  }
-  invoke mkv_digits(dst, cursor, hours, n) ?;
-  ch = 58;
-  dst[cursor] = ch;
-  cursor = cursor +% 1;
-  n = 2;
-  invoke mkv_digits(dst, cursor, minutes, n) ?;
-  dst[cursor] = ch;
-  cursor = cursor +% 1;
-  invoke mkv_digits(dst, cursor, seconds, n) ?;
-  ch = 46;
-  dst[cursor] = ch;
-  cursor = cursor +% 1;
-  frac = millis *% 1000000;
-  n = 9;
-  invoke mkv_digits(dst, cursor, frac, n) ?;
-  while cursor != 49 {
-    guard cursor < 49;
-    dst[cursor] = zero;
-    cursor = cursor +% 1;
-  }
-  invoke ebml_end(dst, cursor, width, mark) ?;
-  written = cursor;
-  return ok;
-}
-end
+fn mkv_duration_tag(edit dst:mutbytes, ticks:word) -> written:word
+  guard ticks <= 0x7fffffffffffffff
+  cursor = 0
+  id = 0x67c8 # SimpleTag
+  width = 1
+  mark = 0
+  ebml_begin(edit dst, edit cursor, id, width, edit mark)?
+  id = 0x45a3 # TagName = DURATION
+  n = 8
+  ch = 0x4455524154494f4e
+  zero = 0
+  spare = 0
+  ebml_put_text(edit dst, edit cursor, id, n, ch, zero, spare)?
+  id = 0x4487 # TagString, zero-padded UTF-8
+  n = 32
+  ebml_put_header(edit dst, edit cursor, id, n)?
+  divmod(seconds, millis, ticks, 1000) ?
+  divmod(minutes, seconds, seconds, 60) ?
+  divmod(hours, minutes, minutes, 60) ?
+  n = 2
+  test = hours
+  while test >= 100
+    divmod(test, rem, test, 10) ?
+    n +%= 1
+  mkv_digits(dst, edit cursor, hours, n)?
+  ch = 58
+  dst[cursor] = ch
+  cursor +%= 1
+  n = 2
+  mkv_digits(dst, edit cursor, minutes, n)?
+  dst[cursor] = ch
+  cursor +%= 1
+  mkv_digits(dst, edit cursor, seconds, n)?
+  ch = 46
+  dst[cursor] = ch
+  cursor +%= 1
+  frac = millis *% 1000000
+  n = 9
+  mkv_digits(dst, edit cursor, frac, n)?
+  while cursor != 49
+    guard cursor < 49
+    dst[cursor] = zero
+    cursor +%= 1
+  ebml_end(edit dst, cursor, width, mark)?
+  written = cursor
 
-private proc mkv_encoder_tag in dst:mutbytes cursor:word text:bytes ok = err =
-surface frame {
-  let id:word, n:word, value:word, zero:word, spare:word, width:word, mark:word;
-  id = 0x67c8;
-  width = 8;
-  mark = 0;
-  invoke ebml_begin(dst, cursor, id, width, mark) ?;
-  id = 0x45a3;
-  n = 7;
-  value = 0x454e434f444552; # ENCODER
-  zero = 0;
-  spare = 0;
-  invoke ebml_put_text(dst, cursor, id, n, value, zero, spare) ?;
-  id = 0x4487;
-  n = text.len;
-  if n == 0 {
-    n = 4;
-    value = 0x56697665;       # Vive
-    invoke ebml_put_text(dst, cursor, id, n, value, zero, spare) ?;
-    goto close;
-  }
-  invoke ebml_put_blob(dst, cursor, id, text) ?;
-close:
-  invoke ebml_end(dst, cursor, width, mark) ?;
-  return ok;
-}
-end
+private fn mkv_encoder_tag(edit dst:mutbytes, edit cursor:word, text:bytes)
+  id = 0x67c8
+  width = 8
+  mark = 0
+  ebml_begin(edit dst, edit cursor, id, width, edit mark)?
+  id = 0x45a3
+  n = 7
+  value = 0x454e434f444552 # ENCODER
+  zero = 0
+  spare = 0
+  ebml_put_text(edit dst, edit cursor, id, n, value, zero, spare)?
+  id = 0x4487
+  n = text.len
+  if n == 0
+    n = 4
+    value = 0x56697665 # Vive
+    ebml_put_text(edit dst, edit cursor, id, n, value, zero, spare)?
+    goto close
+  ebml_put_blob(edit dst, edit cursor, id, text)?
+  close:
+  ebml_end(edit dst, cursor, width, mark)?
 
-private proc mkv_track_tags in dst:mutbytes cursor:word uid:word encoder:bytes reserve:word patch:word ok = err =
-surface frame {
-  let id:word, width:word, mark:word, target:word, size:word, n:word;
-  patch = 0;
-  n = encoder.len;
-  guard uid == 0 -> tag, optional;
-optional:
-  guard reserve == 1 -> tag, inspect;
-inspect:
-  guard n == 0 -> done, tag;
-tag:
-  id = 0x7373;              # Tag
-  width = 8;
-  mark = 0;
-  invoke ebml_begin(dst, cursor, id, width, mark) ?;
-  id = 0x63c0;              # Targets
-  width = 1;
-  target = 0;
-  invoke ebml_begin(dst, cursor, id, width, target) ?;
-  if uid != 0 {
-    id = 0x63c5;              # TagTrackUID
-    invoke ebml_put_uint(dst, cursor, id, uid) ?;
-  }
-  invoke ebml_end(dst, cursor, width, target) ?;
-  guard uid == 0 -> encoder_tag, has_encoder;
-has_encoder:
-  guard n == 0 -> duration, encoder_tag;
-encoder_tag:
-  invoke mkv_encoder_tag(dst, cursor, encoder) ?;
-duration:
-  if reserve != 0 {
-    patch = cursor;
-    size = 49;                # One complete fixed-size DURATION SimpleTag
-    invoke ebml_put_void(dst, cursor, size) ?;
-  }
-  width = 8;
-  invoke ebml_end(dst, cursor, width, mark) ?;
-done:
-  return ok;
-}
-end
+private fn mkv_track_tags(edit dst:mutbytes, edit cursor:word, uid:word, encoder:bytes, reserve:word, edit patch:word)
+  patch = 0
+  n = encoder.len
+  guard uid != 0 else tag
+  guard reserve != 1 else tag
+  guard n != 0 else done
+  tag:
+  id = 0x7373 # Tag
+  width = 8
+  mark = 0
+  ebml_begin(edit dst, edit cursor, id, width, edit mark)?
+  id = 0x63c0 # Targets
+  width = 1
+  target = 0
+  ebml_begin(edit dst, edit cursor, id, width, edit target)?
+  if uid != 0
+    id = 0x63c5 # TagTrackUID
+    ebml_put_uint(edit dst, edit cursor, id, uid)?
+  ebml_end(edit dst, cursor, width, target)?
+  guard uid != 0 else encoder_tag
+  guard n != 0 else duration
+  encoder_tag:
+  mkv_encoder_tag(edit dst, edit cursor, encoder)?
+  duration:
+  if reserve != 0
+    patch = cursor
+    size = 49 # One complete fixed-size DURATION SimpleTag
+    ebml_put_void(edit dst, edit cursor, size)?
+  width = 8
+  ebml_end(edit dst, cursor, width, mark)?
+  done:
 
-proc mkv_tags in dst:mutbytes global:bytes video:bytes audio:bytes seek:word written?:word video_pos?:word audio_pos?:word ok = written video_pos audio_pos err =
-surface frame {
-  let cursor:word, id:word, width:word, mark:word, uid:word, skip:word, zero:word, vpos:word, apos:word;
-  guard seek <= 1;
-  cursor = 0;
-  id = 0x1254c367;          # Tags
-  width = 8;
-  mark = 0;
-  invoke ebml_begin(dst, cursor, id, width, mark) ?;
-  uid = 0;
-  zero = 0;
-  skip = 0;
-  invoke mkv_track_tags(dst, cursor, uid, global, zero, skip) ?;
-  uid = 1;
-  vpos = 0;
-  invoke mkv_track_tags(dst, cursor, uid, video, seek, vpos) ?;
-  uid = 2;
-  apos = 0;
-  invoke mkv_track_tags(dst, cursor, uid, audio, seek, apos) ?;
-  invoke ebml_end(dst, cursor, width, mark) ?;
-  written = cursor;
-  video_pos = vpos;
-  audio_pos = apos;
-  return ok;
-}
-end
+fn mkv_tags(edit dst:mutbytes, global video audio:bytes, seek:word) -> written video_pos audio_pos:word
+  guard seek <= 1
+  cursor = 0
+  id = 0x1254c367 # Tags
+  width = 8
+  mark = 0
+  ebml_begin(edit dst, edit cursor, id, width, edit mark)?
+  uid = 0
+  zero = 0
+  skip = 0
+  mkv_track_tags(edit dst, edit cursor, uid, global, zero, edit skip)?
+  uid = 1
+  vpos = 0
+  mkv_track_tags(edit dst, edit cursor, uid, video, seek, edit vpos)?
+  uid = 2
+  apos = 0
+  mkv_track_tags(edit dst, edit cursor, uid, audio, seek, edit apos)?
+  ebml_end(edit dst, cursor, width, mark)?
+  written = cursor
+  video_pos = vpos
+  audio_pos = apos

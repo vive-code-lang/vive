@@ -1,270 +1,200 @@
 import riff.vive
 
-proc avi_idx1 in src:bytes tag?:word offset?:word size?:word key?:word ok = tag offset size key err =
-surface frame {
-  let id:word, flags:word, pos:word, n:word, mask:word, st:word, kind:word;
-  id = src.u32be[0];
-  invoke avi_stream_tag(id, st, kind) ?;
-  flags = src.u32le[4];
-  pos = src.u32le[8];
-  n = src.u32le[12];
-  mask = flags & 16;
-  key = mask >> 4;
-  tag = id;
-  offset = pos;
-  size = n;
-  return ok;
-}
-end
+fn avi_idx1(src:bytes) -> tag offset size key:word
+  let st kind:word
+  id = src.u32be[0]
+  st, kind = avi_stream_tag(id)?
+  flags = src.u32le[4]
+  pos = src.u32le[8]
+  n = src.u32le[12]
+  key = (flags & 16) >> 4
+  tag = id
+  offset = pos
+  size = n
 
-proc avi_odml in src:bytes extent:word type?:word count?:word tag?:word base?:word ok = type count tag base err =
-surface frame {
-  let width:word, subtype:word, kind:word, n:word, id:word, off:word, size:word, st:word, k:word;
-  width = src.u16le[0];
-  subtype = src[2];
-  kind = src[3];
-  n = src.u32le[4];
-  id = src.u32be[8];
-  invoke avi_stream_tag(id, st, k) ?;
-  off = src.u64le[12];
-  guard subtype == 0;
-  if kind == 1 {
-    guard width == 2;
-    size = 8;
-    goto fits;
-  }
-  guard kind == 0;
-  guard width == 4;
-  guard off == 0;
-  size = 16;
-fits:
-  size = n *% size;
-  size = size +% 24;
-  guard size <= extent;
-  type = kind;
-  count = n;
-  tag = id;
-  base = off;
-  return ok;
-}
-end
+fn avi_odml(src:bytes, extent:word) -> type count tag base:word
+  let st k:word
+  width = src.u16le[0]
+  subtype = src[2]
+  kind = src[3]
+  n = src.u32le[4]
+  id = src.u32be[8]
+  st, k = avi_stream_tag(id)?
+  off = src.u64le[12]
+  guard subtype == 0
+  if kind == 1
+    guard width == 2
+    size = 8
+    goto fits
+  guard kind == 0
+  guard width == 4
+  guard off == 0
+  size = 16
+  fits:
+  size = n *% size +% 24
+  guard size <= extent
+  type = kind
+  count = n
+  tag = id
+  base = off
 
-proc avi_leaf in src:bytes base:word header?:word size?:word key?:word ok = header size key err =
-surface frame {
-  let offset:word, len:word, pos:word, flag:word;
-  offset = src.u32le[0];
-  len = src.u32le[4];
-  pos = base +% offset;
-  guard base <= pos;
-  guard 8 <= pos;
-  header = pos -% 8;
-  size = len & 0x7fffffff;
-  flag = len >> 31;
-  key = flag ^ 1;
-  return ok;
-}
-end
+fn avi_leaf(src:bytes, base:word) -> header size key:word
+  offset = src.u32le[0]
+  len = src.u32le[4]
+  pos = base +% offset
+  guard base <= pos
+  guard 8 <= pos
+  header = pos -% 8
+  size = len & 0x7fffffff
+  key = (len >> 31) ^ 1
 
-proc avi_super in src:bytes pos?:word span?:word duration?:word ok = pos span duration err =
-surface frame {
-  let at:word, len:word, n:word;
-  at = src.u64le[0];
-  len = src.u32le[8];
-  n = src.u32le[12];
-  guard 32 <= len;
-  guard at <= 0x7fffffffffffffff;
-  pos = at;
-  span = len;
-  duration = n;
-  return ok;
-}
-end
+fn avi_super(src:bytes) -> pos span duration:word
+  at = src.u64le[0]
+  len = src.u32le[8]
+  n = src.u32le[12]
+  guard 32 <= len
+  guard at <= 0x7fffffffffffffff
+  pos = at
+  span = len
+  duration = n
 
-proc avi_write_chunk in dst:mutbytes tag:word size:word written?:word ok = written err =
-surface frame {
-  let n:word;
-  n = dst.len;
-  guard 8 <= n;
-  guard size <= 0xffffffff;
-  dst.u32be[0] = tag;
-  dst.u32le[4] = size;
-  written = 8;
-  return ok;
-}
-end
+fn avi_write_chunk(dst:mutbytes, tag size:word) -> written:word
+  n = dst.len
+  guard 8 <= n
+  guard size <= 0xffffffff
+  dst.u32be[0] = tag
+  dst.u32le[4] = size
+  written = 8
 
-proc avi_write_idx1 in dst:mutbytes tag:word key:word pos:word size:word written?:word ok = written err =
-surface frame {
-  let n:word, flag:word, track:word, kind:word;
-  invoke avi_stream_tag(tag, track, kind) ?;
-  guard key <= 1;
-  guard pos <= 0xffffffff;
-  guard size <= 0xffffffff;
-  n = dst.len;
-  guard 16 <= n;
-  shl(flag, key, 4);
-  dst.u32be[0] = tag;
-  dst.u32le[4] = flag;
-  dst.u32le[8] = pos;
-  dst.u32le[12] = size;
-  written = 16;
-  return ok;
-}
-end
+fn avi_write_idx1(dst:mutbytes, tag key pos size:word) -> written:word
+  let track kind:word
+  track, kind = avi_stream_tag(tag)?
+  guard key <= 1
+  guard pos <= 0xffffffff
+  guard size <= 0xffffffff
+  n = dst.len
+  guard 16 <= n
+  flag = key <<% 4
+  dst.u32be[0] = tag
+  dst.u32le[4] = flag
+  dst.u32le[8] = pos
+  dst.u32le[12] = size
+  written = 16
 
-proc avi_write_leaf in dst:mutbytes offset:word size:word key:word written?:word ok = written err =
-surface frame {
-  let n:word, flags:word;
-  n = dst.len;
-  guard 8 <= n;
-  guard offset <= 0xffffffff;
-  guard size <= 0x7fffffff;
-  guard key <= 1;
-  flags = key ^ 1;
-  shl(flags, flags, 31);
-  flags = flags +% size;
-  dst.u32le[0] = offset;
-  dst.u32le[4] = flags;
-  written = 8;
-  return ok;
-}
-end
+fn avi_write_leaf(dst:mutbytes, offset size key:word) -> written:word
+  n = dst.len
+  guard 8 <= n
+  guard offset <= 0xffffffff
+  guard size <= 0x7fffffff
+  guard key <= 1
+  flags = key ^ 1
+  flags <<%= 31
+  flags +%= size
+  dst.u32le[0] = offset
+  dst.u32le[4] = flags
+  written = 8
 
-proc avi_write_super in dst:mutbytes offset:word span:word ticks:word written?:word ok = written err =
-surface frame {
-  let n:word;
-  n = dst.len;
-  guard 16 <= n;
-  guard offset <= 0x7fffffffffffffff;
-  guard 32 <= span;
-  guard span <= 0xffffffff;
-  guard ticks <= 0xffffffff;
-  dst.u64le[0] = offset;
-  dst.u32le[8] = span;
-  dst.u32le[12] = ticks;
-  written = 16;
-  return ok;
-}
-end
+fn avi_write_super(dst:mutbytes, offset span ticks:word) -> written:word
+  n = dst.len
+  guard 16 <= n
+  guard offset <= 0x7fffffffffffffff
+  guard 32 <= span
+  guard span <= 0xffffffff
+  guard ticks <= 0xffffffff
+  dst.u64le[0] = offset
+  dst.u32le[8] = span
+  dst.u32le[12] = ticks
+  written = 16
 
-proc avi_write_odml in dst:mutbytes type:word count:word tag:word base:word written?:word ok = written err =
-surface frame {
-  let n:word, st:word, kind:word, width:word;
-  n = dst.len;
-  guard 24 <= n;
-  invoke avi_stream_tag(tag, st, kind) ?;
-  guard count <= 0xffffffff;
-  if type == 1 {
-    width = 2;
-    goto emit;
-  }
-  guard type == 0;
-  guard base == 0;
-  width = 4;
-emit:
-  dst.u16le[0] = width;
-  dst[2] = 0;
-  dst[3] = type;
-  dst.u32le[4] = count;
-  dst.u32be[8] = tag;
-  dst.u64le[12] = base;
-  dst.u32le[20] = 0;
-  written = 24;
-  return ok;
-}
-end
+fn avi_write_odml(dst:mutbytes, type count tag base:word) -> written:word
+  let st kind:word
+  n = dst.len
+  guard 24 <= n
+  st, kind = avi_stream_tag(tag)?
+  guard count <= 0xffffffff
+  if type == 1
+    width = 2
+    goto emit
+  guard type == 0
+  guard base == 0
+  width = 4
+  emit:
+  dst.u16le[0] = width
+  dst[2] = 0
+  dst[3] = type
+  dst.u32le[4] = count
+  dst.u32be[8] = tag
+  dst.u64le[12] = base
+  dst.u32le[20] = 0
+  written = 24
 
 # Header counters and pipe placeholders for FFmpeg's registered AVI muxer.
-proc avi_main_values in dst:mutbytes bytes_per_second:word seekable:word frames:word written?:word ok = written err =
-surface frame {
-  let n:word, flags:word;
-  n = dst.len;
-  guard 56 <= n;
-  guard bytes_per_second <= 0x7fffffff;
-  guard frames <= 0xffffffff;
-  guard seekable <= 1;
-  shl(flags, seekable, 4);
-  flags = flags +% 0x900;
-  dst.u32le[4] = bytes_per_second;
-  dst.u32le[12] = flags;
-  dst.u32le[16] = frames;
-  written = 56;
-  return ok;
-}
-end
+fn avi_main_values(dst:mutbytes, bytes_per_second seekable frames:word) -> written:word
+  n = dst.len
+  guard 56 <= n
+  guard bytes_per_second <= 0x7fffffff
+  guard frames <= 0xffffffff
+  guard seekable <= 1
+  flags = seekable <<% 4
+  flags +%= 0x900
+  dst.u32le[4] = bytes_per_second
+  dst.u32le[12] = flags
+  dst.u32le[16] = frames
+  written = 56
 
-proc avi_stream_values in dst:mutbytes kind:word seekable:word count:word largest:word written?:word ok = written err =
-surface frame {
-  let n:word, frames:word, suggested:word;
-  n = dst.len;
-  guard 56 <= n;
-  guard count <= 0xffffffff;
-  guard largest <= 0x7fffffff;
-  if seekable == 1 {
-    frames = count;
-    suggested = largest;
-    goto emit;
-  }
-  guard seekable == 0;
-  frames = 0x40000000;
-  if kind == 1 {
-    suggested = 0x100000;
-    goto emit;
-  }
-  guard kind == 2;
-  suggested = 0x3000;
-emit:
-  dst.u32le[32] = frames;
-  dst.u32le[36] = suggested;
-  written = 56;
-  return ok;
-}
-end
+fn avi_stream_values(dst:mutbytes, kind seekable count largest:word) -> written:word
+  n = dst.len
+  guard 56 <= n
+  guard count <= 0xffffffff
+  guard largest <= 0x7fffffff
+  if seekable == 1
+    frames = count
+    suggested = largest
+    goto emit
+  guard seekable == 0
+  frames = 0x40000000
+  if kind == 1
+    suggested = 0x100000
+    goto emit
+  guard kind == 2
+  suggested = 0x3000
+  emit:
+  dst.u32le[32] = frames
+  dst.u32le[36] = suggested
+  written = 56
 
 # avidec estimates a missing codec bitrate only when the index covers the file
 # and indexed packet lengths explain its occupied extent.
-proc avi_index_coverage in file:word last:word total:word covered?:word ok = covered err =
-surface frame {
-  let rounded:word, lower:word, upper:word, nine:word, ten:word, near:word;
-  guard file <= 0x7fffffffffffffff;
-  guard last <= file;
-  guard total <= file;
-  nine = 9;
-  ten = 10;
-  near = 5;
-  invoke av_rescale_rnd(file, nine, ten, near, rounded) ?;
-  guard rounded <= last -> density, no;
-density:
-  near = 0;
-  invoke av_rescale_rnd(total, nine, ten, near, upper) ?;
-  invoke av_rescale_rnd(last, nine, ten, near, lower) ?;
-  guard upper <= last -> lower_bound, no;
-lower_bound:
-  guard lower <= total -> yes, no;
-yes:
-  covered = 1;
-  return ok;
-no:
-  covered = 0;
-  return ok;
-}
-end
+fn avi_index_coverage(file last total:word) -> covered:word
+  let rounded lower upper:word
+  guard file <= 0x7fffffffffffffff
+  guard last <= file
+  guard total <= file
+  nine = 9
+  ten = 10
+  near = 5
+  invoke av_rescale_rnd(file, nine, ten, near, rounded) ?
+  guard rounded <= last else no
+  near = 0
+  invoke av_rescale_rnd(total, nine, ten, near, upper) ?
+  invoke av_rescale_rnd(last, nine, ten, near, lower) ?
+  guard upper <= last else no
+  guard lower <= total else no
+  return 1
+  no:
+  covered = 0
 
-proc avi_index_bitrate in bytes:word first:word last:word scale:word rate:word bitrate?:word ok = bitrate err =
-surface frame {
-  let ticks:word, den:word, num:word, near:word, value:word, cap:word, rem:word;
-  guard first < last;
-  guard 0 < scale;
-  guard rate <= 0x7fffffff;
-  ticks = last -% first;
-  divmod(cap, rem, 0x7fffffffffffffff, scale) ?;
-  guard ticks <= cap;
-  den = ticks *% scale;
-  num = rate *% 8;
-  near = 5;
-  invoke av_rescale_rnd(bytes, num, den, near, value) ?;
-  guard value <= 0x7fffffffffffffff;
-  bitrate = value;
-  return ok;
-}
-end
+fn avi_index_bitrate(bytes first last scale rate:word) -> bitrate:word
+  let value:word
+  guard first < last
+  guard 0 < scale
+  guard rate <= 0x7fffffff
+  ticks = last -% first
+  divmod(cap, rem, 0x7fffffffffffffff, scale) ?
+  guard ticks <= cap
+  den = ticks *% scale
+  num = rate *% 8
+  near = 5
+  invoke av_rescale_rnd(bytes, num, den, near, value) ?
+  guard value <= 0x7fffffffffffffff
+  bitrate = value

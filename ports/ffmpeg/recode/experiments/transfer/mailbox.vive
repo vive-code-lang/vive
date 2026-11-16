@@ -1,52 +1,22 @@
 # One owner manipulates this sequential queue. Its calls neither lock nor wake workers.
 resource Mailbox<T> cells:slots<T>
 
-proc mailbox_new<T> in box?:Mailbox<T> ok box err -
-surface frame {
-  let cells:slots<T>, count:word;
-  count = 1;
-  slots.init(cells, count) ?;
-  pack(box, cells);
-  return ok;
-}
-end
+fn mailbox_new<T>() -> box:Mailbox<T>
+  let cells:slots<T>
+  count = 1
+  slots.init(cells, count) ?
+  pack(box, cells)
 
-proc try_send<T> in box:Mailbox<T> item:T ok box err box item
-surface frame {
-  let cells:slots<T>, i:word;
-  unpack(box, cells);
-  i = 0;
-  slots.put(cells, i, item) else refused;
-  pack(box, cells);
-  return ok;
-refused:
-  pack(box, cells);
-  return err;
-}
-end
+fn try_send<T>(edit box:Mailbox<T>, take item:T) ! item
+  with edit box as cells
+    i = 0
+    slots.put(cells, i, item) ?
 
-proc try_receive<T> in box:Mailbox<T> item?:T ok box item err box
-surface frame {
-  let cells:slots<T>, i:word;
-  unpack(box, cells);
-  i = 0;
-  slots.take(cells, i, item) else refused;
-  pack(box, cells);
-  return ok;
-refused:
-  pack(box, cells);
-  return err;
-}
-end
+fn try_receive<T>(edit box:Mailbox<T>) -> item:T
+  with edit box as cells
+    i = 0
+    slots.take(cells, i, item) ?
 
-proc close_empty<T> in box:Mailbox<T> ok - err box
-surface frame {
-  let cells:slots<T>;
-  unpack(box, cells);
-  slots.release_empty(cells) else pending;
-  return ok;
-pending:
-  pack(box, cells);
-  return err;
-}
-end
+fn close_empty<T>(take box:Mailbox<T>) ! box
+  with move box as cells
+    slots.release_empty(cells) ?

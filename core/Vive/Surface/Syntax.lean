@@ -194,6 +194,7 @@ structure Cursor where
   moduleLimits : Bool := false
   statementHeads : StatementHeads := {}
   placeNames : Std.HashSet String := {}
+  logicalFrame : Bool := false
   blockDepth : Nat := 0
   deriving Inhabited
 
@@ -257,7 +258,7 @@ def typeRef : Parse TypeRef := do
   return .result ok err
 
 private def precedence (s : String) : Nat :=
-  if s.utf8ByteSize > 2 then 0 else
+  if s == "<<%" || s == ">>%" then 9 else if s.utf8ByteSize > 2 then 0 else
   match s.front with
   | '|' => if s == "||" then 1 else 6
   | '&' => if s == "&&" then 2 else 8
@@ -322,11 +323,38 @@ private def closeBlock (opening : Token) : Parse Bool := do
 private def checkDepth (depth budget : Nat) (what : String) : Parse Unit := do
   if (← get).moduleLimits && depth > budget then parseError (← peek) "S_LIMIT" (what ++ " nesting budget exceeded")
 
+/-- Angle brackets introduce call type arguments only when the balanced
+    closing bracket is followed by an argument list. Otherwise < is comparison. -/
+private def applicationName (root : Token) : Parse Token := do
+  let c ← get
+  if !c.logicalFrame || (← peek).text != "<" then return root
+  let mut pos := c.pos
+  let mut nesting := 0
+  let mut parts := #[root.text]
+  while pos < c.tokens.size do
+    let x := c.tokens[pos]!.text
+    if x == "<" then nesting := nesting+1
+    else if x == ">" then nesting := nesting-1
+    else if x == ">>" then nesting := nesting-2
+    else if !Identifier.valid x && x != "," then return root
+    parts := parts.push x
+    pos := pos+1
+    if nesting == 0 then
+      if c.tokens[pos]?.any (·.text == "(") then
+        set {c with pos}
+        return {root with text := String.join parts.toList}
+      return root
+  return root
+
 mutual
   partial def expression (minimum : Nat := 1) (depth : Nat := 0) : Parse Expr := do
     checkDepth depth 48 "expression"
     let t ← peek
-    let spelling := if (← get).placeNames.contains t.text then "" else t.text
+    let c ← get
+    let spelling := if c.placeNames.contains t.text then "" else t.text
+    if c.logicalFrame && ["edit","move","&"].contains spelling && (← peekAt 1).text != "(" then
+      discard take
+      return .unary t (← expression 12 (depth+1))
     let first : Expr ← match spelling with
       | "!" | "-" => do discard take; pure (.unary t (← expression 12 (depth+1)))
       | "await" => do discard take; pure (.awaitTask t (← expression 12 (depth+1)))
@@ -334,9 +362,10 @@ mutual
       | "true" | "false" => do discard take; pure (.boolean t.toSite (t.text == "true"))
       | "(" => do discard take; let e ← expression 1 (depth+1); expect ")"; pure e
       | _ => do
-        if t.text.front.isDigit then discard take; pure (.literal t.toSite (← number t))
+        if c.logicalFrame && t.text.startsWith "\"" then discard take; pure (.name t)
+        else if t.text.front.isDigit then discard take; pure (.literal t.toSite (← number t))
         else
-          let root ← identifier
+          let root ← applicationName (← identifier)
           let mut fields := #[]
           while ← accept "." do fields := fields.push (← identifier)
           if ← accept "(" then
@@ -367,6 +396,26 @@ mutual
     let mut comparisons := #[]
     repeat
       let op ← peek
+      if c.logicalFrame && op.text == "in" && minimum <= 4 then
+        if comparisons.contains 4 then syntaxError op "comparison operators require explicit grouping"
+        comparisons := comparisons.push 4
+        discard take
+        if ← accept "[" then
+          let mut args := #[lhs]
+          unless ← accept "]" do
+            repeat
+              let literal ← take
+              unless literal.text.front.isDigit do syntaxError literal "expected a literal set member"
+              args := args.push (.literal literal.toSite (← number literal))
+              if ← accept "]" then break
+              expect ","
+          lhs := .call {op with text := "in []"} args
+        else
+          let low ← expression 5 (depth+1)
+          expect ".."
+          let high ← expression 5 (depth+1)
+          lhs := .call {op with text := "in .."} #[lhs,low,high]
+        continue
       let power := precedence op.text
       if power < minimum then break
       if power == 3 || power == 4 then

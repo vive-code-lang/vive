@@ -4,166 +4,111 @@ import utf8.vive
 # A scalar occupies its active payload. Text owns the packed bytes directly.
 private variant Field = Null | Integer bits:word | Boolean flag:word | Text text:PackedBytes
 
-proc field_null in field?:Field ok field err -
-surface frame {
-  return(field, Null);
-}
-end
+fn field_null() -> field:Field
+  return Null()
 
 # Integer words carry the signed 64-bit two's-complement bit pattern.
-proc field_integer in bits:word field?:Field ok = field err =
-surface frame {
-  let value:word;
-  dup(value, bits);
-  return(field, Integer, value);
-}
-end
+fn field_integer(edit bits:word) -> field:Field
+  let value:word
+  dup(value, bits)
+  return Integer(move value)
 
-proc field_boolean in flag:word field?:Field ok = field err =
-surface frame {
-  let value:word;
-  guard flag <= 1;
-  dup(value, flag);
-  return(field, Boolean, value);
-}
-end
+fn field_boolean(edit flag:word) -> field:Field
+  let value:word
+  guard flag <= 1
+  dup(value, flag)
+  return Boolean(move value)
 
-private proc packed_field in src:bytes field?:Field ok = field err =
-surface frame {
-  let size:word, text:PackedBytes;
-  size = src.len;
-  invoke packed_from(src, 0, size, text) ?;
-  return(field, Text, text);
-}
-end
+private fn packed_field(edit src:bytes) -> field:Field
+  let size:word, text:PackedBytes
+  size = src.len
+  invoke packed_from(src, 0, size, text) ?
+  return Text(move text)
 
-proc field_text in src:bytes limit:word field?:Field ok = field err =
-surface frame {
-  let size:word;
-  size = src.len;
-  guard size <= limit;
-  invoke valid_utf8(src) ?;
-  invoke packed_field(src, field) ?;
-  return ok;
-}
-end
+fn field_text(edit src:bytes, limit:word) -> field:Field
+  size = src.len
+  guard size <= limit
+  valid_utf8(src)?
+  invoke packed_field(src, field) ?
 
-proc read_null in field:ref<Field> ok = err =
-surface frame {
-  case(field, Null) ?;
-  return ok;
-}
-end
+fn read_null(edit field:ref<Field>)
+  case(field, Null) ?
 
-proc read_integer in field:ref<Field> value?:word ok = value err =
-surface frame {
-  let bits:ref<word>;
-  case(field, Integer, bits) ?;
-  dup(value, bits);
-  return ok;
-}
-end
+fn read_integer(edit field:ref<Field>) -> value:word
+  let bits:ref<word>
+  case(field, Integer, bits) ?
+  dup(value, bits)
 
-proc read_boolean in field:ref<Field> value?:word ok = value err =
-surface frame {
-  let flag:ref<word>;
-  case(field, Boolean, flag) ?;
-  dup(value, flag);
-  return ok;
-}
-end
+fn read_boolean(edit field:ref<Field>) -> value:word
+  let flag:ref<word>
+  case(field, Boolean, flag) ?
+  dup(value, flag)
 
-private proc text_ref in field:ref<Field> text?:ref<PackedBytes>@field ok field text err field
-surface frame {
-  case(field, Text, text) ?;
-  return ok;
-}
-end
+private fn text_ref(edit field:ref<Field>) -> text:ref<PackedBytes>@field
+  case(field, Text, text) ?
 
-proc text_length in field:ref<Field> size?:word ok = size err =
-surface frame {
-  let text:ref<PackedBytes>;
-  invoke text_ref(field, text) ?;
-  invoke packed_len(text, size) ?;
-  return ok;
-}
-end
+fn text_length(edit field:ref<Field>) -> size:word
+  let text:ref<PackedBytes>
+  invoke text_ref(field, text) ?
+  size = packed_len(edit text)?
 
-proc text_byte in field:ref<Field> index:word byte?:word ok = byte err =
-surface frame {
-  let text:ref<PackedBytes>;
-  invoke text_ref(field, text) ?;
-  invoke packed_get(text, index, byte) ?;
-  return ok;
-}
-end
+fn text_byte(edit field:ref<Field>, index:word) -> byte:word
+  let text:ref<PackedBytes>
+  invoke text_ref(field, text) ?
+  byte = packed_get(edit text, index)?
 
-proc field_copy in source:ref<Field> scratch:mutbytes copy?:Field ok = copy err =
-surface frame {
-  let scalar:ref<word>, value:word, text:ref<PackedBytes>, size:word;
-  match(source, Null, ->, null, |, Integer, scalar, ->, integer, |, Boolean, scalar, ->, boolean, |, Text, text, ->, clone_text);
-null:
-  return(copy, Null);
-integer:
-  dup(value, scalar);
-  return(copy, Integer, value);
-boolean:
-  dup(value, scalar);
-  return(copy, Boolean, value);
-clone_text:
-  invoke packed_len(text, size) ?;
-  invoke packed_write(text, scratch, 0) ?;
-  invoke packed_field(scratch[0,size], copy) ?;
-  return ok;
-}
-end
+fn field_copy(edit source:ref<Field>, edit scratch:mutbytes) -> copy:Field
+  let scalar:ref<word>, value:word, text:ref<PackedBytes>, size:word
+  match(source, Null, ->, null, |, Integer, scalar, ->, integer, |, Boolean, scalar, ->, boolean, |, Text, text, ->, clone_text)
+  null:
+  return Null()
+  integer:
+  dup(value, scalar)
+  return Integer(move value)
+  boolean:
+  dup(value, scalar)
+  return Boolean(move value)
+  clone_text:
+  invoke packed_len(text, size) ?
+  invoke packed_write(text, scratch, 0) ?
+  invoke packed_field(scratch[0,size], copy) ?
 
-proc field_same_kind in left:ref<Field> right:ref<Field> ok = err =
-surface frame {
-  let scalar:ref<word>, text:ref<PackedBytes>;
-  match(left, Null, ->, null, |, Integer, scalar, ->, integer, |, Boolean, scalar, ->, boolean, |, Text, text, ->, string);
-null:
-  case(right, Null) -> same, different;
-integer:
-  case(right, Integer, scalar) -> same, different;
-boolean:
-  case(right, Boolean, scalar) -> same, different;
-string:
-  case(right, Text, text) -> same, different;
-same:
-  return ok;
-different:
-  return err;
-}
-end
+fn field_same_kind(edit left right:ref<Field>)
+  let scalar:ref<word>, text:ref<PackedBytes>
+  match(left, Null, ->, null, |, Integer, scalar, ->, integer, |, Boolean, scalar, ->, boolean, |, Text, text, ->, string)
+  null:
+  case(right, Null) -> same, different
+  integer:
+  case(right, Integer, scalar) -> same, different
+  boolean:
+  case(right, Boolean, scalar) -> same, different
+  string:
+  case(right, Text, text) -> same, different
+  same:
+  return
+  different:
+  fail
 
 # Comparing unlike fields refuses before publishing an equality result.
-proc field_equal in left:ref<Field> right:ref<Field> equal?:word ok = equal err =
-surface frame {
-  let scalar:ref<word>, l:ref<PackedBytes>, r:ref<PackedBytes>, x:word, y:word;
-  match(left, Null, ->, null, |, Integer, scalar, ->, integer, |, Boolean, scalar, ->, boolean, |, Text, l, ->, text);
-null:
-  invoke read_null(right) ?;
-  equal = 1;
-  return ok;
-integer:
-  invoke read_integer(right, y) ?;
-  goto words;
-boolean:
-  invoke read_boolean(right, y) ?;
-words:
-  dup(x, scalar);
-  equal = x == y;
-  return ok;
-text:
-  invoke text_ref(right, r) ?;
-  invoke packed_len(l, x) ?;
-  invoke packed_len(r, y) ?;
-  guard x == y else different_size;
-  invoke packed_starts_with(l, r, equal) ?;
-  return ok;
-different_size:
-  equal = 0;
-  return ok;
-}
-end
+fn field_equal(edit left right:ref<Field>) -> equal:word
+  let scalar:ref<word>, l r:ref<PackedBytes>, x y:word
+  match(left, Null, ->, null, |, Integer, scalar, ->, integer, |, Boolean, scalar, ->, boolean, |, Text, l, ->, text)
+  null:
+  read_null(edit right)?
+  return 1
+  integer:
+  y = read_integer(edit right)?
+  goto words
+  boolean:
+  y = read_boolean(edit right)?
+  words:
+  dup(x, scalar)
+  return x == y
+  text:
+  invoke text_ref(right, r) ?
+  x = packed_len(edit l)?
+  y = packed_len(edit r)?
+  guard x == y else different_size
+  return packed_starts_with(edit l, edit r)?
+  different_size:
+  equal = 0

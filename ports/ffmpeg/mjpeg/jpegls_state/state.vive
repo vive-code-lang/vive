@@ -2,140 +2,106 @@
 import ../../../../core/std/byte_ranges.vive
 
 # ISO/IEC 14495-1 initializes all 367 contexts at the start of a scan or restart.
-proc jls_parameters in maxval:word near:word twonear?:word range?:word qbpp?:word bpp?:word limit?:word seed?:word ok = twonear range qbpp bpp limit seed err =
-surface frame {
-  let n:word, unused:word, leading:word, width:word, step:word, q:word, bits:word, bound:word;
-  shl(step, near, 1);
-  step = step +% 1;
-  n = maxval +% step;
-  n = n -% 1;
-  divmod(q, unused, n, step) ?;
-  twonear = step;
-  clz(leading, q);
-  bits = 64 -% leading;
-  qbpp = bits;
-  range = q +% 1;
-  clz(leading, maxval);
-  width = 64 -% leading;
-  select.lt(bpp, width, 2, 2, width);
-  select.lt(width, bpp, 8, 8, bpp);
-  bound = bpp +% width;
-  shl(bound, bound, 1);
-  limit = bound -% bits;
-  n = range +% 32;
-  n = n >> 6;
-  select.lt(seed, n, 2, 2, n);
-  return ok;
-}
-end
+fn jls_parameters(maxval near:word) -> twonear range qbpp bpp limit seed:word
+  step = near <<% 1
+  step +%= 1
+  n = maxval +% step -% 1
+  divmod(q, unused, n, step) ?
+  twonear = step
+  clz(leading, q)
+  bits = 64 -% leading
+  qbpp = bits
+  range = q +% 1
+  clz(leading, maxval)
+  width = 64 -% leading
+  select.lt(bpp, width, 2, 2, width)
+  select.lt(width, bpp, 8, 8, bpp)
+  bound = bpp +% width
+  bound <<%= 1
+  limit = bound -% bits
+  n = range +% 32 >> 6
+  select.lt(seed, n, 2, 2, n)
 
-private proc jls_fill32 in dst:mutbytes big:word value:word ok = err =
-surface frame {
-  let n:word, at:word;
-  n = dst.len;
-  at = 0;
-  guard big == 0 -> little, native_big;
-little:
-  guard at < n else done;
-  dst.u32le[at] = value;
-  at = at +% 4;
-  goto little;
-native_big:
-  guard at < n else done;
-  dst.u32be[at] = value;
-  at = at +% 4;
-  goto native_big;
-done:
-  return ok;
-}
-end
+private fn jls_fill32(dst:mutbytes, big value:word)
+  n = dst.len
+  at = 0
+  guard big == 0 else native_big
+  little:
+  guard at < n else done
+  dst.u32le[at] = value
+  at +%= 4
+  goto little
+  native_big:
+  guard at < n else done
+  dst.u32be[at] = value
+  at +%= 4
+  goto native_big
+  done:
 
-proc jls_contexts in sums:mutbytes biases:mutbytes corrections:mutbytes counts:mutbytes runs:mutbytes big:word seed:word ok = err =
-surface frame {
-  let n:word;
-  invoke jls_fill32(sums, big, seed) ?;
-  invoke jls_fill32(counts, big, 1) ?;
-  n = biases.len;
-  invoke byte_fill(biases, 0, n, 0) ?;
-  n = corrections.len;
-  invoke byte_fill(corrections, 0, n, 0) ?;
-  n = runs.len;
-  invoke byte_fill(runs, 0, n, 0) ?;
-  return ok;
-}
-end
+fn jls_contexts(edit sums biases corrections counts runs:mutbytes, big seed:word)
+  jls_fill32(sums, big, seed)?
+  jls_fill32(counts, big, 1)?
+  n = biases.len
+  invoke byte_fill(biases, 0, n, 0) ?
+  n = corrections.len
+  invoke byte_fill(corrections, 0, n, 0) ?
+  n = runs.len
+  invoke byte_fill(runs, 0, n, 0) ?
 
 # An out-of-range default threshold falls back to the lower bound, even
 # when the candidate exceeds MAXVAL. Explicit nonzero thresholds survive.
-private proc jls_threshold in current:word large:word factor:word base:word basic:word slope:word near:word lower:word maxval:word out?:word ok = out err =
-surface frame {
-  let candidate:word, scaled:word, unused:word;
-  guard current == 0 else keep;
-  scaled = slope *% near;
-  if large != 0 {
-    candidate = basic -% base;
-    candidate = candidate *% factor;
-    candidate = candidate +% base;
-    candidate = candidate +% scaled;
-    goto clip;
-  }
-  divmod(candidate, unused, basic, factor) ?;
-  candidate = candidate +% scaled;
-  select.lt(candidate, candidate, base, base, candidate);
-clip:
-  guard lower <= candidate else fallback;
-  guard candidate <= maxval else fallback;
-  out = candidate;
-  return ok;
-fallback:
-  out = lower;
-  return ok;
-keep:
-  out = current;
-  return ok;
-}
-end
+private fn jls_threshold(current large factor base basic slope near lower maxval:word) -> out:word
+  guard current == 0 else keep
+  scaled = slope *% near
+  if large != 0
+    candidate = (basic -% base) *% factor +% base +% scaled
+    goto clip
+  divmod(candidate, unused, basic, factor) ?
+  candidate +%= scaled
+  select.lt(candidate, candidate, base, base, candidate)
+  clip:
+  guard lower <= candidate else fallback
+  guard candidate <= maxval else fallback
+  return candidate
+  fallback:
+  return lower
+  keep:
+  out = current
 
-proc jls_reset in bpp:word near:word all:word maximum:word first:word second:word third:word reset:word maxval?:word t1?:word t2?:word t3?:word period?:word ok = maxval t1 t2 t3 period err =
-surface frame {
-  let a:word, b:word, c:word, large:word, factor:word, n:word, unused:word, low:word, max:word, frequency:word, one:word, two:word, three:word;
-  max = maximum;
-  a = first;
-  b = second;
-  c = third;
-  frequency = reset;
-  if all != 0 {
-    a = 0;
-    b = 0;
-    c = 0;
-    frequency = 0;
-    goto maximum_from_depth;
-  }
-  guard max == 0 -> maximum_from_depth, factor_kind;
-maximum_from_depth:
-  shl(max, 1, bpp);
-  max = max -% 1;
-factor_kind:
-  if !(max < 128) {
-    large = 1;
-    select.lt(n, max, 4095, max, 4095);
-    n = n +% 128;
-    factor = n >> 8;
-    goto thresholds;
-  }
-  large = 0;
-  n = max +% 1;
-  divmod(factor, unused, 256, n) ?;
-thresholds:
-  low = near +% 1;
-  invoke jls_threshold(a, large, factor, 2, 3, 3, near, low, max, one) ?;
-  invoke jls_threshold(b, large, factor, 3, 7, 5, near, one, max, two) ?;
-  invoke jls_threshold(c, large, factor, 4, 21, 7, near, two, max, three) ?;
-  maxval = max;
-  t1 = one;
-  t2 = two;
-  t3 = three;
-  select.eq(period, frequency, 0, 64, frequency);
-  return ok;
-}
-end
+fn jls_reset(bpp near all maximum first second third reset:word) -> maxval t1 t2 t3 period:word
+  let one two three:word
+  max = maximum
+  a = first
+  b = second
+  c = third
+  frequency = reset
+  if all != 0
+    a = 0
+    b = 0
+    c = 0
+    frequency = 0
+    goto maximum_from_depth
+  guard max == 0 else factor_kind
+  maximum_from_depth:
+  max = 1 <<% bpp
+  max -%= 1
+  factor_kind:
+  if max >= 128
+    large = 1
+    select.lt(n, max, 4095, max, 4095)
+    n +%= 128
+    factor = n >> 8
+    goto thresholds
+  large = 0
+  n = max +% 1
+  divmod(factor, unused, 256, n) ?
+  thresholds:
+  low = near +% 1
+  invoke jls_threshold(a, large, factor, 2, 3, 3, near, low, max, one) ?
+  invoke jls_threshold(b, large, factor, 3, 7, 5, near, one, max, two) ?
+  invoke jls_threshold(c, large, factor, 4, 21, 7, near, two, max, three) ?
+  maxval = max
+  t1 = one
+  t2 = two
+  t3 = three
+  select.eq(period, frequency, 0, 64, frequency)

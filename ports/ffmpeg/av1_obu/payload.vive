@@ -12,280 +12,218 @@ surface -> pos {
 end
 
 # FFmpeg consumes the padded value on both complete and truncated fields.
-private proc av1_field in src:bytes pos:word cap:word width:word value:word ok = err =
-surface frame {
-  let field:word;
-  invoke bits_peek_u8(src, pos, width, field) else advance;
-advance:
-  value = field;
-  invoke av1_advance(pos, cap, width) ?;
-  return ok;
-}
-end
+private fn av1_field(src:bytes, edit pos:word, cap width:word, edit value:word)
+  let field:word
+  invoke bits_peek_u8(src, pos, width, field) else advance
+  advance:
+  value = field
+  invoke av1_advance(pos, cap, width) ?
 
 # The AV1 color syntax changes at 12-bit professional, monochrome and RGB.
-private proc av1_color in src:bytes pos:word cap:word profile:word depth?:word mono?:word chroma_x?:word chroma_y?:word position?:word description?:word primaries?:word transfer?:word matrix?:word range?:word ok = depth mono chroma_x chroma_y position description primaries transfer matrix range err =
-surface frame {
-  let parsed_depth:word, parsed_mono:word, parsed_chroma_x:word, parsed_chroma_y:word, parsed_position:word, parsed_description:word, parsed_primaries:word, parsed_transfer:word, parsed_matrix:word, parsed_range:word, high:word, twelve:word;
-  high = 0;
-  parsed_description = 0;
-  parsed_matrix = 0;
-  parsed_primaries = 0;
-  parsed_transfer = 0;
-  twelve = 0;
-  parsed_mono = 0;
-  parsed_chroma_x = 0;
-  parsed_chroma_y = 0;
-  parsed_position = 0;
-  parsed_range = 0;
-  invoke av1_field(src, pos, cap, 1, high) ?;
-  guard profile == 2 -> professional, depth_value;
-professional:
-  guard high == 0 -> depth_value, twelve_bit;
-twelve_bit:
-  invoke av1_field(src, pos, cap, 1, twelve) ?;
-depth_value:
-  parsed_depth = high +% twelve;
-  shl(parsed_depth, parsed_depth, 1);
-  parsed_depth = parsed_depth +% 8;
-  if profile != 1 {
-    invoke av1_field(src, pos, cap, 1, parsed_mono) ?;
-  }
-  invoke av1_field(src, pos, cap, 1, parsed_description) ?;
-  if parsed_description != 0 {
-    invoke av1_field(src, pos, cap, 8, parsed_primaries) ?;
-    invoke av1_field(src, pos, cap, 8, parsed_transfer) ?;
-    invoke av1_field(src, pos, cap, 8, parsed_matrix) ?;
-    goto layout;
-  }
-  parsed_primaries = 2;
-  parsed_transfer = 2;
-  parsed_matrix = 2;
-layout:
-  if parsed_mono == 1 {
-    invoke av1_field(src, pos, cap, 1, parsed_range) ?;
-    parsed_chroma_x = 1;
-    parsed_chroma_y = 1;
-    goto done;
-  }
-  guard parsed_primaries == 1 -> rgb_transfer, color_range;
-rgb_transfer:
-  guard parsed_transfer == 13 -> rgb_matrix, color_range;
-rgb_matrix:
-  guard parsed_matrix == 0 -> uv_delta, color_range;
-color_range:
-  invoke av1_field(src, pos, cap, 1, parsed_range) ?;
-  if profile == 0 {
-    parsed_chroma_x = 1;
-    parsed_chroma_y = 1;
-    goto chroma_position;
-  }
-  guard profile == 1 -> uv_delta, professional_chroma;
-professional_chroma:
-  if twelve == 0 {
-    parsed_chroma_x = 1;
-    goto uv_delta;
-  }
-  invoke av1_field(src, pos, cap, 1, parsed_chroma_x) ?;
-  guard parsed_chroma_x == 0 -> uv_delta, subsample_y;
-subsample_y:
-  invoke av1_field(src, pos, cap, 1, parsed_chroma_y) ?;
-  guard parsed_chroma_y == 0 -> uv_delta, chroma_position;
-chroma_position:
-  invoke av1_field(src, pos, cap, 2, parsed_position) ?;
-uv_delta:
-  invoke av1_advance(pos, cap, 1) ?;
-done:
-  depth = parsed_depth;
-  mono = parsed_mono;
-  chroma_x = parsed_chroma_x;
-  chroma_y = parsed_chroma_y;
-  position = parsed_position;
-  description = parsed_description;
-  primaries = parsed_primaries;
-  transfer = parsed_transfer;
-  matrix = parsed_matrix;
-  range = parsed_range;
-  return ok;
-}
-end
+private fn av1_color(src:bytes, edit pos:word, cap profile:word) -> depth mono chroma_x chroma_y position description primaries transfer matrix range:word
+  high = 0
+  parsed_description = 0
+  parsed_matrix = 0
+  parsed_primaries = 0
+  parsed_transfer = 0
+  twelve = 0
+  parsed_mono = 0
+  parsed_chroma_x = 0
+  parsed_chroma_y = 0
+  parsed_position = 0
+  parsed_range = 0
+  invoke av1_field(src, pos, cap, 1, high) ?
+  guard profile == 2 else depth_value
+  guard high != 0 else depth_value
+  invoke av1_field(src, pos, cap, 1, twelve) ?
+  depth_value:
+  parsed_depth = high +% twelve
+  parsed_depth <<%= 1
+  parsed_depth +%= 8
+  if profile != 1
+    invoke av1_field(src, pos, cap, 1, parsed_mono) ?
+  invoke av1_field(src, pos, cap, 1, parsed_description) ?
+  if parsed_description != 0
+    static for item in [parsed_primaries, parsed_transfer, parsed_matrix]
+      invoke av1_field(src, pos, cap, 8, item) ?
+    goto layout
+  parsed_primaries = 2
+  parsed_transfer = 2
+  parsed_matrix = 2
+  layout:
+  if parsed_mono == 1
+    invoke av1_field(src, pos, cap, 1, parsed_range) ?
+    parsed_chroma_x = 1
+    parsed_chroma_y = 1
+    goto done
+  guard parsed_primaries == 1 else color_range
+  guard parsed_transfer == 13 else color_range
+  guard parsed_matrix != 0 else uv_delta
+  color_range:
+  invoke av1_field(src, pos, cap, 1, parsed_range) ?
+  if profile == 0
+    parsed_chroma_x = 1
+    parsed_chroma_y = 1
+    goto chroma_position
+  guard profile != 1 else uv_delta
+  if twelve == 0
+    parsed_chroma_x = 1
+    goto uv_delta
+  invoke av1_field(src, pos, cap, 1, parsed_chroma_x) ?
+  guard parsed_chroma_x != 0 else uv_delta
+  invoke av1_field(src, pos, cap, 1, parsed_chroma_y) ?
+  guard parsed_chroma_y != 0 else uv_delta
+  chroma_position:
+  invoke av1_field(src, pos, cap, 2, parsed_position) ?
+  uv_delta:
+  invoke av1_advance(pos, cap, 1) ?
+  done:
+  depth = parsed_depth
+  mono = parsed_mono
+  chroma_x = parsed_chroma_x
+  chroma_y = parsed_chroma_y
+  position = parsed_position
+  description = parsed_description
+  primaries = parsed_primaries
+  transfer = parsed_transfer
+  matrix = parsed_matrix
+  range = parsed_range
 
-private proc av1_uvlc in src:bytes pos:word limit:word cap:word ok = err =
-surface frame {
-  let zeros:word, bit:word, before:word;
-  bit = 0;
-  zeros = 0;
-scan:
-  guard pos == limit -> suffix, read;
-read:
-  before = pos;
-  invoke av1_field(src, pos, cap, 1, bit) ?;
-  guard bit == 1 -> suffix, zero;
-zero:
-  zeros = zeros +% 1;
-  guard before < pos -> scan, suffix;
-suffix:
-  if zeros < 32 {
-    invoke av1_advance(pos, cap, zeros) ?;
-  }
-  return ok;
-}
-end
+private fn av1_uvlc(src:bytes, edit pos:word, limit cap:word)
+  bit = 0
+  zeros = 0
+  scan:
+  guard pos != limit else suffix
+  before = pos
+  invoke av1_field(src, pos, cap, 1, bit) ?
+  guard bit != 1 else suffix
+  zeros +%= 1
+  guard before >= pos else scan
+  suffix:
+  if zeros < 32
+    invoke av1_advance(pos, cap, zeros) ?
 
-private proc av1_operating_points in src:bytes pos:word limit:word cap:word level:word tier:word ok = err =
-surface frame {
-  let parsed_level:word, parsed_tier:word, model:word, delay_width:word, initial_display:word, last:word, i:word, flag:word, n:word, op_level:word, op_tier:word;
-  flag = 0;
-  initial_display = 0;
-  last = 0;
-  op_level = 0;
-  op_tier = 0;
-  parsed_level = 0;
-  parsed_tier = 0;
-  model = 0;
-  delay_width = 0;
-  invoke av1_field(src, pos, cap, 1, flag) ?;
-  guard flag == 0 -> display, timing;
-timing:
-  invoke av1_advance(pos, cap, 64) ?;
-  invoke av1_field(src, pos, cap, 1, flag) ?;
-  if flag != 0 {
-    invoke av1_uvlc(src, pos, limit, cap) ?;
-  }
-  invoke av1_field(src, pos, cap, 1, model) ?;
-  guard model == 0 -> display, model_fields;
-model_fields:
-  invoke av1_field(src, pos, cap, 5, delay_width) ?;
-  delay_width = delay_width +% 1;
-  invoke av1_advance(pos, cap, 42) ?;
-display:
-  invoke av1_field(src, pos, cap, 1, initial_display) ?;
-  invoke av1_field(src, pos, cap, 5, last) ?;
-  i = 0;
-point:
-  invoke av1_advance(pos, cap, 12) ?;
-  invoke av1_field(src, pos, cap, 5, op_level) ?;
-  op_tier = 0;
-  if 7 < op_level {
-    invoke av1_field(src, pos, cap, 1, op_tier) ?;
-  }
-  guard model == 0 -> display_flag, delay_flag;
-delay_flag:
-  invoke av1_field(src, pos, cap, 1, flag) ?;
-  guard flag == 0 -> display_flag, delays;
-delays:
-  shl(n, delay_width, 1);
-  n = n +% 1;
-  invoke av1_advance(pos, cap, n) ?;
-display_flag:
-  guard initial_display == 0 -> keep, read_display;
-read_display:
-  invoke av1_field(src, pos, cap, 1, flag) ?;
-  guard flag == 0 -> keep, display_delay;
-display_delay:
-  invoke av1_advance(pos, cap, 4) ?;
-keep:
-  if i == 0 {
-    parsed_level = op_level;
-    parsed_tier = op_tier;
-  }
-  if i != last {
-    i = i +% 1;
-    goto point;
-  }
-  level = parsed_level;
-  tier = parsed_tier;
-  return ok;
-}
-end
+private fn av1_operating_points(src:bytes, edit pos:word, limit cap:word, edit level tier:word)
+  flag = 0
+  initial_display = 0
+  last = 0
+  op_level = 0
+  op_tier = 0
+  parsed_level = 0
+  parsed_tier = 0
+  model = 0
+  delay_width = 0
+  invoke av1_field(src, pos, cap, 1, flag) ?
+  guard flag != 0 else display
+  invoke av1_advance(pos, cap, 64) ?
+  invoke av1_field(src, pos, cap, 1, flag) ?
+  if flag != 0
+    av1_uvlc(src, edit pos, limit, cap)?
+  invoke av1_field(src, pos, cap, 1, model) ?
+  guard model != 0 else display
+  invoke av1_field(src, pos, cap, 5, delay_width) ?
+  delay_width +%= 1
+  invoke av1_advance(pos, cap, 42) ?
+  display:
+  invoke av1_field(src, pos, cap, 1, initial_display) ?
+  invoke av1_field(src, pos, cap, 5, last) ?
+  i = 0
+  point:
+  invoke av1_advance(pos, cap, 12) ?
+  invoke av1_field(src, pos, cap, 5, op_level) ?
+  op_tier = 0
+  if 7 < op_level
+    invoke av1_field(src, pos, cap, 1, op_tier) ?
+  guard model != 0 else display_flag
+  invoke av1_field(src, pos, cap, 1, flag) ?
+  guard flag != 0 else display_flag
+  n = delay_width <<% 1
+  n +%= 1
+  invoke av1_advance(pos, cap, n) ?
+  display_flag:
+  guard initial_display != 0 else keep
+  invoke av1_field(src, pos, cap, 1, flag) ?
+  guard flag != 0 else keep
+  invoke av1_advance(pos, cap, 4) ?
+  keep:
+  if i == 0
+    parsed_level = op_level
+    parsed_tier = op_tier
+  if i != last
+    i +%= 1
+    goto point
+  level = parsed_level
+  tier = parsed_tier
 
-private proc av1_sequence_tools in src:bytes pos:word cap:word reduced:word ok = err =
-surface frame {
-  let width:word, height:word, n:word, flag:word, order_hint:word, screen:word;
-  flag = 0;
-  height = 0;
-  order_hint = 0;
-  screen = 0;
-  width = 0;
-  invoke av1_field(src, pos, cap, 4, width) ?;
-  invoke av1_field(src, pos, cap, 4, height) ?;
-  n = width +% height;
-  n = n +% 2;
-  invoke av1_advance(pos, cap, n) ?;
-  guard reduced == 1 -> intra, frame_id;
-frame_id:
-  invoke av1_field(src, pos, cap, 1, flag) ?;
-  guard flag == 0 -> intra, frame_id_lengths;
-frame_id_lengths:
-  invoke av1_advance(pos, cap, 7) ?;
-intra:
-  invoke av1_advance(pos, cap, 3) ?;
-  guard reduced == 1 -> restoration, inter;
-inter:
-  invoke av1_advance(pos, cap, 4) ?;
-  invoke av1_field(src, pos, cap, 1, order_hint) ?;
-  if order_hint != 0 {
-    invoke av1_advance(pos, cap, 2) ?;
-  }
-  invoke av1_field(src, pos, cap, 1, screen) ?;
-  guard screen == 1 -> choose_integer, force_screen;
-force_screen:
-  invoke av1_field(src, pos, cap, 1, screen) ?;
-  guard screen == 0 -> order_width, choose_integer;
-choose_integer:
-  invoke av1_field(src, pos, cap, 1, flag) ?;
-  guard flag == 0 -> force_integer, order_width;
-force_integer:
-  invoke av1_advance(pos, cap, 1) ?;
-order_width:
-  guard order_hint == 0 -> restoration, order_bits;
-order_bits:
-  invoke av1_advance(pos, cap, 3) ?;
-restoration:
-  invoke av1_advance(pos, cap, 3) ?;
-  return ok;
-}
-end
+private fn av1_sequence_tools(src:bytes, edit pos:word, cap reduced:word)
+  flag = 0
+  height = 0
+  order_hint = 0
+  screen = 0
+  width = 0
+  invoke av1_field(src, pos, cap, 4, width) ?
+  invoke av1_field(src, pos, cap, 4, height) ?
+  n = width +% height +% 2
+  invoke av1_advance(pos, cap, n) ?
+  guard reduced != 1 else intra
+  invoke av1_field(src, pos, cap, 1, flag) ?
+  guard flag != 0 else intra
+  invoke av1_advance(pos, cap, 7) ?
+  intra:
+  invoke av1_advance(pos, cap, 3) ?
+  guard reduced != 1 else restoration
+  invoke av1_advance(pos, cap, 4) ?
+  invoke av1_field(src, pos, cap, 1, order_hint) ?
+  if order_hint != 0
+    invoke av1_advance(pos, cap, 2) ?
+  invoke av1_field(src, pos, cap, 1, screen) ?
+  guard screen != 1 else choose_integer
+  invoke av1_field(src, pos, cap, 1, screen) ?
+  guard screen != 0 else order_width
+  choose_integer:
+  invoke av1_field(src, pos, cap, 1, flag) ?
+  guard flag == 0 else order_width
+  invoke av1_advance(pos, cap, 1) ?
+  order_width:
+  guard order_hint != 0 else restoration
+  invoke av1_advance(pos, cap, 3) ?
+  restoration:
+  invoke av1_advance(pos, cap, 3) ?
 
 # A truncated sequence still publishes its parsed parameters. Keep the final
 # logical length status separate from the thirteen fields.
-proc av1_sequence_payload in src:bytes limit:word profile?:word level?:word tier?:word depth?:word mono?:word chroma_x?:word chroma_y?:word position?:word description?:word primaries?:word transfer?:word matrix?:word range?:word valid?:word ok = profile level tier depth mono chroma_x chroma_y position description primaries transfer matrix range valid err =
-surface frame {
-  let parsed_profile:word, parsed_level:word, parsed_tier:word, parsed_depth:word, parsed_mono:word, parsed_chroma_x:word, parsed_chroma_y:word, parsed_position:word, parsed_description:word, parsed_primaries:word, parsed_transfer:word, parsed_matrix:word, parsed_range:word, parsed_valid:word, pos:word, cap:word, reduced:word;
-  parsed_level = 0;
-  parsed_profile = 0;
-  parsed_tier = 0;
-  reduced = 0;
-  pos = 0;
-  cap = limit +% 8;
-  invoke av1_field(src, pos, cap, 3, parsed_profile) ?;
-  invoke av1_advance(pos, cap, 1) ?;
-  invoke av1_field(src, pos, cap, 1, reduced) ?;
-  if reduced == 1 {
-    invoke av1_field(src, pos, cap, 5, parsed_level) ?;
-    parsed_tier = 0;
-    goto tools;
-  }
-  invoke av1_operating_points(src, pos, limit, cap, parsed_level, parsed_tier) ?;
-tools:
-  invoke av1_sequence_tools(src, pos, cap, reduced) ?;
-  invoke av1_color(src, pos, cap, parsed_profile, parsed_depth, parsed_mono, parsed_chroma_x, parsed_chroma_y, parsed_position, parsed_description, parsed_primaries, parsed_transfer, parsed_matrix, parsed_range) ?;
-  invoke av1_advance(pos, cap, 1) ?;
-  parsed_valid = pos == limit;
-  profile = parsed_profile;
-  level = parsed_level;
-  tier = parsed_tier;
-  depth = parsed_depth;
-  mono = parsed_mono;
-  chroma_x = parsed_chroma_x;
-  chroma_y = parsed_chroma_y;
-  position = parsed_position;
-  description = parsed_description;
-  primaries = parsed_primaries;
-  transfer = parsed_transfer;
-  matrix = parsed_matrix;
-  range = parsed_range;
-  valid = parsed_valid;
-  return ok;
-}
-end
+fn av1_sequence_payload(src:bytes, limit:word) -> profile level tier depth mono chroma_x chroma_y position description primaries transfer matrix range valid:word
+  let parsed_depth parsed_mono parsed_chroma_x parsed_chroma_y parsed_position parsed_description parsed_primaries parsed_transfer parsed_matrix parsed_range:word
+  parsed_level = 0
+  parsed_profile = 0
+  parsed_tier = 0
+  reduced = 0
+  pos = 0
+  cap = limit +% 8
+  invoke av1_field(src, pos, cap, 3, parsed_profile) ?
+  invoke av1_advance(pos, cap, 1) ?
+  invoke av1_field(src, pos, cap, 1, reduced) ?
+  if reduced == 1
+    invoke av1_field(src, pos, cap, 5, parsed_level) ?
+    parsed_tier = 0
+    goto tools
+  av1_operating_points(src, edit pos, limit, cap, edit parsed_level, edit parsed_tier)?
+  tools:
+  av1_sequence_tools(src, edit pos, cap, reduced)?
+  parsed_depth, parsed_mono, parsed_chroma_x, parsed_chroma_y, parsed_position, parsed_description, parsed_primaries, parsed_transfer, parsed_matrix, parsed_range = av1_color(src, edit pos, cap, parsed_profile)?
+  invoke av1_advance(pos, cap, 1) ?
+  parsed_valid = pos == limit
+  profile = parsed_profile
+  level = parsed_level
+  tier = parsed_tier
+  depth = parsed_depth
+  mono = parsed_mono
+  chroma_x = parsed_chroma_x
+  chroma_y = parsed_chroma_y
+  position = parsed_position
+  description = parsed_description
+  primaries = parsed_primaries
+  transfer = parsed_transfer
+  matrix = parsed_matrix
+  range = parsed_range
+  valid = parsed_valid

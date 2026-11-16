@@ -4,31 +4,25 @@ import linear.vive
 
 # Update a counter on an existing document. The caller supplies this operation's
 # signed increment and nonce, regardless of whether this field has a prior head.
-proc document_counter_increment in version:bytes name:bytes increment:word nonce:word old_field:bytes field_priority:word old_parent:bytes document_priority:word field:mutbytes parent:mutbytes work:mutbytes field_size?:word parent_size?:word ok = field_size parent_size err =
-surface frame {
-  let old_size:word, value_size:word, entries:word, next:word, at:word, size:word, total:word;
-  guard field_priority < 0xffffffffffffffff;
-  guard document_priority < 0xffffffffffffffff;
-  invoke cbor_int_at(work, 0, increment, value_size) ?;
-  old_size = old_field.len;
-  if old_size == 0 {
-    guard field_priority == 0;
-    entries = 1;
-    goto field_block;
-  }
-  entries = 2;
-field_block:
-  next = field_priority +% 1;
-  invoke counter_delta_block(entries, name, version, work[0,value_size], nonce, next, field, at) ?;
-  if old_size == 0 {
-    size = at;
-    goto parent_block;
-  }
-  invoke previous_head_at(field, at, old_field, work[0,136], size) ?;
-parent_block:
-  invoke update_composite(version, name, field[0,size], old_parent, document_priority, parent, work, total) ?;
-  field_size = size;
-  parent_size = total;
-  return ok;
-}
-end
+fn document_counter_increment(version name:bytes, increment nonce:word, old_field:bytes, field_priority:word, old_parent:bytes, document_priority:word, edit field parent work:mutbytes) -> field_size parent_size:word
+  let value_size at total:word
+  guard field_priority < 0xffffffffffffffff
+  guard document_priority < 0xffffffffffffffff
+  invoke cbor_int_at(work, 0, increment, value_size) ?
+  old_size = old_field.len
+  if old_size == 0
+    guard field_priority == 0
+    entries = 1
+    goto field_block
+  entries = 2
+  field_block:
+  next = field_priority +% 1
+  invoke counter_delta_block(entries, name, version, work[0,value_size], nonce, next, field, at) ?
+  if old_size == 0
+    size = at
+    goto parent_block
+  invoke previous_head_at(field, at, old_field, work[0,136], size) ?
+  parent_block:
+  invoke update_composite(version, name, field[0,size], old_parent, document_priority, parent, work, total) ?
+  field_size = size
+  parent_size = total

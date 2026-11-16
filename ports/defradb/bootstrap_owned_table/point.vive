@@ -1,125 +1,109 @@
 import table.vive
 
-private proc seeded in target:word sibling:word first:word kept:word table?:Table ok = table err =
-surface frame {
-  let input:owner;
-  invoke table_create(table) else refused;
-  owner.from(input, first) else drop_table;
-  invoke table_insert(table, target, input) else drop_both;
-  owner.store(input, 0, kept) else drop_both;
-  invoke table_insert(table, sibling, input) else drop_both;
-  drop(input);
-  return ok;
-drop_both:
-  drop(input);
-drop_table:
-  drop(table);
-refused:
-  return err;
-}
-end
+private fn seeded(edit target sibling first:word, kept:word) -> table:Table
+  let input:owner
+  invoke table_create(table) else refused
+  owner.from(input, first) else drop_table
+  invoke table_insert(table, target, input) else drop_both
+  owner.store(input, 0, kept) else drop_both
+  invoke table_insert(table, sibling, input) else drop_both
+  drop(input)
+  return
+  drop_both:
+  drop(input)
+  drop_table:
+  drop(table)
+  refused:
+  fail
 
-private proc read_table in table:Table handle:word field:word value?:word ok = value err =
-surface frame {
-  let view:ref<Table>;
-  ref.local(view, table);
-  invoke table_get(view, handle, field, value) else absent;
-  drop(view);
-  return ok;
-absent:
-  drop(view);
-  return err;
-}
-end
+private fn read_table(edit table:Table, handle field:word) -> value:word
+  let view:ref<Table>
+  ref.local(view, table)
+  invoke table_get(view, handle, field, value) else absent
+  drop(view)
+  return
+  absent:
+  drop(view)
+  fail
 
 # Phase 0 reports update admission. Phases 1, 2, and 4 read after update,
 # delete, and reuse. Phase 3 checks the vacant and out-of-range refusals.
 # Phase 5 returns the updated first field after a full same-table history.
-proc point in target:word which:word field:word phase:word first:word kept:word next:word tail:word reuse:word result?:word ok = result err =
-surface frame {
-  let table:Table, input:owner, sibling:word, zero:word, outside:word, accepted:word, saved:word, actual:word;
-  zero = 0;
-  outside = 2;
-  sibling = target ^ 1;
-  invoke seeded(target, sibling, first, kept, table) else refused;
-  owner.from(input, next, tail) else drop_table;
-  invoke table_update(table, target, input) else rejected;
-  accepted = 1;
-  goto updated;
-rejected:
-  accepted = 0;
-updated:
-  guard phase == 0 else inspect;
-  result = accepted +% 0;
-  goto finish;
-inspect:
-  owner.store(input, 0, reuse) else drop_both;
-  owner.store(input, 1, kept) else drop_both;
-  guard phase == 1 else deleting;
-  goto read;
-deleting:
-  invoke read_table(table, target, zero, saved) else drop_both;
-  invoke table_delete(table, target) else drop_both;
-  guard phase == 2 else vacant;
-  goto read;
-vacant:
-  invoke table_delete(table, target) else empty_delete;
-  goto drop_both;
-empty_delete:
-  invoke table_update(table, target, input) else empty_update;
-  goto drop_both;
-empty_update:
-  invoke table_delete(table, outside) else outside_delete;
-  goto drop_both;
-outside_delete:
-  invoke table_update(table, outside, input) else outside_update;
-  goto drop_both;
-outside_update:
-  guard phase == 3 else reinsert;
-  result = 1;
-  goto finish;
-reinsert:
-  invoke table_insert(table, target, input) else drop_both;
-  guard phase == 4 else verify;
-read:
-  invoke read_table(table, which, field, result) else drop_both;
-  goto finish;
-verify:
-  guard phase == 5 else drop_both;
-  invoke read_table(table, target, zero, actual) else drop_both;
-  guard actual == reuse else drop_both;
-  drop(actual);
-  invoke read_table(table, sibling, zero, actual) else drop_both;
-  guard actual == kept else drop_both;
-  result = saved +% 0;
-finish:
-  drop(input);
-  drop(table);
-  return ok;
-drop_both:
-  drop(input);
-drop_table:
-  drop(table);
-refused:
-  return err;
-}
-end
+fn point(edit target:word, which field phase:word, edit first:word, kept:word, edit next tail:word, reuse:word) -> result:word
+  let table:Table, input:owner, saved actual:word
+  zero = 0
+  outside = 2
+  sibling = target ^ 1
+  invoke seeded(target, sibling, first, kept, table) else refused
+  owner.from(input, next, tail) else drop_table
+  invoke table_update(table, target, input) else rejected
+  accepted = 1
+  goto updated
+  rejected:
+  accepted = 0
+  updated:
+  guard phase == 0 else inspect
+  result = accepted +% 0
+  goto finish
+  inspect:
+  owner.store(input, 0, reuse) else drop_both
+  owner.store(input, 1, kept) else drop_both
+  guard phase == 1 else deleting
+  goto read
+  deleting:
+  invoke read_table(table, target, zero, saved) else drop_both
+  invoke table_delete(table, target) else drop_both
+  guard phase == 2 else vacant
+  goto read
+  vacant:
+  invoke table_delete(table, target) else empty_delete
+  goto drop_both
+  empty_delete:
+  invoke table_update(table, target, input) else empty_update
+  goto drop_both
+  empty_update:
+  invoke table_delete(table, outside) else outside_delete
+  goto drop_both
+  outside_delete:
+  invoke table_update(table, outside, input) else outside_update
+  goto drop_both
+  outside_update:
+  guard phase == 3 else reinsert
+  result = 1
+  goto finish
+  reinsert:
+  invoke table_insert(table, target, input) else drop_both
+  guard phase == 4 else verify
+  read:
+  invoke read_table(table, which, field, result) else drop_both
+  goto finish
+  verify:
+  guard phase == 5 else drop_both
+  invoke read_table(table, target, zero, actual) else drop_both
+  guard actual == reuse else drop_both
+  drop(actual)
+  invoke read_table(table, sibling, zero, actual) else drop_both
+  guard actual == kept else drop_both
+  result = saved +% 0
+  finish:
+  drop(input)
+  drop(table)
+  return
+  drop_both:
+  drop(input)
+  drop_table:
+  drop(table)
+  refused:
+  fail
 
-proc main in result?:word ok result err -
-surface frame {
-  let target:word, which:word, field:word, phase:word, first:word, kept:word, next:word, tail:word, reuse:word;
-  target = 0;
-  which = 0;
-  field = 0;
-  phase = 5;
-  first = 11;
-  kept = 29;
-  next = 71;
-  tail = 73;
-  reuse = 89;
-  invoke point(target, which, field, phase, first, kept, next, tail, reuse, result) else refused;
-  return ok;
-refused:
-  return err;
-}
-end
+fn main() -> result:word
+  target = 0
+  which = 0
+  field = 0
+  phase = 5
+  first = 11
+  kept = 29
+  next = 71
+  tail = 73
+  reuse = 89
+  result = point(edit target, which, field, phase, edit first, kept, edit next, edit tail, reuse)?

@@ -2,49 +2,37 @@ import page.vive
 
 # Per in-progress page: lace count, body bytes, start and last sample
 # granules, CONT flags, 255 laces and 65,025 body bytes.
-proc ogg_batch_init in state:mutbytes capacity?:word ok = capacity err =
-surface frame {
-  let n:word;
-  n = state.len;
-  guard 65320 <= n;
-  state.u64le[0] = 0;
-  state.u64le[8] = 0;
-  state.u64le[16] = 0;
-  state.u64le[24] = 0xffffffffffffffff;
-  state.u64le[32] = 0;
-  capacity = 65025;
-  return ok;
-}
-end
+fn ogg_batch_init(state:mutbytes) -> capacity:word
+  n = state.len
+  guard 65320 <= n
+  state.u64le[0] = 0
+  state.u64le[8] = 0
+  state.u64le[16] = 0
+  state.u64le[24] = 0xffffffffffffffff
+  state.u64le[32] = 0
+  capacity = 65025
 
-private proc ogg_copy in src:bytes dst:mutbytes n:word ok = err =
-surface frame {
-  let p:word, left:word, v:word, cap:word;
-  cap = src.len;
-  guard n <= cap;
-  cap = dst.len;
-  guard n <= cap;
-  p = 0;
-  left = n;
-group:
-  guard 8 <= left -> word, tail;
-word:
-  v = src.u64le[p];
-  dst.u64le[p] = v;
-  p = p +% 8;
-  left = left -% 8;
-  goto group;
-tail:
-  if left != 0 {
-    v = src[p];
-    dst[p] = v;
-    p = p +% 1;
-    left = left -% 1;
-    goto tail;
-  }
-  return ok;
-}
-end
+private fn ogg_copy(src:bytes, dst:mutbytes, n:word)
+  cap = src.len
+  guard n <= cap
+  cap = dst.len
+  guard n <= cap
+  p = 0
+  left = n
+  group:
+  guard 8 <= left else tail
+  v = src.u64le[p]
+  dst.u64le[p] = v
+  p +%= 8
+  left -%= 8
+  goto group
+  tail:
+  if left != 0
+    v = src[p]
+    dst[p] = v
+    p +%= 1
+    left -%= 1
+    goto tail
 
 # FFmpeg compares independently rounded microsecond times, including a
 # start granule of -1 after an entirely unfinished page.
@@ -58,161 +46,130 @@ surface {
 }
 end
 
-private proc ogg_page_due in start:word end:word rate:word span:word due?:word ok = due err =
-surface frame {
-  let a:word, b:word, one:word, elapsed:word;
-  guard span == 0 -> no, timed;
-timed:
-  guard end == 0xffffffffffffffff -> no, possible;
-possible:
-  invoke ogg_sample_time(end, rate, b) ?;
-  if start == 0xffffffffffffffff {
-    one = 1;
-    invoke ogg_sample_time(one, rate, a) ?;
-    elapsed = b +% a;
-    goto compare;
-  }
-  invoke ogg_sample_time(start, rate, a) ?;
-  guard a <= b -> delta, no;
-delta:
-  elapsed = b -% a;
-compare:
-  guard span <= elapsed -> yes, no;
-yes:
-  due = 1;
-  return ok;
-no:
-  due = 0;
-  return ok;
-}
-end
+private fn ogg_page_due(start end rate span:word) -> due:word
+  let a b:word
+  guard span != 0 else no
+  guard end != 0xffffffffffffffff else no
+  invoke ogg_sample_time(end, rate, b) ?
+  if start == 0xffffffffffffffff
+    one = 1
+    invoke ogg_sample_time(one, rate, a) ?
+    elapsed = b +% a
+    goto compare
+  invoke ogg_sample_time(start, rate, a) ?
+  guard a <= b else no
+  elapsed = b -% a
+  compare:
+  guard span <= elapsed else no
+  return 1
+  no:
+  due = 0
 
 # A full packet larger than the remaining body forces a flush before that
 # packet. Otherwise consume as many laces as fit, possibly across pages.
 # If pos and next are equal, either a zero terminator was consumed or the
 # previous page must be flushed before this packet can be retried.
-proc ogg_batch_add in src:bytes state:mutbytes pos:word end:word rate:word span:word eof:word next?:word done?:word flush?:word ok = next done flush err =
-surface frame {
-  let n:word, cap:word, count:word, used:word, room:word, left:word, q:word, tail:word, laces:word, free:word, put:word, bytes:word, terminal:word, final:word, start:word, gp:word, due:word, i:word, at:word, to:word, full:word;
-  cap = state.len;
-  guard 65320 <= cap;
-  n = src.len;
-  guard pos <= n;
-  guard end <= 0x7fffffffffffffff;
-  guard 1 <= rate;
-  guard rate <= 0xfffff;
-  guard eof <= 1;
-  count = state.u64le[0];
-  guard count < 255;
-  used = state.u64le[8];
-  guard used <= 65025;
-  left = n -% pos;
-  room = 65025 -% used;
-  guard pos == 0 -> pressure, copying;
-pressure:
-  guard used == 0 -> copying, enough;
-enough:
-  guard left <= room -> copying, preceding;
-preceding:
-  next = pos;
-  done = 0;
-  flush = 1;
-  return ok;
-copying:
-  divmod(q, tail, left, 255) ?;
-  laces = q +% 1;
-  free = 255 -% count;
-  if laces <= free {
-    put = laces;
-    terminal = 1;
-    bytes = left;
-    final = tail;
-    goto check;
-  }
-  put = free;
-  terminal = 0;
-  bytes = free *% 255;
-  final = 255;
-check:
-  guard bytes <= room;
-  start = state.u64le[16];
-  gp = state.u64le[24];
-  if terminal != 0 {
-    gp = end;
-  }
-  invoke ogg_page_due(start, gp, rate, span, due) ?;
-  guard count == 0 -> continued, lacing;
-continued:
-  guard pos == 0 -> lacing, mark;
-mark:
-  state.u64le[32] = 1;
-lacing:
-  i = 0;
-  at = count +% 40;
-lace:
-  i = i +% 1;
-  if i != put {
-    state[at] = 255;
-    at = at +% 1;
-    goto lace;
-  }
-  state[at] = final;
-  to = used +% 295;
-  invoke ogg_copy(src[pos,bytes], state[to,bytes], bytes) ?;
-  count = count +% put;
-  used = used +% bytes;
-  state.u64le[0] = count;
-  state.u64le[8] = used;
-  state.u64le[24] = gp;
-  full = 1;
-  guard count == 255 -> result, timed;
-timed:
-  guard due == 1 -> result, last_packet;
-last_packet:
-  full = eof *% terminal;
-result:
-  next = pos +% bytes;
-  done = terminal;
-  flush = full;
-  return ok;
-}
-end
+fn ogg_batch_add(src:bytes, edit state:mutbytes, pos end rate span eof:word) -> next done flush:word
+  let due:word
+  cap = state.len
+  guard 65320 <= cap
+  n = src.len
+  guard pos <= n
+  guard end <= 0x7fffffffffffffff
+  guard 1 <= rate
+  guard rate <= 0xfffff
+  guard eof <= 1
+  count = state.u64le[0]
+  guard count < 255
+  used = state.u64le[8]
+  guard used <= 65025
+  left = n -% pos
+  room = 65025 -% used
+  guard pos == 0 else copying
+  guard used != 0 else copying
+  guard left > room else copying
+  return pos, 0, 1
+  copying:
+  divmod(q, tail, left, 255) ?
+  laces = q +% 1
+  free = 255 -% count
+  if laces <= free
+    put = laces
+    terminal = 1
+    bytes = left
+    final = tail
+    goto check
+  put = free
+  terminal = 0
+  bytes = free *% 255
+  final = 255
+  check:
+  guard bytes <= room
+  start = state.u64le[16]
+  gp = state.u64le[24]
+  if terminal != 0
+    gp = end
+  due = ogg_page_due(start, gp, rate, span)?
+  guard count == 0 else lacing
+  guard pos != 0 else lacing
+  state.u64le[32] = 1
+  lacing:
+  i = 0
+  at = count +% 40
+  lace:
+  i +%= 1
+  if i != put
+    state[at] = 255
+    at +%= 1
+    goto lace
+  state[at] = final
+  to = used +% 295
+  invoke ogg_copy(src[pos,bytes], state[to,bytes], bytes) ?
+  count +%= put
+  used +%= bytes
+  state.u64le[0] = count
+  state.u64le[8] = used
+  state.u64le[24] = gp
+  full = 1
+  guard count != 255 else result
+  guard due != 1 else result
+  full = eof *% terminal
+  result:
+  next = pos +% bytes
+  done = terminal
+  flush = full
 
 # Frame the buffered laces and data, stamp its last completed packet, and
 # reset the page only after the full destination has been admitted.
-proc ogg_batch_seal in state:mutbytes dst:mutbytes serial:word seq:word eos:word next?:word written?:word granule?:word ok = next written granule err =
-surface frame {
-  let cap:word, count:word, used:word, gp:word, flags:word, last:word, head:word, size:word, advance:word;
-  cap = state.len;
-  guard 65320 <= cap;
-  guard eos <= 1;
-  guard serial <= 0xffffffff;
-  guard seq <= 0xffffffff;
-  count = state.u64le[0];
-  guard 0 < count;
-  guard count <= 255;
-  used = state.u64le[8];
-  guard used <= 65025;
-  gp = state.u64le[24];
-  flags = state.u64le[32];
-  guard flags <= 1;
-  shl(last, eos, 2);
-  flags = flags +% last;
-  head = count +% 27;
-  size = head +% used;
-  cap = dst.len;
-  guard size <= cap;
-  invoke ogg_copy(state[40,count], dst[27,count], count) ?;
-  invoke ogg_copy(state[295,used], dst[head,used], used) ?;
-  invoke ogg_seal_page(dst, size, serial, seq, flags, gp, count, advance) ?;
-  state.u64le[0] = 0;
-  state.u64le[8] = 0;
-  state.u64le[16] = gp;
-  state.u64le[24] = 0xffffffffffffffff;
-  state.u64le[32] = 0;
-  next = advance;
-  written = size;
-  granule = gp;
-  return ok;
-}
-end
+fn ogg_batch_seal(edit state dst:mutbytes, serial seq eos:word) -> next written granule:word
+  let advance:word
+  cap = state.len
+  guard 65320 <= cap
+  guard eos <= 1
+  guard serial <= 0xffffffff
+  guard seq <= 0xffffffff
+  count = state.u64le[0]
+  guard 0 < count
+  guard count <= 255
+  used = state.u64le[8]
+  guard used <= 65025
+  gp = state.u64le[24]
+  flags = state.u64le[32]
+  guard flags <= 1
+  last = eos <<% 2
+  flags +%= last
+  head = count +% 27
+  size = head +% used
+  cap = dst.len
+  guard size <= cap
+  invoke ogg_copy(state[40,count], dst[27,count], count) ?
+  invoke ogg_copy(state[295,used], dst[head,used], used) ?
+  advance = ogg_seal_page(edit dst, size, serial, seq, flags, gp, count)?
+  state.u64le[0] = 0
+  state.u64le[8] = 0
+  state.u64le[16] = gp
+  state.u64le[24] = 0xffffffffffffffff
+  state.u64le[32] = 0
+  next = advance
+  written = size
+  granule = gp

@@ -5,188 +5,95 @@ import slice.vive
 private record SliceChunks<T> anchored slice<T> front:word stop:word width:word short:word left:word reverse:word
 private record SliceChunksExact<T> anchored slice<T> front:word stop:word width:word remainder:word left:word reverse:word
 
-private proc chunks_new<T> in data:slice<T> width:word reverse:word iter?:SliceChunks<T>@data ok = iter err =
-surface frame {
-  let front:word, stop:word, size:word, short:word, count:word, extra:word, direction:word;
-  slice.len(stop, data);
-  divmod(count, short, stop, width) else zero;
-  select.eq(extra, short, 0, 0, 1);
-  count = count +% extra;
-  front = 0;
-  size = width;
-  direction = reverse;
-  pack(iter, front, stop, size, short, count, direction);
-  return ok;
-zero:
-  return err;
-}
-end
+private fn chunks_new<T>(edit data:slice<T>, width reverse:word) -> iter:SliceChunks<T>@data
+  slice.len(stop, data)
+  divmod(count, short, stop, width) ?
+  select.eq(extra, short, 0, 0, 1)
+  count +%= extra
+  front = 0
+  size = width
+  direction = reverse
+  pack(iter, front, stop, size, short, count, direction)
 
-private proc chunks_exact_new<T> in data:slice<T> width:word reverse:word iter?:SliceChunksExact<T>@data ok = iter err =
-surface frame {
-  let n:word, front:word, stop:word, size:word, remainder:word, count:word, direction:word;
-  slice.len(n, data);
-  divmod(count, remainder, n, width) else zero;
-  select.eq(front, reverse, 0, 0, remainder);
-  stop = n -% remainder;
-  select.eq(stop, reverse, 0, stop, n);
-  size = width;
-  direction = reverse;
-  pack(iter, front, stop, size, remainder, count, direction);
-  return ok;
-zero:
-  return err;
-}
-end
+private fn chunks_exact_new<T>(edit data:slice<T>, width reverse:word) -> iter:SliceChunksExact<T>@data
+  slice.len(n, data)
+  divmod(count, remainder, n, width) ?
+  select.eq(front, reverse, 0, 0, remainder)
+  stop = n -% remainder
+  select.eq(stop, reverse, 0, stop, n)
+  size = width
+  direction = reverse
+  pack(iter, front, stop, size, remainder, count, direction)
 
 # A next_back call consumes the outstanding short chunk first. A next call
 # reaches it only when it is the final chunk. This holds in both orientations.
-private proc chunks_take<T> in data:slice<T> front:word stop:word width:word short:word count:word reverse:word back:word view?:slice<T>@data ok = view err =
-surface frame {
-  let span:word, size:word, right:word, start:word;
-  guard count == 0 -> empty, pick;
-pick:
-  span = stop -% front;
-  select.lt(size, span, width, span, width);
-  if back != 0 {
-    select.eq(size, short, 0, size, short);
-  }
-  right = reverse ^ back;
-  start = stop -% size;
-  select.eq(start, right, 0, front, start);
-  slice.open(view, data, start, size) else empty;
-  if right == 0 {
-    front = front +% size;
-    goto advance;
-  }
-  stop = start;
-advance:
-  count = count -% 1;
-  select.eq(short, back, 0, short, 0);
-  select.eq(short, count, 0, 0, short);
-  return ok;
-empty:
-  return err;
-}
-end
+private fn chunks_take<T>(edit data:slice<T>, edit front stop:word, width:word, edit short count:word, reverse back:word) -> view:slice<T>@data
+  guard count != 0
+  span = stop -% front
+  select.lt(size, span, width, span, width)
+  if back != 0
+    select.eq(size, short, 0, size, short)
+  right = reverse ^ back
+  start = stop -% size
+  select.eq(start, right, 0, front, start)
+  slice.open(view, data, start, size) ?
+  if right == 0
+    front +%= size
+    goto advance
+  stop = start
+  advance:
+  count -%= 1
+  select.eq(short, back, 0, short, 0)
+  select.eq(short, count, 0, 0, short)
 
-proc slice_chunks_exact_remainder<T> in data:slice<T> iter:SliceChunksExact<T>@data view?:slice<T>@data ok = view err =
-surface frame {
-  let front:word, stop:word, width:word, remainder:word, count:word, reverse:word, n:word, start:word;
-  unpack(iter, front, stop, width, remainder, count, reverse);
-  slice.len(n, data);
-  start = n -% remainder;
-  select.eq(start, reverse, 0, start, 0);
-  slice.open(view, data, start, remainder) else restore;
-  pack(iter, front, stop, width, remainder, count, reverse);
-  return ok;
-restore:
-  pack(iter, front, stop, width, remainder, count, reverse);
-  return err;
-}
-end
+fn slice_chunks_exact_remainder<T>(edit data:slice<T>, edit iter:SliceChunksExact<T>@data) -> view:slice<T>@data
+  with edit iter as front stop width remainder count reverse
+    slice.len(n, data)
+    start = n -% remainder
+    select.eq(start, reverse, 0, start, 0)
+    slice.open(view, data, start, remainder) ?
 
-proc slice_chunks<T> in data:slice<T> width:word iter?:SliceChunks<T>@data ok = iter err =
-surface frame {
-  invoke chunks_new<T>(data, width, 0, iter) ?;
-  return ok;
-}
-end
+static for (kind, value) in [(chunks, 0), (rchunks, 1)]
+  fn slice_{kind}<T>(edit data:slice<T>, width:word) -> iter:SliceChunks<T>@data
+    invoke chunks_new(data, width, value, iter) ?
 
-proc slice_rchunks<T> in data:slice<T> width:word iter?:SliceChunks<T>@data ok = iter err =
-surface frame {
-  invoke chunks_new<T>(data, width, 1, iter) ?;
-  return ok;
-}
-end
+fn slice_chunks_len<T>(data:slice<T>, edit iter:SliceChunks<T>@data) -> n:word
+  with edit iter as front stop width short count reverse
+    n = count
 
-proc slice_chunks_len<T> in data:slice<T> iter:SliceChunks<T>@data n?:word ok = n err =
-surface frame {
-  let front:word, stop:word, width:word, short:word, count:word, reverse:word;
-  unpack(iter, front, stop, width, short, count, reverse);
-  n = count;
-  pack(iter, front, stop, width, short, count, reverse);
-  return ok;
-}
-end
+private fn chunks_step<T>(edit data:slice<T>, edit iter:SliceChunks<T>@data, back:word) -> view:slice<T>@data
+  with edit iter as front stop width short count reverse
+    invoke chunks_take(data, front, stop, width, short, count, reverse, back, view) -> success, empty
+    success:
+    return
+    empty:
+    fail
 
-private proc chunks_step<T> in data:slice<T> iter:SliceChunks<T>@data back:word view?:slice<T>@data ok = view err =
-surface frame {
-  let front:word, stop:word, width:word, short:word, count:word, reverse:word;
-  unpack(iter, front, stop, width, short, count, reverse);
-  invoke chunks_take<T>(data, front, stop, width, short, count, reverse, back, view) -> success, empty;
-success:
-  pack(iter, front, stop, width, short, count, reverse);
-  return ok;
-empty:
-  pack(iter, front, stop, width, short, count, reverse);
-  return err;
-}
-end
+fn slice_chunks_next<T>(edit data:slice<T>, edit iter:SliceChunks<T>@data) -> view:slice<T>@data
+  invoke chunks_step(data, iter, 0, view) ?
 
-proc slice_chunks_next<T> in data:slice<T> iter:SliceChunks<T>@data view?:slice<T>@data ok = view err =
-surface frame {
-  invoke chunks_step<T>(data, iter, 0, view) ?;
-  return ok;
-}
-end
+fn slice_chunks_next_back<T>(edit data:slice<T>, edit iter:SliceChunks<T>@data) -> view:slice<T>@data
+  invoke chunks_step(data, iter, 1, view) ?
 
-proc slice_chunks_next_back<T> in data:slice<T> iter:SliceChunks<T>@data view?:slice<T>@data ok = view err =
-surface frame {
-  invoke chunks_step<T>(data, iter, 1, view) ?;
-  return ok;
-}
-end
+static for (kind, value) in [(chunks, 0), (rchunks, 1)]
+  fn slice_{kind}_exact<T>(edit data:slice<T>, width:word) -> iter:SliceChunksExact<T>@data
+    invoke chunks_exact_new(data, width, value, iter) ?
 
-proc slice_chunks_exact<T> in data:slice<T> width:word iter?:SliceChunksExact<T>@data ok = iter err =
-surface frame {
-  invoke chunks_exact_new<T>(data, width, 0, iter) ?;
-  return ok;
-}
-end
+fn slice_chunks_exact_len<T>(data:slice<T>, edit iter:SliceChunksExact<T>@data) -> n:word
+  with edit iter as front stop width remainder count reverse
+    n = count
 
-proc slice_rchunks_exact<T> in data:slice<T> width:word iter?:SliceChunksExact<T>@data ok = iter err =
-surface frame {
-  invoke chunks_exact_new<T>(data, width, 1, iter) ?;
-  return ok;
-}
-end
+private fn chunks_exact_step<T>(edit data:slice<T>, edit iter:SliceChunksExact<T>@data, back:word) -> view:slice<T>@data
+  with edit iter as front stop width remainder count reverse
+    pending = 0
+    invoke chunks_take(data, front, stop, width, pending, count, reverse, back, view) -> success, empty
+    success:
+    return
+    empty:
+    fail
 
-proc slice_chunks_exact_len<T> in data:slice<T> iter:SliceChunksExact<T>@data n?:word ok = n err =
-surface frame {
-  let front:word, stop:word, width:word, remainder:word, count:word, reverse:word;
-  unpack(iter, front, stop, width, remainder, count, reverse);
-  n = count;
-  pack(iter, front, stop, width, remainder, count, reverse);
-  return ok;
-}
-end
+fn slice_chunks_exact_next<T>(edit data:slice<T>, edit iter:SliceChunksExact<T>@data) -> view:slice<T>@data
+  invoke chunks_exact_step(data, iter, 0, view) ?
 
-private proc chunks_exact_step<T> in data:slice<T> iter:SliceChunksExact<T>@data back:word view?:slice<T>@data ok = view err =
-surface frame {
-  let front:word, stop:word, width:word, remainder:word, count:word, reverse:word, pending:word;
-  unpack(iter, front, stop, width, remainder, count, reverse);
-  pending = 0;
-  invoke chunks_take<T>(data, front, stop, width, pending, count, reverse, back, view) -> success, empty;
-success:
-  pack(iter, front, stop, width, remainder, count, reverse);
-  return ok;
-empty:
-  pack(iter, front, stop, width, remainder, count, reverse);
-  return err;
-}
-end
-
-proc slice_chunks_exact_next<T> in data:slice<T> iter:SliceChunksExact<T>@data view?:slice<T>@data ok = view err =
-surface frame {
-  invoke chunks_exact_step<T>(data, iter, 0, view) ?;
-  return ok;
-}
-end
-
-proc slice_chunks_exact_next_back<T> in data:slice<T> iter:SliceChunksExact<T>@data view?:slice<T>@data ok = view err =
-surface frame {
-  invoke chunks_exact_step<T>(data, iter, 1, view) ?;
-  return ok;
-}
-end
+fn slice_chunks_exact_next_back<T>(edit data:slice<T>, edit iter:SliceChunksExact<T>@data) -> view:slice<T>@data
+  invoke chunks_exact_step(data, iter, 1, view) ?

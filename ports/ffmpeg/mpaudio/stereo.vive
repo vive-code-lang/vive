@@ -17,218 +17,165 @@ private table stereo_lsf_attenuation u32
   0x200000 0x1ae8a0 0x16a09e 0x1306fe 0x100000 0x0d7450 0x0b504f 0x09837f 0x080000
 end
 
-private proc stereo_get in src:bytes at:word big:word ok = err =
-surface frame {
-  if big == 0 {
-    at = src.u32le[at];
-    return ok;
-  }
-  at = src.u32be[at];
-  return ok;
-}
-end
+private fn stereo_get(src:bytes, edit at:word, big:word)
+  if big == 0
+    at = src.u32le[at]
+    return
+  at = src.u32be[at]
 
-private proc stereo_put in dst:mutbytes at:word big:word x:word ok = err =
-surface frame {
-  let bits:word;
-  bits = x & 0xffffffff;
-  if big == 0 {
-    dst.u32le[at] = bits;
-    return ok;
-  }
-  dst.u32be[at] = bits;
-  return ok;
-}
-end
+private fn stereo_put(dst:mutbytes, at big x:word)
+  bits = x & 0xffffffff
+  if big == 0
+    dst.u32le[at] = bits
+    return
+  dst.u32be[at] = bits
 
 # FFmpeg MULLx first casts its input to signed 32 bits. The fixed
 # intensity and normalization coefficients are nonnegative Q23 words.
-private proc stereo_q23 in x:word coeff:word ok = err =
-surface frame {
-  sar(x, x, 0, 32);
-  x = x *% coeff;
-  x = x >> 23;
-  x = x & 0xffffffff;
-  return ok;
-}
-end
+private fn stereo_q23(edit x:word, coeff:word)
+  sar(x, x, 0, 32)
+  x = x *% coeff >> 23 & 0xffffffff
 
-private proc stereo_ms in left:mutbytes right:mutbytes normalized:word big:word ok = err =
-surface frame {
-  let end:word, at:word, x:word, y:word, sum:word, diff:word, coeff:word;
-  end = left.len;
-  at = 0;
-  coeff = 0x5a827a;
-next:
-  x = at;
-  y = at;
-  invoke stereo_get(left, x, big) ?;
-  invoke stereo_get(right, y, big) ?;
-  sum = x +% y;
-  diff = x -% y;
-  if normalized != 0 {
-    invoke stereo_q23(sum, coeff) ?;
-    invoke stereo_q23(diff, coeff) ?;
-  }
-  invoke stereo_put(left, at, big, sum) ?;
-  invoke stereo_put(right, at, big, diff) ?;
-  at = at +% 4;
-  guard at < end -> next, done;
-done:
-  return ok;
-}
-end
+private fn stereo_ms(edit left right:mutbytes, normalized big:word)
+  end = left.len
+  at = 0
+  coeff = 0x5a827a
+  next:
+  x = at
+  y = at
+  stereo_get(left, edit x, big)?
+  stereo_get(right, edit y, big)?
+  sum = x +% y
+  diff = x -% y
+  if normalized != 0
+    stereo_q23(edit sum, coeff)?
+    stereo_q23(edit diff, coeff)?
+  stereo_put(left, at, big, sum)?
+  stereo_put(right, at, big, diff)?
+  at +%= 4
+  guard at >= end else next
 
 # A nonzero right-channel line permanently closes this short window's
 # intensity region. An out-of-range scale factor skips only its own band.
-private proc stereo_band in left:mutbytes right:mutbytes sf:word lsf:word compress:word mode:word big:word bit:word stops:word intensity:word ok = err =
-surface frame {
-  let end:word, at:word, x:word, y:word, k:word, leftGain:word, rightGain:word;
-  let flag:word, limit:word, normalized:word, lines:word;
-  end = right.len;
-  flag = stops & bit;
-  guard flag == 0 -> scan_start, fallback;
-scan_start:
-  at = 0;
-scan:
-  x = right.u32le[at];
-  if x != 0 {
-    stops = stops +% bit;
-    goto fallback;
-  }
-  at = at +% 4;
-  guard at < end -> scan, position;
-position:
-  select.eq(limit, lsf, 0, 7, 16);
-  guard sf < limit -> gains, fallback;
-gains:
-  if lsf == 0 {
-    leftGain = sf;
-    invoke stereo_mpeg1_gain(leftGain) ?;
-    rightGain = 6 -% sf;
-    invoke stereo_mpeg1_gain(rightGain) ?;
-    goto apply;
-  }
-  k = sf +% 1;
-  k = k >> 1;
-  flag = compress & 1;
-  flag = flag +% 1;
-  k = k *% flag;
-  invoke stereo_lsf_attenuation(k) ?;
-  flag = sf & 1;
-  select.eq(leftGain, flag, 0, 0x800000, k);
-  select.eq(rightGain, flag, 0, k, 0x800000);
-apply:
-  lines = end >> 2;
-  intensity = intensity +% lines;
-  at = 0;
-intensity_line:
-  x = at;
-  invoke stereo_get(left, x, big) ?;
-  y = x;
-  invoke stereo_q23(x, leftGain) ?;
-  invoke stereo_q23(y, rightGain) ?;
-  invoke stereo_put(left, at, big, x) ?;
-  invoke stereo_put(right, at, big, y) ?;
-  at = at +% 4;
-  guard at < end -> intensity_line, done;
-fallback:
-  flag = mode & 2;
-  guard flag == 0 -> done, ms;
-ms:
-  normalized = 1;
-  invoke stereo_ms(left, right, normalized, big) ?;
-done:
-  return ok;
-}
-end
+private fn stereo_band(edit left right:mutbytes, sf lsf compress mode big bit:word, edit stops intensity:word)
+  end = right.len
+  flag = stops & bit
+  guard flag == 0 else fallback
+  at = 0
+  scan:
+  x = right.u32le[at]
+  if x != 0
+    stops +%= bit
+    goto fallback
+  at +%= 4
+  guard at >= end else scan
+  select.eq(limit, lsf, 0, 7, 16)
+  guard sf < limit else fallback
+  if lsf == 0
+    leftGain = sf
+    invoke stereo_mpeg1_gain(leftGain) ?
+    rightGain = 6 -% sf
+    invoke stereo_mpeg1_gain(rightGain) ?
+    goto apply
+  k = sf +% 1 >> 1
+  flag = (compress & 1) +% 1
+  k *%= flag
+  invoke stereo_lsf_attenuation(k) ?
+  flag = sf & 1
+  select.eq(leftGain, flag, 0, 0x800000, k)
+  select.eq(rightGain, flag, 0, k, 0x800000)
+  apply:
+  lines = end >> 2
+  intensity +%= lines
+  at = 0
+  intensity_line:
+  x = at
+  stereo_get(left, edit x, big)?
+  y = x
+  stereo_q23(edit x, leftGain)?
+  stereo_q23(edit y, rightGain)?
+  stereo_put(left, at, big, x)?
+  stereo_put(right, at, big, y)?
+  at +%= 4
+  guard at < end -> intensity_line, done
+  fallback:
+  flag = mode & 2
+  guard flag != 0 else done
+  normalized = 1
+  stereo_ms(edit left, edit right, normalized, big)?
+  done:
 
 # The right granule supplies the two channels' band geometry and intensity
 # scale factors. Both 576-word native S32 spectra are mutable and distinct.
 # The result counts the lines whose right-hand value was intensity-derived.
-proc mp3_stereo_fixed in left:mutbytes right:mutbytes factors:bytes rate:word block:word mixed:word lsf:word compress:word mode:word big:word intensityLines?:word ok = intensityLines err =
-surface frame {
-  let n:word, max:word, count:word, stops:word, pos:word, longEnd:word, shortStart:word;
-  let band:word, window:word, idx:word, shortRow:word, longRow:word, width:word, sfBase:word;
-  let begin:word, sf:word, bit:word, flag:word, normalized:word;
-  guard rate <= 8;
-  guard block <= 3;
-  guard mixed <= 1;
-  guard lsf <= 1;
-  select.eq(max, lsf, 0, 15, 511);
-  guard compress <= max;
-  guard mode <= 3;
-  guard big <= 1;
-  n = left.len;
-  guard 2304 <= n;
-  n = right.len;
-  guard 2304 <= n;
-  n = factors.len;
-  guard 40 <= n;
-  count = 0;
-  flag = mode & 1;
-  if flag == 0 {
-    guard mode == 0 -> done, plain_ms;
-  plain_ms:
-    normalized = 0;
-    invoke stereo_ms(left[0,2304], right[0,2304], normalized, big) ?;
-    goto done;
-  }
-  stops = 0;
-  pos = 2304;
-  longEnd = 22;
-  shortStart = 13;
-  guard block == 2 -> short_kind, long_row;
-short_kind:
-  longEnd = 0;
-  shortStart = 0;
-  if mixed != 0 {
-    select.le(longEnd, rate, 2, 8, 6);
-    shortStart = 3;
-  }
-  shortRow = rate *% 13;
-  band = 13;
-short_band:
-  guard band == shortStart -> long_row, short_width;
-short_width:
-  band = band -% 1;
-  width = shortRow +% band;
-  invoke mp3_short_band(width) ?;
-  shl(width, width, 2);
-  select.eq(sfBase, band, 12, 11, band);
-  sfBase = sfBase -% shortStart;
-  sfBase = sfBase *% 3;
-  sfBase = sfBase +% longEnd;
-  window = 3;
-short_window:
-  window = window -% 1;
-  pos = pos -% width;
-  shl(bit, 1, window);
-  idx = sfBase +% window;
-  sf = factors[idx];
-  invoke stereo_band(left[pos,width], right[pos,width], sf, lsf, compress, mode, big, bit, stops, count) ?;
-  guard window == 0 -> short_band, short_window;
-long_row:
-  guard longEnd == 0 -> done, prepare_long;
-prepare_long:
+fn mp3_stereo_fixed(edit left right:mutbytes, factors:bytes, rate block mixed lsf compress mode big:word) -> intensityLines:word
+  guard rate <= 8
+  guard block <= 3
+  guard mixed <= 1
+  guard lsf <= 1
+  select.eq(max, lsf, 0, 15, 511)
+  guard compress <= max
+  guard mode <= 3
+  guard big <= 1
+  n = left.len
+  guard 2304 <= n
+  n = right.len
+  guard 2304 <= n
+  n = factors.len
+  guard 40 <= n
+  count = 0
+  flag = mode & 1
+  if flag == 0
+    guard mode != 0 else done
+    normalized = 0
+    invoke stereo_ms(left[0,2304], right[0,2304], normalized, big) ?
+    goto done
+  stops = 0
+  pos = 2304
+  longEnd = 22
+  shortStart = 13
+  guard block == 2 else long_row
+  longEnd = 0
+  shortStart = 0
+  if mixed != 0
+    select.le(longEnd, rate, 2, 8, 6)
+    shortStart = 3
+  shortRow = rate *% 13
+  band = 13
+  short_band:
+  guard band != shortStart else long_row
+  band -%= 1
+  width = shortRow +% band
+  invoke mp3_short_band(width) ?
+  width <<%= 2
+  select.eq(sfBase, band, 12, 11, band)
+  sfBase = (sfBase -% shortStart) *% 3 +% longEnd
+  window = 3
+  short_window:
+  window -%= 1
+  pos -%= width
+  bit = 1 <<% window
+  idx = sfBase +% window
+  sf = factors[idx]
+  invoke stereo_band(left[pos,width], right[pos,width], sf, lsf, compress, mode, big, bit, stops, count) ?
+  guard window == 0 -> short_band, short_window
+  long_row:
+  guard longEnd != 0 else done
   # A barred short window closes the entire remaining long prefix.
-  select.eq(stops, stops, 0, 0, 1);
-  bit = 1;
-  longRow = rate *% 23;
-  band = longEnd;
-long_band:
-  band = band -% 1;
-  begin = longRow +% band;
-  invoke mp3_long_bands(begin) ?;
-  shl(begin, begin, 3);
-  width = pos -% begin;
-  select.eq(idx, band, 21, 20, band);
-  sf = factors[idx];
-  invoke stereo_band(left[begin,width], right[begin,width], sf, lsf, compress, mode, big, bit, stops, count) ?;
-  pos = begin;
-  guard band == 0 -> done, long_band;
-done:
-  intensityLines = count;
-  return ok;
-}
-end
+  select.eq(stops, stops, 0, 0, 1)
+  bit = 1
+  longRow = rate *% 23
+  band = longEnd
+  long_band:
+  band -%= 1
+  begin = longRow +% band
+  invoke mp3_long_bands(begin) ?
+  begin <<%= 3
+  width = pos -% begin
+  select.eq(idx, band, 21, 20, band)
+  sf = factors[idx]
+  invoke stereo_band(left[begin,width], right[begin,width], sf, lsf, compress, mode, big, bit, stops, count) ?
+  pos = begin
+  guard band == 0 else long_band
+  done:
+  intensityLines = count

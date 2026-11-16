@@ -3,22 +3,18 @@ import requant.vive
 
 # A single source-owned pipeline expands one granule's scalefactors and
 # requantizes its signed Huffman integers into the fixed hybrid filterbank.
-proc mp3_fixed_granule in quant:bytes row:bytes factors:bytes rate:word exps:mutbytes small:bytes shifts:bytes mantissas:bytes work:mutbytes hybrid:mutbytes big:word written?:word ok = written err =
-surface frame {
-  let pairs:word, gain:word, block:word, mixed:word, g0:word, g1:word, g2:word, pre:word, scale:word, n:word, out:word;
-  pairs = row.u16le[2];
-  gain = row.u16le[4];
-  sext(gain, gain, 16);
-  block = row[8];
-  mixed = row[9];
-  g0 = row[13];
-  g1 = row[14];
-  g2 = row[15];
-  pre = row[16];
-  scale = row[17];
-  invoke mp3_exponents(factors, exps, rate, block, mixed, gain, scale, pre, g0, g1, g2, big, n) ?;
-  invoke mp3_requant_fixed(quant, exps, small, shifts, mantissas, work, hybrid, pairs, big, out) ?;
-  written = out;
-  return ok;
-}
-end
+fn mp3_fixed_granule(quant row factors:bytes, rate:word, edit exps:mutbytes, small shifts mantissas:bytes, edit work hybrid:mutbytes, big:word) -> written:word
+  let n out:word
+  pairs = row.u16le[2]
+  gain = row.u16le[4]
+  sext(gain, gain, 16)
+  block = row[8]
+  mixed = row[9]
+  g0 = row[13]
+  g1 = row[14]
+  g2 = row[15]
+  pre = row[16]
+  scale = row[17]
+  n = mp3_exponents(factors, edit exps, rate, block, mixed, edit gain, edit scale, pre, g0, g1, g2, big)?
+  out = mp3_requant_fixed(quant, exps, small, shifts, mantissas, edit work, edit hybrid, pairs, big)?
+  written = out

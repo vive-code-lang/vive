@@ -4,192 +4,157 @@ import ../opus/packet.vive
 # Admission uses the initial complete packet. Opus and other registered audio
 # codecs occupy audio indexes even though this adapter decodes only FLAC.
 # Kind 0 is non-audio/unknown, 1 FLAC, 2 Opus, 3 Vorbis, 4 Speex, 5 legacy.
-private proc ogg_registered_codec in src:bytes kind?:word channels?:word rate?:word bits?:word ok = kind channels rate bits err =
-surface frame {
-  let type:word, n:word, tag:word, v:word, ch:word, hz:word, bps:word, bound:word, count:word, zero:word, skip:word, gain:word;
-  n = src.len;
-  ch = 0;
-  hz = 0;
-  bps = 0;
-  type = 0;
-  guard 4 <= n -> magic, output;
-magic:
-  tag = src.u32be[0];
-  if tag != 0x7f464c41 {
-    guard tag == 0x664c6143 -> legacy, opus;
-  opus:
-    guard tag == 0x4f707573 -> opus_id, vorbis;
-  vorbis:
-    guard tag == 0x01766f72 -> vorbis_id, speex;
-  speex:
-    guard tag == 0x53706565 -> speex_id, ogm;
-  ogm:
-    guard tag == 0x01617564 -> ogm_audio, output;
-  }
-  guard 5 <= n -> flac_last, output;
-flac_last:
-  v = src[4];
-  guard v == 0x43 -> flac, output;
-flac:
-  zero = 0;
-  drop(ch);
-  drop(hz);
-  drop(bps);
-  invoke ogg_flac_ident(src, zero, ch, hz, bps, bound, count) ?;
-  type = 1;
-  goto output;
-legacy:
-  type = 5;
-  goto output;
-opus_id:
-  guard 8 <= n -> opus_magic, output;
-opus_magic:
-  tag = src.u64be[0];
-  guard tag == 0x4f70757348656164 -> opus_header, output;
-opus_header:
-  zero = 0;
-  drop(ch);
-  drop(hz);
-  invoke opus_head(src, zero, n, ch, skip, hz, gain) -> opus_ok, unknown_opus;
-unknown_opus:
+private fn ogg_registered_codec(src:bytes) -> kind channels rate bits:word
+  let bound count skip gain:word
+  n = src.len
+  ch = 0
+  hz = 0
+  bps = 0
+  type = 0
+  guard 4 <= n else output
+  tag = src.u32be[0]
+  if tag != 0x7f464c41
+    guard tag != 0x664c6143 else legacy
+    guard tag != 0x4f707573 else opus_id
+    guard tag != 0x01766f72 else vorbis_id
+    guard tag != 0x53706565 else speex_id
+    guard tag == 0x01617564 -> ogm_audio, output
+  guard 5 <= n else output
+  v = src[4]
+  guard v == 0x43 else output
+  zero = 0
+  drop ch, hz, bps
+  ch, hz, bps, bound, count = ogg_flac_ident(src, zero)?
+  type = 1
+  goto output
+  legacy:
+  type = 5
+  goto output
+  opus_id:
+  guard 8 <= n else output
+  tag = src.u64be[0]
+  guard tag == 0x4f70757348656164 else output
+  zero = 0
+  drop(ch)
+  drop(hz)
+  invoke opus_head(src, zero, n, ch, skip, hz, gain) -> opus_ok, unknown_opus
+  unknown_opus:
   # The Ogg demuxer registers all minor versions/mapping families. Its
   # declared channel count still determines automatic stream selection.
-  guard 19 <= n;
-  v = src[8];
-  guard v < 16;
-  ch = src[9];
-opus_ok:
-  type = 2;
-  hz = 48000;
-  goto output;
-vorbis_id:
-  guard 7 <= n -> vorbis_magic, output;
-vorbis_magic:
-  tag = src.u32be[3];
-  guard tag == 0x72626973 -> vorbis_header, output;
-vorbis_header:
-  guard 30 <= n;
-  v = src.u32le[7];
-  guard v == 0;
-  ch = src[11];
-  guard 0 < ch;
-  hz = src.u32le[12];
-  guard 0 < hz;
-  type = 3;
-  goto output;
-speex_id:
-  guard 8 <= n -> speex_magic, output;
-speex_magic:
-  tag = src.u64be[0];
-  guard tag == 0x5370656578202020 -> speex_header, output;
-speex_header:
-  guard 68 <= n;
-  hz = src.u32le[36];
-  guard 0 < hz;
-  ch = src.u32le[48];
-  guard 1 <= ch;
-  guard ch <= 2;
-  type = 4;
-  goto output;
-ogm_audio:
-  guard 6 <= n -> ogm_magic, output;
-ogm_magic:
-  v = src.u16be[4];
-  guard v == 0x696f -> ogm_header, output;
-ogm_header:
-  ch = src.u16le[45];
-  type = 5;
-output:
-  kind = type;
-  channels = ch;
-  rate = hz;
-  bits = bps;
-  return ok;
-}
-end
+  guard 19 <= n
+  v = src[8]
+  guard v < 16
+  ch = src[9]
+  opus_ok:
+  type = 2
+  hz = 48000
+  goto output
+  vorbis_id:
+  guard 7 <= n else output
+  tag = src.u32be[3]
+  guard tag == 0x72626973 else output
+  guard 30 <= n
+  v = src.u32le[7]
+  guard v == 0
+  ch = src[11]
+  guard 0 < ch
+  hz = src.u32le[12]
+  guard 0 < hz
+  type = 3
+  goto output
+  speex_id:
+  guard 8 <= n else output
+  tag = src.u64be[0]
+  guard tag == 0x5370656578202020 else output
+  guard 68 <= n
+  hz = src.u32le[36]
+  guard 0 < hz
+  ch = src.u32le[48]
+  guard 1 <= ch
+  guard ch <= 2
+  type = 4
+  goto output
+  ogm_audio:
+  guard 6 <= n else output
+  v = src.u16be[4]
+  guard v == 0x696f else output
+  ch = src.u16le[45]
+  type = 5
+  output:
+  kind = type
+  channels = ch
+  rate = hz
+  bits = bps
 
 # table stores a serial and codec-kind word for each registered physical
 # stream, including unsupported video/data. Repeated BOS does not increment
 # either index. Modes are automatic (0), 0:a:N (1), or absolute 0:N (2).
-proc ogg_register in page:bytes table:mutbytes rows:word serial:word mode:word wanted:word best:word next_rows?:word choose?:word score?:word codec?:word audio_index?:word channels?:word rate?:word bits?:word ok = next_rows choose score codec audio_index channels rate bits err =
-surface frame {
-  let cap:word, slots:word, tail:word, i:word, at:word, seen:word, prior:word, index:word, head:word, n:word, idx:word, last:word, gp:word, next:word, len:word, complete:word, stamp:word, kind:word, ch:word, hz:word, bps:word, take:word, new_score:word, candidate:word, new_rows:word;
-  cap = table.len;
-  divmod(slots, tail, cap, 16) ?;
-  guard rows <= slots;
-  guard mode <= 2;
-  i = 0;
-  index = 0;
-  take = 0;
-  new_score = best;
-scan:
-  if i != rows {
-    shl(at, i, 4);
-    seen = table.u64le[at];
-    if seen != serial {
-      at = at +% 8;
-      prior = table.u64le[at];
-      if prior != 0 {
-        index = index +% 1;
-      }
-      i = i +% 1;
-      goto scan;
-    }
-    kind = 0;
-    ch = 0;
-    hz = 0;
-    bps = 0;
-    new_rows = rows;
-    goto output;
-  }
-  guard rows < slots;
-  n = page[26];
-  guard n == 0 -> unidentified, first;
-first:
-  head = n +% 27;
-  idx = 0;
-  last = 0;
-  gp = 0;
-  invoke ogg_piece(page, idx, head, last, gp, next, len, complete, stamp) ?;
-  guard complete == 0 -> unidentified, identify;
-identify:
-  invoke ogg_registered_codec(page[head,len], kind, ch, hz, bps) ?;
-  goto select;
-unidentified:
-  kind = 0;
-  ch = 0;
-  hz = 0;
-  bps = 0;
-select:
-  if mode == 2 {
-    guard wanted == rows -> selected, store;
-  }
-  guard kind == 0 -> store, eligible;
-eligible:
-  if mode == 1 {
-    guard wanted == index -> selected, store;
-  }
-  candidate = ch +% 1;
-  guard best < candidate -> promote, store;
-promote:
-  new_score = candidate;
-selected:
-  take = 1;
-store:
-  shl(at, rows, 4);
-  table.u64le[at] = serial;
-  at = at +% 8;
-  table.u64le[at] = kind;
-  new_rows = rows +% 1;
-output:
-  next_rows = new_rows;
-  choose = take;
-  score = new_score;
-  codec = kind;
-  audio_index = index;
-  channels = ch;
-  rate = hz;
-  bits = bps;
-  return ok;
-}
-end
+fn ogg_register(page:bytes, table:mutbytes, rows serial mode wanted best:word) -> next_rows choose score codec audio_index channels rate bits:word
+  let next len complete stamp:word
+  cap = table.len
+  divmod(slots, tail, cap, 16) ?
+  guard rows <= slots
+  guard mode <= 2
+  i = 0
+  index = 0
+  take = 0
+  new_score = best
+  scan:
+  if i != rows
+    at = i <<% 4
+    seen = table.u64le[at]
+    if seen != serial
+      at +%= 8
+      prior = table.u64le[at]
+      if prior != 0
+        index +%= 1
+      i +%= 1
+      goto scan
+    kind = 0
+    ch = 0
+    hz = 0
+    bps = 0
+    new_rows = rows
+    goto output
+  guard rows < slots
+  n = page[26]
+  guard n != 0 else unidentified
+  head = n +% 27
+  idx = 0
+  last = 0
+  gp = 0
+  invoke ogg_piece(page, idx, head, last, gp, next, len, complete, stamp) ?
+  guard complete != 0 else unidentified
+  invoke ogg_registered_codec(page[head,len], kind, ch, hz, bps) ?
+  goto select
+  unidentified:
+  kind = 0
+  ch = 0
+  hz = 0
+  bps = 0
+  select:
+  if mode == 2
+    guard wanted == rows -> selected, store
+  guard kind != 0 else store
+  if mode == 1
+    guard wanted == index -> selected, store
+  candidate = ch +% 1
+  guard best < candidate else store
+  new_score = candidate
+  selected:
+  take = 1
+  store:
+  at = rows <<% 4
+  table.u64le[at] = serial
+  at +%= 8
+  table.u64le[at] = kind
+  new_rows = rows +% 1
+  output:
+  next_rows = new_rows
+  choose = take
+  score = new_score
+  codec = kind
+  audio_index = index
+  channels = ch
+  rate = hz
+  bits = bps

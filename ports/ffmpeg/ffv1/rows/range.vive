@@ -2,20 +2,15 @@ import lines.vive
 
 # The arithmetic coder owns the per-context probability state. Both directions
 # use the same checked median and unsigned context index before accessing it.
-proc ffv1_range_predict in q:bytes big:word left:word lt:word top:word rt:word ll:word tt:word pred?:word context?:word sign?:word ok = pred context sign err =
-surface frame {
-  let signed:word, estimate:word;
-  invoke ffv1_pixel(q, big, left, lt, top, rt, ll, tt, estimate, signed) ?;
-  pred = estimate;
-  sign = signed >> 63;
-  if sign == 0 {
-    context = signed;
-    return ok;
-  }
-  context = 0 -% signed;
-  return ok;
-}
-end
+fn ffv1_range_predict(q:bytes, big left lt top rt ll tt:word) -> pred context sign:word
+  let signed estimate:word
+  estimate, signed = ffv1_pixel(q, big, left, lt, top, rt, ll, tt)?
+  pred = estimate
+  sign = signed >> 63
+  if sign == 0
+    context = signed
+    return
+  context = 0 -% signed
 
 proc ffv1_range_difference in value:word pred:word sign:word bits:word diff?:word ok = diff err =
 surface {

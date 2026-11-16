@@ -10,63 +10,48 @@ private foreign trusted nounwind proc configured c ff_vive_settb_configured in c
 private foreign trusted nounwind proc invalid_expression c ff_vive_settb_expression_error in ctx:word ok = err =
 private foreign trusted nounwind proc invalid_ratio c ff_vive_settb_ratio_error in ctx:word n:word d:word ok = err =
 
-private proc positive_int in x:word yes?:word ok = yes err =
-surface {
-  if x != 0 && x < 0x80000000 { return 1; }
-  return 0;
-}
-end
+private fn positive_int(x:word) -> yes:word
+  if x != 0 && x < 0x80000000 return 1
+  return 0
 
-proc settb_config in ctx:word src_num:word src_den:word rate:word invalid:word result?:word ok = result err =
-surface frame {
-  let bits:word, code:word, n:word, d:word, negative:word, yes:word;
-  invoke geometry(ctx) ?;
-  invoke variable(ctx, 0, 1, 1000000) ?;
-  invoke variable(ctx, 1, src_num, src_den) ?;
-  invoke variable(ctx, 2, rate, 1) ?;
-  invoke evaluate(ctx, bits, code) ?;
-  negative = code >> 63;
-  guard negative == 0 else bad_expr;
-  invoke rational(bits, 2147483647, n, d) ?;
-  invoke positive_int(n, yes) ?;
-  guard yes == 1 else bad_time;
-  drop(yes);
-  invoke positive_int(d, yes) ?;
-  guard yes == 1 else bad_time;
-  invoke configured(ctx, n, d) ?;
-  result = 0;
-  return ok;
-bad_expr:
-  invoke invalid_expression(ctx) ?;
-  result = code;
-  return ok;
-bad_time:
-  invoke invalid_ratio(ctx, n, d) ?;
-  result = invalid;
-  return ok;
-}
-end
+fn settb_config(ctx src_num src_den rate invalid:word) -> result:word
+  let bits code n d yes:word
+  invoke geometry(ctx) ?
+  invoke variable(ctx, 0, 1, 1000000) ?
+  invoke variable(ctx, 1, src_num, src_den) ?
+  invoke variable(ctx, 2, rate, 1) ?
+  invoke evaluate(ctx, bits, code) ?
+  negative = code >> 63
+  guard negative == 0 else bad_expr
+  invoke rational(bits, 2147483647, n, d) ?
+  invoke positive_int(n, yes) ?
+  guard yes == 1 else bad_time
+  drop(yes)
+  invoke positive_int(d, yes) ?
+  guard yes == 1 else bad_time
+  invoke configured(ctx, n, d) ?
+  return 0
+  bad_expr:
+  invoke invalid_expression(ctx) ?
+  return code
+  bad_time:
+  invoke invalid_ratio(ctx, n, d) ?
+  result = invalid
 
 # A changed clock uses FFmpeg's original nearest rescale for every input value.
 # The second output selects the original per-timestamp debug message.
-proc settb_pts in pts:word sn:word sd:word dn:word dd:word out?:word traced?:word ok = out traced err =
-surface frame {
-  let left:word, right:word;
-  guard sd == 0 -> scale, compare;
-compare:
-  left = sn *% dd;
-  right = dn *% sd;
-  guard left == right -> same, scale;
-scale:
-  invoke av_rescale_q_rnd(pts, sn, sd, dn, dd, 5, out) ?;
-  traced = 1;
-  return ok;
-same:
-  out = pts;
-  traced = 0;
-  return ok;
-}
-end
+fn settb_pts(pts sn sd dn dd:word) -> out traced:word
+  guard sd != 0 else scale
+  left = sn *% dd
+  right = dn *% sd
+  guard left != right else same
+  scale:
+  invoke av_rescale_q_rnd(pts, sn, sd, dn, dd, 5, out) ?
+  traced = 1
+  return
+  same:
+  out = pts
+  traced = 0
 
 resource TimedFrame handle:word
 private foreign trusted nounwind proc backwards c ff_vive_settb_backwards in ctx:word status?:word ok = status err =
@@ -82,92 +67,64 @@ private foreign trusted nounwind proc end_output c ff_vive_settb_eof in ctx:word
 private foreign trusted nounwind proc wanted c ff_vive_settb_wanted in ctx:word yes?:word ok = yes err =
 private foreign trusted nounwind proc request c ff_vive_settb_request in ctx:word ok = err =
 
-private proc discard in frame:TimedFrame ok - err -
-surface frame {
-  let raw:word;
-  unpack(frame, raw);
-  invoke release(raw) -> done, done;
-done:
-  return ok;
-}
-end
+private fn discard(take frame:TimedFrame)
+  let raw:word
+  unpack(frame, raw)
+  invoke release(raw) either
 
-private proc emit in frame:TimedFrame ctx:word rc?:word ok ctx rc err ctx
-surface frame {
-  let raw:word;
-  unpack(frame, raw);
-  invoke send(ctx, raw, rc) ?;
-  return ok;
-}
-end
+private fn emit(take frame:TimedFrame, ctx:word) -> rc:word
+  let raw:word
+  unpack(frame, raw)
+  invoke send(ctx, raw, rc) ?
 
-private proc changed_pts in ctx:word pts:word sn:word sd:word dn:word dd:word out?:word ok ctx pts sn sd dn dd out err ctx pts sn sd dn dd
-surface frame {
-  let show:word;
-  invoke settb_pts(pts, sn, sd, dn, dd, out, show) ?;
-  guard show == 0 else record;
-  return ok;
-record:
-  invoke trace(ctx, pts, out) else unavailable;
-  return ok;
-unavailable:
-  drop(out);
-  return err;
-}
-end
+private fn changed_pts(ctx pts sn sd dn dd:word) -> out:word
+  let show:word
+  out, show = settb_pts(pts, sn, sd, dn, dd)?
+  guard show == 0 else record
+  return
+  record:
+  invoke trace(ctx, pts, out) else unavailable
+  return
+  unavailable:
+  drop(out)
+  fail
 
-private proc forward in frame:TimedFrame raw:word ctx:word sn:word sd:word dn:word dd:word bug:word rc?:word ok raw ctx sn sd dn dd bug rc err raw ctx sn sd dn dd bug
-surface frame {
-  let pts:word, duration:word, next:word, length:word;
-  invoke fields(raw, pts, duration) else refused;
-  invoke changed_pts(ctx, pts, sn, sd, dn, dd, next) else refused;
-  invoke av_rescale_q_rnd(duration, sn, sd, dn, dd, 5, length) else refused;
-  invoke set_stamp(raw, next, length) else refused;
-  invoke emit(frame, ctx, rc) ?;
-  return ok;
-refused:
-  invoke discard(frame) -> fail, fail;
-fail:
-  rc = bug;
-  return ok;
-}
-end
+private fn forward(take frame:TimedFrame, raw ctx sn sd dn dd bug:word) -> rc:word
+  let pts duration next length:word
+  invoke fields(raw, pts, duration) else refused
+  invoke changed_pts(ctx, pts, sn, sd, dn, dd, next) else refused
+  invoke av_rescale_q_rnd(duration, sn, sd, dn, dd, 5, length) else refused
+  invoke set_stamp(raw, next, length) else refused
+  invoke emit(frame, ctx, rc) ?
+  return
+  refused:
+  invoke discard(frame) either
+  rc = bug
 
-proc settb_activate in ctx:word sn:word sd:word dn:word dd:word idle:word bug:word rc?:word ok = rc err =
-surface frame {
-  let back:word, raw:word, count:word, token:word, frame:TimedFrame, negative:word, code:word, pts:word, done:word, scaled:word, need:word;
-  invoke backwards(ctx, back) ?;
-  guard back == 0 else closed;
-  invoke take(ctx, raw, count) ?;
-  negative = count >> 63;
-  guard negative == 0 else failed;
-  if count != 0 {
-    token = raw;
-    pack(frame, token);
-    invoke forward(frame, raw, ctx, sn, sd, dn, dd, bug, rc) ?;
-    return ok;
-  }
-  invoke ack(ctx, code, pts, done) ?;
-  if done != 0 {
-    invoke changed_pts(ctx, pts, sn, sd, dn, dd, scaled) ?;
-    invoke end_output(ctx, code, scaled) ?;
-    rc = 0;
-    return ok;
-  }
-  invoke wanted(ctx, need) ?;
-  if need != 0 {
-    invoke request(ctx) ?;
-    rc = 0;
-    return ok;
-  }
-  rc = idle;
-  return ok;
-closed:
-  invoke stop_input(ctx, back) ?;
-  rc = 0;
-  return ok;
-failed:
-  rc = count;
-  return ok;
-}
-end
+fn settb_activate(ctx sn sd dn dd idle bug:word) -> rc:word
+  let back raw count code pts done scaled need:word, frame:TimedFrame
+  invoke backwards(ctx, back) ?
+  guard back == 0 else closed
+  invoke take(ctx, raw, count) ?
+  negative = count >> 63
+  guard negative == 0 else failed
+  if count != 0
+    token = raw
+    pack(frame, token)
+    invoke forward(frame, raw, ctx, sn, sd, dn, dd, bug, rc) ?
+    return
+  invoke ack(ctx, code, pts, done) ?
+  if done != 0
+    scaled = changed_pts(ctx, pts, sn, sd, dn, dd)?
+    invoke end_output(ctx, code, scaled) ?
+    return 0
+  invoke wanted(ctx, need) ?
+  if need != 0
+    invoke request(ctx) ?
+    return 0
+  return idle
+  closed:
+  invoke stop_input(ctx, back) ?
+  return 0
+  failed:
+  rc = count

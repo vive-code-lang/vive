@@ -4,332 +4,260 @@ import ../../../core/std/rational.vive
 # The stock muxer on a nonseekable output stores UINT32_MAX because it
 # cannot go back to fill the count. Count only for this recognized encoding;
 # the ordinary plan validates every chunk again after fixing that one field.
-proc apng_pipe_count in src:bytes control?:word frames?:word ok = control frames err =
-surface frame {
-  let width:word, height:word, at:word, kind:word, size:word, data:word, next:word, actl:word, count:word, old:word, start:word, end:word;
-  invoke png_file_header(src, width, height) ?;
-  at = 33;
-  actl = 0;
-  count = 0;
-chunk:
-  invoke png_file_chunk(src, at, kind, size, data, next) ?;
-  if kind == 0x6163544c {
-    guard actl == 0;
-    guard size == 8;
-    old = src.u32be[data];
-    guard old == 0xffffffff;
-    start = at +% 4;
-    end = next -% 4;
-    invoke png_file_crc(src, start, end) ?;
-    actl = at;
-    goto advance;
-  }
-  if kind == 0x6663544c {
-    count = count +% 1;
-    goto advance;
-  }
-  guard kind == 0x49454e44 -> finish, advance;
-advance:
-  at = next;
-  drop(kind);
-  drop(size);
-  drop(data);
-  drop(next);
-  goto chunk;
-finish:
-  guard 0 < actl;
-  guard 0 < count;
-  guard count <= 0xffffffff;
-  control = actl;
-  frames = count;
-  return ok;
-}
-end
+fn apng_pipe_count(src:bytes) -> control frames:word
+  let width height kind size data next:word
+  invoke png_file_header(src, width, height) ?
+  at = 33
+  actl = 0
+  count = 0
+  chunk:
+  invoke png_file_chunk(src, at, kind, size, data, next) ?
+  if kind == 0x6163544c
+    guard actl == 0
+    guard size == 8
+    old = src.u32be[data]
+    guard old == 0xffffffff
+    start = at +% 4
+    end = next -% 4
+    invoke png_file_crc(src, start, end) ?
+    actl = at
+    goto advance
+  if kind == 0x6663544c
+    count +%= 1
+    goto advance
+  guard kind != 0x49454e44 else finish
+  advance:
+  at = next
+  drop kind, size, data, next
+  goto chunk
+  finish:
+  guard 0 < actl
+  guard 0 < count
+  guard count <= 0xffffffff
+  control = actl
+  frames = count
 
-proc apng_pipe_fix in dst:mutbytes control:word frames:word written?:word ok = written err =
-surface frame {
-  let kind:word, n:word, at:word, size:word;
-  at = control +% 8;
-  dst.u32be[at] = frames;
-  kind = 0x6163544c;
-  n = 8;
-  invoke png_encode_chunk(dst[control,20], kind, n, size) ?;
-  written = size;
-  return ok;
-}
-end
+fn apng_pipe_fix(edit dst:mutbytes, control frames:word) -> written:word
+  let size:word
+  at = control +% 8
+  dst.u32be[at] = frames
+  kind = 0x6163544c
+  n = 8
+  invoke png_encode_chunk(dst[control,20], kind, n, size) ?
+  written = size
 
 # Nearest rational whose numerator and denominator both fit a PNG u16.
 # Convergents of the continued fraction bound both fields simultaneously.
-proc apng_fraction in num:word den:word out_num?:word out_den?:word ok = out_num out_den err =
-surface frame {
-  let n:word, d:word, q:word, rem:word, a:word, b:word, c:word, e:word, x:word, y:word, k:word, z:word, lhs:word, rhs:word;
-  invoke word_fraction(num, den, n, d) ?;
-  guard n <= 0x7fffffff;
-  guard d <= 0x7fffffff;
-  a = 0;
-  b = 1;
-  c = 1;
-  e = 0;
-next:
-  divmod(q, rem, n, d) ?;
-  x = q *% c;
-  x = x +% a;
-  y = q *% e;
-  y = y +% b;
-  guard x <= 65535 -> denominator, bound;
-denominator:
-  guard y <= 65535 -> accept, bound;
-accept:
-  a = c;
-  b = e;
-  c = x;
-  e = y;
-  n = d;
-  d = rem;
-  guard 0 < d -> next, done;
-bound:
-  k = q;
-  if c != 0 {
-    z = 65535 -% a;
-    divmod(k, rem, z, c) ?;
-  }
-  if e != 0 {
-    z = 65535 -% b;
-    divmod(z, rem, z, e) ?;
-    select.lt(k, z, k, z, k);
-  }
-  lhs = k *% e;
-  shl(lhs, lhs, 1);
-  lhs = lhs +% b;
-  lhs = lhs *% d;
-  rhs = n *% e;
-  guard rhs < lhs -> interpolate, done;
-interpolate:
-  c = k *% c;
-  c = c +% a;
-  e = k *% e;
-  e = e +% b;
-done:
-  guard 0 < e;
-  out_num = c;
-  out_den = e;
-  return ok;
-}
-end
+fn apng_fraction(num den:word) -> out_num out_den:word
+  n, d = word_fraction(num, den)?
+  guard n <= 0x7fffffff
+  guard d <= 0x7fffffff
+  a = 0
+  b = 1
+  c = 1
+  e = 0
+  next:
+  divmod(q, rem, n, d) ?
+  x = q *% c +% a
+  y = q *% e +% b
+  guard x <= 65535 else bound
+  guard y <= 65535 else bound
+  a = c
+  b = e
+  c = x
+  e = y
+  n = d
+  d = rem
+  guard 0 < d -> next, done
+  bound:
+  k = q
+  if c != 0
+    z = 65535 -% a
+    divmod(k, rem, z, c) ?
+  if e != 0
+    z = 65535 -% b
+    divmod(z, rem, z, e) ?
+    select.lt(k, z, k, z, k)
+  lhs = k *% e
+  lhs <<%= 1
+  lhs = (lhs +% b) *% d
+  rhs = n *% e
+  guard rhs < lhs else done
+  c = k *% c +% a
+  e = k *% e +% b
+  done:
+  guard 0 < e
+  out_num = c
+  out_den = e
 
 # Select frames for a raw CFR sink (0), VFR APNG (1) or passthrough (2).
 # Timestamps are in 1/100000 s. Compare rational positions before rounding.
-proc apng_schedule in pts:word duration:word next:word fn:word fd:word mode:word count?:word previous?:word start?:word ok = count previous start err =
-surface frame {
-  let unit:word, p:word, end:word, base:word, delta:word, scale:word, threshold:word, frames:word, prior:word, at:word, rem:word;
-  guard 0 < fn;
-  guard 0 < fd;
-  guard mode <= 2;
-  guard fd <= 0x7fffffff;
-  unit = fd *% 100000;
+fn apng_schedule(pts duration next:word, edit fn:word, fd mode:word) -> count previous start:word
+  let unit:word, p:word, end:word, base:word, delta:word, scale:word, threshold:word, frames:word, prior:word, at:word, rem:word
+  guard 0 < fn
+  guard 0 < fd
+  guard mode <= 2
+  guard fd <= 0x7fffffff
+  unit = fd *% 100000
   # Keep scaled positions and all tenth-of-a-frame thresholds in one word.
-  divmod(threshold, rem, 0x0fffffffffffffff, fn) ?;
-  guard pts <= threshold;
-  scale = threshold -% pts;
-  guard duration <= scale;
-  divmod(threshold, rem, 0x0fffffffffffffff, unit) ?;
-  guard next <= threshold;
-  p = pts *% fn;
-  end = duration *% fn;
-  end = end +% p;
-  base = next *% unit;
-  frames = 1;
-  prior = 0;
-  at = next;
-  guard mode == 2 -> stamp, vfr;
-vfr:
-  if mode == 1 {
-    if end <= base {
-      delta = base -% end;
-      scale = delta *% 10;
-      threshold = unit *% 6;
-      guard threshold <= scale -> drop, done;
-    }
-    delta = end -% base;
-    scale = delta *% 10;
-    threshold = unit *% 6;
-    guard threshold < scale -> clipped, done;
-  clipped:
-    guard p < base -> done, stamp;
-  }
-  if end <= base {
-    delta = base -% end;
-    scale = delta *% 10;
-    threshold = unit *% 11;
-    guard threshold < scale -> drop, done;
-  }
-  delta = end -% base;
-  scale = delta *% 10;
-  threshold = unit *% 11;
-  guard scale <= threshold -> done, more;
-more:
-  shl(scale, delta, 1);
-  scale = scale +% unit;
-  shl(threshold, unit, 1);
-  divmod(frames, rem, scale, threshold) ?;
-  guard base < p -> prior_lead, done;
-prior_lead:
-  delta = p -% base;
-  scale = delta *% 10;
-  threshold = unit *% 11;
-  guard scale <= threshold -> done, prior_count;
-prior_count:
-  scale = scale -% unit;
-  threshold = unit *% 10;
-  divmod(prior, rem, scale, threshold) ?;
-  goto done;
-stamp:
-  shl(scale, p, 1);
-  scale = scale +% unit;
-  shl(threshold, unit, 1);
-  divmod(at, rem, scale, threshold) ?;
-  goto done;
-drop:
-  frames = 0;
-done:
+  divmod(threshold, rem, 0x0fffffffffffffff, fn) ?
+  guard pts <= threshold
+  scale = threshold -% pts
+  guard duration <= scale
+  divmod(threshold, rem, 0x0fffffffffffffff, unit) ?
+  guard next <= threshold
+  p = pts *% fn
+  end = duration *% fn
+  end = end +% p
+  base = next *% unit
+  frames = 1
+  prior = 0
+  at = next
+  guard mode == 2 -> stamp, vfr
+  vfr:
+  if mode == 1
+    if end <= base
+      delta = base -% end
+      scale = delta *% 10
+      threshold = unit *% 6
+      guard threshold <= scale -> drop, done
+    delta = end -% base
+    scale = delta *% 10
+    threshold = unit *% 6
+    guard threshold < scale -> clipped, done
+    clipped:
+    guard p < base -> done, stamp
+  if end <= base
+    delta = base -% end
+    scale = delta *% 10
+    threshold = unit *% 11
+    guard threshold < scale -> drop, done
+  delta = end -% base
+  scale = delta *% 10
+  threshold = unit *% 11
+  guard scale <= threshold -> done, more
+  more:
+  shl(scale, delta, 1)
+  scale = scale +% unit
+  shl(threshold, unit, 1)
+  divmod(frames, rem, scale, threshold) ?
+  guard base < p -> prior_lead, done
+  prior_lead:
+  delta = p -% base
+  scale = delta *% 10
+  threshold = unit *% 11
+  guard scale <= threshold -> done, prior_count
+  prior_count:
+  scale = scale -% unit
+  threshold = unit *% 10
+  divmod(prior, rem, scale, threshold) ?
+  goto done
+  stamp:
+  shl(scale, p, 1)
+  scale = scale +% unit
+  shl(threshold, unit, 1)
+  divmod(at, rem, scale, threshold) ?
+  goto done
+  drop:
+  frames = 0
+  done:
   # Stock drops a request for more than 3,240,000 copies of one frame.
-  if !(frames <= 3240000) {
-    frames = 0;
-  }
-  count = frames;
-  previous = prior;
-  start = at;
-  return ok;
-}
-end
+  if !(frames <= 3240000)
+    frames = 0
+  count = frames
+  previous = prior
+  start = at
 
 # The encoder flushes the median of the last three repeat counts.
-proc apng_schedule_tail in a:word b:word c:word available:word count?:word ok = count err =
-surface frame {
-  let lo:word, hi:word, mid:word;
-  select.lt(lo, a, b, a, b);
-  select.lt(hi, a, b, b, a);
-  select.lt(mid, c, lo, lo, c);
-  select.lt(mid, hi, mid, hi, mid);
-  select.lt(count, available, mid, available, mid);
-  return ok;
-}
-end
+fn apng_schedule_tail(a b c available:word) -> count:word
+  select.lt(lo, a, b, a, b)
+  select.lt(hi, a, b, b, a)
+  select.lt(mid, c, lo, lo, c)
+  select.lt(mid, hi, mid, hi, mid)
+  select.lt(count, available, mid, available, mid)
 
 # Advance repeated timestamps by one tick before recording the previous delay.
-proc apng_mux_interval in last:word next:word rate:word scale:word stamp?:word num?:word den?:word ok = stamp num den err =
-surface frame {
-  let at:word, tick:word, limit:word, rem:word, n:word, d:word;
-  at = last +% 1;
-  select.lt(at, last, next, next, at);
-  tick = at -% last;
-  divmod(limit, rem, 0xffffffffffffffff, scale) ?;
-  guard tick <= limit;
-  tick = tick *% scale;
-  invoke apng_fraction(tick, rate, n, d) ?;
-  stamp = at;
-  num = n;
-  den = d;
-  return ok;
-}
-end
+fn apng_mux_interval(last next rate scale:word) -> stamp num den:word
+  let n d:word
+  at = last +% 1
+  select.lt(at, last, next, next, at)
+  tick = at -% last
+  divmod(limit, rem, 0xffffffffffffffff, scale) ?
+  guard tick <= limit
+  tick *%= scale
+  n, d = apng_fraction(tick, rate)?
+  stamp = at
+  num = n
+  den = d
 
 # Preserve shared chunks when copying packets. The muxer's single-frame PNG
 # strips acTL from the header and fcTL from the chosen frame.
-proc apng_mux_header in src:bytes dst:mutbytes single:word first?:word written?:word ok = first written err =
-surface frame {
-  let pos:word, at:word, size:word, kind:word, n:word, data:word, next:word, total:word;
-  at = 0;
-  pos = 0;
-  size = 8;
-  invoke apng_copy(src, at, dst, pos, size) ?;
-  at = 8;
-scan:
-  invoke png_file_chunk(src, at, kind, n, data, next) ?;
-  if kind != 0x6663544c {
-    guard kind == 0x6163544c -> animation, copy;
-  animation:
-    guard single == 1 -> advance, copy;
-  copy:
-    total = next -% at;
-    invoke apng_copy(src, at, dst, pos, total) ?;
-  advance:
-    at = next;
-    drop(kind);
-    drop(n);
-    drop(data);
-    drop(next);
-    goto scan;
-  }
-  first = at;
-  written = pos;
-  return ok;
-}
-end
+fn apng_mux_header(src:bytes, edit dst:mutbytes, single:word) -> first written:word
+  let kind n data next:word
+  at = 0
+  pos = 0
+  size = 8
+  apng_copy(src, at, dst, edit pos, size)?
+  at = 8
+  scan:
+  invoke png_file_chunk(src, at, kind, n, data, next) ?
+  if kind != 0x6663544c
+    guard kind == 0x6163544c else copy
+    guard single != 1 else advance
+    copy:
+    total = next -% at
+    apng_copy(src, at, dst, edit pos, total)?
+    advance:
+    at = next
+    drop kind, n, data, next
+    goto scan
+  first = at
+  written = pos
 
 # Repair an unspecified packet delay. The last packet inherits its predecessor
 # unless the command supplied an explicit final delay.
-proc apng_mux_control in src:bytes at:word dst:mutbytes duration:word last:word fn:word fd:word pn:word pd:word num?:word den?:word written?:word ok = num den written err =
-surface frame {
-  let n:word, pos:word, kind:word, size:word, a:word, b:word, freq:word;
-  if last == 0 {
-    freq = 100000;
-    invoke apng_fraction(duration, freq, a, b) ?;
-    goto encode;
-  }
-  if fn != 0 {
-    invoke apng_fraction(fn, fd, a, b) ?;
-    goto encode;
-  }
-  a = pn;
-  b = pd;
-encode:
-  n = 38;
-  pos = 0;
-  invoke apng_copy(src, at, dst, pos, n) ?;
-  dst.u16be[28] = a;
-  dst.u16be[30] = b;
-  n = 26;
-  kind = 0x6663544c;
-  invoke png_encode_chunk(dst, kind, n, size) ?;
-  num = a;
-  den = b;
-  written = size;
-  return ok;
-}
-end
+fn apng_mux_control(edit src:bytes, edit at:word, edit dst:mutbytes, edit duration:word, last:word, edit fn fd:word, pn pd:word) -> num den written:word
+  let n:word, pos:word, kind:word, size:word, a:word, b:word, freq:word
+  if last == 0
+    freq = 100000
+    invoke apng_fraction(duration, freq, a, b) ?
+    goto encode
+  if fn != 0
+    invoke apng_fraction(fn, fd, a, b) ?
+    goto encode
+  a = pn
+  b = pd
+  encode:
+  n = 38
+  pos = 0
+  invoke apng_copy(src, at, dst, pos, n) ?
+  dst.u16be[28] = a
+  dst.u16be[30] = b
+  n = 26
+  kind = 0x6663544c
+  invoke png_encode_chunk(dst, kind, n, size) ?
+  num = a
+  den = b
+  written = size
 
 # Recognize APNG as soon as its required pre-IDAT control appears. Structural
 # and raster errors after that point belong to the selected APNG decoder.
-proc apng_probe in src:bytes found?:word ok = found err =
-surface frame {
-  let width:word, height:word, pos:word, kind:word, size:word, data:word, next:word, frames:word;
-  invoke png_file_header(src, width, height) ?;
-  pos = 33;
-scan:
-  invoke png_file_chunk(src, pos, kind, size, data, next) ?;
-  if kind != 0x6163544c {
-    guard kind == 0x49444154 -> invalid, check_end;
-  check_end:
-    guard kind == 0x49454e44 -> invalid, advance;
-  advance:
-    pos = next;
-    drop(kind);
-    drop(size);
-    drop(data);
-    drop(next);
-    goto scan;
-  }
-  guard size == 8;
-  frames = src.u32be[data];
-  guard 0 < frames;
-  found = 1;
-  return ok;
-invalid:
-  return err;
-}
-end
+fn apng_probe(src:bytes) -> found:word
+  let width height kind size data next:word
+  invoke png_file_header(src, width, height) ?
+  pos = 33
+  scan:
+  invoke png_file_chunk(src, pos, kind, size, data, next) ?
+  if kind != 0x6163544c
+    guard kind != 0x49444154
+    guard kind != 0x49454e44
+    pos = next
+    drop kind, size, data, next
+    goto scan
+  guard size == 8
+  frames = src.u32be[data]
+  guard 0 < frames
+  return 1
 
 private proc packet_ticks in num:word den:word ticks?:word ok = ticks err =
 surface {
@@ -337,52 +265,42 @@ surface {
 }
 end
 
-proc apng_raw_clock in index:word rate:word scale:word pts?:word duration?:word ok = pts duration err =
-surface frame {
-  let bound:word, r:word, start:word, stop:word, a:word, b:word;
-  divmod(bound, r, 184467440737095, scale) ?;
-  guard index < bound;
-  start = index *% scale;
-  stop = start +% scale;
-  invoke packet_ticks(start, rate, a) ?;
-  invoke packet_ticks(stop, rate, b) ?;
-  pts = a;
-  duration = b -% a;
-  return ok;
-}
-end
+fn apng_raw_clock(index rate scale:word) -> pts duration:word
+  let a b:word
+  divmod(bound, r, 184467440737095, scale) ?
+  guard index < bound
+  start = index *% scale
+  stop = start +% scale
+  invoke packet_ticks(start, rate, a) ?
+  invoke packet_ticks(stop, rate, b) ?
+  pts = a
+  duration = b -% a
 
 # FFmpeg's demux path narrows the packet duration to signed 32 bits. A
 # nonpositive packet duration leaves the stream clock at the current PTS.
-proc apng_packet_clock in num:word den:word max_fps:word default_fps:word pts:word duration?:word next?:word ok = duration next err =
-surface frame {
-  let n:word, d:word, fps:word, rem:word, ticks:word, packet:word, available:word;
-  n = num;
-  select.eq(d, den, 0, 100, den);
-  guard n == 0 -> fallback, cap;
-cap:
-  guard max_fps == 0 -> convert, threshold;
-threshold:
-  divmod(fps, rem, d, n) ?;
-  guard max_fps < fps -> fallback, convert;
-fallback:
-  n = 1;
-  d = default_fps;
-  guard d == 0 -> zero, convert;
-convert:
-  invoke packet_ticks(n, d, ticks) ?;
-  packet = ticks & 0xffffffff;
-  guard packet <= 0x7fffffff -> advance, zero;
-zero:
-  packet = 0;
-advance:
-  available = 0xffffffffffffffff -% pts;
-  guard packet <= available;
-  duration = packet;
-  next = pts +% packet;
-  return ok;
-}
-end
+fn apng_packet_clock(num den max_fps default_fps pts:word) -> duration next:word
+  let ticks:word
+  n = num
+  select.eq(d, den, 0, 100, den)
+  guard n != 0 else fallback
+  guard max_fps != 0 else convert
+  divmod(fps, rem, d, n) ?
+  guard max_fps < fps else convert
+  fallback:
+  n = 1
+  d = default_fps
+  guard d != 0 else zero
+  convert:
+  invoke packet_ticks(n, d, ticks) ?
+  packet = ticks & 0xffffffff
+  guard packet > 0x7fffffff else advance
+  zero:
+  packet = 0
+  advance:
+  available = 0xffffffffffffffff -% pts
+  guard packet <= available
+  duration = packet
+  next = pts +% packet
 
 proc apng_frame_bytes in width:word height:word bits:word size?:word ok = size err =
 surface {

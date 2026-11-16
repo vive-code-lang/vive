@@ -5,204 +5,168 @@ import ../rows/footer.vive
 # Fixed u32le record: version, micro, coder, colorspace, depth, chroma,
 # hs, vs, alpha, columns-1, rows-1, table count, eight context counts,
 # error detection, intra. Geometry comes from the container.
-private proc ffv3_config_shape in cfg:bytes width:word height:word ok = err =
-surface frame {
-  let v:word, x:word, y:word;
-  v = cfg.u32le[0];
-  guard v == 3;
-  v = cfg.u32le[4];
-  guard v <= 65535;
-  v = cfg.u32le[8];
-  guard v <= 2;
-  v = cfg.u32le[12];
-  guard v == 0;
-  v = cfg.u32le[16];
-  guard 8 <= v;
-  guard v <= 16;
-  v = cfg.u32le[20];
-  guard v == 1;
-  x = cfg.u32le[24];
-  y = cfg.u32le[28];
-  guard x <= 2;
-  guard y <= 2;
-  v = cfg.u32le[32];
-  guard v <= 1;
-  x = cfg.u32le[36];
-  y = cfg.u32le[40];
-  guard x < width;
-  guard y < height;
-  x = x +% 1;
-  y = y +% 1;
-  v = x *% y;
-  guard v <= 1024;
-  v = cfg.u32le[44];
-  guard 0 < v;
-  guard v <= 8;
-  return ok;
-}
-end
+private fn ffv3_config_shape(cfg:bytes, width height:word)
+  v = cfg.u32le[0]
+  guard v == 3
+  v = cfg.u32le[4]
+  guard v <= 65535
+  v = cfg.u32le[8]
+  guard v <= 2
+  v = cfg.u32le[12]
+  guard v == 0
+  v = cfg.u32le[16]
+  guard 8 <= v
+  guard v <= 16
+  v = cfg.u32le[20]
+  guard v == 1
+  x = cfg.u32le[24]
+  y = cfg.u32le[28]
+  guard x <= 2
+  guard y <= 2
+  v = cfg.u32le[32]
+  guard v <= 1
+  x = cfg.u32le[36]
+  y = cfg.u32le[40]
+  guard x < width
+  guard y < height
+  x +%= 1
+  y +%= 1
+  v = x *% y
+  guard v <= 1024
+  v = cfg.u32le[44]
+  guard 0 < v
+  guard v <= 8
 
-private proc ffv3_transitions_io in src:bytes dst:mutbytes rc:mutbytes defs:bytes state:mutbytes trans:mutbytes write:word coder:word ok = err =
-surface frame {
-  let i:word, at:word, prev:word, val:word, diff:word, signed:word, bank:word;
-  if coder == 2 {
-    i = 1;
-    signed = 1;
-    bank = 0;
-    while i != 256 {
-      at = i +% 256;
-      prev = defs[at];
-      val = trans[at];
-      diff = val -% prev;
-      invoke ffv3_io(src, dst, rc, defs, state, write, signed, bank, diff) ?;
-      val = diff +% prev;
-      val = val & 255;
-      trans[at] = val;
-      i = i +% 1;
-    }
-    invoke ffv3_reflect(trans) ?;
-  }
-  return ok;
-}
-end
+private fn ffv3_transitions_io(src:bytes, edit dst rc:mutbytes, defs:bytes, edit state trans:mutbytes, write coder:word)
+  if coder == 2
+    i = 1
+    signed = 1
+    bank = 0
+    while i != 256
+      at = i +% 256
+      prev = defs[at]
+      val = trans[at]
+      diff = val -% prev
+      invoke ffv3_io(src, dst, rc, defs, state, write, signed, bank, diff) ?
+      val = diff +% prev & 255
+      trans[at] = val
+      i +%= 1
+    invoke ffv3_reflect(trans) ?
 
 # The per-state probability banks used when coding nondefault initial states
 # begin at 64, one 32-byte bank per column of a context.
-private proc ffv3_initial_io in src:bytes dst:mutbytes rc:mutbytes defs:bytes state:mutbytes initial:mutbytes write:word off:word size:word ok = err =
-surface frame {
-  let at:word, end:word, val:word, flag:word, bank:word, kind:word, pred:word, prev:word, diff:word, slot:word, n:word;
-  n = initial.len;
-  guard off <= n;
-  n = n -% off;
-  guard size <= n;
-  end = off +% size;
-  at = off;
-  flag = 0;
-  guard write == 0 -> flag_bit, scan;
-scan:
-  guard at == end -> flag_bit, test;
-test:
-  val = initial[at];
-  if val == 128 {
-    at = at +% 1;
-    goto scan;
-  }
-  flag = 1;
-flag_bit:
-  bank = 0;
-  kind = 2;
-  invoke ffv3_io(src, dst, rc, defs, state, write, kind, bank, flag) ?;
-  if flag == 0 {
-    val = 128;
-    invoke ffv3_fill(initial, off, size, val) ?;
-    return ok;
-  }
-  at = off;
-  kind = 1;
-  while at != end {
-    slot = at -% off;
-    bank = slot & 31;
-    shl(bank, bank, 5);
-    bank = bank +% 64;
-    if slot < 32 {
-      pred = 128;
-      goto difference;
-    }
-    prev = at -% 32;
-    pred = initial[prev];
-  difference:
-    val = initial[at];
-    diff = val -% pred;
-    sext(diff, diff, 8);
-    invoke ffv3_io(src, dst, rc, defs, state, write, kind, bank, diff) ?;
-    val = pred +% diff;
-    val = val & 255;
-    initial[at] = val;
-    at = at +% 1;
-  }
-  return ok;
-}
-end
+private fn ffv3_initial_io(src:bytes, edit dst rc:mutbytes, defs:bytes, edit state initial:mutbytes, write off size:word)
+  n = initial.len
+  guard off <= n
+  n -%= off
+  guard size <= n
+  end = off +% size
+  at = off
+  flag = 0
+  guard write != 0 else flag_bit
+  scan:
+  guard at != end else flag_bit
+  val = initial[at]
+  if val == 128
+    at +%= 1
+    goto scan
+  flag = 1
+  flag_bit:
+  bank = 0
+  kind = 2
+  invoke ffv3_io(src, dst, rc, defs, state, write, kind, bank, flag) ?
+  if flag == 0
+    val = 128
+    invoke ffv3_fill(initial, off, size, val) ?
+    return
+  at = off
+  kind = 1
+  while at != end
+    slot = at -% off
+    bank = slot & 31
+    bank <<%= 5
+    bank +%= 64
+    if slot < 32
+      pred = 128
+      goto difference
+    prev = at -% 32
+    pred = initial[prev]
+    difference:
+    val = initial[at]
+    diff = val -% pred
+    sext(diff, diff, 8)
+    invoke ffv3_io(src, dst, rc, defs, state, write, kind, bank, diff) ?
+    val = pred +% diff & 255
+    initial[at] = val
+    at +%= 1
 
-proc ffv3_config in src:bytes dst:mutbytes rc:mutbytes defs:bytes trans:mutbytes state:mutbytes cfg:mutbytes qs:mutbytes initial:mutbytes write:word width:word height:word used?:word ok = used err =
-surface frame {
-  let n:word, limit:word, zero:word, fill:word, size:word, off:word, kind:word, coder:word, model:word, count:word, contexts:word, pos:word, init_at:word, micro:word, ec:word, seed:word, crc:word, stop:word;
-  guard write <= 1;
-  zero = 0;
-  fill = 128;
-  size = 1088;
-  invoke ffv3_fill(state, zero, size, fill) ?;
-  n = src.len;
-  if write == 0 {
-    guard 6 <= n;
-    limit = n -% 4;
-    invoke ffv3_decoder_start(src, rc, zero, limit) ?;
-    invoke ffv3_default_table(trans) ?;
-    goto prefix;
-  }
-  n = dst.len;
-  guard 6 <= n;
-  limit = n -% 4;
-  invoke ffv3_encoder_start(dst, rc, zero, limit) ?;
-prefix:
-  off = 0;
-  while off != 48 {
-    kind = 0;
-    select.eq(kind, off, 20, 2, kind);
-    select.eq(kind, off, 32, 2, kind);
-    invoke ffv3_field(src, dst, rc, defs, state, cfg, write, kind, off) ?;
-    if off == 8 {
-      coder = cfg.u32le[off];
-      guard coder <= 2;
-      invoke ffv3_transitions_io(src, dst, rc, defs, state, trans, write, coder) ?;
-    }
-    off = off +% 4;
-  }
-  invoke ffv3_config_shape(cfg, width, height) ?;
-  count = cfg.u32le[44];
-  model = 0;
-  while model != count {
-    invoke ffv3_quant_io(src, dst, rc, defs, state, qs, write, model, contexts) ?;
-    shl(pos, model, 2);
-    pos = pos +% 48;
-    cfg.u32le[pos] = contexts;
-    drop(contexts);
-    model = model +% 1;
-  }
-  init_at = 0;
-  model = 0;
-  while model != count {
-    shl(pos, model, 2);
-    pos = pos +% 48;
-    size = cfg.u32le[pos];
-    shl(size, size, 5);
-    invoke ffv3_initial_io(src, dst, rc, defs, state, initial, write, init_at, size) ?;
-    init_at = init_at +% size;
-    model = model +% 1;
-  }
-  kind = 0;
-  off = 80;
-  invoke ffv3_field(src, dst, rc, defs, state, cfg, write, kind, off) ?;
-  ec = cfg.u32le[off];
-  guard ec <= 1;
-  seed = 0;
-  micro = cfg.u32le[4];
-  if !(micro < 3) {
-    off = 84;
-    invoke ffv3_field(src, dst, rc, defs, state, cfg, write, kind, off) ?;
-    fill = cfg.u32le[off];
-    guard fill <= 1;
-  }
-  if write == 0 {
-    invoke ffv1_slice_crc(src, n, seed, crc) ?;
-    guard crc == seed;
-    used = n;
-    return ok;
-  }
-  invoke ffv3_finish(dst, rc, zero, stop) ?;
-  invoke ffv1_slice_crc(dst, stop, seed, crc) ?;
-  dst.u32le[stop] = crc;
-  used = stop +% 4;
-  return ok;
-}
-end
+fn ffv3_config(src:bytes, edit dst rc:mutbytes, defs:bytes, edit trans state cfg qs initial:mutbytes, write width height:word) -> used:word
+  let contexts crc stop:word
+  guard write <= 1
+  zero = 0
+  fill = 128
+  size = 1088
+  invoke ffv3_fill(state, zero, size, fill) ?
+  n = src.len
+  if write == 0
+    guard 6 <= n
+    limit = n -% 4
+    invoke ffv3_decoder_start(src, rc, zero, limit) ?
+    invoke ffv3_default_table(trans) ?
+    goto prefix
+  n = dst.len
+  guard 6 <= n
+  limit = n -% 4
+  invoke ffv3_encoder_start(dst, rc, zero, limit) ?
+  prefix:
+  off = 0
+  while off != 48
+    kind = 0
+    select.eq(kind, off, 20, 2, kind)
+    select.eq(kind, off, 32, 2, kind)
+    invoke ffv3_field(src, dst, rc, defs, state, cfg, write, kind, off) ?
+    if off == 8
+      coder = cfg.u32le[off]
+      guard coder <= 2
+      ffv3_transitions_io(src, edit dst, edit rc, defs, edit state, edit trans, write, coder)?
+    off +%= 4
+  ffv3_config_shape(cfg, width, height)?
+  count = cfg.u32le[44]
+  model = 0
+  while model != count
+    contexts = ffv3_quant_io(src, edit dst, edit rc, defs, edit state, qs, write, model)?
+    pos = model <<% 2
+    pos +%= 48
+    cfg.u32le[pos] = contexts
+    drop(contexts)
+    model +%= 1
+  init_at = 0
+  model = 0
+  while model != count
+    pos = model <<% 2
+    pos +%= 48
+    size = cfg.u32le[pos]
+    size <<%= 5
+    ffv3_initial_io(src, edit dst, edit rc, defs, edit state, edit initial, write, init_at, size)?
+    init_at +%= size
+    model +%= 1
+  kind = 0
+  off = 80
+  invoke ffv3_field(src, dst, rc, defs, state, cfg, write, kind, off) ?
+  ec = cfg.u32le[off]
+  guard ec <= 1
+  seed = 0
+  micro = cfg.u32le[4]
+  if micro >= 3
+    off = 84
+    invoke ffv3_field(src, dst, rc, defs, state, cfg, write, kind, off) ?
+    fill = cfg.u32le[off]
+    guard fill <= 1
+  if write == 0
+    crc = ffv1_slice_crc(src, n, seed)?
+    guard crc == seed
+    return n
+  invoke ffv3_finish(dst, rc, zero, stop) ?
+  crc = ffv1_slice_crc(dst, stop, seed)?
+  dst.u32le[stop] = crc
+  used = stop +% 4
