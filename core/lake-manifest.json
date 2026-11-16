@@ -1,5 +1,12 @@
 {"version": "1.1.0",
  "packagesDir": ".lake/packages",
- "packages": [],
+ "packages":
+ [{"type": "path",
+   "scope": "",
+   "name": "viveSourceIO",
+   "manifestFile": "lake-manifest.json",
+   "inherited": false,
+   "dir": "./runtime/source_io",
+   "configFile": "lakefile.lean"}],
  "name": "vive",
  "lakeDir": ".lake"}

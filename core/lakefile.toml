@@ -2,6 +2,10 @@ name = "vive"
 version = "0.1.0"
 defaultTargets = ["Vive", "vive", "nativeC", "nativeOwn", "packageCore"]
 
+[[require]]
+name = "viveSourceIO"
+path = "runtime/source_io"
+
 [[input_file]]
 name = "structuralKeys"
 path = "std/structural_keys.vive"
