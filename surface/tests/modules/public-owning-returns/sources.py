@@ -92,6 +92,8 @@ def refused_source(row):
     client, contract = client_source(), contracts.CONTRACT
     if 'old' in row:
         client = contracts.replace_once(client, row['old'], row['new'])
+    if row['id'] == 'record-extra':
+        client = contracts.replace_once(client, 'match relay(dirty) {', 'match relay(dirty,Metadata(true)) {')
     if 'contract_old' in row:
         contract = contracts.replace_once(contract, row['contract_old'], row['contract_new'])
     return client+row.get('append', ''), contract+row.get('contract_append', '')

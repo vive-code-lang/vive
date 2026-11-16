@@ -23,9 +23,73 @@ def ordinaryInputs (env : TypeEnv) (path : String) (name : Token) (params : Arra
   if (params.filter (fun (_,t) => (env.resources[t.spelling]?).any Option.isSome)).size > 1 then
     failAt path name.toSite "S_RESOURCE" "a Surface call supports at most one ordinary owner"
 
+/-- Recognize only a final direct call after ordinary bindings/assignments.
+    This is syntax eligibility, not a transfer or provider-authority proof. -/
+def directCallReturn? (f : FunctionDecl) : Option (Token × Array Expr) := do
+  let some (.named _) := f.result | none
+  let .statements body := f.body | none
+  let some (.ret _ (some (.call target args))) := body.back? | none
+  unless body.toList.dropLast.all (fun
+      | .bind .. | .assign .. => true
+      | _ => false) do none
+  return (target,args)
+
+private def directStoredReturn (m : CheckedModule) (publicNames : Std.HashSet String)
+    (f : CheckedFunction) (decl : FunctionDecl) : Except String Unit := do
+  let env := m.types
+  let unsupported := fun (s : Site) => failAt f.path s "S_UNSUPPORTED"
+    "owning returns require a direct public provider call with one take owner and scalar extras"
+  let some (target,args) := directCallReturn? decl | unsupported f.decl.name.toSite
+  let some callee := m.functions.find? (fun g => g.decl.name.text == target.text)
+    | unsupported target.toSite
+  let .function supplied := callee.decl.value | unsupported target.toSite
+  unless publicNames.contains target.text && (supplied.body matches .provider ..) do
+    unsupported target.toSite
+  unless (f.exprs[target.toSite.key]?).any (fun info =>
+      info.call == some (.procedure target.text)) do unsupported target.toSite
+  unless f.result == callee.result do
+    failAt f.path target.toSite "S_TYPE" "returned provider must preserve the exact named outcome"
+  -- A generated carrier is not a stored provider mapping. Do not infer nominal
+  -- identity or authority by comparing Core spellings or physical layouts.
+  unless env.isOutcome f.result && env.ownerTypes.contains f.result.spelling do
+    unsupported f.decl.name.toSite
+  let owners := (List.range f.params.size).filter (fun i => env.isResource f.params[i]!.2)
+  let [owner] := owners | failAt f.path f.decl.name.toSite "S_RESOURCE" "a direct owning return requires exactly one ordinary owner input"
+  unless (env.resources[f.params[owner]!.2.spelling]?).any Option.isSome do
+    unsupported decl.params[owner]!.name.toSite
+  unless decl.params[owner]!.mode == .take do
+    failAt f.path decl.params[owner]!.name.toSite "S_RESOURCE" "owning input requires explicit take"
+  for p in decl.params, (_,ty) in f.params do
+    if p.name.text != f.params[owner]!.1 then
+      unless p.mode == .value && env.isScalar ty do unsupported p.name.toSite
+  let some sig := env.signatures[target.text]? | unsupported target.toSite
+  let takes := (List.range sig.params.size).filter (fun i =>
+    env.isResource sig.params[i]!.2 && sig.modes[i]? == some .take)
+  let [taken] := takes | unsupported target.toSite
+  let some (.name actual) := args[taken]? | unsupported target.toSite
+  unless (f.origins[actual.toSite.key]?).any (fun origin =>
+      origin.toSite.key == decl.params[owner]!.name.toSite.key) do
+    unsupported actual.toSite
+  let model := Model.infer env
+  let copyable := fun ty => env.isScalar ty ||
+    ((env.isRecord ty || env.isOutcome ty) && !model.linear ty)
+  let .statements body := decl.body | unsupported f.decl.name.toSite
+  for st in body.toList.dropLast do
+    match st with
+    | .bind _ _ value | .assign _ value =>
+      unless (f.exprs[value.site.key]?).any (fun info => copyable info.type) do
+        unsupported st.site
+    | _ => unsupported st.site
+  -- Existing elaboration checks all actual/result types; the existing ownership
+  -- walk checks availability, prior takes, caller transfer and failure cleanup.
+
 private def checkFunction (env : TypeEnv) (path : String) (d : Decl) (f : FunctionDecl)
     (isPublic : Bool) : Except String Unit := do
   let some result := f.result.map env.resolve | return
+  if (directCallReturn? f).isSome &&
+      (env.alternatives result).any (fun (_,fields) => fields.any env.isResource) then
+    ordinaryInputs env path d.name (f.params.filterMap fun p =>
+      p.type.map fun ty => (p.name.text,env.resolve ty))
   let goodResult := (productChild env result).isSome
   let carrierResult := carrier env result
   let annotated := f.params.map fun p => p.type.map env.resolve
@@ -88,7 +152,7 @@ def resolved (m : CheckedModule) (publicNames : Std.HashSet String := {}) : Exce
       if publicOwning p.2 then
         failAt f.path f.decl.name.toSite "S_UNSUPPORTED" "owning outcome parameters require a separate Source carrier profile"
     if (decl.body matches .statements _) && publicOwning f.result then
-      failAt f.path f.decl.name.toSite "S_UNSUPPORTED" "authored owning outcome returns require a separate Source carrier profile"
+      directStoredReturn m publicNames f decl
     let productBoundary := (productChild env f.result).isSome || f.params.any fun (_,t) =>
       (productChild env t).isSome || carrier env t
     for p in decl.params, (_,t) in f.params do

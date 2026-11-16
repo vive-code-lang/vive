@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.213",
+  "edition": "0.1-draft.214",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 225,
+  "contract_revision": 226,
   "core_reviewed_commit": "3ec7f7dd0bff91b0ae26b5ba3d0289639c60e6e7",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -315,6 +315,15 @@
         "core_compatibility": "Existing formal masks, typed calls, variants and explicit finalizers; unchanged Core semantics/ABI/grants. Owner authority includes named outcome payloads, including zero-input factories.",
         "evidence_limits": "Runtimef8c9:149expectedcommands,18Reference36native informed original/cleanup;6reusedfaults;separateCloseErr7 2Reference4scripted-native-score;one independent alternateclientpolicy on retainedstimulus adds2Reference4native. Followup0d7:actualfactory,original/stagedfreshness and21-commandordinaryeditflow pass;2additionalnative observations reusealternatepolicy. Failed full2805/25missing-tiktoken errors and targeted16-methodrepair0 retained separately; no fullrerun, complete agent gain or native theorem.",
         "qualification": "surface/tests/modules/public-owning-contracts/QUALIFIED.json"
+      },
+      "direct_owning_returns": {
+        "status": "implemented-focused-standalone-runtime-pending",
+        "rule": "S-MODULE-014",
+        "guide": "surface/tests/modules/public-owning-returns/CONTRACT.md",
+        "source_tests": "surface/tests/component/test_public_owning_returns.py",
+        "scope": "Explicit direct returned public provider outcome with existing checked stored nominal mapping; one ordinary take formal, scalar value extras, copyable bind/assign prework, exact result and formal origin. Public Source-only closure/native S_ENTRY preserved.",
+        "core_compatibility": "Existing calls, consumed input/success-only stored result, selected payload guards and finalizers. No Core operation, layout, ABI or grant change.",
+        "evidence_limits": "57 focused methods per normal/-O pass. Existing package entry-counter gate separately passes20Reference40native; standalone runtime and broader regression/retention remain separate. No native proof or whole-agent gain."
       }
     },
     {
@@ -1135,6 +1144,15 @@
         "core_compatibility": "Existing formal masks, typed calls, variants and explicit finalizers; unchanged Core semantics/ABI/grants. Owner authority includes named outcome payloads, including zero-input factories.",
         "evidence_limits": "Runtimef8c9:149expectedcommands,18Reference36native informed original/cleanup;6reusedfaults;separateCloseErr7 2Reference4scripted-native-score;one independent alternateclientpolicy on retainedstimulus adds2Reference4native. Followup0d7:actualfactory,original/stagedfreshness and21-commandordinaryeditflow pass;2additionalnative observations reusealternatepolicy. Failed full2805/25missing-tiktoken errors and targeted16-methodrepair0 retained separately; no fullrerun, complete agent gain or native theorem.",
         "qualification": "surface/tests/modules/public-owning-contracts/QUALIFIED.json"
+      },
+      "direct_owning_returns": {
+        "status": "implemented-focused-standalone-runtime-pending",
+        "rule": "S-MODULE-014",
+        "guide": "surface/tests/modules/public-owning-returns/CONTRACT.md",
+        "source_tests": "surface/tests/component/test_public_owning_returns.py",
+        "scope": "Explicit direct returned public provider outcome with existing checked stored nominal mapping; one ordinary take formal, scalar value extras, copyable bind/assign prework, exact result and formal origin. Public Source-only closure/native S_ENTRY preserved.",
+        "core_compatibility": "Existing calls, consumed input/success-only stored result, selected payload guards and finalizers. No Core operation, layout, ABI or grant change.",
+        "evidence_limits": "57 focused methods per normal/-O pass. Existing package entry-counter gate separately passes20Reference40native; standalone runtime and broader regression/retention remain separate. No native proof or whole-agent gain."
       }
     },
     {
@@ -6755,6 +6773,15 @@
       "core_compatibility": "Existing formal masks, typed calls, variants and explicit finalizers; unchanged Core semantics/ABI/grants. Owner authority includes named outcome payloads, including zero-input factories.",
       "evidence_limits": "Runtimef8c9:149expectedcommands,18Reference36native informed original/cleanup;6reusedfaults;separateCloseErr7 2Reference4scripted-native-score;one independent alternateclientpolicy on retainedstimulus adds2Reference4native. Followup0d7:actualfactory,original/stagedfreshness and21-commandordinaryeditflow pass;2additionalnative observations reusealternatepolicy. Failed full2805/25missing-tiktoken errors and targeted16-methodrepair0 retained separately; no fullrerun, complete agent gain or native theorem.",
       "qualification": "surface/tests/modules/public-owning-contracts/QUALIFIED.json"
+    },
+    "direct_owning_returns": {
+      "status": "implemented-focused-standalone-runtime-pending",
+      "rule": "S-MODULE-014",
+      "guide": "surface/tests/modules/public-owning-returns/CONTRACT.md",
+      "source_tests": "surface/tests/component/test_public_owning_returns.py",
+      "scope": "Explicit direct returned public provider outcome with existing checked stored nominal mapping; one ordinary take formal, scalar value extras, copyable bind/assign prework, exact result and formal origin. Public Source-only closure/native S_ENTRY preserved.",
+      "core_compatibility": "Existing calls, consumed input/success-only stored result, selected payload guards and finalizers. No Core operation, layout, ABI or grant change.",
+      "evidence_limits": "57 focused methods per normal/-O pass. Existing package entry-counter gate separately passes20Reference40native; standalone runtime and broader regression/retention remain separate. No native proof or whole-agent gain."
     }
   }
 }

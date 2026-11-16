@@ -1,12 +1,10 @@
 # Candidate: direct returned public owning provider calls
 
-This packet proposes the next bounded Source semantic slice. It is **candidate
-only**: no compiler change, admission, Core execution or native qualification is
-claimed. Today's first expected refusal is `S_UNSUPPORTED`, “authored owning
-outcome returns require a separate Source carrier profile”, under S-MODULE-013.
-Keep that refusal receipt before changing admission. `S-MODULE-014` was unused
-in both maintained spec trees when this packet was authored; it is a proposed
-identifier, without a spec allocation or implementation claim.
+This packet freezes the bounded S-MODULE-014 implementation. The earlier
+standalone `S_UNSUPPORTED` authored-return refusal is preserved at `994488764` /
+corrected baseline `2c245d158`; it remains historical evidence. The new admission
+reuses existing lowering and checked stored transport. Standalone runtime
+qualification is separate from the earlier existing-package gate.
 
 An explicitly typed Source helper with exactly one ordinary `take` resource
 input may directly return an existing checked public provider's named owning
@@ -74,11 +72,11 @@ not a new independent provider/history cohort. The exact six wire values are
 retain their distinct file/event effects despite identical scalar scores.
 The later Cleaned/CloseErr7 holdout remains scripted score-only, scalar2125824.
 
-Current component tests preserve the accepted original boundary and the first
-authored-return refusal, including inferred-result and excluded input/alias
+Component tests retain the original boundary and now check admitted direct
+returns plus the remaining refusal forms, including inferred-result and excluded input/alias
 neighbors. The inferred result currently stops earlier with “an explicit return
-contract is required”; it does not reach the explicit authored-return guard. Future accepted/refused recipes and transfer expectations are frozen
-data, not skipped or purportedly passing admission/runtime tests. Invalid
+contract is required”; it does not reach the explicit authored-return guard. Transfer expectations remain frozen independent data; runtime qualification
+must retain actual observations separately. Invalid
 recipes forecast their eventual semantic diagnostic; the current outer refusal
 can mask those deeper checks. No priority among unrelated errors is promised.
 

@@ -1,5 +1,21 @@
 # Specification changes
 
+## Draft 214 / contract 226 — direct returned stored owning outcomes
+
+S-MODULE-014 admits an explicitly typed Source helper directly returning a
+public checked provider's existing stored named outcome. Exactly one ordinary
+take input, scalar value extras, copyable binding/assignment prework, exact result
+nominality and actual formal origin are required. Existing type/custody checks
+remain authoritative. No new carrier representation or settlement policy is inferred.
+
+Both references and VC-003/005/007/012 obligations were reviewed. Core's existing
+consumed-input and success-only nominal result frame is unchanged, as are its
+variant operations, finalizers, grants, native ABI and trusted compiler boundary.
+Earlier standalone authored-return refusals remain at their producing revisions;
+new bounded direct returns are additive. Incoming sums, inferred results, aliases,
+stored/constructor/nested returns and native owning entries stay excluded.
+Existing package controls and the new standalone gate are separate evidence.
+
 ## Draft 213 / contract 225 — public Source-only owning contracts
 
 S-MODULE-013 admits bounded same-module public ordinary resources and named

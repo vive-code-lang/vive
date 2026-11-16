@@ -132,7 +132,7 @@ class PublicOwningContracts(unittest.TestCase):
 thief(take owner:w.Dirty)->w.WriteState = flush_outcome;
 ''')
 
-    def test_incoming_owning_sum_and_source_body_return_are_separate_profiles(self):
+    def test_incoming_sums_and_other_return_forms_stay_separate(self):
         # The prospective input helper settles every selected owner, so its
         # refusal cannot be justified by an intentionally missing cleanup.
         incoming = '''
@@ -151,9 +151,12 @@ delegate(take owner:w.Dirty)->w.WriteState { return w.flush_outcome(owner); }
 delegate(take owner:w.Dirty) { return w.flush_outcome(owner); }
 '''
         forwarding = '\ndelegate = w.flush_outcome();\n'
-        for helper in (incoming, returning, inferred, forwarding):
+        for helper in (incoming, inferred, forwarding):
             with self.subTest(helper=helper):
                 self.refuse('S_UNSUPPORTED', client=sources.client_source()+helper)
+        # S-MODULE-014 separately admits this exact direct-return boundary.
+        with self.checked(client=sources.client_source()+returning):
+            pass
 
     def test_private_resource_domain_and_finalizer_are_not_public_authority(self):
         self.refuse('S_VISIBILITY', contract=sources.replace_once(

@@ -1,4 +1,4 @@
-"""Preserve today's carrier-return refusal; future semantics remain frozen data."""
+"""Direct owning-return admission and independent boundary refusals."""
 from contextlib import contextmanager
 import importlib.util
 import json
@@ -6,7 +6,8 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, Provider, load
+from surface.tests.native import Diagnostic, Provider, export, load
+from surface.tools import context
 from surface.tests.component.test_consuming_variant_source import HERE, interface
 
 PACKET = Path(__file__).resolve().parents[1]/'modules/public-owning-returns'
@@ -30,17 +31,48 @@ class PublicOwningReturns(unittest.TestCase):
             self.assertEqual(checked.observation['providers']['writer_contract.flush_outcome']['callee'],
                              'flush_outcome')
 
-    def test_first_authored_return_refusal_is_preserved(self):
+    def test_explicit_direct_returns_keep_closed_scalar_entry(self):
         for kind in sources.ACCEPTED:
-            text = sources.client_source(kind)
-            with self.subTest(candidate=kind), self.assertRaises(Diagnostic) as caught:
-                with self.checked(text):
-                    pass
-            error = caught.exception
-            self.assertEqual((error.code, error.message), sources.CURRENT_REFUSAL)
-            declaration = next(i for i, line in enumerate(text.splitlines(), 1)
-                               if line.startswith(('relay(', 'pub relay(')))
-            self.assertEqual(error.token.line, declaration)
+            with self.subTest(candidate=kind), self.checked(sources.client_source(kind)) as checked:
+                self.assertEqual(checked.api('run')['functions']['run']['result'], 'client.Score')
+                self.assertNotIn('resources', checked.api('run'))
+                for mode in ('inline','shared'):
+                    core, mappings = export(checked, 'run', calls=mode)
+                    self.assertIn('call flush_outcome ', core)
+                    self.assertTrue(mappings)
+
+    def test_public_relay_keeps_nominal_source_only_api_and_native_refusal(self):
+        with self.checked(sources.client_source('public-direct')) as checked:
+            api = checked.api('relay')
+            self.assertEqual(api['functions'], {'relay':dict(
+                parameters=[['owner','writer_contract.Dirty']],
+                result='writer_contract.WriteState', surface_only=True, access={'owner':'take'})})
+            self.assertEqual(api['domains'], {'writer_contract.Code':[0,63]})
+            self.assertEqual(set(api['resources']), {'writer_contract.Clean',
+                'writer_contract.Dirty','writer_contract.Uncertain'})
+            for mode in ('inline','shared'):
+                with self.subTest(mode=mode), self.assertRaises(Diagnostic) as caught:
+                    export(checked, 'relay', calls=mode)
+                self.assertEqual(caught.exception.code, 'S_ENTRY')
+
+    def test_private_finalizers_retain_their_defining_contract(self):
+        with self.checked(sources.client_source()) as checked:
+            selected = context.describe(checked, 'relay', dependencies=True)
+            for owner, finalizer in sources.contracts.FINALIZERS.items():
+                self.assertEqual(selected['resources']['writer_contract.'+owner]['trap_finalizer'],
+                                 'writer_contract.'+finalizer)
+
+    def test_forecast_refusals_remain_checked(self):
+        for row in sources.REFUSED:
+            client, contract = sources.refused_source(row)
+            with tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                sources.materialize(root, client=client, contract=contract)
+                provider = Provider.for_source(HERE/'provider.vive', interface())
+                with self.subTest(candidate=row['id']), self.assertRaises(Diagnostic) as caught:
+                    load(root/'client.vive', provider)
+                codes = (row['code'],) if isinstance(row['code'],str) else row['code']
+                self.assertIn(caught.exception.code, codes, str(caught.exception))
 
     def test_inferred_result_keeps_the_separate_resolved_refusal(self):
         row = next(r for r in sources.REFUSED if r['id'] == 'inferred-return')

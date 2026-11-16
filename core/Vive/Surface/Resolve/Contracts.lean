@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Resolve.Names
 import Vive.Surface.Profiles.Facts
+import Vive.Surface.Ownership.Signatures
 
 namespace Vive.Surface.Resolve
 
@@ -77,7 +78,14 @@ private def checkFunction (ds : Declarations) (s : Scope) (d : Decl) (f : Functi
     if p.type.any (publicOwningOutcome ds) then
       s.problem p.name "S_UNSUPPORTED" "owning outcome parameters require a separate Source carrier profile"
   if (f.body matches .statements _) && f.result.any (publicOwningOutcome ds) then
-    s.problem d.name "S_UNSUPPORTED" "authored owning outcome returns require a separate Source carrier profile"
+    -- Defer exact types/modes to elaboration and the resolved owning-return gate.
+    -- A source helper can call its owner's public provider, never rebind it.
+    let some (target,_) := Ownership.Signatures.directCallReturn? f
+      | s.problem d.name "S_UNSUPPORTED" "authored owning outcome returns require a separate Source carrier profile"
+    let provided := ds[target.text]?.any fun a => a.decl.isPublic &&
+      (a.decl.value matches .function {body := .provider ..,..})
+    unless provided do
+      s.problem d.name "S_UNSUPPORTED" "owning returns require a direct public provider call"
   let external := f.body matches .provider .. | .signature
   if external then
     let signature := (f.params.filterMap (·.type)) ++ f.result.toArray
