@@ -32,10 +32,15 @@ def schemas (catalog : Provider.Catalog) (roots : Array String) : Except String 
     let root := pending.head!
     pending := pending.tail
     if result.contains root then continue
-    let n ← catalog.findNominal root
-    unless n.hostView && !n.resource && !n.hostOwned && n.constructible && n.params.isEmpty &&
-        n.anchor.isNone && n.pairedRoots?.isNone && n.alternatives.isEmpty do
-      throw s!"{root}: requires a complete visible checked host schema"
+    let n ← match catalog.nominals[root]?, catalog.nominalErrors[root]? with
+      | some decl,_ => pure decl
+      | _,some why => throw s!"{root}: {why}"
+      | _,_ => throw s!"missing checked public host schema: {root}"
+    unless n.hostView do throw s!"{root}: requires the exact checked hostView marker"
+    unless n.constructible && !n.resource && !n.hostOwned && n.params.isEmpty &&
+        n.anchor.isNone && n.anchorView?.isNone && n.anchorField?.isNone &&
+        n.pairedRoots?.isNone && n.pairedFields?.isNone && n.alternatives.isEmpty do
+      throw s!"{root}: requires a complete available public host schema"
     let mut fields := #[]
     for f in n.fields do
       let ty ← sourceType f.ty

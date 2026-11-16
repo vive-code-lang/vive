@@ -6,7 +6,7 @@ import Vive.Surface.Provider.Model
     The file loader uses the checked Lean interface directly. -/
 namespace Vive.Surface.Provider
 
-open Lean (Json)
+open Lean (Json toJson)
 
 /-- The command-line file loader uses the normal Source profile. Explicit saved
     projections can request the historical scalar control and opt into individual bindings. -/
@@ -15,6 +15,24 @@ def Access.ofJson (opts : Json) : Access := Id.run do
   let on := fun key => (opts.getObjValAs? Bool key).toOption.getD false
   return {outcomes := on "experimentalWordOutcomes", bytes := on "sourceByteBindings" || on "experimentalByteViews",
           mutableBytes := on "sourceByteBindings", spans := on "sourceSpanBindings", hosts := on "sourceHostBindings"}
+
+partial def typeJson (t : Core.Ty) : Json := Id.run do
+  let unary := fun (k : String) (t : Core.Ty) => Json.mkObj [("kind",toJson k),("element",typeJson t)]
+  match t with
+  | .var n => return Json.mkObj [("kind","parameter"),("name",toJson n)]
+  | .named "mutslice" [a] => return unary "mutslice" a
+  | .named n as => return Json.mkObj [("kind","nominal"),("name",toJson n),("arguments",toJson (as.map typeJson))]
+  | .buf a => return unary "buffer" a
+  | .slots a => return unary "slots" a
+  | .compact a => return unary "compact" a
+  | .ref a => return unary "ref" a
+  | .slice a => return unary "slice" a
+  | .host (.record n) => return Json.mkObj [("kind","host-record"),("name",toJson n)]
+  | .host (.slice e) => return unary "host-slice" (.host e.type)
+  | _ => return Json.mkObj [("kind",toJson t.spelling)]
+
+private def validName (name : String) :=
+  !name.isEmpty && !name.toList.any (fun c => c.isWhitespace || c == Char.ofNat 0)
 
 private def optionalField (j : Json) (k : String) := (j.getObjVal? k).toOption
 private def field [Lean.FromJson α] (j : Json) (k : String) : Except String α := j.getObjValAs? α k
@@ -86,10 +104,20 @@ private def proc (j : Json) : Except String Procedure := do
     floatParam? := family }
 
 def nominalOfJson (j : Json) : Except String Nominal := do
-  let fields : List Json := (← opt j "fields").getD []
-  let alternatives : List Json := (← opt j "alternatives").getD []
+  let hostView := (← opt j "hostView").getD false
+  let fields : List Json ← if hostView then field j "fields" else pure ((← opt j "fields").getD [])
+  let resource : Bool ← if hostView then field j "resource" else pure ((← opt j "resource").getD false)
+  if hostView then discard <| j.getObjVal? "anchor"
+  let alternatives : List Json ← match optionalField j "alternatives" with
+    | none => pure []
+    | some a => Lean.fromJson? a
   let readFields ← fields.mapM fun f => do
-    pure ({name := ← field f "name", ty := ← typeOfJson (← f.getObjVal? "ty")} : Core.Declarations.ReadableField)
+    let name : String ← field f "name"
+    let ty ← typeOfJson (← f.getObjVal? "ty")
+    if hostView && (!validName name || f != Json.mkObj [("name",toJson name),("ty",typeJson ty)]) then
+      throw s!"malformed or unsupported host field metadata: {name}"
+    pure ({name,ty} : Core.Declarations.ReadableField)
+  if hostView && !(readFields.map (·.name)).Nodup then throw "duplicate host field name"
   let arms ← alternatives.mapM fun a => do
     let ts : List Json ← field a "payload"
     pure (← field a "name", ← ts.mapM typeOfJson)
@@ -99,7 +127,7 @@ def nominalOfJson (j : Json) : Except String Nominal := do
   return {
     name := ← field j "name"
     params := ← field j "params"
-    resource := (← opt j "resource").getD false
+    resource
     hostOwned := ← field j "hostOwned"
     constructible := ← field j "constructible"
     fields := readFields
@@ -110,7 +138,7 @@ def nominalOfJson (j : Json) : Except String Nominal := do
     anchorField? := ← opt j "anchorField"
     pairedFields? := ← opt j "pairedFields"
     uses := (← opt j "derives").getD []
-    hostView := (← opt j "hostView").getD false }
+    hostView }
 
 def Catalog.ofJson (j : Json) : Except String Catalog := do
   let ps : List Json ← field j "procedures"
@@ -124,6 +152,7 @@ def Catalog.ofJson (j : Json) : Except String Catalog := do
     | .error why => c := {c with procedureErrors := c.procedureErrors.insert name why}
   for row in ns do
     let name : String ← field row "name"
+    unless validName name do throw "host schemas require nonempty Core declaration names"
     if c.nominals.contains name || c.nominalErrors.contains name then throw s!"ambiguous Core nominal: {name}"
     c := {c with nominalOrder := c.nominalOrder.push name}
     match nominalOfJson row with
