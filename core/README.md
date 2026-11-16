@@ -24,6 +24,8 @@ The service combines the FIFO, a published cell, an owned buffer and a transacti
 
 Use the [native manual](tools/native.md) to compile standalone programs, export callable C workers or generate Rust bindings. Run `python3 bench/native/check.py` for the native differential fixture; its [guide](bench/native/README.md) explains observation receipts.
 
+File-imported procedures may also have a Surface body. The same command checks a mixed source graph. Source checkouts supply `surface/compiler` and Python 3 for graphs that contain Surface. The [file procedure reference](spec/SPEC.md#file-authored-procedures) shows both return conventions.
+
 ### Native code generation and handwritten instructions
 
 See [native instructions and module selection](tools/native.md#native-instructions-and-module-selection).

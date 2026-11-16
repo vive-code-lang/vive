@@ -1,5 +1,9 @@
 # Specification changes
 
+## Draft 211, contract 222 — authored file procedures
+
+Surface bodies can implement a physical Core frame with a fresh word result or an explicit retained result place. A bare return takes the refusal exit. Full-word modular operators and packed byte projections lower to the existing Core arithmetic and byte loads. File modules use the same typed call machinery as packages. Existing Core callers retain their argument and exit conventions.
+
 ## Draft 210 evidence update — known writer-prefix progress
 
 Four separately frozen histories at `f3e620676` qualify at `7b5ad55b2`. The
@@ -4064,3 +4068,5 @@ Interface review at `743482d48e89e9d6266e8a37bcd01023fd46b928`: Reviewed shared 
 Interface review at `47c53534060720ea53b797b1bc61547bba5d040b`: Reviewed package host range checks in native and Reference execution. A raw host entry checks the declared nominal intervals and active constructor before it publishes outputs or enters a body. Internal Surface calls reuse the checked caller and callee contracts. The worker ABI and existing Core-only package entries retain their conventions.
 
 Interface review at `87c38d5e3d260e647c776502ad434c116b2c1989`: Reviewed native width checks at a variable offset together with shared entry refinements, result publication, task specialization, and independent nominal imports. The remaining-byte test first proves the offset lies in the view, then compares the available extent with the requested width.
+
+Interface review at `f39b59aa57ad648df236d6fafdfb1ee21c5bf40d`: Review file-imported Surface bodies, both word return conventions, ordinary refusal, modular word arithmetic and packed byte projections through shared Core admission.

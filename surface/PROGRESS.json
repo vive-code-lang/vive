@@ -82,14 +82,15 @@
     "All-marked standalone count graphs compose two to four same-policy failure scopes with complete graph/typed/custody checks; unmarked and while-only forms retain older bounds (S-OWNER-012).",
     "Pure public plain-record callable entries use factored declaration-order word-leaf layout metadata and existing Core native transport; standalone JSON and compound/provider/resource/view boundaries remain separate (S-RECORD-006).",
     "explicit public spawn authority with transitive private checking and API fingerprints (S-EFFECT-001)",
-    "one joined pure scalar child plus foreground with explicit launch refusal, real Core workers and both call modes (S-TASK-001)"
+    "one joined pure scalar child plus foreground with explicit launch refusal, real Core workers and both call modes (S-TASK-001)",
+    "structured file bodies with retained Core frames, modular word arithmetic and packed byte projections"
   ],
   "entry_document": "surface/README.md",
   "plan": "surface/PLAN.md",
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "87c38d5e3d260e647c776502ad434c116b2c1989",
+  "reviewed_core_revision": "f39b59aa57ad648df236d6fafdfb1ee21c5bf40d",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
   "next_milestone": "Implement shared checked call planning for a consuming-owner three-arm result, coordinating batched structured-body lowering.",
   "milestones": [
@@ -248,15 +249,15 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.210",
-    "contract_revision": 221,
+    "edition": "0.1-draft.211",
+    "contract_revision": 222,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values and outcomes; bounded named-word, read-only byte and word-span Core calls; stored nominal provider outcomes with checked payload settlement; synchronous owner/cleanup connectors; broader S0, public resource ABI, concurrency and traversal work remains open",
-    "reviewed_core_revision": "87c38d5e3d260e647c776502ad434c116b2c1989",
+    "reviewed_core_revision": "f39b59aa57ad648df236d6fafdfb1ee21c5bf40d",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending.",
     "mixed_package_guide": "core/design/packages.md",
     "mixed_package_oracle": "core/tests/integration/packages/mixed_oracle.py"

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "87c38d5e3d260e647c776502ad434c116b2c1989",
+  "reviewed_commit": "f39b59aa57ad648df236d6fafdfb1ee21c5bf40d",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2455,5 +2455,5 @@
       "path": "core/Vive/Core/KeyLower/SourceGraph.lean"
     }
   ],
-  "review_reason": "Reviewed native width checks at a variable offset together with shared entry refinements, result publication, task specialization, and independent nominal imports. The remaining-byte test first proves the offset lies in the view, then compares the available extent with the requested width."
+  "review_reason": "Review file-imported Surface bodies, both word return conventions, ordinary refusal, modular word arithmetic and packed byte projections through shared Core admission."
 }
