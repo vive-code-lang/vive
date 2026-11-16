@@ -155,7 +155,9 @@ def findVar (t : Token) : Emit Binding := do
 
 def bind (t : Token) (v : Binding) : Emit Unit := do
   let b ← get
-  let mutableHomes := if (← read).assigned.contains t.text then b.mutableHomes.insert v.name else b.mutableHomes
+  let mutableHomes := if (← read).assigned.contains t.text then
+    v.tail.foldl (fun homes name => homes.insert name) (b.mutableHomes.insert v.name)
+    else b.mutableHomes
   if b.scope.contains t.text then problem t.toSite "S_DUPLICATE" s!"duplicate local binding '{t.text}'"
   set {b with vars := b.vars.insert t.text v, scope := b.scope.insert t.text, mutableHomes}
 

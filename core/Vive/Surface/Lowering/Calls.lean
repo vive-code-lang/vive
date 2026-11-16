@@ -70,11 +70,13 @@ def publish (site : Site) (v : Value) : Emit Unit := do
   emit site ["return","ok"]
 
 def bindResult (name : Token) (v : Value) : Emit Unit := do
+  let mutableBinding := (← read).assigned.contains name.text
+  let mutableHomes := (← get).mutableHomes
   let homes ← v.operands.mapM fun operand => do
+    if !mutableBinding && !mutableHomes.contains operand then return operand
     let home ← slot
     moveTo name.toSite home operand
     return home
-  let mutableBinding := (← read).assigned.contains name.text
   let ty := (← read).fn.bind fun f => f.bindings[name.toSite.key]?
   bind name {name := homes[0]!, tail := homes.extract 1 homes.size, kind := v.kind, type := ty, upper := if mutableBinding then limit else v.upper}
 

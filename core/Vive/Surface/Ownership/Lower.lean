@@ -145,11 +145,15 @@ private def physicalEdge (p : Provider.CallPlan) (homes : Array String) (which :
       offset := offset+width
   return values
 
+private def transferArgs (sym : String) (values : Array Value) : Emit Unit := do
+  if let some sig := (← read).types.signatures[sym]? then
+    for mode in sig.modes, v in values do
+      if mode == .take then removeDuty v.operand
+
 private def sourceCall (s : Site) (sym : String) (values : Array Value) (ty : Ty) : Emit Value := do
   let c ← read
   let args := values.flatMap (·.operands)
-  if let some sig := c.types.signatures[sym]? then
-    for mode in sig.modes, v in values do if mode == .take then removeDuty v.operand
+  transferArgs sym values
   if let some p := c.providers[sym]? then
     let yes ← fresh; let no ← fresh
     let homes ← callFrame s p args yes no
@@ -230,22 +234,67 @@ def emitValue? (eval : Expr → Emit Value) (e : Expr) : Emit (Option Value) := 
     return some (← operand dst ty)
   | _ => return none
 
-private def matchOwner (eval : Expr → Emit Value) (block : Array Stmt → Emit Bool)
-    (site : Site) (expr : Expr) (ty : Ty) (arms : Array (Token × Array Token × Array Stmt)) : Emit Bool := do
+private structure MatchPayload where
+  tag : String
+  fields : Array (Ty × Array String)
+  label : String
+  /-- Provider output words used by this arm return to vacancy before its body. -/
+  release : Array String := #[]
+
+/-- A split provider already branches and supplies the fields of each alternative.
+    Consume those edges directly for an immediate match. A first-class or stored
+    variant keeps its normal representation and uses Core's consuming match. -/
+private def openMatch (eval : Expr → Emit Value) (site : Site) (expr : Expr) (ty : Ty) :
+    Emit (Array MatchPayload) := do
+  let c ← read
+  if let .call name args := expr then
+    if let some p := c.providers[name.text]? then
+      if p.stored.isNone then
+        let values ← args.mapM eval
+        transferArgs name.text values
+        let yes ← fresh; let no ← fresh
+        let homes ← callFrame expr.site p (values.flatMap (·.operands)) yes no
+        let alternatives := c.types.alternatives ty
+        let mut cases := #[]
+        for (success,i,label) in [(true,0,yes),(false,1,no)] do
+          let (tag,expected) := alternatives[i]!
+          let projected := physicalEdge p homes success c.types expected
+          let mut offset := 0
+          let mut fields := #[]
+          for t in expected do
+            let width := (carriers c.types t).size
+            fields := fields.push (t,projected.extract offset (offset+width))
+            offset := offset + width
+          let release := p.formals.zipIdx.filterMap fun (formal,k) =>
+            if !formal.entry && formal.ty == .word && (if success then formal.ok else formal.err) then some homes[k]! else none
+          cases := cases.push {tag,fields,label,release}
+        return cases
   let source ← eval expr
   removeDuty source.operand
+  return (← destruct site ty source.operand).map fun (tag,fields,label) => {tag,fields,label}
+
+private def matchOwner (eval : Expr → Emit Value) (block : Array Stmt → Emit Bool)
+    (site : Site) (expr : Expr) (ty : Ty) (arms : Array (Token × Array Token × Array Stmt)) : Emit Bool := do
+  let cases ← openMatch eval site expr ty
   let base ← get
-  let cases ← destruct site ty source.operand
   let done_ ← fresh
   let mut falls := false
   let mut next := base.ownerFailure
   for (tag,names,stmts) in arms do
-    let some (_,fields,label) := cases.find? (fun a => a.1 == tag.text)
+    let some arm := cases.find? (·.tag == tag.text)
       | problem tag.toSite "S_MATCH" s!"unknown owning alternative '{tag.text}'"
-    mark tag.toSite label
+    mark tag.toSite arm.label
     modify fun b => {b with ownerFailure := base.ownerFailure, ownerParent := base.ownerParent, ownerScopes := base.ownerScopes, bounds := base.bounds}
     let alive ← withScope do
-      for name in names, (ty,places) in fields do bindField name ty places
+      for name in names, (ty,places) in arm.fields do
+        -- A wildcard is still range-checked, but no binding needs to survive
+        -- release of the provider's output. Named word fields take a snapshot.
+        let saved ← if name.text == "_" || arm.release.isEmpty then pure places else
+          places.mapM fun home => do
+            if !arm.release.contains home then return home
+            let snapshot ← slot; moveTo name.toSite snapshot home; return snapshot
+        bindField name ty saved
+      for home in arm.release do emit tag.toSite ["drop",home]
       block stmts
     if alive then
       falls := true; next := (← get).ownerFailure; jump tag.toSite done_
