@@ -1,0 +1,22 @@
+{
+  "format": "vive-evidence-cache-inventory/1",
+  "files": [
+    {"path": "LICENSE", "bytes": 12433, "mode": "0644", "sha256": "646598d318eadfb0e876f84230d1a653dc4ca4a16ea9656980ac4e9ed87cc355"},
+    {"path": "NOTICE", "bytes": 859, "mode": "0644", "sha256": "843efcbeb2911b9b12bed8128f498160a6fcac7aaa9ca8020fc91634ace33bbb"},
+    {"path": "PROVENANCE.json", "bytes": 1119, "mode": "0644", "sha256": "a7d963d861e40368cdccb27711b9cef8e020c4af0abb14aff0e72241dd668ec2"},
+    {"path": "SANITIZATION.json", "bytes": 3864, "mode": "0644", "sha256": "4fddb2701e321732179d06f3bc1e190b6c1902c323526d93460100b64db973a0"},
+    {"path": "availability.sanitized.json", "bytes": 1498, "mode": "0644", "sha256": "238e446c63bf4b831cb1e521f8ddf60edbc894a30bd7fd8d3b801a89763b3ab0"},
+    {"path": "command.sanitized.json", "bytes": 366, "mode": "0644", "sha256": "2366217fbd908d60396a5b0e383c0c2eaa6e4272843396c8d631b69d773b4799"},
+    {"path": "curation/CORRECTION.json", "bytes": 427, "mode": "0644", "sha256": "35bb4ee12a26c8b9daec93ef74002e16fa97440af56cc92dbc038456ec07c7c0"},
+    {"path": "curation/first-scanner.exit", "bytes": 2, "mode": "0644", "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"},
+    {"path": "curation/first-scanner.log", "bytes": 890, "mode": "0644", "sha256": "43bff1ec658c8afc114c6f0dadc25faf1a0ab8711437cc4d2c65af1455cc4b9c"},
+    {"path": "process/actual.exit", "bytes": 2, "mode": "0644", "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"},
+    {"path": "process/availability.exit", "bytes": 2, "mode": "0644", "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"},
+    {"path": "process/availability.stderr", "bytes": 0, "mode": "0644", "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+    {"path": "process/stderr.log", "bytes": 0, "mode": "0644", "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+    {"path": "prompt.sanitized.md", "bytes": 6331, "mode": "0644", "sha256": "973fdc5185c8e7297c50a46c59e12cd7eb537828b2e863fee2d115a75f6ac3f7"},
+    {"path": "review.md", "bytes": 21912, "mode": "0644", "sha256": "062a15dfc9330a9a16c67a3df78033d55d616a40adcd80870f373a80aefa8dd1"},
+    {"path": "review.sanitized.json", "bytes": 23738, "mode": "0644", "sha256": "a354c4a6d7cecf31eba3bc6cf30e774d387872dd68491da0358bbfff4268198c"},
+    {"path": "review_saved.py", "bytes": 3855, "mode": "0644", "sha256": "a85a61389b1bb3bf73758f0d55088d838c0633c0e832a0056b1c42e1ae185257"}
+  ]
+}

@@ -2969,5 +2969,15 @@
       "inventory": "docs/artifacts/inventories/buffered-writer-prefix-linux.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "fable-direction-review-20261116": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "fable-direction-review-20261116.tar.gz",
+      "bytes": 77298,
+      "directory": ".research-cache/evidence/pattern-in-scope/fable-direction-review-20261116",
+      "inventory": "docs/artifacts/inventories/fable-direction-review-20261116.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }

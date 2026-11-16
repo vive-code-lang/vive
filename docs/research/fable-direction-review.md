@@ -7,7 +7,9 @@ exit 0. It inspected the existing repository with Read/Glob/Grep, without MCP,
 builds or writes. The brief identified source base `7b5ad55b2`; subsequent work
 retained evidence and documentation. This was a source review, not a frozen
 qualification or fresh benchmark. The recommendations below include Root's
-corrections; they are not a verbatim model transcript.
+corrections; they are not a verbatim model transcript. The [retained consultation summary](results/fable-direction-review-20261116.json)
+links the sanitized private Release payload, exact restore inventory and successful
+upload/download/offline inspection receipts.
 
 The next useful change is **one checked call plan for more call shapes**, tested
 first on a consumed owner returning three distinct owning alternatives. That

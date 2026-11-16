@@ -1,0 +1,32 @@
+{
+  "schema": "fable-direction-review-retained/1",
+  "status": "retained-sanitized-read-only-consultation",
+  "artifact_conventions": "docs/artifacts/README.md",
+  "curated_research": "docs/research/fable-direction-review.md",
+  "review_base": "7b5ad55b223b7937c84da67f459e6b2792a2b5d3",
+  "base_authority": "Review base stated in original prompt; no new source/tool guard or source snapshot is claimed.",
+  "request": "Owner requested independent Fable5.2 max architecture critique of Surface/Core direction, agent authoring, complete binaries, compilation and useful execution.",
+  "model_provenance": {"requested":"claude-fable-5-2","effort":"max","modelUsage_keys":["claude-fable-5-2"],"authority":"Saved application result metadata, not reviewer self-description."},
+  "actual_receipts": {"review_process_exit":0,"availability_process_exit":0,"is_error":false,"result_subtype":"success","terminal_reason":"completed","stop_reason":"end_turn","empty_review_stderr":true,"empty_availability_stderr":true},
+  "producing_command": "Saved argv preserves claude --safe-mode --model claude-fable-5-2 --effort max --permission-mode plan --tools Read,Glob,Grep --strict-mcp-config --mcp-config empty-server JSON --output-format json --no-session-persistence -p; cwd normalized to $VIVE_ROOT.",
+  "retained_material": [
+    "Sanitized original prompt and command.",
+    "Byte-identical original review Markdown and unmodified result text inside sanitized JSON.",
+    "Allowlisted modelUsage/usage and completion/error/duration metadata for review and availability check.",
+    "Actual process-exit0 sidecars and byte-identical empty stderr.",
+    "Original file SHA256/size/mode digests and explicit sanitation manifest; no identifier values.",
+    "Offline reader plus its first self-scan false-positive receipt/correction."
+  ],
+  "sanitation": {"manifest":"SANITIZATION.json","originals_unchanged_retained_locally":true,"removed":"Session IDs/UUIDs, credential expiry, billing/provisioning fields and other unneeded response fields.","command":"Account-bearing working directory normalized to $VIVE_ROOT; original argv unchanged.","prompt":"Only literal private-configuration directory prohibition mention normalized; no private configuration contents included.","review":"Original Markdown byte-identical; original result text unchanged.","json":"Allowlisted sanitized results are intentionally not byte-identical original JSON; original hashes retained.","stderr":"Both original stderr files empty; no private stderr content published."},
+  "review_sha256": "062a15dfc9330a9a16c67a3df78033d55d616a40adcd80870f373a80aefa8dd1",
+  "reported_consultation_metadata": {"num_turns":81,"duration_ms":710603,"duration_api_ms":698192,"classification":"Reported process/model usage and durations only; not compile/runtime/token-efficiency benchmark measurements."},
+  "reader_correction": {"first_reader_exit":1,"reason":"Privacy scanner included its own regex source and matched a literal pattern.","corrected_original_reader_exit":0,"restored_reader_exit":0,"classification":"Retention-only correction; original consultation was successful and unchanged."},
+  "evidence_limits": [
+    "Architecture critique/recommendations are hypotheses or source-review observations; retention does not verify findings or adopt a design.",
+    "No complete tool/session transcript or inspected-source snapshot was supplied; configured read-only tool flags are retained without an exhaustive tool-use audit claim.",
+    "No fresh benchmark, implementation, qualification, task-efficiency comparison or model rerun occurred.",
+    "Root owns curated research/plans; no Root-owned working documentation is archived or edited by this task."
+  ],
+  "cleanup": {"target_executions":0,"builds":0,"owned_Rust_outputs":0,"original_raw_retained":true,"shared_Core_cache_untouched":true},
+  "retention": {"group":"fable-direction-review-20261116","tag":"evidence-2026-11-05","asset":"fable-direction-review-20261116.tar.gz","release_url":"https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/fable-direction-review-20261116.tar.gz","inventory":"docs/artifacts/inventories/fable-direction-review-20261116.json","restore_directory":".research-cache/evidence/pattern-in-scope/fable-direction-review-20261116","files":17,"bytes":77298,"compressed_bytes":23660,"sha256":"5fae8f278effb06abd936bbac918396aca221b2fed3bc8e12545e07bf23428bb","restore_command":"python3 scripts/artifacts.py restore fable-direction-review-20261116 --from release","saved_reader_command":"python3 -O RESTORED_ROOT/review_saved.py RESTORED_ROOT","verification_exits":{"upload":0,"fresh_download":0,"download_inventory":0,"standard_isolated_restore":0,"restored_inventory":0,"original_optimized_saved_inspection":0,"restored_optimized_saved_inspection":0},"prior_catalog_groups_preserved":254}
+}
