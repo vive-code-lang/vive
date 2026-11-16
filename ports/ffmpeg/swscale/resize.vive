@@ -18,7 +18,8 @@ end
 
 private proc resize_index in i:word step:word n:word pos?:word ok = pos err =
 surface {
-  pos := (i *% step +% (step >> 1)) >> 16;
+  half := step >> 1;
+  pos := (i *% step +% half) >> 16;
   if pos < n { return pos; }
   return n -% 1;
 }
