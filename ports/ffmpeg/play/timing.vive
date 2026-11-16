@@ -60,12 +60,11 @@ fn play_wave_seek_bound(target samples packet:word) -> actual:word
 # frame 3 is after -t 0.3 in ffplay's floating clock.
 fn play_event_range(edit tick fn fd:word, start duration:word) -> decision:word
   let room:word, end:word, one:word, million:word, comparison:word
-  guard 0 < fn
-  guard fn <= 2147483647
-  guard 0 < fd
-  guard fd <= 2147483647
-  guard tick <= 0x7fffffffffffffff
-  guard start <= 0x7fffffffffffffff
+  static for field in [fn, fd]
+    guard 0 < field
+    guard field <= 2147483647
+  static for field in [tick, start]
+    guard field <= 0x7fffffffffffffff
   guard duration == 0xffffffffffffffff -> inside, bounded
   bounded:
   room = 0x7fffffffffffffff -% start

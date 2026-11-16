@@ -17,10 +17,9 @@ fn play_clock_read(serial queued paused pts drift last speed now:word) -> out:wo
     return 0x7ff8000000000000
   if paused != 0
     return pts
-  mag = last & 0x7fffffffffffffff
-  guard mag < 0x7ff0000000000000
-  mag = speed & 0x7fffffffffffffff
-  guard mag < 0x7ff0000000000000
+  static for field in [last, speed]
+    mag = field & 0x7fffffffffffffff
+    guard mag < 0x7ff0000000000000
   fp.from_bits(d, drift)
   fp.from_bits(t, now)
   fp.from_bits(updated, last)
@@ -94,10 +93,9 @@ fn play_target_delay(delay slave video master maximum:word) -> out diff:word
   let d a b delta sum two result:f64, bits:word
   if slave == 0
     return delay, 0
-  mag = delay & 0x7fffffffffffffff
-  guard mag <= 0x7ff0000000000000
-  mag = maximum & 0x7fffffffffffffff
-  guard mag <= 0x7ff0000000000000
+  static for field in [delay, maximum]
+    mag = field & 0x7fffffffffffffff
+    guard mag <= 0x7ff0000000000000
   fp.from_bits(a, video)
   fp.from_bits(b, master)
   fp.sub(delta, a, b)

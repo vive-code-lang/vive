@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import ../opus/packet.vive
 
+places packet:bytes
+
 # The registered reader accepts all 0.x headers with at least 19 bytes.
 # The Opus decoder interprets any multichannel mapping in the extradata.
-fn ogg_opus_ident(packet:bytes) -> channels pre:word
+fn ogg_opus_ident(packet) -> channels pre:word
   size = packet.len
   guard 19 <= size
   version = packet[8]
@@ -15,7 +17,7 @@ fn ogg_opus_ident(packet:bytes) -> channels pre:word
 
 # BOS carries the identification header. Exactly one comment header follows
 # it, including an eight-byte empty OpusTags marker accepted by libavformat.
-fn ogg_opus_header(packet:bytes, bos pending:word) -> kind:word
+fn ogg_opus_header(packet, bos pending:word) -> kind:word
   if bos == 0
     guard pending != 0 else audio
     magic = packet.u64be[0]
@@ -26,7 +28,7 @@ fn ogg_opus_header(packet:bytes, bos pending:word) -> kind:word
   kind = 0
 
 # 0 audio, 1 new identification, 2 new comments, 3 empty, 4 bad granule.
-fn ogg_opus_kind(packet:bytes, granule:word) -> kind:word
+fn ogg_opus_kind(packet, granule:word) -> kind:word
   size = packet.len
   if size != 0
     guard granule <= 0x4000000000000000 else huge
@@ -57,7 +59,7 @@ fn ogg_opus_anchor(data:bytes, size:word, laces:bytes, granule last eos:word) ->
   initial:
   scan = 1
   duration:
-  invoke opus_toc(data, start, size, samples) else invalid
+  invoke opus_toc(data, start, ..) else invalid
   if scan == 0
     anchor = last
     publish:

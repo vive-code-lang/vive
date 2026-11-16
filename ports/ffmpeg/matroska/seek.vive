@@ -52,13 +52,8 @@ private fn mkv_cue_position(src:bytes, edit p:word, end track base limit:word, e
   let next a b:word
   wanted = 0xb7
   none = 0xffffffffffffffff
-  num = 0
-  pos = 0
-  tag = 0
-  body = 0
-  stop = 0
-  open = 0
-  found = 0
+  static for field in [num, pos, tag, body, stop, open, found]
+    field = 0
   scan:
   next, a, b = mkv_child(src, edit p, end, wanted)?
   guard a != 0 else done
@@ -87,11 +82,8 @@ private fn mkv_cue_position(src:bytes, edit p:word, end track base limit:word, e
 fn mkv_seek_cue(src:bytes, media track target:word) -> anchor floor dynamic:word
   let next end after a b:word
   n = src.len
-  at = 0
-  tag = 0
-  base = 0
-  limit = 0
-  open = 0
+  static for field in [at, tag, base, limit, open]
+    field = 0
   invoke ebml_element(src, at, n, tag, base, limit, open) ?
   guard tag == 0x1a45dfa3
   at = limit
@@ -102,10 +94,8 @@ fn mkv_seek_cue(src:bytes, media track target:word) -> anchor floor dynamic:word
   wanted = 0x1c53bb6b
   next, p, end = mkv_segment_section(src, edit zero, media, one, wanted)?
   chosen = media
-  cut = 0
-  seen = 0
-  later = 0
-  total = 0
+  static for field in [cut, seen, later, total]
+    field = 0
   none = 0xffffffffffffffff
   tick = 0
   found = 0

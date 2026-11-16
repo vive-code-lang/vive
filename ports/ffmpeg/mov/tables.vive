@@ -4,8 +4,11 @@ import seek.vive
 import ../matroska/codecs.vive
 import ../matroska/aac_ffv1.vive
 
+places src:bytes
+places count index:word
+
 # ISO BMFF sizes include the header. A zero-size top-level mdat extends to EOF.
-fn mov_box(src:bytes, left:word) -> type header extent:word
+fn mov_box(src, left:word) -> type header extent:word
   n = src.u32be[0]
   tag = src.u32be[4]
   h = 8
@@ -22,7 +25,7 @@ fn mov_box(src:bytes, left:word) -> type header extent:word
   header = h
   extent = n
 
-fn mov_media_header(src:bytes) -> scale duration:word
+fn mov_media_header(src) -> scale duration:word
   let at:word
   version = src[0]
   if version == 0
@@ -38,7 +41,7 @@ fn mov_media_header(src:bytes) -> scale duration:word
   scale = hz
   duration = ticks
 
-fn mov_track_id(src:bytes) -> track:word
+fn mov_track_id(src) -> track:word
   version = src[0]
   if version == 0
     n = src.u32be[12]
@@ -58,7 +61,7 @@ surface {
 end
 
 # stsz, stz2 share the count but differ in their per-sample storage.
-fn mov_sizes(src:bytes, compact:word) -> count fixed bits:word
+fn mov_sizes(src, compact:word) -> count fixed bits:word
   bytes = src.len
   n = src.u32be[8]
   if compact == 0
@@ -82,19 +85,18 @@ fn mov_sizes(src:bytes, compact:word) -> count fixed bits:word
   fixed = sample
   bits = depth
 
-fn mov_sample_size(src:bytes, index count fixed bits:word) -> value:word
+fn mov_sample_size(src, index count fixed bits:word) -> value:word
   guard index < count
   if fixed != 0
     return fixed
   start = 12
   value = mov_size_field(src, start, index, bits)?
 
-fn mov_stsc(src:bytes, index:word) -> first samples:word
+fn mov_stsc(src, index) -> first samples:word
   at = index *% 12 +% 8
-  a = src.u32be[at]
-  at +%= 4
-  n = src.u32be[at]
-  at +%= 4
+  static for field in [a, n]
+    field = src.u32be[at]
+    at +%= 4
   desc = src.u32be[at]
   guard 0 < a
   guard 0 < n
@@ -102,7 +104,7 @@ fn mov_stsc(src:bytes, index:word) -> first samples:word
   first = a
   samples = n
 
-fn mov_runs(src:bytes, index:word) -> count value:word
+fn mov_runs(src, index) -> count value:word
   at = index *% 8 +% 8
   n = src.u32be[at]
   at +%= 4
@@ -111,7 +113,7 @@ fn mov_runs(src:bytes, index:word) -> count value:word
   count = n
   value = v
 
-fn mov_offset(src:bytes, index wide:word) -> at:word
+fn mov_offset(src, index wide:word) -> at:word
   if wide == 1
     pos = index *% 8 +% 8
     value = src.u64be[pos]
@@ -124,7 +126,7 @@ fn mov_offset(src:bytes, index wide:word) -> at:word
   at = value
 
 # Edits use the movie timescale for duration and the track timescale for media_time.
-fn mov_edit(src:bytes, index:word) -> duration media_time:word
+fn mov_edit(src, index) -> duration media_time:word
   size = src.len
   version = src[0]
   n = src.u32be[4]
@@ -144,17 +146,16 @@ fn mov_edit(src:bytes, index:word) -> duration media_time:word
   need = n *% 20 +% 8
   guard size == need
   at = index *% 20 +% 8
-  d = src.u64be[at]
-  at +%= 8
-  t = src.u64be[at]
-  at +%= 8
+  static for field in [d, t]
+    field = src.u64be[at]
+    at +%= 8
   check:
   rate = src.u32be[at]
   guard rate == 0x10000
   duration = d
   media_time = t
 
-fn mov_video_desc(src:bytes) -> width height:word
+fn mov_video_desc(src) -> width height:word
   reference = src.u16be[6]
   guard reference == 1
   w = src.u16be[24]
@@ -164,7 +165,7 @@ fn mov_video_desc(src:bytes) -> width height:word
   width = w
   height = h
 
-fn mov_avcc(src:bytes) -> length_size:word
+fn mov_avcc(src) -> length_size:word
   n = src.len
   zero = 0
   mkv_avc_private(src, zero, n)?
@@ -173,7 +174,7 @@ fn mov_avcc(src:bytes) -> length_size:word
   length_size = field +% 1
 
 # ES descriptor lengths use 1–4 big-endian seven-bit groups.
-fn mov_descriptor(src:bytes, at limit:word) -> tag body end:word
+fn mov_descriptor(src, at limit:word) -> tag body end:word
   guard at < limit
   kind = src[at]
   pos = at +% 1
@@ -201,7 +202,7 @@ table mov_aac_rate u32
   96000 88200 64000 48000 44100 32000 24000 22050 16000 12000 11025 8000 7350
 end
 
-fn mov_aac_config(src:bytes) -> hz channels rate_index layout:word
+fn mov_aac_config(src) -> hz channels rate_index layout:word
   n = src.len
   word = src.u16be[0]
   idx = word >> 7 & 15

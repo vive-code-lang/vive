@@ -28,21 +28,24 @@ private foreign trusted nounwind proc io_seekhead c vive_mkv_io_seekhead in job:
 private foreign trusted nounwind proc io_tell c vive_mkv_io_tell in job:word endpos?:word ok = endpos err =
 
 
-private fn mkv_claim(ticket:word) -> writer:MkvWriter
+places writer:MkvWriter
+places ticket:word
+
+private fn mkv_claim(ticket) -> writer
   let h:word
   invoke io_claim(ticket, h) ?
   pack(writer, h)
 
-private fn mkv_release(take writer:MkvWriter, terminal:word)
+private fn mkv_release(take writer, terminal:word)
   let h:word
   unpack(writer, h)
   invoke io_release(h, terminal) ?
 
-private fn mkv_heads(edit writer:MkvWriter) -> hv ha vd ad vlast alast:word
+private fn mkv_heads(edit writer) -> hv ha vd ad vlast alast:word
   with edit writer as job
     invoke io_heads(job, hv, ha, vd, ad, vlast, alast) ?
 
-private fn mkv_discard(take packet:MkvQueuedPacket) -> writer:MkvWriter ! writer
+private fn mkv_discard(take packet:MkvQueuedPacket) -> writer ! writer
   let h:word
   unpack(packet, writer, h)
   invoke io_drop(h) ?
@@ -61,7 +64,7 @@ private fn mkv_close_cluster(job:word)
   invoke io_position(job, endpos) ?
   done:
 
-private fn mkv_emit(take packet:MkvQueuedPacket, track pts base key size fresh seek track_ticks ticks:word) -> writer:MkvWriter ! writer
+private fn mkv_emit(take packet:MkvQueuedPacket, track pts base key size fresh seek track_ticks ticks:word) -> writer ! writer
   let job h block_at:word
   unpack(packet, writer, h)
   unpack(writer, job)
@@ -85,7 +88,7 @@ private fn mkv_emit(take packet:MkvQueuedPacket, track pts base key size fresh s
   pack(writer, job)
   fail
 
-private fn mkv_one(edit writer:MkvWriter, track:word)
+private fn mkv_one(edit writer, track:word)
   let job h pts size key duration active base bytes seekable prior prior_track track_ticks fresh next_base:word, packet:MkvQueuedPacket
   unpack(writer, job)
   invoke io_state(job, track, active, base, bytes, seekable, prior, prior_track) else restore
@@ -94,10 +97,10 @@ private fn mkv_one(edit writer:MkvWriter, track:word)
   pack(packet, writer, h)
   guard track == 2 else timestamp
   guard size == 0 else timestamp
-  invoke mkv_discard(packet, writer) ?
+  invoke mkv_discard(..) ?
   return
   timestamp:
-  invoke mkv_end_tick(prior_track, pts, duration, track_ticks) else discard
+  invoke mkv_end_tick(prior_track, .., track_ticks) else discard
   if prior < track_ticks
     ticks = track_ticks
     goto kind
@@ -108,17 +111,17 @@ private fn mkv_one(edit writer:MkvWriter, track:word)
     goto choose
   video_key = 0
   choose:
-  invoke mkv_cluster_plan(active, base, bytes, pts, video_key, seekable, fresh, next_base) else discard
-  invoke mkv_emit(packet, track, pts, next_base, key, size, fresh, seekable, track_ticks, ticks, writer) ?
+  invoke mkv_cluster_plan(active, base, bytes, pts, video_key, ..) else discard
+  invoke mkv_emit(packet, track, pts, next_base, key, size, fresh, seekable, ..) ?
   return
   discard:
-  invoke mkv_discard(packet, writer) -> failed, failed
+  invoke mkv_discard(..) -> failed, failed
   restore:
   pack(writer, job)
   failed:
   fail
 
-private fn mkv_drain_held(edit writer:MkvWriter, video_done audio_done:word) -> completed:word
+private fn mkv_drain_held(edit writer, video_done audio_done:word) -> completed:word
   let hv ha vd ad vlast alast action:word
   loop:
   hv, ha, vd, ad, vlast, alast = mkv_heads(edit writer)?
@@ -149,15 +152,15 @@ private fn mkv_drain_held(edit writer:MkvWriter, video_done audio_done:word) -> 
 fn mkv_drain(ticket video_done audio_done:word) -> completed:word
   let writer:MkvWriter, done:word
   terminal = 0
-  invoke mkv_claim(ticket, writer) ?
-  invoke mkv_drain_held(writer, video_done, audio_done, done) else leave
-  invoke mkv_release(writer, terminal) ?
+  invoke mkv_claim(..) ?
+  invoke mkv_drain_held(.., done) else leave
+  invoke mkv_release(..) ?
   return done
   leave:
-  invoke mkv_release(writer, terminal) either
+  invoke mkv_release(..) either
   fail
 
-private fn mkv_patch(edit writer:MkvWriter)
+private fn mkv_patch(edit writer)
   let seek endpos segment duration ticks cluster cue_bytes final:word
   with edit writer as job
     invoke io_extent(job, seek, endpos, segment, duration, ticks, cluster) ?
@@ -171,24 +174,23 @@ private fn mkv_patch(edit writer:MkvWriter)
       invoke io_tell(job, final) ?
       invoke mkv_patch_extent(job, segment, final) ?
       invoke io_patch_duration(job, duration, ticks) ?
-      track = 1
-      invoke io_track_duration(job, track) ?
-      track = 2
-      invoke io_track_duration(job, track) ?
+      static for index in [1, 2]
+        track = index
+        invoke io_track_duration(job, track) ?
       invoke io_seekhead(job) ?
       invoke io_position(job, final) ?
 
-fn mkv_finish(ticket:word) -> complete:word
+fn mkv_finish(ticket) -> complete:word
   let writer:MkvWriter, done:word
   v_end = 1
   a_end = 1
   terminal = 1
-  invoke mkv_claim(ticket, writer) ?
+  invoke mkv_claim(..) ?
   invoke mkv_drain_held(writer, v_end, a_end, done) else leave
   guard done == 1 else leave
   invoke mkv_patch(writer) else leave
-  invoke mkv_release(writer, terminal) ?
+  invoke mkv_release(..) ?
   return 1
   leave:
-  invoke mkv_release(writer, terminal) either
+  invoke mkv_release(..) either
   fail

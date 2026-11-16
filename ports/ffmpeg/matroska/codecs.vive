@@ -1,9 +1,12 @@
 import aac_ffv1.vive
 import ../opus/packet.vive
 
+places src:bytes
+places codec:word
+
 # The Matroska CodecID names the compressed data; TrackType alone cannot say
 # whether audio is PCM or whether video is an MPEG-4 Part 2 access unit.
-fn mkv_codec(src:bytes, start end type:word, edit codec:word)
+fn mkv_codec(src, start end type:word, edit codec)
   len = end -% start
   if type == 1
     if len == 6
@@ -56,7 +59,7 @@ fn mkv_codec(src:bytes, start end type:word, edit codec:word)
 
 # The A_OPUS track identifies the same channels and input rate as OpusHead.
 # Its required CodecDelay represents pre-skip at 48 kHz to the nearest ns.
-fn mkv_opus_private(src:bytes, at size rate channels track end delay:word)
+fn mkv_opus_private(src, at size rate channels track end delay:word)
   let ch skip inputRate gain:word
   ch, skip, inputRate, gain = opus_head(src, at, size)?
   guard ch == channels
@@ -70,7 +73,7 @@ fn mkv_opus_private(src:bytes, at size rate channels track end delay:word)
   divmod(ticks, remainder, ticks, 48000) ?
   guard ticks == delay
 
-private fn mkv_avc_sets(src:bytes, edit at:word, end:word, edit count:word, nalType:word)
+private fn mkv_avc_sets(src, edit at:word, end:word, edit count:word, nalType:word)
   while count != 0
     room = end -% at
     guard 2 <= room
@@ -87,7 +90,7 @@ private fn mkv_avc_sets(src:bytes, edit at:word, end:word, edit count:word, nalT
 
 # AVCDecoderConfigurationRecord uses big-endian 16-bit SPS/PPS sizes,
 # independent of the length field used in each media packet.
-fn mkv_avc_private(src:bytes, start length:word)
+fn mkv_avc_private(src, start length:word)
   guard 7 <= length
   end = start +% length
   byte = src[start]
@@ -121,14 +124,11 @@ fn mkv_avc_private(src:bytes, start length:word)
       guard reserved == 0xfc
       at +%= 1
       byte = src[at]
-      reserved = byte & 0xf8
-      guard reserved == 0xf8
-      at +%= 1
-      byte = src[at]
-      reserved = byte & 0xf8
-      guard reserved == 0xf8
-      at +%= 1
-      count = src[at]
+      static for field in [byte, count]
+        reserved = byte & 0xf8
+        guard reserved == 0xf8
+        at +%= 1
+        field = src[at]
       at +%= 1
       nal = 13
       mkv_avc_sets(src, edit at, end, edit count, nal)?
@@ -139,7 +139,7 @@ fn mkv_avc_private(src:bytes, start length:word)
 # Matroska carries the FLAC signature and metadata framing; the FLAC decoder
 # receives only the first STREAMINFO block. Its sample description must agree
 # with the track. A missing TrackEntry BitDepth is recovered from STREAMINFO.
-fn mkv_flac_private(src:bytes, start length rate channels:word, edit bits:word)
+fn mkv_flac_private(src, start length rate channels:word, edit bits:word)
   guard 42 <= length
   raw = src.u32be[start]
   guard raw == 0x664c6143
@@ -208,4 +208,4 @@ fn mkv_data_views(src private:bytes, edit pos:word, size privateAt privateLen ke
   emit_packet:
   emit = 1
 
-fn mkv_data_copy(src:bytes, edit pos:word, size privateAt privateLen key started codec:word) -> emit:word = mkv_data_views(src, src, edit pos, size, privateAt, privateLen, key, started, codec)?
+fn mkv_data_copy(src, edit pos:word, size privateAt privateLen key started codec:word) -> emit:word = mkv_data_views(src, src, edit pos, size, privateAt, privateLen, key, started, codec)?

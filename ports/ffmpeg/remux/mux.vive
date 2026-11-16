@@ -26,25 +26,31 @@ private foreign trusted nounwind proc raw_free c vm_packet_free in h:word ok - e
 private foreign trusted nounwind proc raw_close_output c vm_output_close in h:word ok - err -
 private foreign trusted nounwind proc raw_close_input c vm_input_close in h:word ok - err -
 
-fn remux_open() -> input:RemuxInput
+places config:RemuxConfig
+places input:RemuxInput
+places pending:RemuxPending
+places shell:RemuxShell
+places writer:RemuxWriter
+
+fn remux_open() -> input
   let h:word
   invoke raw_input(h) ?
   pack(input, h)
 
-fn remux_count(edit input:RemuxInput) -> n:word
+fn remux_count(edit input) -> n:word
   with edit input as h
     invoke raw_count(h, n) ?
 
-fn remux_kind(edit input:RemuxInput, index:word) -> kind:word
+fn remux_kind(edit input, index:word) -> kind:word
   with edit input as h
     invoke raw_kind(h, index, kind) ?
 
-fn remux_new() -> config:RemuxConfig
+fn remux_new() -> config
   let h:word
   invoke raw_output(h) ?
   pack(config, h)
 
-fn remux_add(edit input:RemuxInput, edit config:RemuxConfig, index:word) -> dest:word
+fn remux_add(edit input, edit config, index:word) -> dest:word
   let i o:word
   unpack(input, i)
   unpack(config, o)
@@ -57,19 +63,19 @@ fn remux_add(edit input:RemuxInput, edit config:RemuxConfig, index:word) -> dest
   pack(config, o)
   fail
 
-fn remux_header(take config:RemuxConfig) -> writer:RemuxWriter ! config
+fn remux_header(take config) -> writer ! config
   with move config as h
     invoke raw_header(h) ?
     pack(writer, h)
 
-fn remux_packet() -> shell:RemuxShell
+fn remux_packet() -> shell
   let h:word
   invoke raw_shell(h) ?
   pack(shell, h)
 
 # av_read_frame holds a reference on success and leaves the shell blank on
 # any negative return. why is 0 at EOF, 1 on EAGAIN and 2 on a hard error.
-fn remux_read(take input:RemuxInput, take shell:RemuxShell) -> pending:RemuxPending, index key:word ! input, shell, why:word
+fn remux_read(take input, take shell) -> pending, index key:word ! input, shell, why:word
   let i:word, p:word
   unpack(input, i)
   unpack(shell, p)
@@ -113,17 +119,17 @@ fn remux_dts_step(edit next:word, pts dts lead duration audio_frame field:word) 
   next = current +% step
   estimate = current
 
-fn remux_clock_packet(edit pending:RemuxPending, edit next:word)
+fn remux_clock_packet(edit pending, edit next:word)
   let pts dts lead duration audio_frame field estimate:word
   with edit pending as i p
     invoke raw_clock_inputs(i, p, pts, dts, lead, duration, audio_frame, field) ?
     following = next
-    invoke remux_dts_step(following, pts, dts, lead, duration, audio_frame, field, estimate) ?
+    invoke remux_dts_step(following, ..) ?
     if dts == 0x8000000000000000
       invoke raw_set_dts(i, p, estimate) ?
     next = following
 
-fn remux_discard(take pending:RemuxPending) -> input:RemuxInput, shell:RemuxShell ! input shell
+fn remux_discard(take pending) -> input, shell ! input shell
   let i p:word
   unpack(pending, i, p)
   invoke raw_drop(p) else failed
@@ -135,7 +141,7 @@ fn remux_discard(take pending:RemuxPending) -> input:RemuxInput, shell:RemuxShel
   pack(shell, p)
   fail
 
-fn remux_map(take pending:RemuxPending, take writer:RemuxWriter, dest:word) -> mapped:RemuxMapped ! pending writer
+fn remux_map(take pending, take writer, dest:word) -> mapped:RemuxMapped ! pending writer
   let i o p pts dts nonstrict:word
   unpack(pending, i, p)
   unpack(writer, o)
@@ -208,7 +214,7 @@ failed:
 }
 end
 
-fn remux_trailer(take writer:RemuxWriter) -> ended:RemuxEnded ! ended
+fn remux_trailer(take writer) -> ended:RemuxEnded ! ended
   let h:word
   unpack(writer, h)
   invoke raw_trailer(h) else failed
@@ -218,12 +224,12 @@ fn remux_trailer(take writer:RemuxWriter) -> ended:RemuxEnded ! ended
   pack(ended, h)
   fail
 
-fn remux_free(take shell:RemuxShell)
+fn remux_free(take shell)
   let h:word
   unpack(shell, h)
   invoke raw_free(h) ?
 
-fn remux_abort_setup(take config:RemuxConfig)
+fn remux_abort_setup(take config)
   let h:word
   unpack(config, h)
   invoke raw_close_output(h) ?
@@ -233,7 +239,7 @@ fn remux_close_output(take ended:RemuxEnded)
   unpack(ended, h)
   invoke raw_close_output(h) ?
 
-fn remux_close_input(take input:RemuxInput)
+fn remux_close_input(take input)
   let h:word
   unpack(input, h)
   invoke raw_close_input(h) ?

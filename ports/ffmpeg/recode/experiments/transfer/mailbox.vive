@@ -1,22 +1,24 @@
 # One owner manipulates this sequential queue. Its calls neither lock nor wake workers.
 resource Mailbox<T> cells:slots<T>
 
-fn mailbox_new<T>() -> box:Mailbox<T>
+places box:Mailbox<T>
+
+fn mailbox_new<T>() -> box
   let cells:slots<T>
   count = 1
   slots.init(cells, count) ?
   pack(box, cells)
 
-fn try_send<T>(edit box:Mailbox<T>, take item:T) ! item
+fn try_send<T>(edit box, take item:T) ! item
   with edit box as cells
     i = 0
     slots.put(cells, i, item) ?
 
-fn try_receive<T>(edit box:Mailbox<T>) -> item:T
+fn try_receive<T>(edit box) -> item:T
   with edit box as cells
     i = 0
     slots.take(cells, i, item) ?
 
-fn close_empty<T>(take box:Mailbox<T>) ! box
+fn close_empty<T>(take box) ! box
   with move box as cells
     slots.release_empty(cells) ?

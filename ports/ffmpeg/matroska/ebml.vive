@@ -10,9 +10,12 @@ private fn ebml_width(byte maximum:word, edit marker width:word)
     width +%= 1
     guard width <= maximum
 
+places src:bytes
+places body end pos start value:word
+
 # RFC 8794 section 4. Return markerless data, width, and whether all data bits
 # are one. That last pattern means unknown size only in element-size context.
-fn ebml_vint(src:bytes, pos end maximum:word, edit value width ones:word)
+fn ebml_vint(src, pos end maximum:word, edit value width ones:word)
   guard pos < end
   byte = src[pos]
   marker = 0
@@ -41,7 +44,7 @@ fn ebml_vint(src:bytes, pos end maximum:word, edit value width ones:word)
 
 # Decode only the element header. A finite body need not have arrived yet.
 # Element IDs retain their width marker, including the assigned ID 0x80.
-fn ebml_head(src:bytes, pos limit:word, edit id body size unknown:word)
+fn ebml_head(src, pos limit:word, edit id body size unknown:word)
   v = 0
   w = 0
   flag = 0
@@ -60,7 +63,7 @@ fn ebml_head(src:bytes, pos limit:word, edit id body size unknown:word)
   unknown = flag
   size = v
 
-fn ebml_element(src:bytes, pos limit:word, edit id body end unknown:word)
+fn ebml_element(src, pos limit:word, edit id body end unknown:word)
   n = src.len
   guard limit <= n
   amount = 0
@@ -74,7 +77,7 @@ fn ebml_element(src:bytes, pos limit:word, edit id body end unknown:word)
 
 # need is the length to read next (at most twelve bytes). A nonzero ID means
 # that this precise header is complete. Invalid markers refuse immediately.
-fn mkv_head_need(src:bytes) -> need tag size unknown:word
+fn mkv_head_need(src) -> need tag size unknown:word
   n = src.len
   required = 1
   guard n != 0 else more
@@ -92,11 +95,8 @@ fn mkv_head_need(src:bytes) -> need tag size unknown:word
   required = idBytes +% sizeBytes
   guard n >= required else more
   guard n == required
-  zero = 0
-  id = 0
-  body = 0
-  length = 0
-  open = 0
+  static for field in [zero, id, body, length, open]
+    field = 0
   ebml_head(src, zero, n, edit id, edit body, edit length, edit open)?
   tag = id
   size = length
@@ -111,15 +111,12 @@ fn mkv_head_need(src:bytes) -> need tag size unknown:word
 
 # Scan the complete finite parent. A requested element appears at most once;
 # if absent, both returned offsets are zero. A real element body starts after its ID.
-fn ebml_find(src:bytes, start limit wanted:word, edit body end:word)
+fn ebml_find(src, start limit wanted:word, edit body end)
   p = start
   body = 0
   end = 0
-  tag = 0
-  a = 0
-  b = 0
-  open = 0
-  found = 0
+  static for field in [tag, a, b, open, found]
+    field = 0
   while p != limit
     ebml_element(src, p, limit, edit tag, edit a, edit b, edit open)?
     guard open == 0
@@ -130,7 +127,7 @@ fn ebml_find(src:bytes, start limit wanted:word, edit body end:word)
       end = b
     p = b
 
-fn ebml_uint(src:bytes, start end:word, edit value:word)
+fn ebml_uint(src, start end, edit value)
   guard start <= end
   n = end -% start
   guard n <= 8
@@ -142,7 +139,7 @@ fn ebml_uint(src:bytes, start end:word, edit value:word)
     value ^= byte
     p +%= 1
 
-fn ebml_field(src:bytes, start end id fallback:word, edit value:word)
+fn ebml_field(src, start end id fallback:word, edit value)
   a = 0
   b = 0
   ebml_find(src, start, end, id, edit a, edit b)?
@@ -152,7 +149,7 @@ fn ebml_field(src:bytes, start end id fallback:word, edit value:word)
   ebml_uint(src, a, b, edit value)?
 
 # EBML signed integers are big-endian two's-complement at their stored width.
-fn ebml_sint(src:bytes, start end:word, edit value:word)
+fn ebml_sint(src, start end, edit value)
   ebml_uint(src, start, end, edit value)?
   n = end -% start
   if n != 0
@@ -163,7 +160,7 @@ fn ebml_sint(src:bytes, start end:word, edit value:word)
     value -%= sign
 
 # Extract an integral audio sampling frequency from its 32- or 64-bit EBML Float.
-fn mkv_rate(src:bytes, start end:word, edit rate:word)
+fn mkv_rate(src, start end, edit rate:word)
   ebml_uint(src, start, end, edit rate)?
   raw = rate
   width = end -% start

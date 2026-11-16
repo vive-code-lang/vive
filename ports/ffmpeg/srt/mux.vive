@@ -31,9 +31,12 @@ private fn srt_div(edit value:word, divisor:word, edit rem:word)
     value = 0 -% value
     rem = 0 -% rem
 
+places dst:mutbytes
+places pos:word
+
 # The registered format uses printf's signed int and widths 1, 2 and 3.
 # Width includes a negative sign and never truncates larger numbers.
-private fn srt_int(edit dst:mutbytes, edit pos value:word, width:word)
+private fn srt_int(edit dst, edit pos value:word, width:word)
   sar(value, value, 0, 32)
   sign = value >> 63
   pad = width
@@ -55,7 +58,7 @@ private fn srt_int(edit dst:mutbytes, edit pos value:word, width:word)
   pnm_put_uint(dst, edit pos, value)?
 
 # Minutes and seconds undergo the pinned muxer's int32 narrowing before % 60.
-private fn srt_minsec(edit dst:mutbytes, edit pos:word, stamp divisor:word)
+private fn srt_minsec(edit dst, edit pos, stamp divisor:word)
   part = stamp
   rem = 0
   srt_div(edit part, divisor, edit rem)?
@@ -65,21 +68,18 @@ private fn srt_minsec(edit dst:mutbytes, edit pos:word, stamp divisor:word)
   width = 2
   srt_int(edit dst, edit pos, edit rem, width)?
 
-private fn srt_time(edit dst:mutbytes, edit pos:word, stamp:word)
+private fn srt_time(edit dst, edit pos, stamp:word)
   part = stamp
   rem = 0
   divisor = 3600000
   srt_div(edit part, divisor, edit rem)?
   width = 2
   srt_int(edit dst, edit pos, edit part, width)?
-  dst[pos] = 58
-  pos +%= 1
-  divisor = 60000
-  srt_minsec(edit dst, edit pos, stamp, divisor)?
-  dst[pos] = 58
-  pos +%= 1
-  divisor = 1000
-  srt_minsec(edit dst, edit pos, stamp, divisor)?
+  static for index in [60000, 1000]
+    dst[pos] = 58
+    pos +%= 1
+    divisor = index
+    srt_minsec(edit dst, edit pos, stamp, divisor)?
   dst[pos] = 44
   pos +%= 1
   part = stamp
@@ -91,7 +91,7 @@ private table srt_axis u32
   0x2058313a 0x2058323a 0x2059313a 0x2059323a # " X1:", " X2:", " Y1:", " Y2:"
 end
 
-private fn srt_position(edit dst:mutbytes, edit pos:word, side:bytes)
+private fn srt_position(edit dst, edit pos, side:bytes)
   n = side.len
   dst[pos] = 32
   pos +%= 1
@@ -119,7 +119,7 @@ private fn srt_position(edit dst:mutbytes, edit pos:word, side:bytes)
 
 # Leave the arbitrary packet payload in its existing AVPacket. The host writes
 # the checked prefix, the borrowed bytes verbatim, and the checked blank line.
-fn srt_packet(event ctx:word, edit dst:mutbytes, side:bytes, present ordinal stamp duration:word)
+fn srt_packet(event ctx:word, edit dst, side:bytes, present ordinal stamp duration:word)
   let current:word
   guard stamp != 0x8000000000000000 else skip
   guard 0x7fffffffffffffff >= duration else skip

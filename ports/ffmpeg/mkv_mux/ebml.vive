@@ -1,5 +1,8 @@
+places dst:mutbytes
+places cursor id value width:word
+
 # Writers advance cursor only after their complete scalar field fits.
-fn ebml_put_be(dst:mutbytes, edit cursor:word, width value:word)
+fn ebml_put_be(dst, edit cursor, width value)
   guard 1 <= width
   guard width <= 8
   size = dst.len
@@ -37,7 +40,7 @@ surface {
 end
 
 # Numeric VINT payloads (e.g. lace differences) can use all data bits.
-fn ebml_put_vint(edit dst:mutbytes, edit cursor:word, width value:word)
+fn ebml_put_vint(edit dst, edit cursor, width value)
   guard 1 <= width
   guard width <= 8
   bits = width *% 7
@@ -46,12 +49,12 @@ fn ebml_put_vint(edit dst:mutbytes, edit cursor:word, width value:word)
   encoded = value ^ marker
   ebml_put_be(dst, edit cursor, width, encoded)?
 
-fn ebml_put_size(edit dst:mutbytes, edit cursor:word, value:word)
+fn ebml_put_size(edit dst, edit cursor, value)
   let width:word
-  invoke ebml_size_width(value, width) ?
+  invoke ebml_size_width(..) ?
   ebml_put_vint(edit dst, edit cursor, width, value)?
 
-fn ebml_put_unknown(edit dst:mutbytes, edit cursor:word, width:word)
+fn ebml_put_unknown(edit dst, edit cursor, width)
   guard 1 <= width
   guard width <= 8
   bits = width *% 7
@@ -61,7 +64,7 @@ fn ebml_put_unknown(edit dst:mutbytes, edit cursor:word, width:word)
 
 # An element ID already includes its VINT marker. Reject the reserved
 # all-ones identifier as well as wider encodings of a shorter identifier.
-fn ebml_put_id(edit dst:mutbytes, edit cursor:word, id:word)
+fn ebml_put_id(edit dst, edit cursor, id)
   width = 1
   marker = 128
   low = 0
@@ -79,13 +82,13 @@ fn ebml_put_id(edit dst:mutbytes, edit cursor:word, id:word)
   guard id < past
   ebml_put_be(dst, edit cursor, width, id)?
 
-fn ebml_put_header(edit dst:mutbytes, edit cursor:word, id size:word)
+fn ebml_put_header(edit dst, edit cursor, id size:word)
   ebml_put_id(edit dst, edit cursor, id)?
   ebml_put_size(edit dst, edit cursor, size)?
 
 # Fill an exact number of bytes with one Void. The size field itself can
 # grow by a byte at a VINT boundary, including when it is not minimal.
-fn ebml_put_void(edit dst:mutbytes, edit cursor:word, total:word)
+fn ebml_put_void(edit dst, edit cursor, total:word)
   guard 2 <= total
   rest = total -% 1
   width = 1
@@ -120,22 +123,22 @@ surface {
 }
 end
 
-signature put_signature(edit dst:mutbytes, edit cursor:word, id value:word)
+signature put_signature(edit dst, edit cursor, id value)
 fn ebml_put_uint: put_signature
   let width:word
-  invoke ebml_uint_width(value, width) ?
+  invoke ebml_uint_width(..) ?
   ebml_put_header(edit dst, edit cursor, id, width)?
   ebml_put_be(dst, edit cursor, width, value)?
 
 # Known-size masters are assembled once in a caller-owned staging span.
 # Keep the reserved size width when closing, which EBML explicitly permits.
-fn ebml_begin(edit dst:mutbytes, edit cursor:word, id width:word, edit mark:word)
+fn ebml_begin(edit dst, edit cursor, id width, edit mark:word)
   zero = 0
   ebml_put_id(edit dst, edit cursor, id)?
   mark = cursor
   ebml_put_vint(edit dst, edit cursor, width, zero)?
 
-fn ebml_end(edit dst:mutbytes, cursor width mark:word)
+fn ebml_end(edit dst, cursor width mark:word)
   guard 1 <= width
   guard width <= 8
   guard mark <= cursor
@@ -150,7 +153,7 @@ fn ebml_end(edit dst:mutbytes, cursor width mark:word)
   ebml_put_vint(edit dst, edit at, width, size)?
 
 # A fixed ASCII string of up to sixteen octets, stored most significant first.
-fn ebml_put_text(edit dst:mutbytes, edit cursor:word, id n first m second:word)
+fn ebml_put_text(edit dst, edit cursor, id n first m second:word)
   guard n <= 8
   guard m <= 8
   size = n +% m
@@ -160,7 +163,7 @@ fn ebml_put_text(edit dst:mutbytes, edit cursor:word, id n first m second:word)
   if m != 0
     ebml_put_be(dst, edit cursor, m, second)?
 
-fn ebml_put_blob(edit dst:mutbytes, edit cursor:word, id:word, data:bytes)
+fn ebml_put_blob(edit dst, edit cursor, id, data:bytes)
   size = data.len
   ebml_put_header(edit dst, edit cursor, id, size)?
   room = dst.len
@@ -176,7 +179,7 @@ fn ebml_put_blob(edit dst:mutbytes, edit cursor:word, id:word, data:bytes)
 
 # Convert an unsigned integer to IEEE binary64 bits. Duration ticks and PCM
 # sampling frequency use the same conversion. Ties round to even.
-fn ebml_float_bits(value:word) -> bits:word
+fn ebml_float_bits(value) -> bits:word
   if value == 0
     return 0
   e = 0

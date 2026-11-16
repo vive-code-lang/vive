@@ -52,11 +52,8 @@ fn av_nearer_q(n d an ad bn bd:word) -> near:word
 fn av_find_nearest_q_idx(n d:word, items:bytes, big:word) -> index:word
   let relative:word
   length = items.len
-  i = 0
-  off = 0
-  choice = 0
-  bestN = 0
-  bestD = 0
+  static for field in [i, off, choice, bestN, bestD]
+    field = 0
   while off != length
     dt = off +% 4
     if big == 0
@@ -66,10 +63,9 @@ fn av_find_nearest_q_idx(n d:word, items:bytes, big:word) -> index:word
     nextN = items.u32be[off]
     nextD = items.u32be[dt]
     unpack:
-    nextN <<%= 32
-    sar(nextN, nextN, 32, 64)
-    nextD <<%= 32
-    sar(nextD, nextD, 32, 64)
+    static for field in [nextN, nextD]
+      field <<%= 32
+      sar(field, field, 32, 64)
     guard i != 0 else keep
     relative = av_nearer_q(n, d, nextN, nextD, bestN, bestD)?
     guard relative != 0 else discard

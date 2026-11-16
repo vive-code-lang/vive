@@ -28,7 +28,7 @@ fn hevc_annexb_install(job:word) -> status:word
   pack(header, h)
   invoke parse(job, width, size, status) -> accept, refuse
   accept:
-  invoke accept_header(header, width, size) ?
+  invoke accept_header(..) ?
   return 0
   refuse:
   invoke discard_header(header) either

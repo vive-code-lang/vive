@@ -3,7 +3,10 @@
 
 bytefields LzwRead 24 pos:u32le@0 cache:u32le@4 bits:u8@8 width:u8@9 minimum:u8@10 mode:u8@11 block:u32le@12 slot:u16le@16 previous:u16le@18 pending:u16le@20 finished:u8@22
 
-fn lzw_decode_init(edit state:mutbytes, minimum mode:word)
+places src:bytes
+places dst state:mutbytes
+
+fn lzw_decode_init(edit state, minimum mode:word)
   guard 0 < minimum
   guard minimum < 12
   limit = state.len
@@ -11,21 +14,19 @@ fn lzw_decode_init(edit state:mutbytes, minimum mode:word)
   clear = 1 <<% minimum
   width = minimum +% 1
   slot = clear +% 2
-  bytes.write(state, LzwRead.pos, 0) ?
-  bytes.write(state, LzwRead.cache, 0) ?
-  bytes.write(state, LzwRead.bits, 0) ?
-  bytes.write(state, LzwRead.width, width) ?
-  bytes.write(state, LzwRead.minimum, minimum) ?
-  bytes.write(state, LzwRead.mode, mode) ?
+  static for field in [pos, cache, bits]
+    bytes.write(state, LzwRead.field, 0) ?
+  static for field in [width, minimum, mode]
+    bytes.write(state, LzwRead.field, field) ?
   bytes.write(state, LzwRead.block, 0) ?
   bytes.write(state, LzwRead.slot, slot) ?
   bytes.write(state, LzwRead.previous, 4096) ?
-  bytes.write(state, LzwRead.pending, 0) ?
-  bytes.write(state, LzwRead.finished, 0) ?
+  static for field in [pending, finished]
+    bytes.write(state, LzwRead.field, 0) ?
 
 # The low bytes of a chunk are its string in forward order. Two writes can
 # overlap within a short string. Neither extends beyond the string.
-private fn lzw_write_chunk(dst:mutbytes, at data count:word)
+private fn lzw_write_chunk(dst, at data count:word)
   if count == 8
     dst.u64le[at] = data
     return
@@ -57,7 +58,7 @@ private fn lzw_write_chunk(dst:mutbytes, at data count:word)
 # gives the complete length, first byte, and the preceding full chunk. A word
 # that fits the row writes directly to the caller, walking backward by eight.
 # Only a word split across caller buffers needs the reverse stack.
-private fn lzw_decode_rows(edit state:mutbytes, table stack:mutbytes, src:bytes, edit dst:mutbytes) -> produced:word
+private fn lzw_decode_rows(edit state, table stack:mutbytes, src, edit dst) -> produced:word
   bytes.read(finished, state, LzwRead.finished) ?
   capacity = dst.len
   output = 0
@@ -66,16 +67,8 @@ private fn lzw_decode_rows(edit state:mutbytes, table stack:mutbytes, src:bytes,
   index = table.len
   guard 49152 <= index
   size = src.len
-  bytes.read(pos, state, LzwRead.pos) ?
-  bytes.read(cache, state, LzwRead.cache) ?
-  bytes.read(bits, state, LzwRead.bits) ?
-  bytes.read(width, state, LzwRead.width) ?
-  bytes.read(minimum, state, LzwRead.minimum) ?
-  bytes.read(mode, state, LzwRead.mode) ?
-  bytes.read(block, state, LzwRead.block) ?
-  bytes.read(slot, state, LzwRead.slot) ?
-  bytes.read(previous, state, LzwRead.previous) ?
-  bytes.read(pending, state, LzwRead.pending) ?
+  static for field in [pos, cache, bits, width, minimum, mode, block, slot, previous, pending]
+    bytes.read(field, state, LzwRead.field) ?
   clear = 1 <<% minimum
   endcode = clear +% 1
   newcodes = clear +% 2
@@ -262,22 +255,14 @@ private fn lzw_decode_rows(edit state:mutbytes, table stack:mutbytes, src:bytes,
   finished = 1
   save:
   cache &= 0xffffffff
-  bytes.write(state, LzwRead.pos, pos) ?
-  bytes.write(state, LzwRead.cache, cache) ?
-  bytes.write(state, LzwRead.bits, bits) ?
-  bytes.write(state, LzwRead.width, width) ?
-  bytes.write(state, LzwRead.block, block) ?
-  bytes.write(state, LzwRead.slot, slot) ?
-  bytes.write(state, LzwRead.previous, previous) ?
-  bytes.write(state, LzwRead.pending, pending) ?
-  bytes.write(state, LzwRead.finished, finished) ?
+  static for field in [pos, cache, bits, width, block, slot, previous, pending, finished]
+    bytes.write(state, LzwRead.field, field) ?
   done:
   produced = output
 
-fn lzw_decode_tail(edit state:mutbytes, src:bytes) -> consumed:word
-  bytes.read(pos, state, LzwRead.pos) ?
-  bytes.read(block, state, LzwRead.block) ?
-  bytes.read(mode, state, LzwRead.mode) ?
+fn lzw_decode_tail(edit state, src) -> consumed:word
+  static for field in [pos, block, mode]
+    bytes.read(field, state, LzwRead.field) ?
   n = src.len
   guard mode != 0 else more
   pos = n
@@ -296,11 +281,11 @@ fn lzw_decode_tail(edit state:mutbytes, src:bytes) -> consumed:word
   pos = n
   block = 0
   save:
-  bytes.write(state, LzwRead.pos, pos) ?
-  bytes.write(state, LzwRead.block, block) ?
+  static for field in [pos, block]
+    bytes.write(state, LzwRead.field, field) ?
   consumed = pos
 
 # Keep the persisted control fields, 4,096 dictionary entries and reverse
 # stack in one owner. The checker verifies their three fixed, disjoint views.
-fn lzw_decode(edit state:mutbytes, src:bytes, edit dst:mutbytes) -> produced:word
-  invoke lzw_decode_rows(state[0,24], state[32,49152], state[49184,4096], src, dst, produced) ?
+fn lzw_decode(edit state, src, edit dst) -> produced:word
+  invoke lzw_decode_rows(state[0,24], state[32,49152], state[49184,4096], ..) ?

@@ -10,7 +10,14 @@ private foreign trusted nounwind proc par_raw_start c vp_enc_start in job:word o
 private foreign trusted nounwind proc par_raw_dec_done c vp_dec_done in job:word success:word ok = err =
 private foreign trusted nounwind proc par_raw_enc_done c vp_enc_done in job:word success:word ok = err =
 
-private fn par_ready(edit tx:ParallelTx, edit input:RecodeInput, stream:word)
+places shell:FrameShell
+places e:Mpeg4Encoder
+places rx:ParallelRx
+places tx:ParallelTx
+places input:RecodeInput
+places limit offered stream:word
+
+private fn par_ready(edit tx, edit input, stream)
   let access:ParallelAccess
   with edit tx as job
     pack(access)
@@ -21,7 +28,7 @@ private fn par_ready(edit tx:ParallelTx, edit input:RecodeInput, stream:word)
     unpack(access)
     fail
 
-private fn par_open_encoder(edit rx:ParallelRx) -> encoder:Mpeg4Encoder
+private fn par_open_encoder(edit rx) -> encoder:Mpeg4Encoder
   let access:ParallelAccess
   with edit rx as job
     pack(access)
@@ -32,7 +39,7 @@ private fn par_open_encoder(edit rx:ParallelRx) -> encoder:Mpeg4Encoder
     unpack(access)
     fail
 
-private fn par_route(edit tx:ParallelTx, index:word, take packet:Packet) -> empty:EmptyPacket ! empty
+private fn par_route(edit tx, index:word, take packet:Packet) -> empty:EmptyPacket ! empty
   let access:ParallelAccess
   with edit tx as job
     pack(access)
@@ -43,7 +50,7 @@ private fn par_route(edit tx:ParallelTx, index:word, take packet:Packet) -> empt
     unpack(access)
     fail
 
-private fn par_take_audio(edit rx:ParallelRx, take writer:EncodeWriter, take empty:PacketShell) -> audio:PendingAudio ! writer empty
+private fn par_take_audio(edit rx, take writer:EncodeWriter, take empty:PacketShell) -> audio:PendingAudio ! writer empty
   let access:ParallelAccess
   with edit rx as job
     pack(access)
@@ -54,7 +61,7 @@ private fn par_take_audio(edit rx:ParallelRx, take writer:EncodeWriter, take emp
     unpack(access)
     fail
 
-private fn par_offer(edit tx:ParallelTx, take picture:RecodePicture) -> shell:FrameShell ! picture
+private fn par_offer(edit tx, take picture:RecodePicture) -> shell ! picture
   let access:ParallelAccess
   with edit tx as job
     pack(access)
@@ -65,7 +72,7 @@ private fn par_offer(edit tx:ParallelTx, take picture:RecodePicture) -> shell:Fr
     unpack(access)
     fail
 
-private fn par_take(edit rx:ParallelRx, take shell:FrameShell) -> picture:RecodePicture ! shell, why:word
+private fn par_take(edit rx, take shell) -> picture:RecodePicture ! shell, why:word
   let access:ParallelAccess, job:word
   unpack(rx, job)
   pack(access)
@@ -78,20 +85,20 @@ private fn par_take(edit rx:ParallelRx, take shell:FrameShell) -> picture:Recode
   pack(rx, job)
   fail
 
-private fn par_alive(edit tx:ParallelTx)
+private fn par_alive(edit tx)
   with edit tx as job
     invoke par_raw_alive(job) ?
 
-private fn par_begin(edit rx:ParallelRx)
+private fn par_begin(edit rx)
   with edit rx as job
     invoke par_raw_start(job) ?
 
-private fn par_close_tx(take tx:ParallelTx, success:word)
+private fn par_close_tx(take tx, success:word)
   let job:word
   unpack(tx, job)
   invoke par_raw_dec_done(job, success) ?
 
-private fn par_close_rx(take rx:ParallelRx, success:word)
+private fn par_close_rx(take rx, success:word)
   let job:word
   unpack(rx, job)
   invoke par_raw_enc_done(job, success) ?
@@ -112,7 +119,7 @@ end
 
 # Producer owns all demux, packet and decoder state. While an offer waits on
 # capacity its separate RecodeRetry still owns the exact refused packet.
-private fn par_decode_feed(edit tx:ParallelTx, edit input:RecodeInput, take d:Decoder, edit empty:EmptyPacket, edit shell:FrameShell, stream limit:word, edit offered:word)
+private fn par_decode_feed(edit tx, edit input, take d:Decoder, edit empty:EmptyPacket, edit shell, stream limit, edit offered)
   let p:Packet, sent:SentPacket, pending:RecodePending, retry:RecodeRetry, pic:RecodePicture, drain:RecodeDraining, index why:word
   source_ok = 1
   read:
@@ -120,27 +127,27 @@ private fn par_decode_feed(edit tx:ParallelTx, edit input:RecodeInput, take d:De
   invoke par_alive(tx) else bad_active
   invoke rec_read_packet(input, empty, p, index, why) else read_event
   if index != stream
-    invoke par_route(tx, index, p, empty) else bad_active
+    invoke par_route(.., p, empty) else bad_active
     drop(index)
     goto read
   drop(index)
-  invoke rec_submit_packet(d, p, sent, pending, why) -> sent_packet, not_sent
+  invoke rec_submit_packet(..) -> sent_packet, not_sent
   sent_packet:
   invoke release_sent(sent, empty) else bad_active
   goto read
   not_sent:
   guard why == 1 else abandon_pending
   drop(why)
-  invoke rec_pending_frame(pending, shell, retry, pic, why) else abandon_pending
-  invoke par_publish(tx, pic, shell, offered) else abandon_retry
+  invoke rec_pending_frame(.., pic, why) else abandon_pending
+  invoke par_publish(..) else abandon_retry
   if offered != limit
-    invoke rec_retry_packet(retry, d, sent, pending, why) -> sent_packet, not_sent
-  invoke rec_drop_retry(retry, d, empty) else bad_active
+    invoke rec_retry_packet(..) -> sent_packet, not_sent
+  invoke rec_drop_retry(..) else bad_active
   goto close_active
   abandon_pending:
-  invoke rec_drop_pending(pending, d, empty) -> bad_active, bad_active
+  invoke rec_drop_pending(..) -> bad_active, bad_active
   abandon_retry:
-  invoke rec_drop_retry(retry, d, empty) -> bad_active, bad_active
+  invoke rec_drop_retry(..) -> bad_active, bad_active
   read_event:
   if why == 1
     drop(why)
@@ -152,7 +159,7 @@ private fn par_decode_feed(edit tx:ParallelTx, edit input:RecodeInput, take d:De
   # The registered decoder can still have pictures before accepting NULL.
   ready:
   invoke rec_decode_frame(d, shell, pic, why) else ready_stopped
-  invoke par_publish(tx, pic, shell, offered) else bad_active
+  invoke par_publish(..) else bad_active
   guard offered == limit -> close_active, ready
   ready_stopped:
   guard why != 1 else start_flush
@@ -161,16 +168,16 @@ private fn par_decode_feed(edit tx:ParallelTx, edit input:RecodeInput, take d:De
   start_flush:
   drop(why)
   flush:
-  invoke rec_decoder_flush(d, drain, why) -> draining, flush_refused
+  invoke rec_decoder_flush(..) -> draining, flush_refused
   flush_refused:
   guard why == 1 else maybe_eof
   drop(why)
   invoke rec_decode_frame(d, shell, pic, why) else bad_active
-  invoke par_publish(tx, pic, shell, offered) else bad_active
+  invoke par_publish(..) else bad_active
   guard offered == limit -> close_active, flush
   draining:
-  invoke rec_draining_frame(drain, shell, pic, why) else drain_stopped
-  invoke par_publish(tx, pic, shell, offered) else bad_draining
+  invoke rec_draining_frame(.., pic, why) else drain_stopped
+  invoke par_publish(..) else bad_draining
   guard offered == limit -> close_draining, draining
   drain_stopped:
   guard why != 0 else close_draining
@@ -189,13 +196,13 @@ private fn par_decode_feed(edit tx:ParallelTx, edit input:RecodeInput, take d:De
   failed:
   fail
 
-private fn par_decode_slots(edit tx:ParallelTx, edit input:RecodeInput, take d:Decoder, stream limit:word) -> offered:word
+private fn par_decode_slots(edit tx, edit input, take d:Decoder, stream limit) -> offered
   let empty:EmptyPacket, shell:FrameShell
   invoke packet_new(empty) else close_decoder
   invoke enc_frame(shell) else free_empty_decoder
   n = 0
   success = 1
-  invoke par_decode_feed(tx, input, d, empty, shell, stream, limit, n) else feed_failed
+  invoke par_decode_feed(.., n) else feed_failed
   goto free_shell
   feed_failed:
   success = 0
@@ -214,7 +221,7 @@ private fn par_decode_slots(edit tx:ParallelTx, edit input:RecodeInput, take d:D
   invoke decoder_close(d) either
   fail
 
-fn parallel_decode(job limit:word) -> offered:word
+fn parallel_decode(job limit:word) -> offered
   let tx:ParallelTx, input:RecodeInput, d:Decoder, stream count:word
   guard job == 0
   selector = job
@@ -222,8 +229,8 @@ fn parallel_decode(job limit:word) -> offered:word
   invoke par_alive(tx) else abort
   invoke rec_input(input) else abort
   invoke rec_select_decoder(input, stream, d) else close_input
-  invoke par_ready(tx, input, stream) else close_decoder
-  invoke par_decode_slots(tx, input, d, stream, limit, count) else close_input
+  invoke par_ready(..) else close_decoder
+  invoke par_decode_slots(.., count) else close_input
   invoke rec_close_input(input) else abort
   terminal_status = 1
   invoke par_close_tx(tx, terminal_status) ?
@@ -239,11 +246,11 @@ fn parallel_decode(job limit:word) -> offered:word
 
 # The encoder receives an original decoded shell, including its timing and
 # plane references. rec_submit_frame retains it throughout a send retry.
-private fn par_consume(take rx:ParallelRx, edit e:Mpeg4Encoder, edit w:EncodeWriter, edit slot:PacketShell, edit shell:FrameShell, edit n m:word) ! fatal:word
+private fn par_consume(take rx, edit e, edit w:EncodeWriter, edit slot:PacketShell, edit shell, edit n m:word) ! fatal:word
   let pic:RecodePicture, audio:PendingAudio, why:word, issue:word, terminal_status:word
   next:
-  invoke par_take(rx, shell, pic, why) else terminal
-  invoke rec_submit_frame(e, w, slot, pic, shell, n, m, issue) else refused
+  invoke par_take(.., pic, why) else terminal
+  invoke rec_submit_frame(.., pic, shell, n, m, issue) else refused
   goto next
   terminal:
   if why == 4
@@ -271,7 +278,7 @@ private fn par_consume(take rx:ParallelRx, edit e:Mpeg4Encoder, edit w:EncodeWri
   fatal = 1
   fail
 
-private fn par_encode_slots(take rx:ParallelRx, take e:Mpeg4Encoder, edit w:EncodeWriter) -> frames packets:word
+private fn par_encode_slots(take rx, take e, edit w:EncodeWriter) -> frames packets:word
   let shell:FrameShell, slot:PacketShell, fatal:word
   invoke enc_frame(shell) else abort_encoder
   invoke enc_packet(slot) else abort_shell
@@ -279,14 +286,14 @@ private fn par_encode_slots(take rx:ParallelRx, take e:Mpeg4Encoder, edit w:Enco
   n = 0
   m = 0
   success = 1
-  invoke par_consume(rx, e, w, slot, shell, n, m, fatal) else not_consumed
+  invoke par_consume(..) else not_consumed
   goto flush
   not_consumed:
   success = 0
   guard fatal != 0 else flush
   invoke enc_close_encoder(e) -> free_slots, free_slots
   flush:
-  invoke rec_finish_encoder(e, w, slot, m) -> free_slots, flush_failed
+  invoke rec_finish_encoder(.., m) -> free_slots, flush_failed
   flush_failed:
   success = 0
   free_slots:
@@ -308,11 +315,11 @@ private fn par_encode_slots(take rx:ParallelRx, take e:Mpeg4Encoder, edit w:Enco
   invoke enc_close_encoder(e) either
   fail
 
-private fn par_encode_output(take rx:ParallelRx, take e:Mpeg4Encoder) -> frames packets:word
+private fn par_encode_output(take rx, take e) -> frames packets:word
   let setup:EncodeSetup, w:EncodeWriter, ended:EncodeEnded
   invoke enc_output(setup) else abort_encoder
   invoke enc_header(e, setup, w) else abort_setup
-  invoke par_encode_slots(rx, e, w, n, m) -> encoded, interrupted
+  invoke par_encode_slots(.., n, m) -> encoded, interrupted
   encoded:
   success = 1
   goto trailer
@@ -343,7 +350,7 @@ fn parallel_encode(job:word) -> accepted written:word
   selector = job
   pack(rx, selector)
   invoke par_open_encoder(rx, e) else abort
-  invoke par_encode_output(rx, e, n, m) ?
+  invoke par_encode_output(.., n, m) ?
   return n, m
   abort:
   terminal_status = 0

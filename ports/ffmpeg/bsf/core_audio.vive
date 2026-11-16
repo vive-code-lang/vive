@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import ../../../core/std/bit_reader.vive
 
+places packet:bytes
+
 # The big-endian DTS core header stores a fourteen-bit size minus one.
 # FFmpeg's bounded byte reader returns zero for an incomplete size field.
-fn bsf_dts_core(packet:bytes) -> skip used:word
+fn bsf_dts_core(packet) -> skip used:word
   size = packet.len
   bytes.read(sync, packet, 0, u32be) else entire
   guard sync == 0x7ffe8001 else entire
@@ -29,7 +31,7 @@ end
 
 # The AVPacket bit-reader supplies zero padding after its logical end. Read
 # only the available portion and extend its field in registers.
-private fn core_bits(packet:bytes, edit pos:word, width:word) -> value:word
+private fn core_bits(packet, edit pos:word, width:word) -> value:word
   let raw:word
   limit = packet.len
   limit <<%= 3
@@ -45,7 +47,7 @@ private fn core_bits(packet:bytes, edit pos:word, width:word) -> value:word
   advance:
   pos +%= width
 
-private fn core_octet(packet:bytes, pos:word) -> value:word
+private fn core_octet(packet, pos:word) -> value:word
   bytes.load(value, packet, pos) else missing
   return
   missing:
@@ -80,7 +82,7 @@ private fn bit_count(edit bits:word) -> count:word
 
 # Only the dependent channel map can invalidate the remaining metadata.
 # Six of its locations denote pairs of distinct speakers (A/52 Table E2.16).
-private fn eac3_map(packet:bytes, mode:word)
+private fn eac3_map(packet, mode:word)
   let flag map singles count:word
   pos = 45
   select.eq(channels, mode, 0, 2, 1)
@@ -105,7 +107,7 @@ private fn eac3_map(packet:bytes, mode:word)
 
 # Read just the header decisions used by eac3_core. Normal AC-3 frames are
 # convertible independent frames. E-AC-3's substream id must be zero.
-private fn ac3_header(packet:bytes) -> kind span:word
+private fn ac3_header(packet) -> kind span:word
   let id ratecode:word
   # FFmpeg's signed bit count leaves 64 bytes of lookahead below INT_MAX.
   length = packet.len
@@ -142,7 +144,7 @@ private fn ac3_header(packet:bytes) -> kind span:word
   kind = type
   span = size
 
-fn bsf_eac3_core(packet:bytes) -> skip used:word
+fn bsf_eac3_core(packet) -> skip used:word
   let span kind next next_size:word
   size = packet.len
   kind, span = ac3_header(packet)?

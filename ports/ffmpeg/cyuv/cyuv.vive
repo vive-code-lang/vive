@@ -12,8 +12,8 @@ fn cyuv_width(width:word)
 # reports the original compressed-size diagnostic. The AVPacket size is
 # signed, while its backing AVBufferRef supplies an independent byte extent.
 fn cyuv_layout(width height size available:word) -> mode expected luma chroma:word
-  guard width <= 0x7fffffff
-  guard height <= 0x7fffffff
+  static for field in [width, height]
+    guard field <= 0x7fffffff
   guard 0 < width
   guard 0 < height
   cyuv_width(width)?
@@ -71,12 +71,8 @@ private fn cyuv_delta(table:bytes, index:word, edit pred:word)
   pred = pred +% delta & 255
 
 private fn cyuv_planar(packed yt ut vt:bytes, y u v:mutbytes, groups:word)
-  at = 0
-  ly = 0
-  group = 0
-  ypred = 0
-  upred = 0
-  vpred = 0
+  static for field in [at, ly, group, ypred, upred, vpred]
+    field = 0
   read_group:
   triple = packed.u24le[at]
   at +%= 3
@@ -134,10 +130,9 @@ fn cyuv_row(packet:bytes, edit y u v:mutbytes, width height line mode aura:word)
   len = y.len
   guard len == width
   groups = width >> 2
-  len = u.len
-  guard len == groups
-  len = v.len
-  guard len == groups
+  static for field in [u, v]
+    len = field.len
+    guard len == groups
   row = groups *% 3
   at = line *% row +% 48
   if aura == 0
@@ -148,4 +143,4 @@ fn cyuv_row(packet:bytes, edit y u v:mutbytes, width height line mode aura:word)
   ytable = 16
   utable = 32
   expand:
-  invoke cyuv_planar(packet[at,row], packet[ytable,16], packet[utable,16], packet[32,16], y, u, v, groups) ?
+  invoke cyuv_planar(packet[at,row], packet[ytable,16], packet[utable,16], packet[32,16], ..) ?

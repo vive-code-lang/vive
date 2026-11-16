@@ -1,7 +1,10 @@
 import ebml.vive
 import position.vive
 
-fn mkv_cue_point(edit dst:mutbytes, track ticks segment_size cluster_start cluster_size block_start:word) -> written:word
+places dst:mutbytes
+places written:word
+
+fn mkv_cue_point(edit dst, track ticks segment_size cluster_start cluster_size block_start:word) -> written
   let cluster relative:word
   guard 0 < track
   guard ticks <= 0x7fffffffffffffff
@@ -24,18 +27,18 @@ fn mkv_cue_point(edit dst:mutbytes, track ticks segment_size cluster_start clust
   ebml_put_uint(edit dst, edit cursor, id, cluster)?
   id = 0xf0 # CueRelativePosition
   ebml_put_uint(edit dst, edit cursor, id, relative)?
-  ebml_end(edit dst, cursor, width, positions)?
-  ebml_end(edit dst, cursor, width, point)?
+  static for field in [positions, point]
+    ebml_end(edit dst, cursor, width, field)?
   written = cursor
 
-fn mkv_cues_prefix(edit dst:mutbytes, size:word) -> written:word
+fn mkv_cues_prefix(edit dst, size:word) -> written
   guard 0 < size
   cursor = 0
   id = 0x1c53bb6b # Cues
   ebml_put_header(edit dst, edit cursor, id, size)?
   written = cursor
 
-private fn mkv_seek_entry(edit dst:mutbytes, edit cursor:word, target_id segment_size target_at:word)
+private fn mkv_seek_entry(edit dst, edit cursor:word, target_id segment_size target_at:word)
   let pos:word
   invoke ebml_payload_offset(segment_size, target_at, pos) ?
   id = 0x4dbb # Seek
@@ -50,7 +53,7 @@ private fn mkv_seek_entry(edit dst:mutbytes, edit cursor:word, target_id segment
   ebml_put_uint(edit dst, edit cursor, id, pos)?
   ebml_end(edit dst, cursor, width, mark)?
 
-fn mkv_seekhead(edit dst:mutbytes, segment_size info tracks tags cues:word) -> written:word
+fn mkv_seekhead(edit dst, segment_size info tracks tags cues:word) -> written
   cursor = 0
   id = 0x114d9b74 # SeekHead
   width = 1

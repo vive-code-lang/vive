@@ -23,9 +23,11 @@ private fn publish_config(take item:AnnexConfig, size width:word)
   unpack(item, h)
   invoke config_publish(h, size, width) ?
 
+places job:word
+
 # The published header and both old caches stay valid until both replacements
 # have been reserved. A refused update discards all staged allocations.
-fn annexb_install(job:word) -> status:word
+fn annexb_install(job) -> status:word
   let width split size rc:word, item:AnnexConfig
   raw = job
   pack(item, raw)
@@ -44,7 +46,7 @@ fn annexb_install(job:word) -> status:word
   invoke config_set(job, part, split, tail, rc) -> pps_copied, broken
   pps_copied:
   guard rc < 0x8000000000000000 else abandon
-  invoke publish_config(item, size, width) ?
+  invoke publish_config(..) ?
   return 0
   abandon:
   invoke drop_config(item) -> failed, failed
@@ -102,7 +104,7 @@ private fn finish_output(take out:AnnexOutput) -> rc:word ! out rc
   rc = 0x8000000000000000
   fail
 
-fn annexb_filter(job:word) -> status:word
+fn annexb_filter(job) -> status:word
   let input:AnnexInput, out:AnnexOutput, size parsed rc:word
   invoke receive(job, rc) ?
   guard rc < 0x8000000000000000 else error
@@ -126,7 +128,7 @@ fn annexb_filter(job:word) -> status:word
   h = job
   pack(out, h)
   drop(rc)
-  invoke finish_output(out, rc) -> publish, release
+  invoke finish_output(..) -> publish, release
   publish:
   invoke release_input(input) ?
   return 0
@@ -150,7 +152,7 @@ private fn release_cache(take entry:AnnexCache)
   unpack(entry, h, part)
   invoke release_set(h, part) ?
 
-fn annexb_close(job:word) -> done:word
+fn annexb_close(job) -> done:word
   let sps pps:AnnexCache
   h = job
   part = 0

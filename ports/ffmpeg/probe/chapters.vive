@@ -5,12 +5,15 @@ import matroska.vive
 import ../avutil/time/time.vive
 import ../wav_container.vive
 
-fn probe_segment_section(src:bytes, edit cursor:word, media seekable wanted:word) -> next body end:word
+places src:bytes
+places cursor:word
+
+fn probe_segment_section(src, edit cursor, media seekable wanted:word) -> next body end:word
   invoke mkv_segment_section(src, cursor, media, seekable, wanted, next, body, end) ?
 
 # Resolve one ChapterAtom. Return a zero UID for an unusable or out-of-order
 # atom. Matroska times are nanoseconds regardless of the Segment timestamp scale.
-fn probe_chapter_atom(src:bytes, at limit:word, edit previous:word) -> id start stop high titleAt titleSize:word
+fn probe_chapter_atom(src, at limit:word, edit previous:word) -> id start stop high titleAt titleSize:word
   let a b next:word
   zero = 0
   none = 0x8000000000000000
@@ -97,7 +100,7 @@ fn probe_chapter_end(start next:word, edit formatStart:word, duration rate:word)
 # Return the next cue record array or associated-data LIST the stock WAVE
 # reader actually sees. Pipes stop at data. Files may have cue points after
 # the payload. RF64 uses the wire extent from the checked outer WAVE parser.
-fn probe_wave_chapter_section(src:bytes, edit cursor:word, dataAt dataSize pipe:word, edit seen:word) -> next fmt action start stop:word
+fn probe_wave_chapter_section(src, edit cursor, dataAt dataSize pipe:word, edit seen:word) -> next fmt action start stop:word
   let kind bound pad:word
   n = src.len
   zero = 0
@@ -167,7 +170,7 @@ fn probe_wave_cue(point:bytes) -> id stamp:word
 
 # FFmpeg consumes consecutive labl chunks and publishes up to 511 bytes of
 # text for the matching previously encountered cue ID.
-fn probe_wave_label(src:bytes, edit cursor:word, limit:word) -> next id text length:word
+fn probe_wave_label(src, edit cursor, limit:word) -> next id text length:word
   guard cursor <= limit
   room = limit -% cursor
   guard room >= 8 else done

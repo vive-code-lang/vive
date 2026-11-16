@@ -2,8 +2,10 @@
 # FFmpeg libavcodec/bsf/hevc_mp4toannexb.c, Copyright (c) 2015 Anton Khirnov.
 import ../nal_framing.vive
 
+places src:bytes
+
 # The HEVC registry forwards every header shorter than the 23-byte hvcC prefix.
-fn hevc_annexb_existing(src:bytes) -> pass:word
+fn hevc_annexb_existing(src) -> pass:word
   n = src.len
   if n < 23
     return 1
@@ -14,7 +16,7 @@ private foreign trusted nounwind proc bad_type c ff_vive_hevc_bad_type in job:wo
 
 # FFmpeg's bounded byte cursor returns zero and consumes the remaining tail for
 # a truncated count. A truncated NAL length cannot denote an empty unit.
-fn hevc_annexb_config(src:bytes, job:word) -> width total status:word
+fn hevc_annexb_config(src, job:word) -> width total status:word
   let rc:word
   n = src.len
   length = src[21]
@@ -71,7 +73,7 @@ fn hevc_annexb_config(src:bytes, job:word) -> width total status:word
   total = 0
   status = rc
 
-private fn hevc_span(src:bytes, pos width:word, edit body size kind:word)
+private fn hevc_span(src, pos width:word, edit body size kind:word)
   nal_length_span(src, pos, width, edit body, edit size)?
   guard 2 <= size
   kind = src[body]
@@ -87,13 +89,10 @@ private fn irap(kind:word)
 
 # The first pass stops at the first IRAP. A preceding VPS, SPS or PPS moves
 # the insertion point to the first such set in this packet.
-private fn hevc_irap_ps(src:bytes, width:word) -> seen:word
+private fn hevc_irap_ps(src, width:word) -> seen:word
   n = src.len
-  pos = 0
-  prior = 0
-  body = 0
-  size = 0
-  kind = 0
+  static for field in [pos, prior, body, size, kind]
+    field = 0
   unit:
   if pos < n
     hevc_span(src, pos, width, edit body, edit size, edit kind)?
@@ -111,15 +110,12 @@ private fn hevc_irap_ps(src:bytes, width:word) -> seen:word
 
 private foreign trusted nounwind proc grow_packet c ff_vive_hevc_grow_packet in job:word at:word size:word extra:word failure?:word ok = err = failure
 
-fn hevc_annexb_packet(src:bytes, width extra_size job:word) -> status:word
+fn hevc_annexb_packet(src, width extra_size job:word) -> status:word
   let seen rc:word
   seen = hevc_irap_ps(src, width)?
   n = src.len
-  pos = 0
-  body = 0
-  size = 0
-  kind = 0
-  injected = 0
+  static for field in [pos, body, size, kind, injected]
+    field = 0
   while pos < n
     hevc_span(src, pos, width, edit body, edit size, edit kind)?
     extra = 0

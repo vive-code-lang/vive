@@ -7,7 +7,9 @@ fn scc_probe(decoded signature:bytes, maximum:word) -> score:word
   invoke ascii_prefix(decoded, 0, signature, 0, equal) ?
   select.eq(score, equal, 1, maximum, 0)
 
-private fn scc_integer(line:bytes, at prior:word, edit next signed effect:word)
+places line:bytes
+
+private fn scc_integer(line, at prior:word, edit next signed effect:word)
   raw = 0
   end = at
   ff_avscan_decimal(line, at, prior, edit end, edit raw, edit effect)?
@@ -16,16 +18,9 @@ private fn scc_integer(line:bytes, at prior:word, edit next signed effect:word)
 
 # Timestamp fields use FFmpeg's own %d conversion. The third separator is
 # a nonempty scanset of colons or semicolons, not a drop-frame time formula.
-fn scc_time(line:bytes, previous:word) -> valid stamp delta effect:word
-  i = 0
-  j = 0
-  h = 0
-  m = 0
-  s = 0
-  f = 0
-  status = 0
-  one = 0
-  two = 0
+fn scc_time(line, previous:word) -> valid stamp delta effect:word
+  static for field in [i, j, h, m, s, f, status, one, two]
+    field = 0
   n = line.len
   guard 13 < n else ignored
   invoke scc_integer(line, 0, 0, i, h, status) ?
@@ -95,7 +90,7 @@ private fn scc_pair(text:bytes, at:word, edit byte:word)
   byte = (hi | lo) & 255
 
 # One original queue event. At a split the same word starts the next event.
-fn scc_words(line:bytes, start:word, dst:mutbytes) -> next used split:word
+fn scc_words(line, start:word, dst:mutbytes) -> next used split:word
   limit = line.len
   n = dst.len
   guard 4095 <= n

@@ -4,10 +4,9 @@ import ../../avutil/time/time.vive
 
 # Validate the minimum chunk before allocating either packet shell.
 fn rechunk_setup(channels rate bits fixed num den:word) -> width:word
-  guard 0 < channels
-  guard channels <= 0x7fffffff
-  guard 0 < rate
-  guard rate <= 0x7fffffff
+  static for field in [channels, rate]
+    guard 0 < field
+    guard field <= 0x7fffffff
   product = channels *% bits
   guard product <= 0x7fffffff
   sample = product >> 3

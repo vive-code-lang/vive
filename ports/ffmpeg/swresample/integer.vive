@@ -43,8 +43,8 @@ private fn swr_int_dot(src bank:bytes, start row taps unit big:word) -> dot:word
   guard i >= taps else loop
   # The scalar common kernel sign-extends its two int32 accumulators before adding them.
   if unit == 2
-    sext(even, even, 32)
-    sext(odd, odd, 32)
+    static for field in [even, odd]
+      sext(field, field, 32)
   dot = even +% odd
 
 # Signed division truncates toward zero. FFmpeg's S16 scales the unsigned

@@ -7,18 +7,20 @@ resource PacketRead packet:word status:word flags:word
 private foreign trusted nounwind proc read_packet c ff_vive_packet_read in io:word packet:word size:word status?:word flags?:word ok = status flags err =
 private foreign trusted nounwind proc publish c ff_vive_packet_publish in packet:word flags:word stream:word ok = err =
 
-fn ff_packet_receive(io packet size:word) -> item:PacketRead
+places item:PacketRead
+
+fn ff_packet_receive(io packet size:word) -> item
   let status flags:word
   invoke read_packet(io, packet, size, status, flags) ?
   handle = packet
   pack(item, handle, status, flags)
 
-fn ff_packet_take(take item:PacketRead) -> packet status flags:word
+fn ff_packet_take(take item) -> packet status flags:word
   unpack(item, packet, status, flags)
 
-private fn finish(take item:PacketRead, corrupt:word) -> result:word
+private fn finish(take item, corrupt:word) -> result:word
   let packet status flags:word
-  invoke ff_packet_take(item, packet, status, flags) ?
+  invoke ff_packet_take(..) ?
   mask = corrupt ^ 0xffffffffffffffff
   flags &= mask
   stream = 0
@@ -27,5 +29,5 @@ private fn finish(take item:PacketRead, corrupt:word) -> result:word
 
 fn ff_packet_read(io packet size corrupt:word) -> result:word
   let pending:PacketRead
-  invoke ff_packet_receive(io, packet, size, pending) ?
-  invoke finish(pending, corrupt, result) ?
+  invoke ff_packet_receive(.., pending) ?
+  invoke finish(pending, ..) ?

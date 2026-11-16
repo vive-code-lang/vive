@@ -108,12 +108,10 @@ fn sun_write_header(edit dst:mutbytes, palette:bytes, w h depth kind big:word)
   val = palette.u32be[pos]
   channels:
   add(pos, RasterHeader.extent, i)
-  byte = val >> 16 & 255
-  dst[pos] = byte
-  pos +%= 256
-  byte = val >> 8 & 255
-  dst[pos] = byte
-  pos +%= 256
+  static for index in [16, 8]
+    byte = val >> index & 255
+    dst[pos] = byte
+    pos +%= 256
   byte = val & 255
   dst[pos] = byte
   i +%= 1

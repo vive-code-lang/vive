@@ -100,7 +100,7 @@ fn realtext_header(job max invalid nomem:word) -> result:word
   invoke begin(job, 100) ?
   handle = job
   pack(buffer, handle)
-  invoke events(buffer, duration, invalid, nomem, status) -> complete, failed
+  invoke events(..) -> complete, failed
   complete:
   code = status
   invoke close_buffer(buffer) ?

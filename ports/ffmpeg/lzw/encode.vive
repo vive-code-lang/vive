@@ -14,16 +14,15 @@ fn lzw_encode_init(edit state:mutbytes, maxbits mode little unit:word)
   limit = 1 <<% maxbits
   limit -%= 1
   gif = mode == 0
-  bytes.write(state, LzwWrite.pos, 0) ?
-  bytes.write(state, LzwWrite.cache, 0) ?
-  bytes.write(state, LzwWrite.held, 0) ?
+  static for field in [pos, cache, held]
+    bytes.write(state, LzwWrite.field, 0) ?
   bytes.write(state, LzwWrite.width, 9) ?
-  bytes.write(state, LzwWrite.little, little) ?
-  bytes.write(state, LzwWrite.gif, gif) ?
+  static for field in [little, gif]
+    bytes.write(state, LzwWrite.field, field) ?
   bytes.write(state, LzwWrite.last, 4096) ?
   bytes.write(state, LzwWrite.next, 258) ?
-  bytes.write(state, LzwWrite.limit, limit) ?
-  bytes.write(state, LzwWrite.unit, unit) ?
+  static for field in [limit, unit]
+    bytes.write(state, LzwWrite.field, field) ?
 
 # Match PutBitContext's visible complete words as well as its byte count at
 # each row boundary. x86-64 uses a 64-bit word, other supported hosts 32.
@@ -74,16 +73,8 @@ private fn lzw_emit(dst:mutbytes, edit pos cache held:word, width code little un
 fn lzw_encode(edit state table:mutbytes, src:bytes, edit dst:mutbytes) -> written:word
   n = src.len
   size = dst.len
-  bytes.read(pos, state, LzwWrite.pos) ?
-  bytes.read(cache, state, LzwWrite.cache) ?
-  bytes.read(held, state, LzwWrite.held) ?
-  bytes.read(width, state, LzwWrite.width) ?
-  bytes.read(little, state, LzwWrite.little) ?
-  bytes.read(gif, state, LzwWrite.gif) ?
-  bytes.read(last, state, LzwWrite.last) ?
-  bytes.read(next, state, LzwWrite.next) ?
-  bytes.read(limit, state, LzwWrite.limit) ?
-  bytes.read(unit, state, LzwWrite.unit) ?
+  static for field in [pos, cache, held, width, little, gif, last, next, limit, unit]
+    bytes.read(field, state, LzwWrite.field) ?
   prior = (held >> 3) +% pos
   guard prior <= size
   room = size -% prior
@@ -93,7 +84,7 @@ fn lzw_encode(edit state table:mutbytes, src:bytes, edit dst:mutbytes) -> writte
   i = 0
   guard last == 4096 else loop
   clear:
-  invoke lzw_emit(dst, pos, cache, held, width, 256, little, unit) ?
+  invoke lzw_emit(.., 256, little, unit) ?
   invoke byte_fill(table, 0, 32768, 0) ?
   next = 258
   width = 9
@@ -135,24 +126,14 @@ fn lzw_encode(edit state table:mutbytes, src:bytes, edit dst:mutbytes) -> writte
   last = octet
   guard limit <= next -> clear, loop
   done:
-  bytes.write(state, LzwWrite.pos, pos) ?
-  bytes.write(state, LzwWrite.cache, cache) ?
-  bytes.write(state, LzwWrite.held, held) ?
-  bytes.write(state, LzwWrite.width, width) ?
-  bytes.write(state, LzwWrite.last, last) ?
-  bytes.write(state, LzwWrite.next, next) ?
+  static for field in [pos, cache, held, width, last, next]
+    bytes.write(state, LzwWrite.field, field) ?
   request = (held >> 3) +% pos
   written = request -% prior
 
 fn lzw_encode_flush(edit state dst:mutbytes) -> written:word
-  bytes.read(pos, state, LzwWrite.pos) ?
-  bytes.read(cache, state, LzwWrite.cache) ?
-  bytes.read(held, state, LzwWrite.held) ?
-  bytes.read(width, state, LzwWrite.width) ?
-  bytes.read(little, state, LzwWrite.little) ?
-  bytes.read(gif, state, LzwWrite.gif) ?
-  bytes.read(last, state, LzwWrite.last) ?
-  bytes.read(unit, state, LzwWrite.unit) ?
+  static for field in [pos, cache, held, width, little, gif, last, unit]
+    bytes.read(field, state, LzwWrite.field) ?
   prior = (held >> 3) +% pos
   total = held +% width +% gif
   if last != 4096
@@ -162,11 +143,11 @@ fn lzw_encode_flush(edit state dst:mutbytes) -> written:word
   guard total <= size
   if last != 4096
     lzw_emit(dst, edit pos, edit cache, edit held, width, last, little, unit)?
-  invoke lzw_emit(dst, pos, cache, held, width, 257, little, unit) ?
+  invoke lzw_emit(.., 257, little, unit) ?
   guard gif == 0 else gif_pad
   goto bytes
   gif_pad:
-  invoke lzw_emit(dst, pos, cache, held, 1, 0, little, unit) ?
+  invoke lzw_emit(.., 1, 0, little, unit) ?
   bytes:
   guard held != 0 else done
   if little != 0
@@ -190,7 +171,7 @@ fn lzw_encode_flush(edit state dst:mutbytes) -> written:word
   goto bytes
   done:
   bytes.write(state, LzwWrite.pos, pos) ?
-  bytes.write(state, LzwWrite.cache, 0) ?
-  bytes.write(state, LzwWrite.held, 0) ?
+  static for field in [cache, held]
+    bytes.write(state, LzwWrite.field, 0) ?
   bytes.write(state, LzwWrite.last, 4096) ?
   written = pos -% prior

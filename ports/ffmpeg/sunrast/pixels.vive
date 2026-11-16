@@ -3,8 +3,11 @@ import ../../../core/std/byte_ranges.vive
 import ../../../core/std/byte_search.vive
 import ../../../core/std/byte_difference.vive
 
+places src:bytes
+places dst:mutbytes
+
 # A palettized 1/4-bit row expands only to its declared pixel width.
-fn sun_index_byte(dst:mutbytes, index value depth:word)
+fn sun_index_byte(dst, index value depth:word)
   select.eq(bits, depth, 1, 8, 2)
   select.eq(mask, depth, 1, 1, 15)
   pixel = index *% bits
@@ -19,7 +22,7 @@ fn sun_index_byte(dst:mutbytes, index value depth:word)
     dst[pixel] = v
     pixel +%= 1
 
-fn sun_literals(src:bytes, edit dst:mutbytes, col len expand:word)
+fn sun_literals(src, edit dst, col len expand:word)
   let copied:word
   guard col < len else done
   n = src.len
@@ -38,7 +41,7 @@ fn sun_literals(src:bytes, edit dst:mutbytes, col len expand:word)
   goto next
   done:
 
-fn sun_repeats(edit dst:mutbytes, col len expand n value:word)
+fn sun_repeats(edit dst, col len expand n value:word)
   guard col < len else done
   room = len -% col
   select.lt(count, n, room, n, room)
@@ -55,7 +58,7 @@ fn sun_repeats(edit dst:mutbytes, col len expand n value:word)
   done:
 
 # Counts include the odd-byte file pad; that byte never becomes an image pixel.
-fn sun_decode_row(src:bytes, edit dst:mutbytes, at held seed len pitch expand rle:word) -> next left value:word
+fn sun_decode_row(src, edit dst, at held seed len pitch expand rle:word) -> next left value:word
   let n:word
   stage(results)
   size = src.len
@@ -63,7 +66,7 @@ fn sun_decode_row(src:bytes, edit dst:mutbytes, at held seed len pitch expand rl
   left = held
   value = seed
   if rle == 0
-    invoke sun_literals(src[at,pitch], dst, 0, len, expand) ?
+    invoke sun_literals(src[at,pitch], dst, 0, ..) ?
     next = at +% pitch
     return
   col = 0
@@ -76,7 +79,7 @@ fn sun_decode_row(src:bytes, edit dst:mutbytes, at held seed len pitch expand rl
       select.lt(limit, limit, other, limit, other)
       invoke byte_find(src[next,limit], 0, 128, n) ?
       if n != 0
-        invoke sun_literals(src[next,n], dst, col, len, expand) ?
+        invoke sun_literals(src[next,n], ..) ?
         col +%= n
         next +%= n
         drop(n)
@@ -97,7 +100,7 @@ fn sun_decode_row(src:bytes, edit dst:mutbytes, at held seed len pitch expand rl
     col +%= take
     goto loop
 
-fn sun_token(dst:mutbytes, at value run:word) -> next:word
+fn sun_token(dst, at value run:word) -> next:word
   stage(results)
   next = at
   guard 2 >= run else encoded
@@ -122,7 +125,7 @@ fn sun_token(dst:mutbytes, at value run:word) -> next:word
 # Every lane in a literal block must differ from the escape byte and must
 # not start a run of three equal bytes. Two trailing bytes stay with the
 # scalar writer so runs can extend into row padding or the next scanline.
-private fn sun_literal_prefix(src:bytes, first:word) -> count:word
+private fn sun_literal_prefix(src, first:word) -> count:word
   stage(results)
   len = src.len
   at = first
@@ -156,7 +159,7 @@ private fn sun_literal_prefix(src:bytes, first:word) -> count:word
 
 # Keep the pending run between rows. The RLE writer repeats the last byte
 # into the file pad, whereas the raw writer emits a zero.
-fn sun_encode_row(src:bytes, edit dst:mutbytes, at value run rle:word) -> next saved held:word
+fn sun_encode_row(src, edit dst, at value run rle:word) -> next saved held:word
   let k copied span equal after:word
   stage(results)
   len = src.len

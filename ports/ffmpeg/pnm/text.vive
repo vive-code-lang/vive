@@ -6,8 +6,10 @@ surface -> space {
 }
 end
 
+places src:bytes
+
 # The CR or LF ending a comment supplies one separator, including at raster start.
-private fn pnm_comment(src:bytes, at n:word, edit next:word)
+private fn pnm_comment(src, at n:word, edit next:word)
   next = at
   scan:
   next +%= 1
@@ -20,7 +22,7 @@ private fn pnm_comment(src:bytes, at n:word, edit next:word)
 
 # Return [start, stop). Consume at most the *one* separator after this token.
 # After the last header field, a space, newline or '#' may be an image sample.
-fn pnm_token(src:bytes, at:word, edit start stop next:word)
+fn pnm_token(src, at:word, edit start stop next:word)
   n = src.len
   start = at
   space = 0
@@ -28,7 +30,7 @@ fn pnm_token(src:bytes, at:word, edit start stop next:word)
   guard start < n
   byte = src[start]
   if byte != 35
-    invoke pnm_space(byte, space) ?
+    invoke pnm_space(..) ?
     guard space == 1 else begin
     start +%= 1
     goto skip
@@ -44,7 +46,7 @@ fn pnm_token(src:bytes, at:word, edit start stop next:word)
     if byte == 35
       pnm_comment(src, stop, n, edit next)?
       return
-    invoke pnm_space(byte, space) ?
+    invoke pnm_space(..) ?
     guard space == 1 else scan
     next = stop +% 1
     return
@@ -67,7 +69,7 @@ fn pnm_put_uint(dst:mutbytes, edit at:word, value:word)
   dst[cursor] = digit
   guard pos >= cursor else digit
 
-fn pnm_uint(src:bytes, start stop:word, edit value:word)
+fn pnm_uint(src, start stop:word, edit value:word)
   guard start < stop
   pos = start
   value = 0
