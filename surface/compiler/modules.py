@@ -46,7 +46,10 @@ class ModuleLibrary:
         return self.library.bind(self.bindings[name], parameters, singletons)
 
     def variant_call(self, name, parameters, outcome, resources, owner_inputs=()):
-        return self.library.variant_call(self.bindings[name], parameters, outcome, resources, owner_inputs)
+        plan = self.library.variant_call(self.bindings[name], parameters, outcome, resources, owner_inputs)
+        if plan is not None and plan.consumed_inputs:
+            raise ValueError('a consuming variant provider requires a standalone Source module')
+        return plan
 
     def bind_outcome(self, name, parameters, success_count, error_count):
         return self.library.bind_outcome(self.bindings[name], parameters, success_count, error_count)
