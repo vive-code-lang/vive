@@ -128,11 +128,34 @@ end
     assert bad.returncode == 1 and ':3:' in bad.stderr and 'S_INFERENCE' in bad.stderr, bad
 
 
+def checked_offsets(tmp):
+    """A quotient can guard a product. Replacing the count invalidates that proof."""
+    file = tmp/'offset.vive'
+    file.write_text('''proc position in start:word step:word count:word limit:word replace:word out?:word ok = out err =
+surface {
+  room := limit - start;
+  if count > room / step { return; }
+  if replace != 0 { count = start; }
+  return start + count * step;
+}
+end
+''')
+    word = (1 << 64) - 1
+    for start, step, count, cap, replace, expected in [
+        (2,3,4,14,0,14), (2,3,4,13,0,None), (4,0,0,8,0,None),
+        (word-8,4,2,word,0,word), (word-4,3,1,word,1,None),
+    ]:
+        result = subprocess.check_output([ROOT/'core/.lake/build/bin/vive','run',file,'position',
+                                          *map(str,(start,step,count,cap,replace))],text=True)
+        assert json.loads(result) == {'status':'err' if expected is None else 'ok','result':expected}
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix='vive-mixed-check-') as td:
         tmp=Path(td)
         framed_calls(tmp)
         framed_windows(tmp)
+        checked_offsets(tmp)
         p=tmp/'lib'
         shutil.copytree(FIXTURE,p)
         cache=tmp/'cache'

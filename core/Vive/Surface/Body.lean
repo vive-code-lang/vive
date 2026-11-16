@@ -51,10 +51,14 @@ private structure Context where
 private structure Build where
   vars : Std.HashMap String Binding := {}
   scope : Std.HashSet String := {}
+  mutableHomes : Std.HashSet String := {}
   locals : Array String := #[]
   lines : Array Line := #[]
   serial : Nat := 0
   bounds : Bounds := {}
+  differences : Std.HashMap String (String × Nat) := {}
+  quotients : Std.HashMap String Quotient := {}
+  products : Std.HashMap String Capacity := {}
   returned : Std.HashMap Nat String := {}
   refusalUsed : Bool := false
   deriving Inhabited
@@ -108,8 +112,9 @@ private def findVar (t : Token) : Emit Binding := do
 
 private def bind (t : Token) (v : Binding) : Emit Unit := do
   let b ← get
+  let mutableHomes := if (← read).assigned.contains t.text then b.mutableHomes.insert v.name else b.mutableHomes
   if b.scope.contains t.text then problem t.toSite "S_DUPLICATE" s!"duplicate local binding '{t.text}'"
-  set {b with vars := b.vars.insert t.text v, scope := b.scope.insert t.text}
+  set {b with vars := b.vars.insert t.text v, scope := b.scope.insert t.text, mutableHomes}
 
 private def withScope (action : Emit α) : Emit α := do
   let before ← get
@@ -130,18 +135,11 @@ private def opName : String → String
   | "+" | "+%" => "add" | "-" | "-%" => "sub" | "*" | "*%" => "mul"
   | "&" => "and" | "|" => "or" | "^" => "xor" | "<<" => "shl" | _ => "shr"
 
-private def compareOp (op x y : String) : String × String × String × Bool := match op with
-  | "==" => ("eq",x,y,false) | "!=" => ("eq",x,y,true)
-  | "<" => ("lt",x,y,false) | ">" => ("lt",y,x,false)
-  | "<=" => ("le",x,y,false) | _ => ("le",y,x,false)
-
-private def cmp? (op : String) := ["==","!=","<",">","<=",">="].contains op
-
 private def folded (t : Token) (a b : Nat) : Emit Value := do
   let bad := fun msg => problem (α := Value) t.toSite "S_CONSTANT" msg
-  if cmp? t.text then
-    let v : Bool := match t.text with
-      | "==" => a == b | "!=" => a != b | "<" => a < b | "<=" => a ≤ b | ">" => a > b | _ => a ≥ b
+  if let some cmp := comparison? t.text then
+    let (x,y) := if cmp.swapped then (b.toUInt64,a.toUInt64) else (a.toUInt64,b.toUInt64)
+    let v := cmp.op.eval x y != cmp.reversed
     return constant (if v then 1 else 0) .boolean
   if (t.text == "<<" || t.text == ">>") && b ≥ 64 then return ← bad "shift count must be in 0..63"
   if t.text == "-" && b > a then return ← bad "unsigned subtraction underflows"
@@ -154,9 +152,20 @@ private def folded (t : Token) (a b : Nat) : Emit Value := do
   if n > limit then return ← bad "operation exceeds the unsigned word range"
   return constant n
 
+/-- Only physical snapshots and unassigned bindings may name reusable definitions.
+    A mutable source variable must never inherit a fact about its previous contents. -/
+private def stableOperand (operand : String) : Emit Bool := do
+  return !(← get).mutableHomes.contains operand
+
+private def forwardFacts (dest source : String) : Emit Unit := do
+  let b ← get
+  if let some v := b.differences[source]? then modify fun a => {a with differences := a.differences.insert dest v}
+  if let some v := b.quotients[source]? then modify fun a => {a with quotients := a.quotients.insert dest v}
+  if let some v := b.products[source]? then modify fun a => {a with products := a.products.insert dest v}
+
 private def arithmetic (t : Token) (left right : Value) : Emit Value := do
   let s := t.toSite
-  if cmp? t.text then
+  if (comparison? t.text).isSome then
     unless left.kind == right.kind && (left.kind == .word || (left.kind == .boolean && ["==","!="].contains t.text)) do
       problem s "S_TYPE" "comparison requires compatible scalar operands"
   else
@@ -166,17 +175,22 @@ private def arithmetic (t : Token) (left right : Value) : Emit Value := do
   let x := left.operand
   let y := right.operand
   let r ← slot
-  if cmp? t.text then
-    let (op,a,b,inv) := compareOp t.text x y
+  if let some cmp := comparison? t.text then
+    let (op,a,b) := cmp.operands x y
+    let inv := cmp.reversed
     emit s ["select."++op,r,a,b,if inv then "0" else "1",if inv then "1" else "0"]
     return ⟨r,.boolean,none,1,0⟩
   if t.text == "/" || t.text == "%" then
     let unused ← slot
     let (q,m) := if t.text == "/" then (r,unused) else (unused,r)
     emit s ["divmod",q,m,x,y,"else",← refusal]
+    if t.text == "/" && (← stableOperand y) then
+      let cap := ⟨left.upper,(← get).differences[x]?⟩
+      modify fun b => {b with quotients := b.quotients.insert r ⟨y,cap⟩}
     return {operand := r, upper := if t.text == "%" then min left.upper (right.upper-1) else left.upper}
-  if t.text == "-" && right.upper > left.lower && !(← get).bounds.ordered.contains (y,x) then
-    emit s ["le",y,x,"else",← refusal]
+  if t.text == "-" then
+    if right.upper > left.lower && !(← get).bounds.ordered.contains (y,x) then emit s ["le",y,x,"else",← refusal]
+    if ← stableOperand y then modify fun b => {b with differences := b.differences.insert r (y,left.upper)}
   if t.text == "<<" || t.text == ">>" then
     if right.upper ≥ 64 then emit s ["le",y,"63","else",← refusal]
     if t.text == "<<" && left.upper > limit >>> min right.upper 63 then
@@ -184,8 +198,13 @@ private def arithmetic (t : Token) (left right : Value) : Emit Value := do
       emit s ["shr",bound,toString limit,y]
       emit s ["le",x,bound,"else",← refusal]
   emit s [opName t.text,r,x,y]
-  if t.text == "+" && left.upper+right.upper > limit then emit s ["le",x,r,"else",← refusal]
-  if t.text == "*" && left.upper*right.upper > limit then
+  let b ← get
+  let cap := b.bounds.capacity? x y
+  if (t.text == "*" || t.text == "*%") && cap.isSome then
+    modify fun b => {b with products := b.products.insert r cap.get!}
+  let fitsSum := fun prod base => (b.products[prod]?.bind (·.base)).any (·.1 == base)
+  if t.text == "+" && left.upper+right.upper > limit && !fitsSum x y && !fitsSum y x then emit s ["le",x,r,"else",← refusal]
+  if t.text == "*" && left.upper*right.upper > limit && cap.isNone then
     let top ← slot
     emit s ["mulhi",top,x,y]; emit s ["eq",top,"0","else",← refusal]
   let upper := match t.text with
@@ -193,7 +212,7 @@ private def arithmetic (t : Token) (left right : Value) : Emit Value := do
     | ">>" => left.upper >>> right.literal.getD 0
     | "<<" => min limit (left.upper <<< min right.upper 63)
     | "+" | "+%" => min limit (left.upper+right.upper)
-    | "*" | "*%" => min limit (left.upper*right.upper)
+    | "*" | "*%" => min (cap.map (·.available) |>.getD limit) (left.upper*right.upper)
     | "-" => left.upper
     | _ => limit
   return {operand := r, upper}
@@ -338,11 +357,12 @@ mutual
         let (byes,bno) ← condition b yes no
         modify fun b => {b with bounds := before}
         return if both then (byes,before) else (before,bno)
-      if cmp? op.text then
+      if let some cmp := comparison? op.text then
         let x ← value a; let y ← value b
         unless x.kind == y.kind && (x.kind == .word || (x.kind == .boolean && ["==","!="].contains op.text)) do
           problem op.toSite "S_TYPE" "comparison requires compatible scalar operands"
-        let (test,l,r,inv) := compareOp op.text x.operand y.operand
+        let (test,l,r) := cmp.operands x.operand y.operand
+        let inv := cmp.reversed
         emit op.toSite [test,l,r,"->",if inv then no else yes,if inv then yes else no]
         let assigned := (← read).assigned
         let stable := fun e (v : Value) => match e with
@@ -350,7 +370,14 @@ mutual
           | _ => none
         let sx := stable a x
         let sy := stable b y
-        let edge := fun truth => before.edge op.text truth sx sy ⟨x.lower,x.upper⟩ ⟨y.lower,y.upper⟩
+        let state ← get
+        let edge := fun truth => Id.run do
+          let relation := cmp.relation truth
+          let bounds := before.edge relation sx sy ⟨x.lower,x.upper⟩ ⟨y.lower,y.upper⟩
+          let attach := fun (b : Bounds) (count divisor : String) =>
+            (state.quotients[divisor]?).elim b fun q => b.withCapacity count q.divisor q.capacity (state.mutableHomes.contains count)
+          let bounds := if relation.impliesLE then attach bounds x.operand y.operand else bounds
+          return if relation.flip.impliesLE then attach bounds y.operand x.operand else bounds
         return (edge true,edge false)
     | _ => pure ()
     let x ← typed e.site (← value e) .boolean
@@ -383,12 +410,17 @@ private partial def statements (xs : Array Stmt) : Emit Bool := do
           | "Word" => pure Kind.word | "Bool" => pure Kind.boolean
           | _ => problem annotation.toSite "S_TYPE" "unknown binding type"
         discard <| typed t.toSite v k
-      let home ← slot; assignTo t.toSite home v; bind t ⟨home,v.kind,false,if (← read).assigned.contains t.text then limit else v.upper⟩
+      let home ← slot
+      assignTo t.toSite home v
+      let mutableBinding := (← read).assigned.contains t.text
+      bind t ⟨home,v.kind,false,if mutableBinding then limit else v.upper⟩
+      unless mutableBinding do forwardFacts home v.operand
     | .assign t e =>
       let prior ← findVar t
       if prior.immutable then problem t.toSite "S_CONTROL" "count iteration indices cannot be assigned"
       let v ← scalar t.toSite (← typed t.toSite (← value e) prior.kind)
       assignTo t.toSite prior.name v
+      modify fun b => {b with bounds := b.bounds.afterWrite}
     | .store t idx rhs =>
       let root ← findVar t
       unless root.kind == .mutableBytes do problem t.toSite "S_VIEW" "byte store requires an edit root"
@@ -411,8 +443,9 @@ private partial def statements (xs : Array Stmt) : Emit Bool := do
       let (good,bad) ← condition cond y n
       mark cond.site y; modify fun b => {b with bounds := good}
       let fy ← withScope (statements yes)
+      let afterYes := (← get).bounds
       if no.isEmpty then
-        mark cond.site n; modify fun b => {b with bounds := if fy then before else bad}
+        mark cond.site n; modify fun b => {b with bounds := if fy then before.afterWrite else bad}
       else
         let join_ ← fresh
         if fy then jump cond.site join_
@@ -420,10 +453,11 @@ private partial def statements (xs : Array Stmt) : Emit Bool := do
         let fn_ ← withScope (statements no)
         falls := fy || fn_
         if fy then mark cond.site join_
-        modify fun b => {b with bounds := if fy && fn_ then before else if fy then good else bad}
+        modify fun b => {b with bounds := if fy && fn_ then before.afterWrite else if fy then afterYes else b.bounds}
     | .loop cond body =>
       let test ← fresh; let execute ← fresh; let stop ← fresh
-      let before := (← get).bounds
+      let before := (← get).bounds.afterWrite
+      modify fun b => {b with bounds := before}
       mark cond.site test; let (entered,_) ← condition cond execute stop
       mark cond.site execute; modify fun b => {b with bounds := entered}
       let alive ← withReader (fun c => {c with loops := some (stop,test)}) (withScope (statements body))
@@ -436,7 +470,8 @@ private partial def statements (xs : Array Stmt) : Emit Bool := do
       let i ← slot; emit s ["set",i,"0"]
       let test ← fresh; let execute ← fresh; let step ← fresh; let stop ← fresh
       mark s test; emit s ["lt",i,bound,"->",execute,stop]; mark s execute
-      let before := (← get).bounds
+      let before := (← get).bounds.afterWrite
+      modify fun b => {b with bounds := before}
       let _ ← withReader (fun c => {c with loops := some (stop,step)}) <| withScope do
         bind t ⟨i,.word,true,limit⟩; statements body
       mark s step; emit s ["add",i,i,"1"]; jump s test; mark s stop
