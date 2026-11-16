@@ -2,10 +2,9 @@
 # layout. A mono center sent to both speakers is scaled by sqrt(1/2) in Q15;
 # a stereo pair sent to mono uses two half-weighted terms with one rounding.
 fn mp3_pcm_channels(src:bytes, dst:mutbytes, samples sourceChannels targetChannels:word) -> written:word
-  guard 1 <= sourceChannels
-  guard sourceChannels <= 2
-  guard 1 <= targetChannels
-  guard targetChannels <= 2
+  static for field in [sourceChannels, targetChannels]
+    guard 1 <= field
+    guard field <= 2
   guard samples <= 1152
   inUnit = sourceChannels <<% 1
   outUnit = targetChannels <<% 1

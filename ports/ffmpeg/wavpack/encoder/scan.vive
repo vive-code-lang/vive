@@ -24,7 +24,7 @@ fn wv_shift_plane(edit plane:mutbytes, size shift big:word)
   at = 0
   next:
   guard at < size else done
-  invoke read_u32_order(plane, at, big, value) ?
+  invoke read_u32_order(plane, at, ..) ?
   sar(value, value, shift, 32)
   value &= 0xffffffff
   write_u32_order(plane, at, big, value)?

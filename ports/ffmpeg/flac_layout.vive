@@ -10,8 +10,11 @@ table flac_mask_tag u8
   119 97 118 101 102 111 114 109 97 116 101 120 116 101 110 115 105 98 108 101 95 99 104 97 110 110 101 108 95 109 97 115 107 61
 end
 
+places src:bytes
+places channels mask stop:word
+
 # A Vorbis vendor or comment is a little-endian length followed by bytes.
-private fn flac_string(src:bytes, edit pos:word, stop:word) -> text:word
+private fn flac_string(src, edit pos:word, stop) -> text:word
   let n:word
   guard pos <= stop
   left = stop -% pos
@@ -26,7 +29,7 @@ private fn flac_string(src:bytes, edit pos:word, stop:word) -> text:word
 # Like FFmpeg's base-zero integer parsing, decimal, octal and 0x hex are
 # accepted. Match ASCII case only in the tag. An unusable comment leaves
 # the codec's default in place.
-signature mask_signature(src:bytes, edit at:word, stop channels:word) -> mask:word
+signature mask_signature(src, edit at:word, stop channels) -> mask
 private fn flac_mask_comment: mask_signature
   i = stop -% at
   guard 34 < i
@@ -43,7 +46,7 @@ private fn flac_mask_comment: mask_signature
   at +%= 1
   i +%= 1
   guard i >= 34 else name
-  invoke flac_mask_number(src, at, stop, channels, mask) -> matched, invalid_value
+  invoke flac_mask_number(..) -> matched, invalid_value
   invalid_value:
   mask = 0
   matched:
@@ -101,7 +104,7 @@ private fn flac_mask_number: mask_signature
   guard count == channels
   mask = value
 
-private fn flac_comment_layout(src:bytes, edit pos:word, stop channels:word, edit mask:word)
+private fn flac_comment_layout(src, edit pos:word, stop channels, edit mask)
   let item count candidate:word
   item = flac_string(src, edit pos, stop)?
   drop(item)
@@ -127,7 +130,7 @@ private fn flac_comment_layout(src:bytes, edit pos:word, stop channels:word, edi
 
 # Call after flac_stream_info. Unknown or malformed optional comment fields
 # leave the codec layout intact. Bound every metadata block against src.
-fn flac_channel_mask(src:bytes, channels:word) -> out:word
+fn flac_channel_mask(src, channels) -> out:word
   guard 1 <= channels
   guard channels <= 8
   mask = channels
@@ -148,18 +151,18 @@ fn flac_channel_mask(src:bytes, channels:word) -> out:word
     endPos = pos +% len
     kind = header & 127
     guard kind == 4 else skip
-    invoke flac_comment_layout(src, pos, endPos, channels, mask) -> skip, skip
+    invoke flac_comment_layout(.., endPos, channels, mask) -> skip, skip
     skip:
     pos = endPos
     goto next
   return mask
 
 # Read one complete optional VorbisComment payload independently of the file.
-fn flac_stream_layout(src:bytes, channels prior:word) -> mask:word
+fn flac_stream_layout(src, channels prior:word) -> mask
   guard 1 <= channels
   guard channels <= 8
   endPos = src.len
   pos = 0
   layout = prior
-  invoke flac_comment_layout(src, pos, endPos, channels, layout) either
+  invoke flac_comment_layout(.., endPos, channels, layout) either
   mask = layout

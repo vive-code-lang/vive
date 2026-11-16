@@ -4,21 +4,25 @@ import ../median.vive
 import ../../../../core/std/bit_packer.vive
 import ../../../../core/std/byte_io.vive
 
+places writer:LEBitWriter
+places dst state:mutbytes
+places sample:word
+
 # Long runs contain the width in unary, then all but the implicit high bit.
-private fn wv_run_bits(edit dst:mutbytes, edit writer:LEBitWriter, count:word)
+private fn wv_run_bits(edit dst, edit writer, count:word)
   clz(width, count)
   width = 64 -% width
   ones = 1 <<% width
   ones -%= 1
   bits_le_append(edit dst, edit writer, width, ones)?
-  invoke bits_le_append(dst, writer, 1, 0) ?
+  invoke bits_le_append(.., 1, 0) ?
   if width > 1
     n = width -% 1
     bits_le_append(edit dst, edit writer, n, count)?
 
 # A pair of deferred residuals can use more than 32 bits. Keep those bits
 # until the run ends. The two median triplets follow the pending writer state.
-private fn wv_flush_parts(edit dst:mutbytes, edit writer:LEBitWriter, state:mutbytes)
+private fn wv_flush_parts(edit dst, edit writer, state)
   zero = state.u32le[12]
   if zero != 0
     wv_run_bits(edit dst, edit writer, zero)?
@@ -26,7 +30,7 @@ private fn wv_flush_parts(edit dst:mutbytes, edit writer:LEBitWriter, state:mutb
   one = state.u32le[8]
   if one != 0
     if one >= 16
-      invoke bits_le_append(dst, writer, 17, 65535) ?
+      invoke bits_le_append(.., 17, 65535) ?
       one -%= 16
       wv_run_bits(edit dst, edit writer, one)?
       state.u32le[16] = 0
@@ -38,13 +42,13 @@ private fn wv_flush_parts(edit dst:mutbytes, edit writer:LEBitWriter, state:mutb
     state.u32le[8] = 0
   held = state.u32le[16]
   if held != 0
-    invoke bits_le_append(dst, writer, 1, 0) ?
+    invoke bits_le_append(.., 1, 0) ?
     state.u32le[16] = 0
   count = state.u32le[20]
   if count != 0
     bits = state.u64le[0]
     if count > 32
-      invoke bits_le_append(dst, writer, 32, bits) ?
+      invoke bits_le_append(.., 32, bits) ?
       count -%= 32
       bits >>= 32
     bits_le_append(edit dst, edit writer, count, bits)?
@@ -54,7 +58,7 @@ private fn wv_flush_parts(edit dst:mutbytes, edit writer:LEBitWriter, state:mutb
 # A common flush comprises the unary prefix, optional zero marker and pending
 # low word. Write them together when possible. The original sequence handles
 # long words and reproduces partial writes if a complete append does not fit.
-private fn wv_flush_words(edit dst:mutbytes, edit writer:LEBitWriter, edit state:mutbytes)
+private fn wv_flush_words(edit dst, edit writer, edit state)
   zeros = state.u32le[12]
   guard zeros == 0 else slow
   ones = state.u32le[8]
@@ -72,10 +76,10 @@ private fn wv_flush_words(edit dst:mutbytes, edit writer:LEBitWriter, edit state
   mask = 1 <<% ones
   mask -%= 1
   prefix = data | mask
-  invoke bits_le_append(dst, writer, width, prefix) -> accepted, slow
+  invoke bits_le_append(.., prefix) -> accepted, slow
   accepted:
-  state.u32le[8] = 0
-  state.u32le[16] = 0
+  static for index in [8, 16]
+    state.u32le[index] = 0
   guard count != 0 else done
   state.u64le[0] = 0
   state.u32le[20] = 0
@@ -85,7 +89,7 @@ private fn wv_flush_words(edit dst:mutbytes, edit writer:LEBitWriter, edit state
   wv_flush_parts(edit dst, edit writer, state)?
 
 # Each WavPack word can cross exactly three median intervals.
-private fn wv_interval_step(edit state:mutbytes, channel index remaining:word) -> crossed delta:word
+private fn wv_interval_step(edit state, channel index remaining:word) -> crossed delta:word
   off = index <<% 2
   off +%= channel
   width = (state.u32le[off]) >> 4
@@ -94,10 +98,10 @@ private fn wv_interval_step(edit state:mutbytes, channel index remaining:word) -
   delta = wv_median_at(state, channel, index, grow)?
   crossed = grow
 
-private fn wv_interval(edit state:mutbytes, channel sample:word) -> ones low high:word
+private fn wv_interval(edit state, channel sample:word) -> ones low high:word
   let crossed delta:word
   begin = 0
-  invoke wv_interval_step(state, channel, 0, sample, crossed, delta) ?
+  invoke wv_interval_step(.., 0, sample, crossed, delta) ?
   if crossed == 0
     ones = 0
     goto result
@@ -105,7 +109,7 @@ private fn wv_interval(edit state:mutbytes, channel sample:word) -> ones low hig
   drop(delta)
   drop(crossed)
   remain = sample -% begin & 0xffffffff
-  invoke wv_interval_step(state, channel, 1, remain, crossed, delta) ?
+  invoke wv_interval_step(.., 1, remain, crossed, delta) ?
   if crossed == 0
     ones = 1
     goto result
@@ -113,7 +117,7 @@ private fn wv_interval(edit state:mutbytes, channel sample:word) -> ones low hig
   drop(delta)
   drop(crossed)
   remain = sample -% begin & 0xffffffff
-  invoke wv_interval_step(state, channel, 2, remain, crossed, delta) ?
+  invoke wv_interval_step(.., 2, remain, crossed, delta) ?
   if crossed == 0
     ones = 2
     goto result
@@ -125,7 +129,7 @@ private fn wv_interval(edit state:mutbytes, channel sample:word) -> ones low hig
   low = begin
   high = begin +% delta -% 1 & 0xffffffff
 
-private fn wv_residual_tail(state:mutbytes, sample:word, edit sign:word, low high:word)
+private fn wv_residual_tail(state, sample, edit sign:word, low high:word)
   bits = state.u64le[0]
   count = state.u32le[20]
   guard high != low else sign_bit
@@ -157,7 +161,7 @@ private fn wv_residual_tail(state:mutbytes, sample:word, edit sign:word, low hig
   state.u64le[0] = bits
   state.u32le[20] = count
 
-private fn wv_emit_sample(edit dst:mutbytes, edit writer:LEBitWriter, edit state:mutbytes, channel:word, edit sample:word)
+private fn wv_emit_sample(edit dst, edit writer, edit state, channel:word, edit sample)
   let ones low high:word
   held = state.u32le[16]
   guard held == 0 else value
@@ -176,7 +180,7 @@ private fn wv_emit_sample(edit dst:mutbytes, edit writer:LEBitWriter, edit state
     state.u32le[12] = zero
     return
   if zero == 0
-    invoke bits_le_append(dst, writer, 1, 0) ?
+    invoke bits_le_append(.., 1, 0) ?
     goto value
   wv_flush_words(edit dst, edit writer, edit state)?
   value:
@@ -206,28 +210,28 @@ private fn wv_emit_sample(edit dst:mutbytes, edit writer:LEBitWriter, edit state
   if again == 0
     wv_flush_words(edit dst, edit writer, edit state)?
 
-private fn wv_encode_rows(edit state dst:mutbytes, edit writer:LEBitWriter, left right:bytes, samples stereo big:word)
+private fn wv_encode_rows(edit state dst, edit writer, left right:bytes, samples stereo big:word)
   let sample:word
   i = 0
   while i != samples
     at = i <<% 2
     invoke read_u32_order(left, at, big, sample) ?
-    invoke wv_emit_sample(dst, writer, state, 24, sample) ?
+    invoke wv_emit_sample(.., 24, sample) ?
     drop(sample)
     if stereo != 0
       invoke read_u32_order(right, at, big, sample) ?
-      invoke wv_emit_sample(dst, writer, state, 36, sample) ?
+      invoke wv_emit_sample(.., 36, sample) ?
       drop(sample)
     i +%= 1
   wv_flush_words(edit dst, edit writer, edit state)?
 
-fn wv_encode_words(edit state dst:mutbytes, left right:bytes, samples stereo big:word) -> size:word
+fn wv_encode_words(edit state dst, left right:bytes, samples stereo big:word) -> size:word
   let writer:LEBitWriter, amount:word
   n = state.len
   guard 48 <= n
   invoke bits_le_begin(0, writer) ?
-  invoke wv_encode_rows(state[0,48], dst, writer, left, right, samples, stereo, big) else fail
-  invoke bits_le_finish(dst, writer, amount) else fail
+  invoke wv_encode_rows(state[0,48], ..) else fail
+  invoke bits_le_finish(.., amount) else fail
   return amount
   fail:
   invoke bits_le_cancel(writer) either

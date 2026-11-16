@@ -1,8 +1,11 @@
 import ../../core/std/bit_writer.vive
 
+places src:bytes
+places bits kind mode n rice stride unit value width:word
+
 # Source samples are tightly packed signed little-endian integers. Channels
 # 0..7 select an independent plane; 8 reads the difference and 9 the mid.
-private fn enc_pcm_at(src:bytes, at unit:word) -> value:word
+private fn enc_pcm_at(src, at unit:word) -> value
   if unit == 1
     value = src[at]
     sext(value, value, 8)
@@ -19,7 +22,7 @@ private fn enc_pcm_at(src:bytes, at unit:word) -> value:word
   bytes.read(value, src, at, u32le) ?
   sext(value, value, 32)
 
-private fn enc_sample(src:bytes, at mode unit:word) -> value:word
+private fn enc_sample(src, at mode unit:word) -> value
   let right:word
   if mode < 8
     ix = mode *% unit
@@ -39,7 +42,7 @@ private fn enc_sample(src:bytes, at mode unit:word) -> value:word
   drop(value)
   fail
 
-private fn enc_fold(edit value:word)
+private fn enc_fold(edit value)
   sar(sign, value, 63, 64)
   value <<%= 1
   value ^= sign
@@ -48,21 +51,12 @@ private fn enc_fold(edit value:word)
 # enter the sum only once k warm-up samples have been observed. A residual
 # outside FLAC's signed Rice range marks its predictor as ineligible. All
 # legal totals are below 2^48 for the 65,535-sample frame maximum.
-private fn enc_sums(src:bytes, stride mode unit n:word) -> s0 s1 s2 s3 s4:word
+private fn enc_sums(src, stride mode unit n) -> s0 s1 s2 s3 s4:word
   let x:word
-  i = 0
-  at = 0
-  h0 = 0
-  h1 = 0
-  h2 = 0
-  h3 = 0
-  z0 = 0
-  z1 = 0
-  z2 = 0
-  z3 = 0
-  z4 = 0
+  static for field in [i, at, h0, h1, h2, h3, z0, z1, z2, z3, z4]
+    field = 0
   sample:
-  invoke enc_sample(src, at, mode, unit, x) ?
+  invoke enc_sample(.., x) ?
   a = x -% h0
   b = a -% h1
   c = b -% h2
@@ -142,7 +136,7 @@ private fn enc_next(x order:word, edit h0 h1 h2 h3:word) -> z:word
   drop(z)
   fail
 
-private fn enc_exact(src:bytes, stride mode unit n width order rice:word) -> bits:word
+private fn enc_exact(src, stride mode unit n width order rice:word) -> bits
   let x:word
   cost = n -% order
   payload = rice +% 1
@@ -151,15 +145,11 @@ private fn enc_exact(src:bytes, stride mode unit n width order rice:word) -> bit
   cost = cost +% payload +% 18
   select.le(payload, rice, 14, 0, 1)
   cost +%= payload
-  h0 = 0
-  h1 = 0
-  h2 = 0
-  h3 = 0
-  i = 0
-  at = 0
+  static for field in [h0, h1, h2, h3, i, at]
+    field = 0
   sample:
-  invoke enc_sample(src, at, mode, unit, x) ?
-  invoke enc_next(x, order, h0, h1, h2, h3, z) ?
+  invoke enc_sample(.., x) ?
+  invoke enc_next(..) ?
   drop(x)
   if i >= order
     z >>%= rice
@@ -171,9 +161,9 @@ private fn enc_exact(src:bytes, stride mode unit n width order rice:word) -> bit
   return cost
 
 # kind is the six-bit RFC subframe type: 0 constant, 1 verbatim, 8..12 fixed.
-fn flac_encode_plan(src:bytes, stride mode unit n width:word) -> kind rice lower bits:word
+fn flac_encode_plan(src, stride mode unit n width) -> kind rice lower bits:word
   let s0 s1 s2 s3 s4:word
-  invoke enc_sums(src, stride, mode, unit, n, s0, s1, s2, s3, s4) ?
+  invoke enc_sums(..) ?
   if s1 == 0
     kind = 0
     rice = 0
@@ -184,15 +174,15 @@ fn flac_encode_plan(src:bytes, stride mode unit n width:word) -> kind rice lower
   choice = 1
   k = 0
   order = 0
-  invoke enc_consider(n, width, order, s0, best, choice, k) ?
+  invoke enc_consider(.., s0, best, choice, k) ?
   order = 1
-  invoke enc_consider(n, width, order, s1, best, choice, k) ?
+  invoke enc_consider(.., s1, best, choice, k) ?
   order = 2
-  invoke enc_consider(n, width, order, s2, best, choice, k) ?
+  invoke enc_consider(.., s2, best, choice, k) ?
   order = 3
-  invoke enc_consider(n, width, order, s3, best, choice, k) ?
+  invoke enc_consider(.., s3, best, choice, k) ?
   order = 4
-  invoke enc_consider(n, width, order, s4, best, choice, k) ?
+  invoke enc_consider(.., s4, best, choice, k) ?
   kind = choice
   rice = k
   bits = best
@@ -207,42 +197,40 @@ fn flac_encode_plan(src:bytes, stride mode unit n width:word) -> kind rice lower
   done:
 
 # Collapse the interval only if a capacity or stereo decision needs it.
-fn flac_encode_resolve(src:bytes, stride mode unit n width kind rice:word, edit lower bits:word)
+fn flac_encode_resolve(src, stride mode unit n width kind rice, edit lower bits:word)
   let actual:word
   if lower != bits
     order = kind -% 8
-    invoke enc_exact(src, stride, mode, unit, n, width, order, rice, actual) ?
+    invoke enc_exact(.., actual) ?
     lower = actual
     bits = actual
 
-fn flac_encode_subframe(src:bytes, edit dst:mutbytes, edit pos:word, stride mode unit n width kind rice:word)
+fn flac_encode_subframe(src, edit dst:mutbytes, edit pos:word, stride mode unit n width kind rice)
   let x z:word
   header = kind <<% 1
   field = 8
-  invoke bits_write(dst, pos, field, header) else failed
+  invoke bits_write(.., field, header) else failed
   i = 0
   at = 0
   if kind == 0
-    invoke enc_sample(src, at, mode, unit, x) else failed
-    invoke bits_write(dst, pos, width, x) -> done, failed
+    invoke enc_sample(.., x) else failed
+    invoke bits_write(.., x) -> done, failed
   guard kind == 1 else fixed
   literal:
-  invoke enc_sample(src, at, mode, unit, x) else failed
-  invoke bits_write(dst, pos, width, x) else failed
+  invoke enc_sample(.., x) else failed
+  invoke bits_write(.., x) else failed
   drop(x)
   i +%= 1
   at +%= stride
   guard i < n -> literal, done
   fixed:
   order = kind -% 8
-  h0 = 0
-  h1 = 0
-  h2 = 0
-  h3 = 0
+  static for h in [h0, h1, h2, h3]
+    h = 0
   while i < order
-    invoke enc_sample(src, at, mode, unit, x) else failed
-    invoke enc_next(x, order, h0, h1, h2, h3, z) else failed
-    invoke bits_write(dst, pos, width, x) else failed
+    invoke enc_sample(.., x) else failed
+    invoke enc_next(..) else failed
+    invoke bits_write(.., x) else failed
     drop(x)
     drop(z)
     i +%= 1
@@ -255,14 +243,14 @@ fn flac_encode_subframe(src:bytes, edit dst:mutbytes, edit pos:word, stride mode
   field = 11
   header = rice +% 512
   emit_rice:
-  invoke bits_write(dst, pos, field, header) else failed
+  invoke bits_write(.., field, header) else failed
   residual:
-  invoke enc_sample(src, at, mode, unit, x) else failed
-  invoke enc_next(x, order, h0, h1, h2, h3, z) else failed
+  invoke enc_sample(.., x) else failed
+  invoke enc_next(..) else failed
   drop(x)
   q = z >>% rice
-  invoke bits_write_unary(dst, pos, q) else failed
-  invoke bits_write(dst, pos, rice, z) else failed
+  invoke bits_write_unary(.., q) else failed
+  invoke bits_write(.., rice, z) else failed
   drop(z)
   i +%= 1
   at +%= stride

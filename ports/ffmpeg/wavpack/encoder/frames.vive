@@ -58,7 +58,9 @@ fn wv_encoder_block(channels channel fmt depth hz:word) -> next flags:word
     header |= 4096
   flags = header
 
-private fn append_block(edit packet:WvPendingPacket, flags external:word) -> code:word
+places packet:WvPendingPacket
+
+private fn append_block(edit packet, flags external:word) -> code:word
   let job capacity used bytes status:word
   unpack(packet, job, capacity, used)
   left = capacity -% used
@@ -73,12 +75,12 @@ private fn append_block(edit packet:WvPendingPacket, flags external:word) -> cod
   pack(packet, job, capacity, used)
   code = external
 
-private fn discard_packet(take packet:WvPendingPacket)
+private fn discard_packet(take packet)
   let job capacity used:word
   unpack(packet, job, capacity, used)
   invoke abandon(job) ?
 
-private fn finish_packet(take packet:WvPendingPacket, index:word) -> code:word
+private fn finish_packet(take packet, index:word) -> code:word
   let job capacity used:word
   unpack(packet, job, capacity, used)
   invoke publish(job, used, index) -> done, fail
@@ -126,7 +128,7 @@ fn wv_encoder_frame(job channels samples fmt depth hz:word, edit index:word, pad
     channel = 0
     group:
     guard channel < channels else complete
-    invoke wv_encoder_block(channels, channel, fmt, depth, hz, next, flags) else malformed
+    invoke wv_encoder_block(..) else malformed
     invoke input(job, channel, 0, code) else malformed
     guard code == 0 else failed
     drop(code)
@@ -136,7 +138,7 @@ fn wv_encoder_frame(job channels samples fmt depth hz:word, edit index:word, pad
       invoke input(job, remaining, 1, code) else malformed
       guard code == 0 else failed
       drop(code)
-    invoke append_block(packet, flags, external, code) else malformed
+    invoke append_block(..) else malformed
     guard code == 0 else failed
     drop(code)
     channel = next
@@ -145,7 +147,7 @@ fn wv_encoder_frame(job channels samples fmt depth hz:word, edit index:word, pad
     goto group
     complete:
     index = index +% samples & 0xffffffff
-    invoke finish_packet(packet, index, code) -> published, host_error
+    invoke finish_packet(..) -> published, host_error
     published:
     return code
     malformed:

@@ -39,7 +39,9 @@ private table wv_log2_table u8
   244 245 246 247 247 248 249 249 250 251 252 252 253 254 255 255
 end
 
-fn wv_exp2(input:word) -> value:word
+places value:word
+
+fn wv_exp2(input:word) -> value
   sext(mag, input, 16)
   sign = mag >> 63
   if sign != 0
@@ -65,7 +67,7 @@ fn wv_exp2(input:word) -> value:word
 # A WavPack logarithm combines an integer bit count with one table byte.
 # The entropy code counts bits after rounding. The encoder's search heuristic
 # counts them before rounding, so it supplies its own bit count.
-fn wv_log2_scaled(x bits:word) -> value:word
+fn wv_log2_scaled(x bits:word) -> value
   if bits < 9
     step = 9 -% bits
     idx = x <<% step
@@ -78,7 +80,7 @@ fn wv_log2_scaled(x bits:word) -> value:word
   top = bits <<% 8
   value = top +% idx
 
-fn wv_log2(input:word) -> value:word
+fn wv_log2(input:word) -> value
   x = input & 0xffffffff
   if x != 0
     guard x != 1 else unit

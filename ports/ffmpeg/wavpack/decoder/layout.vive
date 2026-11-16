@@ -71,7 +71,7 @@ fn wv_setup_frame(job context offset flags custom factor multi stereo channels m
     return earlier, 0
   rate, why = wv_block_rate(flags, custom, factor)?
   guard why == 0 else bad_rate
-  invoke choose_layout(job, multi, stereo, channels, mask, layout, selected, invalid, rc) ?
+  invoke choose_layout(.., rc) ?
   guard rc == 0 else bad_layout
   drop(rc)
   invoke previous(job, prior, old_rate, different, history) else lost
@@ -85,10 +85,10 @@ fn wv_setup_frame(job context offset flags custom factor multi stereo channels m
   initialize:
   target = selected
   resize:
-  invoke wv_reset_refs(context, target, max_channels, stride, invalid, nomem, reset) else lost
+  invoke wv_reset_refs(context, target, .., reset) else lost
   guard reset == 0 else bad_history
   publish:
-  invoke commit_layout(layout, rate, mode, depth, rc) ?
+  invoke commit_layout(layout, rate, .., rc) ?
   guard rc == 0 else copied_error
   drop(rc)
   invoke output(job, samples, rc) ?

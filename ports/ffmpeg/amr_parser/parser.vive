@@ -76,7 +76,7 @@ fn amr_packet(src:bytes, wide channels complete missing:word, edit rate:word, st
   guard next != missing else write
   total = state.u64le[40]
   count = state.u64le[48]
-  invoke amr_running_rate(next, total, count, sum, blocks, updated) -> changed, write
+  invoke amr_running_rate(next, .., updated) -> changed, write
   changed:
   rate = updated
   state.u64le[40] = sum

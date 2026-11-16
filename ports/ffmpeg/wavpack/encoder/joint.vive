@@ -10,14 +10,9 @@ fn wv_joint_samples(left right:bytes, edit delta mid:mutbytes, samples big:word)
   let l r:word
   guard samples <= 0x1fffffff
   size = samples <<% 2
-  length = left.len
-  guard size <= length
-  length = right.len
-  guard size <= length
-  length = delta.len
-  guard size <= length
-  length = mid.len
-  guard size <= length
+  static for field in [left, right, delta, mid]
+    length = field.len
+    guard size <= length
   at = 0
   next:
   guard at < size else done

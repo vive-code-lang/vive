@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 
+places data:bytes
+
 # The three integer shift encodings can coexist in a record. Later forms
 # replace the shift while retaining the mask set by the earlier forms.
-fn wv_integer_fields(data:bytes, prior_extra prior_shift prior_and prior_or:word) -> extra shift mask_and mask_or code detail:word
+fn wv_integer_fields(data, prior_extra prior_shift prior_and prior_or:word) -> extra shift mask_and mask_or code detail:word
   bits = prior_extra
   move = prior_shift
   a = prior_and
@@ -49,7 +51,7 @@ fn wv_integer_fields(data:bytes, prior_extra prior_shift prior_and prior_or:word
   code = why
   detail = note
 
-fn wv_float_fields(data:bytes, prior_flags prior_shift prior_max prior_ready:word) -> flags shift max_exp ready code detail:word
+fn wv_float_fields(data, prior_flags prior_shift prior_max prior_ready:word) -> flags shift max_exp ready code detail:word
   f = prior_flags
   s = prior_shift
   m = prior_max
@@ -80,7 +82,7 @@ fn wv_float_fields(data:bytes, prior_flags prior_shift prior_max prior_ready:wor
   code = why
   detail = note
 
-fn wv_dsd_fields(data:bytes) -> factor mode code:word
+fn wv_dsd_fields(data) -> factor mode code:word
   scale = 0
   kind = 0
   size = data.len

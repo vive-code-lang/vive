@@ -3,7 +3,13 @@
 # copyright Konstantin Shishkov and David Bryant.
 import ../../../../core/std/byte_ranges.vive
 
-private fn dsd_planes(left right:mutbytes, samples stereo:word)
+places filter:WvDsdFilter
+places interval:WvDsdRange
+places src:bytes
+places left right table:mutbytes
+places expected extra extra_crc result samples stereo strict:word
+
+private fn dsd_planes(left right, samples stereo)
   guard samples <= 150000
   bytes = samples <<% 2
   n = left.len
@@ -14,7 +20,7 @@ private fn dsd_planes(left right:mutbytes, samples stereo:word)
 
 # Low bit is a fatal error. The other bits select a native diagnostic, even
 # when FFmpeg conceals the damaged block using the DSD silence pattern.
-private fn dsd_finish(edit left right:mutbytes, samples stereo:word, edit crc:word, expected extra extra_crc strict:word) -> result:word
+private fn dsd_finish(edit left right, samples stereo, edit crc:word, expected extra extra_crc strict) -> result
   crc &= 0xffffffff
   if crc != expected
     code = 2
@@ -33,7 +39,7 @@ private fn dsd_finish(edit left right:mutbytes, samples stereo:word, edit crc:wo
   clean:
   result = 0
 
-fn wv_dsd_copy(src:bytes, edit left right:mutbytes, samples stereo expected extra extra_crc strict:word) -> result:word
+fn wv_dsd_copy(src, edit left right, samples stereo expected extra extra_crc strict) -> result
   dsd_planes(left, right, samples, stereo)?
   n = (1 +% stereo) *% samples
   input = src.len
@@ -60,7 +66,7 @@ fn wv_dsd_copy(src:bytes, edit left right:mutbytes, samples stereo expected extr
 # across left and right channels, while each channel keeps its own history.
 resource WvDsdRange position:word low:word high:word code:word
 
-private fn dsd_normalize(src:bytes, edit interval:WvDsdRange)
+private fn dsd_normalize(src, edit interval)
   with edit interval as at low high code
     length = src.len
     loop:
@@ -81,7 +87,7 @@ private fn dsd_normalize(src:bytes, edit interval:WvDsdRange)
     goto loop
     done:
 
-private fn dsd_probabilities(src:bytes, edit prob:mutbytes, sums:mutbytes, edit lookup:mutbytes, offsets:mutbytes, start bins maximum:word) -> next:word
+private fn dsd_probabilities(src, edit prob:mutbytes, sums:mutbytes, edit lookup:mutbytes, offsets:mutbytes, start bins maximum:word) -> next:word
   let copied:word
   stop = bins *% 256
   n = prob.len
@@ -148,7 +154,7 @@ private fn dsd_probabilities(src:bytes, edit prob:mutbytes, sums:mutbytes, edit 
     row +%= 1
   next = at
 
-private fn dsd_fast_code(src prob sums lookup offsets:bytes, edit interval:WvDsdRange, row:word) -> symbol:word
+private fn dsd_fast_code(src prob sums lookup offsets:bytes, edit interval, row:word) -> symbol:word
   let at:word
   unpack(interval, at, low, high, code)
   base = row <<% 8
@@ -193,18 +199,18 @@ private fn dsd_fast_code(src prob sums lookup offsets:bytes, edit interval:WvDsd
   pack(interval, at, low, high, code)
   fail
 
-private fn dsd_range_done(take interval:WvDsdRange)
+private fn dsd_range_done(take interval)
   let at low high code:word
   unpack(interval, at, low, high, code)
 
-fn wv_dsd_fast(src:bytes, edit left right prob sums lookup offsets:mutbytes, samples stereo expected extra extra_crc strict:word) -> result:word
+fn wv_dsd_fast(src, edit left right prob sums lookup offsets:mutbytes, samples stereo expected extra extra_crc strict) -> result
   let area:WvDsdRange, at symbol:word
   dsd_planes(left, right, samples, stereo)?
   bytes.load(hist, src, 0) else bad
   guard hist <= 5 else bad
   bins = 1 <<% hist
   bytes.load(max, src, 1) else bad
-  invoke dsd_probabilities(src, prob, sums, lookup, offsets, 2, bins, max, at) else bad
+  invoke dsd_probabilities(.., 2, bins, max, at) else bad
   bytes.read(code, src, at, u32be) else bad
   pos = at +% 4
   low = 0
@@ -219,7 +225,7 @@ fn wv_dsd_fast(src:bytes, edit left right prob sums lookup offsets:mutbytes, sam
   crc = 0xffffffff
   loop:
   if n != 0
-    invoke dsd_fast_code(src, prob, sums, lookup, offsets, area, p0, symbol) else abort
+    invoke dsd_fast_code(.., area, p0, symbol) else abort
     if channel == 0
       bytes.store(left, output, symbol) else abort
       goto history
@@ -248,31 +254,21 @@ fn wv_dsd_fast(src:bytes, edit left right prob sums lookup offsets:mutbytes, sam
 
 resource WvDsdFilter first:word second:word third:word fourth:word fifth:word sixth:word factor:word prediction:word octet:word
 
-private fn dsd_filter(src:bytes, start:word) -> filter:WvDsdFilter
+private fn dsd_filter(src, start:word) -> filter
   at = start
-  a = src[at]
-  at +%= 1
-  b = src[at]
-  at +%= 1
-  c = src[at]
-  at +%= 1
-  d = src[at]
-  at +%= 1
-  e = src[at]
-  at +%= 1
+  static for field in [a, b, c, d, e]
+    field = src[at]
+    at +%= 1
   factor = src.u16le[at]
   sext(factor, factor, 16)
-  a <<%= 12
-  b <<%= 12
-  c <<%= 12
-  d <<%= 12
-  e <<%= 12
+  static for field in [a, b, c, d, e]
+    field <<%= 12
   f = 0
   pred = a -% e
   byte = 0
   pack(filter, a, b, c, d, e, f, factor, pred, byte)
 
-private fn dsd_filter_done(take filter:WvDsdFilter)
+private fn dsd_filter_done(take filter)
   let a b c d e f factor pred byte:word
   unpack(filter, a, b, c, d, e, f, factor, pred, byte)
 
@@ -283,7 +279,7 @@ private fn dsd_decay(edit value iterations:word)
     value +%= step
     iterations -%= 1
 
-private fn dsd_prob_table(table:mutbytes, initial rate_shift:word)
+private fn dsd_prob_table(table, initial rate_shift:word)
   bytes = table.len
   guard 1024 <= bytes
   value = 0x808000
@@ -307,7 +303,7 @@ private fn dsd_prob_table(table:mutbytes, initial rate_shift:word)
       dsd_decay(edit value, edit count)?
     i +%= 1
 
-private fn dsd_high_bit(src:bytes, edit table:mutbytes, edit range:WvDsdRange, edit filter:WvDsdFilter)
+private fn dsd_high_bit(src, edit table, edit range:WvDsdRange, edit filter)
   let at code a b c d e f factor:word
   unpack(range, at, low, high, code)
   unpack(filter, a, b, c, d, e, f, factor, pred, byte)
@@ -380,7 +376,7 @@ private fn dsd_high_bit(src:bytes, edit table:mutbytes, edit range:WvDsdRange, e
   pack(filter, a, b, c, d, e, f, factor, pred, byte)
   fail
 
-private fn dsd_high_byte(edit filter:WvDsdFilter) -> value:word
+private fn dsd_high_byte(edit filter) -> value:word
   with edit filter as a b c d e f factor pred byte
     n = factor +% 512
     sar(n, n, 10, 32)
@@ -390,7 +386,7 @@ private fn dsd_high_byte(edit filter:WvDsdFilter) -> value:word
     pred = a -% e +% n
     value = byte
 
-fn wv_dsd_high(src:bytes, edit left right table:mutbytes, samples stereo expected extra extra_crc strict:word) -> result:word
+fn wv_dsd_high(src, edit left right table, samples stereo expected extra extra_crc strict) -> result
   let range:WvDsdRange, a b:WvDsdFilter, value:word
   dsd_planes(left, right, samples, stereo)?
   n = src.len
@@ -407,16 +403,16 @@ fn wv_dsd_high(src:bytes, edit left right table:mutbytes, samples stereo expecte
   pack(range, at, low, high, code)
   invoke dsd_filter(src, 2, a) else abort_range
   select.eq(start, stereo, 0, 2, 9)
-  invoke dsd_filter(src, start, b) else abort_a
+  invoke dsd_filter(.., b) else abort_a
   pos = 0
   end = samples <<% 2
   crc = 0xffffffff
   while pos != end
     bits = 8
     bit:
-    invoke dsd_high_bit(src, table, range, a) else abort
+    invoke dsd_high_bit(.., a) else abort
     if stereo != 0
-      invoke dsd_high_bit(src, table, range, b) else abort
+      invoke dsd_high_bit(.., b) else abort
     bits -%= 1
     guard 0 >= bits else bit
     invoke dsd_high_byte(a, value) else abort

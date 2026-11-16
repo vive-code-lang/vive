@@ -4,8 +4,11 @@
 # 2008 Vladimir Voroshilov, 2009 Colin McQuillan.
 import ../../../core/std/byte_io.vive
 
+places indices:bytes
+places x y:mutbytes
+
 # The other pulse flips the base sign when it precedes the base position.
-private fn acelp_write_pair(edit x y:mutbytes, big base_at other_at base other negative:word)
+private fn acelp_write_pair(edit x y, big base_at other_at base other negative:word)
   if negative == 0
     base_y = 0x3f800000
     goto polarity
@@ -19,7 +22,7 @@ private fn acelp_write_pair(edit x y:mutbytes, big base_at other_at base other n
   write_u32_order(x, base_at, big, base)?
   write_u32_order(y, base_at, big, base_y)?
 
-private fn acelp_track(indices gray:bytes, edit x y:mutbytes, big track field_mask sign_bit:word)
+private fn acelp_track(indices gray:bytes, edit x y, big track field_mask sign_bit:word)
   let even odd:word
   at = track <<% 2
   invoke read_u16_order(indices, at, big, even) ?
@@ -38,7 +41,7 @@ private fn acelp_track(indices gray:bytes, edit x y:mutbytes, big track field_ma
 
 # Each input pair is two host-order 16-bit indices. The sign bit follows
 # the position field. Emit integer positions and the IEEE f32 signs in order.
-fn acelp_five_tracks(indices gray:bytes, bits big:word, edit x y:mutbytes)
+fn acelp_five_tracks(indices gray:bytes, bits big:word, edit x y)
   sign_bit = 1
   sign_bit <<%= bits
   field_mask = sign_bit -% 1
@@ -79,21 +82,20 @@ private fn amrnb_last_pair(code:word) -> low high:word
   bit = code >> 1 & 1
   high +%= bit
 
-private fn amrnb_eight_track(indices:bytes, edit x y:mutbytes, big track:word, edit base other:word)
+private fn amrnb_eight_track(indices, edit x y, big track:word, edit base other:word)
   let negative:word
   at = track <<% 1
   invoke read_u16_order(indices, at, big, negative) ?
-  base <<%= 2
-  base +%= track
-  other <<%= 2
-  other +%= track
+  static for field in [base, other]
+    field <<%= 2
+    field +%= track
   at = track <<% 2
   other_at = at +% 16
   acelp_write_pair(edit x, edit y, big, at, other_at, base, other, negative)?
 
 # Two triplets and a final pair occupy different tracks in the 40-sample
 # subframe. The first four input words carry the base signs.
-fn amrnb_eight_pulses(indices:bytes, big:word, edit x y:mutbytes)
+fn amrnb_eight_pulses(indices, big:word, edit x y)
   let code p0 p1 p2 p3 p4 p5 p6 p7:word
   at = 8
   invoke read_u16_order(indices, at, big, code) ?

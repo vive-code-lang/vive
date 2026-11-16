@@ -13,20 +13,18 @@ fn mp3_requant_float(quant exponents small shifts mantissas:bytes, edit work out
   let doneBytes:word
   guard pairs <= 288
   guard big <= 1
-  n = quant.len
-  guard 1152 <= n
-  n = exponents.len
-  guard 1152 <= n
+  static for field in [quant, exponents]
+    n = field.len
+    guard 1152 <= n
   n = small.len
   guard 32768 <= n
   n = shifts.len
   guard 32828 <= n
   n = mantissas.len
   guard 131312 <= n
-  n = work.len
-  guard 2304 <= n
-  n = out.len
-  guard 2304 <= n
+  static for field in [work, out]
+    n = field.len
+    guard 2304 <= n
   pairEnd = pairs <<% 1
   i = 0
   sample:

@@ -39,9 +39,12 @@ fn wv_file_packet_prefix(header:bytes, edit dst:mutbytes, payload:word)
   count = byte_copy(header, edit dst)?
   guard count == 32
 
+places item:WvFilePacket
+places h invalid status:word
+
 # Header length and version failures are distinct from an AVIO error and an
 # APE tag marks the end of audio even when the underlying I/O can still read.
-private fn next_header(h eof invalid unsupported:word) -> status:word
+private fn next_header(h eof invalid unsupported:word) -> status
   let pos tag read valid version seekable samples flags channels scan:word, row:WvFileFetch
   invoke position(h, pos, tag) ?
   if tag != 0
@@ -71,12 +74,12 @@ private fn next_header(h eof invalid unsupported:word) -> status:word
   end:
   status = eof
 
-private fn drop_packet(take item:WvFilePacket)
+private fn drop_packet(take item)
   let h:word
   unpack(item, h)
   invoke release(h) ?
 
-private fn return_partial(take item:WvFilePacket)
+private fn return_partial(take item)
   let h:word
   unpack(item, h)
   invoke back(h) -> sent, refused
@@ -86,7 +89,7 @@ private fn return_partial(take item:WvFilePacket)
   invoke release(h) either
   fail
 
-private fn save_first(take item:WvFilePacket, end firstdata kind:word)
+private fn save_first(take item, end firstdata kind:word)
   let h:word
   unpack(item, h)
   invoke park(h, end, firstdata, kind) -> sent, refused
@@ -96,7 +99,7 @@ private fn save_first(take item:WvFilePacket, end firstdata kind:word)
   invoke release(h) either
   fail
 
-private fn put_packet(take item:WvFilePacket, pos pts samples:word)
+private fn put_packet(take item, pos pts samples:word)
   let h:word
   unpack(item, h)
   duration = samples
@@ -112,7 +115,7 @@ private fn put_packet(take item:WvFilePacket, pos pts samples:word)
 
 # Initial short reads follow ffio_read_size. Secondary short reads in a multi-
 # block packet follow avio_read and return EOF. Both keep actual I/O errors.
-private fn read_payload(h offset size first eof invalid:word) -> status:word
+private fn read_payload(h offset size first eof invalid:word) -> status
   let rc:word
   invoke payload(h, offset, size, rc) ?
   if rc != size
@@ -127,7 +130,7 @@ private fn read_payload(h offset size first eof invalid:word) -> status:word
     return invalid
   status = 0
 
-private fn inspect(h offset first samples invalid:word) -> status:word
+private fn inspect(h offset first samples invalid:word) -> status
   let valid:word
   if samples != 0
     body = offset +% 32
@@ -138,7 +141,7 @@ private fn inspect(h offset first samples invalid:word) -> status:word
   invoke diagnostic(h, 3, 0) ?
   status = invalid
 
-fn wv_file_open(h eof invalid unsupported external unknown:word) -> status:word
+fn wv_file_open(h eof invalid unsupported external unknown:word) -> status
   let item:WvFilePacket, rc pos size samples flags pts total version end tag present mark seekable count channels mask scan:word
   headers:
   rc = next_header(h, eof, invalid, unsupported)?
@@ -161,12 +164,12 @@ fn wv_file_open(h eof invalid unsupported external unknown:word) -> status:word
   invoke reserve(h, amount, 0, off, rc) else abandoned
   guard rc == 0 else rejected
   drop(rc)
-  invoke read_payload(h, off, size, 1, eof, invalid, rc) else abandoned
+  invoke read_payload(h, off, size, 1, .., rc) else abandoned
   guard rc == 0 else rejected
   drop(rc)
   stream_parameters:
   primary = 1
-  invoke inspect(h, off, primary, samples, invalid, rc) else abandoned
+  invoke inspect(h, off, primary, .., rc) else abandoned
   guard rc == 0 else rejected
   select.eq(duration, total, 0xffffffff, unknown, total)
   drop(rc)
@@ -189,7 +192,7 @@ fn wv_file_open(h eof invalid unsupported external unknown:word) -> status:word
   invoke restore(h, end) else abandoned
   finish:
   firstdata = pos +% 32
-  invoke save_first(item, end, firstdata, kind) else external_result
+  invoke save_first(..) else external_result
   return 0
   rejected:
   invoke drop_packet(item) else external_result
@@ -200,7 +203,7 @@ fn wv_file_open(h eof invalid unsupported external unknown:word) -> status:word
   external_result:
   status = external
 
-fn wv_file_read(h eof invalid unsupported external:word) -> status:word
+fn wv_file_read(h eof invalid unsupported external:word) -> status
   let item:WvFilePacket, rc pos size samples flags pts total version off now tag present end seekable:word
   invoke saved(h, present, end, seekable) ?
   guard present != 0 else first
@@ -227,11 +230,11 @@ fn wv_file_read(h eof invalid unsupported external:word) -> status:word
   pack(item, identity)
   guard rc == 0 else rejected
   drop(rc)
-  invoke read_payload(h, off, size, 1, eof, invalid, rc) else abandoned
+  invoke read_payload(h, off, size, 1, .., rc) else abandoned
   guard rc == 0 else rejected
   drop(rc)
   primary = 0
-  invoke inspect(h, off, primary, samples, invalid, rc) else abandoned
+  invoke inspect(h, off, primary, .., rc) else abandoned
   guard rc == 0 else rejected
   drop(rc)
   drop(off)
@@ -239,7 +242,7 @@ fn wv_file_read(h eof invalid unsupported external:word) -> status:word
   final = flags & 0x1000
   if 0 >= final
     drop pos, size, samples, flags, pts, total, version
-    invoke next_header(h, eof, invalid, unsupported, rc) else abandoned
+    invoke next_header(.., rc) else abandoned
     guard rc == 0 else rejected
     invoke fields(h, pos, size, samples, flags, pts, total, version) else abandoned
     amount = size +% 32
@@ -247,16 +250,16 @@ fn wv_file_read(h eof invalid unsupported external:word) -> status:word
     invoke reserve(h, amount, 1, off, rc) else abandoned
     guard rc == 0 else rejected
     drop(rc)
-    invoke read_payload(h, off, size, 0, eof, invalid, rc) else abandoned
+    invoke read_payload(h, off, size, 0, .., rc) else abandoned
     guard rc == 0 else rejected
     drop(rc)
     primary = 0
-    invoke inspect(h, off, primary, samples, invalid, rc) else abandoned
+    invoke inspect(h, off, primary, .., rc) else abandoned
     guard rc == 0 else rejected
     drop(rc)
     drop(off)
     goto tail
-  invoke put_packet(item, start, pts, samples) else external_result
+  invoke put_packet(item, start, ..) else external_result
   return 0
   rejected:
   invoke return_partial(item) else external_result
@@ -267,7 +270,7 @@ fn wv_file_read(h eof invalid unsupported external:word) -> status:word
   external_result:
   status = external
 
-fn wv_file_close(h:word)
+fn wv_file_close(h)
   let present end seekable:word, item:WvFilePacket
   invoke saved(h, present, end, seekable) ?
   if present != 0

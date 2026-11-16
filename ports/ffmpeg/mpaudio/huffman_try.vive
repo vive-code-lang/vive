@@ -9,14 +9,14 @@ fn mp3_huff_try(src:bytes, start limit book:word) -> complete next values:word
   guard start <= limit
   guard book < 34
   if book < 32
-    invoke mp3_huff_pair(src, start, limit, book, pos, x, y) else incomplete
+    invoke mp3_huff_pair(.., pos, x, y) else incomplete
     x &= 65535
     y &= 65535
     y <<%= 16
     packed = x +% y
     goto done
   table = book -% 32
-  invoke mp3_huff_quad(src, start, limit, table, pos, packed) else incomplete
+  invoke mp3_huff_quad(.., table, pos, packed) else incomplete
   done:
   return 1, pos, packed
   incomplete:

@@ -3,10 +3,8 @@
 # Metadata lengths count 16-bit units. The odd flag excludes one padding
 # byte from the logical payload, while the following record stays aligned.
 fn wv_record(src:bytes, pos:word) -> id start size padded next status:word
-  tag = 0
-  units = 0
-  bytes = 0
-  count = 0
+  static for field in [tag, units, bytes, count]
+    field = 0
   at = pos
   end = pos
   limit = src.len

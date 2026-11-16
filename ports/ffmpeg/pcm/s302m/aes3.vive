@@ -1,7 +1,11 @@
 import ../../../../core/std/bit_reverse.vive
 
+places src:bytes
+places dst:mutbytes
+places big bits channels pos:word
+
 # A pair consists of two samples, each followed by four V/U/C/framing bits.
-private fn aes_shape(channels bits:word) -> pairs stride lane align:word
+private fn aes_shape(channels bits) -> pairs stride lane align:word
   divmod(pairCount, rem, channels, 2) ?
   guard rem == 0
   guard 0 < pairCount
@@ -34,7 +38,7 @@ fn aes3_header(packet:bytes) -> channels bits samples used rate:word
   depth = h >> 4 & 3
   depth <<%= 2
   depth +%= 16
-  invoke aes_shape(layout, depth, pairs, stride, lane, align) ?
+  invoke aes_shape(layout, depth, ..) ?
   group = pairs *% stride
   divmod(frames, rest, payload, group) ?
   visible = frames *% group
@@ -48,7 +52,7 @@ fn aes3_header(packet:bytes) -> channels bits samples used rate:word
 
 fn aes3_packet_size(samples channels bits:word) -> size:word
   let pairs stride lane align:word
-  invoke aes_shape(channels, bits, pairs, stride, lane, align) ?
+  invoke aes_shape(..) ?
   group = pairs *% stride
   divmod(limit, rem, 65535, group) ?
   guard samples <= limit
@@ -68,11 +72,11 @@ fn aes3_format(channels wide requested:word) -> bits rate:word
   s24:
   depth = 24
   configure:
-  invoke aes_shape(channels, depth, pairs, stride, lane, align) ?
+  invoke aes_shape(channels, depth, ..) ?
   rate = (depth +% 4) *% channels *% 48000
   bits = depth
 
-private fn get_native(src:bytes, edit pos:word, lane align big:word) -> sample:word
+private fn get_native(src, edit pos, lane align big:word) -> sample:word
   if lane == 2
     if big == 0
       bytes.read(sample, src, pos, u16le) ?
@@ -87,7 +91,7 @@ private fn get_native(src:bytes, edit pos:word, lane align big:word) -> sample:w
   sample >>%= align
   pos +%= lane
 
-private fn put_native(edit dst:mutbytes, edit pos:word, lane align big:word, edit sample:word)
+private fn put_native(edit dst, edit pos, lane align big:word, edit sample:word)
   sample <<%= align
   if lane == 2
     if big == 0
@@ -102,7 +106,7 @@ private fn put_native(edit dst:mutbytes, edit pos:word, lane align big:word, edi
   done:
   pos +%= lane
 
-private fn put_pair(edit dst:mutbytes, edit pos:word, stride:word, edit value:word)
+private fn put_pair(edit dst, edit pos, stride:word, edit value:word)
   count = stride
   next:
   byte = value & 255
@@ -113,7 +117,7 @@ private fn put_pair(edit dst:mutbytes, edit pos:word, stride:word, edit value:wo
   count -%= 1
   guard count == 0 else next
 
-private fn get_pair(src:bytes, edit pos:word, stride:word) -> value:word
+private fn get_pair(src, edit pos, stride:word) -> value:word
   count = stride
   packed = 0
   shift = 0
@@ -128,15 +132,15 @@ private fn get_pair(src:bytes, edit pos:word, stride:word) -> value:word
   guard count == 0 else next
   return packed
 
-fn aes3_pack(src:bytes, edit dst:mutbytes, channels bits big:word, edit phase:word) -> out next:word
+fn aes3_pack(src, edit dst, channels bits big, edit phase:word) -> out next:word
   let pairs stride lane align size first second:word
-  invoke aes_shape(channels, bits, pairs, stride, lane, align) ?
+  invoke aes_shape(..) ?
   guard phase < 192
   length = src.len
   group = lane *% channels
   divmod(samples, rem, length, group) ?
   guard rem == 0
-  invoke aes3_packet_size(samples, channels, bits, size) ?
+  invoke aes3_packet_size(..) ?
   cap = dst.len
   guard size <= cap
   h = size -% 4
@@ -159,8 +163,8 @@ fn aes3_pack(src:bytes, edit dst:mutbytes, channels bits big:word, edit phase:wo
     tmp = bits +% 3
     mark = 1 <<% tmp
     pair:
-    invoke get_native(src, at, lane, align, big, first) ?
-    invoke get_native(src, at, lane, align, big, second) ?
+    static for field in [first, second]
+      invoke get_native(src, at, .., field) ?
     packed = second <<% shift
     packed ^= first
     drop(first)
@@ -210,7 +214,7 @@ private fn scan_burst(bits first second:word, edit quiet state kind:word)
   state = 2
   done:
 
-fn aes3_unpack(src:bytes, edit dst:mutbytes, channels bits big mode:word) -> out action kind:word
+fn aes3_unpack(src, edit dst, channels bits big mode:word) -> out action kind:word
   let pairs stride lane align packed:word
   pairs, stride, lane, align = aes_shape(channels, bits)?
   guard mode <= 3
@@ -225,10 +229,8 @@ fn aes3_unpack(src:bytes, edit dst:mutbytes, channels bits big mode:word) -> out
   mask = 1 <<% bits
   mask -%= 1
   shift = bits +% 4
-  at = 0
-  written = 0
-  quiet = 0
-  state = 0
+  static for field in [at, written, quiet, state]
+    field = 0
   burst = 32
   while at < length
     packed = get_pair(src, edit at, stride)?
@@ -238,8 +240,8 @@ fn aes3_unpack(src:bytes, edit dst:mutbytes, channels bits big mode:word) -> out
     second &= mask
     if channels == 2
       scan_burst(bits, first, second, edit quiet, edit state, edit burst)?
-    put_native(edit dst, edit written, lane, align, big, edit first)?
-    put_native(edit dst, edit written, lane, align, big, edit second)?
+    static for field in [first, second]
+      put_native(edit dst, edit written, lane, align, big, edit field)?
   out = written
   action = 0
   guard burst != 32 else finish

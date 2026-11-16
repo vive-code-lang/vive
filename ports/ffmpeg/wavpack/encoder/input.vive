@@ -2,14 +2,16 @@
 import ../../avutil/samplefmt/format.vive
 import ../../../../core/std/byte_copy.vive
 
-private fn wv_center_u8(edit value:word)
+places value:word
+
+private fn wv_center_u8(edit value)
   value = value -% 128 & 0xffffffff
 
-private fn wv_widen_s16(edit value:word)
+private fn wv_widen_s16(edit value)
   sar(value, value, 0, 16)
   value &= 0xffffffff
 
-private fn wv_high_s24(edit value:word)
+private fn wv_high_s24(edit value)
   sar(value, value, 8, 32)
   value &= 0xffffffff
 

@@ -4,12 +4,14 @@
 import ../../../core/std/ascii_prefix.vive
 import frames.vive
 
-fn amr_probe(src:bytes) -> score:word
+places src:bytes
+
+fn amr_probe(src) -> score:word
   matched = 0
   invoke ascii_prefix(src, 0, "#!AMR", 0, matched) ? #!AMR" 0 matched ?
   score = matched *% 100
 
-private fn raw_probe(src:bytes, wide:word) -> score:word
+private fn raw_probe(src, wide:word) -> score:word
   n = src.len
   limit = 9 +% wide
   base = wide <<% 4
@@ -85,7 +87,7 @@ fn amr_stream_info(kind:word) -> wide rate tag mono:word
 
 # AVIO supplies a zero-initialized 19-byte window and its actual read count.
 # Modes 0/1 are mono NB/WB, 2/3 carry the original channel bits.
-fn amr_header(src:bytes, read:word) -> kind channels back valid:word
+fn amr_header(src, read:word) -> kind channels back valid:word
   matched = 0
   invoke ascii_prefix(src, 0, "#!AMR\n", 0, matched) ? #!AMR\n" 0 matched ?
   if matched != 1

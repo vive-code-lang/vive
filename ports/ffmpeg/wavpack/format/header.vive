@@ -12,7 +12,9 @@ surface {
 }
 end
 
-fn wv_file_probe(data:bytes) -> score:word
+places data:bytes
+
+fn wv_file_probe(data) -> score:word
   let payload:word
   size = data.len
   guard 32 < size else absent
@@ -24,7 +26,7 @@ fn wv_file_probe(data:bytes) -> score:word
   absent:
   score = 0
 
-fn wv_file_block(data:bytes) -> payload version total pts samples flags:word
+fn wv_file_block(data) -> payload version total pts samples flags:word
   let p:word
   size = data.len
   guard 32 <= size
@@ -43,7 +45,7 @@ fn wv_file_block(data:bytes) -> payload version total pts samples flags:word
 
 # Inspect metadata from the held first block. Using its actual bytes also
 # permits a custom-rate or multi-block recording to arrive over a pipe.
-private fn read_metadata(data:bytes, start:word, edit rate factor count mask:word)
+private fn read_metadata(data, start:word, edit rate factor count mask:word)
   let id data_at size padded next status custom_rate channels speakers consumed known:word
   limit = data.len
   at = start
@@ -81,7 +83,7 @@ fn wv_file_needs_metadata(flags prior_channels:word) -> needed:word
   if (flags & 0x1800) != 0x1800 && prior_channels == 0 return 1
   return 0
 
-fn wv_file_parameters(data:bytes, body first flags:word, edit prev_rate prev_count prev_mask prev_depth:word) -> hz channels speakers bits:word
+fn wv_file_parameters(data, body first flags:word, edit prev_rate prev_count prev_mask prev_depth:word) -> hz channels speakers bits:word
   let needed:word
   dsd = flags >> 31
   mode = (flags & 3) +% 1

@@ -57,8 +57,8 @@ fn wv_save_originals(ctx flags samples invalid nomem:word) -> code:word
   invoke resize_original(ctx, channel, size, address, capacity) ?
   if address != 0
     pack(plane, address, capacity)
-    invoke fill_original(plane, ctx, channel, size) else invalid_size
-    invoke retain_original(plane, ctx, channel) else invalid_size
+    invoke fill_original(.., size) else invalid_size
+    invoke retain_original(..) else invalid_size
     channel +%= 1
     goto next
     done:

@@ -41,10 +41,9 @@ private fn flac_stereo(edit a b:owner, count assignment bps:word)
   left +%= half
   right = left -% right
   range:
-  biased = left +% bias
-  guard biased < span
-  biased = right +% bias
-  guard biased < span
+  static for field in [left, right]
+    biased = field +% bias
+    guard biased < span
   a[i] = left
   b[i] = right
   drop(left)
@@ -84,10 +83,9 @@ private fn flac_write_stereo(dst:mutbytes, edit a b:owner, count bps target:word
   while i != count
     left = a[i]?
     right = b[i]?
-    left <<%= shift
-    left &= mask
-    right <<%= shift
-    right &= mask
+    static for field in [left, right]
+      field <<%= shift
+      field &= mask
     right <<%= target
     pair = right | left
     if target == 16
@@ -118,12 +116,12 @@ private fn flac_surround(edit src:bytes, edit dst:mutbytes, edit pos block:word,
   owner.new(packed, total) else drop_plane
   channel = 0
   next:
-  invoke flac_subframe(src, pos, block, bps, plane) else drop_packed
-  invoke flac_collect_plane(plane, packed, block, channel, channels) else drop_packed
+  invoke flac_subframe(.., block, bps, plane) else drop_packed
+  invoke flac_collect_plane(.., block, channel, channels) else drop_packed
   channel +%= 1
   guard channel >= channels else next
-  invoke flac_end(src, pos, used) else drop_packed
-  invoke flac_write_plane(dst, packed, total, bps, target) else drop_packed
+  invoke flac_end(.., used) else drop_packed
+  invoke flac_write_plane(dst, packed, total, ..) else drop_packed
   drop(packed)
   drop(plane)
   return used
@@ -170,16 +168,16 @@ fn flac_frame(edit src:bytes, edit dst:mutbytes, channels rate bps maxBlock:word
   widthB +%= 1
   allocate:
   owner.new(a, block) ?
-  invoke flac_subframe(src, pos, block, widthA, a) else drop_a
+  invoke flac_subframe(.., block, widthA, a) else drop_a
   if channels == 1
-    invoke flac_end(src, pos, consumed) else drop_a
-    invoke flac_write_plane(dst, a, block, bps, target) else drop_a
+    invoke flac_end(..) else drop_a
+    invoke flac_write_plane(dst, a, block, ..) else drop_a
     goto finish
   owner.new(b, block) else drop_a
-  invoke flac_subframe(src, pos, block, widthB, b) else drop_b
-  invoke flac_end(src, pos, consumed) else drop_b
-  invoke flac_stereo(a, b, block, assignment, bps) else drop_b
-  invoke flac_write_stereo(dst, a, b, block, bps, target) else drop_b
+  invoke flac_subframe(.., block, widthB, b) else drop_b
+  invoke flac_end(..) else drop_b
+  invoke flac_stereo(a, b, block, ..) else drop_b
+  invoke flac_write_stereo(.., block, bps, target) else drop_b
   drop(b)
   finish:
   drop(a)

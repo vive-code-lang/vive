@@ -13,10 +13,9 @@ private fn mp3_pairs(src:bytes, edit pos:word, limit book:word, edit pairs:word,
     drop(next)
     x &= 65535
     y &= 65535
-    work.u16le[at] = x
-    at +%= 2
-    work.u16le[at] = y
-    at +%= 2
+    static for field in [x, y]
+      work.u16le[at] = field
+      at +%= 2
     drop(x)
     drop(y)
     pairs -%= 1
@@ -28,10 +27,9 @@ private fn mp3_pairs(src:bytes, edit pos:word, limit book:word, edit pairs:word,
 fn mp3_quantized(src row:bytes, start limit:word, edit work out:mutbytes) -> terms coded:word
   let zero:word
   let next packed published:word
-  n = work.len
-  guard 1152 <= n
-  n = out.len
-  guard 1152 <= n
+  static for field in [work, out]
+    n = field.len
+    guard 1152 <= n
   guard start <= limit
   pos = limit
   width = 0

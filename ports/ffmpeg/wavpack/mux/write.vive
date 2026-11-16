@@ -21,7 +21,7 @@ fn wv_mux_samples(data:bytes, declared:word) -> count:word
 # the muxer accepts the first valid header and copies every supplied byte.
 fn wv_mux_packet(context packet:word, data:bytes, declared running invalid:word) -> status:word
   let samples:word
-  invoke wv_mux_samples(data, declared, samples) else refuse
+  invoke wv_mux_samples(.., samples) else refuse
   next = running +% samples
   invoke set_count(context, next) ?
   invoke write(context, packet) ?

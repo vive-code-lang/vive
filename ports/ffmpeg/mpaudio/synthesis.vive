@@ -132,16 +132,13 @@ private fn synth_add(tmp:mutbytes, left right:word)
 # Five decreasing-width butterfly passes, followed by the pinned DCT32
 # accumulation chains and bit-reversed stores. tmp is always little-endian.
 fn mp3_dct32_fixed(band:bytes, edit out tmp:mutbytes, big:word) -> written:word
-  n = band.len
-  guard 128 <= n
-  n = out.len
-  guard 128 <= n
-  n = tmp.len
-  guard 128 <= n
+  static for field in [band, out, tmp]
+    n = field.len
+    guard 128 <= n
   guard big <= 1
   at = 0
   load:
-  invoke synth_read(band, at, big, x) ?
+  invoke synth_read(band, .., x) ?
   tmp.u32le[at] = x
   drop(x)
   at +%= 4
@@ -228,11 +225,11 @@ private fn synth_dot(history:bytes, pos window big:word) -> value:word
   k = 0
   total = 0
   tap:
-  invoke synth_read(history, at, big, x) ?
+  invoke synth_read(history, .., x) ?
   coeff = w
   invoke synth_window(coeff) ?
-  sar(coeff, coeff, 0, 32)
-  sar(x, x, 0, 32)
+  static for field in [coeff, x]
+    sar(field, field, 0, 32)
   product = x *% coeff
   total +%= product
   drop(x)
@@ -277,7 +274,7 @@ fn mp3_synth_fixed(band:bytes, edit history tmp pcm:mutbytes, offset dither stri
   need = stride *% 62 +% 2
   guard need <= n
   src = offset <<% 2
-  invoke mp3_dct32_fixed(band, history[src,128], tmp, big, count) ?
+  invoke mp3_dct32_fixed(band, history[src,128], .., count) ?
   dst = src +% 2048
   k = 0
   mirror:
