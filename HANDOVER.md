@@ -48,10 +48,15 @@ Positive baseline `a40606c38` passes eight commands, 221 Reference and 442 nativ
 O0/O2 observations over 79 histories. Source proposals remain unimplemented in
 this gate. Read [qualification](surface/tests/logical-signatures/QUALIFIED.json).
 
-LogicalRuntime prepares only `faults.py` as a /tmp patch for eight frozen
-witnesses. No fault runs yet. Retention helper prepares completed positive
-receipts, waits for the fault phase before upload/metadata. Root owns remaining
-files/index/HEAD; no active hold. Keep original imported bytes/oracles fixed,
+Fault receiver `250749a1a` now passes all 50 commands: eight admitted mutants,
+21 Reference/42 native observations and 24 complete tuple detections over seven
+reused histories. Same-payload OK4 preserves action4 but changes status. [Retained evidence](docs/research/results/logical-exit-baseline-linux-20261116.json)
+is verified and committed at `cf19ccc8a`. Runtime helpers are idle;
+LogicalAssignmentCases prepares only a /tmp draft for 18 checked-assignment,
+pure-call and editing-call failure histories. It has no run/build/commit scope.
+Root owns remaining files/index/HEAD; no active hold.
+[Issue #433](https://github.com/vive-code-lang/vive/issues/433) tracks the actual
+Source elaborator/caller integration; Jeff owns compiler changes. Keep original imported bytes/oracles fixed,
 full words uncompressed, exact byte arrays and ordinary error payloads distinct.
 Two shared libraries were retired (32 KiB); active Core tools/cache stay retained.
 

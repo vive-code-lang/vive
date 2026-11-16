@@ -99,7 +99,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "ffb0b42841d92eb0c9131664f55ed6c0feefb976",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Freeze independent logical-exit caller cases; coordinate compact logical-signature implementation and actual authoring cost capture.",
+  "next_milestone": "Run frozen logical-exit packet against the landed logical-signature elaborator without changing expected outcomes.",
   "milestones": [
     {
       "id": "S0",
@@ -601,7 +601,7 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "Published1b7 counter/proposal checkpoint. Logical-exit packetdf870 and positive baselinea406 pass8commands/221Reference/442native over79histories; proposed syntax unrun and eight fault witnesses pending.",
+    "status": "Published positive logical baseline00b910. Admitted fault receiver250749 passes50commands/8mutants/21Reference42native/24fulltupledetections over7reusedhistories. Actual Source candidate elaboration remains open#433.",
     "current_Core": {
       "source_revision": "7d47d780e",
       "reviewed_boundary": "7d47d780e",
@@ -675,8 +675,8 @@
       "full_run": "Latest full2820 at20998 includes correction; earlier2796 predates it."
     },
     "next": {
-      "task": "Freeze independent logical-exit caller cases; coordinate compact logical-signature implementation and actual authoring cost capture.",
-      "status": "Jeff owns logical signatures/calls/failure/ownership compiler work. Root owns independent logical exit cases and focused baseline/fault receipts; positive baseline passes, fault receiver in preparation.",
+      "task": "Run frozen logical-exit packet against the landed logical-signature elaborator without changing expected outcomes.",
+      "status": "Positive and admitted fault controls plus verified raw evidence are complete. Await landed logical-signature compiler for unchanged candidate replay under#433; independently prepare18typed-assignment histories in parallel.",
       "design": "surface/design/token-syntax/README.md",
       "constraints": "Preserve exact custody/refinements, duplicated requests and failures, all unknown costs, original peer evidence and fair Core comparison. Minimum2x remains open."
     },
@@ -708,14 +708,15 @@
         "fable-resumed-review-20261116",
         "private-owning-modules-linux-20261116"
       ],
-      "pending": "logical-exit-baseline-linux-20261116",
-      "catalog_groups": 272,
+      "pending": null,
+      "catalog_groups": 273,
       "public_owning_contracts": "docs/research/results/public-owning-contracts-linux-20261116.json",
       "factored_writer": "docs/research/results/factored-writer-linux-20261116.json",
       "package_owning_reuse": "docs/research/results/package-owning-reuse-linux-20261116.json",
       "owning_returns": "docs/research/results/owning-returns-linux-20261116.json",
       "owning_return_edits": "docs/research/results/owning-return-edits-linux-20261116.json",
-      "owning_edit_cost_proxy": "docs/research/results/owning-edit-cost-proxy-20261116.json"
+      "owning_edit_cost_proxy": "docs/research/results/owning-edit-cost-proxy-20261116.json",
+      "logical_exit_baseline": "docs/research/results/logical-exit-baseline-linux-20261116.json"
     },
     "atlas": {
       "port": 8791,
@@ -739,7 +740,8 @@
       "public_contract_allocated_bytes_recovered": 462848,
       "factored_writer_allocated_bytes_recovered": 897024,
       "normal_helper_edit_allocated_bytes_recovered": 147456,
-      "logical_exit_baseline_allocated_bytes_recovered": 32768
+      "logical_exit_baseline_allocated_bytes_recovered": 32768,
+      "logical_fault_allocated_bytes_recovered": 262144
     },
     "peer_controls": {
       "mixed_width_native": "surface/tests/concurrency/result-workers/STATUS.md#mixed-width-workers",
@@ -999,7 +1001,8 @@
       "without_largest_sample_reduction": 1.86,
       "stdlib_reduction": 1.63,
       "limits": "Disclosed comment/fixed-table exclusions; complete-file and whole-agent counts remain separate. No selected new default."
-    }
+    },
+    "logical_exit_issue": "https://github.com/vive-code-lang/vive/issues/433"
   },
   "history": {
     "index": "surface/history/README.md",

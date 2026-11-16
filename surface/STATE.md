@@ -81,8 +81,11 @@ The [frozen packet](tests/logical-signatures/CONTRACT.md) and
 `a40606c38`: 16 cursor and 63 byte histories produce 221 Reference and 442
 native O0/O2 accessor observations. Exact unsigned words, partial error outputs,
 readonly byte backing and output guards match. Imported Core controls and new
-callers are qualified; proposed logical syntax is not. The eight frozen fault
-witnesses are the next focused gate, alongside Jeff's compiler implementation.
+callers are qualified; proposed logical syntax is not. The separate eight admitted fault witnesses now pass at `250749a1a`: 50 commands,
+21 Reference and 42 native observations, with 24 full tuple detections. These
+eight witness uses repeat seven positive histories. Next run the unchanged
+packet against Jeff's actual logical-signature elaborator under
+[issue #433](https://github.com/vive-code-lang/vive/issues/433).
 No new compiler build, numeric default, native theorem or token win follows.
 
 ## Frontend qualification

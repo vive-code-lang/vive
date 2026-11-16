@@ -2,7 +2,7 @@
 
 This packet freezes observable contracts for two **proposed, unimplemented**
 logical signatures. It does not adopt the token-syntax grammar, change a
-production compiler/specification or claim admission/execution. The proposal
+production compiler/specification or claim admission/execution of the proposed syntax. The proposal
 inputs come from [the syntax design](../../design/token-syntax/README.md) and
 [its complete sketches](../../design/token-syntax/sketches.md). Their spellings
 are review inputs; there is no test that requires them to remain unsupported.
@@ -92,12 +92,12 @@ tools, without new Frame syntax. Only after a separately recorded candidate
 elaborator/build exists may a second lane replace the callee with its emitted
 candidate Core. Retain that exact Source/compiler revision and generated Core.
 A generated candidate file is derived output, never an authored Core baseline.
-Neither lane has run in this packet. Do not count unavailable stages as passes.
+The imported-control lane now qualifies below; the candidate lane remains
+unrun. Do not count unavailable stages as passes.
 
 `FAULTS.json` independently freezes same-payload OK4, nonboolean input,
 premature-bias/shift, staged-output, leading-zero rejection and clipping faults.
-Those fault receivers are planned, separate from admission/runtime credit; they
-must demonstrably pass admission where applicable and fail the unchanged full
+The separate fault gate below checks admission and the unchanged complete
 oracle. A malformed mutant is a compiler refusal, not observed oracle detection.
 
 No native grant, foreign/OS adapter, new ownership rule, memory layout, ABI,
@@ -114,7 +114,26 @@ prototypes were checked before ctypes setup. Two owned shared libraries were
 retired, recovering 32 KiB of allocated storage.
 
 [Current qualification](QUALIFIED.json) separates this positive baseline from
-proposed-syntax elaboration and the eight still-pending fault witnesses. The
+proposed-syntax elaboration and the separate eight admitted fault witnesses. The
 original import/case statuses record the pre-run freeze. Prebuilt tools declare
 source `7d47d780e`; there is no fresh SDK/build or native-refinement claim.
 Existing Core words are a control, not a chosen default numeric type for Vive.
+
+## Admitted fault sensitivity
+
+Receiver `250749a1a` now passes 50 commands. All eight mutants admit, then produce
+21 Reference and 42 native O0/O2 observations over eight witness uses of seven
+existing histories. Twenty-four complete tuple comparisons reach the exact wrong
+outputs frozen in `FAULTS.json` and detect their differences from `CASES.json`.
+The same-payload OK4 fault preserves action4; only the status accessor catches it.
+Malformed-program refusal is not credited as detection. Sixteen owned shared
+libraries were retired, recovering 256 KiB. These are separate fault observations,
+not additional positive histories or a proposed-frontend qualification.
+
+[Issue #433](https://github.com/vive-code-lang/vive/issues/433) remains open until
+the actual logical-signature elaborator emits callees that pass the same callers
+and unchanged full oracles. Keep the imported controls, fault witnesses, Source
+candidate runs and their compiler/build pins distinct.
+
+[Retained baseline/fault receipts and restoration](../../../docs/research/results/logical-exit-baseline-linux-20261116.json)
+keep both producing revisions, source/tool boundaries and preparation failures.

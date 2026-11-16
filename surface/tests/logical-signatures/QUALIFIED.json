@@ -1,6 +1,6 @@
 {
   "schema": "logical-exit-qualification/1",
-  "status": "positive-Core-baseline-qualified; proposed-syntax-unrun; faults-pending",
+  "status": "positive Core baseline and admitted fault controls qualified; proposed Source syntax pending",
   "packet_revision": "df870d45c",
   "receiver_revision": "a40606c38677eaf3f8bdbfe5944e647c00ba9403",
   "actual_runner_exit": 0,
@@ -35,15 +35,36 @@
   "cleanup": {
     "retired_shared_libraries": 2,
     "allocated_bytes": 32768,
-    "owned_Rust_outputs": 0
+    "owned_Rust_outputs": 0,
+    "fault_shared_libraries_retired": 16,
+    "fault_allocated_bytes": 262144
   },
   "faults": {
-    "status": "eight frozen witnesses; execution pending",
-    "source": "FAULTS.json"
+    "status": "passed admitted fault controls",
+    "receiver_revision": "250749a1a113f8af8a3056857660c344d00b2e25",
+    "actual_runner_exit": 0,
+    "actual_supervisor_exit": 0,
+    "HEAD_stable": true,
+    "commands": 50,
+    "command_exits": {
+      "0": 50
+    },
+    "admitted_mutants": 8,
+    "witness_uses": 8,
+    "distinct_reused_histories": 7,
+    "Reference": 21,
+    "native_O0_O2": 42,
+    "full_tuple_detections": 24,
+    "source": "FAULTS.json",
+    "scope": "All family accessors equal the predeclared wrong tuple and detect the unchanged correct oracle; cursor action4 survives while status changes."
   },
   "retention": {
-    "status": "pending completed fault phase",
-    "group": "logical-exit-baseline-linux-20261116"
+    "status": "release-upload/fresh-download/isolated-restore/saved-inspection verified",
+    "group": "logical-exit-baseline-linux-20261116",
+    "summary": "docs/research/results/logical-exit-baseline-linux-20261116.json",
+    "evidence_commit": "cf19ccc8a",
+    "all_verification_exits": 0,
+    "prior_catalog_groups_preserved": 272
   },
   "limits": [
     "Three/two pure accessor observations repeat each history; optimization profiles are not independent histories.",
@@ -51,5 +72,6 @@
     "Exact byte transport, unsigned word values and selected canaries are finite evidence, not a general memory/native theorem.",
     "Core word transport is a test control; no default Surface numeric width or new ownership/finalizer policy is selected.",
     "No compiler-time/runtime performance, token gain, complete-agent cost or database-parity claim."
-  ]
+  ],
+  "open_work": "https://github.com/vive-code-lang/vive/issues/433"
 }
