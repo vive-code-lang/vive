@@ -40,6 +40,7 @@ structure Interface where
   forwards : Std.HashMap String Decl := {}
   core : Std.HashMap String String := {}
   imports : Std.HashMap String String := {}
+  carriers : Std.HashMap String String := {}
   deriving Inhabited
 
 def Interface.origin (m : Interface) := m.package ++ "/" ++ m.name
@@ -160,7 +161,8 @@ def Interface.fromApi (j : Json) : Result Interface := do
     pure (Std.HashMap.ofList (← xs.mapM fun (k,v) => do return (k,← v.getStr?)))
   let core ← pairs "core"
   let imports ← pairs "imports"
-  let mut m : Interface := { name, package := pkg, path := pkg ++ "/" ++ name, core, imports }
+  let carriers ← if (j.getObjVal? "carriers").isOk then pairs "carriers" else pure {}
+  let mut m : Interface := {name,package := pkg,path := pkg ++ "/" ++ name,core,imports,carriers}
   for (n,t) in (← jsonPairs (← j.getObjVal? "types")) do
     m := {m with types := m.types.insert n { name := textToken n,isPublic := exports.contains n,value := ← typeDeclFrom t }}
   for f in (← j.getObjValAs? (Array Json) "functions") do m ← m.insertMember (← memberFrom f)
@@ -179,9 +181,12 @@ def Interface.api (m : Interface) : Json := Id.run do
       if let some d := m.types[h]? then
         types := types.insert h (typeDeclJson d)
         pending := declChildren d ++ pending
-  return Json.mkObj [("module",toJson m.name),("package",toJson m.package),("core",Json.mkObj (m.core.toList.map fun (k,v) => (k,toJson v))),
+  let api := Json.mkObj [("module",toJson m.name),("package",toJson m.package),("core",Json.mkObj (m.core.toList.map fun (k,v) => (k,toJson v))),
     ("types",Json.mkObj types.toList),("public_types",toJson publicTypes.mergeSort),("imports",Json.mkObj (m.imports.toList.map fun (k,v) => (k,toJson v))),
     ("functions",toJson (functions.map fun f => f.api.mergeObj (Json.mkObj [("symbol",toJson (memberName m.package m.name f.name.text))])))]
+
+  if m.carriers.isEmpty then return api
+  return api.mergeObj (Json.mkObj [("carriers",Json.mkObj (m.carriers.toList.map fun (n,t) => (n,toJson t)))])
 
 /-- Both unqualified imports of unique modules and package-qualified imports select
     the original module identity. A local module shadows imported short names. -/

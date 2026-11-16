@@ -339,6 +339,30 @@ def utf8(tmp):
     print('UTF-8 stdlib validator: both policy languages return the expected answer on five inputs.')
 
 
+def owned_provider_package(tmp):
+    """Move a public owned result from a Core provider through an object-only package."""
+    fixtures=ROOT/'surface/tests/collections/opaque'
+    vector,bag,client=(tmp/n for n in ('provider-vector','bag','bag-client'))
+    copy_core_sources(ROOT/'core/std/owned_vector.vive',vector/'owned_vector.vive')
+    (vector/'vive.toml').write_text('[package]\nname="vector"\nversion="1"\nsources=["owned_vector.vive"]\n')
+    bag.mkdir(); client.mkdir()
+    shutil.copy(fixtures/'bag.vive',bag/'bag.vive')
+    shutil.copy(fixtures/'application.vive',client/'application.vive')
+    (bag/'vive.toml').write_text('[package]\nname="defs"\nversion="1"\n[dependencies]\nvector={path="../provider-vector"}\n'
+        +module('bag',surface=['bag.vive']))
+    cache=tmp/'bag-cache'
+    command('pack',bag,cache,'-o',tmp/'bag.vpkg')
+    (client/'vive.toml').write_text('[package]\nname="app"\nversion="1"\n[dependencies]\ndefs={artifact="../bag.vpkg"}\n'
+        +module('application',surface=['application.vive'])+'[exports]\n"application.run"="vive_run"\n')
+    out=client/'bag.so'; command('build',client,cache,'-o',out)
+    run=ctypes.CDLL(str(out)).vive_run
+    run.restype=ctypes.c_bool
+    run.argtypes=[WORD]*4+[ctypes.POINTER(WORD)]*4
+    words=[WORD(99) for _ in range(4)]
+    assert run(3,1,3,0,*map(ctypes.byref,words)) and [x.value for x in words]==[0,6,3,3]
+    print('Object-only provider preserves ownership across acquisition, push, pop and release.')
+
+
 def history(tmp):
     fixture=ROOT/'surface/tests/algorithms/one-head-history'
     vector=tmp/'vector'
@@ -362,5 +386,5 @@ def history(tmp):
 
 if __name__=='__main__':
     with tempfile.TemporaryDirectory(prefix='vive-mixed-oracle-') as directory:
-        for run in (independent,effects,places,shared_nominal,task_exits,word_window,utf8,history):
+        for run in (independent,effects,places,shared_nominal,task_exits,word_window,utf8,owned_provider_package,history):
             run(Path(directory))

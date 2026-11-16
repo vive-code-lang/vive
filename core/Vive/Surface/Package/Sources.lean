@@ -157,7 +157,9 @@ def prepare (inputs : Inputs) (provider : Option Provider.Catalog) : Result Prep
     for (_,alias) in m.imports do used := used.insert (← inputs.scope.module? alias).origin
   let mut types := #[]
   for (_,m) in inputs.scope.modules do types := types.push (m.path,← typeUnit inputs.scope m)
-  let imported ← addSignatures inputs.scope (← Elaboration.environment types)
+  let inherited := inputs.scope.modules.fold (init := ({} : Std.HashMap String String)) fun all _ m =>
+    m.carriers.fold (init := all) fun acc k v => acc.insert k v
+  let imported ← addSignatures inputs.scope (← Elaboration.environment types {ownerTypes := inherited})
   let mut sources := #[]
   let mut infos := #[]
   let mut claims := {}
@@ -213,16 +215,48 @@ def prepare (inputs : Inputs) (provider : Option Provider.Catalog) : Result Prep
     let m := inputs.scope.modules[k]!
     for n in m.order do
       if let some abi := layouts[memberName m.package m.name n]? then rules := rules.push abi.contract
+  let mut exports := #[]
+  let mut sealed : Std.HashSet String := {}
+  for m in inputs.modules do
+    let mut carriers := m.carriers
+    let mut publicTypes := m.types.toList.filterMap fun (n,d) =>
+      if d.isPublic then some (Ty.named (memberName m.package m.name n)) else none
+    for n in m.order do
+      if m.members[n]!.public then
+        let sig := env.signatures[memberName m.package m.name n]!
+        publicTypes := sig.result :: sig.params.toList.map Prod.snd ++ publicTypes
+    for t in publicTypes do
+      if let some raw := Ownership.coreType? env t then
+        carriers := carriers.insert t.spelling raw
+        if env.isOutcome t && !env.ownerTypes.contains t.spelling then sealed := sealed.insert raw
+    exports := exports.push (m.origin,{m with carriers}.api)
   let mut lowered := #[]
   if let some p := pipeline then
-    let p := {p with checked := {p.checked with functions := p.checked.functions.map exportedBinding}}
+    let localSymbols := Std.HashSet.ofList (inputs.modules.toList.flatMap fun m =>
+      m.order.toList.map (memberName m.package m.name ·))
+    let adapters := p.checked.functions.filter fun f =>
+      f.decl.isPublic && localSymbols.contains f.decl.name.text && p.providers.contains f.decl.name.text
+    let providers := adapters.foldl (fun ps f => ps.erase f.decl.name.text) p.providers
+    let adapterNames := Std.HashSet.ofList (adapters.toList.map (·.decl.name.text))
     let frames := p.layouts (·.decl.name.text) (fun f => layouts.contains f.decl.name.text)
     let frames := layouts.fold (init := frames) fun map name abi => map.insert name abi.layout
-    for (path,ds) in (← p.lowerUnits frames) do lowered := lowered.push (path,⟨some path,ds,[]⟩)
+    let mut wrappers : Std.HashMap String (Array Source.Declaration) := {}
+    for f in adapters do
+      let wrapper := exportedBinding f
+      let ds ← lowerProcedureGroup wrapper.path p.checked.types wrapper frames[wrapper.decl.name.text]! frames p.providers
+      wrappers := wrappers.alter f.path fun earlier => some (earlier.getD #[] ++ ds)
+    let rest := p.checked.functions.filter fun f => !adapterNames.contains f.decl.name.text
+    let p := {p with providers,checked := {p.checked with functions := rest}}
+    for (path,ds) in (← p.lowerUnits frames) do
+      let ds := (ds ++ wrappers.getD path #[]).map fun d =>
+        match d.header.words with
+        | "private" :: "variant" :: n :: args =>
+          if sealed.contains n then {d with header := {d.header with words := "sealed" :: "variant" :: n :: args}} else d
+        | _ => d
+      lowered := lowered.push (path,⟨some path,ds,[]⟩)
   return {
     scope := inputs.scope, infos, coreText, compiled := .ofList lowered.toList
-    logical := Json.mkObj (inputs.modules.toList.map fun m => (m.origin,m.api)), rules := rules.toList
-    paths := inputs.paths, uses := imports.map ("module/" ++ ·)
+    logical := Json.mkObj exports.toList, rules := rules.toList, paths := inputs.paths, uses := imports.map ("module/" ++ ·)
   }
 
 end Vive.Surface.Package
