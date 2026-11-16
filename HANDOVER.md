@@ -16,9 +16,7 @@ retention is in progress. No new grammar, cleanup default or ABI is adopted.
 Next implementation: shared checked call planning for one consumed owner returning
 three owning alternatives. Independent uncertainty histories are being prepared
 before compiler edits. Root integrates; helper owns only its new fixture folder.
-Jeff/CoreLift concurrently owns parser/checking/lowering/shared and Source.Module
-for batched actual-frame structured bodies. Coordinate overlapping edits; do not
-create a parallel semantic graph. Discord design message1571689031769653373.
+Jeff/CoreLift landed the checked file procedure path. The [production lift](benchmarks/results/2026-11-16-surface-lift/README.md) lists the two-host runtime gate, independently observed callers, compile and rebuild times, and source token counts. The shared call emitter handles same-file value calls; the existing Core graph owns admission and code generation.
 
 ## Latest finite evidence
 
