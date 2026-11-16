@@ -217,8 +217,7 @@ fn imagepipe_xwd: imagepipe_signatures
   guard v <= 256 else miss
   bytes.read(line, src, 48, u32be) else miss
   bits = width *% bpp +% pad -% 1
-  alignment = 0 -% pad
-  bits = (bits & alignment) >> 3
+  bits = (bits & (0 -% pad)) >> 3
   guard bits <= line else miss
   return 51
   miss:

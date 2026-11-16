@@ -9,8 +9,7 @@ fn apng_prefix(edit dst, w h frames plays adam:word) -> written:word
   guard 0 < h
   static for field in [w, h]
     guard field <= 0x4000000
-  size = w *% h
-  guard size <= 0x4000000
+  guard (w *% h) <= 0x4000000
   guard 0 < frames
   guard adam <= 1
   dst.u64be[0] = 0x89504e470d0a1a0a

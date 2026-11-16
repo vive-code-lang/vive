@@ -47,8 +47,7 @@ private fn jpeg_dqt: jpeg_signature
   n <<%= wide
   n = pos +% n
   guard n <= end
-  slot = id +% 16
-  state[slot] = pos
+  state[id +% 16] = pos
   i = 0
   read:
   if wide == 0
@@ -180,8 +179,7 @@ private fn jpeg_geometry(edit state)
   state[at] = pw
   at = base +% 9
   state[at] = ht
-  size = pw *% ht
-  offset +%= size
+  offset +%= pw *% ht
   i +%= 1
   guard i >= n else plane
   check = state[11]?
@@ -220,8 +218,7 @@ private fn jpeg_lossless_sizes(edit state)
   state[at] = cols
   at = i +% 368
   state[at] = ring_rows
-  amount = ring_rows *% cols
-  total +%= amount
+  total +%= ring_rows *% cols
   i +%= 1
   guard i >= n else plane
   state[76] = total
@@ -345,8 +342,7 @@ private fn jpeg_sof(src, edit state, edit pos, end tag:word)
   guard n != 3 else shape
   guard n == 4
   shape:
-  expected = n *% 3 +% pos
-  guard expected == end
+  guard (n *% 3 +% pos) == end
   state[0] = w
   state[1] = h
   state[2] = n

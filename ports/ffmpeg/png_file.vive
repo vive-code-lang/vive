@@ -63,11 +63,10 @@ fn png_file_chunk(src, pos:word) -> kind count data next:word
   p = pos +% 4
   t = src.u32be[p]
   p +%= 4
-  end = p +% n
   kind = t
   count = n
   data = p
-  next = end +% 4
+  next = (p +% n) +% 4
 
 fn png_file_name(kind:word)
   t = kind

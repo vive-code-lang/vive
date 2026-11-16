@@ -155,8 +155,7 @@ fn bmp_encode_palette(src:bytes, edit dst, fmt big:word)
 # codec allocator can put that packet in a stride gap between the input rows.
 fn bmp_encode_rows(prefix suffix:bytes, edit dst, origin:word, edit pitch:word, suffix_at row stride height big16:word)
   let count:word
-  travel = (height -% 1) *% pitch
-  first = origin +% travel
+  first = origin +% ((height -% 1) *% pitch)
   pitch = 0 -% pitch
   left = prefix.len
   right = suffix.len

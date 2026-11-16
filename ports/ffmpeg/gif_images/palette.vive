@@ -40,8 +40,7 @@ fn gif_compact_palette(palette, map colors:mutbytes) -> count:word
   i = 0
   used = 0
   source:
-  at = i <<% 2
-  color = palette.u32le[at]
+  color = palette.u32le[i <<% 2]
   j = 0
   while j != used
     offset = j <<% 2

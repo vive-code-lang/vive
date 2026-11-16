@@ -11,8 +11,7 @@ fn webp_put(dst, edit pos, value width:word)
     old = 0
     if offset != 0
       old = dst[at]
-    bits = value <<% offset
-    byte = old +% bits & 255
+    byte = old +% (value <<% offset) & 255
     dst[at] = byte
     room = 8 -% offset
     if width > room

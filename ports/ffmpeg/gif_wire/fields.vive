@@ -37,8 +37,7 @@ fn gif_subblocks_end(data, start:word) -> after:word
   count = data[at]
   at +%= 1
   if count != 0
-    left = n -% at
-    guard count <= left
+    guard count <= (n -% at)
     at +%= count
     goto next
   after = at

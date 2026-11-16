@@ -39,8 +39,7 @@ fn png_encode_plan(frame, w h layout pred adam:word) -> stride:word
   guard pred <= 5
   guard adam <= 1
   bits = png_file_bits(layout)?
-  depth = layout >> 8
-  if 8 > depth
+  if 8 > (layout >> 8)
     guard layout == 0x0100
   n = w *% bits +% 7 >> 3
   expected = n *% h
@@ -114,9 +113,8 @@ fn png_encode_prefix(frame, edit dst:mutbytes, w h layout adam little:word) -> w
     goto channels
   entry = frame.u32be[index]
   channels:
-  rgb = entry & 0xffffff
   alpha = entry >> 24
-  dst.u24be[rgb_at] = rgb
+  dst.u24be[rgb_at] = (entry & 0xffffff)
   dst[alpha_at] = alpha
   n +%= 1
   select.eq(last, alpha, 255, last, n)
@@ -142,8 +140,7 @@ private fn png_encode_copy_row(src:bytes, row)
   size = src.len
   i = 0
   group:
-  left = size -% i
-  guard 8 <= left else tail
+  guard 8 <= (size -% i) else tail
   value = src.u64le[i]
   row.u64le[i] = value
   i +%= 8

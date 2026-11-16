@@ -111,8 +111,7 @@ fn webp_restore_palette(palette:mutbytes) -> written
   size = palette.len
   at = 4
   while at < size
-    prev = at -% 4
-    prior = palette[prev]
+    prior = palette[at -% 4]
     v = palette[at]
     v = v +% prior & 255
     palette[at] = v
@@ -169,8 +168,7 @@ fn webp_rgba(src:bytes, dst:mutbytes) -> written
   while at < size
     v = src.u32be[at]
     pixel = v <<% 8
-    alpha = v >> 24
-    pixel = pixel +% alpha & 0xffffffff
+    pixel = pixel +% (v >> 24) & 0xffffffff
     dst.u32be[at] = pixel
     at +%= 4
   written = size

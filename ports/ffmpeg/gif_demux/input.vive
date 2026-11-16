@@ -119,8 +119,7 @@ private fn application(job) -> stop:word
   guard n == 3 else discard
   invoke read(job, 3, payload, size) ?
   guard size == 3 else end_record
-  tag = payload & 255
-  guard tag == 1 else tail
+  guard (payload & 255) == 1 else tail
   count = payload >> 8
   select.eq(iters, count, 0, 0xffffffffffffffff, count)
   invoke loop_count(job, count, iters) ?

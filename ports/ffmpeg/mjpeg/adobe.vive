@@ -130,8 +130,7 @@ private fn jpeg_stock_wide_alpha(edit state, dst)
   octet:
   at = left +% x
   a = dst[at]
-  other = right +% x
-  b = dst[other]
+  b = dst[right +% x]
   value = a +% b >> 1
   at = row +% x
   dst[at] = value

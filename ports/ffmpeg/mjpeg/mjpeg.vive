@@ -88,8 +88,7 @@ private fn jpeg_mcu(src, edit state block coeff, edit dst, mx my:word, edit pos 
   i = 0
   base = 0
   component:
-  slot = i +% 356
-  index = state[slot]?
+  index = state[i +% 356]?
   invoke jpeg_component(..) ?
   if ns == 1
     hf = 1
@@ -178,8 +177,7 @@ private fn jpeg_scan(src, edit state block coeff, edit dst, edit pos)
   guard eob == 0
   invoke jpeg_align(byte, left) ?
   invoke jpeg_marker(src, pos, marker) ?
-  expected = rst +% 208
-  guard marker == expected
+  guard marker == (rst +% 208)
   rst = rst +% 1 & 7
   count = 0
   state[85] = y

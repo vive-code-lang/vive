@@ -10,8 +10,7 @@ end
 private fn webp_zero(bytes:mutbytes, size:word)
   at = 0
   words:
-  left = size -% at
-  guard 8 <= left else tail
+  guard 8 <= (size -% at) else tail
   bytes.u64le[at] = 0
   at +%= 8
   goto words
@@ -205,8 +204,7 @@ fn webp_bank_info(bits:word) -> green bank:word
   guard bits <= 11
   cache = 1 <<% bits
   select.eq(cache, bits, 0, 0, cache)
-  n = cache +% 280
-  size = n <<% 1
+  size = (cache +% 280) <<% 1
   size +%= 64
   green = size
   # Three 256-symbol trees of 576 bytes, and the 40-symbol distance tree (144).

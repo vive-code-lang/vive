@@ -22,8 +22,7 @@ fn jpeg_huff_header(src:bytes) -> action kind id count used:word
   pos +%= 1
   guard pos >= 17 else counts
   guard total <= 256 else invalid
-  left = n -% pos
-  guard total <= left else invalid
+  guard total <= (n -% pos) else invalid
   code = 1
   pos +%= total
   goto done

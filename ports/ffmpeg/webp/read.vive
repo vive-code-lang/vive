@@ -6,9 +6,8 @@ fn webp_read(src:bytes, edit pos:word, width:word) -> value:word
   shift = 0
   left = width
   while 0 < left
-    at = pos >> 3
     offset = pos & 7
-    byte = src[at]
+    byte = src[pos >> 3]
     take = 8 -% offset
     select.lt(take, left, take, left, take)
     mask = 1 <<% take

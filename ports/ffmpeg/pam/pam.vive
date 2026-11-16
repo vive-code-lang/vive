@@ -7,8 +7,7 @@ private fn pam_layout(w h d m:word, edit pixels payload:word)
   guard w <= 2147483647
   guard h <= 2147483647
   x = w +% 128
-  size = x *% (h +% 128)
-  guard size <= 268435455
+  guard (x *% (h +% 128)) <= 268435455
   guard 0 < d
   guard d <= 4
   guard 0 < m
@@ -83,8 +82,7 @@ private fn pam_check_tuple(src, start stop depth maxval)
   a = c
   read:
   byte = src[at]
-  wanted = a & 255
-  guard byte == wanted
+  guard byte == (a & 255)
   a >>= 8
   at +%= 1
   i +%= 1
@@ -318,8 +316,7 @@ fn pam_decode(src, edit dst) -> written:word
 
 private fn pam_put(dst, edit at text n:word)
   while n != 0
-    byte = text & 255
-    dst[at] = byte
+    dst[at] = (text & 255)
     at +%= 1
     text >>= 8
     n -%= 1

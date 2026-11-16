@@ -99,8 +99,7 @@ fn gif_spare_index(src:bytes, first pitch width height:word, map:bytes, seen:mut
   x = 0
   pixels:
   guard x < width else next
-  at = pos +% x
-  value = src[at]
+  value = src[pos +% x]
   if tables != 0
     value = map[value]
   seen[value] = 1

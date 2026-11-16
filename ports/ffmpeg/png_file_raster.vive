@@ -101,8 +101,7 @@ private fn png_file_render_pass(filtered:bytes, edit row out:mutbytes, pal trans
 # plan supplies its payload offset in the same immutable file.
 private fn png_file_chunk_size(src:bytes, data:word) -> size:word
   if data != 0
-    length = data -% 8
-    return src.u32be[length]
+    return src.u32be[data -% 8]
   size = 0
 
 fn png_file_render(src filtered:bytes, edit row out:mutbytes, w h layout interlace pal trns ffmpeg:word) -> written:word

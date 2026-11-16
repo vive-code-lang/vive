@@ -7,8 +7,7 @@ fn bmp_decode_palette(src:bytes, edit dst:mutbytes, dib offset depth big:word) -
   invoke byte_fill(dst, 0, 1024, 0) ?
   start = dib +% 14
   available = offset -% start
-  maximum = 1 <<% depth
-  count = maximum
+  count = 1 <<% depth
   reason = 0
   if dib < 36
     divmod(count, end, available, 3) ?
@@ -97,8 +96,7 @@ fn bmp_decode_rows(src:bytes, edit prefix suffix:mutbytes, origin:word, edit pit
   right = suffix.len
   first = origin
   if signed_height < 0x80000000
-    travel = (height -% 1) *% pitch
-    first +%= travel
+    first +%= (height -% 1) *% pitch
     pitch = 0 -% pitch
   step = pitch
   if step >= 0x8000000000000000

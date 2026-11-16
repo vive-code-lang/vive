@@ -49,8 +49,7 @@ fn gif_image_screen(src, edit palette:mutbytes, big) -> columns rows global back
 private fn gif_graphics_control(body:bytes) -> alpha method:word
   bytes.read(flags, body, GifControlBody.packed) ?
   bytes.read(index, body, GifControlBody.transparent) ?
-  trans = flags & 1
-  if trans == 0
+  if (flags & 1) == 0
     index = 256
   kind = flags >> 2 & 7
   if kind > 3

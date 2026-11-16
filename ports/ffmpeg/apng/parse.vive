@@ -181,8 +181,7 @@ fn apng_frame(src, pos:word) -> next width height x y delay ops ticks:word
     num = 1
     den = 15
   num *%= 100000
-  round = den >> 1
-  num +%= round
+  num +%= den >> 1
   divmod(duration, rem, num, den) ?
   at = pos +% 38
   scan:
@@ -216,8 +215,7 @@ fn apng_copy_range(src, offsets:span, width height plays limit nonkey:word) -> s
   w, h, x, y, delay, flags = apng_frame_fields(src, pos)?
   guard w == width else advance
   guard h == height else advance
-  blend = flags & 255
-  guard blend != 0 else count
+  guard (flags & 255) != 0 else count
   dispose = flags >> 8
   guard dispose != 1 else count
   guard i == 0 else advance

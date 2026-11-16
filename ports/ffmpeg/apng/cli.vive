@@ -43,8 +43,7 @@ fn apng_pipe_count(src) -> control frames:word
 
 fn apng_pipe_fix(edit dst, control frames:word) -> written:word
   let size:word
-  at = control +% 8
-  dst.u32be[at] = frames
+  dst.u32be[control +% 8] = frames
   kind = 0x6163544c
   n = 8
   invoke png_encode_chunk(dst[control,20], kind, n, size) ?
@@ -85,8 +84,7 @@ fn apng_fraction(num den:word) -> out_num out_den:word
   lhs = k *% e
   lhs <<%= 1
   lhs = (lhs +% b) *% d
-  rhs = n *% e
-  guard rhs < lhs else done
+  guard (n *% e) < lhs else done
   c = k *% c +% a
   e = k *% e +% b
   done:
@@ -301,8 +299,7 @@ fn apng_packet_clock(num den max_fps default_fps pts:word) -> duration next
   zero:
   packet = 0
   advance:
-  available = 0xffffffffffffffff -% pts
-  guard packet <= available
+  guard packet <= (0xffffffffffffffff -% pts)
   duration = packet
   next = pts +% packet
 

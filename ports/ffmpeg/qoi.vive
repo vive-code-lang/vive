@@ -68,8 +68,7 @@ private fn qoi_layout(w h components stride reverse cap:word) -> first:word
   row = w *% components
   guard row <= stride
   offset = (h -% 1) *% stride
-  span = offset +% row
-  guard span <= cap
+  guard (offset +% row) <= cap
   if reverse == 0
     return 0
   return offset
@@ -378,8 +377,7 @@ fn qoi_encode(edit src, edit dst, width height:word) -> out
   invoke qoi_extent(.., px) ?
   n = src.len
   components = 4
-  raw = px *% components
-  guard n == raw
+  guard n == (px *% components)
   stride = width *% components
   reverse = 0
   space = 0

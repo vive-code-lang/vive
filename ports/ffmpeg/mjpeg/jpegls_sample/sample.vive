@@ -121,8 +121,7 @@ private fn jls_run_length(job room:word, edit index:word) -> count:word
   invoke jls_run_exponent(..) ?
   if bit != 0
     step = 1 <<% exponent
-    left = room -% done
-    guard step <= left else through_end
+    guard step <= (room -% done) else through_end
     done +%= step
     if index < 31
       index +%= 1

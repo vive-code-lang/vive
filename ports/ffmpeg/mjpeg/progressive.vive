@@ -98,8 +98,7 @@ private fn jpeg_progress_ac: jpeg_signature
   bound = value +% limit
   limit <<%= 1
   guard bound <= limit
-  at = start +% k
-  coeff[at] = value
+  coeff[start +% k] = value
   k +%= 1
   more:
   guard k >= end else symbol
@@ -189,8 +188,7 @@ fn jpeg_progress_unit(src, edit state coeff, index base bx by:word, edit pos byt
   if ss == 0
     jpeg_progress_dc(src, edit state, edit coeff, base, start, edit pos, edit byte, edit left)?
     return
-  at = base +% 5
-  table = state[at]?
+  table = state[base +% 5]?
   ah = state[79]?
   if ah == 0
     jpeg_progress_ac(src, edit state, edit coeff, start, table, edit pos, edit byte, edit left)?

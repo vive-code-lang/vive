@@ -9,8 +9,7 @@ fn apng_copy(src, at:word, dst, edit pos:word, size:word)
   i = at
   end = at +% size
   word:
-  remaining = end -% i
-  guard 8 <= remaining else tail
+  guard 8 <= (end -% i) else tail
   value = src.u64be[i]
   dst.u64be[pos] = value
   i +%= 8

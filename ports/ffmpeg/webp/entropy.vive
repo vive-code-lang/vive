@@ -70,8 +70,7 @@ private fn webp_distance(code width:word) -> distance:word
     return code -% 120
   index = code -% 1
   invoke webp_offsets(index) ?
-  dx = index & 31
-  biased = (index >> 5) *% width +% dx
+  biased = (index >> 5) *% width +% (index & 31)
   select.lt(biased, biased, 9, 9, biased)
   distance = biased -% 8
 
@@ -132,8 +131,7 @@ fn webp_pixels(src trees meta:bytes, cache dst:mutbytes, start w h bits tile:wor
     goto emit
   code = symbol -% 256
   count = webp_prefix(src, edit pos, code)?
-  j = pixels -% i
-  guard count <= j
+  guard count <= (pixels -% i)
   at = base +% green +% 1728
   tree_size = 144
   drop(symbol)
@@ -156,8 +154,7 @@ fn webp_pixels(src trees meta:bytes, cache dst:mutbytes, start w h bits tile:wor
   dst.u32be[at] = pixel
   if bits != 0
     hash = 0x1e35a7bd *% pixel & 0xffffffff
-    shift = 32 -% bits
-    hash >>%= shift
+    hash >>%= 32 -% bits
     hash <<%= 2
     cache.u32be[hash] = pixel
   i +%= 1
