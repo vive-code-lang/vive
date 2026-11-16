@@ -1,0 +1,55 @@
+{
+  "schema": "logical-exit-qualification/1",
+  "status": "positive-Core-baseline-qualified; proposed-syntax-unrun; faults-pending",
+  "packet_revision": "df870d45c",
+  "receiver_revision": "a40606c38677eaf3f8bdbfe5944e647c00ba9403",
+  "actual_runner_exit": 0,
+  "actual_supervisor_exit": 0,
+  "HEAD_stable": true,
+  "commands": 8,
+  "command_exits": {
+    "0": 8
+  },
+  "histories": {
+    "cursor": 16,
+    "uvarint": 63,
+    "total": 79
+  },
+  "observations": {
+    "Reference": 221,
+    "native": 442,
+    "native_optimizations": [
+      "O0",
+      "O2"
+    ],
+    "readonly_native_backing_observations": 378,
+    "cursor_native_arguments": "64 observations of words passed by value; no input-memory preservation claim",
+    "output_canary_observations": 442
+  },
+  "tools": {
+    "prebuilt_source_declared": "7d47d780ec737f8a0aedd98b4b0e47b88f67a8f4",
+    "fresh_build": false,
+    "scope": "Selected input/tool guards, not a fresh SDK/import-closure or native-refinement proof."
+  },
+  "native_prototypes_checked": 5,
+  "cleanup": {
+    "retired_shared_libraries": 2,
+    "allocated_bytes": 32768,
+    "owned_Rust_outputs": 0
+  },
+  "faults": {
+    "status": "eight frozen witnesses; execution pending",
+    "source": "FAULTS.json"
+  },
+  "retention": {
+    "status": "pending completed fault phase",
+    "group": "logical-exit-baseline-linux-20261116"
+  },
+  "limits": [
+    "Three/two pure accessor observations repeat each history; optimization profiles are not independent histories.",
+    "Exact imported Core controls plus authored caller adapters; proposed logical syntax has not been elaborated or qualified.",
+    "Exact byte transport, unsigned word values and selected canaries are finite evidence, not a general memory/native theorem.",
+    "Core word transport is a test control; no default Surface numeric width or new ownership/finalizer policy is selected.",
+    "No compiler-time/runtime performance, token gain, complete-agent cost or database-parity claim."
+  ]
+}

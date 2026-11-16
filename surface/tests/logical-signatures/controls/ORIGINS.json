@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "status": "read-only import; Core admission and all execution UNRUN",
+  "license": "Original Vive controls retain repository LICENSE and NOTICE (Apache-2.0 WITH LLVM-exception); original source bytes/comments are unchanged.",
+  "controls": [
+    {
+      "file": "controls/backward_next.vive",
+      "entry": "backward_next",
+      "origin_path": "ports/defradb/cursor/backward_next.vive",
+      "git_blob": "4f77b084927092370692b782dfedf691d14a332b",
+      "identical_at": [
+        "2d03dfdce94e42611aa15a46066918e850d6ec19",
+        "5829dba0b02769b14998b22ce41e462879da5f14"
+      ],
+      "classification": "retained explicit Core implementation; imported, not newly authored or generated"
+    },
+    {
+      "file": "controls/read_uvarint.vive",
+      "entry": "read_uvarint",
+      "origin_path": "ports/defradb/uvarint/read.vive",
+      "git_blob": "6b364b4891e9ea5e3b2710a71054ca4573c02175",
+      "identical_at": [
+        "2d03dfdce94e42611aa15a46066918e850d6ec19",
+        "5829dba0b02769b14998b22ce41e462879da5f14"
+      ],
+      "classification": "retained explicit Core implementation; imported, not newly authored or generated"
+    }
+  ],
+  "observers": [
+    {
+      "path": "surface/tests/host-ordering/HostReference.lean",
+      "revision": "1b7e5c8cea3dfbf2760fa8642a406e4e55b162e9",
+      "git_blob": "bd758a606d11eff08253956168e749fb55c81fd8",
+      "purpose": "cursor scalar-word accessor observation"
+    },
+    {
+      "path": "surface/tests/stdlib/bytes/Reference.lean",
+      "revision": "1b7e5c8cea3dfbf2760fa8642a406e4e55b162e9",
+      "git_blob": "be67d127580cab5d14185f7984635f35d27f400e",
+      "purpose": "uvarint exact-octet immutable-byte accessor observation"
+    }
+  ]
+}

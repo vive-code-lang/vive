@@ -1,0 +1,1083 @@
+{
+  "version": 1,
+  "status": "independent literals frozen before candidate elaboration or execution",
+  "provenance": {
+    "expectations": "Manual source-contract reasoning from the proposed logical signatures and current physical port contracts; no compiler, generated Core or observed output defines these values.",
+    "cursor_source": "ports/defradb/cursor/backward_next.vive",
+    "uvarint_source": "ports/defradb/uvarint/read.vive",
+    "proposal": "surface/design/token-syntax/{README,sketches}.md",
+    "distinction": "Existing storage-uvarint Missing/Found fixtures do not specify refusal width/value publication and are not substituted for this corpus."
+  },
+  "cursor": [
+    {
+      "id": "B01-indexed-fill",
+      "inputs": [
+        0,
+        0,
+        1,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "action": 0
+      }
+    },
+    {
+      "id": "B02-unindexed-fill",
+      "inputs": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "action": 1
+      }
+    },
+    {
+      "id": "B03-fill-indexed-max",
+      "inputs": [
+        0,
+        18446744073709551615,
+        18446744073709551615,
+        18446744073709551615
+      ],
+      "expected": {
+        "ok": true,
+        "action": 0
+      }
+    },
+    {
+      "id": "B04-fill-ignores-state",
+      "inputs": [
+        0,
+        18446744073709551615,
+        0,
+        18446744073709551615
+      ],
+      "expected": {
+        "ok": true,
+        "action": 1
+      }
+    },
+    {
+      "id": "B05-empty-buffer",
+      "inputs": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "action": 3
+      }
+    },
+    {
+      "id": "B06-emit-one",
+      "inputs": [
+        1,
+        0,
+        0,
+        1
+      ],
+      "expected": {
+        "ok": true,
+        "action": 2
+      }
+    },
+    {
+      "id": "B07-nonboolean-populated",
+      "inputs": [
+        2,
+        0,
+        18446744073709551615,
+        18446744073709551615
+      ],
+      "expected": {
+        "ok": true,
+        "action": 2
+      }
+    },
+    {
+      "id": "B08-max-populated-empty",
+      "inputs": [
+        18446744073709551615,
+        0,
+        18446744073709551615,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "action": 3
+      }
+    },
+    {
+      "id": "B09-drained",
+      "inputs": [
+        1,
+        1,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "action": 3
+      }
+    },
+    {
+      "id": "B10-drained-max",
+      "inputs": [
+        18446744073709551615,
+        1,
+        18446744073709551615,
+        18446744073709551615
+      ],
+      "expected": {
+        "ok": true,
+        "action": 3
+      }
+    },
+    {
+      "id": "B11-invalid-state-two",
+      "inputs": [
+        1,
+        2,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": false,
+        "action": 4
+      }
+    },
+    {
+      "id": "B12-invalid-state-max",
+      "inputs": [
+        18446744073709551615,
+        18446744073709551615,
+        18446744073709551615,
+        18446744073709551615
+      ],
+      "expected": {
+        "ok": false,
+        "action": 4
+      }
+    },
+    {
+      "id": "B13-invalid-state-high",
+      "inputs": [
+        9223372036854775808,
+        9223372036854775808,
+        0,
+        18446744073709551615
+      ],
+      "expected": {
+        "ok": false,
+        "action": 4
+      }
+    },
+    {
+      "id": "B14-indexed-nonboolean",
+      "inputs": [
+        0,
+        1,
+        2,
+        1
+      ],
+      "expected": {
+        "ok": true,
+        "action": 0
+      }
+    },
+    {
+      "id": "B15-high-count",
+      "inputs": [
+        1,
+        0,
+        0,
+        9223372036854775808
+      ],
+      "expected": {
+        "ok": true,
+        "action": 2
+      }
+    },
+    {
+      "id": "B16-drained-nonboolean",
+      "inputs": [
+        2,
+        1,
+        2,
+        2
+      ],
+      "expected": {
+        "ok": true,
+        "action": 3
+      }
+    }
+  ],
+  "uvarint": [
+    {
+      "id": "U01-empty",
+      "bytes": [],
+      "expected": {
+        "ok": false,
+        "width": 0,
+        "value": 0
+      }
+    },
+    {
+      "id": "U02-zero",
+      "bytes": [
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "width": 1,
+        "value": 0
+      }
+    },
+    {
+      "id": "U03-EF",
+      "bytes": [
+        239
+      ],
+      "expected": {
+        "ok": true,
+        "width": 1,
+        "value": 239
+      }
+    },
+    {
+      "id": "U04-single-suffix",
+      "bytes": [
+        127,
+        254,
+        255
+      ],
+      "expected": {
+        "ok": true,
+        "width": 1,
+        "value": 127
+      }
+    },
+    {
+      "id": "U05-F0-short",
+      "bytes": [
+        240
+      ],
+      "expected": {
+        "ok": false,
+        "width": 2,
+        "value": 0
+      }
+    },
+    {
+      "id": "U06-F1-short",
+      "bytes": [
+        241
+      ],
+      "expected": {
+        "ok": false,
+        "width": 2,
+        "value": 1
+      }
+    },
+    {
+      "id": "U07-F2-short",
+      "bytes": [
+        242
+      ],
+      "expected": {
+        "ok": false,
+        "width": 2,
+        "value": 2
+      }
+    },
+    {
+      "id": "U08-F3-short",
+      "bytes": [
+        243
+      ],
+      "expected": {
+        "ok": false,
+        "width": 2,
+        "value": 3
+      }
+    },
+    {
+      "id": "U09-F4-short",
+      "bytes": [
+        244
+      ],
+      "expected": {
+        "ok": false,
+        "width": 2,
+        "value": 4
+      }
+    },
+    {
+      "id": "U10-F5-short",
+      "bytes": [
+        245
+      ],
+      "expected": {
+        "ok": false,
+        "width": 2,
+        "value": 5
+      }
+    },
+    {
+      "id": "U11-F6-short",
+      "bytes": [
+        246
+      ],
+      "expected": {
+        "ok": false,
+        "width": 2,
+        "value": 6
+      }
+    },
+    {
+      "id": "U12-F7-short",
+      "bytes": [
+        247
+      ],
+      "expected": {
+        "ok": false,
+        "width": 2,
+        "value": 7
+      }
+    },
+    {
+      "id": "U13-F000",
+      "bytes": [
+        240,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "width": 2,
+        "value": 240
+      }
+    },
+    {
+      "id": "U14-F100",
+      "bytes": [
+        241,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "width": 2,
+        "value": 496
+      }
+    },
+    {
+      "id": "U15-F200",
+      "bytes": [
+        242,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "width": 2,
+        "value": 752
+      }
+    },
+    {
+      "id": "U16-F300",
+      "bytes": [
+        243,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "width": 2,
+        "value": 1008
+      }
+    },
+    {
+      "id": "U17-F400",
+      "bytes": [
+        244,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "width": 2,
+        "value": 1264
+      }
+    },
+    {
+      "id": "U18-F500",
+      "bytes": [
+        245,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "width": 2,
+        "value": 1520
+      }
+    },
+    {
+      "id": "U19-F600",
+      "bytes": [
+        246,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "width": 2,
+        "value": 1776
+      }
+    },
+    {
+      "id": "U20-F700",
+      "bytes": [
+        247,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "width": 2,
+        "value": 2032
+      }
+    },
+    {
+      "id": "U21-F0FF",
+      "bytes": [
+        240,
+        255
+      ],
+      "expected": {
+        "ok": true,
+        "width": 2,
+        "value": 495
+      }
+    },
+    {
+      "id": "U22-F7FF",
+      "bytes": [
+        247,
+        255
+      ],
+      "expected": {
+        "ok": true,
+        "width": 2,
+        "value": 2287
+      }
+    },
+    {
+      "id": "U23-F8FF",
+      "bytes": [
+        248,
+        255
+      ],
+      "expected": {
+        "ok": true,
+        "width": 2,
+        "value": 255
+      }
+    },
+    {
+      "id": "U24-width3",
+      "bytes": [
+        249,
+        1,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "width": 3,
+        "value": 256
+      }
+    },
+    {
+      "id": "U25-width4",
+      "bytes": [
+        250,
+        1,
+        2,
+        3
+      ],
+      "expected": {
+        "ok": true,
+        "width": 4,
+        "value": 66051
+      }
+    },
+    {
+      "id": "U26-width5",
+      "bytes": [
+        251,
+        1,
+        2,
+        3,
+        4
+      ],
+      "expected": {
+        "ok": true,
+        "width": 5,
+        "value": 16909060
+      }
+    },
+    {
+      "id": "U27-width6",
+      "bytes": [
+        252,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "expected": {
+        "ok": true,
+        "width": 6,
+        "value": 4328719365
+      }
+    },
+    {
+      "id": "U28-width7",
+      "bytes": [
+        253,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "expected": {
+        "ok": true,
+        "width": 7,
+        "value": 1108152157446
+      }
+    },
+    {
+      "id": "U29-width8",
+      "bytes": [
+        254,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "expected": {
+        "ok": true,
+        "width": 8,
+        "value": 283686952306183
+      }
+    },
+    {
+      "id": "U30-width9",
+      "bytes": [
+        255,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "expected": {
+        "ok": true,
+        "width": 9,
+        "value": 72623859790382856
+      }
+    },
+    {
+      "id": "U31-leading-zero-width2",
+      "bytes": [
+        248,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "width": 2,
+        "value": 0
+      }
+    },
+    {
+      "id": "U32-leading-zero-width3",
+      "bytes": [
+        249,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "width": 3,
+        "value": 0
+      }
+    },
+    {
+      "id": "U33-leading-zero-width4",
+      "bytes": [
+        250,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "width": 4,
+        "value": 0
+      }
+    },
+    {
+      "id": "U34-leading-zero-width5",
+      "bytes": [
+        251,
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "width": 5,
+        "value": 0
+      }
+    },
+    {
+      "id": "U35-leading-zero-width6",
+      "bytes": [
+        252,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "width": 6,
+        "value": 0
+      }
+    },
+    {
+      "id": "U36-leading-zero-width7",
+      "bytes": [
+        253,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "width": 7,
+        "value": 0
+      }
+    },
+    {
+      "id": "U37-leading-zero-width8",
+      "bytes": [
+        254,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "width": 8,
+        "value": 0
+      }
+    },
+    {
+      "id": "U38-leading-zero-width9",
+      "bytes": [
+        255,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "width": 9,
+        "value": 0
+      }
+    },
+    {
+      "id": "U39-signed-max",
+      "bytes": [
+        255,
+        127,
+        255,
+        255,
+        255,
+        255,
+        255,
+        255,
+        255
+      ],
+      "expected": {
+        "ok": true,
+        "width": 9,
+        "value": 9223372036854775807
+      }
+    },
+    {
+      "id": "U40-high-bit",
+      "bytes": [
+        255,
+        128,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "width": 9,
+        "value": 9223372036854775808
+      }
+    },
+    {
+      "id": "U41-u64-max-minus-one",
+      "bytes": [
+        255,
+        255,
+        255,
+        255,
+        255,
+        255,
+        255,
+        255,
+        254
+      ],
+      "expected": {
+        "ok": true,
+        "width": 9,
+        "value": 18446744073709551614
+      }
+    },
+    {
+      "id": "U42-u64-max",
+      "bytes": [
+        255,
+        255,
+        255,
+        255,
+        255,
+        255,
+        255,
+        255,
+        255
+      ],
+      "expected": {
+        "ok": true,
+        "width": 9,
+        "value": 18446744073709551615
+      }
+    },
+    {
+      "id": "U43-F8-no-payload",
+      "bytes": [
+        248
+      ],
+      "expected": {
+        "ok": false,
+        "width": 2,
+        "value": 0
+      }
+    },
+    {
+      "id": "U44-F9-no-payload",
+      "bytes": [
+        249
+      ],
+      "expected": {
+        "ok": false,
+        "width": 3,
+        "value": 0
+      }
+    },
+    {
+      "id": "U45-FA-no-payload",
+      "bytes": [
+        250
+      ],
+      "expected": {
+        "ok": false,
+        "width": 4,
+        "value": 0
+      }
+    },
+    {
+      "id": "U46-FB-no-payload",
+      "bytes": [
+        251
+      ],
+      "expected": {
+        "ok": false,
+        "width": 5,
+        "value": 0
+      }
+    },
+    {
+      "id": "U47-FC-no-payload",
+      "bytes": [
+        252
+      ],
+      "expected": {
+        "ok": false,
+        "width": 6,
+        "value": 0
+      }
+    },
+    {
+      "id": "U48-FD-no-payload",
+      "bytes": [
+        253
+      ],
+      "expected": {
+        "ok": false,
+        "width": 7,
+        "value": 0
+      }
+    },
+    {
+      "id": "U49-FE-no-payload",
+      "bytes": [
+        254
+      ],
+      "expected": {
+        "ok": false,
+        "width": 8,
+        "value": 0
+      }
+    },
+    {
+      "id": "U50-FF-no-payload",
+      "bytes": [
+        255
+      ],
+      "expected": {
+        "ok": false,
+        "width": 9,
+        "value": 0
+      }
+    },
+    {
+      "id": "U51-F9-partial",
+      "bytes": [
+        249,
+        18
+      ],
+      "expected": {
+        "ok": false,
+        "width": 3,
+        "value": 18
+      }
+    },
+    {
+      "id": "U52-FA-first-partial",
+      "bytes": [
+        250,
+        18
+      ],
+      "expected": {
+        "ok": false,
+        "width": 4,
+        "value": 18
+      }
+    },
+    {
+      "id": "U53-FA-second-partial",
+      "bytes": [
+        250,
+        18,
+        52
+      ],
+      "expected": {
+        "ok": false,
+        "width": 4,
+        "value": 4660
+      }
+    },
+    {
+      "id": "U54-FE-four-partial",
+      "bytes": [
+        254,
+        18,
+        52,
+        86,
+        120
+      ],
+      "expected": {
+        "ok": false,
+        "width": 8,
+        "value": 305419896
+      }
+    },
+    {
+      "id": "U55-FF-one-partial",
+      "bytes": [
+        255,
+        1
+      ],
+      "expected": {
+        "ok": false,
+        "width": 9,
+        "value": 1
+      }
+    },
+    {
+      "id": "U56-FF-two-partial",
+      "bytes": [
+        255,
+        1,
+        2
+      ],
+      "expected": {
+        "ok": false,
+        "width": 9,
+        "value": 258
+      }
+    },
+    {
+      "id": "U57-FF-three-partial",
+      "bytes": [
+        255,
+        1,
+        2,
+        3
+      ],
+      "expected": {
+        "ok": false,
+        "width": 9,
+        "value": 66051
+      }
+    },
+    {
+      "id": "U58-FF-four-partial",
+      "bytes": [
+        255,
+        1,
+        2,
+        3,
+        4
+      ],
+      "expected": {
+        "ok": false,
+        "width": 9,
+        "value": 16909060
+      }
+    },
+    {
+      "id": "U59-FF-five-partial",
+      "bytes": [
+        255,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "expected": {
+        "ok": false,
+        "width": 9,
+        "value": 4328719365
+      }
+    },
+    {
+      "id": "U60-FF-six-partial",
+      "bytes": [
+        255,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "expected": {
+        "ok": false,
+        "width": 9,
+        "value": 1108152157446
+      }
+    },
+    {
+      "id": "U61-FF-seven-partial",
+      "bytes": [
+        255,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "expected": {
+        "ok": false,
+        "width": 9,
+        "value": 283686952306183
+      }
+    },
+    {
+      "id": "U62-FF-seven-FF-partial",
+      "bytes": [
+        255,
+        255,
+        255,
+        255,
+        255,
+        255,
+        255,
+        255
+      ],
+      "expected": {
+        "ok": false,
+        "width": 9,
+        "value": 72057594037927935
+      }
+    },
+    {
+      "id": "U63-long-zero-suffix",
+      "bytes": [
+        248,
+        0,
+        165,
+        255
+      ],
+      "expected": {
+        "ok": true,
+        "width": 2,
+        "value": 0
+      }
+    }
+  ],
+  "limits": [
+    "Cursor OK actions are exactly0/1/2/3. Invalid populated state returns ERR with action4; same-payload OK4 is a deliberate mutant.",
+    "All words and expected values are exact unsigned64-bit JSON integer literals. Readers must use integer parsing without floating-point roundtrips.",
+    "Uvarint widths and accumulated prefixes remain observable on ordinary refusal; no premature bias or shift is published when the next read is missing.",
+    "Pure decoder status/width/value accessor repeats are separate observations of one history, never independent new histories.",
+    "All proposed grammar, Core/caller admission, Reference/native runs and fault detection remain UNRUN."
+  ]
+}

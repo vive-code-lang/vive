@@ -1,0 +1,8 @@
+# PROPOSED spelling from surface/design/token-syntax/sketches.md.
+# No current grammar/admission or execution claim.
+fn backward_next(take populated state indexed count: word) -> action: word ! action
+  if populated == 0 return word(indexed == 0)
+  match state
+    0 => if count == 0 then 3 else 2
+    1 => 3
+    _ => fail 4
