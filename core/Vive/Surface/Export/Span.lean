@@ -13,10 +13,8 @@ private def frame (site : Site) (callee : ProcedureLayout) (spanIndex : Nat) :
   let base := "surface_span_frame_" ++ Identifier.component callee.name
   let mut name := base
   let mut attempt := 0
-  -- Generated identifiers are valid Core spellings. Any authored function that owns
-  -- such a spelling is indexed by that same name in the checked link environment.
-  let occupied := fun (n : String) => context.links.contains n || context.providers.contains n
-  while occupied name do
+  let occupied := context.physicalNames
+  while occupied.contains name do
     attempt := attempt+1
     name := base ++ "_" ++ toString attempt
   let out := callee.outputs.mapIdx fun i _ => s!"r{i}"

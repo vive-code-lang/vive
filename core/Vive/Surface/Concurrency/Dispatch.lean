@@ -47,10 +47,7 @@ private def arm (call : Expr) (eval : Expr → Emit Value) (worker : Token → E
 private def helperName (role : String) : Emit String := do
   let c ← read
   let parent := if c.layout.name.isEmpty then c.name else c.layout.name
-  let mut taken := c.reserved
-  for (key,layout) in c.links do taken := (taken.insert key).insert layout.name
-  for (key,plan) in c.providers do taken := (taken.insert key).insert plan.callee
-  for (name,_) in c.peers do taken := taken.insert name
+  let mut taken := c.physicalNames
   for d in (← get).helpers do
     if let some proc := d.procedure then taken := taken.insert proc.name
   let stem := parent ++ "_" ++ role

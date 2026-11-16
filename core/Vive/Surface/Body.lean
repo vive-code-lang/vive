@@ -390,7 +390,8 @@ structure ProcedureGroup where
 /-- A module declaration, or a package implementation of a shared declaration, supplies
     a typed body and its physical frame. Calls, refusals and publication use this layout. -/
 def compileProcedure (path : String) (types : TypeEnv) (fn : CheckedFunction) (layout : ProcedureLayout)
-    (links : Std.HashMap String ProcedureLayout) (providers : Std.HashMap String Provider.CallPlan := {}) :
+    (links : Std.HashMap String ProcedureLayout) (providers : Std.HashMap String Provider.CallPlan := {})
+    (procedureNames : Option (Std.HashSet String) := none) :
     Except String ProcedureGroup := do
   let start := fn.decl.name.toSite
   let body ← match fn.decl.value with
@@ -425,7 +426,7 @@ def compileProcedure (path : String) (types : TypeEnv) (fn : CheckedFunction) (l
     return [first:past]
   let c : Context := {
     path, name := fn.decl.name.text, peers := {}, reserved, result := layout.outputs[0]?.getD ""
-    assigned, types, fn := some fn, layout, links, providers
+    assigned, types, fn := some fn, layout, links, providers, procedureNames
   }
   let (entryChecks,b) ← (compile.run c).run {}
   let locals := if b.locals.isEmpty then #[] else #[{number := start.line,column := start.column,words := "locals"::b.locals.toList : Line}]

@@ -68,8 +68,19 @@ structure Context where
   layout : ProcedureLayout := {}
   links : Std.HashMap String ProcedureLayout := {}
   providers : Std.HashMap String Provider.CallPlan := {}
+  /-- Supplied for complete source modules; includes loaded provider symbols that
+      have no standalone Surface binding. Other callers use their physical layouts. -/
+  procedureNames : Option (Std.HashSet String) := none
   failure : Option String := none
   deriving Inhabited
+
+def Context.physicalNames (c : Context) : Std.HashSet String := Id.run do
+  if let some occupied := c.procedureNames then return occupied
+  let mut names := c.reserved
+  for (n,l) in c.links do names := (names.insert n).insert l.name
+  for (n,p) in c.providers do names := (names.insert n).insert p.callee
+  for (n,_) in c.peers do names := names.insert n
+  return names
 
 structure Build where
   vars : Std.HashMap String Binding := {}
