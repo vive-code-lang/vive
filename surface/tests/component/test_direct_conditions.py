@@ -30,7 +30,10 @@ class DirectConditions(unittest.TestCase):
                 'pub less(a:N,b:N)->Bool {value:=a<b;return value;}')
             checked=load(source)
             text,_=Emitter(checked).program_export('less')
-            self.assertGreaterEqual(text.count('jump '),3)
+            # A materialized comparison can be branchless. Its selected word
+            # must still encode the complete Boolean value, independently of
+            # how many control-flow joins the emitter chooses.
+            self.assertRegex(text, r'(?m)^  select\.lt \w+ \w+ \w+ 1 0$')
 
     def test_all_public_APIs_are_exact_prechange_contracts(self):
         # No store, loop or condition appears in this control. Body changes
