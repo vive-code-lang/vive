@@ -2998,5 +2998,15 @@
       "inventory": "docs/artifacts/inventories/consuming-variant-linux.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "consuming-variant-authoring-controls": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "consuming-variant-authoring-controls-20261116.tar.gz",
+      "bytes": 589447,
+      "directory": ".research-cache/evidence/pattern-in-scope/consuming-variant-authoring-controls-20261116",
+      "inventory": "docs/artifacts/inventories/consuming-variant-authoring-controls.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }

@@ -40,10 +40,14 @@ Only the two Core import lines changed during relocation. The maintained paths a
 
 The original Source count loses to Core. Removing its optional private Report and15-arm encoder reduces avoidable authored overhead. It also trades named internal constructors/payload structure for numeric tag/code positions, and immediate selection omits the original stored-carrier demonstration. Neither stronger internal guarantee is claimed preserved; original feature controls remain intact. The observed scalar policies match only the finite contexts above. This smaller spelling still does **not** meet the minimum2x gate; complete editing, retrieval, diagnostics, provider work and whole-agent costs remain open.
 
-## Pending raw evidence and replay limits
+## Retained raw evidence and replay limits
 
-Raw evidence is **not retained in a private release yet**. Current scratch root: `/tmp/vive-uncertainty-core-control-20261116`. Preserve `admission-first.*`, `control-first.vive`, `runtime-development/`, `strong-first-admission/`, `strong-runtime-development/`, `strong-runtime-development-r2/`, the first corrected Core/script snapshots, and the development wrappers/actor copies. The first failed runtime has no native observations; the final r2 report and actual.exit are authoritative for the115-command run. Counts include source hashes. Relocation check receipts are `core-{original,corrected}-relocated.*`.
+Raw evidence is privately retained: [retention summary](../../../docs/research/results/consuming-variant-authoring-controls.json).
+Restore with `python3 scripts/artifacts.py restore consuming-variant-authoring-controls --from release`;
+fresh download, exact inventory, isolated restore and original/restored optimized
+saved inspection all exit 0. The asset keeps first failures, the bad original
+Core counterexample and the separate post-intake comparison intact. Current scratch root: `/tmp/vive-uncertainty-core-control-20261116`. Preserve `admission-first.*`, `control-first.vive`, `runtime-development/`, `strong-first-admission/`, `strong-runtime-development/`, `strong-runtime-development-r2/`, the first corrected Core/script snapshots, and the development wrappers/actor copies. The first failed runtime has no native observations; the final r2 report and actual.exit are authoritative for the115-command run. Counts include source hashes. Relocation check receipts are `core-{original,corrected}-relocated.*`.
 
-Root owns later release/restore qualification and integration. Before replay, verify the source/provider/tool identities and frozen manual fixtures; use the same actual provider and explicit foreign-module grant. No Source output may be used to reconstruct the hand-authored Core baseline. This study does not modify the language or select a numeric-tag default.
+Root owns integration and any later runtime qualification. Before replay, verify the source/provider/tool identities and frozen manual fixtures; use the same actual provider and explicit foreign-module grant. No Source output may be used to reconstruct the hand-authored Core baseline. This study does not modify the language or select a numeric-tag default.
 
 Suggested integration subject: `test(surface): preserve consuming variant authoring controls`.
