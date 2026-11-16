@@ -16,9 +16,11 @@ surface -> sample {
 end
 
 private proc pack24 in sample:word bias:word ok = err =
-  shr sample sample 8
-  xor sample sample bias
-  return ok
+surface frame {
+  sample = sample >> 8;
+  sample = sample ^ bias;
+  return ok;
+}
 end
 
 map pcm_u8 u8 u8 bits with word

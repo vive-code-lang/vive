@@ -6,21 +6,26 @@ private table sample_rates u32
 end
 
 proc wv_standard_rate in rate:word ok = err =
-  call sample_rates rate ?
-  return ok
+surface frame {
+  invoke sample_rates(rate) ?;
+  return ok;
+}
 end
 
 # The file demuxer reads the leading three bytes. The codec requires this
 # metadata record to contain exactly one unsigned 24-bit sample rate.
 proc wv_custom_rate in data:bytes exact:word hz?:word ok = hz err =
-  locals size:word low:word high:word
-  bytes.len size data
-  le 3 size ?
-  eq exact 0 -> read exact_width
-exact_width: eq size 3 ?
-read: bytes.read low data 0 u16le ?
-  bytes.read high data 2 u8 ?
-  shl high high 16
-  or hz high low
-  return ok
+surface frame {
+  let size:word, low:word, high:word;
+  size = data.len;
+  guard 3 <= size;
+  if exact != 0 {
+    guard size == 3;
+  }
+  low = data.u16le[0];
+  high = data.u8[2];
+  shl(high, high, 16);
+  hz = high | low;
+  return ok;
+}
 end

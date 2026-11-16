@@ -20,66 +20,85 @@ private foreign trusted nounwind proc dsd_plane c ff_vive_wv_dsd_plane in job:wo
 private foreign trusted nounwind proc keep_extra c ff_vive_wv_extra_state in job:word has:word ok = err =
 
 private proc term_list in job:word data:bytes pred:mutbytes terms:word present:word ok = err =
-  locals count?:word
-  call wv_term_fields data pred count -> supplied invalid
-supplied: set terms count
-  set present 1
-  jump store
-invalid: set terms 0
-  set present 0
-  call trace job 4 0 0 ?
-store: call terms_state job terms ?
-  return ok
+surface frame {
+  let count:word;
+  invoke wv_term_fields(data, pred, count) -> supplied, invalid;
+supplied:
+  terms = count;
+  present = 1;
+  goto store;
+invalid:
+  terms = 0;
+  present = 0;
+  invoke trace(job, 4, 0, 0) ?;
+store:
+  invoke terms_state(job, terms) ?;
+  return ok;
+}
 end
 
 private proc weight_list in job:word data:bytes pred:mutbytes terms:word stereo:word got_terms:word ready:word ok = err =
-  eq got_terms 0 else decode
-  jump refused
-decode: call wv_weight_fields data pred terms stereo else refused
-  set ready 1
-  return ok
-refused: set ready 0
-  call trace job 5 0 0 ?
-  return ok
+surface frame {
+  guard got_terms == 0 else decode;
+  goto refused;
+decode:
+  invoke wv_weight_fields(data, pred, terms, stereo) else refused;
+  ready = 1;
+  return ok;
+refused:
+  ready = 0;
+  invoke trace(job, 5, 0, 0) ?;
+  return ok;
+}
 end
 
 private proc history_list in job:word data:bytes pred:mutbytes terms:word stereo:word got_terms:word ready:word ok = err =
-  eq got_terms 0 else decode
-  jump refused
-decode: call wv_history_fields data pred terms stereo else refused
-  set ready 1
-  return ok
-refused: set ready 0
-  call trace job 6 0 0 ?
-  return ok
+surface frame {
+  guard got_terms == 0 else decode;
+  goto refused;
+decode:
+  invoke wv_history_fields(data, pred, terms, stereo) else refused;
+  ready = 1;
+  return ok;
+refused:
+  ready = 0;
+  invoke trace(job, 6, 0, 0) ?;
+  return ok;
+}
 end
 
 private proc integer_record in job:word data:bytes bits:word shift:word mask_and:word mask_or:word ok = err =
-  locals b?:word s?:word a?:word o?:word why?:word detail?:word event:word
-  call wv_integer_fields data bits shift mask_and mask_or b s a o why detail ?
-  set bits b
-  set shift s
-  set mask_and a
-  set mask_or o
-  call int_state job bits shift mask_and mask_or ?
-  eq why 0 -> done diagnose
-diagnose: add event why 8
-  call trace job event detail 0 ?
-done: return ok
+surface frame {
+  let b:word, s:word, a:word, o:word, why:word, detail:word, event:word;
+  invoke wv_integer_fields(data, bits, shift, mask_and, mask_or, b, s, a, o, why, detail) ?;
+  bits = b;
+  shift = s;
+  mask_and = a;
+  mask_or = o;
+  invoke int_state(job, bits, shift, mask_and, mask_or) ?;
+  if why != 0 {
+    event = why +% 8;
+    invoke trace(job, event, detail, 0) ?;
+  }
+  return ok;
+}
 end
 
 private proc float_record in job:word data:bytes flags:word shift:word max_exp:word ready:word ok = err =
-  locals f?:word s?:word m?:word r?:word why?:word detail?:word event:word
-  call wv_float_fields data flags shift max_exp ready f s m r why detail ?
-  set flags f
-  set shift s
-  set max_exp m
-  set ready r
-  call float_state job flags shift max_exp ?
-  eq why 0 -> done diagnose
-diagnose: add event why 11
-  call trace job event detail 0 ?
-done: return ok
+surface frame {
+  let f:word, s:word, m:word, r:word, why:word, detail:word, event:word;
+  invoke wv_float_fields(data, flags, shift, max_exp, ready, f, s, m, r, why, detail) ?;
+  flags = f;
+  shift = s;
+  max_exp = m;
+  ready = r;
+  invoke float_state(job, flags, shift, max_exp) ?;
+  if why != 0 {
+    event = why +% 11;
+    invoke trace(job, event, detail, 0) ?;
+  }
+  return ok;
+}
 end
 
 private proc physical_extent in available:word at:word size:word padding:word capacity?:word ok = capacity err =
@@ -96,163 +115,205 @@ end
 # field at its own cursor preserves the last such record, and a damaged
 # optional field can no longer consume its successor.
 proc wv_scan_fields in job:word data:bytes pred:mutbytes entropy:mutbytes logical:word stereo:word hybrid:word bitrate:word pcm_mode:word modulation:word samples:word float_flags:word float_shift:word float_max:word padding:word invalid:word channels?:word mask?:word custom?:word factor?:word mode?:word dsd?:word status?:word ok = channels mask custom factor mode dsd status err =
-  locals available:word at:word raw?:word begin?:word size?:word padded?:word next?:word code?:word tag:word terms:word got_terms:word got_weight:word got_history:word got_entropy:word got_hybrid:word got_float:word got_pcm:word got_dsd:word got_extra:word bits:word shift:word mask_and:word mask_or:word chan:word speakers:word rate:word multiply:word kind:word extra_size:word side_bits:word value:word expected:word extent?:word crc?:word c?:word flag?:word why?:word detail?:word kept?:word short_side?:word rc:word floating:word
-  bytes.len available data
-  le logical available ?
-  le 12 logical ?
-  select.eq floating pcm_mode 2 1 0
-  set at 12
-  set terms 0
-  set got_terms 0
-  set got_weight 0
-  set got_history 0
-  set got_entropy 0
-  set got_hybrid 0
-  set got_float 0
-  set got_pcm 0
-  set got_dsd 0
-  set got_extra 0
-  set bits 0
-  set shift 0
-  set mask_and 0
-  set mask_or 0
-  set chan 0
-  set speakers 0
-  set rate 0
-  set multiply 1
-  set kind 0
-  set extra_size 0
-  set rc 0
-record: lt at logical else admitted
-  call wv_record data[0,logical] at raw begin size padded next code ?
-  eq code 0 else damaged_header
-  and tag raw 63
-  le tag 6 -> decorrelation higher
-decorrelation: eq tag 2 -> term weights_tag
-weights_tag: eq tag 3 -> weights history_tag
-history_tag: eq tag 4 -> history entropy_tag
-entropy_tag: eq tag 5 -> medians hybrid_tag
-hybrid_tag: eq tag 6 -> hybrid_profile advance
-term: call term_list job data[begin,size] pred terms got_terms ?
-  jump advance
-weights: call weight_list job data[begin,size] pred terms stereo got_terms got_weight ?
-  jump advance
-history: call history_list job data[begin,size] pred terms stereo got_terms got_history ?
-  jump advance
-medians: call wv_median_fields data[begin,size] entropy stereo -> med_ok med_bad
-med_ok: set got_entropy 1
-  jump advance
-med_bad: set got_entropy 0
-  add expected stereo 1
-  mul expected expected 6
-  call trace job 7 expected size ?
-  jump advance
-hybrid_profile: call wv_hybrid_fields data[begin,size] entropy stereo bitrate -> hybrid_ok hybrid_bad
-hybrid_ok: set got_hybrid 1
-  jump advance
-hybrid_bad: set got_hybrid 0
-  call trace job 8 0 0 ?
-  jump advance
-higher: eq tag 8 -> floating_point integer_tag
-integer_tag: eq tag 9 -> integer primary_tag
-primary_tag: eq tag 10 -> primary correction_tag
-correction_tag: eq tag 12 -> correction channel_tag
-channel_tag: eq tag 13 -> channel one_bit_tag
-one_bit_tag: eq tag 14 -> one_bit rate_tag
-rate_tag: eq tag 0x27 -> sample_rate advance
-integer: call integer_record job data[begin,size] bits shift mask_and mask_or ?
-  jump advance
-floating_point: call float_record job data[begin,size] float_flags float_shift float_max got_float ?
-  jump advance
-primary: call physical_extent available begin size padding extent ?
-  call pcm_plane job begin size extent c ?
-  drop extent
-  eq c 0 else native_error
-  drop c
-  set got_pcm 1
-  jump advance
-correction: lt 4 size else short_correction
-  call physical_extent available begin size padding extent ?
-  call wv_extra_checksum data[begin,extent] crc ?
-  call correction_plane job begin size c ?
-  eq c 0 else native_error
-  drop c
-  call install_correction job extent crc ?
-  drop extent
-  drop crc
-  set got_extra 1
-  set extra_size size
-  jump advance
-short_correction: call trace job 14 size 0 ?
-  jump advance
-channel: call wv_channel_info data[begin,size] speakers c flag detail why else channel_error
-  set chan c
-  set speakers flag
-  drop c
-  drop flag
-  drop detail
-  eq why 0 -> unknown_channel channel_ok
-unknown_channel: call trace job 16 size 0 ?
-channel_ok: drop why
-  jump advance
-channel_error: call trace job 15 0 0 ?
-  jump invalid_record
-one_bit: call wv_dsd_fields data[begin,size] c flag why ?
-  eq why 0 -> dsd_ready dsd_fault
-dsd_ready: set multiply c
-  set kind flag
-  drop c
-  drop flag
-  drop why
-  add value begin 2
-  sub expected size 2
-  call dsd_plane job value expected ?
-  set got_dsd 1
-  jump advance
-dsd_fault: eq why 1 -> dsd_short dsd_invalid
-dsd_short: drop c
-  drop flag
-  drop why
-  call trace job 17 size 0 ?
-  jump advance
-dsd_invalid: eq why 3 else invalid_record
-  call trace job 18 flag 0 ?
-  jump invalid_record
-sample_rate: call wv_custom_rate data[begin,size] 1 c else bad_rate
-  set rate c
-  drop c
-  jump advance
-bad_rate: call trace job 19 0 0 ?
-  jump invalid_record
-advance: set at next
-  drop raw
-  drop begin
-  drop size
-  drop padded
-  drop next
-  drop code
-  jump record
-damaged_header: call trace job code raw size ?
-admitted: set side_bits 0
-  eq got_extra 0 -> require side_length
-side_length: shl side_bits extra_size 3
-  sub side_bits side_bits 32
-require: call wv_metadata_finish got_terms got_weight got_history got_entropy got_hybrid got_float got_pcm got_dsd hybrid floating modulation got_extra side_bits samples bits stereo kept short_side why ?
-  call keep_extra job kept ?
-  eq short_side 0 -> required short_warning
-short_warning: call trace job 20 0 0 ?
-required: eq why 0 -> finish missing
-missing: add value why 20
-  call trace job value 0 0 ?
-invalid_record: set rc invalid
-  jump finish
-native_error: set rc c
-finish: set channels chan
-  set mask speakers
-  set custom rate
-  set factor multiply
-  set mode kind
-  set dsd got_dsd
-  set status rc
-  return ok
+surface frame {
+  let available:word, at:word, raw:word, begin:word, size:word, padded:word, next:word, code:word, tag:word, terms:word, got_terms:word, got_weight:word, got_history:word, got_entropy:word, got_hybrid:word, got_float:word, got_pcm:word, got_dsd:word, got_extra:word, bits:word, shift:word, mask_and:word, mask_or:word, chan:word, speakers:word, rate:word, multiply:word, kind:word, extra_size:word, side_bits:word, value:word, expected:word, extent:word, crc:word, c:word, flag:word, why:word, detail:word, kept:word, short_side:word, rc:word, floating:word;
+  available = data.len;
+  guard logical <= available;
+  guard 12 <= logical;
+  floating = pcm_mode == 2;
+  at = 12;
+  terms = 0;
+  got_terms = 0;
+  got_weight = 0;
+  got_history = 0;
+  got_entropy = 0;
+  got_hybrid = 0;
+  got_float = 0;
+  got_pcm = 0;
+  got_dsd = 0;
+  got_extra = 0;
+  bits = 0;
+  shift = 0;
+  mask_and = 0;
+  mask_or = 0;
+  chan = 0;
+  speakers = 0;
+  rate = 0;
+  multiply = 1;
+  kind = 0;
+  extra_size = 0;
+  rc = 0;
+record:
+  guard at < logical else admitted;
+  invoke wv_record(data[0,logical], at, raw, begin, size, padded, next, code) ?;
+  guard code == 0 else damaged_header;
+  tag = raw & 63;
+  if tag <= 6 {
+    if tag != 2 {
+      guard tag == 3 -> weights, history_tag;
+    history_tag:
+      guard tag == 4 -> history, entropy_tag;
+    entropy_tag:
+      guard tag == 5 -> medians, hybrid_tag;
+    hybrid_tag:
+      guard tag == 6 -> hybrid_profile, advance;
+    }
+    invoke term_list(job, data[begin,size], pred, terms, got_terms) ?;
+    goto advance;
+  weights:
+    invoke weight_list(job, data[begin,size], pred, terms, stereo, got_terms, got_weight) ?;
+    goto advance;
+  history:
+    invoke history_list(job, data[begin,size], pred, terms, stereo, got_terms, got_history) ?;
+    goto advance;
+  medians:
+    invoke wv_median_fields(data[begin,size], entropy, stereo) -> med_ok, med_bad;
+  med_ok:
+    got_entropy = 1;
+    goto advance;
+  med_bad:
+    got_entropy = 0;
+    expected = stereo +% 1;
+    expected = expected *% 6;
+    invoke trace(job, 7, expected, size) ?;
+    goto advance;
+  hybrid_profile:
+    invoke wv_hybrid_fields(data[begin,size], entropy, stereo, bitrate) -> hybrid_ok, hybrid_bad;
+  hybrid_ok:
+    got_hybrid = 1;
+    goto advance;
+  hybrid_bad:
+    got_hybrid = 0;
+    invoke trace(job, 8, 0, 0) ?;
+    goto advance;
+  }
+  if tag != 8 {
+    if tag != 9 {
+      guard tag == 10 -> primary, correction_tag;
+    correction_tag:
+      guard tag == 12 -> correction, channel_tag;
+    channel_tag:
+      guard tag == 13 -> channel, one_bit_tag;
+    one_bit_tag:
+      guard tag == 14 -> one_bit, rate_tag;
+    rate_tag:
+      guard tag == 0x27 -> sample_rate, advance;
+    }
+    invoke integer_record(job, data[begin,size], bits, shift, mask_and, mask_or) ?;
+    goto advance;
+  }
+  invoke float_record(job, data[begin,size], float_flags, float_shift, float_max, got_float) ?;
+  goto advance;
+primary:
+  invoke physical_extent(available, begin, size, padding, extent) ?;
+  invoke pcm_plane(job, begin, size, extent, c) ?;
+  drop(extent);
+  guard c == 0 else native_error;
+  drop(c);
+  got_pcm = 1;
+  goto advance;
+correction:
+  guard 4 < size else short_correction;
+  invoke physical_extent(available, begin, size, padding, extent) ?;
+  invoke wv_extra_checksum(data[begin,extent], crc) ?;
+  invoke correction_plane(job, begin, size, c) ?;
+  guard c == 0 else native_error;
+  drop(c);
+  invoke install_correction(job, extent, crc) ?;
+  drop(extent);
+  drop(crc);
+  got_extra = 1;
+  extra_size = size;
+  goto advance;
+short_correction:
+  invoke trace(job, 14, size, 0) ?;
+  goto advance;
+channel:
+  invoke wv_channel_info(data[begin,size], speakers, c, flag, detail, why) else channel_error;
+  chan = c;
+  speakers = flag;
+  drop(c);
+  drop(flag);
+  drop(detail);
+  if why == 0 {
+    invoke trace(job, 16, size, 0) ?;
+  }
+  drop(why);
+  goto advance;
+channel_error:
+  invoke trace(job, 15, 0, 0) ?;
+  goto invalid_record;
+one_bit:
+  invoke wv_dsd_fields(data[begin,size], c, flag, why) ?;
+  if why == 0 {
+    multiply = c;
+    kind = flag;
+    drop(c);
+    drop(flag);
+    drop(why);
+    value = begin +% 2;
+    expected = size -% 2;
+    invoke dsd_plane(job, value, expected) ?;
+    got_dsd = 1;
+    goto advance;
+  }
+  if why == 1 {
+    drop(c);
+    drop(flag);
+    drop(why);
+    invoke trace(job, 17, size, 0) ?;
+    goto advance;
+  }
+  guard why == 3 else invalid_record;
+  invoke trace(job, 18, flag, 0) ?;
+  goto invalid_record;
+sample_rate:
+  invoke wv_custom_rate(data[begin,size], 1, c) else bad_rate;
+  rate = c;
+  drop(c);
+  goto advance;
+bad_rate:
+  invoke trace(job, 19, 0, 0) ?;
+  goto invalid_record;
+advance:
+  at = next;
+  drop(raw);
+  drop(begin);
+  drop(size);
+  drop(padded);
+  drop(next);
+  drop(code);
+  goto record;
+damaged_header:
+  invoke trace(job, code, raw, size) ?;
+admitted:
+  side_bits = 0;
+  if got_extra != 0 {
+    shl(side_bits, extra_size, 3);
+    side_bits = side_bits -% 32;
+  }
+  invoke wv_metadata_finish(got_terms, got_weight, got_history, got_entropy, got_hybrid, got_float, got_pcm, got_dsd, hybrid, floating, modulation, got_extra, side_bits, samples, bits, stereo, kept, short_side, why) ?;
+  invoke keep_extra(job, kept) ?;
+  if short_side != 0 {
+    invoke trace(job, 20, 0, 0) ?;
+  }
+  guard why == 0 -> finish, missing;
+missing:
+  value = why +% 20;
+  invoke trace(job, value, 0, 0) ?;
+invalid_record:
+  rc = invalid;
+  goto finish;
+native_error:
+  rc = c;
+finish:
+  channels = chan;
+  mask = speakers;
+  custom = rate;
+  factor = multiply;
+  mode = kind;
+  dsd = got_dsd;
+  status = rc;
+  return ok;
+}
 end

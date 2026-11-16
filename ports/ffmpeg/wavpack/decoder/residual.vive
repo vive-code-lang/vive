@@ -6,198 +6,235 @@ import ../../../../core/std/bit_reader_le.vive
 # The cap consumes 33 one bits without a zero. An unterminated short tail
 # consumes its remaining bits before reporting refusal.
 private proc wv_unary in data:bytes pos:word value?:word ok = value err =
-  locals size:word room:word width:word
-  call bits_ones_le data pos 32 value else capped
-  return ok
+surface frame {
+  let size:word, room:word, width:word;
+  invoke bits_ones_le(data, pos, 32, value) else capped;
+  return ok;
 capped:
-  bytes.len size data
-  le size 0x1fffffffffffffff ?
-  shl size size 3
-  lt pos size ?
-  sub room size pos
-  select.lt width room 33 room 33
-  add pos pos width
-  eq width 33 ?
-  set value 33
-  return ok
+  size = data.len;
+  guard size <= 0x1fffffffffffffff;
+  shl(size, size, 3);
+  guard pos < size;
+  room = size -% pos;
+  select.lt(width, room, 33, room, 33);
+  pos = pos +% width;
+  guard width == 33;
+  value = 33;
+  return ok;
+}
 end
 
 # A unary extension stores the leading one implicitly.
 private proc wv_run in data:bytes pos:word limit:word n:word value?:word ok = value err =
-  locals width:word end:word low?:word high:word
-  lt n 2 -> small extended
-small: le pos limit ?
-  set value n
-  return ok
-extended: lt n 32 ?
-  sub width n 1
-  add end pos width
-  le end limit ?
-  call bits_read_le data pos width low ?
-  shl high 1 width
-  or value low high
-  return ok
+surface frame {
+  let width:word, end:word, low:word, high:word;
+  if n < 2 {
+    guard pos <= limit;
+    value = n;
+    return ok;
+  }
+  guard n < 32;
+  width = n -% 1;
+  end = pos +% width;
+  guard end <= limit;
+  invoke bits_read_le(data, pos, width, low) ?;
+  shl(high, 1, width);
+  value = low | high;
+  return ok;
+}
 end
 
 private proc wv_tail in data:bytes pos:word maximum:word value?:word ok = value err =
-  locals width:word cut:word n:word v?:word bit?:word
-  eq maximum 0 -> zero number
-number: clz width maximum
-  sub width 63 width
-  add n width 1
-  shl cut 1 n
-  sub cut cut maximum
-  sub cut cut 1
-  call bits_read_le data pos width v ?
-  and cut cut 0xffffffff
-  lt v cut -> done append
-append: call bits_read_le data pos 1 bit ?
-  shl n v 1
-  sub n n cut
-  add n n bit
-  and value n 0xffffffff
-  return ok
-done: set value v
-  return ok
-zero: set value 0
-  return ok
+surface frame {
+  let width:word, cut:word, n:word, v:word, bit:word;
+  if maximum != 0 {
+    clz(width, maximum);
+    width = 63 -% width;
+    n = width +% 1;
+    shl(cut, 1, n);
+    cut = cut -% maximum;
+    cut = cut -% 1;
+    invoke bits_read_le(data, pos, width, v) ?;
+    cut = cut & 0xffffffff;
+    if !(v < cut) {
+      invoke bits_read_le(data, pos, 1, bit) ?;
+      shl(n, v, 1);
+      n = n -% cut;
+      n = n +% bit;
+      value = n & 0xffffffff;
+      return ok;
+    }
+    value = v;
+    return ok;
+  }
+  value = 0;
+  return ok;
+}
 end
 
 # Per-channel state occupies seven 32-bit words. The wire adapter installs it
 # once from the FFmpeg metadata before either channel starts reading values.
 private proc level_decay in level:word value?:word ok = value err =
-  locals x:word
-  add x level 128
-  sar value x 8 32
-  return ok
+surface frame {
+  let x:word;
+  x = level +% 128;
+  sar(value, x, 8, 32);
+  return ok;
+}
 end
 
 private proc wv_bitrate in state:mutbytes at:word rate?:word level?:word ok = rate level err =
-  locals off:word acc:word delta:word sum:word slow:word decay?:word
-  add off at 20
-  bytes.read acc state off u32le ?
-  add off at 24
-  bytes.read delta state off u32le ?
-  add sum acc delta
-  le sum 0xffffffff ?
-  add off at 20
-  bytes.write state off u32le sum ?
-  add off at 12
-  bytes.read slow state off u32le ?
-  call level_decay slow decay ?
-  shr rate sum 16
-  set level decay
-  return ok
+surface frame {
+  let off:word, acc:word, delta:word, sum:word, slow:word, decay:word;
+  off = at +% 20;
+  acc = state.u32le[off];
+  off = at +% 24;
+  delta = state.u32le[off];
+  sum = acc +% delta;
+  guard sum <= 0xffffffff;
+  off = at +% 20;
+  state.u32le[off] = sum;
+  off = at +% 12;
+  slow = state.u32le[off];
+  invoke level_decay(slow, decay) ?;
+  rate = sum >> 16;
+  level = decay;
+  return ok;
+}
 end
 
 private proc install_limit in state:mutbytes at:word mode:word bitrate:word level:word ok = err =
-  locals off:word input:word value?:word sign:word
-  eq mode 0 -> plain adaptive
-plain: set input bitrate
-  jump decode
-adaptive: sub input level bitrate
-  add input input 256
-  sext input input 32
-  shr sign input 63
-  eq sign 0 else none
-  lt 0 input -> decode none
-none: set off 16
-  add off off at
-  bytes.write state off u32le 0 ?
-  return ok
-decode: call wv_exp2 input value ?
-  add off at 16
-  bytes.write state off u32le value ?
-  return ok
+surface frame {
+  let off:word, input:word, value:word, sign:word;
+  if mode == 0 {
+    input = bitrate;
+    goto decode;
+  }
+  input = level -% bitrate;
+  input = input +% 256;
+  sext(input, input, 32);
+  sign = input >> 63;
+  guard sign == 0 else none;
+  guard 0 < input -> decode, none;
+none:
+  off = 16;
+  off = off +% at;
+  state.u32le[off] = 0;
+  return ok;
+decode:
+  invoke wv_exp2(input, value) ?;
+  off = at +% 16;
+  state.u32le[off] = value;
+  return ok;
+}
 end
 
 private proc wv_error_limits in state:mutbytes stereo:word hybrid_rate:word ok = err =
-  locals left?:word ll?:word right?:word rl?:word l:word r:word bal:word sign:word n:word
-  call wv_bitrate state 0 left ll ?
-  set l left
-  eq stereo 0 -> lone pair
-lone: call install_limit state 0 hybrid_rate l ll ?
-  return ok
-pair: call wv_bitrate state 28 right rl ?
-  set r right
-  eq hybrid_rate 0 -> save balance
-balance: sub bal rl ll
-  add bal bal r
-  add bal bal 1
-  sar bal bal 1 32
-  shr sign bal 63
-  eq sign 0 -> plus minus
-plus: lt l bal -> right_only split
-minus: sub n 0 bal
-  lt l n -> left_only split
-right_only: shl r l 1
-  set l 0
-  jump save
-left_only: shl l l 1
-  set r 0
-  jump save
-split: add r l bal
-  sub l l bal
-save: call install_limit state 0 hybrid_rate l ll ?
-  call install_limit state 28 hybrid_rate r rl ?
-  return ok
+surface frame {
+  let left:word, ll:word, right:word, rl:word, l:word, r:word, bal:word, sign:word, n:word;
+  invoke wv_bitrate(state, 0, left, ll) ?;
+  l = left;
+  if stereo == 0 {
+    invoke install_limit(state, 0, hybrid_rate, l, ll) ?;
+    return ok;
+  }
+  invoke wv_bitrate(state, 28, right, rl) ?;
+  r = right;
+  guard hybrid_rate == 0 -> save, balance;
+balance:
+  bal = rl -% ll;
+  bal = bal +% r;
+  bal = bal +% 1;
+  sar(bal, bal, 1, 32);
+  sign = bal >> 63;
+  if sign == 0 {
+    guard l < bal -> right_only, split;
+  }
+  n = 0 -% bal;
+  guard l < n -> left_only, split;
+right_only:
+  shl(r, l, 1);
+  l = 0;
+  goto save;
+left_only:
+  shl(l, l, 1);
+  r = 0;
+  goto save;
+split:
+  r = l +% bal;
+  l = l -% bal;
+save:
+  invoke install_limit(state, 0, hybrid_rate, l, ll) ?;
+  invoke install_limit(state, 28, hybrid_rate, r, rl) ?;
+  return ok;
+}
 end
 
 # Updating a median divides a signed 32-bit numerator toward zero. Each
 # threshold has a power-of-two divisor (128, 64 or 32).
 private proc median in channel:mutbytes index:word increase:word threshold?:word ok = threshold err =
-  locals off:word raw:word shift:word divisor:word update:word sign:word v:word bias:word base:word
-  shl off index 2
-  bytes.read raw channel off u32le ?
-  sar base raw 4 32
-  add base base 1
-  sub shift 7 index
-  shl divisor 1 shift
-  add update raw divisor
-  eq increase 0 -> dec numerator
-dec: sub update update 2
-numerator: sext update update 32
-  shr sign update 63
-  sub bias divisor 1
-  select.eq bias sign 0 0 bias
-  add update update bias
-  sar update update shift 32
-  eq increase 0 -> subtract add_value
-subtract: shl update update 1
-  sub v raw update
-  jump store
-add_value: mul update update 5
-  add v raw update
-store: bytes.write channel off u32le v ?
-  and threshold base 0xffffffff
-  return ok
+surface frame {
+  let off:word, raw:word, shift:word, divisor:word, update:word, sign:word, v:word, bias:word, base:word;
+  shl(off, index, 2);
+  raw = channel.u32le[off];
+  sar(base, raw, 4, 32);
+  base = base +% 1;
+  shift = 7 -% index;
+  shl(divisor, 1, shift);
+  update = raw +% divisor;
+  if increase == 0 {
+    update = update -% 2;
+  }
+  sext(update, update, 32);
+  sign = update >> 63;
+  bias = divisor -% 1;
+  select.eq(bias, sign, 0, 0, bias);
+  update = update +% bias;
+  sar(update, update, shift, 32);
+  if increase == 0 {
+    shl(update, update, 1);
+    v = raw -% update;
+    goto store;
+  }
+  update = update *% 5;
+  v = raw +% update;
+store:
+  channel.u32le[off] = v;
+  threshold = base & 0xffffffff;
+  return ok;
+}
 end
 
 private proc wv_range in channel:mutbytes symbol:word base?:word addition?:word ok = base addition err =
-  locals m0?:word m1?:word m2?:word up:word low:word n:word span:word
-  select.eq up symbol 0 0 1
-  call median channel 0 up m0 ?
-  eq symbol 0 -> zero second
-zero: set low 0
-  set span m0
-  jump end
-second: select.eq up symbol 1 0 1
-  call median channel 1 up m1 ?
-  eq symbol 1 -> one third
-one: set low m0
-  set span m1
-  jump end
-third: select.eq up symbol 2 0 1
-  call median channel 2 up m2 ?
-  add low m0 m1
-  sub n symbol 2
-  mul n n m2
-  add low low n
-  set span m2
-end: and base low 0xffffffff
-  sub span span 1
-  and addition span 0xffffffff
-  return ok
+surface frame {
+  let m0:word, m1:word, m2:word, up:word, low:word, n:word, span:word;
+  select.eq(up, symbol, 0, 0, 1);
+  invoke median(channel, 0, up, m0) ?;
+  if symbol == 0 {
+    low = 0;
+    span = m0;
+    goto end;
+  }
+  select.eq(up, symbol, 1, 0, 1);
+  invoke median(channel, 1, up, m1) ?;
+  if symbol == 1 {
+    low = m0;
+    span = m1;
+    goto end;
+  }
+  select.eq(up, symbol, 2, 0, 1);
+  invoke median(channel, 2, up, m2) ?;
+  low = m0 +% m1;
+  n = symbol -% 2;
+  n = n *% m2;
+  low = low +% n;
+  span = m2;
+end:
+  base = low & 0xffffffff;
+  span = span -% 1;
+  addition = span & 0xffffffff;
+  return ok;
+}
 end
 
 private proc midpoint in base:word span:word out?:word ok = out err =
@@ -207,122 +244,150 @@ surface {
 end
 
 private proc wv_midpoint in data:bytes pos:word limit:word base:word addend:word allowed:word value?:word ok = value err =
-  locals mid?:word bit?:word a:word b:word room:word
-  xor b allowed 0x80000000
-loop: call midpoint base addend mid ?
-  xor a addend 0x80000000
-  lt b a -> narrow done
-narrow: lt pos limit ?
-  call bits_read_le data pos 1 bit ?
-  sub room mid base
-  eq bit 0 -> lower upper
-upper: sub addend addend room
-  and addend addend 0xffffffff
-  set base mid
-  jump next
-lower: sub addend room 1
-  and addend addend 0xffffffff
-next: drop bit
-  drop mid
-  jump loop
-done: set value mid
-  return ok
+surface frame {
+  let mid:word, bit:word, a:word, b:word, room:word;
+  b = allowed ^ 0x80000000;
+loop:
+  invoke midpoint(base, addend, mid) ?;
+  a = addend ^ 0x80000000;
+  if b < a {
+    guard pos < limit;
+    invoke bits_read_le(data, pos, 1, bit) ?;
+    room = mid -% base;
+    if bit != 0 {
+      addend = addend -% room;
+      addend = addend & 0xffffffff;
+      base = mid;
+      goto next;
+    }
+    addend = room -% 1;
+    addend = addend & 0xffffffff;
+  next:
+    drop(bit);
+    drop(mid);
+    goto loop;
+  }
+  value = mid;
+  return ok;
+}
 end
 
 # One channel keeps its three median estimates, level, error limit and bitrate in 28 bytes.
 private proc decode_channel in data:bytes channel:mutbytes pos:word limit:word symbol:word hybrid_rate:word sample?:word ok = sample err =
-  locals base?:word span?:word allowed:word value?:word ret:word sign?:word level:word decay?:word logarithm?:word
-  call wv_range channel symbol base span ?
-  bytes.read allowed channel 16 u32le ?
-  eq allowed 0 -> tail midpoint
-tail: call wv_tail data pos span value ?
-  add ret base value
-  and ret ret 0xffffffff
-  lt pos limit ?
-  jump sign
-midpoint: call wv_midpoint data pos limit base span allowed value ?
-  set ret value
-sign: call bits_read_le data pos 1 sign ?
-  eq hybrid_rate 0 -> sign_value slow
-slow: bytes.read level channel 12 u32le ?
-  call wv_log2 ret logarithm ?
-  call level_decay level decay ?
-  add level level logarithm
-  sub level level decay
-  bytes.write channel 12 u32le level ?
-sign_value: eq sign 0 -> done complement
-complement: xor ret ret 0xffffffff
-done: and sample ret 0xffffffff
-  return ok
+surface frame {
+  let base:word, span:word, allowed:word, value:word, ret:word, sign:word, level:word, decay:word, logarithm:word;
+  invoke wv_range(channel, symbol, base, span) ?;
+  allowed = channel.u32le[16];
+  if allowed == 0 {
+    invoke wv_tail(data, pos, span, value) ?;
+    ret = base +% value;
+    ret = ret & 0xffffffff;
+    guard pos < limit;
+    goto sign;
+  }
+  invoke wv_midpoint(data, pos, limit, base, span, allowed, value) ?;
+  ret = value;
+sign:
+  invoke bits_read_le(data, pos, 1, sign) ?;
+  if hybrid_rate != 0 {
+    level = channel.u32le[12];
+    invoke wv_log2(ret, logarithm) ?;
+    invoke level_decay(level, decay) ?;
+    level = level +% logarithm;
+    level = level -% decay;
+    channel.u32le[12] = level;
+  }
+  if sign != 0 {
+    ret = ret ^ 0xffffffff;
+  }
+  sample = ret & 0xffffffff;
+  return ok;
+}
 end
 
 proc wv_residual in data:bytes state:mutbytes start:word limit:word channel:word stereo:word hybrid:word hybrid_rate:word sample?:word next?:word last?:word ok = sample next last err =
-  locals pos:word at:word m0:word m1:word zero:word one:word zeros:word unary?:word extension?:word symbol:word bit:word off:word level:word decay?:word i:word
-  set pos start
-  le channel stereo else stop
-  le stereo 1 else stop
-  mul at channel 28
-  bytes.read zero state 56 u32le else stop
-  bytes.read one state 60 u32le else stop
-  bytes.read m0 state 0 u32le else stop
-  le 2 m0 -> prefix check_right
-check_right: bytes.read m1 state 28 u32le else stop
-  le 2 m1 -> prefix pending
-pending: or bit zero one
-  eq bit 0 else prefix
-  bytes.read zeros state 64 u32le else stop
-  eq zeros 0 -> read_zeros count_zeros
-count_zeros: sub zeros zeros 1
-  bytes.write state 64 u32le zeros else stop
-  eq zeros 0 -> prefix zero_sample
-read_zeros: call wv_unary data pos unary else stop
-  call wv_run data pos limit unary extension else stop
-  set zeros extension
-  bytes.write state 64 u32le zeros else stop
-  drop unary
-  drop extension
-  eq zeros 0 -> prefix reset_medians
-reset_medians: set i 0
-clear: bytes.write state i u32le 0 else stop
-  add off i 28
-  bytes.write state off u32le 0 else stop
-  add i i 4
-  lt i 12 -> clear zero_sample
-zero_sample: add off at 12
-  bytes.read level state off u32le else stop
-  call level_decay level decay else stop
-  sub level level decay
-  bytes.write state off u32le level else stop
-  set sample 0
-  jump publish
-prefix: eq zero 0 -> unary_code already_zero
-already_zero: set symbol 0
-  bytes.write state 56 u32le 0 else stop
-  jump got_symbol
-unary_code: call wv_unary data pos unary else stop
-  le pos limit else stop
-  set symbol unary
-  eq symbol 16 -> escape parity
-escape: drop unary
-  call wv_unary data pos unary else stop
-  call wv_run data pos limit unary extension else stop
-  add symbol symbol extension
-parity: and bit symbol 1
-  bytes.write state 60 u32le bit else stop
-  xor bit bit 1
-  bytes.write state 56 u32le bit else stop
-  sar symbol symbol 1 32
-  add symbol symbol one
-  and symbol symbol 0xffffffff
-got_symbol: eq hybrid 0 -> range first_channel
-first_channel: eq channel 0 else range
-  call wv_error_limits state stereo hybrid_rate else stop
-range: call decode_channel data state[at,28] pos limit symbol hybrid_rate sample else stop
-publish: set next pos
-  set last 0
-  return ok
-stop: set sample 0
-  set next pos
-  select.lt last pos limit 1 3
-  return ok
+surface frame {
+  let pos:word, at:word, m0:word, m1:word, zero:word, one:word, zeros:word, unary:word, extension:word, symbol:word, bit:word, off:word, level:word, decay:word, i:word;
+  pos = start;
+  guard channel <= stereo else stop;
+  guard stereo <= 1 else stop;
+  at = channel *% 28;
+  bytes.read(zero, state, 56, u32le) else stop;
+  bytes.read(one, state, 60, u32le) else stop;
+  bytes.read(m0, state, 0, u32le) else stop;
+  guard 2 <= m0 -> prefix, check_right;
+check_right:
+  bytes.read(m1, state, 28, u32le) else stop;
+  guard 2 <= m1 -> prefix, pending;
+pending:
+  bit = zero | one;
+  guard bit == 0 else prefix;
+  bytes.read(zeros, state, 64, u32le) else stop;
+  if zeros != 0 {
+    zeros = zeros -% 1;
+    bytes.write(state, 64, u32le, zeros) else stop;
+    guard zeros == 0 -> prefix, zero_sample;
+  }
+  invoke wv_unary(data, pos, unary) else stop;
+  invoke wv_run(data, pos, limit, unary, extension) else stop;
+  zeros = extension;
+  bytes.write(state, 64, u32le, zeros) else stop;
+  drop(unary);
+  drop(extension);
+  guard zeros == 0 -> prefix, reset_medians;
+reset_medians:
+  i = 0;
+clear:
+  bytes.write(state, i, u32le, 0) else stop;
+  off = i +% 28;
+  bytes.write(state, off, u32le, 0) else stop;
+  i = i +% 4;
+  guard i < 12 -> clear, zero_sample;
+zero_sample:
+  off = at +% 12;
+  bytes.read(level, state, off, u32le) else stop;
+  invoke level_decay(level, decay) else stop;
+  level = level -% decay;
+  bytes.write(state, off, u32le, level) else stop;
+  sample = 0;
+  goto publish;
+prefix:
+  if zero != 0 {
+    symbol = 0;
+    bytes.write(state, 56, u32le, 0) else stop;
+    goto got_symbol;
+  }
+  invoke wv_unary(data, pos, unary) else stop;
+  guard pos <= limit else stop;
+  symbol = unary;
+  if symbol == 16 {
+    drop(unary);
+    invoke wv_unary(data, pos, unary) else stop;
+    invoke wv_run(data, pos, limit, unary, extension) else stop;
+    symbol = symbol +% extension;
+  }
+  bit = symbol & 1;
+  bytes.write(state, 60, u32le, bit) else stop;
+  bit = bit ^ 1;
+  bytes.write(state, 56, u32le, bit) else stop;
+  sar(symbol, symbol, 1, 32);
+  symbol = symbol +% one;
+  symbol = symbol & 0xffffffff;
+got_symbol:
+  guard hybrid == 0 -> range, first_channel;
+first_channel:
+  guard channel == 0 else range;
+  invoke wv_error_limits(state, stereo, hybrid_rate) else stop;
+range:
+  invoke decode_channel(data, state[at,28], pos, limit, symbol, hybrid_rate, sample) else stop;
+publish:
+  next = pos;
+  last = 0;
+  return ok;
+stop:
+  sample = 0;
+  next = pos;
+  select.lt(last, pos, limit, 1, 3);
+  return ok;
+}
 end

@@ -3,21 +3,27 @@ import ../../avutil/samplefmt/format.vive
 import ../../../../core/std/byte_copy.vive
 
 private proc wv_center_u8 in value:word ok = err =
-  sub value value 128
-  and value value 0xffffffff
-  return ok
+surface frame {
+  value = value -% 128;
+  value = value & 0xffffffff;
+  return ok;
+}
 end
 
 private proc wv_widen_s16 in value:word ok = err =
-  sar value value 0 16
-  and value value 0xffffffff
-  return ok
+surface frame {
+  sar(value, value, 0, 16);
+  value = value & 0xffffffff;
+  return ok;
+}
 end
 
 private proc wv_high_s24 in value:word ok = err =
-  sar value value 8 32
-  and value value 0xffffffff
-  return ok
+surface frame {
+  sar(value, value, 8, 32);
+  value = value & 0xffffffff;
+  return ok;
+}
 end
 
 map wv_center_le u8 u32le wv_center_u8
@@ -30,32 +36,42 @@ map wv_high_be u32be u32be wv_high_s24
 # Output is always an array of native int32 slots. Raw float payloads and
 # full-width integers preserve all 32 bits, including NaNs and signed zero.
 proc wv_fill_input in src:bytes dst:mutbytes samples:word fmt:word depth:word big:word ok = err =
-  locals width?:word planar?:word alt?:word input:word output:word written:word
-  call sample_info fmt width planar alt ?
-  eq planar 1 ?
-  le fmt 8 ?
-  le samples 0x1fffffff ?
-  mul input samples width
-  shl output samples 2
-  eq width 1 -> u8 s16_or_wide
-u8: eq big 0 -> u8le u8be
-u8le: call wv_center_le src[0,input] dst[0,output] written ?
-  return ok
-u8be: call wv_center_be src[0,input] dst[0,output] written ?
-  return ok
-s16_or_wide: eq width 2 -> s16 four
-s16: eq big 0 -> s16le s16be
-s16le: call wv_widen_le src[0,input] dst[0,output] written ?
-  return ok
-s16be: call wv_widen_be src[0,input] dst[0,output] written ?
-  return ok
-four: eq fmt 7 -> depth_check copy
-depth_check: le depth 24 -> shift copy
-shift: eq big 0 -> s24le s24be
-s24le: call wv_high_le src[0,input] dst[0,output] written ?
-  return ok
-s24be: call wv_high_be src[0,input] dst[0,output] written ?
-  return ok
-copy: call byte_copy src[0,input] dst[0,output] written ?
-  return ok
+surface frame {
+  let width:word, planar:word, alt:word, input:word, output:word, written:word;
+  invoke sample_info(fmt, width, planar, alt) ?;
+  guard planar == 1;
+  guard fmt <= 8;
+  guard samples <= 0x1fffffff;
+  input = samples *% width;
+  shl(output, samples, 2);
+  if width == 1 {
+    if big == 0 {
+      invoke wv_center_le(src[0,input], dst[0,output], written) ?;
+      return ok;
+    }
+    invoke wv_center_be(src[0,input], dst[0,output], written) ?;
+    return ok;
+  }
+  if width == 2 {
+    if big == 0 {
+      invoke wv_widen_le(src[0,input], dst[0,output], written) ?;
+      return ok;
+    }
+    invoke wv_widen_be(src[0,input], dst[0,output], written) ?;
+    return ok;
+  }
+  guard fmt == 7 -> depth_check, copy;
+depth_check:
+  guard depth <= 24 -> shift, copy;
+shift:
+  if big == 0 {
+    invoke wv_high_le(src[0,input], dst[0,output], written) ?;
+    return ok;
+  }
+  invoke wv_high_be(src[0,input], dst[0,output], written) ?;
+  return ok;
+copy:
+  invoke byte_copy(src[0,input], dst[0,output], written) ?;
+  return ok;
+}
 end

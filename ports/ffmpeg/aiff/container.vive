@@ -10,227 +10,227 @@ table aiff_tags u32
 end
 
 proc aiff_pcm in codec:word channels:word bits?:word align?:word tag?:word ok = bits align tag err =
-  locals i:word n:word t:word
-  le 1 channels ?
-  le channels 8 ?
-  le 1 codec ?
-  sub i codec 1
-  call aiff_bits i => n ?
-  call aiff_tags i => t ?
-  set bits n
-  shr n n 3
-  mul align n channels
-  set tag t
-  return ok
+surface frame {
+  let i:word, n:word, t:word;
+  guard 1 <= channels;
+  guard channels <= 8;
+  guard 1 <= codec;
+  i = codec -% 1;
+  invoke aiff_bits(i, =>, n) ?;
+  invoke aiff_tags(i, =>, t) ?;
+  bits = n;
+  n = n >> 3;
+  align = n *% channels;
+  tag = t;
+  return ok;
+}
 end
 
 proc aiff_form in src:bytes kind?:word left?:word ok = kind left err =
-  locals magic:word size:word tag:word
-  bytes.read magic src AiffForm.id ?
-  eq magic 0x464f524d ?
-  bytes.read size src AiffForm.size ?
-  le 4 size ?
-  bytes.read tag src AiffForm.kind ?
-  eq tag 0x41494646 -> classic compressed
-classic:
-  set kind 0
-  jump done
-compressed:
-  eq tag 0x41494643 ?
-  set kind 1
+surface frame {
+  let magic:word, size:word, tag:word;
+  bytes.read(magic, src, AiffForm.id) ?;
+  guard magic == 0x464f524d;
+  bytes.read(size, src, AiffForm.size) ?;
+  guard 4 <= size;
+  bytes.read(tag, src, AiffForm.kind) ?;
+  if tag == 0x41494646 {
+    kind = 0;
+    goto done;
+  }
+  guard tag == 0x41494643;
+  kind = 1;
 done:
-  sub left size 4
-  return ok
+  left = size -% 4;
+  return ok;
+}
 end
 
 # One declared chunk, including its mandatory even-byte alignment, fits FORM.
 proc aiff_chunk in src:bytes left:word action?:word size?:word pad?:word next?:word ok = action size pad next err =
-  locals id:word n:word padding:word span:word
-  bytes.read id src 0 u32be ?
-  bytes.read n src 4 u32be ?
-  and padding n 1
-  add span n padding
-  add span span 8
-  le span left ?
-  eq id 0x434f4d4d -> comm sound
-comm:
-  set action 1
-  jump done
-sound:
-  eq id 0x53534e44 -> ssnd version
-ssnd:
-  set action 2
-  jump done
-version:
-  eq id 0x46564552 -> fver channel
-fver:
-  set action 3
-  jump done
-channel:
-  eq id 0x4348414e -> chan title
-chan:
-  set action 4
-  jump done
-title:
-  eq id 0x4e414d45 -> name author
-name:
-  set action 5
-  jump done
-author:
-  eq id 0x41555448 -> auth copyright
-auth:
-  set action 6
-  jump done
-copyright:
-  eq id 0x28632920 -> copy annotation
-copy:
-  set action 7
-  jump done
-annotation:
-  eq id 0x414e4e4f -> note unknown
-note:
-  set action 8
-  jump done
-unknown:
-  set action 0
+surface frame {
+  let id:word, n:word, padding:word, span:word;
+  id = src.u32be[0];
+  n = src.u32be[4];
+  padding = n & 1;
+  span = n +% padding;
+  span = span +% 8;
+  guard span <= left;
+  if id == 0x434f4d4d {
+    action = 1;
+    goto done;
+  }
+  if id == 0x53534e44 {
+    action = 2;
+    goto done;
+  }
+  if id == 0x46564552 {
+    action = 3;
+    goto done;
+  }
+  if id == 0x4348414e {
+    action = 4;
+    goto done;
+  }
+  if id == 0x4e414d45 {
+    action = 5;
+    goto done;
+  }
+  if id == 0x41555448 {
+    action = 6;
+    goto done;
+  }
+  if id == 0x28632920 {
+    action = 7;
+    goto done;
+  }
+  if id == 0x414e4e4f {
+    action = 8;
+    goto done;
+  }
+  action = 0;
 done:
-  set size n
-  set pad padding
-  sub next left span
-  return ok
+  size = n;
+  pad = padding;
+  next = left -% span;
+  return ok;
+}
 end
 
 # Round the 80-bit rate like FFmpeg. Its unsigned rounding addition wraps to
 # a zero rate at the top of the significand range, which it refuses.
 private proc aiff_rate in src:bytes rate?:word ok = rate err =
-  locals exponent:word mantissa:word shift:word bit:word value:word
-  bytes.read exponent src 8 u16be ?
-  bytes.read mantissa src 10 u64be ?
-  le 16383 exponent ?
-  le exponent 16413 ?
-  le 0x8000000000000000 mantissa ?
-  sub shift 16446 exponent
-  sub bit shift 1
-  set value 1
-  shl bit value bit
-  add mantissa mantissa bit
-  shr value mantissa shift
-  le 1 value ?
-  le value 0x7fffffff ?
-  set rate value
-  return ok
+surface frame {
+  let exponent:word, mantissa:word, shift:word, bit:word, value:word;
+  exponent = src.u16be[8];
+  mantissa = src.u64be[10];
+  guard 16383 <= exponent;
+  guard exponent <= 16413;
+  guard 0x8000000000000000 <= mantissa;
+  shift = 16446 -% exponent;
+  bit = shift -% 1;
+  value = 1;
+  shl(bit, value, bit);
+  mantissa = mantissa +% bit;
+  shr(value, mantissa, shift);
+  guard 1 <= value;
+  guard value <= 0x7fffffff;
+  rate = value;
+  return ok;
+}
 end
 
 # The first 22 bytes of COMM suffice; its optional compression-name string
 # belongs to the enclosing chunk. For NONE/twos FFmpeg rounds up to a PCM width.
 proc aiff_comm in src:bytes kind:word size:word codec?:word channels?:word rate?:word frames?:word tag?:word ok = codec channels rate frames tag err =
-  locals ch:word n:word depth:word id:word code:word rounded:word align:word default_tag:word hz:word name:word
-  bytes.read ch src 0 u16be ?
-  bytes.read n src 2 u32be ?
-  bytes.read depth src 6 u16be ?
-  call aiff_rate src hz ?
-  set id 0
-  eq kind 0 -> integer compressed
+surface frame {
+  let ch:word, n:word, depth:word, id:word, code:word, rounded:word, align:word, default_tag:word, hz:word, name:word;
+  ch = src.u16be[0];
+  n = src.u32be[2];
+  depth = src.u16be[6];
+  invoke aiff_rate(src, hz) ?;
+  id = 0;
+  guard kind == 0 -> integer, compressed;
 compressed:
-  eq kind 1 ?
-  bytes.read id src 18 u32be ?
-  eq size 22 -> compression_name_done name_length
-name_length:
-  bytes.load name src 22 ?
-  add name name 23
-  le name size ?
-compression_name_done:
-  eq id 0x4e4f4e45 -> integer twos
+  guard kind == 1;
+  id = src.u32be[18];
+  if size != 22 {
+    name = src[22];
+    name = name +% 23;
+    guard name <= size;
+  }
+  guard id == 0x4e4f4e45 -> integer, twos;
 twos:
-  eq id 0x74776f73 -> integer sowt
+  guard id == 0x74776f73 -> integer, sowt;
 sowt:
-  eq id 0x736f7774 -> little raw
-little:
-  set code 5
-  jump exact
-raw:
-  eq id 0x72617720 -> unsigned int24
-unsigned:
-  set code 6
-  jump exact
-int24:
-  eq id 0x696e3234 -> s24 int32
-s24:
-  set code 3
-  jump exact
-int32:
-  eq id 0x696e3332 -> s32 f32
-s32:
-  set code 4
-  jump exact
-f32:
-  eq id 0x666c3332 -> single f64
-single:
-  set code 7
-  jump exact
-f64:
-  eq id 0x666c3634 ?
-  set code 8
+  if id == 0x736f7774 {
+    code = 5;
+    goto exact;
+  }
+  if id == 0x72617720 {
+    code = 6;
+    goto exact;
+  }
+  if id == 0x696e3234 {
+    code = 3;
+    goto exact;
+  }
+  if id == 0x696e3332 {
+    code = 4;
+    goto exact;
+  }
+  if id == 0x666c3332 {
+    code = 7;
+    goto exact;
+  }
+  guard id == 0x666c3634;
+  code = 8;
 exact:
-  call aiff_pcm code ch rounded align default_tag ?
-  eq rounded depth ?
-  jump publish
+  invoke aiff_pcm(code, ch, rounded, align, default_tag) ?;
+  guard rounded == depth;
+  goto publish;
 integer:
-  le 1 depth ?
-  le depth 32 ?
-  add code depth 7
-  shr code code 3
-  call aiff_pcm code ch rounded align default_tag ?
+  guard 1 <= depth;
+  guard depth <= 32;
+  code = depth +% 7;
+  code = code >> 3;
+  invoke aiff_pcm(code, ch, rounded, align, default_tag) ?;
 publish:
-  set codec code
-  set channels ch
-  set rate hz
-  set frames n
-  set tag id
-  return ok
+  codec = code;
+  channels = ch;
+  rate = hz;
+  frames = n;
+  tag = id;
+  return ok;
+}
 end
 
 proc aiff_sound in src:bytes size:word skip?:word length?:word ok = skip length err =
-  locals offset:word available:word block:word
-  bytes.read offset src 0 u32be ?
-  bytes.read block src 4 u32be ?
-  le 8 size ?
-  sub available size 8
-  le offset available ?
-  set skip offset
-  sub length available offset
-  return ok
+surface frame {
+  let offset:word, available:word, block:word;
+  offset = src.u32be[0];
+  block = src.u32be[4];
+  guard 8 <= size;
+  available = size -% 8;
+  guard offset <= available;
+  skip = offset;
+  length = available -% offset;
+  return ok;
+}
 end
 
 # PTS/DTS and duration come from immutable PCM byte positions, in 1/rate.
 proc aiff_extent in bytes:word align:word frames:word duration?:word ok = duration err =
-  locals count:word tail:word
-  divmod count tail bytes align ?
-  eq tail 0 ?
-  eq count frames ?
-  set duration count
-  return ok
+surface frame {
+  let count:word, tail:word;
+  divmod(count, tail, bytes, align) ?;
+  guard tail == 0;
+  guard count == frames;
+  duration = count;
+  return ok;
+}
 end
 
 proc aiff_packet in extent:word offset:word align:word bytes?:word pts?:word duration?:word ok = bytes pts duration err =
-  locals max:word tail:word left:word n:word sample:word count:word
-  lt offset extent ?
-  divmod sample tail offset align ?
-  eq tail 0 ?
-  sub left extent offset
-  divmod count tail left align ?
-  eq tail 0 ?
-  divmod max tail 4096 align ?
-  lt 0 max ?
-  le count max -> publish cap
-cap:
-  set count max
-publish:
-  mul n count align
-  set bytes n
-  set pts sample
-  set duration count
-  return ok
+surface frame {
+  let max:word, tail:word, left:word, n:word, sample:word, count:word;
+  guard offset < extent;
+  divmod(sample, tail, offset, align) ?;
+  guard tail == 0;
+  left = extent -% offset;
+  divmod(count, tail, left, align) ?;
+  guard tail == 0;
+  divmod(max, tail, 4096, align) ?;
+  guard 0 < max;
+  if !(count <= max) {
+    count = max;
+  }
+  n = count *% align;
+  bytes = n;
+  pts = sample;
+  duration = count;
+  return ok;
+}
 end
 
 proc aiff_version in src:bytes version?:word ok = version err =
@@ -250,21 +250,22 @@ table aiff_layout_mask u32
 end
 
 proc aiff_channel in src:bytes channels?:word ok = channels err =
-  locals tag:word mask:word descriptions:word i:word code:word bits:word
-  bytes.read tag src 0 u32be ?
-  bytes.read mask src 4 u32be ?
-  bytes.read descriptions src 8 u32be ?
-  eq descriptions 0 ?
-  set i 0
+surface frame {
+  let tag:word, mask:word, descriptions:word, i:word, code:word, bits:word;
+  tag = src.u32be[0];
+  mask = src.u32be[4];
+  descriptions = src.u32be[8];
+  guard descriptions == 0;
+  i = 0;
 next:
-  call aiff_layout_tag i => code ?
-  eq code tag -> found advance
-advance:
-  add i i 1
-  jump next
-found:
-  call aiff_layout_mask i => bits ?
-  eq bits mask ?
-  add channels i 3
-  return ok
+  invoke aiff_layout_tag(i, =>, code) ?;
+  if code != tag {
+    i = i +% 1;
+    goto next;
+  }
+  invoke aiff_layout_mask(i, =>, bits) ?;
+  guard bits == mask;
+  channels = i +% 3;
+  return ok;
+}
 end

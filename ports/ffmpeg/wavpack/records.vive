@@ -3,58 +3,67 @@
 # Metadata lengths count 16-bit units. The odd flag excludes one padding
 # byte from the logical payload, while the following record stays aligned.
 proc wv_record in src:bytes pos:word id?:word start?:word size?:word padded?:word next?:word status?:word ok = id start size padded next status err =
-  locals at:word tag:word units:word high:word bytes:word end:word limit:word odd:word flag:word code:word count:word
-  set tag 0
-  set units 0
-  set bytes 0
-  set count 0
-  set at pos
-  set end pos
-  bytes.len limit src
-  bytes.read tag src at u8 else short
-  add at at 1
-  bytes.read units src at u8 else short
-  add at at 1
-  and flag tag 0x80
-  eq flag 0 -> length wide
-wide: bytes.read high src at u16le else short
-  shl high high 8
-  or units units high
-  add at at 2
-length: shl bytes units 1
-  shr odd tag 6
-  and odd odd 1
-  le odd bytes else negative
-  sub count bytes odd
-  add end at bytes
-  le end limit else over
-  set code 0
-  jump result
-short: set code 1
-  jump result
-negative: set code 2
-  jump result
-over: set code 3
-result: set id tag
-  set start at
-  set size count
-  set padded bytes
-  set next end
-  set status code
-  return ok
+surface frame {
+  let at:word, tag:word, units:word, high:word, bytes:word, end:word, limit:word, odd:word, flag:word, code:word, count:word;
+  tag = 0;
+  units = 0;
+  bytes = 0;
+  count = 0;
+  at = pos;
+  end = pos;
+  limit = src.len;
+  bytes.read(tag, src, at, u8) else short;
+  at = at +% 1;
+  bytes.read(units, src, at, u8) else short;
+  at = at +% 1;
+  flag = tag & 0x80;
+  if flag != 0 {
+    bytes.read(high, src, at, u16le) else short;
+    shl(high, high, 8);
+    units = units | high;
+    at = at +% 2;
+  }
+  shl(bytes, units, 1);
+  odd = tag >> 6;
+  odd = odd & 1;
+  guard odd <= bytes else negative;
+  count = bytes -% odd;
+  end = at +% bytes;
+  guard end <= limit else over;
+  code = 0;
+  goto result;
+short:
+  code = 1;
+  goto result;
+negative:
+  code = 2;
+  goto result;
+over:
+  code = 3;
+result:
+  id = tag;
+  start = at;
+  size = count;
+  padded = bytes;
+  next = end;
+  status = code;
+  return ok;
+}
 end
 
 # A short metadata header stores its length in padded 16-bit words.
 proc wv_short_record in dst:mutbytes at:word kind:word bytes:word ok = err =
-  locals header:word units:word odd:word
-  and odd bytes 1
-  shl odd odd 6
-  add units bytes 1
-  shr units units 1
-  shl header units 8
-  or header header kind
-  or header header odd
-  bytes.write dst at u16le header ?
-  return ok
+surface frame {
+  let header:word, units:word, odd:word;
+  odd = bytes & 1;
+  shl(odd, odd, 6);
+  units = bytes +% 1;
+  units = units >> 1;
+  shl(header, units, 8);
+  header = header | kind;
+  header = header | odd;
+  dst.u16le[at] = header;
+  return ok;
+}
 end
 

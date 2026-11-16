@@ -13,191 +13,237 @@ end
 # FFmpeg's checked bit reader saturates its cursor eight bits beyond the
 # logical end. The immutable byte view includes only actually backed padding.
 private proc wv_field in src:bytes position:word width:word cap:word value?:word ok = value err =
-  call bits_read_le src position width value ?
-  select.lt position cap position cap position
-  return ok
+surface frame {
+  invoke bits_read_le(src, position, width, value) ?;
+  select.lt(position, cap, position, cap, position);
+  return ok;
+}
 end
 
 # Shift the block limits into the signed 32-bit sample domain.
 proc wv_shift_bounds in minimum:word maximum:word declared:word ok = err =
-  sar minimum minimum declared 32
-  sar maximum maximum declared 32
-  and minimum minimum 0xffffffff
-  and maximum maximum 0xffffffff
-  return ok
+surface frame {
+  sar(minimum, minimum, declared, 32);
+  sar(maximum, maximum, declared, 32);
+  minimum = minimum & 0xffffffff;
+  maximum = maximum & 0xffffffff;
+  return ok;
+}
 end
 
 # Hybrid blocks clip the signed sample before its final output shift.
 proc wv_clip_shift in value:word hybrid:word minimum:word maximum:word post:word ok = err =
-  locals key:word bound:word
-  eq hybrid 0 -> scale clip
-clip: and key value 0xffffffff
-  xor key key 0x80000000
-  xor bound minimum 0x80000000
-  lt key bound -> low high
-low: set value minimum
-  jump scale
-high: xor bound maximum 0x80000000
-  select.lt value bound key maximum value
-scale: shl value value post
-  and value value 0xffffffff
-  return ok
+surface frame {
+  let key:word, bound:word;
+  guard hybrid == 0 -> scale, clip;
+clip:
+  key = value & 0xffffffff;
+  key = key ^ 0x80000000;
+  bound = minimum ^ 0x80000000;
+  if key < bound {
+    value = minimum;
+    goto scale;
+  }
+  bound = maximum ^ 0x80000000;
+  select.lt(value, bound, key, maximum, value);
+scale:
+  shl(value, value, post);
+  value = value & 0xffffffff;
+  return ok;
+}
 end
 
 proc wv_integer_sample in src:bytes position:word limit:word sample:word extra:word width:word mask_and:word mask_or:word shift:word hybrid:word minimum:word maximum:word post:word flags:word checksum:word value?:word next?:word crc?:word ok = value next crc err =
-  locals low?:word bit:word v:word room:word hi:word declared:word align:word move:word stored:word
-  and sample sample 0xffffffff
-  shr declared flags 13
-  and declared declared 31
-  sub align post declared
-  eq extra 0 -> no_side bits
-bits: eq width 0 -> extend available
-available: le position limit else no_side
-  sub room limit position
-  le width room else no_side
-  call bits_read_le src position width low ?
-  shl sample sample width
-  or sample sample low
-  and sample sample 0xffffffff
-  jump extend
-no_side: eq width 0 -> trailing absent
-absent: add declared declared width
-  add declared declared shift
-  set shift 0
-  jump extend
-trailing: eq hybrid 0 -> extend four_bytes
-four_bytes: and stored flags 3
-  eq stored 3 else extend
-  lt declared 8 else extend
-  sub move 8 declared
-  select.lt move shift move shift move
-  sub shift shift move
-  add declared declared move
-extend: and bit sample mask_and
-  or bit bit mask_or
-  add v sample bit
-  shl v v shift
-  sub v v bit
-  and v v 0xffffffff
-  eq extra 0 -> trim checksum_extra
-checksum_extra: and bit v 65535
-  mul bit bit 3
-  shr hi v 16
-  add bit bit hi
-  mul checksum checksum 9
-  add checksum checksum bit
-trim: and declared declared 31
-  add post align declared
-  eq hybrid 0 -> pack endpoints
-endpoints: call wv_shift_bounds minimum maximum declared ?
-pack:
-  call wv_clip_shift v hybrid minimum maximum post ?
-  set value v
-  set next position
-  and crc checksum 0xffffffff
-  return ok
+surface frame {
+  let low:word, bit:word, v:word, room:word, hi:word, declared:word, align:word, move:word, stored:word;
+  sample = sample & 0xffffffff;
+  declared = flags >> 13;
+  declared = declared & 31;
+  align = post -% declared;
+  guard extra == 0 -> no_side, bits;
+bits:
+  guard width == 0 -> extend, available;
+available:
+  guard position <= limit else no_side;
+  room = limit -% position;
+  guard width <= room else no_side;
+  invoke bits_read_le(src, position, width, low) ?;
+  shl(sample, sample, width);
+  sample = sample | low;
+  sample = sample & 0xffffffff;
+  goto extend;
+no_side:
+  if width != 0 {
+    declared = declared +% width;
+    declared = declared +% shift;
+    shift = 0;
+    goto extend;
+  }
+  guard hybrid == 0 -> extend, four_bytes;
+four_bytes:
+  stored = flags & 3;
+  guard stored == 3 else extend;
+  guard declared < 8 else extend;
+  move = 8 -% declared;
+  select.lt(move, shift, move, shift, move);
+  shift = shift -% move;
+  declared = declared +% move;
+extend:
+  bit = sample & mask_and;
+  bit = bit | mask_or;
+  v = sample +% bit;
+  shl(v, v, shift);
+  v = v -% bit;
+  v = v & 0xffffffff;
+  if extra != 0 {
+    bit = v & 65535;
+    bit = bit *% 3;
+    hi = v >> 16;
+    bit = bit +% hi;
+    checksum = checksum *% 9;
+    checksum = checksum +% bit;
+  }
+  declared = declared & 31;
+  post = align +% declared;
+  if hybrid != 0 {
+    invoke wv_shift_bounds(minimum, maximum, declared) ?;
+  }
+  invoke wv_clip_shift(v, hybrid, minimum, maximum, post) ?;
+  value = v;
+  next = position;
+  crc = checksum & 0xffffffff;
+  return ok;
+}
 end
 
 proc wv_float_sample in src:bytes position:word limit:word cap:word padding:word sample:word extra:word flags:word scale:word max_exp:word checksum:word value?:word next?:word crc?:word ok = value next crc err =
-  locals start:word room:word n:word sign:word exp:word v:word shifted:word shift:word bits?:word mask:word tmp:word
-  set start position
-  eq extra 0 -> classify physical
-physical: add room limit padding
-  add n position 33
-  le n room else missing
-classify: and sample sample 0xffffffff
-  eq sample 0 -> zero nonzero
-nonzero: shl v sample scale
-  and v v 0xffffffff
-  shr sign v 31
-  eq sign 0 -> magnitude negative
-negative: sub v 0 v
-  and v v 0xffffffff
-magnitude: le 0x01000000 v -> exceptional normal
-exceptional: eq extra 0 -> approximate literal_exception
-approximate: set exp max_exp
-reduce: and n v 0x0f000000
-  eq n 0 -> approximate_done right_shift
-right_shift: shr v v 1
-  add exp exp 1
-  jump reduce
-approximate_done: and exp exp 255
-  jump trim
-literal_exception: set exp 255
-  set v 0
-read_exception: call wv_field src position 1 cap bits else missing
-  eq bits 0 -> commit mantissa
-mantissa: drop bits
-  call wv_field src position 23 cap bits else missing
-  set v bits
-  jump commit
-normal: set exp max_exp
-  eq exp 0 -> trim leading
-leading: clz n v
-  sub n 63 n
-  select.eq n v 0 0 n
-  sub shift 23 n
-  le exp shift -> denormalize normal_shift
-denormalize: sub exp exp 1
-  set shift exp
-normal_shift: sub exp exp shift
-  eq shift 0 -> trim restore
-restore: shl v v shift
-  and n flags 1
-  lt 0 n -> ones same
-same: eq extra 0 -> trim same_flag
-same_flag: and n flags 2
-  eq n 0 -> sent same_bit
-same_bit: call wv_field src position 1 cap bits else missing
-  eq bits 0 -> not_same ones
-not_same: drop bits
-sent: and n flags 4
-  eq n 0 -> trim tail
-tail: call wv_field src position shift cap bits else missing
-  or v v bits
-  jump trim
-ones: shl mask 1 shift
-  sub mask mask 1
-  or v v mask
-trim: and v v 0x007fffff
-  jump commit
-zero: set sign 0
-  set exp 0
-  set v 0
-  eq extra 0 -> commit zeros
-zeros: and n flags 8
-  eq n 0 -> commit zero_bit
-zero_bit: call wv_field src position 1 cap bits else missing
-  eq bits 0 -> zero_sign subnormal
-subnormal: drop bits
-  call wv_field src position 23 cap bits else missing
-  set v bits
-  drop bits
-  lt max_exp 25 -> read_sign exponent
-exponent: call wv_field src position 8 cap bits else missing
-  set exp bits
-  drop bits
-  jump read_sign
-zero_sign: drop bits
-  and n flags 16
-  eq n 0 -> commit read_sign
-read_sign: call wv_field src position 1 cap bits else missing
-  set sign bits
-commit: mul checksum checksum 27
-  mul tmp v 9
-  add checksum checksum tmp
-  mul tmp exp 3
-  add checksum checksum tmp
-  add checksum checksum sign
-  and crc checksum 0xffffffff
-  shl tmp sign 31
-  shl n exp 23
-  or tmp tmp n
-  or value tmp v
-  set next position
-  return ok
-missing: set value 0
-  set next start
-  and crc checksum 0xffffffff
-  return ok
+surface frame {
+  let start:word, room:word, n:word, sign:word, exp:word, v:word, shifted:word, shift:word, bits:word, mask:word, tmp:word;
+  start = position;
+  if extra != 0 {
+    room = limit +% padding;
+    n = position +% 33;
+    guard n <= room else missing;
+  }
+  sample = sample & 0xffffffff;
+  if sample != 0 {
+    shl(v, sample, scale);
+    v = v & 0xffffffff;
+    sign = v >> 31;
+    if sign != 0 {
+      v = 0 -% v;
+      v = v & 0xffffffff;
+    }
+    if 0x01000000 <= v {
+      if extra == 0 {
+        exp = max_exp;
+      reduce:
+        n = v & 0x0f000000;
+        if n != 0 {
+          v = v >> 1;
+          exp = exp +% 1;
+          goto reduce;
+        }
+        exp = exp & 255;
+        goto trim;
+      }
+      exp = 255;
+      v = 0;
+    read_exception:
+      invoke wv_field(src, position, 1, cap, bits) else missing;
+      guard bits == 0 -> commit, mantissa;
+    mantissa:
+      drop(bits);
+      invoke wv_field(src, position, 23, cap, bits) else missing;
+      v = bits;
+      goto commit;
+    }
+    exp = max_exp;
+    guard exp == 0 -> trim, leading;
+  leading:
+    clz(n, v);
+    n = 63 -% n;
+    select.eq(n, v, 0, 0, n);
+    shift = 23 -% n;
+    if exp <= shift {
+      exp = exp -% 1;
+      shift = exp;
+    }
+    exp = exp -% shift;
+    guard shift == 0 -> trim, restore;
+  restore:
+    shl(v, v, shift);
+    n = flags & 1;
+    guard 0 < n -> ones, same;
+  same:
+    guard extra == 0 -> trim, same_flag;
+  same_flag:
+    n = flags & 2;
+    if n != 0 {
+      invoke wv_field(src, position, 1, cap, bits) else missing;
+      guard bits == 0 -> not_same, ones;
+    not_same:
+      drop(bits);
+    }
+    n = flags & 4;
+    guard n == 0 -> trim, tail;
+  tail:
+    invoke wv_field(src, position, shift, cap, bits) else missing;
+    v = v | bits;
+    goto trim;
+  ones:
+    shl(mask, 1, shift);
+    mask = mask -% 1;
+    v = v | mask;
+  trim:
+    v = v & 0x007fffff;
+    goto commit;
+  }
+  sign = 0;
+  exp = 0;
+  v = 0;
+  guard extra == 0 -> commit, zeros;
+zeros:
+  n = flags & 8;
+  guard n == 0 -> commit, zero_bit;
+zero_bit:
+  invoke wv_field(src, position, 1, cap, bits) else missing;
+  if bits != 0 {
+    drop(bits);
+    invoke wv_field(src, position, 23, cap, bits) else missing;
+    v = bits;
+    drop(bits);
+    guard max_exp < 25 -> read_sign, exponent;
+  exponent:
+    invoke wv_field(src, position, 8, cap, bits) else missing;
+    exp = bits;
+    drop(bits);
+    goto read_sign;
+  }
+  drop(bits);
+  n = flags & 16;
+  guard n == 0 -> commit, read_sign;
+read_sign:
+  invoke wv_field(src, position, 1, cap, bits) else missing;
+  sign = bits;
+commit:
+  checksum = checksum *% 27;
+  tmp = v *% 9;
+  checksum = checksum +% tmp;
+  tmp = exp *% 3;
+  checksum = checksum +% tmp;
+  checksum = checksum +% sign;
+  crc = checksum & 0xffffffff;
+  shl(tmp, sign, 31);
+  shl(n, exp, 23);
+  tmp = tmp | n;
+  value = tmp | v;
+  next = position;
+  return ok;
+missing:
+  value = 0;
+  next = start;
+  crc = checksum & 0xffffffff;
+  return ok;
+}
 end

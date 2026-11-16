@@ -5,9 +5,11 @@ table aiff_text_tag u32
 end
 
 proc aiff_metadata_fields in which:word n:word tag?:word stored?:word ok = tag stored err =
-  locals pad:word
-  call aiff_text_tag which => tag ?
-  and pad n 1
-  add stored n pad
-  return ok
+surface frame {
+  let pad:word;
+  invoke aiff_text_tag(which, =>, tag) ?;
+  pad = n & 1;
+  stored = n +% pad;
+  return ok;
+}
 end

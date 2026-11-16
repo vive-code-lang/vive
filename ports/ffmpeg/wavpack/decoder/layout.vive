@@ -14,98 +14,130 @@ private foreign trusted nounwind proc has_pool c ff_vive_wv_has_pool in context:
 private foreign trusted nounwind proc diagnose c ff_vive_wv_setup_log in job:word issue:word ok = err =
 
 private proc drop_layout in layout:WvBlockLayout ok - err -
-  locals job:word
-  unpack layout job
-  call clear_layout job ?
-  return ok
+surface frame {
+  let job:word;
+  unpack(layout, job);
+  invoke clear_layout(job) ?;
+  return ok;
+}
 end
 
 private proc commit_layout in layout:WvBlockLayout hz:word mode:word depth:word code?:word ok hz mode depth code err hz mode depth
-  locals job:word rc?:word
-  unpack layout job
-  call install job hz mode depth rc else refused
-  call clear_layout job ?
-  set code rc
-  return ok
-refused: call clear_layout job -> failed failed
-failed: return err
+surface frame {
+  let job:word, rc:word;
+  unpack(layout, job);
+  invoke install(job, hz, mode, depth, rc) else refused;
+  invoke clear_layout(job) ?;
+  code = rc;
+  return ok;
+refused:
+  invoke clear_layout(job) -> failed, failed;
+failed:
+  return err;
+}
 end
 
 # A mask and a declared count must agree. Default layouts remain FFmpeg's
 # channel-layout operation, including its handling of unassigned speakers.
 private proc choose_layout in job:word multi:word stereo:word channels:word mask:word layout?:WvBlockLayout selected?:word invalid:word result?:word ok = layout selected result err =
-  locals n?:word count:word raw:word
-  eq multi 0 -> single multiple
-single: add count stereo 1
-  jump unspecified
-multiple: eq mask 0 -> declared masked
-declared: set count channels
-unspecified: call default_layout job count ?
-  jump ready
-masked: call mask_layout job mask n ?
-  set count n
-  eq channels 0 -> ready check
-check: eq count channels -> ready mismatch
-mismatch: call diagnose job 1 ?
-  set result invalid
-  jump deliver
-ready: set result 0
-deliver: set raw job
-  pack layout raw
-  set selected count
-  return ok
+surface frame {
+  let n:word, count:word, raw:word;
+  if multi == 0 {
+    count = stereo +% 1;
+    goto unspecified;
+  }
+  if mask == 0 {
+    count = channels;
+  unspecified:
+    invoke default_layout(job, count) ?;
+    goto ready;
+  }
+  invoke mask_layout(job, mask, n) ?;
+  count = n;
+  guard channels == 0 -> ready, check;
+check:
+  guard count == channels -> ready, mismatch;
+mismatch:
+  invoke diagnose(job, 1) ?;
+  result = invalid;
+  goto deliver;
+ready:
+  result = 0;
+deliver:
+  raw = job;
+  pack(layout, raw);
+  selected = count;
+  return ok;
+}
 end
 
 # Only the first coded block receives an AVFrame. The output layout is
 # released on every exit, and the prior DSD history is reset before the
 # layout and sample rate are published to the AVCodecContext.
 proc wv_setup_frame in job:word context:word offset:word flags:word custom:word factor:word multi:word stereo:word channels:word mask:word dsd:word mode:word depth:word samples:word max_channels:word stride:word invalid:word nomem:word earlier:word made?:word result?:word ok = made result err =
-  locals rate?:word why?:word layout?:WvBlockLayout selected?:word rc?:word prior?:word old_rate?:word different?:word history?:word target:word reset?:word pool?:word actual_dsd?:word epoch?:word state?:word status:word
-  eq offset 0 -> first later
-later: set made earlier
-  set result 0
-  return ok
-first: call wv_block_rate flags custom factor rate why ?
-  eq why 0 else bad_rate
-  call choose_layout job multi stereo channels mask layout selected invalid rc ?
-  eq rc 0 else bad_layout
-  drop rc
-  call previous job prior old_rate different history else lost
-  eq dsd 0 -> regular one_bit
-regular: eq history 0 -> publish clear
-clear: set target 0
-  jump resize
-one_bit: eq selected prior else initialize
-  eq different 0 else initialize
-  eq rate old_rate -> publish initialize
-initialize: set target selected
-resize: call wv_reset_refs context target max_channels stride invalid nomem reset else lost
-  eq reset 0 else bad_history
-publish: call commit_layout layout rate mode depth rc ?
-  eq rc 0 else copied_error
-  drop rc
-  call output job samples rc ?
-  eq rc 0 else copied_error
-  drop rc
-  call has_pool context pool actual_dsd ?
-  call wv_finish_thread context pool actual_dsd nomem epoch state ?
-  or made earlier epoch
-  set result state
-  return ok
-bad_rate: eq why 1 -> missing_rate refuse_rate
-missing_rate: call diagnose job 0 ?
-refuse_rate: set status invalid
-  jump failure
-bad_layout: set status rc
-  jump discard
-bad_history: call diagnose job 2 else lost
-  set status reset
-discard: call drop_layout layout ?
-  jump failure
-copied_error: set status rc
-failure: set made 0
-  set result status
-  return ok
-lost: call drop_layout layout -> external external
-external: return err
+surface frame {
+  let rate:word, why:word, layout:WvBlockLayout, selected:word, rc:word, prior:word, old_rate:word, different:word, history:word, target:word, reset:word, pool:word, actual_dsd:word, epoch:word, state:word, status:word;
+  if offset != 0 {
+    made = earlier;
+    result = 0;
+    return ok;
+  }
+  invoke wv_block_rate(flags, custom, factor, rate, why) ?;
+  guard why == 0 else bad_rate;
+  invoke choose_layout(job, multi, stereo, channels, mask, layout, selected, invalid, rc) ?;
+  guard rc == 0 else bad_layout;
+  drop(rc);
+  invoke previous(job, prior, old_rate, different, history) else lost;
+  if dsd == 0 {
+    guard history == 0 -> publish, clear;
+  clear:
+    target = 0;
+    goto resize;
+  }
+  guard selected == prior else initialize;
+  guard different == 0 else initialize;
+  guard rate == old_rate -> publish, initialize;
+initialize:
+  target = selected;
+resize:
+  invoke wv_reset_refs(context, target, max_channels, stride, invalid, nomem, reset) else lost;
+  guard reset == 0 else bad_history;
+publish:
+  invoke commit_layout(layout, rate, mode, depth, rc) ?;
+  guard rc == 0 else copied_error;
+  drop(rc);
+  invoke output(job, samples, rc) ?;
+  guard rc == 0 else copied_error;
+  drop(rc);
+  invoke has_pool(context, pool, actual_dsd) ?;
+  invoke wv_finish_thread(context, pool, actual_dsd, nomem, epoch, state) ?;
+  made = earlier | epoch;
+  result = state;
+  return ok;
+bad_rate:
+  if why == 1 {
+    invoke diagnose(job, 0) ?;
+  }
+  status = invalid;
+  goto failure;
+bad_layout:
+  status = rc;
+  goto discard;
+bad_history:
+  invoke diagnose(job, 2) else lost;
+  status = reset;
+discard:
+  invoke drop_layout(layout) ?;
+  goto failure;
+copied_error:
+  status = rc;
+failure:
+  made = 0;
+  result = status;
+  return ok;
+lost:
+  invoke drop_layout(layout) -> external, external;
+external:
+  return err;
+}
 end

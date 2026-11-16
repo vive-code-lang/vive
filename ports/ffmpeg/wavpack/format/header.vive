@@ -13,78 +13,89 @@ surface {
 end
 
 proc wv_file_probe in data:bytes score?:word ok = score err =
-  locals size:word payload?:word version:word
-  bytes.len size data
-  lt 32 size else absent
-  call declared_block data payload else absent
-  bytes.read version data 8 u16le else absent
-  le 0x402 version else absent
-  le version 0x410 else absent
-  set score 100
-  return ok
-absent: set score 0
-  return ok
+surface frame {
+  let size:word, payload:word, version:word;
+  size = data.len;
+  guard 32 < size else absent;
+  invoke declared_block(data, payload) else absent;
+  bytes.read(version, data, 8, u16le) else absent;
+  guard 0x402 <= version else absent;
+  guard version <= 0x410 else absent;
+  score = 100;
+  return ok;
+absent:
+  score = 0;
+  return ok;
+}
 end
 
 proc wv_file_block in data:bytes payload?:word version?:word total?:word pts?:word samples?:word flags?:word ok = payload version total pts samples flags err =
-  locals size:word p?:word v:word n:word at:word count:word mode:word
-  bytes.len size data
-  le 32 size ?
-  call declared_block data p ?
-  bytes.read v data 8 u16le ?
-  bytes.read n data 12 u32le ?
-  bytes.read at data 16 u32le ?
-  bytes.read count data 20 u32le ?
-  bytes.read mode data 24 u32le ?
-  set payload p
-  set version v
-  set total n
-  set pts at
-  set samples count
-  set flags mode
-  return ok
+surface frame {
+  let size:word, p:word, v:word, n:word, at:word, count:word, mode:word;
+  size = data.len;
+  guard 32 <= size;
+  invoke declared_block(data, p) ?;
+  v = data.u16le[8];
+  n = data.u32le[12];
+  at = data.u32le[16];
+  count = data.u32le[20];
+  mode = data.u32le[24];
+  payload = p;
+  version = v;
+  total = n;
+  pts = at;
+  samples = count;
+  flags = mode;
+  return ok;
+}
 end
 
 # Inspect metadata from the held first block. Using its actual bytes also
 # permits a custom-rate or multi-block recording to arrive over a pipe.
 private proc read_metadata in data:bytes start:word rate:word factor:word count:word mask:word ok = err =
-  locals limit:word at:word id?:word key:word data_at?:word size?:word padded?:word next?:word status?:word b:word custom_rate?:word channels?:word speakers?:word consumed?:word known?:word
-  bytes.len limit data
-  set at start
-record: eq at limit -> done header
-header: call wv_record data at id data_at size padded next status ?
-  eq status 0 ?
-  set at data_at
-  drop data_at
-  drop padded
-  drop status
-  and key id 0x3f
-  eq key 13 -> channel dsd_key
-channel: call wv_channel_fields data at size mask channels speakers consumed known ?
-  eq known 1 ?
-  set count channels
-  set mask speakers
-  drop channels
-  drop speakers
-  drop consumed
-  drop known
-  jump advance
-dsd_key: eq key 14 -> dsd rate_key
-dsd: lt 1 size ?
-  bytes.read b data at u8 ?
-  and b b 31
-  shl factor 1 b
-  jump advance
-rate_key: eq key 0x27 -> custom advance
-custom: call wv_custom_rate data[at,size] 0 custom_rate ?
-  set rate custom_rate
-  drop custom_rate
-advance: set at next
-  drop next
-  drop size
-  drop id
-  jump record
-done: return ok
+surface frame {
+  let limit:word, at:word, id:word, key:word, data_at:word, size:word, padded:word, next:word, status:word, b:word, custom_rate:word, channels:word, speakers:word, consumed:word, known:word;
+  limit = data.len;
+  at = start;
+  while at != limit {
+    invoke wv_record(data, at, id, data_at, size, padded, next, status) ?;
+    guard status == 0;
+    at = data_at;
+    drop(data_at);
+    drop(padded);
+    drop(status);
+    key = id & 0x3f;
+    if key == 13 {
+      invoke wv_channel_fields(data, at, size, mask, channels, speakers, consumed, known) ?;
+      guard known == 1;
+      count = channels;
+      mask = speakers;
+      drop(channels);
+      drop(speakers);
+      drop(consumed);
+      drop(known);
+      goto advance;
+    }
+    if key == 14 {
+      guard 1 < size;
+      b = data.u8[at];
+      b = b & 31;
+      shl(factor, 1, b);
+      goto advance;
+    }
+    guard key == 0x27 -> custom, advance;
+  custom:
+    invoke wv_custom_rate(data[at,size], 0, custom_rate) ?;
+    rate = custom_rate;
+    drop(custom_rate);
+  advance:
+    at = next;
+    drop(next);
+    drop(size);
+    drop(id);
+  }
+  return ok;
+}
 end
 
 # A seek-independent ordinary stream declares its parameters in the header.
@@ -98,50 +109,63 @@ surface {
 end
 
 proc wv_file_parameters in data:bytes body:word first:word flags:word prev_rate:word prev_count:word prev_mask:word prev_depth:word hz?:word channels?:word speakers?:word bits?:word ok = hz channels speakers bits err =
-  locals rate:word factor:word count:word mask:word depth:word dsd:word mode:word multi:word tmp:word requested:word needed?:word
-  shr dsd flags 31
-  and mode flags 3
-  add mode mode 1
-  shl depth mode 3
-  select.eq depth dsd 0 depth 0
-  select.eq factor dsd 0 1 4
-  and mode flags 4
-  select.eq count mode 0 2 1
-  select.eq mask mode 0 3 4
-  and multi flags 0x1800
-  eq multi 0x1800 -> rate_index preserved
-preserved: set count prev_count
-  set mask prev_mask
-rate_index: shr rate flags 23
-  and rate rate 15
-  call wv_standard_rate rate ?
-  eq first 0 -> resolve metadata
-metadata: call wv_file_needs_metadata flags prev_count needed ?
-  eq needed 0 -> resolve inspect
-inspect: call read_metadata data body rate factor count mask ?
-  lt 0 rate ?
-  mul tmp rate factor
-  lt tmp 0x7fffffff ?
-resolve: mul requested rate factor
-  select.eq prev_depth prev_depth 0 depth prev_depth
-  select.eq prev_count prev_count 0 count prev_count
-  select.eq prev_mask prev_mask 0 mask prev_mask
-  select.eq prev_rate prev_rate 0 requested prev_rate
-  eq flags 0 -> commit depth_ok
-depth_ok: eq depth prev_depth ?
-  eq multi 0x1800 -> channels_ok rate_ok
-channels_ok: eq count prev_count ?
-rate_ok: eq rate 0 -> commit modulation
-modulation: eq dsd 0 -> match_rate commit
-match_rate: eq requested prev_rate ?
-commit: set hz prev_rate
-  set channels prev_count
-  set speakers prev_mask
-  set bits prev_depth
-  return ok
+surface frame {
+  let rate:word, factor:word, count:word, mask:word, depth:word, dsd:word, mode:word, multi:word, tmp:word, requested:word, needed:word;
+  dsd = flags >> 31;
+  mode = flags & 3;
+  mode = mode +% 1;
+  shl(depth, mode, 3);
+  select.eq(depth, dsd, 0, depth, 0);
+  select.eq(factor, dsd, 0, 1, 4);
+  mode = flags & 4;
+  select.eq(count, mode, 0, 2, 1);
+  select.eq(mask, mode, 0, 3, 4);
+  multi = flags & 0x1800;
+  if multi != 0x1800 {
+    count = prev_count;
+    mask = prev_mask;
+  }
+  rate = flags >> 23;
+  rate = rate & 15;
+  invoke wv_standard_rate(rate) ?;
+  guard first == 0 -> resolve, metadata;
+metadata:
+  invoke wv_file_needs_metadata(flags, prev_count, needed) ?;
+  guard needed == 0 -> resolve, inspect;
+inspect:
+  invoke read_metadata(data, body, rate, factor, count, mask) ?;
+  guard 0 < rate;
+  tmp = rate *% factor;
+  guard tmp < 0x7fffffff;
+resolve:
+  requested = rate *% factor;
+  select.eq(prev_depth, prev_depth, 0, depth, prev_depth);
+  select.eq(prev_count, prev_count, 0, count, prev_count);
+  select.eq(prev_mask, prev_mask, 0, mask, prev_mask);
+  select.eq(prev_rate, prev_rate, 0, requested, prev_rate);
+  guard flags == 0 -> commit, depth_ok;
+depth_ok:
+  guard depth == prev_depth;
+  if multi == 0x1800 {
+    guard count == prev_count;
+  }
+  guard rate == 0 -> commit, modulation;
+modulation:
+  guard dsd == 0 -> match_rate, commit;
+match_rate:
+  guard requested == prev_rate;
+commit:
+  hz = prev_rate;
+  channels = prev_count;
+  speakers = prev_mask;
+  bits = prev_depth;
+  return ok;
+}
 end
 
 proc wv_file_cookie in dst:mutbytes version:word ok = err =
-  bytes.write dst 0 u16le version ?
-  return ok
+surface frame {
+  dst.u16le[0] = version;
+  return ok;
+}
 end

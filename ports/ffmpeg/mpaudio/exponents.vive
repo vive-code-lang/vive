@@ -14,109 +14,108 @@ end
 # The band widths are positive. Each exponent is a native signed 16-bit
 # result, replicated once per spectral line in this band and window.
 private proc mp3_exp_repeat in dst:mutbytes pos:word count:word value:word big:word ok = err =
-  and value value 65535
-  eq big 0 -> little large
+surface frame {
+  value = value & 65535;
+  guard big == 0 -> little, large;
 little:
-  bytes.write dst pos u16le value ?
-  add pos pos 2
-  sub count count 1
-  eq count 0 -> done little
+  dst.u16le[pos] = value;
+  pos = pos +% 2;
+  count = count -% 1;
+  guard count == 0 -> done, little;
 large:
-  bytes.write dst pos u16be value ?
-  add pos pos 2
-  sub count count 1
-  eq count 0 -> done large
+  dst.u16be[pos] = value;
+  pos = pos +% 2;
+  count = count -% 1;
+  guard count == 0 -> done, large;
 done:
-  return ok
+  return ok;
+}
 end
 
 # gain is FFmpeg's adjusted global gain, including its possible MS-only
 # -2 adjustment. The ranges below admit -2..255 as a signed word. With a
 # mixed short block the long prefix covers 36 lines, or 72 at 8 kHz.
 proc mp3_exponents in sf:bytes dst:mutbytes rate:word block:word mixed:word gain:word scale:word pre:word g0:word g1:word g2:word big:word written?:word ok = written err =
-  locals n:word pos:word idx:word band:word longEnd:word shortStart:word row:word last:word stop:word width:word
-  locals val:word emphasis:word exponent:word window:word subgain:word run:word
-  le rate 8 ?
-  le block 3 ?
-  le mixed 1 ?
-  add n gain 2
-  le n 257 ?
-  le scale 1 ?
-  le pre 1 ?
-  le g0 7 ?
-  le g1 7 ?
-  le g2 7 ?
-  le big 1 ?
-  bytes.len n sf
-  le 40 n ?
-  bytes.len n dst
-  le 1152 n ?
-  set pos 0
-  set idx 0
-  set band 0
-  set last 0
-  set longEnd 22
-  set shortStart 13
-  add gain gain 190
-  add scale scale 1
-  eq block 2 -> short long_row
-short:
-  set longEnd 0
-  set shortStart 0
-  eq mixed 0 -> short_row mixed_prefix
-mixed_prefix:
-  select.le longEnd rate 2 8 6
-  set shortStart 3
-long_row:
-  mul row rate 23
+surface frame {
+  let n:word, pos:word, idx:word, band:word, longEnd:word, shortStart:word, row:word, last:word, stop:word, width:word;
+  let val:word, emphasis:word, exponent:word, window:word, subgain:word, run:word;
+  guard rate <= 8;
+  guard block <= 3;
+  guard mixed <= 1;
+  n = gain +% 2;
+  guard n <= 257;
+  guard scale <= 1;
+  guard pre <= 1;
+  guard g0 <= 7;
+  guard g1 <= 7;
+  guard g2 <= 7;
+  guard big <= 1;
+  n = sf.len;
+  guard 40 <= n;
+  n = dst.len;
+  guard 1152 <= n;
+  pos = 0;
+  idx = 0;
+  band = 0;
+  last = 0;
+  longEnd = 22;
+  shortStart = 13;
+  gain = gain +% 190;
+  scale = scale +% 1;
+  if block == 2 {
+    longEnd = 0;
+    shortStart = 0;
+    guard mixed == 0 -> short_row, mixed_prefix;
+  mixed_prefix:
+    select.le(longEnd, rate, 2, 8, 6);
+    shortStart = 3;
+  }
+  row = rate *% 23;
 long_band:
-  eq band longEnd -> short_row read_long
+  guard band == longEnd -> short_row, read_long;
 read_long:
-  bytes.load val sf idx ?
-  eq pre 0 -> long_value add_pre
-add_pre:
-  set emphasis band
-  call mp3_preemphasis emphasis ?
-  add val val emphasis
-long_value:
-  shl val val scale
-  sub exponent gain val
-  add stop row band
-  add stop stop 1
-  call mp3_long_bands stop ?
-  sub width stop last
-  shl width width 1
-  set last stop
-  call mp3_exp_repeat dst pos width exponent big ?
-  add band band 1
-  add idx idx 1
-  jump long_band
+  val = sf[idx];
+  if pre != 0 {
+    emphasis = band;
+    invoke mp3_preemphasis(emphasis) ?;
+    val = val +% emphasis;
+  }
+  shl(val, val, scale);
+  exponent = gain -% val;
+  stop = row +% band;
+  stop = stop +% 1;
+  invoke mp3_long_bands(stop) ?;
+  width = stop -% last;
+  shl(width, width, 1);
+  last = stop;
+  invoke mp3_exp_repeat(dst, pos, width, exponent, big) ?;
+  band = band +% 1;
+  idx = idx +% 1;
+  goto long_band;
 short_row:
-  set band shortStart
-  mul row rate 13
-short_band:
-  eq band 13 -> done read_width
-read_width:
-  add width row band
-  call mp3_short_band width ?
-  set window 0
-short_window:
-  select.eq subgain window 0 g0 g1
-  select.eq subgain window 2 g2 subgain
-  shl subgain subgain 3
-  bytes.load val sf idx ?
-  shl val val scale
-  sub exponent gain subgain
-  sub exponent exponent val
-  set run width
-  call mp3_exp_repeat dst pos run exponent big ?
-  add idx idx 1
-  add window window 1
-  lt window 3 -> short_window next_band
-next_band:
-  add band band 1
-  jump short_band
-done:
-  set written pos
-  return ok
+  band = shortStart;
+  row = rate *% 13;
+  while band != 13 {
+    width = row +% band;
+    invoke mp3_short_band(width) ?;
+    window = 0;
+  short_window:
+    select.eq(subgain, window, 0, g0, g1);
+    select.eq(subgain, window, 2, g2, subgain);
+    shl(subgain, subgain, 3);
+    val = sf[idx];
+    shl(val, val, scale);
+    exponent = gain -% subgain;
+    exponent = exponent -% val;
+    run = width;
+    invoke mp3_exp_repeat(dst, pos, run, exponent, big) ?;
+    idx = idx +% 1;
+    window = window +% 1;
+    guard window < 3 -> short_window, next_band;
+  next_band:
+    band = band +% 1;
+  }
+  written = pos;
+  return ok;
+}
 end

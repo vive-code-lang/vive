@@ -23,89 +23,92 @@ surface {
 end
 
 private proc aa_float_write in data:mutbytes at:word big:word value:word ok = err =
-  eq big 0 -> little large
-little:
-  bytes.write data at u32le value ?
-  return ok
-large:
-  bytes.write data at u32be value ?
-  return ok
+surface frame {
+  if big == 0 {
+    data.u32le[at] = value;
+    return ok;
+  }
+  data.u32be[at] = value;
+  return ok;
+}
 end
 
 # Eight pairs straddle each active boundary. Stage every numerical result
 # before publishing so a refused leaf cannot partially change the hybrid.
 # Scratch contains 64 bytes per active boundary, for a maximum of 1,984.
 proc mp3_antialias_float in hybrid:mutbytes scratch:mutbytes block:word mixed:word big:word boundaries?:word ok = boundaries err =
-  locals n:word count:word bound:word band:word base:word j:word left:word right:word
-  locals at:word cs:word ca:word x:word y:word lo:word hi:word
-  le block 3 ?
-  le mixed 1 ?
-  le big 1 ?
-  bytes.len n hybrid
-  le 2304 n ?
-  select.eq count block 2 mixed 31
-  eq count 0 -> done prepare
+surface frame {
+  let n:word, count:word, bound:word, band:word, base:word, j:word, left:word, right:word;
+  let at:word, cs:word, ca:word, x:word, y:word, lo:word, hi:word;
+  guard block <= 3;
+  guard mixed <= 1;
+  guard big <= 1;
+  n = hybrid.len;
+  guard 2304 <= n;
+  select.eq(count, block, 2, mixed, 31);
+  guard count == 0 -> done, prepare;
 prepare:
-  shl bound count 6
-  bytes.len n scratch
-  le bound n ?
-  set band 0
-  set base 72
-  set at 0
+  shl(bound, count, 6);
+  n = scratch.len;
+  guard bound <= n;
+  band = 0;
+  base = 72;
+  at = 0;
 stage_band:
-  sub left base 4
-  set right base
-  set j 0
+  left = base -% 4;
+  right = base;
+  j = 0;
 stage_pair:
-  call aa_float_read hybrid left big x ?
-  call aa_float_read hybrid right big y ?
-  shl cs j 1
-  add ca cs 1
-  call aa_float_coeff cs ?
-  call aa_float_coeff ca ?
-  call aa_float_pair x y cs ca lo hi ?
-  bytes.write scratch at u32le lo ?
-  add at at 4
-  bytes.write scratch at u32le hi ?
-  add at at 4
-  drop x
-  drop y
-  drop lo
-  drop hi
-  sub left left 4
-  add right right 4
-  add j j 1
-  lt j 8 -> stage_pair staged
+  invoke aa_float_read(hybrid, left, big, x) ?;
+  invoke aa_float_read(hybrid, right, big, y) ?;
+  shl(cs, j, 1);
+  ca = cs +% 1;
+  invoke aa_float_coeff(cs) ?;
+  invoke aa_float_coeff(ca) ?;
+  invoke aa_float_pair(x, y, cs, ca, lo, hi) ?;
+  scratch.u32le[at] = lo;
+  at = at +% 4;
+  scratch.u32le[at] = hi;
+  at = at +% 4;
+  drop(x);
+  drop(y);
+  drop(lo);
+  drop(hi);
+  left = left -% 4;
+  right = right +% 4;
+  j = j +% 1;
+  guard j < 8 -> stage_pair, staged;
 staged:
-  add base base 72
-  add band band 1
-  lt band count -> stage_band rewind
+  base = base +% 72;
+  band = band +% 1;
+  guard band < count -> stage_band, rewind;
 rewind:
-  set band 0
-  set base 72
-  set at 0
+  band = 0;
+  base = 72;
+  at = 0;
 publish_band:
-  sub left base 4
-  set right base
-  set j 0
+  left = base -% 4;
+  right = base;
+  j = 0;
 publish_pair:
-  bytes.read lo scratch at u32le ?
-  add at at 4
-  bytes.read hi scratch at u32le ?
-  add at at 4
-  call aa_float_write hybrid left big lo ?
-  call aa_float_write hybrid right big hi ?
-  drop lo
-  drop hi
-  sub left left 4
-  add right right 4
-  add j j 1
-  lt j 8 -> publish_pair published
+  lo = scratch.u32le[at];
+  at = at +% 4;
+  hi = scratch.u32le[at];
+  at = at +% 4;
+  invoke aa_float_write(hybrid, left, big, lo) ?;
+  invoke aa_float_write(hybrid, right, big, hi) ?;
+  drop(lo);
+  drop(hi);
+  left = left -% 4;
+  right = right +% 4;
+  j = j +% 1;
+  guard j < 8 -> publish_pair, published;
 published:
-  add base base 72
-  add band band 1
-  lt band count -> publish_band done
+  base = base +% 72;
+  band = band +% 1;
+  guard band < count -> publish_band, done;
 done:
-  set boundaries count
-  return ok
+  boundaries = count;
+  return ok;
+}
 end

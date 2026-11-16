@@ -6,20 +6,23 @@ private foreign trusted nounwind proc lookup c ff_vive_aiff_lookup in format:wor
 private foreign trusted nounwind proc write_chunk c ff_vive_aiff_write_chunk in format:word tag:word value:word stored:word ok = err =
 
 private proc write_field in format:word which:word ok = err =
-  locals value?:word n?:word tag?:word stored?:word
-  call lookup format which value n ?
-  eq value 0 -> done present
-present:
-  call aiff_metadata_fields which n tag stored ?
-  call write_chunk format tag value stored ?
-done:
-  return ok
+surface frame {
+  let value:word, n:word, tag:word, stored:word;
+  invoke lookup(format, which, value, n) ?;
+  if value != 0 {
+    invoke aiff_metadata_fields(which, n, tag, stored) ?;
+    invoke write_chunk(format, tag, value, stored) ?;
+  }
+  return ok;
+}
 end
 
 proc aiff_write_metadata in format:word ok = err =
-  call write_field format 0 ?
-  call write_field format 1 ?
-  call write_field format 2 ?
-  call write_field format 3 ?
-  return ok
+surface frame {
+  invoke write_field(format, 0) ?;
+  invoke write_field(format, 1) ?;
+  invoke write_field(format, 2) ?;
+  invoke write_field(format, 3) ?;
+  return ok;
+}
 end

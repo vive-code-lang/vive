@@ -29,236 +29,238 @@ end
 # The four slen values are mixed-radix digits of the compressed field.
 # For a missing radix the digit is zero and the quotient stays in sf.
 private proc mp3_lsf_widths in sf:word class:word packed?:word ok = packed err =
-  locals steps:word radix:word digit:word q:word widths:word
-  call mp3_lsf_radices class ?
-  set widths 0
-  set steps 3
+surface frame {
+  let steps:word, radix:word, digit:word, q:word, widths:word;
+  invoke mp3_lsf_radices(class) ?;
+  widths = 0;
+  steps = 3;
 next:
-  and radix class 15
-  set digit 0
-  eq radix 0 -> append divide
-divide:
-  divmod q digit sf radix ?
-  set sf q
-append:
-  shl widths widths 4
-  add widths widths digit
-  shr class class 4
-  sub steps steps 1
-  eq steps 0 -> finish next
+  radix = class & 15;
+  digit = 0;
+  if radix != 0 {
+    divmod(q, digit, sf, radix) ?;
+    sf = q;
+  }
+  shl(widths, widths, 4);
+  widths = widths +% digit;
+  class = class >> 4;
+  steps = steps -% 1;
+  guard steps == 0 -> finish, next;
 finish:
-  shl widths widths 4
-  add packed widths sf
-  return ok
+  shl(widths, widths, 4);
+  packed = widths +% sf;
+  return ok;
+}
 end
 
 private proc mp3_lsf_plan in sf:word intensity:word block:word mixed:word counts?:word widths?:word pre?:word ok = counts widths pre err =
-  locals class:word row:word groups:word slen:word flag:word
-  le sf 511 ?
-  set flag 0
-  eq intensity 0 -> regular stereo
-regular:
-  lt sf 400 -> class0 above400
-class0:
-  set class 0
-  jump group
-above400:
-  lt sf 500 -> class1 class2
-class1:
-  sub sf sf 400
-  set class 1
-  jump group
-class2:
-  sub sf sf 500
-  set class 2
-  set flag 1
-  jump group
-stereo:
-  shr sf sf 1
-  lt sf 180 -> class3 above180
-class3:
-  set class 3
-  jump group
-above180:
-  lt sf 244 -> class4 class5
-class4:
-  sub sf sf 180
-  set class 4
-  jump group
-class5:
-  sub sf sf 244
-  set class 5
+surface frame {
+  let class:word, row:word, groups:word, slen:word, flag:word;
+  guard sf <= 511;
+  flag = 0;
+  if intensity == 0 {
+    if sf < 400 {
+      class = 0;
+      goto group;
+    }
+    if sf < 500 {
+      sf = sf -% 400;
+      class = 1;
+      goto group;
+    }
+    sf = sf -% 500;
+    class = 2;
+    flag = 1;
+    goto group;
+  }
+  sf = sf >> 1;
+  if sf < 180 {
+    class = 3;
+    goto group;
+  }
+  if sf < 244 {
+    sf = sf -% 180;
+    class = 4;
+    goto group;
+  }
+  sf = sf -% 244;
+  class = 5;
 group:
-  mul row class 3
-  eq block 2 -> short lookup
-short:
-  add row row 1
-  add row row mixed
-lookup:
-  call mp3_lsf_counts row ?
-  set groups row
-  call mp3_lsf_widths sf class slen ?
-  set counts groups
-  set widths slen
-  set pre flag
-  return ok
+  row = class *% 3;
+  if block == 2 {
+    row = row +% 1;
+    row = row +% mixed;
+  }
+  invoke mp3_lsf_counts(row) ?;
+  groups = row;
+  invoke mp3_lsf_widths(sf, class, slen) ?;
+  counts = groups;
+  widths = slen;
+  pre = flag;
+  return ok;
+}
 end
 
 private proc mp3_mpeg1_plan in sf:word block:word mixed:word counts?:word widths?:word span?:word ok = counts widths span err =
-  locals low:word high:word
-  call mp3_slen_pair sf ?
-  eq block 2 -> short long
-short:
-  sub counts 0x1212 mixed
-  set widths sf
-  sub span 39 mixed
-  return ok
-long:
-  and low sf 15
-  shr high sf 4
-  mul low low 0x11
-  mul high high 0x1100
-  add widths low high
-  set counts 0x05050506
-  set span 22
-  return ok
+surface frame {
+  let low:word, high:word;
+  invoke mp3_slen_pair(sf) ?;
+  if block == 2 {
+    counts = 0x1212 -% mixed;
+    widths = sf;
+    span = 39 -% mixed;
+    return ok;
+  }
+  low = sf & 15;
+  high = sf >> 4;
+  low = low *% 0x11;
+  high = high *% 0x1100;
+  widths = low +% high;
+  counts = 0x05050506;
+  span = 22;
+  return ok;
+}
 end
 
 # Count only transmitted bits. SCFSI group bits run from MSB to LSB.
 private proc mp3_sf_bits in counts:word widths:word copy:word bits?:word ok = bits err =
-  locals sum:word n:word width:word test:word step:word
-  set sum 0
-  set step 4
+surface frame {
+  let sum:word, n:word, width:word, test:word, step:word;
+  sum = 0;
+  step = 4;
 next:
-  and test copy 8
-  eq test 0 -> transmitted advance
-transmitted:
-  and n counts 255
-  and width widths 15
-  mul n n width
-  add sum sum n
-advance:
-  shr counts counts 8
-  shr widths widths 4
-  shl copy copy 1
-  sub step step 1
-  eq step 0 -> done next
+  test = copy & 8;
+  if test == 0 {
+    n = counts & 255;
+    width = widths & 15;
+    n = n *% width;
+    sum = sum +% n;
+  }
+  counts = counts >> 8;
+  widths = widths >> 4;
+  shl(copy, copy, 1);
+  step = step -% 1;
+  guard step == 0 -> done, next;
 done:
-  set bits sum
-  return ok
+  bits = sum;
+  return ok;
+}
 end
 
 # The registered decoder can inspect the same exact transmission cost
 # before choosing the pinned decoder's malformed-granule concealment path.
 private proc mp3_sf_plan in lsf:word sf:word block:word mixed:word scfsi:word intensity:word initial:word counts?:word widths?:word span?:word pre?:word copy?:word bits?:word ok = counts widths span pre copy bits err =
-  locals c:word w:word s:word flag:word mask:word costC:word costW:word costM:word cost:word
-  le lsf 1 ?
-  le block 3 ?
-  le mixed 1 ?
-  le scfsi 15 ?
-  le intensity 1 ?
-  le initial 1 ?
-  set mask 0
-  eq lsf 0 -> mpeg1 low_rate
-mpeg1:
-  call mp3_mpeg1_plan sf block mixed c w s ?
-  set flag initial
-  eq block 2 -> budget previous
-previous:
-  set mask scfsi
-  jump budget
-low_rate:
-  call mp3_lsf_plan sf intensity block mixed c w flag ?
-  set s 40
+surface frame {
+  let c:word, w:word, s:word, flag:word, mask:word, costC:word, costW:word, costM:word, cost:word;
+  guard lsf <= 1;
+  guard block <= 3;
+  guard mixed <= 1;
+  guard scfsi <= 15;
+  guard intensity <= 1;
+  guard initial <= 1;
+  mask = 0;
+  if lsf == 0 {
+    invoke mp3_mpeg1_plan(sf, block, mixed, c, w, s) ?;
+    flag = initial;
+    guard block == 2 -> budget, previous;
+  previous:
+    mask = scfsi;
+    goto budget;
+  }
+  invoke mp3_lsf_plan(sf, intensity, block, mixed, c, w, flag) ?;
+  s = 40;
 budget:
-  set costC c
-  set costW w
-  set costM mask
-  call mp3_sf_bits costC costW costM cost ?
-  set counts c
-  set widths w
-  set span s
-  set pre flag
-  set copy mask
-  set bits cost
-  return ok
+  costC = c;
+  costW = w;
+  costM = mask;
+  invoke mp3_sf_bits(costC, costW, costM, cost) ?;
+  counts = c;
+  widths = w;
+  span = s;
+  pre = flag;
+  copy = mask;
+  bits = cost;
+  return ok;
+}
 end
 
 proc mp3_scalefactor_bits in lsf:word sf:word block:word mixed:word scfsi:word intensity:word required?:word ok = required err =
-  locals initial:word counts:word widths:word span:word pre:word copy:word bits:word
-  set initial 0
-  call mp3_sf_plan lsf sf block mixed scfsi intensity initial counts widths span pre copy bits ?
-  set required bits
-  return ok
+surface frame {
+  let initial:word, counts:word, widths:word, span:word, pre:word, copy:word, bits:word;
+  initial = 0;
+  invoke mp3_sf_plan(lsf, sf, block, mixed, scfsi, intensity, initial, counts, widths, span, pre, copy, bits) ?;
+  required = bits;
+  return ok;
+}
 end
 
 # src is the current contiguous reservoir view. prev is a separate previous
 # granule only for MPEG-1 long SCFSI. Check every input extent and the
 # declared part2_3 bit budget before writing the first destination factor.
 proc mp3_scalefactors in src:bytes prev:bytes dst:mutbytes pos:word part:word lsf:word sf:word block:word mixed:word scfsi:word intensity:word initial:word next?:word preflag?:word ok = next preflag err =
-  locals counts:word widths:word span:word pre:word copy:word bits:word raw:word end:word limit:word
-  locals at:word remaining:word width:word mask:word value:word groups:word
-  le part 4095 ?
-  bytes.len raw dst
-  le 40 raw ?
-  call mp3_sf_plan lsf sf block mixed scfsi intensity initial counts widths span pre copy bits ?
-  eq copy 0 -> budget previous
-previous:
-  bytes.len raw prev
-  le 40 raw ?
-budget:
-  sub raw 0xffffffffffffffff pos
-  le part raw ?
-  le bits raw ?
-  add end pos bits
-  add limit pos part
-  set width 0
-  call bits_read_bounded src end limit width value ?
-  drop value
-  set at 0
-  set groups 4
+surface frame {
+  let counts:word, widths:word, span:word, pre:word, copy:word, bits:word, raw:word, end:word, limit:word;
+  let at:word, remaining:word, width:word, mask:word, value:word, groups:word;
+  guard part <= 4095;
+  raw = dst.len;
+  guard 40 <= raw;
+  invoke mp3_sf_plan(lsf, sf, block, mixed, scfsi, intensity, initial, counts, widths, span, pre, copy, bits) ?;
+  if copy != 0 {
+    raw = prev.len;
+    guard 40 <= raw;
+  }
+  raw = 0xffffffffffffffff -% pos;
+  guard part <= raw;
+  guard bits <= raw;
+  end = pos +% bits;
+  limit = pos +% part;
+  width = 0;
+  invoke bits_read_bounded(src, end, limit, width, value) ?;
+  drop(value);
+  at = 0;
+  groups = 4;
 group:
-  and remaining counts 255
-  eq remaining 0 -> advance choose
+  remaining = counts & 255;
+  guard remaining == 0 -> advance, choose;
 choose:
-  and mask copy 8
-  eq mask 0 -> coded repeat_previous
+  mask = copy & 8;
+  guard mask == 0 -> coded, repeat_previous;
 coded:
-  and width widths 15
-  eq width 0 -> zero read
+  width = widths & 15;
+  guard width == 0 -> zero, read;
 read:
-  call bits_read src pos width value ?
-  bytes.store dst at value ?
-  drop value
-  add at at 1
-  sub remaining remaining 1
-  eq remaining 0 -> advance read
+  invoke bits_read(src, pos, width, value) ?;
+  dst[at] = value;
+  drop(value);
+  at = at +% 1;
+  remaining = remaining -% 1;
+  guard remaining == 0 -> advance, read;
 zero:
-  bytes.store dst at 0 ?
-  add at at 1
-  sub remaining remaining 1
-  eq remaining 0 -> advance zero
+  dst[at] = 0;
+  at = at +% 1;
+  remaining = remaining -% 1;
+  guard remaining == 0 -> advance, zero;
 repeat_previous:
-  bytes.load value prev at ?
-  bytes.store dst at value ?
-  drop value
-  add at at 1
-  sub remaining remaining 1
-  eq remaining 0 -> advance repeat_previous
+  value = prev[at];
+  dst[at] = value;
+  drop(value);
+  at = at +% 1;
+  remaining = remaining -% 1;
+  guard remaining == 0 -> advance, repeat_previous;
 advance:
-  shr counts counts 8
-  shr widths widths 4
-  shl copy copy 1
-  sub groups groups 1
-  eq groups 0 -> padding group
+  counts = counts >> 8;
+  widths = widths >> 4;
+  shl(copy, copy, 1);
+  groups = groups -% 1;
+  guard groups == 0 -> padding, group;
 padding:
-  lt at span -> pad done
-pad:
-  bytes.store dst at 0 ?
-  add at at 1
-  jump padding
-done:
-  set next pos
-  set preflag pre
-  return ok
+  if at < span {
+    dst[at] = 0;
+    at = at +% 1;
+    goto padding;
+  }
+  next = pos;
+  preflag = pre;
+  return ok;
+}
 end
