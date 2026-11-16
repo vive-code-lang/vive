@@ -105,7 +105,8 @@ class Emitter:
             return
         if low:
             self.emit(f'le {low} {value} else {self.trap}', token)
-        self.emit(f'le {value} {high} else {self.trap}', token)
+        if high < MAX_WORD:
+            self.emit(f'le {value} {high} else {self.trap}', token)
 
     def guard_return(self, expression, value, token):
         self.guard(value, expression.type.root().name, token)

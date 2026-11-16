@@ -76,7 +76,7 @@ class ProcedureEmitter(Emitter):
             self.trap = failure
 
     def procedure(self, fn, entry, private=False, vacant_result=False, stage_results=False, checked_inputs=False,
-                  formal_names=None):
+                  formal_names=None, result_place=None):
         from .entry_layout import plan as entry_plan
         procedure_failure = self.trap
         layout = entry_plan(self.checked, fn) if entry else None
@@ -98,12 +98,13 @@ class ProcedureEmitter(Emitter):
                      for index, kind in enumerate(fn.parameter_types)]
         values = [slot for arg in arguments for slot in (arg if isinstance(arg, tuple) else (arg,))]
         if formal_names is not None:
-            rename = dict(zip([*values, *outputs], formal_names, strict=True))
+            physical = values if result_place is not None else [*values, *outputs]
+            rename = dict(zip(physical, formal_names, strict=True))
             self.slots = [rename.get(slot, slot) for slot in self.slots]
             self.slot_types = {rename.get(slot, slot): kind for slot, kind in self.slot_types.items()}
             values = [rename[slot] for slot in values]
             arguments = [tuple(rename[slot] for slot in a) if isinstance(a, tuple) else rename[a] for a in arguments]
-            outputs = tuple(rename[slot] for slot in outputs)
+            outputs = (result_place,) if result_place is not None else tuple(rename[slot] for slot in outputs)
             self.result = outputs[0]
         if entry and formal_names is None:
             if layout is not None and (tuple(values) != layout.input_formals or tuple(outputs) != layout.output_formals):

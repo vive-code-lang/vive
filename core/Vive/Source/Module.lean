@@ -160,7 +160,7 @@ private def lowerSurface (snapshot : Snapshot) : IO Files := do
   let fromCore := (← IO.currentDir) / ".." / relative
   let script ← if ← installed.pathExists then pure installed else
     if ← fromCore.pathExists then pure fromCore else pure ((← IO.currentDir) / relative)
-  let p ← IO.Process.spawn {cmd := "python3", args := #[script.toString], stdin := .piped, stdout := .piped, stderr := .piped}
+  let p ← IO.Process.spawn {cmd := "python3", args := #["-IS",script.toString], stdin := .piped, stdout := .piped, stderr := .piped}
   let (input, p) ← p.takeStdin
   let stdout ← IO.asTask p.stdout.readToEnd .dedicated
   let stderr ← IO.asTask p.stderr.readToEnd .dedicated
@@ -189,7 +189,7 @@ private partial def visit (path : System.FilePath) (input : Snapshot) (supplied 
   while !source.atEnd start do
     let stop : String.Pos := ⟨lineEnd source start.byteIdx⟩
     let line : Substring := ⟨source, start, stop⟩
-    if line.trim == "surface {".toSubstring then
+    if (line.trimLeft.dropPrefix? "surface ".toSubstring).isSome then
       input := {input with authored := input.authored.insert path.toString source}
     if (line.trimLeft.dropPrefix? "import".toSubstring).isSome then
       if let ["import", dep] := tokens line.toString then
