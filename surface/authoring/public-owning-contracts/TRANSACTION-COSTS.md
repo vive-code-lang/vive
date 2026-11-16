@@ -19,8 +19,9 @@ reconstructed. The caller supplies already-normalized retained inputs.
 
 Repeat `--receipt NAME=PATH` for additional or failed attempts. The optional
 `--body` supplies a relocated retained artifact, not an execution-time capture.
-One override requires one body-file identity in that receipt. Its evidence path
-is not substituted into counted argv, and its UTF-8 body bytes retain newlines. Missing attachments
+One override requires one body-file identity in that receipt. Recorded argv paths
+are measured text and are never opened; only explicit `--body` evidence is read.
+Its path is not substituted into counted argv, and UTF-8 body bytes retain newlines. Missing attachments
 remain unknown; the counter never substitutes a zero-cost body.
 
 The frozen request proxy is compact JSON of each retained normalized argv. Replies

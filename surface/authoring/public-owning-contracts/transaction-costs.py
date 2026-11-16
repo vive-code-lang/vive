@@ -135,7 +135,9 @@ def main():
                 argv=argv,exit=command['exit'],expected_exit=command.get('expected'),parts=parts)
             if operation(argv)[:2] == ['edit','apply']:
                 original = option(argv,'--body-file')
-                retained = bodies.get(name,Path(original)) if original else None
+                # Recorded argv is measured data, never filesystem authority.
+                # Old temporary files may still exist on the producing host.
+                retained = bodies.get(name)
                 if retained is not None and retained.is_file():
                     text = retained.read_bytes().decode('utf-8')
                     parts['body_attachment_proxy'] = measure(text)
@@ -171,7 +173,7 @@ def main():
         'This is a recorded CLI command proxy, not actual agent/MCP wire, a new protocol, or a whole-agent cost result.',
         'Request proxy is compact JSON of retained normalized argv/revisions, counted as supplied. Retention substituted checkout/private-tool prefixes; these counts cannot reproduce original historical path lengths. Actual shell quoting, tool schemas, envelopes, roles and transport framing were not captured.',
         'Exact recorded stdout/stderr text is counted per command without JSON reformatting. The report parser already decodes captured text; original pre-decoding byte streams are unavailable.',
-        'Body override paths are evidence locations, never substituted into counted argv. Each apply charges its full retained body artifact again. Execution-time attachment contents/digests and the separate body-file writing tool exchange were not captured; final-inspection equality does not prove every earlier attachment was identical.',
+        'Only explicit --body evidence locations are read; recorded argv paths are never opened. Evidence paths are not substituted into counted argv. Each apply charges its full retained body artifact again. Execution-time attachment contents/digests and the separate body-file writing tool exchange were not captured; final-inspection equality does not prove every earlier attachment was identical.',
         'Missing body payloads remain unknown. Known proxy subtotals are not complete transaction costs, even when all retained bodies exist.',
         'All requests/replies/errors are repeated uncached; identical API requests, cold contexts, stale attempts and setup commands receive no inferred discount.',
         'Only command stdout/stderr is reply text. Top-level report API/context/native summaries and the full internal report are not additional visible messages and are not counted again.',
