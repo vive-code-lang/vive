@@ -75,7 +75,7 @@ class ScalingHandoff(unittest.TestCase):
         # leaf and f0 separately fit. Moving leaf into f0 exceeds its slot budget.
         for name in ('leaf', 'f0'):
             header = name + '(x:N) -> N {'
-            locals_ = ''.join(f' saved{i}:N := x;' for i in range(132))
+            locals_ = ''.join(f' saved{i}:N := x + {i + 1};' for i in range(132))
             source = source.replace(header, header + locals_, 1)
         checked = check(source)
         full = export(checked, 'run', calls='shared', export_name='handoff_run')

@@ -117,13 +117,11 @@ class SourceContracts(unittest.TestCase):
             check(source)
         self.assertEqual(caught.exception.code, 'S_LIMIT')
 
-    def test_long_inference_chain_has_a_diagnostic_not_a_python_failure(self):
+    def test_long_immutable_alias_chain_fits_one_frame(self):
         bindings = 'x0 := 0;' + ''.join(f'x{i} := x{i-1};' for i in range(1, 1400))
         source = PREFIX + 'pub f()->N {' + bindings + 'return x1399;}'
-        check(source)
-        with self.assertRaises(Diagnostic) as caught:
-            compile_source(source, 'f', [])
-        self.assertEqual(caught.exception.code, 'S_LIMIT')
+        core, _, _ = compile_source(source, 'f', [])
+        self.assertTrue(core)
 
 
 if __name__ == '__main__':

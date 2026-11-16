@@ -70,16 +70,18 @@ class CallPlanning(unittest.TestCase):
             self.assertFalse(destination.exists())
 
     def test_both_emission_budget_failures_retain_their_causes(self):
-        # Each distinct local needs a frame slot in the exported root.
-        locals_ = ''.join(f'x{i}:N := n;\n' for i in range(260))
+        # Each checked addition can refuse, so the emitted frame performs it
+        # even if no later expression reads the value.
+        locals_ = ''.join(f'x{i}:N := n + {i % 10};\n' for i in range(260))
         program = check('module budget; domain N=0..10; pub run(n:N)->N{'
                         + locals_ + 'return n;}')
         failures = {}
         for calls in ('inline', 'shared', 'auto'):
-            with self.subTest(calls=calls), self.assertRaises(Diagnostic) as caught:
-                export(program, 'run', calls=calls)
-            self.assertEqual(caught.exception.code, 'S_LIMIT')
-            failures[calls] = caught.exception.message
+            with self.subTest(calls=calls):
+                with self.assertRaises(Diagnostic) as caught:
+                    export(program, 'run', calls=calls)
+                self.assertEqual(caught.exception.code, 'S_LIMIT')
+                failures[calls] = caught.exception.message
         self.assertEqual(failures['auto'],
                          f"inline: {failures['inline']}; shared: {failures['shared']}")
 
