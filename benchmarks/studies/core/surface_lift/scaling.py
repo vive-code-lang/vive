@@ -53,15 +53,45 @@ def exponent(points):
     return statistics.covariance(x, y) / statistics.variance(x)
 
 
+def growing_body(area, n, rounds, compiler, native):
+    area.mkdir(parents=True,exist_ok=True)
+    header='proc roll in x:word y:word result?:word ok = result err =\n'
+    outputs={}
+    texts={
+        'core':header+'  locals value:word\n  set value x\n'+
+            ''.join(f'  xor value value {17*i+1}\n' for i in range(n))+'  xor result value y\n  return ok\nend\n',
+        'surface':header+'surface {\n  value := x;\n'+
+            ''.join(f'  value = value ^ {17*i+1};\n' for i in range(n))+'  return value ^ y;\n}\nend\n'}
+    for arm,text in texts.items():
+        file=area/(arm+'.vive');file.write_text(text)
+        def invoke(argv):
+            subprocess.run(argv,check=True,stdout=subprocess.DEVNULL)
+        actions={'check':lambda:invoke([compiler,'check',file]),'native_export':lambda:invoke([native,'export',file,'roll','vive_entry'])}
+        if arm=='surface':
+            actions['frontend']=lambda:lower(str(file),text)
+        outputs[arm]={}
+        for mode,action in actions.items():
+            action()
+            outputs[arm][mode]=[measure(action) for _ in range(rounds)]
+    return dict(operations=n,**outputs)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--work', required=True, type=Path)
     p.add_argument('--output', required=True, type=Path)
     p.add_argument('--sizes', nargs='+', type=int, default=[16, 32, 64, 128, 256, 512, 1024])
     p.add_argument('--rounds', type=int, default=5)
+    p.add_argument('--body-only',action='store_true',help='vary operations inside one procedure')
     a = p.parse_args()
     compiler = ROOT/'core/.lake/build/bin/vive'
     native = ROOT/'core/.lake/build/bin/nativeC'
+    if a.body_only:
+        rows=[growing_body(a.work/str(n),n,a.rounds,compiler,native) for n in (8,16,32,64,128,192)]
+        slopes={m:exponent([(r['operations'],statistics.median(r['surface'][m])) for r in rows[-4:]])
+                for m in rows[0]['surface']}
+        a.output.write_text(json.dumps(dict(host=platform.platform(),rows=rows,exponents=slopes),indent=2)+'\n')
+        return
     rows = []
     for files in ('single', 'imported'):
         for n in a.sizes:
