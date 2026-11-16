@@ -29,6 +29,6 @@ The example returns 210. The CLI runs the compiled Lean frontend from `core/.lak
 | Review feature and resource coverage | [Features](FEATURES.md), [resource protocols](RESOURCES.md), [syntax lessons](SYNTAX.md) |
 | Understand design choices and measurements | [Decisions](DECISIONS.md), [research map](RESEARCH.md), [token efficiency](TOKENS.md) |
 
-The token target is at least 2x efficiency against equivalent direct Core authoring while preserving guarantees and execution efficiency. The first six-task source probe missed that target; whole-agent cost remains unmeasured. See the token guide for current evidence and fair comparison rules.
+The token target is at least 2x efficiency against equivalent direct Core authoring while preserving guarantees and execution efficiency. The development studies have not met that gate. The latest equal-factoring writer screen is near parity after accounting for Core comments. See the [token guide](TOKENS.md) for evidence and fair comparison rules.
 
 Follow the repository and Surface `AGENTS.md` instructions and the [coordination protocol](../docs/agent-coordination.md) for interface changes.

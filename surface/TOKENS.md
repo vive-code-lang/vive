@@ -63,6 +63,26 @@ disclosed, and the static nominal/refinement difference prevents treating this
 finite guarded-word diagnostic as matched-guarantee acceptance. Keep this
 negative evidence when selecting the next body-composition/context experiment.
 
+### Equal-factoring writer screen
+
+The [shared-contract study](authoring/public-owning-contracts/FINDINGS.md) gives
+both layers one policy spine and two literal retry/discard wrappers. Its six-
+treatment behavior matrix passes 465 expected statuses, with reused histories,
+new policy decisions and scripted score controls separately attributed. This is
+finite behavior evidence; static-contract and ordinary-edit parity remain open.
+
+Unique authored Source is 1,144/1,147 tokens versus Core 1,259/1,271. A disclosed
+comment-only-line removal view gives Core 1,141/1,152: essentially equal to Source.
+The common provider adds 847/850 tokens to each treatment; cold-client and
+uncached totals are separate. No minimum 2x or complete agent gain is established.
+
+Do not improve the comparison by duplicating Core policy bodies. Inspect existing
+shared package declarations for reusable physical facts, preserving explicit
+Source domains, finalizers, authority and error/settlement policy. Even removing
+the entire Source contract would not reach the source target on this screen.
+The two real task metrics and their preregistered aggregate gates still govern
+acceptance; this diagnostic does not replace them.
+
 ## What Surface should remove
 
 | Repeated work in low-level authoring | Surface design direction | Information that must survive |
