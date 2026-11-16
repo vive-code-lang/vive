@@ -677,8 +677,9 @@
     "next": {
       "task": "Compare complete provider-bound reuse/edit task costs with equally factored Core, then prioritize shared lowering or bounded incoming/returned Source carriers only where independent behavior reveals a real gap.",
       "design": "surface/design/owning-module-contracts.md",
-      "status": "Public bounded contracts and ordinary root-edit flow delivered; matched complete task/cost gate open. General incoming owning sums and authored/inferred/forwarded carrier returns remain excluded.",
-      "constraints": "Preserve domains, authored settlement/error policy, finalizer origin, nominal identities, per-exit custody, loans, grants and original/staged freshness. Count setup, contexts, teaching, edits, repairs and failures; minimum2x remains unestablished."
+      "status": "Equal-factored manual Core controls8d383b and Source recipe484919 committed; both Core roots and both Source roots/call modes pass admission only. Full frozen behavior, freshness parity and complete costs remain open.",
+      "constraints": "Preserve domains, authored settlement/error policy, finalizer origin, nominal identities, per-exit custody, loans, grants and original/staged freshness. Count setup, contexts, teaching, edits, repairs and failures; minimum2x remains unestablished.",
+      "factored_packet": "surface/authoring/public-owning-contracts/FACTORED-CONTROL.md"
     },
     "retention": {
       "verified": [
@@ -709,7 +710,8 @@
         "private-owning-modules-linux-20261116"
       ],
       "pending": null,
-      "catalog_groups": 265
+      "catalog_groups": 265,
+      "public_owning_contracts": "docs/research/results/public-owning-contracts-linux-20261116.json"
     },
     "atlas": {
       "port": 8791,

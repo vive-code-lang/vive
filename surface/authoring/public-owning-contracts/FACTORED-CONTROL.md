@@ -1,8 +1,9 @@
 # Equally factored public writer controls
 
-Status: **Core admission only** at `8d383b6ae`: both roots check20 procedures,
-actual exits0. Reference/native execution, Source factoring, token, static-
-guarantee and normal-edit parity remain unqualified. This packet gives both languages one shared policy spine and
+Status: **admission only**. Both handwritten Core roots check20 procedures at
+`8d383b6ae`, actual exits0. The factored Source roots at `484919d19` emit and pass
+Core checking in both call modes (eight command exits0). Reference/native
+behavior, static-guarantee/edit parity and complete costs remain unqualified. This packet gives both languages one shared policy spine and
 two scalar wrappers. Comparing two complete Source policies with one shared
 Core policy, or the reverse, is not the proposed experiment.
 
@@ -40,8 +41,9 @@ Keep the retained retry body inside `if retry_pending { ... }` in the
 `public-owning-contracts/check.py::alternate_client`. Separate scalar wrappers
 pass `true` and `false`, respectively. This uses existing scalar helpers and
 imports; no owning-sum parameter, new spelling or inferred settlement is needed.
-The matched factored Surface materialization remains to be authored/qualified;
-the current two full public clients are not the fair counted numerator.
+The [factored Source recipe](sources.py) now materializes that structure and
+passes both emission/admission strategies. Its runtime matrix remains pending;
+the earlier two full public clients are not the fair counted numerator.
 
 ## Independent expectations, frozen before execution
 

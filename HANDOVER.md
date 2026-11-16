@@ -67,3 +67,15 @@ and full database parity/deployment remain open. Keep SSH and all resource profi
 
 Runtime/followup receivers retired16 owned ELF outputs. No owned Rust outputs.
 Active shared Core cache (~2.5GiB) is retained for ongoing development.
+
+## Started next equal-factoring checkpoint
+
+[The factored packet](surface/authoring/public-owning-contracts/FACTORED-CONTROL.md)
+shares one policy spine and two literal wrappers on both sides. Handwritten Core
+controls `8d383b6ae` check20 procedures each (two exits0); Source recipe
+`484919d19` emits/checks both wrappers in both modes (eight exits0). These are
+admission-only results; raw receipts remain local pending the next retained gate.
+Root's PublicContractCases helper owns only the next packet `check.py` receiver,
+not production/spec files, index or HEAD. Integrate its frozen full matrix before
+execution; no builds or qualification hold is active. Public-contract evidence
+is verified/catalog266 at `2d461f5ac`, preserving all prior265 groups.

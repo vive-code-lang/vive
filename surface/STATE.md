@@ -41,6 +41,12 @@ against equally factored Core, then select shared lowering or bounded carrier
 extensions from actual gaps. Minimum2x, broader resources/concurrency, native
 refinement and database parity remain open. See [HANDOVER](../HANDOVER.md).
 
+The next [equal-factoring packet](authoring/public-owning-contracts/FACTORED-CONTROL.md)
+has committed Core controls and a Source recipe, both admission-checked. Shared
+policy plus literal wrappers are available to both layers. Its complete frozen
+Reference/native matrix and task costs remain open; admission is not parity.
+The public-contract raw evidence is verified in catalog266, preserving prior265.
+
 ## Frontend qualification
 
 Build `surfaceCompiler` with the toolchain in `core/lean-toolchain`. Standalone modules, package definitions and Surface bodies in Core frames use the shared Lean expression parser, elaborator and procedure lowerer. The [build guide](BUILDING.md#choose-the-entry-point) identifies which entry supplies each signature. The documented `sum_to(20)` example returned 210 in Core Reference and as a compiled executable on M5.
