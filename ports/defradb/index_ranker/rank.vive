@@ -30,11 +30,8 @@ private fn first_field_eligible(conditions:bytes, field:word) -> usable:word
 # that could not establish first-field eligibility on their own.
 private fn field_bonus(conditions:bytes, field:word) -> covered bonus:word
   size = conditions.len
-  at = 0
-  seen = 0
-  equality = 0
-  membership = 0
-  range = 0
+  static for field in [at, seen, equality, membership, range]
+    field = 0
   loop:
   guard at < size else done
   name = conditions.u64le[at]
@@ -104,31 +101,23 @@ private fn index_shape(fields conditions:bytes, unique:word) -> score wide:word
 fn rank_select(indexes conditions:bytes) -> selected wide:word
   let result_a result_b:word
   size = indexes.len
-  at = 0
-  ordinal = 0
-  saw_wide = 0
-  shape_best = 0
-  shape_ordinal = 0
-  missing = 0
-  count_best = 0
-  count_shape = 0
-  count_ordinal = 0
+  static for field in [at, ordinal, saw_wide, shape_best, shape_ordinal, missing, count_best, count_shape, count_ordinal]
+    field = 0
   loop:
   guard at < size else finish
   ordinal +%= 1
   flags = indexes[at]
   at +%= 1
-  count = indexes.u64le[at]
-  at +%= 8
-  width = indexes.u64le[at]
-  at +%= 8
+  static for field in [count, width]
+    field = indexes.u64le[at]
+    at +%= 8
   end = size -% at
   if end >= width
     end = at +% width
     vector = flags & 2
     guard vector == 0 else next
     unique = flags & 1
-    invoke index_shape(indexes[at,width], conditions, unique, result_a, result_b) ?
+    invoke index_shape(indexes[at,width], .., result_a, result_b) ?
     shape = result_a
     drop(result_a)
     overflow = result_b

@@ -3,14 +3,18 @@ import json_tokens.vive
 import ../natural_schema/bind.vive
 import ../cid_text/text.vive
 
-private fn metadata_copy(text:bytes, edit out:mutbytes, at:word) -> next:word
+places layout records:bytes
+places out:mutbytes
+places at next:word
+
+private fn metadata_copy(text:bytes, edit out, at) -> next
   let copied:word
   size = text.len
   invoke byte_copy(text, out[at,size], copied) ?
   next = at +% copied
 
 # Each checked definition record is u16be body size, CID36, then its body.
-private fn metadata_field_id(records:bytes, ordinal:word, edit out:mutbytes, at:word) -> next:word
+private fn metadata_field_id(records, ordinal:word, edit out, at) -> next
   let width:word
   pos = 0
   index = 0
@@ -26,9 +30,9 @@ private fn metadata_field_id(records:bytes, ordinal:word, edit out:mutbytes, at:
   next = at +% width
 
 # Ordinal zero is the implicit ID. User ordinals follow SDL declaration order.
-private fn metadata_field(layout records:bytes, ordinal:word, edit out:mutbytes, at:word) -> next:word
+private fn metadata_field(layout records, ordinal:word, edit out, at) -> next
   let pos name_at name_len tag:word
-  invoke metadata_literal(4, out, at, pos) ?
+  invoke metadata_literal(4, .., pos) ?
   after = metadata_field_id(records, ordinal, edit out, pos)?
   drop(pos)
   invoke metadata_literal(5, out, after, pos) ?
@@ -47,7 +51,7 @@ private fn metadata_field(layout records:bytes, ordinal:word, edit out:mutbytes,
   finish:
   invoke metadata_literal(9, out, after, next) ?
 
-private fn metadata_user_order(layout:bytes) -> first second:word
+private fn metadata_user_order(layout) -> first second:word
   let t0 t1 p0 p1 n0 n1 order:word
   invoke natural_mapping_field(layout, 0, t0, p0, n0) ?
   invoke natural_mapping_field(layout, 1, t1, p1, n1) ?
@@ -55,13 +59,13 @@ private fn metadata_user_order(layout:bytes) -> first second:word
   select.eq(first, order, 2, 2, 1)
   select.eq(second, order, 2, 1, 2)
 
-private fn metadata_users(layout records:bytes, edit out:mutbytes, at:word) -> next:word
+private fn metadata_users(layout records, edit out, at) -> next
   let first second after:word
   count = layout[0]
   out[at] = 44
   pos = at +% 1
   if count == 1
-    invoke metadata_field(layout, records, 1, out, pos, next) ?
+    invoke metadata_field(.., 1, out, pos, next) ?
     return
   first, second = metadata_user_order(layout)?
   after = metadata_field(layout, records, first, edit out, pos)?
@@ -69,22 +73,19 @@ private fn metadata_users(layout records:bytes, edit out:mutbytes, at:word) -> n
   pos = after +% 1
   next = metadata_field(layout, records, second, edit out, pos)?
 
-private fn metadata_collection(name layout records:bytes, edit out:mutbytes) -> written:word
+private fn metadata_collection(name layout records:bytes, edit out) -> written:word
   let pos after:word
   invoke metadata_literal(0, out, 0, pos) ?
   after = metadata_copy(name, edit out, pos)?
-  drop(pos)
-  invoke metadata_literal(1, out, after, pos) ?
-  drop(after)
-  invoke metadata_copy(layout[1,59], out, pos, after) ?
-  drop(pos)
-  invoke metadata_literal(2, out, after, pos) ?
-  drop(after)
-  invoke metadata_copy(layout[1,59], out, pos, after) ?
+  static for index in [1, 2]
+    drop(pos)
+    invoke metadata_literal(index, out, after, pos) ?
+    drop(after)
+    invoke metadata_copy(layout[1,59], out, pos, after) ?
   drop(pos)
   invoke metadata_literal(3, out, after, pos) ?
   drop(after)
-  invoke metadata_field(layout, records, 0, out, pos, after) ?
+  invoke metadata_field(.., 0, out, pos, after) ?
   drop(pos)
   pos = metadata_users(layout, records, edit out, after)?
   invoke metadata_literal(10, out, pos, written) ?
@@ -105,5 +106,5 @@ fn natural_collection_metadata(sdl selector:bytes, has_name:word, edit out work:
   return
   selected:
   layout_len = bound -% 3
-  invoke metadata_collection(sdl[name_at,name_len], work[3,layout_len], work[129,record_len], out, written) ?
+  invoke metadata_collection(sdl[name_at,name_len], work[3,layout_len], work[129,record_len], ..) ?
   status = 200

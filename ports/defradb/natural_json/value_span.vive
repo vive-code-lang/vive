@@ -23,8 +23,11 @@ surface {
 }
 end
 
+places src:bytes
+places at:word
+
 # Scan a number without converting it. integer_end precedes any fraction or exponent.
-fn span_number(src:bytes, at:word) -> next integer_end:word
+fn span_number(src, at) -> next integer_end:word
   let end:word
   pos = at
   ch = src[pos]
@@ -65,7 +68,7 @@ fn span_number(src:bytes, at:word) -> next integer_end:word
 
 # A container token opens one stack frame. Its closing delimiter is checked
 # by the enclosing scanner before the root kind can be returned.
-private fn span_token(src:bytes, at:word, edit work:mutbytes) -> next kind:word
+private fn span_token(src, at, edit work:mutbytes) -> next kind:word
   let width:word
   ch = src[at]
   if ch != 110
@@ -115,7 +118,7 @@ private fn span_token(src:bytes, at:word, edit work:mutbytes) -> next kind:word
 # reason 0 completed, 1 missing value, 2 closing delimiter in value position,
 # 3 EOF after opening, 4 EOF after value, 5 missing comma, 6 missing key,
 # 7 missing colon. Other malformed tokens or inadequate scratch return err.
-fn json_span_walk(src:bytes, first:word, edit scratch:mutbytes, diagnostic:word) -> next kind nesting reason:word
+fn json_span_walk(src, first:word, edit scratch:mutbytes, diagnostic:word) -> next kind nesting reason:word
   let end token:word
   size = src.len
   guard size <= 4096
@@ -240,11 +243,11 @@ fn json_span_walk(src:bytes, first:word, edit scratch:mutbytes, diagnostic:word)
 # is skipped. Trailing whitespace and enclosing delimiters are left to the
 # caller. One byte per open container and space for the current decoded
 # string share scratch. A 4096-byte scratch covers every supported input.
-fn json_value_span(src:bytes, at:word, edit scratch:mutbytes) -> next kind:word
+fn json_value_span(src, at, edit scratch:mutbytes) -> next kind:word
   let first pos root depth issue end:word
   width = src.len
   guard width <= 4096
-  invoke span_space(src, at, first) ?
+  invoke span_space(.., first) ?
   pos, root, depth, issue = json_span_walk(src, first, edit scratch, 0)?
   guard issue == 0
   bytes.load(ch, src, pos) else finish

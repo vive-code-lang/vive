@@ -11,7 +11,11 @@ private table collection_octet u8
   0xa1 0x6d 0x63 0x6f 0x6c 0x6c 0x65 0x63 0x74 0x69 0x6f 0x6e 0x53 0x65 0x74 0xa1
 end
 
-private fn collection_token(output:mutbytes, at first stop:word) -> next:word
+places members previous:bytes
+places identity output work:mutbytes
+places written:word
+
+private fn collection_token(output, at first stop:word) -> next:word
   pos = at
   i = first
   copy:
@@ -26,7 +30,7 @@ private fn collection_token(output:mutbytes, at first stop:word) -> next:word
   next = pos
 
 # Root entries are ordered delta, heads, links. Empty heads and links are omitted.
-private fn definition_delta(previous members:bytes, edit output:mutbytes) -> delta:word
+private fn definition_delta(previous members, edit output) -> delta:word
   let at:word
   head_size = previous.len
   member_size = members.len
@@ -45,7 +49,7 @@ private fn definition_delta(previous members:bytes, edit output:mutbytes) -> del
   invoke cbor_delta_key_at(output, at, delta) ?
 
 # Field and collection CIDs share the anonymous link encoding and CID text order.
-private fn finish_definition(previous members:bytes, edit output:mutbytes, after_delta:word, edit work identity:mutbytes) -> written:word
+private fn finish_definition(previous members, edit output, after_delta:word, edit work identity) -> written
   let count index_at next text_size:word
   head_size = previous.len
   if head_size != 0
@@ -74,7 +78,7 @@ private fn finish_definition(previous members:bytes, edit output:mutbytes, after
   invoke cid_text(identity[0,36], identity[36,59], text_size) ?
   written = size
 
-fn collection_definition(has_name:word, name:bytes, priority:word, previous fields:bytes, edit output work identity:mutbytes) -> written:word
+fn collection_definition(has_name:word, name:bytes, priority:word, previous fields:bytes, edit output work identity) -> written
   let delta variant item name_at after_priority:word
   guard has_name <= 1
   delta = definition_delta(previous, fields, edit output)?
@@ -91,7 +95,7 @@ fn collection_definition(has_name:word, name:bytes, priority:word, previous fiel
   written = finish_definition(previous, fields, edit output, after_priority, edit work, edit identity)?
 
 # A circular schema group is identified by its collection-version CIDs.
-fn collection_set(priority:word, previous members:bytes, edit output work identity:mutbytes) -> written:word
+fn collection_set(priority:word, previous members, edit output work identity) -> written
   let delta priority_at after_priority:word
   delta = definition_delta(previous, members, edit output)?
   priority_at = collection_token(output, delta, 27, 43)?

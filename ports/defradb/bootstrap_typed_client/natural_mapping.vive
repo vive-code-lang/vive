@@ -53,8 +53,11 @@ private fn natural_name(name:bytes)
   i +%= 1
   guard i >= n else next
 
+places layout:bytes
+places slot:word
+
 # Layout is COUNT VERSION59 (TAG NAME_WIDTH NAME)*, indexed in declaration order.
-fn natural_mapping_field(layout:bytes, slot:word) -> tag start width:word
+fn natural_mapping_field(layout, slot) -> tag start width:word
   count = layout[0]
   guard slot < count
   at = 60
@@ -73,7 +76,7 @@ fn natural_mapping_field(layout:bytes, slot:word) -> tag start width:word
   start = pos
   width = len
 
-private fn natural_mapping_item(layout:bytes, slot:word) -> at width:word
+private fn natural_mapping_item(layout, slot) -> at width:word
   let tag pos len:word
   tag, pos, len = natural_mapping_field(layout, slot)?
   guard 1 <= tag
@@ -82,7 +85,7 @@ private fn natural_mapping_item(layout:bytes, slot:word) -> at width:word
   at = pos
   width = len
 
-fn natural_mapping_valid(layout:bytes)
+fn natural_mapping_valid(layout)
   let a aw b bw same:word
   n = layout.len
   guard 60 <= n
@@ -101,9 +104,9 @@ fn natural_mapping_valid(layout:bytes)
   guard end == n
 
 # Decode one mapped public field without allocating an owned row.
-fn natural_scalar(edit layout:bytes, edit slot:word, edit frame:bytes, edit offset:word, size:word) -> kind bits name_at name_size:word ! reason:word
+fn natural_scalar(edit layout, edit slot, edit frame:bytes, edit offset:word, size:word) -> kind bits name_at name_size:word ! reason:word
   let declared:word, tag:word, payload:word, pos:word, len:word, number:word, k:word, start:word
-  invoke natural_mapping_field(layout, slot, declared, pos, len) else outside
+  invoke natural_mapping_field(.., declared, pos, len) else outside
   guard size <= 65 else wide
   guard 0 < size else malformed
   bytes.load(tag, frame, offset) else malformed

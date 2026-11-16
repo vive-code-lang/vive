@@ -20,7 +20,7 @@ fn pn_seed(version name root_cid root field_cid field:bytes, edit scratch output
   invoke pn_keys(scratch[0,34]) ?
   invoke genesis_identity(root, scratch[34,136], scratch[170,151]) else bad_root
   invoke pn_equal(root_cid, scratch[170,36]) else bad_root
-  invoke pn_genesis_link(root, version, name, scratch[0,34], scratch[1025,208], scratch[641,384], linked, link_width) else invalid
+  invoke pn_genesis_link(.., scratch[0,34], scratch[1025,208], scratch[641,384], linked, link_width) else invalid
   claimed = field_cid.len
   guard claimed == link_width else bad_link
   if link_width == 0
@@ -114,7 +114,7 @@ fn pn_receive(old field_cid field root_cid root:bytes, edit scratch output:mutby
   invoke pn_claim(field_cid, field, scratch[34,136], scratch[170,36]) else bad_field_cid
   invoke pn_claim(root_cid, root, scratch[34,136], scratch[170,36]) else bad_root_cid
   invoke pn_keys(scratch[0,34]) ?
-  invoke pn_operands(field, scratch[0,34], delta, nonce) else bad_field
+  invoke pn_operands(field, scratch[0,34], ..) else bad_field
   invoke document_counter_increment(old[11,59], old[70,name_width], delta, nonce, old[137,field_width], base, old[101,36], 1, scratch[321,320], scratch[641,384], scratch[1025,208], f, r) else bad_field
   invoke pn_equal(field, scratch[321,f]) else bad_field
   invoke pn_equal(root, scratch[641,r]) else bad_link

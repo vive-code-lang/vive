@@ -2,10 +2,14 @@ import natural_history.vive
 import commands.vive
 import stdio.vive
 
+places image old request:bytes
+places out transfer:mutbytes
+places mode op reason size ticket:word
+
 # Transfer layout in bytes: DocID40, predecessor36, three CID36 frames,
 # field bodies of up to 320 bytes each, and a composite of up to 384 bytes.
 # Only fields whose heights advanced belong in this physical commit.
-private fn canonical_block(op slot:word, old image:bytes, edit frame body hash:mutbytes) -> size:word
+private fn canonical_block(op slot:word, old image, edit frame body hash:mutbytes) -> size
   let h start width before ignored unused copied:word
   h, start, width = generation_at(image, slot)?
   guard width != 0 else absent
@@ -20,7 +24,7 @@ private fn canonical_block(op slot:word, old image:bytes, edit frame body hash:m
   absent:
   size = 0
 
-private fn canonical_decision(op a b root:word) -> reason ticket:word
+private fn canonical_decision(op a b root:word) -> reason ticket
   let status ordinal:word
   status, ordinal = store_commit_blocks(op, a, b, root)?
   if status <= 1
@@ -35,28 +39,28 @@ private fn canonical_decision(op a b root:word) -> reason ticket:word
   declined:
   ticket = 0
 
-fn canonical_binding(mode:word) -> reason ticket:word
+fn canonical_binding(mode) -> reason ticket
   if 3 <= mode
-    invoke canonical_decision(17, 0, 0, 0, reason, ticket) ?
+    invoke canonical_decision(17, 0, 0, 0, ..) ?
     return
   reason = 0
   ticket = 0
 
-private fn canonical_event(op:word, id old image:bytes, edit transfer hash:mutbytes) -> reason ticket:word
+private fn canonical_event(op, id old image:bytes, edit transfer hash:mutbytes) -> reason ticket
   let copied h at width a b root:word
   select.eq(kind, op, 32, 18, op)
   invoke byte_copy(id, transfer[0,40], copied) ?
   if kind != 18
     h, at, width = generation_at(old, 2)?
     invoke document_block_cid(old[at,width], hash, transfer[40,36]) ?
-  invoke canonical_block(kind, 0, old, image, transfer[76,36], transfer[184,320], hash, a) ?
-  invoke canonical_block(kind, 1, old, image, transfer[112,36], transfer[504,320], hash, b) ?
-  invoke canonical_block(kind, 2, old, image, transfer[148,36], transfer[824,384], hash, root) ?
+  invoke canonical_block(kind, 0, .., transfer[76,36], transfer[184,320], hash, a) ?
+  invoke canonical_block(kind, 1, .., transfer[112,36], transfer[504,320], hash, b) ?
+  invoke canonical_block(kind, 2, .., transfer[148,36], transfer[824,384], hash, root) ?
   reason, ticket = canonical_decision(op, a, b, root)?
 
 # Keep the resident collection until the authoritative record is accepted. The
 # already allocated staged rows and history can then be installed without I/O.
-fn natural_write_row(mode:word, edit rows:TypedCollection, edit command:bytes, edit temp:mutbytes, op:word, edit id old image:bytes, edit transfer hash:mutbytes) -> reason ticket:word
+fn natural_write_row(mode, edit rows:TypedCollection, edit command:bytes, edit temp:mutbytes, op, edit id old image:bytes, edit transfer hash:mutbytes) -> reason ticket
   let view:ref<TypedCollection>, staged:TypedCollection, code ordinal:word
   if 3 > mode
     invoke apply_write_member(rows, 0, command, temp, reason) ?
@@ -68,7 +72,7 @@ fn natural_write_row(mode:word, edit rows:TypedCollection, edit command:bytes, e
   invoke apply_write_member(staged, 0, command, temp, code) else fail
   guard code == 0 else refused
   drop(code)
-  invoke canonical_event(op, id, old, image, transfer, hash, code, ordinal) else fail
+  invoke canonical_event(.., code, ordinal) else fail
   guard code == 0 else refused
   drop(rows)
   move(staged, rows)
@@ -83,7 +87,7 @@ fn natural_write_row(mode:word, edit rows:TypedCollection, edit command:bytes, e
   drop(staged)
   fail
 
-fn canonical_ack(mode:word, out:mutbytes, base ordinal:word) -> size:word
+fn canonical_ack(mode, out, base ordinal:word) -> size
   if 3 <= mode
     out.u64be[base] = ordinal
     return base +% 8
@@ -91,7 +95,7 @@ fn canonical_ack(mode:word, out:mutbytes, base ordinal:word) -> size:word
 
 # The cursor advances across all committed records. Only creation records add
 # a document ID to the page.
-fn canonical_scan_ids(request:bytes, edit transfer out:mutbytes) -> size:word
+fn canonical_scan_ids(request, edit transfer out) -> size
   let reason count width operation copied:word
   n = request.len
   guard n == 10 else malformed
@@ -117,7 +121,7 @@ fn canonical_scan_ids(request:bytes, edit transfer out:mutbytes) -> size:word
   out.u16be[0] = 1
   size = 2
 
-fn canonical_query(op:word, request:bytes, edit transfer out:mutbytes) -> size:word
+fn canonical_query(op, request, edit transfer out) -> size
   let reason total width ordinal text:word
   n = request.len
   if op == 30
@@ -165,14 +169,14 @@ fn canonical_query(op:word, request:bytes, edit transfer out:mutbytes) -> size:w
 
 # A staged create uses the same genesis and generation image as a single
 # create. It returns the tentative identity without installing a resident row.
-fn canonical_stage_create(layout request:bytes, edit work image transfer out:mutbytes) -> size:word
+fn canonical_stage_create(layout request:bytes, edit work image transfer out:mutbytes) -> size
   let first a b parent n ticket copied:word
   bytes.read(command, request, 0, u16be) else malformed
   guard command == 0x0112 else malformed
   invoke natural_genesis(layout, request, work, first, a, b, parent, reason) -> stage, refusal
   stage:
   n = natural_genesis_image(first, a, b, parent, work, edit image)?
-  invoke canonical_event(32, work[1423,40], request[0,0], image[0,n], transfer, work[0,136], reason, ticket) ?
+  invoke canonical_event(32, work[1423,40], request[0,0], image[0,n], transfer, work[0,136], ..) ?
   out.u16be[0] = reason
   guard reason != 0 else identity
   guard reason != 8 else identity
@@ -187,7 +191,7 @@ fn canonical_stage_create(layout request:bytes, edit work image transfer out:mut
   short:
   size = 2
 
-fn canonical_group_request(op:word, request:bytes, out:mutbytes) -> size:word
+fn canonical_group_request(op, request, out) -> size
   n = request.len
   if op == 31
     guard n == 4 else malformed

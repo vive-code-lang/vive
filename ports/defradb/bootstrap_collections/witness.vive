@@ -1,7 +1,9 @@
 import collections.vive
 
+places a b result:word
+
 # Reuse one caller-owned buffer in both tables, then drop it before any get.
-private fn populated(edit a b:word, c d:word) -> registry:Registry
+private fn populated(edit a b, c d:word) -> registry:Registry
   let input:owner
   left = 0
   right = 1
@@ -35,11 +37,11 @@ private fn populated(edit a b:word, c d:word) -> registry:Registry
   failed:
   fail
 
-fn observe(edit a b:word, c d selector handle field:word) -> result:word
+fn observe(edit a b, c d selector handle field:word) -> result
   let registry:Registry, view:ref<Registry>
-  invoke populated(a, b, c, d, registry) else failed
+  invoke populated(..) else failed
   ref.local(view, registry)
-  invoke collection_get(view, selector, handle, field, result) else absent
+  invoke collection_get(view, .., result) else absent
   drop(view)
   drop(registry)
   return
@@ -52,7 +54,7 @@ fn observe(edit a b:word, c d selector handle field:word) -> result:word
 private fn match_field(edit view:ref<Registry>, selector row field expected:word, edit mask:word)
   let value:word
   mask <<%= 1
-  invoke collection_get(view, selector, row, field, value) else done
+  invoke collection_get(view, selector, row, ..) else done
   guard value == expected else done
   mask +%= 1
   done:
@@ -60,12 +62,12 @@ private fn match_field(edit view:ref<Registry>, selector row field expected:word
 private fn match_absent(edit view:ref<Registry>, selector row field:word, edit mask:word)
   let value:word
   mask <<%= 1
-  invoke collection_get(view, selector, row, field, value) else absent
+  invoke collection_get(view, selector, row, ..) else absent
   return
   absent:
   mask +%= 1
 
-fn observe_all(edit a b:word, c d:word) -> result:word
+fn observe_all(edit a b, c d:word) -> result
   let registry:Registry, view:ref<Registry>
   left = 0
   right = 1
@@ -76,7 +78,7 @@ fn observe_all(edit a b:word, c d:word) -> result:word
   y = 1
   marker = 97
   mask = 0
-  invoke populated(a, b, c, d, registry) else failed
+  invoke populated(..) else failed
   ref.local(view, registry)
   invoke match_field(view, left, row, x, a, mask) else close
   invoke match_field(view, left, row, y, b, mask) else close
@@ -95,7 +97,7 @@ fn observe_all(edit a b:word, c d:word) -> result:word
   failed:
   fail
 
-fn main() -> result:word
+fn main() -> result
   a = 11
   b = 13
   c = 29

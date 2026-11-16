@@ -27,7 +27,11 @@ private fn point_argument(name:bytes) -> kind:word
   guard tail == 100
   kind = 2
 
-private fn point_boolean(src:bytes, at:word) -> next value:word
+places src:bytes
+places out:mutbytes
+places at next written:word
+
+private fn point_boolean(src, at) -> next value:word
   let first size:word
   invoke graphql_name(src, at, first, size) ?
   word = src.u32be[first]
@@ -45,7 +49,7 @@ private fn point_boolean(src:bytes, at:word) -> next value:word
   next = first +% size
 
 # A zero window needs no bytes. Argument diagnostics precede the field records.
-private fn point_arguments(src:bytes, at:word, edit out:mutbytes, first:word) -> next flags field_at:word
+private fn point_arguments(src, at, edit out, first:word) -> next flags field_at:word
   let pos key kind colon after updated:word
   invoke sdl_skip(src, at, current) ?
   ch = src[current]
@@ -53,11 +57,8 @@ private fn point_arguments(src:bytes, at:word, edit out:mutbytes, first:word) ->
   event_start = first +% 18
   guard event_start <= cap
   events = event_start
-  seen = 0
-  selected = 0
-  offset = 0
-  limit = 0
-  ordinal = 0
+  static for field in [seen, selected, offset, limit, ordinal]
+    field = 0
   guard ch != 123 else collection
   guard ch == 40
   current +%= 1
@@ -133,7 +134,7 @@ private fn point_arguments(src:bytes, at:word, edit out:mutbytes, first:word) ->
 
 # Entries retain every source occurrence for validation, including ties. Order
 # by response key for JSON and preserve source order among identical keys.
-private fn point_insert(key field:bytes, ordinal:word, edit out:mutbytes, first end:word) -> next:word
+private fn point_insert(key field:bytes, ordinal:word, edit out, first end:word) -> next
   let order after_key after_field:word
   key_size = key.len
   field_size = field.len
@@ -160,7 +161,7 @@ private fn point_insert(key field:bytes, ordinal:word, edit out:mutbytes, first 
   invoke graphql_put_name(field, out, after_key, after_field) ?
   next = end +% extent
 
-private fn point_fields(src:bytes, at:word, edit out:mutbytes, first:word) -> next written:word
+private fn point_fields(src, at, edit out, first:word) -> next written
   let pos key width field size after end:word
   current = at
   used = first
@@ -171,7 +172,7 @@ private fn point_fields(src:bytes, at:word, edit out:mutbytes, first:word) -> ne
   guard ch != 125 else done
   field:
   invoke graphql_selection(src, pos, key, width, field, size, after) ?
-  invoke point_insert(src[key,width], src[field,size], ordinal, out, first, used, end) ?
+  invoke point_insert(src[key,width], src[field,size], .., used, end) ?
   current = after
   used = end
   ordinal +%= 1
@@ -182,7 +183,7 @@ private fn point_fields(src:bytes, at:word, edit out:mutbytes, first:word) -> ne
   next = pos +% 1
   written = used
 
-private fn point_root(src:bytes, key width name size at:word, edit out:mutbytes) -> next written flags:word
+private fn point_root(src, key width name size at:word, edit out) -> next written flags:word
   let paren selected open name_at first fields:word
   invoke graphql_put_name(src[key,width], out, 40, name_at) ?
   invoke graphql_put_name(src[name,size], out, name_at, first) ?
@@ -191,14 +192,14 @@ private fn point_root(src:bytes, key width name size at:word, edit out:mutbytes)
   next, written = point_fields(src, open, edit out, fields)?
   flags = selected
 
-private fn point_graphql(src:bytes, selector_width:word, edit out:mutbytes) -> written:word
+private fn point_graphql(src, selector_width:word, edit out) -> written
   let open key width field size after following used flags:word
   invoke graphql_operation(src, out[0,selector_width], open) ?
   invoke graphql_selection(src, open, key, width, field, size, after) ?
   capacity = out.len
   guard 0 < capacity
   room = capacity -% 1
-  invoke point_root(src, key, width, field, size, after, out[1,room], following, used, flags) ?
+  invoke point_root(.., field, size, after, out[1,room], following, used, flags) ?
   invoke graphql_operation_end(src, following) ?
   out[0] = flags
   written = used +% 1

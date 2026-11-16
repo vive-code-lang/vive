@@ -2,9 +2,11 @@
 import block.vive
 # SHA-256, FIPS 180-4 sections 4.1.2, 4.2.2 and 6.2.
 
+places context:mutbytes
+
 # Eight chaining words occupy bytes 0..31, the byte count occupies 32..39,
 # and the pending block in 40..103 is reused as the sixteen-word schedule.
-fn sha256_start(context:mutbytes)
+fn sha256_start(context)
   capacity = context.len
   guard 104 <= capacity
   context.u32be[0] = 0x6a09e667
@@ -17,7 +19,7 @@ fn sha256_start(context:mutbytes)
   context.u32be[28] = 0x5be0cd19
   context.u64be[32] = 0
 
-fn sha256_update(edit context:mutbytes, input:bytes)
+fn sha256_update(edit context, input:bytes)
   capacity = context.len
   guard 104 <= capacity
   size = input.len
@@ -48,7 +50,7 @@ fn sha256_update(edit context:mutbytes, input:bytes)
   goto aligned
   done:
 
-private fn sha256_zero(context:mutbytes, edit pos:word, limit:word)
+private fn sha256_zero(context, edit pos:word, limit:word)
   next:
   guard pos < limit else done
   context[pos] = 0
@@ -56,7 +58,7 @@ private fn sha256_zero(context:mutbytes, edit pos:word, limit:word)
   goto next
   done:
 
-fn sha256_pad(edit context:mutbytes)
+fn sha256_pad(edit context)
   capacity = context.len
   guard 104 <= capacity
   count = context.u64be[32]

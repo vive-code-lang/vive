@@ -48,29 +48,20 @@ fn natural_genesis(edit layout body:bytes, edit work:mutbytes) -> first_slot a_s
   bytes.load(count, body, 2) else malformed
   guard count <= 2 else malformed
   if count == 0
-    slot_a = 0
-    kind_a = 0
-    bits_a = 0
-    name_a = 0
-    length_a = 0
-    text_a = 0
-    width_a = 0
+    static for field in [slot_a, kind_a, bits_a, name_a, length_a, text_a, width_a]
+      field = 0
     next = 3
     goto only
-  invoke natural_entry(layout, body, n, 3, slot_a, kind_a, bits_a, name_a, length_a, text_a, width_a, next, reason) -> first, refused
+  invoke natural_entry(.., n, 3, slot_a, kind_a, bits_a, name_a, length_a, text_a, width_a, next, reason) -> first, refused
   first:
   guard count == 2 -> another, only
   only:
-  kind_b = 0
-  bits_b = 0
-  name_b = 0
-  length_b = 0
-  text_b = 0
-  width_b = 0
+  static for field in [kind_b, bits_b, name_b, length_b, text_b, width_b]
+    field = 0
   end = next
   goto finish
   another:
-  invoke natural_entry(layout, body, n, next, second, kind_b, bits_b, name_b, length_b, text_b, width_b, end, reason) -> distinct, refused
+  invoke natural_entry(.., n, next, second, kind_b, bits_b, name_b, length_b, text_b, width_b, end, reason) -> distinct, refused
   distinct:
   guard second == slot_a -> duplicate, finish
   duplicate:
@@ -78,7 +69,7 @@ fn natural_genesis(edit layout body:bytes, edit work:mutbytes) -> first_slot a_s
   fail
   finish:
   guard end == n else malformed
-  invoke document_genesis(layout[1,59], count, layout[name_a,length_a], kind_a, bits_a, body[text_a,width_a], layout[name_b,length_b], kind_b, bits_b, body[text_b,width_b], work[0,80], work[80,320], work[400,320], work[720,384], work[1104,208], work[1312,151], a_size, b_size, parent_size) else unavailable
+  invoke document_genesis(layout[1,59], count, layout[name_a,length_a], kind_a, bits_a, body[text_a,width_a], layout[name_b,length_b], kind_b, bits_b, body[text_b,width_b], work[0,80], work[80,320], work[400,320], work[720,384], work[1104,208], work[1312,151], ..) else unavailable
   first_slot = slot_a
   return
   refused:

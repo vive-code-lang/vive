@@ -1,10 +1,12 @@
 import collections.vive
 
-private fn first_field(edit registry:Registry, selector handle:word) -> result:word
+places result:word
+
+private fn first_field(edit registry:Registry, selector handle:word) -> result
   let view:ref<Registry>
   field = 0
   ref.local(view, registry)
-  invoke collection_get(view, selector, handle, field, result) else missing
+  invoke collection_get(view, .., result) else missing
   drop(view)
   return
   missing:
@@ -19,7 +21,7 @@ surface -> mask {
 end
 
 # Each observation comes from one registry while both collections keep the same local handle.
-fn history(edit initial:word, sibling updated reused which:word) -> result:word
+fn history(edit initial:word, sibling updated reused which:word) -> result
   let registry:Registry, input observations:owner, before edited peer after_delete last unexpected:word
   left = 0
   right = 1
@@ -69,7 +71,7 @@ fn history(edit initial:word, sibling updated reused which:word) -> result:word
   failed:
   fail
 
-fn main() -> result:word
+fn main() -> result
   first = 11
   second = 29
   changed = 41

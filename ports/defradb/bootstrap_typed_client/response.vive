@@ -8,13 +8,13 @@ fn emit_value(edit field:ref<Field>, edit out:mutbytes) -> size:word
   bytes.store(out, 2, 0) ?
   return 3
   integer:
-  invoke read_integer(field, value) -> signed, boolean
+  invoke read_integer(..) -> signed, boolean
   signed:
   bytes.store(out, 2, 1) ?
   bytes.write(out, 3, u64be, value) ?
   return 11
   boolean:
-  invoke read_boolean(field, value) -> flag, text
+  invoke read_boolean(..) -> flag, text
   flag:
   bytes.store(out, 2, 2) ?
   bytes.store(out, 3, value) ?

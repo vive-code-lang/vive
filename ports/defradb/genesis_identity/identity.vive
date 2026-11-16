@@ -27,10 +27,9 @@ private fn docid_text(uuid:bytes, text:mutbytes)
   low = value & 15
   invoke hex_digit(high) ?
   invoke hex_digit(low) ?
-  text[at] = high
-  at +%= 1
-  text[at] = low
-  at +%= 1
+  static for field in [high, low]
+    text[at] = field
+    at +%= 1
   i +%= 1
   goto next
   done:

@@ -19,7 +19,7 @@ private fn seeded(edit target sibling first:word, kept:word) -> table:Table
 private fn read_table(edit table:Table, handle field:word) -> value:word
   let view:ref<Table>
   ref.local(view, table)
-  invoke table_get(view, handle, field, value) else absent
+  invoke table_get(view, ..) else absent
   drop(view)
   return
   absent:
@@ -34,7 +34,7 @@ fn point(edit target:word, which field phase:word, edit first:word, kept:word, e
   zero = 0
   outside = 2
   sibling = target ^ 1
-  invoke seeded(target, sibling, first, kept, table) else refused
+  invoke seeded(..) else refused
   owner.from(input, next, tail) else drop_table
   invoke table_update(table, target, input) else rejected
   accepted = 1

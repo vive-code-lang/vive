@@ -11,8 +11,11 @@ private table hex_digit u8
   48 49 50 51 52 53 54 55 56 57 97 98 99 100 101 102
 end
 
+places out:mutbytes
+places at next:word
+
 # Go's JSON encoder uses lowercase hex for controls, HTML and line separators.
-private fn escaped_code(value:word, out:mutbytes, at:word) -> next:word
+private fn escaped_code(value:word, out, at) -> next
   out.u16be[at] = 0x5c75
   pos = at +% 6
   n = value
@@ -28,7 +31,7 @@ private fn escaped_code(value:word, out:mutbytes, at:word) -> next:word
   next = at +% 6
 
 # Append a previously validated UTF-8 slice inside an open JSON string.
-signature string_signature(text:bytes, edit out:mutbytes, at:word) -> next:word
+signature string_signature(text:bytes, edit out, at) -> next
 fn json_string_content: string_signature
   let after:word
   n = text.len
@@ -91,7 +94,7 @@ fn json_string: string_signature
 
 # The CBOR argument of a negative integer is -(value + 1). Its magnitude
 # fits an unsigned word even for the signed minimum.
-fn json_integer(major argument:word, out:mutbytes, at:word) -> next:word
+fn json_integer(major argument:word, out, at) -> next
   guard argument <= 0x7fffffffffffffff
   if major != 0
     guard major == 1
@@ -128,7 +131,7 @@ fn json_scalar_present(data:bytes) -> present:word
   if Word(data.len) == 0 || (Word(data.len) == 1 && Word(data[0]) == 0xf6) return 0
   return 1
 
-fn json_boolean(flag:word, out:mutbytes, at:word) -> next:word
+fn json_boolean(flag:word, out, at) -> next
   if flag == 1
     out.u32be[at] = 0x74727565
     return at +% 4
@@ -138,7 +141,7 @@ fn json_boolean(flag:word, out:mutbytes, at:word) -> next:word
   out[endpos] = 101
   next = endpos +% 1
 
-fn json_scalar_value(declared:word, data:bytes, edit out:mutbytes, at:word) -> next:word
+fn json_scalar_value(declared:word, data:bytes, edit out, at) -> next
   let major argument payload:word
   width = data.len
   major, argument, payload = read_head(data, 0)?
@@ -153,7 +156,7 @@ fn json_scalar_value(declared:word, data:bytes, edit out:mutbytes, at:word) -> n
   guard argument <= 64
   endpos = payload +% argument
   guard endpos == width
-  invoke json_string(data[payload,argument], out, at, next) ?
+  invoke json_string(data[payload,argument], ..) ?
   return
   integer:
   guard declared == 1

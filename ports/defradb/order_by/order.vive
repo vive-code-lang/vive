@@ -10,12 +10,10 @@ fn ranked_words(left_rank left right_rank right:word) -> result:word
   magnitude = right & 0x7fffffffffffffff
   guard 0x7ff0000000000000 >= magnitude else equal
   select.eq(b, magnitude, 0, 0, right)
-  sign = a >> 63
-  mask = 0 -% sign | 0x8000000000000000
-  a ^= mask
-  sign = b >> 63
-  mask = 0 -% sign | 0x8000000000000000
-  b ^= mask
+  static for field in [a, b]
+    sign = field >> 63
+    mask = 0 -% sign | 0x8000000000000000
+    field ^= mask
   goto compare
   kinds:
   a = left_rank

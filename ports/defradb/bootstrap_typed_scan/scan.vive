@@ -2,9 +2,13 @@ import ../bootstrap_typed_collection/collection.vive
 
 private record TypedScan next:word remaining:word mode:word slot:word operand:Field
 
+places cursor:TypedScan
+places collection:ref<TypedCollection>
+places handle:word
+
 # Mode 0 lists all rows; 1 compares an operand with the declared field type.
 # Zero is the public unlimited limit. The cursor takes ownership of the operand.
-fn typed_scan_open(start limit operation slot:word, edit declared:ref<Field>, take operand:Field) -> cursor:TypedScan ! operand
+fn typed_scan_open(start limit operation slot:word, edit declared:ref<Field>, take operand:Field) -> cursor ! operand
   let view:ref<Field>
   guard operation <= 1 else unsupported
   mode = operation
@@ -30,13 +34,13 @@ fn typed_scan_open(start limit operation slot:word, edit declared:ref<Field>, ta
   fail
 
 # A successful exhaustion returns found=0. A wrong stored kind takes err.
-fn typed_scan_next_visible(edit collection:ref<TypedCollection>, edit cursor:TypedScan, inclusive:word) -> found handle:word
+fn typed_scan_next_visible(edit collection, edit cursor, inclusive:word) -> found handle:word
   let equal:word, needle resident:ref<Field>, doc:ref<TypedDocument>
   with edit cursor as next remaining mode key operand
     ref.local(needle, operand)
     guard remaining != 0 else exhausted
     seek:
-    invoke typed_collection_next_visible(collection, next, inclusive, handle, doc) else exhausted
+    invoke typed_collection_next_visible(collection, next, ..) else exhausted
     guard mode != 0 else accept
     invoke document_get(doc, key, resident) else missing
     if mode == 2
@@ -81,14 +85,14 @@ fn typed_scan_next_visible(edit collection:ref<TypedCollection>, edit cursor:Typ
     drop(needle)
     fail
 
-fn typed_scan_next(edit collection:ref<TypedCollection>, edit cursor:TypedScan) -> found handle:word
+fn typed_scan_next(edit collection, edit cursor) -> found handle:word
   inclusive = 0
   found, handle = typed_scan_next_visible(edit collection, edit cursor, inclusive)?
 
 # A matched row may have an absent projected slot or an occupied null Field.
-fn typed_scan_project_visible(edit collection:ref<TypedCollection>, edit handle:word, slot inclusive:word) -> projected:ref<Field>@collection
+fn typed_scan_project_visible(edit collection, edit handle, slot inclusive:word) -> projected:ref<Field>@collection
   let doc:ref<TypedDocument>
-  invoke typed_collection_get_visible(collection, handle, inclusive, doc) else absent
+  invoke typed_collection_get_visible(..) else absent
   invoke document_get(doc, slot, projected) else missing
   drop(doc)
   return
@@ -97,6 +101,6 @@ fn typed_scan_project_visible(edit collection:ref<TypedCollection>, edit handle:
   absent:
   fail
 
-fn typed_scan_project(edit collection:ref<TypedCollection>, edit handle:word, slot:word) -> projected:ref<Field>@collection
+fn typed_scan_project(edit collection, edit handle, slot:word) -> projected:ref<Field>@collection
   inclusive = 0
-  invoke typed_scan_project_visible(collection, handle, slot, inclusive, projected) ?
+  invoke typed_scan_project_visible(..) ?

@@ -110,7 +110,7 @@ private fn window_list(src:bytes, start:word, edit work out:mutbytes, print:word
 
 fn point_window_list(literal:bytes, edit work out:mutbytes) -> written:word
   let next used:word
-  invoke window_list(literal, 0, work, out, 1, next, used) ?
+  invoke window_list(literal, 0, .., 1, next, used) ?
   size = literal.len
   guard next == size
   written = used
@@ -126,12 +126,12 @@ fn row_window_argument(src:bytes, colon argument ordinal duplicate:word, edit ou
   ch = src[start]
   if ch == 91
     # The nonprinting path only needs scratch for decoding a string element.
-    invoke window_list(src, start, out[first,room], out[0,0], 0, after, copied) ?
+    invoke window_list(.., out[first,room], out[0,0], 0, after, copied) ?
     drop(copied)
     value = 0
     mode = 3
     goto source
-  invoke graphql_int32_literal(src, start, out[first,room], after, value, kind) ?
+  invoke graphql_int32_literal(.., out[first,room], after, value, kind) ?
   if kind != 4
     guard kind == 0 else invalid
     value = 0

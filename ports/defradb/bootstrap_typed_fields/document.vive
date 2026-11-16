@@ -2,16 +2,19 @@ import fields.vive
 
 private record TypedDocument fields:slots<Field>
 
-fn document_new(capacity:word) -> doc:TypedDocument
+places doc:TypedDocument
+places index:word
+
+fn document_new(capacity:word) -> doc
   let fields:slots<Field>
   slots.init(fields, capacity) ?
   pack(doc, fields)
 
-fn document_put(edit doc:TypedDocument, edit index:word, take field:Field) ! field
+fn document_put(edit doc, edit index, take field:Field) ! field
   with edit doc as fields
     slots.put(fields, index, field) ?
 
-fn document_get(edit doc:ref<TypedDocument>, index:word) -> field:ref<Field>@doc
+fn document_get(edit doc:ref<TypedDocument>, index) -> field:ref<Field>@doc
   let fields:ref<slots<Field>>
   ref.field(fields, doc, fields)
   slots.borrow(field, fields, index) else absent
@@ -21,7 +24,7 @@ fn document_get(edit doc:ref<TypedDocument>, index:word) -> field:ref<Field>@doc
   drop(fields)
   fail
 
-fn document_clear(edit doc:TypedDocument, edit index:word)
+fn document_clear(edit doc, edit index)
   let old:Field
   with edit doc as fields
     slots.take(fields, index, old) ?
@@ -71,4 +74,4 @@ fn document_copy(edit source:ref<TypedDocument>, edit scratch:mutbytes) -> copy:
   slots.capacity(capacity, fields)
   drop(fields)
   invoke document_new(capacity, copy) ?
-  invoke document_inherit(source, scratch, copy) ?
+  invoke document_inherit(.., copy) ?

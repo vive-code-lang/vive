@@ -7,44 +7,41 @@ private fn sha1_rotate(edit value count:word)
   value = left | right
   value = value & 0xffffffff
 
-private fn sha1_schedule_at(ring:bytes, round:word, edit value:word)
+places round value:word
+
+private fn sha1_schedule_at(ring:bytes, round, edit value)
   let offset:word
   offset = round & 15
   offset <<%= 2
   value = ring.u32be[offset]
 
-private fn sha1_schedule(edit ring:mutbytes, edit round value:word)
+private fn sha1_schedule(edit ring:mutbytes, edit round value)
   let index:word, part:word, offset:word, w:word
   w = 0
   part = 0
-  invoke sha1_schedule_at(ring, round, w) ?
+  invoke sha1_schedule_at(.., w) ?
   if !(round < 16)
-    index = round -% 3
-    invoke sha1_schedule_at(ring, index, part) ?
-    w = w ^ part
-    index = round -% 8
-    invoke sha1_schedule_at(ring, index, part) ?
-    w = w ^ part
-    index = round -% 14
-    invoke sha1_schedule_at(ring, index, part) ?
-    w = w ^ part
+    static for item in [3, 8, 14]
+      index = round -% item
+      invoke sha1_schedule_at(ring, index, part) ?
+      w = w ^ part
     invoke sha1_rotate(w, 1) ?
     offset = round & 15
     offset <<%= 2
     ring.u32be[offset] = w
   value = w
 
-private fn sha1_accumulate(context:mutbytes, offset:word, edit value:word)
+private fn sha1_accumulate(context:mutbytes, offset:word, edit value)
   let old:word
   old = context.u32be[offset]
   value = value +% old
   value = value & 0xffffffff
   context.u32be[offset] = value
 
-private fn sha1_round(edit ring:mutbytes, edit round:word, a:word, edit b:word, c d:word, edit e:word)
+private fn sha1_round(edit ring:mutbytes, edit round, a:word, edit b:word, c d:word, edit e:word)
   let w:word, f:word, k:word, temp:word
   w = 0
-  invoke sha1_schedule(ring, round, w) ?
+  invoke sha1_schedule(.., w) ?
   if !(round < 20)
     guard round < 40 -> parity1, late
     late:
@@ -72,10 +69,8 @@ private fn sha1_round(edit ring:mutbytes, edit round:word, a:word, edit b:word, 
   rotate:
   temp = a
   invoke sha1_rotate(temp, 5) ?
-  temp = temp +% f
-  temp = temp +% e
-  temp = temp +% k
-  temp = temp +% w
+  static for field in [f, e, k, w]
+    temp = temp +% field
   invoke sha1_rotate(b, 30) ?
   e = temp & 0xffffffff
 
@@ -90,7 +85,7 @@ fn sha1_compress_portable(edit context:mutbytes)
   round = 0
   next:
   guard round < 80 else finish
-  invoke sha1_round(context[28,64], round, a, b, c, d, e) ?
+  invoke sha1_round(context[28,64], ..) ?
   round = round +% 1
   invoke sha1_round(context[28,64], round, e, a, b, c, d) ?
   round = round +% 1

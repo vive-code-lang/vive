@@ -3,7 +3,12 @@ import commands.vive
 private record CollectionEntry schema:word data:TypedCollection
 private record TypedRegistry entries:slots<CollectionEntry>
 
-signature create_collection_signature(edit registry:TypedRegistry, edit scope:word) -> code:word
+places registry:TypedRegistry
+places body:bytes
+places out scratch:mutbytes
+places code size:word
+
+signature create_collection_signature(edit registry, edit scope:word) -> code
 private fn create_collection: create_collection_signature
   let entries:slots<CollectionEntry>, entry:CollectionEntry, data:TypedCollection
   unpack(registry, entries)
@@ -43,7 +48,7 @@ private fn drop_collection: create_collection_signature
     finish:
 
 # A fresh registry starts with the original v1 collection in scope zero.
-fn typed_registry_new() -> registry:TypedRegistry
+fn typed_registry_new() -> registry
   let entries:slots<CollectionEntry>, code:word
   slots.init(entries, 2) else failed
   pack(registry, entries)
@@ -69,7 +74,7 @@ invalid:
 }
 end
 
-private fn copy_entry(edit source:ref<CollectionEntry>, edit scratch:mutbytes) -> entry:CollectionEntry
+private fn copy_entry(edit source:ref<CollectionEntry>, edit scratch) -> entry:CollectionEntry
   let data:ref<TypedCollection>, copied:TypedCollection, kind:ref<word>, schema:word
   ref.field(data, source, data)
   invoke typed_collection_copy(data, scratch, copied) else failed
@@ -83,7 +88,7 @@ private fn copy_entry(edit source:ref<CollectionEntry>, edit scratch:mutbytes) -
   drop(data)
   fail
 
-private fn copy_registry(edit source:ref<TypedRegistry>, edit scratch:mutbytes) -> staged:TypedRegistry
+private fn copy_registry(edit source:ref<TypedRegistry>, edit scratch) -> staged:TypedRegistry
   let entries:ref<slots<CollectionEntry>>, target:slots<CollectionEntry>, entry:ref<CollectionEntry>, copied:CollectionEntry, scope:word
   ref.field(entries, source, entries)
   slots.capacity(capacity, entries)
@@ -114,7 +119,7 @@ private fn copy_registry(edit source:ref<TypedRegistry>, edit scratch:mutbytes) 
   invalid:
   fault()
 
-private fn scoped_write_member(edit staged:TypedRegistry, edit member:bytes, edit scratch:mutbytes) -> code:word
+private fn scoped_write_member(edit staged:TypedRegistry, edit member:bytes, edit scratch) -> code
   let entries:slots<CollectionEntry>, entry:CollectionEntry, data:TypedCollection
   size = member.len
   guard 4 <= size else malformed
@@ -123,16 +128,16 @@ private fn scoped_write_member(edit staged:TypedRegistry, edit member:bytes, edi
   unpack(staged, entries)
   slots.take(entries, scope, entry) else missing
   unpack(entry, schema, data)
-  invoke apply_write_member(data, schema, member[1,size], scratch, code) -> applied, failed
+  invoke apply_write_member(data, schema, member[1,size], ..) -> applied, failed
   applied:
   guard code == 0 else store
   guard schema == 0 else store
   schema = 256
   store:
-  invoke restore(entries, scope, schema, data, staged) else invalid
+  invoke restore(.., staged) else invalid
   return
   failed:
-  invoke restore(entries, scope, schema, data, staged) else invalid
+  invoke restore(.., staged) else invalid
   fail
   missing:
   pack(staged, entries)
@@ -143,11 +148,11 @@ private fn scoped_write_member(edit staged:TypedRegistry, edit member:bytes, edi
   fault()
 
 # Publish the prepared registry only after the entire cross-collection batch succeeds.
-private fn cross_batch(edit registry:TypedRegistry, edit body:bytes, edit count:word, edit scratch:mutbytes) -> code:word
+private fn cross_batch(edit registry, edit body, edit count:word, edit scratch) -> code
   let staged:TypedRegistry, view:ref<TypedRegistry>
   guard 0 < count else malformed
   ref.local(view, registry)
-  invoke copy_registry(view, scratch, staged) -> ready, unavailable
+  invoke copy_registry(view, ..) -> ready, unavailable
   unavailable:
   drop(view)
   return 3
@@ -160,7 +165,7 @@ private fn cross_batch(edit registry:TypedRegistry, edit body:bytes, edit count:
     at +%= 1
     remaining = size -% at
     guard width <= remaining else bad_frame
-    invoke scoped_write_member(staged, body[at,width], scratch, code) else failed
+    invoke scoped_write_member(staged, body[at,width], ..) else failed
     guard code == 0 else reject
     drop(code)
     at +%= width
@@ -180,11 +185,11 @@ private fn cross_batch(edit registry:TypedRegistry, edit body:bytes, edit count:
   malformed:
   code = 1
 
-private fn status_reply(out:mutbytes, code:word) -> size:word
+private fn status_reply(out, code) -> size
   out.u16be[0] = code
   size = 2
 
-private fn apply_to(edit registry:TypedRegistry, edit scope:word, edit body:bytes, edit scratch out:mutbytes) -> size effective:word
+private fn apply_to(edit registry, edit scope:word, edit body, edit scratch out) -> size effective:word
   let entries:slots<CollectionEntry>, entry:CollectionEntry, data:TypedCollection, schema next_schema:word
   bytes.load(effective, body, 1) -> select, unknown
   unknown:
@@ -193,17 +198,17 @@ private fn apply_to(edit registry:TypedRegistry, edit scope:word, edit body:byte
   unpack(registry, entries)
   slots.take(entries, scope, entry) else missing
   unpack(entry, schema, data)
-  invoke apply_command(data, schema, body, scratch, out, size, next_schema) -> applied, failed
+  invoke apply_command(data, ..) -> applied, failed
   applied:
-  invoke restore(entries, scope, next_schema, data, registry) else invalid
+  invoke restore(.., next_schema, data, registry) else invalid
   return
   failed:
-  invoke restore(entries, scope, schema, data, registry) else invalid
+  invoke restore(..) else invalid
   goto discard_effective
   missing:
   pack(registry, entries)
   code = 15
-  invoke status_reply(out, code, size) else discard_effective
+  invoke status_reply(..) else discard_effective
   return
   discard_effective:
   drop(effective)
@@ -212,7 +217,7 @@ private fn apply_to(edit registry:TypedRegistry, edit scope:word, edit body:byte
   fault()
 
 # Return the selected inner opcode for journal settlement. The host retains the full envelope.
-fn apply_registry(edit registry:TypedRegistry, edit body:bytes, edit scratch out:mutbytes) -> size effective:word
+fn apply_registry(edit registry, edit body, edit scratch out) -> size effective:word
   n = body.len
   guard 3 <= n else implicit
   bytes.load(version, body, 0) else implicit
@@ -232,7 +237,7 @@ fn apply_registry(edit registry:TypedRegistry, edit body:bytes, edit scratch out
   scoped:
   scope = body[2]
   inner = n -% 3
-  invoke apply_to(registry, scope, body[3,inner], scratch, out, size, effective) ?
+  invoke apply_to(registry, scope, body[3,inner], ..) ?
   return
   lifecycle:
   guard n == 3 else malformed

@@ -62,7 +62,10 @@ private table point_message_offsets u16
   0 19 28 29 43 45 49 54 55 62 80 85 106 135 211 234 255 287 290 328 330 335 341
 end
 
-private fn point_literal(part:word, out:mutbytes, at:word) -> next:word
+places out work:mutbytes
+places written:word
+
+private fn point_literal(part:word, out, at:word) -> next:word
   first = part
   invoke point_message_offsets(first) ?
   stop = part +% 1
@@ -79,7 +82,7 @@ private fn point_literal(part:word, out:mutbytes, at:word) -> next:word
   done:
   next = pos
 
-private fn point_name(name:bytes, quoted:word, edit out:mutbytes, at:word) -> next:word
+private fn point_name(name:bytes, quoted:word, edit out, at:word) -> next:word
   let copied:word
   n = name.len
   pos = at
@@ -93,7 +96,7 @@ private fn point_name(name:bytes, quoted:word, edit out:mutbytes, at:word) -> ne
     pos +%= 1
   next = pos
 
-private fn point_message_object(raw:bytes, edit out:mutbytes) -> written:word
+private fn point_message_object(raw:bytes, edit out) -> written
   let end:word
   out.u64be[0] = 0x7b226d6573736167
   out.u16be[8] = 0x6522
@@ -151,7 +154,7 @@ private fn point_distance(field candidate:bytes, row:mutbytes) -> distance:word
 # Go's suggestionListResult.Swap exchanges names, leaving distances at their
 # original positions. For up to twelve eligible names sort.Sort uses insertion.
 # The first 192 bytes hold twelve pairs of (name offset, original distance).
-private fn point_suggestions(field names:bytes, edit work:mutbytes) -> count:word
+private fn point_suggestions(field names:bytes, edit work) -> count:word
   let distance:word
   n = field.len
   size = names.len
@@ -206,7 +209,7 @@ private fn point_suggestions(field names:bytes, edit work:mutbytes) -> count:wor
 
 # names contains consecutive u16le byte lengths and registered GraphQL names.
 # Preserve the caller's candidate iteration order for tied or irregular sorts.
-fn point_unknown(field parent names:bytes, edit work out:mutbytes) -> written:word
+fn point_unknown(field parent names:bytes, edit work out) -> written
   let after:word
   count = point_suggestions(field, names, edit work)?
   pos = point_literal(0, work, 192)?
@@ -253,11 +256,11 @@ fn point_unknown(field parent names:bytes, edit work out:mutbytes) -> written:wo
     after = point_literal(7, work, pos)?
     pos = after
   raw_size = pos -% 192
-  invoke point_message_object(work[192,raw_size], out, written) ?
+  invoke point_message_object(work[192,raw_size], ..) ?
 
 # The host has already found a shared response key with different source fields
 # or differing arguments on the same source field.
-fn point_conflict(alias left right:bytes, edit work out:mutbytes) -> written:word
+fn point_conflict(alias left right:bytes, edit work out) -> written
   let pos same:word
   pos = point_literal(8, work, 0)?
   after = point_name(alias, 1, edit work, pos)?
@@ -279,11 +282,11 @@ fn point_conflict(alias left right:bytes, edit work out:mutbytes) -> written:wor
   finish:
   drop(pos)
   pos = point_literal(13, work, after)?
-  invoke point_message_object(work[0,pos], out, written) ?
+  invoke point_message_object(work[0,pos], ..) ?
 
 # Argument 1 selects limit and 2 selects offset. A string token is decoded;
 # syntax_quote supplies the GraphQL printer's Go quotes inside the JSON message.
-fn point_int_error(literal:bytes, argument kind:word, edit work out:mutbytes) -> written:word
+fn point_int_error(literal:bytes, argument kind:word, edit work out) -> written
   let width after copied:word
   guard 0 < argument
   guard argument <= 2
@@ -292,7 +295,7 @@ fn point_int_error(literal:bytes, argument kind:word, edit work out:mutbytes) ->
     pos = point_literal(18, work, 0)?
     after = point_literal(name, work, pos)?
     size = point_literal(19, work, after)?
-    invoke point_message_object(work[0,size], out, written) ?
+    invoke point_message_object(work[0,size], ..) ?
     return
   if kind == 1
     width = syntax_quote(literal, edit work, 0)?

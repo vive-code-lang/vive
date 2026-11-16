@@ -29,7 +29,10 @@ private table rest_text u8
   123 34 101 114 114 111 114 34 58 34 100 97 116 97 98 97 115 101 32 111 112 101 114 97 116 105 111 110 32 102 97 105 108 101 100 34 125 10
 end
 
-private fn reply_text(first stop:word, out:mutbytes, at:word) -> next:word
+places out:mutbytes
+places status written:word
+
+private fn reply_text(first stop:word, out, at:word) -> next:word
   i = first
   pos = at
   copy:
@@ -43,7 +46,7 @@ private fn reply_text(first stop:word, out:mutbytes, at:word) -> next:word
   done:
   next = pos
 
-private fn id_entity(first stop tail tail_end:word, id:bytes, edit out:mutbytes) -> written:word
+private fn id_entity(first stop tail tail_end:word, id:bytes, edit out) -> written
   let at copied:word
   n = id.len
   guard n == 40
@@ -61,7 +64,7 @@ private fn json_space(c:word)
 
 # Distinguish the two parse failures for which the stock API has distinct
 # entities. Other out-of-scope JSON and HTTP errors use a bounded generic body.
-fn rest_reject(kind:word, body:bytes, edit out:mutbytes) -> status written:word
+fn rest_reject(kind:word, body:bytes, edit out) -> status written
   if kind == 2
     written = reply_text(193, 226, out, 0)?
     status = 404
@@ -108,18 +111,18 @@ fn rest_reject(kind:word, body:bytes, edit out:mutbytes) -> status written:word
   status = 400
 
 # Render a conflict using the staged or reconstructed natural DocID.
-fn rest_create_conflict(reason:word, doc:bytes, edit out:mutbytes) -> status written:word
+fn rest_create_conflict(reason:word, doc:bytes, edit out) -> status written
   if reason == 8
-    invoke id_entity(5, 67, 131, 134, doc, out, written) ?
+    invoke id_entity(5, 67, 131, 134, doc, ..) ?
     status = 409
     return
   guard reason == 20
-  invoke id_entity(67, 131, 131, 134, doc, out, written) ?
+  invoke id_entity(67, 131, 131, 134, doc, ..) ?
   status = 400
 
 # Duplicate errors include the attempted DocID. Reconstruct it using the
 # writer's binding and checked creation command when the ACK has no ID.
-private fn duplicate_entity(reason:word, binding command:bytes, edit work out:mutbytes) -> status written:word
+private fn duplicate_entity(reason:word, binding command:bytes, edit work out:mutbytes) -> status written
   let slot a b root failure:word
   bn = binding.len
   cn = command.len
@@ -127,18 +130,18 @@ private fn duplicate_entity(reason:word, binding command:bytes, edit work out:mu
   size = cn -% 1
   invoke natural_genesis(binding[3,layout], command[1,size], work, slot, a, b, root, failure) -> built, rejected
   built:
-  invoke rest_create_conflict(reason, work[1423,40], out, status, written) ?
+  invoke rest_create_conflict(reason, work[1423,40], ..) ?
   return
   rejected:
   fail
 
-fn rest_mutation_reply(method:word, binding command ack doc:bytes, edit work out:mutbytes) -> status written:word
+fn rest_mutation_reply(method:word, binding command ack doc:bytes, edit work out:mutbytes) -> status written
   reason = ack.u16be[0]
   if method == 1
     if reason == 0
       n = ack.len
       guard n == 109
-      invoke id_entity(0, 2, 2, 5, ack[2,40], out, written) ?
+      invoke id_entity(0, 2, 2, 5, ack[2,40], ..) ?
       status = 200
       return
     if reason != 8
@@ -151,7 +154,7 @@ fn rest_mutation_reply(method:word, binding command ack doc:bytes, edit work out
     return 200, 0
   if reason != 7
     guard reason == 20 else internal
-    invoke id_entity(67, 131, 131, 134, doc, out, written) ?
+    invoke id_entity(67, 131, 131, 134, doc, ..) ?
     status = 400
     return
   written = reply_text(134, 193, out, 0)?

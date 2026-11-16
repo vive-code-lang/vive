@@ -17,7 +17,7 @@ private fn write_fields(edit registry:Registry, op:word, edit col row a b:word)
 
 private fn step(edit registry:Registry) -> more:word
   let op col row a b expected:word, view:ref<Registry>
-  invoke read_request(op, col, row, a, b, expected) ?
+  invoke read_request(..) ?
   if op != 0
     if op != 1
       guard op != 2 else fields
@@ -28,7 +28,7 @@ private fn step(edit registry:Registry) -> more:word
       guard op == 7 -> scan_equal, invalid
     invoke collection_create(registry, col) -> accepted, refused
     fields:
-    invoke write_fields(registry, op, col, row, a, b) -> accepted, refused
+    invoke write_fields(..) -> accepted, refused
     remove:
     invoke collection_delete(registry, col, row) -> accepted, refused
     get:
@@ -64,7 +64,7 @@ private fn step(edit registry:Registry) -> more:word
     present = 0
     projected = 0
     reply:
-    invoke write_answer(code, value, present, projected) ?
+    invoke write_answer(..) ?
     return 1
   return 0
 
@@ -73,7 +73,7 @@ fn session() -> result:word
   invoke registry_create(registry) else failed
   count = 0
   next:
-  invoke step(registry, more) else close
+  invoke step(..) else close
   if more != 0
     drop(more)
     count +%= 1

@@ -13,7 +13,7 @@ fn cbor_head(major value:word, output:mutbytes) -> written:word
   let size:word
   guard major < 7
   capacity = output.len
-  invoke cbor_head_size(value, size) ?
+  invoke cbor_head_size(..) ?
   guard size <= capacity
   initial = major <<% 5
   if size != 1

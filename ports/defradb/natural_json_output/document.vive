@@ -12,7 +12,11 @@ private table error_octet u8
   34 125 10
 end
 
-private fn not_found(out:mutbytes) -> size:word
+places layout row:bytes
+places out:mutbytes
+places at size:word
+
+private fn not_found(out) -> size
   i = 0
   again:
   value = i
@@ -22,15 +26,15 @@ private fn not_found(out:mutbytes) -> size:word
   guard i >= 59 else again
   size = i
 
-private fn delimiter(out:mutbytes, at:word) -> start:word
+private fn delimiter(out, at) -> start:word
   if at == 1
     return at
   out[at] = 44
   start = at +% 1
 
-private fn emit_field(name:bytes, declared:word, data:bytes, edit out:mutbytes, at:word) -> next:word
+private fn emit_field(name:bytes, declared:word, data:bytes, edit out, at) -> next:word
   let present copied:word
-  invoke json_scalar_present(data, present) ?
+  invoke json_scalar_present(..) ?
   if present == 0
     return at
   pos = delimiter(out, at)?
@@ -43,7 +47,7 @@ private fn emit_field(name:bytes, declared:word, data:bytes, edit out:mutbytes, 
   value = pos +% 2
   next = json_scalar_value(declared, data, edit out, value)?
 
-private fn first_slot(layout:bytes, count:word) -> first:word
+private fn first_slot(layout, count:word) -> first:word
   let a aw b bw tag order:word
   if count == 1
     return 0
@@ -55,7 +59,7 @@ private fn first_slot(layout:bytes, count:word) -> first:word
 
 # Binding names begin with an ASCII letter. Uppercase names sort before
 # the implicit _docID key, and lowercase names sort after it.
-private fn fields(layout:bytes, count first upper:word, row:bytes, aw b bw:word, edit out:mutbytes, at:word) -> next:word
+private fn fields(layout, count first upper:word, row, aw b bw:word, edit out, at) -> next:word
   let kind name n end:word
   i = 0
   slot = first
@@ -81,7 +85,7 @@ private fn fields(layout:bytes, count first upper:word, row:bytes, aw b bw:word,
 
 # A visible op29 payload is deleted | ordinal:u64be | lenA | cborA | lenB | cborB.
 # Empty selections are always missing. A retained row is visible only when requested.
-fn rest_document_with_visibility(layout doc row:bytes, show_deleted:word, edit out:mutbytes) -> status size:word
+fn rest_document_with_visibility(layout doc row:bytes, show_deleted:word, edit out) -> status size:word
   let first pos key value:word
   guard show_deleted <= 1
   n = doc.len
@@ -124,5 +128,5 @@ fn rest_document_with_visibility(layout doc row:bytes, show_deleted:word, edit o
   status = 200
 
 # Preserve the original ordinary GET entry for static and direct Vive callers.
-fn rest_document(layout doc row:bytes, edit out:mutbytes) -> status size:word
+fn rest_document(layout doc row:bytes, edit out) -> status size:word
   status, size = rest_document_with_visibility(layout, doc, row, 0, edit out)?

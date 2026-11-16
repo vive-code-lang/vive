@@ -3,6 +3,10 @@ import ../bootstrap_typed_input/frame.vive
 import response.vive
 import schema.vive
 
+places out:mutbytes
+places collection:ref<TypedCollection>
+places code size:word
+
 # The declared wire kind becomes an actual Field exemplar for typed_scan_open.
 private fn declared_field(tag:word, edit frame:bytes) -> field:Field ! reason:word
   let zero:word
@@ -32,7 +36,7 @@ private fn declared_field(tag:word, edit frame:bytes) -> field:Field ! reason:wo
 
 # Inclusive projections place one deletion byte between the handle and field width.
 # Missing has width zero and an explicit null has width one in both modes.
-private fn append_match(edit collection:ref<TypedCollection>, edit handle:word, slot inclusive:word, edit out:mutbytes, at:word) -> next:word
+private fn append_match(edit collection, edit handle:word, slot inclusive:word, edit out, at:word) -> next:word
   let projected:ref<Field>, span deleted:word
   out[at] = handle
   field_at = at
@@ -41,7 +45,7 @@ private fn append_match(edit collection:ref<TypedCollection>, edit handle:word, 
     invoke typed_collection_deleted(collection, handle, deleted) ?
     out[field_at] = deleted
   width_pos = field_at +% 1
-  invoke typed_scan_project_visible(collection, handle, slot, inclusive, projected) else missing
+  invoke typed_scan_project_visible(..) else missing
   room = out.len -% field_at
   invoke emit_value(projected, out[field_at,room], span) else release
   drop(projected)
@@ -55,12 +59,12 @@ private fn append_match(edit collection:ref<TypedCollection>, edit handle:word, 
   drop(projected)
   fail
 
-private fn write_matches(edit collection:ref<TypedCollection>, edit cursor:TypedScan, project inclusive:word, edit out:mutbytes) -> code size:word
+private fn write_matches(edit collection, edit cursor:TypedScan, project inclusive:word, edit out) -> code size
   let next found handle:word
   count = 0
   at = 3
   next_row:
-  invoke typed_scan_next_visible(collection, cursor, inclusive, found, handle) else wrong_type
+  invoke typed_scan_next_visible(..) else wrong_type
   if found != 0
     next = append_match(edit collection, edit handle, project, inclusive, edit out, at)?
     at = next
@@ -75,21 +79,21 @@ private fn write_matches(edit collection:ref<TypedCollection>, edit cursor:Typed
 
 # Normalize field-decoder refusal into the ordinary two-byte reply. An
 # internal output-window error remains a transport failure.
-private fn run_query(edit collection:ref<TypedCollection>, layout:word, edit frame:bytes, start project limit mode key tag inclusive:word, edit out:mutbytes) -> code size:word
+private fn run_query(edit collection, layout:word, edit frame:bytes, start project limit mode key tag inclusive:word, edit out) -> code size
   let operand declared:Field, schema:ref<Field>, cursor:TypedScan
   if mode == 0
     invoke field_null(operand) else unavailable
     goto declaration
   invoke decode_field(frame, operand, reason) else refused
   declaration:
-  invoke declared_field(tag, frame, declared, reason) else release_operand
+  invoke declared_field(.., declared, reason) else release_operand
   if mode != 0
     invoke schema_accepts(layout, key, frame) else wrong_slot
   ref.local(schema, declared)
-  invoke typed_scan_open(start, limit, mode, key, schema, operand, cursor) else wrong_type
+  invoke typed_scan_open(.., mode, key, schema, operand, cursor) else wrong_type
   drop(schema)
   drop(declared)
-  invoke write_matches(collection, cursor, project, inclusive, out, code, size) else release_cursor
+  invoke write_matches(..) else release_cursor
   drop(cursor)
   return
   wrong_type:
@@ -107,7 +111,7 @@ private fn run_query(edit collection:ref<TypedCollection>, layout:word, edit fra
   drop(cursor)
   fail
 
-fn apply_query_with_schema(edit collection:ref<TypedCollection>, layout:word, edit body:bytes, start:word, edit out:mutbytes) -> code size:word
+fn apply_query_with_schema(edit collection, layout:word, edit body:bytes, start:word, edit out) -> code size
   n = body.len
   guard 6 <= n else malformed
   bytes.load(op, body, 1) else malformed
@@ -123,12 +127,12 @@ fn apply_query_with_schema(edit collection:ref<TypedCollection>, layout:word, ed
     guard key < 4 else bad_slot
     bytes.load(tag, body, 7) else malformed
     width = n -% 8
-    invoke run_query(collection, layout, body[8,width], start, project, limit, mode, key, tag, inclusive, out, code, size) ?
+    invoke run_query(collection, layout, body[8,width], ..) ?
     return
   guard n == 6 else malformed
   key = 0
   tag = 0
-  invoke run_query(collection, layout, body[0,0], start, project, limit, mode, key, tag, inclusive, out, code, size) ?
+  invoke run_query(collection, layout, body[0,0], ..) ?
   return
   malformed:
   code = 1
@@ -141,6 +145,6 @@ fn apply_query_with_schema(edit collection:ref<TypedCollection>, layout:word, ed
   empty:
   size = 2
 
-fn apply_query(edit collection:ref<TypedCollection>, edit body:bytes, start:word, edit out:mutbytes) -> code size:word
+fn apply_query(edit collection, edit body:bytes, start:word, edit out) -> code size
   open = 0
   code, size = apply_query_with_schema(edit collection, open, edit body, start, edit out)?

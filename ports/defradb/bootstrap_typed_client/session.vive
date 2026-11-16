@@ -79,7 +79,7 @@ private fn dispatch(mode:word, edit registry:TypedRegistry, edit receipts:slots<
   out.u16be[0] = 6
   return 2, 0
   ordinary:
-  invoke apply_client(registry, receipts, body, scratch[0,64], out, size, effective) ?
+  invoke apply_client(.., scratch[0,64], out, size, effective) ?
 
 # The store is empty on first use. Its single resident owns the state across
 # frame boundaries, including replay and switches between document projections.
@@ -96,7 +96,7 @@ fn session_apply(edit state:slots<ClientState>, mode:word, edit body:bytes, edit
   slots.init(receipts, 0) else release_registry
   slots.init(natural, 0) else release_receipts
   apply:
-  invoke dispatch(mode, registry, receipts, natural, body, scratch, out, size, effective) else release
+  invoke dispatch(..) else release
   invoke record_action(mode, effective, out, action) else release_result
   pack(client, registry, receipts, natural)
   slots.put(state, 0, client) else impossible
@@ -145,7 +145,7 @@ fn session(edit input scratch out:mutbytes) -> replies:word
     at +%= 1
     goto fill
     apply:
-    invoke session_apply(state, mode, input[0,length], scratch, out, size, action) else release
+    invoke session_apply(state, mode, input[0,length], ..) else release
     if action != 0
       guard action == 2 else answer
       invoke save_record() else release

@@ -1,6 +1,9 @@
 import scan.vive
 
-private fn make_field(kind bits:word, edit text:bytes) -> field:Field
+places text:bytes
+places scratch:mutbytes
+
+private fn make_field(kind bits:word, edit text) -> field:Field
   if kind != 0
     guard kind != 1 else integer
     guard kind != 2 else boolean
@@ -16,9 +19,9 @@ private fn make_field(kind bits:word, edit text:bytes) -> field:Field
   boolean:
   invoke field_boolean(bits, field) ?
 
-private fn put_field(edit doc:TypedDocument, edit slot:word, kind bits:word, edit text:bytes)
+private fn put_field(edit doc:TypedDocument, edit slot:word, kind bits:word, edit text)
   let value:Field
-  invoke make_field(kind, bits, text, value) ?
+  invoke make_field(.., value) ?
   invoke document_put(doc, slot, value) else release
   return
   release:
@@ -27,33 +30,33 @@ private fn put_field(edit doc:TypedDocument, edit slot:word, kind bits:word, edi
 
 # Slot 3 is explicit null on row zero and absent on row one. Slot 4 is a tie.
 # The deliberately mixed slot 5 exercises stored-kind errors in a schema-free table.
-private fn write_row(edit rows:TypedCollection, edit handle:word, edit text:bytes, edit scratch:mutbytes, update:word)
+private fn write_row(edit rows:TypedCollection, edit handle:word, edit text, edit scratch, update:word)
   let input:TypedDocument, doc:ref<TypedDocument>
   capacity = 6
   invoke document_new(capacity, input) ?
   slot = 0
   kind = 1
   select.eq(bits, handle, 0, 18446744073709551609, 0)
-  invoke put_field(input, slot, kind, bits, text) else release
+  invoke put_field(input, ..) else release
   slot = 1
   kind = 2
-  invoke put_field(input, slot, kind, handle, text) else release
+  invoke put_field(input, .., handle, text) else release
   slot = 2
   kind = 3
-  invoke put_field(input, slot, kind, bits, text) else release
+  invoke put_field(input, ..) else release
   guard handle == 0 else common
   slot = 3
   kind = 0
-  invoke put_field(input, slot, kind, bits, text) else release
+  invoke put_field(input, ..) else release
   common:
   slot = 4
   kind = 1
   bits = 7
-  invoke put_field(input, slot, kind, bits, text) else release
+  invoke put_field(input, ..) else release
   slot = 5
   select.eq(kind, handle, 0, 2, 1)
   bits = 0
-  invoke put_field(input, slot, kind, bits, text) else release
+  invoke put_field(input, ..) else release
   ref.local(doc, input)
   if update == 0
     invoke typed_collection_insert(rows, handle, doc, scratch) else rejected
@@ -69,7 +72,7 @@ private fn write_row(edit rows:TypedCollection, edit handle:word, edit text:byte
   drop(input)
   fail
 
-private fn fixture(edit left right:bytes, edit scratch:mutbytes, stage:word) -> rows:TypedCollection
+private fn fixture(edit left right:bytes, edit scratch, stage:word) -> rows:TypedCollection
   lo = 0
   hi = 1
   insert = 0
@@ -79,7 +82,7 @@ private fn fixture(edit left right:bytes, edit scratch:mutbytes, stage:word) -> 
   invoke write_row(rows, lo, left, scratch, insert) else failed
   guard stage != 0 else done
   if stage == 4
-    invoke write_row(rows, hi, left, scratch, update) else failed
+    invoke write_row(rows, hi, left, ..) else failed
     return
   invoke typed_collection_delete(rows, lo) else failed
   guard stage != 1 else done
@@ -130,21 +133,21 @@ private fn observe(edit value:ref<Field>, aspect at:word) -> result:word
   length:
   invoke text_length(value, result) ?
 
-fn scan_probe(edit left right token:bytes, edit scratch:mutbytes, stage operation start limit filter declared_kind operand_kind bits ordinal project aspect at:word) -> result:word
+fn scan_probe(edit left right token:bytes, edit scratch, stage operation start limit filter declared_kind operand_kind bits ordinal project aspect at:word) -> result:word
   let rows:TypedCollection, table:ref<TypedCollection>, declared operand:Field, schema field:ref<Field>, cursor:TypedScan, handle found:word
   zero = 0
-  invoke fixture(left, right, scratch, stage, rows) ?
+  invoke fixture(..) ?
   invoke make_field(declared_kind, zero, left, declared) else release_rows
   invoke make_field(operand_kind, bits, token, operand) else release_declared
   ref.local(schema, declared)
-  invoke typed_scan_open(start, limit, operation, filter, schema, operand, cursor) else bad_plan
+  invoke typed_scan_open(.., filter, schema, operand, cursor) else bad_plan
   drop(schema)
   drop(declared)
   ref.local(table, rows)
   remaining = ordinal
   guard aspect != 8 else no_read
   next:
-  invoke typed_scan_next(table, cursor, found, handle) else bad_resident
+  invoke typed_scan_next(table, ..) else bad_resident
   if found != 0
     if remaining != 0
       drop(found)
@@ -154,7 +157,7 @@ fn scan_probe(edit left right token:bytes, edit scratch:mutbytes, stage operatio
     if aspect != 0
       guard aspect != 1 else row
       invoke typed_scan_project(table, handle, project, field) else absent
-      invoke observe(field, aspect, at, result) else bad_projection
+      invoke observe(field, ..) else bad_projection
       drop(field)
       goto answered
       absent:

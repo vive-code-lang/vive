@@ -28,7 +28,7 @@ private fn make_row(edit text:bytes, bits flag:word, edit null_slot:word) -> doc
 private fn write_row(edit rows:TypedCollection, edit handle:word, edit text:bytes, bits flag:word, edit null_slot:word, edit scratch:mutbytes, update:word) -> accepted:word
   let input:TypedDocument, view:ref<TypedDocument>
   three = 3
-  invoke make_row(text, bits, flag, null_slot, input) ?
+  invoke make_row(.., input) ?
   ref.local(view, input)
   if update == 0
     invoke typed_collection_insert(rows, handle, view, scratch) -> success, refusal
@@ -74,12 +74,12 @@ private fn scenario(edit src scratch:mutbytes, stage:word) -> rows:TypedCollecti
   bits = 18446744073709551609
   flag = 0
   update = 0
-  invoke write_row(rows, zero, src[1,suffix], bits, flag, two, scratch, update, changed) else discard
+  invoke write_row(rows, zero, src[1,suffix], .., two, scratch, update, changed) else discard
   guard changed == 1 else discard
   drop(changed)
   bits = 0
   flag = 1
-  invoke write_row(rows, one, src[0,one], bits, flag, four, scratch, update, changed) else discard
+  invoke write_row(rows, one, src[0,one], .., four, scratch, update, changed) else discard
   guard changed == 1 else discard
   status = changed
   drop(changed)
@@ -87,9 +87,9 @@ private fn scenario(edit src scratch:mutbytes, stage:word) -> rows:TypedCollecti
   bits = 18446744073709551607
   update = 1
   if stage == 1
-    invoke write_row(rows, zero, src, bits, flag, four, scratch[0,zero], update, changed) else discard
+    invoke write_row(rows, zero, src, .., four, scratch[0,zero], update, changed) else discard
     goto observed
-  invoke write_row(rows, zero, src, bits, flag, four, scratch, update, changed) else discard
+  invoke write_row(rows, zero, src, .., four, scratch, update, changed) else discard
   observed:
   status = changed
   guard stage >= 3 else finish
@@ -100,7 +100,7 @@ private fn scenario(edit src scratch:mutbytes, stage:word) -> rows:TypedCollecti
   bits = 83
   flag = 0
   update = 0
-  invoke write_row(rows, zero, src[0,zero], bits, flag, two, scratch, update, changed) else discard
+  invoke write_row(rows, zero, src[0,zero], .., two, scratch, update, changed) else discard
   status = changed
   finish:
   invoke poison(src) else discard
@@ -114,7 +114,7 @@ private fn scenario(edit src scratch:mutbytes, stage:word) -> rows:TypedCollecti
 
 fn inspect(edit src scratch:mutbytes, stage:word, edit row:word, slot mode index:word) -> result:word
   let rows:TypedCollection, table:ref<TypedCollection>, doc:ref<TypedDocument>, field:ref<Field>, accepted:word
-  invoke scenario(src, scratch, stage, rows, accepted) ?
+  invoke scenario(..) ?
   if mode == 5
     result = accepted
     drop(rows)

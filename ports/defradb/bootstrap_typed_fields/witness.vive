@@ -71,7 +71,7 @@ private fn populate(edit src scratch:mutbytes, bits limit:word) -> rows:Stored
   invoke document_put(first, three, field) else drop_field
   invoke put_text(second, zero, src[0,one], limit) else drop_both
   invoke put_integer(second, one, flag) else drop_both
-  invoke copy_and_clear(first, second, two, scratch) else drop_both
+  invoke copy_and_clear(.., two, scratch) else drop_both
   invoke put_text(second, three, src[0,zero], limit) else drop_both
   poison = 42
   invoke overwrite(src, poison) else drop_both
@@ -91,7 +91,7 @@ private fn populate(edit src scratch:mutbytes, bits limit:word) -> rows:Stored
 # the library's named operations, independent of these observation numbers.
 fn inspect(edit src scratch:mutbytes, bits limit row slot mode index:word) -> result:word
   let rows:Stored, view:ref<Stored>, doc:ref<TypedDocument>, field:ref<Field>, number:word
-  invoke populate(src, scratch, bits, limit, rows) else refused
+  invoke populate(..) else refused
   ref.local(view, rows)
   if row != 0
     guard row == 1 else drop_view

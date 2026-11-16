@@ -9,14 +9,18 @@ private fn same_bytes(a b:bytes)
   invoke byte_equal(a, b, same) ?
   guard same == 1
 
-private fn match_body(row:bytes, slot:word, expected:bytes)
+places cmd layout past row:bytes
+places work:mutbytes
+places count slot:word
+
+private fn match_body(row, slot, expected:bytes)
   let cid start size:word
   cid, start, size = block_slot(row, slot)?
   invoke same_bytes(row[start,size], expected) ?
 
 # Every claimed CID must digest the complete submitted body. The checked edge
 # decoder rejects malformed or trailing CBOR, including malformed later links.
-private fn check_block(row:bytes, slot:word, edit work:mutbytes)
+private fn check_block(row, slot, edit work)
   let cid start n count:word
   cid, start, n = block_slot(row, slot)?
   select.eq(cap, slot, 2, 384, 320)
@@ -32,7 +36,7 @@ private fn check_block(row:bytes, slot:word, edit work:mutbytes)
 
 # Rebuild the old complete generation from the last write to each slot.
 # Its 30-byte header is the native producer's existing generation_at layout.
-private fn prior_generation(past:bytes, count:word, doc:bytes, edit old:mutbytes)
+private fn prior_generation(past, count, doc:bytes, edit old:mutbytes)
   let base start width height copied:word
   slot = 0
   pos = 30
@@ -48,7 +52,7 @@ private fn prior_generation(past:bytes, count:word, doc:bytes, edit old:mutbytes
   slot +%= 1
   guard slot >= 3 else next
 
-private fn matches_create(layout cmd row:bytes, edit work:mutbytes)
+private fn matches_create(layout cmd row, edit work)
   let first a b p reason:word
   invoke natural_genesis(layout, cmd, work, first, a, b, p, reason) -> compare, invalid
   compare:
@@ -61,14 +65,14 @@ private fn matches_create(layout cmd row:bytes, edit work:mutbytes)
   invalid:
   fail
 
-private fn match_changed_field(row:bytes, slot:word, old new:bytes)
+private fn match_changed_field(row, slot, old new:bytes)
   let prev pos n height start width:word
   prev, pos, n = generation_at(old, slot)?
   height, start, width = generation_at(new, slot)?
   if prev == height
-    invoke match_body(row, slot, new[0,0]) ?
+    invoke match_body(.., new[0,0]) ?
     return
-  invoke match_body(row, slot, new[start,width]) ?
+  invoke match_body(.., new[start,width]) ?
 
 private fn matches_patch(layout cmd row old:bytes, edit work image command:mutbytes)
   let copied reason h pos size:word, generation:PackedBytes
@@ -96,31 +100,31 @@ private fn matches_patch(layout cmd row old:bytes, edit work image command:mutby
   end = width +% 3
   count = selector
   generate:
-  invoke natural_successor(layout, command, end, count, old, work, image, generation, reason) -> compare, invalid
+  invoke natural_successor(layout, command, end, ..) -> compare, invalid
   compare:
   drop(generation)
-  invoke match_changed_field(row, 0, old, image) ?
-  invoke match_changed_field(row, 1, old, image) ?
+  static for index in [0, 1]
+    invoke match_changed_field(row, index, old, image) ?
   h, pos, size = generation_at(image, 2)?
   invoke match_body(row, 2, image[pos,size]) ?
   return
   invalid:
   fail
 
-private fn matches_delete(layout cmd row old:bytes, edit work:mutbytes)
+private fn matches_delete(layout cmd row old:bytes, edit work)
   let h pos width size:word
   n = cmd.len
   guard n == 42
   invoke same_bytes(cmd[2,40], row[258,40]) ?
-  invoke match_body(row, 0, cmd[0,0]) ?
-  invoke match_body(row, 1, cmd[0,0]) ?
+  static for index in [0, 1]
+    invoke match_body(row, index, cmd[0,0]) ?
   h, pos, width = generation_at(old, 2)?
   invoke document_delete(layout[1,59], row[298,36], h, work[720,384], work[1104,136], work[1240,36], size) ?
   invoke match_body(row, 2, work[720,size]) ?
 
 # An absent dependency must not be hidden by another submitted field. The
 # subsequent canonical reconstruction binds every dependency to its own role.
-private fn known_edges(past:bytes, count:word, row:bytes, slot:word, edit work:mutbytes)
+private fn known_edges(past, count, row, slot, edit work)
   let c start n total pos width same size begin cid:word
   c, start, n = block_slot(row, slot)?
   guard n != 0 else done
@@ -131,7 +135,7 @@ private fn known_edges(past:bytes, count:word, row:bytes, slot:word, edit work:m
   a = i *% 8
   at = work.u64le[a]
   at = start +% at
-  invoke store_body(past, count, row[at,36], pos, width) ?
+  invoke store_body(.., row[at,36], pos, width) ?
   if width == 0
     f = 0
     field:
@@ -152,7 +156,7 @@ private fn known_edges(past:bytes, count:word, row:bytes, slot:word, edit work:m
 
 # 0 append, 1 exact retry, 2 invalid batch, 3 bad block, 4 missing predecessor,
 # 5 conflicting head/binding, 6 capacity. Only append can publish a new row.
-fn store_admit(past:bytes, count:word, edit row scratch:mutbytes, replay:word) -> decision position:word
+fn store_admit(past, count, edit row scratch:mutbytes, replay:word) -> decision position:word
   let repeat binding last_bind pn last_pn base at width height same known known_width:word
   n = scratch.len
   guard 3855 <= n
@@ -167,13 +171,13 @@ fn store_admit(past:bytes, count:word, edit row scratch:mutbytes, replay:word) -
   bytes.load(version, row, 3) else invalid
   guard version == 1 else invalid
   bytes.load(op, row, 4) else invalid
-  invoke store_retry(past, count, row, repeat) else invalid
+  invoke store_retry(.., repeat) else invalid
   if repeat != count
     guard replay == 0 else invalid
     ticket = repeat
     code = 1
     goto finish
-  invoke store_find_record(past, count, 1, 17, row[0,0], binding, last_bind) else invalid
+  invoke store_find_record(.., 1, 17, row[0,0], binding, last_bind) else invalid
   if op == 17
     guard binding == count else conflict
     layoutlen = cmdlen -% 2
@@ -188,10 +192,10 @@ fn store_admit(past:bytes, count:word, edit row scratch:mutbytes, replay:word) -
   invoke check_block(row, 0, scratch[0,196]) else bad_block
   invoke check_block(row, 1, scratch[0,196]) else bad_block
   invoke check_block(row, 2, scratch[0,196]) else bad_block
-  invoke store_latest(past, count, row[258,40], 2, base, at, width, height) else invalid
+  invoke store_latest(past, count, row[258,40], 2, base, ..) else invalid
   if width == 0
     guard op == 18 else missing
-    invoke store_find_record(past, count, 2, 1, row[258,40], pn, last_pn) else invalid
+    invoke store_find_record(.., 2, 1, row[258,40], pn, last_pn) else invalid
     guard pn == count else conflict
     invoke store_zero(row[298,36]) else missing
     invoke matches_create(past[layout,layoutlen], row[3,cmdlen], row, scratch[0,1463]) else invalid
@@ -200,20 +204,20 @@ fn store_admit(past:bytes, count:word, edit row scratch:mutbytes, replay:word) -
   previous = base +% 1050
   invoke byte_equal(past[previous,36], row[298,36], same) else invalid
   if same != 1
-    invoke store_body(past, count, row[298,36], known, known_width) else invalid
+    invoke store_body(.., row[298,36], known, known_width) else invalid
     guard known_width == 0 -> missing, conflict
   oldop = base +% 4
   bytes.load(oldop, past, oldop) else invalid
   guard oldop != 25 else conflict
-  invoke prior_generation(past, count, row[258,40], scratch[1463,1060]) else invalid
+  invoke prior_generation(.., row[258,40], scratch[1463,1060]) else invalid
   if op == 25
     invoke matches_delete(past[layout,layoutlen], row[3,cmdlen], row, scratch[1463,1060], scratch[0,1463]) else invalid
     goto edges
-  invoke known_edges(past, count, row, 0, scratch[0,24]) else missing
-  invoke known_edges(past, count, row, 1, scratch[0,24]) else missing
+  invoke known_edges(.., 0, scratch[0,24]) else missing
+  invoke known_edges(.., 1, scratch[0,24]) else missing
   invoke matches_patch(past[layout,layoutlen], row[3,cmdlen], row, scratch[1463,1060], scratch[0,1463], scratch[2523,1060], scratch[3583,272]) else invalid
   edges:
-  invoke known_edges(past, count, row, 2, scratch[0,24]) else missing
+  invoke known_edges(.., 2, scratch[0,24]) else missing
   accepted:
   guard count < 4096 else full
   code = 0

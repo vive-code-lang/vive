@@ -3,8 +3,11 @@ import ../dag_cbor_head/head.vive
 import ../cid_parse/decode.vive
 import ../../../core/std/byte_order.vive
 
+places input:bytes
+places at limit result:word
+
 # Read one shortest definite head. The exclusive cursor does not consume its operand.
-fn read_head(input:bytes, at:word) -> major argument next:word
+fn read_head(input, at) -> major argument next:word
   let shortest:word
   octet = input[at]
   kind = octet >> 5
@@ -43,7 +46,7 @@ fn read_head(input:bytes, at:word) -> major argument next:word
 
 # Every pending child needs at least one input byte. Check the remaining budget
 # before adding children, including twice the number of entries in a map.
-fn item_end(input:bytes, at:word) -> endpos:word
+fn item_end(input, at) -> endpos:word
   let major nextpos frame length:word
   size = input.len
   pos = at
@@ -88,7 +91,7 @@ fn item_end(input:bytes, at:word) -> endpos:word
   endpos = pos
 
 # Look up a text key in a structurally complete map with unique keys.
-fn map_value(input:bytes, at:word, key:bytes) -> result limit:word
+fn map_value(input, at, key:bytes) -> result limit
   let major count size start order nextpos:word
   major, count, pos = read_head(input, at)?
   guard major == 5
@@ -108,7 +111,7 @@ fn map_value(input:bytes, at:word, key:bytes) -> result limit:word
   limit = item_end(input, pos)?
   result = pos
 
-fn array_value(input:bytes, at index:word) -> result limit:word
+fn array_value(input, at index:word) -> result limit
   let major count nextpos:word
   major, count, pos = read_head(input, at)?
   guard major == 4
@@ -123,7 +126,7 @@ fn array_value(input:bytes, at index:word) -> result limit:word
   result = pos
 
 # A field delta's data is a byte string containing exactly one encoded value.
-fn embedded_value(input:bytes, at:word) -> result limit:word
+fn embedded_value(input, at) -> result limit
   let major size start finish:word
   major, size, start = read_head(input, at)?
   guard major == 2
@@ -134,7 +137,7 @@ fn embedded_value(input:bytes, at:word) -> result limit:word
   limit = finish
 
 # Tag 42 wraps one byte string containing a zero prefix and one entire CID.
-fn link_frame(input:bytes, at:word) -> start length:word
+fn link_frame(input, at) -> start length:word
   let major arg pos payload size status version codec hash digest digest_len consumed:word
   major, arg, pos = read_head(input, at)?
   guard major == 6
@@ -147,7 +150,7 @@ fn link_frame(input:bytes, at:word) -> start length:word
   guard marker == 0
   payload +%= 1
   size -%= 1
-  invoke decode(input[payload,size], status, version, codec, hash, digest, digest_len, consumed) ?
+  invoke decode(input[payload,size], .., digest, digest_len, consumed) ?
   guard status == 0
   guard consumed == size
   start = payload

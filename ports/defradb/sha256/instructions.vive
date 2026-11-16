@@ -191,14 +191,16 @@ private asm proc finish_wide_vectors in - ok - err -
   | vzeroupper
 end
 
-private fn sha256_instruction_blocks(edit context:mutbytes, data:bytes)
+places context:mutbytes
+
+private fn sha256_instruction_blocks(edit context, data:bytes)
   invoke finish_wide_vectors() either
   invoke sha256_rounds_isa(context, data) ?
 
-fn sha256_resident(edit context:mutbytes)
+fn sha256_resident(edit context)
   invoke sha256_instruction_blocks(context[0,104], context[104,0]) ?
 
-fn sha256_blocks(edit context:mutbytes, data:bytes)
+fn sha256_blocks(edit context, data:bytes)
   n = data.len
   guard 0 < n
   rem = n & 63

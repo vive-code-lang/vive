@@ -4,18 +4,23 @@ import response.vive
 import query.vive
 import schema.vive
 
+places collection:TypedCollection
+places body:bytes
+places scratch:mutbytes
+places code schema:word
+
 # A checked window rejection produces no error output. Normalize a complete
 # field call first, so callers can use a sliced command body safely.
-private fn put_entry(edit doc:TypedDocument, edit slot:word, edit frame:bytes) -> code:word
+private fn put_entry(edit doc:TypedDocument, edit slot:word, edit frame:bytes) -> code
   let reason:word
-  invoke put_frame(doc, slot, frame, reason) -> accepted, refused
+  invoke put_frame(..) -> accepted, refused
   accepted:
   return 0
   refused:
   code = reason
 
 # Build the entire replacement before publishing it to the collection.
-private fn read_document(edit schema:word, edit body:bytes) -> doc:TypedDocument ! reason:word
+private fn read_document(edit schema, edit body) -> doc:TypedDocument ! reason:word
   let size:word, i:word, slot:word, width:word, available:word, code:word, cap:word
   size = body.len
   i = 3
@@ -29,9 +34,9 @@ private fn read_document(edit schema:word, edit body:bytes) -> doc:TypedDocument
   i = i +% 1
   available = size -% i
   guard width <= available else malformed
-  invoke put_entry(doc, slot, body[i,width], code) else malformed
+  invoke put_entry(.., body[i,width], code) else malformed
   guard code == 0 else refused
-  invoke schema_accepts(schema, slot, body[i,width]) else wrong_kind
+  invoke schema_accepts(.., body[i,width]) else wrong_kind
   drop(code)
   i = i +% width
   goto next
@@ -50,10 +55,10 @@ private fn read_document(edit schema:word, edit body:bytes) -> doc:TypedDocument
   reason = 3
   fail
 
-signature write_document_signature(edit collection:TypedCollection, schema op:word, edit row:word, edit body:bytes, edit scratch:mutbytes) -> code:word
+signature write_document_signature(edit collection, schema op:word, edit row:word, edit body, edit scratch) -> code
 private fn write_document: write_document_signature
   let doc:TypedDocument, source previous:ref<TypedDocument>, view:ref<TypedCollection>, reason:word
-  invoke read_document(schema, body, doc, reason) -> check, invalid
+  invoke read_document(..) -> check, invalid
   invalid:
   return reason
   check:
@@ -117,7 +122,7 @@ private fn mutate: write_document_signature
   missing:
   code = 7
 
-fn apply_write_member(edit staged:TypedCollection, schema:word, edit body:bytes, edit scratch:mutbytes) -> code:word
+fn apply_write_member(edit staged:TypedCollection, schema, edit body, edit scratch) -> code
   n = body.len
   guard 3 <= n else malformed
   bytes.load(version, body, 0) else malformed
@@ -138,11 +143,11 @@ fn apply_write_member(edit staged:TypedCollection, schema:word, edit body:bytes,
   bad_version:
   code = 5
 
-private fn apply_batch(edit collection:TypedCollection, schema:word, edit body:bytes, edit count:word, edit scratch:mutbytes) -> code:word
+private fn apply_batch(edit collection, schema, edit body, edit count:word, edit scratch) -> code
   let staged:TypedCollection, view:ref<TypedCollection>
   guard 0 < count else malformed
   ref.local(view, collection)
-  invoke typed_collection_copy(view, scratch, staged) -> ready, unavailable
+  invoke typed_collection_copy(view, ..) -> ready, unavailable
   unavailable:
   drop(view)
   return 3
@@ -155,7 +160,7 @@ private fn apply_batch(edit collection:TypedCollection, schema:word, edit body:b
     at +%= 1
     remaining = size -% at
     guard width <= remaining else bad_frame
-    invoke apply_write_member(staged, schema, body[at,width], scratch, code) else failed
+    invoke apply_write_member(.., body[at,width], scratch, code) else failed
     guard code == 0 else reject
     drop(code)
     at +%= width
@@ -177,9 +182,9 @@ private fn apply_batch(edit collection:TypedCollection, schema:word, edit body:b
 
 fn collection_field_value(edit collection:ref<TypedCollection>, edit row:word, slot inclusive:word, edit out:mutbytes) -> code size:word
   let doc:ref<TypedDocument>, field:ref<Field>
-  invoke typed_collection_get_visible(collection, row, inclusive, doc) else missing_row
+  invoke typed_collection_get_visible(collection, row, ..) else missing_row
   invoke document_get(doc, slot, field) else missing_field
-  invoke emit_value(field, out, size) else failed
+  invoke emit_value(..) else failed
   drop(field)
   drop(doc)
   code = 0
@@ -199,7 +204,7 @@ fn collection_field_value(edit collection:ref<TypedCollection>, edit row:word, s
 
 # One versioned command. The reply starts with a two-byte reason. Successful
 # GET appends its field, and a query appends its ordered projected rows.
-fn apply_command(edit collection:TypedCollection, schema:word, edit body:bytes, edit scratch out:mutbytes) -> size next_schema:word
+fn apply_command(edit collection, schema, edit body, edit scratch out:mutbytes) -> size next_schema:word
   let view:ref<TypedCollection>
   next_schema = schema
   n = body.len
@@ -222,15 +227,15 @@ fn apply_command(edit collection:TypedCollection, schema:word, edit body:bytes, 
   next_schema = schema
   goto status_only
   batch:
-  invoke apply_batch(collection, schema, body, selector, scratch, code) else failed
+  invoke apply_batch(.., selector, scratch, code) else failed
   goto mutation
   query:
   ref.local(view, collection)
-  invoke apply_query_with_schema(view, schema, body, selector, out, code, size) else drop_view
+  invoke apply_query_with_schema(view, schema, body, selector, ..) else drop_view
   drop(view)
   goto reply
   write:
-  invoke mutate(collection, schema, op, selector, body, scratch, code) else failed
+  invoke mutate(.., selector, body, scratch, code) else failed
   mutation:
   guard code == 0 else status_only
   guard schema == 0 else status_only
@@ -242,7 +247,7 @@ fn apply_command(edit collection:TypedCollection, schema:word, edit body:bytes, 
   bytes.load(slot, body, 3) else malformed
   guard slot < 4 else missing_field
   ref.local(view, collection)
-  invoke collection_field_value(view, selector, slot, 0, out, code, size) else drop_view
+  invoke collection_field_value(view, selector, slot, 0, ..) else drop_view
   drop(view)
   goto reply
   drop_view:

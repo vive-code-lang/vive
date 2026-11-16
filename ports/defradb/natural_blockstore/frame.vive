@@ -3,15 +3,18 @@ import ../../../core/std/byte_order.vive
 import ../../../core/std/byte_copy.vive
 import ../../../core/std/crc32.vive
 
+places past row:bytes
+places count slot:word
+
 # [ordinal:u16, command length:u8, command:255, DocID:40, previous:36,
 #  field0:{CID:36,length:u16,body:320}, field1:{...}, root:{...,body:384}, crc:u32].
-private fn slot_layout(slot:word) -> cid start cap:word
+private fn slot_layout(slot) -> cid start cap:word
   guard slot <= 2
   cid = slot *% 358 +% 334
   start = cid +% 38
   select.eq(cap, slot, 2, 384, 320)
 
-fn block_slot(row:bytes, slot:word) -> cid start width:word
+fn block_slot(row, slot) -> cid start width:word
   let c body cap:word
   c, body, cap = slot_layout(slot)?
   at = body -% 2
@@ -22,7 +25,7 @@ fn block_slot(row:bytes, slot:word) -> cid start width:word
   width = n
 
 # The host supplies a zeroed row. Optional fields use empty views.
-fn store_block(edit row:mutbytes, slot:word, key body:bytes)
+fn store_block(edit row:mutbytes, slot, key body:bytes)
   let cid start cap:word
   cid, start, cap = slot_layout(slot)?
   keys = key.len
@@ -64,7 +67,7 @@ fn store_pn_header(edit row:mutbytes, kind:word, docid version name:bytes)
   row.u8[4] = kind
   invoke byte_copy_into(docid, row[258,40]) ?
 
-private fn store_size(past:bytes, count:word)
+private fn store_size(past, count)
   guard count <= 4096
   n = past.len
   expected = count *% 1476
@@ -97,7 +100,7 @@ fn record_envelope(edit row:mutbytes, position replay:word)
   guard crc == stored
 
 # Locate any historic body. Zero width means absent; body starts are absolute.
-fn store_body(past:bytes, count:word, key:bytes) -> at width:word
+fn store_body(past, count, key:bytes) -> at width:word
   let c start size same:word
   store_size(past, count)?
   n = key.len
@@ -127,17 +130,14 @@ fn store_body(past:bytes, count:word, key:bytes) -> at width:word
 
 # Return the latest written body of a document's slot, its own local clock,
 # and its journal ordinal. Looking up slot 2 selects the document head.
-fn store_latest(past:bytes, count:word, doc:bytes, slot:word) -> base_out at width height:word
+fn store_latest(past, count, doc:bytes, slot) -> base_out at width height:word
   let same cid start size:word
   store_size(past, count)?
   n = doc.len
   guard n == 40
   guard slot <= 2
-  i = 0
-  last = 0
-  body = 0
-  length = 0
-  clock = 0
+  static for field in [i, last, body, length, clock]
+    field = 0
   while i != count
     base = i *% 1476
     pos = base +% 3
@@ -146,7 +146,7 @@ fn store_latest(past:bytes, count:word, doc:bytes, slot:word) -> base_out at wid
       pos = base +% 258
       invoke byte_equal(past[pos,40], doc, same) ?
       if same != 0
-        invoke block_slot(past[base,1476], slot, cid, start, size) ?
+        invoke block_slot(past[base,1476], .., size) ?
         if size != 0
           last = base
           body = base +% start
@@ -162,7 +162,7 @@ fn store_latest(past:bytes, count:word, doc:bytes, slot:word) -> base_out at wid
 
 # Retry identity is the complete normalized accepted batch, independently of
 # the current document head. Position and CRC are assigned by the journal.
-fn store_retry(past:bytes, count:word, row:bytes) -> position:word
+fn store_retry(past, count, row) -> position:word
   let same:word
   store_size(past, count)?
   i = 0
@@ -179,7 +179,7 @@ fn store_retry(past:bytes, count:word, row:bytes) -> position:word
 
 # Global journal ordinals include both record families. A zero-length document
 # selects by type alone (used for the single LWW binding).
-fn store_find_record(past:bytes, count family kind:word, doc:bytes) -> first last:word
+fn store_find_record(past, count family kind:word, doc:bytes) -> first last:word
   let same:word
   store_size(past, count)?
   n = doc.len
@@ -212,7 +212,7 @@ fn store_find_record(past:bytes, count family kind:word, doc:bytes) -> first las
   last = b
 
 # Offsets borrow storage in an admitted record. Zero marks an absent identity.
-fn store_record_header(row:bytes) -> command width doc previous:word
+fn store_record_header(row) -> command width doc previous:word
   family = row.u8[3]
   guard family == 1
   opcode = row.u8[4]
@@ -225,7 +225,7 @@ fn store_record_header(row:bytes) -> command width doc previous:word
     return
   previous = 0
 
-fn store_counter_fields(row:bytes) -> kind doc version name width:word
+fn store_counter_fields(row) -> kind doc version name width:word
   family = row.u8[3]
   guard family == 2
   k = row.u8[4]

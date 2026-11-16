@@ -29,4 +29,4 @@ fn lww_delta_block(entries:word, field version data:bytes, priority:word, edit o
   written = cbor_version_at(edit output, field_end, version)?
 
 fn genesis_lww(field version data:bytes, priority:word, edit output:mutbytes) -> written:word
-  invoke lww_delta_block(1, field, version, data, priority, output, written) ?
+  invoke lww_delta_block(1, ..) ?
