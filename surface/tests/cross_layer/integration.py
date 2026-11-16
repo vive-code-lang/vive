@@ -13,11 +13,12 @@ import sys
 import tempfile
 import time
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+ROOT = Path(__file__).resolve().parents[3]
+sys.path[:0] = [str(ROOT), str(ROOT / 'surface/tests')]
 from compiler_sources import compiler_sources
+from surface.tools.json_wire import encode
 from oracles import corpus, expected, KNOWN
 
-ROOT = Path(__file__).resolve().parents[3]
 CORE = ROOT / 'core'
 CLI = ROOT / 'surface/vive'
 
@@ -78,7 +79,7 @@ def case_run(case, root, cc, bins):
                      else 'surface/tests/programs/scalars.vive')
     core, mapping = directory / 'generated.vive', directory / 'source-map.json'
     run([sys.executable, CLI, 'emit-core', source, '--entry', case['entry'],
-         '--inputs', json.dumps(case['inputs']), '--output', core, '--map', mapping])
+         '--inputs', json.dumps(encode(case['inputs'])), '--output', core, '--map', mapping])
     emission_time = time.monotonic() - started
     records = json.loads(mapping.read_text())
     assert records['mappings'] and all(r['line'] > 0 and r['column'] > 0 for r in records['mappings'])
@@ -103,7 +104,7 @@ def controls(root, cc, bins):
     original = ROOT / 'surface/spec/examples/sum.vive'
     def emit(path, inputs, core):
         run([sys.executable, CLI, 'emit-core', path, '--entry', 'sum_to',
-             '--inputs', json.dumps(inputs), '--output', core])
+             '--inputs', json.dumps(encode(inputs)), '--output', core])
         return core.read_text()
     directory, source, core = stage('baseline')
     base = emit(original, [4], core)
@@ -120,8 +121,8 @@ def controls(root, cc, bins):
     directory, source, core = stage('comparison-mutation')
     original_core = emit(original, [4], core)
     (directory / 'original.vive').write_text(original_core)
-    mutated, count = re.subn(r'(?m)^(\s*)lt (v\d+) (v\d+) ->', r'\1le \2 \3 ->', original_core, count=1)
-    assert count == 1
+    mutated, count = re.subn(r'(?m)^([ \t]*)lt(?= )', r'\1le', original_core)
+    assert count == 1, 'expected one strict loop comparison'
     core.write_text(mutated); outputs, _, _ = execute_core(core, directory, cc, bins)
     assert all(x != expected('sum_to', [4]) for x in outputs.values())
     mutations.append('comparison < changed to <= detected in reference and both native profiles')
@@ -132,13 +133,12 @@ def controls(root, cc, bins):
     source.write_text('module control; domain N = 0..20; pub identity(n:N)->N { return n; }')
     run([sys.executable, CLI, 'emit-core', source, '--entry', 'identity', '--inputs', '[21]', '--output', core])
     (directory / 'original.vive').write_text(core.read_text())
-    mutated, count = re.subn(r'(?m)^\s*le v\d+ 20 else b\d+\n', '', core.read_text())
-    assert count == 2
-    core.write_text(mutated)
-    # Keep the failure block structurally reachable, without restoring the removed
-    # domain condition; this checks behavioral sensitivity, not just dead-code rejection.
-    text = core.read_text().replace('  set v0 v1\n', '  le v1 18446744073709551615 else b1\n  set v0 v1\n')
-    assert text != core.read_text(); core.write_text(text)
+    # Widen the actual guard. Keep the same failure edge reachable in the Core
+    # graph, so the control measures a bad bound without depending on slot names.
+    widened, count = re.subn(r'(?m)^([ \t]*le \S+ )20(?= (?:else|->) )',
+                             r'\g<1>18446744073709551615', core.read_text())
+    assert count == 1, 'expected one input-domain guard'
+    core.write_text(widened)
     outputs, _, _ = execute_core(core, directory, cc, bins)
     assert all(x == {'status': 'ok', 'value': 21} for x in outputs.values())
     mutations.append('missing domain guards detected in reference and both native profiles')
