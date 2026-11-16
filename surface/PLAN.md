@@ -77,7 +77,9 @@ The scalar derivation experiment is complete as internal tooling and retains
 its mapping-cost loss. S-MODULE-012 supplies a foundation for reusable private
 resource policies. A later public owning-contract profile needs independently
 specified visibility, binding authority and Source-only outcome boundaries before
-widening admission. Compare complete treatments with equally factored Core,
+widening admission; the [next contract plan](design/owning-module-contracts.md)
+freezes those obligations, including owner discovery through named outcomes.
+Compare complete treatments with equally factored Core,
 preserving refinements, terminal policy, freshness and setup/repair costs.
 The original inline S_LIMIT is historical: the current Lean module gate passes
 both explicit modes. Keep earlier receipts and the stored-carrier control;
