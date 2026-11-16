@@ -3105,5 +3105,15 @@
       "inventory": "docs/artifacts/inventories/package-owning-reuse-linux-20261116.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "owning-returns-linux-20261116": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "owning-returns-linux-20261116.tar.gz",
+      "bytes": 536637,
+      "directory": ".research-cache/evidence/pattern-in-scope/owning-returns-linux-20261116",
+      "inventory": "docs/artifacts/inventories/owning-returns-linux-20261116.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }
