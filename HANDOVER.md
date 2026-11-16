@@ -16,12 +16,6 @@ syntax, explicit settlement and public ABI remain. Provider derivation and
 per-function lowering comparisons are next; implicit normal settlement still
 needs explicit per-phase loss/error policy. No two-arbitrary-word+failure packing.
 
-<<<<<<< HEAD
-Next implementation: shared checked call planning for one consumed owner returning
-three owning alternatives. Independent uncertainty histories are being prepared
-before compiler edits. Root integrates; helper owns only its new fixture folder.
-Jeff/CoreLift landed the checked file procedure path. The [production lift](benchmarks/results/2026-11-16-surface-lift/README.md) lists the two-host runtime gate, independently observed callers, compile and rebuild times, and source token counts. The shared call emitter handles same-file value calls; the existing Core graph owns admission and code generation.
-=======
 [Guarded qualification](surface/tests/resources/buffered-writer/uncertainty/QUALIFIED.json)
 at89bd36e6e passes six original histories (12Reference/24native), three separate
 cleanup controls (6Reference/12native), six reused replay-fault observations,
@@ -31,7 +25,6 @@ reports. Guards preserve HEAD/source/tools/Lean/provider identity. Six ELF outpu
 retired204,800allocated bytes, no Rust outputs. Synchronous stopped access;
 withheld receipts establish no async quiescence, OS uncertainty or durability.
 Raw /tmp/vive-consuming-variant-qualified-20261116; private retention pending.
->>>>>>> origin/main
 
 Peerf4fbb8bd2 is merged61b484025. Deliberate Source.Module, declarations/package/
 replay review preserves source pinf39b59aa5/817paths. Required vive/declarations/
@@ -52,3 +45,5 @@ Atlas8791 remainsD210 before latest evidence;8787 is another project.
 Last published884e7cd11, push notice1571690252018520147 verified. Later focused
 commits and peer integration need publication with read-back notification.
 No native theorem, speed/size, whole-agent minimum2x or full-language claim.
+
+The [production Surface lift](benchmarks/results/2026-11-16-surface-lift/README.md) covers 113 procedures. File-imported bodies use the shared typed call emitter and checked Core graph. Both teams can build on the retained frames and the paired edition.
