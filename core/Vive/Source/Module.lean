@@ -3,6 +3,7 @@ import Vive.Surface.Frontend
 import Vive.Surface.Framed
 import Vive.Surface.Frame.Module
 import Vive.Surface.Frame.Logical
+import Vive.Surface.Frame.Family
 
 namespace Vive.Source
 
@@ -11,15 +12,21 @@ private def logicalHead (s : Substring) :=
 
 /-- Plain files avoid signature collection entirely. A logical procedure may
     call a later definition, so bind its frame before lowering its body. -/
-private def hasLogical (source : String) := Id.run do
+private def hasHeader (source : String) (pred : Substring → Bool) := Id.run do
   let mut pos : String.Pos := 0
   while !source.atEnd pos do
     let stop : String.Pos := ⟨lineEnd source pos.byteIdx⟩
-    if logicalHead ⟨source,pos,stop⟩ then return true
+    if pred ⟨source,pos,stop⟩ then return true
     pos := ⟨stop.byteIdx+1⟩
   return false
 
-private def callables (source : String) (file : Option String) : Except String Surface.Frame.Callables := do
+private def familyHead (s : Substring) := (s.dropPrefix? "static for ".toSubstring).isSome
+private def hasLogical (s : String) := hasHeader s (fun row => logicalHead row || familyHead row)
+
+private def expand (file : Option String) (source : String) : Except String (Option Surface.Frame.Expansion) :=
+  if hasHeader source familyHead then Surface.Frame.expandFamilies (file.getD "<source>") source else pure none
+
+private def callables (source : String) (file : Option String) (exportedOnly := false) : Except String Surface.Frame.Callables := do
   let mut calls := {}
   let mut signatures : Surface.Frame.Logical.Signatures := {}
   let mut pos : String.Pos := 0
@@ -29,6 +36,7 @@ private def callables (source : String) (file : Option String) : Except String S
     let slice : Substring := ⟨source,pos,stop⟩
     pos := ⟨stop.byteIdx+1⟩
     line := line+1
+    if exportedOnly && (slice.dropPrefix? "private ".toSubstring).isSome then continue
     if (slice.dropPrefix? "signature ".toSubstring).isSome then
       let (n,sig) ← Surface.Frame.Logical.signature (file.getD "<source>") line slice.toString
       signatures := signatures.insert n sig
@@ -45,7 +53,7 @@ private def callables (source : String) (file : Option String) : Except String S
       calls := calls.insert d.name ⟨d.params,frame,none,[]⟩
   return calls
 
-private def parseCore (source : String) (file : Option String := none) (imports : Surface.Frame.Callables := {}) : Except String Module := do
+private def parseCoreBody (source : String) (file : Option String := none) (imports : Surface.Frame.Callables := {}) : Except String Module := do
   let path := file.getD "<source>"
   let calls ← if hasLogical source then do
     pure ((← callables source file).fold (fun env name c => env.insert name c) imports)
@@ -137,6 +145,15 @@ private def parseCore (source : String) (file : Option String := none) (imports 
   if !structured.isEmpty then
     result := {result with declarations := ← Surface.lowerFramedBodies path file result.declarations structured}
   return result
+
+private def parseCore (source : String) (file : Option String := none) (imports : Surface.Frame.Callables := {}) : Except String Module := do
+  -- Leave existing source on the streaming parser unless it declares a family.
+  if let some expanded ← expand file source then
+    let m ← parseCoreBody expanded.source file imports
+    let locate := fun (line : Line) => {line with number := expanded.origins[line.number-1]?.getD line.number}
+    return {m with declarations := m.declarations.map fun d =>
+      {d with header := locate d.header, body := d.body.map locate}}
+  parseCoreBody source file imports
 
 private def readAt (path : System.FilePath) (site : Option String) (action : IO α) : IO α := do
   try action catch e =>
@@ -280,7 +297,9 @@ private def Files.bindCalls (files : Files) : Except String Files := do
         let calls ← match headers[dep]? with
           | some cs => pure cs
           | none => do
-            let cs ← callables (sources.getD dep "") (some dep)
+            let src := sources.getD dep ""
+            let src := (← expand (some dep) src).map (·.source) |>.getD src
+            let cs ← callables src (some dep) true
             headers := headers.insert dep cs
             pure cs
         env := calls.fold (fun e n c => e.insert n c) env
