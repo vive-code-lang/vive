@@ -1,11 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Lean.Data.Json.FromToJson
-import Lean.Data.Json.Parser
-import Vive.Surface.Body
+import Vive.Surface.Frontend
+import Vive.Surface.Framed
 
 namespace Vive.Source
 
-def parse (source : String) (file : Option String := none) : Except String Module := do
+private def parseCore (source : String) (file : Option String := none) : Except String Module := do
   let path := file.getD "<source>"
   let mut result : Module := { file }
   let mut current : Option Declaration := none
@@ -55,14 +54,7 @@ def parse (source : String) (file : Option String := none) : Except String Modul
     let kind := if d.words.head? == some "proc" then "procedure" else d.words.head!
     d.header.problem s!"{kind} '{d.words[1]?.getD ""}' has no 'end'"
   if !structured.isEmpty then
-    let peers := result.declarations.foldl (init := {}) fun (m : Std.HashMap String Signature) d =>
-      if let some p := d.procedure then m.insert p.name p.frame else m
-    for (i,dest,number,sourceBody) in structured do
-      let d := result.declarations[i]!
-      let proc := d.procedure.get!
-      let stmts ← Surface.parseBody path sourceBody number
-      let body ← Surface.lowerBody path proc peers dest stmts ⟨number,1⟩
-      result := {result with declarations := result.declarations.set! i {d with body := body.map ({· with file})}}
+    result := {result with declarations := ← Surface.lowerFramedBodies path file result.declarations structured}
   return result
 
 private def readAt (path : System.FilePath) (site : Option String) (action : IO α) : IO α := do
@@ -74,11 +66,36 @@ abbrev Texts := List (String × String)
 structure Files where
   texts : Texts := []
   dependencies : Std.HashMap String (List String) := {}
-  authored : Std.HashMap String String := {}
-  locations : Std.HashMap String (Array Nat) := {}
+  /-- A logical Surface import closure elaborates into its owning physical Core module. -/
+  surfaceModules : Std.HashMap String Module := {}
+  surfaceCaptures : Std.HashMap String Surface.ModuleCapture := {}
+  lexicalTexts : Std.HashMap String String := {}
 
-def Files.sourceTexts (files : Files) : Texts :=
-  files.texts.map fun (path, text) => (path, files.authored.getD path text)
+/-- Include lexical dependencies once without treating them as independently linked Core modules. -/
+def Files.sourceTexts (files : Files) : Texts := Id.run do
+  if files.lexicalTexts.isEmpty then return files.texts
+  let mut seen := Std.HashSet.ofList (files.texts.map Prod.fst)
+  let mut extra := []
+  for (root,_) in files.texts do
+    let some capture := files.surfaceCaptures[root]? | continue
+    for (_,path) in capture.logicalFiles do
+      unless seen.contains path do
+        extra := (path,files.lexicalTexts.get! path) :: extra
+        seen := seen.insert path
+  return files.texts ++ extra.reverse
+
+/-- Rebuild tracking includes symlink names as well as their current physical destinations. -/
+def Files.sourcePaths (files : Files) : Array String := Id.run do
+  let mut paths := #[]
+  for (root,_) in files.texts do
+    paths := paths.push root
+    let some capture := files.surfaceCaptures[root]? | continue
+    let dir := (System.FilePath.mk root).parent.getD "."
+    for (label,path) in capture.logicalFiles do
+      paths := paths.push path
+      let logical := (dir / label).toString
+      if logical != path then paths := paths.push logical
+  return paths
 
 /-- Build-selected implementations retain their own canonical origin and import directory. -/
 abbrev Implementations := Std.HashMap String String
@@ -92,46 +109,78 @@ private structure Snapshot extends Files where
 private def isSurface (text : String) := Id.run do
   let mut pos : String.Pos := 0
   while !text.atEnd pos do
-    let stop : String.Pos := ⟨lineEnd text pos.byteIdx⟩
-    let line := (text.extract pos stop).trimLeft
-    if !line.isEmpty && !line.startsWith "#" && !line.startsWith "//" then
-      return line.startsWith "module " || line.startsWith "module\t"
-    if text.atEnd stop then break
-    pos := text.next stop
+    let c := text.get pos
+    let next := text.next pos
+    if c.isWhitespace then pos := next
+    else if c == '#' || (c == '/' && text.get next == '/') then
+      pos := ⟨lineEnd text next.byteIdx⟩
+    else if c == '/' && text.get next == '*' then
+      pos := text.next next
+      while !text.atEnd pos && !(text.get pos == '*' && text.get (text.next pos) == '/') do pos := text.next pos
+      if text.atEnd pos then return true
+      pos := text.next (text.next pos)
+    else
+      let start := pos
+      while !text.atEnd pos && (text.get pos).isAlpha do pos := text.next pos
+      return text.extract start pos == "module" && !(text.get pos).isDigit && text.get pos != '_'
   return false
 
-private def lowerSurface (snapshot : Snapshot) : IO Files := do
-  let ordered := snapshot.texts.reverse
-  if snapshot.authored.isEmpty then return {snapshot.toFiles with texts := ordered}
-  let relative := System.FilePath.mk "surface/compiler/source_units.py"
-  let installed := (← IO.appDir) / "../../../.." / relative
-  let fromCore := (← IO.currentDir) / ".." / relative
-  let script ← if ← installed.pathExists then pure installed else
-    if ← fromCore.pathExists then pure fromCore else pure ((← IO.currentDir) / relative)
-  let p ← IO.Process.spawn {cmd := "python3", args := #["-IS",script.toString], stdin := .piped, stdout := .piped, stderr := .piped}
-  let (input, p) ← p.takeStdin
-  let stdout ← IO.asTask p.stdout.readToEnd .dedicated
-  let stderr ← IO.asTask p.stderr.readToEnd .dedicated
-  input.putStr (Lean.toJson snapshot.authored.toList).compress
-  input.flush
-  let status ← p.wait
-  let message ← IO.ofExcept stderr.get
-  if status != 0 then throw (IO.userError message.trim)
-  let data ← IO.ofExcept (Lean.Json.parse (← IO.ofExcept stdout.get))
-  let rows : List (String × String × Array Nat) ← IO.ofExcept (Lean.fromJson? data)
-  let generated := Std.HashMap.ofList (rows.map fun (path, text, _) => (path,text))
-  let locations := Std.HashMap.ofList (rows.map fun (p,_,lines) => (p,lines))
-  return {snapshot.toFiles with texts := ordered.map (fun (p,t) => (p,generated.getD p t)), locations}
+private def lowerGraph (graph : Surface.ModuleGraph) : Except String Module := do
+  let entry := graph.modules[0]!
+  let p ← Surface.Frontend.admit graph
+  let linked := p.linked
+  let mut used : Std.HashSet String := {}
+  for (name,origin) in linked.origins do
+    if origin.moduleName == graph.root then used := used.insert name
+  let mut layouts := {}
+  let mut serial := 0
+  for f in p.checked.functions do
+    let name := f.decl.name.text
+    let some origin := linked.origins[name]? | throw s!"unknown source origin for '{name}'"
+    let mut symbol := name
+    let localMember := origin.moduleName == graph.root
+    if !localMember then
+      repeat
+        symbol := s!"surface_link_{serial}"
+        serial := serial+1
+        unless used.contains symbol do break
+      used := used.insert symbol
+    layouts := layouts.insert name (Surface.defaultLayout p.checked.types f symbol (!(localMember && origin.public)))
+  let groups ← p.lowerUnits layouts
+  let paths := Std.HashMap.ofList (graph.modules.toList.map fun m => (m.label,m.path))
+  let mut declarations := #[]
+  for (label,group) in groups do
+    let path := paths.getD label label
+    let locate := fun (line : Line) => {line with file := some path}
+    for d in group do declarations := declarations.push {d with header := locate d.header, body := d.body.map locate}
+  return {file := some entry.path, declarations}
+
+/-- The pure reader handles standalone text and replay snapshots. File loading also
+    supplies all lexical imports captured by the filesystem reader. -/
+def parse (source : String) (file : Option String := none) : Except String Module := do
+  if isSurface source then
+    let path := file.getD "<source>"
+    let parsed ← Surface.parseModule path source
+    return ← lowerGraph (Surface.ModuleGraph.single path source parsed)
+  parseCore source file
 
 private partial def visit (path : System.FilePath) (input : Snapshot) (supplied : Std.HashMap String String) (choices : Implementations)
     (site : Option String := none) : IO Snapshot := do
   if input.seen.contains path.toString then return input
   let source ← match supplied[path.toString]? with
     | some text => pure text
-    | none => readAt path site (IO.FS.readFile path)
+    | none => readAt path site do
+      let data ← readRegularFile path
+      let some text := String.fromUTF8? data | throw (IO.userError "source must be UTF-8")
+      pure text
   let mut input := { input with seen := input.seen.insert path.toString, texts := (path.toString, source) :: input.texts }
   if isSurface source then
-    return {input with authored := input.authored.insert path.toString source}
+    let graph ← Surface.ModuleGraph.load path none (supplied.insert path.toString source)
+    let m ← IO.ofExcept (lowerGraph graph)
+    let mut docs := input.lexicalTexts
+    for u in graph.modules.extract 1 graph.modules.size do docs := docs.insert u.path u.source
+    return {input with lexicalTexts := docs, surfaceModules := input.surfaceModules.insert path.toString m,
+                       surfaceCaptures := input.surfaceCaptures.insert path.toString graph.capture}
   let mut start : String.Pos := 0
   let mut number := 1
   while !source.atEnd start do
@@ -158,19 +207,36 @@ def loadRoots (paths : List System.FilePath) (supplied : Texts := []) (choices :
   for path in paths do
     let path ← readAt path none (IO.FS.realPath path)
     snapshot ← visit (implementation choices path) snapshot overlay choices
-  lowerSurface snapshot
+  return {snapshot.toFiles with texts := snapshot.texts.reverse}
 
 def load (path : System.FilePath) (supplied : Texts := []) (choices : Implementations := {}) :=
   loadRoots [path] supplied choices
 
-def Files.atSource (files : Files) (path : String) (m : Module) : Module := Id.run do
-  let some lines := files.locations[path]? | return m
-  let source := fun (ln : Line) => {ln with number := (lines[ln.number-1]?).getD ln.number}
-  return {m with declarations := m.declarations.map fun d =>
-    {d with header := source d.header, body := d.body.map source}}
+/-- Re-admit captured Surface files against their original lexical import maps. No filesystem
+    lookup is needed, even if a dependency used a symlink or the sources have since moved. -/
+def Files.restore (files : Files) (captures : Array (String × Surface.ModuleCapture)) : Except String Files := do
+  if captures.isEmpty then return files
+  let mut docs := files.lexicalTexts
+  for (p,t) in files.texts do docs := docs.insert p t
+  let mut result := files
+  for (root,c) in captures do
+    let m ← lowerGraph (← Surface.ModuleGraph.restore c docs)
+    result := {result with surfaceModules := result.surfaceModules.insert root m,
+                           surfaceCaptures := result.surfaceCaptures.insert root c}
+  return result
+
+/-- Preserve logical package origins when relabeling an already admitted module. -/
+def Files.moduleAt (files : Files) (path text : String) (origin : Option String := none) : Except String Module := do
+  let label := origin.getD path
+  let m ← match files.surfaceModules[path]? with
+    | some m =>
+      let locate := fun (l : Line) => if l.file == some path then {l with file := some label} else l
+      pure {m with file := some label, declarations := m.declarations.map fun d =>
+        {d with header := locate d.header, body := d.body.map locate}}
+    | none => parse text (some label)
+  return {m with dependencies := files.dependencies[path]?.getD []}
 
 def Files.modules (files : Files) : Except String (List Module) :=
-  files.texts.mapM fun (path, text) => do
-    return { files.atSource path (← parse text (some path)) with dependencies := files.dependencies[path]?.getD [] }
+  files.texts.mapM fun (path,text) => files.moduleAt path text
 
 end Vive.Source

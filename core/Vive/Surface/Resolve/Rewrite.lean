@@ -1,0 +1,48 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Syntax
+
+namespace Vive.Surface
+
+/-- Rewrite only references to lexical declarations. Bindings, field selectors,
+    match tags, and other locally bound names stay in their authored scopes. -/
+structure NameRewrite where
+  call : Token → Except String Token
+  annotation : Token → Except String Token
+  field : Expr → Token → Except String Unit := fun _ _ => pure ()
+
+mutual
+  partial def NameRewrite.expr (r : NameRewrite) : Expr → Except String Expr
+    | .call t args => do return .call (← r.call t) (← args.mapM r.expr)
+    | .unary t x => do return .unary t (← r.expr x)
+    | .binary t x y => do return .binary t (← r.expr x) (← r.expr y)
+    | .field e n => do
+      r.field e n
+      return .field (← r.expr e) n
+    | .index x at_ i => do return .index (← r.expr x) at_ (← r.expr i)
+    | .window x at_ a b => do return .window (← r.expr x) at_ (← r.expr a) (← r.expr b)
+    | .propagate t x => do return .propagate t (← r.expr x)
+    | .spawn t b => do return .spawn t (← b.mapM r.stmt)
+    | .awaitTask t x => do return .awaitTask t (← r.expr x)
+    | x => pure x
+
+  partial def NameRewrite.stmt (r : NameRewrite) : Stmt → Except String Stmt
+    | .bind n ty e => do return .bind n (← ty.mapM r.annotation) (← r.expr e)
+    | .assign n e => do return .assign n (← r.expr e)
+    | .store n i e => do return .store n (← r.expr i) (← r.expr e)
+    | .ret n e => do return .ret n (← e.mapM r.expr)
+    | .branch e yes no => do return .branch (← r.expr e) (← yes.mapM r.stmt) (← no.mapM r.stmt)
+    | .loop e b => do return .loop (← r.expr e) (← b.mapM r.stmt)
+    | .count n e b => do return .count n (← r.expr e) (← b.mapM r.stmt)
+    | .matchValue n e arms => do
+      let arms ← arms.mapM fun (t,ps,b) => do return (t,ps,← b.mapM r.stmt)
+      return .matchValue n (← r.expr e) arms
+    | .patternBind t ps e b => do return .patternBind t ps (← r.expr e) (← b.mapM r.stmt)
+    | .unpack n ps e => do return .unpack n ps (← r.expr e)
+    | .assignField n f e => do return .assignField n f (← r.expr e)
+    | .capture n e => do return .capture n (← r.expr e)
+    | .taskScope n b => do return .taskScope n (← b.mapM r.stmt)
+    | .usingOwner p n e => do return .usingOwner p n (← r.expr e)
+    | tr@(.transfer _) => pure tr
+end
+
+end Vive.Surface

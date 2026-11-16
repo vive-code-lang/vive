@@ -32,6 +32,7 @@ structure ModuleImage where
   origin : String
   dependencies : List String
   lines : Array String
+  surface : Option Surface.ModuleCapture := none
   deriving FromJson, ToJson, Inhabited
 
 /-- Linked declarations authenticate frame layouts and compiler-issued operations.
@@ -40,11 +41,18 @@ structure Snapshot where
   root : String
   modules : Array ModuleImage
   frames : Array Frame
+  lexicalSources : Array (String × String) := #[]
   deriving FromJson, ToJson
 
-private def Snapshot.source (s : Snapshot) : Result Checked :=
+private def Snapshot.source (s : Snapshot) : Result Checked := do
   let texts := s.modules.toList.map fun m => (m.origin,String.intercalate "\n" m.lines.toList)
-  Compiler.fromFiles {texts, dependencies := Std.HashMap.ofList (s.modules.toList.map fun m => (m.origin,m.dependencies))}
+  let files : Source.Files := {
+    texts
+    lexicalTexts := Std.HashMap.ofList s.lexicalSources.toList
+    dependencies := Std.HashMap.ofList (s.modules.toList.map fun m => (m.origin,m.dependencies))
+  }
+  let captures := s.modules.filterMap (fun m => m.surface.map (m.origin,·))
+  Compiler.fromFiles (← files.restore captures)
 
 private def label (n : Nat) := s!"ir{n}"
 
@@ -181,8 +189,10 @@ def Snapshot.refresh (s : Snapshot) : Result Snapshot := do
 def capture (path root : String) (choices : Source.Implementations := {}) : IO Snapshot := do
   let files ← Source.load path (choices := choices)
   let modules := files.texts.toArray.map fun (name,text) =>
-    {origin := name,dependencies := files.dependencies[name]?.getD [],lines := (text.splitOn "\n").toArray : ModuleImage}
-  IO.ofExcept (Snapshot.refresh ⟨root,modules,#[]⟩)
+    {origin := name,dependencies := files.dependencies[name]?.getD [],lines := (text.splitOn "\n").toArray,
+     surface := files.surfaceCaptures[name]? : ModuleImage}
+  let lexicalSources := (files.sourceTexts.drop files.texts.length).toArray
+  IO.ofExcept (Snapshot.refresh {root,modules,frames := #[],lexicalSources})
 
 def Snapshot.resolveWorker (s : Snapshot) (r : Request) : Result Request := do
   if r.worker.isNone then return r

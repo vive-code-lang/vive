@@ -72,6 +72,26 @@ def host_probes(tmp):
     assert run['match'] and run['native']['result'][0] == 1
 
 
+def surface_import_snapshot(tmp):
+    source = tmp / 'front.vive'
+    imported = tmp / 'calc.vive'
+    alias = tmp / 'values.vive'
+    text = tmp / 'authored.vive'
+    text.write_text('module values; pub domain N=0..31; pub twice(x:N)->N{return N(x+x);}')
+    alias.symlink_to(text.name)
+    imported.write_text('/* imported from Core */ module calc; import values as v; '
+                        'pub apply(x:v.N)->v.N{return v.twice(x);}')
+    source.write_text('import calc.vive\nproc enter in val x:word y?:word ok = y err =\n'
+                      '  call apply x y ?\n  return ok\nend\n')
+    snapshot = tmp / 'surface.vir'
+    opt('repro', source, 'enter', '--out', snapshot)
+    original = opt('inspect', source, 'enter', '--through', 'input')
+    for path in (source, imported, alias, text):
+        path.unlink()
+    assert opt('replay', snapshot, 'enter', '--through', 'input') == original
+    assert json.loads(opt('replay', snapshot, 'enter', '--emit', 'reference', '--', '3'))['result'] == 6
+
+
 def loan_snapshot(tmp):
     source = CORE / 'bench/paired-positions/walk.vive'
     snap = tmp / 'loans.vir'
@@ -94,6 +114,7 @@ def main():
     with tempfile.TemporaryDirectory() as directory:
         tmp = Path(directory)
         loan_snapshot(tmp)
+        surface_import_snapshot(tmp)
         src, dep = tmp/'input.vive', tmp/'read.vive'
         dep.write_text('proc plus in x:word y?:word ok = y err =\n  add y x 7\n  return ok\nend\n')
         src.write_text('import read.vive\nproc apply in x:word y?:word ok = y err =\n'

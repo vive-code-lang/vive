@@ -1,0 +1,129 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.ModuleGraph
+import Vive.Surface.Resolve.Rewrite
+
+namespace Vive.Surface
+namespace Resolve
+
+structure Scope where
+  unit : UnitSource
+  imports : Std.HashMap String String
+  declarations : Std.HashMap String Decl
+  deriving Inhabited
+
+structure Names where
+  root : String
+  modules : Std.HashMap String Scope := {}
+  tags : Std.HashSet String := {"Ok","Err"}
+  -- The direct single-file profile exposes its authored local type spellings. A
+  -- linked declaration instead carries its nominal identity across module boundaries.
+  qualifiedTypes : Bool := false
+  deriving Inhabited
+
+def Names.collect (g : ModuleGraph) : Names := Id.run do
+  let mut modules := {}
+  let mut tags : Std.HashSet String := {"Ok","Err"}
+  let mut qualifiedTypes : Bool := g.modules.size > 1
+  for unit in g.modules do
+    let mut table : Std.HashMap String Decl := {}
+    for d in unit.parsed.declarations do
+      match d.value with
+      | .projection members _ =>
+        for name in members do
+          table := table.insert name.text {d with name}
+      | .sum arms =>
+        for (tag,_) in arms do tags := tags.insert tag.text
+        table := table.insert d.name.text d
+      | _ => table := table.insert d.name.text d
+      if d.isPublic && (d.value matches .record _ | .resource _) then qualifiedTypes := true
+    let imports := unit.parsed.imports.foldl (fun m i => m.insert i.alias.text i.path.text) ({} : Std.HashMap String String)
+    modules := modules.insert unit.parsed.name.text ⟨unit,imports,table⟩
+  return ⟨g.root,modules,tags,qualifiedTypes⟩
+
+def isType : DeclValue → Bool
+  | .domain .. | .record .. | .sum .. | .resource .. => true
+  | _ => false
+
+def Names.canonical (names : Names) (module name : String) (type : Bool) : String :=
+  if (if type then names.qualifiedTypes else module != names.root) then module ++ "." ++ name else name
+
+def Scope.problem (s : Scope) (t : Token) (code msg : String) : Except String α :=
+  failAt s.unit.label t.toSite code msg
+
+/-- Resolve an imported member against the named import, never by searching the
+    global declaration table. A local missing spelling can still be an outcome tag. -/
+private def member (names : Names) (scope : Scope) (t : Token) : Except String (Scope × String × Option Decl) := do
+  match t.text.splitOn "." with
+  | [n] => return (scope,n,scope.declarations[n]?)
+  | [alias,n] =>
+    let some target := scope.imports[alias]? | scope.problem t "S_IMPORT" "qualified name requires an imported qualifier and member"
+    let target := names.modules.get! target
+    let some d := target.declarations[n]? | scope.problem t "S_VISIBILITY" "imported member is private or unavailable"
+    unless d.isPublic do scope.problem t "S_VISIBILITY" "imported member is private or unavailable"
+    return (target,n,some d)
+  | _ => scope.problem t "S_IMPORT" "qualified name requires an imported qualifier and member"
+
+def typeName (names : Names) (s : Scope) (t : Token) : Except String Token := do
+  if ["Bool","Bytes","Words"].contains t.text && !s.declarations.contains t.text then return t
+  let (owner,n,d) ← member names s t
+  unless d.any (fun d => isType d.value) do s.problem t "S_TYPE" s!"unknown type {t.text}"
+  return {t with text := names.canonical owner.unit.parsed.name.text n true}
+
+def typeRef (names : Names) (s : Scope) : TypeRef → Except String TypeRef
+  | .named t => .named <$> typeName names s t
+  | .host t => pure (.host t)
+  | .result ok err => do return .result (← typeName names s ok) (← typeName names s err)
+
+private def annotation (names : Names) (s : Scope) (t : Token) : Except String Token := do
+  -- Syntax retains the structured spelling for local annotations as a single token.
+  if t.text.startsWith "Result[" then
+    if let [ok,err] := ((t.text.drop 7).dropRight 1).splitOn "," then
+      let ty ← typeRef names s (.result {t with text := ok} {t with text := err})
+      return {t with text := ty.spelling}
+  if t.text.startsWith "host " then return t
+  typeName names s t
+
+def functionName (names : Names) (s : Scope) (t : Token) : Except String Token := do
+  let (owner,n,d) ← member names s t
+  unless d.any (fun d => !isType d.value) do s.problem t "S_NAME" s!"unknown function {t.text}"
+  return {t with text := names.canonical owner.unit.parsed.name.text n false}
+
+private def callName (names : Names) (s : Scope) (t : Token) : Except String Token := do
+  let (owner,n,d) ← member names s t
+  let tag := names.tags.contains t.text
+  if let some decl := d then
+    unless decl.value matches .domain .. | .record .. | .function .. | .projection .. do
+      s.problem t "S_NAME" s!"unknown function {t.text}"
+    return {t with text := names.canonical owner.unit.parsed.name.text n (isType decl.value), constructorName := some t.text}
+  if tag then return {t with text := names.canonical owner.unit.parsed.name.text n false,constructorName := some t.text}
+  s.problem t "S_NAME" s!"unknown function {t.text}"
+
+private def rewrite (ns : Names) (s : Scope) : NameRewrite where
+  call := callName ns s
+  annotation := annotation ns s
+  field e _ := do
+    if let .name t := e then
+      if s.imports.contains t.text then s.problem t "S_UNSUPPORTED" "imported members are types or direct calls in this profile"
+
+def declaration (ns : Names) (s : Scope) (d : Decl) : Except String Decl := do
+  let key := fun (t : Token) (type : Bool) => {t with text := ns.canonical s.unit.parsed.name.text t.text type}
+  let value ← match d.value with
+    | .domain lo hi => pure (.domain lo hi)
+    | .sum arms => do pure <| .sum (← arms.mapM fun (n,ts) => do return (n,← ts.mapM (typeRef ns s)))
+    | .record fields => do pure <| .record (← fields.mapM fun (n,ty) => do return (n,← typeRef ns s ty))
+    | .resource finalizer => do pure <| .resource (← finalizer.mapM (functionName ns s))
+    | .projection ms ty => do pure <| .projection (ms.map (key · false)) (← typeRef ns s ty)
+    | .implements .. => s.problem d.name "S_SIGNATURE" "implements requires a package interface"
+    | .function f => do
+      let params ← f.params.mapM fun p => do return {p with type := ← p.type.mapM (typeRef ns s)}
+      let body ← match f.body with
+        | .statements b => do pure <| .statements (← b.mapM (rewrite ns s).stmt)
+        | .forwarding t bs => do
+          unless t.text.contains '.' do s.problem t "S_FORWARD" "forwarding requires an imported public function"
+          pure <| .forwarding (← functionName ns s t) bs
+        | other => pure other
+      pure <| .function {f with params, result := ← f.result.mapM (typeRef ns s), body}
+  return {d with value, name := key d.name (isType d.value)}
+
+end Resolve
+end Vive.Surface
