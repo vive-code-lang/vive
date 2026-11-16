@@ -161,7 +161,7 @@ def main():
             provider.write_bytes(Path(step['provider']).read_bytes())
             require(hashlib.sha256(provider.read_bytes()).hexdigest() != previous, 'provider body did not change')
             checked = run(step['id']+'-cache-check',package_command('check',external))
-            require('close_clean@writer_raw@1/provider.vive' in checked['checked'], 'changed qualified close body was not rechecked')
+            require('writer_raw@1' in checked['admitted_packages'] and 'close_clean' in checked['checked'], 'changed raw-package close body was not rechecked')
             current_raw = run(step['id']+'-raw-interface',package_command('interface',raw))
             current_logical = run(step['id']+'-external-interface',package_command('interface',external))
             require(current_raw['contracts'] == raw_before['contracts'], 'raw mandatory API changed')
