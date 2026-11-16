@@ -6,20 +6,20 @@ import ../../../core/std/byte_order.vive
 import ../../../core/std/byte_search.vive
 
 private table http_words u8
-  80 79 83 84                                                # POST
-  71 69 84                                                   # GET
-  80 65 84 67 72                                             # PATCH
-  68 69 76 69 84 69                                          # DELETE
-  47 97 112 105 47 118 48 47 99 111 108 108 101 99 116 105 111 110 115 47  # /api/v0/collections/
-  47 100 111 99 117 109 101 110 116 47                      # /document/
-  72 84 84 80 47 49 46 49                                    # HTTP/1.1
-  99 111 110 116 101 110 116 45 108 101 110 103 116 104     # content-length
-  116 114 97 110 115 102 101 114 45 101 110 99 111 100 105 110 103  # transfer-encoding
-  104 111 115 116                                            # host
-  47 97 112 105 47 118 49 47 99 111 108 108 101 99 116 105 111 110 115  # /api/v1/collections
-  63 110 97 109 101 61                                       # ?name=
-  63 115 104 111 119 95 100 101 108 101 116 101 100 61 116 114 117 101  # ?show_deleted=true
-  47 97 112 105 47 118 49 47 103 114 97 112 104 113 108     # /api/v1/graphql
+  "POST"  # POST
+  "GET"  # GET
+  "PATCH"  # PATCH
+  "DELETE"  # DELETE
+  "/api/v0/collections/"  # /api/v0/collections/
+  "/document/"  # /document/
+  "HTTP/1.1"  # HTTP/1.1
+  "content-length"  # content-length
+  "transfer-encoding"  # transfer-encoding
+  "host"  # host
+  "/api/v1/collections"  # /api/v1/collections
+  "?name="  # ?name=
+  "?show_deleted=true"  # ?show_deleted=true
+  "/api/v1/graphql"  # /api/v1/graphql
 end
 
 places collection line text wire:bytes

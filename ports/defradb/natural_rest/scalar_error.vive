@@ -4,50 +4,41 @@ import ../../../core/std/byte_copy.vive
 
 private table error_octets u8
   # 0 "value doesn't contain "
-  118 97 108 117 101 32 100 111 101 115 110 39 116 32 99 111 110 116 97 105
-  110 32
+  "value doesn't contain "
   # 1 'number'
-  110 117 109 98 101 114
+  "number"
   # 2 'bool'
-  98 111 111 108
+  "bool"
   # 3 'string'
-  115 116 114 105 110 103
+  "string"
   # 4 '; it contains '
-  59 32 105 116 32 99 111 110 116 97 105 110 115 32
+  "; it contains "
   # 5 'null'
-  110 117 108 108
+  "null"
   # 6 'true'
-  116 114 117 101
+  "true"
   # 7 'false'
-  102 97 108 115 101
+  "false"
   # 8 'object'
-  111 98 106 101 99 116
+  "object"
   # 9 'array'
-  97 114 114 97 121
+  "array"
   # 10 'the given field does not exist. Name: '
-  116 104 101 32 103 105 118 101 110 32 102 105 101 108 100 32 100 111 101 115
-  32 110 111 116 32 101 120 105 115 116 46 32 78 97 109 101 58 32
+  "the given field does not exist. Name: "
   # 11 "failed to parse document JSON: value doesn't contain object; it contains "
-  102 97 105 108 101 100 32 116 111 32 112 97 114 115 101 32 100 111 99 117
-  109 101 110 116 32 74 83 79 78 58 32 118 97 108 117 101 32 100 111 101
-  115 110 39 116 32 99 111 110 116 97 105 110 32 111 98 106 101 99 116 59
-  32 105 116 32 99 111 110 116 97 105 110 115 32
+  "failed to parse document JSON: value doesn't contain object; it contains "
   # 12 'unparsed tail left after parsing int64 form "'
-  117 110 112 97 114 115 101 100 32 116 97 105 108 32 108 101 102 116 32 97
-  102 116 101 114 32 112 97 114 115 105 110 103 32 105 110 116 54 52 32 102
-  111 114 109 32 34
+  "unparsed tail left after parsing int64 form \""
   # 13 '": "'
-  34 58 32 34
+  "\": \""
   # 14 '"'
-  34
+  "\""
   # 15 'strconv.ParseInt: parsing "'
-  115 116 114 99 111 110 118 46 80 97 114 115 101 73 110 116 58 32 112 97
-  114 115 105 110 103 32 34
+  "strconv.ParseInt: parsing \""
   # 16 '": value out of range'
-  34 58 32 118 97 108 117 101 32 111 117 116 32 111 102 32 114 97 110 103
-  101
+  "\": value out of range"
   # 17 '": invalid syntax'
-  34 58 32 105 110 118 97 108 105 100 32 115 121 110 116 97 120
+  "\": invalid syntax"
 end
 
 private table error_offsets u16

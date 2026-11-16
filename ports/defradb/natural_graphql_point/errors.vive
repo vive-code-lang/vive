@@ -6,56 +6,49 @@ import ../../../core/std/byte_order.vive
 
 private table point_message_bytes u8
   # 0 "Cannot query field "
-  67 97 110 110 111 116 32 113 117 101 114 121 32 102 105 101 108 100 32
+  "Cannot query field "
   # 1 " on type "
-  32 111 110 32 116 121 112 101 32
+  " on type "
   # 2 "."
-  46
+  "."
   # 3 " Did you mean "
-  32 68 105 100 32 121 111 117 32 109 101 97 110 32
+  " Did you mean "
   # 4 ", "
-  44 32
+  ", "
   # 5 " or "
-  32 111 114 32
+  " or "
   # 6 ", or "
-  44 32 111 114 32
+  ", or "
   # 7 "?"
-  63
+  "?"
   # 8 "Fields "
-  70 105 101 108 100 115 32
+  "Fields "
   # 9 " conflict because "
-  32 99 111 110 102 108 105 99 116 32 98 101 99 97 117 115 101 32
+  " conflict because "
   # 10 " and "
-  32 97 110 100 32
+  " and "
   # 11 " are different fields"
-  32 97 114 101 32 100 105 102 102 101 114 101 110 116 32 102 105 101 108 100 115
+  " are different fields"
   # 12 "they have differing arguments"
-  116 104 101 121 32 104 97 118 101 32 100 105 102 102 101 114 105 110 103 32 97 114 103 117
-  109 101 110 116 115
+  "they have differing arguments"
   # 13 ". Use different aliases on the fields to fetch both if this was intentional."
-  46 32 85 115 101 32 100 105 102 102 101 114 101 110 116 32 97 108 105 97 115 101 115 32
-  111 110 32 116 104 101 32 102 105 101 108 100 115 32 116 111 32 102 101 116 99 104 32 98
-  111 116 104 32 105 102 32 116 104 105 115 32 119 97 115 32 105 110 116 101 110 116 105 111
-  110 97 108 46
+  ". Use different aliases on the fields to fetch both if this was intentional."
   # 14 '{"message":"Argument \\"'
-  123 34 109 101 115 115 97 103 101 34 58 34 65 114 103 117 109 101 110 116 32 92
-  34
+  "{\"message\":\"Argument \\\""
   # 15 '\\" has invalid value '
-  92 34 32 104 97 115 32 105 110 118 97 108 105 100 32 118 97 108 117 101 32
+  "\\\" has invalid value "
   # 16 '.\\nExpected type \\"Int\\", found '
-  46 92 110 69 120 112 101 99 116 101 100 32 116 121 112 101 32 92 34 73 110 116
-  92 34 44 32 102 111 117 110 100 32
+  ".\\nExpected type \\\"Int\\\", found "
   # 17 '."}'
-  46 34 125
+  ".\"}"
   # 18 'There can be only one argument named "'
-  84 104 101 114 101 32 99 97 110 32 98 101 32 111 110 108 121 32 111 110 101 32
-  97 114 103 117 109 101 110 116 32 110 97 109 101 100 32 34
+  "There can be only one argument named \""
   # 19 '".'
-  34 46
+  "\"."
   # 20 'limit'
-  108 105 109 105 116
+  "limit"
   # 21 'offset'
-  111 102 102 115 101 116
+  "offset"
 end
 
 private table point_message_offsets u16

@@ -7,7 +7,7 @@ table flac_layout_default u32
 end
 
 table flac_mask_tag u8
-  119 97 118 101 102 111 114 109 97 116 101 120 116 101 110 115 105 98 108 101 95 99 104 97 110 110 101 108 95 109 97 115 107 61
+  "waveformatextensible_channel_mask="
 end
 
 places src:bytes
