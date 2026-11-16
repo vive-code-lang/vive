@@ -150,12 +150,24 @@
     "owned_Rust_outputs": 0
   },
   "raw": "/tmp/vive-consuming-variant-qualified-20261116",
-  "retention": "pending-private-release",
+  "retention": "verified-private-release-download-and-offline-restore",
   "limits": [
     "Scripted Reference observes public values/elements_held only; no file/event observations attributed to it.",
     "Native compares actual files, events, identities, selected owner phase and one terminal; OS write/close errors remain fatal and unqualified.",
     "Synchronous adapter with stopped access; withheld progress receipt is not async quiescence/cancellation.",
     "No durability, arbitrary OS uncertainty, general resource-family proof, public owning ABI, native theorem, speed/size or whole-agent minimum2x result.",
     "Default custody witness and metadata-only signature neighbors remain separate from these runtime counts."
-  ]
+  ],
+  "retained_evidence": "docs/research/results/consuming-variant-linux.json",
+  "separate_full_regression": {
+    "revision": "662c4667a",
+    "methods": 2877,
+    "unittest_seconds": 518.44,
+    "supervisor_seconds": 522.464,
+    "actual_test_exit": 0,
+    "supervisor_exit": 0,
+    "HEAD_unchanged": true,
+    "first_failed_revision": "b654cfeb8",
+    "scope": "Source discovery after module protocol/test/environment correction, not a repeated native gate."
+  }
 }

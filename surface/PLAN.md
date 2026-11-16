@@ -43,6 +43,26 @@ totals by scalar/resource/composition/maintenance family, including failures and
 setup. Compare compact source-like context without removing machine protocols
 or public freshness/authority checks. No 2x whole-agent gain is established.
 
+### Authoring evidence after the first mechanism
+
+The [maintained direct-Core/fused-Source comparison](authoring/consuming-variants/README.md)
+keeps the original Source loss and every failed attempt. On maintained bytes,
+shared Source is865/866 tokens versus corrected Core1055/1061 (cl100k/o200k);
+provider847/850 is shared setup. Ten finite contexts match per treatment; this
+is neither minimum2x nor whole-agent evidence. Numeric tags remove private
+Report structure, so do not present the saving as free preservation of every
+internal guarantee. An unexercised Core close-error policy bug needed a separate
+literal counterexample despite the earlier six-history pass.
+
+Prioritize a small provider-contract derivation experiment that preserves explicit
+refinements, terminal policy and freshness. Compare both complete treatments,
+not generated Core as a baseline. The fused inline candidate hits S_LIMIT while
+shared succeeds: test per-function planning and actionable budget diagnostics
+before raising limits or switching defaults. Keep scalar/source spelling and
+normal-exit cleanup as separately measured candidates. Do not remove the original
+stored-carrier fixture or promote these development controls into the whole-agent
+gate. Expand relevant failure observations before claiming broader policy parity.
+
 ## Current concurrency and traversal work
 
 The bounded one-child plus foreground connector under [#432](https://github.com/vive-code-lang/vive/issues/432)
@@ -131,6 +151,13 @@ not a fresh local run or a combined benchmark cohort.
 Preserve existing Source snapshot and imported-public effect bounds.
 
 ## Compiler scaling follow-ups
+
+Jeff/CorePerf owns the measured Lean implementation of the file-authored production
+subset and its held-back caller/performance cases. Reuse its typed interfaces;
+keep the standalone Python resource frontend and existing controls separate.
+This is not a blanket port or syntax/default freeze. Any shared semantic change
+still needs paired-contract review and independent callers.
+
 
 The compiler now schedules inference from changed dependencies, folds some single-use helpers and streams export publication. The [M5 qualification](../benchmarks/results/2026-11-14-linear-compiler/README.md) records faster large checks, nearly unchanged helper rebuilds and a 12.8% aggregate cold-export regression. Reproduce current stage costs before prioritizing wide joins, expanded generic instances, package images or per-call materialization; retain their budget/correctness controls while deferring speculative tuning. Preserve the incumbent planner's optimization coverage and the supported call semantics. Measure compile time, rebuild time, peak memory, expanded output, scratch I/O and native runtime separately. The [algorithm design](../docs/research/compiler-scaling-design.md) explains the outstanding source-linear memory bound.
 

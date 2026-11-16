@@ -666,7 +666,7 @@
     },
     "next": {
       "task": "Compare provider-contract derivation and per-function lowering using the shared checked call metadata; retain explicit settlement policy.",
-      "status": "Consuming-owner variant implemented51d6 and guarded-qualified89bd after CoreLift intake;47focused tests both modes0. Latest full regression and private raw retention pending.",
+      "status": "Guarded native89bd and corrected full662c pass; retained raw preserves original failed full. Peer ec93 has targeted34tests0 and unchanged standalone products.",
       "constraints": "Preserve original/additive cohorts, Source snapshots, exact custody, explicit foreign authority and required semantic admission facts; no speculative performance/default change.",
       "Linux_intake": "Final Core87c integratedef17,build0/46.379s,95Source normal/-O0,mixed-check0,mixed-oracle0,3-case normalpackage runner0."
     },
@@ -750,7 +750,7 @@
       },
       "commands": 137,
       "runner_exit": 0,
-      "retention": "pending-private-release"
+      "retention": "verified-private-release-download-and-offline-restore"
     }
   },
   "history": {
@@ -1202,5 +1202,54 @@
       "note": "Earlier owning-value and task milestones, original evidence and historical next steps remain at this immutable revision."
     }
   },
-  "implemented_feature_catalogue": "surface/spec/SPEC.md"
+  "implemented_feature_catalogue": "surface/spec/SPEC.md",
+  "full_regression_integration_correction": {
+    "revision": "b654cfeb8",
+    "status": "failed",
+    "methods": 2876,
+    "seconds": 510.438,
+    "failures": 2,
+    "errors": 107,
+    "actual_test_exit": 1,
+    "supervisor_exit": 1,
+    "raw": "/tmp/vive-consuming-variant-full-20261116",
+    "causes": {
+      "module_adapter_protocol": 82,
+      "system_python_missing_tiktoken": 25,
+      "brittle_jump_count": 1,
+      "host_admission_total_after_adapter_error": 1
+    },
+    "fixes": [
+      "6cc10603f",
+      "63fb071d4"
+    ],
+    "affected_tests": {
+      "module_host_calls": 43,
+      "direct_conditions": 3
+    },
+    "boolean_runtime": {
+      "reference": 10,
+      "native": 20,
+      "scope": "five inputs repeated across modes/O0/O2"
+    },
+    "next": "Preserve both fulls; later ec93 peer intake has34affected tests and byte-identical standalone Core products, not a new full.",
+    "corrected": {
+      "revision": "662c4667a",
+      "status": "passed",
+      "methods": 2877,
+      "seconds": 518.44,
+      "supervisor_seconds": 522.464,
+      "actual_test_exit": 0,
+      "supervisor_exit": 0,
+      "HEAD_unchanged": true,
+      "retained_evidence": "docs/research/results/consuming-variant-linux.json"
+    }
+  },
+  "post_full_peer_intake": {
+    "revision": "ec93ac206",
+    "affected_tests": 34,
+    "exit": 0,
+    "standalone_Core_products_byte_identical": true,
+    "scope": "No repeated full/native gate claimed; inherited peer production-lift and boundary tests retain their own qualification."
+  }
 }

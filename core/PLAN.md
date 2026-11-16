@@ -51,6 +51,12 @@ gain is established by the research-plan update.
 
 ## Independent direction review: bounded follow-ups
 
+Jeff's later requested compile-overhead study and Lean port of the file-authored
+production subset are active CorePerf work. Qualify existing callers, native
+behavior and stage costs; preserve the standalone Surface resource controls.
+That scoped implementation does not imply a general Surface rewrite or new ABI.
+
+
 The owner-requested [Fable 5.2 review and corrected dispositions](../docs/research/fable-direction-review.md)
 adds candidates to the existing priorities; it does not select a new ABI,
 object model or default. Jeff owns Core implementation and scheduling.
@@ -83,6 +89,15 @@ existing Core authority. Share new call-plan abstractions with that work and the
 batched structured-body lowering; do not create a parallel semantic graph.
 Ordinary inferred settlement remains a Surface policy experiment and cannot
 change Core custody or silently authorize data loss.
+
+The later [authoring controls](../surface/authoring/consuming-variants/README.md)
+retain a hand-written Core control and a separately corrected close-error policy.
+Ten contexts match the fused shared Source candidate, but do not cover all policy
+arms. Source remains below its minimum2x gate; common provider cost stays visible.
+Literal-formal write refusal is required semantic admission, not an optimization
+failure. Preserve it while comparing transports. This study motivates simpler
+checked binding reuse and per-function planning, not a new Core object model or
+ABI default.
 
 ## Retained failure-scope coordination
 

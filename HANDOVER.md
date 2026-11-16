@@ -2,48 +2,58 @@
 
 Continue autonomously on main; no owner pause. Root owns index, HEAD and staging.
 No active qualification hold. Read [Surface STATE](surface/STATE.md), its plan
-and machine-local instructions. Preserve small Conventional Commits and peers.
+and `.local/LOCAL_AGENTS.md`. Preserve small Conventional Commits and peer history.
 
-The owner-requested [Fable 5.2 review](docs/research/fable-direction-review.md) is
-complete: actual model `claude-fable-5-2`, max effort, process0/no model error.
-Sanitized raw review is private Release/download/offline verified at875c81993;
-255catalog groups. It selects bounded experiments, not measured optimization wins.
+The owner-requested [Fable 5.2 direction review](docs/research/fable-direction-review.md)
+is complete, actual model `claude-fable-5-2`, max effort, process0/no model error.
+Sanitized consultation and combined implementation evidence are private Release,
+fresh-download, inventory, restore and offline-inspection verified. Catalog258
+includes the peer production-lift group. No optimization win follows from advice.
 
-First recommendation implemented51d6c17b8: shared closed call roles, one exact
-consumed input and success-only owning variant, explicit selected-owner cleanup.
+First recommendation is implemented51d6c17b8: shared closed call roles, one
+consumed input and a success-only owning variant, with selected-owner cleanup.
 Both immediate and stored selection work. Existing scalar variants, operation
-syntax, explicit settlement and public ABI remain. Provider derivation and
-per-function lowering comparisons are next; implicit normal settlement still
-needs explicit per-phase loss/error policy. No two-arbitrary-word+failure packing.
+syntax, explicit settlement and public ABI remain. Imported consuming variants
+stay excluded; the merged adapter queries the actual plan before refusing only
+consumed variants, preserving non-variant providers. No implicit successful discard.
 
-[Guarded qualification](surface/tests/resources/buffered-writer/uncertainty/QUALIFIED.json)
-at89bd36e6e passes six original histories (12Reference/24native), three separate
-cleanup controls (6Reference/12native), six reused replay-fault observations,
-five Source refusals and two missing grants.137commands:130zero+2expected1+
-5expected2, runner/supervisor0. Actual file differences catch unchanged public
-reports. Guards preserve HEAD/source/tools/Lean/provider identity. Six ELF outputs
-retired204,800allocated bytes, no Rust outputs. Synchronous stopped access;
-withheld receipts establish no async quiescence, OS uncertainty or durability.
-Raw /tmp/vive-consuming-variant-qualified-20261116; private retention pending.
+[Guarded gate89bd](surface/tests/resources/buffered-writer/uncertainty/QUALIFIED.json):
+six original histories12Reference/24native; three separate cleanup controls
+6Reference/12native; six reused same-report replay faults caught by actual file
+bytes/events. Five Source and two missing-grant refusals.137commands130zero+
+2expected1+5expected2, runner/supervisor0; stable source/tools/Lean/provider guards.
+Six ELF outputs retired204,800allocated bytes. Synchronous stopped access, not
+async quiescence/OS uncertainty/durability/native correctness proof.
 
-Peerf4fbb8bd2 is merged61b484025. Deliberate Source.Module, declarations/package/
-replay review preserves source pinf39b59aa5/817paths. Required vive/declarations/
-nativeC tools rebuilt at merge with actual0/47.22s. Paired draft211/contract223
-combines peer file-frame/word operations and our consumed variant connector.
-47focused methods pass normal/-O after intake. Earlier183operation and legacy
-variant Reference/native regressions retain their pre-intake scope. Latest full
-f4bed83fe passes2,856tests/541.850s but predates setup completion, writer and this
-connector. A new full Source run is next at the stable checkpoint.
+The first fullb654 FAILED (2,876tests/510.438s,107errors/twofailures). Preserve it:
+82module-adapter protocol errors fixed6cc;25missing tiktoken were wrong system
+Python. Bool jump-count assertion corrected63fb after10Reference/20native truth
+observations. Corrected full662c PASSES2,877tests/518.440s, actual/supervisor0,
+stableHEAD. Both fulls are [retained separately](docs/research/results/consuming-variant-linux.json).
+No failed receipt was relabeled as a pass. Use `.venv/bin/python` and its PATH.
 
-Earlier writer original8/acquisition4/prefix4 remain separate and qualified;
-Sourceprogramb8 unchanged. Their raw groups and setup/Words/matching+full2856
-are Release/download/restore verified. Seven prefix ELF products retired217,088
-allocated bytes. General resource families/async remain open; do not recreate
-previous delivered slices. Shared active Core cache (~2GiB) retained for gates.
-Atlas8791 remainsD210 before latest evidence;8787 is another project.
+Peer a7b4ca09c is merged at ec93ac206, preserving113 production lifts and typed
+file-call work.34affected tests pass; both standalone emitted Core products are
+byte-identical to89bd. No new full/native gate is attributed to this later merge.
+Paired draft211/contract223, inherited peer-reviewed Coreedc9eaf02/817paths;
+latest paired checks0. Required Coretools were built61b at0/47.22s; no later
+Core/Vive implementation change in this intake. Preserve separate tool provenance.
 
-Last published884e7cd11, push notice1571690252018520147 verified. Later focused
-commits and peer integration need publication with read-back notification.
-No native theorem, speed/size, whole-agent minimum2x or full-language claim.
+Next: strengthen authoring comparisons, derived contracts and per-function
+lowering using the existing ModuleContract/PackageEmitter path. The study is
+maintained under surface/authoring/consuming-variants/: handCore/fusedSource
+finite comparisons, an extra CloseErr7 counterexample and explicit token losses.
+Original Source1226/1229 vs maintained original Core1031/1037 tokens; fused sharedSource865/866
+vs correctedCore1055/1061 (cl100k/o200k), common provider847/850 separate. Not2x,
+not whole-agent cost. Fused inline refuses S_LIMIT; keep it INVALID. HandCore's
+previously unexercised CloseErr code-position bug is reproduced separately; no
+all15-policy equivalence claimed. Study raw is [Release/download/restore verified](docs/research/results/consuming-variant-authoring-controls.json).
 
-The [production Surface lift](benchmarks/results/2026-11-16-surface-lift/README.md) covers 113 procedures. File-imported bodies use the shared typed call emitter and checked Core graph. Both teams can build on the retained frames and the paired edition.
+Earlier writer original8/acquisition4/prefix4 and their source/program receipts
+remain separate and release-verified. Shared active Core cache (~2GiB) retained;
+no owned Rust outputs. Jeff/CorePerf owns the measured Lean port of the file-authored production subset;
+coordinate source_units/file loading changes. Python standalone resources stay a
+separate control. Atlas8791 remainsD210 before latest evidence;8787 belongs
+to another project. Last publishedb654; later fixes/intake/retention/checkpoints
+need push and a verified broadcast. No language completion, native theorem,
+speed/size, whole-agent minimum2x or full-database parity claim.

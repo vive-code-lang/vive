@@ -15,8 +15,13 @@ The focused47 tests pass normal and optimized Python. A separate earlier minimal
 custody witness repeats one default-Cleaned path through two Reference/four native
 public-value observations; these are not extra original histories or file events.
 Its four ELF outputs retired81,920allocated bytes. The guarded gate retired six
-ELF outputs,204,800allocated bytes. Raw private-release retention and the latest
-full Source regression remain pending. Existing scalar-variant replay passed
+ELF outputs,204,800allocated bytes. The gate, development controls and both full Source attempts are privately
+retained in the [retention summary](../../../../../docs/research/results/consuming-variant-linux.json).
+The original 2,876-test run remains failed; the separate corrected 2,877-test run
+passes with actual test/supervisor exits 0. Restore with
+`python3 scripts/artifacts.py restore consuming-variant-linux --from release`;
+fresh download, exact inventory, isolated restore and optimized saved inspection
+all exit 0. Existing scalar-variant replay passed
 Reference/native before peer intake; it retains that separate scope.
 No compiler output or target run authored the independent expected values.
 

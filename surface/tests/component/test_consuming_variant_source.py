@@ -6,6 +6,7 @@ import unittest
 from surface.compiler.core_calls import CoreLibrary
 from surface.compiler.frontend import Checked, Diagnostic, Emitter
 from surface.compiler.shared import emit_shared
+from surface.compiler.modules import ModuleLibrary
 from surface.tests.component.test_consuming_variant_roles import formal, nominal, WORD
 
 HERE = Path(__file__).parents[1] / 'resources/buffered-writer/uncertainty'
@@ -63,6 +64,15 @@ class ConsumingVariantSource(unittest.TestCase):
             changed = source.replace(case['replace'], case['with'])
             with self.subTest(case=case['id']), self.assertRaises(Diagnostic):
                 self.checked(changed)
+
+    def test_module_adapter_keeps_the_consumed_input_profile_closed(self):
+        library = CoreLibrary.for_source(HERE.parent / 'provider.vive', interface())
+        adapter = ModuleLibrary(library, {'worker.flush': 'flush_outcome'}, {})
+        outcome = self.checked().functions['flush_outcome'].result
+        with self.assertRaisesRegex(ValueError, 'standalone Source module'):
+            adapter.variant_call('worker.flush', ['owner'], outcome,
+                                 {name: name for name in ('Clean', 'Dirty', 'Uncertain')},
+                                 (('owner', 'Dirty', 'take'),))
 
     def test_immediate_selection_uses_same_consumed_frame(self):
         source = (HERE / 'source.vive').read_text().replace(
