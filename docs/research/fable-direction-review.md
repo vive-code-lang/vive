@@ -143,3 +143,30 @@ faults. This is bounded functional evidence for the first recommendation, not a
 binary-size, compile-time or whole-agent cost win. Existing operation syntax,
 explicit settlement and C/public ABI remain in place. The peer file-frame path
 reuses ModuleContract/PackageEmitter; future extraction must build on that path.
+
+
+The [combined retained evidence](results/consuming-variant-linux.json) preserves
+the native gate and separate failed/corrected full regressions. The corrected
+full at `662c4667a` passes2,877tests; later peer intake has targeted checks and
+identical standalone Core products, not another full pass. Private Release,
+download, inventory, restore and offline inspection all succeed. Review advice
+and finite implementation evidence remain distinct from optimization gains.
+
+
+## Authoring control: a useful improvement, still below the target
+
+The [maintained study](../../surface/authoring/consuming-variants/README.md)
+compares a hand-authored Core client with the same resource policy and a fused
+Source client. Removing an optional private Report/encoder reduces authored
+Source text, but replaces named internal payload structure with numeric score
+positions. Maintained Source865/866 versus corrected Core1055/1061 tokens is
+below the required2x source gate; shared provider847/850 and whole-task costs
+remain separate. Inline Source exceeds the slot budget; only shared mode passes.
+The ten matched contexts do not cover every policy arm.
+
+The earlier six-history Core control passed while still misencoding an unused
+close-error field. A separate literal counterexample reproduces that defect;
+corrected control and Source match it. Preserve that negative result and the
+original Source count loss. This strengthens the priority of derived contracts,
+per-function planning and independent failure controls; it does not select a new
+grammar, cleanup default, representation or unique optimum.
