@@ -2929,5 +2929,15 @@
       "inventory": "docs/artifacts/inventories/prelude-matching-linux.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "setup-completion-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "setup-completion-linux-20261115.tar.gz",
+      "bytes": 1436430,
+      "directory": ".research-cache/evidence/pattern-in-scope/setup-completion-linux-20261115",
+      "inventory": "docs/artifacts/inventories/setup-completion-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }
