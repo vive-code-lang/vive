@@ -4,9 +4,9 @@ from collections import defaultdict, deque
 import ast
 import re
 
-EXTERNAL = {'IDENT', 'INT', 'FLOAT', 'STRING', 'CORE-NAME'}
+EXTERNAL = {'IDENT', 'INT', 'FLOAT', 'STRING', 'CORE-NAME', 'NEWLINE', 'INDENT', 'DEDENT'}
 META = re.compile(r'\s+|\(\*[\s\S]*?\*\)|"(?:[^"\\]|\\.)*"|[A-Za-z_][A-Za-z_0-9-]*|[=;,|{}\[\]()]')
-SOURCE = re.compile(r'\s+|#[^\n]*|`[^`\n]+`|@|//[^\n]*|/\*[\s\S]*?\*/|"(?:[^"\\\n]|\\(?:["\\nrt0]|u\{[0-9A-Fa-f]+\}))*"|(?:[0-9](?:_?[0-9])*\.[0-9](?:_?[0-9])*(?:[eE][+-]?[0-9](?:_?[0-9])*)?|[0-9](?:_?[0-9])*[eE][+-]?[0-9](?:_?[0-9])*)|0x[0-9A-Fa-f](?:_?[0-9A-Fa-f])*|[0-9](?:_?[0-9])*|[A-Za-z_][A-Za-z_0-9]*|\+%|-%|\*%|:=|->|=>|<<|>>|<=|>=|==|!=|&&|\|\||\.\.|[{}()\[\];:,.+*/%!=<>?&^|\-]')
+SOURCE = re.compile(r'\s+|#[^\n]*|`[^`\n]+`|@|//[^\n]*|/\*[\s\S]*?\*/|"(?:[^"\\\n]|\\(?:["\\nrt0]|u\{[0-9A-Fa-f]+\}))*"|(?:[0-9](?:_?[0-9])*\.[0-9](?:_?[0-9])*(?:[eE][+-]?[0-9](?:_?[0-9])*)?|[0-9](?:_?[0-9])*[eE][+-]?[0-9](?:_?[0-9])*)|0x[0-9A-Fa-f](?:_?[0-9A-Fa-f])*|[0-9](?:_?[0-9])*|[A-Za-z_][A-Za-z_0-9]*|\+%|-%|\*%|:=|->|=>|<<%|>>%|<<|>>|<=|>=|==|!=|&&|\|\||\.\.|[{}()\[\];:,.+*/%!=<>?&^|\-]')
 
 
 def scan(pattern, text, skip):
@@ -133,7 +133,26 @@ class Grammar:
 
     def accepts(self, source):
         """Earley recognition over EBNF expansion; returns bounded syntax evidence."""
-        words = self.lex(source)
+        if re.search(r'^(?:(?:private |policy )?fn |signature |static for )', source, re.M):
+            words, levels = [], [0]
+            for line in source.splitlines():
+                row = self.lex(line)
+                if not row:
+                    continue
+                indent = len(line) - len(line.lstrip())
+                if indent > levels[-1]:
+                    levels.append(indent)
+                    words.append(('INDENT', ''))
+                while indent < levels[-1]:
+                    levels.pop()
+                    words.append(('DEDENT', ''))
+                if levels[-1] != indent:
+                    raise ValueError('inconsistent indentation')
+                words.extend(row)
+                words.append(('NEWLINE', ''))
+            words.extend(('DEDENT', '') for level in levels[1:])
+        else:
+            words = self.lex(source)
         charts = [set() for _ in range(len(words) + 1)]
         start = ('@start', ('program',), 0, 0)
         charts[0].add(start)

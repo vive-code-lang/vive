@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "cc01a95494090f8f486f7afa1ce218a5266f1760",
+  "reviewed_commit": "ffb0b42841d92eb0c9131664f55ed6c0feefb976",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2524,6 +2524,15 @@
       "path": "core/Vive/Surface/Driver/Frame.lean"
     },
     {
+      "path": "core/Vive/Surface/Frame/Family.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Frame/Logical.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Frame/Projection.lean"
+    },
+    {
       "path": "core/Vive/Surface/Frame/Declaration.lean"
     },
     {
@@ -2578,5 +2587,5 @@
       "path": "core/Vive/Surface/Resolve/Contracts.lean"
     }
   ],
-  "review_reason": "Reviewed S-FRAME-001 direct destination and guard lowering together with S-MODULE-014 owning helper resolution. Both profiles share Core admission and preserve their respective entry, exit and ownership rules."
+  "review_reason": "Reviewed logical signatures, failed results, scoped record ownership, projected borrows, word predicates and place iteration against Core entry and exit contracts."
 }

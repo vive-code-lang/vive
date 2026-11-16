@@ -1,5 +1,9 @@
 # Specification changes
 
+## Draft 217 / contract 229 — logical procedures in physical modules
+
+S-FRAME-001 adds grouped parameters, explicit fresh outputs on either exit, typed calls, scoped record patterns, declaration families and indented control flow. A borrowed result retains its caller origin, and a partially initialized failure result remains observable by a Core caller. See the [logical frame source](../../surface/spec/SPEC.md#physical-frame-procedures).
+
 ## Draft 215 / contract 227 — combine independently reviewed profiles
 
 Integrate S-MODULE-014 direct stored owning returns and S-FRAME-001 physical
@@ -4185,3 +4189,5 @@ Interface review at `d79b26b9d415d29d546028e7d6afbb6b292becbf`: Reviewed S-FRAME
 Interface review at `7d47d780ec737f8a0aedd98b4b0e47b88f67a8f4`: Reviewed integration at 7d47d780e: preserve S-MODULE-014 exact owner/result-origin checks and S-FRAME-001 physical frame admission; no overlapping semantic conflict resolution or Core ABI/grant change
 
 Interface review at `cc01a95494090f8f486f7afa1ce218a5266f1760`: Reviewed S-FRAME-001 direct destination and guard lowering together with S-MODULE-014 owning helper resolution. Both profiles share Core admission and preserve their respective entry, exit and ownership rules.
+
+Interface review at `ffb0b42841d92eb0c9131664f55ed6c0feefb976`: Reviewed logical signatures, failed results, scoped record ownership, projected borrows, word predicates and place iteration against Core entry and exit contracts.
