@@ -3,8 +3,8 @@ import argparse
 import collections
 import concurrent.futures
 import ctypes
+import itertools
 import json
-import platform
 import random
 import re
 import statistics
@@ -47,9 +47,12 @@ def candidates(base, paths):
                 raise ValueError(f'{path}: changed frame for {name}')
             def public(fragment):
                 return fragment.removeprefix('private ')
-            arity=sum(x.endswith(':word') and '?' not in x
-                      for x in m[1].split(' in ',1)[1].split(' ok ',1)[0].split())
-            rows.append(dict(path=path,name=name,arity=arity,core=public(original[0]),surface=public(m[0]),
+            args=[x for x in m[1].split(' in ',1)[1].split(' ok ',1)[0].split() if x != 'val' and '?' not in x]
+            borrowed=bool(args and args[0].endswith(':bytes'))
+            arity=sum(x.endswith(':word') for x in args)
+            if arity + borrowed != len(args):
+                raise ValueError(f'unhandled native signature: {m[1]}')
+            rows.append(dict(path=path,name=name,arity=arity,borrowed=borrowed,core=public(original[0]),surface=public(m[0]),
                              frame=m[1],core_body=original[3],surface_body=m[3]))
     return rows
 
@@ -88,8 +91,28 @@ def tapes(row):
                 base[col]=v
                 records.append(tuple(base))
         records.extend(tuple(rng.choice(values) for _ in range(count)) for _ in range(1024))
+        if count==4:
+            records.extend(itertools.product((0,1,MAX),repeat=4))
         records.extend(tuple(rng.getrandbits(64) for _ in range(count)) for _ in range(256))
     return records
+
+
+# Each buffer is used as an actual byte view. Include valid container headers, short
+# descriptors, whitespace, digits and high bytes as well as random payloads.
+def byte_inputs():
+    from struct import pack
+    headers = [b'\x89PNG\r\n\x1a\n', b'RIFF'+pack('<I',8)+b'WEBP'+bytes(4),
+               b'PG ML ', b'#?RADIANCE\n', b'/* XPM */', b'DKIF'+pack('<HH',0,32),
+               b'DDS '+pack('<III',124,2,7), b'BMP', b'II*\0', b'MM\0*',
+               bytes.fromhex('0000000c6a502020'),bytes.fromhex('ff4fff51'), bytes.fromhex('3412'),
+               bytes.fromhex('010000000400000044564343'),bytes.fromhex('1ef10d900300000004000000'),
+               bytes.fromhex('a2805140'),b'wvpk'+pack('<I',49),b'ds64'+pack('<I',24),b'\xf6',
+               b'BM'+bytes(12)+pack('<I',40), b' \r\t\n 12345678', b'01234 ',bytes(range(128))]
+    rng=random.Random(38171)
+    values=[x[:n] for x in headers for n in sorted({0,1,len(x)//2,len(x)-1,len(x)})]
+    values += [bytes([value])*length for length in (2,3,4,8,15,16,32,64,255,256) for value in (0,32,48,127,128,255)]
+    values += [rng.randbytes(n) for n in (3,7,16,32,64,255,256)]
+    return values
 
 
 def compare(rows, area, obj, rounds, calls):
@@ -100,36 +123,47 @@ def compare(rows, area, obj, rounds, calls):
                     *([] if sys.platform=='darwin' else ['-ldl'])],check=True)
     for i,row in enumerate(rows):
         tape=tapes(row)
+        buffers=byte_inputs() if row['borrowed'] else []
+        if buffers:
+            tape=[(buffers[i % len(buffers)],*words) for i,words in enumerate(tape)] + [
+                (buf,*([offset]*row['arity'])) for buf in buffers for offset in (0,1,2,3,4,7,len(buf),MAX)]
         fs=[]
         for arm in ('core','surface'):
             fn=getattr(libs[arm],f'vive_case_{i}')
-            fn.argtypes=[WORD]*row['arity']+[ctypes.POINTER(WORD)]
+            fn.argtypes=([ctypes.c_void_p,ctypes.c_size_t] if buffers else [])+[WORD]*row['arity']+[ctypes.POINTER(WORD)]
             fn.restype=ctypes.c_bool
             fs.append(fn)
         hits=collections.Counter()
         mismatch=None
         for inputs in tape:
             outs=[WORD(0xd6e8feb86659fd93),WORD(0xd6e8feb86659fd93)]
-            result=[(f(*inputs,ctypes.byref(out)),out.value) for f,out in zip(fs,outs)]
+            args=(inputs[0],len(inputs[0]),*inputs[1:]) if buffers else inputs
+            result=[(f(*args,ctypes.byref(out)),out.value) for f,out in zip(fs,outs)]
             if result[0]!=result[1]:
-                mismatch=dict(inputs=inputs,core=result[0],surface=result[1]);break
+                mismatch=dict(inputs=[v.hex() if isinstance(v,bytes) else v for v in inputs],core=result[0],surface=result[1]);break
             hits[str(result[0][0])]+=1
         native={}
         for shape in (() if mismatch else ('small','boundary')):
             # The timed tape is fixed for all trials; both arms consume the same ABI and data.
             rng=random.Random(92+i)
             choices=[v for v in INPUTS if v<=64] if shape=='small' else [*INPUTS, *[int(n,0) for n in CONSTANTS.findall(row['core_body'])]]
-            words=[rng.choice(choices) for _ in range(256*max(1,row['arity']))]
+            data=area/'bytes.bin'
+            if buffers:
+                pool=[rng.choice(buffers) for _ in range(256)]
+                data.write_bytes(b''.join(b.ljust(256,b'\0') for b in pool))
+                words=[w for buf in pool for w in [len(buf),*(rng.choice(choices) for _ in range(row['arity']))]]
+            else:
+                words=[rng.choice(choices) for _ in range(256*max(1,row['arity']))]
             file=area/'tape.bin';file.write_bytes(struct.pack('='+str(len(words))+'Q',*words))
             timed=subprocess.run([host_runner,area/'core.so',area/'surface.so',f'vive_case_{i}',
-                str(row['arity']),file,str(rounds),str(calls)],text=True,capture_output=True)
+                str(row['arity']+(8 if buffers else 0)),file,str(rounds),str(calls),data],text=True,capture_output=True)
             if timed.returncode:
                 mismatch=dict(timed_shape=shape,status=timed.returncode,stderr=timed.stderr)
                 break
             seq=timed.stdout
             native[shape]=[list(map(float,line.split())) for line in seq.splitlines()]
         a,b=obj['core',i],obj['surface',i]
-        report.append(dict(path=row['path'],name=row['name'],arity=row['arity'],text_bytes=[len(a),len(b)],
+        report.append(dict(path=row['path'],name=row['name'],arity=row['arity'],borrowed=bool(buffers),text_bytes=[len(a),len(b)],
                            identical=a==b,observations=hits,mismatch=mismatch,runtime=native))
     return report
 

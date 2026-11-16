@@ -15,31 +15,39 @@ static uint64_t now(void) {
     return (uint64_t)t.tv_sec * 1000000000 + t.tv_nsec;
 }
 
+enum { TAPE_SIZE = 256, BUFFER_SIZE = 256 };
+static uint8_t buffers[TAPE_SIZE][BUFFER_SIZE];
+
 /* Dispatch once, outside the hot loop. Each function has its actual C prototype. */
-#define MEASURE(n, types, args) case n: {                                    \
+#define MEASURE(tag, stride, types, args) case tag: {                                    \
     typedef bool (*function) types; function f = (function)symbol;           \
     for (size_t i = 0; i < calls; ++i) {                                    \
-        const word *v = tape + (i & 255) * n; word out = 0;                  \
+        const word *v = tape + (i & 255) * stride; word out = 0;                  \
         bool ok = f args; sum += out ^ ok;                                   \
     } break; }
 static word sample(void *symbol, unsigned arity, const word *tape, size_t calls, double *ns) {
     uint64_t start = now(), sum = 0;
     switch (arity) {
-        MEASURE(0,(word*),(&out))
-        MEASURE(1,(word,word*),(v[0],&out))
-        MEASURE(2,(word,word,word*),(v[0],v[1],&out))
-        MEASURE(3,(word,word,word,word*),(v[0],v[1],v[2],&out))
-        MEASURE(4,(word,word,word,word,word*),(v[0],v[1],v[2],v[3],&out))
-        MEASURE(5,(word,word,word,word,word,word*),(v[0],v[1],v[2],v[3],v[4],&out))
-        MEASURE(6,(word,word,word,word,word,word,word*),(v[0],v[1],v[2],v[3],v[4],v[5],&out))
-        MEASURE(7,(word,word,word,word,word,word,word,word*),(v[0],v[1],v[2],v[3],v[4],v[5],v[6],&out))
+        MEASURE(0,0,(word*),(&out))
+        MEASURE(1,1,(word,word*),(v[0],&out))
+        MEASURE(2,2,(word,word,word*),(v[0],v[1],&out))
+        MEASURE(3,3,(word,word,word,word*),(v[0],v[1],v[2],&out))
+        MEASURE(4,4,(word,word,word,word,word*),(v[0],v[1],v[2],v[3],&out))
+        MEASURE(5,5,(word,word,word,word,word,word*),(v[0],v[1],v[2],v[3],v[4],&out))
+        MEASURE(6,6,(word,word,word,word,word,word,word*),(v[0],v[1],v[2],v[3],v[4],v[5],&out))
+        MEASURE(7,7,(word,word,word,word,word,word,word,word*),(v[0],v[1],v[2],v[3],v[4],v[5],v[6],&out))
+        MEASURE(8,1,(const uint8_t*,size_t,word*),(buffers[i&255],v[0],&out))
+        MEASURE(9,2,(const uint8_t*,size_t,word,word*),(buffers[i&255],v[0],v[1],&out))
+        MEASURE(10,3,(const uint8_t*,size_t,word,word,word*),(buffers[i&255],v[0],v[1],v[2],&out))
+        MEASURE(11,4,(const uint8_t*,size_t,word,word,word,word*),(buffers[i&255],v[0],v[1],v[2],v[3],&out))
+        MEASURE(12,5,(const uint8_t*,size_t,word,word,word,word,word*),(buffers[i&255],v[0],v[1],v[2],v[3],v[4],&out))
         default: abort();
     }
     *ns = (double)(now()-start) / calls;
     return sum;
 }
 int main(int argc, char **argv) {
-    if (argc != 8) return 2;
+    if (argc != 9) return 2;
     void *symbols[2];
     for (int i=0; i<2; ++i) {
         void *lib=dlopen(argv[1+i],RTLD_NOW|RTLD_LOCAL);
@@ -50,9 +58,15 @@ int main(int argc, char **argv) {
     size_t calls=strtoul(argv[7],NULL,10);
     word tape[256*7];
     FILE *file=fopen(argv[5],"rb");
-    size_t size=256*(arity?arity:1);
-    if (!file || arity>7 || fread(tape,sizeof(word),size,file)!=size) return 2;
+    size_t stride = arity >= 8 ? arity-7 : arity;
+    size_t size=TAPE_SIZE*(stride?stride:1);
+    if (!file || stride>7 || fread(tape,sizeof(word),size,file)!=size) return 2;
     fclose(file);
+    if (arity >= 8) {
+        file=fopen(argv[8], "rb");
+        if (!file || fread(buffers, sizeof buffers, 1, file)!=1) return 2;
+        fclose(file);
+    }
     double ns[2]; word sums[2];
     for (unsigned k=0; k<=rounds; ++k) {
         unsigned first=(k^(k>>1))&1;
