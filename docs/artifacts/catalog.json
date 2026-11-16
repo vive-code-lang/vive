@@ -2988,5 +2988,15 @@
       "bytes": 320616,
       "source_revision": "0dc023abd6f841767a1416214ac1d9bb1b29810c"
     }
+  ],
+  "consuming-variant-linux": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "consuming-variant-linux-20261116.tar.gz",
+      "bytes": 2862465,
+      "directory": ".research-cache/evidence/pattern-in-scope/consuming-variant-linux-20261116",
+      "inventory": "docs/artifacts/inventories/consuming-variant-linux.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }
