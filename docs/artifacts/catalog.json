@@ -3008,5 +3008,14 @@
       "inventory": "docs/artifacts/inventories/consuming-variant-authoring-controls.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "native-framed-surface-20261116": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "native-framed-surface-20261116.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-native-surface",
+      "bytes": 1916857,
+      "source_revision": "f1fbf06bffc354795010c95ec83bb134c0f40e7b"
+    }
   ]
 }

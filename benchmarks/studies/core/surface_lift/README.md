@@ -1,6 +1,6 @@
 # Moving production procedures to Surface
 
-The [results](../../../results/2026-11-16-surface-lift/README.md) compare the same physical frames before and after the source move. Run the commands from the repository root after building the Core tools with `./dev build`. The native comparisons need Clang. Linux also needs GNU objcopy. Only the token recount needs tiktoken.
+The [initial production lift](../../../results/2026-11-16-surface-lift/README.md) compares the same physical frames before and after the source move. The [native frontend study](../../../results/2026-11-16-native-surface/README.md) profiles compilation and traces previously slower translations into their callers. Run the commands from the repository root after building the Core tools with `./dev build`. The native comparisons need Clang. Linux also needs GNU objcopy. Only the token recount needs tiktoken.
 
 ```sh
 (cd core && lake build surfaceFrontendClock)
