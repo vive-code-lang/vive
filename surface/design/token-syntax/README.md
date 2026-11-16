@@ -6,15 +6,15 @@ The target is **at most 423,441 authored tokens** across the 682 physical produc
 
 ## Production measurements
 
-At [the migration checkpoint](https://github.com/vive-code-lang/vive/tree/e728efd96d8e2b1c3a69d6a77f4339aa97d90dbd), the eligible corpus uses **758,379 tokens**. This is **1.12×** smaller than its Core source and leaves **334,938 tokens** to remove for 2×. The 16 proposal modules use 4,772 tokens in executable production source versus 7,962 in Core, or **1.67×**. Run `python3 surface/design/token-syntax/count.py --working-tree` to count the checkout.
+At the [production revision](https://github.com/vive-code-lang/vive/tree/e5f851343aadaa4fa76c9688d0b5b85d2e3b7e92), the eligible corpus uses **732,812 tokens**. That gives **1.156×** and leaves **309,371 tokens** to remove for 2×. The 16 proposal modules use 4,414 tokens in executable production source versus 7,962 in Core, or **1.80×**. Run `python3 surface/design/token-syntax/count.py --working-tree` to measure the checkout.
 
 | Production files | Files | Core tokens | Migrated tokens |
 | --- | ---: | ---: | ---: |
-| Stdlib | 136 | 194,810 | 172,791 |
-| DefraDB | 139 | 125,247 | 115,909 |
-| FFmpeg | 407 | 526,826 | 469,679 |
+| Stdlib | 136 | 194,810 | 163,703 |
+| DefraDB | 139 | 125,247 | 111,606 |
+| FFmpeg | 407 | 526,826 | 457,503 |
 
-The native comparison covers 117 workloads on both hosts. [Runtime, compilation and caller evidence](../../../benchmarks/results/2026-11-16-logical-surface/README.md)
+The native comparison covers 117 workload shapes on both hosts, plus paired measurements and failure observations for changed image probes and protocol writers. [Runtime, compile time and rebuild time](../../../benchmarks/results/2026-11-16-surface-protocols/README.md)
 
 ## Count the work the author owns
 

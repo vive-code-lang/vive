@@ -7,7 +7,7 @@ Private machine configuration and credentials never enter Git or release assets.
 
 ## Logical Surface migration
 
-The production migration at `e728efd96` uses 758,379 eligible tokens against 846,883 in Core. The agreed 2× budget is 423,441. All 682 roots admitted. The 117-workload native suite passed correctness on M5 and Xeon. Three initial timing flags on changed workers were rerun, with their longer paired intervals including parity. The remaining source-size gap is 334,938 tokens. [Corpus and scope](surface/design/token-syntax/README.md) · [Qualification](benchmarks/results/2026-11-16-logical-surface/README.md)
+Production at `e5f851343` uses 732,812 eligible tokens across 682 files versus 846,883 in Core. The 2× target is open by 309,371 tokens. The 117-case native suite retains its previously timed generated C. Paired M5 and Xeon timings cover the changed image probes and protocol writers. [Corpus](surface/design/token-syntax/README.md) · [Runtime, compile and rebuild measurements](benchmarks/results/2026-11-16-surface-protocols/README.md)
 
 ## Production Surface procedures
 
