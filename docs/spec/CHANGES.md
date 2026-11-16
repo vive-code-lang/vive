@@ -1,5 +1,10 @@
 # Specification changes
 
+## Draft 219 / contract 231 — borrowed values and record field reads
+
+S-FRAME-001 extends borrow expressions to local bindings and return operands. A named scalar field read uses the declaring module's visibility and duplication rules. VC-005 admits same-view position fields alongside ordinary state inside a private anchored record. Packing and unpacking check the exact origin of each position.
+
+
 ## Draft 218 / contract 230 — shared place types and byte writes
 
 S-FRAME-001 allows module-local place types and same-named call forwarding. Static iteration infers local words from each instantiated body. A streaming write returns the next offset on success and preserves the bytes that fit on refusal. VC-007 accepts literal source views in byte operations. The caller's frame layout and both continuations retain their existing meaning.
@@ -4198,3 +4203,7 @@ Interface review at `cc01a95494090f8f486f7afa1ce218a5266f1760`: Reviewed S-FRAME
 Interface review at `ffb0b42841d92eb0c9131664f55ed6c0feefb976`: Reviewed logical signatures, failed results, scoped record ownership, projected borrows, word predicates and place iteration against Core entry and exit contracts.
 
 Interface review at `9fb0998c74b0228dc91916775e07a0e1fa057e50`: Reviewed logical place types, call forwarding, static iteration bindings and streaming byte writes, including the short-destination failure edge.
+
+Interface review at `fb932fd07d993cd76196568f79961a12d564d90a`: Reviewed inferred local loans, direct record field reads and borrowed result publishing against the existing Core lifetime rules.
+
+Interface review at `073e79b2aa4f2f4041896567e49de8d95d918c3e`: Reviewed typed borrow expressions, projected field reads and exact immutable-view admission for nested position fields with ordinary state.
