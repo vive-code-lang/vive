@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "7d47d780ec737f8a0aedd98b4b0e47b88f67a8f4",
+  "reviewed_commit": "cc01a95494090f8f486f7afa1ce218a5266f1760",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2578,5 +2578,5 @@
       "path": "core/Vive/Surface/Resolve/Contracts.lean"
     }
   ],
-  "review_reason": "Reviewed integration at 7d47d780e: preserve S-MODULE-014 exact owner/result-origin checks and S-FRAME-001 physical frame admission; no overlapping semantic conflict resolution or Core ABI/grant change"
+  "review_reason": "Reviewed S-FRAME-001 direct destination and guard lowering together with S-MODULE-014 owning helper resolution. Both profiles share Core admission and preserve their respective entry, exit and ownership rules."
 }

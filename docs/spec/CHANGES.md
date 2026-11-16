@@ -4183,3 +4183,5 @@ Interface review at `3acda360b20788cbe240f334b7fbf89a6de455a6`: Reviewed S-MODUL
 Interface review at `d79b26b9d415d29d546028e7d6afbb6b292becbf`: Reviewed S-FRAME-001 physical Surface syntax, both outcome frames, generic place operations, and shared Core and package admission.
 
 Interface review at `7d47d780ec737f8a0aedd98b4b0e47b88f67a8f4`: Reviewed integration at 7d47d780e: preserve S-MODULE-014 exact owner/result-origin checks and S-FRAME-001 physical frame admission; no overlapping semantic conflict resolution or Core ABI/grant change
+
+Interface review at `cc01a95494090f8f486f7afa1ce218a5266f1760`: Reviewed S-FRAME-001 direct destination and guard lowering together with S-MODULE-014 owning helper resolution. Both profiles share Core admission and preserve their respective entry, exit and ownership rules.
