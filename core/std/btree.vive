@@ -1323,45 +1323,25 @@ fn btree_range_next_back<K,V>(edit tree, edit range) -> pair
   invoke tree_range_step(.., 1, pair) ?
 
 # A full traversal knows its exact length without walking an arbitrary range.
-private record BTreeIter<K,V> anchored BTreeMap<K,V> front:TreeSide back:TreeSide first:word last:word left:word
+private record BTreeIter<K,V> anchored BTreeMap<K,V> range:BTreeRange<K,V> left:word
 
 fn btree_iter<K,V>(edit tree) -> iter:BTreeIter<K,V>@tree
-  let range:BTreeRange<K,V>@tree, count first last:word, front back:TreeSide
+  let range:BTreeRange<K,V>@tree, count:word
   invoke btree_read_len(tree, count) ?
   invoke btree_range_all(..) ?
-  unpack(range, front, back, first, last)
-  pack(iter, front, back, first, last, count)
+  pack(iter, range, count)
 
-fn btree_iter_len<K,V>(tree, edit iter:BTreeIter<K,V>@tree) -> n
-  with edit iter as front back first last left
-    n = left
+fn btree_iter_len<K,V>(tree, edit iter:BTreeIter<K,V>@tree) -> n = iter.left
 
 fn btree_iter_try_clone<K,V>(edit tree, edit iter:BTreeIter<K,V>@tree) -> copy:BTreeIter<K,V>@tree
-  let range other:BTreeRange<K,V>@tree
-  with edit iter as front back first last left
-    pack(range, front, back, first, last)
-    invoke btree_range_try_clone(.., other) else refused
-    n = left
-    unpack(other, front, back, first, last)
-    pack(copy, front, back, first, last, n)
-    unpack(range, front, back, first, last)
-    return
-    refused:
-    unpack(range, front, back, first, last)
-    fail
+  let other:BTreeRange<K,V>@tree
+  invoke btree_range_try_clone(tree, iter.range, other) ?
+  count = iter.left
+  pack(copy, other, count)
 
 private fn tree_iter_step<K,V>(edit tree, edit iter:BTreeIter<K,V>@tree, val reverse) -> pair
-  let range:BTreeRange<K,V>@tree
-  with edit iter as front back first last left
-    pack(range, front, back, first, last)
-    direction = reverse
-    invoke tree_range_step(.., direction, pair) else absent
-    left -%= 1
-    unpack(range, front, back, first, last)
-    return
-    absent:
-    unpack(range, front, back, first, last)
-    fail
+  invoke tree_range_step(tree, iter.range, reverse, pair) ?
+  sub(iter.left, iter.left, 1)
 
 fn btree_iter_next<K,V>(edit tree, edit iter:BTreeIter<K,V>@tree) -> pair
   invoke tree_iter_step(.., 0, pair) ?
