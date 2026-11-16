@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-fn ascii_skip_space(src:bytes, at:word, edit next:word)
+places src:bytes
+places at limit next value:word
+
+fn ascii_skip_space(src, at, edit next)
   size = src.len
   pos = at
   loop:
@@ -15,7 +18,7 @@ fn ascii_skip_space(src:bytes, at:word, edit next:word)
   done:
   next = pos
 
-private fn ascii_scan_uint(src:bytes, at limit saturate:word) -> next value overflow:word
+private fn ascii_scan_uint(src, at limit saturate:word) -> next value overflow:word
   size = src.len
   divmod(max_prefix, last_digit, limit, 10) ?
   pos = at
@@ -44,11 +47,11 @@ private fn ascii_scan_uint(src:bytes, at limit saturate:word) -> next value over
   fail
 
 # Consume the entire decimal field and report whether its value exceeded limit.
-fn ascii_uint(src:bytes, at limit:word) -> next value overflow:word
+fn ascii_uint(src, at limit) -> next value overflow:word
   next, value, overflow = ascii_scan_uint(src, at, limit, 1)?
 
 # Refuse at the first overflowing digit, leaving both outputs vacant.
-fn ascii_uint_exact(src:bytes, at limit:word) -> next value:word
+fn ascii_uint_exact(src, at limit) -> next value
   let overflow:word
   next, value, overflow = ascii_scan_uint(src, at, limit, 0)?
 
@@ -65,9 +68,34 @@ surface -> value {
 end
 
 # Require exactly one unsigned decimal field within the supplied bound.
-fn ascii_decimal(text:bytes, limit:word) -> value:word
+fn ascii_decimal(text:bytes, limit) -> value
   let end v:word
   n = text.len
   invoke ascii_uint_exact(text, 0, limit, end, v) ?
   guard end == n
   value = v
+
+# Decimal width includes the single digit for zero.
+fn ascii_decimal_width(value) -> digits:word
+  digits = 0
+  remaining = value
+  repeat
+    digits +%= 1
+    remaining /= 10
+  until remaining == 0
+
+# Write digits from right to left. A failed store can leave the suffix
+# already written by earlier iterations in the destination.
+fn ascii_write_decimal(dst:mutbytes, at value) -> end:word
+  stop, remaining = at, value
+  repeat
+    stop +%= 1
+    remaining /= 10
+  until remaining == 0
+  pos, remaining = stop, value
+  repeat
+    divmod(remaining, digit, remaining, 10) ?
+    pos -%= 1
+    dst[pos] = digit +% 48
+  until remaining == 0
+  return stop
