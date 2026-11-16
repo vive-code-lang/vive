@@ -13,7 +13,7 @@ surface frame {
   let cells:slots<K>, meta:owner, cap:word, mask:word, top:word, free:word;
   cap = 0;
   invoke chained_capacity_for(cap, reserve) else refused;
-  invoke chained_storage<K>(cells, meta, cap, mask) else refused;
+  invoke chained_storage(cells, meta, cap, mask) else refused;
   top = 0;
   free = 0;
   pack(set, cells, meta, mask, top, free);
@@ -23,1060 +23,706 @@ refused:
 }
 end
 
-proc set_len<K> in set:HashSet<K> n?:word ok set n err set
-surface frame {
-  let cells:slots<K>, meta:owner, mask:word, top:word, free:word;
-  unpack(set, cells, meta, mask, top, free);
-  slots.len(n, cells);
-  pack(set, cells, meta, mask, top, free);
-  return ok;
-}
-end
+fn set_len<K>(edit set:HashSet<K>) -> n:word
+  with edit set as cells meta mask top free
+    slots.len(n, cells)
 
-proc set_is_empty<K> in set:ref<HashSet<K>> empty?:word ok = empty err =
-surface frame {
-  let cells:ref<slots<K>>, count:word;
-  ref.field(cells, set, cells);
-  slots.len(count, cells);
-  drop(cells);
-  empty = count == 0;
-  return ok;
-}
-end
+fn set_is_empty<K>(edit set:ref<HashSet<K>>) -> empty:word
+  let cells:ref<slots<K>>
+  ref.field(cells, set, cells)
+  slots.len(count, cells)
+  drop(cells)
+  empty = count == 0
 
-proc set_capacity_ref<K> in set:ref<HashSet<K>> count?:word ok = count err =
-surface frame {
-  let cells:ref<slots<K>>;
-  ref.field(cells, set, cells);
-  slots.capacity(count, cells);
-  drop(cells);
-  return ok;
-}
-end
+fn set_capacity_ref<K>(edit set:ref<HashSet<K>>) -> count:word
+  let cells:ref<slots<K>>
+  ref.field(cells, set, cells)
+  slots.capacity(count, cells)
+  drop(cells)
 
 # Lookup cannot resume until all directory heads have been cleared.
-private proc set_zero_heads in meta:owner mask:word ok = err =
-surface frame {
-  let dirs:word, i:word;
-  dirs = mask +% 1;
-  i = 0;
-zero:
-  guard i < dirs else done;
-  owner.store(meta, i, 0) else refused;
-  i = i +% 1;
-  goto zero;
-done:
-  return ok;
-refused:
-  return err;
-}
-end
+private fn set_zero_heads(edit meta:owner, mask:word)
+  dirs = mask +% 1
+  i = 0
+  zero:
+  guard i < dirs else done
+  meta[i] = 0
+  i +%= 1
+  goto zero
+  done:
 
-proc set_clear<K> in set:HashSet<K> ok = err =
-surface frame {
-  let cells:slots<K>, meta:owner, mask:word, top:word, free:word, live:word;
-  unpack(set, cells, meta, mask, top, free);
-  slots.len(live, cells);
-  if live != 0 {
-    invoke sparse_clear<K>(cells) -> heads, heads;
-  heads:
-    invoke set_zero_heads(meta, mask) else broken;
-  }
-  top = 0;
-  free = 0;
-  pack(set, cells, meta, mask, top, free);
-  return ok;
-broken:
-  fault();
-}
-end
+fn set_clear<K>(edit set:HashSet<K>)
+  let cells:slots<K>, meta:owner, mask:word
+  unpack(set, cells, meta, mask, top, free)
+  slots.len(live, cells)
+  if live != 0
+    invoke sparse_clear(cells) either
+    invoke set_zero_heads(meta, mask) else broken
+  top = 0
+  free = 0
+  pack(set, cells, meta, mask, top, free)
+  return
+  broken:
+  fault()
 
-proc set_drop<K> in set:HashSet<K> ok - err -
-surface frame {
-  drop(set);
-  return ok;
-}
-end
+fn set_drop<K>(take set:HashSet<K>)
+  drop(set)
 
 # The incoming link is the directory head or the preceding slot's link. A miss
 # returns the zero link at the end, which insertion can fill directly.
-private proc set_chain_key<K> in cells:ref<slots<K>> meta:ref<owner> at:word slot?:word key?:ref<K>@cells ok = slot key err =
-surface frame {
-  let link:word, cap:word;
-  ref.load(link, meta, at) else no_directory;
-  guard link == 0 -> missing, resident;
-resident:
-  slot = link -% 1;
-  slots.borrow(key, cells, slot) else broken;
-  return ok;
-no_directory:
-  slots.capacity(cap, cells);
-  guard cap == 0 -> missing, broken;
-missing:
-  return err;
-broken:
-  fault();
-}
-end
+private fn set_chain_key<K>(edit cells:ref<slots<K>>, edit meta:ref<owner>, at:word) -> slot:word, key:ref<K>@cells
+  let link:word
+  ref.load(link, meta, at) else no_directory
+  guard link != 0 else missing
+  slot = link -% 1
+  slots.borrow(key, cells, slot) else broken
+  return
+  no_directory:
+  slots.capacity(cap, cells)
+  guard cap == 0 else broken
+  missing:
+  fail
+  broken:
+  fault()
 
-private proc set_find_ref<K> in cells:ref<slots<K>> meta:ref<owner> mask:word query:ref<K> hash:word pred?:word idx?:word resident?:ref<K>@cells ok = pred idx resident err = pred
-surface frame {
-  let dirs:word, matches:word;
-  dirs = mask +% 1;
-  pred = hash & mask;
-probe:
-  invoke set_chain_key<K>(cells, meta, pred, idx, resident) ?;
-  ref.eq(matches, resident, query);
-  if matches != 1 {
-    drop(resident);
-    pred = dirs +% idx;
-    drop(idx);
-    goto probe;
-  }
-  return ok;
-}
-end
+private fn set_find_ref<K>(edit cells:ref<slots<K>>, edit meta:ref<owner>, mask:word, edit query:ref<K>, hash:word) -> pred idx:word, resident:ref<K>@cells ! pred
+  let matches:word
+  dirs = mask +% 1
+  pred = hash & mask
+  probe:
+  invoke set_chain_key(cells, meta, pred, idx, resident) ?
+  ref.eq(matches, resident, query)
+  if matches != 1
+    drop(resident)
+    pred = dirs +% idx
+    drop(idx)
+    goto probe
 
-private proc set_find<K> in cells:slots<K> meta:owner mask:word item:K hash:word pred?:word idx?:word ok = pred idx err = pred
-surface frame {
-  let view:ref<slots<K>>, links:ref<owner>, query:ref<K>, resident:ref<K>;
-  ref.local(view, cells);
-  ref.local(links, meta);
-  ref.local(query, item);
-  invoke set_find_ref<K>(view, links, mask, query, hash, pred, idx, resident) ?;
-  return ok;
-}
-end
+private fn set_find<K>(edit cells:slots<K>, edit meta:owner, mask:word, edit item:K, hash:word) -> pred idx:word ! pred
+  let view:ref<slots<K>>, links:ref<owner>, query resident:ref<K>
+  ref.local(view, cells)
+  ref.local(links, meta)
+  ref.local(query, item)
+  invoke set_find_ref(view, links, mask, query, hash, pred, idx, resident) ?
 
 # Allocate both replacements before taking any key. A walk in physical order
 # preserves the relative visit order while compacting holes left by removals.
-private proc set_rehash<K> in cells:slots<K> meta:owner mask:word top:word free:word next_cap:word ok = err =
-surface frame {
-  let fresh:slots<K>, nextmeta:owner, cap:word, dirs:word, newmask:word, i:word, out:word, link:word, prev:word, head:word, hash:word, at:word, key:K;
-  slots.capacity(cap, cells);
-  if next_cap != cap {
-    invoke chained_storage<K>(fresh, nextmeta, next_cap, newmask) else refused;
-    dirs = newmask +% 1;
-    i = 0;
-    out = 0;
-    while i < top {
-      slots.take(cells, i, key) else advance;
-      value.hash(hash, key);
-      slots.put(fresh, out, key) else broken_key;
-      head = hash & newmask;
-      owner.load(prev, nextmeta, head) else broken;
-      link = out +% 1;
-      owner.store(nextmeta, head, link) else broken;
-      at = dirs +% out;
-      owner.store(nextmeta, at, prev) else broken;
-      out = out +% 1;
-    advance:
-      i = i +% 1;
-    }
-    slots.release_empty(cells) else broken;
-    drop(meta);
-    move(fresh, cells);
-    move(nextmeta, meta);
-    mask = newmask;
-    top = out;
-    free = 0;
-  }
-  return ok;
-refused:
-  return err;
-broken:
-  fault();
-broken_key:
-  fault();
-}
-end
+private fn set_rehash<K>(edit cells:slots<K>, edit meta:owner, edit mask top free:word, next_cap:word)
+  let fresh:slots<K>, nextmeta:owner, newmask prev hash:word, key:K
+  slots.capacity(cap, cells)
+  if next_cap != cap
+    invoke chained_storage(fresh, nextmeta, next_cap, newmask) else refused
+    dirs = newmask +% 1
+    i = 0
+    out = 0
+    while i < top
+      slots.take(cells, i, key) else advance
+      value.hash(hash, key)
+      slots.put(fresh, out, key) else broken_key
+      head = hash & newmask
+      owner.load(prev, nextmeta, head) else broken
+      link = out +% 1
+      owner.store(nextmeta, head, link) else broken
+      at = dirs +% out
+      owner.store(nextmeta, at, prev) else broken
+      out +%= 1
+      advance:
+      i +%= 1
+    slots.release_empty(cells) else broken
+    drop(meta)
+    move(fresh, cells)
+    move(nextmeta, meta)
+    mask = newmask
+    top = out
+    free = 0
+  return
+  refused:
+  fail
+  broken:
+  fault()
+  broken_key:
+  fault()
 
-proc set_reserve<K> in set:HashSet<K> additional:word ok = err =
-surface frame {
-  let cells:slots<K>, meta:owner, mask:word, top:word, free:word, live:word, need:word, cap:word;
-  unpack(set, cells, meta, mask, top, free);
-  slots.len(live, cells);
-  need = live +% additional;
-  guard need < live -> refused, size;
-size:
-  slots.capacity(cap, cells);
-  invoke chained_capacity_for(cap, need) else refused;
-  invoke set_rehash<K>(cells, meta, mask, top, free, cap) else refused;
-  pack(set, cells, meta, mask, top, free);
-  return ok;
-refused:
-  pack(set, cells, meta, mask, top, free);
-  return err;
-}
-end
+fn set_reserve<K>(edit set:HashSet<K>, additional:word)
+  with edit set as cells meta mask top free
+    slots.len(live, cells)
+    need = live +% additional
+    guard need >= live
+    slots.capacity(cap, cells)
+    invoke chained_capacity_for(cap, need) ?
+    invoke set_rehash(cells, meta, mask, top, free, cap) ?
 
-proc set_shrink_to<K> in set:HashSet<K> minimum:word ok = err =
-surface frame {
-  let cells:slots<K>, meta:owner, mask:word, top:word, free:word, live:word, need:word, cap:word;
-  unpack(set, cells, meta, mask, top, free);
-  slots.capacity(cap, cells);
-  if !(cap <= minimum) {
-    slots.len(live, cells);
-    select.lt(need, live, minimum, minimum, live);
-    cap = 0;
-    invoke chained_capacity_for(cap, need) else refused;
-    invoke set_rehash<K>(cells, meta, mask, top, free, cap) else refused;
-  }
-  pack(set, cells, meta, mask, top, free);
-  return ok;
-refused:
-  pack(set, cells, meta, mask, top, free);
-  return err;
-}
-end
+fn set_shrink_to<K>(edit set:HashSet<K>, minimum:word)
+  with edit set as cells meta mask top free
+    slots.capacity(cap, cells)
+    if cap > minimum
+      slots.len(live, cells)
+      select.lt(need, live, minimum, minimum, live)
+      cap = 0
+      invoke chained_capacity_for(cap, need) ?
+      invoke set_rehash(cells, meta, mask, top, free, cap) ?
 
-proc set_shrink_to_fit<K> in set:HashSet<K> ok = err =
-surface frame {
-  invoke set_shrink_to<K>(set, 0) ?;
-  return ok;
-}
-end
+fn set_shrink_to_fit<K>(edit set:HashSet<K>)
+  invoke set_shrink_to(set, 0) ?
 
-proc set_contains<K> in set:HashSet<K> query:K found?:word ok set query found err set query
-surface frame {
-  let cells:slots<K>, meta:owner, mask:word, top:word, free:word, hash:word, pred:word, i:word;
-  unpack(set, cells, meta, mask, top, free);
-  value.hash(hash, query);
-  invoke set_find<K>(cells, meta, mask, query, hash, pred, i) -> present, missing;
-present:
-  found = 1;
-  goto done;
-missing:
-  found = 0;
-done:
-  pack(set, cells, meta, mask, top, free);
-  return ok;
-}
-end
+fn set_contains<K>(edit set:HashSet<K>, edit query:K) -> found:word
+  let hash pred i:word
+  with edit set as cells meta mask top free
+    value.hash(hash, query)
+    invoke set_find(cells, meta, mask, query, hash, pred, i) -> present, missing
+    present:
+    found = 1
+    goto done
+    missing:
+    found = 0
+    done:
 
-proc set_insert<K> in set:HashSet<K> item:K inserted?:word ok set inserted err set item
-surface frame {
-  let cells:slots<K>, meta:owner, mask:word, top:word, free:word, hash:word, pred:word, i:word, dirs:word, cap:word, link:word, at:word, follow:word, growth:word;
-  unpack(set, cells, meta, mask, top, free);
-  value.hash(hash, item);
-  invoke set_find<K>(cells, meta, mask, item, hash, pred, i) -> duplicate, absent;
-duplicate:
-  drop(item);
-  inserted = 0;
-  goto done;
-absent:
-  follow = 0;
-  if free != 0 {
-    i = free -% 1;
-    dirs = mask +% 1;
-    at = dirs +% i;
-    owner.load(free, meta, at) else broken_item;
-    goto put;
-  }
-  slots.capacity(cap, cells);
-  if !(top < cap) {
-    growth = 2;
-    invoke chained_capacity_grow(cap, growth) else refused;
-    invoke set_rehash<K>(cells, meta, mask, top, free, cap) else refused;
+fn set_insert<K>(edit set:HashSet<K>, take item:K) -> inserted:word ! item
+  let cells:slots<K>, meta:owner, mask top free hash:word
+  unpack(set, cells, meta, mask, top, free)
+  value.hash(hash, item)
+  invoke set_find(cells, meta, mask, item, hash, pred, i) -> duplicate, absent
+  duplicate:
+  drop(item)
+  inserted = 0
+  goto done
+  absent:
+  follow = 0
+  if free != 0
+    i = free -% 1
+    dirs = mask +% 1
+    at = dirs +% i
+    owner.load(free, meta, at) else broken_item
+    goto put
+  slots.capacity(cap, cells)
+  if top >= cap
+    growth = 2
+    invoke chained_capacity_grow(cap, growth) else refused
+    invoke set_rehash(cells, meta, mask, top, free, cap) else refused
     # Prior pred belongs to the old directory. Prepend to the new head instead.
-    pred = hash & mask;
-    owner.load(follow, meta, pred) else broken_item;
-  }
-  i = top;
-  top = top +% 1;
-  dirs = mask +% 1;
-  at = dirs +% i;
-put:
-  owner.store(meta, at, follow) else broken_item;
-  link = i +% 1;
-  owner.store(meta, pred, link) else broken_item;
-  slots.put(cells, i, item) else broken_item;
-  inserted = 1;
-done:
-  pack(set, cells, meta, mask, top, free);
-  return ok;
-refused:
-  pack(set, cells, meta, mask, top, free);
-  return err;
-broken_item:
-  fault();
-}
-end
+    pred = hash & mask
+    owner.load(follow, meta, pred) else broken_item
+  i = top
+  top +%= 1
+  dirs = mask +% 1
+  at = dirs +% i
+  put:
+  owner.store(meta, at, follow) else broken_item
+  link = i +% 1
+  owner.store(meta, pred, link) else broken_item
+  slots.put(cells, i, item) else broken_item
+  inserted = 1
+  done:
+  pack(set, cells, meta, mask, top, free)
+  return
+  refused:
+  pack(set, cells, meta, mask, top, free)
+  fail
+  broken_item:
+  fault()
 
 # Replacement keeps the original chain link. The caller receives the displaced
 # resident on a hit or its own candidate if an insertion cannot grow.
 private record HashSetReturned<K> replaced:word key:K
 
-proc set_replace<K> in set:HashSet<K> key:K returned?:HashSetReturned<K> ok set err set returned
-surface frame {
-  let cells:slots<K>, meta:owner, mask:word, top:word, free:word, hash:word, pred:word, i:word, old:K, replaced:word, inserted:word, cap:word, at:word, link:word;
-  unpack(set, cells, meta, mask, top, free);
-  value.hash(hash, key);
-  invoke set_find<K>(cells, meta, mask, key, hash, pred, i) else absent;
-  slots.take(cells, i, old) else broken;
-  slots.put(cells, i, key) else broken_old;
-  pack(set, cells, meta, mask, top, free);
-  replaced = 1;
-  pack(returned, replaced, old);
-  return err;
-absent:
+fn set_replace<K>(edit set:HashSet<K>, take key:K) ! returned:HashSetReturned<K>
+  let cells:slots<K>, meta:owner, mask:word, top:word, free:word, hash:word, pred:word, i:word, old:K, replaced:word, inserted:word, cap:word, at:word, link:word
+  unpack(set, cells, meta, mask, top, free)
+  value.hash(hash, key)
+  invoke set_find(cells, meta, mask, key, hash, pred, i) else absent
+  slots.take(cells, i, old) else broken
+  slots.put(cells, i, key) else broken_old
+  pack(set, cells, meta, mask, top, free)
+  replaced = 1
+  pack(returned, replaced, old)
+  fail
+  absent:
   # The miss already located the zero link. With spare dense storage,
   # install the key there without walking the same bucket a second time.
-  guard free == 0 else insert;
-  slots.capacity(cap, cells);
-  guard top < cap else insert;
-  at = mask +% 1;
-  at = at +% top;
-  owner.store(meta, at, 0) else broken;
-  link = top +% 1;
-  owner.store(meta, pred, link) else broken;
-  slots.put(cells, top, key) else broken;
-  top = link;
-  pack(set, cells, meta, mask, top, free);
-  return ok;
-insert:
-  pack(set, cells, meta, mask, top, free);
-  invoke set_insert<K>(set, key, inserted) else refused;
-  return ok;
-refused:
-  replaced = 0;
-  pack(returned, replaced, key);
-  return err;
-broken:
-  fault();
-broken_old:
-  fault();
-}
-end
+  guard free == 0 else insert
+  slots.capacity(cap, cells)
+  guard top < cap else insert
+  at = mask +% 1
+  at = at +% top
+  owner.store(meta, at, 0) else broken
+  link = top +% 1
+  owner.store(meta, pred, link) else broken
+  slots.put(cells, top, key) else broken
+  top = link
+  pack(set, cells, meta, mask, top, free)
+  return
+  insert:
+  pack(set, cells, meta, mask, top, free)
+  invoke set_insert(set, key, inserted) else refused
+  return
+  refused:
+  replaced = 0
+  pack(returned, replaced, key)
+  fail
+  broken:
+  fault()
+  broken_old:
+  fault()
 
-proc set_replace_result<K> in returned:HashSetReturned<K> key?:K ok key err key
-surface frame {
-  let replaced:word;
-  unpack(returned, replaced, key);
-  if replaced != 0 {
-    return ok;
-  }
-  return err;
-}
-end
+fn set_replace_result<K>(take returned:HashSetReturned<K>) -> key:K ! key
+  let replaced:word
+  unpack(returned, replaced, key)
+  if replaced != 0
+    return
+  fail
 
 # A bucket or preceding slot points to this resident. Replace that link with
 # its successor, then put the vacant slot on the free list.
-private proc set_unlink_at<K> in cells:slots<K> meta:owner free:word pred:word slot:word link_cell:word key?:K ok = key err =
-surface frame {
-  let follow:word;
-  owner.load(follow, meta, link_cell) else broken;
-  owner.store(meta, pred, follow) else broken;
-  owner.store(meta, link_cell, free) else broken;
-  free = slot +% 1;
-  slots.take(cells, slot, key) else broken;
-  return ok;
-broken:
-  fault();
-}
-end
+private fn set_unlink_at<K>(edit cells:slots<K>, edit meta:owner, edit free:word, pred:word, edit slot:word, link_cell:word) -> key:K
+  let follow:word
+  owner.load(follow, meta, link_cell) else broken
+  owner.store(meta, pred, follow) else broken
+  owner.store(meta, link_cell, free) else broken
+  free = slot +% 1
+  slots.take(cells, slot, key) else broken
+  return
+  broken:
+  fault()
 
-private proc set_take_at<K> in set:HashSet<K> pred:word slot:word stored?:K ok = stored err =
-surface frame {
-  let cells:slots<K>, meta:owner, mask:word, top:word, free:word, at:word;
-  unpack(set, cells, meta, mask, top, free);
-  at = mask +% 1;
-  at = at +% slot;
-  invoke set_unlink_at<K>(cells, meta, free, pred, slot, at, stored) else broken;
-  pack(set, cells, meta, mask, top, free);
-  return ok;
-broken:
-  fault();
-}
-end
+private fn set_take_at<K>(edit set:HashSet<K>, pred:word, edit slot:word) -> stored:K
+  let cells:slots<K>, meta:owner, mask top free:word
+  unpack(set, cells, meta, mask, top, free)
+  at = mask +% 1 +% slot
+  invoke set_unlink_at(cells, meta, free, pred, slot, at, stored) else broken
+  pack(set, cells, meta, mask, top, free)
+  return
+  broken:
+  fault()
 
-proc set_take<K> in set:HashSet<K> query:K stored?:K ok = stored err =
-surface frame {
-  let needle:ref<K>;
-  ref.local(needle, query);
-  invoke set_take_ref<K>(set, needle, stored) ?;
-  return ok;
-}
-end
+fn set_take<K>(edit set:HashSet<K>, edit query:K) -> stored:K
+  let needle:ref<K>
+  ref.local(needle, query)
+  invoke set_take_ref(set, needle, stored) ?
 
-proc set_erase<K> in set:HashSet<K> query:K ok = err =
-surface frame {
-  let needle:ref<K>;
-  ref.local(needle, query);
-  invoke set_erase_ref<K>(set, needle) ?;
-  return ok;
-}
-end
+fn set_erase<K>(edit set:HashSet<K>, edit query:K)
+  let needle:ref<K>
+  ref.local(needle, query)
+  invoke set_erase_ref(set, needle) ?
 
 # The cursor owns the collection. A live visit owns the resident temporarily,
 # so no client can mutate the arena before restoring the same slot.
 private record HashSetCursor<K> set:HashSet<K> next:word
 private record HashSetVisit<K> cursor:HashSetCursor<K> slot:word read key:K
 
-proc set_cursor<K> in set:HashSet<K> cursor?:HashSetCursor<K> ok cursor err set
-surface frame {
-  let next:word;
-  next = 0;
-  pack(cursor, set, next);
-  return ok;
-}
-end
+fn set_cursor<K>(take set:HashSet<K>) -> cursor:HashSetCursor<K> ! set
+  next = 0
+  pack(cursor, set, next)
 
-proc set_cursor_next<K> in cursor:HashSetCursor<K> visit?:HashSetVisit<K> ok visit err cursor
-surface frame {
-  let set:HashSet<K>, cells:slots<K>, meta:owner, mask:word, top:word, free:word, i:word, pos:word, key:K;
-  unpack(cursor, set, i);
-  unpack(set, cells, meta, mask, top, free);
-scan:
-  guard i < top else end_of_set;
-  pos = i;
-  i = i +% 1;
-  slots.take(cells, pos, key) else scan;
-  pack(set, cells, meta, mask, top, free);
-  pack(cursor, set, i);
-  pack(visit, cursor, pos, key);
-  return ok;
-end_of_set:
-  pack(set, cells, meta, mask, top, free);
-  pack(cursor, set, i);
-  return err;
-}
-end
+fn set_cursor_next<K>(take cursor:HashSetCursor<K>) -> visit:HashSetVisit<K> ! cursor
+  let set:HashSet<K>, cells:slots<K>, meta:owner, mask top free i:word, key:K
+  unpack(cursor, set, i)
+  unpack(set, cells, meta, mask, top, free)
+  scan:
+  guard i < top else end_of_set
+  pos = i
+  i +%= 1
+  slots.take(cells, pos, key) else scan
+  pack(set, cells, meta, mask, top, free)
+  pack(cursor, set, i)
+  pack(visit, cursor, pos, key)
+  return
+  end_of_set:
+  pack(set, cells, meta, mask, top, free)
+  pack(cursor, set, i)
+  fail
 
-proc set_visit_close<K> in visit:HashSetVisit<K> cursor?:HashSetCursor<K> ok cursor err visit
-surface frame {
-  let set:HashSet<K>, cells:slots<K>, meta:owner, mask:word, top:word, free:word, i:word, pos:word, key:K;
-  unpack(visit, cursor, pos, key);
-  unpack(cursor, set, i);
-  unpack(set, cells, meta, mask, top, free);
-  slots.put(cells, pos, key) else retained;
-  pack(set, cells, meta, mask, top, free);
-  pack(cursor, set, i);
-  return ok;
-retained:
-  pack(set, cells, meta, mask, top, free);
-  pack(cursor, set, i);
-  pack(visit, cursor, pos, key);
-  return err;
-}
-end
+fn set_visit_close<K>(take visit:HashSetVisit<K>) -> cursor:HashSetCursor<K> ! visit
+  let set:HashSet<K>, cells:slots<K>, meta:owner, mask top free i:word
+  with move visit as cursor pos key
+    unpack(cursor, set, i)
+    unpack(set, cells, meta, mask, top, free)
+    slots.put(cells, pos, key) else retained
+    pack(set, cells, meta, mask, top, free)
+    pack(cursor, set, i)
+    return
+    retained:
+    pack(set, cells, meta, mask, top, free)
+    pack(cursor, set, i)
+    fail
 
-proc set_cursor_close<K> in cursor:HashSetCursor<K> set?:HashSet<K> ok set err cursor
-surface frame {
-  let next:word;
-  unpack(cursor, set, next);
-  return ok;
-}
-end
+fn set_cursor_close<K>(take cursor:HashSetCursor<K>) -> set:HashSet<K> ! cursor
+  let next:word
+  unpack(cursor, set, next)
 
 # A predicate scan owns the set. Its probe lends the key from the actual slot.
 # Keeping advances the predecessor. Taking leaves it pointing at the successor.
 private record HashSetFilter<K> set:HashSet<K> bucket:word pred:word
 private record HashSetProbe<K> scan:HashSetFilter<K> slot:word link_cell:word
 
-proc set_filter<K> in set:HashSet<K> scan?:HashSetFilter<K> ok scan err set
-surface frame {
-  let cells:slots<K>, meta:owner, mask:word, top:word, free:word, live:word, bucket:word, pred:word;
-  unpack(set, cells, meta, mask, top, free);
-  slots.len(live, cells);
-  bucket = mask +% 1;
-  select.eq(bucket, live, 0, bucket, 0);
-  pred = bucket;
-  pack(set, cells, meta, mask, top, free);
-  pack(scan, set, bucket, pred);
-  return ok;
-}
-end
+fn set_filter<K>(take set:HashSet<K>) -> scan:HashSetFilter<K> ! set
+  let cells:slots<K>, meta:owner, mask top free:word
+  unpack(set, cells, meta, mask, top, free)
+  slots.len(live, cells)
+  bucket = mask +% 1
+  select.eq(bucket, live, 0, bucket, 0)
+  pred = bucket
+  pack(set, cells, meta, mask, top, free)
+  pack(scan, set, bucket, pred)
 
-proc set_filter_next<K> in scan:HashSetFilter<K> probe?:HashSetProbe<K> ok probe err scan
-surface frame {
-  let set:HashSet<K>, cells:slots<K>, meta:owner, mask:word, top:word, free:word, bucket:word, pred:word, dirs:word, link:word, slot:word, link_cell:word;
-  unpack(scan, set, bucket, pred);
-  unpack(set, cells, meta, mask, top, free);
-  dirs = mask +% 1;
-seek:
-  guard bucket < dirs else exhausted;
-  owner.load(link, meta, pred) else broken;
-  if link == 0 {
-    bucket = bucket +% 1;
-    pred = bucket;
-    goto seek;
-  }
-  slot = link -% 1;
-  link_cell = dirs +% slot;
-  pack(set, cells, meta, mask, top, free);
-  pack(scan, set, bucket, pred);
-  pack(probe, scan, slot, link_cell);
-  return ok;
-exhausted:
-  pack(set, cells, meta, mask, top, free);
-  pack(scan, set, bucket, pred);
-  return err;
-broken:
-  fault();
-}
-end
+fn set_filter_next<K>(take scan:HashSetFilter<K>) -> probe:HashSetProbe<K> ! scan
+  let set:HashSet<K>, cells:slots<K>, meta:owner, mask top free bucket link:word
+  unpack(scan, set, bucket, pred)
+  unpack(set, cells, meta, mask, top, free)
+  dirs = mask +% 1
+  seek:
+  guard bucket < dirs else exhausted
+  owner.load(link, meta, pred) else broken
+  if link == 0
+    bucket +%= 1
+    pred = bucket
+    goto seek
+  slot = link -% 1
+  link_cell = dirs +% slot
+  pack(set, cells, meta, mask, top, free)
+  pack(scan, set, bucket, pred)
+  pack(probe, scan, slot, link_cell)
+  return
+  exhausted:
+  pack(set, cells, meta, mask, top, free)
+  pack(scan, set, bucket, pred)
+  fail
+  broken:
+  fault()
 
-proc set_filter_item<K> in probe:ref<HashSetProbe<K>> item?:ref<K>@probe ok = item err =
-surface frame {
-  let scan:ref<HashSetFilter<K>>, set:ref<HashSet<K>>, cells:ref<slots<K>>, index:ref<word>, at:word;
-  ref.field(scan, probe, scan);
-  ref.field(set, scan, set);
-  ref.field(cells, set, cells);
-  ref.field(index, probe, slot);
-  ref.word(at, index);
-  drop(index);
-  slots.borrow(item, cells, at) else broken;
-  drop(cells);
-  drop(set);
-  drop(scan);
-  return ok;
-broken:
-  fault();
-}
-end
+fn set_filter_item<K>(edit probe:ref<HashSetProbe<K>>) -> item:ref<K>@probe
+  let scan:ref<HashSetFilter<K>>, set:ref<HashSet<K>>, cells:ref<slots<K>>, index:ref<word>, at:word
+  ref.field(scan, probe, scan)
+  ref.field(set, scan, set)
+  ref.field(cells, set, cells)
+  ref.field(index, probe, slot)
+  ref.word(at, index)
+  drop(index)
+  slots.borrow(item, cells, at) else broken
+  drop cells, set, scan
+  return
+  broken:
+  fault()
 
-proc set_filter_keep<K> in probe:HashSetProbe<K> scan?:HashSetFilter<K> ok scan err scan
-surface frame {
-  let set:HashSet<K>, bucket:word, pred:word, slot:word, link_cell:word;
-  unpack(probe, scan, slot, link_cell);
-  unpack(scan, set, bucket, pred);
-  pack(scan, set, bucket, link_cell);
-  return ok;
-}
-end
+fn set_filter_keep<K>(take probe:HashSetProbe<K>) -> scan:HashSetFilter<K> ! scan
+  let set:HashSet<K>, bucket pred slot link_cell:word
+  unpack(probe, scan, slot, link_cell)
+  unpack(scan, set, bucket, pred)
+  pack(scan, set, bucket, link_cell)
 
-proc set_filter_take<K> in probe:HashSetProbe<K> scan?:HashSetFilter<K> item?:K ok scan item err probe
-surface frame {
-  let set:HashSet<K>, cells:slots<K>, meta:owner, mask:word, top:word, free:word, bucket:word, pred:word, slot:word, link_cell:word;
-  unpack(probe, scan, slot, link_cell);
-  unpack(scan, set, bucket, pred);
-  unpack(set, cells, meta, mask, top, free);
-  invoke set_unlink_at<K>(cells, meta, free, pred, slot, link_cell, item) else broken;
-  pack(set, cells, meta, mask, top, free);
-  pack(scan, set, bucket, pred);
-  return ok;
-broken:
-  fault();
-}
-end
+fn set_filter_take<K>(take probe:HashSetProbe<K>) -> scan:HashSetFilter<K>, item:K ! probe
+  let set:HashSet<K>, cells:slots<K>, meta:owner, mask top free bucket pred slot link_cell:word
+  unpack(probe, scan, slot, link_cell)
+  unpack(scan, set, bucket, pred)
+  unpack(set, cells, meta, mask, top, free)
+  invoke set_unlink_at(cells, meta, free, pred, slot, link_cell, item) else broken
+  pack(set, cells, meta, mask, top, free)
+  pack(scan, set, bucket, pred)
+  return
+  broken:
+  fault()
 
-proc set_filter_close<K> in scan:HashSetFilter<K> set?:HashSet<K> ok set err set
-surface frame {
-  let bucket:word, pred:word;
-  unpack(scan, set, bucket, pred);
-  return ok;
-}
-end
+fn set_filter_close<K>(take scan:HashSetFilter<K>) -> set:HashSet<K> ! set
+  let bucket pred:word
+  unpack(scan, set, bucket, pred)
 
 # Lazy binary operations keep both arenas alive. The first pass visits the
 # left set; union and symmetric difference then visit right-only keys.
 private record HashSetAlgebra<K> active:HashSetCursor<K> other:HashSet<K> mode:word phase:word
 private record HashSetAlgebraVisit<K> read item:HashSetVisit<K> other:HashSet<K> mode:word phase:word
 
-private proc set_algebra_open<K> in left:HashSet<K> right:HashSet<K> mode:word iter?:HashSetAlgebra<K> ok mode iter err =
-surface frame {
-  let cur:HashSetCursor<K>, copy:word, phase:word;
-  invoke set_cursor<K>(left, cur) else refused;
-  copy = mode;
-  phase = 0;
-  pack(iter, cur, right, copy, phase);
-  return ok;
-refused:
-  return err;
-}
-end
+private fn set_algebra_open<K>(take left right:HashSet<K>, mode:word) -> iter:HashSetAlgebra<K> ! left right
+  let cur:HashSetCursor<K>
+  invoke set_cursor(left, cur) ?
+  copy = mode
+  phase = 0
+  pack(iter, cur, right, copy, phase)
 
-private proc set_visit_in<K> in item:HashSetVisit<K> other:HashSet<K> found?:word ok = found err =
-surface frame {
-  let cur:HashSetCursor<K>, pos:word, key:K;
-  unpack(item, cur, pos, key);
-  invoke set_contains<K>(other, key, found) else retained;
-  pack(item, cur, pos, key);
-  return ok;
-retained:
-  pack(item, cur, pos, key);
-  return err;
-}
-end
+private fn set_visit_in<K>(edit item:HashSetVisit<K>, edit other:HashSet<K>) -> found:word
+  with edit item as cur pos key
+    invoke set_contains(other, key, found) ?
 
-proc set_algebra_next<K> in iter:HashSetAlgebra<K> visit?:HashSetAlgebraVisit<K> ok visit err iter
-surface frame {
-  let cur:HashSetCursor<K>, other:HashSet<K>, first:HashSet<K>, mode:word, phase:word, item:HashSetVisit<K>, found:word;
-  unpack(iter, cur, other, mode, phase);
-scan:
-  invoke set_cursor_next<K>(cur, item) else boundary;
-  guard mode == 0 -> union, filter;
-union:
-  guard phase == 0 -> emit, filter;
-filter:
-  invoke set_visit_in<K>(item, other, found) else broken_item;
-  if mode == 1 {
-    guard found == 1 -> emit, skip;
-  }
-  guard found == 0 -> emit, skip;
-skip:
-  drop(found);
-  invoke set_visit_close<K>(item, cur) else broken_item;
-  goto scan;
-emit:
-  pack(visit, item, other, mode, phase);
-  return ok;
-boundary:
-  guard phase == 0 else exhausted;
-  if mode != 0 {
-    guard mode == 3 else exhausted;
-  }
-  invoke set_cursor_close<K>(cur, first) else broken_cur;
-  invoke set_cursor<K>(other, cur) else broken_switch;
-  move(first, other);
-  phase = 1;
-  goto scan;
-exhausted:
-  pack(iter, cur, other, mode, phase);
-  return err;
-broken_item:
-  fault();
-broken_cur:
-  fault();
-broken_switch:
-  fault();
-}
-end
+fn set_algebra_next<K>(take iter:HashSetAlgebra<K>) -> visit:HashSetAlgebraVisit<K> ! iter
+  let first:HashSet<K>, found:word, item:HashSetVisit<K>
+  with move iter as cur other mode phase
+    scan:
+    invoke set_cursor_next(cur, item) else boundary
+    guard mode == 0 else filter
+    guard phase != 0 else emit
+    filter:
+    invoke set_visit_in(item, other, found) else broken_item
+    if mode == 1
+      guard found == 1 -> emit, skip
+    guard found != 0 else emit
+    skip:
+    drop(found)
+    invoke set_visit_close(item, cur) else broken_item
+    goto scan
+    emit:
+    pack(visit, item, other, mode, phase)
+    return
+    boundary:
+    guard phase == 0 else exhausted
+    if mode != 0
+      guard mode == 3 else exhausted
+    invoke set_cursor_close(cur, first) else broken_cur
+    invoke set_cursor(other, cur) else broken_switch
+    move(first, other)
+    phase = 1
+    goto scan
+    exhausted:
+    fail
+    broken_item:
+    fault()
+    broken_cur:
+    fault()
+    broken_switch:
+    fault()
 
-proc set_algebra_visit_close<K> in visit:HashSetAlgebraVisit<K> iter?:HashSetAlgebra<K> ok iter err visit
-surface frame {
-  let item:HashSetVisit<K>, other:HashSet<K>, mode:word, phase:word, cur:HashSetCursor<K>;
-  unpack(visit, item, other, mode, phase);
-  invoke set_visit_close<K>(item, cur) else retained;
-  pack(iter, cur, other, mode, phase);
-  return ok;
-retained:
-  pack(visit, item, other, mode, phase);
-  return err;
-}
-end
+fn set_algebra_visit_close<K>(take visit:HashSetAlgebraVisit<K>) -> iter:HashSetAlgebra<K> ! visit
+  let cur:HashSetCursor<K>
+  with move visit as item other mode phase
+    invoke set_visit_close(item, cur) ?
+    pack(iter, cur, other, mode, phase)
 
-proc set_algebra_close<K> in iter:HashSetAlgebra<K> left?:HashSet<K> right?:HashSet<K> ok left right err iter
-surface frame {
-  let cur:HashSetCursor<K>, other:HashSet<K>, mode:word, phase:word;
-  unpack(iter, cur, other, mode, phase);
-  if phase == 0 {
-    invoke set_cursor_close<K>(cur, left) else retained;
-    move(other, right);
-    return ok;
-  }
-  invoke set_cursor_close<K>(cur, right) else retained;
-  move(other, left);
-  return ok;
-retained:
-  pack(iter, cur, other, mode, phase);
-  return err;
-}
-end
+fn set_algebra_close<K>(take iter:HashSetAlgebra<K>) -> left right:HashSet<K> ! iter
+  with move iter as cur other mode phase
+    if phase == 0
+      invoke set_cursor_close(cur, left) ?
+      move(other, right)
+      return
+    invoke set_cursor_close(cur, right) ?
+    move(other, left)
 
-proc set_union<K> in left:HashSet<K> right:HashSet<K> iter?:HashSetAlgebra<K> ok iter err left right
-surface frame {
-  let mode:word;
-  mode = 0;
-  invoke set_algebra_open<K>(left, right, mode, iter) else retained;
-  return ok;
-retained:
-  return err;
-}
-end
-
-proc set_intersection<K> in left:HashSet<K> right:HashSet<K> iter?:HashSetAlgebra<K> ok iter err left right
-surface frame {
-  let mode:word;
-  mode = 1;
-  invoke set_algebra_open<K>(left, right, mode, iter) else retained;
-  return ok;
-retained:
-  return err;
-}
-end
-
-proc set_difference<K> in left:HashSet<K> right:HashSet<K> iter?:HashSetAlgebra<K> ok iter err left right
-surface frame {
-  let mode:word;
-  mode = 2;
-  invoke set_algebra_open<K>(left, right, mode, iter) else retained;
-  return ok;
-retained:
-  return err;
-}
-end
-
-proc set_symmetric_difference<K> in left:HashSet<K> right:HashSet<K> iter?:HashSetAlgebra<K> ok iter err left right
-surface frame {
-  let mode:word;
-  mode = 3;
-  invoke set_algebra_open<K>(left, right, mode, iter) else retained;
-  return ok;
-retained:
-  return err;
-}
-end
+static for (kind, value) in [(set_union, 0), (set_intersection, 1), (set_difference, 2), (set_symmetric_difference, 3)]
+  fn kind<K>(take left right:HashSet<K>) -> iter:HashSetAlgebra<K> ! left right
+    mode = value
+    invoke set_algebra_open(left, right, mode, iter) ?
 
 # Difference is empty for a subset, and intersection is empty for disjoint sets.
-private proc set_empty_relation<K> in left:HashSet<K> right:HashSet<K> mode:word result?:word ok = result err =
-surface frame {
-  let iter:HashSetAlgebra<K>, item:HashSetAlgebraVisit<K>;
-  invoke set_algebra_open<K>(left, right, mode, iter) else refused;
-  invoke set_algebra_next<K>(iter, item) else empty;
-  result = 0;
-  invoke set_algebra_visit_close<K>(item, iter) else broken_item;
-  goto finish;
-empty:
-  result = 1;
-finish:
-  invoke set_algebra_close<K>(iter, left, right) else broken_cursor;
-  return ok;
-refused:
-  return err;
-broken_item:
-  fault();
-broken_cursor:
-  fault();
-}
-end
+private fn set_empty_relation<K>(edit left right:HashSet<K>, mode:word) -> result:word
+  let iter:HashSetAlgebra<K>, item:HashSetAlgebraVisit<K>
+  invoke set_algebra_open(left, right, mode, iter) else refused
+  invoke set_algebra_next(iter, item) else empty
+  result = 0
+  invoke set_algebra_visit_close(item, iter) else broken_item
+  goto finish
+  empty:
+  result = 1
+  finish:
+  invoke set_algebra_close(iter, left, right) else broken_cursor
+  return
+  refused:
+  fail
+  broken_item:
+  fault()
+  broken_cursor:
+  fault()
 
-proc set_is_subset<K> in left:HashSet<K> right:HashSet<K> result?:word ok = result err =
-surface frame {
-  let a:word, b:word, mode:word;
-  invoke set_len<K>(left, a) else refused;
-  invoke set_len<K>(right, b) else refused;
-  guard a <= b else larger;
-  mode = 2;
-  invoke set_empty_relation<K>(left, right, mode, result) else refused;
-  return ok;
-larger:
-  result = 0;
-  return ok;
-refused:
-  return err;
-}
-end
+fn set_is_subset<K>(edit left right:HashSet<K>) -> result:word
+  let a b:word
+  invoke set_len(left, a) ?
+  invoke set_len(right, b) ?
+  guard a <= b else larger
+  mode = 2
+  invoke set_empty_relation(left, right, mode, result) ?
+  return
+  larger:
+  return 0
 
-proc set_is_superset<K> in left:HashSet<K> right:HashSet<K> result?:word ok = result err =
-surface frame {
-  invoke set_is_subset<K>(right, left, result) else refused;
-  return ok;
-refused:
-  return err;
-}
-end
+fn set_is_superset<K>(edit left right:HashSet<K>) -> result:word
+  invoke set_is_subset(right, left, result) ?
 
-proc set_is_disjoint<K> in left:HashSet<K> right:HashSet<K> result?:word ok = result err =
-surface frame {
-  let a:word, b:word, mode:word;
-  invoke set_len<K>(left, a) else refused;
-  invoke set_len<K>(right, b) else refused;
-  mode = 1;
-  if a <= b {
-    invoke set_empty_relation<K>(left, right, mode, result) else refused;
-    return ok;
-  }
-  invoke set_empty_relation<K>(right, left, mode, result) else refused;
-  return ok;
-refused:
-  return err;
-}
-end
+fn set_is_disjoint<K>(edit left right:HashSet<K>) -> result:word
+  let a b:word
+  invoke set_len(left, a) ?
+  invoke set_len(right, b) ?
+  mode = 1
+  if a <= b
+    invoke set_empty_relation(left, right, mode, result) ?
+    return
+  invoke set_empty_relation(right, left, mode, result) ?
 
-private proc set_parts<K> in set:ref<HashSet<K>> cells?:ref<slots<K>>@set meta?:ref<owner>@set mask?:word ok = cells meta mask err =
-surface frame {
-  let field:ref<word>;
-  ref.field(cells, set, cells);
-  ref.field(meta, set, meta);
-  ref.field(field, set, mask);
-  ref.word(mask, field);
-  return ok;
-}
-end
+private fn set_parts<K>(edit set:ref<HashSet<K>>) -> cells:ref<slots<K>>@set, meta:ref<owner>@set, mask:word
+  let field:ref<word>
+  ref.field(cells, set, cells)
+  ref.field(meta, set, meta)
+  ref.field(field, set, mask)
+  ref.word(mask, field)
 
-private proc set_lookup<K> in set:ref<HashSet<K>> query:ref<K> pred?:word idx?:word key?:ref<K>@set ok = pred idx key err =
-surface frame {
-  let cells:ref<slots<K>>, meta:ref<owner>, hash:word, mask:word;
-  invoke set_parts<K>(set, cells, meta, mask) ?;
-  ref.hash(hash, query);
-  invoke set_find_ref<K>(cells, meta, mask, query, hash, pred, idx, key) else missing;
-  return ok;
-missing:
-  drop(pred);
-  return err;
-}
-end
+private fn set_lookup<K>(edit set:ref<HashSet<K>>, edit query:ref<K>) -> pred idx:word, key:ref<K>@set
+  let cells:ref<slots<K>>, meta:ref<owner>, hash mask:word
+  invoke set_parts(set, cells, meta, mask) ?
+  ref.hash(hash, query)
+  invoke set_find_ref(cells, meta, mask, query, hash, pred, idx, key) else missing
+  return
+  missing:
+  drop(pred)
+  fail
 
-private proc set_lookup_bytes in set:ref<HashSet<PackedBytes>> query:bytes pred?:word idx?:word key?:ref<PackedBytes>@set ok = pred idx key err =
-surface frame {
-  let cells:ref<slots<PackedBytes>>, meta:ref<owner>, hash:word, mask:word, dirs:word, at:word, equal:word;
-  invoke packed_bytes_hash(query, hash) ?;
-  invoke set_parts<PackedBytes>(set, cells, meta, mask) ?;
-  at = hash & mask;
-  dirs = mask +% 1;
-probe:
-  invoke set_chain_key<PackedBytes>(cells, meta, at, idx, key) ?;
-  invoke packed_eq_bytes(key, query, equal) else invalid;
-  if equal != 1 {
-    drop(equal);
-    drop(key);
-    at = dirs +% idx;
-    drop(idx);
-    goto probe;
-  }
-  pred = at;
-  return ok;
-invalid:
-  drop(key);
-  drop(idx);
-  return err;
-}
-end
+private fn set_lookup_bytes(edit set:ref<HashSet<PackedBytes>>, edit query:bytes) -> pred idx:word, key:ref<PackedBytes>@set
+  let cells:ref<slots<PackedBytes>>, meta:ref<owner>, hash mask equal:word
+  hash = packed_bytes_hash(query)?
+  invoke set_parts(set, cells, meta, mask) ?
+  at = hash & mask
+  dirs = mask +% 1
+  probe:
+  invoke set_chain_key(cells, meta, at, idx, key) ?
+  invoke packed_eq_bytes(key, query, equal) else invalid
+  if equal != 1
+    drop(equal)
+    drop(key)
+    at = dirs +% idx
+    drop(idx)
+    goto probe
+  pred = at
+  return
+  invalid:
+  drop(key)
+  drop(idx)
+  fail
 
-proc set_get<K> in set:ref<HashSet<K>> query:ref<K> key?:ref<K>@set ok = key err =
-surface frame {
-  let pred:word, idx:word;
-  invoke set_lookup<K>(set, query, pred, idx, key) ?;
-  return ok;
-}
-end
+fn set_get<K>(edit set:ref<HashSet<K>>, edit query:ref<K>) -> key:ref<K>@set
+  let pred idx:word
+  invoke set_lookup(set, query, pred, idx, key) ?
 
-proc set_take_ref<K> in set:HashSet<K> query:ref<K> stored?:K ok = stored err =
-surface frame {
-  let view:ref<HashSet<K>>, key:ref<K>, pred:word, idx:word;
-  ref.local(view, set);
-  invoke set_lookup<K>(view, query, pred, idx, key) ?;
-  invoke set_take_at<K>(set, pred, idx, stored) ?;
-  return ok;
-}
-end
+fn set_take_ref<K>(edit set:HashSet<K>, edit query:ref<K>) -> stored:K
+  let view:ref<HashSet<K>>, key:ref<K>, pred idx:word
+  ref.local(view, set)
+  invoke set_lookup(view, query, pred, idx, key) ?
+  invoke set_take_at(set, pred, idx, stored) ?
 
-proc set_erase_ref<K> in set:HashSet<K> query:ref<K> ok = err =
-surface frame {
-  let stored:K;
-  invoke set_take_ref<K>(set, query, stored) ?;
-  drop(stored);
-  return ok;
-}
-end
+fn set_erase_ref<K>(edit set:HashSet<K>, edit query:ref<K>)
+  let stored:K
+  invoke set_take_ref(set, query, stored) ?
+  drop(stored)
 
-proc set_get_bytes in set:ref<HashSet<PackedBytes>> query:bytes key?:ref<PackedBytes>@set ok = key err =
-surface frame {
-  let pred:word, idx:word;
-  invoke set_lookup_bytes(set, query, pred, idx, key) ?;
-  return ok;
-}
-end
+fn set_get_bytes(edit set:ref<HashSet<PackedBytes>>, edit query:bytes) -> key:ref<PackedBytes>@set
+  let pred idx:word
+  invoke set_lookup_bytes(set, query, pred, idx, key) ?
 
-proc set_take_bytes in set:HashSet<PackedBytes> query:bytes stored?:PackedBytes ok = stored err =
-surface frame {
-  let view:ref<HashSet<PackedBytes>>, key:ref<PackedBytes>, pred:word, idx:word;
-  ref.local(view, set);
-  invoke set_lookup_bytes(view, query, pred, idx, key) ?;
-  invoke set_take_at<PackedBytes>(set, pred, idx, stored) ?;
-  return ok;
-}
-end
+fn set_take_bytes(edit set:HashSet<PackedBytes>, edit query:bytes) -> stored:PackedBytes
+  let view:ref<HashSet<PackedBytes>>, key:ref<PackedBytes>, pred idx:word
+  ref.local(view, set)
+  invoke set_lookup_bytes(view, query, pred, idx, key) ?
+  invoke set_take_at(set, pred, idx, stored) ?
 
-proc set_erase_bytes in set:HashSet<PackedBytes> query:bytes ok = err =
-surface frame {
-  let stored:PackedBytes;
-  invoke set_take_bytes(set, query, stored) ?;
-  drop(stored);
-  return ok;
-}
-end
+fn set_erase_bytes(edit set:HashSet<PackedBytes>, edit query:bytes)
+  let stored:PackedBytes
+  invoke set_take_bytes(set, query, stored) ?
+  drop(stored)
 
 # The caller can keep several shared keys live. Each result borrows the
 # original set, and the cursor word advances over vacancies.
-proc set_scan_next<K> in set:ref<HashSet<K>> next:word key?:ref<K>@set ok = key err =
-surface frame {
-  let cells:ref<slots<K>>, bound:ref<word>, top:word, at:word;
-  ref.field(cells, set, cells);
-  ref.field(bound, set, top);
-  ref.word(top, bound);
-  drop(bound);
-scan:
-  guard next < top else exhausted;
-  at = next;
-  next = next +% 1;
-  slots.borrow(key, cells, at) else scan;
-  drop(cells);
-  return ok;
-exhausted:
-  drop(cells);
-  return err;
-}
-end
+fn set_scan_next<K>(edit set:ref<HashSet<K>>, edit next:word) -> key:ref<K>@set
+  let cells:ref<slots<K>>, bound:ref<word>, top:word
+  ref.field(cells, set, cells)
+  ref.field(bound, set, top)
+  ref.word(top, bound)
+  drop(bound)
+  scan:
+  guard next < top else exhausted
+  at = next
+  next +%= 1
+  slots.borrow(key, cells, at) else scan
+  drop(cells)
+  return
+  exhausted:
+  drop(cells)
+  fail
 
 # Retain the physical scan position and the exact number of live items.
 private record HashSetIter<K> anchored HashSet<K> next:word left:word
 
-proc set_iter<K> in set:ref<HashSet<K>> iter?:HashSetIter<K>@set ok = iter err =
-surface frame {
-  let cells:ref<slots<K>>, next:word, left:word;
-  ref.field(cells, set, cells);
-  slots.len(left, cells);
-  drop(cells);
-  next = 0;
-  pack(iter, next, left);
-  return ok;
-}
-end
+fn set_iter<K>(edit set:ref<HashSet<K>>) -> iter:HashSetIter<K>@set
+  let cells:ref<slots<K>>
+  ref.field(cells, set, cells)
+  slots.len(left, cells)
+  drop(cells)
+  next = 0
+  pack(iter, next, left)
 
-proc set_iter_len<K> in set:ref<HashSet<K>> iter:HashSetIter<K>@set n?:word ok = n err =
-surface frame {
-  let next:word, left:word;
-  unpack(iter, next, left);
-  n = left;
-  pack(iter, next, left);
-  return ok;
-}
-end
+fn set_iter_len<K>(set:ref<HashSet<K>>, edit iter:HashSetIter<K>@set) -> n:word
+  with edit iter as next left
+    n = left
 
-proc set_iter_next<K> in set:ref<HashSet<K>> iter:HashSetIter<K>@set key?:ref<K>@set ok = key err =
-surface frame {
-  let next:word, left:word;
-  unpack(iter, next, left);
-  guard left == 0 -> empty, scan;
-scan:
-  invoke set_scan_next<K>(set, next, key) else empty;
-  left = left -% 1;
-  pack(iter, next, left);
-  return ok;
-empty:
-  pack(iter, next, left);
-  return err;
-}
-end
+fn set_iter_next<K>(edit set:ref<HashSet<K>>, edit iter:HashSetIter<K>@set) -> key:ref<K>@set
+  with edit iter as next left
+    guard left != 0
+    invoke set_scan_next(set, next, key) ?
+    left -%= 1
 
 private record HashSetIntoIter<K> cells:slots<K> next:word
 
 # Only the key backing is needed once lookup and mutation are finished.
-proc set_into_iter<K> in set:HashSet<K> iter?:HashSetIntoIter<K> ok iter err set
-surface frame {
-  let cells:slots<K>, meta:owner, mask:word, top:word, free:word, next:word;
-  unpack(set, cells, meta, mask, top, free);
-  drop(meta);
-  next = 0;
-  pack(iter, cells, next);
-  return ok;
-}
-end
+fn set_into_iter<K>(take set:HashSet<K>) -> iter:HashSetIntoIter<K> ! set
+  let cells:slots<K>, meta:owner, mask top free:word
+  unpack(set, cells, meta, mask, top, free)
+  drop(meta)
+  next = 0
+  pack(iter, cells, next)
 
-proc set_into_next<K> in iter:HashSetIntoIter<K> key?:K ok iter key err iter
-surface frame {
-  let cells:slots<K>, next:word, count:word, at:word;
-  unpack(iter, cells, next);
-  slots.len(count, cells);
-  guard count == 0 -> exhausted, scan;
-scan:
-  at = next;
-  next = next +% 1;
-  slots.take(cells, at, key) else scan;
-  pack(iter, cells, next);
-  return ok;
-exhausted:
-  pack(iter, cells, next);
-  return err;
-}
-end
+fn set_into_next<K>(edit iter:HashSetIntoIter<K>) -> key:K
+  with edit iter as cells next
+    slots.len(count, cells)
+    guard count != 0
+    scan:
+    at = next
+    next +%= 1
+    slots.take(cells, at, key) else scan
 
-proc set_into_len<K> in iter:HashSetIntoIter<K> count?:word ok iter count err iter
-surface frame {
-  let cells:slots<K>, next:word;
-  unpack(iter, cells, next);
-  slots.len(count, cells);
-  pack(iter, cells, next);
-  return ok;
-}
-end
+fn set_into_len<K>(edit iter:HashSetIntoIter<K>) -> count:word
+  with edit iter as cells next
+    slots.len(count, cells)
 
-proc set_into_release_empty<K> in iter:HashSetIntoIter<K> ok - err iter
-surface frame {
-  let cells:slots<K>, next:word;
-  unpack(iter, cells, next);
-  slots.release_empty(cells) else occupied;
-  return ok;
-occupied:
-  pack(iter, cells, next);
-  return err;
-}
-end
+fn set_into_release_empty<K>(take iter:HashSetIntoIter<K>) ! iter
+  with move iter as cells next
+    slots.release_empty(cells) ?
 
 # The directory stays with the drain. Neither lookup nor insertion can observe
 # its old links while keys are being yielded from the sparse backing.
 resource HashSetDrain<K> entries:HashSetIntoIter<K> meta:owner mask:word initial:word
 
-proc set_drain<K> in set:HashSet<K> drain?:HashSetDrain<K> ok drain err set
-surface frame {
-  let cells:slots<K>, meta:owner, mask:word, top:word, free:word, count:word, entries:HashSetIntoIter<K>;
-  unpack(set, cells, meta, mask, top, free);
-  slots.len(count, cells);
-  top = 0;
-  pack(entries, cells, top);
-  pack(drain, entries, meta, mask, count);
-  return ok;
-}
-end
+fn set_drain<K>(take set:HashSet<K>) -> drain:HashSetDrain<K> ! set
+  let cells:slots<K>, meta:owner, mask free:word, entries:HashSetIntoIter<K>
+  unpack(set, cells, meta, mask, top, free)
+  slots.len(count, cells)
+  top = 0
+  pack(entries, cells, top)
+  pack(drain, entries, meta, mask, count)
 
-proc set_drain_len<K> in drain:ref<HashSetDrain<K>> count?:word ok = count err =
-surface frame {
-  let entries:ref<HashSetIntoIter<K>>, cells:ref<slots<K>>;
-  ref.field(entries, drain, entries);
-  ref.field(cells, entries, cells);
-  slots.len(count, cells);
-  drop(cells);
-  drop(entries);
-  return ok;
-}
-end
+fn set_drain_len<K>(edit drain:ref<HashSetDrain<K>>) -> count:word
+  let entries:ref<HashSetIntoIter<K>>, cells:ref<slots<K>>
+  ref.field(entries, drain, entries)
+  ref.field(cells, entries, cells)
+  slots.len(count, cells)
+  drop(cells)
+  drop(entries)
 
-proc set_drain_next<K> in drain:HashSetDrain<K> key?:K ok = key err =
-surface frame {
-  let entries:HashSetIntoIter<K>, meta:owner, mask:word, initial:word;
-  unpack(drain, entries, meta, mask, initial);
-  invoke set_into_next<K>(entries, key) else empty;
-  pack(drain, entries, meta, mask, initial);
-  return ok;
-empty:
-  pack(drain, entries, meta, mask, initial);
-  return err;
-}
-end
+fn set_drain_next<K>(edit drain:HashSetDrain<K>) -> key:K
+  with edit drain as entries meta mask initial
+    invoke set_into_next(entries, key) ?
 
-proc set_drain_finish_empty<K> in drain:HashSetDrain<K> set?:HashSet<K> ok set err drain
-surface frame {
-  let entries:HashSetIntoIter<K>, meta:owner, mask:word, initial:word, cells:slots<K>, next:word, left:word, top:word, free:word;
-  unpack(drain, entries, meta, mask, initial);
-  unpack(entries, cells, next);
-  slots.len(left, cells);
-  guard left == 0 else pending;
-  if initial != 0 {
-    invoke set_zero_heads(meta, mask) else pending;
-  }
-  top = 0;
-  free = 0;
-  pack(set, cells, meta, mask, top, free);
-  return ok;
-pending:
-  pack(entries, cells, next);
-  pack(drain, entries, meta, mask, initial);
-  return err;
-}
-end
+fn set_drain_finish_empty<K>(take drain:HashSetDrain<K>) -> set:HashSet<K> ! drain
+  let next:word, cells:slots<K>
+  with move drain as entries meta mask initial
+    unpack(entries, cells, next)
+    slots.len(left, cells)
+    guard left == 0 else pending
+    if initial != 0
+      invoke set_zero_heads(meta, mask) else pending
+    top = 0
+    free = 0
+    pack(set, cells, meta, mask, top, free)
+    return
+    pending:
+    pack(entries, cells, next)
+    fail
 
-proc set_drain_close<K> in drain:HashSetDrain<K> set?:HashSet<K> ok set err drain
-surface frame {
-  let key:K;
-next:
-  invoke set_drain_next<K>(drain, key) else empty;
-  drop(key);
-  goto next;
-empty:
-  invoke set_drain_finish_empty<K>(drain, set) ?;
-  return ok;
-}
-end
+fn set_drain_close<K>(take drain:HashSetDrain<K>) -> set:HashSet<K> ! drain
+  let key:K
+  next:
+  invoke set_drain_next(drain, key) else empty
+  drop(key)
+  goto next
+  empty:
+  invoke set_drain_finish_empty(drain, set) ?
