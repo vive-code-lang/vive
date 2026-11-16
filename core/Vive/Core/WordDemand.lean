@@ -86,11 +86,13 @@ private def proposal (p : CheckedProc) (bounds : StoredWord.Plan p) : Option Mas
   for pc in [0:p.code.size] do
     if let .step op .. := p.code[pc]! then
       let uses ← reads op
-      -- Keep addresses and loop controls in the native word size. Repeated
-      -- extensions of these values cost more than their smaller storage saves.
+      -- Leave addresses, comparisons and word-shift counts in their native carrier.
+      -- A word shift already consumes only six count bits. Truncating an arithmetic
+      -- count first can hide its relation to other uses of the original word from LLVM.
       match op with
       | .byteLoad _ _ index _ | .byteStore _ index _ _ => g := g.keepArg index
       | .cmp _ a b => g := (g.keepArg a).keepArg b
+      | .bin .shl _ _ count | .bin .shr _ _ count | .bin (.ashr .u64) _ _ count => g := g.keepArg count
       | _ => pure ()
       g := uses.foldl (fun partialGraph use => partialGraph.add bounds pc use) g
   g.close size
