@@ -118,3 +118,19 @@ proposed-syntax elaboration and the eight still-pending fault witnesses. The
 original import/case statuses record the pre-run freeze. Prebuilt tools declare
 source `7d47d780e`; there is no fresh SDK/build or native-refinement claim.
 Existing Core words are a control, not a chosen default numeric type for Vive.
+
+## Admitted fault sensitivity
+
+Receiver `250749a1a` now passes 50 commands. All eight mutants admit, then produce
+21 Reference and 42 native O0/O2 observations over eight witness uses of seven
+existing histories. Twenty-four complete tuple comparisons reach the exact wrong
+outputs frozen in `FAULTS.json` and detect their differences from `CASES.json`.
+The same-payload OK4 fault preserves action4; only the status accessor catches it.
+Malformed-program refusal is not credited as detection. Sixteen owned shared
+libraries were retired, recovering 256 KiB. These are separate fault observations,
+not additional positive histories or a proposed-frontend qualification.
+
+[Issue #433](https://github.com/vive-code-lang/vive/issues/433) remains open until
+the actual logical-signature elaborator emits callees that pass the same callers
+and unchanged full oracles. Keep the imported controls, fault witnesses, Source
+candidate runs and their compiler/build pins distinct.
