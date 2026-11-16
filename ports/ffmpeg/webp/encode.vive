@@ -1,23 +1,12 @@
 import bits.vive
 
 private proc webp_packing in colors:word shift?:word ok = shift err =
-  le colors 2 -> eight four
-four:
-  le colors 4 -> quad two
-two:
-  le colors 16 -> pair unpacked
-eight:
-  set shift 3
-  return ok
-quad:
-  set shift 2
-  return ok
-pair:
-  set shift 1
-  return ok
-unpacked:
-  set shift 0
-  return ok
+surface {
+  if colors <= 2 { return 3; }
+  if colors <= 4 { return 2; }
+  if colors <= 16 { return 1; }
+  return 0;
+}
 end
 
 # The optional RGBA table selects indexed input (one byte per pixel). Before

@@ -121,8 +121,9 @@ end
 
 # Stored palette words are always little-endian BGR0, regardless of host order.
 private proc bmp_palette_color in element:word ok = err =
-  and element element 0xffffff
-  return ok
+surface -> element {
+  return element & 0xffffff;
+}
 end
 
 map bmp_palette_le u32le u32le bmp_palette_color

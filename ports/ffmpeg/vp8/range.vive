@@ -1,10 +1,9 @@
 # The range decoder carries its unread bit index, one-byte interval and code
 # value in one word. Normalization occurs when the next symbol is requested.
 proc vp8_start in src:bytes state?:word ok = state err =
-  locals v:word
-  bytes.load v src 0 ?
-  add state 0x8ff00 v
-  return ok
+surface {
+  return 0x8ff00 + Word(src[0]);
+}
 end
 
 proc vp8_bit in src:bytes state:word prob:word bit?:word ok = bit err =

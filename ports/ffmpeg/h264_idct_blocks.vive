@@ -2,17 +2,11 @@
 # Copyright (c) 2004–2011 Michael Niedermayer. LGPL-2.1-or-later.
 # Pixel and coefficient widths are determined by the H.264 sample depth.
 private proc pixel_size in depth:word unit?:word ok = unit err =
-  locals bit:word
-  lt 14 depth -> failed valid
-valid:
-  shl bit 1 depth
-  and bit bit 0x5700
-  eq bit 0 -> failed done
-done:
-  select.eq unit depth 8 1 2
-  return ok
-failed:
-  return err
+surface {
+  if depth > 14 || ((Word(1) << depth) & 0x5700) == 0 { return; }
+  if depth == 8 { return 1; }
+  return 2;
+}
 end
 
 private proc coeff in data:bytes pos:word unit:word val?:word ok = val err =

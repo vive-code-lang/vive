@@ -65,15 +65,11 @@ done:
 end
 
 proc mov_full_table in src:bytes width:word count?:word ok = count err =
-  locals size:word n:word need:word
-  bytes.read n src 4 u32be ?
-  bytes.len size src
-  le width 16 ?
-  mul need n width
-  add need need 8
-  eq need size ?
-  set count n
-  return ok
+surface {
+  count := Word(src.u32be[4]);
+  if width > 16 || 8 +% count *% width != Word(src.len) { return; }
+  return count;
+}
 end
 
 # stsz, stz2 share the count but differ in their per-sample storage.

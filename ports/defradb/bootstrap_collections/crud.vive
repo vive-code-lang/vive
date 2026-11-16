@@ -13,11 +13,10 @@ missing:
 end
 
 private proc check_bit in mask:word actual:word wanted:word ok = err =
-  shl mask mask 1
-  eq actual wanted else done
-  add mask mask 1
-done:
-  return ok
+surface -> mask {
+  if actual == wanted { return mask *% 2 +% 1; }
+  return mask *% 2;
+}
 end
 
 # Each observation comes from one registry while both collections keep the same local handle.

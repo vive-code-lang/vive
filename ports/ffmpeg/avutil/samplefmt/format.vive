@@ -26,9 +26,10 @@ proc sample_alt in fmt:word requested:word result?:word ok = result err =
 end
 
 proc sample_name_offset in fmt:word offset?:word ok = offset err =
-  lt fmt 12 ?
-  mul offset fmt 5
-  return ok
+surface {
+  if fmt >= 12 { return; }
+  return fmt * 5;
+}
 end
 
 

@@ -27,10 +27,10 @@ end
 # A base plus one logical offset lies in [0, 2*capacity). Capacities are
 # bounded by 2^63, so the largest possible sum fits in one word.
 private proc deque_wrap in pos:word cap:word ok = err =
-  locals reduced:word
-  sub reduced pos cap
-  select.lt pos pos cap pos reduced
-  return ok
+surface -> pos {
+  if pos < cap { return pos; }
+  return pos -% cap;
+}
 end
 
 private proc deque_next_capacity in cap:word ok = err =

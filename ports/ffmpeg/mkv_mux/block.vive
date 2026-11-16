@@ -29,20 +29,16 @@ end
 
 # The same size bits as a size VINT, but the all-ones payload is usable.
 private proc mkv_number_width in value:word width:word ok = err =
-  locals n:word cap:word
-  set n 1
-  set cap 127
-again:
-  le value cap -> done more
-more:
-  lt n 8 ?
-  add n n 1
-  shl cap cap 7
-  xor cap cap 127
-  jump again
-done:
-  set width n
-  return ok
+surface -> width {
+  n:Word := 1;
+  cap:Word := 127;
+  while value > cap {
+    if n == 8 { return; }
+    cap = cap *% 128 +% 127;
+    n = n +% 1;
+  }
+  return n;
+}
 end
 
 # A signed lace VINT has a width-dependent bias: a one-byte delta fits

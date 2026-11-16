@@ -97,13 +97,10 @@ private table synth_window u32
 end
 
 private proc synth_read in src:bytes at:word big:word value?:word ok = value err =
-  eq big 0 -> little large
-little:
-  bytes.read value src at u32le ?
-  return ok
-large:
-  bytes.read value src at u32be ?
-  return ok
+surface {
+  if big == 0 { return Word(src.u32le[at]); }
+  return Word(src.u32be[at]);
+}
 end
 
 private proc synth_put in dst:mutbytes at:word big:word value:word ok = err =

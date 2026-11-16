@@ -60,18 +60,11 @@ wide:
 end
 
 private proc jpeg_saturate16 in value:word ok = err =
-  locals shifted:word
-  add shifted value 32768
-  lt shifted 65536 -> done outside
-outside:
-  lt value 0x8000000000000000 -> high low
-high:
-  set value 32767
-  return ok
-low:
-  set value 0xffffffffffff8000
-done:
-  return ok
+surface -> value {
+  if (value +% 32768) < 65536 { return value; }
+  if value < 0x8000000000000000 { return 32767; }
+  return 0xffffffffffff8000;
+}
 end
 
 # In mode 0, AArch64's simple-IDCT widens each multiply, narrows the rounded row to an

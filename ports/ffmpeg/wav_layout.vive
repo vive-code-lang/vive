@@ -1,24 +1,9 @@
 proc wav_fmt_size in format:word rate:word bits:word mask:word size?:word ok = size err =
-  lt 48000 rate -> extended precision
-precision:
-  lt 16 bits -> extended layout
-layout:
-  eq mask 0 -> basic mono
-mono:
-  eq mask 4 -> basic stereo
-stereo:
-  eq mask 3 -> basic extended
-basic:
-  eq format 1 -> pcm law
-pcm:
-  set size 16
-  return ok
-law:
-  set size 18
-  return ok
-extended:
-  set size 40
-  return ok
+surface {
+  if rate > 48000 || bits > 16 || (mask != 0 && mask != 3 && mask != 4) { return 40; }
+  if format == 1 { return 16; }
+  return 18;
+}
 end
 
 # ff_end_tag writes the pad only while the stored data size fits below

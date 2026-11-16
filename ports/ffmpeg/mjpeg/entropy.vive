@@ -31,13 +31,11 @@ take:
 end
 
 proc jpeg_align in byte:word left:word ok = err =
-  locals mask:word pad:word
-  shl mask 1 left
-  sub mask mask 1
-  and pad byte mask
-  eq pad mask ?
-  set left 0
-  return ok
+surface -> left {
+  mask := (Word(1) << (left & 63)) -% 1;
+  if (byte & mask) != mask { return; }
+  return 0;
+}
 end
 
 proc jpeg_marker in src:bytes pos:word tag:word ok = err =

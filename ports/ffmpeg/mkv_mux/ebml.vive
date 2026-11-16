@@ -30,20 +30,16 @@ end
 
 # size VINTs reserve the all-ones payload for unknown length.
 proc ebml_size_width in value:word width?:word ok = width err =
-  locals limit:word n:word
-  set n 1
-  set limit 127
-again:
-  lt value limit -> done more
-more:
-  lt n 8 ?
-  add n n 1
-  shl limit limit 7
-  xor limit limit 127
-  jump again
-done:
-  set width n
-  return ok
+surface {
+  width:Word := 1;
+  limit:Word := 127;
+  while value >= limit {
+    if width == 8 { return; }
+    limit = (limit << 7) | 127;
+    width = width + 1;
+  }
+  return width;
+}
 end
 
 # Numeric VINT payloads (e.g. lace differences) can use all data bits.
@@ -143,17 +139,15 @@ done:
 end
 
 proc ebml_uint_width in value:word width?:word ok = width err =
-  locals bits:word
-  set width 1
-  shr bits value 8
-loop:
-  eq bits 0 -> done more
-more:
-  add width width 1
-  shr bits bits 8
-  jump loop
-done:
-  return ok
+surface {
+  width:Word := 1;
+  bits := value >> 8;
+  while bits != 0 {
+    width = width + 1;
+    bits = bits >> 8;
+  }
+  return width;
+}
 end
 
 proc ebml_put_uint in dst:mutbytes cursor:word id:word value:word ok = err =

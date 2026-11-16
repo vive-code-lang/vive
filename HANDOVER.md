@@ -52,7 +52,10 @@ actualtest/supervisor1,stableHEAD).82ModuleLibrary protocolerrors fixed6cc10603f
 25missingtiktoken were wrongSYSTEMinterpreter; use.venv/bin/python. Hostadmission
 count nowpasses; directconditionjumpassert replaced63fb071d4 after3focused and
 10Reference/20native Boolobservations0.43affectedmodule/host/call tests0. Firstfull
-raw /tmp/vive-consuming-variant-full-20261116 mustretain. Secondfullnext; nofullpass.
+raw /tmp/vive-consuming-variant-full-20261116 mustretain. Correctedfull662c passes2,877tests518.440s,actual/supervisor0stableHEAD.
 DirecthandCorecontrol scratch /tmp/vive-uncertainty-core-control-20261116 checks
-19procedures0, firstabsoluteimport1preserved; runtimeunrun. Retentionpreparation
-scratchonly, no newcatalog/upload yet. RootsoleHEAD, no activehold until retry.
+19procedures0, firstabsoluteimport1preserved; finite6+3runtimepassed, authoredSourcecountlossretained; oneunexercisedCloseErr
+positionbugfoundinhandCorecontrol, correctedcandidatekeptseparate. Retention
+combinedassetupload/download/restore0; metadatafinishing. RootsoleHEAD, no activehold until retry.
+
+The [production Surface lift](benchmarks/results/2026-11-16-surface-lift/README.md) covers 113 procedures. File-imported bodies use the shared typed call emitter and checked Core graph. Both teams can build on the retained frames and the paired edition.

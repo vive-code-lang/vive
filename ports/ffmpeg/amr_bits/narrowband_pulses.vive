@@ -11,10 +11,9 @@ table amrnb_gray u8
 end
 
 private proc amrnb_track_pulse in bits:word track:word pos?:word ok = pos err =
-  and pos bits 7
-  mul pos pos 5
-  add pos pos track
-  return ok
+surface {
+  return (bits & 7) *% 5 +% track;
+}
 end
 
 # Each pulse lies in a 40-sample subframe. The result carries its count in

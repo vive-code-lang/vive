@@ -11,6 +11,8 @@ Use the suite to compare the same workload across Vive revisions and independent
 
 The first run builds the Core compiler and native products as needed. Use a full checkout with Python 3.11+, Lake, Clang, clang++ and rustc. Select a Lean toolchain with `--lake` when necessary. `--built DIR` reuses products on the same host; rebuild after changing source, compiler, fixtures or flags.
 
+The [production Surface lift study](studies/core/surface_lift/README.md) compares authored source, caller runtime, compiler and rebuild cost on matched Core and Surface programs.
+
 ## Compare alternatives
 
 ```sh

@@ -37,11 +37,9 @@ end
 # Each pass row is packed and padded separately, including a partial byte
 # at its right edge. Empty passes contribute no bytes.
 proc png_file_row_bytes in cols:word bits:word n?:word ok = n err =
-  locals span:word
-  mul span cols bits
-  add span span 7
-  shr n span 3
-  return ok
+surface {
+  return (cols *% bits +% 7) >> 3;
+}
 end
 
 private proc png_file_pass_size in w:word h:word bits:word pass:word size:word ok = err =

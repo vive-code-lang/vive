@@ -2,28 +2,13 @@
 
 # Number of bytes in a shortest CBOR head with this unsigned argument.
 proc cbor_head_size in value:word size?:word ok = size err =
-  lt value 24 -> inline test_u8
-test_u8:
-  le value 255 -> u8 test_u16
-test_u16:
-  le value 65535 -> u16 test_u32
-test_u32:
-  le value 0xffffffff -> u32 u64
-inline:
-  set size 1
-  return ok
-u8:
-  set size 2
-  return ok
-u16:
-  set size 3
-  return ok
-u32:
-  set size 5
-  return ok
-u64:
-  set size 9
-  return ok
+surface {
+  if value < 24 { return 1; }
+  if value <= 255 { return 2; }
+  if value <= 65535 { return 3; }
+  if value <= 0xffffffff { return 5; }
+  return 9;
+}
 end
 
 # Emit a CBOR data-item head for major types 0..6. No write on refusal.

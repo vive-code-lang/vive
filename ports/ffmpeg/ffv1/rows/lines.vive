@@ -176,21 +176,12 @@ other:
 end
 
 private proc ffv1_run_log in index:word log?:word ok = log err =
-  le index 40 ?
-  lt index 16 -> first second_test
-first:
-  shr log index 2
-  return ok
-second_test:
-  lt index 24 -> second third
-second:
-  sub log index 16
-  shr log log 1
-  add log log 4
-  return ok
-third:
-  sub log index 16
-  return ok
+surface {
+  if index > 40 { return; }
+  if index < 16 { return index >> 2; }
+  if index < 24 { return ((index - 16) >> 1) + 4; }
+  return index - 16;
+}
 end
 
 # A new partial byte starts at zero. When appending to a partial byte keep

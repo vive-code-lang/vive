@@ -136,12 +136,11 @@ refused:
 end
 
 private proc packed_extent in val size:word words?:word ok = words err =
-  locals tail:word extra:word
-  shr words size 3
-  and tail size 7
-  select.eq extra tail 0 0 1
-  add words words extra
-  return ok
+surface {
+  whole := size >> 3;
+  if (size & 7) == 0 { return whole; }
+  return whole + 1;
+}
 end
 
 proc packed_zeroed in val size:word key?:PackedBytes ok = key err =

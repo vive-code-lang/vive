@@ -2,19 +2,9 @@
 
 # The parser keeps the last eight bytes across arbitrary packet fragments.
 private proc bmp_reverse32 in value:word ok = err =
-  locals lo:word hi:word field:word
-  and lo value 255
-  shl lo lo 24
-  shr hi value 24
-  and hi hi 255
-  or lo lo hi
-  shr field value 8
-  and field field 0xff00
-  or lo lo field
-  shl field value 8
-  and field field 0xff0000
-  or value lo field
-  return ok
+surface -> value {
+  return ((value & 255) << 24) | ((value >> 24) & 255) | ((value >> 8) & 0xff00) | ((value & 0xff00) << 8);
+}
 end
 
 # before_join is published even when ff_combine_frame saves a partial packet.

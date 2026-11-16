@@ -67,14 +67,10 @@ private proc qtre_plane in src:bytes height:word row:word pitch:word flipped:wor
 end
 
 private proc qtre_offset in y:word height:word pitch:word flipped:word at?:word ok = at err =
-  set at y
-  eq flipped 0 -> offset reverse
-reverse:
-  sub at height y
-  sub at at 1
-offset:
-  mul at at pitch
-  return ok
+surface {
+  if flipped == 0 { return y *% pitch; }
+  return (height -% y -% 1) *% pitch;
+}
 end
 
 private proc qtre_equal in src:bytes prev:bytes a:word b:word count:word equal?:word ok = equal err =
@@ -121,18 +117,11 @@ private proc qtre_matching_row in src:bytes prev:bytes row:word y:word height:wo
 end
 
 private proc qtre_pixel in src:bytes at:word unit:word value?:word ok = value err =
-  eq unit 2 -> two wider
-two:
-  bytes.read value src at u16be ?
-  return ok
-wider:
-  eq unit 3 -> three four
-three:
-  bytes.read value src at u24be ?
-  return ok
-four:
-  bytes.read value src at u32be ?
-  return ok
+surface {
+  if unit == 2 { return Word(src.u16be[at]); }
+  if unit == 3 { return Word(src.u24be[at]); }
+  return Word(src.u32be[at]);
+}
 end
 
 # Work right to left, just as the wire format charges for commands. A leading

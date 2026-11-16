@@ -54,8 +54,9 @@ done: return ok
 end
 
 proc mjpega_size in n:word size?:word ok = size err =
-  add size n 44
-  return ok
+surface {
+  return n +% 44;
+}
 end
 
 proc mjpega_write in src:bytes dst:mutbytes quant:word huff:word frame:word scan:word data:word ok = err =

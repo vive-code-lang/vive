@@ -4,9 +4,11 @@ import ../../../core/std/bit_reader.vive
 # FFmpeg's sequence reader advances at most eight bits past the logical end.
 # A containing packet may already hold another OBU after this one.
 private proc av1_advance in pos:word cap:word width:word ok = err =
-  add pos pos width
-  select.lt pos pos cap pos cap
-  return ok
+surface -> pos {
+  next := pos +% width;
+  if next < cap { return next; }
+  return cap;
+}
 end
 
 # FFmpeg consumes the padded value on both complete and truncated fields.

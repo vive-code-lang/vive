@@ -64,19 +64,14 @@ finish:
 end
 
 proc mov_tfdt in src:bytes base?:word ok = base err =
-  locals version:word value:word
-  bytes.read version src 0 u32be ?
-  eq version 0 -> narrow wide
-narrow:
-  bytes.read value src 4 u32be ?
-  jump done
-wide:
-  eq version 0x01000000 ?
-  bytes.read value src 4 u64be ?
-  le value 0x7fffffffffffffff ?
-done:
-  set base value
-  return ok
+surface {
+  version := Word(src.u32be[0]);
+  if version == 0 { return Word(src.u32be[4]); }
+  if version != 0x01000000 { return; }
+  base := Word(src.u64be[4]);
+  if base > 0x7fffffffffffffff { return; }
+  return base;
+}
 end
 
 proc mov_trun in src:bytes mask?:word count?:word offset?:word first_flags?:word start?:word width?:word ok = mask count offset first_flags start width err =

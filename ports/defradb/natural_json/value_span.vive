@@ -3,23 +3,15 @@ import string.vive
 import ../bootstrap_typed_fields/utf8.vive
 
 proc span_space in src:bytes at:word next?:word ok = next err =
-  locals pos:word ch:word
-  set pos at
-scan:
-  bytes.load ch src pos else done
-  eq ch 32 -> advance tab
-tab:
-  eq ch 9 -> advance lf
-lf:
-  eq ch 10 -> advance cr
-cr:
-  eq ch 13 else done
-advance:
-  add pos pos 1
-  jump scan
-done:
-  set next pos
-  return ok
+surface {
+  pos := at;
+  while pos < Word(src.len) {
+    ch := Word(src[pos]);
+    if ch != 32 && ch != 9 && ch != 10 && ch != 13 { break; }
+    pos = pos +% 1;
+  }
+  return pos;
+}
 end
 
 private proc span_digits in src:bytes at:word next?:word ok = next err =

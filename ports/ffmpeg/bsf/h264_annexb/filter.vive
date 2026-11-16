@@ -169,6 +169,8 @@ release: call release_cache pps ?
 end
 
 proc annexb_reset in parsed:word state?:word ok = state err =
-  select.eq state parsed 0 0 1
-  return ok
+surface {
+  if parsed == 0 { return 0; }
+  return 1;
+}
 end

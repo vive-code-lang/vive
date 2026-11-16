@@ -11,11 +11,10 @@ private foreign trusted nounwind proc invalid_expression c ff_vive_settb_express
 private foreign trusted nounwind proc invalid_ratio c ff_vive_settb_ratio_error in ctx:word n:word d:word ok = err =
 
 private proc positive_int in x:word yes?:word ok = yes err =
-  lt x 2147483648 else no
-  select.eq yes x 0 0 1
-  return ok
-no: set yes 0
-  return ok
+surface {
+  if x != 0 && x < 0x80000000 { return 1; }
+  return 0;
+}
 end
 
 proc settb_config in ctx:word src_num:word src_den:word rate:word invalid:word result?:word ok = result err =

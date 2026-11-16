@@ -28,8 +28,10 @@ proc rawenc_packet in pkt:bytes io:word written?:word ok = written err =
 end
 
 proc rawenc_data_streams in count:word accepted?:word ok = accepted err =
-  select.eq accepted count 1 1 0
-  return ok
+surface {
+  if count == 1 { return 1; }
+  return 0;
+}
 end
 
 # AV1 requests a temporal delimiter on every stream. H.26x only asks for

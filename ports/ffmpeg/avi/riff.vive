@@ -169,15 +169,10 @@ end
 
 # The first FFV1 range-coded bit starts in state 128 with range 0xff00.
 private proc avi_ffv1_key in src:bytes key?:word ok = key err =
-  locals low:word
-  bytes.read low src 0 u16be ?
-  lt low 0x7f80 -> delta intra
-delta:
-  set key 0
-  return ok
-intra:
-  set key 1
-  return ok
+surface {
+  if Word(src.u16be[0]) < 0x7f80 { return 0; }
+  return 1;
+}
 end
 
 # Convert clocks across streams using libavutil's near-inf rounding rule.

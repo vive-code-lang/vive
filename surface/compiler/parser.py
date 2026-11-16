@@ -48,6 +48,7 @@ class Parser:
                  experimental_lexical=False, experimental_byte_views=False, package_interface=False,
                  implementations=None):
         self.tokens = lex(source, source_name)
+        self.parsed_module = None
         self.pos, self.depth = 0, 0
         self.allow_imports = allow_imports
         self.package_interface = package_interface
@@ -206,6 +207,8 @@ class Parser:
         return result
 
     def parse(self):
+        if self.parsed_module is not None:
+            return self.parsed_module
         self.take('module')
         module = self.name().text
         while self.accept('.'):

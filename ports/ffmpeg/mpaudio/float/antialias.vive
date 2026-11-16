@@ -16,13 +16,10 @@ end
 private foreign trusted nounwind proc aa_float_pair c vive_mp3_aa_pair in x:word y:word cs:word ca:word lo?:word hi?:word ok = lo hi err =
 
 private proc aa_float_read in data:bytes at:word big:word value?:word ok = value err =
-  eq big 0 -> little large
-little:
-  bytes.read value data at u32le ?
-  return ok
-large:
-  bytes.read value data at u32be ?
-  return ok
+surface {
+  if big == 0 { return Word(data.u32le[at]); }
+  return Word(data.u32be[at]);
+}
 end
 
 private proc aa_float_write in data:mutbytes at:word big:word value:word ok = err =

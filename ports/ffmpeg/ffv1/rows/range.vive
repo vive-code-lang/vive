@@ -37,18 +37,10 @@ fold:
 end
 
 proc ffv1_range_restore in residual:word pred:word sign:word bits:word value?:word ok = value err =
-  locals raw:word mask:word
-  lt 0 bits ?
-  le bits 19 ?
-  set raw residual
-  eq sign 0 -> add_diff negate
-negate:
-  sub raw 0 raw
-add_diff:
-  add raw pred raw
-  set mask 1
-  shl mask mask bits
-  sub mask mask 1
-  and value raw mask
-  return ok
+surface {
+  if bits == 0 || bits > 19 { return; }
+  diff := residual;
+  if sign != 0 { diff = 0 -% residual; }
+  return (pred +% diff) & ((Word(1) << bits) - 1);
+}
 end

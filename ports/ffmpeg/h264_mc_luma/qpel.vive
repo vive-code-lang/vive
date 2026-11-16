@@ -201,11 +201,10 @@ bad: return err
 end
 
 private proc load_chunk in data:bytes at:word chunk:word v?:word ok = v err =
-  eq chunk 4 -> four eight
-four: bytes.read v data at u32le ?
-  return ok
-eight: bytes.read v data at u64le ?
-  return ok
+surface {
+  if chunk == 4 { return Word(data.u32le[at]); }
+  return Word(data.u64le[at]);
+}
 end
 
 private proc store_chunk in data:mutbytes at:word chunk:word v:word ok = err =

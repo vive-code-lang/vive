@@ -69,7 +69,7 @@ class ConsumingVariantSource(unittest.TestCase):
         library = CoreLibrary.for_source(HERE.parent / 'provider.vive', interface())
         adapter = ModuleLibrary(library, {'worker.flush': 'flush_outcome'}, {})
         outcome = self.checked().functions['flush_outcome'].result
-        with self.assertRaisesRegex(ValueError, 'separate module profile'):
+        with self.assertRaisesRegex(ValueError, 'standalone Source module'):
             adapter.variant_call('worker.flush', ['owner'], outcome,
                                  {name: name for name in ('Clean', 'Dirty', 'Uncertain')},
                                  (('owner', 'Dirty', 'take'),))

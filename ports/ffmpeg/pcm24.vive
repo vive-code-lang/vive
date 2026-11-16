@@ -1,7 +1,8 @@
 # FFmpeg stores a signed 24-bit sample in the high bits of its S32 audio frame.
 private proc align24 in sample:word ok = err =
-  shl sample sample 8
-  return ok
+surface -> sample {
+  return sample *% 256;
+}
 end
 
 private proc pack24 in sample:word ok = err =

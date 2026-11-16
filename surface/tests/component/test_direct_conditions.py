@@ -1,4 +1,4 @@
-"""Statement comparisons branch without changing ordinary Boolean value lowering."""
+"""Exercise both uses of a comparison, as a control edge and as a stored Bool."""
 from pathlib import Path
 import tempfile
 import unittest

@@ -3,18 +3,10 @@ import pnm.vive
 # FFmpeg's P1-P6 parser recognizes four header separators. At the start of a
 # field, '#' skips through LF. Inside a field it belongs to the token.
 private proc packet_space in byte:word space:word ok = err =
-  set space 1
-  eq byte 32 -> done tab
-tab:
-  eq byte 9 -> done lf
-lf:
-  eq byte 10 -> done cr
-cr:
-  eq byte 13 -> done no
-no:
-  set space 0
-done:
-  return ok
+surface -> space {
+  if byte == 32 || byte == 9 || byte == 10 || byte == 13 { return 1; }
+  return 0;
+}
 end
 
 # mode 0 skips the magic token, 1 reads a positive dimension, 2 reads MAXVAL.

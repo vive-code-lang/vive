@@ -1,12 +1,10 @@
 private proc count_varint in value:word size:word ok = err =
-  locals rest:word
-  set rest value
-next:
-  add size size 1
-  shr rest rest 7
-  eq rest 0 -> done next
-done:
-  return ok
+surface -> size {
+  rest := value >> 7;
+  count := size +% 1;
+  while rest != 0 { count = count +% 1; rest = rest >> 7; }
+  return count;
+}
 end
 
 private proc put_varint in output:mutbytes at:word value:word ok = err =

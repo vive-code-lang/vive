@@ -65,26 +65,11 @@ end
 
 # Only a Cluster of unknown size is terminated by a new level-one element.
 proc mkv_level_one in tag:word out:word ok = err =
-  set out 1
-  eq tag 0x1f43b675 -> done seek
-seek:
-  eq tag 0x114d9b74 -> done info
-info:
-  eq tag 0x1549a966 -> done tracks
-tracks:
-  eq tag 0x1654ae6b -> done cues
-cues:
-  eq tag 0x1c53bb6b -> done tags
-tags:
-  eq tag 0x1254c367 -> done attachments
-attachments:
-  eq tag 0x1941a469 -> done chapters
-chapters:
-  eq tag 0x1043a770 -> done unknown
-unknown:
-  set out 0
-done:
-  return ok
+surface -> out {
+  if tag == 0x1f43b675 || tag == 0x114d9b74 || tag == 0x1549a966 || tag == 0x1654ae6b ||
+     tag == 0x1c53bb6b || tag == 0x1254c367 || tag == 0x1941a469 || tag == 0x1043a770 { return 1; }
+  return 0;
+}
 end
 
 # All returned offsets index this immutable element body. A missing Cluster

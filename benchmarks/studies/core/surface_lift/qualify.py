@@ -5,6 +5,7 @@ import concurrent.futures
 import ctypes
 import itertools
 import json
+import os
 import random
 import re
 import statistics
@@ -50,6 +51,18 @@ def candidates(base, paths):
             arity=sum(x.endswith(':word') for x in args)
             if arity + borrowed != len(args):
                 raise ValueError(f'unhandled native signature: {m[1]}')
+            dependency_calls=set(re.findall(r'\bcall\s+(\w+)',original[3]))
+            if dependency_calls:
+                formals=[a.partition(':')[0] for a in args]
+                slots=' '.join(args)
+                observe=(f'proc observe_{len(rows)} in {slots} witness?:word ok = witness err =\n'
+                         '  locals value:word\n  set value 0\n  drop value\n'
+                         +f'  call {name} {" ".join(formals)} value -> ok err\n'
+                         +'ok: set witness value\n  return ok\nerr: set witness 0\n  return ok\nend')
+                rows.append(dict(path=path,name=name,arity=arity,borrowed=borrowed,destination=None,
+                                 core=original[0],surface=m[0],callee_file=True,observer=observe,
+                                 frame=m[1],core_body=original[3],surface_body=m[3]))
+                continue
             # A real Core caller observes retained argument writes on both exits.
             # The external C scalar ABI alone only exposes fresh results.
             marker = m[3].splitlines()[0].split()
@@ -90,11 +103,25 @@ def candidates(base, paths):
 def build(rows, area, host, compiler):
     for arm in ('core','surface'):
         file=area/(arm+'.vive')
-        file.write_text('\n'.join(r[arm] for r in rows)+'\n')
+        file.write_text('\n'.join(r[arm] for r in rows if not r.get('callee_file'))+'\n')
         out=area/arm
-        flags=[arg for i,r in enumerate(rows) for arg in
+        flags=[arg for i,r in enumerate(rows) if not r.get('callee_file') for arg in
                (f'direct_{i}' if r['destination'] else r['name'],f'vive_case_{i}',f'observe_{i}',f'vive_witness_{i}')]
-        subprocess.run([compiler,'export-many',file,out,*flags],check=True,stdout=subprocess.DEVNULL)
+        if flags:
+            subprocess.run([compiler,'export-many',file,out,*flags],check=True,stdout=subprocess.DEVNULL)
+        peers=collections.defaultdict(list)
+        for i,r in enumerate(rows):
+            if r.get('callee_file'):
+                peers[r['path']].append((i,r))
+        if peers and arm=='core':
+            from benchmarks.studies.core.surface_lift.consumers import baseline
+            baseline(rows[0]['base'],area/'originals')
+        for j,(path,group) in enumerate(peers.items()):
+            source=(ROOT if arm=='surface' else area/'originals')/path
+            wrapper=area/f'{arm}-module-{j}.vive'
+            wrapper.write_text('import '+os.path.relpath(source,area)+'\n'+'\n'.join(r['observer'] for i,r in group)+'\n')
+            flags=[arg for i,r in group for arg in (r['name'],f'vive_case_{i}',f'observe_{i}',f'vive_witness_{i}')]
+            subprocess.run([compiler,'export-many',wrapper,out,*flags],check=True,stdout=subprocess.DEVNULL)
     def compile_one(key):
         arm,i=key
         generated=area/arm/f'vive_case_{i}.c'
@@ -156,6 +183,7 @@ def compare(rows, area, obj, rounds, calls):
     subprocess.run(['clang','-std=c11','-O3',Path(__file__).with_name('native.c'),'-o',host_runner,
                     *([] if sys.platform=='darwin' else ['-ldl'])],check=True)
     for i,row in enumerate(rows):
+        case_id=row.get('symbol_id',i)
         tape=tapes(row)
         buffers=byte_inputs() if row['borrowed'] else []
         if buffers:
@@ -164,11 +192,11 @@ def compare(rows, area, obj, rounds, calls):
         fs=[]
         witnesses=[]
         for arm in ('core','surface'):
-            fn=getattr(libs[arm],f'vive_case_{i}')
+            fn=getattr(libs[arm],f'vive_case_{case_id}')
             fn.argtypes=([ctypes.c_void_p,ctypes.c_size_t] if buffers else [])+[WORD]*row['arity']+[ctypes.POINTER(WORD)]
             fn.restype=ctypes.c_bool
             fs.append(fn)
-            witness=getattr(libs[arm],f'vive_witness_{i}')
+            witness=getattr(libs[arm],f'vive_witness_{case_id}')
             witness.argtypes,witness.restype=fn.argtypes,fn.restype
             witnesses.append(witness)
         hits=collections.Counter()
@@ -186,7 +214,7 @@ def compare(rows, area, obj, rounds, calls):
         native={}
         for shape in (() if mismatch else ('small','boundary')):
             # The timed tape is fixed for all trials; both arms consume the same ABI and data.
-            rng=random.Random(92+i)
+            rng=random.Random(92+case_id)
             choices=[v for v in INPUTS if v<=64] if shape=='small' else [*INPUTS, *[int(n,0) for n in CONSTANTS.findall(row['core_body'])]]
             data=area/'bytes.bin'
             if buffers:
@@ -196,14 +224,14 @@ def compare(rows, area, obj, rounds, calls):
             else:
                 words=[rng.choice(choices) for _ in range(256*max(1,row['arity']))]
             file=area/'tape.bin';file.write_bytes(struct.pack('='+str(len(words))+'Q',*words))
-            timed=subprocess.run([host_runner,area/'core.so',area/'surface.so',f'vive_case_{i}',
+            timed=subprocess.run([host_runner,area/'core.so',area/'surface.so',f'vive_case_{case_id}',
                 str(row['arity']+(8 if buffers else 0)),file,str(rounds),str(calls),data],text=True,capture_output=True)
             if timed.returncode:
                 mismatch=dict(timed_shape=shape,status=timed.returncode,stderr=timed.stderr)
                 break
             seq=timed.stdout
             native[shape]=[list(map(float,line.split())) for line in seq.splitlines()]
-        a,b=obj['core',i],obj['surface',i]
+        a,b=obj['core',case_id],obj['surface',case_id]
         report.append(dict(path=row['path'],name=row['name'],arity=row['arity'],borrowed=bool(buffers),text_bytes=[len(a),len(b)],
                            identical=a==b,observations=hits,mismatch=mismatch,runtime=native))
     return report
@@ -217,12 +245,28 @@ def main():
     p.add_argument('--rounds',type=int,default=15)
     p.add_argument('--calls',type=int,default=250000)
     p.add_argument('--paths',nargs='*')
+    p.add_argument('--repeat-built',help='time these comma-separated symbols again using the existing work directory')
     p.add_argument('--compiler',type=Path,default=ROOT/'core/.lake/build/bin/nativeC')
     a=p.parse_args()
     paths=a.paths or git('ls-files','core/std/*.vive','ports/**/*.vive').splitlines()
     rows=candidates(a.base,paths)
+    for row in rows:
+        row['base']=a.base
     a.work.mkdir(parents=True,exist_ok=True)
-    obj=build(rows,a.work,'clang',a.compiler)
+    if a.repeat_built:
+        names = set(a.repeat_built.split(','))
+        obj = {}
+        selected = []
+        for i,row in enumerate(rows):
+            if row['name'] in names:
+                row['symbol_id'] = i
+                selected.append(row)
+                for arm in ('core','surface'):
+                    path = a.work/arm/f'vive_case_{i}.o'
+                    obj[arm,i]=instructions(path,path.with_suffix('.text'))
+        rows=selected
+    else:
+        obj=build(rows,a.work,'clang',a.compiler)
     report=compare(rows,a.work,obj,a.rounds,a.calls)
     info=dict(revision=git('rev-parse','HEAD').strip(),base=git('rev-parse',a.base).strip(),
               clang=subprocess.check_output(['clang','--version'],text=True).splitlines()[0],

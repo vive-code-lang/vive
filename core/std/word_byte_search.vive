@@ -238,15 +238,9 @@ end
 # Unsigned per-octet comparison. Setting each minuend's high bit prevents
 # borrow between lanes when comparing the low seven bits.
 proc word_byte_at_least_lanes in val left:word val right:word mask?:word ok = mask err =
-  locals a:word b:word order:word unlike:word
-  or a left 0x8080808080808080
-  and b right 0x7f7f7f7f7f7f7f7f
-  sub order a b
-  xor unlike left right
-  xor a unlike 0xffffffffffffffff
-  and order order a
-  and a left unlike
-  or order order a
-  and mask order 0x8080808080808080
-  return ok
+surface {
+  order := (left | 0x8080808080808080) -% (right & 0x7f7f7f7f7f7f7f7f);
+  unlike := left ^ right;
+  return ((order & (unlike ^ 0xffffffffffffffff)) | (left & unlike)) & 0x8080808080808080;
+}
 end

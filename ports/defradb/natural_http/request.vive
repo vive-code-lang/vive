@@ -470,18 +470,13 @@ proc natural_http_stock_request in wire:bytes collection:bytes method?:word id_a
 end
 
 private proc http_hex in byte:word value?:word ok = value err =
-  locals digit:word lower:word
-  sub digit byte 48
-  lt digit 10 -> decimal letter
-decimal:
-  set value digit
-  return ok
-letter:
-  or lower byte 32
-  sub digit lower 97
-  lt digit 6 ?
-  add value digit 10
-  return ok
+surface {
+  digit := byte -% 48;
+  if digit < 10 { return digit; }
+  letter := (byte | 32) -% 97;
+  if letter >= 6 { return; }
+  return letter +% 10;
+}
 end
 
 # Decode one form-query octet. An unescaped ampersand separates parameters,

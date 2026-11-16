@@ -23,11 +23,9 @@ refused:
 end
 
 private proc coefficient in block:bytes pos:word value?:word ok = value err =
-  bytes.read value block pos u16le else refused
-  sext value value 16
-  return ok
-refused:
-  return err
+surface {
+  return (Word(block.u16le[pos]) ^ 0x8000) -% 0x8000;
+}
 end
 
 private proc store_i16 in block:mutbytes pos:word value:word ok = err =

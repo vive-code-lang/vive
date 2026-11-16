@@ -23,14 +23,10 @@ end
 # coefficient offsets, block strides, quantizer offsets and scan order.
 # Lossless row buffers use 360/364/368. Component four starts at 380.
 proc jpeg_component in index:word base:word ok = err =
-  eq index 3 -> fourth common
-fourth:
-  set base 380
-  return ok
-common:
-  mul base index 10
-  add base base 32
-  return ok
+surface -> base {
+  if index == 3 { return 380; }
+  return index *% 10 +% 32;
+}
 end
 
 private proc jpeg_dqt in src:bytes state:owner pos:word end:word ok = err =

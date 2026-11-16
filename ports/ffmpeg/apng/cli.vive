@@ -322,12 +322,9 @@ invalid:
 end
 
 private proc packet_ticks in num:word den:word ticks?:word ok = ticks err =
-  locals scaled:word half:word remainder:word
-  mul scaled num 100000
-  shr half den 1
-  add scaled scaled half
-  divmod ticks remainder scaled den ?
-  return ok
+surface {
+  return (num *% 100000 +% (den >> 1)) / den;
+}
 end
 
 proc apng_raw_clock in index:word rate:word scale:word pts?:word duration?:word ok = pts duration err =
