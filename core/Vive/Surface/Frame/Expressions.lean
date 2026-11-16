@@ -46,6 +46,7 @@ private def arithmetic (t : Token) (x y : String) (dest : Option String := none)
     let other ← freshWord
     let (q,r) := if t.text == "/" then (out,other) else (other,out)
     emit s ["divmod",q,r,x,y,"?"]
+  | "<<%" | ">>%" => emit s [if t.text == "<<%" then "shl" else "shr",out,x,y]
   | "<<" | ">>" =>
     if let some count := y.toNat? then
       if count >= 64 then emit s ["le",y,"63","?"]
@@ -71,6 +72,7 @@ private def viewRoot (t : Token) : Compile (String × Bool) := do
 mutual
   private partial def word (e : Expr) (dest : Option String := none) : Compile String := do
     match e with
+    | .propagate _ arg => word arg dest
     | .literal s n =>
       if n > wordMax then problem (s.token "") "integer does not fit in a word"
       assignWord s dest (toString n)
@@ -96,7 +98,32 @@ mutual
         mark op.toSite no; emit op.toSite ["set",r,"0"]; mark op.toSite done_
         return r
       arithmetic op (← word lhs) (← word rhs) dest
+    | .field (.field (.name t) field) property => do
+      let root ← resolve t.text
+      let key := t.text ++ "." ++ field.text
+      let (view,ty,borrowed) ← if let some opened := (← get).projections[key]? then
+        pure (opened,(← placeType opened).getD "",false)
+      else do
+        let some owner ← placeType root | problem t "field access requires a typed record"
+        let .ok ("ref",[record]) := Core.typeApplication owner | problem t "borrow the record or use with edit"
+        let fields ← liftM <| (← get).shapes.fields record
+        let some ty := fields.lookup field.text | problem field "unknown record field"
+        let tmp ← freshSlot ("ref<" ++ ty ++ ">")
+        emit field.toSite ["ref.field",tmp,root,field.text]
+        pure (tmp,ty,true)
+      let (kind,_) ← liftM <| Core.typeApplication ty
+      let carrier ← match kind with
+        | "slots" => pure "slots"
+        | "Vector" | "buffer" => pure "buffer"
+        | _ => problem field "expected vector or sparse slots"
+      unless ["len","capacity"].contains property.text do problem property "expected len or capacity"
+      let r ← resultPlace dest
+      emit property.toSite [carrier ++ "." ++ property.text,r,view]
+      if borrowed then emit property.toSite ["drop",view]
+      return r
     | .field (.name t) field =>
+      if let some projected := (← get).projections[t.text ++ "." ++ field.text]? then
+        return ← assignWord field.toSite dest projected
       unless field.text == "len" do problem field "expected a view length"
       let (root,span) ← viewRoot t
       let r ← resultPlace dest
@@ -118,9 +145,37 @@ mutual
       emit s ([op,r,root,i] ++ layout ++ ["?"])
       return r
     | .call t args =>
+      if (← get).logical.isSome then
+        if let [receiver,method] := t.text.splitOn "." then
+          let root ← resolve receiver
+          if let some ty ← placeType root then
+            let (carrier,params) ← liftM <| Core.typeApplication ty
+            let target := carrier ++ "_" ++ method
+            if (← get).calls.contains target then
+              let callee := if params.isEmpty then target else target ++ "<" ++ String.intercalate "," params ++ ">"
+              return ← word (.call {t with text := callee} (#[.name {t with text := receiver}] ++ args)) dest
       if t.text == "Word" then
         let #[a] := args | problem t "Word expects one operand"
         return ← word a dest
+      if let some callee ← lookupCall t then
+        let payload := match dest with | some n => [n] | none => []
+        let results ← callResults t args callee payload
+        match results.toList with
+        | [] =>
+          if dest.isSome then problem t "call has no fresh result"
+          return ""
+        | [result] =>
+          let ty := (← placeType result).getD "word"
+          if ty != "word" then
+            if let some dst := dest then
+              emit t.toSite ["move",result,dst]
+              return dst
+            return result
+          let r ← resultPlace dest
+          emit t.toSite ["set",r,result]
+          emit t.toSite ["clear",result]
+          return r
+        | _ => problem t "bind the result places together"
       let mut inputs := #[]
       for a in args do
         let x ← word a
@@ -141,6 +196,55 @@ mutual
       return r
     | _ => problem (e.site.token "") "expected a word expression or an explicit place operation"
 
+  partial def callResults (t : Token) (args : Array Expr) (callee : Callable) (refusal : List String := []) : Compile (Array String) := do
+    let formals := callee.frame.formals
+    let inputs := formals.filter (·.live)
+    unless inputs.length == args.size do problem t s!"{t.text} expects {inputs.length} inputs"
+    let mut actuals := #[]
+    let mut i := 0
+    let mut results := #[]
+    for f in formals do
+      if !f.live then
+        let result ← freshSlot (f.type.getD "word")
+        results := results.push result
+        actuals := actuals.push result
+      else
+        let a := args[i]!
+        let (arg,mode) := match a with
+          | .unary op e => if ["edit","move"].contains op.text then (e,op.text) else (a,"")
+          | _ => (a,"")
+        if let some edits := callee.edits then
+          unless (mode == "edit") == edits.contains f.name do problem t s!"wrong edit mode for {f.name}"
+          unless (mode == "move") == callee.consumed.contains f.name do problem t s!"wrong take mode for {f.name}"
+        if mode != "" then
+          let .name n := arg | problem t "a mutable or moved argument requires a place"
+          let c ← get
+          if c.logical.any (fun l => l.readOnly.contains n.text) then problem n "read-only input passed by edit"
+        let v ← word arg
+        let value ← if callee.edits.isNone && mode.isEmpty && !f.byValue && f.type == some "word" then do
+          let tmp ← freshWord
+          emit arg.site ["set",tmp,v]
+          pure tmp
+          else pure v
+        actuals := actuals.push value
+        i := i+1
+    let failure := (callee.frame.exitFields callee.frame.err).map fun s => (s.splitOn ":").head!
+    let refused := ((formals.filter (!·.live)).zip results.toList).filter (fun (f,_) => failure.contains f.name)
+    if refused.isEmpty then emit t.toSite (["call",t.text] ++ actuals.toList ++ ["?"])
+    else
+      let ok ← freshLabel
+      let err ← freshLabel
+      emit t.toSite (["call",t.text] ++ actuals.toList ++ ["->",ok,err])
+      mark t.toSite err
+      for (f,tmp) in refused do
+        let outputIndex := results.toList.idxOf tmp
+        if let some dst := refusal[outputIndex]? then
+          emit t.toSite (if f.type == some "word" then ["set",dst,tmp] else ["move",tmp,dst])
+        else emit t.toSite ["drop",tmp]
+      emitFailure t.toSite
+      mark t.toSite ok
+    return results
+
   private partial def branch (e : Expr) (yes no : String) : Compile Unit := do
     match e with
     | .unary t arg =>
@@ -160,6 +264,11 @@ mutual
     emit e.site ["eq",x,"0","->",no,yes]
 end
 
+def expressionValue (e : Expr) := word e
+
+def expressionTo (dest : String) (e : Expr) : Compile Unit := do
+  discard <| word e (some dest)
+
 def operand : Compile String := do word (← syntaxP Vive.Surface.expression)
 
 def expressionInto (dest : String) : Compile Unit := do
@@ -177,7 +286,7 @@ def store : Compile Unit := do
   else pure none
   expect "["
   let idx ← operand
-  expect "]"; expect "="
+  expect "]"; discard <| accept "?"; expect "="
   let v ← operand
   expect ";"
   match layout with
@@ -208,7 +317,7 @@ def guardEdges : Compile Unit := do
         return ← emit t.toSite ([op,x,y] ++ refusal)
   emit start.toSite (["lt","0",(← word e)] ++ refusal)
 
-private def fallsThrough : Compile Bool := do
+def fallsThrough : Compile Bool := do
   let some line := (← get).lines.back? | return true
   return match line.words.head? with
     | some "return" | some "jump" | some "fault" | some "tail" => false
@@ -249,9 +358,16 @@ partial def structured? (block : Compile Unit) : Compile Bool := do
   | "for" =>
     discard take
     let index ← name
-    expect "in"; expect "0"; expect ".."
+    expect "in"
+    let lower ← operand
+    let indexed ← accept ".."
     let upper ← freshWord
-    expressionInto upper
+    let span ← if indexed then do expressionInto upper; pure false else do
+      let ty ← placeType lower
+      unless ty == some "bytes" || ty == some "mutbytes" || ty == some "span" do
+        problem index "expected a byte or word view"
+      emit s [if ty == some "span" then "span.len" else "bytes.len",upper,lower]
+      pure (ty == some "span")
     withScope do
       let visible ← declare index "word"
       let i ← freshWord
@@ -259,9 +375,11 @@ partial def structured? (block : Compile Unit) : Compile Bool := do
       let body ← freshLabel
       let advance ← freshLabel
       let stop ← freshLabel
-      emit s ["set",i,"0"]
+      emit s ["set",i,if indexed then lower else "0"]
       mark s test; emit s ["lt",i,upper,"->",body,stop]
-      mark s body; emit s ["set",visible,i]
+      mark s body
+      if indexed then emit s ["set",visible,i]
+      else emit s [if span then "span.load" else "bytes.load",visible,lower,i,"?"]
       let outer := (← get).loopTargets
       modify fun state => {state with loopTargets := (stop,advance)::outer}
       block

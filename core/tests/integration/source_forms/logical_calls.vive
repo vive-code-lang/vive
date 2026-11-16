@@ -1,0 +1,26 @@
+# Both outputs are published on refusal; the caller binds them to other names.
+fn pair(val x:word) -> low high:word ! low high
+  low = x
+  high = x +% 1
+  guard x < 8
+
+fn observe(val x:word) -> first second:word ! first second
+  first, second = pair(x)?
+
+private record WordPair a:word b:word
+
+fn bump(edit pair:WordPair) -> marker:word
+  on fail return 7
+  with edit pair
+    pair.a = pair.a +% 1
+    guard pair.a < 4
+  return 3
+
+fn recover_owned(val x:word) -> result:word
+  let pair:WordPair, a:word, b:word, marker:word
+  left = x
+  right = 1
+  pack(pair, left, right)
+  invoke bump(pair, marker) ?
+  unpack(pair, a, b)
+  return (a <<% 4) | marker

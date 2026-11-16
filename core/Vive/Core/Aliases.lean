@@ -34,7 +34,7 @@ private def arguments (source : String) : Result (List String) := do
   if part.trim.isEmpty then throw "expected a type argument"
   return (args.push part.trim).toList
 
-private def application (source : String) : Result (String × List String) := do
+def typeApplication (source : String) : Result (String × List String) := do
   let s := source.trim
   if s.startsWith "slice." then return ("slice", [s.drop 6])
   let head := s.takeWhile (· != '<')
@@ -46,7 +46,7 @@ private def application (source : String) : Result (String × List String) := do
 private def parseExpr : Nat → String → Result TypeExpr
   | 0, _ => throw "invalid type expression"
   | fuel + 1, source => do
-    let (name, args) ← application source
+    let (name, args) ← typeApplication source
     return .app name (← args.mapM (parseExpr fuel))
 
 private def expr (s : String) := parseExpr (s.length + 1) s
@@ -78,7 +78,7 @@ structure ProcedureName where
   floatFamily : Bool
 
 def declaredProc (source : String) : Result ProcedureName := do
-  let (name, args) ← application source
+  let (name, args) ← typeApplication source
   let binds ← args.mapM fun arg => do
     let (param, bound) ← match (arg.splitOn ":").map String.trim with
       | [n] => pure (n, "")
