@@ -1,90 +1,45 @@
 # Preserve an element when a byte map only rearranges or re-encodes it.
-proc word_identity in element:word ok = err =
-surface frame {
-  return ok;
-}
-end
+fn word_identity(element:word)
+  return
 
-proc read_le16 in src:bytes offset:word value?:word ok = value err =
-surface {
-  return Word(src.u16le[offset]);
-}
-end
+fn read_le16(src:bytes, offset:word) -> value:word = src.u16le[offset]?
 
-proc read_le32 in src:bytes offset:word value?:word ok = value err =
-surface {
-  return Word(src.u32le[offset]);
-}
-end
+fn read_le32(src:bytes, offset:word) -> value:word = src.u32le[offset]?
 
-proc write_le16 in dst:mutbytes offset:word value:word ok = err =
-surface frame {
-  bytes.write(dst, offset, u16le, value) else failed;
-  return ok;
-failed:
-  return err;
-}
-end
+fn write_le16(edit dst:mutbytes, offset value:word)
+  bytes.write(dst, offset, u16le, value) ?
 
-proc write_le32 in dst:mutbytes offset:word value:word ok = err =
-surface frame {
-  bytes.write(dst, offset, u32le, value) else failed;
-  return ok;
-failed:
-  return err;
-}
-end
+fn write_le32(edit dst:mutbytes, offset value:word)
+  dst.u32le[offset]? = value
 
 # A zero order selects little endian and a nonzero order selects big endian.
-proc read_u16_order in src:bytes offset:word big:word value?:word ok = value err =
-surface {
-  if big == 0 { return Word(src.u16le[offset]); }
-  return Word(src.u16be[offset]);
-}
-end
+fn read_u16_order(src:bytes, offset big:word) -> value:word = src.u16(big)[offset]?
 
 # Read or write one 32-bit word at a byte offset. A zero order selects
 # little endian and a nonzero order selects big endian.
-proc read_u32_order in src:bytes offset:word big:word value?:word ok = value err =
-surface {
-  if big == 0 { return Word(src.u32le[offset]); }
-  return Word(src.u32be[offset]);
-}
-end
+fn read_u32_order(src:bytes, offset big:word) -> value:word = src.u32(big)[offset]?
 
-proc write_u32_order in dst:mutbytes offset:word big:word value:word ok = err =
-surface frame {
-  if big == 0 {
-    dst.u32le[offset] = value;
-    return ok;
-  }
-  dst.u32be[offset] = value;
-  return ok;
-}
-end
+fn write_u32_order(dst:mutbytes, offset big value:word)
+  dst.u32(big)[offset] = value
 
 # A signed halfword is represented as a sign-extended word. Reject a write
 # outside [-32768, 32767] before touching the destination.
-proc read_i16_order in src:bytes offset:word big:word value?:word ok = value err =
-surface frame {
-  let bits:word;
-  invoke read_u16_order(src, offset, big, bits) ?;
-  sext(value, bits, 16);
-  return ok;
-}
-end
+fn read_i16_order(src:bytes, offset big:word) -> value:word
+  let bits:word
+  invoke read_u16_order(src, offset, big, bits) ?
+  sext(value, bits, 16)
 
-proc write_i16_order in dst:mutbytes offset:word value:word big:word ok = err =
-surface frame {
-  let bits:word;
-  sext(bits, value, 16);
-  guard bits == value;
-  bits = bits & 65535;
-  if big == 0 {
-    dst.u16le[offset] = bits;
-    return ok;
-  }
-  dst.u16be[offset] = bits;
-  return ok;
-}
-end
+fn write_i16_order(dst:mutbytes, offset value big:word)
+  sext(bits, value, 16)
+  guard bits == value
+  bits &= 65535
+  dst.u16(big)[offset] = bits
+
+
+# A checked byte-pattern match at an unaligned offset. A short view is a miss.
+fn bytes_at(src:bytes, offset:word, pattern:bytes) -> yes:word
+  if offset > src.len return 0
+  if pattern.len > src.len -% offset return 0
+  for i in 0..pattern.len
+    if src[offset +% i]? != pattern[i]? return 0
+  return 1

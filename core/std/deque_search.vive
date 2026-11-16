@@ -1,88 +1,72 @@
 import owned_deque.vive
 
 # The position is the first equal key or its insertion index.
-proc deque_binary_search<T> in data:ref<Deque<T>> key:ref<T> pos?:word found?:word ok = pos found err =
-surface frame {
-  let item:ref<T>;
-  invoke deque_lower_bound<T>(data, key, pos) else invalid;
-  invoke deque_get<T>(data, pos, item) else missing;
-  ref.cmp(found, item, key);
-  found = found == 1;
-  drop(item);
-  return ok;
-missing:
-  found = 0;
-  return ok;
-invalid:
-  return err;
-}
-end
+fn deque_binary_search<T>(edit data:ref<Deque<T>>, edit key:ref<T>) -> pos found:word
+  let item:ref<T>
+  invoke deque_lower_bound(data, key, pos) ?
+  invoke deque_get(data, pos, item) else missing
+  ref.cmp(found, item, key)
+  found = found == 1
+  drop(item)
+  return
+  missing:
+  found = 0
 
 # The projection owns its policy on each call, so the next probe sees any
 # updates. A mandatory projected key supplies its own settlement binding.
 method project_deque_key<P,T,K:ord> in policy:P item:ref<T> key?:K ok = key err =
 method settle_deque_key<P,K:ord> in policy:P key:K ok policy err policy
 
-private proc deque_project_order<P,T,K:ord> in policy:P item:ref<T> needle:ref<K> key?:K order?:word ok = key order err =
-surface frame {
-  let view:ref<K>;
-  invoke project_deque_key<P,T,K>(policy, item, key) ?;
-  ref.local(view, key);
-  ref.cmp(order, view, needle);
-  drop(view);
-  return ok;
-}
-end
+private fn deque_project_order<P,T,K:ord>(edit policy:P, edit item:ref<T>, edit needle:ref<K>) -> key:K, order:word
+  let view:ref<K>
+  invoke project_deque_key(policy, item, key) ?
+  ref.local(view, key)
+  ref.cmp(order, view, needle)
+  drop(view)
 
-proc deque_binary_search_by_key<P,T,K:ord> in data:ref<Deque<T>> policy:P needle:ref<K> pos?:word found?:word ok = pos found err =
-surface frame {
-  let scan:DequeSearch<T>@data, pending:DequeSearchProbe<T>@data, item:ref<T>, key:K, order:word;
-  invoke deque_binary_search_by<T>(data, scan) ?;
-next:
-  invoke deque_search_probe<T>(data, scan, pending, item) else finish;
-  invoke deque_project_order<P,T,K>(policy, item, needle, key, order) else projection_refused;
-  drop(item);
-  drop(key);
-  invoke deque_search_answer<T>(data, pending, order, scan) else pending_refused;
-  drop(order);
-  goto next;
-finish:
-  invoke deque_search_result<T>(data, scan, pos, found) else incomplete;
-  return ok;
-projection_refused:
-  drop(item);
-pending_refused:
-  drop(pending);
-  return err;
-incomplete:
-  drop(scan);
-  return err;
-}
-end
+fn deque_binary_search_by_key<P,T,K:ord>(edit data:ref<Deque<T>>, edit policy:P, edit needle:ref<K>) -> pos found:word
+  let scan:DequeSearch<T>@data, pending:DequeSearchProbe<T>@data, item:ref<T>, key:K, order:word
+  invoke deque_binary_search_by(data, scan) ?
+  next:
+  invoke deque_search_probe(data, scan, pending, item) else finish
+  invoke deque_project_order(policy, item, needle, key, order) else projection_refused
+  drop(item)
+  drop(key)
+  invoke deque_search_answer(data, pending, order, scan) else pending_refused
+  drop(order)
+  goto next
+  finish:
+  invoke deque_search_result(data, scan, pos, found) else incomplete
+  return
+  projection_refused:
+  drop(item)
+  pending_refused:
+  drop(pending)
+  fail
+  incomplete:
+  drop(scan)
+  fail
 
 # A stateful settlement consumes every projected key before the next probe.
-proc deque_binary_search_by_key_with_settlement<P,T,K:ord> in data:ref<Deque<T>> policy:P needle:ref<K> pos?:word found?:word ok = pos found err =
-surface frame {
-  let scan:DequeSearch<T>@data, pending:DequeSearchProbe<T>@data, item:ref<T>, key:K, order:word;
-  invoke deque_binary_search_by<T>(data, scan) ?;
-next:
-  invoke deque_search_probe<T>(data, scan, pending, item) else finish;
-  invoke deque_project_order<P,T,K>(policy, item, needle, key, order) else projection_refused;
-  drop(item);
-  invoke settle_deque_key<P,K>(policy, key) else pending_refused;
-  invoke deque_search_answer<T>(data, pending, order, scan) else pending_refused;
-  drop(order);
-  goto next;
-finish:
-  invoke deque_search_result<T>(data, scan, pos, found) else incomplete;
-  return ok;
-projection_refused:
-  drop(item);
-pending_refused:
-  drop(pending);
-  return err;
-incomplete:
-  drop(scan);
-  return err;
-}
-end
+fn deque_binary_search_by_key_with_settlement<P,T,K:ord>(edit data:ref<Deque<T>>, edit policy:P, edit needle:ref<K>) -> pos found:word
+  let scan:DequeSearch<T>@data, pending:DequeSearchProbe<T>@data, item:ref<T>, key:K, order:word
+  invoke deque_binary_search_by(data, scan) ?
+  next:
+  invoke deque_search_probe(data, scan, pending, item) else finish
+  invoke deque_project_order(policy, item, needle, key, order) else projection_refused
+  drop(item)
+  invoke settle_deque_key(policy, key) else pending_refused
+  invoke deque_search_answer(data, pending, order, scan) else pending_refused
+  drop(order)
+  goto next
+  finish:
+  invoke deque_search_result(data, scan, pos, found) else incomplete
+  return
+  projection_refused:
+  drop(item)
+  pending_refused:
+  drop(pending)
+  fail
+  incomplete:
+  drop(scan)
+  fail

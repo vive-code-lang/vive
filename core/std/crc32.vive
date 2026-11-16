@@ -1,9 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import crc32_portable.vive
 
-proc crc32_ieee_update in src:bytes crc:word ok = err =
-surface frame {
-  invoke crc32_ieee_update_portable(src, crc) ?;
-  return ok;
-}
-end
+fn crc32_ieee_update(src:bytes, edit crc:word)
+  crc32_ieee_update_portable(src, edit crc)?

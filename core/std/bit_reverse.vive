@@ -12,13 +12,7 @@ surface -> value {
 end
 
 # The high octet of the reversed halfword is the reversed low octet.
-proc bits_reverse8 in value:word ok = err =
-surface frame {
-  tabulate(u8, 256);
-  invoke bits_reverse16(value) else refused;
-  value = value >> 8;
-  return ok;
-refused:
-  return err;
-}
-end
+fn bits_reverse8(edit value:word)
+  tabulate(u8, 256)
+  invoke bits_reverse16(value) ?
+  value >>= 8

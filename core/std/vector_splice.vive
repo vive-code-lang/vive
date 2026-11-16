@@ -15,7 +15,7 @@ surface frame {
   buffer.len(added, replacement);
   if !(added <= removed) {
     growth = added -% removed;
-    invoke vector_reserve<T>(vec, growth) else refused;
+    invoke vector_reserve(vec, growth) else refused;
   }
   guard stop == length -> original, interior;
 interior:
@@ -25,7 +25,7 @@ enough:
 original:
   cut = first;
   end = stop;
-  invoke vector_drain<T>(vec, cut, end, drain) else refused;
+  invoke vector_drain(vec, cut, end, drain) else refused;
   mode = 1;
   pack(splice, drain, replacement, cut, mode);
   return ok;
@@ -49,10 +49,10 @@ seal:
   compact.close(replacement, donor) else seal;
   buffer.len(end, vec);
 rotate:
-  invoke vector_rotate<T>(vec, stop, length, end) else rotate;
+  invoke vector_rotate(vec, stop, length, end) else rotate;
 drain:
   cut = 0;
-  invoke vector_drain<T>(replacement, cut, removed, drain) else drain;
+  invoke vector_drain(replacement, cut, removed, drain) else drain;
   mode = 0;
   pack(splice, drain, vec, cut, mode);
   return ok;
@@ -61,81 +61,48 @@ refused:
 }
 end
 
-proc vector_splice_len<T> in splice:ref<VectorSplice<T>> count?:word ok = count err =
-surface frame {
-  let drain:ref<VectorDrain<T>>;
-  ref.field(drain, splice, removed);
-  invoke vector_drain_len<T>(drain, count) else refused;
-  drop(drain);
-  return ok;
-refused:
-  drop(drain);
-  return err;
-}
-end
+fn vector_splice_len<T>(edit splice:ref<VectorSplice<T>>) -> count:word
+  let drain:ref<VectorDrain<T>>
+  ref.field(drain, splice, removed)
+  invoke vector_drain_len(drain, count) else refused
+  drop(drain)
+  return
+  refused:
+  drop(drain)
+  fail
 
-proc vector_splice_next<T> in splice:VectorSplice<T> item?:T ok splice item err splice
-surface frame {
-  let drain:VectorDrain<T>, other:Vector<T>, cut:word, mode:word;
-  unpack(splice, drain, other, cut, mode);
-  invoke vector_drain_next<T>(drain, item) else empty;
-  pack(splice, drain, other, cut, mode);
-  return ok;
-empty:
-  pack(splice, drain, other, cut, mode);
-  return err;
-}
-end
+fn vector_splice_next<T>(edit splice:VectorSplice<T>) -> item:T
+  with edit splice as drain other cut mode
+    invoke vector_drain_next(drain, item) ?
 
-proc vector_splice_next_back<T> in splice:VectorSplice<T> item?:T ok splice item err splice
-surface frame {
-  let drain:VectorDrain<T>, other:Vector<T>, cut:word, mode:word;
-  unpack(splice, drain, other, cut, mode);
-  invoke vector_drain_next_back<T>(drain, item) else empty;
-  pack(splice, drain, other, cut, mode);
-  return ok;
-empty:
-  pack(splice, drain, other, cut, mode);
-  return err;
-}
-end
+fn vector_splice_next_back<T>(edit splice:VectorSplice<T>) -> item:T
+  with edit splice as drain other cut mode
+    invoke vector_drain_next_back(drain, item) ?
 
-proc vector_splice_finish_empty<T> in splice:VectorSplice<T> vec?:Vector<T> ok vec err splice
-surface frame {
-  let drain:VectorDrain<T>, other:Vector<T>, cut:word, mode:word, recovered:Vector<T>, middle:word, end:word;
-  unpack(splice, drain, other, cut, mode);
-  invoke vector_drain_finish_empty<T>(drain, recovered) else remaining;
-  if mode == 0 {
-    move(other, vec);
-    move(recovered, other);
-    goto release;
-  }
-  move(recovered, vec);
-  buffer.len(middle, vec);
-append:
-  invoke vector_append<T>(vec, other) else append;
-  buffer.len(end, vec);
-rotate:
-  invoke vector_rotate<T>(vec, cut, middle, end) else rotate;
-release:
-  buffer.release_empty(other) else release;
-  return ok;
-remaining:
-  pack(splice, drain, other, cut, mode);
-  return err;
-}
-end
+fn vector_splice_finish_empty<T>(take splice:VectorSplice<T>) -> vec:Vector<T> ! splice
+  let recovered:Vector<T>
+  with move splice as drain other cut mode
+    invoke vector_drain_finish_empty(drain, recovered) ?
+    if mode == 0
+      move(other, vec)
+      move(recovered, other)
+      goto release
+    move(recovered, vec)
+    buffer.len(middle, vec)
+    append:
+    invoke vector_append(vec, other) else append
+    buffer.len(end, vec)
+    rotate:
+    invoke vector_rotate(vec, cut, middle, end) else rotate
+    release:
+    buffer.release_empty(other) else release
 
 # A caller with mandatory elements must consume the removed owners itself.
-proc vector_splice_close<T> in splice:VectorSplice<T> vec?:Vector<T> ok vec err splice
-surface frame {
-  let item:T;
-next:
-  invoke vector_splice_next<T>(splice, item) else empty;
-  drop(item);
-  goto next;
-empty:
-  invoke vector_splice_finish_empty<T>(splice, vec) ?;
-  return ok;
-}
-end
+fn vector_splice_close<T>(take splice:VectorSplice<T>) -> vec:Vector<T> ! splice
+  let item:T
+  next:
+  invoke vector_splice_next(splice, item) else empty
+  drop(item)
+  goto next
+  empty:
+  invoke vector_splice_finish_empty(splice, vec) ?

@@ -1,85 +1,56 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-proc ascii_skip_space in src:bytes at:word next:word ok = err =
-surface frame {
-  let pos:word, size:word, c:word, ctl:word;
-  size = src.len;
-  pos = at;
-loop:
-  guard pos < size -> read, done;
-read:
-  c = src.u8[pos];
-  guard c == 32 -> space, control;
-control:
-  ctl = c -% 9;
-  guard ctl < 5 -> space, done;
-space:
-  pos = pos +% 1;
-  goto loop;
-done:
-  next = pos;
-  return ok;
-}
-end
+fn ascii_skip_space(src:bytes, at:word, edit next:word)
+  size = src.len
+  pos = at
+  loop:
+  guard pos < size else done
+  c = src.u8[pos]
+  guard c != 32 else space
+  ctl = c -% 9
+  guard ctl < 5 else done
+  space:
+  pos +%= 1
+  goto loop
+  done:
+  next = pos
 
-private proc ascii_scan_uint in src:bytes at:word limit:word saturate:word next?:word value?:word overflow?:word ok = next value overflow err =
-surface frame {
-  let pos:word, size:word, c:word, digit:word, max_prefix:word, last_digit:word, n:word, large:word;
-  size = src.len;
-  divmod(max_prefix, last_digit, limit, 10) ?;
-  pos = at;
-  n = 0;
-  large = 0;
-loop:
-  guard pos < size -> read, finish;
-read:
-  c = src.u8[pos];
-  digit = c -% 48;
-  guard digit < 10 -> append, finish;
-append:
-  guard n < max_prefix -> decimal, threshold;
-threshold:
-  guard n == max_prefix -> last, clamp;
-last:
-  guard digit <= last_digit -> decimal, clamp;
-decimal:
-  n = n *% 10;
-  n = n +% digit;
-  goto advance;
-clamp:
-  if saturate != 0 {
-    n = limit;
-    large = 1;
-  advance:
-    pos = pos +% 1;
-    goto loop;
-  finish:
-    guard at < pos;
-    next = pos;
-    value = n;
-    overflow = large;
-    return ok;
-  }
-  return err;
-}
-end
+private fn ascii_scan_uint(src:bytes, at limit saturate:word) -> next value overflow:word
+  size = src.len
+  divmod(max_prefix, last_digit, limit, 10) ?
+  pos = at
+  n = 0
+  large = 0
+  loop:
+  guard pos < size else finish
+  digit = (src.u8[pos]) -% 48
+  guard digit < 10 else finish
+  guard n >= max_prefix else decimal
+  guard n == max_prefix else clamp
+  guard digit <= last_digit else clamp
+  decimal:
+  n = n *% 10 +% digit
+  goto advance
+  clamp:
+  if saturate != 0
+    n = limit
+    large = 1
+    advance:
+    pos +%= 1
+    goto loop
+    finish:
+    guard at < pos
+    return pos, n, large
+  fail
 
 # Consume the entire decimal field and report whether its value exceeded limit.
-proc ascii_uint in src:bytes at:word limit:word next?:word value?:word overflow?:word ok = next value overflow err =
-surface frame {
-  invoke ascii_scan_uint(src, at, limit, 1, next, value, overflow) ?;
-  return ok;
-}
-end
+fn ascii_uint(src:bytes, at limit:word) -> next value overflow:word
+  next, value, overflow = ascii_scan_uint(src, at, limit, 1)?
 
 # Refuse at the first overflowing digit, leaving both outputs vacant.
-proc ascii_uint_exact in src:bytes at:word limit:word next?:word value?:word ok = next value err =
-surface frame {
-  let overflow:word;
-  invoke ascii_scan_uint(src, at, limit, 0, next, value, overflow) ?;
-  return ok;
-}
-end
+fn ascii_uint_exact(src:bytes, at limit:word) -> next value:word
+  let overflow:word
+  next, value, overflow = ascii_scan_uint(src, at, limit, 0)?
 
 proc ascii_radix_digit in byte:word value:word ok = err =
 surface -> value {
@@ -94,13 +65,9 @@ surface -> value {
 end
 
 # Require exactly one unsigned decimal field within the supplied bound.
-proc ascii_decimal in text:bytes limit:word value?:word ok = value err =
-surface frame {
-  let n:word, end:word, v:word;
-  n = text.len;
-  invoke ascii_uint_exact(text, 0, limit, end, v) ?;
-  guard end == n;
-  value = v;
-  return ok;
-}
-end
+fn ascii_decimal(text:bytes, limit:word) -> value:word
+  let end v:word
+  n = text.len
+  invoke ascii_uint_exact(text, 0, limit, end, v) ?
+  guard end == n
+  value = v

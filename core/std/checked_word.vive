@@ -1,7 +1,3 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 # Shift an unsigned word exactly. Refusal leaves the result vacant.
-proc word_shift_left_exact in val data:word val count:word result?:word ok = result err =
-surface {
-  return data << count;
-}
-end
+fn word_shift_left_exact(val data count:word) -> result:word = data << count

@@ -5,302 +5,161 @@ private record ChunkBounds front:word stop:word width:word short:word left:word 
 resource SliceChunksMut<T> data:buffer<T> bounds:ChunkBounds
 resource SliceChunksExactMut<T> chunks:SliceChunksMut<T> remainder:word length:word
 
-private proc chunk_bounds in n:word width:word reverse:word exact:word bounds?:ChunkBounds remainder?:word length?:word ok = bounds remainder length err =
-surface frame {
-  let front:word, stop:word, count:word, short:word, extra:word, size:word, direction:word;
-  divmod(count, short, n, width) else zero;
-  size = width;
-  direction = reverse;
-  front = 0;
-  stop = n;
-  if exact == 0 {
-    select.eq(extra, short, 0, 0, 1);
-    count = count +% extra;
-    remainder = n;
-    length = 0;
-    goto finish;
-  }
-  length = short;
-  remainder = n -% short;
-  select.eq(front, reverse, 0, 0, short);
-  select.eq(stop, reverse, 0, remainder, n);
-  select.eq(remainder, reverse, 0, remainder, 0);
-  short = 0;
-finish:
-  pack(bounds, front, stop, size, short, count, direction);
-  return ok;
-zero:
-  return err;
-}
-end
+private fn chunk_bounds(n width reverse exact:word) -> bounds:ChunkBounds, remainder length:word
+  divmod(count, short, n, width) ?
+  size = width
+  direction = reverse
+  front = 0
+  stop = n
+  if exact == 0
+    select.eq(extra, short, 0, 0, 1)
+    count +%= extra
+    remainder = n
+    length = 0
+    goto finish
+  length = short
+  remainder = n -% short
+  select.eq(front, reverse, 0, 0, short)
+  select.eq(stop, reverse, 0, remainder, n)
+  select.eq(remainder, reverse, 0, remainder, 0)
+  short = 0
+  finish:
+  pack(bounds, front, stop, size, short, count, direction)
 
-private proc chunks_mut_new<T> in data:buffer<T> width:word reverse:word iter?:SliceChunksMut<T> ok width reverse iter err =
-surface frame {
-  let n:word, bounds:ChunkBounds, start:word, length:word;
-  buffer.len(n, data);
-  invoke chunk_bounds(n, width, reverse, 0, bounds, start, length) ?;
-  pack(iter, data, bounds);
-  return ok;
-}
-end
+private fn chunks_mut_new<T>(take data:buffer<T>, width reverse:word) -> iter:SliceChunksMut<T> ! data
+  let bounds:ChunkBounds, start length:word
+  buffer.len(n, data)
+  invoke chunk_bounds(n, width, reverse, 0, bounds, start, length) ?
+  pack(iter, data, bounds)
 
-private proc chunks_exact_mut_new<T> in data:buffer<T> width:word reverse:word iter?:SliceChunksExactMut<T> ok width reverse iter err =
-surface frame {
-  let n:word, bounds:ChunkBounds, chunks:SliceChunksMut<T>, start:word, length:word;
-  buffer.len(n, data);
-  invoke chunk_bounds(n, width, reverse, 1, bounds, start, length) ?;
-  pack(chunks, data, bounds);
-  pack(iter, chunks, start, length);
-  return ok;
-}
-end
+private fn chunks_exact_mut_new<T>(take data:buffer<T>, width reverse:word) -> iter:SliceChunksExactMut<T> ! data
+  let bounds:ChunkBounds, chunks:SliceChunksMut<T>, start length:word
+  buffer.len(n, data)
+  invoke chunk_bounds(n, width, reverse, 1, bounds, start, length) ?
+  pack(chunks, data, bounds)
+  pack(iter, chunks, start, length)
 
-proc slice_chunks_mut<T> in data:buffer<T> val width:word iter?:SliceChunksMut<T> ok width iter err =
-surface frame {
-  invoke chunks_mut_new<T>(data, width, 0, iter) ?;
-  return ok;
-}
-end
+static for (kind, value) in [(chunks, 0), (rchunks, 1)]
+  fn slice_{kind}_mut<T>(take data:buffer<T>, val width:word) -> iter:SliceChunksMut<T> ! data
+    invoke chunks_mut_new(data, width, value, iter) ?
 
-proc slice_rchunks_mut<T> in data:buffer<T> val width:word iter?:SliceChunksMut<T> ok width iter err =
-surface frame {
-  invoke chunks_mut_new<T>(data, width, 1, iter) ?;
-  return ok;
-}
-end
+static for (kind, value) in [(chunks, 0), (rchunks, 1)]
+  fn slice_{kind}_exact_mut<T>(take data:buffer<T>, val width:word) -> iter:SliceChunksExactMut<T> ! data
+    invoke chunks_exact_mut_new(data, width, value, iter) ?
 
-proc slice_chunks_exact_mut<T> in data:buffer<T> val width:word iter?:SliceChunksExactMut<T> ok width iter err =
-surface frame {
-  invoke chunks_exact_mut_new<T>(data, width, 0, iter) ?;
-  return ok;
-}
-end
+private fn next_chunk(edit bounds:ChunkBounds, back:word) -> start size:word
+  with edit bounds as front stop width short count reverse
+    if count != 0
+      span = stop -% front
+      select.lt(size, span, width, span, width)
+      if back != 0
+        select.eq(size, short, 0, size, short)
+      right = reverse ^ back
+      start = stop -% size
+      select.eq(start, right, 0, front, start)
+      if right == 0
+        front +%= size
+        goto advance
+      stop = start
+      advance:
+      count -%= 1
+      select.eq(short, back, 0, short, 0)
+      select.eq(short, count, 0, 0, short)
+      return
+    fail
 
-proc slice_rchunks_exact_mut<T> in data:buffer<T> val width:word iter?:SliceChunksExactMut<T> ok width iter err =
-surface frame {
-  invoke chunks_exact_mut_new<T>(data, width, 1, iter) ?;
-  return ok;
-}
-end
+private fn visit_prefix<P,T>(edit selected:mutslice<T>, suffix:mutslice<T>, edit state:P)
+  invoke visit_mut_chunk(selected, state) ?
 
-private proc next_chunk in bounds:ChunkBounds back:word start?:word size?:word ok = start size err =
-surface frame {
-  let front:word, stop:word, width:word, short:word, count:word, reverse:word, span:word, right:word;
-  unpack(bounds, front, stop, width, short, count, reverse);
-  if count != 0 {
-    span = stop -% front;
-    select.lt(size, span, width, span, width);
-    if back != 0 {
-      select.eq(size, short, 0, size, short);
-    }
-    right = reverse ^ back;
-    start = stop -% size;
-    select.eq(start, right, 0, front, start);
-    if right == 0 {
-      front = front +% size;
-      goto advance;
-    }
-    stop = start;
-  advance:
-    count = count -% 1;
-    select.eq(short, back, 0, short, 0);
-    select.eq(short, count, 0, 0, short);
-    pack(bounds, front, stop, width, short, count, reverse);
-    return ok;
-  }
-  pack(bounds, front, stop, width, short, count, reverse);
-  return err;
-}
-end
+private fn visit_tail<P,T>(prefix:mutslice<T>, edit tail:mutslice<T>, edit size:word, edit state:P)
+  split.call(visit_prefix<P,T>, tail, size, state) ?
 
-private proc visit_prefix<P,T> in selected:mutslice<T> suffix:mutslice<T> state:P ok = err =
-surface frame {
-  invoke visit_mut_chunk<P,T>(selected, state) ?;
-  return ok;
-}
-end
+fn slice_visit_mut_range<P,T>(edit data:buffer<T>, val start size:word, edit state:P)
+  split.call(visit_tail<P,T>, data, start, size, state) ?
 
-private proc visit_tail<P,T> in prefix:mutslice<T> tail:mutslice<T> size:word state:P ok = err =
-surface frame {
-  split.call(visit_prefix<P,T>, tail, size, state) ?;
-  return ok;
-}
-end
+fn slice_visit_mut_child_range<P,T>(edit child:mutslice<T>, val start size:word, edit state:P)
+  split.call(visit_tail<P,T>, child, start, size, state) ?
 
-proc slice_visit_mut_range<P,T> in data:buffer<T> val start:word val size:word state:P ok = err =
-surface frame {
-  split.call(visit_tail<P,T>, data, start, size, state) ?;
-  return ok;
-}
-end
+private fn visit_next_chunk<P,T>(edit iter:SliceChunksMut<T>, back:word, edit state:P)
+  let start size:word
+  with edit iter as data bounds
+    invoke next_chunk(bounds, back, start, size) ?
+    invoke slice_visit_mut_range(data, start, size, state) ?
 
-proc slice_visit_mut_child_range<P,T> in child:mutslice<T> val start:word val size:word state:P ok = err =
-surface frame {
-  split.call(visit_tail<P,T>, child, start, size, state) ?;
-  return ok;
-}
-end
+fn slice_chunks_mut_next<P,T>(edit iter:SliceChunksMut<T>, edit state:P)
+  invoke visit_next_chunk(iter, 0, state) ?
 
-private proc visit_next_chunk<P,T> in iter:SliceChunksMut<T> back:word state:P ok = err =
-surface frame {
-  let data:buffer<T>, bounds:ChunkBounds, start:word, size:word;
-  unpack(iter, data, bounds);
-  invoke next_chunk(bounds, back, start, size) else refused;
-  invoke slice_visit_mut_range<P,T>(data, start, size, state) else refused;
-  pack(iter, data, bounds);
-  return ok;
-refused:
-  pack(iter, data, bounds);
-  return err;
-}
-end
+fn slice_chunks_mut_next_back<P,T>(edit iter:SliceChunksMut<T>, edit state:P)
+  invoke visit_next_chunk(iter, 1, state) ?
 
-proc slice_chunks_mut_next<P,T> in iter:SliceChunksMut<T> state:P ok = err =
-surface frame {
-  invoke visit_next_chunk<P,T>(iter, 0, state) ?;
-  return ok;
-}
-end
+fn slice_chunks_mut_len<T>(edit iter:ref<SliceChunksMut<T>>) -> length:word
+  let bounds:ref<ChunkBounds>, field:ref<word>
+  ref.field(bounds, iter, bounds)
+  ref.field(field, bounds, left)
+  ref.word(length, field)
+  drop(field)
+  drop(bounds)
 
-proc slice_chunks_mut_next_back<P,T> in iter:SliceChunksMut<T> state:P ok = err =
-surface frame {
-  invoke visit_next_chunk<P,T>(iter, 1, state) ?;
-  return ok;
-}
-end
+private fn visit_next_exact<P,T>(edit iter:SliceChunksExactMut<T>, back:word, edit state:P)
+  with edit iter as chunks start size
+    invoke visit_next_chunk(chunks, back, state) ?
 
-proc slice_chunks_mut_len<T> in iter:ref<SliceChunksMut<T>> length?:word ok = length err =
-surface frame {
-  let bounds:ref<ChunkBounds>, field:ref<word>;
-  ref.field(bounds, iter, bounds);
-  ref.field(field, bounds, left);
-  ref.word(length, field);
-  drop(field);
-  drop(bounds);
-  return ok;
-}
-end
+fn slice_chunks_exact_mut_next<P,T>(edit iter:SliceChunksExactMut<T>, edit state:P)
+  invoke visit_next_exact(iter, 0, state) ?
 
-private proc visit_next_exact<P,T> in iter:SliceChunksExactMut<T> back:word state:P ok = err =
-surface frame {
-  let chunks:SliceChunksMut<T>, start:word, size:word;
-  unpack(iter, chunks, start, size);
-  invoke visit_next_chunk<P,T>(chunks, back, state) else refused;
-  pack(iter, chunks, start, size);
-  return ok;
-refused:
-  pack(iter, chunks, start, size);
-  return err;
-}
-end
+fn slice_chunks_exact_mut_next_back<P,T>(edit iter:SliceChunksExactMut<T>, edit state:P)
+  invoke visit_next_exact(iter, 1, state) ?
 
-proc slice_chunks_exact_mut_next<P,T> in iter:SliceChunksExactMut<T> state:P ok = err =
-surface frame {
-  invoke visit_next_exact<P,T>(iter, 0, state) ?;
-  return ok;
-}
-end
+fn slice_chunks_exact_mut_len<T>(edit iter:ref<SliceChunksExactMut<T>>) -> length:word
+  let chunks:ref<SliceChunksMut<T>>
+  ref.field(chunks, iter, chunks)
+  invoke slice_chunks_mut_len(chunks, length) else refused
+  drop(chunks)
+  return
+  refused:
+  drop(chunks)
+  fail
 
-proc slice_chunks_exact_mut_next_back<P,T> in iter:SliceChunksExactMut<T> state:P ok = err =
-surface frame {
-  invoke visit_next_exact<P,T>(iter, 1, state) ?;
-  return ok;
-}
-end
+fn slice_chunks_mut_close<T>(take iter:SliceChunksMut<T>) -> data:buffer<T> ! iter
+  let bounds:ChunkBounds
+  unpack(iter, data, bounds)
+  drop(bounds)
 
-proc slice_chunks_exact_mut_len<T> in iter:ref<SliceChunksExactMut<T>> length?:word ok = length err =
-surface frame {
-  let chunks:ref<SliceChunksMut<T>>;
-  ref.field(chunks, iter, chunks);
-  invoke slice_chunks_mut_len<T>(chunks, length) else refused;
-  drop(chunks);
-  return ok;
-refused:
-  drop(chunks);
-  return err;
-}
-end
-
-proc slice_chunks_mut_close<T> in iter:SliceChunksMut<T> data?:buffer<T> ok data err iter
-surface frame {
-  let bounds:ChunkBounds;
-  unpack(iter, data, bounds);
-  drop(bounds);
-  return ok;
-}
-end
-
-proc slice_chunks_exact_mut_close<T> in iter:SliceChunksExactMut<T> data?:buffer<T> ok data err iter
-surface frame {
-  let chunks:SliceChunksMut<T>, start:word, size:word;
-  unpack(iter, chunks, start, size);
-  invoke slice_chunks_mut_close<T>(chunks, data) else refused;
-  return ok;
-refused:
-  pack(iter, chunks, start, size);
-  return err;
-}
-end
+fn slice_chunks_exact_mut_close<T>(take iter:SliceChunksExactMut<T>) -> data:buffer<T> ! iter
+  with move iter as chunks start size
+    invoke slice_chunks_mut_close(chunks, data) ?
 
 # Taking the remainder consumes the iterator even if its visitor refuses.
 # Both exits return the original storage, including edits already made.
-proc slice_chunks_exact_mut_remainder<P,T> in iter:SliceChunksExactMut<T> state:P data?:buffer<T> ok state data err state data
-surface frame {
-  let chunks:SliceChunksMut<T>, bounds:ChunkBounds, start:word, size:word;
-  unpack(iter, chunks, start, size);
-  unpack(chunks, data, bounds);
-  drop(bounds);
-  invoke slice_visit_mut_range<P,T>(data, start, size, state) ?;
-  return ok;
-}
-end
+fn slice_chunks_exact_mut_remainder<P,T>(take iter:SliceChunksExactMut<T>, edit state:P) -> data:buffer<T> ! data
+  let chunks:SliceChunksMut<T>, bounds:ChunkBounds, start size:word
+  unpack(iter, chunks, start, size)
+  unpack(chunks, data, bounds)
+  drop(bounds)
+  invoke slice_visit_mut_range(data, start, size, state) ?
 
 # The pair is lent in source order. A visitor can update both children.
 method visit_mut_chunk_pair<P,T> in first:mutslice<T> second:mutslice<T> state:P ok = err =
 
-private proc visit_suffix<P,T> in prefix:mutslice<T> selected:mutslice<T> state:P ok = err =
-surface frame {
-  invoke visit_mut_chunk<P,T>(selected, state) ?;
-  return ok;
-}
-end
+private fn visit_suffix<P,T>(prefix:mutslice<T>, edit selected:mutslice<T>, edit state:P)
+  invoke visit_mut_chunk(selected, state) ?
 
-private proc last_chunk_start in val length:word val width:word start?:word ok = start err =
-surface {
-  return length - width;
-}
-end
+private fn last_chunk_start(val length width:word) -> start:word = length - width
 
-proc slice_first_chunk_mut<P,T> in child:mutslice<T> val width:word state:P ok = err =
-surface frame {
-  split.call(visit_prefix<P,T>, child, width, state) ?;
-  return ok;
-}
-end
+fn slice_first_chunk_mut<P,T>(edit child:mutslice<T>, val width:word, edit state:P)
+  split.call(visit_prefix<P,T>, child, width, state) ?
 
-proc slice_last_chunk_mut<P,T> in child:mutslice<T> val width:word state:P ok = err =
-surface frame {
-  let length:word, start:word;
-  slice.len(length, child);
-  invoke last_chunk_start(length, width, start) ?;
-  split.call(visit_suffix<P,T>, child, start, state) ?;
-  return ok;
-}
-end
+fn slice_last_chunk_mut<P,T>(edit child:mutslice<T>, val width:word, edit state:P)
+  let start:word
+  slice.len(length, child)
+  invoke last_chunk_start(length, width, start) ?
+  split.call(visit_suffix<P,T>, child, start, state) ?
 
-proc slice_split_first_chunk_mut<P,T> in child:mutslice<T> val width:word state:P ok = err =
-surface frame {
-  split.call(visit_mut_chunk_pair<P,T>, child, width, state) ?;
-  return ok;
-}
-end
+fn slice_split_first_chunk_mut<P,T>(edit child:mutslice<T>, val width:word, edit state:P)
+  split.call(visit_mut_chunk_pair<P,T>, child, width, state) ?
 
-proc slice_split_last_chunk_mut<P,T> in child:mutslice<T> val width:word state:P ok = err =
-surface frame {
-  let length:word, start:word;
-  slice.len(length, child);
-  invoke last_chunk_start(length, width, start) ?;
-  split.call(visit_mut_chunk_pair<P,T>, child, start, state) ?;
-  return ok;
-}
-end
+fn slice_split_last_chunk_mut<P,T>(edit child:mutslice<T>, val width:word, edit state:P)
+  let start:word
+  slice.len(length, child)
+  invoke last_chunk_start(length, width, start) ?
+  split.call(visit_mut_chunk_pair<P,T>, child, start, state) ?

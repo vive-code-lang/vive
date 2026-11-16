@@ -2,13 +2,7 @@
 
 # Compute (value + mask) & ~mask, refusing overflow before adding.
 # The mask may contain any combination of bits.
-proc word_round_mask in value:word mask:word result?:word ok = result err =
-surface frame {
-  let inverse:word, sum:word;
-  inverse = mask ^ 0xffffffffffffffff;
-  guard value <= inverse;
-  sum = value +% mask;
-  result = sum & inverse;
-  return ok;
-}
-end
+fn word_round_mask(value mask:word) -> result:word
+  inverse = mask ^ 0xffffffffffffffff
+  guard value <= inverse
+  result = (value +% mask) & inverse

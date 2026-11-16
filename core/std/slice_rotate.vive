@@ -1,37 +1,19 @@
-private proc reverse_rotation_halves<T> in left:mutslice<T> right:mutslice<T> ok = err =
-surface frame {
-  slice.reverse(left) ?;
-  slice.reverse(right) ?;
-  return ok;
-}
-end
+private fn reverse_rotation_halves<T>(edit left right:mutslice<T>)
+  slice.reverse(left) ?
+  slice.reverse(right) ?
 
 # Both outer bounds belong to the current child, even inside another split.
 # An invalid amount refuses before an original resident moves.
-proc slice_rotate_left_mut<T> in child:mutslice<T> val amount:word ok = err =
-surface frame {
-  let n:word;
-  guard amount == 0 -> done, extent;
-extent:
-  slice.len(n, child);
-  guard amount == n -> done, rotate;
-rotate:
-  split.call(reverse_rotation_halves<T>, child, amount) ?;
-  slice.reverse(child) ?;
-done:
-  return ok;
-}
-end
+fn slice_rotate_left_mut<T>(edit child:mutslice<T>, val amount:word)
+  guard amount != 0 else done
+  slice.len(n, child)
+  guard amount != n else done
+  split.call(reverse_rotation_halves<T>, child, amount) ?
+  slice.reverse(child) ?
+  done:
 
-proc slice_rotate_right_mut<T> in child:mutslice<T> val amount:word ok = err =
-surface frame {
-  let n:word, cut:word;
-  slice.len(n, child);
-  guard amount <= n else refused;
-  cut = n -% amount;
-  invoke slice_rotate_left_mut<T>(child, cut) ?;
-  return ok;
-refused:
-  return err;
-}
-end
+fn slice_rotate_right_mut<T>(edit child:mutslice<T>, val amount:word)
+  slice.len(n, child)
+  guard amount <= n
+  cut = n -% amount
+  invoke slice_rotate_left_mut(child, cut) ?

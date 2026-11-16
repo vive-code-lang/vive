@@ -2,20 +2,10 @@
 
 # Advance the input word by eight reflected IEEE CRC32 steps with polynomial
 # 0xedb88320. The same recurrence applies above the byte-table range.
-proc crc32_ieee_step8 in value:word ok = err =
-surface frame {
-  tabulate(u32, 256);
-  let bit:word, rounds:word;
-  rounds = 8;
-loop:
-  bit = value & 1;
-  value = value >> 1;
-  if bit != 0 {
-    value = value ^ 0xedb88320;
-  }
-  rounds = rounds -% 1;
-  guard rounds == 0 -> done, loop;
-done:
-  return ok;
-}
-end
+fn crc32_ieee_step8(edit value:word)
+  tabulate(u32, 256)
+  repeat 8
+    bit = value & 1
+    value >>= 1
+    if bit != 0
+      value ^= 0xedb88320

@@ -1,24 +1,16 @@
 # Grow first, then move the suffix backward into the added vacant cells.
 # A failed move denotes an empty source: every destination is vacant because
 # higher cells have already moved and reserve initialized the added tail.
-proc reserve_gap<T> in cells:slots<T> count:word cut:word ok = err =
-surface frame {
-  let cap:word, width:word, pos:word, target:word;
-  slots.capacity(cap, cells);
-  guard cut <= cap else refused;
-  guard count <= cap -> done, grow;
-grow:
-  slots.reserve(cells, count) else refused;
-  width = count -% cap;
-  pos = cap;
-shift:
-  guard cut < pos else done;
-  pos = pos -% 1;
-  target = pos +% width;
-  slots.move(cells, pos, cells, target) -> shift, shift;
-done:
-  return ok;
-refused:
-  return err;
-}
-end
+fn reserve_gap<T>(edit cells:slots<T>, edit count:word, cut:word)
+  slots.capacity(cap, cells)
+  guard cut <= cap
+  guard count > cap else done
+  slots.reserve(cells, count) ?
+  width = count -% cap
+  pos = cap
+  shift:
+  guard cut < pos else done
+  pos -%= 1
+  target = pos +% width
+  slots.move(cells, pos, cells, target) -> shift, shift
+  done:

@@ -2,120 +2,68 @@ import owned_vector.vive
 
 # Both constructors borrow a half-open interval. An invalid interval leaves the
 # output vacant; an empty interval carries the same lifetime as any other.
-proc vector_slice<T> in data:ref<Vector<T>> first:word end:word view?:slice<T>@data ok = view err =
-surface frame {
-  let count:word;
-  guard first <= end else invalid;
-  count = end -% first;
-  slice.open(view, data, first, count) else invalid;
-  return ok;
-invalid:
-  return err;
-}
-end
+fn vector_slice<T>(edit data:ref<Vector<T>>, first end:word) -> view:slice<T>@data
+  guard first <= end
+  count = end -% first
+  slice.open(view, data, first, count) ?
 
 # Borrow the entire initialized vector, including its empty slice.
-proc vector_as_slice<T> in data:ref<Vector<T>> view?:slice<T>@data ok data view err data
-surface frame {
-  let n:word;
-  buffer.len(n, data);
-  slice.open(view, data, 0, n) ?;
-  return ok;
-}
-end
+fn vector_as_slice<T>(edit data:ref<Vector<T>>) -> view:slice<T>@data
+  buffer.len(n, data)
+  slice.open(view, data, 0, n) ?
 
-proc slice_sub<T> in data:slice<T> first:word end:word view?:slice<T>@data ok = view err =
-surface frame {
-  let count:word;
-  guard first <= end else invalid;
-  count = end -% first;
-  slice.open(view, data, first, count) else invalid;
-  return ok;
-invalid:
-  return err;
-}
-end
+fn slice_sub<T>(edit data:slice<T>, first end:word) -> view:slice<T>@data
+  guard first <= end
+  count = end -% first
+  slice.open(view, data, first, count) ?
 
-proc slice_get<T> in data:slice<T> index:word item?:ref<T>@data ok data index item err data index
-surface frame {
-  slice.get(item, data, index) else absent;
-  return ok;
-absent:
-  return err;
-}
-end
+fn slice_get<T>(edit data:slice<T>, index:word) -> item:ref<T>@data
+  slice.get(item, data, index) ?
 
-proc slice_is_empty<T> in data:slice<T> result?:word ok = result err =
-surface frame {
-  let n:word;
-  slice.len(n, data);
-  result = n == 0;
-  return ok;
-}
-end
+fn slice_is_empty<T>(edit data:slice<T>) -> result:word
+  slice.len(n, data)
+  result = n == 0
 
-proc slice_first<T> in data:slice<T> item?:ref<T>@data ok = item err =
-surface frame {
-  slice.get(item, data, 0) ?;
-  return ok;
-}
-end
+fn slice_first<T>(edit data:slice<T>) -> item:ref<T>@data
+  slice.get(item, data, 0) ?
 
-proc slice_last<T> in data:slice<T> item?:ref<T>@data ok = item err =
-surface frame {
-  let last:word;
-  slice.len(last, data);
+fn slice_last<T>(edit data:slice<T>) -> item:ref<T>@data
+  slice.len(last, data)
   # For an empty slice the wrapped index takes the ordinary missing exit.
-  last = last -% 1;
-  slice.get(item, data, last) ?;
-  return ok;
-}
-end
+  last -%= 1
+  slice.get(item, data, last) ?
 
-proc slice_split_at<T> in data:slice<T> mid:word left?:slice<T>@data right?:slice<T>@data ok data mid left right err data mid
-surface frame {
-  let n:word, count:word;
-  slice.len(n, data);
-  guard mid <= n else invalid;
-  slice.open(left, data, 0, mid) else invalid;
-  count = n -% mid;
-  slice.open(right, data, mid, count) else release;
-  return ok;
-release:
-  drop(left);
-invalid:
-  return err;
-}
-end
+fn slice_split_at<T>(edit data:slice<T>, mid:word) -> left right:slice<T>@data
+  slice.len(n, data)
+  guard mid <= n else invalid
+  slice.open(left, data, 0, mid) else invalid
+  count = n -% mid
+  slice.open(right, data, mid, count) else release
+  return
+  release:
+  drop(left)
+  invalid:
+  fail
 
-proc slice_split_first<T> in data:slice<T> first?:ref<T>@data rest?:slice<T>@data ok data first rest err data
-surface frame {
-  let n:word;
-  slice.get(first, data, 0) else empty;
-  slice.len(n, data);
-  n = n -% 1;
-  slice.open(rest, data, 1, n) else release;
-  return ok;
-release:
-  drop(first);
-empty:
-  return err;
-}
-end
+fn slice_split_first<T>(edit data:slice<T>) -> first:ref<T>@data, rest:slice<T>@data
+  slice.get(first, data, 0) else empty
+  slice.len(n, data)
+  n -%= 1
+  slice.open(rest, data, 1, n) else release
+  return
+  release:
+  drop(first)
+  empty:
+  fail
 
-proc slice_split_last<T> in data:slice<T> last?:ref<T>@data rest?:slice<T>@data ok data last rest err data
-surface frame {
-  let n:word;
-  slice.len(n, data);
-  guard n == 0 -> empty, split;
-split:
-  n = n -% 1;
-  slice.get(last, data, n) else empty;
-  slice.open(rest, data, 0, n) else release;
-  return ok;
-release:
-  drop(last);
-empty:
-  return err;
-}
-end
+fn slice_split_last<T>(edit data:slice<T>) -> last:ref<T>@data, rest:slice<T>@data
+  slice.len(n, data)
+  guard n != 0 else empty
+  n -%= 1
+  slice.get(last, data, n) else empty
+  slice.open(rest, data, 0, n) else release
+  return
+  release:
+  drop(last)
+  empty:
+  fail

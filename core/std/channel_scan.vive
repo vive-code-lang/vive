@@ -4,39 +4,34 @@ method channel_step<P> in val left:word val above:word val corner:word sample:wo
 
 # Each channel resumes its own state on the next row of interleaved samples.
 # A final incomplete group processes only its present channels.
-proc channel_scan<P> in src:bytes row:mutbytes val count:word val channels:word ok = err =
-surface frame {
-  let n:word, cap:word, limit:word, lane:word, i:word, left:word, above:word, corner:word, sample:word;
-  n = src.len;
-  cap = row.len;
-  guard count <= n;
-  guard count <= cap;
-  guard 0 < channels;
-  guard count == 0 -> done, start;
-start:
-  select.lt(n, count, channels, count, channels);
-  limit = count -% n;
-  lane = 0;
-channel:
-  i = lane;
-  left = 0;
-  corner = 0;
-point:
-  above = row[i];
-  sample = src[i];
-  invoke channel_step<P>(left, above, corner, sample) ?;
-  row[i] = sample;
-  left = sample;
-  corner = above;
-  drop(sample);
-  drop(above);
-  if i < limit {
-    i = i +% n;
-    goto point;
-  }
-  lane = lane +% 1;
-  guard lane < n -> channel, done;
-done:
-  return ok;
-}
-end
+fn channel_scan<P>(src:bytes, row:mutbytes, val count channels:word)
+  let n:word, cap:word, limit:word, lane:word, i:word, left:word, above:word, corner:word, sample:word
+  n = src.len
+  cap = row.len
+  guard count <= n
+  guard count <= cap
+  guard 0 < channels
+  guard count == 0 -> done, start
+  start:
+  select.lt(n, count, channels, count, channels)
+  limit = count -% n
+  lane = 0
+  channel:
+  i = lane
+  left = 0
+  corner = 0
+  point:
+  above = row[i]
+  sample = src[i]
+  invoke channel_step<P>(left, above, corner, sample) ?
+  row[i] = sample
+  left = sample
+  corner = above
+  drop(sample)
+  drop(above)
+  if i < limit
+    i = i +% n
+    goto point
+  lane = lane +% 1
+  guard lane < n -> channel, done
+  done:

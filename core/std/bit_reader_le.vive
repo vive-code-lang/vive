@@ -1,108 +1,90 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 # Read the least significant bit of each octet first. Refusals preserve pos.
-proc bits_read_le in src:bytes pos:word width:word value?:word ok = value err =
-surface frame {
-  let n:word, limit:word, end:word, at:word, skip:word, room:word, window:word, mask:word, take:word, acc:word, used:word, left:word, byte:word;
-  guard width <= 64;
-  n = src.len;
-  guard n <= 0x1fffffffffffffff;
-  shl(limit, n, 3);
-  guard pos <= limit;
-  room = limit -% pos;
-  guard width <= room;
-  end = pos +% width;
-  if width == 0 {
-    value = 0;
-    return ok;
-  }
-  at = pos >> 3;
-  skip = pos & 7;
-  room = 8 -% skip;
-  if width <= room {
-    window = src[at];
-    goto extract;
-  }
-  room = n -% at;
-  guard 8 <= room -> wide, scan;
-wide:
-  room = 64 -% skip;
-  guard width <= room else scan;
-  window = src.u64le[at];
-extract:
-  shr(acc, window, skip);
-  guard width == 64 -> done, field;
-field:
-  shl(mask, 1, width);
-  mask = mask -% 1;
-  acc = acc & mask;
-  goto done;
-scan:
-  acc = 0;
-  used = 0;
-  left = width;
-octet:
-  byte = src[at];
-  shr(byte, byte, skip);
-  take = 8 -% skip;
-  select.lt(take, left, take, left, take);
-  shl(mask, 1, take);
-  mask = mask -% 1;
-  byte = byte & mask;
-  shl(byte, byte, used);
-  acc = acc | byte;
-  left = left -% take;
-  guard left == 0 -> done, next;
-next:
-  used = used +% take;
-  at = at +% 1;
-  skip = 0;
-  goto octet;
-done:
-  pos = end;
-  value = acc;
-  return ok;
-}
-end
+fn bits_read_le(src:bytes, edit pos:word, width:word) -> value:word
+  guard width <= 64
+  n = src.len
+  guard n <= 0x1fffffffffffffff
+  limit = n <<% 3
+  guard pos <= limit
+  room = limit -% pos
+  guard width <= room
+  end = pos +% width
+  if width == 0
+    return 0
+  at = pos >> 3
+  skip = pos & 7
+  room = 8 -% skip
+  if width <= room
+    window = src[at]
+    goto extract
+  room = n -% at
+  guard 8 <= room else scan
+  room = 64 -% skip
+  guard width <= room else scan
+  window = src.u64le[at]
+  extract:
+  acc = window >>% skip
+  guard width != 64 else done
+  mask = 1 <<% width
+  mask -%= 1
+  acc &= mask
+  goto done
+  scan:
+  acc = 0
+  used = 0
+  left = width
+  octet:
+  byte = src[at]
+  byte >>%= skip
+  take = 8 -% skip
+  select.lt(take, left, take, left, take)
+  mask = 1 <<% take
+  mask -%= 1
+  byte &= mask
+  byte <<%= used
+  acc |= byte
+  left -%= take
+  guard left != 0 else done
+  used +%= take
+  at +%= 1
+  skip = 0
+  goto octet
+  done:
+  pos = end
+  value = acc
 
 # Consume a run of one bits and its terminating zero. A missing terminator
 # or a run longer than maximum preserves both the cursor and the output.
-proc bits_ones_le in src:bytes pos:word maximum:word value?:word ok = value err =
-surface frame {
-  let n:word, at:word, skip:word, cur:word, room:word, bits:word, width:word, count:word, delta:word;
-  n = src.len;
-  guard n <= 0x1fffffffffffffff;
-  at = pos >> 3;
-  skip = pos & 7;
-  cur = pos;
-scan:
-  guard at < n;
-  room = n -% at;
-  if 8 <= room {
-    bits = src.u64le[at];
-    width = 64;
-    goto count_run;
-  }
-  bits = src[at];
-  width = 8;
-count_run:
-  shr(bits, bits, skip);
-  bits = bits ^ 0xffffffffffffffff;
-  ctz(count, bits);
-  width = width -% skip;
-  if !(count < width) {
-    cur = cur +% width;
-    delta = cur -% pos;
-    guard delta <= maximum;
-    at = cur >> 3;
-    skip = 0;
-    goto scan;
-  }
-  cur = cur +% count;
-  delta = cur -% pos;
-  guard delta <= maximum;
-  pos = cur +% 1;
-  value = delta;
-  return ok;
-}
-end
+fn bits_ones_le(src:bytes, edit pos:word, maximum:word) -> value:word
+  n = src.len
+  guard n <= 0x1fffffffffffffff
+  at = pos >> 3
+  skip = pos & 7
+  cur = pos
+  scan:
+  guard at < n
+  room = n -% at
+  if 8 <= room
+    bits = src.u64le[at]
+    width = 64
+    goto count_run
+  bits = src[at]
+  width = 8
+  count_run:
+  bits >>%= skip
+  bits ^= 0xffffffffffffffff
+  ctz(count, bits)
+  width -%= skip
+  if count >= width
+    cur +%= width
+    delta = cur -% pos
+    guard delta <= maximum
+    at = cur >> 3
+    skip = 0
+    goto scan
+  cur +%= count
+  delta = cur -% pos
+  guard delta <= maximum
+  pos = cur +% 1
+  value = delta

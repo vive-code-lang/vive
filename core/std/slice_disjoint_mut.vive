@@ -1,50 +1,26 @@
 method visit_disjoint_mut<P,T> in first:mutslice<T> second:mutslice<T> state:P ok = err =
 
-proc slice_get_disjoint_mut<P,T> in child:mutslice<T> val a:word val b:word val c:word val d:word state:P ok = err =
-surface frame {
-  ranges.call(visit_disjoint_mut<P,T>, child, a, b, c, d, state) ?;
-  return ok;
-}
-end
+fn slice_get_disjoint_mut<P,T>(edit child:mutslice<T>, val a b c d:word, edit state:P)
+  ranges.call(visit_disjoint_mut<P,T>, child, a, b, c, d, state) ?
 
-proc slice_get_disjoint_inclusive_mut<P,T> in child:mutslice<T> val a:word val b:word val c:word val d:word state:P ok = err =
-surface frame {
-  let n:word, end_a:word, end_c:word;
-  slice.len(n, child);
-  guard a <= b else invalid;
-  guard c <= d else invalid;
-  guard b < n else invalid;
-  guard d < n else invalid;
-  end_a = b +% 1;
-  end_c = d +% 1;
-  invoke slice_get_disjoint_mut<P,T>(child, a, end_a, c, end_c, state) ?;
-  return ok;
-invalid:
-  return err;
-}
-end
+fn slice_get_disjoint_inclusive_mut<P,T>(edit child:mutslice<T>, val a b c d:word, edit state:P)
+  slice.len(n, child)
+  guard a <= b
+  guard c <= d
+  guard b < n
+  guard d < n
+  end_a = b +% 1
+  end_c = d +% 1
+  invoke slice_get_disjoint_mut(child, a, end_a, c, end_c, state) ?
 
-proc slice_get_disjoint_indices_mut<P,T> in child:mutslice<T> val a:word val b:word state:P ok = err =
-surface frame {
-  invoke slice_get_disjoint_inclusive_mut<P,T>(child, a, a, b, b, state) ?;
-  return ok;
-}
-end
+fn slice_get_disjoint_indices_mut<P,T>(edit child:mutslice<T>, val a b:word, edit state:P)
+  invoke slice_get_disjoint_inclusive_mut(child, a, a, b, b, state) ?
 
 # Both visitors receive the singleton first and its disjoint remainder second.
-proc slice_split_first_mut<P,T> in child:mutslice<T> state:P ok = err =
-surface frame {
-  split.call(visit_disjoint_mut<P,T>, child, 1, state) ?;
-  return ok;
-}
-end
+fn slice_split_first_mut<P,T>(edit child:mutslice<T>, edit state:P)
+  split.call(visit_disjoint_mut<P,T>, child, 1, state) ?
 
-proc slice_split_last_mut<P,T> in child:mutslice<T> state:P ok = err =
-surface frame {
-  let n:word, last:word;
-  slice.len(n, child);
-  last = n -% 1;
-  invoke slice_get_disjoint_mut<P,T>(child, last, n, 0, last, state) ?;
-  return ok;
-}
-end
+fn slice_split_last_mut<P,T>(edit child:mutslice<T>, edit state:P)
+  slice.len(n, child)
+  last = n -% 1
+  invoke slice_get_disjoint_mut(child, last, n, 0, last, state) ?

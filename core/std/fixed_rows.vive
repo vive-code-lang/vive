@@ -9,200 +9,133 @@ private record FixedWidth<W> value:word
 private record FixedArray<W,T> storage:Vector<T>
 private record RowVector<W,T> storage:Vector<T> width:FixedWidth<W> rows:word
 
-proc width_zero in width?:FixedWidth<WidthZero> ok width err -
-surface frame {
-  let n:word;
-  n = 0;
-  pack(width, n);
-  return ok;
-}
-end
+fn width_zero() -> width:FixedWidth<WidthZero>
+  n = 0
+  pack(width, n)
 
-proc width_one in width?:FixedWidth<WidthOne> ok width err -
-surface frame {
-  let n:word;
-  n = 1;
-  pack(width, n);
-  return ok;
-}
-end
+fn width_one() -> width:FixedWidth<WidthOne>
+  n = 1
+  pack(width, n)
 
-proc fixed_width<W> in shape:ref<FixedWidth<W>> n?:word ok = n err =
-surface frame {
-  let field:ref<word>;
-  ref.field(field, shape, value);
-  ref.word(n, field);
-  drop(field);
-  return ok;
-}
-end
+fn fixed_width<W>(edit shape:ref<FixedWidth<W>>) -> n:word
+  let field:ref<word>
+  ref.field(field, shape, value)
+  ref.word(n, field)
+  drop(field)
 
-private proc next_width<W> in width:ref<FixedWidth<W>> val bit:word n?:word ok = n err =
-surface frame {
-  let old:word;
-  invoke fixed_width<W>(width, old) ?;
-  guard 0 < old else invalid;
-  guard old <= 9223372036854775807 else invalid;
-  shl(n, old, 1);
-  n = n +% bit;
-  return ok;
-invalid:
-  return err;
-}
-end
+private fn next_width<W>(edit width:ref<FixedWidth<W>>, val bit:word) -> n:word
+  let old:word
+  invoke fixed_width(width, old) ?
+  guard 0 < old
+  guard old <= 9223372036854775807
+  n = old <<% 1
+  n +%= bit
 
-proc width_even<W> in width:ref<FixedWidth<W>> result?:FixedWidth<WidthEven<W>> ok = result err =
-surface frame {
-  let n:word;
-  invoke next_width<W>(width, 0, n) ?;
-  pack(result, n);
-  return ok;
-}
-end
+fn width_even<W>(edit width:ref<FixedWidth<W>>) -> result:FixedWidth<WidthEven<W>>
+  let n:word
+  invoke next_width(width, 0, n) ?
+  pack(result, n)
 
-proc width_odd<W> in width:ref<FixedWidth<W>> result?:FixedWidth<WidthOdd<W>> ok = result err =
-surface frame {
-  let n:word;
-  invoke next_width<W>(width, 1, n) ?;
-  pack(result, n);
-  return ok;
-}
-end
+fn width_odd<W>(edit width:ref<FixedWidth<W>>) -> result:FixedWidth<WidthOdd<W>>
+  let n:word
+  invoke next_width(width, 1, n) ?
+  pack(result, n)
 
-proc fixed_array<W,T> in width:ref<FixedWidth<W>> data:Vector<T> array?:FixedArray<W,T> ok width array err width data
-surface frame {
-  let n:word, len:word;
-  invoke fixed_width<W>(width, n) ?;
-  buffer.len(len, data);
-  guard len == n else invalid;
-  pack(array, data);
-  return ok;
-invalid:
-  return err;
-}
-end
+fn fixed_array<W,T>(edit width:ref<FixedWidth<W>>, take data:Vector<T>) -> array:FixedArray<W,T> ! data
+  let n:word
+  invoke fixed_width(width, n) ?
+  buffer.len(len, data)
+  guard len == n
+  pack(array, data)
 
-proc fixed_array_into_vector<W,T> in array:FixedArray<W,T> data?:Vector<T> ok data err -
-surface frame {
-  unpack(array, data);
-  return ok;
-}
-end
+fn fixed_array_into_vector<W,T>(take array:FixedArray<W,T>) -> data:Vector<T>
+  unpack(array, data)
 
-proc row_vector_with_capacity<W,T> in width:FixedWidth<W> val capacity:word table?:RowVector<W,T> ok capacity table err width capacity
-surface frame {
-  let shape:ref<FixedWidth<W>>, size:word, high:word, cap:word, data:Vector<T>, rows:word;
-  ref.local(shape, width);
-  invoke fixed_width<W>(shape, size) else held;
-  drop(shape);
-  mulhi(high, size, capacity);
-  guard high == 0 else refused;
-  cap = size *% capacity;
-  buffer.init(data, cap) else refused;
-  rows = 0;
-  pack(table, data, width, rows);
-  return ok;
-held:
-  drop(shape);
-refused:
-  return err;
-}
-end
+fn row_vector_with_capacity<W,T>(take width:FixedWidth<W>, val capacity:word) -> table:RowVector<W,T> ! width
+  let shape:ref<FixedWidth<W>>, size:word, data:Vector<T>
+  ref.local(shape, width)
+  invoke fixed_width(shape, size) else held
+  drop(shape)
+  mulhi(high, size, capacity)
+  guard high == 0 else refused
+  cap = size *% capacity
+  buffer.init(data, cap) else refused
+  rows = 0
+  pack(table, data, width, rows)
+  return
+  held:
+  drop(shape)
+  refused:
+  fail
 
-proc row_vector_len<W,T> in table:ref<RowVector<W,T>> n?:word ok = n err =
-surface frame {
-  let rows:ref<word>;
-  ref.field(rows, table, rows);
-  ref.word(n, rows);
-  drop(rows);
-  return ok;
-}
-end
+fn row_vector_len<W,T>(edit table:ref<RowVector<W,T>>) -> n:word
+  let rows:ref<word>
+  ref.field(rows, table, rows)
+  ref.word(n, rows)
+  drop(rows)
 
-proc row_vector_width<W,T> in table:ref<RowVector<W,T>> width?:ref<FixedWidth<W>>@table ok = width err =
-surface frame {
-  ref.field(width, table, width);
-  return ok;
-}
-end
+fn row_vector_width<W,T>(edit table:ref<RowVector<W,T>>) -> width:ref<FixedWidth<W>>@table
+  ref.field(width, table, width)
 
-proc row_vector_row<W,T> in table:ref<RowVector<W,T>> val index:word view?:slice<T>@table ok = view err =
-surface frame {
-  let count:word, width:ref<FixedWidth<W>>, size:word, offset:word, data:ref<Vector<T>>;
-  invoke row_vector_len<W,T>(table, count) ?;
-  guard index < count else invalid;
-  invoke row_vector_width<W,T>(table, width) ?;
-  invoke fixed_width<W>(width, size) else held;
-  drop(width);
-  offset = index *% size;
-  ref.field(data, table, storage);
-  slice.open(view, data, offset, size) else no_view;
-  drop(data);
-  return ok;
-no_view:
-  drop(data);
-  return err;
-held:
-  drop(width);
-invalid:
-  return err;
-}
-end
+fn row_vector_row<W,T>(edit table:ref<RowVector<W,T>>, val index:word) -> view:slice<T>@table
+  let count size:word, width:ref<FixedWidth<W>>, data:ref<Vector<T>>
+  invoke row_vector_len(table, count) ?
+  guard index < count else invalid
+  invoke row_vector_width(table, width) ?
+  invoke fixed_width(width, size) else held
+  drop(width)
+  offset = index *% size
+  ref.field(data, table, storage)
+  slice.open(view, data, offset, size) else no_view
+  drop(data)
+  return
+  no_view:
+  drop(data)
+  fail
+  held:
+  drop(width)
+  invalid:
+  fail
 
-proc row_vector_capacity<W,T> in table:ref<RowVector<W,T>> n?:word ok = n err =
-surface frame {
-  let width:ref<FixedWidth<W>>, size:word, storage:ref<Vector<T>>, cap:word, unused:word;
-  ref.field(width, table, width);
-  invoke fixed_width<W>(width, size) else held;
-  drop(width);
-  if size != 0 {
-    ref.field(storage, table, storage);
-    buffer.capacity(cap, storage);
-    drop(storage);
-    divmod(n, unused, cap, size) ?;
-    return ok;
-  }
-  n = 18446744073709551615;
-  return ok;
-held:
-  drop(width);
-  return err;
-}
-end
+fn row_vector_capacity<W,T>(edit table:ref<RowVector<W,T>>) -> n:word
+  let width:ref<FixedWidth<W>>, size:word, storage:ref<Vector<T>>
+  ref.field(width, table, width)
+  invoke fixed_width(width, size) else held
+  drop(width)
+  if size != 0
+    ref.field(storage, table, storage)
+    buffer.capacity(cap, storage)
+    drop(storage)
+    divmod(n, unused, cap, size) ?
+    return
+  return 18446744073709551615
+  held:
+  drop(width)
+  fail
 
 # Once there is a nonempty backing, ordinary geometric growth preserves the
 # row boundary. The initial capacity must be a whole row even for widths 2 or 3.
-proc row_vector_push<W,T> in table:RowVector<W,T> row:FixedArray<W,T> ok table err table row
-surface frame {
-  let data:Vector<T>, items:Vector<T>, width:FixedWidth<W>, rows:word, cap:word, size:word;
-  unpack(table, data, width, rows);
-  guard rows < 18446744073709551615 else full;
-  unpack(row, items);
-  buffer.capacity(cap, data);
-  if cap == 0 {
-    buffer.len(size, items);
-    buffer.reserve(data, size) else restore;
-  }
-  invoke vector_append<T>(data, items) else restore;
-release:
-  buffer.release_empty(items) -> added, release;
-added:
-  rows = rows +% 1;
-  pack(table, data, width, rows);
-  return ok;
-restore:
-  pack(row, items);
-full:
-  pack(table, data, width, rows);
-  return err;
-}
-end
+fn row_vector_push<W,T>(edit table:RowVector<W,T>, take row:FixedArray<W,T>) ! row
+  let items:Vector<T>
+  with edit table as data width rows
+    guard rows < 18446744073709551615 else full
+    unpack(row, items)
+    buffer.capacity(cap, data)
+    if cap == 0
+      buffer.len(size, items)
+      buffer.reserve(data, size) else restore
+    invoke vector_append(data, items) else restore
+    release:
+    buffer.release_empty(items) -> added, release
+    added:
+    rows +%= 1
+    return
+    restore:
+    pack(row, items)
+    full:
+    fail
 
-proc vector_into_flattened<W,T> in table:RowVector<W,T> flat?:Vector<T> ok flat err -
-surface frame {
-  let width:FixedWidth<W>, rows:word;
-  unpack(table, flat, width, rows);
-  drop(width);
-  return ok;
-}
-end
+fn vector_into_flattened<W,T>(take table:RowVector<W,T>) -> flat:Vector<T>
+  let width:FixedWidth<W>, rows:word
+  unpack(table, flat, width, rows)
+  drop(width)

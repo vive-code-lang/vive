@@ -1,19 +1,15 @@
 import utf8_view.vive
 
-proc utf8_str_is_ascii in text:ref<Utf8String> view:Utf8Str@text ascii?:word ok = ascii err =
-surface frame {
-  let data:slice<u8>, size:word, prefix:word;
-  invoke utf8_str_as_bytes(text, view, data) ?;
-  slice.len(size, data);
-  invoke byte_slice_ascii_prefix(data, prefix) else held;
-  drop(data);
-  ascii = size == prefix;
-  return ok;
-held:
-  drop(data);
-  return err;
-}
-end
+fn utf8_str_is_ascii(edit text:ref<Utf8String>, edit view:Utf8Str@text) -> ascii:word
+  let data:slice<u8>, prefix:word
+  invoke utf8_str_as_bytes(text, view, data) ?
+  slice.len(size, data)
+  invoke byte_slice_ascii_prefix(data, prefix) else held
+  drop(data)
+  return size == prefix
+  held:
+  drop(data)
+  fail
 
 # Setting bit 5 folds only ASCII capitals. Each addition stays within its own
 # octet. The high bit changes between the two sums exactly for A through Z.
@@ -25,60 +21,49 @@ surface {
 }
 end
 
-private proc equal_ascii_bytes in left:slice<u8> right:slice<u8> equal?:word ok = equal err =
-surface frame {
-  let n:word, m:word, i:word, rest:word, a:word, b:word, first:word, second:word, width:word;
-  slice.len(n, left);
-  slice.len(m, right);
-  guard n == m else different;
-  i = 0;
-next:
-  rest = n -% i;
-  if rest != 0 {
-    if !(rest < 8) {
-      slice.read(a, left, i, u64le) ?;
-      slice.read(b, right, i, u64le) ?;
-      width = 8;
-      goto compare;
-    }
-    slice.read(a, left, i, u8) ?;
-    slice.read(b, right, i, u8) ?;
-    width = 1;
-  compare:
-    if a != b {
-      invoke fold_ascii_word(a, first) ?;
-      invoke fold_ascii_word(b, second) ?;
-      guard first == second else different;
-      drop(first);
-      drop(second);
-    }
-    drop(a);
-    drop(b);
-    i = i +% width;
-    goto next;
-  }
-  equal = 1;
-  return ok;
-different:
-  equal = 0;
-  return ok;
-}
-end
+private fn equal_ascii_bytes(edit left right:slice<u8>) -> equal:word
+  let a b first second:word
+  slice.len(n, left)
+  slice.len(m, right)
+  guard n == m else different
+  i = 0
+  next:
+  rest = n -% i
+  if rest != 0
+    if rest >= 8
+      slice.read(a, left, i, u64le) ?
+      slice.read(b, right, i, u64le) ?
+      width = 8
+      goto compare
+    slice.read(a, left, i, u8) ?
+    slice.read(b, right, i, u8) ?
+    width = 1
+    compare:
+    if a != b
+      invoke fold_ascii_word(a, first) ?
+      invoke fold_ascii_word(b, second) ?
+      guard first == second else different
+      drop(first)
+      drop(second)
+    drop(a)
+    drop(b)
+    i +%= width
+    goto next
+  return 1
+  different:
+  equal = 0
 
-proc utf8_str_eq_ignore_ascii_case in left:ref<Utf8String> a:Utf8Str@left right:ref<Utf8String> b:Utf8Str@right equal?:word ok = equal err =
-surface frame {
-  let x:slice<u8>, y:slice<u8>;
-  invoke utf8_str_as_bytes(left, a, x) ?;
-  invoke utf8_str_as_bytes(right, b, y) else held_left;
-  invoke equal_ascii_bytes(x, y, equal) -> done, held_both;
-done:
-  drop(y);
-  drop(x);
-  return ok;
-held_both:
-  drop(y);
-held_left:
-  drop(x);
-  return err;
-}
-end
+fn utf8_str_eq_ignore_ascii_case(edit left:ref<Utf8String>, edit a:Utf8Str@left, edit right:ref<Utf8String>, edit b:Utf8Str@right) -> equal:word
+  let x y:slice<u8>
+  invoke utf8_str_as_bytes(left, a, x) ?
+  invoke utf8_str_as_bytes(right, b, y) else held_left
+  invoke equal_ascii_bytes(x, y, equal) -> done, held_both
+  done:
+  drop(y)
+  drop(x)
+  return
+  held_both:
+  drop(y)
+  held_left:
+  drop(x)
+  fail

@@ -3,34 +3,22 @@ import byte_io.vive
 map byte_copy_bulk u8 u8 word_identity
 
 # Copy into the destination prefix. A short destination keeps every byte.
-proc byte_copy in src:bytes dst:mutbytes count?:word ok = count err =
-surface frame {
-  let size:word, value:word;
-  size = src.len;
-  guard size == 8 -> word, check_four;
-check_four:
-  guard size == 4 -> half, bulk;
-word:
-  value = src.u64le[0];
-  dst.u64le[0] = value;
-  count = 8;
-  return ok;
-half:
-  value = src.u32le[0];
-  dst.u32le[0] = value;
-  count = 4;
-  return ok;
-bulk:
-  invoke byte_copy_bulk(src, dst, count) ?;
-  return ok;
-}
-end
+fn byte_copy(src:bytes, edit dst:mutbytes) -> count:word
+  size = src.len
+  guard size != 8 else word
+  guard size == 4 -> half, bulk
+  word:
+  value = src.u64le[0]
+  dst.u64le[0] = value
+  return 8
+  half:
+  value = src.u32le[0]
+  dst.u32le[0] = value
+  return 4
+  bulk:
+  invoke byte_copy_bulk(src, dst, count) ?
 
 # Copy the same prefix when the caller only needs success or refusal.
-proc byte_copy_into in src:bytes dst:mutbytes ok = err =
-surface frame {
-  let copied:word;
-  invoke byte_copy(src, dst, copied) ?;
-  return ok;
-}
-end
+fn byte_copy_into(src:bytes, edit dst:mutbytes)
+  let copied:word
+  copied = byte_copy(src, edit dst)?

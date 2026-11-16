@@ -5,38 +5,28 @@ import ascii.vive
 # all-ones mask. A minus sign negates a representable magnitude modulo max+1.
 # Overflow saturates to max and still consumes every digit. With no digits the
 # cursor stays at start, including when whitespace or a sign was examined.
-proc ascii_unsigned_decimal in src:bytes start:word max:word next?:word value?:word overflow?:word ok = next value overflow err =
-surface frame {
-  let n:word, pos:word, c:word, negative:word, end:word, digits:word, large:word;
-  n = src.len;
-  guard start <= n;
-  pos = start;
-  negative = 0;
-  invoke ascii_skip_space(src, start, pos) ?;
-  bytes.load(c, src, pos) else empty;
-  if c == 45 {
-    negative = 1;
-    goto sign;
-  }
-  guard c == 43 -> sign, read;
-sign:
-  pos = pos +% 1;
-read:
-  invoke ascii_uint(src, pos, max, end, digits, large) else empty;
-  guard large == 0 else done;
-  guard negative == 0 -> done, negate;
-negate:
-  digits = 0 -% digits;
-  digits = digits & max;
-done:
-  next = end;
-  value = digits;
-  overflow = large;
-  return ok;
-empty:
-  next = start;
-  value = 0;
-  overflow = 0;
-  return ok;
-}
-end
+fn ascii_unsigned_decimal(src:bytes, start max:word) -> next value overflow:word
+  let end large:word
+  n = src.len
+  guard start <= n
+  pos = start
+  negative = 0
+  ascii_skip_space(src, start, edit pos)?
+  bytes.load(c, src, pos) else empty
+  if c == 45
+    negative = 1
+    goto sign
+  guard c == 43 else read
+  sign:
+  pos +%= 1
+  read:
+  invoke ascii_uint(src, pos, max, end, digits, large) else empty
+  guard large == 0 else done
+  guard negative != 0 else done
+  digits = 0 -% digits & max
+  done:
+  return end, digits, large
+  empty:
+  next = start
+  value = 0
+  overflow = 0

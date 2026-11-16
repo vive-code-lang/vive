@@ -2,67 +2,40 @@
 # It returns that slot's value and the visitor state on either ordinary exit.
 method edit_mut_item<P,T> in state:P item:T ok = err =
 
-private proc edit_resident<P,T> in item:T state:P ok = err =
-surface frame {
-  invoke edit_mut_item(state, item) ?;
-  return ok;
-}
-end
+private fn edit_resident<P,T>(edit item:T, edit state:P)
+  invoke edit_mut_item(state, item) ?
 
-proc slice_get_mut<P,T> in child:mutslice<T> val index:word state:P ok = err =
-surface frame {
-  edit.call(edit_resident<P,T>, child, index, state) ?;
-  return ok;
-}
-end
+fn slice_get_mut<P,T>(edit child:mutslice<T>, val index:word, edit state:P)
+  edit.call(edit_resident<P,T>, child, index, state) ?
 
-proc slice_first_mut<P,T> in child:mutslice<T> state:P ok = err =
-surface frame {
-  invoke slice_get_mut<P,T>(child, 0, state) ?;
-  return ok;
-}
-end
+fn slice_first_mut<P,T>(edit child:mutslice<T>, edit state:P)
+  invoke slice_get_mut(child, 0, state) ?
 
-proc slice_last_mut<P,T> in child:mutslice<T> state:P ok = err =
-surface frame {
-  let n:word, last:word;
-  slice.len(n, child);
-  if n != 0 {
-    last = n -% 1;
-    invoke slice_get_mut<P,T>(child, last, state) ?;
-    return ok;
-  }
-  return err;
-}
-end
+fn slice_last_mut<P,T>(edit child:mutslice<T>, edit state:P)
+  slice.len(n, child)
+  if n != 0
+    last = n -% 1
+    invoke slice_get_mut(child, last, state) ?
+    return
+  fail
 
 # Stop at the first refusal. The failing resident has already been restored.
-proc slice_iter_mut<P,T> in child:mutslice<T> state:P ok = err =
-surface frame {
-  let n:word, i:word;
-  slice.len(n, child);
-  i = 0;
-next:
-  guard i < n else done;
-  edit.call(edit_resident<P,T>, child, i, state) ?;
-  i = i +% 1;
-  goto next;
-done:
-  return ok;
-}
-end
+fn slice_iter_mut<P,T>(edit child:mutslice<T>, edit state:P)
+  slice.len(n, child)
+  i = 0
+  next:
+  guard i < n else done
+  edit.call(edit_resident<P,T>, child, i, state) ?
+  i +%= 1
+  goto next
+  done:
 
-proc slice_iter_mut_rev<P,T> in child:mutslice<T> state:P ok = err =
-surface frame {
-  let i:word;
-  slice.len(i, child);
-next:
-  guard i == 0 -> done, edit;
-edit:
-  i = i -% 1;
-  edit.call(edit_resident<P,T>, child, i, state) ?;
-  goto next;
-done:
-  return ok;
-}
-end
+fn slice_iter_mut_rev<P,T>(edit child:mutslice<T>, edit state:P)
+  slice.len(i, child)
+  next:
+  guard i != 0 else done
+  edit:
+  i -%= 1
+  edit.call(edit_resident<P,T>, child, i, state) ?
+  goto next
+  done:

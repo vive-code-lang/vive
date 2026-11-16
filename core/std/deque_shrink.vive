@@ -2,39 +2,30 @@ import owned_deque.vive
 
 # Shrinking rebuilds into the ordinary rounded capacity. Requests in the
 # upper half of the current backing leave it untouched.
-proc deque_shrink_to<T> in deq:Deque<T> minimum:word ok = err =
-surface frame {
-  let root:ref<Deque<T>>, cap:word, len:word, target:word, half:word, fresh:Deque<T>;
-  ref.local(root, deq);
-  invoke deque_capacity_ref<T>(root, cap) else bad_read;
-  invoke deque_len_ref<T>(root, len) else bad_read;
-  drop(root);
-  guard cap == 0 -> done, choose;
-choose:
-  select.lt(target, len, minimum, minimum, len);
-  half = cap >> 1;
-  guard half < target -> done, resize;
-resize:
-  invoke deque_init<T>(fresh, target) else refused;
-  invoke deque_append<T>(fresh, deq) -> release_old, release_new;
-release_old:
-  invoke deque_release_empty<T>(deq) -> install, release_old;
-install:
-  move(fresh, deq);
-done:
-  return ok;
-release_new:
-  invoke deque_release_empty<T>(fresh) -> refused, release_new;
-bad_read:
-  drop(root);
-refused:
-  return err;
-}
-end
+fn deque_shrink_to<T>(edit deq:Deque<T>, minimum:word)
+  let root:ref<Deque<T>>, cap len:word, fresh:Deque<T>
+  ref.local(root, deq)
+  invoke deque_capacity_ref(root, cap) else bad_read
+  invoke deque_len_ref(root, len) else bad_read
+  drop(root)
+  guard cap != 0 else done
+  select.lt(target, len, minimum, minimum, len)
+  half = cap >> 1
+  guard half >= target else done
+  invoke deque_init(fresh, target) else refused
+  invoke deque_append(fresh, deq) -> release_old, release_new
+  release_old:
+  invoke deque_release_empty(deq) -> install, release_old
+  install:
+  move(fresh, deq)
+  done:
+  return
+  release_new:
+  invoke deque_release_empty(fresh) -> refused, release_new
+  bad_read:
+  drop(root)
+  refused:
+  fail
 
-proc deque_shrink_to_fit<T> in deq:Deque<T> ok = err =
-surface frame {
-  invoke deque_shrink_to<T>(deq, 0) ?;
-  return ok;
-}
-end
+fn deque_shrink_to_fit<T>(edit deq:Deque<T>)
+  invoke deque_shrink_to(deq, 0) ?

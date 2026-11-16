@@ -4,206 +4,166 @@ import key_value.vive
 # The key may own storage. Payloads need no ordering and may require explicit
 # settlement. Only keys are borrowed while the permutation is computed.
 
-private proc sort_compare<K,V> in vec:Vector<KeyValue<K,V>> val i:word val j:word order:word ok = err =
-surface frame {
-  let left:ref<KeyValue<K,V>>, right:ref<KeyValue<K,V>>, a:ref<K>, b:ref<K>;
-  buffer.borrow(left, vec, i) else invalid;
-  buffer.borrow(right, vec, j) else close;
-  ref.field(a, left, key);
-  ref.field(b, right, key);
-  ref.cmp(order, a, b);
-  drop(b);
-  drop(a);
-  drop(right);
-  drop(left);
-  return ok;
-close:
-  drop(left);
-invalid:
-  return err;
-}
-end
+private fn sort_compare<K,V>(edit vec:Vector<KeyValue<K,V>>, val i j:word, edit order:word)
+  let left right:ref<KeyValue<K,V>>, a b:ref<K>
+  buffer.borrow(left, vec, i) else invalid
+  buffer.borrow(right, vec, j) else close
+  ref.field(a, left, key)
+  ref.field(b, right, key)
+  ref.cmp(order, a, b)
+  drop b, a, right, left
+  return
+  close:
+  drop(left)
+  invalid:
+  fail
 
 # Merge two neighboring sorted runs of original indices. Equal keys advance
 # the left run first, retaining the input order at every merge level.
-private proc sort_merge<K,V> in vec:Vector<KeyValue<K,V>> src:owner dst:owner first:word middle:word end:word ok = err =
-surface frame {
-  let i:word, j:word, out:word, left:word, right:word, order:word;
-  i = first;
-  j = middle;
-  out = first;
-  order = 1;
-next:
-  if i < middle {
-    if j < end {
-      owner.load(left, src, i) else invalid;
-      owner.load(right, src, j) else invalid;
-      invoke sort_compare<K,V>(vec, left, right, order) else invalid;
-      guard order <= 1 -> write_left, write_right;
-    }
-    owner.load(left, src, i) else invalid;
-  write_left:
-    owner.store(dst, out, left) else invalid;
-    out = out +% 1;
-    i = i +% 1;
-    goto next;
-  }
-  guard j < end else done;
-  owner.load(right, src, j) else invalid;
-write_right:
-  owner.store(dst, out, right) else invalid;
-  out = out +% 1;
-  j = j +% 1;
-  goto next;
-done:
-  return ok;
-invalid:
-  return err;
-}
-end
+private fn sort_merge<K,V>(edit vec:Vector<KeyValue<K,V>>, edit src dst:owner, first middle end:word)
+  let left right:word
+  i = first
+  j = middle
+  out = first
+  order = 1
+  next:
+  if i < middle
+    if j < end
+      left = src[i]?
+      right = src[j]?
+      invoke sort_compare(vec, left, right, order) ?
+      guard order <= 1 -> write_left, write_right
+    left = src[i]?
+    write_left:
+    dst[out] = left
+    out +%= 1
+    i +%= 1
+    goto next
+  guard j < end else done
+  right = src[j]?
+  write_right:
+  dst[out] = right
+  out +%= 1
+  j +%= 1
+  goto next
+  done:
 
 # Given p[dest] = source, swap along each cycle and mark visited edges as
 # fixed points. A cycle of k elements takes k-1 swaps.
-private proc sort_permute<K,V> in vec:Vector<KeyValue<K,V>> p:owner n:word ok = err =
-surface frame {
-  let first:word, at:word, source:word;
-  first = 0;
-next:
-  guard first < n else done;
-  at = first;
-cycle:
-  owner.load(source, p, at) else invalid;
-  guard source == first -> closed, swap;
-swap:
-  buffer.swap(vec, at, source) else invalid;
-  owner.store(p, at, at) else invalid;
-  at = source;
-  goto cycle;
-closed:
-  owner.store(p, at, at) else invalid;
-  first = first +% 1;
-  goto next;
-done:
-  return ok;
-invalid:
-  return err;
-}
-end
+private fn sort_permute<K,V>(edit vec:Vector<KeyValue<K,V>>, edit p:owner, n:word)
+  let source:word
+  first = 0
+  next:
+  guard first < n else done
+  at = first
+  cycle:
+  source = p[at]?
+  guard source != first else closed
+  swap:
+  buffer.swap(vec, at, source) ?
+  p[at] = at
+  at = source
+  goto cycle
+  closed:
+  p[at] = at
+  first +%= 1
+  goto next
+  done:
 
 # Return 0 for nondecreasing keys, 1 for strictly decreasing keys, and 2
 # for other input. Only strictly decreasing keys can be reversed stably.
-proc vector_key_run_direction<K,V> in vec:Vector<KeyValue<K,V>> direction?:word ok = direction err =
-surface frame {
-  let n:word, i:word, prev:word, order:word;
-  buffer.len(n, vec);
-  guard n <= 1 -> forward, compare;
-compare:
-  order = 1;
-  invoke sort_compare<K,V>(vec, 0, 1, order) ?;
-  i = 2;
-  guard order == 2 -> descending, ascending;
-ascending:
-  guard i < n else forward;
-  prev = i -% 1;
-  invoke sort_compare<K,V>(vec, prev, i, order) ?;
-  guard order == 2 -> mixed, next_forward;
-next_forward:
-  i = i +% 1;
-  goto ascending;
-descending:
-  guard i < n else reverse;
-  prev = i -% 1;
-  invoke sort_compare<K,V>(vec, prev, i, order) ?;
-  guard order == 2 -> next_reverse, mixed;
-next_reverse:
-  i = i +% 1;
-  goto descending;
-forward:
-  direction = 0;
-  return ok;
-reverse:
-  direction = 1;
-  return ok;
-mixed:
-  direction = 2;
-  return ok;
-}
-end
+fn vector_key_run_direction<K,V>(edit vec:Vector<KeyValue<K,V>>) -> direction:word
+  buffer.len(n, vec)
+  guard n > 1 else forward
+  order = 1
+  invoke sort_compare(vec, 0, 1, order) ?
+  i = 2
+  guard order != 2 else descending
+  ascending:
+  guard i < n else forward
+  prev = i -% 1
+  invoke sort_compare(vec, prev, i, order) ?
+  guard order != 2 else mixed
+  i +%= 1
+  goto ascending
+  descending:
+  guard i < n else reverse
+  prev = i -% 1
+  invoke sort_compare(vec, prev, i, order) ?
+  guard order == 2 else mixed
+  i +%= 1
+  goto descending
+  forward:
+  return 0
+  reverse:
+  return 1
+  mixed:
+  direction = 2
 
 # Return original indices in stable key order. No resident moves.
-proc vector_key_permutation<K,V> in vec:Vector<KeyValue<K,V>> p?:owner ok = p err =
-surface frame {
-  let n:word, i:word, width:word, first:word, middle:word, end:word, room:word, q:owner, tmp:owner;
-  buffer.len(n, vec);
-  owner.new(p, n) ?;
-  i = 0;
-indices:
-  guard i < n else scratch;
-  owner.store(p, i, i) else release_p;
-  i = i +% 1;
-  goto indices;
-scratch:
-  if !(n <= 1) {
-    owner.new(q, n) else release_p;
-    width = 1;
-  pass:
-    first = 0;
-  pair:
-    guard first < n else rotate;
-    room = n -% first;
-    select.lt(middle, width, room, width, room);
-    middle = first +% middle;
-    room = n -% middle;
-    select.lt(end, width, room, width, room);
-    end = middle +% end;
-    invoke sort_merge<K,V>(vec, p, q, first, middle, end) else release_both;
-    first = end;
-    goto pair;
-  rotate:
-    move(p, tmp);
-    move(q, p);
-    move(tmp, q);
+fn vector_key_permutation<K,V>(edit vec:Vector<KeyValue<K,V>>) -> p:owner
+  let q tmp:owner
+  buffer.len(n, vec)
+  owner.new(p, n) ?
+  i = 0
+  indices:
+  guard i < n else scratch
+  owner.store(p, i, i) else release_p
+  i +%= 1
+  goto indices
+  scratch:
+  if n > 1
+    owner.new(q, n) else release_p
+    width = 1
+    pass:
+    first = 0
+    pair:
+    guard first < n else rotate
+    room = n -% first
+    select.lt(middle, width, room, width, room)
+    middle = first +% middle
+    room = n -% middle
+    select.lt(end, width, room, width, room)
+    end = middle +% end
+    invoke sort_merge(vec, p, q, first, middle, end) else release_both
+    first = end
+    goto pair
+    rotate:
+    move(p, tmp)
+    move(q, p)
+    move(tmp, q)
     # This pass is final when two runs of this width cover the array.
-    room = n -% width;
-    if !(room <= width) {
-      width = width +% width;
-      goto pass;
-    }
-    drop(q);
-  }
-  return ok;
-release_both:
-  drop(q);
-release_p:
-  drop(p);
-refused:
-  return err;
-}
-end
+    room = n -% width
+    if room > width
+      width +%= width
+      goto pass
+    drop(q)
+  return
+  release_both:
+  drop(q)
+  release_p:
+  drop(p)
+  fail
 
 # Both scratch allocations precede all payload moves. Allocation refusal
 # preserves the original vector in its original order.
-proc vector_stable_sort_by_key<K,V> in vec:Vector<KeyValue<K,V>> ok vec err vec
-surface frame {
-  let n:word, i:word, prev:word, order:word, p:owner;
-  buffer.len(n, vec);
-  i = 1;
-  order = 1;
-ordered:
-  guard i < n else done;
-  prev = i -% 1;
-  invoke sort_compare<K,V>(vec, prev, i, order) ?;
-  if order != 2 {
-    i = i +% 1;
-    goto ordered;
-  }
-  invoke vector_key_permutation<K,V>(vec, p) ?;
-  invoke sort_permute<K,V>(vec, p, n) else release;
-  drop(p);
-done:
-  return ok;
-release:
-  drop(p);
-  return err;
-}
-end
+fn vector_stable_sort_by_key<K,V>(edit vec:Vector<KeyValue<K,V>>)
+  let p:owner
+  buffer.len(n, vec)
+  i = 1
+  order = 1
+  ordered:
+  guard i < n else done
+  prev = i -% 1
+  invoke sort_compare(vec, prev, i, order) ?
+  if order != 2
+    i +%= 1
+    goto ordered
+  invoke vector_key_permutation(vec, p) ?
+  invoke sort_permute(vec, p, n) else release
+  drop(p)
+  done:
+  return
+  release:
+  drop(p)
+  fail

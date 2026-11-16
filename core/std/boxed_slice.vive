@@ -5,32 +5,11 @@ import vector_transfer.vive
 # directly, with capacity equal to the slice length.
 private record BoxedSlice<T> data:Vector<T>
 
-proc vector_into_boxed_slice<T> in vec:Vector<T> boxed?:BoxedSlice<T> ok boxed err vec
-surface frame {
-  invoke vector_shrink_to_fit<T>(vec) ?;
-  pack(boxed, vec);
-  return ok;
-}
-end
+fn vector_into_boxed_slice<T>(take vec:Vector<T>) -> boxed:BoxedSlice<T> ! vec
+  invoke vector_shrink_to_fit<T>(vec) ?
+  return BoxedSlice(move vec)
 
-proc boxed_slice_view<T> in boxed:ref<BoxedSlice<T>> view?:slice<T>@boxed ok = view err =
-surface frame {
-  let data:ref<Vector<T>>, start:word, len:word;
-  ref.field(data, boxed, data);
-  start = 0;
-  buffer.len(len, data);
-  invoke vector_slice<T>(data, start, len, view) else refused;
-  drop(data);
-  return ok;
-refused:
-  drop(data);
-  return err;
-}
-end
+fn boxed_slice_view<T>(boxed:ref<BoxedSlice<T>>) -> view:slice<T>@boxed = vector_slice<T>(&boxed.data, 0, boxed.data.len)?
 
-proc boxed_slice_into_vec<T> in boxed:BoxedSlice<T> vec?:Vector<T> ok vec err vec
-surface frame {
-  unpack(boxed, vec);
-  return ok;
-}
-end
+fn boxed_slice_into_vec<T>(take boxed:BoxedSlice<T>) -> vec:Vector<T> ! vec
+  return move boxed.data

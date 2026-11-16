@@ -1,84 +1,62 @@
 # Check the whole field before touching either its cursor or its bytes.
-private proc bits_output_fits in dst:mutbytes pos:word length:word ok = err =
-surface frame {
-  let n:word, last:word, at:word;
-  n = dst.len;
-  if length == 0 {
-    at = pos >> 3;
-    guard at < n -> done, end_of_view;
-  end_of_view:
-    guard at == n else failed;
-    at = pos & 7;
-    guard at == 0 -> done, failed;
-  }
-  last = 0xffffffffffffffff -% length;
-  guard pos <= last else failed;
-  last = pos +% length;
-  last = last -% 1;
-  at = last >> 3;
-  guard at < n -> done, failed;
-done:
-  return ok;
-failed:
-  return err;
-}
-end
+private fn bits_output_fits(dst:mutbytes, pos length:word)
+  n = dst.len
+  if length == 0
+    at = pos >> 3
+    guard at >= n else done
+    guard at == n else failed
+    at = pos & 7
+    guard at == 0 -> done, failed
+  last = 0xffffffffffffffff -% length
+  guard pos <= last else failed
+  last = pos +% length -% 1
+  at = last >> 3
+  guard at < n else failed
+  done:
+  return
+  failed:
+  fail
 
 # Write the low width bits, most significant bit first. Preserve adjacent bits.
-proc bits_write in dst:mutbytes pos:word width:word value:word ok = err =
-surface frame {
-  let left:word, at:word, used:word, take:word, shift:word, mask:word, octet:word, old:word;
-  guard width <= 64 else failed;
-  invoke bits_output_fits(dst, pos, width) else failed;
-  left = width;
-  while left != 0 {
-    at = pos >> 3;
-    used = pos & 7;
-    take = 8 -% used;
-    select.lt(take, left, take, left, take);
-    left = left -% take;
-    shr(octet, value, left);
-    shl(mask, 1, take);
-    mask = mask -% 1;
-    octet = octet & mask;
-    guard take == 8 -> store, merge;
-  merge:
-    shift = 8 -% used;
-    shift = shift -% take;
-    shl(mask, mask, shift);
-    mask = mask ^ 255;
-    bytes.load(old, dst, at) else failed;
-    old = old & mask;
-    shl(octet, octet, shift);
-    octet = octet ^ old;
-  store:
-    bytes.store(dst, at, octet) else failed;
-    pos = pos +% take;
-  }
-  return ok;
-failed:
-  return err;
-}
-end
+fn bits_write(edit dst:mutbytes, edit pos:word, width value:word)
+  guard width <= 64
+  invoke bits_output_fits(dst, pos, width) ?
+  left = width
+  while left != 0
+    at = pos >> 3
+    used = pos & 7
+    take = 8 -% used
+    select.lt(take, left, take, left, take)
+    left -%= take
+    octet = value >>% left
+    mask = 1 <<% take
+    mask -%= 1
+    octet &= mask
+    guard take != 8 else store
+    shift = 8 -% used -% take
+    mask <<%= shift
+    mask ^= 255
+    bytes.load(old, dst, at) ?
+    old &= mask
+    octet <<%= shift
+    octet ^= old
+    store:
+    bytes.store(dst, at, octet) ?
+    pos +%= take
 
 # Emit zeroes followed by one. The preflight covers both the prefix and marker.
-proc bits_write_unary in dst:mutbytes pos:word zeroes:word ok = err =
-surface frame {
-  let width:word, n:word, value:word;
-  guard zeroes < 0xffffffffffffffff else failed;
-  n = zeroes +% 1;
-  invoke bits_output_fits(dst, pos, n) else failed;
-  value = 0;
-  while !(n <= 64) {
-    width = 64;
-    invoke bits_write(dst, pos, width, value) else failed;
-    n = n -% 64;
-  }
-  value = 1;
-  invoke bits_write(dst, pos, n, value) -> done, failed;
-done:
-  return ok;
-failed:
-  return err;
-}
-end
+fn bits_write_unary(edit dst:mutbytes, edit pos:word, zeroes:word)
+  guard zeroes < 0xffffffffffffffff else failed
+  n = zeroes +% 1
+  invoke bits_output_fits(dst, pos, n) else failed
+  value = 0
+  while n > 64
+    width = 64
+    invoke bits_write(dst, pos, width, value) else failed
+    n -%= 64
+  value = 1
+  invoke bits_write(dst, pos, n, value) -> done, failed
+  done:
+  return
+  failed:
+  fail

@@ -2,67 +2,50 @@
 # Indices are relative to this sorted span, including when it is a subspan.
 # At each probe, pos + size is within the span. Advancing pos by half
 # while shrinking size by half preserves that bound on both outcomes.
-private proc search_bound in data:span key:word limit:word pos?:word ok = pos err =
-surface frame {
-  let size:word, half:word, mid:word, value:word, order:word;
-  pos = 0;
-  size = data.len;
-  guard size == 0 -> done, narrow;
-narrow:
-  if 1 < size {
-    half = size >> 1;
-    mid = pos +% half;
-    span.load(value, data, mid) else broken;
-    value.cmp(order, value, key);
-    select.lt(pos, order, limit, mid, pos);
-    size = size -% half;
-    goto narrow;
-  }
-  span.load(value, data, pos) else broken;
-  value.cmp(order, value, key);
-  mid = pos +% 1;
-  select.lt(pos, order, limit, mid, pos);
-done:
-  return ok;
-broken:
-  fault();
-}
-end
+private fn search_bound(edit data:span, key limit:word) -> pos:word
+  let order:word
+  pos = 0
+  size = data.len
+  guard size != 0 else done
+  narrow:
+  if 1 < size
+    half = size >> 1
+    mid = pos +% half
+    span.load(value, data, mid) else broken
+    value.cmp(order, value, key)
+    select.lt(pos, order, limit, mid, pos)
+    size -%= half
+    goto narrow
+  span.load(value, data, pos) else broken
+  value.cmp(order, value, key)
+  mid = pos +% 1
+  select.lt(pos, order, limit, mid, pos)
+  done:
+  return
+  broken:
+  fault()
 
-proc lower_bound in data:span key:word pos?:word ok data key pos err data key
-surface frame {
-  let limit:word;
-  limit = 1;
-  invoke search_bound(data, key, limit, pos) else broken;
-  return ok;
-broken:
-  fault();
-}
-end
+fn lower_bound(edit data:span, key:word) -> pos:word
+  limit = 1
+  invoke search_bound(data, key, limit, pos) else broken
+  return
+  broken:
+  fault()
 
-proc upper_bound in data:span key:word pos?:word ok data key pos err data key
-surface frame {
-  let limit:word;
-  limit = 2;
-  invoke search_bound(data, key, limit, pos) else broken;
-  return ok;
-broken:
-  fault();
-}
-end
+fn upper_bound(edit data:span, key:word) -> pos:word
+  limit = 2
+  invoke search_bound(data, key, limit, pos) else broken
+  return
+  broken:
+  fault()
 
 # Success returns the first equal index. A miss returns the insertion index.
-proc binary_search in data:span key:word pos?:word ok data key pos err data key pos
-surface frame {
-  let value:word;
-  invoke lower_bound(data, key, pos) else broken;
-  span.load(value, data, pos) else missing;
-  guard value == key -> found, missing;
-found:
-  return ok;
-missing:
-  return err;
-broken:
-  fault();
-}
-end
+fn binary_search(edit data:span, key:word) -> pos:word ! pos
+  invoke lower_bound(data, key, pos) else broken
+  span.load(value, data, pos) else missing
+  guard value == key else missing
+  return
+  missing:
+  fail
+  broken:
+  fault()

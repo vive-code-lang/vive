@@ -2,21 +2,9 @@
 import crc32_step.vive
 
 # Continue a reflected IEEE CRC32. The caller chooses initial/final XOR values.
-proc crc32_ieee_update_portable in src:bytes crc:word ok = err =
-surface frame {
-  let at:word, n:word, octet:word, index:word;
-  n = src.len;
-  at = 0;
-  crc = crc & 0xffffffff;
-  while at != n {
-    octet = src[at];
-    index = crc ^ octet;
-    index = index & 255;
-    invoke crc32_ieee_step8(index) ?;
-    crc = crc >> 8;
-    crc = crc ^ index;
-    at = at +% 1;
-  }
-  return ok;
-}
-end
+fn crc32_ieee_update_portable(src:bytes, edit crc:word)
+  crc &= 0xffffffff
+  for octet in src
+    index = (crc ^ octet) & 255
+    crc32_ieee_step8(edit index)?
+    crc = (crc >> 8) ^ index
