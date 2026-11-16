@@ -10,6 +10,7 @@ guarantees and proposed work. The implementation plans remain with their layers.
 | --- | --- |
 | [Mixing Surface and Core in one package](surface-core-interop.md) | Implemented bidirectional calls, stable declarations and separate compilation. The original UTF-8 code generation control and linked package tests distinguish proposal from qualification. |
 | [Native library layout](native-library-layout.md) | Same-object linker size controls: 14,736 to 5,832 bytes in one word worker; mapping policy differs, no default/performance/deployment claim |
+| [Independent Fable direction review](fable-direction-review.md) | Verified Fable 5.2 source review with corrected dispositions: shared call plans first; cleanup, authoring, carrier and sharing experiments remain bounded candidates |
 | [Core compiler design review](core-compiler-design-review.md) | Checked loop semantics, typed lowering plans, SSA fact ownership and the Core/LLVM boundary, informed by the measured byte-fold change. |
 | [Linear-space compiler algorithms](compiler-scaling-design.md) | The [implementation and scaling measurements](../../benchmarks/results/2026-11-14-linear-compiler/README.md) cover type admission, SSA, bounds and package loading. The design records the outstanding whole-build memory bounds. |
 | [Embedded build inputs](embedded-build-inputs/README.md) | Six isolated warm/cold/fix controls reproduce missing include invalidation; focused Core fix owned by Jeff, no existing-artifact staleness or speed claim |

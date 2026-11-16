@@ -1,57 +1,53 @@
 # Vive recovery checkpoint
 
 Continue autonomously on main; no owner pause. Root owns index, HEAD and staging.
-Read Surface STATE and machine-local instructions for active qualification holds.
-No active runtime hold at this checkpoint.
+Read machine-local instructions and [Surface STATE](surface/STATE.md). No active
+qualification hold. Preserve independent cohorts and small Conventional Commits.
 
-The buffered-writer profile uses existing Source/Core owner transitions.
-Frozen logical packet `e35357b31`, wire `469980c2b`, Source/Core `b8d0febd3`,
-actor `b948211e1`, corrected receiver `c56e4e0ab`: 16 scripted Reference and
-32 pointer-native O0/O2 observations, five Source refusals, two missing grants,
-two same-score semantic faults detected. Of 107 commands, 100 exit 0, two
-expected exit 1, five expected exit 2; runner/supervisor 0. First receiver
-`8522ca772` failed native compilation after eight Reference matches; preserved.
-Raw: `/tmp/vive-buffered-writer-qualified{,-fixed}-20261115`.
+## Current direction
 
-Native data/events are observed independently of scores. Pre-write refusal keeps
-Dirty/data; explicit discard and terminal errors consume. Partial/uncertain writes,
-durability, SDK and general RP-01 remain unqualified. Six owned ELF products
-retired (163,840 allocated bytes); no Rust outputs. Active shared Core cache
-(~2 GiB) retained. Paired draft 210 / contract 221 adds evidence only; no new
-Source/Core rule, ABI, permission or source-lock change.
+The owner-requested Fable 5.2 review is complete, process exit0 and no model error;
+actual modelUsage identifies only `claude-fable-5-2`, requested maximum effort.
+The [curated review](docs/research/fable-direction-review.md), [Surface plan](surface/PLAN.md)
+and [Core plan](core/PLAN.md) record corrected decisions, not new measured gains.
+Raw consultation: `/tmp/vive-fable-direction-review-20261116`; private sanitized
+retention is in progress. No new grammar, cleanup default or ABI is adopted.
 
-Acquisition gate `c3f0afac4` passes original8+additive4: 24 Reference / 48 native,
-140 commands exit0 +2expected1 +5expected2; runner/supervisor0. No Source change.
-Open errors create no owner/file; queue errors retain Clean until consumed close.
-Raw `/tmp/vive-buffered-writer-acquisition-qualified-20261115`; Q in acquisition/.
+Next implementation: shared checked call planning for one consumed owner returning
+three owning alternatives. Independent uncertainty histories are being prepared
+before compiler edits. Root integrates; helper owns only its new fixture folder.
+Jeff/CoreLift concurrently owns parser/checking/lowering/shared and Source.Module
+for batched actual-frame structured bodies. Coordinate overlapping edits; do not
+create a parallel semantic graph. Discord design message1571689031769653373.
 
-Known-prefix gate `7b5ad55b2` passes original8/acquisition4/prefix4: 32 public
-Reference /64 native, eight private symbolic state observations on reused four
-contexts, three native same-score faults and one symbolic same-score fault.
-200 commands:193zero+2expected1+5expected2, runner/supervisor0. Duplicated prefix
-actually produced [12,12,201] instead of [12,201] with the same report. Raw:
-/tmp/vive-buffered-writer-prefix-qualified-20261116. Q in prefix/QUALIFIED.json.
-Seven ELF products retired (217,088 allocated bytes). Source program unchanged.
-Explicit requested count1+adapter stop, not OS errno/arbitrary short return.
+## Latest finite evidence
 
-Owner requested Fable 5.2 independent direction review. CLI review is RUNNING:
-/tmp/vive-fable-direction-review-20261116. Explicit model
-claude-fable-5-2,max,read-only Read/Glob/Grep,noMCP/no builds/writes. Verify modelUsage
-before attribution, inspect recommendations, then update Surface/Core plans only
-where supported. Root has not edited those plans while review reads them. Shared
-AGENTS excludes local credentials; prompt forbids private paths.
+Buffered writer uses existing Source/Core transitions, unchanged Source program
+`b8d0febd3`. Original8, acquisition4 and known-prefix4 histories remain separate.
+The combined prefix gate `7b5ad55b2` passes32 public Reference /64 native, plus
+eight private symbolic state observations on reused prefix contexts. Three native
+and one model same-score faults are detected. Of200 commands,193 exit0, two
+expected1 and five expected2; runner/supervisor0. Actual duplicated prefix produced
+[12,12,201] rather than [12,201], with unchanged Source report. Seven owned ELF
+products retired (217,088 allocated bytes); no owned Rust outputs. Active shared
+Core cache (~2GiB) retained. Explicit count1+adapter stop is not arbitrary OS short
+write, uncertainty, durability or async evidence.
 
-Next concrete gap: consuming-owner to three-arm owning variant Source binding.
-Scratch feasibility /tmp/vive-writer-uncertainty-feasibility-20261116/NOTES.md;
-variant_call currently needs retained words, ordinary owning sums onlyOk/Err.
-A scalar Core factory can expose the variant but shifts lifecycle intoCore. No
-new admission claimed. #78 owns profile, #432 broader task gaps.
+Acquisition gate `c3f0afac4` separately passes24 Reference /48 native,147commands
+(140zero,2expected1,5expected2). Original writer corrected receiver`c56e4e0ab`
+passes16 Reference /32 native. First receiver`8522ca772` compile failure retained.
+All three raw groups and setup-completion/Words/matching evidence are private
+Release-uploaded, downloaded and offline-restore verified; latest metadata
+`cc73caf0f`,254 catalog groups. Original raw remains under /tmp/vive-buffered-*.
 
-Setup completion `4b23f656c` / `885319776` separately passes 113 focused methods
-per Python mode, 12 Reference / 32 native and all 48 commands exit 0. Full
-`f4bed83fe` passes 2,856 tests / 541.850 seconds, actual test/supervisor 0 and
-stable HEAD; it precedes setup completion and writer. Matching raw plus the full
-run are retained at `7fed40b56`; Words raw at `c649bf9ea`. Newer raw retention
-remains pending. Last published `2d03dfdce`; later focused commits need publishing
-and verified Discord notice. Atlas 8791 serves draft 210 (1173 HTML pages, static checks0); 8787 is another
-project. No full-language completion, native theorem or performance/token claim.
+Setup completion`4b23f656c`/receiver`885319776` passes113 focused methods per Python
+mode,12 Reference /32 native and all48commands0. Latest full`f4bed83fe` passes
+2,856tests/541.850s, actual test/supervisor0 and stableHEAD; precedes setup completion
+and writer. These are finite cohorts, not general correctness or agent-cost gains.
+
+Paired draft210/contract221; reviewed Core`87c38d5e3`/817paths. Plan-only review
+requires no source-lock refresh. Atlas8791 servesD210 before acquisition/prefix
+refresh (1173HTML/staticchecks0);8787 belongs to another project. Last published
+`0ff1b5e41`, notice1571685220933967915 verified. Publish subsequent focused commits
+with a read-back notification. No full-language, native theorem, performance or
+minimum whole-agent2x claim follows.

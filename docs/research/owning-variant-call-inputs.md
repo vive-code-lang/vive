@@ -117,8 +117,9 @@ An async extension needs those grants and settlement facts explicitly, following
 write result may silently authorize freeing storage that an operation can still
 access.
 
-The owner-requested Fable direction review will assess whether generalizing the
-consuming-input variant binder is a better near-term mechanism than adding more
-scalar factory facades. Neither approach is selected by these notes. Track this
+The completed [Fable review and Root dispositions](fable-direction-review.md)
+select generalizing the consuming-input variant binder as the next bounded
+implementation experiment. The scalar factory remains a control; no new
+admission follows from selecting this direction. Track this
 under Surface S5 / #78 and preserve the existing compiler/spec compatibility
 process before granting new admission.

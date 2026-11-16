@@ -478,3 +478,16 @@ existing ABI suffice; paired D88/C99 records the unchanged Core boundary. Full
 Reference/native and complete source/agent cost gates remain unrun at the
 initial implementation checkpoint. Syntax convenience is not an efficiency
 result, and the earlier complete-token losses remain retained.
+
+
+## Shared call planning before additional special-purpose syntax
+
+Following the owner-requested [Fable 5.2 review](../docs/research/fable-direction-review.md),
+select one consuming-owner/three-arm owning-result binder as the next bounded
+implementation. Reuse complete checked signatures, custody and authority rather
+than treating operation occupancy as universal semantics. Extract typed lowering
+and cleanup-state mechanics incrementally; retain existing explicit operation
+syntax and controls. Normal-exit inferred settlement needs explicit data-loss and
+error-combination policy; trap finalizers alone do not grant it. Provider-derived
+contracts, familiar spelling, per-function migration and result carriers remain
+measured candidates, with no grammar/default/ABI change from this decision.

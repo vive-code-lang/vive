@@ -91,7 +91,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "87c38d5e3d260e647c776502ad434c116b2c1989",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Evaluate multi-arm consuming-owner variant binding and integrate independent Fable 5.2 direction review.",
+  "next_milestone": "Implement shared checked call planning for a consuming-owner three-arm result, coordinating batched structured-body lowering.",
   "milestones": [
     {
       "id": "S0",
@@ -664,8 +664,8 @@
       "full_run": "Latest full2820 at20998 includes correction; earlier2796 predates it."
     },
     "next": {
-      "task": "Evaluate multi-arm consuming-owner variant binding and integrate independent Fable 5.2 direction review.",
-      "status": "Fable consultation running read-only; concrete variant binder gap documented in scratch, not yet implemented.",
+      "task": "Implement shared checked call planning for a consuming-owner three-arm result, coordinating batched structured-body lowering.",
+      "status": "Fable5.2 actual model verified, read-only review exit0; corrected decisions in docs/research/fable-direction-review.md and both layer plans. Independent packet preparing; binder not yet implemented.",
       "constraints": "Preserve original/additive cohorts, Source snapshots, exact custody, explicit foreign authority and required semantic admission facts; no speculative performance/default change.",
       "Linux_intake": "Final Core87c integratedef17,build0/46.379s,95Source normal/-O0,mixed-check0,mixed-oracle0,3-case normalpackage runner0."
     },
