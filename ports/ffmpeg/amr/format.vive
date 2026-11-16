@@ -73,13 +73,15 @@ no:
 end
 
 proc amrnb_probe in src:bytes score?:word ok = score err =
-  call raw_probe src 0 score ?
-  return ok
+surface {
+  return raw_probe(src, 0);
+}
 end
 
 proc amrwb_probe in src:bytes score?:word ok = score err =
-  call raw_probe src 1 score ?
-  return ok
+surface {
+  return raw_probe(src, 1);
+}
 end
 
 proc amr_stream_info in kind:word wide?:word rate?:word tag?:word mono?:word ok = wide rate tag mono err =

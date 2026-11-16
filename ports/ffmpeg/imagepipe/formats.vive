@@ -28,14 +28,16 @@ end
 
 # OpenEXR stores its signature little endian.
 proc imagepipe_exr in src:bytes logical:word score?:word ok = score err =
-  call imagepipe_signature src 0x762f3101 score ?
-  return ok
+surface {
+  return imagepipe_signature(src, 0x762f3101);
+}
 end
 
 # JPEG XS SOC and PIH markers.
 proc imagepipe_jpegxs in src:bytes logical:word score?:word ok = score err =
-  call imagepipe_signature src 0xff10ff50 score ?
-  return ok
+surface {
+  return imagepipe_signature(src, 0xff10ff50);
+}
 end
 
 # Pictor stores 0x1234 little endian.
@@ -64,8 +66,9 @@ end
 
 # Sun rasterfile magic.
 proc imagepipe_sunrast in src:bytes logical:word score?:word ok = score err =
-  call imagepipe_signature src 0x59a66a95 score ?
-  return ok
+surface {
+  return imagepipe_signature(src, 0x59a66a95);
+}
 end
 
 # Radiance header "#?RADIANCE" followed by a newline.
