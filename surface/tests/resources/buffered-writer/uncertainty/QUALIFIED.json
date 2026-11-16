@@ -1,0 +1,161 @@
+{
+  "schema": "consuming-variant-qualified-1",
+  "status": "finite-guarded-gate-passed",
+  "revision": "89bd36e6e21fb3354fb8f0271179809a6c1e1ec9",
+  "implementation": "51d6c17b8",
+  "packet_revision": "ad72cdb1a",
+  "cleanup_revision": "58f0c8d1d",
+  "model": "5ea4592a9",
+  "native_adapter": "2d1ae3f40",
+  "receiver": "89bd36e6e",
+  "peer_intake": "f4fbb8bd2",
+  "merge": "61b484025",
+  "reviewed_core": "f39b59aa57ad648df236d6fafdfb1ee21c5bf40d",
+  "paired_contract": 223,
+  "counts": {
+    "reference": 12,
+    "cleanup_reference": 6,
+    "native": 24,
+    "cleanup_native": 12,
+    "faults": 6,
+    "refusals": 5
+  },
+  "commands": 137,
+  "command_exits": {
+    "0": 130,
+    "1": 2,
+    "2": 5
+  },
+  "runner_exit": 0,
+  "supervisor_exit": 0,
+  "independent_cohorts": {
+    "original_histories": 6,
+    "post_packet_cleanup_controls": 3,
+    "reused_fault_contexts": 3,
+    "call_modes": [
+      "inline",
+      "shared"
+    ],
+    "native_optimizations": [
+      "O0",
+      "O2"
+    ]
+  },
+  "source_tests": {
+    "methods": 47,
+    "modes": [
+      "normal",
+      "optimized"
+    ],
+    "exits": [
+      0,
+      0
+    ],
+    "scope": "focused tests; not the full regression"
+  },
+  "operation_regression": {
+    "methods": 183,
+    "mode": "normal",
+    "exit": 0,
+    "scope": "pre-peer-intake operation cohort"
+  },
+  "legacy_variant_replay": {
+    "exit": 0,
+    "scope": "pre-peer-intake Reference/native regression; not part of original six"
+  },
+  "core_build": {
+    "revision": "61b484025",
+    "exit": 0,
+    "wall_seconds": 47.21970622302615,
+    "targets": [
+      "vive",
+      "declarations",
+      "nativeC"
+    ],
+    "scope": "Actual required-tool build before qualification; frozen receiver retains its own conservative UNKNOWN automatic source-association label"
+  },
+  "fault_evidence": [
+    {
+      "id": "unknown-zero-no-progress",
+      "mode": "inline",
+      "same_public": true,
+      "actual_sink": [
+        17,
+        33
+      ],
+      "first_detected_difference": "unknown-zero-no-progress: events"
+    },
+    {
+      "id": "unknown-zero-complete-progress",
+      "mode": "inline",
+      "same_public": true,
+      "actual_sink": [
+        17,
+        33,
+        17,
+        33
+      ],
+      "first_detected_difference": "unknown-zero-complete-progress: events"
+    },
+    {
+      "id": "unknown-zero-partial-release-error-seven",
+      "mode": "inline",
+      "same_public": true,
+      "actual_sink": [
+        17,
+        17,
+        33
+      ],
+      "first_detected_difference": "unknown-zero-partial-release-error-seven: events"
+    },
+    {
+      "id": "unknown-zero-no-progress",
+      "mode": "shared",
+      "same_public": true,
+      "actual_sink": [
+        17,
+        33
+      ],
+      "first_detected_difference": "unknown-zero-no-progress: events"
+    },
+    {
+      "id": "unknown-zero-complete-progress",
+      "mode": "shared",
+      "same_public": true,
+      "actual_sink": [
+        17,
+        33,
+        17,
+        33
+      ],
+      "first_detected_difference": "unknown-zero-complete-progress: events"
+    },
+    {
+      "id": "unknown-zero-partial-release-error-seven",
+      "mode": "shared",
+      "same_public": true,
+      "actual_sink": [
+        17,
+        17,
+        33
+      ],
+      "first_detected_difference": "unknown-zero-partial-release-error-seven: events"
+    }
+  ],
+  "guards": "Stable HEAD, tracked source/tool/Lean identities and exact provider closure before/after; ordinary normal CLI declaration refresh guarded.",
+  "retired": {
+    "executables": 6,
+    "logical_bytes": 189536,
+    "allocated_bytes": 204800,
+    "owned_Rust_outputs": 0
+  },
+  "raw": "/tmp/vive-consuming-variant-qualified-20261116",
+  "retention": "pending-private-release",
+  "limits": [
+    "Scripted Reference observes public values/elements_held only; no file/event observations attributed to it.",
+    "Native compares actual files, events, identities, selected owner phase and one terminal; OS write/close errors remain fatal and unqualified.",
+    "Synchronous adapter with stopped access; withheld progress receipt is not async quiescence/cancellation.",
+    "No durability, arbitrary OS uncertainty, general resource-family proof, public owning ABI, native theorem, speed/size or whole-agent minimum2x result.",
+    "Default custody witness and metadata-only signature neighbors remain separate from these runtime counts."
+  ]
+}

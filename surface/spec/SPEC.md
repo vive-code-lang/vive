@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.211 / contract 222.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `edc9eaf02317d6e3f0d37aa439b8b84bcb335e98`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.211 / contract 223.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `edc9eaf02317d6e3f0d37aa439b8b84bcb335e98`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -1335,7 +1335,21 @@ remains outside the count-iteration development subset.
 
 A package module can declare a procedure once and define it with `implements` in either language. Surface calls keep their nominal parameter and result types, declared effects, evaluation order and value snapshots. By default a returned outcome, including `Err`, is a successful Core return. A shared declaration may instead map each of the two Core exits to a distinct constructor and its live payload slots. Such a Surface implementation must establish that no additional checked failure can escape. An ordinary Core fault retains its unwind behavior. [Mixed package guide](../../core/design/packages.md#mix-surface-and-core-procedures)
 
-A private Core prototype may return a named Surface sum by supplying one checked, success-only nominal variant. The connector checks every visible case and its payload types, including concrete type arguments and declared resources. The supported inputs for this binding are retained word formals. Source can match the call immediately or store the result across other operations. A stored owning result moves once. Each selected arm receives its resource bindings and must settle or transfer them. A modeled trap uses the active arm's declared finalizers. Copyable scalar results can still cross public word boundaries with the declared tag and payload domains. [Executable collection and resource examples](../tests/libraries/variant-results/)
+A private Core prototype may return a named Surface sum by supplying one checked, success-only nominal variant. The connector checks every visible case and its payload types, including concrete type arguments and declared resources. The binding supports retained word formals and, in the bounded consuming-input
+extension, one explicit private `take` input with an exact opaque nongeneric
+unanchored ordinary Core nominal. That input MUST be consumed on both ordinary
+Core exits; the returned owning variant MUST be present only on success.
+Other word inputs retain exact names and separate Source snapshots. Loan/paired,
+host-owned and constrained/generic inputs are not granted by this extension.
+Before the call, argument evaluation/narrowing retains the input's cleanup duty.
+On Core refusal, the provider has already settled the input: Source follows the
+outer modeled-trap continuation without settling it twice or manufacturing Err0.
+On success, selected-arm guards use the returned owner and its exact finalizer.
+This adds no public owning ABI or normal-exit implicit settlement.
+[Consuming-input contract and finite evidence](../tests/resources/buffered-writer/uncertainty/README.md)
+The [guarded runtime gate](../tests/resources/buffered-writer/uncertainty/QUALIFIED.json)
+preserves six original histories and three separate cleanup controls; its
+synchronous receipt protocol establishes no general OS or async guarantee. Source can match the call immediately or store the result across other operations. A stored owning result moves once. Each selected arm receives its resource bindings and must settle or transfer them. A modeled trap uses the active arm's declared finalizers. Copyable scalar results can still cross public word boundaries with the declared tag and payload domains. [Executable collection and resource examples](../tests/libraries/variant-results/)
 
 A frontend targeting typed Core storage can emit `stage results` at the
 start of a producer. It may then write named success-only scalar results as

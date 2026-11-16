@@ -1,0 +1,11 @@
+{
+  "schema": "consuming-variant-cleanup-controls-1",
+  "status": "three independently specified post-packet controls; prospective before adapter execution, not six more histories",
+  "common": {"bytes": [17,33], "public_ok": false, "published_words": [], "raw_output_sentinel": 987654321, "final_live": false, "physical_close_attempts": 1, "physical_closes": 1},
+  "rows": [
+    {"id": "pre-call-narrowing", "inputs": [17,33,false,1], "stimulus": "Tiny(guard) fails before flush_outcome", "expected": {"flush_outcome_calls": 0, "dirty_discard_calls": 1, "unknown_release_calls": 0, "sink": []}},
+    {"id": "consumed-Core-refusal", "inputs": [17,33,false,0], "stimulus": "provider settles Dirty and returns ordinary Core refusal without a variant", "expected": {"flush_outcome_calls": 1, "dirty_discard_calls": 1, "unknown_release_calls": 0, "sink": [], "caller_second_terminal_calls": 0}},
+    {"id": "selected-owner-payload-guard", "inputs": [17,33,false,0], "stimulus": "provider returns NoReceipt(Uncertain,64), no external progress, access stopped", "expected": {"flush_outcome_calls": 1, "dirty_discard_calls": 0, "unknown_release_calls": 1, "sink": [], "caller_old_Dirty_terminal_calls": 0}}
+  ],
+  "limits": "Event text and physical wire remain receiver details; the named operation counts, actual bytes, selected owner phase and sentinel are independent requirements. The malformed Code64 is a Surface refinement failure, never application Err0. Provider access is synchronous and stopped. No async settlement guarantee."
+}

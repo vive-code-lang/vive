@@ -1,5 +1,18 @@
 # Specification changes
 
+## Draft 211 / contract 223 — consuming variant input
+
+Surface VC-003 adds one explicit private opaque `take` input to an owner-bearing
+checked variant provider. The input is consumed on both ordinary Core exits;
+only success carries the variant. Both immediate and stored destructive selection
+preserve exact selected-owner cleanup. Core refusal bypasses the consumed input
+finalizer; pre-call narrowing retains it. Existing retained scalar variants and
+public ABI are unchanged. Core VC-003 records compatibility with existing masks,
+calls and variants; no Core implementation or reviewed-lock change. The six
+manual histories and three later cleanup controls remain separate; development
+Reference values are not actual file/event or general uncertainty evidence.
+No source migration is required for previously admitted programs.
+
 ## Draft 211, contract 222 — authored file procedures
 
 Surface bodies can implement a physical Core frame with a fresh word result or an explicit retained result place. A bare return takes the refusal exit. Full-word modular operators and packed byte projections lower to the existing Core arithmetic and byte loads. File modules use the same typed call machinery as packages. Existing Core callers retain their argument and exit conventions. A structured file body may use an ordinary Surface call to another same-file procedure with a fresh word result, including a private declaration.

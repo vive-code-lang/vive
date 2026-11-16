@@ -250,7 +250,7 @@
   },
   "specifications": {
     "edition": "0.1-draft.211",
-    "contract_revision": 222,
+    "contract_revision": 223,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -665,8 +665,8 @@
       "full_run": "Latest full2820 at20998 includes correction; earlier2796 predates it."
     },
     "next": {
-      "task": "Implement shared checked call planning for a consuming-owner three-arm result, coordinating batched structured-body lowering.",
-      "status": "Fable5.2 actual model verified, read-only review exit0; corrected decisions in docs/research/fable-direction-review.md and both layer plans. Independent packet preparing; binder not yet implemented.",
+      "task": "Compare provider-contract derivation and per-function lowering using the shared checked call metadata; retain explicit settlement policy.",
+      "status": "Consuming-owner variant implemented51d6 and guarded-qualified89bd after CoreLift intake;47focused tests both modes0. Latest full regression and private raw retention pending.",
       "constraints": "Preserve original/additive cohorts, Source snapshots, exact custody, explicit foreign authority and required semantic admission facts; no speculative performance/default change.",
       "Linux_intake": "Final Core87c integratedef17,build0/46.379s,95Source normal/-O0,mixed-check0,mixed-oracle0,3-case normalpackage runner0."
     },
@@ -735,6 +735,22 @@
       },
       "receipt": "surface/tests/effects/imported-bounds/STATUS.md#full-surface-regression",
       "scope": "After imported-effect fix; before joined-tail/named-outcome extensions."
+    },
+    "consuming_variant": {
+      "implementation": "51d6c17b8",
+      "qualification": "89bd36e6e",
+      "evidence": "surface/tests/resources/buffered-writer/uncertainty/QUALIFIED.json",
+      "counts": {
+        "reference": 12,
+        "cleanup_reference": 6,
+        "native": 24,
+        "cleanup_native": 12,
+        "faults": 6,
+        "refusals": 5
+      },
+      "commands": 137,
+      "runner_exit": 0,
+      "retention": "pending-private-release"
     }
   },
   "history": {

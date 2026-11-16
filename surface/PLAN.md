@@ -13,11 +13,11 @@ Multiple owners and owning nesting still need explicit aggregate cleanup policy.
 ## Shared lowering mechanisms: next implementation
 
 The [independent Fable 5.2 review and corrected dispositions](../docs/research/fable-direction-review.md)
-prioritize reusable mechanisms over another special-purpose connector. First
-extend signature-directed call planning for one consumed owner returning three
-owning alternatives, addressing the [observed binder gap](../docs/research/owning-variant-call-inputs.md).
-Freeze independent owner/data/event and refusal cases before implementation;
-keep the existing writer packets and semantic-fault controls unchanged. Reuse
+prioritize reusable mechanisms over another special-purpose connector. The first bounded extension is now
+[qualified](tests/resources/buffered-writer/uncertainty/QUALIFIED.json): signature-directed
+call planning for one consumed owner returning three owning alternatives addresses the [observed binder gap](../docs/research/owning-variant-call-inputs.md).
+Its six independent histories and three separate cleanup controls precede the
+implementation. Preserve these packets and the same-report data/event faults. Reuse
 operation roles only with complete types, origins/anchors, per-exit custody,
 loans, grants, effects and cleanup policy. Core remains admission authority.
 
@@ -106,8 +106,9 @@ Early parent results and exact-error propagation create no child; continuing pat
 still join. No wider capabilities follow. The buffered-writer profile under #78
 now qualifies original acquisition/queue/flush/terminal histories and separately
 frozen acquisition and known-prefix additions; see its [guide](tests/resources/buffered-writer/README.md).
-The next S5 slice is consuming-owner multi-arm binding above, followed by separately
-scripted and real uncertainty adapters. Known-prefix progress is not arbitrary
+The consuming-owner multi-arm slice and synchronous controlled uncertainty adapter
+now qualify above. Broader OS-generated uncertainty and async adapters remain
+separate S5 work. Known-prefix progress is not arbitrary
 short-write, uncertainty, durability or async evidence. Continue S2/S5 composition;
 bounded connectors are not full resource coverage.
 

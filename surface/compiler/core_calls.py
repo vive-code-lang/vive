@@ -3,6 +3,8 @@ from dataclasses import dataclass, replace
 import os
 from pathlib import Path
 
+from .call_roles import Signature, consuming_input
+
 
 def borrowed(formal):
     return any(formal.get(field) is not None
@@ -18,6 +20,10 @@ class CallPlan:
     """Storage effects shared by scalar, outcome and owner bindings."""
     @property
     def owned_formals(self):
+        return ()
+
+    @property
+    def consumed_inputs(self):
         return ()
 
 
@@ -55,6 +61,12 @@ class VariantCall(CallPlan):
     storage: str
     copyable: bool
     alternatives: tuple
+    owner: str | None = None
+    signature: Signature | None = None
+
+    @property
+    def consumed_inputs(self):
+        return (self.owner,) if self.owner is not None else ()
 
 
 @dataclass(frozen=True)
@@ -66,6 +78,10 @@ class OwnerCall(WordCall):
     @property
     def owned_formals(self):
         return (self.owner,)
+
+    @property
+    def consumed_inputs(self):
+        return (self.owner,) if self.mode in ('take', 'transition') else ()
 
 
 @dataclass(frozen=True)
@@ -162,7 +178,7 @@ class CoreLibrary:
                         tuple((f['entry'], f['ok'], f['err']) for f in formals),
                         tuple(None if group else constant for group, constant in zip((good, bad), singletons)))
 
-    def variant_call(self, name, parameters, outcome, resources):
+    def variant_call(self, name, parameters, outcome, resources, owner_inputs=()):
         """Bind the cases Core actually exposes on a single nominal result."""
         proc = self.procedure(name)
         formals = proc['formals']
@@ -177,7 +193,11 @@ class CoreLibrary:
         if proc['params'] or borrowed(result) or not result['ok'] or result['err']:
             raise ValueError(f'{name}: a stored alternative requires a concrete success-only result')
         inputs = [f for f in formals if f['entry']]
-        if (sorted(parameters) != sorted(f['name'] for f in inputs) or
+        owner, signature = None, None
+        if owner_inputs:
+            parameters, owner, signature = consuming_input(
+                proc, parameters, self.interface['nominals'], owner_inputs)
+        elif (sorted(parameters) != sorted(f['name'] for f in inputs) or
                 any(f['ty'] != {'kind': 'word'} or borrowed(f) or not f['ok'] or not f['err'] for f in inputs)):
             raise ValueError(f'{name}: the case-returning provider must retain its declared word inputs')
         args = ty['arguments']
@@ -200,9 +220,11 @@ class CoreLibrary:
             if [spelling(t) for t in fields] != expected:
                 raise ValueError(f"{name}: incompatible payload for case {arm['name']}")
         owners = any(kind in resources for fields in schema.values() for kind in fields)
+        if owner is not None and not owners:
+            raise ValueError(f'{name}: consumed case inputs require an owner-bearing variant result')
         copyable = not owners and {'copy','forget'} <= set(nominal.get('derives', ()))
         return VariantCall(name, tuple(parameters), tuple(f['name'] for f in formals), result['name'],
-                           spelling(ty), copyable, tuple(schema.items()))
+                           spelling(ty), copyable, tuple(schema.items()), owner, signature)
 
     def bind_outcome(self, name, parameters, success_count, error_count):
         """Internal ordinary-word profile; declarations remain Core's authority."""

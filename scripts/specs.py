@@ -357,7 +357,7 @@ def check():
             assert all(case['reference'] == 'passed' and
                        case['native'] == dict.fromkeys(('O0', 'O2', 'sanitized'), 'passed')
                        for case in run['runs'])
-    assert checkpoint['specifications']['contract_revision'] == manifest['contract_revision']
+    assert checkpoint['specifications']['contract_revision'] == manifest['contract_revision'], 'Surface checkpoint contract revision differs from the paired manifest'
     owners = read_json(ROOT / manifest['surface_development_profile']['owner_evidence'])
     owner_cases = read_json(ROOT / 'surface/tests/resources/exit-policy.json')['cases']
     assert owners['status'] == 'passed' and owners['generated_from_surface']

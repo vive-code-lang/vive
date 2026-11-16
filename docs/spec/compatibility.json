@@ -3,7 +3,7 @@
   "edition": "0.1-draft.211",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 222,
+  "contract_revision": 223,
   "core_reviewed_commit": "edc9eaf02317d6e3f0d37aa439b8b84bcb335e98",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -283,6 +283,17 @@
         "fixture": "core/tests/integration/packages/mixed/vive.toml",
         "independent_cases": "surface/tests/package-interop/independent/CASES.json",
         "receiver": "core/tests/integration/packages/mixed_oracle.py"
+      },
+      "consuming_variant_inputs": {
+        "status": "finite-guarded-source-reference-native-pass",
+        "guide": "surface/tests/resources/buffered-writer/uncertainty/README.md",
+        "contract": "surface/tests/resources/buffered-writer/uncertainty/CALL-CONTRACT.md",
+        "cases": "surface/tests/resources/buffered-writer/uncertainty/CASES.json",
+        "controls": "surface/tests/resources/buffered-writer/uncertainty/CLEANUP-CONTROLS.json",
+        "source_tests": "surface/tests/component/test_consuming_variant_source.py",
+        "core_compatibility": "Existing consumed formal masks, typed calls and variant storage/match; unchanged Core source, ABI, grants and reviewed lock.",
+        "limits": "Six original histories, three post-packet cleanup controls and three reused native replay contexts across two modes; no arbitrary OS/async/durability, owning public ABI, theorem or whole-agent cost claim.",
+        "evidence": "surface/tests/resources/buffered-writer/uncertainty/QUALIFIED.json"
       }
     },
     {
@@ -4848,6 +4859,17 @@
       "contracts": [
         "VC-004",
         "VC-005"
+      ]
+    },
+    {
+      "id": "surface-consuming-variant-custody",
+      "path": "surface/tests/resources/buffered-writer/uncertainty/custody-provider.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check",
+      "contracts": [
+        "VC-003",
+        "VC-007"
       ]
     }
   ],

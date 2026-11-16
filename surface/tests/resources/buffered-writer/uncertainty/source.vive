@@ -1,0 +1,116 @@
+module writer_uncertainty_candidate;
+domain Byte = 0..255;
+domain Code = 0..63;
+domain Guard = 0..1;
+domain Tiny = 0..0;
+domain DoneValue = 0..0;
+domain FinishMode = 0..2;
+domain Score = 0..4194303;
+resource Clean using close_clean;
+resource Dirty using discard_dirty;
+resource Uncertain using release_unknown;
+sum Queued { Ok(Dirty), Err(Clean,Code) }
+sum WriteState { Cleaned(Clean), DirtyLeft(Dirty,Code), NoReceipt(Uncertain,Code) }
+sum Retry { Ok(Clean), Err(Dirty,Code) }
+sum ResolvedState { Ok(Clean), Err(Uncertain,Code) }
+open_writer() -> Result[Clean,Code];
+queue(take owner:Clean,a:Byte,b:Byte) -> Queued;
+flush_outcome(take owner:Dirty) -> WriteState;
+retry_known(take owner:Dirty) -> Retry;
+resolve(take owner:Uncertain) -> ResolvedState;
+close_clean(take owner:Clean) -> Result[DoneValue,Code];
+discard_dirty(take owner:Dirty) -> Result[DoneValue,Code];
+release_unknown(take owner:Uncertain) -> Result[DoneValue,Code];
+sum Report {
+  Done, Retried(Code), Unknown(Code), Both(Code,Code), Resolved(Code),
+  Open(Code), Queue(Code), QueueClose(Code,Code), Close(Code),
+  RetryClose(Code,Code), RetryRefused(Code,Code),
+  RetryRefusedCleanup(Code,Code,Code), ResolveRefused(Code,Code),
+  ResolveRefusedCleanup(Code,Code,Code), ResolveClose(Code,Code)
+}
+
+finished(final:Result[DoneValue,Code],first:Code,mode:FinishMode) -> Report {
+  match final {
+    Ok(_) => {
+      if mode == 0 { return Done(); }
+      if mode == 1 { return Retried(first); }
+      return Resolved(first);
+    }
+    Err(c) => {
+      if mode == 0 { return Close(c); }
+      if mode == 1 { return RetryClose(first,c); }
+      return ResolveClose(first,c);
+    }
+  }
+}
+
+program(a:Byte,b:Byte,should_resolve:Bool,guard:Guard) -> Report {
+  match open_writer() {
+    Err(e) => { return Open(e); }
+    Ok(clean) => {
+      match queue(clean,a,b) {
+        Err(retained,e) => {
+          match close_clean(retained) {
+            Ok(_) => { return Queue(e); }
+            Err(c) => { return QueueClose(e,c); }
+          }
+        }
+        Ok(dirty) => {
+          checked := Tiny(guard);
+          state := flush_outcome(dirty);
+          match state {
+            Cleaned(empty) => { return finished(close_clean(empty),0,0); }
+            DirtyLeft(pending,first) => {
+              match retry_known(pending) {
+                Ok(empty) => { return finished(close_clean(empty),first,1); }
+                Err(last,second) => {
+                  match discard_dirty(last) {
+                    Ok(_) => { return RetryRefused(first,second); }
+                    Err(c) => { return RetryRefusedCleanup(first,second,c); }
+                  }
+                }
+              }
+            }
+            NoReceipt(uncertain,first) => {
+              if should_resolve {
+                match resolve(uncertain) {
+                  Ok(empty) => { return finished(close_clean(empty),first,2); }
+                  Err(retained,second) => {
+                    match release_unknown(retained) {
+                      Ok(_) => { return ResolveRefused(first,second); }
+                      Err(c) => { return ResolveRefusedCleanup(first,second,c); }
+                    }
+                  }
+                }
+              }
+              match release_unknown(uncertain) {
+                Ok(_) => { return Unknown(first); }
+                Err(c) => { return Both(first,c); }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+pub run(a:Byte,b:Byte,should_resolve:Bool,guard:Guard) -> Score {
+  match program(a,b,should_resolve,guard) {
+    Done => { return 0; }
+    Retried(first) => { return 262144 + Score(first)*4096; }
+    Unknown(first) => { return 524288 + Score(first)*4096; }
+    Both(first,second) => { return 786432 + Score(first)*4096 + Score(second)*64; }
+    Resolved(first) => { return 1048576 + Score(first)*4096; }
+    Open(first) => { return 1310720 + Score(first)*4096; }
+    Queue(first) => { return 1572864 + Score(first)*4096; }
+    QueueClose(first,second) => { return 1835008 + Score(first)*4096 + Score(second)*64; }
+    Close(first) => { return 2097152 + Score(first)*4096; }
+    RetryClose(first,second) => { return 2359296 + Score(first)*4096 + Score(second)*64; }
+    RetryRefused(first,second) => { return 2621440 + Score(first)*4096 + Score(second)*64; }
+    RetryRefusedCleanup(first,second,third) => { return 2883584 + Score(first)*4096 + Score(second)*64 + Score(third); }
+    ResolveRefused(first,second) => { return 3145728 + Score(first)*4096 + Score(second)*64; }
+    ResolveRefusedCleanup(first,second,third) => { return 3407872 + Score(first)*4096 + Score(second)*64 + Score(third); }
+    ResolveClose(first,second) => { return 3670016 + Score(first)*4096 + Score(second)*64; }
+  }
+}

@@ -1,0 +1,104 @@
+# Minimal scripted custody/interface witness; no native writes or prefix trace model.
+resource Clean handle:word
+resource Dirty handle:word
+resource Uncertain handle:word
+sealed variant WriteState = Cleaned clean:Clean | DirtyLeft dirty:Dirty code:word | NoReceipt uncertain:Uncertain code:word
+
+proc open_writer in owner?:Clean data?:word ok owner data err data
+  locals handle:word
+  set handle 17
+  set data 0
+  pack owner handle
+  return ok
+end
+
+proc queue in owner:Clean a:word b:word next?:Dirty data?:word ok a b next err owner a b data
+  locals handle:word
+  unpack owner handle
+  pack next handle
+  return ok
+end
+
+# Scalars retained exactly; Dirty consumed on BOTH ordinary exits.
+proc flush_controlled in owner:Dirty mode:word prefix:word code:word stop:word state?:WriteState ok mode prefix code stop state err mode prefix code stop
+  locals handle:word payload:word clean:Clean dirty:Dirty uncertain:Uncertain final:word
+  eq stop 0 else refused
+  le mode 2 else refused
+  le prefix 2 else refused
+  le code 63 else refused
+  unpack owner handle
+  eq mode 0 -> cleaned check_dirty
+check_dirty:
+  eq mode 1 -> dirty_left unknown
+cleaned:
+  pack clean handle
+  inject state Cleaned clean
+  return ok
+dirty_left:
+  pack dirty handle
+  set payload code
+  inject state DirtyLeft dirty payload
+  return ok
+unknown:
+  pack uncertain handle
+  set payload code
+  inject state NoReceipt uncertain payload
+  return ok
+refused:
+  call discard_dirty owner final -> settled settled
+settled:
+  drop final
+  return err
+end
+
+# Source-compatible zero-scalar wrapper; defaults to Cleaned.
+proc flush_outcome in owner:Dirty state?:WriteState ok state err -
+  locals mode:word prefix:word code:word stop:word
+  set mode 0
+  set prefix 2
+  set code 0
+  set stop 0
+  call flush_controlled owner mode prefix code stop state -> selected refused
+selected:
+  return ok
+refused:
+  return err
+end
+
+proc retry_known in owner:Dirty next?:Clean data?:word ok next err owner data
+  locals handle:word
+  unpack owner handle
+  pack next handle
+  return ok
+end
+
+proc resolve in owner:Uncertain next?:Clean data?:word ok next err owner data
+  locals handle:word
+  unpack owner handle
+  pack next handle
+  return ok
+end
+
+proc close_clean in owner:Clean data?:word ok data err data
+  locals handle:word
+  unpack owner handle
+  drop handle
+  set data 0
+  return ok
+end
+
+proc discard_dirty in owner:Dirty data?:word ok data err data
+  locals handle:word
+  unpack owner handle
+  drop handle
+  set data 0
+  return ok
+end
+
+proc release_unknown in owner:Uncertain data?:word ok data err data
+  locals handle:word
+  unpack owner handle
+  drop handle
+  set data 0
+  return ok
+end
