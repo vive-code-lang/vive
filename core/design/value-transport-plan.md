@@ -140,6 +140,14 @@ evidence it survives today or a mandate to reorder all compiler work.
 
 ## Small-result carrier candidate from the Fable review
 
+The [second review corrections](../../docs/research/fable-second-review.md)
+identify an existing host implementation: `HostABI` already emits `--value-root`
+status/word structures, and `Native.prepareCallable` fuses selected wrappers.
+A new pilot must demonstrate a missed internal worker or package boundary,
+comparing those controls plus embedding/inlining and LTO first. Ordinary bool
+workers, faulting int workers and host `ok=false` do not have interchangeable
+status obligations. Conservative pilot restrictions are not new language rules.
+
 The [independent review and corrections](../../docs/research/fable-direction-review.md)
 adds an S2/S6 pilot candidate, not a mandatory priority or default change. Inspect
 existing `WorkerPrototype`, `CallOperands` and `HostABI.byValue` first: selected

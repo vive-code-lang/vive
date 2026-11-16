@@ -21,8 +21,14 @@ already checked Source contracts and existing module `inspect` plans before
 extracting another inquiry. Count provider, teaching, generated-text and repair
 costs. Inline-budget and auto-exclusion explanations are implemented without
 changing admission; wider auto profiles remain a separate gate.
-The second requested Fable review reached quota without a report; this sequence
-is current-source/Codex analysis, not a completed second Fable recommendation.
+The [resumed Fable review and corrected dispositions](../docs/research/fable-second-review.md)
+complete the second consultation. Its narrower first step, S-MODULE-012, admits
+private same-module ordinary owning alternatives behind a closed value API.
+The separate informed writer replay passes 20 Reference/40 native observations,
+including the later scripted CloseErr7 holdout, with reused faults and trust
+refusals retained separately. Public owning contracts and expression arms remain
+later profiles. Estimated token splits, arbitrary thresholds and a universal
+claim that derivation must lose are not adopted. The quota failure stays retained.
 
 The [independent Fable 5.2 review and corrected dispositions](../docs/research/fable-direction-review.md)
 prioritize reusable mechanisms over another special-purpose connector. The first bounded extension is now
@@ -67,14 +73,17 @@ Report structure, so do not present the saving as free preservation of every
 internal guarantee. An unexercised Core close-error policy bug needed a separate
 literal counterexample despite the earlier six-history pass.
 
-Prioritize a small provider-contract derivation experiment that preserves explicit
-refinements, terminal policy and freshness. Compare both complete treatments,
-not generated Core as a baseline. The fused inline candidate hits S_LIMIT while
-shared succeeds: test per-function planning and actionable budget diagnostics
-before raising limits or switching defaults. Keep scalar/source spelling and
-normal-exit cleanup as separately measured candidates. Do not remove the original
-stored-carrier fixture or promote these development controls into the whole-agent
-gate. Expand relevant failure observations before claiming broader policy parity.
+The scalar derivation experiment is complete as internal tooling and retains
+its mapping-cost loss. S-MODULE-012 supplies a foundation for reusable private
+resource policies. A later public owning-contract profile needs independently
+specified visibility, binding authority and Source-only outcome boundaries before
+widening admission. Compare complete treatments with equally factored Core,
+preserving refinements, terminal policy, freshness and setup/repair costs.
+The original inline S_LIMIT is historical: the current Lean module gate passes
+both explicit modes. Keep earlier receipts and the stored-carrier control;
+do not promote either development comparison into the whole-agent gate. Broader
+failure-policy parity, expression arms and ordinary inferred settlement remain
+separate candidates.
 
 ## Current concurrency and traversal work
 

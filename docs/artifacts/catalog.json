@@ -3055,5 +3055,15 @@
       "inventory": "docs/artifacts/inventories/binding-drafts-linux-20261116.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "fable-resumed-review-20261116": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "fable-resumed-review-20261116.tar.gz",
+      "bytes": 37523,
+      "directory": ".research-cache/evidence/pattern-in-scope/fable-resumed-review-20261116",
+      "inventory": "docs/artifacts/inventories/fable-resumed-review-20261116.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }

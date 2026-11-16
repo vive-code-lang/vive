@@ -8,6 +8,7 @@ guarantees and proposed work. The implementation plans remain with their layers.
 
 | Study | Scope and state |
 | --- | --- |
+| [Second Fable direction review](fable-second-review.md) | Resumed Fable 5.2 max consultation completed; corrected module/native recommendations preserve unread-source and estimated-claim limits |
 | [Lean binding derivation](lean-surface-contract-derivation.md) | Current-source follow-up: derive mechanical declarations while preserving explicit refinements and policy; second Fable run exhausted quota without a report |
 | [Mixing Surface and Core in one package](surface-core-interop.md) | Implemented bidirectional calls, stable declarations and separate compilation. The original UTF-8 code generation control and linked package tests distinguish proposal from qualification. |
 | [Native library layout](native-library-layout.md) | Same-object linker size controls: 14,736 to 5,832 bytes in one word worker; mapping policy differs, no default/performance/deployment claim |

@@ -1,5 +1,10 @@
 # Derive binding structure; preserve semantic contracts
 
+The later [resumed Fable review](fable-second-review.md) completed successfully.
+The quota failure below remains the earlier attempt, not current review status.
+Its corrected follow-through starts with private owning-module alternatives,
+not public owning contracts or new binding syntax.
+
 Source inspection: `7154a61e4` / `ea5b0d87a`, November 16, 2026. This is
 Codex's follow-up to the [first completed Fable review](fable-direction-review.md),
 including a separate read-only Codex review. It is not a second Fable conclusion.

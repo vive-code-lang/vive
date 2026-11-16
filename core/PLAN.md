@@ -63,8 +63,9 @@ recheck generated ordinary declarations. Core need not change its source, ABI or
 custody rules for that scalar experiment. Any later owning inquiry must reuse
 the existing binder and grants, not a second host-side authority. Continue
 retained-root attribution before carrier/sharing trials; no new backend or
-optimization default follows. The second Fable run ended on quota without a
-final report; these updates are inspected-source follow-through.
+optimization default follows. The initial second Fable attempt ended on quota;
+its [resumed report and independent corrections](../docs/research/fable-second-review.md)
+are now available. Advice remains separate from implementation and measurements.
 
 The scalar drafting replay now passes, but its first template+mapping input loses
 to an explicit prototype-bearing Source file (130/133 versus103/105 tokens).
@@ -91,11 +92,21 @@ object model or default. Jeff owns Core implementation and scheduling.
   Verify pure leaves import no scheduler/thread roots and count required adapters,
   libraries and sidecars alongside the main file.
 - Consider a small-result carrier pilot under the [transport plan](design/value-transport-plan.md).
-  Start with one full word plus status, or a proven bounded tag/payload; preserve
+  The existing `--value-root` host carrier and fused callable wrappers are
+  controls, not missing features. Identify an actual internal worker/package
+  edge before another mechanism. Start with one full word plus status, or a proven bounded tag/payload; preserve
   canonical adapters, input write-back, failure sentinels and staged output.
 - Later compare representation-class body sharing with specialization and linker
   controls, including provider/destructor/address identity and total dispatch
   costs. No sharing default or mandatory runtime is selected.
+
+Identical-body deduplication and representation-class sharing solve different
+problems. Retain both as conditional alternatives against current compiler/linker
+controls, including GCC's `-fipa-icf` and actual address-significance metadata.
+Preserve signatures, relocations and observable identities. Linker maps explain
+physical retention while graph reasons explain semantic selection; neither
+automatically replaces the other. The review's percentage cutoffs are untested
+heuristics, not requirements or measured optima.
 - Compare selected native idiom renderers with facts-only emission on their actual
   workloads/hosts before adding or retiring renderers. Keep the current C backend
   as the baseline; a new backend needs a demonstrated bottleneck.

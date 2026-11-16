@@ -1,0 +1,30 @@
+{
+  "schema": "fable-resumed-review-retained/1",
+  "status": "completed-sanitized-followup-review",
+  "artifact_conventions": "docs/artifacts/README.md",
+  "review_base": "92c1b259e141a44c8bde22e2010025a1bd843462",
+  "base_scope": "Exact public Git pin in saved prompt/command; no moving working-source snapshot or per-file source audit inferred.",
+  "request": {"model":"claude-fable-5-2","effort":"max","configured_tools":"Read,Glob,Grep,WebSearch,WebFetch","configured_max_turns":36},
+  "actual_status": {"process_exit":0,"is_error":false,"subtype":"success","model_names":["claude-fable-5-2"],"num_turns":17,"completed_final_report":true,"stderr_empty":true},
+  "model_attribution": "Saved application result metadata, not model self-description. Only allowlisted completion/model/turn fields retained.",
+  "final_markdown": {"bytes":13330,"sha256":"c73f9aa951d64eeb01d55935bc69af3b180e6f7052ffbb076b6bf66516d810f1","byte_identical":true},
+  "retained_material": [
+    "Original public prompt, command, final Markdown and process-exit receipt, byte-identical.",
+    "Allowlisted successful status plus sanitation/provenance and offline reader; no original response JSON.",
+    "Public license/notices at the recorded base; no redundant source snapshot."
+  ],
+  "prior_quota_status_group": "lean-surface-intake-20261116",
+  "continuity": "Successful later review is separate from earlier quota-stopped attempts; no recovered conclusions or continuous session claimed.",
+  "read_limit_disclosure": {"unread":["Program.lean","Export.lean","Prepare.lean bodies","Package/* bodies beyond declarations","Native WorkerPrototype/HostABI beyond CSignatures.lean:1-27"],"token_splits":"Reviewer hand estimates","ABI_and_linker_facts":"Reviewer memory","scope":"Limits are explicitly in the retained report; archiving does not validate observations or recommendations."},
+  "tool_trace_limit": "Report self-describes16 tool calls/read-only/no execution; no complete tool/session transcript supplied. Recorded17 turns are application status metadata.",
+  "sanitation": {"manifest":"SANITIZATION.json","selected_public_files":"No private working paths/identifiers found; prompt/command/final Markdown need no redaction.","original_response_JSON":"Entirely omitted, including account/session/billing/provisioning/usage-cost/timing fields.","original_raw_unchanged":true},
+  "source_snapshot": false,
+  "Root_disposition": "Research disposition, plans and state remain Root-owned and untouched.",
+  "cleanup": {"model_reruns":0,"target_runs":0,"builds":0,"tokenizer_runs":0,"owned_Rust_outputs":0,"original_raw_retained":true,"shared_build_caches_untouched":true},
+  "limits": [
+    "Successful later review remains separate from earlier quota-failed attempts; no recovered conclusions or continuous session claimed.",
+    "Some important source bodies were not read; ABI/token/linker claims include estimates or memory. Preserve those qualifications rather than treating retention as independent validation.",
+    "No benchmark, implementation/adoption, full source audit, native proof, whole-agent result or new model execution is established."
+  ],
+  "retention": {"group":"fable-resumed-review-20261116","tag":"evidence-2026-11-05","asset":"fable-resumed-review-20261116.tar.gz","release_url":"https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/fable-resumed-review-20261116.tar.gz","inventory":"docs/artifacts/inventories/fable-resumed-review-20261116.json","restore_directory":".research-cache/evidence/pattern-in-scope/fable-resumed-review-20261116","files":10,"bytes":37523,"compressed_bytes":15560,"sha256":"9d398ffd456fef2721f0c2e59d9d41a47ce19b33fd42934d03bdcd130be203f6","restore_command":"python3 scripts/artifacts.py restore fable-resumed-review-20261116 --from release","saved_reader_command":"python3 -O RESTORED_ROOT/review_saved.py RESTORED_ROOT VIVE_GIT_ROOT","verification_exits":{"upload":0,"fresh_download":0,"download_inventory":0,"standard_isolated_restore":0,"restored_inventory":0,"original_optimized_saved_inspection":0,"restored_optimized_saved_inspection":0},"prior_catalog_groups_preserved":263}
+}
