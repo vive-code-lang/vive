@@ -72,7 +72,9 @@ private fn webp_build_tree(lens:bytes, edit tree:mutbytes, n:word)
       tree.u16le[at] = i
     i +%= 1
 
-fn webp_symbol(src:bytes, edit pos:word, tree:bytes) -> symbol:word
+places src:bytes
+
+fn webp_symbol(src, edit pos:word, tree:bytes) -> symbol:word
   n = tree.u16le[0]
   if n != 0
     return n -% 1
@@ -103,7 +105,7 @@ fn webp_symbol(src:bytes, edit pos:word, tree:bytes) -> symbol:word
   at +%= 64
   symbol = tree.u16le[at]
 
-private fn webp_read_tree(src:bytes, edit pos:word, edit tree lens code:mutbytes, alphabet:word)
+private fn webp_read_tree(src, edit pos:word, edit tree lens code:mutbytes, alphabet:word)
   let flag second a b symbol v:word
   width = 1
   flag = webp_read(src, edit pos, width)?
@@ -211,7 +213,7 @@ fn webp_bank_info(bits:word) -> green bank:word
   bank = size +% 1872
 
 # Build each prefix group once, preserving the bit position of its first pixel.
-fn webp_groups(src:bytes, edit trees lens code:mutbytes, start groups bits:word) -> next:word
+fn webp_groups(src, edit trees lens code:mutbytes, start groups bits:word) -> next:word
   let gsize bank:word
   guard 0 < groups
   guard groups <= 65536
@@ -226,19 +228,19 @@ fn webp_groups(src:bytes, edit trees lens code:mutbytes, start groups bits:word)
   cache = 1 <<% bits
   select.eq(cache, bits, 0, 0, cache)
   n = cache +% 280
-  invoke webp_read_tree(src, pos, trees[at,gsize], lens, code, n) ?
+  invoke webp_read_tree(.., trees[at,gsize], lens, code, n) ?
   at +%= gsize
   n = 256
   size = 576
   j = 0
   channel:
-  invoke webp_read_tree(src, pos, trees[at,size], lens, code, n) ?
+  invoke webp_read_tree(.., trees[at,size], lens, code, n) ?
   at +%= size
   j +%= 1
   guard j >= 3 else channel
   n = 40
   size = 144
-  invoke webp_read_tree(src, pos, trees[at,size], lens, code, n) ?
+  invoke webp_read_tree(.., trees[at,size], lens, code, n) ?
   at +%= size
   i +%= 1
   guard i >= groups else group

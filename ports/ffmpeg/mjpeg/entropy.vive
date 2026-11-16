@@ -9,9 +9,11 @@ private table jpeg_zigzag u8
   58 59 52 45 38 31 39 46 53 60 61 54 47 55 62 63
 end
 
+places src:bytes
+
 # Position points to the next physical byte. An entropy FF consumes its
 # stuffed zero; a real marker may only be taken between complete intervals.
-fn jpeg_bit(src:bytes, edit pos byte left bit:word)
+fn jpeg_bit(src, edit pos byte left bit:word)
   guard left == 0 else take
   byte = src[pos]
   pos +%= 1
@@ -33,7 +35,7 @@ surface -> left {
 }
 end
 
-fn jpeg_marker(src:bytes, edit pos tag:word)
+fn jpeg_marker(src, edit pos tag:word)
   tag = src[pos]
   guard tag == 255
   fill:
@@ -45,12 +47,9 @@ fn jpeg_marker(src:bytes, edit pos tag:word)
 
 # table points to the sixteen code-length counts. Canonical codes and
 # symbols at each length are contiguous, even if that length has none.
-fn jpeg_huff(src:bytes, table:word, edit pos byte left symbol:word)
-  length = 0
-  code = 0
-  first = 0
-  bit = 0
-  count = 0
+fn jpeg_huff(src, table:word, edit pos byte left symbol:word)
+  static for field in [length, code, first, bit, count]
+    field = 0
   symbols = 16
   level:
   jpeg_bit(src, edit pos, edit byte, edit left, edit bit)?
@@ -68,7 +67,7 @@ fn jpeg_huff(src:bytes, table:word, edit pos byte left symbol:word)
   at = symbols +% delta
   jpeg_table_byte(src, table, at, edit symbol)?
 
-fn jpeg_extend(src:bytes, width:word, edit pos byte left value:word)
+fn jpeg_extend(src, width:word, edit pos byte left value:word)
   count = 0
   bit = 0
   value = 0
@@ -86,7 +85,7 @@ fn jpeg_extend(src:bytes, width:word, edit pos byte left value:word)
   value -%= threshold
   done:
 
-fn jpeg_coefficient(src:bytes, table k:word, edit value:word, edit block:owner)
+fn jpeg_coefficient(src, table k:word, edit value:word, edit block:owner)
   at = table -% 1
   spec = src[at]
   if spec < 16
@@ -102,7 +101,7 @@ fn jpeg_coefficient(src:bytes, table k:word, edit value:word, edit block:owner)
   invoke jpeg_zigzag(natural) ?
   block[natural] = value
 
-fn jpeg_block(src:bytes, precision quant dc ac:word, edit predictor pos byte left:word, edit block:owner, edit nonzero:word)
+fn jpeg_block(src, precision quant dc ac:word, edit predictor pos byte left:word, edit block:owner, edit nonzero:word)
   zero = 0
   k = 0
   clear:

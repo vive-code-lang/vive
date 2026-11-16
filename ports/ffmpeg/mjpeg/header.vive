@@ -29,7 +29,11 @@ surface -> base {
 }
 end
 
-signature jpeg_signature(src:bytes, edit state:owner, edit pos:word, end:word)
+places src:bytes
+places state:owner
+places end pos:word
+
+signature jpeg_signature(src, edit state, edit pos, end)
 private fn jpeg_dqt: jpeg_signature
   table:
   guard pos < end
@@ -90,7 +94,7 @@ private fn jpeg_dht: jpeg_signature
   guard pos <= end
   guard pos >= end else table
 
-private fn jpeg_geometry(edit state:owner)
+private fn jpeg_geometry(edit state)
   let w h n mh mv ch cv:word
   let ph pv:word
   w = state[0]?
@@ -192,7 +196,7 @@ private fn jpeg_geometry(edit state:owner)
 
 # A lossless data unit is one sample. Preserve only the MCU's component
 # rows and their previous row, including right-edge coded padding.
-private fn jpeg_lossless_sizes(edit state:owner)
+private fn jpeg_lossless_sizes(edit state)
   let w mh n hf vf:word
   w = state[0]?
   mh = state[5]?
@@ -222,7 +226,7 @@ private fn jpeg_lossless_sizes(edit state:owner)
   guard i >= n else plane
   state[76] = total
 
-private fn jpeg_progressive_sizes(edit state:owner)
+private fn jpeg_progressive_sizes(edit state)
   let w h n hf vf:word
   w = state[0]?
   h = state[1]?
@@ -258,7 +262,7 @@ private fn jpeg_progressive_sizes(edit state:owner)
 
 # Frame component identifiers are arbitrary distinct bytes. Apply a color
 # interpretation to a named tuple only when every identifier matches.
-private fn jpeg_unique_component(edit state:owner, count id:word)
+private fn jpeg_unique_component(edit state, count id:word)
   let other:word
   i = 0
   base = 0
@@ -271,7 +275,7 @@ private fn jpeg_unique_component(edit state:owner, count id:word)
       goto search
     fail
 
-private fn jpeg_color_names(edit state:owner, count profile:word)
+private fn jpeg_color_names(edit state, count profile:word)
   let id:word
   guard count != 1 else done
   i = 0
@@ -295,7 +299,7 @@ private fn jpeg_color_names(edit state:owner, count profile:word)
   state[9] = 1
   done:
 
-private fn jpeg_sof(src:bytes, edit state:owner, edit pos:word, end tag:word)
+private fn jpeg_sof(src, edit state, edit pos, end tag:word)
   value = state[8]?
   guard value == 0
   value = src[pos]
@@ -309,10 +313,9 @@ private fn jpeg_sof(src:bytes, edit state:owner, edit pos:word, end tag:word)
   precision:
   state[11] = value
   pos +%= 1
-  h = src.u16be[pos]
-  pos +%= 2
-  w = src.u16be[pos]
-  pos +%= 2
+  static for field in [h, w]
+    field = src.u16be[pos]
+    pos +%= 2
   guard 0 < w
   guard 0 < h
   x = w +% 128
@@ -361,10 +364,9 @@ private fn jpeg_sof(src:bytes, edit state:owner, edit pos:word, end tag:word)
   pos +%= 1
   x = spec >> 4
   y = spec & 15
-  guard 0 < x
-  guard x <= 4
-  guard 0 < y
-  guard y <= 4
+  static for field in [x, y]
+    guard 0 < field
+    guard field <= 4
   guard n == 1 else store
   grayscale:
   # A noninterleaved grayscale MCU is one data unit regardless of its factors.
@@ -398,7 +400,7 @@ private fn jpeg_sof(src:bytes, edit state:owner, edit pos:word, end tag:word)
 
 # A progressive band is introduced once, after its component DC scan. Each
 # refinement advances the same band's prior approximation by exactly one bit.
-private fn jpeg_progression(edit state:owner, index ss se ah al:word)
+private fn jpeg_progression(edit state, index ss se ah al:word)
   let old:word
   start = index <<% 6
   start +%= 88
@@ -418,7 +420,7 @@ private fn jpeg_progression(edit state:owner, index ss se ah al:word)
   k +%= 1
   guard k > se else check
 
-private fn jpeg_huffman_offset(edit state:owner, slot:word, edit offset:word)
+private fn jpeg_huffman_offset(edit state, slot:word, edit offset:word)
   let precision:word
   offset = state[slot]?
   guard 0 < offset
@@ -426,7 +428,7 @@ private fn jpeg_huffman_offset(edit state:owner, slot:word, edit offset:word)
     precision = state[11]?
     guard precision == 8 # Annex K only defines defaults for eight-bit samples.
 
-private fn jpeg_select(src:bytes, edit state:owner, profile index base spec ss ah:word)
+private fn jpeg_select(src, edit state, profile index base spec ss ah:word)
   let id quant:word
   offset = 0
   guard profile != 195 else selectors
@@ -473,7 +475,7 @@ private fn jpeg_select(src:bytes, edit state:owner, profile index base spec ss a
 
 # Admit the pinned stock native DCT views. Layout is finalized at SOS because
 # APP14 can follow SOF. Four-component Adobe outputs use four full-sized planes.
-private fn jpeg_dct_color_layout(edit state:owner, n:word)
+private fn jpeg_dct_color_layout(edit state, n:word)
   let adobe id precision w h hf vf mh mv:word
   at = state[86]?
   guard at == 0 else done
@@ -593,11 +595,11 @@ private fn jpeg_dct_color_layout(edit state:owner, n:word)
   done:
 
 # Scan IDs are labels. RGB and CMYK use ASCII component names in many files.
-private fn jpeg_scan_component(edit state:owner, n id:word, edit index base:word)
+private fn jpeg_scan_component(edit state, n id:word, edit index base:word)
   let named:word
   index = 0
   search:
-  invoke jpeg_component(index, base) ?
+  invoke jpeg_component(..) ?
   named = state[base]?
   if named != id
     index +%= 1
@@ -607,7 +609,7 @@ private fn jpeg_scan_component(edit state:owner, n id:word, edit index base:word
 # The FFmpeg encoder's CS=ITU601 comment marks limited-range component codes.
 # It does not rescale the samples. Above eight bits the native storage already
 # has one shared YUV format name, independent of color range.
-private fn jpeg_range_layout(edit state:owner)
+private fn jpeg_range_layout(edit state)
   let flag mode:word
   flag = state[87]?
   guard flag != 0 else done
@@ -624,7 +626,7 @@ private fn jpeg_range_layout(edit state:owner)
   state[3] = mode
   done:
 
-private fn jpeg_sos(src:bytes, edit state:owner, edit pos:word, end:word)
+private fn jpeg_sos(src, edit state, edit pos, end)
   let n:word
   let used tag:word
   n = state[2]?
@@ -637,10 +639,9 @@ private fn jpeg_sos(src:bytes, edit state:owner, edit pos:word, end:word)
   at = pos +% at
   byte = at +% 3
   guard byte == end
-  ss = src[at]
-  at +%= 1
-  se = src[at]
-  at +%= 1
+  static for field in [ss, se]
+    field = src[at]
+    at +%= 1
   byte = src[at]
   ah = byte >> 4
   al = byte & 15
@@ -725,7 +726,7 @@ private fn jpeg_sos(src:bytes, edit state:owner, edit pos:word, end:word)
   done:
   jpeg_range_layout(edit state)?
 
-private fn jpeg_adobe(src:bytes, edit state:owner, pos end:word)
+private fn jpeg_adobe(src, edit state, pos end)
   n = end -% pos
   guard n >= 5 else done
   value = src.u32be[pos]
@@ -745,7 +746,7 @@ private fn jpeg_adobe(src:bytes, edit state:owner, pos end:word)
   state[9] = value
   done:
 
-private fn jpeg_comment(src:bytes, edit state:owner, pos end:word)
+private fn jpeg_comment(src, edit state, pos end)
   let frame:word
   frame = state[8]?
   guard frame == 0 -> read, done # Stock chooses native color range at SOF.
@@ -769,7 +770,7 @@ private fn jpeg_comment(src:bytes, edit state:owner, pos end:word)
 
 # Enter at the next marker prefix. On SOS pos points to the entropy payload;
 # on EOI it points to the first byte of the next concatenated image.
-fn jpeg_headers(src:bytes, edit state:owner, edit pos tag:word)
+fn jpeg_headers(src, edit state, edit pos tag:word)
   n = src.len
   marker:
   jpeg_marker(src, edit pos, edit tag)?

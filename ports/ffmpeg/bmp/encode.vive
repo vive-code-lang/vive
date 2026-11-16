@@ -17,10 +17,9 @@ fn bmp_encode_depth(edit fmt:word) -> depth:word
   depth = fmt
 
 fn bmp_encode_layout(fmt width height:word) -> row stride header packet:word
-  guard 0 < width
-  guard width <= 0x7fffffff
-  guard 0 < height
-  guard height <= 0x7fffffff
+  static for field in [width, height]
+    guard 0 < field
+    guard field <= 0x7fffffff
   bits = fmt
   invoke bmp_bit_depth(bits) ?
   entries = fmt
@@ -39,7 +38,9 @@ fn bmp_encode_layout(fmt width height:word) -> row stride header packet:word
   header = start
   packet = size
 
-fn bmp_encode_header(dst:mutbytes, fmt width height header total:word)
+places dst:mutbytes
+
+fn bmp_encode_header(dst, fmt width height header total:word)
   bits = fmt
   invoke bmp_bit_depth(bits) ?
   select.eq(compression, fmt, 2, 3, 0)
@@ -56,8 +57,8 @@ fn bmp_encode_header(dst:mutbytes, fmt width height header total:word)
   dst.u16le[28] = bits
   dst.u32le[30] = compression
   dst.u32le[34] = image
-  dst.u64le[38] = 0
-  dst.u64le[46] = 0
+  static for index in [38, 46]
+    dst.u64le[index] = 0
 
 # Generate FFmpeg's systematic RGB/BGR/gray tables directly in wire order.
 # RGB4_BYTE and BGR4_BYTE deliberately preserve its arithmetic above index 15.
@@ -104,7 +105,7 @@ map bmp_palette_be u32be u32le bmp_palette_color
 
 # Caller palettes contain native uint32_t. Alpha is stripped from every entry.
 # The mono palette and 16-bit masks are format data.
-fn bmp_encode_palette(src:bytes, edit dst:mutbytes, fmt big:word)
+fn bmp_encode_palette(src:bytes, edit dst, fmt big:word)
   let count:word
   if fmt == 10
     # Write every complete available entry before reporting a short palette.
@@ -152,7 +153,7 @@ fn bmp_encode_palette(src:bytes, edit dst:mutbytes, fmt big:word)
 
 # Both views name the same input plane with the output packet excluded. A
 # codec allocator can put that packet in a stride gap between the input rows.
-fn bmp_encode_rows(prefix suffix:bytes, edit dst:mutbytes, origin:word, edit pitch:word, suffix_at row stride height big16:word)
+fn bmp_encode_rows(prefix suffix:bytes, edit dst, origin:word, edit pitch:word, suffix_at row stride height big16:word)
   let count:word
   travel = (height -% 1) *% pitch
   first = origin +% travel

@@ -1,10 +1,14 @@
 import extract.vive
 import ../../../core/std/rational.vive
 
+places src:bytes
+places dst:mutbytes
+places duration next:word
+
 # The stock muxer on a nonseekable output stores UINT32_MAX because it
 # cannot go back to fill the count. Count only for this recognized encoding;
 # the ordinary plan validates every chunk again after fixing that one field.
-fn apng_pipe_count(src:bytes) -> control frames:word
+fn apng_pipe_count(src) -> control frames:word
   let width height kind size data next:word
   invoke png_file_header(src, width, height) ?
   at = 33
@@ -37,7 +41,7 @@ fn apng_pipe_count(src:bytes) -> control frames:word
   control = actl
   frames = count
 
-fn apng_pipe_fix(edit dst:mutbytes, control frames:word) -> written:word
+fn apng_pipe_fix(edit dst, control frames:word) -> written:word
   let size:word
   at = control +% 8
   dst.u32be[at] = frames
@@ -50,8 +54,8 @@ fn apng_pipe_fix(edit dst:mutbytes, control frames:word) -> written:word
 # Convergents of the continued fraction bound both fields simultaneously.
 fn apng_fraction(num den:word) -> out_num out_den:word
   n, d = word_fraction(num, den)?
-  guard n <= 0x7fffffff
-  guard d <= 0x7fffffff
+  static for field in [n, d]
+    guard field <= 0x7fffffff
   a = 0
   b = 1
   c = 1
@@ -192,7 +196,7 @@ fn apng_mux_interval(last next rate scale:word) -> stamp num den:word
 
 # Preserve shared chunks when copying packets. The muxer's single-frame PNG
 # strips acTL from the header and fcTL from the chosen frame.
-fn apng_mux_header(src:bytes, edit dst:mutbytes, single:word) -> first written:word
+fn apng_mux_header(src, edit dst, single:word) -> first written:word
   let kind n data next:word
   at = 0
   pos = 0
@@ -216,7 +220,7 @@ fn apng_mux_header(src:bytes, edit dst:mutbytes, single:word) -> first written:w
 
 # Repair an unspecified packet delay. The last packet inherits its predecessor
 # unless the command supplied an explicit final delay.
-fn apng_mux_control(edit src:bytes, edit at:word, edit dst:mutbytes, edit duration:word, last:word, edit fn fd:word, pn pd:word) -> num den written:word
+fn apng_mux_control(edit src, edit at:word, edit dst, edit duration, last:word, edit fn fd:word, pn pd:word) -> num den written:word
   let n:word, pos:word, kind:word, size:word, a:word, b:word, freq:word
   if last == 0
     freq = 100000
@@ -230,7 +234,7 @@ fn apng_mux_control(edit src:bytes, edit at:word, edit dst:mutbytes, edit durati
   encode:
   n = 38
   pos = 0
-  invoke apng_copy(src, at, dst, pos, n) ?
+  invoke apng_copy(.., n) ?
   dst.u16be[28] = a
   dst.u16be[30] = b
   n = 26
@@ -242,7 +246,7 @@ fn apng_mux_control(edit src:bytes, edit at:word, edit dst:mutbytes, edit durati
 
 # Recognize APNG as soon as its required pre-IDAT control appears. Structural
 # and raster errors after that point belong to the selected APNG decoder.
-fn apng_probe(src:bytes) -> found:word
+fn apng_probe(src) -> found:word
   let width height kind size data next:word
   invoke png_file_header(src, width, height) ?
   pos = 33
@@ -278,7 +282,7 @@ fn apng_raw_clock(index rate scale:word) -> pts duration:word
 
 # FFmpeg's demux path narrows the packet duration to signed 32 bits. A
 # nonpositive packet duration leaves the stream clock at the current PTS.
-fn apng_packet_clock(num den max_fps default_fps pts:word) -> duration next:word
+fn apng_packet_clock(num den max_fps default_fps pts:word) -> duration next
   let ticks:word
   n = num
   select.eq(d, den, 0, 100, den)

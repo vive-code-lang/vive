@@ -41,12 +41,9 @@ private fn jls_fill32(dst:mutbytes, big value:word)
 fn jls_contexts(edit sums biases corrections counts runs:mutbytes, big seed:word)
   jls_fill32(sums, big, seed)?
   jls_fill32(counts, big, 1)?
-  n = biases.len
-  invoke byte_fill(biases, 0, n, 0) ?
-  n = corrections.len
-  invoke byte_fill(corrections, 0, n, 0) ?
-  n = runs.len
-  invoke byte_fill(runs, 0, n, 0) ?
+  static for field in [biases, corrections, runs]
+    n = field.len
+    invoke byte_fill(field, 0, n, 0) ?
 
 # An out-of-range default threshold falls back to the lower bound, even
 # when the candidate exceeds MAXVAL. Explicit nonzero thresholds survive.
@@ -76,10 +73,8 @@ fn jls_reset(bpp near all maximum first second third reset:word) -> maxval t1 t2
   c = third
   frequency = reset
   if all != 0
-    a = 0
-    b = 0
-    c = 0
-    frequency = 0
+    static for field in [a, b, c, frequency]
+      field = 0
     goto maximum_from_depth
   guard max == 0 else factor_kind
   maximum_from_depth:
@@ -97,9 +92,9 @@ fn jls_reset(bpp near all maximum first second third reset:word) -> maxval t1 t2
   divmod(factor, unused, 256, n) ?
   thresholds:
   low = near +% 1
-  invoke jls_threshold(a, large, factor, 2, 3, 3, near, low, max, one) ?
-  invoke jls_threshold(b, large, factor, 3, 7, 5, near, one, max, two) ?
-  invoke jls_threshold(c, large, factor, 4, 21, 7, near, two, max, three) ?
+  invoke jls_threshold(a, .., 2, 3, 3, near, low, max, one) ?
+  invoke jls_threshold(b, .., 3, 7, 5, near, one, max, two) ?
+  invoke jls_threshold(c, .., 4, 21, 7, near, two, max, three) ?
   maxval = max
   t1 = one
   t2 = two

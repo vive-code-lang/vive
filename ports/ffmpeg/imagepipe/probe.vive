@@ -3,14 +3,17 @@
 # including the documented zero-filled probe padding.
 import ../jpeg_probe_markers.vive
 
-fn imagepipe_png(src:bytes) -> score:word
+places src:bytes
+places score:word
+
+fn imagepipe_png(src) -> score
   bytes.read(magic, src, 0, u64be) else no
   select.eq(score, magic, 0x89504e470d0a1a0a, 99, 0)
   return
   no:
   score = 0
 
-fn imagepipe_bmp(src:bytes) -> score:word
+fn imagepipe_bmp(src) -> score
   bytes.read(value, src, 0, u16be) else no
   guard value == 0x424d else no
   bytes.read(value, src, 14, u32le) else no
@@ -24,7 +27,7 @@ fn imagepipe_bmp(src:bytes) -> score:word
 
 # PBM, PGM, PPM and their float/alpha variants differ in their two magic
 # letters. A run of CRs precedes LF, followed by a comment or a decimal width.
-fn imagepipe_pnm(src:bytes, first second:word) -> score:word
+fn imagepipe_pnm(src, first second:word) -> score
   bytes.read(x, src, 0, u8) else no
   guard x == 80 else no
   bytes.read(x, src, 1, u8) else no
@@ -48,7 +51,7 @@ fn imagepipe_pnm(src:bytes, first second:word) -> score:word
 
 # Recognize the same SOI -> SOF -> SOS -> EOI transitions as the registered
 # MJPEG pipe. APP0/JFIF and APP1/Exif raise the score of an incomplete scan.
-fn imagepipe_jpeg(src:bytes, logical:word) -> score:word
+fn imagepipe_jpeg(src, logical:word) -> score
   n = src.len
   guard logical <= n
   bytes.read(value, src, 0, u16be) else no
@@ -105,7 +108,7 @@ fn imagepipe_jpeg(src:bytes, logical:word) -> score:word
 
 # APP, COM, LSE and DRI segments may precede the JPEG-LS frame marker.
 # Segment lengths include their two length bytes. Marker-like payload bytes are data.
-fn imagepipe_jpegls(src:bytes) -> score:word
+fn imagepipe_jpegls(src) -> score
   bytes.read(tag, src, 0, u16be) else no
   guard tag == 0xffd8 else no
   pos = 2
@@ -140,7 +143,7 @@ fn imagepipe_jpegls(src:bytes) -> score:word
 
 # PGM and PGMYUV share their wire magic. Only an exact final .pgmyuv
 # suffix (ASCII case-insensitive) selects the YUV interpretation.
-fn imagepipe_gray(src name:bytes, yuv:word) -> score:word
+fn imagepipe_gray(src name:bytes, yuv:word) -> score
   let points:word
   length = name.len
   suffix = 0

@@ -58,10 +58,9 @@ fn apng_compose(edit canvas:mutbytes, patch:bytes, edit out:mutbytes, w h fw fh 
   guard y <= size
   total = w *% h
   total <<%= 2
-  size = canvas.len
-  guard size == total
-  size = out.len
-  guard size == total
+  static for field in [canvas, out]
+    size = field.len
+    guard size == total
   n = fw *% fh
   n <<%= 2
   size = patch.len

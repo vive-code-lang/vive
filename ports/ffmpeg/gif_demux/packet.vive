@@ -10,11 +10,13 @@ private foreign trusted nounwind proc fill c ff_vive_gifd_fill in job:word size?
 private foreign trusted nounwind proc shrink c ff_vive_gifd_shrink in job:word size:word ok = err =
 private foreign trusted nounwind proc release c ff_vive_gifd_release in job:word ok = err =
 
-private fn drop_packet(take item:GifPacket)
+places item:GifPacket
+
+private fn drop_packet(take item)
   let job:word
   unpack(item, job)
   invoke release(job) ?
-private fn return_packet(take item:GifPacket, size:word)
+private fn return_packet(take item, size:word)
   let job:word
   unpack(item, job)
   invoke shrink(job, size) else discard
@@ -22,10 +24,10 @@ private fn return_packet(take item:GifPacket, size:word)
   discard:
   invoke release(job) either
   fail
-private fn read_owned(job:word, take item:GifPacket)
+private fn read_owned(job:word, take item)
   let size:word
   invoke fill(job, size) else discard
-  invoke return_packet(item, size) ?
+  invoke return_packet(..) ?
   return
   discard:
   invoke drop_packet(item) either

@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import ../../../core/std/byte_io.vive
 
+places palette:bytes
+
 # FFmpeg AV_PIX_FMT_PAL8 uses 256 native-order ARGB words. GIF uses RGB triplets.
-fn gif_palette_alpha(palette:bytes, big:word) -> index:word
+fn gif_palette_alpha(palette, big:word) -> index:word
   n = palette.len
   guard n == 1024
   chosen = 256
@@ -27,7 +29,7 @@ fn gif_palette_alpha(palette:bytes, big:word) -> index:word
 
 # Keep equal ARGB entries mapped to their first occurrence. Alpha affects
 # identity even though the GIF table carries only RGB.
-fn gif_compact_palette(palette:bytes, map colors:mutbytes) -> count:word
+fn gif_compact_palette(palette, map colors:mutbytes) -> count:word
   let index:word
   n = palette.len
   guard n == 1024
@@ -55,7 +57,7 @@ fn gif_compact_palette(palette:bytes, map colors:mutbytes) -> count:word
   guard i >= 256 else source
   count = used
 
-fn gif_write_palette(dst:mutbytes, palette:bytes, count slots big:word)
+fn gif_write_palette(dst:mutbytes, palette, count slots big:word)
   let color:word
   guard count <= slots
   guard slots <= 256

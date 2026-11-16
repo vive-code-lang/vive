@@ -4,8 +4,8 @@
 # A run interruption of type one adds half the count to the accumulated sum.
 fn jls_golomb_k(count sum run_type:word) -> k:word
   guard 0 < count
-  guard count <= 0x7fffffff
-  guard sum <= 0x7fffffff
+  static for field in [count, sum]
+    guard field <= 0x7fffffff
   guard run_type <= 1
   target = sum
   if run_type != 0

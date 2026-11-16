@@ -2,10 +2,9 @@
 # every pixel. A dry pass validates the selected row commands without touching the frame.
 # The host applies an admitted immutable packet to the same dimensions.
 fn qtrle_rgb24_pass(src:bytes, edit dst:mutbytes, width height pitch flipped paint:word) -> out:word
-  guard 1 <= width
-  guard width <= 0x7fffffff
-  guard 1 <= height
-  guard height <= 0x7fffffff
+  static for field in [width, height]
+    guard 1 <= field
+    guard field <= 0x7fffffff
   guard paint <= 1
   n = src.len
   bytes.read(field, src, 0, u32be) ?
@@ -127,12 +126,9 @@ fn qtrle_rgb24_pass(src:bytes, edit dst:mutbytes, width height pitch flipped pai
     two <<%= 40
     third +%= two
     repeat_eight:
-    bytes.write(dst, at, u64le, first) ?
-    at +%= 8
-    bytes.write(dst, at, u64le, second) ?
-    at +%= 8
-    bytes.write(dst, at, u64le, third) ?
-    at +%= 8
+    static for field in [first, second, third]
+      bytes.write(dst, at, u64le, field) ?
+      at +%= 8
     copies -%= 8
     guard 8 > copies else repeat_eight
     guard copies != 0 else advance
@@ -159,9 +155,9 @@ fn qtrle_rgb24_pass(src:bytes, edit dst:mutbytes, width height pitch flipped pai
 fn qtrle_rgb24(src:bytes, edit dst:mutbytes, width height pitch flipped:word) -> out:word
   let kind:word
   paint = 0
-  invoke qtrle_rgb24_pass(src, dst, width, height, pitch, flipped, paint, kind) ?
+  invoke qtrle_rgb24_pass(.., kind) ?
   if kind != 0
     paint = 1
-    invoke qtrle_rgb24_pass(src, dst, width, height, pitch, flipped, paint, out) ?
+    invoke qtrle_rgb24_pass(..) ?
     return
   return 0

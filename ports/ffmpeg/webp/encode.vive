@@ -127,28 +127,18 @@ private fn webp_image(src:bytes, edit dst:mutbytes, edit pos:word, count mode w 
   # Only the top-level image has a meta-prefix flag after color-cache control.
   select.eq(fields, mode, 1, 1, 2)
   webp_put(dst, edit pos, zero, fields)?
-  shift = 16
-  webp_tree(edit dst, edit pos, first, variable, shift)?
-  shift = 24
-  webp_tree(edit dst, edit pos, first, variable, shift)?
-  shift = 8
-  webp_tree(edit dst, edit pos, first, variable, shift)?
-  shift = 0
-  webp_tree(edit dst, edit pos, first, variable, shift)?
+  static for index in [16, 24, 8, 0]
+    shift = index
+    webp_tree(edit dst, edit pos, first, variable, shift)?
   fields = 0
   webp_tree(edit dst, edit pos, zero, fields, shift)?
   guard variable != 0 else done
   i = 0
   write:
   pixel = webp_sample(src, i, mode, w, packing)?
-  shift = 16
-  webp_literal(edit dst, edit pos, pixel, variable, shift)?
-  shift = 24
-  webp_literal(edit dst, edit pos, pixel, variable, shift)?
-  shift = 8
-  webp_literal(edit dst, edit pos, pixel, variable, shift)?
-  shift = 0
-  webp_literal(edit dst, edit pos, pixel, variable, shift)?
+  static for index in [16, 24, 8, 0]
+    shift = index
+    webp_literal(edit dst, edit pos, pixel, variable, shift)?
   drop(pixel)
   i +%= 1
   guard i >= count else write

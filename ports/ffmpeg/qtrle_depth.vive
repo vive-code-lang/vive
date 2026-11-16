@@ -1,7 +1,10 @@
+places src:bytes
+places dst:mutbytes
+
 # QuickTime sends an RGB555 word most-significant byte first. FFmpeg exposes
 # that word in native order. ARGB is four bytes in wire order on both hosts.
 # Indexed modes expand high-bit-first into one palette index per visible pixel.
-private fn qtrle_group(src:bytes, dst:mutbytes, source at visible bits big:word)
+private fn qtrle_group(src, dst, source at visible bits big:word)
   if bits == 16
     value = src.u16be[source]
     if big == 0
@@ -36,11 +39,10 @@ private fn qtrle_group(src:bytes, dst:mutbytes, source at visible bits big:word)
 # Dry and paint use the same stream parser. Unit counts for indexed pixels are
 # rounded to a whole coded group. The invisible end of the last group is
 # consumed from the packet but never stored in a frame's alignment padding.
-fn qtrle_depth_pass(src:bytes, edit dst:mutbytes, width height pitch flipped depth big paint:word) -> out:word
-  guard 0 < width
-  guard width <= 0x7fffffff
-  guard 0 < height
-  guard height <= 0x7fffffff
+fn qtrle_depth_pass(src, edit dst, width height pitch flipped depth big paint:word) -> out:word
+  static for field in [width, height]
+    guard 0 < field
+    guard field <= 0x7fffffff
   guard paint <= 1
   guard big <= 1
   bits = depth
@@ -138,10 +140,9 @@ fn qtrle_depth_pass(src:bytes, edit dst:mutbytes, width height pitch flipped dep
   mono_pair:
   remain = stop -% pos
   guard 2 <= remain
-  skip = src[pos]
-  pos +%= 1
-  op = src[pos]
-  pos +%= 1
+  static for field in [skip, op]
+    field = src[pos]
+    pos +%= 1
   guard op != 0 else finish
   if skip >= 128
     guard seen != 0 else mono_first
@@ -209,7 +210,7 @@ fn qtrle_depth_pass(src:bytes, edit dst:mutbytes, width height pitch flipped dep
   unchanged:
   out = 0
 
-fn qtrle_depth(src:bytes, edit dst:mutbytes, width height pitch flipped depth big:word) -> out:word
+fn qtrle_depth(src, edit dst, width height pitch flipped depth big:word) -> out:word
   let kind:word
   paint = 0
   kind = qtrle_depth_pass(src, edit dst, width, height, pitch, flipped, depth, big, paint)?

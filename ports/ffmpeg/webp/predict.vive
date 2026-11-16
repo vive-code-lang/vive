@@ -6,10 +6,8 @@ private fn webp_average(edit a:word, b:word)
 # Modes 11..13 use all four channels for the select decision, or clamp the
 # full/half gradient independently for every channel.
 private fn webp_gradient(mode left top corner:word) -> predicted:word
-  shift = 0
-  sl = 0
-  st = 0
-  pixel = 0
+  static for field in [shift, sl, st, pixel]
+    field = 0
   channel:
   l = left >>% shift
   l &= 255

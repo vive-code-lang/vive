@@ -8,7 +8,9 @@ bytefields GifImageBody 9 left:u16le@0 top:u16le@2 width:u16le@4 height:u16le@6 
 bytefields GifControlBody 4 packed:u8@0 delay:u16le@1 transparent:u8@3
 bytefields GifAppId 11 first:u64be@0 last:u24be@8
 
-fn gif_signature(data:bytes)
+places data:bytes
+
+fn gif_signature(data)
   bytes.read(prefix, data, GifSignature.prefix) ?
   guard prefix == 0x47494638
   bytes.read(edition, data, GifSignature.edition) ?
@@ -19,7 +21,7 @@ fn gif_color_table_bytes(packed:word) -> length:word
   if (packed & 128) == 0 return 0
   return 6 << (packed & 7)
 
-fn gif_netscape_id(data:bytes)
+fn gif_netscape_id(data)
   length = data.len
   eq(length, GifAppId.extent) ?
   bytes.read(word8, data, GifAppId.first) ?
@@ -28,7 +30,7 @@ fn gif_netscape_id(data:bytes)
   guard word3 == 0x322e30
 
 # Return the first byte after a complete length-prefixed sub-block chain.
-fn gif_subblocks_end(data:bytes, start:word) -> after:word
+fn gif_subblocks_end(data, start:word) -> after:word
   n = data.len
   at = start
   next:
@@ -42,7 +44,7 @@ fn gif_subblocks_end(data:bytes, start:word) -> after:word
   after = at
 
 # Both identifiers carry the two-byte animation repeat count.
-fn gif_loop_application_id(data:bytes)
+fn gif_loop_application_id(data)
   invoke gif_netscape_id(data) -> valid, animexts
   animexts:
   length = data.len
