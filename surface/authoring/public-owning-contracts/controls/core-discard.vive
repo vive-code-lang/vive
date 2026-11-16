@@ -1,0 +1,5 @@
+import core-library.vive
+proc run in a:word b:word should_resolve:word guard:word score?:word ok = score err =
+  call writer_policy a b should_resolve guard 0 score ?
+  return ok
+end
