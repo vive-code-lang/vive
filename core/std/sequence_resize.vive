@@ -71,12 +71,12 @@ fn deque_resize<T>(take ring, edit target, take seed) -> edit:ResizeClone<Deque<
   fail
 
 fn resize_clone_seed<C,T>(edit edit:ref<ResizeClone<C,T>>) -> seed:ref<T>@edit
-  let count:ref<word>, remaining:word
-  ref.field(count, edit, remaining)
+  let remaining:word
+  count = &edit.remaining
   ref.word(remaining, count)
   drop(count)
   guard 1 < remaining else last
-  ref.field(seed, edit, seed)
+  seed = &edit.seed
   return
   last:
   fail

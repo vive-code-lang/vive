@@ -23,9 +23,8 @@ method project_deque_key<P,T,K:ord> in policy:P item:ref<T> key?:K ok = key err 
 method settle_deque_key<P,K:ord> in policy:P key:K ok policy err policy
 
 private fn deque_project_order<P,T,K:ord>(edit policy, edit item:ref<T>, edit needle) -> key:K, order:word
-  let view:ref<K>
   invoke project_deque_key(policy, item, key) ?
-  ref.local(view, key)
+  view = &key
   ref.cmp(order, view, needle)
   drop(view)
 

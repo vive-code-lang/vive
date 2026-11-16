@@ -40,15 +40,13 @@ fn set_len<K>(edit set) -> n:word
     slots.len(n, cells)
 
 fn set_is_empty<K>(edit set:ref<HashSet<K>>) -> empty:word
-  let cells:ref<slots<K>>
-  ref.field(cells, set, cells)
+  cells = &set.cells
   slots.len(count, cells)
   drop(cells)
   empty = count == 0
 
 fn set_capacity_ref<K>(edit set:ref<HashSet<K>>) -> count
-  let cells:ref<slots<K>>
-  ref.field(cells, set, cells)
+  cells = &set.cells
   slots.capacity(count, cells)
   drop(cells)
 
@@ -111,10 +109,10 @@ private fn set_find_ref<K>(edit cells:ref<slots<K>>, edit meta:ref<owner>, mask,
     goto probe
 
 private fn set_find<K>(edit cells, edit meta, mask, edit item, hash:word) -> pred idx ! pred
-  let view:ref<slots<K>>, links:ref<owner>, query resident:ref<K>
-  ref.local(view, cells)
-  ref.local(links, meta)
-  ref.local(query, item)
+  let resident:ref<K>
+  view = &cells
+  links = &meta
+  query = &item
   invoke set_find_ref(view, links, ..) ?
 
 # Allocate both replacements before taking any key. A walk in physical order
@@ -307,13 +305,11 @@ private fn set_take_at<K>(edit set, pred, edit slot) -> stored
   fault()
 
 fn set_take<K>(edit set, edit query:K) -> stored
-  let needle:ref<K>
-  ref.local(needle, query)
+  needle = &query
   invoke set_take_ref(set, needle, stored) ?
 
 fn set_erase<K>(edit set, edit query:K)
-  let needle:ref<K>
-  ref.local(needle, query)
+  needle = &query
   invoke set_erase_ref(set, needle) ?
 
 # The cursor owns the collection. A live visit owns the resident temporarily,
@@ -402,11 +398,11 @@ fn set_filter_next<K>(take scan) -> probe ! scan
   fault()
 
 fn set_filter_item<K>(edit probe:ref<HashSetProbe<K>>) -> item:ref<K>@probe
-  let scan:ref<HashSetFilter<K>>, set:ref<HashSet<K>>, cells:ref<slots<K>>, index:ref<word>, at:word
-  ref.field(scan, probe, scan)
-  ref.field(set, scan, set)
-  ref.field(cells, set, cells)
-  ref.field(index, probe, slot)
+  let at:word
+  scan = &probe.scan
+  set = &scan.set
+  cells = &set.cells
+  index = &probe.slot
   ref.word(at, index)
   drop(index)
   slots.borrow(item, cells, at) else broken
@@ -555,11 +551,9 @@ fn set_is_disjoint<K>(edit left right) -> result
   invoke set_empty_relation(right, left, ..) ?
 
 private fn set_parts<K>(edit set:ref<HashSet<K>>) -> cells:ref<slots<K>>@set, meta:ref<owner>@set, mask
-  let field:ref<word>
-  ref.field(cells, set, cells)
-  ref.field(meta, set, meta)
-  ref.field(field, set, mask)
-  ref.word(mask, field)
+  cells = &set.cells
+  meta = &set.meta
+  mask = set.mask
 
 private fn set_lookup<K>(edit set:ref<HashSet<K>>, edit query) -> pred idx, key:ref<K>@set
   let cells:ref<slots<K>>, meta:ref<owner>, hash mask:word
@@ -598,8 +592,8 @@ fn set_get<K>(edit set:ref<HashSet<K>>, edit query) -> key:ref<K>@set
   invoke set_lookup(..) ?
 
 fn set_take_ref<K>(edit set, edit query) -> stored
-  let view:ref<HashSet<K>>, key:ref<K>, pred idx:word
-  ref.local(view, set)
+  let key:ref<K>, pred idx:word
+  view = &set
   invoke set_lookup(view, ..) ?
   invoke set_take_at(.., idx, stored) ?
 
@@ -613,8 +607,8 @@ fn set_get_bytes(edit set:ref<HashSet<PackedBytes>>, edit query:bytes) -> key:re
   invoke set_lookup_bytes(..) ?
 
 fn set_take_bytes(edit set:HashSet<PackedBytes>, edit query:bytes) -> stored:PackedBytes
-  let view:ref<HashSet<PackedBytes>>, key:ref<PackedBytes>, pred idx:word
-  ref.local(view, set)
+  let key:ref<PackedBytes>, pred idx:word
+  view = &set
   invoke set_lookup_bytes(view, ..) ?
   invoke set_take_at(.., idx, stored) ?
 
@@ -626,9 +620,9 @@ fn set_erase_bytes(edit set:HashSet<PackedBytes>, edit query:bytes)
 # The caller can keep several shared keys live. Each result borrows the
 # original set, and the cursor word advances over vacancies.
 fn set_scan_next<K>(edit set:ref<HashSet<K>>, edit next:word) -> key:ref<K>@set
-  let cells:ref<slots<K>>, bound:ref<word>, top:word
-  ref.field(cells, set, cells)
-  ref.field(bound, set, top)
+  let top:word
+  cells = &set.cells
+  bound = &set.top
   ref.word(top, bound)
   drop(bound)
   scan:
@@ -646,8 +640,7 @@ fn set_scan_next<K>(edit set:ref<HashSet<K>>, edit next:word) -> key:ref<K>@set
 private record HashSetIter<K> anchored HashSet<K> next:word left:word
 
 fn set_iter<K>(edit set:ref<HashSet<K>>) -> iter:HashSetIter<K>@set
-  let cells:ref<slots<K>>
-  ref.field(cells, set, cells)
+  cells = &set.cells
   slots.len(left, cells)
   drop(cells)
   next = 0
@@ -703,9 +696,8 @@ fn set_drain<K>(take set) -> drain ! set
   pack(drain, entries, meta, mask, count)
 
 fn set_drain_len<K>(edit drain:ref<HashSetDrain<K>>) -> count
-  let entries:ref<HashSetIntoIter<K>>, cells:ref<slots<K>>
-  ref.field(entries, drain, entries)
-  ref.field(cells, entries, cells)
+  entries = &drain.entries
+  cells = &entries.cells
   slots.len(count, cells)
   drop(cells)
   drop(entries)

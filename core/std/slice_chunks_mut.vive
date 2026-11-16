@@ -99,9 +99,8 @@ fn slice_chunks_mut_next_back<P,T>(edit iter:SliceChunksMut<T>, edit state)
   invoke visit_next_chunk(iter, 1, state) ?
 
 fn slice_chunks_mut_len<T>(edit iter:ref<SliceChunksMut<T>>) -> length
-  let bounds:ref<ChunkBounds>, field:ref<word>
-  ref.field(bounds, iter, bounds)
-  ref.field(field, bounds, left)
+  bounds = &iter.bounds
+  field = &bounds.left
   ref.word(length, field)
   drop(field)
   drop(bounds)
@@ -117,8 +116,7 @@ fn slice_chunks_exact_mut_next_back<P,T>(edit iter, edit state)
   invoke visit_next_exact(iter, 1, state) ?
 
 fn slice_chunks_exact_mut_len<T>(edit iter:ref<SliceChunksExactMut<T>>) -> length
-  let chunks:ref<SliceChunksMut<T>>
-  ref.field(chunks, iter, chunks)
+  chunks = &iter.chunks
   invoke slice_chunks_mut_len(chunks, length) else refused
   drop(chunks)
   return

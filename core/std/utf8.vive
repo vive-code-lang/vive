@@ -211,8 +211,7 @@ fn utf8_string_from_bytes(edit src) -> text
   fail
 
 fn utf8_string_len(edit text:ref<Utf8String>) -> size:word
-  let encoded:ref<ByteVector>
-  ref.field(encoded, text, encoded)
+  encoded = &text.encoded
   invoke byte_vector_len(encoded, size) -> finish, refused
   finish:
   drop(encoded)
@@ -227,8 +226,8 @@ fn utf8_string_is_empty(edit text:ref<Utf8String>) -> result:word
   result = size == 0
 
 fn utf8_string_is_char_boundary(edit text:ref<Utf8String>, index:word) -> result:word
-  let encoded:ref<ByteVector>, size byte:word
-  ref.field(encoded, text, encoded)
+  let size byte:word
+  encoded = &text.encoded
   invoke byte_vector_len(encoded, size) else refused
   if index >= size
     result = index == size
@@ -244,8 +243,7 @@ fn utf8_string_is_char_boundary(edit text:ref<Utf8String>, index:word) -> result
   fail
 
 fn utf8_string_write(edit text:ref<Utf8String>, edit out:mutbytes, offset:word)
-  let encoded:ref<ByteVector>
-  ref.field(encoded, text, encoded)
+  encoded = &text.encoded
   invoke byte_vector_write(encoded, ..) -> done, refused
   done:
   drop(encoded)
@@ -256,8 +254,7 @@ fn utf8_string_write(edit text:ref<Utf8String>, edit out:mutbytes, offset:word)
 
 # Read one byte without exposing the private packing or an unchecked pointer.
 fn utf8_string_find_octets(edit text:ref<Utf8String>, val first count wanted second width reverse:word) -> at
-  let encoded:ref<ByteVector>
-  ref.field(encoded, text, encoded)
+  encoded = &text.encoded
   invoke byte_vector_find_octets(encoded, ..) -> done, absent
   done:
   drop(encoded)
@@ -269,8 +266,7 @@ fn utf8_string_find_octets(edit text:ref<Utf8String>, val first count wanted sec
 fn utf8_string_find_byte(edit text:ref<Utf8String>, val first count wanted reverse:word) -> at = utf8_string_find_octets(edit text, first, count, wanted, 0, 1, reverse)?
 
 fn utf8_string_byte(edit text:ref<Utf8String>, index:word) -> value:word
-  let encoded:ref<ByteVector>
-  ref.field(encoded, text, encoded)
+  encoded = &text.encoded
   invoke byte_vector_get(encoded, index, value) -> done, absent
   done:
   drop(encoded)
@@ -301,8 +297,7 @@ private fn validate_byte_vector(edit vec:ref<ByteVector>) -> valid:word ! valid,
     fail
 
 fn utf8_string_from_byte_vector(take vec:ByteVector) -> text ! vec, valid:word, error:word
-  let source:ref<ByteVector>
-  ref.local(source, vec)
+  source = &vec
   invoke validate_byte_vector(source, ..) else invalid
   drop(valid)
   drop(source)
@@ -316,8 +311,7 @@ fn utf8_string_into_bytes(take text) -> vec:ByteVector
   unpack(text, vec)
 
 fn utf8_string_capacity(edit text:ref<Utf8String>) -> capacity:word
-  let encoded:ref<ByteVector>
-  ref.field(encoded, text, encoded)
+  encoded = &text.encoded
   invoke byte_vector_capacity(encoded, capacity) -> done, failed
   done:
   drop(encoded)
@@ -338,8 +332,8 @@ fn utf8_string_clear(edit text)
   shorten_string(edit text, 0)?
 
 fn utf8_string_truncate(edit text, val length:word)
-  let view:ref<Utf8String>, size boundary:word
-  ref.local(view, text)
+  let size boundary:word
+  view = &text
   invoke utf8_string_len(view, size) else failed
   guard length < size else unchanged
   invoke utf8_string_is_char_boundary(view, length, boundary) else failed
@@ -371,8 +365,8 @@ fn utf8_string_reserve_exact(edit text, val additional:word)
     fail
 
 fn utf8_string_shrink_to(edit text, val minimum:word)
-  let view:ref<Utf8String>, cap size:word, encoded:ByteVector
-  ref.local(view, text)
+  let cap size:word, encoded:ByteVector
+  view = &text
   invoke utf8_string_capacity(view, cap) else held
   guard cap > minimum else unchanged
   invoke utf8_string_len(view, size) else held
@@ -409,8 +403,8 @@ fn utf8_string_push(edit text, edit scalar:Utf8Scalar)
   fail
 
 fn utf8_string_insert(edit text, val at, edit scalar:Utf8Scalar)
-  let view:ref<Utf8String>, boundary wire width:word, encoded:ByteVector
-  ref.local(view, text)
+  let boundary wire width:word, encoded:ByteVector
+  view = &text
   invoke utf8_string_is_char_boundary(view, at, boundary) else held
   drop(view)
   guard boundary == 1 else refused
@@ -438,8 +432,8 @@ private fn string_boundary_range(edit text:ref<Utf8String>, val first stop)
   guard boundary == 1
 
 fn utf8_string_delete_range(edit text, val first stop)
-  let held:ref<Utf8String>, encoded:ByteVector
-  ref.local(held, text)
+  let encoded:ByteVector
+  held = &text
   invoke string_boundary_range(held, ..) else close
   drop(held)
   unpack(text, encoded)
@@ -455,13 +449,13 @@ fn utf8_string_delete_range(edit text, val first stop)
   fail
 
 fn utf8_string_replace_from(edit text, val first stop, edit source:ref<Utf8String>, val from limit:word)
-  let held:ref<Utf8String>, input:ref<ByteVector>, part:slice<u8>, encoded:ByteVector
-  ref.local(held, text)
+  let input:ref<ByteVector>, part:slice<u8>, encoded:ByteVector
+  held = &text
   invoke string_boundary_range(held, ..) else invalid
   drop(held)
   string_boundary_range(edit source, from, limit)?
   width = limit -% from
-  ref.field(input, source, encoded)
+  input = &source.encoded
   invoke byte_vector_slice(input, from, width, part) else source_held
   unpack(text, encoded)
   invoke byte_vector_replace_range(encoded, .., part) -> changed, unchanged
@@ -481,8 +475,8 @@ fn utf8_string_replace_from(edit text, val first stop, edit source:ref<Utf8Strin
   fail
 
 fn utf8_string_extend_from_within(edit text, val first stop)
-  let source:ref<Utf8String>, encoded:ByteVector
-  ref.local(source, text)
+  let encoded:ByteVector
+  source = &text
   invoke string_boundary_range(source, ..) else held
   drop(source)
   unpack(text, encoded)
@@ -501,7 +495,7 @@ fn utf8_string_append_range(edit text, edit source:ref<Utf8String>, val first st
   let input:ref<ByteVector>, encoded:ByteVector
   string_boundary_range(edit source, first, stop)?
   count = stop -% first
-  ref.field(input, source, encoded)
+  input = &source.encoded
   unpack(text, encoded)
   invoke byte_vector_extend_range(encoded, input, first, count) -> done, refused
   done:
@@ -516,8 +510,8 @@ fn utf8_string_append_range(edit text, edit source:ref<Utf8String>, val first st
 # Put the suffix in its own exactly sized string. The original keeps its
 # allocation and changes length only after the complete suffix is ready.
 fn utf8_string_split_off(edit text, val at) -> tail:Utf8String
-  let source:ref<Utf8String>, boundary size:word
-  ref.local(source, text)
+  let boundary size:word
+  source = &text
   invoke utf8_string_is_char_boundary(source, at, boundary) else held
   guard boundary == 1 else held
   invoke utf8_string_len(source, size) else held
@@ -538,8 +532,7 @@ fn utf8_string_split_off(edit text, val at) -> tail:Utf8String
 
 # The logical prefix contains at most eight live bytes, left aligned.
 fn utf8_string_prefix_word(edit text:ref<Utf8String>, val from:word) -> value:word
-  let bytes:ref<ByteVector>
-  ref.field(bytes, text, encoded)
+  bytes = &text.encoded
   invoke byte_vector_prefix_word(bytes, from, value) else held
   drop(bytes)
   return
@@ -550,9 +543,9 @@ fn utf8_string_prefix_word(edit text:ref<Utf8String>, val from:word) -> value:wo
 # Byte comparison can start inside a scalar without making a string view.
 # The pattern library exposes only results tied to valid original views.
 fn utf8_string_equal_bytes(edit text:ref<Utf8String>, val start:word, edit pattern:ref<Utf8String>, val from count:word) -> equal:word
-  let left right:ref<ByteVector>
-  ref.field(left, text, encoded)
-  ref.field(right, pattern, encoded)
+  let right:ref<ByteVector>
+  left = &text.encoded
+  right = &pattern.encoded
   invoke byte_vector_equal_range(..) -> done, invalid
   done:
   drop(right)
@@ -566,8 +559,7 @@ fn utf8_string_equal_bytes(edit text:ref<Utf8String>, val start:word, edit patte
 # The typed slice keeps the original string allocation borrowed, including
 # when the requested range is empty.
 fn utf8_string_bytes_range(edit text:ref<Utf8String>, val first count) -> part:slice<u8>@text
-  let vec:ref<ByteVector>
-  ref.field(vec, text, encoded)
+  vec = &text.encoded
   invoke byte_vector_slice(..) -> done, held
   done:
   drop(vec)
@@ -601,8 +593,8 @@ held:
 end
 
 fn utf8_string_as_mut_str(take text) -> view ! text
-  let root:ref<Utf8String>, stop:word
-  ref.local(root, text)
+  let stop:word
+  root = &text
   invoke utf8_string_len(root, stop) else held
   drop(root)
   first = 0

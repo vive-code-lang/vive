@@ -7,8 +7,7 @@ fn fold_word(key:word, edit state)
   state *%= 1099511628211
 
 fn fold_owner(edit key:owner, edit state)
-  let view:ref<owner>
-  ref.local(view, key)
+  view = &key
   fold_ref_owner(edit view, edit state)?
 
 # Borrowed folds emit the same word stream as owning folds. Owner length
@@ -39,9 +38,8 @@ fn equal_word(left right:word)
   fail
 
 fn equal_owner(edit left right:owner)
-  let a b:ref<owner>
-  ref.local(a, left)
-  ref.local(b, right)
+  a = &left
+  b = &right
   same = 0
   equal_ref_owner(edit a, edit b, edit same)?
   guard same == 1
@@ -167,7 +165,6 @@ fn compare_ref_owner(edit left right:ref<owner>, edit order)
   value.cmp(order, n, m)
 
 fn compare_owner(edit left right:owner, edit order)
-  let a b:ref<owner>
-  ref.local(a, left)
-  ref.local(b, right)
+  a = &left
+  b = &right
   compare_ref_owner(edit a, edit b, edit order)?

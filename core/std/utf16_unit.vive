@@ -12,14 +12,13 @@ fn utf16_unit_from_word(val value) -> unit:Utf16Unit
   pack(unit, low, high)
 
 fn utf16_unit_value(edit unit:Utf16Unit) -> value
-  let view:ref<Utf16Unit>
-  ref.local(view, unit)
+  view = &unit
   value = utf16_unit_read(edit view)?
 
 fn utf16_unit_read(edit unit:ref<Utf16Unit>) -> value
   let low high:ref<u8>, a b:u8, lo hi:word
-  ref.field(low, unit, low)
-  ref.field(high, unit, high)
+  low = &unit.low
+  high = &unit.high
   ref.u8(a, low)
   ref.u8(b, high)
   drop(high)

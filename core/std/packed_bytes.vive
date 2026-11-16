@@ -63,7 +63,7 @@ fn packed_get(edit key, index) -> byte:word
   let data:ref<owner>, size value:word
   invoke packed_len(..) else absent
   guard index < size else absent
-  ref.field(data, key, data)
+  data = &key.data
   i = index >> 3
   ref.load(value, data, i) else release
   drop(data)
@@ -82,9 +82,9 @@ fn packed_get(edit key, index) -> byte:word
 # A partial final word contributes only its leading initialized bytes.
 signature packed_prefix_signature(edit key, edit out:mutbytes, offset size)
 private fn write_packed_prefix: packed_prefix_signature
-  let data:ref<owner>, dest:mutbytes
+  let dest:mutbytes
   bytes.window(dest, out, offset, size) ?
-  ref.field(data, key, data)
+  data = &key.data
   full = size >> 3
   i = 0
   pos = 0
@@ -187,11 +187,11 @@ fn packed_set(edit key:PackedBytes, index byte:word)
 # Load the next one to eight bytes, left-aligned in a big-endian word.
 # Ignore every byte after the caller's logical limit, including spare space.
 fn packed_prefix_word(edit key, index limit:word) -> window:word
-  let capacity:word, data:ref<owner>
+  let capacity:word
   capacity = packed_len(edit key)?
   guard index < limit else refused
   guard limit <= capacity else refused
-  ref.field(data, key, data)
+  data = &key.data
   slot = index >> 3
   ref.load(value, data, slot) else invalid
   room = limit -% index
@@ -250,7 +250,7 @@ fn packed_copy_range(edit dest:PackedBytes, edit source:ref<PackedBytes>, val at
     left -%= step
   words = left >> 3
   if words != 0
-    ref.field(src, source, data)
+    src = &source.data
     read_slot = from >> 3
     write_slot = to >> 3
     offset = from & 7
@@ -300,11 +300,11 @@ fn packed_copy_range(edit dest:PackedBytes, edit source:ref<PackedBytes>, val at
 # Scan high bits a packed word at a time. At most the caller's logical
 # prefix is counted when its last word also contains unused capacity.
 fn packed_ascii_end(edit key, start limit:word) -> next:word
-  let capacity lanes other:word, data:ref<owner>
+  let capacity lanes other:word
   capacity = packed_len(edit key)?
   guard start <= limit else refused
   guard limit <= capacity else refused
-  ref.field(data, key, data)
+  data = &key.data
   at = start
   scan:
   guard at < limit else done
@@ -351,8 +351,8 @@ fn packed_starts_with(edit key prefix:ref<PackedBytes>) -> found:word
   invoke packed_len(..) else refused
   invoke packed_len(prefix, n) else refused
   guard n <= size else too_short
-  ref.field(a, key, data)
-  ref.field(b, prefix, data)
+  a = &key.data
+  b = &prefix.data
   full = n >> 3
   tail = n & 7
   i = 0
@@ -429,7 +429,7 @@ fn packed_eq_bytes(edit key, edit src) -> equal:word
   guard size == n else unequal_size
   full = n >> 3
   tail = n & 7
-  ref.field(data, key, data)
+  data = &key.data
   i = 0
   at = 0
   blocks:

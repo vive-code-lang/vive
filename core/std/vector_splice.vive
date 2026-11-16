@@ -62,8 +62,7 @@ refused:
 end
 
 fn vector_splice_len<T>(edit splice:ref<VectorSplice<T>>) -> count:word
-  let drain:ref<VectorDrain<T>>
-  ref.field(drain, splice, removed)
+  drain = &splice.removed
   invoke vector_drain_len(drain, count) else refused
   drop(drain)
   return

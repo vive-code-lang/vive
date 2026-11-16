@@ -8,8 +8,8 @@ resource DequeMutSliceVisit<T> entry:DequeEntry<T> first:word second:word
 places pair:DequeMutSlices<T>
 
 fn deque_as_mut_slices<T>(take deq:Deque<T>) -> pair ! deq
-  let view:ref<Deque<T>>, a b:DequeRun<T>@view, first second:word
-  ref.local(view, deq)
+  let a b:DequeRun<T>@view, first second:word
+  view = &deq
   invoke deque_runs(view, a, b) else refused
   invoke deque_run_len(view, a, first) else failed
   invoke deque_run_len(view, b, second) else failed
@@ -26,7 +26,7 @@ fn deque_as_mut_slices<T>(take deq:Deque<T>) -> pair ! deq
 fn deque_mut_slices_lengths<T>(edit pair:ref<DequeMutSlices<T>>) -> first second:word
   let field:ref<word>
   static for item in [first, second]
-    ref.field(field, pair, item)
+    field = &pair.item
     ref.word(item, field)
     drop(field)
 

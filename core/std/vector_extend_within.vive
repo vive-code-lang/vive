@@ -23,15 +23,15 @@ fn vector_extend_from_within<T>(take vec, first stop:word) -> edit ! vec
 # The original element borrows this exact edit, so append must wait until the
 # caller has finished reading it. The original range stays live on cancellation.
 fn vector_extend_within_source<T>(edit edit:ref<VectorExtendWithin<T>>) -> item:ref<T>@edit
-  let vec:ref<Vector<T>>, field:ref<word>, pos:word, stop:word
-  ref.field(field, edit, next)
+  let field:ref<word>, pos:word, stop:word
+  field = &edit.next
   ref.word(pos, field)
   drop(field)
-  ref.field(field, edit, stop)
+  field = &edit.stop
   ref.word(stop, field)
   drop(field)
   guard pos < stop else done
-  ref.field(vec, edit, vec)
+  vec = &edit.vec
   buffer.borrow(item, vec, pos) else absent
   drop(vec)
   return

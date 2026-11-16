@@ -3,8 +3,8 @@ import owned_deque.vive
 # Shrinking rebuilds into the ordinary rounded capacity. Requests in the
 # upper half of the current backing leave it untouched.
 fn deque_shrink_to<T>(edit deq:Deque<T>, minimum:word)
-  let root:ref<Deque<T>>, cap len:word, fresh:Deque<T>
-  ref.local(root, deq)
+  let cap len:word, fresh:Deque<T>
+  root = &deq
   invoke deque_capacity_ref(root, cap) else bad_read
   invoke deque_len_ref(root, len) else bad_read
   drop(root)

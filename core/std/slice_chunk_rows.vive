@@ -19,16 +19,15 @@ places rest:slice<T>@data
 places index n width:word
 
 fn chunk_row_count(edit shape) -> n
-  let count:ref<word>
-  ref.field(count, shape, count)
+  count = &shape.count
   ref.word(n, count)
   drop(count)
 
 private fn row_offset(edit shape, val index) -> start width:word
-  let count:word, size:ref<word>
+  let count:word
   count = chunk_row_count(edit shape)?
   guard index < count
-  ref.field(size, shape, width)
+  size = &shape.width
   ref.word(width, size)
   drop(size)
   start = index *% width
@@ -53,7 +52,7 @@ fn slice_as_rchunks<T>(edit data, val width) -> rest, rows
 fn slice_chunk_rows_len<T>(data, edit rows) -> n
   let meta:ref<ChunkRowShape>
   with edit rows as first shape
-    ref.local(meta, shape)
+    meta = &shape
     invoke chunk_row_count(meta, n) else failed
     drop(meta)
     return
@@ -62,9 +61,9 @@ fn slice_chunk_rows_len<T>(data, edit rows) -> n
     fail
 
 fn slice_chunk_row<T>(edit data, edit rows, val index) -> row:slice<T>@data
-  let first width:word, shape:ChunkRowShape, meta:ref<ChunkRowShape>
+  let first width:word, shape:ChunkRowShape
   unpack(rows, first, shape)
-  ref.local(meta, shape)
+  meta = &shape
   invoke row_offset(meta, ..) else absent
   drop(meta)
   start = first +% start

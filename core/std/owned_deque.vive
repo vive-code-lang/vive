@@ -259,8 +259,7 @@ fn deque_release_empty<T>(take deq) ! deq
     slots.release_empty(cells) ?
 
 fn deque_len_ref<T>(edit deq:ref<Deque<T>>) -> len:word
-  let cells:ref<slots<T>>
-  ref.field(cells, deq, cells)
+  cells = &deq.cells
   slots.len(len, cells)
   drop(cells)
 
@@ -270,18 +269,17 @@ fn deque_is_empty<T>(edit deq:ref<Deque<T>>) -> empty:word
   empty = n == 0
 
 fn deque_capacity_ref<T>(edit deq:ref<Deque<T>>) -> cap
-  let cells:ref<slots<T>>
-  ref.field(cells, deq, cells)
+  cells = &deq.cells
   slots.capacity(cap, cells)
   drop(cells)
 
 fn deque_get<T>(edit deq:ref<Deque<T>>, index) -> item:ref<T>@deq
-  let cells:ref<slots<T>>, head_view:ref<word>, bucket:word
-  ref.field(cells, deq, cells)
+  let bucket:word
+  cells = &deq.cells
   slots.len(len, cells)
   guard index < len else missing
   slots.capacity(cap, cells)
-  ref.field(head_view, deq, head)
+  head_view = &deq.head
   ref.word(bucket, head_view)
   drop(head_view)
   bucket +%= index
@@ -395,12 +393,12 @@ fn deque_make_contiguous<T>(edit deq)
 private record DequeRun<T> anchored Deque<T> start:word length:word
 
 fn deque_runs<T>(edit deq:ref<Deque<T>>) -> first second:DequeRun<T>@deq
-  let cells:ref<slots<T>>, head:ref<word>, start:word
-  ref.field(cells, deq, cells)
+  let start:word
+  cells = &deq.cells
   slots.len(len, cells)
   slots.capacity(cap, cells)
   drop(cells)
-  ref.field(head, deq, head)
+  head = &deq.head
   ref.word(start, head)
   drop(head)
   a = cap -% start
@@ -419,7 +417,7 @@ fn deque_run_get<T>(edit deq:ref<Deque<T>>, edit run:DequeRun<T>@deq, index) -> 
   with edit run as start len
     guard index < len else missing
     pos = start +% index
-    ref.field(cells, deq, cells)
+    cells = &deq.cells
     slots.borrow(item, cells, pos) else vacant
     drop(cells)
     return
@@ -431,11 +429,11 @@ fn deque_run_get<T>(edit deq:ref<Deque<T>>, edit run:DequeRun<T>@deq, index) -> 
 # Select a physical run once. The binary-search loop holds a shared view of
 # the indexed storage and probes physical indices directly.
 private fn deque_bound<T>(edit data, edit key:ref<T>, limit:word) -> pos
-  let cells:ref<slots<T>>, front:ref<word>, head order:word, item:ref<T>
-  ref.field(cells, data, cells)
+  let head order:word, item:ref<T>
+  cells = &data.cells
   slots.len(len, cells)
   slots.capacity(cap, cells)
-  ref.field(front, data, head)
+  front = &data.head
   ref.word(head, front)
   drop(front)
   first = cap -% head
@@ -493,12 +491,12 @@ static for (kind, value) in [(lower, 1), (upper, 2)]
 private record DequeIter<T> anchored Deque<T> front:word cap:word left:word
 
 fn deque_iter<T>(edit deq:ref<Deque<T>>) -> iter
-  let cells:ref<slots<T>>, head:ref<word>, front:word
-  ref.field(cells, deq, cells)
+  let front:word
+  cells = &deq.cells
   slots.len(left, cells)
   slots.capacity(cap, cells)
   drop(cells)
-  ref.field(head, deq, head)
+  head = &deq.head
   ref.word(front, head)
   drop(head)
   pack(iter, front, cap, left)
@@ -531,7 +529,7 @@ private fn deque_iter_step<T>(edit deq:ref<Deque<T>>, edit iter, reverse:word) -
       index = front +% index
       invoke deque_wrap(index, cap) either
       borrow:
-      ref.field(cells, deq, cells)
+      cells = &deq.cells
       slots.borrow(item, cells, index) else bad
       drop(cells)
       left -%= 1
@@ -567,9 +565,9 @@ private fn deque_contains_run<T>(edit cells:ref<slots<T>>, edit needle:ref<T>, v
     found = 0
 
 fn deque_contains<T>(edit deq:ref<Deque<T>>, edit needle:ref<T>) -> found
-  let front back:DequeRun<T>@deq, cells:ref<slots<T>>, first width seen:word
+  let front back:DequeRun<T>@deq, first width seen:word
   invoke deque_runs(deq, front, back) ?
-  ref.field(cells, deq, cells)
+  cells = &deq.cells
   unpack(front, first, width)
   invoke deque_contains_run(.., seen) else refused
   if seen == 1
@@ -777,16 +775,16 @@ fn deque_filter<T>(take deq) -> scan ! deq
 
 # Read an original without taking it out of its resident ring slot.
 fn deque_filter_probe<T>(edit scan:ref<DequeFilter<T>>) -> item:ref<T>@scan
-  let cells:ref<slots<T>>, field:ref<word>, left pos:word
-  ref.field(field, scan, left)
+  let field:ref<word>, left pos:word
+  field = &scan.left
   ref.word(left, field)
   drop(field)
   guard left != 0 else exhausted
   borrow:
-  ref.field(field, scan, read)
+  field = &scan.read
   ref.word(pos, field)
   drop(field)
-  ref.field(cells, scan, cells)
+  cells = &scan.cells
   slots.borrow(item, cells, pos) else missing
   drop(cells)
   return
@@ -876,7 +874,7 @@ fn deque_drain<T>(take deq, first stop:word) -> drain ! deq
 fn deque_drain_len<T>(edit drain:ref<DequeDrain<T>>) -> size:word
   let field:ref<word>, front back:word
   static for item in [front, back]
-    ref.field(field, drain, item)
+    field = &drain.item
     ref.word(item, field)
     drop(field)
   size = back -% front
@@ -971,12 +969,12 @@ private record DequeSearchProbe<T> anchored Deque<T> base:word middle:word remai
 # When the ring wraps, Rust compares the first resident of the back run
 # before choosing a run. Keep that probe visible to a stateful caller.
 fn deque_binary_search_by<T>(edit data) -> scan:DequeSearch<T>@data
-  let cells:ref<slots<T>>, head:ref<word>, start:word
-  ref.field(cells, data, cells)
+  let start:word
+  cells = &data.cells
   slots.len(len, cells)
   slots.capacity(cap, cells)
   drop(cells)
-  ref.field(head, data, head)
+  head = &data.head
   ref.word(start, head)
   drop(head)
   size = cap -% start
@@ -1000,7 +998,7 @@ fn deque_search_probe<T>(edit data, take scan:DequeSearch<T>@data) -> pending, i
       remaining = size -% half
       select.eq(remaining, half, 0, 0, remaining)
       read:
-      ref.field(cells, data, cells)
+      cells = &data.cells
       slots.borrow(item, cells, middle) else vacant
       drop(cells)
       pack(pending, base, middle, remaining, back, start, offset)

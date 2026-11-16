@@ -10,8 +10,8 @@ private fn sort_compare<K,V>(edit vec, val i j:word, edit order:word)
   let left right:ref<KeyValue<K,V>>, a b:ref<K>
   buffer.borrow(left, vec, i) else invalid
   buffer.borrow(right, vec, j) else close
-  ref.field(a, left, key)
-  ref.field(b, right, key)
+  a = &left.key
+  b = &right.key
   ref.cmp(order, a, b)
   drop b, a, right, left
   return

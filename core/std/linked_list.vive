@@ -391,7 +391,7 @@ fn list_split_off<T>(edit list, at:word) -> suffix:LinkedList<T>
 fn list_contains<K:key>(edit list:LinkedList<K>, edit query:K) -> found:word
   let order:word, needle candidate:ref<K>
   with edit list as entries links first last top free
-    ref.local(needle, query)
+    needle = &query
     node = first
     direction = 1
     next = 0
@@ -416,8 +416,7 @@ fn list_contains<K:key>(edit list:LinkedList<K>, edit query:K) -> found:word
     fail
 
 fn list_len_ref<T>(edit list:ref<LinkedList<T>>) -> len:word
-  let entries:ref<slots<T>>
-  ref.field(entries, list, entries)
+  entries = &list.entries
   slots.len(len, entries)
   drop(entries)
 
@@ -429,7 +428,7 @@ fn list_is_empty<T>(edit list:ref<LinkedList<T>>) -> empty:word
 private fn list_read_node<T>(edit list:ref<LinkedList<T>>, node) -> item:ref<T>@list
   let entries:ref<slots<T>>
   if node != 0
-    ref.field(entries, list, entries)
+    entries = &list.entries
     index = node -% 1
     slots.borrow(item, entries, index) else missing
     drop(entries)
@@ -447,9 +446,9 @@ static for (kind, variant) in [(front, first), (back, last)]
     invoke list_read_node(list, node, item) ?
 
 fn list_cursor_current<T>(edit cur:ref<ListCursor<T>>) -> item:ref<T>@cur
-  let list:ref<LinkedList<T>>, field:ref<word>, node:word
-  ref.field(list, cur, list)
-  ref.field(field, cur, node)
+  let node:word
+  list = &cur.list
+  field = &cur.node
   ref.word(node, field)
   drop(field)
   invoke list_read_node(..) else missing
@@ -464,10 +463,10 @@ private record ListIter<T> anchored LinkedList<T> front:word back:word left:word
 
 fn list_iter<T>(edit list:ref<LinkedList<T>>) -> iter:ListIter<T>@list
   let field:ref<word>, front back left:word
-  ref.field(field, list, first)
+  field = &list.first
   ref.word(front, field)
   drop(field)
-  ref.field(field, list, last)
+  field = &list.last
   ref.word(back, field)
   drop(field)
   invoke list_len_ref(list, left) ?
@@ -486,7 +485,7 @@ private fn list_iter_step<T>(edit list:ref<LinkedList<T>>, edit iter:ListIter<T>
     at <<%= 1
     direction = reverse == 0
     at +%= direction
-    ref.field(links, list, links)
+    links = &list.links
     ref.load(neighbor, links, at) else missing
     drop(links)
     invoke list_read_node(..) else empty
@@ -520,8 +519,7 @@ fn list_iter_mut<T>(take list) -> iter ! list
   pack(iter, list, front, back, left)
 
 fn list_iter_mut_len<T>(edit iter:ref<ListIterMut<T>>) -> n:word
-  let field:ref<word>
-  ref.field(field, iter, left)
+  field = &iter.left
   ref.word(n, field)
   drop(field)
 

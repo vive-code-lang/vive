@@ -69,11 +69,11 @@ private fn drop_dedup_value<V>(settlement:ImplicitDedupSettlement, take value:V)
 bind settle_vector_dedup_value<ImplicitDedupSettlement,_> drop_dedup_value
 
 private fn vector_equal_projected_keys<P,S,T,K>(edit policy, edit settlement, edit later earlier) -> same
-  let a b:K, left right:ref<K>, equal:word
+  let a b:K, equal:word
   invoke project_vector_dedup_key(policy, later, a) ?
   invoke project_vector_dedup_key(policy, earlier, b) else first_only
-  ref.local(left, a)
-  ref.local(right, b)
+  left = &a
+  right = &b
   invoke equal_vector_dedup_keys(settlement, left, right, equal) else comparison_refused
   invoke settle_vector_dedup_value(settlement, b) else first_only
   invoke settle_vector_dedup_value(settlement, a) ?
@@ -203,26 +203,25 @@ private fn first_shared_duplicate<P,T>(edit data:ref<Vector<T>>, edit policy) ->
   fail
 
 private fn match_shared_resident<P,T>(edit policy, edit later, edit earlier:ref<T>) -> same
-  let view:ref<T>
-  ref.local(view, later)
+  view = &later
   invoke same_vector_neighbors(policy, view, earlier, same) ?
 
 # Hold the survivor outside the cursor while comparing a run. Both read sites
 # borrow that same survivor. A distinct resident starts the next run.
 fn vector_dedup_by_ref<P,T>(edit vec, edit policy)
-  let whole:ref<Vector<T>>, start same:word, cursor:compact<T>, earlier later:T, earlier_view:ref<T>
-  ref.local(whole, vec)
+  let start same:word, cursor:compact<T>, earlier later:T, earlier_view:ref<T>
+  whole = &vec
   invoke first_shared_duplicate(whole, ..) else failed_read
   buffer.len(n, whole)
   drop(whole)
   guard start < n else done
   compact.open(cursor, vec, start) else refused
   compact.next(cursor, earlier) else close
-  ref.local(earlier_view, earlier)
+  earlier_view = &earlier
   compact.next(cursor, later) else last
   goto first_discard
   run:
-  ref.local(earlier_view, earlier)
+  earlier_view = &earlier
   read_first:
   compact.next(cursor, later) else last
   invoke match_shared_resident(.., earlier_view, same) else failed_comparison

@@ -35,8 +35,7 @@ fn heap_drop<T>(take heap)
   drop(heap)
 
 fn heap_len_ref<T>(edit heap:ref<BinaryHeap<T>>) -> n
-  let cells:ref<Vector<T>>
-  ref.field(cells, heap, cells)
+  cells = &heap.cells
   buffer.len(n, cells)
   drop(cells)
 
@@ -46,16 +45,14 @@ fn heap_is_empty<T>(edit heap:ref<BinaryHeap<T>>) -> empty:word
   empty = n == 0
 
 fn heap_capacity_ref<T>(edit heap:ref<BinaryHeap<T>>) -> count:word
-  let cells:ref<Vector<T>>
-  ref.field(cells, heap, cells)
+  cells = &heap.cells
   buffer.capacity(count, cells)
   drop(cells)
 
 # Heap order is the initialized vector order. The shared slice is anchored
 # to the heap, including when the range is empty.
 fn heap_as_slice<T>(edit heap:ref<BinaryHeap<T>>) -> view:slice<T>@heap
-  let cells:ref<Vector<T>>
-  ref.field(cells, heap, cells)
+  cells = &heap.cells
   buffer.len(len, cells)
   zero = 0
   slice.open(view, cells, zero, len) else refused
@@ -69,8 +66,8 @@ fn heap_as_slice<T>(edit heap:ref<BinaryHeap<T>>) -> view:slice<T>@heap
 private record HeapIter<T> anchored BinaryHeap<T> via cells inner:VectorIter<T>
 
 fn heap_iter<T>(edit heap:ref<BinaryHeap<T>>) -> iter
-  let cells:ref<Vector<T>>, inner:VectorIter<T>@cells
-  ref.field(cells, heap, cells)
+  let inner:VectorIter<T>@cells
+  cells = &heap.cells
   invoke vector_iter(cells, inner) else refused
   pack(iter, inner)
   drop(cells)
@@ -80,8 +77,8 @@ fn heap_iter<T>(edit heap:ref<BinaryHeap<T>>) -> iter
   fail
 
 fn heap_iter_len<T>(edit heap:ref<BinaryHeap<T>>, edit iter) -> n
-  let cells:ref<Vector<T>>, inner:VectorIter<T>@cells
-  ref.field(cells, heap, cells)
+  let inner:VectorIter<T>@cells
+  cells = &heap.cells
   unpack(iter, inner)
   invoke vector_iter_len(cells, inner, n) else held
   pack(iter, inner)
@@ -93,8 +90,8 @@ fn heap_iter_len<T>(edit heap:ref<BinaryHeap<T>>, edit iter) -> n
   fail
 
 fn heap_iter_clone<T>(edit heap:ref<BinaryHeap<T>>, edit iter) -> copy:HeapIter<T>@heap
-  let cells:ref<Vector<T>>, inner other:VectorIter<T>@cells
-  ref.field(cells, heap, cells)
+  let inner other:VectorIter<T>@cells
+  cells = &heap.cells
   unpack(iter, inner)
   invoke vector_iter_clone(cells, inner, other) else held
   pack(copy, other)
@@ -107,8 +104,8 @@ fn heap_iter_clone<T>(edit heap:ref<BinaryHeap<T>>, edit iter) -> copy:HeapIter<
   fail
 
 private fn heap_iter_step<T>(edit heap:ref<BinaryHeap<T>>, edit iter, val reverse:word) -> item:ref<T>@heap
-  let cells:ref<Vector<T>>, inner:VectorIter<T>@cells
-  ref.field(cells, heap, cells)
+  let inner:VectorIter<T>@cells
+  cells = &heap.cells
   unpack(iter, inner)
   if reverse == 0
     invoke vector_iter_next(cells, inner, item) -> found, empty
@@ -162,8 +159,7 @@ fn heap_drain<T>(take heap) -> drain ! heap
     pack(drain, inner)
 
 fn heap_drain_len<T>(edit drain:ref<HeapDrain<T>>) -> count:word
-  let inner:ref<VectorDrain<T>>
-  ref.field(inner, drain, inner)
+  inner = &drain.inner
   invoke vector_drain_len(inner, count) else refused
   drop(inner)
   return
@@ -288,13 +284,13 @@ fn heap_retain<T>(take heap) -> scan ! heap
   pack(scan, cells, left, repair)
 
 fn heap_retain_item<T>(edit scan:ref<HeapRetain<T>>) -> item:ref<T>@scan
-  let remaining:ref<word>, cells:ref<Vector<T>>, pos:word
-  ref.field(remaining, scan, left)
+  let cells:ref<Vector<T>>, pos:word
+  remaining = &scan.left
   ref.word(pos, remaining)
   drop(remaining)
   if pos != 0
     pos -%= 1
-    ref.field(cells, scan, cells)
+    cells = &scan.cells
     buffer.borrow(item, cells, pos) else missing
     drop(cells)
     return
@@ -439,8 +435,7 @@ fn heap_into_sorted_vector<T>(take heap) -> vec ! heap
 
 # Borrow the maximum without moving it or exposing the backing vector.
 fn heap_peek<T>(edit heap:ref<BinaryHeap<T>>) -> item:ref<T>@heap
-  let cells:ref<Vector<T>>
-  ref.field(cells, heap, cells)
+  cells = &heap.cells
   first = 0
   invoke vector_get(cells, first, item) else empty
   drop(cells)
@@ -460,8 +455,7 @@ fn heap_peek_mut<T>(take heap) -> guard ! heap
   pack(guard, heap)
 
 fn heap_peek_mut_get<T>(edit guard:ref<HeapPeekMut<T>>) -> item:ref<T>@guard
-  let heap:ref<BinaryHeap<T>>
-  ref.field(heap, guard, heap)
+  heap = &guard.heap
   invoke heap_peek(..) else empty
   drop(heap)
   return

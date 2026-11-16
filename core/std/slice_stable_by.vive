@@ -436,7 +436,7 @@ fn slice_sort_by_cached_key_with_settlement<P,T,K:ord>(edit child, edit policy)
 private fn cached_word_at(edit keys, val i:word) -> value:word
   let pair:ref<KeyValue<word,CacheUnit>>, key:ref<word>
   buffer.borrow(pair, keys, i) ?
-  ref.field(key, pair, key)
+  key = &pair.key
   ref.word(value, key)
   drop(key)
   drop(pair)

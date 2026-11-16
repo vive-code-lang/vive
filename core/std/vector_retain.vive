@@ -26,13 +26,13 @@ fn vector_retain<T>(take vec) -> scan ! vec
 
 # Read the next original slot before the caller decides whether to move it.
 fn vector_retain_probe<T>(edit scan:ref<VectorRetain<T>>) -> item:ref<T>@scan
-  let bound:ref<word>, left:word, cursor:ref<compact<T>>, first:slice<T>
-  ref.field(bound, scan, left)
+  let left:word, first:slice<T>
+  bound = &scan.left
   ref.word(left, bound)
   drop(bound)
   guard left != 0 else exhausted
   open:
-  ref.field(cursor, scan, cursor)
+  cursor = &scan.cursor
   slice.open(first, cursor, 0, 1) else empty
   slice.get(item, first, 0) else release
   drop(first)

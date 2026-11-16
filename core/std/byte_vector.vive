@@ -45,20 +45,17 @@ fn byte_vector_from_bytes(edit src:bytes) -> vec
   fail
 
 fn byte_vector_len(edit vec:ref<ByteVector>) -> size:word
-  let data:ref<buffer<u8>>
-  ref.field(data, vec, data)
+  data = &vec.data
   buffer.len(size, data)
   drop(data)
 
 fn byte_vector_capacity(edit vec:ref<ByteVector>) -> capacity:word
-  let cap:ref<word>
-  ref.field(cap, vec, capacity)
+  cap = &vec.capacity
   ref.word(capacity, cap)
   drop(cap)
 
 fn byte_vector_slice(edit vec:ref<ByteVector>, val first count) -> part:slice<u8>@vec
-  let data:ref<buffer<u8>>
-  ref.field(data, vec, data)
+  data = &vec.data
   slice.open(part, data, first, count) -> done, refused
   done:
   drop(data)
@@ -71,8 +68,8 @@ private fn octet_at(edit part, val index) -> value:word
   slice.read(value, part, index, u8) ?
 
 fn byte_vector_get(edit vec:ref<ByteVector>, index) -> byte:word
-  let data:ref<buffer<u8>>, cell:ref<u8>, value:u8
-  ref.field(data, vec, data)
+  let cell:ref<u8>, value:u8
+  data = &vec.data
   buffer.borrow(cell, data, index) else held
   ref.u8(value, cell)
   drop(cell)
@@ -408,8 +405,8 @@ fn byte_vector_append_word(edit vec, val wire count:word)
 # Insert up to one left-aligned wire word. Reserve and publish the new length
 # before moving the original suffix; all remaining writes are in that extent.
 fn byte_vector_insert_word(edit vec, val at wire count:word)
-  let view:ref<ByteVector>, n cap:word, data:buffer<u8>, byte:u8
-  ref.local(view, vec)
+  let n cap:word, data:buffer<u8>, byte:u8
+  view = &vec
   invoke byte_vector_len(view, n) else held
   drop(view)
   guard at <= n else refused
@@ -476,8 +473,8 @@ private fn grow_byte_replacement(edit data:buffer<u8>, edit source:slice<u8>, va
   fail
 
 fn byte_vector_replace_range(edit vec, val first stop:word, edit source:slice<u8>)
-  let view:ref<ByteVector>, data:buffer<u8>, cap n:word
-  ref.local(view, vec)
+  let data:buffer<u8>, cap n:word
+  view = &vec
   invoke byte_vector_len(view, n) else viewed
   drop(view)
   guard first <= stop else refused

@@ -30,8 +30,8 @@ fn vector_into_len<T>(edit iter) -> n:word
 
 # Borrow only the contiguous interval between the two consuming endpoints.
 fn vector_into_slice<T>(edit iter:ref<VectorIntoIter<T>>) -> view:slice<T>@iter
-  let cursor:ref<compact<T>>, n:word
-  ref.field(cursor, iter, cursor)
+  let n:word
+  cursor = &iter.cursor
   compact.len(n, cursor)
   slice.open(view, cursor, 0, n) else refused
   drop(cursor)
@@ -74,16 +74,14 @@ fn vector_drain<T>(take vec, first end:word) -> drain ! vec
   pack(drain, inner)
 
 fn vector_drain_len<T>(edit drain:ref<VectorDrain<T>>) -> n:word
-  let inner:ref<VectorIntoIter<T>>, cursor:ref<compact<T>>
-  ref.field(inner, drain, inner)
-  ref.field(cursor, inner, cursor)
+  inner = &drain.inner
+  cursor = &inner.cursor
   compact.len(n, cursor)
   drop(cursor)
   drop(inner)
 
 fn vector_drain_slice<T>(edit drain:ref<VectorDrain<T>>) -> view:slice<T>@drain
-  let inner:ref<VectorIntoIter<T>>
-  ref.field(inner, drain, inner)
+  inner = &drain.inner
   invoke vector_into_slice(inner, view) else refused
   drop(inner)
   return

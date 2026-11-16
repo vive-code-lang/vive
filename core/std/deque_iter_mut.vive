@@ -31,10 +31,10 @@ fn deque_iter_mut<T>(take deq:Deque<T>) -> iter ! deq
 
 fn deque_iter_mut_len<T>(edit iter:ref<DequeIterMut<T>>) -> n:word
   let bound:ref<word>, first end:word
-  ref.field(bound, iter, first)
+  bound = &iter.first
   ref.word(first, bound)
   drop(bound)
-  ref.field(bound, iter, end)
+  bound = &iter.end
   ref.word(end, bound)
   drop(bound)
   n = end -% first

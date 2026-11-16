@@ -453,8 +453,8 @@ fn utf8_bytes_next_back: bytes_next_signature
 # The iterator supplies the scalar and the last character boundary before
 # either borrow is released. The owner then shrinks without reallocating.
 fn utf8_string_pop(edit text:Utf8String) -> scalar
-  let held:ref<Utf8String>, view:Utf8Str@held, chars:Utf8Chars@held, index:word
-  ref.local(held, text)
+  let view:Utf8Str@held, chars:Utf8Chars@held, index:word
+  held = &text
   invoke utf8_as_str(held, view) else failed
   invoke utf8_str_chars(held, ..) else viewed
   invoke utf8_char_indices_next_back(held, ..) else exhausted
@@ -475,8 +475,8 @@ fn utf8_string_pop(edit text:Utf8String) -> scalar
 # Decode just the selected scalar through the same cursor as chars(). Its
 # returned absolute front is the end of the interval to remove.
 fn utf8_string_remove(edit text:Utf8String, val at) -> scalar
-  let held:ref<Utf8String>, boundary stop index:word, chars:Utf8Chars@held
-  ref.local(held, text)
+  let boundary stop index:word, chars:Utf8Chars@held
+  held = &text
   invoke utf8_string_is_char_boundary(held, at, boundary) else close
   guard boundary == 1 else close
   invoke utf8_string_len(held, stop) else close

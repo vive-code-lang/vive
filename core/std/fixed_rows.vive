@@ -23,7 +23,7 @@ places n:word
 
 fn fixed_width<W>(edit shape:ref<FixedWidth<W>>) -> n
   let field:ref<word>
-  ref.field(field, shape, value)
+  field = &shape.value
   ref.word(n, field)
   drop(field)
 
@@ -56,8 +56,8 @@ fn fixed_array_into_vector<W,T>(take array:FixedArray<W,T>) -> data:Vector<T>
   unpack(array, data)
 
 fn row_vector_with_capacity<W,T>(take width:FixedWidth<W>, val capacity:word) -> table:RowVector<W,T> ! width
-  let shape:ref<FixedWidth<W>>, size:word, data:Vector<T>
-  ref.local(shape, width)
+  let size:word, data:Vector<T>
+  shape = &width
   invoke fixed_width(shape, size) else held
   drop(shape)
   mulhi(high, size, capacity)
@@ -73,13 +73,11 @@ fn row_vector_with_capacity<W,T>(take width:FixedWidth<W>, val capacity:word) ->
   fail
 
 fn row_vector_len<W,T>(edit table) -> n
-  let rows:ref<word>
-  ref.field(rows, table, rows)
+  rows = &table.rows
   ref.word(n, rows)
   drop(rows)
 
-fn row_vector_width<W,T>(edit table) -> width:ref<FixedWidth<W>>@table
-  ref.field(width, table, width)
+fn row_vector_width<W,T>(edit table) -> width:ref<FixedWidth<W>>@table = &table.width
 
 fn row_vector_row<W,T>(edit table, val index:word) -> view:slice<T>@table
   let count size:word, width:ref<FixedWidth<W>>, data:ref<Vector<T>>
@@ -89,7 +87,7 @@ fn row_vector_row<W,T>(edit table, val index:word) -> view:slice<T>@table
   invoke fixed_width(width, size) else held
   drop(width)
   offset = index *% size
-  ref.field(data, table, storage)
+  data = &table.storage
   slice.open(view, data, offset, size) else no_view
   drop(data)
   return
@@ -102,12 +100,12 @@ fn row_vector_row<W,T>(edit table, val index:word) -> view:slice<T>@table
   fail
 
 fn row_vector_capacity<W,T>(edit table) -> n
-  let width:ref<FixedWidth<W>>, size:word, storage:ref<Vector<T>>
-  ref.field(width, table, width)
+  let size:word, storage:ref<Vector<T>>
+  width = &table.width
   invoke fixed_width(width, size) else held
   drop(width)
   if size != 0
-    ref.field(storage, table, storage)
+    storage = &table.storage
     buffer.capacity(cap, storage)
     drop(storage)
     divmod(n, unused, cap, size) ?

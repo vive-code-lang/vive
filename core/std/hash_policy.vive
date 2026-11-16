@@ -45,8 +45,7 @@ fn policy_map_with_capacity_and_hasher<K,V,P>(cap, take builder) -> map ! builde
 
 fn policy_map_with_hasher<K,V,P>(take builder) -> map ! builder
   invoke policy_map_with_capacity_and_hasher(0, ..) ?
-fn policy_map_hasher<K,V,P>(edit map:ref<PolicyMap<K,V,P>>) -> builder:ref<P>@map
-  ref.field(builder, map, policy)
+fn policy_map_hasher<K,V,P>(edit map:ref<PolicyMap<K,V,P>>) -> builder:ref<P>@map = &map.policy
 
 private fn policy_digest<K,V,P>(edit map:ref<PolicyMap<K,V,P>>, edit key:ref<K>) -> digest:word
   invoke policy_hash(map.policy, ..) ?
@@ -54,7 +53,7 @@ private fn policy_digest<K,V,P>(edit map:ref<PolicyMap<K,V,P>>, edit key:ref<K>)
 
 # Move each occupied chain directly into the new directory, using cached digests.
 private fn policy_rehash<K,V>(edit cells:slots<PolicyCell<K,V>>, edit meta:owner, edit mask top free:word, next_cap:word)
-  let fresh:slots<PolicyCell<K,V>>, nextmeta:owner, cursor newmask prev hash:word, key:PolicyCell<K,V>, node:ref<PolicyCell<K,V>>, tag:ref<word>
+  let fresh:slots<PolicyCell<K,V>>, nextmeta:owner, cursor newmask prev hash:word, key:PolicyCell<K,V>, node:ref<PolicyCell<K,V>>
   slots.capacity(cap, cells)
   if next_cap != cap
     invoke chained_storage(fresh, nextmeta, next_cap, newmask) else refused
@@ -71,9 +70,8 @@ private fn policy_rehash<K,V>(edit cells:slots<PolicyCell<K,V>>, edit meta:owner
       at = old_dirs +% i
       owner.load(cursor, meta, at) else broken
       slots.take(cells, i, key) else broken
-      ref.local(node, key)
-      ref.field(tag, node, hash)
-      ref.word(hash, tag)
+      node = &key
+      hash = node.hash
       slots.put(fresh, out, key) else broken_key
       head = hash & newmask
       owner.load(prev, nextmeta, head) else broken
@@ -119,19 +117,17 @@ fn policy_map_reserve<K,V,P>(edit map, extra:word)
   fail
 
 fn policy_map_capacity<K,V,P>(edit map:ref<PolicyMap<K,V,P>>) -> cap
-  let cells:ref<slots<PolicyCell<K,V>>>
-  ref.field(cells, map, cells)
+  cells = &map.cells
   slots.capacity(cap, cells)
 
 # pred names the word linking to the matched cell, or to zero at the chain end.
 private fn policy_find<K,V,P>(edit map:ref<PolicyMap<K,V,P>>, edit query, hash:word) -> pred i:word, cell:ref<PolicyCell<K,V>>@map ! pred
-  let cells:ref<slots<PolicyCell<K,V>>>, meta:ref<owner>, m:ref<word>, mask link:word
-  ref.field(m, map, mask)
-  ref.word(mask, m)
+  let mask link:word
+  mask = map.mask
   dirs = mask +% 1
   pred = hash & mask
-  ref.field(cells, map, cells)
-  ref.field(meta, map, meta)
+  cells = &map.cells
+  meta = &map.meta
   guard mask != 0 else missing
   probe:
   ref.load(link, meta, pred) else broken
@@ -154,9 +150,9 @@ private fn policy_find<K,V,P>(edit map:ref<PolicyMap<K,V,P>>, edit query, hash:w
   fault()
 
 fn policy_map_try_insert<K,V,P>(edit map, take key, take value:V) ! key, value, duplicate:word
-  let state:ref<PolicyMap<K,V,P>>, query:ref<K>, hash:word, pred:word, i:word, resident:ref<PolicyCell<K,V>>, cells:slots<PolicyCell<K,V>>, meta:owner, mask:word, top:word, free:word, builder:P, dirs:word, at:word, follow:word, cap:word, link:word, cell:PolicyCell<K,V>, growth:word
-  ref.local(state, map)
-  ref.local(query, key)
+  let hash:word, pred:word, i:word, resident:ref<PolicyCell<K,V>>, cells:slots<PolicyCell<K,V>>, meta:owner, mask:word, top:word, free:word, builder:P, dirs:word, at:word, follow:word, cap:word, link:word, cell:PolicyCell<K,V>, growth:word
+  state = &map
+  query = &key
   invoke policy_digest(state, query, hash) else no_digest
   invoke policy_find(state, .., resident) -> duplicate_key, vacant
   duplicate_key:
@@ -207,12 +203,12 @@ fn policy_map_get_key_value<K,V,P>(edit map:ref<PolicyMap<K,V,P>>, edit query) -
   let hash pred i:word, cell:ref<PolicyCell<K,V>>
   invoke policy_digest(map, query, hash) ?
   invoke policy_find(..) ?
-  ref.field(key, cell, key)
-  ref.field(value, cell, value)
+  key = &cell.key
+  value = &cell.value
 
 fn policy_map_take_entry<K,V,P>(edit map, edit query) -> key, value:V
-  let state:ref<PolicyMap<K,V,P>>, hash pred i mask top next tag:word, resident:ref<PolicyCell<K,V>>, cells:slots<PolicyCell<K,V>>, meta:owner, builder:P, cell:PolicyCell<K,V>
-  ref.local(state, map)
+  let hash pred i mask top next tag:word, resident:ref<PolicyCell<K,V>>, cells:slots<PolicyCell<K,V>>, meta:owner, builder:P, cell:PolicyCell<K,V>
+  state = &map
   invoke policy_digest(state, query, hash) else missing
   invoke policy_find(state, .., resident) else missing
   unpack(map, cells, meta, mask, top, free, builder)
@@ -239,16 +235,14 @@ fn policy_set_with_hasher<K,P>(take builder) -> set ! builder
   invoke policy_set_with_capacity_and_hasher(0, ..) ?
 
 fn policy_set_hasher<K,P>(edit set:ref<PolicySet<K,P>>) -> builder:ref<P>@set
-  let map:ref<PolicyMap<K,SetMember,P>>
-  ref.field(map, set, map)
+  map = &set.map
   invoke policy_map_hasher(..) else invalid
   return
   invalid:
   fault()
 
 fn policy_set_capacity<K,P>(edit set:ref<PolicySet<K,P>>) -> cap
-  let map:ref<PolicyMap<K,SetMember,P>>
-  ref.field(map, set, map)
+  map = &set.map
   invoke policy_map_capacity(..) ?
 
 fn policy_set_reserve<K,P>(edit set, extra:word)
@@ -271,8 +265,8 @@ fn policy_set_insert<K,P>(edit set, take key) -> inserted:word ! key
   fail
 
 fn policy_set_get<K,P>(edit set:ref<PolicySet<K,P>>, edit query) -> key:ref<K>@set
-  let map:ref<PolicyMap<K,SetMember,P>>, marker:ref<SetMember>
-  ref.field(map, set, map)
+  let marker:ref<SetMember>
+  map = &set.map
   invoke policy_map_get_key_value(.., marker) ?
 
 fn policy_set_take<K,P>(edit set, edit query) -> key
