@@ -1,156 +1,19 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Source.Syntax
-import Vive.Surface.Inference
-import Vive.Surface.Bounds
+import Vive.Surface.Concurrency.Dispatch
+import Vive.Surface.Lowering.Numeric
+import Vive.Surface.Export.Span
+import Vive.Surface.Ownership.Lower
+import Vive.Surface.Provider.Emit
 import Vive.Surface.Control
 import Vive.Core.ByteLayout
 
 namespace Vive.Surface
-open Vive.Source (Line Signature Formal)
-
-inductive Kind where
-  | word | boolean | bytes | mutableBytes | words
-  deriving BEq, Inhabited, Repr
-
-private def frameKind : Option String → Option Kind
-  | some "word" => some .word
-  | some "bytes" => some .bytes
-  | some "mutbytes" => some .mutableBytes
-  | some "span" => some .words
-  | _ => none
-
-private structure Binding where
-  name : String
-  kind : Kind
-  -- Arguments can share their incoming place until reassignment; view places stay borrowed.
-  immutable : Bool := false
-  upper : Nat := 2^64-1
-  deriving Inhabited
-
-private structure Value where
-  operand : String
-  kind : Kind := .word
-  literal : Option Nat := none
-  upper : Nat := wordMax
-  lower : Nat := 0
-  deriving Inhabited
-
-private def constant (n : Nat) (kind : Kind := .word) : Value := ⟨toString n,kind,some n,n,n⟩
-private abbrev limit := wordMax
-
-private structure Context where
-  path : String
-  name : String
-  peers : Std.HashMap String Signature
-  reserved : Std.HashSet String
-  result : String
-  assigned : Std.HashSet String
-  loops : Option (String × String) := none
-  deriving Inhabited
-
-private structure Build where
-  vars : Std.HashMap String Binding := {}
-  scope : Std.HashSet String := {}
-  mutableHomes : Std.HashSet String := {}
-  locals : Array String := #[]
-  lines : Array Line := #[]
-  serial : Nat := 0
-  bounds : Bounds := {}
-  differences : Std.HashMap String (String × Nat) := {}
-  quotients : Std.HashMap String Quotient := {}
-  products : Std.HashMap String Capacity := {}
-  returned : Std.HashMap Nat String := {}
-  refusalUsed : Bool := false
-  deriving Inhabited
-
-private def writes (xs : Array Stmt) : Std.HashSet String := Id.run do
-  let mut found := {}
-  let mut pending := xs.toList
-  while !pending.isEmpty do
-    let st := pending.head!
-    pending := pending.tail!
-    match st with
-    | .assign t _ => found := found.insert t.text
-    | .branch _ yes no => pending := yes.toList ++ no.toList ++ pending
-    | .loop _ body | .count _ _ body => pending := body.toList ++ pending
-    | _ => pure ()
-  return found
-
-private abbrev Emit := ReaderT Context (StateT Build (Except String))
-
-private def problem (s : Site) (code message : String) : Emit α := do
-  let c ← read
-  throw s!"{c.path}:{s.line}:{s.column}: {code}: {message}"
-
-private def emit (s : Site) (words : List String) : Emit Unit :=
-  modify fun b => {b with lines := b.lines.push ⟨s.line,words,none⟩}
-
-private def fresh : Emit String := do
-  let c ← read
-  let mut n := (← get).serial
-  while c.reserved.contains s!"_s{n}" do n := n+1
-  modify fun b => {b with serial := n+1}
-  return s!"_s{n}"
-
-private def localSlot (suffix : String) : Emit String := do
-  let n ← fresh
-  modify fun b => {b with locals := b.locals.push (n++suffix)}
-  return n
-
-private def slot := localSlot ":word"
-
-private def mark (s : Site) (label : String) := emit s [label++":"]
-private def jump (s : Site) (label : String) := emit s ["jump",label]
-
-private def refusal : Emit String := do
-  modify fun b => {b with refusalUsed := true}
-  return "_refused"
-
-private def findVar (t : Token) : Emit Binding := do
-  let some v := (← get).vars[t.text]? | problem t.toSite "S_NAME" s!"unknown binding '{t.text}'"
-  return v
-
-private def bind (t : Token) (v : Binding) : Emit Unit := do
-  let b ← get
-  let mutableHomes := if (← read).assigned.contains t.text then b.mutableHomes.insert v.name else b.mutableHomes
-  if b.scope.contains t.text then problem t.toSite "S_DUPLICATE" s!"duplicate local binding '{t.text}'"
-  set {b with vars := b.vars.insert t.text v, scope := b.scope.insert t.text, mutableHomes}
-
-private def withScope (action : Emit α) : Emit α := do
-  let before ← get
-  modify fun b => {b with scope := {}}
-  let r ← action
-  modify fun b => {b with vars := before.vars, scope := before.scope}
-  return r
-
-private def typed (s : Site) (v : Value) (k : Kind) : Emit Value := do
-  unless v.kind == k do problem s "S_TYPE" "operand has the wrong Surface type"
-  return v
-
-private def scalar (s : Site) (v : Value) : Emit Value := do
-  unless v.kind == .word || v.kind == .boolean do problem s "S_VIEW" "a view cannot be stored as a scalar"
-  return v
+open Vive.Source (Line)
+open Lowering
 
 private def opName : String → String
   | "+" | "+%" => "add" | "-" | "-%" => "sub" | "*" | "*%" => "mul"
   | "&" => "and" | "|" => "or" | "^" => "xor" | "<<" => "shl" | _ => "shr"
-
-private def folded (t : Token) (a b : Nat) : Emit Value := do
-  let bad := fun msg => problem (α := Value) t.toSite "S_CONSTANT" msg
-  if let some cmp := comparison? t.text then
-    let (x,y) := if cmp.swapped then (b.toUInt64,a.toUInt64) else (a.toUInt64,b.toUInt64)
-    let v := cmp.op.eval x y != cmp.reversed
-    return constant (if v then 1 else 0) .boolean
-  if (t.text == "<<" || t.text == ">>") && b ≥ 64 then return ← bad "shift count must be in 0..63"
-  if t.text == "-" && b > a then return ← bad "unsigned subtraction underflows"
-  if (t.text == "/" || t.text == "%") && b == 0 then return ← bad "division by zero"
-  let n := match t.text with
-    | "+" => a+b | "-" => a-b | "*" => a*b | "/" => a/b | "%" => a%b
-    | "+%" => (a+b).toUInt64.toNat | "-%" => (a.toUInt64-b.toUInt64).toNat
-    | "*%" => (a*b).toUInt64.toNat | "<<" => a <<< b | ">>" => a >>> b
-    | "&" => a &&& b | "|" => a ||| b | _ => a ^^^ b
-  if n > limit then return ← bad "operation exceeds the unsigned word range"
-  return constant n
 
 /-- Only physical snapshots and unassigned bindings may name reusable definitions.
     A mutable source variable must never inherit a fact about its previous contents. -/
@@ -170,8 +33,6 @@ private def arithmetic (t : Token) (left right : Value) : Emit Value := do
       problem s "S_TYPE" "comparison requires compatible scalar operands"
   else
     discard <| typed s left .word; discard <| typed s right .word
-  if let some a := left.literal then
-    if let some b := right.literal then return ← folded t a b
   let x := left.operand
   let y := right.operand
   let r ← slot
@@ -179,7 +40,7 @@ private def arithmetic (t : Token) (left right : Value) : Emit Value := do
     let (op,a,b) := cmp.operands x y
     let inv := cmp.reversed
     emit s ["select."++op,r,a,b,if inv then "0" else "1",if inv then "1" else "0"]
-    return ⟨r,.boolean,none,1,0⟩
+    return {operand := r, kind := .boolean, upper := 1}
   if t.text == "/" || t.text == "%" then
     let unused ← slot
     let (q,m) := if t.text == "/" then (r,unused) else (unused,r)
@@ -231,55 +92,86 @@ private def view (t : Token) : Emit Binding := do
   unless [.bytes,.mutableBytes,.words].contains v.kind do problem t.toSite "S_VIEW" "this read requires an incoming view"
   return v
 
-private def targetFrame (t : Token) : Emit (List Formal × Formal) := do
-  let c ← read
-  if t.text == c.name then problem t.toSite "S_UNSUPPORTED" "recursive Surface call"
-  let some frame := c.peers[t.text]? | problem t.toSite "S_CALL" s!"unknown procedure '{t.text}'"
-  let formals := frame.formals
-  let some out := formals.getLast? | problem t.toSite "S_SIGNATURE" "expected a word result"
-  let ins := formals.dropLast
-  unless !out.live && out.type == some "word" && frame.ok.inheritEntry && frame.ok.fields == [out.name] &&
-      frame.err.inheritEntry && frame.err.fields.isEmpty && ins.all (·.live) && formals.length == frame.entry.length do
-    problem t.toSite "S_SIGNATURE" "this call needs a shared interface for its result frame"
-  return (ins,out)
+private def loweredArithmetic (op : Token) (leftTy : Option Ty) (a b : Value) : Emit Value := do
+  let env := (← read).types
+  if signed (leftTy.bind env.domain) then
+    if let some c := comparison? op.text then
+      if c.op matches .eq then return ← arithmetic op a b
+      return ← arithmetic op {operand := ← biased op.toSite a.operand} {operand := ← biased op.toSite b.operand}
+    return ← signedArithmetic op a.operand b.operand
+  arithmetic op a b
+
+private def constrain (s : Site) (ty : Option Ty) (v : Value) : Emit Value := do
+  if let some t := ty then guardResult s t v else pure v
 
 mutual
-  private partial def value (e : Expr) : Emit Value := do
+  private partial def value (e : Expr) : Emit Value := valueInto e none
+
+  private partial def valueInto (e : Expr) (dest : Option (Array String)) : Emit Value := do
+    let c ← read
+    let info := c.fn.bind fun f => f.exprs[e.site.key]?
+    let ty := info.map (·.type)
+    if let some n := info.bind (·.constant) then
+      return constant ((n % (2^64 : Int)).toNat) (if ty == some (.named "Bool") then .boolean else .word)
+    match e with
+    | .call .. | .field .. | .index .. | .propagate .. | .binary .. =>
+      if let some v ← Ownership.emitValue? value e then return v
+      if let some v ← providerValue? value e then return v
+      if let some v ← Aggregate.value? value publish e then return v
+    | _ => pure ()
     match e with
     | .literal s n => literalValue s n
     | .boolean _ b => return constant (if b then 1 else 0) .boolean
     | .name t =>
       let v ← findVar t
       let range := (← get).bounds.ranges.getD v.name {}
-      return ⟨v.name,v.kind,none,min range.upper (if v.kind == .boolean then 1 else v.upper),range.lower⟩
+      return {operand := v.name, kind := v.kind, tail := v.tail, upper := min range.upper (if v.kind == .boolean then 1 else v.upper), lower := range.lower}
     | .unary op a =>
+      if op.text == "-" && signed (ty.bind c.types.domain) then
+        let arg ← value a
+        let valid ← fresh
+        emit op.toSite ["eq",arg.operand,toString (2^63),"->",← refusal,valid]; mark op.toSite valid
+        let r ← slot; emit op.toSite ["sub",r,"0",arg.operand]
+        return ← constrain op.toSite ty {operand := r}
       if op.text == "-" && (a matches .literal _ 0) then return constant 0
       if op.text != "!" then problem op.toSite "S_UNSUPPORTED" "negation requires a signed domain"
       let x ← typed op.toSite (← value a) .boolean
       if let some n := x.literal then return constant (1-n) .boolean
-      let r ← slot; emit op.toSite ["xor",r,x.operand,"1"]; return ⟨r,.boolean,none,1,0⟩
+      let r ← slot; emit op.toSite ["xor",r,x.operand,"1"]; return {operand := r, kind := .boolean, upper := 1}
     | .binary op a b =>
       if op.text == "&&" || op.text == "||" then
         let r ← slot; let yes ← fresh; let no ← fresh; let done_ ← fresh
         discard <| condition e yes no
         mark op.toSite yes; emit op.toSite ["set",r,"1"]; jump op.toSite done_
         mark op.toSite no; emit op.toSite ["set",r,"0"]; mark op.toSite done_
-        return ⟨r,.boolean,none,1,0⟩
+        return {operand := r, kind := .boolean, upper := 1}
       let left ← value a
       -- Core shifts already reduce their count modulo the word width. Preserve the Surface
       -- range for guarding overflow, and feed the shift its original count.
-      if op.text == "<<" || op.text == ">>" then
+      if (op.text == "<<" || op.text == ">>") && !signed (ty.bind c.types.domain) then
         if let .binary mask base (.literal _ 63) := b then
           if mask.text == "&" then
             let count ← typed mask.toSite (← value base) .word
             let reduced := if let some n := count.literal then constant (n % 64) else {count with upper := min 63 count.upper}
-            return ← arithmetic op left reduced
-      arithmetic op left (← value b)
+            return ← constrain op.toSite ty (← arithmetic op left reduced)
+      let raw ← loweredArithmetic op (← typeOf? a) left (← value b)
+      constrain op.toSite ty raw
     | .call n args =>
-      if n.text == "Word" then
+      let target := info.bind (·.call)
+      let conversion := target.any (fun t => t matches .convert _)
+      if conversion then
         unless args.size == 1 do problem n.toSite "S_ARITY" "Word requires one operand"
-        match args[0]! with
+        let arg := args[0]!
+        let asNumber : Emit Value := do
+          let v ← typed arg.site (← value arg) .word
+          let fromType ← typeOf? arg
+          if signed (fromType.bind c.types.domain) != signed (ty.bind c.types.domain) then
+            emit n.toSite ["le",v.operand,toString (2^63-1),"else",← refusal]
+          constrain n.toSite ty v
+        match arg with
         | .index root s idx =>
+          if let some t ← typeOf? root then
+            unless t matches .view _ do return ← asNumber
           let (base,layout,width) ← match root with
             | .name t => do let v ← view t; pure (v,none,if v.kind == .words then 8 else 1)
             | .field (.name t) field => do
@@ -291,25 +183,28 @@ mutual
           let r ← slot
           let op := if base.kind == .words then "span.load" else if layout.isSome then "bytes.read" else "bytes.load"
           emit s ([op,r,base.name,i.operand] ++ layout.toList ++ ["else",← refusal])
-          return {operand := r, upper := 2^(8*width)-1}
+          return ← constrain s ty {operand := r, upper := 2^(8*width)-1}
         | .field (.name t) field =>
-          let v ← view t
+          let v ← findVar t
+          unless [.bytes,.mutableBytes,.words].contains v.kind do return ← asNumber
           unless field.text == "len" do problem field.toSite "S_TYPE" "expected len"
           let r ← slot; emit field.toSite [if v.kind == .words then "span.len" else "bytes.len",r,v.name]
-          return {operand := r}
-        | a => typed a.site (← value a) .word
+          return ← constrain field.toSite ty {operand := r}
+        | _ => asNumber
       else
-        let (params,_) ← targetFrame n
-        unless params.length == args.size do problem n.toSite "S_ARITY" s!"'{n.text}' expects {params.length} arguments"
+        let callee := match target with | some (.procedure name) => name | _ => n.text
+        let some layout := c.links[callee]? | problem n.toSite "S_CALL" s!"no physical signature for {callee}"
+        let params := c.types.signatures.get! callee
         let mut actuals := #[]
-        if (params.filter (fun p => p.type != some "word")).length > 1 then
-          problem n.toSite "S_VIEW" "value calls admit one incoming view root"
-        let mut window : Option (String × String × String × String) := none
-        for (p,arg) in params.zip args.toList do
-          let some k := frameKind p.type | problem n.toSite "S_SIGNATURE" "unsupported call argument"
-          if k == .word then
-            let v ← typed arg.site (← value arg) .word
-            let actual ← slot; emit arg.site ["set",actual,v.operand]; actuals := actuals.push actual
+        let mut window : Option (Nat × String × String) := none
+        for ((_,t),arg) in params.params.zip args do
+          let k := kindOf c.types t
+          if k == .word || k == .boolean || k == .composite then
+            let v ← value arg
+            for operand in v.operands do
+              let actual ← slot; emit arg.site ["set",actual,operand]; actuals := actuals.push actual
+          else if k == .place then
+            actuals := actuals.push (← value arg).operand
           else
             let root := match arg with | .window root .. => root | _ => arg
             let .name name := root | problem arg.site "S_VIEW" "view arguments must name an incoming root"
@@ -325,23 +220,21 @@ mutual
               emit site ["le",high.operand,extent,"else",← refusal]
               emit site ["sub",count,high.operand,low.operand]
               if k == .words then
-                let child ← localSlot "?:span"
-                window := some (child,v.name,low.operand,count)
-                actuals := actuals.push child
+                window := some (actuals.size,low.operand,count)
+                actuals := actuals.push v.name
               else actuals := actuals.push s!"{v.name}[{low.operand},{count}]"
             else actuals := actuals.push v.name
-        let r ← slot
-        let invoke := ["call",n.text] ++ actuals.toList ++ [r]
-        if let some (child,parent,first,count) := window then
-          let yes ← fresh; let no ← fresh
-          emit n.toSite ["span.open",child,parent,first,count,"else",← refusal]
-          emit n.toSite (invoke ++ ["->",yes,no])
-          mark n.toSite no; emit n.toSite ["drop",child]; jump n.toSite (← refusal)
-          mark n.toSite yes; emit n.toSite ["drop",child]
-        else emit n.toSite (invoke ++ ["else",← refusal])
-        return {operand := r}
+        let resultTy := ty.getD (.named "Word")
+        if let some (index,first,count) := window then
+          if layout.exits.isSome then
+            let child ← localSlot "?:span"
+            emit n.toSite ["span.open",child,actuals[index]!,first,count,"else",← refusal]
+            return ← Lowering.invoke n.toSite layout (actuals.set! index child) resultTy none (some child)
+          return ← Export.Span.invoke n.toSite layout actuals index first count resultTy dest
+        return ← Lowering.invoke n.toSite layout actuals resultTy dest
     | .field .. | .index .. | .window .. =>
       problem e.site "S_TYPE" "a view projection requires an explicit result domain"
+    | .propagate .. | .awaitTask .. | .spawn .. => problem e.site "S_CONTROL" "expression requires its enclosing outcome or task scope"
 
   private partial def condition (e : Expr) (yes no : String) : Emit (Bounds × Bounds) := do
     let before := (← get).bounds
@@ -358,12 +251,20 @@ mutual
         modify fun b => {b with bounds := before}
         return if both then (byes,before) else (before,bno)
       if let some cmp := comparison? op.text then
+        if (← typeOf? a) == some .text then
+          let predicate ← value e
+          emit op.toSite ["eq",predicate.operand,"1","->",yes,no]
+          return (before,before)
         let x ← value a; let y ← value b
         unless x.kind == y.kind && (x.kind == .word || (x.kind == .boolean && ["==","!="].contains op.text)) do
           problem op.toSite "S_TYPE" "comparison requires compatible scalar operands"
-        let (test,l,r) := cmp.operands x.operand y.operand
+        let signedCompare := signed ((← typeOf? a).bind (← read).types.domain) && !(cmp.op matches .eq)
+        let lx ← if signedCompare then biased op.toSite x.operand else pure x.operand
+        let ry ← if signedCompare then biased op.toSite y.operand else pure y.operand
+        let (test,l,r) := cmp.operands lx ry
         let inv := cmp.reversed
         emit op.toSite [test,l,r,"->",if inv then no else yes,if inv then yes else no]
+        if signedCompare then return (before,before)
         let assigned := (← read).assigned
         let stable := fun e (v : Value) => match e with
           | Expr.name t => if assigned.contains t.text then none else some v.operand
@@ -391,35 +292,36 @@ private def assignTo (s : Site) (place : String) (v : Value) : Emit Unit := do
 private partial def statements (xs : Array Stmt) : Emit Bool := do
   let mut falls := true
   for st in xs do
-    unless falls do problem ⟨(← get).lines.back!.number,1⟩ "S_UNSUPPORTED" "unreachable statement"
+    unless falls do problem st.site "S_UNSUPPORTED" "unreachable statement"
+    if let some alive ← Ownership.emitStatement? value statements publish st then
+      falls := alive
+      continue
+    if let some alive ← Aggregate.statement? value statements st then
+      falls := alive
+      continue
+    if ← hostCapture? value st then continue
     match st with
+    | .taskScope group block =>
+      let resolve := fun (n : Token) => do
+        let some layout := (← read).links[n.text]? | problem n.toSite "S_CALL" s!"unknown worker {n.text}"
+        return layout.name
+      falls ← Concurrency.concurrencyStatement value bindResult statements publish resolve group block
     | .ret s none => jump s (← refusal); falls := false
     | .ret s (some expr) =>
-      let v ← typed s (← value expr) .word
-      -- Share the whole constant-return tail. Branches can reach it directly after inlining.
-      if let some n := v.literal then
-        if let some label := (← get).returned[n]? then
-          jump s label; falls := false; continue
-        let label ← fresh
-        mark s label; modify fun b => {b with returned := b.returned.insert n label}
-      assignTo s (← read).result v; emit s ["return","ok"]; falls := false
-    | .bind t ty e =>
-      let v ← scalar t.toSite (← value e)
-      if let some annotation := ty then
-        let k ← match annotation.text with
-          | "Word" => pure Kind.word | "Bool" => pure Kind.boolean
-          | _ => problem annotation.toSite "S_TYPE" "unknown binding type"
-        discard <| typed t.toSite v k
-      let home ← slot
-      assignTo t.toSite home v
-      let mutableBinding := (← read).assigned.contains t.text
-      bind t ⟨home,v.kind,false,if mutableBinding then limit else v.upper⟩
-      unless mutableBinding do forwardFacts home v.operand
+      let dest ← match expr with
+        | .call n _ => returnPlaces? n
+        | _ => pure none
+      publish s (← valueInto expr dest)
+      falls := false
+    | .bind t _ e =>
+      let v ← value e
+      bindResult t v
+      unless (← read).assigned.contains t.text do forwardFacts (← findVar t).name v.operand
     | .assign t e =>
       let prior ← findVar t
       if prior.immutable then problem t.toSite "S_CONTROL" "count iteration indices cannot be assigned"
-      let v ← scalar t.toSite (← typed t.toSite (← value e) prior.kind)
-      assignTo t.toSite prior.name v
+      let v ← typed t.toSite (← value e) prior.kind
+      Aggregate.assignWords t.toSite prior.operands v.operands
       modify fun b => {b with bounds := b.bounds.afterWrite}
     | .store t idx rhs =>
       let root ← findVar t
@@ -473,50 +375,70 @@ private partial def statements (xs : Array Stmt) : Emit Bool := do
       let before := (← get).bounds.afterWrite
       modify fun b => {b with bounds := before}
       let _ ← withReader (fun c => {c with loops := some (stop,step)}) <| withScope do
-        bind t ⟨i,.word,true,limit⟩; statements body
+        bind t {name := i, kind := .word, immutable := true}; statements body
       mark s step; emit s ["add",i,i,"1"]; jump s test; mark s stop
       modify fun b => {b with bounds := before}
+    | _ => problem st.site "S_UNSUPPORTED" "statement requires a declared aggregate, owner, provider or task"
   return falls
 
-/-- A Surface body writes only its selected result. Caller-owned scalar inputs are captured as values. -/
-def lowerBody (path : String) (decl : Source.Procedure) (peers : Std.HashMap String Signature)
-    (destination : Option String) (stmts : Array Stmt) (s : Site) : Except String (Array Line) := do
-  checkDomains path stmts
-  unless validName decl.name && decl.name != "Word" && decl.name != "Bool" do
-    failAt path s "S_SYNTAX" s!"invalid Surface procedure name {decl.name}"
-  let formals := decl.frame.formals
-  let reserved := Std.HashSet.ofList (formals.map (·.name))
-  if formals.length != decl.frame.entry.length then failAt path s "S_SIGNATURE" "a physical body requires ordinary input places"
-  for f in formals do
-    if f.live && !validName f.name then failAt path s "S_SYNTAX" s!"invalid Surface parameter name {f.name}"
-  let outputs := formals.filter (!·.live)
-  let result ← match destination with
-    | some n => do
-      unless outputs.isEmpty && formals.any (fun f => f.name == n && f.type == some "word" && !f.byValue) &&
-          (decl.frame.ok.inheritEntry || decl.frame.ok.fields.contains n) do
-        failAt path s "S_SIGNATURE" "the return destination must be a retained writable word"
-      pure n
-    | none => do
-      let [o] := outputs | failAt path s "S_SIGNATURE" "expected one fresh word result"
-      unless o.type == some "word" && decl.frame.ok.fields.contains o.name && !decl.frame.err.fields.contains o.name do
-        failAt path s "S_SIGNATURE" "a value body initializes one fresh word on success"
-      pure o.name
-  let act : Emit Unit := do
-    let mut viewCount := 0
-    let mut spanCount := 0
-    for f in formals do
-      if !f.live then continue
-      let some k := frameKind f.type | problem s "S_SIGNATURE" s!"unsupported Surface parameter '{f.name}'"
-      if k == .words then spanCount := spanCount+1
-      if k == .bytes || k == .mutableBytes then viewCount := viewCount+1
-      if k == .word && (← read).assigned.contains f.name then
-        let home ← slot; emit s ["set",home,f.name]; bind ⟨s,f.name⟩ ⟨home,k,false,limit⟩
-      else bind ⟨s,f.name⟩ ⟨f.name,k,false,limit⟩
-    if viewCount > 1 || spanCount > 1 || (viewCount != 0 && spanCount != 0) then problem s "S_VIEW" "multiple incoming view roots require a shared interface"
-    if ← statements stmts then problem s "S_RETURN" "a value procedure must return on every path"
-    if (← get).refusalUsed then mark s "_refused"; emit s ["return","err"]
-  let (_,b) ← (act.run ⟨path,decl.name,peers,reserved,result,writes stmts,none⟩).run {}
-  let locals := if b.locals.isEmpty then #[] else #[⟨s.line,"locals"::b.locals.toList,none⟩]
-  return locals ++ fallthrough b.lines
+/-- The entry check range excludes ownership setup and mutable parameter copies.
+    It names only the guards required by callers with raw physical frames. -/
+structure ProcedureGroup where
+  declarations : Array Source.Declaration
+  entryChecks : Std.Range
+
+/-- A module declaration, or a package implementation of a shared declaration, supplies
+    a typed body and its physical frame. Calls, refusals and publication use this layout. -/
+def compileProcedure (path : String) (types : TypeEnv) (fn : CheckedFunction) (layout : ProcedureLayout)
+    (links : Std.HashMap String ProcedureLayout) (providers : Std.HashMap String Provider.CallPlan := {}) :
+    Except String ProcedureGroup := do
+  let start := fn.decl.name.toSite
+  let body ← match fn.decl.value with
+    | .function {body := .statements body,..} | .implements _ body => pure body
+    | _ => failAt path start "S_SIGNATURE" "expected a function implementation"
+  let assigned := writes body
+  let reserved := Std.HashSet.ofList (layout.frame.formals.map (·.name))
+  let compile : Emit Std.Range := do
+    Ownership.enter start fn layout
+    let first := (← get).lines.size
+    unless layout.checkedInputs do
+      for ((_,ty),places) in fn.params.zip layout.inputs do
+        if (kindOf types ty) matches .word | .boolean | .composite then
+          Aggregate.guardValue guardScalar start ty places
+    let past := (← get).lines.size
+    for ((name,ty),places) in fn.params.zip layout.inputs do
+      let kind := kindOf types ty
+      let mut homes := places
+      if assigned.contains name && (kind == .word || kind == .boolean || kind == .composite) then
+        homes ← places.mapM fun old => do
+          let home ← slot
+          moveTo start home old
+          return home
+      let upper := match types.domain ty with
+        | some d => if d.lower >= 0 then d.upper.toNat else limit
+        | none => if kind == .boolean then 1 else limit
+      bind (start.token name) {name := homes[0]!, tail := homes.extract 1 homes.size, type := some ty, kind, upper}
+    if ← statements body then problem start "S_RETURN" "a value procedure must return on every path"
+    if (← get).refusalUsed then
+      mark start "_refused"
+      emit start (if layout.exits.isSome then ["fault"] else ["return","err"])
+    return [first:past]
+  let c : Context := {
+    path, name := fn.decl.name.text, peers := {}, reserved, result := layout.outputs[0]?.getD ""
+    assigned, types, fn := some fn, layout, links, providers
+  }
+  let (entryChecks,b) ← (compile.run c).run {}
+  let locals := if b.locals.isEmpty then #[] else #[{number := start.line,column := start.column,words := "locals"::b.locals.toList : Line}]
+  return ⟨#[layout.declaration path start (locals ++ fallthrough b.lines)] ++ b.helpers,entryChecks⟩
+
+def lowerProcedureGroup (path : String) (types : TypeEnv) (fn : CheckedFunction) (layout : ProcedureLayout)
+    (links : Std.HashMap String ProcedureLayout) (providers : Std.HashMap String Provider.CallPlan := {}) :
+    Except String (Array Source.Declaration) := do
+  return (← compileProcedure path types fn layout links providers).declarations
+
+def lowerProcedure (path : String) (types : TypeEnv) (fn : CheckedFunction) (layout : ProcedureLayout)
+    (links : Std.HashMap String ProcedureLayout) (providers : Std.HashMap String Provider.CallPlan := {}) :
+    Except String Source.Declaration := do
+  return (← lowerProcedureGroup path types fn layout links providers)[0]!
 
 end Vive.Surface

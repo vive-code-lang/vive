@@ -1,0 +1,372 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Ownership.Model
+
+namespace Vive.Surface.Ownership
+
+private structure Walk where
+  path : String
+  model : Model
+  fn : FunctionDecl
+  result : Ty
+  checked : Option CheckedFunction := none
+  expected : List Duty := []
+  loops : Option (List Duty) := none
+  ownerLimit : Nat := 4
+  selected : Bool := false
+  authored : Std.HashSet String := {}
+  acquires : Std.HashSet String := {}
+  produces : Std.HashSet String := {}
+  terminals : Std.HashSet String := {}
+  deriving Inhabited
+
+private structure Local where
+  token : Token
+  type : Ty
+  deriving Inhabited
+
+private abbrev Locals := Std.HashMap String Local
+private abbrev Check := StateT FunctionPlan (Except String)
+
+private def problem (c : Walk) (s : Site) (message : String) (code := "S_RESOURCE") : Check α :=
+  liftM <| failAt c.path s code message
+
+private def exprTy (c : Walk) (locals : Locals) (e : Expr) : Ty := Id.run do
+  if let some item := c.checked.bind (fun f => f.exprs[e.site.key]?) then return item.type
+  match e with
+  | .name t => return (locals[t.text]?.map (·.type)).getD (.named "")
+  | .call t _ =>
+    if let some sig := c.model.types.signatures[t.text]? then return sig.result
+    return .named t.text
+  | .propagate _ x => if let .result ok _ := exprTy c locals x then return ok else return .named ""
+  | _ => return .named ""
+
+private def takeNamed (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) : Check (List Duty) := do
+  let .name t := e | problem c e.site "move requires a named owner"
+  let some v := ls[t.text]? | problem c t.toSite "owner is unavailable or already consumed"
+  let some atName := live.find? (fun d => d.source.toSite.key == v.token.toSite.key)
+    | problem c t.toSite "owner is unavailable or already consumed"
+  if atName.retained then problem c t.toSite "a borrowed helper input must be retained"
+  let some top := live.find? (!·.retained) | problem c t.toSite "owner is unavailable or already consumed"
+  if top.source.toSite.key != v.token.toSite.key then problem c t.toSite "consume the innermost live owner first"
+  return live.filter (fun d => d.source.toSite.key != atName.source.toSite.key)
+
+private def propagateExit (c : Walk) (s : Site) (live : List Duty) : Check Unit := do
+  if sameState live c.expected then return
+  unless live.all (fun d => d.policy.isSome) && c.expected.isEmpty do
+    problem c s "propagation can abandon a live owner; finalize explicitly first"
+  modify fun p => {p with failures := p.failures.insert s.key ⟨cleanupOrder live⟩}
+
+private def width (model : Model) (ty : Ty) : Nat :=
+  if model.types.isResource ty || (model.types.isRecord ty && model.linear ty) then 1
+  else (model.types.alternatives ty).foldl (fun w arm => max w (arm.2.filter model.linear).size) 0
+
+private def remember (c : Walk) (s : Site) (live : List Duty) (result : Ty) (helper : Bool) : Check Unit := do
+  if c.selected && ((live.foldl (fun n d => n + width c.model d.ty) 0 + width c.model result > 1) || helper) then
+    modify fun p => {p with profileViolation := p.profileViolation <|> some s}
+
+private def closure (incoming : Std.HashMap String (Array String)) (seeds : Std.HashSet String) : Std.HashSet String := Id.run do
+  let mut marked := seeds
+  let mut pending := seeds.toList
+  while !pending.isEmpty do
+    let called := pending.head!; pending := pending.tail!
+    for caller in incoming.getD called #[] do
+      if !marked.contains caller then marked := marked.insert caller; pending := caller :: pending
+  return marked
+
+private partial def eval (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) : Check (List Duty) := do
+  match e with
+  | .name t =>
+    if let some v := ls[t.text]? then
+      if c.model.linear v.type then
+        unless live.any (fun d => d.source.toSite.key == v.token.toSite.key) do
+          problem c t.toSite "owner is unavailable or already consumed"
+    return live
+  | .unary _ a | .field a _ | .awaitTask _ a => eval c ls live a
+  | .index a _ b => eval c ls (← eval c ls live a) b
+  | .window a _ b z => eval c ls (← eval c ls (← eval c ls live a) b) z
+  | .binary t a b =>
+    let before ← eval c ls live a
+    let after ← eval c ls before b
+    if ["&&","||"].contains t.text && !sameState before after then
+      problem c t.toSite "short-circuit paths disagree about owner custody"
+    if ["+","-","*"].contains t.text && before.any (fun d => !d.retained && c.model.pending d.ty) then
+      problem c t.toSite "a modeled trap cannot abandon a pending duty; consume it before this operation"
+    return after
+  | .propagate t a =>
+    let after ← eval c ls live a
+    propagateExit c t.toSite after
+    return after
+  | .call t args =>
+    let mut after := live
+    for a in args do after ← eval c ls after a
+    if let some sig := c.model.types.signatures[t.text]? then
+      if c.loops.isSome && c.acquires.contains t.text then
+        problem c t.toSite "acquisition inside an active loop requires a separate profile"
+      if !after.isEmpty && c.authored.contains t.text && c.acquires.contains t.text then
+        problem c t.toSite "a helper acquiring another owner requires a nested-owner profile"
+      if after.any (fun d => !d.retained && c.model.pending d.ty) && !c.terminals.contains t.text then
+        problem c t.toSite "only the checked terminal may be called while this duty is pending"
+      let helperWithLive := c.authored.contains t.text && !after.isEmpty
+      for param in sig.params, mode in sig.modes, arg in args do
+        if c.model.linear param.2 then
+          if mode == .take then after ← takeNamed c ls after arg
+          else if mode != .edit && mode != .view then
+            problem c arg.site "owner inputs require an explicit edit or take mode"
+      if c.produces.contains t.text then remember c t.toSite after sig.result helperWithLive
+    else if c.model.types.domains.contains t.text && live.any (fun d => !d.retained && c.model.pending d.ty) then
+      problem c t.toSite "a modeled trap cannot abandon a pending duty; consume it before this operation"
+    else if c.model.products.contains t.text then
+      if let some a := args[0]? then after ← takeNamed c ls after a
+    return after
+  | .spawn t _ =>
+    unless live.isEmpty do problem c t.toSite "scalar task scope cannot retain a live owner"
+    return live
+  | _ => return live
+
+private def join (c : Walk) (s : Site) (flows : Array (Option (List Duty))) : Check (Option (List Duty)) := do
+  let continuing := flows.filterMap id
+  let some first := continuing[0]? | return none
+  unless continuing.all (sameState first) do problem c s "continuing branches disagree about owner custody"
+  return some first
+
+private def declared (c : Walk) (name : Token) (fallback : Ty) := (c.checked.bind
+    fun cf => cf.bindings[name.toSite.key]?).getD fallback
+
+private def extend (c : Walk) (ls : Locals) (live : List Duty) (n : Token) (fallback : Ty)
+    (policy : Option FailurePolicy := none) : Locals × List Duty := Id.run do
+  let ty := declared c n fallback
+  if n.text == "_" then return (ls,live)
+  let vars := ls.insert n.text ⟨n,ty⟩
+  return (vars, if c.model.linear ty then ⟨n,ty,false,policy⟩ :: live else live)
+
+private def applyBinding (c : Walk) (ls : Locals) (live : List Duty) (n : Token) (e : Expr)
+    (annotation : Option Token := none) : Check (Locals × List Duty) := do
+  let inferred := exprTy c ls e
+  let ty := declared c n ((annotation.map fun t => c.model.types.asType t.text).getD inferred)
+  let mut after ← eval c ls live e
+  if c.model.linear ty then
+    if c.loops.isSome then problem c n.toSite "owner acquisition or construction inside a loop requires a separate profile"
+    if let .name _ := e then
+      if c.model.types.isResource ty then problem c n.toSite "owners cannot be copied or aliased"
+      after ← takeNamed c ls after e
+  return extend c ls after n ty
+
+private def failReturn (c : Walk) (s : Site) (e : Expr) (live : List Duty) : Check Unit := do
+  if sameState live c.expected then return
+  if let .call t _ := e then
+    if (t.text.splitOn ".").getLastD t.text == "Err" && c.expected.isEmpty && live.all (fun d => d.policy.isSome) then
+      modify fun p => {p with failures := p.failures.insert s.key ⟨cleanupOrder live⟩}
+      return
+  problem c s "ordinary return must consume the live owner and retain exactly the borrowed inputs"
+
+private def returned (c : Walk) (ls : Locals) (s : Site) (e : Expr) (live : List Duty) : Check Unit := do
+  let mut flow ← eval c ls live e
+  if c.model.linear c.result then
+    match e with
+    | .name _ => flow ← takeNamed c ls flow e
+    | .call t as =>
+      if let .result good bad := c.result then
+        let payload := if t.text == "Ok" then some good else if t.text == "Err" then some bad else none
+        if let some ty := payload then
+          if c.model.linear ty then
+            let some a := as[0]? | problem c s "owning alternative requires its named payload"
+            flow ← takeNamed c ls flow a
+    | _ => problem c s "owning return requires a named value or a complete constructor"
+  failReturn c s e flow
+
+private partial def block (c : Walk) (ls : Locals) (live : List Duty) (stmts : Array Stmt) :
+    Check (Option (List Duty)) := do
+  let mut locals := ls
+  let mut flow := live
+  for st in stmts do
+    let s := st.site
+    modify fun p => {p with entries := p.entries.insert s.key flow}
+    match st with
+    | .ret _ none =>
+      unless sameState flow c.expected do problem c s "return leaves outstanding owner duties"
+      return none
+    | .ret _ (some e) => returned c locals s e flow; return none
+    | .bind n annotation e =>
+      let (ls',next) ← applyBinding c locals flow n e annotation
+      locals := ls'; flow := next
+    | .assign n e =>
+      if let some dest := locals[n.text]? then
+        if c.model.linear dest.type then problem c n.toSite "an owner cannot be replaced by assignment"
+      flow ← eval c locals flow e
+    | .assignField n _ e =>
+      if let some dest := locals[n.text]? then
+        if c.model.linear dest.type then problem c n.toSite "owned product fields cannot be assigned"
+      flow ← eval c locals flow e
+    | .usingOwner p n e =>
+      let policy ← match p.text with
+        | "keep" => pure FailurePolicy.keep | "replace" => pure FailurePolicy.replace
+        | _ => problem c p.toSite "failure scope requires an explicit keep or replace policy" "S_SCOPE"
+      let .result ownerType errorType := exprTy c locals e
+        | problem c n.toSite "failure scope requires a direct owner acquisition" "S_SCOPE"
+      unless c.model.types.isResource ownerType && !c.model.pending ownerType do
+        problem c n.toSite "failure scope requires a synchronous owner acquisition" "S_SCOPE"
+      let .result _ enclosingError := c.result | problem c s "failure scopes require a scalar Result return contract" "S_SCOPE"
+      unless errorType == enclosingError do problem c s "acquisition and enclosing error contracts must match exactly" "S_SCOPE"
+      if c.loops.isSome then problem c s "acquisition inside an active loop requires a separate profile"
+      if flow.length ≥ c.ownerLimit then problem c s s!"at most {c.ownerLimit} simultaneous Source owners are admitted"
+      if !c.expected.isEmpty then problem c s "failure scopes require no incoming owners" "S_SCOPE"
+      if let .named resource := ownerType then
+        if let some (some finalizer) := c.model.types.resources[resource]? then
+          if let some signature := c.model.types.signatures[finalizer]? then
+            if let .result _ cleanupError := signature.result then
+              unless cleanupError == enclosingError do
+                problem c s "finalizer and enclosing error contracts must match exactly" "S_SCOPE"
+      let after ← eval c locals flow e
+      propagateExit c s after
+      let (ls',next) := extend c locals after n ownerType (some policy)
+      locals := ls'; flow := next
+    | .branch cond yes no =>
+      let entry ← eval c locals flow cond
+      let merged ← join c s #[← block c locals entry yes, ← block c locals entry no]
+      let some next := merged | return none
+      flow := next
+    | .loop cond body | .count _ cond body =>
+      let header := if st matches .loop .. then {c with loops := some flow} else c
+      let entry ← eval header locals flow cond
+      unless sameState flow entry do problem c s "loop header must preserve entry owner custody"
+      let after ← block {c with loops := some flow} locals flow body
+      if let some back := after then
+        unless sameState back flow do problem c s "loop back edge must preserve entry owner custody"
+    | .transfer _ =>
+      if let some entry := c.loops then
+        unless sameState flow entry do problem c s "loop control must preserve entry owner custody"
+      return none
+    | .unpack _ names e =>
+      if c.loops.isSome then problem c s "wrapper unpack inside loops requires a separate profile"
+      let ty := exprTy c locals e
+      if c.model.linear ty then
+        flow ← takeNamed c locals flow e
+      for name in names, f in c.model.fields ty do
+        if name.text == "_" && c.model.linear f.2 then problem c name.toSite "an owning field cannot be discarded"
+        let (ls',next) := extend c locals flow name f.2
+        locals := ls'; flow := next
+    | .patternBind tag names v bad =>
+      let ty := exprTy c locals v
+      let entry ← eval c locals flow v
+      let exit ← block c locals entry bad
+      if exit.isSome then problem c tag.toSite "a failed pattern must leave its enclosing block" "S_MATCH"
+      let payload := ((c.model.types.alternatives ty).find? fun arm => arm.1 == tag.text).map (·.2) |>.getD #[]
+      flow := entry
+      for n in names, p in payload do
+        let (ls',next) := extend c locals flow n p
+        locals := ls'; flow := next
+    | .matchValue _ e arms =>
+      let ty := exprTy c locals e
+      let mut entry ← eval c locals flow e
+      if c.model.linear ty then
+        if c.loops.isSome then problem c s "acquisition inside a loop requires a separate profile"
+        if let .name _ := e then entry ← takeNamed c locals entry e
+        else if entry.length ≥ c.ownerLimit then problem c e.site s!"at most {c.ownerLimit} simultaneous Source owners are admitted"
+      let mut alternatives := #[]
+      for (tag,ns,body) in arms do
+        let payload := ((c.model.types.alternatives ty).find? fun arm => arm.1 == tag.text).map (·.2) |>.getD #[]
+        let mut armLocals := locals
+        let mut armLive := entry
+        for n in ns, p in payload do
+          if n.text == "_" && c.model.linear p then problem c n.toSite "an owning payload cannot be discarded"
+          let (ls',next) := extend c armLocals armLive n p
+          armLocals := ls'; armLive := next
+        let exit ← block c armLocals armLive body
+        if let some remaining := exit then
+          if remaining.any (fun duty => ns.any fun n => duty.source.toSite.key == n.toSite.key) then
+            problem c tag.toSite "owner must be consumed before leaving its acquisition arm"
+        alternatives := alternatives.push exit
+      let some next ← join c s alternatives | return none
+      flow := next
+    | .capture _ e => flow ← eval c locals flow e
+    | .store _ i e => flow ← eval c locals (← eval c locals flow i) e
+    | .taskScope _ body =>
+      unless flow.isEmpty do problem c s "scalar task scope cannot retain a live owner"
+      let some next ← block c locals flow body | return none
+      flow := next
+  return some flow
+
+private def analyzeFunction (c : Walk) (sig : FunctionType) (statements : Array Stmt) : Except String FunctionPlan := do
+  let mut ls := {}
+  let mut initial := []
+  for p in c.fn.params, named in sig.params do
+    let ty := named.2
+    ls := ls.insert p.name.text ⟨p.name,ty⟩
+    if c.model.linear ty then
+      initial := ⟨p.name,ty,p.mode != .take,none⟩ :: initial
+  let c := {c with expected := initial.filter (·.retained)}
+  let (endState,plan) ← (block c ls initial statements).run {}
+  if let some flow := endState then
+    unless sameState flow c.expected do
+      failAt c.path ((c.fn.params[0]?.map (·.name.toSite)).getD default)
+        "S_RESOURCE" "function exit leaves outstanding owner duties"
+  return plan
+
+def check (path : String) (m : ParsedModule) (types : TypeEnv) (typed : Array CheckedFunction := #[])
+    (ownerLimit := 4) (singleOwner : Std.HashSet String := {}) : Except String Plan := do
+  let model := Model.infer types
+  let mut funcs := {}
+  for d in m.declarations do
+    let t := Ty.named d.name.text
+    if model.products.contains d.name.text then
+      if d.isPublic then failAt path d.name.toSite "S_VISIBILITY" "owned products require private visibility"
+      let fields := types.fields t
+      unless fields.size ≤ 5 && (fields[0]?.any fun f => types.isResource f.2) &&
+          fields.all (fun f => !model.linear f.2 || f.1 == fields[0]!.1) do
+        failAt path d.name.toSite "S_UNSUPPORTED" "owned products require one first owner and bounded copyable metadata"
+      if model.pending fields[0]!.2 then
+        failAt path d.name.toSite "S_UNSUPPORTED" "owned product requires a standalone ordinary private resource"
+      let attrs := fields.extract 1 fields.size
+      unless attrs.all (fun f => types.isScalar f.2 || types.isRecord f.2) &&
+          attrs.foldl (fun n f => n + types.width f.2) 0 ≤ 4 do
+        failAt path d.name.toSite "S_UNSUPPORTED" "owned metadata requires at most four words of copyable scalar or record fields"
+    else if (types.fields t).any (fun f => model.linear f.2) then
+      failAt path d.name.toSite "S_UNSUPPORTED" "owned products cannot be nested in records"
+  checkOutcomes path m types
+  for d in m.declarations do
+    let t := Ty.named d.name.text
+    if let .resource (some close) := d.value then
+      unless (types.signatures[close.text]?).any (fun sig =>
+        sig.params.size == 1 && sig.params[0]?.any (fun p => p.2 == t) && sig.modes[0]? == some .take &&
+          (sig.result matches .result ..)) do
+        failAt path close.toSite "S_RESOURCE" "resource finalizer must consume exactly this resource on both exits"
+  if types.resources.isEmpty then return ⟨model,funcs⟩
+  let mut byName : Std.HashMap String CheckedFunction := {}
+  for f in typed do byName := byName.insert f.decl.name.text f
+  let mut incoming : Std.HashMap String (Array String) := {}
+  let mut direct : Std.HashSet String := {}
+  let mut producing : Std.HashSet String := {}
+  let mut authored : Std.HashSet String := {}
+  let mut terminals : Std.HashSet String := {}
+  let mut graphDecls := m.declarations
+  let localNames := Std.HashSet.ofList (m.declarations.toList.map (·.name.text))
+  for f in typed do unless localNames.contains f.decl.name.text do graphDecls := graphDecls.push f.decl
+  for d in graphDecls do
+    let .function fd := d.value | continue
+    let some sig := types.signatures[d.name.text]? | continue
+    if fd.body matches .statements .. then authored := authored.insert d.name.text
+    else
+      if let .result ok _ := sig.result then
+        if types.isResource ok && !sig.params.any (fun p => model.linear p.2) then direct := direct.insert d.name.text
+      if sig.params.zip sig.modes |>.any (fun ((_,t),mode) => mode == .take && model.pending t) then terminals := terminals.insert d.name.text
+    if model.linear sig.result then producing := producing.insert d.name.text
+    if let some inspected := byName[d.name.text]? then
+      for called in inspected.calls do incoming := incoming.insert called ((incoming.getD called #[]).push d.name.text)
+  let acquires := closure incoming direct
+  let produces := closure incoming producing
+  for d in m.declarations do
+    if let .function fn := d.value then
+      if let .statements stmts := fn.body then
+        if let some sig := types.signatures[d.name.text]? then
+          let plan ← analyzeFunction {path, model, fn, result := sig.result, checked := byName[d.name.text]?, ownerLimit, selected := singleOwner.contains d.name.text, authored, acquires, produces, terminals} sig stmts
+          funcs := funcs.insert d.name.text plan
+  for name in singleOwner do
+    let some plan := funcs[name]? | failAt path m.name.toSite "S_RESOURCE" s!"unknown single-owner function '{name}'"
+    if let some at_ := plan.profileViolation then
+      failAt path at_ "S_SCOPE" "normal opaque imports require at most one live Source owner and no live-owner producer helper"
+  return ⟨model,funcs⟩
+
+def analyze (path : String) (m : ParsedModule) : Except String Plan :=
+  check path m (declarationTypes m)
+
+end Vive.Surface.Ownership

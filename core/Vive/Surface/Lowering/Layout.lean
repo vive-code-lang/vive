@@ -1,0 +1,48 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Lowering.Emit
+
+namespace Vive.Surface
+open Source
+
+private def slotsFor (types : TypeEnv) (ty : Ty) (prefix_ : String) (start : Nat) : Array String :=
+  let width := Layout.carrierCount types ty
+  (Array.range width).map fun i => prefix_ ++ toString (start+i)
+
+/-- Produce the physical signature common to a file export and its private workers.
+    A result owns its slots only on normal completion. Inputs keep the declared modes. -/
+def defaultLayout (types : TypeEnv) (fn : CheckedFunction) (symbol : String) (isPrivate := false) : ProcedureLayout := Id.run do
+  let outputs := slotsFor types fn.result "v" 0
+  let mut next := outputs.size
+  let mut inputs := #[]
+  let mut fields : Array Field := #[]
+  let mut retained := #[]
+  let modes := (types.signatures[fn.decl.name.text]?).map (·.modes) |>.getD #[]
+  for ((_,ty),i) in fn.params.zipIdx do
+    let arg := slotsFor types ty "v" next
+    let mode := modes[i]?.getD .value
+    let carrier := Lowering.coreKind types ty
+    for n in arg do
+      let byValue := (mode == .value && carrier == "word") || (ty matches .host _)
+      fields := fields.push (.slot {name := n, type := some carrier, live := true, byValue})
+      if mode != .take then retained := retained.push n
+    inputs := inputs.push arg
+    next := next+arg.size
+  for n in outputs do fields := fields.push (.slot {name := n, type := some (Lowering.coreKind types fn.result), live := false})
+  let frame := ⟨fields.toList,⟨false,(retained++outputs).toList⟩,⟨false,retained.toList⟩⟩
+  return {name := symbol, frame, inputs, outputs, isPrivate}
+
+private def fieldWords : Field → List String
+  | .slot f => (if f.byValue then ["val"] else []) ++
+    [f.name ++ (if f.live then "" else "?") ++ (f.type.map (":" ++ ·)).getD ""]
+  | .capability s | .group s => [s]
+
+private def exitWords (e : Exit) := if e.inheritEntry then "=" :: e.fields else if e.fields.isEmpty then ["-"] else e.fields
+
+def ProcedureLayout.declaration (layout : ProcedureLayout) (path : String) (s : Site)
+    (body : Array Line) : Declaration :=
+  let args := layout.frame.entry.flatMap fieldWords
+  let header := (if layout.isPrivate then ["private"] else []) ++ ["proc",layout.name,"in"] ++
+    (if args.isEmpty then ["-"] else args) ++ ["ok"] ++ exitWords layout.frame.ok ++ ["err"] ++ exitWords layout.frame.err
+  {header := ⟨s.line,header,some path,s.column⟩, body := body.map ({· with file := some path}), procedure := some ⟨layout.name,layout.frame,false⟩}
+
+end Vive.Surface

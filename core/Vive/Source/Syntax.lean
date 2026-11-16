@@ -8,6 +8,7 @@ structure Line where
   number : Nat
   words : List String
   file : Option String := none
+  column : Nat := 1
   deriving Inhabited, Repr
 
 def Line.location (ln : Line) := (ln.file.map (· ++ ": ") |>.getD "") ++ s!"line {ln.number}"

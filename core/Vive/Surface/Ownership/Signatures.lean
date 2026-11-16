@@ -1,0 +1,96 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Ownership.Model
+
+namespace Vive.Surface.Ownership.Signatures
+
+private def productChild (env : TypeEnv) (ty : Ty) : Option Ty := do
+  let (_,child) ← (env.fields ty)[0]?
+  guard (env.isResource child)
+  return child
+
+private def carrier (env : TypeEnv) : Ty → Bool
+  | .result product _ => (productChild env product).isSome
+  | _ => false
+
+private def scalarReturn (env : TypeEnv) : Ty → Bool
+  | .result a b => env.isScalar a && env.isScalar b
+  | t => env.isScalar t
+
+/-- Anchored view/duty pairs have a separate convention; an ordinary handle
+    with a synchronous finalizer admits one incoming owner per call. -/
+def ordinaryInputs (env : TypeEnv) (path : String) (name : Token) (params : Array (String × Ty)) :
+    Except String Unit := do
+  if (params.filter (fun (_,t) => (env.resources[t.spelling]?).any Option.isSome)).size > 1 then
+    failAt path name.toSite "S_RESOURCE" "a Surface call supports at most one ordinary owner"
+
+private def checkFunction (env : TypeEnv) (path : String) (d : Decl) (f : FunctionDecl)
+    (isPublic : Bool) : Except String Unit := do
+  let some result := f.result.map env.resolve | return
+  let goodResult := (productChild env result).isSome
+  let carrierResult := carrier env result
+  let annotated := f.params.map fun p => p.type.map env.resolve
+  let carrierInputs := annotated.filterMap id |>.filter (carrier env)
+  let isProductInput := fun t => (productChild env t).isSome || (goodResult && env.isResource t)
+  let productInputs := annotated.filterMap id |>.filter isProductInput
+  unless goodResult || carrierResult || !carrierInputs.isEmpty || !productInputs.isEmpty do return
+  if isPublic then failAt path d.name.toSite "S_VISIBILITY" "owning product signatures require private visibility"
+  unless f.body matches .statements .. do failAt path d.name.toSite "S_UNSUPPORTED" "owning product signatures require a Source body"
+  if let .result _ err := result then
+    if carrierResult && !env.isScalar err then failAt path d.name.toSite "S_TYPE" "owning Result error requires a scalar contract"
+  if carrierResult && carrierInputs.isEmpty then
+    for p in f.params, ty? in annotated do
+      let some ty := ty? | failAt path p.name.toSite "S_SIGNATURE" "owning Result factory inputs require explicit scalar contracts"
+      unless p.mode == .value && env.isScalar ty do failAt path p.name.toSite "S_UNSUPPORTED" "owning Result factories admit only scalar value inputs"
+    return
+  let useCarrier := !carrierInputs.isEmpty
+  let candidates := if useCarrier then carrierInputs else productInputs
+  let #[input] := candidates | do
+    if candidates.isEmpty then failAt path d.name.toSite "S_UNSUPPORTED" "owned results require a direct wrapper or child take helper"
+    failAt path d.name.toSite "S_RESOURCE" "a consuming product helper admits exactly one owner input"
+  for p in f.params, ty? in annotated do
+    if ty? == some input then
+      unless p.mode == .take do failAt path p.name.toSite "S_RESOURCE" "owning input requires explicit take"
+      if let .result _ err := input then
+        unless env.isScalar err do failAt path p.name.toSite "S_TYPE" "owning Result error requires a scalar contract"
+    else if p.mode != .value || ty?.any (!env.isScalar ·) then
+      failAt path p.name.toSite "S_UNSUPPORTED" "consuming product helpers require scalar extra inputs"
+  if useCarrier && carrierResult then
+    unless input == result do failAt path d.name.toSite "S_TYPE" "carrier forwarder requires the exact input Result contract"
+  else if !useCarrier && goodResult then
+    unless (productChild env input).getD input == (productChild env result).get! do
+      failAt path d.name.toSite "S_TYPE" "owned result must retain the exact child nominal"
+  else unless scalarReturn env result do
+    failAt path d.name.toSite "S_UNSUPPORTED" "consuming product helpers require scalar or scalar Result output"
+
+/-- Validate modes and declared helper boundaries before the provider can mistake a
+    product prototype for a physical call, or type inference visits its body. -/
+def admit (env : TypeEnv) (units : Array (String × ParsedModule)) (publicNames : Std.HashSet String := {}) : Except String Unit := do
+  if env.resources.isEmpty then return
+  for (path,m) in units do
+    for d in m.declarations do
+      match d.value with
+      | .function f => checkFunction env path d f (d.isPublic || publicNames.contains d.name.text)
+      | .sum arms =>
+        if arms.any (fun (_,fields) => fields.any (fun t => (productChild env (env.resolve t)).isSome)) then
+          failAt path d.name.toSite "S_UNSUPPORTED" "owning product sums require a separate profile"
+      | _ => pure ()
+
+/-- A private helper may infer scalar extras, but inferring a record or owner must
+    not implicitly select an owning convention or widen a consuming signature. -/
+def resolved (m : CheckedModule) : Except String Unit := do
+  let env := m.types
+  if env.resources.isEmpty then return
+  for f in m.functions do
+    let .function decl := f.decl.value | continue
+    let productBoundary := (productChild env f.result).isSome || f.params.any fun (_,t) =>
+      (productChild env t).isSome || carrier env t
+    for p in decl.params, (_,t) in f.params do
+      if p.type.isNone then
+        if env.isResource t then failAt f.path p.name.toSite "S_RESOURCE" "owner inputs require an explicit resource type and access mode"
+        if (productChild env t).isSome || carrier env t then
+          failAt f.path p.name.toSite "S_INFERENCE" "a consuming product input requires an explicit contract"
+        if productBoundary && !env.isScalar t then
+          failAt f.path p.name.toSite "S_UNSUPPORTED" "consuming product helpers require scalar extra inputs"
+    if decl.body matches .statements .. then ordinaryInputs env f.path f.decl.name f.params
+
+end Vive.Surface.Ownership.Signatures

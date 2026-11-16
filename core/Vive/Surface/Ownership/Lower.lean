@@ -1,0 +1,364 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Ownership.Carriers
+import Vive.Surface.Lowering.Calls
+import Vive.Surface.Lowering.Numeric
+
+namespace Vive.Surface.Ownership
+open Lowering
+
+private def kinds (env : TypeEnv) (ty : Ty) : Array String := carriers env ty
+
+private def vacant (ty : String) := localSlot ("?:" ++ ty)
+
+private def operand (n : String) (ty : Ty) : Emit Value := do
+  let env := (← read).types
+  return {operand := n,kind := if (coreType? env ty).isSome then .place else kindOf env ty}
+
+private def guardPayload (s : Site) (ty : Ty) (vals : Array String) : Emit Unit := do
+  if (coreType? (← read).types ty).isNone then Aggregate.guardValue guardScalar s ty vals
+
+private def removeDuty (place : String) : Emit Unit := do
+  let b ← get
+  if let some parent := b.ownerParent[place]? then
+    set {b with ownerFailure := parent, ownerParent := b.ownerParent.erase place, ownerScopes := b.ownerScopes.filter (fun (home,_,_) => home != place)}
+
+private def callFrame (s : Site) (p : Provider.CallPlan) (values : Array String)
+    (yes no : String) : Emit (Array String) := do
+  let mut homes := #[]
+  for (f,i) in p.formals.zipIdx do
+    if let some pos := p.inputs.toList.idxOf? i then
+      let src := values[pos]!
+      if f.ty == .word && f.valueInput? != some true then
+        let dst ← slot
+        moveTo s dst src
+        homes := homes.push dst
+      else homes := homes.push src
+    else homes := homes.push (← vacant f.ty.spelling)
+  emit s (["call",p.callee] ++ homes.toList ++ ["->",yes,no])
+  return homes
+
+/-- Supply a raw finalizer on exactly one physical edge. A refused finalizer
+    still consumed the input, so either edge can continue with its parent. -/
+private def terminal (s : Site) (ty : Ty) (place yes no : String) : Emit (Option (Provider.CallPlan × Array String)) := do
+  let c ← read
+  let .named name := ty | problem s "S_RESOURCE" "expected a named resource for finalization"
+  let some (some target) := c.types.resources[name]? | problem s "S_RESOURCE" "a pending duty has no implicit terminal"
+  if let some p := c.providers[target]? then
+    return some (p,← callFrame s p #[place] yes no)
+  if let some l := c.links[target]? then
+    let mut actual := #[]
+    for f in l.frame.formals do
+      actual := actual.push (← if f.live then pure place else vacant (f.type.getD "word"))
+    emit s (["call",l.name] ++ actual.toList ++ ["->",yes,no])
+    return none
+  problem s "S_CALL" s!"missing checked terminal '{target}'"
+
+private def destruct (s : Site) (ty : Ty) (place : String) :
+    Emit (Array (String × Array (Ty × Array String) × String)) := do
+  let env := (← read).types
+  let mut cmd := ["match",place]
+  let mut result := #[]
+  for ((tag,types),k) in (logicalFields env ty).zipIdx do
+    let label ← fresh
+    let mut fields := #[]
+    if k != 0 then cmd := cmd ++ ["|"]
+    cmd := cmd ++ [tag]
+    for field in types do
+      let homes ← (kinds env field).mapM vacant
+      fields := fields.push (field,homes)
+      cmd := cmd ++ homes.toList
+    cmd := cmd ++ ["->",label]
+    result := result.push (tag,fields,label)
+  emit s cmd
+  return result
+
+private partial def clean (s : Site) (ty : Ty) (place outer : String) : Emit Unit := do
+  let env := (← read).types
+  if env.isResource ty then
+    let next ← fresh; let no ← fresh
+    discard <| terminal s ty place next no
+    mark s next; jump s outer; mark s no; jump s outer
+  else if env.isRecord ty then
+    let fields := env.fields ty
+    let mut homes := #[]
+    for (_,t) in fields do homes := homes ++ (← (kinds env t).mapM vacant)
+    emit s (["unpack",place] ++ homes.toList)
+    clean s fields[0]!.2 homes[0]! outer
+  else
+    let cases ← destruct s ty place
+    for (_,fields,label) in cases do
+      mark s label
+      let mut next := outer
+      let mut cleanups := #[]
+      for (t,homes) in fields do
+        if (coreType? env t).isSome then
+          let here ← fresh
+          cleanups := cleanups.push (here,t,homes[0]!,next)
+          next := here
+      jump s next
+      for (here,t,home,after_) in cleanups do
+        mark s here; clean s t home after_
+
+private def track (s : Site) (ty : Ty) (home : String) : Emit Unit := do
+  let c ← read
+  if let .named n := ty then if c.types.resources[n]? == some none then return
+  let parent := (← get).ownerFailure
+  let outer ← refusal
+  let cleanup ← fresh; let ready ← fresh
+  jump s ready; mark s cleanup
+  clean s ty home outer
+  mark s ready
+  modify fun b => {b with ownerFailure := some cleanup, ownerParent := b.ownerParent.insert home parent}
+
+private def bindField (n : Token) (ty : Ty) (vs : Array String) : Emit Unit := do
+  let env := (← read).types
+  if n.text == "_" then guardPayload n.toSite ty vs; return
+  if (coreType? env ty).isSome then
+    bind n {name := vs[0]!, kind := .place, type := some ty}
+    track n.toSite ty vs[0]!
+  else
+    guardPayload n.toSite ty vs
+    let v := Value.ofOperands vs (kindOf env ty)
+    bind n {name := v.operand, tail := v.tail, kind := v.kind, type := some ty}
+
+/-- Core consumes every field of pack/inject, including words. Copy word values
+    into disposable places; an owning field transfers directly. -/
+private def payload (s : Site) (ty : Ty) (v : Value) : Emit (Array String) := do
+  if (coreType? (← read).types ty).isSome then return #[v.operand]
+  guardPayload s ty v.operands
+  v.operands.mapM fun src => do let tmp ← slot; moveTo s tmp src; return tmp
+
+private def inject (s : Site) (ty : Ty) (tag : String) (fields : Array String) (dst : String) : Emit Unit := do
+  emit s (["inject",dst,tag] ++ fields.toList)
+  let _ := ty
+
+private def physicalEdge (p : Provider.CallPlan) (homes : Array String) (which : Bool)
+    (env : TypeEnv) (expected : Array Ty) : Array String := Id.run do
+  let edge := p.edge which
+  let projected := edge.outputs.map fun i => homes[i]!
+  let some singleton := edge.singleton | return projected
+  let mut values := #[]
+  let mut offset := 0
+  for ty in expected do
+    if env.isScalar ty then values := values.push (toString singleton)
+    else
+      let width := (kinds env ty).size
+      values := values ++ projected.extract offset (offset+width)
+      offset := offset+width
+  return values
+
+private def sourceCall (s : Site) (sym : String) (values : Array Value) (ty : Ty) : Emit Value := do
+  let c ← read
+  let args := values.flatMap (·.operands)
+  if let some sig := c.types.signatures[sym]? then
+    for mode in sig.modes, v in values do if mode == .take then removeDuty v.operand
+  if let some p := c.providers[sym]? then
+    let yes ← fresh; let no ← fresh
+    let homes ← callFrame s p args yes no
+    if let some st := p.stored then
+      let outer ← refusal
+      mark s no; jump s outer; mark s yes
+      return ← operand homes[st.slot]! ty
+    let alts := logicalFields c.types ty
+    let linear := (coreType? c.types ty).isSome
+    let outputs ← if linear then (kinds c.types ty).mapM vacant else (kinds c.types ty).mapM fun _ => slot
+    let done_ ← fresh
+    for (ok,idx,label) in [(true,0,yes),(false,1,no)] do
+      mark s label
+      let (tag,expected) := alts[idx]!
+      let actual := physicalEdge p homes ok c.types expected
+      if linear then
+        let mut offset := 0
+        let mut fields := #[]
+        for t in expected do
+          let width := (kinds c.types t).size
+          let part := actual.extract offset (offset+width)
+          if (coreType? c.types t).isSome then fields := fields ++ part
+          else
+            for word in part do
+              let saved ← slot; moveTo s saved word; fields := fields.push saved
+          offset := offset+width
+        inject s ty tag fields outputs[0]!
+      else
+        let mut offset := 0
+        for t in expected do
+          let width := (kinds c.types t).size
+          guardPayload s t (actual.extract offset (offset+width))
+          offset := offset+width
+        moveTo s outputs[0]! (toString idx)
+        for i in [1:outputs.size] do moveTo s outputs[i]! (actual[i-1]?.getD "0")
+      for (f,i) in p.formals.zipIdx do
+        if !f.entry && f.ty == .word && (if ok then f.ok else f.err) then emit s ["drop",homes[i]!]
+      jump s done_
+    mark s done_
+    return Value.ofOperands outputs (if linear then .place else kindOf c.types ty)
+  let some l := c.links[sym]? | problem s "S_CALL" s!"missing checked owner call '{sym}'"
+  let result ← invoke s l args ty
+  return if (coreType? c.types ty).isSome then {result with kind := .place} else result
+
+def emitValue? (eval : Expr → Emit Value) (e : Expr) : Emit (Option Value) := do
+  let c ← read
+  let some ty ← typeOf? e | return none
+  match e with
+  | .call n args =>
+    let resolution := c.fn.bind fun f => (f.exprs[e.site.key]?).bind (·.call)
+    if let some (.procedure sym) := resolution then
+      if let some sig := c.types.signatures[sym]? then
+        if (coreType? c.types sig.result).isSome || sig.params.any (fun p => (coreType? c.types p.2).isSome) then
+          return some (← sourceCall n.toSite sym (← args.mapM eval) ty)
+    let some storage := coreType? c.types ty | return none
+    let dst ← vacant storage
+    match resolution with
+    | some (.record _) =>
+      let mut fields := #[]
+      let mut owners := #[]
+      for a in args, f in c.types.fields ty do
+        let v ← eval a
+        fields := fields ++ (← payload a.site f.2 v)
+        if (coreType? c.types f.2).isSome then owners := owners.push v.operand
+      emit n.toSite (["pack",dst] ++ fields.toList)
+      for owner in owners.reverse do removeDuty owner
+    | some (.alternative _ ordinal) =>
+      let (tag,fields) := (logicalFields c.types ty)[ordinal]!
+      let mut outputs := #[]
+      let mut owners := #[]
+      for arg in args, field in fields do
+        let v ← eval arg
+        outputs := outputs ++ (← payload arg.site field v)
+        if (coreType? c.types field).isSome then owners := owners.push v.operand
+      inject n.toSite ty tag outputs dst
+      for owner in owners.reverse do removeDuty owner
+    | _ => return none
+    return some (← operand dst ty)
+  | _ => return none
+
+private def matchOwner (eval : Expr → Emit Value) (block : Array Stmt → Emit Bool)
+    (site : Site) (expr : Expr) (ty : Ty) (arms : Array (Token × Array Token × Array Stmt)) : Emit Bool := do
+  let source ← eval expr
+  removeDuty source.operand
+  let base ← get
+  let cases ← destruct site ty source.operand
+  let done_ ← fresh
+  let mut falls := false
+  let mut next := base.ownerFailure
+  for (tag,names,stmts) in arms do
+    let some (_,fields,label) := cases.find? (fun a => a.1 == tag.text)
+      | problem tag.toSite "S_MATCH" s!"unknown owning alternative '{tag.text}'"
+    mark tag.toSite label
+    modify fun b => {b with ownerFailure := base.ownerFailure, ownerParent := base.ownerParent, ownerScopes := base.ownerScopes, bounds := base.bounds}
+    let alive ← withScope do
+      for name in names, (ty,places) in fields do bindField name ty places
+      block stmts
+    if alive then
+      falls := true; next := (← get).ownerFailure; jump tag.toSite done_
+  if falls then mark site done_
+  modify fun b => {b with ownerFailure := next, bounds := base.bounds.afterWrite}
+  return falls
+
+/-- Settle only the owners explicitly marked by a using scope, innermost first.
+    The carried error is updated only by a failing replacement terminal. -/
+private def returnError (publish : Site → Value → Emit Unit) (s : Site) (error : Value) : Emit Unit := do
+  let c ← read
+  let b ← get
+  let carry ← slot
+  moveTo s carry error.operand
+  for (place,ty,replace) in b.ownerScopes.reverse do
+    removeDuty place
+    let .named n := ty | problem s "S_SCOPE" "scope terminal requires a named resource"
+    let some (some finish) := c.types.resources[n]? | problem s "S_SCOPE" "scoped owner requires a terminal"
+    let some sig := c.types.signatures[finish]? | problem s "S_SCOPE" "missing typed scoped terminal"
+    let v ← sourceCall s finish #[{operand := place,kind := .place}] sig.result
+    if replace then
+      let keep ← fresh; let replace_ ← fresh
+      emit s ["eq",v.operand,"0","->",keep,replace_]
+      mark s replace_; moveTo s carry v.tail[0]!; jump s keep; mark s keep
+  let returnTy := c.fn.get!.result
+  if let some physical := coreType? c.types returnTy then
+    let result ← vacant physical
+    inject s returnTy "Err" #[carry] result
+    publish s {operand := result,kind := .place}
+  else
+    let words := #["1", carry] ++ Array.replicate (c.types.width returnTy - 2) "0"
+    publish s (Value.ofOperands words)
+  modify fun st => {st with ownerFailure := b.ownerFailure, ownerParent := b.ownerParent, ownerScopes := b.ownerScopes}
+
+def emitStatement? (eval : Expr → Emit Value) (block : Array Stmt → Emit Bool)
+    (publish : Site → Value → Emit Unit) (st : Stmt) : Emit (Option Bool) := do
+  let c ← read
+  match st with
+  | .matchValue t e arms =>
+    let some ty ← typeOf? e | return none
+    if (coreType? c.types ty).isSome then return some (← matchOwner eval block t.toSite e ty arms)
+  | .usingOwner policy n e =>
+    let some resultTy@(.result good bad) ← typeOf? e | problem n.toSite "S_SCOPE" "expected an acquisition Result"
+    let source ← eval e
+    removeDuty source.operand
+    let arms ← destruct e.site resultTy source.operand
+    let (_,errors,no) := arms[1]!
+    mark e.site no
+    guardPayload e.site bad errors[0]!.2
+    returnError publish e.site (Value.ofOperands errors[0]!.2)
+    let (_,wins,yes) := arms[0]!
+    mark e.site yes
+    let owner := wins[0]!.2
+    bindField n good owner
+    modify fun b => {b with ownerScopes := b.ownerScopes.push (owner[0]!,good,policy.text == "replace")}
+    return some true
+  | .bind n _ (.propagate t e) =>
+    let some (.result good bad) ← typeOf? e | return none
+    if (coreType? c.types good).isNone then
+      if (← get).ownerScopes.isEmpty then return none
+      let value ← eval e
+      let yes ← fresh; let no ← fresh
+      emit t.toSite ["eq",value.operand,"0","->",yes,no]
+      mark t.toSite no; returnError publish t.toSite (Value.ofOperands value.tail)
+      mark t.toSite yes
+      bindField n good (value.tail.extract 0 (c.types.width good))
+      return some true
+    let source ← eval e; removeDuty source.operand
+    let arms ← destruct t.toSite (.result good bad) source.operand
+    let (_,errs,no) := arms[1]!
+    mark t.toSite no; guardPayload t.toSite bad errs[0]!.2
+    returnError publish t.toSite (Value.ofOperands errs[0]!.2)
+    let (_,wins,yes) := arms[0]!
+    mark t.toSite yes; bindField n good wins[0]!.2
+    return some true
+  | .bind n _ e =>
+    let some ty ← typeOf? e | return none
+    if (coreType? c.types ty).isSome then
+      let source ← eval e
+      if let .name _ := e then removeDuty source.operand
+      bindField n ty #[source.operand]
+      return some true
+  | .unpack t names e =>
+    let some ty ← typeOf? e | return none
+    if (coreType? c.types ty).isSome then
+      let fields := c.types.fields ty
+      let source ← eval e; removeDuty source.operand
+      let places ← fields.mapM fun (_,field) => (kinds c.types field).mapM vacant
+      emit t.toSite (["unpack",source.operand] ++ (places.flatMap id).toList)
+      for n in names, (_,field) in fields, homes in places do bindField n field homes
+      return some true
+  | .ret s (some e) =>
+    if !(← get).ownerScopes.isEmpty then
+      if let .call tag #[arg] := e then
+        if tag.text == "Err" then
+          returnError publish s (← eval arg)
+          return some false
+    let some ty ← typeOf? e | return none
+    if (coreType? c.types ty).isSome then
+      let result ← eval e; removeDuty result.operand
+      publish s result
+      return some false
+  | _ => pure ()
+  return none
+
+/-- A private taking helper owns its parameter from entry, including on a checked
+    arithmetic or domain-conversion trap before its first explicit terminal. -/
+def enter (site : Site) (fn : CheckedFunction) (layout : ProcedureLayout) : Emit Unit := do
+  let c ← read
+  if let some sig := c.types.signatures[fn.decl.name.text]? then
+    for (_,ty) in fn.params, mode in sig.modes, places in layout.inputs do
+      if mode == .take && (coreType? c.types ty).isSome then track site ty places[0]!
+
+end Vive.Surface.Ownership

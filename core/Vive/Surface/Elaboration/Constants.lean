@@ -1,0 +1,118 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Elaboration.Statements
+
+namespace Vive.Surface.Elaboration
+
+private def word (x : Int) : UInt64 := (x % (2^64 : Int)).toNat.toUInt64
+
+private def interpret (n : UInt64) (signed : Bool) : Int :=
+  if signed && n.toNat >= 2^63 then Int.ofNat n.toNat - 2^64 else Int.ofNat n.toNat
+
+private def evaluate (path : String) (t : Token) (a b : Int) (signed : Bool) : Except String Int := do
+  let truth := fun v : Bool => if v then (1 : Int) else 0
+  let bits := fun (v : UInt64) => interpret v signed
+  match t.text with
+  | "+" => return a+b | "-" => return a-b | "*" => return a*b
+  | "+%" => return bits (word a + word b)
+  | "-%" => return bits (word a - word b)
+  | "*%" => return bits (word a * word b)
+  | "/" | "%" =>
+    if b == 0 then failAt path t.toSite "S_CONSTANT" "constant division/remainder requires a nonzero divisor"
+    return if t.text == "/" then Int.tdiv a b else a-b*(Int.tdiv a b)
+  | "&" => return bits (word a &&& word b)
+  | "|" => return bits (word a ||| word b)
+  | "^" => return bits (word a ^^^ word b)
+  | "<<" | ">>" =>
+    if b < 0 || b >= 64 then failAt path t.toSite "S_CONSTANT" "constant shift count must be within 0..63"
+    if t.text == "<<" then
+      if a > Int.ofNat ((UInt64.size-1) >>> b.toNat) then failAt path t.toSite "S_CONSTANT" "constant left shift loses unsigned word bits"
+      return a*2^b.toNat
+    return a / 2^b.toNat
+  | "<" => return truth (a<b) | ">" => return truth (a>b)
+  | "<=" => return truth (a<=b) | ">=" => return truth (a>=b)
+  | "==" => return truth (a==b) | "!=" => return truth (a != b)
+  | "&&" => return truth (a != 0 && b != 0) | _ => return truth (a != 0 || b != 0)
+
+structure Constants where
+  path : String
+  types : TypeEnv
+  stored : Std.HashSet (Nat × Nat)
+  exprs : SiteMap ExprInfo
+
+private abbrev Fold := StateT Constants (Except String)
+
+private def finish (e : Expr) (value : Option Int) (checkRange := false) : Fold (Option Int) := do
+  let c ← get
+  let some old := c.exprs[e.site.key]? | return value
+  if let some n := value then
+    if let some d := c.types.domain old.type then
+      if checkRange || c.stored.contains e.site.key then
+        if n < d.lower || n > d.upper then
+          liftM <| failAt c.path e.site "S_CONSTANT" s!"constant is outside domain {old.type}"
+    modify fun st => {st with exprs := st.exprs.insert e.site.key {old with constant := some n}}
+  return value
+
+private def literal (e : Expr) (n : Int) : Fold (Option Int) := do
+  let c ← get
+  let some info := c.exprs[e.site.key]? | return none
+  if info.type == .named "Bool" then liftM <| failAt c.path e.site "S_TYPE" "integer is not Bool"
+  let signed := (c.types.domain info.type).any (·.lower < 0)
+  let lo := if signed then -(2^63 : Int) else 0
+  let hi := if signed then (2^63 : Int)-1 else (2^64 : Int)-1
+  if n < lo || n > hi then
+    liftM <| failAt c.path e.site (if signed then "S_CONSTANT" else "S_UNSUPPORTED") "operation literal exceeds its numeric carrier"
+  finish e (some n)
+
+mutual
+  private partial def foldExpr (e : Expr) : Fold (Option Int) := do
+    let c ← get
+    match e with
+    | .literal _ n => literal e (Int.ofNat n)
+    | .boolean _ b => finish e (some (if b then 1 else 0))
+    | .name _ => return none
+    | .unary op a =>
+      if op.text == "-" then
+        if let .literal _ magnitude := a then
+          -- The negative endpoint fits in a signed word even though its unsigned
+          -- magnitude cannot be a positive signed literal.
+          discard <| finish a (some (Int.ofNat magnitude))
+          return ← literal e (-Int.ofNat magnitude)
+      if let some v ← foldExpr a then
+        return ← finish e (some (if op.text == "!" then 1-v else -v)) true
+      return none
+    | .binary op a b =>
+      let x ← foldExpr a; let y ← foldExpr b
+      if let (some l,some r) := (x,y) then
+        let signed := ((c.exprs[a.site.key]?).bind (fun i => c.types.domain i.type)).any (·.lower < 0)
+        let n ← liftM <| evaluate c.path op l r signed
+        return ← finish e (some n) true
+      return none
+    | .call _ args =>
+      let values ← args.mapM foldExpr
+      if let some (.convert _) := c.exprs[e.site.key]?.bind (·.call) then
+        return ← finish e (values[0]?.join) true
+      return none
+    | .field r _ | .propagate _ r | .awaitTask _ r => discard <| foldExpr r; return none
+    | .index r _ i => discard <| foldExpr r; discard <| foldExpr i; return none
+    | .window r _ lo hi => discard <| foldExpr r; discard <| foldExpr lo; discard <| foldExpr hi; return none
+    | .spawn _ body => foldBlock body; return none
+
+  private partial def foldBlock (body : Array Stmt) : Fold Unit := do
+    for stmt in body do
+      match stmt with
+      | .bind _ _ e | .assign _ e | .assignField _ _ e | .capture _ e | .ret _ (some e)
+      | .unpack _ _ e | .usingOwner _ _ e => discard <| foldExpr e
+      | .branch e yes no => discard <| foldExpr e; foldBlock yes; foldBlock no
+      | .loop e xs | .count _ e xs | .patternBind _ _ e xs => discard <| foldExpr e; foldBlock xs
+      | .store _ i v => discard <| foldExpr i; discard <| foldExpr v
+      | .matchValue _ e arms => discard <| foldExpr e; for (_,_,xs) in arms do foldBlock xs
+      | .taskScope _ xs => foldBlock xs
+      | _ => pure ()
+end
+
+def constants (path : String) (env : TypeEnv) (body : Array Stmt) (stored : Std.HashSet (Nat × Nat))
+    (exprs : SiteMap ExprInfo) : Except String (SiteMap ExprInfo) := do
+  let (_,c) ← (foldBlock body).run ⟨path,env,stored,exprs⟩
+  return c.exprs
+
+end Vive.Surface.Elaboration

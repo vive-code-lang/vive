@@ -1,0 +1,149 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Declarations
+
+namespace Vive.Surface
+
+inductive ViewKind where
+  | bytes | mutableBytes | words
+  deriving BEq, Hashable, Inhabited, Repr
+
+/-- Numeric domains, records, sums and resources all refer to a declaration by its
+    resolved name. Their representation belongs to the declaring environment. -/
+inductive Ty where
+  | named (name : String)
+  | result (ok err : Ty)
+  | host (name : String)
+  | hostSlice (element : Ty) | text | rawWord
+  | view (kind : ViewKind)
+  deriving BEq, Hashable, Inhabited, Repr
+
+def Ty.spelling : Ty → String
+  | .named n => n | .host n => "host " ++ n
+  | .hostSlice elem => "slice " ++ elem.spelling | .text => "str" | .rawWord => "word"
+  | .view .words => "Words" | .view _ => "Bytes"
+  | .result ok err => "Result[" ++ ok.spelling ++ "," ++ err.spelling ++ "]"
+
+instance : ToString Ty := ⟨Ty.spelling⟩
+
+structure NumericDomain where
+  lower : Int
+  upper : Int
+  deriving Inhabited, Repr
+
+structure FunctionType where
+  params : Array (String × Ty) := #[]
+  result : Ty
+  modes : Array ParamMode := #[]
+  effects : Array String := #[]
+  deriving Inhabited, Repr
+
+structure TypeEnv where
+  domains : Std.HashMap String NumericDomain := {}
+  records : Std.HashMap String (Array (String × Ty)) := {}
+  recordWidths : Std.HashMap String Nat := {}
+  sums : Std.HashMap String (Array (String × Array Ty)) := {}
+  resources : Std.HashMap String (Option String) := {}
+  ownerTypes : Std.HashMap String String := {}
+  pendingRoots : Std.HashMap String String := {}
+  privateCarriers : Std.HashMap String String := {}
+  contextualPositions : Bool := true
+  hosts : Std.HashMap String (Array (String × Ty)) := {}
+  signatures : Std.HashMap String FunctionType := {}
+  deriving Inhabited
+
+def TypeEnv.domain (e : TypeEnv) : Ty → Option NumericDomain
+  | .named n => e.domains[n]?
+  | _ => none
+
+def TypeEnv.fields (e : TypeEnv) : Ty → Array (String × Ty)
+  | .named n => e.records.getD n #[]
+  | _ => #[]
+
+def TypeEnv.alternatives (e : TypeEnv) : Ty → Array (String × Array Ty)
+  | .result ok err => #[("Ok",#[ok]),("Err",#[err])]
+  | .named n => e.sums.getD n #[]
+  | _ => #[]
+
+def TypeEnv.isRecord (e : TypeEnv) : Ty → Bool
+  | .named n => e.records.contains n
+  | _ => false
+
+def TypeEnv.isOutcome (e : TypeEnv) : Ty → Bool
+  | .result .. => true
+  | .named n => e.sums.contains n
+  | _ => false
+
+def TypeEnv.isResource (e : TypeEnv) : Ty → Bool
+  | .named n => e.resources.contains n
+  | _ => false
+
+def TypeEnv.isScalar (e : TypeEnv) (ty : Ty) := ty == .named "Bool" || (e.domain ty).isSome
+
+def TypeEnv.declared (e : TypeEnv) (n : String) :=
+  e.domains.contains n || e.records.contains n || e.sums.contains n || e.resources.contains n
+
+def TypeEnv.asType (e : TypeEnv) (name : String) : Ty :=
+  if e.declared name then .named name
+  else match name with | "Bytes" => .view .bytes | "Words" => .view .words | _ => .named name
+
+def TypeEnv.annotation (e : TypeEnv) (n : String) : Ty :=
+  if n.startsWith "Result[" && n.endsWith "]" then
+    match (n.drop 7 |>.dropRight 1).splitOn "," with
+    | [a,b] => .result (e.asType a) (e.asType b)
+    | _ => e.asType n
+  else if n.startsWith "host " then .host (n.drop 5) else e.asType n
+
+def TypeEnv.resolve (e : TypeEnv) : TypeRef → Ty
+  | .named n => e.asType n.text
+  | .host n => .host n.text
+  | .result ok err => .result (e.asType ok.text) (e.asType err.text)
+
+partial def TypeEnv.width (e : TypeEnv) (ty : Ty) : Nat := Id.run do
+  if let .named n := ty then
+    if let some width := e.recordWidths[n]? then return width
+  if e.isRecord ty then return (e.fields ty).foldl (fun n f => n+e.width f.2) 0
+  if e.isOutcome ty then
+    return 1+(e.alternatives ty).foldl (fun n v => max n (v.2.foldl (fun m f => m+e.width f) 0)) 0
+  return 1
+
+inductive CallTarget where
+  | procedure (name : String)
+  | convert (type : Ty)
+  | record (type : Ty)
+  | alternative (type : Ty) (ordinal : Nat)
+  deriving Inhabited, Repr, BEq
+
+structure ExprInfo where
+  type : Ty
+  constant : Option Int := none
+  call : Option CallTarget := none
+  deriving Inhabited, Repr
+
+abbrev SiteMap (α : Type) := Std.HashMap (Nat × Nat) α
+
+def Site.key (s : Site) :=
+  if s.ordinal == 0 then (s.line, s.column) else (0, s.ordinal)
+
+structure CheckedFunction where
+  path : String
+  decl : Decl
+  params : Array (String × Ty) := #[]
+  result : Ty
+  exprs : SiteMap ExprInfo := {}
+  bindings : SiteMap Ty := {}
+  origins : SiteMap Token := {}
+  hasPattern : Bool := false
+  calls : Array String := #[]
+  effects : Array String := #[]
+  deriving Inhabited
+
+def CheckedFunction.info (f : CheckedFunction) (e : Expr) := f.exprs.get! e.site.key
+
+def CheckedFunction.bindingType (f : CheckedFunction) (t : Token) := f.bindings.get! t.toSite.key
+
+structure CheckedModule where
+  types : TypeEnv
+  functions : Array CheckedFunction
+  deriving Inhabited
+
+end Vive.Surface

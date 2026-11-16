@@ -1,0 +1,81 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Lowering.Layout
+import Vive.Surface.Aggregate
+
+namespace Vive.Surface.Lowering
+
+private def put (site : Site) (dest : Array String) (src : Array String) : Emit Unit := do
+  for (d,v) in dest.zip src do moveTo site d v
+
+/-- Decode the physical result into its logical value. A split interface publishes
+    only the output places initialized on the chosen edge. -/
+def invoke (site : Site) (layout : ProcedureLayout) (actuals : Array String)
+    (ty : Ty) (dest : Option (Array String) := none) (borrowed : Option String := none) : Emit Value := do
+  let outputs ← match dest with
+    | some actual => pure actual
+    | none =>
+      let carriers := Std.HashMap.ofList (layout.frame.formals.map (fun f => (f.name, f.type.getD "word")))
+      layout.outputs.mapM fun n => localSlot ("?:" ++ carriers.get! n)
+  let cmd := ["call",layout.name] ++ actuals.toList ++ outputs.toList
+  let env := (← read).types
+  let kind := kindOf env ty
+  if let some exits := layout.exits then
+    let logical ← (Array.range (env.width ty)).mapM fun _ => slot
+    let lanes := Std.HashMap.ofList (layout.outputs.zip outputs).toList
+    let yes ← fresh; let no ← fresh; let join_ ← fresh
+    emit site (cmd ++ ["->",yes,no])
+    for e in exits do
+      mark site (if e.success then yes else no)
+      if let some child := borrowed then emit site ["drop",child]
+      put site logical (← Aggregate.fromExit ty e lanes).operands
+      for name in e.payload do emit site ["clear",lanes.get! name]
+      jump site join_
+    mark site join_
+    return Value.ofOperands logical kind
+  emit site (cmd ++ ["else",← refusal])
+  if dest.isNone && (kind == .word || kind == .boolean || kind == .composite) then
+    let values ← outputs.mapM fun output => do
+      let home ← slot
+      moveTo site home output
+      emit site ["clear",output]
+      return home
+    return Value.ofOperands values kind
+  return Value.ofOperands outputs kind
+
+/-- A physical output can be forwarded only if the original caller keeps it
+    vacant on refusal and no owned local requires cleanup. -/
+def returnPlaces? (callee : Token) : Emit (Option (Array String)) := do
+  let c ← read
+  let some other := c.links[callee.text]? | return none
+  if c.layout.exits.isSome || other.exits.isSome || (← get).ownerFailure.isSome ||
+      !(← get).hostCaptures.isEmpty then return none
+  if c.layout.outputs.size != other.outputs.size then return none
+  let retained := c.layout.frame.formals.any fun f => f.live && c.layout.outputs.contains f.name
+  return if retained then none else some c.layout.outputs
+
+/-- Materialize result slots only on the selected exit. In particular a split call
+    can return a Source constructor through Core's refusal edge with a live payload. -/
+def publish (site : Site) (v : Value) : Emit Unit := do
+  let c ← read
+  for root in (← get).hostCaptures.reverse do emit site ["clear",root]
+  if let some exits := c.layout.exits then
+    return ← Aggregate.returnSplit site c.fn.get!.result v exits
+  if let some n := v.literal then
+    if let some label := (← get).returned[n]? then jump site label; return
+    let label ← fresh
+    mark site label; modify fun b => {b with returned := b.returned.insert n label}
+  let outputs := c.layout.outputs
+  let carrier := (c.fn.map fun f => coreKind c.types f.result).getD "word"
+  for (d,src) in outputs.zip v.operands do moveTo site d src carrier
+  emit site ["return","ok"]
+
+def bindResult (name : Token) (v : Value) : Emit Unit := do
+  let homes ← v.operands.mapM fun operand => do
+    let home ← slot
+    moveTo name.toSite home operand
+    return home
+  let mutableBinding := (← read).assigned.contains name.text
+  let ty := (← read).fn.bind fun f => f.bindings[name.toSite.key]?
+  bind name {name := homes[0]!, tail := homes.extract 1 homes.size, kind := v.kind, type := ty, upper := if mutableBinding then limit else v.upper}
+
+end Vive.Surface.Lowering
