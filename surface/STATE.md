@@ -156,3 +156,21 @@ Python modes after intake. Private raw retention and a fresh full regression
 remain pending; latest full2,856 still predates these features. Next compare
 provider-contract derivation and per-function lowering using the new shared call
 metadata; keep normal-exit settlement an explicit policy experiment.
+
+
+## Full-regression integration correction
+
+The first full run at `b654cfeb8` failed:2,876tests/510.438s, two failures and
+107errors, actual test/supervisor1 with stable HEAD.82errors came from our stale
+ModuleLibrary call signature;25from using system Python without tiktoken. A
+jump-count assertion conflicted with valid branchless Boolean materialization;
+the host admission total failure followed the adapter errors. Preserve this raw
+run at `/tmp/vive-consuming-variant-full-20261116`.
+
+Fix`6cc10603f` restores adapter compatibility without admitting imported consuming
+variants;43affected Source/module/host tests pass. Test correction`63fb071d4`
+checks canonical Boolean words;3focused tests plus10actual Reference/20native
+observations pass on five reused truth-table inputs. Four ELF outputs retired
+65,536allocated bytes. A fresh full run must use `.venv/bin/python`; no full
+pass is claimed yet. The original guarded standalone runtime gate stays at its
+recorded revision and scope.

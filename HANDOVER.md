@@ -45,3 +45,14 @@ Atlas8791 remainsD210 before latest evidence;8787 is another project.
 Last published884e7cd11, push notice1571690252018520147 verified. Later focused
 commits and peer integration need publication with read-back notification.
 No native theorem, speed/size, whole-agent minimum2x or full-language claim.
+
+
+Latest correction: fullb654 FAILED (2,876tests,510.438s,2failures/107errors,
+actualtest/supervisor1,stableHEAD).82ModuleLibrary protocolerrors fixed6cc10603f;
+25missingtiktoken were wrongSYSTEMinterpreter; use.venv/bin/python. Hostadmission
+count nowpasses; directconditionjumpassert replaced63fb071d4 after3focused and
+10Reference/20native Boolobservations0.43affectedmodule/host/call tests0. Firstfull
+raw /tmp/vive-consuming-variant-full-20261116 mustretain. Secondfullnext; nofullpass.
+DirecthandCorecontrol scratch /tmp/vive-uncertainty-core-control-20261116 checks
+19procedures0, firstabsoluteimport1preserved; runtimeunrun. Retentionpreparation
+scratchonly, no newcatalog/upload yet. RootsoleHEAD, no activehold until retry.

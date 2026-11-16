@@ -1202,5 +1202,36 @@
       "note": "Earlier owning-value and task milestones, original evidence and historical next steps remain at this immutable revision."
     }
   },
-  "implemented_feature_catalogue": "surface/spec/SPEC.md"
+  "implemented_feature_catalogue": "surface/spec/SPEC.md",
+  "full_regression_integration_correction": {
+    "revision": "b654cfeb8",
+    "status": "failed",
+    "methods": 2876,
+    "seconds": 510.438,
+    "failures": 2,
+    "errors": 107,
+    "actual_test_exit": 1,
+    "supervisor_exit": 1,
+    "raw": "/tmp/vive-consuming-variant-full-20261116",
+    "causes": {
+      "module_adapter_protocol": 82,
+      "system_python_missing_tiktoken": 25,
+      "brittle_jump_count": 1,
+      "host_admission_total_after_adapter_error": 1
+    },
+    "fixes": [
+      "6cc10603f",
+      "63fb071d4"
+    ],
+    "affected_tests": {
+      "module_host_calls": 43,
+      "direct_conditions": 3
+    },
+    "boolean_runtime": {
+      "reference": 10,
+      "native": 20,
+      "scope": "five inputs repeated across modes/O0/O2"
+    },
+    "next": "Full discovery using repository .venv interpreter; retain original failure."
+  }
 }
