@@ -68,14 +68,26 @@ and full database parity/deployment remain open. Keep SSH and all resource profi
 Runtime/followup receivers retired16 owned ELF outputs. No owned Rust outputs.
 Active shared Core cache (~2.5GiB) is retained for ongoing development.
 
-## Started next equal-factoring checkpoint
+## Equal-factoring result and current next step
 
-[The factored packet](surface/authoring/public-owning-contracts/FACTORED-CONTROL.md)
-shares one policy spine and two literal wrappers on both sides. Handwritten Core
-controls `8d383b6ae` check20 procedures each (two exits0); Source recipe
-`484919d19` emits/checks both wrappers in both modes (eight exits0). These are
-admission-only results; raw receipts remain local pending the next retained gate.
-Root's PublicContractCases helper owns only the next packet `check.py` receiver,
-not production/spec files, index or HEAD. Integrate its frozen full matrix before
-execution; no builds or qualification hold is active. Public-contract evidence
-is verified/catalog266 at `2d461f5ac`, preserving all prior265 groups.
+The [matched study](surface/authoring/public-owning-contracts/FINDINGS.md) passes
+465 expected statuses at `1a7ae934f` across retry/discard × Source inline/shared/
+manual Core. Frozen cohorts and score-only controls stay distinct. The counter
+at `b1fff1bd4` reports Source1,144/1,147 versus Core1,259/1,271; a comment-only-line
+removal view is essentially equal. This misses the minimum2x target, and complete
+agent costs plus static/edit parity remain open. No new grammar/default adopted.
+Thirty-six more owned executables retired897,024 allocated bytes. No Rust outputs;
+shared active Core cache remains2.5GiB.
+
+The private factored-writer raw release group is being verified separately;
+Root's retention helper owns only its result/inventory/catalog267 metadata.
+All runtime/token/admission payloads are complete, with no qualification hold.
+PublicContractCases owns only the next `package-probe.py` recipe under the
+factored study: existing mixed-package scalar/domain positive, then a discriminating
+three-arm owning writer contract using actual checked dependency facts. No gate
+may be relaxed. Freeze first diagnostics, private finalizer/authority/payload
+checks and exact inputs before running. Existing package `interface`/`implements`
+already derives shared slots, masks and ranges; inspect actual limits before
+inventing another binding representation. Core nominal range generation skips
+owned carriers, so selected-arm payload guards remain a required review point.
+Public-contract evidence is verified/catalog266 at `2d461f5ac`; prior265 preserved.

@@ -41,11 +41,13 @@ against equally factored Core, then select shared lowering or bounded carrier
 extensions from actual gaps. Minimum2x, broader resources/concurrency, native
 refinement and database parity remain open. See [HANDOVER](../HANDOVER.md).
 
-The next [equal-factoring packet](authoring/public-owning-contracts/FACTORED-CONTROL.md)
-has committed Core controls and a Source recipe, both admission-checked. Shared
-policy plus literal wrappers are available to both layers. Its complete frozen
-Reference/native matrix and task costs remain open; admission is not parity.
-The public-contract raw evidence is verified in catalog266, preserving prior265.
+The [equal-factoring study](authoring/public-owning-contracts/FINDINGS.md) now
+passes465 expected statuses at `1a7ae934f` across all six treatments. Source
+1144/1147 tokens versus Core1259/1271 falls far short of2x; a comment-line removal
+view is essentially equal. Complete task and static/edit parity remain open.
+Next inspect existing package shared declarations for actual carrier-reuse gaps
+before adding a new representation. Public-contract evidence is verified in
+catalog266; the separate factored-writer evidence is being retained.
 
 ## Frontend qualification
 

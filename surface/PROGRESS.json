@@ -675,9 +675,9 @@
       "full_run": "Latest full2820 at20998 includes correction; earlier2796 predates it."
     },
     "next": {
-      "task": "Compare complete provider-bound reuse/edit task costs with equally factored Core, then prioritize shared lowering or bounded incoming/returned Source carriers only where independent behavior reveals a real gap.",
+      "task": "Inspect existing mixed-package shared declarations and freeze actual owning-carrier reuse gaps before designing another binding representation.",
       "design": "surface/design/owning-module-contracts.md",
-      "status": "Equal-factored manual Core controls8d383b and Source recipe484919 committed; both Core roots and both Source roots/call modes pass admission only. Full frozen behavior, freshness parity and complete costs remain open.",
+      "status": "Equal-factored six-treatment behavior passes; token screen is near parity, not minimum2x. PublicContractCases is inspecting existing package ABI/visibility/carrier preparation constraints read-only.",
       "constraints": "Preserve domains, authored settlement/error policy, finalizer origin, nominal identities, per-exit custody, loans, grants and original/staged freshness. Count setup, contexts, teaching, edits, repairs and failures; minimum2x remains unestablished.",
       "factored_packet": "surface/authoring/public-owning-contracts/FACTORED-CONTROL.md"
     },
@@ -732,7 +732,8 @@
       "redundant_archival_verification_bytes_recovered": 6762496,
       "private_module_ELF_outputs_retired": 10,
       "private_module_allocated_bytes_recovered": 270336,
-      "public_contract_allocated_bytes_recovered": 462848
+      "public_contract_allocated_bytes_recovered": 462848,
+      "factored_writer_allocated_bytes_recovered": 897024
     },
     "peer_controls": {
       "mixed_width_native": "surface/tests/concurrency/result-workers/STATUS.md#mixed-width-workers",
@@ -921,6 +922,31 @@
         "interpreter": ".venv/bin/python without resolving symlink",
         "scope": "All four error-producing modules rerun; full suite not rerun or relabeled passed. No compiler or test expectations changed."
       }
+    },
+    "equal_factoring": {
+      "qualification": "surface/authoring/public-owning-contracts/QUALIFIED.json",
+      "findings": "surface/authoring/public-owning-contracts/FINDINGS.md",
+      "runtime_revision": "1a7ae934f986d7533b9de9b8550c8ea1c343b0d7",
+      "runtime_commands": 465,
+      "expected_exits": {
+        "0": 459,
+        "1": 6
+      },
+      "runtime_exit": 0,
+      "token_revision": "b1fff1bd48d2d16fa332e9c4a582b6a90a38527e",
+      "Source_tokens": [
+        1144,
+        1147
+      ],
+      "Core_tokens": [
+        1259,
+        1271
+      ],
+      "comment_line_removed_Core_tokens": [
+        1141,
+        1152
+      ],
+      "status": "Behavior passes; authored text near parity after comment sensitivity, minimum2x not met; static/edit/complete task parity open."
     }
   },
   "history": {
