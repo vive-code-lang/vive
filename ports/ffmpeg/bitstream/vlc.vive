@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Decode the signed symbol/length pairs FFmpeg stores in a VLCElem table.
+import msb.vive
+
+places: word
+arithmetic wrapping
+
+fn av_msb_vlc data:bytes edit pos:word, limit:word cells:bytes first:word width depth big -> symbol
+  layer, base, bits = 0, first, width
+  repeat:
+  prefix = av_msb_peek(data, pos, bits)?
+  at = (base + prefix) << 2
+  raw = cells.u16(big)[at]
+  length = cells.u16(big)[at + 2]
+  sext signed raw 16
+  if (length & 0x8000) == 0
+    av_msb_skip(edit pos, limit, length)?
+    return signed
+  layer += 1
+  if depth <= layer return signed
+  av_msb_skip(edit pos, limit, bits)?
+  bits = (0 - length) & 65535
+  base = first + raw
+  goto repeat
