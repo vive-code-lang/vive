@@ -139,8 +139,7 @@ fn rest_mutation_reply method, binding command ack doc:bytes edit work out:mutby
     return
   if method != 3
     guard method == 4
-  if reason == 0
-    return 200, 0
+  if reason == 0 return 200, 0
   if reason != 7
     guard reason == 20 else internal
     id_entity 67 131 131 134 doc .. ?

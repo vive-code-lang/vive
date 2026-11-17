@@ -7,8 +7,7 @@ places: word
 # Decode one scalar. Go quotes each bad input byte separately.
 fn quote_rune text:bytes at -> point width
   first = text[at]
-  if first < 128
-    return first, 1
+  if first < 128 return first, 1
   on fail goto invalid
   guard first >= 194
   if first < 224

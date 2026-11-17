@@ -285,11 +285,9 @@ namespace http
 
 private fn hex byte -> value
   digit = byte - 48
-  if digit < 10
-    return digit
+  if digit < 10 return digit
   letter = (byte | 32) - 97
-  if letter >= 6
-    fail
+  if letter >= 6 fail
   return letter + 10
 
 # Decode one form-query octet. An unescaped ampersand separates parameters,

@@ -21,8 +21,7 @@ private fn seeded edit target sibling first, kept -> table:Table
 
 private fn read_table edit table:Table handle field -> value
   view = &table
-  if try table_get(view, ..)
-    return
+  if try table_get(view, ..) return
   fail
 
 # Phase 0 reports update admission. Phases 1, 2, and 4 read after update,

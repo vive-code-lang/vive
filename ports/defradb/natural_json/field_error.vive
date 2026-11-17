@@ -39,8 +39,7 @@ private fn int_issue src:bytes start end -> code tail
     json_integer src start stop value else range
     fail
   width = pos - start
-  if width <= 18
-    return 5, width
+  if width <= 18 return 5, width
   invoke ascii_uint_exact src digits 0xffffffffffffffff stop value else range
   return 7, 0
   range:

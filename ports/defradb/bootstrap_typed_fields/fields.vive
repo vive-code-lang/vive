@@ -115,6 +115,5 @@ fn equal(edit left right:ref<Field>) -> equal
   text_ref right r?
   x = packed_len(edit l)?
   y = packed_len(edit r)?
-  if x == y
-    return packed_starts_with(edit l, edit r)?
+  if x == y return packed_starts_with(edit l, edit r)?
   equal = 0

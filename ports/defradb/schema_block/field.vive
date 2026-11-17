@@ -47,8 +47,7 @@ fn prefix name:bytes crdt priority governed immutable, previous:bytes has_kind e
   name_at = token(output, after_crdt, 22, 27)?
   invoke cbor_text_at output name_at name after_name ?
   invoke cbor_priority_at output after_name priority after_priority ?
-  if committed == 1
-    return token(output, after_priority, 27, 38)?
+  if committed == 1 return token(output, after_priority, 27, 38)?
   next = after_priority
 
 fn scalar_at edit output, at scalar -> next

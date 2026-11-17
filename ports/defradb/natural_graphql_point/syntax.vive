@@ -189,8 +189,7 @@ private fn envelope json:bytes edit work:mutbytes -> query operation status
 fn request_query json:bytes edit work selector:mutbytes -> query_width selector_width status
   let query operation parsed query_end size operation_end
   query, operation, parsed = envelope(json, edit work)?
-  if parsed != 0
-    return 0, 0, parsed
+  if parsed != 0 return 0, 0, parsed
   invoke json_string json query work query_end size ?
   if operation == 0
     selector_width = 0

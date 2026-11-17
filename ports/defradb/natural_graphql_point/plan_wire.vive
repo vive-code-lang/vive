@@ -75,8 +75,7 @@ private fn field_name wire positions index source -> at size
   let start n
   pos = positions[index] + 2
   start, n = plan_string(wire, pos)?
-  if source == 0
-    return start, n
+  if source == 0 return start, n
   pos = start + n
   at, size = plan_string(wire, pos)?
 
@@ -94,8 +93,7 @@ fn point_alias_group wire edit positions, index -> stop
   if index != 0
     j = index - 1
     same_field_name .. j index 0 same ?
-    if same == 1
-      return index
+    if same == 1 return index
     drop(same)
   j = index + 1
   next:

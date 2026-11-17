@@ -7,16 +7,14 @@ places: word
 private fn put_integer edit doc:TypedDocument edit slot, n
   let field:Field
   invoke field_integer n field ?
-  if try document_put(doc, slot, field)
-    return
+  if try document_put(doc, slot, field) return
   drop(field)
   fail
 
 private fn put_text edit doc:TypedDocument edit slot edit src:bytes limit
   let field:Field
   invoke field_text src limit field ?
-  if try document_put(doc, slot, field)
-    return
+  if try document_put(doc, slot, field) return
   drop(field)
   fail
 

@@ -69,8 +69,7 @@ fn document_cid_order a b:bytes edit work:mutbytes -> order
 # Lexical CID text is the primary block-link order in both original databases.
 # Rust orders equal CIDs by name. Distinct LWW fields have distinct child CIDs.
 fn composite_links edit output, cursor count name_a frame_a name_b frame_b edit order_work:mutbytes -> written
-  if count == 1
-    return composite_one_link(edit output, cursor, name_a, frame_a)?
+  if count == 1 return composite_one_link(edit output, cursor, name_a, frame_a)?
   guard count == 2
   at = cbor_links_at(edit output, cursor, count)?
   order = document_cid_order(frame_a, frame_b, edit order_work)?

@@ -15,8 +15,7 @@ fn ordering_host val order:Order val index:Index -> result ! result
   pathlen = i = 0
   static for source in [polarity, delta, a, b]
     bool-set(source, false)
-  if n == 0
-    return
+  if n == 0 return
   guard n <= m -> loop, too_long
   too_long:
   return
@@ -25,8 +24,7 @@ fn ordering_host val order:Order val index:Index -> result ! result
   get field fields i else invalid_index
   field path condition Condition.fields
   len pathlen path
-  if pathlen != 1
-    return
+  if pathlen != 1 return
   get name path 0 else invalid_name
   field indexed field IndexField.name
   str-eq(name, indexed) -> directions, bad_name

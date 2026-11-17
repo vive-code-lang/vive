@@ -21,8 +21,7 @@ private fn digits src:bytes at -> next
   pos = at
   while pos < Word(src.len) && Word(src[pos]) - 48 < 10
     pos += 1
-  if at < pos
-    return pos
+  if at < pos return pos
   fail
 
 places src:bytes

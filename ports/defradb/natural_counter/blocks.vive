@@ -35,8 +35,7 @@ private fn i64 body:bytes at end -> value
   let major arg next
   major, arg, next = read_head(body, at)?
   guard next == end, arg <= 0x7fffffffffffffff
-  if major == 0
-    return arg
+  if major == 0 return arg
   guard major == 1
   value = arg ^ 0xffffffffffffffff
 

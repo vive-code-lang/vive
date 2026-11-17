@@ -36,8 +36,7 @@ private fn history phase initial edit tied, peer reuse -> registry:Registry
     registry_create registry else failed
     return
   seeded .. else failed
-  if phase == 0
-    return
+  if phase == 0 return
   owner.from input left tied else drop_registry
   on fail goto drop_input
   invoke collection_update registry left row0 input ?
@@ -99,10 +98,8 @@ fn scan_probe phase selector start field filtered filter_field expected ordinal 
 fn observe phase selector start field filtered filter_field expected ordinal initial edit tied, peer reuse which -> result
   let handle present value
   scan_probe .. ?
-  if which == 0
-    return handle + 0
-  if which == 1
-    return present + 0
+  if which == 0 return handle + 0
+  if which == 1 return present + 0
   guard which == 2
   return value + 0
 

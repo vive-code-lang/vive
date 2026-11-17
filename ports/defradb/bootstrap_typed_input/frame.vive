@@ -53,8 +53,7 @@ fn decode_field edit frame:bytes -> field:Field ! reason:word
 fn put_frame edit doc:TypedDocument edit slot edit frame:bytes ! reason:word
   let field:Field
   decode_field .. else refused
-  if try document_put(doc, slot, field)
-    return
+  if try document_put(doc, slot, field) return
   drop(field)
   reason = 4
   refused:

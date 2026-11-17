@@ -134,8 +134,7 @@ private fn members src layout:bytes edit work:mutbytes -> first second
   return a, b
 
 private fn emit_field work:bytes slot width edit out:mutbytes at -> next
-  if width == 0
-    return at
+  if width == 0 return at
   out[at] = slot
   pos = at + 1
   write out[edit pos] u8(width)

@@ -29,8 +29,7 @@ private fn block op slot old image edit frame body hash:mutbytes -> size
 private fn decision op a b root -> reason ticket
   let status ordinal
   status, ordinal = store_commit_blocks(op, a, b, root)?
-  if status <= 1
-    return 0, ordinal
+  if status <= 1 return 0, ordinal
   if status == 8
     reason = 8
     goto declined

@@ -69,8 +69,7 @@ private fn key_at output cursor first count -> next
   guard count <= room
   index, pos, left = first, cursor, count
   copy:
-  if left == 0
-    return pos
+  if left == 0 return pos
   octet = cbor_key_octet[index]
   output[pos] = octet
   index += 1

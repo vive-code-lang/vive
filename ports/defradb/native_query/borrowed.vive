@@ -17,8 +17,7 @@ fn backward_next frame:span -> action:word
   state = frame[1]
   indexed = frame[2]
   count = frame[3]
-  if populated == 0
-    return indexed == 0
+  if populated == 0 return indexed == 0
   if state != 1
     guard state == 0
     select.eq action count 0 3 2

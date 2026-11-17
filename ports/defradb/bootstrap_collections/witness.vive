@@ -55,8 +55,7 @@ private fn match_field edit view:ref<Registry> selector row field expected edit 
 private fn match_absent edit view:ref<Registry> selector row field edit mask
   let value
   mask <<%= 1
-  if try collection_get(view, selector, row, ..)
-    return
+  if try collection_get(view, selector, row, ..) return
   mask +%= 1
 
 fn observe_all edit a b, c d -> result

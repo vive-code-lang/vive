@@ -17,8 +17,7 @@ fn document_put edit doc edit index take field:Field ! field
 
 fn document_get edit doc:ref<TypedDocument> index -> field:ref<Field>@doc
   fields = &doc.fields
-  if try slots.borrow(field, fields, index)
-    return
+  if try slots.borrow(field, fields, index) return
   fail
 
 fn document_clear edit doc edit index

@@ -24,8 +24,7 @@ private fn make_field kind bits edit text -> field:Field
 private fn put_field edit doc:TypedDocument edit slot, kind bits edit text
   let value:Field
   make_field .. value ?
-  if try invoke document_put(doc, slot, value)
-    return
+  if try invoke document_put(doc, slot, value) return
   drop(value)
   fail
 

@@ -35,8 +35,7 @@ private fn finish_change take tables:slots<Table> edit selector take table:Table
   # The slot came from take_collection. Restore it even if the row operation refused.
   if try slots.put(tables, selector, table)
     pack registry tables
-    if changed == 1
-      return
+    if changed == 1 return
     fail
   fault()
 

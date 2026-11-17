@@ -101,8 +101,7 @@ fn get_visible edit collection edit handle, inclusive -> doc
     deleted .. else absent
     guard deleted == 0 else absent
   rows = &collection.rows
-  if try slots.borrow(doc, rows, handle)
-    return
+  if try slots.borrow(doc, rows, handle) return
   absent:
   fail
 

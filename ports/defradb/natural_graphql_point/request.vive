@@ -198,8 +198,6 @@ fn natural_graphql_point_request json:bytes edit work plan:mutbytes -> written s
   required = (n << 2) + 160
   guard required <= plan.len
   invoke graphql_request_query json work plan width selector_width parsed ?
-  if parsed != 0
-    return 0, parsed
-  if try point_graphql(work[0,width], selector_width, plan, result)
-    return result, 0
+  if parsed != 0 return 0, parsed
+  if try point_graphql(work[0,width], selector_width, plan, result) return result, 0
   return 0, 1

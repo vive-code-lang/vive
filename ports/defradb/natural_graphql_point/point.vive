@@ -71,8 +71,7 @@ fn point_value layout collection doc row:bytes selection edit out:mutbytes at ->
   if count == 1
     guard b_width == 0
   if selection != 0
-    if selection == 4
-      return json_boolean(deleted, out, at)?
+    if selection == 4 return json_boolean(deleted, out, at)?
     guard selection == 5 else scalar
     guard 0 < collection.len
     return json_string(collection, edit out, at)?
