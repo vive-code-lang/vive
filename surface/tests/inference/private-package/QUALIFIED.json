@@ -1,0 +1,107 @@
+{
+  "schema": "private-word-inference-qualification/1",
+  "status": "internal finite experiment passed; not production syntax",
+  "packet_revision": "dfc5c73ecec674e2190aa5bcff8462a9673b491b",
+  "first_adapter_revision": "c3a5c908ed58586336e1a9fe854ae2be3a52bdb6",
+  "corrected_adapter_revision": "1ec3ca644799ff830128ea83ef52ba95d76b3adf",
+  "runtime_receiver_revision": "d8bcdd41b96e5b89a4f864276e75c58c7c17e8ef",
+  "prebuilt_tools_and_imports_declared": "fe3a44bec2a915749b6de7d25b27ca13e55fe0d2",
+  "initial_control_checks": {
+    "explicit_Core_exit": 0,
+    "unmodified_type_hole_exit": 1,
+    "type_hole_diagnostic": "S_SYNTAX: missing type for 'cap'",
+    "explicit_typed_package_exit": 0,
+    "supervisor_exit": 0,
+    "HEAD_stable": true
+  },
+  "adapter": {
+    "original_Lean_exit": 1,
+    "original_failure": "CLI try block inferred Nat exit status instead of UInt32; no inference output published.",
+    "corrected_Lean_exit": 0,
+    "supervisor_exit": 0,
+    "HEAD_stable": true,
+    "solved_word_parameters": 2,
+    "typed_callers": 3,
+    "equality_constraints": 6,
+    "product_byte_equal_to_frozen_control": true,
+    "authored_modes_preserved": true
+  },
+  "post_model_controls": {
+    "revision": "b1e6813bf2fd3050298fe4a8af96dec232722494",
+    "controls": 8,
+    "commands": 9,
+    "runner_exit": 0,
+    "actual_supervisor_exit": 0,
+    "HEAD_stable": true,
+    "expected_exits": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      1,
+      0,
+      2
+    ],
+    "scope": "Type conflicts, unknowns, nonword/public holes, unchanged readonly mode, idempotence and no existing-output overwrite. These follow the first positive model and are not independent runtime histories."
+  },
+  "candidate_package": {
+    "actual_exit": 0,
+    "HEAD_stable": true,
+    "fresh_cache": true,
+    "source": "Actual materialized product from corrected adapter, byte-equal to explicit control."
+  },
+  "runtime": {
+    "explicit_control": {
+      "commands": 5,
+      "all_command_exits": 0,
+      "actual_runner_exit": 0,
+      "actual_supervisor_exit": 0,
+      "HEAD_stable": true,
+      "Reference": 12,
+      "native_O0_O2": 24,
+      "histories": 6,
+      "retired_libraries": 2,
+      "allocated_bytes_recovered": 32768
+    },
+    "inferred_product": {
+      "commands": 5,
+      "all_command_exits": 0,
+      "actual_runner_exit": 0,
+      "actual_supervisor_exit": 0,
+      "HEAD_stable": true,
+      "Reference": 12,
+      "native_O0_O2": 24,
+      "histories": 6,
+      "retired_libraries": 2,
+      "allocated_bytes_recovered": 32768
+    }
+  },
+  "runtime_scope": "Status/value accessors, optimizations and both byte-identical lanes repeat the same6literal histories; not12independent histories. Cap passes by value; internal words publication is observed, not host input memory.",
+  "source_tokens": {
+    "tiktoken": "0.12.0",
+    "cl100k_base": {
+      "explicit": 255,
+      "type_holes": 251,
+      "existing_places_default": 255
+    },
+    "o200k_base": {
+      "explicit": 256,
+      "type_holes": 252,
+      "existing_places_default": 256
+    },
+    "alternative_admission_exit": 0,
+    "scope": "Complete authored fixture including same comments and3observers. Common package manifest unscored. Four candidate tokens saved; no task-wire/setup/repair, production grammar or minimum2x claim."
+  },
+  "retention": {
+    "status": "pending verified private release group",
+    "group": "private-word-inference-linux-20261117"
+  },
+  "open": [
+    "Production header-collection integration and general source-site provenance.",
+    "Representative nonword, generic, owner and loan contracts; no inference of modes/results/exits.",
+    "Measured cold/incremental compiler cost and memory; operational script duration is not a benchmark.",
+    "Minimum2x complete source and whole-agent task costs."
+  ]
+}

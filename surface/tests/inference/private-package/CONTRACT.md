@@ -178,3 +178,27 @@ candidate or an inferred public interface. First run it; the source-reviewed
 loader route above is not admission evidence. All runtime/adapter/cost gates are
 unrun at this packet checkpoint. The old places:word alternative remains a
 fair potentially shorter control; no token saving is predicted here.
+
+## Executed internal experiment
+
+The [qualification](QUALIFIED.json) separates the six pre-implementation literal
+histories from eight post-model adapter controls. The original explicit Core
+and typed package controls admit; the unmodified type-hole source refuses its
+missing cap type. The first adapter run fails Lean CLI exit-type elaboration
+before publishing a product. The corrected adapter uses the same solver and
+oracles and produces byte-identical explicit source, retaining both edit and
+all body/exit bytes. Its actual generated product also admits in a fresh package.
+
+The independent Core caller gates pass twelve Reference and twenty-four native
+O0/O2 observations per lane over the same six histories. Every outer observer
+returns OK and exposes either inner status or the full word, including refusal
+prefixes. Both native output guards pass. Four owned libraries were retired
+(64KiB allocated). No host input-memory claim follows from by-value cap inputs.
+
+Complete fixture counts are255/256 tokens explicit,251/252 with private holes,
+and255/256 with the existing declared places default (cl100k/o200k). The default
+alternative separately admits. Four saved tokens are feasibility evidence,
+not a production or minimum2x result. Keep this adapter internal: no production
+parser hook, implicit access/exit policy, nominal-layout inference or new default
+is selected. Continue only with representative contracts that justify broader
+inference, retaining explicit public boundaries and compile/repair costs.
