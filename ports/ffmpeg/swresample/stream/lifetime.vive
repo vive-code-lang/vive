@@ -1,0 +1,105 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 libswresample/swresample.c, copyright 2011–2013 Michael Niedermayer.
+import ../../avutil/samplefmt/format.vive
+
+places: word
+
+extern c queue_reset ctx = ff_vive_swr_queue_reset
+extern c native_temp_release ctx slot = ff_vive_swr_temp_release
+extern c native_layout_release ctx slot = ff_vive_swr_layout_release
+extern c converter_release ctx slot = ff_vive_swr_converter_release
+extern c matrix_release ctx = ff_vive_swr_matrix_release
+extern c reset_flush ctx = ff_vive_swr_reset_flush
+
+fn swr_stream_clear ctx
+  queue_reset(ctx)?
+  static for slot in [0, 1, 2, 3, 4, 5, 6, 7]
+    native_temp_release(ctx, slot)?
+  static for slot in [0, 1, 2]
+    native_layout_release(ctx, slot)?
+  static for slot in [0, 1, 2]
+    converter_release(ctx, slot)?
+  matrix_release(ctx)?
+  reset_flush(ctx)?
+
+extern c read_context owner -> ctx = ff_vive_swr_read_context
+extern c set_context owner ctx = ff_vive_swr_set_context
+extern c allocate_context -> ctx = ff_vive_swr_allocate_context
+extern c release_context owner = ff_vive_swr_release_context
+extern c has_engine ctx -> yes = ff_vive_swr_has_engine
+extern c release_filter ctx = ff_vive_swr_close_filter
+
+fn swr_stream_free owner
+  ctx = read_context(owner)?
+  if ctx
+    swr_stream_clear(ctx)?
+    static for slot in [3, 4, 5]
+      native_layout_release(ctx, slot)?
+    active = has_engine(ctx)?
+    if active
+      release_filter(ctx)?
+  release_context(owner)?
+
+extern c logging ctx level parent = ff_vive_swr_logging
+extern c option_layout ctx which layout -> code = ff_vive_swr_option_layout
+extern c option_validate ctx direction layout -> code = ff_vive_swr_option_validate
+extern c option_int ctx which value -> code = ff_vive_swr_option_int
+extern c option_error ctx = ff_vive_swr_option_error
+
+fn swr_stream_options owner out_layout out_format out_rate in_layout in_format in_rate level parent no_memory -> value
+  ctx = read_context(owner)?
+  if ctx == 0
+    ctx = allocate_context()?
+    if ctx == 0 return no_memory
+  set_context(owner, ctx)?
+  logging(ctx, level, parent)?
+  static for (direction, layout, format, rate, format_key, rate_key) in [(0, out_layout, out_format, out_rate, 0, 1), (1, in_layout, in_format, in_rate, 2, 3)]
+    code = option_layout(ctx, direction, layout)?
+    guard code < 0x8000000000000000 else failed
+    code = option_validate(ctx, direction, layout)?
+    guard code < 0x8000000000000000 else failed
+    code = option_int(ctx, format_key, format)?
+    guard code < 0x8000000000000000 else failed
+    code = option_int(ctx, rate_key, rate)?
+    guard code < 0x8000000000000000 else failed
+  return 0
+  failed:
+  option_error(ctx)?
+  swr_stream_free(owner)?
+  return code
+
+extern c map_locked ctx -> yes = ff_vive_swr_map_locked
+extern c commit_map ctx map = ff_vive_swr_commit_map
+
+fn swr_stream_map ctx map invalid -> value
+  if ctx == 0 return invalid
+  locked = map_locked(ctx)?
+  if locked return invalid
+  commit_map(ctx, map)?
+  return 0
+
+extern c shape layout -> valid count order = ff_vive_swr_layout_info
+extern c layout_warning ctx layout name valid = ff_vive_swr_layout_warning
+
+fn swr_stream_check_layout ctx layout name max_channels invalid -> value
+  let valid count order
+  valid, count, order = shape(layout)?
+  if valid
+    if count <= max_channels return 0
+  layout_warning(ctx, layout, name, valid)?
+  return invalid
+
+extern c audio_count audio -> channels = ff_vive_swr_audio_count
+extern c commit_format audio fmt width planar = ff_vive_swr_commit_format
+
+fn swr_stream_audio_format audio fmt
+  let width planar alt
+  if fmt < 12
+    sample_info fmt width planar alt ?
+    goto layout
+  width = planar = 0
+  layout:
+  channels = audio_count(audio)?
+  if channels == 1
+    planar = 1
+  commit_format(audio, fmt, width, planar)?

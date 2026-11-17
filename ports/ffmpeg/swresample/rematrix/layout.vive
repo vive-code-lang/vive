@@ -1,0 +1,229 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libswresample/rematrix.c, Copyright (C) 2011–2012 Michael Niedermayer.
+import ../../../../core/std/ambient_f64.vive
+import ../../../../core/std/ieee_bits.vive
+import ../../../../core/std/byte_copy.vive
+
+places: word
+arithmetic wrapping
+private ambient subtract_product f64.expr x0 - x1 * x2
+
+namespace swr
+
+fn matrix_set_row src:bytes edit dst:mutbytes
+  byte_copy src dst written?
+
+# A stereo downmix layout maps to ordinary left/right when its peer has
+# neither dedicated downmix speaker. FFmpeg treats a 22.2 input as its
+# nine-channel wide-back subset when the destination is not also 22.2.
+fn matrix_layouts input output in_downmix out_downmix in_22 out_22 -> stereo_in stereo_out trim
+  downmix = 0x60000000
+  stereo_in = in_downmix
+  if output & downmix
+    stereo_in = 0
+  stereo_out = out_downmix
+  if input & downmix
+    stereo_out = 0
+  trim = in_22
+  if out_22
+    trim = 0
+
+fn matrix_limit requested out_format internal_format -> limit
+  if requested in 1..0x7ff0000000000001 return requested
+  if out_format < 3 return 0x3ff0000000000000
+  if internal_format < 3 return 0x3ff0000000000000
+  return 0x41dfffffffc00000
+
+# FFmpeg uses AVChannel numbers for named speakers, independent of their
+# index in a custom layout. A paired speaker group is either present or absent.
+fn matrix_layout mask channels mapped -> sane
+  if channels == 1
+    if !(mask & 4) return 2
+  if !mapped return 0
+  if channels >= 64 return 0
+  if !(mask & 7) return 0
+  static for pair in [3, 1536, 48, 192, 20480]
+    setbits = mask & pair
+    if setbits != 0
+      if setbits != pair return 0
+  return 1
+
+private fn gain_product lhs rhs -> raw
+  let x y product:f64
+  fp.from_bits x lhs
+  fp.from_bits y rhs
+  ambient_f64_mul x y product?
+  return product.bits
+
+private fn matrix_sub_product lhs rhs -> raw
+  let zero x y result:f64
+  fp.from_bits zero 0
+  fp.from_bits x lhs
+  fp.from_bits y rhs
+  invoke subtract_product zero x y result ?
+  bits = result.bits
+  # The zero-initialized FFmpeg tap is a negative product. Preserve its
+  # product sign even when the selected rounding mode underflows to zero.
+  if !(bits & 0x7fffffffffffffff)
+    return (lhs ^ rhs ^ 0x8000000000000000) & 0x8000000000000000
+  return bits
+
+# Fold symmetric back or side speakers into the front pair or center.
+private fn surround_front to right surround encoding -> gain
+  half = 0x3fe6a09e667f3bcd
+  if to == 2 return gain_product(surround, half)?
+  if to >= 2 return 0
+  if encoding in [1, 2]
+    if encoding == 2
+      if to == right
+        half = 0x3ff3988e1409212e
+    if to == 0 return matrix_sub_product(surround, half)?
+    return gain_product(surround, half)?
+  if to == right return surround
+  return 0
+
+# Pick the coefficient for one input speaker and one output speaker.
+# The priority among available destinations follows FFmpeg's selected layout.
+# AVChannel numbers are FL/FR 0/1, FC 2, LFE 3, BL/BR 4/5, FLC/FRC 6/7,
+# BC 8, SL/SR 9/10 and top-front left/center/right 12/13/14.
+private fn matrix_weight from to input output center surround lfe encoding -> gain
+  one = 0x3ff0000000000000
+  half = 0x3fe6a09e667f3bcd
+  minus = input & (output ^ 0xffffffffffffffff)
+  if to == from
+    if to == 2
+      if minus & 3 return gain_product(center, 0x3ff6a09e667f3bcd)?
+    if to == 13
+      if minus & 4096 return gain_product(center, 0x3ff6a09e667f3bcd)?
+    return one
+  if !(minus & (1 << from)) return 0
+  if from == 2
+    if to < 2
+      if input & 3 return center
+      return half
+    return 0
+  if from < 2
+    if to == 2 return half
+    return 0
+  if from == 8
+    if output & 16
+      if to in [4, 5] return half
+      return 0
+    if output & 512
+      if to in [9, 10] return half
+      return 0
+    if output & 1
+      if to >= 2 return 0
+      if encoding in [1, 2]
+        scale = if minus & 528 then half else one
+        if to == 0 return matrix_sub_product(surround, scale)?
+        return gain_product(surround, scale)?
+      return gain_product(surround, half)?
+    if to == 2 return gain_product(surround, half)?
+    return 0
+  if from in [4, 5, 9, 10]
+    if from < 9
+      right = from - 4
+      if output & 256
+        if to == 8 return half
+        return 0
+      target = 9
+    else
+      right = from - 9
+      target = 4
+    if output & (1 << target)
+      if to != target + right return 0
+      if input & (1 << target) return half
+      return one
+    if output & 256
+      if to == 8 return half
+      return 0
+    if output & 1
+      if to >= 2 return 0
+    return surround_front(to, right, surround, encoding)?
+  if from in [6, 7]
+    if output & 1
+      if to == from - 6 return one
+      return 0
+    if to == 2 return half
+    return 0
+  if from in [12, 14]
+    if output & 8192
+      if to == 13 return half
+      return 0
+    if output & 1
+      if to != ((from - 12) >> 1) return 0
+      if input & 1 return half
+      return one
+    if to == 2 return half
+    return 0
+  if from == 3
+    if output & 4
+      if to == 2 return lfe
+      return 0
+    if to < 2 return gain_product(lfe, half)?
+  return 0
+
+# The FFmpeg layout adapter passes a 64-entry channel-number-to-input-index
+# map. Unnamed channels outside the original eighteen copy by identity.
+fn matrix_row indices:bytes edit dst:mutbytes input output to center surround lfe encoding big previous -> peak
+  let sum value result:f64
+  fp.from_bits sum 0
+  for from in 0..64
+    index = indices[from]?
+    if index < 64
+      raw = matrix_weight(from, to, input, output, center, surround, lfe, encoding)?
+      pos = index * 8
+      dst.u64(big)[pos] = raw
+      mag = raw & 0x7fffffffffffffff
+      fp.from_bits value mag
+      ambient_f64_add sum value result?
+      sum = result
+      drop(result)
+      drop raw, value
+  raw = sum.bits
+  # FFMAX(previous,sum) returns sum on unordered inputs.
+  cmp = f64_bits_ge(previous, raw)?
+  if cmp return previous
+  return raw
+
+# Each normalization pass visits the full 64 x 64 coefficient storage,
+# including repeated cells when the supplied row stride is shorter than 64.
+fn matrix_gain peak maxval volume -> divisor divide multiply
+  let limit maxcoef ratio:f64
+  magnitude = volume & 0x7fffffffffffffff
+  negative = 0
+  apply_volume = 0
+  if magnitude in 1..0x7ff0000000000001
+    if volume >> 63
+      negative = 1
+    else
+      apply_volume = 1
+  if negative
+    peakval = magnitude
+    goto scale
+  peakval = peak
+  larger = f64_bits_ge(maxval, peak)?
+  if larger return 0, 0, apply_volume
+  if (maxval & 0x7fffffffffffffff) > 0x7ff0000000000000 return 0, 0, apply_volume
+  if (peak & 0x7fffffffffffffff) > 0x7ff0000000000000 return 0, 0, apply_volume
+  scale:
+  fp.from_bits maxcoef peakval
+  fp.from_bits limit maxval
+  ambient_f64_div maxcoef limit ratio?
+  return ratio.bits, 1, apply_volume
+
+fn matrix_scale edit row:mutbytes bits multiply big
+  let x factor y:f64
+  fp.from_bits factor bits
+  for i in 0..64
+    pos = i * 8
+    raw = row.u64(big)[pos]
+    fp.from_bits x raw
+    if multiply
+      ambient_f64_mul x factor y?
+    else
+      ambient_f64_div x factor y?
+    raw = y.bits
+    row.u64(big)[pos] = raw
+    drop(y)

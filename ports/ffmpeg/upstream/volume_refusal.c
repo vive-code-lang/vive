@@ -1,10 +1,12 @@
-/* Link this probe in place of the Vive archive only in the negative control. */
+/* Override the checked sample-plane entry for the failure-path control. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "volume_vive.h"
 
-bool vive_volume_s16le(uint8_t *plane, size_t bytes, uint64_t gain, uint64_t *out)
+bool vive_volume_plane(const uint8_t *src, size_t src_bytes, uint8_t *dst, size_t bytes,
+                       uint64_t format, uint64_t big, uint64_t gain, uint64_t gain_bits,
+                       uint64_t rounding, uint64_t *out)
 {
     static unsigned calls;
     const char *mode = getenv("VIVE_VOLUME_PROBE");

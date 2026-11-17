@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libswresample/resample.c, Copyright (c) 2004–2012 Michael Niedermayer.
+import ../avutil/time/time.vive
+import ../../../core/std/signed_divmod.vive
+
+places: word
+arithmetic wrapping
+namespace swr
+
+fn plane_limits available capacity phases denominator distance -> source target
+  source = min(available, (0x3fffffffffffffff / phases) / denominator)
+  if distance return source, min(capacity, distance)
+  return source, capacity
+
+# The last eligible window must fit a full row of taps. The phase and
+# fractional numerator track position independently of the sample data.
+fn fir_count source target taps phases index fraction denominator increment -> count
+  end = (1 + source - taps) * phases
+  delta = (end - index) * denominator - fraction + increment - 1
+  divided, rest = signed_divmod(delta, increment)?
+  sext available divided 32
+  if available >> 63 return 0
+  return min(target, available)
+
+fn compensation ideal delta distance denominator -> increment step remainder
+  raw = ideal
+  if distance
+    scaled = ideal * delta
+    change, unused = signed_divmod(scaled, distance)?
+    raw -= change
+  sext inc raw 32
+  q, r = signed_divmod(inc, denominator)?
+  return inc, q, r
+
+fn delay buffered taps phases index numerator fraction rate base -> ticks
+  count = (buffered - (taps - 1) / 2) * phases - index
+  count = count * numerator - fraction
+  scale = rate * numerator * phases
+  return av_rescale_rnd(count, base, scale, 5)?
+
+fn out_bound buffered incoming phases index input_rate output_rate distance ideal increment -> capacity
+  count = (buffered + 2 + incoming) * phases - index
+  scale = input_rate * phases
+  rounded = av_rescale_rnd(count, output_rate, scale, 3)?
+  count = rounded + 2
+  if !distance return count
+  sign = 0x8000000000000000
+  if (count ^ sign) > 0x800000007fffffff return 0xffffffffffffffea
+  stretched, rest = signed_divmod(count * ideal - 1, increment)?
+  return max(count ^ sign, (stretched + 1) ^ sign) ^ sign

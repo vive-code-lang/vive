@@ -13,6 +13,7 @@
 #define POINT_OUT uint64_t *count, uint64_t *used, uint64_t *next, uint64_t *tail
 
 bool observed_swr_fir_integer(FIR_ARGS, uint64_t, uint64_t, OUTPUTS);
+bool observed_swr_fir_float(FIR_ARGS, uint64_t, uint64_t, uint64_t, OUTPUTS);
 bool observed_swr_fir_s16(FIR_ARGS, OUTPUTS);
 bool observed_swr_point(POINT_ARGS, POINT_OUT);
 
@@ -37,17 +38,14 @@ bool vive_swr_fir_s16(FIR_ARGS, OUTPUTS)
                                 frac, den, step, rem, linear, big, used, next, tail);
 }
 
-bool vive_swr_fir_integer(FIR_ARGS, uint64_t unit, uint64_t logical, OUTPUTS)
+static void record_fir(unsigned long ordinal, uint64_t frames, uint64_t n, uint64_t taps, uint64_t phases,
+                       uint64_t phase, uint64_t frac, uint64_t den, uint64_t step, uint64_t rem,
+                       uint64_t linear, uint64_t big, bool ok, OUTPUTS)
 {
-    static unsigned long calls;
-    unsigned long ordinal = ++calls;
-    nd = shorten(nd, "VIVE_SWR_SHORT_CALL", ordinal);
-    bool ok = observed_swr_fir_integer(src, ns, bank, nb, dst, nd, n, taps, stride,
-        phases, phase, frac, den, step, rem, linear, big, unit, logical, used, next, tail);
     FILE *stream = open_trace("VIVE_SWR_TRACE");
     if (stream) {
         fprintf(stream, "%lu %zu %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu %d %llu %llu %llu\n",
-                ordinal, ns / (size_t)unit, (unsigned long long)n, (unsigned long long)taps,
+                ordinal, (size_t)frames, (unsigned long long)n, (unsigned long long)taps,
                 (unsigned long long)phases, (unsigned long long)phase, (unsigned long long)frac,
                 (unsigned long long)den, (unsigned long long)step, (unsigned long long)rem,
                 (unsigned long long)linear, (unsigned long long)big, ok,
@@ -55,6 +53,29 @@ bool vive_swr_fir_integer(FIR_ARGS, uint64_t unit, uint64_t logical, OUTPUTS)
                 (unsigned long long)(ok ? *tail : 0));
         if (fclose(stream)) abort();
     }
+}
+
+bool vive_swr_fir_integer(FIR_ARGS, uint64_t unit, uint64_t logical, OUTPUTS)
+{
+    static unsigned long calls;
+    unsigned long ordinal = ++calls;
+    nd = shorten(nd, "VIVE_SWR_SHORT_CALL", ordinal);
+    bool ok = observed_swr_fir_integer(src, ns, bank, nb, dst, nd, n, taps, stride,
+        phases, phase, frac, den, step, rem, linear, big, unit, logical, used, next, tail);
+    record_fir(ordinal, ns / unit, n, taps, phases, phase, frac, den, step, rem, linear, big,
+               ok, used, next, tail);
+    return ok;
+}
+
+bool vive_swr_fir_float(FIR_ARGS, uint64_t unit, uint64_t logical, uint64_t layout, OUTPUTS)
+{
+    static unsigned long calls;
+    unsigned long ordinal = ++calls;
+    nd = shorten(nd, "VIVE_SWR_SHORT_CALL", ordinal);
+    bool ok = observed_swr_fir_float(src, ns, bank, nb, dst, nd, n, taps, stride,
+        phases, phase, frac, den, step, rem, linear, big, unit, logical, layout, used, next, tail);
+    record_fir(ordinal, ns / unit, n, taps, phases, phase, frac, den, step, rem, linear, big,
+               ok, used, next, tail);
     return ok;
 }
 

@@ -1,0 +1,156 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libswresample/rematrix_template.c, Copyright (C) 2011–2012 Michael Niedermayer.
+
+import ../../../../core/std/ambient_f32.vive
+import ../../../../core/std/ambient_f64.vive
+
+private ambient accumulate_f32 f32.expr x0 * x1 + x2
+private ambient accumulate_f64 f64.expr x0 * x1 + x2
+private ambient product_pair_f32 f32.expr x0 * x1 + x2 * x3
+private ambient product_pair_f64 f64.expr x0 * x1 + x2 * x3
+
+places: word
+arithmetic wrapping
+namespace swr
+
+# A row is a sequence of weighted planes. Keep an unrounded integer sum
+# until the entire row is available. Floating rows use the host's configured expression contraction.
+# first=1 starts with a single product; first=2 starts with +0 + product.
+fn matrix_accumulate src:bytes edit scratch:mutbytes samples mode coefficient first contract big
+  let af xf accf partialf resultf:f32, ad xd accd partiald resultd:f64
+  if mode == 3
+    fp.from_bits ad coefficient
+    for i in 0..samples
+      pos = i * 8
+      x = src.u64(big)[pos]?
+      fp.from_bits xd x
+      if first == 1
+        ambient_f64_mul xd ad accd?
+      else
+        accum = 0
+        if first == 0
+          accum = scratch.u64(big)[pos]?
+        fp.from_bits accd accum
+        if contract
+          invoke accumulate_f64 xd ad accd resultd ?
+        else
+          ambient_f64_mul xd ad partiald?
+          ambient_f64_add accd partiald resultd?
+          drop(partiald)
+        accd = resultd
+        drop(resultd)
+      scratch.u64(big)[pos] = accd.bits
+      drop xd, accd
+    return
+  if mode == 2
+    fp.from_bits af coefficient ?
+    for i in 0..samples
+      pos = i * 4
+      x = src.u32(big)[pos]?
+      fp.from_bits xf x ?
+      if first == 1
+        ambient_f32_mul xf af accf?
+      else
+        accum = 0
+        if first == 0
+          accum = scratch.u32(big)[pos]?
+        fp.from_bits accf accum ?
+        if contract
+          invoke accumulate_f32 xf af accf resultf ?
+        else
+          ambient_f32_mul xf af partialf?
+          ambient_f32_add accf partialf resultf?
+          drop(partialf)
+        accf = resultf
+        drop(resultf)
+      scratch.u32(big)[pos] = accf.bits
+      drop xf, accf
+    return
+  sext c coefficient 32
+  if mode == 4
+    sext c c 16
+  for i in 0..samples
+    if mode in [0, 4]
+      x = src.u16(big)[i * 2]?
+      sext x x 16
+    else
+      x = src.u32(big)[i * 4]?
+      sext x x 32
+    n = x * c
+    pos = i * 8
+    if first == 0
+      n += scratch.u64(big)[pos]?
+    scratch.u64(big)[pos] = n
+
+fn matrix_store scratch:bytes edit dst:mutbytes samples mode clip shift big
+  for i in 0..samples
+    if mode == 2
+      pos = i * 4
+      bits = scratch.u32(big)[pos]?
+      dst.u32(big)[pos] = bits
+    else
+      pos = i * 8
+      bits = scratch.u64(big)[pos]?
+      if mode == 3
+        dst.u64(big)[pos] = bits
+      else
+        exponent = 15
+        if mode == 4
+          if shift > 15
+            sext value bits 32
+            sar value value 31 64
+            goto halfword
+          exponent -= shift
+        value = bits + ((1 << exponent) >> 1)
+        if mode in [0, 4]
+          sext value value 32
+        sar value value exponent 64
+        if mode in [0, 4]
+          halfword:
+          if clip
+            if value + 32768 > 65535
+              sar sign value 63 64
+              value = sign ^ 32767
+          dst.u16(big)[i * 2] = value & 65535
+        else
+          dst.u32(big)[i * 4] = value & 0xffffffff
+
+# The first two products in an ordinary stereo or surround mix form one C
+# expression. Clang can contract either operation when its own target and
+# options permit. The packed binary32 prefix specifies two rounded products.
+fn matrix_pair a b:bytes edit scratch:mutbytes count mode ac bc split big
+  let cf df x y ax by result:f32, cd dd u v result64:f64
+  if !(mode in [2, 3])
+    matrix_accumulate(a, edit scratch, count, mode, ac, 1, 0, big)?
+    matrix_accumulate(b, edit scratch, count, mode, bc, 0, 0, big)?
+    return
+  if mode == 2
+    fp.from_bits cf ac ?
+    fp.from_bits df bc ?
+    for i in 0..count
+      pos = i * 4
+      raw = a.u32(big)[pos]?
+      fp.from_bits x raw ?
+      raw = b.u32(big)[pos]?
+      fp.from_bits y raw ?
+      if split
+        ambient_f32_mul x cf ax?
+        ambient_f32_mul y df by?
+        ambient_f32_add ax by result?
+        drop ax, by
+      else
+        invoke product_pair_f32 x cf y df result ?
+      scratch.u32(big)[pos] = result.bits
+      drop x, y, result
+    return
+  fp.from_bits cd ac
+  fp.from_bits dd bc
+  for i in 0..count
+    pos = i * 8
+    raw = a.u64(big)[pos]?
+    fp.from_bits u raw
+    raw = b.u64(big)[pos]?
+    fp.from_bits v raw
+    invoke product_pair_f64 u cd v dd result64 ?
+    scratch.u64(big)[pos] = result64.bits
+    drop u, v, result64

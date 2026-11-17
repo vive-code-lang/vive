@@ -4,6 +4,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+bool vive_swr_fir_layout(uint64_t, uint64_t, uint64_t *, uint64_t *);
+
 bool vive_swr_fir_s16(const uint8_t *source, size_t source_bytes,
                       const uint8_t *bank, size_t bank_bytes,
                       uint8_t *output, size_t output_bytes,
@@ -15,6 +17,10 @@ bool vive_swr_fir_integer(const uint8_t *, size_t, const uint8_t *, size_t, uint
                           uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
                           uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
                           uint64_t *, uint64_t *, uint64_t *);
+bool vive_swr_fir_float(const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t,
+                        uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
+                        uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
+                        uint64_t *, uint64_t *, uint64_t *);
 bool vive_swr_point(const uint8_t *, size_t, uint8_t *, size_t,
                     uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
                     uint64_t *, uint64_t *, uint64_t *, uint64_t *);

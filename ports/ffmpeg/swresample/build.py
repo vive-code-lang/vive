@@ -1,5 +1,6 @@
 """Build the pinned libswresample path, with optional test instrumentation."""
 import argparse
+from importlib import import_module
 import os
 from pathlib import Path
 import subprocess
@@ -7,7 +8,38 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / 'upstream'))
+sys.path.insert(1, str(HERE.parent))
 from build import CACHE, REPO, prepare
+from native_exports import export_sources
+
+ENGINE = {
+    'fir': ('swr_fir_s16',), 'integer': ('swr_fir_integer',), 'point': ('swr_point',),
+    'float': ('swr_fir_float',), 'dispatch': ('swr_fir_layout',),
+    'timing': ('swr_delay', 'swr_out_bound'),
+    'edges': ('swr_reflect',),
+}
+COMPONENTS = ('bank', 'engine', 'convert', 'dither', 'frame', 'rematrix', 'stream', 'soxr')
+SWR_PATCHES = tuple(f'../swresample/{component}/ffmpeg' for component in COMPONENTS)
+
+def component_roots(name, prefix=''):
+    roots = import_module(f'swresample.{name}.build').ROOTS
+    names = (entry for group in roots.values() for entry in group) if isinstance(roots, dict) else roots
+    return tuple(prefix + entry for entry in names)
+
+
+MATRIX_ROOTS = component_roots('rematrix', 'swr_matrix_')
+SWR_CONFIGURED_ROOTS = {'libswresample/rematrix': (('HAVE_X86ASM', 'swr_matrix_pack'),)}
+SWR_CALLERS = {
+    'libswresample/resample': (*ENGINE['integer'], *ENGINE['point'], *ENGINE['float'],
+                               *ENGINE['timing'], *ENGINE['edges'],
+                               *component_roots('bank'), *component_roots('engine')),
+    'libswresample/resample_dsp': ENGINE['dispatch'],
+    'libswresample/audioconvert': component_roots('convert'),
+    'libswresample/dither': component_roots('dither'),
+    'libswresample/swresample_frame': component_roots('frame'),
+    'libswresample/rematrix': tuple(r for r in MATRIX_ROOTS if r != 'swr_matrix_pack'),
+    'libswresample/swresample': component_roots('stream'),
+}
 
 FLAGS = ['--disable-everything', '--disable-autodetect', '--disable-doc', '--disable-debug',
          '--disable-ffplay', '--enable-ffmpeg', '--enable-ffprobe', '--enable-protocol=file,pipe',
@@ -18,17 +50,24 @@ FLAGS = ['--disable-everything', '--disable-autodetect', '--disable-doc', '--dis
 
 def library(out, native, runtime, cc, observed=False):
     out.mkdir(parents=True, exist_ok=True)
-    entries = [('fir', 'swr_fir_s16'), ('integer', 'swr_fir_integer'), ('point', 'swr_point')]
     objects = []
-    for module, entry in entries:
-        source = out / (entry + '.c')
-        with source.open('w') as stream:
-            subprocess.run([native, 'export', HERE / (module + '.vive'), entry, 'vive_' + entry],
-                           stdout=stream, check=True)
+    groups = [(HERE / (module + '.vive'), roots) for module, roots in ENGINE.items() if module != 'float']
+    sources = export_sources(native, out, groups)
+    grants = ('--trust-foreign-module', HERE / 'ambient.vive', '--trust-foreign-module', HERE / 'planes.vive')
+    sources += export_sources(native, out, [(HERE / 'float.vive', ENGINE['float'])], grants=grants)
+    traced = {'swr_point', 'swr_fir_s16', 'swr_fir_integer', 'swr_fir_float'}
+    for source in sources:
+        entry = source.stem
         obj = source.with_suffix('.o')
-        rename = [f'-Dvive_{entry}=observed_{entry}'] if observed else []
-        subprocess.run([cc, '-O3', '-std=c11', '-fPIC', *rename, '-I', runtime, '-c', source, '-o', obj], check=True)
+        rename = [f'-Dvive_{entry}=observed_{entry}'] if observed and entry in traced else []
+        # The scalar floating plane uses FFmpeg's native expression policy.
+        fp_flags = ['-fno-math-errno', '-fno-signed-zeros'] if entry == 'swr_fir_float' else []
+        subprocess.run([cc, '-O3', *fp_flags, '-std=c11', '-fPIC', *rename,
+                        '-I', runtime, '-c', source, '-o', obj], check=True)
         objects.append(obj)
+    for component in COMPONENTS:
+        installer = import_module(f'swresample.{component}.build')
+        objects.extend(installer.install(out, native, runtime, cc))
     if observed:
         obj = out / 'swr_trace.o'
         subprocess.run([cc, '-O2', '-std=c11', '-fPIC', '-c', HERE / 'trace.c', '-o', obj], check=True)
@@ -48,12 +87,19 @@ def build(out, mode, archive, native, runtime, cc, jobs):
     env = {**os.environ, 'GIT_CEILING_DIRECTORIES': str(out)}
     flags = [*FLAGS, '--cc=' + cc]
     if mode != 'stock':
-        patch = HERE / 'ffmpeg.patch'
-        if subprocess.run(['git', 'apply', '--reverse', '--check', patch], cwd=src, env=env, capture_output=True).returncode:
-            subprocess.run(['git', 'apply', '--check', patch], cwd=src, env=env, check=True)
+        patches = [HERE / 'ffmpeg.patch', *(HERE / component / 'ffmpeg.patch' for component in COMPONENTS)]
+        # Restore the patch inputs before applying the stack. For example,
+        # the filter bank and cursor both live in resample.c.
+        stock = out / 'src-stock'
+        prepare(stock, archive)
+        changed = subprocess.check_output(['git', 'apply', '--numstat', '-z', *patches],
+                                          cwd=src, env=env, text=True)
+        for filename in {row.split('\t', 2)[2] for row in changed.split('\0') if row}:
+            (src / filename).write_bytes((stock / filename).read_bytes())
+        for patch in patches:
             subprocess.run(['git', 'apply', patch], cwd=src, env=env, check=True)
         lib = library(out / ('link-' + mode), native, runtime, cc, mode == 'observed')
-        flags += ['--enable-version3', '--enable-libvive-swr', '--extra-cflags=-I' + str(HERE),
+        flags += ['--enable-version3', '--enable-libvive-swr', f'--extra-cflags=-I{HERE} -I{lib.parent}',
                   '--extra-ldflags=-L' + str(lib.parent)]
         # make cannot see a static archive supplied via configure's extralibs.
         for name in ('ffmpeg', 'ffprobe'):

@@ -4,7 +4,7 @@
    --enable-librsvg         enable SVG rasterization via librsvg [no]
    --enable-librubberband   enable rubberband needed for rubberband filter [no]
    --enable-librtmp         enable RTMP[E] support via librtmp [no]
-+  --enable-libvive-volume  use the checked Vive fixed S16 volume filter [no]
++  --enable-libvive-volume  use the checked Vive audio volume filter [no]
    --enable-libshaderc      enable runtime GLSL->SPIRV compilation via libshaderc [no]
    --enable-libshine        enable fixed-point MP3 encoding via libshine [no]
    --enable-libsmbclient    enable Samba protocol via libsmbclient [no]
@@ -26,39 +26,28 @@
  enabled libvo_amrwbenc    && { check_pkg_config libvo_amrwbenc vo-amrwbenc vo-amrwbenc/enc_if.h E_IF_init ||
 --- a/libavfilter/af_volume.c
 +++ b/libavfilter/af_volume.c
-@@ -32,6 +32,10 @@
- #include "libavutil/mem.h"
- #include "libavutil/opt.h"
- #include "libavutil/replaygain.h"
+@@ -90,4 +90,7 @@
+ AVFILTER_DEFINE_CLASS(volume);
+ 
++#if CONFIG_LIBVIVE_VOLUME
++#include <avfilter/volume/volume_adapter.h>
++#else
+ static int set_expr(AVExpr **pexpr, const char *expr, void *log_ctx)
+ {
+@@ -441,4 +444,6 @@
+ }
+ 
++#endif
 +
+ static const AVFilterPad avfilter_af_volume_inputs[] = {
+     {
+--- a/libavfilter/af_volume.h
++++ b/libavfilter/af_volume.h
+@@ -86,4 +86,7 @@
+                           int volume);
+     int samples_align;
 +#if CONFIG_LIBVIVE_VOLUME
-+#include "volume_plane.h"
++    int s32_rounding;
 +#endif
+ } VolumeContext;
  
- #include "audio.h"
- #include "avfilter.h"
-@@ -412,6 +416,24 @@
-             plane_samples = FFALIGN(nb_samples * vol->channels, vol->samples_align);
- 
-         if (vol->precision == PRECISION_FIXED) {
-+#if CONFIG_LIBVIVE_VOLUME
-+            if (av_get_packed_sample_fmt(buf->format) == AV_SAMPLE_FMT_S16 &&
-+                vol->replaygain == REPLAYGAIN_DROP) {
-+                size_t samples = nb_samples;
-+                if (!av_sample_fmt_is_planar(buf->format))
-+                    samples *= vol->channels;
-+                for (p = 0; p < vol->planes; p++) {
-+                    ret = vive_volume_plane(out_buf->extended_data[p], buf->extended_data[p],
-+                                            samples, vol->volume_i);
-+                    if (ret < 0) {
-+                        if (out_buf != buf)
-+                            av_frame_free(&out_buf);
-+                        av_frame_free(&buf);
-+                        return ret;
-+                    }
-+                }
-+            } else
-+#endif
-             for (p = 0; p < vol->planes; p++) {
-                 vol->scale_samples(out_buf->extended_data[p],
-                                    buf->extended_data[p], plane_samples,

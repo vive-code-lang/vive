@@ -1,0 +1,101 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 libswresample/swresample.c, copyright 2011–2013 Michael Niedermayer.
+
+places: word
+arithmetic wrapping
+
+extern c audio_layout audio -> channels width planar cap = ff_vive_swr_audio_layout
+extern c snapshot dest src = ff_vive_swr_clone
+extern c source_planar audio -> planar = ff_vive_swr_is_planar
+extern c allocate audio stride channels -> allocated = ff_vive_swr_audio_allocate
+extern c place_channel audio channel offset = ff_vive_swr_place_channel
+extern c copy_plane dest dest_channel src src_channel count = ff_vive_swr_copy_bytes
+extern c release_data audio = ff_vive_swr_release_data
+extern c set_capacity audio cap = ff_vive_swr_set_capacity
+extern c channels_of audio -> table = ff_vive_swr_channel_array
+extern c clear_channels audio = ff_vive_swr_clear_channels
+extern c transfer_pointer dest channel src src_channel offset = ff_vive_swr_transfer_pointer
+extern c table_copy dest src channels = ff_vive_swr_table_copy
+
+# Both layouts allocate one slab. Only planar data has independently aligned
+# rows. The packed channel pointers are one sample component apart.
+fn swr_stream_reserve audio old samples invalid no_memory -> result
+  let channels width planar cap
+  channels, width, planar, cap = audio_layout(audio)?
+  if samples >> 63 return invalid
+  if samples > ((1073741823 / width) / channels) return invalid
+  if cap >= samples return 0
+  size = samples * 2
+  stride = (size * width + 31) & 0xffffffffffffffe0
+  snapshot(old, audio)?
+  made = allocate(audio, stride, channels)?
+  if made == 0 return no_memory
+  select.eq step planar 0 width stride
+  index = 0
+  length = cap * width
+  while index < channels
+    place_channel(audio, index, index * step)?
+    if cap
+      if planar
+        copy_plane(audio, index, old, index, length)?
+    index += 1
+  if cap
+    if planar == 0
+      copy_plane(audio, 0, old, 0, length * channels)?
+  release_data(old)?
+  set_capacity(audio, size)?
+  return 1
+
+fn swr_stream_copy dest src count
+  let channels width planar cap
+  channels, width, planar, cap = audio_layout(dest)?
+  length = count * width
+  if planar == 0
+    copy_plane(dest, 0, src, 0, length * channels)?
+    return
+  index = 0
+  while index < channels
+    copy_plane(dest, index, src, index, length)?
+    index += 1
+
+fn swr_stream_fill dest supplied
+  if supplied == 0
+    clear_channels(dest)?
+    return
+  let channels width planar cap
+  channels, width, planar, cap = audio_layout(dest)?
+  table = channels_of(dest)?
+  if planar
+    table_copy(table, supplied, channels)?
+    return
+  index = 0
+  while index < channels
+    transfer_pointer(table, index, supplied, 0, index * width)?
+    index += 1
+
+fn swr_stream_unfill src supplied
+  let channels width planar cap
+  channels, width, planar, cap = audio_layout(src)?
+  table = channels_of(src)?
+  select.eq count planar 0 1 channels
+  table_copy(supplied, table, count)?
+
+# Input and output descriptors can alias. With a packed buffer, retain its
+# original base pointer until every other channel's new offset is established.
+fn swr_stream_offset dest src count
+  let channels width planar cap
+  channels, width, planar, cap = audio_layout(dest)?
+  from = channels_of(src)?
+  to = channels_of(dest)?
+  planar = source_planar(src)?
+  if planar
+    index = 0
+    while index < channels
+      transfer_pointer(to, index, from, index, count * width)?
+      index += 1
+    return
+  index = channels
+  base = count * channels
+  while index
+    index -= 1
+    transfer_pointer(to, index, from, 0, (base + index) * width)?

@@ -1,0 +1,149 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 libswresample/swresample.c, copyright 2011–2013 Michael Niedermayer.
+import ../../../../core/std/signed_divmod.vive
+import ../../../../core/std/ambient_f32.vive
+import ../../../../core/std/ambient_f64.vive
+import ../../../../core/std/native/float_to_int.vive
+import ../../../../core/std/ieee_bits.vive
+
+places: word
+arithmetic wrapping
+
+extern c query_state ctx -> filter supports count rate = ff_vive_swr_query_state
+extern c native_delay ctx base -> value = ff_vive_swr_backend_delay
+extern c native_limit ctx samples -> limit = ff_vive_swr_backend_limit
+extern c can_compensate ctx -> supported = ff_vive_swr_can_compensate
+extern c start_filter ctx -> code = ff_vive_swr_start_filter
+extern c compensate ctx delta distance -> code = ff_vive_swr_backend_compensate
+
+fn swr_stream_delay ctx base -> value
+  let filter supports count rate quotient remainder
+  filter, supports, count, rate = query_state(ctx)?
+  if filter return native_delay(ctx, base)?
+  scaled = count * base + (rate >> 1)
+  signed_divmod scaled rate quotient remainder ?
+  return quotient
+
+fn swr_stream_limit ctx samples invalid unsupported -> value
+  let filter supports count rate
+  if samples >> 63 return invalid
+  filter, supports, count, rate = query_state(ctx)?
+  if filter
+    if supports == 0 return unsupported
+    bound = native_limit(ctx, samples)?
+    if bound <= 2147483647 return bound
+    if bound >> 63 return bound
+    return invalid
+  word = count + samples
+  sext value word 32
+
+fn swr_stream_set_compensation ctx delta distance invalid -> status
+  let filter supports count rate
+  if ctx == 0 return invalid
+  if distance >> 63 return invalid
+  if distance == 0
+    if delta != 0 return invalid
+  filter, supports, count, rate = query_state(ctx)?
+  if filter == 0
+    code = start_filter(ctx)?
+    if code >> 63 return code
+  supported = can_compensate(ctx)?
+  if supported == 0 return invalid
+  return compensate(ctx, delta, distance)?
+
+extern c time_state ctx -> first pts input_rate output_rate pending = ff_vive_swr_time_state
+extern c time_config ctx -> minimum hard duration maximum = ff_vive_swr_time_config
+extern c initialize_pts ctx pts = ff_vive_swr_initialize_pts
+extern c time_commit ctx pts = ff_vive_swr_set_pts
+extern c handle_drift ctx samples inject -> code = ff_vive_swr_handle_drift
+extern c drift_error ctx seconds = ff_vive_swr_drift_error
+extern c soft_drift ctx seconds comp duration = ff_vive_swr_soft_drift
+
+private fn widen raw -> result:f64
+  let narrow:f32
+  fp.from_bits narrow raw ?
+  result = ambient_f64_from_f32(narrow)?
+
+private fn greater left right -> yes
+  if left == right return 0
+  if ((left | right) & 0x7fffffffffffffff) == 0 return 0
+  return f64_bits_ge(left, right)?
+
+# FFmpeg computes the drift in binary64. The duration expression, av_clipf
+# limits and final product are binary32, including the signed sample count
+# conversion used by the public compensation callback.
+private fn soft_window seconds maximum duration input_rate output_rate -> correction frames
+  let length_bits delta_bits
+  let a b scale time clipped product:f32, delta x lo hi:f64
+  fp.from_bits delta seconds
+  fp.from_bits a maximum ?
+  if maximum >> 31
+    b = ambient_f32_from_u32(input_rate)?
+    b = -b
+    a = ambient_f32_div(a, b)?
+  hi = ambient_f64_from_f32(a)?
+  lo = -hi
+  clipped = ambient_f32_from_f64(delta)?
+  x = ambient_f64_from_f32(clipped)?
+  if greater(lo.bits, x.bits)?
+    clipped = -a
+  if greater(x.bits, hi.bits)?
+    clipped = a
+  fp.from_bits time duration ?
+  scale = ambient_f32_from_u32(output_rate)?
+  product = ambient_f32_mul(scale, time)?
+  length_bits = native_f32_trunc_i32(product)?
+  sext frame_count length_bits 32
+  scale = ambient_f32_from_i32(frame_count)?
+  product = ambient_f32_mul(clipped, scale)?
+  delta_bits = native_f32_trunc_i32(product)?
+  sext signed_delta delta_bits 32
+  return signed_delta, frame_count
+
+fn swr_stream_next_pts ctx timestamp -> result
+  let first pts input_rate output_rate pending minimum hard duration maximum correction frames
+  let delta_f rate_f seconds_d bound:f64
+  first, pts, input_rate, output_rate, pending = time_state(ctx)?
+  if timestamp == 0x8000000000000000 return pts
+  if first == 0x8000000000000000
+    initialize_pts(ctx, timestamp)?
+    first = pts = timestamp
+  base = input_rate * output_rate
+  latency = swr_stream_delay(ctx, base)?
+  current = timestamp - latency
+  minimum, hard, duration, maximum = time_config(ctx)?
+  if minimum >= 0x7f7fffff
+    if minimum <= 0x7f800000
+      time_commit(ctx, current)?
+      return current
+  delta = current - pts + pending * input_rate
+  delta_f = ambient_f64_from_i64(delta)?
+  rate_f = ambient_f64_from_i64(base)?
+  seconds_d = ambient_f64_div(delta_f, rate_f)?
+  seconds = seconds_d.bits
+  magnitude = seconds & 0x7fffffffffffffff
+  bound = widen(minimum)?
+  guard greater(magnitude, bound.bits)? else done
+  if pts != first
+    bound = widen(hard)?
+    guard greater(magnitude, bound.bits)? else soft
+  if delta != 0
+    if delta < 0x8000000000000000
+      amount = delta / output_rate
+      code = handle_drift(ctx, amount, 1)?
+      goto logged
+  amount = (0 - delta) / input_rate
+  code = handle_drift(ctx, amount, 0)?
+  logged:
+  if code >> 63
+    drift_error(ctx, seconds)?
+  goto reload
+  soft:
+  guard (duration & 0x7fffffff) != 0, (maximum & 0x7fffffff) != 0 else done
+  correction, frames = soft_window(seconds, maximum, duration, input_rate, output_rate)?
+  soft_drift(ctx, seconds, correction, frames)?
+  reload:
+  drop first, pts, input_rate, output_rate, pending
+  time_state ctx first pts input_rate output_rate pending ?
+  done:
+  return pts

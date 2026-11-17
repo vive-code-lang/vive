@@ -7,11 +7,13 @@ arithmetic wrapping
 # Its caller translates that domain error before advancing any host buffer.
 namespace swr
 
-fn fir_window src bank:bytes dst:mutbytes count taps stride phases phase fraction denom step remainder linear big unit logical -> source start
+fn fir_window src bank:bytes dst:mutbytes count taps stride phases phase fraction denom step remainder linear big unit logical lanes -> source start
   guard !(unit in [2, 4]) else sizes
   guard unit == 8
   sizes:
   guard logical <= 1, count <= 0x7fffffff, 0 < taps, taps <= stride, stride <= 0x7fffffff
+  covered = ((taps - 1) / lanes + 1) * lanes
+  guard covered <= stride
   guard 0 < phases
   static for field in [phases, phase, denom]
     guard field <= 0x7fffffff
@@ -26,7 +28,7 @@ fn fir_window src bank:bytes dst:mutbytes count taps stride phases phase fractio
   q = movement / denom
   movement = last * step + phase + q
   last = movement / phases
-  need = last + taps
+  need = last + covered
   n = src.len
   n = n / unit
   guard need <= n

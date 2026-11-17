@@ -1,0 +1,294 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 libswresample/swresample.c, copyright 2011–2013 Michael Niedermayer.
+import ../../avutil/samplefmt/format.vive
+import ../../../../core/std/ieee_bits.vive
+import ../../../../core/std/ambient_f32.vive
+import ../../../../core/std/ambient_f64.vive
+
+import lifetime.vive
+
+places: word
+arithmetic wrapping
+
+private fn choose_format requested input output same_rate matrix forced engine -> format
+  if requested != 0xffffffffffffffff return requested
+  let in_width in_planar in_alt out_width out_planar out_alt
+  sample_info input in_width in_planar in_alt ?
+  sample_info output out_width out_planar out_alt ?
+  if same_rate
+    if in_width <= 2
+      if out_width <= 2 return 6
+  if in_width + out_width <= 3 return 6
+  if same_rate
+    if matrix == 0
+      if forced == 0
+        if in_width <= 2 return 6
+        if engine != 1
+          select.eq i in_planar 0 in_alt input
+          select.eq o out_planar 0 out_alt output
+          if i == 7
+            if o == 7 return 7
+  if in_width <= 4 return 8
+  return 9
+
+# FFmpeg divides channel counts as integers and rates as binary32. The
+# subtraction of 1.0 on each side then compares exactly equivalent quantities.
+private fn rate_first output_channels used_channels output_rate input_rate -> first
+  let ratio limit:f64, a b divided:f32
+  whole = output_channels / used_channels
+  limit = ambient_f64_from_u32(whole)?
+  a = ambient_f32_from_u32(output_rate)?
+  b = ambient_f32_from_u32(input_rate)?
+  divided = ambient_f32_div(a, b)?
+  ratio = ambient_f64_from_f32(divided)?
+  reached = f64_bits_ge(limit.bits, ratio.bits)?
+  return reached == 0
+
+extern c init_clocks ctx -> sample_stamp first current async minimum maximum = ff_vive_swr_init_clocks
+extern c publish_clocks ctx first current async minimum maximum = ff_vive_swr_publish_clocks
+
+private fn init_timestamps ctx input_rate output_rate
+  let sample_stamp first current async minimum maximum
+  let a max_rate:f32, arate irate ratio:f64
+  sample_stamp, first, current, async, minimum, maximum = init_clocks(ctx)?
+  if sample_stamp == 0x8000000000000000
+    first = sample_stamp
+    goto asynchronous
+  if (async & 0x7fffffff) == 0
+    if minimum >= 0x7effffff
+      if minimum <= 0x7f800000
+        async = 0x3f800000
+  if first == 0x8000000000000000
+    first = current = sample_stamp * output_rate
+  asynchronous:
+  if (async & 0x7fffffff) != 0
+    if minimum >= 0x7effffff
+      if minimum <= 0x7f800000
+        minimum = 0x3a83126f
+    fp.from_bits a async ?
+    arate = ambient_f64_from_f32(a)?
+    # 1.0001 is a binary64 literal in the original option expression.
+    if arate.bits > 0x3ff00068db8bac71
+      if arate.bits <= 0x7ff0000000000000
+        irate = ambient_f64_from_u32(input_rate)?
+        ratio = ambient_f64_div(arate, irate)?
+        max_rate = ambient_f32_from_f64(ratio)?
+        maximum = max_rate.bits
+  publish_clocks(ctx, first, current, async, minimum, maximum)?
+
+extern c given ctx -> input output in_rate out_rate = ff_vive_swr_init_given
+extern c layouts ctx -> user_in user_out user_used active_in active_out active_used = ff_vive_swr_layouts
+extern c layout_info layout -> valid count order = ff_vive_swr_layout_info
+extern c layout_check ctx layout kind -> value = ff_vive_swr_layout_check
+extern c layout_copy dest src -> value = ff_vive_swr_layout_copy
+extern c layout_reset layout = ff_vive_swr_layout_reset
+extern c layout_default layout channels = ff_vive_swr_layout_default
+extern c layout_compare left right -> different = ff_vive_swr_layout_compare
+extern c channel_counts ctx inc outc = ff_vive_swr_channel_counts
+extern c setup_options ctx -> requested engine volume custom flags = ff_vive_swr_setup_options
+extern c setup_defaults ctx = ff_vive_swr_setup_defaults
+extern c setup_engine ctx engine = ff_vive_swr_setup_engine
+extern c select_internal ctx internal rematrix = ff_vive_swr_select_internal
+extern c diagnostic ctx kind arg = ff_vive_swr_init_diagnostic
+extern c open_filter ctx -> success = ff_vive_swr_open_filter
+extern c close_filter ctx = ff_vive_swr_close_filter
+extern c base_planes ctx -> input output queue silence drop_temp = ff_vive_swr_base_planes
+extern c work_planes ctx -> post mid pre = ff_vive_swr_work_planes
+extern c clone dest src = ff_vive_swr_clone
+extern c set_channels audio count = ff_vive_swr_set_channels
+extern c setup_dither ctx -> result = ff_vive_swr_setup_dither
+extern c dither_kind ctx -> method = ff_vive_swr_dither_kind
+extern c dither_planes ctx -> temp noise = ff_vive_swr_noise_buffers
+extern c noise_float ctx = ff_vive_swr_noise_float
+extern c channel_map ctx -> map = ff_vive_swr_channel_map
+extern c new_converter ctx which dest src channels map -> exists = ff_vive_swr_new_converter
+extern c setup_matrix ctx -> code = ff_vive_swr_setup_matrix
+extern c set_order ctx first = ff_vive_swr_set_order
+
+# AVChannelLayout owns its custom maps. Each copy/default/release stays a
+# native libavutil operation. The ordering and the choice of layouts live here.
+fn swr_stream_init ctx available_soxr invalid nomem -> result
+  let input output in_rate out_rate user_in user_out user_used active_in active_out active_used
+  let valid inc outc used order requested engine volume custom flags
+  let in_audio out_audio queue silence drop_temp post mid pre temp noise
+  swr_stream_clear ctx ?
+  input, output, in_rate, out_rate = given(ctx)?
+  if input >= 12
+    diagnostic(ctx, 0, input)?
+    return invalid
+  if output >= 12
+    diagnostic(ctx, 1, output)?
+    return invalid
+  if in_rate == 0
+    diagnostic(ctx, 2, in_rate)?
+    return invalid
+  if in_rate >> 63
+    diagnostic(ctx, 2, in_rate)?
+    return invalid
+  if out_rate == 0
+    diagnostic(ctx, 3, out_rate)?
+    return invalid
+  if out_rate >> 63
+    diagnostic(ctx, 3, out_rate)?
+    return invalid
+  user_in, user_out, user_used, active_in, active_out, active_used = layouts(ctx)?
+  valid, inc, order = layout_info(user_in)?
+  drop valid, order
+  valid, outc, order = layout_info(user_out)?
+  drop valid, order
+  channel_counts(ctx, inc, outc)?
+  code = layout_check(ctx, user_in, 0)?
+  if code != 0 return invalid
+  code = layout_check(ctx, user_out, 1)?
+  if code != 0 return invalid
+  a = layout_copy(active_in, user_in)?
+  b = layout_copy(active_out, user_out)?
+  c = layout_copy(active_used, user_used)?
+  code = a | b | c
+  if code >> 63 return code
+  setup_defaults(ctx)?
+  requested, engine, volume, custom, flags = setup_options(ctx)?
+  if engine != 0
+    if engine != 1
+      diagnostic(ctx, 4, 0)?
+      return invalid
+    if available_soxr == 0
+      diagnostic(ctx, 4, 0)?
+      return invalid
+  setup_engine(ctx, engine)?
+  valid, used, order = layout_info(active_used)?
+  if valid == 0
+    layout_default(active_used, inc)?
+  drop valid, used, order
+  valid, used, order = layout_info(active_used)?
+  if used != inc
+    layout_reset(active_in)?
+  if order == 0
+    layout_default(active_used, used)?
+  drop valid, order
+  valid, active_count, order = layout_info(active_in)?
+  if order == 0
+    code = layout_copy(active_in, active_used)?
+    if code >> 63 return code
+  drop valid, order
+  valid, active_out_count, order = layout_info(active_out)?
+  if order == 0
+    layout_default(active_out, outc)?
+  matrix = layout_compare(active_out, active_in)?
+  if volume != 0x3f800000
+    matrix = 1
+  if custom
+    matrix = 1
+  forced = flags & 1
+  format = choose_format(requested, input, output, in_rate == out_rate, matrix, forced, engine)?
+  select_internal(ctx, format, matrix)?
+  if !(format in [6, 7, 8, 9, 11])
+    diagnostic(ctx, 5, format)?
+    return invalid
+  in_audio, out_audio, queue, silence, drop_temp = base_planes(ctx)?
+  swr_stream_audio_format in_audio input ?
+  swr_stream_audio_format out_audio output ?
+  init_timestamps(ctx, in_rate, out_rate)?
+  filter = 0
+  if in_rate != out_rate
+    filter = 1
+  if forced
+    filter = 1
+  if filter
+    # S64P is a valid conversion format, but no built-in resampling kernel
+    # accepts it. Its native backend asserts if asked to construct that bank.
+    if format == 11
+      diagnostic(ctx, 7, format)?
+      code = invalid
+      goto failed
+    made = open_filter(ctx)?
+    if made == 0
+      diagnostic(ctx, 6, 0)?
+      return nomem
+    goto check_layout
+  close_filter(ctx)?
+  check_layout:
+  drop valid, order
+  valid, active_in_count, order = layout_info(active_in)?
+  if inc == 0
+    inc = active_in_count
+  input_order = order
+  drop valid, used, order
+  valid, used, order = layout_info(active_used)?
+  if valid == 0
+    layout_default(active_used, inc)?
+    drop valid, used, order
+    valid, used, order = layout_info(active_used)?
+  drop valid, active_out_count, order
+  valid, active_out_count, order = layout_info(active_out)?
+  if outc == 0
+    outc = active_out_count
+  channel_counts(ctx, inc, outc)?
+  if inc == 0
+    diagnostic(ctx, 8, 0)?
+    code = invalid
+    goto failed
+  if input_order
+    if used != active_in_count
+      diagnostic(ctx, 9, used)?
+      code = invalid
+      goto failed
+  if input_order == 0
+    goto unspecified
+  if order != 0
+    goto prepare
+  unspecified:
+  if used != outc
+    if custom == 0
+      diagnostic(ctx, 10, 0)?
+      code = invalid
+      goto failed
+  prepare:
+  first = rate_first(outc, used, out_rate, in_rate)?
+  set_order(ctx, first)?
+  clone(queue, in_audio)?
+  clone(silence, in_audio)?
+  clone(drop_temp, out_audio)?
+  code = setup_dither(ctx)?
+  if code >> 63
+    goto failed
+  method = dither_kind(ctx)?
+  map = channel_map(ctx)?
+  if (filter | matrix | map | method) == 0
+    ignored = new_converter(ctx, 0, output, input, inc, 0)?
+    return 0
+  left = new_converter(ctx, 1, format, input, used, map)?
+  right = new_converter(ctx, 2, output, format, outc, 0)?
+  if (left & right) == 0
+    code = nomem
+    goto failed
+  post, mid, pre = work_planes(ctx)?
+  clone(post, in_audio)?
+  clone(mid, in_audio)?
+  clone(pre, out_audio)?
+  if map
+    set_channels(post, used)?
+    set_channels(mid, used)?
+    if filter
+      set_channels(queue, used)?
+  if first == 0
+    set_channels(mid, outc)?
+    if filter
+      set_channels(queue, outc)?
+  static for audio in [post, mid, pre]
+    swr_stream_audio_format audio format ?
+  if filter
+    swr_stream_audio_format queue format ?
+  temp, noise = dither_planes(ctx)?
+  clone(noise, pre)?
+  clone(temp, pre)?
+  if method > 64
+    noise_float(ctx)?
+  if (matrix | method) != 0
+    code = setup_matrix(ctx)?
+    if code >> 63
+      goto failed
+  return 0
+  failed:
+  swr_stream_clear ctx ?
+  return code

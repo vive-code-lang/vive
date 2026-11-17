@@ -1,8 +1,9 @@
-"""Build the pinned FFmpeg volume filter, stock or with checked S16 scaling."""
+"""Build the registered FFmpeg volume filter or its stock control."""
 
 import argparse
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 
@@ -11,23 +12,33 @@ PORT = HERE.parent
 CORE = PORT.parents[1] / "core"
 sys.path.insert(0, str(HERE))
 from build import CACHE, prepare
+sys.path.insert(0, str(PORT))
+from avutil.local_exports import archive_exports
 
 OUT = CACHE / "vive-volume-substitution"
+MODULE = PORT / "avfilter/volume"
+CONTROL_ROOTS = ("volume_formats", "volume_init_expr", "volume_configure", "volume_command", "volume_control_frame")
+VOLUME_ROOTS = ("volume_plane", "volume_frame", *CONTROL_ROOTS)
+PCM = "pcm_u8,pcm_s16le,pcm_s32le,pcm_f32le,pcm_f64le"
 BASE = ["--disable-everything", "--disable-autodetect", "--disable-doc", "--disable-debug",
-        "--disable-ffprobe", "--disable-ffplay", "--enable-ffmpeg", "--enable-protocol=file,pipe",
-        "--enable-demuxer=pcm_s16le,wav", "--enable-muxer=pcm_s16le,wav,framecrc",
-        "--enable-decoder=pcm_s16le", "--enable-encoder=pcm_s16le",
-        "--enable-filter=volume,aformat,aresample,asetnsamples,ashowinfo,asplit,anull"]
+        "--disable-network", "--disable-ffprobe", "--disable-ffplay", "--enable-ffmpeg", "--enable-protocol=file,pipe",
+        "--enable-demuxer=" + PCM + ",wav", "--enable-muxer=" + PCM + ",wav,framecrc",
+        "--enable-decoder=" + PCM, "--enable-encoder=" + PCM,
+        "--enable-filter=volume,aformat,aresample,asetnsamples,ashowinfo,asplit,anull,asendcmd"]
 
 
 def library(link, compiler, cc, volume_source):
-    link.mkdir(exist_ok=True)
-    with (link / "volume.c").open("w") as stream:
-        subprocess.run([compiler, "export", volume_source, "volume_s16le", "vive_volume_s16le"],
-                       stdout=stream, check=True)
-    subprocess.run([cc, "-std=c11", "-O3", "-fPIC", "-I", CORE / "runtime", "-c", link / "volume.c",
-                    "-o", link / "volume.o"], check=True)
-    subprocess.run(["ar", "rcs", link / "libvive_volume.a", link / "volume.o"], check=True)
+    headers = link / "avfilter/volume"
+    headers.mkdir(parents=True, exist_ok=True)
+    for name in ("control.h", "control_adapter.h", "volume_adapter.h", "rounding.h"):
+        shutil.copyfile(MODULE / name, headers / name)
+    shutil.copyfile(HERE / "volume_vive.h", link / "volume_vive.h")
+    real32, real64 = (CORE / "std" / f"ambient_f{size}.vive" for size in (32, 64))
+    roots = [(volume_source, ("volume_s16le", "volume_plane"), (real32, real64)),
+             (MODULE / "frame.vive", ("volume_frame",), (MODULE / "frame.vive", real64)),
+             (MODULE / "control.vive", CONTROL_ROOTS, (MODULE / "control.vive", real32, real64))]
+    return archive_exports(link, compiler, CORE / "runtime", cc, "volume_vive.h",
+                           "libvive_volume.a", roots, flags=("-O3", "-fno-fast-math"))
 
 
 def build(out, archive, mode, compiler, cc, jobs, volume_source, fate=False):
@@ -36,7 +47,7 @@ def build(out, archive, mode, compiler, cc, jobs, volume_source, fate=False):
     prepare(src, archive)
     target.mkdir(exist_ok=True)
     env = {**os.environ, "GIT_CEILING_DIRECTORIES": str(out)}
-    flags = list(BASE)
+    flags = [*BASE, f"--cc={cc}"]
     if fate:
         flags += ["--enable-filter=aperms", "--enable-encoder=rawvideo", "--enable-protocol=md5"]
     if mode == "vive":
@@ -47,7 +58,7 @@ def build(out, archive, mode, compiler, cc, jobs, volume_source, fate=False):
                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode:
             subprocess.run(["git", "apply", patch], cwd=src, env=env, check=True)
         (src / "libavfilter/af_volume.c").touch()
-        flags += ["--enable-version3", "--enable-libvive-volume", f"--extra-cflags=-I{HERE}",
+        flags += ["--enable-version3", "--enable-libvive-volume", f"--extra-cflags=-I{link}",
                   f"--extra-ldflags=-L{link}"]
     subprocess.run([src / "configure", *flags], cwd=target, env=env, check=True)
     subprocess.run(["make", f"-j{jobs}", "ffmpeg"], cwd=target, env=env, check=True)

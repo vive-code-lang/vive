@@ -4,7 +4,7 @@
    --enable-libsmbclient    enable Samba protocol via libsmbclient [no]
    --enable-libsnappy       enable Snappy compression, needed for hap encoding [no]
    --enable-libsoxr         enable Include libsoxr resampling [no]
-+  --enable-libvive-swr     use checked Vive for point and integer polyphase resampling [no]
++  --enable-libvive-swr     use checked Vive for audio conversion and resampling [no]
    --enable-libspeex        enable Speex de/encoding via libspeex [no]
    --enable-libsrt          enable Haivision SRT protocol via libsrt [no]
    --enable-libssh          enable SFTP protocol via libssh [no]
@@ -41,86 +41,28 @@
  #include "libavutil/mem.h"
  #include "resample.h"
 +#if CONFIG_LIBVIVE_SWR
-+#include "vive_swr.h"
++#include "swr_engine.h"
 +#endif
  
  /**
   * builds a polyphase filterbank.
-@@ -357,6 +360,24 @@
-     *consumed = 0;
+--- a/libswresample/resample_dsp.c
++++ b/libswresample/resample_dsp.c
+@@ -27,6 +27,9 @@
  
-     if (c->filter_length == 1 && c->phase_count == 1) {
+ #include "resample.h"
+ 
 +#if CONFIG_LIBVIVE_SWR
-+        uint64_t count = 0, used, next, frac;
-+        if (dst_size && src_size) {
-+            for (i = 0; i < dst->ch_count; i++) {
-+                if (!vive_swr_point(src->ch[i], (size_t)src_size * c->felem_size,
-+                                    dst->ch[i], (size_t)dst_size * c->felem_size,
-+                                    src_size, dst_size, c->felem_size, c->index, c->frac,
-+                                    c->src_incr, c->dst_incr, &count, &used, &next, &frac))
-+                    return AVERROR_EXTERNAL;
-+            }
-+            c->index = next;
-+            c->frac = frac;
-+            if (used > src_size)
-+                return AVERROR(EINVAL);
-+            *consumed = used;
-+        }
-+        dst_size = count;
++#include "float_layouts.h"
 +#else
-         int64_t index2= (1LL<<32)*c->frac/c->src_incr + (1LL<<32)*c->index + 1;
-         int64_t incr= (1LL<<32) * c->dst_incr / c->src_incr + 1;
-         int new_size = (src_size * (int64_t)c->src_incr - c->frac + c->dst_incr - 1) / c->dst_incr;
-@@ -375,6 +396,7 @@
-                 }
-             }
-         }
+ #define TEMPLATE_RESAMPLE_S16
+ #include "resample_template.c"
+ #undef TEMPLATE_RESAMPLE_S16
+@@ -76,3 +79,4 @@
+     swri_resample_dsp_aarch64_init(c);
+ #endif
+ }
 +#endif
-     } else {
-         int64_t end_index = (1LL + src_size - c->filter_length) * c->phase_count;
-         int64_t delta_frac = (end_index - c->index) * c->src_incr - c->frac;
-@@ -384,12 +406,35 @@
- 
-         dst_size = FFMAX(FFMIN(dst_size, delta_n), 0);
-         if (dst_size > 0) {
--            /* resample_linear and resample_common should have same behavior
--             * when frac and dst_incr_mod are zero */
--            resample_func = (c->linear && (c->frac || c->dst_incr_mod)) ?
--                            c->dsp.resample_linear : c->dsp.resample_common;
--            for (i = 0; i < dst->ch_count; i++)
--                *consumed = resample_func(c, dst->ch[i], src->ch[i], dst_size, i+1 == dst->ch_count);
-+#if CONFIG_LIBVIVE_SWR
-+            if (c->format == AV_SAMPLE_FMT_S16P || c->format == AV_SAMPLE_FMT_S32P) {
-+                const size_t unit = c->felem_size;
-+                const size_t bank_bytes = (size_t)c->filter_alloc * (c->phase_count + 1U) * unit;
-+                const int linear = c->linear && (c->frac || c->dst_incr_mod);
-+                uint64_t used, phase, frac;
-+                for (i = 0; i < dst->ch_count; i++) {
-+                    if (!vive_swr_fir_integer(src->ch[i], (size_t)src_size * unit,
-+                            c->filter_bank, bank_bytes, dst->ch[i], (size_t)dst_size * unit,
-+                            dst_size, c->filter_length, c->filter_alloc, c->phase_count,
-+                            c->index, c->frac, c->src_incr, c->dst_incr_div, c->dst_incr_mod,
-+                            linear, HAVE_BIGENDIAN, unit, c->filter_length == 1, &used, &phase, &frac))
-+                        return AVERROR_EXTERNAL;
-+                }
-+                c->index = phase;
-+                c->frac = frac;
-+                if (used > src_size)
-+                    return AVERROR(EINVAL);
-+                *consumed = used;
-+            } else
-+#endif
-+            {
-+                /* resample_linear and resample_common should have same behavior
-+                 * when frac and dst_incr_mod are zero */
-+                resample_func = (c->linear && (c->frac || c->dst_incr_mod)) ?
-+                                c->dsp.resample_linear : c->dsp.resample_common;
-+                for (i = 0; i < dst->ch_count; i++)
-+                    *consumed = resample_func(c, dst->ch[i], src->ch[i], dst_size, i+1 == dst->ch_count);
-+            }
-         }
-     }
- 
 --- a/libswresample/swresample.c
 +++ b/libswresample/swresample.c
 @@ -524,6 +524,8 @@
@@ -153,3 +95,76 @@
      }
  
      aresample->more_data = outsamplesref->nb_samples == n_out; // Indicate that there is probably more data in our buffers
+--- a/libswresample/resample.h
++++ b/libswresample/resample.h
+@@ -50,14 +50,19 @@
+     int filter_shift;
+     int phase_count_compensation;      /* desired phase_count when compensation is enabled */
+ 
+-    struct {
+-        void (*resample_one)(void *dst, const void *src,
+-                             int n, int64_t index, int64_t incr);
+-        int (*resample_common)(struct ResampleContext *c, void *dst,
+-                               const void *src, int n, int update_ctx);
+-        int (*resample_linear)(struct ResampleContext *c, void *dst,
+-                               const void *src, int n, int update_ctx);
+-    } dsp;
++    union {
++        struct {
++            void (*resample_one)(void *dst, const void *src,
++                                 int n, int64_t index, int64_t incr);
++            int (*resample_common)(struct ResampleContext *c, void *dst,
++                                   const void *src, int n, int update_ctx);
++            int (*resample_linear)(struct ResampleContext *c, void *dst,
++                                   const void *src, int n, int update_ctx);
++        } dsp;
++#if CONFIG_LIBVIVE_SWR
++        struct { int common, linear; } vive_layout;
++#endif
++    };
+ } ResampleContext;
+ 
+ void swri_resample_dsp_init(ResampleContext *c);
+--- a/libswresample/aarch64/Makefile
++++ b/libswresample/aarch64/Makefile
+@@ -1,7 +1,10 @@
++ifneq ($(CONFIG_LIBVIVE_SWR),yes)
+ OBJS                             += aarch64/audio_convert_init.o \
+                                     aarch64/resample_init.o
+ 
+-OBJS-$(CONFIG_NEON_CLOBBER_TEST) += aarch64/neontest.o
+ 
+ NEON-OBJS                        += aarch64/audio_convert_neon.o \
+                                     aarch64/resample.o
++endif
++
++OBJS-$(CONFIG_NEON_CLOBBER_TEST) += aarch64/neontest.o
+--- a/libswresample/arm/Makefile
++++ b/libswresample/arm/Makefile
+@@ -1,8 +1,11 @@
++ifneq ($(CONFIG_LIBVIVE_SWR),yes)
+ OBJS      += arm/audio_convert_init.o \
+              arm/resample_init.o
+ 
+ 
+-OBJS-$(CONFIG_NEON_CLOBBER_TEST) += arm/neontest.o
+ 
+ NEON-OBJS += arm/audio_convert_neon.o \
+              arm/resample.o
++endif
++
++OBJS-$(CONFIG_NEON_CLOBBER_TEST) += arm/neontest.o
+--- a/libswresample/x86/Makefile
++++ b/libswresample/x86/Makefile
+@@ -1,8 +1,10 @@
++ifneq ($(CONFIG_LIBVIVE_SWR),yes)
+ X86ASM-OBJS                     += x86/audio_convert.o      \
+                                    x86/audio_convert_init.o \
+                                    x86/rematrix.o           \
+                                    x86/rematrix_init.o      \
+                                    x86/resample.o           \
+-                                   x86/resample_init.o      \
++                                   x86/resample_init.o
++endif
+ 
+ OBJS-$(CONFIG_XMM_CLOBBER_TEST) += x86/w64xmmtest.o

@@ -1,0 +1,78 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../core/std/ambient_f64.vive
+
+resource VolumeFrame shell:word
+places: word
+places frame:VolumeFrame
+
+extern c controls link input = vvol_frame_controls
+extern c geometry link input -> gain_bits gain_q8 precision writable planes = vvol_geometry
+extern c new_output link input -> raw ! why = vvol_new_output
+extern c scale_plane link input output index = vvol_scale
+extern c dispose raw = vvol_dispose
+extern c clock link raw -> consumed samples = vvol_clock
+extern c send link raw total -> status = vvol_send
+
+private fn release take frame
+  unpack frame raw
+  dispose raw either
+
+private fn forward link take frame -> status
+  let previous increment sum:f64, consumed samples
+  unpack frame raw
+  clock .. ?
+  fp.from_bits previous consumed
+  ambient_f64_from_u64 samples increment ?
+  ambient_f64_add previous increment sum ?
+  total = sum.bits
+  send .. ?
+
+private fn scale link input output planes
+  index = 0
+  while index < planes
+    scale_plane .. ?
+    index +%= 1
+
+# Unity forwards the original reference even when it is shared. For a
+# nonpositive fixed gain FFmpeg supplies an already-silent output frame.
+fn volume_frame link input -> status
+  let original replacement:VolumeFrame, raw gain_bits gain_q8 precision writable planes why
+  raw = input
+  pack original raw
+  controls .. else abort_input
+  geometry .. else abort_input
+  if gain_bits == 0x3ff0000000000000
+    goto forward_input
+  if gain_q8 == 256
+    goto forward_input
+  if !precision
+    if gain_q8 == 0
+      goto silence
+    if gain_q8 >= 0x80000000
+      goto silence
+  if writable
+    scale link input input planes else abort_input
+    goto forward_input
+  new_output .. raw why else allocation_failed
+  output = raw
+  pack replacement raw
+  scale .. else abort_both
+  goto forward_output
+  silence:
+  new_output .. raw why else allocation_failed
+  pack replacement raw
+  forward_output:
+  release original either
+  forward link replacement status ?
+  return
+  forward_input:
+  forward link original status ?
+  return
+  allocation_failed:
+  release original either
+  return why
+  abort_both:
+  release replacement either
+  abort_input:
+  release original either
+  fail

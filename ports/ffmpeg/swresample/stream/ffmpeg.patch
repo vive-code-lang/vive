@@ -1,0 +1,349 @@
+--- a/libswresample/swresample.c
++++ b/libswresample/swresample.c
+@@ -28,9 +28,18 @@
+ 
+ #include <float.h>
+ 
++#if CONFIG_LIBVIVE_SWR
++#include "swr_stream_vive.h"
++#endif
++
+ #define ALIGN 32
+ 
+ int swri_check_chlayout(struct SwrContext *s, const AVChannelLayout *chl, const char *name) {
++#if CONFIG_LIBVIVE_SWR
++    uint64_t result;
++    return vive_swr_stream_check_layout((uintptr_t)s, (uintptr_t)chl, (uintptr_t)name,
++                                        SWR_CH_MAX, AVERROR(EINVAL), &result) ? (int)result : AVERROR_EXTERNAL;
++#else
+     char l1[1024];
+     int ret;
+ 
+@@ -42,19 +51,32 @@
+     }
+ 
+     return 0;
++#endif
+ }
+ 
+ int swr_set_channel_mapping(struct SwrContext *s, const int *channel_map){
++#if CONFIG_LIBVIVE_SWR
++    uint64_t result;
++    return vive_swr_stream_map((uintptr_t)s, (uintptr_t)channel_map, AVERROR(EINVAL), &result)
++        ? (int)result : AVERROR_EXTERNAL;
++#else
+     if(!s || s->in_convert) // s needs to be allocated but not initialized
+         return AVERROR(EINVAL);
+     s->channel_map = channel_map;
+     return 0;
++#endif
+ }
+ 
+ int swr_alloc_set_opts2(struct SwrContext **ps,
+                         const AVChannelLayout *out_ch_layout, enum AVSampleFormat out_sample_fmt, int out_sample_rate,
+                         const AVChannelLayout *in_ch_layout, enum AVSampleFormat  in_sample_fmt, int  in_sample_rate,
+                         int log_offset, void *log_ctx) {
++#if CONFIG_LIBVIVE_SWR
++    uint64_t result;
++    return vive_swr_stream_options((uintptr_t)ps, (uintptr_t)out_ch_layout, (int)out_sample_fmt, out_sample_rate,
++                                   (uintptr_t)in_ch_layout, (int)in_sample_fmt, in_sample_rate, log_offset,
++                                   (uintptr_t)log_ctx, AVERROR(ENOMEM), &result) ? (int)result : AVERROR_EXTERNAL;
++#else
+     struct SwrContext *s = *ps;
+     int ret;
+ 
+@@ -93,8 +115,10 @@
+     av_log(s, AV_LOG_ERROR, "Failed to set option\n");
+     swr_free(ps);
+     return ret;
+-}
+-
++#endif
++}
++
++#if !CONFIG_LIBVIVE_SWR
+ static void set_audiodata_fmt(AudioData *a, enum AVSampleFormat fmt){
+     a->fmt   = fmt;
+     a->bps   = av_get_bytes_per_sample(fmt);
+@@ -102,6 +126,7 @@
+     if (a->ch_count == 1)
+         a->planar = 1;
+ }
++#endif
+ 
+ static void free_temp(AudioData *a){
+     av_free(a->data);
+@@ -109,6 +134,9 @@
+ }
+ 
+ static void clear_context(SwrContext *s){
++#if CONFIG_LIBVIVE_SWR
++    av_assert0(vive_swr_stream_clear((uintptr_t)s));
++#else
+     s->in_buffer_index= 0;
+     s->in_buffer_count= 0;
+     s->resample_in_constraint= 0;
+@@ -132,9 +160,13 @@
+ 
+     s->delayed_samples_fixup = 0;
+     s->flushed = 0;
++#endif
+ }
+ 
+ av_cold void swr_free(SwrContext **ss){
++#if CONFIG_LIBVIVE_SWR
++    av_assert0(vive_swr_stream_free((uintptr_t)ss));
++#else
+     SwrContext *s= *ss;
+     if(s){
+         clear_context(s);
+@@ -147,6 +179,7 @@
+     }
+ 
+     av_freep(ss);
++#endif
+ }
+ 
+ av_cold void swr_close(SwrContext *s){
+@@ -154,6 +187,11 @@
+ }
+ 
+ av_cold int swr_init(struct SwrContext *s){
++#if CONFIG_LIBVIVE_SWR
++    uint64_t result;
++    return vive_swr_stream_init((uintptr_t)s, CONFIG_LIBSOXR, AVERROR(EINVAL), AVERROR(ENOMEM), &result)
++        ? (int)result : AVERROR_EXTERNAL;
++#else
+     int ret;
+     char l1[1024], l2[1024];
+ 
+@@ -403,9 +441,16 @@
+     swr_close(s);
+     return ret;
+ 
++#endif
+ }
+ 
+ int swri_realloc_audio(AudioData *a, int count){
++#if CONFIG_LIBVIVE_SWR
++    AudioData old;
++    uint64_t result;
++    return vive_swr_stream_reserve((uintptr_t)a, (uintptr_t)&old, count, AVERROR(EINVAL), AVERROR(ENOMEM),
++                                   &result) ? (int)result : AVERROR_EXTERNAL;
++#else
+     int i, countb;
+     AudioData old;
+ 
+@@ -435,8 +480,10 @@
+     a->count= count;
+ 
+     return 1;
+-}
+-
++#endif
++}
++
++#if !CONFIG_LIBVIVE_SWR
+ static void copy(AudioData *out, AudioData *in,
+                  int count){
+     av_assert0(out->planar == in->planar);
+@@ -449,7 +496,9 @@
+     }else
+         memcpy(out->ch[0], in->ch[0], count*out->ch_count*out->bps);
+ }
+-
++#endif
++
++#if !CONFIG_LIBVIVE_SWR
+ static void fill_audiodata(AudioData *out, uint8_t *const in_arg [SWR_CH_MAX])
+ {
+     int i;
+@@ -463,8 +512,12 @@
+             out->ch[i]= in_arg[0] + i*out->bps;
+     }
+ }
++#endif
+ 
+ static void reversefill_audiodata(AudioData *out, uint8_t *in_arg [SWR_CH_MAX]){
++#if CONFIG_LIBVIVE_SWR
++    av_assert0(vive_swr_stream_unfill((uintptr_t)out, (uintptr_t)in_arg));
++#else
+     int i;
+     if(out->planar){
+         for(i=0; i<out->ch_count; i++)
+@@ -472,12 +525,14 @@
+     }else{
+         in_arg[0]= out->ch[0];
+     }
++#endif
+ }
+ 
+ /**
+  *
+  * out may be equal in.
+  */
++#if !CONFIG_LIBVIVE_SWR
+ static void buf_set(AudioData *out, AudioData *in, int count){
+     int ch;
+     if(in->planar){
+@@ -488,6 +543,7 @@
+             out->ch[ch]= in->ch[0] + (ch + count*out->ch_count) * out->bps;
+     }
+ }
++#endif
+ 
+ /**
+  *
+@@ -495,6 +551,13 @@
+  */
+ static int resample(SwrContext *s, AudioData *out_param, int out_count,
+                              const AudioData * in_param, int in_count){
++#if CONFIG_LIBVIVE_SWR
++    AudioData input = *in_param, output = *out_param, temp = *out_param;
++    uint64_t result;
++    return vive_swr_stream_refill((uintptr_t)s, (uintptr_t)&output, out_count, (uintptr_t)&input, in_count,
++                                  (uintptr_t)&temp, ARCH_X86 && s->engine == SWR_ENGINE_SWR ? 7 : 0,
++                                  s->flushed, AVERROR(EINVAL), &result) ? (int)result : AVERROR_EXTERNAL;
++#else
+     AudioData in, out, tmp;
+     int ret_sum=0;
+     int border=0;
+@@ -590,10 +653,17 @@
+     s->resample_in_constraint= !!out_count;
+ 
+     return ret_sum;
++#endif
+ }
+ 
+ static int swr_convert_internal(struct SwrContext *s, AudioData *out, int out_count,
+                                                       AudioData *in , int  in_count){
++#if CONFIG_LIBVIVE_SWR
++    AudioData mid, pre;
++    uint64_t result;
++    return vive_swr_stream_pipeline((uintptr_t)s, (uintptr_t)out, out_count, (uintptr_t)in, in_count,
++                                    (uintptr_t)&mid, (uintptr_t)&pre, &result) ? (int)result : AVERROR_EXTERNAL;
++#else
+     AudioData *postin, *midbuf, *preout;
+     int ret/*, in_max*/;
+     AudioData preout_tmp, midbuf_tmp;
+@@ -720,6 +790,7 @@
+         swri_audio_convert(s->out_convert, out, conv_src, out_count);
+     }
+     return out_count;
++#endif
+ }
+ 
+ int swr_is_initialized(struct SwrContext *s) {
+@@ -730,6 +801,12 @@
+                                           uint8_t * const *out_arg, int out_count,
+                                     const uint8_t * const *in_arg,  int in_count)
+ {
++#if CONFIG_LIBVIVE_SWR
++    AudioData temp = s->in;
++    uint64_t result;
++    return vive_swr_stream_convert((uintptr_t)s, (uintptr_t)out_arg, out_count, (uintptr_t)in_arg,
++                                   in_count, (uintptr_t)&temp, &result) ? (int)result : AVERROR_EXTERNAL;
++#else
+     AudioData * in= &s->in;
+     AudioData *out= &s->out;
+ 
+@@ -839,9 +916,14 @@
+         av_assert2(max_output < 0 || ret2 < 0 || ret2 <= max_output);
+         return ret2;
+     }
++#endif
+ }
+ 
+ int swr_drop_output(struct SwrContext *s, int count){
++#if CONFIG_LIBVIVE_SWR
++    uint64_t result;
++    return vive_swr_stream_drop((uintptr_t)s, count, &result) ? (int)result : AVERROR_EXTERNAL;
++#else
+     const uint8_t *tmp_arg[SWR_CH_MAX];
+     s->drop_output += count;
+ 
+@@ -850,9 +932,14 @@
+ 
+     av_log(s, AV_LOG_VERBOSE, "discarding %d audio samples\n", count);
+     return swr_convert(s, NULL, s->drop_output, tmp_arg, 0);
++#endif
+ }
+ 
+ int swr_inject_silence(struct SwrContext *s, int count){
++#if CONFIG_LIBVIVE_SWR
++    uint64_t result;
++    return vive_swr_stream_silence((uintptr_t)s, count, &result) ? (int)result : AVERROR_EXTERNAL;
++#else
+     int ret, i;
+     uint8_t *tmp_arg[SWR_CH_MAX];
+ 
+@@ -878,18 +965,28 @@
+     av_log(s, AV_LOG_VERBOSE, "adding %d audio samples of silence\n", count);
+     ret = swr_convert(s, NULL, 0, (const uint8_t**)tmp_arg, count);
+     return ret;
++#endif
+ }
+ 
+ int64_t swr_get_delay(struct SwrContext *s, int64_t base){
++#if CONFIG_LIBVIVE_SWR
++    uint64_t result;
++    return vive_swr_stream_delay((uintptr_t)s, base, &result) ? (int64_t)result : AVERROR_EXTERNAL;
++#else
+     if (s->resampler && s->resample){
+         return s->resampler->get_delay(s, base);
+     }else{
+         return (s->in_buffer_count*base + (s->in_sample_rate>>1))/ s->in_sample_rate;
+     }
++#endif
+ }
+ 
+ int swr_get_out_samples(struct SwrContext *s, int in_samples)
+ {
++#if CONFIG_LIBVIVE_SWR
++    uint64_t result;
++    return vive_swr_stream_limit((uintptr_t)s, in_samples, AVERROR(EINVAL), AVERROR(ENOSYS), &result) ? (int)result : AVERROR_EXTERNAL;
++#else
+     int64_t out_samples;
+ 
+     if (in_samples < 0)
+@@ -908,9 +1005,14 @@
+         return AVERROR(EINVAL);
+ 
+     return out_samples;
++#endif
+ }
+ 
+ int swr_set_compensation(struct SwrContext *s, int sample_delta, int compensation_distance){
++#if CONFIG_LIBVIVE_SWR
++    uint64_t result;
++    return vive_swr_stream_set_compensation((uintptr_t)s, sample_delta, compensation_distance, AVERROR(EINVAL), &result) ? (int)result : AVERROR_EXTERNAL;
++#else
+     int ret;
+ 
+     if (!s || compensation_distance < 0)
+@@ -928,9 +1030,14 @@
+     }else{
+         return s->resampler->set_compensation(s->resample, sample_delta, compensation_distance);
+     }
++#endif
+ }
+ 
+ int64_t swr_next_pts(struct SwrContext *s, int64_t pts){
++#if CONFIG_LIBVIVE_SWR
++    uint64_t result;
++    return vive_swr_stream_next_pts((uintptr_t)s, pts, &result) ? (int64_t)result : AVERROR_EXTERNAL;
++#else
+     if(pts == INT64_MIN)
+         return s->outpts;
+ 
+@@ -962,4 +1069,9 @@
+ 
+         return s->outpts;
+     }
+-}
++#endif
++}
++
++#if CONFIG_LIBVIVE_SWR
++#include "swr_stream_io.h"
++#endif

@@ -18,6 +18,7 @@ import Vive.Core.Native.ChannelLoop
 import Vive.Core.Native.Target
 import Vive.C.Statement
 import Vive.Core.Native.ForeignWorker
+import Vive.Core.Native.Region.Emit
 import Vive.Core.Native.Assembly
 import Vive.Core.BytePrefix
 import Vive.Core.Check.CallAccess
@@ -300,7 +301,7 @@ private def Emitter.emitBody (e : Emitter) (tableWords : TableReader) (code : Li
 
 private def WorkerPlan.emitWorker (w : WorkerPlan) (read : LinearByteFold.ReadTable)
     (prototype : String) (code : List (Instr × Nat))
-    (sites : List Parallel.Site) : Result String := do
+    (sites : List Parallel.Site) (region : Option Region.Emission) : Result String := do
   let e := w.toEmitter
   let plans ← e.cleanups code
   let call := fun (suffix : String) (values : List Nat) =>
@@ -312,7 +313,7 @@ private def WorkerPlan.emitWorker (w : WorkerPlan) (read : LinearByteFold.ReadTa
         e.place n ++ " <= " ++ e.place owner ++ ".len"
       ["  if (" ++ gate ++ ") return " ++ call "_range" [] ++ ";"]
     else []
-  let mut definitions := #[]
+  let mut definitions := (region.map (·.definitions)).toArray
   for body in w.bodies do
     let frame := variantFrame body.variant e
     let signature := match body.variant with
@@ -321,7 +322,8 @@ private def WorkerPlan.emitWorker (w : WorkerPlan) (read : LinearByteFold.ReadTa
       | .checked => w.prototype .checked "_checked" true
       | .full => w.prototype .full "_full"
       | .finite => w.prototype .finite "_finite"
-    let entry := if body.variant == .ordinary then dispatch else []
+    let entry := region.toList.flatMap (fun r => r.dispatch frame) ++
+      (if body.variant == .ordinary then dispatch else [])
     let text ← frame.emitBody read code sites plans body signature entry
     definitions := definitions.push (if body.variant == .finite then
         "#if " ++ finiteFmaTarget ++ "\n" ++ text ++ "\n#endif"
@@ -369,7 +371,7 @@ private def Emitter.activation (e : Emitter) (prototype body : String) (count : 
   body ++ "\n\n" ++ C.function prototype (lines.map Statement.text)
 
 private def WorkerPlan.emit (w : WorkerPlan) (read : LinearByteFold.ReadTable)
-    (prototype : String) (sites : List Parallel.Site) :
+    (prototype : String) (sites : List Parallel.Site) (regionLeaves : Option Region.Leaves) :
     Result String := do
   let e := w.toEmitter
   if let some (.linked worker) := e.proc.decl.nativeLeaf then
@@ -390,19 +392,22 @@ private def WorkerPlan.emit (w : WorkerPlan) (read : LinearByteFold.ReadTable)
   let w := {w with discardedDivResults := SlotUse.discardedDivResults e.proc}
   let code ← e.proc.reachable
   let privateBanks := e.frames.privateBanks[e.proc.decl.name]?
-  let body ← w.emitWorker read (if privateBanks.isSome then w.prototype .ordinary "_body" else prototype) code sites
+  let region := regionLeaves.bind (Region.emit? e)
+  let body ← w.emitWorker read (if privateBanks.isSome then w.prototype .ordinary "_body" else prototype)
+    code sites region
   return privateBanks.elim body (e.activation prototype body)
 
 def WorkerBody.render (plan : SelectedWorkers) (inlineRoot : Option String)
     (scanDefinitions : List Scan.Kernel → Result (List String)) : Result (List String) := do
   let ⟨read,workers⟩ := plan
   let signatures := workerPrototypes workers inlineRoot
+  let regionLeaves := workers.head?.bind fun w => Region.leaves w.graph.procs
   let declarations := signatures.flatMap fun (e, prototype) =>
     [prototype ++ ";"] ++ (if e.bodies.any (fun f => f.variant == .full) then [e.prototype .full "_full" ++ ";"] else []) ++
       (if e.finiteRow.isSome then ["#if " ++ finiteFmaTarget ++ "\n" ++ e.prototype .finite "_finite" ++ ";\n#endif"] else [])
   let definitions ← signatures.mapM fun (e, prototype) => do
     let sites ← (Parallel.gates e.proc).mapM (Parallel.site e.proc)
-    let body ← e.emit read prototype sites
+    let body ← e.emit read prototype sites regionLeaves
     if sites.isEmpty then return body
     let helpers ← sites.mapM (e.toEmitter.joinTrampoline)
     return String.intercalate "\n\n" (helpers ++ [body])
