@@ -1,0 +1,18 @@
+{
+  "mq_encode_and_flush": 5120,
+  "mq_decode": 20520,
+  "codeblocks": 160,
+  "dequant": 96,
+  "results": {
+    "bin": {
+      "bytes": 1226071,
+      "candidate_bytes": 1226071,
+      "equal": true
+    },
+    "err": {
+      "bytes": 62147,
+      "candidate_bytes": 62147,
+      "equal": true
+    }
+  }
+}
