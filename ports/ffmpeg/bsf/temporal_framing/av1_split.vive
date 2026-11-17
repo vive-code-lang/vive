@@ -1,0 +1,101 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# From FFmpeg's av1_frame_split, Copyright (c) 2019 James Almer.
+places: word
+arithmetic wrapping
+
+extern c warn job reason = ff_vive_av1s_warn
+extern c receive job = ff_vive_av1s_receive
+extern c parse job -> parsed = ff_vive_av1s_parse
+extern c unit_count job -> count = ff_vive_av1s_count
+extern c unit_info job slot -> kind length = ff_vive_av1s_unit
+extern c frame_info job slot -> existing shown tiles = ff_vive_av1s_frame
+extern c group_end job slot -> tile = ff_vive_av1s_tile
+extern c slice job slot length = ff_vive_av1s_slice
+extern c hide_pts job = ff_vive_av1s_hide_pts
+extern c forward job = ff_vive_av1s_forward
+extern c release_source job = ff_vive_av1s_release
+
+fn temporal_av1_split job buffered start previous total -> cursor completed frames
+  n = total
+  seen = previous
+  at = start
+  guard buffered == 0 else scan_setup
+  receive job ?
+  parsed = parse(job)?
+  if parsed == 0
+    goto passthrough
+  count = unit_count(job)?
+  n = 0
+  i = 0
+  count_frames:
+  guard i < count else counted
+  kind, length = unit_info(job, i)?
+  if kind == 8
+    goto tile_list
+  if kind == 3
+    n += 1
+  if kind == 6
+    n += 1
+  i += 1
+  goto count_frames
+  counted:
+  if n < 2
+    goto passthrough
+  at = seen = 0
+  scan_setup:
+  count = unit_count(job)?
+  i = at
+  head = length = existing = shown = tiles = 0
+  scan:
+  guard i < count else publish
+  kind, size = unit_info(job, i)?
+  length += size
+  if kind == 3
+    goto frame
+  if kind == 6
+    goto frame
+  if kind == 4
+    if head != 3
+      goto orphan_tiles
+    end = group_end(job, i)?
+    if end + 1 == tiles
+      if seen < n
+        goto publish
+  goto next
+  frame:
+  if head != 0
+    goto missing_tiles
+  head = kind
+  existing, shown, tiles = frame_info(job, i)?
+  seen += 1
+  if seen < n
+    if head == 6
+      goto publish
+    if existing != 0
+      goto publish
+  next:
+  i += 1
+  goto scan
+  publish:
+  slice job at length ?
+  if existing == 0
+    if shown == 0
+      hide_pts job ?
+  if seen == n
+    release_source job ?
+  return i + 1, seen, n
+  passthrough:
+  forward job ?
+  return 0, 0, 0
+  tile_list:
+  warn job 0 ?
+  goto passthrough
+  orphan_tiles:
+  warn job 1 ?
+  goto passthrough
+  missing_tiles:
+  if kind == 3
+    warn job 2 ?
+  else
+    warn job 3 ?
+  goto passthrough

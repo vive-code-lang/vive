@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# From FFmpeg's evc_frame_merge, Copyright (c) 2019 James Almer.
+import ../../../../core/std/byte_copy.vive
+places: word
+arithmetic wrapping
+
+fn temporal_evc_nal data:bytes -> error length kind tid
+  if data.len < 4 return 1, 0, 0, 0
+  size = data.u32be[0]
+  if size == 0 return 2, size, 0, 0
+  if size > 0x7fffffff return 2, size, 0, 0
+  if size > data.len - 4 return 3, size, 0, 0
+  first = data[4]
+  if first >= 0x80 return 4, size, 0, 0
+  code = first >> 1
+  if code == 0 return 5, size, 0, 0
+  layer = (first & 1) << 2
+  if data.len > 5
+    layer |= data[5] >> 6
+  return 0, size, code - 1, layer
+
+fn temporal_copy source:bytes edit destination:mutbytes
+  invoke byte_copy_into source destination ?

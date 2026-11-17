@@ -1,0 +1,62 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# From FFmpeg's evc_frame_merge, Copyright (c) 2019 James Almer.
+import timing.vive
+places: word
+arithmetic wrapping
+
+extern c available job -> remaining assembled = ff_vive_evc_available
+extern c receive job -> state = ff_vive_evc_receive
+extern c props job -> buffered incoming_pts buffered_pts = ff_vive_evc_props
+extern c retain job = ff_vive_evc_retain
+extern c read_nal job -> error length kind tid = ff_vive_evc_read_nal
+extern c read_sps job = ff_vive_evc_sps
+extern c read_pps job = ff_vive_evc_pps
+extern c read_slice job kind tid -> profile poc prev = ff_vive_evc_slice
+extern c append job length = ff_vive_evc_append
+extern c emit job = ff_vive_evc_emit
+extern c invalid job reason length = ff_vive_evc_invalid
+
+# A complete coded picture ends the AU. FFmpeg consumes the rest of that
+# input packet when publishing, including any NALs following the first AU.
+fn temporal_evc_merge job limit -> status
+  loop:
+  remaining, assembled = available(job)?
+  if remaining == 0
+    state = receive(job)?
+    if state != 0
+      if state == 1
+        if assembled != 0
+          goto publish
+      return 1
+    buffered, incoming_pts, buffered_pts = props(job)?
+    select = temporal_select_props(buffered, incoming_pts, buffered_pts)?
+    if select != 0
+      retain job ?
+  err, length, kind, tid = read_nal(job)?
+  if err != 0
+    if err == 1 return 2
+    invalid job err length ?
+    fail
+  done = 0
+  if kind == 24
+    read_sps job ?
+  if kind == 25
+    read_pps job ?
+  if kind <= 1
+    profile, poc, prev = read_slice(job, kind, tid)?
+    if kind == 1
+      done = 1
+    if profile == 0
+      done = 1
+    if poc != prev
+      done = 1
+  span = length + 4
+  if assembled + span > limit
+    invalid job 6 span ?
+    fail
+  append job span ?
+  if done == 0
+    goto loop
+  publish:
+  emit job ?
+  return 0
