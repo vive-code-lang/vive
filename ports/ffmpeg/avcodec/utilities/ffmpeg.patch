@@ -1,0 +1,159 @@
+--- a/configure
++++ b/configure
+@@ -237,2 +237,3 @@
+   --enable-libfreetype     enable libfreetype, needed for drawtext filter [no]
++  --enable-libvive-codec-utilities  use checked codec utilities [no]
+   --enable-libfribidi      enable libfribidi, improves drawtext filter [no]
+@@ -2049,2 +2050,3 @@
+     libfreetype
++    libvive_codec_utilities
+     libfribidi
+@@ -7264,2 +7266,4 @@
+ enabled libfreetype       && require_pkg_config libfreetype freetype2 "ft2build.h FT_FREETYPE_H" FT_Init_FreeType
++enabled libvive_codec_utilities && { require libvive_codec_utilities vive_codec_utilities.h vive_cu_capability -lvive_codec_utilities;
++                          avcodec_extralibs="$avcodec_extralibs libvive_codec_utilities_extralibs"; }
+ enabled libfribidi        && require_pkg_config libfribidi fribidi fribidi.h fribidi_version_info
+--- a/libavcodec/utils.c
++++ b/libavcodec/utils.c
+@@ -52,4 +52,11 @@
+ 
++#if CONFIG_LIBVIVE_CODEC_UTILITIES
++#include <codec_utilities_api.h>
++#endif
++
+ void av_fast_padded_malloc(void *ptr, unsigned int *size, size_t min_size)
+ {
++#if CONFIG_LIBVIVE_CODEC_UTILITIES
++    cu_padded(ptr, size, min_size, 0);
++#else
+     uint8_t **p = ptr;
+@@ -63,2 +70,3 @@
+         memset(*p + min_size, 0, AV_INPUT_BUFFER_PADDING_SIZE);
++#endif
+ }
+@@ -67,2 +75,5 @@
+ {
++#if CONFIG_LIBVIVE_CODEC_UTILITIES
++    cu_padded(ptr, size, min_size, 1);
++#else
+     uint8_t **p = ptr;
+@@ -76,2 +87,3 @@
+         memset(*p, 0, min_size + AV_INPUT_BUFFER_PADDING_SIZE);
++#endif
+ }
+@@ -80,4 +92,8 @@
+ {
++#if CONFIG_LIBVIVE_CODEC_UTILITIES
++    return cu_kind(avcodec, 0);
++#else
+     const FFCodec *const codec = ffcodec(avcodec);
+     return codec && !codec->is_decoder;
++#endif
+ }
+@@ -86,4 +102,8 @@
+ {
++#if CONFIG_LIBVIVE_CODEC_UTILITIES
++    return cu_kind(avcodec, 1);
++#else
+     const FFCodec *const codec = ffcodec(avcodec);
+     return codec && codec->is_decoder;
++#endif
+ }
+@@ -123,2 +143,5 @@
+ {
++#if CONFIG_LIBVIVE_CODEC_UTILITIES
++    return cu_matrix(frame, matrix_encoding);
++#else
+     AVFrameSideData *side_data;
+@@ -138,2 +161,3 @@
+     return 0;
++#endif
+ }
+@@ -402,3 +426,7 @@
+ int avpriv_codec_get_cap_skip_frame_fill_param(const AVCodec *codec){
++#if CONFIG_LIBVIVE_CODEC_UTILITIES
++    return cu_capability(codec);
++#else
+     return !!(ffcodec(codec)->caps_internal & FF_CODEC_CAP_SKIP_FRAME_FILL_PARAM);
++#endif
+ }
+@@ -407,2 +435,5 @@
+ {
++#if CONFIG_LIBVIVE_CODEC_UTILITIES
++    return cu_name(id);
++#else
+     const AVCodecDescriptor *cd;
+@@ -423,2 +454,3 @@
+     return "unknown_codec";
++#endif
+ }
+@@ -427,2 +459,5 @@
+ {
++#if CONFIG_LIBVIVE_CODEC_UTILITIES
++    return cu_profile(CU_WORD(codec), 0, profile);
++#else
+     const AVProfile *p;
+@@ -436,2 +471,3 @@
+     return NULL;
++#endif
+ }
+@@ -440,2 +476,5 @@
+ {
++#if CONFIG_LIBVIVE_CODEC_UTILITIES
++    return cu_profile((unsigned)codec_id, 1, profile);
++#else
+     const AVCodecDescriptor *desc = avcodec_descriptor_get(codec_id);
+@@ -451,2 +490,3 @@
+     return NULL;
++#endif
+ }
+@@ -830,2 +870,5 @@
+ {
++#if CONFIG_LIBVIVE_CODEC_UTILITIES
++    return cu_xiph(s, v);
++#else
+     unsigned int n = 0;
+@@ -840,2 +883,3 @@
+     return n;
++#endif
+ }
+@@ -844,2 +888,5 @@
+ {
++#if CONFIG_LIBVIVE_CODEC_UTILITIES
++    return cu_pair(tab, size, a, b);
++#else
+     int i;
+@@ -847,2 +894,3 @@
+     return i;
++#endif
+ }
+@@ -851,2 +899,5 @@
+ {
++#if CONFIG_LIBVIVE_CODEC_UTILITIES
++    return cu_hw(avcodec, index);
++#else
+     const FFCodec *const codec = ffcodec(avcodec);
+@@ -859,2 +910,3 @@
+     return &codec->hw_configs[index]->public;
++#endif
+ }
+@@ -969,2 +1021,5 @@
+ {
++#if CONFIG_LIBVIVE_CODEC_UTILITIES
++    return cu_cpb(size);
++#else
+     AVCPBProperties *props = av_mallocz(sizeof(AVCPBProperties));
+@@ -979,2 +1034,3 @@
+     return props;
++#endif
+ }
+@@ -984,2 +1040,5 @@
+ {
++#if CONFIG_LIBVIVE_CODEC_UTILITIES
++    return cu_sei(frame, rate, prefix_len, data, sei_size);
++#else
+     AVFrameSideData *sd = NULL;
+@@ -1028,2 +1087,3 @@
+     return 0;
++#endif
+ }
