@@ -27,7 +27,7 @@ int main(int argc, char **argv)
     if (getenv("VIVE_PROTOCOL_TEST_PORTABLE")) av_force_cpu_flags(0);
     if (!strcmp(argv[1], "@dir")) {
         AVIODirContext *dir = NULL;
-        AVIODirEntry *entry;
+        AVIODirEntry *entry = NULL;
         int status = avio_open_dir(&dir, argv[2], NULL);
         printf("opendir %d\n", status);
         if (status < 0) return 0;
