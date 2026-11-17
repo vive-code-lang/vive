@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.264",
+  "edition": "0.1-draft.265",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 276,
-  "core_reviewed_commit": "112518708ac64f2e81d1721285791b66cdfad5ce",
+  "contract_revision": 277,
+  "core_reviewed_commit": "cbce6d2a2e428c1be2ecfe7c93f7c328a96afa3c",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -258,6 +258,27 @@
           "core_compatibility": "Existing Core matches/calls/guards/finalizers and ABI unchanged by this Source slice; separate contract109 Core changes retained.",
           "limits": "Retained declaration metadata only at this checkpoint. Fresh provider/Core/Reference/native, normal tools/edit and complete-agent costs remain separate gates. Transition/owning-variant producer closure controls are metadata-only."
         }
+      },
+      "iteration_local_ordinary_owners": {
+        "status": "finite-source-cyclic-Core-reference-native-qualified",
+        "rule": "S-OWNER-013",
+        "guide": "surface/tests/resources/iteration-local-owners/CONTRACT.md",
+        "source_tests": "surface/tests/component/test_iteration_local_owners.py",
+        "cases": "surface/tests/resources/iteration-local-owners/CASES.json",
+        "negative_cases": "surface/tests/resources/iteration-local-owners/NEGATIVES.json",
+        "additive_source_controls": "surface/tests/resources/iteration-local-owners/ADDITIONS.json",
+        "packet_revision": "112518708ac64f2e81d1721285791b66cdfad5ce",
+        "additive_revision": "6b035",
+        "implementation_revision": "01c3c2e13",
+        "scope": "Outermost loop BODY direct checked provider/prototype Result[ordinary Owner,scalar Code] full match; one standalone private finalized family/no Source imports, scalar value inputs and scalar/scalarResult output, no incoming owner, empty loop-entry/current custody. Exact call-site/producer/owner capability cleared in arguments and arms; direct seed does not admit transitive acquiring helpers. Existing joins require explicit settlement before every back/break/continue/return edge; no normal-exit automatic finalization.",
+        "limits": "Nested-body, named Report result, acquisition helper/header/active nested endpoint, using/pattern/stored binding, unpack/nested owner temporary, pending/async/loans/tasks/extraowner and imported/public widening remain excluded. Existing once-only top-level count preheader behavior and old named-Report acquire-without-entry-owner-in-loop refusal are unchanged.",
+        "cleanup": "Acquisition refusal creates no duty; consuming terminals remove selected owner on both ordinary exits. Modeled-trap cleanup preserves primary refusal even on consuming Err7 and must not retry or reuse an explicitly closed duty.",
+        "core_compatibility": "Existing checked calls/selected-owner terminals and cyclic control-flow graph; actual emitted Core must re-establish vacancy at iteration boundary. No Core IR, representation, ABI, grant, normal-exit disposal or proof change.",
+        "evidence_limits": "Corrected five-tool build0 and focused76pass0; runtime308 expected302zero6trust1,54Reference108native,9finitecontexts repeated across count/while/unrolled/callmodes/O0/O2. ActualcyclicCore admission and exactnative handles/events/counts/fullResult/sentinels/canaries pass; Referencepurepublicationheld0.12ELFs retired270336allocated. Preserve interrupted254/boundedprobes/syntaxcorrections/firsttestcategoryfailure1 separately. No freshfullsuite, realfile/allocator/OS/termination/taskcost/performance/generalnative theorem.",
+        "corrected_tools_source": "c04400e97a8b278ccb908b3ab8b58b3608d6b323",
+        "qualification_revision": "41100bd286185b4fb9058f25fb83b0e31617e65d",
+        "focused_revision": "76c9108d3d6253ef83817f2ec179900ce513b327",
+        "evidence": "docs/research/results/iteration-local-owners-linux-20261117.json"
       },
       "resource_count_composition": {
         "rule": "S-ITER-002",
@@ -569,6 +590,27 @@
         "records": "docs/research/results/module-failure-loops/normal",
         "prechange": "docs/research/results/module-failure-loops/normal-prechange.json",
         "qualification": "116 Reference/348 native normal observations;80/240 explicit controls;12/36 admitted wrong-program observations;96 public tool commands and68 freshness/grant commands;8 matched artifacts with no text regression and unchanged16336-byte ELF files. Individual receipts retain their actual source/tool revisions."
+      },
+      "iteration_local_ordinary_owners": {
+        "status": "finite-source-cyclic-Core-reference-native-qualified",
+        "rule": "S-OWNER-013",
+        "guide": "surface/tests/resources/iteration-local-owners/CONTRACT.md",
+        "source_tests": "surface/tests/component/test_iteration_local_owners.py",
+        "cases": "surface/tests/resources/iteration-local-owners/CASES.json",
+        "negative_cases": "surface/tests/resources/iteration-local-owners/NEGATIVES.json",
+        "additive_source_controls": "surface/tests/resources/iteration-local-owners/ADDITIONS.json",
+        "packet_revision": "112518708ac64f2e81d1721285791b66cdfad5ce",
+        "additive_revision": "6b035",
+        "implementation_revision": "01c3c2e13",
+        "scope": "Outermost loop BODY direct checked provider/prototype Result[ordinary Owner,scalar Code] full match; one standalone private finalized family/no Source imports, scalar value inputs and scalar/scalarResult output, no incoming owner, empty loop-entry/current custody. Exact call-site/producer/owner capability cleared in arguments and arms; direct seed does not admit transitive acquiring helpers. Existing joins require explicit settlement before every back/break/continue/return edge; no normal-exit automatic finalization.",
+        "limits": "Nested-body, named Report result, acquisition helper/header/active nested endpoint, using/pattern/stored binding, unpack/nested owner temporary, pending/async/loans/tasks/extraowner and imported/public widening remain excluded. Existing once-only top-level count preheader behavior and old named-Report acquire-without-entry-owner-in-loop refusal are unchanged.",
+        "cleanup": "Acquisition refusal creates no duty; consuming terminals remove selected owner on both ordinary exits. Modeled-trap cleanup preserves primary refusal even on consuming Err7 and must not retry or reuse an explicitly closed duty.",
+        "core_compatibility": "Existing checked calls/selected-owner terminals and cyclic control-flow graph; actual emitted Core must re-establish vacancy at iteration boundary. No Core IR, representation, ABI, grant, normal-exit disposal or proof change.",
+        "evidence_limits": "Corrected five-tool build0 and focused76pass0; runtime308 expected302zero6trust1,54Reference108native,9finitecontexts repeated across count/while/unrolled/callmodes/O0/O2. ActualcyclicCore admission and exactnative handles/events/counts/fullResult/sentinels/canaries pass; Referencepurepublicationheld0.12ELFs retired270336allocated. Preserve interrupted254/boundedprobes/syntaxcorrections/firsttestcategoryfailure1 separately. No freshfullsuite, realfile/allocator/OS/termination/taskcost/performance/generalnative theorem.",
+        "corrected_tools_source": "c04400e97a8b278ccb908b3ab8b58b3608d6b323",
+        "qualification_revision": "41100bd286185b4fb9058f25fb83b0e31617e65d",
+        "focused_revision": "76c9108d3d6253ef83817f2ec179900ce513b327",
+        "evidence": "docs/research/results/iteration-local-owners-linux-20261117.json"
       },
       "resource_count_composition": {
         "rule": "S-ITER-002",
@@ -1257,6 +1299,27 @@
         "limits": "No public groups, member aliases/qualification/wildcards, generic selection, scalar inputs, additional roots/results, error payloads, origins, field syntax or host construction. Metadata does not prove getter meaning, purity or snapshot stability; existing module/profile/target restrictions remain.",
         "evidence": "docs/research/results/surface-projection-catalog/summary.json",
         "cost_guide": "surface/tests/projection-catalog/accounting/README.md"
+      },
+      "iteration_local_ordinary_owners": {
+        "status": "finite-source-cyclic-Core-reference-native-qualified",
+        "rule": "S-OWNER-013",
+        "guide": "surface/tests/resources/iteration-local-owners/CONTRACT.md",
+        "source_tests": "surface/tests/component/test_iteration_local_owners.py",
+        "cases": "surface/tests/resources/iteration-local-owners/CASES.json",
+        "negative_cases": "surface/tests/resources/iteration-local-owners/NEGATIVES.json",
+        "additive_source_controls": "surface/tests/resources/iteration-local-owners/ADDITIONS.json",
+        "packet_revision": "112518708ac64f2e81d1721285791b66cdfad5ce",
+        "additive_revision": "6b035",
+        "implementation_revision": "01c3c2e13",
+        "scope": "Outermost loop BODY direct checked provider/prototype Result[ordinary Owner,scalar Code] full match; one standalone private finalized family/no Source imports, scalar value inputs and scalar/scalarResult output, no incoming owner, empty loop-entry/current custody. Exact call-site/producer/owner capability cleared in arguments and arms; direct seed does not admit transitive acquiring helpers. Existing joins require explicit settlement before every back/break/continue/return edge; no normal-exit automatic finalization.",
+        "limits": "Nested-body, named Report result, acquisition helper/header/active nested endpoint, using/pattern/stored binding, unpack/nested owner temporary, pending/async/loans/tasks/extraowner and imported/public widening remain excluded. Existing once-only top-level count preheader behavior and old named-Report acquire-without-entry-owner-in-loop refusal are unchanged.",
+        "cleanup": "Acquisition refusal creates no duty; consuming terminals remove selected owner on both ordinary exits. Modeled-trap cleanup preserves primary refusal even on consuming Err7 and must not retry or reuse an explicitly closed duty.",
+        "core_compatibility": "Existing checked calls/selected-owner terminals and cyclic control-flow graph; actual emitted Core must re-establish vacancy at iteration boundary. No Core IR, representation, ABI, grant, normal-exit disposal or proof change.",
+        "evidence_limits": "Corrected five-tool build0 and focused76pass0; runtime308 expected302zero6trust1,54Reference108native,9finitecontexts repeated across count/while/unrolled/callmodes/O0/O2. ActualcyclicCore admission and exactnative handles/events/counts/fullResult/sentinels/canaries pass; Referencepurepublicationheld0.12ELFs retired270336allocated. Preserve interrupted254/boundedprobes/syntaxcorrections/firsttestcategoryfailure1 separately. No freshfullsuite, realfile/allocator/OS/termination/taskcost/performance/generalnative theorem.",
+        "corrected_tools_source": "c04400e97a8b278ccb908b3ab8b58b3608d6b323",
+        "qualification_revision": "41100bd286185b4fb9058f25fb83b0e31617e65d",
+        "focused_revision": "76c9108d3d6253ef83817f2ec179900ce513b327",
+        "evidence": "docs/research/results/iteration-local-owners-linux-20261117.json"
       },
       "resource_count_composition": {
         "rule": "S-ITER-002",
@@ -5629,6 +5692,27 @@
         "evidence": "docs/research/results/counted-readonly-words-linux.json",
         "retention": "191files;verified download/isolatedrestore/savedreader0;firstfailures retained"
       }
+    },
+    "iteration_local_ordinary_owners": {
+      "status": "finite-source-cyclic-Core-reference-native-qualified",
+      "rule": "S-OWNER-013",
+      "guide": "surface/tests/resources/iteration-local-owners/CONTRACT.md",
+      "source_tests": "surface/tests/component/test_iteration_local_owners.py",
+      "cases": "surface/tests/resources/iteration-local-owners/CASES.json",
+      "negative_cases": "surface/tests/resources/iteration-local-owners/NEGATIVES.json",
+      "additive_source_controls": "surface/tests/resources/iteration-local-owners/ADDITIONS.json",
+      "packet_revision": "112518708ac64f2e81d1721285791b66cdfad5ce",
+      "additive_revision": "6b035",
+      "implementation_revision": "01c3c2e13",
+      "scope": "Outermost loop BODY direct checked provider/prototype Result[ordinary Owner,scalar Code] full match; one standalone private finalized family/no Source imports, scalar value inputs and scalar/scalarResult output, no incoming owner, empty loop-entry/current custody. Exact call-site/producer/owner capability cleared in arguments and arms; direct seed does not admit transitive acquiring helpers. Existing joins require explicit settlement before every back/break/continue/return edge; no normal-exit automatic finalization.",
+      "limits": "Nested-body, named Report result, acquisition helper/header/active nested endpoint, using/pattern/stored binding, unpack/nested owner temporary, pending/async/loans/tasks/extraowner and imported/public widening remain excluded. Existing once-only top-level count preheader behavior and old named-Report acquire-without-entry-owner-in-loop refusal are unchanged.",
+      "cleanup": "Acquisition refusal creates no duty; consuming terminals remove selected owner on both ordinary exits. Modeled-trap cleanup preserves primary refusal even on consuming Err7 and must not retry or reuse an explicitly closed duty.",
+      "core_compatibility": "Existing checked calls/selected-owner terminals and cyclic control-flow graph; actual emitted Core must re-establish vacancy at iteration boundary. No Core IR, representation, ABI, grant, normal-exit disposal or proof change.",
+      "evidence_limits": "Corrected five-tool build0 and focused76pass0; runtime308 expected302zero6trust1,54Reference108native,9finitecontexts repeated across count/while/unrolled/callmodes/O0/O2. ActualcyclicCore admission and exactnative handles/events/counts/fullResult/sentinels/canaries pass; Referencepurepublicationheld0.12ELFs retired270336allocated. Preserve interrupted254/boundedprobes/syntaxcorrections/firsttestcategoryfailure1 separately. No freshfullsuite, realfile/allocator/OS/termination/taskcost/performance/generalnative theorem.",
+      "corrected_tools_source": "c04400e97a8b278ccb908b3ab8b58b3608d6b323",
+      "qualification_revision": "41100bd286185b4fb9058f25fb83b0e31617e65d",
+      "focused_revision": "76c9108d3d6253ef83817f2ec179900ce513b327",
+      "evidence": "docs/research/results/iteration-local-owners-linux-20261117.json"
     },
     "resource_count_composition": {
       "rule": "S-ITER-002",

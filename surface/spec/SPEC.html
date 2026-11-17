@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#physical-frame-procedures">Physical frame procedures</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.264 / contract 276<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/112518708ac64f2e81d1721285791b66cdfad5ce">1125187</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.265 / contract 277<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/cbce6d2a2e428c1be2ecfe7c93f7c328a96afa3c">cbce6d2</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
@@ -1313,8 +1313,9 @@ existing <code>keep</code>/<code>replace</code> failure scopes. It requires one 
 private resource family, at most one live Source owner, and a loop-bearing
 marked function's single acquisition outside every loop. Retained workers may
 contain count loops without acquiring settlement authority over their inputs.
-No acquisition or marker inside an active loop is admitted, including zero-trip
-and unused bodies. No unexpanded marker may survive planning. Complete ordinary
+This marked-scope extension admits no acquisition or marker inside an active
+loop, including zero-trip and unused bodies. S-OWNER-013 separately admits only
+its bounded ordinary full-match body acquisition. No unexpanded marker may survive planning. Complete ordinary
 rechecking follows expansion. Count-tail sharing is not required or implemented
 by this extension. No-count scopes retain their previous profile selection.</p>
 <p>The <a href="../tests/resources/count-iteration/scopes/README.md">R2 semantic packet</a>
@@ -2846,8 +2847,10 @@ select the innermost live owner. Retained <code>edit</code> calls may select any
 including through a private S-OWNER-004 helper. A transition replaces its selected
 obligation; it does not permit outer-first consumption or two returned owners.</p>
 <p>Continuing branches, short-circuit alternatives and loop edges MUST agree on
-ordered custody. A fifth ordinary acquisition, acquisition/transition inside a loop, or a helper
-that acquires while its caller retains an owner remains unsupported. Private
+ordered custody. A fifth ordinary acquisition, owner transition inside a loop,
+or a helper that acquires while its caller retains an owner remains unsupported.
+Acquisition inside a loop requires the separate S-OWNER-013 profile; the retained
+loop rules alone do not grant it. Private
 retained helpers still take at most one owner. An owner cannot escape its
 acquisition/transition arm. A terminal path that consumes owners does not change
 another path's live obligations.</p>
@@ -3249,6 +3252,59 @@ and establishes neither termination nor native-fault cleanup.</p>
 <p><a href="../tests/resources/failure-scope/ADMISSION.md">Standalone qualification</a> ·
 <a href="../../docs/research/results/module-failure-scopes/normal-qualification.json">Private-module execution results</a> ·
 <a href="../tests/resources/failure-scope/loops/admission/README.md">Standalone loop qualification</a></p>
+<p><a id="s-owner-013"></a>
+<strong>S-OWNER-013 - Iteration-local ordinary acquisition.</strong> A standalone Source
+module with no Source imports and exactly one private ordinary finalized resource
+family MAY directly match a checked acquisition Result in an outermost loop body.
+The enclosing function MUST have scalar value inputs, no incoming owner, and a
+scalar or <code>Result</code> of scalar contracts as its output. A named copyable report is
+not a scalar Result for this boundary. Both the loop-entry and current duty tuples
+MUST be empty at acquisition; no new owner is carried between iterations.</p>
+<p>The full-match scrutinee MUST be one direct checked provider/prototype call
+returning exactly <code>Result[Owner,Code]</code>, with Owner equal to that private family,
+Code scalar and only scalar value inputs. The direct acquisition seed does not
+include authored/transitive acquiring helpers, framed functions or operation
+bodies. Checked producer resolution, exact types and finalizer authority remain
+mandatory. The exception belongs only to that match's exact call site, producer
+and ordinary owner. It MUST NOT pass into call arguments or matched arm bodies.
+A nested loop body does not inherit this acquisition permission, even when its
+entry duties are empty. Existing loop and resource budgets remain unchanged.</p>
+<p>Every normal continuing/back edge, <code>break</code>, <code>continue</code> and ordinary return MUST
+explicitly settle or transfer the selected duty under the existing custody joins.
+An owner MUST NOT survive the acquisition arm or reappear under its consumed name.
+Acquisition refusal creates no owner. A consuming terminal removes the duty on
+both ordinary exits, including a represented error. No normal-exit finalization
+is implicit. Existing modeled-trap cleanup applies only to the still-live selected
+owner; a consuming cleanup Err7 MUST NOT turn a primary trap into successful
+publication or cause retry/double cleanup. A trap after explicit close MUST NOT
+reuse the old terminal duty.</p>
+<p>This permission does not admit acquisition in while conditions, active nested
+count endpoints or acquiring helpers. Existing once-only top-level count
+preheader behavior is unchanged. Using-bound/pattern/stored-result acquisitions,
+unpack, nested owning operand temporaries, incoming or loop-carried owners,
+public/imported families, pending/async/loan/task mixtures and additional-owner
+profiles remain outside this extension. S-OWNER-012's marker restrictions remain
+separate; no implicit <code>keep</code>/<code>replace</code> policy is selected. Zero trips do not skip
+static body checking. No grammar, Core representation, ABI, grant or proof change
+is introduced.</p>
+<p>The <a href="../tests/resources/iteration-local-owners/CONTRACT.md">nine-context packet</a>
+was frozen at <code>112518708ac64f2e81d1721285791b66cdfad5ce</code>. Its explicit count/while
+bodies and finite no-loop control are independent of compiler outputs. The separate
+<a href="../tests/resources/iteration-local-owners/ADDITIONS.json">additive nested-body refusal</a>
+was frozen at <code>6b035</code>; it is not a runtime observation or a rewritten original
+negative. The old named-Report <code>acquire-without-entry-owner-in-loop</code> refusal remains
+unchanged. Corrected tools at <code>c04400e97</code> build successfully; 76 focused methods
+pass at <code>76c9108d3</code>. Actual cyclic Core admission precedes the independent runtime
+at <code>41100bd28</code>: 308 expected statuses (302 success/six missing-trust refusals1),
+54 Reference and 108 native observations across count/while/no-loop controls,
+both call modes and native O0/O2. These repeat nine finite contexts, not 54 or
+108 independent histories. Exact native handle/event/count JSON, both Result
+words/sentinels and output canaries match; Reference observes publication/held0.
+Twelve executables were retired (270336 allocated bytes).
+<a href="../../docs/research/results/iteration-local-owners-linux-20261117.json">Verified evidence</a>
+retains the interrupted compiler-growth attempt, bounded probes, corrected build
+and first test-category failure separately. No fresh full suite, real-file/OS/
+allocator guarantee, termination, task-cost or general native theorem follows.</p>
 <p><a id="vc-005"></a></p>
 <h3 id="vc-005-loans-refer-to-actual-backing"><a class="rule-id" href="#vc-005">VC-005</a>Loans refer to actual backing</h3>
 <p>A loan identifies its root, footprint, access mode and lifetime. Compatible reads may coexist. An exclusive edit cannot overlap another active read or edit of the same backing. Distinct pointer values, mapping addresses, descriptors or close tokens do not establish disjoint backing. Foreign adapters must declare the real alias and dependency relationships they rely on.</p>
@@ -6266,5 +6322,5 @@ owned-wrapper connector. The internal product generator remains experimental;
 <a href="../design/owned-wrappers.md">the SF-007 plan</a> separates representation, custody
 and the child's declared terminal policy.</p></section></article><footer class="endnote"><span>One language. Shared contracts.</span><a href="../../core/spec/SPEC.html">Read the Core specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 112518708ac64f2e81d1721285791b66cdfad5ce -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: cbce6d2a2e428c1be2ecfe7c93f7c328a96afa3c -->
 </body></html>

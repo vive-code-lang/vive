@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.264 / contract 276.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `112518708ac64f2e81d1721285791b66cdfad5ce`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.265 / contract 277.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `cbce6d2a2e428c1be2ecfe7c93f7c328a96afa3c`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -1481,8 +1481,9 @@ existing `keep`/`replace` failure scopes. It requires one standalone ordinary
 private resource family, at most one live Source owner, and a loop-bearing
 marked function's single acquisition outside every loop. Retained workers may
 contain count loops without acquiring settlement authority over their inputs.
-No acquisition or marker inside an active loop is admitted, including zero-trip
-and unused bodies. No unexpanded marker may survive planning. Complete ordinary
+This marked-scope extension admits no acquisition or marker inside an active
+loop, including zero-trip and unused bodies. S-OWNER-013 separately admits only
+its bounded ordinary full-match body acquisition. No unexpanded marker may survive planning. Complete ordinary
 rechecking follows expansion. Count-tail sharing is not required or implemented
 by this extension. No-count scopes retain their previous profile selection.
 
@@ -3249,8 +3250,10 @@ including through a private S-OWNER-004 helper. A transition replaces its select
 obligation; it does not permit outer-first consumption or two returned owners.
 
 Continuing branches, short-circuit alternatives and loop edges MUST agree on
-ordered custody. A fifth ordinary acquisition, acquisition/transition inside a loop, or a helper
-that acquires while its caller retains an owner remains unsupported. Private
+ordered custody. A fifth ordinary acquisition, owner transition inside a loop,
+or a helper that acquires while its caller retains an owner remains unsupported.
+Acquisition inside a loop requires the separate S-OWNER-013 profile; the retained
+loop rules alone do not grant it. Private
 retained helpers still take at most one owner. An owner cannot escape its
 acquisition/transition arm. A terminal path that consumes owners does not change
 another path's live obligations.
@@ -3718,6 +3721,64 @@ and establishes neither termination nor native-fault cleanup.
 [Standalone qualification](../tests/resources/failure-scope/ADMISSION.md) ·
 [Private-module execution results](../../docs/research/results/module-failure-scopes/normal-qualification.json) ·
 [Standalone loop qualification](../tests/resources/failure-scope/loops/admission/README.md)
+
+<a id="s-owner-013"></a>
+**S-OWNER-013 - Iteration-local ordinary acquisition.** A standalone Source
+module with no Source imports and exactly one private ordinary finalized resource
+family MAY directly match a checked acquisition Result in an outermost loop body.
+The enclosing function MUST have scalar value inputs, no incoming owner, and a
+scalar or `Result` of scalar contracts as its output. A named copyable report is
+not a scalar Result for this boundary. Both the loop-entry and current duty tuples
+MUST be empty at acquisition; no new owner is carried between iterations.
+
+The full-match scrutinee MUST be one direct checked provider/prototype call
+returning exactly `Result[Owner,Code]`, with Owner equal to that private family,
+Code scalar and only scalar value inputs. The direct acquisition seed does not
+include authored/transitive acquiring helpers, framed functions or operation
+bodies. Checked producer resolution, exact types and finalizer authority remain
+mandatory. The exception belongs only to that match's exact call site, producer
+and ordinary owner. It MUST NOT pass into call arguments or matched arm bodies.
+A nested loop body does not inherit this acquisition permission, even when its
+entry duties are empty. Existing loop and resource budgets remain unchanged.
+
+Every normal continuing/back edge, `break`, `continue` and ordinary return MUST
+explicitly settle or transfer the selected duty under the existing custody joins.
+An owner MUST NOT survive the acquisition arm or reappear under its consumed name.
+Acquisition refusal creates no owner. A consuming terminal removes the duty on
+both ordinary exits, including a represented error. No normal-exit finalization
+is implicit. Existing modeled-trap cleanup applies only to the still-live selected
+owner; a consuming cleanup Err7 MUST NOT turn a primary trap into successful
+publication or cause retry/double cleanup. A trap after explicit close MUST NOT
+reuse the old terminal duty.
+
+This permission does not admit acquisition in while conditions, active nested
+count endpoints or acquiring helpers. Existing once-only top-level count
+preheader behavior is unchanged. Using-bound/pattern/stored-result acquisitions,
+unpack, nested owning operand temporaries, incoming or loop-carried owners,
+public/imported families, pending/async/loan/task mixtures and additional-owner
+profiles remain outside this extension. S-OWNER-012's marker restrictions remain
+separate; no implicit `keep`/`replace` policy is selected. Zero trips do not skip
+static body checking. No grammar, Core representation, ABI, grant or proof change
+is introduced.
+
+The [nine-context packet](../tests/resources/iteration-local-owners/CONTRACT.md)
+was frozen at `112518708ac64f2e81d1721285791b66cdfad5ce`. Its explicit count/while
+bodies and finite no-loop control are independent of compiler outputs. The separate
+[additive nested-body refusal](../tests/resources/iteration-local-owners/ADDITIONS.json)
+was frozen at `6b035`; it is not a runtime observation or a rewritten original
+negative. The old named-Report `acquire-without-entry-owner-in-loop` refusal remains
+unchanged. Corrected tools at `c04400e97` build successfully; 76 focused methods
+pass at `76c9108d3`. Actual cyclic Core admission precedes the independent runtime
+at `41100bd28`: 308 expected statuses (302 success/six missing-trust refusals1),
+54 Reference and 108 native observations across count/while/no-loop controls,
+both call modes and native O0/O2. These repeat nine finite contexts, not 54 or
+108 independent histories. Exact native handle/event/count JSON, both Result
+words/sentinels and output canaries match; Reference observes publication/held0.
+Twelve executables were retired (270336 allocated bytes).
+[Verified evidence](../../docs/research/results/iteration-local-owners-linux-20261117.json)
+retains the interrupted compiler-growth attempt, bounded probes, corrected build
+and first test-category failure separately. No fresh full suite, real-file/OS/
+allocator guarantee, termination, task-cost or general native theorem follows.
 
 <a id="vc-005"></a>
 ### VC-005 - Loans refer to actual backing

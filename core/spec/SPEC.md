@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.264 / contract 276.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `112518708ac64f2e81d1721285791b66cdfad5ce`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.265 / contract 277.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `cbce6d2a2e428c1be2ecfe7c93f7c328a96afa3c`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -598,6 +598,24 @@ binding or native owning transport. This adds no Core instruction, ABI,
 implementation change or native correctness theorem; imported marked failure
 scopes remain outside this exception.
 
+
+Surface S-OWNER-013 additionally admits a direct ordinary acquisition Result
+match in the outermost loop body of one standalone private-family module. The
+frontend requires scalar/scalar-Result boundaries, empty entry/current custody
+and explicit settlement on every ordinary edge. Exact match-call permission does
+not propagate to arguments, arms, helpers or nested bodies. Core receives its
+existing calls, typed selected owner, terminal consumption and loop/control-flow
+graph; actual cyclic vacancy must pass ordinary Core admission. No instruction,
+representation, ABI, grant, normal-exit disposal or proof is added. Existing trap
+cleanup keeps the primary refusal even when a terminal consumes with error.
+Corrected toolsc044 build and 76 focused methods pass. At `41100bd28`, actual
+cyclic Core precedes54 Reference/108 native observations,308 expected statuses
+(302success/six trust1), with nine contexts repeated across modes/controls.
+Exact native handle/event/count JSON and guarded publications match; Reference
+has no host-event claim. Twelve executables retired270336allocated bytes.
+[Retained evidence](../../docs/research/results/iteration-local-owners-linux-20261117.json)
+keeps interrupted/corrected compile and test attempts distinct. This is not a
+fresh full suite, native or external-resource lifecycle theorem. [Surface iteration-local rule](../../surface/spec/SPEC.md#s-owner-013).
 
 Every allocation identity in the modeled history has one live holder or a release receipt. Calls, saved caller frames, running children and returned children all participate in that accounting. A move transfers identity; copying a descriptor does not mint ownership. The System executable boundary rejects either return with a live heap owner.
 
