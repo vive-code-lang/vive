@@ -1,0 +1,102 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# In-place record ordering from FFmpeg's libavutil/qsort.h. The transform
+# planner observes the order of equal priorities when several codelets work.
+places: word
+arithmetic wrapping
+
+private fn key rows:bytes, index width field big -> value
+  at = index * width + field
+  if big != 0
+    return rows.u32be[at] ^ 0x80000000
+  return rows.u32le[at] ^ 0x80000000
+
+private fn exchange rows:mutbytes, left right width
+  a, b = left * width, right * width
+  for off in 0..width
+    x, y = rows[a + off], rows[b + off]
+    rows[a + off] = y
+    rows[b + off] = x
+
+private fn is_ordered rows:bytes, start stop width field big -> yes
+  current = key(rows, start, width, field, big)?
+  i = start + 1
+  while i <= stop
+    following = key(rows, i, width, field, big)?
+    if current < following return 0
+    current = following
+    i += 1
+  return 1
+
+private fn order_range rows:mutbytes, begin end width field big
+  start, stop = begin, end
+  while start < stop
+    first = key(rows, start, width, field, big)?
+    last = key(rows, stop, width, field, big)?
+    if stop - start == 1
+      if first < last
+        exchange(rows, start, stop, width)?
+      return
+    mid = start + ((stop - start) >> 1)
+    pivot = key(rows, mid, width, field, big)?
+    ordered = 0
+    if first < last
+      if last < pivot
+        exchange(rows, start, mid, width)?
+      else
+        exchange(rows, start, stop, width)?
+    else
+      if first < pivot
+        exchange(rows, start, mid, width)?
+      else
+        ordered = 1
+    pivot = key(rows, mid, width, field, big)?
+    last = key(rows, stop, width, field, big)?
+    if pivot < last
+      exchange(rows, mid, stop, width)?
+      pivot = last
+      ordered = 0
+    if stop - start == 2 return
+    exchange(rows, stop - 1, mid, width)?
+    left, right = start + 1, stop - 2
+    while left <= right
+      scanning = 1
+      while scanning != 0
+        if left <= right
+          k = key(rows, left, width, field, big)?
+          if k > pivot
+            left += 1
+          else
+            scanning = 0
+        else
+          scanning = 0
+      scanning = 1
+      while scanning != 0
+        if left <= right
+          k = key(rows, right, width, field, big)?
+          if k < pivot
+            right -= 1
+          else
+            scanning = 0
+        else
+          scanning = 0
+      if left <= right
+        exchange(rows, left, right, width)?
+        left += 1
+        right -= 1
+    exchange(rows, stop - 1, left, width)?
+    if ordered != 0
+      near = left - mid
+      if near <= 1
+        monotone = is_ordered(rows, start, stop, width, field, big)?
+        if monotone != 0 return
+    # Recurse only into the shorter side, then iterate on the longer side.
+    if stop - left < left - start
+      order_range(rows, left + 1, stop, width, field, big)?
+      stop = right
+    else
+      order_range(rows, start, right, width, field, big)?
+      start = left + 1
+
+fn tx_plan_order rows:mutbytes, count width field big
+  if count < 2 return
+  order_range(rows, 0, count - 1, width, field, big)?

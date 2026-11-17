@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# A codelet can allocate children before its initializer refuses. Reset the
+# tree in post-order, after the children and before the parent array goes away.
+places: word
+arithmetic wrapping
+
+extern c child_array node -> base = ff_vive_tx_child_array
+extern c uninitialize node = ff_vive_tx_uninitialize
+extern c release_storage node free_children = ff_vive_tx_release_storage
+
+private fn clear node free_children stride slots
+  if node == 0 return
+  base = child_array(node)?
+  if base != 0
+    for i in 0..slots
+      clear(base + i * stride, 1, stride, slots)?
+  uninitialize(node)?
+  release_storage(node, free_children)?
+
+fn tx_context_reset node free_children stride slots
+  clear(node, free_children, stride, slots)?
+
+# FFmpeg's public length-one codelet accepts exactly the transforms with one
+# sample on each side. The public callback may use the byte stride as width.
+fn tx_identity_supported family -> yes
+  if family == 1 return 0
+  if family == 3 return 0
+  if family == 5 return 0
+  if family >= 6
+    if family <= 8 return 0
+  return 1
+
+fn tx_identity_copy source:bytes dst:mutbytes
+  for i in 0..source.len
+    dst[i] = source[i]
