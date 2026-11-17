@@ -1,0 +1,125 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+extern c token job field width low high input -> value = ff_vive_hrbs_token
+extern c member job field width low high = ff_vive_hrbs_member
+extern c position job -> bit = ff_vive_hrbs_position
+extern c heading job kind = ff_vive_hrbs_heading
+extern c message_list job prefix = ff_vive_hrbs_messages
+extern c is_filler job -> present = ff_vive_hrbs_is_filler
+extern c filler_size job -> count = ff_vive_hrbs_filler_size
+extern c set_filler_size job count = ff_vive_hrbs_set_filler
+extern c save job = ff_vive_hrbs_save
+extern c rewind job = ff_vive_hrbs_rewind
+extern c has_more job -> more = ff_vive_hrbs_more
+extern c skip_bit job = ff_vive_hrbs_skip
+extern c extension_size job -> length = ff_vive_hrbs_ext_size
+extern c set_extension_size job length = ff_vive_hrbs_set_ext
+extern c allocate_extension job bytes = ff_vive_hrbs_ext_alloc
+extern c extension_byte job index -> value = ff_vive_hrbs_byte
+extern c store_extension_byte job index value = ff_vive_hrbs_store
+
+private fn fixed job field width expected
+  value = token(job, field, width, expected, expected, expected)?
+  drop(value)
+
+fn hevc_rbsp_padding start -> zeroes
+  return 7 - (start & 7)
+
+# RBSP trailing bits and slice byte alignment use distinct field names in traces.
+fn hevc_rbsp_align job first zeroes
+  fixed job first 1 1 ?
+  field = first + 1
+  i = 0
+  while i < zeroes
+    fixed job field 1 0 ?
+    i += 1
+
+fn hevc_rbsp_header job expected
+  fixed job 0 1 0 ?
+  if (expected >> 63) != 0
+    member job 1 6 0 63 ?
+  else
+    member job 1 6 expected expected ?
+  member job 2 6 0 62 ?
+  member job 3 3 1 7 ?
+
+private fn stuffing job writing
+  count = filler_size(job)?
+  if writing
+    i = 0
+    while i < count
+      fixed job 9 8 255 ?
+      i += 1
+    return
+  scan:
+  found = is_filler(job)?
+  if found == 0
+    return
+  fixed job 9 8 255 ?
+  count = (count + 1) & 0xffffffff
+  set_filler_size job count ?
+  drop(found)
+  goto scan
+
+# Access-unit delimiters, filler data and SEI wrappers all end at the
+# same byte boundary. Each names its own header before any field is read.
+fn hevc_rbsp_payload job kind writing
+  heading job kind ?
+  hevc_rbsp_header job kind ?
+  if kind == 35
+    member job 8 3 0 2 ?
+  else
+    if kind == 38
+      stuffing job writing ?
+    else
+      prefix = kind == 39
+      message_list job prefix ?
+  at = position(job)?
+  zeroes = hevc_rbsp_padding(at)?
+  hevc_rbsp_align job 4 zeroes ?
+
+# Find the stop bit before allocating. A refused allocation leaves the length
+# and original reader position visible to the caller.
+private fn scan_extension job -> length
+  save job ?
+  count = 0
+  scan:
+  more = has_more(job)?
+  if more == 0
+    set_extension_size job count ?
+    return count
+  skip_bit job ?
+  count += 1
+  drop(more)
+  goto scan
+
+fn hevc_rbsp_extension job writing
+  if writing
+    length = extension_size(job)?
+    i = 0
+    while i < length
+      index = i / 8
+      byte = extension_byte(job, index)?
+      shift = 7 - (i & 7)
+      bit = (byte >> shift) & 1
+      sent = token(job, 10, 1, 0, 1, bit)?
+      drop(sent)
+      i += 1
+    return
+  length = scan_extension(job)?
+  if length == 0
+    return
+  rewind job ?
+  bytes = (length + 7) / 8
+  allocate_extension job bytes ?
+  i = 0
+  while i < length
+    bit = token(job, 10, 1, 0, 1, 0)?
+    index = i / 8
+    byte = extension_byte(job, index)?
+    shift = 7 - (i & 7)
+    next = byte | (bit << shift)
+    store_extension_byte job index next ?
+    i += 1
