@@ -1,0 +1,68 @@
+--- a/configure
++++ b/configure
+@@ -246,4 +246,5 @@
+   --enable-libjxl          enable JPEG XL de/encoding via libjxl [no]
+   --enable-libklvanc       enable Kernel Labs VANC processing [no]
++  --enable-libvive-frame-metadata use checked audio and video frame metadata filters [no]
+   --enable-libkvazaar      enable HEVC encoding via libkvazaar [no]
+   --enable-liblc3          enable LC3 de/encoding via liblc3 [no]
+@@ -2058,4 +2059,5 @@
+     libjxl
+     libklvanc
++    libvive_frame_metadata
+     libkvazaar
+     liblc3
+@@ -7284,4 +7286,5 @@
+                              require_pkg_config libjxl_threads "libjxl_threads >= 0.7.0" jxl/thread_parallel_runner.h JxlThreadParallelRunner
+ enabled libklvanc         && require libklvanc libklvanc/vanc.h klvanc_context_create -lklvanc
++enabled libvive_frame_metadata && require_headers "vive_frame_metadata/frame_metadata.h"
+ enabled libkvazaar        && require_pkg_config libkvazaar "kvazaar >= 2.0.0" kvazaar.h kvz_api_get
+ enabled liblc3            && require_pkg_config liblc3 "lc3 >= 1.1.0" lc3.h lc3_hr_setup_encoder
+--- a/libavfilter/f_metadata.c
++++ b/libavfilter/f_metadata.c
+@@ -91,7 +91,9 @@
+     char *file_str;
+ 
++#if !CONFIG_LIBVIVE_FRAME_METADATA
+     int (*compare)(struct MetadataContext *s,
+                    const char *value1, const char *value2);
+     void (*print)(AVFilterContext *ctx, const char *msg, ...) av_printf_format(2, 3);
++#endif
+ 
+     int direct;    // reduces buffering when printing to user-supplied URL
+@@ -123,4 +125,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_FRAME_METADATA
++#include <vive_frame_metadata/frame_metadata_adapter.h>
++#else
+ static int same_str(MetadataContext *s, const char *value1, const char *value2)
+ {
+@@ -363,4 +368,6 @@
+ }
+ 
++#endif
++
+ #if CONFIG_AMETADATA_FILTER
+ 
+--- a/libavfilter/Makefile
++++ b/libavfilter/Makefile
+@@ -399,4 +399,12 @@
+ OBJS-$(CONFIG_MESTIMATE_D3D12_FILTER)        += vf_mestimate_d3d12.o
+ OBJS-$(CONFIG_METADATA_FILTER)               += f_metadata.o
++ifeq ($(CONFIG_LIBVIVE_FRAME_METADATA),yes)
++ifneq ($(filter yes,$(CONFIG_AMETADATA_FILTER) $(CONFIG_METADATA_FILTER)),)
++OBJS += vive_meta_init.o vive_meta_frame.o vive_meta_text.o
++$(SUBDIR)vive_meta_%.o: CPPFLAGS += -DVIVE_METADATA_WORKER='"vive_frame_metadata/metadata_$*.c"'
++$(SUBDIR)vive_meta_%.o: $(SRC_PATH)/libavfilter/vive_metadata_worker.c
++	$(COMPILE_C)
++endif
++endif
+ OBJS-$(CONFIG_MIDEQUALIZER_FILTER)           += vf_midequalizer.o framesync.o
+ OBJS-$(CONFIG_MINTERPOLATE_FILTER)           += vf_minterpolate.o motion_estimation.o
+--- /dev/null
++++ b/libavfilter/vive_metadata_worker.c
+@@ -0,0 +1,3 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include <vive_frame_metadata/frame_metadata.h>
++#include VIVE_METADATA_WORKER

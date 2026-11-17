@@ -1,0 +1,148 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../core/std/byte_io.vive
+import ../../../../core/std/native/float_to_int.vive
+
+places: word
+resource MetadataFrame raw:word
+places frame:MetadataFrame
+
+extern c warn ctx which = vmd_warn
+extern c parse_expression ctx -> status = vmd_parse
+extern c open_output ctx stdout -> status = vmd_open
+extern c set_direct ctx = vmd_direct
+
+fn metadata_init filename:bytes ctx mode operation key value expression file direct invalid -> status
+  let code
+  if !key && mode != 3 && mode != 4
+    warn ctx 0 ?
+    return invalid
+  if !value && (mode == 1 || mode == 2)
+    warn ctx 1 ?
+    return invalid
+  if operation == 5
+    if !expression
+      warn ctx 2 ?
+      return invalid
+    parse_expression ctx code ?
+    if code != 0 return code
+    drop code
+  if file
+    stdout = 0
+    if filename.len == 1
+      byte = filename[0]?
+      if byte == 45
+        stdout = 1
+    open_output ctx stdout code ?
+    if code != 0 return code
+    if direct
+      set_direct ctx ?
+  return 0
+
+# String equality, prefix and suffix use the original byte spelling. FFmpeg
+# handles dictionary key lookup separately under its dictionary rules.
+fn metadata_text left right:bytes operation -> yes
+  if right.len > left.len return 0
+  if operation == 0 && left.len != right.len return 0
+  at = 0
+  if operation == 6
+    at = left.len -% right.len
+  bytes_at left at right yes ?
+
+extern c text_matches job entry operation -> yes = vmd_text
+extern c parse_numbers job entry wide -> first second = vmd_numbers
+extern c evaluate job first second -> bits = vmd_evaluate
+private ambient difference f32.sub
+private ambient below f32.lt
+
+private fn matches job entry operation -> yes
+  let first second bits answer, a b delta epsilon:f32, score:f64
+  if operation <= 1 || operation == 6
+    text_matches .. ?
+    return
+  if operation == 5
+    parse_numbers job entry 1 first second else miss
+    evaluate .. ?
+    fp.from_bits score bits
+    invoke native_f64_trunc_i32 score answer else miss
+    if answer != 0 return 1
+    return 0
+  parse_numbers job entry 0 first second else miss
+  fp.from_bits a first ?
+  fp.from_bits b second ?
+  if operation == 4
+    invoke difference b a delta ?
+  else
+    invoke difference a b delta ?
+  if operation == 3
+    bits = delta.bits
+    bits &= 0x7fffffff
+    fp.from_bits delta bits ?
+  fp.from_bits epsilon 0x34000000 ?
+  invoke below delta epsilon yes ?
+  return
+  miss:
+  return 0
+
+extern c lookup job -> entry present = vmd_lookup
+extern c next_entry job entry -> next = vmd_next
+extern c change job remove = vmd_change
+extern c clear_metadata job = vmd_clear
+extern c header job = vmd_header
+extern c print_entry job entry use_key = vmd_print_entry
+extern c free_shell raw = vmd_free
+extern c send_shell job raw -> status = vmd_send
+
+private fn send job take frame -> status
+  unpack frame raw
+  send_shell .. ?
+
+private fn release take frame
+  unpack frame raw
+  free_shell raw either
+
+fn metadata_frame job input mode operation key value -> status
+  # FFmpeg's modes are select, add, modify, delete and print.
+  let frame entry present matched
+  raw = input
+  pack frame raw
+  lookup .. else invalid
+  if mode == 1 || mode == 2
+    if mode == 1 && !present
+      change job 0 else invalid
+    if mode == 2 && present
+      change job 0 else invalid
+    goto forward
+  if mode == 4 && !key
+    if entry != 0
+      header .. else invalid
+      while entry != 0
+        print_entry job entry 0 else invalid
+        let next
+        next_entry .. else invalid
+        entry = next
+        drop next
+    goto forward
+  if mode == 3 && !key
+    clear_metadata .. else invalid
+    goto forward
+  matched = 0
+  if present
+    if value
+      drop matched
+      matches job entry operation matched else invalid
+    else
+      matched = 1
+  if mode == 0 && !matched
+    release frame either
+    return 0
+  if matched && mode == 4
+    header .. else invalid
+    print_entry job entry 1 else invalid
+  if matched && mode == 3
+    change job 1 else invalid
+  forward:
+  send job frame status ?
+  return
+  invalid:
+  release frame either
+  fail
