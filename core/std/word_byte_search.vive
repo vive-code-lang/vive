@@ -70,7 +70,7 @@ private fn group_find_byte(edit group:slice<word>, val repeated reverse) -> at
   at += lane
 
 private fn find_words(edit words, val wanted reverse) -> at
-  let group:slice<word>, any index
+  let group:slice<word>, any
   repeated = wanted * 0x0101010101010101
   slice.len(size, words)
   used = 0

@@ -61,7 +61,6 @@ fn btree_len<K,V>(edit tree:BTreeMap<K,V>) -> size
 fn btree_read_len<K,V>(tree) -> size = tree.entries.len
 
 fn btree_is_empty<K,V>(edit tree) -> empty
-  let n
   invoke btree_read_len(tree, n) ?
   empty = n == 0
 
@@ -1137,7 +1136,7 @@ private fn tree_range_join<K,V>(edit tree, take front back:TreeSide, first last)
   fail
 
 private fn tree_range_end<K,V>(edit tree, take front, first) -> range
-  let back:TreeSide, last
+  let back:TreeSide
   reverse = 1
   tree_side_end(.., back, last) else refused
   tree_range_join(..) ?
@@ -1147,7 +1146,7 @@ private fn tree_range_end<K,V>(edit tree, take front, first) -> range
   fail
 
 private fn tree_range_upper<K,V>(edit tree, take front, first, edit upper, strict) -> range
-  let back:TreeSide, last
+  let back:TreeSide
   reverse = 1
   tree_side_bound(tree, upper, .., back, last) else refused
   tree_range_join(..) ?
@@ -1158,7 +1157,7 @@ private fn tree_range_upper<K,V>(edit tree, take front, first, edit upper, stric
 
 # The two extremes of the same tree are already ordered.
 fn btree_range_all<K,V>(edit tree) -> range
-  let front back:TreeSide, first last
+  let front back:TreeSide
   reverse = 0
   tree_side_end(.., front, first) ?
   reverse = 1
@@ -1189,13 +1188,13 @@ fn btree_range_try_clone<K,V>(tree, edit range) -> copy:BTreeRange<K,V>@tree
     fail
 
 fn btree_range_from<K,V>(edit tree, edit lower, strict) -> range
-  let front first
+  let front
   reverse = 0
   tree_side_bound(tree, lower, .., front, first) ?
   tree_range_end(..) ?
 
 fn btree_range_to<K,V>(edit tree, edit upper, strict) -> range
-  let front first
+  let front
   reverse = 0
   tree_side_end(.., front, first) ?
   tree_range_upper(..) ?
@@ -1297,7 +1296,7 @@ static for (operation, reverse) in [(btree_range_next, 0), (btree_range_next_bac
 private record BTreeIter<K,V> anchored BTreeMap<K,V> range:BTreeRange<K,V> left:word
 
 fn btree_iter<K,V>(edit tree) -> iter:BTreeIter<K,V>@tree
-  let range count
+  let range
   invoke btree_read_len(tree, count) ?
   btree_range_all(..) ?
   pack(iter, range, count)
@@ -1365,7 +1364,6 @@ resource BTreeIterMut<K,V,M,S> tree:BTreeMap<K,V> position:TreeMutPosition left:
 resource BTreeMutEntry<K,V,M,S> iter:BTreeIterMut<K,V,M,S> slot:word key:K
 
 private fn tree_mut_attach<K,V,M,S>(take tree:BTreeMap<K,V>, take position:TreeMutPosition) -> iter:BTreeIterMut<K,V,M,S> ! tree
-  let left
   btree_len(tree, left) else refused
   pack(iter, ..)
   return
@@ -1513,13 +1511,13 @@ fn btree_read_peek<K,V>(edit tree, edit cursor) -> pair
     tree_handle(..) ?
 
 fn btree_read_start<K,V>(edit tree, reverse) -> cursor
-  let side handle
+  let side
   tree_side_end(..) ?
   direction = reverse
   pack(cursor, .., direction)
 
 fn btree_read_from<K,V>(edit tree, edit query, strict reverse) -> cursor
-  let side handle
+  let side
   tree_side_bound(..) ?
   direction = reverse
   pack(cursor, .., direction)

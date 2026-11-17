@@ -250,7 +250,6 @@ fn deque_len_ref<T>(edit deq:ref<Deque<T>>) -> len
   drop(cells)
 
 fn deque_is_empty<T>(edit deq:ref<Deque<T>>) -> empty
-  let n
   invoke deque_len_ref(deq, n) ?
   empty = n == 0
 
@@ -587,7 +586,7 @@ fn deque_truncate<T>(edit deq, length)
 # A repeated word can be written directly into the reserved tail. The head
 # still determines both physical runs if the tail crosses the allocation end.
 fn deque_resize_words(edit deq:Deque<word>, target value)
-  let cells:slots<word>, head len
+  let cells:slots<word>, head
   deque_len(deq, len) else refused
   if len < target
     need = target - len

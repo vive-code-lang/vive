@@ -4,7 +4,7 @@ import ordering.vive
 method compare_by<P,T> in policy:ref<P> previous:ref<T> item:ref<T> order?:Ordering ok = order err =
 
 fn slice_is_sorted_by<P,T>(edit policy:ref<P>, edit data:slice<T>) -> sorted:word
-  let previous item:ref<T>, order:Ordering, tag:word
+  let previous item:ref<T>, order:Ordering
   slice.len(len, data)
   i = 1
   next:

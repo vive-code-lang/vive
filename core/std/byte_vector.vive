@@ -16,7 +16,7 @@ places vec:ByteVector
 places part:slice<u8>
 
 fn byte_vector_with_capacity(val capacity) -> vec
-  let data:buffer<u8>, rounded
+  let data:buffer<u8>
   invoke rounded_capacity(capacity, rounded) ?
   buffer.init(data, rounded) ?
   cap = capacity

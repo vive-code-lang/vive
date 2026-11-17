@@ -51,7 +51,6 @@ arithmetic wrapping
 # Full insertion finishes the range. The adaptive probe stops when observed
 # exchanges exceed the allowance earned by scanning the range.
 private fn child_insertion<P,T>(edit child, edit policy, val base end probing) -> complete
-  let order
   i = base
   moved = 0
   next:
@@ -82,7 +81,6 @@ private fn child_insertion<P,T>(edit child, edit policy, val base end probing) -
 
 # Choose among three original residents without moving any of them.
 private fn child_pivot<P,T>(edit child, edit policy, val first mid last) -> pivot
-  let order
   slice_order_code_at(.., first, mid, order) ?
   if order != 2
     smaller = first
@@ -102,7 +100,6 @@ private fn child_pivot<P,T>(edit child, edit policy, val first mid last) -> pivo
 # Keep the chosen pivot in the last slot. Neither remaining range contains
 # a member of the equal band.
 private fn child_partition_at<P,T>(edit child, edit policy, val base end pivot) -> low high
-  let order
   last = end - 1
   slice.swap(child, pivot, last) ?
   left = base
@@ -187,7 +184,6 @@ private fn child_quick<P,T>(edit child, edit policy, val base end limit)
 # Equal neighbors leave the direction undecided. Once a pair differs,
 # only the opposite ordering can end the run.
 private fn child_direction<P,T>(edit data:slice<T>, edit policy, val n) -> direction
-  let order
   i = 1
   prefix:
   guard i < n else ordered
@@ -224,7 +220,6 @@ arithmetic checked
 # A nearly reversed range can be repaired just as cheaply as a nearly
 # ordered one. Sample its orientation before exchanging the whole child.
 private fn child_reverse_candidate<P,T>(edit child, edit policy, val n) -> reverse
-  let order
   guard n >= 32 else keep
   last = n -% 1
   stride = last >> 3

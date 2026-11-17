@@ -34,13 +34,13 @@ places data:buffer<T>
 places child:mutslice<T>
 
 private fn chunks_mut_new<T>(take data, width reverse) -> iter:SliceChunksMut<T> ! data
-  let bounds:ChunkBounds, start length
+  let bounds:ChunkBounds
   buffer.len(n, data)
   chunk_bounds(.., 0, bounds, start, length) ?
   pack(iter, ..)
 
 private fn chunks_exact_mut_new<T>(take data, width reverse) -> iter ! data
-  let bounds:ChunkBounds, chunks:SliceChunksMut<T>, start length
+  let bounds:ChunkBounds, chunks:SliceChunksMut<T>
   buffer.len(n, data)
   chunk_bounds(.., 1, bounds, start, length) ?
   pack(chunks, ..)
@@ -147,7 +147,6 @@ fn slice_first_chunk_mut<P,T>(edit child, val width, edit state)
   split.call(visit_prefix<P,T>, child, width, state) ?
 
 fn slice_last_chunk_mut<P,T>(edit child, val width, edit state)
-  let start
   slice.len(length, child)
   last_chunk_start(..) ?
   split.call(visit_suffix<P,T>, child, start, state) ?
@@ -156,7 +155,6 @@ fn slice_split_first_chunk_mut<P,T>(edit child, val width, edit state)
   split.call(visit_mut_chunk_pair<P,T>, child, width, state) ?
 
 fn slice_split_last_chunk_mut<P,T>(edit child, val width, edit state)
-  let start
   slice.len(length, child)
   last_chunk_start(..) ?
   split.call(visit_mut_chunk_pair<P,T>, child, start, state) ?

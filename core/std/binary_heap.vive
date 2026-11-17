@@ -36,7 +36,6 @@ fn heap_len_ref<T>(edit heap:ref<BinaryHeap<T>>) -> n
   drop(cells)
 
 fn heap_is_empty<T>(edit heap:ref<BinaryHeap<T>>) -> empty
-  let n
   heap_len_ref(..) ?
   empty = n == 0
 
@@ -412,7 +411,6 @@ fn heap_peek<T>(edit heap:ref<BinaryHeap<T>>) -> item:ref<T>@heap
 resource HeapPeekMut<T> heap:BinaryHeap<T>
 
 fn heap_peek_mut<T>(take heap) -> guard ! heap
-  let n
   heap_len(..) ?
   guard n != 0
   pack(guard, heap)

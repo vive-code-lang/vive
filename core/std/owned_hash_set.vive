@@ -530,7 +530,7 @@ private fn set_parts<K>(edit set:ref<HashSet<K>>) -> cells:ref<slots<K>>@set, me
   mask = set.mask
 
 private fn set_lookup<K>(edit set:ref<HashSet<K>>, edit query) -> pred idx, key:ref<K>@set
-  let cells:ref<slots<K>>, meta:ref<owner>, hash mask
+  let cells:ref<slots<K>>, meta:ref<owner>, hash
   set_parts(..) ?
   ref.hash(hash, query)
   if try set_find_ref(.., key)
@@ -558,7 +558,6 @@ private fn set_lookup_bytes(edit set:ref<HashSet<PackedBytes>>, edit query:bytes
   fail
 
 fn set_get<K>(edit set:ref<HashSet<K>>, edit query) -> key:ref<K>@set
-  let pred idx
   set_lookup(..) ?
 
 fn set_take_ref<K>(edit set, edit query) -> stored
@@ -573,7 +572,6 @@ fn set_erase_ref<K>(edit set, edit query)
   drop(stored)
 
 fn set_get_bytes(edit set:ref<HashSet<PackedBytes>>, edit query:bytes) -> key:ref<PackedBytes>@set
-  let pred idx
   set_lookup_bytes(..) ?
 
 fn set_take_bytes(edit set:HashSet<PackedBytes>, edit query:bytes) -> stored:PackedBytes

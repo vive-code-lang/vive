@@ -53,7 +53,6 @@ private fn stable_rotate_runs<T>(edit child, val first middle end)
   done:
 
 private fn stable_merge_runs<P,T>(edit child, edit policy, val first middle end)
-  let order
   guard first != middle, middle != end else done
   prior = middle -% 1
   slice_order_code_at<P,T>(.., prior, middle, order) ?
@@ -504,7 +503,6 @@ private fn cached_word_indices(edit keys) -> p
 
 # A descending run must be strict so equal projected keys keep input order.
 private fn cached_word_run(edit keys, val first n) -> stop reverse
-  let key
   stop = first + 1
   reverse = 0
   guard stop < n else done

@@ -158,7 +158,6 @@ fn md5_update(edit ctx:mutbytes, src) -> consumed
 # Finalization uses the context's partial block for padding and consumes that
 # context. The digest contains exactly 16 bytes. Initialize before reuse.
 fn md5_final(edit ctx digest:mutbytes) -> written
-  let a b c d
   cap = ctx.len
   guard 88 <= cap
   cap = digest.len

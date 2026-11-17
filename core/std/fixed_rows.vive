@@ -29,7 +29,6 @@ fn fixed_width<W>(edit shape:ref<FixedWidth<W>>) -> n
   drop(field)
 
 private fn next_width<W>(edit width, val bit) -> n
-  let old
   invoke fixed_width(width, old) ?
   guard old in 1..9223372036854775808
   n = old <<% 1
@@ -42,7 +41,6 @@ static for (operation, Kind, value) in [(width_even, WidthEven, 0), (width_odd, 
     pack(result, n)
 
 fn fixed_array<W,T>(edit width, take data:Vector<T>) -> array:FixedArray<W,T> ! data
-  let n
   invoke fixed_width(width, n) ?
   buffer.len(len, data)
   guard len == n
