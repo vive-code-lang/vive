@@ -11,7 +11,7 @@ import sys
 PORT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PORT))
 from upstream.fate.run import catalog, launch, outcomes, snapshots
-from h26x.avc_cabac.damage_check import primed_client
+from h26x.avc_cabac.damage_check import damaged, primed_client
 
 THREAD_MODES = ((1, "frame+slice"), (3, "frame"), (3, "slice"))
 
@@ -68,6 +68,13 @@ def damaged_streams(builds, out, samples):
     cut = out / "truncated-cabac.264"
     cut.write_bytes(stream[:len(stream) // 2])
     cases[cut.name] = cut
+    # A damaged 4:2:2 macroblock can exhaust the nominal CABAC padding while its
+    # packet still owns readable RBSP bytes used to finish the slice.
+    fixture = PORT / "h264_pred_streams/lossless-422-x264-164.h264"
+    last_cut = out / "truncated-lossless-422.h264"
+    last_cut.write_bytes(next(data for case, data in damaged(fixture.read_bytes())
+                             if case == (7, "truncated")))
+    cases[last_cut.name] = last_cut
     results = []
     for name, sample in cases.items():
         for policy in ("ignore_err", "explode"):
