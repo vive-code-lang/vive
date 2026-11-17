@@ -1,0 +1,122 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg fftools/ffplay.c, Copyright (c) 2003 Fabrice Bellard.
+import ../../../../../core/std/ambient_f64.vive
+import ../../../../../core/std/native/float_to_int.vive
+
+places: word
+arithmetic wrapping
+extern c is_paused state -> current = ffplay_ev_is_paused
+extern c pause_info state -> paused timer last read_ret unsupported = ffplay_ev_pause_info
+extern c timer_set state value = ffplay_ev_timer_set
+extern c clock_resume state = ffplay_ev_clock_resume
+extern c clock_rebase state video = ffplay_ev_clock_rebase
+extern c pause_set state paused = ffplay_ev_pause_set
+extern c step_set state step = ffplay_ev_step_set
+extern c time_now() -> micros = ffplay_ev_time_now
+extern c sound state -> volume muted = ffplay_ev_sound
+extern c mute state muted = ffplay_ev_mute
+extern c volume_set state volume = ffplay_ev_volume_set
+private ambient logarithm f64.log
+private ambient power f64.pow
+extern c fullscreen() -> value = ffplay_ev_fullscreen
+extern c set_fullscreen value = ffplay_ev_set_fullscreen
+extern c display state -> mode video audio = ffplay_ev_display
+extern c set_display state mode = ffplay_ev_set_display
+extern c refresh state = ffplay_ev_force_refresh
+extern c parse_dimension option argument -> status bits = ffplay_ev_parse_dimension
+extern c set_dimension axis pixels = ffplay_ev_set_dimension
+
+fn play_event_pause_clock state
+  paused, timer, last, read_ret, unsupported = pause_info(state)?
+  if paused != 0
+    let time scale base updated:f64
+    now = time_now()?
+    time = ambient_f64_from_i64(now)?
+    fp.from_bits scale 0x412e848000000000
+    fp.from_bits base timer
+    fp.from_bits updated last
+    time = ambient_f64_div(time, scale)?
+    time = ambient_f64_sub(time, updated)?
+    time = ambient_f64_add(base, time)?
+    bits = time.bits
+    timer_set(state, bits)?
+    if read_ret != unsupported
+      clock_resume(state)?
+    clock_rebase(state, 1)?
+  clock_rebase(state, 0)?
+  current = is_paused(state)?
+  flag = current == 0
+  pause_set(state, flag)?
+
+fn play_event_pause state
+  play_event_pause_clock(state)?
+  step_set(state, 0)?
+
+fn play_event_step state
+  paused = is_paused(state)?
+  if paused != 0
+    play_event_pause_clock(state)?
+  step_set(state, 1)?
+
+fn play_event_mute state
+  volume, muted = sound(state)?
+  value = muted == 0
+  mute(state, value)?
+
+fn play_event_volume state sign step
+  let max twenty ten log_ten scale db delta x log_x factor:f64
+  current, muted = sound(state)?
+  fp.from_bits max 0x4060000000000000
+  fp.from_bits twenty 0x4034000000000000
+  fp.from_bits ten 0x4024000000000000
+  fp.from_bits log_ten 0x40026bb1bbb55516
+  fp.from_bits db 0xc08f400000000000   # -1000
+  if current != 0
+    x = ambient_f64_from_i32(current)?
+    x = ambient_f64_div(x, max)?
+    invoke logarithm x log_x ?
+    x = ambient_f64_mul(twenty, log_x)?
+    db = ambient_f64_div(x, log_ten)?
+  delta = ambient_f64_from_i32(sign)?
+  fp.from_bits scale step
+  delta = ambient_f64_mul(delta, scale)?
+  db = ambient_f64_add(db, delta)?
+  db = ambient_f64_div(db, twenty)?
+  invoke power ten db factor ?
+  x = ambient_f64_mul(max, factor)?
+  result = native_f64_rint_i64(x)?
+  if result == current
+    result += sign
+  if result >> 63
+    result = 0
+  if result > 128
+    result = 128
+  volume_set(state, result)?
+
+fn play_event_fullscreen()
+  value = fullscreen()?
+  value = value == 0
+  set_fullscreen(value)?
+
+fn play_event_display state
+  mode, video, audio = display(state)?
+  next = mode
+  select_mode:
+  next = (next + 1) % 3
+  if next == mode
+    return
+  if next == 0 && video == 0
+    goto select_mode
+  if next != 0 && audio == 0
+    goto select_mode
+  refresh(state)?
+  set_display(state, next)?
+
+fn play_event_dimension option argument axis -> status
+  rc, bits = parse_dimension(option, argument)?
+  if rc >> 63 return rc
+  let value:f64
+  fp.from_bits value bits
+  pixels = ambient_f64_trunc_i32(value)?
+  set_dimension(axis, pixels)?
+  return 0
