@@ -4,11 +4,11 @@
 
 places: word
 
-extern c entry(view i) -> ts flags = mov_seek_entry
+extern c entry view i -> ts flags = mov_seek_entry
 
 # left stores one plus the native lower bound, so zero represents "before
 # the first entry." Packets are indexed in decode order within one track.
-fn mov_seek_index(view count timestamp) -> selected
+fn mov_seek_index view count timestamp -> selected
   guard 0 < count
   wanted = timestamp ^ 0x8000000000000000
   left, right = 0, count

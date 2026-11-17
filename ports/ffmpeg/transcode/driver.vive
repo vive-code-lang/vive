@@ -8,7 +8,7 @@ places output:Output
 
 arithmetic wrapping
 
-private fn first_video(edit input) -> chosen
+private fn first_video edit input -> chosen
   stream_count input n?
   i = 0
   next:
@@ -21,7 +21,7 @@ private fn first_video(edit input) -> chosen
   return i
 
 # Success means one frame was written. On refusal, 0 = EOF, 1 = AGAIN, 2 = error.
-private fn emit_one(edit decoder, edit output, edit shell:EmptyFrame, edit fmt) ! why:word
+private fn emit_one edit decoder edit output edit shell:EmptyFrame edit fmt ! why:word
   let frame:Frame
   if try frame_receive(decoder, shell, ..)
     if try frame_output(.., shell)
@@ -29,7 +29,7 @@ private fn emit_one(edit decoder, edit output, edit shell:EmptyFrame, edit fmt) 
     why = 2
   fail
 
-private fn pump(edit input, edit decoder, edit output, edit empty:EmptyPacket, edit shell:EmptyFrame, chosen fmt limit) -> frames
+private fn pump edit input edit decoder edit output edit empty:EmptyPacket edit shell:EmptyFrame chosen fmt limit -> frames
   let packet:Packet, sent:SentPacket
   total = 0
   read:
@@ -98,7 +98,7 @@ private fn pump(edit input, edit decoder, edit output, edit empty:EmptyPacket, e
   failed:
   fail
 
-private fn decode_frames(edit input, edit decoder, edit output, chosen fmt limit) -> frames
+private fn decode_frames edit input edit decoder edit output, chosen fmt limit -> frames
   let empty:EmptyPacket, shell:EmptyFrame, total
   if limit != 0
     packet_new empty else failed
@@ -115,7 +115,7 @@ private fn decode_frames(edit input, edit decoder, edit output, chosen fmt limit
   failed:
   fail
 
-private fn write_video(edit input, edit decoder, chosen fmt limit) -> frames
+private fn write_video edit input edit decoder, chosen fmt limit -> frames
   let output total
   output_open output else failed
   if try decode_frames(.., total)
@@ -126,7 +126,7 @@ private fn write_video(edit input, edit decoder, chosen fmt limit) -> frames
   failed:
   fail
 
-private fn decode_video(edit input, chosen fmt limit) -> frames
+private fn decode_video edit input, chosen fmt limit -> frames
   let decoder total
   decoder_open input chosen decoder else failed
   if try write_video(.., total)
@@ -138,7 +138,7 @@ private fn decode_video(edit input, chosen fmt limit) -> frames
   fail
 
 # fmt 0 selects native RGB24, 1 selects native YUV420P. UINT64_MAX is an unlimited count.
-fn transcode(fmt limit) -> frames
+fn transcode fmt limit -> frames
   let input
   guard fmt < 2 else failed
   input_open input else failed

@@ -3,11 +3,11 @@
 import ../../../core/std/ambient_f32.vive
 places: word
 
-extern c codec(job little tag) -> id bits = ff_vive_ircam_codec
-extern c excessive_channels(job) = ff_vive_ircam_excessive_channels
-extern c publish(job id channels rate bits alignment pad) = ff_vive_ircam_publish
+extern c codec job little tag -> id bits = ff_vive_ircam_codec
+extern c excessive_channels job = ff_vive_ircam_excessive_channels
+extern c publish job id channels rate bits alignment pad = ff_vive_ircam_publish
 
-fn ircam_open(job, data:bytes, little channel_limit)
+fn ircam_open job, data:bytes little channel_limit
   let input_rate:f32, id bits
   if !little
     read data[0] u32be(rate_bits, channels, tag)

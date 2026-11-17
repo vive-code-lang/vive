@@ -6,7 +6,7 @@ arithmetic wrapping
 
 # OptionDef names match whole keys or the part preceding the first stream
 # specifier. A leading slash reads the value from a file when options are applied.
-fn ff_cli_key(key:bytes) -> start length
+fn ff_cli_key key:bytes -> start length
   size = key.len
   from = 0
   guard size != 0 else scan
@@ -25,18 +25,18 @@ fn ff_cli_key(key:bytes) -> start length
 
 # The caller owns argv and its option registry. A lookup caches one OptionDef
 # or group index until the next token. Native leaves also retain libav's errors.
-extern c read_token(host i) -> a b c = ffcli_read
-extern c lookup(host i) -> role = ffcli_lookup
-extern c close_group(host arg named) ! why = ffcli_group
-extern c add_option(host i value) ! why = ffcli_add
-extern c av_option(host i) -> matched ! why = ffcli_avopt
-extern c lookup_negative(host i) -> found = ffcli_negative
-extern c diagnostic(host i missing) -> why = ffcli_error
+extern c read_token host i -> a b c = ffcli_read
+extern c lookup host i -> role = ffcli_lookup
+extern c close_group host arg named ! why = ffcli_group
+extern c add_option host i value ! why = ffcli_add
+extern c av_option host i -> matched ! why = ffcli_avopt
+extern c lookup_negative host i -> found = ffcli_negative
+extern c diagnostic host i missing -> why = ffcli_error
 
 
 # Roles: unknown, named group, flag, required argument, optional exit argument.
 # add_option's value selects the next argv entry (2), true (1) or false (0).
-private fn split_token(edit host, argc, edit i, escaped) -> out literal ! status:word
+private fn split_token edit host, argc edit i, escaped -> out literal ! status:word
   let a b c role matched neg
   read_token .. else invalid
   next = i + 1
@@ -100,7 +100,7 @@ private fn split_token(edit host, argc, edit i, escaped) -> out literal ! status
   one:
   return next, 0
 
-fn ff_cli_split(host argc) -> status
+fn ff_cli_split host argc -> status
   let out literal why
   i, escaped = 1, 0
   token:
@@ -115,11 +115,11 @@ fn ff_cli_split(host argc) -> status
 
 # Apply each group in argument order. The option registry provides its flags
 # and primitive setter. A failed setter ends the group before the next write.
-extern c option_flags(host i) -> flags = ffcli_flags
-extern c write_option(host i) ! why = ffcli_write
-extern c wrong_group(host i) -> why = ffcli_wrong_group
+extern c option_flags host i -> flags = ffcli_flags
+extern c write_option host i ! why = ffcli_write
+extern c wrong_group host i -> why = ffcli_wrong_group
 
-fn ff_cli_apply(host count group) -> status
+fn ff_cli_apply host count group -> status
   let flags why
   i = 0
   next:
@@ -140,11 +140,11 @@ fn ff_cli_apply(host count group) -> status
   status = 0
 
 # ffprobe and ffplay share a flat argv list. Their -- is permanent.
-extern c flat_head(host i) -> a b c = ffcli_flat_head
-extern c flat_option(host i) -> used ! why = ffcli_flat_option
-extern c flat_operand(host i) ! why = ffcli_flat_operand
+extern c flat_head host i -> a b c = ffcli_flat_head
+extern c flat_option host i -> used ! why = ffcli_flat_option
+extern c flat_operand host i ! why = ffcli_flat_operand
 
-fn ff_cli_flat(host argc) -> status
+fn ff_cli_flat host argc -> status
   let a b c used why
   i, literal = 1, 0
   next:

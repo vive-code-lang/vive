@@ -7,15 +7,15 @@ record PacketRow stream:word pts:word dts:word duration:word size:word flags:wor
 places: word
 
 extern c raw_open() -> handle = vp_open
-extern c raw_info(handle) = vp_info
-extern c raw_close(take handle) = vp_close
+extern c raw_info handle = vp_info
+extern c raw_close take handle = vp_close
 extern c raw_alloc() -> handle = vp_alloc
-extern c raw_read(demux packet) ! error = vp_read
-extern c raw_fields(packet) -> stream pts dts duration size flags = vp_fields
+extern c raw_read demux packet ! error = vp_read
+extern c raw_fields packet -> stream pts dts duration size flags = vp_fields
 # unref returns an empty shell even if the host reports a failure after release.
-extern c raw_unref(handle) = vp_unref
-extern c raw_free(take handle) = vp_free
-extern c raw_write(count stream pts dts duration size flags) = vp_write
+extern c raw_unref handle = vp_unref
+extern c raw_free take handle = vp_free
+extern c raw_write count stream pts dts duration size flags = vp_write
 
 places demux:Demux
 places empty:EmptyPacket
@@ -28,7 +28,7 @@ fn demux_info(edit demux)
   with edit demux as ..
     raw_info .. ?
 
-fn demux_close(take demux)
+fn demux_close take demux
   unpack demux handle
   raw_close .. ?
 
@@ -37,7 +37,7 @@ fn packet_new() -> empty
   pack empty handle
 
 # On EOF (error = 0) or a read error, the caller still owns the allocated slot.
-fn demux_read(edit demux, take empty) -> packet:Packet ! empty, error:word
+fn demux_read edit demux take empty -> packet:Packet ! empty, error:word
   unpack demux ctx
   unpack empty handle
   if try invoke raw_read(ctx, handle, error)
@@ -48,12 +48,12 @@ fn demux_read(edit demux, take empty) -> packet:Packet ! empty, error:word
   pack empty handle
   fail
 
-fn empty_free(take empty)
+fn empty_free take empty
   unpack empty handle
   raw_free .. ?
 
 # Both outcomes release the payload and return the same shell for the next read.
-fn packet_row(take packet:Packet) -> empty, row:PacketRow ! empty
+fn packet_row take packet:Packet -> empty, row:PacketRow ! empty
   let stream pts dts duration size flags
   unpack packet handle
   if try invoke raw_fields(handle, stream, pts, dts, duration, size, flags)

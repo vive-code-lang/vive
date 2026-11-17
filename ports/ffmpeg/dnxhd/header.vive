@@ -16,7 +16,7 @@ fn prefix(prefix)
   hr_prefix(prefix)?
   matched:
 
-fn header_prefix(input:bytes) -> prefix
+fn header_prefix input:bytes -> prefix
   high = input.u32be[0]
   bytes.read low input Vc3Prefix.tag ?
   high <<%= 16

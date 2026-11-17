@@ -5,7 +5,7 @@ places: word
 
 namespace mkv_seek
 
-private fn pcm(src:bytes, tracks limit track)
+private fn pcm src:bytes tracks limit track
   let next a b pos start stop
   cursor, zero, audio, codec, number, delay = tracks, 0, 2, 0, 0, 0
   next_track:
@@ -25,7 +25,7 @@ private fn pcm(src:bytes, tracks limit track)
 # Return the first complete, unlaced packet of an indexed PCM track from
 # its cue. The caller lends the source bytes and receives a payload window.
 # Dynamic indexing and codec-delay adjustment belong to the registered path.
-fn packet(src seconds:bytes, track) -> position payload length timestamp
+fn packet src seconds:bytes track -> position payload length timestamp
   let limit tracks trackEnd scale media width bits
   let anchor floor dynamic
   let next stop clock tn pts key pos a b duration lace pad

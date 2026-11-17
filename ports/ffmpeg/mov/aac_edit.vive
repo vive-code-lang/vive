@@ -8,7 +8,7 @@ arithmetic wrapping
 # the one-second preroll point remains in the index for decoding.
 namespace mov_aac_edit
 
-fn bounds(start duration scale) -> preroll limit
+fn bounds start duration scale -> preroll limit
   guard duration <= (0x7fffffffffffffff - start)
   limit = start + duration
   if scale < start
@@ -19,7 +19,7 @@ fn bounds(start duration scale) -> preroll limit
 # Preserve priming packets, including a packet partially covered by the edit.
 # After the first packet reaching the end of the interval there is no audio
 # decoder dependency on a later compressed packet.
-fn sample(at duration start limit preroll final) -> keep discard leading last
+fn sample at duration start limit preroll final -> keep discard leading last
   guard duration <= (0x7fffffffffffffff - at)
   end = at + duration
   guard at < preroll, final != 1, end <= preroll else include

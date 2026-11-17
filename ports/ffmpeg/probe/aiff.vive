@@ -13,7 +13,7 @@ arithmetic wrapping
 # SSND offset interpretation and a separately bounded span for every read.
 namespace probe_aiff
 
-private fn chunk(src, pos) -> action body size available next
+private fn chunk src pos -> action body size available next
   total = src.len
   guard pos <= total
   guard 8 <= total - pos
@@ -29,7 +29,7 @@ private fn chunk(src, pos) -> action body size available next
 
 # Publish the real codec, declared duration, visible text boundary and bounded
 # physical sound span. A zero codec means SSND preceded COMM on a pipe.
-fn header(src, pipe) -> codec channels rate frames tag bits align layout origin extent tagsEnd
+fn header src pipe -> codec channels rate frames tag bits align layout origin extent tagsEnd
   let kind frameBytes action at logical count after skip n
   total = src.len
   kind, formEnd = aiff_form(src)?
@@ -85,7 +85,7 @@ fn header(src, pipe) -> codec channels rate frames tag bits align layout origin 
 
 # Iterate visible text in original chunk order. Embedded NUL ends an AIFF text
 # field when exposed via the stock dictionary.
-fn text(src, edit cursor, limit) -> next key at length
+fn text src edit cursor, limit -> next key at length
   let action body logical count after
   total = src.len
   scan:
@@ -109,7 +109,7 @@ fn text(src, edit cursor, limit) -> next key at length
 
 # Keep the shared block-aligned schedule. A final fractional sample remains
 # visible in the physical packet, without adding a frame to its duration.
-fn packet(extent used align) -> length pts duration
+fn packet extent used align -> length pts duration
   guard used < extent
   divmod frames tail extent align ?
   bounded = extent - tail

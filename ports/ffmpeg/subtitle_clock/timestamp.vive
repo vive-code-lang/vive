@@ -10,13 +10,13 @@ places src:bytes
 arithmetic wrapping
 
 # scanf stores %u through a native unsigned long into a 32-bit int here.
-private fn clock_field(src, edit pos, max continues, edit state value)
+private fn clock_field src edit pos, max continues edit state value
   subtitle_scan_decimal(src, edit pos, 0, max, continues, edit state, edit value)?
   value = (value & 0xffffffff ^ 0x80000000) - 0x80000000
 
 namespace realtext
 
-private fn fields(src, max fields fraction, edit state stamp)
+private fn fields src max fields fraction edit state stamp
   remaining = fields
   cs = total = value = pos = 0
   field:
@@ -35,7 +35,7 @@ private fn fields(src, max fields fraction, edit state stamp)
 
 # Try the same formats in the same order as the original. Conversions in a
 # failed longer format can change errno before a shorter timestamp matches.
-fn clock(src, max) -> stamp effect
+fn clock src max -> stamp effect
   let next signed large
   value = state = 0
   fields .. 3 1 state value -> done, three
@@ -59,7 +59,7 @@ fn clock(src, max) -> stamp effect
 # field. The native reader accepts only one, two or three consumed bytes.
 namespace subviewer
 
-private fn clock_part(src, edit pos, max follows, edit state millis width)
+private fn clock_part src edit pos, max follows edit state millis width
   ms = s = m = h = 0
   static for field in [h, m]
     clock_field .. 1 state field ?
@@ -75,12 +75,12 @@ private fn clock_part(src, edit pos, max follows, edit state millis width)
   ms *= factor
   millis += ms
 
-private fn pair(src, edit pos, max follows, edit state begin end a b)
+private fn pair src edit pos, max follows edit state begin end a b
   clock_part .. 1 state begin a ?
   subtitle_scan_literal(src, edit pos, 44)?
   clock_part(src, edit pos, max, follows, edit state, edit end, edit b)?
 
-fn event_clock(src, max) -> pts duration matched effect
+fn event_clock src max -> pts duration matched effect
   state = b = a = end = begin = pos = 0
   pair src pos max 0 .. else miss
   guard a <= 3, b <= 3 else miss
@@ -92,7 +92,7 @@ fn event_clock(src, max) -> pts duration matched effect
   done:
   effect = state
 
-fn detect(src, max) -> score effect
+fn detect src max -> score effect
   pos = state = 0
   bytes.read c src 0 u24be else tagged
   select.eq pos c 0xefbbbf 3 0
@@ -117,7 +117,7 @@ fn detect(src, max) -> score effect
 # The native text reader already decoded the input's BOM and byte encoding.
 namespace
 
-fn realtext_detect(src) -> score
+fn realtext_detect src -> score
   match = 0
   invoke ascii_prefix(src, 0, "<window", 1, match) ?
   select.eq score match 1 50 0

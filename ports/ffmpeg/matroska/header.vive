@@ -8,7 +8,7 @@ arithmetic wrapping
 
 namespace mkv
 
-private fn document(src, start end)
+private fn document src start end
   id, a, b, word = 0x4282, 0, 0, 0
   invoke ebml_find src start end id a b ?
   guard b - a == 8
@@ -28,7 +28,7 @@ private fn document(src, start end)
 
 # DURATION is the optional physical Segment Info float, returned as width and
 # raw big-endian IEEE bits. The time base for every packet is scale nanoseconds.
-private fn header(src, prefix) -> segmentEnd tracksStart tracksEnd scale mediaStart durationWidth durationBits
+private fn header src prefix -> segmentEnd tracksStart tracksEnd scale mediaStart durationWidth durationBits
   n = src.len
   open = b = a = tag = cursor = 0
   invoke ebml_element src cursor n tag a b open ?
@@ -84,7 +84,7 @@ private fn header(src, prefix) -> segmentEnd tracksStart tracksEnd scale mediaSt
   guard 0 < ta, 0 < tick
   return publishedEnd, ta, tb, tick, cursor, width, bits
 
-signature open_signature(src) -> segmentEnd tracksStart tracksEnd scale mediaStart durationWidth durationBits
+signature open_signature src -> segmentEnd tracksStart tracksEnd scale mediaStart durationWidth durationBits
 fn open: open_signature
   prefix = 0
   segmentEnd, tracksStart, tracksEnd, scale, mediaStart, durationWidth, durationBits = header(src, prefix)?
@@ -96,7 +96,7 @@ fn open_prefix: open_signature
 
 # Physical TrackType is 1 for video and 2 for audio. Report both original
 # CodecPrivate and the initialization span passed to the decoder.
-fn track(src, edit cursor, limit) -> next number kind first second privateAt privateLen defaultNs allowLacing codecId bitDepth initAt initLen
+fn track src edit cursor, limit -> next number kind first second privateAt privateLen defaultNs allowLacing codecId bitDepth initAt initLen
   n = src.len
   guard cursor <= limit, limit <= n
   initSize = init = bits = codec = allowed = length = private = subB = subA = height = width = ns = y = x = type = num = zero = open = b = a = tag = 0
@@ -188,7 +188,7 @@ fn track(src, edit cursor, limit) -> next number kind first second privateAt pri
 
 # Match a physical TrackNumber, including non-selected tracks. Header admission
 # uses the same scan over each preceding prefix to reject duplicate numbers.
-fn known(src, start limit number, edit found)
+fn known src start limit number edit found
   p = start
   open = b = a = tag = 0
   id, num, found = 0xd7, 0, 0
@@ -204,7 +204,7 @@ fn known(src, start limit number, edit found)
 
 namespace
 
-fn mkv_select(src, start end) -> video audio
+fn mkv_select src start end -> video audio
   let nx num kind first second private size ns allowed codec bits init initSize
   cur = start
   known = count = a = v = 0

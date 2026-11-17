@@ -20,7 +20,7 @@ private fn scc_field(edit out, pos val, edit next)
   next = end
 
 # C narrows minutes and seconds to an int before taking their signed remainder.
-fn scc_stamp(edit out, pts oldh oldm olds oldf inside) -> length h m s f close
+fn scc_stamp edit out, pts oldh oldm olds oldf inside -> length h m s f close
   let hd md sd msec r1 r2
   static for (offset, source, target) in [(3600000, hd, r1), (60000, md, r2), (1000, sd, msec)]
     signed_divmod pts offset source target?
@@ -50,14 +50,14 @@ fn scc_stamp(edit out, pts oldh oldm olds oldf inside) -> length h m s f close
   finished:
   return cursor, hours, mm, ss, fd, changed
 
-private fn scc_hex(c, edit digit)
+private fn scc_hex c edit digit
   if c < 10
     digit = c +% 48
     return
   digit = c +% 87
 
 # Scan complete 3-byte EIA-608 entries; paired padding and other types are ignored.
-fn scc_word(data:bytes, start pts count, out) -> next found space nextcount
+fn scc_word data:bytes start pts count out -> next found space nextcount
   if pts != 0x8000000000000000
     n = data.len
     p, ch = start, 0

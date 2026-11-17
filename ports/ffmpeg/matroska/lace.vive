@@ -11,7 +11,7 @@ arithmetic wrapping
 # the first is a biased signed difference from the previous frame's length.
 namespace mkv
 
-private fn piece(src, mode index limit, edit pos size)
+private fn piece src mode index limit edit pos size
   if mode == 1
     size = 0
     xiph_byte:
@@ -40,7 +40,7 @@ private fn piece(src, mode index limit, edit pos size)
 
 # Confirm every size (including the inferred final size) before any frame
 # offsets are published. Xiph/EBML are scanned once more to write the result.
-private fn layout(src, start end mode align, edit count data)
+private fn layout src start end mode align edit count data
   n = src.len
   guard start <= end, end <= n
   span = end - start
@@ -87,7 +87,7 @@ private fn layout(src, start end mode align, edit count data)
 # UINT64_MAX denotes absent BlockDuration; INT64_MIN denotes no PTS. The fixed
 # maximum scratch for any Matroska Block is 256 records. On refusal even its
 # bytes stay untouched. Nonoverlapping src/table views are enforced at admission.
-fn laced_frames(src, start end mode channels allow time duration defaultNs scale delay, table:mutbytes) -> out
+fn laced_frames src start end mode channels allow time duration defaultNs scale delay, table:mutbytes -> out
   guard 0 < scale, delay <= 0x7fffffffffffffff, channels <= 2
   align = if channels == 0 then 1 else channels * 2
   if mode != 0
@@ -145,7 +145,7 @@ fn laced_frames(src, start end mode channels allow time duration defaultNs scale
     index += 1
   out = count
 
-fn laces(src, start end mode channels allow time duration defaultNs scale, edit table:mutbytes) -> out
+fn laces src start end mode channels allow time duration defaultNs scale edit table:mutbytes -> out
   out = laced_frames(src, start, end, mode, channels, allow, time, duration, defaultNs, scale, 0, table)?
 
 arithmetic checked
@@ -153,7 +153,7 @@ arithmetic checked
 # Convert a signed BlockGroup DiscardPadding to the packet's two sample trims.
 # Stock demux applies a group's value to each lace. Initial codec priming
 # replaces either block trim on the first packet of that track.
-fn lace_trim(padding rate initial) -> skip discard present
+fn lace_trim padding rate initial -> skip discard present
   guard initial <= 0xffffffff
   side = tail = lead = 0
   guard padding != 0 else priming

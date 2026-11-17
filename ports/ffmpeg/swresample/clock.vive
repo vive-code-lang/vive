@@ -7,7 +7,7 @@ arithmetic wrapping
 # Its caller translates that domain error before advancing any host buffer.
 namespace swr
 
-fn fir_window(src bank:bytes, dst:mutbytes, count taps stride phases phase fraction denom step remainder linear big unit logical) -> source start
+fn fir_window src bank:bytes dst:mutbytes count taps stride phases phase fraction denom step remainder linear big unit logical -> source start
   guard !(unit in [2, 4]) else sizes
   guard unit == 8
   sizes:

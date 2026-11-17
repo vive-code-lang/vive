@@ -2,15 +2,15 @@
 import output.vive
 places: word
 
-extern c clock(job ticks) = ff_vive_scc_clock
-extern c signature(job) = ff_vive_scc_signature
-extern c missing(job) = ff_vive_scc_missing
-extern c timestamp(job size) = ff_vive_scc_timestamp
-extern c inside_field(job value) = ff_vive_scc_inside
-extern c byte(job value) = ff_vive_scc_byte
-extern c text(job) = ff_vive_scc_text
-extern c count_field(job value) = ff_vive_scc_count
-extern c previous(job h m s f) = ff_vive_scc_previous
+extern c clock job ticks = ff_vive_scc_clock
+extern c signature job = ff_vive_scc_signature
+extern c missing job = ff_vive_scc_missing
+extern c timestamp job size = ff_vive_scc_timestamp
+extern c inside_field job value = ff_vive_scc_inside
+extern c byte job value = ff_vive_scc_byte
+extern c text job = ff_vive_scc_text
+extern c count_field job value = ff_vive_scc_count
+extern c previous job h m s f = ff_vive_scc_previous
 
 namespace scc
 
@@ -21,7 +21,7 @@ fn writer_begin(job)
   invoke inside_field job 0 ?
 
 # FFmpeg's write callback may inspect its muxer while a stamp or word is sent.
-fn writer_packet(job, src:bytes, edit stamp word:mutbytes, pts oldh oldm olds oldf inside oldcount)
+fn writer_packet job, src:bytes edit stamp word:mutbytes pts oldh oldm olds oldf inside oldcount
   let next found space newcount size h m s f close
   pos, count = 0, oldcount
   next, found, space, newcount = scc_word(src, pos, pts, count, word)?

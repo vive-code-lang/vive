@@ -10,7 +10,7 @@ arithmetic wrapping
 # stream index wins. A ten-second backlog can drain before the other arrives.
 namespace mkv
 
-fn next(video audio video_done audio_done video_dts audio_dts newest_dts) -> action
+fn next video audio video_done audio_done video_dts audio_dts newest_dts -> action
   static for field in [video, audio, video_done, audio_done]
     guard field <= 1
   v = video_dts ^ 0x8000000000000000
@@ -40,7 +40,7 @@ fn next(video audio video_done audio_done video_dts audio_dts newest_dts) -> act
 
 # Choose when to open a Cluster, using the same time/size thresholds as the
 # normal Matroska profile. Signed 16-bit PTS representability wins over both.
-fn cluster_plan(active base cluster_bytes pts key_video seekable) -> fresh next_base
+fn cluster_plan active base cluster_bytes pts key_video seekable -> fresh next_base
   static for field in [active, key_video, seekable]
     guard field <= 1
   guard base <= 0x7fffffffffffffff
@@ -65,7 +65,7 @@ fn cluster_plan(active base cluster_bytes pts key_video seekable) -> fresh next_
 
 # End timestamp in the current output time base. Negative starts are valid,
 # but never contribute a wrapped positive duration.
-fn end_tick(prior pts duration) -> result
+fn end_tick prior pts duration -> result
   limit = 0x7fffffffffffffff
   guard prior <= limit, duration <= limit
   if pts > limit
@@ -74,19 +74,19 @@ fn end_tick(prior pts duration) -> result
     guard duration <= limit - pts
   return max(prior, pts + duration)
 
-fn segment_patch(edit dst:mutbytes, size) -> written
+fn segment_patch edit dst:mutbytes size -> written
   guard size < 0xffffffffffffff
   cursor, width = 0, 8
   invoke ebml_put_vint dst cursor width size ?
   written = cursor
 
-fn duration_patch(edit dst:mutbytes, ticks) -> written
+fn duration_patch edit dst:mutbytes ticks -> written
   cursor, id = 0, 0x4489
   invoke ebml_put_float dst cursor id ticks ?
   written = cursor
 
 # A positive global hint takes precedence over the longest selected track.
-fn duration_hint(global_text video_text audio_text:bytes) -> known ticks
+fn duration_hint global_text video_text audio_text:bytes -> known ticks
   global_us = tag_microseconds(global_text)?
   if 0 < global_us
     use = global_us

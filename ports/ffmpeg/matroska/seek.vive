@@ -11,7 +11,7 @@ arithmetic wrapping
 # at its microsecond precision, including .125, 1. and whole seconds.
 namespace mkv
 
-fn time_us(text:bytes) -> us
+fn time_us text:bytes -> us
   n = text.len
   seen = value = p = 0
   whole:
@@ -46,7 +46,7 @@ fn time_us(text:bytes) -> us
 
 # One CuePoint can carry separate positions for several tracks. Validate the
 # claimed relative offset against the actual Cluster ID before borrowing it.
-private fn cue_position(src:bytes, edit p, end track base limit, edit found offset)
+private fn cue_position src:bytes edit p, end track base limit edit found offset
   let next a b
   wanted, none = 0xb7, 0xffffffffffffffff
   found = open = stop = body = tag = pos = num = 0
@@ -71,7 +71,7 @@ private fn cue_position(src:bytes, edit p, end track base limit, edit found offs
 # Return the eligible CuePoint and whether the remaining physical packets
 # must extend the index (a missing or last cue). FFmpeg indexes clusters by
 # CueTime, even when the first delay-adjusted packet falls before that time.
-fn seek_cue(src:bytes, media track target) -> anchor floor dynamic
+fn seek_cue src:bytes media track target -> anchor floor dynamic
   let next end after a b
   n = src.len
   open = limit = base = tag = at = 0

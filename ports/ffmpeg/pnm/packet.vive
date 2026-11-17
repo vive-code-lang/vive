@@ -6,7 +6,7 @@ places: word
 # field, '#' skips through LF. Inside a field it belongs to the token.
 namespace packet
 
-private fn space(byte, edit space)
+private fn space byte edit space
   if byte == 32 || byte == 9 || byte == 10 || byte == 13
     space = 1
     return
@@ -19,7 +19,7 @@ arithmetic wrapping
 
 # mode 0 skips the magic token, 1 reads a positive dimension, 2 reads MAXVAL.
 # pnm_get has a 31-byte token and consumes the next character as lookahead.
-private fn field(src, edit at, mode ceiling, edit value complete separated)
+private fn field src edit at, mode ceiling edit value complete separated
   n = src.len
   space = value = separated = complete = 0
   skip:
@@ -72,7 +72,7 @@ private fn field(src, edit at, mode ceiling, edit value complete separated)
   value = 255
   wait:
 
-private fn extent(k w h limit, edit size count)
+private fn extent k w h limit edit size count
   pnm_layout(k, w, h, limit, edit size)?
   count = w * h
   if k != 3
@@ -82,7 +82,7 @@ private fn extent(k w h limit, edit size count)
 
 # A plain packet ends at the first 'P' outside a '#' through LF comment, or
 # at EOF. The raster decoder still sees digits inside those same comments.
-private fn plain_end(src, at eof, edit stop closed comment)
+private fn plain_end src at eof edit stop closed comment
   n = src.len
   stop, closed = at, 1
   while stop < n
@@ -102,7 +102,7 @@ private fn plain_end(src, at eof, edit stop closed comment)
 
 # The plain pixel decoder skips arbitrary nondigits, reads one digit per PBM
 # sample, or takes at most five decimal digits plus one lookahead for PGM/PPM.
-private fn digit(src, edit at, stop k limit closed, edit value got)
+private fn digit src edit at, stop k limit closed edit value got
   got = value = 0
   skip:
   guard at < stop else done
@@ -129,7 +129,7 @@ private fn digit(src, edit at, stop k limit closed, edit value got)
 # status=0 is a live, potentially valid prefix. All other results in that
 # case are zero. A malformed packet, including an incomplete EOF, refuses
 # without publishing any result. A ready packet ends at exactly consumed.
-private fn scan(src, eof recover) -> status kind width height maxval raster pixel_bytes consumed
+private fn scan src eof recover -> status kind width height maxval raster pixel_bytes consumed
   result = 1
   guard eof <= 1
   n = src.len
@@ -197,14 +197,14 @@ private fn scan(src, eof recover) -> status kind width height maxval raster pixe
 
 namespace pnm
 
-fn packet(src, eof) -> status kind width height maxval raster pixel_bytes consumed
+fn packet src eof -> status kind width height maxval raster pixel_bytes consumed
   recover = 0
   status, kind, width, height, maxval, raster, pixel_bytes, consumed = packet_scan(src, eof, recover)?
 
 # On an already rejected, header-valid packet, recover the framing separately
 # from sample decoding. For plain data, discard everything scanned so far and
 # retain just the comment state; raw data ends by extent or a truncated EOF.
-fn packet_recover(src, eof state) -> next_state consumed
+fn packet_recover src eof state -> next_state consumed
   let status kind width height limit raster pixels
   guard eof <= 1, state <= 2
   if state == 0
@@ -224,7 +224,7 @@ arithmetic checked
 
 namespace packet
 
-private fn plain_decode(src, edit at, stop, dst:mutbytes, k width height limit)
+private fn plain_decode src edit at, stop, dst:mutbytes k width height limit
   closed, row = 1, width
   if k == 3
     row *%= 3
@@ -261,7 +261,7 @@ private fn plain_decode(src, edit at, stop, dst:mutbytes, k width height limit)
 
 namespace pnm
 
-fn packet_decode(src, edit dst:mutbytes, eof) -> written consumed
+fn packet_decode src edit dst:mutbytes eof -> written consumed
   let status k w h limit raster size stop
   status, k, w, h, limit, raster, size, stop = packet(src, eof)?
   guard status == 1
@@ -282,7 +282,7 @@ fn packet_decode(src, edit dst:mutbytes, eof) -> written consumed
 # Once an image has been delivered, stock can discard an unrecognized suffix.
 # Protect a real next magic and keep a split 'P'. The initial one or two
 # unmatched bytes are still a failed packet at EOF, as in the registered parser.
-fn packet_tail(src, eof continuing) -> discarded
+fn packet_tail src eof continuing -> discarded
   guard eof <= 1, continuing <= 1
   n = src.len
   guard 0 < n
@@ -311,7 +311,7 @@ fn packet_tail(src, eof continuing) -> discarded
 # output fills a gap with older and newer pixels and repeats the median of the
 # last three previous-frame counts at EOF. Leading and trailing failed packets
 # alone publish no pixels. The pin suppresses duplication above 3,240,000.
-fn packet_cadence(eof seen missed a b c) -> previous current
+fn packet_cadence eof seen missed a b c -> previous current
   guard eof <= 1, seen <= 1
   if eof != 1
     previous, current = 0, 1

@@ -11,7 +11,7 @@ arithmetic wrapping
 # decimal places exact, including for long-running recordings.
 namespace mkv
 
-private fn digits(dst, edit cursor, value width)
+private fn digits dst edit cursor, value width
   cap = dst.len
   guard cursor <= cap, width <= (cap - cursor)
   pos = cursor + width
@@ -24,7 +24,7 @@ private fn digits(dst, edit cursor, value width)
   guard rest == 0
   cursor += width
 
-fn duration_tag(edit dst, ticks) -> written
+fn duration_tag edit dst, ticks -> written
   guard ticks <= 0x7fffffffffffffff
   cursor = 0
   id = 0x67c8 # SimpleTag
@@ -61,7 +61,7 @@ fn duration_tag(edit dst, ticks) -> written
   ebml_end(edit dst, cursor, width, mark)?
   written = cursor
 
-private fn encoder_tag(edit dst, edit cursor, text:bytes)
+private fn encoder_tag edit dst edit cursor, text:bytes
   id, width, mark = 0x67c8, 8, 0
   ebml_begin(edit dst, edit cursor, id, width, edit mark)?
   id, n = 0x45a3, 7
@@ -78,7 +78,7 @@ private fn encoder_tag(edit dst, edit cursor, text:bytes)
   close:
   ebml_end(edit dst, cursor, width, mark)?
 
-private fn track_tags(edit dst, edit cursor, uid, encoder:bytes, reserve, edit patch)
+private fn track_tags edit dst edit cursor, uid, encoder:bytes reserve edit patch
   patch = 0
   n = encoder.len
   guard uid != 0, reserve != 1 else tag
@@ -106,7 +106,7 @@ private fn track_tags(edit dst, edit cursor, uid, encoder:bytes, reserve, edit p
   ebml_end(edit dst, cursor, width, mark)?
   done:
 
-fn tags(edit dst, global video audio:bytes, seek) -> written video_pos audio_pos
+fn tags edit dst, global video audio:bytes seek -> written video_pos audio_pos
   guard seek <= 1
   cursor = 0
   id = 0x1254c367 # Tags

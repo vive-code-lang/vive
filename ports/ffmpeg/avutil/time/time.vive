@@ -7,21 +7,21 @@ import ../../../../core/std/word_product.vive
 
 places: word
 
-private fn i32(x) -> out
+private fn i32 x -> out
   out = x <<% 32
   sar out out 32 64
 
-private fn magnitude(x) -> out
+private fn magnitude x -> out
   if x < 0x8000000000000000 return x
   return 0 -% x
 
-private fn signed_less(x y) -> out
+private fn signed_less x y -> out
   if (x ^ 0x8000000000000000) < (y ^ 0x8000000000000000) return 1
   return 0
 
 # Divide a two-limb numerator with high limb < c <= INT64_MAX. Each partial
 # remainder is below c, so shifting it plus the next bit fits an unsigned word.
-private fn wide_quotient(hi lo c) -> out
+private fn wide_quotient hi lo c -> out
   if hi == 0
     divmod out rem lo c ?
     return
@@ -37,7 +37,7 @@ private fn wide_quotient(hi lo c) -> out
     left -%= 1
   until !left
 
-private fn positive_rescale(a b c mode) -> out
+private fn positive_rescale a b c mode -> out
   if mode == 5
     bias = c >> 1
     goto multiply
@@ -56,7 +56,7 @@ private fn positive_rescale(a b c mode) -> out
   out = 9223372036854775808
   done:
 
-fn av_rescale_rnd(a b c rnd) -> out
+fn av_rescale_rnd a b c rnd -> out
   guard c != 0, c <= 9223372036854775807, b <= 9223372036854775807 else invalid
   mode = rnd & 4294959103
   guard mode <= 5, mode != 4 else invalid
@@ -78,7 +78,7 @@ fn av_rescale_rnd(a b c rnd) -> out
 
 arithmetic wrapping
 
-private fn factors(sn sd dn dd) -> b c
+private fn factors sn sd dn dd -> b c
   sn32 = i32(sn)?
   sd32 = i32(sd)?
   dn32 = i32(dn)?
@@ -86,12 +86,12 @@ private fn factors(sn sd dn dd) -> b c
   b = sn32 * dd32
   c = dn32 * sd32
 
-fn av_rescale_q_rnd(a sn sd dn dd rnd) -> out
+fn av_rescale_q_rnd a sn sd dn dd rnd -> out
   let b c
   b, c = factors(sn, sd, dn, dd)?
   out = av_rescale_rnd(a, b, c, rnd)?
 
-fn av_compare_ts(ta an ad tb bn bd) -> out
+fn av_compare_ts ta an ad tb bn bd -> out
   let a b
   a, b = factors(an, ad, bn, bd)?
   magnitude ta x?
@@ -118,7 +118,7 @@ fn av_compare_ts(ta an ad tb bn bd) -> out
   out = 1
 
 # Multiply an AVRational numerator by its step before bounded reduction.
-private fn scaled_fraction(num den inc) -> rn rd
+private fn scaled_fraction num den inc -> rn rd
   let exact
   x = i32(num)?
   y = i32(den)?
@@ -129,7 +129,7 @@ private fn scaled_fraction(num den inc) -> rn rd
 
 # Check the signed intermediates used by the stateful functions. The two-word
 # rescale above handles its own sentinel as part of the published FFmpeg API.
-private fn signed_sub(a b) -> out
+private fn signed_sub a b -> out
   diff = a - b
   if ((a ^ b) & (a ^ diff)) >= 0x8000000000000000
     fail
@@ -137,7 +137,7 @@ private fn signed_sub(a b) -> out
 
 namespace av
 
-fn add_stable(tn td ts inum iden inc) -> out
+fn add_stable tn td ts inum iden inc -> out
   let m scale ma da less smaller offset
   if inc == 1
     n = i32(inum)?
@@ -178,7 +178,7 @@ fn add_stable(tn td ts inum iden inc) -> out
 # last and nextLast are separate words so a refused call cannot modify state.
 namespace av_rescale
 
-fn delta(edit inum iden ts fn fd duration last onum oden) -> out nextLast
+fn delta edit inum iden ts fn fd duration last onum oden -> out nextLast
   let dur left right less twice early late rounded plus lowTwice highTwice lo hi below above base published next
   if ts != 9223372036854775808
     i32 duration dur?

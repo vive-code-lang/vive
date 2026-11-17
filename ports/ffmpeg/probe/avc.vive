@@ -9,7 +9,7 @@ places: word
 
 places src:bytes
 
-signature avc_signature(src, edit pos, limit, edit out)
+signature avc_signature src edit pos, limit edit out
 namespace avc
 
 private fn flag: avc_signature
@@ -21,13 +21,13 @@ private fn ue: avc_signature
   out = v
 
 # A signed Exp-Golomb value advances the same cursor as an unsigned field.
-private fn skip_codes(src, edit pos, limit, edit count)
+private fn skip_codes src edit pos, limit edit count
   v = 0
   while count
     ue(src, edit pos, limit, edit v)?
     count -%= 1
 
-private fn scaling(src, edit pos, limit lists)
+private fn scaling src edit pos, limit lists
   raw = flag = i = 0
   while i != lists
     flag(src, edit pos, limit, edit flag)?
@@ -58,7 +58,7 @@ private fn scaling(src, edit pos, limit lists)
 arithmetic wrapping
 
 # Prefix shared by all high profiles supported by the admitted AVC record.
-private fn depth(src, edit pos, limit profile, edit chroma depth)
+private fn depth src edit pos, limit profile edit chroma depth
   chroma, depth = 1, 8
   guard !(profile in [100, 110, 122, 244, 44, 83]) else extended
   guard !(profile in [86, 118]) else extended
@@ -83,7 +83,7 @@ private fn depth(src, edit pos, limit profile, edit chroma depth)
   scaling(src, edit pos, limit, lists)?
   done:
 
-private fn hrd(src, edit pos, limit)
+private fn hrd src edit pos, limit
   count = 0
   ue(src, edit pos, limit, edit count)?
   guard count < 32
@@ -99,7 +99,7 @@ private fn hrd(src, edit pos, limit)
 
 # VUI bitstream restrictions state exactly how many reordered pictures a
 # parser buffers. A baseline sequence admits no B slices even without VUI.
-private fn vui(src, edit pos, limit profile, edit reorder)
+private fn vui src edit pos, limit profile edit reorder
   reorder = data = flag = 0
   flag(src, edit pos, limit, edit flag)?
   guard flag != 0 else no_restriction
@@ -151,7 +151,7 @@ private fn vui(src, edit pos, limit profile, edit reorder)
   no_restriction:
   guard profile == 66
 
-private fn sequence(src, profile, edit chroma depth reorder width height)
+private fn sequence src profile edit chroma depth reorder width height
   trim = min = 1
   limit = h264_nal_bits(src, min, trim)?
   pos = 32
@@ -229,7 +229,7 @@ private fn sequence(src, profile, edit chroma depth reorder width height)
 # sets until slice-to-SPS association is part of the probe.
 namespace
 
-fn probe_avc_info(src, edit rbsp positions:mutbytes) -> profile constraint level length depth chroma reorder width height
+fn probe_avc_info src edit rbsp positions:mutbytes -> profile constraint level length depth chroma reorder width height
   n = src.len
   pos = 0
   mkv_avc_private src pos n?
@@ -270,7 +270,7 @@ private fn avc_same(left right:bytes)
 # decoder configuration. NAL lengths are validated before reading the header.
 namespace probe_avc
 
-fn packet(src extra:bytes, width physicalKey) -> key
+fn packet src extra:bytes width physicalKey -> key
   n = src.len
   sps = extra.u16be[6]
   ppsAt = sps + 8
@@ -319,7 +319,7 @@ fn packet(src extra:bytes, width physicalKey) -> key
 
 # Matroska AVC supplies presentation timestamps. The demuxer determines DTS
 # from the earliest PTS in its decoder-delay window. Missing slots sort first.
-fn clock(queue:mutbytes, initial delay stamp) -> dts
+fn clock queue:mutbytes initial delay stamp -> dts
   guard delay <= 16
   need = (delay + 1) * 8
   guard need <= queue.len

@@ -3,13 +3,13 @@ import ../pnm/text.vive
 
 places: word
 
-extern c set_scale(ctx scale) = ff_vive_srt_scale
-extern c invalid_codec(ctx codec) = ff_vive_srt_invalid_codec
-extern c warn_time(ctx ordinal) = ff_vive_srt_warn_time
-extern c write_piece(event start size) = ff_vive_srt_write_piece
-extern c write_data(event) = ff_vive_srt_write_data
-extern c live_index(ctx) -> ordinal = ff_vive_srt_live_index
-extern c publish_index(ctx ordinal) = ff_vive_srt_publish_index
+extern c set_scale ctx scale = ff_vive_srt_scale
+extern c invalid_codec ctx codec = ff_vive_srt_invalid_codec
+extern c warn_time ctx ordinal = ff_vive_srt_warn_time
+extern c write_piece event start size = ff_vive_srt_write_piece
+extern c write_data event = ff_vive_srt_write_data
+extern c live_index ctx -> ordinal = ff_vive_srt_live_index
+extern c publish_index ctx ordinal = ff_vive_srt_publish_index
 
 # The ordinal belongs to this AVFormatContext and begins at one on each header.
 namespace srt
@@ -24,7 +24,7 @@ fn header(ctx codec text subrip)
   publish_index .. ?
 
 # Signed division truncates toward zero. The remainder has the numerator's sign.
-private fn div(edit value, divisor, edit rem)
+private fn div edit value, divisor edit rem
   sign = value >> 63
   if sign != 0
     value = 0 -% value
@@ -37,7 +37,7 @@ places dst:mutbytes
 
 # The registered format uses printf's signed int and widths 1, 2 and 3.
 # Width includes a negative sign and never truncates larger numbers.
-private fn int(edit dst, edit pos value, width)
+private fn int edit dst edit pos value, width
   sar value value 0 32
   pad = width
   if (value >> 63) != 0
@@ -53,7 +53,7 @@ private fn int(edit dst, edit pos value, width)
   pnm_put_uint(dst, edit pos, value)?
 
 # Minutes and seconds undergo the pinned muxer's int32 narrowing before % 60.
-private fn minsec(edit dst, edit pos, stamp divisor)
+private fn minsec edit dst edit pos, stamp divisor
   part, rem = stamp, 0
   div(edit part, divisor, edit rem)?
   sar part part 0 32
@@ -62,7 +62,7 @@ private fn minsec(edit dst, edit pos, stamp divisor)
   width = 2
   int(edit dst, edit pos, edit rem, width)?
 
-private fn time(edit dst, edit pos, stamp)
+private fn time edit dst edit pos, stamp
   part, rem, divisor = stamp, 0, 3600000
   div(edit part, divisor, edit rem)?
   width = 2
@@ -81,7 +81,7 @@ private table srt_axis u32
   0x2058313a 0x2058323a 0x2059313a 0x2059323a # " X1:", " X2:", " Y1:", " Y2:"
 end
 
-private fn position(edit dst, edit pos, side:bytes)
+private fn position edit dst edit pos, side:bytes
   n = side.len
   write dst[edit pos] u8(32)
   i, width = 0, 3
@@ -106,7 +106,7 @@ arithmetic wrapping
 
 # Leave the arbitrary packet payload in its existing AVPacket. The host writes
 # the checked prefix, the borrowed bytes verbatim, and the checked blank line.
-fn packet(event ctx, edit dst, side:bytes, present ordinal stamp duration)
+fn packet event ctx edit dst, side:bytes present ordinal stamp duration
   guard stamp != 0x8000000000000000, 0x7fffffffffffffff >= duration else skip
   pos, width, at = 0, 1, ordinal
   int(edit dst, edit pos, edit at, width)?

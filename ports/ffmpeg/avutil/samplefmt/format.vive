@@ -11,19 +11,19 @@ places: word
 
 namespace sample
 
-fn info(fmt) -> width planar alt
+fn info fmt -> width planar alt
   entry = fmt
   entry = sample_formats[entry]
   width = entry & 15
   planar = entry >> 4 & 1
   alt = entry >> 8
 
-fn alt(fmt requested) -> result
+fn alt fmt requested -> result
   let width planar alt
   width, planar, alt = info(fmt)?
   select.eq result planar requested fmt alt
 
-fn name_offset(fmt) -> offset
+fn name_offset fmt -> offset
   if fmt >= 12
     fail
   return fmt * 5
@@ -31,7 +31,7 @@ fn name_offset(fmt) -> offset
 
 arithmetic wrapping
 
-fn find(names input:bytes) -> fmt
+fn find names input:bytes -> fmt
   n = input.len
   guard n < 5
   i = 0
@@ -54,7 +54,7 @@ private table sample_header u8
 end
 
 # Native snprintf produces twelve visible bytes and a trailing zero.
-fn format_text(names:bytes, dst:mutbytes, fmt) -> written
+fn format_text names:bytes dst:mutbytes fmt -> written
   size = dst.len
   guard size != 0 else no_write
   if fmt >= 0x8000000000000000
@@ -97,7 +97,7 @@ fn format_text(names:bytes, dst:mutbytes, fmt) -> written
   no_write:
   written = 0
 
-fn layout(channels samples fmt align) -> line size planes
+fn layout channels samples fmt align -> line size planes
   let width planar alt
   width, planar, alt = info(fmt)?
   static for field in [channels, samples]
@@ -124,7 +124,7 @@ fn layout(channels samples fmt align) -> line size planes
 arithmetic checked
 
 # Table length is supplied by the native AVAudioData array's public ABI.
-fn fill(slots:mutbytes, base planes line) -> filled
+fn fill slots:mutbytes base planes line -> filled
   cap = slots.len
   cap >>= 3
   guard planes <= cap
@@ -138,7 +138,7 @@ fn fill(slots:mutbytes, base planes line) -> filled
 
 # Used by the low-level copy/silence routines, including the stock zero-width
 # result for an unknown format. Offsets are signed int quantities at the C ABI.
-fn range(fmt channels offset count) -> planes block start bytes silence
+fn range fmt channels offset count -> planes block start bytes silence
   let planar alt
   if try info(..)
     guard planar == 1 -> separate, packed

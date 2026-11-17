@@ -8,7 +8,7 @@ places: word
 
 # Classify the chunk using the native tag prefixes: window (2), timed event
 # (1) or continuation (0). Both prefix matches ignore ASCII case.
-fn realtext_chunk(text:bytes) -> kind
+fn realtext_chunk text:bytes -> kind
   match = 0
   invoke ascii_prefix(text, 0, "<window", 1, match) ?
   if match == 1
@@ -16,21 +16,21 @@ fn realtext_chunk(text:bytes) -> kind
   invoke ascii_prefix(text, 0, "<time", 1, match) ?
   kind = match
 
-extern c stream(job) -> made = ff_vive_rt_stream
-extern c scan_state(effect) = ff_vive_rt_scan_state
-extern c reader(job) = ff_vive_rt_reader
-extern c begin(job ticks) = ff_vive_rt_begin
-extern c chunk(job) -> n kind = ff_vive_rt_chunk
-extern c present(job) -> found = ff_vive_rt_has_header
-extern c attr_clock(job field) -> found value = ff_vive_rt_clock
-extern c save_header(job) = ff_vive_rt_save_header
-extern c insert(job merge) = ff_vive_rt_insert
-extern c stamp(job pts duration) = ff_vive_rt_stamp
-extern c clear(job) = ff_vive_rt_clear
-extern c finish(job) = ff_vive_rt_finalize
-extern c free_print(job) = ff_vive_rt_free
+extern c stream job -> made = ff_vive_rt_stream
+extern c scan_state effect = ff_vive_rt_scan_state
+extern c reader job = ff_vive_rt_reader
+extern c begin job ticks = ff_vive_rt_begin
+extern c chunk job -> n kind = ff_vive_rt_chunk
+extern c present job -> found = ff_vive_rt_has_header
+extern c attr_clock job field -> found value = ff_vive_rt_clock
+extern c save_header job = ff_vive_rt_save_header
+extern c insert job merge = ff_vive_rt_insert
+extern c stamp job pts duration = ff_vive_rt_stamp
+extern c clear job = ff_vive_rt_clear
+extern c finish job = ff_vive_rt_finalize
+extern c free_print job = ff_vive_rt_free
 
-private fn events(edit buffer:RealTextBuffer, edit duration, invalid nomem) -> status
+private fn events edit buffer:RealTextBuffer edit duration, invalid nomem -> status
   let n kind found has_end pts end
   unpack buffer job
   read:
@@ -83,11 +83,11 @@ private fn events(edit buffer:RealTextBuffer, edit duration, invalid nomem) -> s
   pack buffer job
   status = code
 
-private fn close_buffer(take buffer:RealTextBuffer)
+private fn close_buffer take buffer:RealTextBuffer
   unpack buffer job
   free_print .. ?
 
-fn realtext_header(job max invalid nomem) -> result
+fn realtext_header job max invalid nomem -> result
   let made duration effect status, buffer:RealTextBuffer
   stream .. ?
   realtext_clock("60", max, duration, effect)?

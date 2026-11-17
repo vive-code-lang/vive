@@ -5,17 +5,17 @@ import ../../../core/std/byte_search.vive
 
 places: word
 
-extern c peek(job at) -> value = ff_vive_html_peek
-extern c character(job value) = ff_vive_html_character
-extern c output(job kind value offset) = ff_vive_html_output
-extern c noescape color(job, tail:bytes, size) -> rgb = ff_vive_html_color
-extern c available(job) -> used = ff_vive_html_available
-extern c out_byte(job at) -> value = ff_vive_html_out_byte
-extern c shorten(job at) = ff_vive_html_shorten
+extern c peek job at -> value = ff_vive_html_peek
+extern c character job value = ff_vive_html_character
+extern c output job kind value offset = ff_vive_html_output
+extern c noescape color job, tail:bytes size -> rgb = ff_vive_html_color
+extern c available job -> used = ff_vive_html_available
+extern c out_byte job at -> value = ff_vive_html_out_byte
+extern c shorten job at = ff_vive_html_shorten
 
 arithmetic wrapping
 
-private fn trim_spaces(job, edit n)
+private fn trim_spaces job edit n
   loop:
   guard 0 < n else done
   i = n - 1
@@ -47,7 +47,7 @@ private fn finish(job)
 
 # Stack entries hold the active face (128 bytes), size and RGB state. Only
 # a font push copies an entry. Formatting and logging borrow the live AVBPrint.
-private fn open_font(job, edit stack:mutbytes, depth, params:bytes, n max)
+private fn open_font job edit stack:mutbytes depth, params:bytes n max
   let next kind start count number rgb
   old = depth * 136
   dst = old + 136
@@ -81,7 +81,7 @@ private fn open_font(job, edit stack:mutbytes, depth, params:bytes, n max)
     i += next
     drop next, kind, start, count, number
 
-private fn close_font(job, stack:bytes, depth)
+private fn close_font job, stack:bytes depth
   cur = depth * 136
   last = cur - 136
   byte_find stack[cur,128] 0 0 n?
@@ -115,7 +115,7 @@ private fn close_font(job, stack:bytes, depth)
 
 # FFmpeg snapshots at most 127 tag bytes before invoking external callbacks.
 # The name is split at its first space so the public warning retains its %s.
-private fn tag(job, edit pos, edit buf stack:mutbytes, edit depth, max)
+private fn tag job edit pos edit buf stack:mutbytes edit depth, max
   let c
   likely = 1
   less:
@@ -218,7 +218,7 @@ private fn tag(job, edit pos, edit buf stack:mutbytes, edit depth, max)
   raw:
   invoke character job 60 ?
 
-private fn brace(job, edit pos align missing)
+private fn brace job edit pos align missing
   let second third c colon_byte look
   at = pos + 1
   peek .. second ?
@@ -264,7 +264,7 @@ private fn brace(job, edit pos align missing)
     return
   pos = at
 
-fn html_convert(job, edit tagbuf fonts:mutbytes, max)
+fn html_convert job edit tagbuf fonts:mutbytes max
   let i c used
   invoke byte_fill fonts 0 136 0 ?
   pos, line, align, missing, depth = 0, 1, 0, 0, 0

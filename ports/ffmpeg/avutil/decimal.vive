@@ -2,7 +2,7 @@
 import ../../../core/std/ascii.vive
 
 # Write an optional sign followed by an unsigned magnitude, including zero.
-fn ff_decimal(dst:mutbytes, at magnitude negative:word) -> end:word
+fn ff_decimal dst:mutbytes at magnitude negative:word -> end:word
   pos = at
   if negative
     dst.u8[pos] = 45

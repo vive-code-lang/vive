@@ -9,7 +9,7 @@ arithmetic wrapping
 
 namespace aiff
 
-private fn copy(dst, at, src:bytes)
+private fn copy dst at, src:bytes
   n = src.len
   i = 0
   while i != n
@@ -17,7 +17,7 @@ private fn copy(dst, at, src:bytes)
     dst[at + i] = b
     i += 1
 
-fn metadata(edit dst, which, src:bytes) -> written
+fn metadata edit dst, which, src:bytes -> written
   let tag stored
   n = src.len
   guard n <= 0xfffffffe
@@ -34,7 +34,7 @@ fn metadata(edit dst, which, src:bytes) -> written
 
 # Known sizes produce seekable file bytes. Unknown sizes reproduce FFmpeg's
 # zero FORM/COMM/SSND placeholders on a nonseekable output.
-fn header(edit dst, tags:bytes, codec channels rate preferred source_layout payload known) -> written
+fn header edit dst, tags:bytes codec channels rate preferred source_layout payload known -> written
   let bits align field
   bits, align, tag = pcm(codec, channels)?
   guard preferred != 0, preferred != tag else valid_tag

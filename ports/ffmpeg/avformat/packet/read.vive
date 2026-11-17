@@ -6,28 +6,28 @@
 resource PacketRead packet:word status:word flags:word
 places: word
 
-extern c read_packet(io packet size) -> status flags = ff_vive_packet_read
-extern c publish(packet flags stream) = ff_vive_packet_publish
+extern c read_packet io packet size -> status flags = ff_vive_packet_read
+extern c publish packet flags stream = ff_vive_packet_publish
 
 places item:PacketRead
 
-fn ff_packet_receive(io packet size) -> item
+fn ff_packet_receive io packet size -> item
   let status flags
   read_packet .. ?
   handle = packet
   pack item handle ..
 
-fn ff_packet_take(take item) -> packet status flags
+fn ff_packet_take take item -> packet status flags
   unpack item ..
 
-private fn finish(take item, corrupt) -> result
+private fn finish take item, corrupt -> result
   ff_packet_take .. ?
   flags &= corrupt ^ 0xffffffffffffffff
   stream = 0
   publish .. ?
   result = status
 
-fn ff_packet_read(io packet size corrupt) -> result
+fn ff_packet_read io packet size corrupt -> result
   let pending:PacketRead
   ff_packet_receive .. pending ?
   finish pending .. ?

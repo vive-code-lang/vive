@@ -9,10 +9,10 @@ places: word
 
 namespace par
 
-extern c raw_alive(job) = vp_dec_alive
-extern c raw_start(job) = vp_enc_start
-extern c raw_dec_done(job success) = vp_dec_done
-extern c raw_enc_done(job success) = vp_enc_done
+extern c raw_alive job = vp_dec_alive
+extern c raw_start job = vp_enc_start
+extern c raw_dec_done job success = vp_dec_done
+extern c raw_enc_done job success = vp_enc_done
 
 places shell:FrameShell
 places e:Mpeg4Encoder
@@ -20,7 +20,7 @@ places rx:ParallelRx
 places tx:ParallelTx
 places input:RecodeInput
 
-private fn ready(edit tx, edit input, stream)
+private fn ready edit tx edit input, stream
   let access:ParallelAccess
   with edit tx as ..
     pack(access)
@@ -31,7 +31,7 @@ private fn ready(edit tx, edit input, stream)
     unpack(access)
     fail
 
-private fn open_encoder(edit rx) -> encoder:Mpeg4Encoder
+private fn open_encoder edit rx -> encoder:Mpeg4Encoder
   let access:ParallelAccess
   with edit rx as ..
     pack(access)
@@ -42,7 +42,7 @@ private fn open_encoder(edit rx) -> encoder:Mpeg4Encoder
     unpack(access)
     fail
 
-private fn route(edit tx, index, take packet:Packet) -> empty:EmptyPacket ! empty
+private fn route edit tx, index take packet:Packet -> empty:EmptyPacket ! empty
   let access:ParallelAccess
   with edit tx as ..
     pack(access)
@@ -53,7 +53,7 @@ private fn route(edit tx, index, take packet:Packet) -> empty:EmptyPacket ! empt
     unpack(access)
     fail
 
-private fn take_audio(edit rx, take writer:EncodeWriter, take empty:PacketShell) -> audio:PendingAudio ! writer empty
+private fn take_audio edit rx take writer:EncodeWriter take empty:PacketShell -> audio:PendingAudio ! writer empty
   let access:ParallelAccess
   with edit rx as ..
     pack(access)
@@ -64,7 +64,7 @@ private fn take_audio(edit rx, take writer:EncodeWriter, take empty:PacketShell)
     unpack(access)
     fail
 
-private fn offer(edit tx, take picture:RecodePicture) -> shell ! picture
+private fn offer edit tx take picture:RecodePicture -> shell ! picture
   let access:ParallelAccess
   with edit tx as ..
     pack(access)
@@ -75,7 +75,7 @@ private fn offer(edit tx, take picture:RecodePicture) -> shell ! picture
     unpack(access)
     fail
 
-private fn take(edit rx, take shell) -> picture:RecodePicture ! shell, why:word
+private fn take edit rx take shell -> picture:RecodePicture ! shell, why:word
   let access:ParallelAccess
   unpack rx job
   pack(access)
@@ -96,17 +96,17 @@ private fn begin(edit rx)
   with edit rx as ..
     raw_start .. ?
 
-private fn close_tx(take tx, success)
+private fn close_tx take tx, success
   unpack tx job
   raw_dec_done .. ?
 
-private fn close_rx(take rx, success)
+private fn close_rx take rx, success
   unpack rx job
   raw_enc_done .. ?
 
 # A refused offer leaves the original picture with this worker. Return its
 # now-empty shell on either exit; only a successful transfer advances the cap.
-private fn publish(edit tx, take pic:RecodePicture, ?shell, edit offered) -> shell ! shell
+private fn publish edit tx take pic:RecodePicture ?shell edit offered -> shell ! shell
   offer tx pic shell else refused
   offered +%= 1
   return
@@ -117,7 +117,7 @@ private fn publish(edit tx, take pic:RecodePicture, ?shell, edit offered) -> she
 
 # Producer owns all demux, packet and decoder state. While an offer waits on
 # capacity its separate RecodeRetry still owns the exact refused packet.
-private fn decode_feed(edit tx, edit input, take d:Decoder, edit empty:EmptyPacket, edit shell, stream limit, edit offered)
+private fn decode_feed edit tx edit input take d:Decoder edit empty:EmptyPacket edit shell, stream limit edit offered
   let p:Packet, sent:SentPacket, pending:RecodePending, retry:RecodeRetry, pic:RecodePicture, drain:RecodeDraining, index why
   source_ok = 1
   read:
@@ -194,7 +194,7 @@ private fn decode_feed(edit tx, edit input, take d:Decoder, edit empty:EmptyPack
   failed:
   fail
 
-private fn decode_slots(edit tx, edit input, take d:Decoder, stream limit) -> offered
+private fn decode_slots edit tx edit input take d:Decoder stream limit -> offered
   let empty:EmptyPacket, shell
   invoke packet_new empty else close_decoder
   invoke enc_frame shell else free_empty_decoder
@@ -220,7 +220,7 @@ private fn decode_slots(edit tx, edit input, take d:Decoder, stream limit) -> of
 
 namespace
 
-fn parallel_decode(job limit) -> offered
+fn parallel_decode job limit -> offered
   let tx, input, d:Decoder, stream count
   guard job == 0
   selector = job
@@ -245,7 +245,7 @@ fn parallel_decode(job limit) -> offered
 
 # The encoder receives an original decoded shell, including its timing and
 # plane references. rec_submit_frame retains it throughout a send retry.
-private fn par_consume(take rx, edit e, edit w:EncodeWriter, edit slot:PacketShell, edit shell, edit n m) ! fatal:word
+private fn par_consume take rx edit e edit w:EncodeWriter edit slot:PacketShell edit shell edit n m ! fatal:word
   let pic:RecodePicture, audio:PendingAudio
   next:
   par_take .. pic why else terminal
@@ -278,7 +278,7 @@ private fn par_consume(take rx, edit e, edit w:EncodeWriter, edit slot:PacketShe
 
 namespace par
 
-private fn encode_slots(take rx, take e, edit w:EncodeWriter) -> frames packets
+private fn encode_slots take rx take e edit w:EncodeWriter -> frames packets
   let shell, slot:PacketShell
   invoke enc_frame shell else abort_encoder
   invoke enc_packet slot else abort_shell
@@ -313,7 +313,7 @@ private fn encode_slots(take rx, take e, edit w:EncodeWriter) -> frames packets
   invoke enc_close_encoder e either
   fail
 
-private fn encode_output(take rx, take e) -> frames packets
+private fn encode_output take rx take e -> frames packets
   let setup:EncodeSetup, w:EncodeWriter, ended:EncodeEnded
   invoke enc_output setup else abort_encoder
   invoke enc_header e setup w else abort_setup
@@ -341,7 +341,7 @@ private fn encode_output(take rx, take e) -> frames packets
 
 namespace
 
-fn parallel_encode(job) -> accepted written
+fn parallel_encode job -> accepted written
   let rx, e
   guard job == 0
   selector = job

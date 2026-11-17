@@ -7,7 +7,7 @@ places dst:mutbytes
 
 namespace mkv
 
-fn cue_point(edit dst, track ticks segment_size cluster_start cluster_size block_start) -> written
+fn cue_point edit dst, track ticks segment_size cluster_start cluster_size block_start -> written
   guard 0 < track, ticks <= 0x7fffffffffffffff
   ebml_payload_offset segment_size cluster_start cluster?
   guard cluster_start <= cluster_size
@@ -31,14 +31,14 @@ fn cue_point(edit dst, track ticks segment_size cluster_start cluster_size block
     ebml_end(edit dst, cursor, width, field)?
   written = cursor
 
-fn cues_prefix(edit dst, size) -> written
+fn cues_prefix edit dst, size -> written
   guard 0 < size
   cursor = 0
   id = 0x1c53bb6b # Cues
   ebml_put_header(edit dst, edit cursor, id, size)?
   written = cursor
 
-private fn seek_entry(edit dst, edit cursor, target_id segment_size target_at)
+private fn seek_entry edit dst edit cursor, target_id segment_size target_at
   ebml_payload_offset segment_size target_at pos?
   id = 0x4dbb # Seek
   width, mark = 1, 0
@@ -51,7 +51,7 @@ private fn seek_entry(edit dst, edit cursor, target_id segment_size target_at)
   ebml_put_uint(edit dst, edit cursor, id, pos)?
   ebml_end(edit dst, cursor, width, mark)?
 
-fn seekhead(edit dst, segment_size info tracks tags cues) -> written
+fn seekhead edit dst, segment_size info tracks tags cues -> written
   cursor = 0
   id = 0x114d9b74 # SeekHead
   width, mark = 1, 0

@@ -6,14 +6,14 @@ places: word
 
 namespace scc
 
-fn probe(decoded signature:bytes, maximum) -> score
+fn probe decoded signature:bytes maximum -> score
   equal = 0
   invoke ascii_prefix decoded 0 signature 0 equal ?
   select.eq score equal 1 maximum 0
 
 places line:bytes
 
-private fn integer(line, at prior, edit next signed effect)
+private fn integer line at prior edit next signed effect
   raw, end = 0, at
   ff_avscan_decimal(line, at, prior, edit end, edit raw, edit effect)?
   next = end
@@ -23,7 +23,7 @@ arithmetic wrapping
 
 # Timestamp fields use FFmpeg's own %d conversion. The third separator is
 # a nonempty scanset of colons or semicolons, not a drop-frame time formula.
-fn time(line, previous) -> valid stamp delta effect
+fn time line previous -> valid stamp delta effect
   two = one = status = f = s = m = h = j = i = 0
   guard 13 < line.len else ignored
   invoke integer line 0 0 i h status ?
@@ -65,7 +65,7 @@ fn time(line, previous) -> valid stamp delta effect
   return 0, 0, 0, status
 
 # The original byte converter accepts every byte, including non-hex input.
-private fn nibble(c, edit value)
+private fn nibble c edit value
   if c >= 97
     value = c - 87
     goto finish
@@ -76,7 +76,7 @@ private fn nibble(c, edit value)
   finish:
   value &= 255
 
-private fn pair(text:bytes, at, edit byte)
+private fn pair text:bytes at edit byte
   lo = hi = 0
   c = text[at]
   nibble(c, edit hi)?
@@ -86,7 +86,7 @@ private fn pair(text:bytes, at, edit byte)
   byte = (hi | lo) & 255
 
 # One original queue event. At a split the same word starts the next event.
-fn words(line, start, dst:mutbytes) -> next used split
+fn words line start, dst:mutbytes -> next used split
   limit = line.len
   guard 4095 <= dst.len
   p, bytes, first, second = start, 0, 0, 0
@@ -130,7 +130,7 @@ fn words(line, start, dst:mutbytes) -> next used split
   done:
   return limit, bytes, 0
 
-fn split(pos ts bytes) -> nextpos nextpts duration
+fn split pos ts bytes -> nextpos nextpts duration
   d = bytes * 11
   nextpos = pos + bytes
   nextpts = ts + d

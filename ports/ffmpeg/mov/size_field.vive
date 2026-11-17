@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 # Sample-size payloads are packed most-significant nibble first.
-fn mov_size_field(src:bytes, start i bits:word) -> value:word
+fn mov_size_field src:bytes start i bits:word -> value:word
   if bits == 4
     byte = i >> 1
     at = start +% byte

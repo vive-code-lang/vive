@@ -6,29 +6,29 @@ resource QtreSpare frame:word
 
 places: word
 
-extern c raw_new(slot) -> old spare = ff_qtre_new
-extern c raw_take(slot) -> old spare = ff_qtre_take
-extern c raw_put(take slot old spare) = ff_qtre_put
-extern c raw_ref(spare picture) ! why = ff_qtre_ref
-extern c raw_clear(take old) -> e ! e = ff_qtre_clear
-extern c raw_free(take frame) = ff_qtre_free
+extern c raw_new slot -> old spare = ff_qtre_new
+extern c raw_take slot -> old spare = ff_qtre_take
+extern c raw_put take slot old spare = ff_qtre_put
+extern c raw_ref spare picture ! why = ff_qtre_ref
+extern c raw_clear take old -> e ! e = ff_qtre_clear
+extern c raw_free take frame = ff_qtre_free
 
 places held:QtrePrevious
 places empty:QtreSpare
 
-private fn qth_take(take slot) -> vacant:QtreVacant, held, empty ! slot
+private fn qth_take take slot -> vacant:QtreVacant, held, empty ! slot
   invoke raw_take slot p e ?
   pack vacant slot
   pack held p
   pack empty e
 
-private fn qth_put(take vacant:QtreVacant, take held, take empty)
+private fn qth_put take vacant:QtreVacant take held take empty
   unpack vacant slot
   unpack held p
   unpack empty e
   invoke raw_put slot p e ?
 
-private fn qth_reference(take empty, edit picture) -> fresh:QtrePrevious ! empty, why:word
+private fn qth_reference take empty edit picture -> fresh:QtrePrevious ! empty, why:word
   let e
   with move empty as e
     if try invoke raw_ref(e, picture, why)
@@ -36,7 +36,7 @@ private fn qth_reference(take empty, edit picture) -> fresh:QtrePrevious ! empty
       return
     fail
 
-private fn qth_clear(take held) -> empty ! empty
+private fn qth_clear take held -> empty ! empty
   let e
   unpack held p
   raw_clear p e else cleared
@@ -45,7 +45,7 @@ private fn qth_clear(take held) -> empty ! empty
 
 namespace qtrle_history
 
-fn new(take slot) -> count
+fn new take slot -> count
   let p e, vacant:QtreVacant, previous:QtrePrevious, empty
   if try invoke raw_new(slot, p, e)
     pack vacant slot
@@ -56,7 +56,7 @@ fn new(take slot) -> count
   drop(slot)
   fail
 
-fn update(take slot picture) -> status
+fn update take slot picture -> status
   let vacant:QtreVacant, previous fresh:QtrePrevious, empty
   qth_take .. previous empty else absent
   qth_reference .. else retain
@@ -76,7 +76,7 @@ fn update(take slot picture) -> status
   drop slot, picture
   fail
 
-fn close(take slot) -> count
+fn close take slot -> count
   let vacant:QtreVacant, previous:QtrePrevious, empty
   qth_take .. previous empty else absent
   unpack previous p

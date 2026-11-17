@@ -10,7 +10,7 @@ arithmetic wrapping
 # Indexed modes expand high-bit-first into one palette index per visible pixel.
 namespace qtrle
 
-private fn group(src, dst, source at visible bits big)
+private fn group src dst source at visible bits big
   if bits == 16
     value = src.u16be[source]
     if !big
@@ -38,7 +38,7 @@ private fn group(src, dst, source at visible bits big)
 # Dry and paint use the same stream parser. Unit counts for indexed pixels are
 # rounded to a whole coded group. The invisible end of the last group is
 # consumed from the packet but never stored in a frame's alignment padding.
-fn depth_pass(src, edit dst, width height pitch flipped depth big paint) -> out
+fn depth_pass src edit dst, width height pitch flipped depth big paint -> out
   static for field in [width, height]
     guard field in 1..0x80000000
   guard paint <= 1, big <= 1
@@ -185,7 +185,7 @@ fn depth_pass(src, edit dst, width height pitch flipped depth big paint) -> out
   unchanged:
   out = 0
 
-fn depth(src, edit dst, width height pitch flipped depth big) -> out
+fn depth src edit dst, width height pitch flipped depth big -> out
   kind = depth_pass(src, edit dst, width, height, pitch, flipped, depth, big, 0)?
   if kind != 0
     paint = 1

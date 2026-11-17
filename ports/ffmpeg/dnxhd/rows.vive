@@ -9,7 +9,7 @@ places: word
 # The first bad row and its offset are returned for FFmpeg's diagnostic.
 namespace dnxhd
 
-fn decode_rows(src:bytes, prefix width height interlaced capacity) -> columns rows picture_height data_at reason bad_row bad_offset
+fn decode_rows src:bytes prefix width height interlaced capacity -> columns rows picture_height data_at reason bad_row bad_offset
   n = src.len
   bytes.read count src Vc3Picture.rows ?
   pixels = height
@@ -54,7 +54,7 @@ fn decode_rows(src:bytes, prefix width height interlaced capacity) -> columns ro
   rows, picture_height, data_at, bad_row, bad_offset = count, pixels, start, failure_row, failure_offset
 
 # A row worker borrows the already validated header for its single offset.
-fn row_offset(header:bytes, row) -> offset
+fn row_offset header:bytes row -> offset
   guard row <= 0xffff
   at = row <<% 2
   add at at Vc3Picture.extent

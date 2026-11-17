@@ -11,7 +11,7 @@ table dnxhr_packet_scale u16
   57344 28672 28672 18944 5888
 end
 
-fn dnxhd_frame_size(cid width height:word) -> size:word
+fn dnxhd_frame_size cid width height:word -> size:word
   index = cid -% 1235
   invoke dnxhd_frame_blocks index else hr
   guard 0 < index

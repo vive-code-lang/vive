@@ -4,7 +4,7 @@ import reduce.vive
 
 places: word
 
-signature av_signature(a b c d) -> n den
+signature av_signature a b c d -> n den
 arithmetic wrapping
 
 namespace av
@@ -16,7 +16,7 @@ fn mul_q: av_signature
   max = 2147483647
   n, den, exact = reduce(num, prod, max)?
 
-fn div_q(a b c d) -> n den
+fn div_q a b c d -> n den
   n, den = mul_q(a, b, d, c)?
 
 fn add_q: av_signature
@@ -26,7 +26,7 @@ fn add_q: av_signature
   max = 2147483647
   n, den, exact = reduce(num, prod, max)?
 
-fn sub_q(a b c d) -> n den
+fn sub_q a b c d -> n den
   neg = 0 - c << 32
   sar neg neg 32 64
   n, den = add_q(a, b, neg, d)?

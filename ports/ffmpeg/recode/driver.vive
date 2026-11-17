@@ -10,7 +10,7 @@ places input:RecodeInput
 # On source failure the output is still usable; fatal=1 forbids further writes.
 namespace rec
 
-private fn feed(edit input, take d, edit e, edit w:EncodeWriter, edit empty:EmptyPacket, edit shell:FrameShell, edit slot:PacketShell, stream limit, edit accepted written) ! fatal:word
+private fn feed edit input take d edit e edit w:EncodeWriter edit empty:EmptyPacket edit shell:FrameShell edit slot:PacketShell stream limit edit accepted written ! fatal:word
   let p:Packet, sent:SentPacket, pending:RecodePending, retry:RecodeRetry, decoded:RecodePicture, drain:RecodeDraining, index, why, issue
   source_ok = 1
   read:
@@ -97,7 +97,7 @@ private fn feed(edit input, take d, edit e, edit w:EncodeWriter, edit empty:Empt
   done:
   guard source_ok == 1 else upstream_error
 
-private fn codecs(edit input, take d, take e, edit w:EncodeWriter, stream limit) -> frames packets
+private fn codecs edit input take d take e edit w:EncodeWriter stream limit -> frames packets
   let empty:EmptyPacket, shell:FrameShell, slot:PacketShell
   invoke packet_new empty else close_codecs
   invoke enc_frame shell else free_empty_codecs
@@ -136,7 +136,7 @@ private fn codecs(edit input, take d, take e, edit w:EncodeWriter, stream limit)
   invoke decoder_close d either
   fail
 
-private fn output(edit input, take d, take e, stream limit) -> frames packets
+private fn output edit input take d take e, stream limit -> frames packets
   let setup:EncodeSetup, w:EncodeWriter, ended:EncodeEnded
   invoke enc_output setup else close_codecs
   invoke enc_header e setup w else abort_setup
@@ -163,7 +163,7 @@ private fn output(edit input, take d, take e, stream limit) -> frames packets
 
 namespace
 
-fn recode_mpeg4(limit) -> frames packets
+fn recode_mpeg4 limit -> frames packets
   let input, stream n m, d, e
   invoke rec_input input ?
   invoke rec_select_decoder input stream d else close_input

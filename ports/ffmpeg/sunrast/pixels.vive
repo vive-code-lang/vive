@@ -13,7 +13,7 @@ arithmetic wrapping
 # A palettized 1/4-bit row expands only to its declared pixel width.
 namespace sun
 
-fn index_byte(dst, index value depth)
+fn index_byte dst index value depth
   select.eq bits depth 1 8 2
   select.eq mask depth 1 1 15
   pixel = index * bits
@@ -26,7 +26,7 @@ fn index_byte(dst, index value depth)
     v = value >> shift & mask
     write dst[edit pixel] u8(v)
 
-fn literals(src, edit dst, col len expand)
+fn literals src edit dst, col len expand
   let copied
   if col < len
     n = src.len
@@ -56,7 +56,7 @@ fn repeats(edit dst, col len expand n value)
       at += 1
 
 # Counts include the odd-byte file pad; that byte never becomes an image pixel.
-fn decode_row(src, edit dst, at held seed len pitch expand rle) -> next left value
+fn decode_row src edit dst, at held seed len pitch expand rle -> next left value
   let n
   stage(results)
   size = src.len
@@ -94,7 +94,7 @@ fn decode_row(src, edit dst, at held seed len pitch expand rle) -> next left val
     col += take
     goto loop
 
-fn token(dst, at value run) -> next
+fn token dst at value run -> next
   stage(results)
   next = at
   guard 2 >= run, value != 128 else encoded
@@ -115,7 +115,7 @@ arithmetic checked
 # Every lane in a literal block must differ from the escape byte and must
 # not start a run of three equal bytes. Two trailing bytes stay with the
 # scalar writer so runs can extend into row padding or the next scanline.
-private fn literal_prefix(src, first) -> count
+private fn literal_prefix src first -> count
   stage(results)
   len = src.len
   at = first
@@ -149,7 +149,7 @@ arithmetic wrapping
 
 # Keep the pending run between rows. The RLE writer repeats the last byte
 # into the file pad, whereas the raw writer emits a zero.
-fn encode_row(src, edit dst, at value run rle) -> next saved held
+fn encode_row src edit dst, at value run rle -> next saved held
   let copied equal after
   stage(results)
   len = src.len

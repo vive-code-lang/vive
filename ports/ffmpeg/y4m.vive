@@ -7,7 +7,7 @@ places: word
 # For odd dimensions, each chroma plane rounds both axes up independently.
 namespace y4m
 
-fn size(width height) -> size
+fn size width height -> size
   guard 0 < width, 0 < height, width <= 2147483647, height <= 2147483647
   w = width +% 128
   h = height +% 128
@@ -25,7 +25,7 @@ places dst:mutbytes
 arithmetic wrapping
 
 # The stream line may occupy at most 128 bytes including LF; a frame line 80.
-private fn line(src, start limit) -> next
+private fn line src start limit -> next
   pos, count = start, 0
   read:
   guard count < limit
@@ -37,7 +37,7 @@ private fn line(src, start limit) -> next
     goto read
   return pos
 
-private fn number(src, edit pos, stop, edit value)
+private fn number src edit pos, stop edit value
   start, value = pos, 0
   scan:
   guard pos < stop else done
@@ -51,7 +51,7 @@ private fn number(src, edit pos, stop, edit value)
   done:
   guard start < pos
 
-private fn pair(src, edit pos, stop, edit num den)
+private fn pair src edit pos, stop edit num den
   number .. num ?
   guard pos < stop
   bytes.load byte src pos ?
@@ -61,7 +61,7 @@ private fn pair(src, edit pos, stop, edit num den)
   guard pos == stop
 
 # Compare a short ASCII token as a big-endian word; reject a suffix.
-private fn token(src, edit pos, stop, edit code)
+private fn token src edit pos, stop edit code
   guard (stop - pos) <= 8
   code = 0
   while pos < stop
@@ -73,7 +73,7 @@ private fn token(src, edit pos, stop, edit code)
 # Seven LE32 fields: width, height, FPS numerator/denominator, sample aspect
 # numerator/denominator (0:0 is unknown), chroma siting (0 center, 1 left).
 # The scalar result is the offset of the first FRAME marker, possibly EOF.
-fn header(src, edit info:mutbytes) -> first
+fn header src edit info:mutbytes -> first
   guard 28 <= info.len
   pos, limit = 0, 128
   line src pos .. ?
@@ -160,7 +160,7 @@ fn header(src, edit info:mutbytes) -> first
     invoke write_le32 info pos source ?
   return next
 
-private fn marker(src, pos) -> payload
+private fn marker src pos -> payload
   limit = 80
   line src pos .. ?
   guard 6 <= (next - pos)
@@ -175,7 +175,7 @@ private fn marker(src, pos) -> payload
     guard byte == 32 # optional frame tags follow a space
   return next
 
-fn frame(src, pos size) -> payload
+fn frame src pos size -> payload
   guard 0 < size
   marker .. next ?
   cap = src.len
@@ -199,7 +199,7 @@ private fn reduce(edit num den)
 # Emit FFmpeg's progressive C420jpeg / C420mpeg2 spelling, including its
 # redundant XYSCSS extension. Validate the dimensions, ratios and the entire
 # destination capacity before the first write.
-fn write_header(edit dst, edit width height fn fd an, ad chroma) -> written
+fn write_header edit dst edit width height fn fd an, ad chroma -> written
   size = size(width, height)?
   guard fn in 1..2147483648 && fd in 1..2147483648
   reduce(edit fn, edit fd)?
@@ -230,7 +230,7 @@ fn write_header(edit dst, edit width height fn fd an, ad chroma) -> written
   if chroma == 0 return dst.write(pos, " C420jpeg XYSCSS=420JPEG\x0a")?
   return dst.write(pos, " C420mpeg2 XYSCSS=420MPEG2\x0a")?
 
-fn write_frame(edit dst) -> written
+fn write_frame edit dst -> written
   guard 6 <= dst.len
   return dst.write(0, "FRAME\x0a")?
 
@@ -240,7 +240,7 @@ fn write_frame(edit dst) -> written
 # color range (0 unspecified, 1 limited, 2 full). The standalone ABI has seven.
 namespace
 
-fn y4m_select(src, edit info:mutbytes) -> chosen
+fn y4m_select src edit info:mutbytes -> chosen
   cap = src.len
   guard 10 <= cap else other
   endpos = cap - 1
@@ -311,7 +311,7 @@ fn y4m_select(src, edit info:mutbytes) -> chosen
 # Append FFmpeg's color range extension to a completed stream header.
 namespace y4m
 
-fn range(edit dst, length range) -> written
+fn range edit dst, length range -> written
   let field:mutbytes
   cap = dst.len
   guard 0 < length, length <= cap
@@ -331,7 +331,7 @@ fn range(edit dst, length range) -> written
 
 # FFmpeg's timestamp uses the physical file offset and the size of an
 # *untagged* packet. Tagged frames can therefore skip ticks in tiny images.
-fn packet(header:bytes, base pos size) -> pts
+fn packet header:bytes base pos size -> pts
   zero = 0
   marker header zero next?
   guard header.len == next, 0 < size, size <= 2147483641, base <= pos, pos <= 0x7fffffffffffffff
@@ -340,7 +340,7 @@ fn packet(header:bytes, base pos size) -> pts
 
 # Seek uses the same nominal packet size even for tagged inputs, as upstream
 # does. Backward seeks select the preceding packet, clamped to time zero.
-fn seek(base size pts backward) -> position
+fn seek base size pts backward -> position
   guard size in 1..2147483642, base <= 0x7fffffffffffffff
   frame = pts
   if backward != 0 && pts != 0
@@ -353,7 +353,7 @@ arithmetic checked
 
 # Return rows in the high word and bytes per row in the low word, so native
 # AVFrame strides may be positive, padded or negative without repacking.
-fn plane(width height index) -> dimensions
+fn plane width height index -> dimensions
   size = size(width, height)?
   guard index <= 2
   w, h = width, height

@@ -8,12 +8,12 @@ places: word
 
 # Copy at most the known history into its adjacent output. The child views
 # share an owner, including when the source count comes from a caller.
-private fn copy_prefix(history:bytes, edit output:mutbytes, count)
+private fn copy_prefix history:bytes edit output:mutbytes count
   let copied
   invoke copy_octets history[0,count] output copied ?
 
 # Periods of one, two or four bytes fit in one repeated 64-bit word.
-private fn fill_words(dst:mutbytes, edit tile)
+private fn fill_words dst:mutbytes edit tile
   size = dst.len
   full = size & 0xfffffffffffffff8
   pos = 0
@@ -30,7 +30,7 @@ private fn fill_words(dst:mutbytes, edit tile)
 arithmetic wrapping
 
 # The input view starts at dst-back. Bytes after the requested run are intact.
-fn av_backptr(edit buf:mutbytes, back count) -> written
+fn av_backptr edit buf:mutbytes back count -> written
   if back != 0
     size = buf.len
     guard back <= size, count <= (size - back)

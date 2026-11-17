@@ -6,7 +6,7 @@ arithmetic wrapping
 # supports seconds, milliseconds, microseconds, MM:SS or HH:MM:SS.
 namespace play
 
-private fn digits(src:bytes, edit pos, stop, edit value digits)
+private fn digits src:bytes edit pos, stop edit value digits
   digits = value = 0
   scan:
   guard pos < stop else done
@@ -22,7 +22,7 @@ private fn digits(src:bytes, edit pos, stop, edit value digits)
   done:
   guard 0 < digits
 
-fn duration(src:bytes) -> micros
+fn duration src:bytes -> micros
   stop = src.len
   digits = first = pos = 0
   digits(src, edit pos, stop, edit first, edit digits)?

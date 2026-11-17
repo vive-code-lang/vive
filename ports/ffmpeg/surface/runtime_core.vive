@@ -1,7 +1,7 @@
 arithmetic wrapping
 
 # Distances from the Paeth target to left, up and corner, in tie order.
-fn paeth(a b c:word) -> prediction:word
+fn paeth a b c:word -> prediction:word
   static for field in [a, b, c]
     guard field <= 255
   static for (source, target) in [(b, pa), (a, pb)]
